@@ -1,0 +1,13 @@
+Index: paraview-3.4.0/Applications/Client/MainWindow.cxx
+===================================================================
+--- paraview-3.4.0.orig/Applications/Client/MainWindow.cxx	2009-01-07 08:18:22.000000000 +0100
++++ paraview-3.4.0/Applications/Client/MainWindow.cxx	2009-01-07 08:18:44.000000000 +0100
+@@ -955,7 +955,7 @@
+   QString assistantExe;
+   QString profileFile;
+ 
+-  const char* assistantName = "assistant";
++  const char* assistantName = "assistant_adp";
+ #if defined(Q_WS_WIN)
+   const char* binDir = "\\";
+   const char* binDir1 = "\\..\\";

@@ -1,0 +1,3 @@
+version=3
+#http://paraview.org/paraview/resources/software.html .*paraview-([\d.]+)\.tar\.gz
+http://paraview.org/files/v3.6/paraview-([\d.]+)\.tar\.gz

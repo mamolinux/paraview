@@ -1,0 +1,2 @@
+debian/tmp/usr/lib/paraview/lib*.so /usr/lib/paraview
+debian/tmp/lib/paraview/lib*.so /usr/lib/paraview
