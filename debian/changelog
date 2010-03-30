@@ -1,6 +1,10 @@
 paraview (3.6.2-3) UNRELEASED; urgency=low
 
   * Package migrated to Debian Science
+  * Standards-Version updated to version 3.8.4 
+  * postrm-has-useless-call-to-ldconfig postinst-has-useless-call-to-ldconfig
+    warning removed
+  * XS-DM-Upload-Allowed removed
 
  -- Sylvestre Ledru <sylvestre@debian.org>  Tue, 16 Mar 2010 15:35:02 +0100
 
