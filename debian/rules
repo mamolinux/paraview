@@ -153,8 +153,8 @@ binary-install/paraview::
 	-rm -rf debian/paraview/lib
 	-rm -rf debian/paraview/include
 	-rm -rf debian/paraview/scratch
-	#-rm debian/paraview/usr/bin/vtk*
 	# we need to keep: vtkWrapClientServer
+	find debian/paraview/usr/bin -type f -name vtk\* -not -name vtkWrapClientServer -print | xargs rm
 	# The assistant is actually the one from Qt, simply a convient copy, remove it !
 	-rm debian/paraview/usr/bin/assistant
 	# Technically we should be using system installed lproj:
