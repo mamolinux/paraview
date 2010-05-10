@@ -9,7 +9,7 @@ Index: paraview-3.4.0/Applications/Client/MainWindow.cxx
 +  if(!QFile::exists(helper))
 +    {	  
 +      // Look in a FHS compliant directory
-+      helper = QString("/usr/share/paraview/pqClientDocFinder.txt");
++      helper = QString("/usr/share/doc/paraview/pqClientDocFinder.txt");
 +    }
    if(QFile::exists(helper))
      {

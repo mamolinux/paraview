@@ -154,7 +154,9 @@ binary-install/paraview::
 	-rm -rf debian/paraview/include
 	-rm -rf debian/paraview/scratch
 	-rm debian/paraview/usr/bin/vtk*
+	# The assistant is actually the one from Qt, simply a convient copy, remove it !
 	-rm debian/paraview/usr/bin/assistant
+	# Technically we should be using system installed lproj:
 	-rm debian/paraview/usr/bin/lproj
 
 	if [ "$(PYVER)" = "2.6" ]; \

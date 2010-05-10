@@ -4,6 +4,7 @@ paraview (3.6.2-4) UNRELEASED; urgency=low
   * Fix FTBFS with boost 1.52. Closes: #580974
   * Fix vtkPVPluginInit.cxx.in installation. Closes: #580959
   * Fix lintian issue with deprecated manpages.
+  * Fix path to pqClientDocFinder.txt. Closes: #544665
 
  -- Mathieu Malaterre <mathieu.malaterre@gmail.com>  Mon, 10 May 2010 15:41:21 +0200
 
