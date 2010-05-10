@@ -149,10 +149,13 @@ binary-install/paraview::
 	-mv debian/paraview/usr/bin/*.adp $(CURDIR)/debian/paraview/usr/share/doc/paraview/
 	-chmod a-x $(CURDIR)/usr/share/pyshared/paraview/*.py
 	-chmod a-x $(CURDIR)/usr/share/pyshared/paraview/vtk/*.py
+	-chmod a-x $(CURDIR)/usr/lib/paraview/testing/*.tcl
 	-rm -rf debian/paraview/lib
 	-rm -rf debian/paraview/include
 	-rm -rf debian/paraview/scratch
 	-rm debian/paraview/usr/bin/vtk*
+	-rm debian/paraview/usr/bin/assistant
+	-rm debian/paraview/usr/bin/lproj
 
 	if [ "$(PYVER)" = "2.6" ]; \
 	then \

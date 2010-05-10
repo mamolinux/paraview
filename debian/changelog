@@ -1,4 +1,13 @@
-paraview (3.6.2-3) UNRELEASED; urgency=low
+paraview (3.6.2-4) UNRELEASED; urgency=low
+
+  * Adding myself to maintainers.
+  * Fix FTBFS with boost 1.52. Closes: #580974
+  * Fix vtkPVPluginInit.cxx.in installation. Closes: #580959
+  * Fix lintian issue with deprecated manpages.
+
+ -- Mathieu Malaterre <mathieu.malaterre@gmail.com>  Mon, 10 May 2010 15:41:21 +0200
+
+paraview (3.6.2-3) unstable; urgency=low
 
   * Package migrated to Debian Science
   * Standards-Version updated to version 3.8.4 
