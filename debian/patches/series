@@ -4,3 +4,4 @@ fix_H5FD_class_t_usage.patch
 icet_cmake.patch
 vtkPVPluginInit.cxx.in.patch
 vector_property_map.hpp.patch
+pv_plugin_path.patch
