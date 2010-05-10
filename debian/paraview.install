@@ -1,4 +1,5 @@
 debian/paraview.1 /usr/share/man/man1
+debian/vtkWrapClientServer.1 /usr/share/man/man1
 debian/kwProcessXML.1 /usr/share/man/man1
 debian/pvbatch.1 /usr/share/man/man1
 debian/pvdataserver.1 /usr/share/man/man1
