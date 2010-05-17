@@ -14,7 +14,7 @@ Package: paraview
 XS-Python-Version: >= 2.4
 XB-Python-Version: ${python:Versions}
 Architecture: any
-Depends: qt4-dev-tools, ${shlibs:Depends}, ${misc:Depends}, ${python:Depends}
+Depends: qt4-dev-tools, tclsh, ${shlibs:Depends}, ${misc:Depends}, ${python:Depends}
 Recommends: qt4-dev-tools (>= 4.3.3-2), mpi-default-bin
 Suggests: hdf5-tools, h5utils
 Provides: ${python:Provides}

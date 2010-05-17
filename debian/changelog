@@ -1,4 +1,4 @@
-paraview (3.6.2-4) UNRELEASED; urgency=low
+paraview (3.6.2-4) unstable; urgency=low
 
   * Adding myself to maintainers.
   * Fix FTBFS with boost 1.42. Closes: #580974

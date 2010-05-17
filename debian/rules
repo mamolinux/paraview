@@ -147,7 +147,7 @@ binary-install/paraview::
 	-mv debian/paraview/usr/bin/*.html $(CURDIR)/debian/paraview/usr/share/doc/paraview/
 	-mv debian/paraview/usr/bin/*.txt $(CURDIR)/debian/paraview/usr/share/doc/paraview/
 	-mv debian/paraview/usr/bin/*.adp $(CURDIR)/debian/paraview/usr/share/doc/paraview/
-	-chmod a+x $(CURDIR)/usr/lib/paraview/testing/*.tcl
+	-chmod a+x $(CURDIR)/debian/paraview/usr/lib/paraview/testing/FindString.tcl
 	-rm -rf debian/paraview/lib
 	-rm -rf debian/paraview/include
 	-rm -rf debian/paraview/scratch
@@ -169,8 +169,8 @@ binary-install/paraview::
 	    usr/lib/python$(PYVER)/site-packages; \
 	fi
 	dh_pysupport -pparaview
-	-chmod a-x $(CURDIR)/usr/share/pyshared/paraview/*.py
-	-chmod a-x $(CURDIR)/usr/share/pyshared/paraview/vtk/*.py
+	-chmod a-x $(CURDIR)/debian/paraview/usr/share/pyshared/paraview/*.py
+	-chmod a-x $(CURDIR)/debian/paraview/usr/share/pyshared/paraview/vtk/*.py
 	-rm -r debian/paraview/usr/lib/paraview/doc
 
 clean::
