@@ -1,0 +1,21 @@
+Index: Qt/Components/pqChartSeriesEditorModel.cxx
+===================================================================
+RCS file: /cvsroot/ParaView3/ParaView3/Qt/Components/pqChartSeriesEditorModel.cxx,v
+retrieving revision 1.8
+diff -u -3 -p -r1.8 pqChartSeriesEditorModel.cxx
+--- Qt/Components/pqChartSeriesEditorModel.cxx	31 Jul 2009 15:02:53 -0000	1.8
++++ Qt/Components/pqChartSeriesEditorModel.cxx	25 Jan 2010 14:19:46 -0000
+@@ -293,7 +293,11 @@ void pqChartSeriesEditorModel::setSeries
+   if (row >= 0 && row < this->rowCount(QModelIndex()))
+     {
+     double double_color[3];
+-    color.getRgbF(double_color, double_color+1, double_color+2);
++    qreal qreal_color[3];
++    color.getRgbF(qreal_color, qreal_color+1, qreal_color+2);
++    double_color[0] = static_cast<double>(qreal_color[0]);
++    double_color[1] = static_cast<double>(qreal_color[1]);
++    double_color[2] = static_cast<double>(qreal_color[2]);
+     vtkSMPropertyHelper(this->RepresentationProxy,
+       "SeriesColor").SetStatus(
+       this->getSeriesName(row), double_color, 3);
+
