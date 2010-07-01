@@ -4,6 +4,7 @@ paraview (3.6.2-5) unstable; urgency=low
     This will be needed for OverView
   * Fix watch file to only check release (even number).
   * Fix compilation on armel. Closes: #587712
+  * Use virtual package for jpeg, tiff, png & expat
 
  -- Mathieu Malaterre <mathieu.malaterre@gmail.com>  Thu, 01 Jul 2010 04:33:09 +0200
 
