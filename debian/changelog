@@ -1,3 +1,12 @@
+paraview (3.6.2-5) unstable; urgency=low
+
+  * Building MySQL and PostreSQL for consistency with VTK
+    This will be needed for OverView
+  * Fix watch file to only check release (even number).
+  * Fix compilation on armel. Closes: #587712
+
+ -- Mathieu Malaterre <mathieu.malaterre@gmail.com>  Thu, 01 Jul 2010 04:33:09 +0200
+
 paraview (3.6.2-4) unstable; urgency=low
 
   * Adding myself to maintainers.
