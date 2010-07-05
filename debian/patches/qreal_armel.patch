@@ -1,10 +1,5 @@
-Index: Qt/Components/pqChartSeriesEditorModel.cxx
-===================================================================
-RCS file: /cvsroot/ParaView3/ParaView3/Qt/Components/pqChartSeriesEditorModel.cxx,v
-retrieving revision 1.8
-diff -u -3 -p -r1.8 pqChartSeriesEditorModel.cxx
---- Qt/Components/pqChartSeriesEditorModel.cxx	31 Jul 2009 15:02:53 -0000	1.8
-+++ Qt/Components/pqChartSeriesEditorModel.cxx	25 Jan 2010 14:19:46 -0000
+--- paraview.old/Qt/Components/pqChartSeriesEditorModel.cxx	31 Jul 2009 15:02:53 -0000	1.8
++++ paraview/Qt/Components/pqChartSeriesEditorModel.cxx	25 Jan 2010 14:19:46 -0000
 @@ -293,7 +293,11 @@ void pqChartSeriesEditorModel::setSeries
    if (row >= 0 && row < this->rowCount(QModelIndex()))
      {
