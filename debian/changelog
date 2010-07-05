@@ -1,3 +1,9 @@
+paraview (3.8.0-1) UNRELEASED; urgency=low
+
+  * New upstream
+
+ -- Mathieu Malaterre <mathieu.malaterre@gmail.com>  Mon, 05 Jul 2010 17:05:12 +0200
+
 paraview (3.6.2-5) unstable; urgency=low
 
   * Building MySQL and PostreSQL for consistency with VTK
