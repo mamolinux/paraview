@@ -167,6 +167,8 @@ binary-install/paraview::
 	-rm debian/paraview/usr/bin/assistant
 	# Technically we should be using system installed lproj:
 	-rm debian/paraview/usr/bin/lproj
+	# remove cmake test driver
+	-rm debian/paraview/usr/bin/smTestDriver
 
 	if [ "$(PYVER)" = "2.6" ]; \
 	then \
