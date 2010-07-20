@@ -42,7 +42,7 @@ DEB_CMAKE_EXTRA_FLAGS=                   \
         -DCMAKE_VERBOSE_MAKEFILE=OFF     \
         -DCMAKE_BUILD_TYPE="Release"     \
         -DCMAKE_INSTALL_RPATH=/usr/lib/paraview \
-        -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON  \
+        -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF  \
         -DBUILD_TESTING=OFF              \
         -DVTK_USE_MPEG2_ENCODER=OFF       \
         -DVTK_USE_FFMPEG_ENCODER=ON      \
@@ -169,6 +169,8 @@ binary-install/paraview::
 	-rm debian/paraview/usr/bin/lproj
 	# remove cmake test driver
 	-rm debian/paraview/usr/bin/smTestDriver
+	-mv debian/paraview/usr/doc/paraview.qch debian/paraview/usr/share/doc/paraview/paraview.qch
+	-rmdir debian/paraview/usr/doc
 
 	if [ "$(PYVER)" = "2.6" ]; \
 	then \

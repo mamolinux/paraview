@@ -1,6 +1,7 @@
-paraview (3.8.0-1) UNRELEASED; urgency=low
+paraview (3.8.0-1) unstable; urgency=low
 
   * New upstream
+  * Update debian control to 3.9.0
 
  -- Mathieu Malaterre <mathieu.malaterre@gmail.com>  Mon, 05 Jul 2010 17:05:12 +0200
 
@@ -30,7 +31,7 @@ paraview (3.6.2-4) unstable; urgency=low
 paraview (3.6.2-3) unstable; urgency=low
 
   * Package migrated to Debian Science
-  * Standards-Version updated to version 3.8.4 
+  * Standards-Version updated to version 3.8.4
   * postrm-has-useless-call-to-ldconfig postinst-has-useless-call-to-ldconfig
     warning removed
   * XS-DM-Upload-Allowed removed
