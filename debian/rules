@@ -32,9 +32,11 @@ ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 	DEB_MAKE_PARALLEL := -j$(NUMJOBS)
 endif
 
+export LD_LIBRARY_PATH+=:$(CURDIR)/debian/paraview/usr/lib/paraview
 
 DEB_CMAKE_EXTRA_FLAGS=                   \
         -DBUILD_DOCUMENTATION=ON         \
+				-DPARAVIEW_INSTALL_THIRD_PARTY_LIBRARIES:BOOL=OFF \
         -DDOCUMENTATION_HTML_HELP=ON     \
         -DBUILD_EXAMPLES=OFF              \
         -DBUILD_SHARED_LIBS=ON           \
@@ -175,11 +177,11 @@ binary-install/paraview::
 	if [ "$(PYVER)" = "2.6" ]; \
 	then \
 	  dh_install -pparaview -XCMake -Xcmake -XMakefile \
-	    $(DEB_BUILDDIR)/Utilities/VTKPythonWrapping/paraview/ \
+	    $(DEB_BUILDDIR)/Utilities/VTKPythonWrapping/site-packages/paraview/ \
 	    usr/lib/python$(PYVER)/dist-packages; \
 	else \
 	  dh_install -pparaview -XCMake -Xcmake -XMakefile \
-	    $(DEB_BUILDDIR)/Utilities/VTKPythonWrapping/paraview/ \
+	    $(DEB_BUILDDIR)/Utilities/VTKPythonWrapping/site-packages/paraview/ \
 	    usr/lib/python$(PYVER)/site-packages; \
 	fi
 	dh_pysupport -pparaview
