@@ -1,10 +1,4 @@
 #!/usr/bin/make -f
-# -*- makefile -*-
-# Sample debian/rules that uses debhelper.
-# This file was originally written by Joey Hess and Craig Small.
-# As a special exception, when this file is copied by dh-make into a
-# dh-make output file, you may use that output file without restriction.
-# This special exception was added by Craig Small in version 0.37 of dh-make.
 
 # Uncomment this to turn on verbose mode.
 #export DH_VERBOSE=1
@@ -18,12 +12,7 @@ PYVERS=$(shell pyversions -r debian/control)
 include /usr/share/cdbs/1/class/cmake.mk
 include /usr/share/cdbs/1/rules/debhelper.mk
 include /usr/share/cdbs/1/rules/patchsys-quilt.mk
-#include /usr/share/cdbs/1/class/python-distutils.mk
 
-#DEB_PYTHON_BUILD_ARGS =
-#--build-base="$(DEB_BUILDDIR)/VTK/Wrapping/Python/"
-#DEB_PYTHON_SETUP_CMD := $(DEB_BUILDDIR)/VTK/Wrapping/Python/setup.py
-#DEB_PYTHON_SETUP_CMD :=
 DEB_DH_MAKESHLIBS_ARGS_paraview := -n
 
 ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
@@ -40,7 +29,7 @@ DEB_CMAKE_EXTRA_FLAGS=                   \
         -DDOCUMENTATION_HTML_HELP=ON     \
         -DBUILD_EXAMPLES=OFF              \
         -DBUILD_SHARED_LIBS=ON           \
-        -DVTK_USE_RPATH=ON               \
+        -DVTK_USE_RPATH:BOOL=ON               \
         -DCMAKE_VERBOSE_MAKEFILE=OFF     \
         -DCMAKE_BUILD_TYPE="Release"     \
         -DCMAKE_INSTALL_RPATH=/usr/lib/paraview \
@@ -107,63 +96,14 @@ DEB_CMAKE_EXTRA_FLAGS=                   \
         -DPYTHON_EXECUTABLE=/usr/bin/python$(PVER) \
 	      -DPYTHON_INCLUDE_PATH:PATH=/usr/include/$(PYVERS) \
 	      -DPYTHON_LIBRARY:FILEPATH=/usr/lib/lib$(PYVERS).so \
-        -DPV_INSTALL_LIB_DIR="$${PV_INSTALL_ROOT}/lib/paraview" \
-        -DPV_INSTALL_INCLUDE_DIR="$${PV_INSTALL_ROOT}/include/paraview"
+        -DPV_INSTALL_LIB_DIR="lib/paraview" \
+        -DPV_INSTALL_INCLUDE_DIR="include/paraview"
 
 DEB_DH_SHLIBDEPS_ARGS=-l$(CURDIR)/debian/paraview/usr/lib/paraview -l$(CURDIR)/debian/paraview/usr/lib/python$(PVER)/site-packages/paraview/python/
 
 binary-install/paraview::
-# 	-for i in `find $(DEB_BUILDDIR)/bin/ -name "[DHPckmpv]*"`;  \
-# 	 do\
-#           install $$i debian/paraview/usr/bin; \
-#         done
-# 	-mkdir -p debian/paraview/usr/lib/paraview
-# 	-mkdir -p debian/paraview/usr/lib/paraview/python
-# 	-for i in `find $(DEB_BUILDDIR)/bin/ -name "*.so*"`;  \
-# 	 do\
-#           install $$i debian/paraview/usr/lib/paraview/; \
-#         done
-# 	-rm debian/paraview/usr/lib/paraview/lib*Python*.so*
-# 	-for i in `find $(DEB_BUILDDIR)/bin/ -name "*Python*.so*"`;  \
-# 	 do\
-#           install $$i debian/paraview/usr/lib/paraview/python; \
-#         done
-# 	-mkdir -p debian/paraview/usr/share/doc/paraview/html
-# 	-for i in `find $(DEB_BUILDDIR)/Documentation/ -name "*.[pnghtml]*"`;  \
-# 	 do\
-#           install $$i debian/paraview/usr/share/doc/paraview/html; \
-#         done
-# 	-mkdir -p debian/paraview/usr/share/lintian/overrides
-# 	-cp debian/paraview.lintian-overrides debian/paraview/usr/share/lintian/overrides/paraview
-# 	-# install the documentation
-# 	-mkdir debian/paraview/usr/share/paraview
-# 	-echo  >debian/paraview/usr/share/paraview/pqClientDocFinder.txt /usr/bin/
-# 	-echo >>debian/paraview/usr/share/paraview/pqClientDocFinder.txt /usr/share/doc/paraview/html/pqClient.adp
-# 	-install $(DEB_BUILDDIR)/pqClient.adp debian/paraview/usr/share/doc/paraview/html
-
-
-# #binary-install/python-paraview::
-# #	dh_pycentral -ppython-paraview
-# #	dh_python -ppython-paraview
-
-# #makebuilddir/python-paraview::
-# #	ln -sf build $(DEB_BUILDDIR)/VTK/Wrapping/Python/
-# #	ln -sf  $(DEB_BUILDDIR)/VTK/Wrapping/Python/setup.py
-
-	-mv debian/paraview/usr/bin/plugins $(CURDIR)/debian/paraview/usr/lib/paraview/plugins
-	-mv debian/paraview/usr/plugins/* $(CURDIR)/debian/paraview/usr/lib/paraview/plugins
-	-rm -rf debian/paraview/usr/plugins
-	-mv debian/paraview/lib/paraview/* $(CURDIR)/debian/paraview/usr/lib/paraview/
-	-mv debian/paraview/include/paraview/* $(CURDIR)/debian/paraview/usr/include/paraview/
-	-mv debian/paraview/usr/bin/Documentation $(CURDIR)/debian/paraview/usr/share/doc/paraview/html
-	-mv debian/paraview/usr/bin/*.html $(CURDIR)/debian/paraview/usr/share/doc/paraview/
-	-mv debian/paraview/usr/bin/*.txt $(CURDIR)/debian/paraview/usr/share/doc/paraview/
-	-mv debian/paraview/usr/bin/*.adp $(CURDIR)/debian/paraview/usr/share/doc/paraview/
 	-chmod a+x $(CURDIR)/debian/paraview/usr/lib/paraview/testing/FindString.tcl
-	-rm -rf debian/paraview/lib
-	-rm -rf debian/paraview/include
-	-rm -rf debian/paraview/scratch
-	# we need to keep: vtkWrapClientServer
+	# we need to keep: vtkWrapClientServer, remove vtkWrapPython  vtkWrapPythonInit
 	find debian/paraview/usr/bin -type f -name vtk\* -not -name vtkWrapClientServer -print | xargs rm
 	# The assistant is actually the one from Qt, simply a convient copy, remove it !
 	-rm debian/paraview/usr/bin/assistant
@@ -171,6 +111,7 @@ binary-install/paraview::
 	-rm debian/paraview/usr/bin/lproj
 	# remove cmake test driver
 	-rm debian/paraview/usr/bin/smTestDriver
+	# need to handle this one more gracefully
 	-mv debian/paraview/usr/doc/paraview.qch debian/paraview/usr/share/doc/paraview/paraview.qch
 	-rmdir debian/paraview/usr/doc
 
@@ -187,7 +128,6 @@ binary-install/paraview::
 	dh_pysupport -pparaview
 	-chmod a-x $(CURDIR)/debian/paraview/usr/share/pyshared/paraview/*.py
 	-chmod a-x $(CURDIR)/debian/paraview/usr/share/pyshared/paraview/vtk/*.py
-	-rm -r debian/paraview/usr/lib/paraview/doc
 
 clean::
 	-find $(CURDIR) -name "*.pyc" | xargs rm -f
