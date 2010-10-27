@@ -1,3 +1,10 @@
+paraview (3.8.1-2) unstable; urgency=low
+
+  * Team upload
+  * Fix a merge error in the description of the package. (Closes: #600993)
+
+ -- Sylvestre Ledru <sylvestre@debian.org>  Wed, 27 Oct 2010 20:23:33 +0200
+
 paraview (3.8.1-1) unstable; urgency=low
 
   * New upstream: 3.8.1. Closes: #591137

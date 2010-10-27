@@ -23,7 +23,7 @@ Depends: qt4-dev-tools, tcl8.5 | tclsh, ${shlibs:Depends}, ${misc:Depends}, ${py
 Recommends: qt4-dev-tools (>= 4.3.3-2), mpi-default-bin
 Suggests: hdf5-tools, h5utils
 Provides: ${python:Provides}
-Description: dynamic libraries for Paraview
+Description: Parallel Visualization Application
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
  goals of the ParaView project include the following:
