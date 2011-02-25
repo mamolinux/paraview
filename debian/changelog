@@ -1,3 +1,9 @@
+paraview (3.8.1-3) unstable; urgency=low
+
+  * Fix compilation with FFMPEG (Closes: #614471)
+
+ -- Mathieu Malaterre <mathieu.malaterre@gmail.com>  Fri, 25 Feb 2011 14:32:09 +0100
+
 paraview (3.8.1-2) unstable; urgency=low
 
   * Team upload
