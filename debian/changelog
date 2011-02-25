@@ -1,4 +1,4 @@
-paraview (3.8.1-3) unstable; urgency=low
+paraview (3.8.1+1-1) unstable; urgency=low
 
   * Fix compilation with FFMPEG (Closes: #614471)
 
