@@ -1,5 +1,4 @@
 This packages uses a patch system. Please read
 /usr/share/doc/quilt/README.source for more informations.
 
-This package use the 3.8.1+1 version numbering because the first upload of
-ParaView 3.8.1 contained improper code source.
+ -- Steve M. Robbins <smr@debian.org>, Sat, 26 Feb 2011 17:18:23 -0600
