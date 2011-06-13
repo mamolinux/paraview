@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMUndoStack.h,v $
+  Module:    vtkSMUndoStack.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -46,7 +46,7 @@ class VTK_EXPORT vtkSMUndoStack : public vtkUndoStack
 {
 public:
   static vtkSMUndoStack* New();
-  vtkTypeRevisionMacro(vtkSMUndoStack, vtkUndoStack);
+  vtkTypeMacro(vtkSMUndoStack, vtkUndoStack);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -86,6 +86,9 @@ public:
   vtkBooleanMacro(ClientOnly, int);
 
 //BTX
+
+  vtkUndoSet *getLastUndoSet(); //vistrails
+
 protected:
   vtkSMUndoStack();
   ~vtkSMUndoStack();

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMViewProxy.cxx,v $
+  Module:    vtkSMViewProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,7 +22,6 @@
 #include "vtkInformationIntegerKey.h"
 #include "vtkObjectFactory.h"
 #include "vtkProcessModule.h"
-#include "vtkPVDataInformation.h"
 #include "vtkPVXMLElement.h"
 #include "vtkSmartPointer.h"
 #include "vtkSMProxyManager.h"
@@ -123,7 +122,6 @@ void vtkSMViewProxy::CleanMultiViewInitializer()
 }
 
 vtkStandardNewMacro(vtkSMViewProxy);
-vtkCxxRevisionMacro(vtkSMViewProxy, "$Revision: 1.17 $");
 
 vtkInformationKeyMacro(vtkSMViewProxy, USE_CACHE, Integer);
 vtkInformationKeyMacro(vtkSMViewProxy, CACHE_TIME, Double);
@@ -145,8 +143,6 @@ vtkSMViewProxy::vtkSMViewProxy()
   this->FullResDataSize = 0;
   this->FullResDataSizeValid = false;
 
-  this->ForceRepresentationUpdate = false;
-
   this->DefaultRepresentationName = 0;
   this->ViewUpdateTime = 0;
   this->ViewUpdateTimeInitialized = false;
@@ -158,6 +154,8 @@ vtkSMViewProxy::vtkSMViewProxy()
   this->Information->Set(CACHE_TIME(), this->CacheTime);
 
   this->InRender = false;
+
+  this->NewStrategyHelper = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -276,14 +274,6 @@ void vtkSMViewProxy::AddRepresentationInternal(vtkSMRepresentationProxy* repr)
 
   this->Representations->AddItem(repr);
 
-  // If representation is modified, we invalidate the data information.
-  repr->AddObserver(vtkCommand::ModifiedEvent, this->Observer);
-
-  // If representation pipeline is updated, we invalidate the data info.
-  repr->AddObserver(vtkCommand::EndEvent, this->Observer);
-
-  // repr->AddObserver(vtkCommand::SelectionChanged, this->Observer);
-
   // Pass the view update time to the representation.
   if (this->ViewUpdateTimeInitialized)
     {
@@ -307,8 +297,6 @@ void vtkSMViewProxy::RemoveRepresentationInternal(vtkSMRepresentationProxy* repr
   this->InvalidateDataSizes();
 
   repr->SetViewInformation(0);
-
-  repr->RemoveObserver(this->Observer);
   this->Representations->RemoveItem(repr);
   // Don't access repr after removing, it may be already deleted.
 }
@@ -369,18 +357,19 @@ void vtkSMViewProxy::StillRender()
     }
 
   this->InRender = true;
-  // Ensure that all representation pipelines are updated.
-  this->UpdateAllRepresentations();
+  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  pm->SendPrepareProgress(this->ConnectionID);
 
-  this->ForceRepresentationUpdate = false;
+  this->InvalidateDataSizes();
+
   this->BeginStillRender();
-  if (this->ForceRepresentationUpdate)
-    {
-    // BeginStillRender modified the representations, we need another update.
-    this->UpdateAllRepresentations();
-    }
+
+  // Now update all representation pipelines.
+  this->UpdateAllRepresentations();
   this->PerformRender();
+
   this->EndStillRender();
+  pm->SendCleanupPendingProgress(this->ConnectionID);
   this->InRender = false;
 }
 
@@ -393,19 +382,19 @@ void vtkSMViewProxy::InteractiveRender()
     }
 
   this->InRender = true;
-  // Ensure that all representation pipelines are updated.
-  this->UpdateAllRepresentations();
+  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  pm->SendPrepareProgress(this->ConnectionID);
 
-  this->ForceRepresentationUpdate = false;
+  this->InvalidateDataSizes();
+
   this->BeginInteractiveRender();
-  if (this->ForceRepresentationUpdate)
-    {
-    // BeginInteractiveRender modified the representations, we need another 
-    // update.
-    this->UpdateAllRepresentations();
-    }
+
+  // Now update all representation pipelines.
+  this->UpdateAllRepresentations();
   this->PerformRender();
+
   this->EndInteractiveRender();
+  pm->SendCleanupPendingProgress(this->ConnectionID);
   this->InRender = false;
 }
 
@@ -413,15 +402,11 @@ void vtkSMViewProxy::InteractiveRender()
 void vtkSMViewProxy::UpdateAllRepresentations()
 {
   vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  pm->SendPrepareProgress(this->ConnectionID);
+
   vtkSmartPointer<vtkCollectionIterator> iter;
   iter.TakeReference(this->Representations->NewIterator());
 
-  // We are calling SendPrepareProgress-SendCleanupPendingProgress
-  // only if any representation is indeed going to update. 
-  // I wonder of this condition is required and we can;t always
-  // called these methods. But since there's minimal effort in calling 
-  // these conditionally, I am letting it be (erring on the safer side).
-  bool enable_progress = false;
   for (iter->InitTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextItem())
     {
     vtkSMRepresentationProxy* repr = 
@@ -431,24 +416,9 @@ void vtkSMViewProxy::UpdateAllRepresentations()
       // Invisible representations are not updated.
       continue;
       }
-
-    if (!enable_progress && repr->UpdateRequired())
-      {
-      // If a representation required an update, than it implies that the
-      // update will result in progress events. We don't to ignore those
-      // progress events, hence we enable progress handling.
-      pm->SendPrepareProgress(this->ConnectionID,
-        vtkProcessModule::CLIENT | vtkProcessModule::DATA_SERVER);
-      enable_progress = true;
-      }
-
     repr->Update(this);
     }
-
-  if (enable_progress)
-    {
-    pm->SendCleanupPendingProgress(this->ConnectionID);
-    }
+  pm->SendCleanupPendingProgress(this->ConnectionID);
 }
 
 //----------------------------------------------------------------------------
@@ -458,13 +428,6 @@ void vtkSMViewProxy::ProcessEvents(vtkObject* caller, unsigned long eventId,
   (void)caller;
   (void)eventId;
   (void)callData;
-
-  if (vtkSMRepresentationProxy::SafeDownCast(caller) && 
-    ( eventId == vtkCommand::ModifiedEvent  ||
-      eventId == vtkCommand::EndEvent))
-    {
-    this->InvalidateDataSizes();
-    }
 }
 
 //-----------------------------------------------------------------------------
@@ -506,7 +469,6 @@ unsigned long vtkSMViewProxy::GetVisibleDisplayedDataSize()
 {
   if (!this->DisplayedDataSizeValid)
     {
-    this->DisplayedDataSizeValid = true;
     this->DisplayedDataSize = 0;
 
     vtkSmartPointer<vtkCollectionIterator> iter;
@@ -520,13 +482,11 @@ unsigned long vtkSMViewProxy::GetVisibleDisplayedDataSize()
         // Skip invisible representations.
         continue;
         }
-
-      vtkPVDataInformation* info = repr->GetDisplayedDataInformation();
-      if (info)
-        {
-        this->DisplayedDataSize += info->GetMemorySize();
-        }
+      // This may partially update the representation pipeline to obtain correct
+      // data size information.
+      this->DisplayedDataSize += repr->GetDisplayedMemorySize();
       }
+    this->DisplayedDataSizeValid = true;
     }
 
   return this->DisplayedDataSize;
@@ -538,7 +498,6 @@ unsigned long vtkSMViewProxy::GetVisibileFullResDataSize()
   if (!this->FullResDataSizeValid)
     {
     this->FullResDataSize = 0;
-    this->FullResDataSizeValid = true;
 
     vtkSmartPointer<vtkCollectionIterator> iter;
     iter.TakeReference(this->Representations->NewIterator());
@@ -551,13 +510,12 @@ unsigned long vtkSMViewProxy::GetVisibileFullResDataSize()
         // Skip invisible representations.
         continue;
         }
-
-      vtkPVDataInformation* info = repr->GetFullResDataInformation();
-      if (info)
-        {
-        this->FullResDataSize += info->GetMemorySize();
-        }
+    
+      // This may partially update the representation pipeline to obtain correct
+      // data size information.
+      this->FullResDataSize += repr->GetFullResMemorySize();
       }
+    this->FullResDataSizeValid = true;
     }
 
   return this->FullResDataSize;

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPVAnimationScene.cxx,v $
+  Module:    vtkPVAnimationScene.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkTimerLog.h"
 
-vtkCxxRevisionMacro(vtkPVAnimationScene, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkPVAnimationScene);
 
 //----------------------------------------------------------------------------

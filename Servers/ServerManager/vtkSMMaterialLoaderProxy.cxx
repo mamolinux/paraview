@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMMaterialLoaderProxy.cxx,v $
+  Module:    vtkSMMaterialLoaderProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -24,7 +24,6 @@
 #include <vtksys/SystemTools.hxx>
 
 vtkStandardNewMacro(vtkSMMaterialLoaderProxy);
-vtkCxxRevisionMacro(vtkSMMaterialLoaderProxy, "$Revision: 1.3 $");
 vtkCxxSetObjectMacro(vtkSMMaterialLoaderProxy, PropertyProxy, vtkSMProxy);
 
 //-----------------------------------------------------------------------------

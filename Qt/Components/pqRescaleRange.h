@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqRescaleRange.h,v $
+   Module:    pqRescaleRange.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -41,8 +41,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QDialog>
 
 class pqRescaleRangeForm;
-class QTimer;
-
 
 class PQCOMPONENTS_EXPORT pqRescaleRange : public QDialog
 {
@@ -52,29 +50,15 @@ public:
   pqRescaleRange(QWidget *parent=0);
   virtual ~pqRescaleRange();
 
-  double getMinimum() const {return this->Minimum;}
-  double getMaximum() const {return this->Maximum;}
+  double getMinimum() const;
+  double getMaximum() const;
   void setRange(double min, double max);
 
+protected slots:
+  void validate();
+
 protected:
-  virtual void hideEvent(QHideEvent *e);
-
-private slots:
-  void handleMinimumEdited();
-  void handleMaximumEdited();
-  void applyTextChanges();
-
-private:
-  void setMinimum();
-  void setMaximum();
-
-private:
   pqRescaleRangeForm *Form;
-  QTimer *EditDelay;
-  double Minimum;
-  double Maximum;
-  bool MinChanged;
-  bool MaxChanged;
 };
 
 #endif

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkFunctionParser.cxx,v $
+  Module:    vtkFunctionParser.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 
 #include <ctype.h>
 
-vtkCxxRevisionMacro(vtkFunctionParser, "$Revision: 1.36 $");
 vtkStandardNewMacro(vtkFunctionParser);
 
 static double vtkParserVectorErrorResult[3] = { VTK_PARSER_ERROR_RESULT, 
@@ -295,6 +294,18 @@ int vtkFunctionParser::DisambiguateOperators()
           vtkErrorMacro("can't raise a vector to a power");
           return 0;
           }
+      case VTK_PARSER_LESS_THAN:
+      case VTK_PARSER_GREATER_THAN:
+      case VTK_PARSER_EQUAL_TO:
+      case VTK_PARSER_AND:
+      case VTK_PARSER_OR:
+        if (tempStack[tempStackPtr] == 1 || tempStack[tempStackPtr-1] == 1)
+          {
+          vtkErrorMacro("Vectors cannot be used in boolean expressions.");
+          return 0;
+          }
+        tempStackPtr--;
+        break;
       case VTK_PARSER_ABSOLUTE_VALUE:
       case VTK_PARSER_EXPONENT:
       case VTK_PARSER_CEILING:
@@ -443,6 +454,56 @@ int vtkFunctionParser::DisambiguateOperators()
         tempStackPtr++;
         tempStack[tempStackPtr] = 1;
         break;
+      case VTK_PARSER_IF:
+        // tempStack[tempStackPtr] = tempStack[2] refers to the bool argument
+        // of if(bool,valtrue,valfalse). tempStack[1] is valtrue, and
+        // tempStack[0] is valfalse.
+        if (tempStack[tempStackPtr] != 0)
+          {
+          vtkErrorMacro("first argument of if(bool,valtrue,valfalse) cannot be a vector");
+          return 0;
+          }
+        else if (tempStack[tempStackPtr-1] != 0 &&
+                 tempStack[tempStackPtr-2] != 0)
+          {
+          this->ByteCode[i] = VTK_PARSER_VECTOR_IF;
+          }
+        else if ((tempStack[tempStackPtr-1] == 0 &&
+                  tempStack[tempStackPtr-2] != 0) ||
+                 (tempStack[tempStackPtr-1] != 0 &&
+                  tempStack[tempStackPtr-2] == 0))
+          {
+          vtkErrorMacro("the if function expects the second and third arguments to be either 2 vectors or 2 scalars");
+          return 0;
+          }
+        tempStackPtr--;
+        tempStackPtr--;
+        break;
+      case VTK_PARSER_VECTOR_IF:
+        // tempStack[tempStackPtr] = tempStack[2] refers to the bool argument
+        // of if(bool,valtrue,valfalse). tempStack[1] is valtrue, and
+        // tempStack[0] is valfalse.
+        if (tempStack[tempStackPtr] != 0)
+          {
+          vtkErrorMacro("first argument of if(bool,valtrue,valfalse) cannot be a vector");
+          return 0;
+          }
+        else if (tempStack[tempStackPtr-1] != 1 &&
+                 tempStack[tempStackPtr-2] != 1)
+          {
+          this->ByteCode[i] = VTK_PARSER_IF;
+          }
+        else if ((tempStack[tempStackPtr-1] == 0 &&
+                  tempStack[tempStackPtr-2] != 0) ||
+                 (tempStack[tempStackPtr-1] != 0 &&
+                  tempStack[tempStackPtr-2] == 0))
+          {
+          vtkErrorMacro("the if function expects the second and third arguments to be either 2 vectors or 2 scalars");
+          return 0;
+          }
+        tempStackPtr--;
+        tempStackPtr--;
+        break;
       default:
         if ((this->ByteCode[i] - VTK_PARSER_BEGIN_VARIABLES) <
             this->NumberOfScalarVariables)
@@ -462,7 +523,7 @@ int vtkFunctionParser::DisambiguateOperators()
   return 1;
 }
 
-void vtkFunctionParser::Evaluate()
+bool vtkFunctionParser::Evaluate()
 {
   int numBytesProcessed;
   int numImmediatesProcessed = 0;
@@ -476,7 +537,7 @@ void vtkFunctionParser::Evaluate()
     {
     if (this->Parse() == 0)
       {
-      return;
+      return false;
       }
     }
 
@@ -515,7 +576,7 @@ void vtkFunctionParser::Evaluate()
           else
             {
             vtkErrorMacro("Trying to divide by zero");
-            return;
+            return false;
             }
           }
         else
@@ -551,7 +612,7 @@ void vtkFunctionParser::Evaluate()
           else
             {
             vtkErrorMacro("Trying to take a logarithm of a negative value");
-            return;
+            return false;
             }
           }
         else
@@ -569,7 +630,7 @@ void vtkFunctionParser::Evaluate()
           else
             {
             vtkErrorMacro("Trying to take a logarithm of a negative value");
-            return;
+            return false;
             }
           }
         else
@@ -587,7 +648,7 @@ void vtkFunctionParser::Evaluate()
           else
             {
             vtkErrorMacro("Trying to take a logarithm of a negative value");
-            return;
+            return false;
             }
           }
         else
@@ -606,7 +667,7 @@ void vtkFunctionParser::Evaluate()
           else
             {
             vtkErrorMacro("Trying to take a square root of a negative value");
-            return;
+            return false;
             }
           }
         else
@@ -633,7 +694,7 @@ void vtkFunctionParser::Evaluate()
           else
             {
             vtkErrorMacro("Trying to take asin of a value < -1 or > 1");
-            return;
+            return false;
             }
           }
         else
@@ -651,7 +712,7 @@ void vtkFunctionParser::Evaluate()
           else
             {
             vtkErrorMacro("Trying to take acos of a value < -1 or > 1");
-            return;
+            return false;
             }
           }
         else
@@ -797,6 +858,71 @@ void vtkFunctionParser::Evaluate()
         this->Stack[++stackPosition] = 0;
         this->Stack[++stackPosition] = 1;
         break;
+      case VTK_PARSER_LESS_THAN:
+        this->Stack[stackPosition-1] = (this->Stack[stackPosition-1] < this->Stack[stackPosition]);
+        stackPosition--;
+        break;
+      case VTK_PARSER_GREATER_THAN:
+        this->Stack[stackPosition-1] = (this->Stack[stackPosition-1] > this->Stack[stackPosition]);
+        stackPosition--;
+        break;
+      case VTK_PARSER_EQUAL_TO:
+        this->Stack[stackPosition-1] = (this->Stack[stackPosition-1] == this->Stack[stackPosition]);
+        stackPosition--;
+        break;
+      case VTK_PARSER_AND:
+        this->Stack[stackPosition-1] = (this->Stack[stackPosition-1] && this->Stack[stackPosition]);
+        stackPosition--;
+        break;
+      case VTK_PARSER_OR:
+        this->Stack[stackPosition-1] = (this->Stack[stackPosition-1] || this->Stack[stackPosition]);
+        stackPosition--;
+        break;
+      case VTK_PARSER_IF:
+        {
+        // Stack[stackPosition]=Stack[2] refers to the bool
+        // argument of if(bool,valtrue,valfalse). Stack[1] is valtrue, and
+        // Stack[0] is valfalse.
+        int result = stackPosition - 2;
+        int valFalse = stackPosition - 2;
+        int valTrue = stackPosition - 1;
+        int boolArg = stackPosition;
+        
+        if (this->Stack[boolArg])
+          this->Stack[result] = this->Stack[valTrue];
+        else
+          this->Stack[result] = this->Stack[valFalse];
+        stackPosition -= 2;
+        break;
+        }
+      case VTK_PARSER_VECTOR_IF:
+        {
+        int xResult = stackPosition - 6;
+        int yResult = stackPosition - 5;
+        int zResult = stackPosition - 4;
+        int xValFalse = stackPosition - 6;
+        int yValFalse = stackPosition - 5;
+        int zValFalse = stackPosition - 4;
+        int xValTrue = stackPosition - 3;
+        int yValTrue = stackPosition - 2;
+        int zValTrue = stackPosition - 1;
+        int boolArg = stackPosition;
+        
+        if (this->Stack[boolArg])
+          {
+          this->Stack[xResult] = this->Stack[xValTrue];
+          this->Stack[yResult] = this->Stack[yValTrue];
+          this->Stack[zResult] = this->Stack[zValTrue];
+          }
+        else
+          {
+          this->Stack[xResult] = this->Stack[xValFalse];
+          this->Stack[yResult] = this->Stack[yValFalse];
+          this->Stack[zResult] = this->Stack[zValFalse];
+          }
+        stackPosition -= 4;
+        break;
+        }
       default:
         if ((this->ByteCode[numBytesProcessed] -
              VTK_PARSER_BEGIN_VARIABLES) < this->NumberOfScalarVariables)
@@ -821,6 +947,8 @@ void vtkFunctionParser::Evaluate()
   this->StackPointer = stackPosition;
 
   this->EvaluateMTime.Modified();
+
+  return true;
 }
 
 int vtkFunctionParser::IsScalarResult()
@@ -828,7 +956,8 @@ int vtkFunctionParser::IsScalarResult()
   if (this->VariableMTime.GetMTime() > this->EvaluateMTime.GetMTime() || 
       this->FunctionMTime.GetMTime() > this->EvaluateMTime.GetMTime())
     {
-    this->Evaluate();
+      if (this->Evaluate() == false)
+        return 0;
     }
   return (this->StackPointer == 0);
 }
@@ -848,7 +977,8 @@ int vtkFunctionParser::IsVectorResult()
   if (this->VariableMTime.GetMTime() > this->EvaluateMTime.GetMTime() || 
       this->FunctionMTime.GetMTime() > this->EvaluateMTime.GetMTime())
     {
-    this->Evaluate();
+      if (this->Evaluate() == false)
+        return 0;
     }
   return (this->StackPointer == 2);
 }
@@ -1196,7 +1326,8 @@ void vtkFunctionParser::RemoveSpaces()
   
   delete [] this->Function;
   this->Function = new char[this->FunctionLength+1];
-  strncpy(this->Function, tempString, this->FunctionLength);
+  strncpy(this->Function, tempString,
+          static_cast<size_t>(this->FunctionLength));
   this->Function[this->FunctionLength] = '\0';
   delete [] tempString;
 }
@@ -1204,43 +1335,71 @@ void vtkFunctionParser::RemoveSpaces()
 int vtkFunctionParser::OperatorWithinVariable(int idx)
 {
   int i;
-  char *tmpString;
+  char *tmpString = NULL;
   int start, end;
   
-  for (i = 0; i < this->NumberOfScalarVariables; i++)
+  for ( i = 0;  i < this->NumberOfScalarVariables;  i ++ )
     {
-    if (strchr(this->ScalarVariableNames[i], this->Function[idx]) != 0)
+    end = 0;
+
+    if (  strchr( this->ScalarVariableNames[i], this->Function[idx] ) != 0  )
       {
-      tmpString = strstr(this->Function, this->ScalarVariableNames[i]);
-      if (tmpString)
+      if (    (  tmpString = strstr( this->Function, this->ScalarVariableNames[i] )  )    )
         {
-        start = static_cast<int>(tmpString - this->Function);
-        end = start + strlen(this->ScalarVariableNames[i]);
-        if (start <= idx && end >= idx)
+        do
           {
-          return 1;
-          }
-        }
-      }
-    }
-  for (i = 0; i < this->NumberOfVectorVariables; i++)
-    {
-    if (strchr(this->VectorVariableNames[i], this->Function[idx]) != 0)
-      {
-      tmpString = strstr(this->Function, this->VectorVariableNames[i]);
-      if (tmpString)
-        {
-        start = static_cast<int>(tmpString - this->Function);
-        end = start + strlen(this->VectorVariableNames[i]);
-        if (start <= idx && end >= idx)
-          {
-          return 1;
-          }
+          if (tmpString)
+            {
+            start = static_cast<int>(tmpString - this->Function);
+            end   = start + static_cast<int>( strlen(this->ScalarVariableNames[i]) );
+
+            // the variable being investigated does contain an operator (at idx)
+            if ( start <= idx && idx <= end )  return  1;       
+
+            // just in case of one or even more occurrences of the
+            // variable name (being investigated) preceding "idx" in this->Function[]
+            // As suggested by 7islands, a greedy search is used here
+            if ( end <= idx )  // to save strstr()  whenever possible
+            tmpString = strstr( this->Function + end, this->ScalarVariableNames[i] );
+            }
+          else  break;
+          } while ( end <= idx );
         }
       }
     }
   
-  return 0;
+  for ( i = 0;  i < this->NumberOfVectorVariables;  i ++ )
+    {
+    end = 0;
+
+    if (  strchr( this->VectorVariableNames[i], this->Function[idx] ) != 0  )
+      {
+      if (    (  tmpString = strstr( this->Function, this->VectorVariableNames[i] )  )    )
+        {
+        do
+          {
+          if (tmpString)
+            {
+            start = static_cast<int>(tmpString - this->Function);
+            end   = start + static_cast<int>( strlen(this->VectorVariableNames[i]) );
+
+            // the variable being investigated does contain an operator (at idx)
+            if ( start <= idx && idx <= end )  return  1;       
+
+            // just in case of one or even more occurrences of the
+            // variable name (being investigated) preceding "idx" in this->Function[]
+            // As suggested by 7islands, a greedy search is used here
+            if ( end <= idx )  // to save strstr()  whenever possible
+            tmpString = strstr( this->Function + end, this->VectorVariableNames[i] );
+            }
+          else  break;
+          } while ( end <= idx );
+        }
+      }
+    }
+
+  tmpString = NULL;
+  return  0;
 }
 
 int vtkFunctionParser::CheckSyntax()
@@ -1249,16 +1408,19 @@ int vtkFunctionParser::CheckSyntax()
   char* ptr;
   int functionNumber, constantNumber;
   int *expectCommaOnParenthesisCount = new int[this->FunctionLength];
+  int *expectTwoCommasOnParenthesisCount = new int[this->FunctionLength];
   int i;
   
   for (i = 0; i < this->FunctionLength; i++)
     {
     expectCommaOnParenthesisCount[i] = 0;
+    expectTwoCommasOnParenthesisCount[i] = 0;
     }
   
   while (1)
     {
     currentChar = this->Function[index];
+    bool breakToOuterLoop = false;
     
     // Check for valid operand (must appear)
     
@@ -1271,12 +1433,13 @@ int vtkFunctionParser::CheckSyntax()
         vtkErrorMacro("Syntax error: unary minus with no operand;"
                       << " see position " << index);
         delete [] expectCommaOnParenthesisCount;
+        delete [] expectTwoCommasOnParenthesisCount;
         return 0;
         }
       }
 
     // Check for math function
-    if ((functionNumber = this->GetMathFunctionNumber(index)))
+    if ((functionNumber = this->GetMathFunctionNumberByCheckingParenthesis(index)))
       {
       if ((functionNumber == VTK_PARSER_MIN) ||
           (functionNumber == VTK_PARSER_MAX) ||
@@ -1284,15 +1447,24 @@ int vtkFunctionParser::CheckSyntax()
         {
         expectCommaOnParenthesisCount[parenthesisCount+1] = 1;
         }
+      if (functionNumber == VTK_PARSER_IF)
+        {
+        expectTwoCommasOnParenthesisCount[parenthesisCount+1] = 1;
+        }
       index += this->GetMathFunctionStringLength(functionNumber);
       currentChar = this->Function[index];
-      if ( currentChar != '(' )
-        {
-        vtkErrorMacro("Syntax error: input to math function not in "
-                      << "parentheses; see position " << index);
-        delete [] expectCommaOnParenthesisCount;
-        return 0;
-        }
+      
+      // == currentChar should always be '(' here == a fix to Bug #9208
+      // since GetMathFunctionNumberByCheckingParenthesis() is employed above
+      
+      //if ( currentChar != '(' )
+      //  {
+      //  vtkErrorMacro("Syntax error: input to math function not in "
+      //                << "parentheses; see position " << index);
+      //  delete [] expectCommaOnParenthesisCount;
+      //  delete [] expectTwoCommasOnParenthesisCount;
+      //  return 0;
+      //  }
       }
     
     // Check for opening parenthesis
@@ -1307,7 +1479,10 @@ int vtkFunctionParser::CheckSyntax()
     if(isdigit(currentChar) ||
        (currentChar == '.' && isdigit(this->Function[index+1])))
       {
-      strtod(&this->Function[index], &ptr);
+      double value=strtod(&this->Function[index], &ptr);
+      // ignore the return value, we just try to figure out
+      // the position of the pointer after the double value.
+      static_cast<void>(value);
       index += int(ptr-&this->Function[index]);
       currentChar = this->Function[index];
       }
@@ -1317,6 +1492,14 @@ int vtkFunctionParser::CheckSyntax()
       index += this->GetMathConstantStringLength(constantNumber);
       currentChar = this->Function[index];
       }
+    // End paraenthesis should indicate that the next character might be a
+    // comma. This is a hack because the while (currentChar == ') below checks
+    // for an incorrect number of commas.
+    else if (currentChar == ')')
+      {
+      ++index;
+      currentChar = this->Function[index];
+      }
     else
       { // Check for variable
       if (!this->IsVariableName(index))
@@ -1324,6 +1507,7 @@ int vtkFunctionParser::CheckSyntax()
         vtkErrorMacro("Syntax error: expecting a variable name; "
                       << "see position " << index);
         delete [] expectCommaOnParenthesisCount;
+        delete [] expectTwoCommasOnParenthesisCount;
         return 0;
         }
       index += this->GetVariableNameLength(this->GetOperandNumber(index) -
@@ -1332,12 +1516,24 @@ int vtkFunctionParser::CheckSyntax()
       }
 
     // Check for possible second number from min or max function
-    if (expectCommaOnParenthesisCount[parenthesisCount])
+    if (expectCommaOnParenthesisCount[parenthesisCount] > 0)
       {
       // Check for comma
       if (currentChar == ',')
         {
-        expectCommaOnParenthesisCount[parenthesisCount] = 2;
+        expectCommaOnParenthesisCount[parenthesisCount] += 1;
+        index++;
+        continue;
+        }
+      }
+
+    // Check for possible second or third number from if function
+    if (expectTwoCommasOnParenthesisCount[parenthesisCount] > 0)
+      {
+      // Check for comma
+      if (currentChar == ',')
+        {
+        expectTwoCommasOnParenthesisCount[parenthesisCount] += 1;
         index++;
         continue;
         }
@@ -1346,14 +1542,32 @@ int vtkFunctionParser::CheckSyntax()
     // Check for closing parenthesis
     while ( currentChar == ')' )
       {
-      if (expectCommaOnParenthesisCount[parenthesisCount] == 1)
+      if (expectCommaOnParenthesisCount[parenthesisCount] != 0 &&
+            expectCommaOnParenthesisCount[parenthesisCount] != 2)
         {
         // We can't be closing this function if
-        // expectCommaOnParenthesisCount[..] is still 1; either it was always
+        // expectCommaOnParenthesisCount[..] is not 2; either it was always
         // 0 or it should have been incremented to 2.
         vtkErrorMacro("Syntax Error: two parameters separated by commas "
-                      << "expected; see position " << index);
+                      << "expected; "
+                      << expectCommaOnParenthesisCount[parenthesisCount]
+                      << " found; see position " << index);
         delete [] expectCommaOnParenthesisCount;
+        delete [] expectTwoCommasOnParenthesisCount;
+        return 0;
+        }
+      if (expectTwoCommasOnParenthesisCount[parenthesisCount] != 0 &&
+          expectTwoCommasOnParenthesisCount[parenthesisCount] != 3)
+        {
+        // We can't be closing this function if
+        // expectCommaOnParenthesisCount[..] is not 3; either it was always
+        // 0 or it should have been incremented to 3.
+        vtkErrorMacro("Syntax Error: three parameters separated by commas "
+                      << "expected; "
+                      << expectTwoCommasOnParenthesisCount[parenthesisCount]
+                      << " found; see position " << index);
+        delete [] expectCommaOnParenthesisCount;
+        delete [] expectTwoCommasOnParenthesisCount;
         return 0;
         }
       parenthesisCount--;
@@ -1362,6 +1576,7 @@ int vtkFunctionParser::CheckSyntax()
         vtkErrorMacro("Syntax Error: mismatched parenthesis; see position " 
                       << index);
         delete [] expectCommaOnParenthesisCount;
+        delete [] expectTwoCommasOnParenthesisCount;
         return 0;
         }
       if( this->Function[index - 1] == '(' )
@@ -1369,11 +1584,31 @@ int vtkFunctionParser::CheckSyntax()
         vtkErrorMacro("Syntax Error: empty parentheses; see position " 
                       << index);
         delete [] expectCommaOnParenthesisCount;
+        delete [] expectTwoCommasOnParenthesisCount;
         return 0;
         }
+
+      // Check for possible argument in a multiple argument function. In this
+      // case the next character might be a comman, so break out to the outer
+      // loop before incrementing index. 
+      if ((expectCommaOnParenthesisCount[parenthesisCount] > 0 &&
+           expectCommaOnParenthesisCount[parenthesisCount] < 2) ||
+          (expectTwoCommasOnParenthesisCount[parenthesisCount] > 0 &&
+           expectTwoCommasOnParenthesisCount[parenthesisCount] < 3))
+        {
+        breakToOuterLoop = true;
+        break;
+        }
+
       currentChar = this->Function[++index];
-      }
+      } // while ( currentChar == ')' )
     
+    // If necessary, break out to the outer loop.
+    if (breakToOuterLoop == true)
+      {
+      continue;
+      }
+
     // If we get here, we have a legal operand and now a legal operator or
     // end of string must follow.
     
@@ -1383,19 +1618,30 @@ int vtkFunctionParser::CheckSyntax()
       {
       break;
       }
+
     // Check for operator
-    if(!this->IsElementaryOperator(currentChar))
+    if(!this->IsElementaryOperator(currentChar) &&
+       currentChar != '<' &&
+       currentChar != '>' &&
+       currentChar != '=' &&
+       currentChar != '&' &&
+       currentChar != '|' &&
+       currentChar != ',')
       {
       vtkErrorMacro("Syntax error: operator expected; see position "
                     << index);
       delete [] expectCommaOnParenthesisCount;
+      delete [] expectTwoCommasOnParenthesisCount;
       return 0;
       }
-    
-    // If we get here, we have an operand and an operator; the next loop will
-    // check for another operand (must appear)
-    index++;
-    } // while
+
+    if (currentChar != ',')    
+      {
+      // If we get here, we have an operand and an operator; the next loop will
+      // check for another operand (must appear)
+      index++;
+      }
+    } // while(1)
   
   // Check that all opened parentheses are also closed
   if(parenthesisCount > 0)
@@ -1403,12 +1649,14 @@ int vtkFunctionParser::CheckSyntax()
     vtkErrorMacro("Syntax Error: missing closing parenthesis; see position " 
                   << index);
     delete [] expectCommaOnParenthesisCount;
+    delete [] expectTwoCommasOnParenthesisCount;
     return 0;
     }
 
   
   // The string is ok
   delete [] expectCommaOnParenthesisCount;
+  delete [] expectTwoCommasOnParenthesisCount;
   return 1;
 }
 
@@ -1442,7 +1690,8 @@ void vtkFunctionParser::BuildInternalSubstringStructure(int beginIndex,
 {
   int mathFunctionNum, beginIndex2;
   int opNum, parenthesisCount, i;
-  static const char* const elementaryMathOps = "+-.*/^";
+  // in order of reverse precedence
+  static const char* const elementaryMathOps = "|&=<>+-.*/^";
   
   if (this->IsSubstringCompletelyEnclosed(beginIndex, endIndex))
     {
@@ -1505,21 +1754,63 @@ void vtkFunctionParser::BuildInternalSubstringStructure(int beginIndex,
               {
               this->BuildInternalSubstringStructure(beginIndex2+1, i-1);
               this->BuildInternalSubstringStructure(i+1, endIndex-1);
-              this->AddInternalByte(mathFunctionNum);
+              this->AddInternalByte(
+                static_cast<unsigned char>(mathFunctionNum));
               this->StackPointer--;
               return;
               }
-            }
-          }
+            } // for (i = endIndex-1; i > beginIndex2; i--)
+          } // VTK_PARSER_MIN, ...
+        
+        if (mathFunctionNum == VTK_PARSER_IF)
+          {
+          // if(bool, valtrue, valfalse)
+          int numCommas = 0;
+          int secondCommaIndex = endIndex;
+          parenthesisCount = 0;
+          for (i = endIndex-1; i > beginIndex2; i--)
+            {
+            if (this->Function[i] == ')')
+              {
+              parenthesisCount++;
+              }
+            else if (this->Function[i] == '(')
+              {
+              parenthesisCount--;
+              }
+            if (parenthesisCount == 0 && this->Function[i] == ',')
+              {
+              numCommas++;
+              if (numCommas == 1)
+                {
+                // third arg
+                secondCommaIndex = i;
+                this->BuildInternalSubstringStructure(i+1, endIndex-1);
+                }
+              else // numCommas == 2
+                {
+                // second arg
+                this->BuildInternalSubstringStructure(i+1, secondCommaIndex-1);
+                // first arg
+                this->BuildInternalSubstringStructure(beginIndex2+1, i-1);
+                this->AddInternalByte(
+                  static_cast<unsigned char>(mathFunctionNum));
+                this->StackPointer--;
+                return;
+                }
+              } // if (parenthesisCount == 0 ... )
+            } // for (i = endIndex-1; i > beginIndex2; i--)
+          } // VTK_PARSER_IF, ...
 
         this->BuildInternalSubstringStructure(beginIndex2+1, endIndex-1);
-        this->AddInternalByte(mathFunctionNum);
+        this->AddInternalByte(static_cast<unsigned char>(mathFunctionNum));
         return;
-        }
-      }
-    }
+        } // if (this->IsSubstringCompletelyEnclosed ... )
+      } // if (mathFunctionNum > 0)
+    } // if (isalpha(this->Function[beginIndex]))
 
-  for (opNum = 0; opNum < 6; opNum++)
+  int numMathOps = static_cast<int>(strlen(elementaryMathOps));
+  for (opNum = 0; opNum < numMathOps; opNum++)
     {
     parenthesisCount = 0;
     for (i = endIndex; i > beginIndex; i--)
@@ -1533,6 +1824,7 @@ void vtkFunctionParser::BuildInternalSubstringStructure(int beginIndex,
         parenthesisCount--;
         }
       if (parenthesisCount == 0 &&
+          // arithmetic or boolean
           this->Function[i] == elementaryMathOps[opNum] &&
           !(this->Function[i] == '-' &&
             (this->IsElementaryOperator(this->Function[i-1]) ||
@@ -1551,8 +1843,8 @@ void vtkFunctionParser::BuildInternalSubstringStructure(int beginIndex,
         this->StackPointer--;
         return;
         }
-      }
-    }
+      } // end of   for (i = endIndex; i > beginIndex; i--)
+    } // end of   for (opNum = 0; opNum < numMathOps; opNum++)
 
   beginIndex2 = beginIndex;
   if (this->Function[beginIndex] == '-')
@@ -1633,7 +1925,10 @@ int vtkFunctionParser::IsSubstringCompletelyEnclosed(int beginIndex,
 }
 
 int vtkFunctionParser::GetMathFunctionNumber(int currentIndex)
-{
+{ 
+  // For addition of any new math function, please update 
+  // function GetMathFunctionNumberByCheckingParenthesis()
+  
   if (strncmp(&this->Function[currentIndex], "abs", 3) == 0)
     {
     return VTK_PARSER_ABSOLUTE_VALUE;
@@ -1728,8 +2023,87 @@ int vtkFunctionParser::GetMathFunctionNumber(int currentIndex)
     {
     return VTK_PARSER_NORMALIZE;
     }
+  if (strncmp(&this->Function[currentIndex], "if", 2) == 0)
+    {
+    return VTK_PARSER_IF;
+    }
   
   return 0;
+}
+
+int vtkFunctionParser::GetMathFunctionNumberByCheckingParenthesis
+  ( int currentIndex )
+{ 
+  // This function assumes that RemoveSpaces() has been called and 
+  // hence involves the check on the '(' that immediately follows a
+  // valid function. Addressing '(' here instead of in CheckSyntax()
+  // allows for early detection of grammar errors, i.e., lack of '(',
+  // and hence simplifies the parsing process.
+  
+  // For addition of any new math function, please update NUMBFUNCS
+  // and add an entry to each of the three arrays below.
+  
+  const  int  NUMBFUNCS                =  24;
+  
+  static int  charsLens[NUMBFUNCS]     = { 4,       4,        5,       6,
+                                           3,       6,        4,       5,
+                                           4,       5,        4,       5,
+                                           4,       5,        5,       5,
+                                           5,       4,        4,       6,
+                                           5,       4,        5,       3
+                                         };
+                                  
+  static int  funcNumbs[NUMBFUNCS]     = { VTK_PARSER_ABSOLUTE_VALUE,
+                                           VTK_PARSER_EXPONENT,
+                                           VTK_PARSER_CEILING,
+                                           VTK_PARSER_FLOOR,
+                                    
+                                           VTK_PARSER_LOGARITHME,
+                                           VTK_PARSER_LOGARITHM10,
+                                           VTK_PARSER_LOGARITHM,
+                                           VTK_PARSER_SQUARE_ROOT,
+                                    
+                                           VTK_PARSER_SINE,
+                                           VTK_PARSER_HYPERBOLIC_SINE,
+                                           VTK_PARSER_COSINE,
+                                           VTK_PARSER_HYPERBOLIC_COSINE,
+                                    
+                                           VTK_PARSER_TANGENT,
+                                           VTK_PARSER_HYPERBOLIC_TANGENT,
+                                           VTK_PARSER_ARCSINE,
+                                           VTK_PARSER_ARCCOSINE,
+                                    
+                                           VTK_PARSER_ARCTANGENT,
+                                           VTK_PARSER_MIN,
+                                           VTK_PARSER_MAX,
+                                           VTK_PARSER_CROSS,
+                                    
+                                           VTK_PARSER_SIGN,
+                                           VTK_PARSER_MAGNITUDE,
+                                           VTK_PARSER_NORMALIZE,
+                                           VTK_PARSER_IF
+                                         };
+  
+  static char funcNames[NUMBFUNCS][10] = { "abs(",  "exp(",   "ceil(", "floor(", 
+                                           "ln(",   "log10(", "log(",  "sqrt(", 
+                                           "sin(",  "sinh(",  "cos(",  "cosh(",
+                                           "tan(",  "tanh(",  "asin(", "acos(",
+                                           "atan(", "min(",   "max(",  "cross(",
+                                           "sign(", "mag(",   "norm(", "if("
+                                         };
+                                  
+  int   isMatched = 0;
+  int   retNumber = 0;
+  for ( int i = 0; i < NUMBFUNCS && isMatched == 0; i ++ )
+    {
+    isMatched = (  strncmp( this->Function + currentIndex, 
+                            funcNames[i], charsLens[i] 
+                          ) == 0  
+                )  ?  1  :  0;
+    retNumber = isMatched * funcNumbs[i];
+    }
+  
+  return retNumber;
 }
 
 int vtkFunctionParser::GetMathFunctionStringLength(int mathFunctionNumber)
@@ -1737,6 +2111,7 @@ int vtkFunctionParser::GetMathFunctionStringLength(int mathFunctionNumber)
   switch (mathFunctionNumber)
     {
     case VTK_PARSER_LOGARITHME:
+    case VTK_PARSER_IF:
       return 2;
     case VTK_PARSER_ABSOLUTE_VALUE:
     case VTK_PARSER_EXPONENT:
@@ -1822,9 +2197,7 @@ int vtkFunctionParser::FindEndOfMathFunction(int beginIndex)
     {
     i++;
     }
-
   i++;
-
   for (parenthesisCount = 1; parenthesisCount > 0; ++i)
     {
     parenthesisCount += (this->Function[i] == '(' ? 1 :
@@ -1842,16 +2215,37 @@ int vtkFunctionParser::FindEndOfMathConstant(int beginIndex)
   return beginIndex;
 }
 
-int vtkFunctionParser::GetElementaryOperatorNumber(char op)
+unsigned char vtkFunctionParser::GetElementaryOperatorNumber(char op)
 {
   static const char* const operators = "+-*/^";
   int i;
+
+  if (op == '<')
+    {
+    return VTK_PARSER_LESS_THAN;
+    }
+  if (op == '>')
+    {
+    return VTK_PARSER_GREATER_THAN;
+    }
+  if (op == '=')
+    {
+    return VTK_PARSER_EQUAL_TO;
+    }
+  if (op == '&')
+    {
+    return VTK_PARSER_AND;
+    }
+  if (op == '|')
+    {
+    return VTK_PARSER_OR;
+    }
   
   for(i = 0; i < 5; i++)
     {
     if (operators[i] == op)
       {
-      return VTK_PARSER_ADD + i;
+      return static_cast<unsigned char>(VTK_PARSER_ADD + i);
       }
     }
   if (op == '.')
@@ -1862,7 +2256,7 @@ int vtkFunctionParser::GetElementaryOperatorNumber(char op)
   return 0;
 }
 
-int vtkFunctionParser::GetOperandNumber(int currentIndex)
+unsigned char vtkFunctionParser::GetOperandNumber(int currentIndex)
 {
   int i, variableIndex = -1;
 
@@ -1923,7 +2317,8 @@ int vtkFunctionParser::GetOperandNumber(int currentIndex)
     }
   if (variableIndex >= 0)
     {
-    return VTK_PARSER_BEGIN_VARIABLES + variableIndex;
+    return static_cast<unsigned char>(
+      VTK_PARSER_BEGIN_VARIABLES + variableIndex);
     }
 
   for (i = 0; i < this->NumberOfVectorVariables; i++)
@@ -1941,7 +2336,9 @@ int vtkFunctionParser::GetOperandNumber(int currentIndex)
     }
   if (variableIndex >= 0)
     {
-    return VTK_PARSER_BEGIN_VARIABLES + variableIndex + this->NumberOfScalarVariables;
+    return static_cast<unsigned char>(
+      VTK_PARSER_BEGIN_VARIABLES + variableIndex
+      + this->NumberOfScalarVariables);
     }
   
   return 0;
@@ -2022,7 +2419,7 @@ void vtkFunctionParser::PrintSelf(ostream& os, vtkIndent indent)
 
   if (this->EvaluateMTime.GetMTime() > this->FunctionMTime.GetMTime() &&
       this->EvaluateMTime.GetMTime() > this->VariableMTime.GetMTime() &&
-      this->StackPointer == 0 || this->StackPointer == 2)
+      (this->StackPointer == 0 || this->StackPointer == 2))
     {
     if (this->StackPointer == 0)
       {

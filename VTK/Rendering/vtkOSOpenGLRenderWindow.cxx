@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   Visualization Toolkit
-Module:    $RCSfile: vtkOSOpenGLRenderWindow.cxx,v $
+Module:    vtkOSOpenGLRenderWindow.cxx
 
 Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
 All rights reserved.
@@ -76,7 +76,6 @@ vtkOSOpenGLRenderWindowInternal::vtkOSOpenGLRenderWindowInternal(
 
 
 #ifndef VTK_IMPLEMENT_MESA_CXX
-vtkCxxRevisionMacro(vtkOSOpenGLRenderWindow, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkOSOpenGLRenderWindow);
 #endif
 
@@ -116,6 +115,15 @@ vtkOSOpenGLRenderWindow::~vtkOSOpenGLRenderWindow()
 {
   // close-down all system-specific drawing resources
   this->Finalize();
+  
+  vtkRenderer* ren;
+  this->Renderers->InitTraversal();
+  for ( ren = vtkOpenGLRenderer::SafeDownCast(this->Renderers->GetNextItemAsObject());
+        ren != NULL;
+        ren = vtkOpenGLRenderer::SafeDownCast(this->Renderers->GetNextItemAsObject())  )
+    {
+    ren->SetRenderWindow(NULL);
+    }
 
   delete this->Internal;
 
@@ -164,6 +172,7 @@ void vtkOSOpenGLRenderWindow::DestroyWindow()
         ren = vtkOpenGLRenderer::SafeDownCast(this->Renderers->GetNextItemAsObject())  )
     {
     ren->SetRenderWindow(NULL);
+    ren->SetRenderWindow(this);
     }
 
 
@@ -352,6 +361,20 @@ void vtkOSOpenGLRenderWindow::MakeCurrent()
       }
     }
 }
+
+// ----------------------------------------------------------------------------
+// Description:
+// Tells if this window is the current OpenGL context for the calling thread.
+bool vtkOSOpenGLRenderWindow::IsCurrent()
+{
+  bool result=false;
+  if(this->Internal->OffScreenContextId)
+    {
+    result=this->Internal->OffScreenContextId==OSMesaGetCurrentContext();
+    }
+  return result;
+}
+
 
 void vtkOSOpenGLRenderWindow::SetForceMakeCurrent()
 {

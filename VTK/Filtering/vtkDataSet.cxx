@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataSet.cxx,v $
+  Module:    vtkDataSet.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,7 +28,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkDataSet, "$Revision: 1.12 $");
 
 //----------------------------------------------------------------------------
 // Constructor with default bounds (0,1, 0,1, 0,1).
@@ -58,6 +57,13 @@ void vtkDataSet::Initialize()
 
   this->CellData->Initialize();
   this->PointData->Initialize();
+}
+
+//----------------------------------------------------------------------------
+void vtkDataSet::CopyAttributes(vtkDataSet *ds)
+{
+  this->GetPointData()->PassData(ds->GetPointData());
+  this->GetCellData()->PassData(ds->GetCellData());
 }
 
 //----------------------------------------------------------------------------
@@ -544,7 +550,7 @@ void vtkDataSet::GenerateGhostLevelArray()
           //cerr << "   " << di << ", " << dj << ", " << dk << endl;
           //cerr << dist << endl;
           
-          levels->InsertNextValue((unsigned char)dist);
+          levels->InsertNextValue(static_cast<unsigned char>(dist));
           }
         }
       }
@@ -622,7 +628,7 @@ void vtkDataSet::GenerateGhostLevelArray()
             dist = dk;
             }
 
-          levels->InsertNextValue((unsigned char)dist);
+          levels->InsertNextValue(static_cast<unsigned char>(dist));
           }
         }
       }
@@ -643,6 +649,36 @@ vtkDataSet* vtkDataSet::GetData(vtkInformation* info)
 vtkDataSet* vtkDataSet::GetData(vtkInformationVector* v, int i)
 {
   return vtkDataSet::GetData(v->GetInformationObject(i));
+}
+
+//----------------------------------------------------------------------------
+vtkFieldData* vtkDataSet::GetAttributesAsFieldData(int type)
+{
+  switch(type)
+    {
+    case POINT:
+      return this->GetPointData();
+      break;
+    case CELL:
+      return this->GetCellData();
+      break;
+    }
+  return this->Superclass::GetAttributesAsFieldData(type);
+}
+
+//----------------------------------------------------------------------------
+vtkIdType vtkDataSet::GetNumberOfElements(int type)
+{
+  switch (type)
+    {
+    case POINT:
+      return this->GetNumberOfPoints();
+      break;
+    case CELL:
+      return this->GetNumberOfCells();
+      break;
+    }
+  return this->Superclass::GetNumberOfElements(type);;
 }
 
 //----------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkFLUENTReader.cxx,v $
+  Module:    vtkFLUENTReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -58,11 +58,13 @@
 #include <ctype.h>
 #include <sys/stat.h>
 
-vtkCxxRevisionMacro(vtkFLUENTReader, "$Revision: 1.14 $");
 vtkStandardNewMacro(vtkFLUENTReader);
 
+#define VTK_FILE_BYTE_ORDER_BIG_ENDIAN 0
+#define VTK_FILE_BYTE_ORDER_LITTLE_ENDIAN 1
+
 //Structures
-struct Cell
+struct vtkFLUENTReader::Cell
 {
   int type;
   int zone;
@@ -72,7 +74,7 @@ struct Cell
   vtkstd::vector< int > nodes;
 };
 
-struct Face
+struct vtkFLUENTReader::Face
 {
   int type;
   int zone;
@@ -88,14 +90,14 @@ struct Face
   int ncgChild;
 };
 
-struct ScalarDataChunk
+struct vtkFLUENTReader::ScalarDataChunk
 {
   int subsectionId;
   int zoneId;
   vtkstd::vector< double > scalarData;
 };
 
-struct VectorDataChunk
+struct vtkFLUENTReader::VectorDataChunk
 {
   int subsectionId;
   int zoneId;
@@ -104,43 +106,43 @@ struct VectorDataChunk
   vtkstd::vector< double > kComponentData;
 };
 
-struct stdString
+struct vtkFLUENTReader::stdString
 {
   vtkstd::string value;
 };
-struct intVector
+struct vtkFLUENTReader::intVector
 {
   vtkstd::vector<int> value;
 };
-struct doubleVector
+struct vtkFLUENTReader::doubleVector
 {
   vtkstd::vector<double> value;
 };
-struct stringVector
+struct vtkFLUENTReader::stringVector
 {
   vtkstd::vector< vtkstd::string > value;
 };
-struct cellVector
+struct vtkFLUENTReader::cellVector
 {
   vtkstd::vector< Cell > value;
 };
-struct faceVector
+struct vtkFLUENTReader::faceVector
 {
   vtkstd::vector< Face > value;
 };
-struct stdMap
+struct vtkFLUENTReader::stdMap
 {
   vtkstd::map< int, vtkstd::string > value;
 };
-struct scalarDataVector
+struct vtkFLUENTReader::scalarDataVector
 {
   vtkstd::vector< ScalarDataChunk > value;
 };
-struct vectorDataVector
+struct vtkFLUENTReader::vectorDataVector
 {
   vtkstd::vector< VectorDataChunk > value;
 };
-struct intVectorVector
+struct vtkFLUENTReader::intVectorVector
 {
   vtkstd::vector< vtkstd::vector< int > > value;
 };
@@ -148,6 +150,7 @@ struct intVectorVector
 //----------------------------------------------------------------------------
 vtkFLUENTReader::vtkFLUENTReader()
 {
+  this->SwapBytes = 0;
   this->SetNumberOfInputPorts(0);
   this->FileName  = NULL;
   this->Points = vtkPoints::New();
@@ -177,7 +180,10 @@ vtkFLUENTReader::vtkFLUENTReader()
   this->FluentCaseFile = new ifstream;
   this->FluentDataFile = new ifstream;
 
+  this->NumberOfCells=0;
+  
   this->CellDataArraySelection = vtkDataArraySelection::New();
+  this->SetDataByteOrderToLittleEndian();
 }
 
 //----------------------------------------------------------------------------
@@ -211,6 +217,8 @@ vtkFLUENTReader::~vtkFLUENTReader()
   delete this->FluentDataFile;
 
   this->CellDataArraySelection->Delete();
+
+  delete[] this->FileName;
 }
 
 //----------------------------------------------------------------------------
@@ -230,7 +238,8 @@ int vtkFLUENTReader::RequestData(
   vtkMultiBlockDataSet *output = vtkMultiBlockDataSet::SafeDownCast(
     outInfo->Get(vtkMultiBlockDataSet::DATA_OBJECT()));
 
-  output->SetNumberOfDataSets(0, this->CellZones->value.size());
+  output->SetNumberOfBlocks(
+    static_cast< unsigned int >(this->CellZones->value.size()) );
   //vtkUnstructuredGrid *Grid[CellZones.size()];
 
   vtkstd::vector< vtkUnstructuredGrid * > grid;
@@ -317,7 +326,7 @@ int vtkFLUENTReader::RequestData(
                                      this->ConvexPointSet->GetPointIds());
       }
     }
-  this->Cells->value.clear();
+//  this->Cells->value.clear();
 
   //Scalar Data
   for (int l = 0; l < (int)this->ScalarDataChunks->value.size(); l++)
@@ -375,7 +384,7 @@ int vtkFLUENTReader::RequestData(
   for(int addTo = 0; addTo < (int)this->CellZones->value.size(); addTo++)
     {
     grid[addTo]->SetPoints(Points);
-    output->SetDataSet(0, addTo, grid[addTo]);
+    output->SetBlock(addTo, grid[addTo]);
     grid[addTo]->Delete();
     }
   return 1;
@@ -408,20 +417,23 @@ int vtkFLUENTReader::RequestInformation(
     return 0;
     }
 
-  if(!this->OpenDataFile(this->FileName))
+  int dat_file_opened = this->OpenDataFile(this->FileName);
+  if(!dat_file_opened)
     {
-    vtkErrorMacro("Unable to open dat file.");
-    return 0;
+    vtkWarningMacro("Unable to open dat file.");
     }
 
+  this->LoadVariableNames();
   this->ParseCaseFile();  // Reads Necessary Information from the .cas file.
   this->CleanCells();  //  Removes unnecessary faces from the cells.
   this->PopulateCellNodes();
-  this->LoadVariableNames();
   this->GetNumberOfCellZones();
   this->NumberOfScalars = 0;
   this->NumberOfVectors = 0;
-  this->ParseDataFile();
+  if(dat_file_opened)
+    {
+    this->ParseDataFile();
+    }
   for (int i = 0; i < (int)this->SubSectionIds->value.size(); i++)
     {
     if (this->SubSectionSize->value[i] == 1)
@@ -442,6 +454,7 @@ int vtkFLUENTReader::RequestInformation(
       this->VectorSubSectionIds->value.push_back(this->SubSectionIds->value[i]);
       }
     }
+  this->NumberOfCells = (int)this->Cells->value.size();
   return 1;
 }
 
@@ -584,9 +597,10 @@ int vtkFLUENTReader::GetCaseChunk ()
     strcpy(end, "End of Binary Section   ");
     strcat(end, index.c_str());
     strcat(end, ")");
+    size_t len = strlen(end);
 
     // Load the case buffer enough to start comparing to the end vtkstd::string.
-    while (this->CaseBuffer->value.size() < strlen(end))
+    while (this->CaseBuffer->value.size() < len)
       {
       //this->CaseBuffer->value.push_back(this->FluentCaseFile->get());
       this->CaseBuffer->value += this->FluentCaseFile->get();
@@ -595,7 +609,7 @@ int vtkFLUENTReader::GetCaseChunk ()
     //while (CaseBuffer.compare(CaseBuffer.size()-strlen(end),
     //strlen(end), end))
     while (strcmp(this->CaseBuffer->value.c_str()+
-                   (this->CaseBuffer->value.size()-strlen(end)), end))
+                   (this->CaseBuffer->value.size()-len), end))
       {
       //this->CaseBuffer->value.push_back(this->FluentCaseFile->get());
       this->CaseBuffer->value += this->FluentCaseFile->get();
@@ -728,13 +742,19 @@ int vtkFLUENTReader::GetDataChunk ()
   //
   if (index.size() > 3)
     {  // Binary Chunk
+    //it may be in our best interest to do away with the index portion of the
+    //"end" string - we have found a dataset, that although errant, does work
+    //fine in ensight and the index does not match - maybe just an end string
+    //that contains "End of Binary Section" and and a search to relocate the
+    //file pointer to the "))" entry.
     char end[120];
     strcpy(end, "End of Binary Section   ");
-    strcat(end, index.c_str());
-    strcat(end, ")");
+    //strcat(end, index.c_str());
+    //strcat(end, ")");
+    size_t len = strlen(end);
 
     // Load the data buffer enough to start comparing to the end vtkstd::string.
-    while (this->DataBuffer->value.size() < strlen(end))
+    while (this->DataBuffer->value.size() < len)
       {
       //this->DataBuffer->value.push_back(this->FluentDataFile->get());
       this->DataBuffer->value += this->FluentDataFile->get();
@@ -743,7 +763,7 @@ int vtkFLUENTReader::GetDataChunk ()
     //while (DataBuffer.compare(DataBuffer.size()-strlen(end),
     //strlen(end), end))
     while (strcmp(this->DataBuffer->value.c_str()+
-                  (this->DataBuffer->value.size()-strlen(end)), end))
+                  (this->DataBuffer->value.size()-len), end))
       {
       //this->DataBuffer->value.push_back(this->FluentDataFile->get());
       this->DataBuffer->value += this->FluentDataFile->get();
@@ -2360,6 +2380,7 @@ void vtkFLUENTReader::ParseCaseFile()
         this->GetPeriodicShadowFacesAscii();
         break;
       case 37:
+        this->GetSpeciesVariableNames();
         break;
       case 38:
         break;
@@ -2458,7 +2479,7 @@ void vtkFLUENTReader::ParseCaseFile()
 //----------------------------------------------------------------------------
 int vtkFLUENTReader::GetDimension()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+4, 1 );
   return atoi(info.c_str());
 }
@@ -2466,27 +2487,27 @@ int vtkFLUENTReader::GetDimension()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetLittleEndianFlag()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int flag;
   sscanf(info.c_str(), "%d", &flag);
 
   if (flag == 60)
     {
-    this->LittleEndianFlag = 1;
+    this->SetDataByteOrderToLittleEndian();
     }
   else
     {
-    this->LittleEndianFlag = 0;
+    this->SetDataByteOrderToBigEndian();
     }
 }
 
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetNodesAscii()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int zoneId, firstIndex, lastIndex, type, nd;
   sscanf(info.c_str(), "%x %x %x %d %d", &zoneId, &firstIndex, &lastIndex,
@@ -2498,8 +2519,8 @@ void vtkFLUENTReader::GetNodesAscii()
     }
   else
     {
-    int dstart = this->CaseBuffer->value.find('(', 5);
-    int dend = this->CaseBuffer->value.find(')', dstart+1);
+    size_t dstart = this->CaseBuffer->value.find('(', 5);
+    size_t dend = this->CaseBuffer->value.find(')', dstart+1);
     vtkstd::string pdata = this->CaseBuffer->
                            value.substr(dstart+1, dend-start-1);
     vtksys_ios::stringstream pdatastream(pdata);
@@ -2530,27 +2551,27 @@ void vtkFLUENTReader::GetNodesAscii()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetNodesSinglePrecision()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int zoneId, firstIndex, lastIndex, type;
   sscanf(info.c_str(), "%x %x %x %d", &zoneId, &firstIndex, &lastIndex, &type);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int ptr = dstart + 1;
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t ptr = dstart + 1;
 
   double x, y, z;
   if (this->GridDimension == 3)
     {
     for (int i = firstIndex; i <=lastIndex; i++)
       {
-      x = this->GetCaseBufferFloat(ptr);
+      x = this->GetCaseBufferFloat( static_cast< int >(ptr) );
       ptr = ptr + 4;
 
-      y = this->GetCaseBufferFloat(ptr);
+      y = this->GetCaseBufferFloat( static_cast< int >(ptr) );
       ptr = ptr + 4;
 
-      z = this->GetCaseBufferFloat(ptr);
+      z = this->GetCaseBufferFloat( static_cast< int >(ptr) );
       ptr = ptr + 4;
       this->Points->InsertPoint(i-1, x, y, z);
       }
@@ -2559,10 +2580,10 @@ void vtkFLUENTReader::GetNodesSinglePrecision()
     {
     for (int i = firstIndex; i <=lastIndex; i++)
       {
-      x = this->GetCaseBufferFloat(ptr);
+      x = this->GetCaseBufferFloat( static_cast< int >(ptr) );
       ptr = ptr + 4;
 
-      y = this->GetCaseBufferFloat(ptr);
+      y = this->GetCaseBufferFloat( static_cast< int >(ptr) );
       ptr = ptr + 4;
 
       z = 0.0;
@@ -2575,27 +2596,27 @@ void vtkFLUENTReader::GetNodesSinglePrecision()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetNodesDoublePrecision()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int zoneId, firstIndex, lastIndex, type;
   sscanf(info.c_str(), "%x %x %x %d", &zoneId, &firstIndex, &lastIndex, &type);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int ptr = dstart+1;
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t ptr = dstart+1;
 
   double x, y, z;
   if (this->GridDimension == 3)
     {
     for (int i = firstIndex; i <=lastIndex; i++)
       {
-      x = this->GetCaseBufferDouble(ptr);
+      x = this->GetCaseBufferDouble( static_cast< int >(ptr) );
       ptr = ptr + 8;
 
-      y = this->GetCaseBufferDouble(ptr);
+      y = this->GetCaseBufferDouble( static_cast< int >(ptr) );
       ptr = ptr + 8;
 
-      z = this->GetCaseBufferDouble(ptr);
+      z = this->GetCaseBufferDouble( static_cast< int >(ptr) );
       ptr = ptr + 8;
       this->Points->InsertPoint(i-1, x, y, z);
       }
@@ -2604,10 +2625,10 @@ void vtkFLUENTReader::GetNodesDoublePrecision()
     {
     for (int i = firstIndex; i <=lastIndex; i++)
       {
-      x = this->GetCaseBufferDouble(ptr);
+      x = this->GetCaseBufferDouble( static_cast< int >(ptr) );
       ptr = ptr + 8;
 
-      y = this->GetCaseBufferDouble(ptr);
+      y = this->GetCaseBufferDouble( static_cast< int >(ptr) );
       ptr = ptr + 8;
 
       z = 0.0;
@@ -2621,8 +2642,8 @@ void vtkFLUENTReader::GetCellsAscii()
 {
   if (this->CaseBuffer->value.at(5) == '0')
     { // Cell Info
-    int start = this->CaseBuffer->value.find('(', 1);
-    int end = this->CaseBuffer->value.find(')',1);
+    size_t start = this->CaseBuffer->value.find('(', 1);
+    size_t end = this->CaseBuffer->value.find(')',1);
     vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
     int zoneId, firstIndex, lastIndex, type;
     sscanf(info.c_str(), "%x %x %x %d", &zoneId, &firstIndex, &lastIndex,
@@ -2631,8 +2652,8 @@ void vtkFLUENTReader::GetCellsAscii()
     }
   else
     { // Cell Definitions
-    int start = this->CaseBuffer->value.find('(', 1);
-    int end = this->CaseBuffer->value.find(')',1);
+    size_t start = this->CaseBuffer->value.find('(', 1);
+    size_t end = this->CaseBuffer->value.find(')',1);
     vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
     int zoneId, firstIndex, lastIndex, type, elementType;
     sscanf(info.c_str(), "%x %x %x %d %d", &zoneId, &firstIndex, &lastIndex,
@@ -2640,8 +2661,8 @@ void vtkFLUENTReader::GetCellsAscii()
 
     if (elementType == 0)
       {
-      int dstart = this->CaseBuffer->value.find('(', 5);
-      int dend = this->CaseBuffer->value.find(')', dstart+1);
+      size_t dstart = this->CaseBuffer->value.find('(', 5);
+      size_t dend = this->CaseBuffer->value.find(')', dstart+1);
       vtkstd::string pdata = this->CaseBuffer->
                                    value.substr(dstart+1, dend-start-1);
       vtksys_ios::stringstream pdatastream(pdata);
@@ -2669,8 +2690,8 @@ void vtkFLUENTReader::GetCellsAscii()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetCellsBinary()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int zoneId, firstIndex, lastIndex, type, elementType;
   sscanf(info.c_str(), "%x %x %x %x %x", &zoneId, &firstIndex, &lastIndex,
@@ -2678,11 +2699,12 @@ void vtkFLUENTReader::GetCellsBinary()
 
   if (elementType == 0)
     {
-    int dstart = this->CaseBuffer->value.find('(', 7);
-    int ptr = dstart + 1;
+    size_t dstart = this->CaseBuffer->value.find('(', 7);
+    size_t ptr = dstart + 1;
     for (int i = firstIndex; i <=lastIndex; i++)
       {
-      this->Cells->value[i-1].type = this->GetCaseBufferInt(ptr);
+      this->Cells->value[i-1].type =
+        this->GetCaseBufferInt( static_cast< int >(ptr) );
       ptr = ptr +4;
       this->Cells->value[i-1].zone = zoneId;
       this->Cells->value[i-1].parent = 0;
@@ -2707,8 +2729,8 @@ void vtkFLUENTReader::GetFacesAscii()
 
   if (this->CaseBuffer->value.at(5) == '0')
     { // Face Info
-    int start = this->CaseBuffer->value.find('(', 1);
-    int end = this->CaseBuffer->value.find(')',1);
+    size_t start = this->CaseBuffer->value.find('(', 1);
+    size_t end = this->CaseBuffer->value.find(')',1);
     vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
     int zoneId, firstIndex, lastIndex, bcType;
     sscanf(info.c_str(), "%x %x %x %x", &zoneId, &firstIndex, &lastIndex,
@@ -2718,15 +2740,15 @@ void vtkFLUENTReader::GetFacesAscii()
     }
   else
     { // Face Definitions
-    int start = this->CaseBuffer->value.find('(', 1);
-    int end = this->CaseBuffer->value.find(')',1);
+    size_t start = this->CaseBuffer->value.find('(', 1);
+    size_t end = this->CaseBuffer->value.find(')',1);
     vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
     int zoneId, firstIndex, lastIndex, bcType, faceType;
     sscanf(info.c_str(), "%x %x %x %x %x", &zoneId, &firstIndex, &lastIndex,
                                            &bcType, &faceType);
 
-    int dstart = this->CaseBuffer->value.find('(', 7);
-    int dend = this->CaseBuffer->value.find(')', dstart+1);
+    size_t dstart = this->CaseBuffer->value.find('(', 7);
+    size_t dend = this->CaseBuffer->value.find(')', dstart+1);
     vtkstd::string pdata = this->CaseBuffer->
                                  value.substr(dstart+1, dend-start-1);
     vtksys_ios::stringstream pdatastream(pdata);
@@ -2776,20 +2798,20 @@ void vtkFLUENTReader::GetFacesAscii()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetFacesBinary()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int zoneId, firstIndex, lastIndex, bcType, faceType;
   sscanf(info.c_str(), "%x %x %x %x %x", &zoneId, &firstIndex, &lastIndex,
                                          &bcType, &faceType);
-  int dstart = this->CaseBuffer->value.find('(', 7);
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
   int numberOfNodesInFace = 0;
-  int ptr = dstart + 1;
+  size_t ptr = dstart + 1;
   for (int i = firstIndex; i <=lastIndex; i++)
     {
     if ((faceType == 0) || (faceType == 5))
       {
-      numberOfNodesInFace = this->GetCaseBufferInt(ptr);
+      numberOfNodesInFace = this->GetCaseBufferInt( static_cast< int >(ptr) );
       ptr = ptr + 4;
       }
     else
@@ -2801,14 +2823,17 @@ void vtkFLUENTReader::GetFacesBinary()
 
     for (int k = 0; k<numberOfNodesInFace; k++)
       {
-      this->Faces->value[i-1].nodes[k] = this->GetCaseBufferInt(ptr);
+      this->Faces->value[i-1].nodes[k] =
+        this->GetCaseBufferInt(static_cast< int >(ptr));
       this->Faces->value[i-1].nodes[k]--;
       ptr = ptr + 4;
       }
 
-    this->Faces->value[i-1].c0 = this->GetCaseBufferInt(ptr);
+    this->Faces->value[i-1].c0 =
+      this->GetCaseBufferInt( static_cast< int >(ptr) );
     ptr = ptr + 4;
-    this->Faces->value[i-1].c1 = this->GetCaseBufferInt(ptr);
+    this->Faces->value[i-1].c1 =
+        this->GetCaseBufferInt( static_cast< int >(ptr) );
     ptr = ptr + 4;
     this->Faces->value[i-1].c0--;
     this->Faces->value[i-1].c1--;
@@ -2835,15 +2860,15 @@ void vtkFLUENTReader::GetFacesBinary()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetPeriodicShadowFacesAscii()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int firstIndex, lastIndex, periodicZone, shadowZone;
   sscanf(info.c_str(), "%x %x %x %x", &firstIndex, &lastIndex, &periodicZone,
                                       &shadowZone);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int dend = this->CaseBuffer->value.find(')', dstart+1);
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t dend = this->CaseBuffer->value.find(')', dstart+1);
   vtkstd::string pdata = this->CaseBuffer->value.substr(dstart+1, dend-start-1);
   vtksys_ios::stringstream pdatastream(pdata);
 
@@ -2859,24 +2884,24 @@ void vtkFLUENTReader::GetPeriodicShadowFacesAscii()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetPeriodicShadowFacesBinary()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int firstIndex, lastIndex, periodicZone, shadowZone;
   sscanf(info.c_str(), "%x %x %x %x", &firstIndex, &lastIndex, &periodicZone,
                                       &shadowZone);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int ptr = dstart + 1;
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t ptr = dstart + 1;
 
   //int faceIndex1, faceIndex2;
   for (int i = firstIndex; i <=lastIndex; i++)
     {
     //faceIndex1 = this->GetCaseBufferInt(ptr);
-    this->GetCaseBufferInt(ptr);
+    this->GetCaseBufferInt( static_cast< int >(ptr) );
     ptr = ptr + 4;
     //faceIndex2 = this->GetCaseBufferInt(ptr);
-    this->GetCaseBufferInt(ptr);
+    this->GetCaseBufferInt( static_cast< int >(ptr) );
     ptr = ptr + 4;
     }
 }
@@ -2884,15 +2909,15 @@ void vtkFLUENTReader::GetPeriodicShadowFacesBinary()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetCellTreeAscii()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int cellId0, cellId1, parentZoneId, childZoneId;
   sscanf(info.c_str(), "%x %x %x %x", &cellId0, &cellId1, &parentZoneId,
                                       &childZoneId);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int dend = this->CaseBuffer->value.find(')', dstart+1);
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t dend = this->CaseBuffer->value.find(')', dstart+1);
   vtkstd::string pdata = this->CaseBuffer->value.substr(dstart+1, dend-start-1);
   vtksys_ios::stringstream pdatastream(pdata);
 
@@ -2913,25 +2938,25 @@ void vtkFLUENTReader::GetCellTreeAscii()
 void vtkFLUENTReader::GetCellTreeBinary()
 {
 
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int cellId0, cellId1, parentZoneId, childZoneId;
   sscanf(info.c_str(), "%x %x %x %x", &cellId0, &cellId1, &parentZoneId,
                                       &childZoneId);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int ptr = dstart + 1;
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t ptr = dstart + 1;
 
   int numberOfKids, kid;
   for (int i = cellId0; i <=cellId1; i++)
     {
     this->Cells->value[i-1].parent = 1;
-    numberOfKids = this->GetCaseBufferInt(ptr);
+    numberOfKids = this->GetCaseBufferInt( static_cast< int >(ptr) );
     ptr = ptr + 4;
     for (int j = 0; j < numberOfKids; j++)
       {
-      kid = this->GetCaseBufferInt(ptr);
+      kid = this->GetCaseBufferInt( static_cast< int >(ptr) );
       ptr = ptr + 4;
       this->Cells->value[kid-1].child = 1;
       }
@@ -2941,15 +2966,15 @@ void vtkFLUENTReader::GetCellTreeBinary()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetFaceTreeAscii()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int faceId0, faceId1, parentZoneId, childZoneId;
   sscanf(info.c_str(), "%x %x %x %x", &faceId0, &faceId1, &parentZoneId,
                                       &childZoneId);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int dend = this->CaseBuffer->value.find(')', dstart+1);
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t dend = this->CaseBuffer->value.find(')', dstart+1);
   vtkstd::string pdata = this->CaseBuffer->value.substr(dstart+1, dend-start-1);
   vtksys_ios::stringstream pdatastream(pdata);
 
@@ -2969,25 +2994,25 @@ void vtkFLUENTReader::GetFaceTreeAscii()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetFaceTreeBinary()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int faceId0, faceId1, parentZoneId, childZoneId;
   sscanf(info.c_str(), "%x %x %x %x", &faceId0, &faceId1, &parentZoneId,
                                       &childZoneId);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int ptr = dstart + 1;
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t ptr = dstart + 1;
 
   int numberOfKids, kid;
   for (int i = faceId0; i <=faceId1; i++)
     {
     this->Faces->value[i-1].parent = 1;
-    numberOfKids = this->GetCaseBufferInt(ptr);
+    numberOfKids = this->GetCaseBufferInt( static_cast< int >(ptr) );
     ptr = ptr + 4;
     for (int j = 0; j < numberOfKids; j++)
       {
-      kid = this->GetCaseBufferInt(ptr);
+      kid = this->GetCaseBufferInt( static_cast< int >(ptr) );
       ptr = ptr + 4;
       this->Faces->value[kid-1].child = 1;
       }
@@ -2997,14 +3022,14 @@ void vtkFLUENTReader::GetFaceTreeBinary()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetInterfaceFaceParentsAscii()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int faceId0, faceId1;
   sscanf(info.c_str(), "%x %x", &faceId0, &faceId1);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int dend = this->CaseBuffer->value.find(')', dstart+1);
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t dend = this->CaseBuffer->value.find(')', dstart+1);
   vtkstd::string pdata = this->CaseBuffer->value.substr(dstart+1, dend-start-1);
   vtksys_ios::stringstream pdatastream(pdata);
 
@@ -3024,21 +3049,21 @@ void vtkFLUENTReader::GetInterfaceFaceParentsAscii()
 void vtkFLUENTReader::GetInterfaceFaceParentsBinary()
 {
 
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int faceId0, faceId1;
   sscanf(info.c_str(), "%x %x", &faceId0, &faceId1);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int ptr = dstart + 1;
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t ptr = dstart + 1;
 
   int parentId0, parentId1;
   for (int i = faceId0; i <=faceId1; i++)
     {
-    parentId0 = this->GetCaseBufferInt(ptr);
+    parentId0 = this->GetCaseBufferInt( static_cast< int >(ptr) );
     ptr = ptr + 4;
-    parentId1 = this->GetCaseBufferInt(ptr);
+    parentId1 = this->GetCaseBufferInt( static_cast< int >(ptr) );
     ptr = ptr + 4;
     this->Faces->value[parentId0-1].interfaceFaceParent = 1;
     this->Faces->value[parentId1-1].interfaceFaceParent = 1;
@@ -3050,14 +3075,14 @@ void vtkFLUENTReader::GetInterfaceFaceParentsBinary()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetNonconformalGridInterfaceFaceInformationAscii()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = this->CaseBuffer->value.substr(start+1,end-start-1 );
   int kidId, parentId, numberOfFaces;
   sscanf(info.c_str(), "%d %d %d", &kidId, &parentId, &numberOfFaces);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int dend = this->CaseBuffer->value.find(')', dstart+1);
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t dend = this->CaseBuffer->value.find(')', dstart+1);
   vtkstd::string pdata = this->CaseBuffer->value.substr(dstart+1, dend-start-1);
   vtksys_ios::stringstream pdatastream(pdata);
 
@@ -3075,21 +3100,21 @@ void vtkFLUENTReader::GetNonconformalGridInterfaceFaceInformationAscii()
 //----------------------------------------------------------------------------
 void vtkFLUENTReader::GetNonconformalGridInterfaceFaceInformationBinary()
 {
-  int start = this->CaseBuffer->value.find('(', 1);
-  int end = this->CaseBuffer->value.find(')',1);
+  size_t start = this->CaseBuffer->value.find('(', 1);
+  size_t end = this->CaseBuffer->value.find(')',1);
   vtkstd::string info = CaseBuffer->value.substr(start+1,end-start-1 );
   int kidId, parentId, numberOfFaces;
   sscanf(info.c_str(), "%d %d %d", &kidId, &parentId, &numberOfFaces);
 
-  int dstart = this->CaseBuffer->value.find('(', 7);
-  int ptr = dstart + 1;
+  size_t dstart = this->CaseBuffer->value.find('(', 7);
+  size_t ptr = dstart + 1;
 
   int child, parent;
   for (int i = 0; i < numberOfFaces; i++)
     {
-    child = this->GetCaseBufferInt(ptr);
+    child = this->GetCaseBufferInt( static_cast< int >(ptr) );
     ptr = ptr + 4;
-    parent = this->GetCaseBufferInt(ptr);
+    parent = this->GetCaseBufferInt( static_cast< int >(ptr) );
     ptr = ptr + 4;
     this->Faces->value[child-1].ncgChild = 1;
     this->Faces->value[parent-1].ncgParent = 1;
@@ -3192,7 +3217,7 @@ int vtkFLUENTReader::GetCaseBufferInt(int ptr)
 
   for (int j = 0; j < 4; j++)
     {
-    if (!this->LittleEndianFlag)
+    if (this->GetSwapBytes())
       {
       mi.c[3 - j] = this->CaseBuffer->value.at(ptr+j);
       }
@@ -3215,7 +3240,7 @@ float vtkFLUENTReader::GetCaseBufferFloat(int ptr)
 
   for (int j = 0; j < 4; j++)
     {
-    if (!this->LittleEndianFlag)
+    if (this->GetSwapBytes())
       {
       mf.c[3 - j] = this->CaseBuffer->value.at(ptr+j);
       }
@@ -3238,7 +3263,7 @@ double vtkFLUENTReader::GetCaseBufferDouble(int ptr)
 
   for (int j = 0; j < 8; j++)
     {
-    if (!this->LittleEndianFlag)
+    if (this->GetSwapBytes())
       {
       md.c[7 - j] = this->CaseBuffer->value.at(ptr+j);
       }
@@ -3726,7 +3751,8 @@ void vtkFLUENTReader::PopulateWedgeCell(int i)
   int w01[4];
   for (int j = 0; j < (int)this->Cells->value[i].faces.size(); j++)
     {
-    if (this->Cells->value[i].faces[j] != base)
+    if (this->Cells->value[i].faces[j] != base && 
+      this->Cells->value[i].faces[j] != top)
       {
       int wf0 = 0;
       int wf1 = 0;
@@ -3757,7 +3783,8 @@ void vtkFLUENTReader::PopulateWedgeCell(int i)
   int w02[4];
   for (int j = 0; j < (int)this->Cells->value[i].faces.size(); j++)
     {
-    if (this->Cells->value[i].faces[j] != base)
+    if (this->Cells->value[i].faces[j] != base && 
+      this->Cells->value[i].faces[j] != top)
       {
       int wf0 = 0;
       int wf2 = 0;
@@ -3946,7 +3973,7 @@ int vtkFLUENTReader::GetDataBufferInt(int ptr)
 
   for (int j = 0; j < 4; j++)
     {
-    if (!this->LittleEndianFlag)
+    if (this->GetSwapBytes())
       {
       mi.c[3 - j] = this->DataBuffer->value.at(ptr+j);
       }
@@ -3969,7 +3996,7 @@ float vtkFLUENTReader::GetDataBufferFloat(int ptr)
 
   for (int j = 0; j < 4; j++)
     {
-    if (!this->LittleEndianFlag)
+    if (this->GetSwapBytes())
       {
       mf.c[3 - j] = this->DataBuffer->value.at(ptr+j);
       }
@@ -3992,7 +4019,7 @@ double vtkFLUENTReader::GetDataBufferDouble(int ptr)
 
   for (int j = 0; j < 8; j++)
     {
-    if (!this->LittleEndianFlag)
+    if (this->GetSwapBytes())
       {
       md.c[7 - j] = this->DataBuffer->value.at(ptr+j);
       }
@@ -4007,8 +4034,8 @@ double vtkFLUENTReader::GetDataBufferDouble(int ptr)
 //------------------------------------------------------------------------------
 void vtkFLUENTReader::GetData(int dataType)
 {
-  int start = this->DataBuffer->value.find('(', 1);
-  int end = this->DataBuffer->value.find(')',1);
+  size_t start = this->DataBuffer->value.find('(', 1);
+  size_t end = this->DataBuffer->value.find(')',1);
   vtkstd::string info = this->DataBuffer->value.substr(start+1,end-start-1 );
   vtksys_ios::stringstream infostream(info);
   int subSectionId, zoneId, size, nTimeLevels, nPhases, firstId, lastId;
@@ -4029,12 +4056,12 @@ void vtkFLUENTReader::GetData(int dataType)
     {
 
     // Set up stream or pointer to data
-    int dstart = this->DataBuffer->value.find('(', 7);
-    int dend = this->DataBuffer->value.find(')', dstart+1);
+    size_t dstart = this->DataBuffer->value.find('(', 7);
+    size_t dend = this->DataBuffer->value.find(')', dstart+1);
     vtkstd::string pdata = this->DataBuffer->
                            value.substr(dstart+1, dend-dstart-2);
     vtksys_ios::stringstream pdatastream(pdata);
-    int ptr = dstart + 1;
+    size_t ptr = dstart + 1;
 
     // Is this a new variable?
     int match = 0;
@@ -4075,12 +4102,12 @@ void vtkFLUENTReader::GetData(int dataType)
           }
         else if (dataType == 2)
           {
-          temp = this->GetDataBufferFloat(ptr);
+          temp = this->GetDataBufferFloat( static_cast< int >(ptr) );
           ptr = ptr + 4;
           }
         else
           {
-          temp = this->GetDataBufferDouble(ptr);
+          temp = this->GetDataBufferDouble( static_cast< int >(ptr) );
           ptr = ptr + 8;
           }
         this->ScalarDataChunks->value[this->ScalarDataChunks->value.size()-1].
@@ -4109,20 +4136,20 @@ void vtkFLUENTReader::GetData(int dataType)
           }
         else if (dataType == 2)
           {
-          tempx = this->GetDataBufferFloat(ptr);
+          tempx = this->GetDataBufferFloat( static_cast< int >(ptr) );
           ptr = ptr + 4;
-          tempy = this->GetDataBufferFloat(ptr);
+          tempy = this->GetDataBufferFloat( static_cast< int >(ptr) );
           ptr = ptr + 4;
-          tempz = this->GetDataBufferFloat(ptr);
+          tempz = this->GetDataBufferFloat( static_cast< int >(ptr) );
           ptr = ptr + 4;
           }
         else
           {
-          tempx = this->GetDataBufferDouble(ptr);
+          tempx = this->GetDataBufferDouble( static_cast< int >(ptr) );
           ptr = ptr + 8;
-          tempy = this->GetDataBufferDouble(ptr);
+          tempy = this->GetDataBufferDouble( static_cast< int >(ptr) );
           ptr = ptr + 8;
-          tempz = this->GetDataBufferDouble(ptr);
+          tempz = this->GetDataBufferDouble( static_cast< int >(ptr) );
           ptr = ptr + 8;
           }
         this->VectorDataChunks->value[this->VectorDataChunks->value.size()-1].
@@ -4136,6 +4163,117 @@ void vtkFLUENTReader::GetData(int dataType)
     else
       {
       //cout << "Weird Variable Size = " << size << endl;
+      }
+    }
+}
+//----------------------------------------------------------------------------
+void vtkFLUENTReader::SetDataByteOrderToBigEndian()
+{
+#ifndef VTK_WORDS_BIGENDIAN
+  this->SwapBytesOn();
+#else
+  this->SwapBytesOff();
+#endif
+}
+//----------------------------------------------------------------------------
+void vtkFLUENTReader::SetDataByteOrderToLittleEndian()
+{
+#ifdef VTK_WORDS_BIGENDIAN
+  this->SwapBytesOn();
+#else
+  this->SwapBytesOff();
+#endif
+}
+//----------------------------------------------------------------------------
+void vtkFLUENTReader::SetDataByteOrder(int byteOrder)
+{
+  if ( byteOrder == VTK_FILE_BYTE_ORDER_BIG_ENDIAN )
+    {
+    this->SetDataByteOrderToBigEndian();
+    }
+  else
+    {
+    this->SetDataByteOrderToLittleEndian();
+    }
+}
+//----------------------------------------------------------------------------
+int vtkFLUENTReader::GetDataByteOrder()
+{
+#ifdef VTK_WORDS_BIGENDIAN
+  if ( this->SwapBytes )
+    {
+    return VTK_FILE_BYTE_ORDER_LITTLE_ENDIAN;
+    }
+  else
+    {
+    return VTK_FILE_BYTE_ORDER_BIG_ENDIAN;
+    }
+#else
+  if ( this->SwapBytes )
+    {
+    return VTK_FILE_BYTE_ORDER_BIG_ENDIAN;
+    }
+  else
+    {
+    return VTK_FILE_BYTE_ORDER_LITTLE_ENDIAN;
+    }
+#endif
+}
+//----------------------------------------------------------------------------
+const char *vtkFLUENTReader::GetDataByteOrderAsString()
+{
+#ifdef VTK_WORDS_BIGENDIAN
+  if ( this->SwapBytes )
+    {
+    return "LittleEndian";
+    }
+  else
+    {
+    return "BigEndian";
+    }
+#else
+  if ( this->SwapBytes )
+    {
+    return "BigEndian";
+    }
+  else
+    {
+    return "LittleEndian";
+    }
+#endif
+}
+//------------------------------------------------------------------------------
+void vtkFLUENTReader::GetSpeciesVariableNames()
+{
+    //Locate the "(species (names" entry
+  vtkstd::string variables = this->CaseBuffer->value;
+  size_t startPos = variables.find("(species (names (") +17;
+  if (startPos != vtkstd::string::npos)
+    {
+    variables.erase( 0, startPos);
+
+    size_t endPos = variables.find(")");
+    variables.erase(endPos);
+
+    vtksys_ios::stringstream tokenizer(variables);
+
+    int iterator = 0;
+
+    while ( !tokenizer.eof() )
+      {
+      vtkstd::string temp;
+      tokenizer >> temp;
+
+      this->VariableNames->value[200 + iterator] = temp;
+      this->VariableNames->value[250 + iterator] = "M1_" + temp;
+      this->VariableNames->value[300 + iterator] = "M2_" + temp;
+      this->VariableNames->value[450 + iterator] = "DPMS_" + temp;
+      this->VariableNames->value[850 + iterator] = "DPMS_DS_" + temp;
+      this->VariableNames->value[1000 + iterator] = "MEAN_" + temp;
+      this->VariableNames->value[1050 + iterator] = "RMS_" + temp;
+      this->VariableNames->value[1250 + iterator] = "CREV_" + temp;
+
+      iterator++;
       }
     }
 }

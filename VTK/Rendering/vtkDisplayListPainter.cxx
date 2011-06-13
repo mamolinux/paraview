@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDisplayListPainter.cxx,v $
+  Module:    vtkDisplayListPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,8 +22,8 @@
 
 // Needed when we don't use the vtkStandardNewMacro.
 vtkInstantiatorNewMacro(vtkDisplayListPainter);
-vtkCxxRevisionMacro(vtkDisplayListPainter, "$Revision: 1.2 $");
 vtkInformationKeyMacro(vtkDisplayListPainter, IMMEDIATE_MODE_RENDERING, Integer);
+
 //----------------------------------------------------------------------------
 vtkDisplayListPainter::vtkDisplayListPainter()
 {
@@ -39,7 +39,7 @@ vtkDisplayListPainter::~vtkDisplayListPainter()
 vtkDisplayListPainter* vtkDisplayListPainter::New()
 {
   vtkObject* o = vtkGraphicsFactory::CreateInstance("vtkDisplayListPainter");
-  return (vtkDisplayListPainter*)o;
+  return static_cast<vtkDisplayListPainter *>(o);
 }
 
 //----------------------------------------------------------------------------
@@ -49,6 +49,7 @@ void vtkDisplayListPainter::ProcessInformation(vtkInformation* info)
     {
     this->SetImmediateModeRendering(info->Get(IMMEDIATE_MODE_RENDERING()));
     }
+
   this->Superclass::ProcessInformation(info);
 }
 

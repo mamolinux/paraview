@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStringToNumeric.h,v $
+  Module:    vtkStringToNumeric.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkStringToNumeric - Converts string arrays to numeric arrays
 //
 // .SECTION Description
@@ -31,7 +32,7 @@ class VTK_INFOVIS_EXPORT vtkStringToNumeric : public vtkDataObjectAlgorithm
 {
 public:
   static vtkStringToNumeric* New();
-  vtkTypeRevisionMacro(vtkStringToNumeric,vtkDataObjectAlgorithm);
+  vtkTypeMacro(vtkStringToNumeric,vtkDataObjectAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -51,6 +52,30 @@ public:
   vtkSetMacro(ConvertCellData, bool);
   vtkGetMacro(ConvertCellData, bool);
   vtkBooleanMacro(ConvertCellData, bool);
+
+  // Description:
+  // Whether to detect and convert vertex data arrays.  Default is on.
+  virtual void SetConvertVertexData(bool b)
+    { this->SetConvertPointData(b); }
+  virtual bool GetConvertVertexData()
+    { return this->GetConvertPointData(); }
+  vtkBooleanMacro(ConvertVertexData, bool);
+
+  // Description:
+  // Whether to detect and convert edge data arrays.  Default is on.
+  virtual void SetConvertEdgeData(bool b)
+    { this->SetConvertCellData(b); }
+  virtual bool GetConvertEdgeData()
+    { return this->GetConvertCellData(); }
+  vtkBooleanMacro(ConvertEdgeData, bool);
+
+  // Description:
+  // Whether to detect and convert row data arrays.  Default is on.
+  virtual void SetConvertRowData(bool b)
+    { this->SetConvertPointData(b); }
+  virtual bool GetConvertRowData()
+    { return this->GetConvertPointData(); }
+  vtkBooleanMacro(ConvertRowData, bool);
 
   // Description:
   // This is required to capture REQUEST_DATA_OBJECT requests.
@@ -75,6 +100,16 @@ protected:
   bool ConvertFieldData;
   bool ConvertPointData;
   bool ConvertCellData;
+
+  // Description:
+  // Count the total number of items (array components) that will need
+  // to be converted in the given vtkFieldData.  This lets us emit
+  // ProgressEvent.
+  int CountItemsToConvert(vtkFieldData *fieldData);
+
+  // These keep track of our progress 
+  int ItemsToConvert;
+  int ItemsConverted;
 
   int RequestData(
     vtkInformation*, 

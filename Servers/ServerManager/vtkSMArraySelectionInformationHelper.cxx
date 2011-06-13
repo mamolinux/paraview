@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMArraySelectionInformationHelper.cxx,v $
+  Module:    vtkSMArraySelectionInformationHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkSMStringVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMArraySelectionInformationHelper);
-vtkCxxRevisionMacro(vtkSMArraySelectionInformationHelper, "$Revision: 1.4 $");
 
 //---------------------------------------------------------------------------
 vtkSMArraySelectionInformationHelper::vtkSMArraySelectionInformationHelper()

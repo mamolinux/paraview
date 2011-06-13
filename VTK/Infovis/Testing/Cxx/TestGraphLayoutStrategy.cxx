@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestGraphLayoutStrategy.cxx,v $
+  Module:    TestGraphLayoutStrategy.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,11 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 #include "vtkCircularLayoutStrategy.h"
+#include "vtkEdgeListIterator.h"
 #include "vtkFast2DLayoutStrategy.h"
 #include "vtkForceDirectedLayoutStrategy.h"
 #include "vtkGraphLayout.h"
@@ -25,10 +27,10 @@
 #include "vtkRandomGraphSource.h"
 #include "vtkRandomLayoutStrategy.h"
 #include "vtkSimple2DLayoutStrategy.h"
+#include "vtkSmartPointer.h"
 #include "vtkTestUtilities.h"
 #include "vtkTreeLayoutStrategy.h"
 
-#include "vtkSmartPointer.h"
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
@@ -37,15 +39,15 @@ int TestGraphLayoutStrategy(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
   int errors = 0;
   
   // Create input graph
-  vtkIdType numVert = 1000;
-  vtkIdType numEdges = 2000;
+  vtkIdType numVert = 100;
+  vtkIdType numEdges = 150;
   VTK_CREATE(vtkRandomGraphSource, source);
   source->SetNumberOfVertices(numVert);
   source->SetNumberOfEdges(numEdges);
 
   VTK_CREATE(vtkGraphLayout, layout);
   layout->SetInputConnection(source->GetOutputPort());
-  vtkAbstractGraph* output = NULL;
+  vtkGraph *output = NULL;
   double pt[3] = {0.0, 0.0, 0.0};
   double pt2[3] = {0.0, 0.0, 0.0};
   double eps = 1.0e-6;
@@ -77,10 +79,13 @@ int TestGraphLayoutStrategy(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
   layout->SetLayoutStrategy(fast);
   layout->Update();
   output = layout->GetOutput();
-  for (vtkIdType i = 0; i < numEdges; i++)
+  VTK_CREATE(vtkEdgeListIterator, edges);
+  output->GetEdges(edges);
+  while (edges->HasNext())
     {
-    vtkIdType u = output->GetSourceVertex(i);
-    vtkIdType v = output->GetTargetVertex(i);
+    vtkEdgeType e = edges->Next();
+    vtkIdType u = e.Source;
+    vtkIdType v = e.Target;
     output->GetPoint(u, pt);
     output->GetPoint(v, pt2);
     double dist = sqrt(vtkMath::Distance2BetweenPoints(pt, pt2));
@@ -109,10 +114,12 @@ int TestGraphLayoutStrategy(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
   layout->SetLayoutStrategy(force);
   layout->Update();
   output = layout->GetOutput();
-  for (vtkIdType i = 0; i < numEdges; i++)
+  output->GetEdges(edges);
+  while (edges->HasNext())
     {
-    vtkIdType u = output->GetSourceVertex(i);
-    vtkIdType v = output->GetTargetVertex(i);
+    vtkEdgeType e = edges->Next();
+    vtkIdType u = e.Source;
+    vtkIdType v = e.Target;
     output->GetPoint(u, pt);
     output->GetPoint(v, pt2);
     double dist = sqrt(vtkMath::Distance2BetweenPoints(pt, pt2));
@@ -168,10 +175,12 @@ int TestGraphLayoutStrategy(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
   layout->SetLayoutStrategy(simple);
   layout->Update();
   output = layout->GetOutput();
-  for (vtkIdType i = 0; i < numEdges; i++)
+  output->GetEdges(edges);
+  while (edges->HasNext())
     {
-    vtkIdType u = output->GetSourceVertex(i);
-    vtkIdType v = output->GetTargetVertex(i);
+    vtkEdgeType e = edges->Next();
+    vtkIdType u = e.Source;
+    vtkIdType v = e.Target;
     output->GetPoint(u, pt);
     output->GetPoint(v, pt2);
     double dist = sqrt(vtkMath::Distance2BetweenPoints(pt, pt2));

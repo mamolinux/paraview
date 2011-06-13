@@ -13,16 +13,23 @@ IF(PYTHON_EXECUTABLE)
     ${VTK_SOURCE_DIR}/Common/Testing/HeaderTesting.py
     "${VTK_SOURCE_DIR}/Rendering"
     VTK_RENDERING_EXPORT
-    vtkTkRenderWidget.h
-    vtkTkInternals.h
-    vtkTkImageViewerWidget.h
+    vtkCocoaMacOSXSDKCompatibility.h
     vtkCocoaGLView.h
-    vtkCocoaWindow.h
     vtkFreeTypeUtilities.h
-    vtkgluPickMatrix.h
-    vtkOpenGL.h
-    vtkOpenGLStateCache.h
     vtkgl.h
+    vtkgluPickMatrix.h
+    vtkGPUInfoListArray.h
+    vtkLabelHierarchyPrivate.h
+    vtkNoise200x200.h
+    vtkOpenGL.h
     vtkOpenGLExtensionManagerConfigure.h
+    vtkOpenGLState.h
+    vtkOpenGLStateCache.h
+    vtkPythagoreanQuadruples.h
+    vtkRenderState.h
+    vtkTDxMotionEventInfo.h
+    vtkTkImageViewerWidget.h
+    vtkTkInternals.h
+    vtkTkRenderWidget.h
     )
 ENDIF(PYTHON_EXECUTABLE)

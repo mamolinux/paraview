@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqDataInformationModel.h,v $
+   Module:    pqDataInformationModel.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -38,6 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 class pqDataInformationModelInternal;
 class pqOutputPort;
 class pqPipelineSource;
+class pqView;
 
 class PQCOMPONENTS_EXPORT pqDataInformationModel : public QAbstractTableModel
 {
@@ -47,44 +48,51 @@ public:
   pqDataInformationModel(QObject* _parent=NULL);
   virtual ~pqDataInformationModel();
 
-  // QAbstractTableModel API. 
-  // Returns the number of rows under the given parent.
+  /// QAbstractTableModel API. 
+  /// Returns the number of rows under the given parent.
   virtual int rowCount(const QModelIndex& parent =QModelIndex()) const;
 
-  // QAbstractTableModel API.
-  // Returns the number of columns for the given parent.
+  /// QAbstractTableModel API.
+  /// Returns the number of columns for the given parent.
   virtual int columnCount(const QModelIndex &parent = QModelIndex()) const;
 
 
-  // QAbstractTableModel API.
-  // Returns the data stored under the given role for the item referred 
-  // to by the index.
+  /// QAbstractTableModel API.
+  /// Returns the data stored under the given role for the item referred 
+  /// to by the index.
   virtual QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const;
   
-  // QAbstractTableModel API.
-  // Returns the data for the given role and section in the header with the 
-  // specified orientation.
+  /// QAbstractTableModel API.
+  /// Returns the data for the given role and section in the header with the 
+  /// specified orientation.
   virtual QVariant headerData(int section, Qt::Orientation orientation, 
     int role = Qt::DisplayRole) const;
 
-  // Given a pqOutputPort, get the index for it, if present in this model,
-  // otherwise returns invalid index.
+  /// Given a pqOutputPort, get the index for it, if present in this model,
+  /// otherwise returns invalid index.
   QModelIndex getIndexFor(pqOutputPort* item) const;
 
-  // Given a valid index, returns the pqOutputPort item corresponding
-  // to it.
+  /// Given a valid index, returns the pqOutputPort item corresponding
+  /// to it.
   pqOutputPort* getItemFor(const QModelIndex& index) const;
 
 public slots:
-  // Called when a new source/filter is registered.
+  /// Called when a new source/filter is registered.
   void addSource(pqPipelineSource* source);
 
-  // Called when a new source/filter is unregistred.
+  /// Called when a new source/filter is unregistred.
   void removeSource(pqPipelineSource* source);
 
-  // Called to make the model scan through the data information for
-  // all know sources and update data if information for any source changed.
-  void refreshModifiedData();
+  /// Called when the active view changes. Need to correctly show the geometry
+  /// size for the source.
+  void setActiveView(pqView* view);
+
+private slots:
+  /// Called after the associated algorithm executes.
+  void dataUpdated(pqPipelineSource* changedSource);
+
+  /// Called at end of every render since geometry sizes may have changed.
+  void refreshGeometrySizes();
 
 private:
   pqDataInformationModelInternal* Internal;
@@ -96,7 +104,10 @@ private:
     CellCount,
     PointCount,
     MemorySize,
-    Bounds
+    GeometrySize,
+    Bounds,
+    TimeSpan,
+    Max_Columns
     };
 };
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVXMLElement.h,v $
+  Module:    vtkPVXMLElement.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,6 +20,7 @@
 #define __vtkPVXMLElement_h
 
 #include "vtkObject.h"
+#include "vtkStdString.h" // needed for vtkStdString.
 
 class vtkCollection;
 class vtkPVXMLParser;
@@ -31,7 +32,7 @@ struct vtkPVXMLElementInternals;
 class VTK_EXPORT vtkPVXMLElement : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkPVXMLElement,vtkObject);
+  vtkTypeMacro(vtkPVXMLElement,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkPVXMLElement* New();
 
@@ -50,14 +51,6 @@ public:
   // Get the attribute with the given name.  If it doesn't exist,
   // returns 0. 
   const char* GetAttribute(const char* name);
-
-  // Description:
-  // Like GetAttribute(const char*), but this method does XML
-  // escape DE-coding.
-  // &quot; to "  &gt; to > &lt; to < &apos; to ` and ;PVEOL; to \n
-  // WARNING: The caller is responsible for delete[]'ing the memory that
-  //this method news and returns.
-  char* GetSanitizedAttribute(const char* name);
 
   // Description:
   // Get the character data for the element.
@@ -132,16 +125,11 @@ public:
   void AddAttribute(const char* attrName, const char* attrValue);
   void AddAttribute(const char* attrName, unsigned int attrValue);
   void AddAttribute(const char* attrName, double attrValue);
+  void AddAttribute(const char* attrName, double attrValue, int precision);
   void AddAttribute(const char* attrName, int attrValue);
 #if defined(VTK_USE_64BIT_IDS)
   void AddAttribute(const char* attrName, vtkIdType attrValue);
 #endif
-
-  // Description:
-  // Like the AddAttribute(const char*, const char*), but this method
-  // does XML escape encoding.
-  // " to &quot; > to &gt; < to &lt; ' to &apos; and \n|\r|\r\n to ;PVEOL;
-  void AddSanitizedAttribute(const char* attrName, const char* attrValue);
 
   // Description:
   // Given it's name and value, set an attribute.
@@ -164,12 +152,25 @@ public:
   void PrintXML();
 
   // Description:
+  // Merges another element with this one, both having the same name.
+  // If any attribute, character data or nested element exists in both, 
+  // the passed in one will override this one's.  If they don't exist,
+  // they'll be added.  If nested elements have the same names, the
+  // optional attributeName maybe passed in as another criteria to determine
+  // what to merge in case of same names.
+  void Merge(vtkPVXMLElement* element, const char* attributeName);
+
+  // Description:
   // Similar to DOM sepecific getElementsByTagName(). 
   // Returns a list of vtkPVXMLElements with the given name in the order
   // in which they will be encountered in a preorder traversal
   // of the sub-tree under this node. The elements are populated
   // in the vtkCollection passed as an argument.
   void GetElementsByName(const char* name, vtkCollection* elements);
+
+  // Description:
+  // Encode a string. 
+  static vtkStdString Encode(const char* plaintext);
 
 protected:
   vtkPVXMLElement();

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMLink.h,v $
+  Module:    vtkSMLink.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,13 +26,13 @@
 class vtkCommand;
 class vtkPVXMLElement;
 class vtkSMProxy;
-class vtkSMStateLoader;
+class vtkSMProxyLocator;
 //ETX
 
 class VTK_EXPORT vtkSMLink : public vtkSMObject
 {
 public:
-  vtkTypeRevisionMacro(vtkSMLink, vtkSMObject);
+  vtkTypeMacro(vtkSMLink, vtkSMObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 //BTX
@@ -91,7 +91,7 @@ protected:
 
   // Description:
   // Load the link state.
-  virtual int LoadState(vtkPVXMLElement* linkElement, vtkSMStateLoader* loader) = 0;
+  virtual int LoadState(vtkPVXMLElement* linkElement, vtkSMProxyLocator* locator) = 0;
 
 //BTX
   friend class vtkSMLinkObserver;

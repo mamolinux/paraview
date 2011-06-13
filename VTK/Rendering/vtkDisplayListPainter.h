@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDisplayListPainter.h,v $
+  Module:    vtkDisplayListPainter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,15 +18,15 @@
 #ifndef __vtkDisplayListPainter_h
 #define __vtkDisplayListPainter_h
 
-#include "vtkPolyDataPainter.h"
+#include "vtkPainter.h"
 
 class vtkInformationIntegerKey;
 
-class VTK_RENDERING_EXPORT vtkDisplayListPainter : public vtkPolyDataPainter
+class VTK_RENDERING_EXPORT vtkDisplayListPainter : public vtkPainter
 {
 public:
   static vtkDisplayListPainter* New();
-  vtkTypeRevisionMacro(vtkDisplayListPainter, vtkPolyDataPainter);
+  vtkTypeMacro(vtkDisplayListPainter, vtkPainter);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -59,6 +59,7 @@ protected:
   vtkSetMacro(ImmediateModeRendering,int);
 
   int ImmediateModeRendering;
+
 private:
   vtkDisplayListPainter(const vtkDisplayListPainter&); // Not implemented.
   void operator=(const vtkDisplayListPainter&); // Not implemented.

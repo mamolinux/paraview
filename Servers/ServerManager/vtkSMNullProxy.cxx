@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMNullProxy.cxx,v $
+  Module:    vtkSMNullProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,7 +18,6 @@
 
 
 vtkStandardNewMacro(vtkSMNullProxy);
-vtkCxxRevisionMacro(vtkSMNullProxy, "$Revision: 1.2 $");
 //-----------------------------------------------------------------------------
 vtkSMNullProxy::vtkSMNullProxy()
 {

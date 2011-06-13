@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVArrowSource.h,v $
+  Module:    vtkPVArrowSource.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -35,7 +35,7 @@ public:
   // Construct cone with angle of 45 degrees.
   static vtkPVArrowSource *New();
 
-  vtkTypeRevisionMacro(vtkPVArrowSource,vtkArrowSource);
+  vtkTypeMacro(vtkPVArrowSource,vtkArrowSource);
   void PrintSelf(ostream& os, vtkIndent indent);
     
 protected:

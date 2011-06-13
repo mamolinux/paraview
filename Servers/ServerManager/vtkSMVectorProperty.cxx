@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMVectorProperty.cxx,v $
+  Module:    vtkSMVectorProperty.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -16,7 +16,6 @@
 
 #include "vtkPVXMLElement.h"
 
-vtkCxxRevisionMacro(vtkSMVectorProperty, "$Revision: 1.11 $");
 
 //---------------------------------------------------------------------------
 vtkSMVectorProperty::vtkSMVectorProperty()
@@ -26,19 +25,43 @@ vtkSMVectorProperty::vtkSMVectorProperty()
   this->UseIndex = 0;
   this->CleanCommand = 0;
   this->IsInternal = 0;
+  this->SetNumberCommand = 0;
 }
 
 //---------------------------------------------------------------------------
 vtkSMVectorProperty::~vtkSMVectorProperty()
 {
   this->SetCleanCommand(0);
+  this->SetSetNumberCommand(0);
 }
 
 //---------------------------------------------------------------------------
 int vtkSMVectorProperty::LoadState(vtkPVXMLElement* element,
-  vtkSMStateLoaderBase* loader, int loadLastPushedValues/*=0*/)
+  vtkSMProxyLocator* loader, int loadLastPushedValues/*=0*/)
 {
   this->Superclass::LoadState(element, loader, loadLastPushedValues);
+
+  if (loadLastPushedValues)
+    {
+    unsigned int numElems = element->GetNumberOfNestedElements();
+    vtkPVXMLElement* actual_element = NULL;
+    for (unsigned int i=0; i < numElems; i++)
+      {
+      vtkPVXMLElement* currentElement = element->GetNestedElement(i);
+      if (currentElement->GetName() &&
+        strcmp(currentElement->GetName(), "LastPushedValues") == 0)
+        {
+        actual_element = currentElement;
+        break;
+        }
+      }
+    if (!actual_element)
+      {
+      // No LastPushedValues present, do nothing.
+      return 1;
+      }
+    element = actual_element;
+    }
 
   int numEls;
   if (element->GetScalarAttribute("number_of_elements", &numEls))
@@ -61,6 +84,12 @@ int vtkSMVectorProperty::ReadXMLAttributes(vtkSMProxy* parent,
     return retVal;
     }
 
+  const char* numCommand = element->GetAttribute("set_number_command");
+  if (numCommand)
+    {
+    this->SetSetNumberCommand(numCommand);
+    }
+
   int use_index;
   retVal = element->GetScalarAttribute("use_index", &use_index);
   if(retVal) 
@@ -71,7 +100,8 @@ int vtkSMVectorProperty::ReadXMLAttributes(vtkSMProxy* parent,
   retVal = element->GetScalarAttribute("repeat_command", &repeat_command);
   if(retVal) 
     { 
-    this->SetRepeatCommand(repeat_command); 
+    this->SetRepeatCommand(repeat_command);
+    this->Repeatable = repeat_command;
     }
   int numElsPerCommand;
   retVal = 
@@ -115,4 +145,6 @@ void vtkSMVectorProperty::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "CleanCommand: " << 
     (this->CleanCommand? this->CleanCommand : "(null)" ) << endl;
   os << indent << "UseIndex: " << this->UseIndex << endl;
+  os << indent << "SetNumberCommand: " <<
+    (this->SetNumberCommand? this->SetNumberCommand : "(null)") << endl;
 }

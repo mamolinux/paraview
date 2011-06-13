@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkIntegrateFlowThroughSurface.cxx,v $
+  Module:    vtkIntegrateFlowThroughSurface.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,7 @@
 #include "vtkCompositeDataSet.h"
 #include "vtkDataArray.h"
 #include "vtkDataSet.h"
-#include "vtkMultiGroupDataSet.h"
+#include "vtkMultiBlockDataSet.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkIntegrateAttributes.h"
@@ -29,8 +29,8 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkSurfaceVectors.h"
 #include "vtkUnstructuredGrid.h"
+#include "vtkSmartPointer.h"
 
-vtkCxxRevisionMacro(vtkIntegrateFlowThroughSurface, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkIntegrateFlowThroughSurface);
 
 //-----------------------------------------------------------------------------
@@ -105,8 +105,8 @@ int vtkIntegrateFlowThroughSurface::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
   
-  // get the input and ouptut
-  vtkDataObject *input = inInfo->Get(vtkDataObject::DATA_OBJECT());
+  // get the input and output
+  vtkSmartPointer<vtkDataObject> input = inInfo->Get(vtkDataObject::DATA_OBJECT());
 
   vtkDataSet *dsInput = vtkDataSet::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
@@ -118,7 +118,7 @@ int vtkIntegrateFlowThroughSurface::RequestData(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   if (hdInput) 
     {
-    vtkMultiGroupDataSet* hds = vtkMultiGroupDataSet::New();
+    vtkMultiBlockDataSet* hds = vtkMultiBlockDataSet::New();
     vtkCompositeDataIterator* iter = hdInput->NewIterator();
     iter->GoToFirstItem();
     while (!iter->IsDoneWithTraversal())
@@ -127,7 +127,7 @@ int vtkIntegrateFlowThroughSurface::RequestData(
       if (ds)
         {
         vtkDataSet* intermData = this->GenerateSurfaceVectors(ds);
-        hds->SetDataSet(0, hds->GetNumberOfDataSets(0), intermData);
+        hds->SetBlock(hds->GetNumberOfBlocks(), intermData);
         intermData->Delete();
         }
       iter->GoToNextItem();

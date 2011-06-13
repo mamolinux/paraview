@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkShader.h,v $
+  Module:    vtkShader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -57,7 +57,7 @@ class vtkXMLShader;
 class VTK_RENDERING_EXPORT vtkShader : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkShader, vtkObject);
+  vtkTypeMacro(vtkShader, vtkObject);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
   // Description:
@@ -130,6 +130,11 @@ public:
   int GetShaderVariable(const char* name, int* values);
   int GetShaderVariable(const char* name, float* values);
   int GetShaderVariable(const char* name, double* values);
+
+  // Description:
+  // Returns the scope of the shader i.e. if it's a vertex or fragment shader.
+  // (vtkXMLShader::SCOPE_VERTEX or vtkXMLShader::SCOPE_FRAGMENT).
+  int GetScope();
 protected:
   vtkShader();
   ~vtkShader();

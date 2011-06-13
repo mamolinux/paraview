@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkClientConnection.h,v $
+  Module:    vtkClientConnection.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkClientConnection : public vtkRemoteConnection
 {
 public:
   static vtkClientConnection* New();
-  vtkTypeRevisionMacro(vtkClientConnection, vtkRemoteConnection);
+  vtkTypeMacro(vtkClientConnection, vtkRemoteConnection);
   void PrintSelf(ostream &os, vtkIndent indent);
 
   // Description:

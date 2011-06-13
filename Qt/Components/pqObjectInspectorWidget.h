@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqObjectInspectorWidget.h,v $
+   Module:    pqObjectInspectorWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -42,6 +42,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqComponentsExport.h"
 #include <QWidget>
+#include <QTimer>
 #include <QMap>
 #include <QPointer>
 #include "pqProxy.h"
@@ -71,6 +72,19 @@ public:
   /// get the render module to work in
   pqView* view();
 
+  /// gets whether auto accept is on/off
+  static bool autoAccept();
+  
+  /// sets whether auto accept is on/off
+  static void setAutoAccept(bool);
+
+  /// When set to true, on accept(), newly created sources will be shown.
+  /// Default is false.
+  void setShowOnAccept(bool val)
+    { this->ShowOnAccept = val; }
+  bool showOnAccept() const
+    { return this->ShowOnAccept; }
+
 public slots:
   void setProxy(pqProxy *proxy);
 
@@ -93,7 +107,7 @@ public slots:
 
   /// sets the enabled state of the delete button.
   void updateDeleteButtonState();
-  
+
 signals:
   /// emitted before accept.
   void preaccept();
@@ -110,9 +124,14 @@ signals:
   /// emitted when render module is changed
   void viewChanged(pqView*);
 
+  void helpRequested(const QString& proxyType);
+
+  void canAccept();
+
 protected slots:
 
   void removeProxy(pqPipelineSource* proxy);
+  void showHelp();
 
   void deleteProxy();
 
@@ -120,6 +139,10 @@ protected slots:
   void handleConnectionChanged(pqPipelineSource* in, pqPipelineSource* out);
 
   void updateAcceptState();
+
+protected:
+  /// shows the source.
+  void show(pqPipelineSource*);
   
 private:
 
@@ -129,14 +152,15 @@ private:
   QPushButton* AcceptButton;
   QPushButton* ResetButton;
   QPushButton* DeleteButton;
+  QPushButton* HelpButton;
   QPointer<pqView> View;
+  QTimer AutoAcceptTimer;
+  static bool AutoAccept;
+  bool ShowOnAccept;
   
   pqObjectPanel* CurrentPanel;
-  QMap<pqProxy*, pqObjectPanel*> QueuedPanels;
 
-  // This keeps all the panels created. We keep a list separate from
-  // QueuedPanels, since Accept() is called onn all queued panels in accept.
-  // Ideally, QueuedPanels should only be the panels that are "dirty".
+  // This keeps all the panels created. 
   QMap<pqProxy*, pqObjectPanel*> PanelStore;
 };
 

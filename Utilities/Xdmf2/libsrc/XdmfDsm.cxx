@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfDsm.cxx,v 1.7 2007/07/12 22:43:30 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/12 22:43:30 $ */
-/*  Version : $Revision: 1.7 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -41,9 +41,11 @@ XdmfDsm::XdmfDsm() {
     this->DsmType = XDMF_DSM_TYPE_UNIFORM;
     this->Storage = new XdmfArray;
     this->StorageIsMine = 1;
+    this->Locks = 0;
     // For Alignment
     this->Storage->SetNumberType(XDMF_INT64_TYPE);
     this->SetLength(XDMF_DSM_DEFAULT_LENGTH);
+    this->DataPointer = (XdmfByte *)this->Storage->GetDataPointer();
     this->StartAddress = 0;
     this->EndAddress = this->StartAddress + this->Length - 1;
     this->Comm = 0;
@@ -53,13 +55,16 @@ XdmfDsm::XdmfDsm() {
 
 XdmfDsm::~XdmfDsm() {
     if(this->Storage && this->StorageIsMine) delete this->Storage;
+    if(this->Msg) delete this->Msg;
 }
 
 XdmfInt32
 XdmfDsm::Copy(XdmfDsm *Source){
     this->DsmType = Source->DsmType;
+    if (this->Storage) delete this->Storage;
     this->Storage = Source->GetStorage();
     this->StorageIsMine = 0;
+    this->DataPointer = (XdmfByte *)this->Storage->GetDataPointer();
     // For Alignment
     this->Length = Source->Length;
     this->StartAddress = Source->StartAddress;
@@ -67,7 +72,9 @@ XdmfDsm::Copy(XdmfDsm *Source){
     this->Comm = Source->Comm;
     this->StartServerId = Source->StartServerId;
     this->EndServerId = Source->EndServerId;
-    // Alway make a new Message so there os no contention
+    this->Locks = Source->Locks;
+    // Always make a new Message so there is no contention
+    if (this->Msg) delete this->Msg;
     this->Msg = new XdmfDsmMsg;
     return(XDMF_SUCCESS);
 }
@@ -76,6 +83,7 @@ XdmfInt32
 XdmfDsm::SetStorage(XdmfArray *aStorage){
     if(this->Storage && this->StorageIsMine) delete this->Storage;
     this->Storage = aStorage;
+    this->DataPointer = (XdmfByte *)this->Storage->GetDataPointer();
     return(XDMF_SUCCESS);
 }
 
@@ -168,6 +176,7 @@ XdmfDsm::SetLength(XdmfInt64 aLength){
         return(XDMF_FAIL);
     }
     this->Length = aLength;
+    this->DataPointer = (XdmfByte *)this->Storage->GetDataPointer();
     return(XDMF_SUCCESS);
 }
 

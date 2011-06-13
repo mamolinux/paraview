@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMClientServerRenderSyncManagerHelper.cxx,v $
+  Module:    vtkSMClientServerRenderSyncManagerHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,10 +19,10 @@
 #include "vtkProcessModule.h"
 #include "vtkPVServerInformation.h"
 #include "vtkSMIntVectorProperty.h"
+#include "vtkSMStringVectorProperty.h"
 #include "vtkSMProxy.h"
 #include "vtkSMProxyProperty.h"
 
-vtkCxxRevisionMacro(vtkSMClientServerRenderSyncManagerHelper, "$Revision: 1.2 $");
 //----------------------------------------------------------------------------
 vtkSMClientServerRenderSyncManagerHelper::vtkSMClientServerRenderSyncManagerHelper()
 {
@@ -145,12 +145,11 @@ void vtkSMClientServerRenderSyncManagerHelper::InitializeRenderSyncManager(
   // communicate. So, set that up.
   stream  << vtkClientServerStream::Invoke 
           << pm->GetProcessModuleID()
-          << "GetRenderServerSocketController"
-          << pm->GetConnectionClientServerID(cid)
+          << "GetActiveRemoteConnection"
           << vtkClientServerStream::End;
   stream  << vtkClientServerStream::Invoke 
           << rsmProxy->GetID()
-          << "SetController" 
+          << "Initialize" 
           << vtkClientServerStream::LastResult
           << vtkClientServerStream::End;
   pm->SendStream(cid, rsmProxy->GetServers(), stream);
@@ -171,12 +170,25 @@ void vtkSMClientServerRenderSyncManagerHelper::InitializeRenderSyncManager(
 
   // Setup RMI callbacks. 
   // FIXME: Make InitializeRMIs idempotent.
-  rsmProxy->InvokeCommand("InitializeRMIs");
+  // rsmProxy->InvokeCommand("InitializeRMIs");
 
   vtkSMProxyProperty* pp = vtkSMProxyProperty::SafeDownCast(
     rsmProxy->GetProperty("RenderWindow"));
   pp->RemoveAllProxies();
   pp->AddProxy(renderWindowProxy);
+
+  // Force compressor setting from client to server. This is needed when loading
+  // from state.
+  vtkSMStringVectorProperty* svp =
+      dynamic_cast<vtkSMStringVectorProperty*>(rsmProxy->GetProperty("CompressorConfig"));
+  vtkstd::string sv(svp->GetElement(0));
+  svp->SetElement(0,"NULL");
+  svp->SetElement(0,sv.c_str());
+
+  ivp=dynamic_cast<vtkSMIntVectorProperty*>(rsmProxy->GetProperty("CompressionEnabled"));
+  int iv=ivp->GetElement(0);
+  ivp->SetElement(0,-1);
+  ivp->SetElement(0,iv);
 
   // Update the server process so that the render window is set before
   // we initialize offscreen rendering.

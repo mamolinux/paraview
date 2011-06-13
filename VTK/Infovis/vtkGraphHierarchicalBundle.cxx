@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGraphHierarchicalBundle.cxx,v $
+  Module:    vtkGraphHierarchicalBundle.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,29 +12,52 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 #include "vtkGraphHierarchicalBundle.h"
 
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
+#include "vtkEdgeListIterator.h"
 #include "vtkFloatArray.h"
-#include "vtkMath.h"
+#include "vtkGraph.h"
+#include "vtkIdTypeArray.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
+#include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
-#include "vtkIdTypeArray.h"
-#include "vtkAbstractGraph.h"
-#include "vtkTree.h"
+#include "vtkSmartPointer.h"
 #include "vtkStdString.h"
+#include "vtkTree.h"
+#include "vtkVariantArray.h"
 
 #include <vtksys/stl/map>
 using vtksys_stl::map;
 
-vtkCxxRevisionMacro(vtkGraphHierarchicalBundle, "$Revision: 1.2 $");
+//---------------------------------------------------------------------------
+template <typename T>
+vtkVariant vtkGetValue(T* arr, vtkIdType index)
+{
+  return vtkVariant(arr[index]);
+}
+
+//---------------------------------------------------------------------------
+static vtkVariant vtkGetVariantValue(vtkAbstractArray* arr, vtkIdType i)
+{
+  vtkVariant val;
+  switch(arr->GetDataType())
+    {
+    vtkExtraExtendedTemplateMacro(val = vtkGetValue(
+      static_cast<VTK_TT*>(arr->GetVoidPointer(0)), i));
+    }
+  return val;
+}
+
+
 vtkStandardNewMacro(vtkGraphHierarchicalBundle);
 
 vtkGraphHierarchicalBundle::vtkGraphHierarchicalBundle()
@@ -48,7 +71,7 @@ int vtkGraphHierarchicalBundle::FillInputPortInformation(int port, vtkInformatio
 {
   if (port == 0)
     {
-    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkAbstractGraph");
+    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkGraph");
     return 1;
     }
   else if (port == 1)
@@ -58,25 +81,6 @@ int vtkGraphHierarchicalBundle::FillInputPortInformation(int port, vtkInformatio
     }
   return 0;
 }
-
-template <typename T>
-void mappingMadness(T *graphIds, T *treeIds,
-                    map<vtkIdType,vtkIdType> *idMap, int numVertices)
-{
-  map<T,vtkIdType> graphIdMap;
-  
-  // Now create the two maps
-  for (int i=0; i<numVertices; ++i)
-    {
-    graphIdMap[graphIds[i]] = i;
-    }
-    
-  // Now create the output map
-  for (int i=0; i<numVertices; ++i)
-    {
-    (*idMap)[graphIdMap[treeIds[i]]] = i;
-    }
-} 
 
 int vtkGraphHierarchicalBundle::RequestData(
   vtkInformation *vtkNotUsed(request),
@@ -88,14 +92,20 @@ int vtkGraphHierarchicalBundle::RequestData(
   vtkInformation *treeInfo = inputVector[1]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
-  vtkAbstractGraph *graph = vtkAbstractGraph::SafeDownCast(
+  // get the input and output
+  vtkGraph *graph = vtkGraph::SafeDownCast(
     graphInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkTree *tree = vtkTree::SafeDownCast(
     treeInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *output = vtkPolyData::SafeDownCast(
     outInfo->Get(vtkDataObject::DATA_OBJECT()));
-    
+
+  // If graph or tree is empty, we're done.
+  if (graph->GetNumberOfVertices() == 0 ||
+      tree->GetNumberOfVertices() == 0)
+    {
+    return 1;
+    }
 
   // Create a map from graph indices to tree indices
   // If we are using DirectMapping this is trivial
@@ -122,51 +132,38 @@ int vtkGraphHierarchicalBundle::RequestData(
     {
     // Check for valid pedigree id arrays.
     vtkAbstractArray* graphIdArray = 
-      graph->GetVertexData()->GetAbstractArray("PedigreeId");
-    if (graphIdArray == NULL)
+      graph->GetVertexData()->GetPedigreeIds();
+    if (!graphIdArray)
       {
-      // Check for any id array.
-      graphIdArray = graph->GetVertexData()->GetAbstractArray("id");
-      if (graphIdArray == NULL)
-        {
-        vtkErrorMacro("Graph pedigree id array not found.");
-        return 0;
-        }
-      }
-    vtkAbstractArray* treeIdArray = 
-      tree->GetVertexData()->GetAbstractArray("PedigreeId");
-    if (treeIdArray == NULL)
-      {
-      // Check for any id array.
-      treeIdArray = tree->GetVertexData()->GetAbstractArray("id");
-      if (treeIdArray == NULL)
-        {
-        vtkErrorMacro("Tree pedigree id array not found.");
-        return 0;
-        }
-      }
-    if (graphIdArray->GetDataType() != treeIdArray->GetDataType())
-      {
-      vtkErrorMacro("Pedigree id types not not match.");
+      vtkErrorMacro("Graph pedigree id array not found.");
       return 0;
       }
-      
-    // Create void pointers that will be recast within
-    // the template macro
-    void *graphVoid = graphIdArray->GetVoidPointer(0);
-    void *treeVoid = treeIdArray->GetVoidPointer(0);
-    switch(graphIdArray->GetDataType())
+    vtkAbstractArray* treeIdArray = 
+      tree->GetVertexData()->GetPedigreeIds();
+    if (!treeIdArray)
       {
-      vtkExtendedTemplateMacro(mappingMadness(static_cast<VTK_TT*>(graphVoid),
-                                      static_cast<VTK_TT*>(treeVoid),
-                                      &graphIndexToTreeIndex,
-                                      graph->GetNumberOfVertices()));
+      vtkErrorMacro("Tree pedigree id array not found.");
+      return 0;
+      }
+
+    map<vtkVariant,vtkIdType,vtkVariantLessThan> graphIdMap;
+    
+    // Create a map from graph id to graph index
+    for (int i=0; i<graph->GetNumberOfVertices(); ++i)
+      {
+      graphIdMap[vtkGetVariantValue(graphIdArray,i)] = i;
+      }
+      
+    // Now create the map from graph index to tree index
+    for (int i=0; i<tree->GetNumberOfVertices(); ++i)
+      {
+      vtkVariant id = vtkGetVariantValue(treeIdArray,i);
+      if (graphIdMap.count(id))
+        {
+        graphIndexToTreeIndex[graphIdMap[id]] = i;
+        }
       }
     }
-  
-
-    
-
 
   // Make a point array holding the fraction of the distance
   // source to target.
@@ -197,10 +194,14 @@ int vtkGraphHierarchicalBundle::RequestData(
   vtkCellArray* newLines = vtkCellArray::New();
   vtkIdList* sourceList = vtkIdList::New();
   vtkIdList* targetList = vtkIdList::New();
-  for (vtkIdType i = 0; i < graph->GetNumberOfEdges(); i++)
+  vtkSmartPointer<vtkEdgeListIterator> edges =
+    vtkSmartPointer<vtkEdgeListIterator>::New();
+  graph->GetEdges(edges);
+  while (edges->HasNext())
     {
-    unsigned int graphSourceIndex = graph->GetSourceVertex(i);
-    unsigned int graphTargetIndex = graph->GetTargetVertex(i);
+    vtkEdgeType e = edges->Next();
+    unsigned int graphSourceIndex = e.Source;
+    unsigned int graphTargetIndex = e.Target;
 
     // Do not render loops
     if (graphSourceIndex == graphTargetIndex)
@@ -210,8 +211,8 @@ int vtkGraphHierarchicalBundle::RequestData(
 
     vtkIdType source = 0;
     vtkIdType target = 0;
-    if (graphSourceIndex < graphIndexToTreeIndex.size()&& 
-        graphTargetIndex < graphIndexToTreeIndex.size())
+    if (graphIndexToTreeIndex.count(graphSourceIndex) > 0 && 
+        graphIndexToTreeIndex.count(graphTargetIndex) > 0)
       {
       source = graphIndexToTreeIndex[graphSourceIndex];
       target = graphIndexToTreeIndex[graphTargetIndex];
@@ -261,7 +262,7 @@ int vtkGraphHierarchicalBundle::RequestData(
 
     // Create the new cell
     vtkIdType cellId = newLines->InsertNextCell(cellPoints);
-    output->GetCellData()->CopyData(graph->GetEdgeData(), i, cellId);
+    output->GetCellData()->CopyData(graph->GetEdgeData(), e.Id, cellId);
 
     double cellPointsD = static_cast<double>(cellPoints);
     double sourcePt[3];
@@ -324,8 +325,6 @@ int vtkGraphHierarchicalBundle::RequestData(
     if (curPoint != cellPoints)
       {
       vtkErrorMacro(<< "Number of points mismatch! Expected " << cellPoints << ", have " << curPoint);
-      cerr << "Number of points mismatch! Expected " << cellPoints << ", have " << curPoint << endl;
-      cerr << source << "," << target << endl;
       }
     }
   output->GetPointData()->AddArray(fractionArray);

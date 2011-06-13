@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqScalarsToColors.cxx,v $
+   Module:    pqScalarsToColors.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -42,9 +42,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqApplicationCore.h"
 #include "pqPipelineRepresentation.h"
-#include "pqRenderView.h"
+#include "pqRenderViewBase.h"
 #include "pqScalarBarRepresentation.h"
 #include "pqServerManagerModel.h"
+#include "pqSettings.h"
 #include "pqSMAdaptor.h"
 #include "vtkSMProperty.h"
 
@@ -71,6 +72,13 @@ pqScalarsToColors::pqScalarsToColors(const QString& group, const QString& name,
 : pqProxy(group, name, proxy, server, _parent)
 {
   this->Internal = new pqScalarsToColorsInternal;
+
+  this->Internal->VTKConnect->Connect(proxy->GetProperty("RGBPoints"),
+                                      vtkCommand::ModifiedEvent,
+                                      this, SLOT(checkRange()));
+  this->Internal->VTKConnect->Connect(proxy->GetProperty("UseLogScale"),
+                                      vtkCommand::ModifiedEvent,
+                                      this, SLOT(checkRange()));
 }
 
 //-----------------------------------------------------------------------------
@@ -99,7 +107,7 @@ void pqScalarsToColors::removeScalarBar(pqScalarBarRepresentation* sb)
 }
 
 //-----------------------------------------------------------------------------
-pqScalarBarRepresentation* pqScalarsToColors::getScalarBar(pqRenderView* ren) const
+pqScalarBarRepresentation* pqScalarsToColors::getScalarBar(pqRenderViewBase* ren) const
 {
   foreach(pqScalarBarRepresentation* sb, this->Internal->ScalarBars)
     {
@@ -146,8 +154,9 @@ void pqScalarsToColors::hideUnusedScalarBars()
   bool used_at_all = false;
   foreach(pqPipelineRepresentation* display, displays)
     {
-    if (display->getColorField(true) != pqPipelineRepresentation::solidColor()
-      && display->getLookupTableProxy() == this->getProxy())
+    if (display->isVisible() &&
+      display->getColorField(true) != pqPipelineRepresentation::solidColor() &&
+      display->getLookupTableProxy() == this->getProxy())
       {
       used_at_all = true;
       break;
@@ -257,6 +266,46 @@ void pqScalarsToColors::setWholeScalarRange(double min, double max)
 }
 
 //-----------------------------------------------------------------------------
+bool pqScalarsToColors::getUseLogScale() const
+{
+  vtkSMProxy *proxy = this->getProxy();
+  vtkSMProperty *prop = proxy->GetProperty("UseLogScale");
+  return (pqSMAdaptor::getElementProperty(prop).toInt() != 0);
+}
+
+//-----------------------------------------------------------------------------
+void pqScalarsToColors::checkRange()
+{
+  // Only need to adjust range if using log scale.
+  if (!this->getUseLogScale()) return;
+
+  QPair<double, double> range = this->getScalarRange();
+  if (range.first > 0.0) return;
+
+  // If we are here, we need to adjust the range to be all positive.
+  QPair<double, double> newRange;
+  if (range.second > 1.0)
+    {
+    newRange.first = 1.0;
+    newRange.second = range.second;
+    }
+  else if (range.second > 0.0)
+    {
+    newRange.first = range.second/10.0;
+    newRange.second = range.second;
+    }
+  else
+    {
+    range.first = 1.0;
+    range.second = 10.0;
+    }
+
+  qWarning("Warning: Range [%g,%g] invalid for log scaling.  Changing to [%g,%g].",
+           range.first, range.second, newRange.first, newRange.second);
+  this->setScalarRange(newRange.first, newRange.second);
+}
+
+//-----------------------------------------------------------------------------
 void pqScalarsToColors::setVectorMode(Mode mode, int comp)
 {
   vtkSMProxy* proxy = this->getProxy();
@@ -265,6 +314,15 @@ void pqScalarsToColors::setVectorMode(Mode mode, int comp)
   pqSMAdaptor::setElementProperty(proxy->GetProperty("VectorComponent"),
     (mode == COMPONENT)? comp: 0);
   proxy->UpdateVTKObjects();
+}
+
+//-----------------------------------------------------------------------------
+void pqScalarsToColors::updateScalarBarTitles(const QString& component)
+{
+  foreach(pqScalarBarRepresentation* sb, this->Internal->ScalarBars)
+    {
+    sb->setTitle(sb->getTitle().first, component);
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -291,3 +349,18 @@ void pqScalarsToColors::build()
   this->getProxy()->InvokeCommand("Build");
 }
 
+//-----------------------------------------------------------------------------
+void pqScalarsToColors::setColorRangeScalingMode(int mode)
+{
+  pqSettings* settings = pqApplicationCore::instance()->settings();
+  settings->setValue("pqScalarsToColors/COLOR_RANGE_SCALING_MODE", mode);
+}
+
+//-----------------------------------------------------------------------------
+int pqScalarsToColors::colorRangeScalingMode(
+  int default_value/*=GROW_ON_MODIFIED*/)
+{
+  pqSettings* settings = pqApplicationCore::instance()->settings();
+  return settings->value(
+    "pqScalarsToColors/COLOR_RANGE_SCALING_MODE", default_value).toInt();
+}

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVOpenGLExtensionsInformation.h,v $
+  Module:    vtkPVOpenGLExtensionsInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class VTK_EXPORT vtkPVOpenGLExtensionsInformation : public vtkPVInformation
 {
 public:
   static vtkPVOpenGLExtensionsInformation* New();
-  vtkTypeRevisionMacro(vtkPVOpenGLExtensionsInformation, vtkPVInformation);
+  vtkTypeMacro(vtkPVOpenGLExtensionsInformation, vtkPVInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

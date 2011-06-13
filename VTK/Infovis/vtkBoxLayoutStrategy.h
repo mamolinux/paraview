@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBoxLayoutStrategy.h,v $
+  Module:    vtkBoxLayoutStrategy.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkBoxLayoutStrategy - a tree map layout that puts vertices in square-ish boxes
 //
 // .SECTION Description
@@ -35,13 +36,17 @@ class VTK_INFOVIS_EXPORT vtkBoxLayoutStrategy : public vtkTreeMapLayoutStrategy
 public:
   static vtkBoxLayoutStrategy *New();
 
-  vtkTypeRevisionMacro(vtkBoxLayoutStrategy,vtkTreeMapLayoutStrategy);
+  vtkTypeMacro(vtkBoxLayoutStrategy,vtkTreeMapLayoutStrategy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Perform the layout of a tree and place the results as 4-tuples in
   // coordsArray (Xmin, Xmax, Ymin, Ymax).
-  void Layout(vtkTree *inputTree, vtkDataArray *coordsArray);
+  virtual void Layout(
+      vtkTree* inputTree,
+      vtkDataArray* coordsArray,
+      vtkDataArray* sizeArray);
+
 protected:
   vtkBoxLayoutStrategy();
   ~vtkBoxLayoutStrategy();
@@ -49,8 +54,8 @@ protected:
 private:
 
   void LayoutChildren(vtkTree *inputTree, vtkDataArray *coordsArray,
-    vtkIdType parentId, 
-    float parentMinX, float parentMaxX, 
+    vtkIdType parentId,
+    float parentMinX, float parentMaxX,
     float parentMinY, float parentMaxY);
 
   vtkBoxLayoutStrategy(const vtkBoxLayoutStrategy&);  // Not implemented.

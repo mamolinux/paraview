@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAnimationModel.cxx,v $
+   Module:    pqAnimationModel.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -40,6 +40,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqAnimationTrack.h"
 #include "pqAnimationKeyFrame.h"
+#include "pqCheckBoxPixMaps.h"
 
 pqAnimationModel::pqAnimationModel(QGraphicsView* p)
   : QGraphicsScene(QRectF(0,0,400,16*6), p),
@@ -56,6 +57,10 @@ pqAnimationModel::pqAnimationModel(QGraphicsView* p)
   this->Header.appendRow(new QStandardItem());
   this->Header.setHeaderData(0, Qt::Vertical, "Time", Qt::DisplayRole);
 
+  this->EnabledHeader.appendRow(new QStandardItem());
+  this->EnabledHeader.setHeaderData(0, Qt::Vertical, "  ", Qt::DisplayRole);
+
+  this->CheckBoxPixMaps = new pqCheckBoxPixMaps(p);
 }
 
 pqAnimationModel::~pqAnimationModel()
@@ -64,11 +69,18 @@ pqAnimationModel::~pqAnimationModel()
     {
     this->removeTrack(this->Tracks[0]);
     }
+  delete this->CheckBoxPixMaps;
+  this->CheckBoxPixMaps = 0;
 }
 
 QAbstractItemModel* pqAnimationModel::header()
 {
   return &this->Header;
+}
+
+QAbstractItemModel* pqAnimationModel::enabledHeader()
+{
+  return &this->EnabledHeader;
 }
 
 int pqAnimationModel::count()
@@ -92,9 +104,12 @@ pqAnimationTrack* pqAnimationModel::addTrack()
   this->resizeTracks();
 
   this->Header.appendRow(new QStandardItem());
+  this->EnabledHeader.appendRow(new QStandardItem());
   QObject::connect(t, SIGNAL(propertyChanged()),
                    this, SLOT(trackNameChanged()));
-  
+
+  QObject::connect(t, SIGNAL(enabledChanged()),
+                   this, SLOT(enabledChanged()));
   return t;
 }
 
@@ -106,6 +121,7 @@ void pqAnimationModel::removeTrack(pqAnimationTrack* t)
     this->Tracks.removeAt(idx);
     this->removeItem(t);
     this->Header.removeRow(idx+1);  // off by one for time header item
+    this->EnabledHeader.removeRow(idx+1);
     delete t;
     this->resizeTracks();
     }
@@ -183,6 +199,18 @@ void pqAnimationModel::setTicks(int f)
   this->Ticks = f;
   this->update();
 }
+
+void pqAnimationModel::setTickMarks(int cnt, double* times)
+{
+  this->Ticks = cnt;
+  this->CustomTicks.clear();
+  for (int cc=0; cc < cnt; cc++)
+    {
+    this->CustomTicks.push_back(times[cc]);
+    }
+  this->update();
+}
+
 void pqAnimationModel::setCurrentTime(double t)
 {
   this->CurrentTime = t;
@@ -224,14 +252,39 @@ double pqAnimationModel::timeFromPosition(double pos)
 
 double pqAnimationModel::timeFromTick(int tick)
 {
+  if (this->Mode == Custom && tick <= this->CustomTicks.size())
+    {
+    return this->CustomTicks[tick];
+    }
+
   double fraction = tick / (this->Ticks-1.0);
   return fraction * (this->EndTime - this->StartTime) + this->StartTime;
 }
 
 int pqAnimationModel::tickFromTime(double time)
 {
+  if (this->Mode == Custom)
+    {
+    double error = 1.0e+299;
+    int index = -1;
+    int cc=0;
+    foreach (double tick_time, this->CustomTicks)
+      {
+      if (error > qAbs(tick_time-time))
+        {
+        error = qAbs(tick_time-time);
+        index = cc;
+        }
+      cc++;
+      }
+    if (index != -1)
+      {
+      return index;
+      }
+    }
+
   double fraction = (time - this->StartTime) /
-                    (this->EndTime - this->StartTime);
+    (this->EndTime - this->StartTime);
   return qRound(fraction * (this->Ticks-1.0));
 }
 
@@ -298,7 +351,7 @@ void pqAnimationModel::drawForeground(QPainter* painter, const QRectF& )
 
   
   // if sequence, draw a tick mark for each frame
-  if(this->mode() == Sequence && this->Ticks > 2)
+  if ((this->mode() == Sequence || this->mode() == Custom) && this->Ticks > 2)
     {
     for(int i=0; i<this->Ticks; i++)
       {
@@ -355,6 +408,20 @@ void pqAnimationModel::trackNameChanged()
     {
     this->Header.setHeaderData(i+1, Qt::Vertical, this->Tracks[i]->property(),
                                Qt::DisplayRole);
+    }
+}
+
+void pqAnimationModel::enabledChanged()
+{
+  for(int i=0; i<this->Tracks.size(); i++)
+    {
+    this->EnabledHeader.setHeaderData(i+1, Qt::Vertical, 
+      this->Tracks[i]->isEnabled()?
+      this->CheckBoxPixMaps->getPixmap(Qt::Checked, false):
+      this->CheckBoxPixMaps->getPixmap(Qt::Unchecked, false),
+      Qt::DecorationRole);
+    this->EnabledHeader.setHeaderData(i+1, Qt::Vertical,
+      "Enable/Disable Track", Qt::ToolTipRole);
     }
 }
 
@@ -530,7 +597,7 @@ void pqAnimationModel::mouseMoveEvent(QGraphicsSceneMouseEvent* mouseEvent)
 
     // snap to ticks in sequence mode
     // (should snap to hints if we find one closer? )
-    if(this->mode() == Sequence)
+    if (this->mode() == Sequence || this->mode() == Custom)
       {
       int tick = this->tickFromTime(time);
       time = this->timeFromTick(tick);

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqServer.cxx,v $
+   Module:    pqServer.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -78,10 +78,6 @@ pqServer::pqServer(vtkIdType connectionID, vtkPVOptions* options, QObject* _pare
 
   this->ConnectionID = connectionID;
   this->Options = options;
-
-  this->RenderViewXMLName = 
-    vtkSMRenderViewProxy::GetSuggestedRenderViewType(
-      this->ConnectionID);
 
   vtkPVServerInformation* serverInfo = this->getServerInformation();
   if (this->isRemote() && serverInfo && serverInfo->GetTimeout() > 0)
@@ -173,11 +169,16 @@ vtkIdType pqServer::GetConnectionID() const
 }
 
 //-----------------------------------------------------------------------------
-vtkSMRenderViewProxy* pqServer::newRenderView()
+QString pqServer::getRenderViewXMLName() const
 {
   vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
-  return vtkSMRenderViewProxy::SafeDownCast(
-    pxm->NewProxy("views", this->RenderViewXMLName.toAscii().data()));
+  vtkSMRenderViewProxy* prototype = vtkSMRenderViewProxy::SafeDownCast(
+    pxm->GetPrototypeProxy("views","RenderView"));
+  if (prototype)
+    {
+    return prototype->GetSuggestedViewType(this->GetConnectionID());
+    }
+  return QString();
 }
 
 //-----------------------------------------------------------------------------

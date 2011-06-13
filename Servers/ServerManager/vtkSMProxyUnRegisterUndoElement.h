@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMProxyUnRegisterUndoElement.h,v $
+  Module:    vtkSMProxyUnRegisterUndoElement.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -31,7 +31,7 @@ class VTK_EXPORT vtkSMProxyUnRegisterUndoElement : public vtkSMUndoElement
 {
 public:
   static vtkSMProxyUnRegisterUndoElement* New();
-  vtkTypeRevisionMacro(vtkSMProxyUnRegisterUndoElement, vtkSMUndoElement);
+  vtkTypeMacro(vtkSMProxyUnRegisterUndoElement, vtkSMUndoElement);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfDsmComm.h,v 1.4 2007/07/12 20:41:37 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/12 20:41:37 $ */
-/*  Version : $Revision: 1.4 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -59,6 +59,7 @@ public:
     virtual XdmfInt32   Send(XdmfDsmMsg *Msg);
     virtual XdmfInt32   Receive(XdmfDsmMsg *Msg);
     virtual XdmfInt32   Check(XdmfDsmMsg *Msg);
+    virtual XdmfInt32   Barrier();
 
     // XdmfInt32   Send() { return(this->Send(this->Msg)); };
     // XdmfInt32   Receive() { return(this->Receive(this->Msg)); };

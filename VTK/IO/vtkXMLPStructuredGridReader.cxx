@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLPStructuredGridReader.cxx,v $
+  Module:    vtkXMLPStructuredGridReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,19 +22,11 @@
 #include "vtkInformation.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-vtkCxxRevisionMacro(vtkXMLPStructuredGridReader, "$Revision: 1.11 $");
 vtkStandardNewMacro(vtkXMLPStructuredGridReader);
 
 //----------------------------------------------------------------------------
 vtkXMLPStructuredGridReader::vtkXMLPStructuredGridReader()
 {
-  // Copied from vtkStructuredGridReader constructor:
-  vtkStructuredGrid *output = vtkStructuredGrid::New();
-  this->SetOutput(output);
-  // Releasing data for pipeline parallism.
-  // Filters will know it is empty. 
-  output->ReleaseData();
-  output->Delete();
 }
 
 //----------------------------------------------------------------------------
@@ -49,15 +41,15 @@ void vtkXMLPStructuredGridReader::PrintSelf(ostream& os, vtkIndent indent)
 }
 
 //----------------------------------------------------------------------------
-vtkStructuredGrid* vtkXMLPStructuredGridReader::GetOutput(int idx)
+void vtkXMLPStructuredGridReader::SetupEmptyOutput()
 {
-  return vtkStructuredGrid::SafeDownCast( this->GetOutputDataObject(idx) );
+  this->GetCurrentOutput()->Initialize();
 }
 
 //----------------------------------------------------------------------------
-void vtkXMLPStructuredGridReader::SetOutput(vtkStructuredGrid *output)
+vtkStructuredGrid* vtkXMLPStructuredGridReader::GetOutput(int idx)
 {
-  this->GetExecutive()->SetOutputData(0, output);
+  return vtkStructuredGrid::SafeDownCast( this->GetOutputDataObject(idx) );
 }
 
 //----------------------------------------------------------------------------
@@ -83,7 +75,7 @@ const char* vtkXMLPStructuredGridReader::GetDataSetName()
 //----------------------------------------------------------------------------
 void vtkXMLPStructuredGridReader::SetOutputExtent(int* extent)
 {
-  this->GetOutput()->SetExtent(extent);
+  vtkStructuredGrid::SafeDownCast(this->GetCurrentOutput())->SetExtent(extent);
 }
 
 //----------------------------------------------------------------------------
@@ -115,7 +107,8 @@ vtkXMLPStructuredGridReader::ReadPrimaryElement(vtkXMLDataElement* ePrimary)
   if(!this->PPointsElement)
     {
     int extent[6];
-    this->GetOutput()->GetWholeExtent(extent);
+    this->GetCurrentOutputInformation()->Get(
+        vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(), extent);
     if((extent[0] <= extent[1]) && (extent[2] <= extent[3]) &&
        (extent[4] <= extent[5]))
       {
@@ -152,7 +145,7 @@ void vtkXMLPStructuredGridReader::SetupOutputData()
       this->DataError = 1;
       }
     }
-  this->GetOutput()->SetPoints(points);
+  vtkStructuredGrid::SafeDownCast(this->GetCurrentOutput())->SetPoints(points);
   points->Delete();
 }
 
@@ -163,7 +156,8 @@ int vtkXMLPStructuredGridReader::ReadPieceData()
   
   // Copy the points.
   vtkStructuredGrid* input = this->GetPieceInput(this->Piece);
-  vtkStructuredGrid* output = this->GetOutput();  
+  vtkStructuredGrid* output = vtkStructuredGrid::SafeDownCast(
+      this->GetCurrentOutput());  
   this->CopyArrayForPoints(input->GetPoints()->GetData(),
                            output->GetPoints()->GetData());
   

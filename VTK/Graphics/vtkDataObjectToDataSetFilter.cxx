@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataObjectToDataSetFilter.cxx,v $
+  Module:    vtkDataObjectToDataSetFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,6 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkDataObjectToDataSetFilter, "$Revision: 1.45 $");
 vtkStandardNewMacro(vtkDataObjectToDataSetFilter);
 
 //----------------------------------------------------------------------------
@@ -269,7 +268,7 @@ int vtkDataObjectToDataSetFilter::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkDataObject *input = inInfo->Get(vtkDataObject::DATA_OBJECT());
   vtkDataSet *output = vtkDataSet::SafeDownCast(
     outInfo->Get(vtkDataObject::DATA_OBJECT()));
@@ -1192,7 +1191,7 @@ int vtkDataObjectToDataSetFilter::ConstructCells(vtkDataObject *input,
          this->CellTypeComponentRange[0] == 0 && 
          this->CellTypeComponentRange[1] == da->GetMaxId() )
       {
-      types = ((vtkIntArray *)da)->GetPointer(0);
+      types = static_cast<vtkIntArray *>(da)->GetPointer(0);
       }
     // Otherwise, we'll copy the data by inserting it into a vtkCellArray
     else
@@ -1202,7 +1201,8 @@ int vtkDataObjectToDataSetFilter::ConstructCells(vtkDataObject *input,
       for (i=this->CellTypeComponentRange[0]; 
            i <= this->CellTypeComponentRange[1]; i++)
         {
-        types[i] = (int) da->GetComponent(i,this->CellTypeArrayComponent);
+        types[i] =
+          static_cast<int>(da->GetComponent(i,this->CellTypeArrayComponent));
         }
       }
     this->CellTypeComponentRange[0] = this->CellTypeComponentRange[1] = -1;
@@ -1234,7 +1234,10 @@ int vtkDataObjectToDataSetFilter::ConstructCells(vtkDataObject *input,
 }
 
 //----------------------------------------------------------------------------
-vtkCellArray *vtkDataObjectToDataSetFilter::ConstructCellArray(vtkDataArray *da, int comp, vtkIdType compRange[2])
+vtkCellArray *vtkDataObjectToDataSetFilter::ConstructCellArray(
+  vtkDataArray *da,
+  int comp,
+  vtkIdType compRange[2])
 {
   int j, min, max, numComp=da->GetNumberOfComponents();
   vtkCellArray *carray;
@@ -1257,7 +1260,7 @@ vtkCellArray *vtkDataObjectToDataSetFilter::ConstructCellArray(vtkDataArray *da,
   if ( da->GetDataType() == VTK_ID_TYPE && da->GetNumberOfComponents() == 1 
     && comp == 0 && compRange[0] == 0 && compRange[1] == max )
     {
-    vtkIdTypeArray *ia = (vtkIdTypeArray *)da;
+    vtkIdTypeArray *ia = static_cast<vtkIdTypeArray *>(da);
     for (ncells=i=0; i<ia->GetMaxId(); i+=(npts+1))
       {
       ncells++;
@@ -1270,7 +1273,7 @@ vtkCellArray *vtkDataObjectToDataSetFilter::ConstructCellArray(vtkDataArray *da,
     {
     for (i=min; i<max; i+=(npts+1))
       {
-      npts = (int) da->GetComponent(i,comp);
+      npts = static_cast<int>(da->GetComponent(i,comp));
       if ( npts <= 0 )
         {
         vtkErrorMacro(<<"Error constructing cell array");
@@ -1282,7 +1285,8 @@ vtkCellArray *vtkDataObjectToDataSetFilter::ConstructCellArray(vtkDataArray *da,
         carray->InsertNextCell(npts);
         for (j=1; j<=npts; j++)
           {
-          carray->InsertCellPoint((int)da->GetComponent(i+j,comp));
+          carray->InsertCellPoint(static_cast<int>(
+                                    da->GetComponent(i+j,comp)));
           }
         }
       }
@@ -1389,9 +1393,9 @@ void vtkDataObjectToDataSetFilter::ConstructDimensions(vtkDataObject *input)
     
     for (int i=0; i<3; i++)
       {
-      this->Dimensions[i] = (int)(fieldArray->GetComponent(
-                                    this->DimensionsComponentRange[0]+i,
-                                    this->DimensionsArrayComponent));
+      this->Dimensions[i] = static_cast<int>(
+        fieldArray->GetComponent(this->DimensionsComponentRange[0]+i,
+                                 this->DimensionsArrayComponent));
       }
     }
 
@@ -1513,8 +1517,6 @@ int vtkDataObjectToDataSetFilter::RequestDataObject(
       {
       output->SetPipelineInformation(outInfo);
       output->Delete();
-      this->GetOutputPortInformation(0)->Set(
-        vtkDataObject::DATA_EXTENT_TYPE(), output->GetExtentType());
       }
     }
   return 1;

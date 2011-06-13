@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMExponentialKeyFrameProxy.h,v $
+  Module:    vtkSMExponentialKeyFrameProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -24,7 +24,7 @@
 class VTK_EXPORT vtkSMExponentialKeyFrameProxy : public vtkSMKeyFrameProxy
 {
 public:
-  vtkTypeRevisionMacro(vtkSMExponentialKeyFrameProxy, vtkSMKeyFrameProxy);
+  vtkTypeMacro(vtkSMExponentialKeyFrameProxy, vtkSMKeyFrameProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkSMExponentialKeyFrameProxy* New();
 

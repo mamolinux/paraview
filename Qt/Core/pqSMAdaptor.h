@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSMAdaptor.h,v $
+   Module:    pqSMAdaptor.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -42,6 +42,7 @@ class QWidget;
 #include "pqCoreExport.h"
 #include <QVariant>
 #include <QList>
+#include <QPair>
 #include "pqSMProxy.h"
 
 Q_DECLARE_METATYPE(QList<QList<QVariant> >)
@@ -68,7 +69,9 @@ public:
     SINGLE_ELEMENT,
     MULTIPLE_ELEMENTS,
     FILE_LIST,
-    FIELD_SELECTION
+    FIELD_SELECTION,
+    COMPOSITE_TREE,
+    SIL,
     };
 
   /// Get the type of the property
@@ -172,12 +175,12 @@ public:
                        vtkSMProperty* Property, unsigned int Index);
 
   /// get the single element of a property (integer, string, real, etc..)
-  static QString getFileListProperty(vtkSMProperty* Property);
+  static QStringList getFileListProperty(vtkSMProperty* Property);
   /// set the single element of a property (integer, string, real, etc..)
   static void setFileListProperty(vtkSMProperty* Property, 
-                                  QString Value);
+                                  QStringList Value);
   static void setUncheckedFileListProperty(vtkSMProperty* Property, 
-                                           QString Value);
+                                           QStringList Value);
 
   /// get/set the field selection mode (point, cell, ...)
   static QString getFieldSelectionMode(vtkSMProperty* prop);
@@ -190,6 +193,7 @@ public:
   static void setFieldSelectionScalar(vtkSMProperty*, const QString&);
   static void setUncheckedFieldSelectionScalar(vtkSMProperty*, const QString&);
   static QList<QString> getFieldSelectionScalarDomain(vtkSMProperty*);
+  static QList<QPair<QString, bool> > getFieldSelectionScalarDomainWithPartialArrays(vtkSMProperty*);
 
 
   /// Returns a list of domains types for the property. eg.

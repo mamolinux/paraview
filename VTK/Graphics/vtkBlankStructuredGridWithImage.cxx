@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBlankStructuredGridWithImage.cxx,v $
+  Module:    vtkBlankStructuredGridWithImage.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -25,7 +25,6 @@
 #include "vtkStructuredGrid.h"
 #include "vtkUnsignedCharArray.h"
 
-vtkCxxRevisionMacro(vtkBlankStructuredGridWithImage, "$Revision: 1.13 $");
 vtkStandardNewMacro(vtkBlankStructuredGridWithImage);
 
 //----------------------------------------------------------------------------
@@ -70,7 +69,7 @@ int vtkBlankStructuredGridWithImage::RequestData(
   vtkInformation *imageInfo = inputVector[1]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkStructuredGrid *grid = vtkStructuredGrid::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkImageData *image = vtkImageData::SafeDownCast(
@@ -104,7 +103,7 @@ int vtkBlankStructuredGridWithImage::RequestData(
     }
   
   // Get the image, set it as the blanking array.
-  unsigned char *data = (unsigned char *)image->GetScalarPointer();
+  unsigned char *data=static_cast<unsigned char *>(image->GetScalarPointer());
   vtkUnsignedCharArray *dataArray = vtkUnsignedCharArray::New();
   dataArray->SetArray(data, gridDims[0]*gridDims[1]*gridDims[2], 1);
 

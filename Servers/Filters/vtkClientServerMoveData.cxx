@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkClientServerMoveData.cxx,v $
+  Module:    vtkClientServerMoveData.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,19 +22,20 @@
 #include "vtkGenericDataObjectWriter.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
+#include "vtkMultiBlockDataSet.h"
 #include "vtkObjectFactory.h"
 #include "vtkPolyData.h"
+#include "vtkProcessModule.h"
 #include "vtkSelection.h"
 #include "vtkSelectionSerializer.h"
 #include "vtkServerConnection.h"
 #include "vtkSocketController.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkUnstructuredGrid.h"
-#include "vtkMultiBlockDataSet.h"
-#include "vtksys/ios/sstream"
+
+#include <vtksys/ios/sstream>
 
 vtkStandardNewMacro(vtkClientServerMoveData);
-vtkCxxRevisionMacro(vtkClientServerMoveData, "$Revision: 1.13 $");
 vtkCxxSetObjectMacro(vtkClientServerMoveData, ProcessModuleConnection, 
   vtkProcessModuleConnection);
 
@@ -49,6 +50,7 @@ vtkClientServerMoveData::vtkClientServerMoveData()
   this->WholeExtent[3] = -1;
   this->WholeExtent[4] =  0;
   this->WholeExtent[5] = -1;
+  this->ProcessType = AUTO;
 }
 
 //-----------------------------------------------------------------------------
@@ -133,67 +135,28 @@ int vtkClientServerMoveData::RequestData(vtkInformation*,
 
   vtkRemoteConnection* rc = vtkRemoteConnection::SafeDownCast(
     this->ProcessModuleConnection);
+  if (!rc)
+    {
+    rc = vtkProcessModule::GetProcessModule()->GetActiveRemoteConnection();
+    }
   if (rc)
     {
     vtkSocketController* controller = rc->GetSocketController();
-    if (this->ProcessModuleConnection->IsA("vtkClientConnection"))
+    bool is_server = this->ProcessType == SERVER;
+    bool is_client = this->ProcessType == CLIENT;
+    if (is_server || rc->IsA("vtkClientConnection"))
       {
       vtkDebugMacro("Server Root: Send input data to client.");
-      // This is a server root node.
-      // If it is a selection, use the XML serializer.
-      // Otherwise, use the communicator.
-      if (vtkSelection::SafeDownCast(input) != NULL)
-        {
-        // Convert to XML.
-        vtkSelection* sel = vtkSelection::SafeDownCast(input);
-        vtksys_ios::ostringstream res;
-        vtkSelectionSerializer::PrintXML(res, vtkIndent(), 1, sel);
-
-        // Send the size of the string.
-        int size = res.str().size();
-        controller->Send(&size, 1, 1, 
-                         vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
-        // Send the XML string.
-        return controller->Send(res.str().c_str(), size, 1, 
-                                vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
-        }
-      else
-        {
-        return controller->Send(input, 1,
-                                vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
-        }
+      return this->SendData(input, controller);
       }
-    else if (this->ProcessModuleConnection->IsA("vtkServerConnection"))
+    else if (is_client || rc->IsA("vtkServerConnection"))
       {
       vtkDebugMacro("Client: Get data from server and put it on the output.");
       // This is a client node.
       // If it is a selection, use the XML serializer.
       // Otherwise, use the communicator.
-      vtkDataObject* data = NULL; 
-      if (this->OutputDataType == VTK_SELECTION)
-        {
-        // Get the size of the string.
-        int size = 0;
-        controller->Receive(&size, 1, 1,
-                            vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
-        char* xml = new char[size+1];
-        // Get the string itself.
-        controller->Receive(xml, size, 1,
-                            vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
-        xml[size] = 0;
 
-        // Parse the XML.
-        vtkSelection* sel = vtkSelection::New();
-        vtkSelectionSerializer::Parse(xml, sel);
-        delete[] xml;
-        data = sel;
-        }
-      else
-        {
-        data = 
-          controller->ReceiveDataObject(
-            1, vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
-        }
+      vtkDataObject* data = this->ReceiveData(controller);
       if (data)
         {
         if (output->IsA(data->GetClassName()))
@@ -218,6 +181,63 @@ int vtkClientServerMoveData::RequestData(vtkInformation*,
 }
 
 //-----------------------------------------------------------------------------
+int vtkClientServerMoveData::SendData(vtkDataObject* input,
+  vtkSocketController* controller)
+{
+  // This is a server root node.
+  // If it is a selection, use the XML serializer.
+  // Otherwise, use the communicator.
+  if (vtkSelection::SafeDownCast(input) != NULL)
+    {
+    // Convert to XML.
+    vtkSelection* sel = vtkSelection::SafeDownCast(input);
+    vtksys_ios::ostringstream res;
+    vtkSelectionSerializer::PrintXML(res, vtkIndent(), 1, sel);
+
+    // Send the size of the string.
+    int size = static_cast<int>(res.str().size());
+    controller->Send(&size, 1, 1, 
+      vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
+    // Send the XML string.
+    return controller->Send(res.str().c_str(), size, 1, 
+      vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
+    }
+
+  return controller->Send(input, 1,
+    vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
+}
+
+//-----------------------------------------------------------------------------
+vtkDataObject* vtkClientServerMoveData::ReceiveData(vtkSocketController* controller)
+{
+  vtkDataObject* data = NULL; 
+  if (this->OutputDataType == VTK_SELECTION)
+    {
+    // Get the size of the string.
+    int size = 0;
+    controller->Receive(&size, 1, 1,
+      vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
+    char* xml = new char[size+1];
+    // Get the string itself.
+    controller->Receive(xml, size, 1,
+      vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
+    xml[size] = 0;
+
+    // Parse the XML.
+    vtkSelection* sel = vtkSelection::New();
+    vtkSelectionSerializer::Parse(xml, sel);
+    delete[] xml;
+    data = sel;
+    }
+  else
+    {
+    data = controller->ReceiveDataObject(
+      1, vtkClientServerMoveData::TRANSMIT_DATA_OBJECT);
+    }
+  return data;
+}
+
+//-----------------------------------------------------------------------------
 void vtkClientServerMoveData::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
@@ -231,4 +251,5 @@ void vtkClientServerMoveData::PrintSelf(ostream& os, vtkIndent indent)
     << this->WholeExtent[4] << ", "
     << this->WholeExtent[5] << endl;
   os << indent << "OutputDataType: " << this->OutputDataType << endl;
+  os << indent << "ProcessType: " << this->ProcessType << endl;
 }

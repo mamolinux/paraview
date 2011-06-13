@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageMapper.cxx,v $
+  Module:    vtkImageMapper.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -24,7 +24,6 @@
 #include "vtkWindow.h"
 
 
-vtkCxxRevisionMacro(vtkImageMapper, "$Revision: 1.53 $");
 
 //----------------------------------------------------------------------------
 // Needed when we don't use the vtkStandardNewMacro.
@@ -109,7 +108,7 @@ vtkImageMapper* vtkImageMapper::New()
 {
   // First try to create the object from the vtkObjectFactory
   vtkObject* ret = vtkImagingFactory::CreateInstance("vtkImageMapper");
-  return (vtkImageMapper*)ret;
+  return static_cast<vtkImageMapper *>(ret);
 }
 
 double vtkImageMapper::GetColorShift()

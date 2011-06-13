@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMRepresentationStrategy.cxx,v $
+  Module:    vtkSMRepresentationStrategy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,13 +18,17 @@
 #include "vtkInformation.h"
 #include "vtkMemberFunctionCommand.h"
 #include "vtkObjectFactory.h"
+#include "vtkProcessModule.h"
+#include "vtkPVDataSizeInformation.h"
 #include "vtkPVGeometryInformation.h"
 #include "vtkSMInputProperty.h"
 #include "vtkSMIntVectorProperty.h"
 #include "vtkSMRenderViewProxy.h"
 #include "vtkSMSourceProxy.h"
+#include "vtkSMPropertyHelper.h"
 
-vtkCxxRevisionMacro(vtkSMRepresentationStrategy, "$Revision: 1.15 $");
+vtkCxxSetObjectMacro(vtkSMRepresentationStrategy, 
+  RepresentedDataInformation, vtkPVDataInformation);
 //----------------------------------------------------------------------------
 vtkSMRepresentationStrategy::vtkSMRepresentationStrategy()
 {
@@ -36,12 +40,12 @@ vtkSMRepresentationStrategy::vtkSMRepresentationStrategy()
   this->EnableCaching = true;
  
   this->LODDataValid = false;
-  this->LODInformation = vtkPVGeometryInformation::New();;
-  this->LODInformationValid = false;
+  this->LODDataSize = 0;
   this->LODResolution = 50;
+  this->LODInformationValid =false;
 
   this->DataValid = false;
-  this->Information = vtkPVGeometryInformation::New();
+  this->DataSize = 0;
   this->InformationValid = false;
 
   vtkMemberFunctionCommand<vtkSMRepresentationStrategy>* command =
@@ -51,6 +55,13 @@ vtkSMRepresentationStrategy::vtkSMRepresentationStrategy()
   this->Observer = command;
 
   this->KeepLODPipelineUpdated = false;
+  this->RepresentedDataInformation = 0;
+  vtkPVGeometryInformation* info = vtkPVGeometryInformation::New();
+  this->SetRepresentedDataInformation(info);
+  info->Delete();
+
+  this->CacheKeeper = 0;
+  this->SomethingCached = false;
 }
 
 //----------------------------------------------------------------------------
@@ -59,11 +70,10 @@ vtkSMRepresentationStrategy::~vtkSMRepresentationStrategy()
   this->AddInput(0, 0, 0, 0);
   this->SetViewInformation(0);
 
-  this->LODInformation->Delete();
-  this->Information->Delete();
-
   this->Observer->Delete();
   this->Observer = 0;
+
+  this->SetRepresentedDataInformation(0);
 }
 
 //----------------------------------------------------------------------------
@@ -80,13 +90,20 @@ void vtkSMRepresentationStrategy::SetViewInformation(vtkInformation* info)
     {
     this->ViewInformation->AddObserver(vtkCommand::ModifiedEvent,
       this->Observer);
-    // Get the current values from the view helper.
-    this->ProcessViewInformation();
+
+    if (this->ObjectsCreated)
+      {
+      // Don't call ProcessViewInformation() unless we know that the objects
+      // have been created. ProcessViewInformation() is called in
+      // CreateVTKObjects() as well.
+      // Get the current values from the view helper.
+      this->ProcessViewInformation();
+      }
     }
 }
 
 //----------------------------------------------------------------------------
-void vtkSMRepresentationStrategy::MarkModified(vtkSMProxy* modifiedProxy)
+void vtkSMRepresentationStrategy::MarkDirty(vtkSMProxy* modifiedProxy)
 {
   // If properties on the strategy itself are modified, then we are assuming
   // that the pipeline inside the strategy will get affected.
@@ -100,78 +117,49 @@ void vtkSMRepresentationStrategy::MarkModified(vtkSMProxy* modifiedProxy)
   this->InvalidatePipeline();
   this->InvalidateLODPipeline();
   
-  this->Superclass::MarkModified(modifiedProxy);
+  this->Superclass::MarkDirty(modifiedProxy);
 }
 
 //----------------------------------------------------------------------------
 void vtkSMRepresentationStrategy::InvalidatePipeline()
 {
   this->DataValid = false;
+  this->InformationValid = false;
+  this->CleanCacheIfObsolete();
 }
 
 //----------------------------------------------------------------------------
 void vtkSMRepresentationStrategy::InvalidateLODPipeline()
 {
   this->LODDataValid = false;
+  this->LODInformationValid = false;
+  this->CleanCacheIfObsolete();
 }
 
 //----------------------------------------------------------------------------
-vtkPVDataInformation* vtkSMRepresentationStrategy::GetDisplayedDataInformation()
+void vtkSMRepresentationStrategy::CleanCacheIfObsolete()
+{
+  if (this->SomethingCached && !this->GetUseCache())
+    {
+    this->SomethingCached = false;
+    this->CacheKeeper->InvokeCommand("RemoveAllCaches");
+    }
+}
+
+//----------------------------------------------------------------------------
+unsigned long vtkSMRepresentationStrategy::GetDisplayedMemorySize()
 {
   if (this->GetUseLOD())
     {
-    return this->GetLODDataInformation();
+    return this->GetLODMemorySize();
     }
-
-  return this->GetFullResDataInformation();
-}
-
-//----------------------------------------------------------------------------
-vtkPVDataInformation* vtkSMRepresentationStrategy::GetLODDataInformation()
-{
-  if (!this->LODInformationValid)
-    {
-    this->LODInformationValid = true;
-    this->LODInformation->Initialize();
-    this->GatherLODInformation(this->LODInformation);
-    }
-  return this->LODInformation;
-}
-
-//----------------------------------------------------------------------------
-vtkPVDataInformation* vtkSMRepresentationStrategy::GetFullResDataInformation()
-{
-  if (!this->InformationValid)
-    {
-    this->InformationValid = true;
-    this->Information->Initialize();
-    this->GatherInformation(this->Information);
-    }
-
-  return this->Information;
-}
-
-//----------------------------------------------------------------------------
-inline int vtkSMRepresentationStrategyGetInt(vtkSMProxy* proxy, 
-  const char* pname, int default_value)
-{
-  if (proxy && pname)
-    {
-    vtkSMIntVectorProperty* ivp = vtkSMIntVectorProperty::SafeDownCast(
-      proxy->GetProperty(pname));
-    if (ivp)
-      {
-      return ivp->GetElement(0);
-      }
-    }
-  return default_value;
+  return this->GetFullResMemorySize();
 }
 
 //----------------------------------------------------------------------------
 bool vtkSMRepresentationStrategy::GetUseLOD()
 {
   return (this->EnableLOD && this->UseLOD);
-;
 }
 
 //----------------------------------------------------------------------------
@@ -187,11 +175,11 @@ bool vtkSMRepresentationStrategy::UpdateRequired()
   // up-to-date, we need an Update. Additionally, is LOD is enabled and LOD
   // pipeline is not up-to-date, then too, we need an update.
 
-  bool update_required = !this->DataValid;
+  bool update_required = !this->GetDataValid();
 
   if (this->GetUseLOD() || (this->EnableLOD && this->KeepLODPipelineUpdated))
     {
-    update_required |= !this->LODDataValid;
+    update_required |= !this->GetLODDataValid();
     }
 
   return update_required;
@@ -203,19 +191,45 @@ void vtkSMRepresentationStrategy::Update()
   if (this->UpdateRequired())
     {
     this->InvokeEvent(vtkCommand::StartEvent);
-
-    if (!this->DataValid)
+ 
+    if (!this->GetDataValid())
       {
       this->UpdatePipeline();
       }
 
-    if ( (this->GetUseLOD() || (this->EnableLOD && this->KeepLODPipelineUpdated)) 
-      && !this->LODDataValid)
+    if ((this->GetUseLOD() || (this->EnableLOD && this->KeepLODPipelineUpdated)) 
+      && !this->GetLODDataValid())
       {
       this->UpdateLODPipeline();
       }
 
     this->InvokeEvent(vtkCommand::EndEvent);
+    }
+
+  this->PostUpdateData();
+}
+
+//----------------------------------------------------------------------------
+void vtkSMRepresentationStrategy::UpdateDataInformation()
+{
+  if (!this->InformationValid)
+    {
+    vtkPVDataInformation* info = vtkPVGeometryInformation::New();
+    this->GatherInformation(info);
+    this->SetRepresentedDataInformation(info);
+    this->DataSize = static_cast<unsigned long>(info->GetMemorySize());
+    this->InformationValid = true;
+    info->Delete();
+    }
+
+  if ( (this->GetUseLOD() || (this->EnableLOD && this->KeepLODPipelineUpdated)) 
+    && !this->LODInformationValid)
+    {
+    vtkPVDataSizeInformation* info = vtkPVDataSizeInformation::New();
+    this->GatherLODInformation(info);
+    this->LODDataSize = static_cast<unsigned long>(info->GetMemorySize());
+    this->LODInformationValid = true;
+    info->Delete();
     }
 }
 
@@ -236,12 +250,13 @@ void vtkSMRepresentationStrategy::AddInput(unsigned int vtkNotUsed(inputPort),
   // is going to disappear in near future.
   this->CreateVTKObjects();
 
-  this->CreatePipeline(this->Input, this->OutputPort);
+  this->Connect(this->Input, this->CacheKeeper, "Input", this->OutputPort);
+  this->CreatePipeline(this->CacheKeeper, 0);
 
   // LOD pipeline is created only if EnableLOD is true.
   if (this->EnableLOD)
     {
-    this->CreateLODPipeline(this->Input, this->OutputPort);
+    this->CreateLODPipeline(this->CacheKeeper, 0);
     }
 }
 
@@ -253,14 +268,41 @@ void vtkSMRepresentationStrategy::CreateVTKObjects()
     this->BeginCreateVTKObjects();
     this->Superclass::CreateVTKObjects();
     this->EndCreateVTKObjects();
+    if (this->ViewInformation)
+      {
+      // If ViewInformation is set, we now process it (after all objects have
+      // been created to ensure that the subproxies etc. are setup which may be
+      // affected by the values in the view information).
+      this->ProcessViewInformation();
+      }
     }
+}
+
+//----------------------------------------------------------------------------
+void vtkSMRepresentationStrategy::BeginCreateVTKObjects()
+{
+  this->CacheKeeper = vtkSMSourceProxy::SafeDownCast(
+    this->GetSubProxy("CacheKeeper"));
+  this->CacheKeeper->SetServers(vtkProcessModule::DATA_SERVER);
 }
 
 //----------------------------------------------------------------------------
 void vtkSMRepresentationStrategy::UpdatePipeline()
 {
+  // Update the CacheKeeper.
+  bool cachingEnabled = this->GetUseCache();
+  vtkSMPropertyHelper(this->CacheKeeper, "CachingEnabled").Set(
+    cachingEnabled? 1 : 0);
+  vtkSMPropertyHelper(this->CacheKeeper, "CacheTime").Set(this->CacheTime);
+  this->CacheKeeper->UpdateVTKObjects();
+  if (cachingEnabled)
+    {
+    this->SomethingCached = true;
+    }
+
+
   this->DataValid = true;
-  this->InformationValid = false;
+  this->InformationValid = false; 
 }
 
 //----------------------------------------------------------------------------
@@ -365,6 +407,8 @@ void vtkSMRepresentationStrategy::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "EnableCaching: " << this->EnableCaching << endl;
   os << indent << "KeepLODPipelineUpdated: " 
     << this->KeepLODPipelineUpdated << endl;
+  os << indent << "RepresentedDataInformation: " 
+    << this->RepresentedDataInformation << endl;
 }
 
 

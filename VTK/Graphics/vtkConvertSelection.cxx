@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkConvertSelection.cxx,v $
+  Module:    vtkConvertSelection.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -19,45 +19,76 @@
 #include "vtkConvertSelection.h"
 
 #include "vtkCellData.h"
+#include "vtkCommand.h"
+#include "vtkCompositeDataSet.h"
 #include "vtkDataArrayTemplate.h"
 #include "vtkDataSet.h"
+#include "vtkDoubleArray.h"
+#include "vtkExtractSelectedThresholds.h"
 #include "vtkExtractSelection.h"
 #include "vtkFieldData.h"
+#include "vtkGraph.h"
+#include "vtkHierarchicalBoxDataIterator.h"
+#include "vtkHierarchicalBoxDataSet.h"
 #include "vtkIdList.h"
 #include "vtkIdTypeArray.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
+#include "vtkSelectionNode.h"
 #include "vtkSignedCharArray.h"
 #include "vtkSmartPointer.h"
 #include "vtkStringArray.h"
 #include "vtkTable.h"
+#include "vtkUnsignedIntArray.h"
 #include "vtkVariantArray.h"
 
-#include <vtksys/stl/algorithm>
-#include <vtksys/stl/iterator>
-#include <vtksys/stl/set>
+#include <vtkstd/algorithm>
+#include <vtkstd/iterator>
+#include <vtkstd/map>
+#include <vtkstd/set>
+#include <vtkstd/vector>
 
 #define VTK_CREATE(type,name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
 vtkCxxSetObjectMacro(vtkConvertSelection, ArrayNames, vtkStringArray);
 
-vtkCxxRevisionMacro(vtkConvertSelection, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkConvertSelection);
 //----------------------------------------------------------------------------
 vtkConvertSelection::vtkConvertSelection()
 {
   this->SetNumberOfInputPorts(2);
-  this->OutputType = vtkSelection::INDICES;
+  this->OutputType = vtkSelectionNode::INDICES;
   this->ArrayNames = 0;
+  this->InputFieldType = -1;
+  this->MatchAnyValues = false;
 }
 
 //----------------------------------------------------------------------------
 vtkConvertSelection::~vtkConvertSelection()
 {
   this->SetArrayNames(0);
+}
+
+//----------------------------------------------------------------------------
+void vtkConvertSelection::AddArrayName(const char* name)
+{
+  if (!this->ArrayNames)
+    {
+    this->ArrayNames = vtkStringArray::New();
+    }
+  this->ArrayNames->InsertNextValue(name);
+}
+
+//----------------------------------------------------------------------------
+void vtkConvertSelection::ClearArrayNames()
+{
+  if (this->ArrayNames)
+    {
+    this->ArrayNames->Initialize();
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -87,7 +118,7 @@ int vtkConvertSelection::SelectTableFromTable(
   vtkTable* dataTable, 
   vtkIdTypeArray* indices)
 {
-  vtksys_stl::set<vtkIdType> matching;
+  vtkstd::set<vtkIdType> matching;
   VTK_CREATE(vtkIdList, list);
   for (vtkIdType row = 0; row < selTable->GetNumberOfRows(); row++)
     {
@@ -109,22 +140,25 @@ int vtkConvertSelection::SelectTableFromTable(
           }
         else
           {
-          vtksys_stl::set<vtkIdType> curMatch, intersection;
-          curMatch.insert(
-            list->GetPointer(0), 
-            list->GetPointer(0) + list->GetNumberOfIds());
-          vtksys_stl::set_intersection(
+          vtkstd::set<vtkIdType> intersection;
+          vtkstd::sort(list->GetPointer(0), list->GetPointer(0) + list->GetNumberOfIds());
+          vtkstd::set_intersection(
             matching.begin(), matching.end(), 
-            curMatch.begin(), curMatch.end(), 
-            vtksys_stl::inserter(intersection, intersection.begin()));
+            list->GetPointer(0), list->GetPointer(0) + list->GetNumberOfIds(), 
+            vtkstd::inserter(intersection, intersection.begin()));
           matching = intersection;
           }
         }
       }
-    vtksys_stl::set<vtkIdType>::iterator it, itEnd = matching.end();
+    vtkstd::set<vtkIdType>::iterator it, itEnd = matching.end();
     for (it = matching.begin(); it != itEnd; ++it)
       {
       indices->InsertNextValue(*it);
+      }
+    if (row % 100 == 0)
+      {
+      double progress = 0.8 * row / selTable->GetNumberOfRows();
+      this->InvokeEvent(vtkCommand::ProgressEvent, &progress);
       }
     }
   return 1;
@@ -132,33 +166,33 @@ int vtkConvertSelection::SelectTableFromTable(
 
 //----------------------------------------------------------------------------
 int vtkConvertSelection::ConvertToIndexSelection(
-  vtkSelection* input, 
+  vtkSelectionNode* input, 
   vtkDataSet* data,
-  vtkSelection* output)
+  vtkSelectionNode* output)
 {
-  // Change the input to preserve topology
-  vtkSelection* selTemp = vtkSelection::New();
-  selTemp->ShallowCopy(input);
-  selTemp->GetProperties()->Set(vtkSelection::PRESERVE_TOPOLOGY(), true);
-  
+  vtkSmartPointer<vtkSelection> tempInput =
+    vtkSmartPointer<vtkSelection>::New();
+  tempInput->AddNode(input);
+
   // Use the extraction filter to create an insidedness array.
-  vtkExtractSelection* const extract = vtkExtractSelection::New();
+  vtkSmartPointer<vtkExtractSelection> extract =
+    vtkSmartPointer<vtkExtractSelection>::New();
+  extract->PreserveTopologyOn();
   extract->SetInput(0, data);
-  extract->SetInput(1, selTemp);
+  extract->SetInput(1, tempInput);
   extract->Update();
-  vtkDataSet* const extracted = extract->GetOutput();
-  selTemp->Delete();
+  vtkDataSet* const extracted = vtkDataSet::SafeDownCast(extract->GetOutput());
   
-  output->GetProperties()->Set(vtkSelection::CONTENT_TYPE(), vtkSelection::INDICES);
-  int type = input->GetProperties()->Get(vtkSelection::FIELD_TYPE());
-  output->GetProperties()->Set(vtkSelection::FIELD_TYPE(), type);
+  output->SetContentType(vtkSelectionNode::INDICES);
+  int type = input->GetFieldType();
+  output->SetFieldType(type);
   vtkSignedCharArray* insidedness = 0;
-  if (type == vtkSelection::CELL)
+  if (type == vtkSelectionNode::CELL)
     {
     insidedness = vtkSignedCharArray::SafeDownCast(
       extracted->GetCellData()->GetAbstractArray("vtkInsidedness"));
     }
-  else if (type == vtkSelection::POINT)
+  else if (type == vtkSelectionNode::POINT)
     {
     insidedness = vtkSignedCharArray::SafeDownCast(
       extracted->GetPointData()->GetAbstractArray("vtkInsidedness"));
@@ -166,19 +200,18 @@ int vtkConvertSelection::ConvertToIndexSelection(
   else
     {
     vtkErrorMacro("Unknown field type");
-    extract->Delete();
     return 0;
     }
   
   if (!insidedness)
     {
-    vtkErrorMacro("Did not find expected vtkInsidedness array.");
-    extract->Delete();
+    // Empty selection
     return 0;
     }
   
   // Convert the insidedness array into an index input.
-  vtkIdTypeArray* indexArray = vtkIdTypeArray::New();
+  vtkSmartPointer<vtkIdTypeArray> indexArray =
+    vtkSmartPointer<vtkIdTypeArray>::New();
   for (vtkIdType i = 0; i < insidedness->GetNumberOfTuples(); i++)
     {
     if (insidedness->GetValue(i) == 1)
@@ -187,29 +220,166 @@ int vtkConvertSelection::ConvertToIndexSelection(
       }
     }
   output->SetSelectionList(indexArray);
-  indexArray->Delete();
-  extract->Delete();
   return 1;
 }
 
 //----------------------------------------------------------------------------
-template <class T>
-void vtkConvertSelectionLookup(
-  T* selArr, 
-  T* dataArr, 
-  vtkIdTypeArray* indices)
+int vtkConvertSelection::ConvertToBlockSelection(
+  vtkSelection* input, vtkCompositeDataSet* data, vtkSelection* output)
 {
-  vtkIdType numTuples = selArr->GetNumberOfTuples();
-  VTK_CREATE(vtkIdList, list);
-  for (vtkIdType i = 0; i < numTuples; i++)
+  vtkstd::set<unsigned int> indices;
+  for (unsigned int n = 0; n < input->GetNumberOfNodes(); ++n)
     {
-    dataArr->LookupValue(selArr->GetValue(i), list);
-    vtkIdType numIds = list->GetNumberOfIds();
-    for (vtkIdType j = 0; j < numIds; j++)
+    vtkSmartPointer<vtkSelectionNode> inputNode = input->GetNode(n);
+    if (inputNode->GetContentType() == vtkSelectionNode::GLOBALIDS)
       {
-      indices->InsertNextValue(list->GetId(j));
+      // global id selection does not have COMPOSITE_INDEX() key, so we convert
+      // it to an index base selection, so that we can determine the composite
+      // indices.
+      vtkSmartPointer<vtkSelection> tempSel =
+        vtkSmartPointer<vtkSelection>::New();
+      tempSel->AddNode(inputNode);
+      vtkSmartPointer<vtkSelection> tempOutput;
+      tempOutput.TakeReference(vtkConvertSelection::ToIndexSelection(tempSel, data));
+      inputNode = tempOutput->GetNode(0);
+      }
+    vtkInformation* properties = inputNode->GetProperties();
+    if (properties->Has(vtkSelectionNode::CONTENT_TYPE()) &&
+      properties->Has(vtkSelectionNode::COMPOSITE_INDEX()))
+      {
+      indices.insert(static_cast<unsigned int>(
+          properties->Get(vtkSelectionNode::COMPOSITE_INDEX())));
+      }
+    else if (properties->Has(vtkSelectionNode::CONTENT_TYPE()) &&
+      properties->Has(vtkSelectionNode::HIERARCHICAL_INDEX()) &&
+      properties->Has(vtkSelectionNode::HIERARCHICAL_LEVEL()) && 
+      data->IsA("vtkHierarchicalBoxDataSet"))
+      {
+       // convert hierarchical index to composite index.
+       vtkHierarchicalBoxDataSet* hbox = static_cast<vtkHierarchicalBoxDataSet*>(data);
+       indices.insert(
+         hbox->GetFlatIndex(
+           static_cast<unsigned int>(properties->Get(vtkSelectionNode::HIERARCHICAL_LEVEL())),
+           static_cast<unsigned int>(properties->Get(vtkSelectionNode::HIERARCHICAL_INDEX()))));
+
       }
     }
+ 
+  vtkSmartPointer<vtkUnsignedIntArray> selectionList =
+    vtkSmartPointer<vtkUnsignedIntArray>::New();
+  selectionList->SetNumberOfTuples(indices.size());
+  vtkstd::set<unsigned int>::iterator siter;
+  vtkIdType index = 0;
+  for (siter = indices.begin(); siter != indices.end(); ++siter, ++index)
+    {
+    selectionList->SetValue(index, *siter);
+    }
+  vtkSmartPointer<vtkSelectionNode> outputNode =
+    vtkSmartPointer<vtkSelectionNode>::New();
+  outputNode->SetContentType(vtkSelectionNode::BLOCKS);
+  outputNode->SetSelectionList(selectionList);
+  output->AddNode(outputNode);
+  return 1;
+}
+
+//----------------------------------------------------------------------------
+int vtkConvertSelection::ConvertCompositeDataSet(
+  vtkSelection* input,
+  vtkCompositeDataSet* data,
+  vtkSelection* output)
+{
+  // If this->OutputType == vtkSelectionNode::BLOCKS we just want to create a new
+  // selection with the chosen block indices.
+  if (this->OutputType == vtkSelectionNode::BLOCKS)
+    {
+    return this->ConvertToBlockSelection(input, data, output);
+    }
+
+  for (unsigned int n = 0; n < input->GetNumberOfNodes(); ++n)
+    {
+    vtkSelectionNode* inputNode = input->GetNode(n);
+
+    // *  If input has no composite keys then it implies that it applies to all
+    //    nodes in the data. If input has composite keys, output will have
+    //    composite keys unless outputContentType == GLOBALIDS. 
+    //    If input does not have composite keys, then composite
+    //    keys are only added for outputContentType == INDICES, FRUSTUM and
+    //    PEDIGREEIDS.
+    bool has_composite_key =
+      inputNode->GetProperties()->Has(vtkSelectionNode::COMPOSITE_INDEX()) != 0;
+
+    unsigned int composite_index = has_composite_key?
+      static_cast<unsigned int>(
+          inputNode->GetProperties()->Get(vtkSelectionNode::COMPOSITE_INDEX())) : 0;
+
+    bool has_hieararchical_key = 
+      inputNode->GetProperties()->Has(vtkSelectionNode::HIERARCHICAL_INDEX()) != 0 &&
+      inputNode->GetProperties()->Has(vtkSelectionNode::HIERARCHICAL_LEVEL()) != 0;
+
+    unsigned int hierarchical_level = has_hieararchical_key?
+      static_cast<unsigned int>(
+          inputNode->GetProperties()->Get(vtkSelectionNode::HIERARCHICAL_LEVEL())) : 0;
+    unsigned int hierarchical_index = has_hieararchical_key?
+      static_cast<unsigned int>(
+          inputNode->GetProperties()->Get(vtkSelectionNode::HIERARCHICAL_INDEX())) : 0;
+  
+    vtkSmartPointer<vtkCompositeDataIterator> iter;
+    iter.TakeReference(data->NewIterator());
+
+    vtkHierarchicalBoxDataIterator* hbIter =
+      vtkHierarchicalBoxDataIterator::SafeDownCast(iter);
+
+    for (iter->InitTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextItem())
+      {
+      if (has_hieararchical_key && hbIter &&
+          (hbIter->GetCurrentLevel() != hierarchical_level ||
+           hbIter->GetCurrentIndex() != hierarchical_index))
+        {
+        continue;
+        }
+
+      if (has_composite_key &&
+          iter->GetCurrentFlatIndex() != composite_index)
+        {
+        continue;
+        }
+
+      vtkSmartPointer<vtkSelection> outputNodes =
+        vtkSmartPointer<vtkSelection>::New();
+      vtkSmartPointer<vtkSelection> tempSel =
+        vtkSmartPointer<vtkSelection>::New();
+      tempSel->AddNode(inputNode);
+      if (!this->Convert(tempSel, iter->GetCurrentDataObject(), outputNodes))
+        {
+        return 0;
+        }
+
+      for (unsigned int j = 0; j < outputNodes->GetNumberOfNodes(); ++j)
+        {
+        vtkSelectionNode* outputNode = outputNodes->GetNode(j);
+        if ((has_hieararchical_key || has_composite_key || 
+            this->OutputType == vtkSelectionNode::INDICES ||
+            this->OutputType == vtkSelectionNode::PEDIGREEIDS || 
+            this->OutputType == vtkSelectionNode::FRUSTUM) &&
+            this->OutputType != vtkSelectionNode::GLOBALIDS) 
+          {
+          outputNode->GetProperties()->Set(vtkSelectionNode::COMPOSITE_INDEX(),
+              iter->GetCurrentFlatIndex());
+
+          if (has_hieararchical_key && hbIter)
+            {
+            outputNode->GetProperties()->Set(vtkSelectionNode::HIERARCHICAL_LEVEL(),
+                hierarchical_level);
+            outputNode->GetProperties()->Set(vtkSelectionNode::HIERARCHICAL_INDEX(),
+                hierarchical_index);
+            }
+          }
+        output->Union(outputNode);
+        } // for each output node
+      } // for each block
+    } // for each input selection node
+
+  return 1;
 }
 
 //----------------------------------------------------------------------------
@@ -218,323 +388,488 @@ int vtkConvertSelection::Convert(
   vtkDataObject* data,
   vtkSelection* output)
 {
-  // If it is an internal node, recurse
-  if (input->GetContentType() == vtkSelection::SELECTIONS)
+  for (unsigned int n = 0; n < input->GetNumberOfNodes(); ++n)
     {
-    output->SetContentType(vtkSelection::SELECTIONS);
-    for (unsigned int i = 0; i < input->GetNumberOfChildren(); ++i)
-      {
-      vtkSelection* inputChild = input->GetChild(i);
-      VTK_CREATE(vtkSelection, outputChild);
-      if (!this->Convert(inputChild, data, outputChild))
-        {
-        return 0;
-        }
-      output->AddChild(outputChild);
-      }
-    return 1;
-    }
-  
-  // Start by shallow copying the selection and
-  // setting the output content type.
-  output->ShallowCopy(input);
-  output->SetContentType(this->OutputType);
-  
-  // If it is the same type, we are done
-  if (input->GetContentType() != vtkSelection::VALUES &&
-      input->GetContentType() != vtkSelection::THRESHOLDS &&
-      input->GetContentType() == this->OutputType)
-    {
-    return 1;
-    }
-  
-  // If the input is a values or thresholds selection, we need array names
-  // on the selection arrays to perform the selection.
-  if (input->GetContentType() == vtkSelection::VALUES ||
-      input->GetContentType() == vtkSelection::THRESHOLDS)
-    {
-    vtkFieldData* selData = input->GetSelectionData();
-    for (int i = 0; i < selData->GetNumberOfArrays(); i++)
-      {
-      if (!selData->GetAbstractArray(i)->GetName())
-        {
-        vtkErrorMacro("Array name must be specified for values or thresholds selection.");
-        return 0;
-        }
-      }
-    }
-  
-  // If the output is a threshold selection, we need exactly one array name.
-  if (this->OutputType == vtkSelection::THRESHOLDS &&
-      (this->ArrayNames == 0 || this->ArrayNames->GetNumberOfValues() != 1))
-    {
-    vtkErrorMacro("One array name must be specified for thresholds selection.");
-    return 0;
-    }
-  
-  // If the output is a values selection, we need at lease one array name.
-  if (this->OutputType == vtkSelection::VALUES &&
-      (this->ArrayNames == 0 || this->ArrayNames->GetNumberOfValues() == 0))
-    {
-    vtkErrorMacro("At least one array name must be specified for values selection.");
-    return 0;
-    }
-  
-  // If we are converting a thresholds or values selection to
-  // a selection on the same arrays, we are done.
-  if ((input->GetContentType() == vtkSelection::VALUES ||
-      input->GetContentType() == vtkSelection::THRESHOLDS) &&
-      this->OutputType == input->GetContentType() &&
-      this->ArrayNames->GetNumberOfValues() == input->GetSelectionData()->GetNumberOfArrays())
-    {
-    bool same = true;
-    vtkFieldData* selData = input->GetSelectionData();
-    for (int i = 0; i < selData->GetNumberOfArrays(); i++)
-      {
-      if (strcmp(selData->GetAbstractArray(i)->GetName(), this->ArrayNames->GetValue(i)))
-        {
-        same = false;
-        break;
-        }
-      }
-    if (same)
-      {
-      return 1;
-      }
-    }
+    vtkSelectionNode* inputNode = input->GetNode(n);
+    vtkSmartPointer<vtkSelectionNode> outputNode =
+      vtkSmartPointer<vtkSelectionNode>::New();
 
-  // Check whether we can do the conversion
-  if (this->OutputType != vtkSelection::VALUES &&
-      this->OutputType != vtkSelection::GLOBALIDS &&
-      this->OutputType != vtkSelection::PEDIGREEIDS &&
-      this->OutputType != vtkSelection::INDICES)
-    {
-    vtkErrorMacro("Cannot convert to type " << this->OutputType 
-      << " unless input type matches.");
-    return 0;
-    }
+    outputNode->ShallowCopy(inputNode);
+    outputNode->SetContentType(this->OutputType);
   
-  // Get the correct field data
-  vtkFieldData* fd = 0;
-  vtkDataSetAttributes* dsa = 0;
-  if (vtkDataSet::SafeDownCast(data))
-    {
-    if (!input->GetProperties()->Has(vtkSelection::FIELD_TYPE()) ||
-        input->GetFieldType() == vtkSelection::CELL)
+    // If it is the same type, we are done
+    if (inputNode->GetContentType() != vtkSelectionNode::VALUES &&
+        inputNode->GetContentType() != vtkSelectionNode::THRESHOLDS &&
+        inputNode->GetContentType() == this->OutputType)
       {
-      dsa = vtkDataSet::SafeDownCast(data)->GetCellData();
+      output->Union(outputNode);
+      continue;
       }
-    else if (input->GetFieldType() == vtkSelection::POINT)
-      {
-      dsa = vtkDataSet::SafeDownCast(data)->GetPointData();
-      }
-    else // vtkSelection::NONE
-      {
-      fd = data->GetFieldData();
-      }
-    }
-  else
-    {
-    if (!input->GetProperties()->Has(vtkSelection::FIELD_TYPE()) ||
-        input->GetFieldType() == vtkSelection::NONE)
-      {
-      fd = data->GetFieldData();
-      }
-    else
-      {
-      vtkErrorMacro("Can only select points or cells from a subclass of vtkDataSet");
-      return 0;
-      }
-    }
   
-  //
-  // First, convert the selection to a list of indices
-  //
-  
-  VTK_CREATE(vtkIdTypeArray, indices);
-  
-  // TODO: Only use vtkExtractSelection filter for frustum and locations selections
-  if (input->GetContentType() == vtkSelection::FRUSTUM || 
-      input->GetContentType() == vtkSelection::THRESHOLDS ||
-      input->GetContentType() == vtkSelection::LOCATIONS)
-    {
-    if (!vtkDataSet::SafeDownCast(data))
+    // If the input is a values or thresholds selection, we need array names
+    // on the selection arrays to perform the selection.
+    if (inputNode->GetContentType() == vtkSelectionNode::VALUES ||
+        inputNode->GetContentType() == vtkSelectionNode::THRESHOLDS)
       {
-      vtkErrorMacro("Can only convert from frustum, thresholds, or locations if the input is a vtkDataSet");
-      return 0;
-      }
-    // Use the extract selection filter to create an index selection
-    VTK_CREATE(vtkSelection, indexSelection);
-    this->ConvertToIndexSelection(input, vtkDataSet::SafeDownCast(data), indexSelection);
-    // TODO: We should shallow copy this, but the method is not defined.
-    indices->DeepCopy(indexSelection->GetSelectionList());
-    }
-  else if (input->GetContentType() == vtkSelection::INDICES)
-    {
-    // TODO: We should shallow copy this, but the method is not defined.
-    indices->DeepCopy(input->GetSelectionList());
-    }
-  else if (input->GetContentType() == vtkSelection::VALUES)
-    {
-    vtkFieldData* selData = input->GetSelectionData();
-    VTK_CREATE(vtkTable, selTable);
-    selTable->SetFieldData(selData);
-    VTK_CREATE(vtkTable, dataTable);
-    for (vtkIdType col = 0; col < selTable->GetNumberOfColumns(); col++)
-      {
-      vtkAbstractArray* dataArr = 0;
-      if (dsa && input->GetContentType() == vtkSelection::VALUES)
+      vtkFieldData* selData = inputNode->GetSelectionData();
+      for (int i = 0; i < selData->GetNumberOfArrays(); i++)
         {
-        dataArr = dsa->GetAbstractArray(selTable->GetColumn(col)->GetName());
-        }
-      else if (fd && input->GetContentType() == vtkSelection::VALUES)
-        {
-        dataArr = fd->GetAbstractArray(selTable->GetColumn(col)->GetName());
-        }
-      if (dataArr)
-        {
-        dataTable->AddColumn(dataArr);
+        if (!selData->GetAbstractArray(i)->GetName())
+          {
+          vtkErrorMacro("Array name must be specified for values or thresholds selection.");
+          return 0;
+          }
         }
       }
-    // Select rows matching selTable from the input dataTable
-    // and put the matches in the index array.
-    this->SelectTableFromTable(selTable, dataTable, indices);
-    }
-  else if (input->GetContentType() == vtkSelection::PEDIGREEIDS ||
-           input->GetContentType() == vtkSelection::GLOBALIDS)
-    {
-    // Get the appropriate array
-    vtkAbstractArray* selArr = input->GetSelectionList();
-    vtkAbstractArray* dataArr = 0;
-    if (dsa && input->GetContentType() == vtkSelection::PEDIGREEIDS)
-      {
-      dataArr = dsa->GetPedigreeIds();
-      }
-    else if (dsa && input->GetContentType() == vtkSelection::GLOBALIDS)
-      {
-      dataArr = dsa->GetGlobalIds();
-      }
-    else
-      {
-      // TODO: Make this error go away.
-      vtkErrorMacro("BUG: Currently you can only specify pedigree and global ids on a vtkDataSet.");
-      return 0;
-      }
-    
-    // Check array compatibility
-    if (!dataArr)
-      {
-      vtkErrorMacro("Selection array does not exist in input dataset.");
-      return 0;
-      }
-    if (dataArr->GetDataType() != selArr->GetDataType())
-      {
-      vtkErrorMacro("Selection array type does not match input dataset array type.");
-      return 0;
-      }
-    
-    // Perform the lookup
-    switch (selArr->GetDataType())
-      {
-      vtkTemplateMacro(vtkConvertSelectionLookup(
-        static_cast<vtkDataArrayTemplate<VTK_TT>*>(selArr), 
-        static_cast<vtkDataArrayTemplate<VTK_TT>*>(dataArr),
-        indices));
-      case VTK_STRING:
-        vtkConvertSelectionLookup(
-          vtkStringArray::SafeDownCast(selArr), 
-          vtkStringArray::SafeDownCast(dataArr), indices);
-        break;
-      case VTK_VARIANT:
-        vtkConvertSelectionLookup(
-          vtkVariantArray::SafeDownCast(selArr), 
-          vtkVariantArray::SafeDownCast(dataArr), indices);
-        break;
-      default:
-        vtkErrorMacro("Unsupported data type " << selArr->GetDataType());
-        return 0;
-      }
-    }
   
-  //
-  // Now that we have the list of indices, convert the selection by indexing
-  // values in another array.
-  //
-  
-  // If it is an index selection, we are done.
-  if (this->OutputType == vtkSelection::INDICES)
-    {
-    output->SetSelectionList(indices);
-    return 1;
-    }
-  
-  vtkIdType numOutputArrays = 1;
-  if (this->OutputType == vtkSelection::VALUES)
-    {
-    numOutputArrays = this->ArrayNames->GetNumberOfValues();
-    }
-  
-  VTK_CREATE(vtkFieldData, outputData);
-  for (vtkIdType ind = 0; ind < numOutputArrays; ind++)
-    {  
-    // Find the output array where to get the output selection values.
-    vtkAbstractArray* outputDataArr = 0;
-    if (dsa && this->OutputType == vtkSelection::VALUES)
+    // If the output is a threshold selection, we need exactly one array name.
+    if (this->OutputType == vtkSelectionNode::THRESHOLDS &&
+        (this->ArrayNames == 0 || this->ArrayNames->GetNumberOfValues() != 1))
       {
-      outputDataArr = dsa->GetAbstractArray(this->ArrayNames->GetValue(ind));
-      }
-    else if (fd && this->OutputType == vtkSelection::VALUES)
-      {
-      outputDataArr = fd->GetAbstractArray(this->ArrayNames->GetValue(ind));
-      }
-    else if (dsa && this->OutputType == vtkSelection::PEDIGREEIDS)
-      {
-      outputDataArr = dsa->GetPedigreeIds();
-      }
-    else if (dsa && this->OutputType == vtkSelection::GLOBALIDS)
-      {
-      outputDataArr = dsa->GetGlobalIds();
-      }
-    else
-      {
-      // TODO: Make this error go away.
-      vtkErrorMacro("BUG: Currently you can only specify pedigree and global ids on a vtkDataSet.");
+      vtkErrorMacro("One array name must be specified for thresholds selection.");
       return 0;
       }
-    
-    // Check array existence.
-    if (!outputDataArr)
+  
+    // If the output is a values selection, we need at lease one array name.
+    if (this->OutputType == vtkSelectionNode::VALUES &&
+        (this->ArrayNames == 0 || this->ArrayNames->GetNumberOfValues() == 0))
       {
-      vtkErrorMacro("Output selection array does not exist in input dataset.");
+      vtkErrorMacro("At least one array name must be specified for values selection.");
       return 0;
       }
-    
-    // Put the array's values into the selection.
-    vtkAbstractArray* outputArr = vtkAbstractArray::CreateArray(outputDataArr->GetDataType());
-    if (this->OutputType == vtkSelection::VALUES)
+  
+    // If we are converting a thresholds or values selection to
+    // a selection on the same arrays, we are done.
+    if ((inputNode->GetContentType() == vtkSelectionNode::VALUES ||
+        inputNode->GetContentType() == vtkSelectionNode::THRESHOLDS) &&
+        this->OutputType == inputNode->GetContentType() &&
+        this->ArrayNames->GetNumberOfValues() == inputNode->GetSelectionData()->GetNumberOfArrays())
       {
-      outputArr->SetName(outputDataArr->GetName());
-      }
-    vtkIdType numTuples = outputDataArr->GetNumberOfTuples();
-    vtkIdType numIndices = indices->GetNumberOfTuples();
-    for (vtkIdType i = 0; i < numIndices; ++i)
-      {
-      vtkIdType index = indices->GetValue(i);
-      if (index < numTuples)
+      bool same = true;
+      vtkFieldData* selData = inputNode->GetSelectionData();
+      for (int i = 0; i < selData->GetNumberOfArrays(); i++)
         {
-        outputArr->InsertNextTuple(index, outputDataArr);
+        if (strcmp(selData->GetAbstractArray(i)->GetName(), this->ArrayNames->GetValue(i)))
+          {
+          same = false;
+          break;
+          }
+        }
+      if (same)
+        {
+        output->Union(outputNode);
+        continue;
+        }
+      }
+
+    // Check whether we can do the conversion
+    if (this->OutputType != vtkSelectionNode::VALUES &&
+        this->OutputType != vtkSelectionNode::GLOBALIDS &&
+        this->OutputType != vtkSelectionNode::PEDIGREEIDS &&
+        this->OutputType != vtkSelectionNode::INDICES)
+      {
+      vtkErrorMacro("Cannot convert to type " << this->OutputType 
+        << " unless input type matches.");
+      return 0;
+      }
+  
+    // Get the correct field data
+    vtkFieldData* fd = 0;
+    vtkDataSetAttributes* dsa = 0;
+    if (vtkDataSet::SafeDownCast(data))
+      {
+      if (!inputNode->GetProperties()->Has(vtkSelectionNode::FIELD_TYPE()) ||
+          inputNode->GetFieldType() == vtkSelectionNode::CELL)
+        {
+        dsa = vtkDataSet::SafeDownCast(data)->GetCellData();
+        }
+      else if (inputNode->GetFieldType() == vtkSelectionNode::POINT)
+        {
+        dsa = vtkDataSet::SafeDownCast(data)->GetPointData();
+        }
+      else if (inputNode->GetFieldType() == vtkSelectionNode::FIELD)
+        {
+        fd = data->GetFieldData();
         }
       else
         {
-        // TODO: Make this a silent warning when we are done debugging
-        vtkWarningMacro("Attempting to select an index outside the array range.");
+        vtkErrorMacro("Inappropriate selection type for a vtkDataSet");
+        return 0;
         }
       }
-    outputData->AddArray(outputArr);
-    outputArr->Delete();
-    }
-  output->SetSelectionData(outputData);
+    else if (vtkGraph::SafeDownCast(data))
+      {
+      if (!inputNode->GetProperties()->Has(vtkSelectionNode::FIELD_TYPE()) ||
+          inputNode->GetFieldType() == vtkSelectionNode::EDGE)
+        {
+        dsa = vtkGraph::SafeDownCast(data)->GetEdgeData();
+        }
+      else if (inputNode->GetFieldType() == vtkSelectionNode::VERTEX)
+        {
+        dsa = vtkGraph::SafeDownCast(data)->GetVertexData();
+        }
+      else if (inputNode->GetFieldType() == vtkSelectionNode::FIELD)
+        {
+        fd = data->GetFieldData();
+        }
+      else
+        {
+        vtkErrorMacro("Inappropriate selection type for a vtkGraph");
+        return 0;
+        }
+      }
+    else if (vtkTable::SafeDownCast(data))
+      {
+      if (!inputNode->GetProperties()->Has(vtkSelectionNode::FIELD_TYPE()) ||
+          inputNode->GetFieldType() != vtkSelectionNode::FIELD)
+        {
+        dsa = vtkTable::SafeDownCast(data)->GetRowData();
+        }
+      else
+        {
+        fd = data->GetFieldData();
+        }
+      }
+    else
+      {
+      if (!inputNode->GetProperties()->Has(vtkSelectionNode::FIELD_TYPE()) ||
+          inputNode->GetFieldType() == vtkSelectionNode::FIELD)
+        {
+        fd = data->GetFieldData();
+        }
+      else
+        {
+        vtkErrorMacro("Inappropriate selection type for a non-dataset, non-graph");
+        return 0;
+        }
+      }
   
+    //
+    // First, convert the selection to a list of indices
+    //
+    
+    vtkSmartPointer<vtkIdTypeArray> indices =
+      vtkSmartPointer<vtkIdTypeArray>::New();
+  
+    if (inputNode->GetContentType() == vtkSelectionNode::FRUSTUM || 
+        inputNode->GetContentType() == vtkSelectionNode::LOCATIONS)
+      {
+      if (!vtkDataSet::SafeDownCast(data))
+        {
+        vtkErrorMacro("Can only convert from frustum or locations if the input is a vtkDataSet");
+        return 0;
+        }
+      // Use the extract selection filter to create an index selection
+      vtkSmartPointer<vtkSelectionNode> indexNode =
+        vtkSmartPointer<vtkSelectionNode>::New();
+      this->ConvertToIndexSelection(inputNode, vtkDataSet::SafeDownCast(data), indexNode);
+      // TODO: We should shallow copy this, but the method is not defined.
+      indices->DeepCopy(indexNode->GetSelectionList());
+      }
+    else if (inputNode->GetContentType() == vtkSelectionNode::THRESHOLDS)
+      {
+      vtkDoubleArray *lims = vtkDoubleArray::SafeDownCast(inputNode->GetSelectionList());
+      if (!lims)
+        {
+        vtkErrorMacro("Thresholds selection requires vtkDoubleArray selection list.");
+        return 0;
+        }
+      vtkDataArray *dataArr = 0;
+      if (dsa)
+        {
+        dataArr = vtkDataArray::SafeDownCast(dsa->GetAbstractArray(lims->GetName()));
+        }
+      else if (fd)
+        {
+        dataArr = vtkDataArray::SafeDownCast(fd->GetAbstractArray(lims->GetName()));
+        }
+      if (!dataArr)
+        {
+        vtkErrorMacro("Could not find vtkDataArray for thresholds selection.");
+        return 0;
+        }
+      int inverse = 0;
+      if (inputNode->GetProperties()->Has(vtkSelectionNode::INVERSE()))
+        {
+        inverse = inputNode->GetProperties()->Get(vtkSelectionNode::INVERSE());
+        }
+      for (vtkIdType id = 0; id < dataArr->GetNumberOfTuples(); id++)
+        {
+        int keepPoint = vtkExtractSelectedThresholds::EvaluateValue(dataArr, id, lims);
+        if (keepPoint ^ inverse)
+          {
+          indices->InsertNextValue(id);
+          }
+        }
+      }
+    else if (inputNode->GetContentType() == vtkSelectionNode::INDICES)
+      {
+      // TODO: We should shallow copy this, but the method is not defined.
+      indices->DeepCopy(inputNode->GetSelectionList());
+      }
+    else if (inputNode->GetContentType() == vtkSelectionNode::VALUES)
+      {
+      vtkFieldData* selData = inputNode->GetSelectionData();
+      vtkSmartPointer<vtkTable> selTable =
+        vtkSmartPointer<vtkTable>::New();
+      selTable->GetRowData()->ShallowCopy(selData);
+      vtkSmartPointer<vtkTable> dataTable =
+        vtkSmartPointer<vtkTable>::New();
+      for (vtkIdType col = 0; col < selTable->GetNumberOfColumns(); col++)
+        {
+        vtkAbstractArray* dataArr = 0;
+        if (dsa)
+          {
+          dataArr = dsa->GetAbstractArray(selTable->GetColumn(col)->GetName());
+          }
+        else if (fd)
+          {
+          dataArr = fd->GetAbstractArray(selTable->GetColumn(col)->GetName());
+          }
+        if (dataArr)
+          {
+          dataTable->AddColumn(dataArr);
+          }
+        }
+      // Select rows matching selTable from the input dataTable
+      // and put the matches in the index array.
+      this->SelectTableFromTable(selTable, dataTable, indices);
+      }
+    else if (inputNode->GetContentType() == vtkSelectionNode::PEDIGREEIDS ||
+        inputNode->GetContentType() == vtkSelectionNode::GLOBALIDS)
+      {
+      // Get the appropriate array
+      vtkAbstractArray* selArr = inputNode->GetSelectionList();
+      vtkAbstractArray* dataArr = 0;
+      if (dsa && inputNode->GetContentType() == vtkSelectionNode::PEDIGREEIDS)
+        {
+        dataArr = dsa->GetPedigreeIds();
+        }
+      else if (dsa && inputNode->GetContentType() == vtkSelectionNode::GLOBALIDS)
+        {
+        dataArr = dsa->GetGlobalIds();
+        }
+      else if (fd && selArr->GetName())
+        {
+        // Since data objects only have field data which does not have attributes,
+        // use the array name to try to match the incoming selection's array.
+        dataArr = fd->GetAbstractArray(selArr->GetName());
+        }
+      else
+        {
+        vtkErrorMacro("Tried to use array name to match global or pedigree ids on data object,"
+            << "but name not set on selection array.");
+        return 0;
+        }
+
+      // Check array compatibility
+      if (!dataArr)
+        {
+        vtkErrorMacro("Selection array does not exist in input dataset.");
+        return 0;
+        }
+
+      // Handle the special case where we have a domain array.
+      vtkStringArray* domainArr = dsa ? vtkStringArray::SafeDownCast(dsa->GetAbstractArray("domain")) : 0;
+      if (inputNode->GetContentType() == vtkSelectionNode::PEDIGREEIDS &&
+          domainArr && selArr->GetName())
+        {
+        // Perform the lookup, keeping only those items in the correct domain.
+        vtkStdString domain = selArr->GetName();
+        vtkIdType numTuples = selArr->GetNumberOfTuples();
+        vtkSmartPointer<vtkIdList> list =
+          vtkSmartPointer<vtkIdList>::New();
+        for (vtkIdType i = 0; i < numTuples; i++)
+          {
+          dataArr->LookupValue(selArr->GetVariantValue(i), list);
+          vtkIdType numIds = list->GetNumberOfIds();
+          for (vtkIdType j = 0; j < numIds; j++)
+            {
+            if (domainArr->GetValue(list->GetId(j)) == domain)
+              {
+              indices->InsertNextValue(list->GetId(j));
+              }
+            }
+          }
+        }
+      // If no domain array, the name of the selection and data arrays
+      // must match (if they exist).
+      else if (inputNode->GetContentType() != vtkSelectionNode::PEDIGREEIDS ||
+               !selArr->GetName() || !dataArr->GetName() ||
+               !strcmp(selArr->GetName(), dataArr->GetName()))
+        {
+        // Perform the lookup
+        vtkIdType numTuples = selArr->GetNumberOfTuples();
+        vtkSmartPointer<vtkIdList> list =
+          vtkSmartPointer<vtkIdList>::New();
+        for (vtkIdType i = 0; i < numTuples; i++)
+          {
+          dataArr->LookupValue(selArr->GetVariantValue(i), list);
+          vtkIdType numIds = list->GetNumberOfIds();
+          for (vtkIdType j = 0; j < numIds; j++)
+            {
+            indices->InsertNextValue(list->GetId(j));
+            }
+          }
+        }
+      }
+
+    double progress = 0.8;
+    this->InvokeEvent(vtkCommand::ProgressEvent, &progress);
+  
+    //
+    // Now that we have the list of indices, convert the selection by indexing
+    // values in another array.
+    //
+
+    // If it is an index selection, we are done.
+    if (this->OutputType == vtkSelectionNode::INDICES)
+      {
+      outputNode->SetSelectionList(indices);
+      output->Union(outputNode);
+      continue;
+      }
+  
+    vtkIdType numOutputArrays = 1;
+    if (this->OutputType == vtkSelectionNode::VALUES)
+      {
+      numOutputArrays = this->ArrayNames->GetNumberOfValues();
+      }
+
+    // Handle the special case where we have a pedigree id selection with a domain array.
+    vtkStringArray* outputDomainArr = vtkStringArray::SafeDownCast(
+        dsa->GetAbstractArray("domain"));
+    if (this->OutputType == vtkSelectionNode::PEDIGREEIDS && outputDomainArr)
+      {
+      vtkAbstractArray* outputDataArr = dsa->GetPedigreeIds();
+      // Check array existence.
+      if (!outputDataArr)
+        {
+        vtkErrorMacro("Output selection array does not exist in input dataset.");
+        return 0;
+        }
+
+      vtkstd::map<vtkStdString, vtkSmartPointer<vtkAbstractArray> > domainArrays;
+      vtkIdType numTuples = outputDataArr->GetNumberOfTuples();
+      vtkIdType numIndices = indices->GetNumberOfTuples();
+      for (vtkIdType i = 0; i < numIndices; ++i)
+        {
+        vtkIdType index = indices->GetValue(i);
+        if (index >= numTuples)
+          {
+          continue;
+          }
+        vtkStdString domain = outputDomainArr->GetValue(index);
+        if (domainArrays.count(domain) == 0)
+          {
+          domainArrays[domain].TakeReference(
+              vtkAbstractArray::CreateArray(outputDataArr->GetDataType()));
+          domainArrays[domain]->SetName(domain);
+          }
+        vtkAbstractArray* domainArr = domainArrays[domain];
+        domainArr->InsertNextTuple(index, outputDataArr);
+        if (i % 1000 == 0)
+          {
+          progress = 0.8 + (0.2 * i / numIndices);
+          this->InvokeEvent(vtkCommand::ProgressEvent, &progress);
+          }
+        }
+      vtkstd::map<vtkStdString, vtkSmartPointer<vtkAbstractArray> >::iterator it, itEnd;
+      it = domainArrays.begin();
+      itEnd = domainArrays.end();
+      for (; it != itEnd; ++it)
+        {
+        vtkSmartPointer<vtkSelectionNode> node = vtkSmartPointer<vtkSelectionNode>::New();
+        node->SetContentType(vtkSelectionNode::PEDIGREEIDS);
+        node->SetFieldType(inputNode->GetFieldType());
+        node->SetSelectionList(it->second);
+        output->Union(node);
+        }
+      continue;
+      }
+  
+    vtkSmartPointer<vtkDataSetAttributes> outputData =
+      vtkSmartPointer<vtkDataSetAttributes>::New();
+    for (vtkIdType ind = 0; ind < numOutputArrays; ind++)
+      {  
+      // Find the output array where to get the output selection values.
+      vtkAbstractArray* outputDataArr = 0;
+      if (dsa && this->OutputType == vtkSelectionNode::VALUES)
+        {
+        outputDataArr = dsa->GetAbstractArray(this->ArrayNames->GetValue(ind));
+        }
+      else if (fd && this->OutputType == vtkSelectionNode::VALUES)
+        {
+        outputDataArr = fd->GetAbstractArray(this->ArrayNames->GetValue(ind));
+        }
+      else if (dsa && this->OutputType == vtkSelectionNode::PEDIGREEIDS)
+        {
+        outputDataArr = dsa->GetPedigreeIds();
+        }
+      else if (dsa && this->OutputType == vtkSelectionNode::GLOBALIDS)
+        {
+        outputDataArr = dsa->GetGlobalIds();
+        }
+      else
+        {
+        // TODO: Make this error go away.
+        vtkErrorMacro("BUG: Currently you can only specify pedigree and global ids on a vtkDataSet.");
+        return 0;
+        }
+    
+      // Check array existence.
+      if (outputDataArr)
+        {
+        // Put the array's values into the selection.
+        vtkAbstractArray* outputArr = vtkAbstractArray::CreateArray(outputDataArr->GetDataType());
+        outputArr->SetName(outputDataArr->GetName());
+        vtkIdType numTuples = outputDataArr->GetNumberOfTuples();
+        vtkIdType numIndices = indices->GetNumberOfTuples();
+        for (vtkIdType i = 0; i < numIndices; ++i)
+          {
+          vtkIdType index = indices->GetValue(i);
+          if (index < numTuples)
+            {
+            outputArr->InsertNextTuple(index, outputDataArr);
+            }
+          if (i % 1000 == 0)
+            {
+            progress = 0.8 + (0.2 * (ind*numIndices + i)) / (numOutputArrays*numIndices);
+            this->InvokeEvent(vtkCommand::ProgressEvent, &progress);
+            }
+          }
+
+        if(this->MatchAnyValues)
+          {
+          vtkSmartPointer<vtkSelectionNode> outNode =
+            vtkSmartPointer<vtkSelectionNode>::New();
+          outNode->ShallowCopy(inputNode);
+          outNode->SetContentType(this->OutputType);
+          outNode->SetSelectionList(outputArr);
+          output->AddNode(outNode);
+          }
+        else
+          {
+          outputData->AddArray(outputArr);
+          }
+
+        outputArr->Delete();
+        }
+      }
+
+    // If there are no output arrays, just add a dummy one so
+    // that the selection list is not null.
+    if (outputData->GetNumberOfArrays() == 0)
+      {
+      vtkSmartPointer<vtkIdTypeArray> arr =
+        vtkSmartPointer<vtkIdTypeArray>::New();
+      arr->SetName("Empty");
+      outputData->AddArray(arr);
+      }
+
+    outputNode->SetSelectionData(outputData);
+    output->Union(outputNode);
+    }
   return 1;
 }
 
@@ -545,8 +880,18 @@ int vtkConvertSelection::RequestData(
   vtkInformationVector* outputVector)
 {
   vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
-  vtkSelection* input = vtkSelection::SafeDownCast(
+  vtkSelection* origInput = vtkSelection::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
+
+  vtkSmartPointer<vtkSelection> input = vtkSmartPointer<vtkSelection>::New();
+  input->ShallowCopy(origInput);
+  if (this->InputFieldType != -1)
+    {
+    for (unsigned int i = 0; i < input->GetNumberOfNodes(); ++i)
+      {
+      input->GetNode(i)->SetFieldType(this->InputFieldType);
+      }
+    }
   
   vtkInformation* dataInfo = inputVector[1]->GetInformationObject(0);
   vtkDataObject* data = dataInfo->Get(vtkDataObject::DATA_OBJECT());
@@ -554,8 +899,19 @@ int vtkConvertSelection::RequestData(
   vtkInformation* outInfo = outputVector->GetInformationObject(0);
   vtkSelection* output = vtkSelection::SafeDownCast(
     outInfo->Get(vtkDataObject::DATA_OBJECT()));
+  if (data && data->IsA("vtkCompositeDataSet"))
+    {
+    return this->ConvertCompositeDataSet(input,
+      static_cast<vtkCompositeDataSet*>(data), output);
+    }
   
   return this->Convert(input, data, output);
+}
+
+//----------------------------------------------------------------------------
+void vtkConvertSelection::SetDataObjectConnection(vtkAlgorithmOutput* in)
+{
+  this->SetInputConnection(1, in);
 }
 
 //----------------------------------------------------------------------------
@@ -569,9 +925,86 @@ int vtkConvertSelection::FillInputPortInformation(
     }
   else if (port == 1)
     {
-    info->Set(vtkConvertSelection::INPUT_REQUIRED_DATA_TYPE(), "vtkDataObject");
+    // Can convert from a vtkDataSet, vtkGraph, or vtkTable
+    info->Remove(vtkConvertSelection::INPUT_REQUIRED_DATA_TYPE());
+    info->Append(vtkConvertSelection::INPUT_REQUIRED_DATA_TYPE(), "vtkCompositeDataSet");
+    info->Append(vtkConvertSelection::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");
+    info->Append(vtkConvertSelection::INPUT_REQUIRED_DATA_TYPE(), "vtkGraph");
+    info->Append(vtkConvertSelection::INPUT_REQUIRED_DATA_TYPE(), "vtkTable");
     }
   return 1;
+}
+
+//----------------------------------------------------------------------------
+void vtkConvertSelection::GetSelectedItems(
+  vtkSelection* input,
+  vtkDataObject* data,
+  int fieldType,
+  vtkIdTypeArray* indices)
+{
+  vtkSelection* indexSel = vtkConvertSelection::ToSelectionType(input, data, vtkSelectionNode::INDICES);
+  for (unsigned int n = 0; n < indexSel->GetNumberOfNodes(); ++n)
+    {
+    vtkSelectionNode* node = indexSel->GetNode(n);
+    vtkIdTypeArray* list = vtkIdTypeArray::SafeDownCast(node->GetSelectionList());
+    if (node->GetFieldType() == fieldType && node->GetContentType() == vtkSelectionNode::INDICES && list)
+      {
+      for (vtkIdType i = 0; i < list->GetNumberOfTuples(); ++i)
+        {
+        vtkIdType cur = list->GetValue(i);
+        if (indices->LookupValue(cur) < 0)
+          {
+          indices->InsertNextValue(cur);
+          }
+        }
+      }
+    }
+  indexSel->Delete();
+}
+
+//----------------------------------------------------------------------------
+void vtkConvertSelection::GetSelectedVertices(
+  vtkSelection* input,
+  vtkGraph* data,
+  vtkIdTypeArray* indices)
+{
+  vtkConvertSelection::GetSelectedItems(input, data, vtkSelectionNode::VERTEX, indices);
+}
+
+//----------------------------------------------------------------------------
+void vtkConvertSelection::GetSelectedEdges(
+  vtkSelection* input,
+  vtkGraph* data,
+  vtkIdTypeArray* indices)
+{
+  vtkConvertSelection::GetSelectedItems(input, data, vtkSelectionNode::EDGE, indices);
+}
+
+//----------------------------------------------------------------------------
+void vtkConvertSelection::GetSelectedPoints(
+  vtkSelection* input,
+  vtkDataSet* data,
+  vtkIdTypeArray* indices)
+{
+  vtkConvertSelection::GetSelectedItems(input, data, vtkSelectionNode::POINT, indices);
+}
+
+//----------------------------------------------------------------------------
+void vtkConvertSelection::GetSelectedCells(
+  vtkSelection* input,
+  vtkDataSet* data,
+  vtkIdTypeArray* indices)
+{
+  vtkConvertSelection::GetSelectedItems(input, data, vtkSelectionNode::CELL, indices);
+}
+
+//----------------------------------------------------------------------------
+void vtkConvertSelection::GetSelectedRows(
+  vtkSelection* input,
+  vtkTable* data,
+  vtkIdTypeArray* indices)
+{
+  vtkConvertSelection::GetSelectedItems(input, data, vtkSelectionNode::ROW, indices);
 }
 
 //----------------------------------------------------------------------------
@@ -579,7 +1012,7 @@ vtkSelection* vtkConvertSelection::ToIndexSelection(
   vtkSelection* input, 
   vtkDataObject* data)
 {
-  return vtkConvertSelection::ToSelectionType(input, data, vtkSelection::INDICES);
+  return vtkConvertSelection::ToSelectionType(input, data, vtkSelectionNode::INDICES);
 }
 
 //----------------------------------------------------------------------------
@@ -587,7 +1020,7 @@ vtkSelection* vtkConvertSelection::ToGlobalIdSelection(
   vtkSelection* input, 
   vtkDataObject* data)
 {
-  return vtkConvertSelection::ToSelectionType(input, data, vtkSelection::GLOBALIDS);
+  return vtkConvertSelection::ToSelectionType(input, data, vtkSelectionNode::GLOBALIDS);
 }
 
 //----------------------------------------------------------------------------
@@ -595,7 +1028,7 @@ vtkSelection* vtkConvertSelection::ToPedigreeIdSelection(
   vtkSelection* input, 
   vtkDataObject* data)
 {
-  return vtkConvertSelection::ToSelectionType(input, data, vtkSelection::PEDIGREEIDS);
+  return vtkConvertSelection::ToSelectionType(input, data, vtkSelectionNode::PEDIGREEIDS);
 }
 
 //----------------------------------------------------------------------------
@@ -606,7 +1039,7 @@ vtkSelection* vtkConvertSelection::ToValueSelection(
 {
   VTK_CREATE(vtkStringArray, names);
   names->InsertNextValue(arrayName);
-  return vtkConvertSelection::ToSelectionType(input, data, vtkSelection::VALUES, names);
+  return vtkConvertSelection::ToSelectionType(input, data, vtkSelectionNode::VALUES, names);
 }
 
 //----------------------------------------------------------------------------
@@ -615,7 +1048,7 @@ vtkSelection* vtkConvertSelection::ToValueSelection(
   vtkDataObject* data, 
   vtkStringArray* arrayNames)
 {
-  return vtkConvertSelection::ToSelectionType(input, data, vtkSelection::VALUES, arrayNames);
+  return vtkConvertSelection::ToSelectionType(input, data, vtkSelectionNode::VALUES, arrayNames);
 }
 
 //----------------------------------------------------------------------------
@@ -623,16 +1056,23 @@ vtkSelection* vtkConvertSelection::ToSelectionType(
   vtkSelection* input, 
   vtkDataObject* data, 
   int type, 
-  vtkStringArray* arrayNames)
+  vtkStringArray* arrayNames,
+  int inputFieldType)
 {
   VTK_CREATE(vtkConvertSelection, convert);
-  convert->SetInput(0, input);
-  convert->SetInput(1, data);
+  vtkDataObject* dataCopy = data->NewInstance();
+  dataCopy->ShallowCopy(data);
+  VTK_CREATE(vtkSelection, inputCopy);
+  inputCopy->ShallowCopy(input);
+  convert->SetInput(0, inputCopy);
+  convert->SetInput(1, dataCopy);
   convert->SetOutputType(type);
   convert->SetArrayNames(arrayNames);
+  convert->SetInputFieldType(inputFieldType);
   convert->Update();
   vtkSelection* output = convert->GetOutput();
   output->Register(0);
+  dataCopy->Delete();
   return output;
 }
 
@@ -640,7 +1080,9 @@ vtkSelection* vtkConvertSelection::ToSelectionType(
 void vtkConvertSelection::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
+  os << indent << "InputFieldType: " << this->InputFieldType << endl;
   os << indent << "OutputType: " << this->OutputType << endl;
+  os << indent << "MatchAnyValues: " << (this->MatchAnyValues ? "true" : "false") << endl;
   os << indent << "ArrayNames: " << (this->ArrayNames ? "" : "(null)") << endl;
   if (this->ArrayNames)
     {

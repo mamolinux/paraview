@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkRectilinearGrid.cxx,v $
+  Module:    vtkRectilinearGrid.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -15,7 +15,6 @@
 #include "vtkRectilinearGrid.h"
 
 #include "vtkCellData.h"
-#include "vtkExtentTranslator.h"
 #include "vtkDoubleArray.h"
 #include "vtkGenericCell.h"
 #include "vtkInformation.h"
@@ -31,7 +30,6 @@
 #include "vtkVertex.h"
 #include "vtkVoxel.h"
 
-vtkCxxRevisionMacro(vtkRectilinearGrid, "$Revision: 1.8 $");
 vtkStandardNewMacro(vtkRectilinearGrid);
 
 vtkCxxSetObjectMacro(vtkRectilinearGrid,XCoordinates,vtkDataArray);
@@ -49,12 +47,13 @@ vtkRectilinearGrid::vtkRectilinearGrid()
   this->Dimensions[0] = 0;
   this->Dimensions[1] = 0;
   this->Dimensions[2] = 0;
-  this->Information->Set(vtkDataObject::DATA_EXTENT_TYPE(), VTK_3D_EXTENT);
-  this->Information->Set(vtkDataObject::DATA_EXTENT(), this->Extent, 6);
 
   int extent[6] = {0, -1, 0, -1, 0, -1};
   memcpy(this->Extent, extent, 6*sizeof(int));
   this->DataDescription = VTK_EMPTY;
+
+  this->Information->Set(vtkDataObject::DATA_EXTENT_TYPE(), VTK_3D_EXTENT);
+  this->Information->Set(vtkDataObject::DATA_EXTENT(), this->Extent, 6);
 
   vtkDoubleArray *fs=vtkDoubleArray::New(); fs->Allocate(1);
   fs->SetNumberOfTuples(1);
@@ -72,7 +71,8 @@ vtkRectilinearGrid::vtkRectilinearGrid()
 //----------------------------------------------------------------------------
 vtkRectilinearGrid::~vtkRectilinearGrid()
 {
-  this->Initialize();
+  this->Cleanup();
+
   this->Vertex->Delete();
   this->Line->Delete();
   this->Pixel->Delete();
@@ -81,14 +81,8 @@ vtkRectilinearGrid::~vtkRectilinearGrid()
 }
 
 //----------------------------------------------------------------------------
-void vtkRectilinearGrid::Initialize()
+void vtkRectilinearGrid::Cleanup()
 {
-  this->Superclass::Initialize();
-  if(this->Information)
-    {
-  this->SetDimensions(0,0,0);
-    }
-
   if ( this->XCoordinates ) 
     {
     this->XCoordinates->UnRegister(this);
@@ -109,11 +103,24 @@ void vtkRectilinearGrid::Initialize()
 }
 
 //----------------------------------------------------------------------------
+void vtkRectilinearGrid::Initialize()
+{
+  this->Superclass::Initialize();
+
+  if(this->Information)
+    {
+    this->SetDimensions(0,0,0);
+    }
+
+  this->Cleanup();
+}
+
+//----------------------------------------------------------------------------
 // Copy the geometric and topological structure of an input rectilinear grid
 // object.
 void vtkRectilinearGrid::CopyStructure(vtkDataSet *ds)
 {
-  vtkRectilinearGrid *rGrid=(vtkRectilinearGrid *)ds;
+  vtkRectilinearGrid *rGrid=static_cast<vtkRectilinearGrid *>(ds);
   int i;
   this->Initialize();
 
@@ -598,10 +605,9 @@ vtkIdType vtkRectilinearGrid::FindPoint(double x[3])
 //
 //  From this location get the point id
 //
-  return loc[2]*this->Dimensions[0]*this->Dimensions[1] +
-         loc[1]*this->Dimensions[0] + loc[0];
-  
+  return this->ComputePointId(loc);
 }
+
 vtkIdType vtkRectilinearGrid::FindCell(double x[3], vtkCell *vtkNotUsed(cell), 
                                        vtkGenericCell *vtkNotUsed(gencell),
                                        vtkIdType vtkNotUsed(cellId), 
@@ -609,8 +615,8 @@ vtkIdType vtkRectilinearGrid::FindCell(double x[3], vtkCell *vtkNotUsed(cell),
                                        int& subId, double pcoords[3], 
                                        double *weights)
 {
-  return
-    this->FindCell( x, (vtkCell *)NULL, 0, 0.0, subId, pcoords, weights );
+  return this->FindCell(x, static_cast<vtkCell *>(NULL), 0, 0.0, subId,
+                        pcoords, weights );
 }
 
 //----------------------------------------------------------------------------
@@ -633,8 +639,7 @@ vtkIdType vtkRectilinearGrid::FindCell(double x[3], vtkCell *vtkNotUsed(cell),
   //  From this location get the cell id
   //
   subId = 0;
-  return loc[2] * (this->Dimensions[0]-1)*(this->Dimensions[1]-1) +
-         loc[1] * (this->Dimensions[0]-1) + loc[0];
+  return this->ComputeCellId(loc);
 }
 
 //----------------------------------------------------------------------------
@@ -660,8 +665,7 @@ vtkCell *vtkRectilinearGrid::FindAndGetCell(double x[3],
   //
   // Get the cell
   //
-  cellId = loc[2] * (this->Dimensions[0]-1)*(this->Dimensions[1]-1) +
-           loc[1] * (this->Dimensions[0]-1) + loc[0];
+  cellId = this->ComputeCellId(loc);
 
   return vtkRectilinearGrid::GetCell(cellId);
 }
@@ -1015,8 +1019,9 @@ void vtkRectilinearGrid::Crop()
     newCoords->SetNumberOfTuples(uExt[1] - uExt[0] + 1);
     for (idx = uExt[0]; idx <= uExt[1]; ++idx)
       {
-      newCoords->InsertComponent(idx-(vtkIdType)uExt[0], 0,
-                    coords->GetComponent(idx-(vtkIdType)ext[0],0));
+      newCoords->InsertComponent(idx-static_cast<vtkIdType>(uExt[0]), 0,
+                                 coords->GetComponent(
+                                   idx-static_cast<vtkIdType>(ext[0]),0));
       }
     newGrid->SetXCoordinates(newCoords);
     newCoords->Delete();
@@ -1027,8 +1032,9 @@ void vtkRectilinearGrid::Crop()
     newCoords->SetNumberOfTuples(uExt[3] - uExt[2] + 1);
     for (idx = uExt[2]; idx <= uExt[3]; ++idx)
       {
-      newCoords->InsertComponent(idx-(vtkIdType)uExt[2], 0,
-                    coords->GetComponent(idx-(vtkIdType)ext[2],0));
+      newCoords->InsertComponent(idx-static_cast<vtkIdType>(uExt[2]), 0,
+                                 coords->GetComponent(
+                                   idx-static_cast<vtkIdType>(ext[2]),0));
       }
     newGrid->SetYCoordinates(newCoords);
     newCoords->Delete();
@@ -1039,8 +1045,9 @@ void vtkRectilinearGrid::Crop()
     newCoords->SetNumberOfTuples(uExt[5] - uExt[4] + 1);
     for (idx = uExt[4]; idx <= uExt[5]; ++idx)
       {
-      newCoords->InsertComponent(idx-(vtkIdType)uExt[4], 0,
-                    coords->GetComponent(idx-(vtkIdType)ext[4],0));
+      newCoords->InsertComponent(idx-static_cast<vtkIdType>(uExt[4]), 0,
+                                 coords->GetComponent(
+                                   idx-static_cast<vtkIdType>(ext[4]),0));
       }
     newGrid->SetZCoordinates(newCoords);
     newCoords->Delete();

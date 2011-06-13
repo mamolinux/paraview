@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSource.cxx,v $
+  Module:    vtkSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,11 +26,6 @@
 
 #include "vtkImageData.h"
 
-vtkCxxRevisionMacro(vtkSource, "$Revision: 1.16 $");
-
-#ifndef NULL
-#define NULL 0
-#endif
 
 class vtkSourceToDataSetFriendship
 {
@@ -61,6 +56,7 @@ vtkSource::~vtkSource()
     }
 }
 
+//----------------------------------------------------------------------------
 int vtkSource::GetOutputIndex(vtkDataObject *out)
 {
   int i;
@@ -109,9 +105,7 @@ int vtkSource::GetReleaseDataFlag()
 //----------------------------------------------------------------------------
 void vtkSource::SetReleaseDataFlag(int i)
 {
-  int idx;
-  
-  for (idx = 0; idx < this->NumberOfOutputs; idx++)
+  for (int idx = 0; idx < this->NumberOfOutputs; idx++)
     {
     if (this->Outputs[idx])
       {
@@ -371,7 +365,8 @@ void vtkSource::SetNthOutput(int index, vtkDataObject* newOutput)
 //----------------------------------------------------------------------------
 void vtkSource::Execute()
 {
-  vtkErrorMacro(<< "Definition of Execute() method should be in subclass and you should really use ExecuteData(vtkDataObject *) instead");
+  vtkErrorMacro(<< "Definition of Execute() method should be in subclass"
+    " and you should really use ExecuteData(vtkDataObject *) instead");
 }
 
 //----------------------------------------------------------------------------
@@ -709,6 +704,20 @@ void vtkSource::MarkGeneratedOutputs(vtkDataObject*)
     if(this->Outputs[i])
       {
       this->Outputs[i]->DataHasBeenGenerated();
+      // Assume that the algorithm produced the required data unless the
+      // algorithm sets otherwise.
+      vtkInformation* dataInfo = this->Outputs[i]->GetInformation();
+      if (!dataInfo->Has(vtkDataObject::DATA_PIECE_NUMBER()) ||
+          dataInfo->Get(vtkDataObject::DATA_PIECE_NUMBER()) == - 1)
+        {
+        dataInfo->Set(vtkDataObject::DATA_PIECE_NUMBER(), 
+                      this->Outputs[i]->GetUpdatePiece());
+        dataInfo->Set(vtkDataObject::DATA_NUMBER_OF_PIECES(), 
+                      this->Outputs[i]->GetUpdateNumberOfPieces());
+        dataInfo->Set(vtkDataObject::DATA_NUMBER_OF_GHOST_LEVELS(), 
+                      this->Outputs[i]->GetUpdateGhostLevel());
+        }
+
       }
     }
 }

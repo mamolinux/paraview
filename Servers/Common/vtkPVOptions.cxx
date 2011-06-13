@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkPVOptions.cxx,v $
+  Module:    vtkPVOptions.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -12,17 +12,18 @@
 
 =========================================================================*/
 #include "vtkPVOptions.h"
-#include "vtkPVOptionsXMLParser.h"
+
 #include "vtkObjectFactory.h"
 #include "vtkPVConfig.h" //For PARAVIEW_ALWAYS_SECURE_CONNECTION option
+#include "vtkPVOptionsXMLParser.h"
 
 #include <vtksys/CommandLineArguments.hxx>
 #include <vtksys/SystemTools.hxx>
 
 
+
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVOptions);
-vtkCxxRevisionMacro(vtkPVOptions, "$Revision: 1.42 $");
 
 //----------------------------------------------------------------------------
 vtkPVOptions::vtkPVOptions()
@@ -35,6 +36,7 @@ vtkPVOptions::vtkPVOptions()
   this->UseRenderingGroup = 0;
   this->GroupFileName = 0;
   this->ParaViewDataName = 0;
+  this->StateFileName = 0;
   
   this->ClientRenderServer = 0;
   this->ConnectRenderToData = 0;
@@ -73,6 +75,9 @@ vtkPVOptions::vtkPVOptions()
   this->UseOffscreenRendering = 0;
   this->DisableComposite = 0;
   this->ConnectID = 0;
+  this->LogFileName = 0;
+  this->StereoType = 0;
+  this->SetStereoType("Red-Blue");
 
   this->Timeout = 0;
 
@@ -83,6 +88,7 @@ vtkPVOptions::vtkPVOptions()
     }
   this->XMLParser = vtkPVOptionsXMLParser::New();
   this->XMLParser->SetPVOptions(this);
+
 }
 
 //----------------------------------------------------------------------------
@@ -96,13 +102,22 @@ vtkPVOptions::~vtkPVOptions()
   this->SetRenderServerHostName(0);
   this->SetClientHostName(0);
   this->SetMachinesFileName(0);
+  this->SetStateFileName(0);
+  this->SetLogFileName(0);
+  this->SetStereoType(0);
 }
 
 //----------------------------------------------------------------------------
 void vtkPVOptions::Initialize()
 {
+  this->AddArgument("--cslog", 0, &this->LogFileName,
+                    "ClientServerStream log file.",
+                    vtkPVOptions::ALLPROCESS);
+
   this->AddArgument("--data", 0, &this->ParaViewDataName,
-                    "Load the specified data.", 
+                    "Load the specified data. "
+                    "To specify file series replace the numeral with a '.' eg. "
+                    "my0.vtk, my1.vtk...myN.vtk becomes my..vtk",
                     vtkPVOptions::PVCLIENT|vtkPVOptions::PARAVIEW);
   /*
   this->AddBooleanArgument("--client-render-server", "-crs", &this->ClientRenderServer,
@@ -133,11 +148,17 @@ void vtkPVOptions::Initialize()
   this->AddBooleanArgument("--use-offscreen-rendering", 0, &this->UseOffscreenRendering,
                            "Render offscreen on the satellite processes."
                            " This option only works with software rendering or mangled mesa on Unix.",
-                           vtkPVOptions::PVRENDER_SERVER | vtkPVOptions::PVSERVER);
+                           vtkPVOptions::PVRENDER_SERVER | vtkPVOptions::PVSERVER|vtkPVOptions::PVBATCH);
 
   this->AddBooleanArgument("--stereo", 0, &this->UseStereoRendering,
                            "Tell the application to enable stereo rendering"
                            " (only when running on a single process).",
+                           vtkPVOptions::PVCLIENT | vtkPVOptions::PARAVIEW);
+  this->AddArgument("--stereo-type", 0, &this->StereoType,
+                           "Specify the stereo type. This valid only when "
+                           "--stereo is specified. Possible values are "
+                           "\"Crystal Eyes\", \"Red-Blue\", \"Interlaced\", "
+                           "\"Dresden\", \"Anaglyph\", \"Checkerboard\"",
                            vtkPVOptions::PVCLIENT | vtkPVOptions::PARAVIEW);
   /*
   this->AddArgument("--server-host", "-sh", &this->ServerHostName,
@@ -194,15 +215,21 @@ void vtkPVOptions::Initialize()
                     "after which the server may timeout. The client typically shows warning "
                     "messages before the server times out.",
                     vtkPVOptions::PVDATA_SERVER|vtkPVOptions::PVSERVER);
-  
-  // This should be deprecated when I get the time 
-  this->AddArgument("--cave-configuration", "-cc", &this->CaveConfigurationFileName,
-    "Specify the file that defines the displays for a cave. It is used only with CaveRenderModule.");
+ 
+  // Disabling for now since we don't support Cave anymore.
+  // this->AddArgument("--cave-configuration", "-cc", &this->CaveConfigurationFileName,
+  // "Specify the file that defines the displays for a cave. It is used only with CaveRenderModule.");
+
   this->AddArgument("--machines", "-m", &this->MachinesFileName, 
                     "Specify the network configurations file for the render server.");
 
   this->AddBooleanArgument("--version", "-V", &this->TellVersion, 
                            "Give the version number and exit.");
+
+  // add new Command Option for loading StateFile (Bug #5711)
+  this->AddArgument("--state", 0, &this->StateFileName,
+    "Load the specified statefile (.pvsm).",
+    vtkPVOptions::PVCLIENT|vtkPVOptions::PARAVIEW);
 }
 
 //----------------------------------------------------------------------------
@@ -292,6 +319,13 @@ int vtkPVOptions::WrongArgument(const char* argument)
 int vtkPVOptions::DeprecatedArgument(const char* argument)
 {
   return this->Superclass::DeprecatedArgument(argument);
+}
+
+//----------------------------------------------------------------------------
+vtkSelfConnection* vtkPVOptions::NewSelfConnection()
+{
+  // Let vtkProcessModuleConnectionManager do the default thing.
+  return NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -391,4 +425,10 @@ void vtkPVOptions::PrintSelf(ostream& os, vtkIndent indent)
     {
     os << indent << "Running to display software version.\n";
     }
+  
+  os << indent << "StateFileName: "
+    << (this->StateFileName?this->StateFileName:"(none)") << endl;
+  os << indent << "LogFileName: "
+    << (this->LogFileName? this->LogFileName : "(none)") << endl; 
+
 }

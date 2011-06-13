@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkCompleteArrays.cxx,v $
+  Module:    vtkCompleteArrays.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -39,7 +39,6 @@
 #include "vtkUnsignedLongArray.h"
 #include "vtkUnsignedShortArray.h"
 
-vtkCxxRevisionMacro(vtkCompleteArrays, "$Revision: 1.8 $");
 vtkStandardNewMacro(vtkCompleteArrays);
 
 vtkCxxSetObjectMacro(vtkCompleteArrays,Controller,vtkMultiProcessController);
@@ -94,6 +93,10 @@ int vtkCompleteArrays::RequestData(
 
   myProcId = this->Controller->GetLocalProcessId();
   numProcs = this->Controller->GetNumberOfProcesses();
+  if (numProcs <= 1)
+    {
+    return 1;
+    }
 
   if (myProcId == 0)
     {
@@ -101,10 +104,7 @@ int vtkCompleteArrays::RequestData(
       {
       noNeed = 1;
       }
-    for (idx = 1; idx < numProcs; ++idx)
-      {
-      this->Controller->Send(&noNeed, 1, idx, 3389001);
-      }
+    this->Controller->Broadcast(&noNeed, 1, 0);
     if (noNeed)
       {
       return 1;
@@ -151,7 +151,7 @@ int vtkCompleteArrays::RequestData(
     }
   else
     { // remote processes
-    this->Controller->Receive(&noNeed, 1, 0, 3389001);
+    this->Controller->Broadcast(&noNeed, 1, 0);
     if (noNeed)
       {
       return 1;

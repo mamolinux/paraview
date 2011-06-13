@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractSelectedIds.h,v $
+  Module:    vtkExtractSelectedIds.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,29 +28,24 @@
 #ifndef __vtkExtractSelectedIds_h
 #define __vtkExtractSelectedIds_h
 
-#include "vtkDataSetAlgorithm.h"
+#include "vtkExtractSelectionBase.h"
 
 class vtkSelection;
+class vtkSelectionNode;
 
-class VTK_GRAPHICS_EXPORT vtkExtractSelectedIds : public vtkDataSetAlgorithm
+class VTK_GRAPHICS_EXPORT vtkExtractSelectedIds : public vtkExtractSelectionBase
 {
 public:
-  vtkTypeRevisionMacro(vtkExtractSelectedIds,vtkDataSetAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent);
-
-  // Description:
-  // Construct object with NULL extractfilter
   static vtkExtractSelectedIds *New();
+  vtkTypeMacro(vtkExtractSelectedIds, vtkExtractSelectionBase);
+  void PrintSelf(ostream& os, vtkIndent indent);
 
 protected:
   vtkExtractSelectedIds();
   ~vtkExtractSelectedIds();
 
-  //sets up output dataset
-  virtual int RequestDataObject(vtkInformation* request,
-                                vtkInformationVector** inputVector,
-                                vtkInformationVector* outputVector);
- 
+  // Overridden to indicate that the input must be a vtkDataSet.
+  virtual int FillInputPortInformation(int port, vtkInformation* info);
 
   // Usual data generation method
   virtual int RequestData(vtkInformation *, 
@@ -58,12 +53,10 @@ protected:
                           vtkInformationVector *);
 
 
-  int ExtractCells(vtkSelection *sel, vtkDataSet *input, 
+  int ExtractCells(vtkSelectionNode *sel, vtkDataSet *input, 
                    vtkDataSet *output);
-  int ExtractPoints(vtkSelection *sel, vtkDataSet *input, 
+  int ExtractPoints(vtkSelectionNode *sel, vtkDataSet *input, 
                     vtkDataSet *output);
-
-  virtual int FillInputPortInformation(int port, vtkInformation* info);
 
 private:
   vtkExtractSelectedIds(const vtkExtractSelectedIds&);  // Not implemented.

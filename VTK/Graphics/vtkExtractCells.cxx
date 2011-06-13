@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractCells.cxx,v $
+  Module:    vtkExtractCells.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -34,7 +34,6 @@
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkExtractCells, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkExtractCells);
 
 #include <vtkstd/set>
@@ -122,7 +121,7 @@ int vtkExtractCells::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkDataSet *input = vtkDataSet::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkUnstructuredGrid *output = vtkUnstructuredGrid::SafeDownCast(
@@ -134,9 +133,9 @@ int vtkExtractCells::RequestData(
   vtkModelMetadata *extractMetadata = this->ExtractMetadata(input);
 
   int numCellsInput = input->GetNumberOfCells();
-  int numCells = this->CellList->IdTypeSet.size();
+  int numCells = static_cast<int>(this->CellList->IdTypeSet.size());
 
-  if (numCells == numCellsInput)  
+  if (numCells == numCellsInput)
     {
     #if 0
     this->Copy(input, output);
@@ -177,7 +176,7 @@ int vtkExtractCells::RequestData(
 
     if (extractMetadata)
       {
-      vtkModelMetadata::RemoveMetadata((vtkDataSet *)output);
+      vtkModelMetadata::RemoveMetadata(output);
       extractMetadata->Pack(output);
       extractMetadata->Delete();
       }
@@ -227,7 +226,7 @@ int vtkExtractCells::RequestData(
 
   if (extractMetadata)
     {
-    vtkModelMetadata::RemoveMetadata((vtkDataSet *)output);
+    vtkModelMetadata::RemoveMetadata(output);
     extractMetadata->Pack(output);
     extractMetadata->Delete();
     }
@@ -239,7 +238,7 @@ int vtkExtractCells::RequestData(
 vtkModelMetadata *vtkExtractCells::ExtractMetadata(vtkDataSet *input)
 {
   vtkModelMetadata *extractedMD = NULL;
-  int numCells = this->CellList->IdTypeSet.size();
+  int numCells = static_cast<int>(this->CellList->IdTypeSet.size());
 
   if (vtkModelMetadata::HasMetadata(input))
     {
@@ -510,10 +509,18 @@ void vtkExtractCells::CopyCellsDataSet(vtkIdList *ptMap, vtkDataSet *input,
   vtkCellData *oldCD = input->GetCellData();
   vtkCellData *newCD = output->GetCellData();
 
-  vtkIdTypeArray *origMap = vtkIdTypeArray::New();
-  origMap->SetNumberOfComponents(1);
-  origMap->SetName("vtkOriginalCellIds");
-  newCD->AddArray(origMap);
+  // We only create vtkOriginalCellIds for the output data set if it does not
+  // exist in the input data set.  If it is in the input data set then we
+  // let CopyData() take care of copying it over.
+  vtkIdTypeArray *origMap = 0;
+  if(oldCD->GetArray("vtkOriginalCellIds") == 0)
+    {
+    origMap = vtkIdTypeArray::New();
+    origMap->SetNumberOfComponents(1);
+    origMap->SetName("vtkOriginalCellIds");
+    newCD->AddArray(origMap);
+    origMap->Delete();
+    }
 
   vtkIdList *cellPoints = vtkIdList::New();
 
@@ -538,12 +545,13 @@ void vtkExtractCells::CopyCellsDataSet(vtkIdList *ptMap, vtkDataSet *input,
     int newId = output->InsertNextCell(input->GetCellType(cellId), cellPoints);
 
     newCD->CopyData(oldCD, cellId, newId);
-    origMap->InsertNextValue(cellId);
-
+    if(origMap)
+      {
+      origMap->InsertNextValue(cellId);
+      }
     }
 
   cellPoints->Delete();
-  origMap->Delete();
 
   return;
 }
@@ -563,12 +571,20 @@ void vtkExtractCells::CopyCellsUnstructuredGrid(vtkIdList *ptMap,
   vtkCellData *oldCD = input->GetCellData();
   vtkCellData *newCD = output->GetCellData();
 
-  vtkIdTypeArray *origMap = vtkIdTypeArray::New();
-  origMap->SetNumberOfComponents(1);
-  origMap->SetName("vtkOriginalCellIds");
-  newCD->AddArray(origMap);
-
-  int numCells = this->CellList->IdTypeSet.size();
+  // We only create vtkOriginalCellIds for the output data set if it does not
+  // exist in the input data set.  If it is in the input data set then we
+  // let CopyData() take care of copying it over.
+  vtkIdTypeArray *origMap = 0;
+  if(oldCD->GetArray("vtkOriginalCellIds") == 0)
+    {
+    origMap = vtkIdTypeArray::New();
+    origMap->SetNumberOfComponents(1);
+    origMap->SetName("vtkOriginalCellIds");
+    newCD->AddArray(origMap);
+    origMap->Delete();
+    }
+      
+  int numCells = static_cast<int>(this->CellList->IdTypeSet.size());
 
   vtkCellArray *cellArray = vtkCellArray::New();                 // output
   vtkIdTypeArray *newcells = vtkIdTypeArray::New();
@@ -599,7 +615,7 @@ void vtkExtractCells::CopyCellsUnstructuredGrid(vtkIdList *ptMap,
     int oldCellId = *cellPtr;
 
     int loc = locs[oldCellId];
-    int size = (int)cells[loc];
+    int size = static_cast<int>(cells[loc]);
     vtkIdType *pts = cells + loc + 1;
     unsigned char type = types->GetValue(oldCellId);
 
@@ -617,8 +633,10 @@ void vtkExtractCells::CopyCellsUnstructuredGrid(vtkIdList *ptMap,
       }
 
     newCD->CopyData(oldCD, oldCellId, nextCellId);
-    origMap->InsertNextValue(oldCellId);
-
+    if(origMap)
+      {
+      origMap->InsertNextValue(oldCellId);
+      }
     nextCellId++;
     }
 
@@ -628,7 +646,6 @@ void vtkExtractCells::CopyCellsUnstructuredGrid(vtkIdList *ptMap,
   locationArray->Delete();
   newcells->Delete();
   cellArray->Delete();
-  origMap->Delete();
 
   return;
 }

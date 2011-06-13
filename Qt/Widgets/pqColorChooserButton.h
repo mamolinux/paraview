@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqColorChooserButton.h,v $
+   Module:    pqColorChooserButton.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -35,11 +35,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "QtWidgetsExport.h"
 
-#include <QPushButton>
+#include <QToolButton>
 #include <QColor>
 
 /// 
-class QTWIDGETS_EXPORT pqColorChooserButton : public QPushButton
+class QTWIDGETS_EXPORT pqColorChooserButton : public QToolButton
 {
   Q_OBJECT
   Q_PROPERTY(QColor chosenColor READ chosenColor WRITE setChosenColor)
@@ -48,16 +48,31 @@ public:
   pqColorChooserButton(QWidget* p);
   /// get the color
   QColor chosenColor() const;
+
+  /// Set the label to be used when firing beginUndo() signal.
+  void setUndoLabel(const QString& lbl)
+    { this->UndoLabel = lbl; }
+  const QString& undoLabel() const
+    { return this->UndoLabel; }
 signals:
+  /// Signals fired before and after the chosenColorChanged() signal is fired.
+  /// This is used in ParaView to set up the creation of undo set.
+  void beginUndo(const QString&);
+  void endUndo();
+
   /// signal color changed
   void chosenColorChanged(const QColor&);  
+  /// signal color selected
+  void validColorChosen(const QColor&);  
 public slots:
   /// set the color
-  void setChosenColor(const QColor&);
+  virtual void setChosenColor(const QColor&);
+
   /// show a dialog to choose the color
-  void chooseColor();
+  virtual void chooseColor();
 protected:
   QColor Color;
+  QString UndoLabel;
 };
 
 #endif

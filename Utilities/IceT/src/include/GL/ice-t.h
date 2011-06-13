@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: ice-t.h,v 1.10 2006/07/05 14:14:35 kmorel Exp $ */
+/* Id */
 
 #ifndef _ICET_H_
 #define _ICET_H_

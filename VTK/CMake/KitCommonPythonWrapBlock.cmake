@@ -14,6 +14,8 @@ IF(NOT VTK_INSTALL_NO_LIBRARIES)
 ENDIF(NOT VTK_INSTALL_NO_LIBRARIES)
 SET(KIT_LIBRARY_TARGETS ${KIT_LIBRARY_TARGETS} vtk${KIT}PythonD)
 
+# Underlinking on purpose. The following library will not compile
+# with LDFLAGS=-Wl,--no-undefined by design:
 # On some UNIX platforms the python library is static and therefore
 # should not be linked into the shared library.  Instead the symbols
 # are exported from the python executable so that they can be used by
@@ -43,8 +45,26 @@ IF(PYTHON_ENABLE_MODULE_vtk${KIT}Python)
   IF(WIN32 AND NOT CYGWIN)
     SET_TARGET_PROPERTIES(vtk${KIT}Python PROPERTIES SUFFIX ".pyd")
   ENDIF(WIN32 AND NOT CYGWIN)
+
+  # The python modules are installed by a setup.py script which does
+  # not know how to adjust the RPATH field of the binary.  Therefore
+  # we must simply build the modules with no RPATH at all.  The
+  # vtkpython executable in the build tree should have the needed
+  # RPATH anyway.
+  SET_TARGET_PROPERTIES(vtk${KIT}Python PROPERTIES SKIP_BUILD_RPATH 1)
   
   IF(WIN32 OR APPLE)
     TARGET_LINK_LIBRARIES (vtk${KIT}Python ${VTK_PYTHON_LIBRARIES})
   ENDIF(WIN32 OR APPLE)
+
+  # Generally the pyhon extension module created is installed using setup.py.
+  # However projects that include VTK (such as ParaView) can override this
+  # behaviour by not using setup.py, instead directly installing the extension
+  # module at the same location as other libraries.
+  IF (VTK_INSTALL_PYTHON_USING_CMAKE AND NOT VTK_INSTALL_NO_LIBRARIES)
+    INSTALL(TARGETS vtk${KIT}Python
+      RUNTIME DESTINATION ${VTK_INSTALL_BIN_DIR_CM24} COMPONENT RuntimeLibraries
+      LIBRARY DESTINATION ${VTK_INSTALL_LIB_DIR_CM24} COMPONENT RuntimeLibraries
+      ARCHIVE DESTINATION ${VTK_INSTALL_LIB_DIR_CM24} COMPONENT Development)
+  ENDIF (VTK_INSTALL_PYTHON_USING_CMAKE AND NOT VTK_INSTALL_NO_LIBRARIES)
 ENDIF(PYTHON_ENABLE_MODULE_vtk${KIT}Python)

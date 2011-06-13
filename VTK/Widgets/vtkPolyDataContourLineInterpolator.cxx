@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolyDataContourLineInterpolator.cxx,v $
+  Module:    vtkPolyDataContourLineInterpolator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkMath.h"
 #include "vtkPolyDataCollection.h"
 
-vtkCxxRevisionMacro(vtkPolyDataContourLineInterpolator, "$Revision: 1.1 $");
 
 //----------------------------------------------------------------------
 vtkPolyDataContourLineInterpolator::vtkPolyDataContourLineInterpolator()
@@ -38,4 +37,8 @@ vtkPolyDataContourLineInterpolator::~vtkPolyDataContourLineInterpolator()
 void vtkPolyDataContourLineInterpolator::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);  
+
+  os << indent << "Polys: \n";
+  this->Polys->PrintSelf(os,indent.GetNextIndent());
+
 }

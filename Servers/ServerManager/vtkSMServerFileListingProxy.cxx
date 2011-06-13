@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMServerFileListingProxy.cxx,v $
+  Module:    vtkSMServerFileListingProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkProcessModule.h"
 
 vtkStandardNewMacro(vtkSMServerFileListingProxy);
-vtkCxxRevisionMacro(vtkSMServerFileListingProxy, "$Revision: 1.5 $");
 //-----------------------------------------------------------------------------
 vtkSMServerFileListingProxy::vtkSMServerFileListingProxy()
 {

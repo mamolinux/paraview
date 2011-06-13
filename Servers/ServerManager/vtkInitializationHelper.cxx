@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   ParaView
-Module:    $RCSfile: vtkInitializationHelper.cxx,v $
+Module:    vtkInitializationHelper.cxx
 
 Copyright (c) Kitware, Inc.
 All rights reserved.
@@ -13,15 +13,16 @@ PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
 #include "vtkInitializationHelper.h"
-
+#include "vtkPVConfig.h"
 /*
  * Make sure all the kits register their classes with vtkInstantiator.
  * Since ParaView uses Tcl wrapping, all of VTK is already compiled in
  * anyway.  The instantiators will add no more code for the linker to
  * collect.
  */
+
 #include "vtkCommonInstantiator.h"
-#include "vtkFilteringInstantiator.h"
+#include "vtkFilteringInstantiator.h" // MANDATORY gives rutime problems otherwise
 #include "vtkGenericFilteringInstantiator.h"
 #include "vtkIOInstantiator.h"
 #include "vtkImagingInstantiator.h"
@@ -46,12 +47,12 @@ PURPOSE.  See the above copyright notice for more information.
 
 #include <vtkstd/string>
 
-vtkCxxRevisionMacro(vtkInitializationHelper, "$Revision: 1.2 $");
 
 static void vtkInitializationHelperInit(vtkProcessModule* pm);
 
 //----------------------------------------------------------------------------
 // ClientServer wrapper initialization functions.
+extern "C" void vtkParaviewMinInit_Initialize(vtkClientServerInterpreter*);
 extern "C" void vtkCommonCS_Initialize(vtkClientServerInterpreter*);
 extern "C" void vtkFilteringCS_Initialize(vtkClientServerInterpreter*);
 extern "C" void vtkGenericFilteringCS_Initialize(vtkClientServerInterpreter*);
@@ -68,7 +69,7 @@ extern "C" void vtkPVServerCommonCS_Initialize(vtkClientServerInterpreter*);
 extern "C" void vtkPVFiltersCS_Initialize(vtkClientServerInterpreter*);
 extern "C" void vtkXdmfCS_Initialize(vtkClientServerInterpreter *);
 
-vtkDummyProcessModuleHelper* vtkInitializationHelper::Helper = 0;
+vtkProcessModuleGUIHelper* vtkInitializationHelper::Helper = 0;
 vtkPVMain* vtkInitializationHelper::PVMain = 0;
 vtkPVOptions* vtkInitializationHelper::Options = 0;
 vtkSMApplication* vtkInitializationHelper::Application = 0;
@@ -81,29 +82,55 @@ void vtkInitializationHelper::Initialize(const char* executable)
     vtkGenericWarningMacro("Executable name has to be defined.");
     return;
     }
-  if (PVMain)
+
+  // Pass the program name to make option parser happier
+  char* argv = new char[strlen(executable)+1];
+  strcpy(argv, executable);
+  vtkPVOptions* options = vtkPVOptions::New();
+  vtkInitializationHelper::Initialize(1, &argv, options);
+  options->Delete();
+  delete[] argv;
+}
+
+//----------------------------------------------------------------------------
+void vtkInitializationHelper::Initialize(int argc, char**argv, vtkPVOptions* options)
+{
+  if (vtkInitializationHelper::PVMain)
     {
     vtkGenericWarningMacro("Python module already initialize. Skipping.");
     return;
     }
-  vtkPVMain::SetInitializeMPI(0); // don't use MPI even when available.
-  PVMain = vtkPVMain::New();
-  Options = vtkPVOptions::New();
-  Options->SetProcessType(vtkPVOptions::PVCLIENT);
-  // This process module does nothing
-  Helper = vtkDummyProcessModuleHelper::New();
-  // Pass the program name to make option parser happier
-  char* argv = new char[strlen(executable)+1];
-  strcpy(argv, executable);
+
+  if (!options)
+    {
+    vtkGenericWarningMacro("vtkPVOptions must be specified.");
+    return;
+    }
+
+  vtkPVMain::SetUseMPI(0); // don't use MPI even when available.
+  vtkInitializationHelper::PVMain = vtkPVMain::New();
+  vtkInitializationHelper::Options = options;
+  vtkInitializationHelper::Options->Register(0); // keep reference.
+
+  vtkInitializationHelper::Options->SetProcessType(vtkPVOptions::PVCLIENT);
+
+  // This process module helper does nothing. ProcessModuleHelpers are to be
+  // deprecated, then don't serve much anymore.
+  vtkInitializationHelper::Helper = vtkDummyProcessModuleHelper::New();
+
   // First initialization
-  PVMain->Initialize(Options, Helper, vtkInitializationHelperInit, 1, &argv);
-  Application = vtkSMApplication::New();
-  Application->Initialize();
+  PVMain->Initialize(
+    vtkInitializationHelper::Options, 
+    vtkInitializationHelper::Helper,
+    vtkInitializationHelperInit, 
+    argc, argv);
+
+  vtkInitializationHelper::Application = vtkSMApplication::New();
+  vtkInitializationHelper::Application->Initialize();
   vtkSMProperty::SetCheckDomains(0);
   vtkProcessModule::GetProcessModule()->SupportMultipleConnectionsOn();
   // Initialize everything else
-  PVMain->Run(Options);
-  delete[] argv;
+  vtkInitializationHelper::PVMain->Run(Options);
 }
 
 //----------------------------------------------------------------------------
@@ -133,9 +160,20 @@ void vtkInitializationHelper::Finalize()
   vtkProcessModule::SetProcessModule(0);
 }
 
-//----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+/*
+ * PARAVIEW_MINIMIUM if enabled, initializes only required set of classes.
+ * The mechanism is specified in the Servers/ServerManager/CMakeList.txt
+ * Otherwise the entire vtk+paraview class list will be included.
+ *
+ * @param pm IN used to pass the interpreter for every *_Initialize function.
+ */
 void vtkInitializationHelperInit(vtkProcessModule* pm)
 {
+
+#ifdef PARAVIEW_MINIMAL_BUILD
+  vtkParaviewMinInit_Initialize(pm->GetInterpreter());
+#else
   // Initialize built-in wrapper modules.
   vtkCommonCS_Initialize(pm->GetInterpreter());
   vtkFilteringCS_Initialize(pm->GetInterpreter());
@@ -152,4 +190,16 @@ void vtkInitializationHelperInit(vtkProcessModule* pm)
   vtkPVServerCommonCS_Initialize(pm->GetInterpreter());
   vtkPVFiltersCS_Initialize(pm->GetInterpreter());
   vtkXdmfCS_Initialize(pm->GetInterpreter());
+#endif
+}
+
+//----------------------------------------------------------------------------
+/*
+ * The primary interface used to Initialize all the kits.
+ *
+ * @param pm IN process module is passed to vtkInitilizationHelperInit function
+ */
+void vtkInitializationHelper::InitializeInterpretor(vtkProcessModule* pm)
+{
+  ::vtkInitializationHelperInit(pm);
 }

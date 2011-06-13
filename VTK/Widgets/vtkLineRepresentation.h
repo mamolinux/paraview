@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkLineRepresentation.h,v $
+  Module:    vtkLineRepresentation.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -42,13 +42,15 @@ class vtkActor;
 class vtkPolyDataMapper;
 class vtkLineSource;
 class vtkSphereSource;
-class vtkCellPicker;
 class vtkProperty;
 class vtkPolyData;
 class vtkPolyDataAlgorithm;
 class vtkPointHandleRepresentation3D;
 class vtkBox;
-
+class vtkFollower;
+class vtkVectorText;
+class vtkPolyDataMapper;
+class vtkCellPicker;
 
 class VTK_WIDGETS_EXPORT vtkLineRepresentation : public vtkWidgetRepresentation
 {
@@ -59,7 +61,7 @@ public:
 
   // Description:
   // Standard methods for the class.
-  vtkTypeRevisionMacro(vtkLineRepresentation,vtkWidgetRepresentation);
+  vtkTypeMacro(vtkLineRepresentation,vtkWidgetRepresentation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -104,6 +106,12 @@ public:
   vtkGetObjectMacro(SelectedEndPointProperty,vtkProperty);
 
   // Description:
+  // Get the end-point (sphere) properties. The properties of the end-points 
+  // when selected and unselected can be manipulated.
+  vtkGetObjectMacro(EndPoint2Property,vtkProperty);
+  vtkGetObjectMacro(SelectedEndPoint2Property,vtkProperty);
+  
+  // Description:
   // Get the line properties. The properties of the line when selected
   // and unselected can be manipulated.
   vtkGetObjectMacro(LineProperty,vtkProperty);
@@ -141,8 +149,9 @@ public:
   virtual void WidgetInteraction(double e[2]);
   virtual double *GetBounds();
   
-  // Decsription:
+  // Description:
   // Methods supporting the rendering process.
+  virtual void GetActors(vtkPropCollection *pc);
   virtual void ReleaseGraphicsResources(vtkWindow*);
   virtual int RenderOpaqueGeometry(vtkViewport*);
   virtual int RenderTranslucentPolygonalGeometry(vtkViewport*);
@@ -173,6 +182,46 @@ public:
   // are used to keep the state of the representation.
   virtual unsigned long GetMTime();
 
+  // Description:
+  // Overridden to set the rendererer on the internal representations.
+  virtual void SetRenderer(vtkRenderer *ren);
+
+  // Description:
+  // Show the distance between the points
+  vtkSetMacro( DistanceAnnotationVisibility, int );
+  vtkGetMacro( DistanceAnnotationVisibility, int );
+  vtkBooleanMacro( DistanceAnnotationVisibility, int );
+
+  // Description:
+  // Specify the format to use for labelling the angle. Note that an empty
+  // string results in no label, or a format string without a "%" character
+  // will not print the angle value.
+  vtkSetStringMacro(DistanceAnnotationFormat);
+  vtkGetStringMacro(DistanceAnnotationFormat);
+  
+  // Description:
+  // Scale text (font size along each dimension).
+  virtual void SetDistanceAnnotationScale( double scale[3] );
+  virtual double * GetDistanceAnnotationScale();
+
+  // Description:
+  // Get the distance between the points.
+  double GetDistance();
+  
+
+  // Description:
+  // Convenience method to set the line color.
+  // Ideally one should use GetLineProperty()->SetColor().
+  void SetLineColor(double r, double g, double b);
+
+  // Description:
+  // Get the distance annotation property
+  virtual vtkProperty *GetDistanceAnnotationProperty();
+
+  // Description:
+  // Get the text actor
+  vtkGetObjectMacro(TextActor, vtkFollower);
+
 protected:
   vtkLineRepresentation();
   ~vtkLineRepresentation();
@@ -200,6 +249,8 @@ protected:
   // the manipulator in general.
   vtkProperty *EndPointProperty;
   vtkProperty *SelectedEndPointProperty;
+  vtkProperty *EndPoint2Property;
+  vtkProperty *SelectedEndPoint2Property;
   vtkProperty *LineProperty;
   vtkProperty *SelectedLineProperty;
   void         CreateDefaultProperties();
@@ -230,6 +281,18 @@ protected:
   // not been assigned, then certain operations do not properly update the display
   // position.
   int InitializedDisplayPosition;
+
+  // Format for the label
+  int DistanceAnnotationVisibility;
+  char *DistanceAnnotationFormat;
+
+  vtkFollower       *TextActor;
+  vtkPolyDataMapper *TextMapper;
+  vtkVectorText     *TextInput;  
+  double             Distance;
+  bool               AnnotationTextScaleInitialized;
+
+  vtkCellPicker     *LinePicker;
 
 private:
   vtkLineRepresentation(const vtkLineRepresentation&);  //Not implemented

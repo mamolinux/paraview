@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDSPFilterGroup.cxx,v $
+  Module:    vtkDSPFilterGroup.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -36,7 +36,6 @@
 #include <vtkstd/vector>
 #include <vtkstd/string>
 
-vtkCxxRevisionMacro(vtkDSPFilterGroup, "$Revision: 1.1 $");
 vtkStandardNewMacro(vtkDSPFilterGroup);
 
 
@@ -298,7 +297,7 @@ void vtkDSPFilterGroup::Copy( vtkDSPFilterGroup *other )
 //----------------------------------------------------------------------------
 int vtkDSPFilterGroup::GetNumFilters( ) 
 {
-  return this->FilterDefinitions->m_vector.size();
+  return static_cast<int>(this->FilterDefinitions->m_vector.size());
 }
 
 

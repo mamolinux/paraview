@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataSetSurfaceFilter.h,v $
+  Module:    vtkDataSetSurfaceFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -33,7 +33,14 @@ class vtkPoints;
 class vtkIdTypeArray;
 
 //BTX
-struct vtkFastGeomQuadStruct;
+// Helper structure for hashing faces.
+struct vtkFastGeomQuadStruct
+{
+  struct vtkFastGeomQuadStruct *Next;
+  vtkIdType SourceId;
+  int numPts;
+  vtkIdType ptArray[4]; // actually a variable length array.  MUST be last
+};
 typedef struct vtkFastGeomQuadStruct vtkFastGeomQuad;
 //ETX
 
@@ -41,7 +48,7 @@ class VTK_GRAPHICS_EXPORT vtkDataSetSurfaceFilter : public vtkPolyDataAlgorithm
 {
 public:
   static vtkDataSetSurfaceFilter *New();
-  vtkTypeRevisionMacro(vtkDataSetSurfaceFilter,vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkDataSetSurfaceFilter,vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -63,13 +70,37 @@ public:
   // If on, the output polygonal dataset will have a celldata array that 
   // holds the cell index of the original 3D cell that produced each output
   // cell. This is useful for cell picking. The default is off to conserve 
-  // memory.
+  // memory. Note that PassThroughCellIds will be ignored if UseStrips is on,
+  // since in that case each tringle strip can represent more than on of the
+  // input cells.
   vtkSetMacro(PassThroughCellIds,int);
   vtkGetMacro(PassThroughCellIds,int);
   vtkBooleanMacro(PassThroughCellIds,int);
   vtkSetMacro(PassThroughPointIds,int);
   vtkGetMacro(PassThroughPointIds,int);
   vtkBooleanMacro(PassThroughPointIds,int);
+
+
+  // Description:
+  // Direct access methods that can be used to use the this class as an
+  // algorithm without using it as a filter.
+  virtual int StructuredExecute(vtkDataSet *input,
+    vtkPolyData *output, vtkIdType *ext, vtkIdType *wholeExt);
+#ifdef VTK_USE_64BIT_IDS
+  virtual int StructuredExecute(vtkDataSet *input,
+    vtkPolyData *output, int *ext32, int *wholeExt32)
+    {
+    vtkIdType ext[6]; vtkIdType wholeExt[6];
+    for (int cc=0; cc < 6; cc++)
+      {
+      ext[cc] = ext32[cc];
+      wholeExt[cc] = wholeExt32[cc];
+      }
+    return this->StructuredExecute(input, output, ext, wholeExt);
+    }
+#endif
+  virtual int UnstructuredGridExecute(vtkDataSet *input, vtkPolyData *output);
+  virtual int DataSetExecute(vtkDataSet *input, vtkPolyData *output);
 
 protected:
   vtkDataSetSurfaceFilter();
@@ -81,35 +112,26 @@ protected:
 
   virtual int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
   virtual int FillInputPortInformation(int port, vtkInformation *info);
-  int StructuredExecute(vtkDataSet *input, vtkPolyData *output, int *ext,
-                         vtkInformation *inInfo);
-  int UnstructuredGridExecute(vtkDataSet *input, vtkPolyData *output);
-  int DataSetExecute(vtkDataSet *input, vtkPolyData *output);
+
 
   // Helper methods.
   void ExecuteFaceStrips(vtkDataSet *input, vtkPolyData *output,
-                         int maxFlag, int *ext,
+                         int maxFlag, vtkIdType *ext,
                          int aAxis, int bAxis, int cAxis,
-                         vtkInformation *inInfo);
+                         vtkIdType *wholeExt);
   void ExecuteFaceQuads(vtkDataSet *input, vtkPolyData *output,
-                        int maxFlag, int *ext,
+                        int maxFlag, vtkIdType *ext,
                         int aAxis, int bAxis, int cAxis,
-                        vtkInformation *inInfo);
+                        vtkIdType *wholeExt);
 
   void InitializeQuadHash(vtkIdType numPoints);
   void DeleteQuadHash();
-  void InsertQuadInHash(vtkIdType a, vtkIdType b, vtkIdType c, vtkIdType d,
+  virtual void InsertQuadInHash(vtkIdType a, vtkIdType b, vtkIdType c, vtkIdType d,
                         vtkIdType sourceId);
-  void InsertTriInHash(vtkIdType a, vtkIdType b, vtkIdType c,
-                       vtkIdType sourceId);
-  void InsertPentaInHash(vtkIdType a, vtkIdType b,
-                       vtkIdType c, vtkIdType d,
-                       vtkIdType e, 
-                       vtkIdType sourceId);
-  void InsertHexInHash(vtkIdType a, vtkIdType b,
-                       vtkIdType c, vtkIdType d,
-                       vtkIdType e, vtkIdType f,
-                       vtkIdType sourceId);
+  virtual void InsertTriInHash(vtkIdType a, vtkIdType b, vtkIdType c,
+                       vtkIdType sourceId, vtkIdType faceId = -1);
+  virtual void InsertPolygonInHash(vtkIdType* ids, int numpts,
+                           vtkIdType sourceId);
   void InitQuadHashTraversal();
   vtkFastGeomQuad *GetNextVisibleQuadFromHash();
 
@@ -125,21 +147,22 @@ protected:
   vtkIdType NumberOfNewCells;
   
   // Better memory allocation for faces (hash)
-  void InitFastGeomQuadAllocation(int numberOfCells);
-  vtkFastGeomQuad* NewFastGeomQuad();
+  void InitFastGeomQuadAllocation(vtkIdType numberOfCells);
+  vtkFastGeomQuad* NewFastGeomQuad(int numPts);
   void DeleteAllFastGeomQuads();
   // -----
-  int FastGeomQuadArrayLength;
-  int NumberOfFastGeomQuadArrays;
-  vtkFastGeomQuad** FastGeomQuadArrays;
+  vtkIdType FastGeomQuadArrayLength;
+  vtkIdType NumberOfFastGeomQuadArrays;
+  unsigned char** FastGeomQuadArrays;  // store this data as an array of bytes
   // These indexes allow us to find the next available face.
-  int NextArrayIndex;
-  int NextQuadIndex;
+  vtkIdType NextArrayIndex;
+  vtkIdType NextQuadIndex;
 
   int PieceInvariant;
 
   int PassThroughCellIds;
   void RecordOrigCellId(vtkIdType newIndex, vtkIdType origId);
+  virtual void RecordOrigCellId(vtkIdType newIndex, vtkFastGeomQuad *quad);
   vtkIdTypeArray *OriginalCellIds;
 
   int PassThroughPointIds;

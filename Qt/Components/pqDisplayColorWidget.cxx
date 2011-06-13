@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqDisplayColorWidget.cxx,v $
+   Module:    pqDisplayColorWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -33,78 +33,66 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqDisplayColorWidget.h"
 
 #include "vtkEventQtSlotConnect.h"
-#include "vtkPVArrayInformation.h"
-#include "vtkPVDataSetAttributesInformation.h"
-#include "vtkPVGeometryInformation.h"
-#include "vtkSMIntVectorProperty.h"
 #include "vtkSMPVRepresentationProxy.h"
-#include "vtkSMStringVectorProperty.h"
+#include "vtkSMProperty.h"
+#include "vtkSMOutputPort.h"
 
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QIcon>
-#include <QList>
 #include <QRegExp>
-#include <QtDebug>
 #include <QTimer>
 
 #include "pqApplicationCore.h"
+#include "pqOutputPort.h"
 #include "pqPipelineRepresentation.h"
+#include "pqScalarBarRepresentation.h"
+#include "pqScalarsToColors.h"
 #include "pqUndoStack.h"
 
 //-----------------------------------------------------------------------------
 pqDisplayColorWidget::pqDisplayColorWidget( QWidget *p ) :
   QWidget( p ),
-  BlockEmission(false)
+  BlockEmission(0),
+  Updating(false)
 {
   this->CellDataIcon = new QIcon(":/pqWidgets/Icons/pqCellData16.png");
   this->PointDataIcon = new QIcon(":/pqWidgets/Icons/pqPointData16.png");
   this->SolidColorIcon = new QIcon(":/pqWidgets/Icons/pqSolidColor16.png");
 
   this->Layout  = new QHBoxLayout( this );
-  this->Layout->setMargin(0);
-  this->Layout->setSpacing(6);
+  this->Layout->setMargin( 0 );
 
   this->Variables = new QComboBox( this );
   this->Variables->setMaxVisibleItems(60);
   this->Variables->setObjectName("Variables");
   this->Variables->setMinimumSize( QSize( 150, 0 ) );
+  this->Variables->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+  
+  this->Components = new QComboBox( this );
+  this->Components->setObjectName("Components");
 
-  this->Layout->setMargin( 0 );
-  this->Layout->setSpacing( 1 );
   this->Layout->addWidget(this->Variables);
-
+  this->Layout->addWidget(this->Components);
 
   QObject::connect(this->Variables, SIGNAL(currentIndexChanged(int)), 
     SLOT(onVariableActivated(int)));
+  QObject::connect(this->Components, SIGNAL(currentIndexChanged(int)), 
+    SLOT(onComponentActivated(int)));
   QObject::connect(this, 
     SIGNAL(variableChanged(pqVariableType, const QString&)),
     this,
     SLOT(onVariableChanged(pqVariableType, const QString&)));
 
   this->VTKConnect = vtkEventQtSlotConnect::New();
-
-  pqUndoStack* stack = pqApplicationCore::instance()->getUndoStack();
-  if (stack)
-    {
-    QObject::connect(this, SIGNAL(begin(const QString&)),
-      stack, SLOT(beginUndoSet(const QString&)));
-    QObject::connect(this, SIGNAL(end()),
-      stack, SLOT(endUndoSet()));
-    }
 }
 
 //-----------------------------------------------------------------------------
 pqDisplayColorWidget::~pqDisplayColorWidget()
 {
-  delete this->Layout;
-  delete this->Variables;
   delete this->CellDataIcon;
   delete this->PointDataIcon;
   delete this->SolidColorIcon;
-  
-  this->Layout = 0;
-  this->Variables = 0;
   this->VTKConnect->Delete();
 }
 
@@ -117,39 +105,46 @@ QString pqDisplayColorWidget::getCurrentText() const
 //-----------------------------------------------------------------------------
 void pqDisplayColorWidget::clear()
 {
-  this->BlockEmission = true;
+  this->BlockEmission++;
   this->Variables->clear();
-  this->BlockEmission = false;
+  this->BlockEmission--;
 }
 
 //-----------------------------------------------------------------------------
 void pqDisplayColorWidget::addVariable(pqVariableType type, 
-  const QString& name)
+  const QString& arg_name, bool is_partial)
 {
+  QString name = arg_name;
+  if (is_partial)
+    {
+    name += " (partial)";
+    }
+
   // Don't allow duplicates to creep in ...
-  if(-1 != this->Variables->findData(this->variableData(type, name)))
+  if(-1 != this->Variables->findData(this->variableData(type, arg_name)))
     {
     return;
     }
 
-  bool old_value = this->BlockEmission;
-  this->BlockEmission = true;
+  this->BlockEmission++;
   switch(type)
     {
     case VARIABLE_TYPE_NONE:
       this->Variables->addItem(*this->SolidColorIcon,
-        "Solid Color", this->variableData(type, name));
+        "Solid Color", this->variableData(type, arg_name));
       break;
+
     case VARIABLE_TYPE_NODE:
       this->Variables->addItem(*this->PointDataIcon, name, 
-        this->variableData(type, name));
+        this->variableData(type, arg_name));
       break;
+
     case VARIABLE_TYPE_CELL:
       this->Variables->addItem(*this->CellDataIcon,
-        name, this->variableData(type, name));
+        name, this->variableData(type, arg_name));
       break;
     }
-  this->BlockEmission = old_value;
+  this->BlockEmission--;
 }
 
 //-----------------------------------------------------------------------------
@@ -164,6 +159,35 @@ void pqDisplayColorWidget::chooseVariable(pqVariableType type,
 }
 
 //-----------------------------------------------------------------------------
+void pqDisplayColorWidget::onComponentActivated(int row)
+{
+  if(this->BlockEmission)
+    {
+    return;
+    }
+  
+  pqPipelineRepresentation* display = this->getRepresentation();
+  if(display)
+    {
+    BEGIN_UNDO_SET("Color Component Change");
+    pqScalarsToColors* lut = display->getLookupTable();
+    if(row == 0)
+      {
+      lut->setVectorMode(pqScalarsToColors::MAGNITUDE, -1);
+      }
+    else
+      {
+      lut->setVectorMode(pqScalarsToColors::COMPONENT, row-1);
+      }
+    lut->updateScalarBarTitles(this->Components->itemText(row));
+    display->resetLookupTableScalarRange();
+    END_UNDO_SET();
+
+    display->renderViewEventually();
+    }
+}
+
+//-----------------------------------------------------------------------------
 void pqDisplayColorWidget::onVariableActivated(int row)
 {
   if(this->BlockEmission)
@@ -171,7 +195,7 @@ void pqDisplayColorWidget::onVariableActivated(int row)
     return;
     }
 
-  const QStringList d = this->Variables->itemData(row).toString().split("|");
+  const QStringList d = this->Variables->itemData(row).toStringList();
   if(d.size() != 2)
     return;
     
@@ -192,20 +216,29 @@ void pqDisplayColorWidget::onVariableActivated(int row)
 }
 
 //-----------------------------------------------------------------------------
-const QString pqDisplayColorWidget::variableData(pqVariableType type, 
-  const QString& name)
+const QStringList pqDisplayColorWidget::variableData(pqVariableType type, 
+                                                     const QString& name)
 {
+  QStringList result;
+  result << name;
+
   switch(type)
     {
     case VARIABLE_TYPE_NONE:
-      return name + "|none";
+      result << "none";
+      break;
     case VARIABLE_TYPE_NODE:
-      return name + "|point";
+      result << "point";
+      break;
     case VARIABLE_TYPE_CELL:
-      return name + "|cell";
+      result << "cell";
+      break;
+    default:
+      // Return empty list.
+      return QStringList();
     }
     
-  return QString();
+  return result;
 }
 
 //-----------------------------------------------------------------------------
@@ -215,7 +248,7 @@ void pqDisplayColorWidget::onVariableChanged(pqVariableType type,
   pqPipelineRepresentation* display = this->getRepresentation();
   if (display)
     {
-    emit this->begin("Color Change");
+    BEGIN_UNDO_SET("Color Change");
     switch(type)
       {
     case VARIABLE_TYPE_NONE:
@@ -230,7 +263,7 @@ void pqDisplayColorWidget::onVariableChanged(pqVariableType type,
         vtkSMDataRepresentationProxy::CELL_DATA);
       break;
       }
-    emit this->end();
+    END_UNDO_SET();
     display->renderViewEventually();
     }
 }
@@ -238,7 +271,7 @@ void pqDisplayColorWidget::onVariableChanged(pqVariableType type,
 //-----------------------------------------------------------------------------
 void pqDisplayColorWidget::updateGUI()
 {
-  this->BlockEmission = true;
+  this->BlockEmission++;
   pqPipelineRepresentation* display = this->getRepresentation();
   if (display)
     {
@@ -248,67 +281,125 @@ void pqDisplayColorWidget::updateGUI()
       index = 0;
       }
     this->Variables->setCurrentIndex(index);
+    this->updateComponents();
     }
-  this->BlockEmission = false;
+  this->BlockEmission--;
+}
+
+//-----------------------------------------------------------------------------
+void pqDisplayColorWidget::updateComponents()
+{
+  this->BlockEmission++;
+  this->Components->clear();
+
+  pqPipelineRepresentation* display = this->getRepresentation();
+  if (display)
+    {
+    pqScalarsToColors* lut = display->getLookupTable();
+    int numComponents = display->getColorFieldNumberOfComponents(
+        display->getColorField());
+    if(lut && numComponents > 1)
+      {
+      // delayed connection for when lut finally exists
+      // remove previous connection, if any
+      this->VTKConnect->Disconnect(
+        lut->getProxy(), vtkCommand::PropertyModifiedEvent, 
+        this, SLOT(needReloadGUI()), NULL);
+      this->VTKConnect->Connect(
+        lut->getProxy(), vtkCommand::PropertyModifiedEvent, 
+        this, SLOT(needReloadGUI()), NULL, 0.0);
+
+      this->Components->addItem("Magnitude");
+      for(int i=0; i<numComponents; i++)
+        {
+        this->Components->addItem(
+          pqScalarBarRepresentation::getDefaultComponentLabel(
+            i, numComponents));
+        }
+      
+      if(lut->getVectorMode() == pqScalarsToColors::MAGNITUDE)
+        {
+        this->Components->setCurrentIndex(0);
+        }
+      else
+        {
+        this->Components->setCurrentIndex(lut->getVectorComponent()+1);
+        }
+      }
+    }
+  this->BlockEmission--;
 }
 
 //-----------------------------------------------------------------------------
 void pqDisplayColorWidget::setRepresentation(pqDataRepresentation* display) 
 {
-  if(display == this->Display)
+  if(display == this->Representation)
     {
     return;
     }
 
-  if (this->Display)
+  if (this->Representation)
     {
-    QObject::disconnect(this->Display, 0, this, 0);
+    QObject::disconnect(this->Representation, 0, this, 0);
     }
 
   this->VTKConnect->Disconnect();
-  this->Display = qobject_cast<pqPipelineRepresentation*>(display);
-  if(this->Display)
+  this->Representation = qobject_cast<pqPipelineRepresentation*>(display);
+  if(this->Representation)
     {
-    vtkSMProxy* repr = this->Display->getProxy();
+    vtkSMProxy* repr = this->Representation->getProxy();
     this->VTKConnect->Connect(repr->GetProperty("ColorAttributeType"),
-      vtkCommand::ModifiedEvent, this, SLOT(reloadGUI()),
-      NULL, 0.0,
-      Qt::QueuedConnection);
+      vtkCommand::ModifiedEvent, this, SLOT(needReloadGUI()),
+      NULL, 0.0);
     this->VTKConnect->Connect(repr->GetProperty("ColorArrayName"),
-      vtkCommand::ModifiedEvent, this, SLOT(reloadGUI()),
-      NULL, 0.0,
-      Qt::QueuedConnection);
-    this->VTKConnect->Connect(
-      repr->GetProperty("Representation"), vtkCommand::ModifiedEvent, 
-      this, SLOT(reloadGUI()),
-      NULL, 0.0,
-      Qt::QueuedConnection);
+      vtkCommand::ModifiedEvent, this, SLOT(needReloadGUI()),
+      NULL, 0.0);
+
+    if (repr->GetProperty("Representation"))
+      {
+      this->VTKConnect->Connect(
+        repr->GetProperty("Representation"), vtkCommand::ModifiedEvent, 
+        this, SLOT(needReloadGUI()),
+        NULL, 0.0);
+      }
 
     // Every time the display updates, it is possible that the arrays available for 
     // coloring have changed, hence we reload the list.
-    QObject::connect(this->Display, SIGNAL(updated()), 
-      this, SLOT(reloadGUI()), Qt::QueuedConnection);
+    QObject::connect(this->Representation, SIGNAL(dataUpdated()),
+      this, SLOT(needReloadGUI()));
     }
-  QTimer::singleShot(0, this, SLOT(reloadGUI()));
+  this->needReloadGUI();
 }
 
 //-----------------------------------------------------------------------------
 pqPipelineRepresentation* pqDisplayColorWidget::getRepresentation() const
 {
-  return this->Display;
+  return this->Representation;
+}
+
+//-----------------------------------------------------------------------------
+void pqDisplayColorWidget::needReloadGUI()
+{
+  if(this->Updating)
+    {
+    return;
+    }
+  this->Updating = true;
+  QTimer::singleShot(0, this, SLOT(reloadGUI()));
 }
 
 //-----------------------------------------------------------------------------
 void pqDisplayColorWidget::reloadGUI()
 {
-  this->BlockEmission = true;
+  this->Updating = false;
+  this->BlockEmission++;
   this->clear();
 
   pqPipelineRepresentation* display = this->getRepresentation();
   if (!display)
     {
-    this->addVariable(VARIABLE_TYPE_NONE, "Solid Color");
-    this->BlockEmission = false;
+    this->addVariable(VARIABLE_TYPE_NONE, "Solid Color", false);
+    this->BlockEmission--;
     this->setEnabled(false);
     return;
     }
@@ -321,21 +412,23 @@ void pqDisplayColorWidget::reloadGUI()
     {
     if (arrayName == "Solid Color")
       {
-      this->addVariable(VARIABLE_TYPE_NONE, arrayName);
+      this->addVariable(VARIABLE_TYPE_NONE, arrayName, false);
       }
     else if (regExpCell.indexIn(arrayName) != -1)
       {
       arrayName = arrayName.replace(regExpCell, "");
-      this->addVariable(VARIABLE_TYPE_CELL, arrayName);
+      this->addVariable(VARIABLE_TYPE_CELL, arrayName, 
+        display->isPartial(arrayName, vtkSMDataRepresentationProxy::CELL_DATA));
       }
     else if (regExpPoint.indexIn(arrayName) != -1)
       {
       arrayName = arrayName.replace(regExpPoint, "");
-      this->addVariable(VARIABLE_TYPE_NODE, arrayName);
+      this->addVariable(VARIABLE_TYPE_NODE, arrayName,
+        display->isPartial(arrayName, vtkSMDataRepresentationProxy::POINT_DATA));
       }
     }
-
-  this->BlockEmission = false;
+    
+  this->BlockEmission--;
   this->updateGUI();
 
   emit this->modified();

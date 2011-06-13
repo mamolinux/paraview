@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqDisplayProxyEditorWidget.cxx,v $
+   Module:    pqDisplayProxyEditorWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2.
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -37,22 +37,27 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QPointer>
 #include <QVBoxLayout>
 
+#include <QDebug>
+
 #include "pqApplicationCore.h"
-#include "pqBarChartDisplayProxyEditor.h"
+#include "pqBarChartDisplayPanel.h"
+#include "pqDisplayPanelDecoratorInterface.h"
 #include "pqDisplayPanelInterface.h"
 #include "pqDisplayPolicy.h"
 #include "pqDisplayProxyEditor.h"
+#include "pqLineChartDisplayPanel.h"
 #include "pqOutputPort.h"
 #include "pqPipelineRepresentation.h"
 #include "pqPipelineSource.h"
 #include "pqPluginManager.h"
 #include "pqPropertyLinks.h"
+#include "pqScatterPlotDisplayPanel.h"
 #include "pqSpreadSheetDisplayEditor.h"
 #include "pqTextDisplayPropertiesWidget.h"
 #include "pqTextRepresentation.h"
+#include "pqXYChartDisplayPanel.h"
 #include "pqUndoStack.h"
 #include "pqView.h"
-#include "pqXYPlotDisplayProxyEditor.h"
 
 /// standard display panels
 class pqStandardDisplayPanels : public QObject,
@@ -74,10 +79,13 @@ public:
 
     QString type = proxy->getProxy()->GetXMLName();
 
-    if(type == "BarChartRepresentation" ||
-       type == "XYPlotRepresentation" ||
+    if (type == "XYPlotRepresentation" ||
+       type == "XYChartRepresentation" ||
+       type == "XYBarChartRepresentation" ||
+       type == "BarChartRepresentation" ||
        type == "SpreadSheetRepresentation" ||
-       qobject_cast<pqTextRepresentation*>(proxy))
+       qobject_cast<pqTextRepresentation*>(proxy)||
+        type == "ScatterPlotRepresentation")
       {
       return true;
       }
@@ -89,35 +97,48 @@ public:
     {
     if(!proxy || !proxy->getProxy())
       {
+      qDebug() << "Proxy is null" << proxy;
       return NULL;
       }
 
     QString type = proxy->getProxy()->GetXMLName();
-    if(type == QString("XYPlotRepresentation"))
+
+    if (type == QString("XYPlotRepresentation"))
       {
-      return new pqXYPlotDisplayProxyEditor(proxy, p);
+      return new pqLineChartDisplayPanel(proxy, p);
       }
-    
-    if(type == QString("BarChartRepresentation"))
+    if (type == QString("XYChartRepresentation"))
       {
-      return new pqBarChartDisplayProxyEditor(proxy, p);
+      return new pqXYChartDisplayPanel(proxy, p);
+      }
+    if (type == QString("XYBarChartRepresentation"))
+      {
+      return new pqXYChartDisplayPanel(proxy, p);
+      }
+    if (type == QString("BarChartRepresentation"))
+      {
+      return new pqBarChartDisplayPanel(proxy, p);
       }
 
     if (type == "SpreadSheetRepresentation")
       {
       return new pqSpreadSheetDisplayEditor(proxy, p);
       }
-    
+
     if (qobject_cast<pqTextRepresentation*>(proxy))
       {
       return new pqTextDisplayPropertiesWidget(proxy, p);
+      }
+    if (type == "ScatterPlotRepresentation")
+      {
+      return new pqScatterPlotDisplayPanel(proxy, p);
       }
     return NULL;
     }
 };
 
 
-class pqDefaultDisplayPanel::pqInternal 
+class pqDefaultDisplayPanel::pqInternal
  : public Ui::DisplayProxyEditorWidget
 {
 public:
@@ -139,7 +160,7 @@ pqDefaultDisplayPanel::pqDefaultDisplayPanel(pqRepresentation* repr, QWidget* p)
     {
     this->Internal->ViewData->setCheckState(Qt::Unchecked);
     }
-  QObject::connect(this->Internal->ViewData, SIGNAL(stateChanged(int)), 
+  QObject::connect(this->Internal->ViewData, SIGNAL(stateChanged(int)),
                    this, SLOT(onStateChanged(int)));
 }
 
@@ -228,7 +249,7 @@ void pqDisplayProxyEditorWidget::onVisibilityChanged(bool state)
   pqRepresentation* disp = policy->setRepresentationVisibility(
     this->Internal->OutputPort, this->Internal->View, state);
   emit this->endUndo();
-  
+
   if (disp)
     {
     disp->renderViewEventually();
@@ -259,7 +280,7 @@ void pqDisplayProxyEditorWidget::updatePanel()
     }
 
   pqRepresentation* repr = this->Internal->Representation;
-  
+
   // search for a custom panels
   pqPluginManager* pm = pqApplicationCore::instance()->getPluginManager();
   QObjectList ifaces = pm->interfaces();
@@ -289,7 +310,7 @@ void pqDisplayProxyEditorWidget::updatePanel()
   else if(!this->Internal->DisplayPanel)
     {
     this->Internal->DisplayPanel = new pqDefaultDisplayPanel(repr, this);
-    
+
     if((this->Internal->Representation || !this->Internal->View ||
        this->Internal->View->canDisplay(this->Internal->OutputPort)) &&
       (this->Internal->OutputPort &&
@@ -299,7 +320,7 @@ void pqDisplayProxyEditorWidget::updatePanel()
       // connect to visibility so we can create a view for it
       QObject::connect(this->Internal->DisplayPanel,
                        SIGNAL(visibilityChanged(bool)),
-                       this, 
+                       this,
                        SLOT(onVisibilityChanged(bool)), Qt::QueuedConnection);
       }
     else
@@ -307,6 +328,17 @@ void pqDisplayProxyEditorWidget::updatePanel()
       this->Internal->DisplayPanel->setEnabled(false);
       }
     }
+
+  foreach(QObject* iface, ifaces)
+    {
+    pqDisplayPanelDecoratorInterface* piface =
+      qobject_cast<pqDisplayPanelDecoratorInterface*>(iface);
+    if (piface && piface->canDecorate(this->Internal->DisplayPanel))
+      {
+      piface->decorate(this->Internal->DisplayPanel);
+      }
+    }
+
   this->layout()->addWidget(this->Internal->DisplayPanel);
 }
 

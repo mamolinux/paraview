@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqView.h,v $
+   Module:    pqView.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -34,6 +34,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 #include "pqProxy.h"
+#include <QSize> // needed for QSize.
 
 class pqOutputPort;
 class pqPipelineSource;
@@ -43,7 +44,9 @@ class pqUndoStack;
 class pqViewInternal;
 class QWidget;
 class vtkImageData;
+class vtkSMSourceProxy;
 class vtkSMViewProxy;
+class vtkView;
 
 /// This is a PQ abstraction of a generic view module. Subclasses can be
 /// specific for different types of view such as render view, histogram view
@@ -51,12 +54,16 @@ class vtkSMViewProxy;
 class PQCORE_EXPORT pqView : public pqProxy
 {
   Q_OBJECT
-
+  typedef pqProxy Superclass;
 public:
   virtual ~pqView();
 
   /// Returns the internal render Module proxy associated with this object.
   vtkSMViewProxy* getViewProxy() const;
+
+  /// Return the client-side vtkView encapsulated by this view (if any),
+  /// or return NULL.
+  virtual vtkView* getClientSideView() const;
 
   /// Return a widget associated with this view
   virtual QWidget* getWidget() = 0;
@@ -72,6 +79,9 @@ public:
   QString getViewType() const
     { return this->ViewType; }
 
+  /// Computes the magnification and view size given the current view size for
+  /// the full size for the view.
+  static int computeMagnification(const QSize& fullsize, QSize& viewsize);
 public slots:
   /// Request a StillRender on idle. Multiple calls are collapsed into one. 
   virtual void render();
@@ -87,6 +97,11 @@ public slots:
   /// View modules supporting interaction undo must override this method.
   virtual void redo() {}
 
+  /// Called to reset the view's display.
+  /// For example, reset the camera or zoom level.
+  /// The default implementation does nothing, but subclasses may override.
+  virtual void resetDisplay() {}
+
 public:
   /// Returns true if undo can be done.
   virtual bool canUndo() const {return false;}
@@ -99,9 +114,15 @@ public:
   /// TODO:  pqView should probably report file types it supports
   virtual bool saveImage(int width, int height, const QString& filename) =0;
 
+  /// Returns the current size of the rendering context.
+  /// Default implementation returns the client size ofthe widget. Subclasses
+  /// may override to change this behavior.
+  virtual QSize getSize();
+
   /// Capture the view image into a new vtkImageData with the given magnification
   /// and returns it.
   virtual vtkImageData* captureImage(int magnification) =0;
+  virtual vtkImageData* captureImage(const QSize& size);
 
   /// This method checks if the representation is shown in this view.
   bool hasRepresentation(pqRepresentation* repr) const;
@@ -109,7 +130,7 @@ public:
   /// Returns the number representations in the view.
   int getNumberOfRepresentations() const;
 
-  // Returns the number of representations currently visibile in the view.
+  // Returns the number of representations currently visible in the view.
   int getNumberOfVisibleRepresentations() const;
 
   /// Returns the representation for the specified index where
@@ -124,6 +145,11 @@ public:
   /// the pqDisplayPolicy object from the pqApplicationCore
   /// are queries it.
   virtual bool canDisplay(pqOutputPort* opPort) const =0;
+
+  /// The annotation link used on representations to share the selection
+  /// and annotations. This is only used in views aware of this link.
+  virtual void setAnnotationLink(vtkSMSourceProxy* link);
+  vtkSMSourceProxy* getAnnotationLink();
 
 signals:
   /// Fired after a representation has been added to this view.
@@ -157,6 +183,27 @@ signals:
   ///    have been initialized to a selection source.
   void selected(pqOutputPort* opport);
 
+  /// Fired before doing any actions that may result in progress events that
+  /// must be reported by the client.
+  void beginProgress();
+
+  /// Fired after performing any actions that may result in progress events.
+  /// Must match beginProgress() calls.
+  void endProgress();
+
+  /// Fired to notify the current execution progress. This will be generally
+  /// have any effect only if beginProgress() has been fired before firing this
+  /// signal.
+  void progress(const QString& message, int percent_progress);
+
+  /// Fired when UseMultipleRepresentationSelection is set to on and
+  /// selection on multiple representations is made in this view. 
+  /// \c opports is a list of opport, and opport is the output port for 
+  ///    the source that got selected. the selection input on the source 
+  ///    proxy for the opport must already have been 
+  ///    initialized to a selection source.
+   void multipleSelected(QList<pqOutputPort*> opports);
+
 private slots:
   /// Called when the "Representations" property changes.
   void onRepresentationsChanged();
@@ -169,19 +216,25 @@ private slots:
   void representationCreated(pqRepresentation* repr);
 
 protected:
-  // Constructor:
-  // \c type  :- view type.
-  // \c group :- SManager registration group.
-  // \c name  :- SManager registration name.
-  // \c view  :- View proxy.
-  // \c server:- server on which the proxy is created.
-  // \c parent:- QObject parent.
+  /// Constructor:
+  /// \c type  :- view type.
+  /// \c group :- SManager registration group.
+  /// \c name  :- SManager registration name.
+  /// \c view  :- View proxy.
+  /// \c server:- server on which the proxy is created.
+  /// \c parent:- QObject parent.
   pqView( const QString& type,
           const QString& group, 
           const QString& name, 
           vtkSMViewProxy* view, 
           pqServer* server, 
           QObject* parent=NULL);
+
+  /// Use this method to initialize the pqObject state using the
+  /// underlying vtkSMProxy. This needs to be done only once,
+  /// after the object has been created. 
+  /// Overridden to update the list of representations currently available.
+  virtual void initialize();
 
 private:
   pqView(const pqView&); // Not implemented.

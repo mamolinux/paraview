@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqServerResources.h,v $
+   Module:    pqServerResources.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -61,18 +61,18 @@ public:
 
   /** Add a resource to the collection / 
   move the resource to the beginning of the list */
-  void add(const pqServerResource& resource);
+  virtual void add(const pqServerResource& resource);
   /** Returns the contents of the collection, ordered from
   most-recently-used to least-recently-used */
   const ListT list() const;
 
   /// Load the collection (from local user preferences)
-  void load(pqSettings&);
+  virtual void load(pqSettings&);
   /// Save the collection (to local user preferences)
-  void save(pqSettings&);
+  virtual void save(pqSettings&);
 
   /// Open a resource on the given server
-  void open(pqServer* server, const pqServerResource& resource);
+  virtual void open(pqServer* server, const pqServerResource& resource);
 
 signals:
   /// Signal emitted whenever the collection is changed

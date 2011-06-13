@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBoostBrandesCentrality.h,v $
+  Module:    vtkBoostBrandesCentrality.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkBoostBrandesCentrality - Compute Brandes betweenness centrality 
 // on a vtkGraph
 
@@ -26,7 +27,7 @@
 // the input graph (a vtkGraph).
 
 // .SECTION See Also
-// vtkGraph vtkGraphToBoostAdapter
+// vtkGraph vtkBoostGraphAdapter
 
 #ifndef __vtkBoostBrandesCentrality_h
 #define __vtkBoostBrandesCentrality_h
@@ -39,7 +40,7 @@ class VTK_INFOVIS_EXPORT vtkBoostBrandesCentrality : public vtkGraphAlgorithm
 {
 public:
   static vtkBoostBrandesCentrality *New();
-  vtkTypeRevisionMacro(vtkBoostBrandesCentrality, vtkGraphAlgorithm);
+  vtkTypeMacro(vtkBoostBrandesCentrality, vtkGraphAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 protected:

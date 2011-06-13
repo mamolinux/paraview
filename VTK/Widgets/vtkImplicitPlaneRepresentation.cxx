@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImplicitPlaneRepresentation.cxx,v $
+  Module:    vtkImplicitPlaneRepresentation.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -40,7 +40,6 @@
 #include "vtkInteractorObserver.h"
 #include "vtkBox.h"
 
-vtkCxxRevisionMacro(vtkImplicitPlaneRepresentation, "$Revision: 1.8 $");
 vtkStandardNewMacro(vtkImplicitPlaneRepresentation);
 
 //----------------------------------------------------------------------------
@@ -49,6 +48,9 @@ vtkImplicitPlaneRepresentation::vtkImplicitPlaneRepresentation()
   this->NormalToXAxis = 0;
   this->NormalToYAxis = 0;
   this->NormalToZAxis = 0;
+
+  // Handle size is in pixels for this widget
+  this->HandleSize = 5.0;
 
   // Build the representation of the widget
   // 
@@ -157,7 +159,16 @@ vtkImplicitPlaneRepresentation::vtkImplicitPlaneRepresentation()
   
   // Set up the initial properties
   this->CreateDefaultProperties();
-  
+
+  // Pass the initial properties to the actors.
+  this->LineActor->SetProperty(this->NormalProperty);
+  this->ConeActor->SetProperty(this->NormalProperty);
+  this->LineActor2->SetProperty(this->NormalProperty);
+  this->ConeActor2->SetProperty(this->NormalProperty);
+  this->SphereActor->SetProperty(this->NormalProperty);
+  this->CutActor->SetProperty(this->PlaneProperty);
+  this->OutlineActor->SetProperty(this->OutlineProperty);
+
   // The bounding box
   this->BoundingBox = vtkBox::New();
 
@@ -372,8 +383,7 @@ void vtkImplicitPlaneRepresentation::WidgetInteraction(double e[2])
   // Compute the two points defining the motion vector
   double pos[3];
   this->Picker->GetPickPosition(pos);
-  vtkInteractorObserver::ComputeWorldToDisplay(this->Renderer,
-                                               pos[0], pos[1], pos[2],
+  vtkInteractorObserver::ComputeWorldToDisplay(this->Renderer, pos[0], pos[1], pos[2],
                                                focalPoint);
   z = focalPoint[2];
   vtkInteractorObserver::ComputeDisplayToWorld(this->Renderer,this->LastEventPosition[0],
@@ -414,10 +424,9 @@ void vtkImplicitPlaneRepresentation::WidgetInteraction(double e[2])
 }
 
 //----------------------------------------------------------------------------
-void vtkImplicitPlaneRepresentation::EndWidgetInteraction(double* vtkNotUsed(e[2]))
+void vtkImplicitPlaneRepresentation::EndWidgetInteraction(double vtkNotUsed(e)[2])
 {
   this->SetRepresentationState(vtkImplicitPlaneRepresentation::Outside);
-  this->SizeHandles();
 }
 
 //----------------------------------------------------------------------
@@ -434,6 +443,19 @@ double *vtkImplicitPlaneRepresentation::GetBounds()
   this->BoundingBox->AddBounds(this->SphereActor->GetBounds());
 
   return this->BoundingBox->GetBounds();
+}
+
+//----------------------------------------------------------------------------
+void vtkImplicitPlaneRepresentation::GetActors(vtkPropCollection *pc)
+{
+  this->OutlineActor->GetActors(pc);
+  this->CutActor->GetActors(pc);
+  this->EdgesActor->GetActors(pc);
+  this->ConeActor->GetActors(pc);
+  this->LineActor->GetActors(pc);
+  this->ConeActor2->GetActors(pc);
+  this->LineActor2->GetActors(pc);
+  this->SphereActor->GetActors(pc);
 }
 
 //----------------------------------------------------------------------------
@@ -494,7 +516,6 @@ int vtkImplicitPlaneRepresentation::RenderTranslucentPolygonalGeometry(
 int vtkImplicitPlaneRepresentation::HasTranslucentPolygonalGeometry()
 {
   int result=0;
-  this->BuildRepresentation();
   result |= this->OutlineActor->HasTranslucentPolygonalGeometry();
   result |= this->EdgesActor->HasTranslucentPolygonalGeometry();
   result |= this->ConeActor->HasTranslucentPolygonalGeometry();
@@ -593,6 +614,38 @@ void vtkImplicitPlaneRepresentation::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Scale Enabled: " 
      << (this->ScaleEnabled ? "On" : "Off") << "\n";
   os << indent << "Draw Plane: " << (this->DrawPlane ? "On" : "Off") << "\n";
+
+  os << indent << "Representation State: ";
+  switch ( this->RepresentationState )
+    {
+    case Outside:
+      os << "Outside\n";
+      break;
+    case Moving:
+      os << "Moving\n";
+      break;
+    case MovingOutline:
+      os << "MovingOutline\n";
+      break;
+    case MovingOrigin:
+      os << "MovingOrigin\n";
+      break;
+    case Rotating:
+      os << "Rotating\n";
+      break;
+    case Pushing:
+      os << "Pushing\n";
+      break;
+    case MovingPlane:
+      os << "MovingPlane\n";
+      break;
+    case Scaling:
+      os << "Scaling\n";
+      break;
+    }
+
+  // this->InteractionState is printed in superclass
+  // this is commented to avoid PrintSelf errors
 }
 
 
@@ -669,7 +722,7 @@ void vtkImplicitPlaneRepresentation::Rotate(double X, double Y,
     }
   int *size = this->Renderer->GetSize();
   double l2 = (X-this->LastEventPosition[0])*(X-this->LastEventPosition[0]) + (Y-this->LastEventPosition[1])*(Y-this->LastEventPosition[1]);
-  theta = 360.0 * sqrt(l2/((double)size[0]*size[0]+size[1]*size[1]));
+  theta = 360.0 * sqrt(l2/(size[0]*size[0]+size[1]*size[1]));
 
   //Manipulate the transform to reflect the rotation
   this->Transform->Identity();
@@ -897,9 +950,8 @@ void vtkImplicitPlaneRepresentation::PlaceWidget(double bds[6])
                              (bounds[3]-bounds[2])*(bounds[3]-bounds[2]) +
                              (bounds[5]-bounds[4])*(bounds[5]-bounds[4]));
 
+  this->ValidPick = 1; // since we have positioned the widget successfully
   this->BuildRepresentation();
-
-  this->SizeHandles();
 }
 
 //----------------------------------------------------------------------------
@@ -1136,13 +1188,15 @@ void vtkImplicitPlaneRepresentation::BuildRepresentation()
     {
     this->EdgesMapper->SetInput(this->Edges->GetOutput());
     }
+
+  this->SizeHandles();
 }
 
 //----------------------------------------------------------------------------
 void vtkImplicitPlaneRepresentation::SizeHandles()
 {
   double radius = 
-    this->vtkWidgetRepresentation::SizeHandlesRelativeToViewport(1.35,this->Sphere->GetCenter());
+    this->vtkWidgetRepresentation::SizeHandlesInPixels(1.5,this->Sphere->GetCenter());
 
   this->ConeSource->SetHeight(2.0*radius);
   this->ConeSource->SetRadius(radius);

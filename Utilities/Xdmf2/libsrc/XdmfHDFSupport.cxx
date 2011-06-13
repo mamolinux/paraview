@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfHDFSupport.cxx,v 1.1 2006/12/15 21:55:21 clarke Exp $  */
-/*  Date : $Date: 2006/12/15 21:55:21 $ */
-/*  Version : $Revision: 1.1 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -31,6 +31,10 @@ XdmfTypeToClassString( XdmfInt32 XdmfType ) {
       return( "Char");
     case XDMF_UINT8_TYPE :
       return( "UChar");
+    case XDMF_INT16_TYPE :
+      return( "Short");
+    case XDMF_UINT16_TYPE :
+      return( "UShort");
     case XDMF_UINT32_TYPE :
       return "UInt";
     case XDMF_INT32_TYPE :

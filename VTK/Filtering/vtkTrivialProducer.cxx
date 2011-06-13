@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTrivialProducer.cxx,v $
+  Module:    vtkTrivialProducer.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,8 +20,8 @@
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
+#include "vtkDataObject.h"
 
-vtkCxxRevisionMacro(vtkTrivialProducer, "$Revision: 1.10 $");
 vtkStandardNewMacro(vtkTrivialProducer);
 
 // This compile-time switch determines whether the update extent is
@@ -103,8 +103,9 @@ int vtkTrivialProducer::FillInputPortInformation(int, vtkInformation*)
 }
 
 //----------------------------------------------------------------------------
-int vtkTrivialProducer::FillOutputPortInformation(int, vtkInformation*)
+int vtkTrivialProducer::FillOutputPortInformation(int, vtkInformation* info)
 {
+  info->Set(vtkDataObject::DATA_TYPE_NAME(), "vtkDataObject");
   return 1;
 }
 
@@ -123,7 +124,7 @@ vtkTrivialProducer::ProcessRequest(vtkInformation* request,
       {
       // There is no real source to  change the output data, so we can
       // produce exactly one piece.
-      outputInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(), 1);
+      outputInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(), -1);
       }
     else if(dataInfo->Get(vtkDataObject::DATA_EXTENT_TYPE()) == VTK_3D_EXTENT)
       {
@@ -133,6 +134,33 @@ vtkTrivialProducer::ProcessRequest(vtkInformation* request,
       dataInfo->Get(vtkDataObject::DATA_EXTENT(), extent);
       outputInfo->Set(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(),
                       extent, 6);
+      }
+    else if(dataInfo->Get(vtkDataObject::DATA_EXTENT_TYPE()) == VTK_TIME_EXTENT)
+      {
+      // The time extent is captured in TIME_STEPS and/or TIME_RANGE.
+      double time = 0.0;
+      if (dataInfo->Has(vtkDataObject::DATA_TIME_STEPS()))
+        {
+        time = dataInfo->Get(vtkDataObject::DATA_TIME_STEPS())[0];
+        }
+      double timeRange[2];
+      timeRange[0] = timeRange[1] = time;
+      outputInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(),
+                      timeRange, 2);
+      }
+
+    if (this->Output->IsA("vtkImageData"))
+      {
+      vtkImageData* img = static_cast<vtkImageData*>(this->Output);
+      vtkInformation* pinfo = img->GetPipelineInformation();
+
+      double spacing[3];
+      img->GetSpacing(spacing);
+      pinfo->Set(vtkDataObject::SPACING(), spacing[0], spacing[1], spacing[2]);
+
+      double origin[3];
+      img->GetOrigin(origin);
+      pinfo->Set(vtkDataObject::ORIGIN(), origin[0], origin[1], origin[2]);
       }
     }
 #if VTK_TRIVIAL_PRODUCER_CHECK_UPDATE_EXTENT

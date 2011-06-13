@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPExodusIIReader.h,v $
+  Module:    vtkPExodusIIReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -42,13 +42,21 @@
 #include <vtkstd/vector> // Required for vector
 
 class vtkTimerLog;
+class vtkMultiProcessController;
 
 class VTK_HYBRID_EXPORT vtkPExodusIIReader : public vtkExodusIIReader 
 {
 public:
   static vtkPExodusIIReader* New();
-  vtkTypeRevisionMacro(vtkPExodusIIReader,vtkExodusIIReader);
+  vtkTypeMacro(vtkPExodusIIReader,vtkExodusIIReader);
   void PrintSelf( ostream& os, vtkIndent indent );
+
+  // Description:
+  // Set/get the communication object used to relay a list of files
+  // from the rank 0 process to all others. This is the only interprocess
+  // communication required by vtkPExodusIIReader.
+  void SetController(vtkMultiProcessController* c);
+  vtkGetObjectMacro(Controller, vtkMultiProcessController);
 
   // Description:
   // These methods tell the reader that the data is ditributed across
@@ -91,17 +99,8 @@ public:
   //   Return the number of files to be read.
   vtkGetMacro(NumberOfFiles,int);
 
-  // Description:
-  // Extra cell data array that can be generated.  By default, this array
-  // is OFF.  The value of the array is the integer id which is part of
-  // the name of the file from which the cell was read.
-  // The name of the array is "vtkFileId".
-
-  void SetGenerateFileIdArray( int flag );
-  vtkGetMacro(GenerateFileIdArray,int);
-  vtkBooleanMacro(GenerateFileIdArray,int); 
-  virtual int GetTotalNumberOfElements();
-  virtual int GetTotalNumberOfNodes();
+  virtual vtkIdType GetTotalNumberOfElements();
+  virtual vtkIdType GetTotalNumberOfNodes();
 
   // Description:
   // Calls UpdateTimeInformation() on all serial readers so they'll re-read
@@ -111,7 +110,12 @@ public:
   // to override the output time-specific information keys with the range
   // of times that ALL readers can actually read.
   virtual void UpdateTimeInformation();
- 
+
+  // Description:
+  // Sends metadata (that read from the input file, not settings modified
+  // through this API) from the rank 0 node to all other processes in a job.
+  virtual void Broadcast( vtkMultiProcessController* ctrl );
+
 protected:
   vtkPExodusIIReader();
   ~vtkPExodusIIReader();
@@ -121,13 +125,12 @@ protected:
   int DeterminePattern( const char* file );
   static int DetermineFileId( const char* file );
 
-  // This method sets up a ugrid with
-  // all meta data but zero cells
-  void SetUpEmptyGrid();
-
   // **KEN** Previous discussions concluded with std classes in header
   // files is bad.  Perhaps we should change ReaderList.
 
+  vtkMultiProcessController* Controller;
+  vtkIdType ProcRank;
+  vtkIdType ProcSize;
   char* FilePattern;
   char* CurrentFilePattern;
   char* FilePrefix;
@@ -138,13 +141,13 @@ protected:
   int NumberOfFiles;
   char **FileNames;
   int NumberOfFileNames;
-  int GenerateFileIdArray;
-  int LastCommonTimeStep;
 //BTX
   vtkstd::vector<vtkExodusIIReader*> ReaderList;
   vtkstd::vector<int> NumberOfPointsPerFile;
   vtkstd::vector<int> NumberOfCellsPerFile;
 //ETX
+
+  int LastCommonTimeStep;
 
   int Timing;
   vtkTimerLog *TimerLog;

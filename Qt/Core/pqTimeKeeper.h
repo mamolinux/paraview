@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqTimeKeeper.h,v $
+   Module:    pqTimeKeeper.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -64,6 +64,9 @@ public:
   /// for the given time for which timestep value[index] <= time.
   int getTimeStepValueIndex(double time) const;
 
+  /// Returns the available timesteps.
+  QList<double> getTimeSteps() const;
+
   /// Returns the time range. 
   /// Return (0,0) is getNumberOfTimeStepValues() == 0.
   QPair<double, double> getTimeRange() const;
@@ -74,6 +77,16 @@ public:
   /// Update the current time.
   void setTime(double time);
 
+  /// Add/remove a source that provides time.
+  /// Every registered source is added to this list by
+  /// pqPipelineSource::initialize().
+  void addTimeSource(pqPipelineSource*);
+  void removeTimeSource(pqPipelineSource*);
+
+  /// Returns true if the source's time values will be considered by the
+  /// timekeeper in determining time ranges/time steps etc.
+  bool isSourceAdded(pqPipelineSource*);
+
 signals:
   /// Fired when the keeper updates the times.
   void timeStepsChanged();
@@ -81,10 +94,21 @@ signals:
   /// Fired when the current time changes.
   void timeChanged();
 
+  /// Fired when the time range changes.
+  void timeRangeChanged();
+
+public slots:
+  /// By default all sources/filters created are added to the time keeper as a
+  /// source that can contribute timesteps. These timesteps are used in making
+  /// decisions such as animation end times, timesteps to snap to when playing
+  /// animation in "Snap to Timesteps" mode etc. This addSource/removeSource API
+  /// makes it possible to explicitly add/remove sources.
+  void addSource(pqPipelineSource* source)
+    { this->sourceAdded(source); }
+  void removeSource(pqPipelineSource* source)
+    { this->sourceRemoved(source); }
 
 protected slots:
-  void propertyModified(vtkObject*, unsigned long, void*, void* callData);
-  
   /// Called when a source is added.
   void sourceAdded(pqPipelineSource*);
 
@@ -97,10 +121,6 @@ protected slots:
   /// Called when a view is removed.
   void viewRemoved(pqView*);
 
-protected:
-  void updateTimeKeeperProxy();
-
-  void cleanupTimes(pqPipelineSource*);
 private:
   pqTimeKeeper(const pqTimeKeeper&); // Not implemented.
   void operator=(const pqTimeKeeper&); // Not implemented.

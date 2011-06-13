@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMDataLabelRepresentationProxy.cxx,v $
+  Module:    vtkSMDataLabelRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,6 @@
 #include "vtkSMIntVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMDataLabelRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMDataLabelRepresentationProxy, "Revision: 1.1$");
 
 //-----------------------------------------------------------------------------
 vtkSMDataLabelRepresentationProxy::vtkSMDataLabelRepresentationProxy()
@@ -44,6 +43,7 @@ vtkSMDataLabelRepresentationProxy::vtkSMDataLabelRepresentationProxy()
   this->ActorProxy = 0;
   this->TextPropertyProxy = 0;
   this->GeometryIsValid = 0;
+  this->AppendProxy = 0;
   
   this->CellCenterFilter = 0;
   this->CellActorProxy = 0;
@@ -58,6 +58,7 @@ vtkSMDataLabelRepresentationProxy::~vtkSMDataLabelRepresentationProxy()
   this->UpdateSuppressorProxy = 0;
   this->MapperProxy = 0;
   this->ActorProxy = 0;
+  this->AppendProxy = 0;
   this->TextPropertyProxy = 0;
 
   this->CellCenterFilter = 0;
@@ -116,6 +117,7 @@ bool vtkSMDataLabelRepresentationProxy::BeginCreateVTKObjects()
     return false;
     }
  
+  this->AppendProxy = this->GetSubProxy("Append");
   this->CollectProxy = vtkSMSourceProxy::SafeDownCast(
     this->GetSubProxy("Collect"));
   this->UpdateSuppressorProxy = this->GetSubProxy("UpdateSuppressor");
@@ -123,8 +125,8 @@ bool vtkSMDataLabelRepresentationProxy::BeginCreateVTKObjects()
   this->ActorProxy = this->GetSubProxy("PointLabelProp2D");
   this->TextPropertyProxy =  this->GetSubProxy("PointLabelProperty");
 
-  if (!this->CollectProxy || !this->UpdateSuppressorProxy || !this->MapperProxy
-    || !this->ActorProxy || !this->TextPropertyProxy)
+  if (!this->AppendProxy || !this->CollectProxy || !this->UpdateSuppressorProxy ||
+    !this->MapperProxy || !this->ActorProxy || !this->TextPropertyProxy)
     {
     vtkErrorMacro("Not all required subproxies were defined.");
     return false;
@@ -143,6 +145,7 @@ bool vtkSMDataLabelRepresentationProxy::BeginCreateVTKObjects()
     return false;
     }
 
+  this->AppendProxy->SetServers(vtkProcessModule::DATA_SERVER);
   this->CollectProxy->SetServers(vtkProcessModule::CLIENT_AND_SERVERS);
 
   this->UpdateSuppressorProxy->SetServers(vtkProcessModule::CLIENT_AND_SERVERS);
@@ -190,8 +193,10 @@ bool vtkSMDataLabelRepresentationProxy::EndCreateVTKObjects()
   // There used to be a check to ensure that the data type of input is vtkDataSet.
   // I've taken that out since it would cause excution of the extract selection
   // filter. We can put that back if needed.
-  this->Connect(this->GetInputProxy(), this->CollectProxy, 
+  this->Connect(this->GetInputProxy(), this->AppendProxy, 
     "Input", this->OutputPort);
+
+  this->Connect(this->AppendProxy, this->CollectProxy);
   this->SetupPipeline();
   this->SetupDefaults();
 
@@ -209,7 +214,7 @@ void vtkSMDataLabelRepresentationProxy::SetupPipeline()
     this->CollectProxy->GetProperty("OutputDataType"));
   if (otype != NULL)
     {
-    otype->SetElement(0,4); //vtkUnstructuredGrid
+    otype->SetElement(0, VTK_UNSTRUCTURED_GRID); 
     }
   
   stream << vtkClientServerStream::Invoke
@@ -298,21 +303,6 @@ void vtkSMDataLabelRepresentationProxy::SetupDefaults()
   vtkClientServerStream stream;
   vtkSMIntVectorProperty* ivp;
 
-  // Collect filter needs the socket controller use to communicate between
-  // data-server root and the client.
-  stream  << vtkClientServerStream::Invoke
-    << pm->GetProcessModuleID() 
-    << "GetSocketController"
-    << pm->GetConnectionClientServerID(this->ConnectionID)
-    << vtkClientServerStream::End;
-  stream  << vtkClientServerStream::Invoke
-    << this->CollectProxy->GetID()
-    << "SetSocketController"
-    << vtkClientServerStream::LastResult
-    << vtkClientServerStream::End;
-  pm->SendStream(this->ConnectionID, 
-    vtkProcessModule::CLIENT_AND_SERVERS, stream);
-
   // Collect filter needs the MPIMToNSocketConnection to communicate between
   // render server and data server nodes.
   stream  << vtkClientServerStream::Invoke
@@ -350,61 +340,6 @@ void vtkSMDataLabelRepresentationProxy::SetupDefaults()
     }
   ivp->SetElement(0, 2); // Clone mode.
   this->CollectProxy->UpdateVTKObjects();
-
-  ivp = vtkSMIntVectorProperty::SafeDownCast(
-    this->TextPropertyProxy->GetProperty("FontSize"));
-  if (!ivp)
-    {
-    vtkErrorMacro("Failed to find property FontSize on TextPropertyProxy.");
-    return;
-    }
-  ivp->SetElement(0, 18);
-
-  ivp = vtkSMIntVectorProperty::SafeDownCast(
-    this->TextPropertyProxy->GetProperty("Justification"));
-  if (!ivp)
-  {
-    vtkErrorMacro("Failed to find property Justification on CellTextPropertyProxy.");
-    return;
-  }
-  ivp->SetElement(0, 1); //Center justified
-  this->TextPropertyProxy->UpdateVTKObjects();
-
-  ivp = vtkSMIntVectorProperty::SafeDownCast(
-    this->GetProperty("CellLabelVisibility"));
-  ivp->SetElement(0, 0);    
-  this->UpdateProperty("CellLabelVisibility");
-
-  // Set default Cell Text property
-  ivp = vtkSMIntVectorProperty::SafeDownCast(
-    this->CellTextPropertyProxy->GetProperty("FontSize"));
-  if (!ivp)
-    {
-    vtkErrorMacro("Failed to find property FontSize on CellTextPropertyProxy.");
-    return;
-    }
-  ivp->SetElement(0, 24);
-
-  ivp = vtkSMIntVectorProperty::SafeDownCast(
-    this->CellTextPropertyProxy->GetProperty("Justification"));
-  if (!ivp)
-  {
-    vtkErrorMacro("Failed to find property Justification on CellTextPropertyProxy.");
-    return;
-  }
-  ivp->SetElement(0, 1); //Center justified
-
-  vtkSMDoubleVectorProperty* dvp = vtkSMDoubleVectorProperty::SafeDownCast(
-    this->CellTextPropertyProxy->GetProperty("Color"));
-  if (!dvp)
-    {
-    vtkErrorMacro("Failed to find property Color on CellTextPropertyProxy.");
-    return;
-    }
-  dvp->SetElements3(0.0, 1.0, 0.0);
-
-  this->CellTextPropertyProxy->UpdateVTKObjects();
-
 }
 
 //-----------------------------------------------------------------------------
@@ -424,25 +359,6 @@ void vtkSMDataLabelRepresentationProxy::Update(
     }
 
   // check if we should UseCache
-
-  if (this->ViewInformation)
-  {
-  if (this->ViewInformation->Has(vtkSMViewProxy::USE_CACHE()))
-    {
-    if(this->ViewInformation->Get(vtkSMViewProxy::USE_CACHE())>0)
-      {
-      if (this->ViewInformation->Has(vtkSMViewProxy::CACHE_TIME()))
-        {
-        vtkSMDoubleVectorProperty* dvp = vtkSMDoubleVectorProperty::SafeDownCast(
-          this->UpdateSuppressorProxy->GetProperty("CacheUpdate"));
-        dvp->SetElement(0, this->ViewInformation->Get(vtkSMViewProxy::CACHE_TIME()));
-        this->UpdateSuppressorProxy->UpdateProperty("CacheUpdate", 1);
-        return;
-        }
-      }
-    }
-  }
-
   if (this->GeometryIsValid || !this->UpdateSuppressorProxy)
     {
     return;
@@ -451,36 +367,40 @@ void vtkSMDataLabelRepresentationProxy::Update(
   this->GeometryIsValid = 1;
   this->UpdateSuppressorProxy->InvokeCommand("ForceUpdate");
   this->Superclass::Update(view);
+
+  // CellCenterFilter is connected after the update suppressor, so it is
+  // essential that we call UpdatePipeline() on it which ensures that the
+  // PostUpdateData() is called on the filters before the mapper.
+  this->CellCenterFilter->UpdatePipeline();
+
+  // This updates the domains for the choosing the correct array name on the
+  // mapper.
+  this->MapperProxy->GetProperty("Input")->UpdateDependentDomains();
+  this->CellMapperProxy->GetProperty("Input")->UpdateDependentDomains();
 //  this->InvokeEvent(vtkSMViewProxy::ForceUpdateEvent);
 }
 
 //-----------------------------------------------------------------------------
-void vtkSMDataLabelRepresentationProxy::SetUpdateTime(double time)
+void vtkSMDataLabelRepresentationProxy::SetUpdateTimeInternal(double time)
 {
-  if (!this->ObjectsCreated)
-    {
-    vtkErrorMacro("Objects not created!");
-    return;
-    }
-
   vtkSMDoubleVectorProperty* dvp = vtkSMDoubleVectorProperty::SafeDownCast(
     this->UpdateSuppressorProxy->GetProperty("UpdateTime"));
   dvp->SetElement(0, time);
-  // UpdateTime is immediate update, so no need to update.
+  this->UpdateSuppressorProxy->UpdateProperty("UpdateTime");
 
   // Go upstream to the reader and mark it modified.
   this->MarkUpstreamModified();
 }
 
 //----------------------------------------------------------------------------
-void vtkSMDataLabelRepresentationProxy::MarkModified(vtkSMProxy* modifiedProxy)
+void vtkSMDataLabelRepresentationProxy::MarkDirty(vtkSMProxy* modifiedProxy)
 {
   if (modifiedProxy != this)
     {
     this->GeometryIsValid = 0;
     }
 
-  this->Superclass::MarkModified(modifiedProxy);
+  this->Superclass::MarkDirty(modifiedProxy);
 }
 
 //-----------------------------------------------------------------------------
@@ -489,13 +409,13 @@ void vtkSMDataLabelRepresentationProxy::InvalidateGeometryInternal(int useCache)
   if (!useCache)
     {
     this->GeometryIsValid = 0;
-    if (this->UpdateSuppressorProxy)
-      {
-      vtkSMProperty *p = 
-        this->UpdateSuppressorProxy->GetProperty("RemoveAllCaches");
-      p->Modified();
-      this->UpdateSuppressorProxy->UpdateVTKObjects();
-      }
+    //if (this->UpdateSuppressorProxy)
+    //  {
+    //  vtkSMProperty *p = 
+    //    this->UpdateSuppressorProxy->GetProperty("RemoveAllCaches");
+    //  p->Modified();
+    //  this->UpdateSuppressorProxy->UpdateVTKObjects();
+    //  }
     }
 }
 

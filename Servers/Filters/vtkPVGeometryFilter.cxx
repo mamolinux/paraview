@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVGeometryFilter.cxx,v $
+  Module:    vtkPVGeometryFilter.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,18 +18,24 @@
 #include "vtkCallbackCommand.h"
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
+#include "vtkCleanArrays.h"
 #include "vtkCommand.h"
 #include "vtkCompositeDataIterator.h"
 #include "vtkCompositeDataPipeline.h"
 #include "vtkCompositeDataSet.h"
+#include "vtkCompositeDataSet.h"
 #include "vtkDataSetSurfaceFilter.h"
 #include "vtkFloatArray.h"
 #include "vtkGarbageCollector.h"
+#include "vtkGenericDataSet.h"
+#include "vtkGenericGeometryFilter.h"
 #include "vtkGeometryFilter.h"
+#include "vtkHierarchicalBoxDataIterator.h"
+#include "vtkHyperOctree.h"
+#include "vtkHyperOctreeSurfaceFilter.h"
 #include "vtkImageData.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
-#include "vtkMultiGroupDataSet.h"
 #include "vtkMultiProcessController.h"
 #include "vtkObjectFactory.h"
 #include "vtkOutlineSource.h"
@@ -38,22 +44,84 @@
 #include "vtkPolygon.h"
 #include "vtkRectilinearGrid.h"
 #include "vtkRectilinearGridOutlineFilter.h"
+#include "vtkSmartPointer.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkStripper.h"
 #include "vtkStructuredGrid.h"
 #include "vtkStructuredGridOutlineFilter.h"
+#include "vtkTimerLog.h"
 #include "vtkUnsignedCharArray.h"
+#include "vtkUnsignedIntArray.h"
+#include "vtkAlgorithmOutput.h"
 #include "vtkUnstructuredGrid.h"
-#include "vtkGenericDataSet.h"
-#include "vtkGenericGeometryFilter.h"
-#include "vtkHyperOctree.h"
-#include "vtkHyperOctreeSurfaceFilter.h"
 
+#include <vtkstd/map>
+#include <vtkstd/vector>
+#include <vtkstd/string>
+#include <assert.h>
 
-vtkCxxRevisionMacro(vtkPVGeometryFilter, "$Revision: 1.71 $");
 vtkStandardNewMacro(vtkPVGeometryFilter);
 
 vtkCxxSetObjectMacro(vtkPVGeometryFilter, Controller, vtkMultiProcessController);
+
+class vtkPVGeometryFilter::vtkPolyDataVector :
+  public vtkstd::vector<vtkPolyData*>
+{
+};
+
+class vtkPVGeometryFilter::BoundsReductionOperation : public vtkCommunicator::Operation
+{
+public:
+  // Subclasses must overload this method, which performs the actual
+  // operations.  The methods should first do a reintepret cast of the arrays
+  // to the type suggestsed by \c datatype (which will be one of the VTK type
+  // identifiers like VTK_INT, etc.).  Both arrays are considered top be
+  // length entries.  The method should perform the operation A*B (where * is
+  // a placeholder for whatever operation is actually performed) and store the
+  // result in B.  The operation is assumed to be associative.  Commutativity
+  // is specified by the Commutative method.
+  virtual void Function(const void *A, void *B, vtkIdType length,
+    int datatype)
+    {
+    assert((datatype == VTK_DOUBLE) && (length==6));
+    (void)datatype;
+    (void)length;
+    const double* bdsA = reinterpret_cast<const double*>(A);
+    double* bdsB = reinterpret_cast<double*>(B);
+    if (bdsA[0] < bdsB[0])
+      {
+      bdsB[0] = bdsA[0];
+      }
+    if (bdsA[1] > bdsB[1])
+      {
+      bdsB[1] = bdsA[1];
+      }
+    if (bdsA[2] < bdsB[2])
+      {
+      bdsB[2] = bdsA[2];
+      }
+    if (bdsA[3] > bdsB[3])
+      {
+      bdsB[3] = bdsA[3];
+      }
+    if (bdsA[4] < bdsB[4])
+      {
+      bdsB[4] = bdsA[4];
+      }
+    if (bdsA[5] > bdsB[5])
+      {
+      bdsB[5] = bdsA[5];
+      } 
+    }
+
+  // Description:
+  // Subclasses override this method to specify whether their operation
+  // is commutative.  It should return 1 if commutative or 0 if not.
+  virtual int Commutative()
+    {
+    return 1;
+    }
+};
 
 //----------------------------------------------------------------------------
 vtkPVGeometryFilter::vtkPVGeometryFilter ()
@@ -77,13 +145,17 @@ vtkPVGeometryFilter::vtkPVGeometryFilter ()
 
   this->OutlineSource = vtkOutlineSource::New();
 
-  this->GenerateGroupScalars = 0;
-  this->CurrentGroup = 0;
+  this->CompositeIndex = 0;
 
   this->PassThroughCellIds = 1;
   this->PassThroughPointIds = 1;
   this->ForceUseStrips = 0;
   this->StripModFirstPass = 1;
+  this->MakeOutlineOfInput = 0;
+
+  this->GetInformation()->Set(vtkAlgorithm::PRESERVES_RANGES(), 1);
+  this->GetInformation()->Set(vtkAlgorithm::PRESERVES_BOUNDS(), 1);  
+  this->GetInformation()->Set(vtkAlgorithm::PRESERVES_TOPOLOGY(), 1);
 }
 
 //----------------------------------------------------------------------------
@@ -123,7 +195,10 @@ void vtkPVGeometryFilter::InternalProgressCallback(vtkAlgorithm *algorithm)
 {
   // This limits progress for only the DataSetSurfaceFilter.
   float progress = algorithm->GetProgress();
-  this->UpdateProgress(progress);
+  if (progress > 0 && progress < 1)
+    {
+    this->UpdateProgress(progress);
+    }
   if (this->AbortExecute)
     {
     algorithm->SetAbortExecute(1);
@@ -160,9 +235,144 @@ int vtkPVGeometryFilter::CheckAttributes(vtkDataObject* input)
   return 0;
 }
 
+typedef vtkstd::map<vtkstd::string, vtkDataSetAttributes*> vtkArrayMap;
+
+//----------------------------------------------------------------------------
+static void vtkBuildArrayMap(vtkDataSetAttributes* dsa, vtkArrayMap& arrayMap)
+{
+  int numArrays = dsa->GetNumberOfArrays();
+  for (int kk=0; kk < numArrays; kk++)
+    {
+    vtkDataArray* array = dsa->GetArray(kk);
+
+    if (!array || !array->GetName())
+      {
+      continue;
+      }
+
+    if (array == dsa->GetNormals() || array == dsa->GetTCoords() ||
+      array == dsa->GetGlobalIds() || array == dsa->GetPedigreeIds())
+      {
+      // Normals, Tcoords, GIDs, PIDs are not filled up with filling partial arrays.
+      continue;
+      }
+
+    if (arrayMap.find(array->GetName()) == arrayMap.end())
+      {
+      arrayMap[array->GetName()] = dsa;
+      }
+    }
+}
+
+//----------------------------------------------------------------------------
+static void vtkFillPartialArrays(vtkDataSetAttributes* dsa, 
+  vtkArrayMap& arrayMap, vtkIdType count)
+{
+  vtkArrayMap::iterator iter;
+  for (iter = arrayMap.begin(); iter != arrayMap.end(); ++iter)
+    {
+    if (dsa->GetArray(iter->first.c_str()) == NULL)
+      {
+      vtkDataArray* srcArray = iter->second->GetArray(iter->first.c_str());
+      vtkDataArray* clone = srcArray->NewInstance();
+      clone->SetName(srcArray->GetName());
+      clone->SetNumberOfComponents(srcArray->GetNumberOfComponents());
+      clone->SetNumberOfTuples(count);
+      for (int cc=0; cc < clone->GetNumberOfComponents(); cc++)
+        {
+        clone->FillComponent(cc, 0.0);
+        }
+      dsa->AddArray(clone);
+      clone->Delete();
+      }
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkPVGeometryFilter::FillPartialArrays(
+  vtkPVGeometryFilter::vtkPolyDataVector& inputs)
+{
+  if (inputs.size() == 0)
+    {
+    return;
+    }
+
+  vtkArrayMap arrayMapPD;
+  vtkArrayMap arrayMapCD;
+
+  // build arrayMap with representative arrays for each array name.
+  // As far as active attributes are concerned, we only fill in the scalars or
+  // vectors. For appendPolyData to work correctly, it is essential that the
+  // active scalars/vectors are the same array on all the inputs. To avoid
+  // contention, we choose the first available scalars/vectors.
+  vtkstd::string activePScalars, activeCScalars, activePVectors, activeCVectors;
+ 
+  for (vtkPolyDataVector::iterator iter = inputs.begin();
+    iter!= inputs.end(); ++iter)
+    {
+    vtkPolyData* ds = *iter;
+    if (ds)
+      {
+      if (activePScalars=="" && ds->GetPointData()->GetScalars() &&
+        ds->GetPointData()->GetScalars()->GetName())
+        {
+        activePScalars = ds->GetPointData()->GetScalars()->GetName();
+        }
+      if (activeCScalars=="" && ds->GetCellData()->GetScalars() &&
+        ds->GetCellData()->GetScalars()->GetName())
+        {
+        activeCScalars = ds->GetCellData()->GetScalars()->GetName();
+        }
+
+      if (activePVectors=="" && ds->GetPointData()->GetVectors() &&
+        ds->GetPointData()->GetVectors()->GetName())
+        {
+        activePVectors = ds->GetPointData()->GetVectors()->GetName();
+        }
+      if (activeCVectors=="" && ds->GetCellData()->GetVectors() &&
+        ds->GetCellData()->GetVectors()->GetName())
+        {
+        activeCVectors = ds->GetCellData()->GetVectors()->GetName();
+        }
+
+      ::vtkBuildArrayMap(ds->GetPointData(), arrayMapPD);
+      ::vtkBuildArrayMap(ds->GetCellData(), arrayMapCD);
+      }
+    }
+
+  // Now fill partial arrays.
+  for (vtkPolyDataVector::iterator iter = inputs.begin();
+    iter!= inputs.end(); ++iter)
+    {
+    vtkPolyData* ds = *iter;
+    if (ds)
+      {
+      ::vtkFillPartialArrays(ds->GetPointData(), arrayMapPD, ds->GetNumberOfPoints());
+      ::vtkFillPartialArrays(ds->GetCellData(), arrayMapCD, ds->GetNumberOfCells());
+
+      if (activePScalars != "")
+        {
+        ds->GetPointData()->SetActiveScalars(activePScalars.c_str());
+        }
+      if (activeCScalars != "")
+        {
+        ds->GetCellData()->SetActiveScalars(activeCScalars.c_str());
+        }
+      if (activePVectors != "")
+        {
+        ds->GetPointData()->SetActiveVectors(activePVectors.c_str());
+        }
+      if (activeCVectors != "")
+        {
+        ds->GetCellData()->SetActiveVectors(activeCVectors.c_str());
+        }
+      }
+    }
+}
+
 //----------------------------------------------------------------------------
 int vtkPVGeometryFilter::RequestInformation(
-  vtkInformation*, vtkInformationVector**, vtkInformationVector* outputVector)
+  vtkInformation*, vtkInformationVector** vtkNotUsed(inVectors), vtkInformationVector* outputVector)
 {
   vtkInformation* outInfo = outputVector->GetInformationObject(0);
 
@@ -174,27 +384,76 @@ int vtkPVGeometryFilter::RequestInformation(
 }
 
 //----------------------------------------------------------------------------
+int vtkPVGeometryFilter::RequestUpdateExtent(vtkInformation* request,
+  vtkInformationVector** inputVector,
+  vtkInformationVector* outputVector)
+{
+  /* 
+  vtkUnstructuredGrid* ug_input =
+    vtkUnstructuredGrid::GetData(inputVector[0], 0);
+  vtkCompositeDataSet* cd_input =
+    vtkCompositeDataSet::GetData(inputVector[0], 0);
+  if (ug_input || cd_input)
+    {
+    vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
+    vtkInformation *outInfo = outputVector->GetInformationObject(0);
+    int numPieces, ghostLevels;
+    numPieces =
+      outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_PIECES());
+    ghostLevels =
+      outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_GHOST_LEVELS());
+    if (numPieces > 1)
+      {
+      ++ghostLevels;
+      }
+    inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_GHOST_LEVELS(),
+      ghostLevels);
+    }
+
+  */
+  return this->Superclass::RequestUpdateExtent(request, inputVector,
+    outputVector);
+}
+
+//----------------------------------------------------------------------------
 void vtkPVGeometryFilter::ExecuteBlock(
   vtkDataObject* input, vtkPolyData* output, int doCommunicate)
 {
+  if (this->UseOutline && this->MakeOutlineOfInput)
+    {    
+    vtkAlgorithmOutput *pport = input->GetProducerPort();
+    vtkDataObject *insin = NULL;
+    if (pport)
+      {
+      vtkAlgorithm *alg = pport->GetProducer();
+      if (alg && 
+          alg->GetNumberOfInputPorts() && 
+          alg->GetNumberOfInputConnections(0))
+        {
+        insin = alg->GetInputDataObject(0,0);
+        }
+      }
+    if (insin)
+      {
+      input = insin;
+      }
+    }
+
   if (input->IsA("vtkImageData"))
     {
     this->ImageDataExecute(static_cast<vtkImageData*>(input), output, doCommunicate);
-    this->ExecuteCellNormals(output, doCommunicate);
     return;
     }
 
   if (input->IsA("vtkStructuredGrid"))
     {
     this->StructuredGridExecute(static_cast<vtkStructuredGrid*>(input), output);
-    this->ExecuteCellNormals(output, doCommunicate);
     return;
     }
 
   if (input->IsA("vtkRectilinearGrid"))
     {
     this->RectilinearGridExecute(static_cast<vtkRectilinearGrid*>(input),output);
-    this->ExecuteCellNormals(output, doCommunicate);
     return;
     }
 
@@ -202,32 +461,27 @@ void vtkPVGeometryFilter::ExecuteBlock(
     {
     this->UnstructuredGridExecute(
       static_cast<vtkUnstructuredGrid*>(input), output, doCommunicate);
-    this->ExecuteCellNormals(output, doCommunicate);
     return;
     }
 
   if (input->IsA("vtkPolyData"))
     {
     this->PolyDataExecute(static_cast<vtkPolyData*>(input), output, doCommunicate);
-    this->ExecuteCellNormals(output, doCommunicate);
     return;
     }
   if (input->IsA("vtkHyperOctree"))
     {
     this->OctreeExecute(static_cast<vtkHyperOctree*>(input), output, doCommunicate);
-    this->ExecuteCellNormals(output, doCommunicate);
     return;
     }
   if (input->IsA("vtkDataSet"))
     {
     this->DataSetExecute(static_cast<vtkDataSet*>(input), output, doCommunicate);
-    this->ExecuteCellNormals(output, doCommunicate);
     return;
     }
   if (input->IsA("vtkGenericDataSet"))
     {
     this->GenericDataSetExecute(static_cast<vtkGenericDataSet*>(input), output, doCommunicate);
-    this->ExecuteCellNormals(output, doCommunicate);
     return;
     }
 }
@@ -237,20 +491,33 @@ int vtkPVGeometryFilter::RequestData(vtkInformation* request,
                                      vtkInformationVector** inputVector,
                                      vtkInformationVector* outputVector)
 {
-  vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
-
-  vtkDataObject* inputDobj = inInfo->Get(vtkDataObject::DATA_OBJECT());
-  vtkMultiGroupDataSet *mgInput = 
-    vtkMultiGroupDataSet::SafeDownCast(inputDobj);
-  if (mgInput) 
-    {
-    return this->RequestCompositeData(request, inputVector, outputVector);
-    }
-
   vtkInformation* info = outputVector->GetInformationObject(0);
   vtkPolyData *output = vtkPolyData::SafeDownCast(
     info->Get(vtkDataObject::DATA_OBJECT()));
-  if (!output) {return 0;}
+  if (!output) 
+    {
+    return 0;
+    }
+
+  vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
+
+  vtkDataObject* inputDobj = inInfo->Get(vtkDataObject::DATA_OBJECT());
+  vtkCompositeDataSet *compInput = 
+    vtkCompositeDataSet::SafeDownCast(inputDobj);
+  if (compInput) 
+    {
+    vtkGarbageCollector::DeferredCollectionPush();
+    vtkTimerLog::MarkStartEvent("vtkPVGeometryFilter::RequestData");
+    this->RequestCompositeData(request, inputVector, outputVector);
+    this->ExecuteCellNormals(output, 0);
+    this->RemoveGhostCells(output);
+    vtkTimerLog::MarkEndEvent("vtkPVGeometryFilter::RequestData");
+
+    vtkTimerLog::MarkStartEvent("vtkPVGeometryFilter::GarbageCollect");
+    vtkGarbageCollector::DeferredCollectionPop();
+    vtkTimerLog::MarkEndEvent("vtkPVGeometryFilter::GarbageCollect");
+    return 1;
+    }
 
   vtkDataObject *input = vtkDataSet::SafeDownCast(inputDobj);
   if (!input)
@@ -261,13 +528,9 @@ int vtkPVGeometryFilter::RequestData(vtkInformation* request,
     }
 
   this->ExecuteBlock(input, output, 1);
+  this->ExecuteCellNormals(output, 1);
+  this->RemoveGhostCells(output);
 
-  vtkDataArray* ghost = output->GetCellData()->GetArray("vtkGhostLevels");
-  if (ghost)
-    {
-    output->RemoveGhostCells(1);
-    }
-  
   return 1;
 }
 
@@ -276,6 +539,8 @@ int vtkPVGeometryFilter::RequestCompositeData(vtkInformation*,
                                               vtkInformationVector** inputVector,
                                               vtkInformationVector* outputVector)
 {
+  vtkTimerLog::MarkStartEvent("vtkPVGeometryFilter::RequestCompositeData");
+
   vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
 
   vtkInformation* info = outputVector->GetInformationObject(0);
@@ -283,7 +548,7 @@ int vtkPVGeometryFilter::RequestCompositeData(vtkInformation*,
     info->Get(vtkDataObject::DATA_OBJECT()));
   if (!output) {return 0;}
 
-  vtkMultiGroupDataSet *mgInput = vtkMultiGroupDataSet::SafeDownCast(
+  vtkCompositeDataSet *mgInput = vtkCompositeDataSet::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   if (!mgInput)
     {
@@ -292,93 +557,150 @@ int vtkPVGeometryFilter::RequestCompositeData(vtkInformation*,
     return 0;
     }
 
+  vtkTimerLog::MarkStartEvent("vtkPVGeometryFilter::CheckAttributes");
   if (this->CheckAttributes(mgInput))
     {
     return 0;
     }
+  vtkTimerLog::MarkEndEvent("vtkPVGeometryFilter::CheckAttributes");
 
-  vtkAppendPolyData* append = vtkAppendPolyData::New();
-  this->GenerateGroupScalars = 1;
+  vtkPolyDataVector blocks;
+  vtkPolyDataVector::iterator blocksIter;
+
   int numInputs = 0;
-
-  int retVal = 0;
-  if (this->ExecuteCompositeDataSet(mgInput, append, numInputs, 1))
+  if (this->ExecuteCompositeDataSet(mgInput, blocks, numInputs))
     {
-    this->GenerateGroupScalars = 0;
-    if (numInputs > 0)
+    vtkCleanArrays* cleaner = vtkCleanArrays::New();
+    if (blocks.size() > 0)
       {
-      append->Update();
-      }
-    output->ShallowCopy(append->GetOutput());
-    append->Delete();
-    retVal = 1;
-    }
+      // fills partial array.
+      vtkTimerLog::MarkStartEvent("vtkPVGeometryFilter::FillPartialArrays");
+      this->FillPartialArrays(blocks);
+      vtkTimerLog::MarkEndEvent("vtkPVGeometryFilter::FillPartialArrays");
 
-  return retVal;
+      vtkTimerLog::MarkStartEvent("Append Blocks");
+      vtkPolyData* appenderOutput = vtkPolyData::New();
+
+      // We avoid setting the polydatas as input to vtkAppendPolyData and using
+      // it as a traditional vtkAlgorithm since if there are a large number of
+      // blocks, it results in excessive garbage collection which slow thing
+      // down considerably.
+      vtkAppendPolyData* append = vtkAppendPolyData::New();
+      append->ExecuteAppend(appenderOutput,
+        &blocks[0],
+        static_cast<int>(blocks.size()));
+      append->Delete();
+
+      for (blocksIter = blocks.begin(); blocksIter != blocks.end();
+        ++blocksIter)
+        {
+        (*blocksIter)->FastDelete();
+        }
+      vtkTimerLog::MarkEndEvent("Append Blocks");
+
+      // vtkAppendPolyData will throw errors if it has no input.
+      cleaner->SetInputConnection(appenderOutput->GetProducerPort());
+      appenderOutput->Delete();
+      }
+    else
+      {
+      // it's legal for some processes to have no blocks. However, in that case
+      // too, we need to ensure that vtkCleanArrays is executed on those
+      // processes as well to avoid deadlocks. Hence we setup an empty polydata
+      // as input.
+      vtkPolyData* emptyInput = vtkPolyData::New();
+      cleaner->SetInput(emptyInput);
+      emptyInput->Delete();
+      }
+    cleaner->Update();
+    output->ShallowCopy(cleaner->GetOutput());
+    cleaner->RemoveAllInputs();
+    cleaner->Delete();
+    vtkTimerLog::MarkEndEvent("vtkPVGeometryFilter::RequestCompositeData");
+    return 1;
+    }
+  vtkTimerLog::MarkEndEvent("vtkPVGeometryFilter::RequestCompositeData");
+  return 0;
+}
+
+//----------------------------------------------------------------------------
+void vtkPVGeometryFilter::AddCompositeIndex(vtkPolyData* pd, unsigned int index)
+{
+  vtkUnsignedIntArray* cindex = vtkUnsignedIntArray::New();
+  cindex->SetNumberOfComponents(1);
+  cindex->SetNumberOfTuples(pd->GetNumberOfCells());
+  cindex->FillComponent(0, index);
+  cindex->SetName("vtkCompositeIndex");
+  pd->GetCellData()->AddArray(cindex);
+  cindex->Delete();
+}
+
+//----------------------------------------------------------------------------
+void vtkPVGeometryFilter::AddHierarchicalIndex(vtkPolyData* pd, 
+  unsigned int level, unsigned int index)
+{
+  vtkUnsignedIntArray* dslevel = vtkUnsignedIntArray::New();
+  dslevel->SetNumberOfTuples(pd->GetNumberOfCells());
+  dslevel->FillComponent(0, level);
+  dslevel->SetName("vtkAMRLevel");
+  pd->GetCellData()->AddArray(dslevel);
+  dslevel->Delete();
+
+  vtkUnsignedIntArray* dsindex = vtkUnsignedIntArray::New();
+  dsindex->SetNumberOfTuples(pd->GetNumberOfCells());
+  dsindex->FillComponent(0, index);
+  dsindex->SetName("vtkAMRIndex");
+  pd->GetCellData()->AddArray(dsindex);
+  dsindex->Delete();
 }
 
 //----------------------------------------------------------------------------
 int vtkPVGeometryFilter::ExecuteCompositeDataSet(
-  vtkMultiGroupDataSet* mgInput, 
-  vtkAppendPolyData* append, 
-  int& numInputs,
-  int updateGroup)
+  vtkCompositeDataSet* mgInput, 
+  vtkPolyDataVector &outputs,
+  int& numInputs)
 {
-  unsigned int numGroups = mgInput->GetNumberOfGroups();
+  vtkTimerLog::MarkStartEvent("vtkPVGeometryFilter::ExecuteCompositeDataSet");
+  vtkSmartPointer<vtkCompositeDataIterator> iter;
+  iter.TakeReference(mgInput->NewIterator());
 
-  unsigned int group;
-  unsigned int dataset;
+  vtkHierarchicalBoxDataIterator* hdIter = 
+    vtkHierarchicalBoxDataIterator::SafeDownCast(iter);
+
   unsigned int totNumBlocks=0;
-  for (group=0; group<numGroups; group++)
+  for (iter->InitTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextItem())
     {
-    unsigned int numDataSets = mgInput->GetNumberOfDataSets(group);
-    for (dataset=0; dataset<numDataSets; dataset++)
-      {
-      if (mgInput->GetDataSet(group, dataset))
-        {
-        totNumBlocks++;
-        }
-      }
+    // iter skips empty blocks automatically.
+    totNumBlocks++;
     }
-  
-  for (group=0; group<numGroups; group++)
-    {
-    unsigned int numDataSets = mgInput->GetNumberOfDataSets(group);
-    if (updateGroup)
-      {
-      this->CurrentGroup = group;
-      }
-    for (dataset=0; dataset<numDataSets; dataset++)
-      {
-      vtkDataObject* block = mgInput->GetDataSet(group, dataset);
-      vtkDataSet* ds = vtkDataSet::SafeDownCast(block);
-      if (ds)
-        {
-        vtkPolyData* tmpOut = vtkPolyData::New();
-        this->ExecuteBlock(ds, tmpOut, 0);
-        append->AddInput(tmpOut);
-        // Call FastDelete() instead of Delete() to avoid garbage
-        // collection checks. This improves the preformance significantly
-        tmpOut->FastDelete();
-        numInputs++;
 
-        this->UpdateProgress(static_cast<float>(numInputs)/totNumBlocks);
-        }
-      else
-        {
-        vtkMultiGroupDataSet* mgds = vtkMultiGroupDataSet::SafeDownCast(block);
-        if (mgds)
-          {
-          // Do not show the group ids of the sub-composite datasets.
-          // Set updateGroup to 0.
-          if (!this->ExecuteCompositeDataSet(mgds, append, numInputs, 0))
-            {
-            return 0;
-            }
-          }
-        }
+  unsigned int group = 0;
+  for (iter->InitTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextItem(), group++)
+    {
+    this->CompositeIndex = iter->GetCurrentFlatIndex();
+    vtkDataObject* block = iter->GetCurrentDataObject();
+    
+    vtkPolyData* tmpOut = vtkPolyData::New();
+    this->ExecuteBlock(block, tmpOut, 0);
+    //// assert(tmpOut->GetReferenceCount() == 1);
+
+    if (hdIter)
+      {
+      this->AddHierarchicalIndex(tmpOut, 
+        hdIter->GetCurrentLevel(), hdIter->GetCurrentIndex());
       }
+    else
+      {
+      this->AddCompositeIndex(tmpOut, iter->GetCurrentFlatIndex());
+      }
+
+    outputs.push_back(tmpOut);
+
+    numInputs++;
+    this->UpdateProgress(static_cast<float>(numInputs)/totNumBlocks);
     }
+
+  vtkTimerLog::MarkEndEvent("vtkPVGeometryFilter::ExecuteCompositeDataSet");
   return 1;
 }
 
@@ -413,27 +735,16 @@ void vtkPVGeometryFilter::ExecuteCellNormals(vtkPolyData* output, int doCommunic
     }
   if( this->Controller && doCommunicate )
     {
-    // An MPI gather or reduce would be easier ...
-    if (this->Controller->GetLocalProcessId() == 0)  
+    int reduced_skip = 0;
+    if (!this->Controller->AllReduce(&skip, &reduced_skip, 1,
+        vtkCommunicator::MAX_OP))
       {
-      int tmp, idx;
-      for (idx = 1; idx < this->Controller->GetNumberOfProcesses(); ++idx)
-        {
-        this->Controller->Receive(&tmp, 1, idx, 89743);
-        if (tmp)
-          {
-          skip = 1;
-          }
-        }
-      for (idx = 1; idx < this->Controller->GetNumberOfProcesses(); ++idx)
-        {
-        this->Controller->Send(&skip, 1, idx, 89744);
-        }
+      vtkErrorMacro("Failed to reduce correctly.");
+      skip = 1;
       }
     else
       {
-      this->Controller->Send(&skip, 1, 0, 89743);
-      this->Controller->Receive(&skip, 1, 0, 89744);
+      skip = reduced_skip;
       }
     }
   if (skip)
@@ -505,46 +816,19 @@ void vtkPVGeometryFilter::DataSetExecute(
 
   input->GetBounds(bds);
 
+  vtkPVGeometryFilter::BoundsReductionOperation operation;
   if ( procid && doCommunicate )
     {
     // Satellite node
-    this->Controller->Send(bds, 6, 0, 792390);
+    this->Controller->Reduce(bds, NULL, 6, &operation, 0);
     }
   else
     {
-    int idx;
-    double tmp[6];
-    
-    if (doCommunicate)
+    if (this->Controller && doCommunicate)
       {
-      for (idx = 1; idx < numProcs; ++idx)
-        {
-        this->Controller->Receive(tmp, 6, idx, 792390);
-        if (tmp[0] < bds[0])
-          {
-          bds[0] = tmp[0];
-          }
-        if (tmp[1] > bds[1])
-          {
-          bds[1] = tmp[1];
-          }
-        if (tmp[2] < bds[2])
-          {
-          bds[2] = tmp[2];
-          }
-        if (tmp[3] > bds[3])
-          {
-          bds[3] = tmp[3];
-          }
-        if (tmp[4] < bds[4])
-          {
-          bds[4] = tmp[4];
-          }
-        if (tmp[5] > bds[5])
-          {
-          bds[5] = tmp[5];
-          }
-        }
+      double tmp[6];
+      this->Controller->Reduce(bds, tmp, 6, &operation, 0);
+      memcpy(bds, tmp, 6*sizeof(double));
       }
 
     if (bds[1] >= bds[0] && bds[3] >= bds[2] && bds[5] >= bds[4])
@@ -555,20 +839,6 @@ void vtkPVGeometryFilter::DataSetExecute(
     
       output->SetPoints(this->OutlineSource->GetOutput()->GetPoints());
       output->SetLines(this->OutlineSource->GetOutput()->GetLines());
-
-      if (this->GenerateGroupScalars)
-        {
-        vtkFloatArray* newArray = vtkFloatArray::New();
-        vtkIdType numCells = output->GetNumberOfCells();
-        newArray->SetNumberOfTuples(numCells);
-        for(vtkIdType cellId=0; cellId<numCells; cellId++)
-          {
-          newArray->SetValue(cellId, this->CurrentGroup);
-          }
-        newArray->SetName("GroupScalars");
-        output->GetCellData()->SetScalars(newArray);
-        newArray->Delete();
-        }
       }
     }
 }
@@ -616,46 +886,19 @@ void vtkPVGeometryFilter::GenericDataSetExecute(
 
   input->GetBounds(bds);
 
+  vtkPVGeometryFilter::BoundsReductionOperation operation;
   if ( procid && doCommunicate )
     {
     // Satellite node
-    this->Controller->Send(bds, 6, 0, 792390);
+    this->Controller->Reduce(bds, NULL, 6, &operation, 0);
     }
   else
     {
-    int idx;
-    double tmp[6];
-    
     if (doCommunicate)
       {
-      for (idx = 1; idx < numProcs; ++idx)
-        {
-        this->Controller->Receive(tmp, 6, idx, 792390);
-        if (tmp[0] < bds[0])
-          {
-          bds[0] = tmp[0];
-          }
-        if (tmp[1] > bds[1])
-          {
-          bds[1] = tmp[1];
-          }
-        if (tmp[2] < bds[2])
-          {
-          bds[2] = tmp[2];
-          }
-        if (tmp[3] > bds[3])
-          {
-          bds[3] = tmp[3];
-          }
-        if (tmp[4] < bds[4])
-          {
-          bds[4] = tmp[4];
-          }
-        if (tmp[5] > bds[5])
-          {
-          bds[5] = tmp[5];
-          }
-        }
+      double tmp[6];
+      this->Controller->Reduce(bds, tmp, 6, &operation, 0);
+      memcpy(bds, tmp, 6*sizeof(double));
       }
 
     // only output in process 0.
@@ -665,25 +908,6 @@ void vtkPVGeometryFilter::GenericDataSetExecute(
     output->SetPoints(this->OutlineSource->GetOutput()->GetPoints());
     output->SetLines(this->OutlineSource->GetOutput()->GetLines());
     }
-}
-
-//----------------------------------------------------------------------------
-void vtkPVGeometryFilter::DataSetSurfaceExecute(vtkDataSet* input, 
-                                                vtkPolyData* output)
-{
-  vtkDataSet* ds = input->NewInstance();
-  ds->ShallowCopy(input);
-  this->DataSetSurfaceFilter->SetInput(ds);
-  ds->Delete();
-
-  // Observe the progress of the internal filter.
-  this->DataSetSurfaceFilter->AddObserver(vtkCommand::ProgressEvent, 
-                                          this->InternalProgressObserver);
-  this->DataSetSurfaceFilter->Update();
-  // The internal filter is finished.  Remove the observer.
-  this->DataSetSurfaceFilter->RemoveObserver(this->InternalProgressObserver);
-
-  output->ShallowCopy(this->DataSetSurfaceFilter->GetOutput());
 }
 
 //----------------------------------------------------------------------------
@@ -712,7 +936,11 @@ void vtkPVGeometryFilter::ImageDataExecute(vtkImageData *input,
 //      !this->UseOutline)
   if (!this->UseOutline)
     {
-    this->DataSetSurfaceExecute(input, output);
+    if (input->GetNumberOfCells() > 0)
+      {
+      this->DataSetSurfaceFilter->StructuredExecute(input,
+        output, input->GetExtent(), ext);
+      }
     this->OutlineFlag = 0;
     return;
     }  
@@ -722,7 +950,8 @@ void vtkPVGeometryFilter::ImageDataExecute(vtkImageData *input,
   // Otherwise, let OutlineSource do all the work
   //
   
-  if (output->GetUpdatePiece() == 0 || !doCommunicate)
+  if (ext[1] >= ext[0] && ext[3] >= ext[2] && ext[5] >= ext[4] &&
+    (output->GetUpdatePiece() == 0 || !doCommunicate))
     {
     spacing = input->GetSpacing();
     origin = input->GetOrigin();
@@ -740,21 +969,8 @@ void vtkPVGeometryFilter::ImageDataExecute(vtkImageData *input,
 
     output->SetPoints(outline->GetOutput()->GetPoints());
     output->SetLines(outline->GetOutput()->GetLines());
+    output->SetPolys(outline->GetOutput()->GetPolys());
     outline->Delete();
-
-    if (this->GenerateGroupScalars)
-      {
-      vtkFloatArray* newArray = vtkFloatArray::New();
-      vtkIdType numCells = output->GetNumberOfCells();
-      newArray->SetNumberOfTuples(numCells);
-      for(vtkIdType cellId=0; cellId<numCells; cellId++)
-        {
-        newArray->SetValue(cellId, this->CurrentGroup);
-        }
-      newArray->SetName("GroupScalars");
-      output->GetCellData()->SetScalars(newArray);
-      newArray->Delete();
-      }
     }
   else
     {
@@ -777,7 +993,11 @@ void vtkPVGeometryFilter::StructuredGridExecute(vtkStructuredGrid* input,
 //      !this->UseOutline)
   if (!this->UseOutline)
     {
-    this->DataSetSurfaceExecute(input, output);
+    if (input->GetNumberOfCells() > 0)
+      {
+      this->DataSetSurfaceFilter->StructuredExecute(input, output, input->GetExtent(),
+        input->GetWholeExtent());
+      }
     this->OutlineFlag = 0;
     return;
     }  
@@ -813,7 +1033,11 @@ void vtkPVGeometryFilter::RectilinearGridExecute(vtkRectilinearGrid* input,
 //      !this->UseOutline)
   if (!this->UseOutline)
     {
-    this->DataSetSurfaceExecute(input, output);
+    if (input->GetNumberOfCells() > 0)
+      {
+      this->DataSetSurfaceFilter->StructuredExecute(input, output,
+        input->GetExtent(), input->GetWholeExtent());
+      }
     this->OutlineFlag = 0;
     return;
     }  
@@ -842,7 +1066,10 @@ void vtkPVGeometryFilter::UnstructuredGridExecute(
   if (!this->UseOutline)
     {
     this->OutlineFlag = 0;
-    this->DataSetSurfaceExecute(input, output);
+    if (input->GetNumberOfCells() > 0)
+      {
+      this->DataSetSurfaceFilter->UnstructuredGridExecute(input, output);
+      }
     return;
     }
   
@@ -877,7 +1104,6 @@ void vtkPVGeometryFilter::PolyDataExecute(
     else
       {
       out->ShallowCopy(input);
-      out->RemoveGhostCells(1);
       if (this->PassThroughCellIds)
         {
         vtkIdTypeArray *originalCellIds = vtkIdTypeArray::New();
@@ -910,6 +1136,7 @@ void vtkPVGeometryFilter::PolyDataExecute(
         originalPointIds->Delete();
         originalPointIds = NULL;
         }
+      out->RemoveGhostCells(1);
       }
     return;
     }
@@ -1066,5 +1293,15 @@ void vtkPVGeometryFilter::SetUseStrips(int newvalue)
       this->StripModFirstPass = 0;
       }
     this->StripSettingMTime.Modified();
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkPVGeometryFilter::RemoveGhostCells(vtkPolyData* output)
+{
+  vtkDataArray* ghost = output->GetCellData()->GetArray("vtkGhostLevels");
+  if (ghost)
+    {
+    output->RemoveGhostCells(1);
     }
 }

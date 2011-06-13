@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMClientDeliveryRepresentationProxy.h,v $
+  Module:    vtkSMClientDeliveryRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -24,6 +24,7 @@
 #include "vtkSMDataRepresentationProxy.h"
 
 class vtkDataObject;
+class vtkAlgorithmOutput;
 class vtkSMClientDeliveryStrategyProxy;
 
 class VTK_EXPORT vtkSMClientDeliveryRepresentationProxy : 
@@ -31,7 +32,7 @@ class VTK_EXPORT vtkSMClientDeliveryRepresentationProxy :
 {
 public:
   static vtkSMClientDeliveryRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMClientDeliveryRepresentationProxy, vtkSMDataRepresentationProxy);
+  vtkTypeMacro(vtkSMClientDeliveryRepresentationProxy, vtkSMDataRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -39,10 +40,15 @@ public:
   virtual vtkDataObject* GetOutput();
 
   // Description:
+  // Returns the client side output port for the algorithm producing the output
+  // returned by GetOutput().
+  virtual vtkAlgorithmOutput* GetOutputPort();
+
+  // Description:
   // Called to update the Display. Default implementation does nothing.
   // Argument is the view requesting the update. Can be null in the
   // case when something other than a view is requesting the update.
-  virtual void Update() { this->Update(0); };
+  virtual void Update() { this->Superclass::Update(); };
   virtual void Update(vtkSMViewProxy* view);
 
   //BTX
@@ -55,7 +61,8 @@ public:
     RECTILINEAR_GRID_APPEND=4,
     COMPOSITE_DATASET_APPEND=5,
     CUSTOM=6,
-    MULTIBLOCK_MERGE=7
+    MULTIBLOCK_MERGE=7,
+    TABLE_MERGE=8
     };
   //ETX
 
@@ -104,6 +111,7 @@ protected:
   // Create the data pipeline.
   virtual void CreatePipeline(vtkSMSourceProxy* input, int outputport);
 
+  vtkSMSourceProxy* PreProcessorProxy;
   vtkSMClientDeliveryStrategyProxy* StrategyProxy;
   vtkSMSourceProxy* PostProcessorProxy;
   vtkSMProxy* PreGatherHelper;

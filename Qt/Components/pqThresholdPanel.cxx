@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqThresholdPanel.cxx,v $
+   Module:    pqThresholdPanel.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -32,60 +32,66 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqThresholdPanel.h"
 
-// Qt includes
+#include <QComboBox>
 #include "pqDoubleRangeWidget.h"
+#include "pqSMAdaptor.h"
+#include "vtkSMProperty.h"
+#include "vtkSMProxy.h"
+#include "ui_pqThresholdPanel.h"
+
+
+class pqThresholdPanel::pqUI : public Ui::ThresholdPanel { };
 
 pqThresholdPanel::pqThresholdPanel(pqProxy* pxy, QWidget* p) :
-  pqLoadedFormObjectPanel(":/pqWidgets/UI/pqThresholdPanel.ui", pxy, p)
+  pqNamedObjectPanel(pxy, p)
 {
-  this->Lower = this->findChild<pqDoubleRangeWidget*>("ThresholdBetween_0");
-  this->Upper = this->findChild<pqDoubleRangeWidget*>("ThresholdBetween_1");
-
-  QObject::connect(this->Lower, SIGNAL(valueChanged(double)),
-                   this, SLOT(lowerChanged(double)));
-  QObject::connect(this->Upper, SIGNAL(valueChanged(double)),
-                   this, SLOT(upperChanged(double)));
+  this->UI = new pqUI;
+  this->UI->setupUi(this);
 
   this->linkServerManagerProperties();
+
+  QObject::connect(this->UI->ThresholdBetween_0, SIGNAL(valueEdited(double)),
+                   this, SLOT(lowerChanged(double)));
+  QObject::connect(this->UI->ThresholdBetween_1, SIGNAL(valueEdited(double)),
+                   this, SLOT(upperChanged(double)));
+
+  QObject::connect(this->findChild<QComboBox*>("SelectInputScalars"),
+    SIGNAL(activated(int)), this, SLOT(variableChanged()),
+    Qt::QueuedConnection);
 }
 
 pqThresholdPanel::~pqThresholdPanel()
 {
-}
-
-void pqThresholdPanel::accept()
-{
-  // accept widgets controlled by the parent class
-  pqLoadedFormObjectPanel::accept();
-}
-
-void pqThresholdPanel::reset()
-{
-  // reset widgets controlled by the parent class
-  pqLoadedFormObjectPanel::reset();
-}
-
-void pqThresholdPanel::linkServerManagerProperties()
-{
-  // parent class hooks up some of our widgets in the ui
-  pqLoadedFormObjectPanel::linkServerManagerProperties();
+  delete this->UI;
 }
 
 void pqThresholdPanel::lowerChanged(double val)
 {
   // clamp the lower threshold if we need to
-  if(this->Upper->value() < val)
+  if(this->UI->ThresholdBetween_1->value() < val)
     {
-    this->Upper->setValue(val);
+    this->UI->ThresholdBetween_1->setValue(val);
     }
 }
 
 void pqThresholdPanel::upperChanged(double val)
 {
   // clamp the lower threshold if we need to
-  if(this->Lower->value() > val)
+  if(this->UI->ThresholdBetween_0->value() > val)
     {
-    this->Lower->setValue(val);
+    this->UI->ThresholdBetween_0->setValue(val);
+    }
+}
+
+void pqThresholdPanel::variableChanged()
+{
+  // when the user changes the variable, adjust the ranges on the ThresholdBetween
+  vtkSMProperty* prop = this->proxy()->GetProperty("ThresholdBetween");
+  QList<QVariant> range = pqSMAdaptor::getElementPropertyDomain(prop);
+  if(range.size() == 2 && range[0].isValid() && range[1].isValid())
+    {
+    this->UI->ThresholdBetween_0->setValue(range[0].toDouble());
+    this->UI->ThresholdBetween_1->setValue(range[1].toDouble());
     }
 }
 

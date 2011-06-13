@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataObjectCollection.h,v $
+  Module:    vtkDataObjectCollection.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,29 +28,37 @@ class VTK_FILTERING_EXPORT vtkDataObjectCollection : public vtkCollection
 {
 public:
   static vtkDataObjectCollection *New();
-  vtkTypeRevisionMacro(vtkDataObjectCollection,vtkCollection);
+  vtkTypeMacro(vtkDataObjectCollection,vtkCollection);
 
   // Description:
   // Add a data object to the list.
-  void AddItem(vtkDataObject *ds) {
-    this->vtkCollection::AddItem((vtkObject *)ds);};
+  void AddItem(vtkDataObject *ds)
+    {
+      this->vtkCollection::AddItem(ds);
+    }
   
   // Description:
   // Get the next data object in the list.
-  vtkDataObject *GetNextItem() { 
-    return static_cast<vtkDataObject *>(this->GetNextItemAsObject());};
+  vtkDataObject *GetNextItem()
+    {
+      return static_cast<vtkDataObject *>(this->GetNextItemAsObject());
+    }
 
   // Description:
   // Get the ith data object in the list.
-  vtkDataObject *GetItem(int i) { 
-    return static_cast<vtkDataObject *>(this->GetItemAsObject(i));};
+  vtkDataObject *GetItem(int i)
+    { 
+      return static_cast<vtkDataObject *>(this->GetItemAsObject(i));
+    }
   
   //BTX
   // Description: 
   // Reentrant safe way to get an object in a collection. Just pass the
   // same cookie back and forth. 
-  vtkDataObject *GetNextDataObject(vtkCollectionSimpleIterator &cookie) {
-    return static_cast<vtkDataObject *>(this->GetNextItemAsObject(cookie));};
+  vtkDataObject *GetNextDataObject(vtkCollectionSimpleIterator &cookie)
+    {
+      return static_cast<vtkDataObject *>(this->GetNextItemAsObject(cookie));
+    }
   //ETX
 
 protected:

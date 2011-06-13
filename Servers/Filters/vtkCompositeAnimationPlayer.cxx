@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkCompositeAnimationPlayer.cxx,v $
+  Module:    vtkCompositeAnimationPlayer.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,6 @@ public:
 };
 
 vtkStandardNewMacro(vtkCompositeAnimationPlayer);
-vtkCxxRevisionMacro(vtkCompositeAnimationPlayer, "$Revision: 1.1 $");
 //----------------------------------------------------------------------------
 vtkCompositeAnimationPlayer::vtkCompositeAnimationPlayer()
 {
@@ -82,11 +81,11 @@ void vtkCompositeAnimationPlayer::SetActive(int index)
 }
 
 //----------------------------------------------------------------------------
-void vtkCompositeAnimationPlayer::StartLoop(double starttime, double endtime)
+void vtkCompositeAnimationPlayer::StartLoop(double starttime, double endtime, double currenttime)
 {
   if (this->Internal->ActivePlayer)
     {
-    this->Internal->ActivePlayer->StartLoop(starttime, endtime);
+    this->Internal->ActivePlayer->StartLoop(starttime, endtime, currenttime);
     }
 }
 

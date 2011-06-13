@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDemandDrivenPipeline.cxx,v $
+  Module:    vtkDemandDrivenPipeline.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,11 +23,9 @@
 #include "vtkDataObjectTypes.h"
 #include "vtkDataSet.h"
 #include "vtkGarbageCollector.h"
-#include "vtkMultiBlockDataSet.h"
-#include "vtkMultiGroupDataSet.h"
-#include "vtkHierarchicalBoxDataSet.h"
-#include "vtkHierarchicalDataSet.h"
 #include "vtkInformation.h"
+#include "vtkInformationExecutivePortKey.h"
+#include "vtkInformationExecutivePortVectorKey.h"
 #include "vtkInformationIntegerKey.h"
 #include "vtkInformationKeyVectorKey.h"
 #include "vtkInformationRequestKey.h"
@@ -39,7 +37,6 @@
 
 #include <vtkstd/vector>
 
-vtkCxxRevisionMacro(vtkDemandDrivenPipeline, "$Revision: 1.53 $");
 vtkStandardNewMacro(vtkDemandDrivenPipeline);
 
 vtkInformationKeyMacro(vtkDemandDrivenPipeline, DATA_NOT_GENERATED, Integer);
@@ -48,6 +45,7 @@ vtkInformationKeyMacro(vtkDemandDrivenPipeline, REQUEST_DATA, Request);
 vtkInformationKeyMacro(vtkDemandDrivenPipeline, REQUEST_DATA_NOT_GENERATED, Request);
 vtkInformationKeyMacro(vtkDemandDrivenPipeline, REQUEST_DATA_OBJECT, Request);
 vtkInformationKeyMacro(vtkDemandDrivenPipeline, REQUEST_INFORMATION, Request);
+vtkInformationKeyMacro(vtkDemandDrivenPipeline, REQUEST_REGENERATE_INFORMATION, Integer);
 
 //----------------------------------------------------------------------------
 vtkDemandDrivenPipeline::vtkDemandDrivenPipeline()
@@ -135,7 +133,7 @@ vtkDemandDrivenPipeline::ComputePipelineMTime(vtkInformation* request,
         // call ComputePipelineMTime on the input
         vtkExecutive* e;
         int producerPort;
-        info->Get(vtkExecutive::PRODUCER(),e,producerPort);
+        vtkExecutive::PRODUCER()->Get(info,e,producerPort);
         if(e)
           {
           unsigned long pmtime;
@@ -173,7 +171,8 @@ int vtkDemandDrivenPipeline::ProcessRequest(vtkInformation* request,
   if(this->Algorithm && request->Has(REQUEST_DATA_OBJECT()))
     {
     // if we are up to date then short circuit
-    if (this->PipelineMTime < this->DataObjectTime.GetMTime())
+    if (this->PipelineMTime < this->DataObjectTime.GetMTime()
+      && ! request->Has(REQUEST_REGENERATE_INFORMATION()))      
       {
       return 1;
       }
@@ -185,7 +184,8 @@ int vtkDemandDrivenPipeline::ProcessRequest(vtkInformation* request,
     
     // Make sure our output data type is up-to-date.
     int result = 1;
-    if(this->PipelineMTime > this->DataObjectTime.GetMTime())
+    if(this->PipelineMTime > this->DataObjectTime.GetMTime()
+       || request->Has(REQUEST_REGENERATE_INFORMATION()))
       {
       // Request data type from the algorithm.
       result = this->ExecuteDataObject(request,inInfoVec,outInfoVec);
@@ -214,7 +214,8 @@ int vtkDemandDrivenPipeline::ProcessRequest(vtkInformation* request,
   if(this->Algorithm && request->Has(REQUEST_INFORMATION()))
     {
     // if we are up to date then short circuit
-    if (this->PipelineMTime < this->InformationTime.GetMTime())
+    if (this->PipelineMTime < this->InformationTime.GetMTime()
+        && ! request->Has(REQUEST_REGENERATE_INFORMATION()))      
       {
       return 1;
       }
@@ -226,7 +227,9 @@ int vtkDemandDrivenPipeline::ProcessRequest(vtkInformation* request,
 
     // Make sure our output information is up-to-date.
     int result = 1;
-    if(this->PipelineMTime > this->InformationTime.GetMTime())
+    if(this->PipelineMTime > this->InformationTime.GetMTime()
+      || request->Has(REQUEST_REGENERATE_INFORMATION()))
+
       {
       // Make sure input types are valid before algorithm does anything.
       if(!this->InputCountIsValid(inInfoVec) || 
@@ -552,10 +555,7 @@ void vtkDemandDrivenPipeline::ExecuteDataStart(vtkInformation* request,
         {
         vtkInformation* outInfo = outputs->GetInformationObject(i);
         vtkDataObject* output = outInfo->Get(vtkDataObject::DATA_OBJECT());
-        // We want to pass the field data unless it is a table.
-        // Since a table's data is stored in the field data, we want
-        // table algorithms to start with an empty field data.
-        if(output && !output->IsA("vtkTable"))
+        if(output)
           {
           output->GetFieldData()->PassData(input->GetFieldData());
           }
@@ -641,7 +641,8 @@ int vtkDemandDrivenPipeline::CheckDataObject(int port,
   if(const char* dt = portInfo->Get(vtkDataObject::DATA_TYPE_NAME()))
     {
     int incorrectdata = data && (!data->IsA(dt) ||
-      (!strcmp(data->GetClassName(),"vtkTemporalDataSet") && strcmp(dt,"vtkTemporalDataSet")) );
+      (!strcmp(data->GetClassName(),"vtkTemporalDataSet") &&
+       strcmp(dt,"vtkTemporalDataSet")) );
     // The output port specifies a data type.  Make sure the data
     // object exists and is of the right type.
     if(!data || incorrectdata)
@@ -787,7 +788,8 @@ int vtkDemandDrivenPipeline::InputTypeIsValid
   vtkDataObject* input = this->GetInputData(port, index, inInfoVec);
 
   // Enforce required type, if any.
-  if(const char* dt = info->Get(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE()))
+  if(info->Has(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE()) 
+     && info->Length(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE()) > 0)
     {
     // The input cannot be NULL unless the port is optional.
     if(!input && !info->Get(vtkAlgorithm::INPUT_IS_OPTIONAL()))
@@ -795,19 +797,33 @@ int vtkDemandDrivenPipeline::InputTypeIsValid
       vtkErrorMacro("Input for connection index " << index
                     << " on input port index " << port
                     << " for algorithm " << this->Algorithm->GetClassName()
-                    << "(" << this->Algorithm << ") is NULL, but a " << dt
+                    << "(" << this->Algorithm << ") is NULL, but a " 
+                    << info->Get(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), 0)
                     << " is required.");
       return 0;
       }
 
-    // The input must be of required type or NULL.
-    if(input && !input->IsA(dt))
+    // The input must be one of the required types or NULL.
+    bool foundMatch = false;
+    if(input)
+      {
+      int size = info->Length(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE());
+      for(int i = 0; i < size; ++i)
+        {
+        if(input->IsA(info->Get(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), i)))
+          {
+          foundMatch = true;
+          }
+        }
+      }
+    if(input && !foundMatch)
       {
       vtkErrorMacro("Input for connection index " << index
                     << " on input port index " << port
                     << " for algorithm " << this->Algorithm->GetClassName()
                     << "(" << this->Algorithm << ") is of type "
-                    << input->GetClassName() << ", but a " << dt
+                    << input->GetClassName() << ", but a " 
+                    << info->Get(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), 0)
                     << " is required.");
       return 0;
       }

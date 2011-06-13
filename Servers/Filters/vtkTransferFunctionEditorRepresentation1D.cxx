@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTransferFunctionEditorRepresentation1D.cxx,v $
+  Module:    vtkTransferFunctionEditorRepresentation1D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,21 +22,15 @@
 #include "vtkPolyDataMapper.h"
 #include "vtkUnsignedCharArray.h"
 
-vtkCxxRevisionMacro(vtkTransferFunctionEditorRepresentation1D, "$Revision: 1.12 $");
-
-vtkCxxSetObjectMacro(vtkTransferFunctionEditorRepresentation1D, Histogram,
-                     vtkIntArray);
 
 //----------------------------------------------------------------------------
 vtkTransferFunctionEditorRepresentation1D::vtkTransferFunctionEditorRepresentation1D()
 {
-  this->Histogram = NULL;
 }
 
 //----------------------------------------------------------------------------
 vtkTransferFunctionEditorRepresentation1D::~vtkTransferFunctionEditorRepresentation1D()
 {
-  this->SetHistogram(NULL);
 }
 
 //----------------------------------------------------------------------------
@@ -136,6 +130,7 @@ void vtkTransferFunctionEditorRepresentation1D::UpdateHistogramImage()
     }
 
   this->HistogramImage->Modified();
+  this->UpdateHistogramMTime();
 }
 
 //----------------------------------------------------------------------------

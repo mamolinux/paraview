@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqThreadedEventSource.h,v $
+   Module:    pqThreadedEventSource.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -68,7 +68,7 @@ public:
                      const QString& argument);
 
   /** tell this source to stop */
-  void stop();
+  virtual void stop();
 
   /** Wait for the GUI thread to acknowledge an event.
       A previously locked mutex must be passed in.
@@ -80,6 +80,9 @@ public:
   /** Give the testing thread an acknowledgement.
       For use by the GUI thread */
   void guiAcknowledge();
+
+  // helper method to sleep.
+  static void msleep(int msecs);
   
 private slots:
 
@@ -87,7 +90,7 @@ private slots:
 
 protected:
   // start the thread
-  void start();
+  virtual void start();
 
   // called by the testing thread to signify it is done
   // pass in zero for success, non-zero for failure

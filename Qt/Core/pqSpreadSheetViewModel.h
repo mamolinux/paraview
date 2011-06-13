@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSpreadSheetViewModel.h,v $
+   Module:    pqSpreadSheetViewModel.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -46,6 +46,7 @@ class vtkSMSpreadSheetRepresentationProxy;
 class QItemSelectionModel;
 class QItemSelection;
 class vtkSelection;
+class vtkSelectionNode;
 class pqDataRepresentation;
 
 class PQCORE_EXPORT pqSpreadSheetViewModel : public QAbstractTableModel
@@ -56,9 +57,31 @@ public:
   pqSpreadSheetViewModel();
   ~pqSpreadSheetViewModel();
 
-  /// Returns the selection model that shows the selection on the representation
-  /// being shown by this model.
-  QItemSelectionModel* selectionModel() const;
+  class vtkIndex
+    {
+  public:
+    vtkIdType Tuple[3];
+    vtkIndex()
+      {
+      this->Tuple[0] = 0;
+      this->Tuple[1] = 0;
+      this->Tuple[2] = 0;
+      }
+
+  vtkIndex(vtkIdType a, vtkIdType b, vtkIdType c)
+      {
+      this->Tuple[0] = a;
+      this->Tuple[1] = b;
+      this->Tuple[2] = c;
+      }
+
+    bool operator==(const vtkIndex& other) const
+      {
+      return (this->Tuple[0] == other.Tuple[0] && 
+        this->Tuple[1] == other.Tuple[1] && 
+        this->Tuple[2] == other.Tuple[2]);
+      }
+    };
 
   /// Returns the number of rows.
   int rowCount(const QModelIndex& parent=QModelIndex()) const;
@@ -74,32 +97,50 @@ public:
   /// specified orientation.
   QVariant headerData (int section, Qt::Orientation orientation, 
     int role=Qt::DisplayRole) const; 
-
  
-  /// Set/Get the data representation.
+  /// Set/Get the data representation. This internally calls
+  /// setRepresentationProxy().
   void setRepresentation(pqDataRepresentation*);
   pqDataRepresentation* getRepresentation() const;
 
   /// Set/Get the representation proxy which is currently displayed in this
   /// model.
+  void setRepresentationProxy(vtkSMSpreadSheetRepresentationProxy*);
   vtkSMSpreadSheetRepresentationProxy* getRepresentationProxy() const;
 
   /// resets the model.
   void forceUpdate();
 
+  /// resets the model if required.
+  void update();
+
   /// Set the best estimate for the visible block. The model will request data
   /// (if not available) only for the most recently selected active block.
   void setActiveBlock(QModelIndex top, QModelIndex bottom);
 
-  QModelIndex indexFor(int processId, vtkIdType index);
-
   /// Returns the field type for the data currently shown by this model.
   int getFieldType() const;
 
-  /// returns the (process id, index) pair for all qt indices.
-  QSet<QPair<vtkIdType, vtkIdType> > getVTKIndices(const QModelIndexList& indexes);
+  // Returns the vtk indices for the view indices. 
+  QSet<vtkIndex> getVTKIndices(const QModelIndexList& indexes);
+
+  /// Resets the composite dataset index on the representation to point to the
+  /// first non-empty block.
+  void resetCompositeDataSetIndex();
+  
+  /// Set/Get the decimal precision for float and double type data.
+  void setDecimalPrecision(int);
+  int getDecimalPrecision();
+
 signals:
   void requestDelayedUpdate() const;
+  
+  /// to inform the associated pqSpreadSheetView of the status of
+  /// checkbox "Show Only Selected Elements" in object inspector
+  void selectionOnly(int selOnly);
+  
+  /// Fired whenever the server side selection changes.
+  void selectionChanged(const QItemSelection& selection);
 
 private slots:
   /// called to fetch data for all pending blocks.
@@ -107,6 +148,8 @@ private slots:
 
   /// called to fetch selection for all pending blocks.
   void delayedSelectionUpdate();
+
+  void markDirty();
 
 protected:
   /// Converts a vtkSelection to a QItemSelection.
@@ -118,8 +161,6 @@ protected:
   /// selection. 
   void updateSelectionForBlock(vtkIdType blocknumber);
 
-  void setRepresentationProxy(vtkSMSpreadSheetRepresentationProxy*);
-
   /// Given an index into the model, check to see that its row number is
   /// less than the length of the data array associated with its column
   bool isDataValid(const QModelIndex &idx) const;
@@ -127,6 +168,8 @@ protected:
 private:
   pqSpreadSheetViewModel(const pqSpreadSheetViewModel&); // Not implemented.
   void operator=(const pqSpreadSheetViewModel&); // Not implemented.
+
+  QModelIndex indexFor(vtkSelectionNode* node, vtkIdType index);
 
   class pqInternal;
   pqInternal* Internal;

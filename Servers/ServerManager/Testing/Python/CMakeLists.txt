@@ -9,54 +9,79 @@
 SET (SMSTATE_FILES
   ${PYTHON_SMSTATE_FILES}
   )
+  
+# In CMake version 2.8 we can used a much nicer $<CONFIGURATION> arguments for specifying 
+# the configuration type of the build For now I have added this new functionality to these 
+# batch tests but it will only work on dashboards using 2.8. This check can be removed when
+# ParaView officially requires CMake 2.8."
+SET(GENERATOR_EXPRESSIONS_SUPPORTED)
+IF("${CMAKE_MAJOR_VERSION}.${CMAKE_MINOR_VERSION}" LESS 2.8)
+  SET(GENERATOR_EXPRESSIONS_SUPPORTED OFF)
+ELSE("${CMAKE_MAJOR_VERSION}.${CMAKE_MINOR_VERSION}" LESS 2.8)
+  SET(GENERATOR_EXPRESSIONS_SUPPORTED ON)
+ENDIF("${CMAKE_MAJOR_VERSION}.${CMAKE_MINOR_VERSION}" LESS 2.8)
 
-IF (PVServerManagerTestData)
+SET(PVPYTHON_COMMAND ${EXECUTABLE_OUTPUT_PATH}/pvpython)
+SET(PVBATCH_COMMAND ${EXECUTABLE_OUTPUT_PATH}/pvbatch)
+
+# We don't want the <CONFIGURATION> as part of the path on non windows systems.
+IF(WIN32 AND GENERATOR_EXPRESSIONS_SUPPORTED)
+  SET(PVPYTHON_COMMAND ${EXECUTABLE_OUTPUT_PATH}/\$<CONFIGURATION>/pvpython)
+  SET(PVBATCH_COMMAND ${EXECUTABLE_OUTPUT_PATH}/\$<CONFIGURATION>/pvbatch)
+ENDIF(WIN32 AND GENERATOR_EXPRESSIONS_SUPPORTED)
+
+
+IF (PVServerManagerTestData AND GENERATOR_EXPRESSIONS_SUPPORTED)
   FOREACH (tfile ${SMSTATE_FILES})
-    ADD_TEST("${tfile}-ServerManagerPython"
-      ${EXECUTABLE_OUTPUT_PATH}/pvpython
-      ${CMAKE_CURRENT_SOURCE_DIR}/SMPythonTesting.py
-      -D ${PVServerManagerTestData}
-      -T ${ParaView_BINARY_DIR}/Testing/Temporary
-      -V ${PVServerManagerTestData}/Baseline/${tfile}.png
-      --state ${SMSTATE_FILE_DIR}/${tfile}.pvsm)
+    ADD_TEST(NAME "${tfile}-ServerManagerPython"
+      COMMAND ${PVPYTHON_COMMAND}
+        ${CMAKE_CURRENT_SOURCE_DIR}/SMPythonTesting.py
+        -D ${PVServerManagerTestData}
+        -T ${ParaView_BINARY_DIR}/Testing/Temporary
+        -V ${PVServerManagerTestData}/Baseline/${tfile}.png
+        --state ${SMSTATE_FILE_DIR}/${tfile}.pvsm)
   ENDFOREACH (tfile)
 
   # This is a test that saves a temporary SM state and uses that saved
   # state for regression testing.
-  ADD_TEST("LoadSave-ServerManagerPython"
-      ${EXECUTABLE_OUTPUT_PATH}/pvpython
-      ${CMAKE_CURRENT_SOURCE_DIR}/SMPythonTesting.py
-      -D ${PVServerManagerTestData}
-      -T ${ParaView_BINARY_DIR}/Testing/Temporary
-      -V ${PVServerManagerTestData}/Baseline/Arrow.png
-      --state ${SMSTATE_FILE_DIR}/Arrow.pvsm
-      --use_saved_state)
-ENDIF (PVServerManagerTestData)
-  
+  ADD_TEST(NAME "LoadSave-ServerManagerPython"
+      COMMAND ${PVPYTHON_COMMAND}
+        ${CMAKE_CURRENT_SOURCE_DIR}/SMPythonTesting.py
+        -D ${PVServerManagerTestData}
+        -T ${ParaView_BINARY_DIR}/Testing/Temporary
+        -V ${PVServerManagerTestData}/Baseline/Arrow.png
+        --state ${SMSTATE_FILE_DIR}/Arrow.pvsm
+        --use_saved_state)
+ENDIF (PVServerManagerTestData AND GENERATOR_EXPRESSIONS_SUPPORTED)
+
 ###############################################################################
 # For python scripts for testing.
 #
 
 # Add python script names here.
 SET (PY_TESTS
-  SMAnimation
   ProxyPropertyLinks
+  PythonPVSimpleCone
+  PythonPVSimpleExII
+  PythonPVSimpleSphere
+  PythonSMTraceTest1
+  PythonSMTraceTest2
 #  SMUndoRedo
 #  SMCompoundProxyUndoRedo
   )
 
 
-IF (PVServerManagerTestData)
+IF (PVServerManagerTestData AND GENERATOR_EXPRESSIONS_SUPPORTED)
   FOREACH (tfile ${PY_TESTS})
-    ADD_TEST("${tfile}-ServerManagerPython"
-      ${EXECUTABLE_OUTPUT_PATH}/pvpython
-      ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
-      -D ${PVServerManagerTestData}
-      -T ${ParaView_BINARY_DIR}/Testing/Temporary
-      -V ${PVServerManagerTestData}/Baseline/${tfile}.png
-      -S ${SMSTATE_FILE_DIR})
+    ADD_TEST(NAME "${tfile}-ServerManagerPython"
+      COMMAND ${PVPYTHON_COMMAND}
+        ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
+        -D ${PVServerManagerTestData}
+        -T ${ParaView_BINARY_DIR}/Testing/Temporary
+        -V ${PVServerManagerTestData}/Baseline/${tfile}.png
+        -S ${SMSTATE_FILE_DIR})
   ENDFOREACH(tfile)
-ENDIF (PVServerManagerTestData)
+ENDIF (PVServerManagerTestData AND GENERATOR_EXPRESSIONS_SUPPORTED)
 
 
 SET(PY_TESTS_NO_BASELINE
@@ -67,43 +92,67 @@ SET(PY_TESTS_NO_BASELINE
   ProxyManager
   SMPropertyAdaptor
   VRMLSource
+  PythonFilters
 )
 
-IF (PVServerManagerTestData)
+IF (PVServerManagerTestData AND GENERATOR_EXPRESSIONS_SUPPORTED)
   FOREACH (tfile ${PY_TESTS_NO_BASELINE})
-    ADD_TEST("${tfile}-ServerManagerPython"
-      ${EXECUTABLE_OUTPUT_PATH}/pvpython
-      ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
-      -D ${PVServerManagerTestData}
-      -T ${ParaView_BINARY_DIR}/Testing/Temporary
-      -S ${SMSTATE_FILE_DIR})
+    ADD_TEST(NAME "${tfile}-ServerManagerPython"
+      COMMAND ${PVPYTHON_COMMAND}
+        ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
+        -D ${PVServerManagerTestData}
+        -T ${ParaView_BINARY_DIR}/Testing/Temporary
+        -S ${SMSTATE_FILE_DIR})
   ENDFOREACH(tfile)
-ENDIF (PVServerManagerTestData)
+ENDIF (PVServerManagerTestData AND GENERATOR_EXPRESSIONS_SUPPORTED)
 ###############################################################################
 # Add tests for pvbatch.
 
 SET (PVBATCH_TESTS
   Simple
+  ParallelSerialWriter
 )
 
-FOREACH (tfile ${PVBATCH_TESTS})
-  IF (VTK_MPIRUN_EXE AND VTK_MPI_MAX_NUMPROCS GREATER 1)
-    ADD_TEST(${tfile}-Batch
-      ${VTK_MPIRUN_EXE} ${VTK_MPI_NUMPROC_FLAG} 2 ${VTK_MPI_PREFLAGS}
-      ${EXECUTABLE_OUTPUT_PATH}/pvbatch
-      ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
-      -D ${PVServerManagerTestData}
-      -T ${ParaView_BINARY_DIR}/Testing/Temporary
-      -V ${PVServerManagerTestData}/Baseline/${tfile}.png
-      -S ${SMSTATE_FILE_DIR})
-  ELSE (VTK_MPIRUN_EXE AND VTK_MPI_MAX_NUMPROCS GREATER 1)
-    ADD_TEST(${tfile}-Batch
-      ${EXECUTABLE_OUTPUT_PATH}/pvbatch
-      ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
-      -D ${PVServerManagerTestData}
-      -T ${ParaView_BINARY_DIR}/Testing/Temporary
-      -V ${PVServerManagerTestData}/Baseline/${tfile}.png
-      -S ${SMSTATE_FILE_DIR})
-  ENDIF (VTK_MPIRUN_EXE AND VTK_MPI_MAX_NUMPROCS GREATER 1)
-ENDFOREACH (tfile)
+IF (PVServerManagerTestData AND GENERATOR_EXPRESSIONS_SUPPORTED)
+  FOREACH (tfile ${PVBATCH_TESTS})
+    IF (VTK_MPIRUN_EXE AND VTK_MPI_MAX_NUMPROCS GREATER 1)
+
+      ADD_TEST(NAME ${tfile}-Batch
+        COMMAND ${VTK_MPIRUN_EXE} ${VTK_MPI_PRENUMPROC_FLAGS} ${VTK_MPI_NUMPROC_FLAG} 2 ${VTK_MPI_PREFLAGS}
+          ${PVBATCH_COMMAND}
+          ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
+          -D ${PVServerManagerTestData}
+          -T ${ParaView_BINARY_DIR}/Testing/Temporary
+          -V ${PVServerManagerTestData}/Baseline/${tfile}.png
+          -S ${SMSTATE_FILE_DIR})
+
+      ADD_TEST(NAME ${tfile}-SymmetricBatch
+        COMMAND ${VTK_MPIRUN_EXE} ${VTK_MPI_PRENUMPROC_FLAGS} ${VTK_MPI_NUMPROC_FLAG} 2 ${VTK_MPI_PREFLAGS}
+          ${PVBATCH_COMMAND}
+          --symmetric
+          ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
+          -D ${PVServerManagerTestData}
+          -T ${ParaView_BINARY_DIR}/Testing/Temporary
+          -V ${PVServerManagerTestData}/Baseline/${tfile}.png
+          -S ${SMSTATE_FILE_DIR})
+    ELSE (VTK_MPIRUN_EXE AND VTK_MPI_MAX_NUMPROCS GREATER 1)
+      ADD_TEST(NAME ${tfile}-Batch
+        COMMAND ${PVBATCH_COMMAND}
+          ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
+          -D ${PVServerManagerTestData}
+          -T ${ParaView_BINARY_DIR}/Testing/Temporary
+          -V ${PVServerManagerTestData}/Baseline/${tfile}.png
+          -S ${SMSTATE_FILE_DIR})
+
+      ADD_TEST(NAME ${tfile}-SymmetricBatch
+        COMMAND ${PVBATCH_COMMAND}
+          --symmetric
+          ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
+          -D ${PVServerManagerTestData}
+          -T ${ParaView_BINARY_DIR}/Testing/Temporary
+          -V ${PVServerManagerTestData}/Baseline/${tfile}.png
+          -S ${SMSTATE_FILE_DIR})
+    ENDIF (VTK_MPIRUN_EXE AND VTK_MPI_MAX_NUMPROCS GREATER 1)
+  ENDFOREACH (tfile)
+ENDIF (PVServerManagerTestData AND GENERATOR_EXPRESSIONS_SUPPORTED)
 

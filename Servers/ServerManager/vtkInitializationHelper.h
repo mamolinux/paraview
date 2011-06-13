@@ -2,7 +2,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkInitializationHelper.h,v $
+  Module:    vtkInitializationHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -24,15 +24,16 @@
 
 #include "vtkObject.h"
 
-class vtkDummyProcessModuleHelper;
+class vtkProcessModuleGUIHelper;
 class vtkPVMain;
 class vtkPVOptions;
 class vtkSMApplication;
+class vtkProcessModule;
 
 class VTK_EXPORT vtkInitializationHelper : public vtkObject
 {
-public: 
-  vtkTypeRevisionMacro(vtkInitializationHelper,vtkObject);
+public:
+  vtkTypeMacro(vtkInitializationHelper,vtkObject);
 
   // Description:
   // Initializes the server manager. Do not use the server manager
@@ -40,10 +41,20 @@ public:
   static void Initialize(const char* executable);
 
   // Description:
+  // Alternative API to initialize the server manager. This takes in  the
+  // command line arguments and the vtkPVOptions instance to use to process the
+  // command line options.
+  static void Initialize(int argc, char**argv, vtkPVOptions* options);
+
+  // Description:
   // Finalizes the server manager. Do not use the server manager
   // after calling this.
   static void Finalize();
 
+  // Description:
+  // To be used by executables. Call this method to initialize the client-server
+  // interpretor.
+  static void InitializeInterpretor(vtkProcessModule*);
 protected:
   vtkInitializationHelper() {};
   virtual ~vtkInitializationHelper() {};
@@ -51,7 +62,7 @@ protected:
   static vtkPVMain* PVMain;
   static vtkSMApplication* Application;
   static vtkPVOptions* Options;
-  static vtkDummyProcessModuleHelper* Helper;
+  static vtkProcessModuleGUIHelper* Helper;
 
 private:
 

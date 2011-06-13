@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkWidgetSet.h,v $
+  Module:    vtkWidgetSet.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -114,7 +114,7 @@ public:
 
   // Description:
   // Standard methods for a VTK class.
-  vtkTypeRevisionMacro(vtkWidgetSet,vtkObject);
+  vtkTypeMacro(vtkWidgetSet,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -157,7 +157,7 @@ public:
     for (WidgetIteratorType it  = this->Widget.begin(); 
                             it != this->Widget.end()  ; ++it)
       {
-      TWidget *w = (TWidget *)(*it);
+      TWidget *w = static_cast<TWidget *>(*it);
       if (caller == w)
         {
         ((*w).*(action))(caller); 
@@ -169,7 +169,7 @@ public:
     for (WidgetIteratorType it  = this->Widget.begin(); 
                             it != this->Widget.end()  ; ++it)
       {
-      TWidget *w = (TWidget *)(*it);
+      TWidget *w = static_cast<TWidget *>(*it);
       if (caller != w) ((*w).*(action))(caller);
       }
     }

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkKdTreeSelector.cxx,v $
+  Module:    vtkKdTreeSelector.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -19,6 +19,7 @@
 
 #include "vtkKdTreeSelector.h"
 
+#include "vtkGraph.h"
 #include "vtkIdTypeArray.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
@@ -27,8 +28,9 @@
 #include "vtkPointData.h"
 #include "vtkPointSet.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
+#include "vtkSmartPointer.h"
 
-vtkCxxRevisionMacro(vtkKdTreeSelector, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkKdTreeSelector);
 
 vtkKdTreeSelector::vtkKdTreeSelector()
@@ -120,6 +122,7 @@ int vtkKdTreeSelector::RequestData(
   vtkInformationVector* outputVector)
 {
   vtkAbstractArray* field = NULL;
+  vtkGraph* graph = NULL;
 
   if (this->BuildKdTreeFromInput)
     {
@@ -129,16 +132,32 @@ int vtkKdTreeSelector::RequestData(
       vtkErrorMacro("No input, but building kd-tree from input");
       return 0;
       }
-    vtkPointSet* input = vtkPointSet::SafeDownCast(
-      inInfo->Get(vtkDataObject::DATA_OBJECT()));
+    vtkDataObject *input = inInfo->Get(vtkDataObject::DATA_OBJECT());
     if (input == NULL)
       {
       vtkErrorMacro("Input is NULL");
       return 0;
       }
+    graph = vtkGraph::SafeDownCast(input);
+    vtkPointSet *pointSet = vtkPointSet::SafeDownCast(input);
+    if (!graph && !pointSet)
+      {
+      vtkErrorMacro("Input must be a graph or point set");
+      return 0;
+      }
+
+    vtkPoints *points = 0;
+    if (graph)
+      {
+      points = graph->GetPoints();
+      }
+    else
+      {
+      points = pointSet->GetPoints();
+      }
 
     // If no points, there is nothing to do
-    if (input->GetPoints() == NULL || input->GetNumberOfPoints() == 0)
+    if (points == NULL || points->GetNumberOfPoints() == 0)
       {
       return 1;
       }
@@ -151,14 +170,21 @@ int vtkKdTreeSelector::RequestData(
         this->KdTree = vtkKdTree::New();
         }
       this->KdTree->Initialize();
-      this->KdTree->BuildLocatorFromPoints(input->GetPoints());
+      this->KdTree->BuildLocatorFromPoints(points);
       }
     
     // Look for selection field
     if (this->SelectionAttribute == vtkDataSetAttributes::GLOBALIDS ||
         this->SelectionAttribute == vtkDataSetAttributes::PEDIGREEIDS)
       {
-      field = input->GetPointData()->GetAbstractAttribute(this->SelectionAttribute);
+      if (graph)
+        {
+        field = graph->GetVertexData()->GetAbstractAttribute(this->SelectionAttribute);
+        }
+      else
+        {
+        field = pointSet->GetPointData()->GetAbstractAttribute(this->SelectionAttribute);
+        }
       if (field == NULL)
         {
         vtkErrorMacro("Could not find attribute " << this->SelectionAttribute);
@@ -167,7 +193,14 @@ int vtkKdTreeSelector::RequestData(
       }
     if (this->SelectionFieldName)
       {
-      field = input->GetPointData()->GetAbstractArray(this->SelectionFieldName);
+      if (graph)
+        {
+        field = graph->GetVertexData()->GetAbstractArray(this->SelectionFieldName);
+        }
+      else
+        {
+        field = pointSet->GetPointData()->GetAbstractArray(this->SelectionFieldName);
+        }
       if (field == NULL)
         {
         vtkErrorMacro("SelectionFieldName field not found");
@@ -205,11 +238,21 @@ int vtkKdTreeSelector::RequestData(
 
   // Fill the selection with the found ids
   vtkSelection* output = vtkSelection::GetData(outputVector);
-  output->GetProperties()->Set(output->FIELD_TYPE(), vtkSelection::POINT);
+  vtkSmartPointer<vtkSelectionNode> node =
+    vtkSmartPointer<vtkSelectionNode>::New();
+  output->AddNode(node);
+  if (graph)
+    {
+    node->SetFieldType(vtkSelectionNode::VERTEX);
+    }
+  else
+    {
+    node->SetFieldType(vtkSelectionNode::POINT);
+    }
   if (field)
     {
     vtkAbstractArray* arr = vtkAbstractArray::CreateArray(field->GetDataType());
-    arr->SetName(this->SelectionFieldName);
+    arr->SetName(field->GetName());
     for (vtkIdType i = 0; i < ids->GetNumberOfTuples(); i++)
       {
       arr->InsertNextTuple(ids->GetValue(i), field);
@@ -219,24 +262,24 @@ int vtkKdTreeSelector::RequestData(
       {
       if (this->SelectionAttribute == vtkDataSetAttributes::GLOBALIDS)
         {
-        output->GetProperties()->Set(output->CONTENT_TYPE(), vtkSelection::GLOBALIDS);
+        node->SetContentType(vtkSelectionNode::GLOBALIDS);
         }
       else if (this->SelectionAttribute == vtkDataSetAttributes::PEDIGREEIDS)
         {
-        output->GetProperties()->Set(output->CONTENT_TYPE(), vtkSelection::PEDIGREEIDS);
+        node->SetContentType(vtkSelectionNode::PEDIGREEIDS);
         }
       }
     else
       {
-      output->GetProperties()->Set(output->CONTENT_TYPE(), vtkSelection::VALUES);
+      node->SetContentType(vtkSelectionNode::VALUES);
       }
-    output->SetSelectionList(arr);
+    node->SetSelectionList(arr);
     arr->Delete();
     }
   else
     {
-    output->GetProperties()->Set(output->CONTENT_TYPE(), vtkSelection::INDICES);
-    output->SetSelectionList(ids);
+    node->SetContentType(vtkSelectionNode::INDICES);
+    node->SetSelectionList(ids);
     }
 
   // Clean up
@@ -249,7 +292,10 @@ int vtkKdTreeSelector::FillInputPortInformation(
   int vtkNotUsed(port), 
   vtkInformation* info)
 {
-  info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkPointSet");
+  // Input (if specified) may be a point set or graph.
+  info->Remove(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE());
+  info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkPointSet");
+  info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkGraph");
   info->Set(vtkAlgorithm::INPUT_IS_OPTIONAL(), 1);
   return 1;
 }

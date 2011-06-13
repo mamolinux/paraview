@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVGlyphFilter.h,v $
+  Module:    vtkPVGlyphFilter.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class vtkMaskPoints;
 class VTK_EXPORT vtkPVGlyphFilter : public vtkGlyph3D
 {
 public:
-  vtkTypeRevisionMacro(vtkPVGlyphFilter,vtkGlyph3D);
+  vtkTypeMacro(vtkPVGlyphFilter,vtkGlyph3D);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description
@@ -44,7 +44,7 @@ public:
   
   // Description:
   // Set/get whether to mask points
-  vtkSetMacro(UseMaskPoints, int);
+  void SetUseMaskPoints(int useMaskPoints);
   vtkGetMacro(UseMaskPoints, int);
 
   // Description:
@@ -88,11 +88,13 @@ protected:
   int UseMaskPoints;
   int InputIsUniformGrid;
   
+  vtkIdType BlockGlyphAllPoints;
   vtkIdType BlockMaxNumPts;
   vtkIdType BlockOnRatio;
+  vtkIdType BlockSampleStride;
   vtkIdType BlockPointCounter;
   vtkIdType BlockNextPoint;
-  vtkIdType BlockNumPts;
+  vtkIdType BlockNumGlyphedPts;
 
   int RandomMode;
 

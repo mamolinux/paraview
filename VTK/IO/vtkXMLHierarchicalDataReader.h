@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkXMLHierarchicalDataReader.h,v $
+  Module:    vtkXMLHierarchicalDataReader.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -34,7 +34,7 @@ class VTK_IO_EXPORT vtkXMLHierarchicalDataReader : public vtkXMLMultiGroupDataRe
 {
 public:
   static vtkXMLHierarchicalDataReader* New();
-  vtkTypeRevisionMacro(vtkXMLHierarchicalDataReader,vtkXMLMultiGroupDataReader);
+  vtkTypeMacro(vtkXMLHierarchicalDataReader,vtkXMLMultiGroupDataReader);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 protected:
@@ -42,7 +42,10 @@ protected:
   ~vtkXMLHierarchicalDataReader();  
 
   // Get the name of the data set being read.
-  virtual const char* GetDataSetName();
+  virtual const char* GetDataSetName()
+    {
+    return "vtkHierarchicalDataSet";
+    }
 
 private:
   vtkXMLHierarchicalDataReader(const vtkXMLHierarchicalDataReader&);  // Not implemented.

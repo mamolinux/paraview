@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVLODVolume.cxx,v $
+  Module:    vtkPVLODVolume.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -34,7 +34,6 @@
 
 //-----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVLODVolume);
-vtkCxxRevisionMacro(vtkPVLODVolume, "$Revision: 1.13 $");
 
 //----------------------------------------------------------------------------
 vtkPVLODVolume::vtkPVLODVolume()

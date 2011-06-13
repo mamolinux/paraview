@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMDomain.h,v $
+  Module:    vtkSMDomain.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,7 @@
 #include "vtkClientServerID.h" // needed for saving animation in batch script
 
 class vtkSMProperty;
-class vtkSMStateLoaderBase;
+class vtkSMProxyLocator;
 class vtkPVXMLElement;
 //BTX
 struct vtkSMDomainInternals;
@@ -39,7 +39,7 @@ struct vtkSMDomainInternals;
 class VTK_EXPORT vtkSMDomain : public vtkSMObject
 {
 public:
-  vtkTypeRevisionMacro(vtkSMDomain, vtkSMObject);
+  vtkTypeMacro(vtkSMDomain, vtkSMObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -94,7 +94,7 @@ protected:
 
   // Load the state of the domain from the XML.
   virtual int LoadState(vtkPVXMLElement* vtkNotUsed(domainElement), 
-    vtkSMStateLoaderBase* vtkNotUsed(loader)) { return 1;  }
+    vtkSMProxyLocator* vtkNotUsed(loader)) { return 1;  }
 
 //BTX
   friend class vtkSMProperty;

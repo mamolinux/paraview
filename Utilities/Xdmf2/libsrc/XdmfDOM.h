@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfDOM.h,v 1.14 2007/05/04 15:27:35 clarke Exp $  */
-/*  Date : $Date: 2007/05/04 15:27:35 $ */
-/*  Version : $Revision: 1.14 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -124,6 +124,13 @@ public :
 
 //! Generate a Standard XDMF Header
   XdmfInt32 GenerateHead( void );
+
+//! Check status of Xdmf.dtd inclusion in the XML header
+        XdmfGetValueMacro( DTD, XdmfInt32 );
+
+//! Set the status of the Xdmf.dtd inclusion in the XML header
+        XdmfSetValueMacro( DTD, XdmfInt32 );
+
 //! Output a String to the XML document
   XdmfInt32 Puts( XdmfConstString String );
 //! Generate a Standard XDMF Tail
@@ -163,7 +170,7 @@ public :
   //! Create a node from an XML string and insert it in the DOM
   XdmfXmlNode InsertFromString(XdmfXmlNode parent, XdmfConstString xml );
   //! Create a new document
-  XdmfXmlNode Create(XdmfConstString Version="2.0");
+  XdmfXmlNode Create(XdmfConstString RootElementName="Xdmf", XdmfConstString Version="2.0");
   //! Create a new node under an existing one
   XdmfXmlNode InsertNew(XdmfXmlNode Parent, XdmfConstString Type);
   //! Delete a node
@@ -181,6 +188,13 @@ the "Information" Elements not to be counted against Index.
       XdmfInt32 Index= 0,
       XdmfXmlNode Node = NULL,
       XdmfInt32 IgnoreInfo=1);
+/*!
+Find the next sibling for the node that is of a certain type. IgnoreInfo allows
+the "Information" elements to be skipped.
+*/
+  XdmfXmlNode FindNextElement(XdmfConstString TagName,
+    XdmfXmlNode Node,
+    XdmfInt32 IgnoreInfo=1);
 /*! Find DataItem, DataStructure, or DataTransform
     This is needed for backward compatibility but will
     be removed in the future and XML will be forced
@@ -247,6 +261,11 @@ istream         *Input;
 XdmfXmlDoc      Doc;
 XdmfXmlNode     Tree;
 XdmfInt32       ParserOptions;
+XdmfInt32       DTD;
+
+    void FreePrivateData(XdmfXmlNode node);
+    void FreeDoc(XdmfXmlDoc doc);
+
 };
 
 extern XDMF_EXPORT XdmfDOM *HandleToXdmfDOM( XdmfConstString Source );

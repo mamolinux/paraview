@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPixel.cxx,v $
+  Module:    vtkPixel.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,12 +21,11 @@
 #include "vtkMath.h"
 #include "vtkCellArray.h"
 #include "vtkLine.h"
-#include "vtkPointLocator.h"
+#include "vtkIncrementalPointLocator.h"
 #include "vtkPointData.h"
 #include "vtkCellData.h"
 #include "vtkPoints.h"
 
-vtkCxxRevisionMacro(vtkPixel, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkPixel);
 
 //----------------------------------------------------------------------------
@@ -133,7 +132,8 @@ int vtkPixel::EvaluatePosition(double x[3], double* closestPoint,
           pc[i] = pcoords[i];
           }
         }
-      this->EvaluateLocation(subId, pc, closestPoint, (double *)w);
+      this->EvaluateLocation(subId, pc, closestPoint,
+                             static_cast<double *>(w));
       dist2 = vtkMath::Distance2BetweenPoints(closestPoint,x);
       }
     return 0;
@@ -216,7 +216,7 @@ int vtkPixel::CellBoundary(int vtkNotUsed(subId), double pcoords[3], vtkIdList *
 static int edges[4][2] = { {0,1}, {1,3}, {2,3}, {0,2} };
 
 void vtkPixel::Contour(double value, vtkDataArray *cellScalars,
-                       vtkPointLocator *locator, 
+                       vtkIncrementalPointLocator *locator,
                        vtkCellArray *vtkNotUsed(verts),
                        vtkCellArray *lines, 
                        vtkCellArray *vtkNotUsed(polys), 
@@ -544,7 +544,7 @@ static PIXEL_CASES pixelCasesComplement[] = {
 // Clip this pixel using scalar value provided. Like contouring, except
 // that it cuts the pixel to produce quads and/or triangles.
 void vtkPixel::Clip(double value, vtkDataArray *cellScalars,
-                   vtkPointLocator *locator, vtkCellArray *polys,
+                   vtkIncrementalPointLocator *locator, vtkCellArray *polys,
                    vtkPointData *inPd, vtkPointData *outPd,
                    vtkCellData *inCd, vtkIdType cellId, vtkCellData *outCd,
                    int insideOut)

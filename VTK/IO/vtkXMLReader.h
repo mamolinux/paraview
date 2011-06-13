@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLReader.h,v $
+  Module:    vtkXMLReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,11 +31,12 @@ class vtkDataSetAttributes;
 class vtkXMLDataElement;
 class vtkXMLDataParser;
 class vtkInformationVector;
+class vtkInformation;
 
 class VTK_IO_EXPORT vtkXMLReader : public vtkAlgorithm
 {
 public:
-  vtkTypeRevisionMacro(vtkXMLReader,vtkAlgorithm);
+  vtkTypeMacro(vtkXMLReader,vtkAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -134,14 +135,24 @@ protected:
   // Create a vtkAbstractArray from its cooresponding XML representation.
   // Does not allocate.
   vtkAbstractArray* CreateArray(vtkXMLDataElement* da);
-  
+
+  // Create a vtkInformationKey from its coresponding XML representation.
+  // Stores it in the instance of vtkInformationProvided. Does not allocate.
+  int CreateInformationKey(vtkXMLDataElement *eInfoKey, vtkInformation *info);
+
   // Internal utility methods.
-  int OpenVTKFile();
-  void CloseVTKFile();
+  virtual int OpenVTKFile();
+  virtual void CloseVTKFile();
   virtual void CreateXMLParser();
   virtual void DestroyXMLParser();
   void SetupCompressor(const char* type);
   int CanReadFileVersionString(const char* version);
+
+  // Returns the major version for the file being read. -1 when invalid.
+  vtkGetMacro(FileMajorVersion, int);
+
+  // Returns the minor version for the file being read. -1 when invalid.
+  vtkGetMacro(FileMinorVersion, int);
   
   // Utility methods for subclasses.
   int IntersectExtents(int* extent1, int* extent2, int* result);
@@ -201,11 +212,6 @@ protected:
   // Whether there was an error reading the file in RequestData.
   int DataError;
   
-  // The index of the output on which ExecuteData is currently
-  // running.
-  int CurrentOutput;
-  
-  // The current range over which progress is moving.  This allows for
   // incrementally fine-tuned progress updates.
   virtual void GetProgressRange(float* range);
   virtual void SetProgressRange(float* range, int curStep, int numSteps);
@@ -260,10 +266,19 @@ protected:
   // Helper function usefull to know if a timestep is found in an array of timestep
   static int IsTimeStepInArray(int timestep, int* timesteps, int length);
 
+  vtkDataObject* GetCurrentOutput();
+  vtkInformation* GetCurrentOutputInformation();
+  
 private:
   // The stream used to read the input if it is in a file.
   ifstream* FileStream;  
   int TimeStepWasReadOnce;
+
+  int FileMajorVersion;
+  int FileMinorVersion;
+  
+  vtkDataObject* CurrentOutput;
+  vtkInformation* CurrentOutputInformation;
   
 private:
   vtkXMLReader(const vtkXMLReader&);  // Not implemented.

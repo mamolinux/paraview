@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTexture.cxx,v $
+  Module:    vtkTexture.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -14,15 +14,16 @@
 =========================================================================*/
 #include "vtkTexture.h"
 
+#include "vtkDataSetAttributes.h"
 #include "vtkExecutive.h"
 #include "vtkGraphicsFactory.h"
 #include "vtkImageData.h"
 #include "vtkLookupTable.h"
-#include "vtkRenderWindow.h"
 #include "vtkRenderer.h"
+#include "vtkRenderWindow.h"
+#include "vtkTransform.h"
 
-vtkCxxRevisionMacro(vtkTexture, "$Revision: 1.53 $");
-
+vtkCxxSetObjectMacro(vtkTexture, LookupTable, vtkScalarsToColors);
 //----------------------------------------------------------------------------
 // Needed when we don't use the vtkStandardNewMacro.
 vtkInstantiatorNewMacro(vtkTexture);
@@ -33,17 +34,30 @@ vtkTexture::vtkTexture()
 {
   this->Repeat = 1;
   this->Interpolate = 0;
+  this->EdgeClamp = 0;
   this->Quality = VTK_TEXTURE_QUALITY_DEFAULT;
+  this->PremultipliedAlpha = false;
 
   this->LookupTable = NULL;
   this->MappedScalars = NULL;
   this->MapColorScalarsThroughLookupTable = 0;
+  this->Transform = NULL;
 
   this->SelfAdjustingTableRange = 0;
 
   this->SetNumberOfOutputPorts(0);
+
+  this->BlendingMode = VTK_TEXTURE_BLENDING_MODE_NONE;
+
+  this->RestrictPowerOf2ImageSmaller = 0;
+
+  // By default select active point scalars.
+  this->SetInputArrayToProcess(0,0,0,
+    vtkDataObject::FIELD_ASSOCIATION_POINTS_THEN_CELLS,
+    vtkDataSetAttributes::SCALARS);
 }
 
+//----------------------------------------------------------------------------
 vtkTexture::~vtkTexture()
 {
   if (this->MappedScalars)
@@ -55,16 +69,23 @@ vtkTexture::~vtkTexture()
     {
     this->LookupTable->UnRegister(this);
     }
+
+  if(this->Transform != NULL)
+    {
+    this->Transform->UnRegister(this);
+    }
 }
 
+//----------------------------------------------------------------------------
 // return the correct type of Texture 
 vtkTexture *vtkTexture::New()
 {  
   // First try to create the object from the vtkObjectFactory
   vtkObject* ret = vtkGraphicsFactory::CreateInstance("vtkTexture");
-  return (vtkTexture*)ret;
+  return static_cast<vtkTexture *>(ret);
 }
 
+//----------------------------------------------------------------------------
 vtkImageData *vtkTexture::GetInput()
 {
   if (this->GetNumberOfInputConnections(0) < 1)
@@ -74,23 +95,36 @@ vtkImageData *vtkTexture::GetInput()
   return vtkImageData::SafeDownCast(this->GetExecutive()->GetInputData(0, 0)); 
 }
 
-void vtkTexture::SetLookupTable(vtkLookupTable *lut)
+//----------------------------------------------------------------------------
+void vtkTexture::SetTransform(vtkTransform *transform)
 {
-  if ( this->LookupTable != lut ) 
+  if (transform == this->Transform)
     {
-    if ( this->LookupTable != NULL ) {this->LookupTable->UnRegister(this);}
-    this->LookupTable = lut;
-    if ( this->LookupTable != NULL ) {this->LookupTable->Register(this);}
-    this->Modified();
+    return;
     }
+
+  if (this->Transform)
+    {
+    this->Transform->Delete();
+    this->Transform = NULL;
+    }
+
+  if (transform)
+    {
+    this->Transform = transform;
+    this->Transform->Register(this);
+    }
+  this->Modified();
 }
 
+//----------------------------------------------------------------------------
 void vtkTexture::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
 
   os << indent << "Interpolate: " << (this->Interpolate ? "On\n" : "Off\n");
   os << indent << "Repeat:      " << (this->Repeat ? "On\n" : "Off\n");
+  os << indent << "EdgeClamp:   " << (this->EdgeClamp ? "On\n" : "Off\n");
   os << indent << "Quality:     ";
   switch (this->Quality)
     {
@@ -104,11 +138,13 @@ void vtkTexture::PrintSelf(ostream& os, vtkIndent indent)
       os << "32Bit\n";
       break;
     }
-  os << indent << "MapColorScalarsThroughLookupTable: " << (this->MapColorScalarsThroughLookupTable  ? "On\n" : "Off\n");
+  os << indent << "MapColorScalarsThroughLookupTable: " << 
+    (this->MapColorScalarsThroughLookupTable  ? "On\n" : "Off\n");
+  os << indent << "PremultipliedAlpha: " << (this->PremultipliedAlpha ? "On\n" : "Off\n");
 
   if ( this->GetInput() )
     {
-    os << indent << "Input: (" << (void *)this->GetInput() << ")\n";
+    os << indent << "Input: (" << static_cast<void *>(this->GetInput()) << ")\n";
     }
   else
     {
@@ -132,13 +168,46 @@ void vtkTexture::PrintSelf(ostream& os, vtkIndent indent)
     {
     os << indent << "Mapped Scalars: (none)\n";
     }
+
+  if ( this->Transform )
+    {
+    os << indent << "Transform: " << this->Transform << "\n";
+    }
+  else
+    {
+    os << indent << "Transform: (none)\n";
+    }
+  os << indent << "MultiTexture Blending Mode:     ";
+  switch (this->BlendingMode)
+    {
+    case VTK_TEXTURE_BLENDING_MODE_NONE:
+      os << "None\n";
+      break;
+    case VTK_TEXTURE_BLENDING_MODE_REPLACE:
+      os << "Replace\n";
+      break;
+    case VTK_TEXTURE_BLENDING_MODE_MODULATE:
+      os << "Modulate\n";
+      break;
+    case VTK_TEXTURE_BLENDING_MODE_ADD:
+      os << "Add\n";
+      break;
+    case VTK_TEXTURE_BLENDING_MODE_ADD_SIGNED:
+      os << "Add Signed\n";
+      break;
+    case VTK_TEXTURE_BLENDING_MODE_INTERPOLATE:
+      os << "Interpolate\n";
+      break;
+    case VTK_TEXTURE_BLENDING_MODE_SUBTRACT:
+      os << "Subtract\n";
+      break;
+    }
+  os << indent << "RestrictPowerOf2ImageSmaller:   " << (this->RestrictPowerOf2ImageSmaller ? "On\n" : "Off\n");
 }
 
+//----------------------------------------------------------------------------
 unsigned char *vtkTexture::MapScalarsToColors (vtkDataArray *scalars)
 {
-  int numPts = scalars->GetNumberOfTuples();
-  vtkUnsignedCharArray *mappedScalars;
-
   // if there is no lookup table, create one
   if (this->LookupTable == NULL)
     {
@@ -152,30 +221,30 @@ unsigned char *vtkTexture::MapScalarsToColors (vtkDataArray *scalars)
     {
     this->SelfAdjustingTableRange = 0;
     }
-  // if there is no pixmap, create one
-  if (!this->MappedScalars)
+  // Delete old colors
+  if (this->MappedScalars)
     {
-    this->MappedScalars = vtkUnsignedCharArray::New();
-    this->MappedScalars->SetNumberOfComponents(4);
+    this->MappedScalars->Delete();
+    this->MappedScalars = 0;
     }      
   
   // if the texture created its own lookup table, set the Table Range
   // to the range of the scalar data.
   if (this->SelfAdjustingTableRange)
     {
-    this->LookupTable->SetTableRange (scalars->GetRange(0));
+    this->LookupTable->SetRange(scalars->GetRange(0));
     }
   
   // map the scalars to colors
-  mappedScalars = this->MappedScalars;
-  mappedScalars->SetNumberOfTuples(numPts);
-  unsigned char *cptr = (unsigned char *)mappedScalars->GetVoidPointer(0);
-
-  this->LookupTable->MapScalarsThroughTable(scalars,cptr);
+  this->MappedScalars = this->LookupTable->MapScalars(scalars,
+    this->MapColorScalarsThroughLookupTable?
+    VTK_COLOR_MODE_MAP_SCALARS : VTK_COLOR_MODE_DEFAULT, -1);
   
-  return cptr;
+  return this->MappedScalars? reinterpret_cast<unsigned char*>(
+    this->MappedScalars->GetVoidPointer(0)): NULL;
 }
 
+//----------------------------------------------------------------------------
 void vtkTexture::Render(vtkRenderer *ren)
 {
   vtkImageData *input = this->GetInput();

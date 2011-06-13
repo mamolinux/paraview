@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pq3DWidget.h,v $
+   Module:    pq3DWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -37,7 +37,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 class pq3DWidgetInternal;
 class pqProxy;
-class pqRenderView;
+class pqRenderViewBase;
+class QKeySequence;
 class vtkPVXMLElement;
 class vtkSMNewWidgetRepresentationProxy;
 class vtkSMProperty;
@@ -84,16 +85,29 @@ public:
   /// in the display, since this widget's panel might not be visible.
   bool widgetVisible() const;
 
+  /// Returns true if 3D widget is selected.
+  bool widgetSelected() const;
+  
   /// Returns the current render view.
-  pqRenderView* renderView() const;
+  pqRenderViewBase* renderView() const;
+
+  /// Reset the bounds to the specified bounds.
+  /// This typically calls PlaceWidget on the underlying 3D Widget 
+  /// with reference proxy bounds.
+  virtual void resetBounds(double bounds[6])=0;
 
 signals:
   /// Notifies observers that widget visibility has changed
   void widgetVisibilityChanged(bool);
+
   /// Notifies observers that the user is dragging the 3D widget
   void widgetStartInteraction();
+
   /// Notifies observers that the user is done dragging the 3D widget
   void widgetEndInteraction();
+
+  /// Notifies observers that the user is dragging the 3D widget
+  void widgetInteraction();
 
 public slots:
   /// Sets 3D widget visibility
@@ -132,11 +146,27 @@ public slots:
   /// This should be explicitly called after the panel is created
   /// and the widget is initialized i.e. the reference proxy, controlled proxy
   /// and hints have been set.
-  virtual void resetBounds() =0;
+  /// Default implementation uses the getReferenceInputBounds() to get the
+  /// bounds and then calls resetBounds(double bounds[]). Subclasses generally
+  /// need to override this resetBounds(double*) method.
+  virtual void resetBounds();
+
+  /// When set to true, instead of using the referenceProxy to obtain the
+  /// default bounds to reset to, it will use the bounds for the selected sources
+  /// as indicated by
+  /// pqApplicationCore::getSelectionModel()->getSelectionDataBounds().
+  /// Default is false.
+  virtual void setUseSelectionDataBounds(bool use)
+    { this->UseSelectionDataBounds = use; }
+  bool useSelectionDataBounds()
+    {return this->UseSelectionDataBounds; }
 
 protected slots:
   /// Called to request a render.
   void render();
+  
+  /// Called on each pick, default implementation does nothing.
+  virtual void pick(double, double, double) {};
 
 protected:
   /// Subclasses can override this method to map properties to
@@ -146,6 +176,10 @@ protected:
   virtual void setControlledProperty(const char* function,
     vtkSMProperty * controlled_property);
   
+  /// Subclasses should call this method if they support picking.
+  /// When the user picks a position,
+  /// the virtual method pick(double, double, double) will be called.
+  void pickingSupported(const QKeySequence& key);
 
   void setControlledProperty(vtkSMProperty* widget_property, vtkSMProperty* controlled_property);
 
@@ -155,16 +189,28 @@ protected:
   /// Called when one of the controlled properties change (e.g: by undo/redo)
   virtual void onControlledPropertyChanged();
 
-
   /// Used to get the input bounds on for the reference proxy, if any.
   /// returns 1 on success, 0 otherwise.
   int getReferenceInputBounds(double bounds[6]) const;
-
+  
+  /// Update the widget visibility according to the WidgetVisible and Selected flags
+  virtual void updateWidgetVisibility();
+  
+  /// Update the widget visibility and enable state
+  virtual void updateWidgetState(bool visible, bool enable);
+  
+  /// updates the enable state of the picking shortcut.
+  virtual void updatePickShortcut();
+  virtual void updatePickShortcut(bool pickable);
+  
 private:
   void setControlledProxy(vtkSMProxy*);
 
-  void updateWidgetVisibility();
   pq3DWidgetInternal* const Internal;
+
+  bool UseSelectionDataBounds;
+
+  class pqStandardWidgets;
 };
 
 #endif

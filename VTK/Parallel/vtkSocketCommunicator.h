@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSocketCommunicator.h,v $
+  Module:    vtkSocketCommunicator.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -54,7 +54,7 @@ class VTK_PARALLEL_EXPORT vtkSocketCommunicator : public vtkCommunicator
 {
 public:
   static vtkSocketCommunicator *New();
-  vtkTypeRevisionMacro(vtkSocketCommunicator,vtkCommunicator);
+  vtkTypeMacro(vtkSocketCommunicator,vtkCommunicator);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -169,11 +169,20 @@ public:
   void SetSocket(vtkClientSocket*);
 
   // Description:
+  // Performs handshake. This uses vtkClientSocket::ConnectingSide to decide
+  // whether to perform ServerSideHandshake or ClientSideHandshake. 
+  int Handshake();
+
+  // Description:
   // Performs ServerSide handshake.
+  // One should preferably use Handshake() which calls ServerSideHandshake or
+  // ClientSideHandshake as required.
   int ServerSideHandshake();
 
   // Description:
   // Performs ClientSide handshake.
+  // One should preferably use Handshake() which calls ServerSideHandshake or
+  // ClientSideHandshake as required.
   int ClientSideHandshake();
 
   // Description:
@@ -181,10 +190,7 @@ public:
   // is invalid if the socket is not connected.
   vtkGetMacro(IsServer, int);
 
-  // Description:
-  // Uniquely identifies the version of this class.  If the versions match,
-  // then the socket communicators should be compatible.
-  static int GetVersion();
+//BTX
 protected:
 
   vtkClientSocket* Socket;
@@ -214,13 +220,13 @@ protected:
   void LogTagged(const char* name, const void* data, int wordSize, int numWords,
                  int tag, const char* logName);
   int CheckForErrorInternal(int id);
+
 private:
   vtkSocketCommunicator(const vtkSocketCommunicator&);  // Not implemented.
   void operator=(const vtkSocketCommunicator&);  // Not implemented.
 
   int SelectSocket(int socket, unsigned long msec);
 
-//BTX
   // SwapBytesInReceiveData needs an invalid / not set.
   // This avoids checking length of endian handshake.
   enum ErrorIds {
@@ -228,6 +234,15 @@ private:
     SwapOn,
     SwapNotSet
   };
+
+  // One may be tempted to change this to a vtkIdType, but really an int is
+  // enough since we split messages > VTK_INT_MAX.
+  int TagMessageLength;
+
+  // Description:
+  // Uniquely identifies the version of this class.  If the versions match,
+  // then the socket communicators should be compatible.
+  static int GetVersion();
 //ETX
 };
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMXMLParser.cxx,v $
+  Module:    vtkSMXMLParser.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkPVXMLElement.h"
 #include "vtkSMProxyManager.h"
 
-vtkCxxRevisionMacro(vtkSMXMLParser, "$Revision: 1.1 $");
 vtkStandardNewMacro(vtkSMXMLParser);
 
 //----------------------------------------------------------------------------

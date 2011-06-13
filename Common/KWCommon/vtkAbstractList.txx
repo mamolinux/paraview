@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkAbstractList.txx,v $
+  Module:    vtkAbstractList.txx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTimePointToString.cxx,v $
+  Module:    vtkTimePointToString.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkTimePointToString.h"
 
@@ -23,16 +24,17 @@
 #include "vtkDataSet.h"
 #include "vtkDemandDrivenPipeline.h"
 #include "vtkFieldData.h"
+#include "vtkGraph.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkUnsignedLongArray.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkStringArray.h"
+#include "vtkTable.h"
 #include "vtkTimePointUtility.h"
 #include "vtkTypeUInt64Array.h"
 
-vtkCxxRevisionMacro(vtkTimePointToString, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkTimePointToString);
 
 vtkTimePointToString::vtkTimePointToString()
@@ -153,8 +155,10 @@ int vtkTimePointToString::RequestData(
   for (vtkIdType i = 0; i < numTuples*numComps; i++)
     {
     vtkTypeUInt64 timePoint = inputArray->GetValue(i);
-    vtkStdString str = vtkTimePointUtility::TimePointToISO8601(timePoint, this->ISO8601Format);
+    const char* s = vtkTimePointUtility::TimePointToISO8601(timePoint, this->ISO8601Format);
+    vtkStdString str = s;
     stringArray->SetValue(i, str);
+    delete[] s;
     }
 
   // Add the array to the approprate field data (i.e. the same field data as the input).
@@ -183,6 +187,38 @@ int vtkTimePointToString::RequestData(
       if (inputArray == outputDataSet->GetCellData()->GetAbstractArray(i))
         {
         outputDataSet->GetCellData()->AddArray(stringArray);
+        addedArray = true;
+        }
+      }
+    }
+  vtkGraph* outputGraph;
+  if (!addedArray && (outputGraph = vtkGraph::SafeDownCast(output)))
+    {
+    for (vtkIdType i = 0; i < outputGraph->GetVertexData()->GetNumberOfArrays(); i++)
+      {
+      if (inputArray == outputGraph->GetVertexData()->GetAbstractArray(i))
+        {
+        outputGraph->GetVertexData()->AddArray(stringArray);
+        addedArray = true;
+        }
+      }
+    for (vtkIdType i = 0; i < outputGraph->GetEdgeData()->GetNumberOfArrays(); i++)
+      {
+      if (inputArray == outputGraph->GetEdgeData()->GetAbstractArray(i))
+        {
+        outputGraph->GetEdgeData()->AddArray(stringArray);
+        addedArray = true;
+        }
+      }
+    }
+  vtkTable* outputTable;
+  if (!addedArray && (outputTable = vtkTable::SafeDownCast(output)))
+    {
+    for (vtkIdType i = 0; i < outputTable->GetRowData()->GetNumberOfArrays(); i++)
+      {
+      if (inputArray == outputTable->GetRowData()->GetAbstractArray(i))
+        {
+        outputTable->GetRowData()->AddArray(stringArray);
         addedArray = true;
         }
       }
@@ -239,8 +275,6 @@ int vtkTimePointToString::RequestDataObject(
         vtkDataObject* newOutput = input->NewInstance();
         newOutput->SetPipelineInformation(info);
         newOutput->Delete();
-        this->GetOutputPortInformation(0)->Set(
-          vtkDataObject::DATA_EXTENT_TYPE(), newOutput->GetExtentType());
         }
       }
     return 1;

@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: init.c,v 1.5 2007/09/06 23:15:49 kmorel Exp $ */
+/* Id */
 
 #include "test-util.h"
 #include "test_codes.h"

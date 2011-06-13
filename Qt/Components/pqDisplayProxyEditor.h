@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqDisplayProxyEditor.h,v $
+   Module:    pqDisplayProxyEditor.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2.
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -44,9 +44,9 @@ class pqPipelineRepresentation;
 class PQCOMPONENTS_EXPORT pqDisplayProxyEditor : public pqDisplayPanel
 {
   Q_OBJECT
-  
+
   // property adaptor for specular lighting
-  Q_PROPERTY(QVariant specularColor READ specularColor 
+  Q_PROPERTY(QVariant specularColor READ specularColor
                                     WRITE setSpecularColor)
 public:
   /// constructor
@@ -58,6 +58,11 @@ public:
   /// inform us of display property changes
   void reloadGUI();
 
+  /// When set to true (default) scalar coloring will result in disabling of the
+  /// specular GUI.
+  void setDisableSpecularOnScalarColoring(bool flag)
+    { this->DisableSpecularOnScalarColoring = flag; }
+
 signals:
   void specularColorChanged();
 
@@ -68,19 +73,31 @@ protected slots:
   void zoomToData();
   void updateEnableState();
   void updateMaterial(int idx);
-   
+  virtual void editCubeAxes();
+  virtual void cubeAxesVisibilityChanged();
+  void sliceDirectionChanged();
+  void selectedMapperChanged();
+  void volumeBlockSelected();
+  void setSolidColor(const QColor& color);
+  void setBackfaceSolidColor(const QColor& color);
+  void setAutoAdjustSampleDistances(bool flag);
+
 protected:
 
   /// Set the display whose properties we want to edit.
-  void setRepresentation(pqPipelineRepresentation* display);
+  virtual void setRepresentation(pqPipelineRepresentation* display);
   void updateSelectionLabelModes();
 
   pqDisplayProxyEditorInternal* Internal;
   void setupGUIConnections();
-  
+
   QVariant specularColor() const;
   void setSpecularColor(QVariant);
 
+  bool isCubeAxesVisible();
+
+
+  bool DisableSpecularOnScalarColoring;
 private:
   bool DisableSlots;
 };

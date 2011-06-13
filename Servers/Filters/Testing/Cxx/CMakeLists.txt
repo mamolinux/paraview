@@ -16,6 +16,7 @@ IF (VTK_DATA_ROOT)
     ${ServersFilters_SRCS}
     TestContinuousClose3D
     TestPVFilters
+    TestSpyPlotTracers
     )
 ENDIF (VTK_DATA_ROOT)
 
@@ -29,11 +30,11 @@ FOREACH(name ${ServersFilters_SRCS})
 ENDFOREACH(name)
 
 
-
 IF (VTK_USE_DISPLAY AND VTK_DATA_ROOT AND PARAVIEW_DATA_ROOT)
   SET(ServersFiltersImage_SRCS
-    TestTransferFunctionEditor
-    TestTransferFunctionEditor2
+# Enable these after the transfer function can take the vtkTable histograms.
+#TestTransferFunctionEditor
+#TestTransferFunctionEditor2
     )
   FOREACH(name ${ServersFiltersImage_SRCS})
     ADD_EXECUTABLE(${name} ${name}.cxx)

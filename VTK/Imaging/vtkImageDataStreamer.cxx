@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageDataStreamer.cxx,v $
+  Module:    vtkImageDataStreamer.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,7 +22,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-vtkCxxRevisionMacro(vtkImageDataStreamer, "$Revision: 1.36 $");
 vtkStandardNewMacro(vtkImageDataStreamer);
 vtkCxxSetObjectMacro(vtkImageDataStreamer,ExtentTranslator,vtkExtentTranslator);
 
@@ -125,7 +124,8 @@ int vtkImageDataStreamer::ProcessRequest(vtkInformation* request,
 
     // update the progress
     this->UpdateProgress(
-      (float)(this->CurrentDivision+1.0)/(float)this->NumberOfStreamDivisions);
+      static_cast<float>(this->CurrentDivision+1.0)
+      /static_cast<float>(this->NumberOfStreamDivisions));
     
     this->CurrentDivision++;
     if (this->CurrentDivision == this->NumberOfStreamDivisions)

@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   ParaView
-Module:    $RCSfile: kw-forward.c.in,v $
+Module:    kw-forward.c.in
 
 Copyright (c) Kitware, Inc.
 All rights reserved.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMBooleanKeyFrameProxy.h,v $
+  Module:    vtkSMBooleanKeyFrameProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -24,7 +24,7 @@
 class VTK_EXPORT vtkSMBooleanKeyFrameProxy: public vtkSMKeyFrameProxy
 {
 public:
-  vtkTypeRevisionMacro(vtkSMBooleanKeyFrameProxy, vtkSMKeyFrameProxy);
+  vtkTypeMacro(vtkSMBooleanKeyFrameProxy, vtkSMKeyFrameProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkSMBooleanKeyFrameProxy* New();
 

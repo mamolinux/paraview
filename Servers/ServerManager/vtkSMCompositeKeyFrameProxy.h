@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMCompositeKeyFrameProxy.h,v $
+  Module:    vtkSMCompositeKeyFrameProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -32,7 +32,7 @@ class VTK_EXPORT vtkSMCompositeKeyFrameProxy : public vtkSMKeyFrameProxy
 {
 public:
   static vtkSMCompositeKeyFrameProxy* New();
-  vtkTypeRevisionMacro(vtkSMCompositeKeyFrameProxy, vtkSMKeyFrameProxy);
+  vtkTypeMacro(vtkSMCompositeKeyFrameProxy, vtkSMKeyFrameProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
   //BTX
   enum
@@ -64,6 +64,12 @@ public:
 protected:
   vtkSMCompositeKeyFrameProxy();
   ~vtkSMCompositeKeyFrameProxy();
+
+  void InvokeModified()
+    {
+    this->Modified();
+    }
+
 
   // Description:
   // Given the number of objects (numObjects), class name (VTKClassName)

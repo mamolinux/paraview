@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageStencilSource.cxx,v $
+  Module:    vtkImageStencilSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,7 +22,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkImageStencilSource, "$Revision: 1.11 $");
 vtkStandardNewMacro(vtkImageStencilSource);
 
 //----------------------------------------------------------------------------
@@ -80,8 +79,6 @@ vtkImageStencilSource::AllocateOutputData(vtkDataObject *out, int* uExt)
     return NULL;
     }
   res->SetExtent(uExt);
-  res->SetOldSpacing(res->GetSpacing());
-  res->SetOldOrigin(res->GetOrigin());
   res->AllocateExtents();
 
   return res;

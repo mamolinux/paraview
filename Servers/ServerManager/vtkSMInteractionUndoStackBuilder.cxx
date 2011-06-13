@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMInteractionUndoStackBuilder.cxx,v $
+  Module:    vtkSMInteractionUndoStackBuilder.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -53,7 +53,6 @@ protected:
 //-----------------------------------------------------------------------------
 
 vtkStandardNewMacro(vtkSMInteractionUndoStackBuilder);
-vtkCxxRevisionMacro(vtkSMInteractionUndoStackBuilder, "$Revision: 1.4 $");
 vtkCxxSetObjectMacro(vtkSMInteractionUndoStackBuilder, UndoStack, vtkSMUndoStack);
 
 //-----------------------------------------------------------------------------
@@ -130,6 +129,7 @@ void vtkSMInteractionUndoStackBuilder::StartInteraction()
   this->PropertyModified("CameraPosition");
   this->PropertyModified("CameraFocalPoint");
   this->PropertyModified("CameraViewUp");
+  this->PropertyModified("CameraViewAngle");
   this->PropertyModified("CameraClippingRange");
   this->PropertyModified("CenterOfRotation");
 }
@@ -149,6 +149,7 @@ void vtkSMInteractionUndoStackBuilder::EndInteraction()
   this->PropertyModified("CameraPosition");
   this->PropertyModified("CameraFocalPoint");
   this->PropertyModified("CameraViewUp");
+  this->PropertyModified("CameraViewAngle");
   this->PropertyModified("CameraClippingRange");
   this->PropertyModified("CenterOfRotation");
 

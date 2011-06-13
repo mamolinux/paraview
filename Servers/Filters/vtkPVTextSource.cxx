@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVTextSource.cxx,v $
+  Module:    vtkPVTextSource.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkStringArray.h"
 
 vtkStandardNewMacro(vtkPVTextSource);
-vtkCxxRevisionMacro(vtkPVTextSource, "$Revision: 1.1 $");
 //----------------------------------------------------------------------------
 vtkPVTextSource::vtkPVTextSource()
 {

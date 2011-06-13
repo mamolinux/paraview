@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMCameraProxy.h,v $
+  Module:    vtkSMCameraProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,7 @@ class VTK_EXPORT vtkSMCameraProxy : public vtkSMProxy
 {
 public:
   static vtkSMCameraProxy* New();
-  vtkTypeRevisionMacro(vtkSMCameraProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMCameraProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

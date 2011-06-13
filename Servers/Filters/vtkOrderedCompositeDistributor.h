@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOrderedCompositeDistributor.h,v $
+  Module:    vtkOrderedCompositeDistributor.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -51,7 +51,7 @@ class vtkPKdTree;
 class VTK_EXPORT vtkOrderedCompositeDistributor : public vtkPointSetAlgorithm
 {
 public:
-  vtkTypeRevisionMacro(vtkOrderedCompositeDistributor, vtkPointSetAlgorithm);
+  vtkTypeMacro(vtkOrderedCompositeDistributor, vtkPointSetAlgorithm);
   static vtkOrderedCompositeDistributor *New();
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 

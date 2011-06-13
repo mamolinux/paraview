@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLDataParser.h,v $
+  Module:    vtkXMLDataParser.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,15 +27,15 @@
 #define __vtkXMLDataParser_h
 
 #include "vtkXMLParser.h"
+#include "vtkXMLDataElement.h"//For inline definition.
 
-class vtkXMLDataElement;
 class vtkInputStream;
 class vtkDataCompressor;
 
 class VTK_IO_EXPORT vtkXMLDataParser : public vtkXMLParser
 {
 public:
-  vtkTypeRevisionMacro(vtkXMLDataParser,vtkXMLParser);
+  vtkTypeMacro(vtkXMLDataParser,vtkXMLParser);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkXMLDataParser* New();
 
@@ -129,6 +129,13 @@ public:
   vtkSetClampMacro(AttributesEncoding,int,VTK_ENCODING_NONE,VTK_ENCODING_UNKNOWN);
   vtkGetMacro(AttributesEncoding, int);
 
+  // Description:
+  // If you need the text inside XMLElements, turn IgnoreCharacterData off.
+  // This method will then be called when the file is parsed, and the text
+  // will be stored in each XMLDataElement. VTK XML Readers store the 
+  // information elsewhere, so the default is to ignore it.
+  virtual void CharacterDataHandler(const char* data, int length);
+
 protected:
   vtkXMLDataParser();
   ~vtkXMLDataParser();
@@ -166,6 +173,9 @@ protected:
                                 OffsetType startWord,
                                 OffsetType numWords,
                                 int wordSize);
+
+  // Go to the start of the inline data
+  void SeekInlineDataPosition(vtkXMLDataElement *element);
 
   // Ascii data reading methods.
   int ParseAsciiData(int wordType);
@@ -242,5 +252,14 @@ private:
   vtkXMLDataParser(const vtkXMLDataParser&);  // Not implemented.
   void operator=(const vtkXMLDataParser&);  // Not implemented.
 };
+
+//----------------------------------------------------------------------------
+inline
+void vtkXMLDataParser::CharacterDataHandler(const char* data, int length )
+{
+  const unsigned int eid=this->NumberOfOpenElements-1;
+  this->OpenElements[eid]->AddCharacterData(data, length);
+}
+
 
 #endif

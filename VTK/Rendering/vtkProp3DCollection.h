@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkProp3DCollection.h,v $
+  Module:    vtkProp3DCollection.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,7 +31,7 @@ class VTK_RENDERING_EXPORT vtkProp3DCollection : public vtkPropCollection
 {
 public:
   static vtkProp3DCollection *New();
-  vtkTypeRevisionMacro(vtkProp3DCollection,vtkPropCollection);
+  vtkTypeMacro(vtkProp3DCollection,vtkPropCollection);
   virtual void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -50,8 +50,10 @@ public:
   // Description: 
   // Reentrant safe way to get an object in a collection. Just pass the
   // same cookie back and forth. 
-  vtkProp3D *GetNextProp3D(vtkCollectionSimpleIterator &cookie) {
-    return static_cast<vtkProp3D *>(this->GetNextItemAsObject(cookie));};
+  vtkProp3D *GetNextProp3D(vtkCollectionSimpleIterator &cookie)
+    {
+      return static_cast<vtkProp3D *>(this->GetNextItemAsObject(cookie));
+    }
   //ETX
   
 protected:
@@ -61,8 +63,14 @@ protected:
 
 private:
   // hide the standard AddItem from the user and the compiler.
-  void AddItem(vtkObject *o) { this->vtkCollection::AddItem(o); };
-  void AddItem(vtkProp *o) { this->vtkPropCollection::AddItem(o); };
+  void AddItem(vtkObject *o)
+    {
+      this->vtkCollection::AddItem(o);
+    }
+  void AddItem(vtkProp *o)
+    {
+      this->vtkPropCollection::AddItem(o);
+    }
 
 private:
   vtkProp3DCollection(const vtkProp3DCollection&);  // Not implemented.
@@ -71,7 +79,7 @@ private:
 
 inline void vtkProp3DCollection::AddItem(vtkProp3D *a) 
 {
-  this->vtkCollection::AddItem((vtkObject *)a);
+  this->vtkCollection::AddItem(a);
 }
 
 inline vtkProp3D *vtkProp3DCollection::GetNextProp3D() 

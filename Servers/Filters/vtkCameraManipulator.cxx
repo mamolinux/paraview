@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkCameraManipulator.cxx,v $
+  Module:    vtkCameraManipulator.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkRenderWindowInteractor.h"
 #include "vtkRenderer.h"
 
-vtkCxxRevisionMacro(vtkCameraManipulator, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkCameraManipulator);
 vtkCxxSetObjectMacro(vtkCameraManipulator, GUIHelper,
   vtkCameraManipulatorGUIHelper);

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkIndent.h,v $
+  Module:    vtkIndent.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -30,7 +30,7 @@ class VTK_COMMON_EXPORT vtkIndent
 {
 public:
   void Delete() {delete this;};
-  vtkIndent(int ind=0) {this->Indent=ind;};
+  explicit vtkIndent(int ind=0) {this->Indent=ind;};
   static vtkIndent *New();
 
   // Description:

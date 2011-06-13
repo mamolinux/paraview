@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkCommandOptionsXMLParser.cxx,v $
+  Module:    vtkCommandOptionsXMLParser.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -158,7 +158,6 @@ void vtkCommandOptionsXMLParserInternal::AddArgument(
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkCommandOptionsXMLParser);
-vtkCxxRevisionMacro(vtkCommandOptionsXMLParser, "$Revision: 1.3 $");
 
 //----------------------------------------------------------------------------
 vtkCommandOptionsXMLParser::vtkCommandOptionsXMLParser()

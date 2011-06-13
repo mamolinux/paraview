@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSelfConnection.h,v $
+  Module:    vtkSelfConnection.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_EXPORT vtkSelfConnection : public vtkProcessModuleConnection
 {
 public:
   static vtkSelfConnection* New();
-  vtkTypeRevisionMacro(vtkSelfConnection, vtkProcessModuleConnection);
+  vtkTypeMacro(vtkSelfConnection, vtkProcessModuleConnection);
   void PrintSelf(ostream& os, vtkIndent indent);
  
   // Description:

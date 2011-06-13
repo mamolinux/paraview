@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkInteractorStyleTransferFunctionEditor.cxx,v $
+  Module:    vtkInteractorStyleTransferFunctionEditor.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkTransferFunctionEditorRepresentation.h"
 #include "vtkTransferFunctionEditorWidget.h"
 
-vtkCxxRevisionMacro(vtkInteractorStyleTransferFunctionEditor, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkInteractorStyleTransferFunctionEditor);
 
 vtkCxxSetObjectMacro(vtkInteractorStyleTransferFunctionEditor, Widget,

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkInteractorStyleUser.cxx,v $
+  Module:    vtkInteractorStyleUser.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkCommand.h"
 
 
-vtkCxxRevisionMacro(vtkInteractorStyleUser, "$Revision: 1.33 $");
 vtkStandardNewMacro(vtkInteractorStyleUser);
 
 //----------------------------------------------------------------------------
@@ -34,7 +33,7 @@ vtkInteractorStyleUser::vtkInteractorStyleUser()
   this->ShiftKey = 0;
   this->CtrlKey = 0;
   this->Char = '\0';
-  this->KeySym = (char *) "";
+  this->KeySym = (char *)("");
   this->Button = 0;
 }
 
@@ -65,7 +64,7 @@ void vtkInteractorStyleUser::OnTimer()
 {
   if (this->HasObserver(vtkCommand::TimerEvent)) 
     {
-    this->InvokeEvent(vtkCommand::TimerEvent,(void*)&(this->TimerId));
+    this->InvokeEvent(vtkCommand::TimerEvent,&(this->TimerId));
     }
 
   if (this->State == VTKIS_USERINTERACTION)

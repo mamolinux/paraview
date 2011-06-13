@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqDisplayColorWidget.h,v $
+   Module:    pqDisplayColorWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -60,7 +60,7 @@ public:
   void clear();
 
   /// Adds a variable to the collection.
-  void addVariable(pqVariableType type, const QString& name);
+  void addVariable(pqVariableType type, const QString& name, bool is_partial);
 
   /// Makes the given variable the "current" selection.  Emits the 
   /// variableChanged() signal.
@@ -98,28 +98,22 @@ signals:
   /// changes.
   void modified();
 
-  /// Fired just before the color is changed on the underlying proxy.
-  /// This must be hooked to an undo stack to record the
-  /// changes in a undo set.
-  void begin(const QString&);
-
-  /// Fired just after the color is changed on the underlying proxy.
-  /// This must be hooked to an undo stack to record the
-  /// changes in a undo set.
-  void end();
 private slots:
   /// Called to emit the variableChanged() signal in response to user input 
   /// or the chooseVariable() method.
   void onVariableActivated(int row);
+  void onComponentActivated(int row);
 
   /// Called when any important property on the display changes.
   /// This updates the selected value.
   void updateGUI();
+  void needReloadGUI();
+  void updateComponents();
 
 private:
   /// Converts a variable type and name into a packed string representation 
   /// that can be used with a combo box.
-  static const QString variableData(pqVariableType, const QString& name);
+  static const QStringList variableData(pqVariableType, const QString& name);
  
   QIcon* CellDataIcon;
   QIcon* PointDataIcon;
@@ -127,9 +121,11 @@ private:
 
   QHBoxLayout* Layout;
   QComboBox* Variables;
-  bool BlockEmission;
+  QComboBox* Components;
+  int BlockEmission;
+  bool Updating;
   vtkEventQtSlotConnect* VTKConnect;
-  QPointer<pqPipelineRepresentation> Display;
+  QPointer<pqPipelineRepresentation> Representation;
   QList<QString> AvailableArrays;
 };
 

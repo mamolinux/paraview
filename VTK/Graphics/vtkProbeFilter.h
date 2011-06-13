@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkProbeFilter.h,v $
+  Module:    vtkProbeFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -36,6 +36,7 @@
 #define __vtkProbeFilter_h
 
 #include "vtkDataSetAlgorithm.h"
+#include "vtkDataSetAttributes.h" // needed for vtkDataSetAttributes::FieldList
 
 class vtkIdTypeArray;
 class vtkCharArray;
@@ -45,7 +46,7 @@ class VTK_GRAPHICS_EXPORT vtkProbeFilter : public vtkDataSetAlgorithm
 {
 public:
   static vtkProbeFilter *New();
-  vtkTypeRevisionMacro(vtkProbeFilter,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkProbeFilter,vtkDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -83,6 +84,7 @@ public:
   // Set to "vtkValidPointMask" by default.
   vtkSetStringMacro(ValidPointMaskArrayName)
   vtkGetStringMacro(ValidPointMaskArrayName)
+
 //BTX 
 protected:
   vtkProbeFilter();
@@ -102,20 +104,34 @@ protected:
   void Probe(vtkDataSet *input, vtkDataSet *source, vtkDataSet *output);
 
   // Description:
+  // Build the field lists. This is required before calling
+  // InitializeForProbing().
+  void BuildFieldList(vtkDataSet* source);
+
+  // Description:
   // Initializes output and various arrays which keep track for probing status.
-  void InitializeForProbing(vtkDataSet *input, vtkDataSet *source, 
-    vtkDataSet *output);
+  virtual void InitializeForProbing(vtkDataSet *input, vtkDataSet *output);
 
   // Description:
   // Probe only those points that are marked as not-probed by the MaskPoints
   // array.
-  void ProbeEmptyPoints(vtkDataSet *input, vtkDataSet *source, 
+  // srcIdx is the index in the PointList for the given source. 
+  void ProbeEmptyPoints(vtkDataSet *input, int srcIdx, vtkDataSet *source, 
     vtkDataSet *output);
 
   char* ValidPointMaskArrayName;
   vtkIdTypeArray *ValidPoints;
   vtkCharArray* MaskPoints;
   int NumberOfValidPoints;
+
+  // Agreed, this is sort of a hack to allow subclasses to override the default
+  // behavior of this filter to call NullPoint() for every point that is
+  // not-a-hit when probing. This makes it possible for subclasses to initialize
+  // the arrays with different defaults.
+  bool UseNullPoint;
+
+  vtkDataSetAttributes::FieldList* CellList;
+  vtkDataSetAttributes::FieldList* PointList;
 private:
   vtkProbeFilter(const vtkProbeFilter&);  // Not implemented.
   void operator=(const vtkProbeFilter&);  // Not implemented.

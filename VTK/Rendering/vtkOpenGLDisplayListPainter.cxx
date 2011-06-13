@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLDisplayListPainter.cxx,v $
+  Module:    vtkOpenGLDisplayListPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -15,139 +15,174 @@
 
 #include "vtkOpenGLDisplayListPainter.h"
 
-#include "vtkObjectFactory.h"
 #include "vtkPolyData.h"
+#include "vtkInformation.h"
+#include "vtkObjectFactory.h"
 #include "vtkProperty.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
 #include "vtkTimerLog.h"
-#include "vtkWindow.h"
 
 #ifndef VTK_IMPLEMENT_MESA_CXX
 #  include "vtkOpenGL.h"
 #endif
 
+#include <vtkstd/map>
 
 #ifndef VTK_IMPLEMENT_MESA_CXX
 vtkStandardNewMacro(vtkOpenGLDisplayListPainter);
-vtkCxxRevisionMacro(vtkOpenGLDisplayListPainter, "$Revision: 1.2 $");
 #endif
+
+class vtkOpenGLDisplayListPainter::vtkInternals
+{
+public:
+  typedef vtkstd::map<unsigned long, GLuint> DisplayListMapType;
+  DisplayListMapType DisplayListMap;
+
+  // Refers to the build time of the first display list.
+  vtkTimeStamp BuildTime;
+
+  void ReleaseAllLists(vtkWindow* win)
+    {
+    // Checking is win->GetMapped() is causing segfaults on AIX.
+    if (win /*&& win->GetMapped()*/)
+      {
+      DisplayListMapType::iterator iter;
+      for (iter = this->DisplayListMap.begin(); iter != this->DisplayListMap.end();
+        iter++)
+        {
+        glDeleteLists(iter->second, 1);
+        }
+      }
+    this->DisplayListMap.clear();
+    }
+
+  void ReleaseList(unsigned long key)
+    {
+    DisplayListMapType::iterator iter = this->DisplayListMap.find(key);
+    if (iter != this->DisplayListMap.end())
+      {
+      glDeleteLists(iter->second, 1);
+      this->DisplayListMap.erase(iter);
+      }
+    }
+
+  void UpdateBuildTime()
+    {
+    if (this->DisplayListMap.size() == 1)
+      {
+      this->BuildTime.Modified();
+      }
+    }
+
+};
+
 //-----------------------------------------------------------------------------
 vtkOpenGLDisplayListPainter::vtkOpenGLDisplayListPainter()
 {
-  this->ListIds[0] = this->ListIds[1] = this->ListIds[2] = this->ListIds[3] = 0;
+  this->Internals = new vtkInternals();
 }
 
 //-----------------------------------------------------------------------------
 vtkOpenGLDisplayListPainter::~vtkOpenGLDisplayListPainter()
 {
+  if (this->LastWindow)
+    {
+    this->ReleaseGraphicsResources(this->LastWindow);
+    }
+  delete this->Internals;
+  this->Internals = 0;
 }
 
 //-----------------------------------------------------------------------------
 void vtkOpenGLDisplayListPainter::ReleaseGraphicsResources(vtkWindow* win)
 {
-  if (win)
+  if (win && win->GetMapped())
     {
     win->MakeCurrent();
-    for (int i=0; i < 4 ; i++)
-      {
-      this->ReleaseList(i);
-      }
+    this->Internals->ReleaseAllLists(win);
     }
-  this->LastWindow = NULL;
-
+  this->Internals->DisplayListMap.clear();
   this->Superclass::ReleaseGraphicsResources(win);
+  this->LastWindow = NULL;
 }
 
 //-----------------------------------------------------------------------------
-void vtkOpenGLDisplayListPainter::ReleaseList(int index)
+void vtkOpenGLDisplayListPainter::RenderInternal(vtkRenderer *renderer,
+                                                 vtkActor *actor, 
+                                                 unsigned long typeflags,
+                                                 bool forceCompileOnly)
 {
-  if (this->ListIds[index])
+  if (this->GetMTime() > this->Internals->BuildTime ||
+    (this->LastWindow && (renderer->GetRenderWindow() != this->LastWindow.GetPointer())))
     {
-    glDeleteLists(this->ListIds[index], 1);
-    this->ListIds[index] = 0;
+    // MTime changes when input changes or someother iVar changes, so display
+    // lists are obsolete so we can let go of them.
+    this->ReleaseGraphicsResources(this->LastWindow);
+    renderer->GetRenderWindow()->MakeCurrent();
     }
-}
 
-//-----------------------------------------------------------------------------
-void vtkOpenGLDisplayListPainter::RenderInternal(vtkRenderer* renderer, vtkActor* actor, 
-  unsigned long typeflags)
-{
-  int i;
   if (this->ImmediateModeRendering)
     {
     // don't use display lists at all.
-    this->ReleaseGraphicsResources(renderer->GetRenderWindow());
-    this->Superclass::RenderInternal(renderer, actor, typeflags);
-    return;
-    }
-
-  // Using display lists.
-  vtkPolyData* input = this->GetPolyData();
-  unsigned long types[] = { vtkPainter::VERTS, vtkPainter::LINES, 
-    vtkPainter::POLYS, vtkPainter::STRIPS };
- 
-  vtkIdType numCells[4];
-  numCells[0] = input->GetNumberOfVerts();
-  numCells[1] = input->GetNumberOfLines();
-  numCells[2] = input->GetNumberOfPolys();
-  numCells[3] = input->GetNumberOfStrips();
-  
-  vtkIdType total_cells = 0;
-  for (i=0; i < 4; i++)
-    {
-    if (typeflags & types[i])
+    if (!forceCompileOnly)
       {
-      total_cells += numCells[i];
+      this->Superclass::RenderInternal(renderer, actor, typeflags,
+        forceCompileOnly);
       }
-    }
-  if (total_cells == 0)
-    {
-    // nothing to render.
     return;
     }
 
-  this->ProgressOffset = 0.0;
   this->TimeToDraw = 0.0;
-  for (i=0; i < 4; i++)
+
+  vtkDataObject* input = this->GetInput();
+  // if something has changed regenrate display lists.
+
+  // First check for the cases where all display lists (irrespective of
+  // typeflags are obsolete.
+  if (
+    // Since input changed
+    input->GetMTime() > this->Internals->BuildTime  ||
+    // actor's properties were modified
+    actor->GetProperty()->GetMTime() > this->Internals->BuildTime ||
+    // mapper information was modified
+    this->Information->GetMTime() > this->Internals->BuildTime)
     {
-    if ( !(typeflags & types[i]) )
-      {
-      // type not requested.
-      continue;
-      }
-    
-    this->ProgressScaleFactor = static_cast<double>(numCells[i]) / total_cells;
-    
-    // if something has changed regenrate display lists.
-    if (!this->ListIds[i] || 
-      this->GetMTime() > this->BuildTimes[i] ||
-      input->GetMTime() > this->BuildTimes[i] ||
-      actor->GetProperty()->GetMTime() > this->BuildTimes[i] ||
-      renderer->GetRenderWindow() != this->LastWindow)
-      {
-      this->ReleaseList(i);
-      this->ListIds[i] = glGenLists(1);
-      glNewList(this->ListIds[i], GL_COMPILE);
-      // generate the display list.
-      this->Superclass::RenderInternal(renderer, actor, types[i]);
-      glEndList();
+    this->Internals->ReleaseAllLists(this->LastWindow);
+    this->LastWindow = 0;
+    }
 
-      this->BuildTimes[i].Modified();
-      this->LastWindow = renderer->GetRenderWindow();
-      }
+  vtkInternals::DisplayListMapType::iterator iter = 
+    this->Internals->DisplayListMap.find(typeflags);
+  if (iter == this->Internals->DisplayListMap.end())
+    {
+    GLuint list = glGenLists(1);
+    
+    glNewList(list, GL_COMPILE);
+    // generate the display list.
+    this->Superclass::RenderInternal(renderer, actor, typeflags,
+                                     forceCompileOnly);
+    glEndList();
 
+    this->Internals->DisplayListMap[typeflags] = list;
+    this->Internals->UpdateBuildTime();
+
+    this->LastWindow = renderer->GetRenderWindow();
+    iter = this->Internals->DisplayListMap.find(typeflags);
+    }
+
+  if (!forceCompileOnly)
+    {
     // Time the actual drawing.
     this->Timer->StartTimer();
     // render the display list.
     // if nothing has changed we use an old display list else
     // we use the newly generated list.
-    glCallList(this->ListIds[i]);
-    
+    glCallList(iter->second);
+    // glFinish(); // To compute time correctly, we need to wait 
+    // till OpenGL finishes.
     this->Timer->StopTimer();
     this->TimeToDraw += this->Timer->GetElapsedTime();
-    
-    this->ProgressOffset += this->ProgressScaleFactor;
     }
 }
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMFileListDomain.cxx,v $
+  Module:    vtkSMFileListDomain.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkSMStringVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMFileListDomain);
-vtkCxxRevisionMacro(vtkSMFileListDomain, "$Revision: 1.2 $");
 
 //---------------------------------------------------------------------------
 vtkSMFileListDomain::vtkSMFileListDomain()

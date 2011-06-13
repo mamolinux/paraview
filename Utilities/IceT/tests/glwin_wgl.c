@@ -10,7 +10,7 @@
 /* 
  * This code opens up a GL window on Windows
  * Author: Various
- * $Id: glwin_wgl.c,v 1.2 2003/07/16 23:20:03 kmorel Exp $
+ * Id
  *
  */ 
 

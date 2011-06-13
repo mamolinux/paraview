@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAnimationSceneImageWriter.cxx,v $
+   Module:    pqAnimationSceneImageWriter.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -38,8 +38,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqServerManagerModel.h"
 #include "pqView.h"
 
+#include <QWidget>
+
 vtkStandardNewMacro(pqAnimationSceneImageWriter);
-vtkCxxRevisionMacro(pqAnimationSceneImageWriter, "$Revision: 1.3 $");
 //-----------------------------------------------------------------------------
 pqAnimationSceneImageWriter::pqAnimationSceneImageWriter()
 {
@@ -58,7 +59,11 @@ vtkImageData* pqAnimationSceneImageWriter::CaptureViewImage(
   pqServerManagerModel* smmodel = core->getServerManagerModel();
 
   pqView* pq_view = smmodel->findItem<pqView*>(view);
-  return (pq_view? pq_view->captureImage(magnification) : NULL);
+  if (pq_view && pq_view->getWidget()->isVisible())
+    {
+    return pq_view->captureImage(magnification);
+    }
+  return 0;
 }
 
 //-----------------------------------------------------------------------------

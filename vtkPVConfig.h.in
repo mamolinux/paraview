@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVConfig.h.in,v $
+  Module:    vtkPVConfig.h.in
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,21 +19,25 @@
 #cmakedefine PARAVIEW_LINK_XDMF
 #cmakedefine PARAVIEW_USE_ICE_T
 #cmakedefine PARAVIEW_USE_SYSTEM_HDF5
+#cmakedefine PARAVIEW_USE_SILO
 #cmakedefine XDMF_SYSTEM_HDF5
 #cmakedefine PARAVIEW_BUILD_DEVELOPMENT
 #cmakedefine PARAVIEW_BLT_LIBRARY
 #cmakedefine PARAVIEW_ENABLE_PYTHON
+#cmakedefine PARAVIEW_MINIMAL_BUILD
+
+// Indicates the Qt support is enabled in VTK.
+#cmakedefine VTK_USE_QVTK
 
 // Build ParaView with Floating Point Exceptions turned on
 #cmakedefine PARAVIEW_ENABLE_FPE
-// Build ParaView with all experimental options (such as script in animation...)
-#cmakedefine PARAVIEW_EXPERIMENTAL_USER
 //Build ParaView with enforced secure connection (--connect-id)
 #cmakedefine PARAVIEW_ALWAYS_SECURE_CONNECTION
 
 #define PARAVIEW_VERSION_MAJOR @PARAVIEW_VERSION_MAJOR@
 #define PARAVIEW_VERSION_MINOR @PARAVIEW_VERSION_MINOR@
 #define PARAVIEW_VERSION_PATCH @PARAVIEW_VERSION_PATCH@
+#define PARAVIEW_VERSION_RC @PARAVIEW_VERSION_RC@
 #define PARAVIEW_VERSION "@PARAVIEW_VERSION@"
 #define PARAVIEW_VERSION_FULL "@PARAVIEW_VERSION_FULL@"
 
@@ -42,6 +46,18 @@
 #define OPENGL_INCLUDE_DIR  "@OPENGL_INCLUDE_DIR@"
 #define CMAKE_BUILD_TYPE    "@CMAKE_BUILD_TYPE@"
 
+#define CMAKE_CXX_COMPILER_ID "@CMAKE_CXX_COMPILER_ID@"
 @PARAVIEW_CONFIG_EXTRA_DEFINES@
+
+// defined when SSEND must be used for communication by default.
+#cmakedefine PARAVIEW_USE_MPI_SSEND
+
+// ParaView data root (useful for testing).
+#define PARAVIEW_DATA_ROOT "@PARAVIEW_DATA_ROOT@"
+
+// Should chroma-subsampling be used by default?
+#cmakedefine PARAVIEW_OGGTHEORA_USE_SUBSAMPLING
+
+#cmakedefine BUILD_SHARED_LIBS
 
 #endif

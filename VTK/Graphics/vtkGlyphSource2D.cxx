@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGlyphSource2D.cxx,v $
+  Module:    vtkGlyphSource2D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,7 +23,6 @@
 #include "vtkPolyData.h"
 #include "vtkUnsignedCharArray.h"
 
-vtkCxxRevisionMacro(vtkGlyphSource2D, "$Revision: 1.15 $");
 vtkStandardNewMacro(vtkGlyphSource2D);
 
 //----------------------------------------------------------------------------
@@ -71,7 +70,8 @@ int vtkGlyphSource2D::RequestData(
   vtkUnsignedCharArray *colors = vtkUnsignedCharArray::New();
   colors->SetNumberOfComponents(3);
   colors->Allocate(2,2);
-  
+  colors->SetName("Colors");
+
   this->ConvertColor();
 
   //Special options
@@ -128,6 +128,9 @@ int vtkGlyphSource2D::RequestData(
     case VTK_HOOKEDARROW_GLYPH:
       this->CreateHookedArrow(pts,lines,polys,colors);
       break;
+    case VTK_EDGEARROW_GLYPH:
+      this->CreateEdgeArrow(pts,lines,polys,colors);
+      break;
     }
   
   this->TransformGlyph(pts);
@@ -153,9 +156,9 @@ int vtkGlyphSource2D::RequestData(
 
 void vtkGlyphSource2D::ConvertColor()
 {
-  this->RGB[0] = (unsigned char) (255.0 * this->Color[0]);
-  this->RGB[1] = (unsigned char) (255.0 * this->Color[1]);
-  this->RGB[2] = (unsigned char) (255.0 * this->Color[2]);
+  this->RGB[0] = static_cast<unsigned char>(255.0 * this->Color[0]);
+  this->RGB[1] = static_cast<unsigned char>(255.0 * this->Color[1]);
+  this->RGB[2] = static_cast<unsigned char>(255.0 * this->Color[2]);
 }
 
 void vtkGlyphSource2D::TransformGlyph(vtkPoints *pts)
@@ -176,7 +179,7 @@ void vtkGlyphSource2D::TransformGlyph(vtkPoints *pts)
     }
   else
     {
-    double angle = this->RotationAngle * vtkMath::DegreesToRadians();
+    double angle = vtkMath::RadiansFromDegrees( this->RotationAngle );
     double xt;
     for (i=0; i<numPts; i++)
       {
@@ -333,8 +336,8 @@ void vtkGlyphSource2D::CreateCircle(vtkPoints *pts, vtkCellArray *lines,
   theta = 2.0 * vtkMath::Pi() / 8.0;
   for (int i=0; i<8; i++)
     {
-    x[0] = 0.5 * cos((double)i*theta);
-    x[1] = 0.5 * sin((double)i*theta);
+    x[0] = 0.5 * cos(i*theta);
+    x[1] = 0.5 * sin(i*theta);
     ptIds[i] = pts->InsertNextPoint(x);
     }
   
@@ -481,6 +484,29 @@ void vtkGlyphSource2D::CreateHookedArrow(vtkPoints *pts, vtkCellArray *lines,
     }
 }
 
+void vtkGlyphSource2D::CreateEdgeArrow(vtkPoints *pts, vtkCellArray *lines,
+                                       vtkCellArray *polys, vtkUnsignedCharArray *colors)
+{
+  vtkIdType ptIds[3];
+
+  double x = 0.5 / sqrt(3.0);
+  ptIds[0] = pts->InsertNextPoint(-1.0,   x, 0.0);
+  ptIds[1] = pts->InsertNextPoint( 0.0, 0.0, 0.0);
+  ptIds[2] = pts->InsertNextPoint(-1.0,  -x, 0.0);
+  
+  if ( this->Filled )
+    {
+    polys->InsertNextCell(3,ptIds);
+    }
+  else
+    {
+    lines->InsertNextCell(3,ptIds);
+    }
+  colors->InsertNextValue(this->RGB[0]);
+  colors->InsertNextValue(this->RGB[1]);
+  colors->InsertNextValue(this->RGB[2]);
+}
+
 void vtkGlyphSource2D::CreateDash(vtkPoints *pts, vtkCellArray *lines,
                                   vtkCellArray *polys, vtkUnsignedCharArray *colors,
                                                                   double scale)
@@ -567,6 +593,9 @@ void vtkGlyphSource2D::PrintSelf(ostream& os, vtkIndent indent)
       break;
     case VTK_HOOKEDARROW_GLYPH:
       os << "Hooked Arrow\n";
+      break;
+    case VTK_EDGEARROW_GLYPH:
+      os << "Edge Arrow\n";
       break;
     }
 }

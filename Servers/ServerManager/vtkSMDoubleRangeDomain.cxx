@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMDoubleRangeDomain.cxx,v $
+  Module:    vtkSMDoubleRangeDomain.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 #include <vtkstd/vector>
 
 vtkStandardNewMacro(vtkSMDoubleRangeDomain);
-vtkCxxRevisionMacro(vtkSMDoubleRangeDomain, "$Revision: 1.19 $");
 
 struct vtkSMDoubleRangeDomainInternals
 {

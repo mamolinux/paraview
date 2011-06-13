@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGenericCutter.cxx,v $
+  Module:    vtkGenericCutter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -36,13 +36,13 @@
 #include "vtkGenericAttributeCollection.h"
 #include "vtkGenericAttribute.h"
 #include "vtkGenericCellTessellator.h"
+#include "vtkIncrementalPointLocator.h"
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkGenericCutter, "$Revision: 1.8 $");
 vtkStandardNewMacro(vtkGenericCutter);
 vtkCxxSetObjectMacro(vtkGenericCutter,CutFunction,vtkImplicitFunction);
-vtkCxxSetObjectMacro(vtkGenericCutter,Locator,vtkPointLocator);
+vtkCxxSetObjectMacro(vtkGenericCutter,Locator,vtkIncrementalPointLocator);
 
 //----------------------------------------------------------------------------
 // Construct with user-specified implicit function; initial value of 0.0; and
@@ -220,7 +220,8 @@ int vtkGenericCutter::RequestData(
   vtkIdType numCells=input->GetNumberOfCells();
   int numContours = this->ContourValues->GetNumberOfContours();
   
-  vtkIdType estimatedSize = (vtkIdType) pow ((double) numCells, .75) * numContours;
+  vtkIdType estimatedSize = static_cast<vtkIdType>(
+    pow(static_cast<double>(numCells), .75)) * numContours;
   estimatedSize = estimatedSize / 1024 * 1024; //multiple of 1024
   if (estimatedSize < 1024)
     {
@@ -312,7 +313,7 @@ int vtkGenericCutter::RequestData(
     {
     if ( !(count % updateCount) )
       {
-      this->UpdateProgress((double)count / numCells);
+      this->UpdateProgress(static_cast<double>(count) / numCells);
       abortExecute = this->GetAbortExecute();
       }
     

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkInteractorStyleTransferFunctionEditor.h,v $
+  Module:    vtkInteractorStyleTransferFunctionEditor.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,7 +31,7 @@ class VTK_EXPORT vtkInteractorStyleTransferFunctionEditor : public vtkInteractor
 {
 public:
   static vtkInteractorStyleTransferFunctionEditor* New();
-  vtkTypeRevisionMacro(vtkInteractorStyleTransferFunctionEditor, vtkInteractorStyle);
+  vtkTypeMacro(vtkInteractorStyleTransferFunctionEditor, vtkInteractorStyle);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

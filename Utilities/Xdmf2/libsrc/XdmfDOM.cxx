@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfDOM.cxx,v 1.22 2007/07/13 14:31:56 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/13 14:31:56 $ */
-/*  Version : $Revision: 1.22 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -23,6 +23,7 @@
 /*                                                                 */
 /*******************************************************************/
 #include "XdmfDOM.h"
+#include "XdmfElement.h"
 
 #include <libxml/globals.h>
 #include <libxml/parser.h>
@@ -30,7 +31,6 @@
 #include <libxml/xinclude.h>
 #include <libxml/xpath.h>
 #include <libxml/xpathInternals.h>
-
 
 XdmfDOM *HandleToXdmfDOM( XdmfConstString Source ){
   XdmfObject  *TempObj;
@@ -53,13 +53,12 @@ return(NextElement);
 
 
 XdmfDOM::XdmfDOM(){
-  this->WorkingDirectory = 0;
   this->NdgmHost = 0;
   this->Tree = NULL;
   this->Output = &cout;
   this->Input = &cin;
   this->Doc = NULL;
-
+  this->DTD = 1;
   this->OutputFileName = 0;
   XDMF_STRING_DUPLICATE(this->OutputFileName, "stdout");
   this->SetFileName("stdin");
@@ -73,11 +72,14 @@ XdmfDOM::XdmfDOM(){
 }
 
 XdmfDOM::~XdmfDOM(){
+   XdmfDebug("Destroying DOM");
   if( ( this->Output != &cout ) && ( this->Output != &cerr ) ) {
     ofstream *OldOutput = ( ofstream *)this->Output;
     OldOutput->close();
+    delete OldOutput;
   }
   if( this->Input != &cin ) {
+     XdmfDebug("Deleting Input");
     ifstream *OldInput = ( ifstream *)this->Input;
     OldInput->close();
     delete this->Input;
@@ -87,7 +89,27 @@ XdmfDOM::~XdmfDOM(){
   if ( this->OutputFileName ) {
     delete [] this->OutputFileName;
     }
-    if(this->Doc) xmlFreeDoc((xmlDoc *)this->Doc);
+    if(this->Doc) this->FreeDoc(this->Doc);
+}
+
+void XdmfDOM::FreePrivateData(XdmfXmlNode node)
+{
+	for(XdmfXmlNode currNode = node; currNode != NULL; currNode = currNode->next)
+	{
+		if(currNode->type == XML_ELEMENT_NODE)
+		{
+			delete (XdmfElementData*)currNode->_private;
+		}
+		FreePrivateData(currNode->children);
+	}
+}
+
+void XdmfDOM::FreeDoc(XdmfXmlDoc doc)
+{
+	xmlNode* rootElement = xmlDocGetRootElement(doc);
+	this->FreePrivateData(rootElement);
+	xmlFreeDoc(doc);
+  xmlCleanupParser();
 }
 
 XdmfInt32
@@ -195,8 +217,12 @@ XdmfDOM::SetInputFileName( XdmfConstString Filename ){
 
 XdmfInt32
 XdmfDOM::GenerateHead() {
-  *this->Output << "<?xml version=\"1.0\" ?>" << endl 
+	if(this->DTD){
+  	*this->Output << "<?xml version=\"1.0\" ?>" << endl 
         << "<!DOCTYPE Xdmf SYSTEM \"Xdmf.dtd\" []>" << endl ;
+	} else {
+  	*this->Output << "<?xml version=\"1.0\" ?>" << endl;
+	} 
   this->Output->flush();
   return( XDMF_SUCCESS );
 }
@@ -267,7 +293,7 @@ if(inxml) {
 if(pDoc){
     if(parserOptions & XML_PARSE_XINCLUDE){
         if (xmlXIncludeProcess(pDoc) < 0) {
-            xmlFreeDoc(pDoc);
+        	this->FreeDoc(pDoc);
             pDoc = NULL;
         }
     }
@@ -285,7 +311,7 @@ XdmfXmlNode Node;
 XdmfConstString  Attribute;
 
 // Remove Previous Data
-if(this->Doc) xmlFreeDoc((xmlDoc *)this->Doc);
+if(this->Doc) this->FreeDoc(this->Doc);
 this->Tree = NULL;
 
 Root = this->__Parse(inxml, &this->Doc);
@@ -316,22 +342,26 @@ XdmfInt32
 XdmfDOM::DeleteNode(XdmfXmlNode Node) {
 if(!Node) return(XDMF_FAIL);
 xmlUnlinkNode(Node);
+this->FreePrivateData(Node);
 xmlFreeNode(Node);
 return(XDMF_SUCCESS);
 }
 
 XdmfXmlNode
-XdmfDOM::Create(XdmfConstString Version){
+XdmfDOM::Create(XdmfConstString RootElementName, XdmfConstString Version){
     XdmfInt32   Status;
     ostrstream  XmlString;
+    XdmfString  constructed;
     const xmlChar *XmlNs = XINCLUDE_NS;
 
     if(!Version) {
         Version = XDMF_VERSION_STRING;
     }
     XmlString << "<?xml version=\"1.0\" ?>";
-    XmlString << "<Xdmf Version=\"" << Version << "\" xmlns:xi=\"" << XmlNs << "\" />" << ends;
-    Status = this->Parse(XmlString.str());
+    XmlString << "<" << RootElementName <<  " Version=\"" << Version << "\" xmlns:xi=\"" << XmlNs << "\" />" << ends;
+    constructed = XmlString.str();
+    Status = this->Parse(constructed);
+    delete [] constructed;
     if(Status == XDMF_FAIL) return(NULL);
     return(this->GetRoot());
 }
@@ -352,7 +382,7 @@ if(doc){
 if(NewNode){
     XdmfXmlNode Child;
     Child = this->Insert(Parent, NewNode);
-    xmlFreeDoc(doc);
+    this->FreeDoc(doc);
     return(Child);
 }
 return(NULL);
@@ -391,6 +421,7 @@ if(Parent){
         if(RealChild){
             return(RealChild);
         }
+        this->FreePrivateData(Child);
         xmlFreeNode(Child);
     }
 }
@@ -521,6 +552,43 @@ if ( !type ) {
     }
 }
 return(NULL);
+}
+
+
+XdmfXmlNode  
+XdmfDOM::FindNextElement(XdmfConstString TagName, XdmfXmlNode Node, XdmfInt32 IgnoreInfo) {
+
+XdmfString type = (XdmfString )TagName;
+XdmfXmlNode child;
+
+// this->SetDebug(1);
+if(TagName){
+    XdmfDebug("FindNextElement" << TagName);
+}else{
+    XdmfDebug("FindNextElement NULL");
+}
+if(!Node) {
+    if(!this->Tree) return( NULL );
+    Node = this->Tree->children;
+}
+if(!Node) return(NULL);
+if ( type ) {
+  if( STRNCASECMP( type, "NULL", 4 ) == 0 ) type = NULL;
+}
+
+child = XdmfGetNextElement(Node);
+while (child) {
+  if(IgnoreInfo && XDMF_WORD_CMP("Information", (const char *)(child)->name)){
+    // skip Information elements.
+  } else {
+    if(!type ||
+      (XDMF_WORD_CMP((const char *)type, (const char *)(child)->name))){
+      return child;
+    }
+  }
+  child = XdmfGetNextElement(child);
+}
+return (NULL);
 }
 
 XdmfXmlNode  
@@ -655,6 +723,14 @@ if(!Node) {
     Node = this->Tree;
 }
 if(!Node) return(0);
+/*
+cout << "For " << Attribute << " DOM Returning ";
+if((XdmfConstString)xmlGetProp(Node, (xmlChar *)Attribute)) {
+    cout << (XdmfConstString)xmlGetProp(Node, (xmlChar *)Attribute) << endl;
+    } else{
+        cout << " NULL " << endl;
+    }
+    */
 return((XdmfConstString)xmlGetProp(Node, (xmlChar *)Attribute));
 }
 
@@ -698,6 +774,7 @@ if( STRNCASECMP( Attribute, "CDATA", 5 ) == 0 ){
             (child->type == XML_CDATA_SECTION_NODE)) {
             // cout << "Deleting Node" << endl;
             xmlUnlinkNode(child);
+            this->FreePrivateData(child);
             xmlFreeNode(child);
         }
        child = next;
@@ -706,7 +783,11 @@ if( STRNCASECMP( Attribute, "CDATA", 5 ) == 0 ){
     text = xmlNewDocText(this->Doc, (const xmlChar *)Value);
     xmlAddChildList(Node, text);
 }else{
-    xmlSetProp(Node, (xmlChar *)Attribute, (xmlChar *)Value);
+    if(Value){
+        xmlSetProp(Node, (xmlChar *)Attribute, (xmlChar *)Value);
+    }else{
+        xmlUnsetProp(Node, (xmlChar *)Attribute);
+    }
 }
 }
 

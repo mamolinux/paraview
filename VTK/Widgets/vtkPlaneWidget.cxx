@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPlaneWidget.cxx,v $
+  Module:    vtkPlaneWidget.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -38,7 +38,6 @@
 #include "vtkSphereSource.h"
 #include "vtkTransform.h"
 
-vtkCxxRevisionMacro(vtkPlaneWidget, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkPlaneWidget);
 
 vtkCxxSetObjectMacro(vtkPlaneWidget,PlaneProperty,vtkProperty);
@@ -135,9 +134,6 @@ vtkPlaneWidget::vtkPlaneWidget() : vtkPolyDataSourceWidget()
   bounds[4] = -0.5;
   bounds[5] = 0.5;
 
-  // Initial creation of the widget, serves to initialize it
-  this->PlaceWidget(bounds);
-
   //Manage the picking stuff
   this->HandlePicker = vtkCellPicker::New();
   this->HandlePicker->SetTolerance(0.001);
@@ -158,10 +154,19 @@ vtkPlaneWidget::vtkPlaneWidget() : vtkPolyDataSourceWidget()
   
   this->CurrentHandle = NULL;
 
+  this->LastPickValid = 0;
+  this->HandleSizeFactor = 1.25;
+  this->SetHandleSize( 0.05 );
+  
   // Set up the initial properties
   this->CreateDefaultProperties();
   
   this->SelectRepresentation();
+  
+  // Initial creation of the widget, serves to initialize it
+  // Call PlaceWidget() LAST in the constructor as it depends on ivar
+  // values.
+  this->PlaceWidget(bounds);
 }
 
 vtkPlaneWidget::~vtkPlaneWidget()
@@ -510,7 +515,7 @@ int vtkPlaneWidget::HighlightHandle(vtkProp *prop)
     this->CurrentHandle->SetProperty(this->HandleProperty);
     }
 
-  this->CurrentHandle = (vtkActor *)prop;
+  this->CurrentHandle = static_cast<vtkActor *>(prop);
 
   if ( this->CurrentHandle )
     {
@@ -1089,7 +1094,7 @@ void vtkPlaneWidget::Rotate(int X, int Y, double *p1, double *p2, double *vpn)
     (X-this->Interactor->GetLastEventPosition()[0]) + 
     (Y-this->Interactor->GetLastEventPosition()[1])*
     (Y-this->Interactor->GetLastEventPosition()[1]);
-  theta = 360.0 * sqrt(l2/((double)size[0]*size[0]+size[1]*size[1]));
+  theta = 360.0 * sqrt(l2/(size[0]*size[0]+size[1]*size[1]));
 
   //Manipulate the transform to reflect the rotation
   this->Transform->Identity();
@@ -1142,8 +1147,7 @@ void vtkPlaneWidget::Spin(double *p1, double *p2)
   vtkMath::Cross(axis,rv,ax_cross_rv);
 
   // Spin angle
-  double theta = 
-    vtkMath::RadiansToDegrees() * vtkMath::Dot(v,ax_cross_rv)  / rs;
+  double theta = vtkMath::DegreesFromRadians( vtkMath::Dot( v, ax_cross_rv ) / rs );
 
   // Manipulate the transform to reflect the rotation
   this->Transform->Identity();
@@ -1346,7 +1350,20 @@ void vtkPlaneWidget::PlaceWidget(double bds[6])
 
 void vtkPlaneWidget::SizeHandles()
 {
-  double radius = this->vtk3DWidget::SizeHandles(1.25);
+  double radius = this->vtk3DWidget::SizeHandles(this->HandleSizeFactor);
+  
+  if (this->ValidPick && !this->LastPickValid)
+    {
+    // Adjust factor to preserve old radius.
+    double oldradius = this->HandleGeometry[0]->GetRadius();
+    if (oldradius != 0 && radius != 0)
+      {
+      this->HandleSizeFactor = oldradius / radius;
+      radius = oldradius;
+      }
+    }
+
+  this->LastPickValid = this->ValidPick;
   
   for(int i=0; i<4; i++)
     {
@@ -1358,6 +1375,7 @@ void vtkPlaneWidget::SizeHandles()
   this->ConeSource->SetRadius(radius);
   this->ConeSource2->SetHeight(2.0*radius);
   this->ConeSource2->SetRadius(radius);
+  
 }
 
 

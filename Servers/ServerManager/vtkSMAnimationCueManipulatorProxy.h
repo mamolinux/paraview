@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAnimationCueManipulatorProxy.h,v $
+  Module:    vtkSMAnimationCueManipulatorProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -41,7 +41,7 @@ struct vtkClientServerID;
 class VTK_EXPORT vtkSMAnimationCueManipulatorProxy : public vtkSMProxy
 {
 public:
-  vtkTypeRevisionMacro(vtkSMAnimationCueManipulatorProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMAnimationCueManipulatorProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 //BTX
   // Description:

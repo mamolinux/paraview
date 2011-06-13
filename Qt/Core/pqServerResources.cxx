@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqServerResources.cxx,v $
+   Module:    pqServerResources.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -32,7 +32,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqApplicationCore.h"
 #include "pqObjectBuilder.h"
-#include "pqReaderFactory.h"
 #include "pqServer.h"
 #include "pqServerResources.h"
 #include "pqServerStartups.h"
@@ -166,7 +165,7 @@ void pqServerResources::open(pqServer* server, const pqServerResource& resource)
       // Get the root element from the parser.
       if(vtkPVXMLElement* const root = xmlParser->GetRootElement())
         {
-        pqApplicationCore::instance()->loadState(root, server, 0/*this->getActiveRenderModule()*/);
+        pqApplicationCore::instance()->loadState(root, server);
         }
       else
         {
@@ -194,6 +193,18 @@ void pqServerResources::open(pqServer* server, const pqServerResource& resource)
           }
         QStringList files;
         files.push_back(resource.path());
+        QString extrafilesCount = resource.data("extrafilesCount");
+        if (!extrafilesCount.isEmpty() && extrafilesCount.toInt() > 0)
+          {
+          for (int cc=0; cc < extrafilesCount.toInt(); cc++)
+            {
+            QString extrafile = resource.data(QString("file.%1").arg(cc));
+            if (!extrafile.isEmpty())
+              {
+              files.push_back(extrafile);
+              }
+            }
+          }
         reader = builder->createReader(
           readerGroup, readerName, files, server);
         if (ustack)

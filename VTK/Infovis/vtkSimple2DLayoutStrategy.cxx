@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSimple2DLayoutStrategy.cxx,v $
+  Module:    vtkSimple2DLayoutStrategy.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,37 +12,36 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 
 #include "vtkSimple2DLayoutStrategy.h"
 
-#include <vtkCellArray.h>
-#include <vtkCellData.h>
-#include <vtkCommand.h>
-#include <vtkDataArray.h>
-#include <vtkFloatArray.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkMath.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-
-#include "vtkAbstractGraph.h"
+#include "vtkCellArray.h"
+#include "vtkCellData.h"
+#include "vtkCommand.h"
+#include "vtkDataArray.h"
+#include "vtkEdgeListIterator.h"
+#include "vtkFloatArray.h"
 #include "vtkGraph.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkMath.h"
+#include "vtkObjectFactory.h"
+#include "vtkPointData.h"
+#include "vtkPoints.h"
+#include "vtkSmartPointer.h"
 #include "vtkTree.h"
 
-
-vtkCxxRevisionMacro(vtkSimple2DLayoutStrategy, "$Revision: 1.18 $");
 vtkStandardNewMacro(vtkSimple2DLayoutStrategy);
 
 #ifndef MIN
 #define MIN(x, y)       ((x) < (y) ? (x) : (y))
 #endif
-
 
 // Cool-down function.
 static inline float CoolDown(float t, float r) 
@@ -60,16 +59,16 @@ vtkSimple2DLayoutStrategy::vtkSimple2DLayoutStrategy()
   this->AttractionArray = vtkFloatArray::New();
     
   this->RandomSeed = 123;
-  this->IterationsPerLayout = 100;
-  this->InitialTemperature = 5;
+  this->IterationsPerLayout = 200;
+  this->InitialTemperature = 1;
   this->CoolDownRate = 50.0;
   this->LayoutComplete = 0;
   this->EdgeWeightField = 0;
   this->SetEdgeWeightField("weight");
   this->RestDistance = 0;
   this->Jitter = true;
-  this->MaxNumberOfIterations = 100;
-  this->EdgeArray = NULL;
+  this->MaxNumberOfIterations = 200;
+  this->EdgeArray = 0;
 }
 
 // ----------------------------------------------------------------------
@@ -79,6 +78,11 @@ vtkSimple2DLayoutStrategy::~vtkSimple2DLayoutStrategy()
   this->SetEdgeWeightField(0);
   this->RepulsionArray->Delete();
   this->AttractionArray->Delete();
+  if (this->EdgeArray)
+    {
+    delete [] this->EdgeArray;
+    this->EdgeArray = NULL;
+    }
 }
 
 // ----------------------------------------------------------------------
@@ -86,10 +90,10 @@ vtkSimple2DLayoutStrategy::~vtkSimple2DLayoutStrategy()
 // Set the graph that will be laid out
 void vtkSimple2DLayoutStrategy::Initialize()
 {
-  srand(this->RandomSeed);
+  vtkMath::RandomSeed(this->RandomSeed);
 
   // Set up some quick access variables
-  vtkPoints* pts = this->Graph->GetPoints();
+  vtkPoints *pts = this->Graph->GetPoints();
   vtkIdType numVertices = this->Graph->GetNumberOfVertices();
   vtkIdType numEdges = this->Graph->GetNumberOfEdges();
   
@@ -115,7 +119,7 @@ void vtkSimple2DLayoutStrategy::Initialize()
   // The optimal distance between vertices.
   if (this->RestDistance == 0)
     {
-    this->RestDistance = sqrt(1.0 / div);
+    this->RestDistance = 1.0/div;
     }
     
   // Set up array to store repulsion values
@@ -149,15 +153,15 @@ void vtkSimple2DLayoutStrategy::Initialize()
     // Jitter x and y, skip z
     for (vtkIdType i=0; i<numVertices*3; i+=3)
       {
-      rawPointData[i] += this->RestDistance*(static_cast<float>(rand())/RAND_MAX - .5);
-      rawPointData[i+1] += this->RestDistance*(static_cast<float>(rand())/RAND_MAX - .5);
+      rawPointData[i] += this->RestDistance*(vtkMath::Random() - .5);
+      rawPointData[i+1] += this->RestDistance*(vtkMath::Random() - .5);
       }
     }
 
   // Get the weight array
   vtkDataArray* weightArray = NULL;
   double weight, maxWeight = 1;
-  if (this->EdgeWeightField != NULL)
+  if (this->WeightEdges && this->EdgeWeightField != NULL)
     {
     weightArray = vtkDataArray::SafeDownCast(this->Graph->GetEdgeData()->GetAbstractArray(this->EdgeWeightField));
     if (weightArray != NULL)
@@ -174,18 +178,22 @@ void vtkSimple2DLayoutStrategy::Initialize()
     }
     
   // Load up the edge data structures
-  for (vtkIdType i=0; i<numEdges; ++i)
+  vtkSmartPointer<vtkEdgeListIterator> edges =
+    vtkSmartPointer<vtkEdgeListIterator>::New();
+  this->Graph->GetEdges(edges);
+  while (edges->HasNext())
     {
-    this->EdgeArray[i].from = this->Graph->GetSourceVertex(i);
-    this->EdgeArray[i].to = this->Graph->GetTargetVertex(i);
+    vtkEdgeType e = edges->Next();
+    this->EdgeArray[e.Id].from = e.Source;
+    this->EdgeArray[e.Id].to = e.Target;
     if (weightArray != NULL)
       {
-      weight = weightArray->GetTuple1(i);
-      this->EdgeArray[i].weight = weight / maxWeight;
+      weight = weightArray->GetTuple1(e.Id);
+      this->EdgeArray[e.Id].weight = weight / maxWeight;
       }
     else
       {
-      this->EdgeArray[i].weight = 1.0;
+      this->EdgeArray[e.Id].weight = 1.0;
       }
     }
     
@@ -337,6 +345,9 @@ void vtkSimple2DLayoutStrategy::Layout()
     // I'm done
     this->LayoutComplete = 1;
     }
+
+  // Mark the points as modified
+  this->Graph->GetPoints()->Modified();
 }
 
 void vtkSimple2DLayoutStrategy::PrintSelf(ostream& os, vtkIndent indent)
@@ -347,7 +358,6 @@ void vtkSimple2DLayoutStrategy::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "MaxNumberOfIterations: " << this->MaxNumberOfIterations << endl;
   os << indent << "IterationsPerLayout: " << this->IterationsPerLayout << endl;
   os << indent << "CoolDownRate: " << this->CoolDownRate << endl;
-  os << indent << "EdgeWeightField: " << (this->EdgeWeightField ? this->EdgeWeightField : "(none)") << endl;
   os << indent << "Jitter: " << (this->Jitter ? "True" : "False") << endl;
   os << indent << "RestDistance: " << this->RestDistance << endl;
 }

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAnimationPlayerProxy.cxx,v $
+  Module:    vtkSMAnimationPlayerProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -49,7 +49,6 @@ private:
 };
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkSMAnimationPlayerProxy);
-vtkCxxRevisionMacro(vtkSMAnimationPlayerProxy, "$Revision: 1.1 $");
 //----------------------------------------------------------------------------
 vtkSMAnimationPlayerProxy::vtkSMAnimationPlayerProxy()
 {

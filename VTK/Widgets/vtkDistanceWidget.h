@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDistanceWidget.h,v $
+  Module:    vtkDistanceWidget.h,v
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -81,7 +81,7 @@ public:
 
   // Description:
   // Standard methods for a VTK class.
-  vtkTypeRevisionMacro(vtkDistanceWidget,vtkAbstractWidget);
+  vtkTypeMacro(vtkDistanceWidget,vtkAbstractWidget);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -106,6 +106,7 @@ public:
   // Methods to change the whether the widget responds to interaction.
   // Overridden to pass the state to component widgets.
   virtual void SetProcessEvents(int);
+
 protected:
   vtkDistanceWidget();
   ~vtkDistanceWidget();

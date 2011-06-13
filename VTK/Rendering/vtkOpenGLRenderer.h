@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLRenderer.h,v $
+  Module:    vtkOpenGLRenderer.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,6 +23,7 @@
 #include "vtkRenderer.h"
 
 class vtkOpenGLRendererLayerList; // Pimpl
+class vtkShaderProgram2;
 
 class VTK_RENDERING_EXPORT vtkOpenGLRenderer : public vtkRenderer
 {
@@ -31,7 +32,7 @@ protected:
 
 public:
   static vtkOpenGLRenderer *New();
-  vtkTypeRevisionMacro(vtkOpenGLRenderer,vtkRenderer);
+  vtkTypeMacro(vtkOpenGLRenderer,vtkRenderer);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -62,6 +63,13 @@ public:
   // If so, the uniform variables UseTexture and Texture can be set.
   // (Used by vtkOpenGLProperty or vtkOpenGLTexture)
   int GetDepthPeelingHigherLayer();
+  
+  //BTX
+  // Description:
+  // 
+  vtkGetObjectMacro(ShaderProgram,vtkShaderProgram2);
+  virtual void SetShaderProgram(vtkShaderProgram2 *program);
+  //ETX
   
 protected:
   vtkOpenGLRenderer();
@@ -96,6 +104,7 @@ protected:
   //BTX
   friend class vtkOpenGLProperty;
   friend class vtkOpenGLTexture;
+  friend class vtkOpenGLImageActor;
   //ETX
   
   // Description:
@@ -143,6 +152,8 @@ protected:
   // If so, the uniform variables UseTexture and Texture can be set.
   // (Used by vtkOpenGLProperty or vtkOpenGLTexture)
   int DepthPeelingHigherLayer;
+  
+  vtkShaderProgram2 *ShaderProgram;
   
 private:
   vtkOpenGLRenderer(const vtkOpenGLRenderer&);  // Not implemented.

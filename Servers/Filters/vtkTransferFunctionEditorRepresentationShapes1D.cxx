@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTransferFunctionEditorRepresentationShapes1D.cxx,v $
+  Module:    vtkTransferFunctionEditorRepresentationShapes1D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -16,7 +16,6 @@
 
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkTransferFunctionEditorRepresentationShapes1D, "$Revision: 1.1 $");
 vtkStandardNewMacro(vtkTransferFunctionEditorRepresentationShapes1D);
 
 //----------------------------------------------------------------------------

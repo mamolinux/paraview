@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaView
-   Module:    $RCSfile: pqDoubleRangeWidget.h,v $
+   Module:    pqDoubleRangeWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -42,7 +42,11 @@ class QLineEdit;
 class QTWIDGETS_EXPORT pqDoubleRangeWidget : public QWidget
 {
   Q_OBJECT
-  Q_PROPERTY(double value READ value WRITE setValue)
+  Q_PROPERTY(double value READ value WRITE setValue USER true)
+  Q_PROPERTY(double minimum READ minimum WRITE setMinimum)
+  Q_PROPERTY(double maximum READ maximum WRITE setMaximum)
+  Q_PROPERTY(bool   strictRange READ strictRange WRITE setStrictRange)
+  Q_PROPERTY(int resolution READ resolution WRITE setResolution)
 public:
   /// constructor requires the proxy, property
   pqDoubleRangeWidget(QWidget* parent = NULL);
@@ -55,10 +59,21 @@ public:
   double minimum() const;
   // get the max range value
   double maximum() const;
+ 
+  // returns whether the line edit is also limited 
+  bool strictRange() const;
+
+  // returns the resolution.
+  int resolution() const;
   
 signals:
   /// signal the value changed
   void valueChanged(double);
+
+  /// signal the value was edited
+  /// this means the user is done changing text
+  /// or the slider was moved
+  void valueEdited(double);
 
 public slots:
   /// set the value
@@ -69,17 +84,29 @@ public slots:
   // set the max range value
   void setMaximum(double);
 
+  // set the range on both the slider and line edit's validator
+  // whereas other methods just do it on the slider
+  void setStrictRange(bool);
+
+  // set the resolution.
+  void setResolution(int);
+
 private slots:
   void sliderChanged(int);
   void textChanged(const QString&);
+  void editingFinished();
+  void updateValidator();
+  void updateSlider();
 
 private:
+  int Resolution;
   double Value;
   double Minimum;
   double Maximum;
   QSlider* Slider;
   QLineEdit* LineEdit;
   bool BlockUpdate;
+  bool StrictRange;
 };
 
 #endif

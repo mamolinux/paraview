@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfDataDesc.h,v 1.1 2006/12/15 21:55:21 clarke Exp $  */
-/*  Date : $Date: 2006/12/15 21:55:21 $ */
-/*  Version : $Revision: 1.1 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -32,15 +32,18 @@
 #define XDMF_HYPERSLAB    1
 #define XDMF_COORDINATES  2
 
+class XdmfDsmBuffer;
+
+
 //! Number Type and Shape
 /*!
     XdmfDataDesc is a class to operate of the \b TYPE and \b SHAPE of data.
-    The \b TYPE refers to wheather the data is Interger or Floating Point
-    and its percision (i.e. 64 bit floats, 32 bit ints). The \b SHAPE refers to
+    The \b TYPE refers to whether the data is Integer or Floating Point
+    and its precision (i.e. 64 bit floats, 32 bit ints). The \b SHAPE refers to
     the \b rank and \b dimensions of the data. The \b rank is the number of
     dimensions. The \b dimensions are the length of each extent. For example,
     if we have an array that is 10x20x30 then the rank is 3 and the dimensions
-    are 10,20,30. Data is specified with it's slowest changing dimension listed 
+    are 10,20,30. Data is specified with its slowest changing dimension listed 
     first. So for a datset with IDim = 100, JDim = 200, and KDim = 300, the
     shape would be (300, 200, 100).
 
@@ -133,6 +136,12 @@ public :
 //! Get the number of total elements in a dataset
   XdmfInt64  GetNumberOfElements( void );
 
+//! Get the Compression Value
+  XdmfGetValueMacro( Compression, XdmfInt32 );
+//! Set the Compression Value
+  XdmfSetValueMacro( Compression, XdmfInt32 );
+  XdmfInt32 SetCompression(){return(this->SetCompression(0));};
+
 //! Get the number of dimensions
   XdmfGetValueMacro( Rank, XdmfInt32 );
 //! Get the length of each dimension
@@ -189,6 +198,16 @@ public :
   XdmfConstString  GetMemberTypeAsString( XdmfInt64 Index );
 //! Get the member offset
   XdmfInt64  GetMemberOffset( XdmfInt64 Index );
+//! Set the name of the Heavy Data Set when written (if applicable)
+  XdmfSetStringMacro(HeavyDataSetName);
+//! Get the name of the Heavy Data Set when written (if applicable)
+  XdmfGetStringMacro(HeavyDataSetName);
+//! Get DSM Buffer
+  XdmfGetValueMacro(DsmBuffer, XdmfDsmBuffer *);
+//! Set DSM Buffer
+  XdmfSetValueMacro(DsmBuffer, XdmfDsmBuffer *);
+
+
 
 
 //! Internal Method to Copy From Exiting Type and Space
@@ -206,6 +225,7 @@ protected:
   XdmfInt32  SelectionType;
   XdmfInt32  NumberType;
   XdmfInt32  Rank;
+  XdmfInt32  Compression;
   XdmfInt64  NextOffset;
   XdmfInt64  Dimension[XDMF_MAX_DIMENSION];
 #if (H5_VERS_MAJOR>1)||((H5_VERS_MAJOR==1)&&((H5_VERS_MINOR>6)||((H5_VERS_MINOR==6)&&(H5_VERS_RELEASE>=4))))
@@ -218,6 +238,8 @@ protected:
 
   void SetShapeString(XdmfConstString shape);
   XdmfString ShapeString;
+  XdmfString   HeavyDataSetName;
+  XdmfDsmBuffer *DsmBuffer;
 };
 
 #endif // __XdmfDataDesc_h

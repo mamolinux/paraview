@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkQueueIterator.h,v $
+  Module:    vtkQueueIterator.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

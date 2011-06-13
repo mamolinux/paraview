@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVServerArraySelection.cxx,v $
+  Module:    vtkPVServerArraySelection.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,7 +25,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVServerArraySelection);
-vtkCxxRevisionMacro(vtkPVServerArraySelection, "$Revision: 1.6 $");
 
 //----------------------------------------------------------------------------
 class vtkPVServerArraySelectionInternals

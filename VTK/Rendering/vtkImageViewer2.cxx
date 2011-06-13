@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageViewer2.cxx,v $
+  Module:    vtkImageViewer2.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 #include "vtkRenderWindowInteractor.h"
 #include "vtkRenderer.h"
 
-vtkCxxRevisionMacro(vtkImageViewer2, "$Revision: 1.38 $");
 vtkStandardNewMacro(vtkImageViewer2);
 
 //----------------------------------------------------------------------------
@@ -390,12 +389,12 @@ void vtkImageViewer2::UpdateDisplayExtent()
         {
         double bounds[6];
         this->ImageActor->GetBounds(bounds);
-        double spos = (double)bounds[this->SliceOrientation * 2];
-        double cpos = (double)cam->GetPosition()[this->SliceOrientation];
+        double spos = bounds[this->SliceOrientation * 2];
+        double cpos = cam->GetPosition()[this->SliceOrientation];
         double range = fabs(spos - cpos);
         double *spacing = input->GetSpacing();
         double avg_spacing = 
-          ((double)spacing[0] + (double)spacing[1] + (double)spacing[2]) / 3.0;
+          (spacing[0] + spacing[1] + spacing[2]) / 3.0;
         cam->SetClippingRange(
           range - avg_spacing * 3.0, range + avg_spacing * 3.0);
         }
@@ -643,7 +642,7 @@ void vtkImageViewer2::Render()
     // Initialize the size if not set yet
 
     vtkImageData *input = this->GetInput();
-    if (this->RenderWindow->GetSize()[0] == 0 && input)
+    if (input)
       {
       input->UpdateInformation();
       int *w_ext = input->GetWholeExtent();
@@ -669,8 +668,11 @@ void vtkImageViewer2::Render()
         }
 
       // if it would be smaller than 150 by 100 then limit to 150 by 100
-      this->RenderWindow->SetSize(
-        xs < 150 ? 150 : xs, ys < 100 ? 100 : ys);
+      if (this->RenderWindow->GetSize()[0] == 0)
+        {
+        this->RenderWindow->SetSize(
+          xs < 150 ? 150 : xs, ys < 100 ? 100 : ys);
+        }
 
       if (this->Renderer)
         {

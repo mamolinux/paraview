@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSelectionConverter.cxx,v $
+  Module:    vtkSelectionConverter.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -16,19 +16,23 @@
 
 #include "vtkAlgorithm.h"
 #include "vtkCellData.h"
-#include "vtkPointData.h"
 #include "vtkDataSet.h"
+#include "vtkIdList.h"
 #include "vtkIdTypeArray.h"
 #include "vtkInformation.h"
 #include "vtkObjectFactory.h"
+#include "vtkPointData.h"
 #include "vtkProcessModule.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkSelectionSerializer.h"
-#include "vtkIdList.h"
-#include "vtkstd/set"
+#include "vtkSmartPointer.h"
+#include "vtkUnsignedIntArray.h"
+
+#include <vtkstd/map>
+#include <vtkstd/set>
 
 vtkStandardNewMacro(vtkSelectionConverter);
-vtkCxxRevisionMacro(vtkSelectionConverter, "$Revision: 1.12 $");
 
 //----------------------------------------------------------------------------
 vtkSelectionConverter::vtkSelectionConverter()
@@ -40,57 +44,126 @@ vtkSelectionConverter::~vtkSelectionConverter()
 {
 }
 
+class vtkSelectionConverter::vtkKeyType
+{
+public:
+  unsigned int HierarchicalIndex[2];
+  unsigned int CompositeIndex;
+
+  vtkKeyType()
+    {
+    this->CompositeIndex = 0;
+    this->HierarchicalIndex[0]=0;
+    this->HierarchicalIndex[1]=0;
+    }
+  vtkKeyType(unsigned int ci)
+    {
+    this->CompositeIndex = ci;
+    this->HierarchicalIndex[0]=0;
+    this->HierarchicalIndex[1]=0;
+    }
+  vtkKeyType(unsigned int level, unsigned int index)
+    {
+    this->CompositeIndex = 0;
+    this->HierarchicalIndex[0] = level;
+    this->HierarchicalIndex[1] = index;
+    }
+  bool operator < (const vtkKeyType& other) const
+    {
+    if (this->CompositeIndex == other.CompositeIndex)
+      {
+      if (this->HierarchicalIndex[0] == other.HierarchicalIndex[0])
+        {
+        return this->HierarchicalIndex[1] < other.HierarchicalIndex[1];
+        }
+      return this->HierarchicalIndex[0] < other.HierarchicalIndex[0];
+      }
+    return this->CompositeIndex < other.CompositeIndex;
+    }
+};
+
 //----------------------------------------------------------------------------
 void vtkSelectionConverter::Convert(vtkSelection* input, vtkSelection* output,
   int global_ids)
 {
-  output->Clear();
+  output->Initialize();
+  for (unsigned int i = 0; i < input->GetNumberOfNodes(); ++i)
+    {
+    vtkInformation *nodeProps = input->GetNode(i)->GetProperties();
+    if (!nodeProps->Has(vtkSelectionNode::PROCESS_ID()) ||
+        ( nodeProps->Get(vtkSelectionNode::PROCESS_ID()) ==
+          vtkProcessModule::GetProcessModule()->GetPartitionId() )
+      )
+      {
+      this->Convert(input->GetNode(i), output, global_ids);
+      }
+    }
+}
 
+//----------------------------------------------------------------------------
+void vtkSelectionConverter::Convert(vtkSelectionNode* input, vtkSelection* outputSel,
+  int global_ids)
+{
+  vtkSmartPointer<vtkSelectionNode> output = vtkSmartPointer<vtkSelectionNode>::New();
   vtkInformation* inputProperties =  input->GetProperties();
   vtkInformation* outputProperties = output->GetProperties();
-  
+
   if (global_ids)
     {
     outputProperties->Set(
-      vtkSelection::CONTENT_TYPE(),
-      vtkSelection::GLOBALIDS);
+      vtkSelectionNode::CONTENT_TYPE(),
+      vtkSelectionNode::GLOBALIDS);
     }
   else
     {
     outputProperties->Set(
-      vtkSelection::CONTENT_TYPE(),
-      inputProperties->Get(vtkSelection::CONTENT_TYPE()));
+      vtkSelectionNode::CONTENT_TYPE(),
+      inputProperties->Get(vtkSelectionNode::CONTENT_TYPE()));
     }
 
-
+#if 0
   unsigned int numChildren = input->GetNumberOfChildren();
   for (unsigned int i=0; i<numChildren; i++)
     {
     vtkInformation *childProps = input->GetChild(i)->GetProperties();
-    if (!childProps->Has(vtkSelection::PROCESS_ID()) ||
-        ( childProps->Get(vtkSelection::PROCESS_ID()) ==
+    if (!childProps->Has(vtkSelectionNode::PROCESS_ID()) ||
+        ( childProps->Get(vtkSelectionNode::PROCESS_ID()) ==
           vtkProcessModule::GetProcessModule()->GetPartitionId() )
       )
       {
-      vtkSelection* newOutput = vtkSelection::New();
+      vtkSelection* newOutput = vtkSelectionNode::New();
       this->Convert(input->GetChild(i), newOutput, global_ids);
-      output->AddChild(newOutput);
+      if (newOutput->GetNumberOfChildren() > 0)
+        {
+        for (unsigned int cc=0; cc < newOutput->GetNumberOfChildren(); cc++)
+          {
+          output->AddChild(newOutput->GetChild(cc));
+          }
+        }
+      else
+        {
+        output->AddChild(newOutput);
+        }
       newOutput->Delete();
       }
     }
+#endif
 
-  if (inputProperties->Get(vtkSelection::CONTENT_TYPE()) !=
-      vtkSelection::INDICES
-      ||
-      !inputProperties->Has(vtkSelection::FIELD_TYPE())
-      ||
-      inputProperties->Get(vtkSelection::FIELD_TYPE()) !=
-      vtkSelection::CELL)
+  if (inputProperties->Get(vtkSelectionNode::CONTENT_TYPE()) !=
+    vtkSelectionNode::INDICES ||
+    !inputProperties->Has(vtkSelectionNode::FIELD_TYPE()))
     {
     return;
     }
-      
-  if (!inputProperties->Has(vtkSelection::SOURCE_ID()) ||
+
+  if (inputProperties->Get(vtkSelectionNode::FIELD_TYPE()) != vtkSelectionNode::CELL &&
+    inputProperties->Get(vtkSelectionNode::FIELD_TYPE()) != vtkSelectionNode::POINT)
+    {
+    // We can only handle point or cell selections.
+    return;
+    }
+
+  if (!inputProperties->Has(vtkSelectionNode::SOURCE_ID()) ||
       !inputProperties->Has(vtkSelectionSerializer::ORIGINAL_SOURCE_ID()))
     {
     return;
@@ -106,7 +179,7 @@ void vtkSelectionConverter::Convert(vtkSelection* input, vtkSelection* output,
   vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
 
   vtkClientServerID id;
-  id.ID = inputProperties->Get(vtkSelection::SOURCE_ID());
+  id.ID = inputProperties->Get(vtkSelectionNode::SOURCE_ID());
   vtkAlgorithm* geomAlg = vtkAlgorithm::SafeDownCast(
     pm->GetObjectFromID(id));
   if (!geomAlg)
@@ -121,48 +194,33 @@ void vtkSelectionConverter::Convert(vtkSelection* input, vtkSelection* output,
     return;
     }
 
-  vtkIdTypeArray* cellMapArray = vtkIdTypeArray::SafeDownCast(
-    ds->GetCellData()->GetArray("vtkOriginalCellIds"));
-  if (!cellMapArray)
+  if (global_ids)
     {
+    vtkErrorMacro("Global id selection no longer supported.");
     return;
     }
 
-  /// Get the dataset from the input of the geom filter from which
-  /// we get the global ids, if required.
-  id.ID = inputProperties->Get(vtkSelectionSerializer::ORIGINAL_SOURCE_ID());
-  vtkAlgorithm* originalAlg = vtkAlgorithm::SafeDownCast(
-    pm->GetObjectFromID(id));
-  vtkDataSet* originalDS = originalAlg? 
-    vtkDataSet::SafeDownCast(originalAlg->GetOutputDataObject(0)) : 0;
-  vtkIdTypeArray* globalIdsArray = originalDS?
-    vtkIdTypeArray::SafeDownCast(originalDS->GetCellData()->GetGlobalIds()): 0;
+  // NOTE: these are cell-data arrays.
+  vtkUnsignedIntArray* compositeIndexArray = vtkUnsignedIntArray::SafeDownCast(
+    ds->GetCellData()->GetArray("vtkCompositeIndex"));
+  // compositeIndexArray may not be present at all if the input dataset is not a
+  // composite dataset.
+  vtkUnsignedIntArray* amrLevelArray = vtkUnsignedIntArray::SafeDownCast(
+    ds->GetCellData()->GetArray("vtkAMRLevel")); // may be null.
+  vtkUnsignedIntArray* amrIndexArray = vtkUnsignedIntArray::SafeDownCast(
+    ds->GetCellData()->GetArray("vtkAMRIndex")); // may be null.
 
-  if (global_ids && !globalIdsArray)
-    {
-    return;
-    }
-
-
-  vtkIdTypeArray* outputArray = vtkIdTypeArray::New();
+  // key == composite index or hierarchical index.
+  // value == set of indices.
+  // If compositeIndexArray is NULL, then all indicies are put under key==0.
+  typedef vtkstd::map<vtkKeyType, vtkstd::set<vtkIdType> > indicesType;
+  indicesType indices;
 
   vtkIdType numHits = inputList->GetNumberOfTuples() *
     inputList->GetNumberOfComponents();
 
-  vtkIdTypeArray* vertptrs = vtkIdTypeArray::SafeDownCast(
-    input->GetSelectionData()->GetArray("vertptrs"));
-  vtkIdTypeArray* vertlist = vtkIdTypeArray::SafeDownCast(
-    input->GetSelectionData()->GetArray("vertlist"));
-  if (inputProperties->Has(vtkSelection::INDEXED_VERTICES())
-      &&
-      (inputProperties->Get(vtkSelection::INDEXED_VERTICES()) == 1)
-      &&
-      vertptrs
-      &&
-      vertlist
-    )
-    {    
-
+  if (inputProperties->Get(vtkSelectionNode::FIELD_TYPE()) == vtkSelectionNode::POINT)
+    {
     vtkIdTypeArray* pointMapArray = vtkIdTypeArray::SafeDownCast(
       ds->GetPointData()->GetArray("vtkOriginalPointIds"));
     if (!pointMapArray)
@@ -170,76 +228,155 @@ void vtkSelectionConverter::Convert(vtkSelection* input, vtkSelection* output,
       return;
       }
 
-    outputProperties->Set(vtkSelection::FIELD_TYPE(),vtkSelection::POINT);
+    outputProperties->Set(vtkSelectionNode::FIELD_TYPE(), vtkSelectionNode::POINT);
 
     vtkIdList *idlist = vtkIdList::New();
-    vtkstd::set<vtkIdType> visverts;
 
     //lookup each hit cell in the polygonal shell, and find those of its
     //vertices which were hit. For those lookup vertex id in original data set.
     for (vtkIdType hitId=0; hitId<numHits; hitId++)
       {
-      vtkIdType ptr = vertptrs->GetValue(hitId);
-      if (ptr != -1)
+      vtkIdType geomPointId = inputList->GetValue(hitId);
+      if (geomPointId < 0 || geomPointId >=  pointMapArray->GetNumberOfTuples())
         {
-        vtkIdType cellIndex = inputList->GetValue(hitId);
-        ds->GetCellPoints(cellIndex, idlist);
-
-        vtkIdType npts = vertlist->GetValue(ptr);
-        for (vtkIdType v = 0; v < npts; v++)
-          {
-          vtkIdType idx = vertlist->GetValue(ptr+1+v);
-          vtkIdType ptId = idlist->GetId(idx); 
-          if (pointMapArray)
-            {
-            ptId = pointMapArray->GetValue(ptId);
-            }
-          visverts.insert(ptId);
-          }
+        continue;
         }
-      }
+      vtkIdType pointId = pointMapArray->GetValue(geomPointId);
 
-    //this set is just to eliminate duplicates
-    vtkstd::set<vtkIdType>::iterator sit;
-    for (sit = visverts.begin(); sit != visverts.end(); sit++)
-      {
-      outputArray->InsertNextValue(*sit);      
+      // Composite index information is available only on cells, hence, 
+      // for each point we find the first cell it belongs to and then lookup the
+      // composite index.
+      ds->GetPointCells(geomPointId, idlist);
+      vtkIdType geomCellId = 0;
+      if (idlist->GetNumberOfIds() > 0)
+        {
+        geomCellId = idlist->GetId(0);
+        }
+      vtkKeyType key;
+      if (amrLevelArray && amrIndexArray)
+        {
+        unsigned int val[2];
+        amrLevelArray->GetTupleValue(geomCellId, &val[0]);
+        amrIndexArray->GetTupleValue(geomCellId, &val[1]);
+        key = vtkKeyType(val[0], val[1]);
+        }
+      else if (compositeIndexArray)
+        {
+        unsigned int composite_index = 0;
+        composite_index = compositeIndexArray->GetValue(geomCellId);
+        key = vtkKeyType(composite_index);
+        }
+      vtkstd::set<vtkIdType>& visverts = indices[key];
+      visverts.insert(pointId);
       }
-
     idlist->Delete();
     }
-  else 
+  else
     {
-    outputArray->SetNumberOfTuples(numHits);
-
+    vtkIdTypeArray* cellMapArray = vtkIdTypeArray::SafeDownCast(
+      ds->GetCellData()->GetArray("vtkOriginalCellIds"));
+    if (!cellMapArray)
+      {
+      return;
+      }
+    
     for (vtkIdType hitId=0; hitId<numHits; hitId++)
       {
-      vtkIdType cellIndex = cellMapArray->GetValue(inputList->GetValue(hitId));
-      if (global_ids)
+      vtkIdType geomCellId = inputList->GetValue(hitId);
+      vtkIdType cellIndex = cellMapArray->GetValue(geomCellId);
+
+      vtkKeyType key;
+      if (amrLevelArray && amrIndexArray)
         {
-        vtkIdType globalId = globalIdsArray->GetValue(cellIndex);
-        outputArray->SetValue(hitId, globalId);
+        unsigned int val[2];
+        amrLevelArray->GetTupleValue(geomCellId, &val[0]);
+        amrIndexArray->GetTupleValue(geomCellId, &val[1]);
+        key = vtkKeyType(val[0], val[1]);
         }
-      else
+      else if (compositeIndexArray)
         {
-        outputArray->SetValue(hitId, cellIndex);
+        unsigned int composite_index =
+          compositeIndexArray->GetValue(geomCellId);
+        key = vtkKeyType(composite_index);
         }
+      vtkstd::set<vtkIdType>& cellindices = indices[key];
+      cellindices.insert(cellIndex);
       }
     }
 
-
   outputProperties->Set(
-    vtkSelection::SOURCE_ID(),
+    vtkSelectionNode::SOURCE_ID(),
     inputProperties->Get(vtkSelectionSerializer::ORIGINAL_SOURCE_ID()));
-  
-  if (inputProperties->Has(vtkSelection::PROCESS_ID()))
+
+  if (inputProperties->Has(vtkSelectionNode::PROCESS_ID()))
     {
-    outputProperties->Set(vtkSelection::PROCESS_ID(),
-                          inputProperties->Get(vtkSelection::PROCESS_ID()));
+    outputProperties->Set(vtkSelectionNode::PROCESS_ID(),
+                          inputProperties->Get(vtkSelectionNode::PROCESS_ID()));
     }
-  
-  output->SetSelectionList(outputArray);
-  outputArray->Delete();
+
+  if (indices.size() > 1)
+    {
+    indicesType::iterator mit;
+    for (mit=indices.begin(); mit != indices.end(); ++mit)
+      {
+      vtkSelectionNode* child = vtkSelectionNode::New();
+      child->GetProperties()->Copy(outputProperties, /*deep=*/0);
+      if (amrLevelArray && amrIndexArray)
+        {
+        child->GetProperties()->Set(vtkSelectionNode::HIERARCHICAL_LEVEL(),
+          mit->first.HierarchicalIndex[0]);
+        child->GetProperties()->Set(vtkSelectionNode::HIERARCHICAL_INDEX(),
+          mit->first.HierarchicalIndex[1]);
+        }
+      else if (compositeIndexArray)
+        {
+        child->GetProperties()->Set(vtkSelectionNode::COMPOSITE_INDEX(),
+          mit->first.CompositeIndex);
+        }
+
+      vtkIdTypeArray* outputArray = vtkIdTypeArray::New();
+      vtkstd::set<vtkIdType> &ids = mit->second;
+      vtkstd::set<vtkIdType>::iterator sit;
+      outputArray->SetNumberOfTuples(ids.size());
+      vtkIdType index=0;
+      for (sit = ids.begin(); sit != ids.end(); sit++, index++)
+        {
+        outputArray->SetValue(index, *sit);
+        }
+      child->SetSelectionList(outputArray);
+      outputArray->Delete();
+
+      outputSel->AddNode(child);
+      child->Delete();
+      }
+    }
+  else if (indices.size() == 1)
+    {
+    vtkIdTypeArray* outputArray = vtkIdTypeArray::New();
+    vtkstd::set<vtkIdType> &ids = indices.begin()->second;
+    vtkstd::set<vtkIdType>::iterator sit;
+    outputArray->SetNumberOfTuples(ids.size());
+    vtkIdType index=0;
+    for (sit = ids.begin(); sit != ids.end(); sit++, index++)
+      {
+      outputArray->SetValue(index, *sit);
+      }
+    if (amrLevelArray && amrIndexArray)
+      {
+      outputProperties->Set(vtkSelectionNode::HIERARCHICAL_LEVEL(),
+        indices.begin()->first.HierarchicalIndex[0]);
+      outputProperties->Set(vtkSelectionNode::HIERARCHICAL_INDEX(),
+        indices.begin()->first.HierarchicalIndex[1]);
+      }
+    else if (compositeIndexArray)
+      {
+      outputProperties->Set(vtkSelectionNode::COMPOSITE_INDEX(),
+        indices.begin()->first.CompositeIndex);
+      }
+    output->SetSelectionList(outputArray);
+    outputArray->Delete();
+    outputSel->AddNode(output);
+    }
 }
 
 //----------------------------------------------------------------------------

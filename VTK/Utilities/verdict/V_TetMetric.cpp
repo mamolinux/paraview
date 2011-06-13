@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: V_TetMetric.cpp,v $
+  Module:    V_TetMetric.cpp
 
   Copyright (c) 2006 Sandia Corporation.
   All rights reserved.
@@ -31,23 +31,22 @@
 #include <memory.h>
 
 //! the average volume of a tet
-double verdict_tet_size = 0;
+static double v_tet_size = 0;
 
 /*! 
   set the average volume of a tet
 */
 C_FUNC_DEF void v_set_tet_size( double size )
 {
-  verdict_tet_size = size;
+  v_tet_size = size;
 }
 
 /*!
   get the weights based on the average size
   of a tet
 */
-int get_weight ( VerdictVector &w1,
-                 VerdictVector &w2,
-                 VerdictVector &w3 )
+static int v_tet_get_weight (
+  VerdictVector &w1, VerdictVector &w2, VerdictVector &w3 )
 {
   static const double rt3 = sqrt(3.0);
   static const double root_of_2 = sqrt(2.0);
@@ -56,7 +55,7 @@ int get_weight ( VerdictVector &w1,
   w2.set(0.5, 0.5*rt3, 0 );
   w3.set(0.5, rt3/6.0, root_of_2/rt3); 
 
-  double scale = pow( 6.*verdict_tet_size/determinant(w1,w2,w3),0.3333333333333);   
+  double scale = pow( 6.*v_tet_size/v_determinant(w1,w2,w3),0.3333333333333);   
 
   w1 *= scale;
   w2 *= scale;
@@ -229,7 +228,7 @@ C_FUNC_DEF double v_tet_scaled_jacobian( int /*num_nodes*/, double coordinates[]
   NB (P. Pebay 04/16/07):
     CR / (3.0 * IR) where CR is the circumsphere radius and IR is the inscribed 
     sphere radius.
-    Note that this metric is similar to the aspect beta of a tet, except that
+    Note that this function is similar to the aspect beta of a tet, except that
     it does not return VERDICT_DBL_MAX if the element has negative orientation.
 */
 C_FUNC_DEF double v_tet_radius_ratio( int /*num_nodes*/, double coordinates[][3] )
@@ -292,7 +291,7 @@ C_FUNC_DEF double v_tet_radius_ratio( int /*num_nodes*/, double coordinates[][3]
   NB (P. Pebay 04/16/07):  
     CR / (3.0 * IR) where CR is the circumsphere radius and IR is the inscribed 
     sphere radius if the element has positive orientation.
-    Note that this metric is similar to the radius ratio of a tet, except that
+    Note that this function is similar to the radius ratio of a tet, except that
     it returns VERDICT_DBL_MAX if the element has negative orientation.
 
 */
@@ -821,7 +820,7 @@ C_FUNC_DEF double v_tet_relative_size_squared( int /*num_nodes*/, double coordin
 {
   double size;
   VerdictVector w1, w2, w3;
-  get_weight(w1,w2,w3);
+  v_tet_get_weight(w1,w2,w3);
   double avg_volume = (w1 % (w2 *w3))/6.0;
   
   double volume = v_tet_volume(4, coordinates);
@@ -963,7 +962,7 @@ C_FUNC_DEF double v_tet_distortion( int num_nodes, double coordinates[][3] )
 
 
 /*!
-  the quality metrics of a tet
+  the quality functions of a tet
 */
 C_FUNC_DEF void v_tet_quality( int num_nodes, double coordinates[][3], 
     unsigned int metrics_request_flag, TetMetricVals *metric_vals )
@@ -1103,7 +1102,7 @@ C_FUNC_DEF void v_tet_quality( int num_nodes, double coordinates[][3],
   if(metrics_request_flag & (V_TET_RELATIVE_SIZE_SQUARED | V_TET_SHAPE_AND_SIZE ))
   {
     VerdictVector w1, w2, w3;
-    get_weight(w1,w2,w3);
+    v_tet_get_weight(w1,w2,w3);
     double avg_vol = (w1 % (w2 *w3))/6;
     
     if( avg_vol < VERDICT_DBL_MIN )

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkProcessModuleConnection.cxx,v $
+  Module:    vtkProcessModuleConnection.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,6 +22,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkProcessModuleConnectionManager.h"
 #include "vtkProcessModule.h"
+#include "vtkPVProgressHandler.h"
 #include "vtkSocket.h"
 
 class vtkProcessModuleConnectionObserver : public vtkCommand
@@ -57,21 +58,23 @@ protected:
 
 };
 
-vtkCxxRevisionMacro(vtkProcessModuleConnection, "$Revision: 1.12 $");
 //-----------------------------------------------------------------------------
 vtkProcessModuleConnection::vtkProcessModuleConnection()
 {
-  this->SelfID.ID = 0;
   this->Controller = NULL;
   this->AbortConnection = 0;
 
   this->Observer = vtkProcessModuleConnectionObserver::New();
   this->Observer->SetTarget(this);
+
+  this->ProgressHandler = vtkPVProgressHandler::New();
 }
 
 //-----------------------------------------------------------------------------
 vtkProcessModuleConnection::~vtkProcessModuleConnection()
 {
+  this->ProgressHandler->Delete();
+  this->ProgressHandler = 0;
   this->Observer->SetTarget(0);
   this->Observer->Delete();
 
@@ -80,31 +83,6 @@ vtkProcessModuleConnection::~vtkProcessModuleConnection()
     this->Controller->Delete();
     this->Controller = NULL;
     }
-}
-
-//-----------------------------------------------------------------------------
-void vtkProcessModuleConnection::UnRegister(vtkObjectBase* obj)
-{
-  if (this->SelfID.ID != 0)
-    {
-    vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
-    if (pm && obj != pm->GetInterpreter())
-      {
-      // If the object is not being deleted by the interpreter and it
-      // has a reference count of 2, unassign the clientserver id.
-      if (this->ReferenceCount == 2)
-        {
-        vtkClientServerID selfid = this->SelfID;
-        this->SelfID.ID = 0;
-        vtkClientServerStream deleteStream;
-        deleteStream << vtkClientServerStream::Delete
-          << selfid << vtkClientServerStream::End;
-        pm->SendStream(vtkProcessModuleConnectionManager::GetSelfConnectionID(), 
-          vtkProcessModule::CLIENT, deleteStream);
-        }
-      }
-    }
-  this->Superclass::UnRegister(obj);
 }
 
 //-----------------------------------------------------------------------------
@@ -145,8 +123,8 @@ void vtkProcessModuleConnection::OnSocketError()
 }
 
 //-----------------------------------------------------------------------------
-void vtkProcessModuleConnection::OnWrongTagEvent(vtkObject* caller, 
-  void* calldata)
+void vtkProcessModuleConnection::OnWrongTagEvent(
+  vtkObject* vtkNotUsed(caller), void* calldata)
 {
   int tag = -1;
   int len = -1;
@@ -178,13 +156,22 @@ void vtkProcessModuleConnection::OnWrongTagEvent(vtkObject* caller,
       vtkErrorMacro("Received progres not in the range 0 - 100: " << (int)val);
       return;
       }
-    vtkProcessModule::GetProcessModule()->ProgressEvent(caller, val, ptr);
+    this->ProgressHandler->HandleServerProgress(val, ptr);
     }
   else if (tag == vtkProcessModule::EXCEPTION_EVENT_TAG)
     {
     vtkProcessModule::GetProcessModule()->ExceptionEvent(ptr);
     this->OnSocketError();
     }
+}
+
+//-----------------------------------------------------------------------------
+int vtkProcessModuleConnection::Initialize(
+  int vtkNotUsed(argc), char** vtkNotUsed(argv), int *vtkNotUsed(partitionId))
+{
+  this->ProgressHandler->SetConnection(this);
+  // returns 0 on success, 1 on error.
+  return 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -319,7 +306,6 @@ void vtkProcessModuleConnection::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
   os << indent << "AbortConnection: " << this->AbortConnection << endl;
-  os << indent << "SelfID: " << this->SelfID << endl;
   os << indent << "Controller: ";
   if (this->Controller)
     {
@@ -329,5 +315,4 @@ void vtkProcessModuleConnection::PrintSelf(ostream& os, vtkIndent indent)
     {
     os << "(none)" << endl;
     }
-  os << indent << "SelfID: " << SelfID << endl;
 }

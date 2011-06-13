@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkAllToNRedistributePolyData.cxx,v $
+  Module:    vtkAllToNRedistributePolyData.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,7 +25,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkAllToNRedistributePolyData);
-vtkCxxRevisionMacro(vtkAllToNRedistributePolyData, "$Revision: 1.5 $");
 
 //----------------------------------------------------------------------------
 vtkAllToNRedistributePolyData::vtkAllToNRedistributePolyData()
@@ -41,7 +40,7 @@ vtkAllToNRedistributePolyData::~vtkAllToNRedistributePolyData()
 //----------------------------------------------------------------------------
 void vtkAllToNRedistributePolyData::PrintSelf(ostream& os, vtkIndent indent)
 {
-  this->vtkWeightedRedistributePolyData::PrintSelf(os,indent);
+  this->Superclass::PrintSelf(os,indent);
   os << indent << "Number of processes: " << this->NumberOfProcesses << endl;
 }
 
@@ -80,7 +79,7 @@ void vtkAllToNRedistributePolyData::MakeSchedule ( vtkCommSched* localSched)
     this->SetWeights(numberOfValidProcesses, numProcs-1, 0.);
     }
 
-  this->vtkWeightedRedistributePolyData::MakeSchedule(localSched);
+  this->Superclass::MakeSchedule(localSched);
 
 }
 //*****************************************************************

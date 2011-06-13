@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   Visualization Toolkit
-Module:    $RCSfile: vtkSpyPlotReader.h,v $
+Module:    vtkSpyPlotReader.h
 
 Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
 All rights reserved.
@@ -49,27 +49,30 @@ PURPOSE.  See the above copyright notice for more information.
 #ifndef __vtkSpyPlotReader_h
 #define __vtkSpyPlotReader_h
 
-#include "vtkHierarchicalDataSetAlgorithm.h"
+#include "vtkCompositeDataSetAlgorithm.h"
 
-class vtkDataArraySelection;
-class vtkCallbackCommand;
-class vtkSpyPlotReaderMap;
-class vtkMultiProcessController;
-class vtkDataSetAttributes;
-class vtkDataArray;
-class vtkSpyPlotBlockIterator;
-class vtkSpyPlotBlock;
-class vtkSpyPlotUniReader;
-class vtkCellData;
-class vtkRectilinearGrid;
 class vtkBoundingBox;
+class vtkCallbackCommand;
+class vtkCellData;
+class vtkDataArray;
+class vtkDataArraySelection;
+class vtkDataSetAttributes;
+class vtkHierarchicalBoxDataSet;
+class vtkMultiBlockDataSet;
+class vtkMultiProcessController;
+class vtkRectilinearGrid;
+class vtkSpyPlotBlock;
+class vtkSpyPlotBlockIterator;
+class vtkSpyPlotReaderMap;
+class vtkSpyPlotUniReader;
 
-class VTK_EXPORT vtkSpyPlotReader : public vtkHierarchicalDataSetAlgorithm
+class VTK_EXPORT vtkSpyPlotReader : public vtkCompositeDataSetAlgorithm
 {
 public:
   static vtkSpyPlotReader* New();
-  vtkTypeRevisionMacro(vtkSpyPlotReader,vtkHierarchicalDataSetAlgorithm);
+  vtkTypeMacro(vtkSpyPlotReader,vtkCompositeDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintBlockList(vtkHierarchicalBoxDataSet *hbds, int myProcId);
 
   // Description:
   // Get and set the file name. It is either the name of the case file or the
@@ -82,7 +85,7 @@ public:
   // given in seconds.
   vtkSetMacro(TimeStep, int);
   vtkGetMacro(TimeStep, int);
-  
+
   // Description:
   // If true, the reader distributes files over processors. If false,
   // the reader distributes blocks over processors. Default is false.
@@ -92,7 +95,7 @@ public:
   vtkSetMacro(DistributeFiles,int);
   vtkGetMacro(DistributeFiles,int);
   vtkBooleanMacro(DistributeFiles,int);
-  
+
   // Description:
   // If true, the reader generate a cell array in each block that
   // stores the level in the hierarchy, starting from 0.
@@ -100,7 +103,7 @@ public:
   vtkSetMacro(GenerateLevelArray,int);
   vtkGetMacro(GenerateLevelArray,int);
   vtkBooleanMacro(GenerateLevelArray,int);
-  
+
   // Description:
   // If true, the reader generate a cell array in each block that
   // stores a unique but not necessarily contiguous id.
@@ -116,14 +119,32 @@ public:
   vtkSetMacro(GenerateActiveBlockArray,int);
   vtkGetMacro(GenerateActiveBlockArray,int);
   vtkBooleanMacro(GenerateActiveBlockArray,int);
-  
+
+  // Description:
+  // If true, the reader will extract tracer data at each time 
+  // step and include a field data array for the tracers at that 
+  // time.
+  vtkSetMacro(GenerateTracerArray,int);
+  vtkGetMacro(GenerateTracerArray,int);
+  vtkBooleanMacro(GenerateTracerArray,int);
+
   // Description:
   // If true, the reader will convert volume fraction arrays to unsigned char.
   // True by default.
   void SetDownConvertVolumeFraction(int vf);
   vtkGetMacro(DownConvertVolumeFraction,int);
   vtkBooleanMacro(DownConvertVolumeFraction,int);
-  
+
+  // Description:
+  // If true, the reader will merge scalar arrays named, for example, "X velocity"
+  // "Y velocity" and "Z velocity" into a vector array named "velocity" with
+  // scalar components X, Y and Z. It will also merge X and Y scalar arrays
+  // (with no Z component) into a vector with scalar components X, Y and 0.
+  // True by default.
+  void SetMergeXYZComponents(int merge);
+  vtkGetMacro(MergeXYZComponents,int);
+  vtkBooleanMacro(MergeXYZComponents,int);
+
   // Description:
   // Get the time step range.
   vtkGetVector2Macro(TimeStepRange, int);
@@ -132,7 +153,7 @@ public:
   // Get the data array selection tables used to configure which data
   // arrays are loaded by the reader.
   vtkGetObjectMacro(CellDataArraySelection, vtkDataArraySelection);
-  
+
   // Description:
   // Cell array selection
   int GetNumberOfCellArrays();
@@ -142,11 +163,9 @@ public:
 
   // Description:
   // Set the controller used to coordinate parallel reading.
-  void SetController(vtkMultiProcessController* controller);
-  
-  // Return the controller used to coordinate parallel reading. By default,
-  // it is the global controller.
-  vtkGetObjectMacro(Controller,vtkMultiProcessController);
+  // The "global controller" has all processes while the 
+  // "controller" has only those who have blocks.
+  void SetGlobalController(vtkMultiProcessController* controller);
 
   // Description:
   // Determine if the file can be readed with this reader.
@@ -167,8 +186,28 @@ protected:
                       int *rightHasBounds,
                       int *leftHasBounds);
 
+  // Determine the box size on just this reader
+  // returns true if box size is a constant on this reader
+  // false if not.
+  bool GetLocalBoxSize(vtkSpyPlotBlockIterator *biter,
+                       int *localBoxSize) const;
+
+  // Determine box size if it is a constant across the data set
+  // If not then this is set to -1,-1,-1.
+  void SetGlobalBoxSize(vtkSpyPlotBlockIterator *biter);
+
+  // Determine the minimum level that is used on just this level
+  // and get the spacing there
+  void GetLocalMinLevelAndSpacing(vtkSpyPlotBlockIterator *biter,
+                                  int *localMinLevel,
+                                  double spacing[3]) const;
+
+  // Set the minimum level that is used
+  // and get the spacing there
+  void SetGlobalMinLevelAndSpacing(vtkSpyPlotBlockIterator *biter);
+
   // Set things up to process an AMR Block
-  int PrepareAMRData(vtkHierarchicalDataSet *hb,
+  int PrepareAMRData(vtkHierarchicalBoxDataSet *hb,
                      vtkSpyPlotBlock *block, 
                      int *level,
                      int extents[6],
@@ -177,7 +216,7 @@ protected:
                      vtkCellData **cd);
 
   // Set things up to process a non-AMR Block
-  int PrepareData(vtkHierarchicalDataSet *hb,
+  int PrepareData(vtkMultiBlockDataSet* hb,
                   vtkSpyPlotBlock *block,
                   vtkRectilinearGrid **rg,
                   int extents[6],
@@ -203,6 +242,13 @@ protected:
                                vtkCellData *cd);
   // The array selections.
   vtkDataArraySelection *CellDataArraySelection;
+
+  // Create either vtkHierarchicalBoxDataSet or vtkMultiBlockDataSet based on
+  // whether the dataset is AMR.
+  virtual int RequestDataObject(vtkInformation *req,
+    vtkInformationVector **inV,
+    vtkInformationVector *outV);
+
   
   // Read the case file and the first binary file do get meta
   // informations (number of files, number of fields, number of timestep).
@@ -226,7 +272,7 @@ protected:
   // - number of time steps
   // - number of fields
   // - name of fields
-  int UpdateMetaData(vtkInformation* request, 
+  int UpdateMetaData(vtkInformation* request,
                      vtkInformationVector* outputVector);
 
   // Description:
@@ -240,14 +286,16 @@ protected:
   int UpdateSpyDataFile(vtkInformation* request, 
                         vtkInformationVector* outputVector);
 
+  int UpdateFile(vtkInformation *request, 
+                 vtkInformationVector *outputVector);
+
   void AddGhostLevelArray(int numLevels);
+  int AddBlockIdArray(vtkCompositeDataSet *cds);
+  int AddAttributes(vtkHierarchicalBoxDataSet *hbds);
+  int AddActiveBlockArray(vtkCellData *cd,vtkIdType nCells,unsigned char status);
 
   // Have all the readers have the same global level structure
-  void SetGlobalLevels(vtkHierarchicalDataSet *hb,
-                       int processNumber,
-                       int numProcessors,
-                       int rightHasBounds,
-                       int leftHasBounds);
+  void SetGlobalLevels(vtkCompositeDataSet *cds);
   // Description:
   // Get and set the current file name. Protected because
   // this method should only be used internally
@@ -265,9 +313,16 @@ protected:
 
   int IsAMR; // AMR (hierarchy of uniform grids)
   // or flat mesh (set of rectilinear grids)?
-  
-  vtkMultiProcessController *Controller;
-  
+
+  // access to all processes
+  vtkMultiProcessController *GlobalController;
+
+  // Description:
+  // Set the current time step.
+  int UpdateTimeStep(vtkInformation *requestInfo,
+                     vtkInformationVector *outputInfo,
+                     vtkCompositeDataSet *hb);
+
   // The file format stores a vector field as separated scalar component
   // fields. This method rebuilds the vector field from those scalar
   // component fields.
@@ -284,16 +339,22 @@ protected:
   vtkSpyPlotReaderMap *Map;
   
   int DistributeFiles;
-  
+
   vtkBoundingBox *Bounds; //bounds of the hierarchy without the bad ghostcells.
-  
+  int BoxSize[3];         // size of boxes if they are all the same, else -1,-1,-1
+  int MinLevel;       // first used level
+  double MinLevelSpacing[3]; // grid spacing on first used level
+
   int GenerateLevelArray; // user flag
   int GenerateBlockIdArray; // user flag
   int GenerateActiveBlockArray; // user flag
+  int GenerateTracerArray; // user flag
 
   int DownConvertVolumeFraction;
   
   bool TimeRequestedFromPipeline;
+
+  int MergeXYZComponents;
 
 private:
   vtkSpyPlotReader(const vtkSpyPlotReader&);  // Not implemented.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkProcessModuleGUIHelper.cxx,v $
+  Module:    vtkProcessModuleGUIHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -16,7 +16,6 @@
 #include "vtkProcessModule.h"
 #include "vtkPVOptions.h"
 
-vtkCxxRevisionMacro(vtkProcessModuleGUIHelper, "$Revision: 1.4 $");
 //-----------------------------------------------------------------------------
 vtkProcessModuleGUIHelper::vtkProcessModuleGUIHelper()
 {

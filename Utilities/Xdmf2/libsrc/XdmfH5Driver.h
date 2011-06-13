@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfH5Driver.h,v 1.1 2007/05/17 21:00:56 clarke Exp $  */
-/*  Date : $Date: 2007/05/17 21:00:56 $ */
-/*  Version : $Revision: 1.1 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */

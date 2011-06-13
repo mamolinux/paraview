@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPCAAnalysisFilter.h,v $
+  Module:    vtkPCAAnalysisFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -56,7 +56,7 @@ class vtkPointSet;
 class VTK_HYBRID_EXPORT vtkPCAAnalysisFilter : public vtkPointSetAlgorithm
 {
  public:
-  vtkTypeRevisionMacro(vtkPCAAnalysisFilter,vtkPointSetAlgorithm);
+  vtkTypeMacro(vtkPCAAnalysisFilter,vtkPointSetAlgorithm);
   
   // Description:
   // Prints information about the state of the filter.
@@ -77,7 +77,8 @@ class VTK_HYBRID_EXPORT vtkPCAAnalysisFilter : public vtkPointSetAlgorithm
   // Description:
   // Specify the input pointset with index idx.
   // Call SetNumberOfInputs before calling this function.
-  void SetInput(int idx,vtkPointSet* p);
+  void SetInput(int idx, vtkPointSet* p);
+  void SetInput(int idx, vtkDataObject* input);
 
   // Description:
   // Retrieve the input with index idx (usually only used for pipeline

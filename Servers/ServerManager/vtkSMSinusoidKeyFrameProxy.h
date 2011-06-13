@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSinusoidKeyFrameProxy.h,v $
+  Module:    vtkSMSinusoidKeyFrameProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@
 class VTK_EXPORT vtkSMSinusoidKeyFrameProxy : public vtkSMKeyFrameProxy
 {
 public:
-  vtkTypeRevisionMacro(vtkSMSinusoidKeyFrameProxy, vtkSMKeyFrameProxy);
+  vtkTypeMacro(vtkSMSinusoidKeyFrameProxy, vtkSMKeyFrameProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkSMSinusoidKeyFrameProxy* New();
 

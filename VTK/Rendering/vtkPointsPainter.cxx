@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPointsPainter.cxx,v $
+  Module:    vtkPointsPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,6 @@
 #include "vtkUnsignedCharArray.h"
 
 vtkStandardNewMacro(vtkPointsPainter);
-vtkCxxRevisionMacro(vtkPointsPainter, "$Revision: 1.2 $");
 //-----------------------------------------------------------------------------
 vtkPointsPainter::vtkPointsPainter()
 {
@@ -60,7 +59,7 @@ vtkPointsPainter::~vtkPointsPainter()
       { \
       cellNum += 10000; \
       count = 0; \
-      this->UpdateProgress((double)cellNum/totalCells); \
+      this->UpdateProgress(static_cast<double>(cellNum)/totalCells);    \
       if (ren->GetRenderWindow()->CheckAbortStatus()) \
         { \
         break; \
@@ -75,8 +74,8 @@ vtkPointsPainter::~vtkPointsPainter()
 int vtkPointsPainter::RenderPrimitive(unsigned long idx, vtkDataArray* n,
     vtkUnsignedCharArray* c, vtkDataArray* vtkNotUsed(t), vtkRenderer* ren)
 {
-  vtkPoints* p = this->PolyData->GetPoints();
-  vtkCellArray* ca = this->PolyData->GetVerts();
+  vtkPoints* p = this->GetInputAsPolyData()->GetPoints();
+  vtkCellArray* ca = this->GetInputAsPolyData()->GetVerts();
   vtkIdType cellNum = 0;
   vtkIdType totalCells = ca->GetNumberOfCells();
 

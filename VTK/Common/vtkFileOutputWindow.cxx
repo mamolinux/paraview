@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkFileOutputWindow.cxx,v $
+  Module:    vtkFileOutputWindow.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -15,7 +15,6 @@
 #include "vtkFileOutputWindow.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkFileOutputWindow, "$Revision: 1.8 $");
 vtkStandardNewMacro(vtkFileOutputWindow);
 
 vtkFileOutputWindow::vtkFileOutputWindow()
@@ -44,7 +43,7 @@ void vtkFileOutputWindow::Initialize()
     {
     if (!this->FileName)
       {
-      char* fileName = (char *) "vtkMessageLog.log";
+      const char fileName[] = "vtkMessageLog.log";
       this->FileName = new char[strlen(fileName)+1];
       strcpy(this->FileName, fileName);
       }

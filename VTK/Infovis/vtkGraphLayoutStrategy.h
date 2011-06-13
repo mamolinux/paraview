@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGraphLayoutStrategy.h,v $
+  Module:    vtkGraphLayoutStrategy.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkGraphLayoutStrategy - abstract superclass for all graph layout strategies
 //
 // .SECTION Description
@@ -35,17 +36,17 @@
 
 #include "vtkObject.h"
 
-class vtkAbstractGraph;
+class vtkGraph;
 
 class VTK_INFOVIS_EXPORT vtkGraphLayoutStrategy : public vtkObject 
 {
 public:
-  vtkTypeRevisionMacro(vtkGraphLayoutStrategy,vtkObject);
+  vtkTypeMacro(vtkGraphLayoutStrategy,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Setting the graph for the layout strategy
-  virtual void SetGraph(vtkAbstractGraph *graph);
+  virtual void SetGraph(vtkGraph *graph);
   
   // Description:
   // This method allows the layout strategy to
@@ -66,20 +67,24 @@ public:
   // you should overload IsLayoutComplete()
   // otherwise it simply returns 1 by default;
   virtual int IsLayoutComplete() {return 1;}
-  
-  
+    
+  // Description:
+  // Whether to use edge weights in the layout or not.
+  virtual void SetWeightEdges(bool state);
+  vtkGetMacro(WeightEdges, bool);
+
   // Description:
   // Set/Get the field to use for the edge weights.
-  vtkSetStringMacro(EdgeWeightField);
+  virtual void SetEdgeWeightField(const char* field);
   vtkGetStringMacro(EdgeWeightField);
 
 protected:
   vtkGraphLayoutStrategy();
   ~vtkGraphLayoutStrategy();
   
-  vtkAbstractGraph *Graph;
-  char*  EdgeWeightField;
-
+  vtkGraph *Graph;
+  char     *EdgeWeightField;
+  bool     WeightEdges;
 private:
 
   vtkGraphLayoutStrategy(const vtkGraphLayoutStrategy&);  // Not implemented.

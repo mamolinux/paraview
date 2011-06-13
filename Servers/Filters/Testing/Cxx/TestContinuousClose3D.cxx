@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: TestContinuousClose3D.cxx,v $
+  Module:    TestContinuousClose3D.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

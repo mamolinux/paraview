@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaView
-   Module:    $RCSfile: pqSMSignalAdaptors.h,v $
+   Module:    pqSMSignalAdaptors.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -59,34 +59,6 @@ protected slots:
   void handleProxyChanged();
 protected:
   QByteArray PropertyName;
-};
-
-
-// This adaptor is used to connect a QWidget (typically a QLineEdit)
-// to a DoubleVectorProperty using a pqPropertyLink.
-// It formats the text shown in the widget to a more
-// readable form. 
-class PQCOMPONENTS_EXPORT pqSignalAdaptorDouble : public QObject
-{
-  Q_OBJECT
-  Q_PROPERTY(QString value READ value WRITE setValue)
-public:
-  pqSignalAdaptorDouble(QObject* parent, const char* property,
-    const char* signal);
-  ~pqSignalAdaptorDouble();
-
-  QString value();
-signals:
-  void valueChanged(const QString&);
-
-public slots:
-  void setValue(const QString& value);
-
-protected slots:
-  void objectSignalFired();
-
-protected:
-  QString PropertyName;
 };
 
 #endif

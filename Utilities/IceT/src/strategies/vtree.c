@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: vtree.c,v 1.5 2004/05/25 20:44:47 berk Exp $ */
+/* Id */
 
 #include <GL/ice-t.h>
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLMaterialParser.cxx,v $
+  Module:    vtkXMLMaterialParser.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,6 +29,8 @@
 #include "vtkSmartPointer.h"
 #include "vtkXMLDataElement.h"
 
+#include "vtkXMLUtilities.h"
+
 #include <vtkstd/vector>
 
 
@@ -42,7 +44,6 @@ public:
 
 //-----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkXMLMaterialParser);
-vtkCxxRevisionMacro(vtkXMLMaterialParser, "$Revision: 1.3 $" );
 vtkCxxSetObjectMacro(vtkXMLMaterialParser, Material, vtkXMLMaterial);
 
 //-----------------------------------------------------------------------------
@@ -97,7 +98,7 @@ void vtkXMLMaterialParser::StartElement(const char* name, const char** atts)
   vtkXMLDataElement* element = vtkXMLDataElement::New();
   element->SetName(name);
   element->SetXMLByteIndex(this->GetXMLByteIndex());
-  element->ReadXMLAttributes(atts, VTK_ENCODING_NONE);
+  vtkXMLUtilities::ReadElementFromAttributeArray(element, atts, VTK_ENCODING_NONE);
   const char* id = element->GetAttribute("id");
   if (id)
     {
@@ -105,14 +106,13 @@ void vtkXMLMaterialParser::StartElement(const char* name, const char** atts)
     }
   this->Internals->Stack.push_back(element);
   element->Delete();
-
 }
 
 //-----------------------------------------------------------------------------
 void vtkXMLMaterialParser::EndElement(const char* vtkNotUsed(name))
 {
   vtkXMLDataElement* finished = this->Internals->Stack.back().GetPointer();
-  int prev_pos = this->Internals->Stack.size() - 2;
+  int prev_pos = static_cast<int>(this->Internals->Stack.size()) - 2;
   if (prev_pos >= 0)
     {
     this->Internals->Stack[prev_pos].GetPointer()->AddNestedElement(finished);
@@ -121,9 +121,8 @@ void vtkXMLMaterialParser::EndElement(const char* vtkNotUsed(name))
     {
     this->Material->SetRootElement(finished);
     }
-  
-  this->Internals->Stack.pop_back();
 
+  this->Internals->Stack.pop_back();
 }
 
 //-----------------------------------------------------------------------------

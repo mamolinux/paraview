@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPainter.cxx,v $
+  Module:    vtkPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -24,17 +24,20 @@
 
 #include "vtkPainter.h"
 
+#include "vtkCellData.h"
 #include "vtkCommand.h"
-#include "vtkInformation.h"
-#include "vtkInformationIntegerKey.h"
+#include "vtkDataSet.h"
 #include "vtkDebugLeaks.h"
 #include "vtkGarbageCollector.h"
+#include "vtkInformation.h"
+#include "vtkInformationIntegerKey.h"
 #include "vtkObjectFactory.h"
+#include "vtkPointData.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
 #include "vtkTimerLog.h"
 
-vtkCxxRevisionMacro(vtkPainter, "$Revision: 1.3 $");
+vtkCxxSetObjectMacro(vtkPainter, Input, vtkDataObject);
 vtkCxxSetObjectMacro(vtkPainter, Information, vtkInformation);
 vtkInformationKeyMacro(vtkPainter, STATIC_DATA, Integer);
 vtkInformationKeyMacro(vtkPainter, CONSERVE_MEMORY, Integer);
@@ -62,6 +65,7 @@ public:
 //-----------------------------------------------------------------------------
 vtkPainter::vtkPainter()
 {
+  this->Input = 0;
   this->DelegatePainter = NULL;
   this->LastWindow = 0;
 
@@ -75,9 +79,10 @@ vtkPainter::vtkPainter()
   this->TimeToDraw = 0.0;
   this->Timer = vtkTimerLog::New();
 
-  this->Information = vtkInformation::New();
-  this->Information->Register(this);
-  this->Information->Delete();
+  this->Information = NULL;
+  vtkInformation* temp = vtkInformation::New();
+  this->SetInformation(temp);
+  temp->Delete();
 
   vtkPainter::STATIC_DATA()->Set(this->Information, 0);
   vtkPainter::CONSERVE_MEMORY()->Set(this->Information, 0);
@@ -87,10 +92,12 @@ vtkPainter::vtkPainter()
 //-----------------------------------------------------------------------------
 vtkPainter::~vtkPainter()
 {
+  this->SetInput(0);
   this->Observer->Self = NULL;
   this->Observer->Delete();
 
   this->SetDelegatePainter(NULL);
+  this->SetInformation(NULL);
 
   if (this->LastWindow)
     {
@@ -99,7 +106,6 @@ vtkPainter::~vtkPainter()
     }
 
   this->Timer->Delete();
-  this->Information->Delete();
 }
 
 //-----------------------------------------------------------------------------
@@ -178,11 +184,12 @@ void vtkPainter::ReportReferences(vtkGarbageCollector *collector)
   this->Superclass::ReportReferences(collector);
   vtkGarbageCollectorReport(collector, this->DelegatePainter, 
     "Delegate Painter");
+  vtkGarbageCollectorReport(collector, this->Input, "Input");
 }
 
 //-----------------------------------------------------------------------------
 void vtkPainter::Render(vtkRenderer* renderer, vtkActor* actor, 
-  unsigned long typeflags)
+                        unsigned long typeflags, bool forceCompileOnly)
 {
   this->TimeToDraw = 0.0;
   if (renderer->GetRenderWindow()->CheckAbortStatus())
@@ -202,17 +209,17 @@ void vtkPainter::Render(vtkRenderer* renderer, vtkActor* actor,
     }
 
   this->PrepareForRendering(renderer, actor);
-  this->RenderInternal(renderer, actor, typeflags);
+  this->RenderInternal(renderer, actor, typeflags,forceCompileOnly);
 }
 
 //-----------------------------------------------------------------------------
 void vtkPainter::RenderInternal(vtkRenderer* renderer, vtkActor* actor, 
-  unsigned long typeflags)
+                                unsigned long typeflags, bool forceCompileOnly)
 {
   if (this->DelegatePainter)
     {
     this->UpdateDelegatePainter();
-    this->DelegatePainter->Render(renderer, actor, typeflags);
+    this->DelegatePainter->Render(renderer, actor, typeflags,forceCompileOnly);
     }
 }
 
@@ -243,6 +250,13 @@ void vtkPainter::PassInformation(vtkPainter* toPainter)
     // the delegate.
     toPainter->SetInformation(this->Information);
     }
+
+  // Propagate the data object through the painter chain.
+  vtkDataObject* myoutput = this->GetOutput();
+  if (myoutput != toPainter->GetInput())
+    {
+    toPainter->SetInput(myoutput);
+    }
 }
 
 //-------------------------------------------------------------------------
@@ -259,9 +273,76 @@ void vtkPainter::UpdateBounds(double bounds[6])
 }
 
 //-----------------------------------------------------------------------------
+// Description:
+// Helper method to get input array to process.
+vtkAbstractArray* vtkPainter::GetInputArrayToProcess(int fieldAssociation, 
+  int fieldAttributeType,
+  vtkDataSet* inputDS,
+  bool *use_cell_data)
+{
+  if (use_cell_data)
+    {
+    *use_cell_data = false;
+    }
+  if (fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_POINTS)
+    {
+    return inputDS->GetPointData()->GetAbstractAttribute(fieldAttributeType);
+    }
+
+  if (fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_POINTS_THEN_CELLS)
+    {
+    vtkAbstractArray* array = 
+      inputDS->GetPointData()->GetAbstractAttribute(fieldAttributeType);
+    if (array)
+      {
+      return array;
+      }
+    }
+
+  if (use_cell_data)
+    {
+    *use_cell_data = true;
+    }
+  return inputDS->GetCellData()->GetAbstractAttribute(fieldAttributeType);
+}
+
+//-----------------------------------------------------------------------------
+// Description:
+// Helper method to get input array to process.
+vtkAbstractArray* vtkPainter::GetInputArrayToProcess(int fieldAssociation,
+  const char* name, vtkDataSet* inputDS, bool *use_cell_data)
+{
+  if (use_cell_data)
+    {
+    *use_cell_data = false;
+    }
+  if (fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_POINTS)
+    {
+    return inputDS->GetPointData()->GetAbstractArray(name);
+    }
+
+  if (fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_POINTS_THEN_CELLS)
+    {
+    vtkAbstractArray* array = 
+      inputDS->GetPointData()->GetAbstractArray(name);
+    if (array)
+      {
+      return array;
+      }
+    }
+
+  if (use_cell_data)
+    {
+    *use_cell_data = true;
+    }
+  return inputDS->GetCellData()->GetAbstractArray(name);
+}
+
+//-----------------------------------------------------------------------------
 void vtkPainter::PrintSelf(ostream &os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
+  os << indent << "Input: " << this->Input << endl;
   os << indent << "TimeToDraw: " << this->TimeToDraw << endl;
   os << indent << "Progress: " << this->Progress << endl;
   os << indent << "Information: " ;

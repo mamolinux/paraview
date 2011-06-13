@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMIntArrayInformationHelper.cxx,v $
+  Module:    vtkSMIntArrayInformationHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkSMIntVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMIntArrayInformationHelper);
-vtkCxxRevisionMacro(vtkSMIntArrayInformationHelper, "$Revision: 1.1 $");
 //-----------------------------------------------------------------------------
 vtkSMIntArrayInformationHelper::vtkSMIntArrayInformationHelper()
 {

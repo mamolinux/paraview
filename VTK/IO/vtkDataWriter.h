@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataWriter.h,v $
+  Module:    vtkDataWriter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,16 +28,18 @@
 
 #include "vtkWriter.h"
 
-class vtkDataSet;
-class vtkPoints;
 class vtkCellArray;
 class vtkDataArray;
+class vtkDataSet;
 class vtkFieldData;
+class vtkGraph;
+class vtkPoints;
+class vtkTable;
 
 class VTK_IO_EXPORT vtkDataWriter : public vtkWriter
 {
 public:
-  vtkTypeRevisionMacro(vtkDataWriter,vtkWriter);
+  vtkTypeMacro(vtkDataWriter,vtkWriter);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -62,8 +64,10 @@ public:
   // the next call to write ...
   vtkGetMacro(OutputStringLength, int);  
   vtkGetStringMacro(OutputString);
-  unsigned char *GetBinaryOutputString() {
-      return (unsigned char *)this->OutputString;};
+  unsigned char *GetBinaryOutputString()
+    {
+      return reinterpret_cast<unsigned char *>(this->OutputString);
+    }
       
   // Description:
   // This convenience method returns the string, sets the IVAR to NULL,
@@ -168,6 +172,21 @@ public:
   int WritePointData(ostream *fp, vtkDataSet *ds);
 
   // Description:
+  // Write the edge data (e.g., scalars, vectors, ...) of a vtk graph.
+  // Returns 0 if error.
+  int WriteEdgeData(ostream *fp, vtkGraph *g);
+
+  // Description:
+  // Write the vertex data (e.g., scalars, vectors, ...) of a vtk graph.
+  // Returns 0 if error.
+  int WriteVertexData(ostream *fp, vtkGraph *g);
+
+  // Description:
+  // Write the row data (e.g., scalars, vectors, ...) of a vtk table.
+  // Returns 0 if error.
+  int WriteRowData(ostream *fp, vtkTable *g);
+
+  // Description:
   // Write out the field data.
   int WriteFieldData(ostream *fp, vtkFieldData *f);
 
@@ -188,7 +207,6 @@ protected:
   int WriteToOutputString;
   char *OutputString;
   int OutputStringLength;
-  int OutputStringAllocatedLength;
   
   void WriteData(); //dummy method to allow this class to be instantiated and delegated to
 

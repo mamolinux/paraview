@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfDataItem.h,v 1.10 2007/07/12 16:51:10 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/12 16:51:10 $ */
-/*  Version : $Revision: 1.10 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -33,6 +33,8 @@ class XdmfValues;
 
 #define XDMF_FORMAT_XML 0
 #define XDMF_FORMAT_HDF 1
+#define XDMF_FORMAT_MYSQL 2
+#define XDMF_FORMAT_BINARY 3
 
 // Organizations
 #define XDMF_ITEM_UNIFORM        0x00
@@ -196,6 +198,12 @@ public:
     XdmfSetStringMacro(Function);
     //! Get the Function String
     XdmfGetStringMacro(Function);
+    //! Release Large Data
+    XdmfInt32   Release();
+    XdmfGetValueMacro(ColumnMajor, XdmfInt32);
+    XdmfSetValueMacro(ColumnMajor, XdmfInt32);
+    XdmfGetValueMacro(TransposeInMemory, XdmfInt32);
+    XdmfSetValueMacro(TransposeInMemory, XdmfInt32);
 
 protected:
     XdmfInt32       Format;
@@ -207,14 +215,16 @@ protected:
     XdmfValues      *Values;
     XdmfString      HeavyDataSetName;
     XdmfString      Function;
+	XdmfInt32  ColumnMajor;
+	XdmfInt32  TransposeInMemory;
 
     //! Make sure this->Values is correct
     XdmfInt32       CheckValues(XdmfInt32 Format);
     XdmfInt32       UpdateInformationUniform();
     XdmfInt32       UpdateInformationCollection();
     XdmfInt32       UpdateInformationTree();
-    XdmfInt32       UpdateInformationFunction(); // HpyerSlab, Coordinates or Function
-    XdmfInt32       UpdateFunction(); // HpyerSlab, Coordinates or Function
+    XdmfInt32       UpdateInformationFunction(); // HyperSlab, Coordinates or Function
+    XdmfInt32       UpdateFunction(); // HyperSlab, Coordinates or Function
 };
 
 #endif // __XdmfDataItem_h

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaQ
-   Module:    $RCSfile: pqPointSourceWidget.h,v $
+   Module:    pqPointSourceWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaQ is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaQ license version 1.1. 
+   under the terms of the ParaQ license version 1.2. 
 
-   See License_v1.1.txt for the full ParaQ license.
+   See License_v1.2.txt for the full ParaQ license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -57,7 +57,9 @@ public:
   /// This should be explicitly called after the panel is created
   /// and the widget is initialized i.e. the reference proxy, controlled proxy
   /// and hints have been set.
-  virtual void resetBounds();
+  virtual void resetBounds(double bounds[6]);
+  virtual void resetBounds()
+    { this->Superclass::resetBounds(); }
 
 protected:
   /// Subclasses can override this method to map properties to

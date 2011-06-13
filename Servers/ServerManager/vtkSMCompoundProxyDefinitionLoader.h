@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMCompoundProxyDefinitionLoader.h,v $
+  Module:    vtkSMCompoundProxyDefinitionLoader.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -12,7 +12,8 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSMCompoundProxyDefinitionLoader - Creates a compound proxy from an XML definition
+// .NAME vtkSMCompoundProxyDefinitionLoader - Creates a compound proxy from an
+// XML definition.
 // .SECTION Description
 // vtkSMCompoundProxyDefinitionLoader can load a compound proxy definition
 // from a given vtkPVXMLElement. This element can be populated by a 
@@ -23,34 +24,33 @@
 #ifndef __vtkSMCompoundProxyDefinitionLoader_h
 #define __vtkSMCompoundProxyDefinitionLoader_h
 
-#include "vtkSMStateLoaderBase.h"
+#include "vtkSMDeserializer.h"
 
-class vtkSMCompoundProxy;
+class vtkSMCompoundSourceProxy;
 
-class VTK_EXPORT vtkSMCompoundProxyDefinitionLoader : public vtkSMStateLoaderBase
+class VTK_EXPORT vtkSMCompoundProxyDefinitionLoader : public vtkSMDeserializer
 {
 public:
   static vtkSMCompoundProxyDefinitionLoader* New();
-  vtkTypeRevisionMacro(vtkSMCompoundProxyDefinitionLoader, 
-    vtkSMStateLoaderBase);
+  vtkTypeMacro(vtkSMCompoundProxyDefinitionLoader, vtkSMDeserializer);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Load a compound proxy definition from an xml element.
   // Returns the created compound proxy or NULL (on failure)
-  vtkSMCompoundProxy* LoadDefinition(vtkPVXMLElement* rootElement);
+  vtkSMCompoundSourceProxy* LoadDefinition(vtkPVXMLElement* rootElement);
 
 protected:
   vtkSMCompoundProxyDefinitionLoader();
   ~vtkSMCompoundProxyDefinitionLoader();
 
+  vtkSMCompoundSourceProxy* HandleDefinition(vtkPVXMLElement* rootElement);
+
   // Description:
-  // Called after a new proxy is created.
-  virtual void CreatedNewProxy(int vtkNotUsed(id), vtkSMProxy* vtkNotUsed(proxy))
-    { }
+  // Locate the XML for the proxy with the given id.
+  virtual vtkPVXMLElement* LocateProxyElement(int id);
 
-  vtkSMCompoundProxy* HandleDefinition(vtkPVXMLElement* rootElement);
-
+  vtkPVXMLElement* RootElement;
 private:
   vtkSMCompoundProxyDefinitionLoader(const vtkSMCompoundProxyDefinitionLoader&); // Not implemented
   void operator=(const vtkSMCompoundProxyDefinitionLoader&); // Not implemented

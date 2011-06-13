@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDefaultPainter.cxx,v $
+  Module:    vtkDefaultPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,17 +17,17 @@
 #include "vtkActor.h"
 #include "vtkClipPlanesPainter.h"
 #include "vtkCoincidentTopologyResolutionPainter.h"
+#include "vtkCompositePainter.h"
 #include "vtkDisplayListPainter.h"
 #include "vtkGarbageCollector.h"
-#include "vtkObjectFactory.h"
 #include "vtkLightingPainter.h"
+#include "vtkObjectFactory.h"
 #include "vtkPolyData.h"
 #include "vtkProperty.h"
-#include "vtkScalarsToColorsPainter.h"
 #include "vtkRepresentationPainter.h"
+#include "vtkScalarsToColorsPainter.h"
 
 vtkStandardNewMacro(vtkDefaultPainter);
-vtkCxxRevisionMacro(vtkDefaultPainter, "$Revision: 1.4 $");
 vtkCxxSetObjectMacro(vtkDefaultPainter, DefaultPainterDelegate, vtkPainter);
 vtkCxxSetObjectMacro(vtkDefaultPainter, ScalarsToColorsPainter, 
   vtkScalarsToColorsPainter);
@@ -35,6 +35,7 @@ vtkCxxSetObjectMacro(vtkDefaultPainter, ClipPlanesPainter,
   vtkClipPlanesPainter);
 vtkCxxSetObjectMacro(vtkDefaultPainter, DisplayListPainter,
   vtkDisplayListPainter);
+vtkCxxSetObjectMacro(vtkDefaultPainter, CompositePainter, vtkCompositePainter);
 vtkCxxSetObjectMacro(vtkDefaultPainter, CoincidentTopologyResolutionPainter,
   vtkCoincidentTopologyResolutionPainter);
 vtkCxxSetObjectMacro(vtkDefaultPainter, LightingPainter, vtkLightingPainter);
@@ -45,6 +46,7 @@ vtkDefaultPainter::vtkDefaultPainter()
   this->ScalarsToColorsPainter = 0;
   this->ClipPlanesPainter = 0;
   this->DisplayListPainter = 0;
+  this->CompositePainter = 0;
   this->CoincidentTopologyResolutionPainter = 0;
   this->LightingPainter = 0;
   this->RepresentationPainter = 0;
@@ -61,6 +63,10 @@ vtkDefaultPainter::vtkDefaultPainter()
   vtkDisplayListPainter* dlp = vtkDisplayListPainter::New();
   this->SetDisplayListPainter(dlp);
   dlp->Delete();
+
+  vtkCompositePainter* cpp = vtkCompositePainter::New();
+  this->SetCompositePainter(cpp);
+  cpp->Delete();
 
   vtkCoincidentTopologyResolutionPainter* ctrp =
     vtkCoincidentTopologyResolutionPainter::New();
@@ -82,6 +88,7 @@ vtkDefaultPainter::~vtkDefaultPainter()
   this->SetScalarsToColorsPainter(0);
   this->SetClipPlanesPainter(0);
   this->SetDisplayListPainter(0);
+  this->SetCompositePainter(0);
   this->SetCoincidentTopologyResolutionPainter(0);
   this->SetLightingPainter(0);
   this->SetRepresentationPainter(0);
@@ -91,9 +98,9 @@ vtkDefaultPainter::~vtkDefaultPainter()
 //-----------------------------------------------------------------------------
 void vtkDefaultPainter::BuildPainterChain()
 {
-  vtkPolyDataPainter* headPainter = 0;
-  vtkPolyDataPainter* prevPainter = 0;
-  vtkPolyDataPainter* painter = 0;
+  vtkPainter* headPainter = 0;
+  vtkPainter* prevPainter = 0;
+  vtkPainter* painter = 0;
 
   painter = this->GetScalarsToColorsPainter();
   if (painter)
@@ -116,8 +123,43 @@ void vtkDefaultPainter::BuildPainterChain()
     prevPainter = painter;
     headPainter = (headPainter)? headPainter : painter;
     }
-  
+
   painter = this->GetDisplayListPainter();
+  if (painter)
+    {
+    if (prevPainter)
+      {
+      prevPainter->SetDelegatePainter(painter);
+      }
+    prevPainter = painter;
+    headPainter = (headPainter)? headPainter : painter;
+    }
+
+  // We are always putting in the composite painter since it does not have any
+  // significant overhead for non-composite datasets.
+  painter = this->GetCompositePainter();
+  if (painter)
+    {
+    if (prevPainter)
+      {
+      prevPainter->SetDelegatePainter(painter);
+      }
+    prevPainter = painter;
+    headPainter = (headPainter)? headPainter : painter;
+    }
+
+  painter = this->GetLightingPainter();
+  if (painter)
+    {
+    if (prevPainter)
+      {
+      prevPainter->SetDelegatePainter(painter);
+      }
+    prevPainter = painter;
+    headPainter = (headPainter)? headPainter : painter;
+    }
+
+  painter = this->GetRepresentationPainter();
   if (painter)
     {
     if (prevPainter)
@@ -139,28 +181,6 @@ void vtkDefaultPainter::BuildPainterChain()
     headPainter = (headPainter)? headPainter : painter;
     }  
 
-  painter = this->GetLightingPainter();
-  if (painter)
-    {
-    if (prevPainter)
-      {
-      prevPainter->SetDelegatePainter(painter);
-      }
-    prevPainter = painter;
-    headPainter = (headPainter)? headPainter : painter;
-    }
-  
-  painter = this->GetRepresentationPainter();
-  if (painter)
-    {
-    if (prevPainter)
-      {
-      prevPainter->SetDelegatePainter(painter);
-      }
-    prevPainter = painter;
-    headPainter = (headPainter)? headPainter : painter;
-    }  
-
   // this will set in internal delegate painter.
   this->Superclass::SetDelegatePainter(headPainter);
   if (prevPainter)
@@ -170,14 +190,14 @@ void vtkDefaultPainter::BuildPainterChain()
 }
 //-----------------------------------------------------------------------------
 void vtkDefaultPainter::Render(vtkRenderer* renderer, vtkActor* actor, 
-  unsigned long typeflags)
+                               unsigned long typeflags, bool forceCompileOnly)
 {
   if (this->ChainBuildTime < this->MTime)
     {
     this->BuildPainterChain();
     this->ChainBuildTime.Modified();
     }
-  this->Superclass::Render(renderer, actor, typeflags);
+  this->Superclass::Render(renderer, actor, typeflags,forceCompileOnly);
 }
 
 //-----------------------------------------------------------------------------
@@ -204,22 +224,23 @@ void vtkDefaultPainter::SetDelegatePainter(vtkPainter* painter)
 void vtkDefaultPainter::ReportReferences(vtkGarbageCollector* collector)
 {
   this->Superclass::ReportReferences(collector);
-
+  vtkGarbageCollectorReport(collector, this->ScalarsToColorsPainter,
+    "ScalarsToColors Painter");
+  vtkGarbageCollectorReport(collector, this->DisplayListPainter,
+    "DisplayListPainter");
   vtkGarbageCollectorReport(collector, this->ClipPlanesPainter,
     "ClipPlanes Painter");
+  vtkGarbageCollectorReport(collector, this->CompositePainter,
+    "Composite Painter");
   vtkGarbageCollectorReport(collector, 
     this->CoincidentTopologyResolutionPainter,
     "CoincidentTopologyResolution Painter");
-  vtkGarbageCollectorReport(collector, this->DisplayListPainter,
-    "DisplayListPainter");
-  vtkGarbageCollectorReport(collector, this->DefaultPainterDelegate,
-    "DefaultPainter Delegate");
   vtkGarbageCollectorReport(collector, this->LightingPainter,
     "Lighting Painter");
-  vtkGarbageCollectorReport(collector, this->ScalarsToColorsPainter,
-    "ScalarsToColors Painter");
   vtkGarbageCollectorReport(collector, this->RepresentationPainter,
     "Wireframe Painter");
+  vtkGarbageCollectorReport(collector, this->DefaultPainterDelegate,
+    "DefaultPainter Delegate");
 }
 
 //-------------------------------------------------------------------------
@@ -259,6 +280,17 @@ void vtkDefaultPainter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 
+  os << indent << "ScalarsToColorsPainter: " ;
+  if (this->ScalarsToColorsPainter)
+    {
+    os << endl ;
+    this->ScalarsToColorsPainter->PrintSelf(os, indent.GetNextIndent());
+    }
+  else
+    {
+    os << "(none)" << endl;
+    }
+
   os << indent << "ClipPlanesPainter: " ;
   if (this->ClipPlanesPainter)
     {
@@ -269,19 +301,8 @@ void vtkDefaultPainter::PrintSelf(ostream& os, vtkIndent indent)
     {
     os << "(none)" << endl;
     }
-  
-  os << indent << "CoincidentTopologyResolutionPainter: " ;
-  if (this->CoincidentTopologyResolutionPainter)
-    {
-    os << endl;
-    this->CoincidentTopologyResolutionPainter->PrintSelf(
-      os, indent.GetNextIndent());
-    }
-  else
-    {
-    os << "(none)" << endl;
-    }
-  os << indent << "DisplayListPainter: " ;
+
+   os << indent << "DisplayListPainter: " ;
   if (this->DisplayListPainter)
     {
     os << endl;
@@ -293,6 +314,29 @@ void vtkDefaultPainter::PrintSelf(ostream& os, vtkIndent indent)
     os << "(none)" << endl;
     }
 
+  os << indent << "CompositePainter: ";
+  if (this->CompositePainter)
+    {
+    os << endl;
+    this->CompositePainter->PrintSelf(os, indent.GetNextIndent());
+    }
+  else
+    {
+    os << "(none)" << endl;
+    }
+
+  os << indent << "CoincidentTopologyResolutionPainter: " ;
+  if (this->CoincidentTopologyResolutionPainter)
+    {
+    os << endl;
+    this->CoincidentTopologyResolutionPainter->PrintSelf(
+      os, indent.GetNextIndent());
+    }
+  else
+    {
+    os << "(none)" << endl;
+    }
+ 
   os << indent << "LightingPainter: " ;
   if (this->LightingPainter)
     {
@@ -309,17 +353,6 @@ void vtkDefaultPainter::PrintSelf(ostream& os, vtkIndent indent)
     {
     os << endl ;
     this->RepresentationPainter->PrintSelf(os, indent.GetNextIndent());
-    }
-  else
-    {
-    os << "(none)" << endl;
-    }
-
-  os << indent << "ScalarsToColorsPainter: " ;
-  if (this->ScalarsToColorsPainter)
-    {
-    os << endl ;
-    this->ScalarsToColorsPainter->PrintSelf(os, indent.GetNextIndent());
     }
   else
     {

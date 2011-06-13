@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAnimationScene.h,v $
+   Module:    pqAnimationScene.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -79,10 +79,6 @@ public:
   /// returns true is the cue is present in this scene.
   bool contains(pqAnimationCue*) const;
 
-  /// Combines the sizes of all the view modules
-  /// animated by the scene and returns the total view size.
-  QSize getViewSize() const;
-
   /// Get the clock time range set on the animation scene proxy.
   QPair<double, double> getClockTimeRange() const;
 
@@ -92,6 +88,20 @@ public:
   /// set default property values.
   /// Overridden to create the default pipeline time animation cue.
   virtual void setDefaultPropertyValues();
+
+  /// Returns the current animation time.
+  double getAnimationTime() const;
+
+  /// Returns the timesteps from the timekeeper for the animation scene.
+  QList<double> getTimeSteps() const;
+
+  /// Application settings for caching.  When caching is on, polygonal geometry
+  /// will be saved at every time step up to the given limit.  The limit is
+  /// given in kilobytes.
+  static void setCacheGeometrySetting(bool flag);
+  static bool getCacheGeometrySetting();
+  static void setCacheLimitSetting(int kilobytes);
+  static int getCacheLimitSetting();
 
 signals:
   /// Fired before a new cue is added to the scene.
@@ -149,18 +159,32 @@ public slots:
   /// Set the animation time.
   void setAnimationTime(double time);
 
+  /// Refreshes state of the scene to the current application settings.  Should
+  /// be called when the application settings change.
+  void updateApplicationSettings();
+
 private slots:
   /// Called when the "Cues" property on the AnimationScene proxy
   /// is changed. Updates the internal datastructure to reflect the current
   /// state of the scene.
   void onCuesChanged();
 
-  /// Called when timekeeper's timesteps change,
-  /// we synchronize the ClockTimeRange on the scene proxy.
-  void updateTimeRanges();  
+  /// Called when timekeeper's timesteps are changed. We determine the play mode
+  /// based on the availability of timesteps.
+  void updateTimeSteps();  
 
   /// Called on animation tick.
   void onTick(vtkObject* caller, unsigned long, void*, void* info);
+
+  /// called when "AnimationTime" property changes. We fire the animationTime()
+  /// signal.
+  void onAnimationTimePropertyChanged();
+
+protected:
+  /// Initializes the newly create animation cue with default keyframes.
+  void initializeCue(
+    vtkSMProxy* proxy, const char* propertyname, int index,
+    pqAnimationCue* cue);
 private:
   pqAnimationScene(const pqAnimationScene&); // Not implemented.
   void operator=(const pqAnimationScene&); // Not implemented.

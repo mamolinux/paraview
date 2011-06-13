@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageReader2.cxx,v $
+  Module:    vtkImageReader2.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 
 #include <sys/stat.h>
 
-vtkCxxRevisionMacro(vtkImageReader2, "$Revision: 1.41 $");
 vtkStandardNewMacro(vtkImageReader2);
 
 #ifdef read
@@ -300,7 +299,7 @@ void vtkImageReader2::SetFilePrefix(const char *prefix)
 
 //----------------------------------------------------------------------------
 // This function sets the pattern of the file name which turn a prefix
-// into a file name. "%s.%3d" would be the
+// into a file name. "%s.%03d" would be the
 // pattern of a series: image.001, image.002 ...
 void vtkImageReader2::SetFilePattern(const char *pattern)
 {
@@ -699,6 +698,12 @@ void vtkImageReader2::SeekFile(int i, int j, int k)
   streamStart += this->GetHeaderSize(k);
   
   // error checking
+  if (!this->File)
+    {
+    vtkWarningMacro(<<"File must be specified.");
+    return;
+    }
+
   this->File->seekg((long)streamStart, ios::beg);
   if (this->File->fail())
     {

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataSetWriter.cxx,v $
+  Module:    vtkDataSetWriter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,7 +29,6 @@
 #include "vtkUnstructuredGrid.h"
 #include "vtkUnstructuredGridWriter.h"
 
-vtkCxxRevisionMacro(vtkDataSetWriter, "$Revision: 1.40 $");
 vtkStandardNewMacro(vtkDataSetWriter);
 
 void vtkDataSetWriter::WriteData()
@@ -48,7 +47,7 @@ void vtkDataSetWriter::WriteData()
     writer = pwriter;
     }
 
-  else if ( type == VTK_STRUCTURED_POINTS || type == VTK_IMAGE_DATA)
+  else if ( type == VTK_STRUCTURED_POINTS || type == VTK_IMAGE_DATA || type == VTK_UNIFORM_GRID)
     {
     vtkStructuredPointsWriter *spwriter = vtkStructuredPointsWriter::New();
     spwriter->SetInput(static_cast<vtkImageData*>(input));
@@ -106,8 +105,6 @@ void vtkDataSetWriter::WriteData()
       delete [] this->OutputString;
       }
     this->OutputStringLength = writer->GetOutputStringLength();
-    // should fill something here.
-    this->OutputStringAllocatedLength = this->OutputStringLength;
     this->OutputString = writer->RegisterAndGetOutputString();
     }
   writer->Delete();

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMStateVersionControllerBase.cxx,v $
+  Module:    vtkSMStateVersionControllerBase.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPVXMLElement.h"
 
-vtkCxxRevisionMacro(vtkSMStateVersionControllerBase, "$Revision: 1.2 $");
 //----------------------------------------------------------------------------
 vtkSMStateVersionControllerBase::vtkSMStateVersionControllerBase()
 {

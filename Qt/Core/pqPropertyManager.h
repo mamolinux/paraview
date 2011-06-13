@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPropertyManager.h,v $
+   Module:    pqPropertyManager.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -69,12 +69,17 @@ public:
   /// the server manager
   bool isModified() const;
 
+  // Call this method to un-links all property links 
+  // maintained by this object.
+  void removeAllLinks();
+
 signals:
   /// Signal emitted when there are possible properties to send down to
   /// the server manager
   void modified();
 
   /// Signal emitted when the user has accepted changes
+  void aboutToAccept();
   void accepted();
   /// Signal emitted when the user has rejected changes
   void rejected();
@@ -127,6 +132,7 @@ public:
   void setValue(const QVariant&);
   void addLink(QObject* o, const char* property, const char* signal);
   void removeLink(QObject* o, const char* property, const char* signal);
+  void removeAllLinks();
   int numberOfLinks() const { return Links.size(); }
 signals:
   void propertyChanged();

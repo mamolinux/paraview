@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkMPISelfConnection.h,v $
+  Module:    vtkMPISelfConnection.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,7 @@ class VTK_EXPORT vtkMPISelfConnection : public vtkSelfConnection
 {
 public:
   static vtkMPISelfConnection* New();
-  vtkTypeRevisionMacro(vtkMPISelfConnection, vtkSelfConnection);
+  vtkTypeMacro(vtkMPISelfConnection, vtkSelfConnection);
   void PrintSelf(ostream& os, vtkIndent indent);
  
   // Description:
@@ -97,14 +97,21 @@ protected:
   // This method gets called on satellite nodes during Initialize().
   virtual int InitializeSatellite(int argc, char** argv);
   
-  // send a stream to a node of the mpi group. 
-  void SendStreamToServerNodeInternal(int remoteId, 
+  // Description
+  // send a stream to a node of the mpi group.
+  // If remoteId==-1, then the stream is sent to all processess.
+  virtual void SendStreamToServerNodeInternal(int remoteId, 
     vtkClientServerStream& stream);
 
   // Description:
   // Internal methods to gather information.
   void GatherInformationRoot(vtkPVInformation* info, vtkClientServerID id);
-  
+
+  // Description:
+  // Collect information from children and send it to the parent.
+  void CollectInformation(vtkPVInformation* info);
+
+  void RegisterSatelliteRMIs();
 private:
   vtkMPISelfConnection(const vtkMPISelfConnection&); // Not implemented.
   void operator=(const vtkMPISelfConnection&); // Not implemented.

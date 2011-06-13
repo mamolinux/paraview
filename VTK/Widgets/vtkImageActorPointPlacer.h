@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageActorPointPlacer.h,v $
+  Module:    vtkImageActorPointPlacer.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME 
+// .NAME vtkImageActorPointPlacer - Converts 2D display positions to world positions such that they lie on an ImageActor
 // .SECTION Description
-// 
-//
+// This PointPlacer is used to constrain the placement of points on the
+// supplied image actor. Additionally, you may set bounds to restrict the 
+// placement of the points. The placement of points will then be constrained 
+// to lie not only on the ImageActor but also within the bounds specified. 
+// If no bounds are specified, they may lie anywhere on the supplied ImageActor.
 // .SECTION See Also
 
 #ifndef __vtkImageActorPointPlacer_h
@@ -36,7 +39,7 @@ public:
 
   // Description:
   // Standard methods for instances of this class.
-  vtkTypeRevisionMacro(vtkImageActorPointPlacer,vtkPointPlacer);
+  vtkTypeMacro(vtkImageActorPointPlacer,vtkPointPlacer);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -100,7 +103,20 @@ public:
   // of the displayed image.
   void SetImageActor( vtkImageActor * );
   vtkGetObjectMacro( ImageActor, vtkImageActor );
-  
+
+  // Description:
+  // Optionally, you may set bounds to restrict the placement of the points.
+  // The placement of points will then be constrained to lie not only on
+  // the ImageActor but also within the bounds specified. If no bounds are
+  // specified, they may lie anywhere on the supplied ImageActor.
+  vtkSetVector6Macro( Bounds, double );
+  vtkGetVector6Macro( Bounds, double );
+
+  // Description:
+  // Set the world tolerance. This propagates it to the internal 
+  // BoundedPlanePointPlacer.
+  virtual void SetWorldTolerance( double s );
+    
 protected:
   vtkImageActorPointPlacer();
   ~vtkImageActorPointPlacer();
@@ -116,6 +132,9 @@ protected:
   // Used to keep track of whether the bounds of the
   // input image have changed
   double SavedBounds[6];
+
+  // See the SetBounds method
+  double Bounds[6];
   
 private:
   vtkImageActorPointPlacer(const vtkImageActorPointPlacer&);  //Not implemented

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkFast2DLayoutStrategy.cxx,v $
+  Module:    vtkFast2DLayoutStrategy.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,32 +12,35 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkFast2DLayoutStrategy.h"
 
+#include "vtkBitArray.h"
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
 #include "vtkCommand.h"
-#include "vtkBitArray.h"
 #include "vtkDataArray.h"
-#include "vtkFloatArray.h"
 #include "vtkDoubleArray.h"
+#include "vtkEdgeListIterator.h"
+#include "vtkFastSplatter.h"
+#include "vtkFloatArray.h"
+#include "vtkGraph.h"
+#include "vtkGraphToPolyData.h"
+#include "vtkImageData.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
-#include "vtkAbstractGraph.h"
-#include "vtkGraph.h"
+#include "vtkPoints.h"
+#include "vtkSmartPointer.h"
 #include "vtkTree.h"
-#include "vtkFastSplatter.h"
-#include "vtkImageData.h"
 
-vtkCxxRevisionMacro(vtkFast2DLayoutStrategy, "$Revision: 1.14 $");
 vtkStandardNewMacro(vtkFast2DLayoutStrategy);
 
 // This is just a convenient macro for smart pointers
@@ -61,6 +64,7 @@ vtkFast2DLayoutStrategy::vtkFast2DLayoutStrategy()
 {
 
   // Create internal vtk classes
+  this->GraphToPoly = vtkSmartPointer<vtkGraphToPolyData>::New();
   this->DensityGrid = vtkSmartPointer<vtkFastSplatter>::New();
   this->SplatImage = vtkSmartPointer<vtkImageData>::New();
   this->RepulsionArray = vtkSmartPointer<vtkFloatArray>::New();
@@ -83,6 +87,10 @@ vtkFast2DLayoutStrategy::vtkFast2DLayoutStrategy()
 vtkFast2DLayoutStrategy::~vtkFast2DLayoutStrategy()
 {
   this->SetEdgeWeightField(0);
+  if(this->EdgeArray!=0)
+    {
+    delete[] this->EdgeArray;
+    }
 }
 
 
@@ -158,7 +166,7 @@ void vtkFast2DLayoutStrategy::GenerateGaussianSplat(vtkImageData *splat, int x, 
 // Set the graph that will be laid out
 void vtkFast2DLayoutStrategy::Initialize()
 {
-  srand(this->RandomSeed);
+  vtkMath::RandomSeed(this->RandomSeed);
 
   // Set up some quick access variables
   vtkPoints* pts = this->Graph->GetPoints();
@@ -217,14 +225,14 @@ void vtkFast2DLayoutStrategy::Initialize()
   // Jitter x and y, skip z
   for (vtkIdType i=0; i<numVertices*3; i+=3)
     {
-    rawPointData[i] += this->RestDistance*(static_cast<float>(rand())/RAND_MAX - .5);
-    rawPointData[i+1] += this->RestDistance*(static_cast<float>(rand())/RAND_MAX - .5);
+    rawPointData[i] += this->RestDistance*(vtkMath::Random() - .5);
+    rawPointData[i+1] += this->RestDistance*(vtkMath::Random() - .5);
     }
 
   // Get the weight array
   vtkDataArray* weightArray = NULL;
   double weight, maxWeight = 1;
-  if (this->EdgeWeightField != NULL)
+  if (this->WeightEdges && this->EdgeWeightField != NULL)
     {
     weightArray = vtkDataArray::SafeDownCast(this->Graph->GetEdgeData()->GetAbstractArray(this->EdgeWeightField));
     if (weightArray != NULL)
@@ -241,18 +249,22 @@ void vtkFast2DLayoutStrategy::Initialize()
     }
     
   // Load up the edge data structures
-  for (vtkIdType i=0; i<numEdges; ++i)
+  vtkSmartPointer<vtkEdgeListIterator> it = 
+    vtkSmartPointer<vtkEdgeListIterator>::New();
+  this->Graph->GetEdges(it);
+  while (it->HasNext())
     {
-    this->EdgeArray[i].from = this->Graph->GetSourceVertex(i);
-    this->EdgeArray[i].to = this->Graph->GetTargetVertex(i);
+    vtkEdgeType e = it->Next();
+    this->EdgeArray[e.Id].from = e.Source;
+    this->EdgeArray[e.Id].to = e.Target;
     if (weightArray != NULL)
       {
-      weight = weightArray->GetTuple1(i);
-      this->EdgeArray[i].weight = weight / maxWeight;
+      weight = weightArray->GetTuple1(e.Id);
+      this->EdgeArray[e.Id].weight = weight / maxWeight;
       }
     else
       {
-      this->EdgeArray[i].weight = 1.0;
+      this->EdgeArray[e.Id].weight = 1.0;
       }
     }
     
@@ -280,9 +292,19 @@ void vtkFast2DLayoutStrategy::Layout()
     this->LayoutComplete = 1;
     return;
     }
+
+  // If there are zero or one vertex, we are done
+  if (this->Graph->GetNumberOfVertices() <= 1)
+    {
+    this->LayoutComplete = 1;
+    return;
+    }
     
-  // Set my graph as input into the density grid
-  this->DensityGrid->SetInput(this->Graph);
+  // Set my graph as input into the graph to polydata
+  this->GraphToPoly->SetInput(this->Graph);
+
+  // Set the polydata graph as input to the fast splatter
+  this->DensityGrid->SetInputConnection(this->GraphToPoly->GetOutputPort());
   
   // Set up some variables
   vtkPoints* pts = this->Graph->GetPoints();
@@ -447,6 +469,9 @@ void vtkFast2DLayoutStrategy::Layout()
     // I'm done
     this->LayoutComplete = 1;
     }
+
+  // Mark points as modified
+  this->Graph->GetPoints()->Modified();
 }
 
 void vtkFast2DLayoutStrategy::ResolveCoincidentVertices()
@@ -472,8 +497,10 @@ void vtkFast2DLayoutStrategy::ResolveCoincidentVertices()
   // Place the vertices into a giant grid (100xNumVertices)
   // and see if you have any collisions
   vtkBitArray *giantGrid = vtkBitArray::New();
-  vtkIdType xDim = static_cast<int>(sqrt((float)numVertices) * 10);
-  vtkIdType yDim = static_cast<int>(sqrt((float)numVertices) * 10);
+  vtkIdType xDim =
+    static_cast<int>(sqrt(static_cast<double>(numVertices)) * 10);
+  vtkIdType yDim =
+    static_cast<int>(sqrt(static_cast<double>(numVertices)) * 10);
   vtkIdType gridSize = xDim * yDim;
   giantGrid->SetNumberOfValues(gridSize);
   
@@ -483,8 +510,16 @@ void vtkFast2DLayoutStrategy::ResolveCoincidentVertices()
     giantGrid->SetValue(i, 0);
     }
   
-  double bounds[6];
+  double bounds[6], paddedBounds[6];
   this->Graph->GetBounds(bounds);
+  
+  // Give bounds a 10% padding
+  paddedBounds[0] = bounds[0] - (bounds[1]-bounds[0])*.1;
+  paddedBounds[1] = bounds[1] + (bounds[1]-bounds[0])*.1;
+  paddedBounds[2] = bounds[2] - (bounds[3]-bounds[2])*.1;
+  paddedBounds[3] = bounds[3] + (bounds[3]-bounds[2])*.1;
+  paddedBounds[4] = paddedBounds[5] = 0;
+  
   int totalCollisionOps = 0;
   
   for(vtkIdType i=0; i<numVertices; ++i)
@@ -493,11 +528,11 @@ void vtkFast2DLayoutStrategy::ResolveCoincidentVertices()
       
     // Compute indices into the buckets
     int indexX = static_cast<int>(
-                 (rawPointData[rawIndex]-bounds[0]) /
-                 (bounds[1]-bounds[0]) * (xDim-1) + .5);
+                 (rawPointData[rawIndex]-paddedBounds[0]) /
+                 (paddedBounds[1]-paddedBounds[0]) * (xDim-1) + .5);
     int indexY = static_cast<int>(
-                 (rawPointData[rawIndex+1]-bounds[2]) /
-                 (bounds[3]-bounds[2]) * (yDim-1) + .5);
+                 (rawPointData[rawIndex+1]-paddedBounds[2]) /
+                 (paddedBounds[3]-paddedBounds[2]) * (yDim-1) + .5);
                  
     // See if you collide with another vertex
     if (giantGrid->GetValue(indexX + indexY*xDim))
@@ -507,7 +542,7 @@ void vtkFast2DLayoutStrategy::ResolveCoincidentVertices()
       // by randomly jumping to a place that doesn't
       // have another vertex
       bool collision = true;
-      float jumpDistance = 5.0*(bounds[1]-bounds[0])/xDim; // 2.5 grid spaces max
+      float jumpDistance = 5.0*(paddedBounds[1]-paddedBounds[0])/xDim; // 2.5 grid spaces max
       int collisionOps = 0;
       
       // You get 10 trys and then we have to punt
@@ -516,16 +551,16 @@ void vtkFast2DLayoutStrategy::ResolveCoincidentVertices()
         collisionOps++;
         
         // Move
-        rawPointData[rawIndex] += jumpDistance*(static_cast<float>(rand())/RAND_MAX - .5);
-        rawPointData[rawIndex+1] += jumpDistance*(static_cast<float>(rand())/RAND_MAX - .5);
+        rawPointData[rawIndex] += jumpDistance*(vtkMath::Random() - .5);
+        rawPointData[rawIndex+1] += jumpDistance*(vtkMath::Random() - .5);
         
         // Test
         indexX = static_cast<int>(
-                 (rawPointData[rawIndex]-bounds[0]) /
-                 (bounds[1]-bounds[0]) * (xDim-1) + .5);
+                 (rawPointData[rawIndex]-paddedBounds[0]) /
+                 (paddedBounds[1]-paddedBounds[0]) * (xDim-1) + .5);
         indexY = static_cast<int>(
-                     (rawPointData[rawIndex+1]-bounds[2]) /
-                     (bounds[3]-bounds[2]) * (yDim-1) + .5);
+                     (rawPointData[rawIndex+1]-paddedBounds[2]) /
+                     (paddedBounds[3]-paddedBounds[2]) * (yDim-1) + .5);
         if (!giantGrid->GetValue(indexX + indexY*xDim))
           {
           collision = false; // yea

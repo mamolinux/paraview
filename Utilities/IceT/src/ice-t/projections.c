@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: projections.c,v 1.3 2005/06/14 22:59:57 kmorel Exp $ */
+/* Id */
 
 #include <projections.h>
 #include <GL/ice-t.h>

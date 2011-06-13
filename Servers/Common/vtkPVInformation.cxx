@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVInformation.cxx,v $
+  Module:    vtkPVInformation.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -14,7 +14,6 @@
 =========================================================================*/
 #include "vtkPVInformation.h"
 
-vtkCxxRevisionMacro(vtkPVInformation, "$Revision: 1.2 $");
 
 //----------------------------------------------------------------------------
 vtkPVInformation::vtkPVInformation()

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestTextureRGBA.cxx,v $
+  Module:    TestTextureRGBA.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -13,9 +13,10 @@
 
 =========================================================================*/
 
-// .NAME Test of vtkGLSLShaderDeviceAdapter
+// .NAME Test of an RGBA texture on a vtkActor.
 // .SECTION Description
-// this program tests the shader support in vtkRendering.
+// this program tests the rendering of an vtkActor with a translucent texture
+// with alpha blending.
 
 #include "vtkPlaneSource.h"
 #include "vtkPolyData.h"
@@ -30,6 +31,7 @@
 #include "vtkPNGReader.h"
 #include "vtkTestUtilities.h"
 #include "vtkRegressionTestImage.h"
+
 
 int TestTextureRGBA(int argc, char *argv[])
 {
@@ -53,7 +55,7 @@ int TestTextureRGBA(int argc, char *argv[])
   planeSource->Delete();
 
   vtkActor *actor = vtkActor::New();
-  actor->GetProperty()->SetTexture("texture",texture);
+  actor->SetTexture(texture);
   texture->Delete();
   actor->SetMapper(mapper);
   mapper->Delete();

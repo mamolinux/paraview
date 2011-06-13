@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   Visualization Toolkit
-Module:    $RCSfile: vtkCocoaRenderWindow.mm,v $
+Module:    vtkCocoaRenderWindow.mm
 
 Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
 All rights reserved.
@@ -13,15 +13,16 @@ PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
 
+#import "vtkCocoaMacOSXSDKCompatibility.h" // Needed to support old SDKs
 #import "vtkCocoaRenderWindow.h"
+#import "vtkCommand.h"
 #import "vtkIdList.h"
 #import "vtkObjectFactory.h"
 #import "vtkRendererCollection.h"
 #import "vtkCocoaGLView.h"
 
-#include <vtksys/ios/sstream>
+#import <vtksys/ios/sstream>
 
-vtkCxxRevisionMacro(vtkCocoaRenderWindow, "$Revision: 1.53 $");
 vtkStandardNewMacro(vtkCocoaRenderWindow);
 
 
@@ -30,7 +31,13 @@ vtkCocoaRenderWindow::vtkCocoaRenderWindow()
 {
   // First, create the cocoa objects manager. The dictionary is empty so
   // essentially all objects are initialized to NULL.
-  this->SetCocoaManager(reinterpret_cast<void *>([NSMutableDictionary dictionary]));
+  NSMutableDictionary * cocoaManager = [NSMutableDictionary dictionary];
+
+  // SetCocoaManager works like an Obj-C setter, so do like Obj-C and 
+  // init the ivar to null first.
+  this->CocoaManager = NULL;
+  this->SetCocoaManager(reinterpret_cast<void *>(cocoaManager));
+  [cocoaManager self]; // prevent premature collection.
   
   this->WindowCreated = 0;
   this->ViewCreated = 0;
@@ -52,6 +59,15 @@ vtkCocoaRenderWindow::~vtkCocoaRenderWindow()
     this->ShowCursor();
     }
   this->Finalize();
+  
+  vtkRenderer *renderer;
+  vtkCollectionSimpleIterator rsit;
+
+  for ( this->Renderers->InitTraversal(rsit);
+        (renderer = this->Renderers->GetNextRenderer(rsit));)
+    {
+    renderer->SetRenderWindow(0);
+    }
 
   if (this->Capabilities)
     {
@@ -115,31 +131,40 @@ void vtkCocoaRenderWindow::DestroyWindow()
           (ren = this->Renderers->GetNextRenderer(rsit));)
       {
       ren->SetRenderWindow(NULL);
+      ren->SetRenderWindow(this);
       }
     
     this->SetContextId(NULL);
     this->SetPixelFormat(NULL);
   }
 
-  this->SetDisplayId(NULL);
+  if (this->WindowCreated)
+    {
+    NSWindow* win = (NSWindow*)this->GetRootWindow();
+    [win close];
+    this->WindowCreated = 0;
+    }
+
   this->SetWindowId(NULL);
+  this->SetParentId(NULL);
+  this->SetRootWindow(NULL);
 }
 
 //----------------------------------------------------------------------------
 void vtkCocoaRenderWindow::SetWindowName( const char * _arg )
 {
   vtkWindow::SetWindowName(_arg);
-  if (this->GetWindowId())
+  if (this->GetRootWindow())
     {
     NSString* winTitleStr;
 
-#if defined(MAC_OS_X_VERSION_10_4) && (MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_4)
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 1040
     winTitleStr = [NSString stringWithCString:_arg encoding:NSASCIIStringEncoding];
 #else
     winTitleStr = [NSString stringWithCString:_arg];
 #endif
 
-    [(NSWindow*)this->GetWindowId() setTitle:winTitleStr];
+    [(NSWindow*)this->GetRootWindow() setTitle:winTitleStr];
     }
 }
 
@@ -168,6 +193,21 @@ void vtkCocoaRenderWindow::MakeCurrent()
     }
 }
 
+// ----------------------------------------------------------------------------
+// Description:
+// Tells if this window is the current OpenGL context for the calling thread.
+bool vtkCocoaRenderWindow::IsCurrent()
+{
+  bool result=false;
+  if(this->GetContextId()!=0)
+    {
+    result=static_cast<NSOpenGLContext *>(this->GetContextId())==
+      [NSOpenGLContext currentContext];
+    }
+  return result;
+}
+
+
 //----------------------------------------------------------------------------
 void vtkCocoaRenderWindow::UpdateContext()
 {
@@ -195,7 +235,7 @@ const char* vtkCocoaRenderWindow::ReportCapabilities()
 
   // Obtain the OpenGL context in order to keep track of the current screen.
   NSOpenGLContext* context = (NSOpenGLContext*)this->GetContextId();
-  int currentScreen = [context currentVirtualScreen];
+  GLint currentScreen = [context currentVirtualScreen];
 
   // The NSOpenGLPixelFormat can only be queried for one particular
   // attribute at a time. Just make repeated queries to get the
@@ -219,16 +259,16 @@ const char* vtkCocoaRenderWindow::ReportCapabilities()
   strm  << "  accumSize:  " << pfd << endl;
 
   [pixelFormat getValues: &pfd forAttribute: NSOpenGLPFADoubleBuffer forVirtualScreen: currentScreen];
-  strm  << "  double buffer:  " << (pfd == YES ? "Yes" : "No") << endl;
+  strm  << "  double buffer:  " << (pfd == 0 ? "No" : "Yes") << endl;
 
   [pixelFormat getValues: &pfd forAttribute: NSOpenGLPFAStereo forVirtualScreen: currentScreen];
-  strm  << "  stereo:  " << (pfd == YES ? "Yes" : "No") << endl;
+  strm  << "  stereo:  " << (pfd == 0 ? "No" : "Yes") << endl;
 
   [pixelFormat getValues: &pfd forAttribute: NSOpenGLPFAStencilSize forVirtualScreen: currentScreen];
   strm  << "  stencil:  " << pfd << endl;
 
   [pixelFormat getValues: &pfd forAttribute: NSOpenGLPFAAccelerated forVirtualScreen: currentScreen];
-  strm  << "  hardware acceleration::  " << (pfd == YES ? "Yes" : "No") << endl;
+  strm  << "  hardware acceleration::  " << (pfd == 0 ? "No" : "Yes") << endl;
 
   delete[] this->Capabilities;
   
@@ -249,13 +289,14 @@ int vtkCocoaRenderWindow::SupportsOpenGL()
     }
 
   NSOpenGLContext* context = (NSOpenGLContext*)this->GetContextId();
-  int currentScreen = [context currentVirtualScreen];
+  GLint currentScreen = [context currentVirtualScreen];
 
   NSOpenGLPixelFormat* pixelFormat = (NSOpenGLPixelFormat*)this->GetPixelFormat();
   GLint pfd;
   [pixelFormat getValues: &pfd forAttribute: NSOpenGLPFACompliant forVirtualScreen: currentScreen];
 
-  return (pfd == YES ? 1 : 0);
+  int supportsOpenGL = (pfd == 0) ? 0 : 1;
+  return supportsOpenGL;
 }
 
 //----------------------------------------------------------------------------
@@ -266,15 +307,7 @@ int vtkCocoaRenderWindow::IsDirect()
     {
     return 0;
     }
-
-  NSOpenGLContext* context = (NSOpenGLContext*)this->GetContextId();
-  int currentScreen = [context currentVirtualScreen];
-
-  NSOpenGLPixelFormat* pixelFormat = (NSOpenGLPixelFormat*)this->GetPixelFormat();
-  GLint pfd;
-  [pixelFormat getValues: &pfd forAttribute: NSOpenGLPFAFullScreen forVirtualScreen: currentScreen];
-
-  return (pfd == YES ? 1 : 0);
+  return 1;
 }
 
 //----------------------------------------------------------------------------
@@ -288,19 +321,40 @@ void vtkCocoaRenderWindow::SetSize(int x, int y)
 {
   static int resizing = 0;
 
-  if ((this->Size[0] != x) || (this->Size[1] != y))
+  if ((this->Size[0] != x) || (this->Size[1] != y) || (this->GetParentId()))
     {
     this->Modified();
     this->Size[0] = x;
     this->Size[1] = y;
-    if (this->GetWindowId() && this->Mapped)
+    if (this->GetParentId() && this->GetWindowId() && this->Mapped)
+      {
+      // Set the NSView size, not the window size.
+      if (!resizing)
+        {
+        resizing = 1;
+        NSView *theView = (NSView*)this->GetWindowId();
+        NSRect viewRect = [theView frame];
+        CGFloat oldHeight = NSHeight(viewRect);
+        // VTK measures in pixels, but NSWindow/NSView measure in points
+        CGFloat height = (CGFloat)y / this->ScaleFactor;
+        CGFloat width = (CGFloat)x / this->ScaleFactor;
+        CGFloat xpos = NSMinX(viewRect);
+        CGFloat ypos = NSMinY(viewRect) - (height - oldHeight);
+        NSRect theRect = NSMakeRect(xpos, ypos, width, height);
+        [theView setFrame:theRect];
+        [theView setNeedsDisplay:YES];
+        resizing = 0;
+        }
+      }
+    else if (this->GetRootWindow() && this->Mapped)
       {
       if (!resizing)
         {
         resizing = 1;
-        // VTK measures in pixels, but NSWindow/NSView measure in points; convert.
-        NSSize theSize = NSMakeSize((double)x / this->ScaleFactor, (double)y / this->ScaleFactor);
-        [(NSWindow*)this->GetWindowId() setContentSize:theSize];
+        // VTK measures in pixels, but NSWindow/NSView measure in points
+        NSSize theSize = NSMakeSize((CGFloat)x / this->ScaleFactor,
+                                    (CGFloat)y / this->ScaleFactor);
+        [(NSWindow*)this->GetRootWindow() setContentSize:theSize];
         resizing = 0;
         }
       }
@@ -324,18 +378,39 @@ void vtkCocoaRenderWindow::SetPosition(int x, int y)
 {
   static int resizing = 0;
 
-  if ((this->Position[0] != x) || (this->Position[1] != y))
+  if ((this->Position[0] != x) || (this->Position[1] != y)
+      || (this->GetParentId()))
     {
     this->Modified();
     this->Position[0] = x;
     this->Position[1] = y;
-    if (this->GetWindowId() && this->Mapped)
+    if (this->GetParentId() && this->GetWindowId() && this->Mapped)
+      {
+      // Set the NSView position relative to the parent
+      if (!resizing)
+        {
+        resizing = 1;
+        NSRect parentRect = [(NSView*)this->GetParentId() frame];
+        NSView *theView = (NSView*)this->GetWindowId();
+        NSRect viewRect = [theView frame];
+        CGFloat parentHeight = NSHeight(parentRect);
+        CGFloat height = NSHeight(viewRect);
+        // VTK measures in pixels, but NSWindow/NSView measure in points
+        CGFloat xpos = (CGFloat)x / this->ScaleFactor;
+        CGFloat ypos = parentHeight - height - (CGFloat)y / this->ScaleFactor;
+        NSPoint origin = NSMakePoint(xpos,ypos);
+        [theView setFrameOrigin:origin];
+        [theView setNeedsDisplay:YES];
+        resizing = 0;
+        }
+      }
+    else if (this->GetRootWindow() && this->Mapped)
       {
       if (!resizing)
         {
         resizing = 1;
-        NSPoint origin = NSMakePoint((float)x, (float)y);
-        [(NSWindow*)this->GetWindowId() setFrameOrigin:origin];
+        NSPoint origin = NSMakePoint((CGFloat)x, (CGFloat)y);
+        [(NSWindow*)this->GetRootWindow() setFrameOrigin:origin];
         resizing = 0;
         }
       }
@@ -382,6 +457,9 @@ void vtkCocoaRenderWindow::StereoUpdate()
       case VTK_STEREO_INTERLACED:
         this->StereoStatus = 1;
         break;
+      case VTK_STEREO_CHECKERBOARD:
+        this->StereoStatus = 1;
+        break;
       }
     }
   else if ((!this->StereoRender) && this->StereoStatus)
@@ -403,6 +481,9 @@ void vtkCocoaRenderWindow::StereoUpdate()
       case VTK_STEREO_INTERLACED:
         this->StereoStatus = 0;
         break;
+      case VTK_STEREO_CHECKERBOARD:
+        this->StereoStatus = 0;
+        break;
       }
     }
 }
@@ -417,24 +498,24 @@ void vtkCocoaRenderWindow::WindowConfigure()
 //----------------------------------------------------------------------------
 void vtkCocoaRenderWindow::SetupPixelFormat(void*, void*, int, int, int)
 {
-  vtkErrorMacro(<< "vtkCocoaRenderWindow::SetupPixelFormat - IMPLEMENT\n");
+  vtkErrorMacro(<< "vtkCocoaRenderWindow::SetupPixelFormat - IMPLEMENT");
 }
 
 //----------------------------------------------------------------------------
 void vtkCocoaRenderWindow::SetupPalette(void*)
 {
-  vtkErrorMacro(<< "vtkCocoaRenderWindow::SetupPalette - IMPLEMENT\n");
+  vtkErrorMacro(<< "vtkCocoaRenderWindow::SetupPalette - IMPLEMENT");
 }
 
 //----------------------------------------------------------------------------
 // Initialize the window for rendering.
 void vtkCocoaRenderWindow::CreateAWindow()
 {
-  static int count = 1;
+  static unsigned count = 1;
   
   // Get the screen's scale factor.
   // It will be used to create the window if not created yet.
-#if defined(MAC_OS_X_VERSION_10_4) && (MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_4)
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 1040
   this->ScaleFactor = [[NSScreen mainScreen] userSpaceScaleFactor];
 #endif
 
@@ -457,8 +538,8 @@ void vtkCocoaRenderWindow::CreateAWindow()
   // create an NSWindow only if neither an NSView nor an NSWindow have
   // been specified already.  This is the case for a 'pure vtk application'.
   // If you are using vtk in a 'regular Mac application' you should call
-  // SetWindowId() and SetDisplayId() so that a window is not created.
-  if (!this->GetWindowId() && !this->GetDisplayId())
+  // SetRootWindow() and SetWindowId() so that a window is not created here.
+  if (!this->GetRootWindow() && !this->GetWindowId() && !this->GetParentId())
     {
     if ((this->Size[0]+this->Size[1]) == 0)
       {
@@ -472,52 +553,88 @@ void vtkCocoaRenderWindow::CreateAWindow()
       }
 
     // VTK measures in pixels, but NSWindow/NSView measure in points; convert.
-    NSRect ctRect = NSMakeRect((float)this->Position[0],
-                               (float)this->Position[1],
-                               (float)this->Size[0] / this->ScaleFactor,
-                               (float)this->Size[1] / this->ScaleFactor);
+    NSRect ctRect = NSMakeRect((CGFloat)this->Position[0],
+                               (CGFloat)this->Position[1],
+                               (CGFloat)this->Size[0] / this->ScaleFactor,
+                               (CGFloat)this->Size[1] / this->ScaleFactor);
 
-    NSWindow* theWindow = [[NSWindow alloc]
+    NSWindow* theWindow = [[[NSWindow alloc]
                            initWithContentRect:ctRect
-                           styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask
+                           styleMask:NSTitledWindowMask |
+                                     NSClosableWindowMask |
+                                     NSMiniaturizableWindowMask |
+                                     NSResizableWindowMask
                            backing:NSBackingStoreBuffered
-                           defer:NO];
+                           defer:NO] autorelease];
     if (!theWindow)
       {
       vtkErrorMacro("Could not create window, serious error!");
       return;
       }
 
-    [theWindow makeKeyAndOrderFront:nil];
-
-    [theWindow setAcceptsMouseMovedEvents:YES];
-
-    this->SetWindowId(theWindow);
+    this->SetRootWindow(theWindow);
     this->WindowCreated = 1;
+
+    [theWindow makeKeyAndOrderFront:nil];
+    [theWindow setAcceptsMouseMovedEvents:YES];
   }
   
   // Always use the scaling factor from the window once it is created.
   // The screen and the window might possibly have different scaling factors, though unlikely.
-#if defined(MAC_OS_X_VERSION_10_4) && (MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_4)
-  if (this->GetWindowId())
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 1040
+  if (this->GetRootWindow())
     {
-    this->ScaleFactor = [(NSWindow*)this->GetWindowId() userSpaceScaleFactor];
+    this->ScaleFactor = [(NSWindow*)this->GetRootWindow() userSpaceScaleFactor];
     }
 #endif
 
-  // create a vtkCocoaGLView if one has not been specified
-  if (!this->GetDisplayId())
+  // create a view if one has not been specified
+  if (!this->GetWindowId())
     {
-    // VTK measures in pixels, but NSWindow/NSView measure in points; convert.
-    NSRect glRect = NSMakeRect(0.0, 0.0,
-                               (float)this->Size[0] / this->ScaleFactor,
-                               (float)this->Size[1] / this->ScaleFactor);
-    vtkCocoaGLView *glView = [[[vtkCocoaGLView alloc] initWithFrame:glRect] autorelease];
-    [(NSWindow*)this->GetWindowId() setContentView:glView];
-    
-    this->SetDisplayId(glView);
-    this->ViewCreated = 1;
-    [glView setVTKRenderWindow:this];
+    if (this->GetParentId())
+      {
+      NSView *parent = (NSView*)this->GetParentId();
+      NSRect parentRect = [parent frame];
+      CGFloat parentHeight = NSHeight(parentRect);
+      CGFloat parentWidth = NSWidth(parentRect);
+      // VTK measures in pixels, but NSWindow/NSView measure in points.
+      CGFloat width = (CGFloat)this->Size[0] / this->ScaleFactor;
+      CGFloat height = (CGFloat)this->Size[1] / this->ScaleFactor;
+      CGFloat x = (CGFloat)this->Position[0] / this->ScaleFactor;
+      CGFloat y = parentHeight - height -
+                    (CGFloat)this->Position[1] / this->ScaleFactor;
+
+      // A whole bunch of sanity checks: frame must be inside parent
+      if (x > parentWidth - 1) { x = parentWidth - 1; };
+      if (y > parentHeight - 1) { y = parentHeight - 1; };
+      if (x < 0.0) { x = 0.0; }
+      if (y < 0.0) { y = 0.0; }
+      if (x + width > parentWidth) { width = parentWidth - x; }
+      if (y + height > parentWidth) { height = parentHeight - y; }
+
+      // Don't use vtkCocoaGLView, because if we are in Tk (which is what
+      // SetParentId() was added for) then the Tk superview handles the events.
+      NSRect glRect = NSMakeRect(x, y, width, height);
+      NSView *glView = [[[NSView alloc] initWithFrame:glRect] autorelease];
+      [parent addSubview:glView];
+      this->SetWindowId(glView);
+      this->ViewCreated = 1;
+      }
+    else
+      {
+      // VTK measures in pixels, but NSWindow/NSView measure in points.
+      NSRect glRect = NSMakeRect(0.0, 0.0,
+                                 (CGFloat)this->Size[0] / this->ScaleFactor,
+                                 (CGFloat)this->Size[1] / this->ScaleFactor);
+
+      // Create a vtkCocoaGLView.
+      vtkCocoaGLView *glView =
+        [[[vtkCocoaGLView alloc] initWithFrame:glRect] autorelease];
+      [(NSWindow*)this->GetRootWindow() setContentView:glView];
+      this->SetWindowId(glView);
+      this->ViewCreated = 1;
+      [glView setVTKRenderWindow:this];
+      }
     }
 
   this->CreateGLContext();
@@ -533,8 +650,8 @@ void vtkCocoaRenderWindow::CreateAWindow()
   // Additionally, only change the window title if it was created by vtk
   if (this->WindowCreated)
     {
-    NSString * winName = [NSString stringWithFormat:@"Visualization Toolkit - Cocoa #%i", count++];
-#if defined(MAC_OS_X_VERSION_10_4) && (MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_4)
+    NSString * winName = [NSString stringWithFormat:@"Visualization Toolkit - Cocoa #%u", count++];
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 1040
     this->SetWindowName([winName cStringUsingEncoding:NSASCIIStringEncoding]);
 #else
     this->SetWindowName([winName cString]);
@@ -546,7 +663,7 @@ void vtkCocoaRenderWindow::CreateAWindow()
   // IMPORTANT: this is necessary to update the context here in case of
   // hardware offscreen rendering
   NSOpenGLContext* context = (NSOpenGLContext*)this->GetContextId();
-  [context setView:(NSView*)this->GetDisplayId()];
+  [context setView:(NSView*)this->GetWindowId()];
 
   [context update];
 
@@ -592,6 +709,9 @@ void vtkCocoaRenderWindow::CreateGLContext()
 
   this->SetPixelFormat((void*)pixelFormat);
   this->SetContextId((void*)context);
+  
+  [pixelFormat self]; // prevent premature collection.
+  [context self]; // prevent premature collection.
 }
 
 //----------------------------------------------------------------------------
@@ -629,18 +749,18 @@ void vtkCocoaRenderWindow::Initialize ()
     // create on screen
     if(!this->OnScreenInitialized)
       {
-      this->CreateAWindow();
       this->OnScreenInitialized = 1;
+      this->CreateAWindow();
       }
     }
-  if(this->OnScreenInitialized)
+  if((this->OnScreenInitialized) && (this->Mapped))
     {
     // the error "invalid drawable" in the console from this call can appear
     // but only early in the app's lifetime (ie sometime during launch)
     // IMPORTANT: this is necessary to update the context here in case of
     // onscreen rendering
     NSOpenGLContext* context = (NSOpenGLContext*)this->GetContextId();
-    [context setView:(NSView*)this->GetDisplayId()];
+    [context setView:(NSView*)this->GetWindowId()];
 
     [context update];
     }
@@ -674,9 +794,13 @@ int *vtkCocoaRenderWindow::GetSize()
   // is overloaded. It's really the NSView that vtk draws into, so we
   // return its size.
   // VTK measures in pixels, but NSWindow/NSView measure in points; convert.
-  NSRect frameRect = [(NSView*)this->GetDisplayId() frame];
-  this->Size[0] = (int)round(NSWidth(frameRect) * this->ScaleFactor);
-  this->Size[1] = (int)round(NSHeight(frameRect) * this->ScaleFactor);
+  NSView* view = (NSView*)this->GetWindowId();
+  if (view)
+    {
+    NSRect frameRect = [view frame];
+    this->Size[0] = (int)round(NSWidth(frameRect) * this->ScaleFactor);
+    this->Size[1] = (int)round(NSHeight(frameRect) * this->ScaleFactor);
+    }
   return this->Superclass::GetSize();
 }
 
@@ -685,13 +809,13 @@ int *vtkCocoaRenderWindow::GetSize()
 int *vtkCocoaRenderWindow::GetScreenSize()
 {
   NSOpenGLContext* context = (NSOpenGLContext*)this->GetContextId();
-  int currentScreen = [context currentVirtualScreen];
+  GLint currentScreen = [context currentVirtualScreen];
 
   NSScreen* screen = [[NSScreen screens] objectAtIndex: currentScreen];
   NSRect screenRect = [screen frame];
   
   // VTK measures in pixels, but NSWindow/NSView measure in points; convert.
-#if defined(MAC_OS_X_VERSION_10_4) && (MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_4)
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 1040
   this->Size[0] = (int)round(NSWidth(screenRect) * [screen userSpaceScaleFactor]);
   this->Size[1] = (int)round(NSHeight(screenRect) * [screen userSpaceScaleFactor]);
 #else
@@ -712,13 +836,32 @@ int *vtkCocoaRenderWindow::GetPosition()
     return this->Position;
     }
 
-  // We want to return the position of 'the window'.  But the term 'window'
-  // is overloaded. In this case, it's the position of the NSWindow itself
-  // on the screen that we return. We don't much care where the NSView is
-  // within the NSWindow.
-  NSRect winFrameRect = [(NSWindow*)this->GetWindowId() frame];
-  this->Position[0] = (int)NSMinX(winFrameRect);
-  this->Position[1] = (int)NSMinY(winFrameRect);
+  if (this->GetParentId() && this->GetWindowId())
+    {
+    // Get display position of the NSView within its parent
+    NSRect parentRect = [(NSView*)this->GetParentId() frame];
+    NSRect viewFrameRect = [(NSView*)this->GetWindowId() frame];
+    this->Position[0] = int(round(NSMinX(viewFrameRect) * this->ScaleFactor));
+    this->Position[1] = int(round((NSHeight(parentRect)
+                                   - NSHeight(viewFrameRect)
+                                   - NSMinY(viewFrameRect))
+                                  * this->ScaleFactor));
+    }
+  else
+    {
+    // We want to return the position of 'the window'.  But the term 'window'
+    // is overloaded. In this case, it's the position of the NSWindow itself
+    // on the screen that we return. We don't much care where the NSView is
+    // within the NSWindow.
+    NSWindow *window = (NSWindow*)this->GetRootWindow();
+    if (window)
+      {
+      NSRect winFrameRect = [window frame];
+      this->Position[0] = (int)NSMinX(winFrameRect);
+      this->Position[1] = (int)NSMinY(winFrameRect);
+      }
+    }
+
   return this->Position;
 }
 
@@ -726,8 +869,6 @@ int *vtkCocoaRenderWindow::GetPosition()
 // Change the window to fill the entire screen.
 void vtkCocoaRenderWindow::SetFullScreen(int arg)
 {
-  int *pos;
-
   if (this->FullScreen == arg)
     {
     return;
@@ -752,9 +893,9 @@ void vtkCocoaRenderWindow::SetFullScreen(int arg)
   else
     {
     // if window already up get its values
-    if (this->GetWindowId())
+    if (this->GetRootWindow())
       {
-      pos = this->GetPosition();
+      int* pos = this->GetPosition();
       this->OldScreen[0] = pos[0];
       this->OldScreen[1] = pos[1];
 
@@ -811,9 +952,16 @@ void vtkCocoaRenderWindow::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
 
-  os << indent << "ContextId: " << this->GetContextId() << "\n";
   os << indent << "MultiSamples: " << this->MultiSamples << "\n";
   os << indent << "ScaleFactor: " << this->GetScaleFactor() << "\n";
+  os << indent << "CocoaManager: " << this->GetCocoaManager() << "\n";
+  os << indent << "RootWindow (NSWindow): " << this->GetRootWindow() << "\n";
+  os << indent << "WindowId (NSView): " << this->GetWindowId() << "\n";
+  os << indent << "ParentId: " << this->GetParentId() << "\n";
+  os << indent << "ContextId: " << this->GetContextId() << "\n";
+  os << indent << "PixelFormat: " << this->GetPixelFormat() << "\n";
+  os << indent << "WindowCreated: " << (this->WindowCreated ? "Yes" : "No") << "\n";
+  os << indent << "ViewCreated: " << (this->ViewCreated ? "Yes" : "No") << "\n";
 }
 
 //----------------------------------------------------------------------------
@@ -836,6 +984,34 @@ int vtkCocoaRenderWindow::GetDepthBufferSize()
 
 //----------------------------------------------------------------------------
 // Returns the NSWindow* associated with this vtkRenderWindow.
+void *vtkCocoaRenderWindow::GetRootWindow()
+{
+  NSMutableDictionary* manager = 
+    reinterpret_cast<NSMutableDictionary *>(this->GetCocoaManager());
+  return reinterpret_cast<void *>([manager objectForKey:@"RootWindow"]);
+}
+
+//----------------------------------------------------------------------------
+// Sets the NSWindow* associated with this vtkRenderWindow.
+void vtkCocoaRenderWindow::SetRootWindow(void *arg)
+{
+  if (arg != NULL)
+    {
+    NSMutableDictionary* manager = 
+      reinterpret_cast<NSMutableDictionary *>(this->GetCocoaManager());
+    [manager setObject:reinterpret_cast<id>(arg) 
+                forKey:@"RootWindow"];
+    }
+  else
+    {
+    NSMutableDictionary* manager = 
+      reinterpret_cast<NSMutableDictionary *>(this->GetCocoaManager());
+    [manager removeObjectForKey:@"RootWindow"];
+    }
+}
+
+//----------------------------------------------------------------------------
+// Returns the NSView* associated with this vtkRenderWindow.
 void *vtkCocoaRenderWindow::GetWindowId()
 {
   NSMutableDictionary* manager = 
@@ -844,7 +1020,7 @@ void *vtkCocoaRenderWindow::GetWindowId()
 }
 
 //----------------------------------------------------------------------------
-// Sets the NSWindow* associated with this vtkRenderWindow.
+// Sets the NSView* associated with this vtkRenderWindow.
 void vtkCocoaRenderWindow::SetWindowId(void *arg)
 {
   if (arg != NULL)
@@ -863,30 +1039,30 @@ void vtkCocoaRenderWindow::SetWindowId(void *arg)
 }
 
 //----------------------------------------------------------------------------
-// Returns the NSView* associated with this vtkRenderWindow.
-void *vtkCocoaRenderWindow::GetDisplayId()
+// Returns the NSView* that is the parent of this vtkRenderWindow.
+void *vtkCocoaRenderWindow::GetParentId()
 {
   NSMutableDictionary* manager = 
     reinterpret_cast<NSMutableDictionary *>(this->GetCocoaManager());
-  return reinterpret_cast<void *>([manager objectForKey:@"DisplayId"]);
+  return reinterpret_cast<void *>([manager objectForKey:@"ParentId"]);
 }
 
 //----------------------------------------------------------------------------
-// Sets the NSView* associated with this vtkRenderWindow.
-void vtkCocoaRenderWindow::SetDisplayId(void *arg)
+// Sets the NSView* that this vtkRenderWindow should use as a parent.
+void vtkCocoaRenderWindow::SetParentId(void *arg)
 {
   if (arg != NULL)
     {
     NSMutableDictionary* manager = 
       reinterpret_cast<NSMutableDictionary *>(this->GetCocoaManager());
     [manager setObject:reinterpret_cast<id>(arg) 
-                forKey:@"DisplayId"];
+                forKey:@"ParentId"];
     }
   else
     {
     NSMutableDictionary* manager = 
       reinterpret_cast<NSMutableDictionary *>(this->GetCocoaManager());
-    [manager removeObjectForKey:@"DisplayId"];
+    [manager removeObjectForKey:@"ParentId"];
     }
 }
 
@@ -949,29 +1125,62 @@ void *vtkCocoaRenderWindow::GetPixelFormat()
 //----------------------------------------------------------------------------
 void vtkCocoaRenderWindow::SetCocoaManager(void *manager)
 {
-  if (manager == NULL)
+  NSMutableDictionary* currentCocoaManager = 
+    reinterpret_cast<NSMutableDictionary *>(this->CocoaManager);
+  NSMutableDictionary* newCocoaManager = 
+    reinterpret_cast<NSMutableDictionary *>(manager);
+
+  if (currentCocoaManager != newCocoaManager)
     {
-    NSMutableDictionary* cocoaManager = 
-      reinterpret_cast<NSMutableDictionary *>(manager);
-    #ifdef __OBJC_GC__
-      #error VTK does not yet support garbage collection
-    #else
-      [cocoaManager release];
-    #endif
+    // Why not use Cocoa's retain and release?  Without garbage collection
+    // (GC), the two are equivalent anyway because of 'toll free bridging',
+    // so no problem there.  With GC, retain and release do nothing, but
+    // CFRetain and CFRelease still manipulate the internal reference count.
+    // We need that, since we are not using strong references (we don't want
+    // it collected out from under us!).
+    if (currentCocoaManager)
+      {
+      CFRelease(currentCocoaManager);
+      }
+    if (newCocoaManager)
+      {
+      this->CocoaManager = const_cast<void *>(CFRetain (newCocoaManager));
+      }
+    else
+      {
+      this->CocoaManager = NULL;
+      }
     }
-  else
-    {
-    NSMutableDictionary* cocoaManager = 
-      reinterpret_cast<NSMutableDictionary *>(manager);
-    #ifdef __OBJC_GC__
-      #error VTK does not yet support garbage collection
-    #else
-      [cocoaManager retain];
-    #endif
-    }
-  this->CocoaManager = manager;
 }
-  
+
+//----------------------------------------------------------------------------
+void vtkCocoaRenderWindow::SetWindowInfo(char *info)
+{
+  // The paramater is an ASCII string of a decimal number representing
+  // a pointer to the window. Convert it back to a pointer.
+  ptrdiff_t tmp = 0;
+  if (info)
+    {
+    (void)sscanf(info, "%tu", &tmp);
+    }
+
+  this->SetWindowId (reinterpret_cast<void *>(tmp));
+}
+
+//----------------------------------------------------------------------------
+void vtkCocoaRenderWindow::SetParentInfo(char *info)
+{
+  // The paramater is an ASCII string of a decimal number representing
+  // a pointer to the window. Convert it back to a pointer.
+  ptrdiff_t tmp = 0;
+  if (info)
+    {
+    (void)sscanf(info, "%tu", &tmp);
+    }
+
+  this->SetParentId (reinterpret_cast<void *>(tmp));
+}
+
 //----------------------------------------------------------------------------
 void *vtkCocoaRenderWindow::GetCocoaManager()
 {
@@ -1006,4 +1215,65 @@ void vtkCocoaRenderWindow::ShowCursor()
 int vtkCocoaRenderWindow::GetWindowCreated()
 {
   return this->WindowCreated;
+}
+
+//----------------------------------------------------------------------------
+void vtkCocoaRenderWindow::SetCursorPosition(int x, int y) 
+{
+  // The given coordinates are from the bottom left of the view.
+  NSPoint newViewPoint = NSMakePoint (x, y);
+
+  // Convert to screen coordinates.
+  NSView* view = (NSView*)this->GetWindowId();
+  if (view)
+    {
+    NSPoint screenPoint = [view convertPoint:newViewPoint toView:nil];
+
+    // Convert NSPoint->CGPoint (NSPointToCGPoint() would require the 10.5 SDK).
+    CGPoint newCursorPosition = {screenPoint.x, screenPoint.y};
+    
+    // Move the cursor there.
+    (void)CGWarpMouseCursorPosition (newCursorPosition);
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkCocoaRenderWindow::SetCurrentCursor(int shape)
+{
+  if ( this->InvokeEvent(vtkCommand::CursorChangedEvent,&shape) )
+    {
+    return;
+    }
+  this->Superclass::SetCurrentCursor(shape);
+  NSCursor* cursor = nil;
+  switch (shape)
+    {
+    case VTK_CURSOR_DEFAULT:
+    case VTK_CURSOR_ARROW:
+      cursor = [NSCursor arrowCursor];
+      break;
+    case VTK_CURSOR_SIZENS:
+      cursor = [NSCursor resizeUpDownCursor];
+      break;
+    case VTK_CURSOR_SIZEWE:
+      cursor = [NSCursor resizeLeftRightCursor];
+      break;
+    case VTK_CURSOR_HAND:
+      cursor = [NSCursor pointingHandCursor];
+      break;
+    case VTK_CURSOR_CROSSHAIR:
+      cursor = [NSCursor crosshairCursor];
+      break;
+
+    // NSCursor does not have cursors for these.
+  case VTK_CURSOR_SIZENE:
+    case VTK_CURSOR_SIZESW:
+    case VTK_CURSOR_SIZENW:
+    case VTK_CURSOR_SIZESE:
+    case VTK_CURSOR_SIZEALL:
+      cursor = [NSCursor arrowCursor];
+      break;
+    }
+  
+  [cursor set];
 }

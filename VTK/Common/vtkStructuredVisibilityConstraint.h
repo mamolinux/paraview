@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStructuredVisibilityConstraint.h,v $
+  Module:    vtkStructuredVisibilityConstraint.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -35,7 +35,7 @@ class VTK_COMMON_EXPORT vtkStructuredVisibilityConstraint : public vtkObject
 public:
   static vtkStructuredVisibilityConstraint *New();
 
-  vtkTypeRevisionMacro(vtkStructuredVisibilityConstraint,vtkObject);
+  vtkTypeMacro(vtkStructuredVisibilityConstraint,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -149,7 +149,9 @@ inline void vtkStructuredVisibilityConstraint::Initialize(int dims[3])
     {
     this->Dimensions[i] = dims[i];
     }
-  this->NumberOfIds = dims[0]*dims[1]*dims[2];
+  this->NumberOfIds = static_cast<vtkIdType>(dims[0])*
+                      static_cast<vtkIdType>(dims[1])*
+                      static_cast<vtkIdType>(dims[2]);
   this->Initialized = 1;
 }
 

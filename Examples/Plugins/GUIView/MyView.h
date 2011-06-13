@@ -4,6 +4,7 @@
 
 #include "pqView.h"
 #include <QMap>
+#include <QColor>
 class QLabel;
 
 /// a simple view that shows a QLabel with the display's name in the view
@@ -24,12 +25,17 @@ public:
   /// don't support save images
   bool saveImage(int, int, const QString& ) { return false; }
   vtkImageData* captureImage(int) { return NULL; }
+  vtkImageData* captureImage(const QSize&) { return NULL; }
 
   /// return the QWidget to give to ParaView's view manager
   QWidget* getWidget();
 
   /// returns whether this view can display the given source
   bool canDisplay(pqOutputPort* opPort) const;
+
+  /// set the background color of this view
+  void setBackground(const QColor& col);
+  QColor background() const;
 
 protected slots:
   /// helper slots to create labels

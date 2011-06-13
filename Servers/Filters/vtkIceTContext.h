@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkIceTContext.h,v $
+  Module:    vtkIceTContext.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -48,7 +48,7 @@ class vtkIceTContextOpaqueHandle;
 class VTK_EXPORT vtkIceTContext : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkIceTContext, vtkObject);
+  vtkTypeMacro(vtkIceTContext, vtkObject);
   static vtkIceTContext *New();
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 

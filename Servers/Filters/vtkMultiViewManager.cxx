@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkMultiViewManager.cxx,v $
+  Module:    vtkMultiViewManager.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,6 @@ class vtkMultiViewManager::vtkRendererMap :
 
 
 vtkStandardNewMacro(vtkMultiViewManager);
-vtkCxxRevisionMacro(vtkMultiViewManager, "$Revision: 1.5 $");
 //----------------------------------------------------------------------------
 vtkMultiViewManager::vtkMultiViewManager()
 {

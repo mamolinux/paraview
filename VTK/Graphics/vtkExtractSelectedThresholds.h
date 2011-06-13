@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractSelectedThresholds.h,v $
+  Module:    vtkExtractSelectedThresholds.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,45 +31,78 @@
 #ifndef __vtkExtractSelectedThresholds_h
 #define __vtkExtractSelectedThresholds_h
 
-#include "vtkDataSetAlgorithm.h"
+#include "vtkExtractSelectionBase.h"
 
-class vtkSelection;
 class vtkDataArray;
-class vtkDoubleArray;
+class vtkSelection;
+class vtkSelectionNode;
 
-class VTK_GRAPHICS_EXPORT vtkExtractSelectedThresholds : public vtkDataSetAlgorithm
+class VTK_GRAPHICS_EXPORT vtkExtractSelectedThresholds : public vtkExtractSelectionBase
 {
 public:
-  vtkTypeRevisionMacro(vtkExtractSelectedThresholds,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkExtractSelectedThresholds, vtkExtractSelectionBase);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Constructor
   static vtkExtractSelectedThresholds *New();
 
+  // Description:
+  // Function for determining whether a value in a data array passes
+  // the threshold test(s) provided in lims.  Returns 1 if the value
+  // passes at least one of the threshold tests.
+  // If \c scalars is NULL, then the id itself is used as the scalar value.
+  static int EvaluateValue(vtkDataArray *scalars,
+    vtkIdType id, vtkDataArray *lims)
+    {
+    return vtkExtractSelectedThresholds::EvaluateValue(scalars, 0, id, lims);
+    }
+
+  // Description:
+  // Same as the other EvaluateValue except that the component to be compared
+  // can be picked using array_component_no (use -1 for magnitude).
+  // If \c scalars is NULL, then the id itself is used as the scalar value.
+  static int EvaluateValue(vtkDataArray *array,
+    int array_component_no,
+    vtkIdType id, vtkDataArray *lims);
+
+  // Description:
+  // Function for determining whether a value in a data array passes
+  // the threshold test(s) provided in lims.  Returns 1 if the value
+  // passes at least one of the threshold tests.  Also returns in
+  // AboveCount, BelowCount and InsideCount the number of tests where
+  // the value was above, below or inside the interval.
+  // If \c scalars is NULL, then the id itself is used as the scalar value.
+  static int EvaluateValue(vtkDataArray *scalars, vtkIdType id,
+    vtkDataArray *lims, int *AboveCount, int *BelowCount, int *InsideCount)
+    {
+    return vtkExtractSelectedThresholds::EvaluateValue(scalars, 0,
+      id, lims, AboveCount, BelowCount, InsideCount);
+    }
+
+  // Description:
+  // Same as the other EvaluateValue except that the component to be compared
+  // can be picked using array_component_no (use -1 for magnitude).
+  // If \c scalars is NULL, then the id itself is used as the scalar value.
+  static int EvaluateValue(vtkDataArray *scalars,
+    int array_component_no,
+    vtkIdType id,
+    vtkDataArray *lims, int *AboveCount, int *BelowCount, int *InsideCount);
+
 protected:
   vtkExtractSelectedThresholds();
   ~vtkExtractSelectedThresholds();
-
-  //sets up output dataset
-  virtual int RequestDataObject(vtkInformation* request,
-                                vtkInformationVector** inputVector,
-                                vtkInformationVector* outputVector);
 
   // Usual data generation method
   int RequestData(vtkInformation *, 
                   vtkInformationVector **, 
                   vtkInformationVector *);
 
-  int ExtractCells(vtkSelection *sel, vtkDataSet *input, 
+  int ExtractCells(vtkSelectionNode *sel, vtkDataSet *input, 
                    vtkDataSet *output,
                    int usePointScalars);
-  int ExtractPoints(vtkSelection *sel, vtkDataSet *input, 
+  int ExtractPoints(vtkSelectionNode *sel, vtkDataSet *input, 
                     vtkDataSet *output);
-
-  int EvaluateValue(vtkDataArray *scalars, vtkIdType id, vtkDoubleArray *lims);
-
-  virtual int FillInputPortInformation(int port, vtkInformation* info);
 
 private:
   vtkExtractSelectedThresholds(const vtkExtractSelectedThresholds&);  // Not implemented.

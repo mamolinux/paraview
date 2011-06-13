@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqCoreTestUtility.cxx,v $
+   Module:    pqCoreTestUtility.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -50,21 +50,26 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkPNGReader.h"
 #include "vtkImageDifference.h"
 #include "vtkImageShiftScale.h"
-#include "vtkPQConfig.h"
+#include "vtkPVConfig.h"
 #include "vtkRenderWindow.h"
 #include "vtkTesting.h"
 
+#include "pqColorButtonEventPlayer.h"
+#include "pqColorButtonEventTranslator.h"
 #include "pqFileDialogEventPlayer.h"
 #include "pqFileDialogEventTranslator.h"
 #include "pqFlatTreeViewEventPlayer.h"
 #include "pqFlatTreeViewEventTranslator.h"
 #include "pqOptions.h"
-#include "pqProcessModuleGUIHelper.h"
 #include "pqQVTKWidgetEventPlayer.h"
 #include "pqQVTKWidgetEventTranslator.h"
+
 #ifdef QT_TESTING_WITH_PYTHON
 # include "pqPythonEventSourceImage.h"
 #endif
+#include "pqXMLEventSource.h"
+#include "pqXMLEventObserver.h"
+
 
 template<typename WriterT>
 bool saveImage(vtkWindowToImageFilter* Capture, const QFileInfo& File)
@@ -85,6 +90,9 @@ bool saveImage(vtkWindowToImageFilter* Capture, const QFileInfo& File)
 pqCoreTestUtility::pqCoreTestUtility(QObject* p) :
   pqTestUtility(p)
 {
+  // add an XML source
+  this->addEventSource("xml", new pqXMLEventSource(this));
+  this->addEventObserver("xml", new pqXMLEventObserver(this));
 
 #ifdef QT_TESTING_WITH_PYTHON
   this->addEventSource("py", new pqPythonEventSourceImage(this));
@@ -96,6 +104,8 @@ pqCoreTestUtility::pqCoreTestUtility(QObject* p) :
        new pqFileDialogEventTranslator(this));
   this->eventTranslator()->addWidgetEventTranslator(
        new pqFlatTreeViewEventTranslator(this));
+  this->eventTranslator()->addWidgetEventTranslator(
+       new pqColorButtonEventTranslator(this));
 
   this->eventPlayer()->addWidgetEventPlayer(
        new pqQVTKWidgetEventPlayer(this));
@@ -103,6 +113,8 @@ pqCoreTestUtility::pqCoreTestUtility(QObject* p) :
        new pqFileDialogEventPlayer(this));
   this->eventPlayer()->addWidgetEventPlayer(
        new pqFlatTreeViewEventPlayer(this));
+  this->eventPlayer()->addWidgetEventPlayer(
+       new pqColorButtonEventPlayer(this));
 }
 
 pqCoreTestUtility::~pqCoreTestUtility()
@@ -203,34 +215,6 @@ bool pqCoreTestUtility::CompareImage(vtkImageData* testImage,
   return false;
 }
 
-void pqCoreTestUtility::playTests(const QStringList& filenames)
-{
-  this->TestFilenames = filenames;
-  if (this->TestFilenames.size() > 0)
-    {
-    QString filename = this->TestFilenames[0];
-    this->TestFilenames.pop_front();
-    this->pqTestUtility::playTests(filename);
-    }
-  else
-    {
-    this->testSucceeded();
-    }
-}
-
-void pqCoreTestUtility::playTests(const QString& filename)
-{
-  this->TestFilenames.clear();
-  if(!filename.isEmpty())
-    {
-    pqTestUtility::playTests(filename);
-    }
-  else
-    {
-    this->testSucceeded();
-    }
-}
-
 QString pqCoreTestUtility::TestDirectory()
 {
   if (pqOptions* const options = pqOptions::SafeDownCast(
@@ -241,51 +225,4 @@ QString pqCoreTestUtility::TestDirectory()
   return QString();
 }
 
-void pqCoreTestUtility::testSucceeded()
-{
-  if (this->TestFilenames.size() > 0)
-    {
-    QString filename = this->TestFilenames[0];
-    this->TestFilenames.pop_front();
-    this->pqTestUtility::playTests(filename);
-    return;
-    }
-  if(pqOptions* const options = pqOptions::SafeDownCast(
-    vtkProcessModule::GetProcessModule()->GetOptions())
-    )
-    {
-    // TODO: image comparisons probably ought to be done the same
-    //       way widget validation is done (when that gets implemented)
-    //       That is, check that the text of a QLineEdit is a certain value
-    //       Referencing a QVTKWidget can then be done the same way as referencing
-    //       any other widget, instead of relying on the "active" view.
-    bool comparison_succeeded = true;
-    if(options->GetBaselineImage())
-      {
-      pqProcessModuleGUIHelper * helper;
-      helper = pqProcessModuleGUIHelper::SafeDownCast(
-           vtkProcessModule::GetProcessModule()->GetGUIHelper());
-
-      comparison_succeeded = helper->compareView(options->GetBaselineImage(),
-        options->GetImageThreshold(), cout, options->GetTestDirectory());
-      }
-      
-    if(options->GetExitAppWhenTestsDone())
-      {
-      QApplication::instance()->exit(comparison_succeeded ? 0 : 1);
-      }
-    }
-}
-
-void pqCoreTestUtility::testFailed()
-{
-  if(pqOptions* const options = pqOptions::SafeDownCast(
-    vtkProcessModule::GetProcessModule()->GetOptions()))
-    {
-    if(options->GetExitAppWhenTestsDone())
-      {
-      QApplication::instance()->exit(1);
-      }
-    }
-}
 

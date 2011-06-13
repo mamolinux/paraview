@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCommand.cxx,v $
+  Module:    vtkCommand.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -48,6 +48,8 @@ static const char *vtkCommandEventStrings[] = {
   "MouseMoveEvent",
   "MouseWheelForwardEvent",
   "MouseWheelBackwardEvent",
+  "ActiveCameraEvent",
+  "CreateCameraEvent",
   "ResetCameraEvent",
   "ResetCameraClippingRangeEvent",
   "ModifiedEvent",
@@ -91,13 +93,25 @@ static const char *vtkCommandEventStrings[] = {
   "RegisterEvent",
   "UnRegisterEvent",
   "UpdateInformationEvent",
+  "AnnotationChangedEvent",
   "SelectionChangedEvent",
   "UpdatePropertyEvent",
+  "ViewProgressEvent",
+  "UpdateDataEvent",
+  "CurrentChangedEvent",
+  "ComputeVisiblePropBoundsEvent",
+  "TDxMotionEvent", // 3D Connexion device event
+  "TDxButtonPressEvent", // 3D Connexion device event
+  "TDxButtonReleaseEvent", // 3D Connexion device event
+  "HoverEvent",
+  "LoadStateEvent",
+  "SaveStateEvent",
+  "StateChangedEvent",
   NULL
 };
 
 //----------------------------------------------------------------
-vtkCommand::vtkCommand():AbortFlag(0)
+vtkCommand::vtkCommand():AbortFlag(0),PassiveObserver(0)
 {
 #ifdef VTK_DEBUG_LEAKS
   vtkDebugLeaks::ConstructClass("vtkCommand or subclass");

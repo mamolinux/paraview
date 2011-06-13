@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkLSDynaReader.cxx,v $
+  Module:    vtkLSDynaReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -110,7 +110,6 @@ typedef FILE* vtkLSDynaFile_t;
 #endif // VTK_LSDYNA_DBG_MULTIBLOCK
 
 vtkStandardNewMacro(vtkLSDynaReader);
-vtkCxxRevisionMacro(vtkLSDynaReader,"$Revision: 1.17 $");
 
 // Names of vtkDataArrays provided with grid:
 #define LS_ARRAYNAME_USERID             "UserID"
@@ -1162,6 +1161,8 @@ public:
   vtkLSDynaReaderPrivate()
     {
     this->FileIsValid = 0;
+    this->Dimensionality=0;
+    this->NumberOfNodes=0;
     this->FileSizeFactor = 7;
     this->MaxFileLength = this->FileSizeFactor*512*512*8;
 
@@ -1303,7 +1304,7 @@ class vtkXMLDynaSummaryParser : public vtkXMLParser
 {
 public:
   static vtkXMLDynaSummaryParser* New();
-  vtkTypeRevisionMacro(vtkXMLDynaSummaryParser,vtkXMLParser);
+  vtkTypeMacro(vtkXMLDynaSummaryParser,vtkXMLParser);
 
   /// Must be set before calling Parse();
   vtkLSDynaReaderPrivate* P;
@@ -1480,7 +1481,6 @@ private:
 };
 
 vtkStandardNewMacro(vtkXMLDynaSummaryParser);
-vtkCxxRevisionMacro(vtkXMLDynaSummaryParser,"$Revision: 1.17 $");
 // ============================================== End of XML Summary reader class
 
 
@@ -1510,6 +1510,7 @@ vtkLSDynaReader::vtkLSDynaReader()
 
 vtkLSDynaReader::~vtkLSDynaReader()
 {
+  this->SetInputDeck(0);
   delete this->P;
   this->P = 0;
 }
@@ -3191,6 +3192,7 @@ int vtkLSDynaReader::ReadHeaderInformation( int curAdapt )
       p->AddCellArray( vtkLSDynaReader::SOLID, LS_ARRAYNAME_USERID, 1, 1 );
       }
     p->AddCellArray( vtkLSDynaReader::SOLID, LS_ARRAYNAME_STRESS, 6, 1 );
+    p->AddCellArray( vtkLSDynaReader::SOLID, LS_ARRAYNAME_EPSTRAIN, 1, 1 );
     if ( p->Dict["ISTRN"] )
       {
       p->AddCellArray( vtkLSDynaReader::SOLID, LS_ARRAYNAME_STRAIN, 6, 1 );
@@ -4769,7 +4771,7 @@ void vtkLSDynaReader::PartFilter( vtkMultiBlockDataSet* mbds, int celltype )
   if ( p->NumberOfCells[celltype] == 0 )
     {
     // no work to do, just add the dataset as-is.
-    mbds->SetDataSet( celltype, 0, target );
+    mbds->SetBlock ( celltype, target );
     return;
     }
 
@@ -4779,7 +4781,7 @@ void vtkLSDynaReader::PartFilter( vtkMultiBlockDataSet* mbds, int celltype )
     if ( celltype == vtkLSDynaReader::RIGID_BODY || celltype == vtkLSDynaReader::ROAD_SURFACE )
       {
       // no deletion data for these cell types, just add the dataset as-is.
-      mbds->SetDataSet( celltype, 0, target );
+      mbds->SetBlock( celltype, target );
       return;
       }
     }
@@ -4826,7 +4828,7 @@ void vtkLSDynaReader::PartFilter( vtkMultiBlockDataSet* mbds, int celltype )
   thresh->Update();
   temp->Delete();
 
-  mbds->SetDataSet( celltype, 0, thresh->GetOutput() );
+  mbds->SetBlock( celltype, thresh->GetOutput() );
   thresh->Delete();
 }
 
@@ -5019,25 +5021,25 @@ int vtkLSDynaReader::RequestData(
     }
   else if ( needToRunPartFilter == 0 )
     {
-#define VTK_LSDYNA_SETBLOCK(mds,x,m,n,mtype) \
+#define VTK_LSDYNA_SETBLOCK(mds,x,m,mtype) \
   if ( ! x ) \
     { \
     mtype* tmpDS = mtype::New(); \
-    mds->SetDataSet(m, n, tmpDS);               \
+    mds->SetBlock(m, tmpDS);               \
     tmpDS->FastDelete(); \
     } \
   else \
     { \
-    mds->SetDataSet(m, n, x);                   \
+    mds->SetBlock(m, x);                   \
     }
 
-    VTK_LSDYNA_SETBLOCK(mbds,this->OutputSolid,      0,0,vtkUnstructuredGrid);
-    VTK_LSDYNA_SETBLOCK(mbds,this->OutputThickShell, 1,0,vtkUnstructuredGrid);
-    VTK_LSDYNA_SETBLOCK(mbds,this->OutputShell,      2,0,vtkUnstructuredGrid);
-    VTK_LSDYNA_SETBLOCK(mbds,this->OutputRigidBody,  3,0,vtkUnstructuredGrid);
-    VTK_LSDYNA_SETBLOCK(mbds,this->OutputRoadSurface,4,0,vtkUnstructuredGrid);
-    VTK_LSDYNA_SETBLOCK(mbds,this->OutputBeams,      5,0,vtkUnstructuredGrid);
-    VTK_LSDYNA_SETBLOCK(mbds,this->OutputParticles,  6,0,vtkUnstructuredGrid);
+    VTK_LSDYNA_SETBLOCK(mbds,this->OutputSolid,      0,vtkUnstructuredGrid);
+    VTK_LSDYNA_SETBLOCK(mbds,this->OutputThickShell, 1,vtkUnstructuredGrid);
+    VTK_LSDYNA_SETBLOCK(mbds,this->OutputShell,      2,vtkUnstructuredGrid);
+    VTK_LSDYNA_SETBLOCK(mbds,this->OutputRigidBody,  3,vtkUnstructuredGrid);
+    VTK_LSDYNA_SETBLOCK(mbds,this->OutputRoadSurface,4,vtkUnstructuredGrid);
+    VTK_LSDYNA_SETBLOCK(mbds,this->OutputBeams,      5,vtkUnstructuredGrid);
+    VTK_LSDYNA_SETBLOCK(mbds,this->OutputParticles,  6,vtkUnstructuredGrid);
 
 #undef VTK_LSDYNA_SETBLOCK
     }

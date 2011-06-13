@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkIceTContext.cxx,v $
+  Module:    vtkIceTContext.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -37,7 +37,6 @@ public:
 
 //-----------------------------------------------------------------------------
 
-vtkCxxRevisionMacro(vtkIceTContext, "$Revision: 1.1 $");
 vtkStandardNewMacro(vtkIceTContext);
 
 vtkIceTContext::vtkIceTContext()

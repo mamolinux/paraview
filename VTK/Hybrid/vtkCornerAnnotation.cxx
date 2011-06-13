@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCornerAnnotation.cxx,v $
+  Module:    vtkCornerAnnotation.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkCornerAnnotation);
-vtkCxxRevisionMacro(vtkCornerAnnotation, "$Revision: 1.15 $");
 
 vtkSetObjectImplementationMacro(vtkCornerAnnotation,ImageActor,vtkImageActor);
 vtkSetObjectImplementationMacro(vtkCornerAnnotation,WindowLevel,
@@ -130,8 +129,8 @@ void vtkCornerAnnotation::TextReplace(vtkImageActor *ia,
     }
   if (ia)
     {
-    slice = ia->GetSliceNumber() + 1;
-    slice_max = ia->GetSliceNumberMax() + 1;
+    slice = ia->GetSliceNumber() - ia->GetSliceNumberMin() + 1;
+    slice_max = ia->GetSliceNumberMax() - ia->GetSliceNumberMin() + 1;
     ia_input = ia->GetInput();
     if (!wl_input && ia_input)
       {

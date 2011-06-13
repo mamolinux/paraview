@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGraphAlgorithm.h,v $
+  Module:    vtkGraphAlgorithm.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,16 +12,17 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
-// .NAME vtkGraphAlgorithm - Superclass for algorithms that produce only Graph as output
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
+// .NAME vtkGraphAlgorithm - Superclass for algorithms that produce only graph as output
 //
 // .SECTION Description
 // vtkGraphAlgorithm is a convenience class to make writing algorithms
 // easier. It is also designed to help transition old algorithms to the new
-// pipeline edgehitecture. There are some assumptions and defaults made by this
+// pipeline architecture. There are some assumptions and defaults made by this
 // class you should be aware of. This class defaults such that your filter
 // will have one input port and one output port. If that is not the case
 // simply change it with SetNumberOfInputPorts etc. See this class
@@ -51,7 +52,7 @@ class VTK_FILTERING_EXPORT vtkGraphAlgorithm : public vtkAlgorithm
 {
 public:
   static vtkGraphAlgorithm *New();
-  vtkTypeRevisionMacro(vtkGraphAlgorithm,vtkAlgorithm);
+  vtkTypeMacro(vtkGraphAlgorithm,vtkAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -98,6 +99,12 @@ protected:
   virtual int RequestUpdateExtent(vtkInformation*,
                                   vtkInformationVector**,
                                   vtkInformationVector*);
+
+  // Description:
+  // By default, creates the same output type as the input type.
+  virtual int RequestDataObject(vtkInformation*, 
+                                vtkInformationVector** inputVector, 
+                                vtkInformationVector* outputVector);
 
   // see algorithm for more info
   virtual int FillOutputPortInformation(int port, vtkInformation* info);

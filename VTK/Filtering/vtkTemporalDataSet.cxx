@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTemporalDataSet.cxx,v $
+  Module:    vtkTemporalDataSet.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,7 +21,6 @@
 
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkTemporalDataSet, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkTemporalDataSet);
 
 //----------------------------------------------------------------------------
@@ -48,6 +47,17 @@ vtkTemporalDataSet*
 vtkTemporalDataSet::GetData(vtkInformationVector* v, int i)
 {
   return vtkTemporalDataSet::GetData(v->GetInformationObject(i));
+}
+
+//----------------------------------------------------------------------------
+void vtkTemporalDataSet::SetTimeStep(unsigned int timestep, vtkDataObject* dobj)
+{
+  if (dobj && dobj->IsA("vtkTemporalDataSet"))
+    {
+    vtkErrorMacro("vtkTemporalDataSet cannot be added as a timestep.");
+    return;
+    }
+  this->Superclass::SetChild(timestep, dobj);
 }
 
 //----------------------------------------------------------------------------

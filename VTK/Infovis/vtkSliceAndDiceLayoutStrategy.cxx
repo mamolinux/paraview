@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSliceAndDiceLayoutStrategy.cxx,v $
+  Module:    vtkSliceAndDiceLayoutStrategy.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,58 +12,68 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkSliceAndDiceLayoutStrategy.h"
+
+#include "vtkAdjacentVertexIterator.h"
+#include "vtkCellArray.h"
+#include "vtkCellData.h"
+#include "vtkDataArray.h"
+#include "vtkFloatArray.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkMath.h"
+#include "vtkObjectFactory.h"
+#include "vtkPointData.h"
+#include "vtkPoints.h"
+#include "vtkSmartPointer.h"
+#include "vtkTree.h"
 #include "vtkTreeDFSIterator.h"
 
-#include <vtkCellArray.h>
-#include <vtkCellData.h>
-#include <vtkMath.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-#include <vtkFloatArray.h>
-#include <vtkDataArray.h>
-
-#include "vtkTree.h"
-
-vtkCxxRevisionMacro(vtkSliceAndDiceLayoutStrategy, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkSliceAndDiceLayoutStrategy);
 
 vtkSliceAndDiceLayoutStrategy::vtkSliceAndDiceLayoutStrategy()
 {
-  this->SizeFieldName = 0;
-  this->SetSizeFieldName("size");
 }
 
 vtkSliceAndDiceLayoutStrategy::~vtkSliceAndDiceLayoutStrategy()
 {
-  this->SetSizeFieldName(0);
 }
 
 void vtkSliceAndDiceLayoutStrategy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
-  os << indent << "SizeFieldName: " << (this->SizeFieldName ? this->SizeFieldName : "(none)") << endl;
 }
 
 // Alternating tree layout method
-void vtkSliceAndDiceLayoutStrategy::Layout(vtkTree *inputTree, 
-  vtkDataArray *coordsArray)
+void vtkSliceAndDiceLayoutStrategy::Layout(
+    vtkTree* inputTree,
+    vtkDataArray* coordsArray,
+    vtkDataArray* sizeArray)
 {
-  // Get the size array
-  vtkDataArray* sizeArray = inputTree->GetVertexData()->GetArray(this->SizeFieldName);
+  if (!inputTree)
+    {
+    return;
+    }
+  if (!coordsArray)
+    {
+    vtkErrorMacro("Area array undefined.");
+    return;
+    }
 
-  vtkTreeDFSIterator* dfs = vtkTreeDFSIterator::New();
+  vtkSmartPointer<vtkTreeDFSIterator> dfs =
+    vtkSmartPointer<vtkTreeDFSIterator>::New();
   dfs->SetTree(inputTree);
   float coords[4];
-  vtkIdType nchildren;
-  const vtkIdType* children;
+
+  vtkSmartPointer<vtkAdjacentVertexIterator> it =
+    vtkSmartPointer<vtkAdjacentVertexIterator>::New();
+
   while (dfs->HasNext())
     {
     vtkIdType vertex = dfs->Next();
@@ -72,6 +82,10 @@ void vtkSliceAndDiceLayoutStrategy::Layout(vtkTree *inputTree,
       {
       coords[0] = 0; coords[1] = 1; coords[2] = 0; coords[3] = 1;
       coordsArray->SetTuple(vertex, coords);
+      inputTree->GetPoints()->SetPoint(vertex,
+        (coords[0] + coords[1])/2.0,
+        (coords[2] + coords[3])/2.0,
+        0.0);
       }
     double doubleCoords[4];
     coordsArray->GetTuple(vertex, doubleCoords);
@@ -87,21 +101,36 @@ void vtkSliceAndDiceLayoutStrategy::Layout(vtkTree *inputTree,
     float xSpace = parentMaxX - parentMinX;
     float ySpace = parentMaxY - parentMinY;
 
-    inputTree->GetChildren(vertex, nchildren, children);
-
+    inputTree->GetChildren(vertex, it);
     float total = 0;
-    for (int i = 0; i < nchildren; i++)
+    while (it->HasNext())
       {
-      total += static_cast<float>(sizeArray->GetTuple1(children[i]));
+      if (sizeArray)
+        {
+        total += static_cast<float>(sizeArray->GetTuple1(it->Next()));
+        }
+      else
+        {
+        total += 1.0f;
+        }
       }
-    
+
+    inputTree->GetChildren(vertex, it);
     // Give children their positions
     float part = 0;
     float oldDelta = 0;
     float delta = 0;
-    for (int i = 0; i < nchildren; i++)
+    while (it->HasNext())
       {
-      part += static_cast<float>(sizeArray->GetTuple1(children[i]));
+      vtkIdType child = it->Next();
+      if (sizeArray)
+        {
+        part += static_cast<float>(sizeArray->GetTuple1(child));
+        }
+      else
+        {
+        part += 1.0f;
+        }
       oldDelta = delta;
       if (vertical)
         {
@@ -119,8 +148,11 @@ void vtkSliceAndDiceLayoutStrategy::Layout(vtkTree *inputTree,
         coords[2] = parentMaxY - delta;        // maxY
         coords[3] = parentMaxY - oldDelta;     // minY
         }
-      coordsArray->SetTuple(children[i], coords);
+      coordsArray->SetTuple(child, coords);
+      inputTree->GetPoints()->SetPoint(child,
+        (coords[0] + coords[1])/2.0,
+        (coords[2] + coords[3])/2.0,
+        0.0);
       }
     }
-  dfs->Delete();
 }

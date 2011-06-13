@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSelectionSource.h,v $
+  Module:    vtkSelectionSource.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -30,7 +30,7 @@ class VTK_GRAPHICS_EXPORT vtkSelectionSource : public vtkSelectionAlgorithm
 {
 public:
   static vtkSelectionSource *New();
-  vtkTypeRevisionMacro(vtkSelectionSource,vtkSelectionAlgorithm);
+  vtkTypeMacro(vtkSelectionSource,vtkSelectionAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -38,6 +38,7 @@ public:
   // only the ids for which piece == UPDATE_PIECE_NUMBER.
   // If piece == -1, the id applies to all pieces.
   void AddID(vtkIdType piece, vtkIdType id);
+  void AddStringID(vtkIdType piece, const char* id);
 
   // Description:
   // Add a point in world space to probe at.
@@ -52,8 +53,13 @@ public:
   void SetFrustum(double *vertices);
 
   // Description:
+  // Add the flat-index/composite index for a block.
+  void AddBlock(vtkIdType blockno);
+
+  // Description:
   // Removes all IDs.
   void RemoveAllIDs();
+  void RemoveAllStringIDs();
 
   // Description:
   // Remove all thresholds added with AddThreshold.
@@ -62,6 +68,10 @@ public:
   // Description:
   // Remove all locations added with AddLocation.
   void RemoveAllLocations();
+
+  // Description:
+  // Remove all blocks added with AddBlock.
+  void RemoveAllBlocks();
 
   // Description:
   // Set the content type for the generated selection.
@@ -84,21 +94,34 @@ public:
   vtkGetMacro(ContainingCells, int);
 
   // Description:
-  vtkSetMacro(PreserveTopology, int);
-  vtkGetMacro(PreserveTopology, int);
-
-  // Description:
+  // Determines whether the selection describes what to include or exclude. 
+  // Default is 0, meaning include.
   vtkSetMacro(Inverse, int);
   vtkGetMacro(Inverse, int);
 
   // Description:
+  // Access to the name of the selection's subset description array.
   vtkSetStringMacro(ArrayName);
   vtkGetStringMacro(ArrayName);
+
+  // Description:
+  // Access to the component number for the array specified by ArrayName.
+  // Default is component 0. Use -1 for magnitude.
+  vtkSetMacro(ArrayComponent, int);
+  vtkGetMacro(ArrayComponent, int);
   
   // Description:
-  vtkSetMacro(ShowBounds, int);
-  vtkGetMacro(ShowBounds, int);
+  // If CompositeIndex < 0 then COMPOSITE_INDEX() is not added to the output.
+  vtkSetMacro(CompositeIndex, int);
+  vtkGetMacro(CompositeIndex, int);
 
+  // Description:
+  // If HierarchicalLevel or HierarchicalIndex < 0 , then HIERARCHICAL_LEVEL()
+  // and HIERARCHICAL_INDEX() keys are not added to the output.
+  vtkSetMacro(HierarchicalLevel, int);
+  vtkGetMacro(HierarchicalLevel, int);
+  vtkSetMacro(HierarchicalIndex, int);
+  vtkGetMacro(HierarchicalIndex, int);
 protected:
   vtkSelectionSource();
   ~vtkSelectionSource();
@@ -118,8 +141,11 @@ protected:
   int ContainingCells;
   int PreserveTopology;
   int Inverse;
-  int ShowBounds;
+  int CompositeIndex;
+  int HierarchicalLevel;
+  int HierarchicalIndex;
   char *ArrayName;
+  int ArrayComponent;
 
 private:
   vtkSelectionSource(const vtkSelectionSource&);  // Not implemented.

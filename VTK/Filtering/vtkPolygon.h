@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolygon.h,v $
+  Module:    vtkPolygon.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -25,16 +25,18 @@
 #include "vtkCell.h"
 
 class vtkDoubleArray;
+class vtkIdTypeArray;
 class vtkLine;
 class vtkPoints;
 class vtkQuad;
 class vtkTriangle;
+class vtkIncrementalPointLocator;
 
 class VTK_FILTERING_EXPORT vtkPolygon : public vtkCell
 {
 public:
   static vtkPolygon *New();
-  vtkTypeRevisionMacro(vtkPolygon,vtkCell);
+  vtkTypeMacro(vtkPolygon,vtkCell);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -47,12 +49,12 @@ public:
   vtkCell *GetFace(int) {return 0;};
   int CellBoundary(int subId, double pcoords[3], vtkIdList *pts);
   void Contour(double value, vtkDataArray *cellScalars,
-               vtkPointLocator *locator,vtkCellArray *verts,
+               vtkIncrementalPointLocator *locator,vtkCellArray *verts,
                vtkCellArray *lines, vtkCellArray *polys,
                vtkPointData *inPd, vtkPointData *outPd,
                vtkCellData *inCd, vtkIdType cellId, vtkCellData *outCd);
   void Clip(double value, vtkDataArray *cellScalars,
-            vtkPointLocator *locator, vtkCellArray *tris,
+            vtkIncrementalPointLocator *locator, vtkCellArray *tris,
             vtkPointData *inPd, vtkPointData *outPd,
             vtkCellData *inCd, vtkIdType cellId, vtkCellData *outCd,
             int insideOut);
@@ -69,6 +71,13 @@ public:
   int IsPrimaryCell() {return 0;}
 
   // Description:
+  // Compute the area of a polygon. This is a convenience function
+  // which simply calls static double ComputeArea(vtkPoints *p, 
+  // vtkIdType numPts, vtkIdType *pts, double normal[3]);
+  // with the appropriate parameters from the instantiated vtkPolygon.
+  double ComputeArea();
+
+  // Description:
   // Compute the interpolation functions/derivatives
   // (aka shape functions/derivatives)
   virtual void InterpolateFunctions(double pcoords[3], double *sf);
@@ -79,6 +88,7 @@ public:
   static void ComputeNormal(vtkPoints *p, int numPts, vtkIdType *pts,
                             double n[3]);
   static void ComputeNormal(vtkPoints *p, double n[3]);
+  static void ComputeNormal(vtkIdTypeArray *ids, vtkPoints *pts, double n[3]);
 
   // Description:
   // Compute the polygon normal from an array of points. This version assumes
@@ -86,10 +96,23 @@ public:
   static void ComputeNormal(int numPts, double *pts, double n[3]);
 
   // Description:
+  // Compute the centroid of a set of points.
+  static void ComputeCentroid(vtkIdTypeArray *ids, vtkPoints *pts, 
+                              double centroid[3]);
+
+  // Description:
   // Compute interpolation weights using 1/r**2 normalized sum.
   // @deprecated Replaced by vtkPolygon::InterpolateFunctions as of VTK 5.2
   VTK_LEGACY(void ComputeWeights(double x[3], double *weights));
 
+  // Description:
+  // Compute the area of a polygon in 3D. The area is returned, as well as
+  // the normal (a side effect of using this method). If you desire to
+  // compute the area of a triangle, use vtkTriangleArea which is faster.
+  // If you already have a vtkPolygon instantiated, a convenience function,
+  // ComputeArea() is provided.
+  static double ComputeArea(vtkPoints *p, vtkIdType numPts, vtkIdType *pts,
+                            double normal[3]);
 
   // Description:
   // Create a local s-t coordinate system for a polygon. The point p0 is
@@ -116,6 +139,18 @@ public:
   int Triangulate(vtkIdList *outTris);
 
   // Description:
+  // Same as Triangulate(vtkIdList *outTris)
+  // but with a first pass to split the polygon into non-degenerate polygons.
+  int NonDegenerateTriangulate(vtkIdList *outTris);
+
+  // Description:
+  // Compute the distance of a point to a polygon. The closest point on
+  // the polygon is also returned. The bounds should be provided to 
+  // accelerate the computation.
+  static double DistanceToPolygon(double x[3], int numPts, double *pts,
+                                  double bounds[6], double closest[3]);
+
+  // Description:
   // Method intersects two polygons. You must supply the number of points and
   // point coordinates (npts, *pts) and the bounding box (bounds) of the two
   // polygons. Also supply a tolerance squared for controlling
@@ -126,6 +161,20 @@ public:
                                          int npts2, double *pts2,
                                          double bounds2[3], double tol,
                                          double x[3]);
+
+  // Description:
+
+  // Intersect two convex 2D polygons to produce a line segment as output.
+  // The return status of the methods indicated no intersection (returns 0);
+  // a single point of intersection (returns 1); or a line segment (i.e., two
+  // points of intersection, returns 2). The points of intersection are
+  // returned in the arrays p0 and p1.  If less than two points of
+  // intersection are generated then p1 and/or p0 may be
+  // indeterminiate. Finally, if the two convex polygons are parallel, then 
+  // "0" is returned (i.e., no intersection) even if the triangles lie on one
+  // another.  
+  static int IntersectConvex2DCells(vtkCell *cell1, vtkCell *cell2,
+                                    double tol, double p0[3], double p1[3]);
 
 protected:
   vtkPolygon();

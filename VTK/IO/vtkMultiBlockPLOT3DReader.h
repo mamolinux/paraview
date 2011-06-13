@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMultiBlockPLOT3DReader.h,v $
+  Module:    vtkMultiBlockPLOT3DReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -85,7 +85,7 @@ class VTK_IO_EXPORT vtkMultiBlockPLOT3DReader : public vtkMultiBlockDataSetAlgor
 {
 public:
   static vtkMultiBlockPLOT3DReader *New();
-  vtkTypeRevisionMacro(vtkMultiBlockPLOT3DReader,vtkMultiBlockDataSetAlgorithm);
+  vtkTypeMacro(vtkMultiBlockPLOT3DReader,vtkMultiBlockDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -220,9 +220,6 @@ public:
   // for binary files.
   virtual int CanReadBinaryFile(const char* fname);
 
-  // Description:
-  int GenerateDefaultConfiguration();
-
 //BTX
   enum 
   {
@@ -301,7 +298,10 @@ protected:
   vtkFloatArray** PointCache;
   vtkUnsignedCharArray** IBlankCache;
 
+  // First pass at automatically detecting configuration
+  int GenerateDefaultConfiguration();
   int VerifySettings(char* buf, int bufSize);
+  
   void ReadIntBlockV(char** buf, int n, int* block);
   void SkipByteCountV(char** buf);
 

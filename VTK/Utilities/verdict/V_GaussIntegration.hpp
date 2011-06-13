@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: V_GaussIntegration.hpp,v $
+  Module:    V_GaussIntegration.hpp
 
   Copyright (c) 2006 Sandia Corporation.
   All rights reserved.
@@ -21,6 +21,9 @@
  *
  */
 
+// .SECTION Thanks
+// Prior to its inclusion within VTK, this code was developed by the CUBIT
+// project at Sandia National Laboratories. 
 
 #ifndef GAUSS_INTEGRATION_HPP
 #define GAUSS_INTEGRATION_HPP
@@ -102,6 +105,6 @@ namespace GaussIntegration
    void get_node_local_coord_tet(int node_id, double &y1, double &y2, 
                                                 double &y3, double &y4);
    //- get nodal volume coordinates for tetrahedron element
-};
+}
 
 #endif 

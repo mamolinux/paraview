@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPExodusIIReader.cxx,v $
+  Module:    vtkPExodusIIReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -19,37 +19,36 @@
 ----------------------------------------------------------------------------*/
 
 #include "vtkPExodusIIReader.h"
-#include "vtkExodusReader.h"
 
-#ifndef MERGE_CELLS
-#ifndef APPEND
-#define APPEND
-#endif
-#endif
-
-#ifdef APPEND
-#include "vtkAppendFilter.h"
-#else
-#include "vtkMergeCells.h"
-#endif
-#include "vtkObjectFactory.h"
-#include "vtkUnstructuredGrid.h"
-#include "vtkFloatArray.h"
+#include "vtkAppendCompositeDataLeaves.h"
+#include "vtkCellData.h"
+#include "vtkCommand.h"
 #include "vtkDoubleArray.h"
+#include "vtkExodusIIReaderPrivate.h"
+#include "vtkFloatArray.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkIntArray.h"
 #include "vtkPointData.h"
-#include "vtkCellData.h"
 #include "vtkExodusModel.h"
+#include "vtkMultiBlockDataSet.h"
+#include "vtkMultiProcessController.h"
+#include "vtkObjectFactory.h"
+#include "vtkSmartPointer.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
-#include "vtkCommand.h"
+#include "vtkUnstructuredGrid.h"
 
 #include "netcdf.h"
-#include "exodusII.h"
+#include "vtkExodusII.h"
+
+#include "vtksys/SystemTools.hxx"
+
+#include <vtkstd/vector>
+
+#include <vtksys/RegularExpression.hxx>
+
 #include <sys/stat.h>
 #include <ctype.h>
-#include <vtkstd/vector>
 
 #undef DBG_PEXOIIRDR
 #define vtkPExodusIIReaderMAXPATHLEN 2048
@@ -92,7 +91,6 @@ static const int objAttribTypes[] = {
 static const int numObjAttribTypes = sizeof(objAttribTypes)/sizeof(objAttribTypes[0]);
 
 
-vtkCxxRevisionMacro(vtkPExodusIIReader, "$Revision: 1.13.4.1 $");
 vtkStandardNewMacro(vtkPExodusIIReader);
 
 class vtkPExodusIIReaderUpdateProgress : public vtkCommand
@@ -125,8 +123,10 @@ protected:
     if(event == vtkCommand::ProgressEvent)
     {
       double num = Reader->GetNumberOfFileNames();
-      if(num == 0)
+      if (num <= 1)
+        {
         num = Reader->GetNumberOfFiles();
+        }
       double* progress = static_cast<double*>(callData);
       double newProgress = *progress/num + Index/num;
       Reader->UpdateProgress(newProgress);
@@ -143,19 +143,21 @@ protected:
 // Instantiate object with NULL filename.
 vtkPExodusIIReader::vtkPExodusIIReader()
 {
-  this->FilePattern   = 0;
-  this->CurrentFilePattern   = 0;
-  this->FilePrefix    = 0;
-  this->CurrentFilePrefix    = 0;
-  this->FileRange[0]  = -1;
-  this->FileRange[1]  = -1;
-  this->CurrentFileRange[0]  = 0;
-  this->CurrentFileRange[1]  = 0;
+  // NB. SetController will initialize ProcSize and ProcRank
+  this->Controller = 0;
+  this->SetController( vtkMultiProcessController::GetGlobalController() );
+  this->FilePattern = 0;
+  this->CurrentFilePattern = 0;
+  this->FilePrefix = 0;
+  this->CurrentFilePrefix = 0;
+  this->FileRange[0] = -1;
+  this->FileRange[1] = -1;
+  this->CurrentFileRange[0] = 0;
+  this->CurrentFileRange[1] = 0;
   this->NumberOfFiles = 1;
   this->FileNames = NULL;
   this->NumberOfFileNames = 0;
   this->MultiFileName = new char[vtkPExodusIIReaderMAXPATHLEN];
-  this->GenerateFileIdArray = 0;
   this->XMLFileName=NULL;
   this->LastCommonTimeStep = -1;
 }
@@ -163,8 +165,9 @@ vtkPExodusIIReader::vtkPExodusIIReader()
 //----------------------------------------------------------------------------
 vtkPExodusIIReader::~vtkPExodusIIReader()
 {
-  this->SetFilePattern(0);
-  this->SetFilePrefix(0);
+  this->SetController( 0 );
+  this->SetFilePattern( 0 );
+  this->SetFilePrefix( 0 );
 
   // If we've allocated filenames then delete them
   if ( this->FileNames ) 
@@ -180,10 +183,10 @@ vtkPExodusIIReader::~vtkPExodusIIReader()
     }
 
   // Delete all the readers we may have
-  for ( int reader_idx = this->ReaderList.size() - 1; reader_idx >= 0; --reader_idx )
+  vtkstd::vector<vtkExodusIIReader*>::iterator it;
+  for ( it = this->ReaderList.begin(); it != this->ReaderList.end(); ++ it )
     {
-    this->ReaderList[reader_idx]->Delete();
-    this->ReaderList.pop_back();
+    (*it)->Delete();
     }
 
   if ( this->CurrentFilePrefix )
@@ -196,93 +199,162 @@ vtkPExodusIIReader::~vtkPExodusIIReader()
 }
 
 //----------------------------------------------------------------------------
+void vtkPExodusIIReader::SetController( vtkMultiProcessController* c )
+{
+  if ( this->Controller == c )
+    {
+    return;
+    }
+
+  this->Modified();
+
+  if ( this->Controller )
+    {
+    this->Controller->UnRegister( this );
+    }
+
+  this->Controller = c;
+
+  if ( this->Controller )
+    {
+    this->Controller->Register( this );
+    this->ProcRank = this->Controller->GetLocalProcessId();
+    this->ProcSize = this->Controller->GetNumberOfProcesses();
+    }
+
+  if ( ! this->Controller || this->ProcSize <= 0 )
+    {
+    this->ProcRank = 0;
+    this->ProcSize = 1;    
+    }
+}
+
+//----------------------------------------------------------------------------
 int vtkPExodusIIReader::RequestInformation(
-  vtkInformation *request,
-  vtkInformationVector **inputVector,
-  vtkInformationVector *outputVector)
+  vtkInformation* request,
+  vtkInformationVector** inputVector,
+  vtkInformationVector* outputVector )
 {
   // Setting maximum number of pieces to -1 indicates to the
   // upstream consumer that I can provide the same number of pieces
   // as there are number of processors
   // get the info object
-  vtkInformation *outInfo = outputVector->GetInformationObject(0);
-  outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(),
-               -1);
+  vtkInformation* outInfo = outputVector->GetInformationObject( 0 );
+  outInfo->Set(
+    vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(), -1 );
 
-  int newName = this->GetMetadataMTime() < this->FileNameMTime;
-
-  int newPattern = 
-    ((this->FilePattern &&
-     !vtkExodusReader::StringsEqual(this->FilePattern, this->CurrentFilePattern)) ||
-    (this->FilePrefix &&
-     !vtkExodusReader::StringsEqual(this->FilePrefix, this->CurrentFilePrefix)) ||
-    (this->FilePattern && 
-     ((this->FileRange[0] != this->CurrentFileRange[0]) ||
-      (this->FileRange[1] != this->CurrentFileRange[1]))));
-
-  // setting filename for the first time builds the prefix/pattern
-  // if one clears the prefix/pattern, but the filename stays the same,
-  // we should rebuild the prefix/pattern
-  int rebuildPattern = newPattern && this->FilePattern[0] == '\0' &&
-                       this->FilePrefix[0] == '\0';
-
-  int sanity = ((this->FilePattern && this->FilePrefix) || this->FileName);
-
-  if ( ! sanity )
+#ifdef DBG_PEXOIIRDR
+  this->Controller->Barrier();
+#endif // DBG_PEXOIIRDR
+  if ( this->ProcRank == 0 )
     {
-    vtkErrorMacro(<< "Must SetFilePattern AND SetFilePrefix, or SetFileName(s)");
-    return 0;
-    }
+    int newName = this->GetMetadataMTime() < this->FileNameMTime;
 
-  if ( newPattern && !rebuildPattern )
-    {
-    char *nm = 
-      new char[strlen(this->FilePattern) + strlen(this->FilePrefix) + 20];  
-    sprintf(nm, this->FilePattern, this->FilePrefix, this->FileRange[0]);
-    this->Superclass::SetFileName(nm);
-    delete [] nm;
-    }
-  else if ( newName || rebuildPattern )
-    {
-    if ( this->NumberOfFileNames == 1 )
+    int newPattern = 
+      (
+       ( this->FilePattern &&
+         ( ! this->CurrentFilePattern ||
+           ! vtksys::SystemTools::ComparePath(
+           this->FilePattern, this->CurrentFilePattern ) ||
+           ( ( this->FileRange[0] != this->CurrentFileRange[0] ) ||
+             ( this->FileRange[1] != this->CurrentFileRange[1] ) ) ) ) ||
+       ( this->FilePrefix &&
+         ! vtksys::SystemTools::ComparePath(
+           this->FilePrefix, this->CurrentFilePrefix ) )
+      );
+
+    // setting filename for the first time builds the prefix/pattern
+    // if one clears the prefix/pattern, but the filename stays the same,
+    // we should rebuild the prefix/pattern
+    int rebuildPattern =
+      newPattern && this->FilePattern[0] == '\0' && this->FilePrefix[0] == '\0';
+
+    int sanity = ( ( this->FilePattern && this->FilePrefix ) || this->FileName );
+
+    if ( ! sanity )
       {
-      // A singleton file may actually be a hint to look for
-      // a series of files with the same base name.  Must compute
-      // this now for ParaView.
-
-      this->DeterminePattern( this->FileNames[0] );
+      vtkErrorMacro( << "Must SetFilePattern AND SetFilePrefix, or SetFileName(s)" );
+      this->Broadcast( this->Controller );
+      return 0;
       }
+
+    if ( newPattern && ! rebuildPattern )
+      {
+      char* nm = 
+        new char[strlen( this->FilePattern ) + strlen( this->FilePrefix ) + 20];  
+      sprintf( nm, this->FilePattern, this->FilePrefix, this->FileRange[0] );
+      if ( this->FileName )
+        delete [] this->FileName;
+      this->FileName = nm;
+      //this->Superclass::SetFileName( nm ); // XXX Bad set
+      //delete [] nm;
+      }
+    else if ( newName || rebuildPattern )
+      {
+      if ( this->NumberOfFileNames == 1 )
+        {
+        // A singleton file may actually be a hint to look for
+        // a series of files with the same base name.  Must compute
+        // this now for ParaView.
+
+        this->DeterminePattern( this->FileNames[0] );
+        }
+      }
+
+    int mmd = this->ExodusModelMetadata;
+    this->ExodusModelMetadata = 0;
+    //this->SetExodusModelMetadata( 0 );    // turn off for now // XXX Bad set
+
+    /*
+    vtkstd::string barfle( "/tmp/barfle_" );
+    barfle += this->ProcRank + 97;
+    barfle += ".txt";
+    ofstream fout( barfle.c_str() );
+    fout
+      << "Proc " << ( this->ProcRank + 1 ) << " of " << this->ProcSize
+      << " reading metadata from \"" << this->GetFileName() << "\"\n";
+    fout.close();
+    */
+
+    // Read in info based on this->FileName
+    if ( ! this->Superclass::RequestInformation( request, inputVector, outputVector ) )
+      {
+      this->Broadcast( this->Controller );
+      return 0;
+      }
+
+    //this->SetExodusModelMetadata( mmd ); // turn it back, will compute in RequestData // XXX Bad set
+    this->ExodusModelMetadata = mmd;
     }
-
-  int mmd = this->ExodusModelMetadata;
-  this->SetExodusModelMetadata( 0 );    // turn off for now
-
-  // Read in info based on this->FileName
-  if ( ! this->Superclass::RequestInformation( request, inputVector, outputVector ) )
+  if ( this->ProcSize > 1 )
     {
-    return 0;
+    this->Broadcast( this->Controller );
+    if ( this->ProcRank )
+      {
+      // The rank 0 node's RequestInformation annotates the output with the available
+      // time steps. Now that we've received time steps, advertise them on other procs.
+      this->AdvertiseTimeSteps( outInfo );
+      }
     }
 
   // Check whether we have been given a certain timestep to stop at. If so,
   // override the output time keys with the actual range that ALL readers can read.
   // If files are still being written to, some files might be on different timesteps
   // than others.
-  if(this->LastCommonTimeStep >= 0)
+  if ( (this->LastCommonTimeStep >= 0) && !this->GetHasModeShapes() )
     {
-    double *times = outInfo->Get( vtkStreamingDemandDrivenPipeline::TIME_STEPS() );
+    double* times = outInfo->Get( vtkStreamingDemandDrivenPipeline::TIME_STEPS() );
     int numTimes = outInfo->Length( vtkStreamingDemandDrivenPipeline::TIME_STEPS() );
-    numTimes = this->LastCommonTimeStep+1 < numTimes ? this->LastCommonTimeStep+1 : numTimes;
+    numTimes = this->LastCommonTimeStep + 1 < numTimes ? this->LastCommonTimeStep + 1 : numTimes;
     vtkstd::vector<double> commonTimes;
-    commonTimes.insert(commonTimes.begin(),times,times+numTimes);
+    commonTimes.insert( commonTimes.begin(), times, times + numTimes );
     double timeRange[2];
-    timeRange[1] = commonTimes[numTimes-1];
+    timeRange[1] = commonTimes[numTimes - 1];
     timeRange[0] = commonTimes[0];
 
     outInfo->Set( vtkStreamingDemandDrivenPipeline::TIME_RANGE(), timeRange, 2 );
     outInfo->Set( vtkStreamingDemandDrivenPipeline::TIME_STEPS(), &commonTimes[0], numTimes );
     }
-
-  this->SetExodusModelMetadata( mmd ); // turn it back, will compute in RequestData 
 
   if ( this->CurrentFilePrefix )
     {
@@ -293,10 +365,11 @@ int vtkPExodusIIReader::RequestInformation(
     this->CurrentFileRange[0] = 0;
     this->CurrentFileRange[1] = 0;
     }
+
   if ( this->FilePrefix )
     {
-    this->CurrentFilePrefix = vtkExodusReader::StrDupWithNew( this->FilePrefix );
-    this->CurrentFilePattern = vtkExodusReader::StrDupWithNew( this->FilePattern );
+    this->CurrentFilePrefix = vtksys::SystemTools::DuplicateString( this->FilePrefix );
+    this->CurrentFilePattern = vtksys::SystemTools::DuplicateString( this->FilePattern );
     this->CurrentFileRange[0] = this->FileRange[0];
     this->CurrentFileRange[1] = this->FileRange[1];
     }
@@ -307,27 +380,27 @@ int vtkPExodusIIReader::RequestInformation(
 
 //----------------------------------------------------------------------------
 int vtkPExodusIIReader::RequestData(
-  vtkInformation *vtkNotUsed(request),
-  vtkInformationVector **vtkNotUsed(inputVector),
-  vtkInformationVector *outputVector)
+  vtkInformation* vtkNotUsed(request),
+  vtkInformationVector** vtkNotUsed(inputVector),
+  vtkInformationVector* outputVector )
 {
   int fileIndex;
   int processNumber;
   int numProcessors;
   int min, max, idx;
-  unsigned int reader_idx;
+  int reader_idx;
 
-  vtkInformation* outInfo = outputVector->GetInformationObject(0);
+  vtkInformation* outInfo = outputVector->GetInformationObject( 0 );
   // get the ouptut
-  vtkUnstructuredGrid *output = vtkUnstructuredGrid::SafeDownCast(
-    outInfo->Get(vtkDataObject::DATA_OBJECT()));
+  vtkMultiBlockDataSet* output = vtkMultiBlockDataSet::SafeDownCast(
+    outInfo->Get( vtkDataObject::DATA_OBJECT() ) );
 
   // The whole notion of pieces for this reader is really
   // just a division of files between processors
   processNumber =
-    outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER());
+    outInfo->Get( vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER() );
   numProcessors =
-    outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_PIECES());
+    outInfo->Get( vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_PIECES() );
 
   int numFiles = this->NumberOfFileNames;
   int start = 0;
@@ -337,6 +410,7 @@ int vtkPExodusIIReader::RequestData(
     start = this->FileRange[0];   // use prefix/pattern/range
     numFiles = this->NumberOfFiles;
     }
+
 
   // Someone has requested a file that is above the number
   // of pieces I have. That may have been caused by having
@@ -348,7 +422,7 @@ int vtkPExodusIIReader::RequestData(
 #ifdef DBG_PEXOIIRDR
     vtkWarningMacro("Creating empty grid for processor: " << processNumber);
 #endif
-    this->SetUpEmptyGrid();
+    this->Metadata->SetUpEmptyGrid( output );
     return 1;
     }
 
@@ -382,16 +456,9 @@ int vtkPExodusIIReader::RequestData(
   // our append object that puts the 'pieces' together
   unsigned int numMyFiles = max - min + 1;
 
-  int totalCells = 0;
-  int totalPoints = 0;
-#ifdef APPEND
-  vtkAppendFilter *append = vtkAppendFilter::New();
-#else
-  int totalSets = 0;
-  vtkUnstructuredGrid** mergeGrid = new vtkUnstructuredGrid*[numMyFiles];
-  memset( mergeGrid, 0, sizeof(vtkUnstructuredGrid*) );
-#endif
-  vtkFieldData *fieldData = vtkFieldData::New();
+  vtkSmartPointer<vtkAppendCompositeDataLeaves> append =
+    vtkSmartPointer<vtkAppendCompositeDataLeaves>::New();
+  append->AppendFieldDataOn();
 
   if ( this->ExodusModelMetadata )
     {
@@ -400,7 +467,7 @@ int vtkPExodusIIReader::RequestData(
 
   if ( ReaderList.size() < numMyFiles )
     {
-    for ( reader_idx = this->ReaderList.size(); reader_idx < numMyFiles; ++reader_idx )
+    for ( reader_idx = static_cast<int>( this->ReaderList.size() ); reader_idx < static_cast<int>(numMyFiles); ++reader_idx )
       {
       vtkExodusIIReader* er = vtkExodusIIReader::New();
       vtkPExodusIIReaderUpdateProgress* progress = vtkPExodusIIReaderUpdateProgress::New();
@@ -414,7 +481,7 @@ int vtkPExodusIIReader::RequestData(
     }
   else if ( this->ReaderList.size() > numMyFiles )
     {
-    for ( reader_idx = this->ReaderList.size() - 1; reader_idx >= numMyFiles; --reader_idx )
+    for ( reader_idx = static_cast<int>( this->ReaderList.size() ) - 1; reader_idx >= static_cast<int>(numMyFiles); --reader_idx )
       {
       this->ReaderList[reader_idx]->Delete();
       ReaderList.pop_back();
@@ -437,14 +504,14 @@ int vtkPExodusIIReader::RequestData(
   this->Dump();
 #endif // DBG_PEXOIIRDR
   // This constructs the filenames
+  int fast_path_reader_index = -1;
   for ( fileIndex = min, reader_idx=0; fileIndex <= max; ++fileIndex, ++reader_idx )
     {
     int fileId = -1;
-
     if ( this->NumberOfFileNames > 1 )
       {
       strcpy( this->MultiFileName, this->FileNames[fileIndex] );
-      if ( this->GenerateFileIdArray )
+      if ( this->GetGenerateFileIdArray() )
         {
         fileId = vtkPExodusIIReader::DetermineFileId( this->FileNames[fileIndex] );
         }
@@ -452,14 +519,13 @@ int vtkPExodusIIReader::RequestData(
     else if ( this->FilePattern )
       {
       sprintf( this->MultiFileName, this->FilePattern, this->FilePrefix, fileIndex );
-      if ( this->GenerateFileIdArray )
+      if ( this->GetGenerateFileIdArray() )
         {
         fileId = fileIndex;
         }
       }
     else
       {
-      // hmmm.... shouldn't get here
       vtkErrorMacro("Some weird problem with filename/filepattern");
       return 0;
       }
@@ -474,15 +540,23 @@ int vtkPExodusIIReader::RequestData(
 
       if ( ! this->GetHasModeShapes() )
         {
-        // find the highest time step with a time value that is smaller than the requested time.
-        int timeStep = 0;
-        while (timeStep < length - 1 && steps[timeStep] < requestedTimeSteps[0])
+        int cnt = 0;
+        int closestStep = 0;
+        double minDist = -1;
+        for ( cnt = 0; cnt < length; ++ cnt )
           {
-          timeStep++;
+          double tdist =
+            ( steps[cnt] - requestedTimeSteps[0] > requestedTimeSteps[0] - steps[cnt] ) ?
+            steps[cnt] - requestedTimeSteps[0] : requestedTimeSteps[0] - steps[cnt];
+          if ( minDist < 0 || tdist < minDist )
+            {
+            minDist = tdist;
+            closestStep = cnt;
+            }
           }
-        this->TimeStep = timeStep;
+        this->TimeStep = closestStep;
         this->ReaderList[reader_idx]->SetTimeStep( this->TimeStep );
-        output->GetInformation()->Set( vtkDataObject::DATA_TIME_STEPS(), steps + timeStep, 1 );
+        output->GetInformation()->Set( vtkDataObject::DATA_TIME_STEPS(), steps + this->TimeStep, 1 );
         }
       else
         {
@@ -503,9 +577,14 @@ int vtkPExodusIIReader::RequestData(
     this->ReaderList[reader_idx]->SetGenerateObjectIdCellArray( this->GetGenerateObjectIdCellArray() );
     this->ReaderList[reader_idx]->SetGenerateGlobalElementIdArray( this->GetGenerateGlobalElementIdArray() );
     this->ReaderList[reader_idx]->SetGenerateGlobalNodeIdArray( this->GetGenerateGlobalNodeIdArray() );
+    this->ReaderList[reader_idx]->SetGenerateImplicitElementIdArray( this->GetGenerateImplicitElementIdArray() );
+    this->ReaderList[reader_idx]->SetGenerateImplicitNodeIdArray( this->GetGenerateImplicitNodeIdArray() );
+    this->ReaderList[reader_idx]->SetGenerateFileIdArray( this->GetGenerateFileIdArray() );
+    this->ReaderList[reader_idx]->SetFileId( fileId );
     this->ReaderList[reader_idx]->SetApplyDisplacements( this->GetApplyDisplacements() );
     this->ReaderList[reader_idx]->SetDisplacementMagnitude( this->GetDisplacementMagnitude() );
     this->ReaderList[reader_idx]->SetHasModeShapes( this->GetHasModeShapes() );
+    this->ReaderList[reader_idx]->SetAnimateModeShapes( this->GetAnimateModeShapes() );
     this->ReaderList[reader_idx]->SetEdgeFieldDecorations( this->GetEdgeFieldDecorations() );
     this->ReaderList[reader_idx]->SetFaceFieldDecorations( this->GetFaceFieldDecorations() );
 
@@ -555,75 +634,56 @@ int vtkPExodusIIReader::RequestData(
         }
       }
 
-    // Look for fast-path keys and propagate to sub-reader.
     // All keys must be present for the fast-path to work.
-    if ( outInfo->Has( vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_TYPE()) && 
-         outInfo->Has( vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_ID()) && 
-         outInfo->Has( vtkStreamingDemandDrivenPipeline::FAST_PATH_ID_TYPE()))
+    if ( outInfo->Has( vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_TYPE() ) && 
+         outInfo->Has( vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_ID() ) && 
+         outInfo->Has( vtkStreamingDemandDrivenPipeline::FAST_PATH_ID_TYPE() ) )
       {
       const char *objectType = outInfo->Get(
-            vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_TYPE());
+            vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_TYPE() );
       vtkIdType objectId = outInfo->Get(
-            vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_ID());
+            vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_ID() );
       const char *idType = outInfo->Get(
-            vtkStreamingDemandDrivenPipeline::FAST_PATH_ID_TYPE());
+            vtkStreamingDemandDrivenPipeline::FAST_PATH_ID_TYPE() );
 
-      // If the id is a VTK index, check whether it resides in this file,
-      // if not, set objectId to -1. The reason we pass the keys to the reader
-      // either way is to make sure the sub-reader gets re-executed. Because 
-      // even if the id doesn't belong to the file, the
-      // previous id from the previous fast-path request may have and we want
-      // to make sure that its output field data does not include old temporal
-      // arrays.
-      if(strcmp(idType,"INDEX")==0)
-        {
-        if(strcmp(objectType,"POINT")==0)
-          {
-          if(objectId < totalPoints || 
-             objectId >= totalPoints + this->NumberOfPointsPerFile[reader_idx])
-            {
-            objectId = -1;
-            }
-          else
-            {
-            objectId = objectId - totalPoints;
-            }
-          }
-        else if(strcmp(objectType,"CELL")==0)
-          {
-          if(objectId < totalCells || 
-             objectId >= totalCells + this->NumberOfCellsPerFile[reader_idx])
-            {
-            objectId = -1;
-            }
-          else
-            {
-            objectId = objectId - totalCells;
-            }
-          }
-        }
-
-      this->ReaderList[reader_idx]->SetFastPathObjectType(objectType);
-      this->ReaderList[reader_idx]->SetFastPathObjectId(objectId);
-      this->ReaderList[reader_idx]->SetFastPathIdType(idType);
+      this->ReaderList[reader_idx]->SetFastPathObjectType( objectType );
+      this->ReaderList[reader_idx]->SetFastPathObjectId( objectId );
+      this->ReaderList[reader_idx]->SetFastPathIdType( idType );
+      }
+    else
+      {
+      this->ReaderList[reader_idx]->SetFastPathObjectType("CELL");
+      this->ReaderList[reader_idx]->SetFastPathObjectId(-1);
+      this->ReaderList[reader_idx]->SetFastPathIdType(0);
       }
 
     this->ReaderList[reader_idx]->Update();
+    if (this->ReaderList[reader_idx]->GetProducedFastPathOutput())
+      {
+      //if (fast_path_reader_index != -1)
+      //  {
+      //  Requested fast-path Global ID was provided by two readers. This
+      //  typically happens for points since points are duplicated among 
+      //  pieces. Nothing to worry about, just pick one. 
+      //  }
+      fast_path_reader_index = reader_idx;
+      }
 
-    vtkUnstructuredGrid* subgrid = vtkUnstructuredGrid::New();
-    subgrid->ShallowCopy( this->ReaderList[reader_idx]->GetOutput() );
+#if 0
+    vtkCompositeDataSet* subgrid = this->ReaderList[reader_idx]->GetOutput();
+    //subgrid->ShallowCopy( this->ReaderList[reader_idx]->GetOutput() );
 
     int ncells = subgrid->GetNumberOfCells();
 
-    if ( (ncells > 0) && this->GenerateFileIdArray )
+    if ( ( ncells > 0 ) && this->Metadata->GetGenerateFileIdArray() )
       {
-      vtkIntArray *ia = vtkIntArray::New();
+      vtkIntArray* ia = vtkIntArray::New();
       ia->SetNumberOfValues(ncells);
-      for ( idx = 0; idx < ncells; ++idx )
+      for ( idx = 0; idx < ncells; ++ idx )
         {
         ia->SetValue( idx, fileId );
         }
-      ia->SetName("vtkFileId");
+      ia->SetName( "vtkFileId" );
       subgrid->GetCellData()->AddArray( ia );
       ia->Delete();
       }
@@ -640,211 +700,68 @@ int vtkPExodusIIReader::RequestData(
           }
         }
 
-    // Store field data arrays of each reader to be added to the appended
-    // output later:
-    vtkFieldData *ifd = subgrid->GetFieldData();
-    for(vtkIdType fidx = 0; fidx < ifd->GetNumberOfArrays(); fidx++)
-      {
-      vtkAbstractArray *farray = ifd->GetAbstractArray(fidx);
+      totalCells += ncells;
+      totalPoints += subgrid->GetNumberOfPoints();
+      this->NumberOfCellsPerFile[reader_idx] = ncells;
+      this->NumberOfPointsPerFile[reader_idx] = subgrid->GetNumberOfPoints();
 
-      // A special case:
-      // The exodus writer needs the set of element block ids in order to write
-      // out in parallel. So here we add it to the field data:
-      vtkIntArray *iprevArray = vtkIntArray::SafeDownCast(fieldData->GetArray(farray->GetName()));
-      vtkIntArray *ifarray = vtkIntArray::SafeDownCast(farray);
-      if(iprevArray && ifarray && strcmp(farray->GetName(),"ElementBlockIds")==0)
-        {
-        // If there is already an array in our field data object of this name,
-        // append its contents to the existing one
-        for(vtkIdType fidx2=0; fidx2<ifarray->GetNumberOfTuples(); fidx2++)
-          {
-          iprevArray->InsertNextValue(ifarray->GetValue(fidx2));
-          }
-        }
-      else
-        {
-        fieldData->AddArray(farray);
-        }
-      }
-
-    totalCells += ncells;
-    totalPoints += subgrid->GetNumberOfPoints();
-    this->NumberOfCellsPerFile[reader_idx] = ncells;
-    this->NumberOfPointsPerFile[reader_idx] = subgrid->GetNumberOfPoints();
-
-#ifdef APPEND
-      append->AddInput(subgrid);
+      append->AddInput( subgrid );
       subgrid->Delete();
-#else
-      totalSets++;
-      mergeGrid[reader_idx] = subgrid;
-#endif
       }
+#else // 0
+    append->AddInputConnection( this->ReaderList[reader_idx]->GetOutputPort() );
+#endif // 0
     }
 
-#ifdef APPEND
   // Append complains/barfs if you update it without any inputs
   if ( append->GetInput() != NULL ) 
     {
     append->Update();
-    output->ShallowCopy(append->GetOutput());
-    // vtkAppendFilter does not handle field data so we must do so separately:
-    output->GetFieldData()->ShallowCopy(fieldData);
+    output->ShallowCopy( append->GetOutput() );
     }
 
-  // I've copied fieldData's output to the 'output' so delete fieldData
-  fieldData->Delete();
-  fieldData = NULL;
-  
+  if (fast_path_reader_index != -1 && fast_path_reader_index !=0)
+    {
+    // if fast_path_reader_index==0, then the field data is copied over by
+    // vtkAppendCompositeDataLeaves so only copy the "OverTime" arrays if the
+    // field id > 0 (BUG #9335).
+    vtkFieldData* ofd = output->GetFieldData();
+    vtkFieldData* ifd = this->ReaderList[fast_path_reader_index]->
+      GetOutputDataObject(0)->GetFieldData();
+    // Copy all over-time arrays
+    int numFieldArrays = ifd->GetNumberOfArrays();
+    for (int j=0; j<numFieldArrays; j++)
+      {  
+      vtkAbstractArray* inFieldArray = ifd->GetAbstractArray(j);
+      if (inFieldArray && inFieldArray->GetName())
+        {
+        vtkStdString fieldName = inFieldArray->GetName();
+        
+        if (fieldName.find("OverTime",0) != vtkStdString::npos)
+          {
+          ofd->AddArray(inFieldArray);
+          }
+        }
+      }
+    }
+
   // I've copied append's output to the 'output' so delete append
-  append->Delete();
   append = NULL;
 
+#if 0 // FIXME: Need multiblock version... or not?
   if ( this->PackExodusModelOntoOutput )
     {
     // The metadata is written to field arrays and attached
-    // to the output unstructured grid.  (vtkMergeCells does this
-    // itself, so we only have to do this for vtkAppendFilter.)
-
+    // to the output unstructured grid.
     if ( this->ExodusModel ) 
       {
-      vtkModelMetadata::RemoveMetadata(output);
-      this->ExodusModel->GetModelMetadata()->Pack(output);
+      vtkModelMetadata::RemoveMetadata( output );
+      this->ExodusModel->GetModelMetadata()->Pack( output );
       }
     }
-#else
+#endif // 0
 
-  // Idea: Modify vtkMergeCells to save point Id and cell Id
-  // maps (these could be compressed quite a bit), and then
-  // to MergeFieldArraysOnly(int idx, vtkDataSet *set) later
-  // on if only field arrays have changed.  Would save a major
-  // amount of time, and also leave clues to downstream filters
-  // like D3 that geometry has not changed.
-
-  vtkMergeCells *mc = vtkMergeCells::New();
-  mc->SetUnstructuredGrid(output);
-  mc->SetTotalNumberOfDataSets(totalSets);
-  mc->SetTotalNumberOfPoints(totalPoints);
-  mc->SetTotalNumberOfCells(totalCells);
-
-  if ( this->GetGenerateGlobalNodeIdArray() )
-    {
-    // merge duplicate points using global IDs
-    mc->SetGlobalIdArrayName( this->GetGlobalNodeIdArrayName() );
-    }
-  else
-    {
-    // don't bother trying to merge duplicate points with a locator
-    mc->MergeDuplicatePointsOff();
-    }
-
-  for ( reader_idx=0; reader_idx < numMyFiles; ++reader_idx )
-    {
-    if ( mergeGrid[reader_idx]->GetNumberOfCells() != 0 )
-      {
-      mc->MergeDataSet(mergeGrid[reader_idx]);
-
-      mergeGrid[reader_idx]->Delete();
-      }
-    }
-
-  delete [] mergeGrid;
-
-  mc->Finish();
-  mc->Delete();
-#endif
-
-
-  // This should not be necessary. If broken, investigate
-  // further.
-  //this->GetOutput()->SetMaximumNumberOfPieces(-1);
   return 1;
-}
-
-void vtkPExodusIIReader::SetUpEmptyGrid()
-{
-  int idx;
-  vtkUnstructuredGrid *output = this->GetOutput();
-
-  // Set up an empty unstructured grid
-  output->Allocate(0);
-
-  // Create new points
-  vtkPoints *newPoints = vtkPoints::New();
-  newPoints->SetNumberOfPoints(0);
-  output->SetPoints(newPoints);
-  newPoints->Delete();
-  newPoints = NULL;
-
-  // Create point and cell arrays
-  int typ;
-  for ( typ = 0; typ < numObjResultTypes; ++typ )
-    {
-    int otyp = objResultTypes[typ];
-    int nObjArr = this->GetNumberOfObjectArrays( otyp );
-    for ( idx = 0; idx < nObjArr; ++idx )
-      {
-      vtkDoubleArray* da = vtkDoubleArray::New();
-      da->SetName( this->GetObjectArrayName( otyp, idx ) );
-      da->SetNumberOfComponents( this->GetNumberOfObjectArrayComponents( otyp, idx ) );
-      if ( otyp == vtkExodusIIReader::NODAL )
-        {
-        output->GetPointData()->AddArray( da );
-        }
-      else
-        {
-        output->GetCellData()->AddArray( da );
-        }
-      da->FastDelete();
-      }
-    }
-
-  for ( typ = 0; typ < numObjAttribTypes; ++typ )
-    {
-    int otyp = objAttribTypes[typ];
-    int nObj = this->GetNumberOfObjects( otyp );
-    for ( idx = 0; idx < nObj; ++idx )
-      {
-      // Attributes are defined per block, not per block type.
-      int nObjAtt = this->GetNumberOfObjectAttributes( otyp, idx );
-      for ( int aidx = 0; aidx < nObjAtt; ++aidx )
-        {
-        vtkDoubleArray* da = vtkDoubleArray::New();
-        da->SetName( this->GetObjectAttributeName( otyp, idx, aidx ) );
-        da->SetNumberOfComponents( 1 );
-        // All attributes are cell data
-        output->GetCellData()->AddArray( da );
-        da->FastDelete();
-        }
-      }
-    }
-
-  if ( this->GetGenerateObjectIdCellArray() )
-    {
-    vtkIntArray* ia = vtkIntArray::New();
-    ia->SetName( this->GetObjectIdArrayName() );
-    ia->SetNumberOfComponents( 1 );
-    output->GetCellData()->AddArray( ia );
-    ia->FastDelete();
-    }
-
-  if ( this->GetGenerateGlobalNodeIdArray() )
-    {
-    vtkIntArray* ia = vtkIntArray::New();
-    ia->SetName( this->GetGlobalNodeIdArrayName() );
-    ia->SetNumberOfComponents( 1 );
-    output->GetPointData()->AddArray( ia );
-    ia->FastDelete();
-    }
-
-  if ( this->GetGenerateGlobalElementIdArray() )
-    {
-    vtkIntArray* ia = vtkIntArray::New();
-    ia->SetName( this->GetGlobalElementIdArrayName() );
-    ia->SetNumberOfComponents( 1 );
-    output->GetCellData()->AddArray( ia );
-    ia->FastDelete();
-    }
 }
 
 //----------------------------------------------------------------------------
@@ -862,14 +779,15 @@ void vtkPExodusIIReader::SetFileRange(int min, int max)
 //----------------------------------------------------------------------------
 void vtkPExodusIIReader::SetFileName(const char *name)
 {
-  this->SetFileNames(1, &name);
+  this->SetFileNames( 1, &name );
 }
-void vtkPExodusIIReader::SetFileNames(int nfiles, const char **names)
+
+void vtkPExodusIIReader::SetFileNames( int nfiles, const char** names )
 {
   // If I have an old list of filename delete them
   if ( this->FileNames )
     {
-    for (int i=0; i<this->NumberOfFileNames; i++)
+    for ( int i = 0; i < this->NumberOfFileNames; ++ i )
       {
       if ( this->FileNames[i] )
         {
@@ -884,15 +802,15 @@ void vtkPExodusIIReader::SetFileNames(int nfiles, const char **names)
   this->NumberOfFileNames = nfiles;
 
   // Allocate memory for new filenames
-  this->FileNames = new char * [this->NumberOfFileNames];
+  this->FileNames = new char*[this->NumberOfFileNames];
 
   // Copy filenames
-  for (int i=0; i<nfiles; i++)
+  for (int i = 0; i < nfiles; ++ i )
     {
-    this->FileNames[i] = vtkExodusReader::StrDupWithNew(names[i]);
+    this->FileNames[i] = vtksys::SystemTools::DuplicateString( names[i] );
     }
 
-  vtkExodusIIReader::SetFileName(names[0]);
+  this->Superclass::SetFileName( names[0] );
 }
 
 //----------------------------------------------------------------------------
@@ -900,9 +818,9 @@ int vtkPExodusIIReader::DetermineFileId( const char* file )
 {
   // Assume the file number is the last digits found in the file name.
   int fileId = 0;
-  const char *start = file;
-  const char *end = file + strlen(file) - 1;
-  const char *numString = end;
+  const char* start = file;
+  const char* end = file + strlen(file) - 1;
+  const char* numString = end;
 
   if ( ! isdigit( *numString ) )
     {
@@ -928,13 +846,13 @@ int vtkPExodusIIReader::DetermineFileId( const char* file )
     if ( ! isdigit( *numString ) ) break;
     }
 
-  if ( (numString == start) && (isdigit(*numString)))
+  if ( ( numString == start ) && ( isdigit( *numString ) ) )
     {
-    fileId = atoi(numString);
+    fileId = atoi( numString );
     }
   else
     {
-    fileId = atoi(++numString);
+    fileId = atoi( ++ numString );
     }
 
   return fileId;
@@ -942,74 +860,66 @@ int vtkPExodusIIReader::DetermineFileId( const char* file )
 
 int vtkPExodusIIReader::DeterminePattern( const char* file )
 {
-  char* prefix = vtkExodusReader::StrDupWithNew(file);
-  int slen = strlen( file );
   char pattern[20] = "%s";
   int scount = 0;
   int cc = 0;
-  int res =0;
-  int min=0, max=0;
+  int min = 0, max = 0;
 
-  
-  // Check for specific extensions
-  // If .ex2 or .ex2v2 is present do not look for a numbered sequence.
-  char* ex2 = strstr(prefix, ".ex2");
-  char* ex2v2 = strstr(prefix, ".ex2v2");
-  if ( ex2 || ex2v2 )
+  // First check for file names for which we should _not_ look for a numbered
+  // sequence.  If using the extension .ex2 or .ex2v2, then we should not.
+  // Furthermore, if the filename ends in .e-s#, then this number is indicative
+  // of a restart number, not a partition number, so we should not look for
+  // numbered sequences there either.
+  vtksys::RegularExpression ex2RegEx("\\.ex2$");
+  vtksys::RegularExpression ex2v2RegEx("\\.ex2v2$");
+  vtksys::RegularExpression restartRegEx("\\.e-s\\.?[0-9]+(\\.ex2v[0-9]+)?$");
+
+  // This regular expression finds the number for a numbered sequence.  This
+  // number appears at the end of file (or potentially right before an extension
+  // like .ex2v3 or perhaps a future version of this extension).  The matches
+  // (in parentheses) are as follows:
+  // 1 - The prefix.
+  // 2 - The sequence number.
+  // 3 - The optional extension.
+  vtksys::RegularExpression
+    numberRegEx("^(.*[^0-9])([0-9]+)(\\.ex2v[0-9]+)?$");
+
+  if (   ex2RegEx.find(file) || ex2v2RegEx.find(file)
+      || restartRegEx.find(file) || !numberRegEx.find(file) )
     {
     // Set my info
-    this->SetFilePattern( pattern );
-    this->SetFilePrefix( prefix );
-    this->SetFileRange( min, max );
-    delete [] prefix;
+    //this->SetFilePattern( pattern ); // XXX Bad set
+    //this->SetFilePrefix( file ); // XXX Bad set
+    //this->SetFileRange( min, max ); // XXX Bad set
+    if ( this->FilePattern )
+      delete [] this->FilePattern;
+    if ( this->FilePrefix )
+      delete [] this->FilePrefix;
+    this->FilePattern = vtksys::SystemTools::DuplicateString( pattern );
+    this->FilePrefix = vtksys::SystemTools::DuplicateString( file );
+    this->FileRange[0] = min;
+    this->FileRange[1] = max;
+    this->NumberOfFiles = max - min + 1;
     return VTK_OK;
     }
 
-  char* ex2v3 = strstr(prefix, ".ex2v3");
-  // Find minimum of range, if any
-  for ( cc = ex2v3 ? ex2v3 - prefix - 1 : slen - 1; cc >= 0; --cc )
-    {
-    if ( prefix[cc] >= '0' && prefix[cc] <= '9' )
-      {
-      prefix[cc] = 0;
-      scount ++;
-      }
-    else if ( prefix[cc] == '.' )
-      {
-      prefix[cc] = 0;
-      break;
-      }
-    else
-      {
-      break;
-      }
-    }
+  // If we are here, then numberRegEx matched and we have found the part of
+  // the filename that is the number.  Extract the filename parts.
+  vtkstd::string prefix = numberRegEx.match(1);
+  scount = static_cast<int>(numberRegEx.match(2).size());
+  vtkstd::string extension = numberRegEx.match(3);
 
   // Determine the pattern
-  if ( scount > 0 )
-    {
-    res = sscanf( file + (ex2v3 ? ex2v3 - prefix - scount : slen - scount), "%d", &min);
-    if ( res )
-      {
-      if ( ex2v3 )
-        {
-        sprintf( pattern, "%%s.%%0%ii%s", scount, file + (ex2v3 - prefix) );
-        }
-      else
-        {
-        sprintf( pattern, "%%s.%%0%ii", scount );
-        }
-      }
-    }
+  sprintf(pattern, "%%s%%0%ii%s", scount, extension.c_str());
 
   // Count up the files
   char buffer[1024];
   struct stat fs;
   
   // First go up every 100
-  for ( cc = min + 100; res; cc += 100 )
+  for ( cc = min + 100; true; cc += 100 )
     {
-    sprintf( buffer, pattern, prefix, cc );
+    sprintf( buffer, pattern, prefix.c_str(), cc );
 
     // Stat returns -1 if file NOT found
     if ( stat( buffer, &fs ) == -1 )
@@ -1018,14 +928,13 @@ int vtkPExodusIIReader::DeterminePattern( const char* file )
     }
   // Okay if I'm here than stat has failed so -100 on my cc
   cc = cc - 100;
-  for (cc = cc + 1; res; ++cc )
+  for ( cc = cc + 1; true; ++cc )
     {
-    sprintf( buffer, pattern, prefix, cc );
+    sprintf( buffer, pattern, prefix.c_str(), cc );
 
     // Stat returns -1 if file NOT found
-    if ( stat( buffer, &fs ) == -1)
+    if ( stat( buffer, &fs ) == -1 )
       break;
-
     }
   // Okay if I'm here than stat has failed so -1 on my cc
   max = cc - 1;
@@ -1033,12 +942,12 @@ int vtkPExodusIIReader::DeterminePattern( const char* file )
   // Second, go down every 100
   // We can't assume that we're starting at 0 because the file selector
   // will pick up every file that ends in .ex2v3... not just the first one.
-  for ( cc = min - 100; res; cc -= 100 )
+  for ( cc = min - 100; true; cc -= 100 )
     {
     if ( cc < 0 )
       break;
 
-    sprintf( buffer, pattern, prefix, cc );
+    sprintf( buffer, pattern, prefix.c_str(), cc );
 
     // Stat returns -1 if file NOT found
     if ( stat( buffer, &fs ) == -1 )
@@ -1048,46 +957,47 @@ int vtkPExodusIIReader::DeterminePattern( const char* file )
 
   cc += 100;
   // Okay if I'm here than stat has failed so -100 on my cc
-  for (cc = cc - 1; res; --cc )
+  for (cc = cc - 1; true; --cc )
     {
     if ( cc < 0 )
       break;
 
-    sprintf( buffer, pattern, prefix, cc );
+    sprintf( buffer, pattern, prefix.c_str(), cc );
 
     // Stat returns -1 if file NOT found
-    if ( stat( buffer, &fs ) == -1)
+    if ( stat( buffer, &fs ) == -1 )
       break;
-
     }
   min = cc + 1;
 
   // If the user did not specify a range before this, 
   // than set the range to the min and max
-  if ( (this->FileRange[0] == -1) && (this->FileRange[1] == -1) )
+  if ( ( this->FileRange[0] == -1 ) && ( this->FileRange[1] == -1 ) )
     {
-    this->SetFileRange( min, max );
+    //this->SetFileRange( min, max ); // XXX Bad set
+    this->FileRange[0] = min;
+    this->FileRange[1] = max;
+    this->NumberOfFiles = max - min + 1;
     }
 
    // Set my info
-  this->SetFilePattern( pattern );
-  this->SetFilePrefix( prefix );
-  delete [] prefix;
+  //this->SetFilePattern( pattern ); // XXX Bad set
+  //this->SetFilePrefix( prefix ); // XXX Bad set
+  //delete [] prefix;
+  if ( this->FilePattern )
+    delete [] this->FilePattern;
+  if ( this->FilePrefix )
+    delete [] this->FilePrefix;
+  this->FilePattern = vtksys::SystemTools::DuplicateString( pattern );
+  this->FilePrefix = vtksys::SystemTools::DuplicateString(prefix.c_str());
 
   return VTK_OK;
 }
 
-void vtkPExodusIIReader::SetGenerateFileIdArray(int flag)
-{
-  this->GenerateFileIdArray = flag;
-  this->Modified();
-}
-
- 
 //----------------------------------------------------------------------------
-void vtkPExodusIIReader::PrintSelf(ostream& os, vtkIndent indent)
+void vtkPExodusIIReader::PrintSelf( ostream& os, vtkIndent indent )
 {
-  vtkExodusIIReader::PrintSelf(os,indent);
+  vtkExodusIIReader::PrintSelf( os, indent );
 
   if ( this->FilePattern )
     {
@@ -1110,26 +1020,28 @@ void vtkPExodusIIReader::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "FileRange: " 
      << this->FileRange[0] << " " << this->FileRange[1] << endl;
 
-  os << indent << "GenerateFileIdArray: " << this->GenerateFileIdArray << endl;
   os << indent << "NumberOfFiles: " << this->NumberOfFiles << endl;
+  os << indent << "Controller: " << this->Controller << endl;
 }
 
-int vtkPExodusIIReader::GetTotalNumberOfElements()
+vtkIdType vtkPExodusIIReader::GetTotalNumberOfElements()
 {
-  int total = 0;
-  for(int id=ReaderList.size()-1; id >= 0; --id)
+  vtkIdType total = 0;
+  vtkstd::vector<vtkExodusIIReader*>::iterator it;
+  for ( it = this->ReaderList.begin(); it != this->ReaderList.end(); ++ it )
     {
-    total += this->ReaderList[id]->GetTotalNumberOfElements();
+    total += (*it)->GetTotalNumberOfElements();
     }
   return total;
 }
 
-int vtkPExodusIIReader::GetTotalNumberOfNodes()
+vtkIdType vtkPExodusIIReader::GetTotalNumberOfNodes()
 {
-  int total = 0;
-  for(int id=ReaderList.size()-1; id >= 0; --id)
+  vtkIdType total = 0;
+  vtkstd::vector<vtkExodusIIReader*>::iterator it;
+  for ( it = this->ReaderList.begin(); it != this->ReaderList.end(); ++ it )
     {
-    total += this->ReaderList[id]->GetTotalNumberOfNodes();
+    total += (*it)->GetTotalNumberOfNodes();
     }
   return total;
 }
@@ -1138,14 +1050,14 @@ void vtkPExodusIIReader::UpdateTimeInformation()
 {
   // Before we start, make sure that we have readers to read (i.e. that 
   // RequestData() has been called. 
-  if(this->ReaderList.size() == 0)
+  if ( this->ReaderList.size() == 0 )
     {
     return;
     }
 
   int lastTimeStep = VTK_INT_MAX;
   int numTimeSteps = 0;
-  for ( unsigned int reader_idx=0; reader_idx<this->ReaderList.size(); ++reader_idx )
+  for ( size_t reader_idx = 0; reader_idx < this->ReaderList.size(); ++ reader_idx )
     {
     vtkExodusIIReader *reader = this->ReaderList[reader_idx];
 
@@ -1165,3 +1077,60 @@ void vtkPExodusIIReader::UpdateTimeInformation()
   this->UpdateInformation();
 }
 
+static void BroadcastXmitString( vtkMultiProcessController* ctrl, char* str )
+{
+  int len;
+  if ( str )
+    {
+    len = static_cast<int>( strlen( str ) ) + 1;
+    ctrl->Broadcast( &len, 1, 0 );
+    ctrl->Broadcast( str, len, 0 );
+    }
+  else
+    {
+    len = 0;
+    ctrl->Broadcast( &len, 1, 0 );
+    }
+}
+
+static bool BroadcastRecvString( vtkMultiProcessController* ctrl, vtkstd::vector<char>& str )
+{
+  int len;
+  ctrl->Broadcast( &len, 1, 0 );
+  if ( len )
+    {
+    str.resize( len );
+    ctrl->Broadcast( &str[0], len, 0 );
+    return true;
+    }
+  return false;
+}
+
+void vtkPExodusIIReader::Broadcast( vtkMultiProcessController* ctrl )
+{
+  if ( ctrl )
+    {
+    this->Metadata->Broadcast( ctrl );
+    ctrl->Broadcast( this->TimeStepRange, 2, 0 );
+    int rank = ctrl->GetLocalProcessId();
+    if ( rank == 0 )
+      {
+      BroadcastXmitString( ctrl, this->FilePattern );
+      BroadcastXmitString( ctrl, this->FilePrefix );
+      }
+    else
+      {
+      vtkstd::vector<char> tmp;
+      if ( this->FilePattern )
+        delete [] this->FilePattern;
+      if ( this->FilePrefix )
+        delete [] this->FilePrefix;
+      //this->SetFilePattern( BroadcastRecvString( ctrl, tmp ) ? &tmp[0] : 0 ); // XXX Bad set
+      //this->SetFilePrefix(  BroadcastRecvString( ctrl, tmp ) ? &tmp[0] : 0 ); // XXX Bad set
+      this->FilePattern = BroadcastRecvString( ctrl, tmp ) ? vtksys::SystemTools::DuplicateString( &tmp[0] ) : 0;
+      this->FilePrefix =  BroadcastRecvString( ctrl, tmp ) ? vtksys::SystemTools::DuplicateString( &tmp[0] ) : 0;
+      }
+    ctrl->Broadcast( this->FileRange, 2, 0 );
+    ctrl->Broadcast( &this->NumberOfFiles, 1, 0 );
+    }
+}

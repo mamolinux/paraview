@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageLogic.cxx,v $
+  Module:    vtkImageLogic.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,7 +23,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkImageLogic, "$Revision: 1.35 $");
 vtkStandardNewMacro(vtkImageLogic);
 
 //----------------------------------------------------------------------------
@@ -46,7 +45,7 @@ void vtkImageLogicExecute1(vtkImageLogic *self, vtkImageData *inData,
 {
   vtkImageIterator<T> inIt(inData, outExt);
   vtkImageProgressIterator<T> outIt(outData, outExt, self, id);
-  T trueValue = (T)(self->GetOutputTrueValue());
+  T trueValue = static_cast<T>(self->GetOutputTrueValue());
   int op = self->GetOperation();
 
   // Loop through ouput pixels
@@ -106,7 +105,7 @@ void vtkImageLogicExecute2(vtkImageLogic *self, vtkImageData *in1Data,
   vtkImageIterator<T> inIt1(in1Data, outExt);
   vtkImageIterator<T> inIt2(in2Data, outExt);
   vtkImageProgressIterator<T> outIt(outData, outExt, self, id);
-  T trueValue = (T)(self->GetOutputTrueValue());
+  T trueValue = static_cast<T>(self->GetOutputTrueValue());
   int op = self->GetOperation();
 
   // Loop through ouput pixels

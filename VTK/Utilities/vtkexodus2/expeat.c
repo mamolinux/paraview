@@ -46,7 +46,7 @@
 *
 * revision history - 
 *
-*  $Id: expeat.c,v 1.2 2006/11/29 18:09:13 dcthomp Exp $
+*  Id
 *
 *****************************************************************************/
 
@@ -55,6 +55,10 @@
 
 /*!
  * writes the attributes for an element block
+ * \param  exoid                   exodus file id
+ * \param  elem_blk_id             element block id
+ * \param  attrib                  array of attributes
+ * \deprecated Use ex_put_attr()(exoid, EX_ELEM_BLOCK, elem_blk_id, attrib)
  */
 
 int ex_put_elem_attr (int   exoid,

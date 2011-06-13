@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVGenericAttributeInformation.cxx,v $
+  Module:    vtkPVGenericAttributeInformation.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkObjectFactory.h"
 
 vtkStandardNewMacro(vtkPVGenericAttributeInformation);
-vtkCxxRevisionMacro(vtkPVGenericAttributeInformation, "$Revision: 1.1 $");
 
 //----------------------------------------------------------------------------
 vtkPVGenericAttributeInformation::vtkPVGenericAttributeInformation()

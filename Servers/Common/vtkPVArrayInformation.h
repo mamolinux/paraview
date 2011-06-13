@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVArrayInformation.h,v $
+  Module:    vtkPVArrayInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -32,7 +32,7 @@ class VTK_EXPORT vtkPVArrayInformation : public vtkPVInformation
 {
 public:
   static vtkPVArrayInformation* New();
-  vtkTypeRevisionMacro(vtkPVArrayInformation, vtkPVInformation);
+  vtkTypeMacro(vtkPVArrayInformation, vtkPVInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

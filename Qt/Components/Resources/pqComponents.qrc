@@ -1,6 +1,6 @@
 <RCC>
     <qresource prefix="/pqWidgets" >
-        <file>UI/pqThresholdPanel.ui</file>
+        <file>Icons/PVSplashScreen.png</file>
         <file>Icons/pq3DView16.png</file>
         <file>Icons/pqAddFavorites16.png</file>
         <file>Icons/pqAppIcon16.png</file>
@@ -9,6 +9,7 @@
         <file>Icons/pqAppIcon64.png</file>
         <file>Icons/pqArrowDown16.png</file>
         <file>Icons/pqArrowUp16.png</file>
+        <file>Icons/pqAutoApply32.png</file>
         <file>Icons/pqBack16.png</file>
         <file>Icons/pqBottomCenter32.png</file>
         <file>Icons/pqBottomLeftCorner32.png</file>
@@ -40,6 +41,7 @@
         <file>Icons/pqEdgeMapData16.png</file>
         <file>Icons/pqEdgeSetData16.png</file>
         <file>Icons/pqEditCamera16.png</file>
+        <file>Icons/pqEditColor24.png</file>
         <file>Icons/pqElemData16.png</file>
         <file>Icons/pqElemMapData16.png</file>
         <file>Icons/pqElemSetData16.png</file>
@@ -86,7 +88,7 @@
         <file>Icons/pqLineChart16.png</file>
         <file>Icons/pqLinkBack16.png</file>
         <file>Icons/pqLinkIn16.png</file>
-        <file>Icons/pqLookmark16.png</file>
+        <file>Icons/pqLock24.png</file>
         <file>Icons/pqMeasure24.png</file>
         <file>Icons/pqMinus16.png</file>
         <file>Icons/pqMouseMove15.png</file>
@@ -114,6 +116,10 @@
         <file>Icons/pqPlotCellOverTime24.png</file>
         <file>Icons/pqPlotLineOverTime24.png</file>
         <file>Icons/pqPlotPointOverTime24.png</file>
+        <file>Icons/PluginGray.png</file>
+        <file>Icons/PluginGreen.png</file>
+        <file>Icons/PluginRed.png</file>
+        <file>Icons/PluginYellow.png</file>
         <file>Icons/pqPointData16.png</file>
         <file>Icons/pqPolydata16.png</file>
         <file>Icons/pqPrint22.png</file>
@@ -131,6 +137,7 @@
         <file>Icons/pqResetCamera32.png</file>
         <file>Icons/pqResetCenter24.png</file>
         <file>Icons/pqResetCenter32.png</file>
+        <file>Icons/pqResetRange24.png</file>
         <file>Icons/pqRotate16.png</file>
         <file>Icons/pqRotate24.png</file>
         <file>Icons/pqRotate32.png</file>
@@ -146,11 +153,14 @@
         <file>Icons/pqSelect32.png</file>
         <file>Icons/pqSelectFrustPoints24.png</file>
         <file>Icons/pqSelectSurfPoints24.png</file>
+        <file>Icons/pqSelectBlock24.png</file>
         <file>Icons/pqServer16.png</file>
         <file>Icons/pqServer22.png</file>
         <file>Icons/pqServer32.png</file>
         <file>Icons/pqShowCenterAxes24.png</file>
         <file>Icons/pqShowCenterAxes32.png</file>
+        <file>Icons/pqShowOrientationAxes24.png</file>
+        <file>Icons/pqShowOrientationAxes32.png</file>
         <file>Icons/pqSideSetData16.png</file>
         <file>Icons/pqSinusoidal16.png</file>
         <file>Icons/pqSinusoidal24.png</file>
@@ -229,7 +239,9 @@
         <file>Icons/pqZPlus16.png</file>
         <file>Icons/pqZPlus24.png</file>
         <file>Icons/pqZPlus32.png</file>
+        <file>Icons/pqZoomToSelection24.png</file>
         <file>Icons/SplitViewHorizontal.png</file>
         <file>Icons/SplitViewVertical.png</file>
+        <file>Icons/warning.png</file>
     </qresource>
 </RCC>

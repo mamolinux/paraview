@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkChooserPainter.h,v $
+  Module:    vtkChooserPainter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -32,8 +32,20 @@ class VTK_RENDERING_EXPORT vtkChooserPainter : public vtkPolyDataPainter
 {
 public:
   static vtkChooserPainter *New();
-  vtkTypeRevisionMacro(vtkChooserPainter, vtkPolyDataPainter);
+  vtkTypeMacro(vtkChooserPainter, vtkPolyDataPainter);
   void PrintSelf(ostream &os, vtkIndent indent);
+
+  void SetVertPainter(vtkPolyDataPainter*);
+  void SetLinePainter(vtkPolyDataPainter*);
+  void SetPolyPainter(vtkPolyDataPainter*);
+  void SetStripPainter(vtkPolyDataPainter*);
+
+  // Description:
+  // When set, the lines painter is used for drawing wireframes (off by
+  // default, except on Mac, where it's on by default).
+  vtkSetMacro(UseLinesPainterForWireframes, int);
+  vtkGetMacro(UseLinesPainterForWireframes, int);
+  vtkBooleanMacro(UseLinesPainterForWireframes, int);
 
   // Description:
   // Release any graphics resources that are being consumed by this mapper.
@@ -49,10 +61,7 @@ protected:
   vtkPolyDataPainter *PolyPainter;
   vtkPolyDataPainter *StripPainter;
 
-  void SetVertPainter(vtkPolyDataPainter*);
-  void SetLinePainter(vtkPolyDataPainter*);
-  void SetPolyPainter(vtkPolyDataPainter*);
-  void SetStripPainter(vtkPolyDataPainter*);
+
   
   // Description:
   // Some subclasses may need to do some preprocessing
@@ -92,7 +101,7 @@ protected:
   // DelegatePainter is in sync with this painter i.e. UpdatePainter()
   // has been called.
   virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor, 
-    unsigned long typeflags);
+                              unsigned long typeflags, bool forceCompileOnly);
 
   // Description:
   // Take part in garbage collection.
@@ -100,6 +109,8 @@ protected:
 
   vtkRenderer *LastRenderer;
   vtkTimeStamp PaintersChoiceTime;
+
+  int UseLinesPainterForWireframes;
 private:
   vtkChooserPainter(const vtkChooserPainter &); // Not implemented
   void operator=(const vtkChooserPainter &);    // Not implemented

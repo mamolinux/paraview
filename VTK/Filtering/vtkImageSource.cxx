@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageSource.cxx,v $
+  Module:    vtkImageSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 
-vtkCxxRevisionMacro(vtkImageSource, "$Revision: 1.63 $");
 
 //----------------------------------------------------------------------------
 vtkImageSource::vtkImageSource()
@@ -51,7 +50,7 @@ vtkImageData *vtkImageSource::GetOutput()
     return NULL;
     }
   
-  return (vtkImageData *)(this->Outputs[0]);
+  return static_cast<vtkImageData *>(this->Outputs[0]);
 }
 
 
@@ -104,7 +103,7 @@ vtkImageData *vtkImageSource::AllocateOutputData(vtkDataObject *out)
 //----------------------------------------------------------------------------
 vtkImageData *vtkImageSource::GetOutput(int idx)
 {
-  return (vtkImageData *) this->vtkSource::GetOutput(idx);
+  return static_cast<vtkImageData *>(this->vtkSource::GetOutput(idx));
 }
 
 //----------------------------------------------------------------------------

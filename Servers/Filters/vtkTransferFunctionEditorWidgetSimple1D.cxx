@@ -29,7 +29,6 @@
 
 #include <vtkstd/list>
 
-vtkCxxRevisionMacro(vtkTransferFunctionEditorWidgetSimple1D, "$Revision: 1.33.4.1 $");
 vtkStandardNewMacro(vtkTransferFunctionEditorWidgetSimple1D);
 
 // The vtkNodeList is a PIMPLed list<T>.
@@ -558,11 +557,23 @@ void vtkTransferFunctionEditorWidgetSimple1D::OnChar()
 
   const char DelKey = 127;
   const char BackSpaceKey = 8;
-
+  const char TabKey = 9;
+  
   if(keyCode == 'd' || keyCode == 'D' ||
      keyCode == DelKey || keyCode == BackSpaceKey)
     {
     this->RemoveNode(rep->GetActiveHandle());
+    }
+  else if(keyCode == TabKey)
+    {
+    if(this->Interactor->GetShiftKey())
+      {
+      this->MoveToPreviousElement();
+      }
+    else
+      {
+      this->MoveToNextElement();
+      }
     }
 }
 
@@ -1132,7 +1143,7 @@ void vtkTransferFunctionEditorWidgetSimple1D::SetElementHSVColor(
 void vtkTransferFunctionEditorWidgetSimple1D::SetElementScalar(
   unsigned int idx, double value)
 {
-  unsigned int size = this->Nodes->size();
+  unsigned int size = static_cast<unsigned int>(this->Nodes->size());
   if (idx >= this->Nodes->size())
     {
     return;
@@ -1328,8 +1339,9 @@ double vtkTransferFunctionEditorWidgetSimple1D::GetElementScalar(
 //----------------------------------------------------------------------------
 void vtkTransferFunctionEditorWidgetSimple1D::SetColorSpace(int space)
 {
-  if (space < 0 || space > 3)
+  if (space < 0 || space > 4)
     {
+    vtkWarningMacro("Invalid color space.");
     return;
     }
 
@@ -1348,6 +1360,9 @@ void vtkTransferFunctionEditorWidgetSimple1D::SetColorSpace(int space)
       break;
     case 3:
       this->ColorFunction->SetColorSpaceToLab();
+      break;
+    case 4:
+      this->ColorFunction->SetColorSpaceToDiverging();
       break;
     }
 }

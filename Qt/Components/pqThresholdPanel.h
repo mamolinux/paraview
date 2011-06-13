@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqThresholdPanel.h,v $
+   Module:    pqThresholdPanel.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -33,12 +33,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef _pqThresholdPanel_h
 #define _pqThresholdPanel_h
 
-#include "pqLoadedFormObjectPanel.h"
+#include "pqNamedObjectPanel.h"
 #include "pqComponentsExport.h"
 class pqDoubleRangeWidget;
 
 class PQCOMPONENTS_EXPORT pqThresholdPanel :
-  public pqLoadedFormObjectPanel
+  public pqNamedObjectPanel
 {
   Q_OBJECT
 public:
@@ -47,19 +47,14 @@ public:
   /// destructor
   ~pqThresholdPanel();
 
-  virtual void accept();
-  virtual void reset();
-
 protected slots:
   void lowerChanged(double);
   void upperChanged(double);
+  void variableChanged();
 
 protected:
-  /// populate widgets with properties from the server manager
-  virtual void linkServerManagerProperties();
-
-  pqDoubleRangeWidget* Lower;
-  pqDoubleRangeWidget* Upper;
+  class pqUI;
+  pqUI* UI;
 
 };
 

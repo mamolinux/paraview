@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPipelineFilter.h,v $
+   Module:    pqPipelineFilter.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -54,6 +54,11 @@ public:
   /// Returns the inputs ports on any proxy.
   static QList<const char*> getInputPorts(vtkSMProxy*);
 
+  /// Returns the required inputs ports on any proxy.
+  /// This is generally same as getInputPorts() except if the property has a
+  /// "hint" saying it's optional.
+  static QList<const char*> getRequiredInputPorts(vtkSMProxy*);
+
   /// Returns the number of input ports available on this filter.
   int getNumberOfInputPorts() const;
 
@@ -65,6 +70,9 @@ public:
 
   /// Returns the input proxies connected to the given named input port.
   QList<pqOutputPort*> getInputs(const QString& portname) const;
+
+  /// Returns inputs connected to all input ports connections. 
+  QList<pqOutputPort*> getAllInputs() const;
 
   /// Returns a map of input port name to the list of output ports that are set
   /// as the input to that port.
@@ -92,6 +100,9 @@ public:
   /// element is present with replace_input="0", then this method
   /// returns false, otherwise true.
   int replaceInput() const;
+
+  /// Hides the representations for the input if required, in the given view.
+  void hideInputIfRequired(pqView* view);
 
 protected slots:
   /// process some change in the input property for the proxy.

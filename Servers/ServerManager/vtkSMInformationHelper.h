@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMInformationHelper.h,v $
+  Module:    vtkSMInformationHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -36,7 +36,7 @@ class vtkSMProperty;
 class VTK_EXPORT vtkSMInformationHelper : public vtkSMObject
 {
 public:
-  vtkTypeRevisionMacro(vtkSMInformationHelper, vtkSMObject);
+  vtkTypeMacro(vtkSMInformationHelper, vtkSMObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   //BTX

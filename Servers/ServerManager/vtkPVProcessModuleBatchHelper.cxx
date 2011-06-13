@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVProcessModuleBatchHelper.cxx,v $
+  Module:    vtkPVProcessModuleBatchHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,6 @@
 #include <vtksys/SystemTools.hxx>
 #include <vtksys/ios/sstream>
 
-vtkCxxRevisionMacro(vtkPVProcessModuleBatchHelper, "$Revision: 1.13 $");
 vtkStandardNewMacro(vtkPVProcessModuleBatchHelper);
 
 EXTERN void TclSetLibraryPath _ANSI_ARGS_((Tcl_Obj * pathPtr));

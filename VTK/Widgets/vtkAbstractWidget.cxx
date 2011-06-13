@@ -23,7 +23,6 @@
 #include "vtkEvent.h"
 #include "vtkWidgetEvent.h"
 
-vtkCxxRevisionMacro(vtkAbstractWidget, "1.8");
 
 
 //----------------------------------------------------------------------
@@ -69,6 +68,7 @@ vtkAbstractWidget::~vtkAbstractWidget()
 
   this->EventTranslator->Delete();
   this->CallbackMapper->Delete();
+  this->SetEnabled(0);
 }
 
 //----------------------------------------------------------------------
@@ -188,11 +188,13 @@ void vtkAbstractWidget::SetEnabled(int enabling)
     this->SetCurrentRenderer(NULL);
     }
 
-  // Should only render if there is no parent
-  if ( this->Interactor && !this->Parent )
-    {
-    this->Interactor->Render();
-    }
+  // We no longer call render when enabled state changes. It's the applicaitons
+  // resposibility to explicitly call render after changing enable state.
+  //// Should only render if there is no parent
+  //if ( this->Interactor && !this->Parent )
+  //  {
+  //  this->Interactor->Render();
+  //  }
 }
 
 //-------------------------------------------------------------------------
@@ -211,7 +213,7 @@ void vtkAbstractWidget::ProcessEventsHandler(vtkObject* vtkNotUsed(object),
     }
 
   int modifier = vtkEvent::GetModifier(self->Interactor);
-  unsigned long widgetEvent;
+  unsigned long widgetEvent = vtkWidgetEvent::NoEvent;
 
   // If neither the ctrl nor the shift keys are pressed, give 
   // NoModifier a preference over AnyModifer.
@@ -222,22 +224,15 @@ void vtkAbstractWidget::ProcessEventsHandler(vtkObject* vtkNotUsed(object),
                                           self->Interactor->GetKeyCode(),
                                           self->Interactor->GetRepeatCount(),
                                           self->Interactor->GetKeySym());
-    if ( widgetEvent == vtkWidgetEvent::NoEvent)
-      {
-      widgetEvent = self->EventTranslator->GetTranslation(vtkEvent,
-                                          vtkEvent::AnyModifier,
-                                          self->Interactor->GetKeyCode(),
-                                          self->Interactor->GetRepeatCount(),
-                                          self->Interactor->GetKeySym());
-      }
     }
-  else
+
+  if ( widgetEvent == vtkWidgetEvent::NoEvent)
     {
     widgetEvent = self->EventTranslator->GetTranslation(vtkEvent,
-                                  vtkEvent::GetModifier(self->Interactor),
-                                  self->Interactor->GetKeyCode(),
-                                  self->Interactor->GetRepeatCount(),
-                                  self->Interactor->GetKeySym());
+                                        modifier,
+                                        self->Interactor->GetKeyCode(),
+                                        self->Interactor->GetRepeatCount(),
+                                        self->Interactor->GetKeySym());
     }
 
   // Save the call data for widgets if needed
@@ -260,6 +255,66 @@ void vtkAbstractWidget::Render()
 }
 
 //----------------------------------------------------------------------
+void vtkAbstractWidget::SetPriority( float f )
+{
+  if (f != this->Priority)
+    {
+    this->Superclass::SetPriority(f);
+
+    // We are going to re-add all the events to the interactor. The
+    // interactor observer maintains a sorted list of command-observers, sorted
+    // by prioirty. The sorting happens only during insertion of a command-
+    // observer into the list. Yeah.. Look at the documentation of SetPriority
+    // in vtkInteractorObserver. That documentation recommends setting the 
+    // interactor to NULL and back again. We won't do that because it will 
+    // cause two unnecessary re-renders, (cause we'd have had to enable and
+    // disable the widgets).
+    if (this->Enabled)
+      {
+      if (this->Interactor)
+        {
+        this->Interactor->RemoveObserver(this->CharObserverTag);
+        this->Interactor->RemoveObserver(this->DeleteObserverTag);
+        this->CharObserverTag = this->Interactor->AddObserver(
+            vtkCommand::CharEvent, 
+            this->KeyPressCallbackCommand, 
+            this->Priority);
+        this->DeleteObserverTag = this->Interactor->AddObserver(
+            vtkCommand::DeleteEvent, 
+            this->KeyPressCallbackCommand, 
+            this->Priority);
+        }
+
+      if ( !this->Parent )
+        {
+        if(this->Interactor)
+          {
+          this->Interactor->RemoveObserver(this->EventCallbackCommand);
+          }
+        }
+      else
+        {
+        this->Parent->RemoveObserver(this->EventCallbackCommand);
+        }
+
+      if ( ! this->Parent )
+        {
+        if(this->Interactor)
+          {
+          this->EventTranslator->AddEventsToInteractor(this->Interactor,
+            this->EventCallbackCommand,this->Priority);
+          }
+        }
+      else
+        {
+        this->EventTranslator->AddEventsToParent(this->Parent,
+          this->EventCallbackCommand,this->Priority);
+        }
+      }
+    }
+}
+
+//----------------------------------------------------------------------
 void vtkAbstractWidget::PrintSelf(ostream& os, vtkIndent indent)
 {
   //Superclass typedef defined in vtkTypeMacro() found in vtkSetGet.h
@@ -267,6 +322,7 @@ void vtkAbstractWidget::PrintSelf(ostream& os, vtkIndent indent)
  
   os << indent << "ProcessEvents: " 
     << (this->ProcessEvents? "On" : "Off") << "\n";
+
   if ( this->WidgetRep )
     {
     os << indent << "Widget Representation: " << this->WidgetRep << "\n";
@@ -275,4 +331,9 @@ void vtkAbstractWidget::PrintSelf(ostream& os, vtkIndent indent)
     {
     os << indent << "Widget Representation: (none)\n";
     }
+
+  os << indent << "Manages Cursor: " 
+    << (this->ManagesCursor? "On" : "Off") << "\n";
+
+  os << indent << "Parent: " << this->Parent << "\n";
 }

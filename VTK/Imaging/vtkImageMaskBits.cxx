@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageMaskBits.cxx,v $
+  Module:    vtkImageMaskBits.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkImageMaskBits, "$Revision: 1.17 $");
 vtkStandardNewMacro(vtkImageMaskBits);
 
 vtkImageMaskBits::vtkImageMaskBits()
@@ -71,7 +70,7 @@ void vtkImageMaskBitsExecute(vtkImageMaskBits *self,
           for (idxC = 0; idxC < maxC; idxC++)
             {
             // Pixel operation
-            *outSI++ = *inSI++ & (T) masks[idxC];
+            *outSI++ = *inSI++ & static_cast<T>(masks[idxC]);
             }
           }
         break;
@@ -81,7 +80,7 @@ void vtkImageMaskBitsExecute(vtkImageMaskBits *self,
           for (idxC = 0; idxC < maxC; idxC++)
             {
             // Pixel operation
-            *outSI++ = *inSI++ | (T) masks[idxC];
+            *outSI++ = *inSI++ | static_cast<T>(masks[idxC]);
             }
           }
         break;
@@ -91,7 +90,7 @@ void vtkImageMaskBitsExecute(vtkImageMaskBits *self,
           for (idxC = 0; idxC < maxC; idxC++)
             {
             // Pixel operation
-            *outSI++ = *inSI++ ^ (T) masks[idxC];
+            *outSI++ = *inSI++ ^ static_cast<T>(masks[idxC]);
             }
           }
         break;
@@ -101,7 +100,7 @@ void vtkImageMaskBitsExecute(vtkImageMaskBits *self,
           for (idxC = 0; idxC < maxC; idxC++)
             {
             // Pixel operation
-            *outSI++ = ~(*inSI++ & (T) masks[idxC]);
+            *outSI++ = ~(*inSI++ & static_cast<T>(masks[idxC]));
             }
           }
         break;
@@ -111,7 +110,7 @@ void vtkImageMaskBitsExecute(vtkImageMaskBits *self,
           for (idxC = 0; idxC < maxC; idxC++)
             {
             // Pixel operation
-            *outSI++ = ~(*inSI++ | (T) masks[idxC]);
+            *outSI++ = ~(*inSI++ | static_cast<T>(masks[idxC]));
             }
           }
         break;

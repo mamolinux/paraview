@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMUpdateSuppressorProxy.cxx,v $
+  Module:    vtkSMUpdateSuppressorProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkObjectFactory.h"
 
 vtkStandardNewMacro(vtkSMUpdateSuppressorProxy);
-vtkCxxRevisionMacro(vtkSMUpdateSuppressorProxy, "$Revision: 1.1 $");
 
 //---------------------------------------------------------------------------
 vtkSMUpdateSuppressorProxy::vtkSMUpdateSuppressorProxy()
@@ -28,6 +27,32 @@ vtkSMUpdateSuppressorProxy::vtkSMUpdateSuppressorProxy()
 //---------------------------------------------------------------------------
 vtkSMUpdateSuppressorProxy::~vtkSMUpdateSuppressorProxy()
 {
+}
+
+////---------------------------------------------------------------------------
+//void vtkSMUpdateSuppressorProxy::UpdatePipeline(double vtkNotUsed(time))
+//{
+//  // UpdatePipeline doesn't update anything in case of UpdateSuppressor. Hence
+//  // we just shunt update pipeline calls. One should use ForceUpdate().
+//  vtkWarningMacro("Try using ForceUpdate() to update pipeline.");
+//}
+//
+////---------------------------------------------------------------------------
+//void vtkSMUpdateSuppressorProxy::UpdatePipeline()
+//{
+//  // UpdatePipeline doesn't update anything in case of UpdateSuppressor. Hence
+//  // we just shunt update pipeline calls. One should use ForceUpdate().
+//  vtkWarningMacro("Try using ForceUpdate() to update pipeline.");
+//}
+
+//---------------------------------------------------------------------------
+void vtkSMUpdateSuppressorProxy::ForceUpdate()
+{
+  if (this->NeedsUpdate)
+    {
+    this->InvokeCommand("ForceUpdate");
+    this->Superclass::UpdatePipeline();
+    }
 }
 
 //---------------------------------------------------------------------------

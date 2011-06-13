@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaQ
-   Module:    $RCSfile: pqKeyFrameEditor.cxx,v $
+   Module:    pqKeyFrameEditor.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaQ is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaQ license version 1.1. 
+   under the terms of the ParaQ license version 1.2. 
 
-   See License_v1.1.txt for the full ParaQ license.
+   See License_v1.2.txt for the full ParaQ license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -57,12 +57,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqSignalAdaptorKeyFrameType.h"
 #include "pqSMProxy.h"
 #include "pqPropertyLinks.h"
-#include "pqCameraWidget.h"
+#include "pqCameraKeyFrameWidget.h"
 
 //-----------------------------------------------------------------------------
 // editor dialog that comes and goes for editing a single key frame
 // interpolation type
-pqKeyFrameTypeDialog::pqKeyFrameTypeDialog(QWidget* p, QWidget* child)
+pqKeyFrameEditorDialog::pqKeyFrameEditorDialog(QWidget* p, QWidget* child)
   : QDialog(p)
 {
   this->Child = child;
@@ -82,16 +82,47 @@ pqKeyFrameTypeDialog::pqKeyFrameTypeDialog(QWidget* p, QWidget* child)
 }
 
 //-----------------------------------------------------------------------------
-pqKeyFrameTypeDialog::~pqKeyFrameTypeDialog()
+pqKeyFrameEditorDialog::~pqKeyFrameEditorDialog()
 {
   // disconnect child
   this->Child->setParent(NULL);
   this->Child->hide();
 }
 
+class pqKeyFrameEditorWidget : public QWidget
+{
+public:
+  pqKeyFrameEditorWidget(QWidget* p, QWidget* child)
+    : QWidget(p), Child(child)
+    {
+    QVBoxLayout* l = new QVBoxLayout(this);
+    l->setMargin(0);
+    l->addWidget(this->Child);
+    this->Child->show();
+    }
+  ~pqKeyFrameEditorWidget()
+    {
+    this->Child->setParent(NULL);
+    this->Child->hide();
+    }
+private:
+  QWidget* Child;
+};
+
 //-----------------------------------------------------------------------------
-// item model for putting a key frame interpolation widget in the model
-class pqKeyFrameInterpolationItem : public QStandardItem
+// model model for key frame values
+class pqKeyFrameItem : public QObject, public QStandardItem
+{
+public:
+  // return an editor for the item
+  virtual QWidget* editorWidget() { return NULL; }
+  // return an editor for a dialog
+  virtual QWidget* editorDialog() { return NULL; }
+};
+
+//-----------------------------------------------------------------------------
+// model item for putting a key frame interpolation widget in the model
+class pqKeyFrameInterpolationItem : public pqKeyFrameItem
 {
 public:
   pqKeyFrameInterpolationItem() : Widget()
@@ -104,41 +135,48 @@ public:
     QAbstractItemModel* comboModel = this->Widget.typeComboBox()->model();
     return comboModel->data(comboModel->index(idx, 0), role);
     }
+  QWidget* editorDialog() { return &Widget; }
   pqKeyFrameTypeWidget Widget;
 };
 
+
 //-----------------------------------------------------------------------------
-// item model for putting a key frame interpolation widget in the model
-class pqCameraKeyFrameItem : public QObject, public QStandardItem
+// model item for putting a key frame interpolation widget in the model
+class pqCameraKeyFrameItem : public pqKeyFrameItem
 {
 public:
   pqCameraKeyFrameItem() : Widget(), CamWidget(&this->Widget)
     {
     QVBoxLayout* l = new QVBoxLayout(&this->Widget);
     l->setMargin(0);
-    QHBoxLayout* hl = new QHBoxLayout;
-    l->addLayout(hl);
-    this->Button = new QPushButton(&this->Widget);
-    this->Button->setText("Use Current");
-    hl->addWidget(this->Button);
-    hl->addStretch();
     l->addWidget(&this->CamWidget);
     }
+
   // get data from widget
   QVariant data(int role) const
     {
-    QVariant d;
     if(role == Qt::DisplayRole)
       {
-      QList<QVariant> pos = this->CamWidget.position();
-      d = QString("Position(%1,%2,%3), ...").
-          arg(pos[0].toString()).arg(pos[1].toString()).arg(pos[2].toString());
+      if (this->CamWidget.usePathBasedMode())
+        {
+        return "Path ...";
+        }
+      else
+        {
+        return "Position ...";
+        //QList<QVariant> pos = this->CamWidget.position();
+        //return QString("Position(%1,%2,%3), ...").
+        //  arg(pos[0].toString()).arg(pos[1].toString()).arg(pos[2].toString());
+        }
       }
-    return d;
+    return QVariant();
+    }
+  QWidget* editorDialog()
+    {
+    return &Widget;
     }
   QWidget Widget;
-  QPushButton* Button;
-  pqCameraWidget CamWidget;
+  pqCameraKeyFrameWidget CamWidget;
 };
 
 //-----------------------------------------------------------------------------
@@ -153,44 +191,24 @@ public:
     const QStandardItemModel* model = 
       qobject_cast<const QStandardItemModel*>(index.model());
 
-    int time_index = 0;
-    int interpolation_index = this->CameraMode? -1 : 1;
-    int value_index = this->CameraMode? 1 : 2;
-
-    if(index.column() == time_index)
+    if(index.column() == 0)
       {
       return new QLineEdit(p);
       }
-    else if (!this->CameraMode)
+    
+    QStandardItem* item = model->item(index.row(), index.column());
+    pqKeyFrameItem* kfitem = static_cast<pqKeyFrameItem*>(item);
+    if(item && kfitem->editorWidget())
       {
-      if(index.column() == interpolation_index)
-        {
-        pqKeyFrameInterpolationItem* item = 
-          static_cast<pqKeyFrameInterpolationItem*>(model->item(index.row(), 
-              interpolation_index));
-        if(item)
-          {
-          return new pqKeyFrameTypeDialog(p, &item->Widget);
-          }
-        return NULL;
-        }
-      else if(index.column() == value_index)
-        {
-        return new QLineEdit(p);
-        }
+      return new pqKeyFrameEditorWidget(p, kfitem->editorWidget());
       }
-    else
+    else if(item && kfitem->editorDialog())
       {
-      if(index.column() == value_index)
-        {
-        pqCameraKeyFrameItem* item = 
-          static_cast<pqCameraKeyFrameItem*>(model->item(index.row(), value_index));
-        if(item)
-          {
-          return new pqKeyFrameTypeDialog(p, &item->Widget);
-          }
-        return NULL;
-        }
+      return new pqKeyFrameEditorDialog(p, kfitem->editorDialog());
+      }
+    else if(item)
+      {
+      return new QLineEdit(p);
       }
     return NULL;
     }
@@ -198,7 +216,7 @@ public:
                             const QStyleOptionViewItem& option,
                             const QModelIndex & index) const
     {
-    if(qobject_cast<pqKeyFrameTypeDialog*>(editor))
+    if(qobject_cast<pqKeyFrameEditorDialog*>(editor))
       {
       int w = 300;
       int h = 100;
@@ -299,32 +317,21 @@ public:
   pqCameraKeyFrameItem* newCameraItem(int)
     {
     pqCameraKeyFrameItem* item = NULL;
-    // default to current view
-    vtkSMProxy* pxy = this->Cue->getAnimatedProxy();
     item = new pqCameraKeyFrameItem();
 
-    QObject::connect(item->Button, SIGNAL(clicked(bool)),
+    QObject::connect(&item->CamWidget, SIGNAL(useCurrentCamera()),
                      &this->CameraMapper, SLOT(map()));
-    this->CameraMapper.setMapping(item->Button, item);
-    
-    item->CamWidget.setPosition(
-      pqSMAdaptor::getMultipleElementProperty(
-        pxy->GetProperty("CameraPosition")));
-    item->CamWidget.setFocalPoint(
-      pqSMAdaptor::getMultipleElementProperty(
-        pxy->GetProperty("CameraFocalPoint")));
-    item->CamWidget.setViewUp(
-      pqSMAdaptor::getMultipleElementProperty(
-        pxy->GetProperty("CameraViewUp")));
-    item->CamWidget.setViewAngle(
-      pqSMAdaptor::getElementProperty(
-        pxy->GetProperty("CameraViewAngle")));
-
+    this->CameraMapper.setMapping(&item->CamWidget, item);
+    // default to current view
+    this->Editor->useCurrentCamera(item);
+    item->CamWidget.setUsePathBasedMode(
+      pqSMAdaptor::getEnumerationProperty(
+        this->Cue->getProxy()->GetProperty("Mode")) == "Path-based");
     return item;
     }
   QStandardItem* newValueItem(int row)
     {
-    QStandardItem* item = new QStandardItem();
+    QStandardItem* item = new pqKeyFrameItem();
     int count = this->Model.rowCount();
     
     QVariant value = this->ValueRange.first;
@@ -392,8 +399,6 @@ pqKeyFrameEditor::pqKeyFrameEditor(pqAnimationScene* scene,
     new pqKeyFrameEditorDelegate(this->Internal->Ui.tableView);
   this->Internal->Ui.tableView->setItemDelegate(this->Internal->EditorDelegate);
 
-  this->readKeyFrameData();
-
   connect(this->Internal->Ui.pbNew, SIGNAL(clicked(bool)),
           this, SLOT(newKeyFrame()));
   connect(this->Internal->Ui.pbDelete, SIGNAL(clicked(bool)),
@@ -409,6 +414,8 @@ pqKeyFrameEditor::pqKeyFrameEditor(pqAnimationScene* scene,
     {
     this->Internal->Ui.label->hide();
     }
+
+  this->readKeyFrameData();
 }
 
 //-----------------------------------------------------------------------------
@@ -473,25 +480,21 @@ void pqKeyFrameEditor::readKeyFrameData()
     double realKeyTime = this->Internal->realTime(keyTime.toDouble());
     this->Internal->Model.setData(idx, realKeyTime, Qt::DisplayRole);
 
-    if(camera)
+    if (camera)
       {
-      pqCameraKeyFrameItem* item = new pqCameraKeyFrameItem();
-      QObject::connect(item->Button, SIGNAL(clicked(bool)),
-                       &this->Internal->CameraMapper, SLOT(map()));
-      this->Internal->CameraMapper.setMapping(item->Button, item);
-      item->CamWidget.setPosition(
-        pqSMAdaptor::getMultipleElementProperty(
-          keyFrame->GetProperty("Position")));
-      item->CamWidget.setFocalPoint(
-        pqSMAdaptor::getMultipleElementProperty(
-          keyFrame->GetProperty("FocalPoint")));
-      item->CamWidget.setViewUp(
-        pqSMAdaptor::getMultipleElementProperty(
-          keyFrame->GetProperty("ViewUp")));
-      item->CamWidget.setViewAngle(
-        pqSMAdaptor::getElementProperty(
-          keyFrame->GetProperty("ViewAngle")));
-      this->Internal->Model.setItem(i, 1, item);
+      bool path_based =      pqSMAdaptor::getEnumerationProperty(
+        this->Internal->Cue->getProxy()->GetProperty("Mode")) ==
+        "Path-based";
+      if ((i < numberKeyFrames - 1) || !path_based)
+        {
+        pqCameraKeyFrameItem* item = new pqCameraKeyFrameItem();
+        QObject::connect(&item->CamWidget, SIGNAL(useCurrentCamera()),
+          &this->Internal->CameraMapper, SLOT(map()));
+        this->Internal->CameraMapper.setMapping(&item->CamWidget, item);
+        item->CamWidget.setUsePathBasedMode(path_based);
+        item->CamWidget.initializeUsingKeyFrame(keyFrame);
+        this->Internal->Model.setItem(i, 1, item);
+        }
       }
     else
       {
@@ -507,9 +510,10 @@ void pqKeyFrameEditor::readKeyFrameData()
         }
       
       idx = this->Internal->Model.index(i, 2);
-      this->Internal->Model.setData(idx,
-        pqSMAdaptor::getElementProperty(keyFrame->GetProperty("KeyValues")),
-        Qt::DisplayRole);
+      pqKeyFrameItem* item = new pqKeyFrameItem();
+      item->setData(pqSMAdaptor::getElementProperty(keyFrame->GetProperty("KeyValues")),
+          Qt::DisplayRole);
+      this->Internal->Model.setItem(i, 2, item);
       }
     }
 
@@ -540,6 +544,12 @@ void pqKeyFrameEditor::writeKeyFrameData()
     stack->beginUndoSet("Edit Keyframes");
     }
 
+  if(camera)
+    {
+    this->Internal->Cue->setKeyFrameType("CameraKeyFrame");
+    }
+
+  bool prev = this->Internal->Cue->blockSignals(true);
   for(int i=0; i<oldNumber-newNumber; i++)
     {
     this->Internal->Cue->deleteKeyFrame(0);
@@ -585,14 +595,7 @@ void pqKeyFrameEditor::writeKeyFrameData()
         this->Internal->Model.item(j, 1));
       if(item)
         {
-        pqSMAdaptor::setMultipleElementProperty(keyFrame->GetProperty("Position"),
-          item->CamWidget.position());
-        pqSMAdaptor::setMultipleElementProperty(keyFrame->GetProperty("FocalPoint"),
-          item->CamWidget.focalPoint());
-        pqSMAdaptor::setMultipleElementProperty(keyFrame->GetProperty("ViewUp"),
-          item->CamWidget.viewUp());
-        pqSMAdaptor::setElementProperty(keyFrame->GetProperty("ViewAngle"),
-          item->CamWidget.viewAngle());
+        item->CamWidget.saveToKeyFrame(keyFrame);
         }
       }
     else
@@ -624,7 +627,10 @@ void pqKeyFrameEditor::writeKeyFrameData()
       }
     keyFrame->UpdateVTKObjects();
     }
-  
+
+  this->Internal->Cue->blockSignals(prev);
+  this->Internal->Cue->triggerKeyFramesModified();
+
   if(stack)
     {
     stack->endUndoSet();
@@ -694,19 +700,6 @@ void pqKeyFrameEditor::useCurrentCamera(QObject* o)
   
   vtkSMRenderViewProxy* ren = vtkSMRenderViewProxy::SafeDownCast(pxy);
   ren->SynchronizeCameraProperties();
-  
-  item->CamWidget.setPosition(
-    pqSMAdaptor::getMultipleElementProperty(
-      pxy->GetProperty("CameraPosition")));
-  item->CamWidget.setFocalPoint(
-    pqSMAdaptor::getMultipleElementProperty(
-      pxy->GetProperty("CameraFocalPoint")));
-  item->CamWidget.setViewUp(
-    pqSMAdaptor::getMultipleElementProperty(
-      pxy->GetProperty("CameraViewUp")));
-  item->CamWidget.setViewAngle(
-    pqSMAdaptor::getElementProperty(
-      pxy->GetProperty("CameraViewAngle")));
-
+  item->CamWidget.initializeUsingCamera(ren->GetActiveCamera());
 }
 

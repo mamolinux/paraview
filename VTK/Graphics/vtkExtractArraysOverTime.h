@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractArraysOverTime.h,v $
+  Module:    vtkExtractArraysOverTime.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,39 +12,40 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkExtractArraysOverTime - extract point or cell data over time
+// .NAME vtkExtractArraysOverTime - extracts a selection over time.
 // .SECTION Description
-// vtkExtractArraysOverTime extracts point or cell data of one point or
-// cell over time. The output is a 1D rectilinear grid where the 
-// XCoordinates correspond to time (the same array is also copied to
-// a point array named Time or TimeData (if Time exists in the input).
+// vtkExtractArraysOverTime extracts a selection over time.
+// The output is a multiblock dataset. If selection content type is  
+// vtkSelection::Locations, then each output block corresponds to each probed
+// location. Otherwise, each output block corresponds to an extracted cell/point
+// depending on whether the selection field type is CELL or POINT.
+// Each block is a vtkTable with a column named Time (or TimeData if Time exists
+// in the input).
 // When extracting point data, the input point coordinates are copied
-// to a point array named Point Coordinates or Points (if Point Coordinates
+// to a column named Point Coordinates or Points (if Point Coordinates
 // exists in the input).
 // This algorithm does not produce a TIME_STEPS or TIME_RANGE information
 // because it works across time. 
 // .Section Caveat
-// vtkExtractArraysOverTime puts a vtkOnePieceExtentTranslator in the
-// output during RequestInformation(). As a result, the same whole 
-// extented is produced independent of the piece request.
 // This algorithm works only with source that produce TIME_STEPS().
 // Continuous time range is not yet supported.
 
 #ifndef __vtkExtractArraysOverTime_h
 #define __vtkExtractArraysOverTime_h
 
-#include "vtkRectilinearGridAlgorithm.h"
+#include "vtkMultiBlockDataSetAlgorithm.h"
 
+class vtkSelection;
 class vtkDataSet;
-class vtkRectilinearGrid;
+class vtkTable;
 class vtkExtractArraysOverTimeInternal;
 class vtkDataSetAttributes;
 
-class VTK_GRAPHICS_EXPORT vtkExtractArraysOverTime : public vtkRectilinearGridAlgorithm
+class VTK_GRAPHICS_EXPORT vtkExtractArraysOverTime : public vtkMultiBlockDataSetAlgorithm
 {
 public:
   static vtkExtractArraysOverTime *New();
-  vtkTypeRevisionMacro(vtkExtractArraysOverTime,vtkRectilinearGridAlgorithm);
+  vtkTypeMacro(vtkExtractArraysOverTime, vtkMultiBlockDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -59,13 +60,10 @@ public:
     this->SetInputConnection(1, algOutput);
   }
 
+//BTX
 protected:
   vtkExtractArraysOverTime();
   ~vtkExtractArraysOverTime();
-
-  virtual int ProcessRequest(vtkInformation*,
-                             vtkInformationVector**,
-                             vtkInformationVector*);
 
   virtual int RequestInformation(vtkInformation* request,
                                  vtkInformationVector** inputVector, 
@@ -81,23 +79,29 @@ protected:
                            vtkInformationVector** inputVector,
                            vtkInformationVector* outputVector);
 
-  int AllocateOutputData(vtkDataSet *input, vtkRectilinearGrid *output);
+  // Description:
+  // Determines the FieldType and ContentType for the selection. If the
+  // selection is a vtkSelection::SELECTIONS selection, then this method ensures
+  // that all child nodes have the same field type and content type otherwise,
+  // it returns 0.
+  int DetermineSelectionType(vtkSelection*);
 
   virtual int FillInputPortInformation(int port, vtkInformation* info);
-
-  vtkIdType GetIndex(vtkIdType selIndex, vtkDataSet* input);
 
   // Description:
   // This method doesn't care about the content type of the selection, 
   // just grabs the value. 
-  vtkIdType GetSelectedId( vtkInformationVector** inputV, 
-                         vtkInformation* outInfo);
+  bool UpdateFastPathIDs(
+    vtkInformationVector** inputV, vtkInformation* outInfo);
 
   // Description:
   // This looks at the arrays in the vtkFieldData of input and copies those
   // whose names are in the form "XXXOverTime" to the output point data.
-  void CopyFastPathDataToOutput(vtkDataSet *input, vtkRectilinearGrid *output,
-                                double *inputTimes, int numTimes);
+  void CopyFastPathDataToOutput(vtkDataSet *input, vtkTable *output);
+
+
+  void ExecuteAtTimeStep(vtkInformationVector** inputV, 
+    vtkInformation* outInfo);
 
   int CurrentTimeIndex;
   int NumberOfTimeSteps;
@@ -108,32 +112,23 @@ protected:
   bool WaitingForFastPathData;
   bool IsExecuting;
   bool UseFastPath;
-  vtkIdType SelectedId;
-
-  void ExecuteIdAtTimeStep(vtkInformationVector** inputV, 
-                           vtkInformation* outInfo);
-
-  void ExecuteLocationAtTimeStep(vtkInformationVector** inputV, 
-                                 vtkInformation* outInfo);
 
   int Error;
 
-  //BTX
   enum Errors
   {
     NoError,
     MoreThan1Indices
   };
-  //ETX
-
-  //Returns a copy of "source" with all points marked as invalid removed.
-  void RemoveInvalidPoints(vtkRectilinearGrid *source);
-
-  vtkExtractArraysOverTimeInternal *Internal;
 
 private:
   vtkExtractArraysOverTime(const vtkExtractArraysOverTime&);  // Not implemented.
   void operator=(const vtkExtractArraysOverTime&);  // Not implemented.
+
+  class vtkInternal;
+  vtkInternal *Internal;
+
+//ETX
 };
 
 #endif

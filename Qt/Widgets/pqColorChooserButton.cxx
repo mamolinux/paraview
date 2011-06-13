@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqColorChooserButton.cxx,v $
+   Module:    pqColorChooserButton.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -38,9 +38,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QPainter>
 
 pqColorChooserButton::pqColorChooserButton(QWidget* p)
-  : QPushButton(p)
+  : QToolButton(p)
 {
-  this->connect(this, SIGNAL(pressed()), SLOT(chooseColor()));
+  this->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  this->connect(this, SIGNAL(clicked()), SLOT(chooseColor()));
 }
 
 QColor pqColorChooserButton::chosenColor() const
@@ -50,21 +51,28 @@ QColor pqColorChooserButton::chosenColor() const
 
 void pqColorChooserButton::setChosenColor(const QColor& color)
 {
-  if(color.isValid() && color != this->Color)
+  if(color.isValid())
     {
-    this->Color = color;
-    int sz = qRound(this->height() * 0.5);
-    
-    QPixmap pix(sz, sz);
-    pix.fill(QColor(0,0,0,0));
-    QPainter painter(&pix);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setBrush(QBrush(color));
-    painter.drawEllipse(1,1,sz-2,sz-2);
-    painter.end();
+    if(color != this->Color)
+      {
+      this->Color = color;
+      int sz = qRound(this->height() * 0.5);
+      
+      QPixmap pix(sz, sz);
+      pix.fill(QColor(0,0,0,0));
+      QPainter painter(&pix);
+      painter.setRenderHint(QPainter::Antialiasing, true);
+      painter.setBrush(QBrush(color));
+      painter.drawEllipse(1,1,sz-2,sz-2);
+      painter.end();
 
-    this->setIcon(QIcon(pix));
-    emit this->chosenColorChanged(this->Color);
+      this->setIcon(QIcon(pix));
+      
+      emit this->beginUndo(this->UndoLabel);
+      emit this->chosenColorChanged(this->Color);
+      emit this->endUndo();
+      }
+    emit this->validColorChosen(this->Color);
     }
 }
 

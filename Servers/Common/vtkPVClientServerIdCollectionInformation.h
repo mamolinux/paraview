@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVClientServerIdCollectionInformation.h,v $
+  Module:    vtkPVClientServerIdCollectionInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -34,7 +34,7 @@ class VTK_EXPORT vtkPVClientServerIdCollectionInformation
 {
 public:
   static vtkPVClientServerIdCollectionInformation* New();
-  vtkTypeRevisionMacro(vtkPVClientServerIdCollectionInformation, vtkPVInformation);
+  vtkTypeMacro(vtkPVClientServerIdCollectionInformation, vtkPVInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

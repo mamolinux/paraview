@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMProxyListDomain.h,v $
+  Module:    vtkSMProxyListDomain.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -35,7 +35,7 @@ class VTK_EXPORT vtkSMProxyListDomain : public vtkSMDomain
 {
 public:
   static vtkSMProxyListDomain* New();
-  vtkTypeRevisionMacro(vtkSMProxyListDomain, vtkSMDomain);
+  vtkTypeMacro(vtkSMProxyListDomain, vtkSMDomain);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -108,7 +108,7 @@ protected:
 
   // Load the state of the domain from the XML.
   virtual int LoadState(vtkPVXMLElement* domainElement, 
-    vtkSMStateLoaderBase* loader); 
+    vtkSMProxyLocator* loader); 
 
 private:
   vtkSMProxyListDomain(const vtkSMProxyListDomain&); // Not implemented.

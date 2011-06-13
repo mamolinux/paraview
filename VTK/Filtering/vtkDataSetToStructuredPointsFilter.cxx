@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataSetToStructuredPointsFilter.cxx,v $
+  Module:    vtkDataSetToStructuredPointsFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkInformation.h"
 #include "vtkStructuredPoints.h"
 
-vtkCxxRevisionMacro(vtkDataSetToStructuredPointsFilter, "$Revision: 1.32 $");
 
 //----------------------------------------------------------------------------
 vtkDataSetToStructuredPointsFilter::vtkDataSetToStructuredPointsFilter()
@@ -47,7 +46,7 @@ vtkDataSet *vtkDataSetToStructuredPointsFilter::GetInput()
     return NULL;
     }
   
-  return (vtkDataSet *)(this->Inputs[0]);
+  return static_cast<vtkDataSet *>(this->Inputs[0]);
 }
 
 //----------------------------------------------------------------------------
@@ -55,7 +54,7 @@ vtkDataSet *vtkDataSetToStructuredPointsFilter::GetInput()
 void vtkDataSetToStructuredPointsFilter::ComputeInputUpdateExtents(
                                                          vtkDataObject *data)
 {
-  vtkStructuredPoints *output = (vtkStructuredPoints*)data;
+  vtkStructuredPoints *output = static_cast<vtkStructuredPoints*>(data);
   vtkDataSet *input = this->GetInput();
   int *ext;
   

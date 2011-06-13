@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTreeLayoutStrategy.cxx,v $
+  Module:    vtkTreeLayoutStrategy.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,26 +12,30 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkTreeLayoutStrategy.h"
 
 #include "vtkAbstractArray.h"
+#include "vtkAdjacentVertexIterator.h"
 #ifdef VTK_USE_BOOST
 #include "vtkBoostBreadthFirstSearchTree.h"
 #endif
 #include "vtkDataArray.h"
+#include "vtkDoubleArray.h"
 #include "vtkIdTypeArray.h"
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
+#include "vtkPoints.h"
+#include "vtkSmartPointer.h"
 #include "vtkTree.h"
 #include "vtkTreeDFSIterator.h"
 
-vtkCxxRevisionMacro(vtkTreeLayoutStrategy, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkTreeLayoutStrategy);
 
 vtkTreeLayoutStrategy::vtkTreeLayoutStrategy()
@@ -51,6 +55,12 @@ vtkTreeLayoutStrategy::~vtkTreeLayoutStrategy()
 // Tree layout method
 void vtkTreeLayoutStrategy::Layout()
 {
+  // Do I have a graph to lay out?  Does it have any vertices?
+  if (this->Graph == NULL || this->Graph->GetNumberOfVertices() <= 0)
+  {
+    return;
+  }
+    
   vtkTree* tree = vtkTree::SafeDownCast(this->Graph);
   if (tree == NULL)
     {
@@ -63,14 +73,31 @@ void vtkTreeLayoutStrategy::Layout()
     tree = vtkTree::New();
     tree->ShallowCopy(bfs->GetOutput());
     bfs->Delete();
+    if (tree->GetNumberOfVertices() != this->Graph->GetNumberOfVertices())
+      {
+      vtkErrorMacro("Tree layout only works on connected graphs");
+      tree->Delete();
+      return;
+      }
 #else
     vtkErrorMacro("Layout only works on vtkTree unless VTK_USE_BOOST is on.");
+    return;
 #endif
     }
-  
-  vtkPoints* newPoints = vtkPoints::New();
+
+  vtkPoints *newPoints = vtkPoints::New();
   newPoints->SetNumberOfPoints(tree->GetNumberOfVertices());
 
+  vtkDoubleArray *anglesArray = vtkDoubleArray::New();
+  if( this->Radial )
+  {
+    anglesArray->SetName( "subtended_angles" );
+    anglesArray->SetNumberOfComponents(2);
+    anglesArray->SetNumberOfTuples(tree->GetNumberOfVertices());
+    vtkDataSetAttributes *data = tree->GetVertexData();
+    data->AddArray(anglesArray);
+  }
+  
   // Check if the distance array is defined.
   vtkDataArray* distanceArr = NULL;
   if (this->DistanceArrayName != NULL)
@@ -99,6 +126,7 @@ void vtkTreeLayoutStrategy::Layout()
   // and get the maximum depth
   vtkIdType leafCount = 0;
   vtkIdType maxLevel = 0;
+  vtkIdType lastLeafLevel = 0;
   vtkTreeDFSIterator* iter = vtkTreeDFSIterator::New();
   iter->SetTree(tree);
   while (iter->HasNext())
@@ -107,35 +135,66 @@ void vtkTreeLayoutStrategy::Layout()
     if (tree->IsLeaf(vertex))
       {
       leafCount++;
+      lastLeafLevel = tree->GetLevel(vertex);
       }
     if (tree->GetLevel(vertex) > maxLevel)
       {
       maxLevel = tree->GetLevel(vertex);
       }
     }
-  // Don't count the root in the list of internal nodes.
-  vtkIdType internalCount = tree->GetNumberOfVertices() - leafCount - 1;
-  double leafSpacing = this->LeafSpacing / static_cast<double>(leafCount);
-  double internalSpacing = (1.0 - this->LeafSpacing) / static_cast<double>(internalCount);
-
-  double angleRad = this->Angle * vtkMath::Pi() / 180.0;
-  double spacing;
-  if (this->LogSpacingValue == 1.0)
+  
+  // Divide the "extra spacing" between tree branches among all internal nodes.
+  // When the angle is 360, we want to divide by 
+  // internalCount - 1 (taking out just the root),
+  // so that there is extra space where the tree meets itself.
+  // When the angle is lower (here we say 270 or lower), 
+  // we should to divide by internalCount - lastLeafLevel,
+  // so that the tree ends exactly at the sweep angle end points.
+  // To do this, we interpolate between these values.
+  vtkIdType internalCount = tree->GetNumberOfVertices() - leafCount;
+  double alpha = (this->Angle - 270) / 90;
+  if (alpha < 0.0)
     {
-    if (this->Radial)
-      {
-      spacing = 1.0 / maxLevel;
-      }
-    else
-      {
-      spacing = 0.5 / tan(angleRad / 2);
-      }
+    alpha = 0.0;
     }
-  else
+  double internalCountInterp = alpha*(internalCount - 1) + (1.0 - alpha)*(internalCount - lastLeafLevel);
+  double internalSpacing = 0.0;
+  if (internalCountInterp != 0.0)
     {
-    spacing = this->LogSpacingValue;
+    internalSpacing = (1.0 - this->LeafSpacing) / internalCountInterp;    
+    }
+  
+  // Divide the spacing between tree leaves among all leaf nodes.
+  // This is similar to the interpolation for internal spacing.
+  // When the angle is close to 360, we want space between the first and last leaf nodes.
+  // When the angle is lower (less than 270), we fill the full sweep angle so divide
+  // by leafCount - 1 to take out this extra space.
+  double leafCountInterp = alpha*leafCount + (1.0 - alpha)*(leafCount - 1);
+  double leafSpacing = this->LeafSpacing / leafCountInterp;
+  
+  double spacing = this->LogSpacingValue;
+  
+  // The distance between level L-1 and L is s^L.
+  // Thus, if s < 1 then the distance between levels gets smaller in higher levels,
+  //       if s = 1 the distance remains the same, and
+  //       if s > 1 the distance get larger.
+  // The height (distance from the root) of level L, then, is
+  // s + s^2 + s^3 + ... + s^L, where s is the log spacing value.
+  // The max height (used for normalization) is
+  // s + s^2 + s^3 + ... + s^maxLevel.
+  // The quick formula for computing this is
+  // sum_{i=1}^{n} s^i = (s^(n+1) - 1)/(s - 1) - 1        if s != 1
+  //                   = n                                if s == 1
+  double maxHeight = maxLevel;
+  double eps = 1e-8;
+  double diff = spacing - 1.0 > 0 ? spacing - 1.0 : 1.0 - spacing;
+  if (diff > eps)
+    {
+    maxHeight = (pow(spacing, maxLevel+1.0) - 1.0)/(spacing - 1.0) - 1.0;
     }
 
+  vtkSmartPointer<vtkAdjacentVertexIterator> it =
+    vtkSmartPointer<vtkAdjacentVertexIterator>::New();
   double curPlace = 0;
   iter->SetMode(vtkTreeDFSIterator::FINISH);
   while (iter->HasNext())
@@ -149,13 +208,13 @@ void vtkTreeLayoutStrategy::Layout()
       }
     else
       {
-      if (this->LogSpacingValue == 1.0)
+      if (diff <= eps)
         {
-        height = spacing * tree->GetLevel(vertex) / static_cast<double>(maxLevel);
+        height = tree->GetLevel(vertex)/maxHeight;
         }
       else
         {
-        height = (1 - pow(spacing, tree->GetLevel(vertex) + 1.0)) / (1 - spacing) - 1.0;
+        height = ((pow(spacing, tree->GetLevel(vertex)+1.0) - 1.0)/(spacing - 1.0) - 1.0)/maxHeight;
         }
       }
 
@@ -165,35 +224,54 @@ void vtkTreeLayoutStrategy::Layout()
       double ang;
       if (tree->IsLeaf(vertex))
         {
-        ang = 2.0 * vtkMath::Pi() * curPlace;
-        ang *= this->Angle / 360.0;
-        ang -= vtkMath::Pi() / 2.0 + vtkMath::Pi()*this->Angle / 180.0;
+        
+        // 1) Compute the postion in the arc
+        // 2) Spin around so that the tree leaves are at 
+        //    the bottom and centered
+        // 3) Convert to radians
+        double angleInDegrees = curPlace * this->Angle;
+        
+        angleInDegrees -= (90+this->Angle/2); 
+        
+        // Convert to radians
+        ang = angleInDegrees * vtkMath::Pi() / 180.0;
+
         curPlace += leafSpacing;
+
+          //add the subtended angles to an array for possible use later...
+        double subtended_angle[2];
+        double total_arc = (curPlace*this->Angle) - (90.+this->Angle/2.) - angleInDegrees;
+        double angle1 = angleInDegrees - (total_arc/2.) + 360.;
+        double angle2 = angleInDegrees + (total_arc/2.) + 360.;
+        subtended_angle[0] = angle1;
+        subtended_angle[1] = angle2;
+        anglesArray->SetTuple( vertex, subtended_angle );
         }
       else
         {
         curPlace += internalSpacing;
-        vtkIdType nchildren;
-        const vtkIdType* children;
-        tree->GetChildren(vertex, nchildren, children);
+        tree->GetChildren(vertex, it);
         double minAng = 2*vtkMath::Pi();
         double maxAng = 0.0;
         double angSinSum = 0.0;
         double angCosSum = 0.0;
-        for (vtkIdType c = 0; c < nchildren; c++)
+        bool first = true;
+        while (it->HasNext())
           {
+          vtkIdType child = it->Next();
           double pt[3];
-          newPoints->GetPoint(children[c], pt);
+          newPoints->GetPoint(child, pt);
           double leafAngle = atan2(pt[1], pt[0]);
           if (leafAngle < 0)
             {
             leafAngle += 2*vtkMath::Pi();
             }
-          if (leafAngle < minAng)
+          if (first)
             {
             minAng = leafAngle;
+            first = false;
             }
-          if (leafAngle > maxAng)
+          if (!it->HasNext())
             {
             maxAng = leafAngle;
             }
@@ -210,6 +288,15 @@ void vtkTreeLayoutStrategy::Layout()
           {
           ang += vtkMath::Pi();
           }
+
+          //add the subtended angles to an array for possible use later...
+        double subtended_angle[2];
+        double angle1 = vtkMath::DegreesFromRadians( minAng );
+        double angle2 = vtkMath::DegreesFromRadians( maxAng );
+
+        subtended_angle[0] = angle1;
+        subtended_angle[1] = angle2;
+        anglesArray->SetTuple( vertex, subtended_angle );        
         }
       x = height * cos(ang);
       y = height * sin(ang);
@@ -226,15 +313,14 @@ void vtkTreeLayoutStrategy::Layout()
       else
         {
         curPlace += internalSpacing;
-        vtkIdType nchildren;
-        const vtkIdType* children;
-        tree->GetChildren(vertex, nchildren, children);
+        tree->GetChildren(vertex, it);
         double minX = VTK_DOUBLE_MAX;
         double maxX = VTK_DOUBLE_MIN;
-        for (vtkIdType c = 0; c < nchildren; c++)
+        while (it->HasNext())
           {
+          vtkIdType child = it->Next();
           double pt[3];
-          newPoints->GetPoint(children[c], pt);
+          newPoints->GetPoint(child, pt);
           if (pt[0] < minX)
             {
             minX = pt[0];
@@ -280,6 +366,7 @@ void vtkTreeLayoutStrategy::Layout()
   // Clean up.
   iter->Delete();
   newPoints->Delete();
+  anglesArray->Delete();
 } 
 
 void vtkTreeLayoutStrategy::PrintSelf(ostream& os, vtkIndent indent)
@@ -301,7 +388,6 @@ void vtkTreeLayoutStrategy::PrintSelf(ostream& os, vtkIndent indent)
 #include <boost/graph/visitors.hpp>
 #include <boost/graph/depth_first_search.hpp>
 #include <boost/property_map.hpp>
-#include <boost/vector_property_map.hpp>
 #include <boost/pending/queue.hpp>
 
 using namespace boost;

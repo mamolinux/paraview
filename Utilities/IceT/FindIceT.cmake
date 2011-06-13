@@ -6,7 +6,7 @@
 ## modification, are permitted provided that this Notice and any statement
 ## of authorship are reproduced on all copies.
 #
-# $Id: FindIceT.cmake,v 1.2 2007/02/22 18:25:27 kmorel Exp $
+# Id
 #
 # Find an IceT installation or build tree.
 #

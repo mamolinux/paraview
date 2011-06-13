@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStandardPolyDataPainter.cxx,v $
+  Module:    vtkStandardPolyDataPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,21 +28,43 @@
 #include "vtkCellData.h"
 #include "vtkConfigure.h"
 #include "vtkDataArray.h"
+#include "vtkGenericVertexAttributeMapping.h"
 #include "vtkInformation.h"
 #include "vtkObjectFactory.h"
 #include "vtkPainterDeviceAdapter.h"
 #include "vtkPointData.h"
 #include "vtkPolyData.h"
 #include "vtkPolygon.h"
-#include "vtkPrimitivePainter.h"
 #include "vtkProperty.h"
+#include "vtkOpenGLProperty.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
+#include "vtkShaderDeviceAdapter.h"
+#include "vtkGLSLShaderDeviceAdapter2.h"
+#include "vtkShaderProgram.h"
+#include "vtkSmartPointer.h"
 #include "vtkTimerLog.h"
 #include "vtkTriangle.h"
 
+#include <vtkstd/vector>
+
+class vtkStandardPolyDataPainter::vtkInternal
+{
+public:
+  struct vtkInfo
+    {
+    unsigned int MappingsIndex;
+    vtkDataArray* Array;
+    };
+  typedef vtkstd::vector<vtkInfo> InfoVector;
+  typedef vtkstd::vector<vtkDataArray *> DataArrayVector;
+  InfoVector CellAttributesCache;
+  InfoVector PointAttributesCache;
+  DataArrayVector MultiTextureCoords;
+  vtkSmartPointer<vtkGenericVertexAttributeMapping> Mappings;
+};
+
 //-----------------------------------------------------------------------------
-vtkCxxRevisionMacro(vtkStandardPolyDataPainter, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkStandardPolyDataPainter);
 //-----------------------------------------------------------------------------
 static inline int vtkStandardPolyDataPainterGetTotalCells(vtkPolyData* pd,
@@ -62,11 +84,13 @@ static inline int vtkStandardPolyDataPainterGetTotalCells(vtkPolyData* pd,
 //-----------------------------------------------------------------------------
 vtkStandardPolyDataPainter::vtkStandardPolyDataPainter()
 {
+  this->Internal = new vtkInternal;
 }
 
 //-----------------------------------------------------------------------------
 vtkStandardPolyDataPainter::~vtkStandardPolyDataPainter()
 {
+  delete this->Internal;
 }
 
 //-----------------------------------------------------------------------------
@@ -75,9 +99,93 @@ void vtkStandardPolyDataPainter::PrintSelf(ostream &os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
 }
 
+void vtkStandardPolyDataPainter::AddMultiTextureCoordsArray(vtkDataArray * array)
+{
+  this->Internal->MultiTextureCoords.push_back(array);
+}
+
 //-----------------------------------------------------------------------------
-void vtkStandardPolyDataPainter::RenderInternal(vtkRenderer* renderer, vtkActor* actor, 
-  unsigned long typeflags)
+void vtkStandardPolyDataPainter::ProcessInformation(vtkInformation* info)
+{
+  this->Internal->Mappings = 0;
+
+  if( info->Has(DATA_ARRAY_TO_VERTEX_ATTRIBUTE()) )
+    {
+    vtkGenericVertexAttributeMapping* collection = 
+      vtkGenericVertexAttributeMapping::SafeDownCast(
+      info->Get(DATA_ARRAY_TO_VERTEX_ATTRIBUTE()));
+    this->Internal->Mappings = collection;
+    }
+}
+
+//-----------------------------------------------------------------------------
+void vtkStandardPolyDataPainter::UpdateGenericAttributesCache(
+  vtkShaderDeviceAdapter* shaderDevice,
+  vtkGLSLShaderDeviceAdapter2* shaderDevice2)
+{
+  if (this->Internal->Mappings)
+    {
+    vtkPolyData* pd = this->GetInputAsPolyData();
+    unsigned int max = this->Internal->Mappings->GetNumberOfMappings();
+    for (unsigned int cc=0; cc < max; cc++)
+      {
+      int field = this->Internal->Mappings->GetFieldAssociation(cc);
+      const char *dataArrayName = this->Internal->Mappings->GetArrayName(cc);
+      const char *vertexAttributeName = 
+        this->Internal->Mappings->GetAttributeName(cc);
+
+      if (dataArrayName == NULL)
+        {
+        continue;
+        }
+
+      if (vertexAttributeName == NULL)
+        {
+        continue;
+        }
+
+      vtkDataArray *inArray = NULL;
+      vtkInternal::InfoVector* dest=0;
+  
+      if (field == vtkDataObject::FIELD_ASSOCIATION_POINTS)
+        {
+        inArray = pd->GetPointData()->GetArray(dataArrayName);
+        dest = &this->Internal->PointAttributesCache;
+        }
+      else if (field == vtkDataObject::FIELD_ASSOCIATION_CELLS)
+        {
+        inArray = pd->GetCellData()->GetArray(dataArrayName);
+        dest = &this->Internal->CellAttributesCache;
+        }
+
+      if (inArray && dest)
+        {
+        vtkInternal::vtkInfo info;
+        info.MappingsIndex = cc;
+        info.Array = inArray;
+        dest->push_back(info);
+
+        // This caches the attribute index.
+        // This is essential since we don't want to call GetAttributeLocation in
+        // glBegin()/glEnd().
+        if(shaderDevice)
+          {
+          shaderDevice->SendAttribute(vertexAttributeName, 0, 0, 0, 0);
+          }
+        if(shaderDevice2)
+          {
+          shaderDevice2->SendAttribute(vertexAttributeName, 0, 0, 0, 0);
+          }
+        }
+      }
+    }
+}
+
+//-----------------------------------------------------------------------------
+void vtkStandardPolyDataPainter::RenderInternal(vtkRenderer* renderer,
+                                                vtkActor* actor, 
+                                                unsigned long typeflags,
+                                                bool forceCompileOnly)
 {
   if (typeflags == 0)
     {
@@ -90,46 +198,87 @@ void vtkStandardPolyDataPainter::RenderInternal(vtkRenderer* renderer, vtkActor*
     vtkErrorMacro("Painter Device Adapter missing!");
     return;
     }
-  this->TotalCells = vtkStandardPolyDataPainterGetTotalCells(this->PolyData,
-    typeflags);
+  vtkPolyData* pd = this->GetInputAsPolyData();
+  this->TotalCells = vtkStandardPolyDataPainterGetTotalCells(pd, typeflags);
   this->Timer->StartTimer();
+  vtkProperty* property = actor->GetProperty();
   vtkIdType startCell = 0;
-  int interpolation = actor->GetProperty()->GetInterpolation();
+  int interpolation = property->GetInterpolation();
+  vtkShaderDeviceAdapter* shaderDevice=0;
+  vtkGLSLShaderDeviceAdapter2* shaderDevice2=0;
+  this->Internal->PointAttributesCache.clear();
+  this->Internal->CellAttributesCache.clear();
+  if(property->GetShading())
+    {
+    if(property->GetShaderProgram())
+      {
+      // Preprocess the generic vertex attributes that we need to pass to the
+      // shader.
+      shaderDevice = property->GetShaderProgram()->GetShaderDeviceAdapter();
+      if (shaderDevice)
+        {
+        shaderDevice->PrepareForRender();
+        }
+      }
+    else
+      {
+      vtkOpenGLProperty *oglProperty=vtkOpenGLProperty::SafeDownCast(property);
+      if(oglProperty!=0)
+        {
+        if(oglProperty->GetCurrentShaderProgram2()!=0)
+          {
+          // Preprocess the generic vertex attributes that we need to pass to the
+          // shader.
+          shaderDevice2 = oglProperty->GetShaderDeviceAdapter2();
+          if(shaderDevice2!=0)
+            {
+            shaderDevice2->PrepareForRender();
+            }
+          }
+        }
+      }
+    }
+  this->UpdateGenericAttributesCache(shaderDevice,shaderDevice2);
+
+
   if (typeflags & vtkPainter::VERTS)
     {
-    this->DrawCells(VTK_POLY_VERTEX, this->PolyData->GetVerts(), startCell,
-      renderer, 0, interpolation);
+    this->DrawCells(VTK_POLY_VERTEX, pd->GetVerts(), startCell,
+                    shaderDevice, shaderDevice2, renderer, 0, interpolation);
     }
 
-  startCell += this->PolyData->GetNumberOfVerts();
+  startCell += pd->GetNumberOfVerts();
   if (typeflags & vtkPainter::LINES)
     {
-    this->DrawCells(VTK_POLY_LINE, this->PolyData->GetLines(), startCell,
-      renderer, 0, interpolation);
+    this->DrawCells(VTK_POLY_LINE, pd->GetLines(), startCell,
+                    shaderDevice, shaderDevice2, renderer, 0, interpolation);
     }
   
-  startCell += this->PolyData->GetNumberOfLines();
+  startCell += pd->GetNumberOfLines();
   if (typeflags & vtkPainter::POLYS)
     {
 #if defined(__APPLE__) && (defined(VTK_USE_CARBON) || defined(VTK_USE_COCOA))
-    if (actor->GetProperty()->GetRepresentation() == VTK_WIREFRAME)
+    if (property->GetRepresentation() == VTK_WIREFRAME)
       {
-      this->DrawCells(VTK_TETRA, this->PolyData->GetPolys(), startCell,
-        renderer, this->BuildNormals, interpolation);
+      this->DrawCells(VTK_TETRA, pd->GetPolys(), startCell,
+                      shaderDevice, shaderDevice2, renderer,
+                      this->BuildNormals, interpolation);
       }
     else
 #endif
       {
-      this->DrawCells(VTK_POLYGON, this->PolyData->GetPolys(), startCell,
-        renderer, this->BuildNormals, interpolation);
+      this->DrawCells(VTK_POLYGON, pd->GetPolys(), startCell,
+                      shaderDevice, shaderDevice2, renderer,
+                      this->BuildNormals, interpolation);
       }
     }
  
-  startCell += this->PolyData->GetNumberOfPolys();
+  startCell += pd->GetNumberOfPolys();
   if (typeflags & vtkPainter::STRIPS)
     {
-    this->DrawCells(VTK_TRIANGLE_STRIP, this->PolyData->GetStrips(), startCell,
-      renderer, this->BuildNormals, interpolation);
+    this->DrawCells(VTK_TRIANGLE_STRIP, pd->GetStrips(), startCell,
+      shaderDevice, shaderDevice2, renderer, this->BuildNormals,
+                    interpolation);
     }
 
   this->Timer->StopTimer();
@@ -138,31 +287,37 @@ void vtkStandardPolyDataPainter::RenderInternal(vtkRenderer* renderer, vtkActor*
   // let the superclass pass on the request to delegate painter.
   // Ofcouse, more than likely, this call will never have a delegate,
   // but anyways.
-  this->Superclass::RenderInternal(renderer, actor, typeflags);
+  this->Superclass::RenderInternal(renderer, actor, typeflags,forceCompileOnly);
+
+
+  this->Internal->PointAttributesCache.clear();
+  this->Internal->CellAttributesCache.clear();
 }
 
 //-----------------------------------------------------------------------------
-void vtkStandardPolyDataPainter::DrawCells(int mode, vtkCellArray *connectivity,
-                                   vtkIdType startCellId, vtkRenderer *renderer,
-                                   int buildnormals, int interpolation)
+void vtkStandardPolyDataPainter::DrawCells(
+  int mode,
+  vtkCellArray *connectivity,
+  vtkIdType startCellId,
+  vtkShaderDeviceAdapter *shaderDevice,
+  vtkGLSLShaderDeviceAdapter2 *shaderDevice2,
+  vtkRenderer *renderer,
+  int buildnormals,
+  int interpolation)
 {
-  if (!this->PolyData)
-    {
-    vtkWarningMacro("No polydata to render!");
-    return;
-    }
+  vtkPolyData* pd = this->GetInputAsPolyData();
 
   vtkPainterDeviceAdapter* device = renderer->GetRenderWindow()->
     GetPainterDeviceAdapter();
 
-  vtkCellData* cellData = this->PolyData->GetCellData();
-  vtkPointData* pointData = this->PolyData->GetPointData();
+  vtkCellData* cellData = pd->GetCellData();
+  vtkPointData* pointData = pd->GetPointData();
   vtkUnsignedCharArray* fieldColors = vtkUnsignedCharArray::SafeDownCast(
-    this->PolyData->GetFieldData()->GetArray("Color"));
+    pd->GetFieldData()->GetArray("Color"));
  
   int disable_scalar_color = 0;
-  if (this->Information->Has(vtkPrimitivePainter::DISABLE_SCALAR_COLOR()) &&
-    this->Information->Get(vtkPrimitivePainter::DISABLE_SCALAR_COLOR())==1)
+  if (this->Information->Has(DISABLE_SCALAR_COLOR()) &&
+    this->Information->Get(DISABLE_SCALAR_COLOR())==1)
     {
     disable_scalar_color = 1;
     }
@@ -171,7 +326,7 @@ void vtkStandardPolyDataPainter::DrawCells(int mode, vtkCellArray *connectivity,
     fieldColors = 0;
     }
 
-  vtkPoints* p = this->PolyData->GetPoints();
+  vtkPoints* p = pd->GetPoints();
   vtkIdType npts, *pts;
   vtkIdType cellId = startCellId;
   vtkIdType fielddata_cellId = startCellId;
@@ -193,6 +348,29 @@ void vtkStandardPolyDataPainter::DrawCells(int mode, vtkCellArray *connectivity,
 
   // skip scalars if disable_scalar_color is true.
   int start_attribute = (disable_scalar_color? 1 : 0);
+
+  // get attribute mask
+  int cell_attribute_mask = 0;
+  for(int attribii = start_attribute; attribii < vtkCellData::NUM_ATTRIBUTES;
+      attribii++)
+    {
+      if(device->IsAttributesSupported(attribii))
+        {
+          cell_attribute_mask = cell_attribute_mask | (1 << attribii);
+        }
+    }
+
+  int point_attribute_mask = 0;
+  for(int attribii = start_attribute; attribii < vtkPointData::NUM_ATTRIBUTES;
+      attribii++)
+    {
+      if(device->IsAttributesSupported(attribii))
+        {
+          point_attribute_mask = point_attribute_mask | (1 << attribii);
+        }
+    }
+
+
   // Note that cell attributes are overridden by point attributes.
   for (connectivity->InitTraversal(); connectivity->GetNextCell(npts, pts); count++)
     {
@@ -200,9 +378,11 @@ void vtkStandardPolyDataPainter::DrawCells(int mode, vtkCellArray *connectivity,
 
     device->BeginPrimitive(mode);
 
-    for (attribii = start_attribute; attribii < vtkCellData::NUM_ATTRIBUTES; attribii++)
+    // SEND CELL ATTRIBUTES
+    for (attribii = start_attribute; attribii < vtkCellData::NUM_ATTRIBUTES; 
+         attribii++)
       {
-      if (!device->IsAttributesSupported(attribii))
+        if (!((cell_attribute_mask >> attribii) & 1))
         {
         // skip non-renderable attributes.
         continue;
@@ -240,6 +420,42 @@ void vtkStandardPolyDataPainter::DrawCells(int mode, vtkCellArray *connectivity,
       fielddata_cellId++;
       }
 
+    // Send generic attributes associated with the cell. Shaders style 1.
+    vtkInternal::InfoVector::iterator gaIter = this->Internal->CellAttributesCache.begin();
+    for (; shaderDevice && gaIter != this->Internal->CellAttributesCache.end(); ++gaIter)
+      {
+      vtkDataArray* a = gaIter->Array; 
+      unsigned int mappingsIndex = gaIter->MappingsIndex;
+      int numc = a->GetNumberOfComponents();
+      int siComp = this->Internal->Mappings->GetComponent(mappingsIndex);
+      // if siComp==-1, then all components of the array are sent,
+      // otherwise only the choosen component is sent.
+      shaderDevice->SendAttribute(
+        this->Internal->Mappings->GetAttributeName(mappingsIndex),
+        (siComp>=0)? 1: numc,
+        a->GetDataType(),
+        (siComp>=0) ? a->GetVoidPointer(numc*cellId+siComp) :
+        a->GetVoidPointer(numc*cellId));
+      }
+    
+    // Send generic attributes associated with the cell. Shaders style 2.
+    gaIter = this->Internal->CellAttributesCache.begin();
+    for (; shaderDevice2 && gaIter != this->Internal->CellAttributesCache.end(); ++gaIter)
+      {
+      vtkDataArray* a = gaIter->Array; 
+      unsigned int mappingsIndex = gaIter->MappingsIndex;
+      int numc = a->GetNumberOfComponents();
+      int siComp = this->Internal->Mappings->GetComponent(mappingsIndex);
+      // if siComp==-1, then all components of the array are sent,
+      // otherwise only the choosen component is sent.
+      shaderDevice2->SendAttribute(
+        this->Internal->Mappings->GetAttributeName(mappingsIndex),
+        (siComp>=0)? 1: numc,
+        a->GetDataType(),
+        (siComp>=0) ? a->GetVoidPointer(numc*cellId+siComp) :
+        a->GetVoidPointer(numc*cellId));
+      }
+    
     for (vtkIdType cellpointi = 0; cellpointi < npts; cellpointi++)
       {
       vtkIdType pointId = pts[cellpointi];
@@ -253,10 +469,12 @@ void vtkStandardPolyDataPainter::DrawCells(int mode, vtkCellArray *connectivity,
         fielddata_cellId++; 
         }
       
+      // SEND POINT ATTRIBUTES.
       // Send point centered attributes.
-      for (attribii = start_attribute; attribii < vtkPointData::NUM_ATTRIBUTES; attribii++)
+      for (attribii = start_attribute; attribii < vtkPointData::NUM_ATTRIBUTES; 
+           attribii++)
         {
-        if (!device->IsAttributesSupported(attribii))
+        if (!((point_attribute_mask >> attribii) & 1))
           {
           // skip non-renderable attributes.
           continue;
@@ -295,11 +513,77 @@ void vtkStandardPolyDataPainter::DrawCells(int mode, vtkCellArray *connectivity,
           VTK_DOUBLE, polyNorm);
         }
 
-      // Send the point position as the last attribute.
-      // TODO: how to mark that point position is being sent? since,
-      // vtkDataSetAttributes doesn't define point positions and hence has
-      // no enum for that. For now, vtkPointData::NUM_ATTRIBUTES marks
-      // point positions.
+      // Send generic attributes associated with the point. Shader style 1.
+      gaIter = this->Internal->PointAttributesCache.begin();
+      for (; shaderDevice && gaIter != 
+        this->Internal->PointAttributesCache.end(); ++gaIter)
+        {
+        vtkDataArray* a = gaIter->Array; 
+        unsigned int mappingsIndex = gaIter->MappingsIndex;
+        int numc = a->GetNumberOfComponents();
+        int siComp = this->Internal->Mappings->GetComponent(mappingsIndex);
+        // if siComp==-1, then all components of the array are sent,
+        // otherwise only the choosen component is sent.
+        shaderDevice->SendAttribute(
+          this->Internal->Mappings->GetAttributeName(mappingsIndex),
+          (siComp>=0)? 1: numc,
+          a->GetDataType(),
+          (siComp>=0) ? a->GetVoidPointer(numc*pointId+siComp) :
+          a->GetVoidPointer(numc*pointId));
+        }
+
+      
+      // Send generic attributes associated with the point. Shader style 2.
+      gaIter = this->Internal->PointAttributesCache.begin();
+      for (; shaderDevice2 && gaIter != 
+        this->Internal->PointAttributesCache.end(); ++gaIter)
+        {
+        vtkDataArray* a = gaIter->Array; 
+        unsigned int mappingsIndex = gaIter->MappingsIndex;
+        int numc = a->GetNumberOfComponents();
+        int siComp = this->Internal->Mappings->GetComponent(mappingsIndex);
+        // if siComp==-1, then all components of the array are sent,
+        // otherwise only the choosen component is sent.
+        shaderDevice2->SendAttribute(
+          this->Internal->Mappings->GetAttributeName(mappingsIndex),
+          (siComp>=0)? 1: numc,
+          a->GetDataType(),
+          (siComp>=0) ? a->GetVoidPointer(numc*pointId+siComp) :
+          a->GetVoidPointer(numc*pointId));
+        }
+      
+      // Check for any multitexture attributes and send them.
+      gaIter = this->Internal->PointAttributesCache.begin();
+      for (; gaIter != this->Internal->PointAttributesCache.end(); ++gaIter)
+        {
+        vtkDataArray* a = gaIter->Array; 
+        unsigned int mappingsIndex = gaIter->MappingsIndex;
+        int numc = a->GetNumberOfComponents();
+        int siComp = this->Internal->Mappings->GetComponent(mappingsIndex);
+        int textureIndex = this->Internal->Mappings->GetTextureUnit(mappingsIndex);
+
+        if(textureIndex >= 0)
+          {
+          device->SendMultiTextureCoords(
+            (siComp>=0)? 1: numc,
+            a->GetDataType(), 
+            a->GetVoidPointer(0),
+            textureIndex,
+            numc*pointId
+            );
+          }
+        }
+
+      //vtkInformationVector *inArrayVec = 
+      //  this->Information->Get(vtkAlgorithm::INPUT_ARRAYS_TO_PROCESS());
+      //int numArrays = inArrayVec->GetNumberOfInformationObjects();
+
+      //for(int i = 0; i < numArrays; i++)
+      //  {
+      //  //this->
+      //  }
+
+
       device->SendAttribute(vtkPointData::NUM_ATTRIBUTES, 3, 
         pointtype, voidpoints, 3*pointId);
       }

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestBoostAdapter.cxx,v $
+  Module:    TestBoostAdapter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,25 +12,23 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
-#include "vtkGraph.h"
-#include "vtkGraphToBoostAdapter.h"
-#include "vtkIntArray.h"
-#include "vtkIdTypeArray.h"
-#include "vtkMath.h"
-#include "vtkTimerLog.h"
-#include "vtkTreeToBoostAdapter.h"
-
-#include "vtkSmartPointer.h"
-#define VTK_CREATE(type, name) \
-  vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include <vtksys/stl/vector>
 #include <vtksys/stl/map>
 #include <vtksys/stl/utility>
+
+// In Boost 1.34.1, boost/pending/relaxed_heap.hpp does not include <climits>
+// but uses CHAR_BIT. gcc>=4.3 has stricter and cleaner header files
+// and fails with this version of Boost.
+#include <boost/version.hpp>
+#if BOOST_VERSION < 103500
+#include <climits> // defines CHAR_BIT
+#endif
 
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/visitors.hpp>
@@ -38,9 +36,17 @@
 #include <boost/graph/strong_components.hpp>
 #include <boost/graph/dijkstra_shortest_paths.hpp>
 #include <boost/graph/transitive_closure.hpp>
-#include <boost/graph/sequential_vertex_coloring.hpp>
-#include <boost/property_map.hpp>
-#include <boost/vector_property_map.hpp>
+
+#include "vtkGraph.h"
+#include "vtkBoostGraphAdapter.h"
+#include "vtkIntArray.h"
+#include "vtkIdTypeArray.h"
+#include "vtkMath.h"
+#include "vtkTimerLog.h"
+
+#include "vtkSmartPointer.h"
+#define VTK_CREATE(type, name) \
+  vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
 using namespace boost;
 using namespace vtksys_stl;
@@ -221,6 +227,7 @@ void TestGraph(Graph g, vtkIdType numVertices, vtkIdType numEdges, int repeat, i
   
   TestTraversal(g, repeat, errors);
   
+#if 0
   timer->StartTimer();
   while (num_edges(g) > 0)
     {
@@ -237,6 +244,7 @@ void TestGraph(Graph g, vtkIdType numVertices, vtkIdType numEdges, int repeat, i
     }
   timer->StopTimer();
   cerr << "vertex deletion: " << timer->GetElapsedTime() / numVertices  << " sec." << endl;
+#endif
 }
 
 int TestBoostAdapter(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
@@ -259,29 +267,32 @@ int TestBoostAdapter(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
   cerr << "...done." << endl << endl;
 
   cerr << "Testing undirected graph adapter..." << endl;
-  vtkGraph* ug = vtkGraph::New();
-  ug->SetDirected(false);
-  vtkBoostUndirectedGraph ugBoost(ug);
-  TestGraph(ugBoost, numVertices, numEdges, repeat, errors);
+  vtkMutableUndirectedGraph* ug = vtkMutableUndirectedGraph::New();
+  TestGraph(ug, numVertices, numEdges, repeat, errors);
   ug->Delete();
   cerr << "...done." << endl << endl;
 
   cerr << "Testing directed graph adapter..." << endl;
-  vtkGraph* dg = vtkGraph::New();
-  dg->SetDirected(true);
-  vtkBoostDirectedGraph dgBoost(dg);
-  TestGraph(dgBoost, numVertices, numEdges, repeat, errors);
+  vtkMutableDirectedGraph* dg = vtkMutableDirectedGraph::New();
+  TestGraph(dg, numVertices, numEdges, repeat, errors);
   dg->Delete();
   cerr << "...done." << endl << endl;
   
   cerr << "Testing tree adapter..." << endl;
-  vtkTree* t = vtkTree::New();
-  t->AddRoot();
+  vtkMutableDirectedGraph *builder = vtkMutableDirectedGraph::New();
+  builder->AddVertex();
   for (vtkIdType i = 1; i < numVertices; i++)
     {
-    t->AddChild(static_cast<vtkIdType>(vtkMath::Random(0, i)));
+    builder->AddChild(static_cast<vtkIdType>(vtkMath::Random(0, i)));
+    }
+  vtkTree* t = vtkTree::New();
+  if (!t->CheckedShallowCopy(builder))
+    {
+    cerr << "Invalid tree structure!" << endl;
+    ++errors;
     }
   TestTraversal(t, repeat, errors);
+  builder->Delete();
   t->Delete();
   cerr << "...done." << endl << endl;
   

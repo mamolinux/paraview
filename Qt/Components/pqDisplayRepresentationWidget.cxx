@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqDisplayRepresentationWidget.cxx,v $
+   Module:    pqDisplayRepresentationWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -77,15 +77,6 @@ pqDisplayRepresentationWidget::pqDisplayRepresentationWidget(
   QObject::connect(&this->Internal->Links,
     SIGNAL(qtWidgetChanged()),
     this, SLOT(onQtWidgetChanged()));
-
-  pqUndoStack* ustack = pqApplicationCore::instance()->getUndoStack();
-  if (ustack)
-    {
-    QObject::connect(this, SIGNAL(beginUndo(const QString&)),
-      ustack, SLOT(beginUndoSet(const QString&)));
-    QObject::connect(this, SIGNAL(endUndo()),
-      ustack, SLOT(endUndoSet()));
-    }
 }
 
 //-----------------------------------------------------------------------------
@@ -123,17 +114,26 @@ void pqDisplayRepresentationWidget::updateLinks()
   vtkSMProxy* displayProxy = this->Internal->Display->getProxy();
   vtkSMProperty* repProperty =
       this->Internal->Display->getProxy()->GetProperty("Representation");
-  repProperty->UpdateDependentDomains();
-  QList<QVariant> items = pqSMAdaptor::getEnumerationPropertyDomain(repProperty);
-  foreach(QVariant item, items)
+  if (repProperty)
     {
-    this->Internal->comboBox->addItem(item.toString());
-    }
+    repProperty->UpdateDependentDomains();
+    QList<QVariant> items = 
+      pqSMAdaptor::getEnumerationPropertyDomain(repProperty);
+    foreach(QVariant item, items)
+      {
+      this->Internal->comboBox->addItem(item.toString());
+      }
 
-  this->Internal->Links.addPropertyLink(
-    this->Internal->Adaptor, "currentText",
-    SIGNAL(currentTextChanged(const QString&)),
-    displayProxy, repProperty);
+    this->Internal->Links.addPropertyLink(
+      this->Internal->Adaptor, "currentText",
+      SIGNAL(currentTextChanged(const QString&)),
+      displayProxy, repProperty);
+    this->Internal->comboBox->setEnabled(true);
+    }
+  else
+    {
+    this->Internal->comboBox->setEnabled(false);
+    }
 
   this->Internal->comboBox->blockSignals(false);
 
@@ -148,8 +148,7 @@ void pqDisplayRepresentationWidget::reloadGUI()
 //-----------------------------------------------------------------------------
 void pqDisplayRepresentationWidget::onQtWidgetChanged()
 {
-  emit this->beginUndo("Changed 'Representation'");
-
+  BEGIN_UNDO_SET("Changed 'Representation'");
   QString text = this->Internal->Adaptor->currentText();
 
   vtkSMProperty* repProperty =
@@ -168,7 +167,7 @@ void pqDisplayRepresentationWidget::onQtWidgetChanged()
     //this->Internal->Links.accept();
     this->Internal->Links.blockSignals(false);
     }
-  emit this->endUndo();
+  END_UNDO_SET();
 }
 
 //-----------------------------------------------------------------------------

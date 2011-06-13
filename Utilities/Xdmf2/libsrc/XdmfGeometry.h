@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfGeometry.h,v 1.6 2007/05/04 15:27:35 clarke Exp $  */
-/*  Date : $Date: 2007/05/04 15:27:35 $ */
-/*  Version : $Revision: 1.6 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -38,6 +38,8 @@ class XdmfDataItem;
 #define XDMF_GEOMETRY_X_Y           4
 #define XDMF_GEOMETRY_VXVYVZ        5
 #define XDMF_GEOMETRY_ORIGIN_DXDYDZ 6
+#define XDMF_GEOMETRY_VXVY          7
+#define XDMF_GEOMETRY_ORIGIN_DXDY   8
 
 
 //! Class to handle the XYZ positions of a Grid
@@ -97,6 +99,18 @@ XDMF_GEOMETRY_ORIGIN_DXDYDZ : Xorigin, Yorigin, Zorigin, Dx, Dy, Dz
 //! Get the Geometry type
   XdmfGetValueMacro( GeometryType, XdmfInt32 );
 
+//! Set the number of values to be written to Light Data before switching to Heavy Data
+  XdmfSetValueMacro(LightDataLimit, XdmfInt32)
+//! Gets the number of values to be written to Light Data before switching to Heavy Data
+  XdmfGetValueMacro(LightDataLimit, XdmfInt32)
+
+// PATCH September 09, Ian Curington, HR Wallingford Ltd.
+//! Get the Units
+    XdmfGetStringMacro(Units);
+//! Set the Units
+    XdmfSetStringMacro(Units);
+// end patch
+
   XdmfString GetGeometryTypeAsString( void );
   XdmfInt32 SetGeometryTypeFromString( XdmfConstString GeometryType );
 
@@ -109,6 +123,8 @@ XDMF_GEOMETRY_ORIGIN_DXDYDZ : Xorigin, Yorigin, Zorigin, Dx, Dy, Dz
 
   XdmfInt32 SetPoints( XdmfArray *Points );
   XdmfArray *GetPoints(XdmfInt32 Create=1);
+
+  XdmfInt32 Release();
 
 #ifndef SWIG
   XdmfInt32 SetOrigin( XdmfFloat64 *Origin );
@@ -129,9 +145,9 @@ XDMF_GEOMETRY_ORIGIN_DXDYDZ : Xorigin, Yorigin, Zorigin, Dx, Dy, Dz
   XdmfArray *GetVectorX( void ) { return( this->VectorX ); };
   XdmfArray *GetVectorY( void ) { return( this->VectorY ); };
   XdmfArray *GetVectorZ( void ) { return( this->VectorZ ); };
-  void SetVectorX( XdmfArray *Array ) { this->VectorX = Array; }; 
-  void SetVectorY( XdmfArray *Array ) { this->VectorY = Array; }; 
-  void SetVectorZ( XdmfArray *Array ) { this->VectorZ = Array; }; 
+  void SetVectorX( XdmfArray *Array, XdmfBoolean isMine = 0) { this->VectorX = Array; this->VectorXIsMine = isMine;};
+  void SetVectorY( XdmfArray *Array, XdmfBoolean isMine = 0 ) { this->VectorY = Array; this->VectorYIsMine = isMine;}; 
+  void SetVectorZ( XdmfArray *Array, XdmfBoolean isMine = 0 ) { this->VectorZ = Array; this->VectorZIsMine = isMine;}; 
 
   XdmfInt32 HasData( void ) {
     if ( this->Points || ( this->VectorX && this->VectorY && this->VectorZ )){
@@ -146,12 +162,17 @@ protected:
   XdmfInt32  GeometryType;
   XdmfInt32  PointsAreMine;
   XdmfInt64  NumberOfPoints;
+  XdmfInt32  LightDataLimit;
   XdmfArray  *Points;
   XdmfFloat64  Origin[3];
   XdmfFloat64  DxDyDz[3];
   XdmfArray  *VectorX;
   XdmfArray  *VectorY;
   XdmfArray  *VectorZ;
+  XdmfString Units;     // Ian Curington, HR Wallingford Ltd.
+  XdmfBoolean VectorXIsMine;
+  XdmfBoolean VectorYIsMine;
+  XdmfBoolean VectorZIsMine;
 };
 
 extern XDMF_EXPORT XdmfGeometry *GetXdmfGeometryHandle( void *Pointer );

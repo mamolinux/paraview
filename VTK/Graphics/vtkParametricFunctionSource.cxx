@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkParametricFunctionSource.cxx,v $
+  Module:    vtkParametricFunctionSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen 
   All rights reserved.
@@ -29,7 +29,6 @@
 #include <math.h>
 #include <vtkstd/string>
 
-vtkCxxRevisionMacro(vtkParametricFunctionSource, "$Revision: 1.15 $");
 vtkStandardNewMacro(vtkParametricFunctionSource);
 vtkCxxSetObjectMacro(vtkParametricFunctionSource,ParametricFunction,vtkParametricFunction);
 
@@ -413,7 +412,7 @@ void vtkParametricFunctionSource::Produce2DOutput(vtkInformationVector *output)
             }
             else
             {
-            scalar = vtkMath::RadiansToDegrees() * atan2(rel_v,rel_u);
+            scalar = vtkMath::DegreesFromRadians( atan2( rel_v, rel_u ) );
             if ( scalar < 0 ) scalar += 360;
             }
             break;

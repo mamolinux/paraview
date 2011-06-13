@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLTreeReader.h,v $
+  Module:    vtkXMLTreeReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkXMLTreeReader - reads an XML file into a vtkTree
 //
 // .SECTION Description
@@ -32,27 +33,32 @@
 // contains that attribute, and 0 otherwise. 
 //
 // For example, the XML file containing the text:
-// <node name="jeff" age="26">
+// <pre>
+// &lt;node name="jeff" age="26"&gt;
 //   this is text in jeff's node
-//   <node name="joe">
-//     <node name="al" initials="amb" other="something"/>
-//     <node name="dave" age="30"/>
-//   </node>
-//   <node name="lisa">this is text in lisa's node</node>
-//   <node name="darlene" age="29"/>
-// </node>
+//   &lt;node name="joe"&gt;
+//     &lt;node name="al" initials="amb" other="something"/&gt;
+//     &lt;node name="dave" age="30"/&gt;
+//   &lt;/node&gt;
+//   &lt;node name="lisa"&gt;this is text in lisa's node&lt;/node&gt;
+//   &lt;node name="darlene" age="29"/&gt;
+// &lt;/node&gt;
+// </pre>
 //
 // would be parsed into a tree with the following node IDs and structure:
 //
+// <pre>
 // 0 (jeff) - children: 1 (joe), 4 (lisa), 5 (darlene)
 // 1 (joe)  - children: 2 (al), 3 (dave)
 // 2 (al)
 // 3 (dave)
 // 4 (lisa)
 // 5 (darlene)
+// </pre>
 //
 // and the node data arrays would be as follows:
 //
+// <pre>
 // name      initials  other     age       .tagname  .chardata
 // ------------------------------------------------------------------------------------------------
 // jeff      (empty)   (empty)   26         node     "  this is text in jeff's node\n  \n  \n  \n"
@@ -61,9 +67,11 @@
 // dave      (empty)   (empty)   30         node     (empty)
 // lisa      (empty)   (empty)   (empty)    node     "this is text in lisa's node"
 // darlene   (empty)   (empty)   29         node     (empty)
+// </pre>
 //
 // There would also be the following bit arrays if MaskArrays is on:
 //
+// <pre>
 // .valid.name   .valid.initials   .valid.other   .valid.age
 // ---------------------------------------------------------
 // 1             0                 0              1
@@ -72,6 +80,7 @@
 // 1             0                 0              1
 // 1             0                 0              0
 // 1             0                 0              1
+// </pre>
 
 
 #ifndef __vtkXMLTreeReader_h
@@ -83,7 +92,7 @@ class VTK_INFOVIS_EXPORT vtkXMLTreeReader : public vtkTreeAlgorithm
 {
 public:
   static vtkXMLTreeReader* New();
-  vtkTypeRevisionMacro(vtkXMLTreeReader,vtkTreeAlgorithm);
+  vtkTypeMacro(vtkXMLTreeReader,vtkTreeAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -95,6 +104,27 @@ public:
   // If set, and FileName is not set, reads in the XML string.
   vtkGetStringMacro(XMLString);
   vtkSetStringMacro(XMLString);
+
+  // Description:
+  // The name of the edge pedigree ids. Default is "edge id".
+  vtkGetStringMacro(EdgePedigreeIdArrayName);
+  vtkSetStringMacro(EdgePedigreeIdArrayName);
+
+  // Description:
+  // The name of the vertex pedigree ids. Default is "vertex id".
+  vtkGetStringMacro(VertexPedigreeIdArrayName);
+  vtkSetStringMacro(VertexPedigreeIdArrayName);
+
+  // Description:
+  // Set whether to use an property from the XML file as pedigree ids (off),
+  // or generate a new array with integer values starting at zero (on).
+  // Default is on.
+  vtkSetMacro(GenerateEdgePedigreeIds, bool);
+  vtkGetMacro(GenerateEdgePedigreeIds, bool);
+  vtkBooleanMacro(GenerateEdgePedigreeIds, bool);
+  vtkSetMacro(GenerateVertexPedigreeIds, bool);
+  vtkGetMacro(GenerateVertexPedigreeIds, bool);
+  vtkBooleanMacro(GenerateVertexPedigreeIds, bool);
 
   // Description:
   // If on, makes bit arrays for each attribute with name .valid.attribute_name
@@ -110,6 +140,15 @@ public:
   vtkGetMacro(ReadCharData, bool);
   vtkSetMacro(ReadCharData, bool);
   vtkBooleanMacro(ReadCharData, bool);
+  
+  // Description:
+  // If on, stores the XML tag name data in a field called .tagname
+  // otherwise this field is skipped.
+  // Default is on.
+  vtkGetMacro(ReadTagName, bool);
+  vtkSetMacro(ReadTagName, bool);
+  vtkBooleanMacro(ReadTagName, bool);
+
 
   static const char * TagNameField;
   static const char * CharDataField;
@@ -120,7 +159,12 @@ protected:
   char* FileName;
   char* XMLString;
   bool ReadCharData;
+  bool ReadTagName;
   bool MaskArrays;
+  char* EdgePedigreeIdArrayName;
+  char* VertexPedigreeIdArrayName;
+  bool GenerateEdgePedigreeIds;
+  bool GenerateVertexPedigreeIds;
 
   int RequestData(
     vtkInformation*, 

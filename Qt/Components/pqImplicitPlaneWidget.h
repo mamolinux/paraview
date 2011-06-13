@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqImplicitPlaneWidget.h,v $
+   Module:    pqImplicitPlaneWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -53,19 +53,20 @@ public:
   pqImplicitPlaneWidget(vtkSMProxy* refProxy, vtkSMProxy* proxy, QWidget* p = 0);
   ~pqImplicitPlaneWidget();
 
-  /// A implicit plane widget can optionally have  a ScaleFactor/ScaleOrigin
-  /// which affects how the widget is placed on reset bounds.
-  void setScaleFactor(double scale[3]);
-  void setScaleOrigin(double origin[3]);
-
 public slots:
   /// Resets the bounds of the 3D widget to the reference proxy bounds.
-  virtual void resetBounds();
+  virtual void resetBounds()
+    { this->Superclass::resetBounds(); }
+  virtual void resetBounds(double bounds[6]);
 
   /// accept the changes
   void accept();
+
   /// reset the changes
   void reset();
+
+  /// Overridden to update widget placement based on data bounds.
+  virtual void select();
 
 protected:
   
@@ -92,8 +93,6 @@ protected:
 private slots:
   /// Called to show/hide the 3D widget
   void onShow3DWidget(bool);
-  /// Called to reset the 3D widget bounds to the bounding box proxy's
-  void onResetBounds();
   /// Called to set the widget origin to the center of the bounding box proxy's data
   void onUseCenterBounds();
   /// Called to set the widget normal to the X axis
@@ -105,9 +104,7 @@ private slots:
   /// Called to set the widget normal to the camera direction
   void onUseCameraNormal();
   /// Called when the user starts dragging the 3D widget
-  void on3DWidgetStartDrag();
-  /// Called when the user stops dragging the 3D widget
-  void on3DWidgetEndDrag();
+  void onStartInteraction();
   /// Called whenever the 3D widget visibility is modified
   void onWidgetVisibilityChanged(bool visible);
 
@@ -119,8 +116,6 @@ private:
   void setNormalProperty(vtkSMProperty*);
   void setOriginProperty(vtkSMProperty*);
 
-  double ScaleFactor[3];
-  double ScaleOrigin[3];
   class pqImplementation;
   pqImplementation* const Implementation;
 };

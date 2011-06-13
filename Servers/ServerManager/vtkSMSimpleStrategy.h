@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSimpleStrategy.h,v $
+  Module:    vtkSMSimpleStrategy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,7 +25,7 @@ class VTK_EXPORT vtkSMSimpleStrategy : public vtkSMRepresentationStrategy
 {
 public:
   static vtkSMSimpleStrategy* New();
-  vtkTypeRevisionMacro(vtkSMSimpleStrategy, vtkSMRepresentationStrategy);
+  vtkTypeMacro(vtkSMSimpleStrategy, vtkSMRepresentationStrategy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -46,7 +46,6 @@ protected:
   // Description:
   // Overridden to set the servers correctly on all subproxies.
   virtual void BeginCreateVTKObjects();
-  virtual void EndCreateVTKObjects();
 
   // Description:
   // Create and initialize the data pipeline.
@@ -59,14 +58,16 @@ protected:
   virtual void CreateLODPipeline(vtkSMSourceProxy* input, int outputport);
 
   // Description:
-  // Gather the information of the displayed data
-  // for the current update state of the data pipeline (non-LOD).
-  virtual void GatherInformation(vtkPVDataInformation*);
+  // Gather the information of the displayed data (non-LOD).
+  // Update the part of the pipeline needed to gather full information
+  // and then gather that information. 
+  virtual void GatherInformation(vtkPVInformation*);
 
   // Description:
-  // Gather the information of the displayed data
-  // for the current update state of the LOD pipeline.
-  virtual void GatherLODInformation(vtkPVDataInformation*);
+  // Gather the information of the displayed data (lod);
+  // Update the part of the pipeline needed to gather full information
+  // and then gather that information. 
+  virtual void GatherLODInformation(vtkPVInformation*);
 
   // Description:
   // Update the LOD pipeline. Subclasses must override this method
@@ -81,17 +82,7 @@ protected:
   // Subclasses must override this method
   // to provide their own implementation and then call the superclass
   // to ensure that various flags are updated correctly.
-  // This method should respect caching, if supported. Call
-  // GetUseCache() to check if caching is to be employed.
   virtual void UpdatePipeline();
-
-  // Description:
-  // Invalidates the full resolution pipeline, overridden to clean up cache.
-  virtual void InvalidatePipeline();
-
-  // Description:
-  // Invalidates the LOD pipeline, overridden to clean up cache.
-  virtual void InvalidateLODPipeline();
 
   // Description:
   // Called when the ViewHelperProxy is modified to set LOD resolution.
@@ -99,20 +90,9 @@ protected:
   // has indeed changed.
   virtual void SetLODResolution(int resolution);
 
-  // Description:
-  // The update suppressors used by a strategy need correct piece information.
-  // This method passes that information to the update suppressor.
-  void UpdatePieceInformation(vtkSMSourceProxy* proxy);
-
   vtkSMSourceProxy* UpdateSuppressor;
   vtkSMSourceProxy* UpdateSuppressorLOD;
   vtkSMSourceProxy* LODDecimator;
-
-  // Flag used to avoid unnecessary "RemoveAllCaches" requests being set to the
-  // server.
-  bool SomethingCached;
-  bool SomethingCachedLOD;
-
 
 private:
   vtkSMSimpleStrategy(const vtkSMSimpleStrategy&); // Not implemented

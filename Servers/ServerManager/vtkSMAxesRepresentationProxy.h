@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAxesRepresentationProxy.h,v $
+  Module:    vtkSMAxesRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -31,7 +31,7 @@ class VTK_EXPORT vtkSMAxesRepresentationProxy :
 {
 public:
   static vtkSMAxesRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMAxesRepresentationProxy, vtkSMRepresentationProxy);
+  vtkTypeMacro(vtkSMAxesRepresentationProxy, vtkSMRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
  
 //BTX

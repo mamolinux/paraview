@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStringToTimePoint.cxx,v $
+  Module:    vtkStringToTimePoint.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkStringToTimePoint.h"
 
@@ -23,15 +24,16 @@
 #include "vtkDataSet.h"
 #include "vtkDemandDrivenPipeline.h"
 #include "vtkFieldData.h"
+#include "vtkGraph.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkStringArray.h"
+#include "vtkTable.h"
 #include "vtkTimePointUtility.h"
 #include "vtkTypeUInt64Array.h"
 
-vtkCxxRevisionMacro(vtkStringToTimePoint, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkStringToTimePoint);
 
 vtkStringToTimePoint::vtkStringToTimePoint()
@@ -132,6 +134,38 @@ int vtkStringToTimePoint::RequestData(
         }
       }
     }
+  vtkGraph* outputGraph;
+  if (!addedArray && (outputGraph = vtkGraph::SafeDownCast(output)))
+    {
+    for (vtkIdType i = 0; i < outputGraph->GetVertexData()->GetNumberOfArrays(); i++)
+      {
+      if (stringArray == outputGraph->GetVertexData()->GetAbstractArray(i))
+        {
+        outputGraph->GetVertexData()->AddArray(outputArray);
+        addedArray = true;
+        }
+      }
+    for (vtkIdType i = 0; i < outputGraph->GetEdgeData()->GetNumberOfArrays(); i++)
+      {
+      if (stringArray == outputGraph->GetEdgeData()->GetAbstractArray(i))
+        {
+        outputGraph->GetEdgeData()->AddArray(outputArray);
+        addedArray = true;
+        }
+      }
+    }
+  vtkTable* outputTable;
+  if (!addedArray && (outputTable = vtkTable::SafeDownCast(output)))
+    {
+    for (vtkIdType i = 0; i < outputTable->GetRowData()->GetNumberOfArrays(); i++)
+      {
+      if (stringArray == outputTable->GetRowData()->GetAbstractArray(i))
+        {
+        outputTable->GetRowData()->AddArray(outputArray);
+        addedArray = true;
+        }
+      }
+    }
   if (!addedArray)
     {
     vtkErrorMacro(<< "The input array was not found in the field, point, or cell data.");
@@ -185,8 +219,6 @@ int vtkStringToTimePoint::RequestDataObject(
         vtkDataObject* newOutput = input->NewInstance();
         newOutput->SetPipelineInformation(info);
         newOutput->Delete();
-        this->GetOutputPortInformation(0)->Set(
-          vtkDataObject::DATA_EXTENT_TYPE(), newOutput->GetExtentType());
         }
       }
     return 1;

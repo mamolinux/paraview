@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVServerSelectTimeSet.cxx,v $
+  Module:    vtkPVServerSelectTimeSet.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,7 +25,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVServerSelectTimeSet);
-vtkCxxRevisionMacro(vtkPVServerSelectTimeSet, "$Revision: 1.2 $");
 
 //----------------------------------------------------------------------------
 class vtkPVServerSelectTimeSetInternals

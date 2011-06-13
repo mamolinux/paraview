@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMStringListRangeDomain.h,v $
+  Module:    vtkSMStringListRangeDomain.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -39,7 +39,7 @@ class VTK_EXPORT vtkSMStringListRangeDomain : public vtkSMDomain
 {
 public:
   static vtkSMStringListRangeDomain* New();
-  vtkTypeRevisionMacro(vtkSMStringListRangeDomain, vtkSMDomain);
+  vtkTypeMacro(vtkSMStringListRangeDomain, vtkSMDomain);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

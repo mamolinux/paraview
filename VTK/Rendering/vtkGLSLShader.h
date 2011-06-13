@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGLSLShader.h,v $
+  Module:    vtkGLSLShader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -82,7 +82,7 @@ class VTK_RENDERING_EXPORT vtkGLSLShader : public vtkShader
 {
 public:
   static vtkGLSLShader *New();
-  vtkTypeRevisionMacro(vtkGLSLShader, vtkShader);
+  vtkTypeMacro(vtkGLSLShader, vtkShader);
   void PrintSelf(ostream &os, vtkIndent indent);
   
   // Description:
@@ -105,11 +105,6 @@ public:
   vtkGetMacro( Program, unsigned int );
 
   // Description:
-  // Internal ivar to determine if using OpenGL 2.0 or 1.x extensions.
-  vtkSetMacro(UseOpenGL2, int);
-  vtkGetMacro(UseOpenGL2, int);
-
-  // Description:
   // Release any graphics resources that are being consumed by this actor.
   // The parameter window could be used to determine which graphic
   // resources to release.
@@ -117,8 +112,6 @@ public:
 protected:
   vtkGLSLShader();
   virtual ~vtkGLSLShader();
-
-  int UseOpenGL2;
 
   // These are GLuints.
   unsigned int Program;

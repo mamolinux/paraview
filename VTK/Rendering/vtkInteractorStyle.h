@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkInteractorStyle.h,v $
+  Module:    vtkInteractorStyle.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -43,7 +43,7 @@
 // actor mode). In joystick mode, the direction of pan or translation is
 // from the center of the viewport towards the mouse position. In trackball
 // mode, the direction of motion is the direction the mouse moves. (Note:
-// with 2-button mice, pan is defined as <Shift>-Button 1.)
+// with 2-button mice, pan is defined as \<Shift\>-Button 1.)
 // - Button 3: zoom the camera (if camera mode) or scale the actor (if
 // actor mode). Zoom in/increase scale if the mouse position is in the top
 // half of the viewport; zoom out/decrease scale if the mouse position is in
@@ -65,6 +65,10 @@
 // surfaces.  
 // - Keypress u: invoke the user-defined function. Typically,
 // this keypress will bring up an interactor that you can type commands in.
+// Typing u calls UserCallBack() on the vtkRenderWindowInteractor, which
+// invokes a vtkCommand::UserEvent. In other words, to define a user-defined
+// callback, just add an observer to the vtkCommand::UserEvent on the
+// vtkRenderWindowInteractor object. 
 // - Keypress w: modify the representation of all actors so that they are
 // wireframe.
 //
@@ -114,6 +118,7 @@ class vtkOutlineSource;
 class vtkPolyDataMapper;
 class vtkProp3D;
 class vtkProp;
+class vtkTDxInteractorStyle;
 
 class VTK_RENDERING_EXPORT vtkInteractorStyle : public vtkInteractorObserver
 {
@@ -124,7 +129,7 @@ public:
   // programmers.
   static vtkInteractorStyle *New();
 
-  vtkTypeRevisionMacro(vtkInteractorStyle,vtkInteractorObserver);
+  vtkTypeMacro(vtkInteractorStyle,vtkInteractorObserver);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -182,7 +187,7 @@ public:
   vtkBooleanMacro(HandleObservers,int);
 
   // Description:                                                  
-  // Generic event bindings must be overridden in subclasses
+  // Generic event bindings can be overridden in subclasses
   virtual void OnMouseMove() {};
   virtual void OnLeftButtonDown() {};
   virtual void OnLeftButtonUp() {};
@@ -194,12 +199,28 @@ public:
   virtual void OnMouseWheelBackward() {};
 
   // Description:
-  // OnChar implements keyboard functions, but subclasses can override this 
-  // behavior
+  // OnChar is triggered when an ASCII key is pressed. Some basic key presses
+  // are handled here ('q' for Quit, 'p' for Pick, etc)
   virtual void OnChar();
+
+  // OnKeyDown is triggered by pressing any key (identical to OnKeyPress()).
+  // An empty implementation is provided. The behavior of this function should
+  // be specified in the subclass.
   virtual void OnKeyDown() {};
+
+  // OnKeyUp is triggered by releaseing any key (identical to OnKeyRelease()).
+  // An empty implementation is provided. The behavior of this function should
+  // be specified in the subclass.
   virtual void OnKeyUp() {};
+
+  // OnKeyPress is triggered by pressing any key (identical to OnKeyDown()).
+  // An empty implementation is provided. The behavior of this function should
+  // be specified in the subclass.
   virtual void OnKeyPress() {};
+
+  // OnKeyRelease is triggered by pressing any key (identical to OnKeyUp()).
+  // An empty implementation is provided. The behavior of this function should
+  // be specified in the subclass.
   virtual void OnKeyRelease() {};
 
   // Description:
@@ -272,6 +293,17 @@ public:
   vtkSetMacro(MouseWheelMotionFactor, double);
   vtkGetMacro(MouseWheelMotionFactor, double);
 
+  // Description:
+  // 3Dconnexion device interactor style. Initial value is a pointer to an
+  // object of class vtkTdxInteractorStyleCamera.
+  vtkGetObjectMacro(TDxStyle,vtkTDxInteractorStyle);
+  virtual void SetTDxStyle(vtkTDxInteractorStyle *tdxStyle);
+  
+  // Description:
+  // Called by the callback to process 3DConnexion device events.
+  void DelegateTDxEvent(unsigned long event,
+                        void *calldata);
+  
 protected:
   vtkInteractorStyle();
   ~vtkInteractorStyle();
@@ -311,6 +343,8 @@ protected:
   // Forward evets to the RenderWindowInteractor
   vtkEventForwarderCommand * EventForwarder;
 
+  vtkTDxInteractorStyle *TDxStyle;
+  
 private:
   vtkInteractorStyle(const vtkInteractorStyle&);  // Not implemented.
   void operator=(const vtkInteractorStyle&);  // Not implemented.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVEnvironmentInformation.h,v $
+  Module:    vtkPVEnvironmentInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkPVEnvironmentInformation : public vtkPVInformation
 {
 public:
   static vtkPVEnvironmentInformation* New();
-  vtkTypeRevisionMacro(vtkPVEnvironmentInformation, vtkPVInformation);
+  vtkTypeMacro(vtkPVEnvironmentInformation, vtkPVInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqServerStartupDialog.cxx,v $
+   Module:    pqServerStartupDialog.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -35,7 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <pqServerResource.h>
 
 #include <QCloseEvent>
-
+#include "vtkObjectFactory.h"
 class pqServerStartupDialog::pqImplementation
 {
 public:
@@ -68,7 +68,10 @@ pqServerStartupDialog::pqServerStartupDialog(
   
   this->Implementation->UI.message->setText(
     QString("Please wait while server %1 starts ...").arg(full_server.toURI()));
-    
+   
+  // this message is essential for testing to work correctly for reverse
+  // connections.
+  cout << "Waiting for server..." << endl;
   this->setModal(true);
 }
 

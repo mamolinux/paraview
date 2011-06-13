@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSignalAdaptorSelectionTreeWidget.h,v $
+   Module:    pqSignalAdaptorSelectionTreeWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -40,6 +40,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 class QTreeWidget;
 class vtkSMProperty;
+class QTreeWidgetItem;
 
 /// pqSignalAdaptorSelectionTreeWidget has two roles.
 /// \li It is used to connect a selection property with a
@@ -71,6 +72,18 @@ public:
   /// selected by the user are returned.
   QList<QList<QVariant> > values() const;
 
+  /// This adaptor create QTreeWidgetItem instances by default when new
+  /// entries are to be shown in the widget. To change the type of
+  /// QTreeWidgetItem subclass created, simply set a function pointer to
+  /// a callback which will be called every time a new item is needed.
+  /// The signature for the callback is:
+  /// QTreeWidgetItem* callback(QTreeWidget* parent, const QStringList& val)
+  void setItemCreatorFunction(
+    QTreeWidgetItem* (fptr)(QTreeWidget*, const QStringList&))
+    {
+    this->ItemCreatorFunctionPtr = fptr;
+    }
+
 signals:
   /// Fired whenever the values change.
   void valuesChanged();
@@ -93,6 +106,8 @@ private:
 
   class pqInternal;
   pqInternal* Internal;
+
+  QTreeWidgetItem* (*ItemCreatorFunctionPtr)(QTreeWidget*, const QStringList&);
 };
 
 #endif

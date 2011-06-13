@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPKdTree.cxx,v $
+  Module:    vtkPKdTree.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -36,6 +36,7 @@
 
 #include <vtkstd/queue>
 #include <vtkstd/algorithm>
+#include <assert.h>
 
 // Timing data ---------------------------------------------
 
@@ -78,7 +79,6 @@ static char * makeEntry(const char *s)
 
 // Timing data ---------------------------------------------
 
-vtkCxxRevisionMacro(vtkPKdTree, "$Revision: 1.33 $");
 vtkStandardNewMacro(vtkPKdTree);
 
 const int vtkPKdTree::NoRegionAssignment = 0;   // default
@@ -296,6 +296,7 @@ double *vtkPKdTree::VolumeBounds()
   if (number_of_datasets == 0)
     {
     VTKERROR("NumberOfDatasets = 0, cannot determine volume bounds.");
+    delete []volBounds;
     return NULL;
     }
 
@@ -313,11 +314,23 @@ double *vtkPKdTree::VolumeBounds()
       }
     }
 
-  this->SubGroup->ReduceMin(localMin, globalMin, 3, 0);
-  this->SubGroup->Broadcast(globalMin, 3, 0);
+  // trick to reduce the number of global communications for getting both
+  // min and max
+  double localReduce[6], globalReduce[6];
+  for(i=0;i<3;i++)
+    {
+    localReduce[i] = localMin[i];
+    localReduce[i+3] = -localMax[i];
+    }
+  this->SubGroup->ReduceMin(localReduce, globalReduce, 6, 0);
+  this->SubGroup->Broadcast(globalReduce, 6, 0);
 
-  this->SubGroup->ReduceMax(localMax, globalMax, 3, 0);
-  this->SubGroup->Broadcast(globalMax, 3, 0);
+  for(i=0;i<3;i++)
+    {
+    globalMin[i] = globalReduce[i];
+    globalMax[i] = -globalReduce[i+3];
+    }
+
 
   MinMaxToBounds(volBounds, globalMin, globalMax);
 
@@ -333,6 +346,7 @@ double *vtkPKdTree::VolumeBounds()
   if ((aLittle /= 100.0) <= 0.0)
     {
      VTKERROR("VolumeBounds - degenerate volume");
+     delete []volBounds;
      return NULL;
     }
 
@@ -3135,7 +3149,10 @@ int vtkPKdTree::AssignRegionsContiguous()
 
   int floorLogP, ceilLogP;
 
-  for (floorLogP = 0; (nProcesses >> floorLogP) > 0; floorLogP++);
+  for (floorLogP = 0; (nProcesses >> floorLogP) > 0; floorLogP++)
+    {
+    // empty loop.
+    }
   floorLogP--;
 
   int P = 1 << floorLogP;
@@ -3233,7 +3250,7 @@ int vtkPKdTree::FindNextLocalArrayIndex(const char *n,
                                         const char **names, int len, int start)
 {
   int index = -1;
-  int nsize = strlen(n);
+  size_t nsize = strlen(n);
 
   // normally a very small list, maybe 1 to 5 names
 
@@ -3250,7 +3267,7 @@ int vtkPKdTree::FindNextLocalArrayIndex(const char *n,
 int vtkPKdTree::GetCellArrayGlobalRange(const char *n, double range[2])
 {
   int first = 1;
-  double tmp[2];
+  double tmp[2] = {0, 0};
   int start = 0;
 
   while (1)
@@ -3288,7 +3305,7 @@ int vtkPKdTree::GetCellArrayGlobalRange(const char *n, double range[2])
 }
 int vtkPKdTree::GetCellArrayGlobalRange(const char *n, float range[2])
 {
-  double tmp[2];
+  double tmp[2] = {0, 0 };
 
   int fail = this->GetCellArrayGlobalRange(n, tmp);
 
@@ -3303,7 +3320,7 @@ int vtkPKdTree::GetCellArrayGlobalRange(const char *n, float range[2])
 int vtkPKdTree::GetPointArrayGlobalRange(const char *n, double range[2])
 {
   int first = 1;
-  double tmp[2];
+  double tmp[2]={0, 0};
   int start = 0;
 
   while (1)
@@ -3341,7 +3358,7 @@ int vtkPKdTree::GetPointArrayGlobalRange(const char *n, double range[2])
 }
 int vtkPKdTree::GetPointArrayGlobalRange(const char *n, float range[2])
 {
-  double tmp[2];
+  double tmp[2] = {0, 0};
 
   int fail = this->GetPointArrayGlobalRange(n, tmp);
 
@@ -3414,6 +3431,8 @@ int vtkPKdTree::DepthOrderAllProcesses(double *dop, vtkIntArray *orderedList)
 int vtkPKdTree::ViewOrderAllProcessesInDirection(const double dop[3],
                                                  vtkIntArray *orderedList)
 {
+  assert("pre: orderedList_exists" && orderedList!=0);
+  
   vtkIntArray *regionList = vtkIntArray::New();
   
   this->ViewOrderAllRegionsInDirection(dop, regionList);
@@ -3444,6 +3463,8 @@ int vtkPKdTree::ViewOrderAllProcessesInDirection(const double dop[3],
 int vtkPKdTree::ViewOrderAllProcessesFromPosition(const double pos[3],
                                                   vtkIntArray *orderedList)
 {
+  assert("pre: orderedList_exists" && orderedList!=0);
+  
   vtkIntArray *regionList = vtkIntArray::New();
   
   this->ViewOrderAllRegionsFromPosition(pos, regionList);
@@ -3853,13 +3874,14 @@ void vtkPKdTree::PrintTables(ostream & os, vtkIndent indent)
       }
     }
 }
+
 char *vtkPKdTree::StrDupWithNew(const char *s)
 {   
   char *newstr = NULL;
     
   if (s)
     {
-    int len = strlen(s);
+    size_t len = strlen(s);
     if (len == 0)
       {
       newstr = new char [1];

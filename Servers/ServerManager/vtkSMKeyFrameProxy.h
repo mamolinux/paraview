@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMKeyFrameProxy.h,v $
+  Module:    vtkSMKeyFrameProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ struct vtkClientServerID;
 class VTK_EXPORT vtkSMKeyFrameProxy : public vtkSMProxy
 {
 public:
-  vtkTypeRevisionMacro(vtkSMKeyFrameProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMKeyFrameProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkSMKeyFrameProxy* New();
   

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSimpleStrategy.cxx,v $
+  Module:    vtkSMSimpleStrategy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,13 +17,12 @@
 #include "vtkClientServerStream.h"
 #include "vtkObjectFactory.h"
 #include "vtkProcessModule.h"
-#include "vtkPVDataInformation.h"
+#include "vtkPVDataSizeInformation.h"
 #include "vtkSMDoubleVectorProperty.h"
 #include "vtkSMIntVectorProperty.h"
 #include "vtkSMSourceProxy.h"
 
 vtkStandardNewMacro(vtkSMSimpleStrategy);
-vtkCxxRevisionMacro(vtkSMSimpleStrategy, "$Revision: 1.11 $");
 //----------------------------------------------------------------------------
 vtkSMSimpleStrategy::vtkSMSimpleStrategy()
 {
@@ -31,8 +30,6 @@ vtkSMSimpleStrategy::vtkSMSimpleStrategy()
   this->UpdateSuppressor = 0;
   this->UpdateSuppressorLOD = 0;
   this->SetEnableLOD(true);
-  this->SomethingCached = false;
-  this->SomethingCachedLOD = false;
 }
 
 //----------------------------------------------------------------------------
@@ -64,49 +61,6 @@ void vtkSMSimpleStrategy::BeginCreateVTKObjects()
     {
     this->SetEnableLOD(false);
     }
-
-}
-
-//----------------------------------------------------------------------------
-void vtkSMSimpleStrategy::EndCreateVTKObjects()
-{
-  this->Superclass::EndCreateVTKObjects();
-
-  // Update piece information on each of the update suppressors.
-  this->UpdatePieceInformation(this->UpdateSuppressor);
-  if (this->GetEnableLOD())
-    {
-    this->UpdatePieceInformation(this->UpdateSuppressorLOD);
-    }
-
-}
-
-//----------------------------------------------------------------------------
-void vtkSMSimpleStrategy::UpdatePieceInformation(vtkSMSourceProxy* updateSuppressor)
-{
-  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
-  vtkClientServerStream stream;
-
-  // Init UpdateSuppressor properties.
-  // Seems like we can't use properties for this 
-  // to work properly.
-  stream
-    << vtkClientServerStream::Invoke
-    << pm->GetProcessModuleID() << "GetNumberOfLocalPartitions"
-    << vtkClientServerStream::End
-    << vtkClientServerStream::Invoke
-    << updateSuppressor->GetID() << "SetUpdateNumberOfPieces"
-    << vtkClientServerStream::LastResult
-    << vtkClientServerStream::End;
-  stream
-    << vtkClientServerStream::Invoke
-    << pm->GetProcessModuleID() << "GetPartitionId"
-    << vtkClientServerStream::End
-    << vtkClientServerStream::Invoke
-    << updateSuppressor->GetID() << "SetUpdatePiece"
-    << vtkClientServerStream::LastResult
-    << vtkClientServerStream::End;
-  pm->SendStream(this->ConnectionID, updateSuppressor->GetServers(), stream);
 }
 
 //----------------------------------------------------------------------------
@@ -123,8 +77,13 @@ void vtkSMSimpleStrategy::CreateLODPipeline(vtkSMSourceProxy* input, int outputp
 }
 
 //----------------------------------------------------------------------------
-void vtkSMSimpleStrategy::GatherInformation(vtkPVDataInformation* info)
+void vtkSMSimpleStrategy::GatherInformation(vtkPVInformation* info)
 {
+  // It's essential that we don't call UpdatePipeline() on our subclasses since
+  // they may still be in a state that's not fully determined eg. status of
+  // compositing etc.
+  this->vtkSMSimpleStrategy::UpdatePipeline();
+
   vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
   pm->GatherInformation(this->ConnectionID,
     this->UpdateSuppressor->GetServers(),
@@ -133,8 +92,13 @@ void vtkSMSimpleStrategy::GatherInformation(vtkPVDataInformation* info)
 }
 
 //----------------------------------------------------------------------------
-void vtkSMSimpleStrategy::GatherLODInformation(vtkPVDataInformation* info)
+void vtkSMSimpleStrategy::GatherLODInformation(vtkPVInformation* info)
 {
+  // It's essential that we don't call UpdatePipeline() on our subclasses since
+  // they may still be in a state that's not fully determined eg. status of
+  // compositing etc.
+  this->vtkSMSimpleStrategy::UpdateLODPipeline();
+
   vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
   pm->GatherInformation(this->ConnectionID,
     this->UpdateSuppressorLOD->GetServers(),
@@ -145,64 +109,35 @@ void vtkSMSimpleStrategy::GatherLODInformation(vtkPVDataInformation* info)
 //----------------------------------------------------------------------------
 void vtkSMSimpleStrategy::UpdatePipeline()
 {
-  if (this->GetUseCache())
+  // We check to see if the part of the pipeline that will up updated by this
+  // class needs any update. Then alone do we call update.
+  if (this->vtkSMSimpleStrategy::GetDataValid())
     {
-    this->SomethingCached = true;
-    vtkSMDoubleVectorProperty* dvp = vtkSMDoubleVectorProperty::SafeDownCast(
-      this->UpdateSuppressor->GetProperty("CacheUpdate"));
-    dvp->SetElement(0, this->CacheTime);
-    this->UpdateSuppressor->UpdateProperty("CacheUpdate", 1);
+    return;
     }
-  else
-    {
-    this->UpdateSuppressor->InvokeCommand("ForceUpdate");
-    }
+
+  // It's essential to call UpdatePipeline() on the superclass first since
+  // that's the one that sets up CacheKeeper state correctly.
   this->Superclass::UpdatePipeline();
+  
+  this->UpdateSuppressor->InvokeCommand("ForceUpdate");
+  // This is called for its side-effects; i.e. to force a PostUpdateData()
+  this->UpdateSuppressor->UpdatePipeline();
 }
 
 //----------------------------------------------------------------------------
 void vtkSMSimpleStrategy::UpdateLODPipeline()
 {
-  if (this->GetUseCache())
+  if (this->vtkSMSimpleStrategy::GetLODDataValid())
     {
-    this->SomethingCachedLOD = true;
-    vtkSMDoubleVectorProperty* dvp = vtkSMDoubleVectorProperty::SafeDownCast(
-      this->UpdateSuppressorLOD->GetProperty("CacheUpdate"));
-    dvp->SetElement(0, this->CacheTime);
-    this->UpdateSuppressorLOD->UpdateProperty("CacheUpdate", 1);
-    }
-  else
-    {
-    this->UpdateSuppressorLOD->InvokeCommand("ForceUpdate");
+    return;
     }
 
   this->Superclass::UpdateLODPipeline();
-}
 
-//----------------------------------------------------------------------------
-void vtkSMSimpleStrategy::InvalidatePipeline()
-{
-  // Cache is cleaned up whenever something changes and caching is not currently
-  // enabled.
-  if (this->SomethingCached && !this->GetUseCache())
-    {
-    this->SomethingCached = false;
-    this->UpdateSuppressor->InvokeCommand("RemoveAllCaches");
-    }
-
-  this->Superclass::InvalidatePipeline();
-}
-
-//----------------------------------------------------------------------------
-void vtkSMSimpleStrategy::InvalidateLODPipeline()
-{
-  if (this->SomethingCachedLOD && !this->GetUseCache())
-    {
-    this->SomethingCachedLOD = false;
-    this->UpdateSuppressorLOD->InvokeCommand("RemoveAllCaches");
-    }
-
-  this->Superclass::InvalidateLODPipeline();
+  this->UpdateSuppressorLOD->InvokeCommand("ForceUpdate");
+  // This is called for its side-effects; i.e. to force a PostUpdateData()
+  this->UpdateSuppressorLOD->UpdatePipeline();
 }
 
 //----------------------------------------------------------------------------

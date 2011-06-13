@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCellCenterDepthSort.cxx,v $
+  Module:    vtkCellCenterDepthSort.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -49,7 +49,6 @@ public:
 
 //-----------------------------------------------------------------------------
 
-vtkCxxRevisionMacro(vtkCellCenterDepthSort, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkCellCenterDepthSort);
 
 vtkCellCenterDepthSort::vtkCellCenterDepthSort()
@@ -214,7 +213,8 @@ vtkIdTypeArray *vtkCellCenterDepthSort::GetNextCells()
     {
     vtkIdType left = partition.first;
     vtkIdType right = partition.second - 1;
-    float pivot = cellDepths[(vtkIdType)vtkMath::Random(left, right)];
+    float pivot = cellDepths[static_cast<vtkIdType>(
+                               vtkMath::Random(left, right))];
     while (left <= right)
       {
       while ((left <= right) && (cellDepths[left] < pivot)) left++;

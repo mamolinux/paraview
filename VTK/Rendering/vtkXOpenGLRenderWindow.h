@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXOpenGLRenderWindow.h,v $
+  Module:    vtkXOpenGLRenderWindow.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_RENDERING_EXPORT vtkXOpenGLRenderWindow : public vtkOpenGLRenderWindow
 {
 public:
   static vtkXOpenGLRenderWindow *New();
-  vtkTypeRevisionMacro(vtkXOpenGLRenderWindow,vtkOpenGLRenderWindow);
+  vtkTypeMacro(vtkXOpenGLRenderWindow,vtkOpenGLRenderWindow);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -97,6 +97,10 @@ public:
   void MakeCurrent();
 
   // Description:
+  // Tells if this window is the current OpenGL context for the calling thread.
+  virtual bool IsCurrent();
+  
+  // Description:
   // If called, allow MakeCurrent() to skip cache-check when called.
   // MakeCurrent() reverts to original behavior of cache-checking     
   // on the next render.     
@@ -116,11 +120,22 @@ public:
 
   // Description:
   // Xwindow get set functions
-  virtual void *GetGenericDisplayId() {return (void *)this->GetDisplayId();};
+  virtual void *GetGenericDisplayId()
+    {
+      return this->GetDisplayId();
+    }
+  
   virtual void *GetGenericWindowId();
-  virtual void *GetGenericParentId()  {return (void *)this->ParentId;};
+  virtual void *GetGenericParentId()
+    {
+      return reinterpret_cast<void *>(this->ParentId);
+    }
+  
   virtual void *GetGenericContext();
-  virtual void *GetGenericDrawable()  {return (void *)this->WindowId;};
+  virtual void *GetGenericDrawable()
+    {
+      return reinterpret_cast<void *>(this->WindowId);
+    }
   
   // Description:
   // Get the current size of the screen in pixels.

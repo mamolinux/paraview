@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDistanceRepresentation2D.cxx,v $
+  Module:    vtkDistanceRepresentation2D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,6 @@
 #include "vtkTextProperty.h"
 #include "vtkWindow.h"
 
-vtkCxxRevisionMacro(vtkDistanceRepresentation2D, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkDistanceRepresentation2D);
 
 //----------------------------------------------------------------------
@@ -75,6 +74,28 @@ void vtkDistanceRepresentation2D::GetPoint2WorldPosition(double pos[3])
 }
 
 //----------------------------------------------------------------------
+double* vtkDistanceRepresentation2D::GetPoint1WorldPosition()
+{
+  if (!this->Point1Representation)
+    {
+    static double temp[3]=  {0, 0, 0};
+    return temp;
+    }
+  return this->Point1Representation->GetWorldPosition();
+}
+
+//----------------------------------------------------------------------
+double* vtkDistanceRepresentation2D::GetPoint2WorldPosition()
+{
+  if (!this->Point2Representation)
+    {
+    static double temp[3]=  {0, 0, 0};
+    return temp;
+    }
+  return this->Point2Representation->GetWorldPosition();
+}
+
+//----------------------------------------------------------------------
 void vtkDistanceRepresentation2D::SetPoint1DisplayPosition(double x[3])
 {
   this->Point1Representation->SetDisplayPosition(x);
@@ -92,6 +113,26 @@ void vtkDistanceRepresentation2D::SetPoint2DisplayPosition(double x[3])
   this->Point2Representation->GetWorldPosition(p);
   this->Point2Representation->SetWorldPosition(p);
   this->AxisActor->GetPoint2Coordinate()->SetValue(p);
+}
+
+//----------------------------------------------------------------------
+void vtkDistanceRepresentation2D::SetPoint1WorldPosition(double x[3])
+{
+  if (this->Point1Representation)
+    {
+    this->Point1Representation->SetWorldPosition(x);
+    this->AxisActor->GetPoint1Coordinate()->SetValue(x);
+    }
+}
+
+//----------------------------------------------------------------------
+void vtkDistanceRepresentation2D::SetPoint2WorldPosition(double x[3])
+{
+  if (this->Point2Representation)
+    {
+    this->Point2Representation->SetWorldPosition(x);
+    this->AxisActor->GetPoint2Coordinate()->SetValue(x);
+    }
 }
 
 //----------------------------------------------------------------------

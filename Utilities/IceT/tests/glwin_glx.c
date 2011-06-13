@@ -11,7 +11,7 @@
 
 /* 
  * This code opens up a GL window in X
- * $Id: glwin_glx.c,v 1.6 2005/12/16 14:01:07 kmorel Exp $
+ * Id
  *
  */ 
 

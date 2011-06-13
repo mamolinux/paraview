@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqOptions.h,v $
+   Module:    pqOptions.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -46,18 +46,17 @@ class PQCORE_EXPORT pqOptions : public vtkPVOptions
 {
 public:
   static pqOptions *New();
-  vtkTypeRevisionMacro(pqOptions, vtkPVOptions);
+  vtkTypeMacro(pqOptions, vtkPVOptions);
   void PrintSelf(ostream &os, vtkIndent indent);
 
   vtkGetStringMacro(TestDirectory);
   vtkGetStringMacro(DataDirectory);
-  vtkGetStringMacro(BaselineImage);
-  vtkGetMacro(ImageThreshold, int);
+
   vtkGetMacro(ExitAppWhenTestsDone, int);
   vtkGetMacro(DisableRegistry, int);
-  
-  const QStringList& GetTestFiles() 
-    { return this->TestFiles; }
+ 
+  // Returns the test scripts as a list.
+  QStringList GetTestScripts();
 
   /// Returns the server resource name specified
   /// to load.
@@ -65,10 +64,39 @@ public:
 
   vtkSetStringMacro(TestDirectory);
   vtkSetStringMacro(DataDirectory);
-  vtkSetStringMacro(BaselineImage);
-  vtkSetStringMacro(TestFileName);
-  vtkSetStringMacro(TestInitFileName);
   vtkSetStringMacro(ServerResourceName);
+
+  int GetNumberOfTestScripts()
+    { return this->TestScripts.size(); }
+  QString GetTestScript(int cc)
+    { return this->TestScripts[cc].TestFile; }
+  QString GetTestBaseline(int cc)
+    { return this->TestScripts[cc].TestBaseline; }
+  int GetTestImageThreshold(int cc)
+    { return this->TestScripts[cc].ImageThreshold; }
+
+  /// HACK: When playing back tests, this variable is set to make it easier to locate
+  /// the test image threshold for the current test. This is updated by the
+  /// test playback code.
+  vtkSetMacro(CurrentImageThreshold, int);
+  vtkGetMacro(CurrentImageThreshold, int);
+
+  // Description
+  // Get/Set whether lightkit is disabled by default. This is useful for
+  // testing.
+  vtkGetMacro(DisableLightKit, int);
+  vtkSetMacro(DisableLightKit, int);
+
+  // Description:
+  // Using --script option, user can specify a python script to be run on
+  // startup. This have any effect only when ParaView is built with Python
+  // support.
+  vtkGetStringMacro(PythonScript);
+
+  // DO NOT CALL. Public for internal callbacks.
+  int AddTestScript(const char*);
+  int SetLastTestBaseline(const char*);
+  int SetLastTestImageThreshold(int);
 
 protected:
   pqOptions();
@@ -79,17 +107,25 @@ protected:
 
   char* TestDirectory;
   char* DataDirectory;
-  char* BaselineImage;
-  char* TestFileName;
-  char* TestInitFileName;
   char* ServerResourceName;
-  int ImageThreshold;
   int ExitAppWhenTestsDone;
   int DisableRegistry;
+  int DisableLightKit;
+  int CurrentImageThreshold;
+  char* PythonScript;
 
-  QStringList TestFiles;
-    
- 
+  vtkSetStringMacro(PythonScript);
+
+  struct TestInfo
+    {
+    QString TestFile;
+    QString TestBaseline;
+    int ImageThreshold;
+    TestInfo():ImageThreshold(12) { }
+    };
+
+  QList<TestInfo> TestScripts;
+
   // Description:
   // This method is called when wrong argument is found. If it returns 0, then
   // the parsing will fail.

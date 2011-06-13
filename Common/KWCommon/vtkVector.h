@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkVector.h,v $
+  Module:    vtkVector.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

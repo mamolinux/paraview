@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExodusModel.cxx,v $
+  Module:    vtkExodusModel.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,11 +29,10 @@
 #include <ctype.h>
 #include <vtkstd/set>
 #include <vtkstd/map>
-#include <exodusII.h>
+#include "vtkExodusII.h"
 #include <ctype.h>
 
 
-vtkCxxRevisionMacro(vtkExodusModel, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkExodusModel);
 
 vtkExodusModel::vtkExodusModel()
@@ -777,6 +776,12 @@ int vtkExodusModel::SetLocalNodeSetInformation(
   int *nodeMap = new int [numNodesInFile];
 
   ex_get_node_num_map(fid, nodeMap);
+cerr << "node num map : ";
+for (i = 0; i < numNodesInFile; i ++)
+{
+  cerr << nodeMap[i] << " ";
+}
+cerr << endl;
 
   // external node IDs in vtkUnstructuredGrid
 
@@ -1199,7 +1204,8 @@ void vtkExodusModel::SetElementVariableInfo(int numOrigNames, char **origNames,
 
   emd->SetElementVariableInfo(numOrigNames, origNames,
                      numNames, names, numComp, map);
-}     
+}
+
 //-------------------------------------------------
 // Node variables
 //-------------------------------------------------
@@ -1231,12 +1237,12 @@ void vtkExodusModel::SetNodeVariableInfo(int numOrigNames, char **origNames,
 }     
 void vtkExodusModel::RemoveBeginningAndTrailingSpaces(char **names, int len)
 {
-  int i, j;
+  size_t i, j;
 
-  for (i=0; i<len; i++)
+  for (i=0; i<static_cast<size_t>(len); i++)
     {
     char *c = names[i];
-    int nmlen = strlen(c);
+    size_t nmlen = strlen(c);
 
     char *cbegin = c;
     char *cend = c + nmlen - 1;
@@ -1257,11 +1263,11 @@ void vtkExodusModel::RemoveBeginningAndTrailingSpaces(char **names, int len)
 
     if (cend < cbegin)
       {
-      sprintf(names[i], "null_%d", i);
+      sprintf(names[i], "null_%u", static_cast<unsigned int>(i));
       continue;
       }
 
-    int newlen = cend - cbegin + 1;
+    size_t newlen = cend - cbegin + 1;
 
     if (newlen < nmlen)
       {

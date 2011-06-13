@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExodusIIReader.h,v $
+  Module:    vtkExodusIIReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -32,31 +32,34 @@
 // 
 
 
-
 #ifndef __vtkExodusIIReader_h
 #define __vtkExodusIIReader_h
 
-#include "vtkUnstructuredGridAlgorithm.h"
+#include "vtkMultiBlockDataSetAlgorithm.h"
 
-class vtkIntArray;
-class vtkFloatArray;
 class vtkDataArray;
 class vtkDataSet;
-class vtkPoints;
+class vtkExodusIICache;
 class vtkExodusIIReaderPrivate;
 class vtkExodusModel;
-class vtkExodusIICache;
+class vtkFloatArray;
+class vtkGraph;
+class vtkIntArray;
+class vtkPoints;
+class vtkUnstructuredGrid;
 
-class VTK_HYBRID_EXPORT vtkExodusIIReader : public vtkUnstructuredGridAlgorithm 
+class VTK_HYBRID_EXPORT vtkExodusIIReader : public vtkMultiBlockDataSetAlgorithm 
 {
 public:
   static vtkExodusIIReader *New();
-  vtkTypeRevisionMacro(vtkExodusIIReader,vtkUnstructuredGridAlgorithm);
+  vtkTypeMacro(vtkExodusIIReader,vtkMultiBlockDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Determine if the file can be readed with this reader.
   int CanReadFile(const char* fname);
+
+  //virtual void Modified();
 
   // Description:
   // Return the object's MTime. This is overridden to include the timestamp of its internal class.
@@ -82,6 +85,14 @@ public:
   // Which TimeStep to read.    
   vtkSetMacro(TimeStep, int);
   vtkGetMacro(TimeStep, int);
+
+  // Description:
+  // Convenience method to set the mode-shape which is same as
+  // this->SetTimeStep(val-1);
+  void SetModeShape(int val)
+    {
+    this->SetTimeStep(val-1);
+    }
 
   // Description:
   // Returns the available range of valid integer time steps.
@@ -110,6 +121,20 @@ public:
   virtual void SetGenerateGlobalNodeIdArray( int g );
   int GetGenerateGlobalNodeIdArray();
   vtkBooleanMacro(GenerateGlobalNodeIdArray, int);
+
+  virtual void SetGenerateImplicitElementIdArray( int g );
+  int GetGenerateImplicitElementIdArray();
+  vtkBooleanMacro(GenerateImplicitElementIdArray, int);
+
+  virtual void SetGenerateImplicitNodeIdArray( int g );
+  int GetGenerateImplicitNodeIdArray();
+  vtkBooleanMacro(GenerateImplicitNodeIdArray, int);
+
+  virtual void SetGenerateFileIdArray( int f );
+  int GetGenerateFileIdArray();
+  vtkBooleanMacro(GenerateFileIdArray, int);
+  virtual void SetFileId( int f );
+  int GetFileId();
 
   // Description:
   // Extra cell data array that can be generated.  By default, this array
@@ -147,6 +172,8 @@ public:
     MATERIAL = 62,
     HIERARCHY = 63,
     // extended values (not in Exodus headers) for use in cache keys:
+    QA_RECORDS = 103,          //!< Exodus II Quality Assurance (QA) string metadata
+    INFO_RECORDS = 104,        //!< Exodus II Information Records string metadata
     GLOBAL_TEMPORAL = 102,  //!< global data across timesteps
     NODAL_TEMPORAL = 101,      //!< nodal data across timesteps
     ELEM_BLOCK_TEMPORAL = 100,  //!< element data across timesteps
@@ -162,15 +189,20 @@ public:
     EDGE_SET_CONN = 90,        //!< edge set connectivity
     NODE_SET_CONN = 89,        //!< node set connectivity
     NODAL_COORDS = 88,         //!< raw nodal coordinates (not the "squeezed" version)
-    GLOBAL_OBJECT_ID = 87,     //!< assembled object id (old BlockId) array
-    GLOBAL_ELEMENT_ID = 86,    //!< assembled, zero-padded element id array
-    GLOBAL_NODE_ID = 85,       //!< assembled, zero-padded nodal id array
+    OBJECT_ID = 87,            //!< object id (old BlockId) array
+    IMPLICIT_ELEMENT_ID = 108, //!< the implicit global index of each element given by exodus
+    IMPLICIT_NODE_ID = 107,    //!< the implicit global index of each node given by exodus
+    GLOBAL_ELEMENT_ID = 86,    //!< element id array extracted for a particular block (yes, this is a bad name)
+    GLOBAL_NODE_ID = 85,       //!< nodal id array extracted for a particular block (yes, this is a bad name)
     ELEMENT_ID = 84,           //!< element id map (old-style elem_num_map or first new-style elem map) array
     NODE_ID = 83,              //!< nodal id map (old-style node_num_map or first new-style node map) array
     NODAL_SQUEEZEMAP = 82,     //!< the integer map use to "squeeze" coordinates and nodal arrays/maps
     ELEM_BLOCK_ATTRIB = 81,    //!< an element block attribute array (time-constant scalar per element)
     FACE_BLOCK_ATTRIB = 80,    //!< a face block attribute array (time-constant scalar per element)
-    EDGE_BLOCK_ATTRIB = 79     //!< an edge block attribute array (time-constant scalar per element)
+    EDGE_BLOCK_ATTRIB = 79,    //!< an edge block attribute array (time-constant scalar per element)
+    FACE_ID = 105,             //!< face id map (old-style face_num_map or first new-style face map) array
+    EDGE_ID = 106,             //!< edge id map (old-style edge_num_map or first new-style edge map) array
+    ENTITY_COUNTS = 109        //!< polyhedra per-entity count ex_get_block returns the sum for polyhedra
   };
   /// Ways to decorate edge and face variables.
   enum DecorationType {
@@ -184,18 +216,21 @@ public:
   static int GetGlobalElementID( vtkDataSet *data, int localID );
   static int GetGlobalElementID ( vtkDataSet *data, int localID, 
       int searchType );
+  static const char* GetImplicitElementIdArrayName() { return "ImplicitElementId"; }
 
   static const char* GetGlobalFaceIdArrayName() { return "GlobalFaceId"; }
   static const char* GetPedigreeFaceIdArrayName() { return "PedigreeFaceId"; }
   static int GetGlobalFaceID( vtkDataSet *data, int localID );
   static int GetGlobalFaceID ( vtkDataSet *data, int localID, 
       int searchType );
+  static const char* GetImplicitFaceIdArrayName() { return "ImplicitFaceId"; }
 
   static const char* GetGlobalEdgeIdArrayName() { return "GlobalEdgeId"; }
   static const char* GetPedigreeEdgeIdArrayName() { return "PedigreeEdgeId"; }
   static int GetGlobalEdgeID( vtkDataSet *data, int localID );
   static int GetGlobalEdgeID ( vtkDataSet *data, int localID, 
       int searchType );
+  static const char* GetImplicitEdgeIdArrayName() { return "ImplicitEdgeId"; }
 
   // Description:
   // Extra point data array that can be generated.  By default, this array
@@ -207,6 +242,7 @@ public:
   static int GetGlobalNodeID( vtkDataSet *data, int localID );
   static int GetGlobalNodeID( vtkDataSet *data, int localID, 
       int searchType );
+  static const char* GetImplicitNodeIdArrayName() { return "ImplicitNodeId"; }  
 
   // Description:
   // Geometric locations can include displacements.  By default, 
@@ -236,6 +272,16 @@ public:
   // added to the vertex coordinates.
   virtual void SetModeShapeTime( double phase );
   double GetModeShapeTime();
+
+  // Description:
+  // If this flag is on (the default) and HasModeShapes is also on, then this
+  // reader will report a continuous time range [0,1] and animate the
+  // displacements in a periodic sinusoid.  If this flag is off and
+  // HasModeShapes is on, this reader ignores time.  This flag has no effect if
+  // HasModeShapes is off.
+  virtual void SetAnimateModeShapes(int flag);
+  int GetAnimateModeShapes();
+  vtkBooleanMacro(AnimateModeShapes, int);
 
   // Description:
   // FIXME
@@ -312,10 +358,10 @@ public:
     { this->SetObjectAttributeStatus( objectType, objectIndex,
       this->GetObjectAttributeIndex( objectType, objectIndex, attribName ), status ); }
 
-  virtual int GetTotalNumberOfNodes();
-  virtual int GetTotalNumberOfEdges();
-  virtual int GetTotalNumberOfFaces();
-  virtual int GetTotalNumberOfElements();
+  virtual vtkIdType GetTotalNumberOfNodes();
+  virtual vtkIdType GetTotalNumberOfEdges();
+  virtual vtkIdType GetTotalNumberOfFaces();
+  virtual vtkIdType GetTotalNumberOfElements();
 
   // Descriptions:
   // By default all parts are loaded. These methods allow the user to select
@@ -377,7 +423,7 @@ public:
 
   // Description:
   //   There is a great deal of model information lost when an Exodus II
-  //   file is read in to a vtkUnstructuredGrid.  Turn this option ON 
+  //   file is read in to a vtkMultiBlockDataSet.  Turn this option ON 
   //   if you want this metadata to be read in to a vtkExodusModel object.
   //   The default is OFF.
 
@@ -621,25 +667,30 @@ public:
   void SetElementSetResultArrayStatus(const char* name, int flag)
     { this->SetObjectArrayStatus(ELEM_SET, name, flag); }
 
+  /**!\brief Fast path 
+    *
+    * The following are set using the fast-path keys found in 
+    * vtkPExodusIIReader's input information. 
+    * Fast-path keys are meant to be used by an filter that 
+    * works with temporal data. Rather than re-executing the pipeline
+    * for each timestep, since the exodus reader, as part of its API, contains
+    * a faster way to read temporal data, algorithms may use these
+    * keys to request temporal data.
+    * See also: vtkExtractArraysOverTime. 
+    */
+  //@{
   // Description:
-  // The following are set using the fast-path keys found in 
-  // vtkPExodusIIReader's input information. 
-  // Fast-path keys are meant to be used by an filter that 
-  // works with temporal data. Rather than re-executing the pipeline
-  // for each timestep, since the exodus reader, as part of its API, contains
-  // a faster way to read temporal data, algorithms may use these
-  // keys to request temporal data.
-  // See also: vtkExtractArraysOverTime. 
-
   // Set the fast-path keys. All three must be set for the fast-path
   // option to work.
   // Possible argument values: "POINT","CELL","EDGE","FACE"
   void SetFastPathObjectType(const char *type);
+  // Description:
   // Possible argument values: "INDEX","GLOBAL"
   // "GLOBAL" means the id refers to a global id
   // "INDEX" means the id refers to an index into the VTK array
   void SetFastPathIdType(const char *type);
   void SetFastPathObjectId(vtkIdType id);
+  //@}
 
   // Description:
   // Reset the user-specified parameters and flush internal arrays
@@ -660,9 +711,29 @@ public:
   void ResetSettings();
 
   // Description:
+  // Clears out the cache entries.
+  void ResetCache();
+
+  // Description:
   // Re-reads time information from the exodus file and updates
   // TimeStepRange accordingly.
   virtual void UpdateTimeInformation();
+
+  virtual void Dump();
+
+  // Description:
+  // SIL describes organization of/relationships between classifications 
+  // eg. blocks/materials/hierarchies.
+  vtkGraph* GetSIL();
+
+  // Description:
+  // Every time the SIL is updated a this will return a different value.
+  vtkGetMacro(SILUpdateStamp, int);
+
+  // Description:
+  // HACK: Used by vtkPExodusIIReader to tell is the reader produced a valid
+  // fast path output.
+  vtkGetMacro(ProducedFastPathOutput, bool);
 
 protected:
   vtkExodusIIReader();
@@ -679,8 +750,6 @@ protected:
   virtual void SetMetadata( vtkExodusIIReaderPrivate* );
   vtkGetObjectMacro(Metadata,vtkExodusIIReaderPrivate);
 
-  virtual void Dump();
-
   // Description: 
   // Returns true if XMLFileName has already been set. Otherwise, look for the XML
   // metadata file in the same directory as the data file(s) using the following
@@ -690,6 +759,21 @@ protected:
   //     artifact.dta
   //  Return true if found, false otherwise
   bool FindXMLFile();
+
+  // Time query function. Called by ExecuteInformation().
+  // Fills the TimestepValues array.
+  void GetAllTimes(vtkInformationVector*); 
+
+  // Description:
+  // Populates the TIME_STEPS and TIME_RANGE keys based on file metadata.
+  void AdvertiseTimeSteps( vtkInformation* outputInfo );
+
+  virtual void SetExodusModel( vtkExodusModel* em );
+
+  int ProcessRequest( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
+  int RequestInformation( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
+  int RequestData( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
+  //int RequestDataOverTime( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
 
   // Parameters for controlling what is read in.
   char* FileName;
@@ -709,21 +793,12 @@ protected:
   // Metadata containing a description of the currently open file.
   vtkExodusIIReaderPrivate* Metadata;
 
-  // Time query function. Called by ExecuteInformation().
-  // Fills the TimestepValues array.
-  void GetAllTimes(vtkInformationVector*); 
-
   vtkExodusModel *ExodusModel;
   int PackExodusModelOntoOutput;
   int ExodusModelMetadata;
 
-  int ProcessRequest( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
-  int RequestInformation( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
-  int RequestData( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
-  //int RequestDataOverTime( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
-
-  virtual void SetExodusModel( vtkExodusModel* em );
-
+  int SILUpdateStamp;
+  bool ProducedFastPathOutput;
 private:
   vtkExodusIIReader(const vtkExodusIIReader&); // Not implemented
   void operator=(const vtkExodusIIReader&); // Not implemented

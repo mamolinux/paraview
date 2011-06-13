@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkRemoteConnection.cxx,v $
+  Module:    vtkRemoteConnection.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,10 +22,18 @@
 #include "vtkSocketCommunicator.h"
 #include "vtkSocketController.h"
 
-vtkCxxRevisionMacro(vtkRemoteConnection, "$Revision: 1.2 $");
+#include <vtkstd/vector>
+
+class vtkRemoteConnection::vtkInternal : public
+                                         vtkstd::vector<vtkRemoteConnection*>
+{
+};
+
+
 //-----------------------------------------------------------------------------
 vtkRemoteConnection::vtkRemoteConnection()
 {
+  this->Internal = new vtkInternal();
   this->Controller = vtkSocketController::New();
 }
 
@@ -33,6 +41,7 @@ vtkRemoteConnection::vtkRemoteConnection()
 vtkRemoteConnection::~vtkRemoteConnection()
 {
   this->Finalize();
+  delete this->Internal;
 }
 
 //-----------------------------------------------------------------------------
@@ -42,8 +51,7 @@ vtkSocketController* vtkRemoteConnection::GetSocketController()
 }
 
 //-----------------------------------------------------------------------------
-int vtkRemoteConnection::SetSocket(vtkClientSocket* soc, 
-  int connecting_side_handshake)
+int vtkRemoteConnection::SetSocket(vtkClientSocket* soc)
 {
   vtkSocketCommunicator* comm = vtkSocketCommunicator::SafeDownCast(
     this->GetSocketController()->GetCommunicator());
@@ -55,19 +63,17 @@ int vtkRemoteConnection::SetSocket(vtkClientSocket* soc,
   comm->SetSocket(soc);
   soc->AddObserver(vtkCommand::ErrorEvent, this->GetObserver());
   comm->AddObserver(vtkCommand::ErrorEvent, this->GetObserver());
-  
-  if (connecting_side_handshake)
-    {
-    return comm->ClientSideHandshake();
-    }
-  return comm->ServerSideHandshake();
+  return comm->Handshake();
 }
 
 //-----------------------------------------------------------------------------
 int vtkRemoteConnection::ProcessCommunication()
 {
   // Just process one RMI message.
+  this->Activate(); 
   int ret = this->Controller->ProcessRMIs(0, 1);
+  this->Deactivate();
+
   if (ret != vtkMultiProcessController::RMI_NO_ERROR)
     {
     // Processing error or connection closed.
@@ -80,13 +86,17 @@ int vtkRemoteConnection::ProcessCommunication()
 //-----------------------------------------------------------------------------
 void vtkRemoteConnection::Activate()
 {
+  this->Internal->push_back(
+    vtkProcessModule::GetProcessModule()->GetActiveRemoteConnection());
   vtkProcessModule::GetProcessModule()->SetActiveRemoteConnection(this);
 }
 
 //-----------------------------------------------------------------------------
 void vtkRemoteConnection::Deactivate()
 {
-  vtkProcessModule::GetProcessModule()->SetActiveRemoteConnection(0);
+  vtkProcessModule::GetProcessModule()->SetActiveRemoteConnection(
+    this->Internal->back());
+  this->Internal->pop_back();
 }
 
 //-----------------------------------------------------------------------------

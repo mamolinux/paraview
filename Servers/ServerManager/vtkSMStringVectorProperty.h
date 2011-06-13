@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMStringVectorProperty.h,v $
+  Module:    vtkSMStringVectorProperty.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -32,11 +32,13 @@
 struct vtkSMStringVectorPropertyInternals;
 //ETX
 
+class vtkStringList;
+
 class VTK_EXPORT vtkSMStringVectorProperty : public vtkSMVectorProperty
 {
 public:
   static vtkSMStringVectorProperty* New();
-  vtkTypeRevisionMacro(vtkSMStringVectorProperty, vtkSMVectorProperty);
+  vtkTypeMacro(vtkSMStringVectorProperty, vtkSMVectorProperty);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -57,6 +59,14 @@ public:
   // Description:
   // Sets multiple elements. The size of the property is changed to match count.
   int SetElements(unsigned int count, const char* values[]);
+
+  // Description:
+  // Sets multiple elements. The size of the property is changed to match count.
+  int SetElements(vtkStringList* newvalue);
+
+  // Description:
+  // Fills up the vtkStringList instance with the current value.
+  void GetElements(vtkStringList* list);
 
   // Description:
   // Returns the value of 1 element.
@@ -104,6 +114,10 @@ public:
   // Copy all property values.
   virtual void Copy(vtkSMProperty* src);
 
+  // Description:
+  // Returns the default value, if any, specified in the XML.
+  const char* GetDefaultValue(int idx);
+
 protected:
   vtkSMStringVectorProperty();
   ~vtkSMStringVectorProperty();
@@ -129,7 +143,7 @@ protected:
 
   // Description:
   // Updates state from an XML element. Returns 0 on failure.
-  virtual int LoadState(vtkPVXMLElement* element, vtkSMStateLoaderBase* loader,
+  virtual int LoadState(vtkPVXMLElement* element, vtkSMProxyLocator* loader,
     int loadLastPushedValues=0);
 
   virtual void ChildSaveState(vtkPVXMLElement* parent, int saveLastPushedValues);

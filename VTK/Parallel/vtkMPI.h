@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMPI.h,v $
+  Module:    vtkMPI.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -16,7 +16,14 @@
 #ifndef __vtkMPI_h
 #define __vtkMPI_h
 
-#include "mpi.h"
+#ifndef USE_STDARG
+ #define USE_STDARG
+ #include "mpi.h"
+ #undef USE_STDARG
+#else
+ #include "mpi.h"
+#endif
+
 #include "vtkSystemIncludes.h"
 
 class VTK_PARALLEL_EXPORT vtkMPICommunicatorOpaqueComm
@@ -31,6 +38,32 @@ public:
 
 protected:
   MPI_Comm* Handle;
+};
+
+class VTK_PARALLEL_EXPORT vtkMPICommunicatorReceiveDataInfo
+{
+public:
+  vtkMPICommunicatorReceiveDataInfo()
+    {
+    this->Handle=0;
+    }
+  MPI_Datatype DataType;
+  MPI_Status Status;
+  MPI_Comm* Handle;
+};
+
+class VTK_PARALLEL_EXPORT vtkMPIOpaqueFileHandle
+{
+public:
+  vtkMPIOpaqueFileHandle() : Handle(MPI_FILE_NULL) { }
+  MPI_File Handle;
+};
+
+//-----------------------------------------------------------------------------
+class vtkMPICommunicatorOpaqueRequest
+{
+public:
+  MPI_Request Handle;
 };
 
 

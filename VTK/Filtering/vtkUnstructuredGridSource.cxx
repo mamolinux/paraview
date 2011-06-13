@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkUnstructuredGridSource.cxx,v $
+  Module:    vtkUnstructuredGridSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkUnstructuredGrid.h"
 
-vtkCxxRevisionMacro(vtkUnstructuredGridSource, "$Revision: 1.30 $");
 
 //----------------------------------------------------------------------------
 vtkUnstructuredGridSource::vtkUnstructuredGridSource()
@@ -41,7 +40,7 @@ vtkUnstructuredGrid *vtkUnstructuredGridSource::GetOutput()
     return NULL;
     }
   
-  return (vtkUnstructuredGrid *)(this->Outputs[0]);
+  return static_cast<vtkUnstructuredGrid *>(this->Outputs[0]);
 }
 
 //----------------------------------------------------------------------------
@@ -50,12 +49,11 @@ void vtkUnstructuredGridSource::SetOutput(vtkUnstructuredGrid *output)
   this->vtkSource::SetNthOutput(0, output);
 }
 
-
 //----------------------------------------------------------------------------
 void vtkUnstructuredGridSource::ComputeInputUpdateExtents(vtkDataObject *data)
 {
   int piece, numPieces, ghostLevel;
-  vtkUnstructuredGrid *output = (vtkUnstructuredGrid *)data;
+  vtkUnstructuredGrid *output = static_cast<vtkUnstructuredGrid *>(data);
   int idx;
 
   output->GetUpdateExtent(piece, numPieces, ghostLevel);

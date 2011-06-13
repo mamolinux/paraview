@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkWrapClientServer.c,v $
+  Module:    vtkWrapClientServer.c
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -14,6 +14,7 @@
 =========================================================================*/
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include "vtkParse.h"
 
 int numberOfWrappedFunctions = 0;
@@ -462,9 +463,616 @@ void outputFunction(FILE *fp, FileInfo *data)
 #endif
 }
 
+//--------------------------------------------------------------------------nix
+/*
+ * This structure is used internally to sort+collect individual functions.
+ * Polymorphed functions will be combined and can be handeled together.
+ *
+ */
+typedef struct _UniqueFunctionInfo
+{
+  char *Name;
+  int TotalPolymorphTypes;
+  FunctionInfo Function[20];
+} UniqueFunctionInfo;
+
+
+//--------------------------------------------------------------------------nix
+/*
+ * This structure is used to collect and hold class information. It is a
+ * modified version of FileInfo
+ *
+ */
+typedef struct _ClassInfo
+{
+  int   HasDelete;
+  int   IsAbstract;
+  int   IsConcrete;
+  char *ClassName;
+  char *FileName;
+  char *OutputFileName;
+  char *SuperClasses[10];
+  int   NumberOfSuperClasses;
+  int   NumberOfFunctions;
+  UniqueFunctionInfo Functions[1000];
+  char *NameComment;
+  char *Description;
+  char *Caveats;
+  char *SeeAlso;
+} ClassInfo;
+
+//--------------------------------------------------------------------------nix
+/* 
+ * This function makes writes a function which makes its own meta-infomation
+ * available to the caller.
+ * 
+ * @param fp Wrapper file to be written
+ * @param data The data which is written
+ */
+void outputMetaInfoExtractFunction(FILE *fp, ClassInfo *data)
+{
+  int i,j,k;
+  fprintf(fp,
+          "//-------------------------------------------------------------------------auto\n"
+          "/*\n"
+          " * %sMetaInfo function creates meta-information each time\n"
+          " * it gets called. This can be used for any Meta Object Protocol needs.\n"
+          " *\n"
+          " * @return fileinfo structure with class metadata\n"
+          " */\n"
+          "ClassInfo& %sMetaInfo()\n"
+          "{\n"
+          "  static bool once = 1;\n"
+          "  static ClassInfo data;\n"
+          "  if(once)\n"
+          "    {\n"
+          "    once = 0;\n"
+          "\n"
+          "    data.HasDelete  = %d;\n"
+          "    data.IsAbstract = %d;\n"
+          "    data.IsConcrete = %d;\n"
+          "    data.ClassName      = \"%s\";\n"
+          "    data.FileName       = \"%s\";\n"
+          "    data.OutputFileName = \"%s\";\n"
+          "      {\n",
+          data->ClassName,
+          data->ClassName,
+          data->HasDelete,
+          data->IsAbstract,
+          data->IsConcrete,
+          data->ClassName,
+          data->FileName,
+          data->OutputFileName
+          );
+  for(i=0; i < data->NumberOfSuperClasses;i++)
+    {
+    fprintf(fp,
+            "            data.SuperClasses[%d]= \"%s\";\n",
+            i,data->SuperClasses[i]
+            );
+        
+    }
+  fprintf(fp,
+          "      }\n"
+          "    data.NumberOfSuperClasses = %d;\n"
+          "    data.NumberOfFunctions = %d;\n"
+          "      {\n",
+          data->NumberOfSuperClasses,
+          data->NumberOfFunctions
+          );
+
+  for(i=0; i< data->NumberOfFunctions;i++)
+    {
+    fprintf(fp,
+            "      // %s\n"
+            "      data.Functions[%d].Name = \"%s\";\n"
+            "      data.Functions[%d].TotalPolymorphTypes = %d;\n"
+            "        {\n",
+            data->Functions[i].Name,
+            i,data->Functions[i].Name,
+            i,data->Functions[i].TotalPolymorphTypes
+            );
+    for(j=0;j<data->Functions[i].TotalPolymorphTypes;++j)
+      {
+      fprintf(fp,
+              "        //____________________________\n"
+              "        data.Functions[%d].Function[%d].Name = \"%s\";\n"
+              "        data.Functions[%d].Function[%d].NumberOfArguments = %d ;\n"
+              "        data.Functions[%d].Function[%d].ArrayFailure = %d;\n"
+              "        data.Functions[%d].Function[%d].IsPureVirtual = %d;\n"
+              "        data.Functions[%d].Function[%d].IsPublic = %d;\n"
+              "        data.Functions[%d].Function[%d].IsProtected = %d;\n"
+              "        data.Functions[%d].Function[%d].IsOperator = %d;\n"
+              "        data.Functions[%d].Function[%d].HaveHint = %d;\n"
+              "        data.Functions[%d].Function[%d].HintSize = %d;\n"
+              "          {\n",
+
+              i,j,data->Functions[i].Function[j].Name,
+              i,j,data->Functions[i].Function[j].NumberOfArguments,
+              i,j,data->Functions[i].Function[j].ArrayFailure,
+              i,j,data->Functions[i].Function[j].IsPureVirtual,
+              i,j,data->Functions[i].Function[j].IsPublic,
+              i,j,data->Functions[i].Function[j].IsProtected,
+              i,j,data->Functions[i].Function[j].IsOperator,
+              i,j,data->Functions[i].Function[j].HaveHint,
+              i,j,data->Functions[i].Function[j].HintSize
+              );
+      for(k=0;k<data->Functions[i].Function[j].NumberOfArguments;k++)
+        {
+        fprintf(fp,
+                "          data.Functions[%d].Function[%d].ArgTypes[%d]   = 0x%x;\n"
+                "          data.Functions[%d].Function[%d].ArgCounts[%d]  = %d;\n"
+                "          data.Functions[%d].Function[%d].ArgClasses[%d] = \"%s\";\n",
+                i,j,k,data->Functions[i].Function[j].ArgTypes[k],
+                i,j,k,data->Functions[i].Function[j].ArgCounts[k],
+                i,j,k,data->Functions[i].Function[j].ArgClasses[k]
+                );
+        }
+      fprintf(fp,
+              "          }\n"
+              "        data.Functions[%d].Function[%d].ReturnType  = 0x%x;\n"
+              "        data.Functions[%d].Function[%d].ReturnClass = \"%s\";\n"
+              //"              data.Functions[%d].Function[%d].Comment     = \"%s\";\n"
+              "        data.Functions[%d].Function[%d].Signature   = \"%s\";\n"
+              "        data.Functions[%d].Function[%d].IsLegacy    = %d;\n",
+              i,j,data->Functions[i].Function[j].ReturnType,
+              i,j,data->Functions[i].Function[j].ReturnClass,
+              //                i,data->Functions[i].Function[j].Comment,
+              i,j,data->Functions[i].Function[j].Signature,
+              i,j,data->Functions[i].Function[j].IsLegacy
+              );
+      }
+    fprintf(fp,
+            "        }\n"
+            );
+    }
+  fprintf(fp,
+          "      }\n"
+          //"        data.NameComment = \"%s\";\n"
+          //"        data.Description = \"%s\";\n"
+          //"        data.Caveats     = \"%s\";\n"
+          //"        data.SeeAlso     = \"%s\";\n"
+          "    }\n"
+          "  return data;\n"
+          "}\n\n"//,
+          //            data->NameComment,
+          //            data->Description,
+          //            data->Caveats,
+          //            data->SeeAlso
+          );
+}
+
+//--------------------------------------------------------------------------nix
+/*
+ * notWrappable returns true if the current-function is not wrappable.
+ * 
+ * @param currentFunction function-info being worked on
+ * 
+ * @return true if the function is not wrappable
+ */
+int notWrappable(FunctionInfo *currentFunction)
+{
+  return (currentFunction->IsOperator ||
+          currentFunction->ArrayFailure ||
+          !currentFunction->IsPublic ||
+          !currentFunction->Name);
+}
+
+//--------------------------------------------------------------------------nix
+/*
+ * managableArguments check if the functions arguments are in a form
+ * which can easily be used for automatic wrapper generation.
+ * 
+ * @param currentFunction the function beign worked on
+ * 
+ * @return true if the arguments are okay for code generation
+ */
+int managableArguments(FunctionInfo *currentFunction)
+{
+  int args_ok = 1;
+  int i;
+  
+  /* check to see if we can handle the args */
+  for (i = 0; i < currentFunction->NumberOfArguments; i++)
+    {
+    int isPointerToData = arg_is_pointer_to_data(currentFunction->ArgTypes[i],
+                                                 currentFunction->ArgCounts[i]);
+    if ((currentFunction->ArgTypes[i] % 0x10) == 0x8)
+      args_ok = 0;
+
+    /* if its a pointer arg make sure we have the ArgCount */
+    if ((currentFunction->ArgTypes[i] % 0x1000 >= 0x100) &&
+        !isPointerToData &&
+        (currentFunction->ArgTypes[i] % 0x1000 != 0x303)&&
+        (currentFunction->ArgTypes[i] % 0x1000 != 0x309)&&
+        (currentFunction->ArgTypes[i] % 0x1000 != 0x109))
+      {
+      if (currentFunction->NumberOfArguments > 1 ||
+          !currentFunction->ArgCounts[i])
+        {
+        args_ok = 0;
+        }
+      }
+    if ((currentFunction->ArgTypes[i] % 0x100 >= 0x10)&&
+        (currentFunction->ArgTypes[i] != 0x13)&&
+        (currentFunction->ArgTypes[i] != 0x14)&&
+        (currentFunction->ArgTypes[i] != 0x15)&&
+        (currentFunction->ArgTypes[i] != 0x16)&&
+        (currentFunction->ArgTypes[i] != 0x1A)&&
+        !isPointerToData)
+      {
+      args_ok = 0;
+      }
+    }
+  
+  /* if it returns an unknown class we cannot wrap it */
+  if ((currentFunction->ReturnType % 0x10) == 0x8)
+    {
+    args_ok = 0;
+    }
+  
+  if (((currentFunction->ReturnType % 0x1000)/0x100 != 0x3)&&
+      ((currentFunction->ReturnType % 0x1000)/0x100 != 0x1)&&
+      ((currentFunction->ReturnType % 0x1000)/0x100))
+    {
+    args_ok = 0;
+    }
+  if (currentFunction->NumberOfArguments &&
+      (currentFunction->ArgTypes[0] == 0x5000))
+    {
+    args_ok = 0;
+    }
+
+  /* we can't handle void * return types */
+  if ((currentFunction->ReturnType % 0x1000) == 0x302)
+    {
+    args_ok = 0;
+    }
+
+  /* watch out for functions that dont have enough info */
+  switch (currentFunction->ReturnType % 0x1000)
+    {
+    case 0x301: case 0x307:
+    case 0x304: case 0x305: case 0x306: case 0x30A: case 0x30B:
+    case 0x30C: case 0x30D:
+    case 0x313: case 0x314: case 0x315: case 0x316: case 0x31A:
+    case 0x31B: case 0x31C:
+      args_ok = currentFunction->HaveHint;
+      break;
+    }
+  return args_ok;
+}
+
+//--------------------------------------------------------------------------nix
+/*
+ * funCmp is used to compare the function names of two FunInfo data.
+ * This is used as a utility to the sort function.
+ * 
+ * @param fun1 first function data which is compared
+ * @param fun2 second function data which is compared
+ * 
+ * @return values returned by strcmp
+ */
+
+static int funCmp(const void  *fun1, const void *fun2)
+{
+  FunctionInfo *a = (FunctionInfo*)fun1;
+  FunctionInfo *b = (FunctionInfo*)fun2;
+  return strcmp(a->Name,b->Name);
+}
+
+//--------------------------------------------------------------------------nix
+/* 
+ * copy copies data from the source array to the destination
+ * 
+ * @param from the source array from which we want to copy data
+ * @param fromSize the size of the source array
+ * @param to the destination to which we wanto to copy the data
+ * 
+ * @return the size of the destination array
+ */
+/*
+int copy(FunctionInfo* from, int fromSize, FunctionInfo* to)
+{
+  int i;
+  for (i=0 ; i<fromSize;i++)
+    {
+    to[i] =  from[i];
+    }
+  return i;
+}
+*/
+
+//--------------------------------------------------------------------------nix
+/* 
+ * extractWrappable copies data from the source array to the destination
+ * array and removes unwrappable functions whenever encountered.
+ * It returns the count of the destination array.
+ * 
+ * @param from the source array from which we want to extract data
+ * @param fromSize the size of the source array
+ * @param to the destination to which we wanto to copy extracted data
+ * 
+ * @return the size of the destination array (this may not be the size of the source)
+ */
+int extractWrappable(FunctionInfo* from,
+                     int fromSize,
+                     FunctionInfo* to,
+                     char* ClassName)
+{
+  int i,j;
+  for (i=0,j=0 ; i<fromSize ;i++)
+    {
+    /* if the function is wrappable and
+       args are OK and
+       it is not a constructor or destructor */
+    if(!notWrappable(&(from[i])) &&
+       managableArguments(&(from[i])) &&
+       strcmp(ClassName,from[i].Name) && strcmp(ClassName,from[i].Name + 1))
+      {
+      to[j] =  from[i];
+      ++j;
+      }
+    }
+  return j;
+}
+
+//--------------------------------------------------------------------------nix
+/*
+ * collectUniqueFunctionInfo collects unique function. Polymorphed functions
+ * are grouped in the UniqueFunctionInfo structure.
+ * 
+ * @param src source data array with all applicable function info
+ * @param srcSize the size of the array holding this info
+ * @param dest the destnation array to store the extracted info
+ * 
+ * @return the total number of elements in the dest array
+ */
+int collectUniqueFunctionInfo(FunctionInfo *src, int srcSize, UniqueFunctionInfo *dest)
+{
+  int i,j,k;
+  i=0;
+  j=0;
+  for (i=0; i < srcSize; ++i)
+    {
+    dest[i].Name = src[i].Name;
+    dest[i].TotalPolymorphTypes = 1;
+    dest[i].Function[0]= src[i];
+    for(j=i+1; j<srcSize;j++)
+      {
+      if(funCmp(&dest[i],&src[j])==0)
+        {
+        //printf("%d [%d]> dest = %s :: src = %s\n",i,srcSize, dest[i].Name,src[j].Name);
+        //printf("    > [SAME]\n");
+        dest[i].Function[dest[i].TotalPolymorphTypes]=src[j];
+        ++dest[i].TotalPolymorphTypes;
+        for(k=j; k<srcSize-1;k++)
+          {
+          //printf("remaining = %s\n",src[k].Name);
+          src[k]=src[k+1];
+          }
+        j--;
+        srcSize--;
+        }
+      
+      }
+    }
+  return srcSize;
+}
+
+//--------------------------------------------------------------------------nix
+/*
+ * This is a format converter function which converts from traditional
+ * FileInfo format to ClassInfo format. The classInfo format combines
+ * polymorphed functions into UniqueFunctionInfo internal format.
+ * 
+ * @param data hold the collected file data form the parser
+ * @param classData the form into which we want to convert
+ */
+void getClassInfo(FileInfo *data, ClassInfo* classData)
+{
+  int i;
+  int TotalUniqueFunctions=0;
+  int TotalFunctions;
+  FunctionInfo *tempFun =(FunctionInfo*) malloc
+    (sizeof(FunctionInfo)*data->NumberOfFunctions);
+
+  /* Collect all the information */
+  classData->HasDelete = data->HasDelete;
+  classData->IsAbstract = data->IsAbstract;
+  classData->IsConcrete = data->IsConcrete;
+  classData->ClassName = data->ClassName;
+  classData->FileName = data->FileName;
+  classData->OutputFileName = data->OutputFileName;
+  classData->NumberOfSuperClasses = data->NumberOfSuperClasses;
+  for (i = 0; i < data->NumberOfSuperClasses; ++i)
+    {
+    classData->SuperClasses[i] = data->SuperClasses[i];      
+    }
+  classData->NameComment = data->NameComment;
+  classData->Description = data->Description;
+  classData->Caveats = data->Caveats;
+  classData->SeeAlso = data->SeeAlso;
+
+  /* Collect only wrappable functions*/
+  TotalFunctions = extractWrappable(&data->Functions[0],
+                                    data->NumberOfFunctions,
+                                    tempFun,
+                                    data->ClassName);
+  /* Sort the function data. */
+  //qsort(tempFun,TotalFunctions,sizeof(FunctionInfo),funCmp);
+  
+/*   for(i=0;i<TotalFunctions;i++) */
+/*     { */
+/*     printf("(funargs %s %d)\n",tempFun[i].Name,tempFun[i].NumberOfArguments); */
+/*     } */
+
+//  printf("START\n");  
+  /* Collect unique and group polymorphed functions in UniqueFunctionInfo */
+  TotalUniqueFunctions = collectUniqueFunctionInfo(tempFun,
+                                                   TotalFunctions,
+                                                   classData->Functions);
+//  printf("END\n");
+  
+ /*  for(i=0;i<TotalUniqueFunctions;i++) */
+/*     { */
+/*     printf("(funargs %s %d)\n",tempFun[i].Name,tempFun[i].NumberOfArguments); */
+/*     } */
+  
+  classData->NumberOfFunctions = TotalUniqueFunctions;
+  free(tempFun);
+}
+
+//--------------------------------------------------------------------------nix
+/* 
+ * Checks if the given string in unique in a list of strings 
+ * 
+ * @param main The main class name which is compared with others
+ * @param list The list which is compared with
+ * @param total total number of elements in the list
+ * 
+ * @return 0 if found and 1 if not
+ */
+int isUniqueString(char* main, char *list[], int total)
+{
+  int i;
+  for (i = 0; i < total; ++i)
+    {
+    if(strcmp(main,list[i])==0)
+      return 0;
+    }
+  return 1;
+}
+
+//--------------------------------------------------------------------------nix
+/*
+ * This function takes a list of class names and replaces with a unique list
+ * The total unique elements is returned
+ * 
+ * @param classes IN/OUT List to hold the classes
+ * @param total IN the total number of classes
+ * 
+ * @return the total list of unique classes
+ */
+int uniqueClasses(char *classes[],int total,char *classSelfName)
+{
+  int i,j=0;
+  char *temp[1000];
+  char* current_class_name;
+  for (i = total-1; i>=0; --i)
+  {
+    current_class_name = classes[i];
+    if (strcmp(current_class_name,classSelfName)!=0  &&
+       // hack
+       strcmp(current_class_name,"vtkClientServerStream")!=0 &&
+       isUniqueString(current_class_name,&temp[0],j)
+       // && strcmp(classes[i],"vtkObjectBase")!=0)
+       )
+      {
+      temp[j]= current_class_name;
+      ++j;
+      }
+  }
+  for(i=0;i<j;++i)
+    {
+    classes[i]=temp[i];
+    }
+  return j;
+}
+
+//--------------------------------------------------------------------------nix
+/*
+ * This is used to extract all the other classes used. This includes
+ * superclasses, class data type passed as parameters and class
+ * data-types returned by the methods.
+ * 
+ * @param data IN -> to extract a list of other classes used
+ * @param classes OUT <- the structure to hold the extracted classes
+ * 
+ * @return the count of the extracted unique classes
+ */
+int extractOtherClassesUsed(ClassInfo *data, char * classes[])
+{
+  int i,j,k;
+  int count=0;
+  // Collect all the superclasses
+  for ( i = 0; i < data->NumberOfSuperClasses; ++i)
+    classes[i]=data->SuperClasses[i];
+  count = data->NumberOfSuperClasses;
+  // return count; // HACK only returns the super classes
+  
+  // Collect all the functions params and return types
+  for ( i = 0; i < data->NumberOfFunctions; ++i)
+    {
+    for (j = 0; j < data->Functions[i].TotalPolymorphTypes; ++j)
+      {
+      for (k=0; k < data->Functions[i].Function[j].NumberOfArguments; ++k)
+        {
+        if(data->Functions[i].Function[j].ArgTypes[k] % 16 ==9)
+          {
+          if (data->Functions[i].Function[j].ArgExternals[k] == 0)
+            {
+            classes[count]=data->Functions[i].Function[j].ArgClasses[k];
+            ++count;
+            }
+          }
+        }
+      if(data->Functions[i].Function[j].ReturnType % 16 == 9)
+        {
+        if (data->Functions[i].Function[j].ReturnExternal == 0)
+          {
+          classes[count]=data->Functions[i].Function[j].ReturnClass;
+          ++count;
+          }
+        }
+      }
+    }
+  return uniqueClasses(classes,count,data->ClassName);
+}
+
+//--------------------------------------------------------------------------nix
+/*
+ * outputs the "Object"_Init(vtkClientServerInterpreter*csi) file. This is
+ * used to register and initialize the classes and their dependent objects
+ * to the ClientServerInterpreter. Dependent objects include superclasses
+ * Objects passed as parameters and object types returned.
+ * 
+ * @param fp file to write into
+ * @param data data which will be used to write into file
+ */
+void output_InitFunction(FILE *fp, ClassInfo *data)
+{
+  char* classes[1000];
+  int totalClasses,i;
+  totalClasses=  extractOtherClassesUsed(data,classes);
+  fprintf(fp,"\n");
+  for (i=0; i < totalClasses; ++i)
+    {
+    fprintf(fp,"void %s_Init(vtkClientServerInterpreter* csi);\n",classes[i]);
+    }
+  fprintf(fp,
+          "\n"
+          "//-------------------------------------------------------------------------auto\n"
+          "void VTK_EXPORT %s_Init(vtkClientServerInterpreter* csi)\n"
+          "{\n"
+          "  static bool once;\n"
+          "  if(!once)\n"
+          "    {\n"
+          "    once = true;\n", data->ClassName);
+  for (i=0; i < totalClasses; ++i)
+    fprintf(fp,"    %s_Init(csi);\n",classes[i]); 
+  if(data->IsConcrete)
+    fprintf(fp,"    csi->AddNewInstanceFunction(\"%s\", %sClientServerNewCommand);\n",
+            data->ClassName,data->ClassName);
+  fprintf(fp,"    csi->AddCommandFunction(\"%s\", %sCommand);\n",
+          data->ClassName,data->ClassName);
+  fprintf(fp, "    }\n}\n");
+}
+
 /* print the parsed structures */
 void vtkParseOutput(FILE *fp, FileInfo *data)
 {
+  ClassInfo *classData;
   int i;
 
   fprintf(fp,"// ClientServer wrapper for %s object\n//\n",data->ClassName);
@@ -528,7 +1136,7 @@ void vtkParseOutput(FILE *fp, FileInfo *data)
             "    {\n"
             "    vtkOStrStreamWrapper vtkmsg;\n"
             "    vtkmsg << \"Cannot cast \" << ob->GetClassName() << \" object to %s.  \"\n"
-            "           << \"This probably means the class specifies the incorrect superclass in vtkTypeRevisionMacro.\";\n"
+            "           << \"This probably means the class specifies the incorrect superclass in vtkTypeMacro.\";\n"
             "    resultStream.Reset();\n"
             "    resultStream << vtkClientServerStream::Error\n"
             "                 << vtkmsg.str() << 0 << vtkClientServerStream::End;\n"
@@ -603,4 +1211,10 @@ void vtkParseOutput(FILE *fp, FileInfo *data)
   fprintf(fp,
           "  return 0;\n"
           "}\n");
+  
+  classData = (ClassInfo*)malloc(sizeof(ClassInfo));
+  getClassInfo(data,classData);
+  output_InitFunction(fp,classData);
+  free(classData);
 }
+

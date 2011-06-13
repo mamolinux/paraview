@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolyLineToRectilinearGridFilter.h,v $
+  Module:    vtkPolyLineToRectilinearGridFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -32,7 +32,7 @@ class VTK_EXPORT vtkPolyLineToRectilinearGridFilter :
 {
 public:
   static vtkPolyLineToRectilinearGridFilter* New();
-  vtkTypeRevisionMacro(vtkPolyLineToRectilinearGridFilter, 
+  vtkTypeMacro(vtkPolyLineToRectilinearGridFilter,
     vtkRectilinearGridAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 

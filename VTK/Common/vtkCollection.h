@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCollection.h,v $
+  Module:    vtkCollection.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -46,7 +46,7 @@ class vtkCollectionIterator;
 class VTK_COMMON_EXPORT vtkCollection : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkCollection,vtkObject);
+  vtkTypeMacro(vtkCollection,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -58,6 +58,11 @@ public:
   void AddItem(vtkObject *);
 
   // Description:
+  // Insert item into the list after the i'th item. Does not prevent duplicate entries.
+  // If i < 0 the item is placed at the top of the list.
+  void InsertItem(int i, vtkObject *);
+
+  // Description:
   // Replace the i'th item in the collection with a
   void ReplaceItem(int i, vtkObject *);
 
@@ -67,7 +72,7 @@ public:
   // GetNextItemAsObject (or GetNextItem in derived class).  The list WILL
   // be shortened if a valid index is given!  If this->Current is equal to the
   // element being removed, have it point to then next element in the list.
-  void RemoveItem(int i);  
+  void RemoveItem(int i);
 
   // Description:
   // Remove an object from the list. Removes the first object found, not
@@ -80,9 +85,10 @@ public:
   void RemoveAllItems();
 
   // Description:
-  // Search for an object and return location in list. If location == 0,
-  // object was not found.
-  int  IsItemPresent(vtkObject *);
+  // Search for an object and return location in list. If the return value is
+  // 0, the object was not found. If the object was found, the location is
+  // the return value-1.
+  int IsItemPresent(vtkObject *a);
 
   // Description:
   // Return the number of objects in the list.

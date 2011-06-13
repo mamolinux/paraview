@@ -6,21 +6,27 @@ SET(CTEST_CUSTOM_MEMCHECK_IGNORE
   Example-vtkMy
 
   # These tests do not actually run any VTK code
-  HeaderTesting-Common          
-  HeaderTesting-Filtering       
-  HeaderTesting-Graphics        
-  HeaderTesting-Imaging         
-  HeaderTesting-IO              
-  HeaderTesting-Rendering       
-  HeaderTesting-Hybrid          
-  HeaderTesting-Parallel        
-  HeaderTesting-PVServer-Common 
+  HeaderTesting-Common
+  HeaderTesting-Filtering
+  HeaderTesting-Graphics
+  HeaderTesting-GenericFiltering
+  HeaderTesting-Imaging
+  HeaderTesting-IO
+  HeaderTesting-Rendering
+  HeaderTesting-VolumeRendering
+  HeaderTesting-Hybrid
+  HeaderTesting-Parallel
+  HeaderTesting-Widgets
+  HeaderTesting-Infovis
+  HeaderTesting-Geovis
+  HeaderTesting-Views
+
+  HeaderTesting-PVServer-Common
   HeaderTesting-PVServer-Filters
   HeaderTesting-PVServer-ServerManager
   HeaderTesting-KWCommon
-  HeaderTesting-KWWidgets       
+  HeaderTesting-KWWidgets
   HeaderTesting-PVGUI-Client
-  HeaderTesting-Widgets
   
   PrintSelf-KWWidgets	
   PrintSelf-PVGUI-Client
@@ -65,7 +71,6 @@ SET(CTEST_CUSTOM_WARNING_EXCEPTION
   "tk8.4.5/[^/]+/[^/]+.c[:\"]"
   "VTK/Utilities/vtktiff/"      
   "VTK/Utilities/vtkmpeg2encode/"      
-  "Utilities/hdf5/"
   "xtree.[0-9]+. : warning C4702: unreachable code"
   "warning LNK4221"
   "variable .var_args[2]*. is used before its value is set"
@@ -79,14 +84,70 @@ SET(CTEST_CUSTOM_WARNING_EXCEPTION
   "include/features.h"
   "Qt/Python/pqPythonStream"
   "python.+/pyconfig.h"
-  "vtkfreetype/src"
+  "vtkfreetype.src"
+  "vtkfreetype.include"
   "OSServices.framework"
   "QD.framework/Headers/Quickdraw.h"
   "warning: argument .+ might be clobbered by .longjmp. or .vfork."
   "Microsoft Visual Studio/VC98/include"
   ".include.qtcore"
-  "Xdmf2/libsrc"
+  "[Xx]dmf.libsrc"
+  "[Xx]dmf2.libsrc"
+  ".include.openmpi"
+  "warning LNK4098"
+  "include/mpicxx.h"
+  "mpi4py"
+  "ClientServer.cxx"
+  "vtkexodus2.*conversion from 'size_t' to 'int', possible loss of data"
+  
+  # Supress warning from Utilities, these are 3rd party code
+  # so many a times there's not much we can fix.
+  "Utilities.mpi4py"
+  "Utilities.Xdmf2.libsrc"
+  "Utilities.Xdmf2.Ice"
+  "Utilities.IceT"
+  "Utilities.hdf5"
+  "vtk.*tab.c"
+  "Utilities.vtksqlite"
+  "Utilities.vtkexodus2"
+  "Utilities.VPIC"
+  "Utilities.vtkpng"
+
+  # suppress warning from H5Part library.
+  ".H5Part.src"
+
+  # ignore all size_t to int conversion warnings.
+  "conversion from 'size_t' to"
   )
+
+SET(CTEST_CUSTOM_WARNING_EXCEPTION
+  ${CTEST_CUSTOM_WARNING_EXCEPTION}
+  # Some VTK dashboards include building bits of Qt which produce lots of
+  # the following warnings when built with the MS compilers. Qt guys should
+  # fix their code. Until they do, keep the Qt chatter off the VTK dashboard
+  # results:
+  "include.[Qq]t([Cc]ore|[Gg]ui).*warning C4127: conditional expression is constant"
+  "[Qq]t.*h.*warning.*declaration of .* shadows a member of .this"
+  "[Qq]t.*h.*warning.*(copy constructor|assignment operator) could not be generated"
+
+  # disable any warning coming from Qt headers.
+  "[Qq]t.*/include/qt.*"
+
+  # disable warnings from UI files.
+  "ui_[^\\.]+.h"
+  )
+
+IF(APPLE)
+SET(CTEST_CUSTOM_WARNING_EXCEPTION
+  ${CTEST_CUSTOM_WARNING_EXCEPTION}
+  "warning -.: directory name .* does not exist"
+  "OpenTransport.*warning.*is deprecated"
+
+  # Somebody will have to get rid of these calls eventually (bug 4001) to
+  # eliminate these warnings. For now, mask them out of dashboard results:
+  "vtkCarbonRenderWindow.cxx.*warning: .(New|Diff|Equal|Dispose)Rgn. is deprecated"
+  )
+ENDIF(APPLE)
 
 SET(CTEST_CUSTOM_COVERAGE_EXCLUDE
   ${CTEST_CUSTOM_COVERAGE_EXCLUDE}
@@ -99,5 +160,6 @@ SET(CTEST_CUSTOM_COVERAGE_EXCLUDE
   "moc_[^\\.]+.cxx"
   "ui_[^\\.]+.h"
   "qrc_[^\\.]+.cxx"
+  "Utilities.Xdmf2.libsrc.*"
   )
 

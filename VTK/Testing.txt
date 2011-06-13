@@ -1,4 +1,4 @@
-How to run and create tests....
+How to run and create tests.... 
 
 In creating tests there are a few goals to strive for.
 
@@ -127,9 +127,3 @@ make ExperimentalTest
 
 on windows there are targets in the workspace for Experiemental and
 ExperimentalTest
-
-
-
-
-
-

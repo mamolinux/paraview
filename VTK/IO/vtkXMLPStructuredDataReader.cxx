@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLPStructuredDataReader.cxx,v $
+  Module:    vtkXMLPStructuredDataReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,19 +18,19 @@
 #include "vtkDataSet.h"
 #include "vtkExtentSplitter.h"
 #include "vtkInformation.h"
+#include "vtkInformationVector.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
-#include "vtkTableExtentTranslator.h"
+//#include "vtkTableExtentTranslator.h"
 #include "vtkXMLDataElement.h"
 #include "vtkXMLStructuredDataReader.h"
 
 #include <vtksys/ios/sstream>
 
-vtkCxxRevisionMacro(vtkXMLPStructuredDataReader, "$Revision: 1.23 $");
 
 //----------------------------------------------------------------------------
 vtkXMLPStructuredDataReader::vtkXMLPStructuredDataReader()
 {
-  this->ExtentTranslator = vtkTableExtentTranslator::New();
+  //this->ExtentTranslator = vtkTableExtentTranslator::New();
   this->ExtentSplitter = vtkExtentSplitter::New();
   this->PieceExtents = 0;
 }
@@ -40,7 +40,7 @@ vtkXMLPStructuredDataReader::~vtkXMLPStructuredDataReader()
 {
   if(this->NumberOfPieces) { this->DestroyPieces(); }
   this->ExtentSplitter->Delete();
-  this->ExtentTranslator->Delete();
+  //this->ExtentTranslator->Delete();
 }
 
 //----------------------------------------------------------------------------
@@ -52,7 +52,8 @@ void vtkXMLPStructuredDataReader::PrintSelf(ostream& os, vtkIndent indent)
 //----------------------------------------------------------------------------
 vtkExtentTranslator* vtkXMLPStructuredDataReader::GetExtentTranslator()
 {
-  return this->ExtentTranslator;
+  return 0;
+  //return this->ExtentTranslator;
 }
 
 //----------------------------------------------------------------------------
@@ -75,13 +76,14 @@ vtkIdType vtkXMLPStructuredDataReader::GetNumberOfCells()
 void vtkXMLPStructuredDataReader::ReadXMLData()
 {
   // Get the requested Update Extent.
-  this->GetOutputAsDataSet(0)->GetUpdateExtent(this->UpdateExtent);
+  vtkInformation* outInfo = this->GetCurrentOutputInformation();
+  outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(),
+      this->UpdateExtent);
   
   vtkDebugMacro("Updating extent "
                 << this->UpdateExtent[0] << " " << this->UpdateExtent[1] << " "
                 << this->UpdateExtent[2] << " " << this->UpdateExtent[3] << " "
-                << this->UpdateExtent[4] << " " << this->UpdateExtent[5]
-                << "\n");  
+                << this->UpdateExtent[4] << " " << this->UpdateExtent[5]);
   
   // Prepare increments for the update extent.
   this->ComputePointDimensions(this->UpdateExtent, this->PointDimensions);
@@ -165,18 +167,37 @@ void vtkXMLPStructuredDataReader::ReadXMLData()
 }
 
 //----------------------------------------------------------------------------
+int vtkXMLPStructuredDataReader::RequestInformation(vtkInformation *request,
+    vtkInformationVector **inputVector,
+    vtkInformationVector *outputVector)
+{
+
+  // Tell the output to use the table extent translator to provide the
+  // correct piece breakdown for the file layout.
+  /*
+  outputVector->GetInformationObject(0)->Set(
+      vtkStreamingDemandDrivenPipeline::EXTENT_TRANSLATOR(),
+      this->ExtentTranslator);
+   */
+  
+  return this->Superclass::RequestInformation(
+      request, inputVector, outputVector);
+}
+
+//----------------------------------------------------------------------------
 int
 vtkXMLPStructuredDataReader::ReadPrimaryElement(vtkXMLDataElement* ePrimary)
 {
   if(!this->Superclass::ReadPrimaryElement(ePrimary)) { return 0; }
-  vtkDataSet* output = this->GetOutputAsDataSet(0);
 
   // Get the whole extent attribute.
   int extent[6];
   if(ePrimary->GetVectorAttribute("WholeExtent", 6, extent) == 6)
     {
     // Set the output's whole extent.
-    output->SetWholeExtent(extent);
+    vtkInformation* outInfo = this->GetCurrentOutputInformation();
+    outInfo->Set(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(),
+        extent, 6);
 
     // Check each axis to see if it has cells.
     for(int a=0; a < 3; ++a)
@@ -203,7 +224,8 @@ vtkXMLPStructuredDataReader::CopyOutputInformation(vtkInformation* outInfo,
   this->Superclass::CopyOutputInformation(outInfo, port);
 
   // All structured data has a whole extent.
-  vtkInformation* localInfo = this->GetExecutive()->GetOutputInformation(port);
+  vtkInformation *localInfo = 
+    this->GetExecutive()->GetOutputInformation( port );
   if(localInfo->Has(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT()))
     {
     outInfo->CopyEntry(localInfo,
@@ -212,28 +234,17 @@ vtkXMLPStructuredDataReader::CopyOutputInformation(vtkInformation* outInfo,
 }
 
 void vtkXMLPStructuredDataReader::SetupOutputData()
-  {
-  this->Superclass::SetupOutputData();
-
-  // Tell the output to use the table extent translator to provide the
-  // correct piece breakdown for the file layout.
-  this->GetOutputAsDataSet(0)->SetExtentTranslator(this->ExtentTranslator);
-  }
-
-
-//----------------------------------------------------------------------------
-void vtkXMLPStructuredDataReader::SetupEmptyOutput()
 {
-  // Special extent to indicate no input.
-  this->GetOutputAsDataSet(0)->SetUpdateExtent(1, 0, 1, 0, 1, 0);
+  this->Superclass::SetupOutputData();
 }
+
 
 //----------------------------------------------------------------------------
 void vtkXMLPStructuredDataReader::SetupPieces(int numPieces)
 {
   this->Superclass::SetupPieces(numPieces);
-  this->ExtentTranslator->SetNumberOfPiecesInTable(this->NumberOfPieces);
-  this->ExtentTranslator->SetMaximumGhostLevel(this->GhostLevel);
+  //this->ExtentTranslator->SetNumberOfPiecesInTable(this->NumberOfPieces);
+  //this->ExtentTranslator->SetMaximumGhostLevel(this->GhostLevel);
   this->PieceExtents = new int[6*this->NumberOfPieces];
   int i;
   for(i=0;i < this->NumberOfPieces;++i)
@@ -268,9 +279,9 @@ int vtkXMLPStructuredDataReader::ReadPiece(vtkXMLDataElement* ePiece)
     }
   
   // Set this table entry in the extent translator.
-  this->ExtentTranslator->SetExtentForPiece(this->Piece, pieceExtent);
-  this->ExtentTranslator->SetPieceAvailable(this->Piece,
-                                            this->CanReadPiece(this->Piece));
+  //this->ExtentTranslator->SetExtentForPiece(this->Piece, pieceExtent);
+  //this->ExtentTranslator->SetPieceAvailable(this->Piece,
+  //                                          this->CanReadPiece(this->Piece));
   
   return 1;
 }
@@ -415,12 +426,17 @@ int vtkXMLPStructuredDataReader::ComputePieceSubExtents()
   int i;
   for(i=0;i < this->NumberOfPieces;++i)
     {
-    if(this->CanReadPiece(i))
+    //if(this->CanReadPiece(i))
       {
       // Add the exact extent provided by the piece to the splitter.
-      int extent[6];
-      this->PieceReaders[i]->UpdateInformation();
-      this->PieceReaders[i]->GetOutputAsDataSet()->GetWholeExtent(extent);
+      // BUG: This was causing all processes to read the meta-data for all
+      // pieces which is a nightmare!!! Using the this->PieceExtents information
+      // which we had already collected while reading the pvti file for
+      // determining the piece extents.
+      // int extent[6];
+      //this->PieceReaders[i]->UpdateInformation();
+      //this->PieceReaders[i]->GetOutputAsDataSet()->GetWholeExtent(extent);
+      int *extent = this->PieceExtents + 6*i;
       this->ExtentSplitter->AddExtentSource(i, 0, extent);
       }
     }

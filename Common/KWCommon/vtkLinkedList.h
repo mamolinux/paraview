@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkLinkedList.h,v $
+  Module:    vtkLinkedList.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkHierarchicalBoxDataSet.cxx,v $
+  Module:    vtkHierarchicalBoxDataSet.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -14,29 +14,32 @@
 =========================================================================*/
 #include "vtkHierarchicalBoxDataSet.h"
 
-#include "vtkHierarchicalBoxDataSetInternal.h"
-
-#include "vtkMultiGroupDataInformation.h"
+#include "vtkAMRBox.h"
+#include "vtkHierarchicalBoxDataIterator.h"
 #include "vtkInformation.h"
 #include "vtkInformationIdTypeKey.h"
+#include "vtkInformationIntegerKey.h"
 #include "vtkInformationIntegerVectorKey.h"
 #include "vtkInformationKey.h"
 #include "vtkInformationVector.h"
+#include "vtkMultiPieceDataSet.h"
 #include "vtkObjectFactory.h"
 #include "vtkUniformGrid.h"
 #include "vtkUnsignedCharArray.h"
 
-vtkCxxRevisionMacro(vtkHierarchicalBoxDataSet, "$Revision: 1.17 $");
+#include <vtkstd/vector>
+#include <assert.h>
+
 vtkStandardNewMacro(vtkHierarchicalBoxDataSet);
 
 vtkInformationKeyMacro(vtkHierarchicalBoxDataSet,BOX,IntegerVector);
 vtkInformationKeyMacro(vtkHierarchicalBoxDataSet,NUMBER_OF_BLANKED_POINTS,IdType);
+vtkInformationKeyMacro(vtkHierarchicalBoxDataSet,REFINEMENT_RATIO,Integer);
 
 typedef vtkstd::vector<vtkAMRBox> vtkAMRBoxList;
 //----------------------------------------------------------------------------
 vtkHierarchicalBoxDataSet::vtkHierarchicalBoxDataSet()
 {
-  this->BoxInternal = new vtkHierarchicalBoxDataSetInternal;
   this->ScalarRange[0]=VTK_DOUBLE_MAX;
   this->ScalarRange[1]=VTK_DOUBLE_MIN;
 }
@@ -44,22 +47,102 @@ vtkHierarchicalBoxDataSet::vtkHierarchicalBoxDataSet()
 //----------------------------------------------------------------------------
 vtkHierarchicalBoxDataSet::~vtkHierarchicalBoxDataSet()
 {
-  delete this->BoxInternal;
+}
+
+//----------------------------------------------------------------------------
+vtkCompositeDataIterator* vtkHierarchicalBoxDataSet::NewIterator()
+{
+  vtkHierarchicalBoxDataIterator* iter = vtkHierarchicalBoxDataIterator::New();
+  iter->SetDataSet(this);
+  return iter;
+}
+
+//----------------------------------------------------------------------------
+void vtkHierarchicalBoxDataSet::SetNumberOfLevels(unsigned int numLevels)
+{
+  this->Superclass::SetNumberOfChildren(numLevels);
+
+  // Initialize each level with a vtkMultiPieceDataSet. 
+  // vtkMultiPieceDataSet is an overkill here, since the datasets with in a
+  // level cannot be composite datasets themselves. 
+  // This will make is possible for the user to set information with each level
+  // (in future).
+  for (unsigned int cc=0; cc < numLevels; cc++)
+    {
+    if (!this->Superclass::GetChild(cc))
+      {
+      vtkMultiPieceDataSet* mds = vtkMultiPieceDataSet::New();
+      this->Superclass::SetChild(cc, mds);
+      mds->Delete();
+      }
+    }
+}
+
+//----------------------------------------------------------------------------
+unsigned int vtkHierarchicalBoxDataSet::GetNumberOfLevels()
+{
+  return this->Superclass::GetNumberOfChildren();
+}
+
+//----------------------------------------------------------------------------
+void vtkHierarchicalBoxDataSet::SetNumberOfDataSets(unsigned int level, 
+  unsigned int numDS)
+{
+  if (level >= this->GetNumberOfLevels())
+    {
+    this->SetNumberOfLevels(level+1);
+    }
+  vtkMultiPieceDataSet* levelDS = vtkMultiPieceDataSet::SafeDownCast(
+    this->Superclass::GetChild(level));
+  if (levelDS)
+    {
+    levelDS->SetNumberOfPieces(numDS);
+    }
+}
+
+//----------------------------------------------------------------------------
+unsigned int vtkHierarchicalBoxDataSet::GetNumberOfDataSets(unsigned int level)
+{
+  vtkMultiPieceDataSet* levelDS = vtkMultiPieceDataSet::SafeDownCast(
+    this->Superclass::GetChild(level));
+  if (levelDS)
+    {
+    return levelDS->GetNumberOfPieces();
+    }
+  return 0;
+}
+
+//----------------------------------------------------------------------------
+void vtkHierarchicalBoxDataSet::SetDataSet(
+  unsigned int level, unsigned int id,
+  int LoCorner[3], int HiCorner[3], vtkUniformGrid* dataSet)
+{
+  vtkAMRBox box(3, LoCorner, HiCorner);
+  this->SetDataSet(level, id, box, dataSet);
 }
 
 //----------------------------------------------------------------------------
 void vtkHierarchicalBoxDataSet::SetDataSet(
   unsigned int level, unsigned int id, vtkAMRBox& box, vtkUniformGrid* dataSet)
 {
-  this->Superclass::SetDataSet(level, id, dataSet);
-
-  vtkInformation* info =
-    this->MultiGroupDataInformation->GetInformation(level, id);
-  if (info)
+  if (level >= this->GetNumberOfLevels())
     {
-    info->Set(BOX(),
-              box.LoCorner[0], box.LoCorner[1], box.LoCorner[2],
-              box.HiCorner[0], box.HiCorner[1], box.HiCorner[2]);
+    this->SetNumberOfLevels(level+1);
+    }
+  vtkMultiPieceDataSet* levelDS = vtkMultiPieceDataSet::SafeDownCast(
+    this->Superclass::GetChild(level));
+  if (levelDS)
+    {
+    levelDS->SetPiece(id, dataSet);
+    vtkInformation* info = levelDS->GetMetaData(id);
+    if (info)
+      {
+      const int *loCorner=box.GetLoCorner();
+      const int *hiCorner=box.GetHiCorner();
+      info->Set(BOX(),
+        loCorner[0], loCorner[1], loCorner[2],
+        hiCorner[0], hiCorner[1], hiCorner[2]);
+      }
     }
 }
 
@@ -68,66 +151,112 @@ vtkUniformGrid* vtkHierarchicalBoxDataSet::GetDataSet(unsigned int level,
                                                       unsigned int id,
                                                       vtkAMRBox& box)
 {
-  if (this->Internal->DataSets.size() <= level)
+  if (this->GetNumberOfLevels() <= level ||
+    this->GetNumberOfDataSets(level) <= id)
     {
     return 0;
     }
 
-  vtkMultiGroupDataSetInternal::GroupDataSetsType& ldataSets =
-    this->Internal->DataSets[level];
-  if (ldataSets.size() <= id)
+  vtkMultiPieceDataSet* levelDS = vtkMultiPieceDataSet::SafeDownCast(
+    this->Superclass::GetChild(level));
+  if (levelDS)
     {
-    return 0;
-    }
-
-  if (!ldataSets[id])
-    {
-    return 0;
-    }
-
-  vtkInformation* info =
-    this->MultiGroupDataInformation->GetInformation(level, id);
-  if (info)
-    {
-    int* boxVec = info->Get(BOX());
-    if (boxVec)
+    vtkUniformGrid* ds = vtkUniformGrid::SafeDownCast(levelDS->GetPiece(id));
+    vtkInformation* info = levelDS->GetMetaData(id);
+    if (info)
       {
-      vtkAMRBoxInitialize<3>(box.LoCorner, box.HiCorner,
-                             boxVec      , boxVec+3);
+      int* boxVec = info->Get(BOX());
+      if (boxVec)
+        {
+        box.SetDimensions(boxVec,boxVec+3);
+        }
       }
+    return ds;
     }
-  return static_cast<vtkUniformGrid*>(ldataSets[id].GetPointer());
+  return 0;
 }
 
 //----------------------------------------------------------------------------
 void vtkHierarchicalBoxDataSet::SetRefinementRatio(unsigned int level,
                                                    int ratio)
 {
-  if (level >= this->BoxInternal->RefinementRatios.size())
+  assert("pre: valid_ratio" && ratio>=2);
+  if (level >= this->GetNumberOfLevels())
     {
-    this->BoxInternal->RefinementRatios.resize(level+1);
+    this->SetNumberOfLevels(level+1);
     }
-  this->BoxInternal->RefinementRatios[level] = ratio;
+
+  vtkInformation* info = this->Superclass::GetChildMetaData(level);
+  info->Set(REFINEMENT_RATIO(), ratio);
 }
 
 //----------------------------------------------------------------------------
 int vtkHierarchicalBoxDataSet::GetRefinementRatio(unsigned int level)
 {
-  if (level >= this->BoxInternal->RefinementRatios.size())
+  if (!this->Superclass::HasChildMetaData(level))
     {
     return 0;
     }
-  return this->BoxInternal->RefinementRatios[level];
+
+  vtkInformation* info = this->Superclass::GetChildMetaData(level);
+  if (!info)
+    {
+    return 0;
+    }
+  return info->Has(REFINEMENT_RATIO())? info->Get(REFINEMENT_RATIO()): 0;
+}
+
+//----------------------------------------------------------------------------
+int vtkHierarchicalBoxDataSet::GetRefinementRatio(vtkCompositeDataIterator* iter)
+{
+  if (!this->HasMetaData(iter))
+    {
+    return 0;
+    }
+  vtkInformation* info = this->GetMetaData(iter);
+  if (!info)
+    {
+    return 0;
+    }
+  return info->Has(REFINEMENT_RATIO())? info->Get(REFINEMENT_RATIO()): 0;
+}
+
+//----------------------------------------------------------------------------
+vtkInformation* vtkHierarchicalBoxDataSet::GetMetaData(unsigned int level,
+  unsigned int index)
+{
+  vtkMultiPieceDataSet* levelMDS = vtkMultiPieceDataSet::SafeDownCast(
+    this->GetChild(level));
+  if (levelMDS)
+    {
+    return levelMDS->GetMetaData(index);
+    }
+  return 0;
+}
+
+//----------------------------------------------------------------------------
+int vtkHierarchicalBoxDataSet::HasMetaData(unsigned int level,
+  unsigned int index)
+{
+  vtkMultiPieceDataSet* levelMDS = vtkMultiPieceDataSet::SafeDownCast(
+    this->GetChild(level));
+  if (levelMDS)
+    {
+    return levelMDS->HasMetaData(index);
+    }
+
+  return 0;
 }
 
 //----------------------------------------------------------------------------
 int vtkHierarchicalBoxDataSetIsInBoxes(vtkAMRBoxList& boxes,
                                        int i, int j, int k)
 {
-  vtkAMRBoxList::iterator it;
-  for(it = boxes.begin(); it != boxes.end(); it++)
+  vtkAMRBoxList::iterator it=boxes.begin();
+  vtkAMRBoxList::iterator end=boxes.end();
+  for(; it!=end; ++it)
     {
-    if (it->DoesContainCell(i, j, k))
+    if (it->Contains(i, j, k))
       {
       return 1;
       }
@@ -138,13 +267,6 @@ int vtkHierarchicalBoxDataSetIsInBoxes(vtkAMRBoxList& boxes,
 //----------------------------------------------------------------------------
 void vtkHierarchicalBoxDataSet::GenerateVisibilityArrays()
 {
-  if (!this->MultiGroupDataInformation)
-    {
-    vtkErrorMacro("No information about data layout is specified. "
-                  "Cannot generate visibility arrays");
-    return;
-    }
-
   unsigned int numLevels = this->GetNumberOfLevels();
 
   for (unsigned int levelIdx=0; levelIdx<numLevels; levelIdx++)
@@ -157,21 +279,21 @@ void vtkHierarchicalBoxDataSet::GenerateVisibilityArrays()
       {
       for (dataSetIdx=0; dataSetIdx<numDataSets; dataSetIdx++)
         {
-        if (!this->MultiGroupDataInformation->HasInformation(
-              levelIdx+1, dataSetIdx))
+        if (!this->HasMetaData(levelIdx+1, dataSetIdx) ||
+          !this->HasLevelMetaData(levelIdx))
           {
           continue;
           }
-        vtkInformation* info =
-          this->MultiGroupDataInformation->GetInformation(
+        vtkInformation* info = this->GetMetaData(
             levelIdx+1,dataSetIdx);
         int* boxVec = info->Get(BOX());
-        vtkAMRBox coarsebox(3, boxVec, boxVec+3);
-        if (this->BoxInternal->RefinementRatios.size() <= levelIdx)
+        vtkAMRBox coarsebox(3,boxVec,boxVec+3);
+        int refinementRatio = this->GetRefinementRatio(levelIdx);
+        if (refinementRatio == 0)
           {
           continue;
           }
-        coarsebox.Coarsen(this->BoxInternal->RefinementRatios[levelIdx]);
+        coarsebox.Coarsen(refinementRatio);
         boxes.push_back(coarsebox);
         }
       }
@@ -181,50 +303,45 @@ void vtkHierarchicalBoxDataSet::GenerateVisibilityArrays()
       {
       vtkAMRBox box;
       vtkUniformGrid* grid = this->GetDataSet(levelIdx, dataSetIdx, box);
-
-      if (grid)
+      if (grid && !box.Empty())
         {
-        int i;
         int cellDims[3];
-        for (i=0; i<3; i++)
-          {
-          cellDims[i] = box.HiCorner[i] - box.LoCorner[i] + 1;
-          }
+        box.GetNumberOfCells(cellDims);
         vtkUnsignedCharArray* vis = vtkUnsignedCharArray::New();
         vtkIdType numCells = box.GetNumberOfCells();
         vis->SetNumberOfTuples(numCells);
-        for (i=0; i<numCells; i++)
-          {
-          vis->SetValue(i, 1);
-          }
+        vis->FillComponent(0,static_cast<char>(1));
         vtkIdType numBlankedPts = 0;
-        for (int iz=box.LoCorner[2]; iz<=box.HiCorner[2]; iz++)
+        if (!boxes.empty()) 
           {
-          for (int iy=box.LoCorner[1]; iy<=box.HiCorner[1]; iy++)
+          const int *loCorner=box.GetLoCorner();
+          const int *hiCorner=box.GetHiCorner();
+          for (int iz=loCorner[2]; iz<=hiCorner[2]; iz++)
             {
-            for (int ix=box.LoCorner[0]; ix<=box.HiCorner[0]; ix++)
+            for (int iy=loCorner[1]; iy<=hiCorner[1]; iy++)
               {
-              // Blank if cell is covered by a box of higher level
-              if (vtkHierarchicalBoxDataSetIsInBoxes(boxes, ix, iy, iz))
+              for (int ix=loCorner[0]; ix<=hiCorner[0]; ix++)
                 {
-                vtkIdType id =
-                  (iz-box.LoCorner[2])*cellDims[0]*cellDims[1] +
-                  (iy-box.LoCorner[1])*cellDims[0] +
-                  (ix-box.LoCorner[0]);
-                vis->SetValue(id, 0);
-                numBlankedPts++;
+                // Blank if cell is covered by a box of higher level
+                if (vtkHierarchicalBoxDataSetIsInBoxes(boxes, ix, iy, iz))
+                  {
+                  vtkIdType id =
+                    (iz-loCorner[2])*cellDims[0]*cellDims[1] +
+                    (iy-loCorner[1])*cellDims[0] +
+                    (ix-loCorner[0]);
+                  vis->SetValue(id, 0);
+                  numBlankedPts++;
+                  }
                 }
               }
             }
           }
         grid->SetCellVisibilityArray(vis);
         vis->Delete();
-        if (this->MultiGroupDataInformation->HasInformation(
-              levelIdx, dataSetIdx))
+        if (this->HasMetaData(levelIdx, dataSetIdx))
           {
           vtkInformation* infotmp =
-            this->MultiGroupDataInformation->GetInformation(
-              levelIdx,dataSetIdx);
+            this->GetMetaData(levelIdx,dataSetIdx);
           infotmp->Set(NUMBER_OF_BLANKED_POINTS(), numBlankedPts);
           }
         }
@@ -233,122 +350,26 @@ void vtkHierarchicalBoxDataSet::GenerateVisibilityArrays()
 }
 
 //----------------------------------------------------------------------------
-vtkIdType vtkHierarchicalBoxDataSet::GetNumberOfPoints()
+vtkAMRBox vtkHierarchicalBoxDataSet::GetAMRBox(vtkCompositeDataIterator* iter)
 {
-  vtkIdType numPts = 0;
-
-  unsigned int numLevels = this->GetNumberOfLevels();
-  for (unsigned int level=0; level<numLevels; level++)
+  vtkAMRBox box;
+  if (this->HasMetaData(iter))
     {
-    unsigned int numDataSets = this->GetNumberOfDataSets(level);
-    for (unsigned int dataIdx=0; dataIdx<numDataSets; dataIdx++)
+    vtkInformation* info = this->GetMetaData(iter);
+    int* boxVec = info->Get(BOX());
+    if (boxVec)
       {
-      vtkIdType numBlankedPts = 0;
-      vtkInformation* blockInfo =
-        this->MultiGroupDataInformation->GetInformation(level, dataIdx);
-      if (blockInfo)
-        {
-        if (blockInfo->Has(
-              vtkHierarchicalBoxDataSet::NUMBER_OF_BLANKED_POINTS()))
-          {
-          numBlankedPts = blockInfo->Get(NUMBER_OF_BLANKED_POINTS());
-          }
-        }
-      vtkDataSet* ds = vtkDataSet::SafeDownCast(
-        this->GetDataSet(level, dataIdx));
-      if (ds)
-        {
-        numPts += ds->GetNumberOfPoints() - numBlankedPts;
-        }
+      box.SetDimensions(boxVec,boxVec+3);
       }
     }
-
-  return numPts;
-}
-
-//----------------------------------------------------------------------------
-void vtkHierarchicalBoxDataSet::ShallowCopy(vtkDataObject *src)
-{
-  if (src == this)
-    {
-    return;
-    }
-  this->InitializeDataSets();
-  this->Modified();
-
-  vtkHierarchicalBoxDataSet* from =
-    vtkHierarchicalBoxDataSet::SafeDownCast(src);
-  if (from)
-    {
-    // If the source is a vtkHierarchicalBoxDataSet, do not call
-    // superclass' ShallowCopy, instead skip to vtkCompositeDataSet's
-    // constructor
-    this->vtkCompositeDataSet::ShallowCopy(src);
-
-    unsigned int numLevels = from->GetNumberOfLevels();
-    this->SetNumberOfLevels(numLevels);
-    for (unsigned int i=0; i<numLevels; i++)
-      {
-      unsigned int numDataSets = from->GetNumberOfDataSets(i);
-      this->SetNumberOfDataSets(i, numDataSets);
-      for (unsigned int j=0; j<numDataSets; j++)
-        {
-        vtkAMRBox box;
-        vtkUniformGrid* grid = from->GetDataSet(i, j, box);
-        this->SetDataSet(i, j, box, grid);
-        }
-      }
-    }
-  else
-    {
-    this->Superclass::ShallowCopy(src);
-    }
-}
-
-//----------------------------------------------------------------------------
-void vtkHierarchicalBoxDataSet::DeepCopy(vtkDataObject *src)
-{
-  if (src == this)
-    {
-    return;
-    }
-  this->InitializeDataSets();
-  this->Modified();
-
-  vtkHierarchicalBoxDataSet* from =
-    vtkHierarchicalBoxDataSet::SafeDownCast(src);
-  if (from)
-    {
-    // If the source is a vtkHierarchicalBoxDataSet, do not call
-    // superclass' DeepCopy, instead skip to vtkCompositeDataSet's
-    // constructor
-    this->vtkCompositeDataSet::ShallowCopy(src);
-
-    unsigned int numLevels = from->GetNumberOfLevels();
-    this->SetNumberOfLevels(numLevels);
-    for (unsigned int i=0; i<numLevels; i++)
-      {
-      unsigned int numDataSets = from->GetNumberOfDataSets(i);
-      this->SetNumberOfDataSets(i, numDataSets);
-      for (unsigned int j=0; j<numDataSets; j++)
-        {
-        vtkAMRBox box;
-        vtkUniformGrid* ds = from->GetDataSet(i, j, box);
-        if (ds)
-          {
-          vtkUniformGrid* copy = ds->NewInstance();
-          copy->DeepCopy(ds);
-          this->SetDataSet(i, j, box, copy);
-          }
-        }
-      }
-    }
+  return box;
 }
 
 //----------------------------------------------------------------------------
 void vtkHierarchicalBoxDataSet::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
+  /*
   unsigned int numLevels = this->GetNumberOfLevels();
   os << indent << "Number of levels: " <<  numLevels << endl;
   for (unsigned int i=0; i<numLevels; i++)
@@ -371,6 +392,29 @@ void vtkHierarchicalBoxDataSet::PrintSelf(ostream& os, vtkIndent indent)
         }
       }
     }
+    */
+}
+
+//----------------------------------------------------------------------------
+unsigned int vtkHierarchicalBoxDataSet::GetFlatIndex(unsigned int level, 
+  unsigned int index)
+{
+  if (level > this->GetNumberOfLevels() || index > this->GetNumberOfDataSets(level))
+    {
+    // invalid level, index.
+    vtkErrorMacro("Invalid level (" << level << ") or index (" << index << ")");
+    return 0;
+    }
+
+  unsigned int findex=0;
+  for (unsigned int l=0; l < level; l++)
+    {
+    findex += 1;
+    findex += this->GetNumberOfDataSets(l);
+    }
+  findex += 1;
+  findex += (index + 1);
+  return findex;
 }
 
 //----------------------------------------------------------------------------
@@ -420,14 +464,15 @@ void vtkHierarchicalBoxDataSet::ComputeScalarRange()
     this->ScalarRange[1]=VTK_DOUBLE_MIN;
     unsigned int level=0;
     unsigned int levels=this->GetNumberOfLevels();
+    vtkAMRBox temp;
     while(level<levels)
       {
       unsigned int dataset=0;
       unsigned int datasets=this->GetNumberOfDataSets(level);
       while(dataset<datasets)
         {
-        vtkUniformGrid *ug;
-        ug=static_cast<vtkUniformGrid *>(this->GetDataSet(level,dataset));
+        vtkUniformGrid *ug = 
+          static_cast<vtkUniformGrid*>(this->GetDataSet(level, dataset, temp));
         ug->GetScalarRange(dataSetRange);
         if(dataSetRange[0]<this->ScalarRange[0])
           {

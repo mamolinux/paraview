@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMinMax.h,v $
+  Module:    vtkMinMax.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -36,7 +36,7 @@ class VTK_EXPORT vtkMinMax : public vtkPolyDataAlgorithm
 {
 public:
   static vtkMinMax* New();
-  vtkTypeRevisionMacro(vtkMinMax, vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkMinMax, vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   //Description:

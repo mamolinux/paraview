@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqExodusIIPanel.h,v $
+   Module:    pqExodusIIPanel.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -36,24 +36,24 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqNamedObjectPanel.h"
 #include "pqComponentsExport.h"
 
+class pqOutputPort;
 class pqTreeWidgetItemObject;
-class vtkPVArrayInformation;
-class vtkSMProperty;
 class QPixmap;
 class QTreeWidget;
 class QTreeWidgetItem;
+class vtkPVArrayInformation;
+class vtkSMProperty;
 
 class PQCOMPONENTS_EXPORT pqExodusIIPanel :
   public pqNamedObjectPanel
 {
   Q_OBJECT
+  typedef pqNamedObjectPanel Superclass;
 public:
   /// constructor
   pqExodusIIPanel(pqProxy* proxy, QWidget* p = NULL);
   /// destructor
   ~pqExodusIIPanel();
-
-  void reset();
 
 protected slots:
   void applyDisplacements(int);
@@ -61,19 +61,28 @@ protected slots:
 
   void modeChanged(int);
 
-  // When a block, material, or hierarchy item is toggled, 
-  // these methods keep everything synced up.
-  void blockItemChanged(QTreeWidgetItem*);
-  void hierarchyItemChanged(QTreeWidgetItem*);
-  void materialItemChanged(QTreeWidgetItem*);
-  void selectionItemChanged(QTreeWidgetItem*, const QString&);
-
   // When the "Refresh" button is pressed, call a method on the reader
   // which will cause the reader's TIME_STEPS() and TIME_RANGE() output
   // information keys to update. Then "pull" their values from the server
   // in order to update the pqTimeKeeper.
   void onRefresh();
 
+  /// Gets the SIL from the reader and updates the GUI.
+  void updateSIL();
+
+  /// Called when the global selection changes. We check if the newly created
+  /// selection is a block-based selection on the data produced by the reader.
+  /// If so, we enable the "Check Selected", "Uncheck Selected" buttons which
+  /// make it possible for the user to quickly select blocks to read/not read.
+  /// BUG #8281.
+  /// For this to work, it requires that the pqSelectionManager is registered
+  /// with the pqApplicationCore as "SelectionManager".
+  void onSelectionChanged(pqOutputPort*);
+
+  /// Slots called when the corresponding buttons are pressed.
+  void setSelectedBlocksCheckState(bool check=true);
+  void uncheckSelectedBlocks()
+    { this->setSelectedBlocksCheckState(false); }
 protected:
   
   /// populate widgets with properties from the server manager

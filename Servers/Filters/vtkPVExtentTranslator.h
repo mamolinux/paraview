@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVExtentTranslator.h,v $
+  Module:    vtkPVExtentTranslator.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -36,7 +36,7 @@ class VTK_EXPORT vtkPVExtentTranslator : public vtkExtentTranslator
 public:
   static vtkPVExtentTranslator *New();
 
-  vtkTypeRevisionMacro(vtkPVExtentTranslator,vtkExtentTranslator);
+  vtkTypeMacro(vtkPVExtentTranslator,vtkExtentTranslator);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSubGroup.cxx,v $
+  Module:    vtkSubGroup.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,6 @@
 #endif
 #include <vtkstd/algorithm>
 
-vtkCxxRevisionMacro(vtkSubGroup, "$Revision: 1.12 $");
 vtkStandardNewMacro(vtkSubGroup);
 
 vtkSubGroup::vtkSubGroup()
@@ -183,7 +182,9 @@ void vtkSubGroup::setGatherPattern(int root, int length)
   this->gatherLength = length;
 
   int clogn; // ceiling(log2(this->nmembers))
-  for (clogn=0; 1<<clogn < this->nmembers; clogn++);
+  for (clogn=0; 1<<clogn < this->nmembers; clogn++)
+    {
+    }
 
   int left = 0;
   int right = this->nmembers - 1;

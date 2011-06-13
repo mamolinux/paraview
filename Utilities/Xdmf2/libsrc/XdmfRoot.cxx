@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfRoot.cxx,v 1.5 2007/07/12 20:01:31 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/12 20:01:31 $ */
-/*  Version : $Revision: 1.5 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -24,6 +24,7 @@
 /*******************************************************************/
 #include "XdmfRoot.h"
 #include "XdmfDOM.h"
+#include <stdlib.h>
 
 XdmfRoot::XdmfRoot() {
     this->SetElementName("Xdmf");
@@ -67,7 +68,7 @@ XdmfInt32 XdmfRoot::Build(){
         if(this->GetDOM()){
             XdmfXmlNode  node;
 
-            node = this->GetDOM()->Create();
+            node = this->GetDOM()->Create(this->GetElementName());
             this->SetElement(node);
         }
     }

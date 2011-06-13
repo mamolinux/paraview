@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMArrayListDomain.cxx,v $
+  Module:    vtkSMArrayListDomain.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -14,6 +14,7 @@
 =========================================================================*/
 #include "vtkSMArrayListDomain.h"
 
+#include "vtkDataObject.h"
 #include "vtkDataSetAttributes.h"
 #include "vtkObjectFactory.h"
 #include "vtkPVArrayInformation.h"
@@ -23,27 +24,33 @@
 #include "vtkSMDomainIterator.h"
 #include "vtkSMInputArrayDomain.h"
 #include "vtkSMInputProperty.h"
+#include "vtkSMIntVectorProperty.h"
 #include "vtkSMSourceProxy.h"
 #include "vtkSMStringVectorProperty.h"
 
 #include <vtkstd/map>
+#include <vtkstd/vector>
+#include <vtkstd/string>
+#include "vtksys/ios/sstream"
 #include "vtkStdString.h"
 
 vtkStandardNewMacro(vtkSMArrayListDomain);
-vtkCxxRevisionMacro(vtkSMArrayListDomain, "$Revision: 1.12 $");
 
 struct vtkSMArrayListDomainInternals
 {
   vtkstd::map<vtkStdString, int> PartialMap;
+  vtkstd::vector<int> DataTypes;
+  vtkstd::vector<int> FieldAssociation;
 };
 
 //---------------------------------------------------------------------------
 vtkSMArrayListDomain::vtkSMArrayListDomain()
 {
   this->AttributeType = vtkDataSetAttributes::SCALARS;
-  this->DataType = VTK_VOID;
   this->DefaultElement = 0;
+  this->Association = 0;
   this->InputDomainName = 0;
+  this->NoneString = 0;
   this->ALDInternals = new vtkSMArrayListDomainInternals;
 }
 
@@ -51,6 +58,7 @@ vtkSMArrayListDomain::vtkSMArrayListDomain()
 vtkSMArrayListDomain::~vtkSMArrayListDomain()
 {
   this->SetInputDomainName(0);
+  this->SetNoneString(0);
   delete this->ALDInternals;
 }
 
@@ -62,10 +70,61 @@ int vtkSMArrayListDomain::IsArrayPartial(unsigned int idx)
 }
 
 //---------------------------------------------------------------------------
+int vtkSMArrayListDomain::GetFieldAssociation(unsigned int idx)
+{
+  if (this->ALDInternals->FieldAssociation.size() > idx)
+    {
+    return this->ALDInternals->FieldAssociation[idx];
+    }
+
+  return -1;
+}
+//---------------------------------------------------------------------------
+unsigned int vtkSMArrayListDomain::AddString(const char* string)
+{
+  // by default we don't assume any association.
+  this->ALDInternals->FieldAssociation.push_back(
+    vtkDataObject::NUMBER_OF_ASSOCIATIONS);
+
+  return this->Superclass::AddString(string);
+}
+
+//---------------------------------------------------------------------------
+void vtkSMArrayListDomain::RemoveAllStrings()
+{
+  this->ALDInternals->FieldAssociation.clear();
+  this->ALDInternals->PartialMap.clear();
+  this->Superclass::RemoveAllStrings();
+}
+
+//---------------------------------------------------------------------------
+int vtkSMArrayListDomain::RemoveString(const char* string)
+{
+  int index = this->Superclass::RemoveString(string);
+  if (index != -1)
+    {
+    int cc=0;
+    vtkstd::vector<int>::iterator iter;
+    for (iter=this->ALDInternals->FieldAssociation.begin();
+      iter != this->ALDInternals->FieldAssociation.end();
+      iter++, cc++)
+      {
+      if (cc==index)
+        {
+        this->ALDInternals->FieldAssociation.erase(iter);
+        break;
+        }
+      }
+    }
+  return index;
+}
+
+//---------------------------------------------------------------------------
 void vtkSMArrayListDomain::AddArrays(vtkSMSourceProxy* sp,
                                      int outputport,
                                      vtkPVDataSetAttributesInformation* info, 
-                                     vtkSMInputArrayDomain* iad)
+                                     vtkSMInputArrayDomain* iad,
+                                     int association)
 {
   this->DefaultElement = 0;
 
@@ -76,15 +135,30 @@ void vtkSMArrayListDomain::AddArrays(vtkSMSourceProxy* sp,
   for (int idx = 0; idx < num; ++idx)
     {
     vtkPVArrayInformation* arrayInfo = info->GetArrayInformation(idx);
-    if ( iad->IsFieldValid(sp, outputport, info->GetArrayInformation(idx)) )
+    if ( iad->IsFieldValid(sp, outputport, info->GetArrayInformation(idx), 1) )
       {
       this->ALDInternals->PartialMap[arrayInfo->GetName()] = arrayInfo->GetIsPartial();
-      if (!this->DataType || (arrayInfo->GetDataType() == this->DataType))
+      int nAcceptedTypes=static_cast<int>(this->ALDInternals->DataTypes.size());
+      if ( nAcceptedTypes==0 )
         {
         unsigned int newidx = this->AddString(arrayInfo->GetName());
+        this->ALDInternals->FieldAssociation[newidx] = association;
         if (arrayInfo == attrInfo)
           {
           attrIdx = newidx;
+          }
+        }
+      for (int i=0; i<nAcceptedTypes; ++i)
+        {
+        int thisDataType=this->ALDInternals->DataTypes[i];
+        if (!thisDataType || (arrayInfo->GetDataType() == thisDataType))
+          {
+          unsigned int newidx = this->AddString(arrayInfo->GetName());
+          this->ALDInternals->FieldAssociation[newidx] = association;
+          if (arrayInfo == attrInfo)
+            {
+            attrIdx = newidx;
+            }
           }
         }
       }
@@ -92,6 +166,7 @@ void vtkSMArrayListDomain::AddArrays(vtkSMSourceProxy* sp,
   if (attrIdx >= 0)
     {
     this->SetDefaultElement(attrIdx);
+    this->Association = association;
     }
 }
 
@@ -101,7 +176,7 @@ void vtkSMArrayListDomain::Update(vtkSMSourceProxy* sp,
                                   int outputport)
 {
   // Make sure the outputs are created.
-  sp->CreateParts();
+  sp->CreateOutputPorts();
   vtkPVDataInformation* info = sp->GetDataInformation(outputport);
 
   if (!info)
@@ -109,18 +184,66 @@ void vtkSMArrayListDomain::Update(vtkSMSourceProxy* sp,
     return;
     }
 
-  if ( iad->GetAttributeType() == vtkSMInputArrayDomain::ANY )
+  int attribute_type = iad->GetAttributeType();
+
+  vtkSMIntVectorProperty* ivp = vtkSMIntVectorProperty::SafeDownCast(
+    this->GetRequiredProperty("FieldDataSelection"));
+  if (ivp && ivp->GetNumberOfElements() == 1)
     {
-    this->AddArrays(sp, outputport, info->GetPointDataInformation(), iad);
-    this->AddArrays(sp, outputport, info->GetCellDataInformation(), iad);
+    if (ivp->GetNumberOfUncheckedElements() == 1)
+      {
+      attribute_type = ivp->GetUncheckedElement(0);
+      }
+    else
+      {
+      attribute_type = ivp->GetElement(0);
+      }
     }
-  else if ( iad->GetAttributeType() == vtkSMInputArrayDomain::POINT )
+
+  switch (attribute_type)
     {
-    this->AddArrays(sp, outputport, info->GetPointDataInformation(), iad);
-    }
-  else if ( iad->GetAttributeType() == vtkSMInputArrayDomain::CELL )
-    {
-    this->AddArrays(sp, outputport, info->GetCellDataInformation(), iad);
+  case vtkSMInputArrayDomain::ANY:
+    this->AddArrays(sp, outputport, info->GetPointDataInformation(), iad,
+      vtkDataObject::FIELD_ASSOCIATION_POINTS);
+    this->AddArrays(sp, outputport, info->GetCellDataInformation(), iad,
+      vtkDataObject::FIELD_ASSOCIATION_CELLS);
+    this->AddArrays(sp, outputport, info->GetVertexDataInformation(), iad,
+      vtkDataObject::FIELD_ASSOCIATION_VERTICES);
+    this->AddArrays(sp, outputport, info->GetEdgeDataInformation(), iad,
+      vtkDataObject::FIELD_ASSOCIATION_EDGES);
+    this->AddArrays(sp, outputport, info->GetRowDataInformation(), iad,
+      vtkDataObject::FIELD_ASSOCIATION_ROWS);
+    break;
+
+  case vtkSMInputArrayDomain::POINT:
+    this->AddArrays(sp, outputport, info->GetPointDataInformation(), iad,
+      vtkDataObject:: FIELD_ASSOCIATION_POINTS);
+    this->Association = vtkDataObject:: FIELD_ASSOCIATION_POINTS;
+    break;
+
+  case vtkSMInputArrayDomain::CELL:
+    this->AddArrays(sp, outputport, info->GetCellDataInformation(), iad,
+      vtkDataObject::FIELD_ASSOCIATION_CELLS);
+    this->Association = vtkDataObject:: FIELD_ASSOCIATION_CELLS;
+    break;
+
+  case vtkSMInputArrayDomain::VERTEX:
+    this->AddArrays(sp, outputport, info->GetVertexDataInformation(), iad,
+      vtkDataObject::FIELD_ASSOCIATION_VERTICES);
+    this->Association = vtkDataObject:: FIELD_ASSOCIATION_VERTICES;
+    break;
+
+  case vtkSMInputArrayDomain::EDGE:
+    this->AddArrays(sp, outputport, info->GetEdgeDataInformation(), iad,
+      vtkDataObject::FIELD_ASSOCIATION_EDGES);
+    this->Association = vtkDataObject:: FIELD_ASSOCIATION_EDGES;
+    break;
+
+  case vtkSMInputArrayDomain::ROW:
+    this->AddArrays(sp, outputport, info->GetRowDataInformation(), iad,
+      vtkDataObject::FIELD_ASSOCIATION_ROWS);
+    this->Association = vtkDataObject:: FIELD_ASSOCIATION_ROWS;
+    break;
     }
 
   this->InvokeModified();
@@ -198,6 +321,12 @@ void vtkSMArrayListDomain::Update(vtkSMProxyProperty* pp)
 void vtkSMArrayListDomain::Update(vtkSMProperty*)
 {
   this->RemoveAllStrings();
+  if (this->NoneString)
+    {
+    this->AddString(this->NoneString);
+    this->ALDInternals->FieldAssociation[0] = 
+      vtkDataObject::NUMBER_OF_ASSOCIATIONS;
+    }
 
   vtkSMProxyProperty* pp = vtkSMProxyProperty::SafeDownCast(
     this->GetRequiredProperty("Input"));
@@ -221,6 +350,13 @@ int vtkSMArrayListDomain::ReadXMLAttributes(
     }
 
   // Search for attribute type with matching name.
+  const char* none_string = element->GetAttribute("none_string");
+  if (none_string)
+    {
+      this->SetNoneString(none_string);
+    }
+
+  // Search for attribute type with matching name.
   const char* attribute_type = element->GetAttribute("attribute_type");
   unsigned int i = vtkDataSetAttributes::NUM_ATTRIBUTES;
   if(attribute_type)
@@ -241,125 +377,144 @@ int vtkSMArrayListDomain::ReadXMLAttributes(
     this->SetAttributeType(vtkDataSetAttributes::SCALARS);
     }
 
-  const char* data_type = element->GetAttribute("data_type");  
+  const char* data_type = element->GetAttribute("data_type");
+
   if(data_type)
     {
-    //from vtkType.h
-    this->DataType = -1;
-    if (!strcmp(data_type, "VTK_VOID")) 
+    // data_type can be a space delimited list of types
+    // vlaid for the domain
+    vtksys_ios::istringstream dataTypeStream(data_type);
+
+    while (dataTypeStream.good())
       {
-      this->DataType=0;    
-      }
-    if (!strcmp(data_type, "VTK_BIT")) 
-      {
-      this->DataType=1;
-      }
-    if (!strcmp(data_type, "VTK_CHAR")) 
-      {
-      this->DataType=2;
-      }
-    if (!strcmp(data_type, "VTK_SIGNED_CHAR")) 
-      {
-      this->DataType=15;
-      }
-    if (!strcmp(data_type, "VTK_UNSIGNED_CHAR")) 
-      {
-      this->DataType=3;
-      }
-    if (!strcmp(data_type, "VTK_SHORT")) 
-      {
-      this->DataType=4;
-      }
-    if (!strcmp(data_type, "VTK_UNSIGNED_SHORT")) 
-      {
-      this->DataType=5;
-      }
-    if (!strcmp(data_type, "VTK_INT")) 
-      {
-      this->DataType=6;
-      }
-    if (!strcmp(data_type, "VTK_UNSIGNED_INT")) 
-      {
-      this->DataType=7;
-      }
-    if (!strcmp(data_type, "VTK_LONG")) 
-      {
-      this->DataType=8;
-      }
-    if (!strcmp(data_type, "VTK_UNSIGNED_LONG")) 
-      {
-      this->DataType=9;
-      }
-    if (!strcmp(data_type, "VTK_FLOAT")) 
-      {
-      this->DataType=10;
-      }
-    if (!strcmp(data_type, "VTK_DOUBLE")) 
-      {
-      this->DataType=11;
-      }
-    if (!strcmp(data_type, "VTK_ID_TYPE")) 
-      {
-      this->DataType=12;
-      }
-    if (!strcmp(data_type, "VTK_STRING")) 
-      {
-      this->DataType=13;
-      }
-    if (!strcmp(data_type, "VTK_OPAQUE")) 
-      {
-      this->DataType=14;
-      }
-    if (!strcmp(data_type, "VTK_LONG_LONG")) 
-      {
-      this->DataType=16;
-      }
-    if (!strcmp(data_type, "VTK_UNSIGNED_LONG_LONG")) 
-      {
-      this->DataType=17;
-      }
-    if (!strcmp(data_type, "VTK___INT64")) 
-      {
-      this->DataType=18;
-      }
-    if (!strcmp(data_type, "VTK_UNSIGNED___INT64")) 
-      {
-      this->DataType=19;
-      }
-    if (this->DataType == -1)
-      {
-      this->DataType = atoi(data_type);
+      vtkstd::string thisType;
+      dataTypeStream >> thisType;
+
+      if ( thisType=="VTK_VOID" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_VOID);
+        }
+      else if ( thisType=="VTK_BIT" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_BIT);
+        }
+      else if ( thisType=="VTK_CHAR" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_CHAR);
+        }
+      else if ( thisType=="VTK_SIGNED_CHAR" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_SIGNED_CHAR);
+        }
+      else if ( thisType=="VTK_UNSIGNED_CHAR" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_UNSIGNED_CHAR);
+        }
+      else if ( thisType=="VTK_SHORT" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_SHORT);
+        }
+      else if ( thisType=="VTK_UNSIGNED_SHORT" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_UNSIGNED_SHORT);
+        }
+      else if ( thisType=="VTK_INT" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_INT);
+        }
+      else if ( thisType=="VTK_UNSIGNED_INT" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_UNSIGNED_INT);
+        }
+      else if ( thisType=="VTK_LONG" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_LONG);
+        }
+      else if ( thisType=="VTK_FLOAT" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_FLOAT);
+        }
+      else if ( thisType=="VTK_DOUBLE" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_DOUBLE);
+        }
+      else if ( thisType=="VTK_ID_TYPE" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_ID_TYPE);
+        }
+      else if ( thisType=="VTK_STRING" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_STRING);
+        }
+      else if ( thisType=="VTK_OPAQUE" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_OPAQUE);
+        }
+      else if ( thisType=="VTK_LONG_LONG" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_LONG_LONG);
+        }
+      else if ( thisType=="VTK_UNSIGNED_LONG_LONG" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_UNSIGNED_LONG_LONG);
+        }
+      else if ( thisType=="VTK___INT64" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK___INT64);
+        }
+      else if ( thisType=="VTK_UNSIGNED___INT64" )
+        {
+        this->ALDInternals->DataTypes.push_back(VTK_UNSIGNED___INT64);
+        }
+      else
+        {
+        int maybeType=atoi(thisType.c_str()); //?
+        this->ALDInternals->DataTypes.push_back(maybeType);
+        }
       }
     }
-
-  
   return 1;
 }
 
 //---------------------------------------------------------------------------
 int vtkSMArrayListDomain::SetDefaultValues(vtkSMProperty* prop)
 {
-  vtkSMStringVectorProperty* svp = 
+  vtkSMStringVectorProperty* svp =
     vtkSMStringVectorProperty::SafeDownCast(prop);
-  if (!prop)
+  if (!svp)
     {
     return 0;
     }
 
+  const char* array = 0;
   if (this->GetNumberOfStrings() > 0)
     {
-    const char* array = this->GetString(0);
+    array = this->GetString(this->DefaultElement);
+    const char* defaultValue = svp->GetDefaultValue(0);
+    unsigned int temp;
+    if (defaultValue && this->IsInDomain(defaultValue, temp))
+      {
+      array = defaultValue;
+      }
+    }
+
     if (svp->GetNumberOfElements() == 5)
       {
-      svp->SetElement(4, array);
-      return 1;
+      vtksys_ios::ostringstream ass;
+      ass << this->Association;
+      svp->SetElement(3, ass.str().c_str());
+      if (array)
+        {
+        svp->SetElement(4, array);
+        return 1;
+        }
       }
-    else if (svp->GetNumberOfElements() == 1)
+    else if (svp->GetNumberOfElements() == 1 && array)
       {
       svp->SetElement(0, array);
       return 1;
       }
-    }
+
   return this->Superclass::SetDefaultValues(prop);
 }
 
@@ -369,5 +524,9 @@ void vtkSMArrayListDomain::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "DefaultElement: " << this->DefaultElement << endl;
   os << indent << "AttributeType: " << this->AttributeType << endl;
-  os << indent << "DataType: " << this->DataType << endl;
+  int nDataTypes=static_cast<int>(this->ALDInternals->DataTypes.size());
+  for (int i=0; i<nDataTypes; ++i)
+    {
+    os << indent << "DataType: " << this->ALDInternals->DataTypes[i] << endl;
+    }
 }

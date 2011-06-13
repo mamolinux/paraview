@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfRoot.h,v 1.4 2007/04/25 19:23:59 clarke Exp $  */
-/*  Date : $Date: 2007/04/25 19:23:59 $ */
-/*  Version : $Revision: 1.4 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */

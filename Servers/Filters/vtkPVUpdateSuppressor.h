@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVUpdateSuppressor.h,v $
+  Module:    vtkPVUpdateSuppressor.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -13,21 +13,22 @@
 
 =========================================================================*/
 // .NAME vtkPVUpdateSuppressor - prevents propagation of update
-// .SECTION Description  I am also going to have this object manage
-// flip books (geometry cache).
+// .SECTION Description 
+// vtkPVUpdateSuppressor now uses the vtkProcessModule singleton to set up the
+// default values for UpdateNumberOfPieces and UpdatePiece, so we no longer have
+// to set the default values (in most cases).
+// .SECTION See Also
+// vtkPVCacheKeeper vtkUpdateSuppressorPipeline
 
 #ifndef __vtkPVUpdateSuppressor_h
 #define __vtkPVUpdateSuppressor_h
 
 #include "vtkDataObjectAlgorithm.h"
 
-class vtkCacheSizeKeeper;
-class vtkPVUpdateSuppressorCacheMap;
-
 class VTK_EXPORT vtkPVUpdateSuppressor : public vtkDataObjectAlgorithm
 {
 public:
-  vtkTypeRevisionMacro(vtkPVUpdateSuppressor,vtkDataObjectAlgorithm);
+  vtkTypeMacro(vtkPVUpdateSuppressor,vtkDataObjectAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -35,19 +36,8 @@ public:
   static vtkPVUpdateSuppressor *New();
 
   // Description:
-  // Methods for saving, clearing and updating flip books.
-  // Cache update will update and save cache or just use previous cache.
-  // "idx" is the time index, "total" is the number of time steps.
-  void RemoveAllCaches();
-
-  // Description:
-  // Force update with caching, cacheTime is the key used to save/restore the
-  // cached data.
-  void CacheUpdate(double cacheTime);
-
-  // Description:
   // Force update on the input.
-  void ForceUpdate();
+  virtual void ForceUpdate();
 
   // Description:
   // Set number of pieces and piece on the data.
@@ -70,12 +60,6 @@ public:
   void SetUpdateTime(double utime);
   vtkGetMacro(UpdateTime, double);
 
-  // Description:
-  // Get/Set the cache size keeper. The update suppressor
-  // reports its cache size to this keeper, if any.
-  void SetCacheSizeKeeper(vtkCacheSizeKeeper*);
-  vtkGetObjectMacro(CacheSizeKeeper, vtkCacheSizeKeeper);
-
 protected:
   vtkPVUpdateSuppressor();
   ~vtkPVUpdateSuppressor();
@@ -84,9 +68,6 @@ protected:
     vtkInformationVector *outputVector);
   int RequestData(vtkInformation* request, vtkInformationVector **inputVector,
     vtkInformationVector *outputVector);
-  virtual int RequestUpdateExtent(vtkInformation*,
-                                  vtkInformationVector**,
-                                  vtkInformationVector*);
 
   int UpdatePiece;
   int UpdateNumberOfPieces;
@@ -96,18 +77,12 @@ protected:
 
   int Enabled;
 
-  vtkCacheSizeKeeper* CacheSizeKeeper;
   vtkTimeStamp PipelineUpdateTime;
 
-  int SaveCacheOnCacheUpdate;
 
   // Create a default executive.
   virtual vtkExecutive* CreateDefaultExecutive();
 
-  // This can be removed when streaming is removed.
-  int PreviousUpdateWasBlockedByStreaming;  
-
-  vtkPVUpdateSuppressorCacheMap* Cache;
 private:
   vtkPVUpdateSuppressor(const vtkPVUpdateSuppressor&);  // Not implemented.
   void operator=(const vtkPVUpdateSuppressor&);  // Not implemented.

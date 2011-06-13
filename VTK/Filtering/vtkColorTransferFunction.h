@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkColorTransferFunction.h,v $
+  Module:    vtkColorTransferFunction.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,6 +23,8 @@
 // the specification of the midpoint (the place where the function
 // reaches the average of the two bounding nodes) as a normalize distance
 // between nodes.
+// See the description of class vtkPiecewiseFunction for an explanation of
+// midpoint and sharpness.
 
 // .SECTION see also
 // vtkPiecewiseFunction
@@ -37,6 +39,7 @@ class vtkColorTransferFunctionInternals;
 #define VTK_CTF_RGB           0
 #define VTK_CTF_HSV           1
 #define VTK_CTF_LAB           2
+#define VTK_CTF_DIVERGING     3
 
 #define VTK_CTF_LINEAR        0
 #define VTK_CTF_LOG10         1
@@ -45,7 +48,7 @@ class VTK_FILTERING_EXPORT vtkColorTransferFunction : public vtkScalarsToColors
 {
 public:
   static vtkColorTransferFunction *New();
-  vtkTypeRevisionMacro(vtkColorTransferFunction,vtkScalarsToColors);
+  vtkTypeMacro(vtkColorTransferFunction,vtkScalarsToColors);
   void DeepCopy( vtkColorTransferFunction *f );
   void ShallowCopy( vtkColorTransferFunction *f );
 
@@ -60,6 +63,8 @@ public:
   // Description:
   // Add/Remove a point to/from the function defined in RGB or HSV
   // Return the index of the point (0 based), or -1 on error.
+  // See the description of class vtkPiecewiseFunction for an explanation of
+  // midpoint and sharpness.
   int AddRGBPoint( double x, double r, double g, double b );
   int AddRGBPoint( double x, double r, double g, double b, 
                    double midpoint, double sharpness );
@@ -133,15 +138,18 @@ public:
   vtkBooleanMacro( Clamping, int );
   
   // Description:
-  // Set/Get the color space used for interpolation: RGB, HSV, or CIE-L*ab.
-  // In HSV mode, if HSVWrap is on, it  will take the shortest path in Hue
-  // (going back through 0 if that is the shortest way around the hue circle)
-  // whereas if HSVWrap is off it will not go through 0 (in order the match
-  // the current functionality of vtkLookupTable)
-  vtkSetClampMacro( ColorSpace, int, VTK_CTF_RGB, VTK_CTF_LAB );
+  // Set/Get the color space used for interpolation: RGB, HSV, CIELAB, or
+  // Diverging.  In HSV mode, if HSVWrap is on, it will take the shortest path
+  // in Hue (going back through 0 if that is the shortest way around the hue
+  // circle) whereas if HSVWrap is off it will not go through 0 (in order the
+  // match the current functionality of vtkLookupTable).  Diverging is a special
+  // mode where colors will pass through white when interpolating between two
+  // saturated colors.
+  vtkSetClampMacro( ColorSpace, int, VTK_CTF_RGB, VTK_CTF_DIVERGING );
   void SetColorSpaceToRGB(){this->SetColorSpace(VTK_CTF_RGB);};
   void SetColorSpaceToHSV(){this->SetColorSpace(VTK_CTF_HSV);};
   void SetColorSpaceToLab(){this->SetColorSpace(VTK_CTF_LAB);};
+  void SetColorSpaceToDiverging(){this->SetColorSpace(VTK_CTF_DIVERGING);}
   vtkGetMacro( ColorSpace, int );
   vtkSetMacro(HSVWrap, int);
   vtkGetMacro(HSVWrap, int);
@@ -224,6 +232,7 @@ protected:
   // Moves point from oldX to newX. It removed the point from oldX. If any point
   // existed at newX, it will also be removed.
   void MovePoint(double oldX, double newX);
+
 private:
   vtkColorTransferFunction(const vtkColorTransferFunction&);  // Not implemented.
   void operator=(const vtkColorTransferFunction&);  // Not implemented.

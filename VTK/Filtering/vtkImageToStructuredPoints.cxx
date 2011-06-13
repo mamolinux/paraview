@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageToStructuredPoints.cxx,v $
+  Module:    vtkImageToStructuredPoints.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkImageToStructuredPoints, "$Revision: 1.63 $");
 vtkStandardNewMacro(vtkImageToStructuredPoints);
 
 //----------------------------------------------------------------------------
@@ -46,6 +45,12 @@ vtkImageToStructuredPoints::~vtkImageToStructuredPoints()
 void vtkImageToStructuredPoints::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
+}
+
+//----------------------------------------------------------------------------
+vtkStructuredPoints* vtkImageToStructuredPoints::GetStructuredPointsOutput()
+{
+  return vtkStructuredPoints::SafeDownCast(this->GetOutputDataObject(0));
 }
 
 //----------------------------------------------------------------------------
@@ -131,8 +136,9 @@ int vtkImageToStructuredPoints::RequestData(
       }
     else
       {
-      inPtr = (unsigned char *) data->GetScalarPointerForExtent(uExtent);
-      outPtr = (unsigned char *) output->GetScalarPointer();
+      inPtr =
+        static_cast<unsigned char *>(data->GetScalarPointerForExtent(uExtent));
+      outPtr = static_cast<unsigned char *>(output->GetScalarPointer());
 
       // Make sure there are data.
       if(!inPtr || !outPtr)
@@ -180,7 +186,8 @@ int vtkImageToStructuredPoints::RequestData(
     else
       {
       vtkDataArray *fv = vtkDataArray::CreateDataArray(vData->GetScalarType());
-      float *inPtr2 = (float *)(vData->GetScalarPointerForExtent(uExtent));
+      float *inPtr2 =
+        static_cast<float *>(vData->GetScalarPointerForExtent(uExtent));
 
       // Make sure there are data.
       if(!inPtr2)

@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: mpi.c,v 1.9 2004/08/31 21:12:44 kmorel Exp $ */
+/* Id */
 
 #define USE_STDARG
 #include <GL/ice-t_mpi.h>

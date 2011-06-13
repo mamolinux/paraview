@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPropertyManager.cxx,v $
+   Module:    pqPropertyManager.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -129,6 +129,17 @@ void pqPropertyManagerProperty::removeLink(
       return;
       }
     }
+}
+
+//-----------------------------------------------------------------------------
+void pqPropertyManagerProperty::removeAllLinks()
+{
+  QList<pqPropertyManagerPropertyLink*>::iterator iter;
+  for (iter = this->Links.begin(); iter != this->Links.end(); ++iter)
+    {
+    delete (*iter);
+    }
+  this->Links.clear();
 }
 
 //-----------------------------------------------------------------------------
@@ -261,8 +272,22 @@ void pqPropertyManager::unregisterLink(
 }
 
 //-----------------------------------------------------------------------------
+void pqPropertyManager::removeAllLinks()
+{
+  this->Internal->Links.removeAllPropertyLinks();
+  foreach (pqPropertyManagerProperty* pqproperty, this->Internal->Properties)
+    {
+    pqproperty->removeAllLinks();
+    delete pqproperty;
+    }
+
+  this->Internal->Properties.clear();
+}
+
+//-----------------------------------------------------------------------------
 void pqPropertyManager::accept()
 {
+  emit this->aboutToAccept();
   this->Internal->Links.accept();
   emit this->accepted();
   this->Internal->Modified = false;

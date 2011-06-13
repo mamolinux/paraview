@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageData.h,v $
+  Module:    vtkImageData.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -37,7 +37,7 @@ class VTK_FILTERING_EXPORT vtkImageData : public vtkDataSet
 public:
   static vtkImageData *New();
 
-  vtkTypeRevisionMacro(vtkImageData,vtkDataSet);
+  vtkTypeMacro(vtkImageData,vtkDataSet);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -87,11 +87,15 @@ public:
   virtual void Initialize();
 
   // Description:
-  // Set dimensions of structured points dataset.
+  // Pass your way. This is for backward compatibility only.
+  // Use SetExtent() instead.
+  // Same as SetExtent(0, i-1, 0, j-1, 0, k-1)
   virtual void SetDimensions(int i, int j, int k);
 
   // Description:
-  // Set dimensions of structured points dataset.
+  // Pass your way. This is for backward compatibility only.
+  // Use SetExtent() instead.
+  // Same as SetExtent(0, dims[0]-1, 0, dims[1]-1, 0, dims[2]-1)
   virtual void SetDimensions(const int dims[3]);
 
   // Description:
@@ -135,12 +139,12 @@ public:
   // Description:
   // Given a location in structured coordinates (i-j-k), return the point id.
   virtual vtkIdType ComputePointId(int ijk[3]) {
-    return vtkStructuredData::ComputePointId(this->GetDimensions(),ijk);};
+    return vtkStructuredData::ComputePointIdForExtent(this->Extent,ijk);};
 
   // Description:
   // Given a location in structured coordinates (i-j-k), return the cell id.
   virtual vtkIdType ComputeCellId(int ijk[3]) {
-    return vtkStructuredData::ComputeCellId(this->GetDimensions(),ijk);};
+    return vtkStructuredData::ComputeCellIdForExtent(this->Extent,ijk);};
 
   // Description:
   // Set / Get the extent on just one axis
@@ -158,6 +162,11 @@ public:
   // of the first point and the index of the last point.  The extent should
   // be set before the "Scalars" are set or allocated.  The Extent is
   // stored in the order (X, Y, Z).
+  // The dataset extent does not have to start at (0,0,0). (0,0,0) is just the
+  // extent of the origin.
+  // The first point (the one with Id=0) is at extent
+  // (Extent[0],Extent[2],Extent[4]). As for any dataset, a data array on point
+  // data starts at Id=0.
   virtual void SetExtent(int extent[6]);
   virtual void SetExtent(int x1, int x2, int y1, int y2, int z1, int z2);
   vtkGetVector6Macro(Extent, int);
@@ -253,8 +262,12 @@ public:
   vtkGetVector3Macro(Spacing,double);
 
   // Description:
-  // Set the origin of the data. The origin plus spacing determine the
-  // position in space of the points.
+  // Set/Get the origin of the dataset. The origin is the position in world
+  // coordinates of the point of extent (0,0,0). This point does not have to be
+  // part of the dataset, in other words, the dataset extent does not have to
+  // start at (0,0,0) and the origin can be outside of the dataset bounding
+  // box.
+  // The origin plus spacing determine the position in space of the points.
   vtkSetVector3Macro(Origin,double);
   vtkGetVector3Macro(Origin,double);
 
@@ -388,14 +401,19 @@ private:
 //----------------------------------------------------------------------------
 inline void vtkImageData::GetPoint(vtkIdType id, double x[3])
 {
-  double *p = this->GetPoint(id);
+  const double *p = this->GetPoint(id);
   x[0] = p[0]; x[1] = p[1]; x[2] = p[2];
 }
 
 //----------------------------------------------------------------------------
 inline vtkIdType vtkImageData::GetNumberOfPoints()
 {
-  int *dims = this->GetDimensions();
+  const int *extent = this->Extent;
+  vtkIdType dims[3];
+  dims[0] = extent[1] - extent[0] + 1;
+  dims[1] = extent[3] - extent[2] + 1;
+  dims[2] = extent[5] - extent[4] + 1;
+
   return dims[0]*dims[1]*dims[2];
 }
 

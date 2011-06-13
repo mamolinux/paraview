@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMDataTypeDomain.h,v $
+  Module:    vtkSMDataTypeDomain.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -40,7 +40,7 @@ class VTK_EXPORT vtkSMDataTypeDomain : public vtkSMDomain
 {
 public:
   static vtkSMDataTypeDomain* New();
-  vtkTypeRevisionMacro(vtkSMDataTypeDomain, vtkSMDomain);
+  vtkTypeMacro(vtkSMDataTypeDomain, vtkSMDomain);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

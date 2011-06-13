@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMRepresentationStrategy.h,v $
+  Module:    vtkSMRepresentationStrategy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,12 +29,13 @@
 
 class vtkInformation;
 class vtkPVDataInformation;
+class vtkPVInformation;
 class vtkSMSourceProxy;
 
 class VTK_EXPORT vtkSMRepresentationStrategy : public vtkSMProxy
 {
 public:
-  vtkTypeRevisionMacro(vtkSMRepresentationStrategy, vtkSMProxy);
+  vtkTypeMacro(vtkSMRepresentationStrategy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -65,18 +66,20 @@ public:
   // will be returned.
   // This method on the strategy does not update the pipeline before getting 
   // the data information i.e. it will returns the current data information.
-  vtkPVDataInformation* GetDisplayedDataInformation();
+  unsigned long GetDisplayedMemorySize();
 
   // Description:
   // Returns data information from the full res pipeline. Note that this
   // returns the current data information irrespective of whether the pipeline
   // is up-to-date.
-  vtkPVDataInformation* GetFullResDataInformation();
+  virtual unsigned long GetFullResMemorySize()
+    { return this->DataSize; }
 
   // Description:
   // Returns data information from the lod pipeline. This returns the current
   // data information irrespective of whether the pipeline is up-to-date.
-  vtkPVDataInformation* GetLODDataInformation();
+  virtual unsigned long GetLODMemorySize()
+    { return this->LODDataSize; }
 
   // Description:
   // Must be set if the representation makes use of the LOD pipeline provided 
@@ -122,7 +125,7 @@ public:
   virtual bool UpdateRequired();
 
   // Description:
-  // Updates the displayed pipeline if update is required.
+  // Updates the display pipeline if update is required.
   // A representation always updates the full-res pipeline if it needs any
   // updating i.e. irrepective of if LOD is being used. On the other hand, LOD
   // pipeline is updated only when the ViewInformation indicates that LOD is
@@ -132,8 +135,19 @@ public:
   virtual void Update();
 
   // Description:
-  // Overridden to clear data valid flags.
-  virtual void MarkModified(vtkSMProxy* modifiedProxy);
+  // Updates part of the display pipeline. This updates the part of the pipeline
+  // before any data movement/redistribution happens. This is useful to gather
+  // information about data sizes etc from the server without actually
+  // undertaking any expensive data transfers.
+  // Similar to Update(), the LOD subpipline is updated only if LOD is used.
+  virtual void UpdateDataInformation();
+
+  // Description:
+  // Returns the current data information for the represented data.
+  // One can call UpdateDataInformation() before calling this method to get the
+  // data information from update pipeline. This method does not update the
+  // pipeline.
+  vtkGetObjectMacro(RepresentedDataInformation, vtkPVDataInformation);
 
   // Description:
   // Returns if the strategy is currently using LOD 
@@ -152,19 +166,23 @@ public:
   vtkSetMacro(KeepLODPipelineUpdated, bool);
   vtkGetMacro(KeepLODPipelineUpdated, bool);
 
+  // Description:
+  // Overridden to clear data valid flags.
+  virtual void MarkDirty(vtkSMProxy* modifiedProxy);
+
 //BTX
 protected:
   vtkSMRepresentationStrategy();
   ~vtkSMRepresentationStrategy();
 
-  // Description:
+// Description:
   // Overridden to call BeginCreateVTKObjects() and EndCreateVTKObjects()
   // before creating the objects.
   virtual void CreateVTKObjects();
 
   // Description:
   // Called before objects are created.
-  virtual void BeginCreateVTKObjects(){};
+  virtual void BeginCreateVTKObjects();
 
   // Description:
   // Called after objects are created.
@@ -181,14 +199,18 @@ protected:
   virtual void CreateLODPipeline(vtkSMSourceProxy* input, int outputport) =0;
 
   // Description:
-  // Gather the information of the displayed data
-  // for the current update state of the data pipeline (non-LOD).
-  virtual void GatherInformation(vtkPVDataInformation*) = 0;
+  // Gather the information of the displayed data (non-LOD).
+  // Update the part of the pipeline needed to gather full information
+  // and then gather that information. 
+  virtual void GatherInformation(vtkPVInformation*) = 0;
 
   // Description:
-  // Gather the information of the displayed data
-  // for the current update state of the LOD pipeline.
-  virtual void GatherLODInformation(vtkPVDataInformation*) = 0;
+  // Gather the information of the displayed data (lod);
+  // Update the part of the pipeline needed to gather full information
+  // and then gather that information. 
+  // Default implementation simply calls GatherInformation().
+  virtual void GatherLODInformation(vtkPVInformation* info)
+    { this->GatherInformation(info); }
 
   // Description:
   // Update the LOD pipeline. Subclasses must override this method
@@ -203,8 +225,6 @@ protected:
   // Subclasses must override this method
   // to provide their own implementation and then call the superclass
   // to ensure that various flags are updated correctly.
-  // This method should respect caching, if supported. Call
-  // UseCache() to check if caching is to be employed.
   virtual void UpdatePipeline();
 
   // Description:
@@ -252,9 +272,15 @@ protected:
       }
     }
 
+  // Description:
+  // Returns true is data is valid.
+  virtual bool GetDataValid()
+    { return this->DataValid; }
 
-  vtkSMSourceProxy* Input;
-  int OutputPort;
+  // Description:
+  // Returns true is LOD data is valid.
+  virtual bool GetLODDataValid()
+    { return this->LODDataValid; }
 
   bool UseCache;
   bool UseLOD;
@@ -262,12 +288,10 @@ protected:
   bool EnableCaching;
 
   bool LODDataValid;
-  bool LODInformationValid;
-  vtkPVDataInformation* LODInformation;
-
   bool DataValid;
+
   bool InformationValid;
-  vtkPVDataInformation* Information;
+  bool LODInformationValid;
 
   int LODResolution;
 
@@ -276,13 +300,35 @@ protected:
   bool KeepLODPipelineUpdated;
 
   vtkInformation* ViewInformation;
+
+  vtkSMSourceProxy* Input;
+  int OutputPort;
+
+private:
+  // Description:
+  // Cleans cache. Called in InvalidatePipeline() and InvalidateLODPipeline().
+  // Cache is not cleaned if caching is enabled since it implies that we are
+  // building cache.
+  void CleanCacheIfObsolete();
+
+  // Flag used to avoid unnecessary "RemoveAllCaches" requests being set to the
+  // server.
+  bool SomethingCached;
+
 private:
   vtkSMRepresentationStrategy(const vtkSMRepresentationStrategy&); // Not implemented
   void operator=(const vtkSMRepresentationStrategy&); // Not implemented
 
+  vtkSMSourceProxy* CacheKeeper;
   bool EnableLOD;
 
   vtkCommand* Observer;
+
+  vtkPVDataInformation* RepresentedDataInformation;
+  void SetRepresentedDataInformation(vtkPVDataInformation*);
+  unsigned long DataSize;
+  unsigned long LODDataSize;
+
 
 //ETX
 };

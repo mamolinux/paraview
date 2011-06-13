@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqServerManagerObserver.cxx,v $
+   Module:    pqServerManagerObserver.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -41,7 +41,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkProcessModule.h"
 #include "vtkPVXMLElement.h"
 #include "vtkSmartPointer.h"
-#include "vtkSMCompoundProxy.h"
 #include "vtkSMInputProperty.h"
 #include "vtkSMLookupTableProxy.h"
 #include "vtkSMProxy.h"
@@ -87,6 +86,10 @@ pqServerManagerObserver::pqServerManagerObserver(QObject* p) : QObject(p)
     this, SLOT(connectionCreated(vtkObject*, unsigned long, void*, void*)));
   this->Internal->VTKConnect->Connect(pm, vtkCommand::ConnectionClosedEvent,
     this, SLOT(connectionClosed(vtkObject*, unsigned long, void*, void*)));
+  this->Internal->VTKConnect->Connect(proxyManager, vtkCommand::LoadStateEvent,
+    this, SLOT(stateLoaded(vtkObject*, unsigned long, void*, void*)));
+  this->Internal->VTKConnect->Connect(proxyManager, vtkCommand::SaveStateEvent,
+    this, SLOT(stateSaved(vtkObject*, unsigned long, void*, void*)));
 }
 
 //-----------------------------------------------------------------------------
@@ -94,7 +97,6 @@ pqServerManagerObserver::~pqServerManagerObserver()
 {
   delete this->Internal;
 }
-
 
 //-----------------------------------------------------------------------------
 void pqServerManagerObserver::proxyRegistered(vtkObject*, unsigned long, void*,
@@ -108,17 +110,17 @@ void pqServerManagerObserver::proxyRegistered(vtkObject*, unsigned long, void*,
     return;
     }
 
-
-
-    if(info->IsCompoundProxyDefinition)
-      {
-      emit this->compoundProxyDefinitionRegistered(info->ProxyName);
-      }
-    else if (!info->IsLink && info->Proxy)
-      {
-      emit this->proxyRegistered(info->GroupName, info->ProxyName,
-        info->Proxy);
-      }
+  if (info->Type ==
+    vtkSMProxyManager::RegisteredProxyInformation::COMPOUND_PROXY_DEFINITION)
+    {
+    emit this->compoundProxyDefinitionRegistered(info->ProxyName);
+    }
+  else if (info->Type == vtkSMProxyManager::RegisteredProxyInformation::PROXY
+    && info->Proxy)
+    {
+    emit this->proxyRegistered(info->GroupName, info->ProxyName,
+      info->Proxy);
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -134,18 +136,19 @@ void pqServerManagerObserver::proxyUnRegistered(vtkObject*, unsigned long, void*
     return;
     }
 
-    if(info->IsCompoundProxyDefinition)
-      {
-      emit this->compoundProxyDefinitionUnRegistered(info->ProxyName);
-      }
-    else
-
-  if (!info->IsLink && info->Proxy)
+  if (info->Type ==
+    vtkSMProxyManager::RegisteredProxyInformation::COMPOUND_PROXY_DEFINITION)
+    {
+    emit this->compoundProxyDefinitionUnRegistered(info->ProxyName);
+    }
+  else if (info->Type == vtkSMProxyManager::RegisteredProxyInformation::PROXY
+    && info->Proxy)
     {
     emit this->proxyUnRegistered(info->GroupName, info->ProxyName,
       info->Proxy);
     }
 }
+
 //-----------------------------------------------------------------------------
 void pqServerManagerObserver::connectionCreated(vtkObject*, unsigned long, void*, 
   void* callData)
@@ -158,5 +161,21 @@ void pqServerManagerObserver::connectionClosed(vtkObject*, unsigned long, void*,
   void* callData)
 {
   emit this->connectionClosed(*reinterpret_cast<vtkIdType*>(callData));
+}
+
+//-----------------------------------------------------------------------------
+void pqServerManagerObserver::stateLoaded(vtkObject*, unsigned long, void*, void* callData)
+{
+  vtkSMProxyManager::LoadStateInformation &info = *reinterpret_cast<
+    vtkSMProxyManager::LoadStateInformation*>(callData);
+  emit this->stateLoaded(info.RootElement, info.ProxyLocator);
+}
+
+//-----------------------------------------------------------------------------
+void pqServerManagerObserver::stateSaved(vtkObject*, unsigned long, void*, void* callData)
+{
+  vtkSMProxyManager::LoadStateInformation &info = *reinterpret_cast<
+    vtkSMProxyManager::LoadStateInformation*>(callData);
+  emit this->stateSaved(info.RootElement);
 }
 

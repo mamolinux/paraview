@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMProxyIterator.h,v $
+  Module:    vtkSMProxyIterator.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -35,7 +35,7 @@ class VTK_EXPORT vtkSMProxyIterator : public vtkSMObject
 {
 public:
   static vtkSMProxyIterator* New();
-  vtkTypeRevisionMacro(vtkSMProxyIterator, vtkSMObject);
+  vtkTypeMacro(vtkSMProxyIterator, vtkSMObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

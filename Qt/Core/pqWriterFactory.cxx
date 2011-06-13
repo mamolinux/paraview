@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqWriterFactory.cxx,v $
+   Module:    pqWriterFactory.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -37,10 +37,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSmartPointer.h"
 #include "vtkSMWriterProxy.h"
 #include "vtkSMProxyManager.h"
-#include "vtkSMProxyProperty.h"
+#include "vtkSMInputProperty.h"
+#include "vtkPVXMLElement.h"
+#include "vtkPVXMLParser.h"
 
 // Qt includes.
-#include <QDomDocument>
 #include <QFileInfo>
 #include <QDir>
 #include <QList>
@@ -50,6 +51,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // ParaView Server Manager includes.
 #include "pqApplicationCore.h"
 #include "pqPipelineSource.h"
+#include "pqOutputPort.h"
 #include "pqServer.h"
 #include "pqPluginManager.h"
 
@@ -80,25 +82,37 @@ struct pqWriterInfo
     }
 
   // Checks if the writer can write the output from the given source proxy.
-  bool canWriteOutput(pqPipelineSource* source) const
+  bool canWriteOutput(pqOutputPort* port) const
     {
-    if (!this->PrototypeProxy.GetPointer() || !source)
+    if (!this->PrototypeProxy.GetPointer() || !port)
       {
       return false;
       }
+
+    pqPipelineSource* source = port->getSource();
+
     vtkSMWriterProxy* writer = vtkSMWriterProxy::SafeDownCast(
       this->PrototypeProxy);
     // If it's not a vtkSMWriterProxy, then we assume that it can
     // always work in parallel.
     if (writer)
       {
-      if (source->getServer()->getNumberOfPartitions() > 1
-        && !writer->GetSupportsParallel())
+      if (source->getServer()->getNumberOfPartitions() > 1)
         {
-        return false;
+        if (!writer->GetSupportsParallel())
+          {
+          return false;
+          }
+        }
+      else
+        {
+        if (writer->GetParallelOnly())
+          {
+          return false;
+          }
         }
       }
-    vtkSMProxyProperty* pp = vtkSMProxyProperty::SafeDownCast(
+    vtkSMInputProperty* pp = vtkSMInputProperty::SafeDownCast(
       this->PrototypeProxy->GetProperty("Input"));
     if (!pp)
       {
@@ -108,8 +122,10 @@ struct pqWriterInfo
       return false;
       }
     pp->RemoveAllUncheckedProxies();
-    pp->AddUncheckedProxy(source->getProxy());
-    return pp->IsInDomains();
+    pp->AddUncheckedInputConnection(source->getProxy(), port->getPortNumber());
+    bool status = pp->IsInDomains();
+    pp->RemoveAllUncheckedProxies();
+    return status;
     }
 
   // Returns a string for the file type as needed by file dialogs.
@@ -155,7 +171,7 @@ pqWriterFactory::pqWriterFactory(QObject* _parent/*=NULL*/) : QObject(_parent)
   // the client vs. server load order is not defined
   // and we require both before adding a new reader to the GUI
   QObject::connect(pqApplicationCore::instance()->getPluginManager(),
-                   SIGNAL(guiPluginLoaded()),
+                   SIGNAL(guiExtensionLoaded()),
                    this, SLOT(loadFileTypes()));
   QObject::connect(pqApplicationCore::instance()->getPluginManager(),
                    SIGNAL(serverManagerExtensionLoaded()),
@@ -235,7 +251,7 @@ void pqWriterFactory::addFileType(const QString& description,
 
 //-----------------------------------------------------------------------------
 vtkSMProxy* pqWriterFactory::newWriter(const QString& filename,
-  pqPipelineSource* toWrite)
+  pqOutputPort* toWrite)
 {
   if (!toWrite)
     {
@@ -263,7 +279,7 @@ vtkSMProxy* pqWriterFactory::newWriter(const QString& filename,
 }
   
 //-----------------------------------------------------------------------------
-QString pqWriterFactory::getSupportedFileTypes(pqPipelineSource* toWrite)
+QString pqWriterFactory::getSupportedFileTypes(pqOutputPort* toWrite)
 {
   QString types = "";
   if (!toWrite)
@@ -301,12 +317,20 @@ QString pqWriterFactory::getSupportedFileTypes(pqPipelineSource* toWrite)
 //-----------------------------------------------------------------------------
 void pqWriterFactory::loadFileTypes()
 {
-  QString readersDirName = ":/ParaViewResources";
+  QString readersDirName(":/CustomResources");
   QDir readersDir(readersDirName);
+  if (!readersDir.exists("CustomWriters.xml"))
+    {
+    readersDirName=":/ParaViewResources";
+    readersDir.setPath(readersDirName);
+    }
   QStringList resources = readersDir.entryList(QDir::Files);
   foreach(QString resource, resources)
     {
-    this->loadFileTypes(readersDirName + QString("/") + resource);
+    if (QFileInfo(resource).suffix() == "xml")
+      {
+      this->loadFileTypes(readersDirName + QString("/") + resource);
+      }
     }
 }
 
@@ -319,29 +343,34 @@ void pqWriterFactory::loadFileTypes(const QString& xmlfilename)
     qDebug() << "Failed to load " << xmlfilename;
     return;
     }
+  
+  QByteArray dat = xml.readAll();
+  
+  vtkSmartPointer<vtkPVXMLParser> parser = 
+    vtkSmartPointer<vtkPVXMLParser>::New();
 
-  QDomDocument doc("doc");
-  if (!doc.setContent(&xml))
+  if(!parser->Parse(dat.data()))
     {
-    xml.close();
     qDebug() << "Failed to parse " << xmlfilename;
+    xml.close();
     return;
     }
-  QDomNodeList readerElements = doc.elementsByTagName("Writer");
-  for(int cc=0; cc < readerElements.size(); cc++)
+
+  vtkPVXMLElement* elem = parser->GetRootElement();
+  int num = elem->GetNumberOfNestedElements();
+  for(int i=0; i<num; i++)
     {
-    QDomNode node = readerElements.item(cc);
-    QDomElement writer = node.toElement();
-    if (writer.isNull())
+    vtkPVXMLElement* reader = elem->GetNestedElement(i);
+    if(QString(reader->GetName()) == "Writer")
       {
-      continue;
+      QString name = reader->GetAttribute("name");
+      QString extensions = reader->GetAttribute("extensions");
+      QString desc = reader->GetAttribute("file_description");
+      const char* grp = reader->GetAttribute("group");
+      QString group = grp ? grp : "writers";
+      QStringList exts = extensions.split(" ", QString::SkipEmptyParts);
+      this->addFileType(desc, exts, group, name.toAscii().data());
       }
-    QString name = writer.attribute("name");
-    QString extensions = writer.attribute("extensions");
-    QString desc = writer.attribute("file_description");
-    QString group = writer.attribute("group", "writers");
-    QStringList exts = extensions.split(" ", QString::SkipEmptyParts);
-    this->addFileType(desc, exts, group, name.toAscii().data());
     }
 }
 

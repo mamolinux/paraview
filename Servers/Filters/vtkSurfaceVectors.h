@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSurfaceVectors.h,v $
+  Module:    vtkSurfaceVectors.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,7 +29,7 @@ class vtkIdList;
 class VTK_EXPORT vtkSurfaceVectors : public vtkDataSetAlgorithm
 {
 public:
-  vtkTypeRevisionMacro(vtkSurfaceVectors,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkSurfaceVectors,vtkDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkSurfaceVectors *New();
 

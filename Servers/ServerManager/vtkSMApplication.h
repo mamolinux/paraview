@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMApplication.h,v $
+  Module:    vtkSMApplication.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,12 +25,14 @@
 //BTX
 struct vtkSMApplicationInternals;
 //ETX
+class vtkSMPluginManager;
+class vtkQtInitialization;
 
 class VTK_EXPORT vtkSMApplication : public vtkSMObject
 {
 public:
   static vtkSMApplication* New();
-  vtkTypeRevisionMacro(vtkSMApplication, vtkSMObject);
+  vtkTypeMacro(vtkSMApplication, vtkSMObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -64,12 +66,28 @@ public:
 
   // Description:
   void ParseConfigurationFiles();
+  
+  // Description:
+  // Get the root for Settings, given the server connection ID.
+  const char* GetSettingsRoot(vtkIdType connectionId);    
+ 
+  // Description:
+  // Plugin manager managing all server manager plugins.
+  vtkSMPluginManager* GetPluginManager();
+
+  // Description:
+  // Certain server manager components need Qt. Those need to verify that the
+  // QApplication has been initialized. They can use this method to initialize
+  // the QApplication if it hasn't been initialized. This has any effect only
+  // when compiled with VTK_USE_QVTK.
+  void EnsureQApplicationIsInitialized();
 
 protected:
   vtkSMApplication();
   ~vtkSMApplication();
 
   vtkSMApplicationInternals* Internals;
+  vtkQtInitialization* QtInitializer;
 private:
   vtkSMApplication(const vtkSMApplication&); // Not implemented
   void operator=(const vtkSMApplication&); // Not implemented

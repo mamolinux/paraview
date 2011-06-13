@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMArraySelectionInformationHelper.h,v $
+  Module:    vtkSMArraySelectionInformationHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -34,7 +34,7 @@ class VTK_EXPORT vtkSMArraySelectionInformationHelper : public vtkSMInformationH
 {
 public:
   static vtkSMArraySelectionInformationHelper* New();
-  vtkTypeRevisionMacro(vtkSMArraySelectionInformationHelper, vtkSMInformationHelper);
+  vtkTypeMacro(vtkSMArraySelectionInformationHelper, vtkSMInformationHelper);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   //BTX

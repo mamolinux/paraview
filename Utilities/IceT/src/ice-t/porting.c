@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: porting.c,v 1.3 2006/03/28 15:16:43 kmorel Exp $ */
+/* Id */
 
 #include <porting.h>
 #include <GL/ice-t.h>

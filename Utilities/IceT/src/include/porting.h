@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: porting.h,v 1.2 2005/06/09 13:49:16 kmorel Exp $ */
+/* Id */
 
 #ifndef _ICET_PORTING_H_
 #define _ICET_PORTING_H_

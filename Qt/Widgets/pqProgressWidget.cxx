@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqProgressWidget.cxx,v $
+   Module:    pqProgressWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -66,8 +66,9 @@ pqProgressWidget::pqProgressWidget(QWidget* _parent/*=0*/)
     this, SIGNAL(abortPressed()));
 
   gridLayout->addWidget(this->AbortButton, 0, 0, 1, 1);
-}
 
+  this->PendingEnableProgress = true;
+}
 
 //-----------------------------------------------------------------------------
 pqProgressWidget::~pqProgressWidget()
@@ -79,13 +80,31 @@ pqProgressWidget::~pqProgressWidget()
 //-----------------------------------------------------------------------------
 void pqProgressWidget::setProgress(const QString& message, int value)
 {
+  if (this->PendingEnableProgress &&
+    this->EnableTime.elapsed() >= 100)
+    {
+    this->PendingEnableProgress = false;
+    this->ProgressBar->enableProgress(true);
+    }
   this->ProgressBar->setProgress(message, value);
 }
 
 //-----------------------------------------------------------------------------
 void pqProgressWidget::enableProgress(bool enabled)
 {
-  this->ProgressBar->enableProgress(enabled);
+  if (enabled)
+    {
+    if (!this->PendingEnableProgress)
+      {
+      this->PendingEnableProgress = true;
+      this->EnableTime.start();
+      }
+    }
+  else
+    {
+    this->ProgressBar->enableProgress(false);
+    this->PendingEnableProgress = false;
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -93,3 +112,5 @@ void pqProgressWidget::enableAbort(bool enabled)
 {
   this->AbortButton->setEnabled(enabled);
 }
+
+

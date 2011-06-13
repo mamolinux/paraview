@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: draw.c,v 1.20 2007/04/18 15:45:48 kmorel Exp $ */
+/* Id */
 
 #include <GL/ice-t.h>
 #include <state.h>

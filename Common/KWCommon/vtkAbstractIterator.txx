@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkAbstractIterator.txx,v $
+  Module:    vtkAbstractIterator.txx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

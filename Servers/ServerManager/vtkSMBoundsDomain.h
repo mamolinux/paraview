@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMBoundsDomain.h,v $
+  Module:    vtkSMBoundsDomain.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_EXPORT vtkSMBoundsDomain : public vtkSMDoubleRangeDomain
 {
 public:
   static vtkSMBoundsDomain* New();
-  vtkTypeRevisionMacro(vtkSMBoundsDomain, vtkSMDoubleRangeDomain);
+  vtkTypeMacro(vtkSMBoundsDomain, vtkSMDoubleRangeDomain);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -107,6 +107,8 @@ protected:
 private:
   vtkSMBoundsDomain(const vtkSMBoundsDomain&); // Not implemented
   void operator=(const vtkSMBoundsDomain&); // Not implemented
+
+  void SetDomainValues(double bounds[6]);
 };
 
 #endif

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLTreeReader.cxx,v $
+  Module:    vtkXMLTreeReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,25 +12,28 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkXMLTreeReader.h"
 
 #include "vtkBitArray.h"
 #include "vtkInformation.h"
 #include "vtkIdTypeArray.h"
+#include "vtkMutableDirectedGraph.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
+#include "vtkSmartPointer.h"
 #include "vtkStringArray.h"
 #include "vtkTree.h"
 
-#include <vtklibxml2/libxml/parser.h>
-#include <vtklibxml2/libxml/tree.h>
+#include "vtk_libxml2.h"
+#include VTKLIBXML2_HEADER(parser.h)
+#include VTKLIBXML2_HEADER(tree.h)
 
-vtkCxxRevisionMacro(vtkXMLTreeReader, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkXMLTreeReader);
 
 const char * vtkXMLTreeReader::TagNameField = ".tagname";
@@ -43,13 +46,22 @@ vtkXMLTreeReader::vtkXMLTreeReader()
   this->SetNumberOfInputPorts(0);
   this->SetNumberOfOutputPorts(1);
   this->ReadCharData = 0;
+  this->ReadTagName = 1;
   this->MaskArrays = 0;
+  this->EdgePedigreeIdArrayName = 0;
+  this->SetEdgePedigreeIdArrayName("edge id");
+  this->VertexPedigreeIdArrayName = 0;
+  this->SetVertexPedigreeIdArrayName("vertex id");
+  this->GenerateEdgePedigreeIds = true;
+  this->GenerateVertexPedigreeIds = true;
 }
 
 vtkXMLTreeReader::~vtkXMLTreeReader()
 {
   this->SetFileName(0);
   this->SetXMLString(0);
+  this->SetEdgePedigreeIdArrayName(0);
+  this->SetVertexPedigreeIdArrayName(0);
 }
 
 void vtkXMLTreeReader::PrintSelf(ostream& os, vtkIndent indent)
@@ -59,24 +71,34 @@ void vtkXMLTreeReader::PrintSelf(ostream& os, vtkIndent indent)
      << (this->FileName ? this->FileName : "(none)") << endl;
   os << indent << "ReadCharData: "
      << (this->ReadCharData ? "on" : "off") << endl;
+  os << indent << "ReadTagName: "
+     << (this->ReadTagName ? "on" : "off") << endl;
   os << indent << "MaskArrays: "
      << (this->MaskArrays ? "on" : "off") << endl;
   os << indent << "XMLString: " 
      << (this->XMLString ? this->XMLString : "(none)") << endl;
+  os << indent << "EdgePedigreeIdArrayName: "
+     << (this->EdgePedigreeIdArrayName ? this->EdgePedigreeIdArrayName : "(null)") << endl;
+  os << indent << "VertexPedigreeIdArrayName: "
+     << (this->VertexPedigreeIdArrayName ? this->VertexPedigreeIdArrayName : "(null)") << endl;
+  os << indent << "GenerateEdgePedigreeIds: "
+     << (this->GenerateEdgePedigreeIds ? "on" : "off") << endl;
+  os << indent << "GenerateVertexPedigreeIds: "
+     << (this->GenerateVertexPedigreeIds ? "on" : "off") << endl;
 }
 
-void vtkXMLTreeReaderProcessElement(vtkTree* tree,
-   vtkIdType parent, xmlNode* node, int readCharData, int maskArrays)
+void vtkXMLTreeReaderProcessElement(vtkMutableDirectedGraph *tree,
+   vtkIdType parent, xmlNode *node, int readCharData, int maskArrays)
 {
-  vtkPointData* data = tree->GetPointData();
-  vtkStringArray* nameArr = vtkStringArray::SafeDownCast(data->GetAbstractArray(vtkXMLTreeReader::TagNameField));
+  vtkDataSetAttributes *data = tree->GetVertexData();
+  vtkStringArray *nameArr = vtkStringArray::SafeDownCast(data->GetAbstractArray(vtkXMLTreeReader::TagNameField));
   vtkStdString content;
-  for (xmlNode* curNode = node; curNode; curNode = curNode->next)
+  for (xmlNode *curNode = node; curNode; curNode = curNode->next)
     {
     //cerr << "type=" << curNode->type << ",name=" << curNode->name << endl;
     if (curNode->content)
       {
-      const char* curContent = reinterpret_cast<const char*>(curNode->content);
+      const char *curContent = reinterpret_cast<const char*>(curNode->content);
       content += curContent;
       //cerr << "content=" << curNode->content << endl;
       }
@@ -87,32 +109,28 @@ void vtkXMLTreeReaderProcessElement(vtkTree* tree,
       }
 
     vtkIdType vertex = -1;
-    if (parent == -1)
+    vertex = tree->AddVertex();
+    if (parent != -1)
       {
-      vertex = tree->AddRoot();
-      }
-    else
-      {
-      vertex = tree->AddChild(parent);
+      tree->AddEdge(parent, vertex);
       }
 
     // Append the node tag and character data to the vtkPointData
-    nameArr->InsertValue(vertex, reinterpret_cast<const char*>(curNode->name));
-    
-    // Add pedigree ids
-    vtkIdTypeArray* idArr = vtkIdTypeArray::SafeDownCast(data->GetAbstractArray("PedigreeVertexId"));
-    idArr->InsertValue(vertex, vertex);
+    if (nameArr) // If the reader has ReadTagName = ON then populate this array 
+      {
+      nameArr->InsertValue(vertex, reinterpret_cast<const char*>(curNode->name));
+      }
     
     // Append the element attributes to the vtkPointData
-    for (xmlAttr* curAttr = curNode->properties; curAttr; curAttr = curAttr->next)
+    for (xmlAttr *curAttr = curNode->properties; curAttr; curAttr = curAttr->next)
       {
-      const char* name = reinterpret_cast<const char*>(curAttr->name);
+      const char *name = reinterpret_cast<const char*>(curAttr->name);
       int len = static_cast<int>(strlen(name));
-      char* validName = new char[len+8];
+      char *validName = new char[len+8];
       strcpy(validName, ".valid.");
       strcat(validName, name);
-      vtkStringArray* stringArr = vtkStringArray::SafeDownCast(data->GetAbstractArray(name));
-      vtkBitArray* bitArr = 0;
+      vtkStringArray *stringArr = vtkStringArray::SafeDownCast(data->GetAbstractArray(name));
+      vtkBitArray *bitArr = 0;
       if (maskArrays)
         {
         bitArr = vtkBitArray::SafeDownCast(data->GetAbstractArray(validName));
@@ -131,7 +149,7 @@ void vtkXMLTreeReaderProcessElement(vtkTree* tree,
           bitArr->Delete();
           }
         }
-      const char* value = reinterpret_cast<const char*>(curAttr->children->content);
+      const char *value = reinterpret_cast<const char*>(curAttr->children->content);
       stringArr->InsertValue(vertex, value);
       if (maskArrays)
         {
@@ -151,7 +169,7 @@ void vtkXMLTreeReaderProcessElement(vtkTree* tree,
 
   if (readCharData && parent >= 0)
     {
-    vtkStringArray* charArr = vtkStringArray::SafeDownCast(data->GetAbstractArray(vtkXMLTreeReader::CharDataField));
+    vtkStringArray *charArr = vtkStringArray::SafeDownCast(data->GetAbstractArray(vtkXMLTreeReader::CharDataField));
     charArr->InsertValue(parent, content);
     }
 }
@@ -159,7 +177,7 @@ void vtkXMLTreeReaderProcessElement(vtkTree* tree,
 int vtkXMLTreeReader::RequestData(
   vtkInformation*, 
   vtkInformationVector**, 
-  vtkInformationVector* outputVector)
+  vtkInformationVector *outputVector)
 {
   if (!this->FileName && !this->XMLString)
     {
@@ -179,40 +197,104 @@ int vtkXMLTreeReader::RequestData(
     doc = xmlReadMemory(this->XMLString, static_cast<int>(strlen(this->XMLString)), "noname.xml", NULL, 0);
     }
 
-  // Store the XML hierarchy into a vtkTree
-  vtkTree* output = vtkTree::GetData(outputVector);
-  vtkPointData* data = output->GetPointData();
+  // Store the XML hierarchy into a vtkMutableDirectedGraph,
+  // later to be placed in a vtkTree.
+  vtkSmartPointer<vtkMutableDirectedGraph> builder = 
+    vtkSmartPointer<vtkMutableDirectedGraph>::New();
 
-  vtkStringArray* nameArr = vtkStringArray::New();
-  nameArr->SetName(vtkXMLTreeReader::TagNameField);
-  data->AddArray(nameArr);
-  nameArr->Delete();
+  vtkDataSetAttributes *data = builder->GetVertexData();
+  
+  if (this->ReadTagName)
+    {
+    vtkStringArray *nameArr = vtkStringArray::New();
+    nameArr->SetName(vtkXMLTreeReader::TagNameField);
+    data->AddArray(nameArr);
+    nameArr->Delete();
+    }
 
   if (this->ReadCharData)
     {
-    vtkStringArray* charArr = vtkStringArray::New();
+    vtkStringArray *charArr = vtkStringArray::New();
     charArr->SetName(vtkXMLTreeReader::CharDataField);
     data->AddArray(charArr);
     charArr->Delete();
     }
   
-  // Add pedigree id array
-  vtkIdTypeArray* idArr = vtkIdTypeArray::New();
-  idArr->SetName("PedigreeVertexId");
-  data->AddArray(idArr);
-  idArr->Delete();
-
   // Get the root element node
-  xmlNode* rootElement = xmlDocGetRootElement(doc);
-  vtkXMLTreeReaderProcessElement(output, -1, rootElement, this->ReadCharData, this->MaskArrays);
+  xmlNode *rootElement = xmlDocGetRootElement(doc);
+  vtkXMLTreeReaderProcessElement(builder, -1, rootElement, this->ReadCharData, this->MaskArrays);
 
   // Make all the arrays the same size
   for (int i = 0; i < data->GetNumberOfArrays(); i++)
     {
-    vtkStringArray* stringArr = vtkStringArray::SafeDownCast(data->GetAbstractArray(i));
-    if (stringArr && (stringArr->GetNumberOfTuples() < output->GetNumberOfVertices()))
+    vtkStringArray *stringArr = vtkStringArray::SafeDownCast(data->GetAbstractArray(i));
+    if (stringArr && (stringArr->GetNumberOfTuples() < builder->GetNumberOfVertices()))
       {
-      stringArr->InsertValue(output->GetNumberOfVertices() - 1, vtkStdString(""));
+      stringArr->InsertValue(builder->GetNumberOfVertices() - 1, vtkStdString(""));
+      }
+    }
+
+  // Move the XML hierarchy into a vtkTree
+  vtkTree *output = vtkTree::GetData(outputVector);
+  if (!output->CheckedShallowCopy(builder))
+    {
+    vtkErrorMacro(<<"Structure is not a valid tree!");
+    return 0;
+    }
+
+  // Look for or generate vertex pedigree id array.
+  if (this->GenerateVertexPedigreeIds)
+    {
+    // Create vertex pedigree ids
+    vtkSmartPointer<vtkIdTypeArray> ids = vtkSmartPointer<vtkIdTypeArray>::New();
+    ids->SetName(this->VertexPedigreeIdArrayName);
+    vtkIdType numVerts = output->GetNumberOfVertices();
+    ids->SetNumberOfTuples(numVerts);
+    for (vtkIdType i = 0; i < numVerts; ++i)
+      {
+      ids->SetValue(i, i);
+      }
+    output->GetVertexData()->SetPedigreeIds(ids);
+    }
+  else
+    {
+    vtkAbstractArray* pedIds = output->GetVertexData()->GetAbstractArray(this->VertexPedigreeIdArrayName);
+    if (pedIds)
+      {
+      output->GetVertexData()->SetPedigreeIds(pedIds);
+      }
+    else
+      {
+      vtkErrorMacro(<< "Vertex pedigree ID array not found.");
+      return 0;
+      }
+    }
+
+  // Look for or generate edge pedigree id array.
+  if (this->GenerateEdgePedigreeIds)
+    {
+    // Create vertex pedigree ids
+    vtkSmartPointer<vtkIdTypeArray> ids = vtkSmartPointer<vtkIdTypeArray>::New();
+    ids->SetName(this->EdgePedigreeIdArrayName);
+    vtkIdType numEdges = output->GetNumberOfEdges();
+    ids->SetNumberOfTuples(numEdges);
+    for (vtkIdType i = 0; i < numEdges; ++i)
+      {
+      ids->SetValue(i, i);
+      }
+    output->GetEdgeData()->SetPedigreeIds(ids);
+    }
+  else
+    {
+    vtkAbstractArray* pedIds = output->GetEdgeData()->GetAbstractArray(this->EdgePedigreeIdArrayName);
+    if (pedIds)
+      {
+      output->GetEdgeData()->SetPedigreeIds(pedIds);
+      }
+    else
+      {
+      vtkErrorMacro(<< "Edge pedigree ID array not found.");
+      return 0;
       }
     }
 

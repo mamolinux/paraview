@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMKeyFrameAnimationCueManipulatorProxy.cxx,v $
+  Module:    vtkSMKeyFrameAnimationCueManipulatorProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -23,7 +23,6 @@
 
 #include <vtkstd/vector>
 
-vtkCxxRevisionMacro(vtkSMKeyFrameAnimationCueManipulatorProxy, "$Revision: 1.18 $");
 vtkStandardNewMacro(vtkSMKeyFrameAnimationCueManipulatorProxy);
 
 //****************************************************************************

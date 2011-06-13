@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkUnstructuredGridPartialPreIntegration.cxx,v $
+  Module:    vtkUnstructuredGridPartialPreIntegration.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -264,9 +264,13 @@ inline void vtkPartialPreIntegrationTransferFunction::GetColor(double x,
                                                                double c[4])
 {
   unsigned int i = 1;
-  unsigned int size = this->ControlPoints.size();
+  unsigned int size = static_cast<unsigned int>(this->ControlPoints.size());
   if( !size )
     {
+      c[0] = 0.0;
+      c[1] = 0.0;
+      c[2] = 0.0;
+      c[3] = 0.0;
     return;
     }
   while (this->ControlPoints[i] < x && i < size-1) 
@@ -289,7 +293,6 @@ inline void vtkPartialPreIntegrationTransferFunction::GetColor(double x,
 
 //-----------------------------------------------------------------------------
 
-vtkCxxRevisionMacro(vtkUnstructuredGridPartialPreIntegration, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkUnstructuredGridPartialPreIntegration);
 
 float vtkUnstructuredGridPartialPreIntegration::PsiTable[PSI_TABLE_SIZE*PSI_TABLE_SIZE];

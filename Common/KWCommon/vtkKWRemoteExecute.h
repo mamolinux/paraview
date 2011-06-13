@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkKWRemoteExecute.h,v $
+  Module:    vtkKWRemoteExecute.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@ class VTK_EXPORT vtkKWRemoteExecute : public vtkObject
 {
 public:
   static vtkKWRemoteExecute* New();
-  vtkTypeRevisionMacro(vtkKWRemoteExecute,vtkObject);
+  vtkTypeMacro(vtkKWRemoteExecute,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 //BTX

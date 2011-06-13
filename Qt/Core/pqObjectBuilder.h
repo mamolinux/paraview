@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqObjectBuilder.h,v $
+   Module:    pqObjectBuilder.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -35,6 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QObject>
 #include "pqCoreExport.h"
 #include <QMap>
+#include <QVariant>
 
 class pqAnimationScene;
 class pqDataRepresentation;
@@ -91,18 +92,22 @@ public:
   virtual pqPipelineSource* createFilter(
     const QString& group, const QString& name,
     QMap<QString, QList<pqOutputPort*> > namedInputs, pqServer* server);
+  /// Creates a filter with the given Server Manager group (\c sm_group) and
+  /// name (\c sm_name). If the filter accepts multiple inputs, all the inputs
+  /// provided in the list are set as input, instead only the first one
+  /// is set as the input. All inputs must be on the same server.
+  /// This also takes properties to initialize the filter with.
+  /// Note: a separate function was added as opposed to making the last
+  /// parameter with a default value due to bug in gcc < 4.4
+  virtual pqPipelineSource* createFilter(
+    const QString& group, const QString& name,
+    QMap<QString, QList<pqOutputPort*> > namedInputs, pqServer* server,
+    const QMap<QString, QVariant>& properties);
 
   /// Convenience method that takes a single input source.
   virtual pqPipelineSource* createFilter(
     const QString& group, const QString& name,
-    pqPipelineSource* input);
-
-  /// Creates a custom filter with the given Server Manager name (\c sm_name)
-  /// on the given \c server. If the custom filter takes an input,
-  /// an option, input may be provided. It is required that \c input
-  /// is on the same server as the custom filter to create.
-  virtual pqPipelineSource* createCustomFilter(const QString& sm_name,
-    pqServer* server, pqPipelineSource* input=0);
+    pqPipelineSource* input, int output_port = 0);
 
   /// Creates a reader of the given server manager group (\c sm_group) and 
   /// name (\c sm_name) on the given \c server. On success, returns the
@@ -121,7 +126,7 @@ public:
   /// Creates a representation to show the data from the given output port of a
   /// source in the given \c view.
   virtual pqDataRepresentation* createDataRepresentation(
-    pqOutputPort* source, pqView* view);
+    pqOutputPort* source, pqView* view, const QString &representationType="");
 
   /// Destroys the data display. It will remove the display from any 
   /// view modules it is added to and then unregister it.
@@ -174,7 +179,7 @@ public:
   /// This is a convenience method to return the name of the
   /// property on the proxy, if any, which can be used to set the filename.
   /// If no such property exists, this retruns a null string.
-  QString getFileNamePropertyName(vtkSMProxy*)  const;
+  static QString getFileNamePropertyName(vtkSMProxy*);
   
   // HACK: pqSimpleServerStartup needs to fire the
   // finishedAddingServer() signal on successful
@@ -207,12 +212,7 @@ signals:
   /// is requested by the GUI. It wont be triggered when the python client
   /// creates the source or when state is loaded or on undo/redo. 
   void readerCreated(pqPipelineSource*, const QString& filename);
-
-  /// Fired on successful completion of createCustomFilter().
-  /// Remember that this signal is fired only when the creation of the object
-  /// is requested by the GUI. It wont be triggered when the python client
-  /// creates the source or when state is loaded or on undo/redo. 
-  void customFilterCreated(pqPipelineSource*);
+  void readerCreated(pqPipelineSource*, const QStringList& filename);
 
   /// Fired on successful completion of createView().
   /// Remember that this signal is fired only when the creation of the object
@@ -234,7 +234,7 @@ signals:
 
   /// Fired on successful completion of any method that creates a pqProxy
   /// or subclass including createScalarBarDisplay, createDataRepresentation,
-  /// createView, createCustomFilter, createFilter, createSource,
+  /// createView, createFilter, createSource,
   /// createReader etc.
   void proxyCreated(pqProxy*);
 
@@ -277,10 +277,16 @@ protected:
   /// a new name will be assigned to it.
   virtual vtkSMProxy* createProxyInternal(const QString& sm_group, 
     const QString& sm_name, pqServer* server, 
-    const QString& reg_group, const QString& reg_name=QString());
+    const QString& reg_group, const QString& reg_name,
+    const QMap<QString, QVariant>& properties);
 
   /// Unregisters a proxy.
   virtual void destroyProxyInternal(pqProxy* proxy);
+
+  /// Called after a data representation to created. 
+  /// This use the <InheritRepresentationProperties /> hints to inherit
+  /// properties from input representation is possible.
+  virtual void initializeInheritedProperties(pqDataRepresentation* repr);
 
   /// Used to create names for registering proxies.
   pqNameCount* NameGenerator;

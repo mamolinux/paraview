@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVRenderViewProxy.h,v $
+  Module:    vtkPVRenderViewProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -31,7 +31,7 @@ class vtkRenderWindow;
 class VTK_EXPORT vtkPVRenderViewProxy : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkPVRenderViewProxy, vtkObject);
+  vtkTypeMacro(vtkPVRenderViewProxy, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

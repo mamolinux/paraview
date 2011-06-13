@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSelfConnection.cxx,v $
+  Module:    vtkSelfConnection.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class vtkSelfConnectionUndoSet : public vtkUndoSet
 {
 public:
   static vtkSelfConnectionUndoSet* New();
-  vtkTypeRevisionMacro(vtkSelfConnectionUndoSet, vtkUndoSet);
+  vtkTypeMacro(vtkSelfConnectionUndoSet, vtkUndoSet);
  
   virtual int Undo() 
     {
@@ -61,12 +61,10 @@ private:
 };
 
 vtkStandardNewMacro(vtkSelfConnectionUndoSet);
-vtkCxxRevisionMacro(vtkSelfConnectionUndoSet, "$Revision: 1.4 $");
 vtkCxxSetObjectMacro(vtkSelfConnectionUndoSet, XMLElement, vtkPVXMLElement);
 //-----------------------------------------------------------------------------
 
 vtkStandardNewMacro(vtkSelfConnection);
-vtkCxxRevisionMacro(vtkSelfConnection, "$Revision: 1.4 $");
 //-----------------------------------------------------------------------------
 vtkSelfConnection::vtkSelfConnection()
 {
@@ -93,7 +91,7 @@ int vtkSelfConnection::Initialize(int argc, char** argv, int *partitionId)
   *partitionId = this->GetPartitionId();
   // Nothing to do here, really.
   // Just return success.
-  return 0;
+  return this->Superclass::Initialize(argc, argv, partitionId);
 }
 
 //-----------------------------------------------------------------------------

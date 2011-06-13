@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkWrapPython.c,v $
+  Module:    vtkWrapPython.c
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,7 +31,10 @@ static int class_has_new = 0;
 void use_hints(FILE *fp)
 {
   int  i;
-  
+
+  fprintf(fp,"    if(temp%i)\n",MAX_ARGS);
+  fprintf(fp,"      {\n");
+
   switch (currentFunction->ReturnType % 0x1000)
     {
     case 0x301:
@@ -111,6 +114,13 @@ void use_hints(FILE *fp)
     case 0x31A: case 0x31B: case 0x31C: case 0x315: case 0x316:
       break;
     }
+
+  fprintf(fp,"      }\n");
+  fprintf(fp,"    else\n");
+  fprintf(fp,"      {\n");
+  fprintf(fp,"      return Py_BuildValue((char*)\"\");\n");
+  fprintf(fp,"      }\n");
+
   return;
 }
 
@@ -372,8 +382,11 @@ void do_return(FILE *fp)
 #endif
     case 0x3:   
       {
-      fprintf(fp,"    return PyString_FromStringAndSize((char *)&temp%i,1);\n",
-              MAX_ARGS);
+      fprintf(fp,"    char temp%iString[2];\n"
+                 "    temp%iString[0] = temp%i;\n"
+                 "    temp%iString[1] = \'\\0\';\n"
+                 "    return PyString_FromStringAndSize(temp%iString,1);\n",
+              MAX_ARGS, MAX_ARGS, MAX_ARGS, MAX_ARGS, MAX_ARGS);
       break;
       }
     }
@@ -476,9 +489,11 @@ char *get_format_string()
         result[currPos] = 'i'; currPos++; break;
 #endif
 #ifdef PY_LONG_LONG
+      case 0x1B: case 0x1C:
       case 0xB: case 0xC:
         result[currPos] = 'L'; currPos++; break;
 #else
+      case 0x1B: case 0x1C:
       case 0xB: case 0xC:
         result[currPos] = 'l'; currPos++; break;
 #endif
@@ -493,7 +508,7 @@ char *get_format_string()
   return result;
 }
 
-static void add_to_sig(char *sig, char *add, int *i)
+static void add_to_sig(char *sig, const char *add, int *i)
 {
   strcpy(&sig[*i],add);
   *i += (int)strlen(add);
@@ -700,7 +715,8 @@ void get_python_signature()
     add_to_sig(result,currentFunction->Signature,&currPos);
     }
 
-  currentFunction->Signature = realloc(currentFunction->Signature,currPos+1);
+  currentFunction->Signature = realloc(currentFunction->Signature,
+                                       (size_t)(currPos+1));
   strcpy(currentFunction->Signature,result);
   /* fprintf(stderr,"%s\n",currentFunction->Signature); */
 }
@@ -720,7 +736,7 @@ static const char *quote_string(const char *comment, int maxlen)
       {
       free(result);
       }
-    result = (char *)malloc(maxlen);
+    result = (char *)malloc((size_t)(maxlen+1));
     oldmaxlen = maxlen;
     }
 
@@ -775,6 +791,7 @@ static const char *quote_string(const char *comment, int maxlen)
 void outputFunction2(FILE *fp, FileInfo *data)
 {
   int i, j, k, is_static, is_vtkobject, fnum, occ, backnum, goto_used;
+  int all_legacy;
   FunctionInfo *theFunc;
   FunctionInfo *backFunc;
 
@@ -825,8 +842,9 @@ void outputFunction2(FILE *fp, FileInfo *data)
       {
       fprintf(fp,"\n");
 
-      /* check whether all signatures are static methods */
+      /* check whether all signatures are static methods or legacy */
       is_static = 1;
+      all_legacy = 1;
       for (occ = fnum; occ < numberOfWrappedFunctions; occ++)
         {
         /* is it the same name */
@@ -838,9 +856,19 @@ void outputFunction2(FILE *fp, FileInfo *data)
             {
             is_static = 0;
             }
+
+          /* check for legacy */
+          if (!wrappedFunctions[occ]->IsLegacy)
+            {
+            all_legacy = 0;
+            }
           }
         }
-        
+
+      if(all_legacy)
+        {
+        fprintf(fp,"#if !defined(VTK_LEGACY_REMOVE)\n");
+        }
       fprintf(fp,"static PyObject *Py%s_%s(PyObject *%s, PyObject *args)\n",
               data->ClassName,currentFunction->Name,
               (is_static ? "" : "self"));
@@ -864,7 +892,7 @@ void outputFunction2(FILE *fp, FileInfo *data)
 
           currentFunction = wrappedFunctions[occ];
 
-          if(currentFunction->IsLegacy)
+          if(currentFunction->IsLegacy && !all_legacy)
             {
             fprintf(fp,"#if defined(VTK_LEGACY_REMOVE)\n");
 
@@ -1097,13 +1125,17 @@ void outputFunction2(FILE *fp, FileInfo *data)
             {
             fprintf(fp," break%d:\n",occ);
             }
-          if(currentFunction->IsLegacy)
+          if(currentFunction->IsLegacy && !all_legacy)
             {
             fprintf(fp,"#endif\n");
             }
           }
         }
       fprintf(fp,"  return NULL;\n}\n");
+      if(all_legacy)
+        {
+        fprintf(fp,"#endif\n");
+        }
       fprintf(fp,"\n");
 
       /* clear all occurances of this method from further consideration */
@@ -1316,17 +1348,17 @@ static void create_class_doc(FILE *fp, FileInfo *data)
 
   if (data->SeeAlso)
     {
-    char *dup, *tok;
+    char *sdup, *tok;
     
     fprintf(fp,"  \"See Also:\\n\\n");
-    dup = strdup(data->SeeAlso);
-    tok = strtok(dup," ");
+    sdup = strdup(data->SeeAlso);
+    tok = strtok(sdup," ");
     while (tok)
       {
       fprintf(fp," %s",quote_string(tok,120));
       tok = strtok(NULL," ");
       }
-    free(dup);
+    free(sdup);
     fprintf(fp,"\\n\",\n");
     }
 
@@ -1388,6 +1420,7 @@ void vtkParseOutput(FILE *fp, FileInfo *data)
     fprintf(fp,"    Py_INCREF(temp1);\n");
     fprintf(fp,"    vtkPythonCommand *cbc = vtkPythonCommand::New();\n");
     fprintf(fp,"    cbc->SetObject(temp1);\n");
+    fprintf(fp,"    cbc->SetThreadState(PyThreadState_Get());\n");
     fprintf(fp,"    temp20 = op->AddObserver(temp0,cbc);\n");
     fprintf(fp,"    cbc->Delete();\n");
     fprintf(fp,"    return PyInt_FromLong((long)temp20);\n");
@@ -1404,6 +1437,7 @@ void vtkParseOutput(FILE *fp, FileInfo *data)
     fprintf(fp,"    Py_INCREF(temp1);\n");
     fprintf(fp,"    vtkPythonCommand *cbc = vtkPythonCommand::New();\n");
     fprintf(fp,"    cbc->SetObject(temp1);\n");
+    fprintf(fp,"    cbc->SetThreadState(PyThreadState_Get());\n");
     fprintf(fp,"    temp20 = op->AddObserver(temp0,cbc,temp2);\n");
     fprintf(fp,"    cbc->Delete();\n");
     fprintf(fp,"    return PyInt_FromLong((long)temp20);\n");

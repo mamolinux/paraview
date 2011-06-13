@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCommunicator.cxx,v $
+  Module:    vtkCommunicator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -16,6 +16,8 @@
 
 #include "vtkBoundingBox.h"
 #include "vtkCharArray.h"
+#include "vtkCompositeDataSet.h"
+#include "vtkDataObjectTypes.h"
 #include "vtkDataSetReader.h"
 #include "vtkDataSetWriter.h"
 #include "vtkDoubleArray.h"
@@ -26,24 +28,25 @@
 #include "vtkImageClip.h"
 #include "vtkImageData.h"
 #include "vtkIntArray.h"
+#include "vtkMultiBlockDataSet.h"
 #include "vtkMultiProcessController.h"
+#include "vtkMultiProcessStream.h"
 #include "vtkRectilinearGrid.h"
+#include "vtkSmartPointer.h"
 #include "vtkStructuredGrid.h"
 #include "vtkStructuredPoints.h"
 #include "vtkStructuredPointsReader.h"
 #include "vtkStructuredPointsWriter.h"
+#include "vtkTemporalDataSet.h"
+#include "vtkTypeTraits.h"
 #include "vtkUnsignedCharArray.h"
 #include "vtkUnsignedLongArray.h"
-#include "vtkDataObjectTypes.h"
-#include "vtkMultiGroupDataSet.h"
 
-#include "vtkSmartPointer.h"
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
 #include <vtkstd/algorithm>
 
-vtkCxxRevisionMacro(vtkCommunicator, "$Revision: 1.46 $");
 
 #define EXTENT_HEADER_SIZE      128
 
@@ -105,19 +108,23 @@ vtkCommunicator::vtkCommunicator()
 {
   this->LocalProcessId = 0;
   this->NumberOfProcesses = 1;
-  this->MaximumNumberOfProcesses = vtkMultiProcessController::MAX_PROCESSES;
+  this->MaximumNumberOfProcesses = vtkTypeTraits<int>::Max();
+  this->Count = 0;
 }
 
+//----------------------------------------------------------------------------
 vtkCommunicator::~vtkCommunicator()
 {
 }
 
+//----------------------------------------------------------------------------
 int vtkCommunicator::UseCopy = 0;
 void vtkCommunicator::SetUseCopy(int useCopy)
 {
   vtkCommunicator::UseCopy = useCopy;
 }
 
+//----------------------------------------------------------------------------
 void vtkCommunicator::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
@@ -126,6 +133,7 @@ void vtkCommunicator::PrintSelf(ostream& os, vtkIndent indent)
      << this->MaximumNumberOfProcesses << endl;
   os << indent << "NumberOfProcesses: " << this->NumberOfProcesses << endl;
   os << indent << "LocalProcessId: " << this->LocalProcessId << endl;
+  os << indent << "Count: " << this->Count << endl;
 }
 
 //----------------------------------------------------------------------------
@@ -166,11 +174,15 @@ int vtkCommunicator::Send(vtkDataObject* data, int remoteHandle,
   this->Send(header, 2, remoteHandle, tag);
   tag = mangledTag;
 
-  int data_type = data->GetDataObjectType();
+  int data_type = data? data->GetDataObjectType() : -1;
   this->Send(&data_type, 1, remoteHandle, tag);
   
   switch(data_type)
     {
+  case -1:
+    // NULL data.
+    return 1;
+
     //error on types we can't send
     case VTK_DATA_OBJECT:
     case VTK_DATA_SET:
@@ -180,12 +192,16 @@ int vtkCommunicator::Send(vtkDataObject* data, int remoteHandle,
     case VTK_GENERIC_DATA_SET:
     case VTK_HYPER_OCTREE:
     case VTK_COMPOSITE_DATA_SET:
+    case VTK_HIERARCHICAL_BOX_DATA_SET: // since we cannot send vtkUniformGrid anyways.
+    case VTK_MULTIGROUP_DATA_SET: // obsolete
+    case VTK_HIERARCHICAL_DATA_SET: //obsolete
     default:
       vtkWarningMacro(<< "Cannot send " << data->GetClassName());
       return 0;
       
     //send elemental data objects
-    case VTK_GRAPH:
+    case VTK_DIRECTED_GRAPH:
+    case VTK_UNDIRECTED_GRAPH:
     case VTK_IMAGE_DATA: 
     case VTK_POLY_DATA:
     case VTK_RECTILINEAR_GRID:
@@ -198,52 +214,61 @@ int vtkCommunicator::Send(vtkDataObject* data, int remoteHandle,
       
     //for composite types send type, structure, and then iterate 
     //over the internal dataobjects, sending each one (recursively)
-    case VTK_MULTIGROUP_DATA_SET:
-    case VTK_HIERARCHICAL_DATA_SET:
-    case VTK_HIERARCHICAL_BOX_DATA_SET:
     case VTK_MULTIBLOCK_DATA_SET:
-    case VTK_TEMPORAL_DATA_SET:
-    {
-      int rc = 1;
-      vtkMultiGroupDataSet *hdObj = 
-        vtkMultiGroupDataSet::SafeDownCast(data);
+      return this->SendMultiBlockDataSet(
+        vtkMultiBlockDataSet::SafeDownCast(data), remoteHandle, tag);
 
-      int numgroups = hdObj->GetNumberOfGroups();
-      int *gptrs = new int[numgroups];
-      for (int i = 0; i < numgroups; i++)
-        {
-        gptrs[i] = hdObj->GetNumberOfDataSets(i);
-        }
-      this->Send(&numgroups, 1, remoteHandle, tag);
-      this->Send(gptrs, numgroups, remoteHandle, tag);
-      
-      for (int i = 0; i < numgroups; i++)
-        {
-        int *dtptrs = new int[gptrs[i]];
-        for (int j = 0; j < gptrs[i]; j++)
-          {
-          dtptrs[j] = -1;
-          if (hdObj->GetDataSet(i,j))
-            {
-            dtptrs[j] = hdObj->GetDataSet(i,j)->GetDataObjectType();
-            }              
-          }
-        
-        this->Send(dtptrs, gptrs[i], remoteHandle, tag);
-        delete[] dtptrs;
-        
-        for (int j = 0; j < gptrs[i]; j++)
-          {
-          if (hdObj->GetDataSet(i,j))
-            {
-            rc &= this->Send(hdObj->GetDataSet(i, j), remoteHandle, tag);
-            }
-          }
-        }      
-      delete[] gptrs;
-      return rc;
+    case VTK_TEMPORAL_DATA_SET:
+      return this->SendTemporalDataSet(
+        vtkTemporalDataSet::SafeDownCast(data), remoteHandle, tag);
     }
+}
+
+//----------------------------------------------------------------------------
+int vtkCommunicator::SendMultiBlockDataSet(vtkMultiBlockDataSet* mbds,
+  int remoteHandle, int tag)
+{
+  int returnCode = 1;
+  int numblocks = static_cast<int>(mbds->GetNumberOfBlocks());
+
+  // Tell the receiver the number of blocks to expect.
+  returnCode = this->Send(&numblocks, 1, remoteHandle, tag);
+  for (int cc=0; (cc < numblocks) && returnCode; cc++)
+    {
+    vtkDataObject* block = mbds->GetBlock(cc);
+    int dataType = (block? block->GetDataObjectType() : -1);
+    returnCode = returnCode && this->Send(&dataType, 1, remoteHandle, tag);
+    if (block)
+      {
+      // Now, send the actual block data.
+      returnCode = returnCode && this->Send(block, remoteHandle, tag);
+      }
     }
+  return returnCode;
+}
+
+//----------------------------------------------------------------------------
+int vtkCommunicator::SendTemporalDataSet(vtkTemporalDataSet* mbds,
+  int remoteHandle, int tag)
+{
+  int returnCode = 1;
+  int numblocks = static_cast<int>(mbds->GetNumberOfTimeSteps());
+
+  // Tell the receiver the number of timesteps to expect.
+  returnCode = (returnCode && this->Send(&numblocks, 1, remoteHandle, tag));
+  for (int cc=0; cc < numblocks && returnCode; cc++)
+    {
+    vtkDataObject* block = mbds->GetTimeStep(cc);
+    int dataType = (block? block->GetDataObjectType() : -1);
+    returnCode = returnCode && this->Send(&dataType, 1, remoteHandle, tag);
+    if (block)
+      {
+      // Now, send the actual block data.
+      returnCode = returnCode && this->Send(block, remoteHandle, tag);
+      }
+    }
+
+  return returnCode;
 }
 
 //----------------------------------------------------------------------------
@@ -260,7 +285,6 @@ int vtkCommunicator::SendElementalDataObject(
   // could not marshal data
   return 0;
 }
-
 int vtkCommunicator::Send(vtkDataArray* data, int remoteHandle, int tag)
 {
   // If the receiving end is using with ANY_SOURCE, we have a problem because
@@ -324,7 +348,6 @@ int vtkCommunicator::Send(vtkDataArray* data, int remoteHandle, int tag)
   return 1;
 }
 
-
 //----------------------------------------------------------------------------
 int vtkCommunicator::Receive(vtkDataObject* data, int remoteHandle, 
                              int tag)
@@ -353,6 +376,11 @@ vtkDataObject *vtkCommunicator::ReceiveDataObject(int remoteHandle, int tag)
 
   int data_type = 0;
   this->Receive(&data_type, 1, remoteHandle, tag); 
+  if (data_type < 0)
+    {
+    // NULL data object.
+    return NULL;
+    }
   //manufacture a data object of the proper type to fill
   vtkDataObject * dObj = vtkDataObjectTypes::NewDataObject(data_type);
   if (dObj != NULL)
@@ -411,6 +439,9 @@ int vtkCommunicator::ReceiveDataObject(vtkDataObject* data, int remoteHandle,
     case VTK_GENERIC_DATA_SET:
     case VTK_HYPER_OCTREE:
     case VTK_COMPOSITE_DATA_SET:
+    case VTK_HIERARCHICAL_BOX_DATA_SET: // since we cannot send vtkUniformGrid anyways.
+    case VTK_MULTIGROUP_DATA_SET: //obsolete.
+    case VTK_HIERARCHICAL_DATA_SET: // obsolete.
     default:
       vtkWarningMacro(
         << "Cannot receive " 
@@ -418,7 +449,8 @@ int vtkCommunicator::ReceiveDataObject(vtkDataObject* data, int remoteHandle,
       return 0;
 
     //receive elemental data objects
-    case VTK_GRAPH:
+    case VTK_DIRECTED_GRAPH:
+    case VTK_UNDIRECTED_GRAPH:
     case VTK_IMAGE_DATA: 
     case VTK_POLY_DATA:
     case VTK_RECTILINEAR_GRID:
@@ -431,46 +463,64 @@ int vtkCommunicator::ReceiveDataObject(vtkDataObject* data, int remoteHandle,
 
     //for composite types receive type, structure, and then iterate 
     //over the internal dataobjects, receiving each recursively as needed
-    case VTK_MULTIGROUP_DATA_SET:
-    case VTK_HIERARCHICAL_DATA_SET:
-    case VTK_HIERARCHICAL_BOX_DATA_SET:
     case VTK_MULTIBLOCK_DATA_SET:
+      return this->ReceiveMultiBlockDataSet(
+        vtkMultiBlockDataSet::SafeDownCast(data), remoteHandle, tag);
+
     case VTK_TEMPORAL_DATA_SET:
+      return this->ReceiveTemporalDataSet(
+        vtkTemporalDataSet::SafeDownCast(data), remoteHandle, tag);
+    }
+}
+
+//----------------------------------------------------------------------------
+int vtkCommunicator::ReceiveMultiBlockDataSet(
+  vtkMultiBlockDataSet* mbds, int remoteHandle, int tag)
+{
+  int returnCode = 1;
+
+  int numblocks = 0;
+  returnCode = this->Receive(&numblocks, 1, remoteHandle, tag);
+  mbds->SetNumberOfBlocks(numblocks);
+  for (int cc=0; (cc < numblocks) && returnCode; cc++)
     {
-      int numgroups = 0;
-      this->Receive(&numgroups, 1, remoteHandle, tag);
-      
-      int *gptrs = new int[numgroups];
-      this->Receive(gptrs, numgroups, remoteHandle, tag);
-      
-      vtkMultiGroupDataSet *hdObj = 
-        vtkMultiGroupDataSet::SafeDownCast(data);
-      hdObj->SetNumberOfGroups(numgroups);
-      for (int i = 0; i < numgroups; i++)
-        {
-        hdObj->SetNumberOfDataSets(i, gptrs[i]);
-        int *dtptrs = new int[gptrs[i]];
-        this->Receive(dtptrs, gptrs[i], remoteHandle, tag);
- 
-        for (int j = 0; j < gptrs[i]; j++)
-          {
-          if (dtptrs[j] != -1)
-            {
-            vtkDataObject *dObj = 
-              vtkDataObjectTypes::NewDataObject(dtptrs[j]);
-            this->Receive(dObj, remoteHandle, tag);
-            hdObj->SetDataSet(i, j, dObj);
-            dObj->Delete();
-            }
-          }
-        
-        delete[] dtptrs;
-        }
-      
-      delete[] gptrs;
-      return 1;
+    int dataType = 0;
+    returnCode = returnCode && this->Receive(&dataType, 1, remoteHandle, tag);
+    if (dataType != -1) // 0 is a valid data type :).
+      {
+      vtkDataObject* dObj = vtkDataObjectTypes::NewDataObject(dataType);
+      returnCode = returnCode && this->Receive(dObj, remoteHandle, tag);
+      mbds->SetBlock(cc, dObj);
+      dObj->Delete();
+      }
     }
+
+  return returnCode;
+}
+
+//----------------------------------------------------------------------------
+int vtkCommunicator::ReceiveTemporalDataSet(
+  vtkTemporalDataSet* mbds, int remoteHandle, int tag)
+{
+  int returnCode = 1;
+
+  int numblocks = 0;
+  returnCode = this->Receive(&numblocks, 1, remoteHandle, tag);
+  mbds->SetNumberOfTimeSteps(numblocks);
+  for (int cc=0; (cc < numblocks) && returnCode; cc++)
+    {
+    int dataType = -1;
+    returnCode = returnCode && this->Receive(&dataType, 1, remoteHandle, tag);
+    if (dataType != -1) // 0 is a valid data type :).
+      {
+      vtkDataObject* dObj = vtkDataObjectTypes::NewDataObject(dataType);
+      returnCode = returnCode && this->Receive(dObj, remoteHandle, tag);
+      mbds->SetTimeStep(cc, dObj);
+      dObj->Delete();
+      }
     }
+
+  return returnCode;
 }
 
 //----------------------------------------------------------------------------
@@ -924,7 +974,7 @@ int vtkCommunicator::Broadcast(vtkDataArray *data, int srcProcessId)
     name = data->GetName();
     if (name)
       {
-      nameLength = strlen(name)+1;
+      nameLength = static_cast<int>(strlen(name))+1;
       }
     }
 
@@ -942,7 +992,7 @@ int vtkCommunicator::Broadcast(vtkDataArray *data, int srcProcessId)
       vtkErrorMacro("Broadcast data types do not match!");
       return 0;
       }
-    name = new char[nameLength];
+    name = (nameLength > 0) ? new char[nameLength] : NULL;
     data->SetNumberOfComponents(numComponents);
     data->SetNumberOfTuples(numTuples);
     }
@@ -1432,3 +1482,85 @@ int vtkCommunicator::AllReduce(vtkDataArray *sendBuffer,
                                   recvBuffer->GetVoidPointer(0),
                                   components*tuples, type, operation);
 }
+
+//-----------------------------------------------------------------------------
+int vtkCommunicator::Broadcast(vtkMultiProcessStream& stream, int srcProcessId)
+{
+  if (this->GetLocalProcessId() == srcProcessId)
+    {
+    vtkstd::vector<unsigned char> data;
+    stream.GetRawData(data);
+    unsigned int length = static_cast<unsigned int>(data.size());
+    if (!this->Broadcast(reinterpret_cast<int*>(&length), 1, srcProcessId))
+      {
+      return 0;
+      }
+    if (length > 0)
+      {
+      return this->Broadcast(&data[0], length, srcProcessId);
+      }
+    return 1;
+    }
+  else
+    {
+    stream.Reset();
+    unsigned int length = 0;
+    if (!this->Broadcast(reinterpret_cast<int*>(&length), 1, srcProcessId))
+      {
+      return 0;
+      }
+    if (length > 0)
+      {
+      vtkstd::vector<unsigned char> data;
+      data.resize(length);
+      if (!this->Broadcast(&data[0], length, srcProcessId))
+        {
+        return 0;
+        }
+      stream.SetRawData(data);
+      }
+    return 1;
+    }
+}
+
+//----------------------------------------------------------------------------
+int vtkCommunicator::Send(const vtkMultiProcessStream& stream, int remoteId, int tag)
+{
+  vtkstd::vector<unsigned char> data;
+  stream.GetRawData(data);
+  unsigned int length = static_cast<unsigned int>(data.size());
+  if (!this->Send(&length, 1, remoteId, tag))
+    {
+    return 0;
+    }
+  if (length > 0)
+    {
+    return this->Send(&data[0], length, remoteId, tag);
+    }
+  return 1;
+}
+
+//----------------------------------------------------------------------------
+int vtkCommunicator::Receive(vtkMultiProcessStream& stream, int remoteId, int tag)
+{
+  stream.Reset();
+
+  unsigned int length;
+  if (!this->Receive(&length, 1, remoteId, tag))
+    {
+    return 0;
+    }
+
+  if (length > 0)
+    {
+    vtkstd::vector<unsigned char> data;
+    data.resize(length);
+    if (!this->Receive(&data[0], length, remoteId, tag))
+      {
+      return 0;
+      }
+    stream.SetRawData(data);
+    }
+  return 1;
+}
+

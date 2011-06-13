@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVFileInformation.h,v $
+  Module:    vtkPVFileInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_EXPORT vtkPVFileInformation : public vtkPVInformation
 {
 public:
   static vtkPVFileInformation* New();
-  vtkTypeRevisionMacro(vtkPVFileInformation, vtkPVInformation);
+  vtkTypeMacro(vtkPVFileInformation, vtkPVInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -51,10 +51,23 @@ public:
     {
     INVALID=0,
     SINGLE_FILE,
+    SINGLE_FILE_LINK,
     DIRECTORY,
+    DIRECTORY_LINK,
     FILE_GROUP,
-    DRIVE
+    DRIVE,
+    NETWORK_ROOT,
+    NETWORK_DOMAIN,
+    NETWORK_SERVER,
+    NETWORK_SHARE
     };
+
+  // Description:
+  // Helper that returns whether a FileType is a 
+  // directory (DIRECTORY, DRIVE, NETWORK_ROOT, etc...)
+  // Or in other words, a type that we can do a DirectoryListing on.
+  static bool IsDirectory(int t);
+
   //ETX
 
   // Description:
@@ -79,7 +92,7 @@ public:
   // Get the Contents for this directory.
   // Returns a collection with vtkPVFileInformation objects
   // for the contents of this directory if Type = DIRECTORY
-  // or the contents of this file grouop if Type ==FILE_GROUP.
+  // or the contents of this file group if Type ==FILE_GROUP.
   vtkGetObjectMacro(Contents, vtkCollection);
 //BTX
 protected:

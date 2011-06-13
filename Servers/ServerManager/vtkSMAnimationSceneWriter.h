@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAnimationSceneWriter.h,v $
+  Module:    vtkSMAnimationSceneWriter.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class vtkSMAnimationSceneWriterObserver;
 class VTK_EXPORT vtkSMAnimationSceneWriter : public vtkSMObject
 {
 public:
-  vtkTypeRevisionMacro(vtkSMAnimationSceneWriter, vtkSMObject);
+  vtkTypeMacro(vtkSMAnimationSceneWriter, vtkSMObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

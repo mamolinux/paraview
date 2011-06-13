@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   Visualization Toolkit
-Module:    $RCSfile: vtkDataObject.cxx,v $
+Module:    vtkDataObject.cxx
 
 Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
 All rights reserved.
@@ -15,6 +15,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkDataObject.h"
 
 #include "vtkAlgorithmOutput.h"
+#include "vtkDataSetAttributes.h"
 #include "vtkExtentTranslator.h"
 #include "vtkFieldData.h"
 #include "vtkGarbageCollector.h"
@@ -26,6 +27,8 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkInformationDataObjectKey.h"
 #include "vtkInformationDoubleKey.h"
 #include "vtkInformationDoubleVectorKey.h"
+#include "vtkInformationExecutivePortKey.h"
+#include "vtkInformationExecutivePortVectorKey.h"
 #include "vtkInformationIntegerKey.h"
 #include "vtkInformationIntegerPointerKey.h"
 #include "vtkInformationIntegerVectorKey.h"
@@ -34,7 +37,6 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkInformationVector.h"
 #include "vtkDataSetAttributes.h"
 
-vtkCxxRevisionMacro(vtkDataObject, "$Revision: 1.36 $");
 vtkStandardNewMacro(vtkDataObject);
 
 vtkCxxSetObjectMacro(vtkDataObject,Information,vtkInformation);
@@ -46,9 +48,12 @@ vtkInformationKeyMacro(vtkDataObject, DATA_EXTENT_TYPE, Integer);
 vtkInformationKeyMacro(vtkDataObject, DATA_PIECE_NUMBER, Integer);
 vtkInformationKeyMacro(vtkDataObject, DATA_NUMBER_OF_PIECES, Integer);
 vtkInformationKeyMacro(vtkDataObject, DATA_NUMBER_OF_GHOST_LEVELS, Integer);
+vtkInformationKeyMacro(vtkDataObject, DATA_RESOLUTION, Double);
 vtkInformationKeyMacro(vtkDataObject, DATA_TIME_STEPS, DoubleVector);
 vtkInformationKeyMacro(vtkDataObject, POINT_DATA_VECTOR, InformationVector);
 vtkInformationKeyMacro(vtkDataObject, CELL_DATA_VECTOR, InformationVector);
+vtkInformationKeyMacro(vtkDataObject, VERTEX_DATA_VECTOR, InformationVector);
+vtkInformationKeyMacro(vtkDataObject, EDGE_DATA_VECTOR, InformationVector);
 vtkInformationKeyMacro(vtkDataObject, FIELD_ARRAY_TYPE, Integer);
 vtkInformationKeyMacro(vtkDataObject, FIELD_ASSOCIATION, Integer);
 vtkInformationKeyMacro(vtkDataObject, FIELD_ATTRIBUTE_TYPE, Integer);
@@ -57,11 +62,14 @@ vtkInformationKeyMacro(vtkDataObject, FIELD_NAME, String);
 vtkInformationKeyMacro(vtkDataObject, FIELD_NUMBER_OF_COMPONENTS, Integer);
 vtkInformationKeyMacro(vtkDataObject, FIELD_NUMBER_OF_TUPLES, Integer);
 vtkInformationKeyRestrictedMacro(vtkDataObject, FIELD_RANGE, DoubleVector, 2);
+vtkInformationKeyRestrictedMacro(vtkDataObject, PIECE_FIELD_RANGE, DoubleVector, 2);
+vtkInformationKeyRestrictedMacro(vtkDataObject, PIECE_EXTENT, IntegerVector, 6);
 vtkInformationKeyMacro(vtkDataObject, FIELD_OPERATION, Integer);
 vtkInformationKeyRestrictedMacro(vtkDataObject, DATA_EXTENT, IntegerPointer, 6);
 vtkInformationKeyRestrictedMacro(vtkDataObject, ORIGIN, DoubleVector, 3);
 vtkInformationKeyRestrictedMacro(vtkDataObject, SPACING, DoubleVector, 3);
 vtkInformationKeyMacro(vtkDataObject, DATA_GEOMETRY_UNMODIFIED, Integer);
+vtkInformationKeyMacro(vtkDataObject, SIL, DataObject);
 
 class vtkDataObjectToSourceFriendship
 {
@@ -101,7 +109,10 @@ const char vtkDataObject
   "vtkDataObject::FIELD_ASSOCIATION_POINTS",
   "vtkDataObject::FIELD_ASSOCIATION_CELLS",
   "vtkDataObject::FIELD_ASSOCIATION_NONE",
-  "vtkDataObject::FIELD_ASSOCIATION_POINTS_THEN_CELLS"
+  "vtkDataObject::FIELD_ASSOCIATION_POINTS_THEN_CELLS",
+  "vtkDataObject::FIELD_ASSOCIATION_VERTICES",
+  "vtkDataObject::FIELD_ASSOCIATION_EDGES",
+  "vtkDataObject::FIELD_ASSOCIATION_ROWS"
 };
 
 //----------------------------------------------------------------------------
@@ -201,6 +212,12 @@ void vtkDataObject::PrintSelf(ostream& os, vtkIndent indent)
          << pInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_GHOST_LEVELS())
          << endl;
       }
+    if(pInfo->Has(vtkStreamingDemandDrivenPipeline::UPDATE_RESOLUTION()))
+      {
+      os << indent << "Update Resolution: "
+         << pInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_RESOLUTION())
+         << endl;
+      }
     if(pInfo->Has(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT()))
       {
       int wholeExtent[6] = {0,-1,0,-1,0,-1};
@@ -281,8 +298,8 @@ void vtkDataObject::SetPipelineInformation(vtkInformation* newInfo)
 
       // If the new producer is a vtkSource then setup the backward
       // compatibility link.
-      vtkExecutive* newExec = newInfo->GetExecutive(vtkExecutive::PRODUCER());
-      int newPort = newInfo->GetPort(vtkExecutive::PRODUCER());
+      vtkExecutive* newExec = vtkExecutive::PRODUCER()->GetExecutive(newInfo);
+      int newPort = vtkExecutive::PRODUCER()->GetPort(newInfo);
       if(newExec)
         {
         vtkSource* newSource = vtkSource::SafeDownCast(newExec->GetAlgorithm());
@@ -301,8 +318,8 @@ void vtkDataObject::SetPipelineInformation(vtkInformation* newInfo)
       {
       // If the old producer was a vtkSource then remove the backward
       // compatibility link.
-      vtkExecutive* oldExec = oldInfo->GetExecutive(vtkExecutive::PRODUCER());
-      int oldPort = oldInfo->GetPort(vtkExecutive::PRODUCER());
+      vtkExecutive* oldExec = vtkExecutive::PRODUCER()->GetExecutive(oldInfo);
+      int oldPort = vtkExecutive::PRODUCER()->GetPort(oldInfo);
       if(oldExec)
         {
         vtkSource* oldSource = vtkSource::SafeDownCast(oldExec->GetAlgorithm());
@@ -367,6 +384,7 @@ void vtkDataObject::Initialize()
     this->Information->Remove(DATA_NUMBER_OF_PIECES());
     this->Information->Remove(DATA_NUMBER_OF_GHOST_LEVELS());
     this->Information->Remove(DATA_TIME_STEPS());
+    this->Information->Remove(DATA_RESOLUTION());
     }
 
   this->Modified();
@@ -406,10 +424,31 @@ void vtkDataObject::CopyInformationToPipeline(vtkInformation *request,
         {
         output->CopyEntry(input, CELL_DATA_VECTOR(), 1);
         }
+      // copy vertex data.
+      if (input->Has(VERTEX_DATA_VECTOR()))
+        {
+        output->CopyEntry(input, VERTEX_DATA_VECTOR(), 1);
+        }
+      // copy edge data.
+      if (input && input->Has(EDGE_DATA_VECTOR()))
+        {
+        output->CopyEntry(input, EDGE_DATA_VECTOR(), 1);
+        }
+
       // copy the actual time
       if (input->Has(DATA_TIME_STEPS()))
         {
         output->CopyEntry(input, DATA_TIME_STEPS());
+        }
+      }
+    }
+  if(request->Has(vtkDemandDrivenPipeline::REQUEST_DATA()))
+    {
+    if (input)
+      {
+      if (input->Has(DATA_RESOLUTION()))
+        {
+        output->CopyEntry(input, DATA_RESOLUTION());
         }
       }
     }
@@ -436,6 +475,14 @@ vtkInformation *vtkDataObject::GetActiveFieldInformation(vtkInformation *info,
   else if (fieldAssociation == FIELD_ASSOCIATION_CELLS)
     {
     fieldDataInfoVector = info->Get(CELL_DATA_VECTOR());
+    }
+  else if (fieldAssociation == FIELD_ASSOCIATION_VERTICES)
+    {
+    fieldDataInfoVector = info->Get(VERTEX_DATA_VECTOR());
+    }
+  else if (fieldAssociation == FIELD_ASSOCIATION_EDGES)
+    {
+    fieldDataInfoVector = info->Get(EDGE_DATA_VECTOR());
     }
   else
     {
@@ -477,6 +524,14 @@ vtkInformation *vtkDataObject::GetNamedFieldInformation(vtkInformation *info,
     {
     fieldDataInfoVector = info->Get(CELL_DATA_VECTOR());
     }
+  else if (fieldAssociation == FIELD_ASSOCIATION_VERTICES)
+    {
+    fieldDataInfoVector = info->Get(VERTEX_DATA_VECTOR());
+    }
+  else if (fieldAssociation == FIELD_ASSOCIATION_EDGES)
+    {
+    fieldDataInfoVector = info->Get(EDGE_DATA_VECTOR());
+    }
   else
     {
     vtkGenericWarningMacro("Unrecognized field association!");
@@ -516,6 +571,14 @@ void vtkDataObject::RemoveNamedFieldInformation(vtkInformation *info,
   else if (fieldAssociation == FIELD_ASSOCIATION_CELLS)
     {
     fieldDataInfoVector = info->Get(CELL_DATA_VECTOR());
+    }
+  else if (fieldAssociation == FIELD_ASSOCIATION_VERTICES)
+    {
+    fieldDataInfoVector = info->Get(VERTEX_DATA_VECTOR());
+    }
+  else if (fieldAssociation == FIELD_ASSOCIATION_EDGES)
+    {
+    fieldDataInfoVector = info->Get(EDGE_DATA_VECTOR());
     }
   else
     {
@@ -559,6 +622,14 @@ vtkInformation *vtkDataObject::SetActiveAttribute(vtkInformation *info,
     {
     fieldDataInfoVector = info->Get(CELL_DATA_VECTOR());
     }
+  else if (fieldAssociation == FIELD_ASSOCIATION_VERTICES)
+    {
+    fieldDataInfoVector = info->Get(VERTEX_DATA_VECTOR());
+    }
+  else if (fieldAssociation == FIELD_ASSOCIATION_EDGES)
+    {
+    fieldDataInfoVector = info->Get(EDGE_DATA_VECTOR());
+    }
   else
     {
     vtkGenericWarningMacro("Unrecognized field association!");
@@ -571,9 +642,17 @@ vtkInformation *vtkDataObject::SetActiveAttribute(vtkInformation *info,
       {
       info->Set(POINT_DATA_VECTOR(), fieldDataInfoVector);
       }
-    else // (fieldAssociation == FIELD_ASSOCIATION_CELLS)
+    else if (fieldAssociation == FIELD_ASSOCIATION_CELLS)
       {
       info->Set(CELL_DATA_VECTOR(), fieldDataInfoVector);
+      }
+    else if (fieldAssociation == FIELD_ASSOCIATION_VERTICES)
+      {
+      info->Set(VERTEX_DATA_VECTOR(), fieldDataInfoVector);
+      }
+    else // if (fieldAssociation == FIELD_ASSOCIATION_EDGES)
+      {
+      info->Set(EDGE_DATA_VECTOR(), fieldDataInfoVector);
       }
     fieldDataInfoVector->Delete();
     }
@@ -684,26 +763,6 @@ void vtkDataObject::DataHasBeenGenerated()
 {
   this->DataReleased = 0;
   this->UpdateTime.Modified();
-
-  // Assume that the algorithm produced the required data unless the
-  // algorithm sets otherwise.
-  // NOTE: This is a temporary fix. We should check if the algorithm
-  // produced what was requested and produce an error if it didn't.
-  // However, when such a check is added, all algorithms that do this:
-  // internalAlg->Update();
-  // myOutput->ShallowCopy(internalAlg->GetOutput());
-  // will break when running in parallel because ShallowCopy() will 
-  // copy that piece related keys which will be 0 of 1.
-  if (true || !this->Information->Has(DATA_PIECE_NUMBER()) ||
-      this->Information->Get(DATA_PIECE_NUMBER()) == - 1)
-    {
-    this->Information->Set(DATA_PIECE_NUMBER(), 
-                           this->GetUpdatePiece());
-    this->Information->Set(DATA_NUMBER_OF_PIECES(), 
-                           this->GetUpdateNumberOfPieces());
-    this->Information->Set(DATA_NUMBER_OF_GHOST_LEVELS(), 
-                           this->GetUpdateGhostLevel());
-    }
 }
 
 //----------------------------------------------------------------------------
@@ -781,7 +840,7 @@ vtkExecutive* vtkDataObject::GetExecutive()
 {
   if(this->PipelineInformation)
     {
-    return this->PipelineInformation->GetExecutive(vtkExecutive::PRODUCER());
+    return vtkExecutive::PRODUCER()->GetExecutive(this->PipelineInformation);
     }
   return 0;
 }
@@ -791,7 +850,7 @@ int vtkDataObject::GetPortNumber()
 {
   if(this->PipelineInformation)
     {
-    return this->PipelineInformation->GetPort(vtkExecutive::PRODUCER());
+    return vtkExecutive::PRODUCER()->GetPort(this->PipelineInformation);
     }
   return 0;
 }
@@ -907,6 +966,13 @@ void vtkDataObject::InternalDataObjectCopy(vtkDataObject *src)
     }
 
   this->DataReleased = src->DataReleased;
+  
+  // Do not copy pipeline specific information from data object to
+  // data object. This meta-data is specific to the algorithm and the
+  // what was requested of it when it executed. What looks like a single
+  // piece to an internal algorithm may be a piece to an external
+  // algorithm.
+  /*
   if(src->Information->Has(DATA_PIECE_NUMBER()))
     {
     this->Information->Set(DATA_PIECE_NUMBER(),
@@ -922,10 +988,16 @@ void vtkDataObject::InternalDataObjectCopy(vtkDataObject *src)
     this->Information->Set(DATA_NUMBER_OF_GHOST_LEVELS(),
                            src->Information->Get(DATA_NUMBER_OF_GHOST_LEVELS()));
     }
+  */
   if(src->Information->Has(DATA_TIME_STEPS()))
     {
     this->Information->CopyEntry(src->Information, DATA_TIME_STEPS(), 1);
     }
+  if(src->Information->Has(DATA_RESOLUTION()))
+    {
+    this->Information->CopyEntry(src->Information, DATA_RESOLUTION(), 1);
+    }
+  
   vtkInformation* thatPInfo = src->GetPipelineInformation();
   vtkInformation* thisPInfo = this->GetPipelineInformation();
   if(thisPInfo && thatPInfo)
@@ -1421,4 +1493,54 @@ const char* vtkDataObject::GetAssociationTypeAsString(int associationType)
     return NULL;
     }
   return vtkDataObject::AssociationNames[associationType];
+}
+
+//----------------------------------------------------------------------------
+vtkDataSetAttributes* vtkDataObject::GetAttributes(int type)
+{
+  return vtkDataSetAttributes::SafeDownCast(this->GetAttributesAsFieldData(type));
+}
+
+//----------------------------------------------------------------------------
+vtkFieldData* vtkDataObject::GetAttributesAsFieldData(int type)
+{
+  switch (type)
+    {
+    case FIELD:
+      return this->FieldData;
+      break;
+    }
+  return 0;
+}
+
+//----------------------------------------------------------------------------
+int vtkDataObject::GetAttributeTypeForArray(vtkAbstractArray* arr)
+{
+  for (int i = 0; i < NUMBER_OF_ATTRIBUTE_TYPES; ++i)
+    {
+    vtkFieldData* data = this->GetAttributesAsFieldData(i);
+    if (data)
+      {
+      for (int j = 0; j < data->GetNumberOfArrays(); ++j)
+        {
+        if (data->GetAbstractArray(j) == arr)
+          {
+          return i;
+          }
+        }
+      }
+    }
+  return -1;
+}
+
+//----------------------------------------------------------------------------
+vtkIdType vtkDataObject::GetNumberOfElements(int type)
+{
+  switch (type)
+    {
+    case FIELD:
+      return this->FieldData->GetNumberOfTuples();
+      break;
+    }
+  return 0;
 }

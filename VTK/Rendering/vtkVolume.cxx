@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkVolume.cxx,v $
+  Module:    vtkVolume.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,7 +31,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkVolume, "$Revision: 1.86 $");
 vtkStandardNewMacro(vtkVolume);
 
 // Creates a Volume with the following defaults: origin(0,0,0) 
@@ -191,9 +190,9 @@ void vtkVolume::SetMapper(vtkAbstractVolumeMapper *mapper)
     }
 }
 
-float vtkVolume::ComputeScreenCoverage( vtkViewport *vp )
+double vtkVolume::ComputeScreenCoverage( vtkViewport *vp )
 {
-  float coverage = 1.0;
+  double coverage = 1.0;
   
   vtkRenderer *ren = vtkRenderer::SafeDownCast( vp );
   
@@ -202,15 +201,15 @@ float vtkVolume::ComputeScreenCoverage( vtkViewport *vp )
     vtkCamera *cam = ren->GetActiveCamera();
     ren->ComputeAspect();
     double *aspect = ren->GetAspect();
-    vtkMatrix4x4 *mat = cam->GetCompositePerspectiveTransformMatrix( 
+    vtkMatrix4x4 *mat = cam->GetCompositeProjectionTransformMatrix( 
       aspect[0]/aspect[1], 0.0, 1.0 );
     double *bounds = this->GetBounds();
-    float minX =  1.0;
-    float maxX = -1.0;
-    float minY =  1.0;
-    float maxY = -1.0;
+    double minX =  1.0;
+    double maxX = -1.0;
+    double minY =  1.0;
+    double maxY = -1.0;
     int i, j, k;
-    float p[4];
+    double p[4];
     for ( k = 0; k < 2; k++ )
       {
       for ( j = 0; j < 2; j++ )
@@ -241,7 +240,6 @@ float vtkVolume::ComputeScreenCoverage( vtkViewport *vp )
     coverage = (coverage > 1.0 )?(1.0):(coverage);
     coverage = (coverage < 0.0 )?(0.0):(coverage);
     }
-  
   
   return coverage;
 }
@@ -382,7 +380,7 @@ int vtkVolume::RenderVolumetricGeometry( vtkViewport *vp )
     return 0;
     }
 
-  this->Mapper->Render( (vtkRenderer *)vp, this );
+  this->Mapper->Render( static_cast<vtkRenderer *>(vp), this );
   this->EstimatedRenderTime += this->Mapper->GetTimeToDraw();
 
   return 1;
@@ -673,7 +671,8 @@ void vtkVolume::UpdateTransferFunctions( vtkRenderer *vtkNotUsed(ren) )
       float low   = -bias;
       float high  = 255 / scale - bias;
       
-      gotf->GetTable( low, high, (int)(0x100), this->GradientOpacityArray[c] );
+      gotf->GetTable(low, high, static_cast<int>(0x100),
+                     this->GradientOpacityArray[c] );
       
       if ( !strcmp(gotf->GetType(), "Constant") )
         {
@@ -772,8 +771,9 @@ void vtkVolume::UpdateScalarOpacityforSampleSize( vtkRenderer *vtkNotUsed(ren),
         if (originalAlpha > 0.0001)
           {
           correctedAlpha = 
-            1.0-pow((double)(1.0-originalAlpha),
-                    double(this->CorrectedStepSize));
+            1.0f-static_cast<float>(
+              pow(static_cast<double>(1.0f-originalAlpha),
+                  static_cast<double>(this->CorrectedStepSize)));
           }
         else
           {

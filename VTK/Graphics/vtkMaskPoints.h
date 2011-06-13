@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMaskPoints.h,v $
+  Module:    vtkMaskPoints.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,7 +31,7 @@ class VTK_GRAPHICS_EXPORT vtkMaskPoints : public vtkPolyDataAlgorithm
 {
 public:
   static vtkMaskPoints *New();
-  vtkTypeRevisionMacro(vtkMaskPoints,vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkMaskPoints,vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -64,6 +64,14 @@ public:
   vtkGetMacro(GenerateVertices,int);
   vtkBooleanMacro(GenerateVertices,int);
 
+  // Description:
+  // When vertex generation is enabled, by default vertices are produced
+  // as multi-vertex cells (more than one per cell), if you wish to have a single
+  // vertex per cell, enable this flag.
+  vtkSetMacro(SingleVertexPerCell,int);
+  vtkGetMacro(SingleVertexPerCell,int);
+  vtkBooleanMacro(SingleVertexPerCell,int);
+
 protected:
   vtkMaskPoints();
   ~vtkMaskPoints() {};
@@ -76,6 +84,7 @@ protected:
   int RandomMode;  // turn on/off randomization
   vtkIdType MaximumNumberOfPoints;
   int GenerateVertices; //generate polydata verts
+  int SingleVertexPerCell;
 private:
   vtkMaskPoints(const vtkMaskPoints&);  // Not implemented.
   void operator=(const vtkMaskPoints&);  // Not implemented.

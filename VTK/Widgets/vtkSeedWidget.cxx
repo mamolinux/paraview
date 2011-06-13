@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSeedWidget.cxx,v $
+  Module:    vtkSeedWidget.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -13,30 +13,28 @@
 
 =========================================================================*/
 #include "vtkSeedWidget.h"
-#include "vtkSeedRepresentation.h"
-#include "vtkCommand.h"
+
 #include "vtkCallbackCommand.h"
-#include "vtkRenderWindowInteractor.h"
+#include "vtkCommand.h"
+#include "vtkCoordinate.h"
+#include "vtkEvent.h"
+#include "vtkHandleRepresentation.h"
+#include "vtkHandleWidget.h"
 #include "vtkObjectFactory.h"
 #include "vtkRenderer.h"
-#include "vtkHandleWidget.h"
-#include "vtkHandleRepresentation.h"
-#include "vtkCoordinate.h"
+#include "vtkRenderWindow.h"
+#include "vtkRenderWindowInteractor.h"
+#include "vtkSeedRepresentation.h"
 #include "vtkWidgetCallbackMapper.h"
 #include "vtkWidgetEvent.h"
-#include "vtkRenderer.h"
-#include "vtkRenderWindow.h"
-#include "vtkEvent.h"
-#include <vtkstd/vector>
+#include <vtkstd/iterator>
+#include <vtkstd/list>
 
-vtkCxxRevisionMacro(vtkSeedWidget, "$Revision: 1.9 $");
 vtkStandardNewMacro(vtkSeedWidget);
 
-
-// The vtkSeedList is a PIMPLed vector<T>.
-class vtkSeedList : public vtkstd::vector<vtkHandleWidget*> {};
-typedef vtkstd::vector<vtkHandleWidget*>::iterator vtkSeedListIterator;
-
+// The vtkSeedList is a PIMPLed list<T>.
+class vtkSeedList : public vtkstd::list<vtkHandleWidget*> {};
+typedef vtkstd::list<vtkHandleWidget*>::iterator vtkSeedListIterator;
 
 //----------------------------------------------------------------------
 vtkSeedWidget::vtkSeedWidget()
@@ -61,29 +59,59 @@ vtkSeedWidget::vtkSeedWidget()
                                           vtkWidgetEvent::EndSelect,
                                           this, vtkSeedWidget::EndSelectAction);
   this->CallbackMapper->SetCallbackMethod(vtkCommand::KeyPressEvent,
-                                          vtkEvent::NoModifier, 47, 1, NULL,
+                                          vtkEvent::NoModifier, 127, 1, "Delete",
                                           vtkWidgetEvent::Delete,
                                           this, vtkSeedWidget::DeleteAction);
+  this->Defining = 1;
 }
 
 //----------------------------------------------------------------------
-inline void vtkSeedWidget::DeleteSeed(int i)
+void vtkSeedWidget::DeleteSeed(int i)
 {
-  (*this->Seeds)[i]->RemoveObservers(vtkCommand::StartInteractionEvent);
-  (*this->Seeds)[i]->RemoveObservers(vtkCommand::InteractionEvent);
-  (*this->Seeds)[i]->RemoveObservers(vtkCommand::EndInteractionEvent);
-  (*this->Seeds)[i]->Delete();
+  if( this->Seeds->size() <= static_cast< size_t >(i) )
+    {
+    return;
+    }
+
+  vtkSeedRepresentation *rep =
+      static_cast<vtkSeedRepresentation*>(this->WidgetRep);
+  if (rep)
+    {
+    rep->RemoveHandle( i );
+    }
+
+  vtkSeedListIterator iter = this->Seeds->begin();
+  vtkstd::advance(iter,i);
+  (*iter)->SetEnabled(0);
+  (*iter)->RemoveObservers(vtkCommand::StartInteractionEvent);
+  (*iter)->RemoveObservers(vtkCommand::InteractionEvent);
+  (*iter)->RemoveObservers(vtkCommand::EndInteractionEvent);
+  vtkHandleWidget * w = (*iter);
+  this->Seeds->erase( iter );
+  w->Delete();
 }
 
 //----------------------------------------------------------------------
 vtkSeedWidget::~vtkSeedWidget()
 {
-  // Loop over all seeds releasing their observes and deleting them
-  for (unsigned int i=0; i<this->Seeds->size(); ++i)
+  // Loop over all seeds releasing their observers and deleting them
+  while( !this->Seeds->empty() )
     {
-    this->DeleteSeed(i);
+    this->DeleteSeed(static_cast<int>(this->Seeds->size())-1);
     }
   delete this->Seeds;
+}
+
+//----------------------------------------------------------------------
+vtkHandleWidget * vtkSeedWidget::GetSeed(int i)
+{
+ if( this->Seeds->size() <= static_cast< size_t >(i) )
+   {
+   return NULL;
+   }
+  vtkSeedListIterator iter = this->Seeds->begin();
+  vtkstd::advance(iter,i);
+  return *iter;
 }
 
 //----------------------------------------------------------------------
@@ -98,42 +126,22 @@ void vtkSeedWidget::CreateDefaultRepresentation()
 //----------------------------------------------------------------------
 void vtkSeedWidget::SetEnabled(int enabling)
 {
-  this->Superclass::SetEnabled(enabling);
-  
-  if ( ! enabling )
+  this->Superclass::SetEnabled( enabling );
+
+  vtkSeedListIterator iter;
+  for ( iter = this->Seeds->begin(); iter != this->Seeds->end(); ++iter )
     {
-    this->WidgetState = vtkSeedWidget::Start;
-    vtkSeedListIterator siter;
-    for (siter=this->Seeds->begin(); siter != this->Seeds->end(); ++siter )
-      {
-      (*siter)->SetEnabled(0);
-      }
+    (*iter)->SetEnabled( enabling );
     }
+
+  if ( !enabling )
+    {
+    this->RequestCursorShape( VTK_CURSOR_DEFAULT );
+    this->WidgetState = vtkSeedWidget::Start;
+    }
+
+  this->Render();
 }
-
-//-------------------------------------------------------------------------
-vtkHandleWidget *vtkSeedWidget::CreateHandleWidget(vtkSeedWidget *self, 
-                                                   vtkSeedRepresentation *rep)
-{
-  // Create the handle widget or reuse an old one
-  int currentHandleNumber = self->Seeds->size();
-  vtkHandleWidget *widget = vtkHandleWidget::New();
-  
-  // Configure the handle widget
-  widget->SetParent(self);
-  widget->SetInteractor(self->Interactor);
-
-  vtkHandleRepresentation *handleRep = rep->GetHandleRepresentation(currentHandleNumber);
-  handleRep->SetRenderer(self->CurrentRenderer);
-  widget->SetRepresentation(handleRep);
-
-  // Now place the widget into the list of handle widgets (if not already there)
-  self->Seeds->resize(currentHandleNumber+1,NULL);
-  (*self->Seeds)[currentHandleNumber] = widget;
-
-  return widget;
-}
-
 
 // The following methods are the callbacks that the seed widget responds to. 
 //-------------------------------------------------------------------------
@@ -142,8 +150,7 @@ void vtkSeedWidget::AddPointAction(vtkAbstractWidget *w)
   vtkSeedWidget *self = reinterpret_cast<vtkSeedWidget*>(w);
 
   // Need to distinguish between placing handles and manipulating handles
-  if ( self->WidgetState == vtkSeedWidget::MovingSeed ||
-       self->WidgetState == vtkSeedWidget::PlacedSeeds )
+  if ( self->WidgetState == vtkSeedWidget::MovingSeed )
     {
     return;
     }
@@ -157,42 +164,47 @@ void vtkSeedWidget::AddPointAction(vtkAbstractWidget *w)
   if ( state == vtkSeedRepresentation::NearSeed )
     {
     self->WidgetState = vtkSeedWidget::MovingSeed;
-//    int currentHandleNumber = reinterpret_cast<vtkSeedRepresentation*>(self->WidgetRep)->
-//      GetActiveHandle();
-
-    // Invoke an event on ourself for the handles 
+    
+    // Invoke an event on ourself for the handles
     self->InvokeEvent(vtkCommand::LeftButtonPressEvent,NULL);
     self->Superclass::StartInteraction();
     self->InvokeEvent(vtkCommand::StartInteractionEvent,NULL);
+
+    self->EventCallbackCommand->SetAbortFlag(1);
+    self->Render();
     }
 
-  else //we are placing a new seed
+  else if ( self->WidgetState != vtkSeedWidget::PlacedSeeds) 
     {
+    // we are placing a new seed. Just make sure we aren't in a mode which
+    // dictates we've placed all seeds.
+
     self->WidgetState = vtkSeedWidget::PlacingSeeds;
     double e[3]; e[2]=0.0;
     e[0] = static_cast<double>(X);
     e[1] = static_cast<double>(Y);
-    
 
-    vtkSeedRepresentation *rep = reinterpret_cast<vtkSeedRepresentation*>(self->WidgetRep);
+    vtkSeedRepresentation *rep =
+      reinterpret_cast<vtkSeedRepresentation*>(self->WidgetRep);
     // if the handle representation is constrained, check to see if
     // the position follows the constraint.
-    if(!rep->GetHandleRepresentation()->CheckConstraint(self->GetCurrentRenderer(), e))
+    if ( !rep->GetHandleRepresentation()->CheckConstraint(
+          self->GetCurrentRenderer(), e ) )
       {
       return ;
       }
     int currentHandleNumber = rep->CreateHandle(e);
-    vtkHandleWidget *currentHandle = self->CreateHandleWidget(self,rep);
+    vtkHandleWidget *currentHandle = self->CreateNewHandle();
     rep->SetSeedDisplayPosition(currentHandleNumber,e);
     currentHandle->SetEnabled(1);
-    self->InvokeEvent(vtkCommand::PlacePointEvent,(void*)&(currentHandleNumber));
-    self->InvokeEvent(vtkCommand::InteractionEvent,NULL);
+    self->InvokeEvent(vtkCommand::PlacePointEvent,&(currentHandleNumber));
+    self->InvokeEvent(vtkCommand::InteractionEvent,&(currentHandleNumber));
+
+    self->EventCallbackCommand->SetAbortFlag(1);
+    self->Render();
     }
 
-  self->EventCallbackCommand->SetAbortFlag(1);
-  self->Render();
 }
-
 
 //-------------------------------------------------------------------------
 void vtkSeedWidget::CompletedAction(vtkAbstractWidget *w)
@@ -200,14 +212,10 @@ void vtkSeedWidget::CompletedAction(vtkAbstractWidget *w)
   vtkSeedWidget *self = reinterpret_cast<vtkSeedWidget*>(w);
 
   // Do something only if we are in the middle of placing the seeds
-  if ( self->WidgetState != vtkSeedWidget::PlacingSeeds )
+  if ( self->WidgetState == vtkSeedWidget::PlacingSeeds )
     {
-    return;
+    self->CompleteInteraction();
     }
-  
-  // All we do is set the state to placed
-  self->WidgetState = vtkSeedWidget::PlacedSeeds;
-  self->EventCallbackCommand->SetAbortFlag(1);
 }
 
 //-------------------------------------------------------------------------
@@ -215,11 +223,14 @@ void vtkSeedWidget::CompleteInteraction()
 {
   this->WidgetState = vtkSeedWidget::PlacedSeeds;
   this->EventCallbackCommand->SetAbortFlag(1);
+  this->Defining = 0;
 }
+
 //-------------------------------------------------------------------------
 void vtkSeedWidget::RestartInteraction()
 {
   this->WidgetState = vtkSeedWidget::Start;
+  this->Defining = 1;
 }
 
 //-------------------------------------------------------------------------
@@ -228,17 +239,38 @@ void vtkSeedWidget::MoveAction(vtkAbstractWidget *w)
   vtkSeedWidget *self = reinterpret_cast<vtkSeedWidget*>(w);
 
   // Do nothing if outside
-  if ( self->WidgetState == vtkSeedWidget::Start ||
-       self->WidgetState == vtkSeedWidget::PlacedSeeds )
+  if ( self->WidgetState == vtkSeedWidget::Start )
     {
     return;
     }
 
   // else we are moving a seed
+  
   self->InvokeEvent(vtkCommand::MouseMoveEvent, NULL);
-  self->RequestCursorShape(VTK_CURSOR_HAND);
-  self->EventCallbackCommand->SetAbortFlag(1);
-  self->InvokeEvent(vtkCommand::InteractionEvent,NULL);
+
+  // set the cursor shape to a hand if we are near a seed.
+  int X = self->Interactor->GetEventPosition()[0];
+  int Y = self->Interactor->GetEventPosition()[1];
+  int state = self->WidgetRep->ComputeInteractionState(X,Y);
+
+  // Change the cursor shape to a hand and invoke an interaction event if we 
+  // are near the seed
+  if (state == vtkSeedRepresentation::NearSeed)
+    {
+    self->RequestCursorShape( VTK_CURSOR_HAND );
+
+    vtkSeedRepresentation *rep = static_cast< 
+      vtkSeedRepresentation * >(self->WidgetRep);
+    int seedIdx = rep->GetActiveHandle();
+    self->InvokeEvent( vtkCommand::InteractionEvent, &seedIdx );
+
+    self->EventCallbackCommand->SetAbortFlag(1);
+    }
+  else
+    {
+    self->RequestCursorShape( VTK_CURSOR_DEFAULT );
+    }  
+
   self->Render();
 }
 
@@ -253,8 +285,11 @@ void vtkSeedWidget::EndSelectAction(vtkAbstractWidget *w)
     return;
     }
 
+  // Revert back to the mode we were in prior to selection.
+  self->WidgetState = self->Defining ? 
+    vtkSeedWidget::PlacingSeeds : vtkSeedWidget::PlacedSeeds;
+
   // Invoke event for seed handle
-  self->WidgetState = vtkSeedWidget::PlacingSeeds;
   self->InvokeEvent(vtkCommand::LeftButtonReleaseEvent,NULL);
   self->EventCallbackCommand->SetAbortFlag(1);
   self->InvokeEvent(vtkCommand::EndInteractionEvent,NULL);
@@ -274,13 +309,19 @@ void vtkSeedWidget::DeleteAction(vtkAbstractWidget *w)
     }
 
   // Remove last seed
-  vtkSeedRepresentation *rep = reinterpret_cast<vtkSeedRepresentation*>(self->WidgetRep);
-  rep->RemoveLastHandle();
-  int last = self->Seeds->size()-1;
-  (*self->Seeds)[last]->SetEnabled(0);
-  self->DeleteSeed(last);
-  self->Seeds->pop_back();
-
+  vtkSeedRepresentation *rep =
+    reinterpret_cast<vtkSeedRepresentation*>(self->WidgetRep);
+  int removeId = rep->GetActiveHandle();
+  if ( removeId != -1 )
+    {
+    rep->RemoveActiveHandle();
+    }
+  else
+    {
+    rep->RemoveLastHandle();
+    removeId = static_cast<int>(self->Seeds->size())-1;
+    }
+  self->DeleteSeed(removeId);
   // Got this event, abort processing if it
   self->EventCallbackCommand->SetAbortFlag(1);
   self->Render();
@@ -292,10 +333,66 @@ void vtkSeedWidget::SetProcessEvents(int pe)
   this->Superclass::SetProcessEvents(pe);
 
   vtkSeedListIterator iter = this->Seeds->begin();
-  for (; iter != this->Seeds->end(); ++iter)
+  for (; iter != this->Seeds->end(); ++iter )
     {
     (*iter)->SetProcessEvents(pe);
     }
+}
+
+//----------------------------------------------------------------------
+void vtkSeedWidget::SetInteractor( vtkRenderWindowInteractor *rwi )
+{
+  this->Superclass::SetInteractor(rwi);
+  vtkSeedListIterator iter = this->Seeds->begin();
+  for (; iter != this->Seeds->end(); ++iter )
+    {
+    (*iter)->SetInteractor(rwi);
+    }
+}
+
+//----------------------------------------------------------------------
+void vtkSeedWidget::SetCurrentRenderer( vtkRenderer *ren )
+{
+  this->Superclass::SetCurrentRenderer(ren);
+  vtkSeedListIterator iter = this->Seeds->begin();
+  for (; iter != this->Seeds->end(); ++iter )
+    {
+    if (!ren)
+      {
+      // Disable widget if its being removed from the the renderer
+      (*iter)->EnabledOff();
+      }
+    (*iter)->SetCurrentRenderer(ren);
+    }
+}
+
+//----------------------------------------------------------------------
+// Programmatically create a new handle.
+vtkHandleWidget * vtkSeedWidget::CreateNewHandle()
+{
+  vtkSeedRepresentation *rep = 
+    vtkSeedRepresentation::SafeDownCast(this->WidgetRep);
+  if (!rep)
+    {
+    vtkErrorMacro( << "Please set, or create a default seed representation "
+        << "before adding requesting creation of a new handle." );
+    return NULL;
+    }
+
+  // Create the handle widget or reuse an old one
+  int currentHandleNumber = static_cast<int>(this->Seeds->size());
+  vtkHandleWidget *widget = vtkHandleWidget::New();
+  
+  // Configure the handle widget
+  widget->SetParent(this);
+  widget->SetInteractor(this->Interactor);
+  vtkHandleRepresentation *handleRep = rep->GetHandleRepresentation(currentHandleNumber);
+  handleRep->SetRenderer(this->CurrentRenderer);
+  widget->SetRepresentation(handleRep);
+
+  // Now place the widget into the list of handle widgets (if not already there)
+  this->Seeds->push_back( widget );
+  return widget;
 }
 
 //----------------------------------------------------------------------

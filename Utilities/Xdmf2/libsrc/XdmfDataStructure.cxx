@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Values              */
 /*                                                                 */
-/*  Id : $Id: XdmfDataStructure.cxx,v 1.13 2007/01/26 18:06:24 clarke Exp $  */
-/*  Date : $Date: 2007/01/26 18:06:24 $ */
-/*  Version : $Revision: 1.13 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */

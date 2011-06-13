@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPythonEventSource.h,v $
+   Module:    pqPythonEventSource.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -48,13 +48,14 @@ public:
 
   void setContent(const QString& path);
 
-  static QString getProperty(QString& object, const QString& prop);
+  static QString getProperty(QString& object, QString& prop);
   static void setProperty(QString& object, QString& prop, const QString& value);
   static QStringList getChildren(QString& object);
   static QString invokeMethod(QString& object, QString& method);
 
 protected:
   virtual void run();
+  virtual void start();
 
 protected slots:
   void threadGetProperty();

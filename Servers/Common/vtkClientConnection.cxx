@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkClientConnection.cxx,v $
+  Module:    vtkClientConnection.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -43,7 +43,7 @@ void vtkClientConnectionLastResultRMI(void* localArg, void* , int, int)
 
 //-----------------------------------------------------------------------------
 // Called when requesting to process the stream on Server (root and satellites).
-void vtkClientConnectionRMI(void *localArg, void *remoteArg,
+void vtkClientConnectionRMI(void *vtkNotUsed(localArg), void *remoteArg,
   int remoteArgLength, int vtkNotUsed(remoteProcessId))
 {
   try
@@ -51,15 +51,11 @@ void vtkClientConnectionRMI(void *localArg, void *remoteArg,
     vtkClientServerStream stream;
     stream.SetData(reinterpret_cast<unsigned char*>(remoteArg), remoteArgLength);
 
-    vtkClientConnection* self = (vtkClientConnection*)localArg;
-    self->Activate();
-
     // Tell process module to send it to SelfConnection.
     vtkProcessModule::GetProcessModule()->SendStream(
       vtkProcessModuleConnectionManager::GetSelfConnectionID(),
       vtkProcessModule::DATA_SERVER, stream);
 
-    self->Deactivate();
     }
   catch (vtkstd::bad_alloc)
     {
@@ -75,7 +71,7 @@ void vtkClientConnectionRMI(void *localArg, void *remoteArg,
 
 //-----------------------------------------------------------------------------
 // Called when requesting to process the stream on Root Node only.
-void vtkClientConnectionRootRMI(void *localArg, void *remoteArg,
+void vtkClientConnectionRootRMI(void *vtkNotUsed(localArg), void *remoteArg,
   int remoteArgLength, int vtkNotUsed(remoteProcessId))
 {
   try
@@ -83,15 +79,10 @@ void vtkClientConnectionRootRMI(void *localArg, void *remoteArg,
     vtkClientServerStream stream;
     stream.SetData(reinterpret_cast<unsigned char*>(remoteArg), remoteArgLength);
 
-    vtkClientConnection* self = (vtkClientConnection*)localArg;
-    self->Activate();
-
     // Tell process module to send it to SelfConnection Root.
     vtkProcessModule::GetProcessModule()->SendStream(
       vtkProcessModuleConnectionManager::GetSelfConnectionID(),
       vtkProcessModule::DATA_SERVER_ROOT, stream);
-
-    self->Deactivate();
     }
   catch (vtkstd::bad_alloc)
     {
@@ -110,12 +101,11 @@ void vtkClientConnectionRootRMI(void *localArg, void *remoteArg,
 void vtkClientConnectionGatherInformationRMI(void *localArg, 
   void *remoteArg, int remoteArgLength, int vtkNotUsed(remoteProcessId))
 {
+  vtkClientServerStream stream;
+  stream.SetData(reinterpret_cast<unsigned char*>(remoteArg), remoteArgLength);
+  vtkClientConnection* self = (vtkClientConnection*)localArg;
   try
     {
-    vtkClientServerStream stream;
-    stream.SetData(reinterpret_cast<unsigned char*>(remoteArg), remoteArgLength);
-
-    vtkClientConnection* self = (vtkClientConnection*)localArg;
     self->SendInformation(stream);
     }
   catch (vtkstd::bad_alloc)
@@ -164,7 +154,7 @@ class vtkClientConnectionUndoSet : public vtkUndoSet
 {
 public:
   static vtkClientConnectionUndoSet* New();
-  vtkTypeRevisionMacro(vtkClientConnectionUndoSet, vtkUndoSet);
+  vtkTypeMacro(vtkClientConnectionUndoSet, vtkUndoSet);
  
   virtual int Undo() 
     {
@@ -198,7 +188,7 @@ public:
     }
   const char* GetXMLData(int &length)
     {
-    length = this->XMLData.length();
+    length = static_cast<int>(this->XMLData.length());
     return this->XMLData.c_str();
     }
   void SetConnection(vtkClientConnection* con)
@@ -220,11 +210,9 @@ private:
 };
 
 vtkStandardNewMacro(vtkClientConnectionUndoSet);
-vtkCxxRevisionMacro(vtkClientConnectionUndoSet, "$Revision: 1.9 $");
 //-----------------------------------------------------------------------------
 
 vtkStandardNewMacro(vtkClientConnection);
-vtkCxxRevisionMacro(vtkClientConnection, "$Revision: 1.9 $");
 //-----------------------------------------------------------------------------
 vtkClientConnection::vtkClientConnection()
 {
@@ -238,8 +226,10 @@ vtkClientConnection::~vtkClientConnection()
 }
 
 //-----------------------------------------------------------------------------
-int vtkClientConnection::Initialize(int vtkNotUsed(argc), char** vtkNotUsed(argv), int *vtkNotUsed(partitionId))
+int vtkClientConnection::Initialize(int argc, char** argv, int *partitionId)
 {
+  this->Superclass::Initialize(argc, argv, partitionId);
+
   // Ensure that we are indeed the root node.
   if (vtkMultiProcessController::GetGlobalController()->
     GetLocalProcessId() != 0)
@@ -323,48 +313,6 @@ int vtkClientConnection::AuthenticateWithClient()
   // send the number of server processes as a handshake. 
   this->Controller->Send(&numProcs, 1, 1, 
     vtkRemoteConnection::CLIENT_SERVER_COMMUNICATION_TAG);
-
-  // Now get the vtkClientServerID to assign to this connection.
-  // The client tells the ID to assign.
-  int id = 0;
-  this->Controller->Receive(&id, 1, 1,
-    vtkRemoteConnection::CLIENT_SERVER_COMMUNICATION_TAG);
-  if (id == 0)
-    {
-    vtkErrorMacro("Failed to get correct ID to assign to this connection.");
-    }
-  else
-    {
-    this->SelfID.ID = static_cast<vtkTypeUInt32>(id);
-    // We will assign the SelfID to this connection on the local interpreter.
-
-    // Now, on satellites, we want this ID to be assigned to a null object,
-    // since, this connection has no representation on the satellites.
-    // So we first assign the ID as null object on every node and then 
-    // reassign the id to this connection on the root node.
-    
-    vtkClientServerStream stream;
-    stream << vtkClientServerStream::Assign
-      << this->SelfID << 0 //NULL.
-      << vtkClientServerStream::End;
-
-    pm->SendStream(vtkProcessModuleConnectionManager::GetSelfConnectionID(),
-      vtkProcessModule::DATA_SERVER, stream, 1);
-
-    // Reassign the ID on the root.
-    stream << vtkClientServerStream::Delete
-      << this->SelfID << vtkClientServerStream::End;
-    stream << vtkClientServerStream::Assign
-      << this->SelfID << this
-      << vtkClientServerStream::End;
-    pm->SendStream(vtkProcessModuleConnectionManager::GetSelfConnectionID(),
-      vtkProcessModule::DATA_SERVER_ROOT, stream);
-    }
-
-  // Let the client know the ID we assigned.
-  this->Controller->Send(&id, 1, 1,
-    vtkRemoteConnection::CLIENT_SERVER_COMMUNICATION_TAG);
-
   return 1; //SUCCESS.
 }
 
@@ -453,7 +401,7 @@ void vtkClientConnection::SendInformation(vtkClientServerStream& stream)
     size_t length;
     const unsigned char* data;
     css.GetData(&data, &length);
-    int len = length;
+    int len = static_cast<int>(length);
     this->GetSocketController()->Send(&len, 1, 1,
       vtkRemoteConnection::ROOT_INFORMATION_LENGTH_TAG);
     this->GetSocketController()->Send(const_cast<unsigned char*>(data),
@@ -518,7 +466,7 @@ void vtkClientConnection::RedoRMI()
 void vtkClientConnection::SendUndoXML(const char* xml)
 {
   vtkSocketController* controller = this->GetSocketController();
-  int len = strlen(xml);
+  int len = static_cast<int>(strlen(xml));
   controller->Send(&len, 1, 1, vtkRemoteConnection::UNDO_XML_TAG);
   if (len > 0)
     {
@@ -531,7 +479,7 @@ void vtkClientConnection::SendUndoXML(const char* xml)
 void vtkClientConnection::SendRedoXML(const char* xml)
 {
   vtkSocketController* controller = this->GetSocketController();
-  int len = strlen(xml);
+  int len = static_cast<int>(strlen(xml));
   controller->Send(&len, 1, 1, vtkRemoteConnection::REDO_XML_TAG);
   if (len > 0)
     {

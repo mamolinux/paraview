@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqThreadedEventSource.cxx,v $
+   Module:    pqThreadedEventSource.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -145,12 +145,14 @@ bool pqThreadedEventSource::postNextEvent(const QString& object,
 
 void pqThreadedEventSource::start()
 {
-  this->Internal->start();
+  this->Internal->ShouldStop = 0;
+  this->Internal->start(QThread::LowestPriority);
 }
 
 void pqThreadedEventSource::stop()
 {
   this->Internal->ShouldStop = 1;
+  this->Internal->wait();
 }
 
 bool pqThreadedEventSource::waitForGUI()
@@ -172,10 +174,15 @@ void pqThreadedEventSource::guiAcknowledge()
 {
   while(this->Internal->Waiting == 0)
     {
-    pqInternal::ThreadHelper::msleep(10);
+    pqInternal::ThreadHelper::msleep(50);
     }
   
   this->Internal->Waiting = 0;
+}
+
+void pqThreadedEventSource::msleep(int msec)
+{
+  pqInternal::ThreadHelper::msleep(msec);
 }
 
 void pqThreadedEventSource::done(int success)

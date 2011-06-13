@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMTimeRangeInformationHelper.cxx,v $
+  Module:    vtkSMTimeRangeInformationHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkSMDoubleVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMTimeRangeInformationHelper);
-vtkCxxRevisionMacro(vtkSMTimeRangeInformationHelper, "$Revision: 1.2 $");
 
 //---------------------------------------------------------------------------
 vtkSMTimeRangeInformationHelper::vtkSMTimeRangeInformationHelper()

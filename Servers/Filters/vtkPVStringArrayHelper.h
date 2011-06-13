@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVStringArrayHelper.h,v $
+  Module:    vtkPVStringArrayHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,7 @@ class VTK_EXPORT vtkPVStringArrayHelper : public vtkPVServerObject
 {
 public:
   static vtkPVStringArrayHelper* New();
-  vtkTypeRevisionMacro(vtkPVStringArrayHelper, vtkPVServerObject);
+  vtkTypeMacro(vtkPVStringArrayHelper, vtkPVServerObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

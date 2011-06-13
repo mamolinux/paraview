@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOSOpenGLRenderWindow.h,v $
+  Module:    vtkOSOpenGLRenderWindow.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,12 +12,16 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXOpenGLRenderWindow - OpenGL rendering window
+// .NAME vtkOSOpenGLRenderWindow - OffScreen Mesa rendering window
 // .SECTION Description
-// vtkXOpenGLRenderWindow is a concrete implementation of the abstract class
-// vtkRenderWindow. vtkOpenGLRenderer interfaces to the OpenGL graphics
-// library. Application programmers should normally use vtkRenderWindow
-// instead of the OpenGL specific version.
+// vtkOSOpenGLRenderWindow is a concrete implementation of the abstract class
+// vtkOpenGLRenderWindow. vtkOSOpenGLRenderWindow interfaces to the OffScreen
+// Mesa software implementation of the OpenGL library. The framebuffer resides
+// on host memory. The framebuffer is the collection of logical buffers
+// (color buffer(s), depth buffer, stencil buffer, accumulation buffer,
+// multisample buffer) defining where the output of GL rendering is directed.
+// Application programmers should normally use vtkRenderWindow instead of the
+// OpenGL specific version.
 
 #ifndef __vtkOSOpenGLRenderWindow_h
 #define __vtkOSOpenGLRenderWindow_h
@@ -31,7 +35,7 @@ class VTK_RENDERING_EXPORT vtkOSOpenGLRenderWindow : public vtkOpenGLRenderWindo
 {
 public:
   static vtkOSOpenGLRenderWindow *New();
-  vtkTypeRevisionMacro(vtkOSOpenGLRenderWindow,vtkOpenGLRenderWindow);
+  vtkTypeMacro(vtkOSOpenGLRenderWindow,vtkOpenGLRenderWindow);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -92,6 +96,10 @@ public:
   // Make this window the current OpenGL context.
   void MakeCurrent();
 
+  // Description:
+  // Tells if this window is the current OpenGL context for the calling thread.
+  virtual bool IsCurrent();
+  
   // Description:
   // If called, allow MakeCurrent() to skip cache-check when called.
   // MakeCurrent() reverts to original behavior of cache-checking     

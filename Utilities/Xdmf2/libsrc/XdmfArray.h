@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfArray.h,v 1.1 2006/12/15 21:55:21 clarke Exp $  */
-/*  Date : $Date: 2006/12/15 21:55:21 $ */
-/*  Version : $Revision: 1.1 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -44,6 +44,9 @@ of the array is the same type). Access to HDF5 files is
 accomplished directly thru XdmfArrays by the XdmfHDF class.
 */
 
+#ifndef SWIG
+#include <stdlib.h>
+#endif
 
 class XDMF_EXPORT XdmfArray : public XdmfDataDesc {
 
@@ -63,23 +66,30 @@ public:
   XdmfLength GetCoreLength( ) { return ( this->GetElementSize() * this->GetNumberOfElements() ) ; } ;
 
   XdmfInt32  Allocate( void );
+
+//! Allow for automatic allocation of data buffer
+  XdmfSetValueMacro(AllowAllocate, XdmfBoolean);
+  XdmfGetValueMacro(AllowAllocate, XdmfBoolean);
+
 //! Overloaded SetShape to Allocate space
   XdmfInt32       SetShape( XdmfInt32 Rank, XdmfInt64 *Dimensions );
   XdmfInt32       SetShapeFromString( XdmfConstString Dimensions );
+  XdmfInt32       SetShapeFromSelection( XdmfDataDesc *DataDesc);
   XdmfInt32  SetNumberOfElements( XdmfInt64 Length ) { 
         return( this->SetShape( 1, &Length ) );
         };
 
-//! Reshape without changing number of elements
+//! Reshape without changing (allocating) number of elements
   XdmfInt32       ReformFromString( XdmfConstString Dimensions );
+  XdmfInt32       ReformFromSelection( XdmfDataDesc *DataDesc);
 
-  XdmfInt32  CopyShape( XdmfDataDesc *DataDesc );
 
 #ifndef SWIG
   XdmfInt32  Reform( XdmfInt32 Rank, XdmfInt64 *Dimensions );
   XdmfInt32  Reform( XdmfDataDesc *DataDesc );
   XdmfInt32  CopyShape( hid_t DataSpace );
 #endif
+  XdmfInt32  CopyShape( XdmfDataDesc *DataDesc );
 
 //! Get the undelying data for fast access \b CAUTION !!
   XdmfPointer  GetDataPointer( XdmfInt64 Index  = 0 );
@@ -92,11 +102,27 @@ public:
         this->DataIsMine = 0;
         }
 
+  void    Reset( XdmfInt32 Free=0 ){
+        // XdmfInt64 Length = 1;
+        if( Free && this->DataIsMine && this->DataPointer ){
+          free( this->DataPointer );
+          }
+        this->DataPointer = 0;
+        this->DataIsMine = 1;
+        // this->Reform(1, &Length);
+        }
+
 /*! Methods to Set Values of Elements
 */
   XdmfInt32  SetValueFromFloat64( XdmfInt64 Index, XdmfFloat64 Value );
   XdmfInt32  SetValueFromInt64( XdmfInt64 Index, XdmfInt64 Value );
 
+
+XdmfInt32 SetValues( XdmfInt64 Index, XdmfArray *Values,
+        XdmfInt64 NumberOfValues,
+        XdmfInt64 ValuesStart = 0,
+        XdmfInt64 ArrayStride = 1,
+        XdmfInt64 ValuesStride = 1 );
 
 #ifndef SWIG
 /*! The Following Methods are NOT directly available via SWIG
@@ -110,6 +136,7 @@ public:
   XdmfInt32  SetValue( XdmfInt64 Index, XdmfInt64 Value );
   XdmfInt32  SetValue( XdmfInt64 Index, XdmfFloat32 Value );
   XdmfInt32  SetValue( XdmfInt64 Index, XdmfFloat64 Value );
+
   XdmfInt32  SetValues( XdmfInt64 Index, XdmfUInt8 *Values,
         XdmfInt64 NumberOfValues,
         XdmfInt64 ArrayStride = 1,
@@ -410,6 +437,7 @@ public:
 
 protected:
   XdmfPointer  DataPointer;
+  XdmfBoolean  AllowAllocate;
   XdmfBoolean  DataIsMine;
   char    TagName[XDMF_ARRAY_TAG_LENGTH];
 

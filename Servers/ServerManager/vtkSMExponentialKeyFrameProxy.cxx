@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMExponentialKeyFrameProxy.cxx,v $
+  Module:    vtkSMExponentialKeyFrameProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkSMExponentialKeyFrameProxy, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkSMExponentialKeyFrameProxy);
 
 //----------------------------------------------------------------------------

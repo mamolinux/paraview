@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAnimationManager.cxx,v $
+   Module:    pqAnimationManager.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -33,15 +33,17 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "ui_pqAbortAnimation.h"
 #include "ui_pqAnimationSettings.h"
 
+#include "vtkMath.h"
 #include "vtkProcessModule.h"
 #include "vtkPVServerInformation.h"
+#include "vtkRenderWindow.h"
 #include "vtkSMAnimationSceneGeometryWriter.h"
 #include "vtkSMAnimationSceneProxy.h"
 #include "vtkSmartPointer.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMServerProxyManagerReviver.h"
 
-#include <QApplication>
+#include <QIntValidator>
 #include <QFileInfo>
 #include <QMap>
 #include <QMessageBox>
@@ -49,24 +51,23 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QSize>
 #include <QtDebug>
 
+
 #include "pqAnimationCue.h"
 #include "pqAnimationScene.h"
 #include "pqAnimationSceneImageWriter.h"
 #include "pqApplicationCore.h"
+#include "pqCoreUtilities.h"
 #include "pqEventDispatcher.h"
 #include "pqFileDialog.h"
 #include "pqObjectBuilder.h"
 #include "pqProgressManager.h"
 #include "pqProxy.h"
+#include "pqRenderViewBase.h"
 #include "pqServer.h"
 #include "pqServerManagerModel.h"
+#include "pqSettings.h"
 #include "pqSMAdaptor.h"
-#include "pqView.h"
-
-static inline int pqCeil(double val)
-{
-  return static_cast<int>(val+0.5);
-}
+#include "pqViewManager.h"
 
 #define SEQUENCE 0
 #define REALTIME 1
@@ -77,13 +78,14 @@ class pqAnimationManager::pqInternals
 {
 public:
   QPointer<pqServer> ActiveServer;
-  QPointer<QWidget> ViewWidget;
   typedef QMap<pqServer*, QPointer<pqAnimationScene> > SceneMap;
   SceneMap Scenes;
-  Ui::Dialog* AnimationSettingsDialog;
+  Ui::pqAnimationSettingsDialog* AnimationSettingsDialog;
 
   QSize OldMaxSize;
   QSize OldSize;
+
+  double AspectRatio;
 };
 
 //-----------------------------------------------------------------------------
@@ -102,18 +104,15 @@ pqAnimationManager::pqAnimationManager(QObject* _parent/*=0*/)
     this, SLOT(updateViewModules()));
   QObject::connect(smmodel, SIGNAL(viewRemoved(pqView*)),
     this, SLOT(updateViewModules()));
+  
+  this->restoreSettings();
 }
 
 //-----------------------------------------------------------------------------
 pqAnimationManager::~pqAnimationManager()
 {
+  this->saveSettings();
   delete this->Internals;
-}
-
-//-----------------------------------------------------------------------------
-void pqAnimationManager::setViewWidget(QWidget* w)
-{
-  this->Internals->ViewWidget = w;
 }
 
 //-----------------------------------------------------------------------------
@@ -284,6 +283,72 @@ void pqAnimationManager::updateGUI()
 }
 
 //-----------------------------------------------------------------------------
+void pqAnimationManager::onWidthEdited()
+{
+  Ui::pqAnimationSettingsDialog *dialog
+    = this->Internals->AnimationSettingsDialog;
+  if (dialog->lockAspect->isChecked())
+    {
+    int width = dialog->width->text().toInt();
+    int height = static_cast<int>(width/this->Internals->AspectRatio);
+    dialog->height->setText(QString::number(height));
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqAnimationManager::onHeightEdited()
+{
+  Ui::pqAnimationSettingsDialog *dialog
+    = this->Internals->AnimationSettingsDialog;
+  if (dialog->lockAspect->isChecked())
+    {
+    int height = dialog->height->text().toInt();
+    int width = static_cast<int>(height*this->Internals->AspectRatio);
+    dialog->width->setText(QString::number(width));
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqAnimationManager::onLockAspectRatio(bool lock)
+{
+  if (lock)
+    {
+    Ui::pqAnimationSettingsDialog *dialog
+      = this->Internals->AnimationSettingsDialog;
+    int width = dialog->width->text().toInt();
+    int height = dialog->height->text().toInt();
+    this->Internals->AspectRatio
+      = static_cast<double>(width)/static_cast<double>(height);
+    }
+}
+
+//-----------------------------------------------------------------------------
+#define PADDING_COMPENSATION QSize(16, 16);
+inline void enforceMultiple4(QSize& newSize)
+{
+  QSize requested_newSize = newSize;
+  int &width = newSize.rwidth();
+  int &height = newSize.rheight();
+  if ((width % 4) > 0)
+    {
+    width -= width % 4;
+    }
+  if ((height % 4) > 0)
+    {
+    height -= height % 4;
+    }
+
+  if (requested_newSize != newSize)
+    {
+    QMessageBox::warning(NULL, "Resolution Changed",
+      QString("The requested resolution has been changed from (%1, %2)\n").arg(
+        requested_newSize.width()).arg(requested_newSize.height()) + 
+      QString("to (%1, %2) to match format specifications.").arg(
+        newSize.width()).arg(newSize.height()));
+    }
+}
+
+//-----------------------------------------------------------------------------
 bool pqAnimationManager::saveAnimation()
 {
   pqAnimationScene* scene = this->getActiveScene();
@@ -291,21 +356,46 @@ bool pqAnimationManager::saveAnimation()
     {
     return false;
     }
+  // Ensure that GUI is up-to-date so that we get correct sizes.
+  pqEventDispatcher::processEventsAndWait(1);
   vtkSMAnimationSceneProxy* sceneProxy = scene->getAnimationSceneProxy();
 
   QDialog dialog;
-  Ui::Dialog dialogUI;
+  Ui::pqAnimationSettingsDialog dialogUI;
   this->Internals->AnimationSettingsDialog = &dialogUI;
   dialogUI.setupUi(&dialog);
+
+  QIntValidator *intValidator = new QIntValidator(this);
+  intValidator->setBottom(50);
+  dialogUI.width->setValidator(intValidator);
+  intValidator = new QIntValidator(this);
+  intValidator->setBottom(50);
+  dialogUI.height->setValidator(intValidator);
 
   // Cannot disconnect and save animation unless connected to a remote server.
   dialogUI.checkBoxDisconnect->setEnabled(
     this->Internals->ActiveServer->isRemote());
 
+  // Use viewManager is available.
+  pqViewManager* viewManager = qobject_cast<pqViewManager*>(
+    pqApplicationCore::instance()->manager("MULTIVIEW_MANAGER"));
+  
   // Set current size of the window.
-  QSize viewSize = scene->getViewSize();
-  dialogUI.spinBoxHeight->setValue(viewSize.height());
-  dialogUI.spinBoxWidth->setValue(viewSize.width());
+  QSize viewSize = viewManager? viewManager->clientSize() : QSize(800, 600);
+  // to avoid some unpredicable padding issues, I am reducing the size by a few
+  // pixels.
+  QSize padding = PADDING_COMPENSATION;
+  if (viewSize.width() > viewSize.height())
+    {
+    padding.setWidth((padding.width()*viewSize.width())/viewSize.height());
+    }
+  else
+    {
+    padding.setHeight((padding.height()*viewSize.height())/viewSize.width());
+    }
+  viewSize -= padding;
+  dialogUI.height->setText(QString::number(viewSize.height()));
+  dialogUI.width->setText(QString::number(viewSize.width()));
 
   // Frames per timestep is only shown
   // when saving in SNAP_TO_TIMESTEPS mode.
@@ -366,6 +456,13 @@ bool pqAnimationManager::saveAnimation()
     dialogUI.spinBoxFramesPerTimestep, SIGNAL(valueChanged(int)),
     this, SLOT(updateGUI()));
 
+  QObject::connect(dialogUI.width, SIGNAL(editingFinished()),
+                   this, SLOT(onWidthEdited()));
+  QObject::connect(dialogUI.height, SIGNAL(editingFinished()),
+                   this, SLOT(onHeightEdited()));
+  QObject::connect(dialogUI.lockAspect, SIGNAL(toggled(bool)),
+                   this, SLOT(onLockAspectRatio(bool)));
+
   if (!dialog.exec())
     {
     this->Internals->AnimationSettingsDialog = 0;
@@ -375,6 +472,35 @@ bool pqAnimationManager::saveAnimation()
 
   bool disconnect_and_save = 
     (dialogUI.checkBoxDisconnect->checkState() == Qt::Checked);
+  int stereo = dialogUI.stereoMode->currentIndex();
+  if (stereo)
+    {
+    QString stereoMode = dialogUI.stereoMode->currentText();
+    if (stereoMode == "Red-Blue")
+      {
+      stereo = VTK_STEREO_RED_BLUE;
+      }
+    else if (stereoMode == "Interlaced")
+      {
+      stereo = VTK_STEREO_INTERLACED;
+      }
+    else if (stereoMode == "Checkerboard")
+      {
+      stereo = VTK_STEREO_CHECKERBOARD;
+      }
+    else if (stereoMode == "Left Eye Only")
+      {
+      stereo = VTK_STEREO_LEFT;
+      }
+    else if (stereoMode == "Right Eye Only")
+      {
+      stereo = VTK_STEREO_RIGHT;
+      }
+    else
+      {
+      stereo = 0;
+      }
+    }
 
   // Now obtain filename for the animation.
   vtkSmartPointer<vtkPVServerInformation> serverInfo;
@@ -396,6 +522,10 @@ bool pqAnimationManager::saveAnimation()
     }
 
   QString filters = "";
+  if (serverInfo && serverInfo->GetOGVSupport())
+    {
+    filters += "Ogg/Theora files (*.ogv);;";
+    }
   if (serverInfo && serverInfo->GetAVISupport())
     {
     filters += "AVI files (*.avi);;";
@@ -403,12 +533,15 @@ bool pqAnimationManager::saveAnimation()
   filters +="JPEG images (*.jpg);;TIFF images (*.tif);;PNG images (*.png);;";
   filters +="All files(*)";
 
+  QWidget* parent_window = pqCoreUtilities::mainWidget();
+
   // Create a server dialog is disconnect-and-save is true, else create a client
   // dialog.
   pqFileDialog *file_dialog = new pqFileDialog(
     disconnect_and_save?  scene->getServer() : 0,
-    QApplication::activeWindow(),
+    parent_window,
     tr("Save Animation"), QString(), filters);
+  file_dialog->setRecentlyUsedExtension(this->AnimationExtension);
   file_dialog->setObjectName("FileSaveAnimationDialog");
   file_dialog->setFileMode(pqFileDialog::AnyFile);
   if (file_dialog->exec() != QDialog::Accepted)
@@ -417,7 +550,10 @@ bool pqAnimationManager::saveAnimation()
     return false;
     }
 
-  QStringList files = file_dialog->getSelectedFiles();
+  QStringList files  = file_dialog->getSelectedFiles();
+  QFileInfo fileInfo = QFileInfo( files[0] );
+  this->AnimationExtension = QString("*.") + fileInfo.suffix();
+  
   // essential to destroy file dialog, before we disconnect from the server, if
   // at all.
   delete file_dialog;
@@ -431,6 +567,11 @@ bool pqAnimationManager::saveAnimation()
 
   // Update Scene properties based on user options. 
   emit this->beginNonUndoableChanges();
+
+  if (stereo)
+    {
+    pqRenderViewBase::setStereo(stereo);
+    }
 
   switch (playMode)
     {
@@ -458,11 +599,12 @@ bool pqAnimationManager::saveAnimation()
 
   sceneProxy->UpdateVTKObjects();
 
-  QSize newSize(dialogUI.spinBoxWidth->value(),
-    dialogUI.spinBoxHeight->value());
+  QSize newSize(dialogUI.width->text().toInt(),
+                dialogUI.height->text().toInt());
 
   // Enforce any view size conditions (such a multiple of 4). 
-  int magnification = this->updateViewSizes(newSize, viewSize);
+  ::enforceMultiple4(newSize); 
+  int magnification = viewManager? viewManager->prepareForCapture(newSize): 1;
  
   if (disconnect_and_save)
     {
@@ -498,7 +640,10 @@ bool pqAnimationManager::saveAnimation()
     reviver->Delete();
     emit this->endNonUndoableChanges();
     pqApplicationCore::instance()->getObjectBuilder()->removeServer(server);
-    this->restoreViewSizes();
+    if (viewManager)
+      {
+      viewManager->finishedCapture();
+      }
     emit this->disconnectServer();
     return status;
     }
@@ -549,71 +694,17 @@ bool pqAnimationManager::saveAnimation()
     break;
     }
   sceneProxy->UpdateVTKObjects();
+  if (viewManager)
+    {
+    viewManager->finishedCapture();
+    }
 
-  this->restoreViewSizes();
+  if (stereo)
+    {
+    pqRenderViewBase::setStereo(0);
+    }
   emit this->endNonUndoableChanges();
   return status;
-}
-
-//-----------------------------------------------------------------------------
-int pqAnimationManager::updateViewSizes(QSize newSize, QSize currentSize)
-{
-  QSize requested_newSize = newSize;
-  int &width = newSize.rwidth();
-  int &height = newSize.rheight();
-  if ((width % 4) > 0)
-    {
-    width -= width % 4;
-    }
-  if ((height % 4) > 0)
-    {
-    height -= height % 4;
-    }
-
-  if (requested_newSize != newSize)
-    {
-    QMessageBox::warning(NULL, "Resolution Changed",
-      QString("The requested resolution has been changed from (%1, %2)\n").arg(
-        requested_newSize.width()).arg(requested_newSize.height()) + 
-      QString("to (%1, %2) to match format specifications.").arg(
-        newSize.width()).arg(newSize.height()));
-    }
-
-  int magnification = 1;
-
-  // If newSize > currentSize, then magnification is involved.
-  int temp = pqCeil(newSize.width()/static_cast<double>(currentSize.width()));
-  magnification = (temp> magnification)? temp: magnification;
-
-  temp = pqCeil(newSize.height()/static_cast<double>(currentSize.height()));
-  magnification = (temp > magnification)? temp : magnification;
-
-  newSize = newSize/magnification;
-
-  if (!this->Internals->ViewWidget)
-    {
-    qDebug() << "ViewWidget must be set to the parent of all views.";
-    }
-  else
-    {
-    this->Internals->OldSize = this->Internals->ViewWidget->size();
-    this->Internals->OldMaxSize = this->Internals->ViewWidget->maximumSize();
-    this->Internals->ViewWidget->setMaximumSize(newSize);
-    this->Internals->ViewWidget->resize(newSize);
-    pqEventDispatcher::processEventsAndWait(1);
-    }
-
-  return magnification;
-}
-
-//-----------------------------------------------------------------------------
-void pqAnimationManager::restoreViewSizes()
-{
-  if (this->Internals->ViewWidget)
-    {
-    this->Internals->ViewWidget->setMaximumSize(this->Internals->OldMaxSize);
-    this->Internals->ViewWidget->resize(this->Internals->OldSize);
-    }
 }
 
 //-----------------------------------------------------------------------------
@@ -639,6 +730,39 @@ bool pqAnimationManager::saveGeometry(const QString& filename,
   bool status = writer->Save();
   writer->Delete();
   return status;
+}
+
+//-----------------------------------------------------------------------------
+void pqAnimationManager::restoreSettings()
+{
+  // Load the most recently used file extension from QSettings, if available.
+  pqSettings* settings = pqApplicationCore::instance()->settings();
+
+  if ( settings->contains("extensions/AnimationExtension") )
+    {
+    this->AnimationExtension = settings->value("extensions/AnimationExtension").toString();
+    }
+  else
+    {
+    this->AnimationExtension = QString();
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqAnimationManager::saveSettings()
+{ 
+  // Save the most recently used file extension to QSettings.
+  pqSettings* settings = pqApplicationCore::instance()->settings();
+  settings->setValue("extensions/AnimationExtension", this->AnimationExtension);
+}
+
+//-----------------------------------------------------------------------------
+void pqAnimationManager::updateApplicationSettings()
+{
+  foreach (QPointer<pqAnimationScene> scene, this->Internals->Scenes.values())
+    {
+    scene->updateApplicationSettings();
+    }
 }
 
 //-----------------------------------------------------------------------------

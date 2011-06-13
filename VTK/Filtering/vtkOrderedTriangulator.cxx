@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOrderedTriangulator.cxx,v $
+  Module:    vtkOrderedTriangulator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,7 +23,7 @@
 #include "vtkHeap.h"
 #include "vtkDataArray.h"
 #include "vtkDoubleArray.h"
-#include "vtkPointLocator.h"
+#include "vtkIncrementalPointLocator.h"
 #include "vtkPointData.h"
 #include "vtkCellData.h"
 
@@ -33,7 +33,6 @@
 #include <vtkstd/map>
 #include <assert.h>
 
-vtkCxxRevisionMacro(vtkOrderedTriangulator, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkOrderedTriangulator);
 
 #ifdef _WIN32_WCE
@@ -54,8 +53,7 @@ vtkStandardNewMacro(vtkOrderedTriangulator);
 
 // Old HP compiler does not support operator delete that is called
 // when a constructor called by operator new throws.
-// Might be supported in newer versions && (__HP_aCC <= 012100)
-#if defined(__HP_aCC)
+#if defined(__HP_aCC) && (__HP_aCC < 061200)
 # define VTK_NO_PLACEMENT_DELETE
 #endif
 // SGI compiler does not support placement delete that is called when
@@ -179,6 +177,7 @@ struct OTTetra
     this->Points[0] = this->Points[1] = this->Points[2] = this->Points[3] = 0;
     this->Neighbors[0] = this->Neighbors[1] =
       this->Neighbors[2] = this->Neighbors[3] = 0;
+    this->DeleteMe = 0;
     }
 
   // Center and radius squared of circumsphere of this tetra
@@ -200,7 +199,7 @@ struct OTTetra
   void GetFacePoints(int i, OTFace *face);
   int InCircumSphere(double x[3]);
   TetraClassification DetermineType(); //inside, outside
-  TetraListIterator ListIterator; //points to the list of tetras
+  int DeleteMe;
 };
 
 //---Class represents the Delaunay triangulation using points and tetras.
@@ -435,7 +434,6 @@ void vtkOrderedTriangulator::Initialize()
     {
     tetras[i] = new(this->Heap) OTTetra();
     this->Mesh->Tetras.push_front(tetras[i]);
-    tetras[i]->ListIterator = this->Mesh->Tetras.begin();
     tetras[i]->Center[0] = center[0];
     tetras[i]->Center[1] = center[1];
     tetras[i]->Center[2] = center[2];
@@ -505,7 +503,8 @@ vtkIdType vtkOrderedTriangulator::InsertPoint(vtkIdType id, double x[3],
   this->Mesh->Points[idx].P[0] = p[0];
   this->Mesh->Points[idx].P[1] = p[1];
   this->Mesh->Points[idx].P[2] = p[2];
-  this->Mesh->Points[idx].Type = (OTPoint::PointClassification) type;
+  this->Mesh->Points[idx].Type =
+    static_cast<OTPoint::PointClassification>(type);
 
   return idx;
 }
@@ -513,7 +512,8 @@ vtkIdType vtkOrderedTriangulator::InsertPoint(vtkIdType id, double x[3],
 //------------------------------------------------------------------------
 // Add a point to the list of points to be triangulated.
 vtkIdType vtkOrderedTriangulator::InsertPoint(vtkIdType id, vtkIdType sortid,
-                                              double x[3], double p[3], int type)
+                                              double x[3], double p[3],
+                                              int type)
 {
   vtkIdType idx = this->NumberOfPoints++;
   if ( idx >= this->MaximumNumberOfPoints )
@@ -533,7 +533,8 @@ vtkIdType vtkOrderedTriangulator::InsertPoint(vtkIdType id, vtkIdType sortid,
   this->Mesh->Points[idx].P[0] = p[0];
   this->Mesh->Points[idx].P[1] = p[1];
   this->Mesh->Points[idx].P[2] = p[2];
-  this->Mesh->Points[idx].Type = (OTPoint::PointClassification) type;
+  this->Mesh->Points[idx].Type =
+    static_cast<OTPoint::PointClassification>(type);
 
   return idx;
 }
@@ -542,7 +543,8 @@ vtkIdType vtkOrderedTriangulator::InsertPoint(vtkIdType id, vtkIdType sortid,
 // Add a point to the list of points to be triangulated.
 vtkIdType vtkOrderedTriangulator::InsertPoint(vtkIdType id, vtkIdType sortid,
                                               vtkIdType sortid2,
-                                              double x[3], double p[3], int type)
+                                              double x[3], double p[3],
+                                              int type)
 {
   vtkIdType idx = this->NumberOfPoints++;
   if ( idx >= this->MaximumNumberOfPoints )
@@ -562,7 +564,8 @@ vtkIdType vtkOrderedTriangulator::InsertPoint(vtkIdType id, vtkIdType sortid,
   this->Mesh->Points[idx].P[0] = p[0];
   this->Mesh->Points[idx].P[1] = p[1];
   this->Mesh->Points[idx].P[2] = p[2];
-  this->Mesh->Points[idx].Type = (OTPoint::PointClassification) type;
+  this->Mesh->Points[idx].Type =
+    static_cast<OTPoint::PointClassification>(type);
 
   return idx;
 }
@@ -574,7 +577,8 @@ void vtkOrderedTriangulator::UpdatePointType(vtkIdType internalId, int type)
 {
   assert("pre: valid_range" && internalId>=0 &&
          internalId<this->NumberOfPoints);
-  this->Mesh->Points[internalId].Type = (OTPoint::PointClassification) type;
+  this->Mesh->Points[internalId].Type =
+    static_cast<OTPoint::PointClassification>(type);
 }
 
 //------------------------------------------------------------------------
@@ -817,7 +821,6 @@ OTTetra *vtkOTMesh::CreateTetra(OTPoint *p, OTFace *face)
 {
   OTTetra *tetra = new(this->Heap) OTTetra;
   this->Tetras.push_front(tetra);
-  tetra->ListIterator = this->Tetras.begin();
   tetra->Radius2 = vtkTetra::Circumsphere(p->P,
                                           face->Points[0]->P,
                                           face->Points[1]->P,
@@ -959,8 +962,21 @@ int vtkOTMesh::CreateInsertionCavity(OTPoint* p, OTTetra *initialTet,
     if ( tetra->CurrentPointId == p->InsertionId &&
          tetra->Type == OTTetra::InCavity )
       {
-      this->Tetras.erase(tetra->ListIterator);
+      tetra->DeleteMe = 1;
       }
+    }
+
+  TetraListIterator it;
+  for (it = this->Tetras.begin(); it != this->Tetras.end(); )
+    {
+    if ((*it)->DeleteMe)
+      {
+      it = this->Tetras.erase(it);
+      }
+    else
+      {
+      ++it;
+      }     
     }
 
 #if 0
@@ -1008,7 +1024,7 @@ void vtkOTMesh::DumpInsertionCavity(double x[3])
   cout << "DATASET POLYDATA\n";
 
   //write out points
-  int numFaces = (int)this->CavityFaces.size();
+  int numFaces = static_cast<int>(this->CavityFaces.size());
   cout << "POINTS " << 3*numFaces+1 << " double\n";
 
   for (fptr=this->CavityFaces.begin();
@@ -1124,12 +1140,12 @@ void vtkOrderedTriangulator::Triangulate()
     {
     if (this->UseTwoSortIds)
       {
-      qsort((void *)this->Mesh->Points.GetPointer(0), this->NumberOfPoints,
+      qsort(this->Mesh->Points.GetPointer(0), this->NumberOfPoints,
             sizeof(OTPoint), vtkSortOnTwoIds);
       }
     else
       {
-      qsort((void *)this->Mesh->Points.GetPointer(0), this->NumberOfPoints,
+      qsort(this->Mesh->Points.GetPointer(0), this->NumberOfPoints,
             sizeof(OTPoint), vtkSortOnIds);
       }
     }
@@ -1224,12 +1240,12 @@ void vtkOrderedTriangulator::TemplateTriangulate(int cellType,
     {
     if (this->UseTwoSortIds)
       {
-      qsort((void *)this->Mesh->Points.GetPointer(0), this->NumberOfPoints,
+      qsort(this->Mesh->Points.GetPointer(0), this->NumberOfPoints,
             sizeof(OTPoint), vtkSortOnTwoIds);
       }
     else
       {
-      qsort((void *)this->Mesh->Points.GetPointer(0), this->NumberOfPoints,
+      qsort(this->Mesh->Points.GetPointer(0), this->NumberOfPoints,
             sizeof(OTPoint), vtkSortOnIds);
       }
     }
@@ -1326,7 +1342,7 @@ vtkIdType vtkOrderedTriangulator::AddTetras(int classification,
 // \pre inCD_exists: inCD!=0
 // \pre outCD_exists: outCD!=0
 vtkIdType vtkOrderedTriangulator::AddTetras(int classification,
-                                            vtkPointLocator *locator,
+                                            vtkIncrementalPointLocator *locator,
                                             vtkCellArray *outConnectivity,
                                             vtkPointData *inPD,
                                             vtkPointData *outPD,
@@ -1707,4 +1723,3 @@ void vtkOrderedTriangulator::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "NumberOfPoints: " << this->NumberOfPoints << endl;
 
 }
-

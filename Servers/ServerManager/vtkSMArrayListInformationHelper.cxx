@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMArrayListInformationHelper.cxx,v $
+  Module:    vtkSMArrayListInformationHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkSMDomainIterator.h"
 
 vtkStandardNewMacro(vtkSMArrayListInformationHelper);
-vtkCxxRevisionMacro(vtkSMArrayListInformationHelper, "$Revision: 1.1 $");
 //-----------------------------------------------------------------------------
 vtkSMArrayListInformationHelper::vtkSMArrayListInformationHelper()
 {

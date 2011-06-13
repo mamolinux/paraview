@@ -1,10 +1,10 @@
 /*=========================================================================
 
   Program:   MetaIO
-  Module:    $RCSfile: metaUtils.h,v $
+  Module:    metaUtils.h
   Language:  C++
-  Date:      $Date: 2007/06/02 17:49:00 $
-  Version:   $Revision: 1.4 $
+  Date:      $Date$
+  Version:   $Revision$
 
   Copyright (c) Insight Software Consortium. All rights reserved.
   See ITKCopyright.txt or http://www.itk.org/HTML/Copyright.htm for details.
@@ -48,18 +48,40 @@
 #pragma warning( disable:4284 )
 #pragma warning( disable:4702 )
 #pragma warning( disable:4786 )
+#pragma warning( disable:4996 )
 #endif
 
 #include <vector>
 #include <string>
+#include <sstream>
+#include <iostream>
+//#include <iomanip>
 #include <typeinfo>
-
+#include <string.h>
 
 #if (METAIO_USE_NAMESPACE)
 namespace METAIO_NAMESPACE {
 #endif
 
 extern int META_DEBUG;
+
+// Types used for storing the compression table
+typedef struct MET_CompressionOffset
+  {
+  METAIO_STL::streamoff uncompressedOffset;
+  METAIO_STL::streamoff compressedOffset;
+  } MET_CompressionOffsetType;
+
+typedef METAIO_STL::vector<MET_CompressionOffsetType>
+                                                 MET_CompressionOffsetListType;
+
+typedef struct MET_CompressionTable
+  {
+  MET_CompressionOffsetListType offsetList;
+  z_stream* compressedStream;
+  char*     buffer;
+  METAIO_STL::streamoff bufferSize;
+  } MET_CompressionTableType;
 
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
@@ -153,6 +175,33 @@ void MET_SwapByteIfSystemMSB(void* val, MET_ValueEnumType _type);
 METAIO_EXPORT 
 bool MET_StringToWordArray(const char *s, int *n, char ***val);
 
+template <class T>
+void MET_StringToVector( const METAIO_STL::string & s,
+                         METAIO_STL::vector< T > & vec )
+{
+  vec.clear();
+
+  METAIO_STL::string::size_type prevPos = 0;
+  METAIO_STL::string::size_type pos = s.find(",", prevPos);
+  T tVal;
+  while( pos != METAIO_STL::string::npos )
+    {
+    METAIO_STL::stringstream ss;
+    METAIO_STL::string tmpString = s.substr( prevPos, (pos-prevPos) );
+    ss << tmpString;
+    ss >> tVal;
+    vec.push_back( tVal );
+
+    prevPos = pos+1;
+    pos = s.find(",", prevPos);
+    }
+  METAIO_STL::stringstream ss;
+  METAIO_STL::string tmpString = s.substr( prevPos, (s.size()-prevPos) );
+  ss << tmpString;
+  ss >> tVal;
+  vec.push_back( tVal );
+}
+
 METAIO_EXPORT 
 bool MET_StringToType(const char *_str, MET_ValueEnumType *_type);
 
@@ -238,19 +287,19 @@ MET_ValueEnumType MET_GetValueEnumType(const METAIO_STL::type_info & ptype)
 METAIO_EXPORT 
 bool MET_ValueToDouble(MET_ValueEnumType _pType,
                               const void *_data,
-                              int _index,
+                              METAIO_STL::streamoff _index,
                               double *_value);
 
 METAIO_EXPORT 
 bool MET_DoubleToValue(double _value, 
                               MET_ValueEnumType _type, 
                               void *_data, 
-                              int _index);
+                              METAIO_STL::streamoff _index);
 
 METAIO_EXPORT 
 bool MET_ValueToValue(MET_ValueEnumType _fromType,
                              const void *_fromData,
-                             int _index,
+                             METAIO_STL::streamoff _index,
                              MET_ValueEnumType _toType,
                              void  *_toData,
                              double _fromMin=0, double _fromMax=0,
@@ -258,14 +307,24 @@ bool MET_ValueToValue(MET_ValueEnumType _fromType,
 
 METAIO_EXPORT 
 unsigned char * MET_PerformCompression(const unsigned char * source,
-                                       int sourceSize,
-                                       unsigned int * compressedDataSize);
+                                       METAIO_STL::streamoff sourceSize,
+                                       METAIO_STL::streamoff * compressedDataSize);
 
 METAIO_EXPORT 
 bool MET_PerformUncompression(const unsigned char * sourceCompressed,
-                              int sourceCompressedSize,
+                              METAIO_STL::streamoff sourceCompressedSize,
                               unsigned char * uncompressedData,
-                              int uncompressedDataSize);
+                              METAIO_STL::streamoff uncompressedDataSize);
+
+// Uncompress a stream given an uncompressedSeekPosition
+METAIO_EXPORT 
+METAIO_STL::streamoff MET_UncompressStream(METAIO_STREAM::ifstream * stream,
+                          METAIO_STL::streamoff uncompressedSeekPosition,
+                          unsigned char * uncompressedData,
+                          METAIO_STL::streamoff uncompressedDataSize,
+                          METAIO_STL::streamoff compressedDataSize,
+                          MET_CompressionTableType * compressionTable);
+
 
 /////////////////////////////////////////////////////////
 // FILES NAMES
@@ -291,35 +350,38 @@ template <class T>
 bool MET_InitWriteField(MET_FieldRecordType * _mf, 
                                    const char *_name, 
                                    MET_ValueEnumType _type, 
-                                   int _length, 
+                                   size_t _length, 
                                    T *_v)
   {
-  strcpy(_mf->name, _name);
+  strncpy(_mf->name, _name,254);
+  _mf->name[254] = '\0';
   _mf->type = _type;
   _mf->defined = true;
-  _mf->length = _length;
+  _mf->length = static_cast<int>(_length);
   _mf->dependsOn = -1;
   _mf->required = false;
   _mf->terminateRead = false;
   if(_type == MET_FLOAT_MATRIX)
     {
-    int i;
-    for(i=0; i<_length*_length; i++)
+    size_t i;
+    for(i=0; i < 255 && i < _length*_length; i++)
       {
       _mf->value[i] = (double)(_v[i]);
       }
     }
   else if(_type != MET_STRING)
     {
-    int i;
-    for(i=0; i<_length; i++)
+    size_t i;
+    for(i=0; i < 255 && i < _length; i++)
       {
       _mf->value[i] = (double)(_v[i]);
       }
     }
   else
     {
-    strcpy((char *)(_mf->value), (const char *)_v);
+    strncpy((char *)(_mf->value), (const char *)_v,
+            (sizeof(_mf->value)-1));
+    ((char *)(_mf->value))[(sizeof(_mf->value)-1)] = '\0';
     }
   return true;
   }
@@ -333,7 +395,7 @@ bool MET_Write(METAIO_STREAM::ostream &fp,
 
 METAIO_EXPORT
 bool MET_WriteFieldToFile(METAIO_STREAM::ostream &_fp, const char *_fieldName,
-                       MET_ValueEnumType _pType, int _n, const void *_v);
+                       MET_ValueEnumType _pType, size_t _n, const void *_v);
 
 METAIO_EXPORT
 bool MET_WriteFieldToFile(METAIO_STREAM::ostream &_fp, const char *_fieldName,
@@ -348,7 +410,7 @@ bool MET_InitReadField(MET_FieldRecordType * _mf,
                                   MET_ValueEnumType _type, 
                                   bool _required=true,
                                   int _dependsOn=-1, 
-                                  int _length=0);
+                                  size_t _length=0);
 
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
@@ -368,7 +430,6 @@ METAIO_STL::string MET_ReadType(METAIO_STREAM::istream & _fp);
 
 METAIO_EXPORT 
 char * MET_ReadSubType(METAIO_STREAM::istream & _fp);
-
 
 #if (METAIO_USE_NAMESPACE)
 };

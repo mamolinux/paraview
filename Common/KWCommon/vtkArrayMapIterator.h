@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkArrayMapIterator.h,v $
+  Module:    vtkArrayMapIterator.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

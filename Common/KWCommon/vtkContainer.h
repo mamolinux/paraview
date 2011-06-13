@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkContainer.h,v $
+  Module:    vtkContainer.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVDataInformation.h,v $
+  Module:    vtkPVDataInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -31,8 +31,10 @@
 
 class vtkCollection;
 class vtkCompositeDataSet;
+class vtkDataObject;
 class vtkDataSet;
 class vtkGenericDataSet;
+class vtkGraph;
 class vtkPVArrayInformation;
 class vtkPVCompositeDataInformation;
 class vtkPVDataSetAttributesInformation;
@@ -43,7 +45,7 @@ class VTK_EXPORT vtkPVDataInformation : public vtkPVInformation
 {
 public:
   static vtkPVDataInformation* New();
-  vtkTypeRevisionMacro(vtkPVDataInformation, vtkPVInformation);
+  vtkTypeMacro(vtkPVDataInformation, vtkPVInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -83,7 +85,7 @@ public:
   vtkGetMacro(PolygonCount, int);
   vtkGetMacro(NumberOfDataSets, int);
   vtkGetVector6Macro(Bounds, double);
-
+  
   // Description:
   // Returns a string describing the datatype that can be directly
   // shown in a user interface.
@@ -100,13 +102,24 @@ public:
   vtkGetObjectMacro(PointArrayInformation,vtkPVArrayInformation);
 
   // Description:
-  // Access to information about point and cell data.
-  vtkGetObjectMacro(PointDataInformation,vtkPVDataSetAttributesInformation);
-  vtkGetObjectMacro(CellDataInformation,vtkPVDataSetAttributesInformation);
+  // Access to information about point/cell/vertex/edge/row data.
+  vtkGetObjectMacro(PointDataInformation, vtkPVDataSetAttributesInformation);
+  vtkGetObjectMacro(CellDataInformation, vtkPVDataSetAttributesInformation);
+  vtkGetObjectMacro(VertexDataInformation, vtkPVDataSetAttributesInformation);
+  vtkGetObjectMacro(EdgeDataInformation, vtkPVDataSetAttributesInformation);
+  vtkGetObjectMacro(RowDataInformation, vtkPVDataSetAttributesInformation);
 
   // Description:
   // Accesse to information about field data, if any.
   vtkGetObjectMacro(FieldDataInformation,vtkPVDataSetAttributesInformation);
+
+  // Description:
+  // Method to access vtkPVDataSetAttributesInformation using field association
+  // type.
+  // \c fieldAssociation can be vtkDataObject::FIELD_ASSOCIATION_POINTS,
+  // vtkDataObject::FIELD_ASSOCIATION_CELLS etc.
+  // (use vtkDataObject::FIELD_ASSOCIATION_NONE for field data).
+  vtkPVDataSetAttributesInformation* GetAttributeInformation(int fieldAssociation);
 
   // Description:
   // If data is composite, this provides information specific to
@@ -114,13 +127,14 @@ public:
   vtkGetObjectMacro(CompositeDataInformation,vtkPVCompositeDataInformation);
 
   // Description:
-  // Name stored in field data.
-  const char* GetName();
+  // Given the flat-index for a node in a composite dataset, this method returns
+  // the data information for the node, it available.
+  vtkPVDataInformation* GetDataInformationForCompositeIndex(int index);
 
   // Description:
-  // We allow the name to be set so paraview can set a default value
-  // if the data has no name.
-  void SetName(const char* name);
+  // This is same as GetDataInformationForCompositeIndex() however note that the
+  // index will get modified in this method.
+  vtkPVDataInformation* GetDataInformationForCompositeIndex(int* index);
 
   // Description:
   // ClassName of the data represented by information object.
@@ -130,23 +144,34 @@ public:
   // The least common class name of composite dataset blocks
   vtkGetStringMacro(CompositeDataClassName);
 
+  vtkGetVector2Macro(TimeSpan, double);
+
+  // Description:
+  // Returns if the Time is set.
+  vtkGetMacro(HasTime, int);
+
+  // Description:
+  // Returns the data time if, GetHasTime() return true.
+  vtkGetMacro(Time, double);
+
+  // Description:
+  // Returns if the data type is structured.
+  int IsDataStructured();
+
 protected:
   vtkPVDataInformation();
   ~vtkPVDataInformation();
 
-  void DeepCopy(vtkPVDataInformation *dataInfo);
+  void DeepCopy(vtkPVDataInformation *dataInfo, bool copyCompositeInformation=true);
 
-//BTX
-  friend class vtkPVCompositeDataInformation;
-//ETX
-
-  int AddFromCompositeDataSet(vtkCompositeDataSet* data);
-  void CopyFromCompositeDataSet(vtkCompositeDataSet* data, 
-                                int recurse=1);
-  void CopyFromDataSet(vtkDataSet* data);
+  void AddFromMultiPieceDataSet(vtkCompositeDataSet* data);
+  void CopyFromCompositeDataSet(vtkCompositeDataSet* data);
+  virtual void CopyFromDataSet(vtkDataSet* data);
   void CopyFromGenericDataSet(vtkGenericDataSet *data);
+  void CopyFromGraph(vtkGraph* graph);
   void CopyFromTable(vtkTable* table);
   void CopyFromSelection(vtkSelection* selection);
+  void CopyCommonMetaData(vtkDataObject*);
 
   // Data information collected from remote processes.
   int            DataSetType;
@@ -159,8 +184,9 @@ protected:
   vtkIdType      PolygonCount;
   double         Bounds[6];
   int            Extent[6];
-
-  char*          Name;
+  double         TimeSpan[2];
+  double         Time;
+  int            HasTime;
 
   char*          DataClassName;
   vtkSetStringMacro(DataClassName);
@@ -171,14 +197,15 @@ protected:
   vtkPVDataSetAttributesInformation* PointDataInformation;
   vtkPVDataSetAttributesInformation* CellDataInformation;
   vtkPVDataSetAttributesInformation* FieldDataInformation;
+  vtkPVDataSetAttributesInformation* VertexDataInformation;
+  vtkPVDataSetAttributesInformation* EdgeDataInformation;
+  vtkPVDataSetAttributesInformation* RowDataInformation;
 
   vtkPVCompositeDataInformation* CompositeDataInformation;
 
   vtkPVArrayInformation* PointArrayInformation;
 
 private:
-  int NameSetToDefault;
-
   vtkPVDataInformation(const vtkPVDataInformation&); // Not implemented
   void operator=(const vtkPVDataInformation&); // Not implemented
 };

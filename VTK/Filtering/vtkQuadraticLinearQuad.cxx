@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkQuadraticLinearQuad.cxx,v $
+  Module:    vtkQuadraticLinearQuad.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,18 +26,17 @@
 #include "vtkQuadraticEdge.h"
 #include "vtkPoints.h"
 
-vtkCxxRevisionMacro (vtkQuadraticLinearQuad, "$Revision: 1.6 $");
 vtkStandardNewMacro (vtkQuadraticLinearQuad);
 
 //----------------------------------------------------------------------------
-// Construct the quad with six points.
+// Construct the quadratic linear quad with six points.
 vtkQuadraticLinearQuad::vtkQuadraticLinearQuad ()
 {
   this->Edge = vtkQuadraticEdge::New();
   this->LinEdge = vtkLine::New ();
   this->Quad = vtkQuad::New ();
   this->Scalars = vtkDoubleArray::New ();
-  this->Scalars->SetNumberOfTuples (4); //Number of vertices of a linear quad
+  this->Scalars->SetNumberOfTuples (4); // vertices of a linear quad
   this->Points->SetNumberOfPoints (6);
   this->PointIds->SetNumberOfIds (6);
   for (int i = 0; i < 6; i++)
@@ -148,7 +147,16 @@ int vtkQuadraticLinearQuad::EvaluatePosition (double *x,
       pcoords[0] = 0.5 + (pcoords[0]/2.0);
       }
     pcoords[2] = 0.0;
-    this->EvaluateLocation (subId, pcoords, closestPoint, weights);
+    if(closestPoint!=0)
+      {
+      // Compute both closestPoint and weights
+      this->EvaluateLocation(subId,pcoords,closestPoint,weights);
+      }
+    else
+      {
+      // Compute weigths only
+      this->InterpolationFunctions(pcoords,weights);
+      }
     }
 
   return returnStatus;
@@ -160,7 +168,8 @@ void vtkQuadraticLinearQuad::EvaluateLocation(int& vtkNotUsed(subId),
                                               double x[3], double *weights)
 {
   int i, j;
-  double *p = ((vtkDoubleArray *)this->Points->GetData())->GetPointer(0);
+  double *p =
+    static_cast<vtkDoubleArray *>(this->Points->GetData())->GetPointer(0);
 
   this->InterpolationFunctions(pcoords,weights);
 
@@ -183,7 +192,7 @@ int vtkQuadraticLinearQuad::CellBoundary(int subId, double pcoords[3], vtkIdList
 //----------------------------------------------------------------------------
 void vtkQuadraticLinearQuad::Contour (double value,
          vtkDataArray * cellScalars,
-         vtkPointLocator * locator,
+         vtkIncrementalPointLocator * locator,
          vtkCellArray * verts,
          vtkCellArray * lines,
          vtkCellArray * polys,
@@ -210,7 +219,7 @@ void vtkQuadraticLinearQuad::Contour (double value,
 // Clip this quadratic quad using scalar value provided. Like contouring,
 // except that it cuts the quad to produce other quads and triangles.
 void vtkQuadraticLinearQuad::Clip (double value, vtkDataArray * cellScalars,
-            vtkPointLocator * locator, vtkCellArray * polys,
+            vtkIncrementalPointLocator * locator, vtkCellArray * polys,
             vtkPointData * inPd, vtkPointData * outPd,
             vtkCellData * inCd, vtkIdType cellId,
             vtkCellData * outCd, int insideOut)

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBoostConnectedComponents.cxx,v $
+  Module:    vtkBoostConnectedComponents.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,30 +12,30 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
+
 #include "vtkBoostConnectedComponents.h"
 
-#include <vtkCellArray.h>
-#include <vtkCellData.h>
-#include <vtkMath.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-#include <vtkFloatArray.h>
-#include <vtkDataArray.h>
+#include "vtkCellArray.h"
+#include "vtkCellData.h"
+#include "vtkDataArray.h"
+#include "vtkFloatArray.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkIntArray.h"
+#include "vtkMath.h"
+#include "vtkObjectFactory.h"
+#include "vtkPointData.h"
 
-#include "vtkGraph.h"
-#include "vtkGraphToBoostAdapter.h"
+#include "vtkBoostGraphAdapter.h"
 #include <boost/graph/strong_components.hpp>
-#include <boost/vector_property_map.hpp>
 
 using namespace boost;
 
-vtkCxxRevisionMacro(vtkBoostConnectedComponents, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkBoostConnectedComponents);
 
 vtkBoostConnectedComponents::vtkBoostConnectedComponents()
@@ -55,7 +55,7 @@ int vtkBoostConnectedComponents::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkGraph *input = vtkGraph::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkGraph *output = vtkGraph::SafeDownCast(
@@ -65,9 +65,9 @@ int vtkBoostConnectedComponents::RequestData(
   output->ShallowCopy(input);
 
   // Compute connected components.
-  if (input->GetDirected())
+  if (vtkDirectedGraph::SafeDownCast(input))
     {
-    vtkBoostDirectedGraph g(output);
+    vtkDirectedGraph *g = vtkDirectedGraph::SafeDownCast(input);
     vtkIntArray* comps = vtkIntArray::New();
     comps->SetName("component");
     vector_property_map<default_color_type> color;
@@ -79,7 +79,7 @@ int vtkBoostConnectedComponents::RequestData(
     }
   else
     {
-    vtkBoostUndirectedGraph g(output);
+    vtkUndirectedGraph *g = vtkUndirectedGraph::SafeDownCast(input);
     vtkIntArray* comps = vtkIntArray::New();
     comps->SetName("component");
     vector_property_map<default_color_type> color;

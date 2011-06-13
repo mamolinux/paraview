@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkInteractorStyleRubberBandZoom.cxx,v $
+  Module:    vtkInteractorStyleRubberBandZoom.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkRenderWindowInteractor.h"
 #include "vtkUnsignedCharArray.h"
 
-vtkCxxRevisionMacro(vtkInteractorStyleRubberBandZoom, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkInteractorStyleRubberBandZoom);
 
 vtkInteractorStyleRubberBandZoom::vtkInteractorStyleRubberBandZoom()
@@ -46,6 +45,23 @@ void vtkInteractorStyleRubberBandZoom::OnMouseMove()
   
   this->EndPosition[0] = this->Interactor->GetEventPosition()[0];
   this->EndPosition[1] = this->Interactor->GetEventPosition()[1];  
+  int *size = this->Interactor->GetRenderWindow()->GetSize();  
+  if (this->EndPosition[0] > (size[0]-1))
+    {
+    this->EndPosition[0] = size[0]-1;
+    }
+  if (this->EndPosition[0] < 0)
+    {
+    this->EndPosition[0] = 0;
+    }
+  if (this->EndPosition[1] > (size[1]-1))
+    {
+    this->EndPosition[1] = size[1]-1;
+    }
+  if (this->EndPosition[1] < 0)
+    {
+    this->EndPosition[1] = 0;
+    }
   
   vtkUnsignedCharArray *tmpPixelArray = vtkUnsignedCharArray::New();
   tmpPixelArray->DeepCopy(this->PixelArray);
@@ -62,8 +78,6 @@ void vtkInteractorStyleRubberBandZoom::OnMouseMove()
   max[1] = this->EndPosition[1] > this->StartPosition[1] ?
     this->EndPosition[1] : this->StartPosition[1];
 
-  int *size = this->Interactor->GetRenderWindow()->GetSize();
-  
   int i;
   for (i = min[0]; i <= max[0]; i++)
     {
@@ -192,13 +206,43 @@ void vtkInteractorStyleRubberBandZoom::Zoom()
   cam->SetPosition(pos);
   cam->SetFocalPoint(fp);
 
+  double zoomFactor;
   if (width > height)
     {
-    cam->Zoom(size[0] / (float)width);
+    zoomFactor = size[0] / static_cast<double>(width);
     }
   else
     {
-    cam->Zoom(size[1] / (float)height);
+    zoomFactor = size[1] / static_cast<double>(height);
+    }
+  if (cam->GetParallelProjection())
+    {
+    cam->Zoom(zoomFactor);
+    }
+  else
+    {
+    // In perspective mode, zoom in by moving the camera closer.  Because we are
+    // moving the camera closer, we have to be careful to try to adjust the
+    // clipping planes to best match the actual position they were in before.
+    double initialDistance = cam->GetDistance();
+    cam->Dolly(zoomFactor);
+    double finalDistance = cam->GetDistance();
+    double deltaDistance = initialDistance - finalDistance;
+    double clippingRange[2];
+    cam->GetClippingRange(clippingRange);
+    clippingRange[0] -= deltaDistance;
+    clippingRange[1] -= deltaDistance;
+    // Correct bringing clipping planes too close or behind camera.
+    if (clippingRange[1] <= 0.0)
+      {
+      clippingRange[1] = 0.001;
+      }
+    // This near plane check comes from vtkRenderer::ResetCameraClippingRange()
+    if (clippingRange[0] < 0.001*clippingRange[1])
+      {
+      clippingRange[0] = 0.001*clippingRange[1];
+      }
+    cam->SetClippingRange(clippingRange);
     }
   
   this->Interactor->Render();

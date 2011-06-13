@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTriangularTCoords.h,v $
+  Module:    vtkTriangularTCoords.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -24,7 +24,7 @@
 // Surfaces,"  by Penny Rheingans, IEEE Visualization '96, pp. 219-225.
 // .SECTION See Also
 // vtkTriangularTexture vtkThresholdPoints vtkTextureMapToPlane 
-// vtkTextureMapToSphere vtkTextureMapToCylinder vtkTextureMapToBox
+// vtkTextureMapToSphere vtkTextureMapToCylinder 
 
 #ifndef __vtkTriangularTCoords_h
 #define __vtkTriangularTCoords_h
@@ -35,7 +35,7 @@ class VTK_GRAPHICS_EXPORT vtkTriangularTCoords : public vtkPolyDataAlgorithm
 {
 public:
   static vtkTriangularTCoords *New();
-  vtkTypeRevisionMacro(vtkTriangularTCoords,vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkTriangularTCoords,vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 protected:

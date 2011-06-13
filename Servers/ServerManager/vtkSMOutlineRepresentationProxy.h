@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMOutlineRepresentationProxy.h,v $
+  Module:    vtkSMOutlineRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,7 @@ class VTK_EXPORT vtkSMOutlineRepresentationProxy :
 {
 public:
   static vtkSMOutlineRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMOutlineRepresentationProxy, vtkSMPropRepresentationProxy);
+  vtkTypeMacro(vtkSMOutlineRepresentationProxy, vtkSMPropRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -64,6 +64,11 @@ public:
   // caller must free after use.
   // This implementation converts a prop selection to a selection source.
   virtual vtkSMProxy* ConvertSelection(vtkSelection* input);
+
+  // Description:
+  // Get the bounds and transform according to rotation, translation, and scaling.
+  // Returns true if the bounds are "valid" (and false otherwise)
+  virtual bool GetBounds(double bounds[6]);
 
 //BTX
 protected:

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTextureMapToCylinder.h,v $
+  Module:    vtkTextureMapToCylinder.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -37,7 +37,7 @@
 // of the texture coordinates.
 
 // .SECTION See Also
-// vtkTextureMapToPlane vtkTextureMapToSphere vtkTextureMapToBox
+// vtkTextureMapToPlane vtkTextureMapToSphere 
 // vtkTransformTexture vtkThresholdTextureCoords
 
 #ifndef __vtkTextureMapToCylinder_h
@@ -48,7 +48,7 @@
 class VTK_GRAPHICS_EXPORT vtkTextureMapToCylinder : public vtkDataSetAlgorithm 
 {
 public:
-  vtkTypeRevisionMacro(vtkTextureMapToCylinder,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkTextureMapToCylinder,vtkDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

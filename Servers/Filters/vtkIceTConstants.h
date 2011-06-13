@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkIceTConstants.h,v $
+  Module:    vtkIceTConstants.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqCustomFilterManager.cxx,v $
+   Module:    pqCustomFilterManager.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -52,6 +52,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 class pqCustomFilterManagerForm : public Ui::pqCustomFilterManager {};
 
 
+//-----------------------------------------------------------------------------
 pqCustomFilterManager::pqCustomFilterManager(pqCustomFilterManagerModel *model,
     QWidget *widgetParent)
   : QDialog(widgetParent)
@@ -86,11 +87,13 @@ pqCustomFilterManager::pqCustomFilterManager(pqCustomFilterManagerModel *model,
       this, SLOT(selectCustomFilter(const QString &)));
 }
 
+//-----------------------------------------------------------------------------
 pqCustomFilterManager::~pqCustomFilterManager()
 {
   delete this->Form;
 }
 
+//-----------------------------------------------------------------------------
 void pqCustomFilterManager::selectCustomFilter(const QString &name)
 {
   QModelIndex index = this->Model->getIndexFor(name);
@@ -101,6 +104,7 @@ void pqCustomFilterManager::selectCustomFilter(const QString &name)
     }
 }
 
+//-----------------------------------------------------------------------------
 void pqCustomFilterManager::importFiles(const QStringList &files)
 {
   // Clear the current selection. The new custom filter definitions
@@ -126,21 +130,22 @@ void pqCustomFilterManager::importFiles(const QStringList &files)
       {
       vtkPVXMLElement* currentElement = root->GetNestedElement(i);
       if (currentElement->GetName() &&
-          strcmp(currentElement->GetName(), "CompoundProxyDefinition") == 0)
+          strcmp(currentElement->GetName(), "CustomProxyDefinition") == 0)
         {
         const char* name = currentElement->GetAttribute("name");
-        if (name)
+        const char* group = currentElement->GetAttribute("group");
+        if (name && group)
           {
-          QString newname = this->getUnusedFilterName(QString(name));
+          QString newname = this->getUnusedFilterName(group, name);
           currentElement->SetAttribute("name",newname.toAscii().data());
           }
         }
       }
 
-    // Load the compound proxy definitions using the server manager.
+    // Load the custom proxy definitions using the server manager.
     // This should trigger some register events, which will update the
     // list of custom filters.
-    proxyManager->LoadCompoundProxyDefinitions(root);
+    proxyManager->LoadCustomProxyDefinitions(root);
 
     parser->Delete();
     }
@@ -149,13 +154,15 @@ void pqCustomFilterManager::importFiles(const QStringList &files)
 
 
 //----------------------------------------------------------------------------
-QString pqCustomFilterManager::getUnusedFilterName(const QString &name)
+QString pqCustomFilterManager::getUnusedFilterName(
+  const QString& group, const QString &name)
 {
   vtkSMProxyManager *proxyManager = vtkSMProxyManager::GetProxyManager();
   
   QString tempName = name;
   int counter = 1;
-  while(proxyManager->GetCompoundProxyDefinition(tempName.toAscii().data()) || proxyManager->GetProxy("filters_prototypes",tempName.toAscii().data()))
+  while(proxyManager->GetProxyDefinition(
+      group.toAscii().data(), tempName.toAscii().data()))
     {
     tempName = QString(name + " (" + QString::number(counter) + ")");
     counter++;
@@ -165,6 +172,7 @@ QString pqCustomFilterManager::getUnusedFilterName(const QString &name)
 }
 
 
+//----------------------------------------------------------------------------
 void pqCustomFilterManager::exportSelected(const QStringList &files)
 {
   // Get the selected custom filters from the list.
@@ -187,13 +195,22 @@ void pqCustomFilterManager::exportSelected(const QStringList &files)
   for( ; iter != selection.end(); ++iter)
     {
     // Get the xml for the custom filter. The xml from the server
-    // manager needs to be added to a "CompoundProxyDefinition"
+    // manager needs to be added to a "CustomProxyDefinition"
     // element. That element needs a name attribute set.
     filter = this->Model->getCustomFilterName(*iter);
     definition = vtkPVXMLElement::New();
-    definition->SetName("CompoundProxyDefinition");
+    definition->SetName("CustomProxyDefinition");
     definition->AddAttribute("name", filter.toAscii().data());
-    element = proxyManager->GetCompoundProxyDefinition(filter.toAscii().data());
+    element = proxyManager->GetProxyDefinition("filters", filter.toAscii().data());
+    if (element)
+      {
+      definition->AddAttribute("group", "filters");
+      }
+    else
+      {
+      element = proxyManager->GetProxyDefinition("sources", filter.toAscii().data());
+      definition->AddAttribute("group", "sources");
+      }
     definition->AddNestedElement(element);
     root->AddNestedElement(definition);
     definition->Delete();
@@ -210,6 +227,7 @@ void pqCustomFilterManager::exportSelected(const QStringList &files)
   root->Delete();
 }
 
+//-----------------------------------------------------------------------------
 void pqCustomFilterManager::importFiles()
 {
   // Let the user select a file.
@@ -230,6 +248,7 @@ void pqCustomFilterManager::importFiles()
   fileDialog->show();
 }
 
+//-----------------------------------------------------------------------------
 void pqCustomFilterManager::exportSelected()
 {
   // Let the user select a file to save.
@@ -250,6 +269,7 @@ void pqCustomFilterManager::exportSelected()
   fileDialog->show();
 }
 
+//-----------------------------------------------------------------------------
 void pqCustomFilterManager::removeSelected()
 {
   // Get the selected custom filters from the list.
@@ -262,13 +282,25 @@ void pqCustomFilterManager::removeSelected()
     {
     filters.append(this->Model->getCustomFilterName(*iter));
     }
+
   foreach(QString filter, filters)
     {
     // Unregister the custom filter from the server manager.
-    proxyManager->UnRegisterCompoundProxyDefinition(filter.toAscii().data());
+    if (proxyManager->GetProxyDefinition("filters", filter.toAscii().data()))
+      {
+      proxyManager->UnRegisterCustomProxyDefinition(
+        "filters", filter.toAscii().data());
+      }
+    else if (proxyManager->GetProxyDefinition(
+        "sources", filter.toAscii().data()))
+      {
+      proxyManager->UnRegisterCustomProxyDefinition(
+        "sources", filter.toAscii().data());
+      }
     }
 }
 
+//-----------------------------------------------------------------------------
 void pqCustomFilterManager::updateButtons(const QItemSelection &,
     const QItemSelection &)
 {

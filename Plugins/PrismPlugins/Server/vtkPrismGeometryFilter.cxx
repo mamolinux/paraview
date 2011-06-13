@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPrismGeometryFilter.cxx,v $
+  Module:    vtkPrismGeometryFilter.cxx
 
 
 =========================================================================*/
@@ -24,7 +24,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkPrismGeometryFilter, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkPrismGeometryFilter);
 
 class vtkPrismGeometryFilter::MyInternal

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCursor3D.cxx,v $
+  Module:    vtkCursor3D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,7 +22,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkCursor3D, "$Revision: 1.46 $");
 vtkStandardNewMacro(vtkCursor3D);
 
 // Construct with model bounds = (-1,1,-1,1,-1,1), focal point = (0,0,0),
@@ -96,8 +95,10 @@ int vtkCursor3D::RequestData(
     for (i=0; i<3; i++)
       {
       this->FocalPoint[i] = this->ModelBounds[2*i] + 
-             fmod((double)(this->FocalPoint[i]-this->ModelBounds[2*i]), 
-                  (double)(this->ModelBounds[2*i+1]-this->ModelBounds[2*i]));
+             fmod(static_cast<double>(
+                    this->FocalPoint[i]-this->ModelBounds[2*i]), 
+                  static_cast<double>(
+                    this->ModelBounds[2*i+1]-this->ModelBounds[2*i]));
       }
     } 
   else 
@@ -455,8 +456,10 @@ void vtkCursor3D::SetFocalPoint(double x[3])
     else if ( this->Wrap ) //wrap
       {
       this->FocalPoint[i] = this->ModelBounds[2*i] + 
-             fmod((double)(this->FocalPoint[i]-this->ModelBounds[2*i]), 
-                  (double)(this->ModelBounds[2*i+1]-this->ModelBounds[2*i]));
+             fmod(static_cast<double>(
+                    this->FocalPoint[i]-this->ModelBounds[2*i]), 
+                  static_cast<double>(
+                    this->ModelBounds[2*i+1]-this->ModelBounds[2*i]));
       }
     else //clamp
       {

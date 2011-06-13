@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: decompress_func_body.h,v 1.1 2003/06/17 18:38:54 andy Exp $ */
+/* Id */
 
 /* This is not a traditional header file, but rather a "macro" file that
  * defines the body of a decompression function.  In general, there are

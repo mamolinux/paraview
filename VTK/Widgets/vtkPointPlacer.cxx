@@ -18,7 +18,6 @@
 #include "vtkRenderer.h"
 #include "vtkCoordinate.h"
 
-vtkCxxRevisionMacro(vtkPointPlacer, "$Revision 1.3");
 vtkStandardNewMacro(vtkPointPlacer);
 
 //----------------------------------------------------------------------
@@ -96,5 +95,9 @@ int vtkPointPlacer::ValidateDisplayPosition( vtkRenderer *,
 void vtkPointPlacer::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);  
+
+  os << indent << "Pixel Tolerance: " << this->PixelTolerance << "\n";
+  os << indent << "World Tolerance: " << this->WorldTolerance << "\n";
+  
 }
 

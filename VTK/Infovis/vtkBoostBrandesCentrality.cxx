@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBoostBrandesCentrality.cxx,v $
+  Module:    vtkBoostBrandesCentrality.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,36 +12,34 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 #include "vtkBoostBrandesCentrality.h"
 
-#include <vtkCellArray.h>
-#include <vtkCellData.h>
-#include <vtkMath.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-#include <vtkFloatArray.h>
-#include <vtkDataArray.h>
-#include <vtkStringArray.h>
+#include "vtkCellArray.h"
+#include "vtkCellData.h"
+#include "vtkMath.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkObjectFactory.h"
+#include "vtkPointData.h"
+#include "vtkFloatArray.h"
+#include "vtkDataArray.h"
+#include "vtkStringArray.h"
 
-#include "vtkGraphToBoostAdapter.h"
-#include "vtkGraph.h"
+#include "vtkBoostGraphAdapter.h"
+#include "vtkDirectedGraph.h"
+#include "vtkUndirectedGraph.h"
+
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/betweenness_centrality.hpp>
-#include <boost/vector_property_map.hpp>
 
 using namespace boost;
 
-vtkCxxRevisionMacro(vtkBoostBrandesCentrality, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkBoostBrandesCentrality);
-
-
-
 
 // Constructor/Destructor
 vtkBoostBrandesCentrality::vtkBoostBrandesCentrality()
@@ -74,24 +72,38 @@ int vtkBoostBrandesCentrality::RequestData(
   output->ShallowCopy(input);
 
   // Compute betweenness centrality
-  vtkFloatArray* cMap = vtkFloatArray::New();
-  cMap->SetName("centrality");
+  
+  // Property map for vertices
+  vtkFloatArray* vertexCMap = vtkFloatArray::New();
+  vertexCMap->SetName("centrality");
   identity_property_map imap;
   
+  // Property map for edges   
+  vtkFloatArray* edgeCMap = vtkFloatArray::New();
+  edgeCMap->SetName("centrality");
+  vtkGraphEdgePropertyMapHelper<vtkFloatArray*> helper(edgeCMap);
+
+
+  
   // Is the graph directed or undirected
-  if (output->GetDirected())
+  if (vtkDirectedGraph::SafeDownCast(output))
     {
-    vtkBoostDirectedGraph g(output);
-    brandes_betweenness_centrality(g, centrality_map(cMap).vertex_index_map(imap));
+    vtkDirectedGraph *g = vtkDirectedGraph::SafeDownCast(output);
+    brandes_betweenness_centrality(g,
+           centrality_map(vertexCMap).edge_centrality_map(helper).vertex_index_map(imap));
     }
   else
     {
-    vtkBoostUndirectedGraph g(output);
-    brandes_betweenness_centrality(g, centrality_map(cMap).vertex_index_map(imap));
+    vtkUndirectedGraph *g = vtkUndirectedGraph::SafeDownCast(output);
+    brandes_betweenness_centrality(g,
+           centrality_map(vertexCMap).edge_centrality_map(helper).vertex_index_map(imap));
     }
     
-  output->GetVertexData()->AddArray(cMap);
-  cMap->Delete();
+  // Add the arrays to the output and dereference  
+  output->GetVertexData()->AddArray(vertexCMap);
+  vertexCMap->Delete();
+  output->GetEdgeData()->AddArray(edgeCMap);
+  edgeCMap->Delete();
 
   return 1;
 }

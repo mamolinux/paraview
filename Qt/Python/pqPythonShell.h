@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPythonShell.h,v $
+   Module:    pqPythonShell.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -53,10 +53,28 @@ public:
   pqPythonShell(QWidget* Parent);
   ~pqPythonShell();
 
-  void InitializeInterpretor(int argc, char* argv[]);
+
+  /// Initializes the interpretor. If an interpretor is already setup (by an
+  /// earlier call to this method), it will be destroyed.
+  void initializeInterpretor(int argc, char* argv[]);
+  void initializeInterpretor();
+
+  /// Prints some text on the shell.
+  void printMessage(const QString&);
+
+  /// Calls MakeCurrent in the internal vtkPVPythonInteractiveInterpretor instance
+  void makeCurrent();
+
+  /// Calls ReleaseControl in the internal vtkPVPythonInteractiveInterpretor instance
+  void releaseControl();
+
+  /// Given a python variable name, lookup its attributes and return them in a
+  /// string list.
+  QStringList getPythonAttributes(const QString& name);
 
 signals:
   void executing(bool);
+  void getInputLine(QString& input);
 
 public slots:
   void clear();
@@ -65,6 +83,8 @@ public slots:
 private slots:
   void printStderr(vtkObject*, unsigned long, void*, void*);
   void printStdout(vtkObject*, unsigned long, void*, void*);
+
+  void readInputLine(vtkObject*, unsigned long, void*, void*);
 
   void onExecuteCommand(const QString&);
 
@@ -80,6 +100,7 @@ private:
 
   void printStderr(const QString&);
   void printStdout(const QString&);
+
 };
 
 #endif // !_pqPythonShell_h

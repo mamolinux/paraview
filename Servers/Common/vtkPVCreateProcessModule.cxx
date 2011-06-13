@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVCreateProcessModule.cxx,v $
+  Module:    vtkPVCreateProcessModule.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkToolkits.h" // For 
 
 //----------------------------------------------------------------------------
-vtkCxxRevisionMacro(vtkPVCreateProcessModule, "$Revision: 1.3 $");
 
 //----------------------------------------------------------------------------
 vtkProcessModule* vtkPVCreateProcessModule::CreateProcessModule(vtkPVOptions* op)

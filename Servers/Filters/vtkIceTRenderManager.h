@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkIceTRenderManager.h,v $
+  Module:    vtkIceTRenderManager.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -63,7 +63,7 @@ class VTK_EXPORT vtkIceTRenderManager : public vtkParallelRenderManager
 {
 public:
   static vtkIceTRenderManager *New();
-  vtkTypeRevisionMacro(vtkIceTRenderManager, vtkParallelRenderManager);
+  vtkTypeMacro(vtkIceTRenderManager, vtkParallelRenderManager);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
   virtual vtkRenderer *MakeRenderer();
@@ -214,11 +214,11 @@ protected:
 
   virtual void UpdateIceTContext();
 
-  virtual void SendWindowInformation();
-  virtual void ReceiveWindowInformation();
+  virtual void CollectWindowInformation(vtkMultiProcessStream&);
+  virtual bool ProcessWindowInformation(vtkMultiProcessStream&);
 
-  virtual void SendRendererInformation(vtkRenderer *);
-  virtual void ReceiveRendererInformation(vtkRenderer *);
+  virtual void CollectRendererInformation(vtkRenderer *, vtkMultiProcessStream&);
+  virtual bool ProcessRendererInformation(vtkRenderer *, vtkMultiProcessStream&);
 
   virtual void PreRenderProcessing();
   virtual void PostRenderProcessing();

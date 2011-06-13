@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTreeDFSIterator.h,v $
+  Module:    vtkTreeDFSIterator.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkTreeDFSIterator - depth first seedgeh iterator through a vtkGraph
 //
 // .SECTION Description
@@ -27,8 +28,8 @@
 // have been discovered already.
 //
 // After setting up the iterator, the normal mode of operation is to
-// set up a "while(iter->HasNext())" loop, with the statement
-// "vtkIdType vertex = iter->Next()" inside the loop.
+// set up a <code>while(iter->HasNext())</code> loop, with the statement
+// <code>vtkIdType vertex = iter->Next()</code> inside the loop.
 
 
 #ifndef __vtkTreeDFSIterator_h
@@ -45,7 +46,7 @@ class VTK_FILTERING_EXPORT vtkTreeDFSIterator : public vtkObject
 {
 public:
   static vtkTreeDFSIterator* New();
-  vtkTypeRevisionMacro(vtkTreeDFSIterator, vtkObject);
+  vtkTypeMacro(vtkTreeDFSIterator, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   //BTX

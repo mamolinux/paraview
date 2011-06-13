@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVCompositeDataInformation.h,v $
+  Module:    vtkPVCompositeDataInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,7 +18,7 @@
 // a composite dataset from server to client. It holds a vtkPVDataInformation
 // for each block of the composite dataset.
 // .SECTION See Also
-// vtkHierarchicalDataSet vtkPVDataInformation
+// vtkHierarchicalBoxDataSet vtkPVDataInformation
 
 #ifndef __vtkPVCompositeDataInformation_h
 #define __vtkPVCompositeDataInformation_h
@@ -34,7 +34,7 @@ class VTK_EXPORT vtkPVCompositeDataInformation : public vtkPVInformation
 {
 public:
   static vtkPVCompositeDataInformation* New();
-  vtkTypeRevisionMacro(vtkPVCompositeDataInformation, vtkPVInformation);
+  vtkTypeMacro(vtkPVCompositeDataInformation, vtkPVInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -51,47 +51,60 @@ public:
   virtual void CopyFromStream(const vtkClientServerStream*);
 
   // Description:
-  // True if data passed in CopyFromStream() is vtkHierarchicalDataSet
-  // or sub-class, false otherwise. Is only valid after CopyFromObject()
-  // has been called.
-  vtkGetMacro(DataIsComposite, int);
-
-  // Description:
-  // True if data is a vtkHierarchalDataSet or sub-class. Since these
-  // classes tend to have a very large number of sub-datasets, only
-  // information about the whole dataset is stored. In this case, 
-  // GetDataInformation() will always return 0.
-  vtkGetMacro(DataIsHierarchical, int);
-
-  // Description:
   // Clears all internal data structures.
   virtual void Initialize();
 
   // Description:
-  // Returns the number of levels.
-  unsigned int GetNumberOfGroups();
+  // Returns the number of children.
+  unsigned int GetNumberOfChildren();
 
   // Description:
-  // Given a level, returns the number of datasets.
-  unsigned int GetNumberOfDataSets(unsigned int level);
+  // Returns the information for the data object at the given index. If the
+  // child is a composite dataset itself, then the return vtkPVDataInformation
+  // will have the CompositeDataInformation set appropriately.
+  vtkPVDataInformation* GetDataInformation(unsigned int idx);
 
   // Description:
-  // Given a level and index, returns the data information.
-  vtkPVDataInformation* GetDataInformation(unsigned int level,
-                                           unsigned int idx);
+  // Return the name of the child node at the given index, if any. This is the
+  // value for the key vtkCompositeDataSet::NAME() in the meta-data associated
+  // with the node.
+  const char* GetName(unsigned int idx);
 
+  // Description:
+  // Get/Set if the data is multipiece. If so, then GetDataInformation() will
+  // always return NULL. For vtkMultiblockDataSet, we don't collect information
+  // about individual pieces. One can however, query the number of pieces by
+  // using GetNumberOfChildren().
+  vtkGetMacro(DataIsMultiPiece, int);
+
+  // Description:
+  // Returns if the dataset is a composite dataset.
+  vtkGetMacro(DataIsComposite, int);
+
+  // TODO:
+  // Add API to obtain meta data information for each of the children. 
+
+//BTX
 protected:
   vtkPVCompositeDataInformation();
   ~vtkPVCompositeDataInformation();
 
+  int DataIsMultiPiece;
   int DataIsComposite;
-  int DataIsHierarchical;
+  unsigned int FlatIndexMax;
+  
+  unsigned int NumberOfPieces;
+  vtkSetMacro(NumberOfPieces, unsigned int);
 
+  friend class vtkPVDataInformation;
+  vtkPVDataInformation* GetDataInformationForCompositeIndex(int *index);
+  
 private:
   vtkPVCompositeDataInformationInternals* Internal;
 
   vtkPVCompositeDataInformation(const vtkPVCompositeDataInformation&); // Not implemented
   void operator=(const vtkPVCompositeDataInformation&); // Not implemented
+//ETX
 };
 
 #endif

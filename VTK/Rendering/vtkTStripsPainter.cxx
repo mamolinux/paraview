@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTStripsPainter.cxx,v $
+  Module:    vtkTStripsPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,7 +31,6 @@
 #include "vtkTimerLog.h"
 
 vtkStandardNewMacro(vtkTStripsPainter);
-vtkCxxRevisionMacro(vtkTStripsPainter, "$Revision: 1.3 $");
 //-----------------------------------------------------------------------------
 vtkTStripsPainter::vtkTStripsPainter()
 {
@@ -105,7 +104,7 @@ vtkTStripsPainter::~vtkTStripsPainter()
       { \
       cellNum += 10000; \
       count = 0; \
-      this->UpdateProgress((double)(cellNum-cellNumStart)/totalCells); \
+      this->UpdateProgress(static_cast<double>(cellNum-cellNumStart)/totalCells); \
       if (ren->GetRenderWindow()->CheckAbortStatus()) \
         { \
         break; \
@@ -146,11 +145,11 @@ vcount++;
 int vtkTStripsPainter::RenderPrimitive(unsigned long idx, vtkDataArray* n,
     vtkUnsignedCharArray* c, vtkDataArray* t, vtkRenderer* ren)
 {
-  vtkPoints* p = this->PolyData->GetPoints();
-  vtkCellArray* ca = this->PolyData->GetStrips();
-  vtkIdType cellNum = this->PolyData->GetNumberOfVerts() + 
-    this->PolyData->GetNumberOfLines() +
-    this->PolyData->GetNumberOfPolys();
+  vtkPolyData* pd = this->GetInputAsPolyData();
+  vtkPoints* p = pd->GetPoints();
+  vtkCellArray* ca = pd->GetStrips();
+  vtkIdType cellNum = pd->GetNumberOfVerts() + 
+    pd->GetNumberOfLines() + pd->GetNumberOfPolys();
   vtkIdType cellNumStart = cellNum;
   vtkIdType totalCells = ca->GetNumberOfCells();
 

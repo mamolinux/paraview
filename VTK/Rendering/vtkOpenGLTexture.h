@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLTexture.h,v $
+  Module:    vtkOpenGLTexture.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,22 +21,30 @@
 #define __vtkOpenGLTexture_h
 
 #include "vtkTexture.h"
+//BTX
+#include "vtkWeakPointer.h" // needed for vtkWeakPointer.
+//ETX
 
 class vtkWindow;
 class vtkOpenGLRenderer;
 class vtkRenderWindow;
+class vtkPixelBufferObject;
 
 class VTK_RENDERING_EXPORT vtkOpenGLTexture : public vtkTexture
 {
 public:
   static vtkOpenGLTexture *New();
-  vtkTypeRevisionMacro(vtkOpenGLTexture,vtkTexture);
+  vtkTypeMacro(vtkOpenGLTexture,vtkTexture);
   virtual void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Implement base class method.
   void Load(vtkRenderer *ren);
   
+  // Descsription:
+  // Clean up after the rendering is complete.
+  virtual void PostRender(vtkRenderer *ren);
+
   // Description:
   // Release any graphics resources that are being consumed by this texture.
   // The parameter window could be used to determine which graphic
@@ -49,6 +57,7 @@ public:
   // Get the openGL texture name to which this texture is bound.
   // This is available only if GL version >= 1.1
   vtkGetMacro(Index, long);
+//BTX
 protected:
   vtkOpenGLTexture();
   ~vtkOpenGLTexture();
@@ -57,11 +66,22 @@ protected:
                                       unsigned char *dptr, int bpp);
 
   vtkTimeStamp   LoadTime;
-  long          Index;
-  vtkRenderWindow *RenderWindow;   // RenderWindow used for previous render
+  unsigned int Index; // actually GLuint
+  vtkWeakPointer<vtkRenderWindow> RenderWindow;   // RenderWindow used for previous render
+  bool CheckedHardwareSupport;
+  bool SupportsNonPowerOfTwoTextures;
+  bool SupportsPBO;
+  vtkPixelBufferObject *PBO;
+  
 private:
   vtkOpenGLTexture(const vtkOpenGLTexture&);  // Not implemented.
   void operator=(const vtkOpenGLTexture&);  // Not implemented.
+
+  // Description:
+  // Handle loading in extension support
+  virtual void Initialize(vtkRenderer * ren);
+
+//ETX
 };
 
 #endif

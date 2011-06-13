@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: test-util.h,v 1.2 2005/12/16 19:02:08 kmorel Exp $ */
+/* Id */
 
 #ifndef _TEST_UTIL_H_
 #define _TEST_UTIL_H_

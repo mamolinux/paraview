@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageResample.cxx,v $
+  Module:    vtkImageResample.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-vtkCxxRevisionMacro(vtkImageResample, "$Revision: 1.42 $");
 vtkStandardNewMacro(vtkImageResample);
 
 //----------------------------------------------------------------------------
@@ -143,8 +142,8 @@ int vtkImageResample::RequestInformation(
       factor = this->GetAxisMagnificationFactor(axis, inInfo);
       }
 
-    wholeMin = (int)(ceil((double)(wholeMin) * factor));
-    wholeMax = (int)(floor((double)(wholeMax) * factor));
+    wholeMin = static_cast<int>(ceil(static_cast<double>(wholeMin) * factor));
+    wholeMax = static_cast<int>(floor(static_cast<double>(wholeMax) * factor));
     
     // Change the data spacing
     spacing[axis] /= factor;

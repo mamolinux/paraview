@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMIceTCompositeViewProxy.cxx,v $
+  Module:    vtkSMIceTCompositeViewProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,14 +29,13 @@
 #include "vtkSMProxyManager.h"
 #include "vtkSMProxyProperty.h"
 #include "vtkSMRepresentationStrategyVector.h"
-#include "vtkSMSimpleParallelStrategy.h"
+#include "vtkSMUnstructuredDataParallelStrategy.h"
 #include "vtkSMSourceProxy.h"
 #include "vtkPVGenericRenderWindowInteractor.h"
-
+#include "vtkSMUniformGridParallelStrategy.h"
 #include <vtkstd/vector>
 
 vtkStandardNewMacro(vtkSMIceTCompositeViewProxy);
-vtkCxxRevisionMacro(vtkSMIceTCompositeViewProxy, "$Revision: 1.19 $");
 
 vtkInformationKeyMacro(vtkSMIceTCompositeViewProxy, KD_TREE, ObjectBase);
 //----------------------------------------------------------------------------
@@ -65,6 +64,7 @@ vtkSMIceTCompositeViewProxy::vtkSMIceTCompositeViewProxy()
   this->ViewSize[0] = this->ViewSize[1] = 400;
 
   this->RenderersID =0;
+  this->UsingIceTRenderers = true;
 }
 
 //----------------------------------------------------------------------------
@@ -113,16 +113,12 @@ void vtkSMIceTCompositeViewProxy::InitializeForMultiView(vtkSMViewProxy* view)
     }
 
   this->SharedParallelRenderManagerID = 
-    otherView->SharedParallelRenderManagerID.IsNull()?
-    otherView->ParallelRenderManager->GetID():
-    otherView->SharedParallelRenderManagerID; 
+    otherView->ParallelRenderManager->GetID();
 
-  this->SharedMultiViewManagerID = otherView->SharedMultiViewManagerID.IsNull()?
-    (otherView->MultiViewManager? otherView->MultiViewManager->GetID() : 0) : 
-    otherView->SharedMultiViewManagerID; 
+  this->SharedMultiViewManagerID = otherView->MultiViewManager? 
+    otherView->MultiViewManager->GetID() : vtkClientServerID(0);
 
-  this->SharedRenderWindowID = otherView->SharedRenderWindowID.IsNull()?
-    otherView->RenderWindowProxy->GetID() : otherView->SharedRenderWindowID;
+  this->SharedRenderWindowID = otherView->RenderWindowProxy->GetID();
 
   this->Superclass::InitializeForMultiView(view);
 }
@@ -228,13 +224,13 @@ void vtkSMIceTCompositeViewProxy::EndCreateVTKObjects()
     this->Connect(this->RenderWindowProxy, this->MultiViewManager, "RenderWindow");
 
     // Make the multiview manager aware of our renderers.
-  this->RenderersID = static_cast<int>(this->GetSelfID().ID);
+    this->RenderersID = static_cast<int>(this->GetSelfID().ID);
     stream  << vtkClientServerStream::Invoke
-      << this->MultiViewManager->GetID()
-      << "AddRenderer"
-      << this->RenderersID
-      << this->RendererProxy->GetID()
-      << vtkClientServerStream::End;
+            << this->MultiViewManager->GetID()
+            << "AddRenderer"
+            << this->RenderersID
+            << this->RendererProxy->GetID()
+            << vtkClientServerStream::End;
 
     stream  << vtkClientServerStream::Invoke
       << this->MultiViewManager->GetID()
@@ -249,7 +245,6 @@ void vtkSMIceTCompositeViewProxy::EndCreateVTKObjects()
     this->Interactor->SetPVRenderView(0);
     this->Interactor->Disable();
     }
-
 
   // * Initialize the ParallelRenderManager.
   this->Connect(this->RenderWindowProxy, 
@@ -302,13 +297,16 @@ void vtkSMIceTCompositeViewProxy::EndCreateVTKObjects()
   // Initialize the ordered compositing stuff.
   this->Connect(this->KdTree, this->KdTreeManager, "KdTree");
 
-  // This call may fail if the server-side renderer is not vtkIceTRenderer.
-  // Hence subclasses must be careful about that.
-  stream  << vtkClientServerStream::Invoke
-          << this->RendererProxy->GetID()
-          << "SetSortingKdTree"
-          << this->KdTree->GetID()
-          << vtkClientServerStream::End;
+  if (this->UsingIceTRenderers)
+    {
+    // This call may fail if the server-side renderer is not vtkIceTRenderer.
+    // Hence subclasses must be careful about that.
+    stream  << vtkClientServerStream::Invoke
+            << this->RendererProxy->GetID()
+            << "SetSortingKdTree"
+            << this->KdTree->GetID()
+            << vtkClientServerStream::End;
+    }
 
   // Set the controllers for the kdtree.
   stream  << vtkClientServerStream::Invoke
@@ -456,9 +454,6 @@ void vtkSMIceTCompositeViewProxy::BeginInteractiveRender()
       stream);
     }
 
-  // When BeginInteractiveRender() is called we are assured that
-  // UpdateAllRepresentations() has been called.
-
   // Give the superclass a chance to decide if it wants to use LOD or not.
   // Let the superclass decide if we are using compositing at all.
   this->Superclass::BeginInteractiveRender();
@@ -563,22 +558,39 @@ void vtkSMIceTCompositeViewProxy::UpdateOrderedCompositingPipeline()
     if (strcmp(strategyIter->GetPointer()->GetXMLName(), 
         "UniformGridParallelStrategy") == 0)
       {
+      vtkSMUniformGridParallelStrategy* ugps =
+        vtkSMUniformGridParallelStrategy::SafeDownCast(strategyIter->GetPointer());
       ppStructuredProducer->RemoveAllProxies();
-      ppStructuredProducer->AddProxy(strategyIter->GetPointer()->GetOutput());
+      ppStructuredProducer->AddProxy(
+        ugps->vtkSMSimpleStrategy::GetOutput());
       
+      // cout << strategyIter->GetPointer()->UpdateRequired() << endl; 
       // Essential to update the representation, so that the
       // KdTree generator gets the updated data to use when generating the
       // KdTree.
+      // It is safe to call Update() on representations or strategies after the
+      // compositing/remote render decision has been made.
       strategyIter->GetPointer()->Update();
       }
     else
       {
-      vtkSMSimpleParallelStrategy* pstrategy = 
-        vtkSMSimpleParallelStrategy::SafeDownCast(strategyIter->GetPointer());
+      vtkSMUnstructuredDataParallelStrategy* pstrategy = 
+        vtkSMUnstructuredDataParallelStrategy::SafeDownCast(
+          strategyIter->GetPointer());
       if (pstrategy && pstrategy->GetDistributedSource())
         {
         ppProducers->AddProxy(pstrategy->GetDistributedSource());
         pstrategy->UpdateDistributedData();
+        // We mark the distributed data invalid since we'd be rebuilding the
+        // KdTree, and the distributor must be re-executed after the KdTree has
+        // changed. This method is smart enough to only mark the distributed
+        // data invalid, not the entire pipeline which saves ton of pipeline
+        // rexecutions.
+        // Although we are making the distributed data invalid on every render.
+        // The OrderedCompositingDistrubitor is smart enough to re-distribute
+        // data only if something changed, hence distribution does not actually
+        // take place on every render unless something changed.
+        pstrategy->InvalidateDistributedData();
         }
       }
     }
@@ -600,17 +612,19 @@ void vtkSMIceTCompositeViewProxy::SetOrderedCompositingDecision(bool decision)
     }
   this->LastOrderedCompositingDecision = decision;
 
-
-  // Cannot do this with the server manager because this method only
-  // exists on the render server, not the client.
-  vtkClientServerStream stream;
-  stream  << vtkClientServerStream::Invoke << this->RendererProxy->GetID()
-          << "SetComposeOperation"
-          << (decision? vtkIceTConstants::ComposeOperationOver :
-            vtkIceTConstants::ComposeOperationClosest)
-          << vtkClientServerStream::End;
-  vtkProcessModule::GetProcessModule()->SendStream(
-    this->ConnectionID, vtkProcessModule::RENDER_SERVER, stream);
+  if (this->UsingIceTRenderers)
+    {
+    // Cannot do this with the server manager because this method only
+    // exists on the render server, not the client.
+    vtkClientServerStream stream;
+    stream  << vtkClientServerStream::Invoke << this->RendererProxy->GetID()
+            << "SetComposeOperation"
+            << (decision? vtkIceTConstants::ComposeOperationOver :
+              vtkIceTConstants::ComposeOperationClosest)
+            << vtkClientServerStream::End;
+    vtkProcessModule::GetProcessModule()->SendStream(
+      this->ConnectionID, vtkProcessModule::RENDER_SERVER, stream);
+    }
 }
 
 //----------------------------------------------------------------------------

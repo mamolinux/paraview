@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStructuredPointsCollection.h,v $
+  Module:    vtkStructuredPointsCollection.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,13 +28,15 @@ class VTK_FILTERING_EXPORT vtkStructuredPointsCollection : public vtkCollection
 {
 public:
   static vtkStructuredPointsCollection *New();
-  vtkTypeRevisionMacro(vtkStructuredPointsCollection,vtkCollection);
+  vtkTypeMacro(vtkStructuredPointsCollection,vtkCollection);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Add a pointer to a vtkStructuredPoints to the list.
-  void AddItem(vtkStructuredPoints *ds) {
-    this->vtkCollection::AddItem((vtkObject *)ds);};
+  void AddItem(vtkStructuredPoints *ds)
+    {
+      this->vtkCollection::AddItem(ds);
+    }
   
   // Description:
   // Get the next item in the collection. NULL is returned if the collection

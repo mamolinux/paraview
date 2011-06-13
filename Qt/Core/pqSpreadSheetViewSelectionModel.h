@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSpreadSheetViewSelectionModel.h,v $
+   Module:    pqSpreadSheetViewSelectionModel.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -72,7 +72,7 @@ signals:
   void selection(vtkSMSourceProxy*);
 
 protected slots:
-  void serverSelectionChanged();
+  void serverSelectionChanged(const QItemSelection&);
 
 protected:
   /// Locate the selection source currently set on the representation being shown.

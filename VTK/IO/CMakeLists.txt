@@ -6,14 +6,21 @@ ELSE(VTK_USE_METAIO)
   SET(_VTK_METAIO_SOURCES)
 ENDIF(VTK_USE_METAIO)
 
+IF(VTK_USE_OGGTHEORA_ENCODER)
+  set(_VTK_OGGTHEORA_SOURCES vtkOggTheoraWriter.cxx)
+ELSE(VTK_USE_OGGTHEORA_ENCODER)
+  set(_VTK_OGGTHEORA_SOURCES)
+ENDIF(VTK_USE_OGGTHEORA_ENCODER)
+
 SET(KIT IO)
 SET(UKIT IO)
 SET(KIT_TCL_LIBS vtkFilteringTCL)
 SET(KIT_PYTHON_LIBS vtkFilteringPythonD)
 SET(KIT_JAVA_LIBS vtkFilteringJava)
-SET(KIT_LIBS vtkFiltering vtkDICOMParser vtkNetCDF ${_VTK_METAIO_LIB} vtksqlite
+SET(KIT_INTERFACE_LIBRARIES vtkFiltering)
+SET(KIT_LIBS vtkDICOMParser vtkNetCDF ${_VTK_METAIO_LIB} vtksqlite
   ${VTK_PNG_LIBRARIES} ${VTK_ZLIB_LIBRARIES} ${VTK_JPEG_LIBRARIES}
-  ${VTK_TIFF_LIBRARIES} ${VTK_EXPAT_LIBRARIES}
+  ${VTK_TIFF_LIBRARIES} ${VTK_EXPAT_LIBRARIES} ${VTK_OGGTHEORA_LIBRARIES}
   ${KWSYS_NAMESPACE})
 
 SET( Kit_SRCS
@@ -37,6 +44,7 @@ vtkDataReader.cxx
 vtkDataSetReader.cxx
 vtkDataSetWriter.cxx
 vtkDataWriter.cxx
+vtkDelimitedTextWriter.cxx
 vtkEnSight6BinaryReader.cxx
 vtkEnSight6Reader.cxx
 vtkEnSightGoldBinaryReader.cxx
@@ -62,6 +70,7 @@ vtkImageReader2Collection.cxx
 vtkImageReader2Factory.cxx
 vtkImageWriter.cxx
 vtkInputStream.cxx
+vtkJavaScriptDataWriter.cxx
 vtkJPEGReader.cxx
 vtkJPEGWriter.cxx
 vtkMFIXReader.cxx
@@ -76,9 +85,13 @@ vtkMINCImageReader.cxx
 vtkMINCImageWriter.cxx
 vtkMultiBlockPLOT3DReader.cxx
 vtkMoleculeReaderBase.cxx
+vtkNetCDFCFReader.cxx
+vtkNetCDFPOPReader.cxx
+vtkNetCDFReader.cxx
 vtkOBJReader.cxx
-vtkOutputStream.cxx
+${_VTK_OGGTHEORA_SOURCES}
 vtkOpenFOAMReader.cxx
+vtkOutputStream.cxx
 vtkPDBReader.cxx
 vtkPLOT3DReader.cxx
 vtkPLY.cxx
@@ -95,9 +108,13 @@ vtkPostScriptWriter.cxx
 vtkRectilinearGridReader.cxx
 vtkRectilinearGridWriter.cxx
 vtkRTXMLPolyDataReader.cxx
+vtkRowQuery.cxx
 vtkSESAMEReader.cxx
 vtkShaderCodeLibrary.cxx
+vtkSLACParticleReader.cxx
+vtkSLACReader.cxx
 vtkSQLDatabase.cxx
+vtkSQLDatabaseSchema.cxx
 vtkSQLiteDatabase.cxx
 vtkSQLiteQuery.cxx
 vtkSQLQuery.cxx
@@ -112,6 +129,7 @@ vtkStructuredPointsReader.cxx
 vtkStructuredPointsWriter.cxx
 vtkTableReader.cxx
 vtkTableWriter.cxx
+vtkTecplotReader.cxx
 vtkTIFFReader.cxx
 vtkTIFFWriter.cxx
 vtkTreeReader.cxx
@@ -122,7 +140,7 @@ vtkUnstructuredGridWriter.cxx
 vtkVolume16Reader.cxx
 vtkVolumeReader.cxx
 vtkWriter.cxx
-vtkXMLDataElement.cxx
+vtkXMLCompositeDataReader.cxx
 vtkXMLDataParser.cxx
 vtkXMLDataReader.cxx
 vtkXMLDataSetWriter.cxx
@@ -138,7 +156,9 @@ vtkXMLMaterialParser.cxx
 vtkXMLMaterialReader.cxx
 vtkXMLMultiBlockDataReader.cxx
 vtkXMLMultiGroupDataReader.cxx
-vtkXMLMultiGroupDataWriter.cxx
+vtkXMLCompositeDataWriter.cxx
+vtkXMLMultiBlockDataWriter.cxx
+vtkXMLHierarchicalBoxDataWriter.cxx
 vtkXMLPDataReader.cxx
 vtkXMLPDataSetWriter.cxx
 vtkXMLPDataWriter.cxx
@@ -184,10 +204,13 @@ vtkDataCompressor
 vtkEnSightReader
 vtkGenericMovieWriter
 vtkMoleculeReaderBase
+vtkRowQuery
 vtkSQLDatabase
 vtkSQLQuery
 vtkVolumeReader
 vtkWriter
+vtkXMLCompositeDataReader.cxx
+vtkXMLCompositeDataWriter
 vtkXMLDataReader
 vtkXMLPDataReader
 vtkXMLPDataWriter
@@ -224,16 +247,51 @@ IF(WIN32)
   ENDIF(VTK_USE_VIDEO_FOR_WINDOWS)
 ENDIF(WIN32)
 
+IF(NOT WIN32)
+  IF(VTK_BUILD_MPAS_READER)
+    FIND_PATH(NETCDF_C_INCLUDES netcdf.h
+      ${NETCDF}/include
+    )
+
+    FIND_PATH(NETCDF_CPP_INCLUDES netcdfcpp.h
+      ${NETCDF}/include
+    )
+
+    FIND_LIBRARY(NETCDF_C_LIBRARY netcdf
+      ${NETCDF}/lib
+    )
+
+    FIND_LIBRARY(NETCDF_CPP_LIBRARY netcdf_c++
+      ${NETCDF}/lib
+    )
+
+    INCLUDE_DIRECTORIES(${NETCDF_C_INCLUDES} ${NETCDF_CPP_INCLUDES})
+  ENDIF(VTK_BUILD_MPAS_READER)
+ENDIF(NOT WIN32)
+
 #-----------------------------------------------------------------------------
 # FFMPEG
 # If the ffmpeg library is available, compile vtkFFMPEGWriter.
 IF (VTK_USE_FFMPEG_ENCODER)
+  INCLUDE(${VTK_CMAKE_DIR}/vtkTestFFMPEG.cmake)
+
+  CONFIGURE_FILE(${CMAKE_CURRENT_SOURCE_DIR}/vtkFFMPEGConfig.h.in
+                 ${CMAKE_CURRENT_BINARY_DIR}/vtkFFMPEGConfig.h @ONLY)
+  INCLUDE_DIRECTORIES(${VTK_BINARY_DIR}/IO)
+  INSTALL(FILES ${CMAKE_CURRENT_BINARY_DIR}/vtkFFMPEGConfig.h
+    DESTINATION ${VTK_INSTALL_INCLUDE_DIR_CM24}
+    COMPONENT Development)
+
   INCLUDE_DIRECTORIES(${FFMPEG_INCLUDE_DIR})
   SET(Kit_SRCS ${Kit_SRCS} vtkFFMPEGWriter.cxx)
-  SET(KIT_LIBS ${KIT_LIBS}  
-    ${FFMPEG_avcodec_LIBRARY} 
+  SET(KIT_LIBS ${KIT_LIBS}
     ${FFMPEG_avformat_LIBRARY}
+    ${FFMPEG_avcodec_LIBRARY}
     ${FFMPEG_avutil_LIBRARY})
+  IF (NOT VTK_FFMPEG_HAS_IMG_CONVERT)
+    SET(KIT_LIBS ${KIT_LIBS}
+      ${FFMPEG_swscale_LIBRARY})
+  ENDIF (NOT VTK_FFMPEG_HAS_IMG_CONVERT)
 ENDIF (VTK_USE_FFMPEG_ENCODER)
 
 #-----------------------------------------------------------------------------
@@ -250,25 +308,95 @@ IF (VTK_USE_MPEG2_ENCODER)
 ENDIF (VTK_USE_MPEG2_ENCODER)
 
 #-----------------------------------------------------------------------------
+# PostgreSQL
+# build the PostgreSQL database backend (if the PostgresSQL and pqxx libraries are available)
+#
+OPTION( VTK_USE_POSTGRES "Build the PostgreSQL driver for vtkSQLDatabase." OFF)
+MARK_AS_ADVANCED(VTK_USE_POSTGRES)
+IF ( VTK_USE_POSTGRES )
+  FIND_PACKAGE( POSTGRES REQUIRED )
+  IF ( BUILD_TESTING )
+    SET ( VTK_PSQL_TEST_URL "" CACHE STRING "A URL for a PostgreSQL server of the form psql://[[username[:password]@]hostname[:port]]/[dbname]" ) 
+  ENDIF ( BUILD_TESTING )
+ENDIF ( VTK_USE_POSTGRES )
+#
+# Only include the Postgres backend if the user has explicitly turned on
+# VTK_USE_POSTGRES. If so, user must also have set POSTGRES_LIBRARIES
+# and POSTGRES_INCLUDE_DIRECTORIES to valid values.
+IF ( VTK_USE_POSTGRES AND POSTGRES_FOUND )
+  INCLUDE_DIRECTORIES( ${POSTGRES_INCLUDE_DIRECTORIES} )
+  SET( Kit_SRCS
+    ${Kit_SRCS}
+    vtkPostgreSQLDatabase.cxx
+    vtkPostgreSQLQuery.cxx
+  )
+  LINK_LIBRARIES( ${POSTGRES_LIBRARIES} )
+ENDIF ( VTK_USE_POSTGRES AND POSTGRES_FOUND )
+
+#-----------------------------------------------------------------------------
+# MySQL
+# build the MySQL database backend (if the MySQL libraries are available)
+#
+OPTION( VTK_USE_MYSQL "Build the MySQL driver for vtkSQLDatabase." OFF)
+MARK_AS_ADVANCED(VTK_USE_MYSQL)
+IF ( VTK_USE_MYSQL )
+  FIND_PACKAGE( MySQL REQUIRED )
+  IF ( BUILD_TESTING )
+    SET ( VTK_MYSQL_TEST_URL "" CACHE STRING "A URL for a MySQL server of the form mysql://[[username[:password]@]hostname[:port]]/[dbname]" ) 
+  ENDIF ( BUILD_TESTING )
+ENDIF ( VTK_USE_MYSQL )
+#
+# Only include the MySQL backend if the user has explicitly turned on
+# VTK_USE_MYSQL. If so, user must also have set MYSQL_LIBRARIES
+# and MYSQL_INCLUDE_DIRECTORIES to valid values.
+IF ( VTK_USE_MYSQL AND MYSQL_FOUND )
+  INCLUDE_DIRECTORIES( ${MYSQL_INCLUDE_DIRECTORIES} )
+  SET( Kit_SRCS
+    ${Kit_SRCS}
+    vtkMySQLDatabase.cxx
+    vtkMySQLQuery.cxx
+  )
+  LINK_LIBRARIES( ${MYSQL_LIBRARY}  ${MYSQL_EXTRA_LIBRARIES} )
+ENDIF ( VTK_USE_MYSQL AND MYSQL_FOUND )
+
+#-----------------------------------------------------------------------------
+# ODBC
+# Build the ODBC database backend only if ODBC driver manager is available
+#
+OPTION (VTK_USE_ODBC "Build the ODBC database interface" OFF)
+MARK_AS_ADVANCED(VTK_USE_ODBC)
+IF ( VTK_USE_ODBC )
+  FIND_PACKAGE( ODBC REQUIRED )
+  IF ( BUILD_TESTING )
+    SET ( VTK_ODBC_TEST_DSN "" CACHE STRING "A data source name (DSN) for an ODBC database connection to use for testing." )
+  ENDIF ( BUILD_TESTING )
+ENDIF ( VTK_USE_ODBC )
+
+IF ( VTK_USE_ODBC AND ODBC_FOUND )
+  INCLUDE_DIRECTORIES( ${ODBC_INCLUDE_DIRECTORIES} )
+  SET( Kit_SRCS
+    ${Kit_SRCS}
+    vtkODBCDatabase.cxx
+    vtkODBCQuery.cxx
+    )
+  LINK_LIBRARIES( ${ODBC_LIBRARIES} )
+  # Note: Strange things happen on 64-bit machines.  We must compile
+  # ODBC code with -DBUILD_REAL_64_BIT_MODE in order to have the driver
+  # work properly.
+  INCLUDE(CheckTypeSize)
+  CHECK_TYPE_SIZE("unsigned long" CMAKE_SIZEOF_LONG)
+  IF ( "${CMAKE_SIZEOF_LONG}" STREQUAL "8" )
+#    MESSAGE( STATUS "Building ODBC driver with 64-bit flag." )
+    ADD_DEFINITIONS( -DBUILD_REAL_64_BIT_MODE )
+  ENDIF ( "${CMAKE_SIZEOF_LONG}"  STREQUAL "8" )
+ENDIF ( VTK_USE_ODBC AND ODBC_FOUND )
+
+#-----------------------------------------------------------------------------
 # Add these classes only if vtkTypeUInt64Array exists
-SET(VTK_HAS_UINT64_ARRAY 0)
-IF(VTK_SIZEOF_LONG_LONG MATCHES "^8$")
-  SET(VTK_HAS_UINT64_ARRAY 1)
-ELSE(VTK_SIZEOF_LONG_LONG MATCHES "^8$")
-  IF(VTK_SIZEOF_LONG MATCHES "^8$")
-    SET(VTK_HAS_UINT64_ARRAY 1)
-  ELSE(VTK_SIZEOF_LONG MATCHES "^8$")
-    IF(VTK_SIZEOF___INT64 MATCHES "^8$")
-      IF(VTK_TYPE_CONVERT_UI64_TO_DOUBLE)
-        SET(VTK_HAS_UINT64_ARRAY 1)
-      ENDIF(VTK_TYPE_CONVERT_UI64_TO_DOUBLE)
-    ENDIF(VTK_SIZEOF___INT64 MATCHES "^8$")
-  ENDIF(VTK_SIZEOF_LONG MATCHES "^8$")
-ENDIF(VTK_SIZEOF_LONG_LONG MATCHES "^8$")
 IF(VTK_HAS_UINT64_ARRAY)
   SET(Kit_SRCS
     ${Kit_SRCS}
-    vtkSQLTableReader.cxx
+    vtkRowQueryToTable.cxx
   )
 ENDIF(VTK_HAS_UINT64_ARRAY)
 
@@ -280,6 +408,18 @@ SET_SOURCE_FILES_PROPERTIES(
   WRAP_EXCLUDE
 )
 
+#-----------------------------------------------------------------------------
+# N-WAY ARRAYS READER AND WRITER
+IF(VTK_USE_N_WAY_ARRAYS)
+
+  SET(Kit_SRCS
+    ${Kit_SRCS}
+    vtkArrayReader.cxx
+    vtkArrayWriter.cxx
+    )
+
+ENDIF(VTK_USE_N_WAY_ARRAYS)
+#-----------------------------------------------------------------------------
 
 SET(Kit_EXTRA_SRCS)
 SET(Kit_EXTRA_CMDS)

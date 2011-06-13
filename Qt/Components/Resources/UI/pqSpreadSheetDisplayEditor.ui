@@ -5,24 +5,115 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>253</width>
-    <height>311</height>
+    <width>298</width>
+    <height>244</height>
    </rect>
   </property>
   <property name="windowTitle" >
    <string>Form</string>
   </property>
   <layout class="QGridLayout" >
-   <property name="margin" >
+   <property name="leftMargin" >
     <number>9</number>
    </property>
-   <property name="spacing" >
+   <property name="topMargin" >
+    <number>9</number>
+   </property>
+   <property name="rightMargin" >
+    <number>9</number>
+   </property>
+   <property name="bottomMargin" >
+    <number>9</number>
+   </property>
+   <property name="horizontalSpacing" >
     <number>6</number>
    </property>
-   <item row="1" column="0" colspan="2" >
-    <widget class="QLabel" name="label" >
+   <property name="verticalSpacing" >
+    <number>6</number>
+   </property>
+   <item row="4" column="0" colspan="3" >
+    <widget class="QTreeWidget" name="CompositeTree" >
+     <column>
+      <property name="text" >
+       <string>Structure (num. of selected points, cells)</string>
+      </property>
+     </column>
+    </widget>
+   </item>
+   <item row="5" column="1" >
+    <spacer>
+     <property name="orientation" >
+      <enum>Qt::Vertical</enum>
+     </property>
+     <property name="sizeHint" >
+      <size>
+       <width>20</width>
+       <height>31</height>
+      </size>
+     </property>
+    </spacer>
+   </item>
+   <item row="1" column="0" colspan="3" >
+    <widget class="QCheckBox" name="SelectionOnly" >
+     <property name="toolTip" >
+      <string>&lt;html>When checked, only selected items will be shown in the view&lt;/html></string>
+     </property>
      <property name="text" >
-      <string>Select Attributes to Show</string>
+      <string>Show only selected elements</string>
+     </property>
+    </widget>
+   </item>
+   <item row="3" column="0" >
+    <widget class="QLabel" name="ProcessIDLabel" >
+     <property name="text" >
+      <string>Process ID: (Range 0 - 0)</string>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="2" >
+    <widget class="QComboBox" name="AttributeMode" >
+     <property name="sizeAdjustPolicy" >
+      <enum>QComboBox::AdjustToContents</enum>
+     </property>
+     <item>
+      <property name="text" >
+       <string>Points</string>
+      </property>
+     </item>
+     <item>
+      <property name="text" >
+       <string>Cells</string>
+      </property>
+     </item>
+     <item>
+      <property name="text" >
+       <string>Field Data</string>
+      </property>
+     </item>
+     <item>
+      <property name="text" >
+       <string>Vertices</string>
+      </property>
+     </item>
+     <item>
+      <property name="text" >
+       <string>Edges</string>
+      </property>
+     </item>
+     <item>
+      <property name="text" >
+       <string>Rows</string>
+      </property>
+     </item>
+    </widget>
+   </item>
+   <item row="3" column="2" >
+    <widget class="QSpinBox" name="ProcessID" >
+     <property name="alignment" >
+      <set>Qt::AlignRight</set>
+     </property>
+     <property name="maximum" >
+      <number>999</number>
      </property>
     </widget>
    </item>
@@ -36,54 +127,12 @@
      </property>
     </widget>
    </item>
-   <item row="1" column="2" >
-    <widget class="QComboBox" name="AttributeMode" >
-     <item>
-      <property name="text" >
-       <string>Cell Data</string>
-      </property>
-     </item>
-     <item>
-      <property name="text" >
-       <string>Point Data</string>
-      </property>
-     </item>
-     <item>
-      <property name="text" >
-       <string>Field Data</string>
-      </property>
-     </item>
-    </widget>
-   </item>
-   <item row="2" column="0" >
-    <widget class="QLabel" name="ProcessIDLabel" >
+   <item row="2" column="0" colspan="2" >
+    <widget class="QLabel" name="label" >
      <property name="text" >
-      <string>Process ID: (Range 0 - 0)</string>
+      <string>Select Attributes to Show</string>
      </property>
     </widget>
-   </item>
-   <item row="2" column="2" >
-    <widget class="QSpinBox" name="ProcessID" >
-     <property name="alignment" >
-      <set>Qt::AlignRight</set>
-     </property>
-     <property name="maximum" >
-      <number>999</number>
-     </property>
-    </widget>
-   </item>
-   <item row="3" column="1" >
-    <spacer>
-     <property name="orientation" >
-      <enum>Qt::Vertical</enum>
-     </property>
-     <property name="sizeHint" >
-      <size>
-       <width>20</width>
-       <height>40</height>
-      </size>
-     </property>
-    </spacer>
    </item>
   </layout>
  </widget>

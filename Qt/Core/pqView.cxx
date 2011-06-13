@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqView.cxx,v $
+   Module:    pqView.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -32,24 +32,38 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqView.h"
 
 // ParaView Server Manager includes.
-#include "vtkProcessModule.h"
-#include "vtkSMViewProxy.h"
-#include "vtkSmartPointer.h"
 #include "vtkEventQtSlotConnect.h"
+#include "vtkMath.h"
+#include "vtkProcessModule.h"
+#include "vtkSmartPointer.h"
 #include "vtkSMProxyProperty.h"
+#include "vtkSMSourceProxy.h"
+#include "vtkSMViewProxy.h"
+#include "vtkImageData.h"
 
 // Qt includes.
 #include <QList>
 #include <QPointer>
 #include <QtDebug>
 #include <QTimer>
+#include <QWidget>
 
 // ParaView includes.
 #include "pqApplicationCore.h"
+#include "pqProgressManager.h"
 #include "pqRepresentation.h"
 #include "pqServer.h"
 #include "pqServerManagerModel.h"
 #include "pqTimeKeeper.h"
+
+inline int pqCeil(double val)
+{
+  if (static_cast<int>(val) == val)
+    {
+    return static_cast<int>(val);
+    }
+  return static_cast<int>(vtkMath::Round(val+0.5));
+}
 
 template<class T>
 inline uint qHash(QPointer<T> p)
@@ -65,9 +79,22 @@ public:
   // List of representation shown by this view.
   QList<QPointer<pqRepresentation> > Representations;
 
+  // The annotation link for linking selections and annotations
+  // between views.
+  vtkSMSourceProxy* AnnotationLink;
+
   pqViewInternal()
     {
     this->VTKConnect = vtkSmartPointer<vtkEventQtSlotConnect>::New();
+    this->AnnotationLink = 0;
+    }
+
+  ~pqViewInternal()
+    {
+    if (this->AnnotationLink)
+      {
+      this->AnnotationLink->Delete();
+      }
     }
 
   QTimer RenderTimer;
@@ -97,21 +124,24 @@ pqView::pqView( const QString& type,
   this->Internal->VTKConnect->Connect(view,
     vtkCommand::EndEvent, this, SIGNAL(endRender()));
 
-  // If the render module already has some representations in it when it is
-  // registered, this method will detect them and sync the GUI state with the 
-  // SM state.
-  this->onRepresentationsChanged();
-
   this->Internal->RenderTimer.setSingleShot(true);
   this->Internal->RenderTimer.setInterval(1);
   QObject::connect(&this->Internal->RenderTimer, SIGNAL(timeout()),
     this, SLOT(forceRender()));
 
-
   pqServerManagerModel* smModel = 
     pqApplicationCore::instance()->getServerManagerModel();
   QObject::connect(smModel, SIGNAL(representationAdded(pqRepresentation*)),
     this, SLOT(representationCreated(pqRepresentation*)));
+
+  pqProgressManager* pmManager = pqApplicationCore::instance()->getProgressManager();
+  if (pmManager)
+    {
+    QObject::connect(this, SIGNAL(beginProgress()), pmManager, SLOT(beginProgress()));
+    QObject::connect(this, SIGNAL(endProgress()), pmManager, SLOT(endProgress()));
+    QObject::connect(this, SIGNAL(progress(const QString&, int)),
+      pmManager, SLOT(setProgress(const QString&, int)));
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -132,6 +162,22 @@ pqView::~pqView()
 vtkSMViewProxy* pqView::getViewProxy() const
 {
   return vtkSMViewProxy::SafeDownCast(this->getProxy());
+}
+
+vtkView* pqView::getClientSideView() const
+{
+  return 0;
+}
+
+//-----------------------------------------------------------------------------
+void pqView::initialize()
+{
+  this->Superclass::initialize();
+
+  // If the render module already has some representations in it when it is
+  // registered, this method will detect them and sync the GUI state with the 
+  // SM state.
+  this->onRepresentationsChanged();
 }
 
 //-----------------------------------------------------------------------------
@@ -175,7 +221,7 @@ int pqView::getNumberOfVisibleRepresentations() const
   for (int i=0; i<this->Internal->Representations.size(); i++)
     {
     pqRepresentation *repr = this->Internal->Representations[i];
-    if(repr->isVisible())
+    if (repr && repr->isVisible())
       {
       count++;
       }
@@ -242,6 +288,7 @@ void pqView::onRepresentationsChanged()
       QObject::connect(repr, SIGNAL(visibilityChanged(bool)),
         this, SLOT(onRepresentationVisibilityChanged(bool)));
       emit this->representationAdded(repr);
+      emit this->representationVisibilityChanged(repr, repr->isVisible());
       }
     }
 
@@ -256,6 +303,7 @@ void pqView::onRepresentationsChanged()
       repr->setView(0);
       iter = this->Internal->Representations.erase(iter);
       QObject::disconnect(repr, 0, this, 0);
+      emit this->representationVisibilityChanged(repr, false);
       emit this->representationRemoved(repr);
       }
     else
@@ -288,4 +336,72 @@ void pqView::onRepresentationVisibilityChanged(bool visible)
     {
     emit this->representationVisibilityChanged(disp, visible);
     }
+}
+
+//-----------------------------------------------------------------------------
+QSize pqView::getSize()
+{
+  QWidget* widget = this->getWidget();
+  return widget? widget->size(): QSize(0, 0);
+}
+
+//-----------------------------------------------------------------------------
+int pqView::computeMagnification(const QSize& fullsize, QSize& viewsize)
+{
+  int magnification = 1;
+
+  // If fullsize > viewsize, then magnification is involved.
+  int temp = ::pqCeil(fullsize.width()/static_cast<double>(viewsize.width()));
+  magnification = (temp> magnification)? temp: magnification;
+
+  temp = ::pqCeil(fullsize.height()/static_cast<double>(viewsize.height()));
+  magnification = (temp > magnification)? temp : magnification;
+
+  viewsize = fullsize/magnification;
+  return magnification;
+}
+
+//-----------------------------------------------------------------------------
+vtkImageData* pqView::captureImage(const QSize& fullsize)
+{
+  QWidget* vtkwidget = this->getWidget();
+  QSize cursize = vtkwidget->size();
+  QSize newsize = cursize;
+  int magnification = 1;
+  if (fullsize.isValid())
+    {
+    magnification = pqView::computeMagnification(fullsize, newsize);
+    vtkwidget->resize(newsize);
+    }
+  this->render();
+
+  vtkImageData* vtkimage = this->captureImage(magnification);
+  if (fullsize.isValid())
+    {
+    vtkwidget->resize(newsize);
+    vtkwidget->resize(cursize);
+    this->render();
+    }
+  return vtkimage;
+}
+
+//-----------------------------------------------------------------------------
+void pqView::setAnnotationLink(vtkSMSourceProxy* link)
+{
+  if (this->Internal->AnnotationLink != link)
+    {
+    vtkSMSourceProxy* tempSGMacroVar = this->Internal->AnnotationLink;
+    this->Internal->AnnotationLink = link;
+    if (this->Internal->AnnotationLink != NULL) { this->Internal->AnnotationLink->Register(0); }
+    if (tempSGMacroVar != NULL)
+      {
+      tempSGMacroVar->UnRegister(0);
+      }
+    }
+}
+
+//-----------------------------------------------------------------------------
+vtkSMSourceProxy* pqView::getAnnotationLink()
+{
+  return this->Internal->AnnotationLink;
 }

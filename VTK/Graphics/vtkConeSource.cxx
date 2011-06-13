@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkConeSource.cxx,v $
+  Module:    vtkConeSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkConeSource, "$Revision: 1.73 $");
 vtkStandardNewMacro(vtkConeSource);
 
 //----------------------------------------------------------------------------
@@ -196,8 +195,8 @@ int vtkConeSource::RequestData(
       for (i=0; i < this->Resolution; i++) 
         {
         x[0] = xbot;
-        x[1] = this->Radius * cos ((double)i*angle);
-        x[2] = this->Radius * sin ((double)i*angle);
+        x[1] = this->Radius * cos (i*angle);
+        x[2] = this->Radius * sin (i*angle);
         // Reverse the order
         pts[this->Resolution - i - 1] = newPoints->InsertNextPoint(x);
         }
@@ -209,13 +208,13 @@ int vtkConeSource::RequestData(
       {
       // we need to create the points also
       x[0] = xbot;
-      x[1] = this->Radius * cos ((double)start*angle);
-      x[2] = this->Radius * sin ((double)start*angle);
+      x[1] = this->Radius * cos (start*angle);
+      x[2] = this->Radius * sin (start*angle);
       pts[1] = newPoints->InsertNextPoint(x);
       for (i = start; i <= end; ++i)
         {
-        x[1] = this->Radius * cos ((double)(i+1)*angle);
-        x[2] = this->Radius * sin ((double)(i+1)*angle);
+        x[1] = this->Radius * cos ((i+1)*angle);
+        x[2] = this->Radius * sin ((i+1)*angle);
         pts[2] = newPoints->InsertNextPoint(x);
         newPolys->InsertNextCell(3,pts);
         pts[1] = pts[2];
@@ -247,19 +246,20 @@ int vtkConeSource::RequestData(
     vtkTransform *t = vtkTransform::New();
     t->Translate(this->Center[0], this->Center[1], this->Center[2]);
     double vMag = vtkMath::Norm(this->Direction);
-    if ( this->Direction[0] < 0.0 && 
-         this->Direction[1] == 0.0 && 
-         this->Direction[2] == 0.0 )
+    if ( this->Direction[0] < 0.0 )
       {
-      // just flip x
-      t->RotateWXYZ(180.0,0,1,0);
+      // flip x -> -x to avoid instability
+      t->RotateWXYZ(180.0, (this->Direction[0]-vMag)/2.0,
+                    this->Direction[1]/2.0, this->Direction[2]/2.0);
+      t->RotateWXYZ(180.0, 0, 1, 0);
       }
     else
       {
-      t->RotateWXYZ((double)180.0, (this->Direction[0]+vMag)/2.0,
+      t->RotateWXYZ(180.0, (this->Direction[0]+vMag)/2.0,
                     this->Direction[1]/2.0, this->Direction[2]/2.0);
       }
-    float *ipts = ((vtkFloatArray *)newPoints->GetData())->GetPointer(0);
+    float *ipts=
+      static_cast<vtkFloatArray *>(newPoints->GetData())->GetPointer(0);
     for (i=0; i<numPts; i++, ipts+=3)
       {
       t->TransformPoint(ipts,ipts);
@@ -304,13 +304,13 @@ int vtkConeSource::RequestInformation(
 //----------------------------------------------------------------------------
 void vtkConeSource::SetAngle(double angle)
 {
-  this->SetRadius (this->Height * tan ((double) angle*vtkMath::DegreesToRadians()));
+  this->SetRadius( this->Height * tan( vtkMath::RadiansFromDegrees( angle ) ) );
 }
 
 //----------------------------------------------------------------------------
 double vtkConeSource::GetAngle()
 {
-  return atan2 (this->Radius, this->Height) / vtkMath::DegreesToRadians();
+  return  vtkMath::DegreesFromRadians( atan2( this->Radius, this->Height ) );
 }
 
 //----------------------------------------------------------------------------

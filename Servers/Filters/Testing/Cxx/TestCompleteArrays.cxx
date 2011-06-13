@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: TestCompleteArrays.cxx,v $
+  Module:    TestCompleteArrays.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

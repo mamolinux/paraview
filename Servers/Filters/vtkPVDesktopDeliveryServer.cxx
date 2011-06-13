@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   ParaView
-Module:    $RCSfile: vtkPVDesktopDeliveryServer.cxx,v $
+Module:    vtkPVDesktopDeliveryServer.cxx
 
 Copyright (c) Kitware, Inc.
 All rights reserved.
@@ -22,26 +22,23 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkLightCollection.h"
 #include "vtkLight.h"
 #include "vtkMultiProcessController.h"
+#include "vtkMultiProcessStream.h"
 #include "vtkObjectFactory.h"
 #include "vtkRendererCollection.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
+#include "vtkSmartPointer.h"
+
+#include "vtkImageCompressor.h"
 #include "vtkSquirtCompressor.h"
+#include "vtkZlibImageCompressor.h"
+
 #include "vtkTimerLog.h"
 #include "vtkUnsignedCharArray.h"
-
-#include "vtkSmartPointer.h"
 
 #include <vtkstd/map>
 
 //-----------------------------------------------------------------------------
-
-static void SatelliteStartRender(vtkObject *caller,
-                                 unsigned long vtkNotUsed(event),
-                                 void *clientData, void *);
-static void SatelliteEndRender(vtkObject *caller,
-                               unsigned long vtkNotUsed(event),
-                               void *clientData, void *);
 static void SatelliteStartParallelRender(vtkObject *caller,
                                          unsigned long vtkNotUsed(event),
                                          void *clientData, void *);
@@ -62,7 +59,6 @@ public:
 
 //-----------------------------------------------------------------------------
 
-vtkCxxRevisionMacro(vtkPVDesktopDeliveryServer, "$Revision: 1.9.2.1 $");
 vtkStandardNewMacro(vtkPVDesktopDeliveryServer);
 
 //----------------------------------------------------------------------------
@@ -70,7 +66,6 @@ vtkPVDesktopDeliveryServer::vtkPVDesktopDeliveryServer()
 {
   this->ParallelRenderManager = NULL;
   this->RemoteDisplay = 1;
-  this->SquirtBuffer = vtkUnsignedCharArray::New();
 
   this->RendererMap = new vtkPVDesktopDeliveryServerRendererMap;
 
@@ -81,13 +76,16 @@ vtkPVDesktopDeliveryServer::vtkPVDesktopDeliveryServer()
 
   this->WindowIdRMIId = 0;
   this->ReducedZBuffer = 0;
+  this->AnnotationLayerVisible = 1;
+
+  // The other process is the root process.
+  this->RootProcessId = 1;
 }
 
 //----------------------------------------------------------------------------
 vtkPVDesktopDeliveryServer::~vtkPVDesktopDeliveryServer()
 {
   this->SetParallelRenderManager(NULL);
-  this->SquirtBuffer->Delete();
 
   delete this->RendererMap;
 
@@ -108,26 +106,6 @@ vtkPVDesktopDeliveryServer::~vtkPVDesktopDeliveryServer()
 }
 
 //----------------------------------------------------------------------------
-void vtkPVDesktopDeliveryServer::SetController(
-                                          vtkMultiProcessController *controller)
-{
-  vtkDebugMacro("SetController");
-
-  if (controller && (controller->GetNumberOfProcesses() != 2))
-    {
-    vtkErrorMacro("vtkDesktopDelivery needs controller with 2 processes");
-    return;
-    }
-
-  this->Superclass::SetController(controller);
-
-  if (this->Controller)
-    {
-    this->RootProcessId = 1 - this->Controller->GetLocalProcessId();
-    }
-}
-
-//----------------------------------------------------------------------------
 void vtkPVDesktopDeliveryServer::SetParallelRenderManager(
                                                   vtkParallelRenderManager *prm)
 {
@@ -135,7 +113,6 @@ void vtkPVDesktopDeliveryServer::SetParallelRenderManager(
     {
     return;
     }
-  this->Modified();
 
   if (this->ParallelRenderManager)
     {
@@ -144,18 +121,12 @@ void vtkPVDesktopDeliveryServer::SetParallelRenderManager(
     this->ParallelRenderManager->RemoveObserver(this->EndParallelRenderTag);
     this->StartParallelRenderTag = 0;
     this->EndParallelRenderTag = 0;
-
-    // Delete the reference.
-    this->ParallelRenderManager->UnRegister(this);
-    this->ParallelRenderManager = NULL;
     }
 
-  this->ParallelRenderManager = prm;
+  vtkSetObjectBodyMacro(ParallelRenderManager, vtkParallelRenderManager, prm);
+
   if (this->ParallelRenderManager)
     {
-    // Create a reference.
-    this->ParallelRenderManager->Register(this);
-
     if (this->RemoteDisplay)
       {
       // No need to write the image back on the render server.
@@ -188,37 +159,13 @@ void vtkPVDesktopDeliveryServer::SetParallelRenderManager(
     cbc->Delete();
 
     // Remove observers to RenderWindow.  We use the prm instead.
-    if (this->ObservingRenderWindow)
-      {
-      this->RenderWindow->RemoveObserver(this->StartRenderTag);
-      this->RenderWindow->RemoveObserver(this->EndRenderTag);
-      this->ObservingRenderWindow = 0;
-      this->StartRenderTag = 0;
-      this->EndRenderTag = 0;
-      }
+    this->RemoveRenderWindowEventHandlers();
     }
   else
     {
     // Apparently we added and then removed a ParallelRenderManager.
     // Restore RenderWindow observers.
-    if (this->RenderWindow)
-      {
-      vtkCallbackCommand *cbc;
-      
-      cbc = vtkCallbackCommand::New();
-      cbc->SetCallback(::SatelliteStartRender);
-      cbc->SetClientData(this);
-      this->StartRenderTag
-        = this->RenderWindow->AddObserver(vtkCommand::StartEvent,cbc);
-      cbc->Delete();
-
-      cbc = vtkCallbackCommand::New();
-      cbc->SetCallback(::SatelliteEndRender);
-      cbc->SetClientData(this);
-      this->EndRenderTag
-        = this->RenderWindow->AddObserver(vtkCommand::EndEvent,cbc);
-      cbc->Delete();
-      }
+    this->AddRenderWindowEventHandlers();
     }
 }
 
@@ -226,14 +173,11 @@ void vtkPVDesktopDeliveryServer::SetParallelRenderManager(
 void vtkPVDesktopDeliveryServer::SetRenderWindow(vtkRenderWindow *renWin)
 {
   this->Superclass::SetRenderWindow(renWin);
-
-  if (this->ObservingRenderWindow && this->ParallelRenderManager)
+  if (this->ParallelRenderManager)
     {
-    this->RenderWindow->RemoveObserver(this->StartRenderTag);
-    this->RenderWindow->RemoveObserver(this->EndRenderTag);
-    this->ObservingRenderWindow = 0;
-    this->StartRenderTag = 0;
-    this->EndRenderTag = 0;
+    // If ParallelRenderManager is present, we don't want to be listening to
+    // render events from the render window.
+    this->RemoveRenderWindowEventHandlers(); 
     }
 }
 
@@ -292,7 +236,8 @@ void vtkPVDesktopDeliveryServer::UseRendererSet(int id)
       {
       // Turn off everything that is not annotation.  The superclass will
       // later turn on any renderers that the client requested.
-      if (ren->GetLayer() >= this->AnnotationLayer)
+      if (ren->GetLayer() >= this->AnnotationLayer && 
+        this->AnnotationLayerVisible)
         {
         ren->DrawOn();
         }
@@ -305,17 +250,31 @@ void vtkPVDesktopDeliveryServer::UseRendererSet(int id)
 }
 
 //----------------------------------------------------------------------------
-void vtkPVDesktopDeliveryServer::ReceiveWindowInformation()
+bool vtkPVDesktopDeliveryServer::ProcessWindowInformation(
+  vtkMultiProcessStream& stream)
 {
+  if (!this->Superclass::ProcessWindowInformation(stream))
+    {
+    return false;
+    }
+
   vtkPVDesktopDeliveryServer::WindowGeometry winGeoInfo;
-  this->Controller->Receive(reinterpret_cast<int *>(&winGeoInfo),
-                            vtkPVDesktopDeliveryServer::WINDOW_GEOMETRY_SIZE,
-                            this->RootProcessId,
-                            vtkPVDesktopDeliveryServer::WINDOW_GEOMETRY_TAG);
+  if (!winGeoInfo.Restore(stream))
+    {
+    vtkErrorMacro("Failed to read WindowGeometry info.");
+    return false;
+    }
 
   // Correct window size.
   this->ClientWindowSize[0] = this->FullImageSize[0];
   this->ClientWindowSize[1] = this->FullImageSize[1];
+  if (winGeoInfo.ViewSize[0] > 0 && winGeoInfo.ViewSize[1] > 0)
+    {
+    // The ViewSize is non-zero only in tile-display mode. In that case use the
+    // ViewSize as that's the size after the window borders have been compacted.
+    this->ClientWindowSize[0] = winGeoInfo.ViewSize[0];
+    this->ClientWindowSize[1] = winGeoInfo.ViewSize[1];
+    }
   this->ClientRequestedImageSize[0] = this->ReducedImageSize[0];
   this->ClientRequestedImageSize[1] = this->ReducedImageSize[1];
   this->FullImageSize[0] = winGeoInfo.GUISize[0];
@@ -333,22 +292,21 @@ void vtkPVDesktopDeliveryServer::ReceiveWindowInformation()
 
   this->UseRendererSet(winGeoInfo.Id);
 
-  vtkPVDesktopDeliveryServer::SquirtOptions squirtOptions;
-  this->Controller->Receive(reinterpret_cast<int *>(&squirtOptions),
-                            vtkPVDesktopDeliveryServer::SQUIRT_OPTIONS_SIZE,
-                            this->RootProcessId,
-                            vtkPVDesktopDeliveryServer::SQUIRT_OPTIONS_TAG);
-  this->Squirt = squirtOptions.Enabled;
-  this->SquirtCompressionLevel = squirtOptions.CompressLevel;
+  return true;
 }
 
 //-----------------------------------------------------------------------------
-void vtkPVDesktopDeliveryServer::ReceiveRendererInformation(vtkRenderer *ren)
+bool vtkPVDesktopDeliveryServer::ProcessRendererInformation(vtkRenderer *ren,
+  vtkMultiProcessStream& stream)
 {
+  if (!this->Superclass::ProcessRendererInformation(ren, stream))
+    {
+    return false;
+    }
+
   // Get the original viewport from the client.
   double viewport[4];
-  this->Controller->Receive(viewport, 4, this->RootProcessId,
-                            vtkPVDesktopDeliveryServer::RENDERER_VIEWPORT_TAG);
+  stream >> viewport[0] >> viewport[1] >> viewport[2] >> viewport[3];
 
   double scaleX = (double)this->ClientWindowSize[0]/this->ClientGUISize[0];
   double scaleY = (double)this->ClientWindowSize[1]/this->ClientGUISize[1];
@@ -370,6 +328,7 @@ void vtkPVDesktopDeliveryServer::ReceiveRendererInformation(vtkRenderer *ren)
   viewport[3] += offsetY;
 
   ren->SetViewport(viewport);
+  return true;
 }
 
 //----------------------------------------------------------------------------
@@ -405,6 +364,7 @@ void vtkPVDesktopDeliveryServer::PreRenderProcessing()
 void vtkPVDesktopDeliveryServer::PostRenderProcessing()
 {
   vtkDebugMacro("PostRenderProcessing");
+  vtkTimerLog::MarkStartEvent("Sending");
 
   vtkPVDesktopDeliveryServer::ImageParams ip;
   ip.RemoteDisplay = this->RemoteDisplay;
@@ -463,21 +423,29 @@ void vtkPVDesktopDeliveryServer::PostRenderProcessing()
         }
       }
 
-    ip.SquirtCompressed = this->Squirt && (ip.NumberOfComponents == 4);
-
-    if (ip.SquirtCompressed)
+    // ip.SquirtCompressed = this->Squirt && (ip.NumberOfComponents == 4);
+    // if (ip.SquirtCompressed)
+    if (this->CompressionEnabled)
       {
-      this->SquirtCompress(this->SendImageBuffer, this->SquirtBuffer);
-      ip.NumberOfComponents = 4;
-      ip.BufferSize
-        = ip.NumberOfComponents*this->SquirtBuffer->GetNumberOfTuples();
+      this->Compressor->SetLossLessMode(this->LossLessCompression);
+      this->Compressor->SetInput(this->SendImageBuffer);
+      this->Compressor->SetOutput(this->CompressorBuffer);
+      this->Compressor->Compress();
+      this->Compressor->SetInput(0);
+      this->Compressor->SetOutput(0);
+
+      ip.NumberOfComponents=this->SendImageBuffer->GetNumberOfComponents();
+      ip.BufferSize=this->CompressorBuffer->GetNumberOfTuples();
+
       this->Controller->Send(reinterpret_cast<int *>(&ip),
-                             vtkPVDesktopDeliveryServer::IMAGE_PARAMS_SIZE,
+                             IMAGE_PARAMS_SIZE,
                              this->RootProcessId,
-                             vtkPVDesktopDeliveryServer::IMAGE_PARAMS_TAG);
-      this->Controller->Send(this->SquirtBuffer->GetPointer(0), ip.BufferSize,
+                             IMAGE_PARAMS_TAG);
+
+      this->Controller->Send(this->CompressorBuffer->GetPointer(0),
+                             ip.BufferSize,
                              this->RootProcessId,
-                             vtkPVDesktopDeliveryServer::IMAGE_TAG);
+                             IMAGE_TAG);
       }
     else
       {
@@ -511,7 +479,6 @@ void vtkPVDesktopDeliveryServer::PostRenderProcessing()
     {
     tm.ImageProcessingTime = 0.0;
     }
-
   this->Controller->Send(reinterpret_cast<double *>(&tm),
                          vtkPVDesktopDeliveryServer::TIMING_METRICS_SIZE,
                          this->RootProcessId,
@@ -523,6 +490,8 @@ void vtkPVDesktopDeliveryServer::PostRenderProcessing()
     {
     this->RenderWindowImageUpToDate = 1;
     }
+
+  vtkTimerLog::MarkEndEvent("Sending");
 }
 
 //-----------------------------------------------------------------------------
@@ -667,18 +636,6 @@ void vtkPVDesktopDeliveryServer::LocalComputeVisiblePropBounds(vtkRenderer *ren,
 }
 
 //----------------------------------------------------------------------------
-void vtkPVDesktopDeliveryServer::SquirtCompress(vtkUnsignedCharArray *in,
-                                              vtkUnsignedCharArray *out)
-{
-  vtkSquirtCompressor *compressor = vtkSquirtCompressor::New();
-  compressor->SetInput(in);
-  compressor->SetSquirtLevel(this->SquirtCompressionLevel);
-  compressor->SetOutput(out);
-  compressor->Compress();
-  compressor->Delete();
-}
-
-//----------------------------------------------------------------------------
 void vtkPVDesktopDeliveryServer::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
@@ -687,37 +644,8 @@ void vtkPVDesktopDeliveryServer::PrintSelf(ostream& os, vtkIndent indent)
      << this->ParallelRenderManager << endl;
   os << indent << "RemoteDisplay: "
      << (this->RemoteDisplay ? "on" : "off") << endl;
-}
-
-
-//----------------------------------------------------------------------------
-static void SatelliteStartRender(vtkObject *caller,
-                                 unsigned long vtkNotUsed(event),
-                                 void *clientData, void *)
-{
-  vtkPVDesktopDeliveryServer *self
-    = reinterpret_cast<vtkPVDesktopDeliveryServer *>(clientData);
-  if (caller != self->GetRenderWindow())
-    {
-    vtkGenericWarningMacro("vtkPVDesktopDeliveryServer caller mismatch");
-    return;
-    }
-  self->SatelliteStartRender();
-}
-
-//----------------------------------------------------------------------------
-static void SatelliteEndRender(vtkObject *caller,
-                               unsigned long vtkNotUsed(event),
-                               void *clientData, void *)
-{
-  vtkPVDesktopDeliveryServer *self
-    = reinterpret_cast<vtkPVDesktopDeliveryServer *>(clientData);
-  if (caller != self->GetRenderWindow())
-    {
-    vtkGenericWarningMacro("vtkPVDesktopDeliveryServer caller mismatch");
-    return;
-    }
-  self->SatelliteEndRender();
+  os << indent << "AnnotationLayerVisible: " 
+    << this->AnnotationLayerVisible << endl;
 }
 
 //----------------------------------------------------------------------------
@@ -757,3 +685,32 @@ static void UseRendererSet(void *localArg, void *remoteArg, int, int)
     = reinterpret_cast<vtkPVDesktopDeliveryServer *>(localArg);
   self->UseRendererSet(*reinterpret_cast<int*>(remoteArg));
 }
+
+//-----------------------------------------------------------------------------
+void vtkPVDesktopDeliveryServer::WindowGeometry::Save(vtkMultiProcessStream& stream)
+{
+  stream << vtkPVDesktopDeliveryServer::WINDOW_GEOMETRY_TAG;
+  stream << this->Position[0] << this->Position[1]
+    << this->GUISize[0] << this->GUISize[1]
+    << this->ViewSize[0] << this->ViewSize[1]
+    << this->Id
+    << this->AnnotationLayer;
+}
+
+//-----------------------------------------------------------------------------
+bool vtkPVDesktopDeliveryServer::WindowGeometry::Restore(vtkMultiProcessStream& stream)
+{
+  int tag;
+  stream >> tag;
+  if (tag != vtkPVDesktopDeliveryServer::WINDOW_GEOMETRY_TAG)
+    {
+    return false;
+    }
+  stream >> this->Position[0] >> this->Position[1]
+    >> this->GUISize[0] >> this->GUISize[1]
+    >> this->ViewSize[0] >> this->ViewSize[1]
+    >> this->Id
+    >> this->AnnotationLayer;
+  return true;
+}
+

@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkAbstractMap.h,v $
+  Module:    vtkAbstractMap.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

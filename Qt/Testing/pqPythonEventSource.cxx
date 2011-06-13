@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPythonEventSource.cxx,v $
+   Module:    pqPythonEventSource.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -52,6 +52,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QStringList>
 #include <QThread>
 #include <QApplication>
+#include <QMetaObject>
+#include <QMetaProperty>
 
 // Qt testing includes
 #include "pqObjectNaming.h"
@@ -70,6 +72,10 @@ static QStringList ObjectList;
 static PyObject*
 QtTesting_playCommand(PyObject* /*self*/, PyObject* args)
 {
+  // this gives the main thread some time to refresh before we start sending
+  // commands. Avoids crazy hangs in QDialog::exec() calls.
+  pqThreadedEventSource::msleep(500);
+
   // void QtTesting.playCommand('object', 'command', 'arguments')
   //   an exception is thrown in this fails
   
@@ -116,6 +122,7 @@ QtTesting_getProperty(PyObject* /*self*/, PyObject* args)
 
   PropertyObject = object;
   PropertyResult = property;
+  PropertyValue = QString::null;
 
   if(Instance && QThread::currentThread() != QApplication::instance()->thread())
     {
@@ -128,7 +135,7 @@ QtTesting_getProperty(PyObject* /*self*/, PyObject* args)
     }
   else if(QThread::currentThread() == QApplication::instance()->thread())
     {
-    PropertyResult = pqPythonEventSource::getProperty(PropertyObject, PropertyResult);
+    PropertyValue = pqPythonEventSource::getProperty(PropertyObject, PropertyResult);
     }
   else
     {
@@ -141,9 +148,15 @@ QtTesting_getProperty(PyObject* /*self*/, PyObject* args)
     PyErr_SetString(PyExc_ValueError, "object not found");
     return NULL;
     }
+  
+  if(PropertyResult == QString::null)
+    {
+    PyErr_SetString(PyExc_ValueError, "property not found");
+    return NULL;
+    }
 
   return Py_BuildValue(const_cast<char*>("s"), 
-             PropertyResult.toAscii().data());
+             PropertyValue.toAscii().data());
 }
 
 static PyObject*
@@ -366,7 +379,6 @@ class pqPythonEventSource::pqInternal
 {
 public:
   QString FileName;
-  PyThreadState* MainThreadState;
 };
 
 pqPythonEventSource::pqPythonEventSource(QObject* p)
@@ -381,17 +393,11 @@ pqPythonEventSource::pqPythonEventSource(QObject* p)
 #ifdef SIGINT
     signal(SIGINT, SIG_DFL);
 #endif
-    PyEval_InitThreads();
-    PyEval_ReleaseLock();
     }
-
-  PyEval_AcquireLock();
-  
   // add QtTesting to python's inittab, so it is
   // available to all interpreters
   PyImport_AppendInittab(const_cast<char*>("QtTesting"), initQtTesting);
 
-  PyEval_ReleaseLock();
 }
 
 pqPythonEventSource::~pqPythonEventSource()
@@ -406,7 +412,7 @@ void pqPythonEventSource::setContent(const QString& path)
   this->start();
 }
   
-QString pqPythonEventSource::getProperty(QString& object, const QString& prop)
+QString pqPythonEventSource::getProperty(QString& object, QString& prop)
 {
   // ensure other tasks have been completed
   pqEventDispatcher::processEventsAndWait(1);
@@ -416,20 +422,32 @@ QString pqPythonEventSource::getProperty(QString& object, const QString& prop)
   if(!qobject)
     {
     object = QString::null;
+    return QString();
+    }
+  int idx = qobject->metaObject()->indexOfProperty(prop.toAscii().data());
+  if(idx == -1)
+    {
+    prop = QString::null;
+    return QString();
     }
   else
     {
-    ret = qobject->property(prop.toAscii().data()).toString();
+    QMetaProperty metaProp =  qobject->metaObject()->property(idx);
+    ret = metaProp.read(qobject);
+
+    if(metaProp.type() == QVariant::List || metaProp.type() ==
+      QVariant::StringList)
+      {
+      return ret.toStringList().join(";");
+      }
+    return ret.toString();
     }
-
-  return ret.toString();
-
 }
 
 
 void pqPythonEventSource::threadGetProperty()
 {
-  PropertyResult = this->getProperty(PropertyObject, PropertyResult);
+  PropertyValue = this->getProperty(PropertyObject, PropertyResult);
   this->guiAcknowledge();
 }
 
@@ -445,13 +463,25 @@ void pqPythonEventSource::setProperty(QString& object, QString& prop,
   if(!qobject)
     {
     object = QString::null;
+    return;
+    }
+  
+  int idx = qobject->metaObject()->indexOfProperty(prop.toAscii().data());
+  if(idx == -1)
+    {
+    prop = QString::null;
+    return;
     }
   else
     {
-    if(!qobject->setProperty(prop.toAscii().data(), value))
+    QVariant val = value;
+    QMetaProperty metaProp =  qobject->metaObject()->property(idx);
+    if(metaProp.type() == QVariant::List || metaProp.type() ==
+            QVariant::StringList)
       {
-      prop = QString::null;
+      val = value.split(";");
       }
+    qobject->setProperty(prop.toAscii().data(), val);
     }
 }
 
@@ -491,6 +521,13 @@ void pqPythonEventSource::threadGetChildren()
   this->guiAcknowledge();
 }
 
+void pqPythonEventSource::start()
+{
+  PyEval_InitThreads();
+  PyEval_ReleaseLock();
+  pqThreadedEventSource::start();
+}
+
 void pqPythonEventSource::run()
 {
   QFile file(this->Internal->FileName);
@@ -500,22 +537,17 @@ void pqPythonEventSource::run()
     return;
     } 
 
-  PyEval_AcquireLock();
-
-  PyThreadState* curState = PyThreadState_Get();
-  PyThreadState* threadState = Py_NewInterpreter();
-  
   Instance = this;
-  PyThreadState_Swap(threadState);
+
+  PyGILState_STATE gstate = PyGILState_Ensure();
 
   // finally run the script
   QByteArray wholeFile = file.readAll();
   int result = PyRun_SimpleString(wholeFile.data()) == 0 ? 0 : 1;
 
-  Py_EndInterpreter(threadState);
-  PyThreadState_Swap(curState);
+  PyGILState_Release(gstate);
   PyEval_ReleaseLock();
-  
+
   this->done(result);
 }
 

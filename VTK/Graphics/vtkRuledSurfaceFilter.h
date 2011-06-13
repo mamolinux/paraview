@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkRuledSurfaceFilter.h,v $
+  Module:    vtkRuledSurfaceFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -63,7 +63,7 @@ class vtkPolyData;
 class VTK_GRAPHICS_EXPORT vtkRuledSurfaceFilter : public vtkPolyDataAlgorithm
 {
 public:
-  vtkTypeRevisionMacro(vtkRuledSurfaceFilter,vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkRuledSurfaceFilter,vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -131,6 +131,15 @@ public:
   vtkGetMacro(PassLines,int);
   vtkBooleanMacro(PassLines,int);
 
+  // Description:
+  // Indicate whether the starting points of the loops need to be determined.
+  // If set to 0, then its assumes that the 0th point of each loop should be 
+  // always connected
+  // By defualt the loops are not oriented.
+  vtkSetMacro(OrientLoops,int);
+  vtkGetMacro(OrientLoops,int);
+  vtkBooleanMacro(OrientLoops,int);
+
 protected:
   vtkRuledSurfaceFilter();
   ~vtkRuledSurfaceFilter();
@@ -145,6 +154,7 @@ protected:
   int   RuledMode;
   int   Resolution[2];
   int   PassLines;
+  int   OrientLoops;
   
 private:
   vtkIdList *Ids;

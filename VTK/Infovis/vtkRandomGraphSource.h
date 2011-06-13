@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkRandomGraphSource.h,v $
+  Module:    vtkRandomGraphSource.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkRandomGraphSource - a graph with random edges
 //
 // .SECTION Description
@@ -37,7 +38,7 @@ class VTK_INFOVIS_EXPORT vtkRandomGraphSource : public vtkGraphAlgorithm
 {
 public:
   static vtkRandomGraphSource* New();
-  vtkTypeRevisionMacro(vtkRandomGraphSource,vtkGraphAlgorithm);
+  vtkTypeMacro(vtkRandomGraphSource,vtkGraphAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -63,6 +64,11 @@ public:
   vtkSetMacro(IncludeEdgeWeights, bool);
   vtkGetMacro(IncludeEdgeWeights, bool);
   vtkBooleanMacro(IncludeEdgeWeights, bool);
+
+  // Description:
+  // The name of the edge weight array. Default "edge weight".
+  vtkSetStringMacro(EdgeWeightArrayName);
+  vtkGetStringMacro(EdgeWeightArrayName);
 
   // Description:
   // When set, creates a directed graph, as opposed to an undirected graph.
@@ -92,6 +98,36 @@ public:
   vtkGetMacro(AllowSelfLoops, bool);
   vtkBooleanMacro(AllowSelfLoops, bool);
 
+  // Description:
+  // When set, multiple edges from a source to a target vertex are
+  // allowed. The default is to forbid such loops.
+  vtkSetMacro(AllowParallelEdges, bool);
+  vtkGetMacro(AllowParallelEdges, bool);
+  vtkBooleanMacro(AllowParallelEdges, bool);
+
+  // Description:
+  // Add pedigree ids to vertex and edge data.
+  vtkSetMacro(GeneratePedigreeIds, bool);
+  vtkGetMacro(GeneratePedigreeIds, bool);
+  vtkBooleanMacro(GeneratePedigreeIds, bool);
+
+  // Description:
+  // The name of the vertex pedigree id array. Default "vertex id".
+  vtkSetStringMacro(VertexPedigreeIdArrayName);
+  vtkGetStringMacro(VertexPedigreeIdArrayName);
+
+  // Description:
+  // The name of the edge pedigree id array. Default "edge id".
+  vtkSetStringMacro(EdgePedigreeIdArrayName);
+  vtkGetStringMacro(EdgePedigreeIdArrayName);
+
+  // Description:
+  // Control the seed used for pseudo-random-number generation.
+  // This ensures that vtkRandomGraphSource can produce repeatable
+  // results.
+  vtkSetMacro(Seed, int);
+  vtkGetMacro(Seed, int);
+
 protected:
   vtkRandomGraphSource();
   ~vtkRandomGraphSource();
@@ -103,11 +139,23 @@ protected:
   bool StartWithTree;
   bool IncludeEdgeWeights;
   bool AllowSelfLoops;
+  bool AllowParallelEdges;
+  bool GeneratePedigreeIds;
+  int Seed;
+  char* EdgeWeightArrayName;
+  char* VertexPedigreeIdArrayName;
+  char* EdgePedigreeIdArrayName;
 
-  int RequestData(
+  virtual int RequestData(
     vtkInformation*, 
     vtkInformationVector**, 
     vtkInformationVector*);
+
+  // Description:
+  // Creates directed or undirected output based on Directed flag.
+  virtual int RequestDataObject(vtkInformation*, 
+                                vtkInformationVector** inputVector, 
+                                vtkInformationVector* outputVector);
 
 private:
   vtkRandomGraphSource(const vtkRandomGraphSource&); // Not implemented

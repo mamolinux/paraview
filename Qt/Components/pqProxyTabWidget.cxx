@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqProxyTabWidget.cxx,v $
+   Module:    pqProxyTabWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -36,23 +36,17 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // Qt includes
 #include <QScrollArea>
 
-// VTK includes
 
-// ParaView Server Manager includes
-
-// ParaView widget includes
-
-// ParaView core includes
+#include "pqActiveObjects.h"
+#include "pqApplicationCore.h"
 #include "pqDataRepresentation.h"
+#include "pqDisplayProxyEditorWidget.h"
+#include "pqObjectBuilder.h"
+#include "pqObjectInspectorWidget.h"
 #include "pqOutputPort.h"
 #include "pqPipelineSource.h"
-#include "pqView.h"
-
-// ParaView components includes
-#include "pqObjectInspectorWidget.h"
 #include "pqProxyInformationWidget.h"
-#include "pqDisplayProxyEditorWidget.h"
-
+#include "pqView.h"
 
 //-----------------------------------------------------------------------------
 pqProxyTabWidget::pqProxyTabWidget(QWidget* p)
@@ -75,22 +69,52 @@ pqProxyTabWidget::pqProxyTabWidget(QWidget* p)
   scr->setWidget(this->Information);
   this->addTab(scr, tr("Information"));
 
-  // TODO: allow information page to work without help
-  // This has to be QueuedConnection since the filter won't get updated until the
-  // view has rendered, as a result the data information won't be correct until
-  // after render.
-  QObject::connect(this->Inspector, SIGNAL(postaccept()),
-                   this->Information, SLOT(updateInformation()),
-                   Qt::QueuedConnection);
-
   // TODO: allow display page to work without help
   QObject::connect(this->Inspector, SIGNAL(postaccept()),
                    this->Display, SLOT(reloadGUI()));
+
+  this->DelayedSetViewTimer.setSingleShot(true);
+  this->DelayedSetViewTimer.setInterval(1);
+  QObject::connect(&this->DelayedSetViewTimer, SIGNAL(timeout()),
+    this, SLOT(setViewInternal()));
+
+  this->setupDefaultConnections();
 }
 
 //-----------------------------------------------------------------------------
 pqProxyTabWidget::~pqProxyTabWidget()
 {
+}
+
+//-----------------------------------------------------------------------------
+void pqProxyTabWidget::setupDefaultConnections()
+{
+  QObject::connect(
+    &pqActiveObjects::instance(), SIGNAL(viewChanged(pqView*)),
+    this, SLOT(setView(pqView*)));
+  QObject::connect(
+    &pqActiveObjects::instance(), SIGNAL(portChanged(pqOutputPort*)),
+    this, SLOT(setOutputPort(pqOutputPort*)));
+  QObject::connect(
+    &pqActiveObjects::instance(),
+    SIGNAL(representationChanged(pqRepresentation*)),
+    this->Display,
+    SLOT(setRepresentation(pqRepresentation*)));
+
+  // Make sure the property tab is showing since the accept/reset
+  // buttons are on that panel.
+  QObject::connect(
+    pqApplicationCore::instance()->getObjectBuilder(),
+    SIGNAL(sourceCreated(pqPipelineSource*)),
+    this, SLOT(showPropertiesTab()));
+}
+
+//-----------------------------------------------------------------------------
+void pqProxyTabWidget::removeDefaultConnections()
+{
+  QObject::disconnect(&pqActiveObjects::instance(), 0, this, 0);
+  QObject::connect(
+    &pqActiveObjects::instance(), 0, this->Display, 0);
 }
 
 //-----------------------------------------------------------------------------
@@ -102,15 +126,16 @@ void pqProxyTabWidget::setProxy(pqPipelineSource* proxy)
 //-----------------------------------------------------------------------------
 void pqProxyTabWidget::setView(pqView* view) 
 {
-  this->View = view;
-  this->Inspector->setView(view);
-  this->Display->setView(view);
+  this->RequestedView = view;
+  this->DelayedSetViewTimer.start();
 }
 
 //-----------------------------------------------------------------------------
-void pqProxyTabWidget::setRepresentation(pqDataRepresentation* repr)
+void pqProxyTabWidget::setViewInternal()
 {
-  this->Display->setRepresentation(repr);
+  this->View = this->RequestedView;
+  this->Inspector->setView(this->View);
+  this->Display->setView(this->View);
 }
 
 //-----------------------------------------------------------------------------
@@ -120,20 +145,28 @@ void pqProxyTabWidget::setOutputPort(pqOutputPort* port)
     {
     return;
     }
+  if (this->OutputPort)
+    {
+    QObject::disconnect(this->OutputPort, 0, this, 0);
+    }
 
   this->OutputPort = port;
   this->Information->setOutputPort(port);
   this->Display->setOutputPort(port);
   if (!port)
     {
-    this->setRepresentation(0);
     this->setProxy(0);
     }
   else
     {
     this->setProxy(port->getSource());
-    this->setRepresentation(port->getRepresentation(this->View));
     }
+}
+
+//-----------------------------------------------------------------------------
+void pqProxyTabWidget::setRepresentation(pqDataRepresentation* repr)
+{
+  this->Display->setRepresentation(repr);
 }
 
 //-----------------------------------------------------------------------------
@@ -147,6 +180,18 @@ pqPipelineSource* pqProxyTabWidget::getProxy()
 pqObjectInspectorWidget* pqProxyTabWidget::getObjectInspector()
 {
   return this->Inspector;
+}
+
+//-----------------------------------------------------------------------------
+void pqProxyTabWidget::setShowOnAccept(bool val)
+{
+  this->Inspector->setShowOnAccept(val);
+}
+
+//-----------------------------------------------------------------------------
+bool pqProxyTabWidget::showOnAccept() const
+{
+  return this->Inspector->showOnAccept();
 }
 
 

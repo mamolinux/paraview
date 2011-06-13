@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVDesktopDeliveryClient.cxx,v $
+  Module:    vtkPVDesktopDeliveryClient.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,12 +22,24 @@
 #include "vtkLight.h"
 #include "vtkLightCollection.h"
 #include "vtkMultiProcessController.h"
+#include "vtkMultiProcessStream.h"
 #include "vtkObjectFactory.h"
 #include "vtkRendererCollection.h"
 #include "vtkRenderWindow.h"
+
+#include "vtkImageCompressor.h"
 #include "vtkSquirtCompressor.h"
+#include "vtkZlibImageCompressor.h"
+
 #include "vtkTimerLog.h"
 #include "vtkUnsignedCharArray.h"
+
+#if defined vtkPVDesktopDeliveryTIME
+  #include <vtksys/ios/iostream>
+  #include <vtksys/ios/sstream>
+  #include <sys/time.h>
+  using namespace std;
+#endif
 
 //-----------------------------------------------------------------------------
 
@@ -43,15 +55,18 @@ static void vtkPVDesktopDeliveryClientReceiveImageCallback(vtkObject *,
 
 //-----------------------------------------------------------------------------
 
-vtkCxxRevisionMacro(vtkPVDesktopDeliveryClient, "$Revision: 1.7 $");
 vtkStandardNewMacro(vtkPVDesktopDeliveryClient);
 
 //----------------------------------------------------------------------------
 vtkPVDesktopDeliveryClient::vtkPVDesktopDeliveryClient()
 {
-  this->Squirt = 0;
-  this->SquirtCompressionLevel = 5;
-  this->SquirtBuffer = vtkUnsignedCharArray::New();
+  #if defined vtkPVDesktopDeliveryTIME
+  // Mark creation time to reduce digits when reporting time stamps.
+  timeval wtime;
+  gettimeofday(&wtime,0);
+  this->CreationTime=wtime.tv_sec+wtime.tv_usec/1.0E6;
+  #endif
+
   this->UseCompositing = 0;
   this->RemoteDisplay = 1;
   this->ReceivedImageFromServer = 1;
@@ -63,16 +78,23 @@ vtkPVDesktopDeliveryClient::vtkPVDesktopDeliveryClient()
   this->RemoteImageProcessingTime = 0.0;
   this->TransferTime = 0.0;
 
+  this->GUISizeCompact[0] = this->GUISizeCompact[1] = 0;
+  this->ViewSizeCompact[0] = this->ViewSizeCompact[1] = 0;
+  this->ViewPositionCompact[0] = this->ViewPositionCompact[1] = 0;
+
   vtkCallbackCommand *cbc = vtkCallbackCommand::New();
   cbc->SetClientData(this);
   cbc->SetCallback(vtkPVDesktopDeliveryClientReceiveImageCallback);
   this->ReceiveImageCallback = cbc;
+
+  // I am the root, the other process is the satellite.
+  this->RootProcessId = 0;
+  this->ServerProcessId = 1;
 }
 
 //----------------------------------------------------------------------------
 vtkPVDesktopDeliveryClient::~vtkPVDesktopDeliveryClient()
 {
-  this->SquirtBuffer->Delete();
   this->ReceiveImageCallback->Delete();
 }
 
@@ -84,27 +106,6 @@ void vtkPVDesktopDeliveryClient::SetUseCompositing(int v)
   if (this->RemoteDisplay)
     {
     this->SetParallelRendering(v);
-    }
-}
-
-//----------------------------------------------------------------------------
-void vtkPVDesktopDeliveryClient::SetController(
-                                          vtkMultiProcessController *controller)
-{
-  vtkDebugMacro("SetController");
-
-  if (controller && (controller->GetNumberOfProcesses() != 2))
-    {
-    vtkErrorMacro("vtkDesktopDelivery needs controller with 2 processes");
-    return;
-    }
-
-  this->Superclass::SetController(controller);
-
-  if (this->Controller)
-    {
-    this->RootProcessId = this->Controller->GetLocalProcessId();
-    this->ServerProcessId = 1 - this->RootProcessId;
     }
 }
 
@@ -138,6 +139,8 @@ float vtkPVDesktopDeliveryClient::GetZBufferValue(int x, int y)
   return z;
 }
 
+
+
 //-----------------------------------------------------------------------------
 void vtkPVDesktopDeliveryClient::ComputeVisiblePropBounds(vtkRenderer *ren,
                                                           double bounds[6])
@@ -152,43 +155,62 @@ void vtkPVDesktopDeliveryClient::ComputeVisiblePropBounds(vtkRenderer *ren,
 }
 
 //----------------------------------------------------------------------------
-void vtkPVDesktopDeliveryClient::SendWindowInformation()
+void vtkPVDesktopDeliveryClient::CollectWindowInformation(vtkMultiProcessStream& stream)
 {
+  this->Superclass::CollectWindowInformation(stream);
+
   vtkPVDesktopDeliveryServer::WindowGeometry winGeoInfo;
-  if ((this->GUISize[0] == 0) || (this->GUISize[1] == 0))
+
+  // If GUISizeCompact has been set to a non-zero value
+  // then we are using multi display i.e. tiledisplay, so we'll use the
+  // compact values to eliminate gaps on the server tile display.
+  if (this->GUISizeCompact[0] != 0 && this->GUISizeCompact[1] != 0)
     {
-    winGeoInfo.GUISize[0] = this->RenderWindow->GetActualSize()[0];
-    winGeoInfo.GUISize[1] = this->RenderWindow->GetActualSize()[1];
+    winGeoInfo.GUISize[0] = this->GUISizeCompact[0];
+    winGeoInfo.GUISize[1] = this->GUISizeCompact[1];
+    winGeoInfo.ViewSize[0] = this->ViewSizeCompact[0];
+    winGeoInfo.ViewSize[1] = this->ViewSizeCompact[1];
+    winGeoInfo.Position[0] = this->ViewPositionCompact[0];
+    winGeoInfo.Position[1] = this->ViewPositionCompact[1];
+
+    // Flip Y possition to lower left to make things easier for server.
+    winGeoInfo.Position[1] =
+      winGeoInfo.GUISize[1] - winGeoInfo.Position[1] - winGeoInfo.ViewSize[1];
     }
-  else
+  else  // Use regular values
     {
     winGeoInfo.GUISize[0] = this->GUISize[0];
     winGeoInfo.GUISize[1] = this->GUISize[1];
+    if ((this->GUISize[0] == 0) || (this->GUISize[1] == 0))
+      {
+      winGeoInfo.GUISize[0] = this->RenderWindow->GetActualSize()[0];
+      winGeoInfo.GUISize[1] = this->RenderWindow->GetActualSize()[1];
+      }
+    // This ensures that the server side uses this->FullImageSize as the
+    // ClientWindowSize (look at
+    // vtkPVDesktopDeliveryServer::ProcessWindowInformation()).
+    winGeoInfo.ViewSize[0] = 0;
+    winGeoInfo.ViewSize[1] = 0;
+
+    // Flip Y possition to lower left to make things easier for server.
+    winGeoInfo.Position[0] = this->WindowPosition[0];
+    winGeoInfo.Position[1]
+      = (  winGeoInfo.GUISize[1]
+        - this->WindowPosition[1] - this->RenderWindow->GetActualSize()[1] );
     }
-  // Flip Y possition to lower left to make things easier for server.
-  winGeoInfo.Position[0] = this->WindowPosition[0];
-  winGeoInfo.Position[1]
-    = (  winGeoInfo.GUISize[1]
-       - this->WindowPosition[1] - this->RenderWindow->GetActualSize()[1] );
+
   winGeoInfo.Id = this->Id;
   winGeoInfo.AnnotationLayer = this->AnnotationLayer;
-  this->Controller->Send(reinterpret_cast<int *>(&winGeoInfo),
-                         vtkPVDesktopDeliveryServer::WINDOW_GEOMETRY_SIZE,
-                         this->ServerProcessId,
-                         vtkPVDesktopDeliveryServer::WINDOW_GEOMETRY_TAG);
-
-  vtkPVDesktopDeliveryServer::SquirtOptions squirtOptions;
-  squirtOptions.Enabled = this->Squirt;
-  squirtOptions.CompressLevel = this->SquirtCompressionLevel;
-  this->Controller->Send(reinterpret_cast<int *>(&squirtOptions),
-                         vtkPVDesktopDeliveryServer::SQUIRT_OPTIONS_SIZE,
-                         this->ServerProcessId,
-                         vtkPVDesktopDeliveryServer::SQUIRT_OPTIONS_TAG);
+  winGeoInfo.Save(stream);
 }
 
+
 //-----------------------------------------------------------------------------
-void vtkPVDesktopDeliveryClient::SendRendererInformation(vtkRenderer *renderer)
+void vtkPVDesktopDeliveryClient::CollectRendererInformation(vtkRenderer *renderer,
+  vtkMultiProcessStream& stream)
 {
+  this->Superclass::CollectRendererInformation(renderer, stream);
+
   // The server needs to shift around the viewport and then resize it.  To do
   // this, it needs the original viewport.  Undo the "helpful" resizing of the
   // superclass.
@@ -198,9 +220,7 @@ void vtkPVDesktopDeliveryClient::SendRendererInformation(vtkRenderer *renderer)
   viewport[1] *= this->ImageReductionFactor;
   viewport[2] *= this->ImageReductionFactor;
   viewport[3] *= this->ImageReductionFactor;
-
-  this->Controller->Send(viewport, 4, this->ServerProcessId,
-                         vtkPVDesktopDeliveryServer::RENDERER_VIEWPORT_TAG);
+  stream << viewport[0] << viewport[1] << viewport[2] << viewport[3];
 }
 
 //----------------------------------------------------------------------------
@@ -250,6 +270,8 @@ void vtkPVDesktopDeliveryClient::PreRenderProcessing()
 //----------------------------------------------------------------------------
 void vtkPVDesktopDeliveryClient::PostRenderProcessing()
 {
+  vtkTimerLog::MarkStartEvent("Receiving");
+
   this->ReceiveImageFromServer();
 
   this->Timer->StopTimer();
@@ -270,11 +292,20 @@ void vtkPVDesktopDeliveryClient::PostRenderProcessing()
     this->RenderWindow->SwapBuffersOn();
     }
   this->RenderWindow->Frame();
+
+  vtkTimerLog::MarkEndEvent("Receiving");
 }
 
 //-----------------------------------------------------------------------------
 void vtkPVDesktopDeliveryClient::ReceiveImageFromServer()
 {
+  #if defined vtkPVDesktopDeliveryTIME
+  // Generate a report that can be used for benchmarking
+  // compressor.
+  vtkstd::ostringstream os;
+  const int colw=25;
+  #endif
+
   if (this->ReceivedImageFromServer) return;
 
   this->ReceivedImageFromServer = 1;
@@ -310,15 +341,45 @@ void vtkPVDesktopDeliveryClient::ReceiveImageFromServer()
     this->ReducedImage->SetNumberOfTuples(  this->ReducedImageSize[0]
                                           * this->ReducedImageSize[1]);
 
-    if (ip.SquirtCompressed)
+    if (this->CompressionEnabled)
       {
-      this->SquirtBuffer->SetNumberOfComponents(ip.NumberOfComponents);
-      this->SquirtBuffer->SetNumberOfTuples(  ip.BufferSize
-                                            / ip.NumberOfComponents);
-      this->Controller->Receive(this->SquirtBuffer->GetPointer(0),
-                                ip.BufferSize, this->ServerProcessId,
-                                vtkPVDesktopDeliveryServer::IMAGE_TAG);
-      this->SquirtDecompress(this->SquirtBuffer, this->ReducedImage);
+      // Allocate buffer.
+      this->CompressorBuffer->SetNumberOfComponents(1);
+      this->CompressorBuffer->SetNumberOfTuples(ip.BufferSize);
+
+      // Pull compressed image.
+      this->Controller->Receive(
+          this->CompressorBuffer->GetPointer(0),
+          ip.BufferSize,
+          this->ServerProcessId,
+          vtkPVDesktopDeliveryServer::IMAGE_TAG);
+
+      // Decompress the image.
+      this->Compressor->SetLossLessMode(this->LossLessCompression);
+      this->Compressor->SetInput(this->CompressorBuffer);
+      this->Compressor->SetOutput(this->ReducedImage);
+      this->Compressor->Decompress();
+      this->Compressor->SetInput(0);
+      this->Compressor->SetOutput(0);
+
+      #if defined vtkPVDesktopDeliveryTIME
+      // Add compression ratio to the report.
+      size_t compImSize=this->CompressorBuffer->GetNumberOfTuples();
+      size_t redImSize
+      =this->ReducedImage->GetNumberOfTuples()*this->ReducedImage->GetNumberOfComponents();
+      size_t fullImSize
+      =this->FullImage->GetNumberOfTuples()*this->FullImage->GetNumberOfComponents();
+      double cRat=(double)redImSize/(double)compImSize;
+      double effCRat=(double)fullImSize/(double)compImSize;
+      char comprId=this->Compressor->GetClassName()[3];
+      os << setw(3) << comprId
+         << setw(3) << this->LossLessCompression
+         << setw(colw) << fullImSize
+         << setw(colw) << redImSize
+         << setw(colw) << compImSize
+         << setw(colw) << cRat
+         << setw(colw) << effCRat;
+      #endif
       }
     else
       {
@@ -341,6 +402,15 @@ void vtkPVDesktopDeliveryClient::ReceiveImageFromServer()
     this->RenderWindowImageUpToDate = 1;
     }
 
+  #if defined vtkPVDesktopDeliveryTIME
+  // Add a time stamp to the report and send the report to terminal.
+  timeval wtime;
+  gettimeofday(&wtime,0);
+  double timestamp=wtime.tv_sec+wtime.tv_usec/1.0E6-this->CreationTime;
+  os << setw(colw) << scientific << setprecision(15) << timestamp;
+  cerr << os.str() << endl;
+  #endif
+
   vtkPVDesktopDeliveryServer::TimingMetrics tm;
   this->Controller->Receive(reinterpret_cast<double *>(&tm),
                             vtkPVDesktopDeliveryServer::TIMING_METRICS_SIZE,
@@ -357,28 +427,7 @@ void vtkPVDesktopDeliveryClient::ReceiveImageFromServer()
 void vtkPVDesktopDeliveryClient::SetImageReductionFactorForUpdateRate(double desiredUpdateRate)
 {
   this->Superclass::SetImageReductionFactorForUpdateRate(desiredUpdateRate);
-  if (this->Squirt)
-    {
-    if (this->ImageReductionFactor == 1)
-      {
-      this->SetSquirtCompressionLevel(0);
-      }
-    else
-      {
-      this->SetSquirtCompressionLevel(5);
-      }
-    }
-}
-
-//----------------------------------------------------------------------------
-void vtkPVDesktopDeliveryClient::SquirtDecompress(vtkUnsignedCharArray *in,
-                                                vtkUnsignedCharArray *out)
-{
-  vtkSquirtCompressor *compressor = vtkSquirtCompressor::New();
-  compressor->SetInput(in);
-  compressor->SetOutput(out);
-  compressor->Decompress();
-  compressor->Delete();
+  vtkErrorMacro("This method is defunct and should not be called.");
 }
 
 //----------------------------------------------------------------------------
@@ -390,13 +439,9 @@ void vtkPVDesktopDeliveryClient::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "RemoteDisplay: "
      << (this->RemoteDisplay ? "On" : "Off") << endl;
-  os << indent << "Squirt: "
-     << (this->Squirt? "On" : "Off") << endl;
-
   os << indent << "RemoteImageProcessingTime: "
      << this->RemoteImageProcessingTime << endl;
   os << indent << "TransferTime: " << this->TransferTime << endl;
-  os << indent << "SquirtCompressionLevel: " << this->SquirtCompressionLevel << endl;
   os << indent << "Id: " << this->Id << endl;
   os << indent << "AnnotationLayer: " << this->AnnotationLayer << endl;
   os << indent << "WindowPosition: "

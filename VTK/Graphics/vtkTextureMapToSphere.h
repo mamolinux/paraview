@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTextureMapToSphere.h,v $
+  Module:    vtkTextureMapToSphere.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -35,7 +35,7 @@
 // shift the origin of the texture coordinates (if necessary).
 
 // .SECTION See Also
-// vtkTextureMapToPlane vtkTextureMapToCylinder vtkTextureMapToBox
+// vtkTextureMapToPlane vtkTextureMapToCylinder 
 // vtkTransformTexture vtkThresholdTextureCoords
 
 #ifndef __vtkTextureMapToSphere_h
@@ -46,7 +46,7 @@
 class VTK_GRAPHICS_EXPORT vtkTextureMapToSphere : public vtkDataSetAlgorithm 
 {
 public:
-  vtkTypeRevisionMacro(vtkTextureMapToSphere,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkTextureMapToSphere,vtkDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

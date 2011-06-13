@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBiQuadraticQuad.cxx,v $
+  Module:    vtkBiQuadraticQuad.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 #include "vtkQuadraticEdge.h"
 #include "vtkPoints.h"
 
-vtkCxxRevisionMacro(vtkBiQuadraticQuad, "$Revision: 1.8 $");
 vtkStandardNewMacro(vtkBiQuadraticQuad);
 
 //----------------------------------------------------------------------------
@@ -137,7 +136,16 @@ int vtkBiQuadraticQuad::EvaluatePosition (double *x,
       pcoords[1] = 0.5 + (pcoords[1] / 2.0);
       }
     pcoords[2] = 0.0;
-    this->EvaluateLocation (subId, pcoords, closestPoint, weights);
+    if(closestPoint!=0)
+      {
+      // Compute both closestPoint and weights
+      this->EvaluateLocation(subId,pcoords,closestPoint,weights);
+      }
+    else
+      {
+      // Compute weigths only
+      this->InterpolationFunctions(pcoords,weights);
+      }
     }
 
   return returnStatus;
@@ -174,7 +182,7 @@ int vtkBiQuadraticQuad::CellBoundary (int subId, double pcoords[3], vtkIdList * 
 void
 vtkBiQuadraticQuad::Contour (double value,
            vtkDataArray *cellScalars,
-           vtkPointLocator * locator,
+           vtkIncrementalPointLocator * locator,
            vtkCellArray * verts,
            vtkCellArray * lines,
            vtkCellArray * polys,
@@ -187,7 +195,7 @@ vtkBiQuadraticQuad::Contour (double value,
     for (int j=0; j<4; j++)
       {
       this->Quad->Points->SetPoint(j,this->Points->GetPoint(LinearQuads[i][j]));
-      this->Quad->PointIds->SetId(j,LinearQuads[i][j]);
+      this->Quad->PointIds->SetId(j,this->PointIds->GetId(LinearQuads[i][j]));
       this->Scalars->SetValue(j,cellScalars->GetTuple1(LinearQuads[i][j]));
       }
 
@@ -201,7 +209,7 @@ vtkBiQuadraticQuad::Contour (double value,
 // except that it cuts the quad to produce other quads and triangles.
 void
 vtkBiQuadraticQuad::Clip (double value, vtkDataArray * cellScalars,
-        vtkPointLocator * locator, vtkCellArray * polys,
+        vtkIncrementalPointLocator * locator, vtkCellArray * polys,
         vtkPointData * inPd, vtkPointData * outPd,
         vtkCellData * inCd, vtkIdType cellId, vtkCellData * outCd, int insideOut)
 {
@@ -211,7 +219,7 @@ vtkBiQuadraticQuad::Clip (double value, vtkDataArray * cellScalars,
     for ( int j=0; j<4; j++) //for each of the four vertices of the linear quad
       {
       this->Quad->Points->SetPoint(j,this->Points->GetPoint(LinearQuads[i][j]));
-      this->Quad->PointIds->SetId(j,LinearQuads[i][j]);
+      this->Quad->PointIds->SetId(j,this->PointIds->GetId(LinearQuads[i][j]));
       this->Scalars->SetValue(j,cellScalars->GetTuple1(LinearQuads[i][j]));
       }
 

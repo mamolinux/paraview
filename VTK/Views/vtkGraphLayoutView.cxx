@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGraphLayoutView.cxx,v $
+  Module:    vtkGraphLayoutView.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,891 +12,506 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkGraphLayoutView.h"
 
-#include "vtkActor.h"
-#include "vtkActor2D.h"
 #include "vtkAlgorithmOutput.h"
 #include "vtkCamera.h"
-#include "vtkCellData.h"
-#include "vtkCircularLayoutStrategy.h"
 #include "vtkCommand.h"
-#include "vtkDataRepresentation.h"
-#include "vtkDynamic2DLabelMapper.h"
-#include "vtkExtractSelectedGraph.h"
+#include "vtkDirectedGraph.h"
 #include "vtkFast2DLayoutStrategy.h"
-#include "vtkForceDirectedLayoutStrategy.h"
-#include "vtkGraphLayout.h"
-#include "vtkGraphToPolyData.h"
-#include "vtkIdTypeArray.h"
-#include "vtkInformation.h"
-#include "vtkInteractorStyleRubberBand2D.h"
-#include "vtkKdTreeSelector.h"
-#include "vtkLookupTable.h"
+#include "vtkInteractorStyle.h"
 #include "vtkObjectFactory.h"
-#include "vtkPassThroughLayoutStrategy.h"
-#include "vtkPointData.h"
-#include "vtkPolyDataMapper.h"
-#include "vtkProperty.h"
-#include "vtkRandomLayoutStrategy.h"
+#include "vtkRenderedGraphRepresentation.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
 #include "vtkRenderWindowInteractor.h"
 #include "vtkSelection.h"
-#include "vtkSelectionLink.h"
 #include "vtkSimple2DLayoutStrategy.h"
-#include "vtkClustering2DLayoutStrategy.h"
-#include "vtkCommunity2DLayoutStrategy.h"
 #include "vtkTextProperty.h"
-#include "vtkVertexDegree.h"
-#include "vtkCellCenters.h"
-#include "vtkVertexGlyphFilter.h"
-#include "vtkViewTheme.h"
-#include "vtkVisibleCellSelector.h"
 
-#include <ctype.h> // for tolower()
-
-vtkCxxRevisionMacro(vtkGraphLayoutView, "$Revision: 1.7 $");
 vtkStandardNewMacro(vtkGraphLayoutView);
 //----------------------------------------------------------------------------
 vtkGraphLayoutView::vtkGraphLayoutView()
 {
-  this->Coordinate             = vtkCoordinate::New();
-  this->GraphLayout            = vtkGraphLayout::New();
-  this->RandomStrategy         = vtkRandomLayoutStrategy::New();
-  this->Simple2DStrategy       = vtkSimple2DLayoutStrategy::New();
-  this->Clustering2DStrategy   = vtkClustering2DLayoutStrategy::New();
-  this->Community2DStrategy    = vtkCommunity2DLayoutStrategy::New();
-  this->Fast2DStrategy         = vtkFast2DLayoutStrategy::New();
-  this->ForceDirectedStrategy  = vtkForceDirectedLayoutStrategy::New();
-  this->PassThroughStrategy    = vtkPassThroughLayoutStrategy::New();
-  this->CircularStrategy       = vtkCircularLayoutStrategy::New();
-  this->VertexDegree           = vtkVertexDegree::New();
-  this->CellCenters            = vtkCellCenters::New();
-  this->GraphToPolyData        = vtkGraphToPolyData::New();
-  this->VertexGlyph            = vtkVertexGlyphFilter::New();
-  this->VertexMapper           = vtkPolyDataMapper::New();
-  this->VertexColorLUT         = vtkLookupTable::New();
-  this->VertexActor            = vtkActor::New();
-  this->OutlineMapper          = vtkPolyDataMapper::New();
-  this->OutlineActor           = vtkActor::New();
-  this->EdgeMapper             = vtkPolyDataMapper::New();
-  this->EdgeColorLUT           = vtkLookupTable::New();
-  this->EdgeActor              = vtkActor::New();
-  this->VertexLabelMapper      = vtkDynamic2DLabelMapper::New();
-  this->VertexLabelActor       = vtkActor2D::New();
-  this->EdgeLabelMapper        = vtkDynamic2DLabelMapper::New();
-  this->EdgeLabelActor         = vtkActor2D::New();
-  this->VisibleCellSelector    = vtkVisibleCellSelector::New();
-  this->KdTreeSelector         = vtkKdTreeSelector::New();
-  this->ExtractSelectedGraph   = vtkExtractSelectedGraph::New();
-  this->SelectionToPolyData    = vtkGraphToPolyData::New();
-  this->SelectionVertexGlyph   = vtkVertexGlyphFilter::New();
-  this->SelectionVertexMapper  = vtkPolyDataMapper::New();
-  this->SelectionVertexActor   = vtkActor::New();
-  this->SelectionEdgeMapper    = vtkPolyDataMapper::New();
-  this->SelectionEdgeActor     = vtkActor::New();
-  
-  this->VertexColorArrayNameInternal = 0;
-  this->EdgeColorArrayNameInternal = 0;
-  this->LayoutStrategyInternal = 0;
-  this->SelectionArrayNameInternal = 0;
-  
-  // Replace the interactor style.
-  vtkInteractorStyleRubberBand2D* style = vtkInteractorStyleRubberBand2D::New();
-  this->SetInteractorStyle(style);
-  style->Delete();
-  
-  // Setup view
-  this->Renderer->GetActiveCamera()->ParallelProjectionOn();
-  this->InteractorStyle->AddObserver(vtkCommand::SelectionChangedEvent, this->GetObserver());
-  this->Coordinate->SetCoordinateSystemToDisplay();
-  
-  // Setup representation
-  this->VertexMapper->SetScalarModeToUsePointData();
-  this->VertexMapper->SetLookupTable(this->VertexColorLUT);
-  this->VertexActor->PickableOff();
-  this->VertexActor->GetProperty()->SetPointSize(5);
-  this->OutlineActor->PickableOff();
-  this->OutlineActor->GetProperty()->SetPointSize(7);
-  this->OutlineActor->SetPosition(0, 0, -0.001);
-  this->EdgeMapper->SetScalarModeToUseCellData();
-  this->EdgeMapper->SetLookupTable(this->EdgeColorLUT);
-  this->EdgeActor->SetPosition(0, 0, -0.003);
-  this->VertexLabelMapper->SetLabelModeToLabelFieldData();
-  this->VertexLabelMapper->GetLabelTextProperty()->SetColor(1,1,1);
-  this->VertexLabelMapper->GetLabelTextProperty()->SetJustificationToCentered();
-  this->VertexLabelMapper->GetLabelTextProperty()->SetVerticalJustificationToCentered();
-  this->VertexLabelMapper->GetLabelTextProperty()->SetFontSize(12);
-  this->VertexLabelMapper->GetLabelTextProperty()->SetItalic(0);
-  this->VertexLabelMapper->GetLabelTextProperty()->SetLineOffset(-10);
-  this->VertexLabelMapper->SetPriorityArrayName("VertexDegree");
-  this->VertexLabelActor->PickableOff();
-  this->EdgeLabelMapper->SetLabelModeToLabelFieldData();
-  this->EdgeLabelMapper->GetLabelTextProperty()->SetColor(.7,.7,1);
-  this->EdgeLabelMapper->GetLabelTextProperty()->SetJustificationToCentered();
-  this->EdgeLabelMapper->GetLabelTextProperty()->SetVerticalJustificationToCentered();
-  this->EdgeLabelMapper->GetLabelTextProperty()->SetFontSize(10);
-  this->EdgeLabelMapper->GetLabelTextProperty()->SetItalic(0);
-  this->EdgeLabelMapper->GetLabelTextProperty()->SetLineOffset(-10);
-  this->EdgeLabelActor->PickableOff();
-  this->SelectionVertexActor->GetProperty()->SetPointSize(11);
-  this->SelectionVertexActor->PickableOff();
-  this->SelectionVertexActor->SetPosition(0, 0, -0.002);
-  this->SelectionEdgeActor->PickableOff();
-  this->SelectionEdgeActor->SetPosition(0, 0, -0.002);
-  
-  // Set default parameters
-  this->SetVertexLabelArrayName("label");
-  this->VertexLabelVisibilityOff();
-  this->SetEdgeLabelArrayName("label");
-  this->EdgeLabelVisibilityOff();
-  this->SetVertexColorArrayName("VertexDegree");
-  this->ColorVerticesOff();
-  this->SetEdgeColorArrayName("weight");
-  this->ColorEdgesOff();
-  this->SetLayoutStrategyToSimple2D();
-  
-  // Apply default theme
-  vtkViewTheme* theme = vtkViewTheme::New();
-  this->ApplyViewTheme(theme);
-  theme->Delete();
-  
-  // Connect pipeline
-  this->GraphLayout->SetLayoutStrategy(this->Simple2DStrategy);
-  this->VertexDegree->SetInputConnection(this->GraphLayout->GetOutputPort());
-  this->CellCenters->SetInputConnection(this->VertexDegree->GetOutputPort());
-  this->GraphToPolyData->SetInputConnection(this->VertexDegree->GetOutputPort());
-  this->VertexGlyph->SetInputConnection(this->GraphToPolyData->GetOutputPort());
-  this->VertexMapper->SetInputConnection(this->VertexGlyph->GetOutputPort());
-  this->VertexActor->SetMapper(this->VertexMapper);
-  this->OutlineMapper->SetInputConnection(this->VertexGlyph->GetOutputPort());
-  this->OutlineActor->SetMapper(this->OutlineMapper);
-  this->EdgeMapper->SetInputConnection(this->GraphToPolyData->GetOutputPort());
-  this->EdgeActor->SetMapper(this->EdgeMapper);
-  this->VertexLabelMapper->SetInputConnection(this->GraphToPolyData->GetOutputPort());
-  this->VertexLabelActor->SetMapper(this->VertexLabelMapper);
-  this->EdgeLabelMapper->SetInputConnection(this->CellCenters->GetOutputPort());
-  this->EdgeLabelActor->SetMapper(this->EdgeLabelMapper);
-
-  this->KdTreeSelector->SetInputConnection(this->GraphLayout->GetOutputPort());
-  this->ExtractSelectedGraph->SetInputConnection(0, this->GraphLayout->GetOutputPort());
-  vtkSelection* empty = vtkSelection::New();
-  empty->GetProperties()->Set(vtkSelection::CONTENT_TYPE(), vtkSelection::INDICES);
-  vtkIdTypeArray* arr = vtkIdTypeArray::New();
-  empty->SetSelectionList(arr);
-  arr->Delete();
-  this->ExtractSelectedGraph->SetInput(1, empty);
-  empty->Delete();
-  
-  this->SelectionToPolyData->SetInputConnection(this->ExtractSelectedGraph->GetOutputPort());
-  this->SelectionVertexGlyph->SetInputConnection(this->SelectionToPolyData->GetOutputPort());
-  this->SelectionVertexMapper->SetInputConnection(this->SelectionVertexGlyph->GetOutputPort());
-  this->SelectionVertexActor->SetMapper(this->SelectionVertexMapper);
-  this->SelectionEdgeMapper->SetInputConnection(this->SelectionToPolyData->GetOutputPort());
-  this->SelectionEdgeActor->SetMapper(this->SelectionEdgeMapper);
+  this->SetInteractionModeTo2D();
+  this->SetSelectionModeToFrustum();
+  this->ReuseSingleRepresentationOn();
+  this->VertexLabelsRequested = false;
+  this->EdgeLabelsRequested = false;
+  this->Interacting = false;
 }
 
 //----------------------------------------------------------------------------
 vtkGraphLayoutView::~vtkGraphLayoutView()
 {
-  this->Coordinate->Delete();
-  this->GraphLayout->Delete();
-  this->RandomStrategy->Delete();
-  this->Fast2DStrategy->Delete();
-  this->Simple2DStrategy->Delete();
-  this->ForceDirectedStrategy->Delete();
-  this->Clustering2DStrategy->Delete();
-  this->Community2DStrategy->Delete();
-  this->PassThroughStrategy->Delete();
-  this->CircularStrategy->Delete();
-  this->VertexDegree->Delete();
-  this->CellCenters->Delete();
-  this->GraphToPolyData->Delete();
-  this->VertexGlyph->Delete();
-  this->VertexMapper->Delete();
-  this->VertexColorLUT->Delete();
-  this->VertexActor->Delete();
-  this->OutlineMapper->Delete();
-  this->OutlineActor->Delete();
-  this->EdgeMapper->Delete();
-  this->EdgeColorLUT->Delete();
-  this->EdgeActor->Delete();
-  this->VertexLabelMapper->Delete();
-  this->VertexLabelActor->Delete();
-  this->EdgeLabelMapper->Delete();
-  this->EdgeLabelActor->Delete();
-  this->KdTreeSelector->Delete();
-  this->VisibleCellSelector->Delete();
-  this->ExtractSelectedGraph->Delete();
-  this->SelectionToPolyData->Delete();
-  this->SelectionVertexGlyph->Delete();
-  this->SelectionVertexMapper->Delete();
-  this->SelectionVertexActor->Delete();
-  this->SelectionEdgeMapper->Delete();
-  this->SelectionEdgeActor->Delete();
-  
-  this->SetVertexColorArrayNameInternal(0);
-  this->SetEdgeColorArrayNameInternal(0);
-  this->SetLayoutStrategyInternal(0);
-  this->SetSelectionArrayNameInternal(0);
+}
+
+//----------------------------------------------------------------------------
+vtkRenderedGraphRepresentation* vtkGraphLayoutView::GetGraphRepresentation()
+{
+  vtkRenderedGraphRepresentation* graphRep = 0;
+  for (int i = 0; i < this->GetNumberOfRepresentations(); ++i)
+    {
+    vtkDataRepresentation* rep = this->GetRepresentation(i);
+    graphRep = vtkRenderedGraphRepresentation::SafeDownCast(rep);
+    if (graphRep)
+      {
+      break;
+      }
+    }
+  if (!graphRep)
+    {
+    vtkSmartPointer<vtkDirectedGraph> g = vtkSmartPointer<vtkDirectedGraph>::New();
+    graphRep = vtkRenderedGraphRepresentation::SafeDownCast(
+      this->AddRepresentationFromInput(g));
+    }
+  return graphRep;
+}
+
+//----------------------------------------------------------------------------
+vtkDataRepresentation* vtkGraphLayoutView::CreateDefaultRepresentation(
+  vtkAlgorithmOutput* port)
+{
+  vtkRenderedGraphRepresentation* rep = vtkRenderedGraphRepresentation::New();
+  rep->SetInputConnection(port);
+  return rep;
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::ProcessEvents(
+  vtkObject* caller, unsigned long eventId, void* callData)
+{
+    if (eventId == vtkCommand::StartInteractionEvent)
+    {
+        if( GetHideVertexLabelsOnInteraction() && this->VertexLabelsRequested )
+        {
+            this->Interacting = true;
+            this->GetGraphRepresentation()->SetVertexLabelVisibility(false);  
+        }
+        if( GetHideEdgeLabelsOnInteraction() && this->EdgeLabelsRequested )
+        {
+            this->Interacting = true;
+            this->GetGraphRepresentation()->SetEdgeLabelVisibility(false);  
+        }
+    }
+    if (eventId == vtkCommand::EndInteractionEvent)
+    {
+        bool forceRender = false ;
+        if( GetHideVertexLabelsOnInteraction() && this->VertexLabelsRequested )
+        {
+            this->Interacting = false;
+            this->GetGraphRepresentation()->SetVertexLabelVisibility(true);  
+            // Force the labels to reappear
+            forceRender = true;
+        }
+        if( GetHideEdgeLabelsOnInteraction() && this->EdgeLabelsRequested )
+        {
+            this->Interacting = false;
+            this->GetGraphRepresentation()->SetEdgeLabelVisibility(true);  
+            // Force the labels to reappear
+            forceRender = true;
+        }
+        if(forceRender)
+            // Force the labels to reappear
+            this->Render();
+    }
+    if (eventId != vtkCommand::ComputeVisiblePropBoundsEvent)
+    {
+        this->Superclass::ProcessEvents(caller, eventId, callData);
+    }
 }
 
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::SetVertexLabelArrayName(const char* name)
 {
-  this->VertexLabelMapper->SetFieldDataName(name);
+  this->GetGraphRepresentation()->SetVertexLabelArrayName(name);
 }
 
 //----------------------------------------------------------------------------
 const char* vtkGraphLayoutView::GetVertexLabelArrayName()
 {
-  return this->VertexLabelMapper->GetFieldDataName();
+  return this->GetGraphRepresentation()->GetVertexLabelArrayName();
 }
 
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::SetEdgeLabelArrayName(const char* name)
 {
-  this->EdgeLabelMapper->SetFieldDataName(name);
+  this->GetGraphRepresentation()->SetEdgeLabelArrayName(name);
 }
 
 //----------------------------------------------------------------------------
 const char* vtkGraphLayoutView::GetEdgeLabelArrayName()
 {
-  return this->EdgeLabelMapper->GetFieldDataName();
+  return this->GetGraphRepresentation()->GetEdgeLabelArrayName();
 }
 
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::SetVertexLabelVisibility(bool vis)
 {
-  this->VertexLabelActor->SetVisibility(vis);
+    this->VertexLabelsRequested = vis ;
+    // Don't update the visibility of the vertex label actor while an interaction
+    // is in progress
+    if(!this->Interacting)
+        this->GetGraphRepresentation()->SetVertexLabelVisibility(vis);
 }
 
 //----------------------------------------------------------------------------
 bool vtkGraphLayoutView::GetVertexLabelVisibility()
 {
-  return this->VertexLabelActor->GetVisibility() ? true : false;
+  return this->GetGraphRepresentation()->GetVertexLabelVisibility();
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::VertexLabelVisibilityOn()
+void vtkGraphLayoutView::SetHideVertexLabelsOnInteraction(bool vis)
 {
-  this->VertexLabelActor->SetVisibility(true);
+    this->GetGraphRepresentation()->SetHideVertexLabelsOnInteraction(vis);  
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::VertexLabelVisibilityOff()
+bool vtkGraphLayoutView::GetHideVertexLabelsOnInteraction()
 {
-  this->VertexLabelActor->SetVisibility(false);
+    return this->GetGraphRepresentation()->GetHideVertexLabelsOnInteraction();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetEdgeVisibility(bool vis)
+{
+  this->GetGraphRepresentation()->SetEdgeVisibility(vis);
+}
+
+//----------------------------------------------------------------------------
+bool vtkGraphLayoutView::GetEdgeVisibility()
+{
+  return this->GetGraphRepresentation()->GetEdgeVisibility();
 }
 
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::SetEdgeLabelVisibility(bool vis)
 {
-  this->EdgeLabelActor->SetVisibility(vis);
+    this->EdgeLabelsRequested = vis ;
+    // Don't update the visibility of the edge label actor while an interaction
+    // is in progress
+    if(!this->Interacting) 
+        this->GetGraphRepresentation()->SetEdgeLabelVisibility(vis);
 }
 
 //----------------------------------------------------------------------------
 bool vtkGraphLayoutView::GetEdgeLabelVisibility()
 {
-  return this->EdgeLabelActor->GetVisibility() ? true : false;
+  return this->GetGraphRepresentation()->GetEdgeLabelVisibility();
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::EdgeLabelVisibilityOn()
+void vtkGraphLayoutView::SetHideEdgeLabelsOnInteraction(bool vis)
 {
-  this->EdgeLabelActor->SetVisibility(true);
+    this->GetGraphRepresentation()->SetHideEdgeLabelsOnInteraction(vis);  
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::EdgeLabelVisibilityOff()
+bool vtkGraphLayoutView::GetHideEdgeLabelsOnInteraction()
 {
-  this->EdgeLabelActor->SetVisibility(false);
+    return this->GetGraphRepresentation()->GetHideEdgeLabelsOnInteraction();
 }
 
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::SetVertexColorArrayName(const char* name)
 {
-  this->SetVertexColorArrayNameInternal(name);
-  this->VertexMapper->SetScalarModeToUsePointFieldData();
-  this->VertexMapper->SelectColorArray(name);
+  this->GetGraphRepresentation()->SetVertexColorArrayName(name);
 }
 
 //----------------------------------------------------------------------------
 const char* vtkGraphLayoutView::GetVertexColorArrayName()
 {
-  return this->GetVertexColorArrayNameInternal();
+  return this->GetGraphRepresentation()->GetVertexColorArrayName();
 }
 
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::SetColorVertices(bool vis)
 {
-  this->VertexMapper->SetScalarVisibility(vis);
+  this->GetGraphRepresentation()->SetColorVerticesByArray(vis);
 }
 
 //----------------------------------------------------------------------------
 bool vtkGraphLayoutView::GetColorVertices()
 {
-  return this->VertexMapper->GetScalarVisibility() ? true : false;
+  return this->GetGraphRepresentation()->GetColorVerticesByArray();
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::ColorVerticesOn()
+void vtkGraphLayoutView::SetVertexScalarBarVisibility(bool vis)
 {
-  this->VertexMapper->SetScalarVisibility(true);
+  this->GetGraphRepresentation()->SetVertexScalarBarVisibility(vis);
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::ColorVerticesOff()
+bool vtkGraphLayoutView::GetVertexScalarBarVisibility()
 {
-  this->VertexMapper->SetScalarVisibility(false);
+  return this->GetGraphRepresentation()->GetVertexScalarBarVisibility();
 }
 
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::SetEdgeColorArrayName(const char* name)
 {
-  this->SetEdgeColorArrayNameInternal(name);
-  this->EdgeMapper->SetScalarModeToUseCellFieldData();
-  this->EdgeMapper->SelectColorArray(name);
+  this->GetGraphRepresentation()->SetEdgeColorArrayName(name);
 }
 
 //----------------------------------------------------------------------------
 const char* vtkGraphLayoutView::GetEdgeColorArrayName()
 {
-  return this->GetEdgeColorArrayNameInternal();
+  return this->GetGraphRepresentation()->GetEdgeColorArrayName();
 }
 
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::SetColorEdges(bool vis)
 {
-  this->EdgeMapper->SetScalarVisibility(vis);
+  this->GetGraphRepresentation()->SetColorEdgesByArray(vis);
 }
 
 //----------------------------------------------------------------------------
 bool vtkGraphLayoutView::GetColorEdges()
 {
-  return this->EdgeMapper->GetScalarVisibility() ? true : false;
+  return this->GetGraphRepresentation()->GetColorEdgesByArray();
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::ColorEdgesOn()
+void vtkGraphLayoutView::SetEdgeScalarBarVisibility(bool vis)
 {
-  this->EdgeMapper->SetScalarVisibility(true);
+  this->GetGraphRepresentation()->SetEdgeScalarBarVisibility(vis);
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::ColorEdgesOff()
+bool vtkGraphLayoutView::GetEdgeScalarBarVisibility()
 {
-  this->EdgeMapper->SetScalarVisibility(false);
+  return this->GetGraphRepresentation()->GetEdgeScalarBarVisibility();
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::SetSelectionArrayName(const char* name)
+void vtkGraphLayoutView::SetEnabledEdgesArrayName(const char* name)
 {
-  this->SetSelectionArrayNameInternal(name);
-  this->KdTreeSelector->SetSelectionFieldName(name);
+  this->GetGraphRepresentation()->SetEnabledEdgesArrayName(name);
 }
 
 //----------------------------------------------------------------------------
-const char* vtkGraphLayoutView::GetSelectionArrayName()
+const char* vtkGraphLayoutView::GetEnabledEdgesArrayName()
 {
-  return this->GetSelectionArrayNameInternal();
+  return this->GetGraphRepresentation()->GetEnabledEdgesArrayName();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetEnableEdgesByArray(bool vis)
+{
+  this->GetGraphRepresentation()->SetEnableEdgesByArray(vis);
+}
+
+//----------------------------------------------------------------------------
+int vtkGraphLayoutView::GetEnableEdgesByArray()
+{
+  return this->GetGraphRepresentation()->GetEnableEdgesByArray();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetEnabledVerticesArrayName(const char* name)
+{
+  this->GetGraphRepresentation()->SetEnabledVerticesArrayName(name);
+}
+
+//----------------------------------------------------------------------------
+const char* vtkGraphLayoutView::GetEnabledVerticesArrayName()
+{
+  return this->GetGraphRepresentation()->GetEnabledVerticesArrayName();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetEnableVerticesByArray(bool vis)
+{
+  this->GetGraphRepresentation()->SetEnableVerticesByArray(vis);
+}
+
+//----------------------------------------------------------------------------
+int vtkGraphLayoutView::GetEnableVerticesByArray()
+{
+  return this->GetGraphRepresentation()->GetEnableVerticesByArray();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetGlyphType(int type)
+{
+  this->GetGraphRepresentation()->SetGlyphType(type);
+}
+
+//----------------------------------------------------------------------------
+int vtkGraphLayoutView::GetGlyphType()
+{
+  return this->GetGraphRepresentation()->GetGlyphType();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetScaledGlyphs(bool arg)
+{
+  this->GetGraphRepresentation()->SetScaling(arg);
+}
+
+//----------------------------------------------------------------------------
+bool vtkGraphLayoutView::GetScaledGlyphs()
+{
+  return this->GetGraphRepresentation()->GetScaling();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetScalingArrayName(const char* name)
+{
+  this->GetGraphRepresentation()->SetScalingArrayName(name);
+}
+
+//----------------------------------------------------------------------------
+const char* vtkGraphLayoutView::GetScalingArrayName()
+{
+  return this->GetGraphRepresentation()->GetScalingArrayName();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetIconArrayName(const char* name)
+{
+  this->GetGraphRepresentation()->SetVertexIconArrayName(name);
+}
+
+//----------------------------------------------------------------------------
+const char* vtkGraphLayoutView::GetIconArrayName()
+{
+  return this->GetGraphRepresentation()->GetVertexIconArrayName();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::AddIconType(char *type, int index)
+{
+  this->GetGraphRepresentation()->AddVertexIconType(type, index);
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::ClearIconTypes()
+{
+  this->GetGraphRepresentation()->ClearVertexIconTypes();
 }
 
 //----------------------------------------------------------------------------
 int vtkGraphLayoutView::IsLayoutComplete()
 {
-  if (this->GraphLayout)
-    {
-    return this->GraphLayout->IsLayoutComplete();
-    }
-    
-  // If I don't have a strategy I guess it's
-  // better to say I'm done than not done :)
-  return 1;
+  return this->GetGraphRepresentation()->IsLayoutComplete();
 }
   
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::UpdateLayout()
 {
-  // See if the graph layout is complete
-  // if it's not then set it as modified
-  // and call a render on the render window
-  if (!this->IsLayoutComplete())
-    {
-    this->GraphLayout->Modified();
-    if (this->GetRenderWindow())
-      {
-      this->Renderer->ResetCamera();
-      this->GetRenderWindow()->Render();
-      }
-    }
+  this->GetGraphRepresentation()->UpdateLayout();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetLayoutStrategy(vtkGraphLayoutStrategy* s)
+{
+  this->GetGraphRepresentation()->SetLayoutStrategy(s);
 }
 
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::SetLayoutStrategy(const char* name)
 {
-  vtkGraphLayoutStrategy* s = this->Simple2DStrategy;
-  if (!name)
-    {
-    return;
-    }
-  
-  // Take out spaces and make lowercase.
-  char str[20];
-  strncpy(str, name, 20);
-  int pos = 0;
-  for (int i = 0; str[i] != '\0' && i < 20; i++, pos++)
-    {
-    if (str[i] == ' ')
-      {
-      pos--;
-      }
-    else
-      {
-      str[pos] = tolower(str[i]);
-      }
-    }
-  str[pos] = '\0';
-  
-  if (!strcmp(str, "random"))
-    {
-    s = this->RandomStrategy;
-    }
-  else if (!strcmp(str, "forcedirected"))
-    {
-    s = this->ForceDirectedStrategy;
-    }
-  else if (!strcmp(str, "simple2d"))
-    {
-    s = this->Simple2DStrategy;
-    }
-  else if (!strcmp(str, "clustering2d"))
-    {
-    s = this->Clustering2DStrategy;
-    }
-  else if (!strcmp(str, "community2d"))
-    {
-    s = this->Community2DStrategy;
-    }
-  else if (!strcmp(str, "fast2d"))
-    {
-    s = this->Fast2DStrategy;
-    }
-  else if (!strcmp(str, "passthrough"))
-    {
-    s = this->PassThroughStrategy;
-    }
-  else if (!strcmp(str, "circular"))
-    {
-    s = this->CircularStrategy;
-    }
-  else
-    {
-    vtkErrorMacro("Unknown strategy " << name << " (" << str << ").");
-    return;
-    }
-  this->GraphLayout->SetLayoutStrategy(s);
-  this->SetLayoutStrategyInternal(name);
+  this->GetGraphRepresentation()->SetLayoutStrategy(name);
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::SetIterationsPerLayout(int iterations)
+vtkGraphLayoutStrategy* vtkGraphLayoutView::GetLayoutStrategy()
 {
-  // Hmmm... this seems a bit silly, probably a better way
-  vtkGraphLayoutStrategy* strategy = this->GraphLayout->GetLayoutStrategy();
-  vtkSimple2DLayoutStrategy *simple = 
-    vtkSimple2DLayoutStrategy::SafeDownCast(strategy);
-  vtkFast2DLayoutStrategy *fast = 
-    vtkFast2DLayoutStrategy::SafeDownCast(strategy);
-  if (simple)
-    {
-    simple->SetIterationsPerLayout(iterations);
-    }
-  else if (fast)
-    {
-    fast->SetIterationsPerLayout(iterations);
-    }
+  return this->GetGraphRepresentation()->GetLayoutStrategy();
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::SetupRenderWindow(vtkRenderWindow* win)
+const char* vtkGraphLayoutView::GetLayoutStrategyName()
 {
-  this->Superclass::SetupRenderWindow(win);
-  win->GetInteractor()->SetInteractorStyle(this->InteractorStyle);
+  return this->GetGraphRepresentation()->GetLayoutStrategyName();
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::AddInputConnection(vtkAlgorithmOutput* conn)
+void vtkGraphLayoutView::SetEdgeLayoutStrategy(vtkEdgeLayoutStrategy *s)
 {
-  if (this->GraphLayout->GetNumberOfInputConnections(0) == 0)
-    {
-    this->GraphLayout->SetInputConnection(conn);
-  
-    this->Renderer->AddActor(this->VertexActor);
-    this->Renderer->AddActor(this->OutlineActor);
-    this->Renderer->AddActor(this->EdgeActor);
-    this->Renderer->AddActor(this->VertexLabelActor);
-    this->Renderer->AddActor(this->EdgeLabelActor);
-    this->Renderer->AddActor(this->SelectionVertexActor);
-    this->Renderer->AddActor(this->SelectionEdgeActor);
-    this->Renderer->ResetCamera();
-    }
-  else
-    {
-    vtkErrorMacro("This view only supports one representation.");
-    return;
-    }
+  this->GetGraphRepresentation()->SetEdgeLayoutStrategy(s);
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::RemoveInputConnection(vtkAlgorithmOutput* conn)
+vtkEdgeLayoutStrategy* vtkGraphLayoutView::GetEdgeLayoutStrategy()
 {
-  if (this->GraphLayout->GetNumberOfInputConnections(0) > 0 &&
-      this->GraphLayout->GetInputConnection(0, 0) == conn)
-    {
-    this->GraphLayout->RemoveInputConnection(0, conn);
-  
-    this->Renderer->RemoveActor(this->VertexActor);
-    this->Renderer->RemoveActor(this->OutlineActor);
-    this->Renderer->RemoveActor(this->EdgeActor);
-    this->Renderer->RemoveActor(this->VertexLabelActor);
-    this->Renderer->RemoveActor(this->EdgeLabelActor);
-    this->Renderer->RemoveActor(this->SelectionVertexActor);
-    this->Renderer->RemoveActor(this->SelectionEdgeActor);
-    }
+  return this->GetGraphRepresentation()->GetEdgeLayoutStrategy();
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::SetSelectionLink(vtkSelectionLink* link)
+void vtkGraphLayoutView::SetEdgeLayoutStrategy(const char* name)
 {
-  this->ExtractSelectedGraph->SetInputConnection(1, link->GetOutputPort());
+  this->GetGraphRepresentation()->SetEdgeLayoutStrategy(name);
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::MapToXYPlane(
-  double displayX, double displayY, 
-  double &x, double &y)
+const char* vtkGraphLayoutView::GetEdgeLayoutStrategyName()
 {
-  this->Coordinate->SetViewport(this->Renderer);
-  this->Coordinate->SetValue(displayX, displayY);
-  double* pt = this->Coordinate->GetComputedWorldValue(0);
-
-  vtkCamera* camera = this->Renderer->GetActiveCamera();
-  double cameraPos[3];
-  camera->GetPosition(cameraPos);
-
-  double t = -cameraPos[2] / (pt[2] - cameraPos[2]);
-  double r[3];
-  for (vtkIdType i = 0; i < 3; i++)
-    {
-    r[i] = cameraPos[i] + t*(pt[i] - cameraPos[i]);
-    }
-  x = r[0];
-  y = r[1];
+  return this->GetGraphRepresentation()->GetEdgeLayoutStrategyName();
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::ProcessEvents(
-  vtkObject* caller, 
-  unsigned long eventId, 
-  void* callData)
+void vtkGraphLayoutView::SetIconAlignment(int alignment)
 {
-  if (caller == this->InteractorStyle && eventId == vtkCommand::SelectionChangedEvent
-      && this->GraphLayout->GetNumberOfInputConnections(0) > 0)
-    {
-    // Create the selection
-    unsigned int* rect = reinterpret_cast<unsigned int*>(callData);
-    bool singleSelectMode = false;
-    unsigned int pos1X = rect[0];
-    unsigned int pos1Y = rect[1];
-    unsigned int pos2X = rect[2];
-    unsigned int pos2Y = rect[3];
-    int stretch = 2;
-    if (pos1X == pos2X && pos1Y == pos2Y)
-      {
-      singleSelectMode = true;
-      pos1X = pos1X - stretch > 0 ? pos1X - stretch : 0;
-      pos1Y = pos1Y - stretch > 0 ? pos1Y - stretch : 0;
-      pos2X = pos2X + stretch;
-      pos2Y = pos2Y + stretch;
-      }
-    double pt1[2];
-    double pt2[2];
-    this->MapToXYPlane(pos1X, pos1Y, pt1[0], pt1[1]);
-    this->MapToXYPlane(pos2X, pos2Y, pt2[0], pt2[1]);
-    double minX = pt1[0] < pt2[0] ? pt1[0] : pt2[0];
-    double maxX = pt1[0] < pt2[0] ? pt2[0] : pt1[0];
-    double minY = pt1[1] < pt2[1] ? pt1[1] : pt2[1];
-    double maxY = pt1[1] < pt2[1] ? pt2[1] : pt1[1];
-    this->KdTreeSelector->SetSelectionBounds(
-      minX, maxX, minY, maxY, -1, 1);
-    this->KdTreeSelector->SetSingleSelection(singleSelectMode);
-    double radiusX = 2*(maxX-minX);
-    double radiusY = 2*(maxY-minY);
-    double dist2 = radiusX*radiusX + radiusY*radiusY;
-    this->KdTreeSelector->SetSingleSelectionThreshold(dist2);
-    this->KdTreeSelector->Update();
-    vtkSelection* selection = this->KdTreeSelector->GetOutput();
-    selection->Register(0);
-    
-    // If the selection is empty, do a visible cell selection
-    // to attempt to pick up an edge.
-    vtkAbstractArray* list = selection->GetSelectionList();
-    if (list && (list->GetNumberOfTuples() == 0))
-      {
-      // The edge actor must be opaque for visible cell selector.
-      double opacity = this->EdgeActor->GetProperty()->GetOpacity();
-      this->EdgeActor->GetProperty()->SetOpacity(1);
-      
-      unsigned int screenMinX = pos1X < pos2X ? pos1X : pos2X;
-      unsigned int screenMaxX = pos1X < pos2X ? pos2X : pos1X;
-      unsigned int screenMinY = pos1Y < pos2Y ? pos1Y : pos2Y;
-      unsigned int screenMaxY = pos1Y < pos2Y ? pos2Y : pos1Y;
-      this->VisibleCellSelector->SetRenderer(this->Renderer);
-      this->VisibleCellSelector->SetArea(screenMinX, screenMinY, screenMaxX, screenMaxY);
-      this->VisibleCellSelector->SetProcessorId(0);
-      this->VisibleCellSelector->SetRenderPasses(0, 0, 0, 0, 1);
-      this->VisibleCellSelector->Select();  
-      vtkIdTypeArray* ids = vtkIdTypeArray::New();
-      this->VisibleCellSelector->GetSelectedIds(ids);
-      
-      // Set the opacity back to the original value.
-      this->EdgeActor->GetProperty()->SetOpacity(opacity);
-      
-      vtkIdTypeArray* selectedIds = vtkIdTypeArray::New();
-      vtkAbstractGraph* graph = this->GraphLayout->GetOutput();
-      for (vtkIdType i = 0; i < ids->GetNumberOfTuples(); i++)
-        {
-        vtkIdType edge = ids->GetValue(4*i+3);
-        vtkIdType source = graph->GetSourceVertex(edge);
-        vtkIdType target = graph->GetTargetVertex(edge);
-        selectedIds->InsertNextValue(source);
-        selectedIds->InsertNextValue(target);
-        if (singleSelectMode)
-          {
-          break;
-          }
-        }
-      
-      selection->Delete();
-      selection = vtkSelection::New();
-      selection->GetProperties()->Set(vtkSelection::CONTENT_TYPE(), vtkSelection::INDICES);
-      selection->GetProperties()->Set(vtkSelection::FIELD_TYPE(), vtkSelection::POINT);
-      selection->SetSelectionList(selectedIds);
-      ids->Delete();
-      selectedIds->Delete();      
-      }
-    
-    // If this is a union selection, append the selection
-    if (rect[4] == vtkInteractorStyleRubberBand2D::SELECT_UNION)
-      {
-      vtkSelection* oldSelection = this->GetRepresentation()->GetSelectionLink()->GetSelection();
-      selection->Union(oldSelection);
-      }
-    
-    // Call select on the representation(s)
-    this->GetRepresentation()->Select(this, selection);
-    
-    selection->Delete();
-    }
-  else if(eventId == vtkCommand::SelectionChangedEvent)
-    {
-    this->Update();
-    }
-  else
-    {
-    Superclass::ProcessEvents(caller, eventId, callData);
-    }
+  this->GetGraphRepresentation()->SetVertexIconAlignment(alignment);
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::PrepareForRendering()
+void vtkGraphLayoutView::SetIconVisibility(bool b)
 {
-  // Make sure we have a representation.
-  vtkDataRepresentation* rep = this->GetRepresentation();
-  if (!rep)
-    {
-    return;
-    }
-  
-  // Make sure the input connection is up to date.
-  vtkAlgorithmOutput* conn = rep->GetInputConnection();
-  if (this->GraphLayout->GetInputConnection(0, 0) != conn)
-    {
-    this->RemoveInputConnection(this->GraphLayout->GetInputConnection(0, 0));
-    this->AddInputConnection(conn);
-    }
-  
-  // Make sure the selection link is up to date.
-  vtkSelectionLink* link = rep->GetSelectionLink();
-  if (this->ExtractSelectedGraph->GetInputConnection(1, 0)->GetProducer() != link)
-    {
-    this->SetSelectionLink(link);
-    }
-  
-  // Update the pipeline up until the graph to polydata
-  this->GraphToPolyData->Update();
-  vtkPolyData* pd = this->GraphToPolyData->GetOutput();
-  
-  // Try to find the range the user-specified color array.
-  // If we cannot find that array, use the scalar range.
-  double range[2];
-  vtkDataArray* arr = 0; 
-  if (this->GetColorEdges())
-    {
-    if (this->GetEdgeColorArrayName())
-      {
-      arr = pd->GetCellData()->GetArray(this->GetEdgeColorArrayName());
-      }
-    if (!arr)
-      {
-      arr = pd->GetCellData()->GetScalars();
-      }
-    if (arr)
-      {
-      arr->GetRange(range);    
-      this->EdgeMapper->SetScalarRange(range[0], range[1]);
-      }
-    }
-
-  // Do the same thing for the vertex array.
-  arr = 0; 
-  if (this->GetColorVertices())
-    {
-    if (this->GetVertexColorArrayName())
-      {
-      arr = pd->GetPointData()->GetArray(this->GetVertexColorArrayName());
-      }
-    if (!arr)
-      {
-      arr = pd->GetPointData()->GetScalars();
-      }
-    if (arr)
-      {
-      arr->GetRange(range);    
-      this->VertexMapper->SetScalarRange(range[0], range[1]);
-      }
-    }
-  
-  this->Superclass::PrepareForRendering();
+  this->GetGraphRepresentation()->SetVertexIconVisibility(b);
 }
 
 //----------------------------------------------------------------------------
-void vtkGraphLayoutView::ApplyViewTheme(vtkViewTheme* theme)
+bool vtkGraphLayoutView::GetIconVisibility()
 {
-  this->Renderer->SetBackground(theme->GetBackgroundColor());
-  
-  this->VertexActor->GetProperty()->SetColor(theme->GetPointColor());
-  this->OutlineActor->GetProperty()->SetColor(theme->GetOutlineColor());
-  this->VertexColorLUT->SetHueRange(theme->GetPointHueRange()); 
-  this->VertexColorLUT->SetSaturationRange(theme->GetPointSaturationRange()); 
-  this->VertexColorLUT->SetValueRange(theme->GetPointValueRange()); 
-  this->VertexColorLUT->SetAlphaRange(theme->GetPointAlphaRange()); 
-  this->VertexColorLUT->Build();
+  return this->GetGraphRepresentation()->GetVertexIconVisibility();
+}
 
-  this->VertexLabelMapper->GetLabelTextProperty()->
-    SetColor(theme->GetVertexLabelColor());
-  this->EdgeLabelMapper->GetLabelTextProperty()->
-    SetColor(theme->GetEdgeLabelColor());
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetVertexLabelFontSize(const int size)
+{
+  this->GetGraphRepresentation()->GetVertexLabelTextProperty()->SetFontSize(size);
+}
 
-  this->EdgeActor->GetProperty()->SetColor(theme->GetCellColor());
-  this->EdgeActor->GetProperty()->SetOpacity(theme->GetCellOpacity());
-  this->EdgeColorLUT->SetHueRange(theme->GetCellHueRange()); 
-  this->EdgeColorLUT->SetSaturationRange(theme->GetCellSaturationRange()); 
-  this->EdgeColorLUT->SetValueRange(theme->GetCellValueRange()); 
-  this->EdgeColorLUT->SetAlphaRange(theme->GetCellAlphaRange()); 
-  this->EdgeColorLUT->Build();
+//----------------------------------------------------------------------------
+int vtkGraphLayoutView::GetVertexLabelFontSize()
+{
+  return this->GetGraphRepresentation()->GetVertexLabelTextProperty()->GetFontSize();
+}
 
-  this->SelectionEdgeActor->GetProperty()->SetColor(theme->GetSelectedCellColor());
-  this->SelectionEdgeActor->GetProperty()->SetOpacity(theme->GetSelectedCellOpacity());
-  this->SelectionVertexActor->GetProperty()->SetColor(theme->GetSelectedPointColor());
-  this->SelectionVertexActor->GetProperty()->SetOpacity(theme->GetSelectedPointOpacity());
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::SetEdgeLabelFontSize(const int size)
+{
+  this->GetGraphRepresentation()->GetEdgeLabelTextProperty()->SetFontSize(size);
+}
+
+//----------------------------------------------------------------------------
+int vtkGraphLayoutView::GetEdgeLabelFontSize()
+{
+  return this->GetGraphRepresentation()->GetEdgeLabelTextProperty()->GetFontSize();
+}
+
+//----------------------------------------------------------------------------
+void vtkGraphLayoutView::ZoomToSelection()
+{
+  double bounds[6];
+  this->GetGraphRepresentation()->ComputeSelectedGraphBounds(bounds);
+  this->Renderer->ResetCamera(bounds);
 }
 
 //----------------------------------------------------------------------------
 void vtkGraphLayoutView::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
-  os << indent << "Coordinate: " << endl;
-  this->Coordinate->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "GraphLayout: " << endl;
-  this->GraphLayout->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "RandomStrategy: " << endl;
-  this->RandomStrategy->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "Simple2DStrategy: " << endl;
-  this->Simple2DStrategy->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "Clustering2DStrategy: " << endl;
-  this->Clustering2DStrategy->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "Community2DStrategy: " << endl;
-  this->Community2DStrategy->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "Fast2DStrategy: " << endl;
-  this->Fast2DStrategy->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "ForceDirectedStrategy: " << endl;
-  this->ForceDirectedStrategy->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "PassThroughStrategy: " << endl;
-  this->PassThroughStrategy->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "CircularStrategy: " << endl;
-  this->CircularStrategy->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "GraphLayout: " << endl;
-  this->GraphLayout->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "VertexDegree: " << endl;
-  this->VertexDegree->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "GraphToPolyData: " << endl;
-  this->GraphToPolyData->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "VertexGlyph: " << endl;
-  this->VertexGlyph->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "VertexMapper: " << endl;
-  this->VertexMapper->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "VertexColorLUT: " << endl;
-  this->VertexColorLUT->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "OutlineMapper: " << endl;
-  this->OutlineMapper->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "EdgeMapper: " << endl;
-  this->EdgeMapper->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "EdgeColorLUT: " << endl;
-  this->EdgeColorLUT->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "VertexLabelMapper: " << endl;
-  this->VertexLabelMapper->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "EdgeLabelMapper: " << endl;
-  this->EdgeLabelMapper->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "KdTreeSelector: " << endl;
-  this->KdTreeSelector->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "VisibleCellSelector: " << endl;
-  this->VisibleCellSelector->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "ExtractSelectedGraph: " << endl;
-  this->ExtractSelectedGraph->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "SelectionToPolyData: " << endl;
-  this->SelectionToPolyData->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "SelectionVertexGlyph: " << endl;
-  this->SelectionVertexGlyph->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "SelectionVertexMapper: " << endl;
-  this->SelectionVertexMapper->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "SelectionEdgeMapper: " << endl;
-  this->SelectionEdgeMapper->PrintSelf(os, indent.GetNextIndent());
-  os << indent << "LayoutStrategy: "
-     << (this->LayoutStrategyInternal ? this->LayoutStrategyInternal : "(null)") << endl;
-  if (this->GetRepresentation())
-    {
-    os << indent << "VertexActor: " << endl;
-    this->VertexActor->PrintSelf(os, indent.GetNextIndent());
-    os << indent << "OutlineActor: " << endl;
-    this->OutlineActor->PrintSelf(os, indent.GetNextIndent());
-    os << indent << "EdgeActor: " << endl;
-    this->EdgeActor->PrintSelf(os, indent.GetNextIndent());
-    os << indent << "VertexLabelActor: " << endl;
-    this->VertexLabelActor->PrintSelf(os, indent.GetNextIndent());
-    os << indent << "EdgeLabelActor: " << endl;
-    this->EdgeLabelActor->PrintSelf(os, indent.GetNextIndent());
-    os << indent << "SelectionVertexActor: " << endl;
-    this->SelectionVertexActor->PrintSelf(os, indent.GetNextIndent());
-    os << indent << "SelectionEdgeActor: " << endl;
-    this->SelectionEdgeActor->PrintSelf(os, indent.GetNextIndent());
-    }
 }
 

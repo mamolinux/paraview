@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSmartPointer.h,v $
+  Module:    vtkSmartPointer.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -25,6 +25,7 @@
 template <class T>
 class vtkSmartPointer: public vtkSmartPointerBase
 {
+  static T* CheckType(T* t) { return t; }
 public:
   // Description:
   // Initialize smart pointer to NULL.
@@ -37,7 +38,9 @@ public:
   // Description:
   // Initialize smart pointer with a new reference to the same object
   // referenced by given smart pointer.
-  vtkSmartPointer(const vtkSmartPointerBase& r): vtkSmartPointerBase(r) {}
+  template <class U>
+  vtkSmartPointer(const vtkSmartPointer<U>& r):
+    vtkSmartPointerBase(CheckType(r.GetPointer())) {}
 
   // Description:
   // Assign object to reference.  This removes any reference to an old
@@ -51,9 +54,10 @@ public:
   // Description:
   // Assign object to reference.  This removes any reference to an old
   // object.
-  vtkSmartPointer& operator=(const vtkSmartPointerBase& r)
+  template <class U>
+  vtkSmartPointer& operator=(const vtkSmartPointer<U>& r)
     {
-    this->vtkSmartPointerBase::operator=(r);
+    this->vtkSmartPointerBase::operator=(CheckType(r.GetPointer()));
     return *this;
     }
 

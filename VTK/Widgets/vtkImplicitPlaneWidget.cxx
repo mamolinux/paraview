@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImplicitPlaneWidget.cxx,v $
+  Module:    vtkImplicitPlaneWidget.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -38,7 +38,6 @@
 #include "vtkTransform.h"
 #include "vtkTubeFilter.h"
 
-vtkCxxRevisionMacro(vtkImplicitPlaneWidget, "$Revision: 1.8 $");
 vtkStandardNewMacro(vtkImplicitPlaneWidget);
 
 //----------------------------------------------------------------------------
@@ -267,7 +266,7 @@ void vtkImplicitPlaneWidget::SetEnabled(int enabling)
 
     // add the edges
     this->CurrentRenderer->AddActor(this->EdgesActor);
-    this->OutlineActor->SetProperty(this->EdgesProperty);
+    this->EdgesActor->SetProperty(this->EdgesProperty);
 
     // add the normal vector
     this->CurrentRenderer->AddActor(this->LineActor);
@@ -448,6 +447,8 @@ void vtkImplicitPlaneWidget::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Scale Enabled: "
      << (this->ScaleEnabled ? "On" : "Off") << "\n";
   os << indent << "Draw Plane: " << (this->DrawPlane ? "On" : "Off") << "\n";
+
+  os << indent << "Diagonal Ratio: " << this->DiagonalRatio << "\n";
 }
 
 
@@ -551,6 +552,10 @@ void vtkImplicitPlaneWidget::OnLeftButtonDown()
       this->HighlightNormal(1);
       this->State = vtkImplicitPlaneWidget::MovingOrigin;
       }
+    else
+      {
+      return;
+      }
     }
   else
     {
@@ -558,6 +563,10 @@ void vtkImplicitPlaneWidget::OnLeftButtonDown()
       {
       this->HighlightOutline(1);
       this->State = vtkImplicitPlaneWidget::MovingOutline;
+      }
+    else
+      {
+      return;
       }
     }
 
@@ -799,7 +808,7 @@ void vtkImplicitPlaneWidget::Rotate(int X, int Y, double *p1, double *p2, double
              *(X-this->Interactor->GetLastEventPosition()[0])
              +(Y-this->Interactor->GetLastEventPosition()[1])
              *(Y-this->Interactor->GetLastEventPosition()[1]);
-  theta = 360.0 * sqrt(l2/((double)size[0]*size[0]+size[1]*size[1]));
+  theta = 360.0 * sqrt(l2/(size[0]*size[0]+size[1]*size[1]));
 
   //Manipulate the transform to reflect the rotation
   this->Transform->Identity();
@@ -981,8 +990,6 @@ void vtkImplicitPlaneWidget::CreateDefaultProperties()
 
   // Edge property
   this->EdgesProperty = vtkProperty::New();
-  this->EdgesProperty->SetAmbient(1.0);
-  this->EdgesProperty->SetAmbientColor(1.0,1.0,1.0);
 }
 
 //----------------------------------------------------------------------------

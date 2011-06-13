@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkProgrammableFilter.cxx,v $
+  Module:    vtkProgrammableFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -13,16 +13,20 @@
 
 =========================================================================*/
 #include "vtkProgrammableFilter.h"
+
+#include "vtkCompositeDataIterator.h"
+#include "vtkCompositeDataSet.h"
+#include "vtkGraph.h"
 #include "vtkPolyData.h"
 #include "vtkStructuredGrid.h"
 #include "vtkStructuredPoints.h"
+#include "vtkTable.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkRectilinearGrid.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkProgrammableFilter, "$Revision: 1.23 $");
 vtkStandardNewMacro(vtkProgrammableFilter);
 
 // Construct programmable filter with empty execute method.
@@ -31,6 +35,7 @@ vtkProgrammableFilter::vtkProgrammableFilter()
   this->ExecuteMethod = NULL;
   this->ExecuteMethodArg = NULL;
   this->ExecuteMethodArgDelete = NULL;
+  this->CopyArrays = false;
 }
 
 vtkProgrammableFilter::~vtkProgrammableFilter()
@@ -76,6 +81,18 @@ vtkRectilinearGrid *vtkProgrammableFilter::GetRectilinearGridInput()
   return (vtkRectilinearGrid *)this->GetInput();
 }
 
+// Get the input as a concrete type.
+vtkGraph *vtkProgrammableFilter::GetGraphInput()
+{
+  return (vtkGraph *)this->GetInput();
+}
+
+// Get the input as a concrete type.
+vtkTable *vtkProgrammableFilter::GetTableInput()
+{
+  return (vtkTable *)this->GetInput();
+}
+
 // Specify the function to use to operate on the point attribute data. Note
 // that the function takes a single (void *) argument.
 void vtkProgrammableFilter::SetExecuteMethod(void (*f)(void *), void *arg)
@@ -117,23 +134,95 @@ int vtkProgrammableFilter::RequestData(
     }
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
-  vtkDataSet *input = 0;
+  // get the input and output
   if (inInfo)
     {
-    input = vtkDataSet::SafeDownCast(
-      inInfo->Get(vtkDataObject::DATA_OBJECT()));
+    vtkDataObject *objInput = inInfo->Get(vtkDataObject::DATA_OBJECT());
+    if (vtkDataSet::SafeDownCast(objInput))
+      {
+      vtkDataSet *dsInput = vtkDataSet::SafeDownCast(objInput);
+      vtkDataSet *dsOutput = vtkDataSet::SafeDownCast(
+        outInfo->Get(vtkDataObject::DATA_OBJECT()));
+      // First, copy the input to the output as a starting point
+      if (dsInput && dsOutput && dsInput->GetDataObjectType() == dsOutput->GetDataObjectType())
+        {
+        if (this->CopyArrays)
+          {
+          dsOutput->ShallowCopy( dsInput );
+          }
+        else
+          {
+          dsOutput->CopyStructure( dsInput );
+          }
+        }
+      }
+    if (vtkGraph::SafeDownCast(objInput))
+      {
+      vtkGraph *graphInput = vtkGraph::SafeDownCast(objInput);
+      vtkGraph *graphOutput = vtkGraph::SafeDownCast(
+        outInfo->Get(vtkDataObject::DATA_OBJECT()));
+      // First, copy the input to the output as a starting point
+      if (graphInput && graphOutput && graphInput->GetDataObjectType() == graphOutput->GetDataObjectType())
+        {
+        if (this->CopyArrays)
+          {
+          graphOutput->ShallowCopy( graphInput );
+          }
+        else
+          {
+          graphOutput->CopyStructure( graphInput );
+          }
+        }
+      }
+    if (vtkTable::SafeDownCast(objInput))
+      {
+      vtkTable *tableInput = vtkTable::SafeDownCast(objInput);
+      vtkTable *tableOutput = vtkTable::SafeDownCast(
+        outInfo->Get(vtkDataObject::DATA_OBJECT()));
+      // First, copy the input to the output as a starting point
+      if (tableInput && tableOutput && tableInput->GetDataObjectType() == tableOutput->GetDataObjectType())
+        {
+        if (this->CopyArrays)
+          {
+          tableOutput->ShallowCopy( tableInput );
+          }
+        }
+      }
+    if (vtkCompositeDataSet::SafeDownCast(objInput))
+      {
+      vtkCompositeDataSet *cdsInput = vtkCompositeDataSet::SafeDownCast(objInput);
+      vtkCompositeDataSet *cdsOutput = vtkCompositeDataSet::SafeDownCast(
+        outInfo->Get(vtkDataObject::DATA_OBJECT()));
+      // First, copy the input to the output as a starting point
+      if (cdsInput && cdsOutput && cdsInput->GetDataObjectType() == cdsOutput->GetDataObjectType())
+        {
+        cdsOutput->CopyStructure(cdsInput);
+        vtkCompositeDataIterator* iter = cdsInput->NewIterator();
+        iter->VisitOnlyLeavesOn();
+        for(iter->InitTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextItem())
+          {
+          vtkDataSet* iblock = vtkDataSet::SafeDownCast(iter->GetCurrentDataObject());
+          vtkDataSet* oblock = iblock->NewInstance();          
+          if (iblock)
+            {
+            if (this->CopyArrays)
+              {
+              oblock->ShallowCopy(iblock);
+              }
+            else
+              {
+              oblock->CopyStructure( iblock );
+              }
+            }
+          cdsOutput->SetDataSet(iter, oblock);
+          oblock->Delete();
+          }
+        iter->Delete();
+        }
+      }
     }
-  vtkDataSet *output = vtkDataSet::SafeDownCast(
-    outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
   vtkDebugMacro(<<"Executing programmable filter");
-
-  // First, copy the input to the output as a starting point
-  if (input && input->GetDataObjectType() == output->GetDataObjectType())
-    {
-    output->CopyStructure( input );
-    }
 
   // Now invoke the procedure, if specified.
   if ( this->ExecuteMethod != NULL )
@@ -143,4 +232,23 @@ int vtkProgrammableFilter::RequestData(
 
   return 1;
 }
+
+int vtkProgrammableFilter::FillInputPortInformation(int vtkNotUsed(port), vtkInformation* info)
+{
+  // This algorithm may accept a vtkDataSet or vtkGraph or vtkTable.
+  info->Remove(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE());
+  info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");
+  info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkGraph");
+  info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkTable");
+  return 1;  
+}
+
+void vtkProgrammableFilter::PrintSelf(ostream& os, vtkIndent indent)
+{
+  this->Superclass::PrintSelf(os, indent);
+
+  os << indent << "CopyArrays: " << this->CopyArrays << endl;
+}
+
+
 

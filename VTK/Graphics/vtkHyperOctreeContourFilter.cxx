@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkHyperOctreeContourFilter.cxx,v $
+  Module:    vtkHyperOctreeContourFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -43,6 +43,7 @@
 #include <assert.h>
 #include <vtkstd/set>
 #include "vtkBitArray.h"
+#include "vtkIncrementalPointLocator.h"
 
 #include "vtkHyperOctreePointsGrabber.h"
 
@@ -78,7 +79,7 @@ class vtkHyperOctreeContourPointsGrabber : public vtkHyperOctreePointsGrabber
 public:
   static vtkHyperOctreeContourPointsGrabber *New();
   
-  vtkTypeRevisionMacro(vtkHyperOctreeContourPointsGrabber,vtkHyperOctreePointsGrabber);
+  vtkTypeMacro(vtkHyperOctreeContourPointsGrabber,vtkHyperOctreePointsGrabber);
   
   void PrintSelf(ostream& os, vtkIndent indent);
   
@@ -153,7 +154,6 @@ private:
   void operator=(const vtkHyperOctreeContourPointsGrabber&);    // Not implemented.
 };
   
-vtkCxxRevisionMacro(vtkHyperOctreeContourFilter, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkHyperOctreeContourFilter);
 
 //----------------------------------------------------------------------------
@@ -322,15 +322,14 @@ int vtkHyperOctreeContourFilter::RequestData(
   this->NewPolys->Allocate(estimatedSize,estimatedSize/2);
   
   // locator used to merge potentially duplicate points
-  if ( this->Locator == NULL )
+  if(this->Locator == NULL)
     {
     this->CreateDefaultLocator();
     }
   
   this->Locator->InitPointInsertion (newPoints, this->Input->GetBounds());
-  
  
-  this->InCD=(vtkCellData*)(this->Input->GetLeafData());
+  this->InCD=static_cast<vtkCellData*>(this->Input->GetLeafData());
   // Scalars are added to this, so we need to make a copy.
   this->InPD = vtkPointData::New();
   // Since the dataset API returns the dual, cell and point data are switched.
@@ -1235,7 +1234,7 @@ double vtkHyperOctreeContourFilter::ComputePointValue(int ptIndices[3])
 //----------------------------------------------------------------------------
 // Specify a spatial locator for merging points. By default, 
 // an instance of vtkMergePoints is used.
-void vtkHyperOctreeContourFilter::SetLocator(vtkPointLocator *locator)
+void vtkHyperOctreeContourFilter::SetLocator(vtkIncrementalPointLocator *locator)
 {
   if ( this->Locator == locator)
     {
@@ -1288,7 +1287,6 @@ int vtkHyperOctreeContourFilter::FillInputPortInformation(int,
 }
 
 
-vtkCxxRevisionMacro(vtkHyperOctreeContourPointsGrabber, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkHyperOctreeContourPointsGrabber);
 
 //-----------------------------------------------------------------------------

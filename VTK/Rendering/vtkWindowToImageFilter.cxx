@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkWindowToImageFilter.cxx,v $
+  Module:    vtkWindowToImageFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,7 +28,6 @@
 #include "vtkActor2DCollection.h"
 #include <vtkstd/vector>
 
-vtkCxxRevisionMacro(vtkWindowToImageFilter, "$Revision: 1.48 $");
 vtkStandardNewMacro(vtkWindowToImageFilter);
 
 class vtkWTI2DHelperClass
@@ -159,11 +158,11 @@ void vtkWindowToImageFilter::RequestInformation (
   int *size = this->Input->GetSize();
   int wExtent[6];
   wExtent[0]= 0;
-  wExtent[1] = int((this->Viewport[2] - this->Viewport[0])*size[0] + 0.5)*
-    this->Magnification - 1;
+  wExtent[1] = (int(this->Viewport[2] * size[0] + 0.5)-
+    int(this->Viewport[0] * size[0])) * this->Magnification - 1;
   wExtent[2] = 0;
-  wExtent[3] = int((this->Viewport[3] - this->Viewport[1])*size[1] + 0.5)*
-    this->Magnification - 1;
+  wExtent[3] = (int(this->Viewport[3] * size[1] + 0.5)-
+    int(this->Viewport[1] * size[1])) * this->Magnification - 1;
   wExtent[4] = 0;
   wExtent[5] = 0;
 
@@ -249,8 +248,10 @@ void vtkWindowToImageFilter::RequestData(
   winsize[0] = this->Input->GetSize()[0];
   winsize[1] = this->Input->GetSize()[1];
 
-  size[0] = int(winsize[0]*(this->Viewport[2]-this->Viewport[0]) + 0.5);
-  size[1] = int(winsize[1]*(this->Viewport[3]-this->Viewport[1]) + 0.5);
+  size[0] = int(this->Viewport[2]* winsize[0] + 0.5) 
+            - int(this->Viewport[0]* winsize[0]);
+  size[1] = int(this->Viewport[3]* winsize[1] + 0.5) 
+            - int(this->Viewport[1]* winsize[1]);
 
   rowSize = size[0]*out->GetNumberOfScalarComponents();
   outIncrY = size[0]*this->Magnification*out->GetNumberOfScalarComponents();
@@ -308,8 +309,8 @@ void vtkWindowToImageFilter::RequestData(
     for (x = 0; x < this->Magnification; x++)
       {
       // setup the Window ivars
-      this->Input->SetTileViewport((double)x/this->Magnification,
-                                   (double)y/this->Magnification,
+      this->Input->SetTileViewport(static_cast<double>(x)/this->Magnification,
+                                   static_cast<double>(y)/this->Magnification,
                                    (x+1.0)/this->Magnification,
                                    (y+1.0)/this->Magnification);
       double *tvp = this->Input->GetTileViewport();
@@ -389,8 +390,8 @@ void vtkWindowToImageFilter::RequestData(
         pixels1 = pixels;
 
         // now write the data to the output image
-        outPtr =
-          (unsigned char *)out->GetScalarPointer(x*size[0],y*size[1], 0);
+        outPtr = static_cast<unsigned char *>(
+          out->GetScalarPointer(x*size[0],y*size[1], 0));
         for (idxY = 0; idxY < size[1]; idxY++)
           {
           memcpy(outPtr,pixels1,rowSize);
@@ -413,7 +414,7 @@ void vtkWindowToImageFilter::RequestData(
 
         // now write the data to the output image
         outPtr =
-          (float *)out->GetScalarPointer(x*size[0],y*size[1], 0);
+          static_cast<float *>(out->GetScalarPointer(x*size[0],y*size[1], 0));
         for (idxY = 0; idxY < size[1]; idxY++)
           {
           memcpy(outPtr,pixels1,rowSize*sizeof(float));

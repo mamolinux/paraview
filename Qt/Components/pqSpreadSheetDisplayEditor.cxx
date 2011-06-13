@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSpreadSheetDisplayEditor.cxx,v $
+   Module:    pqSpreadSheetDisplayEditor.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -34,14 +34,17 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // Server Manager Includes.
 #include "vtkSMProxy.h"
+#include "vtkSMIntVectorProperty.h"
 
 // Qt Includes.
 
 // ParaView Includes.
+#include "pqComboBoxDomain.h"
 #include "pqPropertyLinks.h"
 #include "pqRepresentation.h"
-#include "pqSignalAdaptors.h"
 #include "pqServer.h"
+#include "pqSignalAdaptorCompositeTreeWidget.h"
+#include "pqSignalAdaptors.h"
 
 //-----------------------------------------------------------------------------
 class pqSpreadSheetDisplayEditor::pqInternal : public Ui::SpreadSheetDisplayEditor
@@ -49,7 +52,9 @@ class pqSpreadSheetDisplayEditor::pqInternal : public Ui::SpreadSheetDisplayEdit
 public:
   pqPropertyLinks Links;
   pqSignalAdaptorComboBox* AttributeModeAdaptor;
+  pqComboBoxDomain* AttributeModeDomain;
   pqSignalAdaptorSpinBox* ProcessIDAdaptor;
+  pqSignalAdaptorCompositeTreeWidget* CompositeTreeAdaptor;
 };
 
 //-----------------------------------------------------------------------------
@@ -63,6 +68,13 @@ pqSpreadSheetDisplayEditor::pqSpreadSheetDisplayEditor(
     this->Internal->AttributeMode);
   this->Internal->ProcessIDAdaptor = new pqSignalAdaptorSpinBox(
     this->Internal->ProcessID);
+  this->Internal->CompositeTreeAdaptor = new pqSignalAdaptorCompositeTreeWidget(
+    this->Internal->CompositeTree, 
+    vtkSMIntVectorProperty::SafeDownCast(
+      repr->getProxy()->GetProperty("CompositeDataSetIndex")), 
+    /*autoUpdateVisibility=*/true,
+    /*showSelectedElementCounts=*/true);
+  this->Internal->AttributeModeDomain = 0;
 
   this->setRepresentationInternal(repr);
 
@@ -86,15 +98,25 @@ void pqSpreadSheetDisplayEditor::setRepresentationInternal(pqRepresentation* rep
 {
   vtkSMProxy* reprProxy = repr->getProxy();
 
+  this->Internal->AttributeModeDomain = new pqComboBoxDomain(
+    this->Internal->AttributeMode,
+    reprProxy->GetProperty("FieldAssociation"), "enum");
   this->Internal->Links.addPropertyLink(this->Internal->ViewData,
     "checked", SIGNAL(stateChanged(int)),
     reprProxy, reprProxy->GetProperty("Visibility"));
   this->Internal->Links.addPropertyLink(this->Internal->AttributeModeAdaptor,
     "currentText", SIGNAL(currentTextChanged(const QString&)),
-    reprProxy, reprProxy->GetProperty("FieldType"));
-  this->Internal->Links.addPropertyLink(this->Internal->ProcessIDAdaptor,
-    "value", SIGNAL(valueChanged(int)),
-    reprProxy, reprProxy->GetProperty("ProcessID"));
+    reprProxy, reprProxy->GetProperty("FieldAssociation"));
+  //this->Internal->Links.addPropertyLink(this->Internal->ProcessIDAdaptor,
+  //  "value", SIGNAL(valueChanged(int)),
+  //  reprProxy, reprProxy->GetProperty("ProcessID"));
+  this->Internal->Links.addPropertyLink(this->Internal->SelectionOnly,
+    "checked", SIGNAL(stateChanged(int)),
+    reprProxy, reprProxy->GetProperty("SelectionOnly"));
+  this->Internal->Links.addPropertyLink(this->Internal->CompositeTreeAdaptor,
+    "values", SIGNAL(valuesChanged()),
+    reprProxy, reprProxy->GetProperty("CompositeDataSetIndex"));
+
   QObject::connect(&this->Internal->Links, SIGNAL(qtWidgetChanged()),
     this, SLOT(updateAllViews()));
 
@@ -115,9 +137,12 @@ void pqSpreadSheetDisplayEditor::onAttributeModeChanged(const QString &mode)
     {
     this->Internal->ProcessIDLabel->show();
     this->Internal->ProcessID->show();
+    this->Internal->SelectionOnly->setChecked(false);
+    this->Internal->SelectionOnly->setEnabled(false);
     }
   else
     {
+    this->Internal->SelectionOnly->setEnabled(true);
     this->Internal->ProcessIDLabel->hide();
     this->Internal->ProcessID->hide();
     }

@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: ppm.c,v 1.1 2003/06/17 18:38:54 andy Exp $ */
+/* Id */
 
 #include "test-util.h"
 

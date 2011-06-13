@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkUndoSet.cxx,v $
+  Module:    vtkUndoSet.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkUndoElement.h"
 
 vtkStandardNewMacro(vtkUndoSet);
-vtkCxxRevisionMacro(vtkUndoSet, "$Revision: 1.3 $");
 //-----------------------------------------------------------------------------
 vtkUndoSet::vtkUndoSet()
 {

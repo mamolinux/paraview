@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkMPIMToNSocketConnectionPortInformation.h,v $
+  Module:    vtkMPIMToNSocketConnectionPortInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,7 @@ class VTK_EXPORT vtkMPIMToNSocketConnectionPortInformation : public vtkPVInforma
 {
 public:
   static vtkMPIMToNSocketConnectionPortInformation* New();
-  vtkTypeRevisionMacro(vtkMPIMToNSocketConnectionPortInformation, vtkPVInformation);
+  vtkTypeMacro(vtkMPIMToNSocketConnectionPortInformation, vtkPVInformation);
   void PrintSelf(ostream &os, vtkIndent indent);
 
   // Description:

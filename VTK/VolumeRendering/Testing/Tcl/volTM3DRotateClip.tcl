@@ -105,6 +105,7 @@ volumeMapper AddClippingPlane plane4
 # Okay now the graphics stuff
 vtkRenderer ren1
 vtkRenderWindow renWin
+    renWin ReportGraphicErrorsOn
     renWin AddRenderer ren1
     renWin SetSize 256 256
 vtkRenderWindowInteractor iren
@@ -123,7 +124,7 @@ renWin Render
 [ren1 GetActiveCamera] Roll 45
 [ren1 GetActiveCamera] Zoom 2.0
 
-set valid [volumeMapper IsRenderSupported volumeProperty]
+set valid [volumeMapper IsRenderSupported volumeProperty ren1]
 
 ren1 AddViewProp volume
 if {!$valid} {

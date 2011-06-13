@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPlaneSource.cxx,v $
+  Module:    vtkPlaneSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -25,7 +25,6 @@
 #include "vtkPolyData.h"
 #include "vtkTransform.h"
 
-vtkCxxRevisionMacro(vtkPlaneSource, "$Revision: 1.63 $");
 vtkStandardNewMacro(vtkPlaneSource);
 
 // Construct plane perpendicular to z-axis, resolution 1x1, width and height
@@ -123,10 +122,10 @@ int vtkPlaneSource::RequestData(
   //
   for (numPts=0, i=0; i<(this->YResolution+1); i++)
     {
-    tc[1] = (double) i / this->YResolution;
+    tc[1] = static_cast<double>(i)/ this->YResolution;
     for (j=0; j<(this->XResolution+1); j++)
       {
-      tc[0] = (double) j / this->XResolution;
+      tc[0] = static_cast<double>(j) / this->XResolution;
 
       for ( ii=0; ii < 3; ii++)
         {
@@ -206,7 +205,7 @@ void vtkPlaneSource::SetNormal(double N[3])
   else
     {
     vtkMath::Cross(this->Normal,n,rotVector);
-    theta = acos((double)dp) / vtkMath::DoubleDegreesToRadians();
+    theta = vtkMath::DegreesFromRadians( acos( dp ) );
     }
 
   // create rotation matrix

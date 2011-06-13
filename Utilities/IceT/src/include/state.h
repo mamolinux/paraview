@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: state.h,v 1.5 2005/06/13 15:01:13 kmorel Exp $ */
+/* Id */
 
 #ifndef _ICET_STATE_H_
 #define _ICET_STATE_H_

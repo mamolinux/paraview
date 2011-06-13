@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMLinearAnimationCueManipulatorProxy.h,v $
+  Module:    vtkSMLinearAnimationCueManipulatorProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class vtkSMAnimationCueProxy;
 class VTK_EXPORT vtkSMLinearAnimationCueManipulatorProxy : public vtkSMAnimationCueManipulatorProxy
 {
 public:
-  vtkTypeRevisionMacro(vtkSMLinearAnimationCueManipulatorProxy, vtkSMAnimationCueManipulatorProxy);
+  vtkTypeMacro(vtkSMLinearAnimationCueManipulatorProxy, vtkSMAnimationCueManipulatorProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   static vtkSMLinearAnimationCueManipulatorProxy* New();

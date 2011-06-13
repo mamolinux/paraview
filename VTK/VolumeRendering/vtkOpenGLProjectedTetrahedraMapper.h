@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLProjectedTetrahedraMapper.h,v $
+  Module:    vtkOpenGLProjectedTetrahedraMapper.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,7 @@
 //
 // .SECTION Bugs
 // This mapper relies highly on the implementation of the OpenGL pipeline.
-// A typically hardware driver has lots of options and some settings can
+// A typical hardware driver has lots of options and some settings can
 // cause this mapper to produce artifacts.
 //
 
@@ -42,7 +42,7 @@ class vtkFloatArray;
 class VTK_VOLUMERENDERING_EXPORT vtkOpenGLProjectedTetrahedraMapper : public vtkProjectedTetrahedraMapper
 {
 public:
-  vtkTypeRevisionMacro(vtkOpenGLProjectedTetrahedraMapper,
+  vtkTypeMacro(vtkOpenGLProjectedTetrahedraMapper,
                        vtkProjectedTetrahedraMapper);
   static vtkOpenGLProjectedTetrahedraMapper *New();
   virtual void PrintSelf(ostream &os, vtkIndent indent);

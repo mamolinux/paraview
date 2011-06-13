@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractVectorComponents.cxx,v $
+  Module:    vtkExtractVectorComponents.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -24,7 +24,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 
-vtkCxxRevisionMacro(vtkExtractVectorComponents, "$Revision: 1.51 $");
 vtkStandardNewMacro(vtkExtractVectorComponents);
 
 vtkExtractVectorComponents::vtkExtractVectorComponents()
@@ -134,7 +133,7 @@ int vtkExtractVectorComponents::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkDataSet *input = vtkDataSet::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkDataSet *output = vtkDataSet::SafeDownCast(
@@ -224,10 +223,10 @@ int vtkExtractVectorComponents::RequestData(
       {
       vtkTemplateMacro(
         vtkExtractComponents(numVectors,
-                             (VTK_TT *)vectors->GetVoidPointer(0),
-                             (VTK_TT *)vx->GetVoidPointer(0),
-                             (VTK_TT *)vy->GetVoidPointer(0),
-                             (VTK_TT *)vz->GetVoidPointer(0)));
+                             static_cast<VTK_TT *>(vectors->GetVoidPointer(0)),
+                             static_cast<VTK_TT *>(vx->GetVoidPointer(0)),
+                             static_cast<VTK_TT *>(vy->GetVoidPointer(0)),
+                             static_cast<VTK_TT *>(vz->GetVoidPointer(0))));
       }
 
     outVx->PassData(pd);
@@ -272,11 +271,12 @@ int vtkExtractVectorComponents::RequestData(
     switch (vectorsc->GetDataType())
       {
       vtkTemplateMacro(
-        vtkExtractComponents( numVectorsc,
-                              (VTK_TT *)vectorsc->GetVoidPointer(0),
-                              (VTK_TT *)vxc->GetVoidPointer(0),
-                              (VTK_TT *)vyc->GetVoidPointer(0),
-                              (VTK_TT *)vzc->GetVoidPointer(0)));
+        vtkExtractComponents(numVectorsc,
+                             static_cast<VTK_TT *>(
+                               vectorsc->GetVoidPointer(0)),
+                             static_cast<VTK_TT *>(vxc->GetVoidPointer(0)),
+                             static_cast<VTK_TT *>(vyc->GetVoidPointer(0)),
+                             static_cast<VTK_TT *>(vzc->GetVoidPointer(0))));
       }
 
     outVxc->PassData(cd);

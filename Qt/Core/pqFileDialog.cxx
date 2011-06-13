@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqFileDialog.cxx,v $
+   Module:    pqFileDialog.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -33,10 +33,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqFileDialog.h"
 #include "pqFileDialogModel.h"
 #include "pqFileDialogFavoriteModel.h"
+#include "pqFileDialogRecentDirsModel.h"
 #include "pqFileDialogFilter.h"
 #include "pqServer.h"
-
-#include "ui_pqFileDialog.h"
 
 #include <QDir>
 #include <QMessageBox>
@@ -46,6 +45,24 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QMenu>
 #include <QLineEdit>
 #include <QAbstractButton>
+#include <QComboBox>
+#include <QAbstractItemView>
+
+#include <vtkstd/string>
+#include <vtksys/SystemTools.hxx>
+
+class pqFileComboBox : public QComboBox
+{
+public:
+  pqFileComboBox(QWidget* p) : QComboBox(p) {}
+  void showPopup()
+    {
+    QWidget* container = this->view()->parentWidget();
+    container->setMaximumWidth(this->width());
+    QComboBox::showPopup();
+    }
+};
+#include "ui_pqFileDialog.h"
 
 namespace {
 
@@ -109,12 +126,12 @@ class pqFileDialog::pqImplementation : public QObject
 public:
   pqFileDialogModel* const Model;
   pqFileDialogFavoriteModel* const FavoriteModel;
+  pqFileDialogRecentDirsModel* const RecentModel;
   pqFileDialogFilter FileFilter;
-  QLineEdit *FolderNameEditorWidget;
   FileMode Mode;
   Ui::pqFileDialog Ui;
   QStringList SelectedFiles;
-  QString TempFolderName;
+  QStringList Filters;
   bool SupressOverwriteWarning;
   
   // remember the last locations we browsed
@@ -125,17 +142,20 @@ public:
     QObject(p),
     Model(new pqFileDialogModel(server, NULL)),
     FavoriteModel(new pqFileDialogFavoriteModel(server, NULL)),
+    RecentModel(new pqFileDialogRecentDirsModel(Model, server, NULL)),
     FileFilter(this->Model),
-    FolderNameEditorWidget(NULL),
     Mode(ExistingFile),
     SupressOverwriteWarning(false)
   {
+  QObject::connect(p, SIGNAL(filesSelected(const QStringList&)),
+    this->RecentModel, SLOT(setChosenFiles(const QStringList&)));
   }
   
   ~pqImplementation()
   {
-    delete this->Model;
+    delete this->RecentModel;
     delete this->FavoriteModel;
+    delete this->Model;
   }
   
   QString getStartPath()
@@ -231,6 +251,8 @@ pqFileDialog::pqFileDialog(
 {
   this->Implementation->Ui.setupUi(this);
 
+  this->Implementation->Ui.Files->setEditTriggers(QAbstractItemView::EditKeyPressed);
+
   this->setWindowTitle(title);
   
   QPixmap back = style()->standardPixmap(QStyle::SP_FileDialogBack);
@@ -264,6 +286,11 @@ pqFileDialog::pqFileDialog(
   this->Implementation->Ui.Favorites->setModel(this->Implementation->FavoriteModel);
   this->Implementation->Ui.Favorites->setSelectionBehavior(QAbstractItemView::SelectRows);
 
+  this->Implementation->Ui.Recent->setModel(
+    this->Implementation->RecentModel);
+  this->Implementation->Ui.Recent->setSelectionBehavior(
+    QAbstractItemView::SelectRows);
+
   this->setFileMode(ExistingFile);
 
   QObject::connect(this->Implementation->Model,
@@ -287,7 +314,7 @@ pqFileDialog::pqFileDialog(
                    SLOT(onNavigate(const QString&)));
 
   QObject::connect(this->Implementation->Ui.FileType, 
-                   SIGNAL(activated(const QString&)), 
+                   SIGNAL(currentIndexChanged(const QString&)), 
                    this, 
                    SLOT(onFilterChange(const QString&)));
   
@@ -295,6 +322,11 @@ pqFileDialog::pqFileDialog(
                    SIGNAL(clicked(const QModelIndex&)), 
                    this, 
                    SLOT(onClickedFavorite(const QModelIndex&)));
+
+  QObject::connect(this->Implementation->Ui.Recent, 
+                   SIGNAL(clicked(const QModelIndex&)), 
+                   this, 
+                   SLOT(onClickedRecent(const QModelIndex&)));
 
   QObject::connect(this->Implementation->Ui.Files, 
                    SIGNAL(clicked(const QModelIndex&)), 
@@ -312,6 +344,11 @@ pqFileDialog::pqFileDialog(
                    this, 
                    SLOT(onActivateFavorite(const QModelIndex&)));
 
+  QObject::connect(this->Implementation->Ui.Recent, 
+                   SIGNAL(activated(const QModelIndex&)), 
+                   this, 
+                   SLOT(onActivateRecent(const QModelIndex&)));
+
   QObject::connect(this->Implementation->Ui.Files, 
                    SIGNAL(activated(const QModelIndex&)), 
                    this, 
@@ -326,10 +363,12 @@ pqFileDialog::pqFileDialog(
   if(filterList.empty())
     {
     this->Implementation->Ui.FileType->addItem("All Files (*)");
+    this->Implementation->Filters << "All Files (*)";
     }
   else
     {
     this->Implementation->Ui.FileType->addItems(filterList);
+    this->Implementation->Filters = filterList;
     }
   this->onFilterChange(this->Implementation->Ui.FileType->currentText());
   
@@ -357,11 +396,23 @@ void pqFileDialog::onCreateNewFolder()
   //   once the user provides a new name for it. 
   //   FIXME: I guess we could insert an item into the model without 
   //    actually creating a new directory but this way I could reuse code.
-  QString dirName = QString("NewFolder");
+  QString dirName = QString("New Folder");
   int i=0;
-  while(!this->Implementation->Model->makeDirEntry(dirName))
+  QString fullDir;
+  while(this->Implementation->Model->dirExists(dirName, fullDir))
     {
-    dirName = QString("NewFolder" + QString::number(i++));
+    dirName = QString("New Folder%1").arg(i++);
+    }
+
+  if(!this->Implementation->Model->mkdir(dirName))
+    {
+    QMessageBox message(
+          QMessageBox::Warning,
+          this->windowTitle(),
+          QString(tr("Unable to create directory %1.")).arg(dirName),
+          QMessageBox::Ok);
+    message.exec();
+    return;
     }
 
   // Get the index of the new directory in the model
@@ -383,84 +434,12 @@ void pqFileDialog::onCreateNewFolder()
     return;
     }
 
-  // Insert a line edit widget at the index in the view. 
-  // THis widget will retain keyboard and mouse focus until 'return' is pressed
-  QLineEdit *editor = new QLineEdit(dirName);
-  editor->setText(dirName);
-  editor->selectAll();
-  this->Implementation->Ui.Files->setIndexWidget(idx,editor); 
-  this->Implementation->Ui.Files->scrollTo(idx); 
-  // Listen for when the user is finished editing
-  QObject::connect(editor,SIGNAL(editingFinished()),this,
-                  SLOT(onFinishedEditingNewFolderName()));
-  editor->setFocus();
-  this->Implementation->Ui.OK->setAutoDefault(false);
-  QObject::disconnect(this->Implementation->Ui.Files, 
-                  SIGNAL(activated(const QModelIndex&)), 
-                  this, 
-                  SLOT(onActivateFile(const QModelIndex&)));
-
-  // Store vars that we'll need access to in the slots
-  this->Implementation->TempFolderName = dirName;
-  this->Implementation->FolderNameEditorWidget = editor;
+  this->Implementation->Ui.Files->scrollTo(idx);
+  this->Implementation->Ui.Files->selectionModel()->select(idx,
+    QItemSelectionModel::Select|QItemSelectionModel::Current);
+  this->Implementation->Ui.Files->edit(idx);
+  this->Implementation->Ui.FileName->clear();
 }
-
-//-----------------------------------------------------------------------------
-void pqFileDialog::onFinishedEditingNewFolderName()
-{
-  // get the name for the new directory provided by the user
-  QString newName = this->Implementation->FolderNameEditorWidget->text();
-  
-  // remove the placeholder directory before creating actual one:
-  this->Implementation->Model->removeDirEntry(this->Implementation->TempFolderName);
-
-  if(!this->Implementation->Model->makeDir(newName))
-    {
-    // FIXME: Pressing return or clicking 'ok' in message box is causing 
-    // onActivateFile() to be called and the file with the current index 
-    // to be opened
-    QMessageBox message(
-          QMessageBox::Warning,
-          this->windowTitle(),
-          QString(tr("A directory named %1 already exists.")).arg(newName),
-          QMessageBox::Ok);
-    message.exec();
-    this->Implementation->Ui.OK->setAutoDefault(true);
-    QObject::connect(this->Implementation->Ui.Files, 
-                    SIGNAL(activated(const QModelIndex&)), 
-                    this, 
-                    SLOT(onActivateFile(const QModelIndex&)));
-    return;
-    }  
-
-  this->Implementation->Ui.OK->setAutoDefault(true);
-
-  QObject::connect(this->Implementation->Ui.Files, 
-                   SIGNAL(activated(const QModelIndex&)), 
-                   this, 
-                   SLOT(onActivateFile(const QModelIndex&)));
-
-  // make sure the new entry is visible, 
-  // also select it (so pressing 'return' will open it which is 
-  //    probably what the user wants to do)
-  QAbstractProxyModel* m = &this->Implementation->FileFilter;
-  int numrows = m->rowCount(QModelIndex());
-  QModelIndex idx;
-  for(int i=0; i<numrows; i++)
-    {
-    idx = m->index(i, 0, QModelIndex());
-    if(newName == m->data(idx, Qt::DisplayRole))
-      {
-      this->Implementation->Ui.Files->scrollTo(idx);
-      // This was cauing the directory to automatically be opened so 
-      // I'm disabling it until I find a fix
-      //this->Implementation->Ui.Files->selectionModel()->setCurrentIndex(
-      //    idx,QItemSelectionModel::ClearAndSelect);
-      break;
-      }
-    }
-}
-
 
 //-----------------------------------------------------------------------------
 void pqFileDialog::onContextMenuRequested(const QPoint &menuPos)
@@ -481,7 +460,6 @@ void pqFileDialog::onContextMenuRequested(const QPoint &menuPos)
 
   menu.exec(this->Implementation->Ui.Files->mapToGlobal(menuPos));
 }
-
 
 //-----------------------------------------------------------------------------
 void pqFileDialog::setFileMode(pqFileDialog::FileMode mode)
@@ -511,6 +489,26 @@ void pqFileDialog::setFileMode(pqFileDialog::FileMode mode)
         this->Implementation->Ui.Favorites->setSelectionMode(
           QAbstractItemView::ExtendedSelection);
         }
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqFileDialog::setRecentlyUsedExtension(const QString& fileExtension)
+{
+  if ( fileExtension == QString() )
+    {
+    // upon the initial use of any kind (e.g., data or screenshot) of dialog
+    // 'fileExtension' is equal /set to an empty string.
+    // In this case, no any user preferences are considered
+    this->Implementation->Ui.FileType->setCurrentIndex(0);
+    }
+  else
+    {
+    int index = this->Implementation->Ui.FileType->findText(fileExtension,
+      Qt::MatchContains);
+    // just in case the provided extension is not in the combobox list
+    index = (index == -1) ? 0 : index;
+    this->Implementation->Ui.FileType->setCurrentIndex(index);
     }
 }
 
@@ -588,9 +586,19 @@ void pqFileDialog::onModelReset()
   QString currentPath = this->Implementation->Model->getCurrentPath();
   QChar separator = this->Implementation->Model->separator();
   QStringList parents = currentPath.split(separator, QString::SkipEmptyParts);
-  if(separator == '/')
+  
+  // put our root back in,  could be \\ (UNC), \ (Windows), / (Unix)
+  if(parents.count())
     {
-    parents.prepend("/");
+    int idx = currentPath.indexOf(parents[0]);
+    if(idx != 0 && idx != -1)
+      {
+      parents.prepend(currentPath.left(idx));
+      }
+    }
+  else
+    {
+    parents.prepend(separator);
     }
 
   for(int i = 0; i != parents.size(); ++i)
@@ -673,6 +681,12 @@ void pqFileDialog::onClickedFavorite(const QModelIndex&)
 }
 
 //-----------------------------------------------------------------------------
+void pqFileDialog::onClickedRecent(const QModelIndex&)
+{
+  this->Implementation->Ui.Files->clearSelection();
+}
+
+//-----------------------------------------------------------------------------
 void pqFileDialog::onClickedFile(const QModelIndex&)
 {
   this->Implementation->Ui.Favorites->clearSelection();
@@ -687,6 +701,14 @@ void pqFileDialog::onActivateFavorite(const QModelIndex& index)
     this->onNavigate(file);
     this->Implementation->Ui.FileName->selectAll();
     }
+}
+
+//-----------------------------------------------------------------------------
+void pqFileDialog::onActivateRecent(const QModelIndex& index)
+{
+  QString file = this->Implementation->RecentModel->filePath(index);
+  this->onNavigate(file);
+  this->Implementation->Ui.FileName->selectAll();
 }
 
 //-----------------------------------------------------------------------------
@@ -719,6 +741,45 @@ QString pqFileDialog::fixFileExtension(
   QString extensionWildcard = GetWildCardsFromFilter(filter).first();
   QString wantedExtension =
     extensionWildcard.mid(extensionWildcard.indexOf('.')+1);
+
+
+  if (!ext.isEmpty())
+    {
+    // Ensure that the extension the user added is indeed of one the supported
+    // types. (BUG #7634).
+    QStringList wildCards;
+    foreach (QString curfilter, this->Implementation->Filters)
+      {
+      wildCards += ::GetWildCardsFromFilter(curfilter);
+      }
+    bool pass = false;
+    foreach (QString wildcard, wildCards)
+      {
+      if (wildcard.indexOf('.') != -1)
+        {
+        // we only need to validate the extension, not the filename.
+        wildcard = QString("*.%1").arg(wildcard.mid(wildcard.indexOf('.')+1));
+        QRegExp regEx = QRegExp(wildcard, Qt::CaseInsensitive, QRegExp::Wildcard);
+        if (regEx.exactMatch(fileInfo.fileName()))
+          {
+          pass = true;
+          break;
+          }
+        }
+      else
+        {
+        // we have a filter which does not specify any rule for the extension.
+        // In that case, just assume the extension matched. 
+        pass = true;
+        break;
+        }
+      }
+    if (!pass)
+      {
+      // force adding of the wantedExtension.
+      ext = QString();
+      }
+    }
 
   QString fixedFilename = filename;
   if(ext.isEmpty() && !wantedExtension.isEmpty() &&
@@ -867,13 +928,30 @@ void pqFileDialog::fileSelectionChanged()
 
   this->Implementation->Ui.FileName->setText(fileString);
 }
-  
+
 bool pqFileDialog::selectFile(const QString& f)
 {
+  // We don't use QFileInfo here since it messes the paths up if the client and
+  // the server are heterogeneous systems.
+  vtkstd::string unix_path = f.toAscii().data();
+  vtksys::SystemTools::ConvertToUnixSlashes(unix_path);
+
+  vtkstd::string filename, dirname;
+  vtkstd::string::size_type slashPos = unix_path.rfind("/");
+  if (slashPos != vtkstd::string::npos)
+    {
+    filename = unix_path.substr(slashPos+1);
+    dirname = unix_path.substr(0, slashPos);
+    }
+  else
+    {
+    filename = unix_path;
+    dirname = "";
+    }
+
   QPointer<QDialog> diag = this;
-  QFileInfo info(f);
-  this->Implementation->Model->setCurrentPath(info.absolutePath());
-  this->Implementation->Ui.FileName->setText(info.fileName());
+  this->Implementation->Model->setCurrentPath(dirname.c_str());
+  this->Implementation->Ui.FileName->setText(filename.c_str());
   this->Implementation->SupressOverwriteWarning = true;
   this->accept();
   if(diag && diag->result() != QDialog::Accepted)

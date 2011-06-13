@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSMSignalAdaptors.cxx,v $
+   Module:    pqSMSignalAdaptors.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -98,47 +98,3 @@ void pqSignalAdaptorProxy::handleProxyChanged()
   emit this->proxyChanged(p);
 }
 
-//*****************************************************************************
-pqSignalAdaptorDouble::pqSignalAdaptorDouble(QObject* _parent,
-  const char* _property, const char* signal): QObject(_parent)
-{
-  this->PropertyName = _property;
-  QObject::connect(_parent, signal, this, SLOT(objectSignalFired()));
-}
-
-//-----------------------------------------------------------------------------
-pqSignalAdaptorDouble::~pqSignalAdaptorDouble()
-{
-}
-
-//-----------------------------------------------------------------------------
-QString pqSignalAdaptorDouble::value()
-{
-  bool convertible = false;
-  double dValue = 
-    QVariant(this->parent()->property(
-        this->PropertyName.toAscii().data())).toDouble(&convertible);
-  return convertible? QString::number(dValue, 'g', 3): "nan";
-}
-
-//-----------------------------------------------------------------------------
-void pqSignalAdaptorDouble::setValue(const QString &string)
-{
-  QVariant sValue(string);
-  bool convertible = false;
-  double dValue = sValue.toDouble(&convertible);
-  this->parent()->setProperty(this->PropertyName.toAscii().data(),
-    (convertible)?QString::number(dValue, 'g', 3): "nan");
-}
-//-----------------------------------------------------------------------------
-void pqSignalAdaptorDouble::objectSignalFired()
-{
-  QString val = this->value();
-  if(val != "nan")
-    {
-    emit this->valueChanged(val);
-    }
-}
-
-//-----------------------------------------------------------------------------
-//-----------------------------------------------------------------------------

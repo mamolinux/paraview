@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVClassNameInformation.h,v $
+  Module:    vtkPVClassNameInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkPVClassNameInformation : public vtkPVInformation
 {
 public:
   static vtkPVClassNameInformation* New();
-  vtkTypeRevisionMacro(vtkPVClassNameInformation, vtkPVInformation);
+  vtkTypeMacro(vtkPVClassNameInformation, vtkPVInformation);
   void PrintSelf(ostream &os, vtkIndent indent);
 
   // Description:

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMImplicitPlaneRepresentationProxy.h,v $
+  Module:    vtkSMImplicitPlaneRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,7 @@ class VTK_EXPORT vtkSMImplicitPlaneRepresentationProxy : public vtkSMWidgetRepre
 {
 public:
   static vtkSMImplicitPlaneRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMImplicitPlaneRepresentationProxy, vtkSMWidgetRepresentationProxy);
+  vtkTypeMacro(vtkSMImplicitPlaneRepresentationProxy, vtkSMWidgetRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 protected:

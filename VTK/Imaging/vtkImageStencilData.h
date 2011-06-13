@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageStencilData.h,v $
+  Module:    vtkImageStencilData.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,7 +31,7 @@ class VTK_IMAGING_EXPORT vtkImageStencilData : public vtkDataObject
 {
 public:
   static vtkImageStencilData *New();
-  vtkTypeRevisionMacro(vtkImageStencilData, vtkDataObject);
+  vtkTypeMacro(vtkImageStencilData, vtkDataObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   void Initialize();
@@ -105,47 +105,22 @@ public:
   vtkGetVector6Macro(Extent, int);
 
   // Description:
-  // Save the previous data spacing.  This should be called only by
-  // vtkImageStencilSource.
-  vtkSetVector3Macro(OldSpacing, double);
-  vtkGetVector3Macro(OldSpacing, double);
-
-  // Description: 
-  // Save the previous data origin.  This should be called only by
-  // vtkImageStencilSource.
-  vtkSetVector3Macro(OldOrigin, double);
-  vtkGetVector3Macro(OldOrigin, double);
-
-  // Description:
   // Allocate space for the sub-extents.  This is called by
   // vtkImageStencilSource.
   void AllocateExtents();
 
   // Description:
-  // WARNING: INTERNAL METHOD - NOT FOR GENERAL USE. 
-  // THIS METHOD IS PART OF THE PIPELINE UPDATE FUNCTIONALITY.
-  // Propagate the update back up the pipeline, and perform the actual 
-  // work of updating on the way down. When the propagate arrives at a
-  // port, block and wait for the asynchronous update to finish on the
-  // other side.
-  // This propagation may early terminate based on the PipelineMTime.
-  void UpdateData();
+  // Fill the sub-extents.
+  void Fill();
 
   // Description:
-  // WARNING: INTERNAL METHOD - NOT FOR GENERAL USE. 
-  // THIS METHOD IS PART OF THE PIPELINE UPDATE FUNCTIONALITY.
-  // The update extent for this object is propagated up the pipeline.
-  // This propagation may early terminate based on the PipelineMTime.
-  void PropagateUpdateExtent();
-
-  // Description:
-  // WARNING: INTERNAL METHOD - NOT FOR GENERAL USE. 
-  // THIS METHOD IS PART OF THE PIPELINE UPDATE FUNCTIONALITY.
-  // Propagate back up the pipeline for ports and trigger the update on the
-  // other side of the port to allow for asynchronous parallel processing in
-  // the pipeline.
-  // This propagation may early terminate based on the PipelineMTime.
-  void TriggerAsynchronousUpdate();
+  // Override these to handle origin, spacing, scalar type, and scalar
+  // number of components.  See vtkDataObject for details.
+  virtual void CopyInformationToPipeline(vtkInformation* request,
+                                         vtkInformation* input,
+                                         vtkInformation* output,
+                                         int forceCopy);
+  virtual void CopyInformationFromPipeline(vtkInformation* request);
 
   //BTX
   // Description:
@@ -163,25 +138,31 @@ public:
   // that lies within Self from Self.   
   virtual void Subtract( vtkImageStencilData * ); 
 
+  // Description:
+  // Replaces the portion of the stencil, supplied as argument, 
+  // that lies within Self from Self.   
+  virtual void Replace( vtkImageStencilData * ); 
+
+  // Description:
+  // Clip the stencil with the supplied extents. In other words, discard data
+  // outside the specified extents. Return 1 if something changed.
+  virtual int Clip( int extent[6] );
+
 protected:
   vtkImageStencilData();
   ~vtkImageStencilData();
+
+  // Description:
+  // Get important info from pipeline.
+  void CopyOriginAndSpacingFromPipeline();
 
   // Description:
   // Merges portions of the stencil that are within Self's extents into 
   // itself. 
   virtual void InternalAdd( vtkImageStencilData * );
   
-  // Description:
-  // Check to see of the Spacing and Origin are different
-  // from the OldSpacing and OldOrigin.
-  int SpacingOrOriginHasChanged();
-
-  // Description:
-  // Previous Spacing and Origin values, so that it is possible to
-  // know when an update is required because they have changed.
-  double OldSpacing[3];
-  double OldOrigin[3];
+  void CollapseAdditionalIntersections(int r2, int idx, int *clist, 
+    int &clistlen);
 
   // Description:
   // The Spacing and Origin of the data.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataSetAttributes.h,v $
+  Module:    vtkDataSetAttributes.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -52,7 +52,7 @@ public:
   // Construct object with copying turned on for all data.
   static vtkDataSetAttributes *New();
   
-  vtkTypeRevisionMacro(vtkDataSetAttributes,vtkFieldData);
+  vtkTypeMacro(vtkDataSetAttributes,vtkFieldData);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -528,9 +528,29 @@ public:
                 vtkDataSetAttributes* dsa, int idx, vtkIdType fromId,
                 vtkIdType toId);
 
+  // Description:
+  // A special form of InterpolateAllocate() to be used with FieldLists. Use it 
+  // when you are interpolating data from a set of vtkDataSetAttributes.
+  // \c Warning: This does not copy the Information object associated with
+  // each data array. This behavior may change in the future.
+  void InterpolateAllocate(vtkDataSetAttributes::FieldList& list, vtkIdType sze=0, 
+                    vtkIdType ext=1000);
+
+  // Description:
+  // Interpolate data set attributes from other data set attributes
+  // given cell or point ids and associated interpolation weights.
+  // Make sure that special form of InterpolateAllocate() that accepts
+  // FieldList has been used. 
+  void InterpolatePoint(
+    vtkDataSetAttributes::FieldList& list,
+    vtkDataSetAttributes *fromPd,
+    int idx, vtkIdType toId, 
+    vtkIdList *ids, double *weights);
+
   friend class vtkDataSetAttributes::FieldList;
 //ETX
 
+//BTX
 protected:
   vtkDataSetAttributes();
   ~vtkDataSetAttributes();
@@ -541,6 +561,11 @@ protected:
                             vtkIdType ext=1000,
                             int shallowCopyArrays=0);
 
+  void InternalCopyAllocate(
+    vtkDataSetAttributes::FieldList& list,
+    int ctype,
+    vtkIdType sze, vtkIdType ext);
+
   // Description:
   // Initialize all of the object's data to NULL
   virtual void InitializeFields();
@@ -548,9 +573,7 @@ protected:
   int AttributeIndices[NUM_ATTRIBUTES]; //index to attribute array in field data
   int CopyAttributeFlags[ALLCOPY][NUM_ATTRIBUTES]; //copy flag for attribute data
 
-//BTX
   vtkFieldData::BasicIterator RequiredArrays;
-//ETX
 
   int* TargetIndices;
 
@@ -565,7 +588,6 @@ private:
   int SetAttribute(vtkAbstractArray* da, int attributeType);
   static int CheckNumberOfComponents(vtkAbstractArray* da, int attributeType);
 
-//BTX
   vtkFieldData::BasicIterator  ComputeRequiredArrays(vtkDataSetAttributes* pd, int ctype);
 
 private:
@@ -581,9 +603,18 @@ public:
   public:
     FieldList(int numInputs);
     ~FieldList();
+    void PrintSelf(ostream &os, vtkIndent indent);
 
     void InitializeFieldList(vtkDataSetAttributes* dsa);
     void IntersectFieldList(vtkDataSetAttributes* dsa);
+
+    // Description:
+    // Similar to IntersectFieldList() except that it builds a union of the
+    // array list. To determine the active attributes, it still, however, takes
+    // an intersection.
+    // WARNING!!!-IntersectFieldList() and UnionFieldList() should not be
+    // intermixed. 
+    void UnionFieldList(vtkDataSetAttributes* dsa);
 
     //Determine whether data is available
     int IsAttributePresent(int attrType); //true/false attributes specified
@@ -591,6 +622,8 @@ public:
     // Accessor methods.
     int GetNumberOfFields() { return this->NumberOfFields; }
     int GetFieldIndex(int i) { return this->FieldIndices[i]; }
+    const char* GetFieldName(int i) { return this->Fields[i]; }
+    int GetFieldComponents(int i) { return this->FieldComponents[i]; }
     int GetDSAIndex(int index, int i) { return this->DSAIndices[index][i]; }
     
     friend class vtkDataSetAttributes;
@@ -599,23 +632,26 @@ public:
     FieldList(const FieldList&) {} //prevent these methods from being used
     void operator=(const FieldList&) {}
 
+    void SetFieldIndex(int i, int index)
+      { this->FieldIndices[i] = index; }
   private:
     void SetField(int index, vtkAbstractArray *da);
     void RemoveField(const char *name);
     void ClearFields();
-    
-    //These keep track of what is common across datasets
-    char** Fields; //the names of the fields (first five are named attributes)
-    int *FieldTypes; //the types of the fields (first five are named 
-                     //attributes)
-    int *FieldComponents; //the number of components in each  fields 
-                          // (first five are named attributes)
-    int *FieldIndices; //output data array index 
-                       // (first five are named attributes)
-    vtkLookupTable **LUT; //luts associated with each array
-    vtkIdType NumberOfTuples; //a running total of values
-    int NumberOfFields; //the number of fields
-    
+    void GrowBy(unsigned int delta);
+
+    int NumberOfFields; //the number of fields (including five named attributes)
+    // These keep track of what is common across datasets. The first
+    // five items are always named attributes.
+    char** Fields;                     // the names of the fields
+    int *FieldTypes;                   // the types of the fields
+    int *FieldComponents;              // the number of components in field
+    int *FieldIndices;                 // output data array index
+    vtkLookupTable **LUT;              // luts associated with each array
+    vtkInformation **FieldInformation; // Information map associated with each array
+
+    vtkIdType NumberOfTuples; // a running total of values
+
     //For every vtkDataSetAttributes that are processed, keep track of the 
     //indices into various things. The indices are organized so that the
     //first NUM_ATTRIBUTES refer to attributes, the next refer to the 

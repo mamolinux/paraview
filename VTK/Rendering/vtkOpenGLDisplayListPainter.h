@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLDisplayListPainter.h,v $
+  Module:    vtkOpenGLDisplayListPainter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -14,8 +14,10 @@
 =========================================================================*/
 // .NAME vtkOpenGLDisplayListPainter - display list painter using OpenGL.
 // .SECTION Description
-// Note that this painter builds separate display lists for each
-// type i.e. verts,lines,polys,tstrips.
+// vtkOpenGLDisplayListPainter creates an OpenGL display list for rendering.
+// This painter creates a different display list for every render request with a
+// different set of typeflags. If any of the data or inputs change, then all
+// display lists are discarded.
 
 #ifndef __vtkOpenGLDisplayListPainter_h
 #define __vtkOpenGLDisplayListPainter_h
@@ -26,7 +28,7 @@ class VTK_RENDERING_EXPORT vtkOpenGLDisplayListPainter : public vtkDisplayListPa
 {
 public:
   static vtkOpenGLDisplayListPainter* New();
-  vtkTypeRevisionMacro(vtkOpenGLDisplayListPainter, vtkDisplayListPainter);
+  vtkTypeMacro(vtkOpenGLDisplayListPainter, vtkDisplayListPainter);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 
@@ -35,24 +37,26 @@ public:
   // The parameter window could be used to determine which graphic
   // resources to release. In this case, releases the display lists.
   virtual void ReleaseGraphicsResources(vtkWindow *);
+//BTX
 protected:
   vtkOpenGLDisplayListPainter();
   ~vtkOpenGLDisplayListPainter();
 
-  unsigned int ListIds[4];
-  vtkTimeStamp BuildTimes[4];
-
-  void ReleaseList(int index);
 
   // Description:
   // If not using ImmediateModeRendering, this will build a display list,
   // if outdated and use the display list.
   virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor, 
-    unsigned long typeflags);
+                              unsigned long typeflags,
+                              bool forceCompileOnly);
 
 private:
   vtkOpenGLDisplayListPainter(const vtkOpenGLDisplayListPainter&); // Not implemented.
   void operator=(const vtkOpenGLDisplayListPainter&); // Not implemented.
+
+  class vtkInternals;
+  vtkInternals* Internals;
+//ETX
 };
 
 #endif

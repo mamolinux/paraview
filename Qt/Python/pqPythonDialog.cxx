@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPythonDialog.cxx,v $
+   Module:    pqPythonDialog.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -29,17 +29,15 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-
 #include "pqPythonDialog.h"
 #include "ui_pqPythonDialog.h"
-
+#include "pqApplicationCore.h"
 #include "pqFileDialog.h"
+#include "pqSettings.h"
 
-#include <pqApplicationCore.h>
-#include <pqSettings.h>
-
-#include <QFile>
+#include <QCloseEvent>
 #include <QtDebug>
+#include <QFile>
 
 //////////////////////////////////////////////////////////////////////
 // pqPythonDialog::pqImplementation
@@ -49,25 +47,37 @@ struct pqPythonDialog::pqImplementation
   Ui::pqPythonDialog Ui;
 };
 
-pqPythonDialog::pqPythonDialog(QWidget* Parent, int argc, char** argv) :
-  QDialog(Parent),
+pqPythonDialog::pqPythonDialog(QWidget* Parent) :
+  Superclass(Parent),
   Implementation(new pqImplementation())
 {
   this->Implementation->Ui.setupUi(this);
   this->setObjectName("pythonDialog");
   this->setWindowTitle(tr("Python Shell"));
-  
+
   QObject::connect(
     this->Implementation->Ui.clear,
     SIGNAL(clicked()),
     this,
     SLOT(clearConsole()));
+
+  QObject::connect(
+    this->Implementation->Ui.close,
+    SIGNAL(clicked()),
+    this,
+    SLOT(close()));
     
   QObject::connect(
     this->Implementation->Ui.runScript,
     SIGNAL(clicked()),
     this,
     SLOT(runScript()));
+    
+  QObject::connect(
+    this->Implementation->Ui.reset,
+    SIGNAL(clicked()),
+    this,
+    SLOT(initializeInterpretor()));                
 
   QObject::connect(
     this->Implementation->Ui.shellWidget,
@@ -86,16 +96,45 @@ pqPythonDialog::pqPythonDialog(QWidget* Parent, int argc, char** argv) :
     SIGNAL(executing(bool)),
     this->Implementation->Ui.close,
     SLOT(setDisabled(bool)));
-
-  this->Implementation->Ui.shellWidget->InitializeInterpretor(argc, argv);
-  
+    
   pqApplicationCore::instance()->settings()->restoreState("PythonDialog", *this);
 }
 
 pqPythonDialog::~pqPythonDialog()
 {
-  pqApplicationCore::instance()->settings()->saveState(*this, "PythonDialog");
+  pqApplicationCore::instance()->settings()->setValue(
+    "PythonDialog/splitter", this->Implementation->Ui.splitter->saveState());
+
+  // Only save geometry state if visible.  If not visible, the dialog reports
+  // its position to be [0,0].  If not visible, then we have already saved
+  // the correct geometry state in closeEvent().
+  if (this->isVisible())
+    {
+    pqApplicationCore::instance()->settings()->saveState(*this, "PythonDialog");
+    }
   delete Implementation;
+}
+
+void pqPythonDialog::restoreSplitterState()
+{
+  this->Implementation->Ui.splitter->restoreState(
+    pqApplicationCore::instance()->settings()->value("PythonDialog/splitter").toByteArray());
+}
+
+void pqPythonDialog::closeEvent(QCloseEvent *event)
+{
+  pqApplicationCore::instance()->settings()->saveState(*this, "PythonDialog");
+  event->accept();
+}
+
+pqPythonShell* pqPythonDialog::shell()
+{
+  return this->Implementation->Ui.shellWidget;
+}
+
+QSplitter* pqPythonDialog::splitter()
+{
+  return this->Implementation->Ui.splitter;
 }
 
 void pqPythonDialog::runScript()
@@ -134,6 +173,11 @@ void pqPythonDialog::runScript(const QStringList& files)
     }
 }
 
+void pqPythonDialog::print(const QString& msg)
+{
+  this->Implementation->Ui.shellWidget->printMessage(msg);
+}
+
 void pqPythonDialog::runString(const QString& str)
 {
   this->Implementation->Ui.shellWidget->executeScript(str);
@@ -142,5 +186,11 @@ void pqPythonDialog::runString(const QString& str)
 void pqPythonDialog::clearConsole()
 {
   this->Implementation->Ui.shellWidget->clear();
+}
+
+void pqPythonDialog::initializeInterpretor()
+{
+  this->Implementation->Ui.shellWidget->initializeInterpretor();
+  emit this->interpreterInitialized();
 }
 

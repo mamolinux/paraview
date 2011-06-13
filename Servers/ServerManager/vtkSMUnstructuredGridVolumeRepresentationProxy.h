@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMUnstructuredGridVolumeRepresentationProxy.h,v $
+  Module:    vtkSMUnstructuredGridVolumeRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@ class VTK_EXPORT vtkSMUnstructuredGridVolumeRepresentationProxy :
 {
 public:
   static vtkSMUnstructuredGridVolumeRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMUnstructuredGridVolumeRepresentationProxy, 
+  vtkTypeMacro(vtkSMUnstructuredGridVolumeRepresentationProxy,
     vtkSMPropRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
@@ -45,6 +45,16 @@ public:
   vtkGetMacro(SupportsHAVSMapper,   int);
   vtkGetMacro(SupportsBunykMapper,  int);
   vtkGetMacro(SupportsZSweepMapper, int);
+
+  // Description:
+  // Set the active volume mapper by enum index.
+  void SetSelectedMapperIndex(int);
+  vtkGetMacro(SelectedMapperIndex, int);
+
+  // Description:
+  // Set the active volume mapper by enum index only if
+  // the mapper is supported.
+  void SetSelectedMapperIndexIfSupported(int);
 
   // Description:
   // Convenience methods for switching between volume
@@ -156,7 +166,7 @@ protected:
   void UpdateRenderViewExtensions(vtkSMViewProxy*);
   
   // Unstructured volume rendering classes
-  vtkSMProxy* VolumeFilter;
+  vtkSMSourceProxy* VolumeFilter;
   vtkSMProxy* VolumePTMapper;
   vtkSMProxy* VolumeHAVSMapper;
   vtkSMProxy* VolumeBunykMapper;
@@ -172,6 +182,7 @@ protected:
   int SupportsZSweepMapper;
   int SupportsBunykMapper;
   int RenderViewExtensionsTested;
+  int SelectedMapperIndex;
 
 private:
   vtkSMUnstructuredGridVolumeRepresentationProxy(const vtkSMUnstructuredGridVolumeRepresentationProxy&); // Not implemented

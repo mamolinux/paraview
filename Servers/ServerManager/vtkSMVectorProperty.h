@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMVectorProperty.h,v $
+  Module:    vtkSMVectorProperty.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@
 class VTK_EXPORT vtkSMVectorProperty : public vtkSMProperty
 {
 public:
-  vtkTypeRevisionMacro(vtkSMVectorProperty, vtkSMProperty);
+  vtkTypeMacro(vtkSMVectorProperty, vtkSMProperty);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -94,6 +94,14 @@ public:
   // Copy all property values.
   virtual void Copy(vtkSMProperty* src);
 
+  // Description:
+  // If SetNumberCommand is set, it is called before Command
+  // with the number of arguments as the parameter.
+  vtkSetStringMacro(SetNumberCommand);
+  vtkGetStringMacro(SetNumberCommand);
+
+  char* SetNumberCommand;
+
 protected:
   vtkSMVectorProperty();
   ~vtkSMVectorProperty();
@@ -107,7 +115,7 @@ protected:
   // Description:
   // Updates state from an XML element. Returns 0 on failure.
   virtual int LoadState(vtkPVXMLElement* element, 
-    vtkSMStateLoaderBase* loader, int loadLastPushedValues=0);
+    vtkSMProxyLocator* loader, int loadLastPushedValues=0);
 
   // Description:
   // Set the appropriate ivars from the xml element.

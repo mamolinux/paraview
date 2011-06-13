@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: v_vector.h,v $
+  Module:    v_vector.h
 
   Copyright (c) 2006 Sandia Corporation.
   All rights reserved.
@@ -21,7 +21,9 @@
  *
  */
 
-
+// .SECTION Thanks
+// Prior to its inclusion within VTK, this code was developed by the CUBIT
+// project at Sandia National Laboratories. 
 
 #ifndef VERDICT_VECTOR
 #define VERDICT_VECTOR

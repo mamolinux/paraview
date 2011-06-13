@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMedicalImageProperties.h,v $
+  Module:    vtkMedicalImageProperties.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -32,7 +32,7 @@ class VTK_IO_EXPORT vtkMedicalImageProperties : public vtkObject
 {
 public:
   static vtkMedicalImageProperties *New();
-  vtkTypeRevisionMacro(vtkMedicalImageProperties,vtkObject);
+  vtkTypeMacro(vtkMedicalImageProperties,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -68,8 +68,9 @@ public:
 
   // For Tcl:
   // From C++ use GetPatientAge + GetAgeAsField
-  // Those function parse a DICOM string, and return the value of the number expressed
-  // this is either expressed in year, month or days. Thus if a string is expressed in years
+  // Those function parse a DICOM string, and return the value of the number
+  // expressed this is either expressed in year, month or days. Thus if a
+  // string is expressed in years 
   // GetPatientAgeDay/GetPatientAgeWeek/GetPatientAgeMonth will return 0 
   int GetPatientAgeYear();
   int GetPatientAgeMonth();
@@ -96,6 +97,13 @@ public:
   int GetPatientBirthDateDay();
 
   // Description:
+  // Study Date
+  // Format: yyyymmdd
+  // For ex: DICOM (0008,0020) = 20030617
+  vtkSetStringMacro(StudyDate);
+  vtkGetStringMacro(StudyDate);
+
+  // Description:
   // Acquisition Date
   // Format: yyyymmdd
   // For ex: DICOM (0008,0022) = 20030617
@@ -109,6 +117,13 @@ public:
   int GetAcquisitionDateDay();
 
   // Description:
+  // Study Time
+  // Format: hhmmss.frac (any trailing component(s) can be ommited)
+  // For ex: DICOM (0008,0030) = 162552.0705 or 230012, or 0012
+  vtkSetStringMacro(StudyTime);
+  vtkGetStringMacro(StudyTime);
+
+  // Description:
   // Acquisition time
   // Format: hhmmss.frac (any trailing component(s) can be ommited)
   // For ex: DICOM (0008,0032) = 162552.0705 or 230012, or 0012
@@ -116,7 +131,7 @@ public:
   vtkGetStringMacro(AcquisitionTime);
 
   // Description:
-  // Image Date
+  // Image Date aka Content Date
   // Format: yyyymmdd
   // For ex: DICOM (0008,0023) = 20030617
   vtkSetStringMacro(ImageDate);
@@ -133,6 +148,12 @@ public:
   // different fields namely: year month day
   // Return 0 on error, 1 on success
   static int GetDateAsFields(const char *date, int &year, int &month, int &day);
+
+  // Description:
+  // Take as input a string in VR:TM format (HHMMSS) and extract the
+  // different fields namely: hour, minute and second
+  // Return 0 on error, 1 on success
+  static int GetTimeAsFields(const char *time, int &hour, int &minute, int &second /* , long &milliseconds */);
 
   // Description:
   // Take as input a string in ISO 8601 date (YYYY/MM/DD) and construct a
@@ -279,21 +300,39 @@ public:
   vtkGetStringMacro(Exposure);
 
   // Description:
-  // Copy the contents of p to this instance.
-  virtual void DeepCopy(vtkMedicalImageProperties *p);
+  // Get the direction cosine (default to 1,0,0,0,1,0)
+  vtkSetVector6Macro(DirectionCosine,double);
+  vtkGetVector6Macro(DirectionCosine,double);
+
+  // Interface to allow insertion of user define values, for instance in DICOM
+  // one would want to 
+  // store the Protocol Name (0018,1030), in this case one would do:
+  // AddUserDefinedValue( "Protocol Name", "T1W/SE/1024" );
+  virtual void AddUserDefinedValue(const char *name, const char *value);
+  virtual const char *GetUserDefinedValue(const char *name);
+  virtual unsigned int GetNumberOfUserDefinedValues();
+  virtual const char *GetUserDefinedNameByIndex(unsigned int idx);
+  virtual const char *GetUserDefinedValueByIndex(unsigned int idx);
+  virtual void RemoveAllUserDefinedValues();
 
   // Description:
   // Add/Remove/Query the window/level presets that may have been associated
   // to a medical image. Window is also known as 'width', level is also known
   // as 'center'. The same window/level pair can not be added twice.
-  // As a convenience, a comment can be associated to a preset.
-  // For ex: DICOM Window Center (0028,1050) = 00045\000470
+  // As a convenience, a comment (aka Explanation) can be associated to
+  // a preset.
+  // For ex:
+  // \verbatim
+  //         DICOM Window Center (0028,1050) = 00045\000470
   //         DICOM Window Width  (0028,1051) = 0106\03412
-  virtual void AddWindowLevelPreset(double w, double l);
+  //         DICOM Window Center Width Explanation (0028,1055) = WINDOW1\WINDOW2
+  // \endverbatim
+  virtual int AddWindowLevelPreset(double w, double l);
   virtual void RemoveWindowLevelPreset(double w, double l);
   virtual void RemoveAllWindowLevelPresets();
   virtual int GetNumberOfWindowLevelPresets();
   virtual int HasWindowLevelPreset(double w, double l);
+  virtual int GetWindowLevelPresetIndex(double w, double l);
   virtual int GetNthWindowLevelPreset(int idx, double *w, double *l);
   virtual double* GetNthWindowLevelPreset(int idx);
   virtual void SetNthWindowLevelPresetComment(int idx, const char *comment);
@@ -301,8 +340,9 @@ public:
 
   // Description: 
   // Mapping from a sliceidx within a volumeidx into a DICOM Instance UID
-  // Some DICOM reader can populate this structure so that later on from a slice index
-  // in a vtkImageData volume we can backtrack and find out which 2d slice it was coming from
+  // Some DICOM reader can populate this structure so that later on from 
+  // a slice index in a vtkImageData volume we can backtrack and find out
+  // which 2d slice it was coming from
   const char *GetInstanceUIDFromSliceID(int volumeidx, int sliceid);
   void SetInstanceUIDFromSliceID(int volumeidx, int sliceid, const char *uid);
   
@@ -311,22 +351,28 @@ public:
   // not found.
   int GetSliceIDFromInstanceUID(int &volumeidx, const char *uid);
 
-//BTX
+  //BTX
   typedef enum {
     AXIAL = 0,
     CORONAL,
     SAGITTAL
   } OrientationType;
-//ETX
+  //ETX
   int GetOrientationType(int volumeidx);
   void SetOrientationType(int volumeidx, int orientation);
   static const char *GetStringFromOrientationType(unsigned int type);
+
+  // Description:
+  // Copy the contents of p to this instance.
+  virtual void DeepCopy(vtkMedicalImageProperties *p);
 
 protected:
   vtkMedicalImageProperties();
   ~vtkMedicalImageProperties();
 
+  char *StudyDate;
   char *AcquisitionDate;
+  char *StudyTime;
   char *AcquisitionTime;
   char *ConvolutionKernel;
   char *EchoTime;
@@ -355,6 +401,7 @@ protected:
   char *StudyDescription;
   char *StudyID;
   char *XRayTubeCurrent;
+  double DirectionCosine[6];
 
   // Description:
   // PIMPL Encapsulation for STL containers

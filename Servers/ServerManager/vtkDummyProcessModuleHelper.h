@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkDummyProcessModuleHelper.h,v $
+  Module:    vtkDummyProcessModuleHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -31,7 +31,7 @@ class VTK_EXPORT vtkDummyProcessModuleHelper : public vtkProcessModuleGUIHelper
 {
 public: 
   static vtkDummyProcessModuleHelper* New();
-  vtkTypeRevisionMacro(vtkDummyProcessModuleHelper,vtkProcessModuleGUIHelper);
+  vtkTypeMacro(vtkDummyProcessModuleHelper,vtkProcessModuleGUIHelper);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description: 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: ServersFiltersPrintSelf.cxx,v $
+  Module:    ServersFiltersPrintSelf.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,11 +17,9 @@
 #include "vtkAppendRectilinearGrid.h"
 #include "vtkAttributeDataReductionFilter.h"
 #include "vtkCameraManipulator.h"
-#include "vtkCaveRenderManager.h"
 #include "vtkCleanUnstructuredGrid.h"
 #include "vtkClientServerMoveData.h"
 #include "vtkCompleteArrays.h"
-#include "vtkCSVReader.h"
 #include "vtkCSVWriter.h"
 #include "vtkExtractHistogram.h"
 #include "vtkExtractScatterPlot.h"
@@ -65,7 +63,6 @@
 #include "vtkPVLinearExtrusionFilter.h"
 #include "vtkPVLODActor.h"
 #include "vtkPVLODVolume.h"
-#include "vtkPVLookupTable.h"
 #include "vtkPVMain.h"
 #include "vtkPVRenderViewProxy.h"
 #include "vtkPVServerArrayHelper.h"
@@ -74,8 +71,6 @@
 #include "vtkPVServerObject.h"
 #include "vtkPVServerSelectTimeSet.h"
 #include "vtkPVServerTimeSteps.h"
-#include "vtkPVServerXDMFParameters.h"
-#include "vtkPVSummaryHelper.h"
 #include "vtkPVTextSource.h"
 #include "vtkPVTrackballMoveActor.h"
 #include "vtkPVTrackballPan.h"
@@ -83,7 +78,7 @@
 #include "vtkPVTrackballRotate.h"
 #include "vtkPVTrackballZoom.h"
 #include "vtkPVUpdateSuppressor.h"
-#include "vtkPVVisibleCellSelector.h"
+#include "vtkPVHardwareSelector.h"
 #include "vtkPVXMLElement.h"
 #include "vtkPVXMLParser.h"
 #include "vtkReductionFilter.h"
@@ -110,6 +105,7 @@
 # include "vtkBalancedRedistributePolyData.h"
 # include "vtkRedistributePolyData.h"
 # ifdef PARAVIEW_USE_ICE_T
+#  include "vtkCaveRenderManager.h"
 #  include "vtkDesktopDeliveryClient.h"
 #  include "vtkDesktopDeliveryServer.h"
 //#include "vtkExtractCTHPart2.h"
@@ -132,11 +128,9 @@ int main(int , char *[])
   c = vtkAppendRectilinearGrid::New(); c->Print(cout); c->Delete();
   c = vtkAttributeDataReductionFilter::New(); c->Print(cout); c->Delete();
   c = vtkCameraManipulator::New(); c->Print(cout); c->Delete();
-  c = vtkCaveRenderManager::New(); c->Print(cout); c->Delete();
   c = vtkCleanUnstructuredGrid::New(); c->Print(cout); c->Delete();
   c = vtkClientServerMoveData::New(); c->Print(cout); c->Delete();
   c = vtkCompleteArrays::New(); c->Print(cout); c->Delete();
-  c = vtkCSVReader::New(); c->Print(cout); c->Delete();
   c = vtkCSVWriter::New(); c->Print(cout); c->Delete();
   c = vtkExtractHistogram::New(); c->Print(cout); c->Delete();
   c = vtkExtractScatterPlot::New(); c->Print(cout); c->Delete();
@@ -179,7 +173,6 @@ int main(int , char *[])
   c = vtkPVLinearExtrusionFilter::New(); c->Print(cout); c->Delete();
   c = vtkPVLODActor::New(); c->Print(cout); c->Delete();
   c = vtkPVLODVolume::New(); c->Print(cout); c->Delete();
-  c = vtkPVLookupTable::New(); c->Print(cout); c->Delete();
   c = vtkPVMain::New(); c->Print(cout); c->Delete();
   c = vtkPVRenderViewProxy::New(); c->Print(cout); c->Delete();
   c = vtkPVServerArrayHelper::New(); c->Print(cout); c->Delete();
@@ -188,8 +181,6 @@ int main(int , char *[])
   c = vtkPVServerObject::New(); c->Print(cout); c->Delete();
   c = vtkPVServerSelectTimeSet::New(); c->Print(cout); c->Delete();
   c = vtkPVServerTimeSteps::New(); c->Print(cout); c->Delete();
-  c = vtkPVServerXDMFParameters::New(); c->Print(cout); c->Delete();
-  c = vtkPVSummaryHelper::New(); c->Print(cout); c->Delete();
   c = vtkPVTextSource::New(); c->Print(cout); c->Delete();
   c = vtkPVTrackballMoveActor::New(); c->Print(cout); c->Delete();
   c = vtkPVTrackballPan::New(); c->Print(cout); c->Delete();
@@ -197,7 +188,7 @@ int main(int , char *[])
   c = vtkPVTrackballRotate::New(); c->Print(cout); c->Delete();
   c = vtkPVTrackballZoom::New(); c->Print(cout); c->Delete();
   c = vtkPVUpdateSuppressor::New(); c->Print(cout); c->Delete();
-  c = vtkPVVisibleCellSelector::New(); c->Print(cout); c->Delete();
+  c = vtkPVHardwareSelector::New(); c->Print(cout); c->Delete();
   c = vtkPVXMLElement::New(); c->Print(cout); c->Delete();
   c = vtkPVXMLParser::New(); c->Print(cout); c->Delete();
   c = vtkReductionFilter::New(); c->Print(cout); c->Delete();
@@ -224,6 +215,7 @@ int main(int , char *[])
   c = vtkBalancedRedistributePolyData::New(); c->Print(cout); c->Delete();
   c = vtkRedistributePolyData::New(); c->Print(cout); c->Delete();
 # ifdef PARAVIEW_USE_ICE_T
+  c = vtkCaveRenderManager::New(); c->Print(cout); c->Delete();
   c = vtkDesktopDeliveryClient::New(); c->Print(cout); c->Delete();
   c = vtkDesktopDeliveryServer::New(); c->Print(cout); c->Delete();
 //  c = vtkExtractCTHPart2::New(); c->Print(cout); c->Delete();

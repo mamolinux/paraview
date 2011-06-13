@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqColorScaleEditor.h,v $
+   Module:    pqColorScaleEditor.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -41,8 +41,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QDialog>
 
 class pqColorScaleEditorForm;
-class pqPipelineRepresentation;
+class pqDataRepresentation;
 class pqScalarBarRepresentation;
+class pqScalarOpacityFunction;
 class pqScalarsToColors;
 class QHideEvent;
 class QShowEvent;
@@ -59,7 +60,7 @@ public:
   virtual ~pqColorScaleEditor();
 
 public slots:
-  void setRepresentation(pqPipelineRepresentation *display);
+  void setRepresentation(pqDataRepresentation *display);
 
 protected:
   virtual void showEvent(QShowEvent *e);
@@ -71,7 +72,6 @@ private slots:
   void handleEditorPointMoved();
   void handleEditorPointMoveFinished();
   void handleEditorAddOrDelete();
-  void handleEditorAdd(int index);
   void setColors();
   void changeCurrentColor();
 
@@ -87,13 +87,12 @@ private slots:
   void savePreset();
   void loadPreset();
 
-  void setComponent(int index);
-
   void setLogScale(bool on);
 
   void setAutoRescale(bool on);
   void rescaleToNewRange();
   void rescaleToDataRange();
+  void rescaleToDataRangeOverTime();
 
   void setUseDiscreteColors(bool on);
   void setSizeFromText();
@@ -112,6 +111,7 @@ private slots:
   void setLegendComponent(const QString &text);
   void setLegendTitle(const QString &name, const QString &component);
   void updateLegendTitle();
+  void updateLabelFormatControls();
   //@}
 
   /// \name Cleanup Methods
@@ -119,6 +119,9 @@ private slots:
   void cleanupDisplay();
   void cleanupLegend();
   //@}
+  
+  /// MakeDefaultButton callback.
+  void makeDefault();
 
 private:
   void loadBuiltinColorPresets();
@@ -135,8 +138,9 @@ private:
 private:
   pqColorScaleEditorForm *Form;
   vtkTransferFunctionViewer *Viewer;
-  pqPipelineRepresentation *Display;
+  pqDataRepresentation *Display;
   pqScalarsToColors *ColorMap;
+  pqScalarOpacityFunction *OpacityFunction;
   pqScalarBarRepresentation *Legend;
 };
 

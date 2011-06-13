@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPConvertSelection.h,v $
+  Module:    vtkPConvertSelection.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkPConvertSelection : public vtkConvertSelection
 {
 public:
   static vtkPConvertSelection* New();
-  vtkTypeRevisionMacro(vtkPConvertSelection, vtkConvertSelection);
+  vtkTypeMacro(vtkPConvertSelection, vtkConvertSelection);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

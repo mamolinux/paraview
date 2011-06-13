@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqServerManagerModelItem.h,v $
+   Module:    pqServerManagerModelItem.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -40,19 +40,27 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqCoreExport.h"
 #include <QObject>
 
-
+class vtkEventQtSlotConnect;
 class PQCORE_EXPORT pqServerManagerModelItem : public QObject
 {
   Q_OBJECT
 
 public:
   pqServerManagerModelItem(QObject* parent=NULL);
-  virtual ~pqServerManagerModelItem() {}
+  virtual ~pqServerManagerModelItem();
+
+protected:
+  /// All subclasses generally need some vtkEventQtSlotConnect instance to
+  /// connect to VTK events. This provides access to a vtkEventQtSlotConnect
+  /// instance which all subclasses can use for listening to events.
+  vtkEventQtSlotConnect* getConnector();
 
 protected slots:
   // called when input property on display changes. We must detect if
   // (and when) the display is connected to a new proxy.
   virtual void onInputChanged() { };
+private:
+  vtkEventQtSlotConnect* Connector;
 };
 
 #endif

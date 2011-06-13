@@ -17,9 +17,12 @@ IF(CMAKE_SYSTEM MATCHES "SunOS.*")
   ENDIF(NOT CMAKE_COMPILER_IS_GNUCXX)
 ENDIF(CMAKE_SYSTEM MATCHES "SunOS.*")
 
+# A GCC compiler.
 IF(CMAKE_COMPILER_IS_GNUCXX)
-# A GCC compiler.  Quiet warning about strstream deprecation.
-  SET(VTK_REQUIRED_CXX_FLAGS "${VTK_REQUIRED_CXX_FLAGS} -Wno-deprecated")
+  # Quiet warning about strstream deprecation if appropriate.
+  IF(NOT VTK_LEGACY_REMOVE)
+    SET(VTK_REQUIRED_CXX_FLAGS "${VTK_REQUIRED_CXX_FLAGS} -Wno-deprecated")
+  ENDIF(NOT VTK_LEGACY_REMOVE)
   IF(WIN32)
 # The platform is gcc on cygwin.
     SET(VTK_REQUIRED_CXX_FLAGS "${VTK_REQUIRED_CXX_FLAGS} -mwin32")
@@ -53,20 +56,49 @@ ELSE(CMAKE_COMPILER_IS_GNUCXX)
       "${VTK_REQUIRED_CXX_FLAGS} -Wl,-woff84 -woff 15 -woff 84 -woff 3439 -woff 1424 -woff 3201")
     SET(VTK_REQUIRED_C_FLAGS "${VTK_REQUIRED_C_FLAGS} -woff 3439")
   ENDIF(CMAKE_SYSTEM MATCHES "IRIX.*")
-#silence duplicate symbol warnings on AIX
   IF(CMAKE_SYSTEM MATCHES "AIX.*")
+    # allow t-ypeid and d-ynamic_cast usage (normally off by default on xlC)
+    SET(VTK_REQUIRED_CXX_FLAGS "${VTK_REQUIRED_CXX_FLAGS} -qrtti=all")
+    # silence duplicate symbol warnings on AIX
     SET(VTK_REQUIRED_EXE_LINKER_FLAGS "${VTK_REQUIRED_EXE_LINKER_FLAGS} -bhalt:5")
     SET(VTK_REQUIRED_SHARED_LINKER_FLAGS "${VTK_REQUIRED_SHARED_LINKER_FLAGS} -bhalt:5")
     SET(VTK_REQUIRED_MODULE_LINKER_FLAGS "${VTK_REQUIRED_MODULE_LINKER_FLAGS} -bhalt:5")
   ENDIF(CMAKE_SYSTEM MATCHES "AIX.*")
+  IF(CMAKE_SYSTEM MATCHES "HP-UX.*")
+     SET(VTK_REQUIRED_C_FLAGS
+         "${VTK_REQUIRED_C_FLAGS} +W2111 +W2236 +W4276")
+     SET(VTK_REQUIRED_CXX_FLAGS
+         "${VTK_REQUIRED_CXX_FLAGS} +W2111 +W2236 +W4276")
+  ENDIF(CMAKE_SYSTEM MATCHES "HP-UX.*")
 ENDIF(CMAKE_COMPILER_IS_GNUCXX)
 
 IF(APPLE)
-  SET(CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS "${CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS} -Wl,-flat_namespace,-U,_environ")
-  SET(CMAKE_SHARED_MODULE_CREATE_C_FLAGS "${CMAKE_SHARED_MODULE_CREATE_C_FLAGS} -Wl,-flat_namespace,-U,_environ")
+  # Darwin versions:
+  #   6.x == Mac OSX 10.2
+  #   7.x == Mac OSX 10.3
+  #   8.x == Mac OSX 10.4
+  #   9.x == Mac OSX 10.5
+  STRING(REGEX REPLACE "^([0-9]+)\\.([0-9]+).*$" "\\1" DARWIN_MAJOR_VERSION "${CMAKE_SYSTEM_VERSION}")
+  # Starting 10.4, Tcl/Tk now uses dlopen(RLTD_LOCAL) to load dylib libraries.
+  # While they could not be convinced to use the default RLTD_GLOBAL, they
+  # suggested the workaround was to stop using -flat_namespace.
+  # see https://sourceforge.net/tracker/?func=detail&atid=110894&aid=1961211&group_id=10894
+  IF("${DARWIN_MAJOR_VERSION}" LESS 8)
+    SET(CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS 
+      "${CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS} -Wl,-flat_namespace,-U,_environ")
+    SET(CMAKE_SHARED_MODULE_CREATE_C_FLAGS 
+      "${CMAKE_SHARED_MODULE_CREATE_C_FLAGS} -Wl,-flat_namespace,-U,_environ")
+  ENDIF("${DARWIN_MAJOR_VERSION}" LESS 8)
   IF(CMAKE_COMPILER_IS_GNUCXX)
-    SET(VTK_REQUIRED_C_FLAGS "${VTK_REQUIRED_C_FLAGS} -no-cpp-precomp")
-    SET(VTK_REQUIRED_CXX_FLAGS "${VTK_REQUIRED_CXX_FLAGS} -no-cpp-precomp")
+    # -no-cpp-precomp was a compiler flag present only in Apple's gcc and not
+    # in the FSF gcc. The flag is obsolete and totally removed in gcc 4.2
+    # and later. I believe it is only needed with gcc 3.3 and earlier.
+    INCLUDE(${VTK_SOURCE_DIR}/CMake/vtkCheckCXXAcceptsFlags.cmake)
+    vtkCHECK_CXX_ACCEPTS_FLAGS("-no-cpp-precomp" CXX_HAS_CPP_PRECOMP_FLAG)
+    IF(${CXX_HAS_CPP_PRECOMP_FLAG})
+      SET(VTK_REQUIRED_C_FLAGS "${VTK_REQUIRED_C_FLAGS} -no-cpp-precomp")
+      SET(VTK_REQUIRED_CXX_FLAGS "${VTK_REQUIRED_CXX_FLAGS} -no-cpp-precomp")
+    ENDIF(${CXX_HAS_CPP_PRECOMP_FLAG})
     IF(NOT BUILD_SHARED_LIBS)
       SET(VTK_REQUIRED_C_FLAGS "${VTK_REQUIRED_C_FLAGS} -mlong-branch")
       SET(VTK_REQUIRED_CXX_FLAGS "${VTK_REQUIRED_CXX_FLAGS} -mlong-branch")
@@ -112,10 +144,10 @@ ENDIF(CMAKE_BUILD_TOOL MATCHES "(msdev|devenv|nmake|VCExpress)")
 
 # Disable deprecation warnings for standard C and STL functions in VS2005
 # and later
-IF(CMAKE_COMPILER_2005)
-  ADD_DEFINITIONS(-D_CRT_SECURE_NO_DEPRECATE -D_CRT_NONSTDC_NO_DEPRECATE)
-  ADD_DEFINITIONS(-D_SCL_SECURE_NO_DEPRECATE)
-ENDIF(CMAKE_COMPILER_2005) 
+IF(MSVC_VERSION EQUAL 1400 OR MSVC_VERSION GREATER 1400)
+  ADD_DEFINITIONS(-D_CRT_SECURE_NO_DEPRECATE -D_CRT_NONSTDC_NO_DEPRECATE -D_CRT_SECURE_NO_WARNINGS)
+  ADD_DEFINITIONS(-D_SCL_SECURE_NO_DEPRECATE -D_SCL_SECURE_NO_WARNINGS) 
+ENDIF(MSVC_VERSION EQUAL 1400 OR MSVC_VERSION GREATER 1400) 
 
 #-----------------------------------------------------------------------------
 # Add compiler flags VTK needs to work on this platform.  This must be

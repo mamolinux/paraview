@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqEventDispatcher.cxx,v $
+   Module:    pqEventDispatcher.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -37,115 +37,146 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <QAbstractEventDispatcher>
 #include <QtDebug>
-#include <QTime>
-#include <QTimer>
 #include <QApplication>
 #include <QEventLoop>
 #include <QThread>
+#include <QDialog>
+#include <QMainWindow>
 
-////////////////////////////////////////////////////////////////////////////
-// pqEventDispatcher::pqImplementation
+#include <iostream>
+using namespace std;
 
-class pqEventDispatcher::pqImplementation
+bool pqEventDispatcher::DeferMenuTimeouts = false;
+//-----------------------------------------------------------------------------
+pqEventDispatcher::pqEventDispatcher(QObject* parentObject) :
+  Superclass(parentObject)
 {
-public:
-  pqImplementation() :
-    Source(0),
-    Player(0),
-    EventState(FlushEvents)
-  {
-    this->Timer.setSingleShot(true);
-  }
-  
-  pqEventSource* Source;
-  pqEventPlayer* Player;
-  QTimer Timer;
-  enum EventStates
-    {
-    FlushEvents,
-    DoEvent,
-    Done
-    };
-  int EventState;
+  this->ActiveSource = NULL;
+  this->ActivePlayer = NULL;
+  this->PlayBackStatus = false;
+  this->PlayBackFinished = false;
 
-  static int WaitTime;
-};
-
-int pqEventDispatcher::pqImplementation::WaitTime = 0;
-
-////////////////////////////////////////////////////////////////////////////
-// pqEventDispatcher
-
-pqEventDispatcher::pqEventDispatcher() :
-  Implementation(new pqImplementation())
-{
-  QObject::connect(this, SIGNAL(readyPlayNextEvent()),
-                   this, SLOT(playNextEvent()));
-
-  QObject::connect(&this->Implementation->Timer, SIGNAL(timeout()),
-                   this, SLOT(checkPlayNextEvent()));
+#ifdef __APPLE__
+  this->BlockTimer.setInterval(1000);
+#else
+  this->BlockTimer.setInterval(100);
+#endif
+  this->BlockTimer.setSingleShot(true);
+  QObject::connect(&this->BlockTimer, SIGNAL(timeout()),
+                   this, SLOT(playEventOnBlocking()));
 }
 
+//-----------------------------------------------------------------------------
 pqEventDispatcher::~pqEventDispatcher()
 {
-  delete this->Implementation;
 }
 
-void pqEventDispatcher::playEvents(pqEventSource& source, pqEventPlayer& player)
+//-----------------------------------------------------------------------------
+void pqEventDispatcher::aboutToBlock()
 {
-  if(this->Implementation->Source)
+  // if (!pqEventDispatcher::DeferMenuTimeouts)
+    {
+    if (!this->BlockTimer.isActive())
+      {
+      // cout << "aboutToBlock" << endl;
+      // Request a delayed playback for an event.
+      this->BlockTimer.start();
+      }
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqEventDispatcher::awake()
+{
+  //if (!pqEventDispatcher::DeferMenuTimeouts)
+  //  {
+  //  // cout << "awake" << endl;
+  //  // this->BlockTimer.stop();
+  //  }
+}
+
+//-----------------------------------------------------------------------------
+bool pqEventDispatcher::playEvents(pqEventSource& source, pqEventPlayer& player)
+{
+  if (this->ActiveSource || this->ActivePlayer)
     {
     qCritical() << "Event dispatcher is already playing";
-    return;
+    return false;
     }
 
-  this->Implementation->Source = &source;
-  this->Implementation->Player = &player;
-    
+  this->ActiveSource = &source;
+  this->ActivePlayer = &player;
+
   QApplication::setEffectEnabled(Qt::UI_General, false);
 
-  this->Implementation->Timer.setInterval(1);
-  this->Implementation->Timer.start();
-  this->Implementation->EventState = pqImplementation::FlushEvents;
-  this->Implementation->WaitTime = 0;
+  QObject::connect(QAbstractEventDispatcher::instance(), SIGNAL(aboutToBlock()),
+                   this, SLOT(aboutToBlock()));
+  QObject::connect(QAbstractEventDispatcher::instance(), SIGNAL(awake()),
+                   this, SLOT(awake()));
+
+
+  // This is how the playback logic works:
+  // * In here, we continuously keep on playing one event after another until
+  //   we are done processing all the events.
+  // * If a modal dialog pops up, then this->aboutToBlock() gets called. To me
+  //   accurate, aboutToBlock() is called everytime the sub-event loop is entered
+  //   and more modal dialogs that loop is entered after processing of each event
+  //   (not merely when the dialog pops up).
+  // * In this->aboutToBlock() we start a timer which on timeout processes just 1 event.
+  // * After executing that event, if the dialog still is up, them aboutToBlock() will
+  //   be called again and the cycle continues. If not, the control returns to this main
+  //   playback loop, and it continues.
+  this->PlayBackStatus = true; // success.
+  this->PlayBackFinished = false;
+  this->PlaybackStartTime = QTime::currentTime();
+  while (!this->PlayBackFinished)
+    {
+    this->playEvent();
+    }
+  this->ActiveSource = NULL;
+  this->ActivePlayer = NULL;
+
+  QObject::disconnect(QAbstractEventDispatcher::instance(), SIGNAL(aboutToBlock()),
+                   this, SLOT(aboutToBlock()));
+  QObject::disconnect(QAbstractEventDispatcher::instance(), SIGNAL(awake()),
+                   this, SLOT(awake()));
+
+  return this->PlayBackStatus;
 }
 
-void pqEventDispatcher::checkPlayNextEvent()
+//-----------------------------------------------------------------------------
+void pqEventDispatcher::playEventOnBlocking()
 {
-  if(this->Implementation->EventState == pqImplementation::Done)
+  if (pqEventDispatcher::DeferMenuTimeouts)
+    {
+    this->BlockTimer.start();
+    return;
+    }
+
+  //cout << "---blocked event: " << endl;
+  // if needed for debugging, I can print blocking annotation here.
+  this->playEvent(1);
+
+  //if (!this->BlockTimer.isActive())
+  //  {
+  //  this->BlockTimer.start();
+  //  }
+}
+
+//-----------------------------------------------------------------------------
+void pqEventDispatcher::playEvent(int indent)
+{
+  this->BlockTimer.stop();
+  if (this->PlayBackFinished)
     {
     return;
     }
-    
-  this->Implementation->Timer.setInterval(1);
 
-  // do an event every other time through here to be sure events are processed
-  if(this->Implementation->WaitTime)
+  if (!this->ActiveSource)
     {
-    this->Implementation->Timer.setInterval(this->Implementation->WaitTime);
-    this->Implementation->Timer.start();
-    }
-  else if(this->Implementation->EventState == pqImplementation::DoEvent)
-    {
-    pqEventDispatcher::processEventsAndWait(1);
-    this->Implementation->EventState = pqImplementation::FlushEvents;
-    this->Implementation->Timer.start();
-    emit this->readyPlayNextEvent();
-    }
-  else
-    {
-    pqEventDispatcher::processEventsAndWait(1);
-    this->Implementation->EventState = pqImplementation::DoEvent;
-    this->Implementation->Timer.start();
-    }
-}
-
-  
-void pqEventDispatcher::playNextEvent()
-{
-
-  if(!this->Implementation->Source)
-    {
+    this->PlayBackFinished = true;
+    this->PlayBackStatus = false; // failure.
+    qCritical("Internal error: playEvent called without a valid event source.");
     return;
     }
 
@@ -153,64 +184,75 @@ void pqEventDispatcher::playNextEvent()
   QString command;
   QString arguments;
   
-  // block signals as some event sources may interact with the event loop
-  this->blockSignals(true);
-
-  int result = this->Implementation->Source->getNextEvent(
-                              object, command, arguments);
-  this->blockSignals(false);
-
-  if(result == pqEventSource::DONE)
+  int result = this->ActiveSource->getNextEvent(object, command, arguments);
+  if (result == pqEventSource::DONE)
     {
-    this->stopPlayback();
-    emit this->succeeded();
+    this->PlayBackFinished = true;
     return;
     }
   else if(result == pqEventSource::FAILURE)
     {
-    this->stopPlayback();
-    emit this->failed();
+    this->PlayBackFinished = true;
+    this->PlayBackStatus = false; // failure.
     return;
     }
     
-  bool error = false;
-  this->Implementation->Player->playEvent(object, command, arguments, error);
-  if(error)
+  QApplication::syncX();
+  static unsigned long counter=0;
+  unsigned long local_counter = counter++;
+  QString pretty_name = object.mid(object.lastIndexOf('/'));
+  bool print_debug = getenv("PV_DEBUG_TEST") != NULL;
+#if defined(WIN32) || defined(__APPLE__) // temporary debugging on both platforms.
+  print_debug = true;
+#endif
+  if (print_debug)
     {
-    this->stopPlayback();
-    emit this->failed();
+    cout << QTime::currentTime().secsTo(this->PlaybackStartTime) << " : "
+         << QString().fill(' ', 4*indent).toStdString().c_str()
+         << local_counter << ": Test (" << indent << "): "
+         << pretty_name.toStdString().c_str() << ": "
+         << command.toStdString().c_str() << " : "
+         << arguments.toStdString().c_str() << endl;
+    }
+
+  bool error = false;
+  this->ActivePlayer->playEvent(object, command, arguments, error);
+  this->BlockTimer.stop();
+  //QCoreApplication::sendPostedEvents();
+  //QCoreApplication::flush();
+  if (print_debug) { cout << "       -- pre-processEventsAndWait: " <<
+    local_counter <<endl;}
+  this->processEventsAndWait(100); // let what's going to happen after the
+                                   // playback, happen.
+  if (print_debug) { cout << "       -- post-processEventsAndWait: " <<
+    local_counter <<endl;}
+  this->BlockTimer.stop();
+  if (print_debug)
+    {
+    cout << QTime::currentTime().secsTo(this->PlaybackStartTime) << " : "
+         << QString().fill(' ', 4*indent).toStdString().c_str()
+         << local_counter << ": Done" << endl;
+    }
+  if (error)
+    {
+    this->PlayBackStatus  = false;
+    this->PlayBackFinished = true;
     return;
     }
 }
 
-void pqEventDispatcher::stopPlayback()
-{
-  this->Implementation->Timer.stop();
-  this->Implementation->EventState = pqImplementation::Done;
-  
-  this->Implementation->Source->stop();
-    
-  this->Implementation->Source = 0;
-  this->Implementation->Player = 0;
-  
-  // ensure that everything is completed
-  QCoreApplication::processEvents();
-}
-
+//-----------------------------------------------------------------------------
 void pqEventDispatcher::processEventsAndWait(int ms)
 {
-  if(QThread::currentThread() == qApp->thread())
-  {
-    pqEventDispatcher::pqImplementation::WaitTime = ms <= 0 ? 1 : ms;
-  }
-  
-  QEventLoop loop;
-  QTimer::singleShot(ms, &loop, SLOT(quit()));
-  loop.exec();
-  
-  if(QThread::currentThread() == qApp->thread())
-  {
-    pqEventDispatcher::pqImplementation::WaitTime = 0;
-  }
+  bool prev = pqEventDispatcher::DeferMenuTimeouts;
+  pqEventDispatcher::DeferMenuTimeouts = true;
+  if (ms > 0)
+    {
+    QApplication::processEvents();
+    QEventLoop loop;
+    QTimer::singleShot(ms, &loop, SLOT(quit()));
+    loop.exec();
+    }
+  QApplication::processEvents();
+  pqEventDispatcher::DeferMenuTimeouts = prev;
 }
-

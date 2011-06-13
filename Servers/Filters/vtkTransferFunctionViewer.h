@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTransferFunctionViewer.h,v $
+  Module:    vtkTransferFunctionViewer.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -55,7 +55,7 @@ class VTK_EXPORT vtkTransferFunctionViewer : public vtkObject
 {
 public:
   static vtkTransferFunctionViewer* New();
-  vtkTypeRevisionMacro(vtkTransferFunctionViewer, vtkObject);
+  vtkTypeMacro(vtkTransferFunctionViewer, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -259,7 +259,8 @@ public:
   void MoveToNextElement();
 
   // Description:
-  // Set the color space. (RGB = 0, HSV = 1, HSV with wrapping = 2)
+  // Set the color space. (RGB = 0, HSV = 1, HSV with wrapping = 2,
+  // CIELAB = 3, Diverging = 4)
   void SetColorSpace(int space);
 
   // Description:
@@ -282,7 +283,6 @@ protected:
   vtkInteractorStyleTransferFunctionEditor *InteractorStyle;
   vtkTransferFunctionEditorWidget *EditorWidget;
   vtkEventForwarderCommand *EventForwarder;
-  unsigned long HistogramMTime;
   vtkRectilinearGrid *Histogram;
 
 private:

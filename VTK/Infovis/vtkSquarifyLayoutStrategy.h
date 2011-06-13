@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSquarifyLayoutStrategy.h,v $
+  Module:    vtkSquarifyLayoutStrategy.h
   
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,14 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkSquarifyLayoutStrategy - uses the squarify tree map layout algorithm
 //
 // .SECTION Description
-// vtkSquarigyLayoutStrategy partitions the space for child vertices into regions
+// vtkSquarifyLayoutStrategy partitions the space for child vertices into regions
 // that use all avaliable space and are as close to squares as possible.
 // The algorithm also takes into account the relative vertex size.
 //
@@ -37,23 +38,20 @@
 
 class vtkIdList;
 
-class VTK_INFOVIS_EXPORT vtkSquarifyLayoutStrategy : public vtkTreeMapLayoutStrategy 
+class VTK_INFOVIS_EXPORT vtkSquarifyLayoutStrategy : public vtkTreeMapLayoutStrategy
 {
 public:
   static vtkSquarifyLayoutStrategy *New();
-
-  vtkTypeRevisionMacro(vtkSquarifyLayoutStrategy,vtkTreeMapLayoutStrategy);
+  vtkTypeMacro(vtkSquarifyLayoutStrategy,vtkTreeMapLayoutStrategy);
   void PrintSelf(ostream& os, vtkIndent indent);
-
-  // Description:
-  // The field name associated with the size of the vertex.
-  vtkGetStringMacro(SizeFieldName);
-  vtkSetStringMacro(SizeFieldName);
 
   // Description:
   // Perform the layout of a tree and place the results as 4-tuples in
   // coordsArray (Xmin, Xmax, Ymin, Ymax).
-  void Layout(vtkTree *inputTree, vtkDataArray *coordsArray);
+  void Layout(
+      vtkTree* inputTree,
+      vtkDataArray* coordsArray,
+      vtkDataArray* sizeArray);
 
 protected:
   vtkSquarifyLayoutStrategy();
@@ -61,16 +59,14 @@ protected:
 
 private:
 
-  char * SizeFieldName;
-
   void LayoutChildren(
-    vtkTree *tree, 
+    vtkTree *tree,
     vtkDataArray *coordsArray,
     vtkDataArray *sizeArray,
     vtkIdType nchildren,
-    const vtkIdType* children,
-    vtkIdType begin, 
-    float minX, float maxX, 
+    vtkIdType parent,
+    vtkIdType begin,
+    float minX, float maxX,
     float minY, float maxY);
 
   vtkSquarifyLayoutStrategy(const vtkSquarifyLayoutStrategy&);  // Not implemented.

@@ -3,7 +3,7 @@ SET(UKIT IMAGING)
 SET(KIT_TCL_LIBS vtkFilteringTCL)
 SET(KIT_PYTHON_LIBS vtkFilteringPythonD)
 SET(KIT_JAVA_LIBS vtkFilteringJava)
-SET(KIT_LIBS vtkFiltering)
+SET(KIT_INTERFACE_LIBRARIES vtkFiltering)
 
 SET( Kit_SRCS
 vtkBooleanTexture.cxx
@@ -110,6 +110,7 @@ vtkImageWrapPad.cxx
 vtkImageWeightedSum.cxx
 vtkImplicitFunctionToImageStencil.cxx
 vtkPointLoad.cxx
+vtkRTAnalyticSource.cxx
 vtkSampleFunction.cxx
 vtkShepardMethod.cxx
 vtkSimpleImageFilterExample.cxx
@@ -126,6 +127,18 @@ vtkImagePadFilter
 vtkImageSpatialAlgorithm
   ABSTRACT
 )
+
+IF(CMAKE_COMPILER_IS_GNUCXX AND VTK_GNUCXX_VERSION)
+  STRING(REGEX MATCH "3\\.2\\.[0-9]" is_gcc32 ${VTK_GNUCXX_VERSION})
+  IF(is_gcc32)
+    SET_SOURCE_FILES_PROPERTIES(
+     vtkImageEuclideanDistance.cxx
+     vtkImageLogic.cxx
+     PROPERTIES
+     COMPILE_FLAGS -O0
+     )
+  ENDIF(is_gcc32)
+ENDIF(CMAKE_COMPILER_IS_GNUCXX AND VTK_GNUCXX_VERSION)
 
 # conditionally compile legacy classes
 IF (NOT VTK_LEGACY_REMOVE)

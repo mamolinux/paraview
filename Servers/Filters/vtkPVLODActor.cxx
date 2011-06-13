@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVLODActor.cxx,v $
+  Module:    vtkPVLODActor.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,6 @@
 
 //-----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVLODActor);
-vtkCxxRevisionMacro(vtkPVLODActor, "$Revision: 1.7 $");
 
 vtkCxxSetObjectMacro(vtkPVLODActor, LODMapper, vtkMapper);
 //----------------------------------------------------------------------------
@@ -117,6 +116,9 @@ void vtkPVLODActor::Render(vtkRenderer *ren, vtkMapper *vtkNotUsed(m))
     {
     this->Texture->Render(ren);
     }
+
+  this->Device->SetTexture(this->Texture);
+  this->Device->SetMapper(mapper);
   
   // make sure the device has the same matrix
   matrix = this->Device->GetUserMatrix();

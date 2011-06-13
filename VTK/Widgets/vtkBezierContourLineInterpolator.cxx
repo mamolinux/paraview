@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBezierContourLineInterpolator.cxx,v $
+  Module:    vtkBezierContourLineInterpolator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkRenderer.h"
 #include "vtkIntArray.h"
 
-vtkCxxRevisionMacro(vtkBezierContourLineInterpolator, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkBezierContourLineInterpolator);
 
 //----------------------------------------------------------------------
@@ -223,5 +222,9 @@ void vtkBezierContourLineInterpolator::GetSpan( int nodeIndex,
 void vtkBezierContourLineInterpolator::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);  
+
+  os << indent << "Maximum Curve Error: " << this->MaximumCurveError << "\n";
+  os << indent << "Maximum Curve Line Segments: " 
+     << this->MaximumCurveLineSegments << "\n";
 }
 

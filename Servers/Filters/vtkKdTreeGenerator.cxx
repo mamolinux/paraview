@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkKdTreeGenerator.cxx,v $
+  Module:    vtkKdTreeGenerator.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,6 +18,7 @@
 #include "vtkExtentTranslator.h"
 #include "vtkImageData.h"
 #include "vtkInformation.h"
+#include "vtkInformationExecutivePortKey.h"
 #include "vtkKdNode.h"
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
@@ -30,7 +31,6 @@
 class vtkKdTreeGeneratorVector : public vtkstd::vector<int> {};
 
 vtkStandardNewMacro(vtkKdTreeGenerator);
-vtkCxxRevisionMacro(vtkKdTreeGenerator, "$Revision: 1.3 $");
 vtkCxxSetObjectMacro(vtkKdTreeGenerator, ExtentTranslator, vtkExtentTranslator);
 vtkCxxSetObjectMacro(vtkKdTreeGenerator, KdTree, vtkPKdTree);
 //-----------------------------------------------------------------------------
@@ -80,7 +80,7 @@ int vtkKdTreeGenerator::BuildTree(vtkDataObject* data)
   vtkInformation* info = data->GetPipelineInformation();
   vtkStreamingDemandDrivenPipeline* sddp = 
     vtkStreamingDemandDrivenPipeline::SafeDownCast(
-      info->GetExecutive(vtkExecutive::PRODUCER()));
+      vtkExecutive::PRODUCER()->GetExecutive(info));
   if (sddp)
     {
     this->SetExtentTranslator(sddp->GetExtentTranslator(info));
@@ -119,6 +119,17 @@ int vtkKdTreeGenerator::BuildTree(vtkDataObject* data)
     return 0;
     }
 
+  // Now to determine assigments (not much different from inorder traversal printing 
+  // the leaf nodes alone).
+  int *assignments = new int[this->NumberOfPieces];
+  int *ptr = assignments;
+  //assignments[0] = 0;
+  //assignments[1] = 1;
+  //assignments[2] = 2;
+  //assignments[3] = 3;
+  vtkKdTreeGeneratorOrder(ptr, root);
+  this->KdTree->AssignRegions(assignments, this->NumberOfPieces);
+
   vtkSmartPointer<vtkBSPCuts> cuts = vtkSmartPointer<vtkBSPCuts>::New();
   cuts->CreateCuts(root);
   if (!this->KdTree)
@@ -128,15 +139,8 @@ int vtkKdTreeGenerator::BuildTree(vtkDataObject* data)
     tree->Delete();
     }
   this->KdTree->SetCuts(cuts);
-  // cout  << endl << "Tree: " << endl;
-  // cuts->PrintTree();
-
-  // Now to determine assigments (not much different from inorder traversal printing 
-  // the leaf nodes alone).
-  int *assignments = new int[this->NumberOfPieces];
-  int *ptr = assignments;
-  vtkKdTreeGeneratorOrder(ptr, root);
-  this->KdTree->AssignRegions(assignments, this->NumberOfPieces);
+  //cout  << endl << "Tree: " << endl;
+  //cuts->PrintTree();
 
   this->SetExtentTranslator(0);
   delete []assignments;
@@ -283,14 +287,27 @@ void vtkKdTreeGenerator::FormRegions()
   this->ExtentTranslator->SetWholeExtent(this->WholeExtent);
   this->ExtentTranslator->SetNumberOfPieces(this->NumberOfPieces);
   this->ExtentTranslator->SetGhostLevel(0);
+  // cout << "************************" << endl;
+  // cout << "ExtentTranslator: " << this->ExtentTranslator << ":"
+  //   << this->ExtentTranslator->GetClassName() << endl;
   for (int cc=0; cc < this->NumberOfPieces; cc++)
     {
     this->ExtentTranslator->SetPiece(cc);
     this->ExtentTranslator->PieceToExtent();
     this->ExtentTranslator->GetExtent(&this->Regions[cc*6]);
+    //int extent[6];
+    //this->ExtentTranslator->GetExtent(extent);
+    //cout << cc << ": " 
+    //  << extent[0] << ", "
+    //  << extent[1] << ", "
+    //  << extent[2] << ", "
+    //  << extent[3] << ", "
+    //  << extent[4] << ", "
+    //  << extent[5] << endl;
     }
 }
 
+//-----------------------------------------------------------------------------
 static bool vtkConvertToBoundsInternal(
   vtkKdNode* node, double origin[3], double spacing[3])
 {

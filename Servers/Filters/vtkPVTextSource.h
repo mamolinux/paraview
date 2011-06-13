@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVTextSource.h,v $
+  Module:    vtkPVTextSource.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,7 @@ class VTK_EXPORT vtkPVTextSource : public vtkTableAlgorithm
 {
 public:
   static vtkPVTextSource* New();
-  vtkTypeRevisionMacro(vtkPVTextSource, vtkTableAlgorithm);
+  vtkTypeMacro(vtkPVTextSource, vtkTableAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

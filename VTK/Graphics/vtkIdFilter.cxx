@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkIdFilter.cxx,v $
+  Module:    vtkIdFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,7 +23,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 
-vtkCxxRevisionMacro(vtkIdFilter, "$Revision: 1.21 $");
 vtkStandardNewMacro(vtkIdFilter);
 
 // Construct object with PointIds and CellIds on; and ids being generated
@@ -57,7 +56,7 @@ int vtkIdFilter::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkDataSet *input = vtkDataSet::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkDataSet *output = vtkDataSet::SafeDownCast(
@@ -91,6 +90,7 @@ int vtkIdFilter::RequestData(
       ptIds->SetValue(id, id);
       }
 
+    ptIds->SetName(this->IdsArrayName);
     if ( ! this->FieldData )
       {
       int idx = outPD->AddArray(ptIds);
@@ -99,7 +99,6 @@ int vtkIdFilter::RequestData(
       }
     else
       {
-      ptIds->SetName(this->IdsArrayName);
       outPD->AddArray(ptIds);
       outPD->CopyFieldOff(this->IdsArrayName);
       }
@@ -118,6 +117,7 @@ int vtkIdFilter::RequestData(
       cellIds->SetValue(id, id);
       }
 
+    cellIds->SetName(this->IdsArrayName);
     if ( ! this->FieldData )
       {
       int idx = outCD->AddArray(cellIds);
@@ -126,7 +126,6 @@ int vtkIdFilter::RequestData(
       }
     else
       {
-      cellIds->SetName(this->IdsArrayName);
       outCD->AddArray(cellIds);
       outCD->CopyFieldOff(this->IdsArrayName);
       }

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVJoystickFlyOut.cxx,v $
+  Module:    vtkPVJoystickFlyOut.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -16,7 +16,6 @@
 
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkPVJoystickFlyOut, "$Revision: 1.1 $");
 vtkStandardNewMacro(vtkPVJoystickFlyOut);
 
 //-------------------------------------------------------------------------

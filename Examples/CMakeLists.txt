@@ -8,6 +8,7 @@ IF(NOT ParaView_BINARY_DIR)
   INCLUDE(${PARAVIEW_USE_FILE})
 
   SUBDIRS(Plugins)
+  SUBDIRS(CustomApplications)
 
 ELSE(NOT ParaView_BINARY_DIR)
 
@@ -31,7 +32,6 @@ ELSE(NOT ParaView_BINARY_DIR)
     ENDIF(APPLE)
   ENDIF(BUILD_TESTING)
 
-  
   ADD_CUSTOM_COMMAND(
     OUTPUT ${ParaView_BINARY_DIR}/ParaViewExamples
     COMMAND ${CMAKE_CTEST_COMMAND}
@@ -45,6 +45,7 @@ ELSE(NOT ParaView_BINARY_DIR)
          --build-generator ${CMAKE_GENERATOR}
          --build-makeprogram ${CMAKE_MAKE_PROGRAM}
          --build-options -DParaView_DIR:PATH=${ParaView_BINARY_DIR}
+                         -DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}
                          -DCMAKE_C_COMPILER:STRING=${CMAKE_C_COMPILER}
                          -DCMAKE_C_FLAGS:STRING=${CMAKE_C_FLAGS}
                          -DCMAKE_C_FLAGS_DEBUG:STRING=${CMAKE_C_FLAGS_DEBUG}
@@ -65,7 +66,7 @@ ELSE(NOT ParaView_BINARY_DIR)
 
   ADD_DEPENDENCIES(ParaViewExamplesTarget vtkPVFiltersCS)
   IF(PARAVIEW_BUILD_QT_GUI)
-    ADD_DEPENDENCIES(ParaViewExamplesTarget pqComponents)
+    ADD_DEPENDENCIES(ParaViewExamplesTarget pqComponents pqApplicationComponents)
   ENDIF(PARAVIEW_BUILD_QT_GUI)
 
 ENDIF(NOT ParaView_BINARY_DIR)

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAnimationSceneWriter.cxx,v $
+  Module:    vtkSMAnimationSceneWriter.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -51,7 +51,6 @@ protected:
   vtkSMAnimationSceneWriter* Target;
 };
 
-vtkCxxRevisionMacro(vtkSMAnimationSceneWriter, "$Revision: 1.6 $");
 //-----------------------------------------------------------------------------
 vtkSMAnimationSceneWriter::vtkSMAnimationSceneWriter()
 {

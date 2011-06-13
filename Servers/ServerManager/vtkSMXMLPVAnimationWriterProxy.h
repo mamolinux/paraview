@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMXMLPVAnimationWriterProxy.h,v $
+  Module:    vtkSMXMLPVAnimationWriterProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@ class VTK_EXPORT vtkSMXMLPVAnimationWriterProxy : public vtkSMSourceProxy
 {
 public:
   static vtkSMXMLPVAnimationWriterProxy* New();
-  vtkTypeRevisionMacro(vtkSMXMLPVAnimationWriterProxy, vtkSMSourceProxy);
+  vtkTypeMacro(vtkSMXMLPVAnimationWriterProxy, vtkSMSourceProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -57,7 +57,6 @@ protected:
   virtual void CreateVTKObjects();
   int ErrorCode;
 
-  vtkSMSummaryHelperProxy* SummaryHelperProxy;
 //BTX
   friend class vtkSMXMLPVAnimationWriterProxyInternals;
   vtkSMXMLPVAnimationWriterProxyInternals* Internals;

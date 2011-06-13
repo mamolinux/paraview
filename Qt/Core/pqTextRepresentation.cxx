@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqTextRepresentation.cxx,v $
+   Module:    pqTextRepresentation.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -33,6 +33,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "vtkSMProxy.h"
 #include "pqSMAdaptor.h"
+#include "pqApplicationCore.h"
+#include "vtkSMGlobalPropertiesManager.h"
 
 //-----------------------------------------------------------------------------
 pqTextRepresentation::pqTextRepresentation(const QString& group, 
@@ -61,19 +63,11 @@ void pqTextRepresentation::setDefaultPropertyValues()
   vtkSMProxy* proxy = this->getProxy();
   
   pqSMAdaptor::setElementProperty(
-    proxy->GetProperty("Selectable"), 0);
-  pqSMAdaptor::setElementProperty(
     proxy->GetProperty("Enabled"),1);
-  pqSMAdaptor::setElementProperty(
-    proxy->GetProperty("ScaledText"),0);
-  pqSMAdaptor::setElementProperty(
-    proxy->GetProperty("Resizable"),0);
-  pqSMAdaptor::setElementProperty(
-    proxy->GetProperty("FontSize"),24);
 
+  vtkSMGlobalPropertiesManager* globalPropertiesManager =
+    pqApplicationCore::instance()->getGlobalPropertiesManager();
+  globalPropertiesManager->SetGlobalPropertyLink(
+    "TextAnnotationColor", proxy, "Color");
   proxy->UpdateVTKObjects();
 }
-
-
-//-----------------------------------------------------------------------------
-//-----------------------------------------------------------------------------

@@ -4,14 +4,14 @@ import SMPythonTesting
 import os
 import os.path
 import sys
-import paraview
+from paraview import servermanager
 
 SMPythonTesting.ProcessCommandLineArguments()
 
-paraview.ActiveConnection = paraview.Connect()
+servermanager.Connect()
 
-pxm = paraview.pyProxyManager()
-propAdap = paraview.vtkSMPropertyAdaptor()
+pxm = servermanager.ProxyManager()
+propAdap = servermanager.vtkSMPropertyAdaptor()
 
 # GlyphSource2D proxy
 glyphSourceProxy = pxm.NewProxy("sources", "GlyphSource2D")
@@ -21,7 +21,7 @@ propAdap.SetProperty(glyphSourceProxy.GetProperty("GlyphType"))
 if propAdap.GetPropertyType() != 1:
   print "ERROR: Wrong property type reported for GlyphType property of GlyphSource2D proxy."
   sys.exit(1)
-if propAdap.GetNumberOfEnumerationElements() != 10:
+if propAdap.GetNumberOfEnumerationElements() != 12:
   print "ERROR: Wrong number of enumeration elements reported for GlyphType property of GlyphSource2D proxy."
   sys.exit(1)
 if propAdap.GetEnumerationName(3) != "ThickCross":
@@ -207,7 +207,7 @@ if propAdap.GetRangeValue(0) != "arrayFooBar":
   sys.exit(1)
 
 # ExodusReader proxy
-exodusReaderProxy = pxm.NewProxy("sources", "ExodusReader")
+exodusReaderProxy = pxm.NewProxy("sources", "ExodusIIReader")
 # FileRange property
 propAdap.SetProperty(exodusReaderProxy.GetProperty("FileRange"))
 intInfoProp = exodusReaderProxy.GetProperty("FileRangeInfo")

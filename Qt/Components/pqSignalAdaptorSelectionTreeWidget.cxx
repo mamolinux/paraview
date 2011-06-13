@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSignalAdaptorSelectionTreeWidget.cxx,v $
+   Module:    pqSignalAdaptorSelectionTreeWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -43,7 +43,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QTreeWidget>
 #include <QPointer>
 
-#include "pqTreeWidgetItemObject.h"
 #include "pqSMAdaptor.h"
 
 //-----------------------------------------------------------------------------
@@ -64,6 +63,7 @@ pqSignalAdaptorSelectionTreeWidget::pqSignalAdaptorSelectionTreeWidget(
   this->Internal->Property = prop;
   this->Internal->TreeWidget = treeWidget;
   this->Internal->VTKConnect = vtkSmartPointer<vtkEventQtSlotConnect>::New();
+  this->ItemCreatorFunctionPtr = NULL;
   
   // get domain
   vtkSMDomainIterator* iter = prop->NewDomainIterator();
@@ -90,6 +90,19 @@ pqSignalAdaptorSelectionTreeWidget::pqSignalAdaptorSelectionTreeWidget(
 
     this->domainChanged();
     }
+
+  QObject::connect(this->Internal->TreeWidget->model(),
+    SIGNAL(dataChanged(const QModelIndex&, const QModelIndex&)),
+    this, SIGNAL(valuesChanged()));
+  QObject::connect(this->Internal->TreeWidget->model(),
+    SIGNAL(modelReset()),
+    this, SIGNAL(valuesChanged()));
+  QObject::connect(this->Internal->TreeWidget->model(),
+    SIGNAL(rowsInserted(const QModelIndex&, int, int)),
+    this, SIGNAL(valuesChanged()));
+  QObject::connect(this->Internal->TreeWidget->model(),
+    SIGNAL(rowsRemoved(const QModelIndex&, int, int)),
+    this, SIGNAL(valuesChanged()));
 }
 
 //-----------------------------------------------------------------------------
@@ -125,16 +138,19 @@ void pqSignalAdaptorSelectionTreeWidget::setValues(
     qDebug("inconsistent count in selection list\n");
     }
 
+  bool old_bs = this->blockSignals(true);
   int max = this->Internal->TreeWidget->topLevelItemCount();
-  if(new_values.size() < max)
+  if (new_values.size() < max)
+    {
     max = new_values.size();
+    }
 
   bool changed = false;
   for (int cc=0; cc < max; cc++)
     {
     QList<QVariant> nval = new_values[cc];
     QTreeWidgetItem* item = this->Internal->TreeWidget->topLevelItem(cc);
-    if(item->text(0) != nval[0])
+    if (item->text(0) != nval[0])
       {
       item->setText(0, nval[0].toString());
       changed = true;
@@ -147,8 +163,9 @@ void pqSignalAdaptorSelectionTreeWidget::setValues(
       changed = true;
       }
     }
+  this->blockSignals(old_bs);
   
-  if(changed)
+  if (changed)
     {
     emit this->valuesChanged();
     }
@@ -183,8 +200,10 @@ void pqSignalAdaptorSelectionTreeWidget::domainChanged()
     {
     return;
     }
-  
-  this->Internal->Property->ResetToDefault();
+ 
+  // Domain changes should not change the property values. This is overriding
+  // the value loaded from state files etc.
+  // this->Internal->Property->ResetToDefault();
   
   QList<QList<QVariant> > newValues =
     pqSMAdaptor::getSelectionProperty(this->Internal->Property);
@@ -194,11 +213,18 @@ void pqSignalAdaptorSelectionTreeWidget::domainChanged()
 
   foreach (QList<QVariant> newValue, newValues)
     {
-    pqTreeWidgetItemObject* item = new pqTreeWidgetItemObject(
-      this->Internal->TreeWidget, QStringList(newValue[0].toString()));
+    QTreeWidgetItem* item = NULL;
+    if (this->ItemCreatorFunctionPtr)
+      {
+      item = (*this->ItemCreatorFunctionPtr)(this->Internal->TreeWidget, 
+        QStringList(newValue[0].toString()));
+      }
+    if (!item)
+      {
+      item  = new QTreeWidgetItem(this->Internal->TreeWidget,
+        QStringList(newValue[0].toString()));
+      }
     item->setCheckState(0, newValue[1].toInt() ? Qt::Checked : Qt::Unchecked);
-    QObject::connect(item, SIGNAL(checkedStateChanged(bool)),
-      this, SIGNAL(valuesChanged()), Qt::QueuedConnection);
     }
 }
 

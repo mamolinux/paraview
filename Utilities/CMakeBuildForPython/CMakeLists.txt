@@ -229,6 +229,8 @@ set(PYTHON_SRCS Python/Python-ast.c
                 Python/compile.c 
                 Python/codecs.c 
                 Python/errors.c 
+                Python/formatter_string.c
+                Python/formatter_unicode.c
                 Python/frozen.c 
                 Python/frozenmain.c 
                 Python/future.c 
@@ -255,6 +257,7 @@ set(PYTHON_SRCS Python/Python-ast.c
                 Python/sysmodule.c 
                 Python/traceback.c 
                 Python/getopt.c 
+                Python/pystrcmp.c
                 Python/pystrtod.c 
                 ${MACHDEP_SRCS}
                 ${THREAD_SRC}

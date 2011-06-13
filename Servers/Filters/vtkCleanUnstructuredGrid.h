@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkCleanUnstructuredGrid.h,v $
+  Module:    vtkCleanUnstructuredGrid.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,11 +17,9 @@
 //
 // .SECTION Description
 // vtkCleanUnstructuredGrid is a filter that takes unstructured grid data as 
-// input and generates polygonal data as output. vtkCleanUnstructuredGrid can 
-// merge duplicate points (within specified tolerance and if enabled).
-// Tolerance is specified precisely = 0.00001*input->GetLength(), then 
-// vtkCleanUnstructuredGrid will use the vtkPointLocator object to merge points
-//  (which is slow).
+// input and generates unstructured grid data as output. vtkCleanUnstructuredGrid can 
+// merge duplicate points (with coincident coordinates) using the vtkMergePoints object
+// to merge points.
 
 // .SECTION See Also
 // vtkCleanPolyData
@@ -38,7 +36,7 @@ class VTK_EXPORT vtkCleanUnstructuredGrid: public vtkUnstructuredGridAlgorithm
 public:
   static vtkCleanUnstructuredGrid *New();
 
-  vtkTypeRevisionMacro(vtkCleanUnstructuredGrid, vtkUnstructuredGridAlgorithm);
+  vtkTypeMacro(vtkCleanUnstructuredGrid, vtkUnstructuredGridAlgorithm);
 
   void PrintSelf(ostream& os, vtkIndent indent);
 

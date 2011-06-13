@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkCameraManipulatorGUIHelper.h,v $
+  Module:    vtkCameraManipulatorGUIHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -31,7 +31,7 @@
 class VTK_EXPORT vtkCameraManipulatorGUIHelper : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkCameraManipulatorGUIHelper, vtkObject);
+  vtkTypeMacro(vtkCameraManipulatorGUIHelper, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

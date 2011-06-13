@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCommunity2DLayoutStrategy.h,v $
+  Module:    vtkCommunity2DLayoutStrategy.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkCommunity2DLayoutStrategy - a simple fast 2D graph layout
 // that looks for a community array on it's input and strengthens
 // edges within a community and weakens edges not within the community.
@@ -44,7 +45,7 @@ class VTK_INFOVIS_EXPORT vtkCommunity2DLayoutStrategy : public vtkGraphLayoutStr
 public:
   static vtkCommunity2DLayoutStrategy *New();
 
-  vtkTypeRevisionMacro(vtkCommunity2DLayoutStrategy, vtkGraphLayoutStrategy);
+  vtkTypeMacro(vtkCommunity2DLayoutStrategy, vtkGraphLayoutStrategy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -115,6 +116,19 @@ public:
   // I'm an iterative layout so this method lets the caller
   // know if I'm done laying out the graph
   virtual int IsLayoutComplete() {return this->LayoutComplete;}
+  
+  // Description:
+  // Get/Set the community array name
+  vtkGetStringMacro(CommunityArrayName);
+  vtkSetStringMacro(CommunityArrayName);
+  
+  // Description:
+  // Set the community 'strength'.  The default is '1'
+  // which means vertices in the same community will be
+  // placed close together, values closer to .1 (minimum)
+  // will mean a layout closer to traditional force directed.
+  vtkSetClampMacro(CommunityStrength, float, 0.1, 1.0);
+  vtkGetMacro(CommunityStrength, float);
 
 protected:
   vtkCommunity2DLayoutStrategy();
@@ -135,9 +149,6 @@ private:
     vtkIdType from;
     vtkIdType to;
     float weight;
-    int dead_edge; // I'm making this an int so that the edge array is
-                   // word boundary aligned... but I'm not sure what
-                   // really happens in these days of magical compilers
   } vtkLayoutEdge;
   
   // This class 'has a' vtkFastSplatter for the density grid
@@ -155,6 +166,11 @@ private:
   int LayoutComplete;
   float Temp;
   float RestDistance;
+  float CommunityStrength;
+  
+  // Description:
+  // Used to store the community array name
+  char* CommunityArrayName;
   
   // Private helper methods
   void GenerateCircularSplat(vtkImageData *splat, int x, int y);

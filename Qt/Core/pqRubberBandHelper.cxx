@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqRubberBandHelper.cxx,v $
+   Module:    pqRubberBandHelper.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -35,19 +35,22 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqRenderView.h"
 
 // Qt Includes.
-#include <QWidget>
 #include <QCursor>
 #include <QPointer>
-
+#include <QTimer>
+#include <QWidget>
 
 // ParaView includes.
 #include "vtkCommand.h"
-#include "vtkPVGenericRenderWindowInteractor.h"
 #include "vtkInteractorObserver.h"
 #include "vtkInteractorStyleRubberBandPick.h"
-#include "vtkSMRenderViewProxy.h"
+#include "vtkInteractorStyleRubberBandZoom.h"
+#include "vtkPVGenericRenderWindowInteractor.h"
 #include "vtkRenderWindowInteractor.h"
 #include "vtkSmartPointer.h"
+#include "vtkSMRenderViewProxy.h"
+
+#include "zoom.xpm"
 
 //---------------------------------------------------------------------------
 // Observer for the start and end interaction events
@@ -88,6 +91,9 @@ public:
   //the style I use to draw the rubber band
   vtkSmartPointer<vtkInteractorStyleRubberBandPick> RubberBandStyle;
 
+  // style used for rubber band zoom.
+  vtkSmartPointer<vtkInteractorStyleRubberBandZoom> ZoomStyle;
+
   // Saved style to return to after rubber band finishes
   vtkSmartPointer<vtkInteractorObserver> SavedStyle;
 
@@ -97,10 +103,14 @@ public:
   // Current render view.
   QPointer<pqRenderView> RenderView;
 
-  pqInternal(pqRubberBandHelper* parent)
+  QCursor ZoomCursor;
+
+  pqInternal(pqRubberBandHelper* parent) :
+    ZoomCursor(QPixmap(zoom_xpm), 11, 11)
     {
     this->RubberBandStyle = 
       vtkSmartPointer<vtkInteractorStyleRubberBandPick>::New();
+    this->ZoomStyle = vtkSmartPointer<vtkInteractorStyleRubberBandZoom>::New();
     this->SelectionObserver = 
       vtkSmartPointer<vtkPQSelectionObserver>::New();
     this->SelectionObserver->RubberBandHelper = parent;
@@ -118,12 +128,60 @@ pqRubberBandHelper::pqRubberBandHelper(QObject* _parent/*=null*/)
 {
   this->Internal = new pqInternal(this);
   this->Mode = INTERACT;
+  this->DisableCount = 0;
+  QObject::connect(this, SIGNAL(enableSurfaceSelection(bool)),
+    this, SIGNAL(enableBlockSelection(bool)));
 }
 
 //-----------------------------------------------------------------------------
 pqRubberBandHelper::~pqRubberBandHelper()
 {
   delete this->Internal;
+}
+
+//-----------------------------------------------------------------------------
+void pqRubberBandHelper::DisabledPush()
+{
+  this->DisableCount++;
+  this->emitEnabledSignals();
+}
+
+//-----------------------------------------------------------------------------
+void pqRubberBandHelper::DisabledPop()
+{
+  if (this->DisableCount > 0)
+    {
+    this->DisableCount--;
+    this->emitEnabledSignals();
+    }
+}
+
+
+//-----------------------------------------------------------------------------
+void pqRubberBandHelper::emitEnabledSignals()
+{
+  if (this->DisableCount == 1 || !this->Internal->RenderView)
+    {
+    emit this->enableSurfaceSelection(false);
+    emit this->enableZoom(false);
+    emit this->enableSurfacePointsSelection(false);
+    emit this->enableFrustumSelection(false);
+    emit this->enableFrustumPointSelection(false);
+    return;
+    }
+
+  if (this->DisableCount == 0 && this->Internal->RenderView)
+    {
+    vtkSMRenderViewProxy* proxy = 
+      this->Internal->RenderView->getRenderViewProxy();
+    emit this->enableSurfaceSelection(
+      proxy->IsSelectVisibleCellsAvailable() == NULL);
+    emit this->enableSurfacePointsSelection(
+      proxy->IsSelectVisiblePointsAvailable() == NULL);
+    emit this->enableFrustumSelection(true);
+    emit this->enableFrustumPointSelection(true);
+    emit this->enableZoom(true);
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -144,7 +202,7 @@ void pqRubberBandHelper::setView(pqView* view)
 
   this->Internal->RenderView = renView;
   this->Mode = INTERACT;
-  emit this->enabled(renView!=0);
+  QTimer::singleShot(10, this, SLOT(emitEnabledSignals()));
 }
 
 //-----------------------------------------------------------------------------
@@ -177,20 +235,30 @@ int pqRubberBandHelper::setRubberBandOn(int selectionMode)
 
   //start watching left mouse actions to get a begin and end pixel
   this->Internal->SavedStyle = rwi->GetInteractorStyle();
-  rwi->SetInteractorStyle(this->Internal->RubberBandStyle);
-  
+
+  if (selectionMode == ZOOM)
+    {
+    rwi->SetInteractorStyle(this->Internal->ZoomStyle);
+    this->Internal->RenderView->getWidget()->setCursor(
+      this->Internal->ZoomCursor);
+    }
+  else
+    {
+    rwi->SetInteractorStyle(this->Internal->RubberBandStyle);
+    this->Internal->RubberBandStyle->StartSelect();
+    this->Internal->RenderView->getWidget()->setCursor(Qt::CrossCursor);
+    }
+
   rwi->AddObserver(vtkCommand::LeftButtonPressEvent, 
-                   this->Internal->SelectionObserver);
+    this->Internal->SelectionObserver);
   rwi->AddObserver(vtkCommand::LeftButtonReleaseEvent, 
-                   this->Internal->SelectionObserver);
+    this->Internal->SelectionObserver);
 
-  this->Internal->RubberBandStyle->StartSelect();
-
-  this->Internal->RenderView->getWidget()->setCursor(Qt::CrossCursor);
 
   this->Mode = selectionMode;
   emit this->selectionModeChanged(this->Mode);
   emit this->interactionModeChanged(false);
+  emit this->startSelection();
   return 1;
 }
 
@@ -232,6 +300,7 @@ int pqRubberBandHelper::setRubberBandOff()
   this->Mode = INTERACT;
   emit this->selectionModeChanged(this->Mode);
   emit this->interactionModeChanged(true);
+  emit this->stopSelection();
   return 1;
 }
 
@@ -242,7 +311,7 @@ pqRenderView* pqRubberBandHelper::getRenderView() const
 }
 
 //-----------------------------------------------------------------------------
-void pqRubberBandHelper::beginSelection()
+void pqRubberBandHelper::beginSurfaceSelection()
 {
   this->setRubberBandOn(SELECT);
 }
@@ -263,6 +332,18 @@ void pqRubberBandHelper::beginFrustumSelection()
 void pqRubberBandHelper::beginFrustumPointsSelection()
 {
   this->setRubberBandOn(FRUSTUM_POINTS);
+}
+
+//-----------------------------------------------------------------------------
+void pqRubberBandHelper::beginBlockSelection()
+{
+  this->setRubberBandOn(BLOCKS);
+}
+
+//-----------------------------------------------------------------------------
+void pqRubberBandHelper::beginZoom()
+{
+  this->setRubberBandOn(ZOOM);
 }
 
 //-----------------------------------------------------------------------------
@@ -295,6 +376,7 @@ void pqRubberBandHelper::processEvents(unsigned long eventId)
     return;
     }
 
+  bool ctrl = rwi->GetControlKey();
   int* eventpos = rwi->GetEventPosition();
   switch(eventId)
     {
@@ -327,21 +409,32 @@ void pqRubberBandHelper::processEvents(unsigned long eventId)
       this->ReorderBoundingBox(rect, rectOut);
       if (this->Internal->RenderView) 
         {
-        if(this->Mode == SELECT)
+        switch (this->Mode)
           {
-          this->Internal->RenderView->selectOnSurface(rectOut);
-          }
-        else if(this->Mode == SELECT_POINTS)
-          {
-          this->Internal->RenderView->selectPointsOnSurface(rectOut);
-          }
-        else if(this->Mode == FRUSTUM)
-          {
+        case SELECT:
+          this->Internal->RenderView->selectOnSurface(rectOut, ctrl);
+          break;
+
+        case SELECT_POINTS:
+          this->Internal->RenderView->selectPointsOnSurface(rectOut, ctrl);
+          break;
+
+        case FRUSTUM:
           this->Internal->RenderView->selectFrustum(rectOut);
-          }
-        else if(this->Mode == FRUSTUM_POINTS)
-          {
+          break;
+
+        case FRUSTUM_POINTS:
           this->Internal->RenderView->selectFrustumPoints(rectOut);
+          break;
+
+        case BLOCKS:
+          this->Internal->RenderView->selectBlock(rectOut, ctrl);
+          break;
+
+        case ZOOM:
+          // nothing to do.
+          this->Internal->RenderView->resetCenterOfRotationIfNeeded();
+          break;
           }
         }
       emit this->selectionFinished(rectOut[0], rectOut[1], rectOut[2], rectOut[3]);

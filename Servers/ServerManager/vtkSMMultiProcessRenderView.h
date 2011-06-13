@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMMultiProcessRenderView.h,v $
+  Module:    vtkSMMultiProcessRenderView.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,7 @@
 class VTK_EXPORT vtkSMMultiProcessRenderView : public vtkSMRenderViewProxy
 {
 public:
-  vtkTypeRevisionMacro(vtkSMMultiProcessRenderView, vtkSMRenderViewProxy);
+  vtkTypeMacro(vtkSMMultiProcessRenderView, vtkSMRenderViewProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -43,6 +43,16 @@ public:
   // It may not be possible to remote render due to server issues such as
   // inaccessible display.
   vtkGetMacro(RemoteRenderAvailable, bool);
+
+  // Description:
+  // Overridden to ensure that remote rendering is available since remote
+  // rendering is required for visible cell selection.
+  virtual const char* IsSelectVisibleCellsAvailable();
+
+  // Description:
+  // Overridden to force remote rendering before selecting.
+  virtual vtkSelection *SelectVisibleCells(unsigned int x0, unsigned int y0, 
+    unsigned int x1, unsigned int y1, int ofPoints);
 
 //BTX
 protected:
@@ -89,6 +99,7 @@ protected:
   double RemoteRenderThreshold;
   bool LastCompositingDecision;
   bool RemoteRenderAvailable;
+
 private:
   vtkSMMultiProcessRenderView(const vtkSMMultiProcessRenderView&); // Not implemented
   void operator=(const vtkSMMultiProcessRenderView&); // Not implemented

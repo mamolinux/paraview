@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkVisibleCellSelector.cxx,v $
+  Module:    vtkVisibleCellSelector.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -14,7 +14,7 @@
 =========================================================================*/
 #include "vtkVisibleCellSelector.h"
 
-#include "vtkFieldData.h"
+#include "vtkDataSetAttributes.h"
 #include "vtkObjectFactory.h"
 #include "vtkIdTypeArray.h"
 #include "vtkIntArray.h"
@@ -22,6 +22,7 @@
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkInformation.h"
 #include "vtkIdentColoredPainter.h"
 
@@ -96,9 +97,9 @@ public:
       {
       //proc
       ret = 
-        (((vtkIdType)Byte[0])<<16) |
-        (((vtkIdType)Byte[1])<< 8) |
-        (((vtkIdType)Byte[2])    );
+        (static_cast<vtkIdType>(Byte[0])<<16) |
+        (static_cast<vtkIdType>(Byte[1])<< 8) |
+        (static_cast<vtkIdType>(Byte[2])    );
       if (ret != 0) //account for the fact that a miss is stored as 0
         {
         ret --;
@@ -108,9 +109,9 @@ public:
       {
       //actor
       ret = 
-        (((vtkIdType)Byte[3])<<16) |
-        (((vtkIdType)Byte[4])<< 8) |
-        (((vtkIdType)Byte[5])    );
+        (static_cast<vtkIdType>(Byte[3])<<16) |
+        (static_cast<vtkIdType>(Byte[4])<< 8) |
+        (static_cast<vtkIdType>(Byte[5])    );
       if (ret != 0)
         {
         ret --;
@@ -121,28 +122,28 @@ public:
       //cell id, convert from 3 24 bit fields to two 32 bit ones
       //throwing away upper 8 bits, but accounting for miss stored in 0
       vtkIdType hField;
-      hField = 
-        (((vtkIdType)Byte[6])<<16) |
-        (((vtkIdType)Byte[7])<< 8) |
-        (((vtkIdType)Byte[8])    );
+      hField =
+        (static_cast<vtkIdType>(Byte[6])<<16) |
+        (static_cast<vtkIdType>(Byte[7])<< 8) |
+        (static_cast<vtkIdType>(Byte[8])    );
       if (hField != 0) 
         {
         hField --;
         }
       vtkIdType mField;
-      mField = 
-        (((vtkIdType)Byte[ 9])<<16) |
-        (((vtkIdType)Byte[10])<< 8) |
-        (((vtkIdType)Byte[11])    );
+      mField =
+        (static_cast<vtkIdType>(Byte[ 9])<<16) |
+        (static_cast<vtkIdType>(Byte[10])<< 8) |
+        (static_cast<vtkIdType>(Byte[11])    );
       if (mField != 0) 
         {
         mField --;
         }
       vtkIdType lField;
-      lField = 
-        (((vtkIdType)Byte[12])<<16) |
-        (((vtkIdType)Byte[13])<< 8) |
-        (((vtkIdType)Byte[14])    );
+      lField =
+        (static_cast<vtkIdType>(Byte[12])<<16) |
+        (static_cast<vtkIdType>(Byte[13])<< 8) |
+        (static_cast<vtkIdType>(Byte[14])    );
       if (lField != 0) 
         {
         lField --;
@@ -199,7 +200,6 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////////
-vtkCxxRevisionMacro(vtkVisibleCellSelector, "$Revision: 1.24 $");
 vtkStandardNewMacro(vtkVisibleCellSelector);
 vtkCxxSetObjectMacro(vtkVisibleCellSelector, Renderer, vtkRenderer);
 
@@ -208,6 +208,12 @@ vtkVisibleCellSelector::vtkVisibleCellSelector()
 {
   this->Renderer = NULL;
 
+  this->X0=0;
+  this->Y0=0;
+  this->X1=0;
+  this->Y1=0;
+  
+  
   this->DoProcessor=0;
   this->DoActor=0;
   this->DoCellIdHi=0;
@@ -235,7 +241,6 @@ vtkVisibleCellSelector::vtkVisibleCellSelector()
   this->VertexLists = vtkIdTypeArray::New();
   this->VertexLists->SetNumberOfComponents(1);
   this->VertexLists->SetNumberOfTuples(0);
-
 }
 
 //-----------------------------------------------------------------------------
@@ -514,9 +519,9 @@ void vtkVisibleCellSelector::ComputeSelectedIds()
         if (this->DoVertices && vert && (vert[0] || vert[1] || vert[2]))
           {          
           vtkIdType vertid = 
-            (((vtkIdType)vert[0])<<16) |
-            (((vtkIdType)vert[1])<< 8) |
-            (((vtkIdType)vert[2])    ) - 1;
+            ((static_cast<vtkIdType>(vert[0])<<16) |
+             (static_cast<vtkIdType>(vert[1])<< 8) |
+             (static_cast<vtkIdType>(vert[2])    )) - 1;
           //cerr << "found vertex " << vertid << endl;
           hitrecords.find(nhit)->visverts.insert(vertid);
           }
@@ -620,10 +625,7 @@ void vtkVisibleCellSelector::GetSelectedIds(vtkSelection *dest)
     {
     return;
     }
-  dest->Clear();
-  //parent node in the tree
-  dest->GetProperties()->Set(
-    vtkSelection::CONTENT_TYPE(), vtkSelection::SELECTIONS);
+  dest->Initialize();
 
   vtkIdType numTup = this->SelectedIds->GetNumberOfTuples();
   vtkIdType aTuple[4];
@@ -634,7 +636,7 @@ void vtkVisibleCellSelector::GetSelectedIds(vtkSelection *dest)
   vtkIdTypeArray *cellvertptrs = NULL;
   vtkIdTypeArray *cellvertlist = NULL;
 
-  vtkSelection* selection = NULL;
+  vtkSelectionNode* selection = NULL;
 
   int pixelCount = 0;
   for (vtkIdType i = 0; i < numTup; i++)
@@ -647,9 +649,9 @@ void vtkVisibleCellSelector::GetSelectedIds(vtkSelection *dest)
       if (selection != NULL)
         {
         selection->GetProperties()->Set(
-          vtkSelection::PIXEL_COUNT(), pixelCount);
+          vtkSelectionNode::PIXEL_COUNT(), pixelCount);
         //save whatever node we might have been filling before
-        dest->AddChild(selection);
+        dest->AddNode(selection);
         selection->Delete();
         selection = NULL;
 
@@ -680,9 +682,9 @@ void vtkVisibleCellSelector::GetSelectedIds(vtkSelection *dest)
       if (selection != NULL)
         {
         selection->GetProperties()->Set(
-          vtkSelection::PIXEL_COUNT(), pixelCount);
+          vtkSelectionNode::PIXEL_COUNT(), pixelCount);
         //save whatever node we might have been filling before
-        dest->AddChild(selection);
+        dest->AddNode(selection);
         selection->Delete();
         selection = NULL;
         
@@ -700,18 +702,18 @@ void vtkVisibleCellSelector::GetSelectedIds(vtkSelection *dest)
 
       pixelCount = 0;
       //start a new node
-      selection = vtkSelection::New();
+      selection = vtkSelectionNode::New();
       //record that we are storing cell ids in the node
       selection->GetProperties()->Set(
-        vtkSelection::CONTENT_TYPE(), vtkSelection::INDICES);
+        vtkSelectionNode::CONTENT_TYPE(), vtkSelectionNode::INDICES);
       selection->GetProperties()->Set(
-        vtkSelection::FIELD_TYPE(), vtkSelection::CELL);
+        vtkSelectionNode::FIELD_TYPE(), vtkSelectionNode::CELL);
       //record the processor we are recording hits on
       selection->GetProperties()->Set(
-        vtkSelection::PROCESS_ID(), lProcId);
+        vtkSelectionNode::PROCESS_ID(), lProcId);
       //record the prop we have hits from
       selection->GetProperties()->Set(
-        vtkSelection::PROP_ID(), aTuple[1]);
+        vtkSelectionNode::PROP_ID(), aTuple[1]);
       //start a new holder for cell ids
       cellids = vtkIdTypeArray::New();
       cellids->SetNumberOfComponents(1);      
@@ -730,7 +732,7 @@ void vtkVisibleCellSelector::GetSelectedIds(vtkSelection *dest)
         cellvertlist->SetNumberOfComponents(1);
         selection->GetSelectionData()->AddArray(cellvertlist);
         selection->GetProperties()->Set(
-          vtkSelection::INDEXED_VERTICES(), 1);
+          vtkSelectionNode::INDEXED_VERTICES(), 1);
         }
       }
 
@@ -767,9 +769,9 @@ void vtkVisibleCellSelector::GetSelectedIds(vtkSelection *dest)
   if (selection != NULL)
     {
     selection->GetProperties()->Set(
-      vtkSelection::PIXEL_COUNT(), pixelCount);
+      vtkSelectionNode::PIXEL_COUNT(), pixelCount);
     //save whatever node we might have filled before
-    dest->AddChild(selection);
+    dest->AddNode(selection);
     selection->Delete();
     selection = NULL;
 
@@ -877,10 +879,10 @@ void vtkVisibleCellSelector::GetPixelSelection(
   
   // Check if its within the rendered area
 
-  if ((unsigned int)displayPos[0] < this->X0 || 
-      (unsigned int)displayPos[0] > this->X1 ||
-      (unsigned int)displayPos[1] < this->Y0 || 
-      (unsigned int)displayPos[1] > this->Y1)
+  if (static_cast<unsigned int>(displayPos[0]) < this->X0 ||
+      static_cast<unsigned int>(displayPos[0]) > this->X1 ||
+      static_cast<unsigned int>(displayPos[1]) < this->Y0 || 
+      static_cast<unsigned int>(displayPos[1]) > this->Y1)
     {
     return;
     }
@@ -924,10 +926,10 @@ void vtkVisibleCellSelector::GetPixelSelection(
 
     // vertId
     if (this->DoVertices && vert && (vert[0] || vert[1] || vert[2]))
-      {          
-      vertId = (((vtkIdType)vert[0])<<16) |
-               (((vtkIdType)vert[1])<< 8) |
-               (((vtkIdType)vert[2])    ) - 1;
+      {
+        vertId = ((static_cast<vtkIdType>(vert[0])<<16) |
+                  (static_cast<vtkIdType>(vert[1])<< 8) |
+                  (static_cast<vtkIdType>(vert[2])    )) - 1;
       }
     }
 }
@@ -950,7 +952,8 @@ void vtkVisibleCellSelector::PrintSelf(ostream& os, vtkIndent indent)
 
   for (int i = 0; i < 5; i++)
     {
-    os << indent << "PixBuffer[" << i << "]: " << (void*)PixBuffer[i] << endl;
+    os << indent << "PixBuffer[" << i << "]: "
+       << static_cast<void*>(PixBuffer[i]) << endl;
     }
 
   os << indent << "SelectedIds: " << this->SelectedIds << endl;

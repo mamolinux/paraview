@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkInteractorEventRecorder.cxx,v $
+  Module:    vtkInteractorEventRecorder.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,11 +18,12 @@
 #include "vtkRenderWindowInteractor.h"
 
 #include <vtksys/ios/sstream>
+#include <locale>
+#include <vtksys/SystemTools.hxx>
 
-vtkCxxRevisionMacro(vtkInteractorEventRecorder, "$Revision: 1.12 $");
 vtkStandardNewMacro(vtkInteractorEventRecorder);
 
-float vtkInteractorEventRecorder::StreamVersion = 1.0;
+float vtkInteractorEventRecorder::StreamVersion = 1.0f;
 
 //----------------------------------------------------------------------------
 vtkInteractorEventRecorder::vtkInteractorEventRecorder()
@@ -30,10 +31,11 @@ vtkInteractorEventRecorder::vtkInteractorEventRecorder()
   //take over the processing of delete and keypress events from the superclass
   this->KeyPressCallbackCommand->SetCallback(
     vtkInteractorEventRecorder::ProcessCharEvent);
+  this->KeyPressCallbackCommand->SetPassiveObserver(1); // get events first
 
-  this->Priority = VTK_LARGE_FLOAT; //get events first
   this->EventCallbackCommand->SetCallback(
     vtkInteractorEventRecorder::ProcessEvents);
+  this->EventCallbackCommand->SetPassiveObserver(1); // get events first
 
   this->FileName = NULL;
 
@@ -57,6 +59,7 @@ vtkInteractorEventRecorder::~vtkInteractorEventRecorder()
 
   if ( this->InputStream )
     {
+    this->InputStream->clear();
     delete this->InputStream;
     this->InputStream = NULL;
     }
@@ -140,6 +143,11 @@ void vtkInteractorEventRecorder::Record()
         delete this->OutputStream;
         return;
         }
+      
+      // Use C locale. We don't want the user-defined locale when we write
+      // float values.
+      (*this->OutputStream).imbue(vtkstd::locale::classic());
+      
       *this->OutputStream << "# StreamVersion " 
                           << vtkInteractorEventRecorder::StreamVersion << "\n";
       }
@@ -194,26 +202,32 @@ void vtkInteractorEventRecorder::Play()
     this->State = vtkInteractorEventRecorder::Playing;
 
     // Read events and invoke them on the object in question
-    char event[128], keySym[64], buffer[512];
+    char event[128], keySym[64];
     int pos[2], ctrlKey, shiftKey, keyCode, repeatCount;
-    float stream_version = 0.0, tempf;
-
-    while ( ! this->InputStream->eof() )
+    float stream_version = 0.0f, tempf;
+    vtksys_stl::string line;
+    
+    while ( vtksys::SystemTools::GetLineFromStream(*this->InputStream, line) )
       {
-      this->InputStream->width(256);
-      *this->InputStream >> event;
+      vtksys_ios::istringstream iss(line);
+      
+      // Use classic locale, we don't want to parse float values with
+      // user-defined locale.
+      iss.imbue(vtkstd::locale::classic());
+      
+      iss.width(256);
+      iss >> event;
 
       // Quick skip comment
       if (*event == '#')
         {
-        this->InputStream->getline(buffer, 512);
-
         // Parse the StreamVersion (not using >> since comment could be empty)
         // Expecting: # StreamVersion x.y
 
-        if (strlen(buffer) > 15 && !strncmp(buffer, " StreamVersion ", 15))
+        if (strlen(line.c_str()) > 16 &&
+          !strncmp(line.c_str(), "# StreamVersion ", 16))
           {
-          int res = sscanf(buffer + 15, "%f", &tempf);
+          int res = sscanf(line.c_str() + 16, "%f", &tempf);
           if (res && res != EOF)
             {
             stream_version = tempf;
@@ -223,31 +237,27 @@ void vtkInteractorEventRecorder::Play()
       else
         {
         unsigned long ievent = vtkCommand::GetEventIdFromString(event);
-        if (ievent == vtkCommand::NoEvent)
-          {
-          this->InputStream->ignore(512, '\n');
-          }
-        else
+        if (ievent != vtkCommand::NoEvent)
           {
           if (stream_version >= 1.1)
             {
             // We could grab the time info here
             }
-          *this->InputStream >> pos[0];
-          *this->InputStream >> pos[1];
-          *this->InputStream >> ctrlKey;
-          *this->InputStream >> shiftKey;
-          *this->InputStream >> keyCode;
-          *this->InputStream >> repeatCount;
-          *this->InputStream >> keySym;
-          
+          iss >> pos[0];
+          iss >> pos[1];
+          iss >> ctrlKey;
+          iss >> shiftKey;
+          iss >> keyCode;
+          iss >> repeatCount;
+          iss >> keySym;
+
           this->Interactor->SetEventPosition(pos);
           this->Interactor->SetControlKey(ctrlKey);
           this->Interactor->SetShiftKey(shiftKey);
-          this->Interactor->SetKeyCode(keyCode);
+          this->Interactor->SetKeyCode(static_cast<char>(keyCode));
           this->Interactor->SetRepeatCount(repeatCount);
           this->Interactor->SetKeySym(keySym);
-          
+
           this->Interactor->InvokeEvent(ievent, NULL);
           }
         }

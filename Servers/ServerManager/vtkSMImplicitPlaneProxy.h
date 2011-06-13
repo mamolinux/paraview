@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMImplicitPlaneProxy.h,v $
+  Module:    vtkSMImplicitPlaneProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkSMImplicitPlaneProxy : public vtkSMProxy
 {
 public:
   static vtkSMImplicitPlaneProxy* New();
-  vtkTypeRevisionMacro(vtkSMImplicitPlaneProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMImplicitPlaneProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -43,12 +43,14 @@ public:
 
   // Description:
   // Push values to the VTK objects.
-  virtual void UpdateVTKObjects();
+  virtual void UpdateVTKObjects()
+    { this->Superclass::UpdateVTKObjects(); }
 
 protected:
   vtkSMImplicitPlaneProxy();
   ~vtkSMImplicitPlaneProxy();
 
+  virtual void UpdateVTKObjects(vtkClientServerStream& stream);
   double Origin[3];
   double Offset;
 

@@ -1,7 +1,7 @@
 /*=========================================================================
   
   Program:   ParaView
-  Module:    $RCSfile: vtkPVOptionsXMLParser.h,v $
+  Module:    vtkPVOptionsXMLParser.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class VTK_EXPORT vtkPVOptionsXMLParser : public vtkCommandOptionsXMLParser
 {
 public:
   static vtkPVOptionsXMLParser* New();
-  vtkTypeRevisionMacro(vtkPVOptionsXMLParser,vtkCommandOptionsXMLParser);
+  vtkTypeMacro(vtkPVOptionsXMLParser,vtkCommandOptionsXMLParser);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 protected:

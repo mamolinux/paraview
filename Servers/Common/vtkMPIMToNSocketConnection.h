@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkMPIMToNSocketConnection.h,v $
+  Module:    vtkMPIMToNSocketConnection.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -41,7 +41,7 @@ class VTK_EXPORT vtkMPIMToNSocketConnection : public vtkObject
 {
 public:
   static vtkMPIMToNSocketConnection* New();
-  vtkTypeRevisionMacro(vtkMPIMToNSocketConnection,vtkObject);
+  vtkTypeMacro(vtkMPIMToNSocketConnection,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -82,6 +82,7 @@ public:
   // Description:
   // Set port to use, if the value is 0, then the system will pick the port.
   vtkSetMacro(PortNumber,int);
+  vtkGetMacro(PortNumber,int);
 
   // Description:
   // Add a machine name.

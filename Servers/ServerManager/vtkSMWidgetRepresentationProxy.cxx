@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMWidgetRepresentationProxy.cxx,v $
+  Module:    vtkSMWidgetRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkProcessModule.h"
 
 vtkStandardNewMacro(vtkSMWidgetRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMWidgetRepresentationProxy, "$Revision: 1.1 $");
 
 //---------------------------------------------------------------------------
 vtkSMWidgetRepresentationProxy::vtkSMWidgetRepresentationProxy()

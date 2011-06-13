@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCoordinate.h,v $
+  Module:    vtkCoordinate.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -60,7 +60,7 @@ class vtkViewport;
 class VTK_FILTERING_EXPORT vtkCoordinate : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkCoordinate,vtkObject);
+  vtkTypeMacro(vtkCoordinate,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -104,6 +104,9 @@ public:
   // If you want this coordinate to be relative to a specific
   // vtkViewport (vtkRenderer) then you can specify
   // that here.
+  // NOTE: this is a raw pointer, not a weak pointer not a reference counted
+  // object to avoid reference cycle loop between rendering classes and filter
+  // classes.
   void SetViewport(vtkViewport *viewport);
   vtkGetObjectMacro(Viewport,vtkViewport);
 

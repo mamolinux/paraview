@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTransformTextureCoords.h,v $
+  Module:    vtkTransformTextureCoords.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,7 @@
 // the t-coordinate (and operations on the t-coordinate) are ignored.
 
 // .SECTION See Also
-// vtkTextureMapToPlane vtkTextureMapToBox vtkTextureMapToCylinder 
+// vtkTextureMapToPlane  vtkTextureMapToCylinder 
 // vtkTextureMapToSphere vtkThresholdTextureCoords vtkTexture
 
 #ifndef __vtkTransformTextureCoords_h
@@ -37,7 +37,7 @@
 class VTK_GRAPHICS_EXPORT vtkTransformTextureCoords : public vtkDataSetAlgorithm 
 {
 public:
-  vtkTypeRevisionMacro(vtkTransformTextureCoords,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkTransformTextureCoords,vtkDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

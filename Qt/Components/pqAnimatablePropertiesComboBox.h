@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAnimatablePropertiesComboBox.h,v $
+   Module:    pqAnimatablePropertiesComboBox.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -82,8 +82,11 @@ private:
 
   void buildPropertyListInternal(vtkSMProxy* proxy, const QString& labelPrefix);
   void addSMPropertyInternal(const QString& label, 
-    vtkSMProxy* proxy, const QString& propertyname, int index);
+    vtkSMProxy* proxy, const QString& propertyname, int index,
+    bool is_display_property=false, unsigned int display_port=0);
 
+  /// Add properties that control the display parameters.
+  void addDisplayProperties(vtkSMProxy* proxy);
   bool UseBlankEntry;
 public:
   class pqInternal;

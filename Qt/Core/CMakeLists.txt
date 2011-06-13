@@ -1,20 +1,20 @@
 PROJECT(pqCore)
-IF(COMMAND CMAKE_POLICY)
-  CMAKE_POLICY(SET CMP0003 NEW)
-ENDIF(COMMAND CMAKE_POLICY)
+
+
+# Any build configured headers should be added to this 
+# variable so that they also get installed.
+SET (dynamicHeaders)
 
 INCLUDE_DIRECTORIES(
   ${VTK_INCLUDE_DIR}
   ${PARAVIEW_INCLUDE_DIRS}
-  ${ParaView_SOURCE_DIR}/VTK/GUISupport/Qt
   ${QtWidgets_SOURCE_DIR}
   ${QtWidgets_BINARY_DIR}
-  ${QtChart_SOURCE_DIR}
-  ${QtChart_BINARY_DIR}
   ${QtTesting_SOURCE_DIR}
   ${QtTesting_BINARY_DIR}
   ${pqCore_BINARY_DIR}
   ${pqCore_SOURCE_DIR}
+  ${pqCore_BINARY_DIR}/Resources/UI
 )
 
 IF(QT_TESTING_WITH_PYTHON)
@@ -41,8 +41,17 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqAnimationCue.h
   pqAnimationScene.h
   pqApplicationCore.h
-  pqBarChartRepresentation.h
+  pqBarChartView.h
+  pqBrandPluginsLoader.h
+  pqChartRepresentation.h
+  pqChartView.h
+  pqContextView.h
+  pqColorButtonEventPlayer.h
+  pqColorButtonEventTranslator.h
   pqCommandServerStartup.h
+  pqComparativeBarChartView.h
+  pqComparativeChartView.h
+  pqComparativeLineChartView.h
   pqComparativeRenderView.h
   pqCoreTestUtility.h
   pqDataRepresentation.h
@@ -52,10 +61,12 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqFileDialogFavoriteModel.h
   pqFileDialogFilter.h
   pqFileDialogModel.h
+  pqFileDialogRecentDirsModel.h
   pqFlatTreeViewEventTranslator.h
   pqFormBuilder.h
+  pqHelperProxyStateLoader.h
   pqHistogramTableModel.h
-  pqLineChartRepresentation.h
+  pqLineChartView.h
   pqLinksModel.h
   pqLinkViewWidget.h
   pqLookupTableManager.h
@@ -64,27 +75,26 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqOutputWindow.h
   pqOutputWindowAdapter.h
   pqOutputPort.h
-  pqPendingDisplayManager.h
   pqPickHelper.h
   pqPipelineSource.h
   pqPipelineFilter.h
   pqPipelineRepresentation.h
-  pqPlotView.h
-  pqPlotViewHistogram.h
-  pqPlotViewLineChart.h
+  pqPlotSettingsModel.h
   pqPluginManager.h
   pqProgressManager.h
   pqPropertyLinks.h
   pqPropertyManager.h
   pqProxy.h
   pqQVTKWidgetEventTranslator.h
-  pqReaderFactory.h
   pqRenderView.h
+  pqRenderViewBase.h
   pqRepresentation.h
   pqRubberBandHelper.h
   pqScalarBarRepresentation.h
   pqScalarBarVisibilityAdaptor.h
+  pqScalarOpacityFunction.h
   pqScalarsToColors.h
+  pqScatterPlotRepresentation.h
   pqServer.h
   pqServerManagerModel.h
   pqServerManagerModelItem.h
@@ -97,15 +107,22 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqSpreadSheetView.h
   pqSpreadSheetViewModel.h
   pqSpreadSheetViewSelectionModel.h
+  pqSpreadSheetViewWidget.h
   pqStandardServerManagerModelInterface.h
   pqStandardViewModules.h
   pqTableView.h
   pqTextRepresentation.h
   pqTimeKeeper.h
+  pqTwoDRenderView.h
+  pqScatterPlotView.h
   pqUndoStack.h
   pqView.h
-  pqVTKHistogramModel.h
+  pqViewExporterManager.h
   pqWriterFactory.h
+  pqXMLEventObserver.h
+  pqXMLEventSource.h
+  pqXYBarChartView.h
+  pqXYChartView.h
   ${PYTHON_MOC_SRCS}
   )
 SET_DIRECTORY_PROPERTIES(PROPERTIES INCLUDE_DIRECTORIES "${include_dirs_tmp}")
@@ -119,8 +136,22 @@ QT4_WRAP_UI(UI_BUILT_SOURCES
   ${UI_FORMS}
 )
 
+SET(PV_TEST_SERVER_ROOT "localhost" CACHE STRING
+  "Node which serves as the root node for the cluster when testing in parallel")
+MARK_AS_ADVANCED(PV_TEST_SERVER_ROOT)
+
+CONFIGURE_FILE(
+  "${CMAKE_CURRENT_SOURCE_DIR}/Resources/pqTestingServers.pvsc.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/Resources/pqTestingServers.pvsc")
+
+GENERATE_QT_RESOURCE_FROM_FILES(
+  "${CMAKE_CURRENT_BINARY_DIR}/Resources/pqCoreTesting.qrc"
+  "/pqCoreTesting"
+  "${CMAKE_CURRENT_BINARY_DIR}/Resources/pqTestingServers.pvsc")
+
 SET(UI_RESOURCES
-  Resources/pqCore.qrc
+  "${CMAKE_CURRENT_SOURCE_DIR}/Resources/pqCore.qrc"
+  "${CMAKE_CURRENT_BINARY_DIR}/Resources/pqCoreTesting.qrc"
 )
 
 QT4_ADD_RESOURCES(RCS_SOURCES
@@ -150,10 +181,28 @@ ADD_LIBRARY(pqCore
   pqAnimationSceneImageWriter.h
   pqApplicationCore.cxx
   pqApplicationCore.h
-  pqBarChartRepresentation.cxx
-  pqBarChartRepresentation.h
+  pqBarChartView.cxx
+  pqBarChartView.h
+  pqBrandPluginsLoader.cxx
+  pqBrandPluginsLoader.h
+  pqChartRepresentation.cxx
+  pqChartRepresentation.h
+  pqChartView.cxx
+  pqChartView.h
+  pqContextView.cxx
+  pqContextView.h
+  pqColorButtonEventPlayer.cxx
+  pqColorButtonEventPlayer.h
+  pqColorButtonEventTranslator.cxx
+  pqColorButtonEventTranslator.h
   pqCommandServerStartup.cxx
   pqCommandServerStartup.h
+  pqComparativeBarChartView.cxx
+  pqComparativeBarChartView.h
+  pqComparativeChartView.cxx
+  pqComparativeChartView.h
+  pqComparativeLineChartView.cxx
+  pqComparativeLineChartView.h
   pqComparativeRenderView.cxx
   pqComparativeRenderView.h
   pqCoreExport.h
@@ -161,6 +210,8 @@ ADD_LIBRARY(pqCore
   pqCoreInit.h
   pqCoreTestUtility.cxx
   pqCoreTestUtility.h
+  pqCoreUtilities.cxx
+  pqCoreUtilities.h
   pqDataRepresentation.cxx
   pqDataRepresentation.h
   pqDisplayPolicy.cxx
@@ -177,6 +228,8 @@ ADD_LIBRARY(pqCore
   pqFileDialogFilter.h
   pqFileDialogModel.cxx
   pqFileDialogModel.h
+  pqFileDialogRecentDirsModel.cxx
+  pqFileDialogRecentDirsModel.h
   pqFlatTreeViewEventPlayer.cxx
   pqFlatTreeViewEventPlayer.h
   pqFlatTreeViewEventTranslator.cxx
@@ -185,20 +238,20 @@ ADD_LIBRARY(pqCore
   pqFormBuilder.h
   pqHelperProxyRegisterUndoElement.cxx
   pqHelperProxyRegisterUndoElement.h
+  pqHelperProxyStateLoader.cxx
+  pqHelperProxyStateLoader.h
   pqHistogramTableModel.cxx
   pqHistogramTableModel.h
   pqImageUtil.cxx
   pqImageUtil.h
-  pqLineChartRepresentation.cxx
-  pqLineChartRepresentation.h
+  pqLineChartView.cxx
+  pqLineChartView.h
   pqLinksModel.cxx
   pqLinksModel.h
   pqLinkViewWidget.cxx
   pqLinkViewWidget.h
   pqLookupTableManager.cxx
   pqLookupTableManager.h
-  pqMain.cxx
-  pqMain.h
   pqManualServerStartup.cxx
   pqManualServerStartup.h
   pqNameCount.cxx
@@ -213,10 +266,6 @@ ADD_LIBRARY(pqCore
   pqOutputWindowAdapter.h
   pqOutputPort.cxx
   pqOutputPort.h
-  pqPendingDisplayManager.cxx
-  pqPendingDisplayManager.h
-  pqPendingDisplayUndoElement.cxx
-  pqPendingDisplayUndoElement.h
   pqPickHelper.cxx
   pqPickHelper.h
   pqPipelineFilter.cxx
@@ -225,16 +274,10 @@ ADD_LIBRARY(pqCore
   pqPipelineSource.h
   pqPipelineRepresentation.cxx
   pqPipelineRepresentation.h
-  pqPlotView.cxx
-  pqPlotView.h
-  pqPlotViewHistogram.cxx
-  pqPlotViewHistogram.h
-  pqPlotViewLineChart.cxx
-  pqPlotViewLineChart.h
+  pqPlotSettingsModel.cxx
+  pqPlotSettingsModel.h
   pqPluginManager.cxx
   pqPluginManager.h
-  pqProcessModuleGUIHelper.cxx
-  pqProcessModuleGUIHelper.h
   pqProgressManager.cxx
   pqProgressManager.h
   pqPropertyLinks.cxx
@@ -243,16 +286,18 @@ ADD_LIBRARY(pqCore
   pqPropertyManager.h
   pqProxy.cxx
   pqProxy.h
+  pqProxyModifiedStateUndoElement.cxx
+  pqProxyModifiedStateUndoElement.h
   pqProxyUnRegisterUndoElement.cxx
   pqProxyUnRegisterUndoElement.h
   pqQVTKWidgetEventPlayer.cxx
   pqQVTKWidgetEventPlayer.h
   pqQVTKWidgetEventTranslator.cxx
   pqQVTKWidgetEventTranslator.h
-  pqReaderFactory.cxx
-  pqReaderFactory.h
   pqRenderView.cxx
   pqRenderView.h
+  pqRenderViewBase.cxx
+  pqRenderViewBase.h
   pqRepresentation.cxx
   pqRepresentation.h
   pqRubberBandHelper.cxx
@@ -263,12 +308,18 @@ ADD_LIBRARY(pqCore
   pqSMProxy.h
   pqScalarBarVisibilityAdaptor.cxx
   pqScalarBarVisibilityAdaptor.h
+  pqScalarOpacityFunction.cxx
+  pqScalarOpacityFunction.h
   pqScalarsToColors.cxx
   pqScalarsToColors.h
+  pqScatterPlotRepresentation.cxx
+  pqScatterPlotRepresentation.h
   pqServer.cxx
   pqServer.h
   pqServerManagerModel.cxx
   pqServerManagerModel.h
+  pqServerManagerModelInterface.cxx
+  pqServerManagerModelInterface.h
   pqServerManagerModelItem.cxx
   pqServerManagerModelItem.h
   pqServerManagerObserver.cxx
@@ -292,6 +343,8 @@ ADD_LIBRARY(pqCore
   pqSpreadSheetViewModel.h
   pqSpreadSheetViewSelectionModel.cxx
   pqSpreadSheetViewSelectionModel.h
+  pqSpreadSheetViewWidget.cxx
+  pqSpreadSheetViewWidget.h
   pqStandardServerManagerModelInterface.cxx
   pqStandardServerManagerModelInterface.h
   pqStandardViewModules.cxx
@@ -302,20 +355,32 @@ ADD_LIBRARY(pqCore
   pqTextRepresentation.h
   pqTimeKeeper.cxx
   pqTimeKeeper.h
+  pqTreeLayoutStrategyInterface.cxx
+  pqTreeLayoutStrategyInterface.h
+  pqTwoDRenderView.cxx
+  pqTwoDRenderView.h
+  pqScatterPlotView.cxx
+  pqScatterPlotView.h
   pqUndoStack.cxx
   pqUndoStack.h
   pqView.cxx
   pqView.h
-  pqVTKHistogramColor.cxx
-  pqVTKHistogramColor.h
-  pqVTKHistogramModel.cxx
-  pqVTKHistogramModel.h
-  pqVTKLineChartSeries.cxx
-  pqVTKLineChartSeries.h
+  pqViewExporterManager.cxx
+  pqViewExporterManager.h
+  pqViewModuleInterface.cxx
+  pqViewModuleInterface.h
   pqWriterFactory.cxx
   pqWriterFactory.h
+  pqXMLEventObserver.cxx
+  pqXMLEventObserver.h
+  pqXMLEventSource.cxx
+  pqXMLEventSource.h
   pqXMLUtil.cxx
   pqXMLUtil.h
+  pqXYBarChartView.cxx
+  pqXYBarChartView.h
+  pqXYChartView.cxx
+  pqXYChartView.h
 
   ${MOC_BUILT_SOURCES}
   ${RCS_SOURCES}
@@ -327,13 +392,16 @@ ADD_LIBRARY(pqCore
   vtkPVAxesWidget.h
   vtkPVAxesActor.cxx
   vtkPVAxesActor.h
+  vtkPVGUIPluginInterface.cxx
+  vtkPVGUIPluginInterface.h
 )
 
 TARGET_LINK_LIBRARIES(pqCore
-  QtChart
   QtTesting
   pqWidgets
   QVTK
+  vtkQtChart
+  vtkCharts
   vtkPVServerManager
 )
 
@@ -351,11 +419,36 @@ ENDIF(QT_TESTING_WITH_PYTHON)
 
 CONFIGURE_FILE("${CMAKE_CURRENT_SOURCE_DIR}/pqCoreExport.h.in"
                "${CMAKE_CURRENT_BINARY_DIR}/pqCoreExport.h")
+SET(dynamicHeaders 
+    "${dynamicHeaders};${CMAKE_CURRENT_BINARY_DIR}/pqCoreExport.h")
 
 INSTALL(TARGETS pqCore
-  RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR_CM24} COMPONENT Runtime
-  LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR_CM24} COMPONENT Runtime
-  ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR_CM24} COMPONENT Development)
+  RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
+  LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
+  ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
+
+IF (NOT PV_INSTALL_NO_DEVELOPMENT)
+  # Headers
+  GLOB_INSTALL_DEVELOPMENT(
+      ${CMAKE_CURRENT_SOURCE_DIR}
+      ${PV_INSTALL_INCLUDE_DIR} 
+      "*.h;*.hxx;*.txx")
+  INSTALL(
+      FILES ${dynamicHeaders}
+      DESTINATION ${PV_INSTALL_INCLUDE_DIR}
+      COMPONENT Development)
+  # QT resources
+  SET(resPath "${CMAKE_CURRENT_SOURCE_DIR}/Resources/UI")
+  GLOB_INSTALL_DEVELOPMENT( 
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${PV_INSTALL_INCLUDE_DIR}/Qt/Core/Resources/UI"
+    "${resPath}/*.ui")
+  SET(resPath "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icons")
+  GLOB_INSTALL_DEVELOPMENT( 
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${PV_INSTALL_INCLUDE_DIR}/Qt/Core/Resources/Icons"
+    "${resPath}/*.ico;${resPath}/*.png;${resPath}/*.svg;${resPath}/*.xpm;${resPath}/*.rc")
+ENDIF (NOT PV_INSTALL_NO_DEVELOPMENT)
 
 IF(BUILD_TESTING)
   ADD_SUBDIRECTORY(Testing)

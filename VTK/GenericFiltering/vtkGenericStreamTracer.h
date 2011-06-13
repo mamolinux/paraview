@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGenericStreamTracer.h,v $
+  Module:    vtkGenericStreamTracer.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -79,7 +79,7 @@ class vtkGenericDataSet;
 class VTK_GENERIC_FILTERING_EXPORT vtkGenericStreamTracer : public vtkPolyDataAlgorithm
 {
 public:
-  vtkTypeRevisionMacro(vtkGenericStreamTracer,vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkGenericStreamTracer,vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -294,6 +294,8 @@ public:
   void AddInput(vtkGenericDataSet *in);
 
   // Description:
+  // The object used to interpolate the velocity field during
+  // integration is of the same class as this prototype.
   void SetInterpolatorPrototype(vtkGenericInterpolatedVelocityField* ivf);
 
 protected:

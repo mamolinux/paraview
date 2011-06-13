@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqDataInformationModel.cxx,v $
+   Module:    pqDataInformationModel.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -33,7 +33,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // ParaView Server Manager includes.
 #include "vtkPVDataInformation.h"
-#include "vtkSMCompoundProxy.h"
 #include "vtkSMSourceProxy.h"
 
 // Qt includes.
@@ -44,8 +43,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QtDebug>
 
 // ParaView includes.
+#include "pqDataRepresentation.h"
 #include "pqOutputPort.h"
 #include "pqPipelineSource.h"
+#include "pqView.h"
 
 struct pqSourceInfo
 {
@@ -55,7 +56,11 @@ struct pqSourceInfo
   quint64 NumberOfPoints;
   double MemorySize;
   bool DataInformationValid;
+  bool GeometryInformationValid;
+  double GeometrySize;
   double Bounds[6];
+  double TimeSpan[2];
+
   QString DataTypeName;
 
   unsigned long MTime;
@@ -83,6 +88,8 @@ struct pqSourceInfo
     this->NumberOfPoints = 0;
     this->MemorySize = 0;
     this->DataInformationValid = false;
+    this->GeometrySize = 0;
+    this->GeometryInformationValid = false;
     }
 
   QVariant getName() const
@@ -128,6 +135,17 @@ struct pqSourceInfo
       }
     return QVariant("Unavailable");
     }
+
+  QVariant getGeometrySize() const
+    {
+    if (this->GeometryInformationValid)
+      {
+      return QVariant(this->GeometrySize);
+      }
+
+    return QVariant("Unavailable");
+    }
+
   QVariant getBounds() const
     {
     if (this->DataInformationValid)
@@ -138,6 +156,25 @@ struct pqSourceInfo
         bounds = bounds.arg(this->Bounds[i], 0, 'g', 3);
         }
       return QVariant(bounds);
+      }
+    return QVariant("Unavailable");
+    }
+  QVariant getTimes() const
+    {
+    if (this->DataInformationValid)
+      {
+      if (this->TimeSpan[0] > this->TimeSpan[1])
+        {
+        QString times("[ALL]");
+        return QVariant(times);
+        }
+      else
+        {
+        QString times("[ %1, %2]");
+        times = times.arg(this->TimeSpan[0], 0, 'g', 3);
+        times = times.arg(this->TimeSpan[1], 0, 'g', 3);
+        return QVariant(times);
+        }
       }
     return QVariant("Unavailable");
     }
@@ -212,6 +249,7 @@ struct pqSourceInfo
 class pqDataInformationModelInternal 
 {
 public:
+  QPointer<pqView> View;
   QList<pqSourceInfo > Sources;
   vtkTimeStamp UpdateTime;
 
@@ -281,7 +319,7 @@ int pqDataInformationModel::rowCount(
 int pqDataInformationModel::columnCount(
   const QModelIndex &vtkNotUsed(parent) /*= QModelIndex()*/) const
 {
-  return 6;
+  return pqDataInformationModel::Max_Columns;
 }
 
 
@@ -354,6 +392,24 @@ QVariant pqDataInformationModel::data(const QModelIndex&idx,
       }
     break;
 
+  case pqDataInformationModel::MemorySize:
+    // Memory.
+    switch(role)
+      {
+    case Qt::DisplayRole:
+      return info.getMemorySize();
+      }
+    break;
+
+  case pqDataInformationModel::GeometrySize:
+    // Geometry size for active view.
+    switch (role)
+      {
+    case Qt::DisplayRole:
+      return info.getGeometrySize();
+      }
+    break;
+
   case pqDataInformationModel::Bounds:
     // Spatial Bounds.
     switch (role)
@@ -361,13 +417,14 @@ QVariant pqDataInformationModel::data(const QModelIndex&idx,
     case Qt::DisplayRole:
       return info.getBounds();
       }
+    break;
 
-  case pqDataInformationModel::MemorySize:
-    // Memory.
-    switch(role)
+  case pqDataInformationModel::TimeSpan:
+    // Temporal Bounds and steps
+    switch (role)
       {
     case Qt::DisplayRole:
-      return info.getMemorySize();
+      return info.getTimes();
       }
     break;
 
@@ -401,13 +458,58 @@ QVariant pqDataInformationModel::headerData(int section,
       case pqDataInformationModel::MemorySize:
         return QVariant("Memory (MB)");
 
+      case pqDataInformationModel::GeometrySize:
+        return QVariant("Geometry Size (MB)");
+
       case pqDataInformationModel::Bounds:
         return QVariant("Spatial Bounds");
+
+      case pqDataInformationModel::TimeSpan:
+        return QVariant("Temporal Bounds");
         }
       break;
       }
     }
   return QVariant();
+}
+
+//-----------------------------------------------------------------------------
+void pqDataInformationModel::dataUpdated(pqPipelineSource* changedSource)
+{
+  QList<pqSourceInfo>::iterator iter;
+  int row_no = 0;
+  for (iter = this->Internal->Sources.begin(); 
+    iter != this->Internal->Sources.end(); ++iter, row_no++)
+    {
+    pqOutputPort* port = iter->OutputPort;
+    pqPipelineSource* source = port->getSource();
+    
+    if (source != changedSource)
+      {
+      continue;
+      }
+    
+    vtkPVDataInformation* dataInfo = port->getDataInformation();
+    if (!iter->DataInformationValid || dataInfo->GetMTime() > iter->MTime)
+      {
+      iter->MTime = dataInfo->GetMTime();
+      iter->DataType = dataInfo->GetDataSetType();
+      iter->DataTypeName = dataInfo->GetPrettyDataTypeString();
+      if (dataInfo->GetCompositeDataSetType() >= 0)
+        {
+        iter->DataType = dataInfo->GetCompositeDataSetType();
+        }
+      iter->NumberOfCells = dataInfo->GetNumberOfCells();
+      iter->NumberOfPoints =dataInfo->GetNumberOfPoints();
+      iter->MemorySize = dataInfo->GetMemorySize()/1000.0;
+      dataInfo->GetBounds(iter->Bounds);      
+      dataInfo->GetTimeSpan(iter->TimeSpan);
+      iter->DataInformationValid = true;
+  
+      emit this->dataChanged(this->index(row_no, Name),
+        this->index(row_no, pqDataInformationModel::Max_Columns-1));
+      }
+    }  
 }
 
 //-----------------------------------------------------------------------------
@@ -427,6 +529,9 @@ void pqDataInformationModel::addSource(pqPipelineSource* source)
     this->Internal->Sources.push_back(source->getOutputPort(cc));
     }
   this->endInsertRows();
+  
+  QObject::connect(source, SIGNAL(dataUpdated(pqPipelineSource*)),
+      this, SLOT(dataUpdated(pqPipelineSource*)));
 }
 
 //-----------------------------------------------------------------------------
@@ -445,56 +550,8 @@ void pqDataInformationModel::removeSource(pqPipelineSource* source)
       }
     this->endRemoveRows();
     }
-}
-
-//-----------------------------------------------------------------------------
-void pqDataInformationModel::refreshModifiedData()
-{
-  QList<pqSourceInfo>::iterator iter;
-  int row_no = 0;
-  for (iter = this->Internal->Sources.begin(); 
-    iter != this->Internal->Sources.end(); ++iter, row_no++)
-    {
-    pqOutputPort* port = iter->OutputPort;
-    pqPipelineSource* source = port->getSource();
-
-    vtkSMSourceProxy* proxy = vtkSMSourceProxy::SafeDownCast(source->getProxy());
-    if (!proxy)
-      {
-      vtkSMCompoundProxy* compound_proxy = 
-        vtkSMCompoundProxy::SafeDownCast(source->getProxy());
-      if (compound_proxy)
-        {
-        proxy = vtkSMSourceProxy::SafeDownCast(
-          compound_proxy->GetConsumableProxy());
-        }
-      }
-
-    // Get data information only if the proxy has parts.
-    if (!proxy || proxy->GetNumberOfParts() == 0)
-      {
-      continue;
-      }
-    vtkPVDataInformation* dataInfo = port->getDataInformation(false);
-    if (!iter->DataInformationValid || dataInfo->GetMTime() > iter->MTime)
-      {
-      iter->MTime = dataInfo->GetMTime();
-      iter->DataType = dataInfo->GetDataSetType();
-      iter->DataTypeName = dataInfo->GetPrettyDataTypeString();
-      if (dataInfo->GetCompositeDataSetType() >= 0)
-        {
-        iter->DataType = dataInfo->GetCompositeDataSetType();
-        }
-      iter->NumberOfCells = dataInfo->GetNumberOfCells();
-      iter->NumberOfPoints =dataInfo->GetNumberOfPoints();
-      iter->MemorySize = dataInfo->GetMemorySize()/1000.0;
-      iter->DataInformationValid = true;
-      dataInfo->GetBounds(iter->Bounds);
-
-      emit this->dataChanged(this->index(row_no, 0),
-        this->index(row_no, 4));
-      }
-    }
+  
+  QObject::disconnect(source, 0, this, 0);
 }
 
 //-----------------------------------------------------------------------------
@@ -522,3 +579,54 @@ pqOutputPort* pqDataInformationModel::getItemFor(const QModelIndex& idx) const
   return this->Internal->Sources[idx.row()].OutputPort;
 }
 
+//-----------------------------------------------------------------------------
+void pqDataInformationModel::setActiveView(pqView* view)
+{
+  if (this->Internal->View == view)
+    {
+    return;
+    }
+
+  if (this->Internal->View)
+    {
+    QObject::disconnect(this->Internal->View, 0, this, 0);
+    }
+
+  this->Internal->View = view;
+
+  if (view)
+    {
+    QObject::connect(view, SIGNAL(endRender()),
+      this, SLOT(refreshGeometrySizes()));
+    }
+
+  this->refreshGeometrySizes();
+}
+
+//-----------------------------------------------------------------------------
+void pqDataInformationModel::refreshGeometrySizes()
+{
+  // Must be called only after endRender() when we are assured that all
+  // representations are up-to-date.
+  QList<pqSourceInfo>::iterator iter;
+  for (iter = this->Internal->Sources.begin(); 
+    iter != this->Internal->Sources.end(); ++iter)
+    {
+    pqSourceInfo& sourceInfo = (*iter);
+    sourceInfo.GeometryInformationValid = false;
+    pqOutputPort* port = sourceInfo.OutputPort;
+    if (this->Internal->View)
+      {
+      pqDataRepresentation* repr = port->getRepresentation(this->Internal->View);
+      if (!repr || !repr->isVisible())
+        {
+        continue;
+        }
+      sourceInfo.GeometryInformationValid = true;
+      sourceInfo.GeometrySize = repr->getFullResMemorySize()/1000.0;
+      }
+    }
+
+  emit this->dataChanged(this->index(0, pqDataInformationModel::GeometrySize),
+    this->index(this->rowCount()-1, pqDataInformationModel::GeometrySize));
+}

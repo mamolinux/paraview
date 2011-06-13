@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSimpleParallelStrategy.h,v $
+  Module:    vtkSMSimpleParallelStrategy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,17 +26,19 @@ class VTK_EXPORT vtkSMSimpleParallelStrategy : public vtkSMSimpleStrategy
 {
 public:
   static vtkSMSimpleParallelStrategy* New();
-  vtkTypeRevisionMacro(vtkSMSimpleParallelStrategy, vtkSMSimpleStrategy);
+  vtkTypeMacro(vtkSMSimpleParallelStrategy, vtkSMSimpleStrategy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
-  // Returns the data generator that goes into the distributor.
-  virtual vtkSMSourceProxy* GetDistributedSource()
-    { return this->PreDistributorSuppressor; }
+  // Get the output from the strategy.
+  virtual vtkSMSourceProxy* GetOutput()
+    { return this->PostCollectUpdateSuppressor; }
 
   // Description:
-  // Update the data the gets distributed.
-  virtual void UpdateDistributedData();
+  // Get low resolution output.
+  virtual vtkSMSourceProxy* GetLODOutput()
+    { return this->PostCollectUpdateSuppressorLOD; }
+
 //BTX
 protected:
   vtkSMSimpleParallelStrategy();
@@ -45,7 +47,6 @@ protected:
   // Description:
   // Overridden to set the servers correctly on all subproxies.
   virtual void BeginCreateVTKObjects();
-  virtual void EndCreateVTKObjects();
 
   // Description:
   // Create and initialize the data pipeline.
@@ -56,22 +57,6 @@ protected:
   // Note that this method is called irrespective of EnableLOD
   // flag.
   virtual void CreateLODPipeline(vtkSMSourceProxy* input, int outputport);
-
-  // Description:
-  // Gather the information of the displayed data
-  // for the current update state of the data pipeline (non-LOD).
-  // Overridden to update the server flag to ensure that the information is
-  // collected from  the update suppressor that has valid data depending upon
-  // the state of compositing flag.
-  virtual void GatherInformation(vtkPVDataInformation*);
-
-  // Description:
-  // Gather the information of the displayed data
-  // for the current update state of the LOD pipeline.
-  // Overridden to update the server flag to ensure that the information is
-  // collected from  the update suppressor that has valid data depending upon
-  // the state of compositing flag.
-  virtual void GatherLODInformation(vtkPVDataInformation*);
 
   // Description:
   // Update the LOD pipeline.
@@ -86,16 +71,26 @@ protected:
   virtual void UpdatePipeline();
 
   // Description:
+  // Invalidates the LOD pipeline.
+  virtual void InvalidateLODPipeline()
+    { 
+    this->Superclass::InvalidateLODPipeline();
+    this->CollectedLODDataValid = false;
+    }
+
+  // Description:
+  // Invalidates the full resolution pipeline.
+  virtual void InvalidatePipeline()
+    {
+    this->Superclass::InvalidatePipeline();
+    this->CollectedDataValid = false;
+    }
+
+  // Description:
   // Called when ever the view information changes.
   // The strategy should update it's state based on the current view information
   // provided the information object.
   virtual void ProcessViewInformation();
-
-  // Description:
-  // Update the distributor to use ordered compositing.
-  // Called in ViewHelperModified.
-  vtkGetMacro(UseOrderedCompositing, bool);
-  virtual void SetUseOrderedCompositing(bool);
 
   // Description:
   // Called by the view to make the strategy use compositing.
@@ -104,39 +99,65 @@ protected:
   vtkGetMacro(UseCompositing, bool);
 
   // Description:
-  // Called to set the KdTree proxy on the distributor.
-  void SetKdTree(vtkSMProxy*);
-
+  // When LODClientCollect is on (default) it implies than when rendering
+  // Low-res, if the compositing decision is to deliver to client, then it's
+  // acceptable to deliver the LOD data to client. If set to false, only the
+  // outline will be delivered to the client.
   void SetLODClientCollect(bool);
+
+  // Description:
+  // This flag is set when rendering in tile-display mode. It implies that LOD
+  // data must be rendered on the client side. TODO: this flag's name needs to
+  // be fixed to be more sensible. 
   void SetLODClientRender(bool);
 
+  virtual bool GetDataValid()
+    { 
+    return this->CollectedDataValid && this->Superclass::GetDataValid();
+    }
+
+  virtual bool GetLODDataValid()
+    { 
+    return this->CollectedLODDataValid &&
+      this->Superclass::GetLODDataValid(); 
+    }
+
+  // Description:
+  // Determine where the data is to be delivered for rendering the current
+  // frame.
+  virtual int GetMoveMode();
+  virtual int GetLODMoveMode();
+
+  // Since LOD and full res pipeline have exactly the same setup, we have this
+  // common method. //DDM TODO Why public?
+  void CreatePipelineInternal(vtkSMSourceProxy* input, int outputport,
+    vtkSMSourceProxy* collect,
+    vtkSMSourceProxy* updatesuppressor);
+
   vtkSMSourceProxy* Collect;
-  vtkSMSourceProxy* PreDistributorSuppressor;
-  vtkSMSourceProxy* Distributor;
+  vtkSMSourceProxy* PostCollectUpdateSuppressor;
 
   vtkSMSourceProxy* CollectLOD;
-  vtkSMSourceProxy* PreDistributorSuppressorLOD;
-  vtkSMSourceProxy* DistributorLOD;
-
-  vtkSMProxy* KdTree;
+  vtkSMSourceProxy* PostCollectUpdateSuppressorLOD;
   
-  bool UseOrderedCompositing;
+  // In client-server (or parallel) we want to avoid data-movement when caching,
+  // hence we use the PostCollectCacheKeeper.
+  // This is directly liked to the CacheKeeper (using property linking).
+  vtkSMSourceProxy* PostCollectCacheKeeper;
+
+  bool CollectedDataValid;
+  bool CollectedLODDataValid;
   bool UseCompositing;
   bool LODClientRender; // when set, indicates that data must be made available on client,
                      // irrespective of UseCompositing flag.
 
   bool LODClientCollect; // When set, the data delivered to client is outline of the data
                       // not the whole data.
+
 private:
   vtkSMSimpleParallelStrategy(const vtkSMSimpleParallelStrategy&); // Not implemented
   void operator=(const vtkSMSimpleParallelStrategy&); // Not implemented
 
-  // Since LOD and full res pipeline have exactly the same setup, we have this
-  // common method.
-  void CreatePipelineInternal(vtkSMSourceProxy* input, int outputport,
-    vtkSMSourceProxy* collect,
-    vtkSMSourceProxy* predistributorsuppressor, vtkSMSourceProxy* distributor,
-    vtkSMSourceProxy* updatesuppressor);
 //ETX
 };
 

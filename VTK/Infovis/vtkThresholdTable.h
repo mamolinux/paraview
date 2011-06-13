@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkThresholdTable.h,v $
+  Module:    vtkThresholdTable.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkThresholdTable - Thresholds table rows.
 //
 // .SECTION Description
@@ -33,7 +34,7 @@ class VTK_INFOVIS_EXPORT vtkThresholdTable : public vtkTableAlgorithm
 {
 public:
   static vtkThresholdTable* New();
-  vtkTypeRevisionMacro(vtkThresholdTable, vtkTableAlgorithm);
+  vtkTypeMacro(vtkThresholdTable, vtkTableAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   //BTX
@@ -80,6 +81,12 @@ public:
     {
     return this->MaxValue;
     }
+
+  // Description:
+  // Criterion is rows whose scalars are between lower and upper thresholds
+  // (inclusive of the end values).
+  void ThresholdBetween(vtkVariant lower, vtkVariant upper);
+
   //ETX
 
   // Description:
@@ -94,6 +101,14 @@ public:
   void SetMaxValue(double v)
   {
     this->SetMaxValue(vtkVariant(v));
+  }
+
+  // Description:
+  // Criterion is rows whose scalars are between lower and upper thresholds
+  // (inclusive of the end values).
+  void ThresholdBetween(double lower, double upper)
+  {
+    this->ThresholdBetween(vtkVariant(lower),vtkVariant(upper));
   }
 
 protected:

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkVRMLSource.cxx,v $
+  Module:    vtkVRMLSource.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,6 @@
 #include "vtkVRMLImporter.h"
 
 
-vtkCxxRevisionMacro(vtkVRMLSource, "$Revision: 1.10 $");
 vtkStandardNewMacro(vtkVRMLSource);
 
 //------------------------------------------------------------------------------
@@ -56,6 +55,25 @@ vtkVRMLSource::~vtkVRMLSource()
     this->Importer->Delete();
     this->Importer = NULL;
     }
+}
+
+//-----------------------------------------------------------------------------
+int vtkVRMLSource::CanReadFile(const char *filename)
+{
+  FILE *fd = fopen(filename, "r");
+  if (!fd) return 0;
+
+  char header[128];
+  fgets(header, 128, fd);
+
+  // Technically, the header should start with "#VRML V2.0 utf8", but who's
+  // to say that new versions will not be forward compatible.  Let's not be
+  // perscriptive yet.  If some future version of VRML is incompatible, we
+  // can make this test more strict.
+  int valid = (strncmp(header, "#VRML ", 6) == 0);
+
+  fclose(fd);
+  return valid;
 }
 
 //------------------------------------------------------------------------------
@@ -136,7 +154,7 @@ void vtkVRMLSource::CopyImporterToOutputs(vtkMultiBlockDataSet* mbOutput)
 
       if (!append)
         {
-        mbOutput->SetDataSet(idx, 0, output);
+        mbOutput->SetBlock(idx, output);
         }
 
       vtkTransformPolyDataFilter *tf = vtkTransformPolyDataFilter::New();
@@ -222,7 +240,7 @@ void vtkVRMLSource::CopyImporterToOutputs(vtkMultiBlockDataSet* mbOutput)
     append->Update();
     vtkPolyData* newOutput = vtkPolyData::New();
     newOutput->ShallowCopy(append->GetOutput());
-    mbOutput->SetDataSet(0, 0, newOutput);
+    mbOutput->SetBlock(0, newOutput);
     newOutput->Delete();
     append->Delete();
     }

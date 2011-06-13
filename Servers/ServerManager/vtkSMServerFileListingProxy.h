@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMServerFileListingProxy.h,v $
+  Module:    vtkSMServerFileListingProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkSMServerFileListingProxy : public vtkSMProxy
 {
 public:
   static vtkSMServerFileListingProxy* New();
-  vtkTypeRevisionMacro(vtkSMServerFileListingProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMServerFileListingProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description

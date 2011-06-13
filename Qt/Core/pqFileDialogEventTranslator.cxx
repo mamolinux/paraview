@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqFileDialogEventTranslator.cxx,v $
+   Module:    pqFileDialogEventTranslator.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -36,11 +36,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <pqFileDialog.h>
 
 #include <QEvent>
+#include <QDir>
 #include <QtDebug>
 
 pqFileDialogEventTranslator::pqFileDialogEventTranslator(QObject* p) 
-  : pqWidgetEventTranslator(p),
-  CurrentObject(0)
+  : pqWidgetEventTranslator(p)
 {
 }
 
@@ -54,26 +54,15 @@ bool pqFileDialogEventTranslator::translateEvent(QObject* Object, QEvent* Event,
     if(object)
       break;
     }
+  
   if(!object)
     return false;
 
-  // Handle remaining enter / leave events for the dialog only ...
-  if(object == Object)
+  if(Event->type() == QEvent::FocusIn && !this->CurrentObject)
     {
-    switch(Event->type())
-      {
-      case QEvent::Enter:
-        this->CurrentObject = object;
-        connect(object, SIGNAL(fileAccepted(const QString&)), this, SLOT(onFilesSelected(const QString&)));
-        connect(object, SIGNAL(rejected()), this, SLOT(onCancelled()));
-        break;
-      case QEvent::Leave:
-        disconnect(Object, 0, this, 0);
-        this->CurrentObject = 0;
-        break;
-      default:
-        break;
-      }
+    this->CurrentObject = object;
+    connect(object, SIGNAL(fileAccepted(const QString&)), this, SLOT(onFilesSelected(const QString&)));
+    connect(object, SIGNAL(rejected()), this, SLOT(onCancelled()));
     }
       
   return true;
@@ -81,15 +70,14 @@ bool pqFileDialogEventTranslator::translateEvent(QObject* Object, QEvent* Event,
 
 void pqFileDialogEventTranslator::onFilesSelected(const QString& file)
 {
-  const QString data_directory = pqCoreTestUtility::DataRoot();
+  QString data_directory = pqCoreTestUtility::DataRoot();
+  data_directory = QDir::cleanPath(QDir::fromNativeSeparators(data_directory));
   if(data_directory.isEmpty())
     {
-    qCritical() << "You must set the PARAVIEW_DATA_ROOT environment variable to play-back file selections.";
-    return;
+    qWarning() << "You must set the PARAVIEW_DATA_ROOT environment variable to play-back file selections.";
     }
 
-  QString cleanedFile = file;
-  cleanedFile.replace('\\', '/');
+  QString cleanedFile = QDir::cleanPath(QDir::fromNativeSeparators(file));
   
   if(cleanedFile.indexOf(data_directory, 0, Qt::CaseInsensitive) == 0)
     {
@@ -97,8 +85,7 @@ void pqFileDialogEventTranslator::onFilesSelected(const QString& file)
     }
   else
     {
-    qCritical() << "You must choose a file under the PARAVIEW_DATA_ROOT directory to record file selections.";
-    return;
+    qWarning() << "You must choose a file under the PARAVIEW_DATA_ROOT directory to record file selections.";
     }
   
   emit recordEvent(this->CurrentObject, "filesSelected", cleanedFile);

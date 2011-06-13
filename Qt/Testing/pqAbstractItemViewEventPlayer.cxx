@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAbstractItemViewEventPlayer.cxx,v $
+   Module:    pqAbstractItemViewEventPlayer.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -38,6 +38,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <QtDebug>
+#include <QList>
+#include <QListWidget>
 
 #include "pqEventDispatcher.h"
 
@@ -60,6 +62,26 @@ static QModelIndex OldGetIndex(QAbstractItemView& View, const QString& Name)
       }
       
     return index;
+}
+
+static QModelIndex GetIndexByItemName(QAbstractItemView& View, const QString& Name)
+{
+  QListWidget* const listWidget = qobject_cast<QListWidget*>(&View);
+
+  QModelIndex index;
+  if(!listWidget)
+    {
+    return index;
+    }
+  QList<QListWidgetItem *> findResult = listWidget->findItems(Name,Qt::MatchExactly);
+  if(findResult.count() > 0)
+    {
+    // in theory more than one item could match? Only return the index for
+    // the first instance.
+    index = View.model()->index(listWidget->row(findResult.first()), 0, index);
+    }
+    
+  return index;
 }
 
 static QModelIndex GetIndex(QAbstractItemView* View, const QString& Name)
@@ -101,6 +123,15 @@ bool pqAbstractItemViewEventPlayer::playEvent(QObject* Object, const QString& Co
     object->setCurrentIndex(index);
     return true;
     }
+  else if(Command == "currentChangedbyItemName")
+    {
+    const QModelIndex index = GetIndexByItemName(*object, Arguments);
+    if(!index.isValid())
+      return false;
+      
+    object->setCurrentIndex(index);
+    return true;
+    }
   else if(Command == "keyEvent")
     {
     QStringList data = Arguments.split(',');
@@ -133,16 +164,17 @@ bool pqAbstractItemViewEventPlayer::playEvent(QObject* Object, const QString& Co
         int idx = args[5].toInt();
         if(header->orientation() == Qt::Horizontal)
           {
-          pt = QPoint(header->sectionPosition(idx), 4);
+          pt = QPoint(header->sectionPosition(idx)+4, 4);
           }
         else
           {
-          pt = QPoint(4, header->sectionPosition(idx));
+          pt = QPoint(4, header->sectionPosition(idx)+4);
           }
         }
       else
         {
         QModelIndex idx = GetIndex(object, args[5]);
+        object->scrollTo(idx);
         QRect r = object->visualRect(idx);
         pt = r.topLeft() + QPoint(x,y);
         }
@@ -152,7 +184,6 @@ bool pqAbstractItemViewEventPlayer::playEvent(QObject* Object, const QString& Co
       type = Command == "mouseDblClick" ? QEvent::MouseButtonDblClick : type;
       QMouseEvent e(type, pt, button, buttons, keym);
       QCoreApplication::sendEvent(object->viewport(), &e);
-      pqEventDispatcher::processEventsAndWait(1);
       return true;
       }
     }

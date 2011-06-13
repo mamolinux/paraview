@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMStringVectorProperty.cxx,v $
+  Module:    vtkSMStringVectorProperty.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,12 +18,12 @@
 #include "vtkObjectFactory.h"
 #include "vtkPVXMLElement.h"
 #include "vtkProcessModule.h"
+#include "vtkStringList.h"
 
 #include <vtkstd/vector>
 #include "vtkStdString.h"
 
 vtkStandardNewMacro(vtkSMStringVectorProperty);
-vtkCxxRevisionMacro(vtkSMStringVectorProperty, "$Revision: 1.33.12.1 $");
 
 struct vtkSMStringVectorPropertyInternals
 {
@@ -31,7 +31,7 @@ struct vtkSMStringVectorPropertyInternals
   vtkstd::vector<vtkStdString> UncheckedValues;
   vtkstd::vector<vtkStdString> LastPushedValues;
   vtkstd::vector<int> ElementTypes;
-  vtkstd::vector<char> Initialized;
+  vtkstd::vector<vtkStdString> DefaultValues;
 
   void UpdateLastPushedValues()
     {
@@ -44,7 +44,6 @@ struct vtkSMStringVectorPropertyInternals
   void Resize(unsigned int num)
     {
     this->Values.resize(num);
-    this->Initialized.resize(num, 0);
     this->UncheckedValues.resize(num);
     }
 };
@@ -91,7 +90,7 @@ int vtkSMStringVectorProperty::GetElementType(unsigned int idx)
 void vtkSMStringVectorProperty::AppendCommandToStream(
   vtkSMProxy*, vtkClientServerStream* str, vtkClientServerID objectId )
 {
-  if (this->InformationOnly)
+  if (this->InformationOnly || !this->Initialized)
     {
     return;
     }
@@ -109,22 +108,8 @@ void vtkSMStringVectorProperty::AppendCommandToStream(
       << vtkClientServerStream::End;
     }
 
-  // If none of the strings are initialized, don't send them.
   int i;
   int numArgs = this->GetNumberOfElements();
-  int numInitArgs = 0;
-  for(i=0; i<numArgs; i++)
-    {
-    if (this->Internals->Initialized[i])
-      {
-      numInitArgs++;
-      }
-    }
-  if (numInitArgs == 0)
-    {
-    return;
-    }
-
   if (!this->RepeatCommand)
     {
     *str << vtkClientServerStream::Invoke << objectId << this->Command;
@@ -192,7 +177,15 @@ void vtkSMStringVectorProperty::SetNumberOfElements(unsigned int num)
     return;
     }
   this->Internals->Resize(num);
-  this->Initialized = false;
+  if (num == 0)
+    {
+    // If num == 0, then we already have the intialized values (so to speak).
+    this->Initialized = true;
+    }
+  else
+    {
+    this->Initialized = false;
+    }
   this->Modified();
 }
 
@@ -212,6 +205,70 @@ unsigned int vtkSMStringVectorProperty::GetNumberOfElements()
 const char* vtkSMStringVectorProperty::GetElement(unsigned int idx)
 {
   return this->Internals->Values[idx].c_str();
+}
+
+//---------------------------------------------------------------------------
+void vtkSMStringVectorProperty::GetElements(vtkStringList* list)
+{
+  list->RemoveAllItems();
+
+  unsigned int numElems = this->GetNumberOfElements();
+  for (unsigned int cc=0; cc < numElems; cc++)
+    {
+    list->AddString(this->GetElement(cc));
+    }
+}
+
+//---------------------------------------------------------------------------
+int vtkSMStringVectorProperty::SetElements(vtkStringList* list)
+{
+  unsigned int count = static_cast<unsigned int>(list->GetLength());
+  unsigned int numElems = this->GetNumberOfElements();
+
+  if (this->Initialized && count == numElems)
+    {
+    // Check is cur values are same as the new values.
+    int modified = 0;
+    for (unsigned int cc=0; cc < numElems; cc++)
+      {
+      const char* value = list->GetString(cc)? list->GetString(cc) : "";
+      if (this->Internals->Values[cc] != value)
+        {
+        modified = 1;
+        break;
+        }
+      }
+    if (!modified)
+      {
+      // nothing changed.
+      return 1;
+      }
+    }
+
+  if ( vtkSMProperty::GetCheckDomains() )
+    {
+    this->SetNumberOfUncheckedElements(count);
+    for(unsigned int cc=0; cc<count; cc++)
+      {
+      this->SetUncheckedElement(cc, list->GetString(cc)?
+        list->GetString(cc):"");
+      }
+
+    if (!this->IsInDomains())
+      {
+      this->SetNumberOfUncheckedElements(this->GetNumberOfElements());
+      return 0;
+      }
+    }
+
+  this->Internals->Resize(count);
+  for (unsigned int cc=0; cc < count; cc++)
+    {
+    this->Internals->Values[cc] = list->GetString(cc)? list->GetString(cc) : "";
+    }
+  this->Initialized = true;
+  this->Modified();
+  return 1;
 }
 
 //---------------------------------------------------------------------------
@@ -268,7 +325,7 @@ int vtkSMStringVectorProperty::SetElements(unsigned int count, const char* value
       {
       this->SetUncheckedElement(cc, values[cc]?values[cc]:"");
       }
-    
+
     if (!this->IsInDomains())
       {
       this->SetNumberOfUncheckedElements(this->GetNumberOfElements());
@@ -280,7 +337,6 @@ int vtkSMStringVectorProperty::SetElements(unsigned int count, const char* value
   for (unsigned int cc=0; cc < count; cc++)
     {
     this->Internals->Values[cc] = values[cc]? values[cc]: "";
-    this->Internals->Initialized[cc] = 1;
     }
   this->Initialized = true;
   this->Modified();
@@ -297,7 +353,7 @@ int vtkSMStringVectorProperty::SetElement(unsigned int idx, const char* value)
 
   unsigned int numElems = this->GetNumberOfElements();
 
-  if (this->Initialized && 
+  if (this->Initialized &&
       idx < numElems && strcmp(value, this->GetElement(idx)) == 0)
     {
     return 1;
@@ -309,7 +365,7 @@ int vtkSMStringVectorProperty::SetElement(unsigned int idx, const char* value)
       {
       this->SetUncheckedElement(i, this->GetElement(i));
       }
-    
+
     this->SetUncheckedElement(idx, value);
     if (!this->IsInDomains())
       {
@@ -317,15 +373,16 @@ int vtkSMStringVectorProperty::SetElement(unsigned int idx, const char* value)
       return 0;
       }
     }
-  
+
   if (idx >= this->GetNumberOfElements())
     {
     this->SetNumberOfElements(idx+1);
     }
   this->Internals->Values[idx] = value;
-  this->Internals->Initialized[idx] = 1;
-  this->Modified();
+  // Make sure to initialize BEFORE Modified() is called. Otherwise,
+  // the value would not be pushed.
   this->Initialized = true;
+  this->Modified();
   return 1;
 }
 
@@ -377,19 +434,51 @@ int vtkSMStringVectorProperty::ReadXMLAttributes(vtkSMProxy* proxy,
   numEls = this->GetNumberOfElements();
   if (numEls > 0)
     {
-    const char *initVal = element->GetAttribute("default_values");
-    if (initVal)
+    const char* tmp = element->GetAttribute("default_values");
+    const char* delimiter = element->GetAttribute("default_values_delimiter");
+    if(tmp && delimiter)
       {
-      this->SetElement(0, initVal); // what to do with > 1 element?
+      vtkStdString initVal = tmp;
+      vtkStdString delim = delimiter;
+      vtkStdString::size_type pos1 = 0;
+      vtkStdString::size_type pos2 = 0;
+      for(int i=0; i<numEls && pos2 != vtkStdString::npos; i++)
+        {
+        if(i != 0)
+          {
+          pos1 += delim.size();
+          }
+        pos2 = initVal.find(delimiter, pos1);
+        vtkStdString v = pos1 == pos2 ? "" : initVal.substr(pos1, pos2-pos1);
+        this->Internals->DefaultValues.push_back(v);
+        this->SetElement(i, v.c_str());
+        pos1 = pos2;
+        }
       }
-    this->Internals->UpdateLastPushedValues(); 
+    else if(tmp)
+      {
+      this->SetElement(0, tmp);
+      this->Internals->DefaultValues.push_back(tmp);
+      }
+    this->Internals->UpdateLastPushedValues();
     }
   return 1;
 }
 
 //---------------------------------------------------------------------------
+const char* vtkSMStringVectorProperty::GetDefaultValue(int idx)
+{
+  if(idx >= 0 && idx < (int)this->Internals->DefaultValues.size() &&
+    !this->Internals->DefaultValues[idx].empty())
+    {
+    return this->Internals->DefaultValues[idx].c_str();
+    }
+  return 0;
+}
+
+//---------------------------------------------------------------------------
 int vtkSMStringVectorProperty::LoadState(vtkPVXMLElement* element,
-  vtkSMStateLoaderBase* loader, int loadLastPushedValues/*=0*/)
+  vtkSMProxyLocator* loader, int loadLastPushedValues/*=0*/)
 {
   int prevImUpdate = this->ImmediateUpdate;
 
@@ -404,7 +493,7 @@ int vtkSMStringVectorProperty::LoadState(vtkPVXMLElement* element,
     for (unsigned int i=0; i < numElems; i++)
       {
       vtkPVXMLElement* currentElement = element->GetNestedElement(i);
-      if (currentElement->GetName() && 
+      if (currentElement->GetName() &&
         strcmp(currentElement->GetName(), "LastPushedValues") == 0)
         {
         actual_element = currentElement;
@@ -418,7 +507,8 @@ int vtkSMStringVectorProperty::LoadState(vtkPVXMLElement* element,
       }
     element = actual_element;
     }
-  
+
+  bool prev = this->SetBlockModifiedEvents(true);
   unsigned int numElems = element->GetNumberOfNestedElements();
   for (unsigned int i=0; i<numElems; i++)
     {
@@ -429,18 +519,21 @@ int vtkSMStringVectorProperty::LoadState(vtkPVXMLElement* element,
       int index;
       if (currentElement->GetScalarAttribute("index", &index))
         {
-        char* value = currentElement->GetSanitizedAttribute("value");
+        const char* value = currentElement->GetAttribute("value");
         if (value)
           {
           this->SetElement(index, value);
-          delete[] value;
           }
         }
       }
     }
+  this->SetBlockModifiedEvents(prev);
 
   // Do not immediately update. Leave it to the loader.
-  this->Modified();
+  if (this->GetPendingModifiedEvents())
+    {
+    this->Modified();
+    }
   this->ImmediateUpdate = prevImUpdate;
 
   return 1;
@@ -462,8 +555,8 @@ void vtkSMStringVectorProperty::ChildSaveState(vtkPVXMLElement* propertyElement,
     vtkPVXMLElement* elementElement = vtkPVXMLElement::New();
     elementElement->SetName("Element");
     elementElement->AddAttribute("index", i);
-    elementElement->AddSanitizedAttribute("value", 
-                                          (this->GetElement(i)?this->GetElement(i):""));
+    elementElement->AddAttribute("value",
+                                 (this->GetElement(i)?this->GetElement(i):""));
     propertyElement->AddNestedElement(elementElement);
     elementElement->Delete();
     }
@@ -471,7 +564,7 @@ void vtkSMStringVectorProperty::ChildSaveState(vtkPVXMLElement* propertyElement,
   if (saveLastPushedValues)
     {
     size = this->Internals->LastPushedValues.size();
-    
+
     vtkPVXMLElement* element = vtkPVXMLElement::New();
     element->SetName("LastPushedValues");
     element->AddAttribute("number_of_elements", size);
@@ -480,7 +573,7 @@ void vtkSMStringVectorProperty::ChildSaveState(vtkPVXMLElement* propertyElement,
       vtkPVXMLElement* elementElement = vtkPVXMLElement::New();
       elementElement->SetName("Element");
       elementElement->AddAttribute("index", cc);
-      elementElement->AddSanitizedAttribute("value", 
+      elementElement->AddAttribute("value",
         this->Internals->LastPushedValues[cc]);
       element->AddNestedElement(elementElement);
       elementElement->Delete();
@@ -497,27 +590,25 @@ void vtkSMStringVectorProperty::Copy(vtkSMProperty* src)
 
   vtkSMStringVectorProperty* dsrc = vtkSMStringVectorProperty::SafeDownCast(
     src);
-  if (dsrc)
+  if (dsrc && dsrc->Initialized)
     {
-    int imUpdate = this->ImmediateUpdate;
-    this->ImmediateUpdate = 0;
-    unsigned int i;
-    unsigned int numElems = dsrc->GetNumberOfElements();
-    this->SetNumberOfElements(numElems);
-    for(i=0; i<numElems; i++)
+    bool modified = false;
+    if (this->Internals->Values != dsrc->Internals->Values )
       {
-      this->SetElement(i, dsrc->GetElement(i));
+      this->Internals->Values = dsrc->Internals->Values;
+      modified = true;
       }
-    numElems = dsrc->GetNumberOfElements();
-    this->SetNumberOfUncheckedElements(numElems);
-    for(i=0; i<numElems; i++)
-      {
-      this->SetUncheckedElement(i, dsrc->GetUncheckedElement(i));
-      }
-    this->ImmediateUpdate = imUpdate;
-    }
+    // If we were not initialized, we are now modified even if the value
+    // did not change
+    modified = modified || !this->Initialized;
+    this->Initialized = true;
 
-  this->Modified();
+    this->Internals->UncheckedValues = dsrc->Internals->UncheckedValues;
+    if (modified)
+      {
+      this->Modified();
+      }
+    }
 }
 
 //---------------------------------------------------------------------------

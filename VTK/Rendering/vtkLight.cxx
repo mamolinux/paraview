@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkLight.cxx,v $
+  Module:    vtkLight.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkMatrix4x4.h"
 #include "vtkGraphicsFactory.h"
 
-vtkCxxRevisionMacro(vtkLight, "$Revision: 1.52 $");
 
 vtkCxxSetObjectMacro(vtkLight,TransformMatrix,vtkMatrix4x4);
 
@@ -64,7 +63,7 @@ vtkLight::vtkLight()
 
   this->LightType = VTK_LIGHT_TYPE_SCENE_LIGHT;
 
-  this->TransformMatrix = (vtkMatrix4x4 *)NULL;
+  this->TransformMatrix = NULL;
 }
 
 vtkLight::~vtkLight()
@@ -76,17 +75,53 @@ vtkLight::~vtkLight()
     }
 }
 
+// ----------------------------------------------------------------------------
+vtkLight *vtkLight::ShallowClone()
+{
+  vtkLight *result=vtkLight::New();
+  
+  int i=0;
+  while(i<3)
+    {
+    result->FocalPoint[i]=this->FocalPoint[i];
+    result->Position[i]=this->Position[i];
+    result->AmbientColor[i]=this->AmbientColor[i];
+    result->DiffuseColor[i]=this->DiffuseColor[i];
+    result->SpecularColor[i]=this->SpecularColor[i];
+    result->AttenuationValues[i]=this->AttenuationValues[i];
+    result->TransformedFocalPointReturn[i]=
+      this->TransformedFocalPointReturn[i];
+    result->TransformedPositionReturn[i]=this->TransformedPositionReturn[i];
+    ++i;
+    }
+  
+  result->Intensity=this->Intensity;
+  result->Switch=this->Switch;
+  result->Positional=this->Positional;
+  result->Exponent=this->Exponent;
+  result->ConeAngle=this->ConeAngle;
+  result->LightType=this->LightType;
+  
+  result->TransformMatrix=this->TransformMatrix;
+  if(result->TransformMatrix!=0)
+    {
+    result->TransformMatrix->Register(result);
+    }
+  return result;
+}
+
+// ----------------------------------------------------------------------------
 void vtkLight::SetDirectionAngle(double elevation, double azimuth)
 {
-  elevation *= vtkMath::DegreesToRadians();
-  azimuth   *= vtkMath::DegreesToRadians();
+  elevation = vtkMath::RadiansFromDegrees( elevation );
+  azimuth   = vtkMath::RadiansFromDegrees( azimuth );
 
-  this->SetPosition(cos(elevation)*sin(azimuth), 
-                    sin(elevation), 
-                    cos(elevation)*cos(azimuth));
+  this->SetPosition( cos( elevation ) * sin( azimuth ), 
+                     sin( elevation ), 
+                     cos( elevation ) * cos( azimuth ) );
 
-  this->SetFocalPoint(0.0, 0.0, 0.0);
-  this->SetPositional(0);
+  this->SetFocalPoint( 0.0, 0.0, 0.0 );
+  this->SetPositional( 0 );
 }
 
 
@@ -95,7 +130,7 @@ vtkLight *vtkLight::New()
 { 
   // First try to create the object from the vtkObjectFactory
   vtkObject* ret = vtkGraphicsFactory::CreateInstance("vtkLight");
-  return (vtkLight*)ret;
+  return static_cast<vtkLight *>(ret);
 }
 
 // Preserve VTK's old way of setting light color

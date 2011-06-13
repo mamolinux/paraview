@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkQueue.txx,v $
+  Module:    vtkQueue.txx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

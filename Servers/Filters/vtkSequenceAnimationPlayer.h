@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSequenceAnimationPlayer.h,v $
+  Module:    vtkSequenceAnimationPlayer.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,7 +25,7 @@ class VTK_EXPORT vtkSequenceAnimationPlayer : public vtkAnimationPlayer
 {
 public:
   static vtkSequenceAnimationPlayer* New();
-  vtkTypeRevisionMacro(vtkSequenceAnimationPlayer, vtkAnimationPlayer);
+  vtkTypeMacro(vtkSequenceAnimationPlayer, vtkAnimationPlayer);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   vtkSetClampMacro(NumberOfFrames, int, 2, VTK_INT_MAX);
@@ -36,7 +36,7 @@ protected:
   vtkSequenceAnimationPlayer();
   ~vtkSequenceAnimationPlayer();
 
-  virtual void StartLoop(double, double);
+  virtual void StartLoop(double, double, double);
   virtual void EndLoop() {};
 
   // Description:

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageActor.cxx,v $
+  Module:    vtkImageActor.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkRenderer.h"
 #include "vtkTransform.h"
 
-vtkCxxRevisionMacro(vtkImageActor, "$Revision: 1.22 $");
 
 //----------------------------------------------------------------------------
 // Needed when we don't use the vtkStandardNewMacro.
@@ -31,7 +30,7 @@ vtkImageActor* vtkImageActor::New()
 {
   // First try to create the object from the vtkObjectFactory
   vtkObject* ret = vtkGraphicsFactory::CreateInstance("vtkImageActor");
-  return (vtkImageActor*)ret;
+  return static_cast<vtkImageActor *>(ret);
 }
 
 vtkImageActor::vtkImageActor()
@@ -103,6 +102,30 @@ int vtkImageActor::GetSliceNumberMax()
     return wextent[3];
     }
   return wextent[5];
+}
+
+//----------------------------------------------------------------------------
+int vtkImageActor::GetSliceNumberMin()
+{
+  if (!this->GetInput())
+    {
+    return 0;
+    }
+
+  this->GetInput()->UpdateInformation();
+  int *wextent = this->GetInput()->GetWholeExtent();
+
+  // find the first axis with a one pixel extent and return
+  // its value
+  if (this->ComputedDisplayExtent[0] == this->ComputedDisplayExtent[1])
+    {
+    return wextent[0];
+    }
+  if (this->ComputedDisplayExtent[2] == this->ComputedDisplayExtent[3])
+    {
+    return wextent[2];
+    }
+  return wextent[4];
 }
 
 //----------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMCaveRenderModuleProxy.cxx,v $
+  Module:    vtkSMCaveRenderModuleProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,6 @@
 #include "vtkPVServerInformation.h"
 
 vtkStandardNewMacro(vtkSMCaveRenderModuleProxy);
-vtkCxxRevisionMacro(vtkSMCaveRenderModuleProxy, "$Revision: 1.11 $");
 //-----------------------------------------------------------------------------
 vtkSMCaveRenderModuleProxy::vtkSMCaveRenderModuleProxy()
 {
@@ -239,6 +238,7 @@ void vtkSMCaveRenderModuleProxy::ConfigureFromServerInformation()
                        serverInfo->GetLowerRight(idx),
                        serverInfo->GetUpperLeft(idx));
     }
+    
 }
 
 //-----------------------------------------------------------------------------

@@ -1,7 +1,8 @@
 #include "vtkDataSetAttributes.h"
 #include "vtkProcessModule.h"
-#include "vtkPVXMLParser.h"
+#include "vtkPVOptions.h"
 #include "vtkPVXMLElement.h"
+#include "vtkPVXMLParser.h"
 #include "vtkSMApplication.h"
 #include "vtkSMArrayListDomain.h"
 #include "vtkSMBoundsDomain.h"
@@ -15,11 +16,10 @@
 #include "vtkSMIntRangeDomain.h"
 #include "vtkSMIntVectorProperty.h"
 #include "vtkSMNumberOfGroupsDomain.h"
-#include "vtkSMNumberOfPartsDomain.h"
 #include "vtkSMProperty.h"
 #include "vtkSMPropertyIterator.h"
-#include "vtkSMProxy.h"
 #include "vtkSMProxyGroupDomain.h"
+#include "vtkSMProxy.h"
 #include "vtkSMProxyListDomain.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMStringListDomain.h"
@@ -182,7 +182,8 @@ vtkstd::string FilterDescription(vtkstd::string description)
     {
     description = regExp.match(1);
     }
-  vtksys::SystemTools::ReplaceString(description,"\n","<br/><br/>\n");
+  vtksys::SystemTools::ReplaceString(description,"\n\n","<br/><br/>\n");
+  vtksys::SystemTools::ReplaceString(description,"\n","<br/>\n");
   return description;
 }
 
@@ -555,23 +556,6 @@ bool WriteDomain(vtkSMDomain *dom, ostream &docFile)
       }
     docFile << endl;
     }
-  else if (!strcmp("vtkSMNumberOfPartsDomain", className))
-    {
-    vtkSMNumberOfPartsDomain *nopd =
-      vtkSMNumberOfPartsDomain::SafeDownCast(dom);
-    switch (nopd->GetPartMultiplicity())
-      {
-      case vtkSMNumberOfPartsDomain::SINGLE:
-        domainWritten = true;
-        docFile << "Multi-part datasets must have only one part.";
-        break;
-      case vtkSMNumberOfPartsDomain::MULTIPLE:
-        domainWritten = true;
-        docFile << "Multi-part datasets must have more than one part.";
-        break;
-      }
-    docFile << endl;
-    }
   else if (!strcmp("vtkSMProxyGroupDomain", className))
     {
     vtkSMProxyGroupDomain *pgd = vtkSMProxyGroupDomain::SafeDownCast(dom);
@@ -669,6 +653,10 @@ void ExtractProxyNames(vtkPVXMLElement *elem, vtkStringPairList *proxyNameList)
     if (!strcmp(elemName, "reader"))
       {
       groupName << "sources" << ends;
+      }
+    else if (strcmp(elemName, "proxy") == 0)
+      {
+      groupName << elem->GetAttribute("group");
       }
     else
       {
@@ -844,7 +832,7 @@ void WriteProxies(vtkStringPairList *stringList, vtkStringPairList *labelList,
     proxy = manager->GetPrototypeProxy((*iter).second.c_str(), (*iter).first.c_str());
     if (!proxy)
       {
-      return;
+      continue;
       }
 
     vtksys_ios::ostringstream filename;
@@ -1014,6 +1002,9 @@ int main(int argc, char *argv[])
   proxyTypeName++;
   
   vtkProcessModule *pm = vtkProcessModule::New();
+  vtkPVOptions* options  = vtkPVOptions::New();
+  pm->SetOptions(options);
+
   pm->Initialize();
   vtkProcessModule::SetProcessModule(pm);
   vtkSMApplication *app = vtkSMApplication::New();
@@ -1070,6 +1061,7 @@ int main(int argc, char *argv[])
   parser->Delete();
   pm->Finalize();
   pm->Delete();
+  options->Delete();
   app->Finalize();
   app->Delete();
   return 0;

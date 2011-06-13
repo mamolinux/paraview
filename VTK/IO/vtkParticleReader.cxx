@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkParticleReader.cxx,v $
+  Module:    vtkParticleReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -33,7 +33,6 @@
 #include <vtkstd/string>
 #include <vtksys/ios/sstream>
 
-vtkCxxRevisionMacro(vtkParticleReader, "$Revision: 1.29 $");
 vtkStandardNewMacro(vtkParticleReader);
 
 namespace {
@@ -555,8 +554,8 @@ int vtkParticleReader::ProduceOutputFromBinaryFileDouble(vtkInformationVector *o
     return 0;
     }
 
-  start = piece * this->NumberOfPoints / numPieces;
-  next = (piece+1) * this->NumberOfPoints / numPieces;
+  start = static_cast<unsigned long>(piece * this->NumberOfPoints / numPieces);
+  next = static_cast<unsigned long>((piece+1) * this->NumberOfPoints / numPieces);
 
   length = next - start;
 
@@ -751,8 +750,8 @@ int vtkParticleReader::ProduceOutputFromBinaryFileFloat(vtkInformationVector *ou
     return 0;
     }
 
-  start = piece * this->NumberOfPoints / numPieces;
-  next = (piece+1) * this->NumberOfPoints / numPieces;
+  start = static_cast<unsigned long>(piece * this->NumberOfPoints / numPieces);
+  next = static_cast<unsigned long>((piece+1) * this->NumberOfPoints / numPieces);
 
   length = next - start;
 

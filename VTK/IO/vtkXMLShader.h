@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLShader.h,v $
+  Module:    vtkXMLShader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -32,7 +32,7 @@ class VTK_IO_EXPORT vtkXMLShader : public vtkObject
 {
 public:
   static vtkXMLShader* New();
-  vtkTypeRevisionMacro(vtkXMLShader, vtkObject);
+  vtkTypeMacro(vtkXMLShader, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -52,6 +52,17 @@ public:
   // Returns the location of the shader as defined in the XML description.
   int GetLocation();
 
+  // Description:
+  // Returns the style of the shader as optionaly defined in the XML
+  // description. If not present, default style is 1. "style=2" means it is
+  // a shader without a main(). In style 2, the "main" function for the vertex
+  // shader part is void propFuncVS(void), the main function for the fragment
+  // shader part is void propFuncFS(). This is useful when combining a shader
+  // at the actor level and a shader defines at the renderer level, like
+  // the depth peeling pass.
+  // \post valid_result: result==1 || result==2
+  int GetStyle();
+  
   // Description:
   // Get the name of the Shader.
   const char* GetName();

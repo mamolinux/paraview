@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSphereHandleRepresentation.cxx,v $
+  Module:    vtkSphereHandleRepresentation.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,6 @@
 #include "vtkCoordinate.h"
 #include "vtkRenderWindow.h"
 
-vtkCxxRevisionMacro(vtkSphereHandleRepresentation, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkSphereHandleRepresentation);
 vtkCxxSetObjectMacro(vtkSphereHandleRepresentation,SelectedProperty,vtkProperty);
 
@@ -131,12 +130,12 @@ double* vtkSphereHandleRepresentation::GetBounds()
   double radius = this->Sphere->GetRadius();
   this->Sphere->GetCenter(center);
   
-  bounds[0] = this->PlaceFactor*(center[0]+radius);
-  bounds[1] = this->PlaceFactor*(center[0]-radius);
-  bounds[2] = this->PlaceFactor*(center[1]+radius);
-  bounds[3] = this->PlaceFactor*(center[1]-radius);
-  bounds[4] = this->PlaceFactor*(center[2]+radius);
-  bounds[5] = this->PlaceFactor*(center[2]-radius);
+  bounds[0] = this->PlaceFactor*(center[0]-radius);
+  bounds[1] = this->PlaceFactor*(center[0]+radius);
+  bounds[2] = this->PlaceFactor*(center[1]-radius);
+  bounds[3] = this->PlaceFactor*(center[1]+radius);
+  bounds[4] = this->PlaceFactor*(center[2]-radius);
+  bounds[5] = this->PlaceFactor*(center[2]+radius);
 
   return bounds;
 }
@@ -479,6 +478,21 @@ void vtkSphereHandleRepresentation::ShallowCopy(vtkProp *prop)
 }
 
 //----------------------------------------------------------------------
+void vtkSphereHandleRepresentation::DeepCopy(vtkProp *prop)
+{
+  vtkSphereHandleRepresentation *rep = 
+    vtkSphereHandleRepresentation::SafeDownCast(prop);
+  if ( rep )
+    {
+    this->SetTranslationMode(rep->GetTranslationMode());
+    this->Property->DeepCopy(rep->GetProperty());
+    this->SelectedProperty->DeepCopy(rep->GetSelectedProperty());
+    this->SetHotSpotSize(rep->GetHotSpotSize());
+    }
+  this->Superclass::DeepCopy(prop);
+}
+
+//----------------------------------------------------------------------
 void vtkSphereHandleRepresentation::GetActors(vtkPropCollection *pc)
 {
   this->Actor->GetActors(pc);
@@ -498,11 +512,18 @@ int vtkSphereHandleRepresentation::RenderOpaqueGeometry(vtkViewport *viewport)
 }
 
 //----------------------------------------------------------------------
-//int vtkSphereHandleRepresentation::RenderTranslucentGeometry(vtkViewport *viewport)
-//{
-//  this->BuildRepresentation();
-//  return this->Actor->RenderTranslucentGeometry(viewport);
-//}
+int vtkSphereHandleRepresentation
+::RenderTranslucentPolygonalGeometry(vtkViewport *viewport)
+{
+  this->BuildRepresentation();
+  return this->Actor->RenderTranslucentPolygonalGeometry(viewport);
+}
+
+//-----------------------------------------------------------------------------
+int vtkSphereHandleRepresentation::HasTranslucentPolygonalGeometry()
+{
+  return 0; //this->Actor->HasTranslucentPolygonalGeometry();
+}
 
 //----------------------------------------------------------------------
 void vtkSphereHandleRepresentation::SetProperty(vtkProperty * p)

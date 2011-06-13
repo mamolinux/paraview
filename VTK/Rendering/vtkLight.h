@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkLight.h,v $
+  Module:    vtkLight.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -51,15 +51,25 @@ class vtkMatrix4x4;
 class VTK_RENDERING_EXPORT vtkLight : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkLight,vtkObject);
+  vtkTypeMacro(vtkLight,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Create a light with the focal point at the origin and its position
-  // set to (0,0,1). The light is a SceneLight, its color is white, 
-  // intensity=1, and the light is turned on. 
+  // set to (0,0,1). The light is a SceneLight, its color is white
+  // (black ambient, white diffuse, white specular), 
+  // intensity=1, the light is turned on, positional lighting is off,
+  // ConeAngle=30, AttenuationValues=(1,0,0), Exponent=1 and the
+  // TransformMatrix is NULL.
   static vtkLight *New();
 
+  // Description:
+  // Create a new light object with the same light parameters than the current
+  // object (any ivar from the superclasses (vtkObject and vtkObjectBase),
+  // like reference counting, timestamp and observers are not copied).
+  // This is a shallow clone (TransformMatrix is referenced)
+  virtual vtkLight *ShallowClone();
+  
   // Description:
   // Abstract interface to renderer. Each concrete subclass of vtkLight
   // will load its data into the graphics system in response to this method
@@ -122,11 +132,13 @@ public:
 
   // Description:
   // Set/Get the exponent of the cosine used in positional lighting.
-  vtkSetMacro(Exponent,double);
+  vtkSetClampMacro(Exponent,double,0.0,128.0);
   vtkGetMacro(Exponent,double);
 
   // Description:
   // Set/Get the lighting cone angle of a positional light in degrees.
+  // This is the angle between the axis of the cone and a ray along the edge of
+  // the cone.
   // A value of 180 indicates that you want no spot lighting effects
   // just a positional light.
   vtkSetMacro(ConeAngle,double);

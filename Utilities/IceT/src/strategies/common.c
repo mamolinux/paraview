@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: common.c,v 1.11 2005/01/06 16:50:12 kmorel Exp $ */
+/* Id */
 
 #include "common.h"
 

@@ -12,7 +12,7 @@
 ## modification, are permitted provided that this Notice and any statement
 ## of authorship are reproduced on all copies.
 #
-# $Id: UseICET.cmake,v 1.2 2003/07/08 18:48:29 kmorel Exp $
+# Id
 #
 
 #Load compiler settings used for ICE-T.

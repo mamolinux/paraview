@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkXMLCollectionReader.cxx,v $
+  Module:    vtkXMLCollectionReader.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -16,7 +16,7 @@
 
 #include "vtkCallbackCommand.h"
 #include "vtkCharArray.h"
-#include "vtkDataObject.h"
+#include "vtkDataSet.h"
 #include "vtkFieldData.h"
 #include "vtkInstantiator.h"
 #include "vtkMultiBlockDataSet.h"
@@ -32,7 +32,6 @@
 #include <vtkstd/map>
 #include <vtkstd/algorithm>
 
-vtkCxxRevisionMacro(vtkXMLCollectionReader, "$Revision: 1.18 $");
 vtkStandardNewMacro(vtkXMLCollectionReader);
 
 //----------------------------------------------------------------------------
@@ -82,6 +81,8 @@ vtkXMLCollectionReader::vtkXMLCollectionReader()
 
   this->InternalForceMultiBlock = false;
   this->ForceOutputTypeToMultiBlock = 0;
+  
+  this->CurrentOutput = -1;
 }
 
 //----------------------------------------------------------------------------
@@ -253,18 +254,7 @@ int vtkXMLCollectionReader::FillOutputPortInformation(int, vtkInformation *info)
 //----------------------------------------------------------------------------
 void vtkXMLCollectionReader::SetupEmptyOutput()
 {
-  vtkExecutive* exec = this->GetExecutive();
-  vtkInformation* info = exec->GetOutputInformation(0);
-
-  vtkDataObject* doOutput = 
-    info->Get(vtkDataObject::DATA_OBJECT());
-  vtkMultiGroupDataSet* hb = 
-    vtkMultiGroupDataSet::SafeDownCast(doOutput);
-  if (!hb)
-    {
-    return;
-    }
-  hb->Initialize();
+  this->GetCurrentOutput()->Initialize();
 }
 
 //----------------------------------------------------------------------------
@@ -420,6 +410,12 @@ int vtkXMLCollectionReader::RequestDataObject(
   if (n == 1 && !this->ForceOutputTypeToMultiBlock)
     {
     vtkDataObject* output = this->SetupOutput(filePath.c_str(), 0);
+    if (!output)
+      {
+      vtkErrorMacro("Could not determine the data type for the first dataset. " 
+        << "Please make sure this file format is supported.");
+      return 0;
+      }
     output->SetPipelineInformation(info);
     output->Delete();
     this->InternalForceMultiBlock = false;
@@ -446,7 +442,7 @@ int vtkXMLCollectionReader::RequestInformation(
 {
   vtkInformation* info = outputVector->GetInformationObject(0);
 
-  int nBlocks = this->Internal->Readers.size();
+  size_t nBlocks = this->Internal->Readers.size();
   if (nBlocks == 1 && !this->ForceOutputTypeToMultiBlock)
     {
     this->Internal->Readers[0]->CopyOutputInformation(
@@ -483,7 +479,7 @@ void vtkXMLCollectionReader::ReadXMLDataImpl()
   int n = static_cast<int>(this->Internal->RestrictedDataSets.size());
   this->Internal->Readers.resize(n);
 
-  vtkInformation* outInfo = this->GetExecutive()->GetOutputInformation(0);
+  vtkInformation* outInfo = this->GetCurrentOutputInformation();
   int updatePiece = outInfo->Get(
     vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER());
   int updateNumPieces = outInfo->Get(
@@ -515,6 +511,7 @@ void vtkXMLCollectionReader::ReadXMLDataImpl()
                     "unless the output is forced to be multi-block");
       return;
       }
+    this->CurrentOutput = 0;
     this->ReadAFile(0,
                     updatePiece,
                     updateNumPieces,
@@ -525,10 +522,20 @@ void vtkXMLCollectionReader::ReadXMLDataImpl()
     {
     vtkMultiBlockDataSet* output = vtkMultiBlockDataSet::GetData(outInfo);
   
-    int nBlocks = this->Internal->Readers.size();
+    unsigned int nBlocks = static_cast<unsigned int>(
+      this->Internal->Readers.size());
     output->SetNumberOfBlocks(nBlocks);
-    for(int i=0; i < nBlocks; ++i)
+    for(unsigned int i=0; i < nBlocks; ++i)
       {
+      vtkMultiBlockDataSet* block = vtkMultiBlockDataSet::SafeDownCast(
+        output->GetBlock(i));
+      if (!block)
+        {
+        block = vtkMultiBlockDataSet::New();
+        output->SetBlock(i, block);
+        block->Delete();
+        }
+
       this->CurrentOutput = i;
       vtkDataObject* actualOutput = this->SetupOutput(filePath.c_str(), i);
       this->ReadAFile(i, 
@@ -536,8 +543,8 @@ void vtkXMLCollectionReader::ReadXMLDataImpl()
                       updateNumPieces,
                       updateGhostLevels,
                       actualOutput);
-      output->SetNumberOfDataSets(i, updateNumPieces);
-      output->SetDataSet(i, updatePiece, actualOutput);
+      block->SetNumberOfBlocks(updateNumPieces);
+      block->SetBlock(updatePiece, actualOutput);
       actualOutput->Delete();
       }
     }
@@ -750,9 +757,10 @@ vtkXMLCollectionReaderInternals::ReaderList[] =
   {"vtu", "vtkXMLUnstructuredGridReader"},
   {"vti", "vtkXMLImageDataReader"},
   {"vtr", "vtkXMLRectilinearGridReader"},
+  {"vtm", "vtkXMLMultiBlockDataReader"},
   {"vtmb", "vtkXMLMultiBlockDataReader"},
-  {"vtmg", "vtkXMLMultiGroupDataReader"},
-  {"vthd", "vtkXMLHierarchicalDataReader"},
+  {"vtmg", "vtkXMLMultiGroupDataReader"}, // legacy reader - produces vtkMultiBlockDataSet.
+  {"vthd", "vtkXMLHierarchicalDataReader"}, // legacy reader - produces vtkMultiBlockDataSet.
   {"vthb", "vtkXMLHierarchicalBoxDataReader"},
   {"vts", "vtkXMLStructuredGridReader"},
   {"pvtp", "vtkXMLPPolyDataReader"},

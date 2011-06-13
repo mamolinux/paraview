@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMNewWidgetRepresentationProxy.cxx,v $
+  Module:    vtkSMNewWidgetRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,8 +18,9 @@
 #include "vtkClientServerInterpreter.h"
 #include "vtkCommand.h"
 #include "vtkObjectFactory.h"
-#include "vtkPVGenericRenderWindowInteractor.h"
 #include "vtkProcessModule.h"
+#include "vtkPVGenericRenderWindowInteractor.h"
+#include "vtkSmartPointer.h"
 #include "vtkSMDoubleVectorProperty.h"
 #include "vtkSMIntVectorProperty.h"
 #include "vtkSMPropertyIterator.h"
@@ -27,13 +28,12 @@
 #include "vtkSMProxyProperty.h"
 #include "vtkSMRenderViewProxy.h"
 #include "vtkSMViewProxy.h"
-#include "vtkSmartPointer.h"
+#include "vtkWeakPointer.h"
 #include "vtkWidgetRepresentation.h"
 
 #include <vtkstd/list>
 
 vtkStandardNewMacro(vtkSMNewWidgetRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMNewWidgetRepresentationProxy, "$Revision: 1.5 $");
 
 class vtkSMNewWidgetRepresentationObserver : public vtkCommand
 {
@@ -55,6 +55,7 @@ struct vtkSMNewWidgetRepresentationInternals
 {
   typedef vtkstd::list<vtkSmartPointer<vtkSMLink> > LinksType;
   LinksType Links;
+  vtkWeakPointer<vtkSMRenderViewProxy> ViewProxy;
 };
 
 //----------------------------------------------------------------------------
@@ -63,9 +64,11 @@ vtkSMNewWidgetRepresentationProxy::vtkSMNewWidgetRepresentationProxy()
   this->RepresentationProxy = 0;
   this->WidgetProxy = 0;
   this->Widget = 0;
+  this->Enabled = 0;
   this->Observer = vtkSMNewWidgetRepresentationObserver::New();
   this->Observer->Proxy = this;
   this->Internal = new vtkSMNewWidgetRepresentationInternals;
+  this->StateLoaded = false;
 }
 
 //----------------------------------------------------------------------------
@@ -93,16 +96,10 @@ bool vtkSMNewWidgetRepresentationProxy::AddToView(vtkSMViewProxy* view)
     return false;
     }
 
-  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
-  if (this->WidgetProxy)
+  vtkAbstractWidget* widget = this->Widget;
+  if (widget)
     {
-    vtkAbstractWidget* widget = vtkAbstractWidget::SafeDownCast(
-      pm->GetObjectFromID(this->WidgetProxy->GetID()));
-    if (widget)
-      {
-      widget->SetInteractor(renderView->GetInteractor());
-      widget->SetCurrentRenderer(renderView->GetRenderer());
-      }
+    widget->SetInteractor(renderView->GetInteractor());
     }
 
   if (this->RepresentationProxy)
@@ -113,6 +110,7 @@ bool vtkSMNewWidgetRepresentationProxy::AddToView(vtkSMViewProxy* view)
 
     if (rendererProp)
       {
+      rendererProp->RemoveAllProxies();
       rendererProp->AddProxy(renderView->GetRendererProxy());
       this->RepresentationProxy->UpdateProperty("Renderer");
       }
@@ -120,13 +118,23 @@ bool vtkSMNewWidgetRepresentationProxy::AddToView(vtkSMViewProxy* view)
     if(this->GetSubProxy("Prop"))
       {
       renderView->AddPropToRenderer(this->RepresentationProxy);
+      if (widget)
+        {
+        widget->SetCurrentRenderer(renderView->GetRenderer());
+        }
       }
     else if(this->GetSubProxy("Prop2D"))
       {
       renderView->AddPropToRenderer2D(this->RepresentationProxy);
+      if (widget)
+        {
+        widget->SetCurrentRenderer(renderView->GetRenderer2D());
+        }
       }
     }
 
+  this->Internal->ViewProxy = renderView;
+  this->UpdateEnabled();
   return true;
 }
 
@@ -140,17 +148,11 @@ bool vtkSMNewWidgetRepresentationProxy::RemoveFromView(vtkSMViewProxy* view)
     return false;
     }
 
-  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
-  if (this->WidgetProxy)
+  if (this->Widget)
     {
-    vtkAbstractWidget* widget = vtkAbstractWidget::SafeDownCast(
-      pm->GetObjectFromID(this->WidgetProxy->GetID()));
-    if (this->Widget)
-      {
-      widget->SetEnabled(0);
-      widget->SetCurrentRenderer(0);
-      widget->SetInteractor(0);
-      }
+    this->Widget->SetEnabled(0);
+    this->Widget->SetCurrentRenderer(0);
+    this->Widget->SetInteractor(0);
     }
 
   if (this->RepresentationProxy)
@@ -161,6 +163,7 @@ bool vtkSMNewWidgetRepresentationProxy::RemoveFromView(vtkSMViewProxy* view)
     if (rendererProp)
       {
       rendererProp->RemoveAllProxies();
+      rendererProp->AddProxy(0);
       this->RepresentationProxy->UpdateProperty("Renderer");
       }
 
@@ -174,19 +177,48 @@ bool vtkSMNewWidgetRepresentationProxy::RemoveFromView(vtkSMViewProxy* view)
       }
     }
 
+  this->Internal->ViewProxy = 0;
   return this->Superclass::RemoveFromView(view);
 }
 
 //-----------------------------------------------------------------------------
 void vtkSMNewWidgetRepresentationProxy::SetEnabled(int enable)
 {
-  if (this->WidgetProxy)
+  if (this->Enabled != enable)
     {
-    vtkSMIntVectorProperty* enabled = vtkSMIntVectorProperty::SafeDownCast(
-      this->WidgetProxy->GetProperty("Enabled"));
-    enabled->SetElements1(enable);
-    this->WidgetProxy->UpdateVTKObjects();
+    this->Enabled = enable;
+    this->UpdateEnabled();
     }
+}
+
+//-----------------------------------------------------------------------------
+void vtkSMNewWidgetRepresentationProxy::UpdateEnabled()
+{
+  if (this->Internal->ViewProxy && this->Widget)
+    {
+    // Ensure that correct current renderer otherwise the widget may locate the
+    // wrong renderer.
+    if (this->Enabled)
+      {
+      if (this->GetSubProxy("Prop"))
+        {
+        this->Widget->SetCurrentRenderer(this->Internal->ViewProxy->GetRenderer());
+        }
+      else if (this->GetSubProxy("Prop2D"))
+        {
+        this->Widget->SetCurrentRenderer(this->Internal->ViewProxy->GetRenderer2D());
+        }
+      }
+    this->Widget->SetEnabled(this->Enabled);
+    }
+}
+
+//-----------------------------------------------------------------------------
+int vtkSMNewWidgetRepresentationProxy::LoadState(vtkPVXMLElement* proxyElement, 
+                          vtkSMProxyLocator* loader)
+{
+  this->StateLoaded = true;
+  return this->Superclass::LoadState(proxyElement, loader);
 }
 
 //-----------------------------------------------------------------------------
@@ -212,15 +244,17 @@ void vtkSMNewWidgetRepresentationProxy::CreateVTKObjects()
     vtkProcessModule::RENDER_SERVER | vtkProcessModule::CLIENT);
 
   this->WidgetProxy = this->GetSubProxy("Widget");
-  if (!this->WidgetProxy)
+  if (this->WidgetProxy)
     {
-    vtkErrorMacro("A widget proxy must be defined as a Widget sub-proxy");
-    return;
+    this->WidgetProxy->SetServers(vtkProcessModule::CLIENT);
     }
-  this->WidgetProxy->SetServers(vtkProcessModule::CLIENT);
 
   this->Superclass::CreateVTKObjects();
 
+  if (!this->WidgetProxy)
+    {
+    return;
+    }
   vtkSMProxyProperty* pp = vtkSMProxyProperty::SafeDownCast(
     this->WidgetProxy->GetProperty("Representation"));
   if (pp)
@@ -254,6 +288,12 @@ void vtkSMNewWidgetRepresentationProxy::CreateVTKObjects()
     vtkSMProperty* info = prop->GetInformationProperty();
     if (info)
       {
+      if (this->StateLoaded)
+        {
+        // This ensures that the property value from the loaded state is
+        // preserved.
+        info->Copy(prop);
+        }
       vtkSMPropertyLink* link = vtkSMPropertyLink::New();
       link->AddLinkedProperty(this, 
                               piter->GetKey(), 
@@ -266,6 +306,7 @@ void vtkSMNewWidgetRepresentationProxy::CreateVTKObjects()
       }
     }
   piter->Delete();
+
 }
 
 //-----------------------------------------------------------------------------
@@ -353,6 +394,29 @@ void vtkSMNewWidgetRepresentationProxy::UnRegister(vtkObjectBase* obj)
     }
 
   this->Superclass::UnRegister(obj);
+}
+
+//----------------------------------------------------------------------------
+bool vtkSMNewWidgetRepresentationProxy::GetBounds(double bds[6])
+{
+  if (this->RepresentationProxy)
+    {
+    // since the widget representation is also present on the client, we can
+    // directly get its bounds.
+    vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+    vtkWidgetRepresentation* repr = vtkWidgetRepresentation::SafeDownCast(
+      pm->GetObjectFromID(this->RepresentationProxy->GetID()));
+    if (repr)
+      {
+      double *propBds = repr->GetBounds();
+      if (propBds)
+        {
+        memcpy(bds, propBds, 6*sizeof(double));
+        return true;
+        }
+      }
+    }
+  return false;
 }
 
 //----------------------------------------------------------------------------

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqFileDialog.h,v $
+   Module:    pqFileDialog.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -109,6 +109,9 @@ public:
   /// set the file mode
   void setFileMode(FileMode);
 
+  /// set the most recently used file extension
+  void setRecentlyUsedExtension(const QString& fileExtension);
+
   /// Returns the set of files
   QStringList getSelectedFiles();
 
@@ -137,10 +140,12 @@ private slots:
   void onNavigateDown(const QModelIndex&);
   void onFilterChange(const QString&);
 
+  void onClickedRecent(const QModelIndex&);
   void onClickedFavorite(const QModelIndex&);
   void onClickedFile(const QModelIndex&);
   
   void onActivateFavorite(const QModelIndex&);
+  void onActivateRecent(const QModelIndex&);
   void onActivateFile(const QModelIndex&);
   
   void onTextEdited(const QString&);
@@ -154,10 +159,6 @@ private slots:
   // Called when the user requests to create a new directory in the cwd
   void onCreateNewFolder();
 
-  // Called when the user presses 'return' or clicks out of the qlineedit 
-  // widget used to change the name of a directory that has just been created
-  void onFinishedEditingNewFolderName();
-  
   /// Emits the filesSelected() signal and closes the dialog,
   void emitFilesSelected(const QStringList&);
 

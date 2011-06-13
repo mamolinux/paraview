@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMClientDeliveryRepresentationProxy.cxx,v $
+  Module:    vtkSMClientDeliveryRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,10 +28,10 @@
 #include "vtkSMStringVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMClientDeliveryRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMClientDeliveryRepresentationProxy, "$Revision: 1.17 $");
 //----------------------------------------------------------------------------
 vtkSMClientDeliveryRepresentationProxy::vtkSMClientDeliveryRepresentationProxy()
 {
+  this->PreProcessorProxy = 0;
   this->StrategyProxy = 0;
   this->PostProcessorProxy = 0;
 
@@ -49,6 +49,7 @@ vtkSMClientDeliveryRepresentationProxy::~vtkSMClientDeliveryRepresentationProxy(
     this->StrategyProxy->Delete();
     }
   this->StrategyProxy = 0;
+  this->PreProcessorProxy = 0;
   this->PostProcessorProxy = 0;
   if (this->PreGatherHelper)
     {
@@ -99,6 +100,14 @@ bool vtkSMClientDeliveryRepresentationProxy::BeginCreateVTKObjects()
     return false;
     }
 
+  this->PreProcessorProxy = vtkSMSourceProxy::SafeDownCast(
+    this->GetSubProxy("PreProcessor"));
+  if (this->PreProcessorProxy)
+    {
+    this->PreProcessorProxy->SetServers(
+      vtkProcessModule::DATA_SERVER);
+    }
+
   this->PostProcessorProxy = vtkSMSourceProxy::SafeDownCast(
     this->GetSubProxy("PostProcessor"));
   if (this->PostProcessorProxy)
@@ -114,8 +123,14 @@ bool vtkSMClientDeliveryRepresentationProxy::EndCreateVTKObjects()
 {
   // Setup selection pipeline connections.
   vtkSMSourceProxy* input = this->GetInputProxy();
-  this->CreatePipeline(input, this->OutputPort);
-
+  int port = this->OutputPort;
+  if (this->PreProcessorProxy)
+    {
+    this->Connect(input, this->PreProcessorProxy, "Input", port);
+    input = this->PreProcessorProxy;
+    port = 0;
+    }
+  this->CreatePipeline(input, port);
   return this->Superclass::EndCreateVTKObjects();
 }
 
@@ -172,7 +187,7 @@ void vtkSMClientDeliveryRepresentationProxy::SetReductionType(int type)
     break;
 
   case COMPOSITE_DATASET_APPEND:
-    classname = "vtkMultiGroupDataGroupFilter"; 
+    classname = "vtkMultiBlockDataGroupFilter"; 
     break;
 
   case CUSTOM:
@@ -183,7 +198,11 @@ void vtkSMClientDeliveryRepresentationProxy::SetReductionType(int type)
   case MULTIBLOCK_MERGE:
     classname = "vtkMultiBlockMergeFilter"; 
     break;
-
+  
+  case TABLE_MERGE:
+    classname = "vtkPVMergeTables";
+    break;
+  
   default:
     vtkErrorMacro("Unknown reduction type: " << type);
     return;
@@ -242,32 +261,43 @@ void vtkSMClientDeliveryRepresentationProxy::SetGenerateProcessIds(int pt)
 //-----------------------------------------------------------------------------
 vtkDataObject* vtkSMClientDeliveryRepresentationProxy::GetOutput()
 {
-  vtkAlgorithm* dp;
-  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  vtkAlgorithm* dp = 0;
   if (this->PostProcessorProxy)
     {
     dp = vtkAlgorithm::SafeDownCast(
-      pm->GetObjectFromID(this->PostProcessorProxy->GetID())); 
+      this->PostProcessorProxy->GetClientSideObject()); 
     }
   else
     {
-    if (pm && this->StrategyProxy && this->StrategyProxy->GetOutput())
+    if (this->StrategyProxy && this->StrategyProxy->GetOutput())
       {
       dp = vtkAlgorithm::SafeDownCast(
-        pm->GetObjectFromID(this->StrategyProxy->GetOutput()->GetID()));
-      }
-    else
-      {
-      dp = NULL;
+        this->StrategyProxy->GetOutput()->GetClientSideObject());
       }
     }
 
-  if (dp == NULL)
+  return dp? dp->GetOutputDataObject(0) : NULL;
+}
+
+//----------------------------------------------------------------------------
+vtkAlgorithmOutput* vtkSMClientDeliveryRepresentationProxy::GetOutputPort()
+{
+  vtkAlgorithm* dp = 0;
+  if (this->PostProcessorProxy)
     {
-    return NULL;
+    dp = vtkAlgorithm::SafeDownCast(
+      this->PostProcessorProxy->GetClientSideObject()); 
+    }
+  else
+    {
+    if (this->StrategyProxy && this->StrategyProxy->GetOutput())
+      {
+      dp = vtkAlgorithm::SafeDownCast(
+        this->StrategyProxy->GetOutput()->GetClientSideObject());
+      }
     }
 
-  return dp->GetOutputDataObject(0);
+  return dp? dp->GetOutputPort(0) : NULL;
 }
 
 //----------------------------------------------------------------------------

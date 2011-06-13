@@ -7,7 +7,7 @@ Find wxPython info at http://wxPython.org
 Created by Prabhu Ramachandran, April 2002
 Based on wxVTKRenderWindow.py
 
-Fixes and updates by Charl P. Botha 2003-2007
+Fixes and updates by Charl P. Botha 2003-2008
 
 Updated to new wx namespace and some cleaning up by Andrea Gavana,
 December 2006
@@ -154,27 +154,32 @@ class wxVTKRenderWindowInteractor(baseClass):
             for p in l:
                 p.Show(1)
 
-        # code added by cpbotha to enable stereo correctly where the user
-        # requests this; remember that the glXContext in this case is NOT
-        # allocated by VTK, but by WX, hence all of this.
-        if stereo and baseClass.__name__ == 'GLCanvas':
-            # initialize GLCanvas with correct attriblist for stereo
+        if baseClass.__name__ == 'GLCanvas':
+            # code added by cpbotha to enable stereo and double
+            # buffering correctly where the user requests this; remember
+            # that the glXContext in this case is NOT allocated by VTK,
+            # but by WX, hence all of this.
+
+            # Initialize GLCanvas with correct attriblist
             attribList = [wx.glcanvas.WX_GL_RGBA, 
                           wx.glcanvas.WX_GL_MIN_RED, 1,
                           wx.glcanvas.WX_GL_MIN_GREEN, 1,
                           wx.glcanvas.WX_GL_MIN_BLUE, 1, 
-                          wx.glcanvas.WX_GL_DEPTH_SIZE, 1,
-                          wx.glcanvas.WX_GL_DOUBLEBUFFER,
-                          wx.glcanvas.WX_GL_STEREO]
+                          wx.glcanvas.WX_GL_DEPTH_SIZE, 16,
+                          wx.glcanvas.WX_GL_DOUBLEBUFFER]
+            if stereo: 
+                attribList.append(wx.glcanvas.WX_GL_STEREO)
+
             try:
                 baseClass.__init__(self, parent, ID, position, size, style, 
                                    attribList=attribList)
-                
             except wx.PyAssertionError:
-                # stereo visual couldn't be allocated, so we go back to default
+                # visual couldn't be allocated, so we go back to default
                 baseClass.__init__(self, parent, ID, position, size, style)
-                # and make sure everyone knows about it
-                stereo = 0
+                if stereo:
+                    # and make sure everyone knows that the stereo
+                    # visual wasn't set.
+                    stereo = 0
 
         else:
             baseClass.__init__(self, parent, ID, position, size, style)
@@ -184,6 +189,8 @@ class wxVTKRenderWindowInteractor(baseClass):
         self._Iren.SetRenderWindow( vtk.vtkRenderWindow() )
         self._Iren.AddObserver('CreateTimerEvent', self.CreateTimer)
         self._Iren.AddObserver('DestroyTimerEvent', self.DestroyTimer)
+        self._Iren.GetRenderWindow().AddObserver('CursorChangedEvent',
+                                                 self.CursorChangedEvent)
 
         try:
             self._Iren.GetRenderWindow().SetSize(size.width, size.height)
@@ -195,7 +202,6 @@ class wxVTKRenderWindowInteractor(baseClass):
             self._Iren.GetRenderWindow().SetStereoTypeToCrystalEyes()
 
         self.__handle = None
-        self._ActiveButton = 0
 
         self.BindEvents()
 
@@ -206,6 +212,22 @@ class wxVTKRenderWindowInteractor(baseClass):
 
         # set when we have captured the mouse.
         self._own_mouse = False
+        # used to store WHICH mouse button led to mouse capture
+        self._mouse_capture_button = 0
+
+        # A mapping for cursor changes.
+        self._cursor_map = {0: wx.CURSOR_ARROW, # VTK_CURSOR_DEFAULT
+                            1: wx.CURSOR_ARROW, # VTK_CURSOR_ARROW
+                            2: wx.CURSOR_SIZENESW, # VTK_CURSOR_SIZENE
+                            3: wx.CURSOR_SIZENWSE, # VTK_CURSOR_SIZENWSE
+                            4: wx.CURSOR_SIZENESW, # VTK_CURSOR_SIZESW
+                            5: wx.CURSOR_SIZENWSE, # VTK_CURSOR_SIZESE
+                            6: wx.CURSOR_SIZENS, # VTK_CURSOR_SIZENS
+                            7: wx.CURSOR_SIZEWE, # VTK_CURSOR_SIZEWE
+                            8: wx.CURSOR_SIZING, # VTK_CURSOR_SIZEALL
+                            9: wx.CURSOR_HAND, # VTK_CURSOR_HAND
+                            10: wx.CURSOR_CROSS, # VTK_CURSOR_CROSSHAIR
+                           }
         
     def BindEvents(self):
         """Binds all the necessary events for navigation, sizing,
@@ -237,7 +259,13 @@ class wxVTKRenderWindowInteractor(baseClass):
         
         self.Bind(wx.EVT_SIZE, self.OnSize)
 
+        # the wx 2.8.7.1 documentation states that you HAVE to handle
+        # this event if you make use of CaptureMouse, which we do.
+        if _useCapture and hasattr(wx, 'EVT_MOUSE_CAPTURE_LOST'):
+            self.Bind(wx.EVT_MOUSE_CAPTURE_LOST,
+                    self.OnMouseCaptureLost)
 
+ 
     def __getattr__(self, attr):        
         """Makes the object behave like a
         vtkGenericRenderWindowInteractor.
@@ -260,7 +288,35 @@ class wxVTKRenderWindowInteractor(baseClass):
         """The timer is a one shot timer so will expire automatically.
         """
         return 1
-    
+   
+    def _CursorChangedEvent(self, obj, evt):
+        """Change the wx cursor if the renderwindow's cursor was
+        changed. 
+        """
+        cur = self._cursor_map[obj.GetCurrentCursor()]
+        c = wx.StockCursor(cur)
+        self.SetCursor(c)
+
+    def CursorChangedEvent(self, obj, evt):
+        """Called when the CursorChangedEvent fires on the render
+        window."""
+        # This indirection is needed since when the event fires, the
+        # current cursor is not yet set so we defer this by which time
+        # the current cursor should have been set.
+        wx.CallAfter(self._CursorChangedEvent, obj, evt)
+
+    def HideCursor(self):
+        """Hides the cursor."""
+        c = wx.StockCursor(wx.CURSOR_BLANK)
+        self.SetCursor(c)
+
+    def ShowCursor(self):
+        """Shows the cursor."""
+        rw = self._Iren.GetRenderWindow()
+        cur = self._cursor_map[rw.GetCurrentCursor()]
+        c = wx.StockCursor(cur)
+        self.SetCursor(c)
+
     def GetDisplayId(self):
         """Function to get X11 Display ID from WX and return it in a format
         that can be used by VTK Python.
@@ -295,6 +351,18 @@ class wxVTKRenderWindowInteractor(baseClass):
 
         return d
 
+    def OnMouseCaptureLost(self, event):
+        """This is signalled when we lose mouse capture due to an
+        external event, such as when a dialog box is shown.  See the
+        wx documentation.
+        """
+
+        # the documentation seems to imply that by this time we've
+        # already lost capture.  I have to assume that we don't need
+        # to call ReleaseMouse ourselves.
+        if _useCapture and self._own_mouse:
+            self._own_mouse = False
+ 
     def OnPaint(self,event):
         """Handles the wx.EVT_PAINT event for
         wxVTKRenderWindowInteractor.
@@ -349,7 +417,7 @@ class wxVTKRenderWindowInteractor(baseClass):
         # this will check for __handle
         self.Render()
 
-    def OnMotion(self, event):
+    def OnMotion(self,event):
         """Handles the wx.EVT_MOTION event for
         wxVTKRenderWindowInteractor.
         """
@@ -365,7 +433,6 @@ class wxVTKRenderWindowInteractor(baseClass):
                                             chr(0), 0, None)
         self._Iren.MouseMoveEvent()
 
-
     def OnEnter(self,event):
         """Handles the wx.EVT_ENTER_WINDOW event for
         wxVTKRenderWindowInteractor.
@@ -376,8 +443,8 @@ class wxVTKRenderWindowInteractor(baseClass):
         
         self._Iren.SetEventInformationFlipY(event.GetX(), event.GetY(),
                                             event.ControlDown(), 
-					    event.ShiftDown(), 
-					    chr(0), 0, None)
+              event.ShiftDown(), 
+              chr(0), 0, None)
         self._Iren.EnterEvent()
 
         
@@ -391,8 +458,8 @@ class wxVTKRenderWindowInteractor(baseClass):
 
         self._Iren.SetEventInformationFlipY(event.GetX(), event.GetY(),
                                             event.ControlDown(), 
-					    event.ShiftDown(), 
-					    chr(0), 0, None)
+              event.ShiftDown(), 
+              chr(0), 0, None)
         self._Iren.LeaveEvent()
 
         
@@ -413,20 +480,22 @@ class wxVTKRenderWindowInteractor(baseClass):
         self._Iren.SetEventInformationFlipY(event.GetX(), event.GetY(),
                                             ctrl, shift, chr(0), 0, None)
                                             
-        self._ActiveButton = 0
+        button = 0
         if event.RightDown():
             self._Iren.RightButtonPressEvent()
-            self._ActiveButton = 'Right'
+            button = 'Right'
         elif event.LeftDown():
             self._Iren.LeftButtonPressEvent()
-            self._ActiveButton = 'Left'
+            button = 'Left'
         elif event.MiddleDown():
             self._Iren.MiddleButtonPressEvent()
-            self._ActiveButton = 'Middle'
+            button = 'Middle'
 
         # save the button and capture mouse until the button is released
-        if self._ActiveButton and _useCapture:
+        # we only capture the mouse if it hasn't already been captured
+        if _useCapture and not self._own_mouse:
             self._own_mouse = True
+            self._mouse_capture_button = button
             self.CaptureMouse()
 
 
@@ -438,11 +507,21 @@ class wxVTKRenderWindowInteractor(baseClass):
         # event processing should continue
         event.Skip()
 
-        # if the ActiveButton is released, then release mouse capture
+        button = 0
+        if event.RightUp():
+            button = 'Right'
+        elif event.LeftUp():
+            button = 'Left'
+        elif event.MiddleUp():
+            button = 'Middle'
+
+        # if the same button is released that captured the mouse, and
+        # we have the mouse, release it.
         # (we need to get rid of this as soon as possible; if we don't
         #  and one of the event handlers raises an exception, mouse
         #  is never released.)
-        if self._own_mouse and self._ActiveButton and _useCapture:
+        if _useCapture and self._own_mouse and \
+                button==self._mouse_capture_button:
             self.ReleaseMouse()
             self._own_mouse = False
         
@@ -450,11 +529,11 @@ class wxVTKRenderWindowInteractor(baseClass):
         self._Iren.SetEventInformationFlipY(event.GetX(), event.GetY(),
                                             ctrl, shift, chr(0), 0, None)
 
-        if self._ActiveButton == 'Right':
+        if button == 'Right':
             self._Iren.RightButtonReleaseEvent()
-        elif self._ActiveButton == 'Left':
+        elif button == 'Left':
             self._Iren.LeftButtonReleaseEvent()
-        elif self._ActiveButton == 'Middle':
+        elif button == 'Middle':
             self._Iren.MiddleButtonReleaseEvent()
 
             

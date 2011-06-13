@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCgShader.h,v $
+  Module:    vtkCgShader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -98,7 +98,7 @@ class VTK_RENDERING_EXPORT vtkCgShader : public vtkShader
 {
 public:
   static vtkCgShader *New();
-  vtkTypeRevisionMacro(vtkCgShader, vtkShader);
+  vtkTypeMacro(vtkCgShader, vtkShader);
   void PrintSelf(ostream &os, vtkIndent indent);
  
   // Called to compile the shader code.
@@ -138,6 +138,7 @@ public:
   // we need to ensure that the actor transformations are pushed before
   // state matrix uniform variables are bound. 
   virtual void PassShaderVariables(vtkActor* actor, vtkRenderer* ren);
+//BTX
 protected:
   vtkCgShader();
   ~vtkCgShader();
@@ -160,10 +161,12 @@ protected:
   virtual void SetSamplerParameter(const char* name, vtkTexture* texture,
                                    int);
 
+  friend class vtkCgShaderDeviceAdapter;
 private:
   vtkCgShader(const vtkCgShader&); // Not Implemented
   void operator=(const vtkCgShader&); // Not Implemented
   
   vtkCgShaderInternals* Internals;
+//ETX
 };
 #endif //_vtkCgShader_h

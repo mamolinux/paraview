@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkActor.cxx,v $
+  Module:    vtkActor.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,7 +31,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkActor, "$Revision: 1.135 $");
 
 vtkCxxSetObjectMacro(vtkActor,Texture,vtkTexture);
 vtkCxxSetObjectMacro(vtkActor,Mapper,vtkMapper);
@@ -104,7 +103,7 @@ vtkActor *vtkActor::New()
 {
   // First try to create the object from the vtkGraphicsFactory
   vtkObject* ret = vtkGraphicsFactory::CreateInstance("vtkActor");
-  return (vtkActor*)ret;
+  return static_cast<vtkActor *>(ret);
 }
 
 //----------------------------------------------------------------------------
@@ -117,7 +116,16 @@ void vtkActor::GetActors(vtkPropCollection *ac)
 // should be called from the render methods only
 int vtkActor::GetIsOpaque()
 {
-  if (this->Property->GetOpacity() >= 1.0)
+  // make sure we have a property
+  if(!this->Property)
+    {
+    // force creation of a property
+    this->GetProperty();
+    }
+  
+  int result=this->Property->GetOpacity() >= 1.0;
+  
+  if(result)
     {
     if (this->Texture && this->Texture->GetInput())
       {
@@ -127,22 +135,19 @@ int vtkActor::GetIsOpaque()
       this->Texture->GetInput()->PropagateUpdateExtent();
       this->Texture->GetInput()->TriggerAsynchronousUpdate();
       this->Texture->GetInput()->UpdateData();
-      if (this->Texture->GetInput()->GetPointData()->GetScalars() == NULL)
-        { // Handle gracefully. What should it return? 
-        return 1;
-        }
-      if (this->Texture->GetInput()->GetPointData()->GetScalars()
-        ->GetNumberOfComponents()%2)
-        {
-        return 1;
-        }
-      }
-    else
-      {
-      return 1;
+      result=this->Texture->GetInput()->GetPointData()->GetScalars() == NULL
+        || this->Texture->GetInput()->GetPointData()->GetScalars()
+        ->GetNumberOfComponents()%2;
       }
     }
-  return 0;
+  if(result)
+    {
+    if(this->Mapper!=0 && this->Mapper->GetLookupTable()!=0)
+      {
+      result=this->Mapper->GetLookupTable()->IsOpaque();
+      }
+    }
+  return result;
 }
 
 
@@ -186,6 +191,10 @@ int vtkActor::RenderOpaqueGeometry(vtkViewport *vp)
       }
     this->Render(ren,this->Mapper);
     this->Property->PostRender(this, ren);
+    if (this->Texture)
+      {
+      this->Texture->PostRender(ren);
+      }
     this->EstimatedRenderTime += this->Mapper->GetTimeToDraw();
     renderedSomething = 1;
     }
@@ -260,7 +269,7 @@ int vtkActor::HasTranslucentPolygonalGeometry()
 //----------------------------------------------------------------------------
 void vtkActor::ReleaseGraphicsResources(vtkWindow *win)
 {
-  vtkRenderWindow *renWin = (vtkRenderWindow *)win;
+  vtkRenderWindow *renWin = static_cast<vtkRenderWindow *>(win);
 
   // pass this information onto the mapper
   if (this->Mapper)
@@ -281,7 +290,7 @@ void vtkActor::ReleaseGraphicsResources(vtkWindow *win)
     }
   if (this->BackfaceProperty)
     {
-    this->Property->ReleaseGraphicsResources(renWin);
+    this->BackfaceProperty->ReleaseGraphicsResources(renWin);
     }
 }
 
@@ -513,7 +522,7 @@ vtkActor *vtkActor::GetNextPart()
     vtkAssemblyNode *node = path->GetLastNode();
     if ( node && node->GetViewProp()->IsA("vtkActor") )
       {
-      return (vtkActor *)node->GetViewProp();
+      return static_cast<vtkActor *>(node->GetViewProp());
       }
     }
   return NULL;
@@ -529,3 +538,13 @@ int vtkActor::GetNumberOfParts()
 #endif
 
 
+//----------------------------------------------------------------------------
+bool vtkActor::GetSupportsSelection()
+{
+  if (this->Mapper)
+    {
+    return this->Mapper->GetSupportsSelection();
+    }
+
+  return false;
+}

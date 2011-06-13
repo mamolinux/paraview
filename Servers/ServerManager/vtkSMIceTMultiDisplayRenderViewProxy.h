@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMIceTMultiDisplayRenderViewProxy.h,v $
+  Module:    vtkSMIceTMultiDisplayRenderViewProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkSMIceTMultiDisplayRenderViewProxy :
 {
 public:
   static vtkSMIceTMultiDisplayRenderViewProxy* New();
-  vtkTypeRevisionMacro(vtkSMIceTMultiDisplayRenderViewProxy, 
+  vtkTypeMacro(vtkSMIceTMultiDisplayRenderViewProxy,
     vtkSMIceTDesktopRenderViewProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
@@ -52,6 +52,36 @@ public:
   // use in tree composite (or client server) when still rendering.
   vtkSetMacro(StillRenderImageReductionFactor, int);
   vtkGetMacro(StillRenderImageReductionFactor, int);
+
+  // Description:
+  // This is simlar to RemoteRenderThreshold except for tile-displays.
+  // Tile-displays totally ignore remote-render threhosld, instead use this
+  // threhosld.
+  vtkSetMacro(TileDisplayCompositeThreshold, double);
+  vtkGetMacro(TileDisplayCompositeThreshold, double);
+
+  // Description:
+  // Overridden to pass the GUISize to the RenderSyncManager.
+  virtual void SetGUISize(int x, int y);
+
+  // Description:
+  // Overridden to pass the ViewPosition to the RenderSyncManager.
+  virtual void SetViewPosition(int x, int y);
+
+  // Description:
+  //
+  virtual void SetGUISizeCompact(int x, int y);
+  vtkGetVector2Macro(GUISizeCompact, int);
+
+  // Description:
+  //
+  virtual void SetViewPositionCompact(int x, int y);
+  vtkGetVector2Macro(ViewPositionCompact, int);
+
+  // Description:
+  //
+  virtual void SetViewSizeCompact(int x, int y);
+  vtkGetVector2Macro(ViewSizeCompact, int);
 
 //BTX
 protected:
@@ -97,8 +127,14 @@ protected:
 
   double CollectGeometryThreshold;
   int StillRenderImageReductionFactor;
+  double TileDisplayCompositeThreshold;
 
   bool LastClientCollectionDecision;
+
+  int GUISizeCompact[2];
+  int ViewSizeCompact[2];
+  int ViewPositionCompact[2];
+
 private:
   vtkSMIceTMultiDisplayRenderViewProxy(const vtkSMIceTMultiDisplayRenderViewProxy&); // Not implemented.
   void operator=(const vtkSMIceTMultiDisplayRenderViewProxy&); // Not implemented.

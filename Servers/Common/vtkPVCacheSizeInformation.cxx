@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVCacheSizeInformation.cxx,v $
+  Module:    vtkPVCacheSizeInformation.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkProcessModule.h"
 
 vtkStandardNewMacro(vtkPVCacheSizeInformation);
-vtkCxxRevisionMacro(vtkPVCacheSizeInformation, "$Revision: 1.1 $");
 //-----------------------------------------------------------------------------
 vtkPVCacheSizeInformation::vtkPVCacheSizeInformation()
 {

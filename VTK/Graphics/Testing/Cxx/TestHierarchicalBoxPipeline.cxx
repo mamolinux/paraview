@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestHierarchicalBoxPipeline.cxx,v $
+  Module:    TestHierarchicalBoxPipeline.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -52,6 +52,7 @@ int TestHierarchicalBoxPipeline(int argc, char* argv[])
   cam->SetViewUp(0.210794, 0.95813, -0.193784);
 
   vtkRenderWindow *renWin = vtkRenderWindow::New();
+  renWin->SetMultiSamples(0);
   renWin->AddRenderer(ren);
   vtkRenderWindowInteractor *iren = vtkRenderWindowInteractor::New();
   iren->SetRenderWindow(renWin);
@@ -99,7 +100,7 @@ int TestHierarchicalBoxPipeline(int argc, char* argv[])
   // cell 2 point and contour
   vtkHierarchicalDataExtractLevel* el = vtkHierarchicalDataExtractLevel::New();
   el->SetInputConnection(0, reader->GetOutputPort(0));
-  el->SetLevelRange(2,2);
+  el->AddLevel(2);
 
   vtkCellDataToPointData* c2p = vtkCellDataToPointData::New();
   c2p->SetInputConnection(0, el->GetOutputPort(0));

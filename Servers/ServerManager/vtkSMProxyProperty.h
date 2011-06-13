@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMProxyProperty.h,v $
+  Module:    vtkSMProxyProperty.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -56,7 +56,7 @@ class VTK_EXPORT vtkSMProxyProperty : public vtkSMProperty
 {
 public:
   static vtkSMProxyProperty* New();
-  vtkTypeRevisionMacro(vtkSMProxyProperty, vtkSMProperty);
+  vtkTypeMacro(vtkSMProxyProperty, vtkSMProperty);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -120,6 +120,11 @@ public:
   }
 
   // Description:
+  // Sets the number of proxies. If the new number is greater than the current
+  // number of proxies, then NULL will be inserted.
+  virtual void SetNumberOfProxies(unsigned int num);
+
+  // Description:
   // Returns the number of proxies.
   unsigned int GetNumberOfProxies();
 
@@ -146,6 +151,14 @@ public:
   // used while copying over the values from the two proxy properties.
   virtual void DeepCopy(vtkSMProperty* src, const char* exceptionClass, 
     int proxyPropertyCopyFlag);
+
+  // Description:
+  // If RepeatCommand is true, the command is invoked multiple times,
+  // once for every proxy.
+  vtkGetMacro(RepeatCommand, int);
+  vtkSetMacro(RepeatCommand, int);
+  vtkBooleanMacro(RepeatCommand, int);
+
 protected:
   vtkSMProxyProperty();
   ~vtkSMProxyProperty();
@@ -173,7 +186,7 @@ protected:
   // Description:
   // Updates state from an XML element. Returns 0 on failure.
   virtual int LoadState(vtkPVXMLElement* element, 
-    vtkSMStateLoaderBase* loader, int loadLastPushedValues=0);
+    vtkSMProxyLocator* loader, int loadLastPushedValues=0);
 
   // Description:
   // Saves the state of the object in XML format. 
@@ -181,6 +194,13 @@ protected:
   // the values that were last pushed on to the server. This is used for
   // undo/redo state.
   virtual void ChildSaveState(vtkPVXMLElement* parent, int saveLastPushedValues);
+
+  // Description:
+  // Called by ChildSaveState to save the XML for every proxy. Gives the
+  // subclass an opportunity to add additional attributes to the XML element
+  // (such as output port info).
+  virtual vtkPVXMLElement* SaveProxyElementState(
+    unsigned int idx, bool use_previous_proxies);
 
   // Description:
   // Previous proxies are used by the ProxyProperty internally.  This is a
@@ -236,17 +256,14 @@ protected:
   virtual int ReadXMLAttributes(vtkSMProxy* parent, 
                                 vtkPVXMLElement* element);
 
-  vtkSetMacro(RepeatCommand, int);
-  vtkGetMacro(RepeatCommand, int);
   int RepeatCommand;
 
-  // Description:
-  // ivar determining it this property creates a consumer link 
-  // between the proxy on which this property is attached and the 
-  // proxy added to this property. Set by default, can be disabled
-  // by \c add_consumer="0" element in the XML configuration.
-  vtkSetMacro(AddConsumer, int);
-  int AddConsumer;
+  // When set to true, the property will push a NULL i.e. 0 when there are no
+  // proxies in the property. Not used when CleanCommand or RemoveCommand is
+  // set. Default is false. 
+  vtkSetMacro(NullOnEmpty, int);
+  vtkGetMacro(NullOnEmpty, int);
+  int NullOnEmpty;
 
   void AppendCommandToStreamWithRemoveCommand(
   vtkSMProxy* cons, vtkClientServerStream* str, vtkClientServerID objectId );

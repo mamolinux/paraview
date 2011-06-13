@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVTrackballZoom.cxx,v $
+  Module:    vtkPVTrackballZoom.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
 
-vtkCxxRevisionMacro(vtkPVTrackballZoom, "$Revision: 1.1 $");
 vtkStandardNewMacro(vtkPVTrackballZoom);
 
 //-------------------------------------------------------------------------
@@ -43,12 +42,12 @@ void vtkPVTrackballZoom::OnButtonDown(int, int, vtkRenderer *ren,
 
   if (camera->GetParallelProjection())
     {
-    this->ZoomScale = 1.5 / (float)size[1];
+    this->ZoomScale = 1.5 / (double)size[1];
     }
   else
     {
     double *range = camera->GetClippingRange();
-    this->ZoomScale = 1.5 * range[1] / (float)size[1];
+    this->ZoomScale = 1.5 * range[1] / (double)size[1];
     }
 }
 

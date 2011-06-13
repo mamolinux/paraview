@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSelectionRepresentationProxy.cxx,v $
+  Module:    vtkSMSelectionRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,6 @@
 #include "vtkSMSourceProxy.h"
 
 vtkStandardNewMacro(vtkSMSelectionRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMSelectionRepresentationProxy, "$Revision: 1.13 $");
 //----------------------------------------------------------------------------
 vtkSMSelectionRepresentationProxy::vtkSMSelectionRepresentationProxy()
 {
@@ -240,6 +239,21 @@ void vtkSMSelectionRepresentationProxy::Update(vtkSMViewProxy* view)
     this->Prop3D->UpdateProperty("EnableLOD");
     }
 
+  if (this->ViewInformation->Has(
+      vtkSMIceTMultiDisplayRenderViewProxy::CLIENT_RENDER())
+    && this->ViewInformation->Get(
+      vtkSMIceTMultiDisplayRenderViewProxy::CLIENT_RENDER())==1)
+    {
+    // We must use LOD on client side.
+    vtkClientServerStream stream;
+    stream  << vtkClientServerStream::Invoke
+            << this->Prop3D->GetID()
+            << "SetEnableLOD" << 1
+            << vtkClientServerStream::End;
+    vtkProcessModule::GetProcessModule()->SendStream(
+      this->ConnectionID, vtkProcessModule::CLIENT, stream);   
+    }
+
   if(this->LabelRepresentation && this->LabelRepresentation->GetVisibility())
     {
     this->LabelRepresentation->Update(view);
@@ -254,20 +268,26 @@ void vtkSMSelectionRepresentationProxy::SetUpdateTime(double time)
     {
     this->LabelRepresentation->SetUpdateTime(time);
     }
+}
 
-  if (this->ViewInformation->Has(
-      vtkSMIceTMultiDisplayRenderViewProxy::CLIENT_RENDER())
-    && this->ViewInformation->Get(
-      vtkSMIceTMultiDisplayRenderViewProxy::CLIENT_RENDER())==1)
+//----------------------------------------------------------------------------
+void vtkSMSelectionRepresentationProxy::SetUseViewUpdateTime(bool use)
+{
+  this->Superclass::SetUseViewUpdateTime(use);
+  if (this->LabelRepresentation)
     {
-    // We must use LOD on client side.
-    vtkClientServerStream stream;
-    stream  << vtkClientServerStream::Invoke
-            << this->Prop3D->GetID()
-            << "SetEnableLOD" << 1
-            << vtkClientServerStream::End;
-    vtkProcessModule::GetProcessModule()->SendStream(
-      this->ConnectionID, vtkProcessModule::CLIENT, stream);   
+    this->LabelRepresentation->SetUseViewUpdateTime(use);
+    }
+
+}
+
+//----------------------------------------------------------------------------
+void vtkSMSelectionRepresentationProxy::SetViewUpdateTime(double time)
+{
+  this->Superclass::SetViewUpdateTime(time);
+  if (this->LabelRepresentation)
+    {
+    this->LabelRepresentation->SetViewUpdateTime(time);
     }
 }
 
@@ -314,6 +334,9 @@ void vtkSMSelectionRepresentationProxy::UpdateVisibility()
 void vtkSMSelectionRepresentationProxy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
+  os << indent << "Prop3D: " << this->Prop3D << endl;
+  os << indent << "PointLabelVisibility: " << this->PointLabelVisibility << endl;
+  os << indent << "CellLabelVisibility: " << this->CellLabelVisibility << endl;
 }
 
 

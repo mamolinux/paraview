@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVDesktopDeliveryServer.h,v $
+  Module:    vtkPVDesktopDeliveryServer.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -31,25 +31,20 @@
 #ifndef __vtkPVDesktopDeliveryServer_h
 #define __vtkPVDesktopDeliveryServer_h
 
-#include "vtkParallelRenderManager.h"
+#include "vtkPVClientServerRenderManager.h"
 
 class vtkPVDesktopDeliveryServerRendererMap;
-
+class vtkMultiProcessStream;
 class vtkFloatArray;
-class VTK_EXPORT vtkPVDesktopDeliveryServer : public vtkParallelRenderManager
+class vtkImageCompressor;
+
+class VTK_EXPORT vtkPVDesktopDeliveryServer : public vtkPVClientServerRenderManager
 {
 public:
-  vtkTypeRevisionMacro(vtkPVDesktopDeliveryServer, vtkParallelRenderManager);
+  vtkTypeMacro(vtkPVDesktopDeliveryServer, vtkPVClientServerRenderManager);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
   static vtkPVDesktopDeliveryServer *New();
-
-  // Description:
-  // Set/Get the controller that is attached to a vtkDesktopDeliveryClient.
-  // This object will assume that the controller has two processors, and
-  // that the controller on the opposite side of the controller has been
-  // given to the server object.
-  virtual void SetController(vtkMultiProcessController *controller);
 
   // Description:
   // Set/Get a parallel render manager that is used for parallel rendering.
@@ -90,11 +85,6 @@ public:
   virtual void UseRendererSet(int id);
 
   // Description:
-  // Unused. This is here to provide the same API as the desktop delivery
-  // client. This is required by the render module proxy.
-  void SetSquirtLevel (int) {}
-
-  // Description:
   // Capture Z buffer from render window on end render. Works only when
   // ParallelRenderManager is 0.
   vtkSetMacro(CaptureZBuffer, int);
@@ -106,6 +96,12 @@ public:
   // i.e. IceT is being used. In that case get the Z value from the
   // IceTRenderManager.
   float GetZBufferValue(int x, int y);
+
+  // Description:
+  // When set (default), all annotation layers are always visible. Set to off,
+  // to disable rendering of annotation layers altogether.
+  vtkSetMacro(AnnotationLayerVisible, int);
+  vtkGetMacro(AnnotationLayerVisible, int);
 
 //BTX
 
@@ -128,18 +124,15 @@ public:
   struct WindowGeometry {
     int Position[2];
     int GUISize[2];
+    int ViewSize[2];
     int Id;
     int AnnotationLayer;
-  };
-
-  struct SquirtOptions {
-    int Enabled;
-    int CompressLevel;
+    void Save(vtkMultiProcessStream& stream);
+    bool Restore(vtkMultiProcessStream& stream);
   };
 
   struct ImageParams {
     int RemoteDisplay;
-    int SquirtCompressed;
     int NumberOfComponents;
     int BufferSize;
     int ImageSize[2];
@@ -148,18 +141,13 @@ public:
   enum TimingMetricSize {
     TIMING_METRICS_SIZE=sizeof(struct TimingMetrics)/sizeof(double)
   };
-  enum WindowGeometrySize {
-    WINDOW_GEOMETRY_SIZE=sizeof(struct WindowGeometry)/sizeof(int)
-  };
-  enum SquirtOptionSize {
-    SQUIRT_OPTIONS_SIZE=sizeof(struct SquirtOptions)/sizeof(int)
-  };
   enum ImageParamsSize {
     IMAGE_PARAMS_SIZE=sizeof(struct ImageParams)/sizeof(int)
   };
 
 //ETX
-  
+
+//BTX
 protected:
   vtkPVDesktopDeliveryServer();
   virtual ~vtkPVDesktopDeliveryServer();
@@ -179,12 +167,8 @@ protected:
 
   virtual void ReadReducedImage();
 
-  virtual void ReceiveWindowInformation();
-  virtual void ReceiveRendererInformation(vtkRenderer *);
-
-  int Squirt;
-  int SquirtCompressionLevel;
-  void SquirtCompress(vtkUnsignedCharArray *in, vtkUnsignedCharArray *out);
+  virtual bool ProcessWindowInformation(vtkMultiProcessStream&);
+  virtual bool ProcessRendererInformation(vtkRenderer *, vtkMultiProcessStream&);
 
   int RemoteDisplay;
 
@@ -198,6 +182,7 @@ protected:
   int ClientGUISize[2];
 
   int AnnotationLayer;
+  int AnnotationLayerVisible;
 
   int ImageResized;
   int CaptureZBuffer;
@@ -209,6 +194,7 @@ protected:
 private:
   vtkPVDesktopDeliveryServer(const vtkPVDesktopDeliveryServer &); //Not implemented
   void operator=(const vtkPVDesktopDeliveryServer &);    //Not implemented
+//ETX
 };
 
 #endif

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqFieldSelectionAdaptor.cxx,v $
+   Module:    pqFieldSelectionAdaptor.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -38,14 +38,15 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QTimer>
 
 // ParaView includes
-#include "vtkSMProperty.h"
-#include "vtkSMStringVectorProperty.h"
-#include "vtkSMDomain.h"
-#include "vtkEventQtSlotConnect.h"
 #include "pqSMAdaptor.h"
-#include "vtkCommand.h"
 #include "vtkCallbackCommand.h"
-
+#include "vtkCommand.h"
+#include "vtkDataObject.h"
+#include "vtkEventQtSlotConnect.h"
+#include "vtkSMArrayListDomain.h"
+#include "vtkSMDomain.h"
+#include "vtkSMEnumerationDomain.h"
+#include "vtkSMStringVectorProperty.h"
 
 pqFieldSelectionAdaptor::pqFieldSelectionAdaptor(QComboBox* p,
                                  vtkSMProperty* prop)
@@ -133,16 +134,16 @@ void pqFieldSelectionAdaptor::updateGUI()
   if(combo)
     {
     int num = combo->count();
-    for(int i=0; i<num; i++)
+    for (int i=0; i<num; i++)
       {
-      if(combo->itemData(i) == this->AttributeMode &&
-         combo->itemText(i) == this->Scalar)
+      QStringList array = combo->itemData(i).toStringList();
+      if (array[0] == this->AttributeMode && array[1] == this->Scalar)
         {
-          if(combo->currentIndex() != i)
-            {
-            combo->setCurrentIndex(i);
-            }
-          break;
+        if(combo->currentIndex() != i)
+          {
+          combo->setCurrentIndex(i);
+          }
+        break;
         }
       }
     }
@@ -153,11 +154,13 @@ void pqFieldSelectionAdaptor::indexChanged(int index)
   QComboBox* combo = qobject_cast<QComboBox*>(this->parent());
   if(combo)
     {
+    QStringList array = combo->itemData(index).toStringList();
+
     // get attribute mode type
-    QString mode = combo->itemData(index).toString();
+    QString mode = array[0];
     
     // get scalar
-    QString sc = combo->itemText(index);
+    QString sc = array[1];
 
     this->setAttributeModeAndScalar(mode, sc);
     }
@@ -197,70 +200,66 @@ void pqFieldSelectionAdaptor::internalDomainChanged()
   QPixmap cellPixmap(":/pqWidgets/Icons/pqCellData16.png");
   QPixmap pointPixmap(":/pqWidgets/Icons/pqPointData16.png");
 
-  QString originalMode;
-  QString originalScalar;
 
+  QVariant originalData;
   if(combo->currentIndex() >= 0)
     {
-    originalMode = combo->itemData(combo->currentIndex()).toString();
-    originalScalar = combo->itemText(combo->currentIndex());
+    originalData = combo->itemData(combo->currentIndex());
     }
+
+  vtkSMArrayListDomain* ald = vtkSMArrayListDomain::SafeDownCast(
+    this->Property->GetDomain("array_list"));
+  vtkSMEnumerationDomain* fld = vtkSMEnumerationDomain::SafeDownCast(
+    this->Property->GetDomain("field_list"));
 
   this->IsGettingAllDomains = true;
-  QList<QString> possibleModes;
-  QList<QList<QString> > allArrays;
-  possibleModes = pqSMAdaptor::getFieldSelectionModeDomain(this->Property);
-  QString oldUncheckedVal = vtkSMStringVectorProperty::SafeDownCast(
-                            this->Property)->GetUncheckedElement(3);
-  
-  foreach(QString mode, possibleModes)
-    {
-    QList<QString> arrays;
-    pqSMAdaptor::setUncheckedFieldSelectionMode(this->Property, mode);
-    arrays = pqSMAdaptor::getFieldSelectionScalarDomain(this->Property);
-    for(int i=0; i<arrays.size(); i++)
-      {
-      QList<QString> thisArray;
-      thisArray.append(mode);
-      thisArray.append(arrays[i]);
-      allArrays.append(thisArray);
-      }
-    }
-  
-  // put it back
-  vtkSMStringVectorProperty::SafeDownCast(
-    this->Property)->SetUncheckedElement(3, oldUncheckedVal.toAscii().data());
-
+  QList<QPair<QString, bool> > arrays = 
+    pqSMAdaptor::getFieldSelectionScalarDomainWithPartialArrays(this->Property);
   this->IsGettingAllDomains = false;
 
   combo->blockSignals(true);
   combo->clear();
   int newIndex = -1;
-  int i = 0;
-  foreach(QList<QString> array, allArrays)
+  int array_idx = 0;
+  QPair<QString, bool> array;
+  foreach (array, arrays)
     {
     QPixmap* pix = 0;
-    if(array[0] == "Point Data")
+    int field_association = ald->GetFieldAssociation(array_idx);
+    switch (field_association)
       {
-      pix = &pointPixmap;
-      }
-    else if(array[0] == "Cell Data")
-      {
+    case vtkDataObject::FIELD_ASSOCIATION_CELLS:
       pix = &cellPixmap;
+      break;
+
+    case vtkDataObject::FIELD_ASSOCIATION_POINTS:
+      pix = &pointPixmap;
+      break;
       }
-    if(pix)
+
+    QString arrayName = array.first;
+    QStringList data;
+    data << fld->GetEntryTextForValue(field_association)
+         << arrayName
+         << (array.second? "1" : "0");
+    if (array.second)
       {
-      combo->addItem(QIcon(*pix), array[1], array[0]);
+      arrayName += " (partial)";
+      }
+
+    if (pix)
+      {
+      combo->addItem(QIcon(*pix), arrayName, QVariant(data));
       }
     else
       {
-      combo->addItem(array[1], array[0]);
+      combo->addItem(arrayName, QVariant(data));
       }
-    if(array[0] == originalMode && array[1] == originalScalar)
+    if (QVariant(data) == originalData)
       {
-      newIndex = i;
+      newIndex = array_idx;
       }
-    i++;
+    array_idx++;
     }
   combo->setCurrentIndex(-1);
   combo->blockSignals(false);

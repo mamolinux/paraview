@@ -1,7 +1,7 @@
 /*=========================================================================
   
   Program:   ParaView
-  Module:    $RCSfile: vtkTestingOptions.cxx,v $
+  Module:    vtkTestingOptions.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,7 +22,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkTestingOptions);
-vtkCxxRevisionMacro(vtkTestingOptions, "$Revision: 1.2 $");
 
 //----------------------------------------------------------------------------
 vtkTestingOptions::vtkTestingOptions()

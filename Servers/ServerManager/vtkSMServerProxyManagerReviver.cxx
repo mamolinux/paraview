@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMServerProxyManagerReviver.cxx,v $
+  Module:    vtkSMServerProxyManagerReviver.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,18 +20,20 @@
 #include "vtkProcessModule.h"
 #include "vtkPVXMLElement.h"
 #include "vtkPVXMLParser.h"
-#include "vtkSMPart.h"
+#include "vtkSMOutputPort.h"
+#include "vtkSMPQStateLoader.h"
+#include "vtkSMProxy.h"
 #include "vtkSMProxyIterator.h"
 #include "vtkSMProxyManager.h"
-#include "vtkSMSourceProxy.h"
-#include "vtkSMPQStateLoader.h"
+#include "vtkSMProxyLocator.h"
 
 #include "vtkPVConfig.h" // for PARAVIEW_USE_ICE_T
 #include "vtkToolkits.h" // for VTK_USE_MPI
 
+#include <vtksys/RegularExpression.hxx>
 #include <vtksys/ios/sstream>
+
 vtkStandardNewMacro(vtkSMServerProxyManagerReviver);
-vtkCxxRevisionMacro(vtkSMServerProxyManagerReviver, "$Revision: 1.9 $");
 //-----------------------------------------------------------------------------
 vtkSMServerProxyManagerReviver::vtkSMServerProxyManagerReviver()
 {
@@ -69,25 +71,22 @@ int vtkSMServerProxyManagerReviver::ReviveRemoteServerManager(vtkIdType cid)
     vtkstd::string group = iter->GetGroup();
     vtkstd::string proxy_name = iter->GetKey();
     vtkSMProxy* proxy = iter->GetProxy();
-    if (proxy && 
-      strcmp(proxy->GetXMLGroup(), "representations") !=0 &&
-      strcmp(proxy->GetXMLGroup(), "views") !=0)
+    const char* xmlgroup = proxy? proxy->GetXMLGroup() : 0;
+    if (proxy && (xmlgroup==0 || 
+        (strcmp(xmlgroup, "representations") !=0 &&
+         strcmp(xmlgroup, "views") !=0)))
       {
       proxy->SetServers(proxy->GetServers() & vtkProcessModule::CLIENT);
-      vtkSMSourceProxy* src = vtkSMSourceProxy::SafeDownCast(proxy);
-      if (src)
-        {
-        for (unsigned int cc=0; cc <src->GetNumberOfParts(); ++cc)
-          {
-          vtkSMProxy* part = src->GetPart(cc);
-          part->SetServers(part->GetServers() & vtkProcessModule::CLIENT);
-          }
-        }
       }
     }
   iter->Delete();
 
   // 2) Cleanup client side proxy manager objects for the cid.
+  // No need to do SendStreamToClientOnlyOn() this anymore since
+  // CreateVTKObjects() is never called when
+  // reviving proxies. In fact, doing this can cause issues since we have now
+  // changed the StateLoader to call UpdateVTKObjects() as and when the proxies
+  // are created and their state loaded completely.
   // pm->SendStreamToClientOnlyOn();
   pxm->UnRegisterProxies(cid);  
   // pm->SendStreamToClientOnlyOff();
@@ -95,9 +94,9 @@ int vtkSMServerProxyManagerReviver::ReviveRemoteServerManager(vtkIdType cid)
   vtksys_ios::ostringstream xml_stream;
   root->PrintXML(xml_stream, vtkIndent());
 
-  // ofstream file("/tmp/revive.xml");
-  // root->PrintXML(file, vtkIndent());
-  // file.close();
+  //ofstream file("/tmp/revive.xml");
+  //root->PrintXML(file, vtkIndent());
+  //file.close();
 
   root->Delete();
 
@@ -129,6 +128,8 @@ int vtkSMServerProxyManagerReviver::ReviveServerServerManager(
   vtkClientServerID id; 
   id.ID = max_id;
 
+  vtkProcessModule::DebugLog(xml_state);
+
   vtkPVXMLParser* parser = vtkPVXMLParser::New();
   if (!parser->Parse(xml_state))
     {
@@ -138,30 +139,28 @@ int vtkSMServerProxyManagerReviver::ReviveServerServerManager(
 
   vtkSMPQStateLoader* loader = vtkSMPQStateLoader::New();
   // The state is loaded on the self connection.
-  loader->SetConnectionID(
+  loader->GetProxyLocator()->SetConnectionID(
     vtkProcessModuleConnectionManager::GetSelfConnectionID());
-  loader->SetReviveProxies(1);
-
-  loader->SetRenderViewXMLName("RenderView");
-
-#ifdef VTK_USE_MPI
-# ifdef PARAVIEW_USE_ICE_T
-  loader->SetRenderViewXMLName("IceTCompositeView");
-# endif
-#endif
+  loader->GetProxyLocator()->SetReviveProxies(1);
 
   // The process module on the client side keeps track of the unique IDs.
   // We need to synchornize the IDs on the client side, so that when new IDs
   // are assigned, the ones already used aren't reassigned.
   vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
   pm->ReserveID(id);
-  pm->SendStreamToClientOnlyOn();
+  //pm->SendStreamToClientOnlyOn();
+  vtkProcessModule::DebugLog("Pre--FilterStateXML");
   this->FilterStateXML(parser->GetRootElement());
+  vtkProcessModule::DebugLog("Post--FilterStateXML");
+  
   int ret = loader->LoadState(parser->GetRootElement());
-  pm->SendStreamToClientOnlyOff();
+  vtkProcessModule::DebugLog("Post--LoadState");
+  //pm->SendStreamToClientOnlyOff();
   
   vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
+  vtkProcessModule::DebugLog("Pre--UpdateRegisteredProxies");
   pxm->UpdateRegisteredProxies(0);
+  vtkProcessModule::DebugLog("Post--UpdateRegisteredProxies");
 
   loader->Delete();
   parser->Delete();
@@ -171,6 +170,7 @@ int vtkSMServerProxyManagerReviver::ReviveServerServerManager(
 //-----------------------------------------------------------------------------
 void vtkSMServerProxyManagerReviver::FilterStateXML(vtkPVXMLElement* root)
 {
+  
   unsigned int max = root->GetNumberOfNestedElements();
   for (unsigned int cc=0; cc < max; cc++)
     {
@@ -178,7 +178,8 @@ void vtkSMServerProxyManagerReviver::FilterStateXML(vtkPVXMLElement* root)
     if (element->GetName() && strcmp(element->GetName(), "Proxy")==0)
       {
       int remove_revival_state = 0;
-      vtkstd::string group = element->GetAttribute("group");
+      vtkstd::string group = element->GetAttribute("group")?
+        element->GetAttribute("group"): "";
       if (group == "views" || group == "representations" || group == "animation")
         {
         // We create views/representations all over again on the server.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageCheckerboard.cxx,v $
+  Module:    vtkImageCheckerboard.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkImageData.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkImageCheckerboard, "$Revision: 1.14 $");
 vtkStandardNewMacro(vtkImageCheckerboard);
 
 //----------------------------------------------------------------------------
@@ -74,7 +73,7 @@ void vtkImageCheckerboardExecute2(vtkImageCheckerboard *self,
   threadOffsetY = outExt[2] - wholeExt[2];
   threadOffsetZ = outExt[4] - wholeExt[4];
 
-  target = (unsigned long)((maxZ+1)*(maxY+1)/50.0);
+  target = static_cast<unsigned long>((maxZ+1)*(maxY+1)/50.0);
   target++;
   
   // Get increments to march through data 
@@ -209,10 +208,11 @@ void vtkImageCheckerboard::ThreadedRequestData(
     {
     vtkTemplateMacro(
       vtkImageCheckerboardExecute2(this, inData[0][0], 
-                                   (VTK_TT *)(in1Ptr), inData[1][0], 
-                                   (VTK_TT *)(in2Ptr), 
+                                   static_cast<VTK_TT *>(in1Ptr),
+                                   inData[1][0], 
+                                   static_cast<VTK_TT *>(in2Ptr), 
                                    outData[0], 
-                                   (VTK_TT *)(outPtr), 
+                                   static_cast<VTK_TT *>(outPtr), 
                                    outExt, id));
     default:
       vtkErrorMacro(<< "Execute: Unknown ScalarType");

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaQ
-   Module:    $RCSfile: pqLineWidget.h,v $
+   Module:    pqLineWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaQ is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaQ license version 1.1. 
+   under the terms of the ParaQ license version 1.2. 
 
-   See License_v1.1.txt for the full ParaQ license.
+   See License_v1.2.txt for the full ParaQ license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -35,6 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pq3DWidget.h"
 #include "pqComponentsExport.h"
+#include <QColor>
 
 class pqServer;
 
@@ -46,7 +47,8 @@ class PQCOMPONENTS_EXPORT pqLineWidget : public pq3DWidget
   Q_OBJECT
   
 public:
-  pqLineWidget(vtkSMProxy* o, vtkSMProxy* pxy, QWidget* p = 0);
+  pqLineWidget(vtkSMProxy* o, vtkSMProxy* pxy, QWidget* p = 0, 
+    const char* xmlname="LineWidgetRepresentation");
   ~pqLineWidget();
 
   /// Resets the bounds of the 3D widget to the reference proxy bounds.
@@ -55,9 +57,12 @@ public:
   /// This should be explicitly called after the panel is created
   /// and the widget is initialized i.e. the reference proxy, controlled proxy
   /// and hints have been set.
-  virtual void resetBounds();
+  virtual void resetBounds()
+    { this->Superclass::resetBounds(); }
+  virtual void resetBounds(double bounds[6]);
 
   void setControlledProperties(vtkSMProperty* point1, vtkSMProperty* point2);
+  void setLineColor(const QColor& color);
 
 public slots:
   void onXAxis();
@@ -68,11 +73,14 @@ protected:
   virtual void setControlledProperty(const char* function,
     vtkSMProperty * controlled_property);
 
+  /// Called on pick.
+  virtual void pick(double, double, double);
+
 private slots:
   void onWidgetVisibilityChanged(bool visible);
 
 private:
-  void createWidget(pqServer* server);
+  void createWidget(pqServer* server, const QString& xmlname);
   void getReferenceBoundingBox(double center[3], double size[3]);
 
   class pqImplementation;

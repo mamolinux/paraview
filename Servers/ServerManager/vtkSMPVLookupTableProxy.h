@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMPVLookupTableProxy.h,v $
+  Module:    vtkSMPVLookupTableProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -12,7 +12,8 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSMPVLookupTableProxy - proxy for vtkPVLookupTable.
+// .NAME vtkSMPVLookupTableProxy - proxy for 
+// vtkDiscretizableColorTransferFunction.
 // .SECTION Description
 // vtkSMPVLookupTableProxy ensure that Build() is called on every 
 // UpdateVTKObjects();
@@ -26,17 +27,19 @@ class VTK_EXPORT vtkSMPVLookupTableProxy : public vtkSMProxy
 {
 public:
   static vtkSMPVLookupTableProxy* New();
-  vtkTypeRevisionMacro(vtkSMPVLookupTableProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMPVLookupTableProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
-  // Overriden to call Build() on the vtkPVLookupTable.
-  virtual void UpdateVTKObjects();
+  // Overriden to call Build() on the vtkDiscretizableColorTransferFunction.
+  virtual void UpdateVTKObjects()
+    { this->Superclass::UpdateVTKObjects(); }
 
 protected:
   vtkSMPVLookupTableProxy();
   ~vtkSMPVLookupTableProxy();
 
+  virtual void UpdateVTKObjects(vtkClientServerStream& stream);
 private:
   vtkSMPVLookupTableProxy(const vtkSMPVLookupTableProxy&); // Not implemented.
   void operator=(const vtkSMPVLookupTableProxy&); // Not implemented.

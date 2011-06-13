@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMArraySelectionDomain.h,v $
+  Module:    vtkSMArraySelectionDomain.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -32,7 +32,7 @@ class VTK_EXPORT vtkSMArraySelectionDomain : public vtkSMStringListRangeDomain
 {
 public:
   static vtkSMArraySelectionDomain* New();
-  vtkTypeRevisionMacro(vtkSMArraySelectionDomain, vtkSMStringListRangeDomain);
+  vtkTypeMacro(vtkSMArraySelectionDomain, vtkSMStringListRangeDomain);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMProxyManager.cxx,v $
+  Module:    vtkSMProxyManager.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,20 +25,26 @@
 #include "vtkPVXMLParser.h"
 #include "vtkSmartPointer.h"
 #include "vtkSMCompoundProxyDefinitionLoader.h"
-#include "vtkSMCompoundProxy.h"
+#include "vtkSMCompoundSourceProxy.h"
 #include "vtkSMDocumentation.h"
 #include "vtkSMPropertyIterator.h"
+#include "vtkSMProxyDefinitionIterator.h"
 #include "vtkSMProxy.h"
 #include "vtkSMProxyIterator.h"
+#include "vtkSMProxyLocator.h"
 #include "vtkSMProxyProperty.h"
+#include "vtkSMReaderFactory.h"
 #include "vtkSMStateLoader.h"
 #include "vtkSMUndoStack.h"
+#include "vtkSMWriterFactory.h"
+#include "vtkSMXMLParser.h"
 #include "vtkStdString.h"
 #include "vtkStringList.h"
 
 #include <vtkstd/map>
 #include <vtkstd/set>
 #include <vtkstd/vector>
+#include <vtksys/DateStamp.h> // For date stamp
 #include <vtksys/ios/sstream>
 #include <vtksys/RegularExpression.hxx>
 
@@ -60,6 +66,9 @@ public:
     }
 };
 #endif
+
+
+#define PARAVIEW_SOURCE_VERSION "paraview version " PARAVIEW_VERSION_FULL ", Date: " vtksys_DATE_STAMP_STRING
 
 class vtkSMProxyManagerProxySet : public vtkstd::set<vtkSMProxy*> {};
 
@@ -93,7 +102,6 @@ protected:
 
 //*****************************************************************************
 vtkStandardNewMacro(vtkSMProxyManager);
-vtkCxxRevisionMacro(vtkSMProxyManager, "$Revision: 1.66 $");
 //---------------------------------------------------------------------------
 vtkSMProxyManager::vtkSMProxyManager()
 {
@@ -106,6 +114,9 @@ vtkSMProxyManager::vtkSMProxyManager()
   this->AddObserver(vtkCommand::RegisterEvent, obs);
   this->AddObserver(vtkCommand::UnRegisterEvent, obs);
 #endif
+
+  this->ReaderFactory = vtkSMReaderFactory::New();
+  this->WriterFactory = vtkSMWriterFactory::New();
 }
 
 //---------------------------------------------------------------------------
@@ -116,6 +127,18 @@ vtkSMProxyManager::~vtkSMProxyManager()
 
   this->Observer->SetTarget(0);
   this->Observer->Delete();
+
+  this->ReaderFactory->Delete();
+  this->ReaderFactory = 0;
+
+  this->WriterFactory->Delete();
+  this->WriterFactory = 0;
+}
+
+//----------------------------------------------------------------------------
+const char* vtkSMProxyManager::GetParaViewSourceVersion()
+{
+  return PARAVIEW_SOURCE_VERSION;
 }
 
 //----------------------------------------------------------------------------
@@ -160,7 +183,7 @@ void vtkSMProxyManager::InstantiateGroupPrototypes(const char* groupName)
       vtkPVXMLElement* element = it2->second.GetPointer();
       if (!this->GetProxy(newgroupname.str().c_str(), it2->first.c_str()))
         {
-        vtkSMProxy* proxy = this->NewProxy(element, groupName);
+        vtkSMProxy* proxy = this->NewProxy(element, groupName, it2->first.c_str());
         if (proxy)
           {
           proxy->SetConnectionID(
@@ -192,7 +215,26 @@ void vtkSMProxyManager::AddElement(const char* groupName,
 {
   vtkSMProxyManagerElementMapType& elementMap = 
     this->Internals->GroupMap[groupName];
-  elementMap[name] = element;
+
+  if (element->GetName() && strcmp(element->GetName(), "Extension") == 0)
+    {
+    // This is an extension for an existing definition.
+    vtkSMProxyManagerElementMapType::iterator iter = elementMap.find(name);
+    if (iter == elementMap.end())
+      {
+      vtkWarningMacro("Extension for (" << groupName << ", " << name 
+        << ") ignored since could not find core definition.");
+      return;
+      }
+    for (unsigned int cc=0; cc < element->GetNumberOfNestedElements(); cc++)
+      {
+      iter->second->AddNestedElement(element->GetNestedElement(cc));
+      }
+    }
+  else
+    {
+    elementMap[name] = element;
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -209,15 +251,30 @@ vtkSMProxy* vtkSMProxyManager::NewProxy(
     proxyName);
   if (element)
     {
-    return this->NewProxy(element, groupName);
+    return this->NewProxy(element, groupName, proxyName);
     }
   return 0;
 }
 
 //---------------------------------------------------------------------------
 vtkSMProxy* vtkSMProxyManager::NewProxy(vtkPVXMLElement* pelement,
-                                        const char* groupname)
+                                        const char* groupname,
+                                        const char* proxyname)
 {
+  if (strcmp(pelement->GetName(), "CompoundSourceProxy") == 0)
+    {
+    vtkSMCompoundProxyDefinitionLoader* loader = 
+      vtkSMCompoundProxyDefinitionLoader::New();
+    vtkSMCompoundSourceProxy* cproxy = loader->LoadDefinition(pelement);
+    loader->Delete();
+    if (cproxy)
+      {
+      cproxy->SetXMLName(proxyname);
+      cproxy->SetXMLGroup(groupname);
+      }
+    return cproxy;
+    }
+
   vtkObject* object = 0;
   vtksys_ios::ostringstream cname;
   cname << "vtkSM" << pelement->GetName() << ends;
@@ -227,6 +284,7 @@ vtkSMProxy* vtkSMProxyManager::NewProxy(vtkPVXMLElement* pelement,
   if (proxy)
     {
     proxy->ReadXMLAttributes(this, pelement);
+    proxy->SetXMLName(proxyname);
     proxy->SetXMLGroup(groupname);
     }
   return proxy;
@@ -300,25 +358,12 @@ int vtkSMProxyManager::ProxyElementExists(const char* groupName,
 vtkPVXMLElement* vtkSMProxyManager::GetProxyElement(const char* groupName, 
                                                     const char* proxyName)
 {
-  if (!groupName || !proxyName)
+  vtkPVXMLElement* element = this->Internals->GetProxyElement(groupName, proxyName);
+  if (element)
     {
-    return 0;
+    return element;
     }
-  // Find the XML element from the proxy.
-  // 
-  vtkSMProxyManagerInternals::GroupMapType::iterator it =
-    this->Internals->GroupMap.find(groupName);
-  if (it != this->Internals->GroupMap.end())
-    {
-    vtkSMProxyManagerElementMapType::iterator it2 =
-      it->second.find(proxyName);
 
-    if (it2 != it->second.end())
-      {
-      vtkPVXMLElement* element = it2->second.GetPointer();
-      return element;
-      }
-    }
   vtkErrorMacro( << "No proxy that matches: group=" << groupName 
                  << " and proxy=" << proxyName << " were found.");
   return 0;
@@ -408,6 +453,8 @@ unsigned int vtkSMProxyManager::GetNumberOfProxies(const char* group)
 }
 
 //---------------------------------------------------------------------------
+// No errors are raised if a proxy definition for the requested proxy is not
+// found.
 vtkSMProxy* vtkSMProxyManager::GetPrototypeProxy(const char* groupname, 
   const char* name)
 {
@@ -418,6 +465,14 @@ vtkSMProxy* vtkSMProxyManager::GetPrototypeProxy(const char* groupname,
     {
     return proxy;
     }
+
+  if (!this->Internals->GetProxyElement(groupname, name))
+    {
+    // No definition was located for the requested proxy.
+    // Cannot create the prototype.
+    return 0;
+    }
+
   proxy = this->NewProxy(groupname, name);
   if (!proxy)
     {
@@ -445,6 +500,36 @@ vtkSMProxy* vtkSMProxyManager::GetProxy(const char* group, const char* name)
       if (it2->second.begin() != it2->second.end())
         {
         return it2->second.front()->Proxy.GetPointer();
+        }
+      }
+    }
+  return 0;
+}
+
+//---------------------------------------------------------------------------
+vtkSMProxy* vtkSMProxyManager::GetProxy(const char* groupname, int id)
+{
+  vtkClientServerID cid(id);
+  return this->GetProxy(groupname, cid);
+}
+
+//---------------------------------------------------------------------------
+vtkSMProxy* vtkSMProxyManager::GetProxy(const char* groupname, vtkClientServerID id)
+{
+  vtkSMProxyManagerInternals::ProxyGroupType::iterator it =
+    this->Internals->RegisteredProxyMap.find(groupname);
+  if (it != this->Internals->RegisteredProxyMap.end())
+    {
+    vtkSMProxyManagerProxyMapType::iterator it2;
+    for (it2 = it->second.begin(); it2 != it->second.end(); it2++)
+      {
+      vtkSMProxyManagerProxyListType::iterator it3;
+      for (it3 = it2->second.begin();it3 != it2->second.end(); it3++)
+        {
+        if (it3->GetPointer()->Proxy->GetSelfID() == id)
+          {
+          return it3->GetPointer()->Proxy;
+          }
         }
       }
     }
@@ -649,8 +734,7 @@ void vtkSMProxyManager::UnRegisterProxy(const char* group, const char* name,
         info.Proxy = it3->GetPointer()->Proxy;
         info.GroupName = it->first.c_str();
         info.ProxyName = it2->first.c_str();
-        info.IsCompoundProxyDefinition = 0;
-        info.IsLink = 0;
+        info.Type = RegisteredProxyInformation::PROXY;
 
         this->InvokeEvent(vtkCommand::UnRegisterEvent, &info);
         this->UnMarkProxyAsModified(info.Proxy);
@@ -685,8 +769,7 @@ void vtkSMProxyManager::UnRegisterProxy(const char* group, const char* name)
         info.Proxy = it3->GetPointer()->Proxy;
         info.GroupName = it->first.c_str();
         info.ProxyName = it2->first.c_str();
-        info.IsCompoundProxyDefinition = 0;
-        info.IsLink = 0;
+        info.Type = RegisteredProxyInformation::PROXY;
       
         this->InvokeEvent(vtkCommand::UnRegisterEvent, &info);
         this->UnMarkProxyAsModified(info.Proxy);
@@ -734,7 +817,7 @@ void vtkSMProxyManager::UnRegisterProxy(vtkSMProxy* proxy)
   for (; it != this->Internals->RegisteredProxyMap.end(); it++)
     {
     vtkSMProxyManagerProxyMapType::iterator it2;
-    for (it->second.begin(); it2 != it->second.end(); ++it2)
+    for (it2 = it->second.begin(); it2 != it->second.end(); ++it2)
       {
       if (it2->second.Contains(proxy))
         {
@@ -787,6 +870,11 @@ void vtkSMProxyManager::RegisterProxy(const char* groupname,
                                       const char* name, 
                                       vtkSMProxy* proxy)
 {
+  if (!proxy)
+    {
+    return;
+    }
+
   vtkSMProxyManagerProxyListType &proxy_list =
     this->Internals->RegisteredProxyMap[groupname][name];
   if (proxy_list.Contains(proxy))
@@ -802,6 +890,8 @@ void vtkSMProxyManager::RegisterProxy(const char* groupname,
   // Add observers to note proxy modification.
   proxyInfo->ModifiedObserverTag = proxy->AddObserver(
     vtkCommand::PropertyModifiedEvent, this->Observer);
+  proxyInfo->StateChangedObserverTag = proxy->AddObserver(
+    vtkCommand::StateChangedEvent, this->Observer);
   proxyInfo->UpdateObserverTag = proxy->AddObserver(vtkCommand::UpdateEvent,
     this->Observer);
   proxyInfo->UpdateInformationObserverTag = proxy->AddObserver(
@@ -813,8 +903,7 @@ void vtkSMProxyManager::RegisterProxy(const char* groupname,
   info.Proxy = proxy;
   info.GroupName = groupname;
   info.ProxyName = name;
-  info.IsCompoundProxyDefinition = 0;
-  info.IsLink = 0;
+  info.Type = RegisteredProxyInformation::PROXY;
 
   this->InvokeEvent(vtkCommand::RegisterEvent, &info);
 }
@@ -872,6 +961,12 @@ void vtkSMProxyManager::UpdateRegisteredProxies(int modified_only /*=1*/)
           this->Internals->ModifiedProxies.find(it3->GetPointer()->Proxy.GetPointer())
           != this->Internals->ModifiedProxies.end())
           {
+          vtksys_ios::ostringstream log;
+          log << "Updating Proxy: " << it3->GetPointer()->Proxy.GetPointer() << "--("
+            << it3->GetPointer()->Proxy->GetXMLGroup()
+            << it3->GetPointer()->Proxy->GetXMLName()
+            << ")";
+          vtkProcessModule::DebugLog(log.str().c_str());
           it3->GetPointer()->Proxy.GetPointer()->UpdateVTKObjects();
           }
         }
@@ -933,8 +1028,7 @@ void vtkSMProxyManager::RegisterLink(const char* name, vtkSMLink* link)
   info.Proxy = 0;
   info.GroupName = 0;
   info.ProxyName = name;
-  info.IsCompoundProxyDefinition = 0;
-  info.IsLink = 1;
+  info.Type = RegisteredProxyInformation::LINK;
   this->InvokeEvent(vtkCommand::RegisterEvent, &info);
 }
 
@@ -961,8 +1055,7 @@ void vtkSMProxyManager::UnRegisterLink(const char* name)
     info.Proxy = 0;
     info.GroupName = 0;
     info.ProxyName = name;
-    info.IsCompoundProxyDefinition = 0;
-    info.IsLink = 1;
+    info.Type = RegisteredProxyInformation::LINK;
     this->Internals->RegisteredLinkMap.erase(it);
     this->InvokeEvent(vtkCommand::UnRegisterEvent, &info);
     }
@@ -999,6 +1092,23 @@ void vtkSMProxyManager::ExecuteEvent(vtkObject* obj, unsigned long event,
         {
         this->InvokeEvent(vtkCommand::PropertyModifiedEvent,
           &info);
+        }
+      }
+    break;
+
+  case vtkCommand::StateChangedEvent:
+      {
+      // I wonder if I need to mark the proxy modified. Cause when state
+      // changes, the properties are pushed as well so ideally we should call
+      // MarkProxyAsModified() and then UnMarkProxyAsModified() :).
+      // this->MarkProxyAsModified(proxy);
+
+      StateChangedInformation info;
+      info.Proxy = proxy;
+      info.StateChangeElement = reinterpret_cast<vtkPVXMLElement*>(data);
+      if (info.StateChangeElement)
+        {
+        this->InvokeEvent(vtkCommand::StateChangedEvent, &info);
         }
       }
     break;
@@ -1066,8 +1176,14 @@ void vtkSMProxyManager::LoadState(vtkPVXMLElement* rootElement, vtkIdType id,
     {
     spLoader = loader;
     }
-  spLoader->SetConnectionID(id);
-  spLoader->LoadState(rootElement);
+  spLoader->GetProxyLocator()->SetConnectionID(id);
+  if (spLoader->LoadState(rootElement))
+    {
+    LoadStateInformation info;
+    info.RootElement = rootElement;
+    info.ProxyLocator = spLoader->GetProxyLocator();
+    this->InvokeEvent(vtkCommand::LoadStateEvent, &info);
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -1097,18 +1213,39 @@ void vtkSMProxyManager::SaveState(const char* filename)
   rootElement->Delete();
 }
 
-
 //---------------------------------------------------------------------------
 vtkPVXMLElement* vtkSMProxyManager::SaveState()
 {
-  return this->SaveStateInternal(
+  vtkPVXMLElement* smstate = this->SaveStateInternal(
     vtkProcessModuleConnectionManager::GetNullConnectionID(), 0, 0);
+
+  vtkPVXMLElement* root = vtkPVXMLElement::New();
+  root->SetName("GenericParaViewApplication");
+  root->AddNestedElement(smstate);
+  smstate->FastDelete();
+
+  LoadStateInformation info;
+  info.RootElement = root;
+  info.ProxyLocator = NULL;
+  this->InvokeEvent(vtkCommand::SaveStateEvent, &info);
+  return root;
 }
 
 //---------------------------------------------------------------------------
 vtkPVXMLElement* vtkSMProxyManager::SaveState(vtkIdType connectionID)
 {
-  return this->SaveStateInternal(connectionID, 0, 0);
+  vtkPVXMLElement* smstate = this->SaveStateInternal(connectionID, 0, 0);
+
+  vtkPVXMLElement* root = vtkPVXMLElement::New();
+  root->SetName("GenericParaViewApplication");
+  root->AddNestedElement(smstate);
+  smstate->FastDelete();
+
+  LoadStateInformation info;
+  info.RootElement = root;
+  info.ProxyLocator = NULL;
+  this->InvokeEvent(vtkCommand::SaveStateEvent, &info);
+  return root;
 }
 
 //---------------------------------------------------------------------------
@@ -1300,8 +1437,8 @@ vtkPVXMLElement* vtkSMProxyManager::SaveStateInternal(vtkIdType connectionID,
   // TODO: Save definitions for only referred compound proxy definitions
   // when saving state for subset of proxies.
   vtkPVXMLElement* defs = vtkPVXMLElement::New();
-  defs->SetName("CompoundProxyDefinitions");
-  this->SaveCompoundProxyDefinitions(defs);
+  defs->SetName("CustomProxyDefinitions");
+  this->SaveCustomProxyDefinitions(defs);
   rootElement->AddNestedElement(defs);
   defs->Delete();
 
@@ -1317,173 +1454,209 @@ vtkPVXMLElement* vtkSMProxyManager::SaveStateInternal(vtkIdType connectionID,
     links->Delete();
     }
 
+  vtkPVXMLElement* globalProps = vtkPVXMLElement::New();
+  globalProps->SetName("GlobalPropertiesManagers");
+  this->SaveGlobalPropertiesManagers(globalProps);
+  rootElement->AddNestedElement(globalProps);
+  globalProps->Delete();
+
   return rootElement;
 }
 
 //---------------------------------------------------------------------------
-void vtkSMProxyManager::UnRegisterCompoundProxyDefinitions()
+void vtkSMProxyManager::UnRegisterCustomProxyDefinitions()
 {
-  this->Internals->CompoundProxyDefinitions.erase(
-    this->Internals->CompoundProxyDefinitions.begin(),
-    this->Internals->CompoundProxyDefinitions.end());
-}
-
-//---------------------------------------------------------------------------
-void vtkSMProxyManager::UnRegisterCompoundProxyDefinition(const char* name)
-{
-  vtkSMProxyManagerInternals::DefinitionType::iterator it =
-    this->Internals->CompoundProxyDefinitions.find(name);
-  if ( it != this->Internals->CompoundProxyDefinitions.end() )
+  vtkSMProxyManagerInternals::GroupMapType::iterator groupIter =
+    this->Internals->GroupMap.begin();
+  for ( ;groupIter != this->Internals->GroupMap.end(); ++groupIter)
     {
-    RegisteredProxyInformation info;
-    info.Proxy = 0;
-    info.GroupName = 0;
-    info.ProxyName = name;
-    info.IsCompoundProxyDefinition = 1;
-    info.IsLink = 0;
-    this->InvokeEvent(vtkCommand::UnRegisterEvent, &info);
+    vtkSMProxyManagerElementMapType::iterator elemIter=
+      groupIter->second.begin();
 
-    this->Internals->CompoundProxyDefinitions.erase(it);
-    }
-}
-
-//---------------------------------------------------------------------------
-void vtkSMProxyManager::RegisterCompoundProxyDefinition(
-  const char* name, vtkPVXMLElement* top)
-{
-  if (!top)
-    {
-    return;
-    }
-
-  this->Internals->CompoundProxyDefinitions[name] = top;
-  RegisteredProxyInformation info;
-  info.Proxy = 0;
-  info.GroupName = 0;
-  info.ProxyName = name;
-  info.IsCompoundProxyDefinition = 1;
-  info.IsLink = 0;
-  this->InvokeEvent(vtkCommand::RegisterEvent, &info);
-}
-
-//---------------------------------------------------------------------------
-vtkPVXMLElement* vtkSMProxyManager::GetCompoundProxyDefinition(
-  const char* name)
-{
-  if (!name)
-    {
-    return 0;
-    }
-
-  vtkSMProxyManagerInternals::DefinitionType::iterator iter =
-    this->Internals->CompoundProxyDefinitions.find(name);
-  if (iter != this->Internals->CompoundProxyDefinitions.end())
-    {
-    return iter->second.GetPointer();
-    }
-  return 0;
-}
-
-//---------------------------------------------------------------------------
-void vtkSMProxyManager::LoadCompoundProxyDefinitions(vtkPVXMLElement* root)
-{
-  if (!root)
-    {
-    return;
-    }
-  
-  unsigned int numElems = root->GetNumberOfNestedElements();
-  for (unsigned int i=0; i<numElems; i++)
-    {
-    vtkPVXMLElement* currentElement = root->GetNestedElement(i);
-    if (currentElement->GetName() &&
-        strcmp(currentElement->GetName(), "CompoundProxyDefinition") == 0)
+    for(; elemIter != groupIter->second.end(); )
       {
-      const char* name = currentElement->GetAttribute("name");
-      if (name)
+      if (elemIter->second.Custom)
         {
-        if (currentElement->GetNumberOfNestedElements() == 1)
-          {
-          vtkPVXMLElement* defElement = currentElement->GetNestedElement(0);
-          if (strcmp(defElement->GetName(), "CompoundProxy") == 0)
-            {
-            this->RegisterCompoundProxyDefinition(name, defElement);
-            }
-          }
+        vtkSMProxyManagerElementMapType::iterator prev = elemIter;
+        elemIter++;
+        groupIter->second.erase(prev);
+        }
+      else
+        {
+        elemIter++;
         }
       }
     }
 }
 
 //---------------------------------------------------------------------------
-void vtkSMProxyManager::LoadCompoundProxyDefinitions(const char* filename)
+void vtkSMProxyManager::UnRegisterCustomProxyDefinition(
+  const char* group, const char* name)
 {
-  vtkPVXMLParser* parser = vtkPVXMLParser::New();
-  parser->SetFileName(filename);
-  parser->Parse();
-
-  this->LoadCompoundProxyDefinitions(parser->GetRootElement());
-  parser->Delete();
+  vtkSMProxyManagerElementMapType& elementMap = 
+    this->Internals->GroupMap[group];
+  vtkSMProxyManagerElementMapType::iterator iter = elementMap.find(name) ;
+  if (iter != elementMap.end() && iter->second.Custom)
+    {
+    RegisteredProxyInformation info;
+    info.Proxy = 0;
+    info.GroupName = group;
+    info.ProxyName = name;
+    info.Type = RegisteredProxyInformation::COMPOUND_PROXY_DEFINITION;
+    this->InvokeEvent(vtkCommand::UnRegisterEvent, &info);
+    elementMap.erase(iter);
+    return;
+    }
+  else
+    {
+    vtkErrorMacro("No custom proxy definition found with group \"" 
+      << group << "\" and name \"" << name << "\".");
+    }
 }
 
 //---------------------------------------------------------------------------
-void vtkSMProxyManager::SaveCompoundProxyDefinitions(
-  vtkPVXMLElement* rootElement)
+void vtkSMProxyManager::RegisterCustomProxyDefinition(
+  const char* group, const char* name, vtkPVXMLElement* top)
 {
-  if (!rootElement)
+  if (!top)
     {
     return;
     }
-  vtkSMProxyManagerInternals::DefinitionType::iterator iter =
-    this->Internals->CompoundProxyDefinitions.begin();
-  for(; iter != this->Internals->CompoundProxyDefinitions.end(); iter++)
+
+
+  vtkSMProxyManagerElementMapType& elementMap = 
+    this->Internals->GroupMap[group];
+  vtkSMProxyManagerElementMapType::iterator iter = elementMap.find(name);
+  if (iter != elementMap.end())
     {
-    vtkPVXMLElement* elem = iter->second;
-    if (elem)
+    // There's a possibility that the custom proxy definition is the
+    // state has already been loaded (or another proxy definition with
+    // the same name exists). If that existing definition matches what
+    // the state is requesting, we don't need to raise any errors,
+    // simply skip it.
+
+    if (!iter->second.DefinitionsMatch(top))
       {
-      vtkPVXMLElement* defElement = vtkPVXMLElement::New();
-      defElement->SetName("CompoundProxyDefinition");
-      defElement->AddAttribute("name", iter->first.c_str());
-      defElement->AddNestedElement(elem, 0);
-      rootElement->AddNestedElement(defElement);
-      defElement->Delete();
+      vtkErrorMacro("Proxy definition has already been registered with name \""
+        << name << "\" under group \"" << group <<"\".");
+      }
+    return;
+    }
+
+  elementMap[name] = vtkSMProxyManagerElement(top, true);
+  
+  RegisteredProxyInformation info;
+  info.Proxy = 0;
+  info.GroupName = group;
+  info.ProxyName = name;
+  info.Type = RegisteredProxyInformation::COMPOUND_PROXY_DEFINITION;
+  this->InvokeEvent(vtkCommand::RegisterEvent, &info);
+}
+
+//---------------------------------------------------------------------------
+// Does not raise an error if definition is not found.
+vtkPVXMLElement* vtkSMProxyManager::GetProxyDefinition(
+  const char* group, const char* name)
+{
+  if (!name || !group)
+    {
+    return 0;
+    }
+
+  return this->Internals->GetProxyElement(group, name);
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxyManager::LoadCustomProxyDefinitions(vtkPVXMLElement* root)
+{
+  if (!root)
+    {
+    return;
+    }
+ 
+  vtksys::RegularExpression proxyDefRe(".*Proxy$");
+  unsigned int numElems = root->GetNumberOfNestedElements();
+  for (unsigned int i=0; i<numElems; i++)
+    {
+    vtkPVXMLElement* currentElement = root->GetNestedElement(i);
+    if (currentElement->GetName() &&
+        strcmp(currentElement->GetName(), "CustomProxyDefinition") == 0)
+      {
+      const char* group = currentElement->GetAttribute("group");
+      const char* name = currentElement->GetAttribute("name");
+      if (name && group)
+        {
+        if (currentElement->GetNumberOfNestedElements() == 1)
+          {
+          vtkPVXMLElement* defElement = currentElement->GetNestedElement(0);
+          const char* tagName = defElement->GetName();
+          if (tagName && proxyDefRe.find(tagName))
+            {
+            // Register custom proxy definitions for all elements ending with
+            // "Proxy".
+            this->RegisterCustomProxyDefinition(group, name, defElement);
+            }
+          }
+        }
+      else
+        {
+        vtkErrorMacro("Missing name or group");
+        }
       }
     }
 }
 
 //---------------------------------------------------------------------------
-void vtkSMProxyManager::SaveCompoundProxyDefinitions(const char* filename)
+void vtkSMProxyManager::LoadCustomProxyDefinitions(const char* filename)
+{
+  vtkPVXMLParser* parser = vtkPVXMLParser::New();
+  parser->SetFileName(filename);
+  parser->Parse();
+
+  this->LoadCustomProxyDefinitions(parser->GetRootElement());
+  parser->Delete();
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxyManager::SaveCustomProxyDefinitions(
+  vtkPVXMLElement* rootElement)
+{
+  if (!rootElement)
+    {
+    vtkErrorMacro("root element must be specified.");
+    return;
+    }
+
+  vtkSMProxyDefinitionIterator* iter = vtkSMProxyDefinitionIterator::New();
+  iter->SetModeToCustomOnly();
+
+  for(iter->Begin(); !iter->IsAtEnd(); iter->Next())
+    {
+    vtkPVXMLElement* elem = iter->GetDefinition();
+    if (elem)
+      {
+      vtkPVXMLElement* defElement = vtkPVXMLElement::New();
+      defElement->SetName("CustomProxyDefinition");
+      defElement->AddAttribute("name", iter->GetKey());
+      defElement->AddAttribute("group", iter->GetGroup());
+      defElement->AddNestedElement(elem, 0);
+      rootElement->AddNestedElement(defElement);
+      defElement->Delete();
+      }
+    }
+  iter->Delete();
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxyManager::SaveCustomProxyDefinitions(const char* filename)
 {
   vtkPVXMLElement* root = vtkPVXMLElement::New();
-  root->SetName("CompoundProxyDefinitions");
-  this->SaveCompoundProxyDefinitions(root);
+  root->SetName("CustomProxyDefinitions");
+  this->SaveCustomProxyDefinitions(root);
 
   ofstream os(filename, ios::out);
   root->PrintXML(os, vtkIndent());
   root->Delete();
-}
-
-//---------------------------------------------------------------------------
-vtkSMCompoundProxy* vtkSMProxyManager::NewCompoundProxy(const char* name)
-{
-  vtkPVXMLElement* definition = this->GetCompoundProxyDefinition(name);
-  if (!definition)
-    {
-    return 0;
-    }
-  // TODO: ConnectionID....it needs to be set as constituent proxies are created.
-  vtkSMCompoundProxyDefinitionLoader* loader = 
-    vtkSMCompoundProxyDefinitionLoader::New();
-  vtkSMCompoundProxy* cproxy = loader->LoadDefinition(definition);
-  loader->Delete();
-  if (cproxy)
-    {
-    // Since this Compound proxy was created using a definition, we set
-    // the XMLName on the CP to denote the name of the definition from
-    // which it was created.
-    cproxy->SetXMLName(name);
-    }
-  return cproxy;
 }
 
 //---------------------------------------------------------------------------
@@ -1494,6 +1667,21 @@ void vtkSMProxyManager::SaveRegisteredLinks(vtkPVXMLElement* rootElement)
   for (; it != this->Internals->RegisteredLinkMap.end(); ++it)
     {
     it->second.GetPointer()->SaveState(it->first.c_str(), rootElement);
+    }
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxyManager::SaveGlobalPropertiesManagers(vtkPVXMLElement* root)
+{
+  vtkSMProxyManagerInternals::GlobalPropertiesManagersType::iterator iter;
+  for (iter = this->Internals->GlobalPropertiesManagers.begin();
+    iter != this->Internals->GlobalPropertiesManagers.end(); ++iter)
+    {
+    vtkPVXMLElement* elem = iter->second->SaveLinkState(root);
+    if (elem)
+      {
+      elem->AddAttribute("name", iter->first.c_str());
+      }
     }
 }
 
@@ -1529,6 +1717,152 @@ vtkPVXMLElement* vtkSMProxyManager::GetPropertyHints(
       }
     }
   return 0;
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxyManager::RegisterSelectionModel(
+  const char* name, vtkSMProxySelectionModel* model)
+{
+  if (!model)
+    {
+    vtkErrorMacro("Cannot register a null model.");
+    return;
+    }
+  if (!name)
+    {
+    vtkErrorMacro("Cannot register model with no name.");
+    return;
+    }
+
+  vtkSMProxySelectionModel* curmodel = this->GetSelectionModel(name);
+  if (curmodel && curmodel == model)
+    {
+    // already registered.
+    return;
+    }
+
+  if (curmodel)
+    {
+    vtkWarningMacro("Replacing existing selection model: " << name);
+    }
+  this->Internals->SelectionModels[name] = model;
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxyManager::UnRegisterSelectionModel( const char* name)
+{
+  this->Internals->SelectionModels.erase(name);
+}
+
+//---------------------------------------------------------------------------
+vtkSMProxySelectionModel* vtkSMProxyManager::GetSelectionModel(
+  const char* name)
+{
+  vtkSMProxyManagerInternals::SelectionModelsType::iterator iter =
+    this->Internals->SelectionModels.find(name);
+  if (iter == this->Internals->SelectionModels.end())
+    {
+    return 0;
+    }
+
+  return iter->second;
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxyManager::SetGlobalPropertiesManager(const char* name,
+    vtkSMGlobalPropertiesManager* mgr)
+{
+  vtkSMGlobalPropertiesManager* old_mgr = this->GetGlobalPropertiesManager(name);
+  if (old_mgr == mgr)
+    {
+    return;
+    }
+  this->RemoveGlobalPropertiesManager(name);
+  this->Internals->GlobalPropertiesManagers[name] = mgr;
+
+  RegisteredProxyInformation info;
+  info.Proxy = mgr;
+  info.GroupName = NULL;
+  info.ProxyName = name;
+  info.Type = RegisteredProxyInformation::GLOBAL_PROPERTIES_MANAGER;
+  this->InvokeEvent(vtkCommand::RegisterEvent, &info);
+}
+
+//---------------------------------------------------------------------------
+const char* vtkSMProxyManager::GetGlobalPropertiesManagerName(
+  vtkSMGlobalPropertiesManager* mgr)
+{
+  vtkSMProxyManagerInternals::GlobalPropertiesManagersType::iterator iter;
+  for (iter = this->Internals->GlobalPropertiesManagers.begin();
+    iter != this->Internals->GlobalPropertiesManagers.end(); ++iter)
+    {
+    if (iter->second == mgr)
+      {
+      return iter->first.c_str();
+      }
+    }
+  return 0;
+}
+
+//---------------------------------------------------------------------------
+vtkSMGlobalPropertiesManager* vtkSMProxyManager::GetGlobalPropertiesManager(
+  const char* name)
+{
+  return this->Internals->GlobalPropertiesManagers[name].GetPointer();
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxyManager::RemoveGlobalPropertiesManager(const char* name)
+{
+  vtkSMGlobalPropertiesManager* gm = this->GetGlobalPropertiesManager(name);
+  if (gm)
+    {
+    RegisteredProxyInformation info;
+    info.Proxy = gm;
+    info.GroupName = NULL;
+    info.ProxyName = name;
+    info.Type = RegisteredProxyInformation::GLOBAL_PROPERTIES_MANAGER;
+    this->InvokeEvent(vtkCommand::UnRegisterEvent, &info);
+    }
+  this->Internals->GlobalPropertiesManagers.erase(name);
+}
+
+//---------------------------------------------------------------------------
+unsigned int vtkSMProxyManager::GetNumberOfGlobalPropertiesManagers()
+{
+  return static_cast<unsigned int>(
+    this->Internals->GlobalPropertiesManagers.size());
+}
+
+//---------------------------------------------------------------------------
+vtkSMGlobalPropertiesManager* vtkSMProxyManager::GetGlobalPropertiesManager(
+  unsigned int index)
+{
+  unsigned int cur =0;
+  vtkSMProxyManagerInternals::GlobalPropertiesManagersType::iterator iter;
+  for (iter = this->Internals->GlobalPropertiesManagers.begin();
+    iter != this->Internals->GlobalPropertiesManagers.end(); ++iter, ++cur)
+    {
+    if (cur == index)
+      {
+      return iter->second;
+      }
+    }
+
+  return NULL;
+}
+
+//---------------------------------------------------------------------------
+bool vtkSMProxyManager::LoadConfigurationXML(const char* xml)
+{
+  vtkSmartPointer<vtkSMXMLParser> parser =
+    vtkSmartPointer<vtkSMXMLParser>::New();
+  if (xml && parser->Parse(xml))
+    {
+    parser->ProcessConfiguration(this);
+    return true;
+    }
+  return false;
 }
 
 //---------------------------------------------------------------------------

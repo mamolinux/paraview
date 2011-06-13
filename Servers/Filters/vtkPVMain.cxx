@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkPVMain.cxx,v $
+  Module:    vtkPVMain.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -23,6 +23,7 @@
 #include "vtkPVAdaptor.h"
 #endif
 
+#include "vtkFloatingPointExceptions.h"
 
 #include "vtkPVMain.h"
 
@@ -48,10 +49,9 @@
 #endif
 
 vtkStandardNewMacro(vtkPVMain);
-vtkCxxRevisionMacro(vtkPVMain, "$Revision: 1.20 $");
 
-int vtkPVMain::InitializeMPI = 1;
-
+int vtkPVMain::UseMPI = 1;
+int vtkPVMain::FinalizeMPI = 0;
 
 //----------------------------------------------------------------------------
 vtkPVMain::vtkPVMain()
@@ -60,15 +60,15 @@ vtkPVMain::vtkPVMain()
 }
 
 //----------------------------------------------------------------------------
-void vtkPVMain::SetInitializeMPI(int s)
+void vtkPVMain::SetUseMPI(int s)
 {
-  vtkPVMain::InitializeMPI = s;
+  vtkPVMain::UseMPI = s;
 }
 
 //----------------------------------------------------------------------------
-int vtkPVMain::GetInitializeMPI()
+int vtkPVMain::GetUseMPI()
 {
-  return vtkPVMain::InitializeMPI;
+  return vtkPVMain::UseMPI;
 }
 
 //----------------------------------------------------------------------------
@@ -88,26 +88,28 @@ vtkPVMain::~vtkPVMain()
 void vtkPVMain::Initialize(int* argc, char** argv[])
 {
 #ifdef VTK_USE_MPI
-  if (vtkPVMain::InitializeMPI)
+  if(vtkPVMain::UseMPI)
     {
-    // MPICH changes the current working directory after MPI_Init. We fix that
-    // by changing the CWD back to the original one after MPI_Init.
-    vtkstd::string cwd = vtksys::SystemTools::GetCurrentWorkingDirectory(true);
+    int flag = 0;
+    MPI_Initialized(&flag);
+    if(flag == 0)
+      {
+      // MPICH changes the current working directory after MPI_Init. We fix that
+      // by changing the CWD back to the original one after MPI_Init.
+      vtkstd::string cwd = vtksys::SystemTools::GetCurrentWorkingDirectory(true);
+      
+      // This is here to avoid false leak messages from vtkDebugLeaks when
+      // using mpich. It appears that the root process which spawns all the
+      // main processes waits in MPI_Init() and calls exit() when
+      // the others are done, causing apparent memory leaks for any objects
+      // created before MPI_Init().
+      MPI_Init(argc, argv);
+      
+      // restore CWD to what it was before the MPI intialization.
+      vtksys::SystemTools::ChangeDirectory(cwd.c_str());
 
-    // This is here to avoid false leak messages from vtkDebugLeaks when
-    // using mpich. It appears that the root process which spawns all the
-    // main processes waits in MPI_Init() and calls exit() when
-    // the others are done, causing apparent memory leaks for any objects
-    // created before MPI_Init().
-    int myId = 0;
-    MPI_Init(argc, argv);
-    // Might as well get our process ID here.  I use it to determine
-    // Whether to initialize tk.  Once again, splitting Tk and Tcl 
-    // initialization would clean things up.
-    MPI_Comm_rank(MPI_COMM_WORLD,&myId);
-
-    // restore CWD to what it was before the MPI intialization.
-    vtksys::SystemTools::ChangeDirectory(cwd.c_str());
+      vtkPVMain::FinalizeMPI = 1;
+      }
     }
 #else
   (void)argc;
@@ -116,6 +118,31 @@ void vtkPVMain::Initialize(int* argc, char** argv[])
 #ifdef PARAVIEW_BUILD_WITH_ADAPTOR
   vtkPVAdaptorInitialize();
 #endif
+
+#ifdef VTK_USE_X
+  // Hack to support -display parameter.  vtkPVOptions requires parameters to be
+  // specified as -option=value, but it is generally expected that X window
+  // programs allow you to set the display as -display host:port (i.e. without
+  // the = between the option and value).  Unless someone wants to change
+  // vtkPVOptions to work with or without the = (which may or may not be a good
+  // idea), then this is the easiest way around the problem.
+  for (int i = 1; i < *argc-1; i++)
+    {
+    if (strcmp((*argv)[i], "-display") == 0)
+      {
+      char *displayenv = (char *)malloc(strlen((*argv)[i+1]) + 10);
+      sprintf(displayenv, "DISPLAY=%s", (*argv)[i+1]);
+      putenv(displayenv);
+      *argc -= 2;
+      for (int j = i; j < *argc; j++)
+        {
+        (*argv)[j] = (*argv)[j+2];
+        }
+      (*argv)[*argc] = NULL;
+      break;
+      }
+    }
+#endif
   
   //sleep(15);
 }
@@ -123,8 +150,9 @@ void vtkPVMain::Initialize(int* argc, char** argv[])
 void vtkPVMain::Finalize()
 {
 #ifdef VTK_USE_MPI
-  if (vtkPVMain::InitializeMPI)
+  if (vtkPVMain::FinalizeMPI)
     {
+    MPI_Barrier(MPI_COMM_WORLD);
     MPI_Finalize();
     }
 #endif
@@ -132,26 +160,6 @@ void vtkPVMain::Finalize()
   vtkPVAdaptorDispose();
 #endif
 }
-
-
-#ifdef PARAVIEW_ENABLE_FPE
-void u_fpu_setup()
-{
-#ifdef _MSC_VER
-  // enable floating point exceptions on MSVC
-  short m = 0x372;
-  __asm
-    {
-    fldcw m;
-    }
-#endif  //_MSC_VER
-#ifdef __linux__
-  // This only works on linux x86
-  unsigned int fpucw= 0x1372;
-  __asm__ ("fldcw %0" : : "m" (fpucw));
-#endif  //__linux__
-}
-#endif //PARAVIEW_ENABLE_FPE
 
 //----------------------------------------------------------------------------
 int vtkPVMain::Initialize(vtkPVOptions* options,
@@ -174,17 +182,26 @@ int vtkPVMain::Initialize(vtkPVOptions* options,
     }  
 #endif
 #ifdef PARAVIEW_ENABLE_FPE
-  u_fpu_setup();
+  vtkFloatingPointExceptions::Enable();
 #endif //PARAVIEW_ENABLE_FPE
 
   // Don't prompt the user with startup errors on unix.
 #if defined(_WIN32) && !defined(__CYGWIN__)
-  vtkOutputWindow::GetInstance()->PromptUserOn();
+  if(getenv("DASHBOARD_TEST_FROM_CTEST") ||
+    getenv("DART_TEST_FROM_DART"))
+    {
+    vtkOutputWindow::GetInstance()->PromptUserOff();
+    }
+  else
+    {
+    vtkOutputWindow::GetInstance()->PromptUserOn();
+    }
 #else
   vtkOutputWindow::GetInstance()->PromptUserOff();
 #endif
 
   int display_help = 0;
+  bool ret_failure = false;
   vtksys_ios::ostringstream sscerr;
   if (argv && !options->Parse(argc, argv) )
     {
@@ -202,8 +219,9 @@ int vtkPVMain::Initialize(vtkPVOptions* options,
     {
     sscerr << options->GetHelp() << endl;
     vtkOutputWindow::GetInstance()->DisplayText( sscerr.str().c_str() );
-    return 1;
+    ret_failure = true;
     }
+
   if (options->GetTellVersion() ) 
     {
     int MajorVersion = PARAVIEW_VERSION_MAJOR;
@@ -211,7 +229,7 @@ int vtkPVMain::Initialize(vtkPVOptions* options,
     char name[128];
     sprintf(name, "ParaView%d.%d\n", MajorVersion, MinorVersion);
     vtkOutputWindow::GetInstance()->DisplayText(name);
-    return 1;
+    ret_failure = true;
     }
 
   // Create the process module for initializing the processes.
@@ -221,7 +239,7 @@ int vtkPVMain::Initialize(vtkPVOptions* options,
   this->ProcessModule->SetOptions(options);
   vtkProcessModule::SetProcessModule(this->ProcessModule);
   // PM can use MPI only if MPI was initialized.
-  this->ProcessModule->SetUseMPI(vtkPVMain::InitializeMPI);
+  this->ProcessModule->SetUseMPI(vtkPVMain::UseMPI);
   if(helper)
     {
     helper->SetProcessModule(this->ProcessModule);
@@ -232,7 +250,7 @@ int vtkPVMain::Initialize(vtkPVOptions* options,
 
   (*initInterp)(this->ProcessModule);
 
-  return 0;
+  return ret_failure? 1 : 0;
 }
 
 //-----------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTransform.cxx,v $
+  Module:    vtkTransform.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,6 @@
 
 #include <stdlib.h>
 
-vtkCxxRevisionMacro(vtkTransform, "$Revision: 1.107 $");
 vtkStandardNewMacro(vtkTransform);
 
 //----------------------------------------------------------------------------
@@ -282,7 +281,7 @@ void vtkTransform::SetInput(vtkLinearTransform *input)
 int vtkTransform::CircuitCheck(vtkAbstractTransform *transform)
 {
   if (this->vtkLinearTransform::CircuitCheck(transform) ||
-      this->Input && this->Input->CircuitCheck(transform))
+      (this->Input && this->Input->CircuitCheck(transform)))
     {
     return 1;
     }
@@ -343,6 +342,7 @@ void vtkTransform::GetOrientation(double orientation[3],
                                   vtkMatrix4x4 *amatrix)
 {
 #define VTK_AXIS_EPSILON 0.001
+#define VTK_ORTHO_EPSILON 4e-16
   int i;
 
   // convenient access to matrix
@@ -362,7 +362,16 @@ void vtkTransform::GetOrientation(double orientation[3],
     ortho[2][2] = -ortho[2][2];
     }
 
-  vtkMath::Orthogonalize3x3(ortho, ortho);
+  // Check whether matrix is orthogonal
+  double r1 = vtkMath::Dot(ortho[0],ortho[1]);
+  double r2 = vtkMath::Dot(ortho[0],ortho[2]);
+  double r3 = vtkMath::Dot(ortho[1],ortho[2]);
+
+  // Orthogonalize the matrix if it isn't already orthogonal
+  if ((r1*r1) + (r2*r2) + (r3*r3) > (VTK_ORTHO_EPSILON*VTK_ORTHO_EPSILON))
+    {
+    vtkMath::Orthogonalize3x3(ortho, ortho);
+    }
 
   // first rotate about y axis
   double x2 = ortho[2][0];
@@ -388,7 +397,7 @@ void vtkTransform::GetOrientation(double orientation[3],
     }
 
   double theta = atan2(sinTheta, cosTheta);
-  orientation[1] = -theta/vtkMath::DoubleDegreesToRadians();
+  orientation[1] = - vtkMath::DegreesFromRadians( theta );
 
   // now rotate about x axis
   double d = sqrt(x2*x2 + y2*y2 + z2*z2);
@@ -411,7 +420,7 @@ void vtkTransform::GetOrientation(double orientation[3],
     }
 
   double phi = atan2(sinPhi, cosPhi);
-  orientation[0] = phi/vtkMath::DoubleDegreesToRadians();
+  orientation[0] = vtkMath::DegreesFromRadians( phi );
 
   // finally, rotate about z
   double x3p = x3*cosTheta - z3*sinTheta;
@@ -431,7 +440,7 @@ void vtkTransform::GetOrientation(double orientation[3],
     }
 
   double alpha = atan2(sinAlpha, cosAlpha);
-  orientation[2] = alpha/vtkMath::DoubleDegreesToRadians();
+  orientation[2] = vtkMath::DegreesFromRadians( alpha );
 }
 
 //----------------------------------------------------------------------------
@@ -462,19 +471,19 @@ void vtkTransform::GetOrientationWXYZ(double wxyz[4])
     }
   if (vtkMath::Determinant3x3(ortho) < 0)
     {
-    ortho[0][i] = -ortho[0][i];
-    ortho[1][i] = -ortho[1][i];
-    ortho[2][i] = -ortho[2][i];
+    ortho[0][2] = -ortho[0][2];
+    ortho[1][2] = -ortho[1][2];
+    ortho[2][2] = -ortho[2][2];
     }
 
   vtkMath::Matrix3x3ToQuaternion(ortho, wxyz);
 
   // calc the return value wxyz
- double mag = sqrt(wxyz[1]*wxyz[1] + wxyz[2]*wxyz[2] + wxyz[3]*wxyz[3]);
+ double mag = sqrt( wxyz[1] * wxyz[1] + wxyz[2] * wxyz[2] + wxyz[3] * wxyz[3] );
 
-  if (mag)
+  if ( mag )
     {
-    wxyz[0] = 2.0*acos(wxyz[0])/vtkMath::DoubleDegreesToRadians();
+    wxyz[0] = 2. * vtkMath::DegreesFromRadians( acos( wxyz[0] ) );
     wxyz[1] /= mag;
     wxyz[2] /= mag;
     wxyz[3] /= mag;

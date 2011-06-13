@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqFlatTreeView.cxx,v $
+   Module:    pqFlatTreeView.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -629,6 +629,31 @@ bool pqFlatTreeView::isIndexHidden(const QModelIndex &index) const
 
   // None of the view item ancestors are closed, so it is not hidden.
   return false;
+}
+
+void pqFlatTreeView::getVisibleRect(const QModelIndex &index, QRect &area) const
+{
+  if(!this->HeaderView)
+    {
+    return;
+    }
+
+  pqFlatTreeViewItem *item = this->getItem(index);
+  if(item)
+    {
+    int xPosition = this->HeaderView->sectionPosition(index.column());
+    if(xPosition == -1)
+      {
+      return;
+      }
+
+    area.setRect(xPosition, item->ContentsY,
+        this->getWidthSum(item, index.column()), item->Height);
+    area.setTop(area.top() + pqFlatTreeView::PipeLength);
+
+    // Translate the area back to widget coordinates.
+    area.translate(-this->horizontalOffset(), -this->verticalOffset());
+    }
 }
 
 QModelIndex pqFlatTreeView::getIndexVisibleAt(const QPoint &point) const
@@ -1559,7 +1584,13 @@ void pqFlatTreeView::updateData(const QModelIndex &topLeft,
         }
       else
         {
-        QRect area(0, startPoint, this->ContentsWidth, point - startPoint);
+        int updateWidth = this->viewport()->width();
+        if(this->ContentsWidth > updateWidth)
+          {
+          updateWidth = this->ContentsWidth;
+          }
+
+        QRect area(0, startPoint, updateWidth, point - startPoint);
         area.translate(-this->horizontalOffset(), -this->verticalOffset());
         this->viewport()->update(area);
         }

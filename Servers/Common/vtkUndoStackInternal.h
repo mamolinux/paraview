@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkUndoStackInternal.h,v $
+  Module:    vtkUndoStackInternal.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

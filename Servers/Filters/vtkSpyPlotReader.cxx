@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   Visualization Toolkit
-Module:    $RCSfile: vtkSpyPlotReader.cxx,v $
+Module:    vtkSpyPlotReader.cxx
 
 Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
 All rights reserved.
@@ -14,27 +14,29 @@ PURPOSE.  See the above copyright notice for more information.
 =========================================================================*/
 #include "vtkSpyPlotReader.h"
 
+#include "vtkAMRBox.h"
 #include "vtkBoundingBox.h"
 #include "vtkByteSwap.h"
 #include "vtkCallbackCommand.h"
 #include "vtkCellData.h"
+#include "vtkCompositeDataIterator.h"
 #include "vtkCompositeDataPipeline.h"
-#include "vtkDataArraySelection.h"
 #include "vtkDataArraySelection.h"
 #include "vtkDoubleArray.h"
 #include "vtkExtractCTHPart.h" // for the BOUNDS key
 #include "vtkFloatArray.h"
-#include "vtkHierarchicalDataSet.h"
+#include "vtkHierarchicalBoxDataSet.h"
 #include "vtkImageData.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkIntArray.h"
-#include "vtkMultiGroupDataInformation.h"
+#include "vtkMultiBlockDataSet.h"
 #include "vtkMultiProcessController.h"
+#include "vtkProcessGroup.h"
 #include "vtkObjectFactory.h"
 #include "vtkRectilinearGrid.h"
+#include "vtkSmartPointer.h"
 #include "vtkUniformGrid.h"
-#include "vtkUnsignedCharArray.h"
 #include "vtkUnsignedCharArray.h"
 
 #include "vtkSpyPlotReaderMap.h"
@@ -52,7 +54,6 @@ PURPOSE.  See the above copyright notice for more information.
 #include <assert.h>
 #include <cctype>
 
-
 #define vtkMIN(x, y) \
   (\
    ((x)<(y))?(x):(y)\
@@ -61,15 +62,10 @@ PURPOSE.  See the above copyright notice for more information.
 #define coutVector6(x) (x)[0] << " " << (x)[1] << " " << (x)[2] << " " << (x)[3] << " " << (x)[4] << " " << (x)[5]
 #define coutVector3(x) (x)[0] << " " << (x)[1] << " " << (x)[2]
 
-vtkCxxRevisionMacro(vtkSpyPlotReader, "$Revision: 1.52 $");
 vtkStandardNewMacro(vtkSpyPlotReader);
-vtkCxxSetObjectMacro(vtkSpyPlotReader,Controller,vtkMultiProcessController);
+vtkCxxSetObjectMacro(vtkSpyPlotReader,GlobalController,vtkMultiProcessController);
 
-void createSpyPlotLevelArray(vtkCellData *cd, int size, int level);
-
-//=============================================================================
-
-
+static void createSpyPlotLevelArray(vtkCellData *cd, int size, int level);
 
 //-----------------------------------------------------------------------------
 vtkSpyPlotReader::vtkSpyPlotReader()
@@ -78,6 +74,9 @@ vtkSpyPlotReader::vtkSpyPlotReader()
   
   this->Map = new vtkSpyPlotReaderMap;
   this->Bounds = new vtkBoundingBox;
+  this->BoxSize[0] = -1;
+  this->BoxSize[1] = -1;
+  this->BoxSize[2] = -1;
   this->FileName = 0;
   this->CurrentFileName = 0;
   this->CellDataArraySelection = vtkDataArraySelection::New();
@@ -93,14 +92,18 @@ vtkSpyPlotReader::vtkSpyPlotReader()
   this->TimeStepRange[0] = 0;
   this->TimeStepRange[1] = 0;
   this->DownConvertVolumeFraction = 1;
+  this->MergeXYZComponents = 1;
 
-  this->Controller = 0;
-  this->SetController(vtkMultiProcessController::GetGlobalController());
-  
+  // this has all of the processes.
+  this->GlobalController = 0;
+  this->SetGlobalController(vtkMultiProcessController::GetGlobalController());
+
   this->DistributeFiles=0; // by default, distribute blocks, not files.
   this->GenerateLevelArray=0; // by default, do not generate level array.
   this->GenerateBlockIdArray=0; // by default, do not generate block id array.
   this->GenerateActiveBlockArray = 0; // by default do not generate active array
+  this->GenerateTracerArray = 0; // by default do not generate tracer array
+  this->IsAMR = 1;
 
   this->TimeRequestedFromPipeline = false;
 }
@@ -117,17 +120,51 @@ vtkSpyPlotReader::~vtkSpyPlotReader()
   delete this->Map;
   delete this->Bounds;
   this->Map = 0;
-  this->SetController(0);
+  this->SetGlobalController(0);
+}
+
+
+//-----------------------------------------------------------------------------
+// Create either vtkHierarchicalBoxDataSet or vtkMultiBlockDataSet based on
+// whether the dataset is AMR.
+int vtkSpyPlotReader::RequestDataObject(vtkInformation *req,
+  vtkInformationVector **vtkNotUsed(inV),
+  vtkInformationVector *outV)
+{
+  vtkInformation *outInfo = outV->GetInformationObject(0);
+  vtkCompositeDataSet* outData = NULL;
+
+  // Call UpdateFile (which sets IsAMR) because RequestInformation isn't called
+  // before RequestDataObject
+  this->UpdateFile (req, outV);
+  
+  // We only need IsAMR set from UpdateFile, reset the CurrentFile
+  this->SetCurrentFileName (0);
+
+  if (this->IsAMR)
+    {
+    outData = vtkHierarchicalBoxDataSet::New();
+    }
+  else
+    {
+    outData = vtkMultiBlockDataSet::New();
+    }
+
+  outData->SetPipelineInformation(outInfo);
+  outInfo->Set(vtkDataObject::DATA_EXTENT_TYPE(), outData->GetExtentType());
+  outInfo->Set(vtkDataObject::DATA_OBJECT(), outData);
+  outData->Delete();
+  return 1;
 }
 
 //-----------------------------------------------------------------------------
 // Read the case file and the first binary file do get meta
 // informations (number of files, number of fields, number of timestep).
-int vtkSpyPlotReader::RequestInformation(vtkInformation *request, 
-                                         vtkInformationVector **inputVector, 
+int vtkSpyPlotReader::RequestInformation(vtkInformation *request,
+                                         vtkInformationVector **inputVector,
                                          vtkInformationVector *outputVector)
 {
-  if(this->Controller==0)
+  if(this->GlobalController==0)
     {
     vtkErrorMacro("Controller not specified. This reader requires controller to be set.");
     //return 0;
@@ -136,15 +173,9 @@ int vtkSpyPlotReader::RequestInformation(vtkInformation *request,
     {
     return 0;
     }
-  
-  vtkMultiGroupDataInformation *compInfo
-    =vtkMultiGroupDataInformation::New();
 
   vtkInformation *info=outputVector->GetInformationObject(0);
-  info->Set(vtkCompositeDataPipeline::COMPOSITE_DATA_INFORMATION(),compInfo);
-
   info->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(),-1);
-  compInfo->Delete();
 
   struct stat fs;
   if(stat(this->FileName,&fs)!=0)
@@ -153,6 +184,13 @@ int vtkSpyPlotReader::RequestInformation(vtkInformation *request,
     return 0;
     }
 
+  return this->UpdateFile (request, outputVector);
+}
+
+//-----------------------------------------------------------------------------
+int vtkSpyPlotReader::UpdateFile (vtkInformation* request,
+                                  vtkInformationVector* outputVector)
+{
   ifstream ifs(this->FileName);
   if(!ifs)
     {
@@ -186,10 +224,12 @@ int vtkSpyPlotReader::RequestInformation(vtkInformation *request,
 int vtkSpyPlotReader::UpdateSpyDataFile(vtkInformation* request, 
                                         vtkInformationVector* outputVector)
 {
+  // cerr << "spydatafile\n";
   // See if this is part of a series
   vtkstd::string extension = 
     vtksys::SystemTools::GetFilenameLastExtension(this->FileName);
-  int currentNum, esize, isASeries=0;
+  int currentNum=0, isASeries=0;
+  size_t esize;
   esize = extension.size();
   if (esize > 0 )
     {
@@ -198,12 +238,12 @@ int vtkSpyPlotReader::UpdateSpyDataFile(vtkInformation* request,
     // from the check
     const char *a = extension.c_str();
     char *ep;
-    int b = 0;
+    size_t b = 0;
     if (a[0] == '.')
       {
       b = 1;
       }
-    
+
     if ((esize > b) && isdigit(a[b]))
       {
       currentNum = static_cast<int>(strtol(&(a[b]), &ep, 10));
@@ -213,14 +253,14 @@ int vtkSpyPlotReader::UpdateSpyDataFile(vtkInformation* request,
         }
       }
     }
-  
+
   if (!isASeries)
     {
     this->SetCurrentFileName(this->FileName);
 
     vtkSpyPlotReaderMap::MapOfStringToSPCTH::iterator mapIt = 
       this->Map->Files.find(this->FileName);
-    
+
     vtkSpyPlotUniReader* oldReader = 0;
     if ( mapIt != this->Map->Files.end() )
       {
@@ -248,9 +288,12 @@ int vtkSpyPlotReader::UpdateSpyDataFile(vtkInformation* request,
   if(this->GetCurrentFileName()!=0 &&
      strcmp(this->FileName,this->GetCurrentFileName())==0)
     {
+    //cerr << "Not setting much else\n";
     return 1;
     }
+  // cerr << "setting Current file name " << this->FileName << endl;
   this->SetCurrentFileName(this->FileName);
+  this->Map->Clean(0);
   vtkstd::string fileNoExt = 
     vtksys::SystemTools::GetFilenameWithoutLastExtension(this->FileName);
   vtkstd::string filePath = 
@@ -267,6 +310,7 @@ int vtkSpyPlotReader::UpdateSpyDataFile(vtkInformation* request,
   while ( 1 )
     {
     sprintf(buffer, "%s/%s.%d",filePath.c_str(), fileNoExt.c_str(), idx);
+    // cerr << "buffer1 == " << buffer << endl;
     if ( !vtksys::SystemTools::FileExists(buffer) )
       {
       int next = idx;
@@ -294,6 +338,7 @@ int vtkSpyPlotReader::UpdateSpyDataFile(vtkInformation* request,
   while ( 1 )
     {
     sprintf(buffer, "%s/%s.%d", filePath.c_str(), fileNoExt.c_str(), idx);
+    // cerr << "buffer2 == " << buffer << endl;
     if ( !vtksys::SystemTools::FileExists(buffer) )
       {
       int next = idx;
@@ -318,12 +363,14 @@ int vtkSpyPlotReader::UpdateSpyDataFile(vtkInformation* request,
   for ( idx = minimum; idx <= maximum; ++ idx )
     {
     sprintf(buffer, "%s/%s.%d", filePath.c_str(), fileNoExt.c_str(), idx);
+    // cerr << "buffer3 == " << buffer << endl;
     this->Map->Files[buffer]=0;
     vtkDebugMacro( << __LINE__ << " Create new uni reader: " 
                    << this->Map->Files[buffer] );
     }
   // Okay now open just the first file to get meta data
   vtkDebugMacro("Reading Meta Data in UpdateCaseFile(ExecuteInformation) from file: " << this->Map->Files.begin()->first.c_str());
+  // cerr << "updating meta... " << endl;
   return this->UpdateMetaData(request, outputVector);
 }
 
@@ -495,7 +542,13 @@ enum
 };
 
 template<class DataType>
-int vtkSpyPlotRemoveBadGhostCells(DataType* dataType, vtkDataArray* dataArray, int realExtents[6], int realDims[3], int ptDims[3], int realPtDims[3])
+int vtkSpyPlotRemoveBadGhostCells(
+        DataType* dataType,
+        vtkDataArray* dataArray,
+        int realExtents[6],
+        int realDims[3],
+        int ptDims[3],
+        int realPtDims[3])
 {
   /*
     vtkDebugMacro( "//////////////////////////////////////////////////////////////////////////////////" );
@@ -530,7 +583,173 @@ int vtkSpyPlotRemoveBadGhostCells(DataType* dataType, vtkDataArray* dataArray, i
   dataArray->SetNumberOfTuples(realDims[0]*realDims[1]*realDims[2]);
   return 1;
 }
+//-----------------------------------------------------------------------------
+int vtkSpyPlotReader::UpdateTimeStep(vtkInformation *requestInfo,
+                                     vtkInformationVector *outputInfoVec,
+                                     vtkCompositeDataSet *outputData)
+{
+  vtkInformation *outputInfo=outputInfoVec->GetInformationObject(0);
 
+  // Update the timestep.
+  int tsLength =
+    outputInfo->Length(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
+  double* steps =
+    outputInfo->Get(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
+  //
+  if(outputInfo->Has(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS()))
+    {
+    // Get the requested time step. We only supprt requests of a single time
+    // step in this reader right now
+    double *requestedTimeSteps = 
+      outputInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS());
+    //double timeValue = requestedTimeSteps[0];
+
+    // find the first time value larger than requested time value
+    // this logic could be improved
+    //int cnt = 0;
+    //while (cnt < tsLength-1 && steps[cnt] < timeValue)
+    //  {
+    //  cnt++;
+    //  }
+    //this->CurrentTimeStep = cnt;
+
+    int cnt=0;
+    int closestStep=0;
+    double minDist=-1;
+    for (cnt=0;cnt<tsLength;cnt++)
+      {
+      double tdist=(steps[cnt]-requestedTimeSteps[0]>requestedTimeSteps[0]-steps[cnt])?
+        steps[cnt]-requestedTimeSteps[0]:
+        requestedTimeSteps[0]-steps[cnt];
+      if (minDist<0 || tdist<minDist)
+        {
+        minDist=tdist;
+        closestStep=cnt;
+        }
+      }
+    this->CurrentTimeStep=closestStep;
+
+    this->TimeRequestedFromPipeline = true;
+    this->UpdateMetaData(requestInfo, outputInfoVec);
+    this->TimeRequestedFromPipeline = false;
+    }
+  else
+    {
+    this->UpdateMetaData(requestInfo, outputInfoVec);
+    }
+
+  outputData->GetInformation()->Set(vtkDataObject::DATA_TIME_STEPS(),
+                            steps+this->CurrentTimeStep, 1);
+
+  return 1;
+}
+//-----------------------------------------------------------------------------
+int vtkSpyPlotReader::AddBlockIdArray(vtkCompositeDataSet *cds)
+{
+  int blockId=0;
+  vtkSmartPointer<vtkCompositeDataIterator> cdIter;
+  cdIter.TakeReference(cds->NewIterator());
+  cdIter->VisitOnlyLeavesOn();
+  cdIter->TraverseSubTreeOn();
+  for (cdIter->InitTraversal(); !cdIter->IsDoneWithTraversal();
+    cdIter->GoToNextItem(), blockId++)
+    {
+    vtkDataObject *dataObject = cdIter->GetCurrentDataObject();
+    if (dataObject!=0)
+      {
+      vtkDataSet *ds = vtkDataSet::SafeDownCast(dataObject);
+      assert("check: ds_exists" && ds!=0);
+
+      // Add the block id cell data array
+      vtkCellData *cd=ds->GetCellData();
+      vtkDataArray *array=cd->GetArray("blockId");
+      if(array!=0)
+        {
+        cd->RemoveArray("blockId"); // if this is not the first step,
+        // make sure we have a clean array
+        }
+      array = vtkIntArray::New();
+      cd->AddArray(array);
+      array->Delete();
+      array->SetName("blockId");
+      array->SetNumberOfComponents(1);
+      vtkIdType numCells = ds->GetNumberOfCells();
+      array->SetNumberOfTuples(numCells);
+      array->FillComponent(0,blockId);
+      }
+    }
+
+  return 1;
+}
+//-----------------------------------------------------------------------------
+int vtkSpyPlotReader::AddActiveBlockArray(
+      vtkCellData *cd,
+      vtkIdType nCells,
+      unsigned char status)
+{
+  vtkUnsignedCharArray* activeArray = vtkUnsignedCharArray::New();
+  activeArray->SetName("ActiveBlock");
+  //vtkIdType numCells=realDims[0]*realDims[1]*realDims[2];
+  activeArray->SetNumberOfTuples(nCells);
+  activeArray->FillComponent(0,status);
+//   for (vtkIdType myIdx=0; myIdx<numCells; myIdx++)
+//     {
+//     activeArray->SetValue(myIdx, block->IsActive());
+//     }
+  cd->AddArray(activeArray);
+  activeArray->Delete();
+
+  return 1;
+}
+//-----------------------------------------------------------------------------
+int vtkSpyPlotReader::AddAttributes(vtkHierarchicalBoxDataSet *hbds)
+{
+  // global bounds
+  double b[6];
+  this->Bounds->GetBounds(b);
+  vtkDoubleArray *da = vtkDoubleArray::New();
+  da->SetNumberOfComponents(1);
+  da->SetNumberOfTuples(6);
+  da->SetName("GlobalBounds");
+  for (int q=0; q<6; ++q)
+    {
+    da->SetValue(q, b[q]);
+    }
+  hbds->GetFieldData()->AddArray( da );
+  da->Delete();
+  // global box size
+  vtkIntArray *ia = vtkIntArray::New();
+  ia->SetNumberOfComponents(1);
+  ia->SetNumberOfTuples(3);
+  ia->SetName("GlobalBoxSize");
+  for (int q=0; q<3; ++q)
+    {
+    ia->SetValue(q, this->BoxSize[q]);
+    }
+  hbds->GetFieldData()->AddArray( ia );
+  ia->Delete();
+  // minimum level in use
+  ia = vtkIntArray::New();
+  ia->SetNumberOfComponents(1);
+  ia->SetNumberOfTuples(1);
+  ia->SetName("MinLevel");
+  ia->SetValue(0, this->MinLevel);
+  hbds->GetFieldData()->AddArray( ia );
+  ia->Delete();
+  // grid spacing on the min level
+  da = vtkDoubleArray::New();
+  da->SetNumberOfComponents(1);
+  da->SetNumberOfTuples(3);
+  da->SetName("MinLevelSpacing");
+  for (int q=0; q<3; ++q)
+    {
+    da->SetValue(q, this->MinLevelSpacing[q]);
+    }
+  hbds->GetFieldData()->AddArray( da );
+  da->Delete();
+
+  return 1;
+}
 //-----------------------------------------------------------------------------
 int vtkSpyPlotReader::RequestData(
   vtkInformation *request,
@@ -544,10 +763,10 @@ int vtkSpyPlotReader::RequestData(
 
   vtkInformation *info=outputVector->GetInformationObject(0);
   vtkDataObject *doOutput=info->Get(vtkDataObject::DATA_OBJECT());
-  vtkHierarchicalDataSet *hb=vtkHierarchicalDataSet::SafeDownCast(doOutput);  
-  if(!hb)
+  vtkCompositeDataSet *cds=vtkCompositeDataSet::SafeDownCast(doOutput);
+  if(!cds)
     {
-    vtkErrorMacro("The output is not a HierarchicalDataSet");
+    vtkErrorMacro("The output is not a CompositeDataSet");
     return 0;
     }
   if (!info->Has(vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER()) ||
@@ -558,62 +777,21 @@ int vtkSpyPlotReader::RequestData(
     return 0;
     }
 
-  int tsLength =
-    info->Length(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
-  double* steps =
-    info->Get(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
-
-  vtkMultiGroupDataInformation *compInfo=
-    vtkMultiGroupDataInformation::SafeDownCast(
-      info->Get(vtkCompositeDataPipeline::COMPOSITE_DATA_INFORMATION()));
-
-  hb->Initialize(); // remove all previous blocks
-  hb->SetMultiGroupDataInformation(compInfo);
+  cds->Initialize(); // remove all previous blocks
   //int numFiles = this->Map->Files.size();
 
-  // By setting SetMaximumNumberOfPieces(-1) 
-  // then GetUpdateNumberOfPieces() should always return the number
-  // of processors in the parallel job and GetUpdatePiece() should
-  // return the specific process number
-  int processNumber = 
-    info->Get(vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER());
-  int numProcessors =
-    info->Get(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_PIECES());
-  
-  // Update the timestep.
-  if(info->Has(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS()))
-    {
-    // Get the requested time step. We only supprt requests of a single time
-    // step in this reader right now
-    double *requestedTimeSteps = 
-      info->Get(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS());
-    double timeValue = requestedTimeSteps[0];
-    
-    // find the first time value larger than requested time value
-    // this logic could be improved
-    int cnt = 0;
-    while (cnt < tsLength-1 && steps[cnt] < timeValue)
-      {
-      cnt++;
-      }
-    this->CurrentTimeStep = cnt;
-    
-    this->TimeRequestedFromPipeline = true;
-    this->UpdateMetaData(request, outputVector);
-    this->TimeRequestedFromPipeline = false;
-    }
-  else
-    {
-    this->UpdateMetaData(request, outputVector);
-    }
+  const int myGlobalProcId
+    = this->GlobalController->GetLocalProcessId();
+  const int nProcsAll
+    = this->GlobalController->GetNumberOfProcesses();
 
-  hb->GetInformation()->Set(vtkDataObject::DATA_TIME_STEPS(),
-                            steps+this->CurrentTimeStep, 1);  
-  
+  // Set to the requested timestep
+  this->UpdateTimeStep(request,outputVector,cds);
+
   // Tell all of the unireaders that they need to make to check to see
   // if they are current
   this->Map->TellReadersToCheck(this);
-  
+
   vtkSpyPlotBlock *block;
   vtkSpyPlotBlockIterator *blockIterator;
   if(this->DistributeFiles)
@@ -626,212 +804,167 @@ int vtkSpyPlotReader::RequestData(
     vtkDebugMacro("Distribute blocks");
     blockIterator=new vtkSpyPlotBlockDistributionBlockIterator;
     }
-  
-  blockIterator->Init(numProcessors,processNumber,this,this->Map,
-                      this->CurrentTimeStep);
 
-#if 1 // skip loading for valgrind test
-  
-  int total_num_of_blocks = blockIterator->GetNumberOfBlocksToProcess();
-  int progressInterval = total_num_of_blocks / 10 + 1;
+  // Block iterator could use either the global proc id and number of
+  // processes from the global control or those from the sub controller
+  blockIterator->Init(
+                nProcsAll,
+                myGlobalProcId,
+                this,
+                this->Map,
+                this->CurrentTimeStep);
+
+  int nBlocks = blockIterator->GetNumberOfBlocksToProcess();
+  int progressInterval = nBlocks / 10 + 1;
   int rightHasBounds = 0;
   int leftHasBounds = 0;
+
+  vtkHierarchicalBoxDataSet *hbds 
+        = vtkHierarchicalBoxDataSet::SafeDownCast(cds);
+
+  // TODO The following three calls compute meta data
+  // this could be done in a single pass, and the meta data
+  // should be vtkInformationKeys defined in vtkHierarchicalBoxDataSet
+  // rather than placed in the field data as it is here.
+
   // Note that in the process of getting the bounds 
-  // all of the readers will get updated appropriately  
-  this->SetGlobalBounds(blockIterator, total_num_of_blocks,
+  // all of the readers will get updated appropriately
+  this->SetGlobalBounds(blockIterator, nBlocks,
                         progressInterval, &rightHasBounds,
                         &leftHasBounds);
-  // Set the global bounds of the reader
-  double b[6];
-  this->Bounds->GetBounds(b);
-  info->Set(vtkExtractCTHPart::BOUNDS(), b, 6);
-  if (!this->Bounds->IsValid())
+  // Determine if the box size is constant
+  this->SetGlobalBoxSize( blockIterator );
+  // Determine the minimum level in use
+  // and its grid spacing
+  this->SetGlobalMinLevelAndSpacing( blockIterator );
+  // export global bounds, minimum level, spacing, and box size
+  // in field data arrays for use by downstream filters
+  if ( hbds )
     {
-    // There were no bounds set - reader must have no blocks
-    delete blockIterator;
-    return 1;
+    this->AddAttributes(hbds);
     }
-  
-  // Read all files
-  
-  //vtkDebugMacro("there is (are) "<<numFiles<<" file(s)");
-  // Read only the part of the file for this processNumber.
-  int current_block_number;
- for(blockIterator->Start(), current_block_number=1; 
-      blockIterator->IsActive();
-      blockIterator->Next(), current_block_number++)
+
+  int needTracers = 1;
+
+  // read in the data
+  if (nBlocks!=0)
     {
-    if ( !(current_block_number % progressInterval) )
-      {
-      this->UpdateProgress(
-        0.6 + 
-        0.4 * static_cast<double>(current_block_number)/total_num_of_blocks);
-      }
-    block=blockIterator->GetBlock();
-    int numFields=blockIterator->GetNumberOfFields();
-    uniReader=blockIterator->GetUniReader();
+    // TODO This seems wrong, shouldn't the bounds key be defined in
+    // the hierarchical dataset?
+    double b[6];
+    this->Bounds->GetBounds(b);
+    info->Set(vtkExtractCTHPart::BOUNDS(), b, 6);
 
-    int dims[3];
-    int blockID = blockIterator->GetBlockID();
-    int level = 0;
-    int hasBadGhostCells;
-    int realExtents[6];
-    int realDims[3];
-    int extents[6];
-    vtkCellData* cd;
-   
-    // Get the dimensions of the block
-    block->GetDimensions(dims);
-    if (this->IsAMR)
+    // Read the blocks/files that are assigned to this process
+    int current_block_number;
+    for(blockIterator->Start(), current_block_number=1;
+        blockIterator->IsActive();
+        blockIterator->Next(), current_block_number++)
       {
-      hasBadGhostCells = this->PrepareAMRData(hb, block, &level, 
-                                              extents, 
-                                              realExtents, realDims, &cd);
-      }
-    else
-      {
-      vtkRectilinearGrid *rg;
-      vtkDebugMacro( "Preparing Block: " << blockID << " " 
-                     << uniReader->GetFileName() );
-      hasBadGhostCells = this->PrepareData(hb, block, &rg, extents, realExtents,
-                                           realDims, &cd);
-      grids.push_back(rg);
-      }
-
-    vtkDebugMacro("Executing block: " << blockID);
-    // uniReader->PrintMemoryUsage();
-
-    // Now we need to deal with the field data and mapout
-    // where the true ghost cells are
-    if(!hasBadGhostCells)
-      {
-      this->UpdateFieldData(numFields, dims, level, blockID,
-                            uniReader, cd);
-      }
-    else // we have some bad ghost cells
-      {
-      this->UpdateBadGhostFieldData(numFields, dims, realDims,
-                                    realExtents, level, blockID,
-                                    uniReader, cd);
-      }
-    // Add active block array, for debugging
-    if (this->GenerateActiveBlockArray)
-      {
-      vtkUnsignedCharArray* activeArray = vtkUnsignedCharArray::New();
-      activeArray->SetName("ActiveBlock");
-      vtkIdType numCells=realDims[0]*realDims[1]*realDims[2];
-      activeArray->SetNumberOfTuples(numCells);
-      for (vtkIdType myIdx=0; myIdx<numCells; myIdx++)
+      if ( !(current_block_number % progressInterval) )
         {
-        activeArray->SetValue(myIdx, block->IsActive());
+        this->UpdateProgress(
+          0.6 + 
+          0.4 * static_cast<double>(current_block_number)/nBlocks);
         }
-      cd->AddArray(activeArray);
-      activeArray->Delete();
-      }
+      block=blockIterator->GetBlock();
+      int numFields=blockIterator->GetNumberOfFields();
+      uniReader=blockIterator->GetUniReader();
 
-    //this->MergeVectors(cd);
-    } // for
-  delete blockIterator;
-  
-#endif //  if 0 skip loading for valgrind test
-  // All files seem to have 1 ghost level.
-//  this->AddGhostLevelArray(1);
- 
-  // At this point, each processor has its own blocks
-  // They have to exchange the blocks they have get a unique id for
-  // each block over the all dataset.
-  
-
-  // Update the number of levels.  
-  if(this->Controller)
-    {
-    this->SetGlobalLevels(hb, processNumber, numProcessors,
-                          rightHasBounds, leftHasBounds);
-    }
-  
-  unsigned int numberOfLevels=hb->GetNumberOfLevels();
-  unsigned int level;
- 
-  
-  // Set the unique block id cell data
-  if(this->GenerateBlockIdArray)
-    {
-    int blockId=0, k, i;
-    numberOfLevels=hb->GetNumberOfLevels();
-    for (blockId = 0, level = 0; level<numberOfLevels; level++)
-      {
-      int totalNumberOfDataSets=hb->GetNumberOfDataSets(level);
-      for (i = 0; i < totalNumberOfDataSets; blockId++, i++)
+      if (this->GenerateTracerArray == 1 && needTracers)
         {
-        vtkDataObject *dataObject=hb->GetDataSet(level,i);
-        if(dataObject!=0)
+        vtkFieldData *fd = cds->GetFieldData ();
+        vtkDataArray *array= fd->GetArray("Tracer Coordinates");
+        if (array != 0)
           {
-          vtkDataSet *ds=vtkDataSet::SafeDownCast(dataObject);
-          assert("check: ds_exists" && ds!=0);
-          vtkCellData *cd=ds->GetCellData();
-          // Add the block id cell data array
-          
-          vtkDataArray *array=cd->GetArray("blockId");
-          if(array!=0)
-            {
-            cd->RemoveArray("blockId"); // if this is not the first step,
-            // make sure we have a clean array
-            }
-          
-          array = vtkIntArray::New();
-          cd->AddArray(array);
-          array->Delete();
-        
-          array->SetName("blockId");
-          array->SetNumberOfComponents(1);
-          int c=ds->GetNumberOfCells();
-          array->SetNumberOfTuples(c);
-          int *ptr=static_cast<int *>(array->GetVoidPointer(0));
-          for(k=0; k<c; k++)
-            {
-            ptr[k]=blockId;
-            }
+          fd->RemoveArray ("Tracer Coordinates");
           }
+        vtkFloatArray *tracers = uniReader->GetTracers ();
+        if (tracers != 0) 
+          {
+          tracers->SetName ("Tracer Coordinates");
+          fd->AddArray (tracers);
+          }
+        needTracers = 0;
         }
-      }
-    }
-  
-#if 0
-  //  Display the block list for each level
-  numberOfLevels=hb->GetNumberOfLevels();
-  for (level = 0; level<numberOfLevels; level++)
-    {
-    cout<<processNumber<<" level="<<level<<"/"<<numberOfLevels<<endl;
-    int totalNumberOfDataSets=hb->GetNumberOfDataSets(level);
-    int i;
-    for (i = 0; i<totalNumberOfDataSets; i++)
-      {
-      cout<<processNumber<<" dataset="<<i<<"/"<<totalNumberOfDataSets;
-      if(hb->GetDataSet(level,i)==0)
+
+      int dims[3];
+      int blockID = blockIterator->GetBlockID();
+      int level = 0;
+      int hasBadGhostCells;
+      int realExtents[6];
+      int realDims[3];
+      int extents[6];
+      vtkCellData* cd;
+
+      // Get the dimensions of the block
+      block->GetDimensions(dims);
+
+      // read block
+      if (this->IsAMR)
         {
-        cout<<" Void"<<endl;
+        hasBadGhostCells
+          = this->PrepareAMRData(hbds, block, &level,
+                                 extents, realExtents,
+                                 realDims, &cd);
         }
       else
         {
-        cout<<" Exists"<<endl;
+        vtkRectilinearGrid *rg;
+        vtkDebugMacro( "Preparing Block: " << blockID << " " 
+                      << uniReader->GetFileName() );
+        hasBadGhostCells = this->PrepareData(
+          vtkMultiBlockDataSet::SafeDownCast(cds), block, &rg, extents, realExtents,
+          realDims, &cd);
+        grids.push_back(rg);
+        }
+
+      vtkDebugMacro("Executing block: " << blockID);
+
+      // Deal with the field data and map out where the true 
+      // ghost cells are
+      if(!hasBadGhostCells)
+        {
+        this->UpdateFieldData(numFields, dims, level, blockID,
+                              uniReader, cd);
+        }
+      else // we have some bad ghost cells
+        {
+        this->UpdateBadGhostFieldData(numFields, dims, realDims,
+                                      realExtents, level, blockID,
+                                      uniReader, cd);
+        }
+      // Add active block array, for debugging
+      if (this->GenerateActiveBlockArray)
+        {
+        this->AddActiveBlockArray(cd,
+                                  realDims[0]*realDims[1]*realDims[2],
+                                  block->IsActive());
+        }
+      // vectorize
+      if (this->MergeXYZComponents)
+        {
+        this->MergeVectors(cd);
         }
       }
+    delete blockIterator;
     }
-#endif
-  
-  /*
-    vtkstd::vector<vtkRectilinearGrid*>::iterator it;
-    for ( it = grids.begin(); it != grids.end(); ++ it )
-    {
-    (*it)->Print(cout);
-    int cc;
-    for ( cc = 0; cc < (*it)->GetCellData()->GetNumberOfArrays(); ++ cc )
-    {
-    (*it)->GetCellData()->GetArray(cc)->Print(cout);
-    }
-    }
-  */
-  
+
+    // At this point, each processor has its own blocks
+    // They have to exchange the blocks they have get a unique id for
+    // each block over the all dataset.
+
+    // Update the number of levels.
+    if(this->GlobalController)
+      {
+      this->SetGlobalLevels(cds);
+      }
+    // Set the unique block id cell data
+    if(this->GenerateBlockIdArray)
+      {
+      this->AddBlockIdArray(cds);
+      }
+
   return 1;
 }
 
@@ -1036,7 +1169,7 @@ int vtkSpyPlotReader::MergeVectors(vtkDataSetAttributes* da,
     return 0;
     }
   const char *n1, *n2, *n3;
-  int e1, e2, e3;
+  size_t e1, e2, e3;
   n1 = a1->GetName();
   n2 = a2->GetName();
   n3 = a3->GetName();
@@ -1137,7 +1270,7 @@ int vtkSpyPlotReader::MergeVectors(vtkDataSetAttributes* da,
     return 0;
     }
   const char *n1, *n2;
-  int e1, e2;
+  size_t e1, e2;
   n1 = a1->GetName();
   n2 = a2->GetName();
   if (n1 == 0 || n2 == 0)
@@ -1223,7 +1356,7 @@ int vtkSpyPlotReader::CanReadFile(const char* fname)
   char magic[8];
   if ( !spis.ReadString(magic, 8) )
     {
-    vtkErrorMacro( "Cannot read magic" );
+    vtkDebugMacro( "Cannot read magic" );
     return 0;
     }
   if ( strncmp(magic, "spydata", 7) != 0 &&
@@ -1254,6 +1387,56 @@ void vtkSpyPlotReader::SetDownConvertVolumeFraction(int vf)
 }
 
 //-----------------------------------------------------------------------------
+void vtkSpyPlotReader::SetMergeXYZComponents(int merge)
+{
+  if ( merge == this->MergeXYZComponents )
+    {
+    return;
+    }
+  this->MergeXYZComponents = merge;
+  this->Modified();
+}
+//-----------------------------------------------------------------------------
+void vtkSpyPlotReader::PrintBlockList(vtkHierarchicalBoxDataSet *hbds, int
+  vtkNotUsed(myProcId))
+{
+  unsigned int numberOfLevels=hbds->GetNumberOfLevels();
+  unsigned int level;
+  //  Display the block list for each level
+  numberOfLevels=hbds->GetNumberOfLevels();
+  for (level = 0; level<numberOfLevels; level++)
+    {
+   // cout<<myProcId<<" level="<<level<<"/"<<numberOfLevels<<endl;
+    int totalNumberOfDataSets=hbds->GetNumberOfDataSets(level);
+    int i;
+    for (i = 0; i<totalNumberOfDataSets; i++)
+      {
+     // cout<<myProcId<<" dataset="<<i<<"/"<<totalNumberOfDataSets;
+      vtkAMRBox box;
+       if(hbds->GetDataSet(level,i,box)==0)
+        {
+       // cout<<" Void"<<endl;
+        }
+      else
+        {
+       // cout<<" Exists"<<endl;
+        }
+      }
+    }
+  /*
+    vtkstd::vector<vtkRectilinearGrid*>::iterator it;
+    for ( it = grids.begin(); it != grids.end(); ++ it )
+    {
+    (*it)->Print(cout);
+    int cc;
+    for ( cc = 0; cc < (*it)->GetCellData()->GetNumberOfArrays(); ++ cc )
+    {
+    (*it)->GetCellData()->GetArray(cc)->Print(cout);
+    }
+    }
+  */
+}
+//-----------------------------------------------------------------------------
 void vtkSpyPlotReader::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
@@ -1271,6 +1454,16 @@ void vtkSpyPlotReader::PrintSelf(ostream& os, vtkIndent indent)
   
   os << "DownConvertVolumeFraction: ";
   if(this->DownConvertVolumeFraction)
+    {
+    os << "true"<<endl;
+    }
+  else
+    {
+    os << "false"<<endl;
+    }
+
+  os << "MergeXYZComponents: ";
+  if(this->MergeXYZComponents)
     {
     os << "true"<<endl;
     }
@@ -1316,11 +1509,256 @@ void vtkSpyPlotReader::PrintSelf(ostream& os, vtkIndent indent)
     os << "CellDataArraySelection:" << endl;
     this->CellDataArraySelection->PrintSelf(os, indent.GetNextIndent());
     }
-  if ( this->Controller)
+  if ( this->GlobalController)
     {
-    os << "Controller:" << endl;
-    this->Controller->PrintSelf(os, indent.GetNextIndent());
+    os << "GlobalController:" << endl;
+    this->GlobalController->PrintSelf(os, indent.GetNextIndent());
     }
+}
+// Get the minimum level that actuall has data and 
+// its grid spacing. If this process has no blocks
+// then we return spacing and min level close to infinity.
+void vtkSpyPlotReader::GetLocalMinLevelAndSpacing(
+                              vtkSpyPlotBlockIterator *biter,
+                              int *localMinLevel,
+                              double spacing[3]) const
+{
+  biter->Start();
+  // If there are no blocks locally we set
+  // the spacing and min level close to infinity
+  // and return
+  if (!biter->IsActive())
+    {
+    localMinLevel[0]=VTK_INT_MAX;
+    spacing[0]=spacing[1]=spacing[2]=VTK_DOUBLE_MAX;
+    return;
+    }
+  // get first block's level
+  biter->GetUniReader()->MakeCurrent();
+  vtkSpyPlotBlock *thisBlock= biter->GetBlock();
+  *localMinLevel = thisBlock->GetLevel();
+
+  vtkSpyPlotBlock *minLevelBlock=thisBlock;
+
+  // compare to all others
+  for ( biter->Next(); biter->IsActive(); biter->Next())
+    {
+    thisBlock = biter->GetBlock();
+    int thisMinLevel=thisBlock->GetLevel();
+    if (thisMinLevel < *localMinLevel)
+      {
+      minLevelBlock=thisBlock;
+      *localMinLevel=thisMinLevel;
+      }
+    }
+  // now that we have the block with minimum 
+  // level, we can get the spacing from him.
+  minLevelBlock->GetSpacing(spacing);
+
+  return;
+}
+//
+void vtkSpyPlotReader::SetGlobalMinLevelAndSpacing(
+                            vtkSpyPlotBlockIterator *biter)
+{
+  // get the local min level and its spacing
+  // if there are no blocks locally these will be
+  // close to infinity.
+  int localMinLevel;
+  double localMinLevelSpacing[3];
+  this->GetLocalMinLevelAndSpacing(biter,&localMinLevel,localMinLevelSpacing);
+
+  // If we are not running in parallel then the local
+  // min level and spacing is the global min level and spacing
+  if (!this->GlobalController)
+    {
+    this->MinLevel=localMinLevel;
+    for (int q=0; q<3; ++q)
+      {
+      this->MinLevelSpacing[q]=localMinLevelSpacing[q];
+      }
+    return;
+    }
+
+  // package the level and its spacing because
+  // we want to reduce min level but also need
+  // its associated spacing to go along for the ride.
+  double sendBuf[4]={(double)localMinLevel,
+                     localMinLevelSpacing[0],
+                     localMinLevelSpacing[1],
+                     localMinLevelSpacing[2]};
+  // collect the information on proc 0
+  int numProcs=this->GlobalController->GetNumberOfProcesses();
+  int myRank=this->GlobalController->GetLocalProcessId();
+
+  // proc 0 gets a bigger buffer to collect all the data
+  double *recvBuf = myRank==0 ? new double[4*numProcs] : 0;
+  this->GlobalController->Gather( sendBuf, recvBuf, 4, 0);
+
+  // reduce min level while preserving its
+  // associated spacing
+  if (myRank==0)
+    {
+    // sendBuf will hold the result of the reduction
+    // it is already initialized with min level and
+    // spacing from proc 0, we start looking in data
+    // gathered from proc 1...n
+    for (int i=0,j=4; i<numProcs-1; ++i, j+=4)
+      {
+      if (sendBuf[0]>recvBuf[j])
+        {
+        // copy
+        for (int q=0; q<4; ++q)
+          {
+          sendBuf[q]=recvBuf[j+q];
+          }
+        }
+      }
+    delete [] recvBuf;
+    }
+  // proc 0 knows the min level and spacing 
+  // share this with everyone else
+  this->GlobalController->Broadcast(sendBuf,4,0);
+
+  // now everyone has the min level and associated grid spacing
+  this->MinLevel=(int)sendBuf[0];
+  for (int q=0; q<3; ++q)
+    {
+    this->MinLevelSpacing[q]=sendBuf[1+q];
+    }
+}
+
+
+// Determine the local box size if the box size is constant.
+// If the box size varies over the local tree then size will be 
+// -1,-1,-1.
+// The case where there are no blocks is treated as if the block size
+// is constant and the size will be
+// inf, inf, inf
+//
+// returns true if the box size is constant and false if the box size varies 
+bool vtkSpyPlotReader::GetLocalBoxSize(vtkSpyPlotBlockIterator *biter,
+                                       int localBoxSize[3]) const
+{
+  vtkSpyPlotBlock *block;
+  biter->Start();
+  // see if there are any blocks on this process
+  // if not then, we'll call block size constant
+  // and set the size close to infinite
+  if (!biter->IsActive())
+    {
+    localBoxSize[0]=localBoxSize[1]=localBoxSize[2]=VTK_INT_MAX;
+    return true;
+    }
+  // get first box's size 
+  biter->GetUniReader()->MakeCurrent();
+  block = biter->GetBlock();
+  int thisBoxSize[3];
+  block->GetDimensions(localBoxSize);
+  // compare to all others
+  for ( biter->Next(); biter->IsActive(); biter->Next())
+    {
+    block = biter->GetBlock();
+    biter->GetUniReader()->MakeCurrent();
+    block->GetDimensions(thisBoxSize);
+    for (int q=0;q<3;++q)
+      {
+      // if the size changes stop
+      if (thisBoxSize[q]!=localBoxSize[q])
+        {
+        localBoxSize[0] = -1;
+        localBoxSize[1] = -1;
+        localBoxSize[2] = -1;
+        return false;
+        }
+      }
+    }
+  // box size is a constant locally
+  return true;
+}
+
+// Determines if the box size is a constant over the entire data set
+// if so sets this->GlobalBoxSize to that size, otehrwise sets 
+// it to -1,-1,-1
+void vtkSpyPlotReader::SetGlobalBoxSize(vtkSpyPlotBlockIterator *biter)
+{
+  // Get the local box size
+  int localBoxSize[3] = {0,0,0};
+  bool isConstantLocally
+      = this->GetLocalBoxSize(biter, localBoxSize);
+
+  // If we are not running in parallel then the local
+  // size is the global size
+  if (!this->GlobalController)
+    {
+    if (isConstantLocally)
+      {
+      for (int q=0; q<3; ++q)
+        {
+        this->BoxSize[q]=localBoxSize[q];
+        }
+      }
+    else
+      {
+      for (int q=0; q<3; ++q)
+        {
+        this->BoxSize[q]=-1;
+        }
+      }
+    return;
+    }
+
+  // To decide weather or not box size is constant...
+  // 1) get the smallest box size across procs
+  int globalBoxSize[3] = {-1,-1,-1};
+  this->GlobalController->AllReduce(localBoxSize, globalBoxSize, 3, vtkCommunicator::MIN_OP);
+
+  // 2) check if box size we have is the same as the 
+  // box size that the other procs have.
+  bool isConstantGlobally=true;
+  for (int q=0; q<3; ++q)
+    {
+    // if we have no blocks then we have to 
+    // get the true size from other procs, and pretend 
+    // that size is constant locally
+    if (localBoxSize[q]==VTK_INT_MAX )
+      {
+      localBoxSize[q]=globalBoxSize[q];
+      }
+    // if we have blocks the n we just check to see if
+    // what we have is the same as what the others
+    // have.
+    else if (localBoxSize[q]!=globalBoxSize[q])
+      {
+      isConstantGlobally=false;
+      }
+    }
+  // 3) send a flag indicating change/no change occured
+  int lFlag=!isConstantLocally||!isConstantGlobally ? -1 : 1;
+  int gFlag=0;
+  this->GlobalController->AllReduce(&lFlag,&gFlag,1, vtkCommunicator::MIN_OP);
+
+  // set the global box size acordingly
+  switch( gFlag )
+    {
+    // box size varies
+    case -1:
+      for (int q=0; q<3; ++q)
+        {
+        this->BoxSize[q]=-1;
+        }
+      break;
+    // box size is constant
+    case 1:
+      for (int q=0; q<3; ++q)
+        {
+        this->BoxSize[q]=localBoxSize[q];
+        }
+        break;
+    default:
+      vtkErrorMacro("Invalid flag value verifying that box size is constant.");
+    }
+ return;
 }
 
 // This functions return 1 if the bounds have been set
@@ -1331,6 +1769,14 @@ void vtkSpyPlotReader::GetLocalBounds(vtkSpyPlotBlockIterator *biter,
   double bounds[6];
   double progressFactor = 0.4 / static_cast<double>(nBlocks);
   vtkSpyPlotBlock *block;
+
+  // every one has bounds, the procs with no blocks
+  // have canonical empty bounds.
+//   double *pt;
+//   pt=const_cast<double *>(this->Bounds->GetMinPoint());
+//   pt[0]=pt[1]=pt[2]= VTK_DOUBLE_MAX;
+//   pt=const_cast<double *>(this->Bounds->GetMaxPoint());
+//   pt[0]=pt[1]=pt[2]=-VTK_DOUBLE_MAX;
 
   biter->Start();
   for (i = 0; biter->IsActive(); i++, biter->Next())
@@ -1348,7 +1794,7 @@ void vtkSpyPlotReader::GetLocalBounds(vtkSpyPlotBlockIterator *biter,
     this->Bounds->AddBounds(bounds);
     }
 }
-    
+
 // Returns 1 if the bounds are valid else 0
 void vtkSpyPlotReader::SetGlobalBounds(vtkSpyPlotBlockIterator *biter,
                                        int total_num_of_blocks, 
@@ -1359,34 +1805,36 @@ void vtkSpyPlotReader::SetGlobalBounds(vtkSpyPlotBlockIterator *biter,
   // Get the local bounds of this reader
   this->GetLocalBounds(biter, total_num_of_blocks,
                        progressInterval);
- 
+
   // If we are not running in parallel then the local
   // bounds are the global bounds
-  if (!this->Controller)
+  if (!this->GlobalController)
     {
     return;
     }
-  vtkCommunicator *comm = this->Controller->GetCommunicator();
+  vtkCommunicator *comm = this->GlobalController->GetCommunicator();
   if (!comm)
     {
     return;
     }
 
-  int processNumber = biter->GetProcessorId();
-  int numProcessors = biter->GetNumberOfProcessors();
+  int processNumber=this->GlobalController->GetLocalProcessId();
+  int numProcessors=this->GlobalController->GetNumberOfProcesses();
+
   if (!comm->ComputeGlobalBounds(processNumber, numProcessors,
                                  this->Bounds, rightHasBounds,
-                                 leftHasBounds, 
+                                 leftHasBounds,
                                  VTK_MSG_SPY_READER_HAS_BOUNDS,
                                  VTK_MSG_SPY_READER_LOCAL_BOUNDS,
                                  VTK_MSG_SPY_READER_GLOBAL_BOUNDS))
     {
     vtkErrorMacro("Problem occurred getting the global bounds");
     }
+
  return;
 }
-  
-int vtkSpyPlotReader::PrepareAMRData(vtkHierarchicalDataSet *hb,
+
+int vtkSpyPlotReader::PrepareAMRData(vtkHierarchicalBoxDataSet *hb,
                                      vtkSpyPlotBlock *block, 
                                      int *level,
                                      int extents[6],
@@ -1400,20 +1848,38 @@ int vtkSpyPlotReader::PrepareAMRData(vtkHierarchicalDataSet *hb,
 
   needsFixing = block->GetAMRInformation(*(this->Bounds),
                                          level, spacing,
-                                         origin, extents, 
+                                         origin, extents,
                                          realExtents,
                                          realDims);
+
+//   double bds[6];
+//   this->Bounds->GetBounds(bds);
+//   cerr << "{\n";
+//   cerr << "level:       [" << *level << "]\n";
+//   cerr << "Origin:      [" << origin[0] << "," << origin[1] << "," << origin[2] << "]\n";
+//   cerr << "Spacing:     [" << spacing[0] << "," << spacing[1] << "," << spacing[2] << "]\n";
+//   cerr << "extents:     [" << extents[0] << "," << extents[1] << "," << extents[2] << "|"
+//                            << extents[3] << "," << extents[4] << "," << extents[5] << "]\n";
+//   cerr << "realExtents: [" << realExtents[0] << "," << realExtents[1] << "," << realExtents[2] << ","
+//                            << realExtents[3] << "," << realExtents[4] << "," << realExtents[5] << "]\n";
+//   cerr << "realDims:    [" << realDims[0] << "," << realDims[1] << "," << realDims[2] << "]\n";
+//   cerr << "bounds:      [" << bds[0] << "," << bds[1] << "," << bds[2] << ","
+//                            << bds[3] << "," << bds[4] << "," << bds[5] << "]\n";
+//   cerr << "}\n";
+
+  vtkAMRBox box(realExtents);
   vtkUniformGrid* ug = vtkUniformGrid::New();
-  hb->SetDataSet(*level, hb->GetNumberOfDataSets(*level), ug);
+  hb->SetDataSet(*level, hb->GetNumberOfDataSets(*level), box, ug);
   ug->SetSpacing(spacing);
   ug->SetExtent(extents);
   ug->SetOrigin(origin);
   *cd = ug->GetCellData();
   ug->Delete();
+
   return needsFixing;
 }
-                                  
-int vtkSpyPlotReader::PrepareData(vtkHierarchicalDataSet *hb,
+
+int vtkSpyPlotReader::PrepareData(vtkMultiBlockDataSet *hb,
                                   vtkSpyPlotBlock *block,
                                   vtkRectilinearGrid **rg,
                                   int extents[6],
@@ -1440,7 +1906,7 @@ int vtkSpyPlotReader::PrepareData(vtkHierarchicalDataSet *hb,
   vtkDebugMacro( << " Rectilinear grid pointer: " << rg );
   *rg=vtkRectilinearGrid::New();
   (*rg)->SetExtent(extents);
-  hb->SetDataSet(0, hb->GetNumberOfDataSets(0), *rg);
+  hb->SetBlock(hb->GetNumberOfBlocks(), *rg);
   if (coordinates[0])
     {
     (*rg)->SetXCoordinates(coordinates[0]);
@@ -1514,7 +1980,7 @@ void vtkSpyPlotReader::UpdateFieldData(int numFields, int dims[3],
   // Mark the bounding cells as ghost cells of level 1.
   vtkUnsignedCharArray *ghostArray=vtkUnsignedCharArray::New();
   ghostArray->SetNumberOfTuples(totalSize);
-  ghostArray->SetName("vtkGhostLevels"); //("vtkGhostLevels");
+  ghostArray->SetName("vtkGhostLevels");
   cd->AddArray(ghostArray);
   ghostArray->Delete();
   int planeSize = dims[0]*dims[1];
@@ -1570,7 +2036,7 @@ void vtkSpyPlotReader::UpdateBadGhostFieldData(int numFields, int dims[3],
     realPtDims[cc]=realDims[cc]+1;
     ptDims[cc]=dims[cc]+1;
     }
-  
+
   for ( field = 0; field < numFields; field ++ )
     {
     fname = uniReader->GetCellFieldName(field);
@@ -1582,13 +2048,12 @@ void vtkSpyPlotReader::UpdateBadGhostFieldData(int numFields, int dims[3],
         cd->RemoveArray(fname); // if this is not the first step,
         // make sure we have a clean array
         }
-      
+
       array = uniReader->GetCellFieldData(blockID, field, &fixed);
       //vtkDebugMacro( << __LINE__ << " Read data block: " << blockID 
       // << " " << field << "  [" << array->GetName() << "]" );
       cd->AddArray(array);
-      //array->Print(cout);
-      
+
       if ( !fixed )
         {
         vtkDebugMacro( " Fix bad ghost cells for the array: " << blockID 
@@ -1602,7 +2067,7 @@ void vtkSpyPlotReader::UpdateBadGhostFieldData(int numFields, int dims[3],
                                             ptDims, realPtDims));
           }
         uniReader->MarkCellFieldDataFixed(blockID, field);
-      
+
         }
       else
         {
@@ -1610,13 +2075,13 @@ void vtkSpyPlotReader::UpdateBadGhostFieldData(int numFields, int dims[3],
         }
       }
     }
-  
+
   // Add a level array, for debugging
   if(this->GenerateLevelArray)
     {
     createSpyPlotLevelArray(cd, totalSize, level);
     }
-  
+
   // Mark the remains ghost cell as real ghost cells of level 1.
   vtkUnsignedCharArray *ghostArray=vtkUnsignedCharArray::New();
   ghostArray->SetNumberOfTuples(totalSize);
@@ -1671,13 +2136,44 @@ void vtkSpyPlotReader::UpdateBadGhostFieldData(int numFields, int dims[3],
       }
     }
 }
-
-void vtkSpyPlotReader::SetGlobalLevels(vtkHierarchicalDataSet *hb,
-                                       int processNumber,
-                                       int numProcessors,
-                                       int rightHasBounds,
-                                       int leftHasBounds)
+/*
+int vtkSpyPlotReader::DistributeGlobalStructure(vtkCompositeDataSet *cds)
 {
+  // two cases hierarchical box data and multi block of rectilinear 
+  // grids
+
+  vtkMultiBlockDataSet* mbDS =
+    vtkMultiBlockDataSet::SafeDownCast(composite);
+
+  assert("check: ds must be hierarchical or multiblock" && (hbDS || mbDS));
+
+  if (this->AMR)
+    {
+    vtkHierarchicalBoxDataSet* hbdS 
+    = dynamic_cast<vtkHierarchicalBoxDataSet *>(cds);
+
+    unsigned int nLevelsLocal=hbds->GetNumberOfLevels();
+    unsigned int nLevelsGlobal=0;
+    this->GlobalController->AllReduce(
+                &nLevelsLocal,
+                &nLevelsGlobal,
+                1,vtkCommunicator::MAX_OP);
+    
+    }
+
+  return 1;
+}*/
+
+//-----------------------------------------------------------------------------
+// synch data set structure
+void vtkSpyPlotReader::SetGlobalLevels(vtkCompositeDataSet *composite)
+{
+  // Force the inclusion of empty datatsets.
+  bool rightHasBounds=true; //TODO 
+  bool leftHasBounds=true;
+  int processNumber=this->GlobalController->GetLocalProcessId();
+  int numProcessors=this->GlobalController->GetNumberOfProcesses();
+
   int parent = 0;
   int left= vtkCommunicator::GetLeftChildProcessor(processNumber);
   int right=left+1;
@@ -1685,13 +2181,22 @@ void vtkSpyPlotReader::SetGlobalLevels(vtkHierarchicalDataSet *hb,
     {
     parent= vtkCommunicator::GetParentProcessor(processNumber);
     }
-  
-  unsigned int numberOfLevels=hb->GetNumberOfLevels();
-  // If this is an SMR SpyPlot we need to first determine
-  // the global number of levels
-  
+
+  vtkHierarchicalBoxDataSet* hbDS = 
+    vtkHierarchicalBoxDataSet::SafeDownCast(composite);
+  vtkMultiBlockDataSet* mbDS =
+    vtkMultiBlockDataSet::SafeDownCast(composite);
+
+  assert("check: ds must be hierarchical or multiblock" && (hbDS || mbDS));
+  unsigned int numberOfLevels=1;
+
+  // If this is an AMR SpyPlot we need to first determine
+  // the global number of levels. Otherwise, the number of levels is 1.
   if (this->IsAMR)
     {
+    // hbDS is non-null.
+    assert("check: ds is vtkHierarchicalBoxDataSet" && hbDS !=0);
+    numberOfLevels = hbDS->GetNumberOfLevels();
     unsigned long ulintMsgValue;
     // Update it from the children
     if(left<numProcessors)
@@ -1699,7 +2204,7 @@ void vtkSpyPlotReader::SetGlobalLevels(vtkHierarchicalDataSet *hb,
       if(leftHasBounds)
         {
         // Grab the number of levels from left child
-        this->Controller->Receive(&ulintMsgValue, 1, left,
+        this->GlobalController->Receive(&ulintMsgValue, 1, left,
                                   VTK_MSG_SPY_READER_LOCAL_NUMBER_OF_LEVELS);
         if(numberOfLevels<ulintMsgValue)
           {
@@ -1711,7 +2216,7 @@ void vtkSpyPlotReader::SetGlobalLevels(vtkHierarchicalDataSet *hb,
         if(rightHasBounds)
           {
           // Grab the number of levels from right child
-          this->Controller->Receive(&ulintMsgValue, 1, right,
+          this->GlobalController->Receive(&ulintMsgValue, 1, right,
                                     VTK_MSG_SPY_READER_LOCAL_NUMBER_OF_LEVELS);
           if(numberOfLevels<ulintMsgValue)
             {
@@ -1720,50 +2225,52 @@ void vtkSpyPlotReader::SetGlobalLevels(vtkHierarchicalDataSet *hb,
           }
         }
       }
-    
+
     ulintMsgValue=numberOfLevels;
-    
+
     // Send local to parent, Receive global from the parent.
     if(processNumber>0) // not root (nothing to do if root)
       {
 //      parent=this->GetParentProcessor(processNumber);
-      this->Controller->Send(&ulintMsgValue, 1, parent,
+      this->GlobalController->Send(&ulintMsgValue, 1, parent,
                              VTK_MSG_SPY_READER_LOCAL_NUMBER_OF_LEVELS);
-      this->Controller->Receive(&ulintMsgValue, 1, parent,
+      this->GlobalController->Receive(&ulintMsgValue, 1, parent,
                                 VTK_MSG_SPY_READER_GLOBAL_NUMBER_OF_LEVELS);
       numberOfLevels=ulintMsgValue;
       }
-    
+
     // Send it to children.
     if(left<numProcessors)
       {
       if(leftHasBounds)
         {
-        this->Controller->Send(&ulintMsgValue, 1, left,
+        this->GlobalController->Send(&ulintMsgValue, 1, left,
                                VTK_MSG_SPY_READER_GLOBAL_NUMBER_OF_LEVELS);
         }
       if(right<numProcessors)
         {
         if(rightHasBounds)
           {
-          this->Controller->Send(&ulintMsgValue, 1, right,
+          this->GlobalController->Send(&ulintMsgValue, 1, right,
                                  VTK_MSG_SPY_READER_GLOBAL_NUMBER_OF_LEVELS);
           }
         }
       }
-    
-    if(numberOfLevels>hb->GetNumberOfLevels())
+
+    if(numberOfLevels>hbDS->GetNumberOfLevels())
       {
-      hb->SetNumberOfLevels(numberOfLevels);
+      hbDS->SetNumberOfLevels(numberOfLevels);
       }
     }
   // At this point, the global number of levels is set in each processor.
   // Update each level
+  // i.e. for each level synchronize the number of datasets (or pieces).
   unsigned int level;
-  int intMsgValue;
   for (level = 0; level<numberOfLevels; level++)
     {
-    int numberOfDataSets=hb->GetNumberOfDataSets(level);
+    int intMsgValue;
+    int numberOfDataSets= hbDS? hbDS->GetNumberOfDataSets(level):
+      mbDS->GetNumberOfBlocks();
     int totalNumberOfDataSets=numberOfDataSets;
     int leftNumberOfDataSets=0;
     int rightNumberOfDataSets=0;
@@ -1773,7 +2280,7 @@ void vtkSpyPlotReader::SetGlobalLevels(vtkHierarchicalDataSet *hb,
       if(leftHasBounds)
         {
         // Grab info the number of datasets from left child
-        this->Controller->Receive(&intMsgValue, 1, left,
+        this->GlobalController->Receive(&intMsgValue, 1, left,
                                   VTK_MSG_SPY_READER_LOCAL_NUMBER_OF_DATASETS);
         leftNumberOfDataSets=intMsgValue;
         }
@@ -1782,13 +2289,13 @@ void vtkSpyPlotReader::SetGlobalLevels(vtkHierarchicalDataSet *hb,
         if(rightHasBounds)
           {
           // Grab info the number of datasets from right child
-          this->Controller->Receive(&intMsgValue, 1, right,
+          this->GlobalController->Receive(&intMsgValue, 1, right,
                                     VTK_MSG_SPY_READER_LOCAL_NUMBER_OF_DATASETS);
           rightNumberOfDataSets=intMsgValue;
           }
         }
       }
-    
+
     int globalIndex;
     if(processNumber==0) // root
       {
@@ -1800,26 +2307,26 @@ void vtkSpyPlotReader::SetGlobalLevels(vtkHierarchicalDataSet *hb,
       {
       // Send local to parent, Receive global from the parent.
       intMsgValue=numberOfDataSets+leftNumberOfDataSets+rightNumberOfDataSets;
-      this->Controller->Send(&intMsgValue, 1, parent,
+      this->GlobalController->Send(&intMsgValue, 1, parent,
                              VTK_MSG_SPY_READER_LOCAL_NUMBER_OF_DATASETS);
-      this->Controller->Receive(&intMsgValue, 1, parent,
+      this->GlobalController->Receive(&intMsgValue, 1, parent,
                                 VTK_MSG_SPY_READER_GLOBAL_NUMBER_OF_DATASETS);
       totalNumberOfDataSets=intMsgValue;
-      this->Controller->Receive(&intMsgValue, 1, parent,
+      this->GlobalController->Receive(&intMsgValue, 1, parent,
                                 VTK_MSG_SPY_READER_GLOBAL_DATASETS_INDEX);
       globalIndex=intMsgValue;
       }
-    
+
     // Send it to children.
     if(left<numProcessors)
       {
       if(leftHasBounds)
         {
         intMsgValue=totalNumberOfDataSets;
-        this->Controller->Send(&intMsgValue, 1, left,
+        this->GlobalController->Send(&intMsgValue, 1, left,
                                VTK_MSG_SPY_READER_GLOBAL_NUMBER_OF_DATASETS);
         intMsgValue=globalIndex+numberOfDataSets;
-        this->Controller->Send(&intMsgValue, 1, left,
+        this->GlobalController->Send(&intMsgValue, 1, left,
                                VTK_MSG_SPY_READER_GLOBAL_DATASETS_INDEX);
         }
       if(right<numProcessors)
@@ -1827,49 +2334,77 @@ void vtkSpyPlotReader::SetGlobalLevels(vtkHierarchicalDataSet *hb,
         if(rightHasBounds)
           {
           intMsgValue=totalNumberOfDataSets;
-          this->Controller->Send(&intMsgValue, 1, right,
+          this->GlobalController->Send(&intMsgValue, 1, right,
                                  VTK_MSG_SPY_READER_GLOBAL_NUMBER_OF_DATASETS);
           intMsgValue=globalIndex+numberOfDataSets+leftNumberOfDataSets;
-          this->Controller->Send(&intMsgValue, 1, right,
+          this->GlobalController->Send(&intMsgValue, 1, right,
                                  VTK_MSG_SPY_READER_GLOBAL_DATASETS_INDEX);
           }
         }
       }
-    
+
     // Update the level.
     if(totalNumberOfDataSets>numberOfDataSets)
       {
-      hb->SetNumberOfDataSets(level,totalNumberOfDataSets);
-      int i;
-      if(globalIndex>0)
+      // save the current datasets
+      if (hbDS)
         {
-        // move the datasets to the right indices
-        // we have to start at the end because the
-        // original blocks location and final location
-        // may overlap.
-        int j;
-        for (i=numberOfDataSets-1, j=globalIndex+numberOfDataSets-1;
-             i>=0; --i, --j)
+        if (globalIndex==0)
           {
-          hb->SetDataSet(level,j,hb->GetDataSet(level,i));
+          hbDS->SetNumberOfDataSets(level, totalNumberOfDataSets);
           }
-        // add null pointers at the beginning
-        for (i = 0; i<globalIndex; i++)
+        else
           {
-          hb->SetDataSet(level,i,0);
+          vtkstd::vector<vtkSmartPointer<vtkUniformGrid> > datasets;
+          vtkstd::vector<vtkAMRBox> boxes;
+          int kk;
+          for (kk=0; kk < numberOfDataSets; kk++)
+            {
+            vtkAMRBox box;
+            vtkUniformGrid* ug = hbDS->GetDataSet(level, kk, box);
+            datasets.push_back(ug);
+            boxes.push_back(box);
+            }
+          hbDS->SetNumberOfDataSets(level, 0); // removes all current datasets.
+          hbDS->SetNumberOfDataSets(level, totalNumberOfDataSets);
+
+          // put the datasets back starting at globalIndex.
+          // All other indices are in their initialized state.
+          for (kk=0; kk < numberOfDataSets; kk++)
+            {
+            hbDS->SetDataSet(level, kk+globalIndex, boxes[kk], datasets[kk]);
+            }
           }
         }
-      // add null pointers at the end
-      for (i=globalIndex+numberOfDataSets;
-           i<totalNumberOfDataSets; i++)
+      else // if (mbDS)
         {
-        hb->SetDataSet(level,i,0);
+        if (globalIndex == 0)
+          {
+          mbDS->SetNumberOfBlocks(totalNumberOfDataSets);
+          }
+        else
+          {
+          int kk;
+          vtkstd::vector<vtkSmartPointer<vtkDataSet> > datasets;
+          for (kk=0; kk < numberOfDataSets; kk++)
+            {
+            datasets.push_back(vtkDataSet::SafeDownCast(mbDS->GetBlock(kk)));
+            }
+          mbDS->SetNumberOfBlocks(0); // removes all current blocks.
+          mbDS->SetNumberOfBlocks(totalNumberOfDataSets);
+          // put the datasets back starting at globalIndex.
+          // All other indices are in their initialized state.
+          for (kk=0; kk < numberOfDataSets; kk++)
+            {
+            mbDS->SetBlock(kk+globalIndex, datasets[kk]);
+            }
+          }
         }
       }
     } 
 }
 
-void createSpyPlotLevelArray(vtkCellData *cd, int size, int level)
+static void createSpyPlotLevelArray(vtkCellData *cd, int size, int level)
 {
   vtkDataArray *array=cd->GetArray("levels");
   if(array!=0)

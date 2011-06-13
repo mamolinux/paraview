@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPruneTreeFilter.cxx,v $
+  Module:    vtkPruneTreeFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,20 +12,28 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkPruneTreeFilter.h"
-#include "vtkTree.h"
-#include "vtkObjectFactory.h"
-#include "vtkPointData.h"
+
 #include "vtkCellData.h"
 #include "vtkInformation.h"
+#include "vtkMutableDirectedGraph.h"
+#include "vtkObjectFactory.h"
+#include "vtkOutEdgeIterator.h"
+#include "vtkPointData.h"
+#include "vtkSmartPointer.h"
 #include "vtkStringArray.h"
+#include "vtkTree.h"
+#include "vtkTreeDFSIterator.h"
 
-vtkCxxRevisionMacro(vtkPruneTreeFilter, "$Revision: 1.3 $");
+#include <vtksys/stl/utility>
+#include <vtksys/stl/vector>
+
 vtkStandardNewMacro(vtkPruneTreeFilter);
 
 
@@ -49,7 +57,6 @@ int vtkPruneTreeFilter::RequestData(
   vtkInformationVector** inputVector, 
   vtkInformationVector* outputVector)
 {
-  // Store the XML hieredgehy into a vtkTree
   vtkTree* inputTree = vtkTree::GetData(inputVector[0]);
   vtkTree* outputTree = vtkTree::GetData(outputVector);
 
@@ -60,10 +67,55 @@ int vtkPruneTreeFilter::RequestData(
     return 0;
     }
 
-  outputTree->DeepCopy(inputTree);
+  // Structure for building the tree.
+  vtkSmartPointer<vtkMutableDirectedGraph> builder =
+    vtkSmartPointer<vtkMutableDirectedGraph>::New();
 
-  // Now, prune the tree
-  outputTree->RemoveVertexAndDescendants(this->ParentVertex);
+  // Child iterator.
+  vtkSmartPointer<vtkOutEdgeIterator> it =
+    vtkSmartPointer<vtkOutEdgeIterator>::New();
+
+  // Get the input and builder vertex and edge data.
+  vtkDataSetAttributes *inputVertexData = inputTree->GetVertexData();
+  vtkDataSetAttributes *inputEdgeData = inputTree->GetEdgeData();
+  vtkDataSetAttributes *builderVertexData = builder->GetVertexData();
+  vtkDataSetAttributes *builderEdgeData = builder->GetEdgeData();
+  builderVertexData->CopyAllocate(inputVertexData);
+  builderEdgeData->CopyAllocate(inputEdgeData);
+
+  // Build a copy of the tree, skipping the parent vertex to remove.
+  vtksys_stl::vector< vtksys_stl::pair<vtkIdType, vtkIdType> > vertStack;
+  if (inputTree->GetRoot() != this->ParentVertex)
+    {
+    vertStack.push_back(vtksys_stl::make_pair(inputTree->GetRoot(), builder->AddVertex()));
+    }
+  while (!vertStack.empty())
+    {
+    vtkIdType tree_v = vertStack.back().first;
+    vtkIdType v = vertStack.back().second;
+    builderVertexData->CopyData(inputVertexData, tree_v, v);
+    vertStack.pop_back();
+    inputTree->GetOutEdges(tree_v, it);
+    while (it->HasNext())
+      {
+      vtkOutEdgeType tree_e = it->Next();
+      vtkIdType tree_child = tree_e.Target;
+      if (tree_child != this->ParentVertex)
+        {
+        vtkIdType child = builder->AddVertex();
+        vtkEdgeType e = builder->AddEdge(v, child);
+        builderEdgeData->CopyData(inputEdgeData, tree_e.Id, e.Id);
+        vertStack.push_back(vtksys_stl::make_pair(tree_child, child));
+        }
+      }
+    }
+
+  // Copy the structure into the output.
+  if (!outputTree->CheckedShallowCopy(builder))
+    {
+    vtkErrorMacro(<<"Invalid tree structure.");
+    return 0;
+    }
 
   return 1;
 }

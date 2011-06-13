@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMUndoStackBuilder.h,v $
+  Module:    vtkSMUndoStackBuilder.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -24,7 +24,6 @@
 // Applications can subclass vtkSMUndoStackBuilder to record GUI related
 // changes and add them to the undo stack.
 // .SECTION TODO
-// \li Compound proxies are not handled yet.
 // \li Mutiple clients are not supported. For now, the server can connect to only
 // one client.
 
@@ -33,17 +32,19 @@
 
 #include "vtkSMObject.h"
 
+class vtkPVXMLElement;
+class vtkSMGlobalPropertiesManager;
+class vtkSMProxy;
+class vtkSMUndoStack;
 class vtkSMUndoStackBuilderObserver;
 class vtkUndoElement;
 class vtkUndoSet;
-class vtkSMUndoStack;
-class vtkSMProxy;
 
 class VTK_EXPORT vtkSMUndoStackBuilder : public vtkSMObject
 {
 public:
   static vtkSMUndoStackBuilder* New();
-  vtkTypeRevisionMacro(vtkSMUndoStackBuilder, vtkSMObject);
+  vtkTypeMacro(vtkSMUndoStackBuilder, vtkSMObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -130,9 +131,17 @@ protected:
   virtual void OnUnRegisterProxy(const char* group, const char* name,
     vtkSMProxy*);
   virtual void OnPropertyModified(vtkSMProxy* proxy, const char* propname);
+  virtual void OnProxyStateChanged(vtkSMProxy* proxy, vtkPVXMLElement*
+    stateChange);
   virtual void OnUpdateInformation(vtkSMProxy* proxy);
   virtual void OnRegisterLink(const char* name);
   virtual void OnUnRegisterLink(const char* name);
+  virtual void OnRegisterGlobalPropertiesManager(vtkSMGlobalPropertiesManager*);
+  virtual void OnUnRegisterGlobalPropertiesManager(vtkSMGlobalPropertiesManager*);
+  virtual void GlobalPropertiesLinkAdded( const char* mgrname,
+    const char* globalname, vtkSMProxy* proxy, const char* propname);
+  virtual void GlobalPropertiesLinkRemoved( const char* mgrname,
+    const char* globalname, vtkSMProxy* proxy, const char* propname);
 
   vtkSMUndoStack* UndoStack;
   vtkIdType ConnectionID;

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStreamingDemandDrivenPipeline.h,v $
+  Module:    vtkStreamingDemandDrivenPipeline.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -38,7 +38,7 @@ class VTK_FILTERING_EXPORT vtkStreamingDemandDrivenPipeline : public vtkDemandDr
 {
 public:
   static vtkStreamingDemandDrivenPipeline* New();
-  vtkTypeRevisionMacro(vtkStreamingDemandDrivenPipeline,vtkDemandDrivenPipeline);
+  vtkTypeMacro(vtkStreamingDemandDrivenPipeline,vtkDemandDrivenPipeline);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -108,6 +108,23 @@ public:
   int GetUpdateNumberOfPieces(vtkInformation *);
   int SetUpdateGhostLevel(vtkInformation *, int n);
   int GetUpdateGhostLevel(vtkInformation *);
+  int SetUpdateResolution(int port, double r);
+  int SetUpdateResolution(vtkInformation *, double r);
+  double GetUpdateResolution(vtkInformation *);
+
+  // Description:
+  // Convenience method to set a particular minor update piece within
+  // a particular major update piece. For example, when streaming in
+  // parallel. This is needed in paraview, to let each processor set 
+  // their own piece locally, independent of processor.
+  int SetSplitUpdateExtent(int port, 
+                           int major, int minor,
+                           int numPieces, 
+                           int ghostLevel)
+  {
+    return this->SetUpdateExtent(port, major+minor, numPieces, ghostLevel);
+  }
+  
 
   // Description:
   // Get/Set the update extent for output ports that use Temporal Extents
@@ -143,6 +160,14 @@ public:
   double* GetWholeBoundingBox(int port);
 
   // Description:
+  // Set/Get the piece bounding box of an output port data object.
+  // The piece bounding box is meta data for data sets.  It gets
+  // set by the algorithm during the update extent information pass.
+  int SetPieceBoundingBox(int port, double bb[6]);
+  void GetPieceBoundingBox(int port, double bb[6]);
+  double* GetPieceBoundingBox(int port);
+
+  // Description:
   // Key defining a request to propagate the update extent upstream.
   static vtkInformationRequestKey* REQUEST_UPDATE_EXTENT();
 
@@ -150,6 +175,10 @@ public:
   // Key defining a request to propagate information about the update
   // extent downstream.
   static vtkInformationRequestKey* REQUEST_UPDATE_EXTENT_INFORMATION();
+
+  // Description:
+  // Key defining to propagate resolution changes up the pipeline.
+  static vtkInformationRequestKey* REQUEST_RESOLUTION_PROPAGATE();
 
   // Description:
   // Key for an algorithm to store in a request to tell this executive
@@ -188,6 +217,11 @@ public:
   static vtkInformationDoubleVectorKey* WHOLE_BOUNDING_BOX();
 
   // Description:
+  // Key to store the bounding box of a portion of the data set in 
+  // pipeline information.
+  static vtkInformationDoubleVectorKey* PIECE_BOUNDING_BOX();
+
+  // Description:
   // Key to specify the request for exact extent in pipeline information.
   static vtkInformationIntegerKey* EXACT_EXTENT();
 
@@ -204,8 +238,19 @@ public:
   static vtkInformationDoubleVectorKey* UPDATE_TIME_STEPS();
 
   // Description:
-  // Key to specify from 0 to 1 the priority of this update extent
+  // Key that specifies from 0.0 to 1.0 the pipeline computed priority 
+  // of this update extent. 0.0 means does not contribute and can 
+  // be skipped.
   static vtkInformationDoubleKey* PRIORITY();
+
+  // Description:
+  // Key that specifies a requested resolution level for this update
+  // extent. 0.0 is very low and 1.0 is full resolution.
+  static vtkInformationDoubleKey* UPDATE_RESOLUTION();
+
+  // Description:
+  // Used internally to validate meta information as it flows through pipeline
+  static vtkInformationIntegerKey* REMOVE_ATTRIBUTE_INFORMATION();
 
   // Description:
   // The following keys are meant to be used by an algorithm that 
@@ -226,9 +271,28 @@ public:
   // The id (either index or global id) being requested
   static vtkInformationIdTypeKey* FAST_PATH_OBJECT_ID();
 
+  // Description:
+  // Issues pipeline request to determine and return the priority of the 
+  // piece described by the current update extent. The priority is a 
+  // number between 0.0 and 1.0 with 0 meaning skippable (REQUEST_DATA 
+  // not needed) and 1.0 meaning important. 
+  double ComputePriority()
+    {
+      return this->ComputePriority(0);
+    }
+  virtual double ComputePriority(int port);
+
 protected:
   vtkStreamingDemandDrivenPipeline();
   ~vtkStreamingDemandDrivenPipeline();
+
+  // Description:
+  // Called before RequestUpdateExtent() pass on the algorithm. Here we remove
+  // all update-related keys from the input information.
+  // Currently this only removes the fast-path related keys.
+  virtual void ResetUpdateInformation(vtkInformation* request,
+    vtkInformationVector** inInfoVec,
+    vtkInformationVector* outInfoVec);
 
   // Keep track of the update time request corresponding to the
   // previous executing. If the previous update request did not

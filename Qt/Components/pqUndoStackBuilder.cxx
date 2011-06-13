@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqUndoStackBuilder.cxx,v $
+   Module:    pqUndoStackBuilder.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -46,7 +46,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqProxyUnRegisterUndoElement.h"
 
 vtkStandardNewMacro(pqUndoStackBuilder);
-vtkCxxRevisionMacro(pqUndoStackBuilder, "$Revision: 1.5 $");
 //-----------------------------------------------------------------------------
 pqUndoStackBuilder::pqUndoStackBuilder()
 {
@@ -189,7 +188,17 @@ void pqUndoStackBuilder::OnPropertyModified(vtkSMProxy* proxy,
     return;
     }
 
-  if (proxy->IsA("vtkSMNewWidgetRepresentationProxy"))
+  if (proxy->IsA("vtkSMScalarBarWidgetRepresentationProxy"))
+    {
+    // For scalar bar, we don't want the position changes to get recorded in the
+    // undo-stack automatically.
+    vtkSMProperty* prop = proxy->GetProperty(pname);
+    if (prop && prop->GetInformationProperty())
+      {
+      return;
+      }
+    }
+  else if (proxy->IsA("vtkSMNewWidgetRepresentationProxy"))
     {
     // We don't record 3D widget changes.
     return;
@@ -210,6 +219,8 @@ void pqUndoStackBuilder::OnPropertyModified(vtkSMProxy* proxy,
     // Ignore interaction changes.
     const char* names[] = {
       "CameraPosition", "CameraFocalPoint", 
+      "CameraViewAngle",
+      "CameraParallelScale",
       "CameraViewUp", "CameraClippingRange", "CenterOfRotation", 0};
     for (int cc=0; names[cc]; cc++)
       {

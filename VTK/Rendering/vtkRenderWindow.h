@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkRenderWindow.h,v $
+  Module:    vtkRenderWindow.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -55,22 +55,46 @@ class vtkUnsignedCharArray;
 #define VTK_STEREO_RIGHT        5
 #define VTK_STEREO_DRESDEN      6
 #define VTK_STEREO_ANAGLYPH     7
+#define VTK_STEREO_CHECKERBOARD 8
 
-#define VTK_CURSOR_DEFAULT  0
-#define VTK_CURSOR_ARROW    1
-#define VTK_CURSOR_SIZENE   2
-#define VTK_CURSOR_SIZENW   3
-#define VTK_CURSOR_SIZESW   4
-#define VTK_CURSOR_SIZESE   5
-#define VTK_CURSOR_SIZENS   6
-#define VTK_CURSOR_SIZEWE   7
-#define VTK_CURSOR_SIZEALL  8
-#define VTK_CURSOR_HAND     9
+#define VTK_CURSOR_DEFAULT   0
+#define VTK_CURSOR_ARROW     1
+#define VTK_CURSOR_SIZENE    2
+#define VTK_CURSOR_SIZENW    3
+#define VTK_CURSOR_SIZESW    4
+#define VTK_CURSOR_SIZESE    5
+#define VTK_CURSOR_SIZENS    6
+#define VTK_CURSOR_SIZEWE    7
+#define VTK_CURSOR_SIZEALL   8
+#define VTK_CURSOR_HAND      9
+#define VTK_CURSOR_CROSSHAIR 10
+
+// Description:
+// This macro is used to print error message coming from the graphic library
+// (OpenGL for instance) used to actually implement the rendering algorithms.
+// It is only active in debug mode and has no cost in release mode.
+// In debug mode, if reports errors only if flag ReportGraphicError is true
+// on the render window (initial value is false).
+// Signature is:
+// void vtkGraphicErrorMacro(vtkRenderWindow *renderWindow,const char *message)
+#ifdef VTK_LEAN_AND_MEAN
+# define vtkGraphicErrorMacro(renderWindow,message)
+#else
+# define vtkGraphicErrorMacro(renderWindow,message)                     \
+  if(renderWindow->GetReportGraphicErrors())                            \
+    {                                                                   \
+    renderWindow->CheckGraphicError();                                  \
+    if(renderWindow->HasGraphicError())                                 \
+      {                                                                 \
+      vtkErrorMacro(<<message<<" "<<renderWindow->GetLastGraphicErrorString()); \
+      }                                                                 \
+    }
+#endif
 
 class VTK_RENDERING_EXPORT vtkRenderWindow : public vtkWindow
 {
 public:
-  vtkTypeRevisionMacro(vtkRenderWindow,vtkWindow);
+  vtkTypeMacro(vtkRenderWindow,vtkWindow);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -118,10 +142,15 @@ public:
   virtual void Frame() = 0;
 
   // Description:
+  // Block the thread until the actual rendering is finished().
+  // Useful for measurement only.
+  virtual void WaitForCompletion()=0;
+  
+  // Description:
   // Performed at the end of the rendering process to generate image.
   // This is typically done right before swapping buffers.
   virtual void CopyResultFrame();
-
+  
   // Description:
   // Create an interactor to control renderers in this window. We need
   // to know what type of interactor to create, because we might be in
@@ -226,6 +255,9 @@ public:
     {this->SetStereoType(VTK_STEREO_DRESDEN);}
   void SetStereoTypeToAnaglyph()
     {this->SetStereoType(VTK_STEREO_ANAGLYPH);}
+  void SetStereoTypeToCheckerboard()
+    {this->SetStereoType(VTK_STEREO_CHECKERBOARD);}
+
   const char *GetStereoTypeAsString();
 
   // Description:
@@ -279,7 +311,7 @@ public:
   vtkSetMacro(SwapBuffers,int);
   vtkGetMacro(SwapBuffers,int);
   vtkBooleanMacro(SwapBuffers,int);
-
+  
   // Description:
   // Set/Get the pixel data of an image, transmitted as RGBRGBRGB. The
   // front argument indicates if the front buffer should be used or the back
@@ -444,9 +476,15 @@ public:
   virtual void SetParentInfo(char *) = 0;
 
   // Description:
-  // Make this the current window.
+  // Attempt to make this window the current graphics context for the calling
+  // thread.
   virtual void MakeCurrent() = 0;
 
+  // Description:
+  // Tells if this window is the current graphics context for the calling
+  // thread.
+  virtual bool IsCurrent()=0;
+  
   // Description:
   // If called, allow MakeCurrent() to skip cache-check when called.
   // MakeCurrent() reverts to original behavior of cache-checking
@@ -491,6 +529,27 @@ public:
   vtkGetMacro(StencilCapable, int);
   vtkBooleanMacro(StencilCapable, int);
   
+  // Description:
+  // Turn on/off report of graphic errors. Initial value is false (off).
+  // This flag is used by vtkGraphicErrorMacro.
+  vtkSetMacro(ReportGraphicErrors,int);
+  vtkGetMacro(ReportGraphicErrors,int);
+  vtkBooleanMacro(ReportGraphicErrors,int);
+  
+  // Description:
+  // Update graphic error status, regardless of ReportGraphicErrors flag.
+  // It means this method can be used in any context and is not restricted to
+  // debug mode.
+  virtual void CheckGraphicError()=0;
+  
+  // Description:
+  // Return the last graphic error status. Initial value is false.
+  virtual int HasGraphicError()=0;
+  
+  // Description:
+  // Return a string matching the last graphic error status.
+  virtual const char *GetLastGraphicErrorString()=0;
+  
 protected:
   vtkRenderWindow();
   ~vtkRenderWindow();
@@ -534,7 +593,16 @@ protected:
   int AnaglyphColorMask[2];
   int MultiSamples;
   int StencilCapable;
+  
+  // Description:
+  // Boolean flag telling if errors from the graphic library have to be
+  // reported by vtkGraphicErrorMacro. Initial value is false (off).
+  int ReportGraphicErrors;
 
+  // Description:
+  // The universal time since the last abort check occurred.
+  double AbortCheckTime;
+  
 private:
   vtkRenderWindow(const vtkRenderWindow&);  // Not implemented.
   void operator=(const vtkRenderWindow&);  // Not implemented.

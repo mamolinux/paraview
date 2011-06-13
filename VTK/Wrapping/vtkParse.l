@@ -7,11 +7,15 @@ This file must be translated to C and modified to build everywhere.
 
 Run flex like this:
 
-  flex -olex.yy.c vtkParse.l
+  flex --nounput -olex.yy.c vtkParse.l
 
 Modify lex.yy.c:
-  - remove yyunput function
   - remove TABs
+  - change yy_n_chars declarations from "int yy_n_chars;" to
+    "size_t yy_n_chars;" in both the yy_buffer_state structure
+    and the global scope.
+  - change num_to_read declaration from "int num_to_read;" to
+    "size_t num_to_read;" in yy_get_next_buffer function.
 
 */
 
@@ -26,6 +30,7 @@ Modify lex.yy.c:
 #define YY_SKIP_YYWRAP
 
 #ifdef _WIN32
+#pragma warning ( disable : 4018 )
 #pragma warning ( disable : 4127 )
 #pragma warning ( disable : 4131 )
 #pragma warning ( disable : 4244 )
@@ -206,11 +211,14 @@ Modify lex.yy.c:
 "vtkGetVector6Macro"   return(GetVector6Macro);
 "vtkSetVectorMacro"    return(SetVectorMacro);
 "vtkGetVectorMacro"    return(GetVectorMacro);
-"vtkViewportCoordinateMacro"     return(ViewportCoordinateMacro);
+"vtkViewportCoordinateMacro" return(ViewportCoordinateMacro);
 "vtkWorldCoordinateMacro" return(WorldCoordinateMacro);
+"vtkExportedTypeMacro" return(TypeMacro);
+"vtkExportedTypeRevisionMacro" return(TypeMacro);
 "vtkTypeMacro"         return(TypeMacro);
 "vtkTypeRevisionMacro" return(TypeMacro);
 "VTK_LEGACY"           return(VTK_LEGACY);
+"VTK_WRAP_EXTERN"      return(VTK_WRAP_EXTERN);
 "vtkTypeInt8"          return(TypeInt8);
 "vtkTypeUInt8"         return(TypeUInt8);
 "vtkTypeInt16"         return(TypeInt16);

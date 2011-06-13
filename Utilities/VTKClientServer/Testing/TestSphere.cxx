@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: TestSphere.cxx,v $
+  Module:    TestSphere.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

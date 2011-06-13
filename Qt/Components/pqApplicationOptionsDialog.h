@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqApplicationOptionsDialog.h,v $
+   Module:    pqApplicationOptionsDialog.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -29,7 +29,6 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-
 #ifndef _pqApplicationOptionsDialog_h
 #define _pqApplicationOptionsDialog_h
 
@@ -37,16 +36,21 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqComponentsExport.h"
 #include "pqOptionsDialog.h"
 
-
-/// dialog class that allows editing of application wide settings
+/// pqApplicationOptionsDialog dialog class that allows editing of application
+/// wide settings. The constructor also iterates over all loaded plugins to
+/// add panels from the plugins. It also listens to plugin loaded signals to
+/// keep the dialog updated as new plugins are loaded.
 class PQCOMPONENTS_EXPORT pqApplicationOptionsDialog : public pqOptionsDialog
 {
   Q_OBJECT
-
 public:
   pqApplicationOptionsDialog(QWidget *parent=0);
-  ~pqApplicationOptionsDialog();
 
+protected slots:
+  void pluginLoaded(QObject* plugin_interface);
+
+private:
+  Q_DISABLE_COPY(pqApplicationOptionsDialog)
 };
 
 #endif

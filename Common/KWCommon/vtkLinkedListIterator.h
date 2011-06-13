@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkLinkedListIterator.h,v $
+  Module:    vtkLinkedListIterator.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

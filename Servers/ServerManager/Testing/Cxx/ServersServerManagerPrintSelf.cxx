@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: ServersServerManagerPrintSelf.cxx,v $
+  Module:    ServersServerManagerPrintSelf.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -35,7 +35,7 @@
 #include "vtkSMCameraProxy.h"
 #include "vtkSMClientDeliveryStrategyProxy.h"
 #include "vtkSMCompositeKeyFrameProxy.h"
-#include "vtkSMCompoundProxy.h"
+#include "vtkSMCompoundSourceProxy.h"
 #include "vtkSMCompoundProxyDefinitionLoader.h"
 #include "vtkSMConnectionCleanerProxy.h"
 #include "vtkSMDataTypeDomain.h"
@@ -48,8 +48,6 @@
 #include "vtkSMEnumerationDomain.h"
 #include "vtkSMExponentialKeyFrameProxy.h"
 #include "vtkSMExtentDomain.h"
-#include "vtkSMExtractLocationsProxy.h"
-#include "vtkSMExtractSelectionProxy.h"
 #include "vtkSMFieldDataDomain.h"
 #include "vtkSMIntArrayInformationHelper.h"
 #include "vtkSMFileListDomain.h"
@@ -69,17 +67,15 @@
 #include "vtkSMMaterialLoaderProxy.h"
 #include "vtkSMNullProxy.h"
 #include "vtkSMNumberOfGroupsDomain.h"
-#include "vtkSMNumberOfPartsDomain.h"
 #include "vtkSMObject.h"
 #include "vtkSMOrderedPropertyIterator.h"
-#include "vtkSMPart.h"
+#include "vtkSMOutputPort.h"
 #include "vtkSMPQStateLoader.h"
 #include "vtkSMPropertyAdaptor.h"
 #include "vtkSMProperty.h"
 #include "vtkSMPropertyIterator.h"
 #include "vtkSMPropertyLink.h"
 #include "vtkSMPropertyModificationUndoElement.h"
-#include "vtkSMPropertyStatusManager.h"
 #include "vtkSMProxyGroupDomain.h"
 #include "vtkSMProxy.h"
 #include "vtkSMProxyDefinitionIterator.h"
@@ -90,7 +86,6 @@
 #include "vtkSMProxyProperty.h"
 #include "vtkSMProxyRegisterUndoElement.h"
 #include "vtkSMProxyUnRegisterUndoElement.h"
-#include "vtkSMPVDWriterProxy.h"
 #include "vtkSMPVLookupTableProxy.h"
 #include "vtkSMPWriterProxy.h"
 #include "vtkSMRampKeyFrameProxy.h"
@@ -110,7 +105,6 @@
 #include "vtkSMStringListRangeDomain.h"
 #include "vtkSMStringVectorProperty.h"
 #include "vtkSMSubPropertyIterator.h"
-#include "vtkSMSummaryHelperProxy.h"
 #include "vtkSMTesting.h"
 #include "vtkSMTimeRangeInformationHelper.h"
 #include "vtkSMTimeStepsInformationHelper.h"
@@ -123,8 +117,6 @@
 #include "vtkSMVectorProperty.h"
 #include "vtkSMWidgetRepresentationProxy.h"
 #include "vtkSMWriterProxy.h"
-#include "vtkSMXDMFInformationHelper.h"
-#include "vtkSMXDMFPropertyDomain.h"
 #include "vtkSMXMLParser.h"
 #include "vtkSMXMLPVAnimationWriterProxy.h"
 
@@ -177,7 +169,7 @@ int main(int , char *[])
   c = vtkSMCameraLink::New(); c->Print( cout ); c->Delete();
   c = vtkSMCameraManipulatorProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMCameraProxy::New(); c->Print( cout ); c->Delete();
-  c = vtkSMCompoundProxy::New(); c->Print( cout ); c->Delete();
+  c = vtkSMCompoundSourceProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMCompoundProxyDefinitionLoader::New(); c->Print( cout ); c->Delete();
   c = vtkSMCompositeKeyFrameProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMClientDeliveryStrategyProxy::New(); c->Print( cout ); c->Delete();
@@ -191,8 +183,6 @@ int main(int , char *[])
   c = vtkSMEnumerationDomain::New(); c->Print( cout ); c->Delete();
   c = vtkSMExponentialKeyFrameProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMExtentDomain::New(); c->Print( cout ); c->Delete();
-  c = vtkSMExtractLocationsProxy::New(); c->Print( cout ); c->Delete();
-  c = vtkSMExtractSelectionProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMFieldDataDomain::New(); c->Print( cout ); c->Delete();
   c = vtkSMFileListDomain::New(); c->Print( cout ); c->Delete();
   c = vtkSMFixedTypeDomain::New(); c->Print( cout ); c->Delete();
@@ -212,17 +202,15 @@ int main(int , char *[])
   c = vtkSMMaterialLoaderProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMNullProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMNumberOfGroupsDomain::New(); c->Print( cout ); c->Delete();
-  c = vtkSMNumberOfPartsDomain::New(); c->Print( cout ); c->Delete();
   c = vtkSMObject::New(); c->Print( cout ); c->Delete();
   c = vtkSMOrderedPropertyIterator::New(); c->Print( cout ); c->Delete();
-  c = vtkSMPart::New(); c->Print( cout ); c->Delete();
+  c = vtkSMOutputPort::New(); c->Print( cout ); c->Delete();
   c = vtkSMPQStateLoader::New(); c->Print( cout ); c->Delete();
   c = vtkSMPropertyAdaptor::New(); c->Print( cout ); c->Delete();
   c = vtkSMProperty::New(); c->Print( cout ); c->Delete();
   c = vtkSMPropertyIterator::New(); c->Print( cout ); c->Delete();
   c = vtkSMPropertyLink::New(); c->Print( cout ); c->Delete();
   c = vtkSMPropertyModificationUndoElement::New(); c->Print( cout ); c->Delete();
-  c = vtkSMPropertyStatusManager::New(); c->Print( cout ); c->Delete();
   c = vtkSMProxyGroupDomain::New(); c->Print( cout ); c->Delete();
   c = vtkSMProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMProxyDefinitionIterator::New(); c->Print( cout ); c->Delete();
@@ -233,7 +221,6 @@ int main(int , char *[])
   c = vtkSMProxyProperty::New(); c->Print( cout ); c->Delete();
   c = vtkSMProxyRegisterUndoElement::New(); c->Print( cout ); c->Delete();
   c = vtkSMProxyUnRegisterUndoElement::New(); c->Print( cout ); c->Delete();
-  c = vtkSMPVDWriterProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMPVLookupTableProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMPWriterProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMRampKeyFrameProxy::New(); c->Print( cout ); c->Delete();
@@ -253,7 +240,6 @@ int main(int , char *[])
   c = vtkSMStringListRangeDomain::New(); c->Print( cout ); c->Delete();
   c = vtkSMStringVectorProperty::New(); c->Print( cout ); c->Delete();
   c = vtkSMSubPropertyIterator::New(); c->Print( cout ); c->Delete();
-  c = vtkSMSummaryHelperProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMTesting::New(); c->Print( cout ); c->Delete();
   c = vtkSMTimeRangeInformationHelper::New(); c->Print( cout ); c->Delete();
   c = vtkSMTimeStepsInformationHelper::New(); c->Print( cout ); c->Delete();
@@ -266,8 +252,6 @@ int main(int , char *[])
   c = vtkSMVectorProperty::New(); c->Print( cout ); c->Delete();
   c = vtkSMWidgetRepresentationProxy::New(); c->Print( cout ); c->Delete();
   c = vtkSMWriterProxy::New(); c->Print( cout ); c->Delete();
-  c = vtkSMXDMFInformationHelper::New(); c->Print( cout ); c->Delete();
-  c = vtkSMXDMFPropertyDomain::New(); c->Print( cout ); c->Delete();
   c = vtkSMXMLParser::New(); c->Print( cout ); c->Delete();
   c = vtkSMXMLPVAnimationWriterProxy::New(); c->Print( cout ); c->Delete();
 

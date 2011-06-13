@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAnimationCue.cxx,v $
+   Module:    pqAnimationCue.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -81,6 +81,10 @@ pqAnimationCue::pqAnimationCue(const QString& group, const QString& name,
   this->Internal->VTKConnect->Connect(
     proxy->GetProperty("AnimatedElement"), vtkCommand::ModifiedEvent,
     this, SIGNAL(modified()));
+
+  this->Internal->VTKConnect->Connect(
+    proxy->GetProperty("Enabled"), vtkCommand::ModifiedEvent,
+    this, SLOT(onEnabledModified()));
 
   this->onManipulatorModified();
 }
@@ -154,6 +158,27 @@ void pqAnimationCue::setDefaultPropertyValues()
   pqSMAdaptor::setEnumerationProperty(proxy->GetProperty("TimeMode"),
     "Normalized");
   proxy->UpdateVTKObjects();
+}
+
+//-----------------------------------------------------------------------------
+void pqAnimationCue::setEnabled(bool enable)
+{
+  pqSMAdaptor::setElementProperty(this->getProxy()->GetProperty("Enabled"),
+    enable? 1 : 0);
+  this->getProxy()->UpdateVTKObjects();
+}
+
+//-----------------------------------------------------------------------------
+bool pqAnimationCue::isEnabled() const
+{
+  return pqSMAdaptor::getElementProperty(
+    this->getProxy()->GetProperty("Enabled")).toBool();
+}
+
+//-----------------------------------------------------------------------------
+void pqAnimationCue::onEnabledModified()
+{
+  emit this->enabled(this->isEnabled());
 }
 
 //-----------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMFileSeriesReaderProxy.h,v $
+  Module:    vtkSMFileSeriesReaderProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,7 @@ class VTK_EXPORT vtkSMFileSeriesReaderProxy : public vtkSMSourceProxy
 {
 public:
   static vtkSMFileSeriesReaderProxy* New();
-  vtkTypeRevisionMacro(vtkSMFileSeriesReaderProxy, vtkSMSourceProxy);
+  vtkTypeMacro(vtkSMFileSeriesReaderProxy, vtkSMSourceProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 protected:

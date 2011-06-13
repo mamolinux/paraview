@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   Visualization Toolkit
-Module:    $RCSfile: vtkDataObjectTypes.cxx,v $
+Module:    vtkDataObjectTypes.cxx
 
 Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
 All rights reserved.
@@ -17,31 +17,38 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkInstantiator.h"
 #include "vtkObjectFactory.h"
 
-#include  "vtkPolyData.h"
-#include  "vtkStructuredPoints.h"
-#include  "vtkStructuredGrid.h"
-#include  "vtkRectilinearGrid.h"
-#include  "vtkUnstructuredGrid.h"
-#include  "vtkPiecewiseFunction.h"
-#include  "vtkImageData.h"
+#include  "vtkAnnotation.h"
+#include  "vtkAnnotationLayers.h"
+#include  "vtkCompositeDataSet.h"
 #include  "vtkDataObject.h"
 #include  "vtkDataSet.h"
-#include  "vtkPointSet.h"
-#include  "vtkUniformGrid.h"
-#include  "vtkCompositeDataSet.h"
-#include  "vtkMultiGroupDataSet.h"
-#include  "vtkMultiBlockDataSet.h"
-#include  "vtkHierarchicalDataSet.h"
-#include  "vtkHierarchicalBoxDataSet.h"
+#include  "vtkDirectedAcyclicGraph.h"
+#include  "vtkDirectedGraph.h"
 #include  "vtkGenericDataSet.h"
-#include  "vtkHyperOctree.h"
-#include  "vtkTemporalDataSet.h"
-#include  "vtkTable.h"
 #include  "vtkGraph.h"
-#include  "vtkTree.h"
+#include  "vtkHierarchicalBoxDataSet.h"
+#include  "vtkHyperOctree.h"
+#include  "vtkImageData.h"
+#include  "vtkMultiBlockDataSet.h"
+#include  "vtkMultiPieceDataSet.h"
+#include  "vtkPiecewiseFunction.h"
+#include  "vtkPointSet.h"
+#include  "vtkPolyData.h"
+#include  "vtkRectilinearGrid.h"
 #include  "vtkSelection.h"
+#include  "vtkStructuredGrid.h"
+#include  "vtkStructuredPoints.h"
+#include  "vtkTable.h"
+#include  "vtkTemporalDataSet.h"
+#include  "vtkTree.h"
+#include  "vtkUndirectedGraph.h"
+#include  "vtkUniformGrid.h"
+#include  "vtkUnstructuredGrid.h"
 
-vtkCxxRevisionMacro(vtkDataObjectTypes, "$Revision: 1.3 $");
+#ifdef VTK_USE_N_WAY_ARRAYS
+#include  "vtkArrayData.h"
+#endif
+
 vtkStandardNewMacro(vtkDataObjectTypes);
 
 // This list should contain the data object class names in
@@ -60,9 +67,9 @@ static const char* vtkDataObjectTypesStrings[] = {
   "vtkPointSet",
   "vtkUniformGrid",
   "vtkCompositeDataSet", 
-  "vtkMultiGroupDataSet", 
+  "vtkMultiGroupDataSet", // OBSOLETE
   "vtkMultiBlockDataSet", 
-  "vtkHierarchicalDataSet",
+  "vtkHierarchicalDataSet", // OBSOLETE
   "vtkHierarchicalBoxDataSet", 
   "vtkGenericDataSet", 
   "vtkHyperOctree", 
@@ -71,6 +78,11 @@ static const char* vtkDataObjectTypesStrings[] = {
   "vtkGraph", 
   "vtkTree", 
   "vtkSelection",
+  "vtkDirectedGraph", 
+  "vtkUndirectedGraph", 
+  "vtkMultiPieceDataSet",
+  "vtkDirectedAcyclicGraph",
+  "vtkArrayData",
   NULL
 };
 
@@ -135,6 +147,8 @@ vtkDataObject* vtkDataObjectTypes::NewDataObject(const char* type)
 {
   if (!type)
     {
+    vtkGenericWarningMacro("NewDataObject(): You are trying to instantiate DataObjectType \"" << type 
+               << "\" which does not exist.");
     return 0;
     }
 
@@ -171,17 +185,9 @@ vtkDataObject* vtkDataObjectTypes::NewDataObject(const char* type)
     {
     return vtkUniformGrid::New();
     }
-  else if(strcmp(type, "vtkMultiGroupDataSet") == 0)
-    {
-    return vtkMultiGroupDataSet::New();
-    }
   else if(strcmp(type, "vtkMultiBlockDataSet") == 0)
     {
     return vtkMultiBlockDataSet::New();
-    }
-  else if(strcmp(type, "vtkHierarchicalDataSet") == 0)
-    {
-    return vtkHierarchicalDataSet::New();
     }
   else if(strcmp(type, "vtkHierarchicalBoxDataSet") == 0)
     {
@@ -199,10 +205,6 @@ vtkDataObject* vtkDataObjectTypes::NewDataObject(const char* type)
     {
     return vtkTable::New();
     }
-  else if(strcmp(type, "vtkGraph") == 0)
-    {
-    return vtkGraph::New();
-    }
   else if(strcmp(type, "vtkTree") == 0)
     {
     return vtkTree::New();
@@ -211,6 +213,36 @@ vtkDataObject* vtkDataObjectTypes::NewDataObject(const char* type)
     {
     return vtkSelection::New();
     }
+  else if(strcmp(type, "vtkDirectedGraph") == 0)
+    {
+    return vtkDirectedGraph::New();
+    }
+  else if(strcmp(type, "vtkUndirectedGraph") == 0)
+    {
+    return vtkUndirectedGraph::New();
+    }
+  else if(strcmp(type, "vtkMultiPieceDataSet") == 0)
+    {
+    return vtkMultiPieceDataSet::New();
+    }
+  else if(strcmp(type, "vtkDirectedAcyclicGraph") == 0)
+    {
+    return vtkDirectedAcyclicGraph::New();
+    }
+  else if(strcmp(type, "vtkAnnotation") == 0)
+    {
+    return vtkAnnotation::New();
+    }
+  else if(strcmp(type, "vtkAnnotationLayers") == 0)
+    {
+    return vtkAnnotationLayers::New();
+    }
+#ifdef VTK_USE_N_WAY_ARRAYS
+  else if(strcmp(type, "vtkArrayData") == 0)
+    {
+    return vtkArrayData::New();
+    }
+#endif
   else if(vtkObject* obj = vtkInstantiator::CreateInstance(type))
     {
     vtkDataObject* data = vtkDataObject::SafeDownCast(obj);
@@ -218,8 +250,17 @@ vtkDataObject* vtkDataObjectTypes::NewDataObject(const char* type)
       {
       obj->Delete();
       }
+
+    if(data == NULL)
+      {
+      vtkGenericWarningMacro("NewDataObject(): You are trying to instantiate DataObjectType \"" << type 
+                 << "\" which does not exist.");
+      }
     return data;
     }
+
+  vtkGenericWarningMacro("NewDataObject(): You are trying to instantiate DataObjectType \"" << type 
+             << "\" which does not exist.");
 
   return 0;
 }

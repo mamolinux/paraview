@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: ImportExport.cxx,v $
+  Module:    ImportExport.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -78,7 +78,7 @@ int ImportExport( int argc, char *argv[] )
   importer->SetDataExtentToWholeExtent();
   importer->SetDataScalarTypeToShort();
   importer->SetImportVoidPointer(data);
-
+  importer->SetScalarArrayName("importedScalars");
 
   vtkImageViewer *viewer = vtkImageViewer::New();
   viewer->SetInputConnection(importer->GetOutputPort());

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMBlockDeliveryRepresentationProxy.cxx,v $
+  Module:    vtkSMBlockDeliveryRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,12 +18,13 @@
 #include "vtkDataObject.h"
 #include "vtkObjectFactory.h"
 #include "vtkProcessModule.h"
+#include "vtkPVDataInformation.h"
 #include "vtkSmartPointer.h"
 #include "vtkSMClientDeliveryStrategyProxy.h"
 #include "vtkSMIdTypeVectorProperty.h"
+#include "vtkSMPropertyHelper.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMSourceProxy.h"
-#include "vtkSMIntVectorProperty.h"
 
 #include <vtkstd/map>
 
@@ -72,15 +73,17 @@ public:
 };
 
 vtkStandardNewMacro(vtkSMBlockDeliveryRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMBlockDeliveryRepresentationProxy, "$Revision: 1.5 $");
 //----------------------------------------------------------------------------
 vtkSMBlockDeliveryRepresentationProxy::vtkSMBlockDeliveryRepresentationProxy()
 {
-  this->BlockFilter = 0;
+  this->PreProcessor = 0;
+  this->Streamer = 0;
   this->CacheDirty = false;
+  this->UpdateStrategy = 0;
   this->DeliveryStrategy = 0;
   this->Reduction = 0;
   this->CacheSize = 2;
+  this->CompositeDataSetIndex = 0;
   this->Internal = new vtkInternal();
 }
 
@@ -93,41 +96,8 @@ vtkSMBlockDeliveryRepresentationProxy::~vtkSMBlockDeliveryRepresentationProxy()
     this->DeliveryStrategy->Delete();
     this->DeliveryStrategy = 0;
     }
-
+  this->UpdateStrategy = 0;
   delete this->Internal;
-}
-
-//----------------------------------------------------------------------------
-void vtkSMBlockDeliveryRepresentationProxy::SetFieldType(int ft)
-{
-  if (this->BlockFilter)
-    {
-    vtkSMIntVectorProperty* ivp = vtkSMIntVectorProperty::SafeDownCast(
-      this->BlockFilter->GetProperty("FieldType"));
-    if (ivp)
-      {
-      ivp->SetElement(0, ft);
-      this->BlockFilter->UpdateProperty("FieldType");
-      this->CacheDirty = true;
-      }
-    }
-}
-
-
-//----------------------------------------------------------------------------
-void vtkSMBlockDeliveryRepresentationProxy::SetProcessID(int id)
-{
-  if (this->BlockFilter)
-    {
-    vtkSMIntVectorProperty* ivp = vtkSMIntVectorProperty::SafeDownCast(
-      this->BlockFilter->GetProperty("ProcessID"));
-    if (ivp)
-      {
-      ivp->SetElement(0, id);
-      this->BlockFilter->UpdateProperty("ProcessID");
-      this->CacheDirty = true;
-      }
-    }
 }
 
 //----------------------------------------------------------------------------
@@ -145,10 +115,17 @@ bool vtkSMBlockDeliveryRepresentationProxy::BeginCreateVTKObjects()
     return false;
     }
 
+  this->PreProcessor = vtkSMSourceProxy::SafeDownCast(
+    this->GetSubProxy("PreProcessor"));
+  if (this->PreProcessor)
+    {
+    this->PreProcessor->SetServers(vtkProcessModule::DATA_SERVER);
+    }
+
   // Block filter is used to deliver only 1 block of data to the client.
-  this->BlockFilter = vtkSMSourceProxy::SafeDownCast(
-    this->GetSubProxy("BlockFilter"));
-  this->BlockFilter->SetServers(vtkProcessModule::DATA_SERVER);
+  this->Streamer = vtkSMSourceProxy::SafeDownCast(
+    this->GetSubProxy("Streamer"));
+  this->Streamer->SetServers(vtkProcessModule::DATA_SERVER);
 
   this->Reduction = vtkSMSourceProxy::SafeDownCast(
     this->GetSubProxy("Reduction"));
@@ -184,19 +161,27 @@ bool vtkSMBlockDeliveryRepresentationProxy::CreatePipeline(vtkSMSourceProxy* inp
   // * to deliver chunk of data.
 
   // Create the strategy use to update the representation.
-  vtkSMRepresentationStrategy* strategy = vtkSMRepresentationStrategy::SafeDownCast(
+  this->UpdateStrategy = vtkSMRepresentationStrategy::SafeDownCast(
     pxm->NewProxy("strategies", "BlockDeliveryStrategy"));
-  if (!strategy)
+  if (!this->UpdateStrategy)
     {
     return false;
     }
-  strategy->SetConnectionID(this->ConnectionID);
-  this->AddStrategy(strategy);
-  strategy->Delete();
+  this->UpdateStrategy->SetConnectionID(this->ConnectionID);
+  this->AddStrategy(this->UpdateStrategy);
+  this->UpdateStrategy->Delete();
 
-  strategy->SetEnableLOD(false);
-  this->Connect(input, strategy, "Input", outputport);
-  strategy->UpdateVTKObjects();
+  this->UpdateStrategy->SetEnableLOD(false);
+  if (this->PreProcessor)
+    {
+    this->Connect(input, this->PreProcessor, "Input", outputport);
+    this->Connect(this->PreProcessor, this->UpdateStrategy);
+    }
+  else
+    {
+    this->Connect(input, this->UpdateStrategy, "Input", outputport);
+    }
+  this->UpdateStrategy->UpdateVTKObjects();
 
   // Now create another strategy to deliver the data to the client.
   // This is an internal strategy i.e. it is not dependent on Update() calls
@@ -211,15 +196,13 @@ bool vtkSMBlockDeliveryRepresentationProxy::CreatePipeline(vtkSMSourceProxy* inp
   this->DeliveryStrategy->SetConnectionID(this->ConnectionID);
   this->DeliveryStrategy->SetEnableLOD(false);
 
-  this->Connect(strategy->GetOutput(), this->BlockFilter);
-  this->Connect(this->BlockFilter, this->DeliveryStrategy);
+  this->Connect(this->UpdateStrategy->GetOutput(), this->Streamer);
+  this->Connect(this->Streamer, this->DeliveryStrategy);
 
   // Set default strategy values.
   this->DeliveryStrategy->SetPreGatherHelper((vtkSMProxy*)0);
   this->DeliveryStrategy->SetPostGatherHelper(this->Reduction);
-  vtkSMIntVectorProperty* ivp = vtkSMIntVectorProperty::SafeDownCast(
-    this->DeliveryStrategy->GetProperty("GenerateProcessIds"));
-  ivp->SetElement(0, 1);
+  vtkSMPropertyHelper(this->DeliveryStrategy, "GenerateProcessIds").Set(1);
   this->DeliveryStrategy->UpdateVTKObjects();;
   return true;
 }
@@ -235,6 +218,12 @@ void vtkSMBlockDeliveryRepresentationProxy::Update(vtkSMViewProxy* view)
     }
 
   this->Superclass::Update(view);
+  // HACK: Please fix the domains soon so I won't need to do this stupidity.
+  if (this->PreProcessor &&
+    this->PreProcessor->GetProperty("Input"))
+    {
+    this->PreProcessor->GetProperty("Input")->UpdateDependentDomains();
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -246,13 +235,13 @@ void vtkSMBlockDeliveryRepresentationProxy::Fetch(vtkIdType block)
   if (iter == this->Internal->CachedBlocks.end())
     {
     // cout << this << " Fetching Block #" << block << endl;
-    // Pass the block number to the BlockFilter.
+    // Pass the block number to the Streamer.
     vtkSMIdTypeVectorProperty* ivp = vtkSMIdTypeVectorProperty::SafeDownCast(
-      this->BlockFilter->GetProperty("Block"));
+      this->Streamer->GetProperty("Block"));
     if (ivp)
       {
       ivp->SetElement(0, block);
-      this->BlockFilter->UpdateProperty("Block");
+      this->Streamer->UpdateProperty("Block");
       }
     this->DeliveryStrategy->Update();
 
@@ -266,7 +255,6 @@ void vtkSMBlockDeliveryRepresentationProxy::Fetch(vtkIdType block)
 
     vtkDataObject* clone = output->NewInstance();
     clone->ShallowCopy(output);
-
     this->Internal->AddToCache(block, clone, this->CacheSize);
     this->IsAvailable(block);
     clone->Delete();
@@ -294,6 +282,15 @@ vtkDataObject* vtkSMBlockDeliveryRepresentationProxy::GetOutput(vtkIdType block)
     }
 
   return 0;
+}
+
+//----------------------------------------------------------------------------
+vtkIdType vtkSMBlockDeliveryRepresentationProxy::GetNumberOfRequiredBlocks()
+{
+  vtkPVDataInformation* dInfo = this->GetRepresentedDataInformation(true);
+  return static_cast<vtkIdType>(ceil(
+      static_cast<double>(dInfo->GetNumberOfRows())/
+      vtkSMPropertyHelper(this, "BlockSize").GetAsIdType()));
 }
 
 //----------------------------------------------------------------------------
