@@ -192,6 +192,12 @@ int vtkFileSeriesReaderTimeRanges::GetAggregateTimeInfo(vtkInformation *outInfo)
 int vtkFileSeriesReaderTimeRanges::GetInputTimeInfo(int index,
                                                     vtkInformation *outInfo)
 {
+  if (this->InputLookup.find(index) == this->InputLookup.end())
+    {
+    // if there are no files specified, there's no time information to provide.
+    return 1;
+    }
+
   vtkInformation *storedInfo = this->InputLookup[index];
   outInfo->CopyEntry(storedInfo,vtkStreamingDemandDrivenPipeline::TIME_RANGE());
   if (storedInfo->Has(vtkStreamingDemandDrivenPipeline::TIME_STEPS()))
@@ -336,6 +342,9 @@ vtkFileSeriesReader::vtkFileSeriesReader()
 
   this->Reader = 0;
 
+  this->HiddenReaderModification = 0;
+  this->SavedReaderModification = 0;
+
   this->Internal = new vtkFileSeriesReaderInternals;
   this->Internal->FileNameIsSet = false;
   this->Internal->TimeRanges = new vtkFileSeriesReaderTimeRanges;
@@ -369,11 +378,25 @@ vtkFileSeriesReader::~vtkFileSeriesReader()
 unsigned long vtkFileSeriesReader::GetMTime()
 {
   unsigned long mTime=this->vtkObject::GetMTime();
-  unsigned long readerMTime;
 
   if ( this->Reader )
     {
-    readerMTime = this->Reader->GetMTime();
+    // In general, we want Modifieds in Reader to be reflected in this object's
+    // MTime.  However, we will also be making modifications to the Reader (such
+    // as changing the filename) that we want to suppress from the reporting.
+    // When this happens, we save the timestamp before our modification into
+    // this->SavedReaderModification and capture the resulting MTime in
+    // this->HiddenReaderModification.  If we run into that modification,
+    // suppress it by reporting the saved modification.
+    unsigned long readerMTime;
+    if (this->Reader->GetMTime() == this->HiddenReaderModification)
+      {
+      readerMTime = this->SavedReaderModification;
+      }
+    else
+      {
+      readerMTime = this->Reader->GetMTime();
+      }
     mTime = ( readerMTime > mTime ? readerMTime : mTime );
     }
 
@@ -526,8 +549,16 @@ int vtkFileSeriesReader::RequestInformation(
   int numFiles = (int)this->GetNumberOfFileNames();
   if (numFiles < 1)
     {
-    vtkErrorMacro("Expecting at least 1 file.  Cannot proceed.");
-    return 0;
+    // This can happen in special cases, like Plot3DReader where the
+    // vtkFileSeriesReader is actually controlling a non-essential file-name
+    // property. In which case, we simply pass the RequestInformation call to
+    // the reader.
+    outInfo->Remove(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
+    outInfo->Remove(vtkStreamingDemandDrivenPipeline::TIME_RANGE());
+    this->RequestInformationForInput(-1, request, outputVector);
+
+    //vtkErrorMacro("Expecting at least 1 file.  Cannot proceed.");
+    return 1;
     }
 
   // Run RequestInformation on the reader for the first file.  Use that info to
@@ -594,6 +625,14 @@ int vtkFileSeriesReader::RequestUpdateExtent(
     }
 
   int index = *(inputs.begin());
+  if (index >= static_cast<int>(this->GetNumberOfFileNames()))
+    {
+    // this happens when there are no files set. That's an acceptable condition
+    // when the file-series is not an essential filename eg. the Q file for
+    // Plot3D reader.
+    index = -1;
+    }
+
   // Make sure that the reader file name is set correctly and that
   // RequestInformation has been called.
   this->RequestInformationForInput(index);
@@ -629,8 +668,11 @@ int vtkFileSeriesReader::RequestData(vtkInformation *request,
 
   int retVal = this->Reader->ProcessRequest(request, inputVector, outputVector);
 
-  // Now restore the information.
-  this->Internal->TimeRanges->GetAggregateTimeInfo(outInfo);
+  if (this->GetNumberOfFileNames() > 0)
+    {
+    // Now restore the information.
+    this->Internal->TimeRanges->GetAggregateTimeInfo(outInfo);
+    }
 
   return retVal;
 }
@@ -641,9 +683,17 @@ int vtkFileSeriesReader::RequestInformationForInput(
                                              vtkInformation *request,
                                              vtkInformationVector *outputVector)
 {
-  if ((index != this->LastRequestInformationIndex) || (outputVector != NULL))
+  if (index == -1 || (index != this->LastRequestInformationIndex) || (outputVector != NULL))
     {
-    this->SetReaderFileName(this->GetFileName(index));
+    if (index >= 0)
+      {
+      this->SetReaderFileName(this->GetFileName(index));
+      }
+    else
+      {
+      this->SetReaderFileName(0);
+      }
+
     this->LastRequestInformationIndex = index;
     // Need to call RequestInformation on reader to refresh any metadata for the
     // new filename.
@@ -668,7 +718,9 @@ int vtkFileSeriesReader::RequestInformationForInput(
       VTK_CREATE(vtkInformation, tempOutputInfo);
       tempOutputVector->Append(tempOutputInfo);
       }
-    return this->Reader->ProcessRequest(tempRequest, NULL, tempOutputVector);
+    return this->Reader->ProcessRequest(tempRequest,
+                                        (vtkInformationVector**)NULL,
+                                        tempOutputVector);
     }
   return 1;
 }
@@ -676,12 +728,16 @@ int vtkFileSeriesReader::RequestInformationForInput(
 //-----------------------------------------------------------------------------
 void vtkFileSeriesReader::SetReaderFileName(const char* fname)
 {
-  if (this->Reader && fname)
+  if (this->Reader)
     {
     vtkClientServerID csId = 
       vtkProcessModule::GetProcessModule()->GetIDFromObject(this->Reader);
     if (csId.ID && this->FileNameMethod)
       {
+      // We want to suppress the modification time change in the Reader.  See
+      // vtkFileSeriesReader::GetMTime() for details on how this works.
+      this->SavedReaderModification = this->GetMTime();
+
       vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
       // Get the local process interpreter.
       vtkClientServerInterpreter* interp = pm->GetInterpreter();
@@ -690,9 +746,34 @@ void vtkFileSeriesReader::SetReaderFileName(const char* fname)
              << csId << this->FileNameMethod << fname
              << vtkClientServerStream::End;
       interp->ProcessStream(stream);
+
+      this->HiddenReaderModification = this->Reader->GetMTime();
       }
     }
   this->SetCurrentFileName(fname);
+}
+
+//-----------------------------------------------------------------------------
+void vtkFileSeriesReader::SetCurrentFileName(const char *fname)
+{
+  // Basically operates the same as the code created by the vtkSetStringMacro
+  // except that it does NOT call Modified.  This method is only called
+  // internally and just manages the state of the actuall reader, usually
+  // while in ProcessRequest.
+  if (this->CurrentFileName == fname) return;
+  if (this->CurrentFileName)
+    {
+    delete[] this->CurrentFileName;
+    }
+  if (fname)
+    {
+    this->CurrentFileName = new char[strlen(fname) + 1];
+    strcpy(this->CurrentFileName, fname);
+    }
+  else
+    {
+    this->CurrentFileName = NULL;
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -777,7 +858,8 @@ void vtkFileSeriesReader::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 
-  os << indent << "MetaFileName: " << this->MetaFileName << endl;
+  os << indent << "MetaFileName: "
+     << (this->MetaFileName?this->MetaFileName:"(none)") << endl;
   os << indent << "UseMetaFile: " << this->UseMetaFile << endl;
   os << indent << "IgnoreReaderTime: " << this->IgnoreReaderTime << endl;
 }

@@ -12,12 +12,6 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkCPInputDataDescription - Class for describing data for coprocessing for
-// each grid.
-// .SECTION Description
-// This class provides the data description for each input for the coprocessor
-// pipelines.
-
 #ifndef __vtkCPInputDataDescription_h
 #define __vtkCPInputDataDescription_h
 
@@ -28,6 +22,9 @@ class vtkFieldData;
 #include "vtkObject.h"
 #include "CPWin32Header.h" // For windows import/export of shared libraries
 
+/// @ingroup CoProcessing
+/// This class provides the data description for each input for the coprocessor
+/// pipelines.
 class COPROCESSING_EXPORT vtkCPInputDataDescription : public vtkObject
 {
 public:
@@ -85,11 +82,18 @@ public:
 
   // Description:
   // Get the grid for coprocessing.
-  vtkDataObject* GetGrid();
+  vtkGetObjectMacro(Grid, vtkDataObject);
 
   // Description:
   // Returns true if the grid is necessary..
   bool GetIfGridIsNecessary();
+
+  // Description:
+  // Set/get the extents for a partitioned topologically regular grid
+  // (i.e. vtkUniformGrid, vtkImageData, vtkRectilinearGrid, and
+  // vtkStructuredGrid).
+  vtkSetVector6Macro(WholeExtent, int);
+  vtkGetVector6Macro(WholeExtent, int);
 
 //BTX
 protected:
@@ -124,6 +128,7 @@ private:
 
   class vtkInternals;
   vtkInternals* Internals;
+  int WholeExtent[6];
 //ETX
 };
 

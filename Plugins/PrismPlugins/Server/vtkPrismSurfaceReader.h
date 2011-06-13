@@ -92,10 +92,18 @@ public:
   const char *GetZAxisVarName(); 
 
 
-  void SetConversions(double dc,double tc,double pc,double ec);
-  virtual double *GetConversions();
-  virtual void GetConversions (double &_arg1, double &_arg2,double &_arg3,double &_arg4);
-  virtual void GetConversions (double _arg[4]);
+  //void SetConversions(double dc,double tc,double pc,double ec);
+  //virtual double *GetConversions();
+  //virtual void GetConversions (double &_arg1, double &_arg2,double &_arg3,double &_arg4);
+  //virtual void GetConversions (double _arg[4]);
+
+  void SetVariableConversionValues(int i, double value);
+  void SetNumberOfVariableConversionValues(int);
+  double GetVariableConversionValue(int i);
+
+  void AddVariableConversionNames(char*  value);
+  void RemoveAllVariableConversionNames();
+  const char * GetVariableConversionName(int i);
 
 
   void SetXLogScaling(bool);
@@ -105,6 +113,14 @@ public:
   bool GetYLogScaling();
   bool GetZLogScaling();
 
+  void SetShowCold(bool);
+  void SetShowVaporization(bool);
+  void SetShowSolidMelt(bool);
+  void SetShowLiquidMelt(bool);
+  bool GetShowCold();
+  bool GetShowVaporization();
+  bool GetShowSolidMelt();
+  bool GetShowLiquidMelt();
 
  
   vtkDoubleArray* GetXRange();
@@ -121,6 +137,7 @@ public:
   vtkGetVector2Macro(YThresholdBetween,double);
 
 
+  vtkGetVector6Macro(ActualThresholdBounds,double);
 
 
   void SetWarpSurface(bool);
@@ -147,7 +164,7 @@ public:
 
 protected:
   vtkPrismSurfaceReader();
-  ~vtkPrismSurfaceReader() {}
+  ~vtkPrismSurfaceReader();
 
 
   double AspectScale[3];
@@ -155,7 +172,9 @@ protected:
   double VariableRange[2];
   double XThresholdBetween[2];
   double YThresholdBetween[2];
- 
+
+  double ActualThresholdBounds[6];
+
 
  
   bool GetVariableRange (const char *name,vtkDoubleArray*);
@@ -167,7 +186,7 @@ protected:
   virtual int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
   int RequestInformation(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
   //int FillOutputPortInformation(int port, vtkInformation* info);
-
+  int RequestCurveData(vtkPointSet *curveOutput);
 private:
   vtkPrismSurfaceReader(const vtkPrismSurfaceReader&);  // Not implemented.
   void operator=(const vtkPrismSurfaceReader&);  // Not implemented.

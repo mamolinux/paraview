@@ -2,13 +2,26 @@
 CMAKE_MINIMUM_REQUIRED(VERSION 2.4)
 
 IF(NOT ParaView_BINARY_DIR)
+  if(COMMAND cmake_policy)
+    cmake_policy(SET CMP0003 NEW)
+  endif(COMMAND cmake_policy)
+
   # we're building outside the ParaView tree.
   PROJECT(ParaViewExamples)
   FIND_PACKAGE(ParaView REQUIRED)
   INCLUDE(${PARAVIEW_USE_FILE})
 
-  SUBDIRS(Plugins)
-  SUBDIRS(CustomApplications)
+  # -----------------------------------------------------------------------------
+  # Disable deprecation warnings for standard C and STL functions in VS2005 and
+  # later (no, we don't need IF(CMAKE_COMPILER_2005) ... )
+  # -----------------------------------------------------------------------------
+  IF(MSVC_VERSION EQUAL 1400 OR MSVC_VERSION GREATER 1400 OR MSVC10)
+    ADD_DEFINITIONS(-D_CRT_SECURE_NO_DEPRECATE -D_CRT_NONSTDC_NO_DEPRECATE -D_CRT_SECURE_NO_WARNINGS)
+    ADD_DEFINITIONS(-D_SCL_SECURE_NO_DEPRECATE -D_SCL_SECURE_NO_WARNINGS)
+  ENDIF(MSVC_VERSION EQUAL 1400 OR MSVC_VERSION GREATER 1400 OR MSVC10)
+
+  ADD_SUBDIRECTORY(Plugins)
+  ADD_SUBDIRECTORY(CustomApplications)
 
 ELSE(NOT ParaView_BINARY_DIR)
 
@@ -64,7 +77,7 @@ ELSE(NOT ParaView_BINARY_DIR)
   ADD_CUSTOM_TARGET(ParaViewExamplesTarget ALL DEPENDS
                     ${ParaView_BINARY_DIR}/ParaViewExamples)
 
-  ADD_DEPENDENCIES(ParaViewExamplesTarget vtkPVFiltersCS)
+  ADD_DEPENDENCIES(ParaViewExamplesTarget vtkPVServerManager)
   IF(PARAVIEW_BUILD_QT_GUI)
     ADD_DEPENDENCIES(ParaViewExamplesTarget pqComponents pqApplicationComponents)
   ENDIF(PARAVIEW_BUILD_QT_GUI)

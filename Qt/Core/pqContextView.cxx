@@ -35,22 +35,75 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqImageUtil.h"
 #include "pqOutputPort.h"
 #include "pqPipelineSource.h"
+#include "pqDataRepresentation.h"
 #include "pqServer.h"
 #include "pqImageUtil.h"
+#include "pqSMAdaptor.h"
+
+#include "vtkEventQtSlotConnect.h"
 #include "vtkErrorCode.h"
 #include "vtkImageData.h"
 #include "vtkPVDataInformation.h"
 #include "vtkPVXMLElement.h"
+#include "vtkProcessModule.h"
 
 #include "vtkContextView.h"
 #include "vtkSMContextViewProxy.h"
-#include "vtkSMXYChartViewProxy.h"
 #include "vtkChartXY.h"
+#include "vtkAnnotationLink.h"
+#include "vtkSelection.h"
+#include "vtkSelectionNode.h"
+#include "vtkAbstractArray.h"
+#include "vtkIdTypeArray.h"
+#include "vtkVariant.h"
 #include "vtkSMSourceProxy.h"
+#include "vtkSMStringVectorProperty.h"
+#include "vtkSMProxyManager.h"
+#include "vtkSMPropertyHelper.h"
 
-#include "QVTKWidget.h"
+#include "vtkCommand.h"
 
+#include "pqQVTKWidget.h"
+
+#include <QList>
+#include <QVariant>
+#include <QPointer>
 #include <QDebug>
+
+// Command implementation
+class pqContextView::command : public vtkCommand
+{
+public:
+  static command* New(pqContextView &view)
+  {
+    return new command(view);
+  }
+
+  command(pqContextView &view) : Target(view) { }
+
+  virtual void Execute(vtkObject*, unsigned long, void*)
+  {
+    Target.selectionChanged();
+  }
+
+  pqContextView& Target;
+};
+
+class pqContextView::pqInternal
+{
+public:
+  QPointer<QWidget> Viewport;
+  bool InitializedAfterObjectsCreated;
+
+  pqInternal()
+    {
+    this->InitializedAfterObjectsCreated=false;
+    }
+  ~pqInternal()
+    {
+    delete this->Viewport;
+    }
+};
 
 //-----------------------------------------------------------------------------
 pqContextView::pqContextView(
@@ -61,27 +114,111 @@ pqContextView::pqContextView(
   QObject* parentObject)
 : Superclass(type, group, name, viewProxy, server, parentObject)
 {
+  this->Internal = new pqContextView::pqInternal();
   viewProxy->GetID(); // this results in calling CreateVTKObjects().
+  this->Command = command::New(*this);
+  viewProxy->GetClientSideView()->AddObserver(
+    vtkCommand::SelectionChangedEvent, this->Command);
 }
 
 //-----------------------------------------------------------------------------
 pqContextView::~pqContextView()
 {
+  this->Command->Delete();
+  delete this->Internal;
+}
+
+//-----------------------------------------------------------------------------
+QWidget* pqContextView::createWidget()
+{
+  pqQVTKWidget* vtkwidget = new pqQVTKWidget();
+  vtkwidget->setViewProxy(this->getProxy());
+  vtkwidget->setObjectName("Viewport");
+
+  // do image caching for performance
+  // For now, we are doing this only on Apple because it can render
+  // and capture a frame buffer even when it is obstructred by a
+  // window. This does not work as well on other platforms.
+#if defined(__APPLE__)
+  vtkwidget->setAutomaticImageCacheEnabled(true);
+
+  // help the QVTKWidget know when to clear the cache
+  this->getConnector()->Connect(
+    this->getProxy(), vtkCommand::ModifiedEvent,
+    vtkwidget, SLOT(markCachedImageAsDirty()));
+#endif
+
+  return vtkwidget;
 }
 
 //-----------------------------------------------------------------------------
 void pqContextView::initialize()
 {
   this->Superclass::initialize();
+
+  // The render module needs to obtain client side objects
+  // for the RenderWindow etc. to initialize the QVTKWidget
+  // correctly. It cannot do this unless the underlying proxy
+  // has been created. Since any pqProxy should never call
+  // UpdateVTKObjects() on itself in the constructor, we
+  // do the following.
+  vtkSMProxy* proxy = this->getProxy();
+  if (!proxy->GetObjectsCreated())
+    {
+    // Wait till first UpdateVTKObjects() call on the render module.
+    // Under usual circumstances, after UpdateVTKObjects() the
+    // render module objects will be created.
+    this->getConnector()->Connect(proxy, vtkCommand::UpdateEvent,
+      this, SLOT(initializeAfterObjectsCreated()));
+    }
+  else
+    {
+    this->initializeAfterObjectsCreated();
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqContextView::initializeAfterObjectsCreated()
+{
+  if (!this->Internal->InitializedAfterObjectsCreated)
+    {
+    this->Internal->InitializedAfterObjectsCreated = true;
+    // Initialize the interactors and all global settings. global-settings
+    // override the values specified in state files or through python client.
+    this->initializeInteractors();
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqContextView::initializeInteractors()
+{
+  vtkSMContextViewProxy* proxy =
+    vtkSMContextViewProxy::SafeDownCast(this->getProxy());
+  QVTKWidget* qvtk = qobject_cast<QVTKWidget*>(this->Internal->Viewport);
+
+  if(proxy && qvtk)
+    {
+    vtkContextView* view = proxy->GetChartView();
+    view->SetInteractor(qvtk->GetInteractor());
+    qvtk->SetRenderWindow(view->GetRenderWindow());
+    }
 }
 
 //-----------------------------------------------------------------------------
 /// Return a widget associated with this view.
 QWidget* pqContextView::getWidget()
 {
-  vtkSMContextViewProxy *proxy =
-      vtkSMContextViewProxy::SafeDownCast(this->getProxy());
-  return proxy ? proxy->GetChartWidget() : NULL;
+  if(!this->Internal->Viewport)
+    {
+    this->Internal->Viewport = this->createWidget();
+    // we manage the context menu ourself, so it doesn't interfere with
+    // render window interactions
+    this->Internal->Viewport->setContextMenuPolicy(Qt::NoContextMenu);
+    this->Internal->Viewport->installEventFilter(this);
+    this->Internal->Viewport->setObjectName("Viewport");
+    this->initializeInteractors();
+    }
+  return this->Internal->Viewport;
 }
 
 //-----------------------------------------------------------------------------
@@ -188,12 +325,11 @@ bool pqContextView::canRedo() const
 /// Resets the zoom level to 100%.
 void pqContextView::resetDisplay()
 {
-  vtkSMXYChartViewProxy *proxy =
-      vtkSMXYChartViewProxy::SafeDownCast(this->getContextViewProxy());
+  vtkSMContextViewProxy *proxy = this->getContextViewProxy();
   if (proxy)
     {
     proxy->GetChart()->RecalculateBounds();
-    this->getWidget()->update();
+    proxy->GetChartView()->Render();
     }
 }
 
@@ -219,6 +355,115 @@ bool pqContextView::canDisplay(pqOutputPort* opPort) const
     }
 
   vtkPVDataInformation* dataInfo = opPort->getDataInformation();
-  return (dataInfo && dataInfo->DataSetTypeIsA("vtkTable"));
+  if ( !dataInfo )
+    {
+    return false;
+    }
+
+  QString className = dataInfo->GetDataClassName();
+  if( className == "vtkTable" )
+    {
+    return true;
+    }
+  else if(className == "vtkImageData" || className == "vtkRectilinearGrid")
+    {
+    int extent[6];
+    dataInfo->GetExtent(extent);
+    int temp[6]={0, 0, 0, 0, 0, 0};
+    int dimensionality = vtkStructuredData::GetDataDimension(
+      vtkStructuredData::SetExtent(extent, temp));
+    if (dimensionality == 1)
+      {
+      return true;
+      }
+    }
+  return false;
 }
 
+void pqContextView::selectionChanged()
+{
+  // Get the representation's source
+  pqDataRepresentation* pqRepr = 0;
+
+  for (int i = 0; i < this->getNumberOfRepresentations(); ++i)
+    {
+    if (this->getRepresentation(i)->isVisible())
+      {
+      pqRepr = qobject_cast<pqDataRepresentation*>(this->getRepresentation(i));
+      }
+    }
+
+  if (!pqRepr)
+    {
+    return;
+    }
+
+  pqOutputPort* opPort = pqRepr->getOutputPortFromInput();
+  vtkSMSourceProxy* repSource = vtkSMSourceProxy::SafeDownCast(
+    opPort->getSource()->getProxy());
+  vtkSMSourceProxy* selectionSource = opPort->getSelectionInput();
+
+  int selectionType = vtkSelectionNode::POINT;
+  if (QString(opPort->getDataClassName()) == "vtkTable")
+    {
+    selectionType = vtkSelectionNode::ROW;
+    }
+
+  if (!selectionSource)
+    {
+    vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
+    selectionSource =
+      vtkSMSourceProxy::SafeDownCast(pxm->NewProxy("sources", "IDSelectionSource"));
+    selectionSource->SetConnectionID(pqRepr->getServer()->GetConnectionID());
+    selectionSource->SetServers(vtkProcessModule::DATA_SERVER);
+    vtkSMPropertyHelper(selectionSource, "FieldType").Set(selectionType);
+    selectionSource->UpdateVTKObjects();
+    }
+  else
+    {
+    selectionSource->Register(repSource);
+    }
+
+  // Fill the selection source with the selection from the view
+  vtkSelection* sel = this->getContextViewProxy()->GetChart()
+                      ->GetAnnotationLink()->GetCurrentSelection();
+
+  // Fill the selection source with the selection
+  vtkSMVectorProperty* vp = vtkSMVectorProperty::SafeDownCast(
+    selectionSource->GetProperty("IDs"));
+  QList<QVariant> ids = pqSMAdaptor::getMultipleElementProperty(vp);
+
+  vtkSelectionNode* node = 0;
+
+  if (sel->GetNumberOfNodes())
+    {
+    node = sel->GetNode(0);
+    }
+  else
+    {
+    node = vtkSelectionNode::New();
+    sel->AddNode(node);
+    node->Delete();
+    }
+
+  vtkIdTypeArray *arr = vtkIdTypeArray::SafeDownCast(node->GetSelectionList());
+  ids.clear();
+  if (arr)
+    {
+    for (vtkIdType i = 0; i < arr->GetNumberOfTuples(); ++i)
+      {
+      ids.push_back(-1);
+      ids.push_back(arr->GetValue(i));
+      }
+    }
+
+  pqSMAdaptor::setMultipleElementProperty(vp, ids);
+  selectionSource->UpdateVTKObjects();
+
+  // Set the selection on the representation's source
+  repSource->CleanSelectionInputs(opPort->getPortNumber());
+  repSource->SetSelectionInput(opPort->getPortNumber(), selectionSource, 0);
+  selectionSource->Delete();
+
+  emit this->selected(opPort);
+}

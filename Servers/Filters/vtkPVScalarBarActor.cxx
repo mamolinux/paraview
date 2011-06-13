@@ -81,12 +81,17 @@ vtkPVScalarBarActor::~vtkPVScalarBarActor()
 
   this->LabelMappers.clear();
   this->LabelActors.clear();
+
+  if (this->ComponentTitle)
+    {
+    delete [] this->ComponentTitle;
+    this->ComponentTitle = NULL;
+    }
 }
 
 void vtkPVScalarBarActor::PrintSelf(ostream &os, vtkIndent indent)
 {
-  this->Superclass::PrintSelf(os, indent);
-
+  this->Superclass::PrintSelf(os, indent); 
   os << indent << "AspectRatio: " << this->AspectRatio << endl;
   os << indent << "AutomaticLabelFormat: " << this->AutomaticLabelFormat <<endl;
 }
@@ -217,8 +222,21 @@ int vtkPVScalarBarActor::RenderOpaqueGeometry(vtkViewport *viewport)
     
     // Update all the composing objects
     this->TitleActor->GetProperty()->DeepCopy(this->GetProperty());
-    this->TitleMapper->SetInput(this->Title);
-    
+    if ( this->ComponentTitle && strlen(this->ComponentTitle) > 0 )
+      {
+      //need to account for a space between title & component and null term
+      int str_len = strlen(this->Title) + strlen(this->ComponentTitle) + 2;
+      char *combinedTitle = new char[ str_len ];
+      strcpy(combinedTitle, this->Title );
+      strcat( combinedTitle, " " );
+      strcat( combinedTitle, this->ComponentTitle );
+      this->TitleMapper->SetInput(combinedTitle);
+      delete [] combinedTitle;
+      }
+    else
+      {
+      this->TitleMapper->SetInput(this->Title);
+      }
     // find the best size for the title font
     this->PositionTitle(size, viewport);
     
@@ -281,7 +299,22 @@ int vtkPVScalarBarActor::CreateLabel(double value,
       char string2[1024];
       sprintf(format, "%%-0.%dg", i);
       sprintf(string2, format, value);
+
+      //we want the reduced size used so that we can get better fitting
+      // Extra filter: Used to remove unwanted 0 after e+ or e-
+      // i.e.: 1.23e+009 => 1.23e+9
+      vtkstd::string strToFilter = string2;
+      vtkstd::string ePlus = "e+0";
+      vtkstd::string eMinus = "e-0";
+      size_t pos = 0;
+      while( (pos = strToFilter.find(ePlus)) != vtkstd::string::npos ||
+             (pos = strToFilter.find(eMinus)) != vtkstd::string::npos)
+        {
+        strToFilter.erase(pos + 2, 1);
+        }
+      strcpy(string2, strToFilter.c_str());
       textMapper->SetInput(string2);
+
       textMapper->SetConstrainedFontSize(viewport, VTK_INT_MAX, targetHeight);
       int actualWidth = textMapper->GetWidth(viewport);
       if (actualWidth < targetWidth)
@@ -304,6 +337,8 @@ int vtkPVScalarBarActor::CreateLabel(double value,
     sprintf(string, this->LabelFormat, value);
     }
 
+  // Set the txt label
+  //cout << "Value: " << value << " converted to " << string << endl;
   textMapper->SetInput(string);
 
   // Size the font to fit in the targetHeight, which we are using

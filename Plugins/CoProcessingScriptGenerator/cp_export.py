@@ -182,8 +182,12 @@ def CreateProducer(datadescription, gridname):
   if not datadescription.GetInputDescriptionByName(gridname):
     raise RuntimeError, "Simulation input name '%%s' does not exist" %% gridname
   grid = datadescription.GetInputDescriptionByName(gridname).GetGrid()
-  producer = TrivialProducer()
+  producer = PVTrivialProducer()
   producer.GetClientSideObject().SetOutput(grid)
+  if grid.IsA("vtkImageData") == True or grid.IsA("vtkStructuredGrid") == True or grid.IsA("vtkRectilinearGrid") == True:
+    extent = datadescription.GetInputDescriptionByName(gridname).GetWholeExtent()
+    producer.WholeExtent= [ extent[0], extent[1], extent[2], extent[3], extent[4], extent[5] ]
+
   producer.UpdatePipeline()
   return producer
 
@@ -199,9 +203,13 @@ def CreateWriter(proxy_ctor, filename, freq):
 """
 
 timestep_expression = """
+    input_name = '%s'
     if %s :
-        datadescription.GetInputDescriptionByName('%s').AllFieldsOn()
-        datadescription.GetInputDescriptionByName('%s').GenerateMeshOn()
+        datadescription.GetInputDescriptionByName(input_name).AllFieldsOn()
+        datadescription.GetInputDescriptionByName(input_name).GenerateMeshOn()
+    else:
+        datadescription.GetInputDescriptionByName(input_name).AllFieldsOff()
+        datadescription.GetInputDescriptionByName(input_name).GenerateMeshOff()
 """
 
 do_coprocessing = ""
@@ -217,7 +225,7 @@ for sim_input in write_frequencies:
         continue
     freqs.sort()
     condition_str = "(timestep % " + " == 0) or (timestep % ".join(map(str, freqs)) + " == 0)"
-    request_data_description += timestep_expression % (condition_str, sim_input, sim_input)
+    request_data_description += timestep_expression % (sim_input, condition_str)
 
 
 fileName = "%5"

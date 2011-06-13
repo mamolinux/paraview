@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -59,6 +59,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqExodusIIPanel.h"
 #include "pqExtractCTHPartsPanel.h"
 #include "pqGlyphPanel.h"
+#include "pqIsoVolumePanel.h"
 #include "pqLoadedFormObjectPanel.h"
 #include "pqNetCDFPanel.h"
 #include "pqObjectBuilder.h"
@@ -78,10 +79,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqUndoStack.h"
 #include "pqView.h"
 #include "vtkPVConfig.h" // To get PARAVIEW_USE_*
-#ifdef PARAVIEW_USE_SILO
-#include "pqSiloPanel.h"
-#endif
 
+#include "vtkTimerLog.h"
 
 bool pqObjectInspectorWidget::AutoAccept = false;
 
@@ -127,6 +126,10 @@ public:
         {
         return new pqThresholdPanel(proxy, p);
         }
+      if(QString("IsoVolume") == proxy->getProxy()->GetXMLName())
+        {
+        return new pqIsoVolumePanel(proxy, p);
+        }
       if(QString("Contour") == proxy->getProxy()->GetXMLName())
         {
         return new pqContourPanel(proxy, p);
@@ -155,12 +158,6 @@ public:
         {
         return new pqNetCDFPanel(proxy, p);
         }
-#ifdef PARAVIEW_USE_SILO
-      if(QString("SiloReader") == proxy->getProxy()->GetXMLName())
-        {
-        return new pqSiloPanel(proxy, p);
-        }
-#endif
       }
     return NULL;
     }
@@ -177,12 +174,12 @@ public:
 //         QString("ExtractDataSets") == proxy->getProxy()->GetXMLName() ||
 //         QString("ParticleTracer") == proxy->getProxy()->GetXMLName() ||
          QString("Threshold") == proxy->getProxy()->GetXMLName() ||
+         QString("IsoVolume") == proxy->getProxy()->GetXMLName() ||
          QString("ExtractSelection") == proxy->getProxy()->GetXMLName() ||
          QString("ExtractSelectionOverTime") == proxy->getProxy()->GetXMLName() ||
-         QString("Contour") == proxy->getProxy()->GetXMLName() || 
+         QString("Contour") == proxy->getProxy()->GetXMLName() ||
          QString("CTHPart") == proxy->getProxy()->GetXMLName() ||
-         QString("RectilinearGridConnectivity") == proxy->getProxy()->GetXMLName()
-        )
+         QString("RectilinearGridConnectivity") == proxy->getProxy()->GetXMLName())
         {
         return true;
         }
@@ -191,9 +188,6 @@ public:
       {
       if (QString("ExodusIIReader") == proxy->getProxy()->GetXMLName() ||
         QString("ExodusRestartReader") == proxy->getProxy()->GetXMLName() ||
-#ifdef PARAVIEW_USE_SILO
-        QString("SiloReader") == proxy->getProxy()->GetXMLName() ||
-#endif
         QString("netCDFReader") == proxy->getProxy()->GetXMLName()
          )
         {
@@ -215,7 +209,7 @@ pqObjectInspectorWidget::pqObjectInspectorWidget(QWidget *p)
 
   // get custom panels
   this->StandardCustomPanels = new pqStandardCustomPanels(this);
-  
+
   // main layout
   QVBoxLayout* mainLayout = new QVBoxLayout(this);
   mainLayout->setMargin(0);
@@ -254,19 +248,19 @@ pqObjectInspectorWidget::pqObjectInspectorWidget(QWidget *p)
   this->DeleteButton->setObjectName("Delete");
   this->DeleteButton->setText(tr("Delete"));
   this->DeleteButton->setIcon(QIcon(QPixmap(":/QtWidgets/Icons/pqDelete16.png")));
-  
+
   this->HelpButton = new QPushButton(this);
   this->HelpButton->setObjectName("Help");
   this->HelpButton->setIcon(QIcon(":/pqWidgets/Icons/pqHelp16.png"));
   this->HelpButton->setEnabled(false);
-  
+
   buttonlayout->addStretch();
   buttonlayout->addWidget(this->AcceptButton);
   buttonlayout->addWidget(this->ResetButton);
   buttonlayout->addWidget(this->DeleteButton);
   buttonlayout->addWidget(this->HelpButton);
   buttonlayout->addStretch();
-  
+
   mainLayout->addLayout(buttonlayout);
   mainLayout->addWidget(s);
 
@@ -307,13 +301,13 @@ pqObjectInspectorWidget::pqObjectInspectorWidget(QWidget *p)
   this->connect(pqApplicationCore::instance()->getServerManagerModel(),
                 SIGNAL(sourceRemoved(pqPipelineSource*)),
                 SLOT(removeProxy(pqPipelineSource*)));
-  this->connect(pqApplicationCore::instance()->getServerManagerModel(), 
+  this->connect(pqApplicationCore::instance()->getServerManagerModel(),
       SIGNAL(connectionRemoved(pqPipelineSource*, pqPipelineSource*, int)),
       SLOT(handleConnectionChanged(pqPipelineSource*, pqPipelineSource*)));
-  this->connect(pqApplicationCore::instance()->getServerManagerModel(), 
+  this->connect(pqApplicationCore::instance()->getServerManagerModel(),
       SIGNAL(connectionAdded(pqPipelineSource*, pqPipelineSource*, int)),
       SLOT(handleConnectionChanged(pqPipelineSource*, pqPipelineSource*)));
-  
+
   this->AutoAccept = pqApplicationCore::instance()->settings()->
     value("autoAccept", false).toBool();
 
@@ -389,7 +383,7 @@ void pqObjectInspectorWidget::setProxy(pqProxy *proxy)
     this->CurrentPanel->hide();
     this->CurrentPanel->setObjectName("");
     // We don't delete the panel, it's managed by this->PanelStore.
-    // Any deletion of any panel must ensure that call pointers 
+    // Any deletion of any panel must ensure that call pointers
     // to the panel ie. this->CurrentPanel and this->PanelStore
     // are updated so that we don't have any dangling pointers.
     }
@@ -417,7 +411,7 @@ void pqObjectInspectorWidget::setProxy(pqProxy *proxy)
   if(proxy && !this->CurrentPanel)
     {
     const QString xml_name = proxy->getProxy()->GetXMLName();
-      
+
     // search custom panels
     pqPluginManager* pm = pqApplicationCore::instance()->getPluginManager();
     QObjectList ifaces = pm->interfaces();
@@ -431,13 +425,13 @@ void pqObjectInspectorWidget::setProxy(pqProxy *proxy)
         break;
         }
       }
-    
+
     // search standard custom panels
     if(!this->CurrentPanel)
       {
       if (this->StandardCustomPanels->canCreatePanel(proxy))
         {
-        this->CurrentPanel = 
+        this->CurrentPanel =
           this->StandardCustomPanels->createPanel(proxy, NULL);
         }
       }
@@ -463,20 +457,20 @@ void pqObjectInspectorWidget::setProxy(pqProxy *proxy)
 
   // the current auto panel always has the name "Editor"
   this->CurrentPanel->setObjectName("Editor");
-  
+
   if(!reusedPanel)
     {
-    QObject::connect(this, SIGNAL(viewChanged(pqView*)), 
+    QObject::connect(this, SIGNAL(viewChanged(pqView*)),
                      this->CurrentPanel, SLOT(setView(pqView*)));
-    
+
     QObject::connect(this->CurrentPanel, SIGNAL(modified()),
       this, SLOT(updateAcceptState()));
-    
+
     QObject::connect(this->CurrentPanel->referenceProxy(),
       SIGNAL(modifiedStateChanged(pqServerManagerModelItem*)),
       this, SLOT(updateAcceptState()));
     }
-    
+
   this->PanelArea->layout()->addWidget(this->CurrentPanel);
   this->CurrentPanel->setView(this->View);
   this->CurrentPanel->select();
@@ -492,6 +486,7 @@ void pqObjectInspectorWidget::setProxy(pqProxy *proxy)
 void pqObjectInspectorWidget::accept()
 {
   BEGIN_UNDO_SET("Apply");
+  vtkTimerLog::MarkStartEvent("Apply");
   emit this->preaccept();
 
   QSet<pqProxy*> proxies_to_show;
@@ -510,7 +505,7 @@ void pqObjectInspectorWidget::accept()
       panel->accept();
       }
     }
-  
+
   if (this->CurrentPanel)
     {
     pqProxy* refProxy = this->CurrentPanel->referenceProxy();
@@ -535,11 +530,12 @@ void pqObjectInspectorWidget::accept()
       elem->Delete();
       }
     }
- 
+
   emit this->accepted();
   emit this->postaccept();
- 
+
   END_UNDO_SET();
+  vtkTimerLog::MarkEndEvent("Apply");
 
   // Essential to render all views.
   pqApplicationCore::instance()->render();
@@ -558,7 +554,7 @@ void pqObjectInspectorWidget::reset()
       p->reset();
       }
     }
-  
+
   if(this->CurrentPanel)
     {
     this->CurrentPanel->reset();
@@ -697,7 +693,7 @@ void pqObjectInspectorWidget::showHelp()
 //-----------------------------------------------------------------------------
 void pqObjectInspectorWidget::show(pqPipelineSource* source)
 {
-  pqDisplayPolicy* displayPolicy = 
+  pqDisplayPolicy* displayPolicy =
     pqApplicationCore::instance()->getDisplayPolicy();
   if (!displayPolicy)
     {
@@ -715,7 +711,7 @@ void pqObjectInspectorWidget::show(pqPipelineSource* source)
       continue;
       }
 
-    pqView* cur_view = repr->getView(); 
+    pqView* cur_view = repr->getView();
     pqPipelineFilter* filter = qobject_cast<pqPipelineFilter*>(source);
     if (filter)
       {

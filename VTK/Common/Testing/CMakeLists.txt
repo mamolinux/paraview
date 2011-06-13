@@ -1,11 +1,11 @@
-SUBDIRS(Cxx)
+ADD_SUBDIRECTORY(Cxx)
 
 IF (VTK_WRAP_TCL)
-  SUBDIRS(Tcl)
+  ADD_SUBDIRECTORY(Tcl)
 ENDIF (VTK_WRAP_TCL)
 
 IF (VTK_WRAP_PYTHON)
-  SUBDIRS(Python)
+  ADD_SUBDIRECTORY(Python)
 ENDIF (VTK_WRAP_PYTHON)
 
 IF(PYTHON_EXECUTABLE)
@@ -33,6 +33,7 @@ IF(PYTHON_EXECUTABLE)
     vtkArrayWeights.h
     vtkAssemblyPaths.h
     vtkBoundingBox.h
+    vtkBreakPoint.h
     vtkByteSwap.h
     vtkCallbackCommand.h
     vtkCommand.h
@@ -63,6 +64,7 @@ IF(PYTHON_EXECUTABLE)
     vtkLargeInteger.h
     vtkLinkedList.h
     vtkLinkedListIterator.h
+    vtkNew.h
     vtkOStrStreamWrapper.h
     vtkOStreamWrapper.h
     vtkObject.h
@@ -74,8 +76,7 @@ IF(PYTHON_EXECUTABLE)
     vtkPlaneCollection.h
     vtkProcessStatistics.h
     vtkPropCollection.h
-    vtkPython.h
-    vtkPythonUtil.h
+    vtkPythonCommand.h
     vtkRayCastStructures.h
     vtkRungeKutta2.h 
     vtkSetGet.h

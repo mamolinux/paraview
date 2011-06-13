@@ -116,10 +116,13 @@ def OpenDataFile(filename, **extraArgs):
     if  reader_factor.GetNumberOfRegisteredPrototypes() == 0:
       reader_factor.RegisterPrototypes("sources")
     cid = servermanager.ActiveConnection.ID
-    if not reader_factor.TestFileReadability(filename, cid):
-        raise RuntimeError, "File not readable: %s " % filename
-    if not reader_factor.CanReadFile(filename, cid):
-        raise RuntimeError, "File not readable. No reader found for '%s' " % filename
+    first_file = filename
+    if type(filename) == list:
+        first_file = filename[0]
+    if not reader_factor.TestFileReadability(first_file, cid):
+        raise RuntimeError, "File not readable: %s " % first_file
+    if not reader_factor.CanReadFile(first_file, cid):
+        raise RuntimeError, "File not readable. No reader found for '%s' " % first_file
     prototype = servermanager.ProxyManager().GetPrototypeProxy(
       reader_factor.GetReaderGroup(), reader_factor.GetReaderName())
     xml_name = paraview.make_name_valid(prototype.GetXMLLabel())
@@ -128,6 +131,23 @@ def OpenDataFile(filename, **extraArgs):
     else :
       reader = globals()[xml_name](FileName=filename, **extraArgs)
     return reader
+
+def CreateWriter(filename, proxy=None, **extraArgs):
+    """Creates a writer that can write the data produced by the source proxy in
+       the given file format (identified by the extension). If no source is
+       provided, then the active source is used. This doesn't actually write the
+       data, it simply creates the writer and returns it."""
+    if not filename:
+       raise RuntimeError, "filename must be specified"
+    writer_factory = servermanager.ProxyManager().GetWriterFactory()
+    if writer_factory.GetNumberOfRegisteredPrototypes() == 0:
+        writer_factory.RegisterPrototypes("writers")
+    if not proxy:
+        proxy = GetActiveSource()
+    if not proxy:
+        raise RuntimeError, "Could not locate source to write"
+    writer_proxy = writer_factory.CreateWriter(filename, proxy.SMProxy, proxy.Port)
+    return servermanager._getPyProxy(writer_proxy)
 
 def GetRenderView():
     "Returns the active view if there is one. Else creates and returns a new view."
@@ -347,7 +367,8 @@ def Delete(proxy=None):
     servermanager.UnRegister(proxy)
     
     # If this is a representation, remove it from all views.
-    if proxy.SMProxy.IsA("vtkSMRepresentationProxy"):
+    if proxy.SMProxy.IsA("vtkSMRepresentationProxy") or \
+        proxy.SMProxy.IsA("vtkSMNewWidgetRepresentationProxy"):
         for view in GetRenderViews():
             view.Representations.remove(proxy)
     # If this is a source, remove the representation iff it has no consumers
@@ -653,6 +674,14 @@ def GetAnimationScene():
     if not scene:
         raise servermanager.MissingProxy, "Could not locate global AnimationScene."
     return scene
+
+def WriteAnimation(filename):
+    """Helper to automate saving an animation."""
+    scene = GetAnimationScene()
+    iw = servermanager.vtkSMAnimationSceneImageWriter()
+    iw.SetAnimationScene(scene.SMProxy)
+    iw.SetFileName(filename)
+    iw.Save()
 
 def _GetRepresentationAnimationHelper(sourceproxy):
     """Internal method that returns the representation animation helper for a

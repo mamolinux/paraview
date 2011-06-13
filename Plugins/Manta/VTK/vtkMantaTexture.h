@@ -82,7 +82,7 @@ namespace Manta {
 class vtkRenderWindow;
 class vtkMantaManager;
 
-class vtkMantaTexture : public vtkTexture
+class VTK_vtkManta_EXPORT vtkMantaTexture : public vtkTexture
 {
 public:
   static vtkMantaTexture *New();
@@ -110,8 +110,6 @@ protected:
   ~vtkMantaTexture();
 
   vtkTimeStamp   LoadTime;
-
-  vtkWeakPointer<vtkRenderWindow> RenderWindow;   // RenderWindow used for previous render
 
 private:
   vtkMantaTexture(const vtkMantaTexture&);  // Not implemented.

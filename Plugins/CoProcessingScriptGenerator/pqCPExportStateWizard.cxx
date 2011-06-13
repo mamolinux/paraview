@@ -86,7 +86,6 @@ public:
   virtual void initializePage();
 };
 
-
 #include "ui_ExportStateWizard.h"
 
 class pqCPExportStateWizard::pqInternals : public Ui::ExportStateWizard

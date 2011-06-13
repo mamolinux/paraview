@@ -19,6 +19,7 @@
 #include "vtkPVDataInformation.h"
 #include "vtkPVDataSetAttributesInformation.h"
 #include "vtkPVXMLElement.h"
+#include "vtkSMArrayListDomain.h"
 #include "vtkSMDomainIterator.h"
 #include "vtkSMDoubleVectorProperty.h"
 #include "vtkSMInputArrayDomain.h"
@@ -66,7 +67,7 @@ void vtkSMArrayRangeDomain::Update(vtkSMProperty*)
     {
     return;
     }
-  
+
   if (array->GetNumberOfUncheckedElements() < 5)
     {
     return;
@@ -92,7 +93,7 @@ void vtkSMArrayRangeDomain::Update(vtkSMProperty*)
   for (i=0; i<numProxs; i++)
     {
     // Use the first input
-    vtkSMSourceProxy* source = 
+    vtkSMSourceProxy* source =
       vtkSMSourceProxy::SafeDownCast(ip->GetUncheckedProxy(i));
     if (source)
       {
@@ -108,7 +109,7 @@ void vtkSMArrayRangeDomain::Update(vtkSMProperty*)
   numProxs = ip->GetNumberOfProxies();
   for (i=0; i<numProxs; i++)
     {
-    vtkSMSourceProxy* source = 
+    vtkSMSourceProxy* source =
       vtkSMSourceProxy::SafeDownCast(ip->GetProxy(i));
     if (source)
       {
@@ -118,7 +119,7 @@ void vtkSMArrayRangeDomain::Update(vtkSMProperty*)
       return;
       }
     }
-  
+
 
 }
 
@@ -145,7 +146,7 @@ void vtkSMArrayRangeDomain::Update(const char* arrayName,
     }
   di->Delete();
 }
-  
+
 //---------------------------------------------------------------------------
 void vtkSMArrayRangeDomain::Update(const char* arrayName,
                                    vtkSMSourceProxy* sp,
@@ -161,6 +162,7 @@ void vtkSMArrayRangeDomain::Update(const char* arrayName,
     return;
     }
 
+  bool valid = true;
   if ( iad->GetAttributeType() == vtkSMInputArrayDomain::ANY )
     {
     this->SetArrayRange(info->GetPointDataInformation(), arrayName);
@@ -171,11 +173,21 @@ void vtkSMArrayRangeDomain::Update(const char* arrayName,
     }
   else if ( iad->GetAttributeType() == vtkSMInputArrayDomain::POINT )
     {
-    this->SetArrayRange(info->GetPointDataInformation(), arrayName);
+    valid = this->SetArrayRange(info->GetPointDataInformation(), arrayName);
+    if (!valid)
+      {
+      this->SetArrayRangeForAutoConvertProperty(
+        info->GetCellDataInformation(),arrayName);
+      }
     }
   else if ( iad->GetAttributeType() == vtkSMInputArrayDomain::CELL )
     {
-    this->SetArrayRange(info->GetCellDataInformation(), arrayName);
+    valid = this->SetArrayRange(info->GetCellDataInformation(), arrayName);
+    if (!valid)
+      {
+      this->SetArrayRangeForAutoConvertProperty(
+        info->GetPointDataInformation(),arrayName);
+      }
     }
   else if ( iad->GetAttributeType() == vtkSMInputArrayDomain::VERTEX)
     {
@@ -192,13 +204,13 @@ void vtkSMArrayRangeDomain::Update(const char* arrayName,
 }
 
 //---------------------------------------------------------------------------
-void vtkSMArrayRangeDomain::SetArrayRange(
+bool vtkSMArrayRangeDomain::SetArrayRange(
   vtkPVDataSetAttributesInformation* info, const char* arrayName)
 {
   vtkPVArrayInformation* ai = info->GetArrayInformation(arrayName);
   if (!ai)
-    {
-    return;
+    {    
+    return false;
     }
 
   int numArrComp = ai->GetNumberOfComponents();
@@ -216,11 +228,60 @@ void vtkSMArrayRangeDomain::SetArrayRange(
     this->AddMinimum(numArrComp, ai->GetComponentRange(-1)[0]);
     this->AddMaximum(numArrComp, ai->GetComponentRange(-1)[1]);
     }
+  return true;
 }
+
+//---------------------------------------------------------------------------
+bool vtkSMArrayRangeDomain::SetArrayRangeForAutoConvertProperty(
+  vtkPVDataSetAttributesInformation* info, const char* arrayName)
+{
+  vtkStdString name =
+      vtkSMArrayListDomain::ArrayNameFromMangledName(arrayName);
+  if ( name.length() == 0 )
+    {
+    //failed to extract the name from the mangled name
+    return false;
+    }
+  if ( name == vtkStdString(arrayName) )
+    {
+    return this->SetArrayRange(info,arrayName);
+    }
+
+  vtkPVArrayInformation* ai = info->GetArrayInformation(name.c_str());
+  if (!ai)
+    {
+    return false;
+    }
+  int numArrComp = ai->GetNumberOfComponents();
+  int comp =
+    vtkSMArrayListDomain::ComponentIndexFromMangledName(ai,arrayName);
+  if ( comp == -1 )
+    {
+    return false;
+    }
+
+  // This creates numMinMax entries but leaves them unset (no min or max)
+  this->SetNumberOfEntries(1);
+
+  if ( comp != numArrComp)
+    {
+    this->AddMinimum(0, ai->GetComponentRange(comp)[0]);
+    this->AddMaximum(0, ai->GetComponentRange(comp)[1]);
+    }
+  else
+    {
+    // vector magnitude range
+    this->AddMinimum(0, ai->GetComponentRange(-1)[0]);
+    this->AddMaximum(0, ai->GetComponentRange(-1)[1]);
+    }
+
+  return true;
+}
+
 //---------------------------------------------------------------------------
 int vtkSMArrayRangeDomain::SetDefaultValues(vtkSMProperty* prop)
 {
-  vtkSMDoubleVectorProperty* dvp = 
+  vtkSMDoubleVectorProperty* dvp =
     vtkSMDoubleVectorProperty::SafeDownCast(prop);
   if (!dvp)
     {

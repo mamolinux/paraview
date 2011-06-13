@@ -133,13 +133,20 @@ static void vtkPythonAppInitPrependPath(const char* self_dir)
       "/../lib/paraview-" PARAVIEW_VERSION "/site-packages",
       0
     };
+
     vtkstd::string prefix = self_dir;
-    vtkPythonAppInitPrependPythonPath(self_dir);
+    vtkPythonAppInitPrependPythonPath(self_dir); // Propbably not needed any longer.
+
 #if defined(WIN32)
     vtkstd::string lib_dir = vtkstd::string(prefix + "/../lib/paraview-" + PARAVIEW_VERSION);
     lib_dir = vtksys::SystemTools::CollapseFullPath( lib_dir.c_str());
     vtkPythonAppInitPrependPythonPath(lib_dir.c_str());
 #endif
+
+    // These two directories should be all that is necessary when running the
+    // python interpreter in a build tree.
+    vtkPythonAppInitPrependPythonPath(PV_PYTHON_PACKAGE_DIR "/site-packages");
+    vtkPythonAppInitPrependPythonPath(VTK_PYTHON_LIBRARY_DIR_BUILD);
 
 #if defined(__APPLE__)
     // On OS X distributions, the libraries are in a different directory

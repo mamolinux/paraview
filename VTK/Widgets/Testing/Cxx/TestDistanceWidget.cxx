@@ -27,8 +27,6 @@
 #include "vtkSmartPointer.h"
 #include "vtkCommand.h"
 #include "vtkInteractorEventRecorder.h"
-#include "vtkRegressionTestImage.h"
-#include "vtkDebugLeaks.h"
 #include "vtkCoordinate.h"
 #include "vtkMath.h"
 #include "vtkHandleWidget.h"
@@ -892,7 +890,7 @@ void vtkDistanceCallback::Execute(vtkObject*, unsigned long eid, void* callData)
 }
 
 // The actual test function
-int TestDistanceWidget( int argc, char *argv[] )
+int TestDistanceWidget(int vtkNotUsed(argc), char *vtkNotUsed(argv)[])
 {
   // Create the RenderWindow, Renderer and both Actors
   //
@@ -916,10 +914,11 @@ int TestDistanceWidget( int argc, char *argv[] )
   handle->GetProperty()->SetColor(1,0,0);
   VTK_CREATE(vtkDistanceRepresentation2D, rep);
   rep->SetHandleRepresentation(handle);
-
   rep->GetAxis()->SetNumberOfMinorTicks(4);
   rep->GetAxis()->SetTickLength(9);
   rep->GetAxis()->SetTitlePosition(0.2);
+  rep->RulerModeOn();
+  rep->SetRulerDistance(0.25);
 
   VTK_CREATE(vtkDistanceWidget, widget);
   widget->SetInteractor(iren);
@@ -958,15 +957,9 @@ int TestDistanceWidget( int argc, char *argv[] )
   // Remove the observers so we can go interactive. Without this the "-I"
   // testing option fails.
 
-  int retVal = vtkRegressionTestImage( renWin );
-  if ( retVal == vtkRegressionTester::DO_INTERACTOR)
-    {
-    iren->Start();
-    }
+  iren->Start();
 
   recorder->Off();
-  widget->Off();
-  widget->RemoveObserver(mcbk);
   
-  return !retVal;
+  return EXIT_SUCCESS;
 }

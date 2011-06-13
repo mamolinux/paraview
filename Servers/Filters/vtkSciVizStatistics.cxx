@@ -179,9 +179,7 @@ int vtkSciVizStatistics::RequestDataObject(
   vtkCompositeDataSet* inDataComp = vtkCompositeDataSet::SafeDownCast( inData );
 
   // Output 0: Model
-  // The output model type depends on whether the input data is a composite dataset or not.
-  // If the input data is composite, both the output data and model will be composite.
-  // Otherwise, the output model will be of the type specified by the subclass through GetModelDataTypeName().
+  // The output model type should always be a multiblock dataset, but it is possible to override this for specific statistics.
   vtkInformation* oinfom = output->GetInformationObject( 0 );
   vtkDataObject* ouModel = oinfom->Get( vtkDataObject::DATA_OBJECT() );
 
@@ -458,7 +456,7 @@ int vtkSciVizStatistics::RequestData(
     else
       {
       modelOut->Initialize();
-      stat = this->FitModel( modelOut, train );
+      stat = this->FitModel( vtkMultiBlockDataSet::SafeDownCast( modelOut ), train );
       }
 
     if ( train )
@@ -490,7 +488,7 @@ int vtkSciVizStatistics::RequestData(
     }
   if ( this->Task != CREATE_MODEL && this->Task != FULL_STATISTICS )
     { // we need to assess the data using the input or the just-created model
-    stat = this->AssessData( tableIn, observationsOut, modelOut );
+    stat = this->AssessData( tableIn, observationsOut, vtkMultiBlockDataSet::SafeDownCast( modelOut ) );
     }
   tableIn->Delete();
 
@@ -513,10 +511,14 @@ int vtkSciVizStatistics::PrepareFullDataTable( vtkTable* tableIn, vtkFieldData* 
         // FIXME: Should we add a "norm" column when arr is a vtkDataArray? It would make sense.
         vtkstd::vector<vtkAbstractArray*> comps;
         int i;
+        const char* compName;
         for ( i = 0; i < ncomp; ++ i )
           {
           vtksys_ios::ostringstream os;
-          os << arr->GetName() << "_" << i;
+          compName = arr->GetComponentName( i );
+          os << arr->GetName() << "_";
+          ( compName ) ? os << compName : os << i;
+
           vtkAbstractArray* arrCol = vtkAbstractArray::CreateArray( arr->GetDataType() );
           arrCol->SetName( os.str().c_str() );
           arrCol->SetNumberOfComponents( 1 );
@@ -572,7 +574,6 @@ int vtkSciVizStatistics::PrepareFullDataTable( vtkTable* tableIn, vtkFieldData* 
   vtkIdType ncols = tableIn->GetNumberOfColumns();
   if ( ncols < 1 )
     {
-    tableIn->Delete();
     vtkWarningMacro( "Every requested array wasn't a scalar or wasn't present." )
     return -1;
     }

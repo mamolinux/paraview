@@ -45,7 +45,7 @@ class VTK_GEOVIS_EXPORT vtkGeoInteractorStyle :
 public:
   static vtkGeoInteractorStyle *New();
   vtkTypeMacro(vtkGeoInteractorStyle,
-               vtkInteractorStyleTrackballCamera);
+                       vtkInteractorStyleTrackballCamera);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

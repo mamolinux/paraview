@@ -2,22 +2,20 @@
 #########################################################################
 
 
-# GLOB_INSTALL_DEVELOPMENT: 
-#     Scrape directory for glob pattern 
+# GLOB_INSTALL_DEVELOPMENT:
+#     Scrape directory for glob pattern
 #     install the found files to Development
 #     component.
-#                   
+#
 # from:    directory to scrape.
 # to:      destination
 # exts:    list of glob patterns
-# 
+#
 # NOTE: To search in directory other than the current
 #       put the search dir in "exts".
 MACRO(GLOB_INSTALL_DEVELOPMENT from to exts)
-  #message(${from}\n${to})
   SET(filesToInstall)
   FOREACH(ext ${exts})
-    #message(${ext})
     SET(files)
     FILE(GLOB files RELATIVE ${from} ${ext})
     IF(files)
@@ -25,7 +23,6 @@ MACRO(GLOB_INSTALL_DEVELOPMENT from to exts)
     ENDIF(files)
   ENDFOREACH(ext)
   IF(filesToInstall)
-    #message("${filesToInstall}\n\n")
     INSTALL(
         FILES ${filesToInstall}
         DESTINATION ${to}
@@ -33,8 +30,37 @@ MACRO(GLOB_INSTALL_DEVELOPMENT from to exts)
   ENDIF(filesToInstall)
 ENDMACRO(GLOB_INSTALL_DEVELOPMENT)
 
+# GLOB_RECURSIVE_INSTALL_DEVELOPMENT:
+#     Scrape directory for glob pattern
+#     install the found files to Development
+#     component.  Will recurse subdirectories
+#
+# from:    directory to scrape.
+# to:      destination
+# exts:    list of glob patterns
+MACRO(GLOB_RECURSIVE_INSTALL_DEVELOPMENT from to exts)  
+  SET(filesToInstall)
+  FOREACH(ext ${exts})
+    SET(files)
+    FILE(GLOB_RECURSE files RELATIVE ${from} ${ext})
+    IF(files)
+      SET(filesToInstall "${filesToInstall};${files}")
+    ENDIF(files)
+  ENDFOREACH(ext)
+  IF(filesToInstall)
+    INSTALL(
+        FILES ${filesToInstall}
+        DESTINATION ${to}
+        COMPONENT Development)
+  ENDIF(filesToInstall)
+ENDMACRO(GLOB_RECURSIVE_INSTALL_DEVELOPMENT)
+
 # Common settings
 SET(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${ParaView_SOURCE_DIR}/VTK/CMake")
+
+set(PV_INSTALL_EXPORT_NAME ParaViewTargets)
+set(VTK_INSTALL_EXPORT_NAME ${PV_INSTALL_EXPORT_NAME})
+set(HDF5_EXPORTED_TARGETS ${PV_INSTALL_EXPORT_NAME})
 
 # Configure VTK library versions to be paraview-specific.
 SET(VTK_NO_LIBRARY_VERSION 1)
@@ -124,18 +150,20 @@ IF(NOT PV_INSTALL_CMAKE_DIR)
   SET(PV_INSTALL_CMAKE_DIR ${PV_INSTALL_LIB_DIR}/CMake)
 ENDIF(NOT PV_INSTALL_CMAKE_DIR)
 IF(NOT PV_INSTALL_DOC_DIR)
-  SET(PV_INSTALL_DOC_DIR doc)
+  SET(PV_INSTALL_DOC_DIR share/doc/paraview-${PARAVIEW_VERSION})
 ENDIF(NOT PV_INSTALL_DOC_DIR)
 
 #########################################################################
 # Install no development files by default, but allow the user to get
-# them installed by setting PV_INSTALL_DEVELOPMENT to true. 
+# them installed by setting PV_INSTALL_DEVELOPMENT to true.
 OPTION(PARAVIEW_INSTALL_DEVELOPMENT "Install ParaView plugin development files." OFF)
 MARK_AS_ADVANCED(PARAVIEW_INSTALL_DEVELOPMENT)
 IF(NOT PARAVIEW_INSTALL_DEVELOPMENT)
   SET (PV_INSTALL_NO_DEVELOPMENT 1)
+  SET(QT_TESTING_INSTALL_DEVELOPMENT 0)
 ELSE (NOT PARAVIEW_INSTALL_DEVELOPMENT)
   SET (PV_INSTALL_NO_DEVELOPMENT 0)
+  SET (QT_TESTING_INSTALL_DEVELOPMENT 1)
 ENDIF(NOT PARAVIEW_INSTALL_DEVELOPMENT)
 
 OPTION(PARAVIEW_INSTALL_THIRD_PARTY_LIBRARIES "Enable installation of third party libraries such as Qt and FFMPEG." ON)
@@ -167,15 +195,16 @@ SET(VTK_INSTALL_NO_DEVELOPMENT ${PV_INSTALL_NO_DEVELOPMENT})
 # This will disable installing of vtkpython executable and the vtk python
 # module. This is essential since we don't want to conflict with kosher VTK
 # installations.
-SET (VTK_INSTALL_NO_PYTHON 1)
-SET (VTK_INSTALL_NO_VTKPYTHON 1)
+SET (VTK_INSTALL_NO_PYTHON ON)
+SET (VTK_INSTALL_NO_VTKPYTHON ON)
 # Tell VTK to install python extension modules using CMake so they get installed
 # with the other python extension modules ParaView creates.
-SET (VTK_INSTALL_PYTHON_USING_CMAKE 1)
-SET (VTK_INSTALL_NO_QT_PLUGIN 1)
+SET (VTK_INSTALL_PYTHON_USING_CMAKE ON)
+SET (VTK_INSTALL_NO_QT_PLUGIN ON)
+SET (VTK_INSTALL_NO_LIBRARIES ${PV_INSTALL_NO_LIBRARIES})
 
 # KWCommon config
-#TODO move this stuff into /ParaView3/Common/CMakeLists.txt 
+#TODO move this stuff into /ParaView3/Common/CMakeLists.txt
 SET(PV_INSTALL_HAS_CMAKE_24 1)
 SET(PV_INSTALL_BIN_DIR_CM24 ${PV_INSTALL_BIN_DIR})
 SET(PV_INSTALL_LIB_DIR_CM24 ${PV_INSTALL_LIB_DIR})
@@ -195,6 +224,8 @@ SET(XDMF_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
 SET(XDMF_INSTALL_BIN_DIR ${PV_INSTALL_BIN_DIR})
 SET(XDMF_INSTALL_INCLUDE_DIR "${PV_INSTALL_INCLUDE_DIR}/Xdmf")
 SET(XDMF_INSTALL_INCLUDE_VTK_DIR "${PV_INSTALL_INCLUDE_DIR}/Xdmf")
+SET(XDMF_INSTALL_EXPORT_NAME ${PV_INSTALL_EXPORT_NAME})
+SET(XDMF_WRAP_PYTHON_INSTALL_DIR ${PV_INSTALL_LIB_DIR}/site-packages/Xdmf)
 
 #########################################################################
 # The client server wrapper macro needs this name for
@@ -236,10 +267,14 @@ ELSE(CMAKE_COMPILER_IS_GNUCXX)
   ENDIF(CMAKE_SYSTEM MATCHES "OSF1-V.*")
 ENDIF(CMAKE_COMPILER_IS_GNUCXX)
 
-# Disable deprecation of the entire C library.
-IF(CMAKE_COMPILER_2005)
-  ADD_DEFINITIONS(-D_CRT_SECURE_NO_DEPRECATE -D_CRT_NONSTDC_NO_DEPRECATE)
-ENDIF(CMAKE_COMPILER_2005)
+# -----------------------------------------------------------------------------
+# Disable deprecation warnings for standard C and STL functions in VS2005 and
+# later (no, we don't need IF(CMAKE_COMPILER_2005) ... )
+# -----------------------------------------------------------------------------
+IF(MSVC_VERSION EQUAL 1400 OR MSVC_VERSION GREATER 1400 OR MSVC10)
+  ADD_DEFINITIONS(-D_CRT_SECURE_NO_DEPRECATE -D_CRT_NONSTDC_NO_DEPRECATE -D_CRT_SECURE_NO_WARNINGS)
+  ADD_DEFINITIONS(-D_SCL_SECURE_NO_DEPRECATE -D_SCL_SECURE_NO_WARNINGS)
+ENDIF(MSVC_VERSION EQUAL 1400 OR MSVC_VERSION GREATER 1400 OR MSVC10)
 
 # On AIX using the IBM xlC compiler check whether the compiler knows about
 # -binitfini:poe_remote_main, which is required to get MPI executables working
@@ -247,9 +282,9 @@ ENDIF(CMAKE_COMPILER_2005)
 IF(CMAKE_SYSTEM MATCHES AIX  AND CMAKE_CXX_COMPILER MATCHES xlC)
   INCLUDE(CheckCCompilerFlag)
   CHECK_C_COMPILER_FLAG("-binitfini:poe_remote_main" _XLC_COMPILER_HAS_INITFINI)
-  IF(_XLC_COMPILER_HAS_INITFINI)
-    SET(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -binitfini:poe_remote_main")
-  ENDIF(_XLC_COMPILER_HAS_INITFINI)
+  IF(_XLC_COMPILER_HAS_INITFINI AND PARAVIEW_USE_MPI)
+    SET(MPI_EXTRA_LIBRARY "${MPI_EXTRA_LIBRARY} -binitfini:poe_remote_main" CACHE STRING "" FORCE)
+  ENDIF(_XLC_COMPILER_HAS_INITFINI AND PARAVIEW_USE_MPI)
 ENDIF(CMAKE_SYSTEM MATCHES AIX  AND CMAKE_CXX_COMPILER MATCHES xlC)
 
 # Cray Xt3/Catamount does support only a subset of networking/posix/etc. functions
@@ -301,13 +336,6 @@ OPTION(VTK_USE_TK "Build VTK with Tk support" OFF)
 # Set this to get VTKs FOR LOOP "fix" to apply too all of Paraviews Source.
 SET(VTK_USE_FOR_SCOPE_WORKAROUND TRUE)
 
-# -----------------------------------------------------------------------------
-# Disable deprecation warnings for standard C and STL functions in VS2005 and
-# later (no, we don't need IF(CMAKE_COMPILER_2005) ... )
-# -----------------------------------------------------------------------------
-ADD_DEFINITIONS(-D_CRT_SECURE_NO_DEPRECATE -D_CRT_NONSTDC_NO_DEPRECATE)
-ADD_DEFINITIONS(-D_SCL_SECURE_NO_DEPRECATE)
-
 CONFIGURE_FILE(${ParaView_SOURCE_DIR}/VTK/Utilities/TclTk/.NoDartCoverage
   ${ParaView_BINARY_DIR}/VTK/.NoDartCoverage)
 
@@ -315,19 +343,22 @@ OPTION(PARAVIEW_DISABLE_VTK_TESTING "Disable VTK Testing" OFF)
 MARK_AS_ADVANCED(PARAVIEW_DISABLE_VTK_TESTING)
 IF (PARAVIEW_DISABLE_VTK_TESTING)
   SET (__pv_build_testing ${BUILD_TESTING})
+  SET (__pv_build_examples ${BUILD_EXAMPLES})
   SET (BUILD_TESTING OFF)
+  SET (BUILD_EXAMPLES OFF)
 ENDIF (PARAVIEW_DISABLE_VTK_TESTING)
 ADD_SUBDIRECTORY(VTK)
 IF (PARAVIEW_DISABLE_VTK_TESTING)
   SET (BUILD_TESTING ${__pv_build_testing})
+  SET (BUILD_EXAMPLES ${__pv_build_examples})
 ENDIF (PARAVIEW_DISABLE_VTK_TESTING)
 
 #########################################################################
 # Set the ICET MPI variables from the VTK ones.
 # use a set cache internal so people don't try and use them
-SET(ICET_MPIRUN_EXE "${VTK_MPIRUN_EXE}" CACHE INTERNAL 
+SET(ICET_MPIRUN_EXE "${VTK_MPIRUN_EXE}" CACHE INTERNAL
   "This is set from VTK_MPIRUN_EXE.")
-SET(ICET_MPI_PREFLAGS 
+SET(ICET_MPI_PREFLAGS
   "${VTK_MPI_PRENUMPROC_FLAGS};${VTK_MPI_NUMPROC_FLAG};${VTK_MPI_MAX_NUMPROCS};${VTK_MPI_PREFLAGS}" CACHE INTERNAL
   "This is set from a combination of VTK_MPI_PREFLAGS VTK_MPI_NUMPROC_FLAG VTK_MPI_MAX_NUMPROCS VTK_MPI_PREFLAGS.")
 SET(ICET_MPI_POSTFLAGS "${VTK_MPI_POSTFLAGS}"  CACHE INTERNAL
@@ -343,6 +374,14 @@ SET(VTK_INCLUDE_DIR
   ${ParaView_SOURCE_DIR}/VTK/Wrapping
   ${ParaView_BINARY_DIR}/VTK/Wrapping
   )
+
+IF(PARAVIEW_ENABLE_PYTHON)
+  SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
+    ${ParaView_SOURCE_DIR}/VTK/Wrapping/Python
+    ${ParaView_BINARY_DIR}/VTK/Wrapping/Python
+    )
+ENDIF(PARAVIEW_ENABLE_PYTHON)
+
 SET(kits Common Charts Filtering GenericFiltering IO Imaging Rendering Parallel Graphics Hybrid VolumeRendering Widgets)
 FOREACH(kit ${kits})
   SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
@@ -385,17 +424,35 @@ ELSE(VTK_USE_SYSTEM_ZLIB)
     )
 ENDIF(VTK_USE_SYSTEM_ZLIB)
 
+#########################################################################
+# Configure HDF5
+IF(VTK_USE_SYSTEM_HDF5)
+  SET(PARAVIEW_HDF5_LIBRARIES ${HDF5_LIBRARY})
+ELSE()
+  SET(HDF5_CONFIG ${ParaView_BINARY_DIR}/VTK/Utilities/vtkhdf5/vtkHDF5Config.cmake)
+  INCLUDE("${HDF5_CONFIG}")
+
+  # Xdmf uses HDF5_INCLUDE_DIR (singular)
+  SET(HDF5_INCLUDE_DIR ${HDF5_INCLUDE_DIRS})
+  SET(PARAVIEW_HDF5_LIBRARIES ${HDF5_LIB_NAME})
+ENDIF()
+
+
 IF (VTK_USE_QT AND VTK_USE_GUISUPPORT)
   SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
     ${VTK_SOURCE_DIR}/GUISupport/Qt)
   SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
     ${VTK_DIR}/GUISupport/Qt)
-  SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
-    ${VTK_SOURCE_DIR}/GUISupport/Qt/Chart)
-  SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
-    ${VTK_DIR}/GUISupport/Qt/Chart)
 ENDIF (VTK_USE_QT AND VTK_USE_GUISUPPORT)
 
+# Override QtTesting install variables
+IF (PARAVIEW_BUILD_QT_GUI)
+  SET(QtTesting_INSTALL_BIN_DIR ${PV_INSTALL_BIN_DIR})
+  SET(QtTesting_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
+  SET(QtTesting_INSTALL_CMAKE_DIR ${PV_INSTALL_CMAKE_DIR})
+  SET(QT_TESTING_INSTALL_EXPORT_NAME ${PV_INSTALL_EXPORT_NAME})
+  SET_PROPERTY(GLOBAL APPEND PROPERTY VTK_TARGETS QtTesting)
+ENDIF()
 
 #########################################################################
 # Configure Python wrapping
@@ -419,111 +476,7 @@ IF(PARAVIEW_ENABLE_PYTHON AND PARAVIEW_USE_MPI)
   ADD_SUBDIRECTORY(Utilities/mpi4py)
 ENDIF(PARAVIEW_ENABLE_PYTHON AND PARAVIEW_USE_MPI)
 
-#########################################################################
-# Configure HDF5
-OPTION(PARAVIEW_USE_SYSTEM_HDF5 "Use system installed HDF5" OFF)
-MARK_AS_ADVANCED(PARAVIEW_USE_SYSTEM_HDF5)
-IF(PARAVIEW_USE_SYSTEM_HDF5)
 
-  INCLUDE(${ParaView_CMAKE_DIR}/FindHDF5.cmake)
-  INCLUDE(${ParaView_CMAKE_DIR}/FindZLIB.cmake)
-  SET(PARAVIEW_HDF5_LIBRARIES ${HDF5_LIBRARIES})
-
-ELSE(PARAVIEW_USE_SYSTEM_HDF5)
-
-  # Tell hdf5 that we are manually overriding certain settings
-  SET(HDF5_EXTERNALLY_CONFIGURED 1)
-  # Avoid duplicating names of installed libraries
-  #SET(HDF5_EXTERNAL_LIB_PREFIX "vtk")
-  # Export configuration to this export variable
-  SET(HDF5_EXPORTED_TARGETS "paraview-targets")
-
-  # Silence HDF5's warnings. We'll let them get fixed upstream
-  # and merge in updates as necessary.
-  SET(HDF5_DISABLE_COMPILER_WARNINGS ON)
-
-  SET(HDF5_INSTALL_NO_DEVELOPMENT ${PV_INSTALL_NO_DEVELOPMENT})
-  SET(HDF5_INSTALL_BIN_DIR ${PV_INSTALL_BIN_DIR})
-  SET(HDF5_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
-  SET(HDF5_INSTALL_INCLUDE_DIR ${PV_INSTALL_INCLUDE_DIR})
-
-  # Setup all necessary overrides for zlib so that HDF5 uses our
-  # internally compiled zlib rather than any other version
-  IF(HDF5_ENABLE_Z_LIB_SUPPORT)
-    # We must tell the main HDF5 library that it depends on our zlib
-    SET(HDF5_LIB_DEPENDENCIES vtkzlib)
-    # Override the zlib header file
-    IF(VTK_USE_SYSTEM_ZLIB)
-      SET(H5_ZLIB_HEADER "zlib.h")
-    ELSE(VTK_USE_SYSTEM_ZLIB)
-      SET(H5_ZLIB_HEADER "vtk_zlib.h")
-      # Set vars that FindZlib would have set if used in sub project
-      SET(ZLIB_INCLUDE_DIRS "${VTK_ZLIB_INCLUDE_DIRS}")
-      SET(ZLIB_LIBRARIES vtkzlib)
-    ENDIF(VTK_USE_SYSTEM_ZLIB)
-  ENDIF(HDF5_ENABLE_Z_LIB_SUPPORT)
-
-  # we don't want to build HDF5's tests.
-  SET (__pv_build_testing ${BUILD_TESTING})
-  SET (BUILD_TESTING OFF)
-
-  # Add the sub project
-  ADD_SUBDIRECTORY(Utilities/hdf5)
-
-  # restore BUILD_TESTING
-  SET (BUILD_TESTING ${__pv_build_testing})
-
-  # Some other modules use these vars to get the hdf5 lib name(s)
-  SET(PARAVIEW_HDF5_LIBRARIES hdf5)
-  SET(HDF5_LIBRARIES ${PARAVIEW_HDF5_LIBRARIES})
-
-  # Add the HDF5 dirs to our include path
-  SET(HDF5_INCLUDE_DIR
-    ${ParaView_SOURCE_DIR}/Utilities/hdf5/src
-    ${ParaView_BINARY_DIR}/Utilities/hdf5)
-
-  MARK_AS_ADVANCED(
-    H5_SET_LIB_OPTIONS
-    H5_LEGACY_NAMING
-    HDF5_ENABLE_COVERAGE
-    HDF5_DISABLE_COMPILER_WARNINGS
-    HDF5_ENABLE_PARALLEL
-    HDF5_USE_16_API_DEFAULT
-    HDF5_USE_FILTER_FLETCHER32
-    HDF5_USE_FILTER_NBIT
-    HDF5_USE_FILTER_SCALEOFFSET
-    HDF5_USE_FILTER_SHUFFLE
-    HDF5_ENABLE_Z_LIB_SUPPORT
-    HDF5_ENABLE_SZIP_SUPPORT
-    HDF5_ENABLE_SZIP_ENCODING
-    HDF5_USE_H5DUMP_PACKED_BITS
-    HDF5_BUILD_FORTRAN
-    HDF5_BUILD_EXAMPLES
-    HDF5_BUILD_CPP_LIB
-    HDF5_BUILD_TOOLS
-    HDF5_BUILD_HL_LIB
-    HDF5_Enable_Clear_File_Buffers
-    HDF5_Enable_Instrument
-    HDF5_STRICT_FORMAT_CHECKS
-    HDF5_METADATA_TRACE_FILE
-    HDF5_WANT_DATA_ACCURACY
-    HDF5_WANT_DCONV_EXCEPTION
-    HDF5_ENABLE_LARGE_FILE
-    HDF5_STREAM_VFD
-    HDF5_ENABLE_HSIZET
-    H5_SET_LIB_OPTIONS
-    HDF5_BUILD_WITH_INSTALL_NAME
-    )
-
-ENDIF(PARAVIEW_USE_SYSTEM_HDF5)
-
-#########################################################################
-# Configure SILO
-OPTION(PARAVIEW_USE_SILO "Use SILO library" OFF)
-MARK_AS_ADVANCED(PARAVIEW_USE_SILO)
-IF(PARAVIEW_USE_SILO)
-  INCLUDE(${ParaView_CMAKE_DIR}/FindSILO.cmake)
-ENDIF(PARAVIEW_USE_SILO)
 
 #########################################################################
 # Configure Xdmf
@@ -533,7 +486,8 @@ SET(XDMF_INSTALL_NO_RUNTIME ${PV_INSTALL_NO_RUNTIME})
 SET(XDMF_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
 SET(XDMF_REGENERATE_YACCLEX OFF CACHE INTERNAL "" FORCE)
 SET(XDMF_REGENERATE_WRAPPERS OFF CACHE INTERNAL "" FORCE)
-#SET(XDMF_WRAP_PYTHON OFF CACHE INTERNAL "" FORCE)
+# Xdmf needs packaging fixes for this to be enabled.
+SET(XDMF_WRAP_PYTHON OFF CACHE INTERNAL "" FORCE)
 MARK_AS_ADVANCED(FORCE XDMF_WRAP_PYTHON XDMF_WRAP_CSHARP)
 MARK_AS_ADVANCED(XDMF_REGENERATE_WRAPPERS XDMF_REGENERATE_YACCLEX)
 
@@ -543,8 +497,13 @@ SET(XDMF_INCLUDE_DIRS
   "${ParaView_SOURCE_DIR}/Utilities/Xdmf2/vtk"
   "${ParaView_BINARY_DIR}/Utilities/Xdmf2/vtk")
 SET(PARAVIEW_LINK_XDMF ON)
-ADD_SUBDIRECTORY(Utilities/Xdmf2)
 
+SET_PROPERTY(GLOBAL APPEND PROPERTY VTK_TARGETS Xdmf)
+IF(XDMF_WRAP_PYTHON)
+  SET_PROPERTY(GLOBAL APPEND PROPERTY VTK_TARGETS _Xdmf)
+ENDIF()
+
+ADD_SUBDIRECTORY(Utilities/Xdmf2)
 
 #########################################################################
 # Configure mpeg2 encoding
@@ -583,30 +542,70 @@ SET(ICET_INSTALL_BIN_DIR ${PV_INSTALL_BIN_DIR})
 SET(ICET_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
 SET(ICET_INSTALL_INCLUDE_DIR ${PV_INSTALL_INCLUDE_DIR})
 SET(ICET_INSTALL_NO_DEVELOPMENT ${PV_INSTALL_NO_DEVELOPMENT})
+SET(ICET_INSTALL_EXPORT_NAME ${PV_INSTALL_EXPORT_NAME})
 MARK_AS_ADVANCED(CLEAR VTK_USE_MPI)
 IF(VTK_USE_MPI)
   OPTION(PARAVIEW_USE_ICE_T "Use IceT multi display manager" ON)
   MARK_AS_ADVANCED(PARAVIEW_USE_ICE_T)
   IF (BUILD_TESTING)
-    OPTION(ICET_BUILD_TESTING "Build and run the ICE-T tests." OFF)
+    OPTION(ICET_BUILD_TESTING "Build and run the IceT tests." OFF)
     MARK_AS_ADVANCED(ICET_BUILD_TESTING)
     IF (PARAVIEW_TEST_COMPOSITING)
       # Force the testing of IceT if we are testing compositing.
       SET(ICET_BUILD_TESTING ON
-        CACHE BOOL "Build and run the ICE-T tests." FORCE)
+        CACHE BOOL "Build and run the IceT tests." FORCE)
     ENDIF (PARAVIEW_TEST_COMPOSITING)
   ENDIF (BUILD_TESTING)
   IF(PARAVIEW_USE_ICE_T)
-    SET(ICE_T_INCLUDE_DIR 
+
+    # Export IceT's Targets
+    SET_PROPERTY(GLOBAL APPEND PROPERTY VTK_TARGETS IceTCore IceTMPI IceTGL)
+
+    SET(ICET_INCLUDE_DIR
       ${ParaView_SOURCE_DIR}/Utilities/IceT/src/include
       ${ParaView_BINARY_DIR}/Utilities/IceT/src/include
       )
     ADD_SUBDIRECTORY(Utilities/IceT)
+
   ENDIF(PARAVIEW_USE_ICE_T)
 
   # Needed for mpich 2
   ADD_DEFINITIONS("-DMPICH_IGNORE_CXX_SEEK")
 ENDIF(VTK_USE_MPI)
+
+ #########################################################################
+# Configure VisItBridge
+OPTION(PARAVIEW_USE_VISITBRIDGE "Use VisIt Bridge" OFF)
+SET(VISITBRIDGE_USE_SILO OFF)
+SET(VISITBRIDGE_USE_CGNS OFF)
+SET(VISITBRIDGE_USE_MILI OFF)
+IF(PARAVIEW_USE_VISITBRIDGE)
+  ADD_SUBDIRECTORY(Utilities/VisItBridge)
+  #these are need for the client server wrappings of the databases
+  #and the avt algorithms
+  SET(VISITAVTALGORITHMS_KITS_DIR
+    "${ParaView_BINARY_DIR}/Utilities/VisItBridge/AvtAlgorithms/Utilities")
+  SET(VISITAVTALGORITHMS_INCLUDE_DIRS
+    "${ParaView_SOURCE_DIR}/Utilities/VisItBridge/AvtAlgorithms"
+    "${ParaView_BINARY_DIR}/Utilities/VisItBridge/AvtAlgorithms"
+    )
+
+  SET(VISITDATABASES_KITS_DIR
+    "${ParaView_BINARY_DIR}/Utilities/VisItBridge/databases/Utilities")
+  SET(VISITDATABASES_INCLUDE_DIRS
+    ${VISITAVTALGORITHMS_INCLUDE_DIRS}
+    "${ParaView_SOURCE_DIR}/Utilities/VisItBridge/databases"
+    "${ParaView_BINARY_DIR}/Utilities/VisItBridge/databases"
+    )
+  SET(VISITBRIDGE_READERS_XML_FILE "${ParaView_SOURCE_DIR}/Utilities/VisItBridge/databases/visit_readers.xml")
+  SET(VISITBRIDGE_READERS_GUI_XML_FILE "${ParaView_SOURCE_DIR}/Utilities/VisItBridge/databases/visit_readers_gui.xml")
+
+  #needed for plugins to be able to use the VisIt Plugin macros
+  SET(VISITBRIDGE_CMAKE_DIR
+     "${ParaView_SOURCE_DIR}/Utilities/VisItBridge/CMake")
+  SET(VISITBRIDGE_USE_FILE "${ParaView_BINARY_DIR}/Utilities/VisItBridge/VisItBridgeUse.cmake")
+ENDIF(PARAVIEW_USE_VISITBRIDGE)
+
 
 #########################################################################
 # Configure Common
@@ -737,7 +736,7 @@ FOREACH(external ${PARAVIEW_EXTRA_EXTERNAL_MODULES})
   OPTION(PARAVIEW_USE_${external} "Build using ${external} library. Requires access to ${external} libraries" OFF)
   MARK_AS_ADVANCED(PARAVIEW_USE_${external})
   IF(PARAVIEW_USE_${external})
-    FIND_PATH(${external}_SOURCE_DIR 
+    FIND_PATH(${external}_SOURCE_DIR
       ${external}ParaViewImport.cmake
       ${CMAKE_CURRENT_SOURCE_DIR}/../${external}
       ${CMAKE_CURRENT_SOURCE_DIR}/vtkSNL/IO
@@ -775,6 +774,11 @@ SET(PVSERVERCOMMON_INCLUDE_DIR
   ${ParaView_SOURCE_DIR}/Servers/Common
   ${ParaView_BINARY_DIR}/Servers/Common)
 
+IF(PARAVIEW_USE_VISITBRIDGE)
+  PARAVIEW_INCLUDE_SERVERMANAGER_RESOURCES(${VISITBRIDGE_READERS_XML_FILE})
+  PARAVIEW_INCLUDE_GUI_RESOURCES(${VISITBRIDGE_READERS_GUI_XML_FILE})
+ENDIF(PARAVIEW_USE_VISITBRIDGE)
+
 ADD_SUBDIRECTORY(Servers)
 
 #########################################################################
@@ -811,7 +815,6 @@ SET(PARAVIEW_INCLUDE_DIRS
   ${ParaView_SOURCE_DIR}/Utilities/VTKPythonWrapping/Executable
   ${ParaView_SOURCE_DIR}/VTK/Wrapping
   ${ParaView_BINARY_DIR}/VTK/Wrapping
-#
   ${ParaView_BINARY_DIR}
   ${ParaView_BINARY_DIR}/Utilities/VTKClientServer
   ${ParaView_BINARY_DIR}/Servers/Filters
@@ -821,10 +824,15 @@ SET(PARAVIEW_INCLUDE_DIRS
   ${HDF5_INCLUDE_DIR}
   )
 
+IF(PARAVIEW_USE_VISITBRIDGE)
+  SET(PARAVIEW_INCLUDE_DIRS ${PARAVIEW_INCLUDE_DIRS}
+  ${VISITAVTALGORITHMS_INCLUDE_DIRS})
+ENDIF(PARAVIEW_USE_VISITBRIDGE)
+
 CONFIGURE_FILE(${ParaView_SOURCE_DIR}/vtkPVConfig.h.in
   ${ParaView_BINARY_DIR}/vtkPVConfig.h
   ESCAPE_QUOTES IMMEDIATE)
-  
+
 IF (NOT PV_INSTALL_NO_DEVELOPMENT)
   INSTALL(
       FILES  ${ParaView_BINARY_DIR}/vtkPVConfig.h

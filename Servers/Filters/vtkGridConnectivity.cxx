@@ -473,7 +473,8 @@ vtkGridConnectivity::vtkGridConnectivity()
   this->FragmentVolumes = 0;
   this->FaceHash = 0;
   this->Controller = vtkMultiProcessController::GetGlobalController();
-  this->ProcessId = this->Controller->GetLocalProcessId();
+  this->ProcessId = this->Controller?
+    this->Controller->GetLocalProcessId() : 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -1315,7 +1316,6 @@ void vtkGridConnectivity::CollectFacesAndArraysToRootProcess(int* fragmentIdMap,
           cellId = *msgPtr++;
           faceId = *msgPtr++;
           fragmentId = *msgPtr++;
-          int oldFragmentId = fragmentId;
           // Translate the fragmentId to global value.
           fragmentId +=fragmentIdMap[procIdx];
           // Add the face to the hash.

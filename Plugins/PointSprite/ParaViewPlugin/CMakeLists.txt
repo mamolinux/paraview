@@ -15,21 +15,22 @@ include_directories(
   ${PARAVIEW_GUI_INCLUDE_DIRS}
   ${PARAVIEW_INCLUDE_DIRS}
   ${CMAKE_CURRENT_BINARY_DIR}
-  ${CMAKE_CURRENT_BINARY_DIR}/Resources
 )
 
 set(SM_SOURCES
+  vtkSMCustomBoundsDomain.cxx
   vtkSMPointSpriteRepresentationProxy.cxx
   vtkSMSpriteTextureProxy.cxx
+  vtkPointSpriteRepresentation.cxx
   )
 
 set(SM_XMLS_Rendering
-  PointSprite_Rendering.xml
-  PointSpriteRepresentation.xml
+  CSCS_PointSprite_Rendering.xml
+  CSCS_PointSpriteRepresentation.xml
   )
   
 set(SM_XMLS_Graphics
-  PointSprite_Graphics.xml
+  CSCS_PointSprite_Graphics.xml
   )
 
 set(PLUGIN_NAME PointSprite_Plugin)
@@ -96,7 +97,6 @@ IF(PARAVIEW_BUILD_QT_GUI)
        
     qt4_wrap_cpp(MOC_SRCS 
       pqPointSpriteDisplayPanelDecorator.h
-      pqDisplayArrayWidget.h
       pqTransferFunctionDialog.h
       pqTransferFunctionEditor.h
       pqDoubleEdit.h
@@ -105,7 +105,6 @@ IF(PARAVIEW_BUILD_QT_GUI)
        
     set(Plugin_SRCS
       pqPointSpriteDisplayPanelDecorator.cxx
-      pqDisplayArrayWidget.cxx
       pqTransferFunctionDialog.cxx
       pqTransferFunctionEditor.cxx
       pqDoubleEdit.cxx

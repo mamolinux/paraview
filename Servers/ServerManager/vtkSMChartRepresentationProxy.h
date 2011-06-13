@@ -19,91 +19,37 @@
 #ifndef __vtkSMChartRepresentationProxy_h
 #define __vtkSMChartRepresentationProxy_h
 
-#include "vtkSMClientDeliveryRepresentationProxy.h"
-#include "vtkWeakPointer.h" // needed for vtkWeakPointer.
+#include "vtkSMRepresentationProxy.h"
 
-class vtkQtChartRepresentation;
-class vtkSMChartViewProxy;
-class vtkSMChartNamedOptionsModelProxy;
+class vtkChartRepresentation;
 
-class VTK_EXPORT vtkSMChartRepresentationProxy : public vtkSMClientDeliveryRepresentationProxy
+class VTK_EXPORT vtkSMChartRepresentationProxy : public vtkSMRepresentationProxy
 {
 public:
   static vtkSMChartRepresentationProxy* New();
-  vtkTypeMacro(vtkSMChartRepresentationProxy,
-    vtkSMClientDeliveryRepresentationProxy);
+  vtkTypeMacro(vtkSMChartRepresentationProxy, vtkSMRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
-  // Provides access to the underlying VTK representation.
-//BTX
-  vtkGetObjectMacro(VTKRepresentation, vtkQtChartRepresentation);
-//ETX
+  // Returns client side representation object.
+  vtkChartRepresentation* GetRepresentation();
 
   // Description:
-  // Called when a representation is added to a view.
-  // Returns true on success.
-  // Currently a representation can be added to only one view.
-  // Don't call this directly, it is called by the View.
-  virtual bool AddToView(vtkSMViewProxy* view);
-
-  // Description:
-  // Called to remove a representation from a view.
-  // Returns true on success.
-  // Currently a representation can be added to only one view.
-  // Don't call this directly, it is called by the View.
-  virtual bool RemoveFromView(vtkSMViewProxy* view);
-
-  // Description:
-  // Called to update the Display. Default implementation does nothing.
-  // Argument is the view requesting the update. Can be null in the
-  // case when something other than a view is requesting the update.
-  virtual void Update() { this->Superclass::Update(); }
-  virtual void Update(vtkSMViewProxy* view);
-
-  // Description:
-  // Set visibility of the representation.
-  // Don't call directly. This method must be called through properties alone.
-  void SetVisibility(int visible);
-
-  // Description:
-  // Get the number of series in this representation
-  int GetNumberOfSeries();
-
-  // Description:
-  // Get the name of the series with the given index.  Returns 0 is the index
-  // is out of range.  The returned pointer is only valid until the next call
-  // to GetSeriesName.
-  const char* GetSeriesName(int series);
-
-  // Description:
-  // Set the series to use as the X-axis.
-  void SetXAxisSeriesName(const char* name);
-
-  // Description:
-  // When set, the array index will be used for X axis, otherwise the array
-  // identified by XArrayName will be used.
-  void SetUseIndexForXAxis(bool use_index);
+  // vtkChartRepresentation has two input ports one of the data, and
+  // the other for the extracted selections. The data-input is exposed from the
+  // proxy, while the extracted selection input is hidden and implicitly defined
+  // based on the data input. We override this method to handle that.
+  virtual void AddInput(unsigned int inputPort,
+    vtkSMSourceProxy* input, unsigned int outputPort, const char* method);
+  virtual void AddInput(vtkSMSourceProxy* input, const char* method)
+    { this->Superclass::AddInput(input, method); }
 
 //BTX
 protected:
   vtkSMChartRepresentationProxy();
   ~vtkSMChartRepresentationProxy();
 
-  virtual bool EndCreateVTKObjects();
-
-  // Description:
-  // Called by SetXAxisSeriesName and SetUseIndexForXAxis to update the
-  // KeyColumn for the internal chart.
-  void UpdateXSeriesName();
-
-  vtkWeakPointer<vtkSMChartViewProxy> ChartViewProxy;
-  vtkQtChartRepresentation* VTKRepresentation;
-  vtkSMChartNamedOptionsModelProxy* OptionsProxy;
-  int Visibility;
-  bool UseIndexForXAxis;
-  char* XSeriesName;
-  vtkSetStringMacro(XSeriesName);
+  virtual void CreateVTKObjects();
 
 private:
   vtkSMChartRepresentationProxy(const vtkSMChartRepresentationProxy&); // Not implemented
@@ -112,4 +58,3 @@ private:
 };
 
 #endif
-

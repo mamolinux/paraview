@@ -17,6 +17,7 @@ Module:    vtkPrismFilter.h
 #include "vtkMultiBlockDataSetAlgorithm.h"
 class vtkIntArray;
 class vtkDoubleArray;
+class vtkDataSet;
 
 class VTK_EXPORT vtkPrismFilter : public vtkMultiBlockDataSetAlgorithm 
 {
@@ -87,12 +88,12 @@ public:
   void SetYAxisVarName( const char *name );
   void SetZAxisVarName( const char *name );
   const char *GetXAxisVarName();
-  const char *GetYAxisVarName(); 
-  const char *GetZAxisVarName(); 
+  const char *GetYAxisVarName();
+  const char *GetZAxisVarName();
 
 
  vtkDoubleArray* GetRanges();
- 
+
 
 
   void SetSESAMEXAxisVarName( const char *name );
@@ -109,12 +110,29 @@ public:
   bool GetSESAMEYLogScaling();
   bool GetSESAMEZLogScaling();
 
-  void SetSESAMEConversions(double,double,double, double);
-  virtual double *GetSESAMEConversions();
-  virtual void GetSESAMEConversions (double &_arg1, double &_arg2,double &_arg3,double &_arg4);
-  virtual void GetSESAMEConversions (double _arg[4]);
 
 
+  void SetShowCold(bool);
+  void SetShowVaporization(bool);
+  void SetShowSolidMelt(bool);
+  void SetShowLiquidMelt(bool);
+  bool GetShowCold();
+  bool GetShowVaporization();
+  bool GetShowSolidMelt();
+  bool GetShowLiquidMelt();
+
+
+
+  void SetSimulationDataThreshold(bool);
+  bool GetSimulationDataThreshold();
+
+  void SetSESAMEVariableConversionValues(int i, double value);
+  void SetNumberOfSESAMEVariableConversionValues(int);
+  double GetSESAMEVariableConversionValue(int i);
+
+  void AddSESAMEVariableConversionNames(char*  value);
+  void RemoveAllSESAMEVariableConversionNames();
+  const char * GetSESAMEVariableConversionName(int i);
 
   vtkDoubleArray* GetSESAMEXRange();
   vtkDoubleArray* GetSESAMEYRange();
@@ -160,7 +178,7 @@ public:
 
 protected:
   vtkPrismFilter();
-  ~vtkPrismFilter() {}
+  ~vtkPrismFilter();
 
 
   //BTX 
@@ -179,6 +197,8 @@ protected:
 
   // see algorithm for more info
   virtual int FillOutputPortInformation(int port, vtkInformation* info);
+  virtual int FillInputPortInformation(int port, vtkInformation* info);
+
 private:
  // int CalculateValues( double *x, double *f );
   vtkPrismFilter(const vtkPrismFilter&);  // Not implemented.
@@ -191,6 +211,11 @@ private:
     vtkInformation *vtkNotUsed(request),
     vtkInformationVector **inputVector,
     vtkInformationVector *outputVector);
+
+  int CreateGeometry(vtkDataSet *inputData,
+    unsigned int index,
+    vtkMultiBlockDataSet *output);
+
 };
 
 #endif

@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -38,6 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 class pqRenderView;
 class pqView;
+class vtkObject;
 
 /*! \brief Utility to switch interactor styles in 3D views.
  *
@@ -49,15 +50,10 @@ class pqView;
 class PQCORE_EXPORT pqRubberBandHelper : public QObject
 {
   Q_OBJECT
+  typedef QObject Superclass;
 public:
   pqRubberBandHelper(QObject* parent=NULL);
   virtual ~pqRubberBandHelper();
-
-  static void ReorderBoundingBox(int src[4], int dest[4]);
-
-  //for internal use only, this is how mouse press and release events
-  //are processed internally
-  void processEvents(unsigned long event);
 
   /// Returns the currently selected render view.
   pqRenderView* getRenderView() const;
@@ -71,16 +67,25 @@ public:
     FRUSTUM,
     FRUSTUM_POINTS,
     BLOCKS,
-    ZOOM
+    ZOOM,
+    PICK,
+    PICK_ON_CLICK
   };
+  // PICK_ON_CLICK mode is same as pick, except that the helper does not change
+  // the interactor or draw any rubber bands, now change the cursor. It just
+  // sets up observer to call "pick" when user clicks.
   //ETX
+
+  /// Used in PICK_ON_CLICK mode to capture click events from the rendering
+  /// widget.
+  virtual bool eventFilter(QObject *watched, QEvent *event);
 
 public slots:
   /// Set active view. If a view has been set previously, this method ensures
   /// that it is not in selection mode.
   void setView(pqView*);
 
-  /// Begin rubber band surface selection on the view. 
+  /// Begin rubber band surface selection on the view.
   /// Has any effect only if active view is a render view.
   void beginSurfaceSelection();
   void beginSurfacePointsSelection();
@@ -88,16 +93,20 @@ public slots:
   void beginFrustumPointsSelection();
   void beginBlockSelection();
   void beginZoom();
+  void beginPick();
+  void beginPickOnClick();
 
   /// End rubber band selection.
   /// Has any effect only if active view is a render view.
   void endSelection();
+  void endPick()
+    { this->endSelection(); }
   void endZoom()
     { this->endSelection(); }
 
   /// Called to disable selection.
   void DisabledPush();
-  
+
   /// Called to pop disabling of selection. If there are as many DisabledPop() as
   /// DisabledPush(), the selection will be enabled.
   void DisabledPop();
@@ -106,7 +115,7 @@ signals:
   /// fired after mouse up in selection mode
   void selectionFinished(int xmin, int ymin, int xmax, int ymax);
 
-  /// Fired to indicate whether the selection can be create on the currently set
+  /// Fired to indicate whether the selection can be created on the currently set
   /// view.
   void enableSurfaceSelection(bool enabled);
   void enableSurfacePointsSelection(bool enabled);
@@ -114,8 +123,9 @@ signals:
   void enableFrustumPointSelection(bool enabled);
   void enableBlockSelection(bool enabled);
   void enableZoom(bool enabled);
+  void enablePick(bool enabled);
 
-  /// Fired with selection mode changes. 
+  /// Fired with selection mode changes.
   /// \c selectionMode is enum Modes{...}.
   void selectionModeChanged(int selectionMode);
 
@@ -128,6 +138,10 @@ signals:
 
 protected slots:
   void emitEnabledSignals();
+  void delayedSelectionChanged()
+    {
+    this->onSelectionChanged(NULL, 0, NULL);
+    }
 
 protected:
   int setRubberBandOn(int mode);
@@ -136,10 +150,11 @@ protected:
   int Xs, Ys, Xe, Ye;
   int DisableCount;
 
+  // Called whenever a selection is made in the view.
+  void onSelectionChanged(vtkObject*, unsigned long, void*);
+
 private:
   class pqInternal;
-  class vtkPQSelectionObserver;
-
   pqInternal* Internal;
 };
 

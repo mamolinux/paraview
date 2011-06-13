@@ -747,7 +747,7 @@ void vtkEnzoReaderInternal::ReadBlockStructures()
       theStr = "";
       int    tmpInt;
       char   tmpChr;
-      while (  ( tmpChr = stream.get() )  !=  '['  );
+      while (  ( tmpChr = stream.get() )  !=  '['  ) {}
       while (  ( tmpChr = stream.get() )  !=  ']'  ) theStr += tmpChr;
       
       int    blkIdx = atoi( theStr.c_str() );
@@ -1638,7 +1638,8 @@ void vtkEnzoReader::PrintSelf( ostream & os, vtkIndent indent )
 {
   this->Superclass::PrintSelf( os, indent );
   
-  os << indent << "FileName: "        << this->FileName        << "\n";
+  os << indent << "FileName: "
+     << (this->FileName?this->FileName:"(none)") << endl;
   os << indent << "MaxLevel: "        << this->MaxLevel        << "\n";
   os << indent << "LoadParticles: "   << this->LoadParticles   << "\n";
   os << indent << "BlockOutputType: " << this->BlockOutputType << "\n";

@@ -61,4 +61,3 @@ class options:
 
 """Set by vvtkPythonProgrammableFilter"""
 fromFilter = False
-

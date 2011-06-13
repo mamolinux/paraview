@@ -40,19 +40,15 @@ A simple example:
 #     PURPOSE.  See the above copyright notice for more information.
 #
 #==============================================================================
-import paraview, re, os, new, sys, vtk
+import paraview, re, os, os.path, new, sys, vtk
 
 if not paraview.compatibility.minor:
     paraview.compatibility.major = 3
 if not paraview.compatibility.major:
     paraview.compatibility.minor = 5
 
-if os.name == "posix":
-    from libvtkPVServerCommonPython import *
-    from libvtkPVServerManagerPython import *
-else:
-    from vtkPVServerCommonPython import *
-    from vtkPVServerManagerPython import *
+from vtkPVServerCommonPython import *
+from vtkPVServerManagerPython import *
 
 def _wrap_property(proxy, smproperty):
     """ Internal function.
@@ -72,7 +68,10 @@ def _wrap_property(proxy, smproperty):
             iter = smproperty.NewDomainIterator()
             isFileName = False
             while not iter.IsAtEnd():
-                if iter.GetDomain().IsA("vtkSMFileListDomain"):
+                # Refer to BUG #9710 to see why optional domains need to be
+                # ignored.
+                if iter.GetDomain().IsA("vtkSMFileListDomain") and \
+                  iter.GetDomain().GetIsOptional() == 0 :
                     isFileName = True
                     break
                 iter.Next()
@@ -168,11 +167,17 @@ class Proxy(object):
             self.Port = args['port']
             del args['port']
 
+        update = True
+        if 'no_update' in args:
+            if args['no_update']:
+                update = False
+            del args['no_update']
+
         if 'proxy' in args:
             self.InitializeFromProxy(args['proxy'])
             del args['proxy']
         else:
-            self.Initialize()
+            self.Initialize(None, update)
         if 'registrationGroup' in args:
             registrationGroup = args['registrationGroup']
             del args['registrationGroup']
@@ -182,9 +187,10 @@ class Proxy(object):
                 del args['registrationName']
             pxm = ProxyManager()
             pxm.RegisterProxy(registrationGroup, registrationName, self.SMProxy)
+        if update:
+            self.UpdateVTKObjects()
         for key in args.keys():
             setattr(self, key, args[key])
-        self.UpdateVTKObjects()
         # Visit all properties so that they are created
         for prop in self:
             pass
@@ -219,12 +225,13 @@ class Proxy(object):
         if self.SMProxy and (self.SMProxy, self.Port) in _pyproxies:
             del _pyproxies[(self.SMProxy, self.Port)]
 
-    def InitializeFromProxy(self, aProxy):
+    def InitializeFromProxy(self, aProxy, update=True):
         """Constructor. Assigns proxy to self.SMProxy, updates the server
         object as well as register the proxy in _pyproxies dictionary."""
         import weakref
         self.SMProxy = aProxy
-        self.SMProxy.UpdateVTKObjects()
+        if update:
+            self.SMProxy.UpdateVTKObjects()
         _pyproxies[(self.SMProxy, self.Port)] = weakref.ref(self)
 
     def Initialize(self):
@@ -234,6 +241,11 @@ class Proxy(object):
     def __eq__(self, other):
         "Returns true if the underlying SMProxies are the same."
         if isinstance(other, Proxy):
+            try:
+                if self.Port != other.Port:
+                    return False
+            except:
+                pass
             return self.SMProxy == other.SMProxy
         return self.SMProxy == other
 
@@ -340,7 +352,7 @@ class Proxy(object):
         """With the exception of a few overloaded methods,
         returns the SMProxy method"""
         if not self.SMProxy:
-            raise AttributeError("class has no attribute %s" % name)
+            raise AttributeError("class %s has no attribute %s" % ("None", name))
             return None
         # Handle GetActiveCamera specially.
         if name == "GetActiveCamera" and \
@@ -369,7 +381,7 @@ class SourceProxy(Proxy):
         """This method updates the server-side VTK pipeline and the associated
         data information. Make sure to update a source to validate the output
         meta-data."""
-        if time:
+        if time != None:
             self.SMProxy.UpdatePipeline(time)
         else:
             self.SMProxy.UpdatePipeline()
@@ -390,7 +402,7 @@ class SourceProxy(Proxy):
     def GetDataInformation(self, idx=None):
         """This method returns a DataInformation wrapper around a
         vtkPVDataInformation"""
-        if not idx:
+        if idx == None:
             idx = self.Port
         if self.SMProxy:
             return DataInformation( \
@@ -793,6 +805,10 @@ class ArraySelectionProperty(VectorProperty):
         elif len(values) == 2:
             if isinstance(values[0], str):
                 val = str(ASSOCIATIONS[values[0]])
+            else:
+                # In case user didn't specify valid association,
+                # just pick POINTS.
+                val = str(ASSOCIATIONS['POINTS'])
             self.SMProperty.SetElement(3,  str(val))
             self.SMProperty.SetElement(4, values[1])
         else:
@@ -2008,11 +2024,9 @@ def _create_view(view_xml_name, connection=None, **extraArgs):
     if not connection:
         raise RuntimeError, "Cannot create view without connection."
     pxm = ProxyManager()
-    prototype = pxm.GetPrototypeProxy("views", view_xml_name)
-    proxy_xml_name = prototype.GetSuggestedViewType(connection.ID)
     view_module = None
-    if proxy_xml_name:
-        view_module = CreateProxy("views", proxy_xml_name, connection)
+    if view_xml_name:
+        view_module = CreateProxy("views", view_xml_name, connection)
     if not view_module:
         return None
     extraArgs['proxy'] = view_module
@@ -2113,12 +2127,15 @@ def LoadPlugin(filename,  remote=True, connection=None):
     plinfo = plm.LoadPlugin(filename, connection.ID, serverURI, remote)
     
     if not plinfo or not plinfo.GetLoaded():
-        # Assume that it is an xml file
-        f = open(filename, 'r')
-        try:
-            LoadXML(f.read())
-        except RuntimeError:
-            raise RuntimeError, "Problem loading plugin %s: %s" % (filename, pld.GetProperty("Error").GetElement(0))
+        if os.path.splitext(filename)[1].lower() == ".xml":
+            # Assume that it is an xml file
+            f = open(filename, 'r')
+            try:
+                LoadXML(f.read())
+            except RuntimeError:
+                raise RuntimeError, "Problem loading plugin %s" % (filename)
+        else:
+            raise RuntimeError, "Problem loading plugin %s" % (filename)
     else:
         updateModules()
 
@@ -2157,50 +2174,53 @@ def Fetch(input, arg1=None, arg2=None, idx=0):
 
     import types
 
-    #create the pipeline that reduces and transmits the data
-    gvd = rendering.ClientDeliveryRepresentationBase()
-    gvd.AddInput(0, input, idx, "DONTCARE")
+    reducer = filters.ReductionFilter(Input=OutputPort(input,idx))
 
+    #create the pipeline that reduces and transmits the data
     if arg1 == None:
         print "getting appended"
 
         cdinfo = input.GetDataInformation(idx).GetCompositeDataInformation()
         if cdinfo.GetDataIsComposite():
             print "use composite data append"
-            gvd.SetReductionType(5)
+            reducer.PostGatherHelperName = "vtkMultiBlockDataGroupFilter"
 
         elif input.GetDataInformation(idx).GetDataClassName() == "vtkPolyData":
             print "use append poly data filter"
-            gvd.SetReductionType(1)
+            reducer.PostGatherHelperName = "vtkAppendPolyData"
 
         elif input.GetDataInformation(idx).GetDataClassName() == "vtkRectilinearGrid":
             print "use append rectilinear grid filter"
-            gvd.SetReductionType(4)
+            reducer.PostGatherHelperName = "vtkAppendRectilinearGrid"
 
         elif input.GetDataInformation(idx).IsA("vtkDataSet"):
             print "use unstructured append filter"
-            gvd.SetReductionType(2)
-
+            reducer.PostGatherHelperName = "vtkAppendFilter"
 
     elif type(arg1) is types.IntType:
         print "getting node %d" % arg1
-        gvd.SetReductionType(3)
-        gvd.SetPreGatherHelper(None)
-        gvd.SetPostGatherHelper(None)
-        gvd.SetPassThrough(arg1)
+        reducer.PassThrough = arg1
 
     else:
         print "applying operation"
-        gvd.SetReductionType(6) # CUSTOM
-        gvd.SetPreGatherHelper(arg1)
-        gvd.SetPostGatherHelper(arg2)
-        gvd.SetPassThrough(-1)
+        reducer.PreGatherHelper = arg1
+        reducer.PostGatherHelper = arg2
 
-    #go!
-    gvd.UpdateVTKObjects()
-    gvd.Update()
-    op = gvd.GetOutput()
-    opc = gvd.GetOutput().NewInstance()
+    # reduce
+    reducer.UpdatePipeline()
+    dataInfo = reducer.GetDataInformation(0)
+    dataType = dataInfo.GetDataSetType()
+    if dataInfo.GetCompositeDataSetType() > 0:
+      dataType = dataInfo.GetCompositeDataSetType()
+
+    fetcher = filters.ClientServerMoveData(Input=reducer)
+    fetcher.OutputDataType = dataType
+    fetcher.WholeExtent = dataInfo.GetExtent()[:]
+    #fetch
+    fetcher.UpdatePipeline()
+
+    op = fetcher.GetClientSideObject().GetOutputDataObject(0)
+    opc = op.NewInstance()
     opc.ShallowCopy(op)
     opc.UnRegister(None)
     return opc
@@ -2337,14 +2357,14 @@ def _createInitialize(group, name):
     of Proxy"""
     pgroup = group
     pname = name
-    def aInitialize(self, connection=None):
+    def aInitialize(self, connection=None, update=True):
         if not connection:
             connection = ActiveConnection
         if not connection:
             raise RuntimeError,\
                   'Cannot create a proxy without a connection.'
         self.InitializeFromProxy(\
-            CreateProxy(pgroup, pname, connection))
+            CreateProxy(pgroup, pname, connection), update)
     return aInitialize
 
 def _createGetProperty(pName):
@@ -2439,6 +2459,7 @@ def updateModules():
     createModule("views", rendering)
     createModule("lookup_tables", rendering)
     createModule("textures", rendering)
+    createModule('cameramanipulators', rendering)
     createModule("animation", animation)
     createModule("misc", misc)
     createModule('animation_keyframes', animation)
@@ -2460,6 +2481,7 @@ def _createModules():
     createModule('views', rendering)
     createModule("lookup_tables", rendering)
     createModule("textures", rendering)
+    createModule('cameramanipulators', rendering)
     animation = createModule('animation')
     createModule('animation_keyframes', animation)
     implicit_functions = createModule('implicit_functions')
@@ -2895,7 +2917,13 @@ ActiveConnection = None
 # Needs to be called when paraview module is loaded from python instead
 # of pvpython, pvbatch or GUI.
 if not vtkSMObject.GetProxyManager():
-    vtkInitializationHelper.Initialize(sys.executable)
+    pvoptions = None
+    if paraview.options.batch:
+      pvoptions = vtkPVOptions();
+      pvoptions.SetProcessType(0x40)
+      if paraview.options.symmetric:
+        pvoptions.SetSymmetricMPIMode(True)
+    vtkInitializationHelper.Initialize(sys.executable, pvoptions)
 
 # Initialize progress printing. Can be turned off by calling
 # ToggleProgressPrinting() again.

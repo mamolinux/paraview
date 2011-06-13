@@ -32,10 +32,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqDataRepresentation.h"
 
 #include "vtkEventQtSlotConnect.h"
+#include "vtkPVArrayInformation.h"
 #include "vtkPVDataInformation.h"
-#include "vtkSMDataRepresentationProxy.h"
+#include "vtkPVDataSetAttributesInformation.h"
+#include "vtkSMRepresentationProxy.h"
 #include "vtkSMInputProperty.h"
 #include "vtkSMSourceProxy.h"
+#include "vtkDataObject.h"
 
 #include <QtDebug>
 #include <QPointer>
@@ -173,7 +176,7 @@ void pqDataRepresentation::setDefaultPropertyValues()
   // This is safe since setDefaultPropertyValues is called only after having
   // added the display to the render module, which ensures that the
   // update time has been set correctly on the display.
-  proxy->Update();
+  proxy->UpdatePipeline();
   proxy->GetProperty("Input")->UpdateDependentDomains();
   
   this->Superclass::setDefaultPropertyValues();
@@ -195,18 +198,16 @@ pqScalarsToColors* pqDataRepresentation::getLookupTable()
 
   return (lut? smmodel->findItem<pqScalarsToColors*>(lut): 0);
 }
-  
+
 //-----------------------------------------------------------------------------
 unsigned long pqDataRepresentation::getFullResMemorySize()
 {
-  vtkSMRepresentationProxy* repr = vtkSMRepresentationProxy::SafeDownCast(
-    this->getProxy());
-  if (repr)
+  vtkPVDataInformation* info = this->getRepresentedDataInformation(true);
+  if (!info)
     {
-    return repr->GetFullResMemorySize();
+    return 0;
     }
-
-  return 0;
+  return static_cast<unsigned long>(info->GetMemorySize());
 }
 
 //-----------------------------------------------------------------------------
@@ -223,13 +224,13 @@ bool pqDataRepresentation::getDataBounds(double bounds[6])
 
 //-----------------------------------------------------------------------------
 vtkPVDataInformation* pqDataRepresentation::getRepresentedDataInformation(
-  bool update/*=true*/) const
+  bool vtkNotUsed(update)/*=true*/) const
 {
-  vtkSMDataRepresentationProxy* repr = vtkSMDataRepresentationProxy::SafeDownCast(
+  vtkSMRepresentationProxy* repr = vtkSMRepresentationProxy::SafeDownCast(
     this->getProxy());
   if (repr)
     {
-    return repr->GetRepresentedDataInformation(update);
+    return repr->GetRepresentedDataInformation();
     }
   return NULL;
 }
@@ -274,4 +275,68 @@ pqDataRepresentation* pqDataRepresentation::getRepresentationForUpstreamSource()
    }
 
  return input->getRepresentation(view);
+}
+
+//-----------------------------------------------------------------------------
+int pqDataRepresentation::getProxyScalarMode( )
+{
+  vtkSMRepresentationProxy* repr = vtkSMRepresentationProxy::SafeDownCast( this->getProxy() );
+   if (!repr)
+    {
+    return 0;
+    }
+
+  QVariant scalarMode = pqSMAdaptor::getEnumerationProperty(
+    repr->GetProperty("ColorAttributeType"));
+
+   if(scalarMode == "CELL_DATA")
+      {
+      return vtkDataObject::FIELD_ASSOCIATION_CELLS;
+      }
+    else if(scalarMode == "POINT_DATA")
+      {
+      return vtkDataObject::FIELD_ASSOCIATION_POINTS;
+      }
+
+   return vtkDataObject::FIELD_ASSOCIATION_NONE;
+  }
+
+
+//-----------------------------------------------------------------------------
+vtkPVArrayInformation* pqDataRepresentation::getArrayInformation( const char* arrayname, const int &fieldType )
+{
+ 
+  vtkPVDataInformation* dataInfo = this->getRepresentedDataInformation(true);
+  vtkPVArrayInformation* info = NULL;
+  if(fieldType == vtkDataObject::FIELD_ASSOCIATION_CELLS)
+    {
+    vtkPVDataSetAttributesInformation* cellinfo = 
+      dataInfo->GetCellDataInformation();
+    info = cellinfo->GetArrayInformation(arrayname);
+    }
+  else if ( fieldType == vtkDataObject::FIELD_ASSOCIATION_POINTS)
+    {
+    vtkPVDataSetAttributesInformation* pointinfo = 
+      dataInfo->GetPointDataInformation();
+    info = pointinfo->GetArrayInformation(arrayname);
+    }  
+  return info;
+}
+
+//-----------------------------------------------------------------------------
+int pqDataRepresentation::getNumberOfComponents(const char* arrayname, int fieldType)
+{
+  vtkPVArrayInformation *info = this->getArrayInformation( arrayname, fieldType );
+  return ( info ) ? info->GetNumberOfComponents() : 0;
+}
+
+//-----------------------------------------------------------------------------
+QString pqDataRepresentation::getComponentName( const char* arrayname, int fieldType, int component)
+{ 
+  vtkPVArrayInformation *info = this->getArrayInformation( arrayname, fieldType );
+  if ( info )
+     {
+     return QString(info->GetComponentName( component ));     
+     }     
+  return QString();
 }

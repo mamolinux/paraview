@@ -17,12 +17,14 @@
 #include "vtkAlgorithm.h"
 #include "vtkCellType.h"
 #include "vtkCommunicator.h"
+#include "vtkCompositeDataIterator.h"
+#include "vtkCompositeDataSet.h"
 #include "vtkKdTreeGenerator.h"
 #include "vtkMultiProcessController.h"
 #include "vtkObjectFactory.h"
 #include "vtkPKdTree.h"
-#include "vtkPoints.h"
 #include "vtkPVUpdateSuppressor.h"
+#include "vtkPoints.h"
 #include "vtkSmartPointer.h"
 #include "vtkSphereSource.h"
 #include "vtkUnstructuredGrid.h"
@@ -41,11 +43,25 @@ vtkCxxSetObjectMacro(vtkKdTreeManager, StructuredProducer, vtkAlgorithm);
 //----------------------------------------------------------------------------
 vtkKdTreeManager::vtkKdTreeManager()
 {
+  vtkMultiProcessController* globalController =
+    vtkMultiProcessController::GetGlobalController();
+  if (!globalController)
+    {
+    vtkWarningMacro("No global controller");
+    }
   this->Producers = new vtkAlgorithmSet();
   this->StructuredProducer = 0;
   this->KdTree = 0;
-  this->NumberOfPieces = 1;
+  this->NumberOfPieces = globalController?
+    globalController->GetNumberOfProcesses() : 1;
   this->KdTreeInitialized = false;
+
+  vtkPKdTree* tree = vtkPKdTree::New();
+  tree->SetController(globalController);
+  tree->SetMinCells(0);
+  tree->SetNumberOfRegionsOrMore(this->NumberOfPieces);
+  this->SetKdTree(tree);
+  tree->FastDelete();
 }
 
 //----------------------------------------------------------------------------
@@ -108,16 +124,15 @@ void vtkKdTreeManager::SetKdTree(vtkPKdTree* tree)
 void vtkKdTreeManager::Update()
 {
   vtkAlgorithmSet::iterator iter;
-  vtkstd::vector<vtkDataSet*> outputs;
-  vtkstd::vector<vtkDataSet*>::iterator dsIter;
+  vtkstd::vector<vtkDataObject*> outputs;
+  vtkstd::vector<vtkDataObject*>::iterator dsIter;
   
   bool update_required =  (this->GetMTime() > this->UpdateTime);
 
   // Update all inputs.
   for (iter = this->Producers->begin(); iter != this->Producers->end(); ++iter)
     {
-    vtkDataSet*output = vtkDataSet::SafeDownCast(
-      iter->GetPointer()->GetOutputDataObject(0));
+    vtkDataObject *output = iter->GetPointer()->GetOutputDataObject(0);
     if (output)
       {
       outputs.push_back(output);
@@ -161,7 +176,7 @@ void vtkKdTreeManager::Update()
     }
   for (dsIter = outputs.begin(); dsIter != outputs.end(); ++dsIter)
     {
-    this->AddDataSetToKdTree(*dsIter);
+    this->AddDataObjectToKdTree(*dsIter);
     } 
 
   if (this->StructuredProducer)
@@ -183,7 +198,39 @@ void vtkKdTreeManager::Update()
     }
 
   this->KdTree->BuildLocator();
+  //this->KdTree->PrintTree();
   this->UpdateTime.Modified();
+}
+
+//-----------------------------------------------------------------------------
+void vtkKdTreeManager::AddDataObjectToKdTree(vtkDataObject* data)
+{
+
+  vtkCompositeDataSet* mbs = vtkCompositeDataSet::SafeDownCast(data);
+  if (!mbs)
+    {
+    vtkDataSet* ds = vtkDataSet::SafeDownCast(data);
+    this->AddDataSetToKdTree(ds);
+    return;
+    }
+
+  // for vtkPKdTree to work correctly, we need ensure that the number of
+  // inputs on all processes match up. To ensure that for composite datasets,
+  // we should add each leaf (NULL or not). However vtkPVGeometryFilter ensures
+  // that the non-null leafs match up on all processes. Hence we can avoid the
+  // extra headache.
+
+  vtkCompositeDataIterator* iter = mbs->NewIterator();
+  for (iter->InitTraversal(); !iter->IsDoneWithTraversal();
+    iter->GoToNextItem())
+    {
+    vtkDataSet* ds = vtkDataSet::SafeDownCast(iter->GetCurrentDataObject());
+    if (ds)
+      {
+      this->AddDataSetToKdTree(ds);
+      }
+    }
+  iter->Delete();
 }
 
 //-----------------------------------------------------------------------------

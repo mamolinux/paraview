@@ -36,6 +36,11 @@ public:
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
   // Description:
+  // Enable/Disable IceT.
+  vtkSetMacro(DisableIceT, bool);
+  vtkGetMacro(DisableIceT, bool);
+
+  // Description:
   // Override the regular device render.
   virtual void DeviceRender();
 
@@ -194,6 +199,8 @@ protected:
 
   // Used when rendering translucent geometry.
   bool *PropVisibility;
+
+  bool DisableIceT;
 
   // Description:
   // Ask all props to update and draw any translucent
