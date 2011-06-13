@@ -1,9 +1,5 @@
 INCLUDE(${ParaView_CMAKE_DIR}/ParaViewPlugins.cmake)
 
-# PARAVIEW_PLUGINLIST is used to generate the config file distributed with
-# ParaView that lists the plugins distributed with ParaView.
-SET (BUILD_PARAVIEW_PLUGINLIST ON)
-
 MACRO(paraview_build_optional_plugin name comment subdirectory default)
   OPTION(PARAVIEW_BUILD_PLUGIN_${name} "Build ${comment}" ${default})
   MARK_AS_ADVANCED(PARAVIEW_BUILD_PLUGIN_${name})
@@ -33,7 +29,7 @@ paraview_build_optional_plugin(Manta "Manta ray traced rendering" Manta OFF)
 paraview_build_optional_plugin(Moments "Filters for Flux and Circulation Fields" Moments ON)
 paraview_build_optional_plugin(NetDMFReader "NetDMF file format reader" NetDMFReader OFF)
 paraview_build_optional_plugin(Prism "Prism" PrismPlugins ON)
-paraview_build_optional_plugin(PointSprite "Point Sprites" PointSprite ON) 
+paraview_build_optional_plugin(PointSprite "Point Sprites" PointSprite ON)
 IF(PARAVIEW_ENABLE_PYTHON)
   paraview_build_optional_plugin(pvblot "pvblot" pvblot ON)
 ENDIF(PARAVIEW_ENABLE_PYTHON)
@@ -53,6 +49,7 @@ ENDIF(NOT APPLE)
 #paraview_build_optional_plugin(ClientGraphViewFrame "ClientGraphViewFrame" ClientGraphViewFrame OFF) 
 #paraview_build_optional_plugin(ClientTreeAreaView "ClientTreeAreaView" ClientTreeAreaView OFF) 
 paraview_build_optional_plugin(VisItReaderPlugin "VisItReaderPlugin" VisItDatabaseBridge OFF) 
+paraview_build_optional_plugin(VaporPlugin "Plugin to read NCAR VDF files" Vapor OFF)
 paraview_build_optional_plugin(H5PartReader "Reader for *.h5part files" H5PartReader ON)
 IF(PARAVIEW_BUILD_QT_GUI)
   paraview_build_optional_plugin(CoProcessingScriptGenerator "Plugin for creating python coprocessing scripts" CoProcessingScriptGenerator OFF)
@@ -61,6 +58,5 @@ paraview_build_optional_plugin(AnalyzeNIfTIReaderWriter "Reader/Writer for Analy
 
 # We do not include VisTrails source in our repo for Licensing reasons. If the directory is manually copied into Plugins, build it.
 IF(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/VisTrails/CMakeLists.txt)
-  paraview_build_optional_plugin(VisTrailsPlugin "VisTrailsPlugin" VisTrails ON)
+  paraview_build_optional_plugin(VisTrailsPlugin "VisTrailsPlugin" VisTrails OFF)
 ENDIF(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/VisTrails/CMakeLists.txt)
-

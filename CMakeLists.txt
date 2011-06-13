@@ -22,17 +22,9 @@ GET_PROPERTY(PV_TARGET_SUPPORTS_SHARED_LIBS
   GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS)
 
 #########################################################################
-# Clear the Plugin List text file
-SET(PARAVIEW_PLUGINLIST_TXT "${ParaView_BINARY_DIR}/PluginList.txt")
-FILE(WRITE ${PARAVIEW_PLUGINLIST_TXT} "")
-
-
-#########################################################################
 # PARAVIEW_PLUGINLIST is used to generate the config file distributed with
 # ParaView that lists the plugins distributed with ParaView.
 SET(PARAVIEW_PLUGINLIST "" CACHE INTERNAL "List of configured plugins" FORCE)
-
-SET(PARAVIEW_PLUGIN_CONFIG_LIST "" CACHE INTERNAL "List of configured plugins.")
 
 #########################################################################
 # Warn about ParaQ
@@ -59,8 +51,8 @@ ENDIF("${ParaView_SOURCE_DIR}"  STREQUAL "${ParaView_BINARY_DIR}")
 #########################################################################
 SET(PARAVIEW_VERSION_MAJOR 3)
 SET(PARAVIEW_VERSION_MINOR 8)
-SET(PARAVIEW_VERSION_PATCH 0)
-#SET(PARAVIEW_VERSION_RC 2)
+SET(PARAVIEW_VERSION_PATCH 1)
+#SET(PARAVIEW_VERSION_RC 1)
 SET(PARAVIEW_VERSION "${PARAVIEW_VERSION_MAJOR}.${PARAVIEW_VERSION_MINOR}")
 SET(PARAVIEW_VERSION_FULL "${PARAVIEW_VERSION}.${PARAVIEW_VERSION_PATCH}")
 IF(PARAVIEW_VERSION_RC)
@@ -245,6 +237,7 @@ INCLUDE(ParaViewCommon)
 INCLUDE(ParaViewPlugins)
 INCLUDE(ParaViewBranding)
 INCLUDE(ParaViewBrandingCPack)
+INCLUDE(ParaViewSourceVersion)
 
 #########################################################################
 IF(BUILD_DOCUMENTATION)

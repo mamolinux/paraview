@@ -43,9 +43,13 @@ static void PrintMatrix(float *mat)
     }
 }
 
-int BoundsBehindViewer(int argc, char * vargv[])
+int BoundsBehindViewer(int argc, char *argv[])
 {
     float mat[16];
+
+    /* To remove warning */
+    (void)argc;
+    (void)argv;
 
     GLint rank;
     icetGetIntegerv(ICET_RANK, &rank);

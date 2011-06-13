@@ -31,6 +31,8 @@
 #include "vtkInteractorStyleRubberBand2D.h"
 #include "vtkObjectFactory.h"
 #include "vtkContextBufferId.h"
+#include "vtkOpenGLContextBufferId.h"
+#include "vtkOpenGLRenderWindow.h"
 
 // My STL containers
 #include <vtkstd/vector>
@@ -66,8 +68,8 @@ public:
         return;
         }
 
-      //cout << "eventId: " << eventId << " -> "
-      //    << this->GetStringFromEventId(eventId) << endl;
+//      cout << "eventId: " << eventId << " -> "
+//           << this->GetStringFromEventId(eventId) << endl;
 
       switch (eventId)
         {
@@ -157,7 +159,7 @@ vtkContextScene::vtkContextScene()
   this->Geometry[1] = 0;
   this->BufferId=0;
   this->BufferIdDirty=true;
-  this->UseBufferId = true;
+  this->UseBufferId = false;
   this->Transform = NULL;
 }
 
@@ -326,6 +328,20 @@ void vtkContextScene::SetDirty(bool isDirty)
     }
 }
 
+// ----------------------------------------------------------------------------
+void vtkContextScene::ReleaseGraphicsResources()
+{
+  if(this->BufferId!=0)
+    {
+    this->BufferId->ReleaseGraphicsResources();
+    }
+  vtkstd::vector<vtkContextItem *>::iterator it;
+  for (it = this->Storage->items.begin(); it != this->Storage->items.end(); ++it)
+    {
+    (*it)->ReleaseGraphicsResources();
+    }
+}
+
 //-----------------------------------------------------------------------------
 vtkWeakPointer<vtkContext2D> vtkContextScene::GetLastPainter()
 {
@@ -333,7 +349,7 @@ vtkWeakPointer<vtkContext2D> vtkContextScene::GetLastPainter()
 }
 
 //-----------------------------------------------------------------------------
-vtkContextBufferId *vtkContextScene::GetBufferId()
+vtkAbstractContextBufferId *vtkContextScene::GetBufferId()
 {
   return this->BufferId;
 }
@@ -403,7 +419,10 @@ void vtkContextScene::UpdateBufferId()
     {
     if(this->BufferId==0)
       {
-      this->BufferId=vtkContextBufferId::New();
+      vtkOpenGLContextBufferId *b=vtkOpenGLContextBufferId::New();
+      this->BufferId=b;
+      b->SetContext(static_cast<vtkOpenGLRenderWindow *>(
+                      this->Renderer->GetRenderWindow()));
       }
     this->BufferId->SetWidth(width);
     this->BufferId->SetHeight(height);
@@ -438,6 +457,20 @@ vtkIdType vtkContextScene::GetPickedItem(int x, int y)
         break;
         }
       }
+    }
+
+  // Work-around for Qt bug under Linux (and maybe other platforms), 4.5.2
+  // or 4.6.2 :
+  // when the cursor leaves the window, Qt returns an extra mouse move event
+  // with coordinates out of the window area. The problem is that the pixel
+  // underneath is not owned by the OpenGL context, hence the bufferid contains
+  // garbage (see OpenGL pixel ownership test).
+  // As a workaround, any value out of the scope of
+  // [-1,this->GetNumberOfItems()-1] is set to -1 (<=> no hit)
+
+  if(result<-1 || result>=this->GetNumberOfItems())
+    {
+    result=-1;
     }
 
   assert("post: valid_result" && result>=-1 &&

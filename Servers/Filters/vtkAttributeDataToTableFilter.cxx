@@ -25,6 +25,7 @@
 #include "vtkPointSet.h"
 #include "vtkRectilinearGrid.h"
 #include "vtkStructuredGrid.h"
+#include "vtkIdTypeArray.h"
 #include "vtkImageData.h"
 #include "vtkIntArray.h"
 
@@ -34,6 +35,7 @@ vtkAttributeDataToTableFilter::vtkAttributeDataToTableFilter()
 {
   this->FieldAssociation = vtkDataObject::FIELD_ASSOCIATION_POINTS;
   this->AddMetaData = false;
+  this->GenerateOriginalIds = false;
 }
 
 //----------------------------------------------------------------------------
@@ -70,7 +72,7 @@ int vtkAttributeDataToTableFilter::RequestData(
   if (fieldData)
     {
     vtkTable* output = vtkTable::GetData(outputVector);
-    if (this->FieldAssociation == 
+    if (this->FieldAssociation ==
       vtkDataObject::FIELD_ASSOCIATION_NONE)
       {
       // Field data can have different length arrays, so we need to create
@@ -92,7 +94,7 @@ int vtkAttributeDataToTableFilter::RequestData(
       }
 
     if (this->AddMetaData &&
-      this->FieldAssociation != 
+      this->FieldAssociation !=
       vtkDataObject::FIELD_ASSOCIATION_NONE)
       {
       this->Decorate(output, input);
@@ -102,7 +104,7 @@ int vtkAttributeDataToTableFilter::RequestData(
 }
 
 //----------------------------------------------------------------------------
-void vtkAttributeDataToTableFilter::PassFieldData(vtkFieldData* output, 
+void vtkAttributeDataToTableFilter::PassFieldData(vtkFieldData* output,
   vtkFieldData* input)
 {
   output->DeepCopy(input);
@@ -236,6 +238,25 @@ void vtkAttributeDataToTableFilter::Decorate(vtkTable* output,
     output->GetFieldData()->AddArray(dArray);
     dArray->Delete();
     }
+
+  if (this->GenerateOriginalIds)
+    {
+    // Add an original ids array. I know, this is going to bloat up the memory a
+    // bit, but it's much easier to add the array now than later (esp. in
+    // vtkTableStreamer) since it's ending up buggy and hard to track.
+
+    vtkIdTypeArray* indicesArray = vtkIdTypeArray::New();
+    indicesArray->SetName("vtkOriginalIndices");
+    indicesArray->SetNumberOfComponents(1);
+    vtkIdType numElements = input->GetNumberOfElements(this->FieldAssociation);
+    indicesArray->SetNumberOfTuples(numElements);
+    for (vtkIdType cc=0; cc < numElements; cc++)
+      {
+      indicesArray->SetValue(cc, cc);
+      }
+    output->GetRowData()->AddArray(indicesArray);
+    indicesArray->FastDelete();
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -244,6 +265,7 @@ void vtkAttributeDataToTableFilter::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "FieldAssociation: " << this->FieldAssociation << endl;
   os << indent << "AddMetaData: " << this->AddMetaData << endl;
+  os << indent << "GenerateOriginalIds: " << this->GenerateOriginalIds << endl;
 }
 
 

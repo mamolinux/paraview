@@ -81,7 +81,7 @@ int vtkEnSightGoldBinaryReader2::OpenFile(const char* filename)
   if ( !stat( filename, &fs) )
     {
     // Find out how big the file is.
-    this->FileSize = (long)(fs.st_size);
+    this->FileSize = (int)(fs.st_size);
 
 #ifdef _WIN32
     this->IFile = new ifstream(filename, ios::in | ios::binary);
@@ -98,6 +98,70 @@ int vtkEnSightGoldBinaryReader2::OpenFile(const char* filename)
     {
     vtkErrorMacro(<< "Could not open file " << filename);
     return 0;
+    }
+
+  //we now need to check for Fortran and byte ordering
+
+  //we need to look at the first 4 bytes of the file, and the 84-87 bytes
+  //of the file to correctly determine what it is. If we only check the first
+  //4 bytes we can get incorrect detection if it is a property file named "P"
+  //we check the 84-87 bytes as that is the start of the next line on a fortran file
+
+  char result[88];
+  this->IFile->read(result, 88);
+  if ( this->IFile->eof() || this->IFile->fail() )
+    {
+    vtkErrorMacro(<<filename << " is missing header information");
+    return 0;
+    }
+  this->IFile->seekg (0, ios::beg);  //reset the file to the start
+
+  // if the first 4 bytes is the length, then this data is no doubt
+  // a fortran data write!, copy the last 76 into the beginning
+  char le_len[4] = {0x50, 0x00, 0x00, 0x00};
+  char be_len[4] = {0x00, 0x00, 0x00, 0x50};
+
+  // the fortran test here depends on the byte ordering. But if the user didn't
+  // set any byte ordering then, we have to try both byte orderings. There was a
+  // bug here which was resulting in binary-fortran-big-endian files being read
+  // incorrectly on intel machines (BUG #10593). This dual-check avoids that
+  // bug.
+  bool le_isFortran = true;
+  bool be_isFortran = true;
+  for (int c=0; c<4; c++)
+    {
+    le_isFortran = le_isFortran && (result[c] == le_len[c])
+      && (result[c+84] == le_len[c]);
+    be_isFortran = be_isFortran && (result[c] == be_len[c])
+      && (result[c+84] == be_len[c]);
+    }
+
+  switch (this->ByteOrder)
+    {
+  case FILE_BIG_ENDIAN:
+    this->Fortran = be_isFortran;
+    break;
+
+  case FILE_LITTLE_ENDIAN:
+    this->Fortran = le_isFortran;
+    break;
+
+  case FILE_UNKNOWN_ENDIAN:
+    if (le_isFortran)
+      {
+      this->Fortran = true;
+      this->ByteOrder = FILE_LITTLE_ENDIAN;
+      }
+    else if (be_isFortran)
+      {
+      this->Fortran = true;
+      this->ByteOrder = FILE_BIG_ENDIAN;
+      }
+    else
+      {
+      this->Fortran = false;
+      }
+    break;
     }
   return 1;
 }
@@ -174,8 +238,6 @@ int vtkEnSightGoldBinaryReader2::ReadGeometryFile(const char* fileName, int time
     return 0;
     }
 
-  /* Disable this. This is too slow on big files and the CASE file
-   * is supposed to be correct anyway...
   //this will close the file, so we need to reinitialize it
   int numberOfTimeStepsInFile=this->CountTimeSteps();
 
@@ -183,47 +245,28 @@ int vtkEnSightGoldBinaryReader2::ReadGeometryFile(const char* fileName, int time
   {
   return 0;
   }
-  */
+
 
   if (this->UseFileSets)
     {
-    int realTimeStep = timeStep - 1;
-    int j = 0;
-    // Try to find the nearest time step for which we know the offset
-    for (i = realTimeStep; i >= 0; i--)
+    if (numberOfTimeStepsInFile>1)
       {
-      if (this->FileOffsets.find(fileName) != this->FileOffsets.end()
-        && this->FileOffsets[fileName].find(i) != this->FileOffsets[fileName].end())
+      for (i = 0; i < timeStep - 1; i++)
         {
-        this->IFile->seekg(this->FileOffsets[fileName][i], ios::beg);
-        j = i;
-        break;
-        }
-      }
-
-    // Hopefully we are not very far from the timestep we want to use
-    // Find it (and cache any timestep we find on the way...)
-    while (j++ < realTimeStep)
-      {
-      if (!this->SkipTimeStep())
-        {
-        return 0;
-        }
-      else
-        {
-        if (this->FileOffsets.find(fileName) == this->FileOffsets.end())
+        if (!this->SkipTimeStep())
           {
-          vtkstd::map<int, long> tsMap;
-          this->FileOffsets[fileName] = tsMap;
+          return 0;
           }
-        this->FileOffsets[fileName][j] = this->IFile->tellg();
         }
       }
 
-    while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
+    // use do-while here to initialize 'line' before 'strncmp' is appllied
+    // Thanks go to Brancois for care of this issue
+    do
       {
       this->ReadLine(line);
       }
+    while ( strncmp(line, "BEGIN TIME STEP", 15) != 0 );
     }
 
   // Skip the 2 description lines.
@@ -1114,23 +1157,7 @@ int vtkEnSightGoldBinaryReader2::ReadMeasuredGeometryFile(const char* fileName,
 
   if (this->UseFileSets)
     {
-    int realTimeStep = timeStep - 1;
-    int k, j = 0;
-    // Try to find the nearest time step for which we know the offset
-    for (k = realTimeStep; k >= 0; k--)
-      {
-      if (this->FileOffsets.find(fileName) != this->FileOffsets.end()
-        && this->FileOffsets[fileName].find(k) != this->FileOffsets[fileName].end())
-        {
-        this->IFile->seekg(this->FileOffsets[fileName][k], ios::beg);
-        j = k;
-        break;
-        }
-      }
-
-    // Hopefully we are not very far from the timestep we want to use
-    // Find it (and cache any timestep we find on the way...)
-    while (j++ < realTimeStep)
+    for (i = 0; i < timeStep - 1; i++)
       {
       while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
         {
@@ -1155,12 +1182,6 @@ int vtkEnSightGoldBinaryReader2::ReadMeasuredGeometryFile(const char* fileName,
         (sizeof(float)*3 + sizeof(int))*this->NumberOfMeasuredPoints,
         ios::cur);
       this->ReadLine(line); // END TIME STEP
-      if (this->FileOffsets.find(fileName) == this->FileOffsets.end())
-        {
-        vtkstd::map<int, long> tsMap;
-        this->FileOffsets[fileName] = tsMap;
-        }
-      this->FileOffsets[fileName][j] = this->IFile->tellg();
       }
     while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
       {
@@ -1286,23 +1307,7 @@ int vtkEnSightGoldBinaryReader2::ReadScalarsPerNode(
 
   if (this->UseFileSets)
     {
-    int realTimeStep = timeStep - 1;
-    // Try to find the nearest time step for which we know the offset
-    int j = 0;
-    for (i = realTimeStep; i >= 0; i--)
-      {
-      if (this->FileOffsets.find(fileName) != this->FileOffsets.end()
-        && this->FileOffsets[fileName].find(i) != this->FileOffsets[fileName].end())
-        {
-        this->IFile->seekg(this->FileOffsets[fileName][i], ios::beg);
-        j = i;
-        break;
-        }
-      }
-
-    // Hopefully we are not very far from the timestep we want to use
-    // Find it (and cache any timestep we find on the way...)
-    while (j++ < realTimeStep)
+    for (i = 0; i < timeStep - 1; i++)
       {
       this->ReadLine(line);
       while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
@@ -1340,14 +1345,7 @@ int vtkEnSightGoldBinaryReader2::ReadScalarsPerNode(
           this->IFile->seekg(sizeof(float)*numPts, ios::cur);
           }
         }
-      if (this->FileOffsets.find(fileName) == this->FileOffsets.end())
-        {
-        vtkstd::map<int, long> tsMap;
-        this->FileOffsets[fileName] = tsMap;
         }
-      this->FileOffsets[fileName][j] = this->IFile->tellg();
-      }
-
     this->ReadLine(line);
     while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
       {
@@ -1510,23 +1508,7 @@ int vtkEnSightGoldBinaryReader2::ReadVectorsPerNode(
 
   if (this->UseFileSets)
     {
-    int realTimeStep = timeStep - 1;
-    // Try to find the nearest time step for which we know the offset
-    int j = 0;
-    for (i = realTimeStep; i >= 0; i--)
-      {
-      if (this->FileOffsets.find(fileName) != this->FileOffsets.end()
-        && this->FileOffsets[fileName].find(i) != this->FileOffsets[fileName].end())
-        {
-        this->IFile->seekg(this->FileOffsets[fileName][i], ios::beg);
-        j = i;
-        break;
-        }
-      }
-
-    // Hopefully we are not very far from the timestep we want to use
-    // Find it (and cache any timestep we find on the way...)
-    while (j++ < realTimeStep)
+    for (i = 0; i < timeStep - 1; i++)
       {
       this->ReadLine(line);
       while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
@@ -1564,14 +1546,7 @@ int vtkEnSightGoldBinaryReader2::ReadVectorsPerNode(
           this->IFile->seekg(sizeof(float)*3*numPts, ios::cur);
           }
         }
-      if (this->FileOffsets.find(fileName) == this->FileOffsets.end())
-        {
-        vtkstd::map<int, long> tsMap;
-        this->FileOffsets[fileName] = tsMap;
         }
-      this->FileOffsets[fileName][j] = this->IFile->tellg();
-      }
-
     this->ReadLine(line);
     while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
       {
@@ -1714,23 +1689,7 @@ int vtkEnSightGoldBinaryReader2::ReadTensorsPerNode(
 
   if (this->UseFileSets)
     {
-    int realTimeStep = timeStep - 1;
-    int j = 0;
-    // Try to find the nearest time step for which we know the offset
-    for (i = realTimeStep; i >= 0; i--)
-      {
-      if (this->FileOffsets.find(fileName) != this->FileOffsets.end()
-        && this->FileOffsets[fileName].find(i) != this->FileOffsets[fileName].end())
-        {
-        this->IFile->seekg(this->FileOffsets[fileName][i], ios::beg);
-        j = i;
-        break;
-        }
-      }
-
-    // Hopefully we are not very far from the timestep we want to use
-    // Find it (and cache any timestep we find on the way...)
-    while (j++ < realTimeStep)
+    for (i = 0; i < timeStep - 1; i++)
       {
       this->ReadLine(line);
       while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
@@ -1754,12 +1713,6 @@ int vtkEnSightGoldBinaryReader2::ReadTensorsPerNode(
           this->IFile->seekg(sizeof(float)*6*numPts, ios::cur);
           }
         }
-      if (this->FileOffsets.find(fileName) == this->FileOffsets.end())
-        {
-        vtkstd::map<int, long> tsMap;
-        this->FileOffsets[fileName] = tsMap;
-        }
-      this->FileOffsets[fileName][j] = this->IFile->tellg();
       }
     this->ReadLine(line);
     while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
@@ -1881,23 +1834,7 @@ int vtkEnSightGoldBinaryReader2::ReadScalarsPerElement(
 
   if (this->UseFileSets)
     {
-    int realTimeStep = timeStep - 1;
-    // Try to find the nearest time step for which we know the offset
-    int j = 0;
-    for (i = realTimeStep; i >= 0; i--)
-      {
-      if (this->FileOffsets.find(fileName) != this->FileOffsets.end()
-        && this->FileOffsets[fileName].find(i) != this->FileOffsets[fileName].end())
-        {
-        this->IFile->seekg(this->FileOffsets[fileName][i], ios::beg);
-        j = i;
-        break;
-        }
-      }
-
-    // Hopefully we are not very far from the timestep we want to use
-    // Find it (and cache any timestep we find on the way...)
-    while (j++ < realTimeStep)
+    for (i = 0; i < timeStep - 1; i++)
       {
       this->ReadLine(line);
       while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
@@ -1950,19 +1887,13 @@ int vtkEnSightGoldBinaryReader2::ReadScalarsPerElement(
               this->IFile->seekg(sizeof(float)*numCellsPerElement, ios::cur);
               lineRead = this->ReadLine(line);
               }
-            } // end else
+            } // end while
           } // end if (numCells)
         else
           {
           lineRead = this->ReadLine(line);
           }
         } // end while
-      if (this->FileOffsets.find(fileName) == this->FileOffsets.end())
-        {
-        vtkstd::map<int, long> tsMap;
-        this->FileOffsets[fileName] = tsMap;
-        }
-      this->FileOffsets[fileName][j] = this->IFile->tellg();
       } // end for
     this->ReadLine(line);
     while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
@@ -2141,23 +2072,7 @@ int vtkEnSightGoldBinaryReader2::ReadVectorsPerElement(
 
   if (this->UseFileSets)
     {
-    int realTimeStep = timeStep - 1;
-    // Try to find the nearest time step for which we know the offset
-    int j = 0;
-    for (i = realTimeStep; i >= 0; i--)
-      {
-      if (this->FileOffsets.find(fileName) != this->FileOffsets.end()
-        && this->FileOffsets[fileName].find(i) != this->FileOffsets[fileName].end())
-        {
-        this->IFile->seekg(this->FileOffsets[fileName][i], ios::beg);
-        j = i;
-        break;
-        }
-      }
-
-    // Hopefully we are not very far from the timestep we want to use
-    // Find it (and cache any timestep we find on the way...)
-    while (j++ < realTimeStep)
+    for (i = 0; i < timeStep - 1; i++)
       {
       this->ReadLine(line);
       while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
@@ -2214,12 +2129,6 @@ int vtkEnSightGoldBinaryReader2::ReadVectorsPerElement(
           lineRead = this->ReadLine(line);
           }
         }
-      if (this->FileOffsets.find(fileName) == this->FileOffsets.end())
-        {
-        vtkstd::map<int, long> tsMap;
-        this->FileOffsets[fileName] = tsMap;
-        }
-      this->FileOffsets[fileName][j] = this->IFile->tellg();
       }
     this->ReadLine(line);
     while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
@@ -2395,23 +2304,7 @@ int vtkEnSightGoldBinaryReader2::ReadTensorsPerElement(
 
   if (this->UseFileSets)
     {
-    int realTimeStep = timeStep - 1;
-    // Try to find the nearest time step for which we know the offset
-    int j = 0;
-    for (i = realTimeStep; i >= 0; i--)
-      {
-      if (this->FileOffsets.find(fileName) != this->FileOffsets.end()
-        && this->FileOffsets[fileName].find(i) != this->FileOffsets[fileName].end())
-        {
-        this->IFile->seekg(this->FileOffsets[fileName][i], ios::beg);
-        j = i;
-        break;
-        }
-      }
-
-    // Hopefully we are not very far from the timestep we want to use
-    // Find it (and cache any timestep we find on the way...)
-    while (j++ < realTimeStep)
+    for (i = 0; i < timeStep - 1; i++)
       {
       this->ReadLine(line);
       while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
@@ -2468,12 +2361,6 @@ int vtkEnSightGoldBinaryReader2::ReadTensorsPerElement(
           lineRead = this->ReadLine(line);
           }
         }
-      if (this->FileOffsets.find(fileName) == this->FileOffsets.end())
-        {
-        vtkstd::map<int, long> tsMap;
-        this->FileOffsets[fileName] = tsMap;
-        }
-      this->FileOffsets[fileName][j] = this->IFile->tellg();
       }
     this->ReadLine(line);
     while (strncmp(line, "BEGIN TIME STEP", 15) != 0)
@@ -3181,6 +3068,8 @@ int vtkEnSightGoldBinaryReader2::CreateUnstructuredGridOutput(
 
       numFacesPerElement = new int[numElements];
       this->ReadIntArray(numFacesPerElement, numElements);
+
+      // array: number of nodes per face
       for (i = 0; i < numElements; i++)
         {
         numFaces += numFacesPerElement[i];
@@ -3992,26 +3881,6 @@ int vtkEnSightGoldBinaryReader2::ReadLine(char result[80])
   // fix to the memory leakage problem detected by Valgrind
   result[79] = '\0';
 
-  // if the first 4 bytes is the length, then this data is no doubt
-  // a fortran data write!, copy the last 76 into the beginning
-  int c;
-  char len[4] = {0x50, 0x00, 0x00, 0x00};
-  if (this->ByteOrder == FILE_BIG_ENDIAN)
-    {
-    vtkByteSwap::Swap4BE(len);
-    }
-
-  bool isFortran = false;
-  for (c=0; c<4; c++)
-    {
-    if (result[c]!=len[c])
-      {
-      isFortran = false;
-      break;
-      }
-    else isFortran = true;
-    }
-  this->Fortran = isFortran;
   if (this->Fortran)
     {
     strncpy(result, &result[4], 76);

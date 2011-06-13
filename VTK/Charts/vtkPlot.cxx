@@ -62,6 +62,11 @@ vtkPlot::~vtkPlot()
     this->Data->Delete();
     this->Data = NULL;
     }
+  if (this->Selection)
+    {
+    this->Selection->Delete();
+    this->Selection = NULL;
+    }
   this->SetLabel(NULL);
   this->SetXAxis(NULL);
   this->SetYAxis(NULL);
@@ -76,6 +81,12 @@ bool vtkPlot::PaintLegend(vtkContext2D*, float*)
 //-----------------------------------------------------------------------------
 bool vtkPlot::GetNearestPoint(const vtkVector2f&, const vtkVector2f&,
                               vtkVector2f*)
+{
+  return false;
+}
+
+//-----------------------------------------------------------------------------
+bool vtkPlot::SelectPoints(const vtkVector2f&, const vtkVector2f&)
 {
   return false;
 }
@@ -163,6 +174,12 @@ void vtkPlot::SetInput(vtkTable *table, vtkIdType xColumn,
   this->SetInput(table,
                  table->GetColumnName(xColumn),
                  table->GetColumnName(yColumn));
+}
+
+//-----------------------------------------------------------------------------
+vtkTable* vtkPlot::GetInput()
+{
+  return this->Data->GetInput();
 }
 
 //-----------------------------------------------------------------------------

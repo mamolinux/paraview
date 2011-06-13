@@ -13,6 +13,7 @@ IF (VTK_USE_RENDERING AND VTK_USE_DISPLAY)
       PreIntegrationNonIncremental.cxx
       ProjectedTetrahedraZoomIn.cxx
       TestFinalColorWindowLevel.cxx
+      TestFixedPointRayCastLightComponents.cxx
       TestGPURayCastCompositeMaskBlend.cxx
       TestGPURayCastCompositeMask.cxx
       TestGPURayCastCompositeShadeMask.cxx
@@ -29,6 +30,7 @@ IF (VTK_USE_RENDERING AND VTK_USE_DISPLAY)
       TestHAVSVolumeMapper.cxx
       TestMinIntensityRendering.cxx
       TestProjectedTetrahedra.cxx
+      TestTM3DLightComponents.cxx
       volProt.cxx
       ZsweepConcavities.cxx
       )
