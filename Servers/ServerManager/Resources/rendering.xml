@@ -192,7 +192,7 @@
         name="Background2"
         command="SetBackground2"
         number_of_elements="3"
-        default_values="1 1 1" >
+        default_values="0 0 0.165" >
         <DoubleRangeDomain name="range" min="0 0 0" max="1 1 1"/>
       </DoubleVectorProperty>
 
@@ -2081,7 +2081,7 @@
 
       <SubProxy>
         <Proxy name="Transform"
-          proxygroup="transforms" proxyname="Transform2">
+          proxygroup="extended_sources" proxyname="Transform2">
         </Proxy>
         <ExposedProperties>
           <Property name="Position" />
@@ -2638,16 +2638,20 @@
         <BooleanDomain name="bool" />
       </IntVectorProperty>
 
-
-      <DoubleVectorProperty name="Bounds"
+      <DoubleVectorProperty
+        name="Bounds"
         command="SetBounds"
-        number_of_elements="6"
+        number_of_elements="6"            
+        information_property="BoundsInfo" 
         default_values="0 1 0 1 0 1">
-        <Documentation>
-          Set the bounds for this cube axes.
-        </Documentation>
-
-        <DoubleRangeDomain />
+      </DoubleVectorProperty>
+      
+      <DoubleVectorProperty 
+        name="BoundsInfo"
+        command="GetBounds"
+        number_of_elements="6"        
+        information_only="1"
+        default_values="0 1 0 1 0 1">
       </DoubleVectorProperty>
 
       <IntVectorProperty name="FlyMode"
@@ -2838,7 +2842,7 @@
           Specify if grid lines are drawn parallel to Z axis.
         </Documentation>
       </IntVectorProperty>
-
+      
       <IntVectorProperty name="TickLocation"
         command="SetTickLocation"
         number_of_elements="1"
@@ -4257,7 +4261,7 @@
         number_of_elements="4"
         element_types="2 0 0 0"
         default_values_delimiter=";"
-        default_values="Helvetica;9;0;0" >
+        default_values="Arial;14;0;0" >
         <Documentation>
           Set the chart title font (familyname, size, bold, italics).
         </Documentation>
@@ -4392,7 +4396,7 @@
         element_types="2 0 0 0"
         number_of_elements="16"
         default_values_delimiter=";"
-        default_values="Helvetica;9;0;0;Helvetica;9;0;0;Helvetica;9;0;0;Helvetica;9;0;0" >
+        default_values="Arial;12;0;0;Arial;12;0;0;Arial;12;0;0;Arial;12;0;0" >
         <Documentation>
           Set the axis title font (familyname, size, bold, italics).
         </Documentation>
@@ -4406,7 +4410,7 @@
         use_index="1"
         number_of_elements_per_command="3"
         number_of_elements="12"
-        default_values="0 0 0   0 0 0   0 0 0.5   0 0 0.5" >
+        default_values="0 0 0   0 0 0   0 0 0   0 0 0" >
         <DoubleRangeDomain name="range" min="0" max="1" />
       </DoubleVectorProperty>
 
@@ -4517,7 +4521,7 @@
         element_types="2 0 0 0"
         number_of_elements="16"
         default_values_delimiter=";"
-        default_values="Helvetica;9;0;0;Helvetica;9;0;0;Helvetica;9;0;0;Helvetica;9;0;0">
+        default_values="Arial;12;1;0;Arial;12;1;0;Arial;12;1;0;Arial;12;1;0">
         <Documentation>
           Set the axis title font (familyname, size, bold, italics).
         </Documentation>
@@ -4788,7 +4792,7 @@
         use_index="1"
         number_of_elements_per_command="3"
         number_of_elements="12"
-        default_values="0 0 0   0 0 0   0 0 0.5   0 0 0.5" >
+        default_values="0 0 0   0 0 0   0 0 0   0 0 0" >
         <DoubleRangeDomain name="range" min="0" max="1" />
       </DoubleVectorProperty>
 
@@ -8077,6 +8081,8 @@
           proxygroup="representations" proxyname="CubeAxesRepresentation">
         </Proxy>
         <ExposedProperties>
+          <Property name="CustomBounds"/>
+          <Property name="CustomBoundsActive"/>
           <Property exposed_name="CubeAxesColor" name="Color" />
           <Property exposed_name="CubeAxesCornerOffset" name="CornerOffset" />
           <Property exposed_name="CubeAxesFlyMode" name="FlyMode" />
@@ -8086,7 +8092,7 @@
           <Property exposed_name="CubeAxesXAxisTickVisibility" name="XAxisTickVisibility" />
           <Property exposed_name="CubeAxesXAxisVisibility" name="XAxisVisibility" />
           <Property exposed_name="CubeAxesXGridLines" name="XGridLines" />
-          <Property exposed_name="CubeAxesXTitle" name="XTitle" />
+          <Property exposed_name="CubeAxesXTitle" name="XTitle" />                              
           <Property exposed_name="CubeAxesYAxisMinorTickVisibility" name="YAxisMinorTickVisibility" />
           <Property exposed_name="CubeAxesYAxisTickVisibility" name="YAxisTickVisibility" />
           <Property exposed_name="CubeAxesYAxisVisibility" name="YAxisVisibility" />
@@ -8162,6 +8168,8 @@
           <Property name="SelectionRepresentation" />
 
           <!-- Inherit Cube-Axes properties -->
+          <Property name="CustomBounds"/>
+          <Property name="CustomBoundsActive"/>
           <Property name="CubeAxesColor"/>
           <Property name="CubeAxesCornerOffset"/>
           <Property name="CubeAxesFlyMode"/>
@@ -8265,6 +8273,8 @@
           <Property name="SelectionRepresentation" />
 
           <!-- Inherit Cube-Axes properties -->
+          <Property name="CustomBounds"/>
+          <Property name="CustomBoundsActive"/>
           <Property name="CubeAxesColor"/>
           <Property name="CubeAxesCornerOffset"/>
           <Property name="CubeAxesFlyMode"/>
@@ -8385,7 +8395,9 @@
           <Property name="SelectionPointSize" />
           <Property name="SelectionRepresentation" />
 
-          <!-- Inherit Cube-Axes properties -->
+          <!-- Inherit Cube-Axes properties -->  
+          <Property name="CustomBounds"/>
+          <Property name="CustomBoundsActive"/>
           <Property name="CubeAxesColor"/>
           <Property name="CubeAxesCornerOffset"/>
           <Property name="CubeAxesFlyMode"/>
@@ -8812,6 +8824,7 @@
           <Property name="LineStyle" exposed_name="SeriesLineStyle" />
           <Property name="Label" exposed_name="SeriesLabel" />
           <Property name="MarkerStyle" exposed_name="SeriesMarkerStyle" />
+          <Property name="PlotCorner" exposed_name="SeriesPlotCorner" />
 
           <Property name="VisibilityInfo" exposed_name="SeriesVisibilityInfo" />
           <Property name="ColorInfo" exposed_name="SeriesColorInfo" />
@@ -8819,6 +8832,7 @@
           <Property name="LineStyleInfo" exposed_name="SeriesLineStyleInfo" />
           <Property name="LabelInfo" exposed_name="SeriesLabelInfo" />
           <Property name="MarkerStyleInfo" exposed_name="SeriesMarkerStyleInfo" />
+          <Property name="PlotCornerInfo" exposed_name="SeriesPlotCornerInfo" />
         </ExposedProperties>
       </SubProxy>
 
@@ -9827,7 +9841,23 @@
         animateable="1">
         <DoubleRangeDomain name="range" />
       </DoubleVectorProperty>
-
+      
+      <DoubleVectorProperty
+        name="CustomBounds"
+        command="SetCustomBounds"
+        number_of_elements="6"  
+        default_values="0 1 0 1 0 1"
+        update_self="1">
+      </DoubleVectorProperty>   
+      
+      <IntVectorProperty
+        name="CustomBoundsActive"
+        command="SetCustomBoundsActive"
+        number_of_elements="3"
+        default_values="0 0 0"
+        update_self="1">        
+      </IntVectorProperty>
+      
       <SubProxy>
         <SourceProxy name="OutlineFilter" class="vtkPVGeometryFilter">
           <!--
@@ -9851,6 +9881,8 @@
         <Proxy name="Prop2D"
           proxygroup="props" proxyname="CubeAxesActor" />
         <ExposedProperties>
+          <Property name="Bounds" />
+          <Property name="BoundsInfo" />
           <Property name="CornerOffset" />
           <Property name="FlyMode" />
           <Property name="Inertia" />
@@ -10171,7 +10203,8 @@
           proxygroup="props" proxyname="CubeAxesActor">
         </Proxy>
         <ExposedProperties>
-<!--          <Property exposed_name="CubeAxesColor" name="Color" /> -->
+<!--          <Property exposed_name="CubeAxesColor" name="Color" /> -->   
+          <Property exposed_name="CubeBounds" name="Bounds" />              
           <Property exposed_name="CubeAxesCornerOffset" name="CornerOffset" />
           <Property exposed_name="CubeAxesFlyMode" name="FlyMode" />
           <Property exposed_name="CubeAxesInertia" name="Inertia" />
@@ -10336,6 +10369,28 @@
         information_property="MarkerStyleInfo">
         <Documentation>
           Set the series marker style.
+        </Documentation>
+      </StringVectorProperty>
+
+      <StringVectorProperty name="PlotCornerInfo"
+        number_of_elements_per_command="2"
+        repeat_command="1"
+        information_only="1">
+        <Documentation>
+          Property which has the current state of marker style for the series
+          available currently.
+        </Documentation>
+      </StringVectorProperty>
+
+      <StringVectorProperty name="PlotCorner"
+        command="SetAxisCorner"
+        update_self="1"
+        number_of_elements_per_command="2"
+        element_types="2 0"
+        repeat_command="1"
+        information_property="PlotCornerInfo">
+        <Documentation>
+          Set the series axis corner.
         </Documentation>
       </StringVectorProperty>
       <!-- End of PlotOptionsBase -->

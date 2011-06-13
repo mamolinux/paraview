@@ -39,6 +39,8 @@ PURPOSE.  See the above copyright notice for more information.
 #include <vtkstd/string>
 #include <vtksys/ios/sstream>
 #include <vtksys/ios/iostream>
+#include <cstring>
+#include <cmath>
 
 #include "vtkMultiProcessController.h"
 
@@ -104,6 +106,8 @@ vtkWindBladeReader::vtkWindBladeReader()
   this->DivideVariables->InsertNextValue("B-scale turbulence");
   this->DivideVariables->InsertNextValue("Oxygen");
 
+  this->data = 0;
+
   // Set rank and total number of processors
   this->MPIController = vtkMultiProcessController::GetGlobalController();
 
@@ -118,6 +122,9 @@ vtkWindBladeReader::vtkWindBladeReader()
     this->TotalRank = 1;
     }
 
+  // by default don't skip any lines because normal wind files do not
+  // have a header
+  this->NumberLinesToSkip = 0;
 }
 
 //----------------------------------------------------------------------------
@@ -145,6 +152,18 @@ vtkWindBladeReader::~vtkWindBladeReader()
 
   this->Points->Delete();
   this->BPoints->Delete();
+
+  if (this->data)
+    {
+    for (int var = 0; var < this->NumberOfVariables; var++)
+      {
+      if (this->data[var])
+        {
+        this->data[var]->Delete();
+        }
+      }
+    delete [] this->data;
+    }
 
   this->SelectionObserver->Delete();
 
@@ -377,7 +396,9 @@ int vtkWindBladeReader::RequestData(
   }
 
   // Request data is on blade
-  else if (port == 1) {
+  // hackish: answer regardless of port just to keep the temporal
+  // pipeline happy see SDDP::PREVIOUS_UPDATE_TIME_STEPS()
+  if (port == 0 || port == 1) {
     if (this->UseTurbineFile == 1 && this->Rank == 0) {
 
       vtkInformation* bladeInfo = outVector->GetInformationObject(1);
@@ -390,13 +411,14 @@ int vtkWindBladeReader::RequestData(
         static_cast<vtkInformationDoubleVectorKey*>
           (vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS());
 
+      double dTime = 0.0;
       if (bladeInfo->Has(timeKey)) {
         numRequestedTimeSteps = bladeInfo->Length(timeKey);
         requestedTimeSteps = bladeInfo->Get(timeKey);
+        dTime = requestedTimeSteps[0];
       }
 
       // Actual time for the time step
-      double dTime = requestedTimeSteps[0];
       blade->GetInformation()->Set(vtkDataObject::DATA_TIME_STEPS(), &dTime, 1);
 
       // Index of the time step to request
@@ -572,6 +594,10 @@ void vtkWindBladeReader::CalculateVorticity(int vort, int uvw, int density)
 //----------------------------------------------------------------------------
 void vtkWindBladeReader::LoadVariableData(int var)
 {
+  this->data[var]->Delete();
+  this->data[var] = vtkFloatArray::New();
+  this->data[var]->SetName(VariableName[var].c_str());
+
   // Skip to the appropriate variable block and read byte count
   // not used? int byteCount;
   fseek(this->FilePtr, this->VariableOffset[var], SEEK_SET);
@@ -1151,7 +1177,7 @@ void vtkWindBladeReader::SetupBladeData()
            << this->TurbineTowerName;
   ifstream inStr(fileName.str().c_str());
   if (!inStr)
-    cout << "Could not open " << fileName << endl;
+    cout << "Could not open " << fileName.str().c_str() << endl;
 
   // File is ASCII text so read until EOF
   char inBuf[LINE_SIZE];
@@ -1159,6 +1185,25 @@ void vtkWindBladeReader::SetupBladeData()
   float angularVelocity, angleBlade1;
   int numberOfBlades;
   int towerID;
+  // all header stuff is here to deal with wind data format changes
+  // number of columns tells us if the turbine tower file has at least 13
+  // columns. if so then we are dealing with a wind data format that has
+  // an extra header in the turbine blade files
+  int numColumns = 0;
+
+  // test first line in turbine tower file to see if it has at least 13th column
+  // if so then this is indication of "new" format
+  if (inStr.getline(inBuf, LINE_SIZE)) {
+    size_t len = strlen(inBuf);
+    // number of lines corresponds to number of spaces
+    for (size_t i = 0; i < len; i++)
+      if (inBuf[i] == ' ')
+        numColumns++;
+  }
+  else
+    std::cout << fileName.str().c_str() << " is empty!\n";
+  // reset seek position
+  inStr.seekg(ios_base::beg);
 
   while (inStr.getline(inBuf, LINE_SIZE)) {
 
@@ -1181,10 +1226,38 @@ void vtkWindBladeReader::SetupBladeData()
             << this->TurbineDirectory << Slash
             << this->TurbineBladeName << this->TimeStepFirst;
   ifstream inStr2(fileName2.str().c_str());
-  if (!inStr2)
-    cout << "Could not open " << fileName2 << endl;
+  if (!inStr2) {
+    cout << "Could not open blade file: " << fileName2.str().c_str() <<
+            " to calculate blade cells...\n";
+    for (int i = this->TimeStepFirst + this->TimeStepDelta; i <= this->TimeStepLast;
+         i += this->TimeStepDelta) {
+      ostringstream fileName3;
+      fileName3 << this->RootDirectory << Slash
+                  << this->TurbineDirectory << Slash
+                  << this->TurbineBladeName << i;
+      std::cout << "Trying " << fileName3.str().c_str() << "...";
+      inStr2.open(fileName3.str().c_str());
+      if(inStr2.good()) {
+        std::cout << "success.\n";
+        break;
+      }
+      else
+        std::cout << "failure.\n";
+    }
+  }
 
   this->NumberOfBladeCells = 0;
+  // if we have at least 13 columns, then this is the new format with a header in the
+  // turbine blade file
+  if (numColumns >= 13 && inStr2) {
+    int linesSkipped = 0;
+    // each blade tower tries to split the columns such that there are
+    // five items per line in header, so skip those lines
+    this->NumberLinesToSkip = this->NumberOfBladeTowers*(int)ceil(numColumns/5.0);
+    // now skip the first few lines based on header, if that applies
+    while(inStr2.getline(inBuf, LINE_SIZE) && linesSkipped < NumberLinesToSkip)
+      linesSkipped++;
+  }
   while (inStr2.getline(inBuf, LINE_SIZE))
     this->NumberOfBladeCells++;
   inStr2.close();
@@ -1248,8 +1321,11 @@ void vtkWindBladeReader::LoadBladeData(int timeStep)
   float x, y, z;
   vtkIdType cell[NUM_BASE_SIDES];
 
+  int linesRead = 0;
   while (inStr.getline(inBuf, LINE_SIZE)) {
-
+    // continue around header if need be
+    linesRead++;
+    if (linesRead <= this->NumberLinesToSkip) continue;
     istringstream line(inBuf);
     line >> turbineID >> bladeID >> partID;
 

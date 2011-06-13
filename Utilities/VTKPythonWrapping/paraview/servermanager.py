@@ -529,6 +529,9 @@ class Property(object):
         "Unknown attribute requests get forwarded to SMProperty."
         return getattr(self.SMProperty, name)
 
+    Name = property(_FindPropertyName, None, None,
+           "Returns the name for the property")
+
 class GenericIterator(object):
     """Iterator for container type objects"""
 
@@ -2575,6 +2578,8 @@ def __determineGroup(proxy):
         return "implicit_functions"
     elif xmlgroup == "piecewise_functions":
         return "piecewise_functions"
+    elif xmlgroup == "animation" or xmlgroup == "animation_keyframes":
+        return "animation"
     return None
 
 __nameCounter = {}
@@ -2600,6 +2605,10 @@ def __getName(proxy, group):
 class MissingRegistrationInformation(Exception):
     """Exception for missing registration information. Raised when a name or group 
     is not specified or when a group cannot be deduced."""
+    pass
+
+class MissingProxy(Exception):
+    """Exception fired when the requested proxy is missing."""
     pass
     
 def Register(proxy, **extraArgs):
@@ -2904,6 +2913,36 @@ _createModules()
 # Set up our custom importer (if possible)
 loader = _ModuleLoader()
 sys.meta_path.append(loader)
+
+def _proxyDefinitionsUpdated(caller, event):
+    """callback that gets called when RegisterEvent or UnRegisterEvent gets
+       fired from the proxy manager. These events are fired when definitions are
+       added or proxys are registered. We need to ensure that we update the
+       modules only when definitions have changed."""
+    if vtkSMObject.GetProxyManager().GetProxyDefinitionsUpdated():
+        updateModules()
+
+class __DefinitionUpdater(object):
+    """Internal class used to add observer to the proxy manager to handle
+       addition of new definitions."""
+    def __init__(self):
+        # Setup observer to update the modules when new proxy definitions are
+        # added. Unfortunately, we don't have a specific even when a definition
+        # is added. So this callback will get called even when proxy is
+        # registered :(
+        self.Tag = vtkSMObject.GetProxyManager().AddObserver("RegisterEvent",
+          _proxyDefinitionsUpdated)
+        pass
+
+    def __del__(self):
+        if vtkSMObject.GetProxyManager():
+            vtkSMObject.GetProxyManager().RemoveObserver(self.Tag)
+
+if not paraview.fromFilter:
+    # fromFilter is set when this module is imported from the programmable
+    # filter
+    global _defUpdater
+    _defUpdater = __DefinitionUpdater()
 
 if hasattr(sys, "ps1"):
     # session is interactive.

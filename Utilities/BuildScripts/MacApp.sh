@@ -1,28 +1,13 @@
 #!/bin/bash
-# Typical usage:
-#  ~/Kitware/buildPackage.sh /tmp/Kitware/ParaView3/ /tmp/Kitware/ParaView3Bin
-#  ~/Kitware/buildParaViewPackage.sh <version> <cvstag>
-
-if [ "$#" != "1" ]; then
-  echo "Usage: $0 <cvstag>"
-  exit 1
-fi
 
 
-cvstag=$1
+cd ../..
+srcdir=${PWD}
+cd ..
+rootdir=${PWD}
+builddir=${rootdir}/ParaViewAppBin
 
-srcdir_prefix=${PWD}
-srcdir=${srcdir_prefix}/ParaView
-builddir=${srcdir_prefix}/ParaViewAppBin
-
-export DYLD_LIBRARY_PATH=/Users/partyd/Dashboards/Support/qt-4.6.2/bin/lib:/Users/partyd/Kitware/Support/ffmpeg-universal/lib:${builddir}/bin
-
-mkdir ${srcdir_prefix}
-cd ${srcdir_prefix}
-
-## Checkout the version requested.
-#echo "Checking out version: ${cvstag}"
-#cvs -q -d :pserver:anoncvs@www.paraview.org:/cvsroot/ParaView3 co -r ${cvstag} ParaView3 
+export DYLD_LIBRARY_PATH=/Users/partyd/Dashboards/Support/qt-4.6.2-10.4/install/lib:/Users/partyd/Kitware/Support/ffmpeg-universal/lib:${builddir}/bin
 
 # Make the binary directory.
 mkdir ${builddir}
@@ -32,10 +17,12 @@ echo "Reconfiguring and rebuilding in ${builddir}"
 export CC=gcc-4.0
 export CXX=g++-4.0
 
-rm CMakeCache.txt
+#rm CMakeCache.txt
 
 cat >> CMakeCache.txt << EOF
 CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_CXX_FLAGS_RELEASE:STRING=-O2 -DNDEBUG
+CMAKE_C_FLAGS_RELEASE:STRING=-O2 -DNDEBUG
 BUILD_SHARED_LIBS:BOOL=ON
 BUILD_TESTING:BOOL=OFF
 VTK_USE_RPATH:BOOL=OFF
@@ -49,7 +36,7 @@ PYTHON_UTIL_LIBRARY:FILEPATH=
 CMAKE_OSX_ARCHITECTURES:STRING=i386;ppc
 CMAKE_OSX_SYSROOT:PATH=/Developer/SDKs/MacOSX10.4u.sdk
 CMAKE_OSX_DEPLOYMENT_TARGET:STRING=10.4
-QT_QMAKE_EXECUTABLE:FILEPATH=/Users/partyd/Dashboards/Support/qt-4.6.2/bin/bin/qmake
+QT_QMAKE_EXECUTABLE:FILEPATH=/Users/partyd/Dashboards/Support/qt-4.6.2-10.4/install/bin/qmake
 VTK_USE_FFMPEG_ENCODER:BOOL=ON
 VTK_USE_QVTK_QTOPENGL:BOOL=ON
 FFMPEG_INCLUDE_DIR:PATH=/Users/partyd/Kitware/Support/ffmpeg-universal/include
@@ -60,13 +47,15 @@ VTK_USE_64BIT_IDS:BOOL=OFF
 BUILD_DOCUMENTATION:BOOL=ON
 PARAVIEW_GENERATE_PROXY_DOCUMENTATION:BOOL=ON
 GENERATE_FILTERS_DOCUMENTATION:BOOL=ON
+PARAVIEW_BUILD_PLUGIN_CoProcessingScriptGenerator:BOOL=ON
 EOF
 
-cmake ../ParaView
+cmake ${srcdir}
 
 echo "Building Full Package..."
-make -j5
+make -j18
 
 echo "Generating package(s) using CPACK"
-cpack --config ${builddir}/Applications/ParaView/CPackParaViewConfig.cmake -G DragNDrop 
+cpack --config ${builddir}/Applications/ParaView/CPackParaViewConfig.cmake -G DragNDrop
 cd ${builddir}
+

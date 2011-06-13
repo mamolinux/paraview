@@ -74,6 +74,14 @@ public:
   virtual vtkIdType GetNumberOfPlots();
 
   // Description:
+  // Figure out which quadrant the plot is in.
+  int GetPlotCorner(vtkPlot *plot);
+
+  // Description:
+  // Figure out which quadrant the plot is in.
+  void SetPlotCorner(vtkPlot *plot, int corner);
+
+  // Description:
   // Get the axis specified by axisIndex. This should probably
   // be improved either using a string or enum to select the axis.
   // (0 - left, 1 - bottom, 2 - right, 3 - top).
@@ -92,6 +100,13 @@ public:
   // If true then the axes will be drawn at the origin (scientific style).
   vtkSetMacro(DrawAxesAtOrigin, bool);
   vtkGetMacro(DrawAxesAtOrigin, bool);
+
+  // Description:
+  // If true then the axes will be turned on and off depending upon whether
+  // any plots are in that corner. Defaults to true.
+  vtkSetMacro(AutoAxes, bool);
+  vtkGetMacro(AutoAxes, bool);
+
 
   // Description:
   // Set the width fraction for any bar charts drawn in this chart. It is
@@ -142,9 +157,13 @@ protected:
   ~vtkChartXY();
 
   // Description:
-  // Recalculate the plot area transform to fit in all points that will be
-  // plotted.
-  void RecalculatePlotTransform();
+  // Recalculate the necessary transforms.
+  void RecalculatePlotTransforms();
+
+  // Description:
+  // Recalculate the supplied transform for the two axes.
+  void RecalculatePlotTransform(vtkAxis *x, vtkAxis *y,
+                                vtkTransform2D *transform);
 
   // Description:
   // Calculate the optimal zoom level such that all of the points to be plotted
@@ -158,6 +177,7 @@ protected:
   // Description:
   // The grid for the chart.
   vtkPlotGrid *Grid;
+  vtkPlotGrid *Grid2;
 
   // Description:
   // The legend for the chart.
@@ -166,10 +186,6 @@ protected:
   // Description:
   // The tooltip item for the chart - can be used to display extra information.
   vtkTooltipItem *Tooltip;
-
-  // Description:
-  // The 2D transform for the series drawn in the plot area
-  vtkTransform2D *PlotTransform;
 
   // Description:
   // Does the plot area transform need to be recalculated?
@@ -198,9 +214,18 @@ protected:
   bool DrawAxesAtOrigin;
 
   // Description:
+  // Should axes be turned on and off automatically - defaults to on.
+  bool AutoAxes;
+
+  // Description:
   // The fraction of the interval taken up along the x axis by any bars that are
   // drawn on the chart.
   float BarWidthFraction;
+
+  // Description:
+  // Indicate if the layout has changed in some way that would require layout
+  // code to be called.
+  bool LayoutChanged;
 
 private:
   vtkChartXY(const vtkChartXY &); // Not implemented.
@@ -219,6 +244,12 @@ private:
   // Description:
   // Try to locate a point within the plots to display in a tooltip
   bool LocatePointInPlots(const vtkContextMouseEvent &mouse);
+
+  // Description:
+  // Remove the plot from the plot corners list.
+  bool RemovePlotFromCorners(vtkPlot *plot);
+
+  void ZoomInAxes(vtkAxis *x, vtkAxis *y, float *orign, float *max);
 
 //ETX
 };

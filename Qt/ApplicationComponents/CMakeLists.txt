@@ -20,8 +20,7 @@ INCLUDE_DIRECTORIES(
   ${QtWidgets_SOURCE_DIR}
   ${QtWidgets_BINARY_DIR}
   ${QtPython_BINARY_DIR}
-  ${QtPython_SOURCE_DIR}
-  ${QT_QTASSISTANTCLIENT_INCLUDE_DIR})
+  ${QtPython_SOURCE_DIR})
 
 # List headers to be processed by moc
 SET (MOC_HEADERS
@@ -52,6 +51,7 @@ SET (MOC_HEADERS
   pqEditColorMapReaction.h
   pqExportReaction.h
   pqFiltersMenuReaction.h
+  pqFixPathsInStateFilesBehavior.h
   pqHelpReaction.h
   pqIgnoreSourceTimeReaction.h
   pqListNewProxyDefinitionsBehavior.h
@@ -174,6 +174,8 @@ SET (SOURCE_FILES
   pqExportReaction.h
   pqFiltersMenuReaction.cxx
   pqFiltersMenuReaction.h
+  pqFixPathsInStateFilesBehavior.cxx
+  pqFixPathsInStateFilesBehavior.h
   pqHelpReaction.cxx
   pqHelpReaction.h
   pqIgnoreSourceTimeReaction.cxx

@@ -1729,7 +1729,7 @@ void vtkFunctionParser::BuildInternalSubstringStructure(int beginIndex,
     if (mathFunctionNum > 0)
       {
       beginIndex2 = beginIndex;
-      while (this->Function[beginIndex2] != '(')
+      while (this->Function[beginIndex2] != '(' && beginIndex2 <= endIndex)
         {
         beginIndex2++;
         }
@@ -2132,6 +2132,7 @@ int vtkFunctionParser::GetMathFunctionStringLength(int mathFunctionNumber)
     case VTK_PARSER_HYPERBOLIC_COSINE:
     case VTK_PARSER_HYPERBOLIC_TANGENT:
     case VTK_PARSER_NORMALIZE:
+    case VTK_PARSER_SIGN:
       return 4;
     case VTK_PARSER_FLOOR:
     case VTK_PARSER_LOGARITHM10:

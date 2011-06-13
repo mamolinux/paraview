@@ -42,7 +42,7 @@ namespace
 class vtkSESAMEConversionFilter : public vtkPolyDataAlgorithm
 {
 public:
-  vtkTypeMacro(vtkSESAMEConversionFilter,vtkPolyDataAlgorithm);
+  vtkTypeRevisionMacro(vtkSESAMEConversionFilter,vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -65,6 +65,7 @@ private:
   void operator=(const vtkSESAMEConversionFilter&);  // Not implemented.
 };
 }
+vtkCxxRevisionMacro(vtkSESAMEConversionFilter, "1.11");
 vtkStandardNewMacro(vtkSESAMEConversionFilter);
 
 //----------------------------------------------------------------------------
@@ -413,6 +414,7 @@ void vtkPrismSurfaceReader::SetNumberOfContours(int i)
     if(this->Internal->NumberOfContours!=i)
         {
         this->Internal->NumberOfContours=i;
+        this->Internal->ContourFilter->SetNumberOfContours(i);
         this->Modified();
         }
     }
@@ -559,35 +561,13 @@ vtkDoubleArray* vtkPrismSurfaceReader::GetXRange ()
         if(!this->Internal->Reader->IsValidFile())
         {
             return this->Internal->XRangeArray;
-        }   
-        
+        }
+
         if(this->Internal->XRangeTime<this->GetMTime())
         {
         this->Internal->XRangeTime.Modified();
 
         this->GetVariableRange(this->GetXAxisVarName(),this->Internal->XRangeArray);
-
-        if(this->Internal->ArrayLogScaling[0])
-            {
-            if(this->Internal->XRangeArray->GetValue(0)>0)
-                {
-                this->Internal->XRangeArray->SetValue(0,log(this->Internal->XRangeArray->GetValue(0)));
-                }
-            else
-                {
-                this->Internal->XRangeArray->SetValue(0,0.0);
-                }
-
-
-            if(this->Internal->XRangeArray->GetValue(1)>0)
-                {
-                this->Internal->XRangeArray->SetValue(1,log(this->Internal->XRangeArray->GetValue(1)));
-                }
-            else
-                {
-                this->Internal->XRangeArray->SetValue(1,0.0);
-                }
-            }
         }
 
     return this->Internal->XRangeArray;
@@ -605,30 +585,6 @@ vtkDoubleArray* vtkPrismSurfaceReader::GetYRange ()
         {
         this->Internal->YRangeTime.Modified();
         this->GetVariableRange(this->GetYAxisVarName(),this->Internal->YRangeArray);
-       
-
-        
-        if(this->Internal->ArrayLogScaling[1])
-            {
-            if(this->Internal->YRangeArray->GetValue(0)>0)
-                {
-                this->Internal->YRangeArray->SetValue(0,log(this->Internal->YRangeArray->GetValue(0)));
-                }
-            else
-                {
-                this->Internal->YRangeArray->SetValue(0,0.0);
-                }
-
-
-            if(this->Internal->YRangeArray->GetValue(1)>0)
-                {
-                this->Internal->YRangeArray->SetValue(1,log(this->Internal->YRangeArray->GetValue(1)));
-                }
-            else
-                {
-                this->Internal->YRangeArray->SetValue(1,0.0);
-                }
-            }
         }
 
     return this->Internal->YRangeArray;
@@ -648,30 +604,7 @@ vtkDoubleArray* vtkPrismSurfaceReader::GetZRange ()
         if(this->Internal->ZRangeTime<this->GetMTime())
         {
         this->Internal->ZRangeTime.Modified();
-
         this->GetVariableRange(this->GetZAxisVarName(),this->Internal->ZRangeArray);
-
-        if(this->Internal->ArrayLogScaling[2])
-            {
-            if(this->Internal->ZRangeArray->GetValue(0)>0)
-                {
-                this->Internal->ZRangeArray->SetValue(0,log(this->Internal->ZRangeArray->GetValue(0)));
-                }
-            else
-                {
-                this->Internal->ZRangeArray->SetValue(0,0.0);
-                }
-
-
-            if(this->Internal->ZRangeArray->GetValue(1)>0)
-                {
-                this->Internal->ZRangeArray->SetValue(1,log(this->Internal->ZRangeArray->GetValue(1)));
-                }
-            else
-                {
-                this->Internal->ZRangeArray->SetValue(1,0.0);
-                }
-            }
         }
 
     return this->Internal->ZRangeArray;
@@ -1150,15 +1083,62 @@ int vtkPrismSurfaceReader::RequestData(
         bounds[5]=10;
         }
 
+    double thresholdValues[6];
+
+        if(this->GetXLogScaling())
+            {
+            if(this->XThresholdBetween[0]>0)
+                {
+                thresholdValues[0]=log(this->XThresholdBetween[0]);
+                }
+            else
+                {
+                thresholdValues[0]=0.0;
+                }
+            if(this->XThresholdBetween[1]>0)
+                {
+                thresholdValues[1]=log(this->XThresholdBetween[1]);
+                }
+            else
+              {
+              thresholdValues[1]=0.0;
+              }
+            }
+        else
+          {
+          thresholdValues[0]=this->XThresholdBetween[0];
+          thresholdValues[1]=this->XThresholdBetween[1];
+          }
+        if(this->GetYLogScaling())
+            {
+            if(this->YThresholdBetween[0]>0)
+                {
+                thresholdValues[2]=log(this->YThresholdBetween[0]);
+                }
+            else
+                {
+                thresholdValues[2]=0.0;
+                }
+            if(this->YThresholdBetween[1]>0)
+                {
+                thresholdValues[3]=log(this->YThresholdBetween[1]);
+                }
+            else
+                {
+                thresholdValues[3]=0.0;
+                }
+            }
+        else
+          {
+          thresholdValues[2]=this->YThresholdBetween[0];
+          thresholdValues[3]=this->YThresholdBetween[1];
+          }
+        thresholdValues[4]=bounds[4];
+        thresholdValues[5]=bounds[5];
+
 
     this->Internal->ExtractGeometry->SetInput(localOutput);
-    this->Internal->Box->SetBounds(
-        this->XThresholdBetween[0],
-        this->XThresholdBetween[1],
-        this->YThresholdBetween[0],
-        this->YThresholdBetween[1],
-        bounds[4],
-        bounds[5]);
+    this->Internal->Box->SetBounds(thresholdValues);
 
     this->Internal->CleanPolyData->SetInput( this->Internal->ExtractGeometry->GetOutput());
 
@@ -1166,8 +1146,11 @@ int vtkPrismSurfaceReader::RequestData(
 
     vtkSmartPointer<vtkFloatArray> newXArray= vtkFloatArray::SafeDownCast(this->Internal->CleanPolyData->GetOutput()->GetPointData()->GetArray(xArray->GetName()));
     vtkSmartPointer<vtkFloatArray> newYArray= vtkFloatArray::SafeDownCast(this->Internal->CleanPolyData->GetOutput()->GetPointData()->GetArray(yArray->GetName()));
-    vtkSmartPointer<vtkFloatArray> newZArray= vtkFloatArray::SafeDownCast(this->Internal->CleanPolyData->GetOutput()->GetPointData()->GetArray(zArray->GetName()));
-
+    vtkSmartPointer<vtkFloatArray> newZArray;
+    if(this->Internal->WarpSurface)
+      {
+      newZArray= vtkFloatArray::SafeDownCast(this->Internal->CleanPolyData->GetOutput()->GetPointData()->GetArray(zArray->GetName()));
+      }
     double scaleBounds[6];
     this->Internal->CleanPolyData->GetOutput()->GetPoints()->GetBounds(scaleBounds);
 
@@ -1176,6 +1159,20 @@ int vtkPrismSurfaceReader::RequestData(
         scaleBounds[3] - scaleBounds[2],
         scaleBounds[5] - scaleBounds[4]
     };
+
+    if(delta[0]<=1e-6)
+    {
+      delta[0]=100;
+    }
+    if(delta[1]<=1e-6)
+    {
+      delta[1]=100;
+    }
+    if(delta[2]<=1e-6)
+    {
+      delta[2]=100;
+    }
+
     this->AspectScale[0]=100/delta[0];
     this->AspectScale[1]=100/delta[1];
     this->AspectScale[2]=100/delta[2];
@@ -1292,4 +1289,3 @@ void vtkPrismSurfaceReader::PrintSelf(ostream& os, vtkIndent indent)
     os << indent << "Not Implemented: " << "\n";
 
     }
-

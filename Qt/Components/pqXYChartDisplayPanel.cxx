@@ -241,8 +241,8 @@ void pqXYChartDisplayPanel::changeDialog(pqRepresentation* disp)
   this->Internal->StyleListLabel->setVisible(visible);
   this->Internal->MarkerStyleList->setVisible(visible);
   this->Internal->MarkerStyleListLabel->setVisible(visible);
-  this->Internal->AxisList->setVisible(false);
-  this->Internal->AxisListLabel->setVisible(false);
+  this->Internal->AxisList->setVisible(visible);
+  this->Internal->AxisListLabel->setVisible(visible);
 }
 
 //-----------------------------------------------------------------------------
@@ -399,9 +399,20 @@ void pqXYChartDisplayPanel::setCurrentSeriesMarkerStyle(int style)
 }
 
 //-----------------------------------------------------------------------------
-void pqXYChartDisplayPanel::setCurrentSeriesAxes(int)
+void pqXYChartDisplayPanel::setCurrentSeriesAxes(int value)
 {
-
+  QItemSelectionModel *model = this->Internal->SeriesList->selectionModel();
+  if (model)
+    {
+    this->Internal->InChange = true;
+    QModelIndexList indexes = model->selectedIndexes();
+    QModelIndexList::Iterator iter = indexes.begin();
+    for( ; iter != indexes.end(); ++iter)
+      {
+      this->Internal->SettingsModel->setSeriesAxisCorner(iter->row(), value);
+      }
+    this->Internal->InChange = false;
+    }
 }
 
 //-----------------------------------------------------------------------------
