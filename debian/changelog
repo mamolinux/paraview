@@ -1,3 +1,13 @@
+paraview (3.10.1-1) UNRELEASED; urgency=low
+
+  [ Mathieu Malaterre ]
+  * Fix debian/watch to scan 3.10 and older versions too.
+  
+  [ Anton Gladky ]
+  * Imported Upstream version 3.10.1
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Mon, 13 Jun 2011 15:07:07 +0200
+
 paraview (3.8.1-3) unstable; urgency=low
 
   * Fix compilation with FFMPEG (Closes: #614471)
