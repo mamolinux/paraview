@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolygonsPainter.cxx,v $
+  Module:    vtkPolygonsPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,6 @@
 #include "vtkRenderWindow.h"
 #include "vtkUnsignedCharArray.h"
 vtkStandardNewMacro(vtkPolygonsPainter);
-vtkCxxRevisionMacro(vtkPolygonsPainter, "$Revision: 1.2 $");
 
 #define VTK_PP_INVALID_TYPE -1
 //-----------------------------------------------------------------------------
@@ -143,7 +142,7 @@ static inline void vtkOpenGLBeginPolyTriangleOrQuad(int aPrimitive,
     if (++count == 10000) \
       { \
       count = 0; \
-      this->UpdateProgress((double)(cellNum-cellNumStart)/totalCells);\
+      this->UpdateProgress(static_cast<double>(cellNum-cellNumStart)/totalCells);\
       if (ren->GetRenderWindow()->CheckAbortStatus()) \
         { \
         break; \
@@ -174,10 +173,11 @@ static inline void vtkOpenGLBeginPolyTriangleOrQuad(int aPrimitive,
 int vtkPolygonsPainter::RenderPrimitive(unsigned long idx, vtkDataArray* n,
     vtkUnsignedCharArray* c, vtkDataArray* t, vtkRenderer* ren)
 {
-  vtkPoints* p = this->PolyData->GetPoints();
-  vtkCellArray* ca = this->PolyData->GetPolys();
-  vtkIdType cellNum = this->PolyData->GetVerts()->GetNumberOfCells() + 
-    this->PolyData->GetLines()->GetNumberOfCells();
+  vtkPolyData* pd = this->GetInputAsPolyData();
+  vtkPoints* p = pd->GetPoints();
+  vtkCellArray* ca = pd->GetPolys();
+  vtkIdType cellNum = pd->GetVerts()->GetNumberOfCells() + 
+    pd->GetLines()->GetNumberOfCells();
   vtkIdType cellNumStart = cellNum;
   vtkIdType totalCells = ca->GetNumberOfCells();
   

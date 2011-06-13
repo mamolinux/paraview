@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSelectionRepresentationProxy.h,v $
+  Module:    vtkSMSelectionRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@ class VTK_EXPORT vtkSMSelectionRepresentationProxy : public vtkSMDataRepresentat
 {
 public:
   static vtkSMSelectionRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMSelectionRepresentationProxy, vtkSMDataRepresentationProxy);
+  vtkTypeMacro(vtkSMSelectionRepresentationProxy, vtkSMDataRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -72,6 +72,18 @@ public:
   // Returns the proxy for the prop.
   vtkGetObjectMacro(Prop3D, vtkSMProxy);
 
+  // Description:
+  // When set to true, the UpdateTime for this representation is linked to the
+  // ViewTime for the view to which this representation is added (default
+  // behaviour). Otherwise the update time is independent of the ViewTime.
+  // Overridden to pass value to internal representations. 
+  virtual void SetUseViewUpdateTime(bool);
+
+  // Description:
+  // Called by the view to pass the view's update time to the representation.
+  // Overridden to pass value to internal representations. 
+  virtual void SetViewUpdateTime(double time);
+
 //BTX
 protected:
   vtkSMSelectionRepresentationProxy();
@@ -82,7 +94,7 @@ protected:
   // Overridden to request the correct type of strategy from the view.
   virtual bool InitializeStrategy(vtkSMViewProxy* view);
 
-    // Description:
+  // Description:
   // This method is called at the beginning of CreateVTKObjects().
   // This gives the subclasses an opportunity to set the servers flags
   // on the subproxies.

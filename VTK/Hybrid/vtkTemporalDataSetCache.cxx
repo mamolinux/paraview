@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTemporalDataSetCache.cxx,v $
+  Module:    vtkTemporalDataSetCache.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,7 +22,7 @@
 
 #include <vtkstd/vector>
 
-vtkCxxRevisionMacro(vtkTemporalDataSetCache, "$Revision: 1.5 $");
+//---------------------------------------------------------------------------
 vtkStandardNewMacro(vtkTemporalDataSetCache);
 
 //----------------------------------------------------------------------------
@@ -77,7 +77,7 @@ void vtkTemporalDataSetCache::SetCacheSize(int size)
 
   // skrinking, have to get rid of some old data, to be easy just chuck the
   // first entries
-  int i = this->Cache.size() - size;
+  int i = static_cast<int>(this->Cache.size()) - size;
   CacheType::iterator pos = this->Cache.begin();
   for (; i > 0; --i)
     {
@@ -162,7 +162,7 @@ int vtkTemporalDataSetCache
     if (reqTimeSteps.size())
       {
       inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS(),
-                  &reqTimeSteps[0],reqTimeSteps.size());
+                  &reqTimeSteps[0],static_cast<int>(reqTimeSteps.size()));
       }
     // otherwise leave the input with what it already has 
     else
@@ -180,14 +180,15 @@ int vtkTemporalDataSetCache
       }
     }
 
+/*
   if (!outInfo->Has(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT()))
     {
-    // well really, the lest they could do is pass something in
+    // well really, the least they could do is pass something in
     int updateExtent[6];
-    if (inInfo->Has(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT()))
+    if (inInfo->Has(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT()))
       {
-      inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(), updateExtent);
-      int len = outInfo->Length(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT());
+      inInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(), updateExtent);
+      int len = outInfo->Length(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT());
       inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(), updateExtent, len);
       }
     else return 1;
@@ -199,7 +200,13 @@ int vtkTemporalDataSetCache
     outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(), updateExtent);
     int len = outInfo->Length(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT());
     inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(), updateExtent, len);
+    vtkDebugMacro(<<"vtkTemporalDataSetCache Extent : " 
+      << updateExtent[0] << " " << updateExtent[1] << " " 
+      << updateExtent[2] << " " << updateExtent[3] << " " 
+      << updateExtent[4] << " " << updateExtent[5]);
+
     }
+*/
 
   return 1;
 }
@@ -213,17 +220,11 @@ int vtkTemporalDataSetCache::RequestData(
 {
   vtkInformation      *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation     *outInfo = outputVector->GetInformationObject(0);
-  vtkTemporalDataSet *outData = vtkTemporalDataSet::SafeDownCast
-    (outInfo->Get(vtkDataObject::DATA_OBJECT()));
+  vtkDataObject       *output = outInfo->Get(vtkDataObject::DATA_OBJECT());
+  vtkTemporalDataSet *outData = vtkTemporalDataSet::SafeDownCast(output);
   
   vtkDataObject *input = inInfo->Get(vtkDataObject::DATA_OBJECT());
   vtkTemporalDataSet *temporal = vtkTemporalDataSet::SafeDownCast(input);
-  if (input->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()))
-  {
-    // we got it!
-//    vtkstd even commented the bloody cvs check finds it 
-    // c_o_u_t << "Hello Fixed Geometry!\n";
-  }
 
   // get some time information
   double *upTimes =
@@ -245,7 +246,7 @@ int vtkTemporalDataSetCache::RequestData(
     CacheType::iterator pos = this->Cache.find(upTimes[i]);
     if (pos != this->Cache.end())
       {
-      outData->SetDataSet(i,0,pos->second.second);
+      outData->SetTimeStep(i, pos->second.second);
       // update the m time in the cache
       pos->second.first = outData->GetUpdateTime();
       }
@@ -260,11 +261,16 @@ int vtkTemporalDataSetCache::RequestData(
           {
           if (temporal) 
             {
-            outData->SetDataSet(i,0,temporal->GetDataSet(j,0));
+            outData->SetTimeStep(i, temporal->GetTimeStep(j));
+            if (input->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()))
+              {
+              vtkDebugMacro(<<"Dataset has DATA_GEOMETRY_UNMODIFIED");
+              }
             }
           else
             {
-            outData->SetDataSet(i,0,input);
+            vtkDebugMacro(<<"Cache : Should not be here 1");
+            outData->SetTimeStep(i, input);
             }
           found = 1;
           break;
@@ -304,17 +310,18 @@ int vtkTemporalDataSetCache::RequestData(
           {
           this->Cache[inTimes[j]] = 
             vtkstd::pair<unsigned long, vtkDataObject *>
-            (outData->GetUpdateTime(), temporal->GetDataSet(j,0));
-          vtkDataObject *dobj = temporal->GetDataSet(j,0);
+            (outData->GetUpdateTime(), temporal->GetTimeStep(j));
+          vtkDataObject *dobj = temporal->GetTimeStep(j);
           if (!dobj)
             {
             vtkErrorMacro(<<"The dataset is invalid");
             return 0;
             }
-          temporal->GetDataSet(j,0)->Register(this);
+          temporal->GetTimeStep(j)->Register(this);
           }
         else
           {
+          vtkDebugMacro(<<"Cache : Should not be here 2");
           this->Cache[inTimes[j]] = 
             vtkstd::pair<unsigned long, vtkDataObject *>
             (outData->GetUpdateTime(), input);

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSocketCommunicator.cxx,v $
+  Module:    vtkSocketCommunicator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -25,8 +25,16 @@
 #include <vtkstd/algorithm>
 #include <vtkstd/vector>
 
+// The handshake checks that the client and server are using the same
+// version of this source file.  It first compares a fixed integer
+// hash identifier to make sure the hash algorithms match.  Then it
+// compares hash strings.  Note that the integer id exchange used to
+// represent the CVS revision number of this file, so the value must
+// be larger than the last revision which used that strategy.
+#define vtkSocketCommunicatorHashId 100 /* MD5 */
+#include "Parallel/vtkSocketCommunicatorHash.h"
+
 vtkStandardNewMacro(vtkSocketCommunicator);
-vtkCxxRevisionMacro(vtkSocketCommunicator, "$Revision: 1.70 $");
 vtkCxxSetObjectMacro(vtkSocketCommunicator, Socket, vtkClientSocket);
 //----------------------------------------------------------------------------
 vtkSocketCommunicator::vtkSocketCommunicator()
@@ -39,6 +47,7 @@ vtkSocketCommunicator::vtkSocketCommunicator()
   this->IsServer = 0;
   this->LogStream = 0;
   this->LogFile = 0;
+  this->TagMessageLength = 0;
 
   this->ReportErrors = 1;
 }
@@ -202,13 +211,16 @@ int vtkSocketCommunicator::SendVoidArray(const void *data, vtkIdType length,
       break;
     }
   // Special case for logging.
-  if (type == VTK_CHAR) typeName = "char";
+  if (type == VTK_CHAR)
+    {
+    typeName = "char";
+    }
 
   const char *byteData = reinterpret_cast<const char *>(data);
   int maxSend = VTK_INT_MAX/typeSize;
   // If sending an array longer than the maximum number that can be held
   // in an integer, break up the array into pieces.
-  while (length > maxSend)
+  while (length >= maxSend)
     {
     if (!this->SendTagged(byteData, typeSize, maxSend, tag, typeName))
       {
@@ -221,11 +233,21 @@ int vtkSocketCommunicator::SendVoidArray(const void *data, vtkIdType length,
 }
 
 //-----------------------------------------------------------------------------
+inline vtkIdType vtkSocketCommunicatorMin(vtkIdType a, vtkIdType b)
+{
+  return (a < b)? a : b;
+}
+
+//-----------------------------------------------------------------------------
 int vtkSocketCommunicator::ReceiveVoidArray(void *data, vtkIdType length,
                                             int type, int remoteProcessId,
                                             int tag)
 {
-  if(this->CheckForErrorInternal(remoteProcessId)) { return 0; }
+  this->Count = 0;
+  if (this->CheckForErrorInternal(remoteProcessId))
+    {
+    return 0;
+    }
 
 #ifdef VTK_USE_64BIT_IDS
   // Special case for type ids.  If the remote does not have 64 bit ids, we
@@ -255,33 +277,64 @@ int vtkSocketCommunicator::ReceiveVoidArray(void *data, vtkIdType length,
       break;
     }
   // Special case for logging.
-  if (type == VTK_CHAR) typeName = "char";
+  if (type == VTK_CHAR)
+    {
+    typeName = "char";
+    }
 
   char *byteData = reinterpret_cast<char *>(data);
   int maxReceive = VTK_INT_MAX/typeSize;
   // If receiving an array longer than the maximum number that can be held
   // in an integer, break up the array into pieces.
-  while (length > maxReceive)
+  int ret = 0;
+  while (this->ReceiveTagged(byteData, typeSize,
+      vtkSocketCommunicatorMin(maxReceive, length), tag, typeName))
     {
-    if (!this->ReceiveTagged(byteData, typeSize, maxReceive, tag, typeName))
+    this->Count += this->TagMessageLength;
+    byteData += this->TagMessageLength * typeSize;
+    length -= this->TagMessageLength;
+    if (this->TagMessageLength < maxReceive)
       {
-      return 0;
+      // words_received in this packet is exactly equal to maxReceive, then it
+      // means that the sender is sending atleast one more packet for this
+      // message. Otherwise, we have received all the packets for this message 
+      // and we no longer need to iterate.
+      ret = 1;
+      break;
       }
-    byteData += maxReceive*typeSize;
-    length -= maxReceive;
     }
-  int ret = this->ReceiveTagged(byteData, typeSize, length, tag, typeName);
 
   // Some crazy special crud for RMIs that may one day screw someone up in
   // a weird way.  No, I did not write this, but I'm sure there is code that
   // relies on it.
-  if ((tag == vtkMultiProcessController::RMI_TAG) && (type == VTK_INT))
+  // (This is setting the process id for the sender in the message).
+  if (ret && (tag == vtkMultiProcessController::RMI_TAG))
     {
     int *idata = reinterpret_cast<int *>(data);
     idata[2] = 1;
+    vtkByteSwap::SwapLE(&idata[2]);
     }
 
   return ret;
+}
+
+//----------------------------------------------------------------------------
+int vtkSocketCommunicator::Handshake()
+{
+  if (!this->Socket)
+    {
+    vtkErrorMacro("No socket set. Cannot perform handshake.");
+    return 0;
+    }
+
+  if (this->Socket->GetConnectingSide())
+    {
+    return this->ClientSideHandshake();
+    }
+  else
+    {
+    return this->ServerSideHandshake();
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -358,6 +411,32 @@ int vtkSocketCommunicator::ServerSideHandshake()
       if (this->ReportErrors)
         {
         vtkErrorMacro("Client/server version mismatch.");
+        }
+      return 0;
+      }
+
+    // Compare hashes of this source file from each side.
+    const char myHash[] = vtkSocketCommunicatorHash;
+    char clientHash[sizeof(myHash)];
+    if (!this->ReceiveTagged(&clientHash,
+                             1, static_cast<int>(sizeof(clientHash)),
+                             vtkSocketController::HASH_TAG, 0) ||
+        !this->SendTagged(&myHash,
+                          1, static_cast<int>(sizeof(myHash)),
+                          vtkSocketController::HASH_TAG, 0))
+      {
+      if (this->ReportErrors)
+        {
+        vtkErrorMacro("Version hash handshake failed.  "
+                      "Perhaps there is a client/server version mismatch.");
+        }
+      return 0;
+      }
+    if (strncmp(myHash, clientHash, sizeof(myHash)-1) != 0)
+      {
+      if (this->ReportErrors)
+        {
+        vtkErrorMacro("Client/server version hash mismatch.");
         }
       return 0;
       }
@@ -468,6 +547,32 @@ int vtkSocketCommunicator::ClientSideHandshake()
     if (this->ReportErrors)
       {
       vtkErrorMacro("Client/server version mismatch.");
+      }
+    return 0;
+    }
+
+  // Compare hashes of this source file from each side.
+  const char myHash[] = vtkSocketCommunicatorHash;
+  char serverHash[sizeof(myHash)];
+  if (!this->SendTagged(&myHash,
+                        1, static_cast<int>(sizeof(myHash)),
+                        vtkSocketController::HASH_TAG, 0) ||
+      !this->ReceiveTagged(&serverHash,
+                           1, static_cast<int>(sizeof(serverHash)),
+                           vtkSocketController::HASH_TAG, 0))
+    {
+    if (this->ReportErrors)
+      {
+      vtkErrorMacro("Version hash handshake failed.  "
+                    "Perhaps there is a client/server version mismatch.");
+      }
+    return 0;
+    }
+  if (strncmp(myHash, serverHash, sizeof(myHash)-1) != 0)
+    {
+    if (this->ReportErrors)
+      {
+      vtkErrorMacro("Client/server version hash mismatch.");
       }
     return 0;
     }
@@ -646,6 +751,7 @@ int vtkSocketCommunicator::ReceiveTagged(void* data, int wordSize,
                                          int numWords, int tag,
                                          const char* logName)
 {
+  this->TagMessageLength = 0;
   int success = 0;
   int length = -1;
   while ( !success )
@@ -678,8 +784,25 @@ int vtkSocketCommunicator::ReceiveTagged(void* data, int wordSize,
       {
       vtkSwap4(reinterpret_cast<char*>(&length));
       }
+    else if (this->SwapBytesInReceivedData == vtkSocketCommunicator::SwapNotSet)
+      {
+      // Clearly, we still haven;t determined our endianness. In  that case, the
+      // only legal communication should be vtkSocketController::ENDIAN_TAG.
+      // However, I am not flagging an error since applications may used socket
+      // communicator without the handshake part (where it's assumed that the
+      // application takes over the handshaking). So if the message is for
+      // endianness check, then we simply adjust the length.
+      if (tag == vtkSocketController::ENDIAN_TAG)
+        {
+        // ignore the length the we received, just set it to what we want.
+        length = numWords* wordSize;
+        }
+      }
     if(recvTag != tag)
       {
+      // There's a tag mismatch, call the error handler. If the error handler
+      // tells us that the mismatch is non-fatal, we keep on receiving,
+      // otherwise we quit with an error.
       char* idata = new char[length + sizeof(recvTag) + sizeof(length)];
       char* ptr = idata;
       memcpy(ptr, (void*)&recvTag, sizeof(recvTag));
@@ -706,21 +829,20 @@ int vtkSocketCommunicator::ReceiveTagged(void* data, int wordSize,
       success = 1;
       }
     }
-  // Length may not be correct for the first message sent as an 
-  // endian handshake because the SwapBytesInReceivedData flag 
-  // is not initialized at this point.  We could just initialize it
-  // here, but what is the point.
-  if ((wordSize * numWords) != length && 
-      this->SwapBytesInReceivedData != vtkSocketCommunicator::SwapNotSet)
+
+  if ((numWords * wordSize) < length)
     {
     if (this->ReportErrors)
       {
-      vtkErrorMacro("Requested size (" << (wordSize * numWords) 
-                    << ") is different than the size that was sent (" << length << ")");
+      vtkErrorMacro("Message truncated."
+        "Receive buffer size (" << (wordSize * numWords) << ") is less than "
+        "message length (" << length << ")");
       }
     return 0;
     }
-  return this->ReceivePartialTagged(data, wordSize, numWords, tag, logName);
+
+  this->TagMessageLength = length/wordSize;
+  return this->ReceivePartialTagged(data, wordSize, length/wordSize, tag, logName);
 }
 
 //----------------------------------------------------------------------------
@@ -935,12 +1057,13 @@ void vtkSocketCommunicator::Barrier()
 }
 
 //-----------------------------------------------------------------------------
-int vtkSocketCommunicator::BroadcastVoidArray(void *, vtkIdType, int,
-                                              int)
+int vtkSocketCommunicator::BroadcastVoidArray(
+  void *data, vtkIdType length, int type, int root)
 {
-  vtkErrorMacro("Collective operations not supported on sockets.");
-  return 0;
+  return this->Superclass::BroadcastVoidArray(data, length, type, root);
 }
+
+//-----------------------------------------------------------------------------
 int vtkSocketCommunicator::GatherVoidArray(const void *, void *,
                                            vtkIdType, int, int)
 {
@@ -1008,8 +1131,5 @@ int vtkSocketCommunicator::AllReduceVoidArray(const void *, void *,
 //-----------------------------------------------------------------------------
 int vtkSocketCommunicator::GetVersion()
 {
-  const char revision[] = "$Revision: 1.70 $";
-  int version;
-  sscanf(revision, "$Revision: 1.%d", &version);
-  return version;
+  return vtkSocketCommunicatorHashId;
 }

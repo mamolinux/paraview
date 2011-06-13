@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSurfaceRepresentationProxy.cxx,v $
+  Module:    vtkSMSurfaceRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,23 +22,25 @@
 #include "vtkObjectFactory.h"
 #include "vtkProcessModule.h"
 #include "vtkProp3D.h"
+#include "vtkTransform.h"
 #include "vtkProperty.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkSelectionSerializer.h"
 #include "vtkSmartPointer.h"
-#include "vtkSMCompoundProxy.h"
-#include "vtkSMDoubleVectorProperty.h"
 #include "vtkSMDoubleVectorProperty.h"
 #include "vtkSMIceTMultiDisplayRenderViewProxy.h"
 #include "vtkSMIntVectorProperty.h"
+#include "vtkSMMaterialLoaderProxy.h"
+#include "vtkSMOutputPort.h"
 #include "vtkSMProxyProperty.h"
 #include "vtkSMRepresentationStrategy.h"
 #include "vtkSMSelectionHelper.h"
 #include "vtkSMSourceProxy.h"
 #include "vtkSMStringVectorProperty.h"
+#include "vtkBoundingBox.h"
 
 vtkStandardNewMacro(vtkSMSurfaceRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMSurfaceRepresentationProxy, "$Revision: 1.21 $");
 //----------------------------------------------------------------------------
 vtkSMSurfaceRepresentationProxy::vtkSMSurfaceRepresentationProxy()
 {
@@ -57,6 +59,8 @@ vtkSMSurfaceRepresentationProxy::vtkSMSurfaceRepresentationProxy()
   command->SetCallback(*this,
     &vtkSMSurfaceRepresentationProxy::ProcessViewInformation);
   this->ViewInformationObserver = command;
+
+  this->SuppressLOD = 0;
 }
 
 //----------------------------------------------------------------------------
@@ -146,28 +150,17 @@ bool vtkSMSurfaceRepresentationProxy::EndCreateVTKObjects()
   this->Connect(this->LODMapper, this->Prop3D, "LODMapper");
   this->Connect(this->Property, this->Prop3D, "Property");
 
+  vtkSMMaterialLoaderProxy* mlp = vtkSMMaterialLoaderProxy::SafeDownCast(
+    this->GetSubProxy("MaterialLoader"));
+  if (mlp)
+    {
+    mlp->SetPropertyProxy(this->Property);
+    }
+
   this->LinkSelectionProp(this->Prop3D);
 
   this->ProcessViewInformation();
   return this->Superclass::EndCreateVTKObjects();
-}
-
-//----------------------------------------------------------------------------
-void vtkSMSurfaceRepresentationProxy::Update(vtkSMViewProxy* view)
-{
-  this->Superclass::Update(view);
-
-  // I don't like calling Modified directly, but I need the scalars to be
-  // remapped through the lookup table, and this causes that to happen.
-  // TODO: Must propertify this.....(or overcome it all together).
-  vtkClientServerStream stream;
-  stream  << vtkClientServerStream::Invoke
-          << this->Mapper->GetID() << "Modified"
-          << vtkClientServerStream::End;
-  vtkProcessModule::GetProcessModule()->SendStream(
-    this->ConnectionID,
-    vtkProcessModule::CLIENT | vtkProcessModule::RENDER_SERVER, stream);
-
 }
 
 //----------------------------------------------------------------------------
@@ -187,6 +180,60 @@ void vtkSMSurfaceRepresentationProxy::SetViewInformation(vtkInformation* info)
     }
 }
 
+//-----------------------------------------------------------------------------
+bool vtkSMSurfaceRepresentationProxy::GetBounds(double bounds[6])
+{
+  if ( this->Superclass::GetBounds(bounds) == false )
+    {
+    return false;
+    }
+
+  // translation / rotation / scaling
+  vtkSMDoubleVectorProperty *posProp = vtkSMDoubleVectorProperty::SafeDownCast(
+    this->Prop3D->GetProperty("Position") );
+  vtkSMDoubleVectorProperty *rotProp = vtkSMDoubleVectorProperty::SafeDownCast(
+    this->Prop3D->GetProperty("Orientation") );
+  vtkSMDoubleVectorProperty *sclProp = vtkSMDoubleVectorProperty::SafeDownCast(
+    this->Prop3D->GetProperty("Scale") );
+
+  double *position = posProp->GetElements();
+  double *rotation = rotProp->GetElements();
+  double *scale = sclProp->GetElements();
+
+  if (scale[0] != 1.0 || scale[1] != 1.0 || scale[2] != 1.0 ||
+    position[0] != 0.0 || position[1] != 0.0 || position[2] != 0.0 ||
+    rotation[0] != 0.0 || rotation[1] != 0.0 || rotation[2] != 0.0)
+    {
+    vtkSmartPointer<vtkTransform> transform = 
+      vtkSmartPointer<vtkTransform>::New();
+    transform->Translate(position);
+    transform->RotateZ(rotation[2]);
+    transform->RotateX(rotation[0]);
+    transform->RotateY(rotation[1]);
+    transform->Scale(scale);
+
+    int i, j, k;
+    double origX[3], x[3];
+    vtkBoundingBox bbox;
+    for (i = 0; i < 2; i++)
+      {
+      origX[0] = bounds[i];
+      for (j = 0; j < 2; j++)
+        {
+        origX[1] = bounds[2 + j];
+        for (k = 0; k < 2; k++)
+          {
+          origX[2] = bounds[4 + k];
+          transform->TransformPoint(origX, x);
+          bbox.AddPoint(x);
+          }
+        }
+      }
+    bbox.GetBounds(bounds);
+    }
+  return true;
+}
+
 //----------------------------------------------------------------------------
 void vtkSMSurfaceRepresentationProxy::ProcessViewInformation()
 {
@@ -197,7 +244,8 @@ void vtkSMSurfaceRepresentationProxy::ProcessViewInformation()
 
   bool use_lod = false;
   if (this->ViewInformation && 
-    this->ViewInformation->Has(vtkSMRenderViewProxy::USE_LOD()))
+      this->ViewInformation->Has(vtkSMRenderViewProxy::USE_LOD()) &&
+      !this->SuppressLOD)
     {
     use_lod = this->ViewInformation->Get(vtkSMRenderViewProxy::USE_LOD()) > 0;
     }
@@ -229,23 +277,21 @@ static void vtkSMSurfaceRepresentationProxyAddSourceIDs(
   vtkSelection* sel, vtkClientServerID propId, vtkClientServerID sourceId,
   vtkClientServerID originalSourceId)
 {
-  unsigned int numChildren = sel->GetNumberOfChildren();
-  for (unsigned int cc=0; cc < numChildren; cc++)
+  unsigned int numNodes = sel->GetNumberOfNodes();
+  for (unsigned int cc=0; cc < numNodes; cc++)
     {
-    vtkSMSurfaceRepresentationProxyAddSourceIDs(sel->GetChild(cc),
-      propId, sourceId, originalSourceId);
+    vtkSelectionNode* node = sel->GetNode(cc);
+    vtkInformation* properties = node->GetProperties();
+    if (!properties->Has(vtkSelectionNode::PROP_ID()) || 
+      propId.ID != static_cast<vtkTypeUInt32>(
+        properties->Get(vtkSelectionNode::PROP_ID())))
+      {
+      return;
+      }
+    properties->Set(vtkSelectionNode::SOURCE_ID(), sourceId.ID);
+    properties->Set(vtkSelectionSerializer::ORIGINAL_SOURCE_ID(), 
+      originalSourceId.ID);
     }
-
-  vtkInformation* properties = sel->GetProperties();
-  if (!properties->Has(vtkSelection::PROP_ID()) || 
-    propId.ID != static_cast<vtkTypeUInt32>(
-      properties->Get(vtkSelection::PROP_ID())))
-    {
-    return;
-    }
-  properties->Set(vtkSelection::SOURCE_ID(), sourceId.ID);
-  properties->Set(vtkSelectionSerializer::ORIGINAL_SOURCE_ID(), 
-    originalSourceId.ID);
 }
 
 //----------------------------------------------------------------------------
@@ -255,18 +301,12 @@ void vtkSMSurfaceRepresentationProxy::ConvertSurfaceSelectionToVolumeSelection(
   // Process selInput to add SOURCE_ID() and ORIGINAL_SOURCE_ID() keys to it to
   // help the converter in converting the selection.
 
+  // Don't directly use the input->GetID() to handle case for
+  // vtkSMCompoundSourceProxy.
   vtkClientServerID sourceId = this->GeometryFilter->GetID();
-  vtkClientServerID originalSourceId;
-  vtkSMProxy* input = this->GetInputProxy();
-  if (vtkSMCompoundProxy* cp = vtkSMCompoundProxy::SafeDownCast(input))
-    {
-    // For compound proxies, the selected proxy is the consumed proxy.
-    originalSourceId = cp->GetConsumableProxy()->GetID();
-    }
-  else
-    {
-    originalSourceId = input->GetID();
-    }
+  vtkSMSourceProxy* input = this->GetInputProxy();
+  vtkSMOutputPort* port = input->GetOutputPort(this->OutputPort);
+  vtkClientServerID originalSourceId = port->GetProducerID();
 
   vtkSMSurfaceRepresentationProxyAddSourceIDs(selInput,
     this->Prop3D->GetID(), sourceId, originalSourceId);
@@ -285,33 +325,31 @@ vtkSMProxy* vtkSMSurfaceRepresentationProxy::ConvertSelection(
 
   vtkSmartPointer<vtkSelection> mySelection = 
     vtkSmartPointer<vtkSelection>::New();
-  mySelection->GetProperties()->Copy(surfaceSel->GetProperties(), 0);
-
-  unsigned int numChildren = surfaceSel->GetNumberOfChildren();
-  for (unsigned int cc=0; cc < numChildren; cc++)
+  unsigned int numNodes = surfaceSel->GetNumberOfNodes();
+  for (unsigned int cc=0; cc < numNodes; cc++)
     {
-    vtkSelection* child = surfaceSel->GetChild(cc);
-    vtkInformation* properties = child->GetProperties();
+    vtkSelectionNode* node = surfaceSel->GetNode(cc);
+    vtkInformation* properties = node->GetProperties();
     // If there is no PROP_ID or PROP key set, we assume the selection
     // is valid on all representations
     bool hasProp = true;
-    if (properties->Has(vtkSelection::PROP_ID()))
+    if (properties->Has(vtkSelectionNode::PROP_ID()))
       {
       hasProp = false;
       vtkClientServerID propId;
 
       propId.ID = static_cast<vtkTypeUInt32>(properties->Get(
-        vtkSelection::PROP_ID()));
+        vtkSelectionNode::PROP_ID()));
       if (propId == this->Prop3D->GetID())
         {
         hasProp = true;
         }
       }
-    else if(properties->Has(vtkSelection::PROP()))
+    else if(properties->Has(vtkSelectionNode::PROP()))
       {
       hasProp = false;
       vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
-      if (properties->Get(vtkSelection::PROP()) == 
+      if (properties->Get(vtkSelectionNode::PROP()) == 
         pm->GetObjectFromID(this->Prop3D->GetID()))
         {
         hasProp = true;
@@ -319,20 +357,20 @@ vtkSMProxy* vtkSMSurfaceRepresentationProxy::ConvertSelection(
       }
     if(hasProp)
       {
-      vtkSelection* myChild = vtkSelection::New();
-      myChild->ShallowCopy(child);
-      mySelection->AddChild(myChild);
-      myChild->Delete();
+      vtkSelectionNode* myNode = vtkSelectionNode::New();
+      myNode->ShallowCopy(node);
+      mySelection->AddNode(myNode);
+      myNode->Delete();
       }
     }
 
-  if (mySelection->GetNumberOfChildren() == 0)
+  if (mySelection->GetNumberOfNodes() == 0)
     {
     return 0;
     }
 
   vtkSMProxy* selectionSource = NULL;
-  if(mySelection->GetChild(0)->GetContentType() == vtkSelection::FRUSTUM)
+  if(mySelection->GetNode(0)->GetContentType() == vtkSelectionNode::FRUSTUM)
     {
     // Create a selection source for the selection.
     selectionSource = 
@@ -496,6 +534,7 @@ void vtkSMSurfaceRepresentationProxy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
   os << indent << "Prop3D: " << this->Prop3D << endl;
+  os << indent << "SuppressLOD: " << this->SuppressLOD << endl;
 }
 
 

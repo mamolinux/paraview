@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkVertexDegree.h,v $
+  Module:    vtkVertexDegree.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,26 +12,29 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkVertexDegree - Adds an attribute array with the degree of each vertex
 //
 // .SECTION Description
-// Adds an attribute array with the degree of each vertex.
+// Adds an attribute array with the degree of each vertex. By default the name
+// of the array will be "VertexDegree", but that can be changed by calling
+// SetOutputArrayName("foo");
 
 #ifndef __vtkVertexDegree_h
 #define __vtkVertexDegree_h
 
-#include "vtkAbstractGraphAlgorithm.h"
+#include "vtkGraphAlgorithm.h"
 
-class VTK_INFOVIS_EXPORT vtkVertexDegree : public vtkAbstractGraphAlgorithm 
+class VTK_INFOVIS_EXPORT vtkVertexDegree : public vtkGraphAlgorithm 
 {
 public:
   static vtkVertexDegree *New();
 
-  vtkTypeRevisionMacro(vtkVertexDegree, vtkAbstractGraphAlgorithm);
+  vtkTypeMacro(vtkVertexDegree, vtkGraphAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

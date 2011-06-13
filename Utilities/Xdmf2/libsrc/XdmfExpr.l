@@ -11,24 +11,18 @@
 #include <math.h>
 #define YY_NEVER_INTERACTIVE 1
 
+#ifndef yylval
+#define yylval dice_yylval
+extern YYSTYPE dice_yylval;
+#endif
+
+
 #if defined( _WIN32 ) && !defined( __CYGWIN__ )
 /* Handle Windows properly */
 #  include <io.h>
 #  define YY_NO_UNISTD_H
 #  define isatty _isatty
 #endif
-
-#ifndef yylval
-#define yylval dice_yylval
-extern YYSTYPE dice_yylval;
-#endif
-#ifndef yywrap
-#define yywrap dice_yywrap
-#endif
-extern "C" int dice_yywrap(void);
-/*
-#define DiceExprDebug 1
-*/
 
 static int
 GetPointerFromString( char *_c, void **_ptr ){
@@ -90,23 +84,14 @@ Index { return INDEX; }
 ">=" { return GE; }
 "!=" { return NE; }
 ([-+]?[0-9]+)	{
-#ifdef DiceExprDebug
-	printf(" Lex got a tokINTEGER\n");
-#endif
 	yylval.IntegerValue = atoi(yytext);
 	return tokINTEGER;
 	}
 ([-+]?[0-9]+|([-+]?[0-9]*\.[0-9]+)([eE][-+]?[0-9]+)?) {
-#ifdef DiceExprDebug
-	printf(" Lex got a FLOAT\n");
-#endif
 	yylval.DoubleValue = atof(yytext);
 	return lFLOAT;
 	}
 _+[0-9a-zA-Z_]*"_"* {
-#ifdef DiceExprDebug
-	printf(" Lex got an tokARRAY pointer\n");
-#endif
 	if( GetPointerFromString( yytext, &yylval.ArrayPointer ) ){
 		printf("Bad Pointer Conversion\n");
 		yylval.ArrayPointer = NULL;

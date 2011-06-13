@@ -43,12 +43,23 @@ swig -v -c++ -make_default -includeall -shadow -java $(ICE_INCLUDES) -o XdmfJava
 #include <XdmfTopology.h>
 #include <XdmfGeometry.h>
 #include <XdmfGrid.h>
+#include <XdmfTime.h>
+#include <XdmfRegion.h>
+#include <XdmfSet.h>
+#include <XdmfMap.h>
     /*
 #include <XdmfParameter.h>
 #include <XdmfTransform.h>
 #include <XdmfXNode.h>
 #include <XdmfNDGM.h>
     */
+#include <XdmfDsm.h>
+#include <XdmfDsmMsg.h>
+#include <XdmfDsmBuffer.h>
+#include <XdmfDsmComm.h>
+#ifndef XDMF_NO_MPI
+#include <XdmfDsmCommMpi.h>
+#endif
 
 #ifndef HAVE_STRTOLL
 # define strtoll XDMF_strtoll
@@ -84,6 +95,7 @@ inline XDMF_LONG64 XDMF_strtoll(char *str, void*, int)
 %}
 
 %include std_string.i
+
 /*
 %include XdmfCharArray.h
 */
@@ -114,12 +126,23 @@ inline XDMF_LONG64 XDMF_strtoll(char *str, void*, int)
 %include XdmfTopology.h
 %include XdmfGeometry.h
 %include XdmfGrid.h
+%include XdmfTime.h
+%include XdmfRegion.h
+%include XdmfSet.h
+%include XdmfMap.h
 /*
 %include XdmfParameter.h
 %include XdmfTransform.h
 %include XdmfXNode.h
 %include XdmfNDGM.h
 */
+%include XdmfDsm.h
+%include XdmfDsmMsg.h
+%include XdmfDsmBuffer.h
+%include XdmfDsmComm.h
+#ifndef XDMF_NO_MPI
+%include XdmfDsmCommMpi.h
+#endif
 
 #ifdef SWIGPYTHON
 %{

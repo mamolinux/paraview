@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqDisplayPolicy.h,v $
+   Module:    pqDisplayPolicy.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -83,7 +83,7 @@ public:
   /// </ul>
   /// or not of the type preferred by the source, it may create a new view and 
   /// add the displayto new view. \c dont_create_view can be used to 
-  /// override this behaviour.
+  /// override this behavior.
   virtual pqDataRepresentation* createPreferredRepresentation(
     pqOutputPort* port, pqView* view, bool dont_create_view) const;
 
@@ -94,20 +94,43 @@ public:
   /// create new views, we provide this as part of display policy which can 
   /// be easily overridden by creating a new subclass.
   virtual pqDataRepresentation* setRepresentationVisibility(
-    pqOutputPort* opPort, pqView* view, bool visible);
+    pqOutputPort* opPort, pqView* view, bool visible) const;
 
   /// Returns the type for the view that is indicated as the preferred view
   /// for the given output port. May return a null string if the no view type
   /// can be determined as the preferred view.
   /// If update_pipeline is set, then the pipeline will be update prior to
   /// fetching the data information from the port.
-  QString getPreferredViewType(pqOutputPort* opPort, bool update_pipeline) const;
+  virtual QString getPreferredViewType(pqOutputPort* opPort, bool update_pipeline) const;
+
+  /// Apps can choose whether new filter outputs are hidden upon creation by
+  /// overriding this method. The default behavior is to create a representation
+  /// such that it obeys to the Visibility from rendering.xml.
+  virtual bool getHideByDefault() const {
+    return false;
+  }
+
+  enum VisibilityState 
+    {
+    Visible,
+    Hidden,
+    NotApplicable
+    };
+
+  /// Returns the visibility state for port in the given view (view may be null
+  /// for an empty view).
+  virtual VisibilityState getVisibility(pqView* view, pqOutputPort* port) const;
 
 protected:
   /// Determines the type of view that's preferred by the \c source. If \c view
   /// is of the preferred type, returns it. Otherwise a new view of the preferred 
-  /// type may be created and returned.
+  /// type may be created and returned. A new 3D view will be created if the
+  /// view has no preferred view type and the active view cannot show the data.
   virtual pqView* getPreferredView(pqOutputPort* opPort, pqView* view) const;
+
+  /// Create a new representation. port and view cannot be null at this point.
+  virtual pqDataRepresentation* newRepresentation(pqOutputPort* port, 
+    pqView* view) const;
 };
 
 #endif

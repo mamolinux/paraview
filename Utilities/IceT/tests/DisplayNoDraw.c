@@ -1,5 +1,5 @@
 /* -*- c -*- *****************************************************************
-** $Id: DisplayNoDraw.c,v 1.7 2005/12/16 19:02:08 kmorel Exp $
+** Id
 **
 ** Copyright (C) 2003 Sandia Corporation
 ** Under the terms of Contract DE-AC04-94AL85000, there is a non-exclusive

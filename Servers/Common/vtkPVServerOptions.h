@@ -1,7 +1,7 @@
 /*=========================================================================
   
   Program:   ParaView
-  Module:    $RCSfile: vtkPVServerOptions.h,v $
+  Module:    vtkPVServerOptions.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,7 @@ class VTK_EXPORT vtkPVServerOptions : public vtkPVOptions
 {
 public:
   static vtkPVServerOptions* New();
-  vtkTypeRevisionMacro(vtkPVServerOptions,vtkPVOptions);
+  vtkTypeMacro(vtkPVServerOptions,vtkPVOptions);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

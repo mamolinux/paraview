@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMCameraLink.h,v $
+  Module:    vtkSMCameraLink.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class VTK_EXPORT vtkSMCameraLink : public vtkSMProxyLink
 {
 public:
   static vtkSMCameraLink* New();
-  vtkTypeRevisionMacro(vtkSMCameraLink, vtkSMProxyLink);
+  vtkTypeMacro(vtkSMCameraLink, vtkSMProxyLink);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -80,10 +80,6 @@ protected:
   // Description:
   // Save the state of the link.
   virtual void SaveState(const char* linkname, vtkPVXMLElement* parent);
-
-  // Description:
-  // Load the link state.
-  virtual int LoadState(vtkPVXMLElement* linkElement, vtkSMStateLoader* loader);
 
   // Description:
   // Internal method to copy vtkSMproperty values from caller to all linked

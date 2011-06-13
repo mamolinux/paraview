@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: TestMemory.cxx,v $
+  Module:    TestMemory.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

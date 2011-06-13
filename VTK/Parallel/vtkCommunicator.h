@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCommunicator.h,v $
+  Module:    vtkCommunicator.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,19 +31,22 @@
 
 #include "vtkObject.h"
 
-class vtkDataSet;
-class vtkImageData;
-class vtkDataObject;
-class vtkDataArray;
 class vtkBoundingBox;
 class vtkCharArray;
+class vtkDataArray;
+class vtkDataObject;
+class vtkDataSet;
+class vtkImageData;
+class vtkMultiBlockDataSet;
+class vtkMultiProcessStream;
+class vtkTemporalDataSet;
 
 class VTK_PARALLEL_EXPORT vtkCommunicator : public vtkObject
 {
 
 public:
 
-  vtkTypeRevisionMacro(vtkCommunicator, vtkObject);
+  vtkTypeMacro(vtkCommunicator, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -113,13 +116,13 @@ public:
 //ETX
 
   // Description:
-  // This method sends a data object to a destination.  
+  // This method sends a data object to a destination.
   // Tag eliminates ambiguity
   // and is used to match sends to receives.
   int Send(vtkDataObject* data, int remoteHandle, int tag);
 
   // Description:
-  // This method sends a data array to a destination.  
+  // This method sends a data array to a destination.
   // Tag eliminates ambiguity
   // and is used to match sends to receives.
   int Send(vtkDataArray* data, int remoteHandle, int tag);
@@ -131,10 +134,13 @@ public:
   // in number of values (as opposed to number of bytes).
   virtual int SendVoidArray(const void *data, vtkIdType length, int type,
                             int remoteHandle, int tag) = 0;
-  
+
   // Description:
   // Convenience methods for sending data arrays.
   int Send(const int* data, vtkIdType length, int remoteHandle, int tag) {
+    return this->SendVoidArray(data, length, VTK_INT, remoteHandle, tag);
+  }
+  int Send(const unsigned int* data, vtkIdType length, int remoteHandle, int tag) {
     return this->SendVoidArray(data, length, VTK_INT, remoteHandle, tag);
   }
   int Send(const unsigned long* data, vtkIdType length,
@@ -159,11 +165,14 @@ public:
     return this->SendVoidArray(data, length, VTK_ID_TYPE, remoteHandle, tag);
   }
 #endif
+//BTX
+  int Send(const vtkMultiProcessStream& stream, int remoteId, int tag);
+//ETX
 
 
   // Description:
   // This method receives a data object from a corresponding send. It blocks
-  // until the receive is finished. 
+  // until the receive is finished.
   int Receive(vtkDataObject* data, int remoteHandle, int tag);
 
   // Description:
@@ -173,44 +182,63 @@ public:
 
   // Description:
   // This method receives a data array from a corresponding send. It blocks
-  // until the receive is finished. 
+  // until the receive is finished.
   int Receive(vtkDataArray* data, int remoteHandle, int tag);
 
   // Description:
   // Subclasses have to supply this method to receive various arrays of data.
   // The \c type arg is one of the VTK type constants recognized by the
-  // vtkTemplateMacro (VTK_FLOAT, VTK_INT, etc.).  \c length is measured
-  // in number of values (as opposed to number of bytes).
-  virtual int ReceiveVoidArray(void *data, vtkIdType length, int type,
+  // vtkTemplateMacro (VTK_FLOAT, VTK_INT, etc.).  \c maxlength is measured
+  // in number of values (as opposed to number of bytes) and is the maxmum
+  // lenght of the data to receive.  If the maxlength is less than the length
+  // of the message sent by the sender, an error will be flagged. Once a
+  // message is received, use the GetCount() method to determine the actual
+  // size of the data received.
+  virtual int ReceiveVoidArray(void *data, vtkIdType maxlength, int type,
                                int remoteHandle, int tag) = 0;
 
   // Description:
   // Convenience methods for receiving data arrays.
-  int Receive(int* data, vtkIdType length, int remoteHandle, int tag) {
-    return this->ReceiveVoidArray(data, length, VTK_INT, remoteHandle, tag);
+  int Receive(int* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_INT, remoteHandle, tag);
   }
-  int Receive(unsigned long* data, vtkIdType length, int remoteHandle, int tag){
-    return this->ReceiveVoidArray(data, length, VTK_UNSIGNED_LONG, remoteHandle,
+  int Receive(unsigned int* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_INT, remoteHandle, tag);
+  }
+  int Receive(unsigned long* data, vtkIdType maxlength, int remoteHandle, int tag){
+    return this->ReceiveVoidArray(data, maxlength, VTK_UNSIGNED_LONG, remoteHandle,
                                   tag);
   }
-  int Receive(unsigned char* data, vtkIdType length, int remoteHandle, int tag){
-    return this->ReceiveVoidArray(data, length, VTK_UNSIGNED_CHAR, remoteHandle,
+  int Receive(unsigned char* data, vtkIdType maxlength, int remoteHandle, int tag){
+    return this->ReceiveVoidArray(data, maxlength, VTK_UNSIGNED_CHAR, remoteHandle,
                                   tag);
   }
-  int Receive(char* data, vtkIdType length, int remoteHandle, int tag) {
-    return this->ReceiveVoidArray(data, length, VTK_CHAR, remoteHandle, tag);
+  int Receive(char* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_CHAR, remoteHandle, tag);
   }
-  int Receive(float* data, vtkIdType length, int remoteHandle, int tag) {
-    return this->ReceiveVoidArray(data, length, VTK_FLOAT, remoteHandle, tag);
+  int Receive(float* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_FLOAT, remoteHandle, tag);
   }
-  int Receive(double* data, vtkIdType length, int remoteHandle, int tag) {
-    return this->ReceiveVoidArray(data, length, VTK_DOUBLE, remoteHandle, tag);
+  int Receive(double* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_DOUBLE, remoteHandle, tag);
   }
 #ifdef VTK_USE_64BIT_IDS
-  int Receive(vtkIdType* data, vtkIdType length, int remoteHandle, int tag) {
-    return this->ReceiveVoidArray(data, length, VTK_ID_TYPE, remoteHandle, tag);
+  int Receive(vtkIdType* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_ID_TYPE, remoteHandle, tag);
   }
 #endif
+//BTX
+  int Receive(vtkMultiProcessStream& stream, int remoteId, int tag);
+//ETX
+
+  // Description:
+  // Returns the number of words received by the most recent Receive().
+  // Note that this is not the number of bytes received, but the number of items
+  // of the data-type received by the most recent Receive() eg. if
+  // Receive(int*,..) was used, then this returns the number of ints received;
+  // if Receive(double*,..) was used, then this returns the number of doubles
+  // received etc. The return value is valid only after a successful Receive().
+  vtkGetMacro(Count, vtkIdType);
 
   //---------------------- Collective Operations ----------------------
 
@@ -248,6 +276,9 @@ public:
 #endif
   int Broadcast(vtkDataObject *data, int srcProcessId);
   int Broadcast(vtkDataArray *data, int srcProcessId);
+//BTX
+  int Broadcast(vtkMultiProcessStream& stream, int srcProcessId);
+//ETX
 
   // Description:
   // Gather collects arrays in the process with id \c destProcessId.  Each
@@ -307,42 +338,42 @@ public:
   // defines how much the local process sends to \c destProcessId and
   // \c recvLengths is an array containing the amount \c destProcessId
   // receives from each process, in rank order.
-  int GatherV(const int* sendBuffer, int* recvBuffer, 
+  int GatherV(const int* sendBuffer, int* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
               int destProcessId) {
     return this->GatherVVoidArray(sendBuffer, recvBuffer,
                                   sendLength, recvLengths,
                                   offsets, VTK_INT, destProcessId);
   }
-  int GatherV(const unsigned long* sendBuffer, unsigned long* recvBuffer, 
+  int GatherV(const unsigned long* sendBuffer, unsigned long* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
               int destProcessId) {
     return this->GatherVVoidArray(sendBuffer, recvBuffer,
                                   sendLength, recvLengths,
                                   offsets, VTK_UNSIGNED_LONG, destProcessId);
   }
-  int GatherV(const unsigned char* sendBuffer, unsigned char* recvBuffer, 
+  int GatherV(const unsigned char* sendBuffer, unsigned char* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
               int destProcessId) {
     return this->GatherVVoidArray(sendBuffer, recvBuffer,
                                   sendLength, recvLengths,
                                   offsets, VTK_UNSIGNED_CHAR, destProcessId);
   }
-  int GatherV(const char* sendBuffer, char* recvBuffer, 
+  int GatherV(const char* sendBuffer, char* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
               int destProcessId) {
     return this->GatherVVoidArray(sendBuffer, recvBuffer,
                                   sendLength, recvLengths,
                                   offsets, VTK_CHAR, destProcessId);
   }
-  int GatherV(const float* sendBuffer, float* recvBuffer, 
+  int GatherV(const float* sendBuffer, float* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
               int destProcessId) {
     return this->GatherVVoidArray(sendBuffer, recvBuffer,
                                   sendLength, recvLengths,
                                   offsets, VTK_FLOAT, destProcessId);
   }
-  int GatherV(const double* sendBuffer, double* recvBuffer, 
+  int GatherV(const double* sendBuffer, double* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
               int destProcessId) {
     return this->GatherVVoidArray(sendBuffer, recvBuffer,
@@ -350,7 +381,7 @@ public:
                                   offsets, VTK_DOUBLE, destProcessId);
   }
 #ifdef VTK_USE_64BIT_IDS
-  int GatherV(const vtkIdType* sendBuffer, vtkIdType* recvBuffer, 
+  int GatherV(const vtkIdType* sendBuffer, vtkIdType* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
               int destProcessId) {
     return this->GatherVVoidArray(sendBuffer, recvBuffer,
@@ -499,42 +530,42 @@ public:
 
   // Description:
   // Same as GatherV except that the result is placed in all processes.
-  int AllGatherV(const int* sendBuffer, int* recvBuffer, 
+  int AllGatherV(const int* sendBuffer, int* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
                  vtkIdType* offsets) {
     return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
                                      sendLength, recvLengths,
                                      offsets, VTK_INT);
   }
-  int AllGatherV(const unsigned long* sendBuffer, unsigned long* recvBuffer, 
+  int AllGatherV(const unsigned long* sendBuffer, unsigned long* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
                  vtkIdType* offsets) {
     return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
                                      sendLength, recvLengths,
                                      offsets, VTK_UNSIGNED_LONG);
   }
-  int AllGatherV(const unsigned char* sendBuffer, unsigned char* recvBuffer, 
+  int AllGatherV(const unsigned char* sendBuffer, unsigned char* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
                  vtkIdType* offsets) {
     return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
                                      sendLength, recvLengths,
                                      offsets, VTK_UNSIGNED_CHAR);
   }
-  int AllGatherV(const char* sendBuffer, char* recvBuffer, 
+  int AllGatherV(const char* sendBuffer, char* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
                  vtkIdType* offsets) {
     return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
                                      sendLength, recvLengths,
                                      offsets, VTK_CHAR);
   }
-  int AllGatherV(const float* sendBuffer, float* recvBuffer, 
+  int AllGatherV(const float* sendBuffer, float* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
                  vtkIdType* offsets) {
     return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
                                      sendLength, recvLengths,
                                      offsets, VTK_FLOAT);
   }
-  int AllGatherV(const double* sendBuffer, double* recvBuffer, 
+  int AllGatherV(const double* sendBuffer, double* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
                  vtkIdType* offsets) {
     return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
@@ -542,7 +573,7 @@ public:
                                      offsets, VTK_DOUBLE);
   }
 #ifdef VTK_USE_64BIT_IDS
-  int AllGatherV(const vtkIdType* sendBuffer, vtkIdType* recvBuffer, 
+  int AllGatherV(const vtkIdType* sendBuffer, vtkIdType* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
                  vtkIdType* offsets) {
     return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
@@ -756,24 +787,26 @@ public:
   static void SetUseCopy(int useCopy);
 
   // Description:
-  // Determine the global bounds for a set of processes.  BBox is 
-  // initially set (outside of the call to the local bounds of the process 
+  // Determine the global bounds for a set of processes.  BBox is
+  // initially set (outside of the call to the local bounds of the process
   // and will be modified to be the global bounds - this default implementation
   // views the processors as a heap tree with the root being processId = 0
-  // If either rightHasBounds or leftHasBounds is not 0 then the 
+  // If either rightHasBounds or leftHasBounds is not 0 then the
   // corresponding int will be set to 1 if the right/left processor has
   // bounds else it will be set to 0
   // The last three arguements are the tags to be used when performing
   // the operation
+//BTX
   virtual int ComputeGlobalBounds(int processorId, int numProcesses,
                                   vtkBoundingBox *bounds,
                                   int *rightHasBounds = 0,
                                   int *leftHasBounds = 0,
-                                  int hasBoundsTag = 288402, 
+                                  int hasBoundsTag = 288402,
                                   int localBoundsTag = 288403,
                                   int globalBoundsTag = 288404);
+//ETX
 
-  // Description: 
+  // Description:
   // Some helper functions when dealing with heap tree - based
   // algorthims - we don't need a function for getting the right
   // processor since it is 1 + theLeftProcessor
@@ -788,7 +821,7 @@ public:
   static int UnMarshalDataObject(vtkCharArray *buffer, vtkDataObject *object);
 
 protected:
-  
+
   int WriteDataArray(vtkDataArray *object);
   int ReadDataArray(vtkDataArray *object);
 
@@ -797,10 +830,16 @@ protected:
 
   // Internal methods called by Send/Receive(vtkDataObject *... ) above.
   int SendElementalDataObject(vtkDataObject* data, int remoteHandle, int tag);
-  int ReceiveDataObject(vtkDataObject* data, 
+  int SendMultiBlockDataSet(vtkMultiBlockDataSet* data, int remoteHandle, int tag);
+  int SendTemporalDataSet(vtkTemporalDataSet* data, int remoteHandle, int tag);
+  int ReceiveDataObject(vtkDataObject* data,
                         int remoteHandle, int tag, int type=-1);
-  int ReceiveElementalDataObject(vtkDataObject* data, 
+  int ReceiveElementalDataObject(vtkDataObject* data,
                                  int remoteHandle, int tag);
+  int ReceiveMultiBlockDataSet(
+    vtkMultiBlockDataSet* data, int remoteHandle, int tag);
+  int ReceiveTemporalDataSet(
+    vtkTemporalDataSet* data, int remoteHandle, int tag);
 
   int MaximumNumberOfProcesses;
   int NumberOfProcesses;
@@ -808,6 +847,8 @@ protected:
   int LocalProcessId;
 
   static int UseCopy;
+
+  vtkIdType Count;
 
 private:
   vtkCommunicator(const vtkCommunicator&);  // Not implemented.

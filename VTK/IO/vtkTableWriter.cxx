@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTableWriter.cxx,v $
+  Module:    vtkTableWriter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 # include <io.h> /* unlink */
 #endif
 
-vtkCxxRevisionMacro(vtkTableWriter, "$Revision: 1.1 $");
 vtkStandardNewMacro(vtkTableWriter);
 
 void vtkTableWriter::WriteData()
@@ -51,6 +50,7 @@ void vtkTableWriter::WriteData()
   *fp << "DATASET TABLE\n"; 
 
   this->WriteFieldData(fp, this->GetInput()->GetFieldData());
+  this->WriteRowData(fp, this->GetInput());
 
   this->CloseVTKFile(fp);  
 }

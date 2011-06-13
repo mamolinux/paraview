@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkAffineRepresentation2D.cxx,v $
+  Module:    vtkAffineRepresentation2D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -36,7 +36,6 @@
 #include "vtkWindow.h"
 
 
-vtkCxxRevisionMacro(vtkAffineRepresentation2D, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkAffineRepresentation2D);
 
 vtkCxxSetObjectMacro(vtkAffineRepresentation2D,Property,vtkProperty2D);
@@ -250,7 +249,7 @@ void vtkAffineRepresentation2D::GetTransform(vtkTransform *t)
     }
 
   this->ApplyShear();
-  this->CurrentTransform->RotateZ(this->CurrentAngle*vtkMath::RadiansToDegrees());
+  this->CurrentTransform->RotateZ( vtkMath::DegreesFromRadians( this->CurrentAngle ) );
   this->CurrentTransform->Scale(this->CurrentScale[0], this->CurrentScale[1], 1.0);
   this->CurrentTransform->Translate(-this->Origin[0],-this->Origin[1],-this->Origin[2]);
 
@@ -491,9 +490,9 @@ void vtkAffineRepresentation2D::WidgetInteraction(double eventPos[2])
 }
 
 //----------------------------------------------------------------------
-void vtkAffineRepresentation2D::EndWidgetInteraction(double*)
+void vtkAffineRepresentation2D::EndWidgetInteraction(double vtkNotUsed(eventPos) [2])
 {
-  // Have to play games here because of the "pipelined" nature of the 
+  // Have to play games here because of the "pipelined" nature of the
   // transformations.
   this->GetTransform(this->TempTransform);
   this->TotalTransform->SetMatrix(this->TempTransform->GetMatrix());
@@ -676,7 +675,7 @@ void vtkAffineRepresentation2D::Rotate(double eventPos[2])
     {
     double delX = this->StartEventPosition[0] - this->DisplayOrigin[0];
     double delY = this->StartEventPosition[1] - this->DisplayOrigin[1];
-    this->StartAngle = atan2(delY,delX);
+    this->StartAngle = atan2( delY, delX );
     deltaAngle = 0.0;
     }
   else
@@ -728,7 +727,7 @@ void vtkAffineRepresentation2D::Rotate(double eventPos[2])
   if ( this->DisplayText )
     {
     char str[256];
-    double angle = deltaAngle * vtkMath::RadiansToDegrees();
+    double angle = vtkMath::DegreesFromRadians( deltaAngle );
     sprintf(str,"(%1.1f)", angle);
     this->UpdateText(str,eventPos);
     }
@@ -800,7 +799,7 @@ void vtkAffineRepresentation2D::Shear(double eventPos[2])
   // Update the current shear
   double sx = (x2[1] - x1[1]) / 2.0;
   double sy = ((p0[0]-x0[0]) + (p0[1]-x0[1]));
-  double angle = atan2(sy,sx) * vtkMath::RadiansToDegrees();
+  double angle = vtkMath::DegreesFromRadians( atan2(sy,sx) );
   if ( this->InteractionState == vtkAffineRepresentation::ShearNEdge ||
        this->InteractionState == vtkAffineRepresentation::ShearSEdge )
     {
@@ -1065,6 +1064,8 @@ void vtkAffineRepresentation2D::PrintSelf(ostream& os, vtkIndent indent)
   
   os << indent << "Display Text: " << (this->DisplayText ? "On\n" : "Off\n");
   
+  os << indent << "Origin: (" << this->Origin[0] << "," 
+     << this->Origin[1] << "," << this->Origin[2] << ")\n";
   os << indent << "Box Width: " << this->BoxWidth << "\n";
   os << indent << "Circle Width: " << this->CircleWidth << "\n";
   os << indent << "Axes Width: " << this->AxesWidth << "\n";

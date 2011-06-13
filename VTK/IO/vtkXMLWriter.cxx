@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLWriter.cxx,v $
+  Module:    vtkXMLWriter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -34,6 +34,9 @@
 #define vtkOffsetsManager_DoNotInclude
 #include "vtkOffsetsManagerArray.h"
 #undef  vtkOffsetsManager_DoNotInclude
+#include "vtkXMLDataElement.h"
+#include "vtkInformationQuadratureSchemeDefinitionVectorKey.h"
+#include "vtkQuadratureSchemeDefinition.h"
 
 #include <vtksys/ios/sstream>
 
@@ -49,6 +52,9 @@
 #if defined(__BORLANDC__)
 #include <ctype.h> // isalnum is defined here for some versions of Borland
 #endif
+
+#include <locale> // C++ locale
+
 
 //*****************************************************************************
 // Friend class to enable access for  template functions to the protected
@@ -208,7 +214,6 @@ int vtkXMLWriterWriteBinaryDataBlocks(vtkXMLWriter* writer,
 }
 //*****************************************************************************
 
-vtkCxxRevisionMacro(vtkXMLWriter, "$Revision: 1.71 $");
 vtkCxxSetObjectMacro(vtkXMLWriter, Compressor, vtkDataCompressor);
 //----------------------------------------------------------------------------
 vtkXMLWriter::vtkXMLWriter()
@@ -272,6 +277,33 @@ vtkXMLWriter::~vtkXMLWriter()
 
   delete this->FieldDataOM;
   delete[] this->NumberOfTimeValues;
+}
+
+//----------------------------------------------------------------------------
+void vtkXMLWriter::SetCompressorType(int compressorType)
+{
+  if (compressorType == NONE)
+    {
+    if (this->Compressor)
+      {
+      this->Compressor->Delete();
+      this->Compressor = 0;
+      this->Modified();
+      }
+    return;
+    }
+
+  if (compressorType == ZLIB)
+    {
+    if (this->Compressor && !this->Compressor->IsTypeOf("vtkZLibDataCompressor"))
+      {
+      this->Compressor->Delete();
+      }
+
+    this->Compressor = vtkZLibDataCompressor::New();
+    this->Modified();
+    return;
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -553,7 +585,7 @@ int vtkXMLWriter::OpenFile()
   else
     {
     // Strip trailing whitespace from the filename.
-    int len = strlen(this->FileName);
+    int len = static_cast<int>(strlen(this->FileName));
     for (int i = len-1; i >= 0; i--)
       {      
       if (isalnum(this->FileName[i])) 
@@ -613,6 +645,8 @@ int vtkXMLWriter::WriteInternal()
     return 0;
     }
 
+  (*this->Stream).imbue(vtkstd::locale::classic());
+  
   // Tell the subclass to write the data.
   int result = this->WriteData();
 
@@ -655,6 +689,8 @@ int vtkXMLWriter::StartFile()
     os << "<?xml version=\"1.0\"?>\n";
     }
 
+  os.imbue(vtkstd::locale::classic());
+  
   // Open the document-level element.  This will contain the rest of
   // the elements.
   os << "<VTKFile";
@@ -1675,14 +1711,19 @@ int vtkXMLWriter::WriteAsciiData(vtkAbstractArray* a, vtkIndent indent)
 }
 
 //----------------------------------------------------------------------------
-void vtkXMLWriter::WriteArrayAppended(vtkAbstractArray* a,
-  vtkIndent indent, OffsetsManager &offs, const char* alternateName,
-  int writeNumTuples, int timestep)
+void vtkXMLWriter::WriteArrayAppended(
+        vtkAbstractArray* a,
+        vtkIndent indent,
+        OffsetsManager &offs,
+        const char* alternateName,
+        int writeNumTuples,
+        int timestep)
 {
   ostream& os = *(this->Stream);
-  // Write the header <DataArray:
+  // Write the header <DataArray or <Array:
   this->WriteArrayHeader(a,indent,alternateName, writeNumTuples, timestep);
-
+  int shortFormatTag=1; // close with: />
+  //
   if (vtkDataArray::SafeDownCast(a))
     {
     // write the scalar range of this data array, we reserver space because we
@@ -1698,11 +1739,23 @@ void vtkXMLWriter::WriteArrayAppended(vtkAbstractArray* a,
     offs.GetRangeMinPosition(timestep) = -1;
     offs.GetRangeMaxPosition(timestep) = -1;
     }
-
+  //
   offs.GetPosition(timestep) = this->ReserveAttributeSpace("offset");
-  // Close the header
-  os << "/>\n";
-  this->WriteArrayFooter(os, indent); 
+  // Write information in the recognized keys associated with this array.
+  vtkInformation *info=a->GetInformation();
+  vtkInformationQuadratureSchemeDefinitionVectorKey *key=vtkQuadratureSchemeDefinition::DICTIONARY();
+  if (info->Has(key))
+    {
+    // Close the header
+    os << ">" << endl;
+    vtkXMLDataElement *eKey=vtkXMLDataElement::New();
+    key->SaveState(info,eKey);
+    eKey->PrintXML(os,indent.GetNextIndent());
+    eKey->Delete();
+    shortFormatTag=0; // close with </DataArray> or </Array> 
+    }
+  // Close tag.
+  this->WriteArrayFooter(os, indent, a, shortFormatTag);
 }
 
 //----------------------------------------------------------------------------
@@ -1768,8 +1821,30 @@ void vtkXMLWriter::WriteArrayHeader(vtkAbstractArray* a,  vtkIndent indent,
 }
 
 //----------------------------------------------------------------------------
-void vtkXMLWriter::WriteArrayFooter(ostream &os, vtkIndent )
+void vtkXMLWriter::WriteArrayFooter(
+        ostream &os,
+        vtkIndent indent,
+        vtkAbstractArray *a,
+        int shortFormat)
 {
+   // Close the tag: </DataArray>, </Array> or />
+  if (shortFormat)
+    {
+    os << "/>" << endl;
+    }
+  else
+    {
+    vtkDataArray* da = vtkDataArray::SafeDownCast(a);
+    if (da)
+      {
+      os << indent << "</DataArray>\n";
+      }
+    else
+      {
+      os << indent << "</Array>\n";
+      }
+    }
+  // Force write and check for errors.
   os.flush();
   if (os.fail())
     {
@@ -1794,13 +1869,16 @@ void vtkXMLWriter::WriteInlineData(vtkAbstractArray* a, vtkIndent indent)
 }
 
 //----------------------------------------------------------------------------
-void vtkXMLWriter::WriteArrayInline(vtkAbstractArray* a, vtkIndent indent,
-  const char* alternateName, int writeNumTuples)
+void vtkXMLWriter::WriteArrayInline(
+        vtkAbstractArray* a,
+        vtkIndent indent,
+        const char* alternateName,
+        int writeNumTuples)
 {
   ostream& os = *(this->Stream);
   // Write the header <DataArray or <Array:
   this->WriteArrayHeader(a, indent, alternateName, writeNumTuples, 0);
-
+  // 
   vtkDataArray* da = vtkDataArray::SafeDownCast(a);
   if (da)
     {
@@ -1808,20 +1886,22 @@ void vtkXMLWriter::WriteArrayInline(vtkAbstractArray* a, vtkIndent indent,
     this->WriteScalarAttribute("RangeMin",da->GetRange(-1)[0]);
     this->WriteScalarAttribute("RangeMax",da->GetRange(-1)[1]);
     }
-
   // Close the header
   os << ">\n";
+  // Write recognized information keys associated with this array.
+  vtkInformation *info=a->GetInformation();
+  vtkInformationQuadratureSchemeDefinitionVectorKey *key=vtkQuadratureSchemeDefinition::DICTIONARY();
+  if (info->Has(key))
+    {
+    vtkXMLDataElement *eKey=vtkXMLDataElement::New();
+    key->SaveState(info,eKey);
+    eKey->PrintXML(os,indent);
+    eKey->Delete();
+    }
+  // Write the inline data.
   this->WriteInlineData(a, indent.GetNextIndent());
-  // Close the </DataArray> or </Array>
-  if (da)
-    {
-    os << indent << "</DataArray>\n";
-    }
-  else
-    {
-    os << indent << "</Array>\n";
-    }
-  this->WriteArrayFooter(os, indent); 
+  // Close tag.
+  this->WriteArrayFooter(os, indent, a, 0); 
 }
 
 //----------------------------------------------------------------------------
@@ -2301,7 +2381,7 @@ void vtkXMLWriter::WritePointsAppendedData(vtkPoints* points, int timestep,
     // since points->Data is a vtkDataArray.
     vtkDataArray* outPoints = vtkDataArray::SafeDownCast(
       this->CreateArrayForPoints(points->GetData()));
-    if( pointsMTime != mtime )
+    if( pointsMTime != mtime || timestep == 0 )
       {
       pointsMTime = mtime;
       this->WriteArrayAppendedData(outPoints, 

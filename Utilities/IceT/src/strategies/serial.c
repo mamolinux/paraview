@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: serial.c,v 1.4 2003/08/22 22:37:03 kmorel Exp $ */
+/* Id */
 
 #include <GL/ice-t.h>
 

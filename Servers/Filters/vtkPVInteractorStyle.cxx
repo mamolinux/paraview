@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVInteractorStyle.cxx,v $
+  Module:    vtkPVInteractorStyle.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,7 +25,6 @@
 #include "vtkRenderWindowInteractor.h"
 #include "vtkRenderer.h"
 
-vtkCxxRevisionMacro(vtkPVInteractorStyle, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkPVInteractorStyle);
 
 //-------------------------------------------------------------------------
@@ -43,6 +42,12 @@ vtkPVInteractorStyle::~vtkPVInteractorStyle()
 {
   this->CameraManipulators->Delete();
   this->CameraManipulators = NULL;
+}
+
+//-------------------------------------------------------------------------
+void vtkPVInteractorStyle::RemoveAllManipulators()
+{
+  this->CameraManipulators->RemoveAllItems();
 }
 
 //-------------------------------------------------------------------------

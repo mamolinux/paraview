@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVJoystickFlyIn.cxx,v $
+  Module:    vtkPVJoystickFlyIn.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
 
-vtkCxxRevisionMacro(vtkPVJoystickFlyIn, "$Revision: 1.1 $");
 vtkStandardNewMacro(vtkPVJoystickFlyIn);
 
 //-------------------------------------------------------------------------

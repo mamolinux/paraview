@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: context.h,v 1.2 2005/02/14 17:49:05 kmorel Exp $ */
+/* Id */
 
 #ifndef _ICET_CONTEXT_H_
 #define _ICET_CONTEXT_H_

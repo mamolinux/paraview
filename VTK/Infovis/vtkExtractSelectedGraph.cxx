@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractSelectedGraph.cxx,v $
+  Module:    vtkExtractSelectedGraph.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,310 +12,466 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkExtractSelectedGraph.h"
 
+#include "vtkAnnotation.h"
+#include "vtkAnnotationLayers.h"
+#include "vtkCellArray.h"
 #include "vtkCellData.h"
 #include "vtkCommand.h"
+#include "vtkConvertSelection.h"
 #include "vtkDataArray.h"
+#include "vtkEdgeListIterator.h"
 #include "vtkEventForwarderCommand.h"
 #include "vtkExtractSelection.h"
 #include "vtkGraph.h"
-#include "vtkGraphIdList.h"
 #include "vtkIdTypeArray.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
+#include "vtkMutableDirectedGraph.h"
+#include "vtkMutableUndirectedGraph.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
+#include "vtkPoints.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkSignedCharArray.h"
 #include "vtkSmartPointer.h"
 #include "vtkStringArray.h"
+#include "vtkTree.h"
+#include "vtkVertexListIterator.h"
 
 #include <vtksys/stl/map>
-using vtksys_stl::map;
+#include <vtkstd/vector>
 
-vtkCxxRevisionMacro(vtkExtractSelectedGraph, "$Revision: 1.10 $");
 vtkStandardNewMacro(vtkExtractSelectedGraph);
-
+//----------------------------------------------------------------------------
 vtkExtractSelectedGraph::vtkExtractSelectedGraph()
 {
-  this->SetNumberOfInputPorts(2);
-  this->RemoveIsolatedVertices = true;
+  this->SetNumberOfInputPorts(3);
+  this->RemoveIsolatedVertices = false;
 }
 
+//----------------------------------------------------------------------------
 vtkExtractSelectedGraph::~vtkExtractSelectedGraph()
 {
 }
 
+//----------------------------------------------------------------------------
 int vtkExtractSelectedGraph::FillInputPortInformation(int port, vtkInformation* info)
 {
   if (port == 0)
     {
-    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkAbstractGraph");
+    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkGraph");
     return 1;
     }
   else if (port == 1)
     {
+    info->Set(vtkAlgorithm::INPUT_IS_OPTIONAL(), 1);
     info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkSelection");
+    return 1;
+    }
+  else if (port == 2)
+    {
+    info->Set(vtkAlgorithm::INPUT_IS_OPTIONAL(), 1);
+    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkAnnotationLayers");
     return 1;
     }
   return 0;
 }
 
+//----------------------------------------------------------------------------
 void vtkExtractSelectedGraph::SetSelectionConnection(vtkAlgorithmOutput* in)
 {
   this->SetInputConnection(1, in);
 }
 
-int vtkExtractSelectedGraph::ConvertToIndexSelection(
-  vtkSelection* selection, 
-  vtkDataSet* input, 
-  vtkSelection* outputSelection)
+//----------------------------------------------------------------------------
+void vtkExtractSelectedGraph::SetAnnotationLayersConnection(vtkAlgorithmOutput* in)
 {
-  // Change the selection to preserve topology
-  vtkSelection* selTemp = vtkSelection::New();
-  selTemp->ShallowCopy(selection);
-  selTemp->GetProperties()->Set(vtkSelection::PRESERVE_TOPOLOGY(), true);
-  
-  // Use the extraction filter to create an insidedness array.
-  vtkExtractSelection* const extract = vtkExtractSelection::New();
-  extract->SetInput(0, input);
-  extract->SetInput(1, selTemp);
-  extract->Update();
-  vtkDataSet* const extracted = extract->GetOutput();
-  selTemp->Delete();
-  
-  outputSelection->GetProperties()->Set(vtkSelection::CONTENT_TYPE(), vtkSelection::INDICES);
-  int type = selection->GetProperties()->Get(vtkSelection::FIELD_TYPE());
-  outputSelection->GetProperties()->Set(vtkSelection::FIELD_TYPE(), type);
-  vtkSignedCharArray* insidedness = 0;
-  if (type == vtkSelection::CELL)
-    {
-    insidedness = vtkSignedCharArray::SafeDownCast(
-      extracted->GetCellData()->GetAbstractArray("vtkInsidedness"));
-    }
-  else if (type == vtkSelection::POINT)
-    {
-    insidedness = vtkSignedCharArray::SafeDownCast(
-      extracted->GetPointData()->GetAbstractArray("vtkInsidedness"));
-    }
-  else
-    {
-    vtkErrorMacro("Unknown field type");
-    extract->Delete();
-    return 0;
-    }
-  
-  if (!insidedness)
-    {
-    vtkErrorMacro("Did not find expected vtkInsidedness array.");
-    extract->Delete();
-    return 0;
-    }
-  
-  // Convert the insidedness array into an index selection.
-  vtkIdTypeArray* indexArray = vtkIdTypeArray::New();
-  for (vtkIdType i = 0; i < insidedness->GetNumberOfTuples(); i++)
-    {
-    if (insidedness->GetValue(i) == 1)
-      {
-      indexArray->InsertNextValue(i);
-      }
-    }
-  outputSelection->SetSelectionList(indexArray);
-  indexArray->Delete();
-  extract->Delete();
-  return 1;
+  this->SetInputConnection(2, in);
 }
 
+//----------------------------------------------------------------------------
+int vtkExtractSelectedGraph::RequestDataObject(
+  vtkInformation*, 
+  vtkInformationVector** inputVector , 
+  vtkInformationVector* outputVector)
+{
+  vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
+  if (!inInfo)
+    {
+    return 0;
+    }
+  vtkGraph *input = vtkGraph::SafeDownCast(
+    inInfo->Get(vtkDataObject::DATA_OBJECT()));
+  
+  if (input)
+    {
+    vtkInformation* info = outputVector->GetInformationObject(0);
+    vtkGraph *output = vtkGraph::SafeDownCast(
+      info->Get(vtkDataObject::DATA_OBJECT()));
+    
+    // Output a vtkDirectedGraph if the input is a tree.
+    if (!output 
+        || (vtkTree::SafeDownCast(input) && !vtkDirectedGraph::SafeDownCast(output)) 
+        || (!vtkTree::SafeDownCast(input) && !output->IsA(input->GetClassName())))
+      {
+      if (vtkTree::SafeDownCast(input))
+        {
+        output = vtkDirectedGraph::New();
+        }
+      else
+        {
+        output = input->NewInstance();
+        }
+      output->SetPipelineInformation(info);
+      output->Delete();
+      }
+    return 1;
+    }
+  return 0;
+}
+
+//----------------------------------------------------------------------------
 int vtkExtractSelectedGraph::RequestData(
   vtkInformation* vtkNotUsed(request), 
   vtkInformationVector** inputVector, 
   vtkInformationVector* outputVector)
 {
-  vtkAbstractGraph* input = vtkAbstractGraph::GetData(inputVector[0]);
-  vtkSelection* selection = vtkSelection::GetData(inputVector[1]);
+  vtkGraph* input = vtkGraph::GetData(inputVector[0]);
+  vtkSelection* inputSelection = vtkSelection::GetData(inputVector[1]);
+  vtkAnnotationLayers* inputAnnotations = vtkAnnotationLayers::GetData(inputVector[2]);
+  vtkGraph* output = vtkGraph::GetData(outputVector);
+
+  if(!inputSelection && !inputAnnotations)
+    {
+    vtkErrorMacro("No vtkSelection or vtkAnnotationLayers provided as input.");
+    return 0;
+    }
+
+  vtkSmartPointer<vtkSelection> selection = vtkSmartPointer<vtkSelection>::New();
+  int numSelections = 0;
+  if(inputSelection)
+    {
+    selection->DeepCopy(inputSelection);
+    numSelections++;
+    }
+
+  // If input annotations are provided, extract their selections only if
+  // they are enabled and not hidden.
+  if(inputAnnotations)
+    {
+    for(unsigned int i=0; i<inputAnnotations->GetNumberOfAnnotations(); ++i)
+      {
+      vtkAnnotation* a = inputAnnotations->GetAnnotation(i);
+      if ((a->GetInformation()->Has(vtkAnnotation::ENABLE()) && 
+          a->GetInformation()->Get(vtkAnnotation::ENABLE())==0) ||
+          (a->GetInformation()->Has(vtkAnnotation::ENABLE()) && 
+          a->GetInformation()->Get(vtkAnnotation::ENABLE())==1 && 
+          a->GetInformation()->Has(vtkAnnotation::HIDE()) && 
+          a->GetInformation()->Get(vtkAnnotation::HIDE())==0))
+        {
+        continue;
+        }
+      selection->Union(a->GetSelection());
+      numSelections++;
+      }
+    }
+
+  // Handle case where there was no input selection and no enabled, non-hidden
+  // annotations
+  if(numSelections == 0)
+    {
+    output->ShallowCopy(input);
+    return 1;
+    }
+
+  // Convert the selection to an INDICES selection
+  vtkSmartPointer<vtkSelection> converted;
+  converted.TakeReference(vtkConvertSelection::ToIndexSelection(selection, input));
+  if (!converted.GetPointer())
+    {
+    vtkErrorMacro("Selection conversion to INDICES failed.");
+    return 0;
+    }
+
+  // Collect vertex and edge selections.
+  vtkSmartPointer<vtkIdTypeArray> edgeList = vtkSmartPointer<vtkIdTypeArray>::New();
+  bool hasEdges = false;
+  vtkSmartPointer<vtkIdTypeArray> vertexList = vtkSmartPointer<vtkIdTypeArray>::New();
+  bool hasVertices = false;
+  for (unsigned int i = 0; i < converted->GetNumberOfNodes(); ++i)
+    {
+    vtkSelectionNode* node = converted->GetNode(i);
+    vtkIdTypeArray* list = 0;
+    if (node->GetFieldType() == vtkSelectionNode::VERTEX)
+      {
+      list = vertexList;
+      hasVertices = true;
+      }
+    else if (node->GetFieldType() == vtkSelectionNode::EDGE)
+      {
+      list = edgeList;
+      hasEdges = true;
+      }
+
+    if (list)
+      {
+      // Append the selection list to the selection
+      vtkIdTypeArray* curList = vtkIdTypeArray::SafeDownCast(node->GetSelectionList());
+      if (curList)
+        {
+        int inverse = node->GetProperties()->Get(vtkSelectionNode::INVERSE());
+        if (inverse)
+          {
+          vtkIdType num =
+            (node->GetFieldType() == vtkSelectionNode::VERTEX) ?
+            input->GetNumberOfVertices() : input->GetNumberOfEdges();
+          for (vtkIdType j = 0; j < num; ++j)
+            {
+            if (curList->LookupValue(j) < 0 && list->LookupValue(j) < 0)
+              {
+              list->InsertNextValue(j);
+              }
+            }
+          }
+        else
+          {
+          vtkIdType numTuples = curList->GetNumberOfTuples();
+          for (vtkIdType j = 0; j < numTuples; ++j)
+            {
+            vtkIdType curValue = curList->GetValue(j);
+            if (list->LookupValue(curValue) < 0)
+              {
+              list->InsertNextValue(curValue);
+              }
+            }
+          }
+        } // end if (curList)
+      } // end if (list)
+    } // end for each child
   
-  // If there is nothing in the list, there is nothing to select.
-  vtkAbstractArray* list = selection->GetSelectionList();
-  if (!list || list->GetNumberOfTuples() == 0)
+  // If there is no selection list, return an empty graph
+  if (vertexList->GetNumberOfTuples() == 0 && edgeList->GetNumberOfTuples() == 0)
     {
     return 1;
     }
-  
-  vtkSelection* indexSelection = vtkSelection::New();
-  indexSelection->ShallowCopy(selection);
-  
-  int content = selection->GetProperties()->Get(selection->CONTENT_TYPE());
-  if (content != vtkSelection::INDICES)
-    {
-    // Convert the selection to an INDICES selection
-    int ret = this->ConvertToIndexSelection(selection, input, indexSelection);
-    if (ret != 1)
-      {
-      vtkErrorMacro("Selection conversion to INDICES failed.");
-      indexSelection->Delete();
-      return 0;
-      }
-    }
-  vtkAbstractArray* arr = indexSelection->GetSelectionList();
-  if (arr == NULL)
-    {
-    vtkErrorMacro("Selection list not found.");
-    return 0;
-    }
-  vtkIdTypeArray* selectArr = vtkIdTypeArray::SafeDownCast(arr);
-  if (selectArr == NULL)
-    {
-    vtkErrorMacro("Selection list must be of type vtkIdTypeArray.");
-    return 0;
-    }
-  vtkIdType selectSize = selectArr->GetNumberOfTuples();
-  
-  vtkGraph* output = vtkGraph::GetData(outputVector);
 
-  output->SetDirected(input->GetDirected());
-  output->GetFieldData()->PassData(input->GetFieldData());
-
-  if (selection->GetProperties()->Has(vtkSelection::FIELD_TYPE()) && 
-      selection->GetProperties()->Get(vtkSelection::FIELD_TYPE()) == vtkSelection::CELL)
+  vtkSmartPointer<vtkMutableDirectedGraph> dirBuilder = 
+    vtkSmartPointer<vtkMutableDirectedGraph>::New();
+  vtkSmartPointer<vtkMutableUndirectedGraph> undirBuilder = 
+    vtkSmartPointer<vtkMutableUndirectedGraph>::New();
+  bool directed;
+  vtkGraph* builder = 0;
+  if (vtkDirectedGraph::SafeDownCast(input))
     {
-    //
-    // Edge selection
-    //
-    
-    // Copy all vertices
-    output->SetNumberOfVertices(input->GetNumberOfVertices());
-        
-    // Copy selected edges
-    vtkCellData* inputEdgeData = input->GetEdgeData();
-    vtkCellData* outputEdgeData = output->GetEdgeData();
-    outputEdgeData->CopyAllocate(inputEdgeData);
-    for (vtkIdType i = 0; i < selectSize; i++)
+    directed = true;
+    builder = dirBuilder;
+    }
+  else
+    {
+    directed = false;
+    builder = undirBuilder;
+    }
+
+  // There are three cases to handle:
+  // 1. Selecting vertices only: Select the vertices along with any edges
+  //    connecting two selected vertices.
+  // 2. Selecting edges only: Select the edges along with all vertices
+  //    adjacent to a selected edge.
+  // 3. Selecting vertices and edges: Select the edges along with all vertices
+  //    adjacent to a selected edge, plus any additional vertex specified
+  //    in the vertex selection.
+
+  vtkDataSetAttributes* vdIn = input->GetVertexData();
+  vtkDataSetAttributes* edIn = input->GetEdgeData();
+  vtkDataSetAttributes* vdOut = builder->GetVertexData();
+  vtkDataSetAttributes* edOut = builder->GetEdgeData();
+  vtkPoints* ptsIn = input->GetPoints();
+  vtkPoints* ptsOut = builder->GetPoints();
+  vdOut->CopyAllocate(vdIn);
+  edOut->CopyAllocate(edIn);
+  vtksys_stl::map<vtkIdType, vtkIdType> vertexMap;
+
+  // Step 1: Add the vertices.
+  // If the user has specified a vertex selection, add them.
+  // Else if only an edge selection and RemoveIsolatedVertices is off,
+  //   add all vertices to the output.
+  // Otherwise, let the edge selection determine the vertices to add.
+  if (hasVertices)
+    {
+    // Add selected vertices
+    vtkIdType numSelectedVerts = vertexList->GetNumberOfTuples();
+    for (vtkIdType i = 0; i < numSelectedVerts; ++i)
       {
-      vtkIdType inputEdge = selectArr->GetValue(i);
-      if (inputEdge < input->GetNumberOfEdges())
+      vtkIdType inVert = vertexList->GetValue(i);
+      vtkIdType outVert = 0;
+      if (directed)
         {
-        vtkIdType source = input->GetSourceVertex(inputEdge);
-        vtkIdType target = input->GetTargetVertex(inputEdge);
-        vtkIdType outputEdge = output->AddEdge(source, target);
-        outputEdgeData->CopyData(inputEdgeData, inputEdge, outputEdge);
+        outVert = dirBuilder->AddVertex();
         }
-      }
-    
-    // Remove isolated vertices
-    if (this->RemoveIsolatedVertices)
-      {
-      output->GetVertexData()->DeepCopy(input->GetVertexData());
-      output->GetPoints()->DeepCopy(input->GetPoints());
-      vtkIdTypeArray* isolated = vtkIdTypeArray::New();
-      for (vtkIdType i = 0; i < output->GetNumberOfVertices(); i++)
+      else
         {
-        if (output->GetDegree(i) == 0)
+        outVert = undirBuilder->AddVertex();
+        }
+      vdOut->CopyData(vdIn, inVert, outVert);
+      ptsOut->InsertNextPoint(ptsIn->GetPoint(inVert));
+      vertexMap[inVert] = outVert;
+      }
+    }
+  else if (!this->RemoveIsolatedVertices)
+    {
+    // In the special case where there is only an edge selection, the user may
+    // specify that they want all vertices in the output.
+    vtkIdType numVert = input->GetNumberOfVertices();
+    for (vtkIdType inVert = 0; inVert < numVert; ++inVert)
+      {
+      vtkIdType outVert = 0;
+      if (directed)
+        {
+        outVert = dirBuilder->AddVertex();
+        }
+      else
+        {
+        outVert = undirBuilder->AddVertex();
+        }
+      vdOut->CopyData(vdIn, inVert, outVert);
+      ptsOut->InsertNextPoint(ptsIn->GetPoint(inVert));
+      vertexMap[inVert] = outVert;
+      }
+    }
+
+  // Step 2: Add the edges
+  // If there is an edge selection, add those edges.
+  // Otherwise, add all edges connecting selected vertices.
+  if (hasEdges)
+    {
+    // Add selected edges
+    vtkIdType numSelectedEdges = edgeList->GetNumberOfTuples();
+    for (vtkIdType i = 0; i < numSelectedEdges; ++i)
+      {
+      vtkEdgeType e;
+      e.Id = edgeList->GetValue(i);
+      e.Source = input->GetSourceVertex(e.Id);
+      e.Target = input->GetTargetVertex(e.Id);
+
+      // Add source and target vertices if they are not yet in output
+      vtkIdType addVert[2];
+      int numAddVert = 0;
+      if (vertexMap.find(e.Source) == vertexMap.end())
+        {
+        addVert[numAddVert] = e.Source;
+        ++numAddVert;
+        }
+      if (vertexMap.find(e.Target) == vertexMap.end())
+        {
+        addVert[numAddVert] = e.Target;
+        ++numAddVert;
+        }
+      for (int j = 0; j < numAddVert; ++j)
+        {
+        vtkIdType outVert = 0;
+        if (directed)
           {
-          isolated->InsertNextValue(i);
+          outVert = dirBuilder->AddVertex();
           }
+        else
+          {
+          outVert = undirBuilder->AddVertex();
+          }
+        vdOut->CopyData(vdIn, addVert[j], outVert);
+        ptsOut->InsertNextPoint(ptsIn->GetPoint(addVert[j]));
+        vertexMap[addVert[j]] = outVert;
         }
-      output->RemoveVertices(isolated->GetPointer(0), isolated->GetNumberOfTuples());
-      isolated->Delete();
-      }
-    else
-      {
-      output->GetVertexData()->PassData(input->GetVertexData());
-      output->GetPoints()->ShallowCopy(input->GetPoints());
+
+      // Add the selected edge
+      vtkIdType source = vertexMap[e.Source];
+      vtkIdType target = vertexMap[e.Target];
+      vtkEdgeType f;
+      if (directed)
+        {
+        f = dirBuilder->AddEdge(source, target);
+        }
+      else
+        {
+        f = undirBuilder->AddEdge(source, target);
+        }
+      edOut->CopyData(edIn, e.Id, f.Id);
+      // Copy edge layout to the output.
+      vtkIdType npts;
+      double* pts;
+      input->GetEdgePoints(e.Id, npts, pts);
+      builder->SetEdgePoints(f.Id, npts, pts);
       }
     }
   else
     {
-    //
-    // Vertex selection
-    //
-    
-    // Copy selected vertices
-    double pt[3];
-    vtkPoints* inputPoints = input->GetPoints();
-    vtkPoints* outputPoints = vtkPoints::New();
-    vtkPointData* inputVertexData = input->GetVertexData();
-    vtkPointData* outputVertexData = output->GetVertexData();
-    outputVertexData->CopyAllocate(inputVertexData);
-    map<vtkIdType, vtkIdType> idMap;
-    for (vtkIdType i = 0; i < selectSize; i++)
+    // Add edges between selected vertices
+    vtkSmartPointer<vtkEdgeListIterator> edges = vtkSmartPointer<vtkEdgeListIterator>::New();
+    input->GetEdges(edges);
+    while (edges->HasNext())
       {
-      vtkIdType inputVertex = selectArr->GetValue(i);
-      if (inputVertex < input->GetNumberOfVertices())
+      vtkEdgeType e = edges->Next();
+      if (vertexMap.find(e.Source) != vertexMap.end() &&
+          vertexMap.find(e.Target) != vertexMap.end())
         {
-        vtkIdType outputVertex = output->AddVertex();
-        outputVertexData->CopyData(inputVertexData, inputVertex, outputVertex);
-        idMap[inputVertex] = outputVertex;
-        inputPoints->GetPoint(inputVertex, pt);
-        outputPoints->InsertNextPoint(pt);
-        }
-      }
-    output->SetPoints(outputPoints);
-    outputPoints->Delete();
-    
-    // Make a directed shallow copy of the graph so GetOutEdges()
-    // returns every edge no more than once.
-    vtkAbstractGraph* copy = input;
-    bool madeCopy = false;
-    if (vtkGraph::SafeDownCast(input) && !input->GetDirected())
-      {
-      copy = vtkGraph::New();
-      copy->ShallowCopy(input);
-      vtkGraph::SafeDownCast(copy)->SetDirected(true);
-      madeCopy = true;
-      }
-  
-    // Copy any edges that connect selected vertices
-    vtkCellData* inputEdgeData = input->GetEdgeData();
-    vtkCellData* outputEdgeData = output->GetEdgeData();
-    outputEdgeData->CopyAllocate(inputEdgeData);
-    vtkGraphIdList* edgeList = vtkGraphIdList::New();
-    for (vtkIdType i = 0; i < selectSize; i++)
-      {
-      vtkIdType inputVertex = selectArr->GetValue(i);
-      if (idMap.count(inputVertex) > 0)
-        {
-        vtkIdType outputVertex = idMap[inputVertex];
-        copy->GetOutEdges(inputVertex, edgeList);
-        for (vtkIdType j = 0; j < edgeList->GetNumberOfIds(); j++)
+        vtkIdType source = vertexMap[e.Source];
+        vtkIdType target = vertexMap[e.Target];
+        vtkEdgeType f;
+        if (directed)
           {
-          vtkIdType inputEdge = edgeList->GetId(j);
-          vtkIdType oppInputVertex = input->GetOppositeVertex(inputEdge, inputVertex);
-          if (idMap.count(oppInputVertex) > 0)
-            {
-            vtkIdType oppOutputVertex = idMap[oppInputVertex];
-            vtkIdType outputEdge = output->AddEdge(outputVertex, oppOutputVertex);
-            outputEdgeData->CopyData(inputEdgeData, inputEdge, outputEdge);
-            }
+          f = dirBuilder->AddEdge(source, target);
           }
+        else
+          {
+          f = undirBuilder->AddEdge(source, target);
+          }
+        edOut->CopyData(edIn, e.Id, f.Id);
+        // Copy edge layout to the output.
+        vtkIdType npts;
+        double* pts;
+        input->GetEdgePoints(e.Id, npts, pts);
+        builder->SetEdgePoints(f.Id, npts, pts);
         }
-      }
-    edgeList->Delete();
-    
-    // Clean up
-    if (madeCopy)
-      {
-      copy->Delete();
       }
     }
 
+  // Pass constructed graph to output.
+  if (directed)
+    {
+    if (!output->CheckedShallowCopy(dirBuilder))
+      {
+      vtkErrorMacro(<<"Invalid graph structure.");
+      return 0;
+      }
+    }
+  else
+    {
+    if (!output->CheckedShallowCopy(undirBuilder))
+      {
+      vtkErrorMacro(<<"Invalid graph structure.");
+      return 0;
+      }
+    }
+  output->GetFieldData()->PassData(input->GetFieldData());
+
   // Clean up
   output->Squeeze();
-  indexSelection->Delete();
 
   return 1;
 }
 
+//----------------------------------------------------------------------------
 void vtkExtractSelectedGraph::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
   os << indent << "RemoveIsolatedVertices: " 
      << (this->RemoveIsolatedVertices ? "on" : "off") << endl;
 }
-

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAnimationSceneGeometryWriter.cxx,v $
+  Module:    vtkSMAnimationSceneGeometryWriter.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -24,7 +24,6 @@
 #include "vtkSMXMLPVAnimationWriterProxy.h"
 
 vtkStandardNewMacro(vtkSMAnimationSceneGeometryWriter);
-vtkCxxRevisionMacro(vtkSMAnimationSceneGeometryWriter, "$Revision: 1.3 $");
 vtkCxxSetObjectMacro(vtkSMAnimationSceneGeometryWriter, ViewModule, vtkSMProxy);
 
 //-----------------------------------------------------------------------------

@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfElement.h,v 1.17 2007/07/12 16:51:10 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/12 16:51:10 $ */
-/*  Version : $Revision: 1.17 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -32,6 +32,7 @@
 #define XDMF_ELEMENT_STATE_HEAVY_READ    2
 
 class XdmfDOM;
+class XdmfDsmBuffer;
 
 //! Basic XML Based Element
 /*!
@@ -112,8 +113,9 @@ public:
 //! Set the XML Node from which to parse
 /*! 
         \param Element is the low level node returned from XdmfDOM->FindElement() etc.
+        \param AssociateElement Should the node in the DOM be associated with the XdmfElement (1)
 */
-    XdmfInt32   SetElement(XdmfXmlNode Element);
+    XdmfInt32   SetElement(XdmfXmlNode Element, XdmfInt32 AssociateElement=1);
 //! Get the XML Node
     XdmfGetValueMacro(Element, XdmfXmlNode);
 
@@ -135,6 +137,19 @@ public:
     XdmfGetStringMacro(ElementName);
     //! Set the ElementName. i.e. ElementName for <Information ... = "Information"
     XdmfSetStringMacro(ElementName);
+
+    //! Get the DataXml. This is used by Build() when HeavyData has already been written
+    XdmfGetStringMacro(DataXml);
+    //! Set the DataXml. This will override the Build() method and inject the raw XML
+    XdmfSetStringMacro(DataXml);
+
+    //! Get the DataXml. This is used by Build() when HeavyData has already been written
+    XdmfGetStringMacro(InsertedDataXml);
+    //! Set the DataXml. This will override the Build() method and inject the raw XML
+    XdmfInt32 SetInsertedDataXml(XdmfString Inserted){this->InsertedDataXml = Inserted; return(XDMF_SUCCESS);};
+
+    //! Build XML from user supplied DataXml
+    XdmfInt32 BuildFromDataXml(XdmfInt32 AllowCData = 0);
 
     //! Get the Element type : Grid, Topology, etc.
     XdmfConstString GetElementType();
@@ -162,7 +177,14 @@ public:
 
     //! Follow a Refernce Chain one step, if it exists
     XdmfXmlNode FollowReference(XdmfXmlNode Element);
-
+    //! Get DSM Buffer
+    XdmfGetValueMacro(DsmBuffer, XdmfDsmBuffer *);
+    //! Set DSM Buffer
+    XdmfSetValueMacro(DsmBuffer, XdmfDsmBuffer *);
+    //! Delete the Element when the XdmfGrid container is deleted. Default = 0
+    XdmfSetValueMacro(DeleteOnGridDelete, XdmfInt32);
+    //! Delete the Element when the XdmfGrid container is deleted. Default = 0
+    XdmfGetValueMacro(DeleteOnGridDelete, XdmfInt32);
 
 protected:
     void        SetReferenceObject(XdmfXmlNode Element, void *p);
@@ -174,6 +196,8 @@ protected:
     XdmfDOM     *DOM;
     XdmfInt32   State;
     XdmfString  ElementName;
+    XdmfString  DataXml;
+    XdmfString  InsertedDataXml;
     //! Target XML That Represents this. In the case of a reference, this is the target XML not the Reference="XX" node.
     XdmfXmlNode Element;
     //! If this is a Reference XML, this is the head of the Reference chain (the Original XML node).
@@ -181,5 +205,23 @@ protected:
     XdmfInt32   IsReference;
     // Copy, don't copy data out of reference element. Default is to copy.
     XdmfInt32   CopyReferenceData;
+    XdmfDsmBuffer *DsmBuffer;
+    XdmfXmlNode RootWhenParsed;
+    XdmfInt32   DeleteOnGridDelete;
 };
+
+class XDMF_EXPORT XdmfElementData : public XdmfObject {
+    public :
+        XdmfElementData();
+        ~XdmfElementData();
+
+        XdmfSetValueMacro(ReferenceElement, XdmfElement *);
+        XdmfGetValueMacro(ReferenceElement, XdmfElement *);
+        XdmfSetValueMacro(CurrentXdmfElement, XdmfElement *);
+        XdmfGetValueMacro(CurrentXdmfElement, XdmfElement *);
+    protected :
+        XdmfElement     *ReferenceElement;
+        XdmfElement     *CurrentXdmfElement;
+};
+
 #endif // __XdmfElement_h

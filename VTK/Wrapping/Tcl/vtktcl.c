@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtktcl.c,v $
+  Module:    vtktcl.c
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -40,6 +40,10 @@ extern int Vtktkimageviewerwidget_Init(Tcl_Interp *interp);
 
 #ifdef VTK_USE_PARALLEL
 extern int Vtkparalleltcl_Init(Tcl_Interp *interp);
+#endif
+
+#ifdef VTK_USE_GEOVIS
+extern int Vtkgeovistcl_Init(Tcl_Interp *interp);
 #endif
 
 #ifdef VTK_USE_INFOVIS
@@ -98,6 +102,13 @@ int Vtktcl_Init(Tcl_Interp *interp)
 
 #ifdef VTK_USE_PARALLEL
   if (Vtkparalleltcl_Init(interp) == TCL_ERROR) 
+    {
+    return TCL_ERROR;
+    }
+#endif
+
+#ifdef VTK_USE_GEOVIS
+  if (Vtkgeovistcl_Init(interp) == TCL_ERROR) 
     {
     return TCL_ERROR;
     }

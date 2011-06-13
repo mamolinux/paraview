@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolyDataToPolyDataFilter.cxx,v $
+  Module:    vtkPolyDataToPolyDataFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkInformation.h"
 #include "vtkPolyData.h"
 
-vtkCxxRevisionMacro(vtkPolyDataToPolyDataFilter, "$Revision: 1.19 $");
 
 //----------------------------------------------------------------------------
 vtkPolyDataToPolyDataFilter::vtkPolyDataToPolyDataFilter() 
@@ -42,7 +41,7 @@ vtkPolyData *vtkPolyDataToPolyDataFilter::GetInput()
     return NULL;
     }
   
-  return (vtkPolyData *)(this->Inputs[0]);
+  return static_cast<vtkPolyData *>(this->Inputs[0]);
 }
 
 //----------------------------------------------------------------------------

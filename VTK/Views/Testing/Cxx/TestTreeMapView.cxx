@@ -1,7 +1,13 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestTreeMapView.cxx,v $
+  Module:    TestTreeMapView.cxx
+
+-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,62 +18,79 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
 
-#include "vtkCollection.h"
-#include "vtkCommand.h"
 #include "vtkDataRepresentation.h"
-#include "vtkRegressionTestImage.h"
 #include "vtkRenderWindow.h"
+#include "vtkRegressionTestImage.h"
+#include "vtkRenderer.h"
 #include "vtkRenderWindowInteractor.h"
-#include "vtkSelectionLink.h"
-#include "vtkStringToNumeric.h"
 #include "vtkTestUtilities.h"
 #include "vtkTreeMapView.h"
+#include "vtkViewTheme.h"
 #include "vtkXMLTreeReader.h"
 
 #include "vtkSmartPointer.h"
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
+using vtkstd::string;
 
 int TestTreeMapView(int argc, char* argv[])
 {
-  char* file = vtkTestUtilities::ExpandDataFileName(argc, argv,
-                                                    "Data/treetest.xml");
+  VTK_CREATE(vtkTesting, testHelper);
+  testHelper->AddArguments(argc,const_cast<const char **>(argv));
+  string dataRoot = testHelper->GetDataRoot();
+  string treeFileName = dataRoot + "/Data/Infovis/XML/vtkclasses.xml";
+  string graphFileName = dataRoot + "/Data/Infovis/XML/vtklibrary.xml";
 
-  VTK_CREATE(vtkXMLTreeReader, reader);
-  reader->SetFileName(file);
-  reader->SetMaskArrays(true);
+  // We need to put the graph and tree edges in different domains.
+  VTK_CREATE(vtkXMLTreeReader, reader1);
+  reader1->SetFileName(treeFileName.c_str());
+  reader1->SetEdgePedigreeIdArrayName("tree edge");
+  reader1->GenerateVertexPedigreeIdsOff();
+  reader1->SetVertexPedigreeIdArrayName("id");
 
-  delete [] file;
+  VTK_CREATE(vtkXMLTreeReader, reader2);
+  reader2->SetFileName(graphFileName.c_str());
+  reader2->SetEdgePedigreeIdArrayName("graph edge");
+  reader2->GenerateVertexPedigreeIdsOff();
+  reader2->SetVertexPedigreeIdArrayName("id");
 
-  VTK_CREATE(vtkStringToNumeric, numeric);
-  numeric->SetInputConnection(reader->GetOutputPort());
-    
-  // Tree map view
-  VTK_CREATE(vtkRenderWindow, win);
-  VTK_CREATE(vtkRenderWindowInteractor, iren);
-  iren->SetRenderWindow(win);
+  reader1->Update();
+  reader2->Update();
+
   VTK_CREATE(vtkTreeMapView, view);
-  view->SetSizeArrayName("size");
-  view->SetColorArrayName("level");
-  view->SetLabelArrayName("name");
-  view->SetHoverArrayName("name");
-  view->SetLayoutStrategyToSquarify();
-  view->SetupRenderWindow(win);
-  view->AddRepresentationFromInputConnection(numeric->GetOutputPort());
-  
-  int retVal = vtkRegressionTestImage(win);
-  if (retVal == vtkRegressionTester::DO_INTERACTOR)
+  view->DisplayHoverTextOff();
+  view->SetTreeFromInputConnection(reader2->GetOutputPort());
+  view->SetGraphFromInputConnection(reader1->GetOutputPort());
+
+  view->SetAreaColorArrayName("level");
+  view->SetEdgeColorToSplineFraction();
+  view->SetColorEdges(true);
+  view->SetAreaLabelArrayName("id");
+  view->SetAreaHoverArrayName("id");
+  view->SetAreaLabelVisibility(true);
+  view->SetAreaSizeArrayName("VertexDegree");
+
+  // Apply a theme to the views
+  vtkViewTheme* const theme = vtkViewTheme::CreateMellowTheme();
+  view->ApplyViewTheme(theme);
+  theme->Delete();
+
+  view->GetRenderWindow()->SetMultiSamples(0);
+  view->GetRenderWindow()->SetAlphaBitPlanes(1);
+  view->Update();
+  view->ResetCamera();
+
+  int retVal = vtkRegressionTestImage(view->GetRenderWindow());
+  if( retVal == vtkRegressionTester::DO_INTERACTOR )
     {
-    iren->Initialize();
-    iren->Start();
-    
+    view->GetInteractor()->Initialize();
+    view->GetInteractor()->Start();
+
     retVal = vtkRegressionTester::PASSED;
     }
-  
-  return !retVal;
+
+ return !retVal;
 }
+
+

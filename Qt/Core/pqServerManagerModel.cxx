@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqServerManagerModel.cxx,v $
+   Module:    pqServerManagerModel.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -32,10 +32,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqServerManagerModel.h"
 
 // Server Manager Includes.
+#include "vtkProcessModuleConnectionManager.h"
 #include "vtkProcessModule.h"
 #include "vtkSmartPointer.h"
-#include "vtkSMProxy.h"
+#include "vtkSMOutputPort.h"
 #include "vtkSMProxyManager.h"
+#include "vtkSMSourceProxy.h"
 #include "vtkStringList.h"
 
 // Qt Includes.
@@ -46,14 +48,16 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // ParaView Includes.
 #include "pqApplicationCore.h"
+#include "pqHelperProxyStateLoader.h"
+#include "pqOutputPort.h"
+#include "pqPipelineSource.h"
 #include "pqPluginManager.h"
 #include "pqProxy.h"
+#include "pqRepresentation.h"
 #include "pqServer.h"
 #include "pqServerManagerModelInterface.h"
 #include "pqServerManagerObserver.h"
-#include "pqPipelineSource.h"
 #include "pqView.h"
-#include "pqRepresentation.h"
 
 //-----------------------------------------------------------------------------
 class pqServerManagerModel::pqInternal
@@ -64,6 +68,9 @@ public:
 
   typedef QMap<vtkSMProxy*, QPointer<pqProxy> > ProxyMap;
   ProxyMap Proxies;
+
+  typedef QMap<vtkSMOutputPort*, QPointer<pqOutputPort> > OutputPortMap;
+  OutputPortMap OutputPorts;
 
   QList<QPointer<pqServerManagerModelItem> > ItemList;
 };
@@ -86,6 +93,9 @@ pqServerManagerModel::pqServerManagerModel(
     this, SLOT(onConnectionCreated(vtkIdType)));
   QObject::connect(observer, SIGNAL(connectionClosed(vtkIdType)),
     this, SLOT(onConnectionClosed(vtkIdType)));
+  QObject::connect(observer,
+    SIGNAL(stateLoaded(vtkPVXMLElement*, vtkSMProxyLocator*)),
+    this, SLOT(onStateLoaded(vtkPVXMLElement*, vtkSMProxyLocator*)));
 }
 
 //-----------------------------------------------------------------------------
@@ -120,7 +130,7 @@ pqServer* pqServerManagerModel::findServer(const pqServerResource& resource) con
 }
 
 //-----------------------------------------------------------------------------
-pqProxy* pqServerManagerModel::findItemHelper(
+pqServerManagerModelItem* pqServerManagerModel::findItemHelper(
   const pqServerManagerModel* const model, const QMetaObject& vtkNotUsed(mo), 
   vtkSMProxy* proxy)
 {
@@ -130,11 +140,29 @@ pqProxy* pqServerManagerModel::findItemHelper(
     return iter.value();
     }
 
+  vtkSMOutputPort* port = vtkSMOutputPort::SafeDownCast(proxy);
+  if (port)
+    {
+    pqPipelineSource* src =
+      model->findItem<pqPipelineSource*>(port->GetSourceProxy());
+    if (src)
+      {
+      for (int cc=0; cc < src->getNumberOfOutputPorts(); cc++)
+        {
+        pqOutputPort* pqport = src->getOutputPort(cc);
+        if (pqport && pqport->getOutputPortProxy() == port)
+          {
+          return pqport;
+          }
+        }
+      }
+    }
+
   return 0;
 }
 
 //-----------------------------------------------------------------------------
-pqProxy* pqServerManagerModel::findItemHelper(
+pqServerManagerModelItem* pqServerManagerModel::findItemHelper(
   const pqServerManagerModel* const model, const QMetaObject& mo, 
   vtkClientServerID id)
 {
@@ -151,7 +179,7 @@ pqProxy* pqServerManagerModel::findItemHelper(
 }
 
 //-----------------------------------------------------------------------------
-pqProxy* pqServerManagerModel::findItemHelper(
+pqServerManagerModelItem* pqServerManagerModel::findItemHelper(
   const pqServerManagerModel* const model, const QMetaObject& mo, 
   const QString& name)
 {
@@ -205,7 +233,11 @@ void pqServerManagerModel::onProxyRegistered(const QString& group,
     // Ignore prototype proxies.
     return;
     }
-
+  if (name=="StreamingOptionsInstance" || name=="AdaptiveOptionsInstance")
+    {
+    // Ignore this particular proxy
+    return;
+    }
   if (!proxy)
     {
     qCritical() << "Null proxy cannot be registered.";
@@ -213,7 +245,11 @@ void pqServerManagerModel::onProxyRegistered(const QString& group,
     }
 
   pqServer* server = this->findServer(proxy->GetConnectionID());
-  if (!server)
+
+  // Warn and return if the server can't be found and connection ID is not null.
+  // If connection ID is null, then it must have been set explicitly by the user.
+  if (!server && 
+    proxy->GetConnectionID() != vtkProcessModuleConnectionManager::GetNullConnectionID())
     {
     qDebug() << "Failed to locate server for newly registered proxy ("
       << group << ", " << name << ")";
@@ -282,6 +318,9 @@ void pqServerManagerModel::onProxyRegistered(const QString& group,
     QObject::connect(
       source, SIGNAL(modifiedStateChanged(pqServerManagerModelItem*)),
       this, SIGNAL(nameChanged(pqServerManagerModelItem*)));
+    QObject::connect(
+      source, SIGNAL(dataUpdated(pqPipelineSource*)),
+      this, SIGNAL(dataUpdated(pqPipelineSource*)));
 
     emit this->preSourceAdded(source);
     }
@@ -438,6 +477,14 @@ void pqServerManagerModel::onConnectionClosed(vtkIdType id)
 }
 
 //-----------------------------------------------------------------------------
+void pqServerManagerModel::onStateLoaded(vtkPVXMLElement* root,
+  vtkSMProxyLocator* locator)
+{
+  pqHelperProxyStateLoader loader;
+  loader.loadState(root, locator);
+}
+
+//-----------------------------------------------------------------------------
 void pqServerManagerModel::beginRemoveServer(pqServer *server)
 {
   emit this->aboutToRemoveServer(server);
@@ -448,4 +495,5 @@ void pqServerManagerModel::endRemoveServer()
 {
   emit this->finishedRemovingServer();
 }
+
 

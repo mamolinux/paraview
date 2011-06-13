@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataSetSurfaceFilter.cxx,v $
+  Module:    vtkDataSetSurfaceFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -38,20 +38,13 @@
 #include "vtkWedge.h"
 #include "vtkIdTypeArray.h"
 
-// Helper structure for hashing faces.
-struct vtkFastGeomQuadStruct
-{
-  vtkIdType p0;
-  vtkIdType p1;
-  vtkIdType p2;
-  vtkIdType p3;
-  vtkIdType p4;
-  vtkIdType p5;
-  vtkIdType SourceId;
-  struct vtkFastGeomQuadStruct *Next;
-};
 
-vtkCxxRevisionMacro(vtkDataSetSurfaceFilter, "$Revision: 1.58 $");
+static int sizeofFastQuad(int numPts)
+{
+  // account for size of ptArray
+  return static_cast<int>(sizeof(vtkFastGeomQuad)+(numPts-4)*sizeof(vtkIdType));
+}
+
 vtkStandardNewMacro(vtkDataSetSurfaceFilter);
 
 //----------------------------------------------------------------------------
@@ -102,14 +95,14 @@ int vtkDataSetSurfaceFilter::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkDataSet *input = vtkDataSet::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *output = vtkPolyData::SafeDownCast(
     outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
   vtkIdType numCells = input->GetNumberOfCells();
-  int *ext;
+  vtkIdType ext[6], wholeExt[6];
 
   if (input->CheckAttributes())
     {
@@ -119,6 +112,18 @@ int vtkDataSetSurfaceFilter::RequestData(
   if (numCells == 0)
     {
     return 1;
+    }
+
+  if (input->GetExtentType() == VTK_3D_EXTENT)
+    {
+    const int *wholeExt32;
+    wholeExt32 = input->GetWholeExtent();
+    wholeExt[0] = wholeExt32[0]; 
+    wholeExt[1] = wholeExt32[1]; 
+    wholeExt[2] = wholeExt32[2];
+    wholeExt[3] = wholeExt32[3]; 
+    wholeExt[4] = wholeExt32[4]; 
+    wholeExt[5] = wholeExt32[5];
     }
 
   switch (input->GetDataObjectType())
@@ -135,32 +140,31 @@ int vtkDataSetSurfaceFilter::RequestData(
     case VTK_RECTILINEAR_GRID:
       {
       vtkRectilinearGrid *grid = vtkRectilinearGrid::SafeDownCast(input);
-      ext = grid->GetExtent();      
-      return this->StructuredExecute(grid, output, ext, inInfo);
+      int* tmpext = grid->GetExtent();
+      ext[0] = tmpext[0]; ext[1] = tmpext[1];
+      ext[2] = tmpext[2]; ext[3] = tmpext[3];
+      ext[4] = tmpext[4]; ext[5] = tmpext[5];
+      return this->StructuredExecute(grid, output, ext, wholeExt);
       }
     case VTK_STRUCTURED_GRID:
       {
       vtkStructuredGrid *grid = vtkStructuredGrid::SafeDownCast(input);
-      ext = grid->GetExtent();      
-      return this->StructuredExecute(grid, output, ext, inInfo);
+      int* tmpext = grid->GetExtent();
+      ext[0] = tmpext[0]; ext[1] = tmpext[1];
+      ext[2] = tmpext[2]; ext[3] = tmpext[3];
+      ext[4] = tmpext[4]; ext[5] = tmpext[5];
+      return this->StructuredExecute(grid, output, ext, wholeExt);
       }
     case VTK_UNIFORM_GRID:
-      {
-      vtkUniformGrid *grid = vtkUniformGrid::SafeDownCast(input);
-      ext = grid->GetExtent();
-      return this->StructuredExecute(grid, output, ext, inInfo);
-      }
     case VTK_STRUCTURED_POINTS:      
-      {
-      vtkStructuredPoints *image = vtkStructuredPoints::SafeDownCast(input);
-      ext = image->GetExtent();      
-      return this->StructuredExecute(image, output, ext, inInfo);
-      }
-     case VTK_IMAGE_DATA:      
+    case VTK_IMAGE_DATA:      
       {
       vtkImageData *image = vtkImageData::SafeDownCast(input);
-      ext = image->GetExtent();      
-      return this->StructuredExecute(image, output, ext, inInfo);
+      int* tmpext = image->GetExtent();
+      ext[0] = tmpext[0]; ext[1] = tmpext[1];
+      ext[2] = tmpext[2]; ext[3] = tmpext[3];
+      ext[4] = tmpext[4]; ext[5] = tmpext[5];
+      return this->StructuredExecute(image, output, ext, wholeExt);
       }
     case VTK_POLY_DATA:
       {
@@ -213,10 +217,9 @@ int vtkDataSetSurfaceFilter::RequestData(
 // other than data set, and data set does not allow access to extent!
 int vtkDataSetSurfaceFilter::StructuredExecute(vtkDataSet *input,
                                                vtkPolyData *output,
-                                               int *ext,
-                                               vtkInformation *inInfo)
+                                               vtkIdType *ext,
+                                               vtkIdType *wholeExt)
 {
-  int *wholeExt;
   vtkIdType numPoints, cellArraySize;
   vtkCellArray *outStrips;
   vtkCellArray *outPolys;
@@ -224,8 +227,6 @@ int vtkDataSetSurfaceFilter::StructuredExecute(vtkDataSet *input,
 
   // Cell Array Size is a pretty good estimate.  
   // Does not consider direction of strip.
-
-  wholeExt = inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT());
 
   // Lets figure out how many cells and points we are going to have.
   // It may be overkill comptuing the exact amount, but we can do it, so ...
@@ -266,13 +267,17 @@ int vtkDataSetSurfaceFilter::StructuredExecute(vtkDataSet *input,
     cellArraySize += 2*(ext[1]-ext[0]+1)*(ext[3]-ext[2]+1);
     numPoints += (ext[1]-ext[0]+1)*(ext[3]-ext[2]+1);
     }
-  
+ 
+  int originalPassThroughCellIds = this->PassThroughCellIds;
   if (this->UseStrips)
     {
     outStrips = vtkCellArray::New();
     outStrips->Allocate(cellArraySize);
     output->SetStrips(outStrips);
     outStrips->Delete();
+
+    // disable cell ids passing since we are using tstrips.
+    this->PassThroughCellIds = 0;
     }
   else
     {
@@ -282,6 +287,40 @@ int vtkDataSetSurfaceFilter::StructuredExecute(vtkDataSet *input,
     outPolys->Delete();
     }
   outPoints = vtkPoints::New();
+  int dataType;
+  switch (input->GetDataObjectType())
+    {
+    case VTK_RECTILINEAR_GRID:
+      {
+      vtkRectilinearGrid *grid = vtkRectilinearGrid::SafeDownCast(input);
+      dataType = grid->GetXCoordinates()->GetDataType();// ????
+      break;
+      }
+    case VTK_STRUCTURED_GRID:
+      {
+      vtkStructuredGrid *grid = vtkStructuredGrid::SafeDownCast(input);
+      dataType = grid->GetPoints()->GetDataType();
+      break;
+      }
+    case VTK_UNIFORM_GRID:
+      {
+      // same as vtk_image_data
+      }
+    case VTK_STRUCTURED_POINTS:      
+      {
+      // same as vtk_image_data
+      }
+     case VTK_IMAGE_DATA:      
+      {
+      dataType = VTK_DOUBLE;
+      break;
+      }
+    default:
+      dataType = VTK_DOUBLE;
+      vtkWarningMacro("Invalid data set type.");
+    }
+
+  outPoints->SetDataType(dataType);
   outPoints->Allocate(numPoints);
   output->SetPoints(outPoints);
   outPoints->Delete();
@@ -310,32 +349,32 @@ int vtkDataSetSurfaceFilter::StructuredExecute(vtkDataSet *input,
   if (this->UseStrips)
     {
     // xMin face
-    this->ExecuteFaceStrips(input, output, 0, ext, 0,1,2, inInfo);
+    this->ExecuteFaceStrips(input, output, 0, ext, 0,1,2, wholeExt);
     // xMax face
-    this->ExecuteFaceStrips(input, output, 1, ext, 0,2,1, inInfo);
+    this->ExecuteFaceStrips(input, output, 1, ext, 0,2,1, wholeExt);
     // yMin face
-    this->ExecuteFaceStrips(input, output, 0, ext, 1,2,0, inInfo);
+    this->ExecuteFaceStrips(input, output, 0, ext, 1,2,0, wholeExt);
     // yMax face
-    this->ExecuteFaceStrips(input, output, 1, ext, 1,0,2, inInfo);
+    this->ExecuteFaceStrips(input, output, 1, ext, 1,0,2, wholeExt);
     // zMin face
-    this->ExecuteFaceStrips(input, output, 0, ext, 2,0,1, inInfo);
+    this->ExecuteFaceStrips(input, output, 0, ext, 2,0,1, wholeExt);
     // zMax face
-    this->ExecuteFaceStrips(input, output, 1, ext, 2,1,0, inInfo);
+    this->ExecuteFaceStrips(input, output, 1, ext, 2,1,0, wholeExt);
     }
   else
     {
     // xMin face
-    this->ExecuteFaceQuads(input, output, 0, ext, 0,1,2, inInfo); 
+    this->ExecuteFaceQuads(input, output, 0, ext, 0,1,2, wholeExt); 
     // xMax face
-    this->ExecuteFaceQuads(input, output, 1, ext, 0,2,1, inInfo);
+    this->ExecuteFaceQuads(input, output, 1, ext, 0,2,1, wholeExt);
     // yMin face
-    this->ExecuteFaceQuads(input, output, 0, ext, 1,2,0, inInfo);
+    this->ExecuteFaceQuads(input, output, 0, ext, 1,2,0, wholeExt);
     // yMax face
-    this->ExecuteFaceQuads(input, output, 1, ext, 1,0,2, inInfo);
+    this->ExecuteFaceQuads(input, output, 1, ext, 1,0,2, wholeExt);
     // zMin face
-    this->ExecuteFaceQuads(input, output, 0, ext, 2,0,1, inInfo);
+    this->ExecuteFaceQuads(input, output, 0, ext, 2,0,1, wholeExt);
     // zMax face
-    this->ExecuteFaceQuads(input, output, 1, ext, 2,1,0, inInfo);
+    this->ExecuteFaceQuads(input, output, 1, ext, 2,1,0, wholeExt);
     }
   output->Squeeze();
   if (this->OriginalCellIds != NULL)
@@ -349,30 +388,31 @@ int vtkDataSetSurfaceFilter::StructuredExecute(vtkDataSet *input,
     this->OriginalPointIds = NULL;
     }
 
+  this->PassThroughCellIds = originalPassThroughCellIds;
+
   return 1;
 }
 
 //----------------------------------------------------------------------------
 void vtkDataSetSurfaceFilter::ExecuteFaceStrips(vtkDataSet *input,
                                                 vtkPolyData *output,
-                                              int maxFlag, int *ext,
-                                              int aAxis, int bAxis, int cAxis,
-                                                vtkInformation *inInfo)
+                                                int maxFlag, vtkIdType *ext,
+                                                int aAxis, int bAxis, int cAxis,
+                                                vtkIdType *wholeExt)
 {
   vtkPoints    *outPts;
   vtkCellArray *outStrips;
   vtkPointData *inPD, *outPD;
-  int          *wholeExt;
-  int          pInc[3];
-  int          qInc[3];
-  int          ptCInc[3];
-  int          cOutInc;
-  double        pt[3];
+  vtkIdType    pInc[3];
+  vtkIdType    qInc[3];
+  vtkIdType    ptCInc[3];
+  vtkIdType    cOutInc;
+  double       pt[3];
   vtkIdType    inStartPtId;
   vtkIdType    outStartPtId;
   vtkIdType    outPtId;
   vtkIdType    inId, outId;
-  int          ib, ic;
+  vtkIdType    ib, ic;
   int          aA2, bA2, cA2;
   int          rotatedFlag;
   vtkIdType    *stripArray;
@@ -382,7 +422,6 @@ void vtkDataSetSurfaceFilter::ExecuteFaceStrips(vtkDataSet *input,
   outPD = output->GetPointData();
   inPD = input->GetPointData();
 
-  wholeExt = inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT());
   pInc[0] = 1;
   pInc[1] = (ext[1]-ext[0]+1);
   pInc[2] = (ext[3]-ext[2]+1) * pInc[1];
@@ -540,25 +579,24 @@ void vtkDataSetSurfaceFilter::ExecuteFaceStrips(vtkDataSet *input,
 //----------------------------------------------------------------------------
 void vtkDataSetSurfaceFilter::ExecuteFaceQuads(vtkDataSet *input,
                                                vtkPolyData *output,
-                                               int maxFlag, int *ext,
+                                               int maxFlag, vtkIdType *ext,
                                                int aAxis, int bAxis, int cAxis,
-                                               vtkInformation *inInfo)
+                                               vtkIdType *wholeExt)
 {
   vtkPoints    *outPts;
   vtkCellArray *outPolys;
   vtkPointData *inPD, *outPD;
   vtkCellData  *inCD, *outCD;
-  int          *wholeExt;
-  int          pInc[3];
-  int          qInc[3];
-  int          cOutInc;
-  double        pt[3];
+  vtkIdType    pInc[3];
+  vtkIdType    qInc[3];
+  vtkIdType    cOutInc;
+  double       pt[3];
   vtkIdType    inStartPtId;
   vtkIdType    inStartCellId;
   vtkIdType    outStartPtId;
   vtkIdType    outPtId;
   vtkIdType    inId, outId;
-  int          ib, ic;
+  vtkIdType    ib, ic;
   int          aA2, bA2, cA2;
 
   outPts = output->GetPoints();
@@ -567,7 +605,6 @@ void vtkDataSetSurfaceFilter::ExecuteFaceQuads(vtkDataSet *input,
   outCD = output->GetCellData();
   inCD = input->GetCellData();
 
-  wholeExt = inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT());
   pInc[0] = 1;
   pInc[1] = (ext[1]-ext[0]+1);
   pInc[2] = (ext[3]-ext[2]+1) * pInc[1];
@@ -700,6 +737,8 @@ int vtkDataSetSurfaceFilter::DataSetExecute(vtkDataSet *input,
   // Allocate
   //
   newPts = vtkPoints::New();
+  // we don't know what type of data the input points are so
+  // we keep the output points to have the default type (float)
   newPts->Allocate(numPts,numPts/2);
   output->Allocate(4*numCells,numCells/2);
   outputPD->CopyGlobalIdsOn();
@@ -718,7 +757,7 @@ int vtkDataSetSurfaceFilter::DataSetExecute(vtkDataSet *input,
     if ( !(cellId % progressInterval) )
       {
       vtkDebugMacro(<<"Process cell #" << cellId);
-      this->UpdateProgress ((double)cellId/numCells);
+      this->UpdateProgress (static_cast<double>(cellId)/numCells);
       abort = this->GetAbortExecute();
       }
     
@@ -899,6 +938,9 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
   
   pts = vtkIdList::New();  
   coords = vtkPoints::New();
+  // might not be necessary to set the data type for coords
+  // but certainly safer to do so
+  coords->SetDataType(input->GetPoints()->GetData()->GetDataType());
   cell = vtkGenericCell::New();
 
   this->NumberOfNewCells = 0;
@@ -907,6 +949,7 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
   // Allocate
   //
   newPts = vtkPoints::New();
+  newPts->SetDataType(input->GetPoints()->GetData()->GetDataType());
   newPts->Allocate(numPts);
   newPolys = vtkCellArray::New();
   newPolys->Allocate(4*numCells,numCells/2);
@@ -973,7 +1016,7 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
     if ( progressCount >= progressInterval )
       {
       vtkDebugMacro(<<"Process cell #" << cellId);
-      this->UpdateProgress ((double)cellId/numCells);
+      this->UpdateProgress (static_cast<double>(cellId)/numCells);
       abort = this->GetAbortExecute();
       progressCount = 0;
       }
@@ -1023,10 +1066,10 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
       }
     else if (cellType == VTK_TETRA)
       {
-      this->InsertTriInHash(ids[0], ids[1], ids[3], cellId);
-      this->InsertTriInHash(ids[0], ids[2], ids[1], cellId);
-      this->InsertTriInHash(ids[0], ids[3], ids[2], cellId);
-      this->InsertTriInHash(ids[1], ids[2], ids[3], cellId);
+      this->InsertTriInHash(ids[0], ids[1], ids[3], cellId, 2);
+      this->InsertTriInHash(ids[0], ids[2], ids[1], cellId, 3);
+      this->InsertTriInHash(ids[0], ids[3], ids[2], cellId, 1);
+      this->InsertTriInHash(ids[1], ids[2], ids[3], cellId, 0);
       }
     else if (cellType == VTK_PENTAGONAL_PRISM)
       {
@@ -1036,8 +1079,8 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
       this->InsertQuadInHash (ids[2], ids[3], ids[8], ids[7], cellId);
       this->InsertQuadInHash (ids[3], ids[4], ids[9], ids[8], cellId);
       this->InsertQuadInHash (ids[4], ids[0], ids[5], ids[9], cellId);
-      this->InsertPentaInHash(ids[0], ids[1], ids[2], ids[3], ids[4], cellId);
-      this->InsertPentaInHash(ids[5], ids[6], ids[7], ids[8], ids[9], cellId);
+      this->InsertPolygonInHash(ids, 5, cellId);
+      this->InsertPolygonInHash(&ids[5], 5, cellId);
       }
     else if (cellType == VTK_HEXAGONAL_PRISM)
       {
@@ -1048,13 +1091,14 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
       this->InsertQuadInHash(ids[3], ids[4], ids[10], ids[9], cellId);
       this->InsertQuadInHash(ids[4], ids[5], ids[11], ids[10], cellId);
       this->InsertQuadInHash(ids[5], ids[0], ids[6], ids[11], cellId);
-      this->InsertHexInHash (ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], cellId);
-      this->InsertHexInHash (ids[6], ids[7], ids[8], ids[9], ids[10], ids[11], cellId);
+      this->InsertPolygonInHash (ids, 6, cellId);
+      this->InsertPolygonInHash (&ids[6], 6, cellId);
       }
     else if (cellType == VTK_PIXEL || cellType == VTK_QUAD ||
              cellType == VTK_TRIANGLE || cellType == VTK_POLYGON ||
              cellType == VTK_TRIANGLE_STRIP ||
              cellType == VTK_QUADRATIC_TRIANGLE ||
+             cellType == VTK_BIQUADRATIC_TRIANGLE ||
              cellType == VTK_QUADRATIC_QUAD ||
              cellType == VTK_QUADRATIC_LINEAR_QUAD ||
              cellType == VTK_BIQUADRATIC_QUAD )
@@ -1090,8 +1134,9 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
               }
             else
               {
-              vtkWarningMacro(<< "I cannot deal with faces with " << numFacePts
-                              << " points.");
+              this->InsertPolygonInHash(face->PointIds->GetPointer(0),
+                                        face->PointIds->GetNumberOfIds(),
+                                        cellId);
               }
             } // for all cell faces
           } // if 3D
@@ -1212,6 +1257,7 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
         }
       }
     else if ( cellType == VTK_QUADRATIC_TRIANGLE
+           || cellType == VTK_BIQUADRATIC_TRIANGLE
            || cellType == VTK_QUADRATIC_QUAD
            || cellType == VTK_BIQUADRATIC_QUAD
            || cellType == VTK_QUADRATIC_LINEAR_QUAD)
@@ -1235,55 +1281,14 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
   this->InitQuadHashTraversal();
   while ( (q = this->GetNextVisibleQuadFromHash()) )
     {
-    // If Tri or Quad:
-    if( q->p4 == -1 && q->p5 == -1)
+    // handle all polys
+    for (i = 0; i < q->numPts; i++)
       {
-      if ( q->p0 == q->p3)
-        {
-        outPts[0] = this->GetOutputPointId(q->p0, input, newPts, outputPD);
-        outPts[1] = this->GetOutputPointId(q->p1, input, newPts, outputPD);
-        outPts[2] = this->GetOutputPointId(q->p2, input, newPts, outputPD);
-        newPolys->InsertNextCell(3, outPts);
-        this->RecordOrigCellId(this->NumberOfNewCells, q->SourceId);
-        outputCD->CopyData(inputCD, q->SourceId, this->NumberOfNewCells++);
-        }
-      else
-        {
-        outPts[0] = this->GetOutputPointId(q->p0, input, newPts, outputPD);
-        outPts[1] = this->GetOutputPointId(q->p1, input, newPts, outputPD);
-        outPts[2] = this->GetOutputPointId(q->p2, input, newPts, outputPD);
-        outPts[3] = this->GetOutputPointId(q->p3, input, newPts, outputPD);
-        newPolys->InsertNextCell(4, outPts);
-        this->RecordOrigCellId(this->NumberOfNewCells, q->SourceId);
-        outputCD->CopyData(inputCD, q->SourceId, this->NumberOfNewCells++);
-        }
+      q->ptArray[i] = this->GetOutputPointId(q->ptArray[i], input, newPts, outputPD);
       }
-    else // Penta or Hex
-      {
-      if( q->p4 != -1 && q->p5 == -1)
-        {
-        outPts[0] = this->GetOutputPointId(q->p0, input, newPts, outputPD);
-        outPts[1] = this->GetOutputPointId(q->p1, input, newPts, outputPD);
-        outPts[2] = this->GetOutputPointId(q->p2, input, newPts, outputPD);
-        outPts[3] = this->GetOutputPointId(q->p3, input, newPts, outputPD);
-        outPts[4] = this->GetOutputPointId(q->p4, input, newPts, outputPD);
-        newPolys->InsertNextCell(5, outPts);
-        this->RecordOrigCellId(this->NumberOfNewCells, q->SourceId);
-        outputCD->CopyData(inputCD, q->SourceId, this->NumberOfNewCells++);
-        }
-      else
-        {
-        outPts[0] = this->GetOutputPointId(q->p0, input, newPts, outputPD);
-        outPts[1] = this->GetOutputPointId(q->p1, input, newPts, outputPD);
-        outPts[2] = this->GetOutputPointId(q->p2, input, newPts, outputPD);
-        outPts[3] = this->GetOutputPointId(q->p3, input, newPts, outputPD);
-        outPts[4] = this->GetOutputPointId(q->p4, input, newPts, outputPD);
-        outPts[5] = this->GetOutputPointId(q->p5, input, newPts, outputPD);
-        newPolys->InsertNextCell(6, outPts);
-        this->RecordOrigCellId(this->NumberOfNewCells, q->SourceId);
-        outputCD->CopyData(inputCD, q->SourceId, this->NumberOfNewCells++);
-        }
-      }
+    newPolys->InsertNextCell(q->numPts, q->ptArray);
+    this->RecordOrigCellId(this->NumberOfNewCells, q);
+    outputCD->CopyData(inputCD, q->SourceId, this->NumberOfNewCells++);
     }
 
   if (this->PassThroughCellIds)
@@ -1329,9 +1334,9 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
     this->OriginalPointIds->Delete();
     this->OriginalPointIds = NULL;
     }
-  int ghostLevels = output->GetUpdateGhostLevel();
   if (this->PieceInvariant)
     {
+    int ghostLevels = output->GetUpdateGhostLevel();
     output->RemoveGhostCells(ghostLevels+1);
     }
 
@@ -1387,7 +1392,7 @@ void vtkDataSetSurfaceFilter::InsertQuadInHash(vtkIdType a, vtkIdType b,
                                                vtkIdType c, vtkIdType d, 
                                                vtkIdType sourceId)
 {
-  int tmp;
+  vtkIdType tmp;
   vtkFastGeomQuad *quad, **end;
 
   // Reorder to get smallest id in a.
@@ -1425,10 +1430,10 @@ void vtkDataSetSurfaceFilter::InsertQuadInHash(vtkIdType a, vtkIdType b,
     end = &(quad->Next);
     // a has to match in this bin.
     // c should be independant of point order.
-    if (c == quad->p2)
+    if (quad->numPts == 4 && c == quad->ptArray[2])
       { 
       // Check boh orders for b and d.
-      if ((b == quad->p1 && d == quad->p3) || (b == quad->p3 && d == quad->p1))
+      if ((b == quad->ptArray[1] && d == quad->ptArray[3]) || (b == quad->ptArray[3] && d == quad->ptArray[1]))
         {
         // We have a match.
         quad->SourceId = -1;
@@ -1440,23 +1445,22 @@ void vtkDataSetSurfaceFilter::InsertQuadInHash(vtkIdType a, vtkIdType b,
     }
   
   // Create a new quad and add it to the hash.
-  quad = this->NewFastGeomQuad();
+  quad = this->NewFastGeomQuad(4);
   quad->Next = NULL;
   quad->SourceId = sourceId;
-  quad->p0 = a;
-  quad->p1 = b;
-  quad->p2 = c;
-  quad->p3 = d;
-  quad->p4 = -1;
-  quad->p5 = -1;
+  quad->ptArray[0] = a;
+  quad->ptArray[1] = b;
+  quad->ptArray[2] = c;
+  quad->ptArray[3] = d;
   *end = quad;
 }
 
 //----------------------------------------------------------------------------
 void vtkDataSetSurfaceFilter::InsertTriInHash(vtkIdType a, vtkIdType b,
-                                              vtkIdType c, vtkIdType sourceId)
+                                              vtkIdType c, vtkIdType sourceId,
+                                              vtkIdType vtkNotUsed(faceId)/*= -1*/)
 {
-  int tmp;
+  vtkIdType tmp;
   vtkFastGeomQuad *quad, **end;
 
   // Reorder to get smallest id in a.
@@ -1484,9 +1488,9 @@ void vtkDataSetSurfaceFilter::InsertTriInHash(vtkIdType a, vtkIdType b,
     {
     end = &(quad->Next);
     // a has to match in this bin.
-    if (quad->p0 == quad->p3)
+    if (quad->numPts == 3)
       { 
-      if ((b == quad->p1 && c == quad->p2) || (b == quad->p2 && c == quad->p1))
+      if ((b == quad->ptArray[1] && c == quad->ptArray[2]) || (b == quad->ptArray[2] && c == quad->ptArray[1]))
         {
         // We have a match.
         quad->SourceId = -1;
@@ -1498,155 +1502,126 @@ void vtkDataSetSurfaceFilter::InsertTriInHash(vtkIdType a, vtkIdType b,
     }
   
   // Create a new quad and add it to the hash.
-  quad = this->NewFastGeomQuad();
+  quad = this->NewFastGeomQuad(3);
   quad->Next = NULL;
   quad->SourceId = sourceId;
-  quad->p0 = a;
-  quad->p1 = b;
-  quad->p2 = c;
-  quad->p3 = a;
-  quad->p4 = -1;
-  quad->p5 = -1;
+  quad->ptArray[0] = a;
+  quad->ptArray[1] = b;
+  quad->ptArray[2] = c;
   *end = quad;
 }
 
+// Insert a polygon into the hash.  
+// Input: an array of vertex ids
+//        the start index of the polygon in the array
+//        the end index of the polygon in the array
+//        the cellId of the polygon
 //----------------------------------------------------------------------------
-void vtkDataSetSurfaceFilter::InsertPentaInHash(vtkIdType a, vtkIdType b,
-                                                vtkIdType c, vtkIdType d,
-                                                vtkIdType e, vtkIdType sourceId)
+void vtkDataSetSurfaceFilter::InsertPolygonInHash(vtkIdType* ids,
+                                                  int numPts, vtkIdType sourceId)
 {
-  int idxmin = 0;
-  vtkIdType min = a;
   vtkFastGeomQuad *quad, **end;
 
-  // Copy in an array
-  vtkIdType tab[5] = {a, b, c, d, e};
-  
-  // Reorder to get smallest id in a.
-  for(int i=0;i<5;i++)
+  // find the index to the smallest id
+  vtkIdType offset = 0;
+  for(int i=1; i<numPts; i++)
     {
-    if( tab[i] < min )
+    if(ids[i] < ids[offset])
       {
-      min = tab[i];
-      idxmin = i;
+      offset = i;
       }
     }
-  a = tab[idxmin];
-  b = tab[(idxmin+1)%5];
-  c = tab[(idxmin+2)%5];
-  d = tab[(idxmin+3)%5];
-  e = tab[(idxmin+4)%5];
 
+  // copy ids into ordered array with smallest id first
+  vtkIdType* tab = new vtkIdType[numPts];
+  for(int i=0; i<numPts; i++)
+    {
+    tab[i] = ids[(offset+i)%numPts];
+    }
+  
   // Look for existing hex in the hash;
-  end = this->QuadHash + a;
+  end = this->QuadHash + tab[0];
   quad = *end;
   while (quad)
     {
     end = &(quad->Next);
     // a has to match in this bin.
-    if (quad->p5 == -1)
-      { 
-      if ((b == quad->p1 && c == quad->p2 && d == quad->p3 && e == quad->p4) 
-       || (b == quad->p4 && c == quad->p3 && d == quad->p2 && e == quad->p1))
-        {
-        // We have a match.
-        quad->SourceId = -1;
-        // That is all we need to do. Hide any tri shared by two or more cells.
-        return;
-        }
-      }
-    quad = *end;
-    }
-  
-  // Create a new quad and add it to the hash.
-  quad = this->NewFastGeomQuad();
-  quad->Next = NULL;
-  quad->SourceId = sourceId;
-  quad->p0 = a;
-  quad->p1 = b;
-  quad->p2 = c;
-  quad->p3 = d;
-  quad->p4 = e;
-  quad->p5 = -1;
-  *end = quad;
-}
-
-//----------------------------------------------------------------------------
-void vtkDataSetSurfaceFilter::InsertHexInHash(vtkIdType a, vtkIdType b,
-                                              vtkIdType c, vtkIdType d,
-                                              vtkIdType e, vtkIdType f,
-                                              vtkIdType sourceId)
-{
-  int idxmin = 0;
-  vtkIdType min = a;
-  vtkFastGeomQuad *quad, **end;
-
-  // Copy in an array
-  vtkIdType tab[6] = {a, b, c, d, e, f};
-  
-  // Reorder to get smallest id in a.
-  for(int i=0;i<6;i++)
-    {
-    if( tab[i] < min )
+    // first just check the polygon size.
+    bool match = true;
+    if (numPts == quad->numPts)
       {
-      min = tab[i];
-      idxmin = i;
+      if ( tab[1] == quad->ptArray[1])
+        {
+        // if the first two points match loop through forwards
+        // checking all points
+        for (int i = 2; i < numPts; i++)
+          {
+          if ( tab[i] != quad->ptArray[i])
+            {
+            match = false;
+            break;
+            }
+          }
+        }
+      else if (tab[numPts-1] == quad->ptArray[1])
+        {
+        // the first two points match with the opposite sense.
+        // loop though comparing the correct sense
+        for (int i = 2; i < numPts; i++)
+          {
+          if ( tab[numPts - i] != quad->ptArray[i])
+            {
+            match = false;
+            break;
+            }
+          }
+        }
+      else
+        {
+        match = false;
+        }
       }
-    }
-  a = tab[idxmin];
-  b = tab[(idxmin+1)%6];
-  c = tab[(idxmin+2)%6];
-  d = tab[(idxmin+3)%6];
-  e = tab[(idxmin+4)%6];
-  f = tab[(idxmin+5)%6];
+    else
+      {
+      match = false;
+      }
 
-  // Look for existing hex in the hash;
-  end = this->QuadHash + a;
-  quad = *end;
-  while (quad)
-    {
-    end = &(quad->Next);
-    // a has to match in this bin.
-    // d should be independant of point order.
-    if (d == quad->p3)
-      { 
-      if ((b == quad->p1 && c == quad->p2 && e == quad->p4 && f == quad->p5) 
-       || (b == quad->p5 && c == quad->p4 && e == quad->p2 && f == quad->p1))
+      if (match)
         {
         // We have a match.
         quad->SourceId = -1;
         // That is all we need to do. Hide any tri shared by two or more cells.
         return;
         }
-      }
     quad = *end;
     }
   
   // Create a new quad and add it to the hash.
-  quad = this->NewFastGeomQuad();
+  quad = this->NewFastGeomQuad(numPts);
+  // mark the structure as a polygon
   quad->Next = NULL;
   quad->SourceId = sourceId;
-  quad->p0 = a;
-  quad->p1 = b;
-  quad->p2 = c;
-  quad->p3 = d;
-  quad->p4 = e;
-  quad->p5 = f;
+  for (int i = 0; i < numPts; i++)
+    {
+      quad->ptArray[i] = tab[i];
+    }
   *end = quad;
+
+  delete [] tab;
 }
 
 //----------------------------------------------------------------------------
-void vtkDataSetSurfaceFilter::InitFastGeomQuadAllocation(int numberOfCells)
+void vtkDataSetSurfaceFilter::InitFastGeomQuadAllocation(vtkIdType numberOfCells)
 {
   int idx;
 
   this->DeleteAllFastGeomQuads();
   // Allocate 100 pointers to arrays.
-  // This should be plenty (unless we have riangle strips) ...
+  // This should be plenty (unless we have triangle strips) ...
   this->NumberOfFastGeomQuadArrays = 100;
-  this->FastGeomQuadArrays = new vtkFastGeomQuad*[100];
+  this->FastGeomQuadArrays = new unsigned char*[this->NumberOfFastGeomQuadArrays];
   // Initalize all to NULL;
-  for (idx = 0; idx < 100; ++idx)
+  for (idx = 0; idx < this->NumberOfFastGeomQuadArrays; ++idx)
     {
     this->FastGeomQuadArrays[idx] = NULL;
     }
@@ -1654,14 +1629,17 @@ void vtkDataSetSurfaceFilter::InitFastGeomQuadAllocation(int numberOfCells)
   this->NextArrayIndex = 0;
   this->NextQuadIndex = 0;
 
+  // size the chunks based on the size of a quadrilateral
+  int quadSize = sizeofFastQuad(4);
+
   // Lets keep the chunk size relatively small.
   if (numberOfCells < 100)
     {
-    this->FastGeomQuadArrayLength = 50;
+    this->FastGeomQuadArrayLength = 50 * quadSize;
     }
   else
     {
-    this->FastGeomQuadArrayLength = numberOfCells / 2;
+    this->FastGeomQuadArrayLength = (numberOfCells / 2) * quadSize;
     }
 }
 
@@ -1690,21 +1668,29 @@ void vtkDataSetSurfaceFilter::DeleteAllFastGeomQuads()
 }
 
 //----------------------------------------------------------------------------
-vtkFastGeomQuad* vtkDataSetSurfaceFilter::NewFastGeomQuad()
+vtkFastGeomQuad* vtkDataSetSurfaceFilter::NewFastGeomQuad(int numPts)
 {
   if (this->FastGeomQuadArrayLength == 0)
     {
     vtkErrorMacro("Face hash allocation has not been initialized.");
     return NULL;
     }
-
+ 
+  // see if there's room for this one 
+  int polySize = sizeofFastQuad(numPts);
+  if(this->NextQuadIndex + polySize > this->FastGeomQuadArrayLength)
+    {
+    ++(this->NextArrayIndex);
+    this->NextQuadIndex = 0;
+    }
+  
   // Although this should not happen often, check first.
   if (this->NextArrayIndex >= this->NumberOfFastGeomQuadArrays)
     {
     int idx, num;
-    vtkFastGeomQuad** newArrays;
-    num = this->FastGeomQuadArrayLength * 2;
-    newArrays = new vtkFastGeomQuad*[num];
+    unsigned char** newArrays;
+    num = this->NumberOfFastGeomQuadArrays * 2;
+    newArrays = new unsigned char*[num];
     for (idx = 0; idx < num; ++idx)
       {
       newArrays[idx] = NULL;
@@ -1715,27 +1701,21 @@ vtkFastGeomQuad* vtkDataSetSurfaceFilter::NewFastGeomQuad()
       }
     delete [] this->FastGeomQuadArrays;
     this->FastGeomQuadArrays = newArrays;
-    this->FastGeomQuadArrayLength = num;
+    this->NumberOfFastGeomQuadArrays = num;
     }
 
   // Next: allocate a new array if necessary.
   if (this->FastGeomQuadArrays[this->NextArrayIndex] == NULL)
     {
-    // We are allocating a whole bunch at a time to avoid 
-    // allocation of many small pieces of memory.
     this->FastGeomQuadArrays[this->NextArrayIndex] 
-      = new vtkFastGeomQuad[this->FastGeomQuadArrayLength];
+      = new unsigned char[this->FastGeomQuadArrayLength];
     }
+  
+  vtkFastGeomQuad* q = reinterpret_cast<vtkFastGeomQuad*>
+    (this->FastGeomQuadArrays[this->NextArrayIndex] + this->NextQuadIndex);
+  q->numPts = numPts;
 
-  vtkFastGeomQuad* q = (this->FastGeomQuadArrays[this->NextArrayIndex]) + this->NextQuadIndex;
-
-  // Move to the next quad.
-  ++(this->NextQuadIndex);
-  if (this->NextQuadIndex >= this->FastGeomQuadArrayLength)
-    {
-    ++(this->NextArrayIndex);
-    this->NextQuadIndex = 0;
-    }
+  this->NextQuadIndex += polySize;
 
   return q;
 }
@@ -1807,6 +1787,16 @@ void vtkDataSetSurfaceFilter::RecordOrigCellId(vtkIdType destIndex,
   if (this->OriginalCellIds != NULL)
     {
     this->OriginalCellIds->InsertValue(destIndex, originalId);
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkDataSetSurfaceFilter::RecordOrigCellId(vtkIdType destIndex, 
+                                               vtkFastGeomQuad *quad)
+{
+  if (this->OriginalCellIds != NULL)
+    {
+    this->OriginalCellIds->InsertValue(destIndex, quad->SourceId);
     }
 }
 

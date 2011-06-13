@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqMultiView.h,v $
+   Module:    pqMultiView.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -45,6 +45,7 @@ class QSplitter;
 class PQCOMPONENTS_EXPORT pqMultiView : public QStackedWidget
 {
   Q_OBJECT
+  typedef QStackedWidget Superclass;
 public:
   class PQCOMPONENTS_EXPORT Index: public QList<int>
   {
@@ -98,6 +99,19 @@ public:
 
   virtual void saveState(vtkPVXMLElement *root);
   virtual void loadState(vtkPVXMLElement *root);
+
+  /// This returns the size for all the frames contained by this
+  /// view. Default implementation simply computes the bounding box for all
+  /// frames and then returns its size.
+  virtual QSize clientSize() const;
+
+  /// Given the clientSize compute the size for this widget. This will take
+  /// into consideration the padding around frames.
+  QSize computeSize(QSize clientSize) const;
+
+  /// Overridden to handle full-screen mode.
+  virtual void setCurrentWidget(QWidget* widget);
+
 signals:
   /// signal for new frame added
   void frameAdded(pqMultiViewFrame*);
@@ -128,13 +142,20 @@ public slots:
   /// shows the frame decorations.
   void showDecorations();
 
-protected slots:
-  void maximizeWidget(QWidget*);
-  void restoreWidget(QWidget*);
+  /// Show the view as a fullscreen window.
+  void toggleFullScreen();
 
+protected slots:
+  virtual void maximizeWidget(QWidget*);
+  virtual void restoreWidget(QWidget*);
+
+  /// As frames are added/removed/moved around, we may end up with duplicate
+  /// frame names. We don't want to simply use a static int for uniquifying the
+  /// names since then writing tests becomes really hard. So, whenever frames
+  /// are added/removed, we ensure that they have valid names.
+  void updateFrameNames();
 
 protected:
-
  // bool eventFilter(QObject*, QEvent* e);
   pqMultiViewFrame* splitWidget(QWidget*, Qt::Orientation);
   void setup(pqMultiViewFrame*);
@@ -143,11 +164,19 @@ protected:
   QFrame* MaximizeFrame;
   pqMultiViewFrame* FillerFrame;
 
+  QWidget* getMultiViewWidget() const;
+  void computeCompactSizes(QMap<pqMultiViewFrame*, QPair<QPoint,QSize> >&) const;
+  void computeCompactSizesHelper(QMap<pqMultiViewFrame*, QPair<QPoint,QSize> >&,
+    QSplitter*, int, int, int, int) const;
+
 private:
   void saveSplitter(vtkPVXMLElement *element, QSplitter *splitter, int index);
   void restoreSplitter(QWidget *widget, vtkPVXMLElement *element);
   void cleanSplitter(QSplitter *splitter, QList<QWidget*> &removed);
   pqMultiViewFrame* CurrentMaximizedFrame;
+
+  QWidget* FullScreenParent;
+  QWidget* FullScreenWidget;
 };
 
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPLOT3DReader.h,v $
+  Module:    vtkPLOT3DReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -84,7 +84,7 @@ class VTK_IO_EXPORT vtkPLOT3DReader : public vtkStructuredGridSource
 {
 public:
   static vtkPLOT3DReader *New();
-  vtkTypeRevisionMacro(vtkPLOT3DReader,vtkStructuredGridSource);
+  vtkTypeMacro(vtkPLOT3DReader,vtkStructuredGridSource);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -238,9 +238,6 @@ public:
   // for binary files.
   virtual int CanReadBinaryFile(const char* fname);
 
-  // Description:
-  int GenerateDefaultConfiguration();
-
 //BTX
   enum 
   {
@@ -326,7 +323,6 @@ protected:
   vtkFloatArray** PointCache;
   vtkUnsignedCharArray** IBlankCache;
 
-  int VerifySettings(char* buf, int bufSize);
   void ReadIntBlockV(char** buf, int n, int* block);
   void SkipByteCountV(char** buf);
 

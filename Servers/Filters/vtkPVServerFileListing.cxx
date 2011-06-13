@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVServerFileListing.cxx,v $
+  Module:    vtkPVServerFileListing.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -42,7 +42,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVServerFileListing);
-vtkCxxRevisionMacro(vtkPVServerFileListing, "$Revision: 1.10 $");
 
 //----------------------------------------------------------------------------
 class vtkPVServerFileListingInternals

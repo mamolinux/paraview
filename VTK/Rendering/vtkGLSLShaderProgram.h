@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGLSLShaderProgram.h,v $
+  Module:    vtkGLSLShaderProgram.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -45,7 +45,7 @@ class vtkRenderWindow;
 class VTK_RENDERING_EXPORT vtkGLSLShaderProgram : public vtkShaderProgram
 {
 public:
-  vtkTypeRevisionMacro(vtkGLSLShaderProgram, vtkShaderProgram);
+  vtkTypeMacro(vtkGLSLShaderProgram, vtkShaderProgram);
   static vtkGLSLShaderProgram *New();
   void PrintSelf(ostream &os, vtkIndent indent);
 
@@ -68,7 +68,8 @@ public:
   
   // Description:
   // Return the OpenGL program id.
-  unsigned int GetProgram();
+  unsigned int GetProgram()
+    {return this->Program;}
   
 protected:
   vtkGLSLShaderProgram();
@@ -79,7 +80,6 @@ protected:
   virtual vtkShader* NewShader();
 
   virtual void LoadExtensions(vtkRenderWindow*);
-  int UseOpenGL2;
 
   unsigned int Program;
   int IsProgram();

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCurvatures.cxx,v $
+  Module:    vtkCurvatures.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,7 +29,6 @@
 #include "vtkTensor.h"
 #include "vtkTriangle.h"
 
-vtkCxxRevisionMacro(vtkCurvatures, "$Revision: 1.14 $");
 vtkStandardNewMacro(vtkCurvatures);
 
 //------------------------------------------------------------------------------
@@ -187,7 +186,7 @@ void vtkCurvatures::GetMeanCurvature(vtkPolyData *mesh)
       {
         if (num_neighb[v]>0)
           {
-          Hf = 0.5*meanCurvatureData[v]/(double)num_neighb[v];
+          Hf = 0.5*meanCurvatureData[v]/num_neighb[v];
           if (this->InvertMeanCurvature)
             {
             meanCurvatureData[v] = -Hf;
@@ -337,8 +336,10 @@ void vtkCurvatures::GetMaximumCurvature(vtkPolyData *input,vtkPolyData *output)
   output->GetPointData()->SetActiveScalars("Maximum_Curvature");
   maximumCurvature->Delete();
   
-  vtkDoubleArray *gauss = (vtkDoubleArray *)output->GetPointData()->GetArray("Gauss_Curvature");
-  vtkDoubleArray *mean = (vtkDoubleArray *)output->GetPointData()->GetArray("Mean_Curvature");
+  vtkDoubleArray *gauss = static_cast<vtkDoubleArray *>(
+    output->GetPointData()->GetArray("Gauss_Curvature"));
+  vtkDoubleArray *mean = static_cast<vtkDoubleArray *>(
+    output->GetPointData()->GetArray("Mean_Curvature"));
   double k, h, k_max,tmp;
   
   for (vtkIdType i = 0; i<numPts; i++)
@@ -376,8 +377,10 @@ void vtkCurvatures::GetMinimumCurvature(vtkPolyData *input,vtkPolyData *output)
   output->GetPointData()->SetActiveScalars("Minimum_Curvature");
   minimumCurvature->Delete();
   
-  vtkDoubleArray *gauss = (vtkDoubleArray *)output->GetPointData()->GetArray("Gauss_Curvature");
-  vtkDoubleArray *mean = (vtkDoubleArray *)output->GetPointData()->GetArray("Mean_Curvature");
+  vtkDoubleArray *gauss = static_cast<vtkDoubleArray *>(
+    output->GetPointData()->GetArray("Gauss_Curvature"));
+  vtkDoubleArray *mean = static_cast<vtkDoubleArray *>(
+    output->GetPointData()->GetArray("Mean_Curvature"));
   double k, h, k_min,tmp;
   
   for (vtkIdType i = 0; i<numPts; i++)
@@ -410,7 +413,7 @@ int vtkCurvatures::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkPolyData *input = vtkPolyData::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *output = vtkPolyData::SafeDownCast(

@@ -1,4 +1,4 @@
-# $Id: CMakeLists.txt,v 1.9 2005/12/16 19:02:08 kmorel Exp $
+# Id
 #
 ## Copyright 2003 Sandia Coporation
 ## Under the terms of Contract DE-AC04-94AL85000, there is a non-exclusive

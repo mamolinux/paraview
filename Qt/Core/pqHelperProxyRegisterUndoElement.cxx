@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqHelperProxyRegisterUndoElement.cxx,v $
+   Module:    pqHelperProxyRegisterUndoElement.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -35,7 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkPVXMLElement.h"
 #include "vtkSmartPointer.h"
 #include "vtkSMProxy.h"
-#include "vtkSMStateLoaderBase.h"
+#include "vtkSMProxyLocator.h"
 
 #include <QList>
 #include <QString>
@@ -45,7 +45,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqServerManagerModel.h"
 
 vtkStandardNewMacro(pqHelperProxyRegisterUndoElement);
-vtkCxxRevisionMacro(pqHelperProxyRegisterUndoElement, "$Revision: 1.3 $");
 //-----------------------------------------------------------------------------
 pqHelperProxyRegisterUndoElement::pqHelperProxyRegisterUndoElement()
 {
@@ -102,14 +101,13 @@ int pqHelperProxyRegisterUndoElement::Redo()
     return 0;
     }
 
-  vtkSmartPointer<vtkSMStateLoaderBase> loader = 
-   this->GetStateLoader(); 
+  vtkSmartPointer<vtkSMProxyLocator> locator = 
+   this->GetProxyLocator(); 
 
-  loader->SetConnectionID(this->GetConnectionID());
-  vtkSmartPointer<vtkSMProxy> proxy;
-  proxy.TakeReference(loader->NewProxy(id));
+  locator->SetConnectionID(this->GetConnectionID());
+  vtkSMProxy* proxy = locator->LocateProxy(id);
 
-  if (!proxy.GetPointer())
+  if (!proxy)
     {
     vtkErrorMacro("Failed to locate the proxy.");
     return 0;
@@ -141,9 +139,8 @@ int pqHelperProxyRegisterUndoElement::Redo()
       continue;
       }
 
-    vtkSmartPointer<vtkSMProxy> helper;
-    helper.TakeReference(loader->NewProxy(id));
-    if (!helper.GetPointer())
+    vtkSMProxy* helper = locator->LocateProxy(id);
+    if (!helper)
       {
       vtkErrorMacro("Failed to locate the helper.");
       continue;

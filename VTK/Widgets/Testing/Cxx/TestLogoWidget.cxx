@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestLogoWidget.cxx,v $
+  Module:    TestLogoWidget.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -51,6 +51,7 @@ int TestLogoWidget( int argc, char *argv[] )
   char* fname = vtkTestUtilities::ExpandDataFileName(argc, argv, "Data/beach.tif");
   vtkTIFFReader *image1 = vtkTIFFReader::New();
   image1->SetFileName(fname);
+  image1->SetOrientation( 4 );     
 
   // Create a test pipeline
   //

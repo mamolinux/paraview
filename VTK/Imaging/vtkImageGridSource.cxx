@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageGridSource.cxx,v $
+  Module:    vtkImageGridSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,7 +22,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkImageGridSource, "$Revision: 1.17 $");
 vtkStandardNewMacro(vtkImageGridSource);
 
 //----------------------------------------------------------------------------
@@ -89,8 +88,8 @@ void vtkImageGridSourceExecute(vtkImageGridSource *self,
   // Get increments to march through data 
   data->GetContinuousIncrements(outExt, outIncX, outIncY, outIncZ);
   
-  target = (unsigned long)((outExt[5]-outExt[4]+1)*
-                           (outExt[3]-outExt[2]+1)/50.0);
+  target = static_cast<unsigned long>((outExt[5]-outExt[4]+1)*
+                                      (outExt[3]-outExt[2]+1)/50.0);
   target++;
 
   // Loop through ouput pixel
@@ -156,9 +155,9 @@ void vtkImageGridSource::ExecuteData(vtkDataObject *output)
   // Call the correct templated function for the output
   switch (this->GetDataScalarType())
     {
-    vtkTemplateMacro(vtkImageGridSourceExecute( this, data,
-                                                (VTK_TT *)(outPtr), 
-                                                outExt, 0));
+    vtkTemplateMacro(vtkImageGridSourceExecute(this, data,
+                                               static_cast<VTK_TT *>(outPtr), 
+                                               outExt, 0));
     default:
       vtkErrorMacro(<< "Execute: Unknown data type");
     }

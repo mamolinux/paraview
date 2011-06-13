@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkConnectionIterator.h,v $
+  Module:    vtkConnectionIterator.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -38,7 +38,7 @@ class VTK_EXPORT vtkConnectionIterator : public vtkObject
 {
 public:
   static vtkConnectionIterator* New();
-  vtkTypeRevisionMacro(vtkConnectionIterator, vtkObject);
+  vtkTypeMacro(vtkConnectionIterator, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

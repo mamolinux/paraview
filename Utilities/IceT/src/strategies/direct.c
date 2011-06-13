@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: direct.c,v 1.3 2003/08/22 22:37:03 kmorel Exp $ */
+/* Id */
 
 #include <GL/ice-t.h>
 

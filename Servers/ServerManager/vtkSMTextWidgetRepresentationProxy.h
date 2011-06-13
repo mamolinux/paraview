@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMTextWidgetRepresentationProxy.h,v $
+  Module:    vtkSMTextWidgetRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,7 @@ class VTK_EXPORT vtkSMTextWidgetRepresentationProxy : public vtkSMNewWidgetRepre
 {
 public:
   static vtkSMTextWidgetRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMTextWidgetRepresentationProxy, vtkSMNewWidgetRepresentationProxy);
+  vtkTypeMacro(vtkSMTextWidgetRepresentationProxy, vtkSMNewWidgetRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
   
 protected:
@@ -47,8 +47,6 @@ protected:
   // Returns true on success.
   // Currently a representation can be added to only one view.
   virtual bool RemoveFromView(vtkSMViewProxy* view);
-
-  int Visibility;
 
   vtkSMProxy* TextActorProxy;
   vtkSMProxy* TextPropertyProxy;

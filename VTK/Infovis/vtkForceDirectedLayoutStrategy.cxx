@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkForceDirectedLayoutStrategy.cxx,v $
+  Module:    vtkForceDirectedLayoutStrategy.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,26 +12,29 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkForceDirectedLayoutStrategy.h"
 
-#include <vtkCellArray.h>
-#include <vtkCellData.h>
-#include <vtkMath.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-#include <vtkFloatArray.h>
-#include <vtkDataArray.h>
-
+#include "vtkCellArray.h"
+#include "vtkCellData.h"
+#include "vtkDataArray.h"
+#include "vtkEdgeListIterator.h"
+#include "vtkFloatArray.h"
+#include "vtkMath.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkObjectFactory.h"
+#include "vtkOutEdgeIterator.h"
+#include "vtkPointData.h"
+#include "vtkPoints.h"
+#include "vtkSmartPointer.h"
 #include "vtkTree.h"
 
-vtkCxxRevisionMacro(vtkForceDirectedLayoutStrategy, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkForceDirectedLayoutStrategy);
 
 vtkForceDirectedLayoutStrategy::vtkForceDirectedLayoutStrategy()
@@ -45,7 +48,7 @@ vtkForceDirectedLayoutStrategy::vtkForceDirectedLayoutStrategy()
   this->CoolDownRate = 10.0;
   this->LayoutComplete = 0;
   this->AutomaticBoundsComputation = false;
-  this->ThreeDimensionalLayout = true;
+  this->ThreeDimensionalLayout = false;
   this->RandomInitialPoints = true;
   this->v = NULL;
   this->e = NULL;
@@ -117,13 +120,13 @@ void vtkForceDirectedLayoutStrategy::Initialize()
   // Get the points, either x,y,0 or x,y,z or random
   if (this->RandomInitialPoints)
     {
-    srand(this->RandomSeed);
+    vtkMath::RandomSeed(this->RandomSeed);
     
     for (vtkIdType i = 0; i < numVertices; i++)
       {
       for (int j = 0; j < maxCoord; j++)
         {
-        double r = static_cast<double>(rand()) / static_cast<double>(RAND_MAX);
+        double r = vtkMath::Random();
         v[i].x[j] = (this->GraphBounds[2*j+1] - this->GraphBounds[2*j])*r + this->GraphBounds[2*j];
         }
       if (!this->ThreeDimensionalLayout)
@@ -145,11 +148,31 @@ void vtkForceDirectedLayoutStrategy::Initialize()
     }
 
   // Get the edges
-  for (vtkIdType i = 0; i < numEdges; i++)
+  vtkSmartPointer<vtkEdgeListIterator> edges =
+    vtkSmartPointer<vtkEdgeListIterator>::New();
+  this->Graph->GetEdges(edges);
+  while (edges->HasNext())
     {
-    e[i].t = this->Graph->GetSourceVertex(i);
-    e[i].u = this->Graph->GetTargetVertex(i);
+    vtkEdgeType edge = edges->Next();
+    //cerr << edge.Id << ": " << edge.Source << "," << edge.Target << endl;
+    e[edge.Id].t = edge.Source;
+    e[edge.Id].u = edge.Target;
     }
+
+  //cerr << endl << endl;
+  //vtkSmartPointer<vtkOutEdgeIterator> it =
+  //  vtkSmartPointer<vtkOutEdgeIterator>::New();
+  //for (vtkIdType i = 0; i < this->Graph->GetNumberOfVertices(); ++i)
+  //  {
+  //  this->Graph->GetOutEdges(i, it);
+  //  cerr << i << ": ";
+  //  while (it->HasNext())
+  //    {
+  //    vtkOutEdgeType edge = it->Next();
+  //    cerr << edge.Target << " ";
+  //    }
+  //  cerr << endl;
+  //  }
 
   // More variable definitions
   double volume = (this->GraphBounds[1] - this->GraphBounds[0]) *

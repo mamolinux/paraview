@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestExodusTime.cxx,v $
+  Module:    TestExodusTime.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,7 +23,7 @@
 #include "vtkTemporalShiftScale.h"
 #include "vtkCompositeDataPipeline.h"
 #include "vtkActor.h"
-#include "vtkMultiGroupDataGeometryFilter.h"
+#include "vtkCompositeDataGeometryFilter.h"
 #include "vtkSmartPointer.h"
 #include "vtkTemporalDataSet.h"
 #include "vtkThreshold.h"
@@ -60,8 +60,8 @@ int TestExodusTime(int argc, char *argv[])
   contour->SetInputConnection(interp->GetOutputPort());
   contour->ThresholdByUpper(0.5);
 
-  vtkSmartPointer<vtkMultiGroupDataGeometryFilter> geom = 
-    vtkSmartPointer<vtkMultiGroupDataGeometryFilter>::New();
+  vtkSmartPointer<vtkCompositeDataGeometryFilter> geom = 
+    vtkSmartPointer<vtkCompositeDataGeometryFilter>::New();
   geom->SetInputConnection(contour->GetOutputPort());
 
   // map them

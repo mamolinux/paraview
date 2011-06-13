@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMINCImageReader.cxx,v $
+  Module:    vtkMINCImageReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -78,7 +78,6 @@ POSSIBILITY OF SUCH DAMAGES.
 #define VTK_MINC_MAX_DIMS 8
 
 //--------------------------------------------------------------------------
-vtkCxxRevisionMacro(vtkMINCImageReader, "$Revision: 1.15 $");
 vtkStandardNewMacro(vtkMINCImageReader);
 
 //-------------------------------------------------------------------------
@@ -600,7 +599,7 @@ int vtkMINCImageReader::ReadMINCFileAttributes()
           {
           // Set the NumberOfTimeSteps to the product of all dimensions
           // that are neither spatial dimensions nor vector dimensions.
-          this->NumberOfTimeSteps *= dimlength;
+          this->NumberOfTimeSteps *= static_cast<int>(dimlength);
           }
         }
       }
@@ -704,7 +703,7 @@ int vtkMINCImageReader::ReadMINCFileAttributes()
   char name[128];
   name[0] = '\0';
   int startChar = 0;
-  int endChar = strlen(fileName);
+  int endChar = static_cast<int>(strlen(fileName));
 
   for (startChar = endChar-1; startChar > 0; startChar--)
     {
@@ -1313,8 +1312,18 @@ void vtkMINCImageReader::ExecuteData(vtkDataObject *output)
 
     // Get the min and max values to apply to this chunk
     double chunkRange[2];
-    chunkRange[0] = minPtr[minmaxIdx];
-    chunkRange[1] = maxPtr[minmaxIdx];
+    if (fileType == VTK_FLOAT || fileType == VTK_DOUBLE)
+      {
+      // minc files that are float or double use global scaling
+      chunkRange[0] = this->ImageRange[0];
+      chunkRange[1] = this->ImageRange[1];      
+      }
+    else
+      {
+      // minc files of other types use slice-by-slice scaling
+      chunkRange[0] = minPtr[minmaxIdx];
+      chunkRange[1] = maxPtr[minmaxIdx];
+      }
 
     // Use the range to calculate a linear transformation
     // to apply to the data values of this chunk.

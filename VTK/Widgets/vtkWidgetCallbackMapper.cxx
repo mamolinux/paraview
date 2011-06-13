@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkWidgetCallbackMapper.cxx,v $
+  Module:    vtkWidgetCallbackMapper.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkObjectFactory.h"
 #include <vtkstd/map>
 
-vtkCxxRevisionMacro(vtkWidgetCallbackMapper, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkWidgetCallbackMapper);
 
 
@@ -95,7 +94,7 @@ void vtkWidgetCallbackMapper::SetCallbackMethod(unsigned long VTKEvent,
 //----------------------------------------------------------------------------
 void vtkWidgetCallbackMapper::SetCallbackMethod(unsigned long VTKEvent, 
                                                  int modifier, char keyCode, 
-                                                 int repeatCount, char* keySym,
+                                                 int repeatCount, const char* keySym,
                                                  unsigned long widgetEvent, 
                                                  vtkAbstractWidget *w, CallbackType f)
 {

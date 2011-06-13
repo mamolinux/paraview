@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqOutputWindow.cxx,v $
+   Module:    pqOutputWindow.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -56,6 +56,7 @@ pqOutputWindow::pqOutputWindow(QWidget* Parent) :
   this->Implementation->Ui.setupUi(this);
   this->setObjectName("outputDialog");
   this->setWindowTitle(tr("Output Messages"));
+  this->ShowOutput = true;
 
   QObject::connect(this->Implementation->Ui.clearButton, 
     SIGNAL(clicked(bool)), this, SLOT(clear()));
@@ -76,7 +77,10 @@ void pqOutputWindow::onDisplayText(const QString& text)
   this->Implementation->Ui.consoleWidget->printString(text + "\n");
   cerr << text.toAscii().data() << endl;
 
-  this->show();
+  if (this->ShowOutput)
+    {
+    this->show();
+    }
 }
 
 void pqOutputWindow::onDisplayWarningText(const QString& text)
@@ -84,7 +88,8 @@ void pqOutputWindow::onDisplayWarningText(const QString& text)
   if (
     text.contains("QEventDispatcherUNIX::unregisterTimer", Qt::CaseSensitive) ||
     text.contains("looking for 'HistogramView") || 
-    text.contains("(looking for 'XYPlot")
+    text.contains("(looking for 'XYPlot") ||
+    text.contains("Unrecognised OpenGL version")
     )
     {
     return;
@@ -97,7 +102,10 @@ void pqOutputWindow::onDisplayWarningText(const QString& text)
   this->Implementation->Ui.consoleWidget->printString(text + "\n");
   cerr << text.toAscii().data() << endl;
 
-  this->show();
+  if (this->ShowOutput)
+    {
+    this->show();
+    }
 }
 
 void pqOutputWindow::onDisplayGenericWarningText(const QString& text)
@@ -110,11 +118,21 @@ void pqOutputWindow::onDisplayGenericWarningText(const QString& text)
   this->Implementation->Ui.consoleWidget->printString(text + "\n");
   cerr << text.toAscii().data() << endl;
 
-  this->show();
+  if (this->ShowOutput)
+    {
+    this->show();
+    }
 }
 
 void pqOutputWindow::onDisplayErrorText(const QString& text)
 {
+  if (
+    text.contains("Unrecognised OpenGL version")
+  )
+    {
+    return;
+    }
+
   QTextCharFormat format = this->Implementation->Ui.consoleWidget->getFormat();
   format.setForeground(Qt::darkRed);
   format.clearBackground();
@@ -123,7 +141,10 @@ void pqOutputWindow::onDisplayErrorText(const QString& text)
   this->Implementation->Ui.consoleWidget->printString(text + "\n");
   cerr << text.toAscii().data() << endl;
 
-  this->show();
+  if (this->ShowOutput)
+    {
+    this->show();
+    }
 }
 
 void pqOutputWindow::accept()

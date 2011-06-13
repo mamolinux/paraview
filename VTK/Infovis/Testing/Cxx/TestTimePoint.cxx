@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestTimePoint.cxx,v $
+  Module:    TestTimePoint.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkFieldData.h"
 #include "vtkGraph.h"
@@ -82,7 +83,7 @@ int TestTimePoint(int, char*[])
 
   cerr << "Testing vtkTimePointToString on a vtkTable with datetime array ..." << endl;
   timeToString->SetInput(table);
-  timeToString->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE, "datetime");
+  timeToString->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, "datetime");
   timeToString->SetOutputArrayName("datetime [to string]");
   timeToString->SetISO8601Format(vtkTimePointUtility::ISO8601_DATETIME_MILLIS);
   timeToString->Update();
@@ -101,7 +102,7 @@ int TestTimePoint(int, char*[])
 
   cerr << "Converting string array back to a datetime ..." << endl;
   stringToTime->SetInput(tableOutput);
-  stringToTime->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE, "datetime [to string]");
+  stringToTime->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, "datetime [to string]");
   stringToTime->SetOutputArrayName("datetime [to string] [to datetime]");
   stringToTime->Update();
   tableOutput2 = vtkTable::SafeDownCast(stringToTime->GetOutput());
@@ -124,7 +125,7 @@ int TestTimePoint(int, char*[])
 
   cerr << "Testing vtkTimePointToString on a vtkTable with date array ..." << endl;
   timeToString->SetInput(table);
-  timeToString->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE, "date");
+  timeToString->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, "date");
   timeToString->SetISO8601Format(vtkTimePointUtility::ISO8601_DATE);
   timeToString->SetOutputArrayName("date [to string]");
   timeToString->Update();
@@ -143,7 +144,7 @@ int TestTimePoint(int, char*[])
 
   cerr << "Converting string array back to a date ..." << endl;
   stringToTime->SetInput(tableOutput);
-  stringToTime->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE, "date [to string]");
+  stringToTime->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, "date [to string]");
   stringToTime->SetOutputArrayName("date [to string] [to date]");
   stringToTime->Update();
   tableOutput2 = vtkTable::SafeDownCast(stringToTime->GetOutput());
@@ -166,7 +167,7 @@ int TestTimePoint(int, char*[])
 
   cerr << "Testing vtkTimePointToString on a vtkTable with time array ..." << endl;
   timeToString->SetInput(table);
-  timeToString->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE, "time");
+  timeToString->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, "time");
   timeToString->SetISO8601Format(vtkTimePointUtility::ISO8601_TIME_MILLIS);
   timeToString->SetOutputArrayName("time [to string]");
   timeToString->Update();
@@ -185,7 +186,7 @@ int TestTimePoint(int, char*[])
 
   cerr << "Converting string array back to a time ..." << endl;
   stringToTime->SetInput(tableOutput);
-  stringToTime->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE, "time [to string]");
+  stringToTime->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, "time [to string]");
   stringToTime->SetOutputArrayName("time [to string] [to time]");
   stringToTime->Update();
   tableOutput2 = vtkTable::SafeDownCast(stringToTime->GetOutput());
@@ -215,7 +216,7 @@ int TestTimePoint(int, char*[])
   graph->GetVertexData()->AddArray(dateTimeArray);
 
   timeToString->SetInput(graph);
-  timeToString->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS, "datetime");
+  timeToString->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_VERTICES, "datetime");
   timeToString->SetOutputArrayName("datetime [to string]");
   timeToString->SetISO8601Format(vtkTimePointUtility::ISO8601_DATE);
   timeToString->Update();

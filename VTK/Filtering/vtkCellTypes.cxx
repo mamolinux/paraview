@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCellTypes.cxx,v $
+  Module:    vtkCellTypes.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -15,7 +15,6 @@
 #include "vtkCellTypes.h"
 #include "vtkObjectFactory.h"  
 
-vtkCxxRevisionMacro(vtkCellTypes, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkCellTypes);
 
 // This list should contain the cell class names in
@@ -56,8 +55,8 @@ static const char* vtkCellTypesStrings[] = {
   "vtkQuadraticLinearWedge",
   "vtkBiquadraticQuadraticWedge",
   "vtkBiquadraticQuadraticHexahedron",
-  "UnknownClass",
-  "UnknownClass",
+  "vtkBiQuadraticTriangle",
+  "vtkCubicLine",
   "UnknownClass",
   "UnknownClass",
   "UnknownClass",
@@ -278,7 +277,7 @@ unsigned long vtkCellTypes::GetActualMemorySize()
     size += this->LocationArray->GetActualMemorySize();
     }
 
-  return (unsigned long) ceil((float)size/1024.0); //kilobytes
+  return static_cast<unsigned long>(ceil(size/1024.0)); //kilobytes
 }
 
 

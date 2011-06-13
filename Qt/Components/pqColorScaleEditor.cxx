@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqColorScaleEditor.cxx,v $
+   Module:    pqColorScaleEditor.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -38,66 +38,71 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqApplicationCore.h"
 #include "pqChartValue.h"
-#include "pqColorMapColorChanger.h"
 #include "pqColorMapModel.h"
-#include "pqColorMapWidget.h"
 #include "pqColorPresetManager.h"
 #include "pqColorPresetModel.h"
-#include "pqLineEditNumberValidator.h"
-#include "pqObjectBuilder.h"
+#include "pqCoreUtilities.h"
+#include "pqDataRepresentation.h"
+#include "pqLookupTableManager.h"
+#include "pqOutputPort.h"
 #include "pqPipelineRepresentation.h"
 #include "pqPropertyLinks.h"
-#include "pqRenderView.h"
+#include "pqRenderViewBase.h"
 #include "pqRescaleRange.h"
 #include "pqScalarBarRepresentation.h"
+#include "pqScalarOpacityFunction.h"
 #include "pqScalarsToColors.h"
+#include "pqScatterPlotRepresentation.h"
 #include "pqSignalAdaptors.h"
 #include "pqSMAdaptor.h"
+#include "pqStandardColorLinkAdaptor.h"
+#include "vtkColorTransferFunction.h"
+#include "vtkEventQtSlotConnect.h"
+#include "vtkPiecewiseFunction.h"
+#include "vtkPVTemporalDataInformation.h"
+#include "vtkSMProperty.h"
+#include "vtkSMProxy.h"
+#include "vtkSMPVRepresentationProxy.h"
+#include "vtkTransferFunctionViewer.h"
+#include "vtkType.h"
 
 #include <QCloseEvent>
 #include <QColor>
 #include <QColorDialog>
+#include <QDoubleValidator>
 #include <QGridLayout>
+#include <QIntValidator>
 #include <QItemSelectionModel>
 #include <QList>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPointer>
 #include <QSpacerItem>
 #include <QString>
 #include <QtDebug>
 #include <QVariant>
 
-#include "vtkColorTransferFunction.h"
-#include "vtkEventQtSlotConnect.h"
-#include "vtkPiecewiseFunction.h"
-#include "vtkSMPVRepresentationProxy.h"
-#include "vtkSMProperty.h"
-#include "vtkSMProxy.h"
-#include "vtkTransferFunctionViewer.h"
-#include "vtkType.h"
 
-// Temporary switch
-#define USE_VTK_TFE 1
 
 
 class pqColorScaleEditorForm : public Ui::pqColorScaleDialog
 {
 public:
   pqColorScaleEditorForm();
-  ~pqColorScaleEditorForm() {}
+  ~pqColorScaleEditorForm() { }
 
   pqPropertyLinks Links; // used to link properties on the legend
   pqPropertyLinks ReprLinks; // used to link properties on the representation.
   pqSignalAdaptorColor *TitleColorAdaptor;
   pqSignalAdaptorColor *LabelColorAdaptor;
+  pqStandardColorLinkAdaptor* TitleColorLink;
+  pqStandardColorLinkAdaptor* LabelColorLink;
   pqSignalAdaptorComboBox *TitleFontAdaptor;
   pqSignalAdaptorComboBox *LabelFontAdaptor;
   vtkEventQtSlotConnect *Listener;
-  pqColorMapWidget *Gradient;
   pqColorPresetManager *Presets;
-  QPointer<pqPipelineRepresentation> CurrentDisplay;
+  QPointer<pqDataRepresentation> CurrentDisplay;
   int CurrentIndex;
-  bool HasOpacity;
   bool InSetColors;
   bool IgnoreEditor;
   bool IsDormant;
@@ -111,19 +116,18 @@ pqColorScaleEditorForm::pqColorScaleEditorForm()
 {
   this->TitleColorAdaptor = 0;
   this->LabelColorAdaptor = 0;
+  this->TitleColorLink = 0;
+  this->LabelColorLink = 0;
   this->TitleFontAdaptor = 0;
   this->LabelFontAdaptor = 0;
   this->Listener = 0;
-  this->Gradient = 0;
   this->Presets = 0;
   this->CurrentIndex = -1;
-  this->HasOpacity = false;
   this->InSetColors = false;
   this->IgnoreEditor = false;
   this->IsDormant = true;
   this->MakingLegend = false;
 }
-
 
 //----------------------------------------------------------------------------
 pqColorScaleEditor::pqColorScaleEditor(QWidget *widgetParent)
@@ -133,6 +137,7 @@ pqColorScaleEditor::pqColorScaleEditor(QWidget *widgetParent)
   this->Viewer = vtkTransferFunctionViewer::New();
   this->Display = 0;
   this->ColorMap = 0;
+  this->OpacityFunction = 0;
   this->Legend = 0;
 
   // Set up the ui.
@@ -140,14 +145,14 @@ pqColorScaleEditor::pqColorScaleEditor(QWidget *widgetParent)
   this->Form->Listener = vtkEventQtSlotConnect::New();
   this->Form->Presets = new pqColorPresetManager(this);
   this->Form->Presets->restoreSettings();
-
-#if USE_VTK_TFE
+  this->Form->ColorScale->setToolTip("Note: Use Tab or Shift+Tab to navigate among points.");
+  
   vtkRenderWindow *win = this->Form->ColorScale->GetRenderWindow();
   vtkRenderWindowInteractor *iren = this->Form->ColorScale->GetInteractor();
   this->Viewer->SetInteractor(iren);
   this->Viewer->SetRenderWindow(win);
   this->Viewer->SetTransferFunctionEditorType(vtkTransferFunctionViewer::SIMPLE_1D);
-  this->Viewer->SetModificationTypeToColor();
+  this->Viewer->SetModificationTypeToColorAndOpacity();
   this->Viewer->SetWholeScalarRange(0.0, 1.0);
   this->Viewer->SetVisibleScalarRange(0.0, 1.0);
   this->Viewer->SetLockEndPoints(1);
@@ -168,29 +173,6 @@ pqColorScaleEditor::pqColorScaleEditor(QWidget *widgetParent)
       this, SLOT(handleEditorAddOrDelete()));
   this->Form->Listener->Connect(this->Viewer, vtkCommand::WidgetModifiedEvent,
       this, SLOT(handleEditorCurrentChanged()));
-#else
-  // Hide the qvtk widget and add in a color map widget.
-  QGridLayout *grid = qobject_cast<QGridLayout *>(
-      this->Form->ScalePage->layout());
-  this->Form->Gradient = new pqColorMapWidget();
-  this->Form->ColorScale->hide();
-  grid->addWidget(this->Form->Gradient, 0, 0, 1, 4);
-  pqColorMapModel *colorModel = new pqColorMapModel(this->Form->Gradient);
-  colorModel->setObjectName("ColorModel");
-  this->Form->Gradient->setModel(colorModel);
-
-  new pqColorMapColorChanger(this->Form->Gradient);
-  this->connect(this->Form->Gradient, SIGNAL(currentPointChanged(int)),
-      this, SLOT(setCurrentPoint(int)));
-  this->connect(colorModel, SIGNAL(colorChanged(int, const QColor &)),
-      this, SLOT(setColors()));
-  this->connect(colorModel, SIGNAL(pointAdded(int)),
-      this, SLOT(handleEditorAdd(int)));
-  this->connect(colorModel, SIGNAL(pointRemoved(int)),
-      this, SLOT(handleEditorAddOrDelete()));
-  this->connect(this->Form->Gradient, SIGNAL(pointMoved(int)),
-      this, SLOT(handleEditorPointMoveFinished()));
-#endif
 
   // Initialize the state of some of the controls.
   this->enableRescaleControls(this->Form->UseAutoRescale->isChecked());
@@ -203,22 +185,19 @@ pqColorScaleEditor::pqColorScaleEditor(QWidget *widgetParent)
   this->Form->ColorSpace->addItem("HSV");
   this->Form->ColorSpace->addItem("Wrapped HSV");
   this->Form->ColorSpace->addItem("CIELAB");
+  this->Form->ColorSpace->addItem("Diverging");
 
   // Add the color scale presets menu.
   this->loadBuiltinColorPresets();
 
   // Make sure the line edits only allow number inputs.
-  pqLineEditNumberValidator *validator =
-      new pqLineEditNumberValidator(true, this);
-  this->Form->ScalarValue->installEventFilter(validator);
-  this->Form->Opacity->installEventFilter(validator);
-  validator = new pqLineEditNumberValidator(false, this);
-  this->Form->TableSizeText->installEventFilter(validator);
+  this->Form->ScalarValue->setValidator(new QDoubleValidator(this));
+  this->Form->Opacity->setValidator(new QDoubleValidator(this));
+  this->Form->ScalarOpacityUnitDistance->setValidator(
+    new QDoubleValidator(this));
 
-  // Why are we not using QDoubleValidator?
-  validator = new pqLineEditNumberValidator(true, this);
-  this->Form->TableSizeText->installEventFilter(validator);
-  this->Form->ScalarOpacityUnitDistance->installEventFilter(validator);
+  QIntValidator *intValidator = new QIntValidator(this);
+  this->Form->TableSizeText->setValidator(intValidator);
 
   // Connect the color scale widgets.
   this->connect(this->Form->ScalarValue, SIGNAL(editingFinished()),
@@ -234,9 +213,6 @@ pqColorScaleEditor::pqColorScaleEditor(QWidget *widgetParent)
   this->connect(this->Form->PresetButton, SIGNAL(clicked()),
       this, SLOT(loadPreset()));
 
-  this->connect(this->Form->Component, SIGNAL(activated(int)),
-      this, SLOT(setComponent(int)));
-
   this->connect(this->Form->UseLogScale, SIGNAL(toggled(bool)),
       this, SLOT(setLogScale(bool)));
 
@@ -246,6 +222,8 @@ pqColorScaleEditor::pqColorScaleEditor(QWidget *widgetParent)
       this, SLOT(rescaleToNewRange()));
   this->connect(this->Form->RescaleToDataButton, SIGNAL(clicked()),
       this, SLOT(rescaleToDataRange()));
+  this->connect(this->Form->RescaleToDataOverTimeButton, SIGNAL(clicked()),
+      this, SLOT(rescaleToDataRangeOverTime()));
 
   this->connect(this->Form->UseDiscreteColors, SIGNAL(toggled(bool)),
       this, SLOT(setUseDiscreteColors(bool)));
@@ -277,6 +255,10 @@ pqColorScaleEditor::pqColorScaleEditor(QWidget *widgetParent)
   // Hook the close button up to the accept action.
   this->connect(this->Form->CloseButton, SIGNAL(clicked()),
       this, SLOT(accept()));
+
+  //Hook up the MakeDefaultButton
+  this->connect(this->Form->MakeDefaultButton, SIGNAL(clicked()),
+      this, SLOT(makeDefault()));
 }
 
 pqColorScaleEditor::~pqColorScaleEditor()
@@ -293,7 +275,7 @@ pqColorScaleEditor::~pqColorScaleEditor()
   this->Viewer->Delete();
 }
 
-void pqColorScaleEditor::setRepresentation(pqPipelineRepresentation *display)
+void pqColorScaleEditor::setRepresentation(pqDataRepresentation *display)
 {
   this->Form->CurrentDisplay = display;
   if(this->Form->IsDormant)
@@ -307,6 +289,7 @@ void pqColorScaleEditor::setRepresentation(pqPipelineRepresentation *display)
     }
 
   this->setLegend(0);
+  this->Form->ShowColorLegend->setEnabled(false);
   if(this->Display)
     {
     this->disconnect(this->Display, 0, this, 0);
@@ -320,15 +303,16 @@ void pqColorScaleEditor::setRepresentation(pqPipelineRepresentation *display)
           this->ColorMap->getProxy()->GetProperty("RGBPoints"));
       }
 
-    if(this->Form->HasOpacity)
+    if(this->OpacityFunction)
       {
       this->Form->Listener->Disconnect(
-          this->Display->getScalarOpacityFunctionProxy()->GetProperty("Points"));
+          this->OpacityFunction->getProxy()->GetProperty("Points"));
       }
     }
 
   this->Display = display;
   this->ColorMap = 0;
+  this->OpacityFunction = 0;
   if(this->Display)
     {
     this->connect(this->Display, SIGNAL(destroyed(QObject *)),
@@ -357,8 +341,9 @@ void pqColorScaleEditor::setRepresentation(pqPipelineRepresentation *display)
   this->initColorScale();
   if(this->ColorMap)
     {
-    pqRenderView *renderModule = qobject_cast<pqRenderView *>(
+    pqRenderViewBase *renderModule = qobject_cast<pqRenderViewBase *>(
         this->Display->getView());
+    this->Form->ShowColorLegend->setEnabled(renderModule != 0);
     this->setLegend(this->ColorMap->getScalarBar(renderModule));
     }
 }
@@ -380,7 +365,7 @@ void pqColorScaleEditor::hideEvent(QHideEvent *e)
   QDialog::hideEvent(e);
 
   // Save the current display and view and go dormant.
-  pqPipelineRepresentation *display = this->Form->CurrentDisplay;
+  pqDataRepresentation *display = this->Form->CurrentDisplay;
   this->setRepresentation(0);
   this->Form->IsDormant = true;
   this->Form->CurrentDisplay = display;
@@ -410,38 +395,12 @@ void pqColorScaleEditor::handleEditorAddOrDelete()
     this->setColors();
 
     // Update the current point.
-#if USE_VTK_TFE
     this->Form->CurrentIndex = this->Viewer->GetCurrentElementId();
-#else
-    this->Form->CurrentIndex = this->Form->Gradient->getCurrentPoint();
-#endif
 
     // Update the gui controls.
     this->enablePointControls();
     this->updatePointValues();
     }
-}
-
-void pqColorScaleEditor::handleEditorAdd(int index)
-{
-#if !USE_VTK_TFE
-  if(!this->Form->IgnoreEditor)
-    {
-    this->setColors();
-
-    // Set the new point as the current point.
-    this->Form->Gradient->blockSignals(true);
-    this->Form->Gradient->setCurrentPoint(index);
-    this->Form->Gradient->blockSignals(false);
-    this->Form->CurrentIndex = this->Form->Gradient->getCurrentPoint();
-
-    // Update the gui controls.
-    this->enablePointControls();
-    this->updatePointValues();
-    }
-#else
-  index = index;
-#endif
 }
 
 void pqColorScaleEditor::setColors()
@@ -455,7 +414,6 @@ void pqColorScaleEditor::setColors()
   QList<QVariant> opacityPoints;
   this->Form->InSetColors = true;
 
-#if USE_VTK_TFE
   double rgb[3];
   double scalar = 0.0;
   int total = this->Viewer->GetColorFunction()->GetSize();
@@ -465,38 +423,20 @@ void pqColorScaleEditor::setColors()
       {
       scalar = this->Viewer->GetElementScalar(i);
       rgbPoints << scalar << rgb[0] << rgb[1] << rgb[2];
-      if(this->Form->HasOpacity)
+      if(this->OpacityFunction)
         {
         double opacity = this->Viewer->GetElementOpacity(i);
         opacityPoints << scalar << opacity;
         }
       }
     }
-#else
-  pqColorMapModel *model = this->Form->Gradient->getModel();
-  for(int i = 0; i < model->getNumberOfPoints(); ++i)
-    {
-    QColor color;
-    pqChartValue scalar;
-    model->getPointValue(i, scalar);
-    model->getPointColor(i, color);
-    rgbPoints << scalar.getDoubleValue() <<
-        color.redF() << color.greenF() << color.blueF();
-    if(this->Form->HasOpacity)
-      {
-      pqChartValue opacity;
-      model->getPointOpacity(i, opacity);
-      opacityPoints << scalar.getDoubleValue() << opacity.getDoubleValue();
-      }
-    }
-#endif
 
   vtkSMProxy *lookupTable = this->ColorMap->getProxy();
   pqSMAdaptor::setMultipleElementProperty(
       lookupTable->GetProperty("RGBPoints"), rgbPoints);
-  if(this->Form->HasOpacity)
+  if(this->OpacityFunction)
     {
-    vtkSMProxy *points = this->Display->getScalarOpacityFunctionProxy();
+    vtkSMProxy *points = this->OpacityFunction->getProxy();
     pqSMAdaptor::setMultipleElementProperty(points->GetProperty("Points"),
         opacityPoints);
     points->UpdateVTKObjects();
@@ -509,7 +449,6 @@ void pqColorScaleEditor::setColors()
 
 void pqColorScaleEditor::changeCurrentColor()
 {
-#if USE_VTK_TFE
   // Get the current index color from the viewer.
   double rgb[3];
   unsigned int index = this->Viewer->GetCurrentElementId();
@@ -525,7 +464,6 @@ void pqColorScaleEditor::changeCurrentColor()
       this->setColors();
       }
     }
-#endif
 }
 
 void pqColorScaleEditor::handlePointsChanged()
@@ -540,30 +478,15 @@ void pqColorScaleEditor::handlePointsChanged()
 
     // Load the new points.
     this->Form->IgnoreEditor = true;
-#if !USE_VTK_TFE
-    pqColorMapModel *model = this->Form->Gradient->getModel();
-    model->startModifyingData();
-#endif
     this->loadColorPoints();
 
-#if USE_VTK_TFE
     this->Viewer->Render();
-#else
-    model->finishModifyingData();
-#endif
 
     // Set the current point on the editor.
     if(index != -1)
       {
-  #if USE_VTK_TFE
       this->Viewer->SetCurrentElementId(index);
       this->Form->CurrentIndex = this->Viewer->GetCurrentElementId();
-  #else
-      this->Form->Gradient->blockSignals(true);
-      this->Form->Gradient->setCurrentPoint(index);
-      this->Form->Gradient->blockSignals(false);
-      this->Form->CurrentIndex = this->Form->Gradient->getCurrentPoint();
-  #endif
       }
 
     // Update the displayed values.
@@ -575,14 +498,12 @@ void pqColorScaleEditor::handlePointsChanged()
 
 void pqColorScaleEditor::handleEditorCurrentChanged()
 {
-#if USE_VTK_TFE
   // Get the current index from the viewer.
   if(!this->Form->IgnoreEditor)
     {
     unsigned int id = this->Viewer->GetCurrentElementId();
     this->setCurrentPoint((int)id);
     }
-#endif
 }
 
 void pqColorScaleEditor::setCurrentPoint(int index)
@@ -615,16 +536,19 @@ void pqColorScaleEditor::setValueFromText()
     return;
     }
 
+
+
   // Make sure the value is greater than the previous point and less
   // than the next point.
   bool endpoint = this->Form->CurrentIndex == 0;
-#if USE_VTK_TFE
   if(this->Form->CurrentIndex > 0)
     {
     double prev = this->Viewer->GetElementScalar(this->Form->CurrentIndex - 1);
-    if(value < prev)
+    if(value <= prev)
       {
-      value = prev;
+      // value not acceptable.
+      this->updatePointValues();
+      return;
       }
     }
 
@@ -633,43 +557,19 @@ void pqColorScaleEditor::setValueFromText()
   if(this->Form->CurrentIndex < colors->GetSize() - 1)
     {
     double next = this->Viewer->GetElementScalar(this->Form->CurrentIndex + 1);
-    if(value > next)
+    if(value >= next)
       {
-      value = next;
-      }
-    }
-#else
-  pqColorMapModel *model = this->Form->Gradient->getModel();
-  if(this->Form->CurrentIndex > 0)
-    {
-    pqChartValue prev;
-    model->getPointValue(this->Form->CurrentIndex - 1, prev);
-    if(value < prev)
-      {
-      value = prev.getDoubleValue();
+      // value not acceptable.
+      this->updatePointValues();
+      return;
       }
     }
 
-  endpoint = endpoint ||
-      this->Form->CurrentIndex == model->getNumberOfPoints() - 1;
-  if(this->Form->CurrentIndex < model->getNumberOfPoints() - 1)
-    {
-    pqChartValue next;
-    model->getPointValue(this->Form->CurrentIndex + 1, next);
-    if(value > next)
-      {
-      value = next.getDoubleValue();
-      }
-    }
-#endif
+  
 
   // Set the new value on the point in the editor.
   this->Form->IgnoreEditor = true;
-#if USE_VTK_TFE
   this->Viewer->SetElementScalar(this->Form->CurrentIndex, value);
-#else
-  model->setPointValue(this->Form->CurrentIndex, value);
-#endif
   this->Form->IgnoreEditor = false;
 
   // Update the colors on the proxy.
@@ -682,14 +582,12 @@ void pqColorScaleEditor::setValueFromText()
     this->updateScalarRange(range.first, range.second);
     }
 
-#if USE_VTK_TFE
   this->Viewer->Render();
-#endif
 }
 
 void pqColorScaleEditor::setOpacityFromText()
 {
-  if(this->Form->CurrentIndex == -1 || !this->Form->HasOpacity)
+  if(this->Form->CurrentIndex == -1 || !this->OpacityFunction)
     {
     return;
     }
@@ -716,13 +614,8 @@ void pqColorScaleEditor::setOpacityFromText()
 
   // Set the new opacity on the point in the editor.
   this->Form->IgnoreEditor = true;
-#if USE_VTK_TFE
   this->Viewer->SetElementOpacity(this->Form->CurrentIndex, opacity);
   this->Viewer->Render();
-#else
-  pqColorMapModel *model = this->Form->Gradient->getModel();
-  model->setPointOpacity(this->Form->CurrentIndex, pqChartValue(opacity));
-#endif
   this->Form->IgnoreEditor = false;
 
   // Update the colors on the proxy.
@@ -731,13 +624,8 @@ void pqColorScaleEditor::setOpacityFromText()
 
 void pqColorScaleEditor::setColorSpace(int index)
 {
-#if USE_VTK_TFE
   this->Viewer->SetColorSpace(index);
   this->Viewer->Render();
-#else
-  pqColorMapModel *model = this->Form->Gradient->getModel();
-  model->setColorSpaceFromInt(index);
-#endif
 
   if(this->ColorMap)
     {
@@ -766,7 +654,6 @@ void pqColorScaleEditor::savePreset()
   pqColorPresetModel *model = this->Form->Presets->getModel();
 
   // Save the current color scale settings as a preset.
-#if USE_VTK_TFE
   double rgb[3];
   double scalar = 0.0;
   pqColorMapModel colorMap;
@@ -777,7 +664,7 @@ void pqColorScaleEditor::savePreset()
     if(this->Viewer->GetElementRGBColor(i, rgb))
       {
       scalar = this->Viewer->GetElementScalar(i);
-      if(this->Form->HasOpacity)
+      if(this->OpacityFunction)
         {
         colorMap.addPoint(pqChartValue(scalar),
             QColor::fromRgbF(rgb[0], rgb[1], rgb[2]),
@@ -792,9 +679,6 @@ void pqColorScaleEditor::savePreset()
     }
 
   model->addColorMap(colorMap, "New Color Preset");
-#else
-  model->addColorMap(*this->Form->Gradient->getModel(), "New Color Preset");
-#endif
 
   // Select the newly added item (the last in the list).
   QItemSelectionModel *selection = this->Form->Presets->getSelectionModel();
@@ -822,7 +706,6 @@ void pqColorScaleEditor::loadPreset()
       this->Form->CurrentIndex = -1;
       int colorSpace = colorMap->getColorSpaceAsInt();
 
-#if USE_VTK_TFE
       QColor color;
       pqChartValue value, opacity;
       pqColorMapModel temp(*colorMap);
@@ -836,7 +719,7 @@ void pqColorScaleEditor::loadPreset()
       vtkPiecewiseFunction *opacities = 0;
       vtkColorTransferFunction *colors = this->Viewer->GetColorFunction();
       colors->RemoveAllPoints();
-      if(this->Form->HasOpacity)
+      if(this->OpacityFunction)
         {
         opacities = this->Viewer->GetOpacityFunction();
         opacities->RemoveAllPoints();
@@ -852,7 +735,7 @@ void pqColorScaleEditor::loadPreset()
         temp.getPointValue(i, value);
         colors->AddRGBPoint(value.getDoubleValue(), color.redF(),
             color.greenF(), color.blueF());
-        if(this->Form->HasOpacity)
+        if(this->OpacityFunction)
           {
           temp.getPointOpacity(i, opacity);
           opacities->AddPoint(value.getDoubleValue(),
@@ -863,22 +746,6 @@ void pqColorScaleEditor::loadPreset()
       // Update the color space.
       this->Viewer->SetColorSpace(colorSpace);
       this->Viewer->Render();
-#else
-      pqColorMapModel *model = this->Form->Gradient->getModel();
-      model->startModifyingData();
-      *model = *colorMap;
-      if(this->Form->UseAutoRescale->isChecked() ||
-          colorMap->isRangeNormalized())
-        {
-        QPair<double, double> range = this->ColorMap->getScalarRange();
-        model->setValueRange(range.first, range.second);
-        }
-
-      pqChartValue min, max;
-      model->getValueRange(min, max);
-      this->updateScalarRange(min.getDoubleValue(), max.getDoubleValue());
-      model->finishModifyingData();
-#endif
 
       // Update the color space chooser.
       this->Form->ColorSpace->blockSignals(true);
@@ -907,39 +774,13 @@ void pqColorScaleEditor::loadPreset()
       this->setColors();
 
       // Set up the current point index.
-#if USE_VTK_TFE
       this->Viewer->SetCurrentElementId(0);
       this->Form->CurrentIndex = this->Viewer->GetCurrentElementId();
-#else
-      this->Form->Gradient->blockSignals(true);
-      this->Form->Gradient->setCurrentPoint(0);
-      this->Form->Gradient->blockSignals(false);
-      this->Form->CurrentIndex = this->Form->Gradient->getCurrentPoint();
-#endif
 
       this->enablePointControls();
       this->updatePointValues();
       }
     }
-}
-
-void pqColorScaleEditor::setComponent(int index)
-{
-  int component = this->Form->Component->itemData(index).toInt();
-  this->ColorMap->setVectorMode( 
-    (component == -1) ? pqScalarsToColors::MAGNITUDE : pqScalarsToColors::COMPONENT,
-    component);
-
-  // Update the color legend title.
-  this->setLegendComponent(this->Form->Component->itemText(index));
-
-  // Update the scalar range if the range is set from the data.
-  if(this->Form->UseAutoRescale->isChecked())
-    {
-    this->rescaleToDataRange();
-    }
-
-  this->Display->renderViewEventually();
 }
 
 void pqColorScaleEditor::setLogScale(bool on)
@@ -948,34 +789,13 @@ void pqColorScaleEditor::setLogScale(bool on)
   pqSMAdaptor::setElementProperty(
       lookupTable->GetProperty("UseLogScale"), on ? 1 : 0);
 
-  // If the range is invalid, modify the range for log scale.
-  QPair<double, double> range = this->ColorMap->getScalarRange();
-  if(on && range.first <= 0.0)
-    {
-    // Use a minimum value to make the range valid.
-    range.first = 1.0;
-    if(range.second < range.first)
-      {
-      range.second = 10.0;
-      }
+  // Set the log scale flag on the editor.
+  this->Viewer->GetColorFunction()->SetScale(
+                                           on ? VTK_CTF_LOG10 : VTK_CTF_LINEAR);
+  this->Viewer->Render();
 
-    this->Form->UseAutoRescale->setChecked(false);
-    this->setScalarRange(range.first, range.second);
-    }
-  else
-    {
-    // Set the log scale flag on the editor.
-#if USE_VTK_TFE
-    this->Viewer->GetColorFunction()->SetScale(
-        on ? VTK_CTF_LOG10 : VTK_CTF_LINEAR);
-    this->Viewer->Render();
-#else
-    // TODO
-#endif
-
-    lookupTable->UpdateVTKObjects();
-    this->Display->renderViewEventually();
-    }
+  lookupTable->UpdateVTKObjects();
+  this->Display->renderViewEventually();
 }
 
 void pqColorScaleEditor::setAutoRescale(bool on)
@@ -1003,36 +823,62 @@ void pqColorScaleEditor::rescaleToNewRange()
     }
 }
 
-void pqColorScaleEditor::rescaleToDataRange()
+//-----------------------------------------------------------------------------
+void pqColorScaleEditor::rescaleToDataRangeOverTime()
 {
-  QString colorField = this->Display->getColorField();
-  int component_no = -1;
-  if(this->ColorMap->getVectorMode() == pqScalarsToColors::COMPONENT)
+  if (QMessageBox::warning(
+      pqCoreUtilities::mainWidget(),
+      "Potentially slow operation",
+      "This can potentially take a long time to complete. \n"
+      "Are you sure you want to continue?",
+      QMessageBox::Yes |QMessageBox::No, QMessageBox::No) ==
+    QMessageBox::Yes)
     {
-    component_no = this->ColorMap->getVectorComponent();
+    pqPipelineRepresentation *pipeline =
+      qobject_cast<pqPipelineRepresentation *>(this->Display);
+    if(pipeline)
+      {
+      pipeline->resetLookupTableScalarRangeOverTime();
+      pipeline->renderViewEventually();
+      }
     }
-
-  QPair<double, double> range = 
-      this->Display->getColorFieldRange(colorField, component_no);
-  this->setScalarRange(range.first, range.second);
+  // TODO: Handle all the other representation types!
 }
 
+//-----------------------------------------------------------------------------
+void pqColorScaleEditor::rescaleToDataRange()
+{
+  pqPipelineRepresentation *pipeline =
+      qobject_cast<pqPipelineRepresentation *>(this->Display);
+  //pqBarChartRepresentation *histogram =
+  //    qobject_cast<pqBarChartRepresentation *>(this->Display);
+  pqScatterPlotRepresentation* scatterPlot =
+    qobject_cast<pqScatterPlotRepresentation *>(this->Display);
+  if(pipeline)
+    {
+    pipeline->resetLookupTableScalarRange();
+    pipeline->renderViewEventually();
+    }
+  //else if(histogram)
+  //  {
+  //  histogram->resetLookupTableScalarRange();
+  //  histogram->renderViewEventually();
+  //  }
+  else if(scatterPlot)
+    {
+    scatterPlot->resetLookupTableScalarRange();
+    scatterPlot->renderViewEventually();
+    }
+}
+
+//-----------------------------------------------------------------------------
 void pqColorScaleEditor::setUseDiscreteColors(bool on)
 {
   // Update the color scale widget and gui controls.
   this->enableResolutionControls(on);
-#if USE_VTK_TFE
+
   // TODO?
   this->Viewer->Render();
-#else
-  int tableSize = 0;
-  if(!on)
-    {
-    tableSize = this->Form->TableSizeText->text().toInt();
-    }
-
-  this->Form->Gradient->setTableSize(tableSize);
-#endif
 
   if(this->ColorMap)
     {
@@ -1065,12 +911,8 @@ void pqColorScaleEditor::setSizeFromSlider(int tableSize)
 
 void pqColorScaleEditor::setTableSize(int tableSize)
 {
-#if USE_VTK_TFE
   // TODO?
   this->Viewer->Render();
-#else
-  this->Form->Gradient->setTableSize(tableSize);
-#endif
 
   if(this->ColorMap)
     {
@@ -1085,9 +927,12 @@ void pqColorScaleEditor::setTableSize(int tableSize)
 void pqColorScaleEditor::setScalarRange(double min, double max)
 {
   // Update the opacity function if volume rendering.
-  this->Form->InSetColors = true;
-  this->Display->setScalarOpacityRange(min, max);
-  this->Form->InSetColors = false;
+  if(this->OpacityFunction)
+    {
+    this->Form->InSetColors = true;
+    this->OpacityFunction->setScalarRange(min, max);
+    this->Form->InSetColors = false;
+    }
 
   // Update the color map and the rendered views.
   this->ColorMap->setScalarRange(min, max);
@@ -1098,7 +943,7 @@ void pqColorScaleEditor::checkForLegend()
 {
   if(!this->Form->MakingLegend && this->ColorMap)
     {
-    pqRenderView *view = qobject_cast<pqRenderView *>(
+    pqRenderViewBase *view = qobject_cast<pqRenderViewBase *>(
         this->Display->getView());
     this->setLegend(this->ColorMap->getScalarBar(view));
     }
@@ -1113,13 +958,10 @@ void pqColorScaleEditor::setLegendVisibility(bool visible)
       // Create a scalar bar in the current view. Use the display to
       // set up the title.
       this->Form->MakingLegend = true;
-      pqObjectBuilder *builder =
-          pqApplicationCore::instance()->getObjectBuilder();
-      pqRenderView *renderModule = qobject_cast<pqRenderView *>(
-          this->Display->getView());
-      pqScalarBarRepresentation *legend = builder->createScalarBarDisplay(
-          this->ColorMap, renderModule);
-      legend->makeTitle(this->Display);
+      pqLookupTableManager* lutManager =
+        pqApplicationCore::instance()->getLookupTableManager();
+      pqScalarBarRepresentation* legend = lutManager->setScalarBarVisibility(
+        this->Display->getView(), this->ColorMap, visible);
       this->setLegend(legend);
       this->Form->MakingLegend = false;
       }
@@ -1200,6 +1042,12 @@ void pqColorScaleEditor::loadBuiltinColorPresets()
 {
   pqColorMapModel colorMap;
   pqColorPresetModel *model = this->Form->Presets->getModel();
+  colorMap.setColorSpace(pqColorMapModel::DivergingSpace);
+  colorMap.addPoint(pqChartValue((double)0.0), QColor( 59, 76, 192), 0.0);
+  colorMap.addPoint(pqChartValue((double)1.0), QColor(180,  4,  38), 1.0);
+  model->addBuiltinColorMap(colorMap, "Cool to Warm");
+
+  colorMap.removeAllPoints();
   colorMap.setColorSpace(pqColorMapModel::HsvSpace);
   colorMap.addPoint(pqChartValue((double)0.0), QColor(0, 0, 255), (double)0.0);
   colorMap.addPoint(pqChartValue((double)1.0), QColor(255, 0, 0), (double)0.0);
@@ -1212,13 +1060,19 @@ void pqColorScaleEditor::loadBuiltinColorPresets()
   model->addBuiltinColorMap(colorMap, "Red to Blue Rainbow");
 
   colorMap.removeAllPoints();
-  colorMap.setColorSpace(pqColorMapModel::LabSpace);
+  colorMap.setColorSpace(pqColorMapModel::RgbSpace);
   colorMap.addPoint(pqChartValue((double)0.0), QColor(0,   0,   0  ), (double)0.0);
   colorMap.addPoint(pqChartValue((double)1.0), QColor(255, 255, 255), (double)1.0);
   model->addBuiltinColorMap(colorMap, "Grayscale");
 
   colorMap.removeAllPoints();
-  colorMap.setColorSpace(pqColorMapModel::LabSpace);
+  colorMap.setColorSpace(pqColorMapModel::RgbSpace);
+  colorMap.addPoint(pqChartValue((double)0.0), QColor( 10,  10, 242), (double)0.0);
+  colorMap.addPoint(pqChartValue((double)1.0), QColor(242, 242,  10), (double)1.0);
+  model->addBuiltinColorMap(colorMap, "Blue to Yellow");
+
+  colorMap.removeAllPoints();
+  colorMap.setColorSpace(pqColorMapModel::RgbSpace);
   colorMap.addPoint(pqChartValue((double)0.0), QColor(0,   0,   0  ), (double)0.0);
   colorMap.addPoint(pqChartValue((double)0.4), QColor(230, 0,   0  ), (double)0.4);
   colorMap.addPoint(pqChartValue((double)0.8), QColor(230, 230, 0  ), (double)0.8);
@@ -1230,37 +1084,19 @@ void pqColorScaleEditor::loadBuiltinColorPresets()
   colorMap.addPoint(pqChartValue((double)0.0), QColor(0, 153, 191), (double)0.0);
   colorMap.addPoint(pqChartValue((double)1.0), QColor(196, 119, 87),(double)1.0);
   model->addBuiltinColorMap(colorMap, "CIELab Blue to Red");
-
-  colorMap.removeAllPoints();
-  colorMap.setColorSpace(pqColorMapModel::LabSpace);
-  colorMap.addPoint(pqChartValue((double)0.0  ), QColor( 19, 119, 255), 0.0  );
-  colorMap.addPoint(pqChartValue((double)0.125), QColor(119, 150, 255), 0.125);
-  colorMap.addPoint(pqChartValue((double)0.25 ), QColor(167, 180, 255), 0.25 );
-  colorMap.addPoint(pqChartValue((double)0.375), QColor(210, 214, 255), 0.375);
-  colorMap.addPoint(pqChartValue((double)0.5  ), QColor(241, 241, 241), 0.5  );
-  colorMap.addPoint(pqChartValue((double)0.625), QColor(255, 201, 191), 0.625);
-  colorMap.addPoint(pqChartValue((double)0.75 ), QColor(255, 160, 145), 0.75 );
-  colorMap.addPoint(pqChartValue((double)0.875), QColor(255, 121, 103), 0.875);
-  colorMap.addPoint(pqChartValue((double)1.0  ), QColor(234,  60,  54), 1.0  );
-  model->addBuiltinColorMap(colorMap, "Cool to Warm");
 }
 
 void pqColorScaleEditor::loadColorPoints()
 {
   // Clean up the previous data.
-#if USE_VTK_TFE
   vtkPiecewiseFunction *opacities = 0;
   vtkColorTransferFunction *colors = this->Viewer->GetColorFunction();
   colors->RemoveAllPoints();
-  if(this->Form->HasOpacity)
+  if(this->OpacityFunction)
     {
     opacities = this->Viewer->GetOpacityFunction();
     opacities->RemoveAllPoints();
     }
-#else
-  pqColorMapModel *model = this->Form->Gradient->getModel();
-  model->removeAllPoints();
-#endif
 
   if(this->ColorMap)
     {
@@ -1275,27 +1111,17 @@ void pqColorScaleEditor::loadColorPoints()
         lookupTable->GetProperty("RGBPoints"));
     for(int i = 0; (i + 3) < list.size(); i += 4)
       {
-#if USE_VTK_TFE
       colors->AddRGBPoint(list[i].toDouble(), list[i + 1].toDouble(),
           list[i + 2].toDouble(), list[i + 3].toDouble());
-#else
-      QColor color = QColor::fromRgbF(list[i + 1].toDouble(),
-          list[i + 2].toDouble(), list[i + 3].toDouble());
-      model->addPoint(pqChartValue(list[i].toDouble()), color);
-#endif
       }
 
-    if(this->Form->HasOpacity)
+    if(this->OpacityFunction)
       {
       list = pqSMAdaptor::getMultipleElementProperty(
-          this->Display->getScalarOpacityFunctionProxy()->GetProperty("Points"));
+          this->OpacityFunction->getProxy()->GetProperty("Points"));
       for(int j = 0; (j + 1) < list.size(); j += 2)
         {
-#if USE_VTK_TFE
         opacities->AddPoint(list[j].toDouble(), list[j + 1].toDouble());
-#else
-        // TODO
-#endif
         }
       }
     }
@@ -1308,69 +1134,24 @@ void pqColorScaleEditor::loadColorPoints()
 
 void pqColorScaleEditor::initColorScale()
 {
-  // Set up the component combo box.
-  this->Form->Component->clear();
-  if(this->Display)
-    {
-    int numComponents = this->Display->getColorFieldNumberOfComponents(
-        this->Display->getColorField());
-    this->Form->Component->setEnabled(numComponents > 1);
-    this->Form->ComponentLabel->setEnabled(numComponents > 1);
-    if(numComponents > 1)
-      {
-      this->Form->Component->addItem("Magnitude", QVariant(-1));
-      if(numComponents <= 3)
-        {
-        const char *titles[] = {"X", "Y", "Z"};
-        for(int cc = 0; cc < numComponents; cc++)
-          {
-          this->Form->Component->addItem(titles[cc], QVariant(cc));
-          }
-        }
-      else
-        {
-        for(int cc = 0; cc < numComponents; cc++)
-          {
-          this->Form->Component->addItem(QString::number(cc), QVariant(cc));
-          }
-        }
-
-      int index = 0;
-      if(this->ColorMap->getVectorMode() == pqScalarsToColors::COMPONENT)
-        {
-        index = this->ColorMap->getVectorComponent() + 1;
-        }
-
-      this->Form->Component->setCurrentIndex(index);
-      }
-    }
-
   // Clear any pending changes and clear the current point index.
   this->Form->CurrentIndex = -1;
 
   // Ignore changes during editor setup.
   this->Form->IgnoreEditor = true;
 
-#if !USE_VTK_TFE
-  // Notify the color map model that multiple changes will take place.
-  pqColorMapModel *model = this->Form->Gradient->getModel();
-  model->startModifyingData();
-#endif
-
   // See if the display supports opacity editing.
-  bool usingOpacity = false;
   if(this->Display)
     {
-    usingOpacity = this->Display->getRepresentationType() ==
-        vtkSMPVRepresentationProxy::VOLUME;
+    this->OpacityFunction = this->Display->getScalarOpacityFunction();
     }
 
-  if(usingOpacity != this->Form->HasOpacity)
+  bool usingOpacity = this->OpacityFunction != 0;
+  bool hasOpacity = this->Form->ScalarOpacityUnitDistance->isEnabled();
+  if(usingOpacity != hasOpacity)
     {
-    this->Form->HasOpacity = usingOpacity;
-#if USE_VTK_TFE
     this->Viewer->GetColorFunction()->RemoveAllPoints();
-    if(this->Form->HasOpacity)
+    if(this->OpacityFunction)
       {
       this->Viewer->SetModificationTypeToColorAndOpacity();
       }
@@ -1379,23 +1160,21 @@ void pqColorScaleEditor::initColorScale()
       this->Viewer->GetOpacityFunction()->RemoveAllPoints();
       this->Viewer->SetModificationTypeToColor();
       }
-#else
-    // TODO
-#endif
     }
 
-  if(this->Form->HasOpacity)
+  if(this->OpacityFunction)
     {
     this->Form->Listener->Connect(
-        this->Display->getScalarOpacityFunctionProxy()->GetProperty("Points"),
+        this->OpacityFunction->getProxy()->GetProperty("Points"),
         vtkCommand::ModifiedEvent, this, SLOT(handlePointsChanged()));
     this->Form->ReprLinks.addPropertyLink(
       this->Form->ScalarOpacityUnitDistance, "text", SIGNAL(editingFinished()),
       this->Display->getProxy(),
       this->Display->getProxy()->GetProperty("ScalarOpacityUnitDistance"));
     }
-  this->Form->ScaleLabel->setEnabled(this->Form->HasOpacity);
-  this->Form->ScalarOpacityUnitDistance->setEnabled(this->Form->HasOpacity);
+
+  this->Form->ScaleLabel->setEnabled(usingOpacity);
+  this->Form->ScalarOpacityUnitDistance->setEnabled(usingOpacity);
 
   if(this->ColorMap)
     {
@@ -1421,16 +1200,7 @@ void pqColorScaleEditor::initColorScale()
     this->Form->UseDiscreteColors->setChecked(discretize != 0);
     this->Form->UseDiscreteColors->blockSignals(false);
     this->enableResolutionControls(this->Form->UseDiscreteColors->isChecked());
-#if USE_VTK_TFE
     //this->Viewer->SetTableSize(tableSize); // TODO?
-#else
-    if(!this->Form->UseDiscreteColors->isChecked())
-      {
-      tableSize = 0;
-      }
-
-    this->Form->Gradient->setTableSize(tableSize);
-#endif
 
     // Set up the color space combo box.
     int space = pqSMAdaptor::getElementProperty(
@@ -1455,11 +1225,7 @@ void pqColorScaleEditor::initColorScale()
 
     this->Form->ColorSpace->blockSignals(false);
 
-#if USE_VTK_TFE
     this->Viewer->SetColorSpace(this->Form->ColorSpace->currentIndex());
-#else
-    model->setColorSpaceFromInt(this->Form->ColorSpace->currentIndex());
-#endif
 
     // Set up the log scale checkbox. If the log scale is not valid
     // because of the range, loadColorPoints will clear the flag.
@@ -1469,32 +1235,18 @@ void pqColorScaleEditor::initColorScale()
     this->Form->UseLogScale->blockSignals(false);
 
     // Set the log scale flag on the editor.
-#if USE_VTK_TFE
     this->Viewer->GetColorFunction()->SetScale(
         this->Form->UseLogScale->isChecked() ? VTK_CTF_LOG10 : VTK_CTF_LINEAR);
-#else
-    // TODO
-#endif
     }
 
   // Load the new color points into the editor.
   this->loadColorPoints();
 
-#if USE_VTK_TFE
   this->Viewer->Render();
 
   // Set the current point.
   this->Viewer->SetCurrentElementId(0);
   this->Form->CurrentIndex = this->Viewer->GetCurrentElementId();
-#else
-  model->finishModifyingData();
-
-  // Set the current point.
-  this->Form->Gradient->blockSignals(true);
-  this->Form->Gradient->setCurrentPoint(0);
-  this->Form->Gradient->blockSignals(false);
-  this->Form->CurrentIndex = this->Form->Gradient->getCurrentPoint();
-#endif
 
   // Update the displayed current point index.
   this->Form->IgnoreEditor = false;
@@ -1505,21 +1257,15 @@ void pqColorScaleEditor::initColorScale()
 void pqColorScaleEditor::enablePointControls()
 {
   bool enable = this->Form->CurrentIndex != -1;
-  this->Form->OpacityLabel->setEnabled(this->Form->HasOpacity);
-  this->Form->Opacity->setEnabled(this->Form->HasOpacity && enable);
+  this->Form->OpacityLabel->setEnabled(this->OpacityFunction != 0);
+  this->Form->Opacity->setEnabled(this->OpacityFunction != 0 && enable);
 
   // The endpoint values are not editable if auto rescale is on.
   if(enable && this->Form->UseAutoRescale->isChecked())
     {
     enable = this->Form->CurrentIndex > 0;
-#if USE_VTK_TFE
     vtkColorTransferFunction *colors = this->Viewer->GetColorFunction();
     enable = enable && this->Form->CurrentIndex < colors->GetSize() - 1;
-#else
-    pqColorMapModel *model = this->Form->Gradient->getModel();
-    enable = enable &&
-        this->Form->CurrentIndex < model->getNumberOfPoints() - 1;
-#endif
     }
 
   this->Form->ScalarValue->setEnabled(enable);
@@ -1534,10 +1280,9 @@ void pqColorScaleEditor::updatePointValues()
     }
   else
     {
-#if USE_VTK_TFE
     double value = this->Viewer->GetElementScalar(this->Form->CurrentIndex);
     this->Form->ScalarValue->setText(QString::number(value, 'g', 6));
-    if(this->Form->HasOpacity)
+    if(this->OpacityFunction)
       {
       double opacity = this->Viewer->GetElementOpacity(
           this->Form->CurrentIndex);
@@ -1547,24 +1292,6 @@ void pqColorScaleEditor::updatePointValues()
       {
       this->Form->Opacity->setText("");
       }
-#else
-    pqChartValue value;
-    pqColorMapModel *model = this->Form->Gradient->getModel();
-    model->getPointValue(this->Form->CurrentIndex, value);
-    this->Form->ScalarValue->setText(
-        QString::number(value.getDoubleValue(), 'g', 6));
-    if(this->Form->HasOpacity)
-      {
-      pqChartValue opacity;
-      model->getPointOpacity(this->Form->CurrentIndex, opacity);
-      this->Form->Opacity->setText(
-          QString::number(opacity.getDoubleValue(), 'g', 6));
-      }
-    else
-      {
-      this->Form->Opacity->setText("");
-      }
-#endif
     }
 }
 
@@ -1586,18 +1313,9 @@ void pqColorScaleEditor::updateScalarRange(double min, double max)
   this->Form->MinimumLabel->setText(QString::number(min, 'g', 6));
   this->Form->MaximumLabel->setText(QString::number(max, 'g', 6));
 
-#if USE_VTK_TFE
   // Update the editor scalar range.
   this->Viewer->SetWholeScalarRange(min, max);
   this->Viewer->SetVisibleScalarRange(min, max);
-#endif
-
-  // Check the scalar range when log scale is on.
-  if(this->Form->UseLogScale->isChecked() && min <= 0.0)
-    {
-    // Clear the log scale flag on the editor and proxy.
-    this->Form->UseLogScale->setChecked(false);
-    }
 }
 
 void pqColorScaleEditor::setLegend(pqScalarBarRepresentation *legend)
@@ -1612,6 +1330,10 @@ void pqColorScaleEditor::setLegend(pqScalarBarRepresentation *legend)
     // Clean up the current connections.
     this->disconnect(this->Legend, 0, this, 0);
     this->Form->Links.removeAllPropertyLinks();
+    delete this->Form->TitleColorLink;
+    this->Form->TitleColorLink = 0;
+    delete this->Form->LabelColorLink;
+    this->Form->LabelColorLink = 0;
     }
 
   this->Legend = legend;
@@ -1638,14 +1360,14 @@ void pqColorScaleEditor::setLegend(pqScalarBarRepresentation *legend)
         proxy, proxy->GetProperty("TitleItalic"));
     this->Form->Links.addPropertyLink(
         this->Form->TitleShadow, "checked", SIGNAL(toggled(bool)),
-        proxy, proxy->GetProperty("TitleShadow"));   
+        proxy, proxy->GetProperty("TitleShadow"));
+    this->Form->Links.addPropertyLink(
+        this->Form->TitleFontSize, "value", SIGNAL(editingFinished()),
+        proxy, proxy->GetProperty("TitleFontSize"), 1);
     this->Form->Links.addPropertyLink(
         this->Form->TitleOpacity, "value", SIGNAL(valueChanged(double)),
         proxy, proxy->GetProperty("TitleOpacity"));
 
-    this->Form->Links.addPropertyLink(
-        this->Form->LabelFormat, "text", SIGNAL(textChanged(const QString&)),
-        proxy, proxy->GetProperty("LabelFormat"));   
     this->Form->Links.addPropertyLink(this->Form->LabelColorAdaptor, 
         "color", SIGNAL(colorChanged(const QVariant&)),
         proxy, proxy->GetProperty("LabelColor"));
@@ -1662,13 +1384,34 @@ void pqColorScaleEditor::setLegend(pqScalarBarRepresentation *legend)
         this->Form->LabelShadow, "checked", SIGNAL(toggled(bool)),
         proxy, proxy->GetProperty("LabelShadow"));   
     this->Form->Links.addPropertyLink(
+        this->Form->LabelFontSize, "value", SIGNAL(editingFinished()),
+        proxy, proxy->GetProperty("LabelFontSize"), 1);
+    this->Form->Links.addPropertyLink(
         this->Form->LabelOpacity, "value", SIGNAL(valueChanged(double)),
         proxy, proxy->GetProperty("LabelOpacity"));
-
+    this->Form->Links.addPropertyLink(
+        this->Form->AutomaticLabelFormat, "checked", SIGNAL(toggled(bool)),
+        proxy, proxy->GetProperty("AutomaticLabelFormat"));   
+    this->Form->Links.addPropertyLink(
+        this->Form->LabelFormat, "text", SIGNAL(editingFinished()),
+        proxy, proxy->GetProperty("LabelFormat"));
+    this->connect(this->Form->AutomaticLabelFormat, SIGNAL(toggled(bool)),
+                  this, SLOT(updateLabelFormatControls()));
+    this->updateLabelFormatControls();
+    
     this->Form->Links.addPropertyLink(this->Form->NumberOfLabels,
         "value", SIGNAL(valueChanged(int)),
         proxy, proxy->GetProperty("NumberOfLabels"));
+    this->Form->Links.addPropertyLink(this->Form->AspectRatio,
+                                      "value", SIGNAL(valueChanged(double)),
+                                      proxy, proxy->GetProperty("AspectRatio"));
 
+    // this manages the linking between the global properties and the color
+    // properties.
+    this->Form->TitleColorLink = new pqStandardColorLinkAdaptor(
+      this->Form->TitleColorButton, proxy, "TitleColor");
+    this->Form->LabelColorLink = new pqStandardColorLinkAdaptor(
+      this->Form->LabelColorButton, proxy, "LabelColor");
     // Update the legend title gui.
     this->updateLegendTitle();
     }
@@ -1686,6 +1429,27 @@ void pqColorScaleEditor::enableLegendControls(bool enable)
   this->Form->LabelFrame->setEnabled(enable);
   this->Form->NumberOfLabels->setEnabled(enable);
   this->Form->CountLabel->setEnabled(enable);
+  this->Form->AspectRatio->setEnabled(enable);
+  this->Form->AspectRatioLabel->setEnabled(enable);
 }
 
+void pqColorScaleEditor::updateLabelFormatControls()
+{
+  bool autoFormat = this->Form->AutomaticLabelFormat->isChecked();
+  this->Form->LabelFormatLabel->setEnabled(!autoFormat);
+  this->Form->LabelFormat->setEnabled(!autoFormat);
+}
 
+void pqColorScaleEditor::makeDefault()
+{
+  pqApplicationCore* core = pqApplicationCore::instance();
+  pqLookupTableManager* lut_mgr = core->getLookupTableManager();
+  if (lut_mgr)
+    {
+    lut_mgr->saveLUTAsDefault(this->ColorMap);
+    if(this->OpacityFunction)
+      {
+      lut_mgr->saveOpacityFunctionAsDefault(this->OpacityFunction);
+      }
+    }
+}

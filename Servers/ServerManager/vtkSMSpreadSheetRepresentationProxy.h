@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSpreadSheetRepresentationProxy.h,v $
+  Module:    vtkSMSpreadSheetRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_EXPORT vtkSMSpreadSheetRepresentationProxy :
 {
 public:
   static vtkSMSpreadSheetRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMSpreadSheetRepresentationProxy, 
+  vtkTypeMacro(vtkSMSpreadSheetRepresentationProxy,
     vtkSMBlockDeliveryRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
@@ -57,6 +57,13 @@ public:
   // Indicates if the block for selection output is available on the client.
   virtual bool IsSelectionAvailable(vtkIdType blockid);
 
+  // Description:
+  // Set if the representation should deliver only the selected elements to the
+  // client.
+  vtkSetMacro(SelectionOnly, int);
+  vtkGetMacro(SelectionOnly, int);
+  vtkBooleanMacro(SelectionOnly, int);
+
 //BTX
 protected:
   vtkSMSpreadSheetRepresentationProxy();
@@ -79,10 +86,14 @@ protected:
   // Description:
   // Create the data pipeline.
   virtual bool CreatePipeline(vtkSMSourceProxy* input, int outputport);
-
+  
   void PassEssentialAttributes();
+  void InvokeStartEvent();
+  void InvokeEndEvent();
   vtkSMBlockDeliveryRepresentationProxy* SelectionRepresentation;
 
+  int SelectionOnly;
+  int PreviousSelectionOnly;
 private:
   vtkSMSpreadSheetRepresentationProxy(const vtkSMSpreadSheetRepresentationProxy&); // Not implemented
   void operator=(const vtkSMSpreadSheetRepresentationProxy&); // Not implemented

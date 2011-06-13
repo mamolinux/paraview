@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPDataSetReader.cxx,v $
+  Module:    vtkPDataSetReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -34,7 +34,6 @@
 #include "vtkUnstructuredGrid.h"
 #include "vtkExtentTranslator.h"
 
-vtkCxxRevisionMacro(vtkPDataSetReader, "$Revision: 1.38 $");
 vtkStandardNewMacro(vtkPDataSetReader);
 
 //----------------------------------------------------------------------------
@@ -200,8 +199,6 @@ int vtkPDataSetReader::RequestDataObject(
     }
   
   newOutput->SetPipelineInformation(info);
-  this->GetOutputPortInformation(0)->Set(
-    vtkDataObject::DATA_EXTENT_TYPE(), newOutput->GetExtentType());
   newOutput->Delete();
 
   return 1;
@@ -932,6 +929,7 @@ int vtkPDataSetReader::RequestData(vtkInformation* request,
     output->CopyStructure(data);
     output->SetExtentTranslator(tmp);
     tmp->UnRegister(tmp);
+    output->GetFieldData()->PassData(data->GetFieldData());
     output->GetCellData()->PassData(data->GetCellData());
     output->GetPointData()->PassData(data->GetPointData());
     this->SetNumberOfPieces(0);
@@ -1024,6 +1022,7 @@ int vtkPDataSetReader::PolyDataExecute(vtkInformation*,
 
   append->Update();
   output->CopyStructure(append->GetOutput());
+  output->GetFieldData()->PassData(append->GetOutput()->GetFieldData());
   output->GetCellData()->PassData(append->GetOutput()->GetCellData());
   output->GetPointData()->PassData(append->GetOutput()->GetPointData());
 
@@ -1089,6 +1088,7 @@ int vtkPDataSetReader::UnstructuredGridExecute(
 
   append->Update();
   output->CopyStructure(append->GetOutput());
+  output->GetFieldData()->PassData(append->GetOutput()->GetFieldData());
   output->GetCellData()->PassData(append->GetOutput()->GetCellData());
   output->GetPointData()->PassData(append->GetOutput()->GetPointData());
 

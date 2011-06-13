@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageReader2.h,v $
+  Module:    vtkImageReader2.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -37,7 +37,7 @@ class VTK_IO_EXPORT vtkImageReader2 : public vtkImageAlgorithm
 {
 public:
   static vtkImageReader2 *New();
-  vtkTypeRevisionMacro(vtkImageReader2,vtkImageAlgorithm);
+  vtkTypeMacro(vtkImageReader2,vtkImageAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);   
 
   // Description:
@@ -48,8 +48,10 @@ public:
 
   // Description:
   // Specify a list of file names.  Each file must be a single slice,
-  // and each slice must of the same size. The files must be in the
+  // and each slice must be of the same size. The files must be in the
   // correct order.
+  // Use SetFileName when reading a volume (multiple slice), since
+  // DataExtent will be modified after a SetFileNames call.
   virtual void SetFileNames(vtkStringArray *);
   vtkGetObjectMacro(FileNames, vtkStringArray);
 
@@ -76,9 +78,14 @@ public:
   virtual void SetDataScalarTypeToFloat(){this->SetDataScalarType(VTK_FLOAT);}
   virtual void SetDataScalarTypeToDouble(){this->SetDataScalarType(VTK_DOUBLE);}
   virtual void SetDataScalarTypeToInt(){this->SetDataScalarType(VTK_INT);}
+  virtual void SetDataScalarTypeToUnsignedInt(){this->SetDataScalarType(VTK_UNSIGNED_INT);}
   virtual void SetDataScalarTypeToShort(){this->SetDataScalarType(VTK_SHORT);}
   virtual void SetDataScalarTypeToUnsignedShort()
     {this->SetDataScalarType(VTK_UNSIGNED_SHORT);}
+  virtual void SetDataScalarTypeToChar()
+    {this->SetDataScalarType(VTK_CHAR);}
+  virtual void SetDataScalarTypeToSignedChar()
+    {this->SetDataScalarType(VTK_SIGNED_CHAR);}
   virtual void SetDataScalarTypeToUnsignedChar()
     {this->SetDataScalarType(VTK_UNSIGNED_CHAR);}
 

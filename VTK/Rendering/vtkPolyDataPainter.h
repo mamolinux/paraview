@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolyDataPainter.h,v $
+  Module:    vtkPolyDataPainter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -44,18 +44,23 @@
 #include "vtkPainter.h"
 
 class vtkInformationIntegerKey;
+class vtkInformationObjectBaseKey;
 class vtkPolyData;
 
 class VTK_RENDERING_EXPORT vtkPolyDataPainter : public vtkPainter
 {
 public:
-  vtkTypeRevisionMacro(vtkPolyDataPainter, vtkPainter);
+  vtkTypeMacro(vtkPolyDataPainter, vtkPainter);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
   // Description:
   // Get/set the poly data to render.
-  vtkGetObjectMacro(PolyData, vtkPolyData);
-  virtual void SetPolyData(vtkPolyData *arg);
+  vtkPolyData* GetInputAsPolyData();
+
+  // Description:
+  // Get the output polydata from this Painter. The default 
+  // implementation forwards the input polydata as the output.
+  vtkPolyData* GetOutputAsPolyData();
 
   // Description:
   // Keys used to specify control the behaviour of the painter.
@@ -64,16 +69,23 @@ public:
   static vtkInformationIntegerKey* BUILD_NORMALS();
 
   // Description:
+  // Key added to disable any scalar coloring for the current pass.
+  static vtkInformationIntegerKey* DISABLE_SCALAR_COLOR();
+
+  // Set the mapping between vtkPointData (vtkCellData) arrays and
+  // generic vertex attributes. 
+  static vtkInformationObjectBaseKey* DATA_ARRAY_TO_VERTEX_ATTRIBUTE();
+
+  // Description:
   // Overridden to stop the render call if input polydata is not set,
   // since PolyDataPainter cannot paint without any polydata input.
   virtual void Render(vtkRenderer* renderer, vtkActor* actor, 
-    unsigned long typeflags);
+                      unsigned long typeflags, bool forceCompileOnly);
 
 protected:
   vtkPolyDataPainter();
   ~vtkPolyDataPainter();
 
-  vtkPolyData *PolyData;
   int BuildNormals; // ivar synchornized with this->Information before
     // RenderInternal() is called. The ivar are purposefully protected,
     // the only way to affecting these from outside should be using 
@@ -81,23 +93,9 @@ protected:
   vtkSetMacro(BuildNormals, int);
 
   // Description:
-  // Pass on the information and data (output) from the current
-  // this to the argument painter.
-  virtual void PassInformation(vtkPainter* toPainter);
-
-  // Description:
-  // Take part in garbage collection.
-  virtual void ReportReferences(vtkGarbageCollector *collector);
-
-  // Description:
   // Called before RenderInternal() if the Information has been changed
   // since the last time this method was called.
   virtual void ProcessInformation(vtkInformation*);
-
-  // Description:
-  // Get the output polydata from this Painter. The default 
-  // implementation forwards the input polydata as the output.
-  virtual vtkPolyData* GetOutputData()  { return this->PolyData; }
 
 private:
   vtkPolyDataPainter(const vtkPolyDataPainter &); // Not implemented.

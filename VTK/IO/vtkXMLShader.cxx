@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLShader.cxx,v $
+  Module:    vtkXMLShader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,9 +20,9 @@
 #include "vtkXMLDataElement.h"
 
 #include <vtksys/SystemTools.hxx>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkXMLShader);
-vtkCxxRevisionMacro(vtkXMLShader, "$Revision: 1.7 $");
 vtkCxxSetObjectMacro(vtkXMLShader, SourceLibraryElement, vtkXMLDataElement);
 //-----------------------------------------------------------------------------
 vtkXMLShader::vtkXMLShader()
@@ -149,7 +149,7 @@ void vtkXMLShader::ReadCodeFromFile(const char* filepath)
     }
 
   ifstream ifp;
-  ifp.open(filepath);
+  ifp.open(filepath, ios::binary);
   if (!ifp)
     {
     vtkErrorMacro("Failed to open file " << filepath);
@@ -240,6 +240,42 @@ int vtkXMLShader::GetLocation()
   return vtkXMLShader::LOCATION_NONE;
 }
 
+// ----------------------------------------------------------------------------
+// \post valid_result: result==1 || result==2
+int vtkXMLShader::GetStyle()
+{
+  int result=1;
+  if(this->RootElement)
+    {
+    const char *loc=this->RootElement->GetAttribute("style");
+    if(loc==0)
+      {
+      // fine. this attribute is optional.
+      }
+    else
+      {
+      if(strcmp(loc,"1")==0)
+        {
+        // fine. default value.
+        }
+      else
+        {
+        if(strcmp(loc,"2")==0)
+          {
+          result=2; // new style
+          }
+        else
+          {
+          vtkErrorMacro(<<"style number not supported. Expect 1 or 2. We force it to be 1.");
+          }
+        }
+      }
+    }
+  
+  assert("post valid_result" && (result==1 || result==2) );
+  return result;
+}
+
 //-----------------------------------------------------------------------------
 const char* vtkXMLShader::GetName()
 {
@@ -265,7 +301,7 @@ const char** vtkXMLShader::GetArgs()
   vtksys::SystemTools::Split(this->RootElement->GetAttribute("args"), args, ' ');
   
   int i;
-  int size = args.size();
+  int size = static_cast<int>(args.size());
   if (size == 0)
     {
     return 0;
@@ -276,7 +312,7 @@ const char** vtkXMLShader::GetArgs()
     this->Args[i] = vtksys::SystemTools::DuplicateString(args[i].c_str());
     }
   this->Args[size] = 0;
-  return (const char**)this->Args;
+  return const_cast<const char**>(this->Args);
 }
 
 //-----------------------------------------------------------------------------

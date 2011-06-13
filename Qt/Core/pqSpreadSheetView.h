@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSpreadSheetView.h,v $
+   Module:    pqSpreadSheetView.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -35,9 +35,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqView.h"
 
 class vtkSMSourceProxy;
+class pqDataRepresentation;
+class pqSpreadSheetViewModel;
 
 /// View for spread-sheet view. It can show data from any source/filter on the
-/// client. 
+/// client. Uses pqSpreadSheetViewModel, pqSpreadSheetViewWidget and
+/// pqSpreadSheetViewSelectionModel.
 class PQCORE_EXPORT pqSpreadSheetView : public pqView
 {
   Q_OBJECT
@@ -61,35 +64,52 @@ public:
     const QString& /*filename*/)
     { return false; }
 
-  /// This view does not support image caprture, return 0;
+  /// This view does not support image capture, return 0;
   virtual vtkImageData* captureImage(int /*magnification*/)
     { return 0; }
+  virtual vtkImageData* captureImage(const QSize& asize)
+    { return this->Superclass::captureImage(asize); } 
   
   /// Currently, this view can show only Extraction filters.
   virtual bool canDisplay(pqOutputPort* opPort) const;
+  
+  /// Get the internal model for the view
+  pqSpreadSheetViewModel* getViewModel();
 
-protected slots:
+signals:
+  /// Fired when the currently shown representation changes. \c repr may be
+  /// NULL.
+  void showing(pqDataRepresentation* repr);
+
+public slots:
   /// Called when a new repr is added.
   void onAddRepresentation(pqRepresentation*);
   void onRemoveRepresentation(pqRepresentation*);
 
+protected slots:
   /// Called to ensure that at most 1 repr is visible at a time.
   void updateRepresentationVisibility(pqRepresentation* repr, bool visible);
+
+  /// Called at start of every render. 
+  /// If in "selection-only" mode, and showing composite dataset, we want to make
+  /// sure that we are shown a block with non-empty cells/points (if possible).
+  void onBeginRender();
 
   /// Called at end of every render. We update the table view.
   void onEndRender();
 
   /// When user creates a "surface" selection on the view.
   void onCreateSelection(vtkSMSourceProxy* selSource);
+
+  /// Called when checkbox "Show Only Selected Elements" is updated
+  void onSelectionOnly(int selOnly);
+  
 private:
   pqSpreadSheetView(const pqSpreadSheetView&); // Not implemented.
   void operator=(const pqSpreadSheetView&); // Not implemented.
 
   class pqInternal;
   pqInternal* Internal;
-
-  class pqDelegate;
-  class pqTableView;
 };
 
 #endif

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkProjectedTetrahedraMapper.cxx,v $
+  Module:    vtkProjectedTetrahedraMapper.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -48,7 +48,6 @@
 
 //-----------------------------------------------------------------------------
 
-vtkCxxRevisionMacro(vtkProjectedTetrahedraMapper, "$Revision: 1.10 $");
 
 vtkCxxSetObjectMacro(vtkProjectedTetrahedraMapper,
                      VisibilitySort, vtkVisibilitySort);
@@ -140,9 +139,19 @@ void vtkProjectedTetrahedraMapperTransformPoints(const point_type *in_points,
       {
       float w = (  mat[0*4+3]*in_p[0] + mat[1*4+3]*in_p[1]
                  + mat[2*4+3]*in_p[2] + mat[3*4+3]);
-      out_p[0] /= w;
-      out_p[1] /= w;
-      out_p[2] /= w;
+      if (w > 0.0)
+        {
+        out_p[0] /= w;
+        out_p[1] /= w;
+        out_p[2] /= w;
+        }
+      else
+        {
+        // A negative w probably means the point is behind the viewer.  Things
+        // can get screwy if we try to inverse-project that.  Instead, just
+        // set the position somewhere very far behind us.
+        out_p[2] = -VTK_LARGE_FLOAT;
+        }
       }
     }
 }

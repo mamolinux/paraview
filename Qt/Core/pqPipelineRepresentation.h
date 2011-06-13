@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPipelineRepresentation.h,v $
+   Module:    pqPipelineRepresentation.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -47,10 +47,10 @@ class pqServer;
 class vtkPVArrayInformation;
 class vtkPVDataSetAttributesInformation;
 class vtkPVDataSetAttributesInformation;
-class vtkSMPVRepresentationProxy;
+class vtkSMPropRepresentationProxy;
 
 /// This is PQ representation for a single display. A pqRepresentation represents
-/// a single vtkSMPVRepresentationProxy. The display can be added to
+/// a single vtkSMPropRepresentationProxy. The display can be added to
 /// only one render module or more (ofcouse on the same server, this class
 /// doesn't worry about that.
 class PQCORE_EXPORT pqPipelineRepresentation : public pqDataRepresentation
@@ -66,7 +66,7 @@ public:
   // \c parent:- QObject parent.
   pqPipelineRepresentation( const QString& group, 
                             const QString& name,
-                            vtkSMPVRepresentationProxy* repr, 
+                            vtkSMProxy* repr, 
                             pqServer* server,
                             QObject* parent=NULL);
   virtual ~pqPipelineRepresentation();
@@ -76,7 +76,7 @@ public:
 
 
   // Get the internal display proxy.
-  vtkSMPVRepresentationProxy* getRepresentationProxy() const;
+  vtkSMPropRepresentationProxy* getRepresentationProxy() const;
 
   // Sets the default color mapping for the display.
   // The rules are:
@@ -105,6 +105,11 @@ public:
   /// this display is being colored, if at all.
   QPair<double, double> getColorFieldRange();
 
+  /// Returns if the array (non-qualified array name) is a partial array in the
+  /// indicated fieldType.
+  /// fieldType=vtkSMDataRepresentationProxy::POINT_DATA|CELL_DATA etc.
+  bool isPartial(const QString& array, int fieldType) const;
+
   /// set the array to color the part by
   void setColorField(const QString& field);
 
@@ -117,18 +122,13 @@ public:
   /// field is a string of format "<arrayname> (cell|point)".
   int getColorFieldNumberOfComponents(const QString& field);
 
-  /// Get the data bounds for the input of this display.
-  /// Returns if the operation was successful.
-  bool getDataBounds(double bounds[6]);
-
   /// Returns the proxy for the piecewise function used to
   /// map scalars to opacity.
-  vtkSMProxy* getScalarOpacityFunctionProxy() const;
+  virtual vtkSMProxy* getScalarOpacityFunctionProxy();
 
-  /// Set the scalar range for the opacity function. This
-  /// will rescale all the control points to fit the 
-  /// scalar range.
-  void setScalarOpacityRange(double min, double max);
+  /// Returns the pqScalarOpacityFunction object for the piecewise
+  /// function used to map scalars to opacity.
+  virtual pqScalarOpacityFunction* getScalarOpacityFunction();
 
   /// Set representation on the proxy.
   /// If representation is changed to volume, this method ensures that the
@@ -141,6 +141,17 @@ public:
 
   /// Returns the opacity.
   double getOpacity() const;
+
+
+  void setColor(double R,double G,double B);
+
+
+
+  /// Get/Set the application wide setting for unstructured grid outline
+  /// threshold. If the unstructured grid number of cells exceeds this limit, it
+  /// will be rendered as outline by default. The value is in million cells.
+  static void setUnstructuredGridOutlineThreshold(double millioncells);
+  static double getUnstructuredGridOutlineThreshold();
 signals:
   /// This is fire when any property that affects the color
   /// mode for the display changes.
@@ -151,6 +162,12 @@ public slots:
   // then calling this method resets the table ranges to match the current 
   // range of the selected array.
   void resetLookupTableScalarRange();
+
+  // If lookuptable is set up and is used for coloring,
+  // then calling this method resets the table ranges to match the 
+  // range of the selected array over time. This can potentially be a slow
+  // processes hence use with caution!!!
+  void resetLookupTableScalarRangeOverTime();
 
   /// If color lookuptable is set up and coloring is enabled, the this
   /// ensure that the lookuptable scalar range is greater than than the
@@ -171,10 +188,28 @@ protected slots:
   /// used to color this repr is being used by any other repr. If not, we turn off
   /// the scalar bar.
   void updateScalarBarVisibility(bool visible);
+
+  /// Called when the data is updated. We call updateLookupTableScalarRange() to
+  /// ensure that the lookuptable has correct ranges.
+  void onDataUpdated();
+
+  /// This slot gets called when the input to the representation is "accepted".
+  /// We mark this representation's LUT ranges dirty so that when the pipeline
+  /// finally updates, we can reset the LUT ranges.
+  void onInputAccepted();
 protected:
   /// Creates helper proxies such as as the proxy
   /// for volume opacity function.
   void createHelperProxies();
+  
+  /// Overridden to capture the input's modified signal.
+  virtual void onInputChanged();
+
+  /// Creates a default proxy for volume opacity function.
+  vtkSMProxy* createOpacityFunctionProxy(
+    vtkSMPropRepresentationProxy* repr);
+ 
+  bool UpdateLUTRangesOnDataUpdate;
 
 private:
   class pqInternal;
@@ -185,6 +220,9 @@ private:
     vtkPVArrayInformation*& arrayInfo);
 
   int getNumberOfComponents(const char* arrayname, int fieldType);
+
+  /// Returns the settings key.
+  static const char* UNSTRUCTURED_GRID_OUTLINE_THRESHOLD();
 };
 
 #endif

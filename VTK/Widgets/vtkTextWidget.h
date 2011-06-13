@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTextWidget.h,v $
+  Module:    vtkTextWidget.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,7 @@
 // overlay plane. The text is defined by an instance of vtkTextActor. It uses
 // the event bindings of its superclass (vtkBorderWidget). In addition, when
 // the text is selected, the widget emits a WidgetActivateEvent that
-// observers can watch for. This is useful for opening GUI dialogoues to
+// observers can watch for. This is useful for opening GUI dialogues to
 // adjust font characteristics, etc. (Please see the superclass for a
 // description of event bindings.)
 
@@ -43,7 +43,7 @@ public:
 
   // Description:
   // Standard VTK methods.
-  vtkTypeRevisionMacro(vtkTextWidget,vtkBorderWidget);
+  vtkTypeMacro(vtkTextWidget,vtkBorderWidget);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

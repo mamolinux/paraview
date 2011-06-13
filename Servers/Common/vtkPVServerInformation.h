@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVServerInformation.h,v $
+  Module:    vtkPVServerInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -31,7 +31,7 @@ class VTK_EXPORT vtkPVServerInformation : public vtkPVInformation
 {
 public:
   static vtkPVServerInformation* New();
-  vtkTypeRevisionMacro(vtkPVServerInformation, vtkPVInformation);
+  vtkTypeMacro(vtkPVServerInformation, vtkPVInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -80,6 +80,11 @@ public:
   vtkGetStringMacro(RenderModuleName);
 
   // Description:
+  // Get/Set if the server supports saving OGVs.
+  vtkSetMacro(OGVSupport, int);
+  vtkGetMacro(OGVSupport, int);
+
+  // Description:
   // Get/Set if the server supports saving AVIs.
   vtkSetMacro(AVISupport, int);
   vtkGetMacro(AVISupport, int);
@@ -120,6 +125,7 @@ protected:
   vtkPVServerInformation();
   ~vtkPVServerInformation();
 
+  int OGVSupport;
   int AVISupport;
   int RemoteRendering;
   int TileDimensions[2];

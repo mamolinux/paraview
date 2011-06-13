@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: BoxClipTriangulateAndInterpolate.cxx,v $
+  Module:    BoxClipTriangulateAndInterpolate.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -59,7 +59,7 @@ static void CreateHex(vtkUnstructuredGrid *hex)
   hex->SetPoints(points);
 
   VTK_CREATE(vtkCellArray, cells);
-  cells->Allocate(9);
+  cells->Allocate(8);
   cells->InsertNextCell(8);
   cells->InsertCellPoint(0);
   cells->InsertCellPoint(1);
@@ -97,7 +97,7 @@ static void CreateQuad(vtkPolyData *quad)
   quad->SetPoints(points);
 
   VTK_CREATE(vtkCellArray, cells);
-  cells->Allocate(5);
+  cells->Allocate(4);
   cells->InsertNextCell(4);
   cells->InsertCellPoint(0);
   cells->InsertCellPoint(1);
@@ -127,7 +127,7 @@ static void CreateLine(vtkPolyData *line)
   line->SetPoints(points);
 
   VTK_CREATE(vtkCellArray, cells);
-  cells->Allocate(5);
+  cells->Allocate(4);
   cells->InsertNextCell(4);
   cells->InsertCellPoint(0);
   cells->InsertCellPoint(1);
@@ -173,8 +173,10 @@ static void AddToRenderWindow(vtkRenderWindow *renwin,
                               int x = 0, int y = 0)
 {
   VTK_CREATE(vtkRenderer, renderer);
-  renderer->SetViewport((double)x/NumImagesX, (double)y/NumImagesY,
-                        (double)(x+1)/NumImagesX, (double)(y+1)/NumImagesY);
+  renderer->SetViewport(static_cast<double>(x)/NumImagesX,
+                        static_cast<double>(y)/NumImagesY,
+                        static_cast<double>(x+1)/NumImagesX,
+                        static_cast<double>(y+1)/NumImagesY);
 
   VTK_CREATE(vtkDataSetSurfaceFilter, surface1);
   surface1->SetInputConnection(boxclip->GetOutputPort(0));

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSubPropertyIterator.h,v $
+  Module:    vtkSMSubPropertyIterator.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -32,7 +32,7 @@ class VTK_EXPORT vtkSMSubPropertyIterator : public vtkSMObject
 {
 public:
   static vtkSMSubPropertyIterator* New();
-  vtkTypeRevisionMacro(vtkSMSubPropertyIterator, vtkSMObject);
+  vtkTypeMacro(vtkSMSubPropertyIterator, vtkSMObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

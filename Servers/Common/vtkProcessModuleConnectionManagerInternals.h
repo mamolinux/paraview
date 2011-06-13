@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkProcessModuleConnectionManagerInternals.h,v $
+  Module:    vtkProcessModuleConnectionManagerInternals.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

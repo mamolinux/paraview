@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMDomainIterator.cxx,v $
+  Module:    vtkSMDomainIterator.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkSMPropertyInternals.h"
 
 vtkStandardNewMacro(vtkSMDomainIterator);
-vtkCxxRevisionMacro(vtkSMDomainIterator, "$Revision: 1.2 $");
 
 struct vtkSMDomainIteratorInternals
 {

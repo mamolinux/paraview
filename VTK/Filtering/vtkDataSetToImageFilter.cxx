@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataSetToImageFilter.cxx,v $
+  Module:    vtkDataSetToImageFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkImageData.h"
 #include "vtkInformation.h"
 
-vtkCxxRevisionMacro(vtkDataSetToImageFilter, "$Revision: 1.6 $");
 
 //----------------------------------------------------------------------------
 vtkDataSetToImageFilter::vtkDataSetToImageFilter()
@@ -48,7 +47,7 @@ vtkDataSet *vtkDataSetToImageFilter::GetInput()
     return NULL;
     }
   
-  return (vtkDataSet *)(this->Inputs[0]);
+  return static_cast<vtkDataSet *>(this->Inputs[0]);
 }
 
 //----------------------------------------------------------------------------
@@ -56,7 +55,7 @@ vtkDataSet *vtkDataSetToImageFilter::GetInput()
 void vtkDataSetToImageFilter::ComputeInputUpdateExtents(
   vtkDataObject *data)
 {
-  vtkImageData *output = (vtkImageData *)data;
+  vtkImageData *output = static_cast<vtkImageData *>(data);
   vtkDataSet *input = this->GetInput();
   int *ext;
   

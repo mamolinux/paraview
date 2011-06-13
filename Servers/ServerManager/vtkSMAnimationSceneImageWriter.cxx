@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAnimationSceneImageWriter.cxx,v $
+  Module:    vtkSMAnimationSceneImageWriter.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -34,6 +34,7 @@
 # include "vtkMPEG2Writer.h"
 #endif
 
+#include <vtkstd/algorithm>
 #include <vtkstd/string>
 #include <vtksys/SystemTools.hxx>
 
@@ -45,8 +46,12 @@
 # endif
 #endif
 
+#ifdef VTK_USE_OGGTHEORA_ENCODER
+#  include "vtkOggTheoraWriter.h"
+#  include "vtkPVConfig.h"
+#endif
+
 vtkStandardNewMacro(vtkSMAnimationSceneImageWriter);
-vtkCxxRevisionMacro(vtkSMAnimationSceneImageWriter, "$Revision: 1.8 $");
 vtkCxxSetObjectMacro(vtkSMAnimationSceneImageWriter,
   ImageWriter, vtkImageWriter);
 vtkCxxSetObjectMacro(vtkSMAnimationSceneImageWriter,
@@ -56,7 +61,12 @@ vtkSMAnimationSceneImageWriter::vtkSMAnimationSceneImageWriter()
 {
   this->Magnification = 1;
   this->ErrorCode = 0;
-  this->Quality = 1;
+  this->Quality = 2; // 0 = low, 1 = medium, 2 = high
+#ifdef PARAVIEW_OGGTHEORA_USE_SUBSAMPLING
+  this->Subsampling = 1;
+#else
+  this->Subsampling = 0;
+#endif
   this->ActualSize[0] = this->ActualSize[1] = 0;
 
   this->MovieWriter = 0;
@@ -67,7 +77,7 @@ vtkSMAnimationSceneImageWriter::vtkSMAnimationSceneImageWriter()
   this->Suffix = 0;
   this->FrameRate = 1.0;
 
-  this->BackgroundColor[0] = this->BackgroundColor[1] = 
+  this->BackgroundColor[0] = this->BackgroundColor[1] =
     this->BackgroundColor[2] = 0.0;
 }
 
@@ -105,6 +115,24 @@ bool vtkSMAnimationSceneImageWriter::SaveInitialize()
   this->AnimationScene->SetOverrideStillRender(1);
 
   this->FileCount = 0;
+
+#if !defined(__APPLE__)      
+  // Iterate over all views and enable offscreen rendering. This avoid toggling
+  // of the offscreen rendering flag on every frame.
+  unsigned int num_modules = this->AnimationScene->GetNumberOfViewModules();
+  for (unsigned int cc=0; cc < num_modules; cc++)
+    {
+    vtkSMRenderViewProxy* rmview = vtkSMRenderViewProxy::SafeDownCast(
+      this->AnimationScene->GetViewModule(cc));
+    if (rmview)
+      {
+      if (rmview->GetUseOffscreenRenderingForScreenshots())
+        {
+        rmview->SetUseOffscreen(1);
+        }
+      }
+    }
+#endif      
 
   return true;
 }
@@ -146,13 +174,18 @@ vtkImageData* vtkSMAnimationSceneImageWriter::CaptureViewImage(
   if (rmview)
     {
     return rmview->CaptureWindow(magnification);
-    } 
+    }
   return NULL;
 }
 
 //-----------------------------------------------------------------------------
 void vtkSMAnimationSceneImageWriter::Merge(vtkImageData* dest, vtkImageData* src)
 {
+  if (!src || !dest)
+    {
+    return;
+    }
+
   vtkImageIterator<unsigned char> inIt(src, src->GetExtent());
   int outextent[6];
   src->GetExtent(outextent);
@@ -163,6 +196,11 @@ void vtkSMAnimationSceneImageWriter::Merge(vtkImageData* dest, vtkImageData* src
   int temp = outextent[2];
   outextent[2] = outextent[3];
   outextent[3] = temp;
+  // snap extents to what is available.
+  outextent[0] = vtkstd::max(outextent[0], dest->GetExtent()[0]);
+  outextent[1] = vtkstd::min(outextent[1], dest->GetExtent()[1]);
+  outextent[2] = vtkstd::max(outextent[2], dest->GetExtent()[2]);
+  outextent[3] = vtkstd::min(outextent[3], dest->GetExtent()[3]);
   vtkImageIterator<unsigned char> outIt(dest, outextent);
 
   while (!outIt.IsAtEnd() && !inIt.IsAtEnd())
@@ -203,7 +241,7 @@ bool vtkSMAnimationSceneImageWriter::SaveFrame(double vtkNotUsed(time))
     }
   else if (num_modules == 1)
     {
-    // If only one view, we speed things up slightly by using the 
+    // If only one view, we speed things up slightly by using the
     // captured image directly.
     vtkSMViewProxy* view = this->AnimationScene->GetViewModule(0);
     vtkImageData* capture = this->CaptureViewImage(view, this->Magnification);
@@ -224,15 +262,17 @@ bool vtkSMAnimationSceneImageWriter::SaveFrame(double vtkNotUsed(time))
     this->ImageWriter->SetInput(combinedImage);
     this->ImageWriter->SetFileName(filename.c_str());
     this->ImageWriter->Write();
+    this->ImageWriter->SetInput(0);
 
-    errcode = this->ImageWriter->GetErrorCode(); 
-    this->FileCount = (!errcode)? this->FileCount + 1 : this->FileCount; 
+    errcode = this->ImageWriter->GetErrorCode();
+    this->FileCount = (!errcode)? this->FileCount + 1 : this->FileCount;
 
     }
   else if (this->MovieWriter)
     {
     this->MovieWriter->SetInput(combinedImage);
     this->MovieWriter->Write();
+    this->MovieWriter->SetInput(0);
 
     int alg_error = this->MovieWriter->GetErrorCode();
     int movie_error = this->MovieWriter->GetError();
@@ -244,7 +284,7 @@ bool vtkSMAnimationSceneImageWriter::SaveFrame(double vtkNotUsed(time))
       //Unassigned Error. If this happens the Writer should be changed to set
       //a meaningful error code.
 
-      errcode = vtkErrorCode::UserError;      
+      errcode = vtkErrorCode::UserError;
       }
     else
       {
@@ -257,6 +297,7 @@ bool vtkSMAnimationSceneImageWriter::SaveFrame(double vtkNotUsed(time))
       errcode = alg_error;
       }
     }
+  combinedImage = 0;
 
   if (errcode)
     {
@@ -279,6 +320,19 @@ bool vtkSMAnimationSceneImageWriter::SaveFinalize()
     this->SetMovieWriter(0);
     }
   this->SetImageWriter(0);
+
+  // restore offscreen rendering state.
+  unsigned int num_modules = this->AnimationScene->GetNumberOfViewModules();
+  for (unsigned int cc=0; cc < num_modules; cc++)
+    {
+    vtkSMRenderViewProxy* rmview = vtkSMRenderViewProxy::SafeDownCast(
+      this->AnimationScene->GetViewModule(cc));
+    if (rmview)
+      {
+      rmview->SetUseOffscreen(0);
+      }
+    }
+
   return true;
 }
 
@@ -332,6 +386,17 @@ bool vtkSMAnimationSceneImageWriter::CreateWriter()
     }
 # endif
 #endif
+#ifdef VTK_USE_OGGTHEORA_ENCODER
+  else if (extension == ".ogv" || extension == ".ogg")
+    {
+    vtkOggTheoraWriter *ogvwriter = vtkOggTheoraWriter::New();
+    ogvwriter->SetQuality(this->Quality);
+    ogvwriter->SetRate(
+      static_cast<int>(this->GetFrameRate()));
+    ogvwriter->SetSubsampling(this->GetSubsampling());
+    mwriter = ogvwriter;
+    }
+#endif
   else
     {
     vtkErrorMacro("Unknown extension " << extension.c_str());
@@ -348,7 +413,7 @@ bool vtkSMAnimationSceneImageWriter::CreateWriter()
     if(dot_pos != vtkstd::string::npos)
       {
       this->SetPrefix(filename.substr(0, dot_pos).c_str());
-      this->SetSuffix(filename.substr(dot_pos).c_str()); 
+      this->SetSuffix(filename.substr(dot_pos).c_str());
       }
     else
       {
@@ -389,9 +454,10 @@ void vtkSMAnimationSceneImageWriter::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "Quality: " << this->Quality << endl;
   os << indent << "Magnification: " << this->Magnification << endl;
+  os << indent << "Subsampling: " << this->Subsampling << endl;
   os << indent << "ErrorCode: " << this->ErrorCode << endl;
   os << indent << "FrameRate: " << this->FrameRate << endl;
   os << indent << "BackgroundColor: " << this->BackgroundColor[0]
-    << ", " << this->BackgroundColor[1] << ", " << this->BackgroundColor[2] 
+    << ", " << this->BackgroundColor[1] << ", " << this->BackgroundColor[2]
     << endl;
 }

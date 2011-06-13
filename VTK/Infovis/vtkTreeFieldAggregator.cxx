@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTreeFieldAggregator.cxx,v $
+  Module:    vtkTreeFieldAggregator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,33 +12,36 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkTreeFieldAggregator.h"
-#include "vtkTreeDFSIterator.h"
 
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-#include <vtkCellData.h>
-#include <vtkDataArray.h>
-#include <vtkIntArray.h>
-#include <vtkDoubleArray.h>
-#include <vtkStringArray.h>
-#include <vtkIdList.h>
-#include <math.h>
-#include "vtkTree.h"
+#include "vtkAdjacentVertexIterator.h"
+#include "vtkCellData.h"
+#include "vtkDataArray.h"
+#include "vtkDoubleArray.h"
 #include "vtkGraph.h"
+#include "vtkIdList.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkIntArray.h"
+#include "vtkObjectFactory.h"
+#include "vtkPointData.h"
+#include "vtkSmartPointer.h"
+#include "vtkStringArray.h"
+#include "vtkTree.h"
+#include "vtkTreeDFSIterator.h"
 #include "vtkVariantArray.h"
 
-vtkCxxRevisionMacro(vtkTreeFieldAggregator, "$Revision: 1.7 $");
+#include <math.h>
+
 vtkStandardNewMacro(vtkTreeFieldAggregator);
 
-vtkTreeFieldAggregator::vtkTreeFieldAggregator():MinValue(0.0)
+vtkTreeFieldAggregator::vtkTreeFieldAggregator()
 {
   this->MinValue = 0;
   this->Field = 0;
@@ -72,7 +75,6 @@ int vtkTreeFieldAggregator::RequestData(
   // Check for the existance of the field to be aggregated
   if (!output->GetVertexData()->HasArray(this->Field))
     {
-    //vtkWarningMacro(<< "The field " << this->Field << " was NOT found! Setting LeafVertexUnitSize = true");
     this->LeafVertexUnitSize = true;
     }
     
@@ -123,18 +125,23 @@ int vtkTreeFieldAggregator::RequestData(
     arr->Delete();
     }
 
-  vtkTreeDFSIterator* dfs = vtkTreeDFSIterator::New();
-  vtkIdType nchildren;
-  const vtkIdType* children;
+  // Set up DFS iterator that traverses
+  // children before the parent (i.e. bottom-up).
+  vtkSmartPointer<vtkTreeDFSIterator> dfs = 
+    vtkSmartPointer<vtkTreeDFSIterator>::New();
   dfs->SetTree(output);
   dfs->SetMode(vtkTreeDFSIterator::FINISH);
+
+  // Create a iterator for getting children.
+  vtkSmartPointer<vtkAdjacentVertexIterator> it =
+    vtkSmartPointer<vtkAdjacentVertexIterator>::New();
+
+  // Iterator through the tree, aggregating child values into parent.
   while (dfs->HasNext())
     {
     vtkIdType vertex = dfs->Next();
-    output->GetChildren(vertex, nchildren, children);
-
     double value = 0;
-    if (nchildren == 0)
+    if (output->IsLeaf(vertex))
       {
       value = vtkTreeFieldAggregator::GetDoubleValue(arr, vertex);
       if (this->LogScale)
@@ -148,14 +155,14 @@ int vtkTreeFieldAggregator::RequestData(
       }
     else
       {
-      for (vtkIdType i = 0; i < nchildren; i++)
+      output->GetChildren(vertex, it);
+      while (it->HasNext())
         {
-        value += vtkTreeFieldAggregator::GetDoubleValue(arr, children[i]);
+        value += vtkTreeFieldAggregator::GetDoubleValue(arr, it->Next());
         }
       }
     vtkTreeFieldAggregator::SetDoubleValue(arr, vertex, value);
     }
-  dfs->Delete();
 
   return 1;
 }

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSimpleImageFilterExample.cxx,v $
+  Module:    vtkSimpleImageFilterExample.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkImageData.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkSimpleImageFilterExample, "$Revision: 1.12 $");
 vtkStandardNewMacro(vtkSimpleImageFilterExample);
 
 // The switch statement in Execute will call this method with
@@ -58,9 +57,9 @@ void vtkSimpleImageFilterExample::SimpleExecute(vtkImageData* input,
     // This is simply a #define for a big case list. It handles all
     // data types VTK supports.
     vtkTemplateMacro(
-      vtkSimpleImageFilterExampleExecute( input, output,
-                                          (VTK_TT *)(inPtr), 
-                                          (VTK_TT *)(outPtr)));
+      vtkSimpleImageFilterExampleExecute(input, output,
+                                         static_cast<VTK_TT *>(inPtr), 
+                                         static_cast<VTK_TT *>(outPtr)));
     default:
       vtkGenericWarningMacro("Execute: Unknown input ScalarType");
       return;

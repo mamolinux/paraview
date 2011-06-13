@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAnimationTrack.h,v $
+   Module:    pqAnimationTrack.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2.
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -45,13 +45,17 @@ class pqAnimationKeyFrame;
 class QTWIDGETS_EXPORT pqAnimationTrack : public QObject, public QGraphicsItem
 {
   Q_OBJECT
+  /// Declare the interfaces implemented - fails with Qt 4.5, warns on 4.6
+#if QT_VERSION >= 0x40600
+  Q_INTERFACES(QGraphicsItem)
+#endif
   /// the property animated in this track
   Q_PROPERTY(QVariant property READ property WRITE setProperty)
 public:
 
   pqAnimationTrack(QObject* p = 0);
   ~pqAnimationTrack();
-  
+
   /// number of keyframes
   int count();
   /// get a keyframe
@@ -67,16 +71,23 @@ public:
   void setDeletable(bool d) { this->Deletable = d; }
 
   QVariant property() const;
-  
+
   QRectF boundingRect() const;
-  
+
 public slots:
   void setProperty(const QVariant& p);
 
   void setBoundingRect(const QRectF& r);
 
+  void setEnabled(bool enable)
+    {
+    this->QGraphicsItem::setEnabled(enable);
+    emit this->enabledChanged();
+    }
+
 signals:
   void propertyChanged();
+  void enabledChanged();
 
 protected:
 

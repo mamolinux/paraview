@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVStringArrayHelper.cxx,v $
+  Module:    vtkPVStringArrayHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -23,7 +23,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVStringArrayHelper);
-vtkCxxRevisionMacro(vtkPVStringArrayHelper, "$Revision: 1.2 $");
 
 //----------------------------------------------------------------------------
 class vtkPVStringArrayHelperInternals

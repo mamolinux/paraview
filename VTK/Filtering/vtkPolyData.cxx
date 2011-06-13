@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolyData.cxx,v $
+  Module:    vtkPolyData.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -33,7 +33,6 @@
 #include "vtkTriangleStrip.h"
 #include "vtkVertex.h"
 
-vtkCxxRevisionMacro(vtkPolyData, "$Revision: 1.8 $");
 vtkStandardNewMacro(vtkPolyData);
 
 //----------------------------------------------------------------------------
@@ -90,7 +89,8 @@ vtkPolyData::vtkPolyData ()
 //----------------------------------------------------------------------------
 vtkPolyData::~vtkPolyData()
 {
-  vtkPolyData::Initialize();
+  this->Cleanup();
+
   // Reference to static dummy persists. 
   // Keep destructed dummy from being used again.
   DummyCritSect.Lock();
@@ -173,7 +173,7 @@ int vtkPolyData::GetGhostLevel()
 // Copy the geometric and topological structure of an input poly data object.
 void vtkPolyData::CopyStructure(vtkDataSet *ds)
 {
-  vtkPolyData *pd=(vtkPolyData *)ds;
+  vtkPolyData *pd=static_cast<vtkPolyData *>(ds);
   vtkPointSet::CopyStructure(ds);
 
   if (this->Verts != pd->Verts)
@@ -239,13 +239,6 @@ void vtkPolyData::CopyStructure(vtkDataSet *ds)
     this->Links->UnRegister(this);
     this->Links = NULL;
     }
-
-  // Reset this information to mantain the functionality that was present when
-  // CopyStructure called Initialize, which incorrectly wiped out attribute
-  // data.  Someone MIGHT argue that this isn't the right thing to do.
-  this->Information->Set(vtkDataObject::DATA_PIECE_NUMBER(), -1);
-  this->Information->Set(vtkDataObject::DATA_NUMBER_OF_PIECES(), 0);
-  this->Information->Set(vtkDataObject::DATA_NUMBER_OF_GHOST_LEVELS(), 0);
 }
 
 //----------------------------------------------------------------------------
@@ -812,11 +805,8 @@ vtkCellArray* vtkPolyData::GetStrips()
 }
 
 //----------------------------------------------------------------------------
-// Restore object to initial state. Release memory back to system.
-void vtkPolyData::Initialize()
+void vtkPolyData::Cleanup()
 {
-  vtkPointSet::Initialize();
-
   if ( this->Verts ) 
     {
     this->Verts->UnRegister(this);
@@ -852,12 +842,21 @@ void vtkPolyData::Initialize()
     this->Links->UnRegister(this);
     this->Links = NULL;
     }
+}
+
+//----------------------------------------------------------------------------
+// Restore object to initial state. Release memory back to system.
+void vtkPolyData::Initialize()
+{
+  vtkPointSet::Initialize();
+
+  this->Cleanup();
 
   if(this->Information)
     {
-  this->Information->Set(vtkDataObject::DATA_PIECE_NUMBER(), -1);
-  this->Information->Set(vtkDataObject::DATA_NUMBER_OF_PIECES(), 0);
-  this->Information->Set(vtkDataObject::DATA_NUMBER_OF_GHOST_LEVELS(), 0);
+    this->Information->Set(vtkDataObject::DATA_PIECE_NUMBER(), -1);
+    this->Information->Set(vtkDataObject::DATA_NUMBER_OF_PIECES(), 0);
+    this->Information->Set(vtkDataObject::DATA_NUMBER_OF_GHOST_LEVELS(), 0);
     }
 }
 
@@ -1216,28 +1215,32 @@ void vtkPolyData::Allocate(vtkPolyData *inPolyData, vtkIdType numCells,
   if ( numVerts > 0 )
     {
     cells = vtkCellArray::New();
-    cells->Allocate((int)((double)numVerts/total*numCells),extSize);
+    cells->Allocate(
+      static_cast<int>(static_cast<double>(numVerts)/total*numCells),extSize);
     this->SetVerts(cells);
     cells->Delete();
     }
   if ( numLines > 0 )
     {
     cells = vtkCellArray::New();
-    cells->Allocate((int)((double)numLines/total*numCells),extSize);
+    cells->Allocate(
+      static_cast<int>(static_cast<double>(numLines)/total*numCells),extSize);
     this->SetLines(cells);
     cells->Delete();
     }
   if ( numPolys > 0 )
     {
     cells = vtkCellArray::New();
-    cells->Allocate((int)((double)numPolys/total*numCells),extSize);
+    cells->Allocate(
+      static_cast<int>(static_cast<double>(numPolys)/total*numCells),extSize);
     this->SetPolys(cells);
     cells->Delete();
     }
   if ( numStrips > 0 )
     {
     cells = vtkCellArray::New();
-    cells->Allocate((int)((double)numStrips/total*numCells),extSize);
+    cells->Allocate(
+      static_cast<int>(static_cast<double>(numStrips)/total*numCells),extSize);
     this->SetStrips(cells);
     cells->Delete();
     }
@@ -1936,7 +1939,8 @@ void vtkPolyData::RemoveGhostCells(int level)
     vtkErrorMacro("Poorly formed ghost level array.");
     return;
     }
-  unsigned char* cellGhostLevels =((vtkUnsignedCharArray*)temp)->GetPointer(0);
+  unsigned char* cellGhostLevels =
+    static_cast<vtkUnsignedCharArray*>(temp)->GetPointer(0);
 
   // We may be able to get away wil just creating a CellData object.
   newCellData = vtkCellData::New();
@@ -2032,7 +2036,104 @@ void vtkPolyData::RemoveGhostCells(int level)
 
   this->Squeeze();
 }
+//----------------------------------------------------------------------------
+void  vtkPolyData::RemoveDeletedCells()
+{
+  if (!this->Cells )
+    {
+      return;
+    }
 
+  vtkCellData *newCellData;
+  newCellData = vtkCellData::New();
+  newCellData->CopyAllocate(this->CellData, this->GetNumberOfCells());
+  vtkIdType inCellId=0, outCellId=0;
+  vtkIdType npts=0;
+  vtkIdType *pts=0;
+  vtkIdType c = 0;
+
+  if (this->Verts)
+    {
+    vtkCellArray* newVerts = vtkCellArray::New();
+    newVerts->Allocate(this->Verts->GetSize());
+    for (this->Verts->InitTraversal(); this->Verts->GetNextCell(npts, pts); c++)
+      {
+      if (this->Cells->GetCellType(c)!=VTK_EMPTY_CELL)
+        { // Keep the cell.
+        newVerts->InsertNextCell(npts, pts);
+        newCellData->CopyData(this->CellData, inCellId, outCellId);
+        ++outCellId;
+        } // Keep this cell.
+      ++inCellId;
+      } // for all cells
+    this->SetVerts(newVerts);
+    newVerts->Delete();
+    }
+
+  if (this->Lines)
+    {
+    vtkCellArray* newLines = vtkCellArray::New();
+    newLines->Allocate(this->Lines->GetSize());
+    for (this->Lines->InitTraversal(); this->Lines->GetNextCell(npts, pts); c++)
+      {
+      if (this->Cells->GetCellType(c)!=VTK_EMPTY_CELL)
+        { // Keep the cell.
+        newLines->InsertNextCell(npts, pts);
+        newCellData->CopyData(this->CellData, inCellId, outCellId);
+        ++outCellId;
+        } // Keep this cell.
+      ++inCellId;
+      } // for all cells
+    this->SetLines(newLines);
+    newLines->Delete();
+    }
+  
+  if (this->Polys)
+    {
+    vtkCellArray *newPolys;
+    newPolys = vtkCellArray::New();
+    newPolys->Allocate(this->Polys->GetSize());
+    for (this->Polys->InitTraversal(); this->Polys->GetNextCell(npts, pts); c++)
+      {
+      if (this->Cells->GetCellType(c)!=VTK_EMPTY_CELL)
+        { // Keep the cell.
+        newPolys->InsertNextCell(npts, pts);
+        newCellData->CopyData(this->CellData, inCellId, outCellId);
+        ++outCellId;
+        } // Keep this cell.
+      ++inCellId;
+      } // for all cells
+    this->SetPolys(newPolys);
+    newPolys->Delete();
+    }
+  
+  if (this->Strips)
+    {
+    vtkCellArray* newStrips = vtkCellArray::New();
+    newStrips->Allocate(this->Strips->GetSize());
+    for (this->Strips->InitTraversal(); this->Strips->GetNextCell(npts, pts); c++)
+      {
+      if (this->Cells->GetCellType(c)!=VTK_EMPTY_CELL)
+        { // Keep the cell.
+        newStrips->InsertNextCell(npts, pts);
+        newCellData->CopyData(this->CellData, inCellId, outCellId);
+        ++outCellId;
+        } // Keep this cell.
+      ++inCellId;
+      } // for all cells
+    this->SetStrips(newStrips);
+    newStrips->Delete();
+    }
+
+  
+  // Save the results.
+  if(inCellId != outCellId)
+    { // we have deleted cells so need to update this->Cells
+    this->BuildCells();
+    }
+  this->CellData->ShallowCopy(newCellData);
+  newCellData->Delete();
+}
 //----------------------------------------------------------------------------
 vtkPolyData* vtkPolyData::GetData(vtkInformation* info)
 {
@@ -2058,4 +2159,274 @@ void vtkPolyData::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Number Of Pieces: " << this->GetNumberOfPieces() << endl;
   os << indent << "Piece: " << this->GetPiece() << endl;
   os << indent << "Ghost Level: " << this->GetGhostLevel() << endl;
+}
+
+
+//----------------------------------------------------------------------------
+int vtkPolyData::GetScalarFieldCriticalIndex (vtkIdType pointId, 
+                                              vtkDataArray *scalarField)
+{
+  /* 
+   * implements scalar field critical point classification for manifold 
+   * 2D meshes.
+   */
+
+  /* 
+   * returned value:
+   *   -4: no such field
+   *   -3: attribute check failed
+   *   -2: non 2-manifold star
+   *   -1: regular point
+   *   0: minimum 
+   *   1: saddle 
+   *   2: maximum
+   */
+
+  bool  is_min = true, is_max = true;
+  vtkIdList *starTriangleList = vtkIdList::New(),
+            *lowerLinkPointList = vtkIdList::New(),
+            *upperLinkPointList = vtkIdList::New(),
+            *pointList = NULL;
+  double pointFieldValue = scalarField->GetComponent(pointId, 0),
+         neighborFieldValue = 0;
+
+  if(this->GetNumberOfPoints() != scalarField->GetSize()) 
+    return vtkPolyData::ERR_INCORRECT_FIELD;
+
+  /* make sure the connectivity is built */
+  if(!this->Links) this->BuildLinks();
+
+  /* build the lower and upper links */
+  this->GetPointCells(pointId, starTriangleList);
+  int starNb = starTriangleList->GetNumberOfIds();
+  for(int i = 0; i < starNb; i++)
+    {
+    vtkCell *c = this->GetCell(starTriangleList->GetId(i));
+    pointList = c->GetPointIds();
+    int pointNb = pointList->GetNumberOfIds();
+    if(pointNb != 3)
+      {
+      starTriangleList->Delete();
+      lowerLinkPointList->Delete();
+      upperLinkPointList->Delete();
+      return vtkPolyData::ERR_NON_MANIFOLD_STAR;
+      }
+
+    for(int j = 0; j < pointNb; j++)
+      {
+      vtkIdType  currentPointId = pointList->GetId(j);
+
+      /* quick check for extrema */
+      neighborFieldValue = scalarField->GetComponent(currentPointId, 0);
+      if((currentPointId != pointId)&&(neighborFieldValue == pointFieldValue))
+        {
+        /* simulation of simplicity (Edelsbrunner et al. ACM ToG 1990) */
+        if(currentPointId > pointId)
+          {
+          is_max = false;
+          upperLinkPointList->InsertUniqueId(currentPointId);
+          }
+        if(currentPointId < pointId)
+          {
+          is_min = false;
+          lowerLinkPointList->InsertUniqueId(currentPointId);
+          }
+        }
+      else
+        {
+        if(neighborFieldValue > pointFieldValue)
+          {
+          is_max = false;
+          upperLinkPointList->InsertUniqueId(currentPointId);
+          }
+        if(neighborFieldValue < pointFieldValue)
+          {
+          is_min = false;
+          lowerLinkPointList->InsertUniqueId(currentPointId);
+          }
+        }
+      }
+    }
+
+  if((is_max)||(is_min))
+    {
+    starTriangleList->Delete();
+    lowerLinkPointList->Delete();
+    upperLinkPointList->Delete();
+    if(is_max) return vtkPolyData::MAXIMUM;
+    if(is_min) return vtkPolyData::MINIMUM;
+    }
+
+  /* 
+   * is the vertex really regular?
+   * (lower and upper links are BOTH simply connected)
+   */
+  int visitedPointNb = 0, stackBottom = 0,
+      lowerLinkPointNb = lowerLinkPointList->GetNumberOfIds(),
+      upperLinkPointNb = upperLinkPointList->GetNumberOfIds();
+
+  /* first, check lower link's simply connectedness */
+  vtkIdList *stack = vtkIdList::New();
+  stack->InsertUniqueId(lowerLinkPointList->GetId(0));
+  vtkIdType currentPointId = stack->GetId(stackBottom), nextPointId = -1;
+  do
+    {
+    stackBottom++;
+    vtkIdList *triangleList = vtkIdList::New();
+    this->GetPointCells(currentPointId, triangleList);
+    int triangleNb = triangleList->GetNumberOfIds();
+
+    for(int i = 0; i < triangleNb; i++)
+      {
+      vtkCell *c = this->GetCell(triangleList->GetId(i));
+      pointList = c->GetPointIds();;
+      int pointNb = pointList->GetNumberOfIds();
+
+      if(pointList->IsId(pointId) >= 0)
+        {
+        // those two triangles are in the star of pointId 
+        int j = 0;
+        do
+          {
+          nextPointId = pointList->GetId(j);
+          j++;
+          }while(((nextPointId == pointId)
+          ||(nextPointId == currentPointId))&&(j < pointNb ));
+        }
+
+      if(lowerLinkPointList->IsId(nextPointId) >= 0)
+        {
+        stack->InsertUniqueId(nextPointId);
+        }
+
+      }
+
+    triangleList->Delete();
+    visitedPointNb++;
+
+    currentPointId = stack->GetId(stackBottom), nextPointId = -1;
+
+  }while(stackBottom < stack->GetNumberOfIds());
+
+  if(visitedPointNb != lowerLinkPointNb)
+    {
+    // the lower link is not simply connected, then it's a saddle 
+    stack->Delete();
+    starTriangleList->Delete();
+    lowerLinkPointList->Delete();
+    upperLinkPointList->Delete();
+    return vtkPolyData::SADDLE;
+    }
+
+  /* 
+   * then, check upper link's simply connectedness.
+   * BOTH need to be checked if the 2-manifold has bondary components.
+   */
+  stackBottom = 0;
+  visitedPointNb = 0;
+  stack->Delete();
+  stack = vtkIdList::New();
+  stack->InsertUniqueId(upperLinkPointList->GetId(0));
+  currentPointId = stack->GetId(stackBottom), nextPointId = -1;
+  do
+    {
+    stackBottom++;
+    vtkIdList *triangleList = vtkIdList::New();
+    this->GetPointCells(currentPointId, triangleList);
+    int triangleNb = triangleList->GetNumberOfIds();
+
+    for(int i = 0; i < triangleNb; i++)
+      {
+      vtkCell *c = this->GetCell(triangleList->GetId(i));
+      pointList = c->GetPointIds();
+      int pointNb = pointList->GetNumberOfIds();
+
+      if(pointList->IsId(pointId) >= 0)
+        {
+        // those two triangles are in the star of pointId 
+        int j = 0;
+        do
+          {
+          nextPointId = pointList->GetId(j);
+          j++;
+          }while(((nextPointId == pointId)
+          ||(nextPointId == currentPointId))&&(j < pointNb));
+        }
+
+      if(upperLinkPointList->IsId(nextPointId) >= 0)
+        {
+        stack->InsertUniqueId(nextPointId);
+        }
+      }
+
+    triangleList->Delete();
+    visitedPointNb++;
+
+    currentPointId = stack->GetId(stackBottom), nextPointId = -1;
+    }while(stackBottom < stack->GetNumberOfIds());
+
+  if(visitedPointNb != upperLinkPointNb)
+    {
+    // the upper link is not simply connected, then it's a saddle
+    stack->Delete();
+    starTriangleList->Delete();
+    lowerLinkPointList->Delete();
+    upperLinkPointList->Delete();
+    return vtkPolyData::SADDLE;
+    }
+
+  /* else it's necessarily a regular point (only 4 cases in 2D)*/
+  stack->Delete();
+  starTriangleList->Delete();
+  lowerLinkPointList->Delete();
+  upperLinkPointList->Delete();
+  return vtkPolyData::REGULAR_POINT;
+}
+
+//----------------------------------------------------------------------------
+int vtkPolyData::GetScalarFieldCriticalIndex (vtkIdType pointId, 
+                                              const char* fieldName)
+{
+  /* 
+   * returned value:
+   *   -4: no such field
+   *   -3: attribute check failed
+   *   -2: non 2-manifold star
+   *   -1: regular point
+   *   0: minimum 
+   *   1: saddle 
+   *   2: maximum
+   */
+
+  int fieldId = 0;
+
+  vtkPointData *pointData = this->GetPointData();
+  vtkDataArray *scalarField = pointData->GetArray(fieldName, fieldId);
+
+  if(!scalarField) return vtkPolyData::ERR_NO_SUCH_FIELD;
+
+  return this->GetScalarFieldCriticalIndex(pointId, scalarField);
+
+}
+
+//----------------------------------------------------------------------------
+int vtkPolyData::GetScalarFieldCriticalIndex (vtkIdType pointId, int fieldId)
+{
+  /* 
+   * returned value:
+   *   -4: no such field
+   *   -3: attribute check failed
+   *   -2: non 2-manifold star
+   *   -1: regular point
+   *   0: minimum 
+   *   1: saddle 
+   *   2: maximum
+   */
+
+  vtkPointData *pointData = this->GetPointData();
+  vtkDataArray *scalarField = pointData->GetArray(fieldId);
+
+  if(!scalarField) return vtkPolyData::ERR_NO_SUCH_FIELD;
+
+  return this->GetScalarFieldCriticalIndex(pointId, scalarField);
 }

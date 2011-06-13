@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqObjectInspectorWidget.cxx,v $
+   Module:    pqObjectInspectorWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -33,14 +33,16 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqObjectInspectorWidget.h"
 
 // Qt includes
-#include <QVBoxLayout>
-#include <QScrollArea>
-#include <QPushButton>
-#include <QTabWidget>
 #include <QApplication>
+#include <QDebug>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QSet>
 #include <QStyle>
 #include <QStyleFactory>
 #include <QStyleOption>
+#include <QTabWidget>
+#include <QVBoxLayout>
 
 // ParaView Server Manager includes
 #include <vtkSMProxy.h>
@@ -52,30 +54,36 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqClipPanel.h"
 #include "pqContourPanel.h"
 #include "pqCutPanel.h"
+#include "pqDataRepresentation.h"
+#include "pqDisplayPolicy.h"
 #include "pqExodusIIPanel.h"
-#include "pqExodusPanel.h"
 #include "pqExtractCTHPartsPanel.h"
-#include "pqExtractDataSetsPanel.h"
-#include "pqExtractLocationsPanel.h"
-#include "pqExtractSelectionPanel.h"
-#include "pqExtractSelectionsPanel.h"
-#include "pqExtractThresholdsPanel.h"
 #include "pqGlyphPanel.h"
 #include "pqLoadedFormObjectPanel.h"
+#include "pqNetCDFPanel.h"
 #include "pqObjectBuilder.h"
 #include "pqObjectPanelInterface.h"
 #include "pqParticleTracerPanel.h"
+#include "pqPipelineFilter.h"
 #include "pqPipelineSource.h"
 #include "pqPluginManager.h"
 #include "pqPropertyManager.h"
+#include "pqProxyModifiedStateUndoElement.h"
 #include "pqSelectThroughPanel.h"
 #include "pqServerManagerModel.h"
 #include "pqServerManagerObserver.h"
+#include "pqSettings.h"
 #include "pqStreamTracerPanel.h"
 #include "pqThresholdPanel.h"
 #include "pqUndoStack.h"
 #include "pqView.h"
-#include "pqXDMFPanel.h"
+#include "vtkPVConfig.h" // To get PARAVIEW_USE_*
+#ifdef PARAVIEW_USE_SILO
+#include "pqSiloPanel.h"
+#endif
+
+
+bool pqObjectInspectorWidget::AutoAccept = false;
 
 class pqStandardCustomPanels : public QObject, public pqObjectPanelInterface
 {
@@ -111,10 +119,6 @@ public:
         {
         return new pqStreamTracerPanel(proxy, p);
         }
-      if(QString("ExtractDataSets") == proxy->getProxy()->GetXMLName())
-        {
-        return new pqExtractDataSetsPanel(proxy, p);
-        }
 //      if(QString("ParticleTracer") == proxy->getProxy()->GetXMLName())
 //        {
 //        return new pqParticleTracerPanel(proxy, p);
@@ -123,58 +127,40 @@ public:
         {
         return new pqThresholdPanel(proxy, p);
         }
-      if(QString("ExtractPointSelection") == proxy->getProxy()->GetXMLName())
-        {
-        return new pqExtractSelectionsPanel(proxy, p);
-        }
-      if(QString("ExtractCellSelection") == proxy->getProxy()->GetXMLName())
-        {
-        return new pqExtractSelectionsPanel(proxy, p);
-        }
-      if(QString("ExtractSelections") == proxy->getProxy()->GetXMLName())
-        {
-        return new pqExtractSelectionsPanel(proxy, p);
-        }
-      if(QString("ExtractPointsOverTime") == proxy->getProxy()->GetXMLName())
-        {
-        return new pqExtractSelectionPanel(proxy, p);
-        }
-      if(QString("ExtractCellsOverTime") == proxy->getProxy()->GetXMLName())
-        {
-        return new pqExtractSelectionPanel(proxy, p);
-        }
       if(QString("Contour") == proxy->getProxy()->GetXMLName())
         {
         return new pqContourPanel(proxy, p);
-        }
-      if(QString("SelectThrough") == proxy->getProxy()->GetXMLName())
-        {
-        return new pqExtractSelectionsPanel(proxy, p);
-        //return new pqSelectThroughPanel(proxy, p);
-        }
-      if(QString("ExtractThresholds") == proxy->getProxy()->GetXMLName())
-        {
-        return new pqExtractThresholdsPanel(proxy, p);
         }
       if(QString("CTHPart") == proxy->getProxy()->GetXMLName())
         {
         return new pqExtractCTHPartsPanel(proxy, p);
         }
+      if(QString("RectilinearGridConnectivity") == proxy->getProxy()->GetXMLName())
+        {
+        // allow RectilinearGridConnectivity to reuse the panel of CTHPart
+        return new pqExtractCTHPartsPanel(proxy, p);
+        }
       }
     if(QString("sources") == proxy->getProxy()->GetXMLGroup())
       {
-      if(QString("ExodusReader") == proxy->getProxy()->GetXMLName())
-        {
-        return new pqExodusPanel(proxy, p);
-        }
       if(QString("ExodusIIReader") == proxy->getProxy()->GetXMLName())
         {
         return new pqExodusIIPanel(proxy, p);
         }
-      if(QString("XdmfReader") == proxy->getProxy()->GetXMLName())
+      if(QString("ExodusRestartReader") == proxy->getProxy()->GetXMLName())
         {
-        return new pqXDMFPanel(proxy, p);
+        return new pqExodusIIPanel(proxy, p);
         }
+      if(QString("netCDFReader") == proxy->getProxy()->GetXMLName())
+        {
+        return new pqNetCDFPanel(proxy, p);
+        }
+#ifdef PARAVIEW_USE_SILO
+      if(QString("SiloReader") == proxy->getProxy()->GetXMLName())
+        {
+        return new pqSiloPanel(proxy, p);
+        }
+#endif
       }
     return NULL;
     }
@@ -188,18 +174,14 @@ public:
          QString("ArbitrarySourceGlyph") == proxy->getProxy()->GetXMLName() ||
          QString("Glyph") == proxy->getProxy()->GetXMLName() ||
          QString("StreamTracer") == proxy->getProxy()->GetXMLName() ||
-         QString("ExtractDataSets") == proxy->getProxy()->GetXMLName() ||
+//         QString("ExtractDataSets") == proxy->getProxy()->GetXMLName() ||
 //         QString("ParticleTracer") == proxy->getProxy()->GetXMLName() ||
          QString("Threshold") == proxy->getProxy()->GetXMLName() ||
-         QString("ExtractPointSelection") == proxy->getProxy()->GetXMLName() ||
-         QString("ExtractCellSelection") == proxy->getProxy()->GetXMLName() ||
-         QString("ExtractSelections") == proxy->getProxy()->GetXMLName() ||
-         QString("ExtractPointsOverTime") == proxy->getProxy()->GetXMLName() ||
-         QString("ExtractCellsOverTime") == proxy->getProxy()->GetXMLName() ||
+         QString("ExtractSelection") == proxy->getProxy()->GetXMLName() ||
+         QString("ExtractSelectionOverTime") == proxy->getProxy()->GetXMLName() ||
          QString("Contour") == proxy->getProxy()->GetXMLName() || 
-         QString("SelectThrough") == proxy->getProxy()->GetXMLName() ||
-         QString("ExtractThresholds") == proxy->getProxy()->GetXMLName() 
-        || QString("CTHPart") == proxy->getProxy()->GetXMLName()
+         QString("CTHPart") == proxy->getProxy()->GetXMLName() ||
+         QString("RectilinearGridConnectivity") == proxy->getProxy()->GetXMLName()
         )
         {
         return true;
@@ -207,9 +189,13 @@ public:
       }
     if(QString("sources") == proxy->getProxy()->GetXMLGroup())
       {
-      if(QString("ExodusReader") == proxy->getProxy()->GetXMLName() ||
-         QString("ExodusIIReader") == proxy->getProxy()->GetXMLName() ||
-         QString("XdmfReader") == proxy->getProxy()->GetXMLName())
+      if (QString("ExodusIIReader") == proxy->getProxy()->GetXMLName() ||
+        QString("ExodusRestartReader") == proxy->getProxy()->GetXMLName() ||
+#ifdef PARAVIEW_USE_SILO
+        QString("SiloReader") == proxy->getProxy()->GetXMLName() ||
+#endif
+        QString("netCDFReader") == proxy->getProxy()->GetXMLName()
+         )
         {
         return true;
         }
@@ -225,6 +211,7 @@ pqObjectInspectorWidget::pqObjectInspectorWidget(QWidget *p)
   this->setObjectName("objectInspector");
 
   this->CurrentPanel = 0;
+  this->ShowOnAccept = false;
 
   // get custom panels
   this->StandardCustomPanels = new pqStandardCustomPanels(this);
@@ -267,10 +254,17 @@ pqObjectInspectorWidget::pqObjectInspectorWidget(QWidget *p)
   this->DeleteButton->setObjectName("Delete");
   this->DeleteButton->setText(tr("Delete"));
   this->DeleteButton->setIcon(QIcon(QPixmap(":/QtWidgets/Icons/pqDelete16.png")));
+  
+  this->HelpButton = new QPushButton(this);
+  this->HelpButton->setObjectName("Help");
+  this->HelpButton->setIcon(QIcon(":/pqWidgets/Icons/pqHelp16.png"));
+  this->HelpButton->setEnabled(false);
+  
   buttonlayout->addStretch();
   buttonlayout->addWidget(this->AcceptButton);
   buttonlayout->addWidget(this->ResetButton);
   buttonlayout->addWidget(this->DeleteButton);
+  buttonlayout->addWidget(this->HelpButton);
   buttonlayout->addStretch();
   
   mainLayout->addLayout(buttonlayout);
@@ -279,6 +273,7 @@ pqObjectInspectorWidget::pqObjectInspectorWidget(QWidget *p)
   this->connect(this->AcceptButton, SIGNAL(clicked()), SLOT(accept()));
   this->connect(this->ResetButton, SIGNAL(clicked()), SLOT(reset()));
   this->connect(this->DeleteButton, SIGNAL(clicked()), SLOT(deleteProxy()));
+  this->connect(this->HelpButton, SIGNAL(clicked()), SLOT(showHelp()));
 
   this->AcceptButton->setEnabled(false);
   this->ResetButton->setEnabled(false);
@@ -318,6 +313,14 @@ pqObjectInspectorWidget::pqObjectInspectorWidget(QWidget *p)
   this->connect(pqApplicationCore::instance()->getServerManagerModel(), 
       SIGNAL(connectionAdded(pqPipelineSource*, pqPipelineSource*, int)),
       SLOT(handleConnectionChanged(pqPipelineSource*, pqPipelineSource*)));
+  
+  this->AutoAccept = pqApplicationCore::instance()->settings()->
+    value("autoAccept", false).toBool();
+
+  this->AutoAcceptTimer.setSingleShot(true);
+  this->AutoAcceptTimer.setInterval(1000);  // 1 sec
+  QObject::connect(&this->AutoAcceptTimer, SIGNAL(timeout()),
+                   this, SLOT(accept()));
 
 }
 
@@ -332,8 +335,32 @@ pqObjectInspectorWidget::~pqObjectInspectorWidget()
 }
 
 //-----------------------------------------------------------------------------
+void pqObjectInspectorWidget::setAutoAccept(bool status)
+{
+  pqObjectInspectorWidget::AutoAccept = status;
+}
+
+//-----------------------------------------------------------------------------
+bool pqObjectInspectorWidget::autoAccept()
+{
+  return pqObjectInspectorWidget::AutoAccept;
+}
+
+//-----------------------------------------------------------------------------
 void pqObjectInspectorWidget::canAccept(bool status)
 {
+  if(pqObjectInspectorWidget::AutoAccept && status)
+    {
+    // if its going already, stop it and restart it
+    this->AutoAcceptTimer.stop();
+    this->AutoAcceptTimer.start();
+    return;
+    }
+  else if(pqObjectInspectorWidget::AutoAccept)
+    {
+    this->AutoAcceptTimer.stop();
+    }
+
   this->AcceptButton->setEnabled(status);
 
   bool resetStatus = status;
@@ -363,20 +390,8 @@ void pqObjectInspectorWidget::setProxy(pqProxy *proxy)
     this->CurrentPanel->setObjectName("");
     // We don't delete the panel, it's managed by this->PanelStore.
     // Any deletion of any panel must ensure that call pointers 
-    // to the panel ie. this->CurrentPanel, this->QueuedPanels, and this->PanelStore
+    // to the panel ie. this->CurrentPanel and this->PanelStore
     // are updated so that we don't have any dangling pointers.
-    }
-
-  // we have a proxy with pending changes
-  if(this->AcceptButton->isEnabled())
-    {
-    // save the panel
-    if(this->CurrentPanel)
-      {
-      // QueuedPanels keeps track of all modified panels.
-      this->QueuedPanels.insert(this->CurrentPanel->referenceProxy(),
-        this->CurrentPanel);
-      }
     }
 
   this->CurrentPanel = NULL;
@@ -385,8 +400,10 @@ void pqObjectInspectorWidget::setProxy(pqProxy *proxy)
   if(!proxy)
     {
     this->DeleteButton->setEnabled(false);
+    this->HelpButton->setEnabled(false);
     return;
     }
+  this->HelpButton->setEnabled(true);
 
   // search for a custom form for this proxy with pending changes
   QMap<pqProxy*, pqObjectPanel*>::iterator iter;
@@ -452,6 +469,9 @@ void pqObjectInspectorWidget::setProxy(pqProxy *proxy)
     QObject::connect(this, SIGNAL(viewChanged(pqView*)), 
                      this->CurrentPanel, SLOT(setView(pqView*)));
     
+    QObject::connect(this->CurrentPanel, SIGNAL(modified()),
+      this, SLOT(updateAcceptState()));
+    
     QObject::connect(this->CurrentPanel->referenceProxy(),
       SIGNAL(modifiedStateChanged(pqServerManagerModelItem*)),
       this, SLOT(updateAcceptState()));
@@ -471,36 +491,56 @@ void pqObjectInspectorWidget::setProxy(pqProxy *proxy)
 //-----------------------------------------------------------------------------
 void pqObjectInspectorWidget::accept()
 {
-  pqUndoStack* us = pqApplicationCore::instance()->getUndoStack();
-  if(us)
-    {
-    us->beginUndoSet("Apply");
-    }
-
+  BEGIN_UNDO_SET("Apply");
   emit this->preaccept();
 
-  // accept all queued panels
-  foreach(pqObjectPanel* p, this->QueuedPanels)
+  QSet<pqProxy*> proxies_to_show;
+
+  // accept all panels that are dirty.
+  foreach(pqObjectPanel* panel, this->PanelStore)
     {
-    p->accept();
+    pqProxy* refProxy = panel->referenceProxy();
+    int modified_state = refProxy->modifiedState();
+    if (this->ShowOnAccept && modified_state == pqProxy::UNINITIALIZED)
+      {
+      proxies_to_show.insert(refProxy);
+      }
+    if (modified_state != pqProxy::UNMODIFIED)
+      {
+      panel->accept();
+      }
     }
   
   if (this->CurrentPanel)
     {
+    pqProxy* refProxy = this->CurrentPanel->referenceProxy();
+    int modified_state = refProxy->modifiedState();
+    if (this->ShowOnAccept && modified_state == pqProxy::UNINITIALIZED)
+      {
+      proxies_to_show.insert(refProxy);
+      }
     this->CurrentPanel->accept();
+    }
+
+  foreach (pqProxy* proxy_to_show, proxies_to_show)
+    {
+    pqPipelineSource* source = qobject_cast<pqPipelineSource*>(proxy_to_show);
+    if (source)
+      {
+      this->show(source);
+      pqProxyModifiedStateUndoElement* elem =
+        pqProxyModifiedStateUndoElement::New();
+      elem->MadeUnmodified(source);
+      ADD_UNDO_ELEM(elem);
+      elem->Delete();
+      }
     }
  
   emit this->accepted();
-  
-  this->QueuedPanels.clear();
-  
   emit this->postaccept();
-  
-  if(us)
-    {
-    us->endUndoSet();
-    }
-  
+ 
+  END_UNDO_SET();
+
   // Essential to render all views.
   pqApplicationCore::instance()->render();
 }
@@ -510,12 +550,14 @@ void pqObjectInspectorWidget::reset()
 {
   emit this->prereject();
 
-  // reset all queued panels
-  foreach(pqObjectPanel* p, this->QueuedPanels)
+  // reset all panels that are dirty
+  foreach(pqObjectPanel* p, this->PanelStore)
     {
-    p->reset();
+    if (p->referenceProxy()->modifiedState() != pqProxy::UNMODIFIED)
+      {
+      p->reset();
+      }
     }
-  this->QueuedPanels.clear();
   
   if(this->CurrentPanel)
     {
@@ -548,21 +590,18 @@ void pqObjectInspectorWidget::removeProxy(pqPipelineSource* proxy)
     SIGNAL(modifiedStateChanged(pqServerManagerModelItem*)),
     this, SLOT(updateAcceptState()));
 
-  QMap<pqProxy*, pqObjectPanel*>::iterator iter;
-  iter = this->QueuedPanels.find(proxy);
-  if(iter != this->QueuedPanels.end())
-    {
-    this->QueuedPanels.erase(iter);
-    }
-
-  if(this->CurrentPanel && (this->CurrentPanel->referenceProxy() == proxy))
+  if (this->CurrentPanel && (this->CurrentPanel->referenceProxy() == proxy))
     {
     this->CurrentPanel = NULL;
     }
 
+  QMap<pqProxy*, pqObjectPanel*>::iterator iter;
   iter = this->PanelStore.find(proxy);
   if (iter != this->PanelStore.end())
     {
+    QObject::disconnect(iter.value(), SIGNAL(modified()),
+      this, SLOT(updateAcceptState()));
+
     delete iter.value();
     this->PanelStore.erase(iter);
     }
@@ -579,18 +618,10 @@ void pqObjectInspectorWidget::deleteProxy()
       qobject_cast<pqPipelineSource*>(this->CurrentPanel->referenceProxy());
 
     pqApplicationCore* core = pqApplicationCore::instance();
-    pqUndoStack* us = core->getUndoStack();
-    
-    if (us)
-      {
-      us->beginUndoSet(
-        QString("Delete %1").arg(source->getSMName()));
-      }
+    BEGIN_UNDO_SET(
+      QString("Delete %1").arg(source->getSMName()));
     core->getObjectBuilder()->destroy(source);
-    if (us)
-      {
-      us->endUndoSet();
-      }
+    END_UNDO_SET();
     }
 }
 
@@ -635,6 +666,10 @@ void pqObjectInspectorWidget::updateAcceptState()
       }
     }
   this->canAccept(acceptable);
+  if (acceptable)
+    {
+    emit this->canAccept();
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -648,4 +683,44 @@ void pqObjectInspectorWidget::setView(pqView* _view)
 pqView* pqObjectInspectorWidget::view()
 {
   return this->View;
+}
+
+//-----------------------------------------------------------------------------
+void pqObjectInspectorWidget::showHelp()
+{
+  if(this->CurrentPanel && this->CurrentPanel->referenceProxy())
+    {
+    this->helpRequested(this->CurrentPanel->referenceProxy()->getProxy()->GetXMLName());
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqObjectInspectorWidget::show(pqPipelineSource* source)
+{
+  pqDisplayPolicy* displayPolicy = 
+    pqApplicationCore::instance()->getDisplayPolicy();
+  if (!displayPolicy)
+    {
+    qCritical() << "No display policy defined. Cannot create pending displays.";
+    return;
+    }
+
+  // Create representations for all output ports.
+  for (int cc=0; cc < source->getNumberOfOutputPorts(); cc++)
+    {
+    pqDataRepresentation* repr = displayPolicy->createPreferredRepresentation(
+      source->getOutputPort(cc), this->view(), false);
+    if (!repr || !repr->getView())
+      {
+      continue;
+      }
+
+    pqView* cur_view = repr->getView(); 
+    pqPipelineFilter* filter = qobject_cast<pqPipelineFilter*>(source);
+    if (filter)
+      {
+      filter->hideInputIfRequired(cur_view);
+      }
+    cur_view->render(); // these renders are collapsed.
+    }
 }

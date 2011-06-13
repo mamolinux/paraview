@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkHeap.cxx,v $
+  Module:    vtkHeap.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -15,7 +15,6 @@
 #include "vtkHeap.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkHeap, "$Revision: 1.15 $");
 vtkStandardNewMacro(vtkHeap);
 
 struct vtkTestAlignLong
@@ -137,7 +136,10 @@ void vtkHeap::CleanAll()
 {
   this->Current = this->First;
   if (!this->Current) { return; }
-  while (this->DeleteAndNext());
+  while (this->DeleteAndNext())
+    {
+    ;
+    }
   this->First = this->Current = this->Last = 0;
   this->Position = 0;
 }

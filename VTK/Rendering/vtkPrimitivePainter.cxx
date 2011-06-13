@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPrimitivePainter.cxx,v $
+  Module:    vtkPrimitivePainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,9 +17,12 @@
 
 #include "vtkActor.h"
 #include "vtkCellData.h"
+#include "vtkDataSetAttributes.h"
 #include "vtkGarbageCollector.h"
+#include "vtkGenericVertexAttributeMapping.h"
 #include "vtkInformation.h"
 #include "vtkInformationIntegerKey.h"
+#include "vtkInformationObjectBaseKey.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkPoints.h"
@@ -27,87 +30,117 @@
 #include "vtkProperty.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
+#include "vtkShaderDeviceAdapter.h"
+#include "vtkShaderProgram.h"
 #include "vtkTimerLog.h"
 #include "vtkUnsignedCharArray.h"
+#include "vtkGLSLShaderDeviceAdapter2.h"
+#include "vtkOpenGLProperty.h"
 
-
-vtkCxxRevisionMacro(vtkPrimitivePainter, "$Revision: 1.4 $");
-vtkInformationKeyMacro(vtkPrimitivePainter, DISABLE_SCALAR_COLOR, Integer);
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------------------------
 vtkPrimitivePainter::vtkPrimitivePainter()
 {
-  this->SupportedPrimitive = 0x0; // must be set by subclasses. No primitive 
+  this->SupportedPrimitive = 0x0; // must be set by subclasses. No primitive
                                   // supported by default.
-
   this->DisableScalarColor = 0;
   this->OutputData = vtkPolyData::New();
+  this->GenericVertexAttributes = false;
+  this->MultiTextureAttributes = false;
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------------------------
 vtkPrimitivePainter::~vtkPrimitivePainter()
 {
-  if (this->OutputData)
+  if( this->OutputData )
     {
     this->OutputData->Delete();
     this->OutputData = 0;
     }
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------------------------
 void vtkPrimitivePainter::ReportReferences(vtkGarbageCollector *collector)
 {
   this->Superclass::ReportReferences(collector);
-  vtkGarbageCollectorReport(collector, this->OutputData, 
-    "Output Data");
+  vtkGarbageCollectorReport(collector, this->OutputData, "Output Data");
 }
 
-//-----------------------------------------------------------------------------
-void vtkPrimitivePainter::ProcessInformation(vtkInformation* info)
+//---------------------------------------------------------------------------
+vtkDataObject* vtkPrimitivePainter::GetOutput()
 {
+  return this->OutputData;
+}
+
+//---------------------------------------------------------------------------
+void vtkPrimitivePainter::ProcessInformation(vtkInformation *info)
+{
+  this->GenericVertexAttributes = false;
+  if (info->Has(DATA_ARRAY_TO_VERTEX_ATTRIBUTE()))
+    {
+    vtkGenericVertexAttributeMapping *mappings = 
+      vtkGenericVertexAttributeMapping::SafeDownCast(
+      info->Get(DATA_ARRAY_TO_VERTEX_ATTRIBUTE()));
+    this->GenericVertexAttributes = mappings && 
+      (mappings->GetNumberOfMappings() > 0);
+    this->MultiTextureAttributes = false;
+    if (mappings)
+      {
+      for (unsigned int i = 0; i < mappings->GetNumberOfMappings(); ++i)
+        {
+        if (mappings->GetTextureUnit(i) >= 0)
+          {
+          this->MultiTextureAttributes = true;
+          break;
+          }
+        }
+      }
+    }
+
   if (info->Has(DISABLE_SCALAR_COLOR()) &&
     info->Get(DISABLE_SCALAR_COLOR()) == 1)
     {
-    this->SetDisableScalarColor(1);
+    this->DisableScalarColor = 1;
     }
   else
     {
-    this->SetDisableScalarColor(0);
+    this->DisableScalarColor = 0;
     }
-  this->Superclass::ProcessInformation(info);
 }
 
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------------------------
 void vtkPrimitivePainter::PrepareForRendering(vtkRenderer* renderer,
   vtkActor* actor)
 {
-  // Here, we don't use the this->StaticData flag to mean that the input 
-  // can never change, since the input may be the output of 
+  // Here, we don't use the this->StaticData flag to mean that the input
+  // can never change, since the input may be the output of
   // some filtering painter that filter on actor/renderer properties
-  // and not on the input polydata. Hence the input polydata 
-  // may get modified even if the input to the PolyDataMapper is 
+  // and not on the input polydata. Hence the input polydata
+  // may get modified even if the input to the PolyDataMapper is
   // immutable.
 
   // If the input has changed update the output.
   if (this->OutputUpdateTime < this->MTime ||
-    this->OutputUpdateTime < this->PolyData->GetMTime())
+    this->OutputUpdateTime < this->GetInput()->GetMTime())
     {
-    this->OutputData->ShallowCopy(this->PolyData);
+    this->OutputData->ShallowCopy(this->GetInputAsPolyData());
     this->OutputUpdateTime.Modified();
     }
 
   this->Superclass::PrepareForRendering(renderer, actor);
 }
 
-//-----------------------------------------------------------------------------
-void vtkPrimitivePainter::RenderInternal(vtkRenderer* renderer, vtkActor* act, 
-    unsigned long typeflags)
+//---------------------------------------------------------------------------
+void vtkPrimitivePainter::RenderInternal(vtkRenderer* renderer,
+                                         vtkActor* act,
+                                         unsigned long typeflags,
+                                         bool forceCompileOnly)
 {
-
   unsigned long supported_typeflags = this->SupportedPrimitive & typeflags;
   if (!supported_typeflags)
     {
     // no supported primitive requested to be rendered.
-    this->Superclass::RenderInternal(renderer, act, typeflags);
+      this->Superclass::RenderInternal(renderer, act, typeflags,
+                                       forceCompileOnly);
     return;
     }
 
@@ -126,29 +159,29 @@ void vtkPrimitivePainter::RenderInternal(vtkRenderer* renderer, vtkActor* act,
   vtkDataArray *n;
   vtkDataArray *t;
   int tDim;
-  vtkPolyData *input = this->GetPolyData();
+  vtkPolyData *input = this->GetInputAsPolyData();
   int cellNormals;
   int cellScalars = 0;
   int fieldScalars = 0;
 
-  // get the property 
+  // get the property
   prop = act->GetProperty();
 
-  // get the transparency 
+  // get the transparency
   tran = prop->GetOpacity();
-  
-  // if the primitives are invisible then get out of here 
+
+  // if the primitives are invisible then get out of here
   if (tran <= 0.0)
     {
     return;
     }
 
-  // get the shading interpolation 
+  // get the shading interpolation
   interpolation = prop->GetInterpolation();
 
-  // are they cell or point scalars
   if (!this->DisableScalarColor)
     {
+    // are they cell or point scalars
     c = vtkUnsignedCharArray::SafeDownCast(input->GetPointData()->GetScalars());
     if (!c)
       {
@@ -166,7 +199,7 @@ void vtkPrimitivePainter::RenderInternal(vtkRenderer* renderer, vtkActor* act,
       // fieldScalars flag.
       }
     }
-    
+
   n = input->GetPointData()->GetNormals();
   if (interpolation == VTK_FLAT)
     {
@@ -177,14 +210,14 @@ void vtkPrimitivePainter::RenderInternal(vtkRenderer* renderer, vtkActor* act,
       this->OutputData->GetPointData()->SetNormals(0);
       }
     }
-  
+
   cellNormals = 0;
   if (n == 0 && input->GetCellData()->GetNormals())
     {
     cellNormals = 1;
     n = input->GetCellData()->GetNormals();
     }
-  
+
   unsigned long idx = 0;
   if (n && !cellNormals)
     {
@@ -194,7 +227,7 @@ void vtkPrimitivePainter::RenderInternal(vtkRenderer* renderer, vtkActor* act,
     {
     idx |= VTK_PDM_COLORS;
     if (!fieldScalars && c->GetName())
-      { 
+      {
       // In the future, I will look at the number of components.
       // All paths will have to handle 3 component colors.
       // When using field colors, the c->GetName() condition is not valid,
@@ -219,12 +252,12 @@ void vtkPrimitivePainter::RenderInternal(vtkRenderer* renderer, vtkActor* act,
 
   // Texture and color by texture
   t = input->GetPointData()->GetTCoords();
-  if ( t ) 
+  if ( t )
     {
     tDim = t->GetNumberOfComponents();
-    if (tDim > 2)
+    if (tDim > 3)
       {
-      vtkDebugMacro(<< "Currently only 1d and 2d textures are supported.\n");
+      vtkDebugMacro(<< "Currently only 1d, 2d and 3d texture coordinates are supported.\n");
       t = NULL;
       }
     }
@@ -235,9 +268,45 @@ void vtkPrimitivePainter::RenderInternal(vtkRenderer* renderer, vtkActor* act,
     idx |= VTK_PDM_TCOORDS;
     }
 
+  if (!act)
+    {
+    vtkErrorMacro("No actor");
+    }
+
+  vtkShaderDeviceAdapter *shaderDevice = NULL;
+  vtkGLSLShaderDeviceAdapter2 *shaderDevice2 = NULL;
+
+  if (prop->GetShading())
+    {
+    if ( prop->GetShaderProgram())
+      {
+      shaderDevice = prop->GetShaderProgram()->GetShaderDeviceAdapter();
+      }
+    vtkOpenGLProperty *oglProp=vtkOpenGLProperty::SafeDownCast(prop);
+    if (oglProp->GetCurrentShaderProgram2()!=0)
+      {
+      shaderDevice2=oglProp->GetShaderDeviceAdapter2();
+      }
+    }
+
+  if (shaderDevice && this->GenericVertexAttributes)
+    {
+    idx |= VTK_PDM_GENERIC_VERTEX_ATTRIBUTES;
+    }
+  
+  if (shaderDevice2 && this->GenericVertexAttributes)
+    {
+    idx |= VTK_PDM_GENERIC_VERTEX_ATTRIBUTES;
+    }
+
+  if (this->MultiTextureAttributes)
+    {
+    idx |= VTK_PDM_GENERIC_VERTEX_ATTRIBUTES;
+    }
+
   if (this->RenderPrimitive(idx, n, c, t, renderer))
     {
-    // subclass rendered the supported primitive successfully. 
+    // subclass rendered the supported primitive successfully.
     // The delegate need not render it.
     typeflags &= (~this->SupportedPrimitive);
     }
@@ -245,11 +314,10 @@ void vtkPrimitivePainter::RenderInternal(vtkRenderer* renderer, vtkActor* act,
   this->Timer->StopTimer();
   this->TimeToDraw = this->Timer->GetElapsedTime();
 
-  this->Superclass::RenderInternal(renderer, act, typeflags);
+  this->Superclass::RenderInternal(renderer, act, typeflags,forceCompileOnly);
 }
 
-
-//-----------------------------------------------------------------------------
+//---------------------------------------------------------------------------
 void vtkPrimitivePainter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqUndoStack.h,v $
+   Module:    pqUndoStack.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -40,6 +40,8 @@ class vtkSMUndoElement;
 class vtkSMUndoStack;
 class vtkSMUndoStackBuilder;
 class vtkUndoElement;
+class vtkUndoSet; //vistrails
+class vtkPVXMLElement; //vistrails
 
 /// pqUndoStack represents a vtkSMUndoStack along with a
 /// a vtkSMUndoStackBuilder. It provides Qt slots to call
@@ -81,6 +83,12 @@ public:
   /// Get if the stack is currently being undone/redone.
   bool getInUndo() const;
   bool getInRedo() const;
+
+  /// vistrails - push an undo set directly onto the undo stack (don't apply the changes - we want to be able to undo them)
+  void Push(const char *label, vtkUndoSet *set);
+  vtkUndoSet* getLastUndoSet(); //vistrails
+  vtkUndoSet* getUndoSetFromXML(vtkPVXMLElement *root); //vistrails
+
 
 public slots:
   void beginUndoSet(QString label);
@@ -136,5 +144,60 @@ private:
 };
 
 
+#include "pqApplicationCore.h"
+
+inline void BEGIN_UNDO_SET(const QString& name)
+{
+  pqUndoStack* usStack = pqApplicationCore::instance()->getUndoStack();
+  if (usStack)
+    {
+    usStack->beginUndoSet(name);
+    }
+}
+
+inline void END_UNDO_SET()
+{
+  pqUndoStack* usStack = pqApplicationCore::instance()->getUndoStack();
+  if (usStack)
+    {
+    usStack->endUndoSet();
+    }
+}
+
+inline void CLEAR_UNDO_STACK()
+{
+  pqUndoStack* usStack = pqApplicationCore::instance()->getUndoStack();
+  if (usStack)
+    {
+    usStack->clear();
+    }
+}
+
+inline void ADD_UNDO_ELEM(vtkUndoElement* elem)
+{
+  pqUndoStack* usStack = pqApplicationCore::instance()->getUndoStack();
+  if (usStack)
+    {
+    usStack->addToActiveUndoSet(elem);
+    }
+}
+
+inline void BEGIN_UNDO_EXCLUDE()
+{
+  pqUndoStack* usStack = pqApplicationCore::instance()->getUndoStack();
+  if (usStack)
+    {
+    usStack->beginNonUndoableChanges();
+    }
+}
+
+inline void END_UNDO_EXCLUDE()
+{
+  pqUndoStack* usStack = pqApplicationCore::instance()->getUndoStack();
+  if (usStack)
+    {
+    usStack->endNonUndoableChanges();
+    }
+}
 #endif
 

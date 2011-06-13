@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkProcessModuleGUIHelper.h,v $
+  Module:    vtkProcessModuleGUIHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@ class vtkPVOptions;
 class VTK_EXPORT vtkProcessModuleGUIHelper : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkProcessModuleGUIHelper,vtkObject);
+  vtkTypeMacro(vtkProcessModuleGUIHelper,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -45,7 +45,9 @@ public:
 
   // Description:
   // Open a connection dialog GUI.
-  virtual int OpenConnectionDialog(int* start) = 0;
+  // OBSOLETE. This is no longer applicable was used in 2.*, but not since 3.0.
+  // We may just want to get rid of it.
+  virtual int OpenConnectionDialog(int* vtkNotUsed(start)){ return 0; }
   
   // Description:
   // Handle progress links.

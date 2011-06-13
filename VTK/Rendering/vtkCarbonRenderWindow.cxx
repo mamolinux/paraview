@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   Visualization Toolkit
-Module:    $RCSfile: vtkCarbonRenderWindow.cxx,v $
+Module:    vtkCarbonRenderWindow.cxx
 
 Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
 All rights reserved.
@@ -29,12 +29,11 @@ PURPOSE.  See the above copyright notice for more information.
 #include <math.h>
 
 //----------------------------------------------------------------------------
-vtkCxxRevisionMacro(vtkCarbonRenderWindow, "$Revision: 1.65 $");
 vtkStandardNewMacro(vtkCarbonRenderWindow);
 
 //----------------------------------------------------------------------------
 #include <AvailabilityMacros.h>
-#if MAC_OS_X_VERSION_MAX_ALLOWED < MAC_OS_X_VERSION_10_3
+#if MAC_OS_X_VERSION_MAX_ALLOWED < 1030
 enum
 {
   kEventControlVisibilityChanged = 157
@@ -254,6 +253,7 @@ vtkCarbonRenderWindow::vtkCarbonRenderWindow()
   this->WindowId = 0;
   this->ParentId = 0;
   this->RootWindow = 0;
+  this->OwnWindow = 0; // Keep before SetWindowName.
   this->SetWindowName("Visualization Toolkit - Carbon");
   this->CursorHidden = 0;
   this->ForceMakeCurrent = 0;
@@ -265,6 +265,15 @@ vtkCarbonRenderWindow::vtkCarbonRenderWindow()
 vtkCarbonRenderWindow::~vtkCarbonRenderWindow()
 {
   this->Finalize();
+  
+  vtkRenderer *ren;
+  vtkCollectionSimpleIterator rit;
+  this->Renderers->InitTraversal(rit);
+  while ( (ren = this->Renderers->GetNextRenderer(rit)) )
+    {
+    ren->SetRenderWindow(NULL);
+    }
+
   delete this->Internal;
 }
 
@@ -284,6 +293,7 @@ void vtkCarbonRenderWindow::DestroyWindow()
         (ren = this->Renderers->GetNextRenderer(rsit));)
     {
     ren->SetRenderWindow(NULL);
+    ren->SetRenderWindow(this);
     }
 
   /* finish OpenGL rendering */
@@ -312,6 +322,24 @@ void vtkCarbonRenderWindow::DestroyWindow()
     aglDestroyContext(this->ContextId);
     this->ContextId = NULL;
     }
+  
+  // remove event filters if we have them
+  if(this->RegionEventHandler)
+    {
+    RemoveEventHandler(this->RegionEventHandler);
+    DisposeEventHandlerUPP(this->RegionEventHandlerUPP);
+    this->RegionEventHandler = 0;
+    this->RegionEventHandlerUPP = 0;
+    }
+
+  if (this->RootWindow && this->OwnWindow)
+    {
+    DisposeWindow(this->RootWindow);
+    this->RootWindow = 0;
+    this->WindowId = 0;
+    }
+
+  this->Mapped = 0;
 }
 
 //--------------------------------------------------------------------------
@@ -377,10 +405,34 @@ void vtkCarbonRenderWindow::MakeCurrent()
     }
 }
 
+// ----------------------------------------------------------------------------
+// Description:
+// Tells if this window is the current OpenGL context for the calling thread.
+bool vtkCarbonRenderWindow::IsCurrent()
+{
+  bool result;
+  
+  if(this->OffScreenRendering && this->Internal->OffScreenContextId)
+    {
+    result=this->Internal->OffScreenContextId==aglGetCurrentContext();
+    }
+  else
+    {
+    result=this->ContextId!=0 && this->ContextId==aglGetCurrentContext();
+    }
+  return result;
+}
+
 // --------------------------------------------------------------------------
 void vtkCarbonRenderWindow::SetForceMakeCurrent()
 {
   this->ForceMakeCurrent = 1;
+}
+
+// --------------------------------------------------------------------------
+int vtkCarbonRenderWindow::IsDirect()
+{
+  return 1;
 }
 
 // --------------------------------------------------------------------------
@@ -418,7 +470,11 @@ void vtkCarbonRenderWindow::UpdateGLRegion()
       }
     
     // Associate the OpenGL context with the control's window, and establish the buffer rect.
+#if 0
+    aglSetWindowRef(this->ContextId, this->GetRootWindow());
+#else
     aglSetDrawable(this->ContextId, GetWindowPort(this->GetRootWindow()));
+#endif
     aglSetInteger(this->ContextId, AGL_BUFFER_RECT, bufferRect);
     aglEnable(this->ContextId, AGL_BUFFER_RECT);
   
@@ -513,7 +569,9 @@ void vtkCarbonRenderWindow::SetSize(int x, int y)
     this->Size[0] = x;
     this->Size[1] = y;
 
-    if(this->OffScreenRendering && this->Internal->OffScreenWindow)
+    if(this->OffScreenRendering && 
+       (this->Internal->OffScreenWindow 
+        || this->OffScreenUseFrameBuffer))
       {
       this->ResizeOffScreenWindow(x,y);
       }
@@ -589,6 +647,7 @@ void vtkCarbonRenderWindow::Frame()
   this->MakeCurrent();
   if (!this->AbortRender && this->DoubleBuffer && this->SwapBuffers)
     {
+    glFinish();
     aglSwapBuffers(this->ContextId);
     vtkDebugMacro(<< " aglSwapBuffers\n");
     }
@@ -721,8 +780,13 @@ void vtkCarbonRenderWindow::CreateAWindow()
     return;
     }
 
+#if 0
+  // attach the WindowRef to the context
+  if (!aglSetWindowRef (this->ContextId, this->GetRootWindow()))
+#else
   // attach the CGrafPtr to the context
   if (!aglSetDrawable (this->ContextId, GetWindowPort (this->GetRootWindow())))
+#endif
     {
     aglReportError();
     return;
@@ -795,19 +859,6 @@ void vtkCarbonRenderWindow::Finalize(void)
 
   this->DestroyWindow();
 
-  // remove event filters if we have them
-  if(this->RegionEventHandler)
-    {
-    RemoveEventHandler(this->RegionEventHandler);
-    DisposeEventHandlerUPP(this->RegionEventHandlerUPP);
-    this->RegionEventHandler = 0;
-    this->RegionEventHandlerUPP = 0;
-    }
-
-  if (this->RootWindow && this->OwnWindow)
-    {
-    DisposeWindow(this->RootWindow);
-    }
 }
 
 //-----------------------------------------------------------------------------
@@ -1071,6 +1122,9 @@ void vtkCarbonRenderWindow::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "ContextId: " << this->ContextId << "\n";
   os << indent << "MultiSamples: " << this->MultiSamples << "\n";
+  os << indent << "WindowId: " << this->WindowId << "\n";
+  os << indent << "ParentId: " << this->ParentId << "\n";
+  os << indent << "RootWindow: " << this->RootWindow << "\n";
 }
 
 //--------------------------------------------------------------------------
@@ -1131,11 +1185,13 @@ WindowPtr vtkCarbonRenderWindow::GetRootWindow()
   // if not, then WindowId is set and we're using HIViews.
   // Instead of storing the RootWindow, we ask for it in case of a dynamic 
   // GUI where the root window can change
-#if MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_3
-  return this->RootWindow ? this->RootWindow : HIViewGetWindow(this->WindowId);
-#else
-  return this->RootWindow;
+#if MAC_OS_X_VERSION_MAX_ALLOWED >= 1030
+  if(HIViewGetWindow != NULL && !this->RootWindow)
+    {
+    return HIViewGetWindow(this->WindowId);
+    }
 #endif
+  return this->RootWindow;
 }
 
 //----------------------------------------------------------------------------
@@ -1146,7 +1202,7 @@ void vtkCarbonRenderWindow::HideCursor()
     return;
     }
   this->CursorHidden = 1;
-  HideCursor();
+  CGDisplayHideCursor(CGMainDisplayID());
 }
 
 //----------------------------------------------------------------------------
@@ -1157,7 +1213,7 @@ void vtkCarbonRenderWindow::ShowCursor()
     return;
     }
   this->CursorHidden = 0;
-  ShowCursor();
+  CGDisplayShowCursor(CGMainDisplayID());
 }
 
 OSStatus vtkCarbonRenderWindow::RegionEventProcessor(EventHandlerCallRef, 

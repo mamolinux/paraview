@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: reduce.c,v 1.7 2004/09/09 22:56:03 kmorel Exp $ */
+/* Id */
 
 #include <GL/ice-t.h>
 #include <image.h>

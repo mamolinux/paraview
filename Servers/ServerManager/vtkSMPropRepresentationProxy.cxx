@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMPropRepresentationProxy.cxx,v $
+  Module:    vtkSMPropRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,6 @@
 #include "vtkSMSourceProxy.h"
 
 vtkStandardNewMacro(vtkSMPropRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMPropRepresentationProxy, "$Revision: 1.11 $");
 //----------------------------------------------------------------------------
 vtkSMPropRepresentationProxy::vtkSMPropRepresentationProxy()
 {
@@ -236,9 +235,30 @@ void vtkSMPropRepresentationProxy::SetUpdateTime(double time)
 }
 
 //----------------------------------------------------------------------------
+void vtkSMPropRepresentationProxy::SetUseViewUpdateTime(bool use)
+{
+  this->Superclass::SetUseViewUpdateTime(use);
+  if (this->SelectionRepresentation)
+    {
+    this->SelectionRepresentation->SetUseViewUpdateTime(use);
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkSMPropRepresentationProxy::SetViewUpdateTime(double time)
+{
+  this->Superclass::SetViewUpdateTime(time);
+  if (this->SelectionRepresentation)
+    {
+    this->SelectionRepresentation->SetViewUpdateTime(time);
+    }
+}
+
+//----------------------------------------------------------------------------
 void vtkSMPropRepresentationProxy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
+  os << indent << "SelectionVisibility: " << this->SelectionVisibility << endl;
 }
 
 

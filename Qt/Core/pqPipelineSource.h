@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPipelineSource.h,v $
+   Module:    pqPipelineSource.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -66,6 +66,12 @@ public:
 
   /// Returns the pqOutputPort for the given output port.
   pqOutputPort* getOutputPort(int outputport) const;
+  
+  /// Returns the pqOutputPort given the name of the port.
+  pqOutputPort* getOutputPort(const QString& portName) const;
+
+  /// Returns all the output ports.
+  QList<pqOutputPort*> getOutputPorts() const;
 
   /// Returns the number of consumers connected to the given output port.
   int getNumberOfConsumers(int outputport) const;
@@ -82,6 +88,9 @@ public:
   /// Equivalent to calling getConsumer(0, index);
   pqPipelineSource *getConsumer(int index) const
     { return this->getConsumer(0, index); }
+
+  /// Returns a list of consumers for all output ports.
+  QList<pqPipelineSource*> getAllConsumers() const;
 
   /// Returns a list of representations for this source in the given view.
   /// If view == NULL, returns all representations of this source.
@@ -113,6 +122,12 @@ public:
   /// of the proxy and sets them to default values. 
   void setDefaultPropertyValues();
 
+  /// Update the pipeline with the current time
+  void updatePipeline();
+
+  /// Animation helper is used to animate display properties for this source.
+  void createAnimationHelpersIfNeeded();
+  
 signals:
   /// fired when a connection is created between two pqPipelineSources.
   void connectionAdded(pqPipelineSource* source, 
@@ -138,6 +153,10 @@ signals:
   /// Also fired when representationAdded or representationRemoved is fired
   /// since that too implies change in source visibility.
   void visibilityChanged(pqPipelineSource* source, pqDataRepresentation* repr);
+  
+  /// Fired right after the underlying algorithm updates (executes).
+  /// This can be used to update data information and other similar tasks. 
+  void dataUpdated(pqPipelineSource* source);
 
 protected slots:
   /// Called when the visibility of any representation for this source changes.
@@ -153,6 +172,7 @@ private slots:
   void portRepresentationAdded(pqOutputPort* op, pqDataRepresentation* cons);
   void portRepresentationRemoved(pqOutputPort* op, pqDataRepresentation* cons);
   void portVisibilityChanged(pqOutputPort* op, pqDataRepresentation* cons);
+  void dataUpdated();
 
 protected:
   friend class pqPipelineFilter;

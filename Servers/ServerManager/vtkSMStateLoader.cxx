@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMStateLoader.cxx,v $
+  Module:    vtkSMStateLoader.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -15,25 +15,26 @@
 #include "vtkSMStateLoader.h"
 
 #include "vtkObjectFactory.h"
-#include "vtkPVXMLElement.h"
 #include "vtkProcessModuleConnectionManager.h"
-#include "vtkSMCompoundProxy.h"
-#include "vtkSMPropertyLink.h"
-#include "vtkSMSelectionLink.h"
-#include "vtkSMProxy.h"
-#include "vtkSMProxyLink.h"
-#include "vtkSMCameraLink.h"
-#include "vtkSMProxyManager.h"
+#include "vtkPVXMLElement.h"
 #include "vtkSmartPointer.h"
+#include "vtkSMCameraLink.h"
+#include "vtkSMGlobalPropertiesManager.h"
+#include "vtkSMPropertyLink.h"
+#include "vtkSMProxyIterator.h"
+#include "vtkSMProxyLink.h"
+#include "vtkSMProxyLocator.h"
+#include "vtkSMProxyManager.h"
+#include "vtkSMSourceProxy.h"
 #include "vtkSMStateVersionController.h"
+#include "vtkSMViewProxy.h"
 
 #include <vtkstd/map>
 #include <vtkstd/string>
 #include <vtkstd/vector>
 
 vtkStandardNewMacro(vtkSMStateLoader);
-vtkCxxRevisionMacro(vtkSMStateLoader, "$Revision: 1.26 $");
-vtkCxxSetObjectMacro(vtkSMStateLoader, RootElement, vtkPVXMLElement);
+vtkCxxSetObjectMacro(vtkSMStateLoader, ProxyLocator, vtkSMProxyLocator);
 //---------------------------------------------------------------------------
 struct vtkSMStateLoaderRegistrationInfo
 {
@@ -52,28 +53,115 @@ struct vtkSMStateLoaderInternals
 vtkSMStateLoader::vtkSMStateLoader()
 {
   this->Internal = new vtkSMStateLoaderInternals;
-  this->RootElement = 0;
-  this->ConnectionID = 
-    vtkProcessModuleConnectionManager::GetRootServerConnectionID();
-  this->ReviveProxies = 0;
+  this->ServerManagerStateElement = 0;
+  this->ProxyLocator = vtkSMProxyLocator::New();
 }
 
 //---------------------------------------------------------------------------
 vtkSMStateLoader::~vtkSMStateLoader()
 {
+  this->SetProxyLocator(0);
+  this->ServerManagerStateElement = 0;
+  this->ProxyLocator = 0;
   delete this->Internal;
-  this->SetRootElement(0);
+}
+
+//---------------------------------------------------------------------------
+const char* vtkSMStateLoader::GetViewXMLName (int connectionID,
+  const char *xml_name)
+{
+  vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
+  vtkSMViewProxy* prototype = vtkSMViewProxy::SafeDownCast(
+    pxm->GetPrototypeProxy("views", xml_name));
+  if (prototype)
+    {
+    // Generally each view type is different class of view eg. bar char view, line
+    // plot view etc. However in some cases a different view types are indeed the
+    // same class of view the only different being that each one of them works in
+    // a different configuration eg. "RenderView" in builin mode, 
+    // "IceTDesktopRenderView" in remote render mode etc. This method is used to
+    // determine what type of view needs to be created for the given class. 
+    return prototype->GetSuggestedViewType(connectionID);
+    }
+
+  return xml_name;
+}
+
+//-----------------------------------------------------------------------------
+vtkSMProxy* vtkSMStateLoader::CreateProxy(
+  const char* xml_group, const char* xml_name, vtkIdType cid)
+{
+  // Check if the proxy requested is a view module.
+  if (xml_group && xml_name && strcmp(xml_group, "views") == 0)
+    {
+    return this->Superclass::CreateProxy(xml_group,
+      this->GetViewXMLName(cid, xml_name), cid);
+    }
+
+  //**************************************************************************
+  // This is temporary code until we clean up time-keeper and animation scene
+  // interactions. There needs to be some rework with the management of
+  // time-keeper, making it a SM-behavior perhaps. Until that happens, I am
+  // letting this piece of code be which ensures that there's only open
+  // time-keeper and animation scene in the application.
+  if (xml_group && xml_name && strcmp(xml_group, "animation")==0
+    && strcmp(xml_name, "AnimationScene")==0)
+    {
+    // If an animation scene already exists, we use that.
+    vtkSMProxyIterator* iter = vtkSMProxyIterator::New();
+    vtkSMProxy* scene = 0;
+    for (iter->Begin("animation"); !iter->IsAtEnd(); iter->Next())
+      {
+      if (strcmp(iter->GetProxy()->GetXMLGroup(), xml_group) == 0 &&
+        strcmp(iter->GetProxy()->GetXMLName(), xml_name) == 0)
+        {
+        scene = iter->GetProxy();
+        break;
+        }
+      }
+    iter->Delete();
+    if (scene)
+      {
+      scene->Register(this);
+      return scene;
+      }
+    }
+  else if (xml_group && xml_name && strcmp(xml_group, "misc") == 0 
+    && strcmp(xml_name, "TimeKeeper") == 0)
+    {
+    vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
+    // There is only one time keeper per connection, simply
+    // load the state on the timekeeper.
+    vtkSMProxy* timekeeper = pxm->GetProxy("timekeeper", "TimeKeeper");
+    if (timekeeper)
+      {
+      timekeeper->Register(this);
+      return timekeeper;
+      }
+    }
+  //**************************************************************************
+
+  // If all else fails, let the superclass handle it:
+  return this->Superclass::CreateProxy(xml_group, xml_name, cid);
 }
 
 //---------------------------------------------------------------------------
 void vtkSMStateLoader::CreatedNewProxy(int id, vtkSMProxy* proxy)
 {
+  // Ensure that the proxy is created before it is registered, unless we are
+  // reviving the server-side server manager, which needs special handling.
+  proxy->UpdateVTKObjects();
+  if (proxy->IsA("vtkSMSourceProxy"))
+    {
+    vtkSMSourceProxy::SafeDownCast(proxy)->UpdatePipelineInformation();
+    }
   this->RegisterProxy(id, proxy);
 }
 
 //---------------------------------------------------------------------------
 void vtkSMStateLoader::RegisterProxy(int id, vtkSMProxy* proxy)
 {
+
   vtkSMStateLoaderInternals::RegInfoMapType::iterator iter
     = this->Internal->RegistrationInformation.find(id);
   if (iter == this->Internal->RegistrationInformation.end())
@@ -93,7 +181,11 @@ void vtkSMStateLoader::RegisterProxyInternal(const char* group,
   const char* name, vtkSMProxy* proxy)
 {
   vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
-
+  if (pxm->GetProxyName(group, proxy))
+    {
+    // Don't re-register a proxy in the same group.
+    return;
+    }
   pxm->RegisterProxy(group, name, proxy);
 }
 
@@ -101,7 +193,7 @@ void vtkSMStateLoader::RegisterProxyInternal(const char* group,
 vtkPVXMLElement* vtkSMStateLoader::LocateProxyElement(int id)
 {
   return this->LocateProxyElementInternal(
-    this->RootElement, id);
+    this->ServerManagerStateElement, id);
 }
 
 //---------------------------------------------------------------------------
@@ -121,8 +213,7 @@ vtkPVXMLElement* vtkSMStateLoader::LocateProxyElementInternal(
     {
     vtkPVXMLElement* currentElement = root->GetNestedElement(i);
     if (currentElement->GetName() &&
-        (strcmp(currentElement->GetName(), "Proxy") == 0 ||
-         strcmp(currentElement->GetName(), "CompoundProxy") == 0))
+      strcmp(currentElement->GetName(), "Proxy") == 0)
       {
       int currentId;
       if (!currentElement->GetScalarAttribute("id", &currentId))
@@ -158,7 +249,7 @@ int vtkSMStateLoader::BuildProxyCollectionInformation(
   const char* groupName = collectionElement->GetAttribute("name");
   if (!groupName)
     {
-    vtkErrorMacro("Requied attribute name is missing.");
+    vtkErrorMacro("Required attribute name is missing.");
     return 0;
     }
   unsigned int numElems = collectionElement->GetNumberOfNestedElements();
@@ -214,7 +305,7 @@ int vtkSMStateLoader::HandleProxyCollection(vtkPVXMLElement* collectionElement)
         continue;
         }
 
-      vtkSMProxy* proxy = this->NewProxy(id);
+      vtkSMProxy* proxy = this->ProxyLocator->LocateProxy(id);
       if (!proxy)
         {
         continue;
@@ -229,7 +320,6 @@ int vtkSMStateLoader::HandleProxyCollection(vtkPVXMLElement* collectionElement)
         }
       // No need to register
       //pm->RegisterProxy(groupName, name, proxy);
-      proxy->Delete();
       }
     }
 
@@ -237,11 +327,50 @@ int vtkSMStateLoader::HandleProxyCollection(vtkPVXMLElement* collectionElement)
 }
 
 //---------------------------------------------------------------------------
-void vtkSMStateLoader::HandleCompoundProxyDefinitions(
+void vtkSMStateLoader::HandleCustomProxyDefinitions(
   vtkPVXMLElement* element)
 {
   vtkSMProxyManager* pm = this->GetProxyManager();
-  pm->LoadCompoundProxyDefinitions(element);
+  pm->LoadCustomProxyDefinitions(element);
+}
+
+//---------------------------------------------------------------------------
+int vtkSMStateLoader::HandleGlobalPropertiesManagers(vtkPVXMLElement* element)
+{
+  vtkSMProxyManager* pxm = this->GetProxyManager();
+  unsigned int numElems = element->GetNumberOfNestedElements();
+  for (unsigned int cc=0; cc < numElems; cc++)
+    {
+    vtkPVXMLElement* currentElement= element->GetNestedElement(cc);
+    const char* name = currentElement->GetName();
+    const char* mgrname = currentElement->GetAttribute("name");
+    if (!name || !mgrname || strcmp(name, "GlobalPropertiesManager") != 0)
+      {
+      continue;
+      }
+    vtkstd::string group = currentElement->GetAttribute("group");
+    vtkstd::string type = currentElement->GetAttribute("type");
+    vtkSMGlobalPropertiesManager* mgr =
+      pxm->GetGlobalPropertiesManager(mgrname);
+    if (mgr && (group != mgr->GetXMLGroup() || type != mgr->GetXMLName()))
+      {
+      vtkErrorMacro("GlobalPropertiesManager with name " << mgrname
+        << " exists, however is of different type.");
+      return 0;
+      }
+    if (!mgr)
+      {
+      mgr = vtkSMGlobalPropertiesManager::New();
+      mgr->InitializeProperties(group.c_str(), type.c_str());
+      pxm->SetGlobalPropertiesManager(mgrname, mgr);
+      mgr->Delete();
+      }
+    if (!mgr->LoadLinkState(currentElement, this->ProxyLocator))
+      {
+      return 0;
+      }
+    }
+  return 1;
 }
 
 //---------------------------------------------------------------------------
@@ -288,19 +417,9 @@ int vtkSMStateLoader::HandleLinks(vtkPVXMLElement* element)
           link->Delete();
           }       
         }
-      if (strcmp(name, "SelectionLink") == 0)
-        {
-        link = pxm->GetRegisteredLink(linkname);
-        if (!link)
-          {
-          link = vtkSMSelectionLink::New();
-          pxm->RegisterLink(linkname, link);
-          link->Delete();
-          }
-        }
       if (link)
         {
-        if (!link->LoadState(currentElement, this))
+        if (!link->LoadState(currentElement, this->ProxyLocator))
           {
           return 0;
           }
@@ -325,21 +444,35 @@ bool vtkSMStateLoader::VerifyXMLVersion(vtkPVXMLElement* rootElement)
 }
 
 //---------------------------------------------------------------------------
-int vtkSMStateLoader::LoadState(vtkPVXMLElement* rootElement, int keep_proxies/*=0*/)
+int vtkSMStateLoader::LoadState(vtkPVXMLElement* elem)
 {
-  if (!rootElement)
+  if (!elem)
     {
     vtkErrorMacro("Cannot load state from (null) root element.");
     return 0;
     }
 
-  vtkSMProxyManager* pm = this->GetProxyManager();
-  if (!pm)
+  if (!this->GetProxyManager())
     {
     vtkErrorMacro("Cannot load state without a proxy manager.");
     return 0;
     }
 
+  if (!this->ProxyLocator)
+    {
+    vtkErrorMacro("Please set the locator correctly.");
+    return 0;
+    }
+
+  this->ProxyLocator->SetDeserializer(this);
+  int ret = this->LoadStateInternal(elem);
+  this->ProxyLocator->SetDeserializer(0);
+  return ret;
+}
+
+//---------------------------------------------------------------------------
+int vtkSMStateLoader::LoadStateInternal(vtkPVXMLElement* rootElement)
+{
   if (rootElement->GetName() && 
     strcmp(rootElement->GetName(),"ServerManagerState") != 0)
     {
@@ -360,16 +493,12 @@ int vtkSMStateLoader::LoadState(vtkPVXMLElement* rootElement, int keep_proxies/*
     }
   convertor->Delete();
 
-
-  this->SetRootElement(rootElement);
-
   if (!this->VerifyXMLVersion(rootElement))
     {
     return 0;
     }
 
-  this->ClearCreatedProxies();
-  this->Internal->RegistrationInformation.clear();
+  this->ServerManagerStateElement = rootElement;
 
   unsigned int numElems = rootElement->GetNumberOfNestedElements();
   unsigned int i;
@@ -388,6 +517,21 @@ int vtkSMStateLoader::LoadState(vtkPVXMLElement* rootElement, int keep_proxies/*
         }
       }
     }
+
+  // Load all compound proxy definitions.
+   for (i=0; i<numElems; i++)
+    {
+    vtkPVXMLElement* currentElement = rootElement->GetNestedElement(i);
+    const char* name = currentElement->GetName();
+    if (name)
+      {
+      if (strcmp(name, "CustomProxyDefinitions") == 0)
+        {
+        this->HandleCustomProxyDefinitions(currentElement);
+        }
+      }
+    }
+
   for (i=0; i<numElems; i++)
     {
     vtkPVXMLElement* currentElement = rootElement->GetNestedElement(i);
@@ -401,24 +545,20 @@ int vtkSMStateLoader::LoadState(vtkPVXMLElement* rootElement, int keep_proxies/*
           return 0;
           }
         }
-      else if (strcmp(name, "CompoundProxyDefinitions") == 0)
-        {
-        this->HandleCompoundProxyDefinitions(currentElement);
-        }
       else if (strcmp(name, "Links") == 0)
         {
         this->HandleLinks(currentElement);
         }
+      else if (strcmp(name, "GlobalPropertiesManagers") == 0)
+        {
+        this->HandleGlobalPropertiesManagers(currentElement);
+        }
       }
     }
 
-  if (!keep_proxies)
-    {
-    this->ClearCreatedProxies();
-    }
-
-  this->SetRootElement(0);
-
+  // Clear internal data structures.
+  this->Internal->RegistrationInformation.clear();
+  this->ServerManagerStateElement = 0; 
   return 1;
 }
 
@@ -426,6 +566,4 @@ int vtkSMStateLoader::LoadState(vtkPVXMLElement* rootElement, int keep_proxies/*
 void vtkSMStateLoader::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
-  os << indent << "ConnectionID: " << this->ConnectionID << endl;
-  os << indent << "ReviveProxies: " << this->ReviveProxies << endl;
 }

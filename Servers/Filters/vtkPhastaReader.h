@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPhastaReader.h,v $
+  Module:    vtkPhastaReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -37,7 +37,7 @@ class VTK_EXPORT vtkPhastaReader : public vtkUnstructuredGridAlgorithm
 {
 public:
   static vtkPhastaReader *New();
-  vtkTypeRevisionMacro(vtkPhastaReader,vtkUnstructuredGridAlgorithm);
+  vtkTypeMacro(vtkPhastaReader,vtkUnstructuredGridAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -59,6 +59,10 @@ public:
                     int numOfComps,
                     int dataDependency,
                     const char* dataType);
+
+  void SetCachedGrid(vtkUnstructuredGrid*);
+  vtkGetObjectMacro(CachedGrid, vtkUnstructuredGrid);
+
 protected:
   vtkPhastaReader();
   ~vtkPhastaReader();
@@ -84,6 +88,7 @@ protected:
 private:
   char *GeometryFileName;
   char *FieldFileName;
+  vtkUnstructuredGrid* CachedGrid;
 
   int NumberOfVariables; //number of variable in the field file
 

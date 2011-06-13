@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkTimestepsAnimationPlayer.h,v $
+  Module:    vtkTimestepsAnimationPlayer.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class VTK_EXPORT vtkTimestepsAnimationPlayer : public vtkAnimationPlayer
 {
 public:
   static vtkTimestepsAnimationPlayer* New();
-  vtkTypeRevisionMacro(vtkTimestepsAnimationPlayer, vtkAnimationPlayer);
+  vtkTypeMacro(vtkTimestepsAnimationPlayer, vtkAnimationPlayer);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -63,7 +63,7 @@ protected:
   vtkTimestepsAnimationPlayer();
   ~vtkTimestepsAnimationPlayer();
 
-  virtual void StartLoop(double, double);
+  virtual void StartLoop(double, double, double);
   virtual void EndLoop() {};
 
   // Description:

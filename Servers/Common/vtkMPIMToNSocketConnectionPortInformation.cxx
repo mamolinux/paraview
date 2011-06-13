@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkMPIMToNSocketConnectionPortInformation.cxx,v $
+  Module:    vtkMPIMToNSocketConnectionPortInformation.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -34,7 +34,6 @@ public:
 
 
 vtkStandardNewMacro(vtkMPIMToNSocketConnectionPortInformation);
-vtkCxxRevisionMacro(vtkMPIMToNSocketConnectionPortInformation, "$Revision: 1.2 $");
 
 //----------------------------------------------------------------------------
 vtkMPIMToNSocketConnectionPortInformation::vtkMPIMToNSocketConnectionPortInformation()

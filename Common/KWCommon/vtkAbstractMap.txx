@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkAbstractMap.txx,v $
+  Module:    vtkAbstractMap.txx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

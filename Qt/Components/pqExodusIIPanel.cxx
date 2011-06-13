@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqExodusIIPanel.cxx,v $
+   Module:    pqExodusIIPanel.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -29,65 +29,102 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-
 #include "pqExodusIIPanel.h"
+#include "ui_pqExodusIIPanel.h"
 
 // Qt includes
 #include <QAction>
 #include <QCheckBox>
 #include <QDoubleSpinBox>
+#include <QHeaderView>
 #include <QLabel>
+#include <QMap>
+#include <QtDebug>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QVariant>
 #include <QVector>
-#include <QMap>
 
 // VTK includes
 
 // ParaView Server Manager includes
-#include "vtkPVDataSetAttributesInformation.h"
+#include "vtkEventQtSlotConnect.h"
+#include "vtkGraph.h"
+#include "vtkProcessModule.h"
 #include "vtkPVArrayInformation.h"
+#include "vtkPVCompositeDataInformation.h"
+#include "vtkPVCompositeDataInformationIterator.h"
 #include "vtkPVDataInformation.h"
-#include "vtkSMSourceProxy.h"
+#include "vtkPVDataSetAttributesInformation.h"
+#include "vtkPVSILInformation.h"
+#include "vtkSmartPointer.h"
+#include "vtkSMDoubleVectorProperty.h"
 #include "vtkSMProperty.h"
-#include "vtkSMProxyManager.h"
+#include "vtkSMPropertyHelper.h"
+#include "vtkSMSourceProxy.h"
 
 // ParaView includes
+#include "pqApplicationCore.h"
+#include "pqOutputPort.h"
+#include "pqPipelineSource.h"
 #include "pqPropertyManager.h"
 #include "pqProxy.h"
+#include "pqProxySILModel.h"
+#include "pqSelectionManager.h"
 #include "pqServer.h"
-#include "pqTimeKeeper.h"
+#include "pqSILModel.h"
 #include "pqSMAdaptor.h"
-#include "pqTreeWidgetCheckHelper.h"
+#include "pqTimeKeeper.h"
+#include "pqTreeViewSelectionHelper.h"
 #include "pqTreeWidgetItemObject.h"
-#include "ui_pqExodusIIPanel.h"
-#include "vtkSMDoubleVectorProperty.h"
+#include "pqTreeWidgetSelectionHelper.h"
 
+#include <vtkstd/vector>
+#include <vtkstd/algorithm>
+
+//-----------------------------------------------------------------------------
 class pqExodusIIPanel::pqUI : public QObject, public Ui::ExodusIIPanel 
 {
 public:
-  pqUI(pqExodusIIPanel* p) : QObject(p)
+  /// Specialization of pqSILModel is add support for icons on the 
+  /// "Blocks".
+  class pqExodusIISILModel : public pqSILModel
   {
-    // make a clone of the ExodusIIReader proxy
-    // NOTE: I added the ExodusIIReaderHelper since the new exodus reader
-    //  supports different types of blocks (faces and edges in addition
-    //  to element blocks) so BlockArray___ properties become 
-    //  ElementBlockArray____.
-    // we'll use the clone to help us with the ElementBlock/Material/Hierarchy array
-    // status (keep them in sync and auto check/uncheck hierarchically related 
-    // items in the hierarchy view).
-    vtkSMProxyManager* pm = vtkSMProxy::GetProxyManager();
-    ExodusHelper.TakeReference(pm->NewProxy("misc", "ExodusIIReaderHelper"));
-    ExodusHelper->InitializeAndCopyFromProxy(p->proxy());
-  }
-  vtkSmartPointer<vtkSMProxy> ExodusHelper;
+public:
+  typedef pqSILModel Superclass;
+  pqExodusIISILModel(QObject* p = 0) : Superclass(p) {}
+  QVariant data(const QModelIndex &idx, int role) const
+    {
+    if (role == Qt::DecorationRole && idx.isValid())
+      {
+      vtkIdType vertexId = static_cast<vtkIdType>(idx.internalId());
+      // If this vertex is a block, then show the ELEM_BLOCK icon.
+      if (this->SIL->GetOutDegree(vertexId) == 0)
+        {
+        return QVariant(QPixmap(":/pqWidgets/Icons/pqCellCenterData16.png"));
+        }
+      }
+    return this->Superclass::data(idx, role);
+    }
+  };
+
+public:
+  pqUI(pqExodusIIPanel* p) : QObject(p) 
+   {
+   this->VTKConnect = vtkSmartPointer<vtkEventQtSlotConnect>::New();
+   this->SILUpdateStamp = -1;
+   }
+
+  pqExodusIISILModel SILModel;
   QVector<double> TimestepValues;
   QMap<QTreeWidgetItem*, QString> TreeItemToPropMap;
+  vtkSmartPointer<vtkEventQtSlotConnect> VTKConnect;
+  int SILUpdateStamp;
 };
 
+//-----------------------------------------------------------------------------
 pqExodusIIPanel::pqExodusIIPanel(pqProxy* object_proxy, QWidget* p) :
-  pqNamedObjectPanel(object_proxy, p)
+  Superclass(object_proxy, p)
 {
   this->UI = new pqUI(this);
   this->UI->setupUi(this);
@@ -95,29 +132,97 @@ pqExodusIIPanel::pqExodusIIPanel(pqProxy* object_proxy, QWidget* p) :
   this->DisplItem = 0;
   
   this->UI->XMLFileName->setServer(this->referenceProxy()->getServer());
+
+  this->UI->VTKConnect->Connect(
+    this->referenceProxy()->getProxy(),
+    vtkCommand::UpdateInformationEvent,
+    this, SLOT(updateSIL()));
   
+  pqProxySILModel* proxyModel = new pqProxySILModel("Blocks", &this->UI->SILModel);
+  proxyModel->setSourceModel(&this->UI->SILModel);
+  this->UI->Blocks->setModel(proxyModel);
+  this->UI->Blocks->header()->setClickable(true);
+  QObject::connect(this->UI->Blocks->header(), SIGNAL(sectionClicked(int)),
+    proxyModel, SLOT(toggleRootCheckState()), Qt::QueuedConnection);
+
+  proxyModel = new pqProxySILModel("Assemblies", &this->UI->SILModel);
+  proxyModel->setSourceModel(&this->UI->SILModel);
+  this->UI->Assemblies->setModel(proxyModel);
+  this->UI->Assemblies->header()->setClickable(true);
+  QObject::connect(this->UI->Assemblies->header(), SIGNAL(sectionClicked(int)),
+    proxyModel, SLOT(toggleRootCheckState()), Qt::QueuedConnection);
+
+  proxyModel = new pqProxySILModel("Materials", &this->UI->SILModel);
+  proxyModel->setSourceModel(&this->UI->SILModel);
+  this->UI->Materials->setModel(proxyModel);
+  this->UI->Materials->header()->setClickable(true);
+  QObject::connect(this->UI->Materials->header(), SIGNAL(sectionClicked(int)),
+    proxyModel, SLOT(toggleRootCheckState()), Qt::QueuedConnection);
+
+  this->updateSIL();
+
+  this->UI->Blocks->header()->setStretchLastSection(true);
+  this->UI->Assemblies->header()->setStretchLastSection(true);
+  this->UI->Materials->header()->setStretchLastSection(true);
+
+
   this->linkServerManagerProperties();
+
+  QList<pqTreeWidget*> treeWidgets = this->findChildren<pqTreeWidget*>();
+  foreach (pqTreeWidget* tree, treeWidgets)
+    {
+    new pqTreeWidgetSelectionHelper(tree);
+    }
+
+  QList<pqTreeView*> treeViews = this->findChildren<pqTreeView*>();
+  foreach (pqTreeView* tree, treeViews)
+    {
+    new pqTreeViewSelectionHelper(tree);
+    }
+
+  pqSelectionManager* selMan = qobject_cast<pqSelectionManager*>(
+    pqApplicationCore::instance()->manager("SelectionManager"));
+  if (selMan)
+    {
+    QObject::connect(selMan, SIGNAL(selectionChanged(pqOutputPort*)),
+      this, SLOT(onSelectionChanged(pqOutputPort*)));
+    }
+  QObject::connect(this->UI->checkSelected, SIGNAL(pressed()),
+    this, SLOT(setSelectedBlocksCheckState()), Qt::QueuedConnection);
+  QObject::connect(this->UI->uncheckSelected, SIGNAL(pressed()),
+    this, SLOT(uncheckSelectedBlocks()), Qt::QueuedConnection);
 }
 
+//-----------------------------------------------------------------------------
 pqExodusIIPanel::~pqExodusIIPanel()
 {
 }
 
-void pqExodusIIPanel::reset()
+//-----------------------------------------------------------------------------
+void pqExodusIIPanel::updateSIL()
 {
-  // push original values for block status back
-  // onto the vtkExodusReader, as the ExodusHelper
-  // might have played with them
-  vtkSMProxy* pxy = this->proxy();
-  pxy->UpdateProperty("EdgeBlockArrayStatus", 1);
-  pxy->UpdateProperty("ElementBlockArrayStatus", 1);
-  pxy->UpdateProperty("FaceBlockArrayStatus", 1);
-  pxy->UpdateProperty("MaterialArrayStatus", 1);
-  pxy->UpdateProperty("HierarchyArrayStatus", 1);
+  vtkSMProxy* reader = this->referenceProxy()->getProxy();
+  reader->UpdatePropertyInformation(reader->GetProperty("SILUpdateStamp"));
 
-  pqNamedObjectPanel::reset();
+  int stamp = vtkSMPropertyHelper(reader, "SILUpdateStamp").GetAsInt();
+  if (stamp != this->UI->SILUpdateStamp)
+    {
+    this->UI->SILUpdateStamp = stamp;
+    vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+    vtkPVSILInformation* info = vtkPVSILInformation::New();
+    pm->GatherInformation(reader->GetConnectionID(),
+      vtkProcessModule::DATA_SERVER, info,
+      reader->GetID());
+    this->UI->SILModel.update(info->GetSIL());
+
+    this->UI->Blocks->expandAll();
+    this->UI->Assemblies->expandAll();
+    this->UI->Materials->expandAll();
+    info->Delete();
+    }
 }
 
+//-----------------------------------------------------------------------------
 void pqExodusIIPanel::addSelectionsToTreeWidget(const QString& prop, 
                                       QTreeWidget* tree,
                                       PixmapType pix)
@@ -133,6 +238,7 @@ void pqExodusIIPanel::addSelectionsToTreeWidget(const QString& prop,
     }
 }
 
+//-----------------------------------------------------------------------------
 void pqExodusIIPanel::addSelectionToTreeWidget(const QString& name,
                                                const QString& realName,
                                                QTreeWidget* tree,
@@ -184,16 +290,21 @@ void pqExodusIIPanel::addSelectionToTreeWidget(const QString& name,
   this->UI->TreeItemToPropMap[item] = prop;
 }
 
+//-----------------------------------------------------------------------------
 void pqExodusIIPanel::linkServerManagerProperties()
 {
 
+  this->propertyManager()->registerLink(
+    this->UI->Blocks->model(), "values", SIGNAL(valuesChanged()),
+    this->proxy(),
+    this->proxy()->GetProperty("ElementBlocks"));
+
   // parent class hooks up some of our widgets in the ui
-  pqNamedObjectPanel::linkServerManagerProperties();
+  this->Superclass::linkServerManagerProperties();
 
   this->DisplItem = 0;
 
   // we hook up the node/element variables
-  new pqTreeWidgetCheckHelper(this->UI->Variables, 0, this);
 
   // do block id, global element id
   this->addSelectionToTreeWidget("Object Ids", "ObjectId", this->UI->Variables,
@@ -201,17 +312,24 @@ void pqExodusIIPanel::linkServerManagerProperties()
   
   this->addSelectionToTreeWidget("Global Element Ids", "GlobalElementId", this->UI->Variables,
                    PM_ELEMBLK, "GenerateGlobalElementIdArray");
+
+  this->addSelectionToTreeWidget("Implicit Element Ids", "ImplicitElementId", this->UI->Variables,
+                   PM_ELEMBLK, "GenerateImplicitElementIdArray");
+
+  // integer array indicating file id (number in file name or position in sequence)
+  this->addSelectionToTreeWidget("File Ids", "FileId", this->UI->Variables,
+                   PM_ELEMBLK, "GenerateFileIdArray");
   
   // do the cell variables
-  this->addSelectionsToTreeWidget("ElementResultArrayStatus",
+  this->addSelectionsToTreeWidget("ElementVariables",
                                   this->UI->Variables, PM_ELEMBLK);
   
   // do the face variables
-  this->addSelectionsToTreeWidget("FaceResultArrayStatus",
+  this->addSelectionsToTreeWidget("FaceVariables",
                                   this->UI->Variables, PM_FACEBLK);
   
   // do the edge variables
-  this->addSelectionsToTreeWidget("EdgeResultArrayStatus",
+  this->addSelectionsToTreeWidget("EdgeVariables",
                                   this->UI->Variables, PM_EDGEBLK);
 
   // do the set results variables
@@ -230,10 +348,13 @@ void pqExodusIIPanel::linkServerManagerProperties()
   this->addSelectionToTreeWidget("Global Node Ids", "GlobalNodeId", this->UI->Variables,
                    PM_NODE, "GenerateGlobalNodeIdArray");
 
+  this->addSelectionToTreeWidget("Implicit Node Ids", "ImplicitNodeId", this->UI->Variables,
+                   PM_NODE, "GenerateImplicitNodeIdArray");
+
   int numBef = this->UI->Variables->topLevelItemCount();
   
   // do the node variables
-  this->addSelectionsToTreeWidget("PointResultArrayStatus",
+  this->addSelectionsToTreeWidget("PointVariables",
                                   this->UI->Variables, PM_NODE);
   
   int numAft = this->UI->Variables->topLevelItemCount();
@@ -269,21 +390,18 @@ void pqExodusIIPanel::linkServerManagerProperties()
     }
 
   // do the global variables
-  this->addSelectionsToTreeWidget("GlobalResultArrayStatus",
+  this->addSelectionsToTreeWidget("GlobalVariables",
                                   this->UI->Variables, PM_GLOBAL);
 
   // we hook up the sideset/nodeset 
-  QTreeWidget* SetsTree = this->UI->Sets;
-  new pqTreeWidgetCheckHelper(SetsTree, 0, this);
+  //QTreeWidget* SetsTree = this->UI->Sets;
 
 
   // blocks
-  this->addSelectionsToTreeWidget("EdgeBlockArrayStatus",
-                                  this->UI->BlockArrayStatus, PM_EDGEBLK);
-  this->addSelectionsToTreeWidget("FaceBlockArrayStatus",
-                                  this->UI->BlockArrayStatus, PM_FACEBLK);
-  this->addSelectionsToTreeWidget("ElementBlockArrayStatus",
-                                  this->UI->BlockArrayStatus, PM_ELEMBLK);
+  this->addSelectionsToTreeWidget("EdgeBlocks",
+                                  this->UI->EdgeBlockArrays, PM_EDGEBLK);
+  this->addSelectionsToTreeWidget("FaceBlocks",
+                                  this->UI->FaceBlockArrays, PM_FACEBLK);
 
   // sets
   this->addSelectionsToTreeWidget("SideSetArrayStatus",
@@ -324,8 +442,10 @@ void pqExodusIIPanel::linkServerManagerProperties()
                                         this->proxy(),
                                         this->proxy()->
                                         GetProperty("HasModeShapes"));
-  this->UI->ModeSelectSlider->setMaximum(this->UI->TimestepValues.size()-1);
-  this->UI->ModeSelectSlider->setMaximum(this->UI->TimestepValues.size()-1);
+  this->UI->ModeSelectSlider->setMinimum(1);
+  this->UI->ModeSelectSlider->setMaximum(this->UI->TimestepValues.size());
+  this->UI->ModeSelectSpinBox->setMinimum(1);
+  this->UI->ModeSelectSpinBox->setMaximum(this->UI->TimestepValues.size());
   if (this->UI->TimestepValues.size() > 0)
     {
     this->UI->ModeLabel->setText(
@@ -341,8 +461,7 @@ void pqExodusIIPanel::linkServerManagerProperties()
                                         "value",
                                         SIGNAL(valueChanged(int)),
                                         this->proxy(),
-                                        this->proxy()
-                                        ->GetProperty("ModeShape"));
+                                        this->proxy()->GetProperty("ModeShape"));
   QObject::connect(this->UI->HasModeShapes, SIGNAL(toggled(bool)),
                    this->UI->ModeShapeOptions, SLOT(setEnabled(bool)));
   QObject::connect(this->UI->ModeSelectSlider, SIGNAL(sliderMoved(int)),
@@ -350,20 +469,12 @@ void pqExodusIIPanel::linkServerManagerProperties()
   QObject::connect(this->UI->ModeSelectSpinBox, SIGNAL(valueChanged(int)),
                    this, SLOT(modeChanged(int)));
 
-  QObject::connect(this->UI->BlockArrayStatus, 
-    SIGNAL(itemChanged(QTreeWidgetItem*, int)),
-    this, SLOT(blockItemChanged(QTreeWidgetItem*)));
-  QObject::connect(this->UI->HierarchyArrayStatus,
-    SIGNAL(itemChanged(QTreeWidgetItem*, int)),
-    this, SLOT(hierarchyItemChanged(QTreeWidgetItem*)));
-  QObject::connect(this->UI->MaterialArrayStatus,
-    SIGNAL(itemChanged(QTreeWidgetItem*, int)),
-    this, SLOT(materialItemChanged(QTreeWidgetItem*)));
-
   QObject::connect(this->UI->Refresh,
     SIGNAL(pressed()), this, SLOT(onRefresh()));
+
 }
   
+//-----------------------------------------------------------------------------
 void pqExodusIIPanel::applyDisplacements(int state)
 {
   if(state == Qt::Checked && this->DisplItem)
@@ -374,15 +485,26 @@ void pqExodusIIPanel::applyDisplacements(int state)
                                                   true : false);
 }
 
+//-----------------------------------------------------------------------------
 void pqExodusIIPanel::displChanged(bool state)
 {
-  if(!state)
+  QCheckBox* ApplyDisp = this->UI->ApplyDisplacements;
+  if (state)
     {
-    QCheckBox* ApplyDisp = this->UI->ApplyDisplacements;
+    // BUG #9843. When displ array is enabled, set the value of
+    // ApplyDisplacements to the last accepted value.
+    ApplyDisp->setCheckState(
+      pqSMAdaptor::getElementProperty(
+        this->proxy()->GetProperty("ApplyDisplacements")).toBool()?
+      Qt::Checked : Qt::Unchecked);
+    }
+  else
+    {
     ApplyDisp->setCheckState(Qt::Unchecked);
     }
 }
 
+//-----------------------------------------------------------------------------
 QString pqExodusIIPanel::formatDataFor(vtkPVArrayInformation* ai)
 {
   QString info;
@@ -424,110 +546,17 @@ QString pqExodusIIPanel::formatDataFor(vtkPVArrayInformation* ai)
   return info;
 }
 
+//-----------------------------------------------------------------------------
 void pqExodusIIPanel::modeChanged(int value)
 {
-  if ((value >= 0) && (value < this->UI->TimestepValues.size()))
+  if ((value > 0) && (value <= this->UI->TimestepValues.size()))
     {
     this->UI->ModeLabel->setText(
-                            QString("%1").arg(this->UI->TimestepValues[value]));
+      QString("%1").arg(this->UI->TimestepValues[value-1]));
     }
 }
 
-void pqExodusIIPanel::blockItemChanged(QTreeWidgetItem* item)
-{
-  // Use our map to find which property name this tree item belongs to, 
-  // since there are multiple types of blocks (element, edge, face).
-  // Right now we only support element blocks.
-  if(this->UI->TreeItemToPropMap[item] == "ElementBlockArrayStatus")
-    {
-    this->selectionItemChanged(item, "ElementBlockArrayStatus");
-    }
-}
-
-void pqExodusIIPanel::hierarchyItemChanged(QTreeWidgetItem* item)
-{
-  this->selectionItemChanged(item, "HierarchyArrayStatus");
-}
-
-void pqExodusIIPanel::materialItemChanged(QTreeWidgetItem* item)
-{
-  this->selectionItemChanged(item, "MaterialArrayStatus");
-}
-
-void pqExodusIIPanel::selectionItemChanged(QTreeWidgetItem* item,
-                                         const QString& propName)
-{
-
-  vtkSMProxy* pxy = this->UI->ExodusHelper;
-
-  vtkSMProperty* blockInfo[3];
-  vtkSMProperty* blockStatus[3];
-  int i;
-  
-  //blockInfo[0] = pxy->GetProperty("EdgeBlockArrayInfo");
-  blockInfo[0] = pxy->GetProperty("ElementBlockArrayInfo");
-  //blockInfo[2] = pxy->GetProperty("FaceBlockArrayInfo");
-  blockInfo[1] = pxy->GetProperty("HierarchyArrayInfo");
-  blockInfo[2] = pxy->GetProperty("MaterialArrayInfo");
-  
-  //blockStatus[0] = pxy->GetProperty("EdgeBlockArrayStatus");
-  blockStatus[0] = pxy->GetProperty("ElementBlockArrayStatus");
-  //blockStatus[2] = pxy->GetProperty("FaceBlockArrayStatus");
-  blockStatus[1] = pxy->GetProperty("HierarchyArrayStatus");
-  blockStatus[2] = pxy->GetProperty("MaterialArrayStatus");
-
-  QList< QList< QVariant > > values;
-
-  pqTreeWidgetItemObject* itemObject;
-  itemObject = static_cast<pqTreeWidgetItemObject*>(item);
-  vtkSMProperty* prop = NULL;
-  prop = pxy->GetProperty(propName.toAscii().data());
-  
-  // clear out any old stuff
-  for(i=0; i<3; i++)
-    {
-    pqSMAdaptor::setSelectionProperty(blockStatus[i], values);
-    }
-
-  // set only the single selection the user changed
-  values.append(QList<QVariant>());
-  values[0].append(itemObject->text(0));
-  values[0].append(itemObject->isChecked());
-  // send change down to the vtkExodusReader
-  pqSMAdaptor::setSelectionProperty(prop, values);
-  pxy->UpdateProperty(propName.toAscii().data());
-
-  // get the new selections back
-  for(i=0; i<3; i++)
-    {
-    pxy->UpdatePropertyInformation(blockInfo[i]);
-    blockStatus[i]->Copy(blockInfo[i]);
-    }
-
-  QTreeWidget* widgets[3] =
-    {
-    this->UI->BlockArrayStatus,
-    this->UI->HierarchyArrayStatus,
-    this->UI->MaterialArrayStatus
-    };
-
-  for(i=0; i<3; i++)
-    {
-    values = pqSMAdaptor::getSelectionProperty(blockStatus[i]);
-    for(int j=0; j<values.size(); j++)
-      {
-      pqTreeWidgetItemObject* treeItemObject;
-      treeItemObject = static_cast<pqTreeWidgetItemObject*>(
-                       widgets[i]->topLevelItem(j));
-      if(treeItemObject)
-        {
-        treeItemObject->setChecked(values[j][1].toBool());
-        }
-      }
-    }
-
-}
-
+//-----------------------------------------------------------------------------
 void pqExodusIIPanel::onRefresh()
 {
   vtkSMSourceProxy* sp = vtkSMSourceProxy::SafeDownCast(this->proxy());
@@ -540,4 +569,99 @@ void pqExodusIIPanel::onRefresh()
   // "Pull" the values
   sp->UpdatePropertyInformation(sp->GetProperty("TimeRange"));
   sp->UpdatePropertyInformation(sp->GetProperty("TimestepValues")); 
+}
+
+//-----------------------------------------------------------------------------
+void pqExodusIIPanel::onSelectionChanged(pqOutputPort* port)
+{
+  this->UI->checkSelected->setEnabled(false);
+  this->UI->uncheckSelected->setEnabled(false);
+
+  if (!port || port->getSource()->getProxy() != this->proxy())
+    {
+    return;
+    }
+
+  vtkSMProxy* activeSelection = port->getSelectionInput();
+  if (!activeSelection ||
+    strcmp(activeSelection->GetXMLName(), "BlockSelectionSource") != 0)
+    {
+    return;
+    }
+
+  this->UI->checkSelected->setEnabled(true);
+  this->UI->uncheckSelected->setEnabled(true);
+}
+
+//-----------------------------------------------------------------------------
+void pqExodusIIPanel::setSelectedBlocksCheckState(bool check/*=true*/)
+{
+  pqSelectionManager* selMan = qobject_cast<pqSelectionManager*>(
+    pqApplicationCore::instance()->manager("SelectionManager"));
+  if (!selMan || !selMan->getSelectedPort())
+    {
+    return;
+    }
+  
+  pqOutputPort* port = selMan->getSelectedPort();
+  vtkSMProxy* activeSelection = port->getSelectionInput();
+  vtkPVDataInformation* dataInfo = port->getDataInformation();
+
+  vtkSMPropertyHelper blocksProp(activeSelection, "Blocks");
+  vtkstd::vector<vtkIdType> block_ids;
+  block_ids.resize(blocksProp.GetNumberOfElements());
+  blocksProp.Get(&block_ids[0], blocksProp.GetNumberOfElements());
+  vtkstd::sort(block_ids.begin(), block_ids.end());
+
+  // if check is true then we are checking only the selected blocks,
+  // if check is false, then we are un-checking the selected blocks, leaving
+  // the selections for the other blocks as they are.
+  if (check)
+    {
+    this->UI->SILModel.setData(
+      this->UI->SILModel.makeIndex(0), Qt::Unchecked,
+      Qt::CheckStateRole);
+    }
+
+  // block selection only has the block ids, now we need to convert the block
+  // ids to names for the blocks (and sets) using the data information.
+  vtkPVCompositeDataInformationIterator* iter =
+    vtkPVCompositeDataInformationIterator::New();
+  iter->SetDataInformation(dataInfo);
+  unsigned int cur_index = 0;
+  for (iter->InitTraversal();
+    !iter->IsDoneWithTraversal() && cur_index < static_cast<unsigned int>(
+      block_ids.size()); iter->GoToNextItem())
+    {
+    if (static_cast<vtkIdType>(
+        iter->GetCurrentFlatIndex()) < block_ids[cur_index])
+      {
+      continue;
+      }
+    if (static_cast<vtkIdType>(
+        iter->GetCurrentFlatIndex()) > block_ids[cur_index])
+      {
+      qDebug() << "Failed to locate block's name for block id: " <<
+        block_ids[cur_index];
+      cur_index++;
+      continue;
+      }
+
+    vtkIdType vertexid =
+      this->UI->SILModel.findVertex(iter->GetCurrentName());
+    if (vertexid != -1)
+      {
+      this->UI->SILModel.setData(this->UI->SILModel.makeIndex(vertexid),
+        check? Qt::Checked : Qt::Unchecked, Qt::CheckStateRole);
+      }
+    else
+      {
+      // if vertexid==-1 from the SIL, then it's possible that this is a name of
+      // one of the sets, since currently, sets are not part of the SIL. Until
+      // the users ask for it, we will leave enabling/disabling the sets out.
+      }
+    cur_index++;
+    }
+
+  iter->Delete();
 }

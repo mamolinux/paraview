@@ -26,7 +26,6 @@
 #include "vtkWidgetEvent.h"
 #include "vtkRenderWindow.h"
 
-vtkCxxRevisionMacro(vtkBiDimensionalWidget, "1.10");
 vtkStandardNewMacro(vtkBiDimensionalWidget);
 
 
@@ -133,6 +132,13 @@ vtkBiDimensionalWidget::vtkBiDimensionalWidget()
   this->CallbackMapper->SetCallbackMethod(vtkCommand::LeftButtonReleaseEvent,
                                           vtkWidgetEvent::EndSelect,
                                           this, vtkBiDimensionalWidget::EndSelectAction);
+  this->Line1InnerSelected = 0;
+  this->Line1OuterSelected = 0;
+  this->Line2InnerSelected = 0;
+  this->Line2OuterSelected = 0;
+  this->HandleLine1Selected = 0;
+  this->HandleLine2Selected = 0;
+  this->CenterSelected = 0;
 }
 
 //----------------------------------------------------------------------
@@ -211,12 +217,12 @@ void vtkBiDimensionalWidget::SetEnabled(int enabling)
       }
     }
 
-  // Done in this wierd order to get everything to work right. This invocation creates the
-  // default representation.
-  this->Superclass::SetEnabled(enabling);
-
   if ( enabling )
     {
+    // Done in this wierd order to get everything to work right. 
+    // This invocation creates the default representation.
+    this->Superclass::SetEnabled(enabling);
+
       if (this->Point1Widget)
         {
         this->Point1Widget->SetRepresentation(
@@ -272,6 +278,12 @@ void vtkBiDimensionalWidget::SetEnabled(int enabling)
       {
       this->Point4Widget->SetEnabled(0);
       }
+
+    // Done in this wierd order to get everything right. The renderer is
+    // set to null after we disable the sub-widgets. That should give the 
+    // renderer a chance to remove the representation props before being
+    // set to NULL.
+    this->Superclass::SetEnabled(enabling);    
     }
 }
 
@@ -308,7 +320,7 @@ void vtkBiDimensionalWidget::AddPointAction(vtkAbstractWidget *w)
     self->InvokeEvent(vtkCommand::StartInteractionEvent,NULL);
     vtkBiDimensionalRepresentation2D::SafeDownCast(self->WidgetRep)->StartWidgetDefinition(e);
     self->CurrentHandle = 0;
-    self->InvokeEvent(vtkCommand::PlacePointEvent,(void*)&(self->CurrentHandle));
+    self->InvokeEvent(vtkCommand::PlacePointEvent,&(self->CurrentHandle));
     vtkBiDimensionalRepresentation2D::SafeDownCast(self->WidgetRep)->Line1VisibilityOn();
     self->Point1Widget->SetEnabled(1);
     self->CurrentHandle++;
@@ -317,10 +329,10 @@ void vtkBiDimensionalWidget::AddPointAction(vtkAbstractWidget *w)
   // If defining we are placing the second or third point
   else if ( self->WidgetState == vtkBiDimensionalWidget::Define )
     {
-    self->InvokeEvent(vtkCommand::PlacePointEvent,(void*)&(self->CurrentHandle));
+    self->InvokeEvent(vtkCommand::PlacePointEvent,&(self->CurrentHandle));
     if ( self->CurrentHandle == 1 )
       {
-      self->InvokeEvent(vtkCommand::PlacePointEvent,(void*)&(self->CurrentHandle));
+      self->InvokeEvent(vtkCommand::PlacePointEvent,&(self->CurrentHandle));
       vtkBiDimensionalRepresentation2D::SafeDownCast(self->WidgetRep)->Point2WidgetInteraction(e);
       self->CurrentHandle++;
       self->Point2Widget->SetEnabled(1);
@@ -330,12 +342,12 @@ void vtkBiDimensionalWidget::AddPointAction(vtkAbstractWidget *w)
       }
     else if ( self->CurrentHandle == 2 )
       {
-      self->InvokeEvent(vtkCommand::PlacePointEvent,(void*)&(self->CurrentHandle));
-      self->InvokeEvent(vtkCommand::EndInteractionEvent,NULL);
+      self->InvokeEvent(vtkCommand::PlacePointEvent,&(self->CurrentHandle));
       vtkBiDimensionalRepresentation2D::SafeDownCast(self->WidgetRep)->Point3WidgetInteraction(e);
       self->WidgetState = vtkBiDimensionalWidget::Manipulate;
       self->CurrentHandle = (-1);
       self->ReleaseFocus();
+      self->InvokeEvent(vtkCommand::EndInteractionEvent,NULL); 
       }
     }
   

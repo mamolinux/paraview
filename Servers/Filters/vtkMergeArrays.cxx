@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkMergeArrays.cxx,v $
+  Module:    vtkMergeArrays.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -23,7 +23,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 
-vtkCxxRevisionMacro(vtkMergeArrays, "$Revision: 1.7 $");
 vtkStandardNewMacro(vtkMergeArrays);
 
 //----------------------------------------------------------------------------

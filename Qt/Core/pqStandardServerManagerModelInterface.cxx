@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqStandardServerManagerModelInterface.cxx,v $
+   Module:    pqStandardServerManagerModelInterface.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -35,6 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMProxy.h"
 #include "vtkSMRenderViewProxy.h"
 #include "vtkSMPVRepresentationProxy.h"
+#include "vtkSMScatterPlotRepresentationProxy.h"
 // Qt Includes.
 #include <QtDebug>
 
@@ -48,6 +49,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqRenderView.h"
 #include "pqScalarBarRepresentation.h"
 #include "pqScalarsToColors.h"
+#include "pqScalarOpacityFunction.h"
+#include "pqScatterPlotRepresentation.h"
 #include "pqTimeKeeper.h"
 #include "pqViewModuleInterface.h"
 
@@ -105,6 +108,10 @@ pqProxy* pqStandardServerManagerModelInterface::createPQProxy(
     {
     return new pqScalarsToColors(group, name, proxy, server, 0);
     }
+  else if (group == "piecewise_functions")
+    {
+    return new pqScalarOpacityFunction(group, name, proxy, server, 0);
+    }
   else if (group == "scalar_bars")
     {
     return new pqScalarBarRepresentation(group, name, proxy, server, 0);
@@ -121,10 +128,15 @@ pqProxy* pqStandardServerManagerModelInterface::createPQProxy(
           xml_type, "representations", name, proxy, server, 0);
         }
       }
-    if (proxy->IsA("vtkSMPVRepresentationProxy"))
+    if (proxy->IsA("vtkSMPropRepresentationProxy"))
       {
       return new pqPipelineRepresentation(group, name, 
-        vtkSMPVRepresentationProxy::SafeDownCast(proxy), server, 0);
+        vtkSMPropRepresentationProxy::SafeDownCast(proxy), server, 0);
+      }
+    if (proxy->IsA("vtkSMScatterPlotRepresentationProxy"))
+      {
+      return new pqScatterPlotRepresentation(group, name,
+        vtkSMScatterPlotRepresentationProxy::SafeDownCast(proxy), server, 0);
       }
     if (proxy->IsA("vtkSMDataRepresentationProxy"))
       {

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractScatterPlot.h,v $
+  Module:    vtkExtractScatterPlot.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -34,7 +34,7 @@ class VTK_EXPORT vtkExtractScatterPlot :
 {
 public:
   static vtkExtractScatterPlot* New();
-  vtkTypeRevisionMacro(vtkExtractScatterPlot, vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkExtractScatterPlot, vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:

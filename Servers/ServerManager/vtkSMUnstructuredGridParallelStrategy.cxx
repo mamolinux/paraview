@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMUnstructuredGridParallelStrategy.cxx,v $
+  Module:    vtkSMUnstructuredGridParallelStrategy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkSMSourceProxy.h"
 
 vtkStandardNewMacro(vtkSMUnstructuredGridParallelStrategy);
-vtkCxxRevisionMacro(vtkSMUnstructuredGridParallelStrategy, "$Revision: 1.3 $");
 //----------------------------------------------------------------------------
 vtkSMUnstructuredGridParallelStrategy::vtkSMUnstructuredGridParallelStrategy()
 {

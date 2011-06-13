@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageGradient.cxx,v $
+  Module:    vtkImageGradient.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,8 +23,8 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 
 #include <math.h>
+#include <vtksys/ios/sstream>
 
-vtkCxxRevisionMacro(vtkImageGradient, "$Revision: 1.55 $");
 vtkStandardNewMacro(vtkImageGradient);
 
 //----------------------------------------------------------------------------
@@ -33,6 +33,10 @@ vtkImageGradient::vtkImageGradient()
 {
   this->HandleBoundaries = 1;
   this->Dimensionality = 2;
+  
+  // by default process active point scalars
+  this->SetInputArrayToProcess(0,0,0,vtkDataObject::FIELD_ASSOCIATION_POINTS,
+                               vtkDataSetAttributes::SCALARS);  
 }
 
 //----------------------------------------------------------------------------
@@ -151,7 +155,7 @@ void vtkImageGradientExecute(vtkImageGradient *self,
   maxX = outExt[1] - outExt[0];
   maxY = outExt[3] - outExt[2];
   maxZ = outExt[5] - outExt[4];
-  target = (unsigned long)((maxZ+1)*(maxY+1)/50.0);
+  target = static_cast<unsigned long>((maxZ+1)*(maxY+1)/50.0);
   target++;
 
   // Get the dimensionality of the gradient.
@@ -201,23 +205,23 @@ void vtkImageGradientExecute(vtkImageGradient *self,
         useXMax = ((idxX + outExt[0]) >= wholeExtent[1]) ? 0 : inIncs[0];
 
         // do X axis
-        d = (double)(inPtr[useXMin]);
-        d -= (double)(inPtr[useXMax]);
+        d = static_cast<double>(inPtr[useXMin]);
+        d -= static_cast<double>(inPtr[useXMax]);
         d *= r[0]; // multiply by the data spacing
         *outPtr = d;
         outPtr++;
 
         // do y axis
-        d = (double)(inPtr[useYMin]);
-        d -= (double)(inPtr[useYMax]);
+        d = static_cast<double>(inPtr[useYMin]);
+        d -= static_cast<double>(inPtr[useYMax]);
         d *= r[1]; // multiply by the data spacing
         *outPtr = d;
         outPtr++;
         if (axesNum == 3)
           {
           // do z axis
-          d = (double)(inPtr[useZMin]);
-          d -= (double)(inPtr[useZMax]);
+          d = static_cast<double>(inPtr[useZMin]);
+          d -= static_cast<double>(inPtr[useZMax]);
           d *= r[2]; // multiply by the data spacing
           *outPtr = d;
           outPtr++;
@@ -232,12 +236,36 @@ void vtkImageGradientExecute(vtkImageGradient *self,
     }
 }
 
+int vtkImageGradient::RequestData(
+  vtkInformation* request,
+  vtkInformationVector** inputVector,
+  vtkInformationVector* outputVector)
+{
+  if (!this->Superclass::RequestData(request, inputVector, outputVector))
+    {
+    return 0;
+    }
+  vtkImageData* output = vtkImageData::GetData(outputVector);
+  vtkDataArray* outArray = output->GetPointData()->GetScalars();
+  vtksys_ios::ostringstream newname;
+  newname << (outArray->GetName()?outArray->GetName():"")
+    << "Gradient";
+  outArray->SetName(newname.str().c_str());
+  // Why not pass the original array?
+  if (this->GetInputArrayToProcess(0, inputVector))
+    {
+    output->GetPointData()->AddArray(
+        this->GetInputArrayToProcess(0, inputVector));
+    }
+  return 1;
+}
+
 //----------------------------------------------------------------------------
 // This method contains a switch statement that calls the correct
 // templated function for the input data type.  This method does handle
 // boundary conditions.
 void vtkImageGradient::ThreadedRequestData(vtkInformation*,
-                                           vtkInformationVector**,
+                                           vtkInformationVector** inputVector,
                                            vtkInformationVector*,
                                            vtkImageData*** inData,
                                            vtkImageData** outData,
@@ -256,9 +284,16 @@ void vtkImageGradient::ThreadedRequestData(vtkInformation*,
     return;
     }
 
+  vtkDataArray* inputArray = this->GetInputArrayToProcess(0, inputVector);
+  if (!inputArray)
+    {
+    vtkErrorMacro("No input array was found. Cannot execute");
+    return;
+    }
+
   // Gradient makes sense only with one input component.  This is not
   // a Jacobian filter.
-  if(input->GetNumberOfScalarComponents() != 1)
+  if(inputArray->GetNumberOfComponents() != 1)
     {
     vtkErrorMacro(
       "Execute: input has more than one component. "
@@ -269,10 +304,10 @@ void vtkImageGradient::ThreadedRequestData(vtkInformation*,
     return;
     }
 
-  // Dispatch computation for the input scalar type.
-  void* inPtr = input->GetScalarPointer();
-  double* outPtr = (double*)(output->GetScalarPointerForExtent(outExt));
-  switch(input->GetScalarType())
+  void* inPtr = inputArray->GetVoidPointer(0);
+  double* outPtr = static_cast<double *>(
+    output->GetScalarPointerForExtent(outExt));
+  switch(inputArray->GetDataType())
     {
     vtkTemplateMacro(
       vtkImageGradientExecute(this, input, static_cast<VTK_TT*>(inPtr),

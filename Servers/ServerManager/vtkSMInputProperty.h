@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMInputProperty.h,v $
+  Module:    vtkSMInputProperty.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -37,7 +37,7 @@ class VTK_EXPORT vtkSMInputProperty : public vtkSMProxyProperty
 {
 public:
   static vtkSMInputProperty* New();
-  vtkTypeRevisionMacro(vtkSMInputProperty, vtkSMProxyProperty);
+  vtkTypeMacro(vtkSMInputProperty, vtkSMProxyProperty);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -91,6 +91,11 @@ public:
   }
 
   // Description:
+  // Sets the number of proxies. If the new number is greater than the current
+  // number of proxies, then NULL will be inserted.
+  virtual void SetNumberOfProxies(unsigned int num);
+
+  // Description:
   // Sets the value of the property to the list of proxies specified.
   virtual void SetProxies(unsigned int numElements, 
     vtkSMProxy* proxies[], unsigned int outputports[]);
@@ -124,14 +129,14 @@ protected:
   // Description:
   // Updates state from an XML element. Returns 0 on failure.
   virtual int LoadState(vtkPVXMLElement* element, 
-    vtkSMStateLoaderBase* loader, int loadLastPushedValues=0);
+    vtkSMProxyLocator* loader, int loadLastPushedValues=0);
 
   // Description:
-  // Saves the state of the object in XML format. 
-  // if \c saveLastPushedValues is set, then the state includes
-  // the values that were last pushed on to the server. This is used for
-  // undo/redo state.
-  virtual void ChildSaveState(vtkPVXMLElement* parent, int saveLastPushedValues);
+  // Called by ChildSaveState to save the XML for every proxy. Overridden to
+  // save output port information.
+  virtual vtkPVXMLElement* SaveProxyElementState(
+    unsigned int idx, bool use_previous_proxies);
+
   //BTX
   // Description:
   // Description:

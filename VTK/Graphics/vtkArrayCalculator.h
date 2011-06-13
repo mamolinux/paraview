@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkArrayCalculator.h,v $
+  Module:    vtkArrayCalculator.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -25,7 +25,7 @@
 // The functions that this array calculator understands is:
 // <pre>
 // standard operations: + - * / ^ .
-// access vector components: iHat, jHat, kHat
+// build unit vectors: iHat, jHat, kHat (ie (1,0,0), (0,1,0), (0,0,1))
 // abs
 // acos
 // asin
@@ -65,18 +65,20 @@ class vtkFunctionParser;
 #define VTK_ATTRIBUTE_MODE_DEFAULT 0
 #define VTK_ATTRIBUTE_MODE_USE_POINT_DATA 1
 #define VTK_ATTRIBUTE_MODE_USE_CELL_DATA 2
+#define VTK_ATTRIBUTE_MODE_USE_VERTEX_DATA 3
+#define VTK_ATTRIBUTE_MODE_USE_EDGE_DATA 4
 
 class VTK_GRAPHICS_EXPORT vtkArrayCalculator : public vtkDataSetAlgorithm 
 {
 public:
-  vtkTypeRevisionMacro(vtkArrayCalculator,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkArrayCalculator,vtkDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   static vtkArrayCalculator *New();
 
   // Description:
   // Set/Get the function to be evaluated.
-  void SetFunction(const char* function);
+  virtual void SetFunction(const char* function);
   vtkGetStringMacro(Function);
   
   // Description:
@@ -113,7 +115,13 @@ public:
   // created with the specified name.
   void SetResultArrayName(const char* name);
   vtkGetStringMacro(ResultArrayName);
-  
+
+  // Description:
+  // Type of the result array. It is ignored if CoordinateResults is true.
+  // Initial value is VTK_DOUBLE.
+  vtkGetMacro(ResultArrayType,int);
+  vtkSetMacro(ResultArrayType,int);
+
   // Description:
   // Set whether to output results as coordinates.  ResultArrayName will be
   // ignored.  Outputing as coordinates is only valid with vector results and
@@ -128,6 +136,8 @@ public:
   // By default (AttributeModeToDefault), the filter uses point
   // data. Alternatively you can explicitly set the filter to use point data
   // (AttributeModeToUsePointData) or cell data (AttributeModeToUseCellData).
+  // For graphs you can set the filter to use vertex data
+  // (AttributeModeToUseVertexData) or edge data (AttributeModeToUseEdgeData).
   vtkSetMacro(AttributeMode,int);
   vtkGetMacro(AttributeMode,int);
   void SetAttributeModeToDefault() 
@@ -136,6 +146,10 @@ public:
     {this->SetAttributeMode(VTK_ATTRIBUTE_MODE_USE_POINT_DATA);};
   void SetAttributeModeToUseCellData() 
     {this->SetAttributeMode(VTK_ATTRIBUTE_MODE_USE_CELL_DATA);};
+  void SetAttributeModeToUseVertexData() 
+    {this->SetAttributeMode(VTK_ATTRIBUTE_MODE_USE_VERTEX_DATA);};
+  void SetAttributeModeToUseEdgeData() 
+    {this->SetAttributeMode(VTK_ATTRIBUTE_MODE_USE_EDGE_DATA);};
   const char *GetAttributeModeAsString();
 
   // Description:
@@ -144,19 +158,19 @@ public:
   
   // Description:
   // Remove all the scalar variable names and their associated array names.
-  void RemoveScalarVariables();
+  virtual void RemoveScalarVariables();
   
   // Description:
   // Remove all the scalar variable names and their associated array names.
-  void RemoveVectorVariables();
+  virtual void RemoveVectorVariables();
   
   // Description:
   // Remove all the coordinate variables.
-  void RemoveCoordinateScalarVariables();
+  virtual void RemoveCoordinateScalarVariables();
   
   // Description:
   // Remove all the coordinate variables.
-  void RemoveCoordinateVectorVariables();
+  virtual void RemoveCoordinateVectorVariables();
 
   // Description:
   // Methods to get information about the current variables.
@@ -192,30 +206,31 @@ protected:
 
   virtual int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
   
-  char* Function;
-  char* ResultArrayName;
-  char** ScalarArrayNames;
-  char** VectorArrayNames;
-  char** ScalarVariableNames;
-  char** VectorVariableNames;
-  int NumberOfScalarArrays;
-  int NumberOfVectorArrays;
-  int AttributeMode;
-  int* SelectedScalarComponents;
-  int** SelectedVectorComponents;
+  char  * Function;
+  char  * ResultArrayName;
+  char ** ScalarArrayNames;
+  char ** VectorArrayNames;
+  char ** ScalarVariableNames;
+  char ** VectorVariableNames;
+  int     NumberOfScalarArrays;
+  int     NumberOfVectorArrays;
+  int     AttributeMode;
+  int   * SelectedScalarComponents;
+  int  ** SelectedVectorComponents;
   vtkFunctionParser* FunctionParser;
 
-  int ReplaceInvalidValues;
-  double ReplacementValue;
+  int     ReplaceInvalidValues;
+  double  ReplacementValue;
   
-  int CoordinateResults;
-  char** CoordinateScalarVariableNames;
-  char** CoordinateVectorVariableNames;
-  int* SelectedCoordinateScalarComponents;
-  int** SelectedCoordinateVectorComponents;
-  int NumberOfCoordinateScalarArrays;
-  int NumberOfCoordinateVectorArrays;
+  int     CoordinateResults;
+  char ** CoordinateScalarVariableNames;
+  char ** CoordinateVectorVariableNames;
+  int   * SelectedCoordinateScalarComponents;
+  int  ** SelectedCoordinateVectorComponents;
+  int     NumberOfCoordinateScalarArrays;
+  int     NumberOfCoordinateVectorArrays;
 
+  int     ResultArrayType;
 private:
   vtkArrayCalculator(const vtkArrayCalculator&);  // Not implemented.
   void operator=(const vtkArrayCalculator&);  // Not implemented.

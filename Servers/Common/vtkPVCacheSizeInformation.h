@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVCacheSizeInformation.h,v $
+  Module:    vtkPVCacheSizeInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,7 @@ class VTK_EXPORT vtkPVCacheSizeInformation : public vtkPVInformation
 {
 public:
   static vtkPVCacheSizeInformation* New();
-  vtkTypeRevisionMacro(vtkPVCacheSizeInformation, vtkPVInformation);
+  vtkTypeMacro(vtkPVCacheSizeInformation, vtkPVInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

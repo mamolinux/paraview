@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAbstractButtonEventTranslator.cxx,v $
+   Module:    pqAbstractButtonEventTranslator.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -37,6 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPushButton>
+#include <QToolButton>
 
 #include <iostream>
 
@@ -91,11 +92,17 @@ bool pqAbstractButtonEventTranslator::translateEvent(QObject* Object, QEvent* Ev
   return true;
 }
 
-void pqAbstractButtonEventTranslator::onActivate(QAbstractButton* object)
+void pqAbstractButtonEventTranslator::onActivate(QAbstractButton* actualObject)
 {
-  if(object->isCheckable())
+  QObject* object = actualObject;
+  QToolButton* tb = qobject_cast<QToolButton*>(object);
+  if (tb && tb->defaultAction())
     {
-    const bool new_value = !object->isChecked();
+    object = tb->defaultAction();
+    }
+  if(actualObject->isCheckable())
+    {
+    const bool new_value = !actualObject->isChecked();
     emit recordEvent(object, "set_boolean", new_value ? "true" : "false");
     }
   else

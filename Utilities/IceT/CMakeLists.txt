@@ -1,4 +1,4 @@
-# $Id: CMakeLists.txt,v 1.21 2007/07/31 19:27:12 alex Exp $
+# Id
 #
 ## Copyright 2003 Sandia Coporation
 ## Under the terms of Contract DE-AC04-94AL85000, there is a non-exclusive
@@ -8,13 +8,16 @@
 ## of authorship are reproduced on all copies.
 #
 
-CMAKE_MINIMUM_REQUIRED(VERSION 1.6)
 PROJECT(ICET C)
+CMAKE_MINIMUM_REQUIRED(VERSION 2.4)
+IF(COMMAND cmake_policy)
+  CMAKE_POLICY(SET CMP0003 NEW)
+ENDIF(COMMAND cmake_policy)
 
 # Set the current ICE-T version.
-SET(ICET_MAJOR_VERSION 0)
-SET(ICET_MINOR_VERSION 5)
-SET(ICET_PATCH_VERSION 3)
+SET(ICET_MAJOR_VERSION 1)
+SET(ICET_MINOR_VERSION 0)
+SET(ICET_PATCH_VERSION 0)
 SET(ICET_VERSION "${ICET_MAJOR_VERSION}.${ICET_MINOR_VERSION}.${ICET_PATCH_VERSION}")
 
 # Set output paths.
@@ -106,14 +109,17 @@ CHECK_TYPE_SIZE("void*"     ICET_SIZEOF_VOID_P)
 # Configure install locations.  This allows parent projects to modify
 # the install location.
 IF(NOT ICET_INSTALL_BIN_DIR)
-  SET(ICET_INSTALL_BIN_DIR /bin)
+  SET(ICET_INSTALL_BIN_DIR bin)
 ENDIF(NOT ICET_INSTALL_BIN_DIR)
 IF(NOT ICET_INSTALL_INCLUDE_DIR)
-  SET(ICET_INSTALL_INCLUDE_DIR /include)
+  SET(ICET_INSTALL_INCLUDE_DIR include)
 ENDIF(NOT ICET_INSTALL_INCLUDE_DIR)
 IF(NOT ICET_INSTALL_LIB_DIR)
-  SET(ICET_INSTALL_LIB_DIR /lib)
+  SET(ICET_INSTALL_LIB_DIR lib)
 ENDIF(NOT ICET_INSTALL_LIB_DIR)
+IF(NOT ICET_INSTALL_MAN_DIR)
+  SET(ICET_INSTALL_MAN_DIR share/man)
+ENDIF(NOT ICET_INSTALL_MAN_DIR)
 
 # Shared libraries are considered both runtime and development and
 # static libraries are considered development only.  In order to
@@ -141,19 +147,25 @@ INCLUDE_DIRECTORIES(${ICET_BINARY_DIR}/src/include)
 ADD_SUBDIRECTORY(src)
 
 IF (BUILD_TESTING AND ICET_BUILD_TESTING)
-  ADD_SUBDIRECTORY(tests)
+  IF (NOT APPLE)
+    ADD_SUBDIRECTORY(tests)
+  ELSE (NOT APPLE)
+    MESSAGE(STATUS "Tests not supported on Mac.  Disabling.")
+  ENDIF (NOT APPLE)
 ENDIF (BUILD_TESTING AND ICET_BUILD_TESTING)
+
+ADD_SUBDIRECTORY(doc)
 
 # Save the CMake settings so another project can import them.  Loaded by:
 #  INCLUDE(${CMAKE_ROOT}/Modules/CMakeImportBuildSettings.cmake)
 #  CMAKE_IMPORT_BUILD_SETTINGS(<build_file>)
 INCLUDE(CMakeExportBuildSettings)
 CMAKE_EXPORT_BUILD_SETTINGS(${ICET_BINARY_DIR}/ICETBuildSettings.cmake)
-INSTALL_FILES(${ICET_INSTALL_LIB_DIR} .cmake ${ICET_BINARY_DIR}/ICETBuildSettings)
+INSTALL(FILES ${ICET_BINARY_DIR}/ICETBuildSettings.cmake DESTINATION ${ICET_INSTALL_LIB_DIR})
 
 # Save the library dependency graph for external projects.
 EXPORT_LIBRARY_DEPENDENCIES(${ICET_BINARY_DIR}/ICETLibraryDepends.cmake)
-INSTALL_FILES(${ICET_INSTALL_LIB_DIR} .cmake ${ICET_BINARY_DIR}/ICETLibraryDepends)
+INSTALL(FILES ${ICET_BINARY_DIR}/ICETLibraryDepends.cmake DESTINATION ${ICET_INSTALL_LIB_DIR})
 
 # Save ICE-T specific configuration options.
 #First, configuration for build directory.
@@ -183,8 +195,7 @@ GET_FILENAME_COMPONENT(ICET_MPI_LIBRARY_FILE "${ICET_MPI_LIBRARY_FILE}" NAME)
 SET(ICET_MPI_LIBRARY_FILE "${CMAKE_INSTALL_PREFIX}${ICET_INSTALL_LIB_DIR}/${ICET_MPI_LIBRARY_FILE}")
 CONFIGURE_FILE(${ICET_SOURCE_DIR}/ICETConfig.cmake.in
                ${ICET_LIBRARY_DIR}/ICETConfig.cmake @ONLY IMMEDIATE)
-INSTALL_FILES(${ICET_INSTALL_LIB_DIR} .cmake ${ICET_SOURCE_DIR}/UseICET
-               ${ICET_LIBRARY_DIR}/ICETConfig)
+INSTALL(FILES ${ICET_SOURCE_DIR}/UseICET.cmake ${ICET_LIBRARY_DIR}/ICETConfig.cmake DESTINATION ${ICET_INSTALL_LIB_DIR})
 
 # Allow local additions to this file without CVS conflicts.
 INCLUDE(${ICET_BINARY_DIR}/LocalUserOptions.cmake OPTIONAL)

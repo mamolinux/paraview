@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPropertyLinks.cxx,v $
+   Module:    pqPropertyLinks.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -38,11 +38,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // Qt includes
 #include <QString>
+#include <QStringList>
 #include <QPointer>
 #include <QVariant>
 #include <QSet>
 #include <QSignalMapper>
 #include <QTimer>
+#include <QtDebug>
 
 // VTK includes
 #include "vtkEventQtSlotConnect.h"
@@ -65,8 +67,6 @@ public:
   ~pqInternal()
     {
     }
-
-  pqSMAdaptor::PropertyType Type;
 
   vtkSMProxy* Proxy;
   vtkSMProperty* Property;
@@ -123,7 +123,6 @@ pqPropertyLinksConnection::pqPropertyLinksConnection(
   this->Internal->Index = idx;
   this->Internal->QtObject = qobject;
   this->Internal->QtProperty = qproperty;
-  this->Internal->Type = pqSMAdaptor::getPropertyType(this->Internal->Property);
   this->Internal->OutOfSync = false;
 }
 
@@ -177,7 +176,7 @@ void pqPropertyLinksConnection::smLinkedPropertyChanged()
     QVariant old;
     old = this->Internal->QtObject->property(this->Internal->QtProperty);
     QVariant prop;
-    switch(this->Internal->Type)
+    switch(pqSMAdaptor::getPropertyType(this->Internal->Property))
       {
     case pqSMAdaptor::PROXY:
     case pqSMAdaptor::PROXYSELECTION:
@@ -250,6 +249,8 @@ void pqPropertyLinksConnection::smLinkedPropertyChanged()
         }
       break;
     case pqSMAdaptor::MULTIPLE_ELEMENTS:
+    case pqSMAdaptor::COMPOSITE_TREE:
+    case pqSMAdaptor::SIL:
         {
         if(this->Internal->Index == -1)
           {
@@ -320,7 +321,7 @@ void pqPropertyLinksConnection::qtLinkedPropertyChanged()
     // get the property of the object
     QVariant prop;
     prop = this->Internal->QtObject->property(this->Internal->QtProperty);
-    switch(this->Internal->Type)
+    switch(pqSMAdaptor::getPropertyType(this->Internal->Property))
       {
     case pqSMAdaptor::PROXY:
     case pqSMAdaptor::PROXYSELECTION:
@@ -381,13 +382,27 @@ void pqPropertyLinksConnection::qtLinkedPropertyChanged()
         {
         if(this->Internal->UseUncheckedProperties)
           {
-          pqSMAdaptor::setUncheckedFileListProperty(
-            this->Internal->Property, prop.toString());
+          if (!prop.canConvert<QStringList>())
+            {
+            qWarning() << "File list is not a list.";
+            }
+          else
+            {
+            pqSMAdaptor::setUncheckedFileListProperty(
+                           this->Internal->Property, prop.value<QStringList>());
+            }
           }
         else
           {
-          pqSMAdaptor::setFileListProperty(
-            this->Internal->Property, prop.toString());
+          if (!prop.canConvert<QStringList>())
+            {
+            qWarning() << "File list is not a list.";
+            }
+          else
+            {
+            pqSMAdaptor::setFileListProperty(
+                           this->Internal->Property, prop.value<QStringList>());
+            }
           if(this->Internal->AutoUpdate)
             {
             this->Internal->Proxy->UpdateVTKObjects();
@@ -441,7 +456,9 @@ void pqPropertyLinksConnection::qtLinkedPropertyChanged()
           }
         }
       break;
+    case pqSMAdaptor::SIL:
     case pqSMAdaptor::MULTIPLE_ELEMENTS:
+    case pqSMAdaptor::COMPOSITE_TREE:
         {
         if(this->Internal->Index == -1)
           {
@@ -566,6 +583,11 @@ void pqPropertyLinks::addPropertyLink(QObject* qObject, const char* qProperty,
   if(!Proxy || !Property || !qObject || !qProperty || !signal)
     {
     qWarning("Invalid parameters to add link\n");
+    qDebug() << "Proxy:" << Proxy << Proxy->GetClassName();
+    qDebug() << "Property:" << Property;
+    qDebug() << "qObject:" << qObject;
+    qDebug() << "qProperty:" << qProperty;
+    qDebug() << "signal:" << signal;
     return;
     }
   

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractSelectedLocations.h,v $
+  Module:    vtkExtractSelectedLocations.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,40 +26,31 @@
 #ifndef __vtkExtractSelectedLocations_h
 #define __vtkExtractSelectedLocations_h
 
-#include "vtkDataSetAlgorithm.h"
+#include "vtkExtractSelectionBase.h"
 
 class vtkSelection;
+class vtkSelectionNode;
 
-class VTK_GRAPHICS_EXPORT vtkExtractSelectedLocations : public vtkDataSetAlgorithm
+class VTK_GRAPHICS_EXPORT vtkExtractSelectedLocations : public vtkExtractSelectionBase
 {
 public:
-  vtkTypeRevisionMacro(vtkExtractSelectedLocations,vtkDataSetAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent);
-
-  // Description:
-  // Construct object
   static vtkExtractSelectedLocations *New();
+  vtkTypeMacro(vtkExtractSelectedLocations, vtkExtractSelectionBase);
+  void PrintSelf(ostream& os, vtkIndent indent);
 
 protected:
   vtkExtractSelectedLocations();
   ~vtkExtractSelectedLocations();
-
-  //sets up output dataset
-  virtual int RequestDataObject(vtkInformation* request,
-                                vtkInformationVector** inputVector,
-                                vtkInformationVector* outputVector);
 
   // Usual data generation method
   int RequestData(vtkInformation *, 
                   vtkInformationVector **, 
                   vtkInformationVector *);
 
-  int ExtractCells(vtkSelection *sel, vtkDataSet *input, 
+  int ExtractCells(vtkSelectionNode *sel, vtkDataSet *input, 
                    vtkDataSet *output);
-  int ExtractPoints(vtkSelection *sel, vtkDataSet *input, 
+  int ExtractPoints(vtkSelectionNode *sel, vtkDataSet *input, 
                     vtkDataSet *output);
-
-  virtual int FillInputPortInformation(int port, vtkInformation* info);
 
 private:
   vtkExtractSelectedLocations(const vtkExtractSelectedLocations&);  // Not implemented.

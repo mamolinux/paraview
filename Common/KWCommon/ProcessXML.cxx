@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: ProcessXML.cxx,v $
+  Module:    ProcessXML.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -183,7 +183,7 @@ int main(int argc, char* argv[])
     {
     vtkstd::string fname = argv[cc];
     vtkstd::string moduleName;
-    vtksys::RegularExpression mnrex(".*/(.*).(xml|pvsm)$");
+    vtksys::RegularExpression mnrex(".*/(.*).(xml|pvsm|py)$");
     if ( mnrex.find(fname) )
       {
       moduleName = mnrex.match(1);
@@ -217,7 +217,7 @@ int main(int argc, char* argv[])
       << "// Get single string" << endl
       << "char* " << ot.Prefix.c_str() << moduleName.c_str() << argv[4] << "()" << endl
       << "{" << endl
-      << "  int len = ( 0"
+      << "  size_t len = ( 0"
       << lenstr.str()
       << " );" << endl
       << "  char* res = new char[ len + 1];" << endl

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkWidgetSet.cxx,v $
+  Module:    vtkWidgetSet.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkParallelopipedWidget.h" // REMOVE
 
-vtkCxxRevisionMacro(vtkWidgetSet, "$Revision: 1.1 $");
 vtkStandardNewMacro(vtkWidgetSet);
 
 //----------------------------------------------------------------------
@@ -60,7 +59,7 @@ void vtkWidgetSet::AddWidget( vtkAbstractWidget *w )
   w->Register(this);
 
   // TODO : Won't be necessary if we move this to the AbstractWidget.. superclass
-  ((vtkParallelopipedWidget*)w)->WidgetSet = this;
+  static_cast<vtkParallelopipedWidget*>(w)->WidgetSet = this;
 }
 
 //----------------------------------------------------------------------
@@ -72,7 +71,7 @@ void vtkWidgetSet::RemoveWidget( vtkAbstractWidget * w)
     if (*it == w)
       {
       this->Widget.erase(it);
-      ((vtkParallelopipedWidget*)w)->WidgetSet = NULL;
+      static_cast<vtkParallelopipedWidget*>(w)->WidgetSet = NULL;
       w->UnRegister(this);
       break;
       }
@@ -89,7 +88,7 @@ vtkWidgetSet::GetNthWidget( unsigned int i )
 //----------------------------------------------------------------------
 unsigned int vtkWidgetSet::GetNumberOfWidgets()
 {
-  return this->Widget.size();
+  return static_cast<unsigned int>(this->Widget.size());
 }
 
 //----------------------------------------------------------------------
@@ -98,4 +97,3 @@ void vtkWidgetSet::PrintSelf(ostream& os, vtkIndent indent)
   //Superclass typedef defined in vtkTypeMacro() found in vtkSetGet.h
   this->Superclass::PrintSelf(os,indent);
 }
-

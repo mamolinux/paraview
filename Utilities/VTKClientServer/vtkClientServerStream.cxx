@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkClientServerStream.cxx,v $
+  Module:    vtkClientServerStream.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -251,8 +251,8 @@ void vtkClientServerStream::Reserve(size_t size)
 void vtkClientServerStream::Reset()
 {
   // Empty the entire stream.
-  this->Internal->Data.erase(this->Internal->Data.begin(),
-                             this->Internal->Data.end());
+  vtkClientServerStreamInternals::DataType().swap(this->Internal->Data);
+  
   this->Internal->ValueOffsets.erase(this->Internal->ValueOffsets.begin(),
                                      this->Internal->ValueOffsets.end());
   this->Internal->MessageIndexes.erase(this->Internal->MessageIndexes.begin(),
@@ -1575,8 +1575,9 @@ int vtkClientServerStream::GetNumberOfValues(int message) const
       {
       // Requested message is not the last message.  Use the beginning
       // of the next message to find its length.
-      return (this->Internal->MessageIndexes[message+1] -
-              this->Internal->MessageIndexes[message]);
+      return static_cast<int>
+        (this->Internal->MessageIndexes[message+1] -
+         this->Internal->MessageIndexes[message]);
       }
     else if(this->Internal->StartIndex !=
             vtkClientServerStreamInternals::InvalidStartIndex)
@@ -1584,14 +1585,15 @@ int vtkClientServerStream::GetNumberOfValues(int message) const
       // Requested message is the last completed message, but there is
       // a partial message in progress.  Use the beginning of the next
       // partial message to find this message's length.
-      return (this->Internal->StartIndex -
-              this->Internal->MessageIndexes[message]);
+      return static_cast<int>
+        (this->Internal->StartIndex -
+         this->Internal->MessageIndexes[message]);
       }
     else
       {
       // Requested message is the last message.  Use the length of the
       // value indices array to find the message's length.
-      return (this->Internal->ValueOffsets.size() -
+      return static_cast<int>(this->Internal->ValueOffsets.size() -
               this->Internal->MessageIndexes[message]);
       }
     }
@@ -2061,7 +2063,7 @@ void vtkClientServerStream::PrintArgumentInternal(ostream& os, int message,
       } break;
     case vtkClientServerStream::string_value:
       {
-      const char* arg;
+      const char* arg = NULL;
       this->GetArgument(message, argument, &arg);
       if(annotate)
         {
@@ -2219,7 +2221,7 @@ void vtkClientServerStream::ArgumentToString(ostream& os, int m, int a,
   // Special case for strings: string0 == null, string() == ""
   if(type == vtkClientServerStream::string_value)
     {
-    const char* arg;
+    const char* arg = NULL;
     this->GetArgument(m, a, &arg);
     if(!arg)
       {
@@ -2266,7 +2268,7 @@ void vtkClientServerStream::ArgumentValueToString(ostream& os,
       } break;
     case vtkClientServerStream::string_value:
       {
-      const char* arg;
+      const char* arg = NULL;
       this->GetArgument(m, a, &arg);
       if(arg)
         {
@@ -2415,7 +2417,7 @@ int vtkClientServerStream::AddMessageFromString(const char* begin,
   while(1)
     {
     // Skip whitespace.
-    while(position < end && *position == ' ' || *position == '\t')
+    while(position < end && (*position == ' ' || *position == '\t'))
       {
       ++position;
       }

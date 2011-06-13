@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGraphReader.h,v $
+  Module:    vtkGraphReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -36,7 +36,7 @@ class VTK_IO_EXPORT vtkGraphReader : public vtkDataReader
 {
 public:
   static vtkGraphReader *New();
-  vtkTypeRevisionMacro(vtkGraphReader,vtkDataReader);
+  vtkTypeMacro(vtkGraphReader,vtkDataReader);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -52,11 +52,23 @@ protected:
   virtual int RequestData(vtkInformation *, vtkInformationVector **,
                           vtkInformationVector *);
 
+  // Override ProcessRequest to handle request data object event
+  virtual int ProcessRequest(vtkInformation *, vtkInformationVector **,
+                             vtkInformationVector *);
+
   // Since the Outputs[0] has the same UpdateExtent format
   // as the generic DataObject we can copy the UpdateExtent
   // as a default behavior.
   virtual int RequestUpdateExtent(vtkInformation *, vtkInformationVector **,
                                   vtkInformationVector *);
+
+  // Create output (a directed or undirected graph).
+  virtual int RequestDataObject(vtkInformation *, vtkInformationVector **,
+                                vtkInformationVector *);
+
+  // Read beginning of file to determine whether the graph is directed.
+  virtual int ReadGraphDirectedness(bool & directed);
+
   
   virtual int FillOutputPortInformation(int, vtkInformation*);
 private:

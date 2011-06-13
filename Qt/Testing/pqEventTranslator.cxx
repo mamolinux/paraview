@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqEventTranslator.cxx,v $
+   Module:    pqEventTranslator.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -31,9 +31,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 =========================================================================*/
 
 #include "pqEventTranslator.h"
+
 #include "pqAbstractButtonEventTranslator.h"
 #include "pqAbstractItemViewEventTranslator.h"
 #include "pqAbstractSliderEventTranslator.h"
+#include "pqBasicWidgetEventTranslator.h"
 #include "pqComboBoxEventTranslator.h"
 #include "pqDoubleSpinBoxEventTranslator.h"
 #include "pqLineEditEventTranslator.h"
@@ -41,7 +43,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqObjectNaming.h"
 #include "pqSpinBoxEventTranslator.h"
 #include "pqTabBarEventTranslator.h"
-#include "pqBasicWidgetEventTranslator.h"
+#include "pqTreeViewEventTranslator.h"
 
 #include <QCoreApplication>
 #include <QtDebug>
@@ -61,6 +63,10 @@ struct pqEventTranslator::pqImplementation
   QVector<pqWidgetEventTranslator*> Translators;
   /// Stores the set of objects that should be ignored when translating events
   QSet<QObject*> IgnoredObjects;
+
+  // list of widgets for which mouse propagation will happen
+  // we'll only translate the first and ignore the rest
+  QList<QWidget*> MouseParents;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -100,6 +106,7 @@ void pqEventTranslator::addDefaultWidgetEventTranslators()
   addWidgetEventTranslator(new pqMenuEventTranslator());
   addWidgetEventTranslator(new pqSpinBoxEventTranslator());
   addWidgetEventTranslator(new pqTabBarEventTranslator());
+  addWidgetEventTranslator(new pqTreeViewEventTranslator());
 }
 
 void pqEventTranslator::addWidgetEventTranslator(pqWidgetEventTranslator* Translator)
@@ -124,6 +131,36 @@ void pqEventTranslator::ignoreObject(QObject* Object)
 
 bool pqEventTranslator::eventFilter(QObject* Object, QEvent* Event)
 {
+
+  // mouse events are propagated to parents
+  // our event translators/players don't quite like that,
+  // so lets consume those extra ones
+  if(Event->type() == QEvent::MouseButtonPress ||
+     Event->type() == QEvent::MouseButtonDblClick ||
+     Event->type() == QEvent::MouseButtonRelease)
+    {
+    if(!this->Implementation->MouseParents.empty() &&
+      this->Implementation->MouseParents.first() == Object)
+      {
+      // right on track
+      this->Implementation->MouseParents.removeFirst();
+      return false;
+      }
+
+    QWidget* widget = qobject_cast<QWidget*>(Object);
+    
+    // find the chain of parent that will get this mouse event
+    this->Implementation->MouseParents.clear();
+    for(QWidget* w = widget->parentWidget(); w; w = w->parentWidget())
+      {
+      this->Implementation->MouseParents.append(w);
+      if(w->isWindow() || w->testAttribute(Qt::WA_NoMousePropagation))
+        {
+        break;
+        }
+      }
+    }
+
   for(int i = 0; i != this->Implementation->Translators.size(); ++i)
     {
     bool error = false;

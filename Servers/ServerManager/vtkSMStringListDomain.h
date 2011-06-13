@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMStringListDomain.h,v $
+  Module:    vtkSMStringListDomain.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -36,7 +36,7 @@ class VTK_EXPORT vtkSMStringListDomain : public vtkSMDomain
 {
 public:
   static vtkSMStringListDomain* New();
-  vtkTypeRevisionMacro(vtkSMStringListDomain, vtkSMDomain);
+  vtkTypeMacro(vtkSMStringListDomain, vtkSMDomain);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -65,11 +65,13 @@ public:
 
   // Description:
   // Removes a string from the domain.
-  void RemoveString(const char* string);
+  // Returns the index of the removed string. Will return -1, if the string was
+  // not found.
+  virtual int RemoveString(const char* string);
 
   // Description:
   // Removes all strings from the domain.
-  void RemoveAllStrings();
+  virtual void RemoveAllStrings();
 
   // Description:
   // Update self checking the "unchecked" values of all required
@@ -103,7 +105,7 @@ protected:
   
   // Load the state of the domain from the XML.
   virtual int LoadState(vtkPVXMLElement* domainElement, 
-    vtkSMStateLoaderBase* loader);
+    vtkSMProxyLocator* loader);
 
   vtkSMStringListDomainInternals* SLInternals;
 

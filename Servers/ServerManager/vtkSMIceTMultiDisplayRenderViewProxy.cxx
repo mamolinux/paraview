@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMIceTMultiDisplayRenderViewProxy.cxx,v $
+  Module:    vtkSMIceTMultiDisplayRenderViewProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,17 +27,21 @@ vtkInformationKeyMacro(vtkSMIceTMultiDisplayRenderViewProxy, CLIENT_COLLECT, Int
 vtkInformationKeyMacro(vtkSMIceTMultiDisplayRenderViewProxy, CLIENT_RENDER, Integer);
 
 vtkStandardNewMacro(vtkSMIceTMultiDisplayRenderViewProxy);
-vtkCxxRevisionMacro(vtkSMIceTMultiDisplayRenderViewProxy, "$Revision: 1.6 $");
 //-----------------------------------------------------------------------------
 vtkSMIceTMultiDisplayRenderViewProxy::vtkSMIceTMultiDisplayRenderViewProxy()
 {
   this->EnableTiles = true;
   this->CollectGeometryThreshold = 10.0;
   this->StillRenderImageReductionFactor = 1;
+  this->TileDisplayCompositeThreshold = 20.0;
 
   this->LastClientCollectionDecision = false;
   this->Information->Set(CLIENT_RENDER(), 1);
   this->Information->Set(CLIENT_COLLECT(), 0);
+
+  this->GUISizeCompact[0] = this->GUISizeCompact[1] = 0;
+  this->ViewSizeCompact[0] = this->ViewSizeCompact[1] = 0;
+  this->ViewPositionCompact[0] = this->ViewPositionCompact[1] = 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -96,25 +100,21 @@ void vtkSMIceTMultiDisplayRenderViewProxy::EndCreateVTKObjects()
           << this->RenderSyncManager->GetID()
           << "SetRemoteDisplay" << 0
           << vtkClientServerStream::End;
-  pm->SendStream(this->ConnectionID, 
-    vtkProcessModule::RENDER_SERVER_ROOT, stream);
-
+  pm->SendStream(this->ConnectionID,
+    vtkProcessModule::CLIENT|vtkProcessModule::RENDER_SERVER_ROOT,
+    stream);
 }
 
 //-----------------------------------------------------------------------------
 void vtkSMIceTMultiDisplayRenderViewProxy::BeginStillRender()
 {
   // Determine if we are going to collect on the client side, or the data is too
-  // large and we should simply shown outlines on the client.
+  // large and we should simply show outlines on the client.
   this->LastClientCollectionDecision = 
     this->GetClientCollectionDecision(this->GetVisibileFullResDataSize());
 
   // Update information object with client collection decision.
   this->SetClientCollect(this->LastClientCollectionDecision);
-
-  // Ensure that the representations are updated again since the client
-  // collection decision may have changed.
-  this->SetForceRepresentationUpdate(true);
 
   this->Superclass::BeginStillRender();
 
@@ -133,18 +133,24 @@ void vtkSMIceTMultiDisplayRenderViewProxy::BeginInteractiveRender()
   // Update information object with client collection decision.
   this->SetClientCollect(this->LastClientCollectionDecision);
 
-  // Ensure that the representations are updated again since the client
-  // collection decision may have changed.
-  this->SetForceRepresentationUpdate(true);
-
   this->Superclass::BeginInteractiveRender();
 }
 
 //-----------------------------------------------------------------------------
 bool vtkSMIceTMultiDisplayRenderViewProxy::GetCompositingDecision(
-    unsigned long vtkNotUsed(totalMemory), int vtkNotUsed(stillRender))
+    unsigned long totalMemory, int vtkNotUsed(stillRender))
 {
-  // Always render on the server side.
+  if (!this->RemoteRenderAvailable)
+    {
+    // Cannot remote render due to setup issues.
+    return false;
+    }
+
+  if (static_cast<float>(totalMemory)/1000.0 < this->TileDisplayCompositeThreshold)
+    {
+    return false; // Local render.
+    }
+
   return true;
 }
 
@@ -175,6 +181,73 @@ NewStrategyInternal(int dataType)
 }
 
 
+//----------------------------------------------------------------------------
+void vtkSMIceTMultiDisplayRenderViewProxy::SetGUISizeCompact(int x, int y)
+{
+  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  vtkClientServerStream stream;
+  stream  << vtkClientServerStream::Invoke 
+          << this->RenderSyncManager->GetID()
+          << "SetGUISizeCompact" << x << y
+          << vtkClientServerStream::End;
+  pm->SendStream(this->ConnectionID, vtkProcessModule::CLIENT, stream);
+}
+
+//----------------------------------------------------------------------------
+void vtkSMIceTMultiDisplayRenderViewProxy::SetViewPositionCompact(int x, int y)
+{
+  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  vtkClientServerStream stream;
+  stream  << vtkClientServerStream::Invoke 
+          << this->RenderSyncManager->GetID()
+          << "SetViewPositionCompact" << x << y
+          << vtkClientServerStream::End;
+  pm->SendStream(this->ConnectionID, vtkProcessModule::CLIENT, stream);
+}
+
+//----------------------------------------------------------------------------
+void vtkSMIceTMultiDisplayRenderViewProxy::SetViewSizeCompact(int x, int y)
+{
+  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  vtkClientServerStream stream;
+  stream  << vtkClientServerStream::Invoke 
+          << this->RenderSyncManager->GetID()
+          << "SetViewSizeCompact" << x << y
+          << vtkClientServerStream::End;
+  pm->SendStream(this->ConnectionID, vtkProcessModule::CLIENT, stream);
+}
+
+
+//-----------------------------------------------------------------------------
+void vtkSMIceTMultiDisplayRenderViewProxy::SetGUISize(int x, int y)
+{
+  this->Superclass::SetGUISize(x, y);
+
+  // Set the GUI size on the client-server render sync manager. The manager will
+  // then use the provided information to set the server-side view size (and
+  // more importantly the positions).
+  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  vtkClientServerStream stream;
+  stream  << vtkClientServerStream::Invoke 
+          << this->RenderSyncManager->GetID()
+          << "SetGUISize" << x << y
+          << vtkClientServerStream::End;
+  pm->SendStream(this->ConnectionID, vtkProcessModule::CLIENT, stream);
+}
+
+//-----------------------------------------------------------------------------
+void vtkSMIceTMultiDisplayRenderViewProxy::SetViewPosition(int x, int y)
+{
+  this->Superclass::SetViewPosition(x, y);
+  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  vtkClientServerStream stream;
+  stream  << vtkClientServerStream::Invoke 
+          << this->RenderSyncManager->GetID()
+          << "SetWindowPosition" << x << y
+          << vtkClientServerStream::End;
+  pm->SendStream(this->ConnectionID, vtkProcessModule::CLIENT, stream);
+}
+
 //-----------------------------------------------------------------------------
 void vtkSMIceTMultiDisplayRenderViewProxy::PrintSelf(ostream& os, vtkIndent indent)
 {
@@ -183,4 +256,7 @@ void vtkSMIceTMultiDisplayRenderViewProxy::PrintSelf(ostream& os, vtkIndent inde
     << this->CollectGeometryThreshold << endl;
   os << indent << "StillRenderImageReductionFactor: " 
     << this->StillRenderImageReductionFactor << endl;
+  os << indent << "TileDisplayCompositeThreshold: " 
+    << this->TileDisplayCompositeThreshold << endl;
 }
+

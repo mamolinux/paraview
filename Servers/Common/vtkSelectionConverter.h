@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSelectionConverter.h,v $
+  Module:    vtkSelectionConverter.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -15,9 +15,9 @@
 // .NAME vtkSelectionConverter - converts one selection type to another
 // .SECTION Description
 // vtkSelectionConverter can be used to convert from one selection type
-// to another. Currently, it only supports conversion from a 'surface' 
-// geometry selection to a 'volume' selection. It does this by looking for a 
-// pedigree array called vtkOriginalCellIds that says what 3D cell produced 
+// to another. Currently, it only supports conversion from a 'surface'
+// geometry selection to a 'volume' selection. It does this by looking for a
+// pedigree array called vtkOriginalCellIds that says what 3D cell produced
 // each selected 2D surface cell. The input selection must have
 // SOURCE_ID() and ORIGINAL_SOURCE_ID() properties set. The SOURCE_ID()
 // corresponds to the geometry filter whereas the ORIGINAL_SOURCE_ID()
@@ -33,12 +33,13 @@
 #include "vtkObject.h"
 
 class vtkSelection;
+class vtkSelectionNode;
 
 class VTK_EXPORT vtkSelectionConverter : public vtkObject
 {
 public:
   static vtkSelectionConverter* New();
-  vtkTypeRevisionMacro(vtkSelectionConverter,vtkObject);
+  vtkTypeMacro(vtkSelectionConverter,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -49,13 +50,19 @@ public:
   // ids selection.
   void Convert(vtkSelection* input, vtkSelection* output, int global_ids);
 
+//BTX
 protected:
   vtkSelectionConverter();
   ~vtkSelectionConverter();
 
+  void Convert(vtkSelectionNode* input, vtkSelection* output, int global_ids);
+
 private:
   vtkSelectionConverter(const vtkSelectionConverter&);  // Not implemented.
   void operator=(const vtkSelectionConverter&);  // Not implemented.
+
+  class vtkKeyType;
+//ETX
 };
 
 #endif

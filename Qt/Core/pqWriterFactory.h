@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqWriterFactory.h,v $
+   Module:    pqWriterFactory.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -37,7 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 class vtkSMProxy;
 class pqWriterFactoryInternal;
-class pqPipelineSource;
+class pqOutputPort;
 
 
 // This is a writer factory. The factory must be made file-type aware
@@ -72,13 +72,13 @@ public:
   // Creates a write that can write the output of the \c toWrite source to
   // \c filename file. This allocates a new writer proxy and the caller
   // must call Delete() on the returned proxy.
-  vtkSMProxy* newWriter(const QString& filename, pqPipelineSource* toWrite);
+  vtkSMProxy* newWriter(const QString& filename, pqOutputPort* toWrite);
 
   // Returns a file type filtering string suitable for file dialogs. 
   // Returns only those file formats that can be written using the 
   // output of given and the number of partitions on the data server
   // on which the source exists.
-  QString getSupportedFileTypes(pqPipelineSource* toWrite);
+  QString getSupportedFileTypes(pqOutputPort* toWrite);
 
 public slots:
   // load file types from ":/ParaViewResources/"

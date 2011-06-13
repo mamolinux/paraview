@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkInteractorStyleRubberBand2D.cxx,v $
+  Module:    vtkInteractorStyleRubberBand2D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkInteractorStyleRubberBand2D.h"
 
@@ -28,7 +29,6 @@
 #include "vtkRenderWindowInteractor.h"
 #include "vtkUnsignedCharArray.h"
 
-vtkCxxRevisionMacro(vtkInteractorStyleRubberBand2D, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkInteractorStyleRubberBand2D);
 
 //--------------------------------------------------------------------------
@@ -36,6 +36,7 @@ vtkInteractorStyleRubberBand2D::vtkInteractorStyleRubberBand2D()
 {
   this->PixelArray = vtkUnsignedCharArray::New();
   this->Interaction = NONE;
+  this->RenderOnMouseMove = false;
 }
 
 //--------------------------------------------------------------------------
@@ -178,7 +179,7 @@ void vtkInteractorStyleRubberBand2D::OnMouseMove()
       {
       double motion = 10.0;
       double dyf = motion*(curPt[1] - lastPt[1])/this->CurrentRenderer->GetCenter()[1];
-      double factor = pow((double)1.1, dyf);
+      double factor = pow(1.1, dyf);
       camera->SetParallelScale(camera->GetParallelScale() / factor);
       this->InvokeEvent(vtkCommand::InteractionEvent);
       rwi->Render();
@@ -188,8 +189,29 @@ void vtkInteractorStyleRubberBand2D::OnMouseMove()
     {
     this->EndPosition[0] = this->Interactor->GetEventPosition()[0];
     this->EndPosition[1] = this->Interactor->GetEventPosition()[1];  
+    int *size = this->Interactor->GetRenderWindow()->GetSize();  
+    if (this->EndPosition[0] > (size[0]-1))
+      {
+      this->EndPosition[0] = size[0]-1;
+      }
+    if (this->EndPosition[0] < 0)
+      {
+      this->EndPosition[0] = 0;
+      }
+    if (this->EndPosition[1] > (size[1]-1))
+      {
+      this->EndPosition[1] = size[1]-1;
+      }
+    if (this->EndPosition[1] < 0)
+      {
+      this->EndPosition[1] = 0;
+      }
     this->InvokeEvent(vtkCommand::InteractionEvent);
     this->RedrawRubberBand();
+    }
+  else if (this->RenderOnMouseMove)
+    {
+    this->GetInteractor()->Render();
     }
 }
 
@@ -207,7 +229,7 @@ void vtkInteractorStyleRubberBand2D::OnMouseWheelForward()
   this->Interaction = ZOOMING;
   double motion = 10.0;
   double dyf = motion * 0.2;
-  double factor = pow((double)1.1, dyf);
+  double factor = pow(1.1, dyf);
   camera->SetParallelScale(camera->GetParallelScale() / factor);
   this->InvokeEvent(vtkCommand::InteractionEvent);
   this->GetInteractor()->Render();
@@ -228,7 +250,7 @@ void vtkInteractorStyleRubberBand2D::OnMouseWheelBackward()
   this->Interaction = ZOOMING;
   double motion = 10.0;
   double dyf = motion * -0.2;
-  double factor = pow((double)1.1, dyf);
+  double factor = pow(1.1, dyf);
   camera->SetParallelScale(camera->GetParallelScale() / factor);
   this->InvokeEvent(vtkCommand::InteractionEvent);
   this->GetInteractor()->Render();
@@ -298,4 +320,5 @@ void vtkInteractorStyleRubberBand2D::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
   os << indent << "Interaction: " << this->Interaction << endl;
+  os << indent << "RenderOnMouseMove: " << this->RenderOnMouseMove << endl;
 }

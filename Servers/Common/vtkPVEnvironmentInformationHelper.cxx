@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVEnvironmentInformationHelper.cxx,v $
+  Module:    vtkPVEnvironmentInformationHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkObjectFactory.h"
 
 vtkStandardNewMacro(vtkPVEnvironmentInformationHelper);
-vtkCxxRevisionMacro(vtkPVEnvironmentInformationHelper, "$Revision: 1.2 $");
 
 //-----------------------------------------------------------------------------
 vtkPVEnvironmentInformationHelper::vtkPVEnvironmentInformationHelper()

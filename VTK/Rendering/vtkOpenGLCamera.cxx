@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLCamera.cxx,v $
+  Module:    vtkOpenGLCamera.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 #include <math.h>
 
 #ifndef VTK_IMPLEMENT_MESA_CXX
-vtkCxxRevisionMacro(vtkOpenGLCamera, "$Revision: 1.66 $");
 vtkStandardNewMacro(vtkOpenGLCamera);
 #endif
 
@@ -52,11 +51,29 @@ void vtkOpenGLCamera::Render(vtkRenderer *ren)
       case VTK_STEREO_CRYSTAL_EYES:
         if (this->LeftEye)
           {
-          glDrawBuffer(static_cast<GLenum>(win->GetBackLeftBuffer()));
+          if(ren->GetRenderWindow()->GetDoubleBuffer())
+            {
+            glDrawBuffer(static_cast<GLenum>(win->GetBackLeftBuffer()));
+            glReadBuffer(static_cast<GLenum>(win->GetBackLeftBuffer()));
+            }
+          else
+            {
+            glDrawBuffer(static_cast<GLenum>(win->GetFrontLeftBuffer()));
+            glReadBuffer(static_cast<GLenum>(win->GetFrontLeftBuffer()));
+            }
           }
         else
           {
-          glDrawBuffer(static_cast<GLenum>(win->GetBackRightBuffer()));
+           if(ren->GetRenderWindow()->GetDoubleBuffer())
+            {
+            glDrawBuffer(static_cast<GLenum>(win->GetBackRightBuffer()));
+            glReadBuffer(static_cast<GLenum>(win->GetBackRightBuffer()));
+            }
+          else
+            {
+            glDrawBuffer(static_cast<GLenum>(win->GetFrontRightBuffer()));
+            glReadBuffer(static_cast<GLenum>(win->GetFrontRightBuffer()));
+            }
           }
         break;
       case VTK_STEREO_LEFT:
@@ -73,11 +90,21 @@ void vtkOpenGLCamera::Render(vtkRenderer *ren)
     {
     if (ren->GetRenderWindow()->GetDoubleBuffer())
       {
-      glDrawBuffer(static_cast<GLenum>(win->GetBackLeftBuffer()));
+      glDrawBuffer(static_cast<GLenum>(win->GetBackBuffer()));
+      
+      // Reading back buffer means back left. see OpenGL spec.
+      // because one can write to two buffers at a time but can only read from
+      // one buffer at a time.
+      glReadBuffer(static_cast<GLenum>(win->GetBackBuffer()));
       }
     else
       {
-      glDrawBuffer(static_cast<GLenum>(win->GetFrontLeftBuffer()));
+      glDrawBuffer(static_cast<GLenum>(win->GetFrontBuffer()));
+      
+      // Reading front buffer means front left. see OpenGL spec.
+      // because one can write to two buffers at a time but can only read from
+      // one buffer at a time.
+      glReadBuffer(static_cast<GLenum>(win->GetFrontBuffer()));
       }
     }
   
@@ -99,7 +126,7 @@ void vtkOpenGLCamera::Render(vtkRenderer *ren)
   glMatrixMode( GL_PROJECTION);
   if(usize && vsize)
     {
-    matrix->DeepCopy(this->GetPerspectiveTransformMatrix(
+    matrix->DeepCopy(this->GetProjectionTransformMatrix(
                        aspectModification*usize/vsize, -1,1));
     matrix->Transpose();
     }
@@ -129,7 +156,8 @@ void vtkOpenGLCamera::Render(vtkRenderer *ren)
   // insert camera view transformation 
   glMultMatrixd(matrix->Element[0]);
 
-  if ((ren->GetRenderWindow())->GetErase() && ren->GetErase())
+  if ((ren->GetRenderWindow())->GetErase() && ren->GetErase() 
+      && !ren->GetIsPicking())
     {
     ren->Clear();
     }

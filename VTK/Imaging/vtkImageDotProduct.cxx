@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageDotProduct.cxx,v $
+  Module:    vtkImageDotProduct.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-vtkCxxRevisionMacro(vtkImageDotProduct, "$Revision: 1.33 $");
 vtkStandardNewMacro(vtkImageDotProduct);
 
 //----------------------------------------------------------------------------
@@ -75,7 +74,7 @@ void vtkImageDotProductExecute(vtkImageDotProduct *self,
       dot = 0.0;
       for (idxC = 0; idxC < maxC; idxC++)
         {
-        dot += (float)(*inSI1 * *inSI2);
+        dot += static_cast<float>(*inSI1 * *inSI2);
         ++inSI1;
         ++inSI2;
         }

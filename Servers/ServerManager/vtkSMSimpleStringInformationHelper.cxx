@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSimpleStringInformationHelper.cxx,v $
+  Module:    vtkSMSimpleStringInformationHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkSMStringVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMSimpleStringInformationHelper);
-vtkCxxRevisionMacro(vtkSMSimpleStringInformationHelper, "$Revision: 1.6 $");
 
 //---------------------------------------------------------------------------
 vtkSMSimpleStringInformationHelper::vtkSMSimpleStringInformationHelper()

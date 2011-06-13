@@ -17,7 +17,6 @@
 #include <vtkstd/string>
 
 vtkStandardNewMacro(vtkSESAMEReader);
-vtkCxxRevisionMacro(vtkSESAMEReader, "$Revision: 1.6 $");
 
 static const int SESAME_NUM_CHARS = 512;
 static const char* TableLineFormat = "%2i%6i%6i";
@@ -103,16 +102,37 @@ static const vtkSESAMETableDef TableDefs[] =
        0}  // keep 0 last
     },
 
+    {601, 
+      {"601: Mean Ion Charge2",
+       0}  // keep 0 last
+    },
+
     {602, 
       {"602: Electrical Conductivity",
        0}  // keep 0 last
+    },
+
+    {603, 
+      {"603: Thermal Conductivity",
+       0}  // keep 0 last
+    },
+
+    {604, 
+      {"604: Thermoelectric Coefficient",
+       0}  // keep 0 last
+    },
+
+    {605, 
+    {"605: Electron Conductive Opacity2",
+    0}  // keep 0 last
     }
+
 };
 
 static int TableIndex(int tableId)
 {
   // check that we got a valid table id
-  for(unsigned int i=0; i<sizeof(TableDefs); i++)
+  for(unsigned int i=0; i<sizeof(TableDefs)/sizeof(vtkSESAMETableDef); i++)
     {
     if(tableId == TableDefs[i].TableId)
       {
@@ -171,6 +191,7 @@ void vtkSESAMEReader::SetFileName(const char* file)
   // clean out possible data from last file
   this->Internal->ClearTables();
   this->CloseFile();
+  this->Modified();
 }
 
 const char* vtkSESAMEReader::GetFileName()
@@ -225,7 +246,7 @@ void vtkSESAMEReader::CloseFile()
 int vtkSESAMEReader::GetNumberOfTableIds()
 {
   this->ExecuteInformation();
-  return this->Internal->TableIds.size();
+  return static_cast<int>(this->Internal->TableIds.size());
 }
 
 int* vtkSESAMEReader::GetTableIds()
@@ -239,7 +260,7 @@ vtkIntArray* vtkSESAMEReader::GetTableIdsAsArray()
   this->Internal->TableIdsArray->Initialize();
   this->Internal->TableIdsArray->SetNumberOfComponents(1);
   this->ExecuteInformation();
-  int numTableIds = this->Internal->TableIds.size();
+  int numTableIds = static_cast<int>(this->Internal->TableIds.size());
   for (int i=0; i < numTableIds; ++i)
     {
     this->Internal->TableIdsArray->InsertNextValue(
@@ -272,13 +293,13 @@ int vtkSESAMEReader::GetTable()
 int vtkSESAMEReader::GetNumberOfTableArrayNames()
 {
   this->ExecuteInformation();
-  return this->Internal->TableArrays.size();
+  return static_cast<int>(this->Internal->TableArrays.size());
 }
 
 const char* vtkSESAMEReader::GetTableArrayName(int index)
 {
   this->ExecuteInformation();
-  int s = this->Internal->TableArrays.size();
+  int s = static_cast<int>(this->Internal->TableArrays.size());
   if(s > index)
     {
     return this->Internal->TableArrays[index].c_str();
@@ -289,7 +310,7 @@ const char* vtkSESAMEReader::GetTableArrayName(int index)
 void vtkSESAMEReader::SetTableArrayStatus(const char* name, int flag)
 {
   int i, numArrays;
-  numArrays = this->Internal->TableArrays.size();
+  numArrays = static_cast<int>(this->Internal->TableArrays.size());
   for(i=0; i<numArrays; i++)
     {
     if(this->Internal->TableArrays[i] == name)
@@ -304,7 +325,7 @@ int vtkSESAMEReader::GetTableArrayStatus(const char* name)
 {
   this->ExecuteInformation();
   int i, numArrays;
-  numArrays = this->Internal->TableArrays.size();
+  numArrays = static_cast<int>(this->Internal->TableArrays.size());
   for(i=0; i<numArrays; i++)
     {
     if(this->Internal->TableArrays[i], name)
@@ -351,11 +372,11 @@ void vtkSESAMEReader::ExecuteInformation()
       }
     }
 
-  if(this->Internal->TableId == -1 &&
-     !this->Internal->TableIds.empty())
-    {
-    this->Internal->TableId = this->Internal->TableIds[0];
-    }
+  //if(this->Internal->TableId == -1 &&
+  //   !this->Internal->TableIds.empty())
+  //  {
+  //  this->Internal->TableId = this->Internal->TableIds[0];
+  //  }
 
   if(this->Internal->TableId != -1)
     {
@@ -388,7 +409,7 @@ void vtkSESAMEReader::ExecuteInformation()
 
 int vtkSESAMEReader::JumpToTable( int toTable )
 {
-  int numIds = this->Internal->TableIds.size();
+  int numIds = static_cast<int>(this->Internal->TableIds.size());
   for(int i=0; i<numIds; i++)
     {
     if(this->Internal->TableIds[i] == toTable)

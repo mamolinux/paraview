@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPythonProgrammableFilter.h,v $
+  Module:    vtkPythonProgrammableFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,15 +12,28 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPythonProgrammableFilter - Executes a user supplied python script 
+// .NAME vtkPythonProgrammableFilter - Executes a user supplied python script
 // on its input dataset to produce an output dataset.
 // .SECTION Description
 // This filter will execute a python script to produce an output dataset.
-// The filter keeps a copy of the python script in Script, and creates 
-// Interpretor, a python interpretor to run the script in upon the first 
-// execution. Use SetOutputDataSetType to choose and output data type instead
-// of using the default of using the same type as is on the input.
-// Use InformationScript to set meta-information during RequestInformation().
+// An new interpretor is created at the beginning of RequestInformation().
+// The state of the python interpretor is preserved until the
+// next execution of RequestInformation().
+// After the interpretor is creates the vtk module is imported with
+// "from paraview import vtk".
+//
+// Then the interpretor runs the InformationScript during RequestInformation().
+// This script is run in a python function called RequestInformation().
+// An argument named self that refers to the programmable filter is passed
+// to the function.
+// The interpretor also runs the Script during RequestData().
+// This script is run in a python function called RequestData().
+// An argument named self that refers to the programmable filter is passed
+// to the function.
+// Furthermore, a set of parameters passed with the SetParameter()
+// call are defined as Python variables inside both scripts. This allows
+// the developer to keep the scripts the same but change their behaviour
+// using parameters.
 // .SECTION Caveat
 // Note that this algorithm sets the output extent translator to be
 // vtkOnePieceExtentTranslator. This means that all processes will ask
@@ -31,18 +44,26 @@
 
 #include "vtkProgrammableFilter.h"
 
+class vtkPVPythonInterpretor;
+
 class vtkPythonProgrammableFilterImplementation;
 
 class VTK_EXPORT vtkPythonProgrammableFilter : public vtkProgrammableFilter
 {
 public:
-  vtkTypeRevisionMacro(vtkPythonProgrammableFilter,vtkProgrammableFilter);
+  vtkTypeMacro(vtkPythonProgrammableFilter,vtkProgrammableFilter);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkPythonProgrammableFilter *New();
 
-  // Description: 
+  // Description:
   // Set the text of the python script to execute.
-  void SetScript(const char *script);
+  vtkSetStringMacro(Script)
+  vtkGetStringMacro(Script)
+
+  // Description:
+  // Set the text of the python script to execute in RequestInformation().
+  vtkSetStringMacro(InformationScript)
+  vtkGetStringMacro(InformationScript)
 
   // Description:
   // Set a name-value parameter that will be available to the script
@@ -53,12 +74,7 @@ public:
   // Clear all name-value parameters
   void ClearParameters();
 
-  // Description: 
-  // Set the text of the python script to execute in RequestInformation().
-  vtkSetStringMacro(InformationScript)
-  vtkGetStringMacro(InformationScript)
-
-  // Description: 
+  // Description:
   // For internal use only.
   static void ExecuteScript(void *);
 
@@ -69,41 +85,55 @@ public:
   vtkGetMacro(OutputDataSetType, int);
 
   // Description:
-  // This is overridden to break a cyclic reference between "this" and 
-  // this->Interpretor which has a self that points to "this". 
-  virtual void UnRegister(vtkObjectBase *o);
+  // A semi-colon (;) separated list of directories to add to the python library
+  // search path.
+  vtkSetStringMacro(PythonPath);
+  vtkGetStringMacro(PythonPath);
 
+  // Description:
+  // Returns the Python interp that should be used by all pipeline objects.
+  // The interp is created this first time this function is called and it
+  // is destroyed when vtkProcessModule invokes the ConnectionClosedEvent
+  // event.
+//BTX
+  static vtkPVPythonInterpretor* GetGlobalPipelineInterpretor();
+//ETX
 protected:
   vtkPythonProgrammableFilter();
   ~vtkPythonProgrammableFilter();
 
   // Description:
   // For internal use only.
-  void Exec();
-  void Exec(const char*);
+  void Exec(const char*, const char*);
+
+  virtual int FillOutputPortInformation(int port, vtkInformation* info);
 
   //overridden to allow multiple inputs to port 0
   virtual int FillInputPortInformation(int port, vtkInformation *info);
 
   // Description:
   // Creates whatever output data set type is selected.
-  virtual int RequestDataObject(vtkInformation* request, 
-                                vtkInformationVector** inputVector, 
+  virtual int RequestDataObject(vtkInformation* request,
+                                vtkInformationVector** inputVector,
                                 vtkInformationVector* outputVector);
 
-  virtual int RequestInformation(vtkInformation* request, 
-                                 vtkInformationVector** inputVector, 
+  virtual int RequestInformation(vtkInformation* request,
+                                 vtkInformationVector** inputVector,
                                  vtkInformationVector* outputVector);
 
   char *Script;
   char *InformationScript;
+  char *PythonPath;
   int OutputDataSetType;
 
 private:
   vtkPythonProgrammableFilter(const vtkPythonProgrammableFilter&);  // Not implemented.
   void operator=(const vtkPythonProgrammableFilter&);  // Not implemented.
 
+  static vtkPVPythonInterpretor* GlobalPipelineInterpretor;
+
 //BTX
+  friend class vtkPythonProgrammableFilterObserver;
   vtkPythonProgrammableFilterImplementation* const Implementation;
 //ETX
 };

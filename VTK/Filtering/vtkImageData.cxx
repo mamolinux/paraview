@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageData.cxx,v $
+  Module:    vtkImageData.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -16,7 +16,6 @@
 
 #include "vtkCellData.h"
 #include "vtkDataArray.h"
-#include "vtkExtentTranslator.h"
 #include "vtkGenericCell.h"
 #include "vtkInformation.h"
 #include "vtkInformationIntegerKey.h"
@@ -32,7 +31,6 @@
 #include "vtkVertex.h"
 #include "vtkVoxel.h"
 
-vtkCxxRevisionMacro(vtkImageData, "$Revision: 1.27 $");
 vtkStandardNewMacro(vtkImageData);
 
 //----------------------------------------------------------------------------
@@ -54,12 +52,12 @@ vtkImageData::vtkImageData()
     this->Origin[idx] = 0.0;
     this->Spacing[idx] = 1.0;
     }
-  this->Information->Set(vtkDataObject::DATA_EXTENT_TYPE(), VTK_3D_EXTENT);
-  this->Information->Set(vtkDataObject::DATA_EXTENT(), this->Extent, 6);
 
   int extent[6] = {0, -1, 0, -1, 0, -1};
   memcpy(this->Extent, extent, 6*sizeof(int));
 
+  this->Information->Set(vtkDataObject::DATA_EXTENT_TYPE(), VTK_3D_EXTENT);
+  this->Information->Set(vtkDataObject::DATA_EXTENT(), this->Extent, 6);
 }
 
 //----------------------------------------------------------------------------
@@ -76,7 +74,7 @@ vtkImageData::~vtkImageData()
 // object.
 void vtkImageData::CopyStructure(vtkDataSet *ds)
 {
-  vtkImageData *sPts=(vtkImageData *)ds;
+  vtkImageData *sPts=static_cast<vtkImageData *>(ds);
   this->Initialize();
 
   int i;
@@ -216,7 +214,7 @@ void vtkImageData::PrepareForNewData()
 // The input data object must be of type vtkImageData or a subclass!
 void vtkImageData::CopyTypeSpecificInformation( vtkDataObject *data )
 {
-  vtkImageData *image = (vtkImageData *)data;
+  vtkImageData *image = static_cast<vtkImageData *>(data);
 
   // Copy the generic stuff
   this->CopyInformation( data );
@@ -246,7 +244,7 @@ unsigned long vtkImageData::GetEstimatedMemorySize()
   unsigned long   lsize;
 
   // Start with the number of scalar components
-  size = (unsigned long)(this->GetNumberOfScalarComponents());
+  size = static_cast<unsigned long>(this->GetNumberOfScalarComponents());
 
   // Multiply by the number of bytes per scalar
   switch (this->GetScalarType())
@@ -291,16 +289,17 @@ vtkCell *vtkImageData::GetCell(vtkIdType cellId)
   vtkIdType idx, npts;
   int iMin, iMax, jMin, jMax, kMin, kMax;
   double x[3];
-  double *origin = this->GetOrigin();
-  double *spacing = this->GetSpacing();
+  const double *origin = this->Origin;
+  const double *spacing = this->Spacing;
   const int* extent = this->Extent;
 
-  int dims[3];
+  // Use vtkIdType to avoid overflow on large images
+  vtkIdType dims[3];
   dims[0] = extent[1] - extent[0] + 1;
   dims[1] = extent[3] - extent[2] + 1;
   dims[2] = extent[5] - extent[4] + 1;
 
-  int d01 = dims[0]*dims[1];
+  vtkIdType d01 = dims[0]*dims[1];
 
   iMin = iMax = jMin = jMax = kMin = kMax = 0;
 
@@ -402,16 +401,16 @@ void vtkImageData::GetCell(vtkIdType cellId, vtkGenericCell *cell)
   vtkIdType npts, idx;
   int loc[3];
   int iMin, iMax, jMin, jMax, kMin, kMax;
-  double *origin = this->GetOrigin();
-  double *spacing = this->GetSpacing();
+  const double *origin = this->Origin;
+  const double *spacing = this->Spacing;
   double x[3];
   const int* extent = this->Extent;
 
-  int dims[3];
+  vtkIdType dims[3];
   dims[0] = extent[1] - extent[0] + 1;
   dims[1] = extent[3] - extent[2] + 1;
   dims[2] = extent[5] - extent[4] + 1;
-  int d01 = dims[0]*dims[1];
+  vtkIdType d01 = dims[0]*dims[1];
 
   iMin = iMax = jMin = jMax = kMin = kMax = 0;
 
@@ -512,11 +511,11 @@ void vtkImageData::GetCellBounds(vtkIdType cellId, double bounds[6])
 {
   int loc[3], iMin, iMax, jMin, jMax, kMin, kMax;
   double x[3];
-  double *origin = this->GetOrigin();
-  double *spacing = this->GetSpacing();
+  const double *origin = this->Origin;
+  const double *spacing = this->Spacing;
   const int* extent = this->Extent;
 
-  int dims[3];
+  vtkIdType dims[3];
   dims[0] = extent[1] - extent[0] + 1;
   dims[1] = extent[3] - extent[2] + 1;
   dims[2] = extent[5] - extent[4] + 1;
@@ -623,11 +622,11 @@ double *vtkImageData::GetPoint(vtkIdType ptId)
 {
   static double x[3];
   int i, loc[3];
-  double *origin = this->GetOrigin();
-  double *spacing = this->GetSpacing();
+  const double *origin = this->Origin;
+  const double *spacing = this->Spacing;
   const int* extent = this->Extent;
 
-  int dims[3];
+  vtkIdType dims[3];
   dims[0] = extent[1] - extent[0] + 1;
   dims[1] = extent[3] - extent[2] + 1;
   dims[2] = extent[5] - extent[4] + 1;
@@ -639,44 +638,40 @@ double *vtkImageData::GetPoint(vtkIdType ptId)
     return x;
     }
 
+  // "loc" holds the point x,y,z indices
+  loc[0] = loc[1] = loc[2] = 0;
+
   switch (this->DataDescription)
     {
     case VTK_EMPTY:
       return x;
 
     case VTK_SINGLE_POINT:
-      loc[0] = loc[1] = loc[2] = 0;
       break;
 
     case VTK_X_LINE:
-      loc[1] = loc[2] = 0;
       loc[0] = ptId;
       break;
 
     case VTK_Y_LINE:
-      loc[0] = loc[2] = 0;
       loc[1] = ptId;
       break;
 
     case VTK_Z_LINE:
-      loc[0] = loc[1] = 0;
       loc[2] = ptId;
       break;
 
     case VTK_XY_PLANE:
-      loc[2] = 0;
       loc[0] = ptId % dims[0];
       loc[1] = ptId / dims[0];
       break;
 
     case VTK_YZ_PLANE:
-      loc[0] = 0;
       loc[1] = ptId % dims[1];
       loc[2] = ptId / dims[1];
       break;
 
     case VTK_XZ_PLANE:
-      loc[1] = 0;
       loc[0] = ptId % dims[0];
       loc[2] = ptId / dims[0];
       break;
@@ -701,11 +696,11 @@ vtkIdType vtkImageData::FindPoint(double x[3])
 {
   int i, loc[3];
   double d;
-  double *origin = this->GetOrigin();
-  double *spacing = this->GetSpacing();
+  const double *origin = this->Origin;
+  const double *spacing = this->Spacing;
   const int* extent = this->Extent;
 
-  int dims[3];
+  vtkIdType dims[3];
   dims[0] = extent[1] - extent[0] + 1;
   dims[1] = extent[3] - extent[2] + 1;
   dims[2] = extent[5] - extent[4] + 1;
@@ -716,7 +711,7 @@ vtkIdType vtkImageData::FindPoint(double x[3])
   for (i=0; i<3; i++)
     {
     d = x[i] - origin[i];
-    loc[i] = (int) ((d / spacing[i]) + 0.5);
+    loc[i] = static_cast<int>((d / spacing[i]) + 0.5);
     if ( loc[i] < extent[i*2] || loc[i] > extent[i*2+1] )
       {
       return -1;
@@ -750,7 +745,6 @@ vtkIdType vtkImageData::FindCell(double x[3], vtkCell *vtkNotUsed(cell),
                                  int& subId, double pcoords[3], double *weights)
 {
   int loc[3];
-  int *dims = this->GetDimensions();
 
   if ( this->ComputeStructuredCoordinates(x, loc, pcoords) == 0 )
     {
@@ -763,8 +757,7 @@ vtkIdType vtkImageData::FindCell(double x[3], vtkCell *vtkNotUsed(cell),
   //  From this location get the cell id
   //
   subId = 0;
-  return loc[2] * (dims[0]-1)*(dims[1]-1) +
-         loc[1] * (dims[0]-1) + loc[0];
+  return this->ComputeCellId(loc);
 }
 
 //----------------------------------------------------------------------------
@@ -774,22 +767,21 @@ vtkCell *vtkImageData::FindAndGetCell(double x[3],
                                       double vtkNotUsed(tol2), int& subId,
                                       double pcoords[3], double *weights)
 {
-  int i, j, k, loc[3];
+  int i, j, k, ijk[3], loc[3];
   vtkIdType npts, idx;
   double xOut[3];
   int iMax = 0;
   int jMax = 0;
   int kMax = 0;;
   vtkCell *cell = NULL;
-  double *origin = this->GetOrigin();
-  double *spacing = this->GetSpacing();
+  const double *origin = this->Origin;
+  const double *spacing = this->Spacing;
   const int* extent = this->Extent;
 
-  int dims[3];
+  vtkIdType dims[3];
   dims[0] = extent[1] - extent[0] + 1;
   dims[1] = extent[3] - extent[2] + 1;
   dims[2] = extent[5] - extent[4] + 1;
-  vtkIdType d01 = dims[0]*dims[1];
 
   if ( this->ComputeStructuredCoordinates(x, loc, pcoords) == 0 )
     {
@@ -865,20 +857,21 @@ vtkCell *vtkImageData::FindAndGetCell(double x[3],
   npts = 0;
   for (k = loc[2]; k <= kMax; k++)
     {
+    ijk[2] = k;
     xOut[2] = origin[2] + k * spacing[2];
     for (j = loc[1]; j <= jMax; j++)
       {
+      ijk[1] = j;
       xOut[1] = origin[1] + j * spacing[1];
-      // make idx relative to the extent not the whole extent
-      idx = loc[0] + j*dims[0] + k*d01;
-//      idx = loc[0]-extent[0] + (j-extent[2])*dims[0]
-//        + (k-extent[4])*d01;
-      for (i = loc[0]; i <= iMax; i++, idx++)
+      for (i = loc[0]; i <= iMax; i++)
         {
+        ijk[0] = i;
         xOut[0] = origin[0] + i * spacing[0];
 
+        idx = this->ComputePointId(ijk);
         cell->PointIds->SetId(npts,idx);
         cell->Points->SetPoint(npts++,xOut);
+        idx++;
         }
       }
     }
@@ -916,8 +909,8 @@ int vtkImageData::GetCellType(vtkIdType vtkNotUsed(cellId))
 //----------------------------------------------------------------------------
 void vtkImageData::ComputeBounds()
 {
-  double *origin = this->GetOrigin();
-  double *spacing = this->GetSpacing();
+  const double *origin = this->Origin;
+  const double *spacing = this->Spacing;
   const int* extent = this->Extent;
 
   if ( extent[0] > extent[1] ||
@@ -976,10 +969,28 @@ void vtkImageData::GetVoxelGradient(int i, int j, int k, vtkDataArray *s,
 void vtkImageData::GetPointGradient(int i, int j, int k, vtkDataArray *s,
                                     double g[3])
 {
-  int *dims=this->GetDimensions();
-  double *ar=this->GetSpacing();
-  vtkIdType ijsize=dims[0]*dims[1];
+  const double *ar = this->Spacing;
   double sp, sm;
+  const int *extent = this->Extent;
+
+  vtkIdType dims[3];
+  dims[0] = extent[1] - extent[0] + 1;
+  dims[1] = extent[3] - extent[2] + 1;
+  dims[2] = extent[5] - extent[4] + 1;
+
+  vtkIdType ijsize=dims[0]*dims[1];
+
+  // Adjust i,j,k to the start of the extent
+  i -= extent[0];
+  j -= extent[2];
+  k -= extent[4];
+
+  // Check for out-of-bounds
+  if (i < 0 || i >= dims[0] || j < 0 || j >= dims[1] || k < 0 || k >= dims[2])
+    {
+    g[0] = g[1] = g[2] = 0.0;
+    return;
+    }
 
   // x-direction
   if ( dims[0] == 1 )
@@ -1069,7 +1080,6 @@ void vtkImageData::SetDimensions(const int dim[3])
 }
 
 
-// streaming change: ijk is in extent coordinate system.
 //----------------------------------------------------------------------------
 // Convenience function computes the structured coordinates for a point x[3].
 // The voxel is specified by the array ijk[3], and the parametric coordinates
@@ -1080,11 +1090,11 @@ int vtkImageData::ComputeStructuredCoordinates(double x[3], int ijk[3],
 {
   int i;
   double d, doubleLoc;
-  double *origin = this->GetOrigin();
-  double *spacing = this->GetSpacing();
+  const double *origin = this->Origin;
+  const double *spacing = this->Spacing;
   const int* extent = this->Extent;
 
-  int dims[3];
+  vtkIdType dims[3];
   dims[0] = extent[1] - extent[0] + 1;
   dims[1] = extent[3] - extent[2] + 1;
   dims[2] = extent[5] - extent[4] + 1;
@@ -1097,10 +1107,10 @@ int vtkImageData::ComputeStructuredCoordinates(double x[3], int ijk[3],
     d = x[i] - origin[i];
     doubleLoc = d / spacing[i];
     // Floor for negative indexes.
-    ijk[i] = (int) (floor(doubleLoc));
+    ijk[i] = static_cast<int>(floor(doubleLoc));
     if ( ijk[i] >= extent[i*2] && ijk[i] < extent[i*2 + 1] )
       {
-      pcoords[i] = doubleLoc - (double)ijk[i];
+      pcoords[i] = doubleLoc - static_cast<double>(ijk[i]);
       }
 
     else if ( ijk[i] < extent[i*2] || ijk[i] > extent[i*2+1] )
@@ -1120,10 +1130,6 @@ int vtkImageData::ComputeStructuredCoordinates(double x[3], int ijk[3],
         pcoords[i] = 1.0;
         }
       }
-    // We now need to subtract the lower extent to shift to
-    // the correct location in the image (mapping {extent[0],
-    // extent[2], extent[4]) to (0, 0, 0)
-    ijk[i] -= extent[i*2];
     }
   return 1;
 }
@@ -1135,7 +1141,7 @@ void vtkImageData::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os,indent);
 
   int idx;
-  int *dims = this->GetDimensions();
+  const int *dims = this->GetDimensions();
   const int* extent = this->Extent;
 
   os << indent << "ScalarType: " << this->GetScalarType() << endl;
@@ -1540,6 +1546,12 @@ void vtkImageData::AllocateScalars()
     }
 
   const int* extent = this->Extent;
+  // Use vtkIdType to avoid overflow on large images
+  vtkIdType dims[3];
+  dims[0] = extent[1] - extent[0] + 1;
+  dims[1] = extent[3] - extent[2] + 1;
+  dims[2] = extent[5] - extent[4] + 1;
+  vtkIdType imageSize = dims[0]*dims[1]*dims[2];
 
   // if we currently have scalars then just adjust the size
   scalars = this->PointData->GetScalars();
@@ -1547,9 +1559,7 @@ void vtkImageData::AllocateScalars()
       && scalars->GetReferenceCount() == 1)
     {
     scalars->SetNumberOfComponents(newNumComp);
-    scalars->SetNumberOfTuples((extent[1] - extent[0] + 1)*
-                               (extent[3] - extent[2] + 1)*
-                               (extent[5] - extent[4] + 1));
+    scalars->SetNumberOfTuples(imageSize);
     // Since the execute method will be modifying the scalars
     // directly.
     scalars->Modified();
@@ -1561,10 +1571,7 @@ void vtkImageData::AllocateScalars()
   scalars->SetNumberOfComponents(newNumComp);
 
   // allocate enough memory
-  scalars->
-    SetNumberOfTuples((extent[1] - extent[0] + 1)*
-                      (extent[3] - extent[2] + 1)*
-                      (extent[5] - extent[4] + 1));
+  scalars->SetNumberOfTuples(imageSize);
 
   this->PointData->SetScalars(scalars);
   scalars->Delete();
@@ -1607,7 +1614,7 @@ void vtkImageDataCastExecute(vtkImageData *inData, IT *inPtr,
       for (idxR = 0; idxR < rowLength; idxR++)
         {
         // Pixel operation
-        *outPtr = (OT)(*inPtr);
+        *outPtr = static_cast<OT>(*inPtr);
         outPtr++;
         inPtr++;
         }
@@ -1638,9 +1645,9 @@ void vtkImageDataCastExecute(vtkImageData *inData, T *inPtr,
     {
     vtkTemplateMacro(
       vtkImageDataCastExecute(inData,
-                              (T *)(inPtr),
+                              static_cast<T *>(inPtr),
                               outData,
-                              (VTK_TT *)(outPtr),
+                              static_cast<VTK_TT *>(outPtr),
                               outExt) );
     default:
       vtkGenericWarningMacro("Execute: Unknown output ScalarType");
@@ -1668,7 +1675,8 @@ void vtkImageData::CopyAndCastFrom(vtkImageData *inData, int extent[6])
 
   switch (inData->GetScalarType())
     {
-    vtkTemplateMacro(vtkImageDataCastExecute(inData, (VTK_TT *)(inPtr),
+    vtkTemplateMacro(vtkImageDataCastExecute(inData,
+                                             static_cast<VTK_TT *>(inPtr),
                                              this, extent) );
     default:
       vtkErrorMacro(<< "Execute: Unknown input ScalarType");
@@ -1684,7 +1692,7 @@ void vtkImageData::Crop()
   int           maxX, maxY, maxZ;
   vtkIdType     outId, inId, inIdY, inIdZ, incZ, incY;
   vtkImageData  *newImage;
-  int numPts, numCells, tmp;
+  vtkIdType numPts, numCells, tmp;
   const int* extent = this->Extent;
 
   int updateExtent[6] = {0,-1,0,-1,0,-1};
@@ -2003,7 +2011,12 @@ vtkIdType vtkImageData::GetNumberOfCells()
 {
   vtkIdType nCells=1;
   int i;
-  int *dims = this->GetDimensions();
+  const int* extent = this->Extent;
+
+  vtkIdType dims[3];
+  dims[0] = extent[1] - extent[0] + 1;
+  dims[1] = extent[3] - extent[2] + 1;
+  dims[2] = extent[5] - extent[4] + 1;
 
   for (i=0; i<3; i++)
     {
@@ -2058,7 +2071,7 @@ void *vtkImageData::GetArrayPointerForExtent(vtkDataArray* array,
 void *vtkImageData::GetArrayPointer(vtkDataArray* array, int coordinate[3])
 {
   vtkIdType incs[3];
-  int idx;
+  vtkIdType idx;
 
   if (array == NULL)
     {

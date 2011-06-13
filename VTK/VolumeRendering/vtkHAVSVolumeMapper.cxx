@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   Visualization Toolkit
-Module:    $RCSfile: vtkHAVSVolumeMapper.cxx,v $
+Module:    vtkHAVSVolumeMapper.cxx
 
 Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
 All rights reserved.
@@ -36,7 +36,6 @@ PURPOSE.  See the above copyright notice for more information.
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkHAVSVolumeMapper, "$Revision: 1.6 $");
 // Needed when we don't use the vtkStandardNewMacro.
 vtkInstantiatorNewMacro(vtkHAVSVolumeMapper);
 
@@ -159,7 +158,7 @@ class vtkHAVSScalarInterval
 public:
   vtkHAVSScalarInterval() {};
   void AddFace(unsigned int f) { this->Faces.push_back(f);};
-  unsigned int GetSize() { return this->Faces.size(); }
+  unsigned int GetSize() { return static_cast<unsigned int>(this->Faces.size()); }
   unsigned int GetFace(unsigned int f) { return this->Faces[f]; }
 
 private:
@@ -390,7 +389,7 @@ void vtkHAVSVolumeMapper::InitializePrimitives(vtkVolume *vol)
     }
   
   this->NumberOfVertices = ugrid->GetNumberOfPoints();
-  this->NumberOfTriangles = faceSetContainer->FaceSet.size();
+  this->NumberOfTriangles = static_cast<unsigned int>(faceSetContainer->FaceSet.size());
   this->LevelOfDetailTriangleCount = this->NumberOfTriangles;
   this->NumberOfBoundaryTriangles = boundaryCount;
   this->NumberOfInternalTriangles = 
@@ -592,9 +591,18 @@ void vtkHAVSVolumeMapper::InitializeLevelOfDetail()
         (p2[2]-p3[2])*(p2[2]-p3[2]);
       
       // Randomize area
-      float total = (d1+d2+d3) * ((float)rand()/(float)RAND_MAX);
-      
-      vtkHAVSSortedFace a(f, *(unsigned int *)&total);
+      union float_to_unsigned_int
+      {
+        float f;
+        unsigned int ui;
+      };
+
+      float_to_unsigned_int total;
+
+      total.f = (d1+d2+d3) *
+                     (static_cast<float>(rand())/static_cast<float>(RAND_MAX));
+
+      vtkHAVSSortedFace a(f, total.ui);
       areas[i] = a;
       }
     

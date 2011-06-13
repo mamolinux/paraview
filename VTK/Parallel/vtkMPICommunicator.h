@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMPICommunicator.h,v $
+  Module:    vtkMPICommunicator.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -36,45 +36,15 @@
 #include "vtkCommunicator.h"
 
 class vtkMPIController;
-class vtkMPIGroup;
 class vtkProcessGroup;
 
-class vtkMPICommunicatorOpaqueRequest;
 class vtkMPICommunicatorOpaqueComm;
+class vtkMPICommunicatorOpaqueRequest;
+class vtkMPICommunicatorReceiveDataInfo;
 
 class VTK_PARALLEL_EXPORT vtkMPICommunicator : public vtkCommunicator
 {
 public:
-  vtkTypeRevisionMacro( vtkMPICommunicator,vtkCommunicator);
-  
-  // Description:
-  // Creates an empty communicator.
-  static vtkMPICommunicator* New();
-
-  // Description:
-  // Returns the singleton which behaves as the global
-  // communicator (MPI_COMM_WORLD)
-  static vtkMPICommunicator* GetWorldCommunicator();
-  
-  virtual void PrintSelf(ostream& os, vtkIndent indent);
-
-  // Description:
-  // Used to initialize the communicator (i.e. create the underlying MPI_Comm).
-  // The group must be associated with a valid vtkMPICommunicator.
-  int Initialize(vtkProcessGroup *group);
-
-  // Description:
-  // DO NOT CALL.  Deprecated in VTK 5.2.
-  VTK_LEGACY(int Initialize(vtkMPICommunicator* mpiComm, vtkMPIGroup* group));
-
-  // Description:
-  // Performs the actual communication.  You will usually use the convenience
-  // Send functions defined in the superclass.
-  virtual int SendVoidArray(const void *data, vtkIdType length, int type,
-                            int remoteProcessId, int tag);
-  virtual int ReceiveVoidArray(void *data, vtkIdType length, int type,
-                               int remoteProcessId, int tag);
-
 //BTX
 
   class VTK_PARALLEL_EXPORT Request
@@ -91,6 +61,37 @@ public:
   };
 
 //ETX
+
+  vtkTypeMacro( vtkMPICommunicator,vtkCommunicator);
+  void PrintSelf(ostream& os, vtkIndent indent);
+  
+  // Description:
+  // Creates an empty communicator.
+  static vtkMPICommunicator* New();
+
+  // Description:
+  // Returns the singleton which behaves as the global
+  // communicator (MPI_COMM_WORLD)
+  static vtkMPICommunicator* GetWorldCommunicator();
+  
+
+  // Description:
+  // Used to initialize the communicator (i.e. create the underlying MPI_Comm).
+  // The group must be associated with a valid vtkMPICommunicator.
+  int Initialize(vtkProcessGroup *group);
+
+  // Description:
+  // Used to initialize the communicator (i.e. create the underlying MPI_Comm)
+  // using MPI_Comm_split on the given communicator.
+  int SplitInitialize(vtkCommunicator *oldcomm, int color, int key);
+
+  // Description:
+  // Performs the actual communication.  You will usually use the convenience
+  // Send functions defined in the superclass.
+  virtual int SendVoidArray(const void *data, vtkIdType length, int type,
+                            int remoteProcessId, int tag);
+  virtual int ReceiveVoidArray(void *data, vtkIdType length, int type,
+                               int remoteProcessId, int tag);
 
   // Description:
   // This method sends data to another process (non-blocking).  
@@ -161,28 +162,6 @@ public:
                                  vtkIdType length, int type,
                                  Operation *operation);
 
-  // Description:
-  // DO NOT CALL.  Deprecated in VTK 5.2.  Use Reduce instead.
-  VTK_LEGACY(int ReduceMax(int* data, int* to, int size, int root));
-  VTK_LEGACY(int ReduceMax(unsigned long* data, unsigned long* to, int size, int root));
-  VTK_LEGACY(int ReduceMax(float* data, float* to, int size, int root));
-  VTK_LEGACY(int ReduceMax(double* data, double* to, int size, int root));
-
-  VTK_LEGACY(int ReduceMin(int* data, int* to, int size, int root));
-  VTK_LEGACY(int ReduceMin(unsigned long* data, unsigned long* to, int size, int root));
-  VTK_LEGACY(int ReduceMin(float* data, float* to, int size, int root));
-  VTK_LEGACY(int ReduceMin(double* data, double* to, int size, int root));
-
-  VTK_LEGACY(int ReduceSum(int* data, int* to, int size, int root));
-  VTK_LEGACY(int ReduceSum(unsigned long* data, unsigned long* to, int size, int root));
-  VTK_LEGACY(int ReduceSum(float* data, float* to, int size, int root));
-  VTK_LEGACY(int ReduceSum(double* data, double* to, int size, int root));
-
-//BTX
-  VTK_LEGACY(int ReduceAnd(bool* data, bool* to, int size, int root));
-  VTK_LEGACY(int ReduceOr(bool* data, bool* to, int size, int root));
-//ETX
-
 //BTX
 
   friend class vtkMPIController;
@@ -197,6 +176,20 @@ public:
   static void Free(char* ptr);
 
 
+  // Description:
+  // When set to 1, all MPI_Send calls are replaced by MPI_Ssend calls.
+  // Default is 0.
+  vtkSetClampMacro(UseSsend, int, 0, 1);
+  vtkGetMacro(UseSsend, int);
+  vtkBooleanMacro(UseSsend, int);
+
+  // Description:
+  // Copies all the attributes of source, deleting previously
+  // stored data. The MPI communicator handle is also copied.
+  // Normally, this should not be needed. It is used during
+  // the construction of a new communicator for copying the
+  // world communicator, keeping the same context.
+  void CopyFrom(vtkMPICommunicator* source);
 protected:
   vtkMPICommunicator();
   ~vtkMPICommunicator();
@@ -224,14 +217,6 @@ protected:
 
   // Description:
   // Copies all the attributes of source, deleting previously
-  // stored data. The MPI communicator handle is also copied.
-  // Normally, this should not be needed. It is used during
-  // the construction of a new communicator for copying the
-  // world communicator, keeping the same context.
-  void CopyFrom(vtkMPICommunicator* source);
-
-  // Description:
-  // Copies all the attributes of source, deleting previously
   // stored data EXCEPT the MPI communicator handle which is
   // duplicated with MPI_Comm_dup(). Therefore, although the
   // processes in the communicator remain the same, a new context
@@ -240,13 +225,21 @@ protected:
   // if the tags are the same.
   void Duplicate(vtkMPICommunicator* source);
 
+  // Description:
+  // Implementation for receive data.
+  virtual int ReceiveDataInternal(
+    char* data, int length, int sizeoftype, 
+    int remoteProcessId, int tag,
+    vtkMPICommunicatorReceiveDataInfo* info,
+    int useCopy, int& senderId);
+
   vtkMPICommunicatorOpaqueComm* MPIComm;
 
   int Initialized;
   int KeepHandle;
 
   int LastSenderId;
-
+  int UseSsend;
   static int CheckForMPIError(int err);
 
 private:

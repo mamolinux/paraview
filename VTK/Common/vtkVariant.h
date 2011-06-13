@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkVariant.h,v $
+  Module:    vtkVariant.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkVariant - A atomic type representing the union of many types
 //
 // .SECTION Description
@@ -32,14 +33,7 @@
 #include "vtkSystemIncludes.h" // To define ostream
 #include "vtkSetGet.h"         // For vtkNotUsed macro
 #include "vtkStdString.h"
-
-//
-// The following should be eventually placed in vtkType.h
-//
-
-/* These types are required by vtkVariant and vtkVariantArray */
-#define VTK_VARIANT 20
-#define VTK_OBJECT 21
+#include "vtkUnicodeString.h"
 
 //
 // The following should be eventually placed in vtkSetGet.h
@@ -56,8 +50,14 @@
   vtkArrayIteratorTemplateMacroCase(VTK_VARIANT, vtkVariant, call);
 
 class vtkStdString;
+class vtkUnicodeString;
 class vtkObjectBase;
 class vtkAbstractArray;
+class vtkVariant;
+struct vtkVariantLessThan;
+
+VTK_COMMON_EXPORT ostream& operator << ( ostream& os, const vtkVariant& val );
+
 
 class VTK_COMMON_EXPORT vtkVariant
 {
@@ -74,6 +74,10 @@ public:
   // Description:
   // Copy constructor.
   vtkVariant(const vtkVariant & other);
+
+  // Description:
+  // Create a bool variant. Internally store it as char.
+  vtkVariant(bool value);
 
   // Description:
   // Create a char variant.
@@ -147,6 +151,10 @@ public:
   vtkVariant(vtkStdString value);
 
   // Description:
+  // Create a Unicode string variant
+  vtkVariant(const vtkUnicodeString& value);
+
+  // Description:
   // Create a vtkObjectBase variant.
   vtkVariant(vtkObjectBase* value);
 
@@ -161,6 +169,10 @@ public:
   // Description:
   // Get whether the variant is a string.
   bool IsString() const;
+
+  // Description:
+  // Get whether the variant is a Unicode string.
+  bool IsUnicodeString() const;
 
   // Description:
   // Get whether the variant is any numeric type.
@@ -247,6 +259,10 @@ public:
   vtkStdString ToString() const;
 
   // Description:
+  // convert the variant to a Unicode string.
+  vtkUnicodeString ToUnicodeString() const;
+
+  // Description:
   // Convert the variant to a numeric type:
   // If it holds a numeric, cast to the appropriate type.
   // If it holds a string, attempt to convert the string to the appropriate type;
@@ -287,10 +303,61 @@ public:
   template <typename T>
   T ToNumeric(bool* valid, T* vtkNotUsed(ignored)) const;
 
+  // Description:
+  // Determines whether two variants have the same value. They do
+  // not need to be storing exactly the same type to have the same
+  // value.  In practice you don't need to use this method: just use
+  // operator== instead.  If you want precise equality down to the bit
+  // level use the following idiom:
+  //
+  // vtkVariantStrictEquality comparator;
+  // bool variantsEqual = comparator(firstVariant, secondVariant);
+  bool IsEqual(const vtkVariant& other) const;
+
+  // Description:
+  // Compare two variants for equality, greater than, and less than.
+  // These operators use the value represented by the variant instead
+  // of the particular type/bit pattern used to represent it.  This
+  // behavior is similar to the default behavior in C and C++,
+  // including type promotion, with the following caveats:
+  //
+  // * When comparing type X with a string, type X will first be
+  //   converted to string, then compared lexically (the usual
+  //   behavior of string::operator< and company).  
+  //
+  // * vtkObject pointers will be converted to an unsigned integer of
+  //   appropriate size.  If both variants contain vtkObjects then
+  //   they are comparable directly.
+  // 
+  // * Comparing char values with strings will not work the way you
+  //   might expect if you're treating a char as a numeric type.  Char
+  //   values are written to strings as literal ASCII characters
+  //   instead of numbers.
+  //
+  // This approach follows the principle of least surprise at the
+  // expense of speed.  Casting integers to floating-point values is
+  // relatively slow.  Casting numeric types to strings is very slow.
+  // If you prefer speed at the expense of counterintuitive behavior
+  // -- for example, when using vtkVariants as keys in STL containers
+  // -- you can use the functors described at the bottom of this file.
+  //
+  // The actual definitions of these operators are in
+  // vtkVariantInlineOperators.cxx.
+  bool operator==(const vtkVariant &other) const;
+  bool operator!=(const vtkVariant &other) const;
+  bool operator<(const vtkVariant &other) const;
+  bool operator>(const vtkVariant &other) const;
+  bool operator<=(const vtkVariant &other) const;
+  bool operator>=(const vtkVariant &other) const;
+
+  friend VTK_COMMON_EXPORT ostream& operator << ( ostream& os, const vtkVariant& val );
+
+
 private:
   union
   {
     vtkStdString* String;
+    vtkUnicodeString* UnicodeString;
     float Float;
     double Double;
     char Char;
@@ -315,13 +382,46 @@ private:
 
   unsigned char Valid;
   unsigned char Type;
+
+  friend struct vtkVariantLessThan;
+  friend struct vtkVariantEqual;
+  friend struct vtkVariantStrictWeakOrder;
+  friend struct vtkVariantStrictEquality;
 };
 
+#include "vtkVariantInlineOperators.h" // needed for operator== and company
+
 // A STL-style function object so you can compare two variants using
-// comp(s1,s2) where comp is an instance of vtkVariantLessThan.
-struct vtkVariantLessThan
+// comp(s1,s2) where comp is an instance of vtkVariantStrictWeakOrder.
+// This is a faster version of operator< that makes no attempt to
+// compare values.  It satisfies the STL requirement for a comparison
+// function for ordered containers like map and set.
+
+struct VTK_COMMON_EXPORT vtkVariantLessThan
 {
-  bool operator()(vtkVariant s1, vtkVariant s2) const;
+public:
+  bool operator()(const vtkVariant &s1, const vtkVariant &s2) const;
+};
+
+struct VTK_COMMON_EXPORT vtkVariantEqual
+{
+public:
+  bool operator()(const vtkVariant &s1, const vtkVariant &s2) const;
+};
+
+struct VTK_COMMON_EXPORT vtkVariantStrictWeakOrder
+{
+public:
+  bool operator()(const vtkVariant& s1, const vtkVariant& s2) const;
+};
+
+// Similarly, this is a fast version of operator== that requires that
+// the types AND the values be equal in order to admit equality.
+
+struct VTK_COMMON_EXPORT vtkVariantStrictEquality
+{
+public:
+  bool operator()(const vtkVariant &s1, const vtkVariant &s2) const;
 };
 
 #endif

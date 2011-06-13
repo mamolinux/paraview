@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPickHelper.h,v $
+   Module:    pqPickHelper.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -73,8 +73,20 @@ public slots:
   /// that it is not in pick mode.
   void setView(pqView*);
 
+  /// Use beginPick()/endPick() when the helper should enter into a picking
+  /// mode. For instantaneous picking, simply call pick().
   void beginPick();
   void endPick();
+
+  /// Instantly picks and fires pickFinished().
+  void pick();
+
+  /// Called to disable picking.
+  void DisabledPush();
+  
+  /// Called to pop disabling of picking. If there are as many DisabledPop() as
+  /// DisabledPush(), the picking will be enabled.
+  void DisabledPop();
 
 signals:
   /// fired after mouse up in pick mode
@@ -82,6 +94,8 @@ signals:
 
   /// fired by beginPick() and endPick().
   void picking(bool);
+  void startPicking();
+  void stopPicking();
 
   void enabled(bool enable);
 
@@ -94,6 +108,7 @@ protected:
   int setPickOff();
   int Mode;
   int Xe, Ye;
+  int DisableCount;
 
 private:
   class pqInternal;

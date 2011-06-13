@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAnimationViewWidget.cxx,v $
+   Module:    pqAnimationViewWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -32,45 +32,47 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqAnimationViewWidget.h"
 
-#include <QVBoxLayout>
-#include <QPointer>
-#include <QSignalMapper>
-#include <QDialog>
 #include <QComboBox>
-#include <QLineEdit>
-#include <QSpinBox>
-#include <QLabel>
+#include <QDialog>
 #include <QDialogButtonBox>
 #include <QDoubleValidator>
 #include <QIntValidator>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPointer>
+#include <QSignalMapper>
+#include <QSpinBox>
+#include <QPushButton>
+#include <QVBoxLayout>
 
-#include "pqAnimationWidget.h"
-#include "pqAnimationModel.h"
-#include "pqAnimationTrack.h"
-#include "pqAnimationKeyFrame.h"
-
-#include "vtkSMProxy.h"
-#include "vtkSMProperty.h"
-#include "vtkSMAnimationSceneProxy.h"
-#include "vtkSMRenderViewProxy.h"
-
-#include "pqApplicationCore.h"
-#include "pqServerManagerModel.h"
-#include "pqAnimationScene.h"
-#include "pqAnimationCue.h"
-#include "pqSMAdaptor.h"
-#include "pqServer.h"
-#include "pqKeyFrameEditor.h"
-#include "pqPipelineTimeKeyFrameEditor.h"
-#include "pqPropertyLinks.h"
-#include "pqComboBoxDomain.h"
-#include "pqSignalAdaptors.h"
+#include "pqActiveView.h"
 #include "pqAnimatablePropertiesComboBox.h"
 #include "pqAnimatableProxyComboBox.h"
-#include "pqActiveView.h"
+#include "pqAnimationCue.h"
+#include "pqAnimationKeyFrame.h"
+#include "pqAnimationModel.h"
+#include "pqAnimationScene.h"
+#include "pqAnimationTrack.h"
+#include "pqAnimationWidget.h"
+#include "pqApplicationCore.h"
+#include "pqComboBoxDomain.h"
+#include "pqKeyFrameEditor.h"
+#include "pqOrbitCreatorDialog.h"
+#include "pqPipelineTimeKeyFrameEditor.h"
+#include "pqPropertyLinks.h"
 #include "pqRenderView.h"
+#include "pqServer.h"
+#include "pqServerManagerModel.h"
 #include "pqServerManagerSelectionModel.h"
+#include "pqSetName.h"
+#include "pqSignalAdaptors.h"
+#include "pqSMAdaptor.h"
 #include "pqUndoStack.h"
+#include "vtkCamera.h"
+#include "vtkSMAnimationSceneProxy.h"
+#include "vtkSMProperty.h"
+#include "vtkSMProxy.h"
+#include "vtkSMRenderViewProxy.h"
 
 //-----------------------------------------------------------------------------
 class pqAnimationViewWidget::pqInternal
@@ -99,6 +101,8 @@ public:
   pqPropertyLinks DurationLink;
   pqAnimatableProxyComboBox* CreateSource;
   pqAnimatablePropertiesComboBox* CreateProperty;
+  QPushButton* LockEndTime;
+  QPushButton* LockStartTime;
 
   pqAnimationTrack* findTrack(pqAnimationCue* cue)
     {
@@ -166,9 +170,20 @@ public:
             {
             vtkSMProperty* prop =
               pqproxy->getProxy()->GetProperty(key.toAscii().data());
-            QString pp = prop->GetXMLLabel();
             QString n = pqproxy->getSMName();
-            name = QString("%1 - %2 - %3").arg(n).arg(pp).arg(p);
+            if (prop)
+              {
+              QString pp = prop->GetXMLLabel();
+              name = QString("%1 - %2 - %3").arg(n).arg(pp).arg(p);
+              }
+            else
+              {
+              name = QString("%1 - %2").arg(n).arg(p);
+              if (helpers.size() > 0)
+                {
+                name = QString("%1 [%2]").arg(name).arg(idx);
+                }
+              }
             }
           }
         }
@@ -201,11 +216,21 @@ public:
       }
     else if(mode == "Snap To TimeSteps")
       {
-      num = 
-        pqSMAdaptor::getMultipleElementProperty(
-          pxy->GetProperty("TimeSteps")).size();
+      num = this->Scene->getTimeSteps().size(); 
       }
     return num;
+    }
+
+  QList<double> ticks()
+    {
+    vtkSMProxy* pxy = this->Scene->getProxy();
+    QString mode =
+      pqSMAdaptor::getEnumerationProperty(pxy->GetProperty("PlayMode")).toString();
+    if(mode == "Snap To TimeSteps")
+      {
+      return this->Scene->getTimeSteps(); 
+      }
+    return QList<double>();
     }
 };
 
@@ -219,37 +244,62 @@ pqAnimationViewWidget::pqAnimationViewWidget(QWidget* _parent) : QWidget(_parent
   hboxlayout->setMargin(0);
 
   hboxlayout->addWidget(new QLabel("Mode:", this));
-  this->Internal->PlayMode = new QComboBox(this);
+  this->Internal->PlayMode = new QComboBox(this) << pqSetName("PlayMode");
   this->Internal->PlayMode->addItem("Snap to Timesteps");
   hboxlayout->addWidget(this->Internal->PlayMode);
   hboxlayout->addWidget(new QLabel("Time:", this));
-  this->Internal->Time = new QLineEdit(this);
+  this->Internal->Time = new QLineEdit(this) << pqSetName("Time");
   this->Internal->Time->setValidator(
     new QDoubleValidator(this->Internal->Time));
   hboxlayout->addWidget(this->Internal->Time);
   hboxlayout->addWidget(new QLabel("Start Time:", this));
-  this->Internal->StartTime = new QLineEdit(this);
+  this->Internal->StartTime = new QLineEdit(this) << pqSetName("StartTime");
   this->Internal->StartTime->setValidator(
     new QDoubleValidator(this->Internal->StartTime));
   hboxlayout->addWidget(this->Internal->StartTime);
+  this->Internal->LockStartTime = new QPushButton(this) <<
+    pqSetName("LockStartTime");
+  this->Internal->LockStartTime->setIcon(QIcon(":pqWidgets/Icons/pqLock24.png"));
+  this->Internal->LockStartTime->setToolTip(
+    "<html>Lock the start time to keep ParaView from changing it "
+    "as available data times change</html>");
+  this->Internal->LockStartTime->setStatusTip(
+    "<html>Lock the start time to keep ParaView from changing it "
+    "as available data times change</html>");
+  this->Internal->LockStartTime->setCheckable(true);
+  hboxlayout->addWidget(this->Internal->LockStartTime);
   hboxlayout->addWidget(new QLabel("End Time:", this));
-  this->Internal->EndTime = new QLineEdit(this);
+  this->Internal->EndTime = new QLineEdit(this) << pqSetName("EndTime");
   this->Internal->EndTime->setValidator(
     new QDoubleValidator(this->Internal->EndTime));
   hboxlayout->addWidget(this->Internal->EndTime);
+  this->Internal->LockEndTime = new QPushButton(this) <<
+    pqSetName("LockEndTime");
+  this->Internal->LockEndTime->setIcon(QIcon(":pqWidgets/Icons/pqLock24.png"));
+  this->Internal->LockEndTime->setToolTip(
+    "<html>Lock the end time to keep ParaView from changing it"
+    " as available data times change</html>");
+  this->Internal->LockEndTime->setStatusTip(
+    "<html>Lock the end time to keep ParaView from changing it"
+    " as available data times change</html>");
+  this->Internal->LockEndTime->setCheckable(true);
+  hboxlayout->addWidget(this->Internal->LockEndTime);
   this->Internal->DurationLabel = new QLabel(this);
   hboxlayout->addWidget(this->Internal->DurationLabel);
-  this->Internal->Duration = new QSpinBox(this);
+  this->Internal->Duration = new QSpinBox(this) << pqSetName("Duration");
   this->Internal->Duration->setRange(1, (int)(~0u >> 1));
   hboxlayout->addWidget(this->Internal->Duration);
   hboxlayout->addStretch();
 
-  this->Internal->AnimationWidget = new pqAnimationWidget(this);
+  this->Internal->AnimationWidget = new pqAnimationWidget(this)
+    << pqSetName("pqAnimationWidget");
   this->Internal->AnimationWidget->animationModel()->setInteractive(true);
   QWidget* w = this->Internal->AnimationWidget->createDeleteWidget();
 
-  this->Internal->CreateSource = new pqAnimatableProxyComboBox(w);
-  this->Internal->CreateProperty = new pqAnimatablePropertiesComboBox(w);
+  this->Internal->CreateSource = new pqAnimatableProxyComboBox(w)
+    << pqSetName("ProxyCombo");
+  this->Internal->CreateProperty = new pqAnimatablePropertiesComboBox(w)
+    << pqSetName("PropertyCombo");
   this->Internal->CreateSource->setSizeAdjustPolicy(QComboBox::AdjustToContents);
   this->Internal->CreateProperty->setSizeAdjustPolicy(QComboBox::AdjustToContents);
   QHBoxLayout* l = new QHBoxLayout(w);
@@ -268,8 +318,8 @@ pqAnimationViewWidget::pqAnimationViewWidget(QWidget* _parent) : QWidget(_parent
                    SIGNAL(deleteTrackClicked(pqAnimationTrack*)),
                    this, SLOT(deleteTrack(pqAnimationTrack*)));
   QObject::connect(this->Internal->AnimationWidget,
-                   SIGNAL(deleteTrackClicked(pqAnimationTrack*)),
-                   this, SLOT(deleteTrack(pqAnimationTrack*)));
+                   SIGNAL(enableTrackClicked(pqAnimationTrack*)),
+                   this, SLOT(toggleTrackEnabled(pqAnimationTrack*)));
   QObject::connect(this->Internal->AnimationWidget,
                    SIGNAL(createTrackClicked()),
                    this, SLOT(createTrack()));
@@ -348,6 +398,13 @@ void pqAnimationViewWidget::setScene(pqAnimationScene* scene)
     this->Internal->Links.addPropertyLink(this->Internal->EndTime, "text",
       SIGNAL(editingFinished()), scene->getProxy(),
       scene->getProxy()->GetProperty("EndTime"));
+    // connect lock start time.
+    this->Internal->Links.addPropertyLink(this->Internal->LockStartTime,
+      "checked", SIGNAL(toggled(bool)), scene->getProxy(),
+      scene->getProxy()->GetProperty("LockStartTime"));
+    this->Internal->Links.addPropertyLink(this->Internal->LockEndTime,
+      "checked", SIGNAL(toggled(bool)), scene->getProxy(),
+      scene->getProxy()->GetProperty("LockEndTime"));
 
     QObject::connect(scene, SIGNAL(cuesChanged()), 
       this, SLOT(onSceneCuesChanged()));
@@ -391,17 +448,24 @@ void pqAnimationViewWidget::onSceneCuesChanged()
 
     if(iter == this->Internal->TrackMap.end())
       {
-      pqAnimationTrack* t = animModel->addTrack();
+      pqAnimationTrack* track = animModel->addTrack();
       if(completeName.startsWith("TimeKeeper"))
         {
-        t->setDeletable(false);
+        track->setDeletable(false);
         }
-      this->Internal->TrackMap.insert(cue, t);
-      t->setProperty(completeName);
+      this->Internal->TrackMap.insert(cue, track);
+      track->setProperty(completeName);
       this->Internal->KeyFramesChanged.setMapping(cue, cue);
       QObject::connect(cue, SIGNAL(keyframesModified()),
         &this->Internal->KeyFramesChanged,
         SLOT(map()));
+      QObject::connect(cue, SIGNAL(enabled(bool)),
+        track, SLOT(setEnabled(bool)));
+      track->setEnabled(cue->isEnabled());
+
+      // this ensures that the already present keyframes are loaded currently
+      // (which happens when loading state files).
+      this->keyFramesChanged(cue);
       }
     else
       {
@@ -489,7 +553,7 @@ void pqAnimationViewWidget::updateSceneTimeRange()
 void pqAnimationViewWidget::updateSceneTime()
 {
   double time =
-    this->Internal->Scene->getAnimationSceneProxy()->GetAnimationTime();
+    this->Internal->Scene->getAnimationTime();
 
   pqAnimationModel* animModel =
     this->Internal->AnimationWidget->animationModel();
@@ -624,7 +688,7 @@ void pqAnimationViewWidget::updatePlayMode()
     }
   else if(mode == "Snap To TimeSteps")
     {
-    animModel->setMode(pqAnimationModel::Sequence);
+    animModel->setMode(pqAnimationModel::Custom);
     this->Internal->Duration->setEnabled(false);
     this->Internal->DurationLabel->setEnabled(false);
     this->Internal->StartTime->setEnabled(false);
@@ -642,10 +706,44 @@ void pqAnimationViewWidget::updateTicks()
 {
   pqAnimationModel* animModel =
     this->Internal->AnimationWidget->animationModel();
-  int num = this->Internal->numberOfTicks();
-  animModel->setTicks(num);
+  if (animModel->mode() == pqAnimationModel::Custom)
+    {
+    QList<double> ticks = this->Internal->ticks();
+    double *dticks = new double[ticks.size()+1];
+    for (int cc=0; cc < ticks.size(); cc++)
+      {
+      dticks[cc] = ticks[cc];
+      }
+    animModel->setTickMarks(ticks.size(), dticks);
+    delete [] dticks;
+    }
+  else
+    {
+    animModel->setTicks(this->Internal->numberOfTicks());
+    }
 }
 
+//-----------------------------------------------------------------------------
+void pqAnimationViewWidget::toggleTrackEnabled(pqAnimationTrack* track)
+{
+  pqAnimationCue* cue = this->Internal->findCue(track);
+  if(!cue)
+    {
+    return;
+    }
+  pqUndoStack* undo = pqApplicationCore::instance()->getUndoStack();
+  if(undo)
+    {
+    undo->beginUndoSet("Toggle Animation Track");
+    }
+  cue->setEnabled(!track->isEnabled());
+  if(undo)
+    {
+    undo->endUndoSet();
+    }
+}
+
+//-----------------------------------------------------------------------------
 void pqAnimationViewWidget::deleteTrack(pqAnimationTrack* track)
 {
   pqAnimationCue* cue = this->Internal->findCue(track);
@@ -696,7 +794,15 @@ void pqAnimationViewWidget::setCurrentProxy(vtkSMProxy* pxy)
 {
   if(vtkSMRenderViewProxy::SafeDownCast(pxy))
     {
-    this->Internal->CreateProperty->setSource(NULL);
+    this->Internal->CreateProperty->setSourceWithoutProperties(pxy);
+    // add camera animation modes as properties for creating the camera
+    // animation track.
+    this->Internal->CreateProperty->addSMProperty(
+      "Orbit", "orbit", 0);
+    this->Internal->CreateProperty->addSMProperty(
+      "Follow Path", "path", 0);
+    this->Internal->CreateProperty->addSMProperty(
+      "Interpolate camera locations", "camera", 0);
     }
   else
     {
@@ -704,40 +810,24 @@ void pqAnimationViewWidget::setCurrentProxy(vtkSMProxy* pxy)
     }
 }
 
-static void pqAnimationPanelResetCameraKeyFrameToCurrent(vtkSMRenderViewProxy* ren,
-                                                         vtkSMProxy* dest)
-{
-  ren->SynchronizeCameraProperties();
-
-  const char* names[] = { "Position", "FocalPoint", "ViewUp", "ViewAngle",  0 };
-  const char* snames[] = { "CameraPositionInfo", "CameraFocalPointInfo", 
-    "CameraViewUpInfo",  "CameraViewAngle", 0 };
-  for (int cc=0; names[cc] && snames[cc]; cc++)
-    {
-    QList<QVariant> p =
-      pqSMAdaptor::getMultipleElementProperty(ren->GetProperty(snames[cc]));
-    pqSMAdaptor::setMultipleElementProperty(dest->GetProperty(names[cc]),p);
-    }
-}
-  
 void pqAnimationViewWidget::createTrack()
 {
-  pqUndoStack* undo = pqApplicationCore::instance()->getUndoStack();
-  if(undo)
-    {
-    undo->beginUndoSet("Add Animation Track");
-    }
-
   vtkSMRenderViewProxy* ren =
     vtkSMRenderViewProxy::SafeDownCast(this->Internal->CreateSource->getCurrentProxy());
   // Need to create new cue for this property.
   vtkSMProxy* curProxy = this->Internal->CreateProperty->getCurrentProxy();
-  if(ren)
-    {
-    curProxy = ren;
-    }
   QString pname = this->Internal->CreateProperty->getCurrentPropertyName();
   int pindex = this->Internal->CreateProperty->getCurrentIndex();
+
+  // used for camera tracks.
+  QString mode = this->Internal->CreateProperty->getCurrentPropertyName();
+
+  if (ren)
+    {
+    curProxy = ren;
+    pname = QString();
+    pindex = 0;
+    }
 
   // check that we don't already have one
   foreach(pqAnimationCue* cue, this->Internal->TrackMap.keys())
@@ -755,83 +845,65 @@ void pqAnimationViewWidget::createTrack()
     // hmm something went wrong
     return;
     }
-  
-  
-  // Check is we are creating a camera cue or a regular cue.
-  if(ren)
-    {
-    pqAnimationCue* cue = this->Internal->Scene->createCue(curProxy,
-      pname.toAscii().data(), pindex, "CameraAnimationCue");
-    cue->setKeyFrameType("CameraKeyFrame");
-    vtkSMProxy* kf = cue->insertKeyFrame(0);
-    pqAnimationPanelResetCameraKeyFrameToCurrent(ren, kf);
-    kf->UpdateVTKObjects();
-    kf = cue->insertKeyFrame(1);
-    pqAnimationPanelResetCameraKeyFrameToCurrent(ren, kf);
-    kf->UpdateVTKObjects();
-    }
-  else
-    {
-    pqAnimationCue* cue = this->Internal->Scene->createCue(curProxy, 
-      pname.toAscii().data(), pindex, "KeyFrameAnimationCue");
-    vtkSMProxy* kf1 = cue->insertKeyFrame(0);
-    vtkSMProxy* kf2 = cue->insertKeyFrame(1);
 
-    vtkSMProperty* prop = curProxy->GetProperty(pname.toAscii().data());
-    QList<QVariant> mins;
-    QList<QVariant> maxs;
-    if(pindex == -1)
+  pqOrbitCreatorDialog creator(this);
+
+  // if mode=="orbit" show up a dialog allowing the user to customize the
+  // orbit.
+  if (ren && mode == "orbit")
+    {
+    creator.setNormal(
+      ren->GetActiveCamera()->GetViewUp());
+    if (creator.exec() != QDialog::Accepted)
       {
-      QList<QList<QVariant> > domains =
-        pqSMAdaptor::getMultipleElementPropertyDomain(prop);
-      QList<QVariant> currents = pqSMAdaptor::getMultipleElementProperty(prop);
-      for(int i=0; i<currents.size(); i++)
-        {
-        if(domains.size() > i && domains[i].size())
-          {
-          mins.append(domains[i][0].isValid() ? domains[i][0] : currents[i]);
-          maxs.append(domains[i][1].isValid() ? domains[i][1] : currents[i]);
-          }
-        else
-          {
-          mins.append(currents[i]);
-          maxs.append(currents[i]);
-          }
-        }
+      return;
+      }
+    }
+
+  pqUndoStack* undo = pqApplicationCore::instance()->getUndoStack();
+  if(undo)
+    {
+    undo->beginUndoSet("Add Animation Track");
+    }
+
+  // This will create the cue and initialize it with default keyframes.
+  pqAnimationCue* cue = this->Internal->Scene->createCue(curProxy,
+    pname.toAscii().data(), pindex, ren? "CameraAnimationCue" :
+    "KeyFrameAnimationCue");
+
+  if (ren)
+    {
+    if (mode=="path" || mode =="orbit")
+      {
+      // Setup default animation to revolve around the selected objects (if any)
+      // in a plane normal to the current view-up vector.
+      pqSMAdaptor::setElementProperty(
+        cue->getProxy()->GetProperty("Mode"), 1); // PATH-based animation.
       }
     else
       {
-      QList<QVariant> domain =
-        pqSMAdaptor::getMultipleElementPropertyDomain(prop, pindex);
-      QVariant current = pqSMAdaptor::getMultipleElementProperty(prop, pindex);
-      if(domain.size() && domain[0].isValid())
-        {
-        mins.append(domain[0]);
-        }
-      else
-        {
-        mins.append(current);
-        }
-      if(domain.size() && domain[1].isValid())
-        {
-        maxs.append(domain[1]);
-        }
-      else
-        {
-        maxs.append(current);
-        }
+      pqSMAdaptor::setElementProperty(
+        cue->getProxy()->GetProperty("Mode"), 0); // non-PATH-based animation.
       }
+    cue->getProxy()->UpdateVTKObjects();
 
-    pqSMAdaptor::setMultipleElementProperty(
-      kf1->GetProperty("KeyValues"), mins);
-    pqSMAdaptor::setMultipleElementProperty(
-      kf2->GetProperty("KeyValues"), maxs);
-
-    kf1->UpdateVTKObjects();
-    kf2->UpdateVTKObjects();
+    if (mode == "orbit")
+      {
+      // update key frame paramters based on the orbit points.
+      vtkSMProxy* kf = cue->getKeyFrame(0);
+      pqSMAdaptor::setMultipleElementProperty(
+        kf->GetProperty("PositionPathPoints"),
+        creator.orbitPoints(7));
+      pqSMAdaptor::setMultipleElementProperty(
+        kf->GetProperty("FocalPathPoints"),
+        creator.center());
+      pqSMAdaptor::setElementProperty(
+        kf->GetProperty("ClosedPositionPath"), 1);
+      kf->UpdateVTKObjects();
+      }
     }
-  
-  if(undo)
+
+  if (undo)
     {
     undo->endUndoSet();
     }

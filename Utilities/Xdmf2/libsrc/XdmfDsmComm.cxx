@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfDsmComm.cxx,v 1.4 2007/05/31 21:06:01 clarke Exp $  */
-/*  Date : $Date: 2007/05/31 21:06:01 $ */
-/*  Version : $Revision: 1.4 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -70,3 +70,9 @@ XdmfDsmComm::Send(XdmfDsmMsg *Msg){
     }
     return(XDMF_SUCCESS);
 }
+
+XdmfInt32
+XdmfDsmComm::Barrier(){
+    return(XDMF_SUCCESS);
+}
+

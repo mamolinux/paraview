@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPProbeFilter.h,v $
+  Module:    vtkPProbeFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,17 +18,16 @@
 #ifndef __vtkPProbeFilter_h
 #define __vtkPProbeFilter_h
 
-#include "vtkMultiGroupProbeFilter.h"
+#include "vtkCompositeDataProbeFilter.h"
 
 class vtkMultiProcessController;
 
-class VTK_PARALLEL_EXPORT vtkPProbeFilter : public vtkMultiGroupProbeFilter
+class VTK_PARALLEL_EXPORT vtkPProbeFilter : public vtkCompositeDataProbeFilter
 {
 public:
-  vtkTypeRevisionMacro(vtkPProbeFilter,vtkMultiGroupProbeFilter);
+  vtkTypeMacro(vtkPProbeFilter,vtkCompositeDataProbeFilter);
   void PrintSelf(ostream& os, vtkIndent indent);
 
-  // Description:
   static vtkPProbeFilter *New();
 
   // Description:

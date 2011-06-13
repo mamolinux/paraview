@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqTreeWidget.cxx,v $
+   Module:    pqTreeWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -120,11 +120,18 @@ pqTreeWidget::pqTreeWidget(QWidget* p)
                    this, SLOT(invalidateLayout()));
   QObject::connect(this->model(), SIGNAL(modelReset()),
                    this, SLOT(invalidateLayout()));
+
+  this->Timer = new QTimer(this);
+  this->Timer->setSingleShot(true);
+  this->Timer->setInterval(10);
+  QObject::connect(this->Timer, SIGNAL(timeout()),
+    this, SLOT(updateCheckStateInternal()));
 }
 
 //-----------------------------------------------------------------------------
 pqTreeWidget::~pqTreeWidget()
 {
+  delete this->Timer;
   for(int i=0; i<pqMaxCheck; i++)
     {
     delete this->CheckPixmaps[i];
@@ -153,6 +160,15 @@ bool pqTreeWidget::event(QEvent* e)
 
 //-----------------------------------------------------------------------------
 void pqTreeWidget::updateCheckState()
+{
+  this->Timer->start();
+  // updateCheckStateInternal needs to call rowIndex() which forces the tree to
+  // sort. Hence when multiple items are being added/updated the tree is sorted
+  // after every insert. To avoid that we use this timer.
+}
+
+//-----------------------------------------------------------------------------
+void pqTreeWidget::updateCheckStateInternal()
 {
   Qt::CheckState newState = Qt::Checked;
   int numChecked = 0;
@@ -247,6 +263,26 @@ void pqTreeWidget::doToggle(int column)
 }
 
 //-----------------------------------------------------------------------------
+int pqTreeWidget::itemCount(QTreeWidgetItem* item) const
+{
+  int maxItemHint = 10;
+  int numItems = item? item->childCount() : this->topLevelItemCount();
+  int count = numItems;
+  for (int cc=0; cc < numItems; cc++)
+    {
+    QTreeWidgetItem* childItem = item? item->child(cc): this->topLevelItem(cc);
+    count += this->itemCount(childItem);
+    if (count > maxItemHint)
+      {
+      // cut short traversal of the tree if we've reached the max size.
+      return maxItemHint;
+      }
+    }
+
+  return count;
+}
+
+//-----------------------------------------------------------------------------
 QSize pqTreeWidget::sizeHint() const
 {
   // lets show X items before we get a scrollbar
@@ -256,12 +292,12 @@ QSize pqTreeWidget::sizeHint() const
   // for no items, let's give a space of X pixels
   int minItemHeight = 20;
 
-  int num = this->topLevelItemCount() + 1; /* extra room for scroll bar */
+  int num = this->itemCount(NULL) + 1; /* extra room for scroll bar */
   num = qMin(num, maxItemHint);
   
   int pix = minItemHeight;
 
-  if(num)
+  if (num)
     {
     pix = qMax(pix, this->sizeHintForRow(0) * num);
     }
@@ -289,6 +325,9 @@ void pqTreeWidget::invalidateLayout()
     {
     w->layout()->invalidate();
     }
+  // invalidate() is not enough, we need to reset the cache of the 
+  // QWidgetItemV2, so sizeHint() could be recomputed.
+  this->updateGeometry();
 }
 
 //-----------------------------------------------------------------------------
@@ -326,7 +365,7 @@ QModelIndex pqTreeWidget::moveCursor(CursorAction cursorAction, Qt::KeyboardModi
       // if the table grows, the index may change.
       suggestedIndex = this->Superclass::moveCursor(cursorAction, modifiers);
       }
-    // otherwise default behaviour takes it to the first column in the next
+    // otherwise default behavior takes it to the first column in the next
     // row, which is what is expected.
     }
   else if (cursorAction == QAbstractItemView::MovePrevious && modifiers == Qt::NoModifier)

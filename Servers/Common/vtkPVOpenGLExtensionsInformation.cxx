@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVOpenGLExtensionsInformation.cxx,v $
+  Module:    vtkPVOpenGLExtensionsInformation.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,6 +27,7 @@
 #include <vtksys/SystemTools.hxx>
 #include <vtkstd/set>
 #include <vtkstd/algorithm>
+#include <vtkstd/iterator>
 
 //-----------------------------------------------------------------------------
 class vtkPVOpenGLExtensionsInformationInternal
@@ -39,7 +40,6 @@ public:
 //-----------------------------------------------------------------------------
 
 vtkStandardNewMacro(vtkPVOpenGLExtensionsInformation);
-vtkCxxRevisionMacro(vtkPVOpenGLExtensionsInformation, "$Revision: 1.2 $");
 //-----------------------------------------------------------------------------
 vtkPVOpenGLExtensionsInformation::vtkPVOpenGLExtensionsInformation()
 {

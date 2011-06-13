@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkLeaderActor2D.cxx,v $
+  Module:    vtkLeaderActor2D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -25,7 +25,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkMath.h"
 
-vtkCxxRevisionMacro(vtkLeaderActor2D, "$Revision: 1.11 $");
 vtkStandardNewMacro(vtkLeaderActor2D);
 
 vtkCxxSetObjectMacro(vtkLeaderActor2D,LabelTextProperty,vtkTextProperty);
@@ -415,8 +414,8 @@ int vtkLeaderActor2D::SetFontSize(vtkViewport *viewport, vtkTextMapper *textMapp
   int fontSize, targetWidth, targetHeight;
 
   targetWidth = targetSize[0] > targetSize[1] ? targetSize[0] : targetSize[1];
-  targetHeight = (int)(VTK_LA2D_FACTOR * factor * targetSize[0] + 
-                       VTK_LA2D_FACTOR * factor * targetSize[1]);
+  targetHeight = static_cast<int>(VTK_LA2D_FACTOR * factor * targetSize[0] + 
+                                  VTK_LA2D_FACTOR * factor * targetSize[1]);
 
   fontSize = textMapper->SetConstrainedFontSize(viewport, targetWidth, targetHeight);
   textMapper->GetSize(viewport, stringSize);
@@ -539,7 +538,7 @@ void vtkLeaderActor2D::BuildCurvedLeader(double p1[3], double p2[3], double ray[
     }
   
   // Now insert lines. Only those not clipped by the string are added.
-  this->Angle = (theta1-theta2)*vtkMath::RadiansToDegrees();
+  this->Angle = vtkMath::DegreesFromRadians( theta1 - theta2);
   if ( this->AutoLabel || (this->Label != NULL && this->Label[0] != 0) )
     {
     int stringSize[2];

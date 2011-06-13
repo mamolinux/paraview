@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCamera.h,v $
+  Module:    vtkCamera.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,17 +28,19 @@
 
 #include "vtkObject.h"
 
+class vtkHomogeneousTransform;
 class vtkMatrix4x4;
 class vtkPerspectiveTransform;
 class vtkRenderer;
 class vtkTransform;
-class vtkHomogeneousTransform;
+class vtkCallbackCommand;
+class vtkCameraCallbackCommand;
 
 class VTK_RENDERING_EXPORT vtkCamera : public vtkObject
 {
  public:
   void PrintSelf(ostream& os, vtkIndent indent);
-  vtkTypeRevisionMacro(vtkCamera,vtkObject);
+  vtkTypeMacro(vtkCamera,vtkObject);
 
   // Description:
   // Construct camera instance with its focal point at the origin, 
@@ -93,10 +95,11 @@ class VTK_RENDERING_EXPORT vtkCamera : public vtkObject
   vtkGetVector3Macro(DirectionOfProjection,double);
 
   // Description:
-  // Move the position of the camera along the direction of projection. Moving
-  // towards the focal point (e.g., greater than 1) is a dolly-in, moving away
-  // from the focal point (e.g., less than 1) is a dolly-out.
-  void Dolly(double distance);
+  // Divide the camera's distance from the focal point by the given
+  // dolly value.  Use a value greater than one to dolly-in toward
+  // the focal point, and use a value less than one to dolly-out away
+  // from the focal point.
+  void Dolly(double value);
 
   // Description:
   // Set the roll angle of the camera about the direction of projection.
@@ -104,29 +107,36 @@ class VTK_RENDERING_EXPORT vtkCamera : public vtkObject
   double GetRoll();
 
   // Description:
-  // Rotate the camera about the direction of projection.
+  // Rotate the camera about the direction of projection.  This will
+  // spin the camera about its axis.
   void Roll(double angle);
 
   // Description:
   // Rotate the camera about the view up vector centered at the focal point.
-  // Note that the view up vector is not necessarily perpendicular to the
-  // direction of projection.
+  // Note that the view up vector is whatever was set via SetViewUp, and is
+  // not necessarily perpendicular to the direction of projection.  The
+  // result is a horizontal rotation of the camera.
   void Azimuth(double angle);
 
   // Description:
-  // Rotate the focal point about the view up vector centered at the camera's
-  // position. Note that the view up vector is not necessarily perpendicular
-  // to the direction of projection.
+  // Rotate the focal point about the view up vector, using the camera's
+  // position as the center of rotation. Note that the view up vector is
+  // whatever was set via SetViewUp, and is not necessarily perpendicular
+  // to the direction of projection.  The result is a horizontal rotation
+  // of the scene.
   void Yaw(double angle);
 
   // Description:
-  // Rotate the camera about the cross product of the direction of projection
-  // and the view up vector centered on the focal point.
+  // Rotate the camera about the cross product of the negative of the
+  // direction of projection and the view up vector, using the focal point
+  // as the center of rotation.  The result is a vertical rotation of the
+  // scene.
   void Elevation(double angle);
 
   // Description:
   // Rotate the focal point about the cross product of the view up vector
-  // and the direction of projection, centered at the camera's position.
+  // and the direction of projection, using the camera's position as the
+  // center of rotation.  The result is a vertical rotation of the camera.
   void Pitch(double angle);
 
   // Description:
@@ -153,7 +163,7 @@ class VTK_RENDERING_EXPORT vtkCamera : public vtkObject
   // This method has no effect in parallel projection mode.
   // The formula for setting the angle up for perfect perspective viewing
   // is: angle = 2*atan((h/2)/d) where h is the height of the RenderWindow
-  // (measured in mm by holding a ruler up to your screen) and d is the
+  // (measured by holding a ruler up to your screen) and d is the
   // distance from your eyes to the screen.
   void SetViewAngle(double angle);
   vtkGetMacro(ViewAngle,double);
@@ -251,33 +261,100 @@ class VTK_RENDERING_EXPORT vtkCamera : public vtkObject
 
   // Description:
   // Return the matrix of the view transform.
+  // The ViewTransform depends on only three ivars:  the Position, the
+  // FocalPoint, and the ViewUp vector.  All the other methods are there
+  // simply for the sake of the users' convenience.
   virtual vtkMatrix4x4 *GetViewTransformMatrix();
 
   // Description:
-  // Return the perspective transform matrix, which converts from camera
+  // Return the view transform.
+  // The ViewTransform depends on only three ivars:  the Position, the
+  // FocalPoint, and the ViewUp vector.  All the other methods are there
+  // simply for the sake of the users' convenience.
+  virtual vtkTransform *GetViewTransformObject()
+    {
+      return this->ViewTransform;
+    }
+  
+  // Description:
+  // Return the projection transform matrix, which converts from camera
   // coordinates to viewport coordinates.  The 'aspect' is the
   // width/height for the viewport, and the nearz and farz are the
   // Z-buffer values that map to the near and far clipping planes.
-  // The viewport coordinates are in the range ([-1,+1],[-1,+1],[nearz,farz]).
-  virtual vtkMatrix4x4 *GetPerspectiveTransformMatrix(double aspect,
+  // The viewport coordinates of a point located inside the frustum are in the
+  // range ([-1,+1],[-1,+1],[nearz,farz]).
+  // WARNING: the name of the method is wrong, it should be
+  // GetProjectionTransformMatrix() (it is used also in parallel projection)
+  // @deprecated Replaced by GetProjectionTransformMatrix() as of VTK 5.4.
+  VTK_LEGACY(virtual vtkMatrix4x4 *GetPerspectiveTransformMatrix(double aspect,
+                                                                 double nearz,
+                                                                 double farz));
+  
+  // Description:
+  // Return the projection transform matrix, which converts from camera
+  // coordinates to viewport coordinates.  The 'aspect' is the
+  // width/height for the viewport, and the nearz and farz are the
+  // Z-buffer values that map to the near and far clipping planes.
+  // The viewport coordinates of a point located inside the frustum are in the
+  // range ([-1,+1],[-1,+1],[nearz,farz]).
+   virtual vtkMatrix4x4 *GetProjectionTransformMatrix(double aspect,
                                                       double nearz,
                                                       double farz);
+  
+  // Description:
+  // Return the projection transform matrix, which converts from camera
+  // coordinates to viewport coordinates.  The 'aspect' is the
+  // width/height for the viewport, and the nearz and farz are the
+  // Z-buffer values that map to the near and far clipping planes.
+  // The viewport coordinates of a point located inside the frustum are in the
+  // range ([-1,+1],[-1,+1],[nearz,farz]).
+  virtual vtkPerspectiveTransform *GetProjectionTransformObject(double aspect,
+                                                                double nearz,
+                                                                double farz);
+  
 
   // Description:
   // Return the concatenation of the ViewTransform and the
-  // PerspectiveTransform.  This transform will convert world
-  // coordinates to view coordinates.  The 'aspect' is the
+  // ProjectionTransform.  This transform will convert world
+  // coordinates to viewport coordinates.  The 'aspect' is the
   // width/height for the viewport, and the nearz and farz are the
   // Z-buffer values that map to the near and far clipping planes.
-  // The view coordinates are in the range ([-1,+1],[-1,+1],[nearz,farz]).
-  virtual vtkMatrix4x4 *GetCompositePerspectiveTransformMatrix(double aspect,
-                                                               double nearz,
-                                                               double farz);
+  // The viewport coordinates of a point located inside the frustum are in the
+  // range ([-1,+1],[-1,+1],[nearz,farz]).
+  // WARNING: the name of the method is wrong, it should be
+  // GetCompositeProjectionTransformMatrix() (it is used also in parallel
+  // projection)
+  // @deprecated Replaced by GetCompositeProjectionTransformMatrix() as of
+  // VTK 5.4.
+  VTK_LEGACY(virtual vtkMatrix4x4 *GetCompositePerspectiveTransformMatrix(
+               double aspect,
+               double nearz,
+               double farz));
+  
+  // Description:
+  // Return the concatenation of the ViewTransform and the
+  // ProjectionTransform.  This transform will convert world
+  // coordinates to viewport coordinates.  The 'aspect' is the
+  // width/height for the viewport, and the nearz and farz are the
+  // Z-buffer values that map to the near and far clipping planes.
+  // The viewport coordinates of a point located inside the frustum are in the
+  // range ([-1,+1],[-1,+1],[nearz,farz]).
+  virtual vtkMatrix4x4 *GetCompositeProjectionTransformMatrix(double aspect,
+                                                              double nearz,
+                                                              double farz);
+
+  
+  // Description:
+  // In addition to the instance variables such as position and orientation,
+  // you can add an additional transformation for your own use.  This
+  // transformation is concatenated to the camera's ViewTransform
+  void SetUserViewTransform(vtkHomogeneousTransform *transform);
+  vtkGetObjectMacro(UserViewTransform,vtkHomogeneousTransform);
 
   // Description:
   // In addition to the instance variables such as position and orientation,
   // you can add an additional transformation for your own use.  This
-  // transformation is concatenated to the camera's PerspectiveTransform
+  // transformation is concatenated to the camera's ProjectionTransform
   void SetUserTransform(vtkHomogeneousTransform *transform);
   vtkGetObjectMacro(UserTransform,vtkHomogeneousTransform);
 
@@ -285,7 +362,7 @@ class VTK_RENDERING_EXPORT vtkCamera : public vtkObject
   // This method causes the camera to set up whatever is required for
   // viewing the scene. This is actually handled by an subclass of
   // vtkCamera, which is created through New()
-  virtual void Render(vtkRenderer *) {};
+  virtual void Render(vtkRenderer *) {}
 
   // Description:
   // Return the MTime that concerns recomputing the view rays of the camera.
@@ -301,6 +378,8 @@ class VTK_RENDERING_EXPORT vtkCamera : public vtkObject
   // The plane normals point inward. The planes array contains six
   // plane equations of the form (Ax+By+Cz+D=0), the first four
   // values are (A,B,C,D) which repeats for each of the planes.
+  // The planes are given in the following order: -x,+x,-y,+y,-z,+z.
+  // Warning: it means left,right,bottom,top,far,near (NOT near,far)
   // The aspect of the viewport is needed to correctly compute the planes
   virtual void GetFrustumPlanes(double aspect, double planes[24]);
 
@@ -310,9 +389,8 @@ class VTK_RENDERING_EXPORT vtkCamera : public vtkObject
   double *GetOrientationWXYZ();
 
   // Description:
-  // These methods have been deprecated.  The view plane normal is
-  // automatically set from the DirectionOfProjection according to
-  // the ViewShear.
+  // @deprecated The view plane normal is automatically set from the
+  // DirectionOfProjection according to the ViewShear.
   VTK_LEGACY(void SetViewPlaneNormal(double x, double y, double z));
   VTK_LEGACY(void SetViewPlaneNormal(const double a[3]));
 
@@ -331,13 +409,25 @@ class VTK_RENDERING_EXPORT vtkCamera : public vtkObject
   // Update the viewport
   virtual void UpdateViewport(vtkRenderer *vtkNotUsed(ren)) {}
 
-  virtual vtkTransform *GetViewTransformObject() {return this->ViewTransform;};
-
   // Description:
   // Set the Left Eye setting
   vtkSetMacro(LeftEye,int);
   vtkGetMacro(LeftEye,int);
 
+  // Description:
+  // Copy the properties of `source' into `this'.
+  // Copy pointers of matrices.
+  // \pre source_exists!=0
+  // \pre not_this: source!=this
+  void ShallowCopy(vtkCamera *source);
+  
+  // Description:
+  // Copy the properties of `source' into `this'.
+  // Copy the contents of the matrices.
+  // \pre source_exists!=0
+  // \pre not_this: source!=this
+  void DeepCopy(vtkCamera *source);
+  
 protected:
   vtkCamera();
   ~vtkCamera();
@@ -346,11 +436,44 @@ protected:
   // These methods should only be used within vtkCamera.cxx.
   void ComputeDistance();
   void ComputeViewTransform();
-  void ComputePerspectiveTransform(double aspect, double nearz, double farz);
+  
+#ifndef VTK_LEGACY_REMOVE
+  // Description:
+  // @deprecated Replaced by ComputeProjectionTransform() as of VTK 5.4.
+  void ComputePerspectiveTransform(double aspect,
+                                   double nearz,
+                                   double farz);
+  
+  // Description:
+  // @deprecated Replaced by ComputeCompositeProjectionTransform() as of
+  // VTK 5.4.
   void ComputeCompositePerspectiveTransform(double aspect,
-                                            double nearz, double farz);
+                                            double nearz,
+                                            double farz);
+#endif
+  
+  // Description:
+  // These methods should only be used within vtkCamera.cxx.
+  void ComputeProjectionTransform(double aspect,
+                                  double nearz,
+                                  double farz);
+  
+  // Description:
+  // These methods should only be used within vtkCamera.cxx.
+  void ComputeCompositeProjectionTransform(double aspect,
+                                           double nearz,
+                                           double farz);
+  
+  
   void ComputeCameraLightTransform();
 
+  // Description:
+  // Copy the ivars. Do nothing for the matrices.
+  // Called by ShallowCopy() and DeepCopy()
+  // \pre source_exists!=0
+  // \pre not_this: source!=this
+  void PartialCopy(vtkCamera *source);
+  
   double WindowCenter[2];
   double ObliqueAngles[2];
   double FocalPoint[3];
@@ -370,13 +493,18 @@ protected:
   double ViewShear[3];
   int    UseHorizontalViewAngle;
   vtkHomogeneousTransform *UserTransform;
+  vtkHomogeneousTransform *UserViewTransform;
 
   vtkTransform *ViewTransform;
-  vtkPerspectiveTransform *PerspectiveTransform;
+  vtkPerspectiveTransform *ProjectionTransform;
   vtkPerspectiveTransform *Transform;
   vtkTransform *CameraLightTransform;
 
   double FocalDisk;
+  //BTX
+  vtkCameraCallbackCommand *UserViewTransformCallbackCommand;
+  friend class vtkCameraCallbackCommand;
+  //ETX
 
   // ViewingRaysMtime keeps track of camera modifications which will 
   // change the calculation of viewing rays for the camera before it is 

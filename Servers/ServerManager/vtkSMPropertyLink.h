@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMPropertyLink.h,v $
+  Module:    vtkSMPropertyLink.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_EXPORT vtkSMPropertyLink : public vtkSMLink
 {
 public:
   static vtkSMPropertyLink* New();
-  vtkTypeRevisionMacro(vtkSMPropertyLink, vtkSMLink);
+  vtkTypeMacro(vtkSMPropertyLink, vtkSMLink);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -99,12 +99,11 @@ protected:
 //BTX
   friend struct vtkSMPropertyLinkInternals;
   friend class vtkSMPropertyLinkObserver;
-  friend class vtkSMSelectionLink;
 //ETX
 
   // Description:
   // Load the link state.
-  virtual int LoadState(vtkPVXMLElement* linkElement, vtkSMStateLoader* loader);
+  virtual int LoadState(vtkPVXMLElement* linkElement, vtkSMProxyLocator* locator);
 
   // Description:
   // Save the state of the link.

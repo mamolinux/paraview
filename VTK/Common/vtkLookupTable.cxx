@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkLookupTable.cxx,v $
+  Module:    vtkLookupTable.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkMath.h"
 #include <assert.h>
 
-vtkCxxRevisionMacro(vtkLookupTable, "$Revision: 1.105 $");
 vtkStandardNewMacro(vtkLookupTable);
 
 // Construct with range=(0,1); and hsv ranges set up for rainbow color table 
@@ -50,6 +49,8 @@ vtkLookupTable::vtkLookupTable(int sze, int ext)
 
   this->Ramp = VTK_RAMP_SCURVE;
   this->Scale = VTK_SCALE_LINEAR;
+  
+  this->OpaqueFlag=1;
 }
 
 //----------------------------------------------------------------------------
@@ -57,6 +58,30 @@ vtkLookupTable::~vtkLookupTable()
 {
   this->Table->UnRegister(this);
   this->Table = NULL;
+}
+
+//----------------------------------------------------------------------------
+// Description:
+// Return true if all of the values defining the mapping have an opacity
+// equal to 1. Default implementation return true.
+int vtkLookupTable::IsOpaque()
+{
+  if(this->OpaqueFlagBuildTime<this->GetMTime())
+    {
+    int opaque=1;
+    int size=this->Table->GetNumberOfTuples();
+    int i=0;
+    unsigned char *ptr=this->Table->GetPointer(0);
+    while(opaque && i<size)
+      {
+      opaque=ptr[3]==255;
+      ptr+=4;
+      ++i;
+      }
+    this->OpaqueFlag=opaque;
+    this->OpaqueFlagBuildTime.Modified();
+    }
+  return this->OpaqueFlag;
 }
 
 //----------------------------------------------------------------------------
@@ -206,7 +231,7 @@ void vtkLookupTable::ForceBuild()
         }
         break;
       default:
-        assert("check: impossible case."); // reaching this line is a bug.
+        assert("check: impossible case." && 0); // reaching this line is a bug.
         break;
       }
     }
@@ -245,12 +270,12 @@ double vtkLookupTable::GetOpacity(double v)
 
   return rgb8[3]/255.0;
 }
-
+ 
 //----------------------------------------------------------------------------
 // There is a little more to this than simply taking the log10 of the
 // two range values: we do conversion of negative ranges to positive
 // ranges, and conversion of zero to a 'very small number'
-void vtkLookupTableLogRange(double range[2], double logRange[2])
+void vtkLookupTableLogRange(const double range[2], double logRange[2])
 {
   double rmin = range[0];
   double rmax = range[1];
@@ -285,8 +310,8 @@ void vtkLookupTableLogRange(double range[2], double logRange[2])
 
 //----------------------------------------------------------------------------
 // Apply log to value, with appropriate constraints.
-inline double vtkApplyLogScale(double v, double range[2], 
-                               double logRange[2])
+inline double vtkApplyLogScale(double v, const double range[2], 
+                               const double logRange[2])
 {
   // is the range set for negative numbers?
   if (range[0] < 0)
@@ -342,6 +367,19 @@ inline unsigned char *vtkLinearLookup(double v,
   /* round
   return &table[4*(int)(findx + 0.5f)];
   */
+}
+
+//----------------------------------------------------------------------------
+void vtkLookupTable::GetLogRange(const double range[2], double log_range[2])
+{
+  vtkLookupTableLogRange(range, log_range);
+}
+
+//----------------------------------------------------------------------------
+double vtkLookupTable::ApplyLogScale(double v, const double range[2],
+  const double log_range[2])
+{
+  return vtkApplyLogScale(v, range, log_range);
 }
 
 //----------------------------------------------------------------------------

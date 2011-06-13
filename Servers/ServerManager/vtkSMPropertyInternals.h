@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMPropertyInternals.h,v $
+  Module:    vtkSMPropertyInternals.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

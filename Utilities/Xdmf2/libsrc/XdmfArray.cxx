@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfArray.cxx,v 1.7 2007/07/12 16:51:09 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/12 16:51:09 $ */
-/*  Version : $Revision: 1.7 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -23,8 +23,9 @@
 /*                                                                 */
 /*******************************************************************/
 #include "XdmfArray.h"
-
 #include "XdmfArrayCopyMacro.h"
+
+#include <cstring>
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -87,6 +88,10 @@ XdmfArrayListClass::~XdmfArrayListClass()
       }
     delete [] this->List;
     this->List = 0;
+    }
+  if ( XdmfArrayListClassInstance ) 
+    {
+    delete XdmfArrayListClassInstance;
     }
 }
 
@@ -206,13 +211,16 @@ Tag << "_" << XDMF_64BIT_CAST GlobalTimeCntr << "_XdmfArray" << ends;
 
 XdmfArray::XdmfArray() {
   XdmfDebug("XdmfArray Constructor");
+  this->AllowAllocate = 1;
   this->DataPointer = NULL;
+  this->HeavyDataSetName = NULL;
   this->DataIsMine = 1;
   this->AddArrayToList();
  }
 
 XdmfArray::XdmfArray( XdmfInt32 numberType ) {
   XdmfDebug("XdmfArray Constructor");
+  this->AllowAllocate = 1;
   this->DataPointer = NULL;
   this->DataIsMine = 1;
   this->SetNumberType( numberType );
@@ -221,6 +229,7 @@ XdmfArray::XdmfArray( XdmfInt32 numberType ) {
 
 XdmfArray::XdmfArray( XdmfInt32 numberType, XdmfLength Length ) {
   XdmfDebug("XdmfArray Constructor");
+  this->AllowAllocate = 1;
   this->DataPointer = NULL;
   this->DataIsMine = 1;
   this->SetNumberType( numberType );
@@ -282,9 +291,13 @@ return( RetVal );
 */
 
 XdmfInt32 XdmfArray::Allocate( void ){
-  XdmfDebug("Allocating " <<
+  XdmfDebug("Request Allocating " <<
     XDMF_64BIT_CAST (this->GetNumberOfElements() *  this->GetElementSize()) <<
     " Bytes");
+  if(!this->AllowAllocate){
+      XdmfDebug("AllowAllocate is Off");
+      return(XDMF_SUCCESS);
+  }
   if( this->DataIsMine ) {
     XdmfDebug("Data  " << XDMF_64BIT_CAST this->DataPointer << " is Mine");
     if( this->DataPointer ) {
@@ -316,12 +329,54 @@ XdmfInt32 XdmfArray::Reform( XdmfInt32 rank, XdmfInt64 *Dimensions ) {
 return( XDMF_SUCCESS );
 }
 
+XdmfInt32 XdmfArray::ReformFromSelection( XdmfDataDesc *DataDesc) {
+
+    XdmfDebug("Reform from Selection");
+
+    if(DataDesc->GetSelectionType() == XDMF_SELECTALL){
+        return(this->Reform(DataDesc));
+    }
+    if( DataDesc->GetSelectionType() == XDMF_HYPERSLAB ){
+        XdmfInt32  rank;
+        XdmfInt64  start[ XDMF_MAX_DIMENSION ];
+        XdmfInt64  stride[ XDMF_MAX_DIMENSION ];
+        XdmfInt64  count[ XDMF_MAX_DIMENSION ];
+
+        // Select the HyperSlab from HDF5
+        XdmfDebug("Reform from Hyperslab");
+        rank = DataDesc->GetHyperSlab( start, stride, count );
+        this->Reform(rank, count);
+        this->SelectAll();
+    } else {
+        XdmfInt64  NumberOfCoordinates;
+        // XdmfInt64  *Coordinates;
+
+
+        // Select Parametric Coordinates from HDF5
+        XdmfDebug("Reform from Coordinates");
+        NumberOfCoordinates = DataDesc->GetSelectionSize();
+        XdmfDataDesc::SetNumberOfElements(NumberOfCoordinates);
+        this->SelectAll();
+        // delete Coordinates;
+        }
+return( XDMF_SUCCESS );
+}
+
+XdmfInt32 XdmfArray::SetShapeFromSelection( XdmfDataDesc *DataDesc) {
+    this->ReformFromSelection(DataDesc);
+    if(this->Allocate() != XDMF_SUCCESS){
+        return(XDMF_FAIL);
+    }
+return( XDMF_SUCCESS );
+}
+
 XdmfInt32 XdmfArray::SetShape( XdmfInt32 rank, XdmfInt64 *Dimensions ) {
 
   XdmfDebug("Setting Shape and Allocating Memory");
   XdmfDataDesc::SetShape( rank, Dimensions );  
-  this->Allocate();
-
+  if(this->Allocate() != XDMF_SUCCESS){
+      return(XDMF_FAIL);
+  }
 return( XDMF_SUCCESS );
 }
 
@@ -329,7 +384,9 @@ XdmfInt32
 XdmfArray::CopyShape( hid_t dataSpace ){
   XdmfDebug("Setting Shape and Allocating Memory");
   XdmfDataDesc::CopyShape( dataSpace );  
-  this->Allocate();
+  if(this->Allocate() != XDMF_SUCCESS){
+      return(XDMF_FAIL);
+  }
   return( XDMF_SUCCESS );
 }
 
@@ -337,7 +394,9 @@ XdmfInt32
 XdmfArray::CopyShape( XdmfDataDesc *DataDesc ){
   XdmfDebug("Setting Shape and Allocating Memory");
   XdmfDataDesc::CopyShape( DataDesc );  
-  this->Allocate();
+  if(this->Allocate() != XDMF_SUCCESS){
+      return(XDMF_FAIL);
+  }
   return( XDMF_SUCCESS );
 }
 
@@ -352,8 +411,9 @@ XdmfInt32 XdmfArray::SetShapeFromString( XdmfConstString Dimensions ) {
 
   XdmfDebug("Setting Shape and Allocating Memory");
   XdmfDataDesc::SetShapeFromString( Dimensions );
-  this->Allocate();
-
+  if(this->Allocate() != XDMF_SUCCESS){
+      return(XDMF_FAIL);
+  }
 return( XDMF_SUCCESS );
 }
 
@@ -486,6 +546,38 @@ XDMF_ARRAY_COPY( ArrayPointer, this->GetNumberType(), 1,
     vp, XDMF_FLOAT64_TYPE, 1,
     XDMF_ARRAY_IN, 1);
 return( XDMF_SUCCESS );
+}
+
+XdmfInt32 XdmfArray::SetValues( XdmfInt64 Index, XdmfArray *Values,
+        XdmfInt64 NumberOfValues,
+        XdmfInt64 ValuesStart,
+        XdmfInt64 ArrayStride,
+        XdmfInt64 ValuesStride ) 
+{
+  switch(Values->GetNumberType())
+  {
+    case(XDMF_INT8_TYPE):
+      return this->SetValues(Index, (XdmfInt8*)Values->GetDataPointer(ValuesStart), NumberOfValues, ArrayStride, ValuesStride);
+    case(XDMF_INT16_TYPE):
+      return this->SetValues(Index, (XdmfInt16*)Values->GetDataPointer(ValuesStart), NumberOfValues, ArrayStride, ValuesStride);
+    case(XDMF_INT32_TYPE):
+      return this->SetValues(Index, (XdmfInt32*)Values->GetDataPointer(ValuesStart), NumberOfValues, ArrayStride, ValuesStride);
+    case(XDMF_INT64_TYPE):
+      return this->SetValues(Index, (XdmfInt64*)Values->GetDataPointer(ValuesStart), NumberOfValues, ArrayStride, ValuesStride);
+    case(XDMF_FLOAT32_TYPE):
+      return this->SetValues(Index, (XdmfFloat32*)Values->GetDataPointer(ValuesStart), NumberOfValues, ArrayStride, ValuesStride);
+    case(XDMF_FLOAT64_TYPE):
+      return this->SetValues(Index, (XdmfFloat64*)Values->GetDataPointer(ValuesStart), NumberOfValues, ArrayStride, ValuesStride);
+    case(XDMF_UINT8_TYPE):
+      return this->SetValues(Index, (XdmfUInt8*)Values->GetDataPointer(ValuesStart), NumberOfValues, ArrayStride, ValuesStride);
+    case(XDMF_UINT16_TYPE):
+      return this->SetValues(Index, (XdmfUInt16*)Values->GetDataPointer(ValuesStart), NumberOfValues, ArrayStride, ValuesStride);
+    case(XDMF_UINT32_TYPE):
+      return this->SetValues(Index, (XdmfUInt32*)Values->GetDataPointer(ValuesStart), NumberOfValues, ArrayStride, ValuesStride);
+    default:
+      return this->SetValues(Index, (XdmfFloat64*)Values->GetDataPointer(ValuesStart), NumberOfValues, ArrayStride, ValuesStride);
+  }
+  return XDMF_FAIL;
 }
 
 XdmfInt32 XdmfArray::SetValues( XdmfInt64 Index, XdmfConstString Values,
@@ -866,7 +958,8 @@ XdmfString  XdmfArray::GetValues( XdmfInt64 Index,
         XdmfInt64 ArrayStride ) {
 
 XdmfInt64  i = 0, MemberLength;
-XdmfFloat64  *Values;
+XdmfInt64  *IntValues;
+XdmfFloat64 * FloatValues;
 ostrstream      StringOutput;
 XdmfString Ptr;
 static XdmfString ReturnString = NULL;
@@ -886,17 +979,26 @@ if( this->GetNumberType() == XDMF_COMPOUND_TYPE ){
   NumberOfValues *= MemberLength;
   XdmfDebug("New NumberOfValues  = " << XDMF_64BIT_CAST NumberOfValues );
 }
-Values = new XdmfFloat64[ NumberOfValues + 10 ];
-this->GetValues( Index, Values, NumberOfValues, ArrayStride, 1 );
-i = 0;
-while( NumberOfValues-- ) {
-  // StringOutput << XDMF_64BIT_CAST Values[i++] << " ";
-#ifdef ICE_HAVE_64BIT_STREAMS
-  StringOutput << (double)(Values[i++]) << " ";
-#else
-  StringOutput << Values[i++] << " ";
-#endif
+
+if( this->GetNumberType() == XDMF_INT8_TYPE || this->GetNumberType() == XDMF_INT16_TYPE || this->GetNumberType() == XDMF_INT32_TYPE || this->GetNumberType() == XDMF_INT64_TYPE || this->GetNumberType() == XDMF_UINT8_TYPE || this->GetNumberType() == XDMF_UINT16_TYPE || this->GetNumberType() == XDMF_UINT32_TYPE) {
+  IntValues = new XdmfInt64[ NumberOfValues + 10 ];
+  this->GetValues( Index, IntValues, NumberOfValues, ArrayStride, 1 );
+  i = 0;
+  while( NumberOfValues-- ) {
+    StringOutput << (long)IntValues[i++] << " ";
+    }
+  delete [] IntValues;
+}
+else {
+  FloatValues = new XdmfFloat64[ NumberOfValues + 10];
+  this->GetValues( Index, FloatValues, NumberOfValues, ArrayStride, 1 );
+  i=0;
+  while( NumberOfValues-- ) {
+    StringOutput << (double)FloatValues[i++] << " ";
   }
+  delete [] FloatValues;
+}
+
 StringOutput << ends;
 Ptr = StringOutput.str();
 if ( ReturnString != NULL ) delete [] ReturnString;
@@ -1165,7 +1267,7 @@ XdmfLength  i, Length;
 XdmfFloat64  Value, *Data;
 
 Length = this->GetNumberOfElements();
-Data = new XdmfFloat64[ Length + 10 ];
+Data = new XdmfFloat64[ Length ];
 this->GetValues( 0, Data, Length);
 Value = Data[0];
 for( i = 0 ; i < Length ; i++ ){
@@ -1183,7 +1285,7 @@ XdmfLength  i, Length;
 XdmfFloat64  Value, *Data;
 
 Length = this->GetNumberOfElements();
-Data = new XdmfFloat64[ Length + 10 ];
+Data = new XdmfFloat64[ Length ];
 this->GetValues( 0, Data, Length);
 Value = Data[0];
 for( i = 0 ; i < Length ; i++ ){
@@ -1197,12 +1299,38 @@ return( Value );
 
 XdmfInt64
 XdmfArray::GetMinAsInt64( void ) {
-return( static_cast<XdmfInt64>(this->GetMinAsFloat64()) );
+XdmfLength  i, Length;
+XdmfInt64  Value, *Data;
+
+Length = this->GetNumberOfElements();
+Data = new XdmfInt64[ Length ];
+this->GetValues( 0, Data, Length);
+Value = Data[0];
+for( i = 0 ; i < Length ; i++ ){
+  if ( Data[i] < Value ) {
+    Value =  Data[i];
+    }
+  }
+delete [] Data;
+return( Value );
 }
 
 XdmfInt64
 XdmfArray::GetMaxAsInt64( void ) {
-return( static_cast<XdmfInt64>(this->GetMaxAsFloat64()) );
+XdmfLength  i, Length;
+XdmfInt64  Value, *Data;
+
+Length = this->GetNumberOfElements();
+Data = new XdmfInt64[ Length ];
+this->GetValues( 0, Data, Length);
+Value = Data[0];
+for( i = 0 ; i < Length ; i++ ){
+  if ( Data[i] > Value ) { 
+    Value =  Data[i];
+    }
+  }
+delete [] Data;
+return( Value );
 }
 
 XdmfInt32 XdmfArray::SetValue( XdmfInt64 Index, XdmfUInt8 Value ) {

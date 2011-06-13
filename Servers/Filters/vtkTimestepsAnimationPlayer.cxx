@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkTimestepsAnimationPlayer.cxx,v $
+  Module:    vtkTimestepsAnimationPlayer.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,7 +22,6 @@
 class vtkTimestepsAnimationPlayerSetOfDouble : public vtkstd::set<double> {};
 
 vtkStandardNewMacro(vtkTimestepsAnimationPlayer);
-vtkCxxRevisionMacro(vtkTimestepsAnimationPlayer, "$Revision: 1.1 $");
 //-----------------------------------------------------------------------------
 vtkTimestepsAnimationPlayer::vtkTimestepsAnimationPlayer()
 {
@@ -67,7 +66,7 @@ unsigned int vtkTimestepsAnimationPlayer::GetNumberOfTimeSteps()
 }
 
 //-----------------------------------------------------------------------------
-void vtkTimestepsAnimationPlayer::StartLoop(double , double)
+void vtkTimestepsAnimationPlayer::StartLoop(double , double, double)
 {
   this->Count = 0;
 }

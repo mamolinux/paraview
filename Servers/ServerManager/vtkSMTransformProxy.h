@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMTransformProxy.h,v $
+  Module:    vtkSMTransformProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,7 @@ class VTK_EXPORT vtkSMTransformProxy : public vtkSMProxy
 {
 public:
   static vtkSMTransformProxy* New();
-  vtkTypeRevisionMacro(vtkSMTransformProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMTransformProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
     // Description:
@@ -48,11 +48,14 @@ public:
   // Push values on to the VTK objects. 
   // This computes the transform matrix from the Position/Scale/Rotation
   // values and sets that on to the transform
-  virtual void UpdateVTKObjects();
+  virtual void UpdateVTKObjects()
+    { this->Superclass::UpdateVTKObjects(); }
 
 protected:
   vtkSMTransformProxy();
   ~vtkSMTransformProxy();
+
+  virtual void UpdateVTKObjects(vtkClientServerStream& stream);
 
   double Position[3];
   double Rotation[3];

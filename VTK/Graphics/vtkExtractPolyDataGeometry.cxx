@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractPolyDataGeometry.cxx,v $
+  Module:    vtkExtractPolyDataGeometry.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -24,7 +24,6 @@
 #include "vtkPointData.h"
 #include "vtkPolyData.h"
 
-vtkCxxRevisionMacro(vtkExtractPolyDataGeometry, "$Revision: 1.23 $");
 vtkStandardNewMacro(vtkExtractPolyDataGeometry);
 vtkCxxSetObjectMacro(vtkExtractPolyDataGeometry,
                      ImplicitFunction,vtkImplicitFunction);
@@ -72,7 +71,7 @@ int vtkExtractPolyDataGeometry::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkPolyData *input = vtkPolyData::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *output = vtkPolyData::SafeDownCast(
@@ -83,7 +82,7 @@ int vtkExtractPolyDataGeometry::RequestData(
   vtkPointData *outputPD = output->GetPointData();
   vtkCellData *outputCD = output->GetCellData();
   vtkPoints *inPts=input->GetPoints();
-  vtkIdType numPts, i, cellId = -1, newId;
+  vtkIdType numPts, i, cellId = 0, newId;
   float multiplier;
   vtkCellArray *inVerts=NULL, *inLines=NULL, *inPolys=NULL, *inStrips=NULL;
   vtkCellArray *newVerts=NULL, *newLines=NULL, *newPolys=NULL, *newStrips=NULL;
@@ -120,6 +119,7 @@ int vtkExtractPolyDataGeometry::RequestData(
 
   output->SetPoints(inPts);
   outputPD->PassData(pd);
+  outputCD->CopyAllocate(cd);
 
   // Now loop over all cells to see whether they are inside the implicit
   // function. Copy if they are. Note: there is an awful hack here, that
@@ -277,7 +277,7 @@ void vtkExtractPolyDataGeometry::PrintSelf(ostream& os, vtkIndent indent)
   if (this->ImplicitFunction)
     {
     os << indent << "Implicit Function: " 
-       << (void *)this->ImplicitFunction << "\n";
+       << static_cast<void *>(this->ImplicitFunction) << "\n";
     }
   else
     {

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkDesktopDeliveryServer.h,v $
+  Module:    vtkDesktopDeliveryServer.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -37,7 +37,7 @@
 class VTK_EXPORT vtkDesktopDeliveryServer : public vtkParallelRenderManager
 {
 public:
-  vtkTypeRevisionMacro(vtkDesktopDeliveryServer, vtkParallelRenderManager);
+  vtkTypeMacro(vtkDesktopDeliveryServer, vtkParallelRenderManager);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
   static vtkDesktopDeliveryServer *New();
@@ -88,6 +88,8 @@ public:
   struct SquirtOptions {
     int Enabled;
     int CompressLevel;
+    void Save(vtkMultiProcessStream& stream);
+    bool Restore(vtkMultiProcessStream& stream);
   };
 
   struct ImageParams {
@@ -127,7 +129,9 @@ protected:
 
   virtual void ReadReducedImage();
 
-  virtual void ReceiveWindowInformation();
+  // Description:
+  // Process window information for synchronizing windows on each frame.
+  virtual bool ProcessWindowInformation(vtkMultiProcessStream&);
 
   int Squirt;
   int SquirtCompressionLevel;

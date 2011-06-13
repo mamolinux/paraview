@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSpreadSheetViewModel.cxx,v $
+   Module:    pqSpreadSheetViewModel.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -32,19 +32,24 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqSpreadSheetViewModel.h"
 
 // Server Manager Includes.
+#include "vtkEventQtSlotConnect.h"
+#include "vtkIdList.h"
 #include "vtkIdTypeArray.h"
-#include "vtkIndexBasedBlockFilter.h"
 #include "vtkInformation.h"
+#include "vtkPVArrayInformation.h"
+#include "vtkPVCompositeDataInformation.h"
+#include "vtkPVCompositeDataInformationIterator.h"
 #include "vtkPVDataInformation.h"
 #include "vtkPVDataSetAttributesInformation.h"
-#include "vtkPVArrayInformation.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkSmartPointer.h"
 #include "vtkSMInputProperty.h"
 #include "vtkSMSourceProxy.h"
 #include "vtkSMSpreadSheetRepresentationProxy.h"
 #include "vtkStdString.h"
 #include "vtkTable.h"
+#include "vtkUnsignedIntArray.h"
 #include "vtkVariant.h"
 
 // Qt Includes.
@@ -56,10 +61,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // ParaView Includes.
 #include "pqSMAdaptor.h"
 #include "pqDataRepresentation.h"
+#include "pqOutputPort.h"
+#include "pqPipelineSource.h"
 
-static uint qHash(QPair<vtkIdType, vtkIdType> pair)
+static uint qHash(pqSpreadSheetViewModel::vtkIndex index)
 {
-  return qHash(pair.second);
+  return qHash(index.Tuple[2]);
 }
 
 
@@ -70,14 +77,19 @@ public:
   SelectionModel(svmodel)
   {
   this->ActiveBlockNumber = 0;
+  this->Dirty = true;
+  this->VTKConnect = vtkSmartPointer<vtkEventQtSlotConnect>::New();
+  this->DecimalPrecision = 6;
   }
+
   QPointer<pqDataRepresentation> DataRepresentation;
   vtkSmartPointer<vtkSMSpreadSheetRepresentationProxy> Representation;
   int NumberOfColumns;
   int NumberOfRows;
   QItemSelectionModel SelectionModel;
   vtkIdType ActiveBlockNumber;
-
+  int DecimalPrecision;
+  
   vtkIdType getBlockSize()
     {
     vtkIdType blocksize = pqSMAdaptor::getElementProperty(
@@ -111,7 +123,32 @@ public:
   int getFieldType()
     {
     return pqSMAdaptor::getElementProperty(
-      this->Representation->GetProperty("FieldType")).toInt();
+      this->Representation->GetProperty("FieldAssociation")).toInt();
+    }
+
+  int getNumberOfRows()
+    {
+    if (this->Representation)
+      {
+      vtkPVDataInformation* info =
+        this->Representation->GetRepresentedDataInformation(true);
+      return info->GetNumberOfRows();
+      }
+    return 0;
+    }
+  
+  int getNumberOfColumns()
+    {
+    if (this->Representation)
+      {
+      vtkTable* table = vtkTable::SafeDownCast(
+        this->Representation->GetOutput(this->ActiveBlockNumber));
+      if (table)
+        {
+        return table->GetNumberOfColumns();
+        }
+      }
+    return 0;
     }
 
   QTimer Timer;
@@ -119,6 +156,9 @@ public:
 
   QTimer SelectionTimer;
   QSet<vtkIdType> PendingSelectionBlocks;
+  vtkSmartPointer<vtkEventQtSlotConnect> VTKConnect;
+
+  bool Dirty;
 };
 
 //-----------------------------------------------------------------------------
@@ -141,12 +181,6 @@ pqSpreadSheetViewModel::pqSpreadSheetViewModel()
 pqSpreadSheetViewModel::~pqSpreadSheetViewModel()
 {
   delete this->Internal;
-}
-
-//-----------------------------------------------------------------------------
-QItemSelectionModel* pqSpreadSheetViewModel::selectionModel() const
-{
-  return &this->Internal->SelectionModel;
 }
 
 //-----------------------------------------------------------------------------
@@ -181,8 +215,23 @@ void pqSpreadSheetViewModel::setRepresentationProxy(
 {
   if (this->Internal->Representation.GetPointer() != repr)
     {
+    this->Internal->VTKConnect->Disconnect();
     this->Internal->Representation = repr;
+    this->Internal->Dirty = true;
+    if (repr)
+      {
+      // when repr updates, the view is dirty.
+      this->Internal->VTKConnect->Connect(repr, vtkCommand::UpdateDataEvent,
+        this, SLOT(markDirty()));
+      }
     }
+}
+
+//-----------------------------------------------------------------------------
+void pqSpreadSheetViewModel::markDirty()
+{
+  // cout << "markDirty" << endl;
+  this->Internal->Dirty = true;
 }
 
 //-----------------------------------------------------------------------------
@@ -203,8 +252,18 @@ int pqSpreadSheetViewModel::getFieldType() const
 }
 
 //-----------------------------------------------------------------------------
+void pqSpreadSheetViewModel::update()
+{
+  if (this->Internal->Dirty)
+    {
+    this->forceUpdate();
+    }
+}
+
+//-----------------------------------------------------------------------------
 void pqSpreadSheetViewModel::forceUpdate()
 {
+  this->Internal->Dirty = false;
   // Note that this method is called after the representation has already been
   // updated.
   int old_rows = this->Internal->NumberOfRows;
@@ -215,49 +274,21 @@ void pqSpreadSheetViewModel::forceUpdate()
   vtkSMSpreadSheetRepresentationProxy* repr = this->Internal->Representation;
   if (repr)
     {
-    vtkTable* table = vtkTable::SafeDownCast(
-      repr->GetOutput(this->Internal->ActiveBlockNumber));
-    int field_type = this->Internal->getFieldType(); 
-
-    vtkSMInputProperty* ip = vtkSMInputProperty::SafeDownCast(
-      repr->GetProperty("Input"));
-    vtkSMSourceProxy* inputProxy = vtkSMSourceProxy::SafeDownCast(
-      ip->GetProxy(0));
-    int port = ip->GetOutputPortForConnection(0);
-
-    vtkPVDataInformation* info = inputProxy?
-      inputProxy->GetDataInformation(port) : 0;
-    if (info)
+    if (this->Internal->ActiveBlockNumber >= repr->GetNumberOfRequiredBlocks() &&
+      this->Internal->ActiveBlockNumber != 0)
       {
-      if (field_type == vtkIndexBasedBlockFilter::FIELD && 
-          info->GetFieldDataInformation())
-        {
-        // Since arrays in the field data can be variables lengths, find the
-        // length of the longest one:
-        this->Internal->NumberOfRows = 
-            info->GetFieldDataInformation()->GetMaximumNumberOfTuples();
-        }
-      else if (field_type == vtkIndexBasedBlockFilter::POINT)
-        {
-        this->Internal->NumberOfRows = info->GetNumberOfPoints();
-        }
-      else if (field_type == vtkIndexBasedBlockFilter::CELL)
-        {
-        this->Internal->NumberOfRows = info->GetNumberOfCells();
-        }
-      }
-    this->Internal->NumberOfColumns = table? table->GetNumberOfColumns()  :0;
-    if (this->Internal->NumberOfColumns == 0 && this->Internal->ActiveBlockNumber != 0)
-      {
-      // it is possible that the current index is invalid (data size may have
-      // shrunk), update the view once again.
+      // Ensure that the active block number if within range.
       this->Internal->ActiveBlockNumber = 0;
-      this->forceUpdate();
       }
+
+    this->Internal->NumberOfRows = this->Internal->getNumberOfRows();
+    this->Internal->NumberOfColumns = this->Internal->getNumberOfColumns();
     }
 
   this->Internal->SelectionModel.clear();
-  if (old_rows == this->Internal->NumberOfColumns &&
+  emit this->selectionChanged(this->Internal->SelectionModel.selection());
+
+  if (old_rows == this->Internal->NumberOfRows &&
     old_columns == this->Internal->NumberOfColumns)
     {
     this->Internal->SelectionTimer.start();
@@ -277,15 +308,28 @@ void pqSpreadSheetViewModel::updateSelectionForBlock(vtkIdType blockNumber)
 {
   vtkSMSpreadSheetRepresentationProxy* repr = this->Internal->Representation;
   if (repr && 
-    this->Internal->getFieldType() != vtkIndexBasedBlockFilter::FIELD)
+    (this->Internal->getFieldType() == vtkDataObject::FIELD_ASSOCIATION_CELLS ||
+    this->Internal->getFieldType() == vtkDataObject::FIELD_ASSOCIATION_POINTS))
     {
-    vtkSelection* selection = repr->GetSelectionOutput(blockNumber);
-    // This selection has information about ids that are currently selected.
-    // We now need to create a Qt selection list of indices for the items in
-    // the vtk selection.
-    QItemSelection qtSelection = this->convertToQtSelection(selection);;
-    this->Internal->SelectionModel.select(qtSelection, 
-      QItemSelectionModel::Select|QItemSelectionModel::Rows);
+    // If we are showing only the selected items, then there's not point in
+    // highlighting the selected items, since all items are selected. So we
+    // don't do any selection highlighting if SelectionOnly is true.
+    if (repr->GetSelectionOnly())
+      {
+      this->Internal->SelectionModel.clear();
+      }
+    else
+      {
+      vtkSelection* selection = repr->GetSelectionOutput(blockNumber);
+      // This selection has information about ids that are currently selected.
+      // We now need to create a Qt selection list of indices for the items in
+      // the vtk selection.
+      QItemSelection qtSelection = this->convertToQtSelection(selection);
+      this->Internal->SelectionModel.select(qtSelection,
+        QItemSelectionModel::Select|QItemSelectionModel::Rows|
+        QItemSelectionModel::Clear);
+      }
+    emit this->selectionChanged(this->Internal->SelectionModel.selection());
     }
 }
 
@@ -336,6 +380,9 @@ void pqSpreadSheetViewModel::delayedSelectionUpdate()
       this->Internal->ActiveBlockNumber = blockNumber;
       this->updateSelectionForBlock(blockNumber);
       }
+    
+    // whether or not to allow further selections
+    emit this->selectionOnly( repr->GetSelectionOnly() );
     }
 }
 
@@ -381,7 +428,7 @@ QVariant pqSpreadSheetViewModel::data(
 
     // If displaying field data, check to make sure that the data is valid
     // since its arrays can be of different lengths
-    if(this->Internal->getFieldType() == vtkIndexBasedBlockFilter::FIELD)
+    if(this->Internal->getFieldType() == vtkDataObject::FIELD_ASSOCIATION_NONE)
       {
       if(!this->isDataValid(idx))
         {
@@ -399,7 +446,65 @@ QVariant pqSpreadSheetViewModel::data(
     if (table)
       {
       vtkVariant value = table->GetValue(blockOffset, column);
+      
       QString str = value.ToString().c_str();
+      if (value.IsChar() || value.IsUnsignedChar() || value.IsSignedChar())
+        {
+        // Don't show ASCII characted for char arrays.
+        str = QString::number(value.ToInt());
+        }
+      else if(value.IsFloat() || value.IsDouble())
+        {
+        str = QString::number(value.ToDouble(), 'g', 
+              this->Internal->DecimalPrecision);        
+        }
+      else if (value.IsArray())
+        {
+        // it's possible that it's a char array, then too we need to do the
+        // number magic.
+        vtkDataArray* array = vtkDataArray::SafeDownCast(value.ToArray());
+        if (array)
+          {
+          switch(array->GetDataType())
+            {
+            case VTK_CHAR :
+            case VTK_UNSIGNED_CHAR :
+            case VTK_SIGNED_CHAR:
+              {
+              str = QString();
+              for (vtkIdType cc=0; cc < array->GetNumberOfTuples(); cc++)
+                {
+                double *tuple = array->GetTuple(cc);
+                for (vtkIdType kk=0; kk < array->GetNumberOfComponents(); kk++)
+                  {
+                  str += QString::number(static_cast<int>(tuple[kk])) + " ";
+                  }
+                str = str.trimmed();
+                }
+              break;
+              }
+            case VTK_DOUBLE :
+            case VTK_FLOAT :
+              {
+              str = QString();
+              for (vtkIdType cc=0; cc < array->GetNumberOfTuples(); cc++)
+                {
+                double *tuple = array->GetTuple(cc);
+                for (vtkIdType kk=0; kk < array->GetNumberOfComponents(); kk++)
+                  {
+                  str += QString::number(static_cast<double>(tuple[kk]), 'g', 
+                         this->Internal->DecimalPrecision) + " ";
+                  }
+                str = str.trimmed();
+                }
+              break;
+              break;
+              }
+            default :
+              break;
+            }
+          }
+        }
       str.replace(" ", "\t");
       return str;
       }
@@ -441,42 +546,169 @@ QVariant pqSpreadSheetViewModel::headerData (int section, Qt::Orientation orient
         }
       else if (title == "vtkOriginalIndices")
         {
-        title = (this->Internal->getFieldType() == vtkIndexBasedBlockFilter::POINT)?
-          "Point ID" : "Cell ID";
+        switch (this->Internal->getFieldType())
+          {
+        case vtkDataObject::FIELD_ASSOCIATION_POINTS:
+          title  = "Point ID";
+          break;
+
+        case vtkDataObject::FIELD_ASSOCIATION_CELLS:
+          title = "Cell ID";
+          break;
+
+        case vtkDataObject::FIELD_ASSOCIATION_VERTICES:
+          title = "Vertex ID";
+          break;
+
+        case vtkDataObject::FIELD_ASSOCIATION_EDGES:
+          title = "Edge ID";
+          break;
+
+        case vtkDataObject::FIELD_ASSOCIATION_ROWS:
+          title = "Row ID";
+          break;
+          }
+        }
+      else if (title == "vtkOriginalCellIds" && repr->GetSelectionOnly())
+        {
+        title = "Cell ID";
+        }
+      else if (title == "vtkOriginalPointIds" && repr->GetSelectionOnly())
+        {
+        title = "Point ID";
+        }
+      else if (title == "vtkCompositeIndexArray")
+        {
+        title = "Block Number";
         }
 
       return QVariant(title);
       }
+    }
+  else if (orientation == Qt::Vertical && repr && role == Qt::DisplayRole)
+    {
+    // Row number to start from 0.
+    QVariant rowNo = this->Superclass::headerData(section, orientation, role);
+    return QVariant(rowNo.toUInt()-1);
     }
 
   return this->Superclass::headerData(section, orientation, role);
 }
 
 //-----------------------------------------------------------------------------
-QModelIndex pqSpreadSheetViewModel::indexFor(int pid, vtkIdType vtkindex)
+QModelIndex pqSpreadSheetViewModel::indexFor(vtkSelectionNode* node, vtkIdType vtkindex)
 {
+  vtkSMSpreadSheetRepresentationProxy* repr = 
+    this->Internal->Representation;
+
   // Find the qt index for a row with given process id and original id. 
   vtkTable* activeBlock = vtkTable::SafeDownCast(
     this->Internal->Representation->GetOutput(this->Internal->ActiveBlockNumber));
 
+  const char* column_name = "vtkOriginalIndices";
+  if (repr->GetSelectionOnly())
+    {
+    column_name = (this->Internal->getFieldType() == vtkDataObject::FIELD_ASSOCIATION_POINTS)?
+      "vtkOriginalPointIds" : "vtkOriginalCellIds";
+    }
   vtkIdTypeArray* indexcolumn = vtkIdTypeArray::SafeDownCast(
-    activeBlock->GetColumnByName("vtkOriginalIndices"));
+    activeBlock->GetColumnByName(column_name));
+  if (!indexcolumn)
+    {
+    qDebug() << "indexcolumn missing" ;
+    return QModelIndex();
+    }
 
   vtkIdTypeArray* pidcolumn = vtkIdTypeArray::SafeDownCast(
     activeBlock->GetColumnByName("vtkOriginalProcessIds"));
 
-  for (vtkIdType cc=0; cc < indexcolumn->GetNumberOfTuples(); cc++)
+  vtkUnsignedIntArray* compositeIndexColumn = vtkUnsignedIntArray::SafeDownCast(
+    activeBlock->GetColumnByName("vtkCompositeIndexArray"));
+
+  // Get the list of vtkOriginalIndices that match the given vtkindex.
+  vtkIdList* ids = vtkIdList::New();
+  indexcolumn->LookupValue(vtkindex, ids);
+ 
+  if (node->GetProperties()->Has(vtkSelectionNode::PROCESS_ID()) && pidcolumn)
     {
-    if (indexcolumn->GetValue(cc) == vtkindex)
+    int pid = node->GetProperties()->Get(vtkSelectionNode::PROCESS_ID());
+    if (pid != -1)
       {
-      if (pid == -1 || !pidcolumn || pidcolumn->GetValue(cc) == pid)
+      // remove those ids from the "ids" list that don't have the same process ID
+      // as the selection.
+      for (vtkIdType cc=0; cc < ids->GetNumberOfIds();)
         {
-        return this->createIndex(this->Internal->computeRowIndex(cc), 0);
+        vtkIdType id = ids->GetId(static_cast<int>(cc));
+        if (pidcolumn->GetValue(id) != pid)
+          {
+          ids->DeleteId(id);
+          }
+        else
+          {
+          cc++;
+          }
         }
       }
     }
 
-  return QModelIndex();
+  if (node->GetProperties()->Has(vtkSelectionNode::HIERARCHICAL_LEVEL()) &&
+      node->GetProperties()->Has(vtkSelectionNode::HIERARCHICAL_INDEX()) &&
+      compositeIndexColumn && compositeIndexColumn->GetNumberOfComponents() == 2)
+    {
+    unsigned int hid = static_cast<unsigned int>(
+      node->GetProperties()->Get(vtkSelectionNode::HIERARCHICAL_INDEX()));
+    unsigned int hlevel = static_cast<unsigned int>(
+      node->GetProperties()->Get(vtkSelectionNode::HIERARCHICAL_LEVEL()));
+    // remove those ids from the "ids" list that don't have the same process ID
+    // as the selection.
+    for (vtkIdType cc=0; cc < ids->GetNumberOfIds();)
+      {
+      vtkIdType id = ids->GetId(static_cast<int>(cc));
+      unsigned int val[2];
+      compositeIndexColumn->GetTupleValue(id, val);
+      if (val[0] != hlevel || val[1] != hid)
+        {
+        ids->DeleteId(id);
+        }
+      else
+        {
+        cc++;
+        }
+      }
+    }
+  else if (node->GetProperties()->Has(vtkSelectionNode::COMPOSITE_INDEX()) && 
+    compositeIndexColumn)
+    {
+    unsigned int cid = static_cast<unsigned int>(
+      node->GetProperties()->Get(vtkSelectionNode::COMPOSITE_INDEX()));
+    // remove those ids from the "ids" list that don't have the same process ID
+    // as the selection.
+    for (vtkIdType cc=0; cc < ids->GetNumberOfIds();)
+      {
+      vtkIdType id = ids->GetId(static_cast<int>(cc));
+      if (compositeIndexColumn->GetValue(id) != cid)
+        {
+        ids->DeleteId(id);
+        }
+      else
+        {
+        cc++;
+        }
+      }
+    }
+
+  QModelIndex idx;
+  if (ids->GetNumberOfIds() > 0)
+    {
+    if (ids->GetNumberOfIds() > 1)
+      {
+      qCritical() << "Multiple ids match the same selection index. Probably a BUG.";
+      }
+    idx = this->createIndex(this->Internal->computeRowIndex(ids->GetId(0)), 0);
+    }
+
+  ids->Delete();
+  return idx;
 }
 
 //-----------------------------------------------------------------------------
@@ -487,69 +719,111 @@ QItemSelection pqSpreadSheetViewModel::convertToQtSelection(vtkSelection* vtksel
     return QItemSelection();
     }
 
-  if (vtkselection->GetContentType() == vtkSelection::SELECTIONS)
+  QItemSelection qSel;
+  for (unsigned int cc=0; cc < vtkselection->GetNumberOfNodes(); cc++)
     {
-    QItemSelection qSel;
-    for (unsigned int cc=0; cc < vtkselection->GetNumberOfChildren(); cc++)
+    vtkSelectionNode* node = vtkselection->GetNode(cc);
+    QItemSelection qSelCur;
+    if (node->GetContentType() == vtkSelectionNode::INDICES)
       {
-      vtkSelection* sel = vtkselection->GetChild(cc);
-      qSel.merge(this->convertToQtSelection(sel), QItemSelectionModel::Select);
-      }
-    return qSel;
-    }
-  else if (vtkselection->GetContentType() == vtkSelection::INDICES)
-    {
-    QItemSelection qSel;
-    // Iterate over all indices in the vtk selection, 
-    // Determine the qt model index for each and then add that to the
-    // qt selection.
-    int pid = vtkselection->GetProperties()->Has(vtkSelection::PROCESS_ID())?
-      vtkselection->GetProperties()->Get(vtkSelection::PROCESS_ID()) : -1;
-    vtkIdTypeArray *indices = vtkIdTypeArray::SafeDownCast(
-      vtkselection->GetSelectionList());
-    for (vtkIdType cc=0; indices && cc < indices->GetNumberOfTuples(); cc++)
-      {
-      vtkIdType idx = indices->GetValue(cc);
-      // cout << "Selection (" << pid << ", " << index << ") " << endl;
-      QModelIndex qtIndex = this->indexFor(pid, idx);
-      if (qtIndex.isValid())
+      // Iterate over all indices in the vtk selection, 
+      // Determine the qt model index for each and then add that to the
+      // qt selection.
+      vtkIdTypeArray *indices = vtkIdTypeArray::SafeDownCast(
+        node->GetSelectionList());
+      for (vtkIdType i=0; indices && i < indices->GetNumberOfTuples(); i++)
         {
-        // cout << "Selecting: " << qtIndex.row() << endl;
-        qSel.select(qtIndex, qtIndex);
+        vtkIdType idx = indices->GetValue(i);
+        QModelIndex qtIndex = this->indexFor(node, idx);
+        if (qtIndex.isValid())
+          {
+          // cout << "Selecting: " << qtIndex.row() << endl;
+          qSelCur.select(qtIndex, qtIndex);
+          }
         }
       }
-    return qSel;
-    }
-  qCritical() << "Unknown selection object.";
-  return QItemSelection();
+    else if (node->GetContentType() == vtkSelectionNode::BLOCKS)
+      {
+      vtkUnsignedIntArray* blocks = vtkUnsignedIntArray::SafeDownCast(
+        node->GetSelectionList());
+      if (blocks && blocks->GetNumberOfTuples() > 0)
+        {
+        qSelCur.select(this->createIndex(0, 0),
+          this->createIndex(this->rowCount()-1, 0));
+        }
+      }
+    else
+      {
+      qCritical() << "Unknown selection object.";
+      }
 
+    qSel.merge(qSelCur, QItemSelectionModel::Select);
+    }
+  return qSel;
 }
 
 //-----------------------------------------------------------------------------
-QSet<QPair<vtkIdType, vtkIdType> > pqSpreadSheetViewModel::getVTKIndices(
+QSet<pqSpreadSheetViewModel::vtkIndex> pqSpreadSheetViewModel::getVTKIndices(
   const QModelIndexList& indexes)
 {
-  QSet<QPair<vtkIdType, vtkIdType> > vtkindices;
+  // each variant in the vtkindices is 3 tuple
+  // - (-1, pid, id) or
+  // - (cid, pid, id) or
+  // - (hlevel, hindex, id)
+  QSet<vtkIndex> vtkindices;
 
   vtkSMSpreadSheetRepresentationProxy* repr =
     this->getRepresentationProxy();
-  if (repr)
+  if (!repr)
     {
-    foreach (QModelIndex idx, indexes)
-      {
-      int row = idx.row();
-      vtkIdType blockNumber = this->Internal->computeBlockNumber(row);
-      vtkIdType blockOffset = this->Internal->computeBlockOffset(row);
+    return vtkindices;
+    }
 
-      this->Internal->ActiveBlockNumber = blockNumber;
-      vtkTable* table = vtkTable::SafeDownCast(repr->GetOutput(blockNumber));
-      if (table)
+  foreach (QModelIndex idx, indexes)
+    {
+    int row = idx.row();
+    vtkIdType blockNumber = this->Internal->computeBlockNumber(row);
+    vtkIdType blockOffset = this->Internal->computeBlockOffset(row);
+
+    this->Internal->ActiveBlockNumber = blockNumber;
+    vtkTable* table = vtkTable::SafeDownCast(repr->GetOutput(blockNumber));
+    if (table)
+      {
+      vtkIndex value;
+
+      vtkVariant processId = table->GetValueByName(blockOffset, "vtkOriginalProcessIds");
+
+      const char* column_name = "vtkOriginalIndices";
+      if (repr->GetSelectionOnly())
         {
-        vtkVariant processId = table->GetValueByName(blockOffset, "vtkOriginalProcessIds");
-        vtkVariant vtkindex = table->GetValueByName(blockOffset, "vtkOriginalIndices");
-        int pid = processId.IsValid()? processId.ToInt() : 0;
-        vtkindices.insert(QPair<vtkIdType, vtkIdType>(pid, vtkindex.ToLong()));
+        column_name = (this->Internal->getFieldType() == vtkDataObject::FIELD_ASSOCIATION_POINTS)?
+          "vtkOriginalPointIds" : "vtkOriginalCellIds";
         }
+
+      int pid = processId.IsValid()? processId.ToInt() : -1;
+      value.Tuple[1] = pid;
+
+      vtkUnsignedIntArray* compositeIndexColumn = vtkUnsignedIntArray::SafeDownCast( 
+        table->GetColumnByName("vtkCompositeIndexArray"));
+      if (compositeIndexColumn)
+        {
+        if (compositeIndexColumn->GetNumberOfComponents() == 2)
+          {
+          // using hierarchical indexing.
+          unsigned int val[3];
+          compositeIndexColumn->GetTupleValue(blockOffset, val);
+          value.Tuple[0] = static_cast<vtkIdType>(val[0]);
+          value.Tuple[1] = static_cast<vtkIdType>(val[1]);
+          }
+        else
+          {
+          value.Tuple[0] = compositeIndexColumn->GetValue(blockOffset);
+          }
+        }
+
+      vtkVariant vtkindex = table->GetValueByName(blockOffset, column_name);
+      value.Tuple[2] = static_cast<vtkIdType>(vtkindex.ToLongLong());
+      vtkindices.insert(value);
       }
     }
   return vtkindices;
@@ -583,28 +857,15 @@ bool pqSpreadSheetViewModel::isDataValid( const QModelIndex &idx) const
       inputProxy->GetDataInformation(port) : 0;
 
     // Get the appropriate attribute information object
-    vtkPVDataSetAttributesInformation *attrInfo = NULL;
-    if (info)
-      {
-      if (field_type == vtkIndexBasedBlockFilter::FIELD)
-        {
-        attrInfo = info->GetFieldDataInformation();
-        }
-      else if (field_type == vtkIndexBasedBlockFilter::POINT)
-        {
-        attrInfo = info->GetPointDataInformation();
-        }
-      else if (field_type == vtkIndexBasedBlockFilter::CELL)
-        {
-        attrInfo = info->GetCellDataInformation();
-        }
-      }
+    vtkPVDataSetAttributesInformation *attrInfo = info?
+      info->GetAttributeInformation(field_type) : 0;
  
     if(attrInfo)
       {
       // Ensure that the row of this index is less than the length of the 
       // data array associated with its column
-      vtkPVArrayInformation *arrayInfo = attrInfo->GetArrayInformation(table->GetColumnName(idx.column()));
+      vtkPVArrayInformation *arrayInfo = attrInfo->GetArrayInformation(
+        table->GetColumnName(idx.column()));
       if(arrayInfo && idx.row() < arrayInfo->GetNumberOfTuples())
         {
         return true;
@@ -613,4 +874,79 @@ bool pqSpreadSheetViewModel::isDataValid( const QModelIndex &idx) const
     }
 
   return false;
+}
+
+//-----------------------------------------------------------------------------
+void pqSpreadSheetViewModel::resetCompositeDataSetIndex()
+{
+  if (!this->getRepresentation())
+    {
+    return;
+    }
+
+  vtkSMProxy* reprProxy = this->getRepresentationProxy();
+  int cur_index = pqSMAdaptor::getElementProperty(
+    reprProxy->GetProperty("CompositeDataSetIndex")).toInt();
+
+  pqOutputPort* input_port = this->getRepresentation()->getOutputPortFromInput();
+  vtkSMSourceProxy* inputProxy = vtkSMSourceProxy::SafeDownCast(
+    input_port->getSource()->getProxy());
+
+  vtkSMSourceProxy* extractSelection = inputProxy->GetSelectionOutput(
+    input_port->getPortNumber());
+  if (!extractSelection)
+    {
+    return;
+    }
+
+  vtkPVDataInformation* mbInfo = extractSelection->GetDataInformation();
+  if (!mbInfo || !mbInfo->GetCompositeDataClassName())
+    {
+    return;
+    }
+
+  vtkPVDataInformation* blockInfo = mbInfo->GetDataInformationForCompositeIndex(cur_index);
+  if (blockInfo && blockInfo->GetNumberOfPoints() > 0)
+    {
+    return;
+    }
+
+
+  // find first index with non-empty points.
+  vtkPVCompositeDataInformationIterator* iter = vtkPVCompositeDataInformationIterator::New();
+  iter->SetDataInformation(mbInfo);
+  for (iter->InitTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextItem())
+    {
+    vtkPVDataInformation* curInfo = iter->GetCurrentDataInformation();
+    if (!curInfo || curInfo->GetCompositeDataClassName() != 0)
+      {
+      continue;
+      }
+    if (curInfo->GetDataSetType() != -1 && curInfo->GetNumberOfPoints() > 0)
+      {
+      cur_index = static_cast<int>(iter->GetCurrentFlatIndex());
+      break;
+      }
+    }
+  iter->Delete();
+
+  pqSMAdaptor::setElementProperty(
+    reprProxy->GetProperty("CompositeDataSetIndex"), cur_index);
+  reprProxy->UpdateVTKObjects();
+}
+   
+//-----------------------------------------------------------------------------
+void pqSpreadSheetViewModel::setDecimalPrecision(int dPrecision)
+{
+  if(this->Internal->DecimalPrecision != dPrecision)
+    {
+    this->Internal->DecimalPrecision = dPrecision;
+    this->forceUpdate();
+    }
+}
+
+//-----------------------------------------------------------------------------
+int pqSpreadSheetViewModel::getDecimalPrecision()
+{
+  return this->Internal->DecimalPrecision;
 }

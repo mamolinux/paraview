@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqMultiViewFrame.cxx,v $
+   Module:    pqMultiViewFrame.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -45,7 +45,7 @@ static int gPenWidth = 2;
 
 pqMultiViewFrame::pqMultiViewFrame(QWidget* p)
   : QWidget(p), EmptyMainWidget(new QWidget(this)), AutoHide(false), Active(false), 
-    Color(QColor("red"))
+    Color(QColor("blue"))
 {
   QVBoxLayout* boxLayout = new QVBoxLayout(this);
   boxLayout->setMargin(gPenWidth);
@@ -118,6 +118,7 @@ pqMultiViewFrame::pqMultiViewFrame(QWidget* p)
   // setup the context menu
   this->Menu->setContextMenuPolicy(Qt::CustomContextMenu);
   this->Menu->setAcceptDrops(true);
+  this->setAcceptDrops(true);
   QObject::connect(this->Menu,  
     SIGNAL(customContextMenuRequested(const QPoint&)),
     this, SLOT(onCustomContextMenuRequested(const QPoint&)));
@@ -377,6 +378,25 @@ QUuid pqMultiViewFrame::uniqueID() const
   return this->UniqueID;
 }
 
+bool pqMultiViewFrame::event(QEvent* e)
+{
+  if(e->type() == QEvent::DragEnter)
+    {
+    QDragEnterEvent* de=reinterpret_cast<QDragEnterEvent*>(e);
+    emit(dragEnter(this,de));
+    }
+  else if(e->type() == QEvent::DragMove)
+    {
+    QDragMoveEvent* de=reinterpret_cast<QDragMoveEvent*>(e);
+    emit(dragMove(this,de));
+    }
+  else if(e->type() == QEvent::Drop)
+    {
+    QDropEvent* de=reinterpret_cast<QDropEvent*>(e);
+    emit(drop(this,de));
+    }
+  return QWidget::event(e);
+}
 
 bool pqMultiViewFrame::eventFilter(QObject* caller, QEvent* e)
 {

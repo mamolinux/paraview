@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkProcessModule.h,v $
+  Module:    vtkProcessModule.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -34,6 +34,7 @@ class vtkClientServerStream;
 class vtkDataObject;
 class vtkKWProcessStatistics;
 class vtkMultiProcessController;
+class vtkProcessModuleCleanup;
 class vtkProcessModuleConnection;
 class vtkProcessModuleConnectionManager;
 class vtkProcessModuleGUIHelper;
@@ -48,19 +49,19 @@ class vtkRemoteConnection;
 class vtkSocketController;
 class vtkStringList;
 class vtkTimerLog;
+class vtkSocket;
 
 class VTK_EXPORT vtkProcessModule : public vtkObject
 {
 public:
   static vtkProcessModule* New();
-  vtkTypeRevisionMacro(vtkProcessModule, vtkObject);
+  vtkTypeMacro(vtkProcessModule, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 //BTX
   // Description: 
   // These flags are used to specify destination servers for the
-  // SendStream function. Note that the new interface no longer
-  // support the server flag CLIENT.
+  // SendStream function.
   enum ServerFlags
     {
     DATA_SERVER = 0x01,
@@ -142,6 +143,12 @@ public:
   virtual void GatherInformation(vtkIdType connectionID,
     vtkTypeUInt32 serverFlags, vtkPVInformation* info, vtkClientServerID id);
 //ETX
+  virtual void GatherInformation(vtkIdType connectionID,
+    vtkTypeUInt32 serverFlags, vtkPVInformation* info, int id)
+  {
+    this->GatherInformation(connectionID, serverFlags, info, 
+                            vtkClientServerID(id));
+  }
   
   // Description:
   // Start the process modules. It will create the application
@@ -151,10 +158,11 @@ public:
   // Description:
   // Return the vtk object associated with the given id for the
   // client.  If the id is for an object on another node then 0 is
-  // returned.
-  virtual vtkObjectBase* GetObjectFromID(int id)
+  // returned. If the second argument is set to true, no error
+  // is reported when the ID is invalid / does not exist.
+  virtual vtkObjectBase* GetObjectFromID(int id, bool silent=false)
   {
-    return this->GetObjectFromID(vtkClientServerID(id));
+    return this->GetObjectFromID(vtkClientServerID(id), silent);
   }
 
 //BTX
@@ -184,7 +192,13 @@ public:
   // Return the vtk object associated with the given id for the
   // client.  If the id is for an object on another node then 0 is
   // returned.
-  virtual vtkObjectBase* GetObjectFromID(vtkClientServerID);
+  // If the second argument is set to true, no error
+  // is reported when the ID is invalid / does not exist.
+  virtual vtkObjectBase* GetObjectFromID(vtkClientServerID, bool silent=true);
+  
+  // Description:
+  // Given a vtk object, returns its client-server ID if that object
+  // is registered. Returns a NULL ID otherwise.
   virtual vtkClientServerID GetIDFromObject(vtkObjectBase*);
 
   // Description:
@@ -266,6 +280,12 @@ public:
   // Get the vtkClientServerID used for the ProcessModule.
   vtkClientServerID GetProcessModuleID();
 //ETX
+  int GetProcessModuleIDAsInt()
+  {
+  vtkClientServerID id = this->GetProcessModuleID();
+  return id.ID;
+  }
+
   // Description:
   // Get/Set the global process module.
   static vtkProcessModule* GetProcessModule();
@@ -275,10 +295,6 @@ public:
   // Register object with progress handler.
   void RegisterProgressEvent(vtkObject* po, int id);
  
-  // Description:
-  // Internal method--called when a progress event is received.
-  void ProgressEvent(vtkObject *o, int val, const char* filter);
-
   // Description:
   // Internal method- called when an exception Tag is received 
   // from the server.
@@ -293,15 +309,12 @@ public:
   virtual void SendPrepareProgress(vtkIdType connectionID,
     vtkTypeUInt32 servers=CLIENT|DATA_SERVER);
   virtual void SendCleanupPendingProgress(vtkIdType connectionID);
+  vtkPVProgressHandler* GetActiveProgressHandler();
   //ETX
 
   // Description:
-  // This method is called before progress reports start comming.
+  // Internal methods. Do not call directly.
   void PrepareProgress();
-
-  // Description:
-  // This method is called after force update to clenaup all the pending
-  // progresses.
   void CleanupPendingProgress();
 
   // Description:
@@ -310,7 +323,6 @@ public:
   void SetLocalProgress(const char* filter, int progress);
   vtkGetMacro(ProgressRequests, int);
   vtkSetMacro(ProgressRequests, int);
-  vtkGetObjectMacro(ProgressHandler, vtkPVProgressHandler);
 
   // Description:
   // Set and get the application options
@@ -328,33 +340,28 @@ public:
   virtual void CreateLogFile();
 
   // Description:
-  // For loggin from Tcl start and end execute events.  We do not have c
-  // pointers to all filters.
+  // For logging start and end execute events.
   void LogStartEvent(const char* str);
   void LogEndEvent(const char* str);
 
   // Description:
-  // More timer log access methods.  Static methods are not accessible 
-  // from tcl.  We need a timer object on all procs.
+  // More timer log access methods. 
   void SetLogBufferLength(int length);
+  void SetLogBufferLength(vtkIdType connectionID,
+                          vtkTypeUInt32 servers,
+                          int length);
   void ResetLog();
+  void ResetLog(vtkIdType connectionID, vtkTypeUInt32 servers);
   void SetEnableLog(int flag);
+  void SetEnableLog(vtkIdType connectionID, vtkTypeUInt32 servers,
+                    int flag);
 
   // Description:
   // Time threshold for event (start-end) when getting the log with indents.
-  // We do not have a timer object on all procs.  Statics do not work with Tcl.
   vtkSetMacro(LogThreshold, double);
+  void SetLogThreshold(vtkIdType connectionID, vtkTypeUInt32 servers,
+                       double threshold);
   vtkGetMacro(LogThreshold, double);
-
-//BTX
-  // Description:
-  // I am experimenting with streaming. This turns streaming on and off.
-  // When this value is zero, pipelines do not update.
-  // When the flag is turned on, then the pipeline streams.
-  void SetStreamBlock(int val);
-  static int GetStreamBlock();
-//ETX
-  void SetStreamBlockFlag(int val);
 
   // Description:
   // We need to get the data path for the demo on the server.
@@ -386,17 +393,6 @@ public:
   // Get the ID used for MPIMToNSocketConnection for the given connection.
   vtkClientServerID GetMPIMToNSocketConnectionID(vtkIdType id);
   
-  // Description:
-  // Given a connection ID, this call returns the ClientServer ID
-  // assigned to that connection. For now, only vtkRemoteConnections are
-  // assigned valid ClientServer IDs. If needed, we can add these IDs 
-  // to SelfConnection also.
-  vtkClientServerID GetConnectionClientServerID(vtkIdType);
-
-  // Description:
-  // Given a ClientServer ID for a connection, it returns the connection ID
-  // assigned to it on this process.
-  vtkIdType GetConnectionID(vtkClientServerID id);
 //ETX
 
 
@@ -412,23 +408,16 @@ public:
 
   // Description:
   // Get the socket controller associated with the ActiveRemoteConnection;
-  // The notion of active conntion
-  // is here only for the sake of ProgressHandler.
+  // ActiveRemoteConnection is the connection which is processing the current
+  // stream.
   vtkSocketController* GetActiveSocketController();
 
   // Description:
   // Get the render-server socket controlled for the ActiveRemoteConnection,
-  // if any. The notion of active conntion
-  // is here only for the sake of ProgressHandler.
+  // if any. 
+  // ActiveRemoteConnection is the connection which is processing the current
+  // stream.
   vtkSocketController* GetActiveRenderServerSocketController();
-
-  // Description:
-  // This is the way to get the socket controllers on all
-  // partitions/server/client etc.  using the client server stream. This
-  // works because each connection (for now, each Remote connection) is
-  // assigned a ClientServerId.
-  vtkSocketController* GetSocketController(vtkProcessModuleConnection* conn);
-  vtkSocketController* GetRenderServerSocketController(vtkProcessModuleConnection* conn);
 
   // Description:
   // For the given connection, returns 1 if the connection is
@@ -514,6 +503,12 @@ public:
   void StopAcceptingAllConnections();
 
   // Description:
+  // Returns if the process module is correctly accepting connections on any
+  // port. This typically means its waiting for some remote process to connect
+  // to it.
+  bool IsAcceptingConnections();
+
+  // Description:
   // This creates a new SelfConnection. This is experimental feature.
   vtkIdType ConnectToSelf();
 
@@ -595,6 +590,39 @@ public:
   vtkGetStringMacro(LastProgressName);
 
 //BTX
+  // Description:
+  // Initialize the log file.
+  static void InitializeDebugLog(ostream& ref);
+
+  // Description:
+  // Used to dump debug messages.
+  static void DebugLog(const char*);
+
+  // Description:
+  // Finalize debug log.
+  static void FinalizeDebugLog();
+
+  typedef void (*InterpreterInitializationCallback)(vtkClientServerInterpreter*);
+
+  // Description:
+  // Use this method to initialize the interpreter. This register the callback
+  // if the process module hasn't been created yet, so that the callbacks get
+  // invoked once the process module is created. This is generally necessary for
+  // plugins.
+  static void InitializeInterpreter(InterpreterInitializationCallback callback);
+
+  // Description:
+  // Add a socket to be managed. conn is the connection is any, 
+  // associated with the socket.
+  // INTENDED FOR SPECIALIST USE ONLY. IF YOU ARE WONDERING WHAT DOES METHOD
+  // DOES THEN YOU SHOULDN'T BE USING THIS METHOD.
+  void AddManagedSocket(vtkSocket* soc, vtkProcessModuleConnection* conn);
+
+  // Description:
+  // Remove a socket from being managed.
+  // INTENDED FOR SPECIALIST USE ONLY. IF YOU ARE WONDERING WHAT DOES METHOD
+  // DOES THEN YOU SHOULDN'T BE USING THIS METHOD.
+  void RemoveManagedSocket(vtkSocket* soc);
 
 protected:
   vtkProcessModule();
@@ -682,7 +710,6 @@ protected:
   vtkProcessModuleObserver* Observer;
   vtkProcessModuleConnectionManager* ConnectionManager;
 
-  vtkPVProgressHandler* ProgressHandler;
   int ProgressRequests;
 
   vtkPVOptions* Options;
@@ -723,8 +750,6 @@ protected:
   // the servers. This is useful for reiviving a server manager.
   int SendStreamToClientOnly;
 
-  static int StreamBlockFlag;
-
   int UseMPI;
 
   vtkCacheSizeKeeper* CacheSizeKeeper;
@@ -733,6 +758,11 @@ private:
   void operator=(const vtkProcessModule&); // Not implemented.
 
   vtkIdType LastConnectionID;
+  static ostream* DebugLogStream;
+
+  friend class vtkProcessModuleCleanup;
+  class vtkInterpreterInitializationCallbackVector;
+  static vtkInterpreterInitializationCallbackVector* InitializationCallbacks;
 //ETX
 };
 

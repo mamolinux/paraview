@@ -1,7 +1,7 @@
 /*=========================================================================
   
   Program:   ParaView
-  Module:    $RCSfile: vtkPVPythonOptions.h,v $
+  Module:    vtkPVPythonOptions.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,9 +28,23 @@ class VTK_EXPORT vtkPVPythonOptions : public vtkPVOptions
 {
 public:
   static vtkPVPythonOptions* New();
-  vtkTypeRevisionMacro(vtkPVPythonOptions,vtkPVOptions);
+  vtkTypeMacro(vtkPVPythonOptions,vtkPVOptions);
   void PrintSelf(ostream& os, vtkIndent indent);
 
+  // Description:
+  // When set to true, the python script is run on satellites as well, otherwise
+  // only the root node processes the python script. Disabled by default.
+  vtkSetMacro(EnableSymmetricScripting, int);
+  vtkGetMacro(EnableSymmetricScripting, int);
+
+  // Description:
+  // Called to create the primary self-connection. Default implementation
+  // handles all paraview cases. Makes it possible for new paraview-based
+  // applications to provide new primary connection types.
+  virtual vtkSelfConnection* NewSelfConnection();
+
+  // Description:
+  // Get the python script name.
   vtkGetStringMacro(PythonScriptName);
 
 protected:
@@ -41,6 +55,10 @@ protected:
   // Description:
   // Destructor.
   virtual ~vtkPVPythonOptions();
+
+  // Description:
+  // Synchronizes the options among root and satellites.
+  void Synchronize();
 
   // Description:
   // Initialize arguments.
@@ -59,6 +77,7 @@ protected:
   vtkSetStringMacro(PythonScriptName);
   char* PythonScriptName;
 
+  int EnableSymmetricScripting;
 private:
   vtkPVPythonOptions(const vtkPVPythonOptions&); // Not implemented
   void operator=(const vtkPVPythonOptions&); // Not implemented

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMoleculeReaderBase.h,v $
+  Module:    vtkMoleculeReaderBase.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -35,15 +35,19 @@ class vtkPoints;
 class VTK_IO_EXPORT vtkMoleculeReaderBase : public vtkPolyDataAlgorithm 
 {
 public:
-  vtkTypeRevisionMacro(vtkMoleculeReaderBase,vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkMoleculeReaderBase,vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   vtkSetStringMacro(FileName);
   vtkGetStringMacro(FileName);
 
+  //Description:
+  //A scaling factor to compute bonds between non-hydrogen atoms
   vtkSetMacro(BScale, double);
   vtkGetMacro(BScale, double);
 
+  //Description:
+  //A scaling factor to compute bonds with hydrogen atoms.
   vtkSetMacro(HBScale, double);
   vtkGetMacro(HBScale, double);
 
@@ -55,9 +59,7 @@ protected:
 
   char *FileName;
   double BScale;  
-  // a scaling factor to compute bonds between non-hydrogen atoms
   double HBScale; 
-  // a scaling factor to compute bonds with hydrogen atoms
   int NumberOfAtoms;
 
   virtual int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);

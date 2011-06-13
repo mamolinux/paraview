@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkInformationExecutivePortKey.cxx,v $
+  Module:    vtkInformationExecutivePortKey.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkInformation.h"
 #include "vtkSmartPointer.h"
 
-vtkCxxRevisionMacro(vtkInformationExecutivePortKey, "$Revision: 1.6 $");
 
 //----------------------------------------------------------------------------
 vtkInformationExecutivePortKey::vtkInformationExecutivePortKey(const char* name, const char* location):
@@ -118,12 +117,6 @@ int vtkInformationExecutivePortKey::GetPort(vtkInformation* info)
     static_cast<vtkInformationExecutivePortValue *>(
       this->GetAsObjectBase(info));
   return v?v->Port:0;
-}
-
-//----------------------------------------------------------------------------
-int vtkInformationExecutivePortKey::Has(vtkInformation* info)
-{
-  return this->GetAsObjectBase(info)?1:0;
 }
 
 //----------------------------------------------------------------------------

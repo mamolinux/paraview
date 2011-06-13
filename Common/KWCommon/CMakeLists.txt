@@ -1,7 +1,9 @@
-PROJECT(KWCommon)
+CMAKE_MINIMUM_REQUIRED(VERSION 2.4)
 IF(COMMAND CMAKE_POLICY)
   CMAKE_POLICY(SET CMP0003 NEW)
 ENDIF(COMMAND CMAKE_POLICY)
+
+PROJECT(KWCommon)
 
 # --------------------------------------------------------------------------
 # To use this library in a larger project you will need to SUBDIR into this
@@ -195,11 +197,20 @@ ENDIF(NOT KWCommon_INSTALL_NO_DEVELOPMENT)
 
 INCLUDE(Dart)
 MARK_AS_ADVANCED(BUILD_TESTING DART_ROOT TCL_TCLSH)
-IF(BUILD_TESTING AND NOT KWCommon_DISABLE_TESTING)
+
+SET(default_val 1)
+IF(DEFINED KWCommon_BUILD_TESTING_DEFAULT)
+  SET(default_val ${KWCommon_BUILD_TESTING_DEFAULT})
+ENDIF(DEFINED KWCommon_BUILD_TESTING_DEFAULT)
+OPTION(KWCommon_BUILD_TESTING 
+  "Enable testing in KWCommon (if BUILD_TESTING is ON as well)." 
+  ${default_val})
+MARK_AS_ADVANCED(KWCommon_BUILD_TESTING)
+IF(BUILD_TESTING AND KWCommon_BUILD_TESTING)
   #SET(BUILDNAME "${PROJECT_NAME}-${BUILDNAME}")
   ENABLE_TESTING()
   SUBDIRS(Testing)
-ENDIF(BUILD_TESTING AND NOT KWCommon_DISABLE_TESTING)
+ENDIF(BUILD_TESTING AND KWCommon_BUILD_TESTING)
 
 # --------------------------------------------------------------------------
 # Configure the export configuration
@@ -211,6 +222,7 @@ SUBDIRS(CMake/ExportConfiguration)
 
 SET(KWCommon_EXE_SUFFIX)
 SET(KWCommon_EXE_INSTALL ${KWCommon_INSTALL_BIN_DIR})
+SET(Temp_Using_Shared_Forwarding OFF)
 IF(KWCOMMON_BUILD_PROCESSXML)
   # For shared libraries on non-windows systems use the KWSys shared-forward
   # implementation to make sure shared libraries are found.
@@ -226,9 +238,15 @@ IF(KWCOMMON_BUILD_PROCESSXML)
                      @ONLY IMMEDIATE)
       ADD_EXECUTABLE(kwProcessXML
                      ${CMAKE_CURRENT_BINARY_DIR}/ProcessXML-forward.c)
+      SET(Temp_Using_Shared_Forwarding ON)
       EXPORT(TARGETS kwProcessXML FILE ${EXPORT_EXECUTABLES_FILE} NAMESPACE "${EXPORT_EXECUTABLES_NAMESPACE}" APPEND)
+      IF(KWCOMMON_HOST_TOOLS_TARGET)
+        ADD_DEPENDENCIES(${KWCOMMON_HOST_TOOLS_TARGET} kwProcessXML)
+      ENDIF(KWCOMMON_HOST_TOOLS_TARGET)
       IF(NOT KWCommon_INSTALL_NO_DEVELOPMENT)
-        INSTALL_TARGETS(${KWCommon_INSTALL_BIN_DIR} kwProcessXML)
+        INSTALL(TARGETS kwProcessXML 
+          DESTINATION ${PV_INSTALL_BIN_DIR}
+          COMPONENT Development)
       ENDIF(NOT KWCommon_INSTALL_NO_DEVELOPMENT)
     ENDIF(NOT WIN32)
   ENDIF(BUILD_SHARED_LIBS AND CMAKE_SKIP_RPATH)
@@ -236,8 +254,17 @@ IF(KWCOMMON_BUILD_PROCESSXML)
   ADD_EXECUTABLE(kwProcessXML${KWCommon_EXE_SUFFIX} ProcessXML.cxx)
   TARGET_LINK_LIBRARIES(kwProcessXML${KWCommon_EXE_SUFFIX} vtkCommon vtksys)
   EXPORT(TARGETS kwProcessXML${KWCommon_EXE_SUFFIX} FILE ${EXPORT_EXECUTABLES_FILE} NAMESPACE "${EXPORT_EXECUTABLES_NAMESPACE}" APPEND)
+  IF(KWCOMMON_HOST_TOOLS_TARGET)
+    ADD_DEPENDENCIES(${KWCOMMON_HOST_TOOLS_TARGET} kwProcessXML${KWCommon_EXE_SUFFIX})
+  ENDIF(KWCOMMON_HOST_TOOLS_TARGET)
   IF(NOT KWCommon_INSTALL_NO_DEVELOPMENT)
-    INSTALL_TARGETS(${KWCommon_EXE_INSTALL} kwProcessXML${KWCommon_EXE_SUFFIX})
+    SET(kwProcessXML_real_INSTALL_DIR ${PV_INSTALL_BIN_DIR})
+    IF(Temp_Using_Shared_Forwarding)
+      SET(kwProcessXML_real_INSTALL_DIR ${PV_INSTALL_LIB_DIR})
+    ENDIF(Temp_Using_Shared_Forwarding)
+    INSTALL(TARGETS kwProcessXML${KWCommon_EXE_SUFFIX} 
+      DESTINATION ${kwProcessXML_real_INSTALL_DIR}
+      COMPONENT Development)
   ENDIF(NOT KWCommon_INSTALL_NO_DEVELOPMENT)
   IF(KWCommon_EXE_SUFFIX)
     ADD_DEPENDENCIES(kwProcessXML kwProcessXML${KWCommon_EXE_SUFFIX})

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTransferFunctionEditorRepresentationShapes1D.h,v $
+  Module:    vtkTransferFunctionEditorRepresentationShapes1D.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkTransferFunctionEditorRepresentationShapes1D : public vtkTra
 {
 public:
   static vtkTransferFunctionEditorRepresentationShapes1D* New();
-  vtkTypeRevisionMacro(vtkTransferFunctionEditorRepresentationShapes1D, vtkTransferFunctionEditorRepresentation1D);
+  vtkTypeMacro(vtkTransferFunctionEditorRepresentationShapes1D, vtkTransferFunctionEditorRepresentation1D);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

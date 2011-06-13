@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkDesktopDeliveryClient.h,v $
+  Module:    vtkDesktopDeliveryClient.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -39,7 +39,7 @@ class vtkCommand;
 class VTK_EXPORT vtkDesktopDeliveryClient : public vtkParallelRenderManager
 {
 public:
-  vtkTypeRevisionMacro(vtkDesktopDeliveryClient, vtkParallelRenderManager);
+  vtkTypeMacro(vtkDesktopDeliveryClient, vtkParallelRenderManager);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
   static vtkDesktopDeliveryClient *New();
@@ -146,7 +146,9 @@ protected:
   double RemoteImageProcessingTime;
   double TransferTime;
 
-  virtual void SendWindowInformation();
+  // Add to the stream information required for window synchronization on each
+  // render.
+  virtual void CollectWindowInformation(vtkMultiProcessStream&);
 
   // Squirt options (probably to be replaced later).
   int Squirt;

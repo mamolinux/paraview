@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLDataReader.h,v $
+  Module:    vtkXMLDataReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,7 +29,7 @@
 class VTK_IO_EXPORT vtkXMLDataReader : public vtkXMLReader
 {
 public:
-  vtkTypeRevisionMacro(vtkXMLDataReader,vtkXMLReader);
+  vtkTypeMacro(vtkXMLDataReader,vtkXMLReader);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -49,7 +49,8 @@ protected:
   ~vtkXMLDataReader();  
   
   int SetUpdateExtentInfo(vtkXMLDataElement *eDSA,
-                          vtkInformationVector *infoVector);
+                          vtkInformationVector *infoVector,
+                          int piece, int numPieces);
 
   // Add functionality to methods from superclass.
   virtual void CreateXMLParser();

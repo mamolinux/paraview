@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfHDF.h,v 1.4 2007/07/10 17:55:41 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/10 17:55:41 $ */
-/*  Version : $Revision: 1.4 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -33,9 +33,6 @@
 #define XDMF_H5_OTHER    0xFF
 
 class XdmfArray;
-#ifndef XDMF_NO_MPI
-class XdmfDsmBuffer;
-#endif
 
 //! Class for Accessing HDF5 Data
 /*!
@@ -107,11 +104,6 @@ public:
   XdmfSetValueMacro(UseSerialFile, XdmfInt32);
 //! Get Value of Use Serial
   XdmfGetValueMacro(UseSerialFile, XdmfInt32);
-#ifndef XDMF_NO_MPI
-//! DSM Buffer
-  XdmfGetValueMacro(DsmBuffer, XdmfDsmBuffer *);
-  XdmfSetValueMacro(DsmBuffer, XdmfDsmBuffer *);
-#endif
 //! Set the current internal HDF "Group" for creation
   XdmfInt32 SetCwdName( XdmfConstString Directory );
 //! Get the current internal HDF "Group"
@@ -182,19 +174,20 @@ public:
         "r"         - Open for Read Only.
     \endverbatim
 */
-  XdmfInt32 Open( XdmfConstString DataSetName  = NULL ,
-    XdmfConstString Access = NULL );
+  virtual XdmfInt32 DoOpen( 
+    XdmfConstString DataSetName,
+    XdmfConstString Access );
 /*!
 Read the curently open dataset into and Array.
 */
-  XdmfArray *Read( XdmfArray *Array = NULL );
+  virtual XdmfArray* DoRead( XdmfArray *Array );
 /*!
 Write to the curently open dataset from and Array.
 */
-  XdmfInt32 Write( XdmfArray *Array );
+  virtual XdmfInt32 DoWrite( XdmfArray *Array );
 
 //! Close the HDF5  File
-  XdmfInt32 Close();
+  virtual XdmfInt32 DoClose();
 
 protected:
   hid_t    File;
@@ -208,9 +201,6 @@ protected:
   XdmfInt32  UseSerialFile;
   XdmfInt64  NumberOfChildren;
   XdmfString  Child[1024];
-#ifndef XDMF_NO_MPI
-  XdmfDsmBuffer *DsmBuffer;
-#endif
 };
 
 /*

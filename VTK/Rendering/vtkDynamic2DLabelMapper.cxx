@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDynamic2DLabelMapper.cxx,v $
+  Module:    vtkDynamic2DLabelMapper.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkDynamic2DLabelMapper.h"
 
@@ -25,19 +26,24 @@
 #include "vtkDataArray.h"
 #include "vtkDataSet.h"
 #include "vtkExecutive.h"
+#include "vtkGraph.h"
 #include "vtkIdTypeArray.h"
 #include "vtkInformation.h"
+#include "vtkIntArray.h"
 #include "vtkKdTree.h"
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkPoints.h"
 #include "vtkRenderer.h"
+#include "vtkSmartPointer.h"
 #include "vtkSortDataArray.h"
 #include "vtkStringArray.h"
 #include "vtkTextMapper.h"
 #include "vtkTextProperty.h"
 #include "vtkTimerLog.h"
+#include "vtkTypeTraits.h"
+#include "vtkUnicodeStringArray.h"
 #include "vtkViewport.h"
 
 #include <vtksys/ios/fstream>
@@ -49,7 +55,6 @@ using vtksys_ios::ofstream;
 # define SNPRINTF snprintf
 #endif
 
-vtkCxxRevisionMacro(vtkDynamic2DLabelMapper, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkDynamic2DLabelMapper);
 
 //----------------------------------------------------------------------------
@@ -61,10 +66,11 @@ vtkDynamic2DLabelMapper::vtkDynamic2DLabelMapper()
   this->LabelHeight = NULL;
   this->Cutoff = NULL;
   
-  this->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS, "priority");
+  this->SetInputArrayToProcess(1, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS, "priority");
   this->ReversePriority = false;
   this->LabelHeightPadding = 50;
   this->LabelWidthPadding = 10;
+  this->ReferenceScale = 1.0;
 
   // Set new default property
   vtkTextProperty* prop = vtkTextProperty::New();
@@ -103,7 +109,7 @@ vtkDynamic2DLabelMapper::~vtkDynamic2DLabelMapper()
 //----------------------------------------------------------------------------
 void vtkDynamic2DLabelMapper::SetPriorityArrayName(const char* name)
 {
-  this->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS, name);
+  this->SetInputArrayToProcess(1, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS, name);
 }
 
 //----------------------------------------------------------------------------
@@ -122,7 +128,8 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
   vtkAbstractArray *abstractData;
   vtkDataArray *numericData;
   vtkStringArray *stringData;
-  vtkDataSet *input=this->GetInput();
+  vtkUnicodeStringArray* uStringData;
+  vtkDataObject *input = this->GetExecutive()->GetInputData(0, 0);
 
   if ( ! input )
     {
@@ -130,7 +137,7 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
     return;
     }
 
-  vtkTextProperty *tprop = this->LabelTextProperty;
+  vtkTextProperty *tprop = this->GetLabelTextProperty();
   if (!tprop)
     {
     vtkErrorMacro(<<"Need text property to render labels");
@@ -140,22 +147,40 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
   input->Update();
 
   // Input might have changed
-  input = this->GetInput();
-  vtkPointData *pd=input->GetPointData();
+  input = this->GetExecutive()->GetInputData(0, 0);
+
+  vtkDataSet *dsInput = vtkDataSet::SafeDownCast(input);
+  vtkGraph *gInput = vtkGraph::SafeDownCast(input);
+  if (!dsInput && !gInput)
+    {
+    vtkErrorMacro(<<"Input must be vtkDataSet or vtkGraph.");
+    return;
+    }
+  vtkDataSetAttributes *pd = 
+    dsInput ? dsInput->GetPointData() : gInput->GetVertexData();
+
+  // If no labels we are done
+  vtkIdType numItems = dsInput ? dsInput->GetNumberOfPoints() : gInput->GetNumberOfVertices();
+  if (numItems == 0)
+    {
+    return;
+    }
 
   // Check to see whether we have to rebuild everything
   if ( this->GetMTime() > this->BuildTime || 
-       input->GetMTime() > this->BuildTime ||
-       tprop->GetMTime() > this->BuildTime)
+       input->GetMTime() > this->BuildTime)
     {
     vtkDebugMacro(<<"Rebuilding labels");
 
+    vtkIntArray *typeArr = vtkIntArray::SafeDownCast(
+      this->GetInputAbstractArrayToProcess(0, input));
 
     // figure out what to label, and if we can label it
     pointIdLabels = 0;
     abstractData = NULL;
     numericData = NULL;
     stringData = NULL;
+    uStringData = NULL;
     switch (this->LabelMode)
       {
       case VTK_LABEL_IDS:
@@ -206,6 +231,7 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
         }
       numericData = vtkDataArray::SafeDownCast(abstractData);
       stringData = vtkStringArray::SafeDownCast(abstractData);
+      uStringData = vtkUnicodeStringArray::SafeDownCast(abstractData);
       }; break;
       }
 
@@ -225,9 +251,25 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
         numComp = 1;
         }
       }
+    else if ( uStringData )
+      {
+      vtkWarningMacro( "Unicode string arrays are not adequately supported by the vtkDynamic2DLabelMapper.  Unicode strings will be converted to vtkStdStrings for rendering.");
+      }
     else if ( !stringData )
       {
-      vtkErrorMacro(<<"Need input data to render labels (3)");
+      if (this->FieldDataName)
+        {
+        vtkWarningMacro(<< "Could not find label array ("
+                        << this->FieldDataName << ") "
+                        << "in input.");
+        }
+      else 
+        {
+        vtkWarningMacro(<< "Could not find label array ("
+                        << "index " << this->FieldDataArray << ") "
+                        << "in input.");
+        }
+
       return;
       }
 
@@ -251,6 +293,8 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
           {
           case VTK_VOID: FormatString = "0x%x"; break;
 
+          // dont use vtkTypeTraits::ParseFormat for character types as parse formats
+          // aren't the same as print formats for these types.
           case VTK_BIT:
           case VTK_SHORT:
           case VTK_UNSIGNED_SHORT:
@@ -264,21 +308,32 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
             FormatString = "%c"; break;
 
           case VTK_LONG:
+            FormatString = vtkTypeTraits<long>::ParseFormat(); break;
           case VTK_UNSIGNED_LONG:
-          case VTK_ID_TYPE:
-            FormatString = "%ld"; break;
+            FormatString = vtkTypeTraits<unsigned long>::ParseFormat(); break;
 
+          case VTK_ID_TYPE:
+            FormatString = vtkTypeTraits<vtkIdType>::ParseFormat(); break;
+
+#if defined(VTK_TYPE_USE_LONG_LONG)
           case VTK_LONG_LONG:
+            FormatString = vtkTypeTraits<long long>::ParseFormat(); break;
           case VTK_UNSIGNED_LONG_LONG:
+            FormatString = vtkTypeTraits<unsigned long long>::ParseFormat(); break;
+#endif
+
+#if defined(VTK_TYPE_USE___INT64)
           case VTK___INT64:
+            FormatString = vtkTypeTraits<__int64>::ParseFormat(); break;
           case VTK_UNSIGNED___INT64:
-            FormatString = "%lld"; break;
+            FormatString = vtkTypeTraits<unsigned __int64>::ParseFormat(); break;
+#endif
 
           case VTK_FLOAT:
-            FormatString = "%f"; break;
+            FormatString = vtkTypeTraits<float>::ParseFormat(); break;
 
           case VTK_DOUBLE:
-            FormatString = "%g"; break;
+            FormatString = vtkTypeTraits<double>::ParseFormat(); break;
 
           default:
             FormatString = "BUG - UNKNOWN DATA FORMAT"; break;
@@ -288,6 +343,10 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
         {
         FormatString = ""; // we'll use vtkStdString::operator+ instead of sprintf
         }
+      else if (uStringData)
+        {
+        FormatString = "unicode"; // we'll use vtkStdString::operator+ instead of sprintf
+        }
       else
         {
         FormatString = "BUG - COULDN'T DETECT DATA TYPE"; 
@@ -296,7 +355,8 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
       vtkDebugMacro(<<"Using default format string " << FormatString.c_str());
       } // Done building default format string
 
-    this->NumberOfLabels = input->GetNumberOfPoints();
+    this->NumberOfLabels = 
+      dsInput ? dsInput->GetNumberOfPoints() : gInput->GetNumberOfVertices();
     if ( this->NumberOfLabels > this->NumberOfLabelsAllocated )
       {
       // delete old stuff
@@ -378,7 +438,14 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
           // we'll sidestep a lot of sprintf nonsense.
           if (this->LabelFormat == NULL)
             {
-            ResultString = stringData->GetValue(i);
+            if( uStringData )
+              {
+              ResultString = uStringData->GetValue(i).utf8_str();
+              }
+            else
+              {
+              ResultString = stringData->GetValue(i);
+              }
             }
           else // the user specified a label format
             {
@@ -390,7 +457,19 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
         } // done creating string 
 
       this->TextMappers[i]->SetInput(ResultString.c_str());
-      this->TextMappers[i]->SetTextProperty(tprop);
+
+      // Find the correct property type
+      int type = 0;
+      if (typeArr)
+        {
+        type = typeArr->GetValue(i);
+        }
+      vtkTextProperty* prop = this->GetLabelTextProperty(type);
+      if (!prop)
+        {
+        prop = this->GetLabelTextProperty(0);
+        }
+      this->TextMappers[i]->SetTextProperty(prop);
       }
 
     this->BuildTime.Modified();
@@ -449,7 +528,14 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
       {
       double* dc;
       double pti[3];
-      input->GetPoint(i, pti);
+      if (dsInput)
+        {
+        dsInput->GetPoint(i, pti);
+        }
+      else
+        {
+        gInput->GetPoint(i, pti);
+        }
       coord->SetValue(pti);
       dc = coord->GetComputedDoubleDisplayValue(0);
       pts->InsertNextPoint(dc[0], dc[1], 0);
@@ -475,10 +561,14 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
       }
     
     // If the array is found, sort it and rearrange the corresponding index array.
-    vtkAbstractArray* arr = this->GetInputAbstractArrayToProcess(0, input);
-    if (arr)
+    vtkAbstractArray* inputArr = this->GetInputAbstractArrayToProcess(1, input);
+    if (inputArr)
       {
+      // Don't sort the original array, instead make a copy.
+      vtkAbstractArray* arr = vtkAbstractArray::CreateArray(inputArr->GetDataType());
+      arr->DeepCopy(inputArr);
       vtkSortDataArray::Sort(arr, index);
+      arr->Delete();
       }
     
     // We normally go from highest (at the end) to lowest (at the beginning).
@@ -487,7 +577,7 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
     vtkIdType begin = this->NumberOfLabels - 1;
     vtkIdType end = -1;
     vtkIdType step = -1;
-    if ((this->ReversePriority && arr) || (!this->ReversePriority && !arr))
+    if ((this->ReversePriority && inputArr) || (!this->ReversePriority && !inputArr))
       {
       begin = 0;
       end = this->NumberOfLabels;
@@ -504,8 +594,8 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
         float* ptj = reinterpret_cast<float*>(pts->GetVoidPointer(3*indexJ));
         float absX = (pti[0] - ptj[0]) > 0 ? (pti[0] - ptj[0]) : -(pti[0] - ptj[0]);
         float absY = (pti[1] - ptj[1]) > 0 ? (pti[1] - ptj[1]) : -(pti[1] - ptj[1]);
-        float xScale = 2*absX/(float)(this->LabelWidth[indexI] + this->LabelWidth[indexJ]);
-        float yScale = 2*absY/(float)(this->LabelHeight[indexI] + this->LabelHeight[indexJ]);
+        float xScale = 2*absX/(this->LabelWidth[indexI] + this->LabelWidth[indexJ]);
+        float yScale = 2*absY/(this->LabelHeight[indexI] + this->LabelHeight[indexJ]);
         float maxScale = xScale < yScale ? yScale : xScale;
         if (maxScale < this->Cutoff[indexJ] && maxScale < this->Cutoff[indexI])
           {
@@ -538,11 +628,22 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
   //
 
   // Determine the current scale
-  double scale = this->GetCurrentScale(viewport) / this->ReferenceScale;    
+  double scale = 1.0;
+  if (this->ReferenceScale != 0.0)
+    {
+    scale = this->GetCurrentScale(viewport) / this->ReferenceScale;    
+    }
 
   for (i = 0; i < this->NumberOfLabels; i++)
     {
-    input->GetPoint(i,x);
+    if (dsInput)
+      {
+      dsInput->GetPoint(i,x);
+      }
+    else
+      {
+      gInput->GetPoint(i,x);
+      }
     if ((1.0 / scale) < this->Cutoff[i])
       {
       actor->GetPositionCoordinate()->SetCoordinateSystemToWorld();
@@ -558,16 +659,16 @@ double vtkDynamic2DLabelMapper::GetCurrentScale(vtkViewport *viewport)
   // The current scale is the size on the screen of 1 unit in the xy plane
 
   vtkRenderer* ren = vtkRenderer::SafeDownCast(viewport);
-  if (!ren)
+  if ( ! ren )
     {
     vtkErrorMacro("vtkDynamic2DLabelMapper only works in a vtkRenderer or subclass");
     return 1.0;
     }
   vtkCamera* camera = ren->GetActiveCamera();
-  if (camera->GetParallelProjection())
+  if ( camera->GetParallelProjection() )
     {
     // For parallel projection, the scale depends on the parallel scale 
-    double scale = (ren->GetSize()[1] / 2.0) / camera->GetParallelScale();
+    double scale = ( ren->GetSize()[1] / 2.0 ) / camera->GetParallelScale();
     return scale;
     }
   else
@@ -575,7 +676,7 @@ double vtkDynamic2DLabelMapper::GetCurrentScale(vtkViewport *viewport)
     // For perspective projection, the scale depends on the view angle
     double viewAngle = camera->GetViewAngle();
     double distZ = camera->GetPosition()[2] > 0 ? camera->GetPosition()[2] : -camera->GetPosition()[2];
-    double unitAngle = atan2(1.0, distZ)*vtkMath::RadiansToDegrees();
+    double unitAngle = vtkMath::DegreesFromRadians( atan2( 1.0, distZ ) );
     double scale = ren->GetSize()[1] * unitAngle / viewAngle;
     return scale;
     }
@@ -587,23 +688,37 @@ void vtkDynamic2DLabelMapper::RenderOverlay(vtkViewport *viewport,
 {
   int i;
   double x[3];
-  vtkDataSet *input=this->GetInput();
-  vtkIdType numPts = input->GetNumberOfPoints();
+  vtkDataObject *input = this->GetExecutive()->GetInputData(0, 0);
+  vtkGraph *gInput = vtkGraph::SafeDownCast(input);
+  vtkDataSet *dsInput = vtkDataSet::SafeDownCast(input);
+  vtkIdType numPts = dsInput ? dsInput->GetNumberOfPoints() : gInput->GetNumberOfVertices();
 
   // Determine the current scale
-  double scale = this->GetCurrentScale(viewport) / this->ReferenceScale;
-
-  vtkTimerLog* timer = vtkTimerLog::New();
-  timer->StartTimer();
+  double scale = 1.0;
+  if (this->ReferenceScale != 0.0)
+    {
+    scale = this->GetCurrentScale(viewport) / this->ReferenceScale;
+    }
 
   if ( ! input )
     {
     vtkErrorMacro(<<"Need input data to render labels (1)");
     return;
     }
+  
+  vtkTimerLog* timer = vtkTimerLog::New();
+  timer->StartTimer();
+  
   for (i=0; i<this->NumberOfLabels && i<numPts; i++)
     {
-    input->GetPoint(i,x);
+    if (dsInput)
+      {
+      dsInput->GetPoint(i, x);
+      }
+    else
+      {
+      gInput->GetPoint(i, x);
+      }
     actor->SetPosition(x);
     double* display = actor->GetPositionCoordinate()->GetComputedDoubleDisplayValue(viewport);
     double screenX = display[0];

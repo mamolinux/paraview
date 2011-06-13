@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkQuadricClustering.cxx,v $
+  Module:    vtkQuadricClustering.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,9 +26,18 @@
 #include "vtkPolyData.h"
 #include "vtkTimerLog.h"
 #include "vtkTriangle.h"
+#include <vtksys/hash_set.hxx> // keep track of inserted triangles
 
-vtkCxxRevisionMacro(vtkQuadricClustering, "$Revision: 1.78 $");
 vtkStandardNewMacro(vtkQuadricClustering);
+
+//----------------------------------------------------------------------------
+// PIMPLd STL set for keeping track of inserted cells
+struct vtkQuadricClusteringIdTypeHash {
+  size_t operator()(vtkIdType val) const { return static_cast<size_t>(val); }
+};
+class vtkQuadricClusteringCellSet : public vtksys::hash_set<vtkIdType, vtkQuadricClusteringIdTypeHash> {};
+typedef vtkQuadricClusteringCellSet::iterator vtkQuadricClusteringCellSetIterator;
+
 
 //----------------------------------------------------------------------------
 // Construct with default NumberOfDivisions to 50, DivisionSpacing to 1
@@ -64,6 +73,10 @@ vtkQuadricClustering::vtkQuadricClustering()
 
   this->UseInputPoints = 0;
 
+  this->PreventDuplicateCells = 1;
+  this->CellSet = NULL;
+  this->NumberOfBins = 0;
+
   this->OutputTriangleArray = NULL;
   this->OutputLines = NULL;
 
@@ -75,6 +88,9 @@ vtkQuadricClustering::vtkQuadricClustering()
 
   this->InCellCount = this->OutCellCount = 0;
   this->CopyCellData = 0;
+
+  this->GetInformation()->Set(vtkAlgorithm::PRESERVES_RANGES(), 1);
+  this->GetInformation()->Set(vtkAlgorithm::PRESERVES_BOUNDS(), 1);
 }
 
 //----------------------------------------------------------------------------
@@ -84,6 +100,11 @@ vtkQuadricClustering::~vtkQuadricClustering()
   this->FeatureEdges = NULL;
   this->FeaturePoints->Delete();
   this->FeaturePoints = NULL;
+  if (this->CellSet)
+    {
+    delete this->CellSet;
+    this->CellSet = NULL;
+    }
   if (this->QuadricArray)
     {
     delete [] this->QuadricArray;
@@ -111,7 +132,7 @@ int vtkQuadricClustering::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkPolyData *input = 0;
   if (inInfo)
     {
@@ -151,10 +172,13 @@ int vtkQuadricClustering::RequestData(
     double factor = pow(((double)numDiv/(double)target),0.33333);
     this->NumberOfDivisions[0] = 
       (int)(0.5+(double)(this->NumberOfXDivisions)/factor);  
+    this->NumberOfDivisions[0] = (this->NumberOfDivisions[0] > 0 ? this->NumberOfDivisions[0] : 1);
     this->NumberOfDivisions[1] = 
       (int)(0.5+(double)(this->NumberOfYDivisions)/factor);  
+    this->NumberOfDivisions[1] = (this->NumberOfDivisions[1] > 0 ? this->NumberOfDivisions[1] : 1);
     this->NumberOfDivisions[2] = 
       (int)(0.5+(double)(this->NumberOfZDivisions)/factor);  
+    this->NumberOfDivisions[2] = (this->NumberOfDivisions[2] > 0 ? this->NumberOfDivisions[2] : 1);
     }
   else
     {
@@ -205,6 +229,14 @@ int vtkQuadricClustering::RequestData(
 void vtkQuadricClustering::StartAppend(double *bounds)
 {
   vtkIdType i;
+
+  // If there are duplicate triangles. remove them
+  if ( this->PreventDuplicateCells )
+    {
+    this->CellSet = new vtkQuadricClusteringCellSet;
+    this->NumberOfBins = 
+      this->NumberOfDivisions[0]*this->NumberOfDivisions[1]*this->NumberOfDivisions[2];
+    }
 
   // Copy over the bounds.
   for (i = 0; i < 6; ++i)
@@ -263,6 +295,10 @@ void vtkQuadricClustering::StartAppend(double *bounds)
   this->XBinSize = (this->Bounds[1]-this->Bounds[0])/this->NumberOfDivisions[0];
   this->YBinSize = (this->Bounds[3]-this->Bounds[2])/this->NumberOfDivisions[1];
   this->ZBinSize = (this->Bounds[5]-this->Bounds[4])/this->NumberOfDivisions[2];
+
+  this->XBinStep = (this->XBinSize > 0.0) ? (1.0/this->XBinSize) : 0.0;
+  this->YBinStep = (this->YBinSize > 0.0) ? (1.0/this->YBinSize) : 0.0;
+  this->ZBinStep = (this->ZBinSize > 0.0) ? (1.0/this->ZBinSize) : 0.0;
 
   this->NumberOfBinsUsed = 0;
   if (this->QuadricArray)
@@ -452,6 +488,18 @@ void vtkQuadricClustering::AddTriangle(vtkIdType *binIds, double *pt0, double *p
   int i;
   vtkIdType triPtIds[3];
   double quadric[9], quadric4x4[4][4];
+  vtkIdType minIdx, midIdx, maxIdx, idx;
+
+  // Special condition for fast execution.
+  // Only add triangles that traverse three bins to quadrics.
+  if (this->UseInternalTriangles == 0)
+    {
+    if (binIds[0] == binIds[1] || binIds[0] == binIds[2] ||
+        binIds[1] == binIds[2])
+      {
+      return;
+      }
+    }
  
   // Compute the quadric.
   vtkTriangle::ComputeQuadric(pt0, pt1, pt2, quadric4x4);
@@ -464,17 +512,6 @@ void vtkQuadricClustering::AddTriangle(vtkIdType *binIds, double *pt0, double *p
   quadric[6] = quadric4x4[1][3];
   quadric[7] = quadric4x4[2][2];
   quadric[8] = quadric4x4[2][3];
-
-  // Special condition for fast execution.
-  // Only add triangles that traverse three bins to quadrics.
-  if (this->UseInternalTriangles == 0)
-    {
-    if (binIds[0] == binIds[1] || binIds[0] == binIds[2] ||
-        binIds[1] == binIds[2])
-      {
-      return;
-      }
-    }
 
   // Add the quadric to each of the three corner bins.
   for (i = 0; i < 3; ++i)
@@ -509,15 +546,75 @@ void vtkQuadricClustering::AddTriangle(vtkIdType *binIds, double *pt0, double *p
     if (binIds[0] != binIds[1] && binIds[0] != binIds[2] &&
         binIds[1] != binIds[2])
       {
-      this->OutputTriangleArray->InsertNextCell(3, triPtIds);
-      if (this->CopyCellData && input)
+      if ( this->PreventDuplicateCells )
         {
-        output->GetCellData()->
-          CopyData(input->GetCellData(), this->InCellCount,
-                   this->OutCellCount++);
+        minIdx = ( binIds[0]<binIds[1] ? (binIds[0]<binIds[2] ? 0 : 2) :
+                   (binIds[1]<binIds[2] ? 1 : 2) );
+        midIdx = 0;
+        maxIdx = 0;
+        switch ( minIdx )
+          {
+          case 0:
+            if ( binIds[1] > binIds[2] )
+              {
+              maxIdx = 1;
+              midIdx = 2;
+              }
+            else
+              {
+              maxIdx = 2;
+              midIdx = 1;
+              }
+            break;
+          case 1:
+            if ( binIds[0] > binIds[2] )
+              {
+              maxIdx = 0;
+              midIdx = 2;
+              }
+            else
+              {
+              maxIdx = 2;
+              midIdx = 0;
+              }
+            break;
+          case 2:
+            if ( binIds[0] > binIds[1] )
+              {
+              maxIdx = 0;
+              midIdx = 1;
+              }
+            else
+              {
+              maxIdx = 1;
+              midIdx = 0;
+              }
+            break;
+          }
+        idx = binIds[minIdx] + this->NumberOfBins*binIds[midIdx] + 
+              this->NumberOfBins*this->NumberOfBins*binIds[maxIdx];
+        if ( this->CellSet->find(idx) == this->CellSet->end() )
+          {
+          this->CellSet->insert(idx);
+          this->OutputTriangleArray->InsertNextCell(3, triPtIds);
+          if (this->CopyCellData && input)
+            {
+            output->GetCellData()->
+              CopyData(input->GetCellData(), this->InCellCount,this->OutCellCount++);
+            }//if cell data
+          }//if not a duplicate
         }
-      }
-    }
+      else //don't check for duplicates
+        {
+        this->OutputTriangleArray->InsertNextCell(3, triPtIds);
+        if (this->CopyCellData && input)
+          {
+          output->GetCellData()->
+            CopyData(input->GetCellData(), this->InCellCount,this->OutCellCount++);
+          }//if cell data
+        }//don't check for duplicates
+      }//if not duplicate vertices
+    }//if this should be inserted
 }
 
 //----------------------------------------------------------------------------
@@ -787,50 +884,38 @@ void vtkQuadricClustering::AddQuadric(vtkIdType binId, double quadric[9])
 vtkIdType vtkQuadricClustering::HashPoint(double point[3])
 {
   vtkIdType binId;
-  int xBinCoord = 0;
-  int yBinCoord = 0;
-  int zBinCoord = 0;
+  int xBinCoord;
+  int yBinCoord;
+  int zBinCoord;
   
-  if (this->XBinSize > 0.0)
+  xBinCoord = static_cast<int>((point[0] - this->Bounds[0])*this->XBinStep);
+  if (xBinCoord < 0)
     {
-    xBinCoord = 
-      static_cast<int>((point[0] - this->Bounds[0]) / this->XBinSize);
-    if (xBinCoord < 0)
-      {
-      xBinCoord = 0;
-      }
-    else if (xBinCoord >= this->NumberOfDivisions[0])
-      {
-      xBinCoord = this->NumberOfDivisions[0] - 1;
-      }
+    xBinCoord = 0;
+    }
+  else if (xBinCoord >= this->NumberOfDivisions[0])
+    {
+    xBinCoord = this->NumberOfDivisions[0] - 1;
     }
   
-  if (this->YBinSize > 0.0)
+  yBinCoord = static_cast<int>((point[1] - this->Bounds[2])*this->YBinStep);
+  if (yBinCoord < 0)
     {
-    yBinCoord = 
-      static_cast<int>((point[1] - this->Bounds[2]) / this->YBinSize);
-    if (yBinCoord < 0)
-      {
-      yBinCoord = 0;
-      }
-    else if (yBinCoord >= this->NumberOfDivisions[1])
-      {
-      yBinCoord = this->NumberOfDivisions[1] - 1;
-      }
+    yBinCoord = 0;
+    }
+  else if (yBinCoord >= this->NumberOfDivisions[1])
+    {
+    yBinCoord = this->NumberOfDivisions[1] - 1;
     }
 
-  if (this->ZBinSize > 0.0)
+  zBinCoord = static_cast<int>((point[2] - this->Bounds[4])*this->ZBinStep);
+  if (zBinCoord < 0)
     {
-    zBinCoord = 
-      static_cast<int>((point[2] - this->Bounds[4]) / this->ZBinSize);
-    if (zBinCoord < 0)
-      {
-      zBinCoord = 0;
-      }
-    else if (zBinCoord >= this->NumberOfDivisions[2])
-      {
-      zBinCoord = this->NumberOfDivisions[2] - 1;
-      }
+    zBinCoord = 0;
+    }
+  else if (zBinCoord >= this->NumberOfDivisions[2])
+    {
+    zBinCoord = this->NumberOfDivisions[2] - 1;
     }
   
   // vary x fastest, then y, then z
@@ -874,8 +959,15 @@ void vtkQuadricClustering::EndAppend()
     return;
     }
 
-  outputPoints = vtkPoints::New();
+  // Clean up
+  if ( this->PreventDuplicateCells )
+    {
+    delete this->CellSet;
+    this->CellSet = NULL;
+    }
 
+  // Compute the representative points for each bin
+  outputPoints = vtkPoints::New();
   for (i = 0; !abortExecute && i < numBuckets; i++ )
     {
     if (cstep > step)
@@ -1056,9 +1148,9 @@ void vtkQuadricClustering::SetNumberOfXDivisions(int num)
     {
     return;
     }
-  if (num < 2)
+  if (num < 1)
     {
-    vtkErrorMacro("You cannot use less than two divisions.");
+    vtkErrorMacro("You cannot use less than one division.");
     return;
     }
   this->Modified();
@@ -1073,9 +1165,9 @@ void vtkQuadricClustering::SetNumberOfYDivisions(int num)
     {
     return;
     }
-  if (num < 2)
+  if (num < 1)
     {
-    vtkErrorMacro("You cannot use less than two divisions.");
+    vtkErrorMacro("You cannot use less than one division.");
     return;
     }
   this->Modified();
@@ -1090,9 +1182,9 @@ void vtkQuadricClustering::SetNumberOfZDivisions(int num)
     {
     return;
     }
-  if (num < 2)
+  if (num < 1)
     {
-    vtkErrorMacro("You cannot use less than two divisions.");
+    vtkErrorMacro("You cannot use less than one division.");
     return;
     }
   this->Modified();
@@ -1188,6 +1280,13 @@ void vtkQuadricClustering::EndAppendUsingPoints(vtkPolyData *input,
     {
     vtkDebugMacro("Missing Array:  Did you call StartAppend?");
     return;
+    }
+
+  // Clean up
+  if ( this->PreventDuplicateCells )
+    {
+    delete this->CellSet;
+    this->CellSet = NULL;
     }
 
   outputPoints = vtkPoints::New();
@@ -1288,7 +1387,7 @@ void vtkQuadricClustering::EndAppendVertexGeometry(vtkPolyData *input,
       {
       if (tmp)
         {
-        delete tmp;
+        delete[] tmp;
         }
       tmp = new vtkIdType[numPts];
       tmpLength = numPts;
@@ -1391,7 +1490,7 @@ void vtkQuadricClustering::FindFeaturePoints(vtkCellArray *edges,
   double featureEdges[2][3];
   double point1[3], point2[3];
   vtkIdType *cellPointIds;
-  double radAngle = vtkMath::DegreesToRadians() * this->FeaturePointsAngle;
+  double radAngle = vtkMath::RadiansFromDegrees( this->FeaturePointsAngle );
   
   this->FeaturePoints->Allocate(numPts);
   
@@ -1516,5 +1615,8 @@ void vtkQuadricClustering::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Use Feature Points: " 
      << (this->UseFeaturePoints ? "On\n" : "Off\n");
   os << indent << "Copy Cell Data : " << this->CopyCellData << endl;
+
+  os << indent << "Prevent Duplicate Cells : " 
+     << (this->PreventDuplicateCells ? "On\n" : "Off\n");
 }
 

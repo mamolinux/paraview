@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   ParaView
-Module:    $RCSfile: vtkCleanUnstructuredGrid.cxx,v $
+Module:    vtkCleanUnstructuredGrid.cxx
 
 Copyright (c) Kitware, Inc.
 All rights reserved.
@@ -26,7 +26,6 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 
-vtkCxxRevisionMacro(vtkCleanUnstructuredGrid, "$Revision: 1.9 $");
 vtkStandardNewMacro(vtkCleanUnstructuredGrid);
 
 //----------------------------------------------------------------------------
@@ -110,7 +109,7 @@ int vtkCleanUnstructuredGrid::RequestData(
   output->SetPoints(newPts);
   newPts->Delete();
 
-  // New copy the cells.
+  // Now copy the cells.
   vtkIdList *cellPoints = vtkIdList::New();
   num = input->GetNumberOfCells();
   output->Allocate(num);

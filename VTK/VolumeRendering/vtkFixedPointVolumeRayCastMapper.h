@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkFixedPointVolumeRayCastMapper.h,v $
+  Module:    vtkFixedPointVolumeRayCastMapper.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -92,7 +92,7 @@ class VTK_VOLUMERENDERING_EXPORT vtkFixedPointVolumeRayCastMapper : public vtkVo
 {
 public:
   static vtkFixedPointVolumeRayCastMapper *New();
-  vtkTypeRevisionMacro(vtkFixedPointVolumeRayCastMapper,vtkVolumeMapper);
+  vtkTypeMacro(vtkFixedPointVolumeRayCastMapper,vtkVolumeMapper);
   void PrintSelf( ostream& os, vtkIndent indent );
 
   // Description:
@@ -592,10 +592,11 @@ inline void vtkFixedPointVolumeRayCastMapper::ShiftVectorDown( unsigned int in[3
 inline int vtkFixedPointVolumeRayCastMapper::CheckMinMaxVolumeFlag( unsigned int mmpos[3], int c )
 {
   unsigned int offset = 
-    this->MinMaxVolumeSize[3] * 
-    ( mmpos[2]*this->MinMaxVolumeSize[0]*this->MinMaxVolumeSize[1] +
-      mmpos[1]*this->MinMaxVolumeSize[0] +
-      mmpos[0] ) + c;
+    static_cast<unsigned int>(this->MinMaxVolumeSize[3]) * 
+    ( mmpos[2]*static_cast<unsigned int>(
+        this->MinMaxVolumeSize[0]*this->MinMaxVolumeSize[1]) +
+      mmpos[1]*static_cast<unsigned int>(this->MinMaxVolumeSize[0]) +
+      mmpos[0] ) + static_cast<unsigned int>(c);
   
   return ((*(this->MinMaxVolume + 3*offset + 2))&0x00ff);
 }
@@ -604,10 +605,11 @@ inline int vtkFixedPointVolumeRayCastMapper::CheckMIPMinMaxVolumeFlag( unsigned 
                                                                        unsigned short maxIdx, int flip )
 {
   unsigned int offset = 
-    this->MinMaxVolumeSize[3] * 
-    ( mmpos[2]*this->MinMaxVolumeSize[0]*this->MinMaxVolumeSize[1] +
-      mmpos[1]*this->MinMaxVolumeSize[0] +
-      mmpos[0] ) + c;
+    static_cast<unsigned int>(this->MinMaxVolumeSize[3]) * 
+    ( mmpos[2]*static_cast<unsigned int>(
+        this->MinMaxVolumeSize[0]*this->MinMaxVolumeSize[1]) +
+      mmpos[1]*static_cast<unsigned int>(this->MinMaxVolumeSize[0]) +
+      mmpos[0] ) + static_cast<unsigned int>(c);
   
   if ( (*(this->MinMaxVolume + 3*offset + 2)&0x00ff) )
     {
@@ -682,17 +684,17 @@ inline void vtkFixedPointVolumeRayCastMapper::LookupAndCombineIndependentColorsU
   
   for ( int i = 0; i < components; i++ )
     {
-    unsigned short alpha = static_cast<unsigned short>(scalarOpacityTable[i][index[i]]*weights[i]);
+    unsigned short alpha = static_cast<unsigned short>(static_cast<float>(scalarOpacityTable[i][index[i]])*weights[i]);
     tmp[0] += static_cast<unsigned char>(((colorTable[i][3*index[i]  ])*alpha + 0x7fff)>>(2*VTKKW_FP_SHIFT - 8));
     tmp[1] += static_cast<unsigned char>(((colorTable[i][3*index[i]+1])*alpha + 0x7fff)>>(2*VTKKW_FP_SHIFT - 8));
     tmp[2] += static_cast<unsigned char>(((colorTable[i][3*index[i]+2])*alpha + 0x7fff)>>(2*VTKKW_FP_SHIFT - 8));
     tmp[3] += static_cast<unsigned char>(alpha>>(VTKKW_FP_SHIFT - 8));
     }
 
-  color[0] = (tmp[0]>255)?(255):(tmp[0]);
-  color[1] = (tmp[1]>255)?(255):(tmp[1]);
-  color[2] = (tmp[2]>255)?(255):(tmp[2]);
-  color[3] = (tmp[3]>255)?(255):(tmp[3]);
+  color[0] = static_cast<unsigned char>((tmp[0]>255)?(255):(tmp[0]));
+  color[1] = static_cast<unsigned char>((tmp[1]>255)?(255):(tmp[1]));
+  color[2] = static_cast<unsigned char>((tmp[2]>255)?(255):(tmp[2]));
+  color[3] = static_cast<unsigned char>((tmp[3]>255)?(255):(tmp[3]));
   
 }
 
@@ -737,7 +739,8 @@ inline int vtkFixedPointVolumeRayCastMapper::CheckIfCropped( unsigned int pos[3]
       }
     }
   
-  return !(this->CroppingRegionFlags&this->CroppingRegionMask[idx]);
+  return !(static_cast<unsigned int>(this->CroppingRegionFlags)
+           &this->CroppingRegionMask[idx]);
 }
 
 #endif

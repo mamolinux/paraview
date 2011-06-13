@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBoundedPlanePointPlacer.h,v $
+  Module:    vtkBoundedPlanePointPlacer.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,11 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME 
+// .NAME vtkBoundedPlanePointPlacer - a placer that constrains a handle to a finite plane
 // .SECTION Description
-// 
+// vtkBoundedPlanePointPlacer is a type of point placer that constrains its
+// points to a finite (i.e., bounded) plance.
 //
 // .SECTION See Also
+// vtkPointPlacer vtkHandleWidget vtkHandleRepresentation
 
 #ifndef __vtkBoundedPlanePointPlacer_h
 #define __vtkBoundedPlanePointPlacer_h
@@ -38,7 +40,7 @@ public:
 
   // Description:
   // Standard methods for instances of this class.
-  vtkTypeRevisionMacro(vtkBoundedPlanePointPlacer,vtkPointPlacer);
+  vtkTypeMacro(vtkBoundedPlanePointPlacer,vtkPointPlacer);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -60,13 +62,13 @@ public:
 
   // Description:
   // If the ProjectionNormal is set to Oblique, then this is the 
-  // oblique plane used to constrain the handle position
+  // oblique plane used to constrain the handle position.
   void SetObliquePlane(vtkPlane *);
 
   // Description:
   // The position of the bounding plane from the origin along the
   // normal. The origin and normal are defined in the oblique plane
-  // when the ProjectionNormal is Oblique. For the X, Y, and Z
+  // when the ProjectionNormal is oblique. For the X, Y, and Z
   // axes projection normals, the normal is the axis direction, and
   // the origin is (0,0,0).
   void SetProjectionPosition(double position);
@@ -115,20 +117,15 @@ public:
                             double worldOrient[9] );
   
   // Description:
-  // Given a renderer, a display position and a reference position, "worldPos"
-  // is calculated as :
-  //   Consider the line "L" that passes through the supplied "displayPos" and
-  // is parallel to the direction of projection of the camera. Clip this line
-  // segment with the parallelopiped, let's call it "L_segment". The computed 
-  // world position, "worldPos" will be the point on "L_segment" that is 
-  // closest to refWorldPos.
-  // NOTE: Note that a set of bounding planes must be supplied. The Oblique
-  //       plane, if supplied is ignored.
-  int ComputeWorldPosition( vtkRenderer *ren,
-                            double displayPos[2], 
-                            double refWorldPos[2],
-                            double worldPos[3],
-                            double worldOrient[9] );
+  // Given a renderer, a display position, and a reference world
+  // position, compute the new world position and orientation 
+  // of this point. This method is typically used by the 
+  // representation to move the point.
+  virtual int ComputeWorldPosition( vtkRenderer *ren,
+                                    double displayPos[2], 
+                                    double refWorldPos[3],
+                                    double worldPos[3],
+                                    double worldOrient[9] );
   
   // Description:
   // Give a world position check if it is valid - does

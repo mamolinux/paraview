@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMInteractionUndoStackBuilder.h,v $
+  Module:    vtkSMInteractionUndoStackBuilder.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_EXPORT vtkSMInteractionUndoStackBuilder : public vtkSMObject
 {
 public:
   static vtkSMInteractionUndoStackBuilder* New();
-  vtkTypeRevisionMacro(vtkSMInteractionUndoStackBuilder, vtkSMObject);
+  vtkTypeMacro(vtkSMInteractionUndoStackBuilder, vtkSMObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

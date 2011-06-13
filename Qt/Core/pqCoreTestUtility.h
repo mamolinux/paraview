@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqCoreTestUtility.h,v $
+   Module:    pqCoreTestUtility.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -41,7 +41,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 class QString;
 class pqEventPlayer;
 class pqEventTranslator;
-class pqProcessModuleGUIHelper;
 class vtkRenderWindow;
 class vtkImageData;
 
@@ -49,6 +48,7 @@ class vtkImageData;
 class PQCORE_EXPORT pqCoreTestUtility : public pqTestUtility
 {
   Q_OBJECT
+  typedef pqTestUtility Superclass;
 
 public:
   pqCoreTestUtility(QObject* parent = 0);
@@ -82,14 +82,6 @@ public:
                            double Threshold, 
                            ostream& Output, 
                            const QString& TempDirectory);
-
-public slots:
-  void playTests(const QString& filename);
-  void playTests(const QStringList& filenames); 
-
-protected slots:
-  void testSucceeded();
-  void testFailed();
 
 private:
   QStringList TestFilenames;

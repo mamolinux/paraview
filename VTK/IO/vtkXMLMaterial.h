@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLMaterial.h,v $
+  Module:    vtkXMLMaterial.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -34,7 +34,7 @@ class VTK_IO_EXPORT vtkXMLMaterial : public vtkObject
 {
 public:
   static vtkXMLMaterial* New();
-  vtkTypeRevisionMacro(vtkXMLMaterial, vtkObject);
+  vtkTypeMacro(vtkXMLMaterial, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -87,6 +87,12 @@ public:
   // The Language of a vtkXMLMaterial is based on the Language of it's
   // shaders. 
   int GetShaderLanguage();
+  
+  // Description:
+  // Get the style the shaders.
+  // \post valid_result: result==1 || result==2
+  int GetShaderStyle();
+  
 protected:
   vtkXMLMaterial();
   ~vtkXMLMaterial();

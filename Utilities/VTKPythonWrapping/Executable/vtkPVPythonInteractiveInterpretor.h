@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVPythonInteractiveInterpretor.h,v $
+  Module:    vtkPVPythonInteractiveInterpretor.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class VTK_EXPORT vtkPVPythonInteractiveInterpretor : public vtkPVPythonInterpret
 {
 public:
   static vtkPVPythonInteractiveInterpretor* New();
-  vtkTypeRevisionMacro(vtkPVPythonInteractiveInterpretor, vtkPVPythonInterpretor);
+  vtkTypeMacro(vtkPVPythonInteractiveInterpretor, vtkPVPythonInterpretor);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

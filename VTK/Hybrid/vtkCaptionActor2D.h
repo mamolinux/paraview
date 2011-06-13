@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCaptionActor2D.h,v $
+  Module:    vtkCaptionActor2D.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -68,7 +68,7 @@ class vtkTextProperty;
 class VTK_HYBRID_EXPORT vtkCaptionActor2D : public vtkActor2D
 {
 public:
-  vtkTypeRevisionMacro(vtkCaptionActor2D,vtkActor2D);
+  vtkTypeMacro(vtkCaptionActor2D,vtkActor2D);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   static vtkCaptionActor2D *New();
@@ -149,6 +149,13 @@ public:
   // vtkProp method.
   void ShallowCopy(vtkProp *prop);
 
+  // Description:
+  // Enable/disable whether to attach the arrow only to the edge, 
+  // NOT the vertices of the caption border.
+  vtkSetMacro(AttachEdgeOnly,int);
+  vtkGetMacro(AttachEdgeOnly,int);
+  vtkBooleanMacro(AttachEdgeOnly,int);
+
 //BTX
   // Description:
   // WARNING: INTERNAL METHOD - NOT INTENDED FOR GENERAL USE
@@ -187,6 +194,8 @@ protected:
   vtkPolyData *LeaderGlyph; //what to put on the end of the leader
   
   int   Padding;
+  int   AttachEdgeOnly;
+
 
 private:
   vtkTextActor        *TextActor;

@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   Visualization Toolkit
-Module:    $RCSfile: vtkWin32OpenGLRenderWindow.cxx,v $
+Module:    vtkWin32OpenGLRenderWindow.cxx
 
 Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
 All rights reserved.
@@ -30,14 +30,8 @@ PURPOSE.  See the above copyright notice for more information.
 #include <math.h>
 #include <vtksys/ios/sstream>
 
-#if defined(_MSC_VER) || defined (__BORLANDC__)
-# include "vtkWindows.h"
-# include <GL/glaux.h>
-#else
-# include "vtkOpenGL.h"
-#endif
+#include "vtkOpenGL.h"
 
-vtkCxxRevisionMacro(vtkWin32OpenGLRenderWindow, "$Revision: 1.151 $");
 vtkStandardNewMacro(vtkWin32OpenGLRenderWindow);
 
 #define VTK_MAX_LIGHTS 8
@@ -66,7 +60,15 @@ vtkWin32OpenGLRenderWindow::vtkWin32OpenGLRenderWindow()
 vtkWin32OpenGLRenderWindow::~vtkWin32OpenGLRenderWindow()
 {
   this->Finalize();
-  this->CleanUpRenderers();
+  
+  vtkRenderer *ren;
+  vtkCollectionSimpleIterator rsit;
+  for (this->Renderers->InitTraversal(rsit); 
+       (ren = this->Renderers->GetNextRenderer(rsit));)
+    {
+    ren->SetRenderWindow(NULL);
+    }
+
   delete[] this->Capabilities;
 }
 
@@ -105,7 +107,11 @@ void vtkWin32OpenGLRenderWindow::Clean()
 
     this->CleanUpRenderers();
     
-    if (wglMakeCurrent(NULL, NULL) != TRUE) 
+    // Note: wglMakeCurrent(NULL,NULL) is valid according to the documentation
+    // and works with nVidia and ATI but not with Intel. Passing an existing
+    // device context works in any case.
+    // see VTK Bug 7119.
+    if(wglMakeCurrent(this->DeviceContext,NULL)!=TRUE) 
       {
       vtkErrorMacro("wglMakeCurrent failed in Clean(), error: " << GetLastError());
       }
@@ -134,6 +140,7 @@ void vtkWin32OpenGLRenderWindow::CleanUpRenderers()
        (ren = this->Renderers->GetNextRenderer(rsit));)
     {
     ren->SetRenderWindow(NULL);
+    ren->SetRenderWindow(this);
     }
 }
 
@@ -196,7 +203,7 @@ int vtkWin32OpenGLRenderWindow::GetEventPending()
   return 0;
 }
 
-
+// ----------------------------------------------------------------------------
 void vtkWin32OpenGLRenderWindow::MakeCurrent()
 {
   // Try to avoid doing anything (for performance).
@@ -246,7 +253,15 @@ void vtkWin32OpenGLRenderWindow::MakeCurrent()
     }
 }
 
+// ----------------------------------------------------------------------------
+// Description:
+// Tells if this window is the current OpenGL context for the calling thread.
+bool vtkWin32OpenGLRenderWindow::IsCurrent()
+{
+  return this->ContextId!=0 && this->ContextId==wglGetCurrentContext();
+}
 
+// ----------------------------------------------------------------------------
 void vtkWin32OpenGLRenderWindow::SetSize(int x, int y)
 {
   static int resizing = 0;
@@ -677,6 +692,13 @@ LRESULT vtkWin32OpenGLRenderWindow::MessageProc(HWND hWnd, UINT message,
     break;
     case WM_ERASEBKGND:
       return TRUE;
+    case WM_SETCURSOR:
+      if (HTCLIENT == LOWORD(lParam))
+        {
+        this->SetCurrentCursor(this->GetCurrentCursor());
+        return TRUE;
+        }
+      break;
     default:
       this->InvokeEvent(vtkCommand::RenderWindowMessageEvent, &message);
       break;
@@ -1233,14 +1255,7 @@ void vtkWin32OpenGLRenderWindow::SetOffScreenRendering(int offscreen)
     this->CleanUpOffScreenRendering();
     if (!this->WindowId)
       {
-      vtkRenderer* ren;
       this->WindowInitialize();
-      vtkCollectionSimpleIterator rsit;
-      for (this->Renderers->InitTraversal(rsit); 
-           (ren = this->Renderers->GetNextRenderer(rsit));)
-        {
-        ren->SetRenderWindow(this);
-        }
       this->OpenGLInit();
       if (this->Interactor)
         {
@@ -1342,16 +1357,6 @@ void vtkWin32OpenGLRenderWindow::CreateOffScreenDC(HBITMAP hbmp, HDC aHdc)
     vtkErrorMacro("wglCreateContext failed in CreateOffScreenDC(), error: " << GetLastError());
     }
   this->MakeCurrent();
-  
-  // Renderers will need to redraw anything cached in display lists
-  vtkCollectionSimpleIterator rsit;
-  vtkRenderer *ren;
-  for (this->Renderers->InitTraversal(rsit); 
-       (ren = this->Renderers->GetNextRenderer(rsit));)
-    {
-    ren->SetRenderWindow(this);
-    }
-  
   this->OpenGLInit();
 }
 
@@ -1418,11 +1423,19 @@ void vtkWin32OpenGLRenderWindow::CleanUpOffScreenRendering(void)
       {
       vtkErrorMacro("wglDeleteContext failed in CleanUpOffScreenRendering(), error: " << GetLastError());
       }
+    this->ContextId=0;
     }
 }
 
 void vtkWin32OpenGLRenderWindow::ResumeScreenRendering(void)
-{  
+{
+  // release OpenGL graphics resources before switch back to on-screen. 
+  if(this->ContextId!=0)
+    {
+      this->MakeCurrent();
+      this->CleanUpRenderers();
+    }
+
   this->Mapped = this->ScreenMapped;
   this->Size[0] = this->ScreenWindowSize[0];
   this->Size[1] = this->ScreenWindowSize[1];
@@ -1430,14 +1443,6 @@ void vtkWin32OpenGLRenderWindow::ResumeScreenRendering(void)
   this->DoubleBuffer = this->ScreenDoubleBuffer;
   this->ContextId = this->ScreenContextId;
   this->MakeCurrent();
-
-  vtkRenderer* ren;
-  vtkCollectionSimpleIterator rsit;
-  for (this->Renderers->InitTraversal(rsit);
-       (ren = this->Renderers->GetNextRenderer(rsit));)
-    {
-    ren->SetRenderWindow(this);
-    }
 }
 
 //----------------------------------------------------------------------------
@@ -1477,8 +1482,9 @@ void vtkWin32OpenGLRenderWindow::SetCursorPosition(int x, int y)
     {
     SetCursorPos(point.x, point.y);
     }
-};
+}
 
+//----------------------------------------------------------------------------
 void vtkWin32OpenGLRenderWindow::SetCurrentCursor(int shape)
 {
   if ( this->InvokeEvent(vtkCommand::CursorChangedEvent,&shape) )
@@ -1516,6 +1522,9 @@ void vtkWin32OpenGLRenderWindow::SetCurrentCursor(int shape)
 #else
       cursorName = IDC_ARROW;
 #endif
+      break;
+    case VTK_CURSOR_CROSSHAIR:
+      cursorName = IDC_CROSS;
       break;
     }
   

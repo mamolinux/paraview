@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqOutputWindowAdapter.h,v $
+   Module:    pqOutputWindowAdapter.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -54,16 +54,16 @@ class PQCORE_EXPORT pqOutputWindowAdapter :
   
 public:
   static pqOutputWindowAdapter *New();
-  vtkTypeRevisionMacro(pqOutputWindowAdapter, vtkOutputWindow);
+  vtkTypeMacro(pqOutputWindowAdapter, vtkOutputWindow);
 
   /// Returns the number of text messages received
-  const unsigned int getTextCount();
+  unsigned int getTextCount();
   /// Returns the number of error messages received
-  const unsigned int getErrorCount();
+  unsigned int getErrorCount();
   /// Returns the number of warning messages received
-  const unsigned int getWarningCount();
+  unsigned int getWarningCount();
   /// Returns the number of generic warning messages received
-  const unsigned int getGenericWarningCount();
+  unsigned int getGenericWarningCount();
   /// If active signals are emitted on messages.
   void setActive(bool active);
 

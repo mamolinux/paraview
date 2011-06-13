@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkKWProcessStatistics.cxx,v $
+  Module:    vtkKWProcessStatistics.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -13,7 +13,6 @@
 =========================================================================*/
 #include "vtkKWProcessStatistics.h"
 
-vtkCxxRevisionMacro(vtkKWProcessStatistics, "$Revision: 1.9 $");
 
 #ifdef __linux
 #include <sys/procfs.h>

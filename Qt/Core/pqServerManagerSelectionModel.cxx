@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqServerManagerSelectionModel.cxx,v $
+   Module:    pqServerManagerSelectionModel.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -31,10 +31,21 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 =========================================================================*/
 #include "pqServerManagerSelectionModel.h"
 
+#include "vtkBoundingBox.h"
+#include "vtkCollection.h"
+#include "vtkEventQtSlotConnect.h"
+#include "vtkPVDataInformation.h"
+#include "vtkSmartPointer.h"
+#include "vtkSMOutputPort.h"
+#include "vtkSMProxyManager.h"
+#include "vtkSMProxySelectionModel.h"
+
 #include <QPointer>
 #include <QGlobalStatic>
 
-#include "pqServerManagerModelItem.h"
+#include "pqOutputPort.h"
+#include "pqPipelineSource.h"
+#include "pqProxy.h"
 #include "pqServerManagerModel.h"
 
 // register meta type for pqSMProxy
@@ -46,8 +57,14 @@ class pqServerManagerSelectionModelInternal
 {
 public:
   QPointer<pqServerManagerModel> Model;
+
+  // Both the \c Selection and \c Current are kept synchronized with those
+  // maintained by vtkSMProxySelectionModel.
   pqServerManagerSelection Selection;
   QPointer<pqServerManagerModelItem> Current;
+
+  vtkSmartPointer<vtkEventQtSlotConnect> VTKConnect;
+  vtkSmartPointer<vtkSMProxySelectionModel> ActiveSources;
 };
 
 //-----------------------------------------------------------------------------
@@ -56,6 +73,24 @@ pqServerManagerSelectionModel::pqServerManagerSelectionModel(
 {
   this->Internal = new pqServerManagerSelectionModelInternal;
   this->Internal->Model = _model;
+
+  vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
+  vtkSMProxySelectionModel* selmodel = pxm->GetSelectionModel("ActiveSources");
+  if (!selmodel)
+    {
+    selmodel = vtkSMProxySelectionModel::New();
+    pxm->RegisterSelectionModel("ActiveSources", selmodel);
+    selmodel->Delete();
+    }
+
+  this->Internal->ActiveSources = selmodel;
+  
+  this->Internal->VTKConnect =
+    vtkSmartPointer<vtkEventQtSlotConnect>::New();
+  this->Internal->VTKConnect->Connect(selmodel, vtkCommand::CurrentChangedEvent,
+    this, SLOT(smCurrentChanged()));
+  this->Internal->VTKConnect->Connect(selmodel,
+    vtkCommand::SelectionChangedEvent, this, SLOT(smSelectionChanged()));
 }
 
 //-----------------------------------------------------------------------------
@@ -71,16 +106,63 @@ pqServerManagerModelItem* pqServerManagerSelectionModel::currentItem() const
 }
 
 //-----------------------------------------------------------------------------
+void pqServerManagerSelectionModel::smCurrentChanged()
+{
+  pqServerManagerModelItem* item =
+    this->Internal->Model->findItem<pqServerManagerModelItem*>(
+      this->Internal->ActiveSources->GetCurrentProxy());
+  if (item != this->Internal->Current)
+    {
+    this->Internal->Current = item;
+    emit this->currentChanged(item);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqServerManagerSelectionModel::smSelectionChanged()
+{
+  pqServerManagerSelection selected;
+  pqServerManagerSelection deselected;
+
+  pqServerManagerSelection curselection;
+  vtkCollection* curSMselection = this->Internal->ActiveSources->GetSelection();
+  curSMselection->InitTraversal();
+  while (vtkSMProxy* proxy = vtkSMProxy::SafeDownCast(
+      curSMselection->GetNextItemAsObject()))
+    {
+    pqServerManagerModelItem* item =
+      this->Internal->Model->findItem<pqServerManagerModelItem*>(proxy);
+    if (item)
+      {
+      curselection.push_back(item);
+      if (this->Internal->Selection.removeAll(item) == 0)
+        {
+        // item was not present in old selection, so must be newly selected.
+        selected.push_back(item);
+        }
+      }
+    }
+
+  // whatever has remained in this->Internal->Selection are not present in
+  // curselection, hence they have been deselected.
+  deselected = this->Internal->Selection;
+
+  this->Internal->Selection = curselection;
+
+  emit this->selectionChanged(selected, deselected);
+}
+
+//-----------------------------------------------------------------------------
 void pqServerManagerSelectionModel::setCurrentItem(
   pqServerManagerModelItem* item,
-  pqServerManagerSelectionModel::SelectionFlags command)
+  const pqServerManagerSelectionModel::SelectionFlags &command)
 {
-  this->purge();
   if (this->Internal->Current != item)
     {
     this->Internal->Current = item;
-    this->select(item, command);
-
+    vtkSMProxy* proxy = this->getProxy(item);
+    this->Internal->ActiveSources->SetCurrentProxy(proxy,
+      this->getCommand(command));
     emit this->currentChanged(item);
     }
 }
@@ -107,7 +189,7 @@ pqServerManagerSelectionModel::selectedItems() const
 
 //-----------------------------------------------------------------------------
 void pqServerManagerSelectionModel::select(pqServerManagerModelItem* item,
-  pqServerManagerSelectionModel::SelectionFlags command)
+  const pqServerManagerSelectionModel::SelectionFlags& command)
 {
   pqServerManagerSelection sel;
   sel.push_back(item);
@@ -117,60 +199,97 @@ void pqServerManagerSelectionModel::select(pqServerManagerModelItem* item,
 //-----------------------------------------------------------------------------
 void pqServerManagerSelectionModel::select(
   const pqServerManagerSelection& items,
-  pqServerManagerSelectionModel::SelectionFlags command)
+  const pqServerManagerSelectionModel::SelectionFlags& command)
 {
-  this->purge();
-
   if (command == NoUpdate)
     {
     return;
     }
 
-  bool changed = false;
-  
-  pqServerManagerSelection selected;
-  pqServerManagerSelection deselected;
-
-  if (command & Clear)
-    {
-    deselected = this->Internal->Selection;
-    this->Internal->Selection.clear();
-    changed = true;
-    }
-
+  vtkCollection* proxies = vtkCollection::New();
   foreach(pqServerManagerModelItem* item, items)
     {
-    if (command & Select && !this->Internal->Selection.contains(item))
+    vtkSMProxy* proxy = this->getProxy(item);
+    if (proxy)
       {
-      this->Internal->Selection.push_back(item);
-      if (!selected.contains(item))
-        {
-        selected.push_back(item);
-        changed = true;
-        }
-      }
-
-    if (command & Deselect && this->Internal->Selection.contains(item)) 
-      {
-      this->Internal->Selection.removeAll(item);
-      if (!deselected.contains(item))
-        {
-        deselected.push_back(item);
-        changed = true;
-        }
+      proxies->AddItem(proxy);
       }
     }
-
-  if (changed)
-    {
-    emit this->selectionChanged(selected, deselected);
-    }
+  this->Internal->ActiveSources->Select(proxies, this->getCommand(command));
+  proxies->Delete();
 }
 
 //-----------------------------------------------------------------------------
-void pqServerManagerSelectionModel::purge()
+int pqServerManagerSelectionModel::getCommand(
+  const pqServerManagerSelectionModel::SelectionFlags &command)
 {
-  this->Internal->Selection.removeAll(0);
+  int smcommand =0;
+  if (command & NoUpdate)
+    {
+    smcommand |= vtkSMProxySelectionModel::NO_UPDATE;
+    }
+  if (command & Clear)
+    {
+    smcommand |= vtkSMProxySelectionModel::CLEAR;
+    }
+  if (command & Select)
+    {
+    smcommand |= vtkSMProxySelectionModel::SELECT;
+    }
+  if (command & Deselect)
+    {
+    smcommand |= vtkSMProxySelectionModel::DESELECT;
+    }
+
+  return smcommand;
+}
+
+//-----------------------------------------------------------------------------
+vtkSMProxy*
+pqServerManagerSelectionModel::getProxy(pqServerManagerModelItem* item)
+{
+  pqOutputPort* opport = qobject_cast<pqOutputPort*>(item);
+  if (opport)
+    {
+    return opport->getOutputPortProxy();
+    }
+
+  pqProxy* source = qobject_cast<pqProxy*>(item);
+  if (source)
+    {
+    return source->getProxy();
+    }
+  return 0;
 }
 
 
+//-----------------------------------------------------------------------------
+bool pqServerManagerSelectionModel::getSelectionDataBounds(double bounds[6])
+  const
+{
+  vtkBoundingBox bbox;
+  // Reset bounds to the bounds of the active selection.
+  const pqServerManagerSelection* selection = this->selectedItems();
+  foreach (pqServerManagerModelItem* item, *selection)
+    {
+    pqPipelineSource* source = qobject_cast<pqPipelineSource*>(item);
+    if (!source)
+      {
+      continue;
+      }
+    QList<pqOutputPort*> ports = source->getOutputPorts();
+    for (int cc=0; cc <ports.size(); cc++)
+      {
+      vtkPVDataInformation* dinfo = ports[cc]->getDataInformation();
+      bbox.AddBounds(dinfo->GetBounds());
+      }
+    }
+
+  if (bbox.IsValid())
+    {
+    bbox.GetBounds(bounds);
+    return true;
+    }
+
+  return false;
+}

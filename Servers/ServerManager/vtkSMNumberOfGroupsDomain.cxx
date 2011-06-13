@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMNumberOfGroupsDomain.cxx,v $
+  Module:    vtkSMNumberOfGroupsDomain.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,7 +22,6 @@
 #include "vtkSMSourceProxy.h"
 
 vtkStandardNewMacro(vtkSMNumberOfGroupsDomain);
-vtkCxxRevisionMacro(vtkSMNumberOfGroupsDomain, "$Revision: 1.7 $");
 
 //---------------------------------------------------------------------------
 vtkSMNumberOfGroupsDomain::vtkSMNumberOfGroupsDomain()
@@ -97,7 +96,7 @@ int vtkSMNumberOfGroupsDomain::IsInDomain(vtkSMSourceProxy* proxy,
     return 0;
     }
 
-  if (!di->GetCompositeDataClassName())
+  if (!cdi->GetDataIsComposite())
     {
     // This domain isn't applicable if the data is not composite, so don't
     // even consider whether the number of groups is right.
@@ -106,13 +105,14 @@ int vtkSMNumberOfGroupsDomain::IsInDomain(vtkSMSourceProxy* proxy,
     return 1;
     }
 
-  if (cdi->GetNumberOfGroups() > 1 && 
+  // FIXME: THIS IS TOTALLY BOGUS DOMAIN
+  if (cdi->GetNumberOfChildren() > 1 && 
       this->GroupMultiplicity == vtkSMNumberOfGroupsDomain::MULTIPLE)
     {
     return 1;
     }
 
-  if (cdi->GetNumberOfGroups() == 1 && 
+  if (cdi->GetNumberOfChildren() == 1 && 
       this->GroupMultiplicity == vtkSMNumberOfGroupsDomain::SINGLE)
     {
     return 1;
@@ -159,7 +159,7 @@ void vtkSMNumberOfGroupsDomain::Update(vtkSMProxyProperty *pp)
       this->AddMinimum(0, 0);
       if (cInfo)
         {
-        this->AddMaximum(0, cInfo->GetNumberOfGroups()-1);
+        this->AddMaximum(0, cInfo->GetNumberOfChildren()-1);
         }
       else
         {
@@ -190,7 +190,7 @@ void vtkSMNumberOfGroupsDomain::Update(vtkSMProxyProperty *pp)
       this->AddMinimum(0, 0);
       if (cInfo)
         {
-        this->AddMaximum(0, cInfo->GetNumberOfGroups()-1);
+        this->AddMaximum(0, cInfo->GetNumberOfChildren()-1);
         }
       else
         {

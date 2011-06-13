@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqCameraDialog.h,v $
+   Module:    pqCameraDialog.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -45,11 +45,26 @@ public:
   virtual ~pqCameraDialog();
 
   void SetCameraGroupsEnabled(bool enabled);
-  
+
 public slots:
   void setRenderModule(pqRenderView*);
 
 private slots:
+  // Description:
+  // Choose a file and load/save camera properties.
+  void saveCameraConfiguration();
+  void loadCameraConfiguration();
+
+  // Description:
+  // Assign/restore the current camera properties to 
+  // a custom view button.
+  void configureCustomViews();
+  void applyCustomView(int buttonId);
+  void applyCustomView0(){ this->applyCustomView(0); }
+  void applyCustomView1(){ this->applyCustomView(1); }
+  void applyCustomView2(){ this->applyCustomView(2); }
+  void applyCustomView3(){ this->applyCustomView(3); }
+
   void resetViewDirectionPosX();
   void resetViewDirectionNegX();
   void resetViewDirectionPosY();
@@ -65,25 +80,21 @@ private slots:
   void applyCameraElevation();
   void applyCameraAzimuth();
 
-  void applyRotationCenter();
-  void useCustomRotationCenter();
   void resetRotationCenterWithCamera();
 
 protected:
   void setupGUI();
-  void resetRotationCenter();
 
 private:
   pqCameraDialogInternal* Internal;
-  
+
   enum CameraAdjustmentType
     {
     Roll=0,
     Elevation,
     Azimuth
     };
-  void adjustCamera(CameraAdjustmentType enType, 
-    double angle);
+  void adjustCamera(CameraAdjustmentType enType, double angle);
 };
 
 #endif

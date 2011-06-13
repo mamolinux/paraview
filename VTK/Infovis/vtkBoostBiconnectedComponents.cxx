@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBoostBiconnectedComponents.cxx,v $
+  Module:    vtkBoostBiconnectedComponents.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,23 +12,27 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 #include "vtkBoostBiconnectedComponents.h"
 
-#include <vtkCellData.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-#include <vtkIdTypeArray.h>
+#include "vtkCellData.h"
+#include "vtkIdTypeArray.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkObjectFactory.h"
+#include "vtkOutEdgeIterator.h"
+#include "vtkPointData.h"
+#include "vtkSmartPointer.h"
+#include "vtkVertexListIterator.h"
 
 #include "vtkGraph.h"
-#include "vtkGraphToBoostAdapter.h"
+#include "vtkBoostGraphAdapter.h"
 #include <boost/graph/biconnected_components.hpp>
-#include <boost/vector_property_map.hpp>
+#include <boost/version.hpp>
 #include <vtksys/stl/vector>
 #include <vtksys/stl/utility>
 
@@ -36,15 +40,17 @@ using namespace boost;
 using vtksys_stl::vector;
 using vtksys_stl::pair;
 
-vtkCxxRevisionMacro(vtkBoostBiconnectedComponents, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkBoostBiconnectedComponents);
 
 vtkBoostBiconnectedComponents::vtkBoostBiconnectedComponents()
 {
+  this->OutputArrayName = 0;
 }
 
 vtkBoostBiconnectedComponents::~vtkBoostBiconnectedComponents()
 {
+  // release mem
+  this->SetOutputArrayName(0);
 }
 
 int vtkBoostBiconnectedComponents::RequestData(
@@ -56,70 +62,75 @@ int vtkBoostBiconnectedComponents::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
-  vtkGraph *input = vtkGraph::SafeDownCast(
+  // get the input and output
+  vtkUndirectedGraph *input = vtkUndirectedGraph::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
-  vtkGraph *output = vtkGraph::SafeDownCast(
+  vtkUndirectedGraph *output = vtkUndirectedGraph::SafeDownCast(
     outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
   // Send the data to output.
   output->ShallowCopy(input);
 
-  // Biconnected components only works on undirected graphs,
-  // so treat the graph as undirected.
-  output->SetDirected(false);
+  // Create edge biconnected component array.
+  // This will be populated directly by the boost algorithm.
+  vtkSmartPointer<vtkIntArray> edgeCompArr = vtkSmartPointer<vtkIntArray>::New();
+  if (this->OutputArrayName)
+    {
+    edgeCompArr->SetName(this->OutputArrayName);
+    }
+  else
+    {
+    edgeCompArr->SetName("biconnected component");
+    }
+  vtkGraphEdgePropertyMapHelper<vtkIntArray*> helper(edgeCompArr.GetPointer());
 
-  // Run the boost algorithm
-  vtkBoostUndirectedGraph g(output);
-  typedef vector_property_map<vtkIdType> PMap;
-  PMap p;
-  vtkGraphEdgePropertyMapHelper<PMap> helper(p);
+  // Create vector of articulation points and set it up for insertion
+  // by the algorithm.
   vector<vtkIdType> artPoints;
-  pair<size_t, vtksys_stl::back_insert_iterator<vector<vtkIdType> > > 
+  pair<size_t, vtksys_stl::back_insert_iterator<vector<vtkIdType> > >
     res(0, vtksys_stl::back_inserter(artPoints));
-    
-  // Initialize the helper pmap to all -1
-  for (vtkIdType e = 0; e < output->GetNumberOfEdges(); e++)
-    {
-    helper.pmap[e] = -1;
-    }
-    
-  // Call BGL biconnected_components
-  res = biconnected_components(
-    g, helper, vtksys_stl::back_inserter(artPoints), vtkGraphIndexMap());
-  size_t numComp = res.first;
-  
-  vtkIdTypeArray* edgeComps = vtkIdTypeArray::New();
-  edgeComps->SetName("biconnected component");
-  edgeComps->Allocate(output->GetNumberOfEdges());
-  for (vtkIdType e = 0; e < output->GetNumberOfEdges(); e++)
-    {
-    edgeComps->InsertNextValue(helper.pmap[e]);
-    }
-  //edgeComps->SetArray(&(helper.pmap[0]), output->GetNumberOfEdges(), 1);
-  output->GetEdgeData()->AddArray(edgeComps);
-  edgeComps->Delete();
 
-  // Assign component values to vertices based on the first edge
-  // If isolated, assign a new value
-  vtkIdTypeArray* vertComps = vtkIdTypeArray::New();
-  vertComps->SetName("biconnected component");
-  vertComps->Allocate(output->GetNumberOfVertices());
-  for (vtkIdType u = 0; u < output->GetNumberOfVertices(); u++)
+  // Call BGL biconnected_components.
+  // It appears that the signature for this
+  // algorithm has changed in 1.32, 1.33, and 1.34 ;p
+#if BOOST_VERSION < 103300      // Boost 1.32.x
+  // TODO I have no idea what the 1.32 signature is suppose to be
+  // res = biconnected_components(
+  //  output, helper, vtksys_stl::back_inserter(artPoints), vtkGraphIndexMap());
+#elif BOOST_VERSION < 103400    // Boost 1.33.x
+  res = biconnected_components(
+    output, helper, vtksys_stl::back_inserter(artPoints), vtkGraphIndexMap());
+#else                           // Anything after Boost 1.34.x
+  res = biconnected_components(
+    output, helper, vtksys_stl::back_inserter(artPoints), vertex_index_map(vtkGraphIndexMap()));
+#endif
+
+  size_t numComp = res.first;
+
+  // Assign component values to vertices based on the first edge.
+  // If isolated, assign a new value.
+  vtkSmartPointer<vtkIntArray> vertCompArr = vtkSmartPointer<vtkIntArray>::New();
+  if (this->OutputArrayName)
     {
-    const vtkIdType* edges;
-    vtkIdType nedges;
-    output->GetIncidentEdges(u, nedges, edges);
+    vertCompArr->SetName(this->OutputArrayName);
+    }
+  else
+    {
+    vertCompArr->SetName("biconnected component");
+    }
+  vertCompArr->SetNumberOfTuples(output->GetNumberOfVertices());
+  vtkSmartPointer<vtkVertexListIterator> vertIt = vtkSmartPointer<vtkVertexListIterator>::New();
+  vtkSmartPointer<vtkOutEdgeIterator> edgeIt = vtkSmartPointer<vtkOutEdgeIterator>::New();
+  output->GetVertices(vertIt);
+  while (vertIt->HasNext())
+    {
+    vtkIdType u = vertIt->Next();
+    output->GetOutEdges(u, edgeIt);
     int comp;
-    if (nedges > 0)
+    if (edgeIt->HasNext())
       {
-      int edgeIndex =0;
-      int value = edgeComps->GetValue(edges[edgeIndex]);
-      while( (value == -1) && (edgeIndex < nedges-1))
-        {
-        edgeIndex++;
-        value = edgeComps->GetValue(edges[edgeIndex]);
-        }
+      vtkOutEdgeType e = edgeIt->Next();
+      int value = edgeCompArr->GetValue(e.Id);
       comp = value;
       }
     else
@@ -127,7 +138,7 @@ int vtkBoostBiconnectedComponents::RequestData(
       comp = numComp;
       numComp++;
       }
-    vertComps->InsertNextValue(comp);
+    vertCompArr->SetValue(u, comp);
     }
 
   // Articulation points belong to multiple biconnected components.
@@ -136,14 +147,12 @@ int vtkBoostBiconnectedComponents::RequestData(
   vector<vtkIdType>::size_type i;
   for (i = 0; i < artPoints.size(); i++)
     {
-    vertComps->SetValue(artPoints[i], -1);
+    vertCompArr->SetValue(artPoints[i], -1);
     }
 
-  output->GetVertexData()->AddArray(vertComps);
-  vertComps->Delete();
-
-  // Set the graph back to the correct directedness
-  output->SetDirected(input->GetDirected());
+  // Add edge and vertex component arrays to the output
+  output->GetEdgeData()->AddArray(edgeCompArr);
+  output->GetVertexData()->AddArray(vertCompArr);
 
   return 1;
 }
@@ -151,5 +160,8 @@ int vtkBoostBiconnectedComponents::RequestData(
 void vtkBoostBiconnectedComponents::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
+
+  os << indent << "OutputArrayName: "
+     << (this->OutputArrayName ? this->OutputArrayName : "(none)") << endl;
 }
 

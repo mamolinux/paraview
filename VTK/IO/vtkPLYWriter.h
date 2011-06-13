@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPLYWriter.h,v $
+  Module:    vtkPLYWriter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -24,9 +24,7 @@
 // you need to specify a vtkLookupTable to map the scalars to RGB.
 
 // .SECTION Caveats
-// PLY does not handle big endian versus little endian correctly. Also,
-// this class is compiled into VTK only if the PLY library is found
-// during the make process (using CMake).
+// PLY does not handle big endian versus little endian correctly.
 
 // .SECTION See Also
 // vtkPLYReader
@@ -53,7 +51,7 @@ class VTK_IO_EXPORT vtkPLYWriter : public vtkPolyDataWriter
 {
 public:
   static vtkPLYWriter *New();
-  vtkTypeRevisionMacro(vtkPLYWriter,vtkPolyDataWriter);
+  vtkTypeMacro(vtkPLYWriter,vtkPolyDataWriter);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVServerSocket.cxx,v $
+  Module:    vtkPVServerSocket.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkObjectFactory.h"
 
 vtkStandardNewMacro(vtkPVServerSocket);
-vtkCxxRevisionMacro(vtkPVServerSocket, "$Revision: 1.1 $");
 //-----------------------------------------------------------------------------
 vtkPVServerSocket::vtkPVServerSocket()
 {

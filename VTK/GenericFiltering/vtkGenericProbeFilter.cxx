@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGenericProbeFilter.cxx,v $
+  Module:    vtkGenericProbeFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -30,7 +30,6 @@
 #include "vtkGenericAttributeCollection.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-vtkCxxRevisionMacro(vtkGenericProbeFilter, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkGenericProbeFilter);
 
 //----------------------------------------------------------------------------
@@ -165,7 +164,7 @@ int vtkGenericProbeFilter::RequestData(
     {
     if ( !(ptId % progressInterval) )
       {
-      this->UpdateProgress((double)ptId/numPts);
+      this->UpdateProgress(static_cast<double>(ptId)/numPts);
       abort = GetAbortExecute();
       }
 
@@ -215,7 +214,7 @@ int vtkGenericProbeFilter::RequestData(
   // depends on source scalartype not input scalartype
   if (output->IsA("vtkImageData"))
     {
-    vtkImageData *out = (vtkImageData*)output;
+    vtkImageData *out = static_cast<vtkImageData *>(output);
     vtkDataArray *s = outputPD->GetScalars();
     out->SetScalarType(s->GetDataType());
     out->SetNumberOfScalarComponents(s->GetNumberOfComponents());

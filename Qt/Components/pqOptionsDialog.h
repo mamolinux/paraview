@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqOptionsDialog.h,v $
+   Module:    pqOptionsDialog.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -72,7 +72,15 @@ public:
   /// \param applyNeeded True if there are changes to apply.
   void setApplyNeeded(bool applyNeeded);
 
-  //void addOptions(const QString &path, pqOptionsPage *options);
+  /// \brief
+  ///   Adds a page to the options dialog.
+  ///
+  /// When the options object is a page container, the path parameter
+  /// becomes the path prefix for the container pages.
+  ///
+  /// \param path The name hierarchy for the options page.
+  /// \param options The options page.
+  void addOptions(const QString &path, pqOptionsPage *options);
 
   /// \brief
   ///   Adds a container to the options dialog.
@@ -103,6 +111,13 @@ public slots:
 
   /// Calls each page to reset any changes.
   void resetChanges();
+
+signals:
+  /// Emitted before the option changes are applied.
+  void aboutToApplyChanges();
+
+  /// Emitted after the option changes have been applied.
+  void appliedChanges();
 
 private slots:
   /// Changes the current page to match the user selection.

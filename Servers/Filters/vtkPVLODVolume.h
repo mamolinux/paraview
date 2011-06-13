@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVLODVolume.h,v $
+  Module:    vtkPVLODVolume.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -32,7 +32,7 @@ class vtkMapper;
 class VTK_EXPORT vtkPVLODVolume : public vtkVolume
 {
 public:
-  vtkTypeRevisionMacro(vtkPVLODVolume,vtkVolume);
+  vtkTypeMacro(vtkPVLODVolume,vtkVolume);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   static vtkPVLODVolume *New();

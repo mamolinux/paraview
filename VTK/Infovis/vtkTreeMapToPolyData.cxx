@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTreeMapToPolyData.cxx,v $
+  Module:    vtkTreeMapToPolyData.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,40 +12,36 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
-
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 #include "vtkTreeMapToPolyData.h"
 
-#include <vtkCellArray.h>
-#include <vtkCellData.h>
-#include <vtkMath.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-#include <vtkIdTypeArray.h>
-#include <vtkFloatArray.h>
-#include "vtkAbstractGraph.h"
+#include "vtkCellArray.h"
+#include "vtkCellData.h"
+#include "vtkFloatArray.h"
+#include "vtkMath.h"
+#include "vtkIdTypeArray.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkObjectFactory.h"
+#include "vtkPointData.h"
 #include "vtkTree.h"
 
-vtkCxxRevisionMacro(vtkTreeMapToPolyData, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkTreeMapToPolyData);
 
 vtkTreeMapToPolyData::vtkTreeMapToPolyData()
 {
-  this->RectanglesFieldName = 0;
-  this->SetRectanglesFieldName("rectangles");
-  this->LevelsFieldName = 0;
+  this->SetRectanglesArrayName("area");
+  this->SetLevelArrayName("level");
   this->LevelDeltaZ = 0.001;
+  this->AddNormals = true;
 }
 
 vtkTreeMapToPolyData::~vtkTreeMapToPolyData()
 {
-  this->SetRectanglesFieldName(0);
-  this->SetLevelsFieldName(0);
 }
 
 int vtkTreeMapToPolyData::FillInputPortInformation(int vtkNotUsed(port), vtkInformation* info)
@@ -80,14 +76,15 @@ int vtkTreeMapToPolyData::RequestData(
   normals->SetNumberOfTuples(inputTree->GetNumberOfVertices()*4);
   normals->SetName("normals");
 
-  vtkDataArray* levelArray = NULL;
-  if (this->LevelsFieldName)
+  vtkDataArray* coordArray = this->GetInputArrayToProcess(0, inputTree);
+  if (!coordArray)
     {
-    levelArray = inputTree->GetPointData()->GetArray(this->LevelsFieldName);
+    vtkErrorMacro("Area array not found.");
+    return 0;
     }
-  
+  vtkDataArray* levelArray = this->GetInputArrayToProcess(1, inputTree);
+
   // Now set the point coordinates, normals, and insert the cell
-  vtkDataArray *coordArray = inputTree->GetPointData()->GetArray(this->RectanglesFieldName);
   for (int i = 0; i < inputTree->GetNumberOfVertices(); i++)
     {
     // Grab coords from the input
@@ -137,15 +134,18 @@ int vtkTreeMapToPolyData::RequestData(
     }
 
   // Pass the input point data to the output cell data :)
-  outputPoly->GetCellData()->PassData(inputTree->GetPointData());
+  outputPoly->GetCellData()->PassData(inputTree->GetVertexData());
   
   // Set the output points and cells
   outputPoly->SetPoints(outputPoints);
   outputPoly->SetPolys(outputCells);
 
-  // Set the point normals
-  outputPoly->GetPointData()->AddArray(normals);
-  outputPoly->GetPointData()->SetActiveNormals("normals");
+  if( this->AddNormals )
+  {
+      // Set the point normals
+    outputPoly->GetPointData()->AddArray(normals);
+    outputPoly->GetPointData()->SetActiveNormals("normals");
+  }
 
   // Clean up.
   normals->Delete();
@@ -158,7 +158,6 @@ int vtkTreeMapToPolyData::RequestData(
 void vtkTreeMapToPolyData::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
-  os << indent << "LevelsFieldName: " << (this->LevelsFieldName ? this->LevelsFieldName : "(none)") << endl;
-  os << indent << "RectanglesFieldName: " << (this->RectanglesFieldName ? this->RectanglesFieldName : "(none)") << endl;
   os << indent << "LevelDeltaZ: " << this->LevelDeltaZ << endl;
+  os << indent << "AddNormals: " << this->AddNormals << endl;
 }

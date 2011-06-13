@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMIceTCompositeViewProxy.h,v $
+  Module:    vtkSMIceTCompositeViewProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,7 @@ class VTK_EXPORT vtkSMIceTCompositeViewProxy : public vtkSMMultiProcessRenderVie
 {
 public:
   static vtkSMIceTCompositeViewProxy* New();
-  vtkTypeRevisionMacro(vtkSMIceTCompositeViewProxy, vtkSMMultiProcessRenderView);
+  vtkTypeMacro(vtkSMIceTCompositeViewProxy, vtkSMMultiProcessRenderView);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -162,6 +162,10 @@ protected:
   // ID used to identify renders with the MultiViewManager.
   int RenderersID;
 
+  // A flag that can be turned off by subclasses when they do not 
+  // drive vtkIceTRenderers. In that case we do not want to call nonexistant
+  // methods related to vtkIceTRenderer
+  bool UsingIceTRenderers;
 private:
   vtkSMIceTCompositeViewProxy(const vtkSMIceTCompositeViewProxy&); // Not implemented
   void operator=(const vtkSMIceTCompositeViewProxy&); // Not implemented

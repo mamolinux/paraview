@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkHoverWidget.cxx,v $
+  Module:    vtkHoverWidget.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkCallbackCommand.h"
 #include "vtkEvent.h"
 
-vtkCxxRevisionMacro(vtkHoverWidget, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkHoverWidget);
 
 //-------------------------------------------------------------------------
@@ -55,7 +54,7 @@ vtkHoverWidget::vtkHoverWidget()
                                           vtkWidgetEvent::TimedOut,
                                           this, vtkHoverWidget::HoverAction);
   this->CallbackMapper->SetCallbackMethod(vtkCommand::KeyPressEvent,
-                                          vtkEvent::AnyModifier, 13, 1, NULL,
+                                          vtkEvent::AnyModifier, 13, 1, "Return",
                                           vtkWidgetEvent::Select,
                                           this, vtkHoverWidget::SelectAction);
 }

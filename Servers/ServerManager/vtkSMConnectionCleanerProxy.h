@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMConnectionCleanerProxy.h,v $
+  Module:    vtkSMConnectionCleanerProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -38,7 +38,7 @@ class VTK_EXPORT vtkSMConnectionCleanerProxy : public vtkSMProxy
 {
 public:
   static vtkSMConnectionCleanerProxy* New();
-  vtkTypeRevisionMacro(vtkSMConnectionCleanerProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMConnectionCleanerProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 protected:

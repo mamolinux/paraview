@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMUnstructuredGridVolumeRepresentationProxy.cxx,v $
+  Module:    vtkSMUnstructuredGridVolumeRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,6 +25,7 @@
 #include "vtkPVDataInformation.h"
 #include "vtkPVOpenGLExtensionsInformation.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkSmartPointer.h"
 #include "vtkSMDataTypeDomain.h"
 #include "vtkSMIceTMultiDisplayRenderViewProxy.h"
@@ -37,7 +38,6 @@
 #include "vtkSMStringVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMUnstructuredGridVolumeRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMUnstructuredGridVolumeRepresentationProxy, "$Revision: 1.13 $");
 //----------------------------------------------------------------------------
 vtkSMUnstructuredGridVolumeRepresentationProxy::vtkSMUnstructuredGridVolumeRepresentationProxy()
 {
@@ -289,8 +289,8 @@ void vtkSMUnstructuredGridVolumeRepresentationProxy::DetermineVolumeSupport()
     this->VolumeFilter->GetProperty("Input")->GetDomain("input_type"));
   if (domain && domain->IsInDomain(this->GetInputProxy(), this->OutputPort))
     {
-
-    vtkPVDataInformation* datainfo = this->GetInputProxy()->GetDataInformation();
+    vtkPVDataInformation* datainfo = 
+      this->GetInputProxy()->GetDataInformation();
     if (datainfo->GetNumberOfCells() < 1000000)
       {
       this->SupportsZSweepMapper = 1;
@@ -580,33 +580,32 @@ vtkSMProxy* vtkSMUnstructuredGridVolumeRepresentationProxy::ConvertSelection(
 
   vtkSmartPointer<vtkSelection> mySelection = 
     vtkSmartPointer<vtkSelection>::New();
-  mySelection->GetProperties()->Copy(userSel->GetProperties(), 0);
 
-  unsigned int numChildren = userSel->GetNumberOfChildren();
-  for (unsigned int cc=0; cc < numChildren; cc++)
+  unsigned int numNodes = userSel->GetNumberOfNodes();
+  for (unsigned int cc=0; cc < numNodes; cc++)
     {
-    vtkSelection* child = userSel->GetChild(cc);
-    vtkInformation* properties = child->GetProperties();
+    vtkSelectionNode* node = userSel->GetNode(cc);
+    vtkInformation* properties = node->GetProperties();
     // If there is no PROP_ID or PROP key set, we assume the selection
     // is valid on all representations
     bool hasProp = true;
-    if (properties->Has(vtkSelection::PROP_ID()))
+    if (properties->Has(vtkSelectionNode::PROP_ID()))
       {
       hasProp = false;
       vtkClientServerID propId;
 
       propId.ID = static_cast<vtkTypeUInt32>(properties->Get(
-        vtkSelection::PROP_ID()));
+        vtkSelectionNode::PROP_ID()));
       if (propId == this->VolumeActor->GetID())
         {
         hasProp = true;
         }
       }
-    else if(properties->Has(vtkSelection::PROP()))
+    else if(properties->Has(vtkSelectionNode::PROP()))
       {
       hasProp = false;
       vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
-      if (properties->Get(vtkSelection::PROP()) == 
+      if (properties->Get(vtkSelectionNode::PROP()) == 
         pm->GetObjectFromID(this->VolumeActor->GetID()))
         {
         hasProp = true;
@@ -614,14 +613,14 @@ vtkSMProxy* vtkSMUnstructuredGridVolumeRepresentationProxy::ConvertSelection(
       }
     if(hasProp)
       {
-      vtkSelection* myChild = vtkSelection::New();
-      myChild->ShallowCopy(child);
-      mySelection->AddChild(myChild);
-      myChild->Delete();
+      vtkSelectionNode* myNode = vtkSelectionNode::New();
+      myNode->ShallowCopy(node);
+      mySelection->AddNode(myNode);
+      myNode->Delete();
       }
     }
 
-  if (mySelection->GetNumberOfChildren() == 0)
+  if (mySelection->GetNumberOfNodes() == 0)
     {
     return 0;
     }
@@ -635,16 +634,74 @@ vtkSMProxy* vtkSMUnstructuredGridVolumeRepresentationProxy::ConvertSelection(
 }
 
 //----------------------------------------------------------------------------
+void vtkSMUnstructuredGridVolumeRepresentationProxy::SetSelectedMapperIndex(int index)
+{
+  this->SelectedMapperIndex = index;
+  switch (index)
+    {
+    case vtkSMUnstructuredGridVolumeRepresentationProxy::PROJECTED_TETRA_VOLUME_MAPPER:
+      this->SetVolumeMapperToPTCM();
+      break;
+    case vtkSMUnstructuredGridVolumeRepresentationProxy::HAVS_VOLUME_MAPPER:
+      this->SetVolumeMapperToHAVSCM();
+      break;
+    case vtkSMUnstructuredGridVolumeRepresentationProxy::ZSWEEP_VOLUME_MAPPER:
+      this->SetVolumeMapperToZSweepCM();
+      break;
+    case vtkSMUnstructuredGridVolumeRepresentationProxy::BUNYK_RAY_CAST_VOLUME_MAPPER:
+      this->SetVolumeMapperToBunykCM();
+      break;
+    default:
+      vtkDebugMacro("Unknown volume mapper index " << index);
+      break;
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkSMUnstructuredGridVolumeRepresentationProxy::SetSelectedMapperIndexIfSupported(int index)
+{
+
+  if (index == vtkSMUnstructuredGridVolumeRepresentationProxy::PROJECTED_TETRA_VOLUME_MAPPER)
+    {
+    this->SetVolumeMapperToPTCM();
+    }
+  else if (index == vtkSMUnstructuredGridVolumeRepresentationProxy::HAVS_VOLUME_MAPPER
+          && this->GetSupportsHAVSMapper())
+    {
+    this->SetVolumeMapperToHAVSCM();
+    }
+  else if (index == vtkSMUnstructuredGridVolumeRepresentationProxy::ZSWEEP_VOLUME_MAPPER
+           && this->GetSupportsZSweepMapper())
+    {
+    this->SetVolumeMapperToZSweepCM();
+    }
+  else if (index == vtkSMUnstructuredGridVolumeRepresentationProxy::BUNYK_RAY_CAST_VOLUME_MAPPER
+           && this->GetSupportsBunykMapper())
+    {
+    this->SetVolumeMapperToBunykCM();
+    }
+  else
+    {
+    vtkDebugMacro("Requested volume mapper index " << index << " is not supported.");
+    return;
+    }
+
+  // Only set the index if we were successful
+  this->SelectedMapperIndex = index;
+}
+
+//----------------------------------------------------------------------------
 void vtkSMUnstructuredGridVolumeRepresentationProxy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
-  os << indent << "VolumeFilterProxy: " << this->VolumeFilter << endl;
+  os << indent << "VolumeFilter: " << this->VolumeFilter << endl;
   os << indent << "VolumePropertyProxy: " << this->VolumeProperty << endl;
   os << indent << "VolumeActorProxy: " << this->VolumeActor << endl;
   os << indent << "SupportsHAVSMapper: " << this->SupportsHAVSMapper << endl;
   os << indent << "SupportsBunykMapper: " << this->SupportsBunykMapper << endl;
   os << indent << "SupportsZSweepMapper: " << this->SupportsZSweepMapper << endl;
   os << indent << "RenderViewExtensionsTested: " << this->RenderViewExtensionsTested << endl;
+  os << indent << "SelectedMapperIndex: " << this->SelectedMapperIndex << endl;
 }
 
 

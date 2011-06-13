@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: compress_func_body.h,v 1.4 2005/01/06 16:50:12 kmorel Exp $ */
+/* Id */
 
 /* This is not a traditional header file, but rather a "macro" file that
  * defines the body of a compression function.  In general, there are many

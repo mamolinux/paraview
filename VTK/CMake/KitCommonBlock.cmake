@@ -6,6 +6,11 @@ VTK_MAKE_INSTANTIATOR3(vtk${KIT}Instantiator KitInstantiator_SRCS
 
 ADD_LIBRARY(vtk${KIT} ${Kit_SRCS} ${Kit_EXTRA_SRCS} ${KitInstantiator_SRCS})
 SET(KIT_LIBRARY_TARGETS ${KIT_LIBRARY_TARGETS} vtk${KIT})
+# Add target specific compile flags for ABI setttings
+IF(VTK_ABI_CXX_FLAGS)
+  SET_PROPERTY(TARGET vtk${KIT} APPEND 
+    PROPERTY COMPILE_FLAGS "${VTK_ABI_CXX_FLAGS}")
+ENDIF(VTK_ABI_CXX_FLAGS)
 
 # Allow the user to customize their build with some local options
 #
@@ -34,7 +39,7 @@ IF (VTK_WRAP_JAVA)
   INCLUDE(KitCommonJavaWrapBlock)
 ENDIF (VTK_WRAP_JAVA)
 
-TARGET_LINK_LIBRARIES(vtk${KIT} ${KIT_LIBS})
+TARGET_LINK_LIBRARIES(vtk${KIT} ${KIT_INTERFACE_LIBRARIES} ${KIT_LIBS})
 
 IF(NOT VTK_INSTALL_NO_LIBRARIES)
   INSTALL(TARGETS vtk${KIT} 
@@ -48,7 +53,9 @@ IF(NOT VTK_INSTALL_NO_DEVELOPMENT)
     GET_FILENAME_COMPONENT(__fname ${__file} ABSOLUTE)
     GET_FILENAME_COMPONENT(__fname.path ${__fname} PATH)
     GET_FILENAME_COMPONENT(__fname.name ${__fname} NAME_WE)
-    SET(__files.h ${__files.h} "${__fname.path}/${__fname.name}.h")
+    IF ( EXISTS "${__fname.path}/${__fname.name}.h" )
+      SET(__files.h ${__files.h} "${__fname.path}/${__fname.name}.h")
+    ENDIF ( EXISTS "${__fname.path}/${__fname.name}.h" )
   ENDFOREACH(__file)
   INSTALL(FILES ${__files.h}
     DESTINATION ${VTK_INSTALL_INCLUDE_DIR_CM24}
@@ -73,3 +80,7 @@ IF(VTK_LIBRARY_PROPERTIES)
     ${VTK_LIBRARY_PROPERTIES}
     )
 ENDIF(VTK_LIBRARY_PROPERTIES)
+# Mark KIT_INTERFACE_LIBRARIES as LINK_INTERFACE_LIBRARIES such that any executable
+# or library that links vtk${KIT} also links against KIT_INTERFACE_LIBRARIES
+TARGET_LINK_LIBRARIES(vtk${KIT} LINK_INTERFACE_LIBRARIES ${KIT_INTERFACE_LIBRARIES})
+

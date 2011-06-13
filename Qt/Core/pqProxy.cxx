@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqProxy.cxx,v $
+   Module:    pqProxy.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -255,7 +255,8 @@ void pqProxy::setDefaultPropertyValues()
   vtkSMProxy* proxy = this->getProxy();
 
   // If this is a compound proxy, its property values will be set from XML
-  if(proxy->IsA("vtkSMCompoundProxy"))
+  // This seems like a hack. Need some graceful solution.
+  if(proxy->IsA("vtkSMCompoundSourceProxy"))
     {
     return;
     }
@@ -303,6 +304,7 @@ void pqProxy::setDefaultPropertyValues()
     }
 
   iter->Delete();
+  proxy->UpdateVTKObjects();
 }
 
 //-----------------------------------------------------------------------------

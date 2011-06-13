@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMScalarBarActorProxy.cxx,v $
+  Module:    vtkSMScalarBarActorProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,7 +25,6 @@
 #include "vtkSMPropertyIterator.h"
 
 vtkStandardNewMacro(vtkSMScalarBarActorProxy);
-vtkCxxRevisionMacro(vtkSMScalarBarActorProxy, "$Revision: 1.7 $");
 //-----------------------------------------------------------------------------
 vtkSMScalarBarActorProxy::vtkSMScalarBarActorProxy()
 {

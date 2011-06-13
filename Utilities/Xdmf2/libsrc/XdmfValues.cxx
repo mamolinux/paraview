@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Values              */
 /*                                                                 */
-/*  Id : $Id: XdmfValues.cxx,v 1.8 2007/07/12 19:10:04 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/12 19:10:04 $ */
-/*  Version : $Revision: 1.8 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -57,14 +57,15 @@ XdmfValues::Inherit(XdmfDataItem *DataItem) {
         XdmfErrorMessage("Error Setting Element");
         return(XDMF_FAIL);
     }
-    if(this->DataDesc && this->DataDescIsMine){
-        delete this->DataDesc;
-    }
-    this->DataDescIsMine = 0;
+    //if(this->DataDesc && this->DataDescIsMine){
+    //    delete this->DataDesc;
+    //}
+    //this->DataDescIsMine = 0;
     if(this->SetDataDesc(DataItem->GetDataDesc()) != XDMF_SUCCESS){
         XdmfErrorMessage("Error Setting DataDesc");
         return(XDMF_FAIL);
     }
+    //this->DataDescIsMine = 0;
     return(XDMF_SUCCESS);
 }
 

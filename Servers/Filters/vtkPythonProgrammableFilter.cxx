@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPythonProgrammableFilter.cxx,v $
+  Module:    vtkPythonProgrammableFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -14,6 +14,7 @@
 =========================================================================*/
 #include "vtkPythonProgrammableFilter.h"
 
+#include "vtkCommand.h"
 #include "vtkDataObject.h"
 #include "vtkDataObjectTypes.h"
 #include "vtkDataSet.h"
@@ -26,10 +27,11 @@
 #include "vtkProcessModule.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
+#include <vtksys/SystemTools.hxx>
+#include <vtkstd/algorithm>
 #include <vtkstd/map>
 #include <vtkstd/string>
 
-vtkCxxRevisionMacro(vtkPythonProgrammableFilter, "$Revision: 1.23 $");
 vtkStandardNewMacro(vtkPythonProgrammableFilter);
 
 //----------------------------------------------------------------------------
@@ -39,29 +41,43 @@ typedef vtkstd::map<vtkstd::string, vtkstd::string> ParametersT;
 class vtkPythonProgrammableFilterImplementation
 {
 public:
-  vtkPythonProgrammableFilterImplementation() :
-    Running(0),
-    Interpretor(NULL)
-  {
-  }
-
-  void DestroyInterpretor()
-    {
-    vtkstd::string script;
-    script  = "";
-    script += "self = 0\n";
-    this->Interpretor->RunSimpleString(script.c_str());
-    this->Interpretor->Delete();
-    this->Interpretor = 0;
-    }
-
-  //state used to get by a reference counting cyclic loop
-  int Running;
-  vtkPVPythonInterpretor* Interpretor;
-  
   // Stores name-value parameters that will be passed to running scripts
   ParametersT Parameters;
 };
+
+vtkPVPythonInterpretor* vtkPythonProgrammableFilter::GlobalPipelineInterpretor = 0;
+
+// Upon disconnect, remove the global interp
+class vtkPythonProgrammableFilterObserver : public vtkCommand
+{
+public:
+  virtual void Execute(vtkObject*, unsigned long, void*)
+    {
+    if (vtkPythonProgrammableFilter::GlobalPipelineInterpretor)
+      {
+      vtkPythonProgrammableFilter::GlobalPipelineInterpretor->Delete();
+      vtkPythonProgrammableFilter::GlobalPipelineInterpretor = 0;
+      }
+    }
+};
+
+//----------------------------------------------------------------------------
+vtkPVPythonInterpretor* vtkPythonProgrammableFilter::GetGlobalPipelineInterpretor()
+{
+  if (!GlobalPipelineInterpretor)
+    {
+    vtkPythonProgrammableFilter::GlobalPipelineInterpretor = vtkPVPythonInterpretor::New();
+    vtkPythonProgrammableFilter::GlobalPipelineInterpretor->SetCaptureStreams(true);
+    const char* argv0 = vtkProcessModule::GetProcessModule()->
+      GetOptions()->GetArgv0();
+    vtkPythonProgrammableFilter::GlobalPipelineInterpretor->InitializeSubInterpretor(
+      1, (char**)&argv0);
+    vtkPythonProgrammableFilterObserver* obs = new vtkPythonProgrammableFilterObserver;
+    vtkProcessModule::GetProcessModule()->AddObserver(vtkCommand::ExitEvent, obs);
+    obs->UnRegister(0);
+    }
+  return vtkPythonProgrammableFilter::GlobalPipelineInterpretor;
+}
 
 //----------------------------------------------------------------------------
 vtkPythonProgrammableFilter::vtkPythonProgrammableFilter() :
@@ -69,84 +85,56 @@ vtkPythonProgrammableFilter::vtkPythonProgrammableFilter() :
 {
   this->Script = NULL;
   this->InformationScript = NULL;
+  this->PythonPath = 0;
+  this->SetExecuteMethod(vtkPythonProgrammableFilter::ExecuteScript, this);
   this->OutputDataSetType = VTK_POLY_DATA;
-}
-
-//----------------------------------------------------------------------------
-void vtkPythonProgrammableFilter::UnRegister(vtkObjectBase *o)
-{
-  this->Superclass::UnRegister(o);
-  if (this->GetReferenceCount() == 4 && 
-      this->Implementation->Interpretor != NULL &&
-      !this->Implementation->Running
-    )
-    {
-    vtkPVPythonInterpretor *cpy = this->Implementation->Interpretor;
-    vtkstd::string script;
-    script  = "";
-    script += "self = 0\n";
-    cpy->RunSimpleString(script.c_str());
-    this->Implementation->Interpretor = NULL;
-    cpy->UnRegister(this);
-    }
 }
 
 //----------------------------------------------------------------------------
 vtkPythonProgrammableFilter::~vtkPythonProgrammableFilter()
 {
-  if (this->Script != NULL)
-    {
-    delete[] this->Script;
-    }
+  this->SetScript(NULL);
   this->SetInformationScript(NULL);
+  this->SetPythonPath(0);
 
-  if (this->Implementation->Interpretor != NULL)
-    {
-    this->Implementation->Interpretor->Delete();
-    }
-    
   delete this->Implementation;
 }
 
 //----------------------------------------------------------------------------
-int vtkPythonProgrammableFilter::RequestInformation(
-  vtkInformation*, 
-  vtkInformationVector**, 
-  vtkInformationVector* outputVector)
-{
-  vtkInformation* outInfo = outputVector->GetInformationObject(0);
-
-  // Setup ExtentTranslator so that all downstream piece requests are
-  // converted to whole extent update requests, as need by the histogram filter.
-  vtkStreamingDemandDrivenPipeline* sddp = 
-    vtkStreamingDemandDrivenPipeline::SafeDownCast(this->GetExecutive());
-  if (strcmp(
-      sddp->GetExtentTranslator(outInfo)->GetClassName(), 
-      "vtkOnePieceExtentTranslator") != 0)
-    {
-    vtkExtentTranslator* et = vtkOnePieceExtentTranslator::New();
-    sddp->SetExtentTranslator(outInfo, et);
-    et->Delete();
-    }
-
-  if (this->InformationScript)
-    {
-    this->Exec(this->InformationScript);    
-    }
-  return 1;
-}
-
-//----------------------------------------------------------------------------
 int vtkPythonProgrammableFilter::RequestDataObject(
-  vtkInformation* inInfo, 
+  vtkInformation* vtkNotUsed(request), 
   vtkInformationVector** inputVector , 
   vtkInformationVector* outputVector)
 {
   if (this->OutputDataSetType == VTK_DATA_SET)
     {
-    return this->Superclass::RequestDataObject(
-      inInfo, inputVector, outputVector
-      );
+    // Output type is same as input
+    vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
+    if (!inInfo)
+      {
+      return 0;
+      }
+    vtkDataObject *input = inInfo->Get(vtkDataObject::DATA_OBJECT());
+    if (input)
+      {
+      // for each output
+      for(int i=0; i < this->GetNumberOfOutputPorts(); ++i)
+        {
+        vtkInformation* info = outputVector->GetInformationObject(i);
+        vtkDataObject *output = info->Get(vtkDataObject::DATA_OBJECT());
+        
+        if (!output || !output->IsA(input->GetClassName())) 
+          {
+          vtkDataObject* newOutput = input->NewInstance();
+          newOutput->SetPipelineInformation(info);
+          newOutput->Delete();
+          this->GetOutputPortInformation(0)->Set(
+            vtkDataObject::DATA_EXTENT_TYPE(), newOutput->GetExtentType());
+          }
+        }
+      return 1;
+      }
+    return 0;
     }
 
   const char *outTypeStr = 
@@ -178,28 +166,36 @@ int vtkPythonProgrammableFilter::RequestDataObject(
 }
 
 //----------------------------------------------------------------------------
-void vtkPythonProgrammableFilter::SetScript(const char *script)
-{  
-  if (script == NULL)
+int vtkPythonProgrammableFilter::RequestInformation(
+  vtkInformation*, 
+  vtkInformationVector**, 
+  vtkInformationVector* outputVector)
+{
+  vtkInformation* outInfo = outputVector->GetInformationObject(0);
+
+  // Setup ExtentTranslator so that all downstream piece requests are
+  // converted to whole extent update requests, as need by the histogram filter.
+  vtkStreamingDemandDrivenPipeline* sddp = 
+    vtkStreamingDemandDrivenPipeline::SafeDownCast(this->GetExecutive());
+  if (strcmp(
+      sddp->GetExtentTranslator(outInfo)->GetClassName(), 
+      "vtkOnePieceExtentTranslator") != 0)
     {
-    return;
+    vtkExtentTranslator* et = vtkOnePieceExtentTranslator::New();
+    sddp->SetExtentTranslator(outInfo, et);
+    et->Delete();
     }
 
-  if (this->Script != NULL)
+  if (this->InformationScript)
     {
-    delete[] this->Script;
+    this->Exec(this->InformationScript, "RequestInformation");
     }
-  
-  int len = strlen(script) + 1;
-  this->Script = new char[len];
-  memcpy(this->Script, script, len-1);   
-  this->Script[len-1] = 0;
-  this->SetExecuteMethod(vtkPythonProgrammableFilter::ExecuteScript, this);
-  this->Modified();
+  return 1;
 }
 
 //----------------------------------------------------------------------------
-void vtkPythonProgrammableFilter::SetParameter(const char *raw_name, const char *raw_value)
+void vtkPythonProgrammableFilter::SetParameter(const char *raw_name, 
+                                               const char *raw_value)
 {
   const vtkstd::string name = raw_name ? raw_name : "";
   const vtkstd::string value = raw_value ? raw_value : "";
@@ -226,70 +222,159 @@ void vtkPythonProgrammableFilter::ExecuteScript(void *arg)
 {  
   vtkPythonProgrammableFilter *self = 
     static_cast<vtkPythonProgrammableFilter*>(arg);
-  if (self != NULL)
+  if (self)
     {
-    self->Exec();
+    self->Exec(self->GetScript(), "RequestData");
     }
 }
 
 //----------------------------------------------------------------------------
-void vtkPythonProgrammableFilter::Exec(const char* script)
+void vtkPythonProgrammableFilter::Exec(const char* script,
+                                       const char* funcname)
 {
   if (!script || !strlen(script))
     {
     return;
     }
 
-  this->Implementation->Running = 1;
-  if (this->Implementation->Interpretor == NULL)
-    {
-    this->Implementation->Interpretor = vtkPVPythonInterpretor::New();
-    this->Implementation->Interpretor->SetCaptureStreams(true);
-    const char* argv0 = vtkProcessModule::GetProcessModule()->
-      GetOptions()->GetArgv0();
-    this->Implementation->Interpretor->InitializeSubInterpretor(1, (char**)&argv0);
 
-    char addrofthis[1024];
-    sprintf(addrofthis, "%p", this);    
-    char *aplus = addrofthis; 
-    if ((addrofthis[0] == '0') && ((addrofthis[1] == 'x') || addrofthis[1] == 'X'))
+  // Prepend the paths defined in PythonPath to sys.path
+  if (this->PythonPath)
+    {
+    vtkstd::string pathscript;
+    pathscript += "import sys\n";
+    vtkstd::vector<vtksys::String> paths = vtksys::SystemTools::SplitString(
+      this->PythonPath, ';');
+    for (unsigned int cc=0; cc < static_cast<unsigned int>(paths.size()); cc++)
       {
-      aplus += 2; //skip over "0x"
+      if (!paths[cc].empty())
+        {
+        pathscript += "if not ";
+        pathscript += paths[cc];
+        pathscript += " in sys.path:\n";
+        pathscript += "  sys.path.insert(0, ";
+        pathscript += paths[cc];
+        pathscript += ")\n";
+        vtkPythonProgrammableFilter::GetGlobalPipelineInterpretor()->RunSimpleString(pathscript.c_str());
+        }
       }
-    vtkstd::string initscript;
-    initscript  = "";
-    initscript += "import paraview;\n";
-    initscript += "self = paraview.vtkProgrammableFilter('";
-    initscript += aplus;
-    initscript +=  "');\n";
-    
-    for(
-      ParametersT::const_iterator parameter = this->Implementation->Parameters.begin();
+    }
+
+  // Construct a script that defines a function
+  vtkstd::string fscript;
+  fscript  = "def ";
+  fscript += funcname;
+
+  // Set the parameters defined by user.
+  fscript += "(self, inputs = None, output = None):\n";
+  for(ParametersT::const_iterator parameter = 
+        this->Implementation->Parameters.begin();
       parameter != this->Implementation->Parameters.end();
       ++parameter)
-      {
-      initscript += parameter->first + " = " + parameter->second + "\n";
-      } 
-    
-    this->Implementation->Interpretor->RunSimpleString(initscript.c_str());
-    }
-  this->Implementation->Interpretor->RunSimpleString(script);
+    {
+    fscript += "  " + parameter->first + " = " + parameter->second + "\n";
+    } 
+  
+  // Indent user script
+  fscript += "  ";
 
-  this->Implementation->Interpretor->FlushMessages();
-  this->Implementation->DestroyInterpretor();
-  this->Implementation->Running = 0;
+  // Replace tabs with two spaces
+  vtkstd::string orgscript;
+  size_t len = strlen(script);
+  for(size_t i=0; i< len; i++)
+    {
+    if (script[i] == '\t')
+      {
+      orgscript += "  ";
+      }
+    else
+      {
+      orgscript.push_back(script[i]);
+      }
+    }
+  // Remove DOS line endings. They confuse the indentation code below.
+  orgscript.erase(
+    vtkstd::remove(orgscript.begin(), orgscript.end(), '\r'), orgscript.end());
+
+  vtkstd::string::iterator it = orgscript.begin();
+  for(; it != orgscript.end(); it++)
+    {
+    fscript += *it;
+    // indent new lines
+    if (*it == '\n')
+      {
+      fscript += "  ";
+      }
+    }
+  fscript += "\n";
+  vtkPythonProgrammableFilter::GetGlobalPipelineInterpretor()->RunSimpleString(fscript.c_str());
+
+  vtkstd::string runscript;
+
+  runscript += "from paraview import vtk\n";
+  runscript += "from paraview import servermanager\n";
+  runscript += "if servermanager.progressObserverTag:\n";
+  runscript += "  servermanager.ToggleProgressPrinting()\n";
+  runscript += "hasnumpy = True\n";
+  runscript += "try:\n";
+  runscript += "  from numpy import *\n";
+  runscript += "except ImportError:\n";
+  runscript += "  hasnumpy = False\n";
+  runscript += "if hasnumpy:\n";
+  runscript += "  from paraview.vtk import dataset_adapter\n";
+  runscript += "  from paraview.vtk.algorithms import *\n";
+
+  // Set self to point to this
+  char addrofthis[1024];
+  sprintf(addrofthis, "%p", this);    
+  char *aplus = addrofthis; 
+  if ((addrofthis[0] == '0') && 
+      ((addrofthis[1] == 'x') || addrofthis[1] == 'X'))
+    {
+    aplus += 2; //skip over "0x"
+    }
+
+  // Call the function
+  runscript += "myarg = ";
+  runscript += "vtk.vtkProgrammableFilter('";
+  runscript += aplus;
+  runscript += "')\n";
+  runscript += "if hasnumpy:\n";
+  runscript += "  inputs = []\n";
+  runscript += "  index = 0\n";
+  int numinps = this->GetNumberOfInputConnections(0);
+  for (int i=0; i<numinps; i++)
+    {
+    runscript += 
+      "  inputs.append(dataset_adapter.WrapDataObject(myarg.GetInputDataObject(0, index)))\n";
+    runscript += "  index += 1\n";
+    }
+  runscript += "  output = dataset_adapter.WrapDataObject(myarg.GetOutputDataObject(0))\n";
+  runscript += "else:\n";
+  runscript += "  inputs = None\n";
+  runscript += "  output = None\n";
+  
+  // Call the function
+  runscript += funcname;
+  runscript += "(myarg, inputs, output)\n";
+  runscript += "del inputs\n";
+  runscript += "del output\n";
+  runscript += "del myarg\n";
+  runscript += "import gc\n";
+  runscript += "gc.collect()\n";
+
+  vtkPythonProgrammableFilter::GetGlobalPipelineInterpretor()->RunSimpleString(runscript.c_str());
+  vtkPythonProgrammableFilter::GetGlobalPipelineInterpretor()->FlushMessages();
 }
 
 //----------------------------------------------------------------------------
-void vtkPythonProgrammableFilter::Exec()
+int vtkPythonProgrammableFilter::FillOutputPortInformation(
+  int vtkNotUsed(port), vtkInformation* info)
 {
-  if (this->Script == NULL)
-    {
-    return;
-    }
-  this->Exec(this->Script);
+  // now add our info
+  info->Set(vtkDataObject::DATA_TYPE_NAME(), "vtkDataObject");
+  return 1;
 }
-
 
 //----------------------------------------------------------------------------
 int vtkPythonProgrammableFilter::FillInputPortInformation(
@@ -301,7 +386,7 @@ int vtkPythonProgrammableFilter::FillInputPortInformation(
     }
   if(port==0)
     {
-    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");
+    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataObject");
     info->Set(vtkAlgorithm::INPUT_IS_REPEATABLE(), 1);
     info->Set(vtkAlgorithm::INPUT_IS_OPTIONAL(), 1);
     }
@@ -313,4 +398,6 @@ void vtkPythonProgrammableFilter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
   os << indent << "OutputDataSetType: " << this->OutputDataSetType << endl;
+  os << indent << "PythonPath: " 
+    << (this->PythonPath? this->PythonPath : "(none)") << endl;
 }

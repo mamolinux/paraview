@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMaskPoints.cxx,v $
+  Module:    vtkMaskPoints.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -24,7 +24,6 @@
 #include "vtkPoints.h"
 #include "vtkPolyData.h"
 
-vtkCxxRevisionMacro(vtkMaskPoints, "$Revision: 1.48 $");
 vtkStandardNewMacro(vtkMaskPoints);
 
 //----------------------------------------------------------------------------
@@ -35,6 +34,7 @@ vtkMaskPoints::vtkMaskPoints()
   this->RandomMode = 0;
   this->MaximumNumberOfPoints = VTK_LARGE_ID;
   this->GenerateVertices = 0;
+  this->SingleVertexPerCell = 0;
 }
 
 //----------------------------------------------------------------------------
@@ -47,7 +47,7 @@ int vtkMaskPoints::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkDataSet *input = vtkDataSet::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *output = vtkPolyData::SafeDownCast(
@@ -92,7 +92,7 @@ int vtkMaskPoints::RequestData(
     {
     double cap;
     
-    if (((double)numPts/this->OnRatio) > this->MaximumNumberOfPoints)
+    if ((static_cast<double>(numPts)/this->OnRatio) > this->MaximumNumberOfPoints)
       {
       cap = 2.0*numPts/this->MaximumNumberOfPoints - 1;
       }
@@ -103,7 +103,7 @@ int vtkMaskPoints::RequestData(
 
     for (ptId = this->Offset; 
     (ptId < numPts) && (id < this->MaximumNumberOfPoints) && !abort;  
-    ptId += (1 + (int)((double)vtkMath::Random()*cap)) )
+         ptId += (1 + static_cast<int>(static_cast<double>(vtkMath::Random())*cap)) )
       {
       input->GetPoint(ptId, x);
       id = newPts->InsertNextPoint(x);
@@ -137,8 +137,15 @@ int vtkMaskPoints::RequestData(
   if ( this->GenerateVertices )
     {
     vtkCellArray *verts = vtkCellArray::New();
-    verts->Allocate(verts->EstimateSize(1,id+1));
-    verts->InsertNextCell(id+1);
+    if (this->SingleVertexPerCell)
+      {
+      verts->Allocate(id*2);
+      }
+    else 
+      {
+      verts->Allocate(verts->EstimateSize(1,id+1));
+      verts->InsertNextCell(id+1);
+      }
     for ( ptId=0; ptId<(id+1) && !abort; ptId++)
       {
       if ( ! (ptId % progressInterval) ) //abort/progress
@@ -146,7 +153,15 @@ int vtkMaskPoints::RequestData(
         this->UpdateProgress (0.5+0.5*ptId/(id+1));
         abort = this->GetAbortExecute();
         }
-      verts->InsertCellPoint(ptId);
+      if (this->SingleVertexPerCell)
+        {
+          verts->InsertNextCell(1,&ptId);
+        }
+      else 
+        {
+        verts->InsertCellPoint(ptId);
+        }
+
       }
     output->SetVerts(verts);
     verts->Delete();
@@ -179,6 +194,8 @@ void vtkMaskPoints::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Generate Vertices: " 
      << (this->GenerateVertices ? "On\n" : "Off\n");
+  os << indent << "SingleVertexPerCell: " 
+     << (this->SingleVertexPerCell ? "On\n" : "Off\n");
   os << indent << "MaximumNumberOfPoints: " 
      << this->MaximumNumberOfPoints << "\n";
   os << indent << "On Ratio: " << this->OnRatio << "\n";

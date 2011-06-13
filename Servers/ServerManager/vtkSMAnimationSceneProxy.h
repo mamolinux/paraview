@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAnimationSceneProxy.h,v $
+  Module:    vtkSMAnimationSceneProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,12 +28,14 @@
 
 class vtkAnimationScene;
 class vtkSMViewProxy;
+class vtkSMTimeKeeperProxy;
+class vtkCommand;
 
 class VTK_EXPORT vtkSMAnimationSceneProxy : public vtkSMAnimationCueProxy
 {
 public:
   static vtkSMAnimationSceneProxy* New();
-  vtkTypeRevisionMacro(vtkSMAnimationSceneProxy, vtkSMAnimationCueProxy);
+  vtkTypeMacro(vtkSMAnimationSceneProxy, vtkSMAnimationCueProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -76,15 +78,40 @@ public:
   void AddCueProxy(vtkSMAnimationCueProxy*);
   void RemoveCueProxy(vtkSMAnimationCueProxy*);
 
+  // Description:
+  // Set the time keeper. Time keeper is used to obtain the information about
+  // timesteps. This is required to play animation in "Snap To Timesteps" mode.
+  void SetTimeKeeper(vtkSMTimeKeeperProxy*);
+  vtkGetObjectMacro(TimeKeeper, vtkSMTimeKeeperProxy);
+
+  // Description:
+  // Lock the start time. When locked, the StartTime won't be automatically
+  // updated when data time changes.
+  vtkSetMacro(LockStartTime, bool);
+  vtkGetMacro(LockStartTime, bool);
+  vtkBooleanMacro(LockStartTime, bool);
+
+  // Description:
+  // Lock the end time. When locked, the EndTime won't be automatically updated
+  // when the data time changes.
+  vtkSetMacro(LockEndTime, bool);
+  vtkGetMacro(LockEndTime, bool);
+  vtkBooleanMacro(LockEndTime, bool);
+
+  // Description:
+  // Overridden to ensure that correct end-times are set on the scene. 
+  virtual void UpdateVTKObjects();
 //BTX
 protected:
   vtkSMAnimationSceneProxy();
   ~vtkSMAnimationSceneProxy();
 
-
   // Description:
   // Create VTK Objects.
   virtual void CreateVTKObjects();
+
+  virtual void UpdateVTKObjects(vtkClientServerStream& stream)
+    { this->Superclass::UpdateVTKObjects(stream); }
 
   // Description:
   // Callbacks for corresponding Cue events. The argument must be 
@@ -93,6 +120,11 @@ protected:
   virtual void TickInternal(void* info);
   virtual void EndCueInternal(void* info);
   void CacheUpdate(void* info);
+
+  // Description:
+  // Called when the timekeeper's time range changes.
+  void TimeKeeperTimeRangeChanged();
+  void TimeKeeperTimestepsChanged();
 
   // Description:
   // Check if the current cache size on all processes is within limits.
@@ -107,12 +139,20 @@ protected:
   int CacheLimit; // in KiloBytes.
 
   vtkSMProxy* AnimationPlayer;
+  vtkSMTimeKeeperProxy* TimeKeeper;
+
+  bool LockEndTime;
+  bool LockStartTime;
+
 private:
   vtkSMAnimationSceneProxy(const vtkSMAnimationSceneProxy&); // Not implemented.
   void operator=(const vtkSMAnimationSceneProxy&); // Not implemented.
 
   class vtkInternals;
   vtkInternals* Internals;
+
+  vtkCommand* TimeRangeObserver;
+  vtkCommand* TimestepValuesObserver;
 
   class vtkPlayerObserver;
   friend class vtkPlayerObserver;

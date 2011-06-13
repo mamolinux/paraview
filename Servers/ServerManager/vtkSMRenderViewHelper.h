@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMRenderViewHelper.h,v $
+  Module:    vtkSMRenderViewHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkSMRenderViewHelper : public vtkPVRenderViewProxy
 {
 public:
   static vtkSMRenderViewHelper* New();
-  vtkTypeRevisionMacro(vtkSMRenderViewHelper, vtkPVRenderViewProxy);
+  vtkTypeMacro(vtkSMRenderViewHelper, vtkPVRenderViewProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Implemeting API from vtkPVRenderViewProxy.

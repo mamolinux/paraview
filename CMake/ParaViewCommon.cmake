@@ -1,13 +1,40 @@
 # Requires ParaView_SOURCE_DIR and ParaView_BINARY_DIR to be set.
-
 #########################################################################
-# Common settings
-#
-SET(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${ParaView_SOURCE_DIR}/VTK/CMake")
 
-IF("${CMAKE_MAJOR_VERSION}.${CMAKE_MINOR_VERSION}" GREATER 2.3)
-  SET(PV_INSTALL_HAS_CMAKE_24 1)
-ENDIF("${CMAKE_MAJOR_VERSION}.${CMAKE_MINOR_VERSION}" GREATER 2.3)
+
+# GLOB_INSTALL_DEVELOPMENT: 
+#     Scrape directory for glob pattern 
+#     install the found files to Development
+#     component.
+#                   
+# from:    directory to scrape.
+# to:      destination
+# exts:    list of glob patterns
+# 
+# NOTE: To search in directory other than the current
+#       put the search dir in "exts".
+MACRO(GLOB_INSTALL_DEVELOPMENT from to exts)
+  #message(${from}\n${to})
+  SET(filesToInstall)
+  FOREACH(ext ${exts})
+    #message(${ext})
+    SET(files)
+    FILE(GLOB files RELATIVE ${from} ${ext})
+    IF(files)
+      SET(filesToInstall "${filesToInstall};${files}")
+    ENDIF(files)
+  ENDFOREACH(ext)
+  IF(filesToInstall)
+    #message("${filesToInstall}\n\n")
+    INSTALL(
+        FILES ${filesToInstall}
+        DESTINATION ${to}
+        COMPONENT Development)
+  ENDIF(filesToInstall)
+ENDMACRO(GLOB_INSTALL_DEVELOPMENT)
+
+# Common settings
+SET(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${ParaView_SOURCE_DIR}/VTK/CMake")
 
 # Configure VTK library versions to be paraview-specific.
 SET(VTK_NO_LIBRARY_VERSION 1)
@@ -22,13 +49,12 @@ SET (EXECUTABLE_OUTPUT_PATH ${CMAKE_BINARY_DIR}/bin CACHE INTERNAL
 #########################################################################
 # Configure VTK
 # force some values to be set by default as they are required by ParaView
-# 
+#
 # something_ISSET is set for vtkDependentOption to not change it to bool. For
 # more information, check VTK/CMake/vtkDependentOption.cmake
 SET(VTK_USE_HYBRID_ISSET ON)
 SET(VTK_USE_PARALLEL_ISSET ON)
 SET(VTK_USE_VOLUMERENDERING_ISSET ON)
-SET(VTK_USE_GL2PS_ISSET OFF)
 SET(VTK_USE_ANSI_STDLIB ${PARAVIEW_USE_ANSI_STDLIB})
 SET(VTK_HEADER_TESTING_PY "${ParaView_SOURCE_DIR}/VTK/Common/Testing/HeaderTesting.py")
 SET(VTK_PRINT_SELF_CHECK_TCL "${ParaView_SOURCE_DIR}/VTK/Common/Testing/Tcl/PrintSelfCheck.tcl")
@@ -36,8 +62,6 @@ SET(VTK_FIND_STRING_TCL "${ParaView_SOURCE_DIR}/VTK/Common/Testing/Tcl/FindStrin
 
 SET(VTK_USE_RENDERING ON CACHE INTERNAL "" FORCE)
 SET(VTK_WRAP_TCL OFF CACHE INTERNAL "" FORCE)
-SET(VTK_WRAP_PYTHON OFF CACHE INTERNAL "" FORCE)
-SET(VTK_WRAP_JAVA OFF CACHE INTERNAL "" FORCE)
 SET(VTK_USE_MATROX_IMAGING OFF CACHE INTERNAL "" FORCE)
 
 SET(VTK_DIR "${ParaView_BINARY_DIR}/VTK" CACHE INTERNAL "" FORCE)
@@ -45,8 +69,15 @@ SET(VTK_SOURCE_DIR "${ParaView_SOURCE_DIR}/VTK" CACHE INTERNAL "" FORCE)
 SET(VTK_CMAKE_DIR "${VTK_SOURCE_DIR}/CMake" CACHE INTERNAL "" FORCE)
 SET(VTK_FOUND 1)
 FIND_PATH(VTK_DATA_ROOT VTKData.readme ${ParaView_SOURCE_DIR}/../VTKData $ENV{VTK_DATA_ROOT})
+FIND_PATH(VTK_LARGE_DATA_ROOT VTKLargeData.readme ${ParaView_SOURCE_DIR}/../VTKLargeData $ENV{VTK_LARGE_DATA_ROOT})
 MARK_AS_ADVANCED(VTK_DATA_ROOT)
+MARK_AS_ADVANCED(VTK_LARGE_DATA_ROOT)
 MARK_AS_ADVANCED(BUILD_EXAMPLES)
+MARK_AS_ADVANCED(BUILD_EXAMPLES)
+MARK_AS_ADVANCED(VTK_USE_GEOVIS)
+MARK_AS_ADVANCED(VTK_USE_VIEWS)
+MARK_AS_ADVANCED(VTK_USE_GL2PS)
+MARK_AS_ADVANCED(VTK_WRAP_JAVA)
 
 # Include the UseX option.
 INCLUDE(${VTK_CMAKE_DIR}/vtkDependentOption.cmake)
@@ -65,14 +96,6 @@ SET(VTK_DONT_INCLUDE_USE_X 1)
 # and VTK_USE_RPATH.
 INCLUDE(${VTK_CMAKE_DIR}/vtkSelectSharedLibraries.cmake)
 
-# Disable the install targets if using the rpath feature.
-IF(NOT WIN32)
-  IF(VTK_USE_RPATH)
-    SET(PV_INSTALL_NO_DEVELOPMENT 1)
-    SET(PV_INSTALL_NO_RUNTIME 1)
-  ENDIF(VTK_USE_RPATH)
-ENDIF(NOT WIN32)
-
 # ParaView needs static Tcl/Tk if not using shared libraries.
 IF(NOT BUILD_SHARED_LIBS)
   SET(VTK_TCL_TK_STATIC ON CACHE INTERNAL "" FORCE)
@@ -80,69 +103,45 @@ ENDIF(NOT BUILD_SHARED_LIBS)
 
 # Setup install directories.
 IF(NOT PV_INSTALL_BIN_DIR)
-  SET(PV_INSTALL_BIN_DIR ${PV_INSTALL_ROOT}/bin)
+  SET(PV_INSTALL_BIN_DIR bin)
 ENDIF(NOT PV_INSTALL_BIN_DIR)
 IF(NOT PV_INSTALL_INCLUDE_DIR)
-  SET(PV_INSTALL_INCLUDE_DIR ${PV_INSTALL_ROOT}/include/paraview-${PARAVIEW_VERSION})
+  SET(PV_INSTALL_INCLUDE_DIR include/paraview-${PARAVIEW_VERSION})
 ENDIF(NOT PV_INSTALL_INCLUDE_DIR)
 IF(NOT PV_INSTALL_LIB_DIR)
-  SET(PV_INSTALL_LIB_DIR ${PV_INSTALL_ROOT}/lib/paraview-${PARAVIEW_VERSION})
+  SET(PV_INSTALL_LIB_DIR lib/paraview-${PARAVIEW_VERSION})
 ENDIF(NOT PV_INSTALL_LIB_DIR)
+IF(NOT PV_INSTALL_PLUGIN_DIR)
+  IF(WIN32)
+    SET(PV_INSTALL_PLUGIN_DIR ${PV_INSTALL_BIN_DIR})
+  ELSE(WIN32)
+    SET(PV_INSTALL_PLUGIN_DIR ${PV_INSTALL_LIB_DIR})
+  ENDIF(WIN32)
+ENDIF(NOT PV_INSTALL_PLUGIN_DIR)
 IF(NOT PV_INSTALL_DATA_DIR)
-  SET(PV_INSTALL_DATA_DIR ${PV_INSTALL_ROOT}/share/paraview-${PARAVIEW_VERSION})
+  SET(PV_INSTALL_DATA_DIR share/paraview-${PARAVIEW_VERSION})
 ENDIF(NOT PV_INSTALL_DATA_DIR)
+IF(NOT PV_INSTALL_CMAKE_DIR)
+  SET(PV_INSTALL_CMAKE_DIR ${PV_INSTALL_LIB_DIR}/CMake)
+ENDIF(NOT PV_INSTALL_CMAKE_DIR)
+IF(NOT PV_INSTALL_DOC_DIR)
+  SET(PV_INSTALL_DOC_DIR doc)
+ENDIF(NOT PV_INSTALL_DOC_DIR)
 
 #########################################################################
-# Enable shared link forwarding support if needed.
-SET(PV_EXE_SUFFIX)
-SET(PV_EXE_INSTALL ${PV_INSTALL_BIN_DIR})
-IF(BUILD_SHARED_LIBS AND CMAKE_SKIP_RPATH)
-  IF(NOT WIN32)
-    SET(PV_NEED_SHARED_FORWARD 1)
-    SET(PV_EXE_SUFFIX -real)
-    SET(PV_EXE_INSTALL ${PV_INSTALL_LIB_DIR})
-    SET(PV_FORWARD_DIR_BUILD "${EXECUTABLE_OUTPUT_PATH}")
-    SET(PV_FORWARD_DIR_INSTALL "..${PV_EXE_INSTALL}")
-    SET(PV_FORWARD_PATH_BUILD "\"${PV_FORWARD_DIR_BUILD}\"")
-    SET(PV_FORWARD_PATH_INSTALL "\"${PV_FORWARD_DIR_INSTALL}\"")
-    FOREACH(ldir ${PARAVIEW_EXTRA_LINK_DIRECTORIES})
-      SET(PV_FORWARD_PATH_BUILD "${PV_FORWARD_PATH_BUILD}, \"${ldir}\"")
-      SET(PV_FORWARD_PATH_INSTALL "${PV_FORWARD_PATH_INSTALL}, \"${ldir}\"")
-    ENDFOREACH(ldir)
-  ENDIF(NOT WIN32)
-ENDIF(BUILD_SHARED_LIBS AND CMAKE_SKIP_RPATH)
-
-#########################################################################
-# Because INSTALL_* commands require a leading / and because INSTALL (cmake 2.4
-# and newer) requires no leading / to install under INSTALL_PREFIX, we
-# are stripping the leading /. In the future, there should be no leading
-# / in any install directory variables
-IF(PV_INSTALL_HAS_CMAKE_24)
-  STRING(REGEX REPLACE "^/" "" PV_INSTALL_LIB_DIR_CM24 "${PV_INSTALL_LIB_DIR}")
-  STRING(REGEX REPLACE "^/" "" PV_INSTALL_BIN_DIR_CM24 "${PV_INSTALL_BIN_DIR}")
-  STRING(REGEX REPLACE "^/" "" PV_INSTALL_INCLUDE_DIR_CM24 "${PV_INSTALL_INCLUDE_DIR}")
-  STRING(REGEX REPLACE "^/" "" PV_INSTALL_DATA_DIR_CM24 "${PV_INSTALL_DATA_DIR}")
-  STRING(REGEX REPLACE "^/" "" PV_EXE_INSTALL_CM24 "${PV_EXE_INSTALL}")
-
-  STRING(REGEX REPLACE "^/" "" KWCommon_INSTALL_LIB_DIR_CM24 "${KWCommon_INSTALL_LIB_DIR}")
-  STRING(REGEX REPLACE "^/" "" KWCommon_INSTALL_BIN_DIR_CM24 "${KWCommon_INSTALL_BIN_DIR}")
-  STRING(REGEX REPLACE "^/" "" KWCommon_INSTALL_INCLUDE_DIR_CM24 "${KWCommon_INSTALL_INCLUDE_DIR}")
-ENDIF(PV_INSTALL_HAS_CMAKE_24)
-
 # Install no development files by default, but allow the user to get
-# them installed by setting PV_INSTALL_DEVELOPMENT to true.  Disable
-# the option altogether if PV_INSTALL_NO_DEVELOPMENT is already set to
-# true.
-IF(NOT PV_INSTALL_NO_DEVELOPMENT)
-  # Leave this option out until we write code to install paraview headers
-  # other than VTK.
-  #OPTION(PV_INSTALL_DEVELOPMENT "Install ParaView plugin development files."
-  #  OFF)
-  #MARK_AS_ADVANCED(PV_INSTALL_DEVELOPMENT)
-  IF(NOT PV_INSTALL_DEVELOPMENT)
-    SET(PV_INSTALL_NO_DEVELOPMENT 1)
-  ENDIF(NOT PV_INSTALL_DEVELOPMENT)
-ENDIF(NOT PV_INSTALL_NO_DEVELOPMENT)
+# them installed by setting PV_INSTALL_DEVELOPMENT to true. 
+OPTION(PARAVIEW_INSTALL_DEVELOPMENT "Install ParaView plugin development files." OFF)
+  MARK_AS_ADVANCED(PARAVIEW_INSTALL_DEVELOPMENT)
+  IF(NOT PARAVIEW_INSTALL_DEVELOPMENT)
+    SET (PV_INSTALL_NO_DEVELOPMENT 1)
+  ELSE (NOT PARAVIEW_INSTALL_DEVELOPMENT)
+    IF (PARAVIEW_BUILD_GUI)
+      OPTION(DEVELOPMENT_INSTALL_QT_LIBS "Install Qt libraries in development install tree." ON)
+    ENDIF (PARAVIEW_BUILD_GUI)
+    MARK_AS_ADVANCED(DEVELOPMENT_INSTALL_QT_LIBS)
+    SET (PV_INSTALL_NO_DEVELOPMENT 0)
+  ENDIF(NOT PARAVIEW_INSTALL_DEVELOPMENT)
 
 SET(PV_INSTALL_NO_LIBRARIES)
 IF(BUILD_SHARED_LIBS)
@@ -155,39 +154,48 @@ ELSE(BUILD_SHARED_LIBS)
   ENDIF(PV_INSTALL_NO_DEVELOPMENT)
 ENDIF(BUILD_SHARED_LIBS)
 
+#PV requires minimum 2.4
+SET(VTK_INSTALL_HAS_CMAKE_24 1)
 # Send VTK executables to the ParaView LIBRARY directory (not a mistake).
 # Send VTK include files to the ParaView include directory
 # Send VTK libraries to the ParaView library directory.
-
-SET(VTK_INSTALL_BIN_DIR ${PV_INSTALL_BIN_DIR})
-SET(VTK_INSTALL_INCLUDE_DIR ${PV_INSTALL_INCLUDE_DIR})
-SET(VTK_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
-SET(VTK_INSTALL_PACKAGE_DIR ${PV_INSTALL_LIB_DIR})
-SET(VTK_INSTALL_HAS_CMAKE_24 ${PV_INSTALL_HAS_CMAKE_24})
-
+SET(VTK_INSTALL_BIN_DIR "/${PV_INSTALL_BIN_DIR}")
+SET(VTK_INSTALL_INCLUDE_DIR "/${PV_INSTALL_INCLUDE_DIR}")
+SET(VTK_INSTALL_LIB_DIR "/${PV_INSTALL_LIB_DIR}")
+SET(VTK_INSTALL_PACKAGE_DIR "/${PV_INSTALL_LIB_DIR}")
 # VTK and KWCommon should install only the components paraview does.
-
 SET(VTK_INSTALL_NO_DOCUMENTATION 1)
 SET(VTK_INSTALL_NO_DEVELOPMENT ${PV_INSTALL_NO_DEVELOPMENT})
+# This will disable installing of vtkpython executable and the vtk python
+# module. This is essential since we don't want to conflict with kosher VTK
+# installations.
+SET (VTK_INSTALL_NO_PYTHON 1)
+SET (VTK_INSTALL_NO_VTKPYTHON 1)
+# Tell VTK to install python extension modules using CMake so they get installed
+# with the other python extension modules ParaView creates.
+SET (VTK_INSTALL_PYTHON_USING_CMAKE 1)
 
-SET(KWCommon_INSTALL_BIN_DIR ${PV_INSTALL_BIN_DIR})
-SET(KWCommon_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
-SET(KWCommon_INSTALL_DATA_DIR ${PV_INSTALL_DATA_DIR})
-SET(KWCommon_INSTALL_INCLUDE_DIR ${PV_INSTALL_INCLUDE_DIR})
-SET(KWCommon_INSTALL_PACKAGE_DIR ${PV_INSTALL_LIB_DIR})
+# KWCommon config
+#TODO move this stuff into /ParaView3/Common/CMakeLists.txt 
+SET(PV_INSTALL_HAS_CMAKE_24 1)
+SET(PV_INSTALL_BIN_DIR_CM24 ${PV_INSTALL_BIN_DIR})
+SET(PV_INSTALL_LIB_DIR_CM24 ${PV_INSTALL_LIB_DIR})
+SET(PV_INSTALL_INCLUDE_DIR_CM24 ${PV_INSTALL_INCLUDE_DIR})
+SET(KWCommon_INSTALL_BIN_DIR "/${PV_INSTALL_BIN_DIR}") #NOTE the  "/" is required by INSTALL_TARGETS
+SET(KWCommon_INSTALL_LIB_DIR "/${PV_INSTALL_LIB_DIR}")
+SET(KWCommon_INSTALL_DATA_DIR "/${PV_INSTALL_DATA_DIR}")
+SET(KWCommon_INSTALL_INCLUDE_DIR "/${PV_INSTALL_INCLUDE_DIR}")
+SET(KWCommon_INSTALL_PACKAGE_DIR "/${PV_INSTALL_LIB_DIR}")
+SET(KWCommon_INSTALL_NO_LIBRARIES ${PV_INSTALL_NO_LIBRARIES})
 SET(KWCommon_INSTALL_NO_DEVELOPMENT ${PV_INSTALL_NO_DEVELOPMENT})
 SET(KWCommon_INSTALL_NO_RUNTIME ${PV_INSTALL_NO_RUNTIME})
 SET(KWCommon_INSTALL_NO_DOCUMENTATION 1)
 
-SET(KWCommonPro_INSTALL_BIN_DIR ${PV_INSTALL_BIN_DIR})
-SET(KWCommonPro_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
-SET(KWCommonPro_INSTALL_DATA_DIR ${PV_INSTALL_DATA_DIR})
-SET(KWCommonPro_INSTALL_INCLUDE_DIR ${PV_INSTALL_INCLUDE_DIR})
-SET(KWCommonPro_INSTALL_PACKAGE_DIR ${PV_INSTALL_LIB_DIR})
-SET(KWCommonPro_INSTALL_NO_DEVELOPMENT ${PV_INSTALL_NO_DEVELOPMENT})
-SET(KWCommonPro_INSTALL_NO_RUNTIME ${PV_INSTALL_NO_RUNTIME})
-SET(KWCommonPro_INSTALL_NO_DOCUMENTATION 1)
-
+# XDMF config
+SET(XDMF_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
+SET(XDMF_INSTALL_BIN_DIR ${PV_INSTALL_BIN_DIR})
+SET(XDMF_INSTALL_INCLUDE_DIR "${PV_INSTALL_INCLUDE_DIR}/Xdmf")
+SET(XDMF_INSTALL_INCLUDE_VTK_DIR "${PV_INSTALL_INCLUDE_DIR}/Xdmf")
 
 #########################################################################
 # The client server wrapper macro needs this name for
@@ -213,10 +221,14 @@ IF(CMAKE_COMPILER_IS_GNUCXX)
   # A GCC compiler.  Quiet warning about strstream deprecation.
   SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-deprecated")
   IF(APPLE)
-    # The fink package on OSX sets the environment variable LD_PREBIND
-    # which breaks paraview linking.  Add this option to tell the
-    # linker to ignore the environment variable.
-    SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -noprebind")
+    EXECUTE_PROCESS(COMMAND sw_vers -productVersion
+      OUTPUT_VARIABLE OSX_VERSION)
+    IF(OSX_VERSION MATCHES "10.[01234].")
+      # The fink package on OSX sets the environment variable LD_PREBIND
+      # which breaks paraview linking.  Add this option to tell the
+      # linker to ignore the environment variable.
+      SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -noprebind")
+    ENDIF(OSX_VERSION MATCHES "10.[01234].")
   ENDIF(APPLE)
 ELSE(CMAKE_COMPILER_IS_GNUCXX)
   IF(CMAKE_SYSTEM MATCHES "OSF1-V.*")
@@ -274,17 +286,37 @@ OPTION(PARAVIEW_ENABLE_FPE
   "Build ParaView with Floating Point Exceptions turned on" OFF)
 MARK_AS_ADVANCED(PARAVIEW_ENABLE_FPE)
 
-OPTION(PARAVIEW_EXPERIMENTAL_USER
-  "Build ParaView with all experimental options" OFF)
-MARK_AS_ADVANCED(PARAVIEW_EXPERIMENTAL_USER)
-
 OPTION(PARAVIEW_ALWAYS_SECURE_CONNECTION
   "Build ParaView with enforced secure connection (--connect-id)" OFF)
 MARK_AS_ADVANCED(PARAVIEW_ALWAYS_SECURE_CONNECTION)
 
+# Change VTK default, since VTK is set up to enable TK when python wrapping is
+# enabled.
+OPTION(VTK_USE_TK "Build VTK with Tk support" OFF)
+
+# Set this to get VTKs FOR LOOP "fix" to apply too all of Paraviews Source.
+SET(VTK_USE_FOR_SCOPE_WORKAROUND TRUE)
+
+# -----------------------------------------------------------------------------
+# Disable deprecation warnings for standard C and STL functions in VS2005 and
+# later (no, we don't need IF(CMAKE_COMPILER_2005) ... )
+# -----------------------------------------------------------------------------
+ADD_DEFINITIONS(-D_CRT_SECURE_NO_DEPRECATE -D_CRT_NONSTDC_NO_DEPRECATE)
+ADD_DEFINITIONS(-D_SCL_SECURE_NO_DEPRECATE)
+
 CONFIGURE_FILE(${ParaView_SOURCE_DIR}/VTK/Utilities/TclTk/.NoDartCoverage
   ${ParaView_BINARY_DIR}/VTK/.NoDartCoverage)
+
+OPTION(PARAVIEW_DISABLE_VTK_TESTING "Disable VTK Testing" OFF)
+MARK_AS_ADVANCED(PARAVIEW_DISABLE_VTK_TESTING)
+IF (PARAVIEW_DISABLE_VTK_TESTING)
+  SET (__pv_build_testing ${BUILD_TESTING})
+  SET (BUILD_TESTING OFF)
+ENDIF (PARAVIEW_DISABLE_VTK_TESTING)
 ADD_SUBDIRECTORY(VTK)
+IF (PARAVIEW_DISABLE_VTK_TESTING)
+  SET (BUILD_TESTING ${__pv_build_testing})
+ENDIF (PARAVIEW_DISABLE_VTK_TESTING)
 
 #########################################################################
 # Set the ICET MPI variables from the VTK ones.
@@ -292,8 +324,8 @@ ADD_SUBDIRECTORY(VTK)
 SET(ICET_MPIRUN_EXE "${VTK_MPIRUN_EXE}" CACHE INTERNAL 
   "This is set from VTK_MPIRUN_EXE.")
 SET(ICET_MPI_PREFLAGS 
-  "${VTK_MPI_NUMPROC_FLAG};${VTK_MPI_MAX_NUMPROCS};${VTK_MPI_PREFLAGS}" CACHE INTERNAL
-  "This is set from a combination of VTK_MPI_NUMPROC_FLAG VTK_MPI_MAX_NUMPROCS VTK_MPI_PREFLAGS.")
+  "${VTK_MPI_PRENUMPROC_FLAGS};${VTK_MPI_NUMPROC_FLAG};${VTK_MPI_MAX_NUMPROCS};${VTK_MPI_PREFLAGS}" CACHE INTERNAL
+  "This is set from a combination of VTK_MPI_PREFLAGS VTK_MPI_NUMPROC_FLAG VTK_MPI_MAX_NUMPROCS VTK_MPI_PREFLAGS.")
 SET(ICET_MPI_POSTFLAGS "${VTK_MPI_POSTFLAGS}"  CACHE INTERNAL
   "This is set from VTK_MPI_POSTFLAGS.")
 SET(ICET_MPI_MAX_NUMPROCS "${VTK_MPI_MAX_NUMPROCS}"  CACHE INTERNAL
@@ -304,8 +336,10 @@ SET(VTK_INCLUDE_DIR
   ${ParaView_BINARY_DIR}/VTK
   ${ParaView_SOURCE_DIR}/VTK/Utilities
   ${ParaView_BINARY_DIR}/VTK/Utilities
+  ${ParaView_SOURCE_DIR}/VTK/Wrapping
+  ${ParaView_BINARY_DIR}/VTK/Wrapping
   )
-SET(kits Common Filtering GenericFiltering IO Imaging Rendering Parallel Graphics Hybrid VolumeRendering Widgets)
+SET(kits Common Charts Filtering GenericFiltering IO Imaging Rendering Parallel Graphics Hybrid VolumeRendering Widgets)
 FOREACH(kit ${kits})
   SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
     ${ParaView_SOURCE_DIR}/VTK/${kit}
@@ -319,6 +353,13 @@ IF(VTK_USE_INFOVIS)
     ${ParaView_BINARY_DIR}/VTK/Infovis
     )
 ENDIF(VTK_USE_INFOVIS)
+
+IF(VTK_USE_VIEWS)
+  SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
+    ${ParaView_SOURCE_DIR}/VTK/Views
+    ${ParaView_BINARY_DIR}/VTK/Views
+  )
+ENDIF(VTK_USE_VIEWS)
 
 IF(VTK_USE_SYSTEM_ZLIB)
   SET(VTK_ZLIB_LIBRARIES ${ZLIB_LIBRARIES})
@@ -340,14 +381,48 @@ ELSE(VTK_USE_SYSTEM_ZLIB)
     )
 ENDIF(VTK_USE_SYSTEM_ZLIB)
 
+IF (VTK_USE_QT AND VTK_USE_GUISUPPORT)
+  SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
+    ${VTK_SOURCE_DIR}/GUISupport/Qt)
+  SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
+    ${VTK_DIR}/GUISupport/Qt)
+  SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
+    ${VTK_SOURCE_DIR}/GUISupport/Qt/Chart)
+  SET(VTK_INCLUDE_DIR ${VTK_INCLUDE_DIR}
+    ${VTK_DIR}/GUISupport/Qt/Chart)
+ENDIF (VTK_USE_QT AND VTK_USE_GUISUPPORT)
+
+
+#########################################################################
+# Configure Python wrapping
+IF(PARAVIEW_ENABLE_PYTHON)
+  FIND_PACKAGE(PythonLibs REQUIRED)
+  INCLUDE_DIRECTORIES(${PYTHON_INCLUDE_PATH})
+  ADD_SUBDIRECTORY(Utilities/VTKPythonWrapping)
+  IF(PV_INSTALL_NO_LIBRARIES)
+    SET(VTKPythonWrapping_INSTALL_LIBRARIES 0)
+  ELSE(PV_INSTALL_NO_LIBRARIES)
+    SET(VTKPythonWrapping_INSTALL_LIBRARIES 1)
+  ENDIF(PV_INSTALL_NO_LIBRARIES)
+  SET(VTKPythonWrapping_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
+  SET(VTKPythonWrapping_INSTALL_BIN_DIR ${PV_INSTALL_BIN_DIR})
+  MARK_AS_ADVANCED(PYTHON_INCLUDE_PATH PYTHON_LIBRARY)
+ENDIF(PARAVIEW_ENABLE_PYTHON)
+
+#########################################################################
+# Configure mpi4py
+IF(PARAVIEW_ENABLE_PYTHON AND PARAVIEW_USE_MPI)
+  ADD_SUBDIRECTORY(Utilities/mpi4py)
+ENDIF(PARAVIEW_ENABLE_PYTHON AND PARAVIEW_USE_MPI)
+
 #########################################################################
 # Configure HDF5
 OPTION(PARAVIEW_USE_SYSTEM_HDF5 "Use system installed HDF5" OFF)
 MARK_AS_ADVANCED(PARAVIEW_USE_SYSTEM_HDF5)
 IF(PARAVIEW_USE_SYSTEM_HDF5)
 
-  INCLUDE(${ParaView_SOURCE_DIR}/CMake/FindHDF5.cmake)
-  INCLUDE(${ParaView_SOURCE_DIR}/CMake/FindZLIB.cmake)
+  INCLUDE(${ParaView_CMAKE_DIR}/FindHDF5.cmake)
+  INCLUDE(${ParaView_CMAKE_DIR}/FindZLIB.cmake)
   SET(PARAVIEW_HDF5_LIBRARIES ${HDF5_LIBRARIES})
 
 ELSE(PARAVIEW_USE_SYSTEM_HDF5)
@@ -371,6 +446,14 @@ ELSE(PARAVIEW_USE_SYSTEM_HDF5)
 ENDIF(PARAVIEW_USE_SYSTEM_HDF5)
 
 #########################################################################
+# Configure SILO
+OPTION(PARAVIEW_USE_SILO "Use SILO library" OFF)
+MARK_AS_ADVANCED(PARAVIEW_USE_SILO)
+IF(PARAVIEW_USE_SILO)
+  INCLUDE(${ParaView_CMAKE_DIR}/FindSILO.cmake)
+ENDIF(PARAVIEW_USE_SILO)
+
+#########################################################################
 # Configure Xdmf
 
 SET(XDMF_INSTALL_NO_DEVELOPMENT ${PV_INSTALL_NO_DEVELOPMENT})
@@ -378,7 +461,10 @@ SET(XDMF_INSTALL_NO_RUNTIME ${PV_INSTALL_NO_RUNTIME})
 SET(XDMF_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
 SET(XDMF_REGENERATE_YACCLEX OFF CACHE INTERNAL "" FORCE)
 SET(XDMF_REGENERATE_WRAPPERS OFF CACHE INTERNAL "" FORCE)
-SET(XDMF_WRAP_PYTHON OFF CACHE INTERNAL "" FORCE)
+#SET(XDMF_WRAP_PYTHON OFF CACHE INTERNAL "" FORCE)
+MARK_AS_ADVANCED(FORCE XDMF_WRAP_PYTHON XDMF_WRAP_CSHARP)
+MARK_AS_ADVANCED(XDMF_REGENERATE_WRAPPERS XDMF_REGENERATE_YACCLEX)
+
 SET(XDMF_WRAP_TCL OFF CACHE INTERNAL "" FORCE)
 SET(XDMF_KITS_DIR "${ParaView_BINARY_DIR}/Utilities/Xdmf2/vtk/Utilities")
 SET(XDMF_INCLUDE_DIRS
@@ -406,6 +492,18 @@ MARK_AS_ADVANCED(CLEAR
   FFMPEG_avcodec_LIBRARY
   FFMPEG_avutil_LIBRARY
   )
+
+#########################################################################
+# Configure chroma-subsampling of the Ogg/Theora writer
+IF(VTK_USE_OGGTHEORA_ENCODER)
+  SET(PARAVIEW_OGGTHEORA_USE_SUBSAMPLING FALSE CACHE STRING
+    "Use 4:2:0 chroma-subsampling when writing Ogg/Theora movies")
+  MARK_AS_ADVANCED(PARAVIEW_OGGTHEORA_USE_SUBSAMPLING)
+  IF(VTK_USE_SYSTEM_OGGTHEORA AND OGGTHEORA_NO_444_SUBSAMPLING)
+    SET(PARAVIEW_OGGTHEORA_USE_SUBSAMPLING TRUE CACHE STRING
+      "Must use 4:2:0 subsampling with this version of system-Ogg/Theora." FORCE)
+  ENDIF(VTK_USE_SYSTEM_OGGTHEORA AND OGGTHEORA_NO_444_SUBSAMPLING)
+ENDIF(VTK_USE_OGGTHEORA_ENCODER)
 
 #########################################################################
 # Configure IceT
@@ -449,21 +547,6 @@ SET(VTKCLIENTSERVER_INCLUDE_DIR
   ${ParaView_BINARY_DIR}/Utilities/VTKClientServer
   )
 ADD_SUBDIRECTORY(Utilities/VTKClientServer)
-
-#########################################################################
-# Configure Python wrapping
-IF(PARAVIEW_ENABLE_PYTHON)
-  FIND_PACKAGE(PythonLibs REQUIRED)
-  ADD_SUBDIRECTORY(Utilities/VTKPythonWrapping)
-  IF(PV_INSTALL_NO_LIBRARIES)
-    SET(VTKPythonWrapping_INSTALL_LIBRARIES 0)
-  ELSE(PV_INSTALL_NO_LIBRARIES)
-    SET(VTKPythonWrapping_INSTALL_LIBRARIES 1)
-  ENDIF(PV_INSTALL_NO_LIBRARIES)
-  SET(VTKPythonWrapping_INSTALL_LIB_DIR ${PV_INSTALL_LIB_DIR})
-  SET(VTKPythonWrapping_INSTALL_BIN_DIR ${PV_INSTALL_BIN_DIR})
-  MARK_AS_ADVANCED(PYTHON_INCLUDE_PATH PYTHON_LIBRARY)
-ENDIF(PARAVIEW_ENABLE_PYTHON)
 
 #########################################################################
 # Configure Tcl Wraping.
@@ -629,33 +712,50 @@ IF(PARAVIEW_ENABLE_PYTHON)
 ENDIF(PARAVIEW_ENABLE_PYTHON)
 
 #########################################################################
+# Configure Paraview Minimum Settings
+OPTION(PARAVIEW_MINIMAL_BUILD "Compile paraview for minimum image" OFF)
+MARK_AS_ADVANCED(PARAVIEW_MINIMAL_BUILD)
+IF(PARAVIEW_MINIMAL_BUILD)
+  SET(PARAVIEW_MINIMAL_BUILD_CLASS_FILE "NOTFOUND" CACHE FILEPATH
+    "A text file listing the vtk classes to include in the minimal initializer list.")
+ENDIF(PARAVIEW_MINIMAL_BUILD)
+
+#########################################################################
 # Configure Servers executables
 ADD_SUBDIRECTORY(Servers/Executables)
 
 
 #########################################################################
-CONFIGURE_FILE(${ParaView_SOURCE_DIR}/CMake/CTestCustom.ctest.in
+CONFIGURE_FILE(${ParaView_CMAKE_DIR}/CTestCustom.ctest.in
   ${ParaView_BINARY_DIR}/CTestCustom.ctest @ONLY)
 
 #########################################################################
 SET(PARAVIEW_INCLUDE_DIRS
   ${ParaView_SOURCE_DIR}/Utilities/VTKClientServer
-  ${ParaView_SOURCE_DIR}/Utilities/hdf5
   ${KWCommon_INCLUDE_PATH}
   ${ParaView_SOURCE_DIR}/Servers/Filters
   ${ParaView_SOURCE_DIR}/Servers/ServerManager
   ${ParaView_SOURCE_DIR}/Servers/Common
+  ${ParaView_SOURCE_DIR}/Utilities/VTKPythonWrapping/Executable
+  ${ParaView_SOURCE_DIR}/VTK/Wrapping
+  ${ParaView_BINARY_DIR}/VTK/Wrapping
 #
   ${ParaView_BINARY_DIR}
   ${ParaView_BINARY_DIR}/Utilities/VTKClientServer
-  ${ParaView_BINARY_DIR}/Utilities/hdf5
   ${ParaView_BINARY_DIR}/Servers/Filters
   ${ParaView_BINARY_DIR}/Servers/ServerManager
   ${ParaView_BINARY_DIR}/Servers/Common
   ${XDMF_INCLUDE_DIRS}
+  ${HDF5_INCLUDE_DIR}
   )
 
 CONFIGURE_FILE(${ParaView_SOURCE_DIR}/vtkPVConfig.h.in
   ${ParaView_BINARY_DIR}/vtkPVConfig.h
   ESCAPE_QUOTES IMMEDIATE)
-
+  
+IF (NOT PV_INSTALL_NO_DEVELOPMENT)
+  INSTALL(
+      FILES  ${ParaView_BINARY_DIR}/vtkPVConfig.h
+      DESTINATION ${PV_INSTALL_INCLUDE_DIR}
+      COMPONENT Development)
+ENDIF (NOT PV_INSTALL_NO_DEVELOPMENT)

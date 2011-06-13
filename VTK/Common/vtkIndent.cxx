@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkIndent.cxx,v $
+  Module:    vtkIndent.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -43,7 +43,7 @@ vtkIndent vtkIndent::GetNextIndent()
     {
     indent = VTK_NUMBER_OF_BLANKS;
     }
-  return indent;
+  return vtkIndent(indent);
 }
  
 // Print out the indentation. Basically output a bunch of spaces.

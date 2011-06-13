@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMOutlineRepresentationProxy.cxx,v $
+  Module:    vtkSMOutlineRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -15,21 +15,25 @@
 #include "vtkSMOutlineRepresentationProxy.h"
 
 #include "vtkAbstractMapper.h"
+#include "vtkBoundingBox.h"
 #include "vtkInformation.h"
 #include "vtkObjectFactory.h"
 #include "vtkProcessModule.h"
 #include "vtkProp3D.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkSmartPointer.h"
+#include "vtkSMDoubleVectorProperty.h"
 #include "vtkSMIntVectorProperty.h"
+#include "vtkSMPropertyHelper.h"
 #include "vtkSMRepresentationStrategy.h"
 #include "vtkSMSelectionHelper.h"
 #include "vtkSMSourceProxy.h"
 #include "vtkSMStringVectorProperty.h"
 #include "vtkSMViewProxy.h"
+#include "vtkTransform.h"
 
 vtkStandardNewMacro(vtkSMOutlineRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMOutlineRepresentationProxy, "$Revision: 1.10 $");
 //----------------------------------------------------------------------------
 vtkSMOutlineRepresentationProxy::vtkSMOutlineRepresentationProxy()
 {
@@ -121,6 +125,10 @@ bool vtkSMOutlineRepresentationProxy::EndCreateVTKObjects()
     this->OutlineFilter->UpdateProperty("UseOutline");
     }
 
+  vtkSMPropertyHelper(this->Property, "Ambient").Set(1);
+  vtkSMPropertyHelper(this->Property, "Diffuse").Set(0);
+  vtkSMPropertyHelper(this->Property, "Specular").Set(0);
+  this->Property->UpdateVTKObjects();
 
   return this->Superclass::EndCreateVTKObjects();
 }
@@ -155,11 +163,11 @@ void vtkSMOutlineRepresentationProxy::SetColorAttributeType(int type)
   switch (type)
     {
   case POINT_DATA:
-    ivp->SetElement(0, VTK_SCALAR_MODE_USE_POINT_DATA); 
+    ivp->SetElement(0, VTK_SCALAR_MODE_USE_POINT_FIELD_DATA); 
     break;
 
   case CELL_DATA:
-    ivp->SetElement(0,  VTK_SCALAR_MODE_USE_CELL_DATA);
+    ivp->SetElement(0,  VTK_SCALAR_MODE_USE_CELL_FIELD_DATA);
     break;
 
   case FIELD_DATA:
@@ -206,25 +214,24 @@ vtkSMProxy* vtkSMOutlineRepresentationProxy::ConvertSelection(
 
   vtkSmartPointer<vtkSelection> mySelection = 
     vtkSmartPointer<vtkSelection>::New();
-  mySelection->GetProperties()->Copy(userSel->GetProperties(), 0);
 
-  unsigned int numChildren = userSel->GetNumberOfChildren();
-  for (unsigned int cc=0; cc < numChildren; cc++)
+  unsigned int numNodes = userSel->GetNumberOfNodes();
+  for (unsigned int cc=0; cc < numNodes; cc++)
     {
-    vtkSelection* child = userSel->GetChild(cc);
-    vtkInformation* properties = child->GetProperties();
+    vtkSelectionNode* node = userSel->GetNode(cc);
+    vtkInformation* properties = node->GetProperties();
     // If there is no PROP_ID or PROP key set, we assume the selection
     // is valid on all representations
     bool hasProp = true;
-    if (properties->Has(vtkSelection::PROP_ID()))
+    if (properties->Has(vtkSelectionNode::PROP_ID()))
       {
       hasProp = false;
       }
-    else if(properties->Has(vtkSelection::PROP()))
+    else if(properties->Has(vtkSelectionNode::PROP()))
       {
       hasProp = false;
       vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
-      if (properties->Get(vtkSelection::PROP()) == 
+      if (properties->Get(vtkSelectionNode::PROP()) == 
         pm->GetObjectFromID(this->Prop3D->GetID()))
         {
         hasProp = true;
@@ -232,14 +239,14 @@ vtkSMProxy* vtkSMOutlineRepresentationProxy::ConvertSelection(
       }
     if(hasProp)
       {
-      vtkSelection* myChild = vtkSelection::New();
-      myChild->ShallowCopy(child);
-      mySelection->AddChild(myChild);
-      myChild->Delete();
+      vtkSelectionNode* myNode = vtkSelectionNode::New();
+      myNode->ShallowCopy(node);
+      mySelection->AddNode(myNode);
+      myNode->Delete();
       }
     }
 
-  if (mySelection->GetNumberOfChildren() == 0)
+  if (mySelection->GetNumberOfNodes() == 0)
     {
     return 0;
     }
@@ -250,6 +257,61 @@ vtkSMProxy* vtkSMOutlineRepresentationProxy::ConvertSelection(
       this->ConnectionID, mySelection);
   
   return selectionSource;
+}
+
+//-----------------------------------------------------------------------------
+bool vtkSMOutlineRepresentationProxy::GetBounds(double bounds[6])
+{
+  if ( this->Superclass::GetBounds(bounds) == false )
+    {
+    return false;
+    }
+
+  // translation / rotation / scaling
+  vtkSMDoubleVectorProperty *posProp = vtkSMDoubleVectorProperty::SafeDownCast(
+    this->Prop3D->GetProperty("Position") );
+  vtkSMDoubleVectorProperty *rotProp = vtkSMDoubleVectorProperty::SafeDownCast(
+    this->Prop3D->GetProperty("Orientation") );
+  vtkSMDoubleVectorProperty *sclProp = vtkSMDoubleVectorProperty::SafeDownCast(
+    this->Prop3D->GetProperty("Scale") );
+
+  double *position = posProp->GetElements();
+  double *rotation = rotProp->GetElements();
+  double *scale = sclProp->GetElements();
+
+  if (scale[0] != 1.0 || scale[1] != 1.0 || scale[2] != 1.0 ||
+    position[0] != 0.0 || position[1] != 0.0 || position[2] != 0.0 ||
+    rotation[0] != 0.0 || rotation[1] != 0.0 || rotation[2] != 0.0)
+    {
+    vtkSmartPointer<vtkTransform> transform = 
+      vtkSmartPointer<vtkTransform>::New();
+    transform->Translate(position);
+    transform->RotateZ(rotation[2]);
+    transform->RotateX(rotation[0]);
+    transform->RotateY(rotation[1]);
+    transform->Scale(scale);
+
+    int i, j, k;
+    double origX[3], x[3];
+    vtkBoundingBox bbox;
+    for (i = 0; i < 2; i++)
+      {
+      origX[0] = bounds[i];
+      for (j = 0; j < 2; j++)
+        {
+        origX[1] = bounds[2 + j];
+        for (k = 0; k < 2; k++)
+          {
+          origX[2] = bounds[4 + k];
+          transform->TransformPoint(origX, x);
+          bbox.AddPoint(x);
+          }
+        }
+      }
+    bbox.GetBounds(bounds);
+    }
+  
+  return true;
 }
 
 //----------------------------------------------------------------------------

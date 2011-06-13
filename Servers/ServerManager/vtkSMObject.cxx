@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMObject.cxx,v $
+  Module:    vtkSMObject.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkSMProxyManager.h"
 
 vtkStandardNewMacro(vtkSMObject);
-vtkCxxRevisionMacro(vtkSMObject, "$Revision: 1.7 $");
 
 vtkSMProxyManager* vtkSMObject::ProxyManager = 0;
 vtkSMApplication* vtkSMObject::Application = 0;

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAnimatableProxyComboBox.cxx,v $
+   Module:    pqAnimatableProxyComboBox.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -121,10 +121,7 @@ void pqAnimatableProxyComboBox::onNameChanged(pqServerManagerModelItem* item)
 void pqAnimatableProxyComboBox::onCurrentSourceChanged(int idx)
 {
   pqSMProxy pxy = this->itemData(idx).value<pqSMProxy>();
-  if(pxy)
-    {
-    emit this->currentProxyChanged(pxy);
-    }
+  emit this->currentProxyChanged(pxy);
 }
 
 void pqAnimatableProxyComboBox::addProxy(int index, const QString& label, vtkSMProxy* pxy)

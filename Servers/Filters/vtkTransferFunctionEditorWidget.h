@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTransferFunctionEditorWidget.h,v $
+  Module:    vtkTransferFunctionEditorWidget.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -37,7 +37,7 @@ class vtkRectilinearGrid;
 class VTK_EXPORT vtkTransferFunctionEditorWidget : public vtkAbstractWidget
 {
 public:
-  vtkTypeRevisionMacro(vtkTransferFunctionEditorWidget, vtkAbstractWidget);
+  vtkTypeMacro(vtkTransferFunctionEditorWidget, vtkAbstractWidget);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -128,7 +128,7 @@ public:
 
   // Description:
   // Set the color space. (RGB = 0, HSV = 1, HSV with wrapping = 2,
-  // CIE-L*ab = 3)
+  // CIELAB = 3, Diverging = 4)
   virtual void SetColorSpace(int) {}
 
   // Description:

@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfElement.cxx,v 1.20 2007/08/04 00:16:23 dave.demarle Exp $  */
-/*  Date : $Date: 2007/08/04 00:16:23 $ */
-/*  Version : $Revision: 1.20 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -25,26 +25,13 @@
 #include "XdmfElement.h"
 #include "XdmfDOM.h"
 #include <libxml/tree.h>
+#include <string.h>
 
 #define XDMF_EMPTY_REFERENCE   0x00
 #define XDMF_ERROR_REFERENCE    -1
 
 #define XDMF_XML_PRIVATE_DATA(e) e->_private
 
-class XDMF_EXPORT XdmfElementData : public XdmfObject {
-    public :
-        XdmfElementData();
-        ~XdmfElementData();
-
-        XdmfSetValueMacro(ReferenceElement, XdmfElement *);
-        XdmfGetValueMacro(ReferenceElement, XdmfElement *);
-        XdmfSetValueMacro(CurrentXdmfElement, XdmfElement *);
-        XdmfGetValueMacro(CurrentXdmfElement, XdmfElement *);
-    protected :
-        XdmfElement     *ReferenceElement;
-        XdmfElement     *CurrentXdmfElement;
-};
-        
 XdmfElementData::XdmfElementData(){
     this->ReferenceElement = NULL;
     this->CurrentXdmfElement = NULL;
@@ -61,22 +48,30 @@ XdmfElement::XdmfElement() {
     this->ReferenceElement = NULL;
     this->State = XDMF_ELEMENT_STATE_UNINITIALIZED;
     this->CopyReferenceData = 1;
+    this->RootWhenParsed = 0;
+    this->DsmBuffer = NULL;
+    this->DataXml = 0;
+    this->InsertedDataXml = 0;
+    this->DeleteOnGridDelete = 0;
 }
 
 XdmfElement::~XdmfElement() {
-    if(this->ReferenceElement){
-        if(this->GetReferenceObject(this->ReferenceElement) == this){
-            this->SetReferenceObject(this->ReferenceElement, XDMF_ELEMENT_STATE_UNINITIALIZED);
-        }
-    }
-    this->ReferenceElement = NULL;
-    if(this->Element){
-        if(this->GetReferenceObject(this->Element) == this){
-            this->SetReferenceObject(this->Element, XDMF_ELEMENT_STATE_UNINITIALIZED);
-        }
+    if(this->DOM && (this->DOM->GetTree() == this->RootWhenParsed)){
+        if(this->ReferenceElement){
+         if(this->GetReferenceObject(this->ReferenceElement) == this){
+             this->SetReferenceObject(this->ReferenceElement, XDMF_ELEMENT_STATE_UNINITIALIZED);
+         }
+     }
+     this->ReferenceElement = NULL;
+     if(this->Element){
+         if(this->GetReferenceObject(this->Element) == this){
+             this->SetReferenceObject(this->Element, XDMF_ELEMENT_STATE_UNINITIALIZED);
+         }
+     }
     }
     this->Element = NULL;
     if(this->ElementName) delete [] this->ElementName;
+    if(this->DataXml) delete [] this->DataXml;
 }
 
 void XdmfElement::SetReferenceObject(XdmfXmlNode anElement, void *p){
@@ -91,14 +86,14 @@ void XdmfElement::SetReferenceObject(XdmfXmlNode anElement, void *p){
         PrivateData = new XdmfElementData;
         XDMF_XML_PRIVATE_DATA(anElement) = (void *)PrivateData;
     }
-    // XdmfDebug("Old Ref = " << PrivateData->GetReferenceElement());
+    // XdmfDebug("Old Ref = " << ElementPrivateData->GetReferenceElement());
     // XdmfDebug("New Ref = " << p);
     PrivateData->SetReferenceElement((XdmfElement *)p);
 }
 
 void *
 XdmfElement::GetReferenceObject(XdmfXmlNode anElement){
-    XdmfElementData *PrivateData;
+    XdmfElementData *ElementPrivateData;
     if(!anElement){
         XdmfErrorMessage("NULL Reference Element");
         return(NULL);
@@ -107,12 +102,12 @@ XdmfElement::GetReferenceObject(XdmfXmlNode anElement){
         XdmfDebug("XML Node contains no initialized object");
         return(NULL);
     }
-    PrivateData = (XdmfElementData *)XDMF_XML_PRIVATE_DATA(anElement);
-    if(PrivateData->GetReferenceElement() == XDMF_EMPTY_REFERENCE){
+    ElementPrivateData = (XdmfElementData *)XDMF_XML_PRIVATE_DATA(anElement);
+    if(ElementPrivateData->GetReferenceElement() == XDMF_EMPTY_REFERENCE){
         XdmfDebug("XML Node contains no initialized object");
         return(NULL);
     }
-    return(PrivateData->GetReferenceElement());
+    return(ElementPrivateData->GetReferenceElement());
 }
 
 void XdmfElement::SetCurrentXdmfElement(XdmfXmlNode anElement, void *p){
@@ -132,32 +127,35 @@ void XdmfElement::SetCurrentXdmfElement(XdmfXmlNode anElement, void *p){
 
 void *
 XdmfElement::GetCurrentXdmfElement(XdmfXmlNode anElement){
-    XdmfElementData *PrivateData;
+    XdmfElementData *ElementPrivateData;
     if(!anElement){
         XdmfErrorMessage("NULL Reference Element");
         return(NULL);
     }
-    PrivateData = (XdmfElementData *)XDMF_XML_PRIVATE_DATA(anElement);
-    if(!PrivateData){
+    ElementPrivateData = (XdmfElementData *)XDMF_XML_PRIVATE_DATA(anElement);
+    if(!ElementPrivateData){
         return(NULL);
     }
-    if(PrivateData->GetCurrentXdmfElement() == XDMF_EMPTY_REFERENCE){
+    if(ElementPrivateData->GetCurrentXdmfElement() == XDMF_EMPTY_REFERENCE){
         XdmfDebug("XML Node contains no initialized object");
         return(NULL);
     }
-    return(PrivateData->GetCurrentXdmfElement());
+    return(ElementPrivateData->GetCurrentXdmfElement());
 }
 
-XdmfInt32 XdmfElement::SetElement(XdmfXmlNode anElement){
+XdmfInt32 XdmfElement::SetElement(XdmfXmlNode anElement, XdmfInt32 AssociateElement){
     if(!anElement) {
         XdmfErrorMessage("Element is NULL");
         return(XDMF_FAIL);
     }
-    // Clear the ReferenceObject underlying node. This will also create PrivateData if necessary
+    // Clear the ReferenceObject underlying node. This will also create ElementPrivateData if necessary
     XdmfDebug("Clearing ReferenceObject of XML node");
     this->SetReferenceObject(anElement, XDMF_EMPTY_REFERENCE);
-    this->SetCurrentXdmfElement(anElement, this);
+    if(AssociateElement) this->SetCurrentXdmfElement(anElement, this);
     this->Element = anElement;
+    if(this->DOM){
+        this->RootWhenParsed = this->DOM->GetTree();
+    }
     return(XDMF_SUCCESS);
 }
 
@@ -235,6 +233,7 @@ XdmfInt32 XdmfElement::UpdateInformation(){
     ref = this->CheckForReference(this->Element);
     if(ref == (XdmfXmlNode)XDMF_ERROR_REFERENCE){
         XdmfErrorMessage("Error Checking Reference");
+        free((void*)Value);
         return(XDMF_FAIL);
     }
     if(ref){
@@ -257,6 +256,7 @@ XdmfInt32 XdmfElement::UpdateInformation(){
                 // Copy out appropriate information and return
                 XdmfDebug("Copying Information from Reference Object");
                 this->Element = e->Element;
+                free((void*)Value);
                 return(this->Copy(e));
             }
             // No ReferenceObject Set. Is this a Reference as well?
@@ -267,6 +267,7 @@ XdmfInt32 XdmfElement::UpdateInformation(){
                 // Not a Reference. Is it the right Type ?
                 if(STRCMP((const char *)ref->name, (const char *)this->ReferenceElement->name) != 0){
                     XdmfErrorMessage("Reference node " << Value << " is a " << ref->name << " not " << ReferenceElement->name);
+                    delete [] Value;
                     return(XDMF_FAIL);
                 }
                 // If this is a derived Class, UpdateInformation will act on this target.
@@ -281,6 +282,7 @@ XdmfInt32 XdmfElement::UpdateInformation(){
         XdmfDebug("Setting Reference Object");
         this->SetReferenceObject(this->Element, this);
     }
+    free((void*)Value);
     this->State = XDMF_ELEMENT_STATE_LIGHT_PARSED;
     return(XDMF_SUCCESS);
 }
@@ -412,13 +414,49 @@ XdmfConstString XdmfElement::GetElementType(){
     return((XdmfConstString)this->Element->name);
 }
 
+
+XdmfInt32
+XdmfElement::BuildFromDataXml(XdmfInt32 AllowCData){
+    if(this->DataXml){
+        if(AllowCData){
+            char        first = 0;
+            XdmfInt64   i = 0;
+
+            while((first <= ' ') && (i < strlen(this->DataXml))){
+                first = this->DataXml[i++];
+                if((first > ' ') && (first != '<')){
+                    this->Set("CData", this->DataXml);
+                    return(XDMF_SUCCESS);
+                }
+            }
+        }
+        if(this->DOM){
+            if(this->InsertedDataXml == this->DataXml){
+                // Already done
+                return(XDMF_SUCCESS);
+            }
+            if(this->DOM->InsertFromString(this->GetElement(), this->DataXml)){
+                this->SetInsertedDataXml(this->DataXml);
+                return(XDMF_SUCCESS);
+            }else{
+                XdmfErrorMessage("Error Inserting Raw XML : " << endl << this->DataXml);
+                return(XDMF_FAIL);
+            }
+        }else{
+            XdmfErrorMessage("Can't insert raw XML sine DOM is not set");
+            return(XDMF_FAIL);
+        }
+    }
+    return(XDMF_FAIL);
+}
+
 XdmfInt32 XdmfElement::Build(){
     XdmfConstString  name;
 
     XdmfInt32        i;
 
     name = this->GetName();
-    if(name && (strlen(name) > 1)){
+    if(name && (strlen(name) > 0)){
         this->Set("Name", name);
     }
     if(this->DOM){
@@ -430,6 +468,7 @@ XdmfInt32 XdmfElement::Build(){
                 childnode = this->DOM->GetChild(i, myelement);
                 childelement = (XdmfElement *)this->GetCurrentXdmfElement(childnode);
                 if(childelement){
+                    // cout << "Child Element Type of " << childelement << " = " << childelement->GetElementType() << endl;
                     childelement->Build();
                 }
             }

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSliderWidget.cxx,v $
+  Module:    vtkSliderWidget.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -24,7 +24,6 @@
 #include "vtkEvent.h"
 #include "vtkWidgetEvent.h"
 
-vtkCxxRevisionMacro(vtkSliderWidget, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkSliderWidget);
 
 //----------------------------------------------------------------------------------
@@ -226,7 +225,7 @@ void vtkSliderWidget::AnimateSlider(int selectionState)
     for (int i=0; i < this->NumberOfAnimationSteps; i++)
       {
       value = originalValue + 
-        ((double)(i+1)/this->NumberOfAnimationSteps)*(targetValue-originalValue);
+        (static_cast<double>(i+1)/this->NumberOfAnimationSteps)*(targetValue-originalValue);
       sliderRep->SetValue(value);
       sliderRep->BuildRepresentation();
       this->InvokeEvent(vtkCommand::InteractionEvent,NULL);

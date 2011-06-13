@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMProxy.cxx,v $
+  Module:    vtkSMProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,8 +27,8 @@
 #include "vtkSMDocumentation.h"
 #include "vtkSMInputProperty.h"
 #include "vtkSMPropertyIterator.h"
+#include "vtkSMProxyLocator.h"
 #include "vtkSMProxyManager.h"
-#include "vtkSMStateLoaderBase.h"
 
 #include "vtkSMProxyInternals.h"
 
@@ -38,10 +38,10 @@
 #include <vtksys/ios/sstream>
 
 vtkStandardNewMacro(vtkSMProxy);
-vtkCxxRevisionMacro(vtkSMProxy, "$Revision: 1.100 $");
 
 vtkCxxSetObjectMacro(vtkSMProxy, XMLElement, vtkPVXMLElement);
 vtkCxxSetObjectMacro(vtkSMProxy, Hints, vtkPVXMLElement);
+vtkCxxSetObjectMacro(vtkSMProxy, Deprecated, vtkPVXMLElement);
 
 //---------------------------------------------------------------------------
 // Observer for modified event of the property
@@ -134,7 +134,10 @@ vtkSMProxy::vtkSMProxy()
   this->Documentation = vtkSMDocumentation::New();
   this->InMarkModified = 0;
 
+  this->NeedsUpdate = true;
+  
   this->Hints = 0;
+  this->Deprecated = 0;
 }
 
 //---------------------------------------------------------------------------
@@ -160,6 +163,7 @@ vtkSMProxy::~vtkSMProxy()
       vtkSMProxyProperty::SafeDownCast(
         prop)->RemoveConsumerFromPreviousProxies(this);
       }
+    prop->SetParent(0);
     }
   delete this->Internals;
   this->SetVTKClassName(0);
@@ -175,6 +179,7 @@ vtkSMProxy::~vtkSMProxy()
     }
   this->Documentation->Delete();
   this->SetHints(0);
+  this->SetDeprecated(0);
 }
 
 //---------------------------------------------------------------------------
@@ -317,7 +322,7 @@ void vtkSMProxy::ReportReferences(vtkGarbageCollector* collector)
   /*
   // Report references held by this object that may be in a loop.
   // This includes the consumers.
-  vtkstd::vector<vtkSMProxyInternals::ConsumerInfo>::iterator i = 
+  vtkstd::vector<vtkSMProxyInternals::ConnectionInfo>::iterator i = 
     this->Internals->Consumers.begin();
   for(; i != this->Internals->Consumers.end(); i++)
     {
@@ -345,7 +350,7 @@ void vtkSMProxy::SetServers(vtkTypeUInt32 servers)
     this->Internals->SubProxies.begin();
   for( ; it2 != this->Internals->SubProxies.end(); it2++)
     {
-    it2->second.GetPointer()->SetServersSelf(servers);
+    it2->second.GetPointer()->SetServers(servers);
     }
 }
 
@@ -412,6 +417,14 @@ vtkClientServerID vtkSMProxy::GetID()
 {
   this->CreateVTKObjects();
   return this->VTKObjectID;
+}
+
+//---------------------------------------------------------------------------
+vtkObjectBase* vtkSMProxy::GetClientSideObject()
+{
+  return vtkProcessModule::GetProcessModule()->GetObjectFromID(
+    this->GetID(), true); // the second argument means that no error
+                          // will be printed if the ID is invalid.
 }
 
 //---------------------------------------------------------------------------
@@ -520,6 +533,7 @@ void vtkSMProxy::RemoveProperty(const char* name)
     this->Internals->Properties.find(name);
   if (it != this->Internals->Properties.end())
     {
+    it->second.Property->SetParent(0);
     this->Internals->Properties.erase(it);
     }
 
@@ -607,6 +621,7 @@ void vtkSMProxy::AddPropertyToSelf(
       {
       oldProp->RemoveObserver(it->second.ObserverTag);
       }
+    oldProp->SetParent(0);
     }
 
   unsigned int tag=0;
@@ -618,6 +633,8 @@ void vtkSMProxy::AddPropertyToSelf(
   // the observer later.
   tag = prop->AddObserver(vtkCommand::ModifiedEvent, obs);
   obs->Delete();
+
+  prop->SetParent(this);
 
   vtkSMProxyInternals::PropertyInfo newEntry;
   newEntry.Property = prop;
@@ -631,7 +648,8 @@ void vtkSMProxy::AddPropertyToSelf(
 }
 
 //---------------------------------------------------------------------------
-void vtkSMProxy::UpdateProperty(const char* name, int force)
+bool vtkSMProxy::UpdatePropertyInternal(const char* name, bool force,
+  vtkClientServerStream& stream)
 {
   // This will ensure that the SelfID is assigned properly.
   this->GetSelfID();
@@ -645,17 +663,108 @@ void vtkSMProxy::UpdateProperty(const char* name, int force)
       this->Internals->ExposedProperties.find(name);
     if (eiter == this->Internals->ExposedProperties.end())
       {
-      return;
+      return false;
       }
     const char* subproxy_name =  eiter->second.SubProxyName.c_str();
     const char* property_name = eiter->second.PropertyName.c_str();
     vtkSMProxy * sp = this->GetSubProxy(subproxy_name);
-    if (sp)
+    if (sp && sp->UpdatePropertyInternal(property_name, force, stream))
       {
-      sp->UpdateProperty(property_name, force);
+      this->MarkModified(this);
+      return true;
       }
-    return;
+    return false;
     }
+
+  if (!it->second.ModifiedFlag && !force)
+    {
+    return false;
+    }
+
+  // In case this property is a self property and causes
+  // another UpdateVTKObjects(), make sure that it does
+  // not cause recursion. If this is not set, UpdateVTKObjects()
+  // that is caused by UpdateProperty() can end up calling trying
+  // to push the same property.
+  it->second.ModifiedFlag = 0;
+
+  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  vtkSMProperty* prop = it->second.Property.GetPointer();
+  if (prop->GetUpdateSelf())
+    {
+    vtkClientServerStream str;
+    prop->AppendCommandToStream(this, &str, this->GetSelfID());
+    if (str.GetNumberOfMessages() > 0)
+      {
+      pm->SendStream(this->ConnectionID, vtkProcessModule::CLIENT, str);
+
+      // Fire event to let everyone know that a property has been updated.
+      this->InvokeEvent(vtkCommand::UpdatePropertyEvent, (void*)name);
+      if (!this->InUpdateVTKObjects) // if updating multiple properties
+        {                            // MarkModified() is called only once.
+        this->MarkModified(this);
+        }
+      return true;
+      }
+    }
+  else
+    {
+    if (this->VTKObjectID.IsNull())
+      {
+      // Make sure that server side objects exist before
+      // pushing values to them
+      this->CreateVTKObjects();
+      }
+    if (!this->VTKObjectID.IsNull())
+      {
+      int old_count = stream.GetNumberOfMessages();
+      prop->AppendCommandToStream(this, &stream, this->VTKObjectID);
+      if (stream.GetNumberOfMessages() > old_count)
+        {
+        //pm->SendStream(this->ConnectionID, this->Servers, str);
+
+        // Fire event to let everyone know that a property has been updated.
+        this->InvokeEvent(vtkCommand::UpdatePropertyEvent, (void*)name);
+        if (!this->InUpdateVTKObjects) // if updating multiple properties
+          {                            // MarkModified() is called only once.
+          this->MarkModified(this);
+          }
+        return true;  
+        }
+      }
+    }
+
+  return false;
+}
+
+//---------------------------------------------------------------------------
+bool vtkSMProxy::UpdateProperty(const char* name, int force)
+{
+  // This will ensure that the SelfID is assigned properly.
+  this->GetSelfID();
+
+  vtkSMProxyInternals::PropertyInfoMap::iterator it =
+    this->Internals->Properties.find(name);
+  if (it == this->Internals->Properties.end())
+    {
+    // Search exposed subproxy properties.
+    vtkSMProxyInternals::ExposedPropertyInfoMap::iterator eiter = 
+      this->Internals->ExposedProperties.find(name);
+    if (eiter == this->Internals->ExposedProperties.end())
+      {
+      return false;
+      }
+    const char* subproxy_name =  eiter->second.SubProxyName.c_str();
+    const char* property_name = eiter->second.PropertyName.c_str();
+    vtkSMProxy * sp = this->GetSubProxy(subproxy_name);
+    if (sp && sp->UpdateProperty(property_name, force))
+      {
+      this->MarkModified(this);
+      return true;
+      }
+    return false;
+    }
+    
   if (it->second.ModifiedFlag || force)
     {
     // In case this property is a self property and causes
@@ -671,11 +780,18 @@ void vtkSMProxy::UpdateProperty(const char* name, int force)
       {
       vtkClientServerStream str;
       prop->AppendCommandToStream(this, &str, this->GetSelfID());
-      pm->SendStream(this->ConnectionID, vtkProcessModule::CLIENT, str);
-
-      // Fire event to let everyone know that a property has been updated.
-      this->InvokeEvent(vtkCommand::UpdatePropertyEvent, (void*)name);
-      this->MarkModified(this);
+      if (str.GetNumberOfMessages() > 0)
+        {
+        pm->SendStream(this->ConnectionID, vtkProcessModule::CLIENT, str);
+  
+        // Fire event to let everyone know that a property has been updated.
+        this->InvokeEvent(vtkCommand::UpdatePropertyEvent, (void*)name);
+        if (!this->InUpdateVTKObjects) // if updating multiple properties
+          {                            // MarkModified() is called only once.
+          this->MarkModified(this);
+          }
+        return true;
+        }
       }
     else
       {
@@ -695,11 +811,17 @@ void vtkSMProxy::UpdateProperty(const char* name, int force)
 
           // Fire event to let everyone know that a property has been updated.
           this->InvokeEvent(vtkCommand::UpdatePropertyEvent, (void*)name);
-          this->MarkModified(this);
+          if (!this->InUpdateVTKObjects) // if updating multiple properties
+            {                            // MarkModified() is called only once.
+            this->MarkModified(this);
+            }
+          return true;  
           }
         }
       }
     }
+    
+    return false;
 }
 
 //---------------------------------------------------------------------------
@@ -777,34 +899,30 @@ void vtkSMProxy::UpdatePropertyInformation(vtkSMProperty* prop)
     }
   if (!found)
     {
+    // Check if the property is an exposed property
+    const char *exposed_name = this->GetPropertyName(prop);
+    if (exposed_name)
+      {
+      vtkSMProxyInternals::ExposedPropertyInfoMap::iterator eiter = 
+      this->Internals->ExposedProperties.find(exposed_name);
+      if (eiter != this->Internals->ExposedProperties.end())
+        {
+        const char* subproxy_name =  eiter->second.SubProxyName.c_str();
+        const char* property_name = eiter->second.PropertyName.c_str();
+        vtkSMProxy * sp = this->GetSubProxy(subproxy_name);
+        if (sp)
+          {
+          sp->UpdatePropertyInformation(sp->GetProperty(property_name, 0));
+          }
+        }
+      }
+
     return;
     }
 
   this->CreateVTKObjects();
-
-  if (this->ObjectsCreated)
-    {
-    if (prop->GetInformationOnly())
-      {
-      if (prop->GetUpdateSelf())
-        {
-        prop->UpdateInformation(this->ConnectionID, 
-                                vtkProcessModule::CLIENT, 
-                                this->GetSelfID());
-        }
-      else
-        {
-        prop->UpdateInformation(this->ConnectionID,
-                                this->Servers, 
-                                this->VTKObjectID);
-        }
-      prop->UpdateDependentDomains();
-      }
-    // I cannot understand why updating a property information
-    // should mark a proxy modified. I am removing this line for now.
-    // If we run into problems, we'll have to investigate.
-    // this->MarkModified(this);
-    }
+  this->UpdatePropertyInformationInternal(prop);
+  prop->UpdateDependentDomains();
 }
 
 //---------------------------------------------------------------------------
@@ -824,20 +942,7 @@ void vtkSMProxy::UpdatePropertyInformation()
     ++it)
     {
     vtkSMProperty* prop = it->second.Property.GetPointer();
-    if (prop->GetInformationOnly())
-      {
-      if (prop->GetUpdateSelf())
-        {
-        prop->UpdateInformation(this->ConnectionID,
-          vtkProcessModule::CLIENT, this->GetSelfID());
-        }
-      else
-        {
-        prop->UpdateInformation(this->ConnectionID,
-                                this->Servers, 
-                                this->VTKObjectID);
-        }
-      }
+    this->UpdatePropertyInformationInternal(prop);
     }
 
   // Make sure all dependent domains are updated. UpdateInformation()
@@ -858,6 +963,27 @@ void vtkSMProxy::UpdatePropertyInformation()
   for( ; it2 != this->Internals->SubProxies.end(); it2++)
     {
     it2->second.GetPointer()->UpdatePropertyInformation();
+    }
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxy::UpdatePropertyInformationInternal(vtkSMProperty* prop)
+{
+  if (this->ObjectsCreated)
+    {
+    if (prop->GetInformationOnly())
+      {
+      if (prop->GetUpdateSelf())
+        {
+        prop->UpdateInformation(this->ConnectionID, 
+          vtkProcessModule::CLIENT, this->GetSelfID());
+        }
+      else
+        {
+        prop->UpdateInformation(this->ConnectionID,
+          this->Servers, this->VTKObjectID);
+        }
+      }
     }
 }
 
@@ -886,6 +1012,21 @@ int vtkSMProxy::ArePropertiesModified(int selfOnly /*=0*/)
 
 //---------------------------------------------------------------------------
 void vtkSMProxy::UpdateVTKObjects()
+{
+  vtkClientServerStream stream;
+  this->UpdateVTKObjects(stream);
+  if (stream.GetNumberOfMessages() > 0)
+    {
+    //cout << "Message Count: " << stream.GetNumberOfMessages() << endl;
+    vtkProcessModule::GetProcessModule()->SendStream(
+      this->ConnectionID,
+      this->Servers,
+      stream);
+    }
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxy::UpdateVTKObjects(vtkClientServerStream& buffer)
 {
   if (this->InUpdateVTKObjects)
     {
@@ -959,6 +1100,7 @@ void vtkSMProxy::UpdateVTKObjects()
     return;
     }
 
+  bool modified = false;
   if (old_SelfPropertiesModified)
     {
     for (it  = this->Internals->Properties.begin();
@@ -968,9 +1110,10 @@ void vtkSMProxy::UpdateVTKObjects()
       vtkSMProperty* prop = it->second.Property.GetPointer();
       if (!prop->GetInformationOnly())
         {
-        this->UpdateProperty(it->first.c_str());
+        this->UpdatePropertyInternal(it->first.c_str(), false, buffer);
         }
       }
+    modified = true;
     }
 
   this->InUpdateVTKObjects = 0;
@@ -982,16 +1125,29 @@ void vtkSMProxy::UpdateVTKObjects()
   // subproxy can ever set any property on the parent proxy.
   if (this->ArePropertiesModified(1))
     {
-    this->UpdateVTKObjects();
+    this->UpdateVTKObjects(buffer);
     }
 
   vtkSMProxyInternals::ProxyMap::iterator it2 =
     this->Internals->SubProxies.begin();
   for( ; it2 != this->Internals->SubProxies.end(); it2++)
     {
-    it2->second.GetPointer()->UpdateVTKObjects();
+    modified = modified || it2->second.GetPointer()->ArePropertiesModified();
+    if (it2->second.GetPointer()->Servers == this->Servers)
+      {
+      it2->second.GetPointer()->UpdateVTKObjects(buffer);
+      }
+    else
+      {
+      it2->second.GetPointer()->UpdateVTKObjects();
+      }
     }
 
+  if (modified)
+    {
+    this->MarkModified(this);
+    }
+    
   this->InvokeEvent(vtkCommand::UpdateEvent, 0);
 }
 
@@ -1108,6 +1264,7 @@ void vtkSMProxy::CreateVTKObjects()
     }
   this->ObjectsCreated = 1;
   this->GetSelfID(); // this will ensure that the SelfID is assigned properly.
+  this->WarnIfDeprecated();
 
   if (this->VTKClassName && this->VTKClassName[0] != '\0')
     {
@@ -1130,6 +1287,23 @@ void vtkSMProxy::CreateVTKObjects()
     {
     it2->second.GetPointer()->CreateVTKObjects();
     }
+}
+
+//---------------------------------------------------------------------------
+bool vtkSMProxy::WarnIfDeprecated()
+{
+  if (this->Deprecated)
+    {
+    vtkWarningMacro("Proxy (" << this->XMLGroup << ", " << this->XMLName 
+      << ")  has been deprecated in ParaView " <<
+      this->Deprecated->GetAttribute("deprecated_in") << 
+      " and will be removed by ParaView " <<
+      this->Deprecated->GetAttribute("to_remove_in") << ". " <<
+      (this->Deprecated->GetCharacterData()? 
+       this->Deprecated->GetCharacterData() : ""));
+    return true;
+    }
+  return false;
 }
 
 //---------------------------------------------------------------------------
@@ -1180,18 +1354,22 @@ void vtkSMProxy::ReviveVTKObjects()
            << vtkClientServerStream::End;
     pm->SendStream(this->ConnectionID, this->Servers, stream);
     }
-  vtkSMProxyInternals::ProxyMap::iterator it2 =
-    this->Internals->SubProxies.begin();
-  for( ; it2 != this->Internals->SubProxies.end(); it2++)
-    {
-    it2->second.GetPointer()->ReviveVTKObjects();
-    }
+
+  // * No need to iterate over subproxies, since a call to LoadRevivalState() on
+  // * subproxies will call ReviveVTKObjects() on the subproxies as well. (Look at
+  // * implementation of LoadRevivalState().
+  //vtkSMProxyInternals::ProxyMap::iterator it2 =
+  //  this->Internals->SubProxies.begin();
+  //for( ; it2 != this->Internals->SubProxies.end(); it2++)
+  //  {
+  //  it2->second.GetPointer()->ReviveVTKObjects();
+  //  }
 }
 
 //---------------------------------------------------------------------------
 unsigned int vtkSMProxy::GetNumberOfSubProxies()
 {
-  return this->Internals->SubProxies.size();
+  return static_cast<unsigned int>(this->Internals->SubProxies.size());
 }
 
 //---------------------------------------------------------------------------
@@ -1258,7 +1436,8 @@ vtkSMProxy* vtkSMProxy::GetSubProxy(const char* name)
 }
 
 //---------------------------------------------------------------------------
-void vtkSMProxy::AddSubProxy(const char* name, vtkSMProxy* proxy)
+void vtkSMProxy::AddSubProxy(const char* name, vtkSMProxy* proxy, 
+  int override)
 {
   // Check if the proxy already exists. If it does, we will
   // replace it
@@ -1267,14 +1446,16 @@ void vtkSMProxy::AddSubProxy(const char* name, vtkSMProxy* proxy)
 
   if (it != this->Internals->SubProxies.end())
     {
-    vtkWarningMacro("Proxy " << name  << " already exists. Replacing");
+    if (!override)
+      {
+      vtkWarningMacro("Proxy " << name  << " already exists. Replacing");
+      }
     // needed to remove any observers.
     this->RemoveSubProxy(name);
     }
 
   this->Internals->SubProxies[name] = proxy;
   
-  proxy->AddObserver(vtkCommand::ModifiedEvent, this->SubProxyObserver);
   proxy->AddObserver(vtkCommand::PropertyModifiedEvent, 
     this->SubProxyObserver);
   proxy->AddObserver(vtkCommand::UpdatePropertyEvent, this->SubProxyObserver);
@@ -1398,14 +1579,8 @@ void vtkSMProxy::ExecuteSubProxyEvent(vtkSMProxy* subproxy,
       {
       // UpdatePropertyEvent is fired only for exposed properties.
       this->InvokeEvent(vtkCommand::UpdatePropertyEvent, (void*)exposed_name);
+      this->MarkModified(this);
       }
-    }
-  else if (subproxy && event == vtkCommand::ModifiedEvent)
-    {
-    vtkSMProxy* modifiedProxy = vtkSMProxy::SafeDownCast(
-      reinterpret_cast<vtkObjectBase*>(data));
-    this->MarkConsumersAsModified(modifiedProxy);
-    this->InvokeEvent(vtkCommand::ModifiedEvent, modifiedProxy);
     }
 
   // Note we are not throwing vtkCommand::UpdateEvent fired by subproxies.
@@ -1418,7 +1593,7 @@ void vtkSMProxy::ExecuteSubProxyEvent(vtkSMProxy* subproxy,
 void vtkSMProxy::AddConsumer(vtkSMProperty* property, vtkSMProxy* proxy)
 {
   int found=0;
-  vtkstd::vector<vtkSMProxyInternals::ConsumerInfo>::iterator i = 
+  vtkstd::vector<vtkSMProxyInternals::ConnectionInfo>::iterator i = 
     this->Internals->Consumers.begin();
   for(; i != this->Internals->Consumers.end(); i++)
     {
@@ -1431,20 +1606,20 @@ void vtkSMProxy::AddConsumer(vtkSMProperty* property, vtkSMProxy* proxy)
 
   if (!found)
     {
-    vtkSMProxyInternals::ConsumerInfo info(property, proxy);
+    vtkSMProxyInternals::ConnectionInfo info(property, proxy);
     this->Internals->Consumers.push_back(info);
     }
   
 }
 
 //---------------------------------------------------------------------------
-void vtkSMProxy::RemoveConsumer(vtkSMProperty* property, vtkSMProxy* proxy)
+void vtkSMProxy::RemoveConsumer(vtkSMProperty* property, vtkSMProxy*)
 {
-  vtkstd::vector<vtkSMProxyInternals::ConsumerInfo>::iterator i = 
+  vtkstd::vector<vtkSMProxyInternals::ConnectionInfo>::iterator i = 
     this->Internals->Consumers.begin();
   for(; i != this->Internals->Consumers.end(); i++)
     {
-    if ( i->Property == property && i->Proxy == proxy )
+    if ( i->Property == property )
       {
       this->Internals->Consumers.erase(i);
       break;
@@ -1462,7 +1637,7 @@ void vtkSMProxy::RemoveAllConsumers()
 //---------------------------------------------------------------------------
 unsigned int vtkSMProxy::GetNumberOfConsumers()
 {
-  return this->Internals->Consumers.size();
+  return static_cast<unsigned int>(this->Internals->Consumers.size());
 }
 
 //---------------------------------------------------------------------------
@@ -1475,6 +1650,80 @@ vtkSMProxy* vtkSMProxy::GetConsumerProxy(unsigned int idx)
 vtkSMProperty* vtkSMProxy::GetConsumerProperty(unsigned int idx)
 {
   return this->Internals->Consumers[idx].Property;
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxy::AddProducer(vtkSMProperty* property, vtkSMProxy* proxy)
+{
+  int found=0;
+  vtkstd::vector<vtkSMProxyInternals::ConnectionInfo>::iterator i = 
+    this->Internals->Producers.begin();
+  for(; i != this->Internals->Producers.end(); i++)
+    {
+    if ( i->Property == property && i->Proxy == proxy )
+      {
+      found = 1;
+      break;
+      }
+    }
+
+  if (!found)
+    {
+    vtkSMProxyInternals::ConnectionInfo info(property, proxy);
+    this->Internals->Producers.push_back(info);
+    }
+  
+}
+
+//---------------------------------------------------------------------------
+void vtkSMProxy::RemoveProducer(vtkSMProperty* property, vtkSMProxy* proxy)
+{
+  vtkstd::vector<vtkSMProxyInternals::ConnectionInfo>::iterator i = 
+    this->Internals->Producers.begin();
+  for(; i != this->Internals->Producers.end(); i++)
+    {
+    if ( i->Property == property && i->Proxy == proxy )
+      {
+      this->Internals->Producers.erase(i);
+      break;
+      }
+    }
+}
+
+//---------------------------------------------------------------------------
+unsigned int vtkSMProxy::GetNumberOfProducers()
+{
+  return static_cast<unsigned int>(this->Internals->Producers.size());
+}
+
+//---------------------------------------------------------------------------
+vtkSMProxy* vtkSMProxy::GetProducerProxy(unsigned int idx)
+{
+  return this->Internals->Producers[idx].Proxy;
+}
+
+//---------------------------------------------------------------------------
+vtkSMProperty* vtkSMProxy::GetProducerProperty(unsigned int idx)
+{
+  return this->Internals->Producers[idx].Property;
+}
+
+//----------------------------------------------------------------------------
+void vtkSMProxy::PostUpdateData()
+{
+  unsigned int numProducers = this->GetNumberOfProducers();
+  for (unsigned int i=0; i<numProducers; i++)
+    {
+    if (this->GetProducerProxy(i)->NeedsUpdate)
+      {
+      this->GetProducerProxy(i)->PostUpdateData();
+      }
+    }
+  if (this->NeedsUpdate)
+    {
+    this->InvokeEvent(vtkCommand::UpdateDataEvent, 0);
+    this->NeedsUpdate = false;
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -1500,13 +1749,25 @@ void vtkSMProxy::MarkModified(vtkSMProxy* modifiedProxy)
     {
     this->InMarkModified = 1;
     this->InvokeEvent(vtkCommand::ModifiedEvent, (void*)modifiedProxy);
-    this->MarkConsumersAsModified(modifiedProxy);
+    this->MarkDirty(modifiedProxy);
     this->InMarkModified = 0;
     }
 }
 
 //----------------------------------------------------------------------------
-void vtkSMProxy::MarkConsumersAsModified(vtkSMProxy* modifiedProxy)
+void vtkSMProxy::MarkDirty(vtkSMProxy* modifiedProxy)
+{
+  if (this->NeedsUpdate)
+    {
+    return;
+    }
+    
+  this->MarkConsumersAsDirty(modifiedProxy);
+  this->NeedsUpdate = true;
+}
+
+//----------------------------------------------------------------------------
+void vtkSMProxy::MarkConsumersAsDirty(vtkSMProxy* modifiedProxy)
 {
   unsigned int numConsumers = this->GetNumberOfConsumers();
   for (unsigned int i=0; i<numConsumers; i++)
@@ -1514,7 +1775,7 @@ void vtkSMProxy::MarkConsumersAsModified(vtkSMProxy* modifiedProxy)
     vtkSMProxy* cons = this->GetConsumerProxy(i);
     if (cons)
       {
-      cons->MarkModified(modifiedProxy);
+      cons->MarkDirty(modifiedProxy);
       }
     }
 }
@@ -1557,7 +1818,7 @@ vtkSMProperty* vtkSMProxy::NewProperty(const char* name)
 
 //----------------------------------------------------------------------------
 vtkSMProperty* vtkSMProxy::NewProperty(const char* name, 
-  vtkPVXMLElement* propElement)
+                                       vtkPVXMLElement* propElement)
 {
   vtkSMProperty* property = this->GetProperty(name, 1);
   if (property)
@@ -1624,11 +1885,8 @@ vtkSMProperty* vtkSMProxy::NewProperty(const char* name,
 }
 
 //---------------------------------------------------------------------------
-int vtkSMProxy::ReadXMLAttributes(
-  vtkSMProxyManager* pm, vtkPVXMLElement* element)
+void vtkSMProxy::ReadCoreXMLAttributes(vtkPVXMLElement* element)
 {
-  this->SetXMLElement(element);
-
   const char* className = element->GetAttribute("class");
   if(className)
     {
@@ -1648,9 +1906,24 @@ int vtkSMProxy::ReadXMLAttributes(
     this->SetXMLLabel(xmllabel);
     }
 
-  if (!this->CreateProxyHierarchy(pm, element))
+  const char* processes = element->GetAttribute("processes");
+  if (processes)
     {
-    return 0;
+    vtkTypeUInt32 uiprocesses = 0;
+    vtkstd::string strprocesses = processes;
+    if (strprocesses.find("client") != vtkstd::string::npos)
+      {
+      uiprocesses |= vtkProcessModule::CLIENT;
+      }
+    if (strprocesses.find("renderserver") != vtkstd::string::npos)
+      {
+      uiprocesses |= vtkProcessModule::RENDER_SERVER;
+      }
+    if (strprocesses.find("dataserver") != vtkstd::string::npos)
+      {
+      uiprocesses |= vtkProcessModule::DATA_SERVER;
+      }
+    this->SetServersSelf(uiprocesses);
     }
 
   // Locate documentation.
@@ -1665,7 +1938,27 @@ int vtkSMProxy::ReadXMLAttributes(
       {
       this->SetHints(subElem);
       }
+    else if (strcmp(subElem->GetName(), "Deprecated") == 0)
+      {
+      this->SetDeprecated(subElem);
+      }
     }
+}
+
+//---------------------------------------------------------------------------
+int vtkSMProxy::ReadXMLAttributes(
+  vtkSMProxyManager* pm, vtkPVXMLElement* element)
+{
+  this->SetXMLElement(element);
+
+  // Read the common attributes.
+  this->ReadCoreXMLAttributes(element);
+
+  if (!this->CreateProxyHierarchy(pm, element))
+    {
+    return 0;
+    }
+
   this->SetXMLElement(0);
   return 1;
 }
@@ -1714,6 +2007,11 @@ int vtkSMProxy::CreateSubProxiesAndProperties(vtkSMProxyManager* pm,
         const char* name = subElement->GetAttribute("name");
         const char* pname = subElement->GetAttribute("proxyname");
         const char* gname = subElement->GetAttribute("proxygroup");
+        int override = 0;
+        if (!subElement->GetScalarAttribute("override", &override))
+          {
+          override = 0;
+          }
         if (pname && !gname)
           {
           vtkErrorMacro("proxygroup not specified. Subproxy cannot be created.");
@@ -1733,7 +2031,7 @@ int vtkSMProxy::CreateSubProxiesAndProperties(vtkSMProxyManager* pm,
             }
           else
             {
-            subproxy = pm->NewProxy(subElement, 0);
+            subproxy = pm->NewProxy(subElement, 0, 0);
             }
           if (!subproxy)
             {
@@ -1741,9 +2039,9 @@ int vtkSMProxy::CreateSubProxiesAndProperties(vtkSMProxyManager* pm,
                           << (pname?pname:"(none"));
             return 0;
             }
+          this->AddSubProxy(name, subproxy, override);
           this->SetupSharedProperties(subproxy, propElement);
           this->SetupExposedProperties(name, propElement);
-          this->AddSubProxy(name, subproxy);
           subproxy->Delete();
           }
         }
@@ -1751,7 +2049,8 @@ int vtkSMProxy::CreateSubProxiesAndProperties(vtkSMProxyManager* pm,
     else
       {
       const char* name = propElement->GetAttribute("name");
-      if (name)
+      vtkstd::string tagName = propElement->GetName();
+      if (name && tagName.find("Property") == (tagName.size()-8))
         {
         this->NewProperty(name, propElement);
         }
@@ -1797,7 +2096,28 @@ void vtkSMProxy::SetupExposedProperties(const char* subproxy_name,
          // use the property name as the exposed name.
          exposed_name = name;
          }
-       this->ExposeSubProxyProperty(subproxy_name, name, exposed_name);
+       int override = 0;
+       if (!propertyElement->GetScalarAttribute("override", &override))
+         {
+         override = 0;
+         }
+
+       if (propertyElement->GetAttribute("default_values"))
+         {
+         vtkSMProxy* subproxy = this->GetSubProxy(subproxy_name);
+         vtkSMProperty* prop = subproxy->GetProperty(name);
+         if (!prop)
+           {
+           vtkWarningMacro("Failed to locate property '" << name
+             << "' on subproxy '" << subproxy_name << "'");
+           return;
+           }
+         if (!prop->ReadXMLAttributes(subproxy, propertyElement))
+           {
+           return;
+           }
+         }
+       this->ExposeSubProxyProperty(subproxy_name, name, exposed_name, override);
        }
     }
 }
@@ -1856,8 +2176,8 @@ void vtkSMProxy::SetupSharedProperties(vtkSMProxy* subproxy,
 }
 
 //---------------------------------------------------------------------------
-int vtkSMProxy::LoadState(vtkPVXMLElement* proxyElement, 
-                          vtkSMStateLoaderBase* loader)
+int vtkSMProxy::LoadState(
+  vtkPVXMLElement* proxyElement, vtkSMProxyLocator* locator)
 {
   unsigned int numElems = proxyElement->GetNumberOfNestedElements();
   int servers =0;
@@ -1888,18 +2208,19 @@ int vtkSMProxy::LoadState(vtkPVXMLElement* proxyElement,
         vtkDebugMacro("Property " << prop_name<< " does not exist.");
         continue;
         }
-      if (!property->LoadState(currentElement, loader))
+      if (!property->LoadState(currentElement, locator))
         {
         return 0;
         }
       }
     else if (strcmp(name, "SubProxy") == 0)
       {
-      this->LoadSubProxyState(currentElement, loader);
+      this->LoadSubProxyState(currentElement, locator);
       }
-    else if (strcmp(name, "RevivalState") == 0 && loader->GetReviveProxies())
+    else if (strcmp(name, "RevivalState") == 0 &&
+      locator && locator->GetReviveProxies())
       {
-      if (!this->LoadRevivalState(currentElement, loader))
+      if (!this->LoadRevivalState(currentElement))
         {
         return 0;
         }
@@ -1909,8 +2230,7 @@ int vtkSMProxy::LoadState(vtkPVXMLElement* proxyElement,
 }
 
 //---------------------------------------------------------------------------
-int vtkSMProxy::LoadRevivalState(vtkPVXMLElement* revivalElem,
-  vtkSMStateLoaderBase* loader)
+int vtkSMProxy::LoadRevivalState(vtkPVXMLElement* revivalElem)
 {
   if (this->ObjectsCreated)
     {
@@ -1948,31 +2268,17 @@ int vtkSMProxy::LoadRevivalState(vtkPVXMLElement* revivalElem,
     const char* name = currentElement->GetName();
     if (name && strncmp(name, "VTKObjectID", strlen("VTKObjectID")) == 0)
       {
-      for (unsigned int i=0; 
-           i < currentElement->GetNumberOfNestedElements(); 
-           i++)
+      vtkClientServerID id;
+      int int_id;
+      if (currentElement->GetScalarAttribute("id", &int_id) && int_id)
         {
-        vtkPVXMLElement* element = currentElement->GetNestedElement(i);
-        if (element->GetName() && strcmp(element->GetName(), "Element") == 0)
-          {
-          vtkClientServerID id;
-          int int_id;
-          if (element->GetScalarAttribute("id", &int_id) && int_id)
-            {
-            this->VTKObjectID.ID = int_id;
-            }
-          else
-            {
-            // Some proxies may not have any vtk object they represent (such as
-            // all the animation proxies). It's not an error.
-            // vtkErrorMacro("Element with id attribute not found.");
-            }
-          }
-        else
-          {
-          vtkErrorMacro("Unexpected element, name: " 
-                        << (element->GetName()?element->GetName():"(null)"));
-          }
+        this->VTKObjectID.ID = int_id;
+        }
+      else
+        {
+        // Some proxies may not have any vtk object they represent (such as
+        // all the animation proxies). It's not an error.
+        // vtkErrorMacro("Element with id attribute not found.");
         }
       }
     else if (name && strcmp(name, "SubProxy") == 0)
@@ -1986,8 +2292,7 @@ int vtkSMProxy::LoadRevivalState(vtkPVXMLElement* revivalElem,
                       << ". Cannot revive the subproxy.");
         return 0;
         }
-      if (!subProxy->LoadRevivalState(
-            currentElement->GetNestedElement(0), loader))
+      if (!subProxy->LoadRevivalState(currentElement->GetNestedElement(0)))
         {
         return 0;
         }
@@ -1999,7 +2304,28 @@ int vtkSMProxy::LoadRevivalState(vtkPVXMLElement* revivalElem,
 }
 
 //---------------------------------------------------------------------------
+int vtkSMProxy::RevertState(
+  vtkPVXMLElement* vtkNotUsed(element),
+  vtkSMProxyLocator* vtkNotUsed(locator))
+{
+  //vtkWarningMacro("RevertState not supported by this proxy");
+  return 0;
+}
+
+//---------------------------------------------------------------------------
 vtkPVXMLElement* vtkSMProxy::SaveState(vtkPVXMLElement* root)
+{
+  vtkSMPropertyIterator *iter=this->NewPropertyIterator();
+  vtkPVXMLElement *proxyXml=this->SaveState(root,iter,1);
+  iter->Delete();
+  return proxyXml;
+}
+
+//---------------------------------------------------------------------------
+vtkPVXMLElement* vtkSMProxy::SaveState(
+    vtkPVXMLElement* root,
+    vtkSMPropertyIterator *iter,
+    int saveSubProxies)
 {
   vtkPVXMLElement* proxyElement = vtkPVXMLElement::New();
   proxyElement->SetName("Proxy");
@@ -2008,10 +2334,15 @@ vtkPVXMLElement* vtkSMProxy::SaveState(vtkPVXMLElement* root)
   proxyElement->AddAttribute("id", this->GetSelfIDAsString());
   proxyElement->AddAttribute("servers", 
     static_cast<unsigned int>(this->Servers));
-  vtkSMPropertyIterator* iter = this->NewPropertyIterator();
 
-  while (!iter->IsAtEnd())
+  for (iter->Begin(); !iter->IsAtEnd(); iter->Next())
     {
+    if (!iter->GetProperty())
+      {
+      vtkWarningMacro("Missing property with name: " << iter->GetKey()
+        << " on " << this->GetXMLName());
+      continue;
+      }
     if (!iter->GetProperty()->GetIsInternal())
       {
       vtksys_ios::ostringstream propID;
@@ -2019,10 +2350,7 @@ vtkPVXMLElement* vtkSMProxy::SaveState(vtkPVXMLElement* root)
       iter->GetProperty()->SaveState(proxyElement, iter->GetKey(),
         propID.str().c_str());
       }
-    iter->Next();
     }
-
-  iter->Delete();
 
   if (root)
     {
@@ -2030,7 +2358,11 @@ vtkPVXMLElement* vtkSMProxy::SaveState(vtkPVXMLElement* root)
     proxyElement->Delete();
     }
 
-  this->SaveSubProxyState(proxyElement);
+  if (saveSubProxies)
+    {
+    this->SaveSubProxyState(proxyElement);
+    }
+
   return proxyElement;
 }
 
@@ -2048,15 +2380,10 @@ vtkPVXMLElement* vtkSMProxy::SaveRevivalState(vtkPVXMLElement* root)
   // Save VTKObject ID as well.
   vtkPVXMLElement* idRoot = vtkPVXMLElement::New();
   idRoot->SetName("VTKObjectID");
+  idRoot->AddAttribute("id", 
+                     static_cast<unsigned int>(this->VTKObjectID.ID));
   proxyElement->AddNestedElement(idRoot);
   idRoot->Delete();
-
-  vtkPVXMLElement* elem = vtkPVXMLElement::New();
-  elem->SetName("Element");
-  elem->AddAttribute("id", 
-                     static_cast<unsigned int>(this->VTKObjectID.ID));
-  idRoot->AddNestedElement(elem);
-  elem->Delete();
 
   vtkSMProxyInternals::ProxyMap::iterator iter =
     this->Internals->SubProxies.begin();
@@ -2092,7 +2419,7 @@ void vtkSMProxy::SaveSubProxyState(vtkPVXMLElement* root)
 
 //---------------------------------------------------------------------------
 void vtkSMProxy::LoadSubProxyState(vtkPVXMLElement* subproxyElement, 
-  vtkSMStateLoaderBase* loader)
+  vtkSMProxyLocator* locator)
 {
   const char* name = subproxyElement->GetAttribute("name");
   if (name)
@@ -2108,7 +2435,7 @@ void vtkSMProxy::LoadSubProxyState(vtkPVXMLElement* subproxyElement,
         vtkPVXMLElement* nested = subproxyElement->GetNestedElement(cc);
         if (nested->GetName() && strcmp(nested->GetName(), "SubProxy")==0)
           {
-          proxy->LoadSubProxyState(nested, loader);
+          proxy->LoadSubProxyState(nested, locator);
           }
         }
       }
@@ -2191,7 +2518,8 @@ void vtkSMProxy::Copy(vtkSMProxy* src, const char* exceptionClass,
 
 //---------------------------------------------------------------------------
 void vtkSMProxy::ExposeSubProxyProperty(const char* subproxy_name, 
-  const char* property_name, const char* exposed_name)
+  const char* property_name, const char* exposed_name,
+  int override)
 {
   if (!subproxy_name || !property_name || !exposed_name)
     {
@@ -2203,10 +2531,13 @@ void vtkSMProxy::ExposeSubProxyProperty(const char* subproxy_name,
     this->Internals->ExposedProperties.find(exposed_name);
   if (iter != this->Internals->ExposedProperties.end())
     {
-    vtkWarningMacro("An exposed property with the name \"" << exposed_name
-      << "\" already exists. It will be replaced.");
+    if (!override)
+      {
+      vtkWarningMacro("An exposed property with the name \"" << exposed_name
+        << "\" already exists. It will be replaced.");
+      }
     }
-  
+
   vtkSMProxyInternals::ExposedPropertyInfo info;
   info.SubProxyName = subproxy_name;
   info.PropertyName = property_name;

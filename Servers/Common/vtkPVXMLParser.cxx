@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVXMLParser.cxx,v $
+  Module:    vtkPVXMLParser.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkPVXMLElement.h"
 #include "vtksys/ios/sstream"
 
-vtkCxxRevisionMacro(vtkPVXMLParser, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkPVXMLParser);
 
 //----------------------------------------------------------------------------
@@ -30,6 +29,7 @@ vtkPVXMLParser::vtkPVXMLParser()
   this->OpenElements = new vtkPVXMLElement*[this->OpenElementsSize];
   this->ElementIdIndex = 0;
   this->RootElement = 0;
+  this->SuppressErrorMessages = 0;
 }
 
 //----------------------------------------------------------------------------
@@ -53,6 +53,8 @@ void vtkPVXMLParser::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
   os << indent << "FileName: " << (this->FileName? this->FileName : "(none)")
+     << "\n";
+  os << indent << "SuppressErrorMessages: " << this->SuppressErrorMessages
      << "\n";
 }
 
@@ -155,4 +157,13 @@ int vtkPVXMLParser::ParseXML()
 vtkPVXMLElement* vtkPVXMLParser::GetRootElement()
 {
   return this->RootElement;
+}
+
+//-----------------------------------------------------------------------------
+void vtkPVXMLParser::ReportXmlParseError()
+{
+  if (!this->SuppressErrorMessages)
+    {
+    this->Superclass::ReportXmlParseError();
+    }
 }

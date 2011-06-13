@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMBooleanDomain.cxx,v $
+  Module:    vtkSMBooleanDomain.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkSMIntVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMBooleanDomain);
-vtkCxxRevisionMacro(vtkSMBooleanDomain, "$Revision: 1.4 $");
 
 //---------------------------------------------------------------------------
 vtkSMBooleanDomain::vtkSMBooleanDomain()

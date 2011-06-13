@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkXMLCollectionReader.h,v $
+  Module:    vtkXMLCollectionReader.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -34,7 +34,7 @@ class VTK_EXPORT vtkXMLCollectionReader : public vtkXMLReader
 {
 public:
   static vtkXMLCollectionReader* New();
-  vtkTypeRevisionMacro(vtkXMLCollectionReader,vtkXMLReader);
+  vtkTypeMacro(vtkXMLCollectionReader,vtkXMLReader);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -161,6 +161,8 @@ protected:
 private:
   vtkXMLCollectionReader(const vtkXMLCollectionReader&);  // Not implemented.
   void operator=(const vtkXMLCollectionReader&);  // Not implemented.
+  
+  int CurrentOutput;
 };
 
 #endif

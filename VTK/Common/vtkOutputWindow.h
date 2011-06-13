@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOutputWindow.h,v $
+  Module:    vtkOutputWindow.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -25,9 +25,6 @@
 #include "vtkObject.h"
 
 //BTX
-
-class VTK_COMMON_EXPORT vtkOutputWindow;
-
 class VTK_COMMON_EXPORT vtkOutputWindowCleanup
 {
 public:
@@ -40,7 +37,7 @@ class VTK_COMMON_EXPORT vtkOutputWindow : public vtkObject
 {
 public:
 // Methods from vtkObject
-  vtkTypeRevisionMacro(vtkOutputWindow,vtkObject);
+  vtkTypeMacro(vtkOutputWindow,vtkObject);
   // Description:
   // Print ObjectFactor to stream.
   virtual void PrintSelf(ostream& os, vtkIndent indent);

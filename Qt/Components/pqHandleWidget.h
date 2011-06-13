@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaQ
-   Module:    $RCSfile: pqHandleWidget.h,v $
+   Module:    pqHandleWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaQ is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaQ license version 1.1. 
+   under the terms of the ParaQ license version 1.2. 
 
-   See License_v1.1.txt for the full ParaQ license.
+   See License_v1.2.txt for the full ParaQ license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -48,22 +48,17 @@ public:
   pqHandleWidget(vtkSMProxy* refProxy, vtkSMProxy* pxy, QWidget* p);
   ~pqHandleWidget();
 
-
   /// Resets the bounds of the 3D widget to the reference proxy bounds.
   /// This typically calls PlaceWidget on the underlying 3D Widget 
   /// with reference proxy bounds.
   /// This should be explicitly called after the panel is created
   /// and the widget is initialized i.e. the reference proxy, controlled proxy
   /// and hints have been set.
-  virtual void resetBounds();
+  virtual void resetBounds()
+    { this->Superclass::resetBounds(); }
+  virtual void resetBounds(double bounds[6]);
 
 private slots:
-  /// Called to reset the 3D widget bounds to the reference proxy bounds
-  void onResetBounds();
-  /// Called when the user starts dragging the 3D widget
-  void on3DWidgetStartDrag();
-  /// Called when the user stops dragging the 3D widget
-  void on3DWidgetEndDrag();
   /// Called when the user changes widget visibility
   void onWidgetVisibilityChanged(bool visible);
 
@@ -73,6 +68,10 @@ protected:
   
   /// Internal method to cleanup widget.
   void cleanupWidget();
+
+  /// Called on pick.
+  virtual void pick(double, double, double);
+
 private:
   class pqImplementation;
   pqImplementation* const Implementation;

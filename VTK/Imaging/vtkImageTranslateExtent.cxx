@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageTranslateExtent.cxx,v $
+  Module:    vtkImageTranslateExtent.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkPointData.h"
 
-vtkCxxRevisionMacro(vtkImageTranslateExtent, "$Revision: 1.26 $");
 vtkStandardNewMacro(vtkImageTranslateExtent);
 
 //----------------------------------------------------------------------------
@@ -69,7 +68,7 @@ int vtkImageTranslateExtent::RequestInformation (
     extent[2*idx] += this->Translation[idx];
     extent[2*idx+1] += this->Translation[idx];
     // change origin so the data does not shift
-    origin[idx] -= (double)(this->Translation[idx]) * spacing[idx];
+    origin[idx] -= static_cast<double>(this->Translation[idx]) * spacing[idx];
     }
   
   outInfo->Set(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(),extent,6);

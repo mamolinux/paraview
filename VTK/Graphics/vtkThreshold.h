@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkThreshold.h,v $
+  Module:    vtkThreshold.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -51,7 +51,7 @@ class VTK_GRAPHICS_EXPORT vtkThreshold : public vtkUnstructuredGridAlgorithm
 {
 public:
   static vtkThreshold *New();
-  vtkTypeRevisionMacro(vtkThreshold,vtkUnstructuredGridAlgorithm);
+  vtkTypeMacro(vtkThreshold,vtkUnstructuredGridAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -121,6 +121,14 @@ public:
   vtkSetMacro(AllScalars,int);
   vtkGetMacro(AllScalars,int);
   vtkBooleanMacro(AllScalars,int);
+
+  // Description:
+  // Set the data type of the output points (See the data types defined in 
+  // vtkType.h). The default data type is float.
+  void SetPointsDataTypeToDouble() { this->SetPointsDataType( VTK_DOUBLE ); }
+  void SetPointsDataTypeToFloat()  { this->SetPointsDataType( VTK_FLOAT  ); }
+  vtkSetMacro( PointsDataType, int );
+  vtkGetMacro( PointsDataType, int );
   
 protected:
   vtkThreshold();
@@ -131,12 +139,15 @@ protected:
 
   virtual int FillInputPortInformation(int port, vtkInformation *info);
 
+  virtual int ProcessRequest(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
+
   int    AllScalars;
   double LowerThreshold;
   double UpperThreshold;
   int    AttributeMode;
   int    ComponentMode;
   int    SelectedComponent;
+  int    PointsDataType;
   
   //BTX
   int (vtkThreshold::*ThresholdFunction)(double s);

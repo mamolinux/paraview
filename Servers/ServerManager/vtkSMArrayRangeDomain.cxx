@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMArrayRangeDomain.cxx,v $
+  Module:    vtkSMArrayRangeDomain.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,6 @@
 #include "vtkSMStringVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMArrayRangeDomain);
-vtkCxxRevisionMacro(vtkSMArrayRangeDomain, "$Revision: 1.14 $");
 
 //---------------------------------------------------------------------------
 vtkSMArrayRangeDomain::vtkSMArrayRangeDomain()
@@ -154,7 +153,7 @@ void vtkSMArrayRangeDomain::Update(const char* arrayName,
                                    int outputport)
 {
   // Make sure the outputs are created.
-  sp->CreateParts();
+  sp->CreateOutputPorts();
   vtkPVDataInformation* info = sp->GetDataInformation(outputport);
 
   if (!info)
@@ -166,6 +165,9 @@ void vtkSMArrayRangeDomain::Update(const char* arrayName,
     {
     this->SetArrayRange(info->GetPointDataInformation(), arrayName);
     this->SetArrayRange(info->GetCellDataInformation(), arrayName);
+    this->SetArrayRange(info->GetVertexDataInformation(), arrayName);
+    this->SetArrayRange(info->GetEdgeDataInformation(), arrayName);
+    this->SetArrayRange(info->GetRowDataInformation(), arrayName);
     }
   else if ( iad->GetAttributeType() == vtkSMInputArrayDomain::POINT )
     {
@@ -174,6 +176,18 @@ void vtkSMArrayRangeDomain::Update(const char* arrayName,
   else if ( iad->GetAttributeType() == vtkSMInputArrayDomain::CELL )
     {
     this->SetArrayRange(info->GetCellDataInformation(), arrayName);
+    }
+  else if ( iad->GetAttributeType() == vtkSMInputArrayDomain::VERTEX)
+    {
+    this->SetArrayRange(info->GetVertexDataInformation(), arrayName);
+    }
+  else if ( iad->GetAttributeType() == vtkSMInputArrayDomain::EDGE )
+    {
+    this->SetArrayRange(info->GetEdgeDataInformation(), arrayName);
+    }
+  else if ( iad->GetAttributeType() == vtkSMInputArrayDomain::ROW)
+    {
+    this->SetArrayRange(info->GetRowDataInformation(), arrayName);
     }
 }
 

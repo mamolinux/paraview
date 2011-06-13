@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkProcessModuleConnection.h,v $
+  Module:    vtkProcessModuleConnection.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,12 +33,13 @@ class vtkCommand;
 class vtkMultiProcessController;
 class vtkProcessModuleConnectionObserver;
 class vtkPVInformation;
+class vtkPVProgressHandler;
 class vtkPVXMLElement;
 
 class VTK_EXPORT vtkProcessModuleConnection : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkProcessModuleConnection, vtkObject);
+  vtkTypeMacro(vtkProcessModuleConnection, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 //BTX
   // Description:
@@ -53,7 +54,9 @@ public:
   // Description:
   // Initializes the connection. This is essential to
   // intialize the controller associated with the connection etc etc.
-  virtual int Initialize(int argc, char** argv, int *partitionId) = 0;
+  // Subclasses must call this method to do some standard initialization if they
+  // override this method.
+  virtual int Initialize(int argc, char** argv, int *partitionId);
 
   // Description:
   // Finalizes the connection.
@@ -100,36 +103,33 @@ public:
   vtkGetMacro(AbortConnection, int);
 
   // Description:
-  // Overridden to break the reference loop caused by the fact that 
-  // vtkRemoteConnections store their own ClientServerIds.
-  virtual void UnRegister(vtkObjectBase* obj);
-
-//BTX
-  // Description:
-  // Get the SelfID.
-  vtkGetMacro(SelfID, vtkClientServerID);
-//ETX
-
-  // Description:
   // Push the vtkUndoSet xml state on the undo stack for this connection.
   // Subclasses override this method to do the appropriate action.
   // On SelfConnection, the undo set is stored locally, while on
   // remote server connection, the undo set is sent to the server.
-  virtual void PushUndo(const char* label, vtkPVXMLElement* root) =0;
+  // OBSOLETE: Will be deprecated soon.
+  virtual void PushUndo(const char* vtkNotUsed(label),
+    vtkPVXMLElement* vtkNotUsed(root)){}
 
   // Description:
   // Get the next undo  xml from this connection.
   // This method allocates  a new vtkPVXMLElement. It is the responsibility 
   // of caller to \c Delete it. 
   // \returns NULL on failure, otherwise the XML element is returned.
-  virtual vtkPVXMLElement* NewNextUndo()=0;
+  // OBSOLETE: Will be deprecated soon.
+  virtual vtkPVXMLElement* NewNextUndo(){return 0;}
  
   // Description:
   // Get the next redo  xml from this connection.
   // This method allocates  a new vtkPVXMLElement. It is the responsibility 
   // of caller to \c Delete it. 
   // \returns NULL on failure, otherwise the XML element is returned.
-  virtual vtkPVXMLElement* NewNextRedo()=0;
+  // OBSOLETE: Will be deprecated soon.
+  virtual vtkPVXMLElement* NewNextRedo(){return 0;}
+
+  // Description:
+  // Get the progress handler for this connection.
+  vtkGetObjectMacro(ProgressHandler, vtkPVProgressHandler);
 
 protected:
   vtkProcessModuleConnection();
@@ -168,9 +168,7 @@ protected:
   // flag is set when SocketError occurs.
   int AbortConnection;
  
-  // Every connection is assigned a vtkClientServerID.
-  vtkClientServerID SelfID;
-
+  vtkPVProgressHandler* ProgressHandler;
 private:
   vtkProcessModuleConnection(const vtkProcessModuleConnection&); // Not implemented.
   void operator=(const vtkProcessModuleConnection&); // Not implemented.

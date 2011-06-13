@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqDisplayPolicy.cxx,v $
+   Module:    pqDisplayPolicy.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -39,18 +39,21 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMRepresentationProxy.h"
 #include "vtkSMSourceProxy.h"
 #include "vtkSMViewProxy.h"
+#include "vtkStructuredData.h"
 
 #include <QtDebug>
 #include <QString>
 
 #include "pqApplicationCore.h"
+#include "pqBarChartView.h"
 #include "pqDataRepresentation.h"
+#include "pqLineChartView.h"
 #include "pqObjectBuilder.h"
 #include "pqOutputPort.h"
 #include "pqPipelineSource.h"
-#include "pqPlotView.h"
 #include "pqRenderView.h"
 #include "pqServer.h"
+#include "pqTwoDRenderView.h"
 
 //-----------------------------------------------------------------------------
 pqDisplayPolicy::pqDisplayPolicy(QObject* _parent) :QObject(_parent)
@@ -66,58 +69,108 @@ pqDisplayPolicy::~pqDisplayPolicy()
 QString pqDisplayPolicy::getPreferredViewType(pqOutputPort* opPort,
   bool update_pipeline) const
 {
-  pqPipelineSource* source = opPort->getSource();
-  vtkSMSourceProxy* spProxy = vtkSMSourceProxy::SafeDownCast(
-    source->getProxy());
-  if (spProxy && !update_pipeline 
-    /*&& !spProxy->GetNumberOfParts() */)
+  QString view_type = QString::null;
+
+  if (!opPort)
     {
-    // If parts aren't created, don't update the information at all.
-    return QString();
+    return view_type;
+    }
+
+  pqPipelineSource* source = opPort->getSource();
+  if (update_pipeline)
+    {
+    source->updatePipeline();
     }
   
   vtkPVXMLElement* hints = source->getHints();
-  vtkPVXMLElement* viewElement = hints? 
-    hints->FindNestedElementByName("View") : 0;
-  QString view_type = viewElement ? 
-    QString(viewElement->GetAttribute("type")) : QString::null;
-
-  if (view_type.isNull())
+  if (hints)
     {
-    // The proxy gives us no hint. In that case we try to determine the
-    // preferred view by looking at the output from the source.
-    vtkPVDataInformation* datainfo = opPort->getDataInformation(update_pipeline);
-    if (datainfo && (
-        datainfo->GetDataClassName() == QString("vtkRectilinearGrid")  ||
-        source->getProxy()->GetXMLName() == QString("ProbeLine")))
+    for (unsigned int cc=0; cc < hints->GetNumberOfNestedElements(); cc++)
       {
-      int extent[6];
-      datainfo->GetExtent(extent);
-      int non_zero_dims = 0;
-      for (int cc=0; cc < 3; cc++)
+      vtkPVXMLElement* child = hints->GetNestedElement(cc);
+      if (child && child->GetName() &&
+        strcmp(child->GetName(), "View") == 0)
         {
-        non_zero_dims += (extent[2*cc+1]-extent[2*cc]>0)? 1: 0;
+        int port;
+        // If port exists, then it must match the port number for this port.
+        if (child->GetScalarAttribute("port", &port))
+          {
+          if (opPort->getPortNumber() != port)
+            {
+            continue;
+            }
+          }
+        if (child->GetAttribute("type"))
+          {
+          return child->GetAttribute("type");
+          }
         }
+      }
+    }
 
-      vtkPVDataSetAttributesInformation* cellDataInfo =
-        datainfo->GetCellDataInformation();
-      vtkPVDataSetAttributesInformation* pointDataInfo =
-        datainfo->GetPointDataInformation();
-      if (non_zero_dims == 1 && cellDataInfo->GetNumberOfArrays() > 0)
-        {
-        // Has cell data, mostlikely this is a histogram.
-        view_type = pqPlotView::barChartType();
-        }
-      else if (
-        (source->getProxy()->GetXMLName() == QString("ProbeLine") || 
-         non_zero_dims == 1) && 
-        (pointDataInfo->GetNumberOfArrays() > 0 ||
-         cellDataInfo->GetNumberOfArrays() > 0 ) && 
-        datainfo->GetNumberOfPoints() > 1)
-        {
-        // No cell data, but some point data -- may be a XY line plot.
-        view_type = pqPlotView::XYPlotType();
-        }
+  // HACK: for now, when update_pipeline is false, we don't do any gather
+  // information as that can result in progress events which may case Qt paint
+  // issues.
+  vtkSMSourceProxy* spProxy = vtkSMSourceProxy::SafeDownCast(
+    source->getProxy());
+  if (!spProxy || (!update_pipeline && !spProxy->GetOutputPortsCreated()))
+    {
+    // If parts aren't created, don't update the information at all.
+    // Typically means that the filter hasn't been "Applied" even once and
+    // updating information on it may raise errors.
+    return view_type;
+    }
+
+  vtkPVDataInformation* datainfo = opPort->getDataInformation();
+  QString className = datainfo?  datainfo->GetDataClassName() : QString();
+
+  // * Check if we should create the 2D view.
+  if ((className == "vtkImageData" || className == "vtkUniformGrid") && 
+    datainfo->GetCompositeDataClassName()==0)
+    {
+    int extent[6];
+    datainfo->GetExtent(extent);
+    int temp[6]={0, 0, 0, 0, 0, 0};
+    int dimensionality = vtkStructuredData::GetDataDimension(
+      vtkStructuredData::SetExtent(extent, temp));
+    if (dimensionality == 2)
+      {
+      return pqTwoDRenderView::twoDRenderViewType();
+      }
+    }
+
+  // * Check if we should create any of the Plot Views.
+  if (className != "vtkRectilinearGrid")
+    {
+    return view_type;
+    }
+
+  // The proxy gives us no hint. In that case we try to determine the
+  // preferred view by looking at the output from the source.
+  if (datainfo)
+    {
+    int extent[6];
+    datainfo->GetExtent(extent);
+    int temp[6]={0, 0, 0, 0, 0, 0};
+    int dimensionality = vtkStructuredData::GetDataDimension(
+      vtkStructuredData::SetExtent(extent, temp));
+
+    vtkPVDataSetAttributesInformation* cellDataInfo =
+      datainfo->GetCellDataInformation();
+    vtkPVDataSetAttributesInformation* pointDataInfo =
+      datainfo->GetPointDataInformation();
+    if (dimensionality == 1 && cellDataInfo->GetNumberOfArrays() > 0)
+      {
+      // Has cell data, mostlikely this is a histogram.
+      view_type = pqBarChartView::barChartViewType();
+      }
+    else if (dimensionality == 1 && 
+      (pointDataInfo->GetNumberOfArrays() > 0 ||
+       cellDataInfo->GetNumberOfArrays() > 0 ) && 
+      datainfo->GetNumberOfPoints() > 1)
+      {
+      // No cell data, but some point data -- may be a XY line plot.
+      view_type = pqLineChartView::lineChartViewType();
       }
     }
 
@@ -134,25 +187,35 @@ pqView* pqDisplayPolicy::getPreferredView(
 
   if (!view_type.isNull())
     {
-    QString proxy_name = view_type;
-    if (currentView && currentView->getProxy()->GetXMLName() == proxy_name)
+    if (currentView && currentView->getViewType() == view_type)
       {
       // nothing to do, active view is preferred view.
       }
     else
       {
+      // if the currentView is empty (no visible representations), destroy it
+      if(currentView && !currentView->getNumberOfVisibleRepresentations())
+        {
+        builder->destroy(currentView);
+        }
       // Create the preferred view only if the current one is not of the same type
       // as the preferred view.
       currentView = builder->createView(view_type, opPort->getServer());
       }
     }
 
-  if (!currentView)
+  if (!currentView || (currentView && !currentView->canDisplay(opPort)))
     {
-    // The user has selected a frame that is empty or the source does not
-    // recommend any view type. Hence we create a render view.
-    currentView = builder->createView(pqRenderView::renderViewType(),
-      opPort->getServer());
+    vtkPVDataInformation* info = opPort->getDataInformation();
+    // GetDataSetType() == -1 signifies that there's no data to show.
+    if (info->GetDataSetType() != -1)
+      {
+      // The user has selected a frame that is empty or the current view cannot
+      // show the data and the the source does not
+      // recommend any view type. Hence we create a render view.
+      currentView = builder->createView(pqRenderView::renderViewType(),
+        opPort->getServer());
+      }
     }
 
   // No hints. We don't know what type of view is suitable
@@ -186,27 +249,12 @@ pqDataRepresentation* pqDisplayPolicy::createPreferredRepresentation(
       }
     }
 
-  // Simply create a display for the view set up the connections and
-  // return.
-  pqDataRepresentation* display = pqApplicationCore::instance()->
-    getObjectBuilder()->createDataRepresentation(opPort, view);
-
-  // If this is the only source displayed in the view, reset the camera to make sure its visible
-  if(view->getNumberOfVisibleRepresentations()==1)
-    {
-    pqRenderView* ren = qobject_cast<pqRenderView*>(view);
-    if (ren)
-      {
-      ren->resetCamera();
-      }
-    }
-
-  return display;
+  return this->setRepresentationVisibility(opPort, view, true);
 }
 
 //-----------------------------------------------------------------------------
 pqDataRepresentation* pqDisplayPolicy::setRepresentationVisibility(
-  pqOutputPort* opPort, pqView* view, bool visible) 
+  pqOutputPort* opPort, pqView* view, bool visible) const
 {
   if (!opPort)
     {
@@ -232,9 +280,14 @@ pqDataRepresentation* pqDisplayPolicy::setRepresentationVisibility(
       }
     if (view)
       {
-      repr = pqApplicationCore::instance()->getObjectBuilder()->
-        createDataRepresentation(opPort, view);
+      repr = this->newRepresentation(opPort, view);
       }
+    }
+  if (!repr)
+    {
+    qDebug() << "Cannot show the data in the current view although "
+      "the view reported that it can show the data.";
+    return 0;
     }
 
   repr->setVisible(visible);
@@ -246,7 +299,7 @@ pqDataRepresentation* pqDisplayPolicy::setRepresentationVisibility(
   // (hence the conditional on "visible")
   if(view->getNumberOfVisibleRepresentations()==1 && visible)
     {
-    pqRenderView* ren = qobject_cast<pqRenderView*>(view);
+    pqRenderViewBase* ren = qobject_cast<pqRenderViewBase*>(view);
     if (ren)
       {
       ren->resetCamera();
@@ -256,4 +309,40 @@ pqDataRepresentation* pqDisplayPolicy::setRepresentationVisibility(
   return repr;
 }
 
+//-----------------------------------------------------------------------------
+pqDisplayPolicy::VisibilityState pqDisplayPolicy::getVisibility(
+  pqView* view, pqOutputPort* port) const
+{
+  if (view && port)
+    {
+    pqDataRepresentation *repr = port->getRepresentation(view);
+    if (repr && repr->isVisible())
+      {
+      // If repr for the view exists and is visible
+      return Visible;
+      }
+    else if (repr || view->canDisplay(port))
+      {
+      // If repr exists, or a new repr can be created for the port (since port
+      // is show-able in the view)
+      return Hidden;
+      }
+    else
+      {
+      // No repr exists, not can one be created.
+      return NotApplicable;
+      }
+    }
 
+  // Default behavior if no view is present
+  return Hidden;
+}
+
+
+//-----------------------------------------------------------------------------
+pqDataRepresentation* pqDisplayPolicy::newRepresentation(pqOutputPort* port, 
+  pqView* view) const
+{
+  return pqApplicationCore::instance()->getObjectBuilder()->
+    createDataRepresentation(port, view);
+}

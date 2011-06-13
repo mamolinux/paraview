@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkKWRemoteExecute.cxx,v $
+  Module:    vtkKWRemoteExecute.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -52,7 +52,6 @@ public:
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro( vtkKWRemoteExecute );
-vtkCxxRevisionMacro(vtkKWRemoteExecute, "$Revision: 1.18 $");
 
 //----------------------------------------------------------------------------
 vtkKWRemoteExecute::vtkKWRemoteExecute()

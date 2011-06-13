@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqActiveChartOptions.cxx,v $
+   Module:    pqActiveChartOptions.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -36,711 +36,46 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqActiveChartOptions.h"
 
 #include "pqApplicationCore.h"
+#include "pqBarChartOptionsEditor.h"
+#include "pqBarChartOptionsHandler.h"
+#include "pqBarChartView.h"
+#include "pqBoxChartOptionsEditor.h"
+#include "pqBoxChartOptionsHandler.h"
 #include "pqChartOptionsEditor.h"
+#include "pqChartOptionsHandler.h"
+#include "pqLineChartView.h"
+#include "pqLineChartOptionsEditor.h"
+#include "pqLineChartOptionsHandler.h"
 #include "pqOptionsDialog.h"
-#include "pqSMAdaptor.h"
-#include "pqPlotView.h"
-#include "pqUndoStack.h"
+#include "pqStackedChartOptionsEditor.h"
+#include "pqStackedChartOptionsHandler.h"
 
-#include <QEvent>
-#include <QHideEvent>
 #include <QString>
 #include <QVariant>
 #include <QWidget>
 
-#include "vtkSMProperty.h"
 #include "vtkSMProxy.h"
-
-
-class pqActiveChartOptionsInternal : public pqOptionsPageApplyHandler
-{
-public:
-  enum ModifiedFlag
-    {
-    TitleModified = 0x00000001,
-    TitleFontModified = 0x00000002,
-    TitleColorModified = 0x00000004,
-    TitleAlignmentModified = 0x00000008,
-    ShowLegendModified = 0x00000010,
-    LegendLocationModified = 0x00000020,
-    LegendFlowModified = 0x00000030,
-    ShowAxisModified = 0x00000080,
-    ShowAxisGridModified = 0x00000100,
-    AxisGridTypeModified = 0x00000200,
-    AxisColorModified = 0x00000400,
-    AxisGridColorModified = 0x00000800,
-    ShowAxisLabelsModified = 0x00001000,
-    AxisLabelFontModified = 0x00002000,
-    AxisLabelColorModified = 0x00004000,
-    AxisLabelNotationModified = 0x00008000,
-    AxisLabelPrecisionModified = 0x00010000,
-    AxisScaleModified = 0x00020000,
-    AxisBehaviorModified = 0x00040000,
-    AxisMinimumModified = 0x00080000,
-    AxisMaximumModified = 0x00100000,
-    AxisLabelsModified = 0x00200000,
-    AxisTitleModified = 0x00400000,
-    AxisTitleFontModified = 0x00800000,
-    AxisTitleColorModified = 0x01000000,
-    AxisTitleAlignmentModified = 0x02000000
-    };
-
-public:
-  pqActiveChartOptionsInternal();
-  virtual ~pqActiveChartOptionsInternal() {}
-
-  virtual void applyChanges();
-  virtual void resetChanges();
-
-  void setOptions(pqChartOptionsEditor *options);
-  void setChart(pqPlotView *chart);
-  void initializeOptions();
-  void setModified(ModifiedFlag flag);
-
-public:
-  unsigned int ModifiedData;
-  pqChartOptionsEditor *Options;
-  pqPlotView *Chart;
-};
-
-
-//----------------------------------------------------------------------------
-pqActiveChartOptionsInternal::pqActiveChartOptionsInternal()
-{
-  this->ModifiedData = 0;
-  this->Options = 0;
-  this->Chart = 0;
-}
-
-void pqActiveChartOptionsInternal::applyChanges()
-{
-  if(this->ModifiedData == 0 || !this->Options || !this->Chart)
-    {
-    return;
-    }
-
-  int i = 0;
-  pqChartAxis::AxisLocation axes[] =
-    {
-    pqChartAxis::Left,
-    pqChartAxis::Bottom,
-    pqChartAxis::Right,
-    pqChartAxis::Top
-    };
-
-  const char *labelProperties[] =
-    {
-    "LeftAxisLabels",
-    "BottomAxisLabels",
-    "RightAxisLabels",
-    "TopAxisLabels"
-    };
-
-  vtkSMProxy *proxy = this->Chart->getProxy();
-  pqUndoStack *stack = pqApplicationCore::instance()->getUndoStack();
-  if(stack)
-    {
-    stack->beginUndoSet("Chart Options");
-    }
-
-  if(this->ModifiedData & TitleModified)
-    {
-    QString text;
-    this->Options->getTitle(text);
-    pqSMAdaptor::setElementProperty(proxy->GetProperty("ChartTitle"), text);
-    }
-
-  if(this->ModifiedData & TitleFontModified)
-    {
-    QList<QVariant> values;
-    QFont titleFont = this->Options->getTitleFont();
-    values.append(QVariant(titleFont.family()));
-    values.append(QVariant(titleFont.pointSize()));
-    values.append(QVariant(titleFont.bold() ? 1 : 0));
-    values.append(QVariant(titleFont.italic() ? 1 : 0));
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("ChartTitleFont"), values);
-    }
-
-  if(this->ModifiedData & TitleColorModified)
-    {
-    QColor color;
-    QList<QVariant> values;
-    this->Options->getTitleColor(color);
-    values.append(QVariant((double)color.redF()));
-    values.append(QVariant((double)color.greenF()));
-    values.append(QVariant((double)color.blueF()));
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("ChartTitleColor"), values);
-    }
-
-  if(this->ModifiedData & TitleAlignmentModified)
-    {
-    pqSMAdaptor::setElementProperty(proxy->GetProperty("ChartTitleAlignment"),
-        QVariant(this->Options->getTitleAlignment()));
-    }
-
-  else if(this->ModifiedData & ShowLegendModified)
-    {
-    pqSMAdaptor::setElementProperty(proxy->GetProperty("ShowLegend"),
-        QVariant(this->Options->isLegendShowing() ? 1 : 0));
-    }
-
-  if(this->ModifiedData & LegendLocationModified)
-    {
-    pqSMAdaptor::setElementProperty(proxy->GetProperty("LegendLocation"),
-        QVariant((int)this->Options->getLegendLocation()));
-    }
-
-  if(this->ModifiedData & LegendFlowModified)
-    {
-    pqSMAdaptor::setElementProperty(proxy->GetProperty("LegendFlow"),
-        QVariant((int)this->Options->getLegendFlow()));
-    }
-
-  if(this->ModifiedData & ShowAxisModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      values.append(QVariant(this->Options->isAxisShowing(axes[i]) ? 1 : 0));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("ShowAxis"), values);
-    }
-
-  if(this->ModifiedData & ShowAxisGridModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      values.append(QVariant(
-          this->Options->isAxisGridShowing(axes[i]) ? 1 : 0));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("ShowAxisGrid"), values);
-    }
-
-  if(this->ModifiedData & AxisGridTypeModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      values.append(QVariant((int)this->Options->getAxisGridType(axes[i])));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisGridType"), values);
-    }
-
-  if(this->ModifiedData & AxisColorModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      QColor color = this->Options->getAxisColor(axes[i]);
-      values.append(QVariant((double)color.redF()));
-      values.append(QVariant((double)color.greenF()));
-      values.append(QVariant((double)color.blueF()));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisColor"), values);
-    }
-
-  if(this->ModifiedData & AxisGridColorModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      QColor color = this->Options->getAxisGridColor(axes[i]);
-      values.append(QVariant((double)color.redF()));
-      values.append(QVariant((double)color.greenF()));
-      values.append(QVariant((double)color.blueF()));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisGridColor"), values);
-    }
-
-  if(this->ModifiedData & ShowAxisLabelsModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      values.append(QVariant(
-          this->Options->areAxisLabelsShowing(axes[i]) ? 1 : 0));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("ShowAxisLabels"), values);
-    }
-
-  if(this->ModifiedData & AxisLabelFontModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      QFont labelFont = this->Options->getAxisLabelFont(axes[i]);
-      values.append(QVariant(labelFont.family()));
-      values.append(QVariant(labelFont.pointSize()));
-      values.append(QVariant(labelFont.bold() ? 1 : 0));
-      values.append(QVariant(labelFont.italic() ? 1 : 0));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisLabelFont"), values);
-    }
-
-  if(this->ModifiedData & AxisLabelColorModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      QColor color = this->Options->getAxisLabelColor(axes[i]);
-      values.append(QVariant((double)color.redF()));
-      values.append(QVariant((double)color.greenF()));
-      values.append(QVariant((double)color.blueF()));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisLabelColor"), values);
-    }
-
-  if(this->ModifiedData & AxisLabelNotationModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      values.append(QVariant(
-          (int)this->Options->getAxisLabelNotation(axes[i])));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisLabelNotation"), values);
-    }
-
-  if(this->ModifiedData & AxisLabelPrecisionModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      values.append(QVariant(
-          this->Options->getAxisLabelPrecision(axes[i])));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisLabelPrecision"), values);
-    }
-
-  if(this->ModifiedData & AxisScaleModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      values.append(QVariant(
-          this->Options->isUsingLogScale(axes[i]) ? 1 : 0));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisScale"), values);
-    }
-
-  if(this->ModifiedData & AxisBehaviorModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      values.append(QVariant((int)this->Options->getAxisBehavior(axes[i])));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisBehavior"), values);
-    }
-
-  if(this->ModifiedData & AxisMinimumModified)
-    {
-    pqChartValue minimum;
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      this->Options->getAxisMinimum(axes[i], minimum);
-      values.append(QVariant(minimum.getDoubleValue()));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisMinimum"), values);
-    }
-
-  if(this->ModifiedData & AxisMaximumModified)
-    {
-    pqChartValue maximum;
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      this->Options->getAxisMaximum(axes[i], maximum);
-      values.append(QVariant(maximum.getDoubleValue()));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisMaximum"), values);
-    }
-
-  if(this->ModifiedData & AxisLabelsModified)
-    {
-    for(i = 0; i < 4; i++)
-      {
-      QStringList labels;
-      QList<QVariant> values;
-      this->Options->getAxisLabels(axes[i], labels);
-      QStringList::Iterator iter = labels.begin();
-      for( ; iter != labels.end(); ++iter)
-        {
-        values.append(QVariant(iter->toDouble()));
-        }
-
-      pqSMAdaptor::setMultipleElementProperty(
-          proxy->GetProperty(labelProperties[i]), values);
-      }
-    }
-
-  if(this->ModifiedData & AxisTitleModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      values.append(this->Options->getAxisTitle(axes[i]));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisTitle"), values);
-    }
-
-  if(this->ModifiedData & AxisTitleFontModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      QFont titleFont = this->Options->getAxisTitleFont(axes[i]);
-      values.append(QVariant(titleFont.family()));
-      values.append(QVariant(titleFont.pointSize()));
-      values.append(QVariant(titleFont.bold() ? 1 : 0));
-      values.append(QVariant(titleFont.italic() ? 1 : 0));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisTitleFont"), values);
-    }
-
-  if(this->ModifiedData & AxisTitleColorModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      QColor color = this->Options->getAxisTitleColor(axes[i]);
-      values.append(QVariant((double)color.redF()));
-      values.append(QVariant((double)color.greenF()));
-      values.append(QVariant((double)color.blueF()));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisTitleColor"), values);
-    }
-
-  if(this->ModifiedData & AxisTitleAlignmentModified)
-    {
-    QList<QVariant> values;
-    for(i = 0; i < 4; i++)
-      {
-      values.append(QVariant(this->Options->getAxisTitleAlignment(axes[i])));
-      }
-
-    pqSMAdaptor::setMultipleElementProperty(
-        proxy->GetProperty("AxisTitleAlignment"), values);
-    }
-
-  if(stack)
-    {
-    stack->endUndoSet();
-    }
-
-  this->ModifiedData = 0;
-  proxy->UpdateVTKObjects();
-  this->Chart->render();
-}
-
-void pqActiveChartOptionsInternal::resetChanges()
-{
-  if(this->ModifiedData == 0)
-    {
-    return;
-    }
-
-  this->initializeOptions();
-  this->ModifiedData = 0;
-}
-
-void pqActiveChartOptionsInternal::setOptions(pqChartOptionsEditor *options)
-{
-  this->Options = options;
-  if(this->Options)
-    {
-    this->Options->setApplyHandler(this);
-    }
-}
-
-void pqActiveChartOptionsInternal::setChart(pqPlotView *chart)
-{
-  this->Chart = chart;
-  this->initializeOptions();
-}
-
-void pqActiveChartOptionsInternal::initializeOptions()
-{
-  if(!this->Chart || !this->Options)
-    {
-    return;
-    }
-
-  int i, j;
-  pqChartAxis::AxisLocation axes[] =
-    {
-    pqChartAxis::Left,
-    pqChartAxis::Bottom,
-    pqChartAxis::Right,
-    pqChartAxis::Top
-    };
-
-  const char *labelProperties[] =
-    {
-    "LeftAxisLabels",
-    "BottomAxisLabels",
-    "RightAxisLabels",
-    "TopAxisLabels"
-    };
-
-  // Initialize the chart options. Block the signals from the editor.
-  QList<QVariant> values;
-  vtkSMProxy *proxy = this->Chart->getProxy();
-  this->Options->blockSignals(true);
-
-  // Get the chart title parameters.
-  this->Options->setTitle(pqSMAdaptor::getElementProperty(
-      proxy->GetProperty("ChartTitle")).toString());
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("ChartTitleFont"));
-  if(values.size() == 4)
-    {
-    this->Options->setTitleFont(QFont(values[0].toString(),
-        values[1].toInt(), values[2].toInt() != 0 ? QFont::Bold : -1,
-        values[3].toInt() != 0));
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("ChartTitleColor"));
-  if(values.size() == 3)
-    {
-    this->Options->setTitleColor(QColor::fromRgbF(values[0].toDouble(),
-        values[1].toDouble(), values[2].toDouble()));
-    }
-
-  this->Options->setTitleAlignment(pqSMAdaptor::getElementProperty(
-      proxy->GetProperty("ChartTitleAlignment")).toInt());
-
-  // Get the legend parameters.
-  this->Options->setLegendShowing(pqSMAdaptor::getElementProperty(
-      proxy->GetProperty("ShowLegend")).toInt() != 0);
-  this->Options->setLegendLocation((pqChartLegend::LegendLocation)
-      pqSMAdaptor::getElementProperty(proxy->GetProperty(
-      "LegendLocation")).toInt());
-  this->Options->setLegendFlow((pqChartLegend::ItemFlow)
-      pqSMAdaptor::getElementProperty(proxy->GetProperty(
-      "LegendFlow")).toInt());
-
-  // Get the general axis parameters.
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("ShowAxis"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisShowing(axes[i], values[i].toInt() != 0);
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("ShowAxisGrid"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisGridShowing(axes[i], values[i].toInt() != 0);
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisGridType"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisGridType(axes[i],
-        (pqChartAxisOptions::AxisGridColor)values[i].toInt());
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisColor"));
-  for(i = 0, j = 0; i < 4 && j + 2 < values.size(); i++, j += 3)
-    {
-    this->Options->setAxisColor(axes[i], QColor::fromRgbF(
-        values[j].toDouble(), values[j + 1].toDouble(),
-        values[j + 2].toDouble()));
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisGridColor"));
-  for(i = 0, j = 0; i < 4 && j + 2 < values.size(); i++, j += 3)
-    {
-    this->Options->setAxisGridColor(axes[i], QColor::fromRgbF(
-        values[j].toDouble(), values[j + 1].toDouble(),
-        values[j + 2].toDouble()));
-    }
-
-  // Get the axis label parameters.
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("ShowAxisLabels"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisLabelsShowing(axes[i], values[i].toInt() != 0);
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisLabelFont"));
-  for(i = 0, j = 0; i < 4 && j + 3 < values.size(); i++, j += 4)
-    {
-    this->Options->setAxisLabelFont(axes[i], QFont(values[j].toString(),
-        values[j + 1].toInt(), values[j + 2].toInt() != 0 ? QFont::Bold : -1,
-        values[j + 3].toInt() != 0));
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisLabelColor"));
-  for(i = 0, j = 0; i < 4 && j + 2 < values.size(); i++, j += 3)
-    {
-    this->Options->setAxisLabelColor(axes[i], QColor::fromRgbF(
-        values[j].toDouble(), values[j + 1].toDouble(),
-        values[j + 2].toDouble()));
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisLabelNotation"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisLabelNotation(axes[i],
-        (pqChartValue::NotationType)values[i].toInt());
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisLabelPrecision"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisLabelPrecision(axes[i], values[i].toInt());
-    }
-
-  // Get the axis layout parameters.
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisScale"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisScale(axes[i], values[i].toInt() != 0);
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisBehavior"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisBehavior(axes[i],
-        (pqChartArea::AxisBehavior)values[i].toInt());
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisMinimum"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisMinimum(axes[i], values[i].toDouble());
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisMaximum"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisMaximum(axes[i], values[i].toDouble());
-    }
-
-  for(i = 0; i < 4; i++)
-    {
-    values = pqSMAdaptor::getMultipleElementProperty(
-        proxy->GetProperty(labelProperties[i]));
-    QStringList labels;
-    int precision = this->Options->getAxisLabelPrecision(axes[i]);
-    for(j = 0; j < values.size(); j++)
-      {
-      pqChartValue value = values[j].toDouble();
-      labels.append(value.getString(precision));
-      }
-
-    this->Options->setAxisLabels(axes[i], labels);
-    }
-
-  // Get the axis title parameters.
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisTitle"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisTitle(axes[i], values[i].toString());
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisTitleFont"));
-  for(i = 0, j = 0; i < 4 && j + 3 < values.size(); i++, j += 4)
-    {
-    this->Options->setAxisTitleFont(axes[i], QFont(values[j].toString(),
-        values[j + 1].toInt(), values[j + 2].toInt() != 0 ? QFont::Bold : -1,
-        values[j + 3].toInt() != 0));
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisTitleColor"));
-  for(i = 0, j = 0; i < 4 && j + 2 < values.size(); i++, j += 3)
-    {
-    this->Options->setAxisTitleColor(axes[i], QColor::fromRgbF(
-        values[j].toDouble(), values[j + 1].toDouble(),
-        values[j + 2].toDouble()));
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisTitleAlignment"));
-  for(i = 0; i < 4 && i < values.size(); i++)
-    {
-    this->Options->setAxisTitleAlignment(axes[i], values[i].toInt());
-    }
-
-  this->Options->blockSignals(false);
-}
-
-void pqActiveChartOptionsInternal::setModified(
-    pqActiveChartOptionsInternal::ModifiedFlag flag)
-{
-  this->ModifiedData |= flag;
-  this->Options->sendChangesAvailable();
-}
 
 
 //----------------------------------------------------------------------------
 pqActiveChartOptions::pqActiveChartOptions(QObject *parentObject)
   : pqActiveViewOptions(parentObject)
 {
-  this->Internal = new pqActiveChartOptionsInternal();
   this->Dialog = 0;
+  this->Chart = new pqChartOptionsHandler();
+  this->BarChart = new pqBarChartOptionsHandler();
+  this->LineChart = new pqLineChartOptionsHandler();
+  this->StackedChart = new pqStackedChartOptionsHandler();
+  this->BoxChart = new pqBoxChartOptionsHandler();
 }
 
 pqActiveChartOptions::~pqActiveChartOptions()
 {
-  delete this->Internal;
+  delete this->Chart;
+  delete this->BarChart;
+  delete this->LineChart;
+  delete this->StackedChart;
+  delete this->BoxChart;
 }
 
 void pqActiveChartOptions::showOptions(pqView *view, const QString &page,
@@ -751,15 +86,18 @@ void pqActiveChartOptions::showOptions(pqView *view, const QString &page,
     {
     this->Dialog = new pqOptionsDialog(widgetParent);
     this->Dialog->setObjectName("ActiveChartOptions");
-    this->Dialog->setWindowTitle("Chart Options");
     pqChartOptionsEditor *options = new pqChartOptionsEditor();
-    this->Internal->setOptions(options);
+    this->Chart->setOptions(options);
     this->Dialog->addOptions(options);
 
     this->connect(this->Dialog, SIGNAL(finished(int)),
         this, SLOT(finishDialog(int)));
     this->connect(this->Dialog, SIGNAL(destroyed()),
         this, SLOT(cleanupDialog()));
+    this->connect(this->Dialog, SIGNAL(aboutToApplyChanges()),
+        this, SLOT(openUndoSet()));
+    this->connect(this->Dialog, SIGNAL(appliedChanges()),
+        this, SLOT(closeUndoSet()));
 
     // Listen for chart options changes.
     this->connect(options, SIGNAL(titleChanged(const QString &)),
@@ -773,73 +111,71 @@ void pqActiveChartOptions::showOptions(pqView *view, const QString &page,
     this->connect(options, SIGNAL(showLegendChanged(bool)),
         this, SLOT(setShowLegendModified()));
     this->connect(options,
-        SIGNAL(legendLocationChanged(pqChartLegend::LegendLocation)),
+        SIGNAL(legendLocationChanged(vtkQtChartLegend::LegendLocation)),
         this, SLOT(setLegendLocationModified()));
-    this->connect(options, SIGNAL(legendFlowChanged(pqChartLegend::ItemFlow)),
+    this->connect(options, SIGNAL(legendFlowChanged(vtkQtChartLegend::ItemFlow)),
         this, SLOT(setLegendFlowModified()));
     this->connect(options,
-        SIGNAL(showAxisChanged(pqChartAxis::AxisLocation, bool)),
+        SIGNAL(showAxisChanged(vtkQtChartAxis::AxisLocation, bool)),
         this, SLOT(setShowAxisModified()));
     this->connect(options,
-        SIGNAL(showAxisGridChanged(pqChartAxis::AxisLocation, bool)),
+        SIGNAL(showAxisGridChanged(vtkQtChartAxis::AxisLocation, bool)),
         this, SLOT(setShowAxisGridModified()));
     this->connect(options,
-        SIGNAL(axisGridTypeChanged(pqChartAxis::AxisLocation, pqChartAxisOptions::AxisGridColor)),
+        SIGNAL(axisGridTypeChanged(vtkQtChartAxis::AxisLocation, vtkQtChartAxisOptions::AxisGridColor)),
         this, SLOT(setAxisGridTypeModified()));
     this->connect(options,
-        SIGNAL(axisColorChanged(pqChartAxis::AxisLocation, const QColor &)),
+        SIGNAL(axisColorChanged(vtkQtChartAxis::AxisLocation, const QColor &)),
         this, SLOT(setAxisColorModified()));
     this->connect(options,
-        SIGNAL(axisGridColorChanged(pqChartAxis::AxisLocation, const QColor &)),
+        SIGNAL(axisGridColorChanged(vtkQtChartAxis::AxisLocation, const QColor &)),
         this, SLOT(setAxisGridColorModified()));
     this->connect(options,
-        SIGNAL(showAxisLabelsChanged(pqChartAxis::AxisLocation, bool)),
+        SIGNAL(showAxisLabelsChanged(vtkQtChartAxis::AxisLocation, bool)),
         this, SLOT(setShowAxisLabelsModified()));
     this->connect(options,
-        SIGNAL(axisLabelFontChanged(pqChartAxis::AxisLocation, const QFont &)),
+        SIGNAL(axisLabelFontChanged(vtkQtChartAxis::AxisLocation, const QFont &)),
         this, SLOT(setAxisLabelFontModified()));
     this->connect(options,
-        SIGNAL(axisLabelColorChanged(pqChartAxis::AxisLocation, const QColor &)),
+        SIGNAL(axisLabelColorChanged(vtkQtChartAxis::AxisLocation, const QColor &)),
         this, SLOT(setAxisLabelColorModified()));
     this->connect(options,
-        SIGNAL(axisLabelNotationChanged(pqChartAxis::AxisLocation, pqChartValue::NotationType)),
+        SIGNAL(axisLabelNotationChanged(vtkQtChartAxis::AxisLocation, pqChartValue::NotationType)),
         this, SLOT(setAxisLabelNotationModified()));
     this->connect(options,
-        SIGNAL(axisLabelPrecisionChanged(pqChartAxis::AxisLocation, int)),
+        SIGNAL(axisLabelPrecisionChanged(vtkQtChartAxis::AxisLocation, int)),
         this, SLOT(setAxisLabelPrecisionModified()));
     this->connect(options,
-        SIGNAL(axisScaleChanged(pqChartAxis::AxisLocation, bool)),
+        SIGNAL(axisScaleChanged(vtkQtChartAxis::AxisLocation, bool)),
         this, SLOT(setAxisScaleModified()));
     this->connect(options,
-        SIGNAL(axisBehaviorChanged(pqChartAxis::AxisLocation, pqChartArea::AxisBehavior)),
+        SIGNAL(axisBehaviorChanged(vtkQtChartAxis::AxisLocation, vtkQtChartAxisLayer::AxisBehavior)),
         this, SLOT(setAxisBehaviorModified()));
     this->connect(options,
-        SIGNAL(axisMinimumChanged(pqChartAxis::AxisLocation, const pqChartValue &)),
+        SIGNAL(axisMinimumChanged(vtkQtChartAxis::AxisLocation, const pqChartValue &)),
         this, SLOT(setAxisMinimumModified()));
     this->connect(options,
-        SIGNAL(axisMaximumChanged(pqChartAxis::AxisLocation, const pqChartValue &)),
+        SIGNAL(axisMaximumChanged(vtkQtChartAxis::AxisLocation, const pqChartValue &)),
         this, SLOT(setAxisMaximumModified()));
     this->connect(options,
-        SIGNAL(axisLabelsChanged(pqChartAxis::AxisLocation, const QStringList &)),
+        SIGNAL(axisLabelsChanged(vtkQtChartAxis::AxisLocation, const QStringList &)),
         this, SLOT(setAxisLabelsModified()));
     this->connect(options,
-        SIGNAL(axisTitleChanged(pqChartAxis::AxisLocation, const QString &)),
+        SIGNAL(axisTitleChanged(vtkQtChartAxis::AxisLocation, const QString &)),
         this, SLOT(setAxisTitleModified()));
     this->connect(options,
-        SIGNAL(axisTitleFontChanged(pqChartAxis::AxisLocation, const QFont &)),
+        SIGNAL(axisTitleFontChanged(vtkQtChartAxis::AxisLocation, const QFont &)),
         this, SLOT(setAxisTitleFontModified()));
     this->connect(options,
-        SIGNAL(axisTitleColorChanged(pqChartAxis::AxisLocation, const QColor &)),
+        SIGNAL(axisTitleColorChanged(vtkQtChartAxis::AxisLocation, const QColor &)),
         this, SLOT(setAxisTitleColorModified()));
     this->connect(options,
-        SIGNAL(axisTitleAlignmentChanged(pqChartAxis::AxisLocation, int)),
+        SIGNAL(axisTitleAlignmentChanged(vtkQtChartAxis::AxisLocation, int)),
         this, SLOT(setAxisTitleAlignmentModified()));
     }
 
-  // See if the view is a plot view.
-  pqPlotView *chart = qobject_cast<pqPlotView *>(view);
-  this->Internal->setChart(chart);
-  if(chart)
+  this->changeView(view);
+  if(this->Chart->getView())
     {
     if(page.isEmpty())
       {
@@ -859,16 +195,168 @@ void pqActiveChartOptions::changeView(pqView *view)
 {
   if(this->Dialog)
     {
-    this->Internal->setChart(qobject_cast<pqPlotView *>(view));
+    pqBarChartView *barChart = qobject_cast<pqBarChartView *>(view);
+    pqLineChartView *lineChart = qobject_cast<pqLineChartView *>(view);
+    //pqStackedChartView *stackedChart = qobject_cast<pqStackedChartView *>(view);
+    //pqBoxChartView *boxChart = qobject_cast<pqBoxChartView *>(view);
+    if(barChart || lineChart /*|| stackedChart || boxChart*/)
+      {
+      this->Chart->setView(view);
+      }
+    else
+      {
+      this->Dialog->setWindowTitle("View Settings");
+      this->Chart->setView(0);
+      }
+
+    pqBarChartOptionsEditor *barOptions = this->BarChart->getOptions();
+    if(barChart)
+      {
+      // Set the dialog title.
+      this->Dialog->setWindowTitle("View Settings (Bar Chart)");
+
+      // Make sure the bar chart options are added.
+      if(!barOptions)
+        {
+        // Set up the dialog for the extra bar chart options.
+        barOptions = new pqBarChartOptionsEditor();
+        this->BarChart->setOptions(barOptions);
+        this->Dialog->addOptions("Bar Chart", barOptions);
+        this->BarChart->setView(barChart);
+
+        // Listen for bar chart option changes.
+        this->connect(barOptions, SIGNAL(helpFormatChanged(const QString &)),
+            this, SLOT(setBarHelpFormatModified()));
+        this->connect(barOptions,
+            SIGNAL(outlineStyleChanged(vtkQtBarChartOptions::OutlineStyle)),
+            this, SLOT(setBarOutlineStyleModified()));
+        this->connect(barOptions, SIGNAL(barGroupFractionChanged(float)),
+            this, SLOT(setBarGroupFractionModified()));
+        this->connect(barOptions, SIGNAL(barWidthFractionChanged(float)),
+            this, SLOT(setBarWidthFractionModified()));
+        }
+      }
+    else if(barOptions)
+      {
+      // Remove the bar chart options from the dialog.
+      this->Dialog->removeOptions(barOptions);
+      this->BarChart->setOptions(0);
+      this->BarChart->setView(0);
+      delete barOptions;
+      }
+
+    pqLineChartOptionsEditor *lineOptions = this->LineChart->getOptions();
+    if(lineChart)
+      {
+      // Set the dialog title.
+      this->Dialog->setWindowTitle("View Settings (Line Chart)");
+
+      // Make sure the line chart options are added.
+      if(!lineOptions)
+        {
+        // Set up the dialog for the extra line chart options.
+        lineOptions = new pqLineChartOptionsEditor();
+        this->LineChart->setOptions(lineOptions);
+        this->Dialog->addOptions("Line Chart", lineOptions);
+        this->LineChart->setView(lineChart);
+
+        // Listen for line chart option changes.
+        this->connect(lineOptions, SIGNAL(helpFormatChanged(const QString &)),
+            this, SLOT(setLineHelpFormatModified()));
+        }
+      }
+    else if(lineOptions)
+      {
+      // Remove the line chart options from the dialog.
+      this->Dialog->removeOptions(lineOptions);
+      this->LineChart->setOptions(0);
+      this->LineChart->setView(0);
+      delete lineOptions;
+      }
+
+    pqStackedChartOptionsEditor *stackedOptions =
+        this->StackedChart->getOptions();
+    /*if(stackedChart)
+      {
+      // Set the dialog title.
+      this->Dialog->setWindowTitle("Stacked Chart Options");
+
+      // Make sure the stacked chart options are added.
+      if(!stackedOptions)
+        {
+        // Set up the dialog for the extra stacked chart options.
+        stackedOptions = new pqStackedChartOptionsEditor();
+        this->StackedChart->setOptions(stackedOptions);
+        this->Dialog->addOptions("Stacked Chart", stackedOptions);
+        this->StackedChart->setView(stackedChart);
+
+        // Listen for stacked chart option changes.
+        this->connect(stackedOptions,
+            SIGNAL(helpFormatChanged(const QString &)),
+            this, SLOT(setStackedHelpFormatModified()));
+        this->connect(stackedOptions, SIGNAL(normalizationChanged(bool)),
+            this, SLOT(setStackedNormalizationModified()));
+        this->connect(stackedOptions, SIGNAL(gradientChanged(bool)),
+            this, SLOT(setStackedGradientModified()));
+        }
+      }
+    else*/ if(stackedOptions)
+      {
+      // Remove the stacked chart options from the dialog.
+      this->Dialog->removeOptions(stackedOptions);
+      this->StackedChart->setOptions(0);
+      this->StackedChart->setView(0);
+      delete stackedOptions;
+      }
+
+    pqBoxChartOptionsEditor *boxOptions = this->BoxChart->getOptions();
+    /*if(boxChart)
+      {
+      // Set the dialog title.
+      this->Dialog->setWindowTitle("Statistical Box Chart Options");
+
+      // Make sure the box chart options are added.
+      if(!boxOptions)
+        {
+        // Set up the dialog for the extra box chart options.
+        boxOptions = new pqBoxChartOptionsEditor();
+        this->BoxChart->setOptions(boxOptions);
+        this->Dialog->addOptions("Statistical Box Chart", boxOptions);
+        this->BoxChart->setView(boxChart);
+
+        // Listen for box chart option changes.
+        this->connect(boxOptions, SIGNAL(helpFormatChanged(const QString &)),
+            this, SLOT(setBoxHelpFormatModified()));
+        this->connect(boxOptions, SIGNAL(outlierFormatChanged(const QString &)),
+            this, SLOT(setBoxOutlierFormatModified()));
+        this->connect(boxOptions,
+            SIGNAL(outlineStyleChanged(vtkQtStatisticalBoxChartOptions::OutlineStyle)),
+            this, SLOT(setBoxOutlineStyleModified()));
+        this->connect(boxOptions, SIGNAL(boxWidthFractionChanged(float)),
+            this, SLOT(setBoxWidthFractionModified()));
+        }
+      }
+    else*/ if(boxOptions)
+      {
+      // Remove the bar chart options from the dialog.
+      this->Dialog->removeOptions(boxOptions);
+      this->BoxChart->setOptions(0);
+      this->BoxChart->setView(0);
+      delete boxOptions;
+      }
     }
 }
 
 void pqActiveChartOptions::closeOptions()
 {
-  if(this->Dialog && this->Internal->Chart)
+  if(this->Dialog && this->Chart->getView())
     {
     this->Dialog->accept();
-    this->Internal->setChart(0);
+    this->Chart->setView(0);
+    this->BarChart->setView(0);
+    this->LineChart->setView(0);
+    this->StackedChart->setView(0);
+    this->BoxChart->setView(0);
     }
 }
 
@@ -887,158 +375,223 @@ void pqActiveChartOptions::cleanupDialog()
   // If the dialog was deleted, the chart options will be deleted as
   // well, which will clean up the chart connections.
   this->Dialog = 0;
-  this->Internal->setOptions(0);
-  this->Internal->setChart(0);
+  this->Chart->setOptions(0);
+  this->Chart->setView(0);
+  this->BarChart->setOptions(0);
+  this->BarChart->setView(0);
+  this->LineChart->setOptions(0);
+  this->LineChart->setView(0);
+  this->StackedChart->setOptions(0);
+  this->StackedChart->setView(0);
+  this->BoxChart->setOptions(0);
+  this->BoxChart->setView(0);
+}
+
+void pqActiveChartOptions::openUndoSet()
+{
+}
+
+void pqActiveChartOptions::closeUndoSet()
+{
+  pqView *view = this->Chart->getView();
+  if(view)
+    {
+    view->getProxy()->UpdateVTKObjects();
+    view->render();
+    }
 }
 
 void pqActiveChartOptions::setTitleModified()
 {
-  this->Internal->setModified(pqActiveChartOptionsInternal::TitleModified);
+  this->Chart->setModified(pqChartOptionsHandler::TitleModified);
 }
 
 void pqActiveChartOptions::setTitleFontModified()
 {
-  this->Internal->setModified(pqActiveChartOptionsInternal::TitleFontModified);
+  this->Chart->setModified(pqChartOptionsHandler::TitleFontModified);
 }
 
 void pqActiveChartOptions::setTitleColorModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::TitleColorModified);
+  this->Chart->setModified(pqChartOptionsHandler::TitleColorModified);
 }
 
 void pqActiveChartOptions::setTitleAlignmentModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::TitleAlignmentModified);
+  this->Chart->setModified(pqChartOptionsHandler::TitleAlignmentModified);
 }
 
 void pqActiveChartOptions::setShowLegendModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::ShowLegendModified);
+  this->Chart->setModified(pqChartOptionsHandler::ShowLegendModified);
 }
 
 void pqActiveChartOptions::setLegendLocationModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::LegendLocationModified);
+  this->Chart->setModified(pqChartOptionsHandler::LegendLocationModified);
 }
 
 void pqActiveChartOptions::setLegendFlowModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::LegendFlowModified);
+  this->Chart->setModified(pqChartOptionsHandler::LegendFlowModified);
 }
 
 void pqActiveChartOptions::setShowAxisModified()
 {
-  this->Internal->setModified(pqActiveChartOptionsInternal::ShowAxisModified);
+  this->Chart->setModified(pqChartOptionsHandler::ShowAxisModified);
 }
 
 void pqActiveChartOptions::setShowAxisGridModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::ShowAxisGridModified);
+  this->Chart->setModified(pqChartOptionsHandler::ShowAxisGridModified);
 }
 
 void pqActiveChartOptions::setAxisGridTypeModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisGridTypeModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisGridTypeModified);
 }
 
 void pqActiveChartOptions::setAxisColorModified()
 {
-  this->Internal->setModified(pqActiveChartOptionsInternal::AxisColorModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisColorModified);
 }
 
 void pqActiveChartOptions::setAxisGridColorModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisGridColorModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisGridColorModified);
 }
 
 void pqActiveChartOptions::setShowAxisLabelsModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::ShowAxisLabelsModified);
+  this->Chart->setModified(pqChartOptionsHandler::ShowAxisLabelsModified);
 }
 
 void pqActiveChartOptions::setAxisLabelFontModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisLabelFontModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisLabelFontModified);
 }
 
 void pqActiveChartOptions::setAxisLabelColorModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisLabelColorModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisLabelColorModified);
 }
 
 void pqActiveChartOptions::setAxisLabelNotationModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisLabelNotationModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisLabelNotationModified);
 }
 
 void pqActiveChartOptions::setAxisLabelPrecisionModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisLabelPrecisionModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisLabelPrecisionModified);
 }
 
 void pqActiveChartOptions::setAxisScaleModified()
 {
-  this->Internal->setModified(pqActiveChartOptionsInternal::AxisScaleModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisScaleModified);
 }
 
 void pqActiveChartOptions::setAxisBehaviorModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisBehaviorModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisBehaviorModified);
 }
 
 void pqActiveChartOptions::setAxisMinimumModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisMinimumModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisMinimumModified);
 }
 
 void pqActiveChartOptions::setAxisMaximumModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisMaximumModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisMaximumModified);
 }
 
 void pqActiveChartOptions::setAxisLabelsModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisLabelsModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisLabelsModified);
 }
 
 void pqActiveChartOptions::setAxisTitleModified()
 {
-  this->Internal->setModified(pqActiveChartOptionsInternal::AxisTitleModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisTitleModified);
 }
 
 void pqActiveChartOptions::setAxisTitleFontModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisTitleFontModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisTitleFontModified);
 }
 
 void pqActiveChartOptions::setAxisTitleColorModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisTitleColorModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisTitleColorModified);
 }
 
 void pqActiveChartOptions::setAxisTitleAlignmentModified()
 {
-  this->Internal->setModified(
-      pqActiveChartOptionsInternal::AxisTitleAlignmentModified);
+  this->Chart->setModified(pqChartOptionsHandler::AxisTitleAlignmentModified);
+}
+
+void pqActiveChartOptions::setBarHelpFormatModified()
+{
+  this->BarChart->setModified(pqBarChartOptionsHandler::HelpFormatModified);
+}
+
+void pqActiveChartOptions::setBarOutlineStyleModified()
+{
+  this->BarChart->setModified(pqBarChartOptionsHandler::OutlineStyleModified);
+}
+
+void pqActiveChartOptions::setBarGroupFractionModified()
+{
+  this->BarChart->setModified(pqBarChartOptionsHandler::GroupFractionModified);
+}
+
+void pqActiveChartOptions::setBarWidthFractionModified()
+{
+  this->BarChart->setModified(pqBarChartOptionsHandler::WidthFractionModified);
+}
+
+void pqActiveChartOptions::setLineHelpFormatModified()
+{
+  this->LineChart->setModified(pqLineChartOptionsHandler::HelpFormatModified);
+}
+
+void pqActiveChartOptions::setStackedHelpFormatModified()
+{
+  this->StackedChart->setModified(
+    pqStackedChartOptionsHandler::HelpFormatModified);
+}
+
+void pqActiveChartOptions::setStackedNormalizationModified()
+{
+  this->StackedChart->setModified(
+    pqStackedChartOptionsHandler::NormalizationModified);
+}
+
+void pqActiveChartOptions::setStackedGradientModified()
+{
+  this->StackedChart->setModified(
+    pqStackedChartOptionsHandler::GradientModified);
+}
+
+void pqActiveChartOptions::setBoxHelpFormatModified()
+{
+  this->BoxChart->setModified(pqBoxChartOptionsHandler::HelpFormatModified);
+}
+
+void pqActiveChartOptions::setBoxOutlierFormatModified()
+{
+  this->BoxChart->setModified(pqBoxChartOptionsHandler::OutlierFormatModified);
+}
+
+void pqActiveChartOptions::setBoxOutlineStyleModified()
+{
+  this->BoxChart->setModified(pqBoxChartOptionsHandler::OutlineStyleModified);
+}
+
+void pqActiveChartOptions::setBoxWidthFractionModified()
+{
+  this->BoxChart->setModified(pqBoxChartOptionsHandler::WidthFractionModified);
 }
 
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMRepresentationProxy.h,v $
+  Module:    vtkSMRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -37,7 +37,7 @@ class vtkInformation;
 class VTK_EXPORT vtkSMRepresentationProxy : public vtkSMProxy
 {
 public:
-  vtkTypeRevisionMacro(vtkSMRepresentationProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMRepresentationProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -50,7 +50,7 @@ public:
   // information, it must fire vtkCommand::StartEvent and vtkCommand::EndEvent
   // to mark the start and end of the update.
   virtual void Update() { this->Update(0); };
-  virtual void Update(vtkSMViewProxy*) { };
+  virtual void Update(vtkSMViewProxy*) { this->PostUpdateData(); };
 
   // Description:
   // Returns if the representation's input has changed since most recent
@@ -64,23 +64,33 @@ public:
   virtual bool GetVisibility();
 
   // Description:
+  // Get the bounds for the representation.  Returns true if successful.
+  // Default implementation returns non-transformed bounds.
+  virtual bool GetBounds(double bounds[6]);
+
+  // Description:
   // Get the data information for the represented data.
   // Representations that do not have significatant data representations such as
   // 3D widgets, text annotations may return NULL. Default implementation
   // returns NULL.
-  virtual vtkPVDataInformation* GetDisplayedDataInformation()
+  virtual vtkPVDataInformation* GetRepresentedDataInformation(bool update=true)
+    { 
+    (void)update;
+    return 0; 
+    }
+
+  // Description:
+  // Returns the data size of the display data. When using LOD this is the
+  // low-res data size, else it's same as GetFullResMemorySize().
+  // This may trigger a pipeline update to obtain correct data sizes.
+  virtual unsigned long GetDisplayedMemorySize()
     { return 0; }
 
   // Description:
-  // Get the data information for the full resolution data irrespective of
-  // whether current rendering decision was to use LOD. For representations that
-  // don't have separate LOD pipelines, this simply calls
-  // GetDisplayedDataInformation().
-  virtual vtkPVDataInformation* GetFullResDataInformation()
-    {
-    return this->GetDisplayedDataInformation();
-    }
-
+  // Returns the data size for the full-res data.
+  // This may trigger a pipeline update to obtain correct data sizes.
+  virtual unsigned long GetFullResMemorySize()
+    { return 0; }
 
 //BTX
   // Description:

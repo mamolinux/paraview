@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataObjectToTable.cxx,v $
+  Module:    vtkDataObjectToTable.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,24 +12,25 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkDataObjectToTable.h"
 
 #include "vtkCellData.h"
 #include "vtkDataObject.h"
 #include "vtkDataSet.h"
-#include "vtkFieldData.h"
+#include "vtkDataSetAttributes.h"
+#include "vtkGraph.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkTable.h"
 
-vtkCxxRevisionMacro(vtkDataObjectToTable, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkDataObjectToTable);
 //---------------------------------------------------------------------------
 vtkDataObjectToTable::vtkDataObjectToTable()
@@ -46,7 +47,10 @@ vtkDataObjectToTable::~vtkDataObjectToTable()
 int vtkDataObjectToTable::FillInputPortInformation(
   int vtkNotUsed(port), vtkInformation* info)
 {
-  info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataObject");
+  info->Remove(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE());
+  info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");
+  info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkGraph");
+  info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkTable");
   return 1;
 }
 
@@ -65,7 +69,14 @@ int vtkDataObjectToTable::RequestData(
   vtkTable* output = vtkTable::SafeDownCast(
     outputInfo->Get(vtkDataObject::DATA_OBJECT()));
 
-  vtkFieldData* data = vtkFieldData::New();
+  // If the input is a table, just copy it into the output.
+  if (vtkTable::SafeDownCast(input))
+    {
+    output->ShallowCopy(input);
+    return 1;
+    }
+
+  vtkDataSetAttributes* data = vtkDataSetAttributes::New();
   
   switch(this->FieldType)
     {
@@ -93,9 +104,27 @@ int vtkDataObjectToTable::RequestData(
           }
         }
       break;
+    case VERTEX_DATA:
+      if(vtkGraph* const graph = vtkGraph::SafeDownCast(input))
+        {
+        if(graph->GetVertexData())
+          {
+          data->ShallowCopy(graph->GetVertexData());
+          }
+        }
+      break;
+    case EDGE_DATA:
+      if(vtkGraph* const graph = vtkGraph::SafeDownCast(input))
+        {
+        if(graph->GetEdgeData())
+          {
+          data->ShallowCopy(graph->GetEdgeData());
+          }
+        }
+      break;
     }
     
-  output->SetFieldData(data);
+  output->SetRowData(data);
   data->Delete();
   return 1;
 }

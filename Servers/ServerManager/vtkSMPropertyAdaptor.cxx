@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMPropertyAdaptor.cxx,v $
+  Module:    vtkSMPropertyAdaptor.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -34,7 +34,6 @@
 #include "vtksys/ios/sstream"
 
 vtkStandardNewMacro(vtkSMPropertyAdaptor);
-vtkCxxRevisionMacro(vtkSMPropertyAdaptor, "$Revision: 1.21 $");
 
 //---------------------------------------------------------------------------
 vtkSMPropertyAdaptor::vtkSMPropertyAdaptor()

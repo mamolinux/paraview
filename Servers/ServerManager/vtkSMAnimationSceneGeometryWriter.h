@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAnimationSceneGeometryWriter.h,v $
+  Module:    vtkSMAnimationSceneGeometryWriter.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -31,7 +31,7 @@ class VTK_EXPORT vtkSMAnimationSceneGeometryWriter : public vtkSMAnimationSceneW
 {
 public:
   static vtkSMAnimationSceneGeometryWriter* New();
-  vtkTypeRevisionMacro(vtkSMAnimationSceneGeometryWriter, 
+  vtkTypeMacro(vtkSMAnimationSceneGeometryWriter,
     vtkSMAnimationSceneWriter);
   void PrintSelf(ostream& os, vtkIndent indent);
 

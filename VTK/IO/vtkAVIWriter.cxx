@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkAVIWriter.cxx,v $
+  Module:    vtkAVIWriter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -42,7 +42,6 @@ public:
 
 //---------------------------------------------------------------------------
 vtkStandardNewMacro(vtkAVIWriter);
-vtkCxxRevisionMacro(vtkAVIWriter, "$Revision: 1.8 $");
 
 //---------------------------------------------------------------------------
 vtkAVIWriter::vtkAVIWriter()
@@ -55,6 +54,9 @@ vtkAVIWriter::vtkAVIWriter()
   this->Quality = 2;
   this->Rate = 15;
   this->Internals->hDIB = NULL;  // handle to DIB, temp handle
+  this->PromptCompressionOptions = 0;
+  this->CompressorFourCC = NULL;
+  this->SetCompressorFourCC("msvc");
 }
 
 //---------------------------------------------------------------------------
@@ -65,6 +67,7 @@ vtkAVIWriter::~vtkAVIWriter()
     this->End();
     }
   delete this->Internals;
+  this->SetCompressorFourCC(NULL);
 }
 
 //---------------------------------------------------------------------------
@@ -124,12 +127,17 @@ void vtkAVIWriter::Start()
 
   // do not want to display this dialog
   AVICOMPRESSOPTIONS opts;
-//  AVICOMPRESSOPTIONS FAR * aopts[1] = {&opts};
+  AVICOMPRESSOPTIONS FAR * aopts[1] = {&opts};
   memset(&opts, 0, sizeof(opts));  
 
   // need to setup opts
   opts.fccType = 0;
-  opts.fccHandler=mmioFOURCC('m','s','v','c');
+  char fourcc[4] = {' ', ' ', ' ', ' '};
+  if (this->CompressorFourCC)
+    {
+    memcpy(fourcc, this->CompressorFourCC, strlen(this->CompressorFourCC));
+    }
+  opts.fccHandler=mmioFOURCC(fourcc[0], fourcc[1], fourcc[2], fourcc[3]);
   switch (this->GetQuality()) 
     {
     case 0:
@@ -146,15 +154,17 @@ void vtkAVIWriter::Start()
   opts.dwBytesPerSecond = 0;
   opts.dwFlags = AVICOMPRESSF_VALID;
 
-//  if (!AVISaveOptions(NULL, 0, 
-//                      1, &this->Internals->Stream, 
-//                      (LPAVICOMPRESSOPTIONS FAR *) &aopts))
-//    {
-//    vtkErrorMacro("Unable to save " << this->FileName);         
-//    return;
-//    }
-  
-  
+  if (this->PromptCompressionOptions)
+    {
+    if (!AVISaveOptions(NULL, 0, 
+                        1, &this->Internals->Stream, 
+                        (LPAVICOMPRESSOPTIONS FAR *) &aopts))
+      {
+      vtkErrorMacro("Unable to save " << this->FileName);         
+      return;
+      }
+    }
+    
   if (AVIMakeCompressedStream(&this->Internals->StreamCompressed, 
                               this->Internals->Stream, 
                               &opts, NULL) != AVIERR_OK)
@@ -271,5 +281,8 @@ void vtkAVIWriter::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);  
   os << indent << "Rate: " << this->Rate << endl;
   os << indent << "Quality: " << this->Quality << endl;
+  os << indent << "PromptCompressionOptions: " << (this->GetPromptCompressionOptions() ? "on":"off") << endl;
+  os << indent << "CompressorFourCC: " 
+     << (this->CompressorFourCC ? this->CompressorFourCC : "(None)") << endl;
 }
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMProxyProperty.cxx,v $
+  Module:    vtkSMProxyProperty.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,18 +21,18 @@
 #include "vtkSMProxy.h"
 #include "vtkSMProxyGroupDomain.h"
 #include "vtkSMProxyManager.h"
-#include "vtkSMStateLoaderBase.h"
+#include "vtkSMProxyLocator.h"
 #include "vtkSmartPointer.h"
 
 #include <vtkstd/algorithm>
 #include <vtkstd/map>
 #include <vtkstd/set>
 #include <vtkstd/vector>
+#include <vtkstd/iterator>
 
 #include "vtkStdString.h"
 
 vtkStandardNewMacro(vtkSMProxyProperty);
-vtkCxxRevisionMacro(vtkSMProxyProperty, "$Revision: 1.49 $");
 
 struct vtkSMProxyPropertyInternals
 {
@@ -51,7 +51,7 @@ vtkSMProxyProperty::vtkSMProxyProperty()
   this->RepeatCommand = 0;
   this->RemoveCommand = 0;
   this->IsInternal = 0;
-  this->AddConsumer = 1;
+  this->NullOnEmpty = 0;
 }
 
 //---------------------------------------------------------------------------
@@ -122,6 +122,7 @@ void vtkSMProxyProperty::AppendCommandToStreamWithRemoveCommand(
     vtkSMProxy* toAppend = iter1->GetPointer();
     this->AppendProxyToStream(toAppend, str, objectId, 1);
     toAppend->RemoveConsumer(this, cons);
+    cons->RemoveProducer(this, toAppend);
     }
 
   // Add the proxies to add.
@@ -133,10 +134,8 @@ void vtkSMProxyProperty::AppendCommandToStreamWithRemoveCommand(
     // Keep track of all proxies that point to this as a
     // consumer so that we can remove this from the consumer
     // list later if necessary.
-    if (this->AddConsumer)
-      {
-      toAppend->AddConsumer(this, cons);
-      }
+    toAppend->AddConsumer(this, cons);
+    cons->AddProducer(this, toAppend);
     this->AppendProxyToStream(toAppend, str, objectId, 0);
     }
  
@@ -184,11 +183,19 @@ void vtkSMProxyProperty::AppendCommandToStream(
       // consumer so that we can remove this from the consumer
       // list later if necessary
       this->AddPreviousProxy(proxy);
-      if (proxy && this->AddConsumer)
+      if (proxy)
         {
         proxy->AddConsumer(this, cons);
+        cons->AddProducer(this, proxy);
         }
       this->AppendProxyToStream(proxy, str, objectId, 0);
+      }
+
+    // When no proxies are present in the property, we call the command on
+    // the server side object with NULL argument.
+    if (numProxies == 0 && !this->CleanCommand && this->NullOnEmpty)
+      {
+      this->AppendProxyToStream(NULL, str, objectId, 0);
       }
     }
 }
@@ -269,6 +276,7 @@ void vtkSMProxyProperty::RemoveConsumerFromPreviousProxies(vtkSMProxy* cons)
     if (it->GetPointer())
       {
       it->GetPointer()->RemoveConsumer(this, cons);
+      cons->RemoveProducer(this, it->GetPointer());
       }
     }
 }
@@ -385,7 +393,8 @@ unsigned int vtkSMProxyProperty::RemoveProxy(vtkSMProxy* proxy, int modify)
 //---------------------------------------------------------------------------
 int vtkSMProxyProperty::SetProxy(unsigned int idx, vtkSMProxy* proxy)
 {
-  if (proxy == this->PPInternals->Proxies[idx])
+  if (this->PPInternals->Proxies.size() > idx &&
+      proxy == this->PPInternals->Proxies[idx])
     {
     return 1;
     }
@@ -401,6 +410,10 @@ int vtkSMProxyProperty::SetProxy(unsigned int idx, vtkSMProxy* proxy)
       }
     }
   this->RemoveAllUncheckedProxies();
+  if (this->PPInternals->Proxies.size() <= idx)
+    {
+    this->PPInternals->Proxies.resize(idx+1);
+    }
 
   this->PPInternals->Proxies[idx] = proxy;
   this->Modified();
@@ -454,6 +467,19 @@ void vtkSMProxyProperty::RemoveAllProxies(int modify)
 }
 
 //---------------------------------------------------------------------------
+void vtkSMProxyProperty::SetNumberOfProxies(unsigned int num)
+{
+  if (num != 0)
+    {
+    this->PPInternals->Proxies.resize(num);
+    }
+  else
+    {
+    this->PPInternals->Proxies.clear();
+    }
+}
+
+//---------------------------------------------------------------------------
 unsigned int vtkSMProxyProperty::GetNumberOfProxies()
 {
   return this->PPInternals->Proxies.size();
@@ -493,7 +519,8 @@ int vtkSMProxyProperty::ReadXMLAttributes(vtkSMProxy* parent,
   int retVal = element->GetScalarAttribute("repeat_command", &repeat_command);
   if(retVal) 
     { 
-    this->SetRepeatCommand(repeat_command); 
+    this->SetRepeatCommand(repeat_command);
+    this->Repeatable = repeat_command;
     }
 
   const char* remove_command = element->GetAttribute("remove_command");
@@ -502,25 +529,32 @@ int vtkSMProxyProperty::ReadXMLAttributes(vtkSMProxy* parent,
     this->SetRemoveCommand(remove_command);
     }
 
-  int add_consumer;
-  if (element->GetScalarAttribute("add_consumer", & add_consumer))
+  int null_on_empty;
+  if (element->GetScalarAttribute("null_on_empty", &null_on_empty))
     {
-    this->SetAddConsumer(add_consumer);
+    this->SetNullOnEmpty(null_on_empty);
     }
 
-  if (this->RemoveCommand && !this->GetUpdateSelf())
-    {
-    vtkErrorMacro("Due to reference counting issue, remove command can "
-      "only be used for update self properties. " << endl <<
-      "Offending property: " << this->XMLName);
-    }
+
+  //if (this->RemoveCommand && !this->GetUpdateSelf())
+  //  {
+  //  vtkErrorMacro("Due to reference counting issue, remove command can "
+  //    "only be used for update self properties. " << endl <<
+  //    "Offending property: " << this->XMLName);
+  //  }
   return ret;
 }
 
 //---------------------------------------------------------------------------
 int vtkSMProxyProperty::LoadState(vtkPVXMLElement* element,
-  vtkSMStateLoaderBase* loader, int loadLastPushedValues/*=0*/)
+  vtkSMProxyLocator* loader, int loadLastPushedValues/*=0*/)
 {
+  if (!loader)
+    {
+    // no loader specified, state remains unchanged.
+    return 1;
+    }
+
   int prevImUpdate = this->ImmediateUpdate;
 
   // Wait until all values are set before update (if ImmediateUpdate)
@@ -561,11 +595,10 @@ int vtkSMProxyProperty::LoadState(vtkPVXMLElement* element,
         {
         if (id)
           {
-          vtkSMProxy* proxy = loader->NewProxy(id);
+          vtkSMProxy* proxy = loader->LocateProxy(id);
           if (proxy)
             {
             this->AddProxy(proxy, 0);
-            proxy->Delete();
             }
           else
             {
@@ -599,12 +632,9 @@ void vtkSMProxyProperty::ChildSaveState(vtkPVXMLElement* propertyElement,
   propertyElement->AddAttribute("number_of_elements", numProxies);
   for (unsigned int idx=0; idx<numProxies; idx++)
     {
-    vtkSMProxy* proxy = this->GetProxy(idx);
-    if (proxy)
+    vtkPVXMLElement* proxyElement = this->SaveProxyElementState(idx, false);
+    if (proxyElement)
       {
-      vtkPVXMLElement* proxyElement = vtkPVXMLElement::New();
-      proxyElement->SetName("Proxy");
-      proxyElement->AddAttribute("value", proxy->GetSelfIDAsString());
       propertyElement->AddNestedElement(proxyElement);
       proxyElement->Delete();
       }
@@ -618,12 +648,9 @@ void vtkSMProxyProperty::ChildSaveState(vtkPVXMLElement* propertyElement,
     element->AddAttribute("number_of_elements", numProxies);
     for (unsigned int cc=0; cc < numProxies; cc++)
       {
-      vtkSMProxy* proxy = this->PPInternals->PreviousProxies[cc];
-      if (proxy)
+      vtkPVXMLElement* proxyElement = this->SaveProxyElementState(cc, true);
+      if (proxyElement)
         {
-        vtkPVXMLElement* proxyElement = vtkPVXMLElement::New();
-        proxyElement->SetName("Proxy");
-        proxyElement->AddAttribute("value", proxy->GetSelfIDAsString());
         element->AddNestedElement(proxyElement);
         proxyElement->Delete();
         }
@@ -631,6 +658,24 @@ void vtkSMProxyProperty::ChildSaveState(vtkPVXMLElement* propertyElement,
     propertyElement->AddNestedElement(element);
     element->Delete();
     }
+}
+
+//---------------------------------------------------------------------------
+vtkPVXMLElement* vtkSMProxyProperty::SaveProxyElementState(
+  unsigned int idx, bool use_previous_proxies)
+{
+  // We can assume idx is valid since it's called by ChildSaveState().
+  vtkSMProxy* proxy = use_previous_proxies? 
+    this->PPInternals->PreviousProxies[idx].GetPointer():
+    this->GetProxy(idx);
+  vtkPVXMLElement* proxyElement = 0;
+  if (proxy)
+    {
+    proxyElement = vtkPVXMLElement::New();
+    proxyElement->SetName("Proxy");
+    proxyElement->AddAttribute("value", proxy->GetSelfIDAsString());
+    }
+  return proxyElement;
 }
 
 //---------------------------------------------------------------------------

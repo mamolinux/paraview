@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSurfaceRepresentationProxy.h,v $
+  Module:    vtkSMSurfaceRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,14 +33,8 @@ class VTK_EXPORT vtkSMSurfaceRepresentationProxy :
 {
 public:
   static vtkSMSurfaceRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMSurfaceRepresentationProxy, vtkSMPropRepresentationProxy);
-  void PrintSelf(ostream& os, vtkIndent indent);
-
-  // Description:
-  // Called to update the Representation. 
-  // Overridden to EnableLOD on the prop based on the ViewInformation.
-  virtual void Update(vtkSMViewProxy* view);
-  virtual void Update() { this->Superclass::Update(); };
+  vtkTypeMacro(vtkSMSurfaceRepresentationProxy, vtkSMPropRepresentationProxy);
+  virtual void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Views typically support a mechanism to create a selection in the view
@@ -59,12 +53,12 @@ public:
 
   // Description:
   // Set the scalar coloring mode
-  void SetColorAttributeType(int type);
+  virtual void SetColorAttributeType(int type);
 
   // Description:
   // Set the scalar color array name. If array name is 0 or "" then scalar
   // coloring is disabled.
-  void SetColorArrayName(const char* name);
+  virtual void SetColorArrayName(const char* name);
 
   // Description:
   // Set the ambient coefficient. This is used only when representation type is
@@ -109,11 +103,16 @@ public:
   // Set the representation type.
   // repr can be VTK_SURFACE or VTK_WIREFRAME or VTK_POINTS or
   // VTK_SURFACE_WITH_EDGES.
-  void SetRepresentation(int repr);
+  virtual void SetRepresentation(int repr);
 
   // Description:
   // Returns the proxy for the prop.
   vtkGetObjectMacro(Prop3D, vtkSMProxy);
+
+  // Description:
+  // Returns the proxy for the vtkProperty.
+  virtual vtkSMProxy *GetPropertyProxy() 
+    { return this->Property; }
 
   // Description:
   // HACK: vtkSMAnimationSceneGeometryWriter needs acces to the processed data
@@ -132,6 +131,18 @@ public:
   // Don't call this directly, it is called by the View.
   // Overridden to add modification observer.
   virtual void SetViewInformation(vtkInformation*);
+
+  // Description:
+  // SuppressLOD controls whether this representation will use LOD
+  // when asked by the render view. It can be used to disable LOD of
+  // selected representations. The default is 0.
+  vtkSetMacro(SuppressLOD, int);
+  vtkGetMacro(SuppressLOD, int);
+
+  // Description:
+  // Get the bounds and transform according to rotation, translation, and scaling.
+  // Returns true if the bounds are "valid" (and false otherwise)
+  virtual bool GetBounds(double bounds[6]);
 
 //BTX
 protected:
@@ -160,13 +171,13 @@ protected:
   // Given a surface selection for this representation, this returns a new
   // vtkSelection for the selected cells/points in the input of this
   // representation.
-  void ConvertSurfaceSelectionToVolumeSelection(
+  virtual void ConvertSurfaceSelectionToVolumeSelection(
    vtkSelection* input, vtkSelection* output);
 
   // Description:
   // Internal method to update actual diffuse/specular/ambient coefficients used
   // based on the representation.
-  void UpdateShadingParameters();
+  virtual void UpdateShadingParameters();
 
   vtkSMSourceProxy* GeometryFilter;
   vtkSMProxy* Mapper;
@@ -179,6 +190,8 @@ protected:
   double Specular;
 
   int Representation;
+
+  int SuppressLOD;
 private:
   vtkSMSurfaceRepresentationProxy(const vtkSMSurfaceRepresentationProxy&); // Not implemented
   void operator=(const vtkSMSurfaceRepresentationProxy&); // Not implemented

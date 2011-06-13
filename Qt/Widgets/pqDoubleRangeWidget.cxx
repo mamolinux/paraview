@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaView
-   Module:    $RCSfile: pqDoubleRangeWidget.cxx,v $
+   Module:    pqDoubleRangeWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -45,11 +45,13 @@ pqDoubleRangeWidget::pqDoubleRangeWidget(QWidget* p)
   this->Value = 0;
   this->Minimum = 0;
   this->Maximum = 1;
+  this->Resolution = 100;
+  this->StrictRange = false;
 
   QHBoxLayout* l = new QHBoxLayout(this);
   l->setMargin(0);
   this->Slider = new QSlider(Qt::Horizontal, this);
-  this->Slider->setRange(0,100);
+  this->Slider->setRange(0, this->Resolution);
   l->addWidget(this->Slider);
   this->Slider->setObjectName("Slider");
   this->LineEdit = new QLineEdit(this);
@@ -62,12 +64,28 @@ pqDoubleRangeWidget::pqDoubleRangeWidget(QWidget* p)
                    this, SLOT(sliderChanged(int)));
   QObject::connect(this->LineEdit, SIGNAL(textChanged(const QString&)),
                    this, SLOT(textChanged(const QString&)));
+  QObject::connect(this->LineEdit, SIGNAL(editingFinished()),
+                   this, SLOT(editingFinished()));
   
 }
 
 //-----------------------------------------------------------------------------
 pqDoubleRangeWidget::~pqDoubleRangeWidget()
 {
+}
+
+//-----------------------------------------------------------------------------
+int pqDoubleRangeWidget::resolution() const
+{
+  return this->Resolution;
+}
+
+//-----------------------------------------------------------------------------
+void pqDoubleRangeWidget::setResolution(int val)
+{
+  this->Resolution = val;
+  this->Slider->setRange(0, this->Resolution);
+  this->updateSlider();
 }
 
 //-----------------------------------------------------------------------------
@@ -80,40 +98,80 @@ double pqDoubleRangeWidget::value() const
 void pqDoubleRangeWidget::setValue(double val)
 {
   if(this->Value == val)
-  {
+    {
     return;
-  }
+    }
+  
+  this->Value = val;
 
   if(!this->BlockUpdate)
     {
     // set the slider 
-    this->Slider->blockSignals(true);
-    double range = this->Maximum - this->Minimum;
-    double fraction = (val - this->Minimum) / range;
-    int v = qRound(fraction * 100.0);
-    this->Slider->setValue(v);
-    this->Slider->blockSignals(false);
+    this->updateSlider();
 
     // set the text
-    this->LineEdit->blockSignals(true);
+    this->BlockUpdate = true;
     this->LineEdit->setText(QString().setNum(val));
-    this->LineEdit->blockSignals(false);
+    this->BlockUpdate = false;
     }
 
-  this->Value = val;
   emit this->valueChanged(this->Value);
+}
+
+//-----------------------------------------------------------------------------
+double pqDoubleRangeWidget::maximum() const
+{
+  return this->Maximum;
 }
 
 //-----------------------------------------------------------------------------
 void pqDoubleRangeWidget::setMaximum(double val)
 {
   this->Maximum = val;
+  this->updateValidator();
+  this->updateSlider();
+}
+
+//-----------------------------------------------------------------------------
+double pqDoubleRangeWidget::minimum() const
+{
+  return this->Minimum;
 }
 
 //-----------------------------------------------------------------------------
 void pqDoubleRangeWidget::setMinimum(double val)
 {
   this->Minimum = val;
+  this->updateValidator();
+  this->updateSlider();
+}
+
+//-----------------------------------------------------------------------------
+void pqDoubleRangeWidget::updateValidator()
+{
+  if(this->StrictRange)
+    {
+    this->LineEdit->setValidator(new QDoubleValidator(this->minimum(),
+        this->maximum(), 100, this->LineEdit));
+    }
+  else
+    {
+    this->LineEdit->setValidator(new QDoubleValidator(this->LineEdit));
+    }
+}
+
+//-----------------------------------------------------------------------------
+bool pqDoubleRangeWidget::strictRange() const
+{
+  const QDoubleValidator* dv =
+    qobject_cast<const QDoubleValidator*>(this->LineEdit->validator());
+  return dv->bottom() == this->minimum() && dv->top() == this->maximum();
+}
+
+void pqDoubleRangeWidget::setStrictRange(bool s)
+{
+  this->StrictRange = s;
+  this->updateValidator();
 }
 
 //-----------------------------------------------------------------------------
@@ -121,12 +179,13 @@ void pqDoubleRangeWidget::sliderChanged(int val)
 {
   if(!this->BlockUpdate)
     {
-    double fraction = val / 100.0;
+    double fraction = val / static_cast<double>(this->Resolution);
     double range = this->Maximum - this->Minimum;
     double v = (fraction * range) + this->Minimum;
     this->BlockUpdate = true;
     this->LineEdit->setText(QString().setNum(v));
     this->setValue(v);
+    emit this->valueEdited(v);
     this->BlockUpdate = false;
     }
 }
@@ -140,10 +199,28 @@ void pqDoubleRangeWidget::textChanged(const QString& text)
     this->BlockUpdate = true;
     double range = this->Maximum - this->Minimum;
     double fraction = (val - this->Minimum) / range;
-    int sliderVal = qRound(fraction * 100.0);
+    int sliderVal = qRound(fraction * static_cast<double>(this->Resolution));
     this->Slider->setValue(sliderVal);
     this->setValue(val);
     this->BlockUpdate = false;
     }
 }
+  
+//-----------------------------------------------------------------------------
+void pqDoubleRangeWidget::editingFinished()
+{
+  emit this->valueEdited(this->Value);
+}
+
+//-----------------------------------------------------------------------------
+void pqDoubleRangeWidget::updateSlider()
+{
+  this->Slider->blockSignals(true);
+  double range = this->Maximum - this->Minimum;
+  double fraction = (this->Value - this->Minimum) / range;
+  int v = qRound(fraction * static_cast<double>(this->Resolution));
+  this->Slider->setValue(v);
+  this->Slider->blockSignals(false);
+}
+
 

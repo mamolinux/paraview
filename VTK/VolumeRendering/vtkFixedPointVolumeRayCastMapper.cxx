@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkFixedPointVolumeRayCastMapper.cxx,v $
+  Module:    vtkFixedPointVolumeRayCastMapper.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -43,9 +43,9 @@
 #include "vtkRayCastImageDisplayHelper.h"
 #include "vtkFixedPointRayCastImage.h"
 
+#include <vtkstd/exception>
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkFixedPointVolumeRayCastMapper, "$Revision: 1.42 $");
 vtkStandardNewMacro(vtkFixedPointVolumeRayCastMapper); 
 vtkCxxSetObjectMacro(vtkFixedPointVolumeRayCastMapper, RayCastImage, vtkFixedPointRayCastImage);
 
@@ -169,8 +169,11 @@ void vtkFixedPointVolumeRayCastMapperComputeCS1CGradients( T *dataPtr,
   unsigned short      *dirPtr;
   unsigned char       *magPtr;
   
+  if ( thread_id == 0 )
+    {
+    me->InvokeEvent( vtkCommand::VolumeMapperComputeGradientsStartEvent, NULL );
+    }
 
-  me->InvokeEvent( vtkCommand::VolumeMapperComputeGradientsStartEvent, NULL );
 
   double avgSpacing = (spacing[0]+spacing[1]+spacing[2])/3.0;
   
@@ -350,7 +353,7 @@ void vtkFixedPointVolumeRayCastMapperComputeCS1CGradients( T *dataPtr,
         }
       }
   
-    if ( z%8 == 7 && thread_id == 0)
+    if ( (z/thread_count)%8 == 7 && thread_id == 0)
       {
       double args[1];
       args[0] = 
@@ -360,7 +363,15 @@ void vtkFixedPointVolumeRayCastMapperComputeCS1CGradients( T *dataPtr,
       }
     }
   
-  me->InvokeEvent( vtkCommand::VolumeMapperComputeGradientsEndEvent, NULL );
+  delete[] dxBuffer;
+  delete[] dyBuffer;
+  delete[] dzBuffer;
+  
+  if ( thread_id == 0 )
+    {
+    me->InvokeEvent( vtkCommand::VolumeMapperComputeGradientsEndEvent, NULL );
+    }
+   
 }
 
 VTK_THREAD_RETURN_TYPE vtkFPVRCMSwitchOnDataType( void *arg )
@@ -459,8 +470,13 @@ void vtkFixedPointVolumeRayCastMapperComputeGradients( T *dataPtr,
   unsigned short      *dirPtr, *cdirPtr;
   unsigned char       *magPtr, *cmagPtr;
   
+  int thread_id = 0;
+  int thread_count = 1;
 
-  me->InvokeEvent( vtkCommand::VolumeMapperComputeGradientsStartEvent, NULL );
+  if ( thread_id == 0 )
+    {
+    me->InvokeEvent( vtkCommand::VolumeMapperComputeGradientsStartEvent, NULL );
+    }
 
   double avgSpacing = (spacing[0]+spacing[1]+spacing[2])/3.0;
   
@@ -499,8 +515,6 @@ void vtkFixedPointVolumeRayCastMapperComputeGradients( T *dataPtr,
         }
       }
     }
-  int thread_id = 0;
-  int thread_count = 1;
   
   x_start = 0;
   x_limit = dim[0];
@@ -654,7 +668,7 @@ void vtkFixedPointVolumeRayCastMapperComputeGradients( T *dataPtr,
         magPtr  +=   increment;
         }
       }
-    if ( z%8 == 7 )
+    if ( (z/thread_count)%8 == 7 )
       {
       double args[1];
       args[0] = 
@@ -664,7 +678,10 @@ void vtkFixedPointVolumeRayCastMapperComputeGradients( T *dataPtr,
       }
     }
   
-  me->InvokeEvent( vtkCommand::VolumeMapperComputeGradientsEndEvent, NULL );  
+  if ( thread_id == 0 )
+    {
+    me->InvokeEvent( vtkCommand::VolumeMapperComputeGradientsEndEvent, NULL );  
+    }
 }
 
 // Construct a new vtkFixedPointVolumeRayCastMapper with default values
@@ -1624,21 +1641,21 @@ void vtkFixedPointVolumeRayCastMapper::ApplyFinalColorWindowLevel()
       int tmp;
     
       // Red component
-      tmp = (int)((float)(*iptr)*scale + bias * (float)(*(iptr+3))/32767.0);
+      tmp = (int)((float)(*iptr)*scale + bias * (float)(*(iptr+3)));
       tmp = (tmp<0)?(0):(tmp);
       tmp = (tmp>32767)?(32767):(tmp);
       *iptr = tmp;
       
       // Green component
       iptr++;
-      tmp = (int)((float)(*iptr)*scale + bias * (float)(*(iptr+2))/32767.0);
+      tmp = (int)((float)(*iptr)*scale + bias * (float)(*(iptr+2)));
       tmp = (tmp<0)?(0):(tmp);
       tmp = (tmp>32767)?(32767):(tmp);
       *iptr = tmp;
       
       // Green component
       iptr++;
-      tmp = (int)((float)(*iptr)*scale + bias * (float)(*(iptr+1))/32767.0);
+      tmp = (int)((float)(*iptr)*scale + bias * (float)(*(iptr+1)));
       tmp = (tmp<0)?(0):(tmp);
       tmp = (tmp>32767)?(32767):(tmp);
       *iptr = tmp;
@@ -1744,14 +1761,17 @@ void vtkFixedPointVolumeRayCastMapper::Render( vtkRenderer *ren, vtkVolume *vol 
                                 dummyExtent );
 
   this->PerVolumeInitialization( ren, vol );
-  if ( this->RenderWindow->CheckAbortStatus() )
+  
+  vtkRenderWindow *renWin=ren->GetRenderWindow();
+  
+  if ( renWin && renWin->CheckAbortStatus() )
     {
     this->AbortRender();
     return;
     }
 
   this->PerSubVolumeInitialization( ren, vol, 0 );
-  if ( this->RenderWindow->CheckAbortStatus() )
+  if ( renWin && renWin->CheckAbortStatus() )
     {
     this->AbortRender();
     return;
@@ -1759,7 +1779,7 @@ void vtkFixedPointVolumeRayCastMapper::Render( vtkRenderer *ren, vtkVolume *vol 
   
   this->RenderSubVolume();
 
-  if ( this->RenderWindow->CheckAbortStatus() )
+  if ( renWin && renWin->CheckAbortStatus() )
     {
     this->AbortRender();
     return;
@@ -1890,6 +1910,8 @@ void vtkFixedPointVolumeRayCastMapper::CreateCanonicalView( vtkVolume *vol,
   
   int savedBlendMode = this->BlendMode;
   this->BlendMode = blend_mode;
+  int savedCropping = this->Cropping;
+  this->Cropping = 0;
 
   // Do all the initialization. This is not a multipass image
   // so just pass in dummy origin, spacing, and extent here
@@ -1943,8 +1965,10 @@ void vtkFixedPointVolumeRayCastMapper::CreateCanonicalView( vtkVolume *vol,
     }
   
   // Restore
+  
   this->SampleDistance = this->OldSampleDistance;
   this->BlendMode = savedBlendMode;
+  this->Cropping = savedCropping;
   
   //Clean up
   renWin->RemoveRenderer(ren);
@@ -2053,7 +2077,7 @@ void vtkFixedPointVolumeRayCastMapper::ComputeRayInfo( int x, int y, unsigned in
                                     ((rayDirection[0]<0)?(-rayDirection[0]):(rayDirection[0])) );
       }
     
-    if ( diff[1] >= diff[0] && diff[1] >= diff[2] && rayDirection[2])
+    if ( diff[1] >= diff[0] && diff[1] >= diff[2] && rayDirection[1])
       {
       steps = 1 + static_cast<int>( diff[1] /
                                     ((rayDirection[1]<0)?(-rayDirection[1]):(rayDirection[1])) );
@@ -2613,7 +2637,8 @@ int vtkFixedPointVolumeRayCastMapper::ComputeRowBounds(vtkRenderer *ren,
   
   for ( j = 0; j < imageMemorySize[1]; j++ )
     {
-    if ( j%64 == 1 && this->RenderWindow->CheckAbortStatus() )
+    if ( j%64 == 1 && 
+         this->RenderWindow && this->RenderWindow->CheckAbortStatus() )
       {
       return 0;
       }
@@ -2692,7 +2717,7 @@ void vtkFixedPointVolumeRayCastMapper::ComputeMatrices( double inputOrigin[3],
   // because that turns off stereo rendering!!!
   this->PerspectiveTransform->Identity();
   this->PerspectiveTransform->
-    Concatenate(cam->GetPerspectiveTransformMatrix(aspect[0]/aspect[1], 
+    Concatenate(cam->GetProjectionTransformMatrix(aspect[0]/aspect[1], 
                                                    0.0, 1.0 ));
   this->PerspectiveTransform->Concatenate(cam->GetViewTransformMatrix());
   this->PerspectiveMatrix->DeepCopy(this->PerspectiveTransform->GetMatrix());
@@ -3054,8 +3079,22 @@ void vtkFixedPointVolumeRayCastMapper::ComputeGradients( vtkVolume *vol )
   
   // first, attempt contiguous memory. If this fails, then go
   // for non-contiguous
-  this->ContiguousGradientNormal = new unsigned short [numSlices * sliceSize];
-  this->ContiguousGradientMagnitude = new unsigned char [numSlices * sliceSize];
+  try
+    {
+    this->ContiguousGradientNormal = new unsigned short [numSlices * sliceSize];
+    }
+  catch(vtkstd::bad_alloc &)
+    {
+    this->ContiguousGradientNormal = NULL;
+    }
+  try
+    {
+    this->ContiguousGradientMagnitude = new unsigned char [numSlices * sliceSize];
+    }
+  catch(vtkstd::bad_alloc &)
+    {
+    this->ContiguousGradientMagnitude = NULL;
+    }
   
   if ( this->ContiguousGradientNormal )
     {
@@ -3262,8 +3301,6 @@ int vtkFixedPointVolumeRayCastMapper::UpdateColorTable( vtkVolume *vol )
       this->FlipMIPComparison = 0;
       }
     }
-  
-  
   
   // How many components?
   int components = this->CurrentScalars->GetNumberOfComponents();

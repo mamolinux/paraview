@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVDReader.h,v $
+  Module:    vtkPVDReader.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,7 @@ class VTK_EXPORT vtkPVDReader : public vtkXMLCollectionReader
 {
 public:
   static vtkPVDReader* New();
-  vtkTypeRevisionMacro(vtkPVDReader,vtkXMLCollectionReader);
+  vtkTypeMacro(vtkPVDReader,vtkXMLCollectionReader);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

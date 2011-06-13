@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageNormalize.cxx,v $
+  Module:    vtkImageNormalize.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,7 +23,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkImageNormalize, "$Revision: 1.19 $");
 vtkStandardNewMacro(vtkImageNormalize);
 
 //----------------------------------------------------------------------------
@@ -79,7 +78,7 @@ void vtkImageNormalizeExecute(vtkImageNormalize *self,
       sum = 0.0;
       for (idxC = 0; idxC < maxC; idxC++)
         {
-        sum += (float)(*inSI) * (float)(*inSI);
+        sum += static_cast<float>(*inSI) * static_cast<float>(*inSI);
         inSI++;
         }
       if (sum > 0.0)
@@ -90,7 +89,7 @@ void vtkImageNormalizeExecute(vtkImageNormalize *self,
       // now divide to normalize.
       for (idxC = 0; idxC < maxC; idxC++)
         {
-        *outSI = (float)(*inVect) * sum;
+        *outSI = static_cast<float>(*inVect) * sum;
         inVect++;
         outSI++;
         }

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVLinearExtrusionFilter.cxx,v $
+  Module:    vtkPVLinearExtrusionFilter.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -16,7 +16,6 @@
 
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkPVLinearExtrusionFilter, "$Revision: 1.1 $");
 vtkStandardNewMacro(vtkPVLinearExtrusionFilter);
 
 vtkPVLinearExtrusionFilter::vtkPVLinearExtrusionFilter()

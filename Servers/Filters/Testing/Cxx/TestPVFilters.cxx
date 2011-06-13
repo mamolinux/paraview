@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: TestPVFilters.cxx,v $
+  Module:    TestPVFilters.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractHistogram.h,v $
+  Module:    vtkExtractHistogram.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -16,10 +16,14 @@
 #ifndef __vtkExtractHistogram_h
 #define __vtkExtractHistogram_h
 
-#include "vtkRectilinearGridAlgorithm.h"
+#include "vtkTableAlgorithm.h"
 
+//BTX
 class vtkDoubleArray;
+class vtkFieldData;
 class vtkIntArray;
+struct vtkEHInternals;
+//ETX
 
 // .NAME vtkExtractHistogram - Extract histogram data (binned values) from any 
 // dataset
@@ -30,11 +34,11 @@ class vtkIntArray;
 // the boundaries between each histogram bin, and a vtkUnsignedLongArray
 // named "bin_values" which will contain the value for each bin.
 
-class VTK_EXPORT vtkExtractHistogram : public vtkRectilinearGridAlgorithm
+class VTK_EXPORT vtkExtractHistogram : public vtkTableAlgorithm
 {
 public:
   static vtkExtractHistogram* New();
-  vtkTypeRevisionMacro(vtkExtractHistogram, vtkRectilinearGridAlgorithm);
+  vtkTypeMacro(vtkExtractHistogram, vtkTableAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -47,6 +51,28 @@ public:
   // Controls the number of bins N in the output histogram data
   vtkSetClampMacro(BinCount, int, 1, VTK_LARGE_INTEGER);
   vtkGetMacro(BinCount, int);
+
+  // Description:
+  // Get/Set custom bin ranges to use. These are used only when
+  // UseCustomBinRanges is set to true.
+  vtkSetVector2Macro(CustomBinRanges, double);
+  vtkGetVector2Macro(CustomBinRanges, double);
+
+  // Description:
+  // When set to true, CustomBinRanges will  be used instead of using the full
+  // range for the selected array. By default, set to false.
+  vtkSetMacro(UseCustomBinRanges, bool);
+  vtkGetMacro(UseCustomBinRanges, bool);
+  vtkBooleanMacro(UseCustomBinRanges, bool);
+  
+  // Description:
+  // This option controls whether the algorithm calculates averages
+  // of variables other than the primary variable that fall into each
+  // bin. False by default.
+  vtkSetMacro(CalculateAverages, int);
+  vtkGetMacro(CalculateAverages, int);
+  vtkBooleanMacro(CalculateAverages, int);
+  
 protected: 
   vtkExtractHistogram();
   ~vtkExtractHistogram();
@@ -54,33 +80,39 @@ protected:
 
   virtual int FillInputPortInformation (int port, vtkInformation *info);
 
-  // convenience method
-  virtual int RequestInformation(vtkInformation* request,
-                                 vtkInformationVector** inputVector,
-                                 vtkInformationVector* outputVector);
-
   virtual int RequestData(vtkInformation *request, 
                           vtkInformationVector **inputVector, 
                           vtkInformationVector *outputVector);
 
-  virtual int RequestUpdateExtent(vtkInformation*,
-                                  vtkInformationVector**,
-                                  vtkInformationVector*);
-
-
   // Initialize the bin_extents using the data range for the selected 
   // array.
   virtual bool InitializeBinExtents(
-    vtkInformationVector** inputVector, vtkDoubleArray* bin_extents);
+    vtkInformationVector** inputVector, 
+    vtkDoubleArray* bin_extents, 
+    double& min, double& max);
 
-  void BinAnArray(vtkDataArray *src, vtkIntArray *vals, vtkDoubleArray *exts);
+  void BinAnArray(
+    vtkDataArray *src, 
+    vtkIntArray *vals, 
+    double min, double max,
+    vtkFieldData* field);
 
+  void FillBinExtents(vtkDoubleArray* bin_extents, double min, double max);
+
+  double CustomBinRanges[2];
+  bool UseCustomBinRanges;
   int Component;
   int BinCount;
+  int CalculateAverages;
 
+  vtkEHInternals* Internal;
+  
 private:
   void operator=(const vtkExtractHistogram&); // Not implemented
   vtkExtractHistogram(const vtkExtractHistogram&); // Not implemented
+  
+  int GetInputFieldAssociation();
+  vtkFieldData* GetInputFieldData(vtkDataObject* input);
 };
 
 #endif

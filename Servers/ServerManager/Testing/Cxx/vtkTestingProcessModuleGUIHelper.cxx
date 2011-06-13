@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkTestingProcessModuleGUIHelper.cxx,v $
+  Module:    vtkTestingProcessModuleGUIHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -84,7 +84,6 @@ vtkStandardNewMacro(vtkTestingOutputWindow);
 
 
 
-vtkCxxRevisionMacro(vtkTestingProcessModuleGUIHelper, "$Revision: 1.8 $");
 vtkStandardNewMacro(vtkTestingProcessModuleGUIHelper);
 
 //----------------------------------------------------------------------------
@@ -161,9 +160,7 @@ int vtkTestingProcessModuleGUIHelper::RunGUIStart(int , char **,
     }
   parser->Parse(str_buffer.c_str(), str_buffer.length());
 
-  vtkSMStateLoader *loader = vtkSMStateLoader::New();
-  loader->LoadState(parser->GetRootElement());
-  loader->Delete();
+  vtkSMProxyManager::GetProxyManager()->LoadState(parser->GetRootElement());
   parser->Delete();
 
   vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();

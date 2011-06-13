@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaView
-   Module:    $RCSfile: pqKeyFrameTypeWidget.h,v $
+   Module:    pqKeyFrameTypeWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -38,7 +38,7 @@ class QComboBox;
 
 class PQCOMPONENTS_EXPORT pqKeyFrameTypeWidget : public QWidget
 {
-  Q_OBJECT;
+  Q_OBJECT
   Q_PROPERTY(QString type READ type WRITE setType)
   
   Q_PROPERTY(QString base READ base WRITE setBase)

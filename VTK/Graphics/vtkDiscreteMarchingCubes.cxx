@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDiscreteMarchingCubes.cxx,v $
+  Module:    vtkDiscreteMarchingCubes.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -42,7 +42,6 @@
 #define vtkFloatingPointType float
 #endif
 
-vtkCxxRevisionMacro(vtkDiscreteMarchingCubes, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkDiscreteMarchingCubes);
 
 // Description:
@@ -67,7 +66,7 @@ template <class T>
 void vtkDiscreteMarchingCubesComputeGradient(
   vtkDiscreteMarchingCubes *self,T *scalars, int dims[3], 
   vtkFloatingPointType origin[3], vtkFloatingPointType Spacing[3],
-  vtkPointLocator *locator, 
+  vtkIncrementalPointLocator *locator, 
   vtkDataArray *newCellScalars, 
   vtkCellArray *newPolys, vtkFloatingPointType *values, 
   int numValues)
@@ -117,7 +116,7 @@ void vtkDiscreteMarchingCubesComputeGradient(
   sliceSize = dims[0] * dims[1];
   for ( k=0; k < (dims[2]-1); k++)
     {
-    self->UpdateProgress ((vtkFloatingPointType) k / ((vtkFloatingPointType) dims[2] - 1));
+    self->UpdateProgress (static_cast<vtkFloatingPointType>(k)/(dims[2] - 1));
     if (self->GetAbortExecute())
       {
       break;
@@ -300,7 +299,8 @@ int vtkDiscreteMarchingCubes::RequestData(
   inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(), extent);
 
   // estimate the number of points from the volume dimensions
-  estimatedSize = (int) pow ((vtkFloatingPointType) (dims[0] * dims[1] * dims[2]), .75);
+  estimatedSize = static_cast<int>(
+    pow (static_cast<vtkFloatingPointType>(dims[0] * dims[1] * dims[2]), .75));
   estimatedSize = estimatedSize / 1024 * 1024; //multiple of 1024
   if (estimatedSize < 1024)
     {

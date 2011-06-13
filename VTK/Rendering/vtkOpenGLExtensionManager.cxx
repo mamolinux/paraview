@@ -1,9 +1,7 @@
-// -*- c++ -*-
-
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLExtensionManager.cxx,v $
+  Module:    vtkOpenGLExtensionManager.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -57,7 +55,6 @@ extern "C" vtkglX::__GLXextFuncPtr glXGetProcAddressARB(const GLubyte *);
 // GLU is currently not linked in VTK.  We do not support it here.
 #define GLU_SUPPORTED   0
 
-vtkCxxRevisionMacro(vtkOpenGLExtensionManager, "$Revision: 1.27 $");
 vtkStandardNewMacro(vtkOpenGLExtensionManager);
 
 namespace vtkgl
@@ -71,6 +68,7 @@ int LoadCorePromotedExtension(const char *name,
 
 vtkOpenGLExtensionManager::vtkOpenGLExtensionManager()
 {
+  this->OwnRenderWindow = 0;
   this->RenderWindow = NULL;
   this->ExtensionsString = NULL;
 
@@ -96,6 +94,12 @@ void vtkOpenGLExtensionManager::PrintSelf(ostream &os, vtkIndent indent)
      << (this->ExtensionsString ? this->ExtensionsString : "(NULL)") << endl;
 }
 
+
+vtkRenderWindow* vtkOpenGLExtensionManager::GetRenderWindow()
+{
+  return this->RenderWindow;
+}
+
 void vtkOpenGLExtensionManager::SetRenderWindow(vtkRenderWindow *renwin)
 {
   if (renwin == this->RenderWindow)
@@ -103,19 +107,15 @@ void vtkOpenGLExtensionManager::SetRenderWindow(vtkRenderWindow *renwin)
     return;
     }
 
-  vtkDebugMacro("Setting RenderWindow to " << renwin);
-
-  if (this->RenderWindow)
+  if (this->OwnRenderWindow && this->RenderWindow)
     {
     this->RenderWindow->UnRegister(this);
+    this->RenderWindow = 0;
     }
 
+  vtkDebugMacro("Setting RenderWindow to " << renwin);
+  this->OwnRenderWindow = 0;
   this->RenderWindow = renwin;
-  if (this->RenderWindow)
-    {
-    this->RenderWindow->Register(this);
-    }
-
   this->Modified();
 }
 
@@ -164,6 +164,53 @@ int vtkOpenGLExtensionManager::ExtensionSupported(const char *name)
       }
     p += n;
     }
+  
+  // Woraround for a nVidia bug in indirect/remote rendering mode (ssh -X)
+  // The version returns is not the one actually supported.
+  // For example, the version returns is greater or equal to 2.1
+  // but where PBO (which are core in 2.1) are not actually supported.
+  // In this case, force the version to be 1.1 (minimal). Anything above
+  // will be requested only through extensions.
+  // See ParaView bug 
+  if(result && !this->RenderWindow->IsDirect())
+    {
+    if (result && strncmp(name, "GL_VERSION_",11) == 0)
+      {
+      // whatever is the OpenGL version, return false.
+      // (nobody asks for GL_VERSION_1_1)
+      result=0;
+      }
+    }
+  
+  
+  // Workaround for a bug on Mac PowerPC G5 with nVidia GeForce FX 5200
+  // Mac OS 10.3.9 and driver 1.5 NVIDIA-1.3.42. It reports it supports
+  // OpenGL>=1.4 but querying for glPointParameteri and glPointParameteriv
+  // return null pointers. So it does not actually supports fully OpenGL 1.4.
+  // It will make this method return false with "GL_VERSION_1_4" and true
+  // with "GL_VERSION_1_5".
+  if (result && strcmp(name, "GL_VERSION_1_4") == 0)
+    {
+    result=this->GetProcAddress("glPointParameteri")!=0 &&
+      this->GetProcAddress("glPointParameteriv")!=0;
+    }
+  
+  // Workaround for a bug on renderer string="Quadro4 900 XGL/AGP/SSE2"
+  // version string="1.5.8 NVIDIA 96.43.01" or "1.5.6 NVIDIA 87.56"
+  // The driver reports it supports 1.5 but the 1.4 core promoted extension
+  // GL_EXT_blend_func_separate is implemented in software (poor performance).
+  // All the NV2x chipsets are probably affected. NV2x chipsets are used
+  // in GeForce4 and Quadro4.
+  // It will make this method return false with "GL_VERSION_1_4" and true
+  // with "GL_VERSION_1_5".
+  const char *gl_renderer=
+    reinterpret_cast<const char *>(glGetString(GL_RENDERER));
+  if (result && strcmp(name, "GL_VERSION_1_4") == 0)
+    {
+    result=strstr(gl_renderer,"Quadro4")==0 &&
+      strstr(gl_renderer,"GeForce4")==0;
+    }
+  
   return result;
 }
 
@@ -227,14 +274,20 @@ vtkOpenGLExtensionManager::GetProcAddress(const char *fname)
 #endif //MAC_OS_X_VERSION_MIN_REQUIRED >= MAC_OS_X_VERSION_10_3
 #endif //VTK_USE_APPLE_LOADER
 
-
-#ifdef VTK_USE_GLX_GET_PROC_ADDRESS
-  return static_cast<vtkOpenGLExtensionManagerFunctionPointer>(glXGetProcAddress(reinterpret_cast<const GLubyte *>(fname)));
-#endif //VTK_USE_GLX_GET_PROC_ADDRESS
-#ifdef VTK_USE_GLX_GET_PROC_ADDRESS_ARB
-  return static_cast<vtkOpenGLExtensionManagerFunctionPointer>(glXGetProcAddressARB(reinterpret_cast<const GLubyte *>(fname)));
-#endif //VTK_USE_GLX_GET_PROC_ADDRESS_ARB
-
+#ifdef VTK_USE_X
+ #ifdef VTK_USE_GLX_GET_PROC_ADDRESS
+  // In a perfect world, it should be 
+  // return static_cast<vtkOpenGLExtensionManagerFunctionPointer>(glXGetProcAddress(reinterpret_cast<const GLubyte *>(fname)));
+  // but glx.h of Solaris 10 has line 209 wrong: it is
+  // extern void (*glXGetProcAddress(const GLubyte *procname))();
+  // when it should be:
+  // extern void (*glXGetProcAddress(const GLubyte *procname))(void);
+  return reinterpret_cast<vtkOpenGLExtensionManagerFunctionPointer>(glXGetProcAddress(reinterpret_cast<const GLubyte *>(fname)));
+ #endif //VTK_USE_GLX_GET_PROC_ADDRESS
+ #ifdef VTK_USE_GLX_GET_PROC_ADDRESS_ARB
+  return reinterpret_cast<vtkOpenGLExtensionManagerFunctionPointer>(glXGetProcAddressARB(reinterpret_cast<const GLubyte *>(fname)));
+ #endif //VTK_USE_GLX_GET_PROC_ADDRESS_ARB
+#endif
 
 #ifdef VTK_USE_VTK_DYNAMIC_LOADER
   // If the GLX implementation cannot load procedures for us, load them
@@ -365,11 +418,23 @@ void vtkOpenGLExtensionManager::ReadOpenGLExtensions()
       this->ExtensionsString[0] = '\0';
       return;
       }
-    if (this->RenderWindow->GetNeverRendered())
+    this->RenderWindow->MakeCurrent();
+    if (!this->RenderWindow->IsCurrent())
       {
+      // Really should create a method in the render window to create
+      // the graphics context instead of forcing a full render.
       this->RenderWindow->Render();
       }
-    this->RenderWindow->MakeCurrent();
+    if (!this->RenderWindow->IsCurrent())
+      {
+      // this case happens with a headless Mac: a mac with a graphics card
+      // with no monitor attached to it, connected to it with "Screen Sharing"
+      // (VNC-like feature added in Mac OS 10.5)
+      // see bug 8554.
+      this->ExtensionsString = new char[1];
+      this->ExtensionsString[0] = '\0';
+      return;
+      }
     }
 
   vtkstd::string extensions_string;
@@ -391,6 +456,8 @@ void vtkOpenGLExtensionManager::ReadOpenGLExtensions()
     vtkRenderWindow *renwin = vtkRenderWindow::New();
     renwin->SetSize(1, 1);
     this->SetRenderWindow(renwin);
+    renwin->Register(this);
+    this->OwnRenderWindow = 1;
     renwin->Delete();
     this->ReadOpenGLExtensions();
     return;
@@ -441,7 +508,8 @@ void vtkOpenGLExtensionManager::ReadOpenGLExtensions()
 
   const char *version =
     reinterpret_cast<const char *>(glGetString(GL_VERSION));
-  int driverMajor, driverMinor;
+  int driverMajor = 0;
+  int driverMinor = 0;
   sscanf(version, "%d.%d", &driverMajor, &driverMinor);
 
   version_extensions = vtkgl::GLVersionExtensionsString();
@@ -538,7 +606,12 @@ int vtkOpenGLExtensionManager::SafeLoadExtension(const char *name)
     vtkgl::TexImage3D = reinterpret_cast<vtkgl::PFNGLTEXIMAGE3DPROC>(this->GetProcAddress("glTexImage3D"));
     vtkgl::TexSubImage3D = reinterpret_cast<vtkgl::PFNGLTEXSUBIMAGE3DPROC>(this->GetProcAddress("glTexSubImage3D"));
     vtkgl::CopyTexSubImage3D = reinterpret_cast<vtkgl::PFNGLCOPYTEXSUBIMAGE3DPROC>(this->GetProcAddress("glCopyTexSubImage3D"));
-    return (vtkgl::DrawRangeElements != NULL) && (vtkgl::TexImage3D != NULL) && (vtkgl::TexSubImage3D != NULL) && (vtkgl::CopyTexSubImage3D != NULL);
+    
+    // rely on the generated function for most of the OpenGL 1.2 functions.
+    int success=vtkgl::LoadExtension(name, this);
+    success=success && vtkgl::LoadExtension("GL_VERSION_1_2_DEPRECATED", this);
+    
+    return success && (vtkgl::DrawRangeElements != NULL) && (vtkgl::TexImage3D != NULL) && (vtkgl::TexSubImage3D != NULL) && (vtkgl::CopyTexSubImage3D != NULL);
     }
   if (strcmp(name, "GL_ARB_imaging") == 0)
     {
@@ -578,10 +651,19 @@ int vtkOpenGLExtensionManager::SafeLoadExtension(const char *name)
     vtkgl::ResetMinmax = reinterpret_cast<vtkgl::PFNGLRESETMINMAXPROC>(this->GetProcAddress("glResetMinmax"));
     return (vtkgl::BlendColor != NULL) && (vtkgl::BlendEquation != NULL) && (vtkgl::ColorTable != NULL) && (vtkgl::ColorTableParameterfv != NULL) && (vtkgl::ColorTableParameteriv != NULL) && (vtkgl::CopyColorTable != NULL) && (vtkgl::GetColorTable != NULL) && (vtkgl::GetColorTableParameterfv != NULL) && (vtkgl::GetColorTableParameteriv != NULL) && (vtkgl::ColorSubTable != NULL) && (vtkgl::CopyColorSubTable != NULL) && (vtkgl::ConvolutionFilter1D != NULL) && (vtkgl::ConvolutionFilter2D != NULL) && (vtkgl::ConvolutionParameterf != NULL) && (vtkgl::ConvolutionParameterfv != NULL) && (vtkgl::ConvolutionParameteri != NULL) && (vtkgl::ConvolutionParameteriv != NULL) && (vtkgl::CopyConvolutionFilter1D != NULL) && (vtkgl::CopyConvolutionFilter2D != NULL) && (vtkgl::GetConvolutionFilter != NULL) && (vtkgl::GetConvolutionParameterfv != NULL) && (vtkgl::GetConvolutionParameteriv != NULL) && (vtkgl::GetSeparableFilter != NULL) && (vtkgl::SeparableFilter2D != NULL) && (vtkgl::GetHistogram != NULL) && (vtkgl::GetHistogramParameterfv != NULL) && (vtkgl::GetHistogramParameteriv != NULL) && (vtkgl::GetMinmax != NULL) && (vtkgl::GetMinmaxParameterfv != NULL) && (vtkgl::GetMinmaxParameteriv != NULL) && (vtkgl::Histogram != NULL) && (vtkgl::Minmax != NULL) && (vtkgl::ResetHistogram != NULL) && (vtkgl::ResetMinmax != NULL);
     }
+  
+  if (strcmp(name, "GL_VERSION_1_3") == 0)
+    {
+    int success=vtkgl::LoadExtension(name, this);
+    return success && vtkgl::LoadExtension("GL_VERSION_1_3_DEPRECATED", this);
+    }
   if (strcmp(name, "GL_VERSION_1_4") == 0)
     {
     // rely on the generated function for most of the OpenGL 1.4 functions.
     int success=vtkgl::LoadExtension(name, this);
+    
+    success=success && vtkgl::LoadExtension("GL_VERSION_1_4_DEPRECATED", this);
+    
     // The following functions that used to be optional in OpenGL 1.2 and 1.3
     // and only available through GL_ARB_imaging are now core features in
     // OpenGL 1.4.
@@ -590,9 +672,36 @@ int vtkOpenGLExtensionManager::SafeLoadExtension(const char *name)
     vtkgl::BlendEquation = reinterpret_cast<vtkgl::PFNGLBLENDEQUATIONPROC>(this->GetProcAddress("glBlendEquation"));
     return success && (vtkgl::BlendColor != NULL) && (vtkgl::BlendEquation != NULL);
     }
+  if (strcmp(name, "GL_VERSION_1_5") == 0)
+    {
+    int success=vtkgl::LoadExtension(name, this);
+    return success && vtkgl::LoadExtension("GL_VERSION_1_5_DEPRECATED", this);
+    }
+  if (strcmp(name, "GL_VERSION_2_0") == 0)
+    {
+    int success=vtkgl::LoadExtension(name, this);
+    return success && vtkgl::LoadExtension("GL_VERSION_2_0_DEPRECATED", this);
+    }
+  if (strcmp(name, "GL_VERSION_2_1") == 0)
+    {
+    int success=vtkgl::LoadExtension(name, this);
+    return success && vtkgl::LoadExtension("GL_VERSION_2_1_DEPRECATED", this);
+    }
+  if (strcmp(name, "GL_VERSION_3_0") == 0)
+    {
+    int success=vtkgl::LoadExtension(name, this);
+    return success && vtkgl::LoadExtension("GL_VERSION_3_0_DEPRECATED", this);
+    }
+   if (strcmp(name, "GL_ARB_framebuffer_object") == 0)
+    {
+    int success=vtkgl::LoadExtension(name, this);
+    return success &&
+      vtkgl::LoadExtension("GL_ARB_framebuffer_object_DEPRECATED", this);
+    }
   
   // For all other cases, rely on the generated function.
-  return vtkgl::LoadExtension(name, this);
+  int result=vtkgl::LoadExtension(name, this);
+  return result;
 }
 
 // Those two functions are part of OpenGL2.0 but don't have direct
@@ -600,14 +709,20 @@ int vtkOpenGLExtensionManager::SafeLoadExtension(const char *name)
 GLboolean IsProgramFromARBToPromoted(GLuint program)
 {
   GLint param;
-  vtkgl::GetObjectParameterivARB(program, vtkgl::OBJECT_TYPE_ARB, &param);
+  // in this case, vtkgl::GetProgramiv has been initialized with the pointer to
+  // "GetObjectParameterivARB" by LoadCorePromotedExtension()
+  // but vtkgl::GetObjectParameterivARB hasn't been initialized.
+  vtkgl::GetProgramiv(program, vtkgl::OBJECT_TYPE_ARB, &param);
   return param==static_cast<GLint>(vtkgl::PROGRAM_OBJECT_ARB);
 }
 
 GLboolean IsShaderFromARBToPromoted(GLuint shader)
 {
   GLint param;
-  vtkgl::GetObjectParameterivARB(shader, vtkgl::OBJECT_TYPE_ARB, &param);
+  // in this case, vtkgl::GetShaderiv has been initialized with the pointer to
+  // "GetObjectParameterivARB" by LoadCorePromotedExtension()
+  // but vtkgl::GetObjectParameterivARB hasn't been initialized.
+  vtkgl::GetShaderiv(shader, vtkgl::OBJECT_TYPE_ARB, &param);
   return param==static_cast<GLint>(vtkgl::SHADER_OBJECT_ARB);
 }
 

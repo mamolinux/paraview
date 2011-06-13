@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVGeometryInformation.h,v $
+  Module:    vtkPVGeometryInformation.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -12,9 +12,9 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPVGeometryInformation - Info abour geoemtry output.
+// .NAME vtkPVGeometryInformation - Info about geometry output.
 // .SECTION Description
-// This object collects information about the geometry filters
+// This object collects information about the geometry filter's
 // output.  It is almost the same as the superclass vtkPVDatainformation
 // but the geometry filter (or update suppressor) 
 // is passed in instead of the data object.
@@ -28,7 +28,7 @@ class VTK_EXPORT vtkPVGeometryInformation : public vtkPVDataInformation
 {
 public:
   static vtkPVGeometryInformation* New();
-  vtkTypeRevisionMacro(vtkPVGeometryInformation, vtkPVDataInformation);
+  vtkTypeMacro(vtkPVGeometryInformation, vtkPVDataInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

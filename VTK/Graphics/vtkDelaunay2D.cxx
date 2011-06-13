@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDelaunay2D.cxx,v $
+  Module:    vtkDelaunay2D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,7 +29,6 @@
 #include "vtkTriangle.h"
 #include "vtkTransform.h"
 
-vtkCxxRevisionMacro(vtkDelaunay2D, "$Revision: 1.71 $");
 vtkStandardNewMacro(vtkDelaunay2D);
 vtkCxxSetObjectMacro(vtkDelaunay2D,Transform,vtkAbstractTransform);
 
@@ -285,7 +284,7 @@ int vtkDelaunay2D::RequestData(
   vtkInformation *sourceInfo = inputVector[1]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkPointSet *input = vtkPointSet::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *source = 0;
@@ -412,14 +411,15 @@ int vtkDelaunay2D::RequestData(
   for (ptId=0; ptId<8; ptId++)
     {
     x[0] = center[0]
-      + radius*cos((double)(45.0*ptId)*vtkMath::DegreesToRadians());
+      + radius*cos( ptId * vtkMath::RadiansFromDegrees( 45.0 ) );
     x[1] = center[1]
-      + radius*sin((double)(45.0*ptId)*vtkMath::DegreesToRadians());
+      + radius*sin( ptId * vtkMath::RadiansFromDegrees( 45.0 ) );
     x[2] = center[2];
-    points->InsertPoint(numPoints+ptId,x);
+    points->InsertPoint( numPoints + ptId, x );
     }
   // We do this for speed accessing points
-  this->Points = ((vtkDoubleArray *)points->GetData())->GetPointer(0);
+  this->Points =
+    static_cast<vtkDoubleArray *>(points->GetData())->GetPointer(0);
 
   triangles = vtkCellArray::New();
   triangles->Allocate(triangles->EstimateSize(2*numPoints,3));
@@ -533,7 +533,7 @@ int vtkDelaunay2D::RequestData(
     if ( ! (ptId % 1000) ) 
       {
       vtkDebugMacro(<<"point #" << ptId);
-      this->UpdateProgress ((double)ptId/numPoints);
+      this->UpdateProgress (static_cast<double>(ptId)/numPoints);
       if (this->GetAbortExecute()) 
         {
         break;

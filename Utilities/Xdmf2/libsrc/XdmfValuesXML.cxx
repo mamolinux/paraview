@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfValuesXML.cxx,v 1.8 2007/07/12 16:51:10 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/12 16:51:10 $ */
-/*  Version : $Revision: 1.8 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -127,5 +127,7 @@ XdmfValuesXML::Write(XdmfArray *anArray, XdmfConstString /*HeavyDataSetName*/){
         }
     }
     StringOutput << ends;
-    return(this->Set("CDATA", StringOutput.str()));
+    XdmfString toReturn = StringOutput.str();
+    StringOutput.rdbuf()->freeze(0);
+    return(this->Set("CDATA", toReturn));
 }

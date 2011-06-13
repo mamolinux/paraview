@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkHierarchicalDataSetGeometryFilter.cxx,v $
+  Module:    vtkHierarchicalDataSetGeometryFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -16,17 +16,18 @@
 
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkHierarchicalDataSetGeometryFilter, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkHierarchicalDataSetGeometryFilter);
-
+//-----------------------------------------------------------------------------
 vtkHierarchicalDataSetGeometryFilter::vtkHierarchicalDataSetGeometryFilter()
 {
 }
 
+//-----------------------------------------------------------------------------
 vtkHierarchicalDataSetGeometryFilter::~vtkHierarchicalDataSetGeometryFilter()
 {
 }
 
+//-----------------------------------------------------------------------------
 void vtkHierarchicalDataSetGeometryFilter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);

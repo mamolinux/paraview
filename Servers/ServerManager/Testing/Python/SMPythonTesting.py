@@ -3,8 +3,20 @@
 import os
 import re
 import sys
-from paraview import servermanager
+import exceptions
 
+# we get different behavior based on how we import servermanager
+# so we want to import servermanager the same way in this module
+# as we do in any module that is importing this
+SMModuleName = 'paraview.servermanager'
+if sys.modules.has_key('paraview.simple'):
+  SMModuleName = 'paraview.simple'
+
+sm = __import__(SMModuleName)
+servermanager = sm.servermanager
+
+class TestError(exceptions.Exception):
+  pass
 
 __ProcessedCommandLineArguments__ = False
 DataDir = ""
@@ -76,9 +88,9 @@ def LoadServerManagerState(filename):
   if not parser.Parse(data):
     return Error("Failed to parse")
   loader = servermanager.vtkSMStateLoader()
-  loader.SetConnectionID(servermanager.ActiveConnection.ID)
+  loader.GetProxyLocator().SetConnectionID(servermanager.ActiveConnection.ID)
   root = parser.GetRootElement()
-  if loader.LoadState(root,0):
+  if loader.LoadState(root):
     pxm = servermanager.vtkSMObject.GetProxyManager()
     pxm.UpdateRegisteredProxiesInOrder(0);
     pxm.UpdateRegisteredProxies(0)

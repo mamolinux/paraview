@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBorderWidget.h,v $
+  Module:    vtkBorderWidget.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -83,7 +83,7 @@ public:
 
   // Description;
   // Standard methods for class.
-  vtkTypeRevisionMacro(vtkBorderWidget,vtkAbstractWidget);
+  vtkTypeMacro(vtkBorderWidget,vtkAbstractWidget);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -144,12 +144,12 @@ protected:
   virtual int SubclassMoveAction() {return 0;}
   
   // helper methods for cursoe management
-  void SetCursor(int State);
+  virtual void SetCursor(int State);
 
 //BTX
   //widget state
   int WidgetState;
-  enum _WidgetState{Start=0,Selected};
+  enum _WidgetState{Start=0,Define,Manipulate,Selected};
 //ETX
 
 private:

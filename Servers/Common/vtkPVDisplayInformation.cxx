@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVDisplayInformation.cxx,v $
+  Module:    vtkPVDisplayInformation.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,7 +25,6 @@
 #endif
 
 vtkStandardNewMacro(vtkPVDisplayInformation);
-vtkCxxRevisionMacro(vtkPVDisplayInformation, "$Revision: 1.3 $");
 
 //----------------------------------------------------------------------------
 vtkPVDisplayInformation::vtkPVDisplayInformation()

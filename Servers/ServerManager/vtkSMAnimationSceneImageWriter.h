@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAnimationSceneImageWriter.h,v $
+  Module:    vtkSMAnimationSceneImageWriter.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -39,7 +39,7 @@ class VTK_EXPORT vtkSMAnimationSceneImageWriter : public vtkSMAnimationSceneWrit
 {
 public:
   static vtkSMAnimationSceneImageWriter* New();
-  vtkTypeRevisionMacro(vtkSMAnimationSceneImageWriter, vtkSMAnimationSceneWriter);
+  vtkTypeMacro(vtkSMAnimationSceneImageWriter, vtkSMAnimationSceneWriter);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -50,8 +50,19 @@ public:
   // Description:
   // Get/Set the quality for the generated movie.
   // Applicable only if the choose file format supports it.
-  vtkSetMacro(Quality, int);
+  // 0 means worst quality and smallest file size
+  // 2 means best quality and largest file size
+  vtkSetClampMacro(Quality, int, 0, 2);
   vtkGetMacro(Quality, int);
+
+  // Description:
+  // Get/Set the setting whether the movie encoder should use subsampling of
+  // the chrome planes or not, if applicable. Since the human eye is more
+  // sensitive to brightness than color variations, subsampling can be
+  // useful to reduce the bitrate. Default value is 0.
+  vtkSetMacro(Subsampling, int);
+  vtkGetMacro(Subsampling, int);
+  vtkBooleanMacro(Subsampling, int);
 
   // Description:
   // Get the error code which is set if there's an error while writing
@@ -73,6 +84,13 @@ public:
   // Default value is 1.
   vtkSetMacro(FrameRate, double);
   vtkGetMacro(FrameRate, double);
+
+
+  // Description:
+  // Convenience method used to merge a smaller image (\c src) into a 
+  // larger one (\c dest). The location of the smaller image in the larger image
+  // are determined by their extents.
+  static void Merge(vtkImageData* dest, vtkImageData* src);
 protected:
   vtkSMAnimationSceneImageWriter();
   ~vtkSMAnimationSceneImageWriter();
@@ -105,7 +123,6 @@ protected:
     vtkSMViewProxy*, int magnification);
 
   vtkImageData* NewFrame();
-  void Merge(vtkImageData* dest, vtkImageData* src);
 
   vtkSetVector2Macro(ActualSize, int);
   int ActualSize[2];
@@ -113,6 +130,7 @@ protected:
   int Magnification;
   int FileCount;
   int ErrorCode;
+  int Subsampling;
 
   char* Prefix;
   char* Suffix;

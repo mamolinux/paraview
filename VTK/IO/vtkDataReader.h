@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataReader.h,v $
+  Module:    vtkDataReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -36,14 +36,16 @@ class vtkCharArray;
 class vtkDataSet;
 class vtkDataSetAttributes;
 class vtkFieldData;
+class vtkGraph;
 class vtkPointSet;
 class vtkRectilinearGrid;
+class vtkTable;
 
 class VTK_IO_EXPORT vtkDataReader : public vtkAlgorithm
 {
 public:
   static vtkDataReader *New();
-  vtkTypeRevisionMacro(vtkDataReader,vtkAlgorithm);
+  vtkTypeMacro(vtkDataReader,vtkAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -240,6 +242,26 @@ public:
   // Description:
   // Read point coordinates. Return 0 if error.
   int ReadPoints(vtkPointSet *ps, int numPts);
+
+  // Description:
+  // Read point coordinates. Return 0 if error.
+  int ReadPoints(vtkGraph *g, int numPts);
+
+  // Description:
+  // Read the vertex data of a vtk data file. The number of vertices (from the
+  // graph) must match the number of vertices defined in vertex attributes
+  // (unless no geometry was defined).
+  int ReadVertexData(vtkGraph *g, int numVertices);
+
+  // Description:
+  // Read the edge data of a vtk data file. The number of edges (from the
+  // graph) must match the number of edges defined in edge attributes
+  // (unless no geometry was defined).
+  int ReadEdgeData(vtkGraph *g, int numEdges);
+
+  // Description:
+  // Read the row data of a vtk data file.
+  int ReadRowData(vtkTable *t, int numEdges);
 
   // Description:
   // Read a bunch of "cells". Return 0 if error.

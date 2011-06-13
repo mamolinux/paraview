@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqPipelineRepresentation.cxx,v $
+   Module:    pqPipelineRepresentation.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -39,17 +39,23 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // ParaView Server Manager includes.
 #include "vtkCommand.h"
 #include "vtkEventQtSlotConnect.h"
+#include "vtkMath.h"
 #include "vtkProcessModule.h"
+#include "vtkProperty.h"
 #include "vtkPVArrayInformation.h"
 #include "vtkPVDataSetAttributesInformation.h"
 #include "vtkPVGeometryInformation.h"
+#include "vtkPVTemporalDataInformation.h"
+#include "vtkScalarsToColors.h"
 #include "vtkSmartPointer.h" 
-#include "vtkSMCompoundProxy.h"
 #include "vtkSMDoubleVectorProperty.h"
+#include "vtkSMGlobalPropertiesManager.h"
+#include "vtkSMPropertyHelper.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMProxyProperty.h"
 #include "vtkSMPVRepresentationProxy.h"
 #include "vtkSMSourceProxy.h"
+#include "vtkSMSurfaceRepresentationProxy.h"
 
 // Qt includes.
 #include <QList>
@@ -60,6 +66,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // ParaView includes.
 #include "pqApplicationCore.h"
+#include "pqDisplayPolicy.h"
 #include "pqLookupTableManager.h"
 #include "pqObjectBuilder.h"
 #include "pqOutputPort.h"
@@ -67,33 +74,38 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqPipelineSource.h"
 #include "pqRenderView.h"
 #include "pqScalarBarRepresentation.h"
+#include "pqScalarOpacityFunction.h"
 #include "pqScalarsToColors.h"
 #include "pqServer.h"
 #include "pqServerManagerModel.h"
+#include "pqSettings.h"
 #include "pqSMAdaptor.h"
+#include "pqUndoStack.h"
 
 //-----------------------------------------------------------------------------
 class pqPipelineRepresentation::pqInternal
 {
 public:
-  vtkSmartPointer<vtkSMPVRepresentationProxy> RepresentationProxy;
+  vtkSmartPointer<vtkSMPropRepresentationProxy> RepresentationProxy;
   vtkSmartPointer<vtkEventQtSlotConnect> VTKConnect;
+//  pqScalarOpacityFunction *Opacity;
 
   pqInternal()
     {
     this->VTKConnect = vtkSmartPointer<vtkEventQtSlotConnect>::New();
+//    this->Opacity = 0;
     }
 
   // Convenience method to get array information.
   vtkPVArrayInformation* getArrayInformation(
-    const char* arrayname, int fieldType)
+    const char* arrayname, int fieldType, vtkPVDataInformation* argInfo=0)
     {
     if (!arrayname || !arrayname[0] || !this->RepresentationProxy)
       {
       return 0; 
       }
     vtkSMDataRepresentationProxy* repr = this->RepresentationProxy;
-    vtkPVDataInformation* dataInfo = repr->GetFullResDataInformation();
+    vtkPVDataInformation* dataInfo = argInfo? argInfo: repr->GetRepresentedDataInformation();
     if(!dataInfo)
       {
       return 0;
@@ -120,12 +132,18 @@ public:
 pqPipelineRepresentation::pqPipelineRepresentation(
   const QString& group,
   const QString& name,
-  vtkSMPVRepresentationProxy* display,
+  vtkSMProxy* display,
   pqServer* server, QObject* p/*=null*/):
   Superclass(group, name, display, server, p)
 {
   this->Internal = new pqPipelineRepresentation::pqInternal();
-  this->Internal->RepresentationProxy = display;
+  this->Internal->RepresentationProxy
+    = vtkSMPropRepresentationProxy::SafeDownCast(display);
+
+  if (!this->Internal->RepresentationProxy)
+    {
+    qFatal("Display given is not a vtkSMPropRepresentationProxy.");
+    }
 
   // If any of these properties change, we know that the coloring for the
   // representation has been affected.
@@ -153,6 +171,15 @@ pqPipelineRepresentation::pqPipelineRepresentation(
 
   QObject::connect(this, SIGNAL(visibilityChanged(bool)),
     this, SLOT(updateScalarBarVisibility(bool)));
+
+  // Whenever the pipeline gets be updated, it's possible that the scalar ranges
+  // change. If that happens, we try to ensure that the lookuptable range is big
+  // enough to show the entire data (unless of course, the user locked the
+  // lookuptable ranges).
+  this->Internal->VTKConnect->Connect(
+    display, vtkCommand::UpdateDataEvent,
+    this, SLOT(onDataUpdated()));
+  this->UpdateLUTRangesOnDataUpdate = true;
 }
 
 //-----------------------------------------------------------------------------
@@ -162,17 +189,32 @@ pqPipelineRepresentation::~pqPipelineRepresentation()
 }
 
 //-----------------------------------------------------------------------------
-vtkSMPVRepresentationProxy* pqPipelineRepresentation::getRepresentationProxy() const
+vtkSMPropRepresentationProxy* pqPipelineRepresentation::getRepresentationProxy() const
 {
   return this->Internal->RepresentationProxy;
 }
 
 //-----------------------------------------------------------------------------
-vtkSMProxy* pqPipelineRepresentation::getScalarOpacityFunctionProxy() const
+vtkSMProxy* pqPipelineRepresentation::getScalarOpacityFunctionProxy()
 {
   // We may want to create a new proxy is none exists.
   return pqSMAdaptor::getProxyProperty(
     this->getProxy()->GetProperty("ScalarOpacityFunction"));
+}
+
+//-----------------------------------------------------------------------------
+pqScalarOpacityFunction* pqPipelineRepresentation::getScalarOpacityFunction()
+{
+  if(this->getRepresentationType() == vtkSMPVRepresentationProxy::VOLUME)
+    {
+    pqServerManagerModel* smmodel = 
+      pqApplicationCore::instance()->getServerManagerModel();
+    vtkSMProxy* opf = this->getScalarOpacityFunctionProxy();
+
+    return (opf? smmodel->findItem<pqScalarOpacityFunction*>(opf): 0);
+    }
+
+  return 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -200,21 +242,49 @@ void pqPipelineRepresentation::createHelperProxies()
 }
 
 //-----------------------------------------------------------------------------
+void pqPipelineRepresentation::onInputChanged()
+{
+  if (this->getInput())
+    {
+    QObject::disconnect(this->getInput(),
+      SIGNAL(modifiedStateChanged(pqServerManagerModelItem*)),
+      this, SLOT(onInputAccepted()));
+    }
+
+  this->Superclass::onInputChanged();
+
+  if (this->getInput())
+    {
+    /// We need to try to update the LUT ranges only when the user manually
+    /// changed the input source object (not necessarily ever pipeline update
+    /// which can happen when time changes -- for example). So we listen to this
+    /// signal. BUG #10062.
+    QObject::connect(this->getInput(),
+      SIGNAL(modifiedStateChanged(pqServerManagerModelItem*)),
+      this, SLOT(onInputAccepted()));
+    }
+}
+
+//-----------------------------------------------------------------------------
 void pqPipelineRepresentation::setDefaultPropertyValues()
 {
   // We deliberately don;t call superclass. For somereason,
   // its messing up with the scalar coloring.
   // this->Superclass::setDefaultPropertyValues();
 
-  if (!this->isVisible())
+  if (!this->isVisible() &&
+      !pqApplicationCore::instance()->getDisplayPolicy()->getHideByDefault()
+      )
     {
     // don't worry about invisible displays.
     return;
     }
 
-  this->createHelperProxies();
+  // The HelperProxy is not needed any more since now the OpacityFunction is 
+  // created from LookupTableManager (Bug# 0008876)
+  // this->createHelperProxies();
 
-  vtkSMPVRepresentationProxy* repr = this->getRepresentationProxy();
+  vtkSMPropRepresentationProxy* repr = this->getRepresentationProxy();
   if (!repr)
     {
     return;
@@ -222,13 +292,26 @@ void pqPipelineRepresentation::setDefaultPropertyValues()
 
   pqSMAdaptor::setEnumerationProperty(repr->GetProperty("SelectionRepresentation"),
     "Wireframe");
-  pqSMAdaptor::setMultipleElementProperty(repr->GetProperty("SelectionColor"),
-    0, 1.0);
-  pqSMAdaptor::setMultipleElementProperty(repr->GetProperty("SelectionColor"),
-    1, 0.0);
-  pqSMAdaptor::setMultipleElementProperty(repr->GetProperty("SelectionColor"),
-    2, 1.0);
   pqSMAdaptor::setElementProperty(repr->GetProperty("SelectionLineWidth"), 2);
+  pqSMAdaptor::setElementProperty(repr->GetProperty("SelectionPointSize"), 5);
+
+  // Set up some global property links by default.
+  vtkSMGlobalPropertiesManager* globalPropertiesManager =
+    pqApplicationCore::instance()->getGlobalPropertiesManager();
+  // Note that the representation created for the 2D view doesn't even have
+  // these properties.
+  globalPropertiesManager->SetGlobalPropertyLink(
+    "SelectionColor", repr, "SelectionColor");
+  globalPropertiesManager->SetGlobalPropertyLink(
+    "SurfaceColor", repr, "DiffuseColor");
+  globalPropertiesManager->SetGlobalPropertyLink(
+    "ForegroundColor", repr, "AmbientColor");
+  globalPropertiesManager->SetGlobalPropertyLink(
+    "EdgeColor", repr, "EdgeColor");
+  globalPropertiesManager->SetGlobalPropertyLink(
+    "SurfaceColor", repr, "BackfaceDiffuseColor");
+  globalPropertiesManager->SetGlobalPropertyLink(
+    "ForegroundColor", repr, "CubeAxesColor");
 
   // if the source created a new point scalar, use it
   // else if the source created a new cell scalar, use it
@@ -242,37 +325,48 @@ void pqPipelineRepresentation::setDefaultPropertyValues()
   vtkPVArrayInformation* arrayInfo;
 
   // Get the time that this representation is going to use.
-  double time = pqSMAdaptor::getElementProperty(
-    repr->GetProperty("UpdateTime")).toDouble();
-
   vtkPVDataInformation* dataInfo = 0;
 
-  vtkSMProxy* inputProxy = this->getInput()->getProxy();
-  if (inputProxy->IsA("vtkSMCompoundProxy"))
-    {
-    inputProxy = vtkSMCompoundProxy::SafeDownCast(inputProxy)->GetConsumableProxy();
-    }
-  vtkSMSourceProxy* inputSourceProxy = vtkSMSourceProxy::SafeDownCast(inputProxy);
-  inputSourceProxy->UpdatePipeline(time);
-
-  dataInfo = this->getOutputPortFromInput()->getDataInformation(true);
+  dataInfo = this->getOutputPortFromInput()->getDataInformation();
 
   // get data set type
   // and set the default representation
-  if(dataInfo)
+  if (dataInfo && repr->IsA("vtkSMPVRepresentationProxy"))
     {
     int dataSetType = dataInfo->GetDataSetType();
     if(dataSetType == VTK_POLY_DATA ||
-       dataSetType == VTK_UNSTRUCTURED_GRID ||
        dataSetType == VTK_HYPER_OCTREE ||
        dataSetType == VTK_GENERIC_DATA_SET)
       {
       pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
         "Surface");
       }
+    else if (dataSetType == VTK_UNSTRUCTURED_GRID)
+      {
+      if (static_cast<double>(dataInfo->GetNumberOfCells()) >= 
+        pqPipelineRepresentation::getUnstructuredGridOutlineThreshold()*1000000.0)
+        {
+        pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
+          "Outline");
+        }
+      }
+    else if (dataSetType == VTK_IMAGE_DATA)
+      {
+      // Use slice representation by default for 2D image data.
+      int* ext = dataInfo->GetExtent();
+      if (ext[0] == ext[1] || ext[2] == ext[3] || ext[4] == ext[5])
+        {
+        pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
+          "Slice");
+        }
+      else
+        {
+        pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
+          "Outline");
+        }
+      }
     else if(dataSetType == VTK_RECTILINEAR_GRID ||
-       dataSetType == VTK_STRUCTURED_GRID ||
-       dataSetType == VTK_IMAGE_DATA)
+       dataSetType == VTK_STRUCTURED_GRID)
       {
       int* ext = dataInfo->GetExtent();
       if (ext[0] == ext[1] || ext[2] == ext[3] || ext[4] == ext[5])
@@ -296,17 +390,21 @@ void pqPipelineRepresentation::setDefaultPropertyValues()
     {
     double bounds[6];
     dataInfo->GetBounds(bounds);
-    double diameter =
-      sqrt( (bounds[1] - bounds[0]) * (bounds[1] - bounds[0]) +
-        (bounds[3] - bounds[2]) * (bounds[3] - bounds[2]) +
-        (bounds[5] - bounds[4]) * (bounds[5] - bounds[4]) );
-
-    int numCells = dataInfo->GetNumberOfCells();
-    double linearNumCells = pow( (double) numCells, (1.0/3.0) );
-    double unitDistance = diameter;
-    if (linearNumCells != 0.0)
+    double unitDistance = 1.0;
+    if(vtkMath::AreBoundsInitialized(bounds))
       {
-      unitDistance = diameter / linearNumCells;
+      double diameter =
+        sqrt( (bounds[1] - bounds[0]) * (bounds[1] - bounds[0]) +
+          (bounds[3] - bounds[2]) * (bounds[3] - bounds[2]) +
+          (bounds[5] - bounds[4]) * (bounds[5] - bounds[4]) );
+
+      int numCells = dataInfo->GetNumberOfCells();
+      double linearNumCells = pow( (double) numCells, (1.0/3.0) );
+      unitDistance = diameter;
+      if (linearNumCells != 0.0)
+        {
+        unitDistance = diameter / linearNumCells;
+        }
       }
     pqSMAdaptor::setElementProperty(
       repr->GetProperty("ScalarOpacityUnitDistance"),
@@ -314,89 +412,109 @@ void pqPipelineRepresentation::setDefaultPropertyValues()
     }
   repr->UpdateVTKObjects();
 
-  // Update the representation, so that we can obtain updated data information.
-  repr->Update();
-  geomInfo = repr->GetFullResDataInformation();
+  geomInfo = repr->GetRepresentedDataInformation(/*update=*/true);
 
   // Locate input display.
-  pqPipelineFilter* myInput = qobject_cast<pqPipelineFilter*>(this->getInput());
-  pqPipelineRepresentation* upstreamDisplay = 0;
-  if (myInput && myInput->getInputCount() > 0)
+  pqPipelineRepresentation* upstreamDisplay = 
+    qobject_cast<pqPipelineRepresentation*>(
+      this->getRepresentationForUpstreamSource());
+  if (upstreamDisplay)
     {
-    pqPipelineSource* myInputsInput = myInput->getInput(0);
-    upstreamDisplay = qobject_cast<pqPipelineRepresentation*>(
-      myInputsInput->getRepresentation(0, this->getView()));
-    if (upstreamDisplay)
-      {
-      inGeomInfo = upstreamDisplay->getRepresentationProxy()->GetFullResDataInformation();
-      }
+    inGeomInfo = upstreamDisplay->getRepresentationProxy()->
+      GetRepresentedDataInformation();
     }
+
+  vtkPVArrayInformation* chosenArrayInfo = 0;
+  int chosenFieldType = 0;
 
   // Look for a new point array.
   // I do not think the logic is exactly as describerd in this methods
   // comment.  I believe this method only looks at "Scalars".
-  if(geomInfo)
+  if (geomInfo)
     {
     attrInfo = geomInfo->GetPointDataInformation();
     inAttrInfo = inGeomInfo? inGeomInfo->GetPointDataInformation() : 0;
     pqPipelineRepresentation::getColorArray(attrInfo, inAttrInfo, arrayInfo);
-    if(arrayInfo)
+    if (arrayInfo)
       {
-      this->colorByArray(arrayInfo->GetName(), 
-                         vtkSMDataRepresentationProxy::POINT_DATA);
-      return;
+      chosenFieldType = vtkSMDataRepresentationProxy::POINT_DATA;
+      chosenArrayInfo = arrayInfo;
       }
     }
     
   // Check for new cell scalars.
-  if(geomInfo)
+  if (!chosenArrayInfo && geomInfo)
     {
     attrInfo = geomInfo->GetCellDataInformation();
     inAttrInfo = inGeomInfo? inGeomInfo->GetCellDataInformation() : 0;
     pqPipelineRepresentation::getColorArray(attrInfo, inAttrInfo, arrayInfo);
-    if(arrayInfo)
+    if (arrayInfo)
       {
-      this->colorByArray(arrayInfo->GetName(), 
-                         vtkSMDataRepresentationProxy::CELL_DATA);
-      return;
+      chosenFieldType = vtkSMDataRepresentationProxy::CELL_DATA;
+      chosenArrayInfo = arrayInfo;
       }
     }
    
-  if (geomInfo)
+  if (!chosenArrayInfo && geomInfo)
     {
     // Check for scalars in geometry
     attrInfo = geomInfo->GetPointDataInformation();
     this->getColorArray(attrInfo, inAttrInfo, arrayInfo);
-    if(arrayInfo)
+    if (arrayInfo)
       {
-      this->colorByArray(arrayInfo->GetName(), 
-                         vtkSMDataRepresentationProxy::POINT_DATA);
-      return;
+      chosenArrayInfo = arrayInfo;
+      chosenFieldType = vtkSMDataRepresentationProxy::POINT_DATA;
       }
     }
 
-  if (geomInfo)
+  if (!chosenArrayInfo && geomInfo)
     {
     // Check for scalars in geometry
     attrInfo = geomInfo->GetCellDataInformation();
     this->getColorArray(attrInfo, inAttrInfo, arrayInfo);
     if(arrayInfo)
       {
-      this->colorByArray(arrayInfo->GetName(), 
-                         vtkSMDataRepresentationProxy::CELL_DATA);
-      return;
+      chosenArrayInfo = arrayInfo;
+      chosenFieldType = vtkSMDataRepresentationProxy::CELL_DATA;
       }
     }
+
+  if (chosenArrayInfo)
+    {
+    if (chosenArrayInfo->GetDataType() == VTK_UNSIGNED_CHAR &&
+        chosenArrayInfo->GetNumberOfComponents() <= 4)
+        {
+        pqSMAdaptor::setElementProperty(repr->GetProperty("MapScalars"), 0);
+        }
+    this->colorByArray(chosenArrayInfo->GetName(), chosenFieldType);
+    return;
+    }
+  
+  QList<QString> myColorFields = this->getColorFields();
 
   // Try to inherit the same array selected by the input.
   if (upstreamDisplay)
     {
-    // propagate solid color.
-    repr->GetProperty("Color")->Copy(
-      upstreamDisplay->getProxy()->GetProperty("Color"));
+    const QString &upstreamColorField = upstreamDisplay->getColorField(false);
+    if (myColorFields.contains(upstreamColorField))
+      {
+      this->setColorField(upstreamColorField);
+      return;
+      }
+    }
 
-    this->setColorField(upstreamDisplay->getColorField(false));
-    return;
+  // We are going to set the default color mode to use solid color i.e. not use
+  // scalar coloring at all. However, for some representations (eg. slice/volume)
+  // this is an error, we have to color by some array. Since no active scalar
+  // were choosen, we simply use the first color array available. (If no arrays
+  // are available, then error will be raised anyways).
+  if (!myColorFields.contains(pqPipelineRepresentation::solidColor()))
+    {
+    if (myColorFields.size() > 0)
+      {
+      this->setColorField(myColorFields[0]);
+      return;
+      }
     }
 
   // Color by property.
@@ -415,7 +533,7 @@ int pqPipelineRepresentation::getNumberOfComponents(
 //-----------------------------------------------------------------------------
 void pqPipelineRepresentation::colorByArray(const char* arrayname, int fieldtype)
 {
-  vtkSMPVRepresentationProxy* repr = this->getRepresentationProxy();
+  vtkSMPropRepresentationProxy* repr = this->getRepresentationProxy();
   if (!repr)
     {
     return;
@@ -426,13 +544,21 @@ void pqPipelineRepresentation::colorByArray(const char* arrayname, int fieldtype
     pqSMAdaptor::setElementProperty(
       repr->GetProperty("ColorArrayName"), "");
     repr->UpdateVTKObjects();
+
+    // BUG #6818. If user switched to solid color, we need to update the lut
+    // visibility.
+    pqScalarsToColors* lut = this->getLookupTable();
+    if (lut)
+      {
+      lut->hideUnusedScalarBars();
+      }
     return;
     }
 
   pqApplicationCore* core = pqApplicationCore::instance();
   pqLookupTableManager* lut_mgr = core->getLookupTableManager();
   vtkSMProxy* lut = 0;
-
+  vtkSMProxy* opf = 0;
   if (lut_mgr)
     {
     int number_of_components = this->getNumberOfComponents(
@@ -440,6 +566,9 @@ void pqPipelineRepresentation::colorByArray(const char* arrayname, int fieldtype
     pqScalarsToColors* pqlut = lut_mgr->getLookupTable(
       this->getServer(), arrayname, number_of_components, 0);
     lut = (pqlut)? pqlut->getProxy() : 0;
+    pqScalarOpacityFunction* pqOPF = lut_mgr->getScalarOpacityFunction(
+      this->getServer(), arrayname, number_of_components, 0);
+    opf = (pqOPF)? pqOPF->getProxy() : 0;
     }
   else
     {
@@ -469,6 +598,8 @@ void pqPipelineRepresentation::colorByArray(const char* arrayname, int fieldtype
       {
       lut = pp->GetProxy(0);
       }
+      
+    opf = this->createOpacityFunctionProxy(repr);
     }
 
   if (!lut)
@@ -480,23 +611,30 @@ void pqPipelineRepresentation::colorByArray(const char* arrayname, int fieldtype
     return;
     }
 
-  vtkSMProxy* oldlutProxy = 
-    pqSMAdaptor::getProxyProperty(repr->GetProperty("LookupTable"));
-  pqScalarsToColors* old_stc = 0;
-  if (oldlutProxy != lut)
-    {
-    // Locate pqScalarsToColors for the old LUT and update 
-    // it's scalar bar visibility.
-    pqServerManagerModel* smmodel = core->getServerManagerModel();
-    old_stc = smmodel->findItem<pqScalarsToColors*>(oldlutProxy);
-    }
-  
+  // Locate pqScalarsToColors for the old LUT and update 
+  // it's scalar bar visibility.
+  pqScalarsToColors* old_stc = this->getLookupTable();
   pqSMAdaptor::setProxyProperty(
     repr->GetProperty("LookupTable"), lut);
+    
+  // set the opacity function
+  if(opf)
+    {
+    pqSMAdaptor::setProxyProperty(
+      repr->GetProperty("ScalarOpacityFunction"), opf);
+    repr->UpdateVTKObjects();
+    }
 
+  bool current_scalar_bar_visibility = false;
   // If old LUT was present update the visibility of the scalar bars
-  if (old_stc)
+  if (old_stc && old_stc->getProxy() != lut)
       {
+      pqScalarBarRepresentation* scalar_bar = old_stc->getScalarBar(
+        qobject_cast<pqRenderViewBase*>(this->getView()));
+      if (scalar_bar)
+        {
+        current_scalar_bar_visibility = scalar_bar->isVisible();
+        }
       old_stc->hideUnusedScalarBars();
       }
 
@@ -516,12 +654,67 @@ void pqPipelineRepresentation::colorByArray(const char* arrayname, int fieldtype
   repr->UpdateVTKObjects();
 
   this->updateLookupTableScalarRange();
+
+  
+  if (current_scalar_bar_visibility && lut_mgr && this->getLookupTable())
+    {
+    lut_mgr->setScalarBarVisibility(this->getView(),
+      this->getLookupTable(),
+      current_scalar_bar_visibility);
+    }
 }
 
 //-----------------------------------------------------------------------------
 int pqPipelineRepresentation::getRepresentationType() const
 {
-  return this->getRepresentationProxy()->GetRepresentation();
+  vtkSMProxy* repr = this->getRepresentationProxy();
+  vtkSMPVRepresentationProxy* pvRepr = 
+    vtkSMPVRepresentationProxy::SafeDownCast(repr);
+  if (pvRepr)
+    {
+    return pvRepr->GetRepresentation();
+    }
+
+  const char* xmlname = repr->GetXMLName();
+  if (strcmp(xmlname, "SurfaceRepresentation") == 0)
+    {
+    int reprType = 
+      pqSMAdaptor::getElementProperty(repr->GetProperty("Representation")).toInt();
+    switch (reprType)
+      {
+    case VTK_POINTS:
+      return vtkSMPVRepresentationProxy::POINTS;
+
+    case VTK_WIREFRAME:
+      return vtkSMPVRepresentationProxy::WIREFRAME;
+
+    case VTK_SURFACE_WITH_EDGES:
+      return vtkSMPVRepresentationProxy::SURFACE_WITH_EDGES;
+
+    case VTK_SURFACE:
+    default:
+      return vtkSMPVRepresentationProxy::SURFACE;
+      }
+    }
+  
+  if (strcmp(xmlname, "OutlineRepresentation") == 0)
+    {
+    return vtkSMPVRepresentationProxy::OUTLINE;
+    }
+
+  if (strcmp(xmlname, "UnstructuredGridVolumeRepresentation") == 0 ||
+    strcmp(xmlname, "UniformGridVolumeRepresentation") == 0)
+    {
+    return vtkSMPVRepresentationProxy::VOLUME;
+    }
+
+  if (strcmp(xmlname, "ImageSliceRepresentation") == 0)
+    {
+    return vtkSMPVRepresentationProxy::SLICE;
+    }
+
+  qCritical() << "pqPipelineRepresentation created for a incorrect proxy : " << xmlname;
+  return 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -530,7 +723,15 @@ double pqPipelineRepresentation::getOpacity() const
   vtkSMProperty* prop = this->getProxy()->GetProperty("Opacity");
   return (prop? pqSMAdaptor::getElementProperty(prop).toDouble() : 1.0);
 }
+//-----------------------------------------------------------------------------
+void pqPipelineRepresentation::setColor(double R,double G,double B)
+{
+  pqSMAdaptor::setMultipleElementProperty(this->getProxy()->GetProperty("Color"),0,R);
+  pqSMAdaptor::setMultipleElementProperty(this->getProxy()->GetProperty("Color"),1,G);
+  pqSMAdaptor::setMultipleElementProperty(this->getProxy()->GetProperty("Color"),2,B);
+  this->getProxy()->UpdateVTKObjects();
 
+}
 //-----------------------------------------------------------------------------
 void pqPipelineRepresentation::resetLookupTableScalarRange()
 {
@@ -543,7 +744,82 @@ void pqPipelineRepresentation::resetLookupTableScalarRange()
     lut->setScalarRange(range.first, range.second);
 
     // scalar opacity is treated as slave to the lookup table.
-    this->setScalarOpacityRange(range.first, range.second);
+    pqScalarOpacityFunction* opacity = this->getScalarOpacityFunction();
+    if(opacity)
+      {
+      opacity->setScalarRange(range.first, range.second);
+      }
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineRepresentation::resetLookupTableScalarRangeOverTime()
+{
+  vtkSMPropRepresentationProxy* repr = this->getRepresentationProxy();
+  pqScalarsToColors* lut = this->getLookupTable();
+  QString colorField = this->getColorField(true);
+
+  if (lut && colorField != "" && 
+    colorField != pqPipelineRepresentation::solidColor())
+    {
+    int attribute_type = vtkSMPropertyHelper(repr,
+      "ColorAttributeType").GetAsInt();
+    vtkPVTemporalDataInformation* dataInfo = 
+      this->getInputTemporalDataInformation();
+    vtkPVArrayInformation* arrayInfo = dataInfo->GetAttributeInformation(
+      attribute_type)->GetArrayInformation(colorField.toAscii().data());
+    if (arrayInfo)
+      {
+      int component = vtkSMPropertyHelper(lut->getProxy(),
+        "VectorComponent").GetAsInt();
+        if (vtkSMPropertyHelper(
+            lut->getProxy(), "VectorMode").GetAsInt() ==
+          vtkScalarsToColors::MAGNITUDE)
+          {
+          component = -1;
+          }
+      double range[2];
+      arrayInfo->GetComponentRange(component, range);
+      lut->setScalarRange(range[0], range[1]);
+
+      // scalar opacity is treated as slave to the lookup table.
+      pqScalarOpacityFunction* opacity = this->getScalarOpacityFunction();
+      if (opacity)
+        {
+        opacity->setScalarRange(range[0], range[1]);
+        }
+      }
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineRepresentation::onInputAccepted()
+{
+  // BUG #10062
+  // This slot gets called when the input to the representation is "accepted".
+  // We mark this representation's LUT ranges dirty so that when the pipeline
+  // finally updates, we can reset the LUT ranges.
+  if (this->getInput()->modifiedState() == pqProxy::MODIFIED)
+    {
+    this->UpdateLUTRangesOnDataUpdate = true;
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineRepresentation::onDataUpdated()
+{
+  if (this->UpdateLUTRangesOnDataUpdate ||
+    pqScalarsToColors::colorRangeScalingMode() ==
+    pqScalarsToColors::GROW_ON_UPDATED)
+    {
+    // BUG #10062
+    // Since this part of the code happens every time the pipeline is updated, we
+    // don't need to record it on the undo stack. It will happen automatically
+    // each time.
+    BEGIN_UNDO_EXCLUDE();
+    this->UpdateLUTRangesOnDataUpdate = false;
+    this->updateLookupTableScalarRange();
+    END_UNDO_EXCLUDE();
     }
 }
 
@@ -566,72 +842,15 @@ void pqPipelineRepresentation::updateLookupTableScalarRange()
   lut->setWholeScalarRange(range.first, range.second);
 
   // Adjust opacity function range.
-  vtkSMProxy* opacityFunction = this->getScalarOpacityFunctionProxy();
-  if (opacityFunction && !lut->getScalarRangeLock() &&
-    this->getRepresentationType() == vtkSMPVRepresentationProxy::VOLUME)
+  pqScalarOpacityFunction* opacityFunction = this->getScalarOpacityFunction();
+  if (opacityFunction && !lut->getScalarRangeLock())
     {
     QPair<double, double> adjusted_range = lut->getScalarRange();
 
     // Opacity function always follows the LUT scalar range.
     // scalar opacity is treated as slave to the lookup table.
-    this->setScalarOpacityRange(adjusted_range.first, adjusted_range.second);
+    opacityFunction->setScalarRange(adjusted_range.first, adjusted_range.second);
     }
-}
-
-//-----------------------------------------------------------------------------
-void pqPipelineRepresentation::setScalarOpacityRange(double min, double max)
-{
-  // A far more better way would be to create a new pqProxy subclass for
-  // the piecewise function.
-  vtkSMProxy* opacityFunction = this->getScalarOpacityFunctionProxy();
-  if (!opacityFunction)
-    {
-    return;
-    }
-
-  vtkSMDoubleVectorProperty* dvp = vtkSMDoubleVectorProperty::SafeDownCast(
-    opacityFunction->GetProperty("Points"));
-
-  QList<QVariant> controlPoints = pqSMAdaptor::getMultipleElementProperty(dvp);
-  if (controlPoints.size() == 0)
-    {
-    return;
-    }
-
-  int max_index = dvp->GetNumberOfElementsPerCommand() * (
-    (controlPoints.size()-1)/ dvp->GetNumberOfElementsPerCommand());
-  QPair<double, double> current_range(controlPoints[0].toDouble(),
-    controlPoints[max_index].toDouble());
-
-  // Adjust vtkPiecewiseFunction points to the new range.
-  double dold = (current_range.second - current_range.first);
-  dold = (dold > 0) ? dold : 1;
-
-  double dnew = (max -min);
-
-  if (dnew > 0)
-    {
-    double scale = dnew/dold;
-    for (int cc=0; cc < controlPoints.size(); 
-         cc+= dvp->GetNumberOfElementsPerCommand())
-      {
-      controlPoints[cc] = 
-        scale * (controlPoints[cc].toDouble()-current_range.first) + min;
-      }
-    }
-  else
-    {
-    // allowing an opacity transfer function with a scalar range of 0.
-    // In this case, the piecewise function only contains the endpoints.
-    controlPoints.clear();
-    controlPoints.push_back(min);
-    controlPoints.push_back(0);
-    controlPoints.push_back(max);
-    controlPoints.push_back(1);
-    }
-
-  pqSMAdaptor::setMultipleElementProperty(dvp, controlPoints);
-  opacityFunction->UpdateVTKObjects();
 }
 
 //-----------------------------------------------------------------------------
@@ -666,7 +885,7 @@ void pqPipelineRepresentation::getColorArray(
 //-----------------------------------------------------------------------------
 QList<QString> pqPipelineRepresentation::getColorFields()
 {
-  vtkSMPVRepresentationProxy* repr = this->getRepresentationProxy();
+  vtkSMPropRepresentationProxy* repr = this->getRepresentationProxy();
 
   QList<QString> ret;
   if(!repr)
@@ -676,14 +895,16 @@ QList<QString> pqPipelineRepresentation::getColorFields()
 
   int representation = this->getRepresentationType();
 
-  if (representation != vtkSMPVRepresentationProxy::VOLUME)
+  if (representation != vtkSMPVRepresentationProxy::VOLUME && 
+    representation != vtkSMPVRepresentationProxy::SLICE)
     {
     // Actor color is one way to color this part.
     // Not applicable when volume rendering.
     ret.append(pqPipelineRepresentation::solidColor());
     }
 
-  vtkPVDataInformation* geomInfo = repr->GetFullResDataInformation();
+  vtkPVDataInformation* geomInfo = NULL;
+  geomInfo = repr->GetRepresentedDataInformation(true);
   if(!geomInfo)
     {
     return ret;
@@ -698,7 +919,7 @@ QList<QString> pqPipelineRepresentation::getColorFields()
     vtkPVDataInformation* dataInfo = NULL;
     if(this->getInput())
       {
-      dataInfo = this->getOutputPortFromInput()->getDataInformation(false);
+      dataInfo = this->getOutputPortFromInput()->getDataInformation();
       }
     if(dataInfo)
       {
@@ -714,6 +935,13 @@ QList<QString> pqPipelineRepresentation::getColorFields()
       for(int i=0; i<cellinfo->GetNumberOfArrays(); i++)
         {
         vtkPVArrayInformation* info = cellinfo->GetArrayInformation(i);
+        if (representation == vtkSMPVRepresentationProxy::VOLUME &&
+          info->GetNumberOfComponents() != 1)
+          {
+          // Skip vectors when volumerendering.
+          continue;
+          }
+
         QString name = info->GetName();
         name += " (cell)";
         ret.append(name);
@@ -729,6 +957,12 @@ QList<QString> pqPipelineRepresentation::getColorFields()
     for(int i=0; i<pointinfo->GetNumberOfArrays(); i++)
       {
       vtkPVArrayInformation* info = pointinfo->GetArrayInformation(i);
+      if (representation == vtkSMPVRepresentationProxy::VOLUME &&
+        info->GetNumberOfComponents() != 1)
+        {
+        // Skip vectors when volumerendering.
+        continue;
+        }
       QString name = info->GetName();
       name += " (point)";
       ret.append(name);
@@ -763,6 +997,14 @@ int pqPipelineRepresentation::getColorFieldNumberOfComponents(const QString& arr
 }
 
 //-----------------------------------------------------------------------------
+bool pqPipelineRepresentation::isPartial(const QString& array, int fieldType) const
+{
+  vtkPVArrayInformation* info = this->Internal->getArrayInformation(
+    array.toAscii().data(), fieldType, this->getInputDataInformation());
+  return (info? (info->GetIsPartial()==1) : false);
+}
+
+//-----------------------------------------------------------------------------
 QPair<double, double> 
 pqPipelineRepresentation::getColorFieldRange(const QString& array, int component)
 {
@@ -786,17 +1028,37 @@ pqPipelineRepresentation::getColorFieldRange(const QString& array, int component
     fieldType = vtkSMDataRepresentationProxy::POINT_DATA;
     }
 
-  vtkPVArrayInformation* info = this->Internal->getArrayInformation(
+  vtkPVArrayInformation* representedInfo = this->Internal->getArrayInformation(
     field.toAscii().data(), fieldType);
-  if(info)
+
+  vtkPVDataInformation* inputInformation = this->getInputDataInformation();
+  vtkPVArrayInformation* inputInfo = this->Internal->getArrayInformation(
+    field.toAscii().data(), fieldType, inputInformation);
+
+  // Try to use full input data range is possible. Sometimes, the data array is
+  // only provided by some pre-processing filter added by the representation
+  // (and is not present in the original input), in that case we use the range
+  // provided by the representation.
+  if (inputInfo)
     {
-    if (component <info->GetNumberOfComponents())
+    if (component < inputInfo->GetNumberOfComponents())
       {
       double range[2];
-      info->GetComponentRange(component, range);
+      inputInfo->GetComponentRange(component, range);
       return QPair<double,double>(range[0], range[1]);
       }
     }
+
+  if (representedInfo)
+    {
+    if (component <representedInfo->GetNumberOfComponents())
+      {
+      double range[2];
+      representedInfo->GetComponentRange(component, range);
+      return QPair<double,double>(range[0], range[1]);
+      }
+    }
+
   return ret;
 }
 
@@ -825,7 +1087,7 @@ QPair<double, double> pqPipelineRepresentation::getColorFieldRange()
 //-----------------------------------------------------------------------------
 void pqPipelineRepresentation::setColorField(const QString& value)
 {
-  vtkSMPVRepresentationProxy* repr = this->getRepresentationProxy();
+  vtkSMPropRepresentationProxy* repr = this->getRepresentationProxy();
 
   if(!repr)
     {
@@ -859,7 +1121,7 @@ void pqPipelineRepresentation::setColorField(const QString& value)
 //-----------------------------------------------------------------------------
 QString pqPipelineRepresentation::getColorField(bool raw)
 {
-  vtkSMPVRepresentationProxy* repr = this->getRepresentationProxy();
+  vtkSMPropRepresentationProxy* repr = this->getRepresentationProxy();
   if (!repr)
     {
     return pqPipelineRepresentation::solidColor();
@@ -891,23 +1153,9 @@ QString pqPipelineRepresentation::getColorField(bool raw)
 }
 
 //-----------------------------------------------------------------------------
-bool pqPipelineRepresentation::getDataBounds(double bounds[6])
-{
-  vtkSMPVRepresentationProxy* repr = 
-    this->getRepresentationProxy();
-
-  if(!repr || !repr->GetFullResDataInformation())
-    {
-    return false;
-    }
-  repr->GetFullResDataInformation()->GetBounds(bounds);
-  return true;
-}
-
-//-----------------------------------------------------------------------------
 void pqPipelineRepresentation::setRepresentation(int representation)
 {
-  vtkSMPVRepresentationProxy* repr = this->getRepresentationProxy();
+  vtkSMPropRepresentationProxy* repr = this->getRepresentationProxy();
   pqSMAdaptor::setElementProperty(
     repr->GetProperty("Representation"), representation);
   repr->UpdateVTKObjects();
@@ -917,18 +1165,19 @@ void pqPipelineRepresentation::setRepresentation(int representation)
 //-----------------------------------------------------------------------------
 void pqPipelineRepresentation::onRepresentationChanged()
 {
- vtkSMPVRepresentationProxy* repr = this->getRepresentationProxy();
+  vtkSMPropRepresentationProxy* repr = this->getRepresentationProxy();
+  if (!repr)
+    {
+    return;
+    }
 
-  if(!repr || 
-    this->getRepresentationType() != vtkSMPVRepresentationProxy::VOLUME)
+  int reprType = this->getRepresentationType();
+  if (reprType != vtkSMPVRepresentationProxy::VOLUME  &&
+    reprType != vtkSMPVRepresentationProxy::SLICE)
     {
     // Nothing to do here.
     return;
     }
-
-  // This is essential, since otherwise the geometry filter does not execute
-  // and we won't get the correct arrays available.
-  repr->Update();
 
   // Representation is Volume, is color array set?
   QList<QString> colorFields = this->getColorFields();
@@ -994,4 +1243,77 @@ void pqPipelineRepresentation::updateScalarBarVisibility(bool visible)
       sbRepr->setVisible(true);
       }
     }
+}
+
+//-----------------------------------------------------------------------------
+const char* pqPipelineRepresentation::UNSTRUCTURED_GRID_OUTLINE_THRESHOLD()
+{
+  return "/representation/UnstructuredGridOutlineThreshold";
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineRepresentation::setUnstructuredGridOutlineThreshold(double numcells)
+{
+  pqApplicationCore* core = pqApplicationCore::instance();
+  pqSettings* settings = core->settings();
+  if (settings)
+    {
+    settings->setValue(
+      pqPipelineRepresentation::UNSTRUCTURED_GRID_OUTLINE_THRESHOLD(), 
+      QVariant(numcells));
+    }
+}
+
+//-----------------------------------------------------------------------------
+double pqPipelineRepresentation::getUnstructuredGridOutlineThreshold()
+{
+  pqApplicationCore* core = pqApplicationCore::instance();
+  pqSettings* settings = core->settings();
+  if (settings && settings->contains(
+      pqPipelineRepresentation::UNSTRUCTURED_GRID_OUTLINE_THRESHOLD()))
+    {
+    bool ok;
+    double numcells = settings->value(
+      pqPipelineRepresentation::UNSTRUCTURED_GRID_OUTLINE_THRESHOLD()).toDouble(&ok);
+    if (ok)
+      {
+      return numcells;
+      }
+    }
+
+  return 0.5; //  1/2 million cells.
+}
+
+//-----------------------------------------------------------------------------
+vtkSMProxy* pqPipelineRepresentation::createOpacityFunctionProxy(
+  vtkSMPropRepresentationProxy* repr)
+{
+  if (!repr || !repr->GetProperty("ScalarOpacityFunction"))
+    {
+    return NULL;
+    }
+
+  vtkSMProxy* opacityFunction = 0;
+  vtkSMProxyProperty* pp = vtkSMProxyProperty::SafeDownCast(
+    repr->GetProperty("ScalarOpacityFunction"));
+  if (pp->GetNumberOfProxies() == 0)
+    {
+    pqObjectBuilder* builder = pqApplicationCore::instance()->getObjectBuilder();
+    opacityFunction = builder->createProxy(
+      "piecewise_functions", "PiecewiseFunction", 
+      this->getServer(), "piecewise_functions");
+    // Setup default opactiy function to go from 0 to 1.
+    QList<QVariant> values;
+    values << 0.0 << 0.0 << 1.0 << 1.0;
+    
+    pqSMAdaptor::setMultipleElementProperty(
+      opacityFunction->GetProperty("Points"), values);
+    opacityFunction->UpdateVTKObjects();
+    }
+  else
+    {
+    opacityFunction = pp->GetProxy(0);
+    }
+
+  return opacityFunction;
 }

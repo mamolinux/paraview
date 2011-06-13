@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStructuredGridToPolyDataFilter.cxx,v $
+  Module:    vtkStructuredGridToPolyDataFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkInformation.h"
 #include "vtkStructuredGrid.h"
 
-vtkCxxRevisionMacro(vtkStructuredGridToPolyDataFilter, "$Revision: 1.17 $");
 
 //----------------------------------------------------------------------------
 vtkStructuredGridToPolyDataFilter::vtkStructuredGridToPolyDataFilter()
@@ -47,7 +46,7 @@ vtkStructuredGrid *vtkStructuredGridToPolyDataFilter::GetInput()
     return NULL;
     }
   
-  return (vtkStructuredGrid *)(this->Inputs[0]);
+  return static_cast<vtkStructuredGrid *>(this->Inputs[0]);
 }
 
 //----------------------------------------------------------------------------

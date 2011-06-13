@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: mpi_comm.h,v 1.1 2003/06/17 18:38:54 andy Exp $ */
+/* Id */
 
 #ifndef _MPI_COMM_H_
 #define _MPI_COMM_H_

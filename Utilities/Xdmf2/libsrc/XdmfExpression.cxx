@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfExpression.cxx,v 1.1 2007/01/05 18:12:32 clarke Exp $  */
-/*  Date : $Date: 2007/01/05 18:12:32 $ */
-/*  Version : $Revision $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -23,6 +23,8 @@
 /*                                                                 */
 /*******************************************************************/
 #include "XdmfExpression.h"
+
+#include <cstring>
 
 extern XdmfArray *XdmfExprParse( XdmfString string );
 

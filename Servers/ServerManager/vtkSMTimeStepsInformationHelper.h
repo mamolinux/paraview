@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMTimeStepsInformationHelper.h,v $
+  Module:    vtkSMTimeStepsInformationHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -32,7 +32,7 @@ class VTK_EXPORT vtkSMTimeStepsInformationHelper : public vtkSMInformationHelper
 {
 public:
   static vtkSMTimeStepsInformationHelper* New();
-  vtkTypeRevisionMacro(vtkSMTimeStepsInformationHelper, vtkSMInformationHelper);
+  vtkTypeMacro(vtkSMTimeStepsInformationHelper, vtkSMInformationHelper);
   void PrintSelf(ostream& os, vtkIndent indent);
   
 //BTX

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMAnimationCueProxy.h,v $
+  Module:    vtkSMAnimationCueProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -38,7 +38,7 @@ class VTK_EXPORT vtkSMAnimationCueProxy : public vtkSMProxy
 {
 public:
   static vtkSMAnimationCueProxy* New();
-  vtkTypeRevisionMacro(vtkSMAnimationCueProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMAnimationCueProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -126,6 +126,10 @@ protected:
   vtkSMAnimationCueProxy();
   ~vtkSMAnimationCueProxy();
 
+  // Overridden to mark the AnimatedProxy dirty as well. That ensures that any
+  // cache is cleared.
+  virtual void MarkConsumersAsDirty(vtkSMProxy* modifiedProxy);
+
   virtual void CreateVTKObjects();
 
   virtual void InitializeObservers(vtkAnimationCue* cue); 
@@ -152,9 +156,6 @@ protected:
   friend class vtkSMAnimationSceneProxy;
 //ETX
 
-  int Caching; // flag indicating if the animation is to use Cache.
-    // The SMAnimationScene synchrinized this flag for all cues it maintains.
- 
   vtkSMProxy* AnimatedProxy;
   int AnimatedElement;
   char *AnimatedPropertyName;

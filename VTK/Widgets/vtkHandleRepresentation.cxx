@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkHandleRepresentation.cxx,v $
+  Module:    vtkHandleRepresentation.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkRenderWindow.h"
 #include "vtkPointPlacer.h"
 
-vtkCxxRevisionMacro(vtkHandleRepresentation, "$Revision: 1.11 $");
 
 vtkCxxSetObjectMacro(vtkHandleRepresentation, PointPlacer, vtkPointPlacer );
 
@@ -139,6 +138,19 @@ void vtkHandleRepresentation::SetRenderer(vtkRenderer *ren)
 }
 
 //----------------------------------------------------------------------
+void vtkHandleRepresentation::DeepCopy(vtkProp *prop)
+{
+  vtkHandleRepresentation *rep = vtkHandleRepresentation::SafeDownCast(prop);
+  if ( rep )
+    {
+    this->SetTolerance(rep->GetTolerance());
+    this->SetActiveRepresentation(rep->GetActiveRepresentation());
+    this->SetConstrained(rep->GetConstrained());
+    }
+  this->Superclass::ShallowCopy(prop);
+}
+
+//----------------------------------------------------------------------
 void vtkHandleRepresentation::ShallowCopy(vtkProp *prop)
 {
   vtkHandleRepresentation *rep = vtkHandleRepresentation::SafeDownCast(prop);
@@ -195,4 +207,7 @@ void vtkHandleRepresentation::PrintSelf(ostream& os, vtkIndent indent)
     {
     os << indent << "PointPlacer: (none)\n";
     }
+
+  // this->InteractionState is printed in superclass
+  // this is commented to avoid PrintSelf errors
 }

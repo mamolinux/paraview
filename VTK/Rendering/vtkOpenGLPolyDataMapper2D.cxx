@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLPolyDataMapper2D.cxx,v $
+  Module:    vtkOpenGLPolyDataMapper2D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,14 +31,13 @@
 #include "vtkToolkits.h"  // for VTK_USE_GL2PS
 
 #ifdef VTK_USE_GL2PS
-#include "gl2ps.h"
+#include "vtk_gl2ps.h"
 #include "vtkGL2PSExporter.h"
 #endif // VTK_USE_GL2PS
 
 #include <math.h>
 
 #ifndef VTK_IMPLEMENT_MESA_CXX
-vtkCxxRevisionMacro(vtkOpenGLPolyDataMapper2D, "$Revision: 1.57 $");
 vtkStandardNewMacro(vtkOpenGLPolyDataMapper2D);
 #endif
 
@@ -46,7 +45,7 @@ void vtkOpenGLPolyDataMapper2D::RenderOverlay(vtkViewport* viewport,
                                               vtkActor2D* actor)
 {
   int            numPts;
-  vtkPolyData    *input= (vtkPolyData *)this->GetInput();
+  vtkPolyData    *input=static_cast<vtkPolyData *>(this->GetInput());
   int            j;
   vtkPoints      *p, *displayPts;
   vtkCellArray   *aPrim;
@@ -142,10 +141,11 @@ void vtkOpenGLPolyDataMapper2D::RenderOverlay(vtkViewport* viewport,
   
   // Set up the font color from the text actor
   double*  actorColor = actor->GetProperty()->GetColor();
-  color[0] = (unsigned char) (actorColor[0] * 255.0);
-  color[1] = (unsigned char) (actorColor[1] * 255.0);
-  color[2] = (unsigned char) (actorColor[2] * 255.0);
-  color[3] = (unsigned char) (255.0*actor->GetProperty()->GetOpacity());
+  color[0] = static_cast<unsigned char>(actorColor[0] * 255.0);
+  color[1] = static_cast<unsigned char>(actorColor[1] * 255.0);
+  color[2] = static_cast<unsigned char>(actorColor[2] * 255.0);
+  color[3] = static_cast<unsigned char>(
+    255.0*actor->GetProperty()->GetOpacity());
 
   // Transform the points, if necessary
   p = input->GetPoints();
@@ -243,12 +243,12 @@ void vtkOpenGLPolyDataMapper2D::RenderOverlay(vtkViewport* viewport,
 
   for (i = 0; i < numClipPlanes; i++)
     {
-    glEnable((GLenum)(GL_CLIP_PLANE0+i));
+    glEnable(static_cast<GLenum>(GL_CLIP_PLANE0+i));
     }
 
   for (i = 0; i < numClipPlanes; i++)
     {
-    plane = (vtkPlane *)clipPlanes->GetItemAsObject(i);
+    plane = static_cast<vtkPlane *>(clipPlanes->GetItemAsObject(i));
 
     planeEquation[0] = plane->GetNormal()[0];
     planeEquation[1] = plane->GetNormal()[1];
@@ -256,7 +256,7 @@ void vtkOpenGLPolyDataMapper2D::RenderOverlay(vtkViewport* viewport,
     planeEquation[3] = -(planeEquation[0]*plane->GetOrigin()[0]+
                          planeEquation[1]*plane->GetOrigin()[1]+
                          planeEquation[2]*plane->GetOrigin()[2]);
-    glClipPlane((GLenum)(GL_CLIP_PLANE0+i),planeEquation);
+    glClipPlane(static_cast<GLenum>(GL_CLIP_PLANE0+i),planeEquation);
     }
 
   // Set the PointSize
@@ -352,6 +352,36 @@ void vtkOpenGLPolyDataMapper2D::RenderOverlay(vtkViewport* viewport,
     glEnd();
     }
 
+  aPrim = input->GetStrips();
+  for (aPrim->InitTraversal(); aPrim->GetNextCell(npts,pts); cellNum++)
+    {
+    glBegin(GL_TRIANGLE_STRIP);
+    for (j = 0; j < npts; j++)
+      {
+      if (c)
+        {
+        if (cellScalars)
+          {
+          rgba = c->GetPointer(4*cellNum);
+          }
+        else
+          {
+          rgba = c->GetPointer(4*pts[j]);
+          }
+        glColor4ubv(rgba);
+        }
+      if (t)
+        {
+        glTexCoord2dv(t->GetTuple(pts[j]));
+        }  
+      // this is done to work around an OpenGL bug, otherwise we could just
+      // call glVertex2dv
+      dptr = p->GetPoint(pts[j]);
+      glVertex3d(dptr[0],dptr[1],0);
+      }
+    glEnd();
+    }
+
   aPrim = input->GetPolys();
   for (aPrim->InitTraversal(); aPrim->GetNextCell(npts,pts); cellNum++)
     {
@@ -389,7 +419,7 @@ void vtkOpenGLPolyDataMapper2D::RenderOverlay(vtkViewport* viewport,
 
   for (i = 0; i < numClipPlanes; i++)
     {
-    glDisable((GLenum)(GL_CLIP_PLANE0+i));
+    glDisable(static_cast<GLenum>(GL_CLIP_PLANE0+i));
     }
 
   // push a 2D matrix on the stack
@@ -401,6 +431,7 @@ void vtkOpenGLPolyDataMapper2D::RenderOverlay(vtkViewport* viewport,
   
   // Turn it back on in case we've turned it off
   glDepthMask( GL_TRUE );
+  glDisable( GL_TEXTURE_2D );
 }
   
 //----------------------------------------------------------------------------

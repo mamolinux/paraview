@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMapper.h,v $
+  Module:    vtkMapper.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -77,7 +77,7 @@ class vtkImageData;
 class VTK_RENDERING_EXPORT vtkMapper : public vtkAbstractMapper3D
 {
 public:
-  vtkTypeRevisionMacro(vtkMapper,vtkAbstractMapper3D);
+  vtkTypeMacro(vtkMapper,vtkAbstractMapper3D);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -195,6 +195,19 @@ public:
   static void GlobalImmediateModeRenderingOff() 
     {vtkMapper::SetGlobalImmediateModeRendering(0);};
   static int  GetGlobalImmediateModeRendering();
+
+  //BTX
+  // Description:
+  // Force compile only mode in case display lists are used
+  // (ImmediateModeRendering is false). If ImmediateModeRendering is true,
+  // no rendering happens. Changing the value of this flag does not change
+  // modified time of the mapper. Initial value is false.
+  // This can be used by another rendering class which also uses display lists
+  // (call of display lists can be nested but not their creation.)
+  // There is no good reason to expose it to wrappers.
+  vtkGetMacro(ForceCompileOnly,int);
+  void SetForceCompileOnly(int value);
+  //ETX
 
   // Description:
   // Control how the filter works with scalar point data and cell attribute
@@ -351,6 +364,13 @@ public:
   // Return the light-model color mode.
   const char *GetScalarMaterialModeAsString();
 
+  // Description:
+  // WARNING: INTERNAL METHOD - NOT INTENDED FOR GENERAL USE
+  // DO NOT USE THIS METHOD OUTSIDE OF THE RENDERING PROCESS
+  // Used by vtkHardwareSelector to determine if the prop supports hardware
+  // selection.
+  virtual bool GetSupportsSelection()
+    { return false; }
 protected:
   vtkMapper();
   ~vtkMapper();
@@ -384,6 +404,8 @@ protected:
   int ArrayAccessMode;
 
   int Static;
+
+  int ForceCompileOnly;
   
 private:
   vtkMapper(const vtkMapper&);  // Not implemented.

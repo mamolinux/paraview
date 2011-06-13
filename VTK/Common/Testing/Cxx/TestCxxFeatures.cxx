@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestCxxFeatures.cxx,v $
+  Module:    TestCxxFeatures.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -599,7 +599,15 @@ void TestVoidReturnOuter()
 # pragma warning (disable:858) // type qualifier on return is meaningless
 #endif
 
+
+// aCC warns "type qualifier on return type is meaningless" - just omit the
+// function on aCC builds since there is no way to suppress the warning via
+// pragmas...
+// gcc>=4.3 says type qualifiers ignored on function return type
+#if !defined(__HP_aCC)
 void const TestVoidConstReturn() {}
+#endif
+
 
 #if defined(__INTEL_COMPILER)
 # pragma warning (pop)
@@ -637,7 +645,7 @@ int TestSetLocale()
   if (oldLocale)
     {
     setlocale(LC_NUMERIC,oldLocale);
-    delete [] oldLocale;
+    free(oldLocale);
     return 1;
     }
   return 0;

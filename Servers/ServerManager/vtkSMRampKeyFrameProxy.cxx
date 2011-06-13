@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMRampKeyFrameProxy.cxx,v $
+  Module:    vtkSMRampKeyFrameProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkSMVectorProperty.h"
 #include "vtkSMAnimationCueProxy.h"
 #include "vtkSMSourceProxy.h"
-vtkCxxRevisionMacro(vtkSMRampKeyFrameProxy, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkSMRampKeyFrameProxy);
 
 //----------------------------------------------------------------------------

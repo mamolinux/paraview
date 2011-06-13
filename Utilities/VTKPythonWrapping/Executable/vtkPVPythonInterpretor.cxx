@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVPythonInterpretor.cxx,v $
+  Module:    vtkPVPythonInterpretor.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -75,20 +75,16 @@ static void vtkPythonAppInitPrependPythonPath(const char* dir)
 }
 
 //----------------------------------------------------------------------------
-static void vtkPythonAppInitPrependPath(const char* self_dir)
+static bool vtkPythonAppInitPrependPath2(const vtkstd::string& prefix, 
+  const vtkstd::string& path)
 {
-  // Try to put the VTK python module location in sys.path.
-  vtkstd::string pkg_prefix = self_dir;
-#if defined(CMAKE_INTDIR)
-  pkg_prefix += "/..";
-#endif
   vtkstd::string package_dir;
-  package_dir = pkg_prefix + "/../Utilities/VTKPythonWrapping";
+  package_dir = prefix + "/../" + path;
   package_dir = vtksys::SystemTools::CollapseFullPath(package_dir.c_str());
   if (!vtksys::SystemTools::FileIsDirectory(package_dir.c_str()))
     {
     // This is the right path for app bundles on OS X
-    package_dir = pkg_prefix + "/../../../../Utilities/VTKPythonWrapping";
+    package_dir = prefix + "/../../../../" + path;
     package_dir = vtksys::SystemTools::CollapseFullPath(package_dir.c_str());
     }
   if(vtksys::SystemTools::FileIsDirectory(package_dir.c_str()))
@@ -96,6 +92,23 @@ static void vtkPythonAppInitPrependPath(const char* self_dir)
     // This executable is running from the build tree.  Prepend the
     // library directory and package directory to the search path.
     vtkPythonAppInitPrependPythonPath(package_dir.c_str());
+    return true;
+    }
+  return false;
+}
+//----------------------------------------------------------------------------
+static void vtkPythonAppInitPrependPath(const char* self_dir)
+{
+  // Try to put the VTK python module location in sys.path.
+  vtkstd::string pkg_prefix = self_dir;
+#if defined(CMAKE_INTDIR)
+  pkg_prefix += "/..";
+#endif
+  vtkPythonAppInitPrependPath2(pkg_prefix, "Utilities/mpi4py");
+  if (vtkPythonAppInitPrependPath2(pkg_prefix, "Utilities/VTKPythonWrapping"))
+    {
+    // This executable is running from the build tree.  Prepend the
+    // library directory to the search path.
     vtkPythonAppInitPrependPythonPath(VTK_PYTHON_LIBRARY_DIR);
     }
   else
@@ -109,7 +122,7 @@ static void vtkPythonAppInitPrependPath(const char* self_dir)
     // packages in sys.path himself/herself.
     const char* inst_dirs[] = {
       "/paraview",
-      "/../Resources/paraview", // MacOS
+      "/../Python/paraview", // MacOS bundle
       "/../lib/paraview-" PARAVIEW_VERSION "/paraview",
       "/../../lib/paraview-" PARAVIEW_VERSION "/paraview",
       "/lib/python" VTK_PYTHON_VERSION "/site-packages/paraview", // UNIX --prefix
@@ -119,13 +132,20 @@ static void vtkPythonAppInitPrependPath(const char* self_dir)
       0
     };
     vtkstd::string prefix = self_dir;
-    // On OS X distributions, the libraries are in a different directory
-    // than the module. They are in the same place as the executable.
 #if defined(__APPLE__)
     vtkPythonAppInitPrependPythonPath(self_dir);
-#endif 
+    // On OS X distributions, the libraries are in a different directory
+    // than the module. They are in a place relative to the executable.
+    vtkstd::string libs_dir = vtkstd::string(self_dir) + "/../Libraries";
+    libs_dir = vtksys::SystemTools::CollapseFullPath(libs_dir.c_str());
+    if(vtksys::SystemTools::FileIsDirectory(libs_dir.c_str()))
+      {
+      vtkPythonAppInitPrependPythonPath(libs_dir.c_str());
+      }
+#endif
     for(const char** dir = inst_dirs; *dir; ++dir)
       {
+      vtkstd::string package_dir;
       package_dir = prefix;
       package_dir += *dir;
       package_dir = vtksys::SystemTools::CollapseFullPath(package_dir.c_str());
@@ -178,18 +198,14 @@ class vtkPVPythonInterpretorInternal
 {
 public:
   PyThreadState* Interpretor;
-  PyThreadState* ParentThreadState;
+  PyThreadState* PreviousInterpretor; // save when MakeCurrent is called.
+
   vtkstd::vector<vtkPythonMessage> Messages;
-
-  static int GILByPVPythonInterpretor;
-  static bool MultithreadSupport;
-
-  static PyThreadState *MainThreadState;
 
   vtkPVPythonInterpretorInternal()
     {
     this->Interpretor = 0;
-    this->ParentThreadState = 0;
+    this->PreviousInterpretor = 0;
     }
 
   ~vtkPVPythonInterpretorInternal()
@@ -198,82 +214,35 @@ public:
       {
       this->MakeCurrent();
       Py_EndInterpreter(this->Interpretor);
-
-      // Swap the state back to the state that was present when this interpretor
-      // was created. This assumes that the parent state hasn't been destroyed
-      // yet.
-      PyThreadState_Swap(this->ParentThreadState);
+      this->ReleaseControl();
       this->Interpretor = 0;
-      this->ParentThreadState = 0;
-      this->ReleaseLock();
       }
     }
 
   void MakeCurrent()
     {
-    this->AcquireLock();
-    PyThreadState_Swap(this->Interpretor);
+    if (this->PreviousInterpretor)
+      {
+      vtkGenericWarningMacro("MakeCurrent cannot be called recursively."
+        "Please call ReleaseControl() befor calling MakeCurrent().");
+      return;
+      }
+
+    if (this->Interpretor)
+      {
+      this->PreviousInterpretor = PyThreadState_Swap(this->Interpretor);
+      }
     }
 
   void ReleaseControl()
     {
-    PyThreadState_Swap(this->ParentThreadState);
-    this->ReleaseLock();
-    }
-
-  void AcquireLock()
-    {
-#ifndef VTK_NO_PYTHON_THREADS
-    if (vtkPVPythonInterpretorInternal::MultithreadSupport)
-      {
-      if (vtkPVPythonInterpretorInternal::GILByPVPythonInterpretor == 0)
-        {
-        PyEval_AcquireLock();
-        }
-      vtkPVPythonInterpretorInternal::GILByPVPythonInterpretor++;
-      }
-#endif
-    }
-
-  void ReleaseLock()
-    {
-#ifndef VTK_NO_PYTHON_THREADS
-    if (vtkPVPythonInterpretorInternal::MultithreadSupport)
-      {
-      vtkPVPythonInterpretorInternal::GILByPVPythonInterpretor--;
-      if (vtkPVPythonInterpretorInternal::GILByPVPythonInterpretor == 0)
-        {
-        PyEval_ReleaseLock();
-        }
-      if (vtkPVPythonInterpretorInternal::GILByPVPythonInterpretor < 0)
-        {
-        vtkPVPythonInterpretorInternal::GILByPVPythonInterpretor = 0;
-        vtkGenericWarningMacro("Unmatched ReleaseLock.");
-        }
-      }
-#endif
+    PyThreadState_Swap(this->PreviousInterpretor);
+    this->PreviousInterpretor = 0;
     }
 };
 
-PyThreadState* vtkPVPythonInterpretorInternal::MainThreadState = NULL;
-bool vtkPVPythonInterpretorInternal::MultithreadSupport= false;
-int vtkPVPythonInterpretorInternal::GILByPVPythonInterpretor = 0;
-
-//-----------------------------------------------------------------------------
-bool vtkPVPythonInterpretor::GetMultithreadSupport()
-{
-  return vtkPVPythonInterpretorInternal::MultithreadSupport;
-}
-
-//-----------------------------------------------------------------------------
-void vtkPVPythonInterpretor::SetMultithreadSupport(bool enable)
-{
-  vtkPVPythonInterpretorInternal::MultithreadSupport = enable;
-}
-
 //-----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVPythonInterpretor);
-vtkCxxRevisionMacro(vtkPVPythonInterpretor, "$Revision: 1.22.2.1 $");
 
 //-----------------------------------------------------------------------------
 vtkPVPythonInterpretor::vtkPVPythonInterpretor()
@@ -291,6 +260,14 @@ vtkPVPythonInterpretor::~vtkPVPythonInterpretor()
 }
 
 //-----------------------------------------------------------------------------
+vtkStdString vtkPVPythonInterpretor::GetInputLine()
+{
+  vtkStdString ret;
+  this->InvokeEvent(vtkCommand::UpdateEvent, &ret);
+  return ret;
+}
+
+//-----------------------------------------------------------------------------
 void vtkPVPythonInterpretor::DumpError(const char* str)
 {
   vtkPythonMessage msg;
@@ -302,7 +279,7 @@ void vtkPVPythonInterpretor::DumpError(const char* str)
     if (this->Internal->Messages.size() > 0 &&
       this->Internal->Messages.back().IsError)
       {
-      this->Internal->Messages.back().Message += str; 
+      this->Internal->Messages.back().Message += str;
       }
     else
       {
@@ -324,7 +301,7 @@ void vtkPVPythonInterpretor::DumpOutput(const char* str)
     if (this->Internal->Messages.size() > 0 &&
       !this->Internal->Messages.back().IsError)
       {
-      this->Internal->Messages.back().Message += str; 
+      this->Internal->Messages.back().Message += str;
       }
     else
       {
@@ -337,7 +314,7 @@ void vtkPVPythonInterpretor::DumpOutput(const char* str)
 //-----------------------------------------------------------------------------
 void vtkPVPythonInterpretor::FlushMessages()
 {
-  vtkstd::vector<vtkPythonMessage>::iterator iter = 
+  vtkstd::vector<vtkPythonMessage>::iterator iter =
     this->Internal->Messages.begin();
 
   for (; iter != this->Internal->Messages.end(); ++iter)
@@ -386,17 +363,27 @@ void vtkPVPythonInterpretor::InitializeInternal()
 
   if (this->CaptureStreams)
     {
+    // HACK: Calling PyRun_SimpleString for the first time for some reason results in
+    // a "\n" message being generated which is causing the error dialog to
+    // popup. So we flush that message out of the system before setting up the
+    // callbacks.
+    // The cast is necessary because PyRun_SimpleString() hasn't always been
+    // const-correct.
+    PyRun_SimpleString(const_cast<char*>(""));
     vtkPVPythonInterpretorWrapper* wrapperOut = vtkWrapInterpretor(this);
     wrapperOut->DumpToError = false;
 
     vtkPVPythonInterpretorWrapper* wrapperErr = vtkWrapInterpretor(this);
     wrapperErr->DumpToError = true;
 
-    // Redirect Python's stdout and stderr
-    PySys_SetObject(const_cast<char*>("stdout"), 
+    // Redirect Python's stdout and stderr and stdin
+    PySys_SetObject(const_cast<char*>("stdout"),
       reinterpret_cast<PyObject*>(wrapperOut));
 
-    PySys_SetObject(const_cast<char*>("stderr"), 
+    PySys_SetObject(const_cast<char*>("stderr"),
+      reinterpret_cast<PyObject*>(wrapperErr));
+
+    PySys_SetObject(const_cast<char*>("stdin"),
       reinterpret_cast<PyObject*>(wrapperErr));
 
     Py_DECREF(wrapperOut);
@@ -405,7 +392,7 @@ void vtkPVPythonInterpretor::InitializeInternal()
 }
 
 //-----------------------------------------------------------------------------
-int vtkPVPythonInterpretor::InitializeSubInterpretor(int vtkNotUsed(argc), 
+int vtkPVPythonInterpretor::InitializeSubInterpretor(int vtkNotUsed(argc),
   char** argv)
 {
   if (this->Internal->Interpretor)
@@ -422,49 +409,40 @@ int vtkPVPythonInterpretor::InitializeSubInterpretor(int vtkNotUsed(argc),
     Py_SetProgramName(argv[0]);
     Py_Initialize();
 
-#ifndef VTK_NO_PYTHON_THREADS
-    if (this->GetMultithreadSupport())
-      {
-      PyEval_InitThreads();
-      }
-#endif
-
-    this->Internal->MainThreadState = PyThreadState_Get();
 #ifdef SIGINT
     signal(SIGINT, SIG_DFL);
 #endif
-
-#ifndef VTK_NO_PYTHON_THREADS
-    if (this->GetMultithreadSupport())
-      {
-      // Since PyEval_InitThreads acquires the lock for this thread,
-      // we release it.
-      PyEval_ReleaseLock();
-      }
-#endif
     }
 
-  this->Internal->AcquireLock();
-  this->Internal->ParentThreadState = PyThreadState_Get();
-
-  this->Internal->ParentThreadState = 
-    this->Internal->ParentThreadState? this->Internal->ParentThreadState:
-    this->Internal->MainThreadState;
-
-  if (!this->Internal->ParentThreadState)
-    {
-    vtkErrorMacro("No active python state. Cannot create a new interpretor "
-      " without active context.");
-    this->Internal->ReleaseLock();
-    return 0;
-    }
-  
+  // Py_NewInterpreter() should not be called when a sub-interpretor is active.
+  // So ensure that the sub-interpretor is not active by doing the following.
+  PyThreadState* cur = PyThreadState_Swap(0);
   this->Internal->Interpretor = Py_NewInterpreter();
-  this->Internal->ReleaseLock();
   this->Internal->MakeCurrent();
   this->InitializeInternal();
   this->Internal->ReleaseControl();
+  PyThreadState_Swap(cur);
   return 1;
+}
+
+//-----------------------------------------------------------------------------
+void vtkPVPythonInterpretor::AddPythonPath(const char* path)
+{
+  if (!this->Internal->Interpretor)
+    {
+    vtkErrorMacro("SubInterpretor not initialized. Call InitializeSubInterpretor().");
+    return;
+    }
+
+  this->MakeCurrent();
+  this->AddPythonPathInternal(path);
+  this->ReleaseControl();
+}
+
+//-----------------------------------------------------------------------------
+void vtkPVPythonInterpretor::AddPythonPathInternal(const char* path)
+{
+  vtkPythonAppInitPrependPythonPath(path);
 }
 
 //-----------------------------------------------------------------------------
@@ -479,7 +457,6 @@ int vtkPVPythonInterpretor::PyMain(int argc, char** argv)
 
   // Initialize interpreter.
   Py_Initialize();
-  this->Internal->MainThreadState = PyThreadState_Get();
   this->InitializeInternal();
   return Py_Main(argc, argv);
 }
@@ -493,7 +470,7 @@ void vtkPVPythonInterpretor::MakeCurrent()
 //-----------------------------------------------------------------------------
 void vtkPVPythonInterpretor::ReleaseControl()
 {
-  this->Internal->ReleaseControl(); 
+  this->Internal->ReleaseControl();
 }
 
 //-----------------------------------------------------------------------------
@@ -505,7 +482,7 @@ void vtkPVPythonInterpretor::RunSimpleString(const char* const script)
   // http://sourceforge.net/tracker/?group_id=5470&atid=105470&func=detail&aid=1167922
   vtkstd::string buffer = script ? script : "";
   buffer.erase(vtkstd::remove(buffer.begin(), buffer.end(), '\r'), buffer.end());
-  
+
   // The cast is necessary because PyRun_SimpleString() hasn't always been const-correct
   PyRun_SimpleString(const_cast<char*>(buffer.c_str()));
 
@@ -523,7 +500,7 @@ void vtkPVPythonInterpretor::RunSimpleFile(const char* const filename)
     vtkErrorMacro("Failed to open file " << filename);
     return;
     }
- 
+
   // The cast is necessary because PyRun_SimpleFile() hasn't always been const-correct
   PyRun_SimpleFile(fp, const_cast<char*>(filename));
 

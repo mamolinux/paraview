@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqComboBoxDomain.cxx,v $
+   Module:    pqComboBoxDomain.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -53,7 +53,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // ParaView includes
 #include <pqSMAdaptor.h>
 
-  
+#include <assert.h>
+
 class pqComboBoxDomain::pqInternal
 {
 public:
@@ -70,6 +71,7 @@ public:
   vtkSmartPointer<vtkSMDomain> Domain;
   vtkEventQtSlotConnect* Connection;
   QString DomainName;
+  QStringList UserStrings;
   bool MarkedForUpdate;
 };
   
@@ -120,6 +122,54 @@ pqComboBoxDomain::~pqComboBoxDomain()
   delete this->Internal;
 }
 
+void pqComboBoxDomain::addString(const QString& str)
+{
+  this->Internal->UserStrings.push_back(str);
+  this->domainChanged();
+}
+
+void pqComboBoxDomain::insertString(int index, const QString& str)
+{
+  this->Internal->UserStrings.insert(index, str);
+  this->domainChanged();
+}
+
+void pqComboBoxDomain::removeString(const QString& str)
+{
+  int index = this->Internal->UserStrings.indexOf(str);
+  if (index >= 0)
+    {
+    this->Internal->UserStrings.removeAt(index);
+    this->domainChanged();
+    }
+}
+
+void pqComboBoxDomain::removeAllStrings()
+{
+  this->Internal->UserStrings.clear();
+  this->domainChanged();
+}
+
+vtkSMProperty* pqComboBoxDomain::getProperty()const
+{
+  return this->Internal->Property;
+}
+
+vtkSMDomain* pqComboBoxDomain::getDomain()const
+{
+  return this->Internal->Domain;  
+}
+
+const QString& pqComboBoxDomain::getDomainName()const
+{
+  return this->Internal->DomainName;
+}
+
+const QStringList& pqComboBoxDomain::getUserStrings()const
+{
+  return this->Internal->UserStrings;
+}
+
 void pqComboBoxDomain::domainChanged()
 {
   if(this->Internal->MarkedForUpdate)
@@ -127,8 +177,8 @@ void pqComboBoxDomain::domainChanged()
     return;
     }
 
-  this->Internal->MarkedForUpdate = true;
-  QTimer::singleShot(0, this, SLOT(internalDomainChanged()));
+  this->markForUpdate(true);
+  this->internalDomainChanged();
 }
 
 void pqComboBoxDomain::internalDomainChanged()
@@ -140,7 +190,9 @@ void pqComboBoxDomain::internalDomainChanged()
     return;
     }
 
-  QList<QString> domain;
+  QList<QString> texts;
+  QList<QVariant> data;
+
   pqSMAdaptor::PropertyType type;
 
   type = pqSMAdaptor::getPropertyType(this->Internal->Property);
@@ -150,18 +202,36 @@ void pqComboBoxDomain::internalDomainChanged()
     enums = pqSMAdaptor::getEnumerationPropertyDomain(this->Internal->Property);
     foreach(QVariant var, enums)
       {
-      domain.append(var.toString());
+      texts.append(var.toString());
+      data.append(var.toString());
       }
     }
   else if(type == pqSMAdaptor::FIELD_SELECTION)
     {
     if(this->Internal->DomainName == "field_list")
       {
-      domain = pqSMAdaptor::getFieldSelectionModeDomain(this->Internal->Property);
+      texts = pqSMAdaptor::getFieldSelectionModeDomain(this->Internal->Property);
+      foreach (QString str, texts)
+        {
+        data.push_back(str);
+        }
       }
     else if(this->Internal->DomainName == "array_list")
       {
-      domain = pqSMAdaptor::getFieldSelectionScalarDomain(this->Internal->Property);
+      QList<QPair<QString, bool> > arrays = 
+        pqSMAdaptor::getFieldSelectionScalarDomainWithPartialArrays(
+          this->Internal->Property);
+      for (int kk=0; kk < arrays.size(); kk++)
+        {
+        QPair<QString, bool> pair = arrays[kk];
+        QString arrayName = pair.first;
+        if (pair.second)
+          {
+          arrayName += " (partial)";
+          }
+        texts.append(arrayName);
+        data.append(pair.first);
+        }
       }
     }
   else if(type == pqSMAdaptor::PROXYSELECTION ||
@@ -171,29 +241,45 @@ void pqComboBoxDomain::internalDomainChanged()
       this->Internal->Property);
     foreach(vtkSMProxy* pxy, proxies)
       {
-      domain.append(pxy->GetXMLLabel());
+      texts.append(pxy->GetXMLLabel());
+      data.append(pxy->GetXMLLabel());
       }
     }
 
-  // check if the domain didn't change
-  QList<QString> oldDomain;
+  foreach (QString userStr, this->Internal->UserStrings)
+    {
+    if (!texts.contains(userStr))
+      {
+      texts.push_front(userStr);
+      data.push_front(userStr);
+      }
+    }
+
+  // texts and data must be of the same size.
+  assert(texts.size() == data.size());
+
+  // check if the texts didn't change
+  QList<QVariant> oldData;
 
   for(int i=0; i<combo->count(); i++)
     {
-    oldDomain.append(combo->itemText(i));
+    oldData.append(combo->itemData(i));
     }
 
-  if(oldDomain != domain)
+  if (oldData != data)
     {
     // save previous value to put back
-    QString old = combo->currentText();
-    combo->blockSignals(true);
+    QVariant old = combo->itemData(combo->currentIndex());
+    bool prev = combo->blockSignals(true);
     combo->clear();
-    combo->addItems(domain);
+    for (int cc=0; cc < data.size(); cc++)
+      {
+      combo->addItem(texts[cc], data[cc]);
+      }
     combo->setCurrentIndex(-1);
-    combo->blockSignals(false);
-    int foundOld = combo->findText(old);
-    if(foundOld >= 0)
+    combo->blockSignals(prev);
+    int foundOld = combo->findData(old);
+    if (foundOld >= 0)
       {
       combo->setCurrentIndex(foundOld);
       }
@@ -202,7 +288,10 @@ void pqComboBoxDomain::internalDomainChanged()
       combo->setCurrentIndex(0);
       }
     }
-  this->Internal->MarkedForUpdate = false;
+  this->markForUpdate(false);
 }
 
-
+void pqComboBoxDomain::markForUpdate(bool mark)
+{
+  this->Internal->MarkedForUpdate = mark;
+}

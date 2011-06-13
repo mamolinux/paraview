@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStructuredPointsToPolyDataFilter.cxx,v $
+  Module:    vtkStructuredPointsToPolyDataFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkImageData.h"
 #include "vtkInformation.h"
 
-vtkCxxRevisionMacro(vtkStructuredPointsToPolyDataFilter, "$Revision: 1.30 $");
 
 //----------------------------------------------------------------------------
 vtkStructuredPointsToPolyDataFilter::vtkStructuredPointsToPolyDataFilter()
@@ -47,7 +46,7 @@ vtkImageData *vtkStructuredPointsToPolyDataFilter::GetInput()
     return NULL;
     }
   
-  return (vtkImageData *)(this->Inputs[0]);
+  return static_cast<vtkImageData *>(this->Inputs[0]);
 }
 
 //----------------------------------------------------------------------------
@@ -65,8 +64,9 @@ void vtkStructuredPointsToPolyDataFilter::ComputeInputUpdateExtents(
 }
 
 //----------------------------------------------------------------------------
-int vtkStructuredPointsToPolyDataFilter::FillInputPortInformation(int port,
-                                                                  vtkInformation* info)
+int vtkStructuredPointsToPolyDataFilter::FillInputPortInformation(
+  int port,
+  vtkInformation* info)
 {
   if(!this->Superclass::FillInputPortInformation(port, info))
     {

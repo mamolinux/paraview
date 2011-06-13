@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkUnstructuredGridToPolyDataFilter.cxx,v $
+  Module:    vtkUnstructuredGridToPolyDataFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkInformation.h"
 #include "vtkUnstructuredGrid.h"
 
-vtkCxxRevisionMacro(vtkUnstructuredGridToPolyDataFilter, "$Revision: 1.10 $");
 
 //----------------------------------------------------------------------------
 vtkUnstructuredGridToPolyDataFilter::vtkUnstructuredGridToPolyDataFilter()
@@ -47,13 +46,14 @@ vtkUnstructuredGrid *vtkUnstructuredGridToPolyDataFilter::GetInput()
     return NULL;
     }
   
-  return (vtkUnstructuredGrid *)(this->Inputs[0]);
+  return static_cast<vtkUnstructuredGrid *>(this->Inputs[0]);
 }
 
 
 //----------------------------------------------------------------------------
 // Copy the update information across
-void vtkUnstructuredGridToPolyDataFilter::ComputeInputUpdateExtents(vtkDataObject *output)
+void vtkUnstructuredGridToPolyDataFilter::ComputeInputUpdateExtents(
+  vtkDataObject *output)
 {
   vtkDataObject *input = this->GetInput();
 

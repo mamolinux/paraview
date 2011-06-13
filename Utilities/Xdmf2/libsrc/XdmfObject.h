@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfObject.h,v 1.6 2007/04/24 14:21:49 clarke Exp $  */
-/*  Date : $Date: 2007/04/24 14:21:49 $ */
-/*  Version : $Revision: 1.6 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -32,8 +32,8 @@
 * The Data Format utilizes
 * the Hierarchical Data Format Version 5 (HDF5) , from NCSA, to store large amount of data
 * that can be accessed in a host independent fashion. The eXtensible Markup Language
-* (XML) is used to describe the high level organization of the data in HDF5. Finally, Network
-* Distributed Global Memory (NDGM) is used to allow distributed access to cooperating
+* (XML) is used to describe the high level organization of the data in HDF5. Finally
+* a built-in Distributed Shared Memory (DSM) system is used to allow distributed access to cooperating
 * applications.
 
 * Access to XDMF is provided via a C++ class library. 
@@ -89,7 +89,9 @@
 # endif
 
 # if defined(WIN32) && !defined(__CYGWIN__)
-#  include "winsock.h"
+/* winsock.h seems not being used in Xdmf, but
+*  will cause conflicts with projects that includes "winsock2.h" */
+/* #  include "winsock.h" */
 /* String comparison routine. */
 #  define STRCASECMP _stricmp
 #  define STRNCASECMP _strnicmp
@@ -291,6 +293,16 @@ need to make sure ....
 //  }
 #endif /* SWIGTCL */
 
+#ifdef SWIGCSHARP
+%echo "Applying Special C# Typemaps .... "
+%typemap(cscode) XdmfObject %{
+  // Ensure that the GC doesn't collect any inserted XdmfElement instance set from C#
+  public void setCMemOwn(bool val) {
+    swigCMemOwn = val;
+  }
+%}
+#endif
+
 #ifdef SWIGPYTHON
 %echo "Applying Python Typemaps ..... "
 %include typemaps.i
@@ -366,7 +378,7 @@ need to make sure ....
   }
 
 #define XDMF_WORD_TRIM( a ) { \
-  int             StringLength; \
+  size_t          StringLength; \
   char            *fp; \
   char            *st; \
   char            *ed; \
@@ -496,6 +508,7 @@ XDMF_EXPORT void SetGlobalDebug( XdmfInt32 DebugLevel );
 XDMF_EXPORT XdmfString GetUnique( XdmfConstString Pattern = NULL );
 extern XDMF_EXPORT XdmfString XdmfObjectToHandle( XdmfObject *Source );
 extern XDMF_EXPORT XdmfObject *HandleToXdmfObject( XdmfConstString Source );
+extern XDMF_EXPORT XdmfPointer VoidPointerHandleToXdmfPointer(XdmfConstString Source);
 
 #ifndef SWIG
 extern XDMF_EXPORT istrstream& XDMF_READ_STREAM64(istrstream& istr, XDMF_64_INT& i);

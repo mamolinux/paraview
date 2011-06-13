@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMutexLock.h,v $
+  Module:    vtkMutexLock.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -69,6 +69,7 @@ public:
   void Unlock( void );
 
 protected:
+  friend class vtkSimpleConditionVariable;
   vtkMutexType   MutexLock;
 };
 
@@ -79,7 +80,7 @@ class VTK_COMMON_EXPORT vtkMutexLock : public vtkObject
 public:
   static vtkMutexLock *New();
 
-  vtkTypeRevisionMacro(vtkMutexLock,vtkObject);
+  vtkTypeMacro(vtkMutexLock,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -91,6 +92,10 @@ public:
   void Unlock( void );
 
 protected:
+  //BTX
+  friend class vtkConditionVariable; // needs to get at SimpleMutexLock.
+  //ETX
+
   vtkSimpleMutexLock   SimpleMutexLock;
   vtkMutexLock() {};
 private:

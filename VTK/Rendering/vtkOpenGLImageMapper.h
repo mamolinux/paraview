@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLImageMapper.h,v $
+  Module:    vtkOpenGLImageMapper.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,6 +17,10 @@
 // vtkOpenGLImageMapper is a concrete subclass of vtkImageMapper that
 // renders images under OpenGL
 
+// .SECTION Caveats
+// vtkOpenGLImageMapper does not support vtkBitArray, you have to convert the array first
+// to vtkUnsignedCharArray (for example)
+//
 // .SECTION See Also
 // vtkImageMapper
 
@@ -32,7 +36,7 @@ class VTK_RENDERING_EXPORT vtkOpenGLImageMapper : public vtkImageMapper
 {
 public:
   static vtkOpenGLImageMapper *New();
-  vtkTypeRevisionMacro(vtkOpenGLImageMapper,vtkImageMapper);
+  vtkTypeMacro(vtkOpenGLImageMapper,vtkImageMapper);
   virtual void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:

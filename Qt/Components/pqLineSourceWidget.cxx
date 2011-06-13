@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaQ
-   Module:    $RCSfile: pqLineSourceWidget.cxx,v $
+   Module:    pqLineSourceWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaQ is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaQ license version 1.1. 
+   under the terms of the ParaQ license version 1.2. 
 
-   See License_v1.1.txt for the full ParaQ license.
+   See License_v1.2.txt for the full ParaQ license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -71,13 +71,16 @@ public:
 // pqLineSourceWidget
 
 pqLineSourceWidget::pqLineSourceWidget(vtkSMProxy* o, vtkSMProxy* pxy, QWidget* p) :
-  Superclass(o, pxy, p),
+  Superclass(o, pxy, p, "LineSourceWidgetRepresentation"),
   Implementation(new pqImplementation())
 {
   this->Implementation->UI.setupUi(
     &this->Implementation->ControlsContainer);
 
   this->layout()->addWidget(&this->Implementation->ControlsContainer);
+  QLabel* label =new QLabel("<b>Note: Move mouse and use 'P' key to change point position</b>", this);
+  label->setWordWrap(1);
+  this->layout()->addWidget(label);
 
   QObject::connect(&this->Implementation->Links, SIGNAL(qtWidgetChanged()),
     this, SLOT(setModified()));

@@ -1,16 +1,9 @@
-
 PROJECT(QtTesting)
 
-SET(QT_TESTING_WITH_XML ON)
-# if Qt has XML module
-IF(QT_EDITION_DESKTOPLIGHT)
-  SET(QT_TESTING_WITH_XML OFF)
-ENDIF(QT_EDITION_DESKTOPLIGHT)
-
 IF(QT_TESTING_WITH_PYTHON)
-  
-  INCLUDE(${VTK_CMAKE_DIR}/FindPythonLibs.cmake)
-  
+
+  INCLUDE(FindPythonLibs)
+
   IF(UNIX)
     FIND_LIBRARY(PYTHON_UTIL_LIBRARY
       NAMES util
@@ -38,21 +31,6 @@ IF(QT_TESTING_WITH_PYTHON)
     pqPythonEventSource.h
   )
 ENDIF(QT_TESTING_WITH_PYTHON)
-
-IF(QT_TESTING_WITH_XML)
-  SET(XML_MOCS
-    pqXMLEventObserver.h
-  )
-  SET(XML_SRCS
-    pqXMLEventObserver.cxx
-    pqXMLEventObserver.h
-    pqXMLEventSource.cxx
-    pqXMLEventSource.h
-  )
-ENDIF(QT_TESTING_WITH_XML)
-
-
-
 
 INCLUDE_DIRECTORIES(
   ${QtTesting_BINARY_DIR}
@@ -84,9 +62,10 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqTestUtility.h
   pqThreadedEventSource.h
   pqTabBarEventTranslator.h
+  pqTreeViewEventTranslator.h
+  pqTreeViewEventPlayer.h
   pqWidgetEventTranslator.h
   ${PYTHON_MOCS}
-  ${XML_MOCS}
 )
 
 SET_DIRECTORY_PROPERTIES(PROPERTIES INCLUDE_DIRECTORIES "${include_dirs_tmp}")
@@ -111,6 +90,8 @@ ADD_LIBRARY(QtTesting
   pqAbstractItemViewEventPlayer.h
   pqAbstractItemViewEventTranslator.cxx
   pqAbstractItemViewEventTranslator.h
+  pqAbstractMiscellaneousEventPlayer.cxx
+  pqAbstractMiscellaneousEventPlayer.h
   pqAbstractSliderEventTranslator.cxx
   pqAbstractSliderEventTranslator.h
   pqAbstractStringEventPlayer.cxx
@@ -152,13 +133,16 @@ ADD_LIBRARY(QtTesting
   pqTestUtility.h
   pqThreadedEventSource.cxx
   pqThreadedEventSource.h
+  pqTreeViewEventTranslator.cxx
+  pqTreeViewEventTranslator.h
+  pqTreeViewEventPlayer.cxx
+  pqTreeViewEventPlayer.h
   pqWidgetEventPlayer.cxx
   pqWidgetEventPlayer.h
   pqWidgetEventTranslator.h
   ${MOC_BUILT_SOURCES}
   ${UI_BUILT_SOURCES}
   ${PYTHON_SRCS}
-  ${XML_SRCS}
 )
 
 SOURCE_GROUP("Generated" FILES
@@ -167,7 +151,7 @@ SOURCE_GROUP("Generated" FILES
 )
 
 TARGET_LINK_LIBRARIES(QtTesting
-  ${QT_LIBRARIES} 
+  ${QT_LIBRARIES}
 )
 
 IF(QT_TESTING_WITH_PYTHON)
@@ -182,8 +166,8 @@ CONFIGURE_FILE(${QtTesting_SOURCE_DIR}/QtTestingConfigure.h.in
                ${QtTesting_BINARY_DIR}/QtTestingConfigure.h)
 
 INSTALL(TARGETS QtTesting
-  RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR_CM24} COMPONENT Runtime
-  LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR_CM24} COMPONENT Runtime
-  ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR_CM24} COMPONENT Development)
+  RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
+  LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
+  ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
 
 

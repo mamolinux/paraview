@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVFileInformationHelper.cxx,v $
+  Module:    vtkPVFileInformationHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkObjectFactory.h"
 
 vtkStandardNewMacro(vtkPVFileInformationHelper);
-vtkCxxRevisionMacro(vtkPVFileInformationHelper, "$Revision: 1.2 $");
 //-----------------------------------------------------------------------------
 vtkPVFileInformationHelper::vtkPVFileInformationHelper()
 {

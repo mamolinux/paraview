@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkIceTRenderer.h,v $
+  Module:    vtkIceTRenderer.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -32,7 +32,7 @@ class VTK_EXPORT vtkIceTRenderer : public vtkOpenGLRenderer
 {
 public:
   static vtkIceTRenderer *New();
-  vtkTypeRevisionMacro(vtkIceTRenderer, vtkOpenGLRenderer);
+  vtkTypeMacro(vtkIceTRenderer, vtkOpenGLRenderer);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
   // Description:

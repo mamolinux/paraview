@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSplineFilter.cxx,v $
+  Module:    vtkSplineFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 #include "vtkPointData.h"
 #include "vtkPolyData.h"
 
-vtkCxxRevisionMacro(vtkSplineFilter, "$Revision: 1.17 $");
 vtkStandardNewMacro(vtkSplineFilter);
 vtkCxxSetObjectMacro(vtkSplineFilter,Spline,vtkSpline);
 
@@ -67,7 +66,7 @@ int vtkSplineFilter::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkPolyData *input = vtkPolyData::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *output = vtkPolyData::SafeDownCast(
@@ -99,7 +98,6 @@ int vtkSplineFilter::RequestData(
       !(inLines = input->GetLines()) || 
        (numLines = inLines->GetNumberOfCells()) < 1 )
     {
-    vtkWarningMacro(<< " No input data!");
     return 1;
     }
 
@@ -149,7 +147,7 @@ int vtkSplineFilter::RequestData(
   for (inCellId=0, inLines->InitTraversal(); 
        inLines->GetNextCell(npts,pts) && !abort; inCellId++)
     {
-    this->UpdateProgress((double)inCellId/numLines);
+      this->UpdateProgress(static_cast<double>(inCellId)/numLines);
     abort = this->GetAbortExecute();
 
     if (npts < 2)
@@ -166,7 +164,7 @@ int vtkSplineFilter::RequestData(
                                      pd, outPD, genTCoords, newTCoords);
     if ( ! numGenPts )
       {
-      vtkWarningMacro(<< "Could not generate points!");
+      //vtkWarningMacro(<< "Could not generate points!");
       continue; //skip splining 
       }
       
@@ -218,16 +216,12 @@ int vtkSplineFilter::GeneratePoints(vtkIdType offset, vtkIdType npts,
   this->ZSpline->RemoveAllPoints();
     
   // Compute the length of the resulting spline
-  double xPrev[3], x[3], length=0.0, len, t, tc;
+  double xPrev[3], x[3], length=0.0, len, t, tc, dist;
   inPts->GetPoint(pts[0],xPrev);
   for (i=1; i < npts; i++)
     {
     inPts->GetPoint(pts[i],x);
     len = sqrt(vtkMath::Distance2BetweenPoints(x,xPrev));
-    if ( len <= 0.0 )
-      {
-      return 0; //failure
-      }
     length += len;
     xPrev[0]=x[0]; xPrev[1]=x[1]; xPrev[2]=x[2];
     }
@@ -243,7 +237,12 @@ int vtkSplineFilter::GeneratePoints(vtkIdType offset, vtkIdType npts,
   for (len=0,i=0; i < npts; i++)
     {
     inPts->GetPoint(pts[i],x);
-    len += sqrt(vtkMath::Distance2BetweenPoints(x,xPrev));
+    dist = sqrt(vtkMath::Distance2BetweenPoints(x,xPrev));
+    if (i > 0 && dist == 0)
+      {
+      continue;
+      }
+    len += dist;
     t = len/length;
     this->TCoordMap->InsertValue(i,t);
 
@@ -262,7 +261,7 @@ int vtkSplineFilter::GeneratePoints(vtkIdType offset, vtkIdType npts,
     }
   else
     {
-    numDivs = (int) (length / this->Length);
+    numDivs = static_cast<int>(length / this->Length);
     }
   numDivs = ( numDivs < 1 ? 1 : (numDivs > this->MaximumNumberOfSubdivisions ? 
                                  this->MaximumNumberOfSubdivisions : numDivs));
@@ -279,7 +278,7 @@ int vtkSplineFilter::GeneratePoints(vtkIdType offset, vtkIdType npts,
   double tHi = this->TCoordMap->GetValue(1);
   for (idx=0, i=0; i < numNewPts; i++)
     {
-    t = (double) i / numDivs;
+      t = static_cast<double>(i) / numDivs;
     x[0] = this->XSpline->Evaluate(t);
     x[1] = this->YSpline->Evaluate(t);
     x[2] = this->ZSpline->Evaluate(t);

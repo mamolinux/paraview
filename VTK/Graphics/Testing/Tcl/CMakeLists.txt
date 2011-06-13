@@ -37,6 +37,8 @@ IF (VTK_USE_RENDERING AND VTK_USE_DISPLAY)
       EnSightIronProtASCII
       EnSightIronProtBin
       EnSightMandelbrot
+      EnSightNfacedASCII
+      EnSightNfacedBin
       EnSightOfficeASCII
       EnSightOfficeBin
       EnSightRectGridASCII
@@ -65,6 +67,7 @@ IF (VTK_USE_RENDERING AND VTK_USE_DISPLAY)
       TestCellDerivs
       TestCurvatures
       TestDiscreteMarchingCubes
+      TestFillHolesFilter
       TestGraphLayoutFilter
       TestGridSynchronizedTemplates3D
       TestImageMarchingCubes
@@ -73,6 +76,7 @@ IF (VTK_USE_RENDERING AND VTK_USE_DISPLAY)
       TestParametricFunctions
       TestPlatonicSolids
       TestQuadricClustering
+      TestRandomAttributeGenerator
       TestRectilinearGridToTetrahedra
       TestRectilinearSynchronizedTemplates
       TestRegularPolygonSource
@@ -86,6 +90,7 @@ IF (VTK_USE_RENDERING AND VTK_USE_DISPLAY)
       TestStructuredGrid
       TestSynchronizedTemplates2D
       TestSynchronizedTemplates3D
+      TestTransformCoordinateSystems
       TestTransformInterpolator
       TestTriangleFilter
       TransformConcatenation
@@ -113,6 +118,7 @@ IF (VTK_USE_RENDERING AND VTK_USE_DISPLAY)
       cowHair
       cowHair2
       createBFont
+      cursor2D
       cursor3D
       cutLoop
       cylMap

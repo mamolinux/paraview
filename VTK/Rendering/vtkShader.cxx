@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkShader.cxx,v $
+  Module:    vtkShader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -339,7 +339,6 @@ public:
 };
 
 //-----------------------------------------------------------------------------
-vtkCxxRevisionMacro(vtkShader, "$Revision: 1.23 $")
 vtkCxxSetObjectMacro(vtkShader, XMLShader, vtkXMLShader);
 //-----------------------------------------------------------------------------
 vtkShader::vtkShader()
@@ -1119,10 +1118,11 @@ void vtkShader::SetSamplerParameter(vtkActor* act, vtkRenderer*,
     vtkErrorMacro("Property does have texture with name=" << value);
     return;
     }
-  int texture_index = act->GetProperty()->GetTextureIndex(value);
-  
-  this->SetSamplerParameter(name, texture, texture_index);
+
+  int texture_unit = act->GetProperty()->GetTextureUnit(value);
+  this->SetSamplerParameter(name, texture, texture_unit);
 }
+
 //-----------------------------------------------------------------------------
 void vtkShader::SetApplicationParameter(vtkXMLDataElement* elem)
 {
@@ -1184,6 +1184,11 @@ void vtkShader::SetApplicationParameter(vtkXMLDataElement* elem)
     }
 }
 
+//-----------------------------------------------------------------------------
+int vtkShader::GetScope()
+{
+  return (this->XMLShader? this->XMLShader->GetScope() : vtkXMLShader::SCOPE_NONE);
+}
 
 //-----------------------------------------------------------------------------
 void vtkShader::PrintSelf(ostream &os, vtkIndent indent)

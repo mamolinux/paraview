@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqActiveViewOptionsManager.h,v $
+   Module:    pqActiveViewOptionsManager.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -58,8 +58,7 @@ class PQCOMPONENTS_EXPORT pqActiveViewOptionsManager : public QObject
 public:
   /// \brief
   ///   Creates a view options manager.
-  /// \param parent The main window used when opening dialogs.
-  pqActiveViewOptionsManager(QWidget *parent=0);
+  pqActiveViewOptionsManager(QObject *parent=0);
   virtual ~pqActiveViewOptionsManager();
 
   /// \brief
@@ -97,6 +96,9 @@ public:
   /// \return
   ///   A pointer to the options dialog handler.
   pqActiveViewOptions *getOptions(const QString &viewType) const;
+
+  /// Returns if an options dialog can be shown for the given view.
+  bool canShowOptions(pqView* view) const;
 
 public slots:
   /// \brief

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMPVLookupTableProxy.cxx,v $
+  Module:    vtkSMPVLookupTableProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkProcessModule.h"
 
 vtkStandardNewMacro(vtkSMPVLookupTableProxy);
-vtkCxxRevisionMacro(vtkSMPVLookupTableProxy, "$Revision: 1.2 $");
 //-----------------------------------------------------------------------------
 vtkSMPVLookupTableProxy::vtkSMPVLookupTableProxy()
 {
@@ -31,9 +30,9 @@ vtkSMPVLookupTableProxy::~vtkSMPVLookupTableProxy()
 }
 
 //-----------------------------------------------------------------------------
-void vtkSMPVLookupTableProxy::UpdateVTKObjects()
+void vtkSMPVLookupTableProxy::UpdateVTKObjects(vtkClientServerStream& stream)
 {
-  this->Superclass::UpdateVTKObjects();
+  this->Superclass::UpdateVTKObjects(stream);
   this->InvokeCommand("Build");
 }
 

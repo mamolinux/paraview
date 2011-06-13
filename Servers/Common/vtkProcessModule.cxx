@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkProcessModule.cxx,v $
+  Module:    vtkProcessModule.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -46,15 +46,22 @@
 #include "vtkStdString.h"
 #include "vtkStringList.h"
 #include "vtkTimerLog.h"
+#include "vtkToolkits.h" // For VTK_USE_MPI
+
+#ifdef VTK_USE_MPI
+# include "vtkMPIController.h"
+#endif
 
 #include <vtkstd/map>
 #include <vtkstd/new>
+#include <vtkstd/vector>
 
 #include <vtksys/RegularExpression.hxx>
 #include <vtksys/SystemTools.hxx>
 #include <vtksys/ios/sstream>
 
 vtkProcessModule* vtkProcessModule::ProcessModule = 0;
+ostream* vtkProcessModule::DebugLogStream = 0;
 
 //*****************************************************************************
 class vtkProcessModuleInternals
@@ -72,6 +79,31 @@ public:
   // CleanupPendingProgress request.
   vtkTypeUInt32 ProgressServersFlag;
 };
+
+//*****************************************************************************
+class vtkProcessModule::vtkInterpreterInitializationCallbackVector : 
+  public vtkstd::vector<vtkProcessModule::InterpreterInitializationCallback>
+{
+};
+
+//*****************************************************************************
+// Used to clean up the vtkProcessModule::InitializationCallbacks vector.
+class vtkProcessModuleCleanup
+{
+public:
+  inline void Use()
+    {
+    }
+  ~vtkProcessModuleCleanup()
+    {
+    delete vtkProcessModule::InitializationCallbacks;
+    vtkProcessModule::InitializationCallbacks = 0;
+    }
+
+};
+
+vtkProcessModule::vtkInterpreterInitializationCallbackVector* vtkProcessModule::InitializationCallbacks = 0;
+static vtkProcessModuleCleanup vtkProcessModuleCleanupGlobal;
 
 //*****************************************************************************
 class vtkProcessModuleObserver : public vtkCommand
@@ -105,15 +137,14 @@ protected:
 
 
 vtkStandardNewMacro(vtkProcessModule);
-vtkCxxRevisionMacro(vtkProcessModule, "$Revision: 1.76 $");
 vtkCxxSetObjectMacro(vtkProcessModule, ActiveRemoteConnection, vtkRemoteConnection);
 vtkCxxSetObjectMacro(vtkProcessModule, GUIHelper, vtkProcessModuleGUIHelper);
-
-int vtkProcessModule::StreamBlockFlag = 0;
 
 //-----------------------------------------------------------------------------
 vtkProcessModule::vtkProcessModule()
 {
+  vtkProcessModuleCleanupGlobal.Use();
+
   this->Internals = new vtkProcessModuleInternals;
   this->ConnectionManager = 0;
   this->Interpreter = 0;
@@ -126,7 +157,6 @@ vtkProcessModule::vtkProcessModule()
 
   this->UniqueID.ID = 3;
 
-  this->ProgressHandler = vtkPVProgressHandler::New();
   this->ProgressRequests = 0;
 
   this->Options = 0;
@@ -143,6 +173,7 @@ vtkProcessModule::vtkProcessModule()
   this->ExceptionRaised = 0;
   
   this->MemoryInformation = vtkKWProcessStatistics::New();
+
   this->ServerInformation = vtkPVServerInformation::New();
 
   this->UseMPI = 1;
@@ -155,14 +186,16 @@ vtkProcessModule::vtkProcessModule()
   this->LastProgress = -1;
   this->LastProgressName = 0;
 
+#ifdef VTK_USE_MPI
+# ifdef PARAVIEW_USE_MPI_SSEND
+  // ParaView uses Ssend for all Trigger RMI calls. This helps in overcoming
+  // bufferring issues with send on some implementations.
+  vtkMPIController::SetUseSsendForRMI(1);
+# endif
+#endif
 
-  // setting this here since this must be initialized on all processes to produce
-  // correct result.
-  // This is essential to ensure that edge-visibility works correctly.
-  vtkMapper::SetResolveCoincidentTopologyToPolygonOffset();
-  // We offset lines/vertices.
-  vtkMapper::SetResolveCoincidentTopologyPolygonOffsetFaces(0);
-  vtkMapper::SetResolveCoincidentTopologyPolygonOffsetParameters(-1.0, -1.0);
+  vtkMapper::SetResolveCoincidentTopologyToShiftZBuffer();
+  vtkMapper::SetResolveCoincidentTopologyZShift(2.0e-3);
 }
 
 //-----------------------------------------------------------------------------
@@ -186,7 +219,6 @@ vtkProcessModule::~vtkProcessModule()
     this->InterpreterObserver = 0;
     }
 
-  this->ProgressHandler->Delete();
   this->SetOptions(0);
   this->SetGUIHelper(0);
 
@@ -209,17 +241,6 @@ vtkProcessModule::~vtkProcessModule()
 void vtkProcessModule::SetOptions(vtkPVOptions* op)
 {
   this->Options = op;
-  if (this->Options)
-    {
-    if (this->Options->GetServerMode())
-      {
-      this->ProgressHandler->SetServerMode(1);
-      }
-    if (this->Options->GetClientMode())
-      {
-      this->ProgressHandler->SetClientMode(1);
-      }
-    }
 }
 
 //-----------------------------------------------------------------------------
@@ -295,7 +316,6 @@ int vtkProcessModule::Start(int argc, char** argv)
   this->ConnectionManager->AddObserver(vtkCommand::ConnectionClosedEvent,
     this->Observer);
 
-
   int myId;
   // This call blocks on the Satellite nodes (never on root node).
   if (this->ConnectionManager->Initialize(argc, argv, 
@@ -305,19 +325,15 @@ int vtkProcessModule::Start(int argc, char** argv)
     }
 
 
-  if (myId != 0)
+  if (myId == 0)
     {
-    // Satellite node. The control reaches here on a satellite node only on 
-    // exit.
-    return 0;
-    }
-
-  // Should only be called on root nodes.
-  int ret = this->InitializeConnections();
-  if (!ret)
-    {
-    // Failed.
-    return 1;
+    // Should only be called on root nodes.
+    int ret = this->InitializeConnections();
+    if (!ret)
+      {
+      // Failed.
+      return 1;
+      }
     }
 
   if (this->Options->GetClientMode() || 
@@ -327,8 +343,15 @@ int vtkProcessModule::Start(int argc, char** argv)
     return this->StartClient(argc, argv);
     }
 
+  // if (this->GetPartitionId()==0)
+  //  {
+  //  ofstream *fp = new ofstream("/tmp/pvdebug.log");
+  //  this->InitializeDebugLog(*fp);
+  //  }
+
   // Running in server mode.
-  return this->StartServer(0);
+  // StartServer() needs to be called only on the root node.
+  return (this->GetPartitionId() == 0)? this->StartServer(0) : 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -376,9 +399,16 @@ int vtkProcessModule::StartClient(int argc, char** argv)
     // established by now. Disable any new connection requests.
     this->DisableNewConnections=true;
     }
+
+  // fill up ServerInformation with local information. ServerInformation is only used
+  // when there's no remote server.
+  this->ServerInformation->CopyFromObject(this);
+
   // if the PM supports multiple connections, its the responsibility of the GUI
   // to connect to the server.
-  return this->GUIHelper->RunGUIStart(argc, argv, 1, 0);
+  return this->GUIHelper->RunGUIStart(argc, argv,
+    vtkMultiProcessController::GetGlobalController()->GetNumberOfProcesses(),
+    vtkMultiProcessController::GetGlobalController()->GetLocalProcessId());
 }
 
 //-----------------------------------------------------------------------------
@@ -568,6 +598,12 @@ void vtkProcessModule::StopAcceptingConnections(int id)
 }
 
 //-----------------------------------------------------------------------------
+bool vtkProcessModule::IsAcceptingConnections()
+{
+  return this->ConnectionManager->IsAcceptingConnections();
+}
+
+//-----------------------------------------------------------------------------
 vtkIdType vtkProcessModule::ConnectToRemote(const char* servername, int port)
 {
   if (this->DisableNewConnections)
@@ -606,6 +642,19 @@ vtkIdType vtkProcessModule::ConnectToSelf()
 void vtkProcessModule::Disconnect(vtkIdType id)
 {
   this->ConnectionManager->CloseConnection(id);
+}
+
+//-----------------------------------------------------------------------------
+void vtkProcessModule::AddManagedSocket(vtkSocket* soc,
+  vtkProcessModuleConnection* conn)
+{
+  this->ConnectionManager->AddManagedSocket(soc, conn);
+}
+
+//-----------------------------------------------------------------------------
+void vtkProcessModule::RemoveManagedSocket(vtkSocket* soc)
+{
+  this->ConnectionManager->RemoveManagedSocket(soc);
 }
 
 //-----------------------------------------------------------------------------
@@ -782,9 +831,10 @@ vtkClientServerID vtkProcessModule::NewStreamObject(
 }
 
 //-----------------------------------------------------------------------------
-vtkObjectBase* vtkProcessModule::GetObjectFromID(vtkClientServerID id)
+vtkObjectBase* vtkProcessModule::GetObjectFromID(vtkClientServerID id,
+  bool silent)
 {
-  return this->Interpreter->GetObjectFromID(id);
+  return this->Interpreter->GetObjectFromID(id, silent);
 }
 //-----------------------------------------------------------------------------
 vtkClientServerID vtkProcessModule::GetIDFromObject(vtkObjectBase *obj)
@@ -800,30 +850,11 @@ void vtkProcessModule::DeleteStreamObject(
          <<  vtkClientServerStream::End;
 }
 
-
 //-----------------------------------------------------------------------------
 const vtkClientServerStream& vtkProcessModule::GetLastResult(
   vtkIdType connectionID, vtkTypeUInt32 server)
 {
   return this->ConnectionManager->GetLastResult(connectionID, server);
-}
-//-----------------------------------------------------------------------------
-vtkClientServerID vtkProcessModule::GetConnectionClientServerID(
-  vtkIdType id)
-{
-  return this->ConnectionManager->GetConnectionClientServerID(id);
-}
-
-//-----------------------------------------------------------------------------
-vtkIdType vtkProcessModule::GetConnectionID(vtkClientServerID id)
-{
-  vtkProcessModuleConnection* conn = vtkProcessModuleConnection::SafeDownCast(
-    this->GetObjectFromID(id));
-  if (conn)
-    {
-    return this->ConnectionManager->GetConnectionID(conn);
-    }
-  return vtkProcessModuleConnectionManager::GetNullConnectionID();
 }
 
 //-----------------------------------------------------------------------------
@@ -884,6 +915,25 @@ void vtkProcessModule::Finalize()
     this->ConnectionManager->Finalize();
     }
   this->FinalizeInterpreter();
+  this->InvokeEvent(vtkCommand::ExitEvent);
+}
+
+//-----------------------------------------------------------------------------
+void vtkProcessModule::InitializeInterpreter(InterpreterInitializationCallback callback)
+{
+  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  if (pm && pm->GetInterpreter())
+    {
+    (*callback)(pm->GetInterpreter());
+    }
+  else
+    {
+    if (!vtkProcessModule::InitializationCallbacks)
+      {
+      vtkProcessModule::InitializationCallbacks = new vtkInterpreterInitializationCallbackVector();
+      }
+    vtkProcessModule::InitializationCallbacks->push_back(callback);
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -906,40 +956,39 @@ void vtkProcessModule::InitializeInterpreter()
   this->Interpreter->AddObserver(vtkCommand::UserEvent,
     this->InterpreterObserver);
 
-
-
-  bool needLog = false;
-  if(getenv("VTK_CLIENT_SERVER_LOG"))
+  if (!this->Options)
     {
-    needLog = true;
-    if (!this->Options)
-      {
-      vtkErrorMacro("Options must be set before calling "
-        "InitializeInterpreter().");
-      }
-    else
-      {
-      if(this->Options->GetClientMode())
-        {
-        needLog = false;
-        this->GetInterpreter()->SetLogFile("paraviewClient.log");
-        }
-      if(this->Options->GetServerMode())
-        {
-        needLog = false;
-        this->GetInterpreter()->SetLogFile("paraviewServer.log");
-        }
-      if(this->Options->GetRenderServerMode())
-        {
-        needLog = false;
-        this->GetInterpreter()->SetLogFile("paraviewRenderServer.log");
-        }
-      }
-    } 
-  if(needLog)
-    {
-    this->GetInterpreter()->SetLogFile("paraview.log");
+    vtkErrorMacro("Options must be set before calling "
+      "InitializeInterpreter().");
     }
+
+  if (getenv("VTK_CLIENT_SERVER_LOG") ||
+    this->Options->GetLogFileName())
+    {
+    const char* logfilename = this->Options->GetLogFileName();
+    if (!logfilename && this->Options->GetClientMode())
+      {
+      logfilename = "paraviewClient.log";
+      }
+    if (!logfilename && this->Options->GetServerMode())
+      {
+      logfilename = "paraviewServer.log";
+      }
+    if (!logfilename && this->Options->GetRenderServerMode())
+      {
+      logfilename = "paraviewRenderServer.log";
+      }
+    if (!logfilename)
+      {
+      logfilename = "paraview.log";
+      }
+
+    // TODO: would be nice if each process could write the log to a separate
+    // file, however InitializeInterpreter() is called before the multi process
+    // controller is initialized hence we cannot really get the information
+    // about number of processes etc.
+    this->Interpreter->SetLogFile(logfilename);
+    } 
 
   // Assign standard IDs.
   vtkClientServerStream css;
@@ -947,6 +996,21 @@ void vtkProcessModule::InitializeInterpreter()
     << this->GetProcessModuleID() << this
     << vtkClientServerStream::End;
   this->Interpreter->ProcessStream(css); 
+
+  // If any initialization callbacks were registered, call them.
+  if (this->InitializationCallbacks)
+    {
+    vtkInterpreterInitializationCallbackVector& callbacks = 
+      (*this->InitializationCallbacks);
+   vtkInterpreterInitializationCallbackVector::iterator iter;
+   for (iter = callbacks.begin(); iter != callbacks.end(); ++iter)
+     {
+     if (*iter)
+       {
+       (*(*iter))(this->GetInterpreter());
+       }
+     }
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -1092,10 +1156,21 @@ void vtkProcessModule::RegisterProgressEvent(vtkObject* po, int id)
 {
   // We do this check to avoid registering progress events for
   // objects that don't report any progress at all.
-  if (po->IsA("vtkAlgorithm") || po->IsA("vtkKdTree"))
+  //if (po->IsA("vtkAlgorithm") || po->IsA("vtkKdTree"))
+  //  {
+  //  //po->AddObserver(vtkCommand::ProgressEvent, this->Observer);
+  //  //this->ProgressHandler->RegisterProgressEvent(po, id);
+  //  }
+  if (this->ActiveRemoteConnection)
     {
-    po->AddObserver(vtkCommand::ProgressEvent, this->Observer);
-    this->ProgressHandler->RegisterProgressEvent(po, id);
+    this->ActiveRemoteConnection->GetProgressHandler()->
+      RegisterProgressEvent(po, id);
+    }
+  else
+    {
+    this->ConnectionManager->GetConnectionFromID(
+      vtkProcessModuleConnectionManager::GetSelfConnectionID())->
+      GetProgressHandler()->RegisterProgressEvent(po, id);
     }
 }
 
@@ -1113,6 +1188,7 @@ void vtkProcessModule::SendPrepareProgress(vtkIdType connectionId,
     {
     this->Internals->ProgressServersFlag = servers;
     this->GUIHelper->SendPrepareProgress();
+    this->InvokeEvent(vtkCommand::StartEvent);
     }
   else
     {
@@ -1126,7 +1202,8 @@ void vtkProcessModule::SendPrepareProgress(vtkIdType connectionId,
     {
     vtkClientServerStream stream;
     stream << vtkClientServerStream::Invoke 
-           << this->GetProcessModuleID() << "PrepareProgress" 
+           << this->GetProcessModuleID()
+           << "PrepareProgress" 
            << vtkClientServerStream::End;
     this->SendStream(connectionId, servers, stream);
     }
@@ -1154,9 +1231,10 @@ void vtkProcessModule::SendCleanupPendingProgress(vtkIdType connectionId)
     return;
     }
   vtkClientServerStream stream;
-  stream << vtkClientServerStream::Invoke 
-         << this->GetProcessModuleID() << "CleanupPendingProgress" 
-         << vtkClientServerStream::End;
+    stream << vtkClientServerStream::Invoke 
+           << this->GetProcessModuleID()
+           << "CleanupPendingProgress" 
+           << vtkClientServerStream::End;
   this->SendStream(connectionId, this->Internals->ProgressServersFlag, stream);
   this->Internals->ProgressServersFlag = 0;
   
@@ -1169,18 +1247,48 @@ void vtkProcessModule::SendCleanupPendingProgress(vtkIdType connectionId)
     this->InvokeEvent(vtkCommand::ProgressEvent, &fprog);
     this->SetLastProgressName(0);
     }
+  this->InvokeEvent(vtkCommand::EndEvent);
 }
 
-//----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+vtkPVProgressHandler* vtkProcessModule::GetActiveProgressHandler()
+{
+  if (this->ActiveRemoteConnection)
+    {
+    return this->ActiveRemoteConnection->GetProgressHandler();
+    }
+  return this->ConnectionManager->GetConnectionFromID(
+    vtkProcessModuleConnectionManager::GetSelfConnectionID())->GetProgressHandler();
+}
+
+//-----------------------------------------------------------------------------
 void vtkProcessModule::PrepareProgress()
 {
-  this->ProgressHandler->PrepareProgress(this);
+  if (this->ActiveRemoteConnection)
+    {
+    this->ActiveRemoteConnection->GetProgressHandler()->PrepareProgress();
+    }
+  else
+    {
+    this->ConnectionManager->GetConnectionFromID(
+      vtkProcessModuleConnectionManager::GetSelfConnectionID())->
+      GetProgressHandler()->PrepareProgress();
+    }
 }
 
-//----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 void vtkProcessModule::CleanupPendingProgress()
 {
-  this->ProgressHandler->CleanupPendingProgress(this);
+  if (this->ActiveRemoteConnection)
+    {
+    this->ActiveRemoteConnection->GetProgressHandler()->CleanupPendingProgress();
+    }
+  else
+    {
+    this->ConnectionManager->GetConnectionFromID(
+      vtkProcessModuleConnectionManager::GetSelfConnectionID())->
+      GetProgressHandler()->CleanupPendingProgress();
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -1214,25 +1322,11 @@ void vtkProcessModule::ExceptionEvent(int type)
 }
 
 //-----------------------------------------------------------------------------
-void vtkProcessModule::ProgressEvent(vtkObject *o, int val, const char* str)
-{
-  this->ProgressHandler->InvokeProgressEvent(this, o, val, str);
-}
-
-//-----------------------------------------------------------------------------
 void vtkProcessModule::ExecuteEvent(
   vtkObject* o, unsigned long event, void* calldata)
 {
   switch (event)
     {
-  case vtkCommand::ProgressEvent:
-      {
-      int progress = static_cast<int>(*reinterpret_cast<double*>(calldata) *
-        100.0);
-      this->ProgressEvent(o, progress, 0);
-      }
-    break;
-
   case vtkCommand::AbortCheckEvent:
     this->InvokeEvent(vtkCommand::AbortCheckEvent);
     break;
@@ -1270,8 +1364,8 @@ void vtkProcessModule::SetLocalProgress(const char* filter, int progress)
 {
   if (!this->GUIHelper)
     {
-    vtkErrorMacro("GUIHelper must be set for SetLocalProgress " << filter
-      << " " << progress);
+    //vtkErrorMacro("GUIHelper must be set for SetLocalProgress " << filter
+    //  << " " << progress);
     return;
     }
   this->LastProgress = progress;
@@ -1466,10 +1560,37 @@ void vtkProcessModule::LogEndEvent(const char* str)
       << " KB" << endl;
     }
 }
+
+//----------------------------------------------------------------------------
+void vtkProcessModule::SetLogBufferLength(vtkIdType connectionID,
+                                          vtkTypeUInt32 servers,
+                                          int length)
+{
+  vtkClientServerStream stream;
+  stream << vtkClientServerStream::Invoke
+         << this->GetProcessModuleID()
+         << "SetLogBufferLength"
+         << length
+         << vtkClientServerStream::End;
+  this->SendStream(connectionID, servers, stream);
+}
+
 //----------------------------------------------------------------------------
 void vtkProcessModule::SetLogBufferLength(int length)
 {
   vtkTimerLog::SetMaxEntries(length);
+}
+
+//----------------------------------------------------------------------------
+void vtkProcessModule::ResetLog(vtkIdType connectionID,
+                                vtkTypeUInt32 servers)
+{
+  vtkClientServerStream stream;
+  stream << vtkClientServerStream::Invoke
+         << this->GetProcessModuleID()
+         << "ResetLog"
+         << vtkClientServerStream::End;
+  this->SendStream(connectionID, servers, stream);
 }
 
 //----------------------------------------------------------------------------
@@ -1479,38 +1600,37 @@ void vtkProcessModule::ResetLog()
 }
 
 //----------------------------------------------------------------------------
+void vtkProcessModule::SetEnableLog(vtkIdType connectionID,
+                                    vtkTypeUInt32 servers,
+                                    int flag)
+{
+  vtkClientServerStream stream;
+  stream << vtkClientServerStream::Invoke
+         << this->GetProcessModuleID()
+         << "SetEnableLog"
+         << flag
+         << vtkClientServerStream::End;
+  this->SendStream(connectionID, servers, stream);
+}
+
+//----------------------------------------------------------------------------
 void vtkProcessModule::SetEnableLog(int flag)
 {
   vtkTimerLog::SetLogging(flag);
 }
 
-//-----------------------------------------------------------------------------
-void vtkProcessModule::SetStreamBlock(int val)
+//----------------------------------------------------------------------------
+void vtkProcessModule::SetLogThreshold(vtkIdType connectionID, 
+                                       vtkTypeUInt32 servers,
+                                       double threshold)
 {
-  if (this->StreamBlockFlag == val)
-    {
-    return;
-    }
-  this->SetStreamBlockFlag(val);
   vtkClientServerStream stream;
   stream << vtkClientServerStream::Invoke
          << this->GetProcessModuleID()
-         << "SetStreamBlockFlag" << val << vtkClientServerStream::End;
-  this->SendStream(
-    vtkProcessModuleConnectionManager::GetRootServerConnectionID(), 
-    vtkProcessModule::DATA_SERVER, stream);
-}
-
-//-----------------------------------------------------------------------------
-int vtkProcessModule::GetStreamBlock()
-{
-  return vtkProcessModule::StreamBlockFlag;
-}
-
-//-----------------------------------------------------------------------------
-void vtkProcessModule::SetStreamBlockFlag(int val)
-{
-  this->StreamBlockFlag = val;
+         << "SetLogThreshold"
+         << threshold
+         << vtkClientServerStream::End;
+  this->SendStream(connectionID, servers, stream);
 }
 
 //============================================================================
@@ -1681,34 +1801,6 @@ void vtkProcessModule::SetProcessEnvironmentVariable(int processId,
 }
 
 //-----------------------------------------------------------------------------
-vtkSocketController* vtkProcessModule::GetSocketController(
-  vtkProcessModuleConnection* conn)
-{
-  vtkRemoteConnection* rconn = vtkRemoteConnection::SafeDownCast(conn);
-  if (rconn)
-    {
-    return rconn->GetSocketController();
-    }
-  return 0;
-}
-
-//-----------------------------------------------------------------------------
-vtkSocketController* vtkProcessModule::GetRenderServerSocketController(
-  vtkProcessModuleConnection* conn)
-{
-  vtkServerConnection* sconn = vtkServerConnection::SafeDownCast(conn);
-  if (sconn)
-    {
-    vtkSocketController* sc = sconn->GetRenderServerSocketController();
-    if (sc)
-      {
-      return sc;
-      }
-    }
-  return this->GetSocketController(conn);
-}
-
-//-----------------------------------------------------------------------------
 vtkSocketController* vtkProcessModule::GetActiveSocketController()
 {
   if (!this->ActiveRemoteConnection)
@@ -1767,6 +1859,31 @@ int vtkProcessModule::GetNumberOfConnections()
 }
 
 //-----------------------------------------------------------------------------
+void vtkProcessModule::InitializeDebugLog(ostream& ref)
+{
+  if (vtkProcessModule::DebugLogStream)
+    {
+    vtkGenericWarningMacro("Debug log already initialized.");
+    }
+  vtkProcessModule::DebugLogStream = &ref;
+}
+
+//-----------------------------------------------------------------------------
+void vtkProcessModule::DebugLog(const char* msg)
+{
+  if (vtkProcessModule::DebugLogStream)
+    {
+    *vtkProcessModule::DebugLogStream << msg << endl;
+    }
+}
+
+//-----------------------------------------------------------------------------
+void vtkProcessModule::FinalizeDebugLog()
+{
+  vtkProcessModule::DebugLogStream = 0;
+}
+
+//-----------------------------------------------------------------------------
 void vtkProcessModule::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
@@ -1779,21 +1896,13 @@ void vtkProcessModule::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "UseMPI: " << this->UseMPI << endl;
   os << indent << "SendStreamToClientOnly: " 
     << this->SendStreamToClientOnly << endl;
+  os << indent 
+    << (this->LastProgressName? this->LastProgressName : "(none)") << endl;
  
   os << indent << "Interpreter: " ;
   if (this->Interpreter)
     {
     this->Interpreter->PrintSelf(os, indent.GetNextIndent());
-    }
-  else
-    {
-    os << "(none)" << endl;
-    }
-
-  os << indent << "ProgressHandler: " ;
-  if (this->ProgressHandler)
-    {
-    this->ProgressHandler->PrintSelf(os, indent.GetNextIndent());
     }
   else
     {

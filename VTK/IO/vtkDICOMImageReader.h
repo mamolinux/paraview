@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDICOMImageReader.h,v $
+  Module:    vtkDICOMImageReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,6 +22,12 @@
 // format for medical images).
 // This reader does not handle encapsulated format, only plain raw file are
 // handled. This reader also does not handle multi-frames DICOM datasets.
+// .SECTION Warnings
+// Internally DICOMParser assumes the x,y pixel spacing is stored in 0028,0030 and
+// that z spacing is stored in Slice Thickness (correct only when slice were acquired
+// contiguous): 0018,0050. Which means this is only valid for some rare 
+// MR Image Storage
+// 
 // .SECTION See Also
 // vtkBMPReader vtkPNMReader vtkTIFFReader
 
@@ -42,7 +48,7 @@ class VTK_IO_EXPORT vtkDICOMImageReader : public vtkImageReader2
   // Description:
   // Static method for construction.
   static vtkDICOMImageReader *New();
-  vtkTypeRevisionMacro(vtkDICOMImageReader,vtkImageReader2);
+  vtkTypeMacro(vtkDICOMImageReader,vtkImageReader2);
 
   // Description:
   // Prints the ivars.

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqProxyPanel.cxx,v $
+   Module:    pqProxyPanel.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -37,6 +37,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QApplication>
 #include <QStyle>
 #include <QStyleOption>
+#include <QHelpEvent>
+#include <QToolTip>
 
 // VTK includes
 #include "vtkCommand.h"
@@ -44,9 +46,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // ParaView Server Manager includes
 #include "vtkSmartPointer.h"
-#include "vtkSMCompoundProxy.h"
 #include "vtkSMProperty.h"
 #include "vtkSMSourceProxy.h"
+#include "vtkSMDocumentation.h"
 
 // ParaView includes
 #include "pqPropertyManager.h"
@@ -105,15 +107,9 @@ pqProxyPanel::pqProxyPanel(vtkSMProxy* pxy, QWidget* p) :
     this->Implementation->Proxy, vtkCommand::ModifiedEvent,
     this, SLOT(proxyModifiedEvent()));
 
-  // update domains when undo/redo happens
-  pqUndoStack* undoStack = pqApplicationCore::instance()->getUndoStack();
-  if(undoStack)
-    {
-    connect(undoStack, SIGNAL(undone()), this,
-      SLOT(updateInformationAndDomains()));
-    connect(undoStack, SIGNAL(redone()), this,
-      SLOT(updateInformationAndDomains()));
-    }
+  this->Implementation->VTKConnect->Connect(
+    this->Implementation->Proxy, vtkCommand::UpdateDataEvent,
+    this, SLOT(dataUpdated()), 0, 0, Qt::QueuedConnection);
 }
 
 //-----------------------------------------------------------------------------
@@ -138,6 +134,16 @@ pqPropertyManager* pqProxyPanel::propertyManager()
 pqView* pqProxyPanel::view() const
 {
   return this->Implementation->View;
+}
+
+//-----------------------------------------------------------------------------
+void pqProxyPanel::dataUpdated()
+{
+  this->Implementation->InformationObsolete = true;
+  if (this->Implementation->Selected)
+    {
+    this->updateInformationAndDomains();
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -183,7 +189,7 @@ void pqProxyPanel::accept()
 /// editor will query properties from the server manager
 void pqProxyPanel::reset()
 {
-  this->Implementation->Proxy->UpdatePropertyInformation();
+  this->updateInformationAndDomains();
   this->Implementation->PropertyManager->reject();
   emit this->onreset();
 }
@@ -239,28 +245,10 @@ void pqProxyPanel::updateInformationAndDomains()
   if (this->Implementation->InformationObsolete)
     {
     vtkSMSourceProxy* sp;
-    vtkSMCompoundProxy* cp;
     sp = vtkSMSourceProxy::SafeDownCast(this->Implementation->Proxy);
-    cp = vtkSMCompoundProxy::SafeDownCast(this->Implementation->Proxy);
     if(sp)
       {
       sp->UpdatePipelineInformation();
-      }
-    else if(cp)
-      {
-      // TODO --  this is a workaround for a bug in the server manager
-      //          fix it the right way
-      //          does that mean calling UpdatePipelineInformation() above
-      //          for a source proxy goes away?
-      int num = cp->GetNumberOfProxies();
-      for(int i=0; i<num; i++)
-        {
-        sp = vtkSMSourceProxy::SafeDownCast(cp->GetProxy(i));
-        if(sp)
-          {
-          sp->UpdatePipelineInformation();
-          }
-        }
       }
     else
       {
@@ -279,5 +267,48 @@ void pqProxyPanel::updateInformationAndDomains()
 void pqProxyPanel::setModified()
 {
   emit this->modified();
+}
+
+bool pqProxyPanel::event(QEvent* e)
+{
+  bool ret = QWidget::event(e);
+
+  //  show tooltips for any server manager property
+  //  doing it this way does not depend on the panel being created
+  //  with tooltips set (auto panel or not)
+  //  if a custom panel doesn't name its widgets to match the SM property,
+  //  no tooltip will be shown
+  if(!e->isAccepted() && e->type() == QEvent::ToolTip)
+    {
+    QHelpEvent* he = static_cast<QHelpEvent*>(e);
+    // find the sm property this mouse is over
+    QWidget* w = QApplication::widgetAt(he->globalPos());
+    if(this->isAncestorOf(w))
+      {
+      vtkSMProperty* smProperty = NULL;
+      for(; !smProperty && w != this; w = w->parentWidget())
+        {
+        QString name = w->objectName();
+        int trimIndex = name.lastIndexOf(QRegExp("_[0-9]*$"));
+        if(trimIndex != -1)
+          {
+          name = name.left(trimIndex);
+          }
+        smProperty = this->Implementation->Proxy->GetProperty(name.toAscii().data());
+        }
+
+      if(smProperty)
+        {
+        vtkSMDocumentation* doc = smProperty->GetDocumentation();
+        if(doc)
+          {
+          QToolTip::showText(he->globalPos(), QString("<p>%1</p>").arg(doc->GetDescription()), this);
+          ret = true;
+          e->setAccepted(true);
+          }
+        }
+      }
+    }
+  return ret;
 }
 

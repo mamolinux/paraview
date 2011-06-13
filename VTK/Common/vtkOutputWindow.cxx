@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOutputWindow.cxx,v $
+  Module:    vtkOutputWindow.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkDebugLeaks.h"
 
-vtkCxxRevisionMacro(vtkOutputWindow, "$Revision: 1.39 $");
 
 //----------------------------------------------------------------------------
 // Needed when we don't use the vtkStandardNewMacro.
@@ -176,7 +175,7 @@ void vtkOutputWindow::SetInstance(vtkOutputWindow* instance)
   // preferably this will be NULL
   if (vtkOutputWindow::Instance)
     {
-    vtkOutputWindow::Instance->Delete();;
+    vtkOutputWindow::Instance->Delete();
     }
   vtkOutputWindow::Instance = instance;
   if (!instance)

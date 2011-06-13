@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVEnSightMasterServerReader.h,v $
+  Module:    vtkPVEnSightMasterServerReader.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@ class VTK_EXPORT vtkPVEnSightMasterServerReader : public vtkGenericEnSightReader
 {
 public:
   static vtkPVEnSightMasterServerReader* New();
-  vtkTypeRevisionMacro(vtkPVEnSightMasterServerReader, vtkGenericEnSightReader);
+  vtkTypeMacro(vtkPVEnSightMasterServerReader, vtkGenericEnSightReader);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:

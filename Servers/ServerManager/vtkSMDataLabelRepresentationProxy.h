@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMDataLabelRepresentationProxy.h,v $
+  Module:    vtkSMDataLabelRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@ class VTK_EXPORT vtkSMDataLabelRepresentationProxy : public vtkSMDataRepresentat
 {
 public:
   static vtkSMDataLabelRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMDataLabelRepresentationProxy, vtkSMDataRepresentationProxy);
+  vtkTypeMacro(vtkSMDataLabelRepresentationProxy, vtkSMDataRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -51,10 +51,6 @@ public:
   virtual void Update() { this->Update(0); }
 
   // Description:
-  // Set the update time passed on to the update suppressor.
-  virtual void SetUpdateTime(double time);
- 
-  // Description:
   // Accessors to the font size in the sub proxy.
   void SetPointFontSizeCM(int size);
   int GetPointFontSizeCM();
@@ -62,22 +58,28 @@ public:
   int GetCellFontSizeCM();
 
   // Description:
-  // Overridden to make the Strategy modified as well.
-  // The strategy is not marked modified if the modifiedProxy == this, 
-  // thus if the changes to representation itself invalidates the data pipelines
-  // it must explicitly mark the strategy invalid.
-  virtual void MarkModified(vtkSMProxy* modifiedProxy);
-
-  // Description:
   // Get Visibility of the representation
   // Return true, if both cell and point labels are invisible; 
   //        false, if either is visible
   virtual bool GetVisibility();
 
+  // Description:
+  // Overridden to make the Strategy modified as well.
+  // The strategy is not marked modified if the modifiedProxy == this, 
+  // thus if the changes to representation itself invalidates the data pipelines
+  // it must explicitly mark the strategy invalid.
+  virtual void MarkDirty(vtkSMProxy* modifiedProxy);
+
 protected:
   vtkSMDataLabelRepresentationProxy();
   ~vtkSMDataLabelRepresentationProxy();
 
+  // Description:
+  // Pass the actual update time to use to all strategies.
+  // When not using strategies, make sure that this method is overridden to pass
+  // the update time correctly.
+  virtual void SetUpdateTimeInternal(double time);
+  
   void SetupPipeline();
   void SetupDefaults();
 
@@ -99,6 +101,7 @@ protected:
   virtual void InvalidateGeometryInternal(int useCache);
 
   vtkSMSourceProxy* CollectProxy;
+  vtkSMProxy* AppendProxy;
   vtkSMProxy* UpdateSuppressorProxy;
   vtkSMProxy* MapperProxy;
   vtkSMProxy* ActorProxy;

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMUndoRedoStateLoader.cxx,v $
+  Module:    vtkSMUndoRedoStateLoader.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,8 +17,11 @@
 #include "vtkObjectFactory.h"
 #include "vtkPVXMLElement.h"
 #include "vtkSmartPointer.h"
+#include "vtkSMGlobalPropertiesLinkUndoElement.h"
 #include "vtkSMPropertyModificationUndoElement.h"
+#include "vtkSMProxy.h"
 #include "vtkSMProxyRegisterUndoElement.h"
+#include "vtkSMProxyStateChangedUndoElement.h"
 #include "vtkSMProxyUnRegisterUndoElement.h"
 #include "vtkSMUpdateInformationUndoElement.h"
 #include "vtkUndoSet.h"
@@ -32,14 +35,13 @@ class vtkSMUndoRedoStateLoaderVector :
 
 
 vtkStandardNewMacro(vtkSMUndoRedoStateLoader);
-vtkCxxRevisionMacro(vtkSMUndoRedoStateLoader, "$Revision: 1.3 $");
 vtkCxxSetObjectMacro(vtkSMUndoRedoStateLoader, RootElement, vtkPVXMLElement);
 //-----------------------------------------------------------------------------
 vtkSMUndoRedoStateLoader::vtkSMUndoRedoStateLoader()
 {
   this->RegisteredElements = new vtkSMUndoRedoStateLoaderVector;
   this->RootElement = 0;
-  this->UseExistingProxies = true;
+  this->ProxyLocator = 0;
 
   vtkSMUndoElement* elem = vtkSMProxyRegisterUndoElement::New();
   this->RegisterElement(elem);
@@ -53,7 +55,15 @@ vtkSMUndoRedoStateLoader::vtkSMUndoRedoStateLoader()
   this->RegisterElement(elem);
   elem->Delete();
 
+  elem = vtkSMProxyStateChangedUndoElement::New();
+  this->RegisterElement(elem);
+  elem->Delete();
+
   elem = vtkSMUpdateInformationUndoElement::New();
+  this->RegisterElement(elem);
+  elem->Delete();
+
+  elem = vtkSMGlobalPropertiesLinkUndoElement::New();
   this->RegisterElement(elem);
   elem->Delete();
 }
@@ -114,14 +124,14 @@ unsigned int vtkSMUndoRedoStateLoader::GetNumberOfRegisteredElements()
 
 //-----------------------------------------------------------------------------
 vtkUndoSet* vtkSMUndoRedoStateLoader::LoadUndoRedoSet(
-  vtkPVXMLElement* rootElement)
+  vtkPVXMLElement* rootElement,
+  vtkSMProxyLocator* locator)
 {
   if (!rootElement)
     {
     vtkErrorMacro("Cannot load state from (null) root element.");
     return 0;
     }
-
 
   if (!rootElement->GetName() || strcmp(rootElement->GetName(), "UndoSet") != 0)
     {
@@ -130,6 +140,7 @@ vtkUndoSet* vtkSMUndoRedoStateLoader::LoadUndoRedoSet(
     }
 
   this->SetRootElement(rootElement);
+  this->ProxyLocator = locator;
 
   vtkUndoSet* undoSet = vtkUndoSet::New();
   unsigned int numElems = rootElement->GetNumberOfNestedElements();
@@ -148,7 +159,7 @@ vtkUndoSet* vtkSMUndoRedoStateLoader::LoadUndoRedoSet(
       elem->Delete();
       }
     }
-
+  this->ProxyLocator = 0;
   return undoSet;
 }
 
@@ -199,14 +210,21 @@ vtkUndoElement* vtkSMUndoRedoStateLoader::HandleTag(vtkPVXMLElement* root)
     if ((*iter)->CanLoadState(root))
       {
       vtkSMUndoElement* elem = (*iter)->NewInstance();
-      elem->SetConnectionID(this->ConnectionID);
-      elem->SetStateLoader(this);
+      elem->SetProxyLocator(this->ProxyLocator);
       elem->LoadState(root);
       return elem;
       }
     }
   vtkWarningMacro("Cannot handle element : " << root->GetName());
   return 0;
+}
+
+//-----------------------------------------------------------------------------
+void vtkSMUndoRedoStateLoader::CreatedNewProxy(int id, vtkSMProxy* proxy)
+{
+  vtkClientServerID csid;
+  csid.ID = static_cast<vtkTypeUInt32>(id);
+  proxy->SetSelfID(csid);
 }
 
 //-----------------------------------------------------------------------------

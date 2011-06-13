@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqServer.h,v $
+   Module:    pqServer.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -56,10 +56,6 @@ public:
   pqServer(vtkIdType connectionId, vtkPVOptions*, QObject* parent = NULL);
   virtual ~pqServer();
 
-  /// Creates and returns a new render view. A new render view is created and
-  /// it's the responsibility of the caller to delete it.
-  vtkSMRenderViewProxy* newRenderView();
-
   const pqServerResource& getResource();
   void setResource(const pqServerResource &server_resource);
 
@@ -90,9 +86,6 @@ public:
   /// can instantiate the proxies.
   void getSupportedProxies(const QString& xmlgroup, QList<QString>& names);
 
-  const QString& getRenderViewXMLName() const
-    { return this->RenderViewXMLName; }
-
   /// Returns the PVOptions for this connection. These are client side options.
   vtkPVOptions* getOptions() const;
 
@@ -106,6 +99,10 @@ public:
   /// heartbeat message to all servers every \c msec milliseconds.
   static void setHeartBeatTimeoutSetting(int msec);
   static int getHeartBeatTimeoutSetting();
+
+  /// Convenience method to obtain the renderview xml name for the given
+  /// connection type. This is deprecated and will soon be removed.
+  QString getRenderViewXMLName() const;
 
 signals:
   /// Fired when the name of the proxy is changed.
@@ -142,8 +139,6 @@ private:
 
   pqServerResource Resource;
   vtkIdType ConnectionID;
-
-  QString RenderViewXMLName;
 
   // TODO:
   // Each connection will eventually have a PVOptions object. 

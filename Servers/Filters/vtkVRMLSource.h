@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkVRMLSource.h,v $
+  Module:    vtkVRMLSource.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@ class vtkVRMLImporter;
 class VTK_EXPORT vtkVRMLSource : public vtkMultiBlockDataSetAlgorithm
 {
 public:
-  vtkTypeRevisionMacro(vtkVRMLSource,vtkMultiBlockDataSetAlgorithm);
+  vtkTypeMacro(vtkVRMLSource,vtkMultiBlockDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkVRMLSource *New();
 
@@ -49,6 +49,8 @@ public:
   vtkSetMacro(Append,int);
   vtkGetMacro(Append,int);
   vtkBooleanMacro(Append,int);
+
+  static int CanReadFile(const char *filename);
 
 protected:
   vtkVRMLSource();

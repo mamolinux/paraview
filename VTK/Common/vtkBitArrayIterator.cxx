@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBitArrayIterator.cxx,v $
+  Module:    vtkBitArrayIterator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkObjectFactory.h"
 
 vtkStandardNewMacro(vtkBitArrayIterator);
-vtkCxxRevisionMacro(vtkBitArrayIterator, "$Revision: 1.2 $");
 vtkCxxSetObjectMacro(vtkBitArrayIterator, Array, vtkBitArray);
 //-----------------------------------------------------------------------------
 vtkBitArrayIterator::vtkBitArrayIterator()
@@ -67,11 +66,11 @@ int* vtkBitArrayIterator::GetTuple(vtkIdType id)
   vtkIdType numComps = this->Array->GetNumberOfComponents();
   if (this->TupleSize < numComps)
     {
-    this->TupleSize = numComps;
+    this->TupleSize = static_cast<int>(numComps);
     delete [] this->Tuple;
     this->Tuple = new int [this->TupleSize];
     }
-  int loc = id * numComps;
+  vtkIdType loc = id * numComps;
   for (int j = 0; j < numComps; j++)
     {
     this->Tuple[j] = this->Array->GetValue(loc + j);

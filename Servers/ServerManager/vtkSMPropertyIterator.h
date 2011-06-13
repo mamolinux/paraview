@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMPropertyIterator.h,v $
+  Module:    vtkSMPropertyIterator.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -35,12 +35,12 @@ class VTK_EXPORT vtkSMPropertyIterator : public vtkSMObject
 {
 public:
   static vtkSMPropertyIterator* New();
-  vtkTypeRevisionMacro(vtkSMPropertyIterator, vtkSMObject);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  vtkTypeMacro(vtkSMPropertyIterator, vtkSMObject);
+  virtual void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Set the proxy to be used.
-  void SetProxy(vtkSMProxy* proxy);
+  virtual void SetProxy(vtkSMProxy* proxy);
 
   // Description:
   // Return the proxy.
@@ -48,23 +48,28 @@ public:
 
   // Description:
   // Go to the first property.
-  void Begin();
+  virtual void Begin();
 
   // Description:
   // Returns true if iterator points past the end of the collection.
-  int IsAtEnd();
+  virtual int IsAtEnd();
 
   // Description:
   // Move to the next property.
-  void Next();
+  virtual void Next();
 
   // Description:
   // Returns the key (name) at the current iterator position.
-  const char* GetKey();
+  virtual const char* GetKey();
+
+  // Description:
+  // Returns the XMLLabel for self properties and the exposed name for
+  // sub-proxy properties.
+  virtual const char* GetPropertyLabel();
 
   // Description:
   // Returns the property at the current iterator position.
-  vtkSMProperty* GetProperty();
+  virtual vtkSMProperty* GetProperty();
 
   // Description:
   // If TraverseSubProxies is false, only the properties belonging

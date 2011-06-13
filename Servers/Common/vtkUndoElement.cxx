@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkUndoElement.cxx,v $
+  Module:    vtkUndoElement.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPVXMLElement.h"
 
-vtkCxxRevisionMacro(vtkUndoElement, "$Revision: 1.2 $");
 //-----------------------------------------------------------------------------
 vtkUndoElement::vtkUndoElement()
 {

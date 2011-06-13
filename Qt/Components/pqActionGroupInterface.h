@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqActionGroupInterface.h,v $
+   Module:    pqActionGroupInterface.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -34,15 +34,16 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define _pqActionGroupInterface_h
 
 #include <QtPlugin>
+#include "pqComponentsExport.h"
 class QActionGroup;
 
 /// interface class for plugins that create QActionGroups
 /// for adding actions to menus and toolbars
-class pqActionGroupInterface
+class PQCOMPONENTS_EXPORT pqActionGroupInterface
 {
 public:
-  /// destructor
-  virtual ~pqActionGroupInterface() {}
+  pqActionGroupInterface();
+  virtual ~pqActionGroupInterface();
 
   /// the identifier for this action group
   ///  return "ToolBar/MyTools to put them in a toolbar called MyTools

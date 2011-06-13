@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkNetworkImageSource.h,v $
+  Module:    vtkNetworkImageSource.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -36,19 +36,33 @@ class VTK_EXPORT vtkNetworkImageSource : public vtkImageAlgorithm
 {
 public:
   static vtkNetworkImageSource* New();
-  vtkTypeRevisionMacro(vtkNetworkImageSource, vtkImageAlgorithm);
+  vtkTypeMacro(vtkNetworkImageSource, vtkImageAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
+
+  // Description:
+  // Read the image from a file.
+  int ReadImageFromFile(const char* filename);
+
+  // Description:
+  // Returns the image data as a string.
+  const vtkClientServerStream& GetImageAsString();
 
   // Description:
   // Pass in a vtkClientServerStream containing a string that is a binary-
   // encoded .vtk dataset containing a vtkImageData.
   void ReadImageFromString(vtkClientServerStream &css);
+
+  // Description:
+  // Clears extra internal buffers. Note this invalidates the value returned by
+  // GetImageAsString().
+  void ClearBuffers();
   
 protected:
   vtkNetworkImageSource();
   ~vtkNetworkImageSource();
 
   vtkImageData* Buffer;
+  vtkClientServerStream* Reply;
 
   int RequestData(vtkInformation *request,
                   vtkInformationVector** inputVector,

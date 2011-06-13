@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMetaImageWriter.cxx,v $
+  Module:    vtkMetaImageWriter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -39,7 +39,6 @@
 #include <sys/stat.h>
 
 //----------------------------------------------------------------------------
-vtkCxxRevisionMacro(vtkMetaImageWriter, "$Revision: 1.16 $");
 vtkStandardNewMacro(vtkMetaImageWriter);
 
 //----------------------------------------------------------------------------
@@ -128,6 +127,7 @@ void vtkMetaImageWriter::Write( )
   switch ( scalarType )
     {
     case VTK_CHAR:           elementType = vtkmetaio::MET_CHAR; break;
+    case VTK_SIGNED_CHAR:    elementType = vtkmetaio::MET_CHAR; break;
     case VTK_UNSIGNED_CHAR:  elementType = vtkmetaio::MET_UCHAR; break;
     case VTK_SHORT:          elementType = vtkmetaio::MET_SHORT; break;
     case VTK_UNSIGNED_SHORT: elementType = vtkmetaio::MET_USHORT; break;

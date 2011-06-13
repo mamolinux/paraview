@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageTwoInputFilter.cxx,v $
+  Module:    vtkImageTwoInputFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkImageData.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkImageTwoInputFilter, "$Revision: 1.27 $");
 
 //----------------------------------------------------------------------------
 vtkImageTwoInputFilter::vtkImageTwoInputFilter()
@@ -49,7 +48,7 @@ vtkImageData *vtkImageTwoInputFilter::GetInput1()
     {
     return NULL;
     }
-  return (vtkImageData *)this->Inputs[0];
+  return static_cast<vtkImageData *>(this->Inputs[0]);
 }
 
 //----------------------------------------------------------------------------
@@ -59,7 +58,7 @@ vtkImageData *vtkImageTwoInputFilter::GetInput2()
     {
     return NULL;
     }
-  return (vtkImageData *)this->Inputs[1];
+  return static_cast<vtkImageData *>(this->Inputs[1]);
 }
 
 //----------------------------------------------------------------------------

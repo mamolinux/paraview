@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSliderRepresentation2D.cxx,v $
+  Module:    vtkSliderRepresentation2D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -33,7 +33,6 @@
 #include "vtkTransform.h"
 #include "vtkTransformPolyDataFilter.h"
 
-vtkCxxRevisionMacro(vtkSliderRepresentation2D, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkSliderRepresentation2D);
 
 //----------------------------------------------------------------------
@@ -52,7 +51,7 @@ vtkSliderRepresentation2D::vtkSliderRepresentation2D()
   this->LabelHeight = 0.025;
   this->TitleHeight = 0.030;
 
-  this->SliderLength = 0.001;
+  this->SliderLength = 0.01;
   this->SliderWidth = 0.02;
   this->EndCapLength = 0.005;
   this->TubeWidth = 0.01;
@@ -365,6 +364,14 @@ void vtkSliderRepresentation2D::BuildRepresentation()
        (this->Renderer && this->Renderer->GetVTKWindow() &&
         this->Renderer->GetVTKWindow()->GetMTime() > this->BuildTime) )
     {
+    int *size = this->Renderer->GetSize();
+    if (0 == size[0] || 0 == size[1])
+      {
+      // Renderer has no size yet: wait until the next
+      // BuildRepresentation...
+      return;
+      }
+
     double t = (this->Value-this->MinimumValue) / (this->MaximumValue-this->MinimumValue);
 
     // Setup the geometry of the widget (canonical along the x-axis).
@@ -376,10 +383,9 @@ void vtkSliderRepresentation2D::BuildRepresentation()
     double delY = static_cast<double>(p2[1]-p1[1]);
     double length = sqrt ( delX*delX + delY*delY );
     length = (length <= 0.0 ? 1.0 : length);
-    int *size = this->Renderer->GetSize();
     this->X = 0.5 * (length/size[0]);
     double theta = atan2(delY,delX);
-    
+
     // Generate the points
     double x[6], y[6];
     x[0] = -this->X;
@@ -457,7 +463,7 @@ void vtkSliderRepresentation2D::BuildRepresentation()
     this->XForm->Identity();
     this->XForm->Translate(tx,ty,0.0);
     this->XForm->Scale(sx,sy,1.0);
-    this->XForm->RotateZ(theta*vtkMath::RadiansToDegrees());
+    this->XForm->RotateZ( vtkMath::DegreesFromRadians( theta ) );
 
     // The transform has done the work of finding the center point for the text.
     // Put the title and label at these points.
@@ -473,7 +479,7 @@ void vtkSliderRepresentation2D::BuildRepresentation()
 }
 
 //----------------------------------------------------------------------
-void vtkSliderRepresentation2D::GetActors(vtkPropCollection *pc)
+void vtkSliderRepresentation2D::GetActors2D(vtkPropCollection *pc)
 {
   pc->AddItem(this->SliderActor);
   pc->AddItem(this->TubeActor);

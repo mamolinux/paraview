@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqNamedWidgets.h,v $
+   Module:    pqNamedWidgets.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -36,9 +36,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqSMProxy.h"
 
 #include "pqComponentsExport.h"
+
 class QWidget;
 class QGridLayout;
 class pqPropertyManager;
+class QStringList;
 
 /** Links Qt widgets with server manager properties by name.
 
@@ -77,7 +79,8 @@ public:
   static void createWidgets(QGridLayout* l, vtkSMProxy* pxy);
 
   /// Link a collection of Qt child widgets with server manager properties by name
-  static void link(QWidget* parent, pqSMProxy proxy, pqPropertyManager* property_manager);
+  static void link(QWidget* parent, pqSMProxy proxy, pqPropertyManager* property_manager,
+                         const QStringList* exceptions=NULL);
   /// Remove links between Qt widgets and server manager properties
   static void unlink(QWidget* parent, pqSMProxy proxy, pqPropertyManager* property_manager);
 
@@ -88,6 +91,28 @@ public:
   static void unlinkObject(QObject* object, pqSMProxy proxy,
                            const QString& property,
                            pqPropertyManager* property_manager);
+
+  /// given an object, find the user property and its associated signal
+  /// this is used to find which property of a widget to link with
+  /// returns whether it was found
+  /// for QCheckBox and QTextEdit, the signal names not derived from the user
+  /// property
+  static bool propertyInformation(QObject* object, 
+    QString& property, QString& signal);
+
+  /// this function does the actual linking, and adds a range domain if one is
+  /// needed
+  static void linkObject(QObject* o, const QString& property,
+                         const QString& signal, pqSMProxy proxy,
+                         vtkSMProperty* smProperty, int index,
+                         pqPropertyManager* pm);
+  
+  /// this function does the actual un-linking, and removes a range domain if one
+  /// exists
+  static void unlinkObject(QObject* o, const QString& property,
+                         const QString& signal, pqSMProxy proxy,
+                         vtkSMProperty* smProperty, int index,
+                         pqPropertyManager* pm);
 };
 
 #endif

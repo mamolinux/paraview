@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqDisplayProxyEditorWidget.h,v $
+   Module:    pqDisplayProxyEditorWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -58,14 +58,16 @@ public:
   void setView(pqView* view);
   void setOutputPort(pqOutputPort* port);
 
-  /// Set the representation to edit. If NULL, source and view must be set so
-  /// that the widget can show a default GUI which allows the user to
-  /// turn visibility on which entails creating a new representation.
-  void setRepresentation(pqRepresentation*);
+
   pqRepresentation* getRepresentation() const;
 
 public slots:
   void reloadGUI();
+
+  /// Set the representation to edit. If NULL, source and view must be set so
+  /// that the widget can show a default GUI which allows the user to
+  /// turn visibility on which entails creating a new representation.
+  void setRepresentation(pqRepresentation*);
 
 signals:
   /// Fired when the browser begins performing an undoable change.

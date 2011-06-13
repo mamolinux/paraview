@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkKdTreeManager.h,v $
+  Module:    vtkKdTreeManager.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class VTK_EXPORT vtkKdTreeManager : public vtkObject
 {
 public:
   static vtkKdTreeManager* New();
-  vtkTypeRevisionMacro(vtkKdTreeManager, vtkObject);
+  vtkTypeMacro(vtkKdTreeManager, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -65,6 +65,7 @@ protected:
 
   void AddDataSetToKdTree(vtkDataSet *data);
 
+  bool KdTreeInitialized;
   vtkAlgorithm* StructuredProducer;
   vtkPKdTree* KdTree;
   int NumberOfPieces;

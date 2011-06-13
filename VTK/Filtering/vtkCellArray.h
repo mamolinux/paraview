@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCellArray.h,v $
+  Module:    vtkCellArray.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -40,7 +40,7 @@
 class VTK_FILTERING_EXPORT vtkCellArray : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkCellArray,vtkObject);
+  vtkTypeMacro(vtkCellArray,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -54,8 +54,7 @@ public:
 
   // Description:
   // Free any memory and reset to an empty state.
-  void Initialize() 
-    {this->Ia->Initialize();}
+  void Initialize(); 
 
   // Description:
   // Get the number of cells in the array.
@@ -291,7 +290,7 @@ inline void vtkCellArray::UpdateCellCount(int npts)
 //----------------------------------------------------------------------------
 inline vtkIdType vtkCellArray::InsertNextCell(vtkCell *cell)
 {
-  int npts = cell->GetNumberOfPoints();
+  vtkIdType npts = cell->GetNumberOfPoints();
   vtkIdType i = this->Ia->GetMaxId() + 1;
   vtkIdType *ptr = this->Ia->WritePointer(i,npts+1);
   

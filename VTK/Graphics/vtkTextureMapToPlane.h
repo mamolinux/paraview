@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTextureMapToPlane.h,v $
+  Module:    vtkTextureMapToPlane.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,7 +31,7 @@
 // three point method the axes do not have to be orthogonal.
 
 // .SECTION See Also
-// vtkTextureMapToBox vtkPlaneSource vtkTextureMapToCylinder
+//  vtkPlaneSource vtkTextureMapToCylinder
 // vtkTextureMapToSphere vtkThresholdTextureCoords
 
 #ifndef __vtkTextureMapToPlane_h
@@ -42,7 +42,7 @@
 class VTK_GRAPHICS_EXPORT vtkTextureMapToPlane : public vtkDataSetAlgorithm 
 {
 public:
-  vtkTypeRevisionMacro(vtkTextureMapToPlane,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkTextureMapToPlane,vtkDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

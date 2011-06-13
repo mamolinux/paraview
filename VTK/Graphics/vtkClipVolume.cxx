@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkClipVolume.cxx,v $
+  Module:    vtkClipVolume.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -33,8 +33,8 @@
 #include "vtkCellArray.h"
 #include "vtkIdTypeArray.h"
 #include "vtkUnsignedCharArray.h"
+#include "vtkIncrementalPointLocator.h"
 
-vtkCxxRevisionMacro(vtkClipVolume, "$Revision: 1.71 $");
 vtkStandardNewMacro(vtkClipVolume);
 vtkCxxSetObjectMacro(vtkClipVolume,ClipFunction,vtkImplicitFunction);
 
@@ -61,6 +61,10 @@ vtkClipVolume::vtkClipVolume(vtkImplicitFunction *cf)
   vtkUnstructuredGrid *output2 = vtkUnstructuredGrid::New();
   this->GetExecutive()->SetOutputData(1, output2);
   output2->Delete();
+
+  // by default process active point scalars
+  this->SetInputArrayToProcess(0,0,0,vtkDataObject::FIELD_ASSOCIATION_POINTS,
+                               vtkDataSetAttributes::SCALARS);
 }
 
 vtkClipVolume::~vtkClipVolume()
@@ -116,7 +120,7 @@ int vtkClipVolume::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkImageData *input = vtkImageData::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkUnstructuredGrid *output = vtkUnstructuredGrid::SafeDownCast(
@@ -225,7 +229,7 @@ int vtkClipVolume::RequestData(
     }
   else //using input scalars
     {
-    clipScalars = inPD->GetScalars();
+    clipScalars = this->GetInputArrayToProcess(0,inputVector);
     if ( !clipScalars )
       {
       vtkErrorMacro(<<"Cannot clip without clip function or input scalars");
@@ -281,7 +285,7 @@ int vtkClipVolume::RequestData(
   for ( k=0; k < numKCells && !abort; k++)
     {
     // Check for progress and abort on every z-slice
-    this->UpdateProgress((double)k / numKCells);
+    this->UpdateProgress(static_cast<double>(k) / numKCells);
     abort = this->GetAbortExecute();
     for ( j=0; j < numJCells; j++)
       {
@@ -644,7 +648,7 @@ void vtkClipVolume::ClipVoxel(double value, vtkDataArray *cellScalars,
 
 // Specify a spatial locator for merging points. By default, 
 // an instance of vtkMergePoints is used.
-void vtkClipVolume::SetLocator(vtkPointLocator *locator)
+void vtkClipVolume::SetLocator(vtkIncrementalPointLocator *locator)
 {
   if ( this->Locator == locator ) 
     {

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSimpleScalarTree.cxx,v $
+  Module:    vtkSimpleScalarTree.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 
-vtkCxxRevisionMacro(vtkSimpleScalarTree, "$Revision: 1.8 $");
 vtkStandardNewMacro(vtkSimpleScalarTree);
 
 class vtkScalarNode {};
@@ -106,7 +105,8 @@ void vtkSimpleScalarTree::BuildTree()
   
   // Compute the number of levels in the tree
   //
-  numLeafs = (int) ceil((double)numCells/this->BranchingFactor);
+  numLeafs = static_cast<int>(
+    ceil(static_cast<double>(numCells)/this->BranchingFactor));
   for (prod=1, numNodes=1, this->Level=0; 
        prod < numLeafs && this->Level <= this->MaxLevel; this->Level++ )
     {
@@ -158,7 +158,8 @@ void vtkSimpleScalarTree::BuildTree()
     {
     parentOffset = offset - prod/this->BranchingFactor;
     prod /= this->BranchingFactor;
-    numParentLeafs = (int) ceil((double)numLeafs/this->BranchingFactor);
+    numParentLeafs = static_cast<int>(
+      ceil(static_cast<double>(numLeafs)/this->BranchingFactor));
 
     for ( leaf=0, node=0; node < numParentLeafs; node++ )
       {

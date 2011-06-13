@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMFileSeriesReaderProxy.cxx,v $
+  Module:    vtkSMFileSeriesReaderProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkSMProxyProperty.h"
 
 vtkStandardNewMacro(vtkSMFileSeriesReaderProxy);
-vtkCxxRevisionMacro(vtkSMFileSeriesReaderProxy, "$Revision: 1.1 $");
 
 //-----------------------------------------------------------------------------
 vtkSMFileSeriesReaderProxy::vtkSMFileSeriesReaderProxy()

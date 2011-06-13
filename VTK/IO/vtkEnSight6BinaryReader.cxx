@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkEnSight6BinaryReader.cxx,v $
+  Module:    vtkEnSight6BinaryReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,9 +18,9 @@
 #include "vtkCellData.h"
 #include "vtkCharArray.h"
 #include "vtkFloatArray.h"
-#include "vtkMultiBlockDataSet.h"
 #include "vtkIdList.h"
 #include "vtkIdTypeArray.h"
+#include "vtkMultiBlockDataSet.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkPolyData.h"
@@ -33,7 +33,6 @@
 #include <ctype.h>
 #include <vtkstd/string>
 
-vtkCxxRevisionMacro(vtkEnSight6BinaryReader, "$Revision: 1.53 $");
 vtkStandardNewMacro(vtkEnSight6BinaryReader);
 
 //----------------------------------------------------------------------------
@@ -46,6 +45,8 @@ vtkEnSight6BinaryReader::vtkEnSight6BinaryReader()
   this->IFile = NULL;
 
   this->FileSize = 0;
+
+  this->ElementIdsListed = 0;
 }
 
 //----------------------------------------------------------------------------
@@ -857,15 +858,17 @@ int vtkEnSight6BinaryReader::ReadMeasuredGeometryFile(
    }
   else
     {
+    vtkIdType id;
     for (i = 0; i < this->NumberOfMeasuredPoints; i++)
       {
+      id = pointIds[i];
       points->InsertNextPoint(coords[3*i], coords[3*i+1], coords[3*i+2]);
-      pd->InsertNextCell(VTK_VERTEX, 1, (vtkIdType*)&pointIds[i]);
+      pd->InsertNextCell(VTK_VERTEX, 1, &id);
       }
     }
 
   pd->SetPoints(points);
-  output->SetDataSet(this->NumberOfGeometryParts, 0, pd);
+  this->AddToBlock(output, this->NumberOfGeometryParts, pd);
   
   points->Delete();
   pd->Delete();
@@ -946,9 +949,8 @@ int vtkEnSight6BinaryReader::ReadScalarsPerNode(
           }
         else
           {
-          numPts = static_cast<vtkDataSet*>(
-            compositeOutput->GetDataSet(this->NumberOfGeometryParts, 0))->
-            GetNumberOfPoints();
+          numPts = this->GetDataSetFromBlock(
+            compositeOutput, this->NumberOfGeometryParts)->GetNumberOfPoints();
           }
 
         // Here I am assuming that we are skiping over data
@@ -970,8 +972,8 @@ int vtkEnSight6BinaryReader::ReadScalarsPerNode(
         partId--;
         realId = this->InsertNewPartId(partId);
         this->ReadLine(line); // block
-        numPts = static_cast<vtkDataSet*>(
-          compositeOutput->GetDataSet(realId, 0))->GetNumberOfPoints();
+        numPts = this->GetDataSetFromBlock(
+          compositeOutput, realId)->GetNumberOfPoints();
 
         // Here I am assuming that we are skiping over data
         // we do not need to read.
@@ -1009,9 +1011,8 @@ int vtkEnSight6BinaryReader::ReadScalarsPerNode(
       }
     else
       {
-      numPts = static_cast<vtkDataSet*>(
-        compositeOutput->GetDataSet(this->NumberOfGeometryParts, 0))->
-        GetNumberOfPoints();
+      numPts = this->GetDataSetFromBlock(compositeOutput,
+        this->NumberOfGeometryParts)->GetNumberOfPoints();
       }
     if (component == 0)
       {
@@ -1025,7 +1026,7 @@ int vtkEnSight6BinaryReader::ReadScalarsPerNode(
       {
       partId = this->UnstructuredPartIds->GetId(0);
       scalars = static_cast<vtkFloatArray*>(
-        static_cast<vtkDataSet*>(compositeOutput->GetDataSet(partId, 0))->
+        this->GetDataSetFromBlock(compositeOutput, partId)->
         GetPointData()->GetArray(description));
       }
     scalarsRead = new float[numPts];
@@ -1041,8 +1042,7 @@ int vtkEnSight6BinaryReader::ReadScalarsPerNode(
       for (i = 0; i < numParts; i++)
         {
         partId = this->UnstructuredPartIds->GetId(i);
-        output = static_cast<vtkDataSet*>(
-          compositeOutput->GetDataSet(partId, 0));
+        output = this->GetDataSetFromBlock(compositeOutput, partId);
         if (component == 0)
           {
           scalars->SetName(description);
@@ -1061,8 +1061,8 @@ int vtkEnSight6BinaryReader::ReadScalarsPerNode(
     else
       {
       scalars->SetName(description);
-      output = static_cast<vtkDataSet*>(
-        compositeOutput->GetDataSet(this->NumberOfGeometryParts, 0));
+      output = this->GetDataSetFromBlock(
+        compositeOutput, this->NumberOfGeometryParts);
       output->GetPointData()->AddArray(scalars);
       if (!output->GetPointData()->GetScalars())
         {
@@ -1083,7 +1083,7 @@ int vtkEnSight6BinaryReader::ReadScalarsPerNode(
     sscanf(line, " part %d", &partId);
     partId--;
     realId = this->InsertNewPartId(partId);
-    output = static_cast<vtkDataSet*>(compositeOutput->GetDataSet(realId, 0));
+    output = this->GetDataSetFromBlock(compositeOutput, realId);
     if (output == NULL)
       {
       vtkErrorMacro("Could not get output for part " << partId);
@@ -1207,9 +1207,8 @@ int vtkEnSight6BinaryReader::ReadVectorsPerNode(
           }
         else
           {
-          numPts = static_cast<vtkDataSet*>(
-            compositeOutput->GetDataSet(this->NumberOfGeometryParts, 0))->
-            GetNumberOfPoints();
+          numPts = this->GetDataSetFromBlock(compositeOutput, 
+            this->NumberOfGeometryParts)->GetNumberOfPoints();
           }
         
         vectorsRead = new float[numPts*3];
@@ -1225,8 +1224,8 @@ int vtkEnSight6BinaryReader::ReadVectorsPerNode(
         partId--;
         realId = this->InsertNewPartId(partId);
         this->ReadLine(line); // block
-        numPts = static_cast<vtkDataSet*>(
-          compositeOutput->GetDataSet(realId, 0))->GetNumberOfPoints();
+        numPts = this->GetDataSetFromBlock(
+          compositeOutput, realId)->GetNumberOfPoints();
         vectorsRead = new float[numPts*3];
         
         this->ReadFloatArray(vectorsRead, numPts*3);
@@ -1254,8 +1253,8 @@ int vtkEnSight6BinaryReader::ReadVectorsPerNode(
       }
     else
       {
-      numPts = static_cast<vtkDataSet*>(
-        compositeOutput->GetDataSet(this->NumberOfGeometryParts, 0))->
+      numPts = this->GetDataSetFromBlock(
+        compositeOutput, this->NumberOfGeometryParts)->
         GetNumberOfPoints();
       }
     
@@ -1278,8 +1277,7 @@ int vtkEnSight6BinaryReader::ReadVectorsPerNode(
       for (i = 0; i < this->UnstructuredPartIds->GetNumberOfIds(); i++)
         {
         partId = this->UnstructuredPartIds->GetId(i);
-        output = static_cast<vtkDataSet*>(
-          compositeOutput->GetDataSet(partId, 0));
+        output = this->GetDataSetFromBlock(compositeOutput, partId);
         vectors->SetName(description);
         output->GetPointData()->AddArray(vectors);
         if (!output->GetPointData()->GetVectors())
@@ -1291,8 +1289,8 @@ int vtkEnSight6BinaryReader::ReadVectorsPerNode(
     else
       {
       vectors->SetName(description);
-      output = static_cast<vtkDataSet*>(
-        compositeOutput->GetDataSet(this->NumberOfGeometryParts, 0));
+      output = this->GetDataSetFromBlock(
+        compositeOutput, this->NumberOfGeometryParts);
       output->GetPointData()->AddArray(vectors);
       if (!output->GetPointData()->GetVectors())
         {
@@ -1310,7 +1308,7 @@ int vtkEnSight6BinaryReader::ReadVectorsPerNode(
     sscanf(line, " part %d", &partId);
     partId--;
     realId = this->InsertNewPartId(partId);
-    output = static_cast<vtkDataSet*>(compositeOutput->GetDataSet(realId, 0));
+    output = this->GetDataSetFromBlock(compositeOutput, realId);
     this->ReadLine(line); // block
     numPts = output->GetNumberOfPoints();
     vectors = vtkFloatArray::New();
@@ -1424,8 +1422,8 @@ int vtkEnSight6BinaryReader::ReadTensorsPerNode(
         partId--;
         realId = this->InsertNewPartId(partId);
         this->ReadLine(line); // block
-        numPts = static_cast<vtkDataSet*>(
-          compositeOutput->GetDataSet(realId, 0))->GetNumberOfPoints();
+        numPts = this->GetDataSetFromBlock(
+          compositeOutput, realId)->GetNumberOfPoints();
         tensorsRead = new float[numPts*6];
         this->ReadFloatArray(tensorsRead, numPts*6);
 
@@ -1468,7 +1466,7 @@ int vtkEnSight6BinaryReader::ReadTensorsPerNode(
       {
       partId = this->UnstructuredPartIds->GetId(i);
       tensors->SetName(description);
-      static_cast<vtkDataSet*>(compositeOutput->GetDataSet(partId, 0))->
+      this->GetDataSetFromBlock(compositeOutput, partId)->
         GetPointData()->AddArray(tensors);
       }
     tensors->Delete();
@@ -1481,7 +1479,7 @@ int vtkEnSight6BinaryReader::ReadTensorsPerNode(
     sscanf(line, " part %d", &partId);
     partId--;
     realId = this->InsertNewPartId(partId);
-    output = static_cast<vtkDataSet*>(compositeOutput->GetDataSet(realId, 0));
+    output = this->GetDataSetFromBlock(compositeOutput, realId);
     this->ReadLine(line); // block
     numPts = output->GetNumberOfPoints();
     tensors = vtkFloatArray::New();
@@ -1580,8 +1578,8 @@ int vtkEnSight6BinaryReader::ReadScalarsPerElement(
         sscanf(line, " part %d", &partId);
         partId--; // EnSight starts #ing with 1.
         realId = this->InsertNewPartId(partId);
-        numCells = static_cast<vtkDataSet*>(
-          compositeOutput->GetDataSet(realId, 0))->GetNumberOfCells();
+        numCells = this->GetDataSetFromBlock(
+          compositeOutput, realId)->GetNumberOfCells();
         lineRead = this->ReadLine(line); // element type or "block"
         
         // need to find out from CellIds how many cells we have of this element
@@ -1636,7 +1634,7 @@ int vtkEnSight6BinaryReader::ReadScalarsPerElement(
     sscanf(line, " part %d", &partId);
     partId--; // EnSight starts #ing with 1.
     realId = this->InsertNewPartId(partId);
-    output = static_cast<vtkDataSet*>(compositeOutput->GetDataSet(realId, 0));
+    output = this->GetDataSetFromBlock(compositeOutput, realId);
     numCells = output->GetNumberOfCells();
     lineRead = this->ReadLine(line); // element type or "block"
     if (component == 0)
@@ -1782,8 +1780,8 @@ int vtkEnSight6BinaryReader::ReadVectorsPerElement(
         sscanf(line, " part %d", &partId);
         partId--; // EnSight starts #ing with 1.
         realId = this->InsertNewPartId(partId);
-        numCells = static_cast<vtkDataSet*>(
-          compositeOutput->GetDataSet(realId, 0))->GetNumberOfCells();
+        numCells = this->GetDataSetFromBlock(
+          compositeOutput, realId)->GetNumberOfCells();
         lineRead = this->ReadLine(line); // element type or "block"
         
         // need to find out from CellIds how many cells we have of this element
@@ -1837,7 +1835,7 @@ int vtkEnSight6BinaryReader::ReadVectorsPerElement(
     sscanf(line, " part %d", &partId);
     partId--; // EnSight starts #ing with 1.
     realId = this->InsertNewPartId(partId);
-    output = static_cast<vtkDataSet*>(compositeOutput->GetDataSet(realId, 0));
+    output = this->GetDataSetFromBlock(compositeOutput, realId);
     numCells = output->GetNumberOfCells();
     lineRead = this->ReadLine(line); // element type or "block"
     vectors->SetNumberOfTuples(numCells);
@@ -1969,8 +1967,8 @@ int vtkEnSight6BinaryReader::ReadTensorsPerElement(
         sscanf(line, " part %d", &partId);
         partId--; // EnSight starts #ing with 1.
         realId = this->InsertNewPartId(partId);
-        numCells = static_cast<vtkDataSet*>(
-          compositeOutput->GetDataSet(realId, 0))->GetNumberOfCells();
+        numCells = this->GetDataSetFromBlock(
+          compositeOutput, realId)->GetNumberOfCells();
         lineRead = this->ReadLine(line); // element type or "block"
         
         // need to find out from CellIds how many cells we have of this element
@@ -2025,7 +2023,7 @@ int vtkEnSight6BinaryReader::ReadTensorsPerElement(
     sscanf(line, " part %d", &partId);
     partId--; // EnSight starts #ing with 1.
     realId = this->InsertNewPartId(partId);
-    output = static_cast<vtkDataSet*>(compositeOutput->GetDataSet(realId, 0));
+    output = this->GetDataSetFromBlock(compositeOutput, realId);
     numCells = output->GetNumberOfCells();
     lineRead = this->ReadLine(line); // element type or "block"
     tensors->SetNumberOfTuples(numCells);
@@ -2116,33 +2114,24 @@ int vtkEnSight6BinaryReader::CreateUnstructuredGridOutput(
 
   this->NumberOfNewOutputs++;
   
-  if (compositeOutput->GetDataSet(partId, 0) == NULL ||
-      ! compositeOutput->GetDataSet(partId, 0)->IsA("vtkUnstructuredGrid"))
+  if (this->GetDataSetFromBlock(compositeOutput, partId) == NULL ||
+    !this->GetDataSetFromBlock(compositeOutput, partId)->IsA("vtkUnstructuredGrid"))
     {
     vtkDebugMacro("creating new unstructured output");
     vtkUnstructuredGrid* ugrid = vtkUnstructuredGrid::New();
-    compositeOutput->SetDataSet(partId, 0, ugrid);
+    this->AddToBlock(compositeOutput, partId, ugrid);
     ugrid->Delete();
     
     this->UnstructuredPartIds->InsertNextId(partId);
     }
   
   vtkUnstructuredGrid* output = vtkUnstructuredGrid::SafeDownCast(
-    compositeOutput->GetDataSet(partId, 0));    
-
-  vtkCharArray* nmArray =  vtkCharArray::New();
-  nmArray->SetName("Name");
-  size_t len = strlen(name);
-  nmArray->SetNumberOfTuples(static_cast<vtkIdType>(len)+1);
-  char* copy = nmArray->GetPointer(0);
-  memcpy(copy, name, len);
-  copy[len] = '\0';
-  output->GetFieldData()->AddArray(nmArray);
-  nmArray->Delete();
+    this->GetDataSetFromBlock(compositeOutput, partId));
+  this->SetBlockName(compositeOutput, partId, name);
 
   // Clear all cell ids from the last execution, if any.
   idx = this->UnstructuredPartIds->IsId(partId);
-  for (i = 0; i < 16; i++)
+  for (i = 0; i < vtkEnSightReader::NUMBER_OF_ELEMENT_TYPES; i++)
     {
     this->GetCellIds(idx, i)->Reset();
     }
@@ -2687,7 +2676,7 @@ int vtkEnSight6BinaryReader::CreateUnstructuredGridOutput(
     lineRead = this->ReadLine(line);
     }
 
-  ((vtkUnstructuredGrid*)compositeOutput->GetDataSet(partId, 0))->
+  ((vtkUnstructuredGrid*)this->GetDataSetFromBlock(compositeOutput, partId))->
     SetPoints(this->UnstructuredPoints);
   return lineRead;
 }
@@ -2709,27 +2698,18 @@ int vtkEnSight6BinaryReader::CreateStructuredGridOutput(
   
   this->NumberOfNewOutputs++;
   
-  if (compositeOutput->GetDataSet(partId, 0) == NULL ||
-      ! compositeOutput->GetDataSet(partId, 0)->IsA("vtkStructuredGrid"))
+  if (this->GetDataSetFromBlock(compositeOutput, partId) == NULL ||
+    !this->GetDataSetFromBlock(compositeOutput, partId)->IsA("vtkStructuredGrid"))
     {
     vtkDebugMacro("creating new structured grid output");
     vtkStructuredGrid* sgrid = vtkStructuredGrid::New();
-    compositeOutput->SetDataSet(partId, 0, sgrid);
+    this->AddToBlock(compositeOutput, partId, sgrid);
     sgrid->Delete();
     }
 
   vtkStructuredGrid* output = vtkStructuredGrid::SafeDownCast(
-    compositeOutput->GetDataSet(partId, 0));    
-
-  vtkCharArray* nmArray =  vtkCharArray::New();
-  nmArray->SetName("Name");
-  size_t len = strlen(name);
-  nmArray->SetNumberOfTuples(static_cast<vtkIdType>(len)+1);
-  char* copy = nmArray->GetPointer(0);
-  memcpy(copy, name, len);
-  copy[len] = '\0';
-  output->GetFieldData()->AddArray(nmArray);
-  nmArray->Delete();
+    this->GetDataSetFromBlock(compositeOutput, partId));    
+  this->SetBlockName(compositeOutput, partId, name);
   
   if (sscanf(line, " %*s %s", subLine) == 1)
     {

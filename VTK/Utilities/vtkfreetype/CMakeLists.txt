@@ -29,7 +29,6 @@ SET (FREETYPE_SRCS
   src/cache/ftcache.c
   src/cff/cff.c
   src/cid/type1cid.c
-  src/gzip/ftgzip.c
   src/lzw/ftlzw.c
   src/pcf/pcf.c
   src/pfr/pfr.c
@@ -89,11 +88,13 @@ ELSE (UNIX)
 ENDIF (UNIX)
 
 #
-# Apple flags and specific drivers
+# freetype can be optionally built with support for resource
+# fork-based Mac fonts. That support requires linking against
+# Mac OS X frameworks, and so is disabled if using X11.
 #
-IF (APPLE)
-  SET (VTKFREETYPE_USE_CARBON 0)
-ENDIF (APPLE)
+IF (APPLE AND NOT VTK_USE_X)
+  SET (VTKFREETYPE_MAC_FONT_SUPPORT 1)
+ENDIF (APPLE AND NOT VTK_USE_X)
 
 #
 # Define the library (and install it)
@@ -101,12 +102,12 @@ ENDIF (APPLE)
 ADD_LIBRARY (vtkfreetype ${FREETYPE_SRCS})
 
 #
-# freetype can be optionally built using some Mac OS X-only
-# APIs.  Incase they are used, we link against Carbon
+# If we want freetype's Mac font support we need to link against
+# a couple of Mac OS X frameworks.
 #
-IF (APPLE)
-    TARGET_LINK_LIBRARIES (vtkfreetype "-framework Carbon")
-ENDIF (APPLE)
+IF (APPLE AND VTKFREETYPE_MAC_FONT_SUPPORT)
+    TARGET_LINK_LIBRARIES (vtkfreetype "-framework ApplicationServices -framework CoreServices")
+ENDIF (APPLE AND VTKFREETYPE_MAC_FONT_SUPPORT)
 
 # Apply user-defined properties to the library target.
 IF(VTK_LIBRARY_PROPERTIES)
@@ -133,3 +134,35 @@ ADD_DEFINITIONS (-DVTKFREETYPE)
 CONFIGURE_FILE (${VTKFREETYPE_SOURCE_DIR}/include/vtkFreeTypeConfig.h.in
                 ${VTKFREETYPE_BINARY_DIR}/include/vtkFreeTypeConfig.h)
 
+
+#
+# Install headers
+#
+#
+IF(NOT VTK_INSTALL_NO_DEVELOPMENT)
+  INSTALL(FILES
+    ${VTKFREETYPE_SOURCE_DIR}/include/ft2build.h
+    ${VTKFREETYPE_SOURCE_DIR}/include/vtk_freetype_mangle.h
+    ${VTKFREETYPE_SOURCE_DIR}/include/vtk_ftmodule.h
+    ${VTKFREETYPE_BINARY_DIR}/include/vtkFreeTypeConfig.h
+    DESTINATION ${VTK_INSTALL_INCLUDE_DIR_CM24}/vtkfreetype/include
+    COMPONENT Development)
+
+  file(GLOB freetype_headers 
+    "${VTKFREETYPE_SOURCE_DIR}/include/freetype/*.h")
+  INSTALL(FILES ${freetype_headers}
+    DESTINATION ${VTK_INSTALL_INCLUDE_DIR_CM24}/vtkfreetype/include/freetype
+    COMPONENT Development)
+
+  file(GLOB freetype_config_headers 
+    "${VTKFREETYPE_SOURCE_DIR}/include/freetype/config/*.h")
+  INSTALL(FILES ${freetype_config_headers}
+    DESTINATION ${VTK_INSTALL_INCLUDE_DIR_CM24}/vtkfreetype/include/freetype/config
+    COMPONENT Development)
+
+  file(GLOB freetype_internal_headers 
+    "${VTKFREETYPE_SOURCE_DIR}/include/freetype/internal/*.h")
+  INSTALL(FILES ${freetype_internal_headers}
+    DESTINATION ${VTK_INSTALL_INCLUDE_DIR_CM24}/vtkfreetype/include/freetype/internal
+    COMPONENT Development)
+ENDIF(NOT VTK_INSTALL_NO_DEVELOPMENT)

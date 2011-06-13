@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkClientServerInterpreter.h,v $
+  Module:    vtkClientServerInterpreter.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -42,12 +42,8 @@ typedef int (*vtkClientServerCommandFunction)(vtkClientServerInterpreter*,
                                               vtkClientServerStream& result);
 
 // Description:
-// The type of a new-instance function.  One such function is
-// generated per library of wrappers.  It knows how to create
-// instances of any of the classes included in the library.
-typedef int (*vtkClientServerNewInstanceFunction)(vtkClientServerInterpreter*,
-                                                  const char* name,
-                                                  vtkClientServerID id);
+// The type of a new-instance function.
+typedef vtkObjectBase* (*vtkClientServerNewInstanceFunction)();
 
 // Description:
 // A pointer to this struct is sent as call data when an ErrorEvent is
@@ -65,7 +61,7 @@ class VTK_CLIENT_SERVER_EXPORT vtkClientServerInterpreter : public vtkObject
 {
 public:
   static vtkClientServerInterpreter* New();
-  vtkTypeRevisionMacro(vtkClientServerInterpreter, vtkObject);
+  vtkTypeMacro(vtkClientServerInterpreter, vtkObject);
 
   // Description:
   // Process all messages in a given vtkClientServerStream.  Return 1
@@ -126,7 +122,8 @@ public:
 
   // Description:
   // Add a function used to create new objects.
-  void AddNewInstanceFunction(vtkClientServerNewInstanceFunction f);
+  void AddNewInstanceFunction(const char*cname,
+                              vtkClientServerNewInstanceFunction f);
 
   // Description:
   // The callback data structure passed to observers looking for VTK
@@ -146,6 +143,8 @@ public:
   // 1 for success and 0 for failure.
   int Load(const char* moduleName);
   int Load(const char* moduleName, const char*const* optionalPaths);
+
+
 protected:
   // constructor and destructor
   vtkClientServerInterpreter();

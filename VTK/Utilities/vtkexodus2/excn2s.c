@@ -36,12 +36,6 @@
 *
 * excn2s - ex_cvt_nodes_to_sides: convert nodes to sides
 *
-* author - Sandia National Laboratories
-*          Vic Yarberry    - Original
-*
-*
-* environment - UNIX
-*
 * entry conditions - 
 *   input parameters:
 *       int     exoid                   exodus file id
@@ -57,7 +51,7 @@
 *
 * revision history - 
 *
-*  $Id: excn2s.c,v 1.10 2006/12/03 11:08:43 dcthomp Exp $
+*  Id
 *
 *****************************************************************************/
 
@@ -67,15 +61,25 @@
 #include "exodusII.h"
 #include "exodusII_int.h"
 
-/*
+/*!
  * This routine is designed to take the results from retrieving the ExodusI
  * style concatenated side sets to the Exodus II V 2.0 definition
  * uses the element id to get the  coordinate node list,  element block
  * connectivity, element type to
  * convert the side set node list to a side/face list. 
 
- Algorithm:
+ *  \param    exoid                   exodus file id
+ *  \param    *num_elem_per_set       number of element per set
+ *  \param    *num_nodes_per_set      number of nodes per set
+ *  \param    *side_sets_elem_index   index array of elements into elem list
+ *  \param    *side_sets_node_index   index array of nodes
+ *  \param    *side_sets_elem_list    array of elements
+ *  \param    *side_sets_node_list    array of nodes
+ *  \param[out]    *side_sets_side_list    array of sides/faces
 
+ <b>Algorithm:</b>
+
+\verbatim
   Read elem_block_ids --> elem_blk_id[array]
 
   Read element block parameters --> elem_blk_parms[array]
@@ -84,40 +88,27 @@
 
   Build side set element to side set node list index --> ss_elem_node_ndx[array]
 
-  For each element in the side_set_elem_list
-  {
-    If Jth element is not in current element block (e.g. J>elem_ctr)
-    {
+  For each element in the side_set_elem_list  {
+    If Jth element is not in current element block (e.g. J>elem_ctr) {
       get element block parameters (num_elem_in_blk, ...)
-
       elem_ctr += num_elem_in_blk
 
-
       free old connectity array space 
-
       allocate connectivity array: size=num_elem_in_blk*num_nodes_per_elem
-
       get connectivity array
     }
 
-    If Jth element is in current element block (e.g. J<=elem_ctr)
-    {
-      For each node in element (linear search of up to num_nodes_per_elem)
-      {
-        If side set element node[1] == element node[i]
-        {
-          Case element type = Hex
-          {
+    If Jth element is in current element block (e.g. J<=elem_ctr) {
+      For each node in element (linear search of up to num_nodes_per_elem) {
+        If side set element node[1] == element node[i] {
+          Case element type = Hex {
             If side set element node[2] == element node[Hex_table[i,1]]
-
               Jth side = Hex_table[i,2]
 
-            break
+             break
           }
-          Case element type = Wedge
-          {
+          Case element type = Wedge {
             If side set element node[2] == element node[Wedge_table[i,1]]
-
               Jth side = Wedge_table[i,2]
 
             break
@@ -126,46 +117,32 @@
       }
     }
   }
-         
- 
-
-
-
-
+\endverbatim
 
  */
 
 int ex_cvt_nodes_to_sides(int exoid,
                           int *num_elem_per_set,
                           int *num_nodes_per_set,
-                          int *side_sets_elem_index,
-                          int *side_sets_node_index,
+                          int * side_sets_elem_index, /* unused */ 
+                          int * side_sets_node_index, /* unused */
                           int *side_sets_elem_list,
                           int *side_sets_node_list,
                           int *side_sets_side_list)
 {
-  int i, j, k, m, n;
+  size_t m;
+  int i, j, k, n;
   int  num_side_sets, num_elem_blks;
   int tot_num_elem = 0, tot_num_ss_elem = 0, elem_num = 0, ndim;
-  int *elem_blk_ids, *connect = 0;
+  int *elem_blk_ids, *connect;
   int *ss_elem_ndx, *ss_elem_node_ndx, *ss_parm_ndx;
   int elem_ctr, node_ctr, elem_num_pos;
   int num_elem_in_blk, num_nodes_per_elem, num_node_per_side, num_attr;
-  int *same_elem_type, el_type = -1;
+  int *same_elem_type, el_type;
   float fdum;
   char *cdum, elem_type[MAX_STR_LENGTH+1];
 
-  struct elem_blk_parm
-  {
-    char elem_type[MAX_STR_LENGTH+1];
-    int elem_blk_id;
-    int num_elem_in_blk;
-    int num_nodes_per_elem;
-    int num_nodes_per_side;
-    int num_attr;
-    int elem_ctr;
-    int elem_type_val;
-  } *elem_blk_parms;
+  struct elem_blk_parm  *elem_blk_parms;
 
 /* node to side translation tables - 
      These tables are used to look up the side number based on the
@@ -353,152 +330,152 @@ int ex_cvt_nodes_to_sides(int exoid,
     elem_blk_parms[i].num_nodes_per_elem = num_nodes_per_elem;
     elem_blk_parms[i].num_attr = num_attr;
 
-    for (m=0; m < (int)strlen(elem_type); m++)
-      elem_blk_parms[i].elem_type[m] = (char)
-              toupper((int)elem_type[m]);
+    for (m=0; m < strlen(elem_type); m++)
+      elem_blk_parms[i].elem_type[m] = 
+              (char)toupper(elem_type[m]);
     elem_blk_parms[i].elem_type[m] = '\0';
 
     if (strncmp(elem_blk_parms[i].elem_type,"CIRCLE",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = CIRCLE;
+      elem_blk_parms[i].elem_type_val = EX_EL_CIRCLE;
       /* set side set node stride */
-        elem_blk_parms[i].num_nodes_per_side = 1;
+        elem_blk_parms[i].num_nodes_per_side[0] = 1;
     }
     else if (strncmp(elem_blk_parms[i].elem_type,"SPHERE",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = SPHERE;
+      elem_blk_parms[i].elem_type_val = EX_EL_SPHERE;
       /* set side set node stride */
-        elem_blk_parms[i].num_nodes_per_side = 1;
+        elem_blk_parms[i].num_nodes_per_side[0] = 1;
     }
     else if (strncmp(elem_blk_parms[i].elem_type,"QUAD",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = QUAD;
+      elem_blk_parms[i].elem_type_val = EX_EL_QUAD;
       /* determine side set node stride */
       if (elem_blk_parms[i].num_nodes_per_elem == 4)
-        elem_blk_parms[i].num_nodes_per_side = 2;
+        elem_blk_parms[i].num_nodes_per_side[0] = 2;
       else if (elem_blk_parms[i].num_nodes_per_elem == 5)
-        elem_blk_parms[i].num_nodes_per_side = 2;
+        elem_blk_parms[i].num_nodes_per_side[0] = 2;
       else 
-        elem_blk_parms[i].num_nodes_per_side = 3;
+        elem_blk_parms[i].num_nodes_per_side[0] = 3;
     }
     else if (strncmp(elem_blk_parms[i].elem_type,"TRIANGLE",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = TRIANGLE;
+      elem_blk_parms[i].elem_type_val = EX_EL_TRIANGLE;
       /* determine side set node stride */
       if (ndim == 2)  /* 2d TRIs */
       {
         if (elem_blk_parms[i].num_nodes_per_elem == 3)
-          elem_blk_parms[i].num_nodes_per_side = 2;
+          elem_blk_parms[i].num_nodes_per_side[0] = 2;
         else 
-          elem_blk_parms[i].num_nodes_per_side = 3;
+          elem_blk_parms[i].num_nodes_per_side[0] = 3;
       }
       else if (ndim == 3)  /* 3d TRIs */
       {
-        elem_blk_parms[i].elem_type_val = TRISHELL;
-        elem_blk_parms[i].num_nodes_per_side =
+        elem_blk_parms[i].elem_type_val = EX_EL_TRISHELL;
+        elem_blk_parms[i].num_nodes_per_side[0] =
           elem_blk_parms[i].num_nodes_per_elem;
       }
     }
     else if (strncmp(elem_blk_parms[i].elem_type,"SHELL",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = SHELL;
+      elem_blk_parms[i].elem_type_val = EX_EL_SHELL;
       /* determine side set node stride */
       if (elem_blk_parms[i].num_nodes_per_elem == 2)
       {
         /* 2d SHELL; same as BEAM or TRUSS or BAR */
-        elem_blk_parms[i].num_nodes_per_side = 2;
-        elem_blk_parms[i].elem_type_val = BEAM;
+        elem_blk_parms[i].num_nodes_per_side[0] = 2;
+        elem_blk_parms[i].elem_type_val = EX_EL_BEAM;
       }
       else if (elem_blk_parms[i].num_nodes_per_elem == 4)
-        elem_blk_parms[i].num_nodes_per_side = 4;
+        elem_blk_parms[i].num_nodes_per_side[0] = 4;
       else
-        elem_blk_parms[i].num_nodes_per_side = 8;
+        elem_blk_parms[i].num_nodes_per_side[0] = 8;
     }
     else if (strncmp(elem_blk_parms[i].elem_type,"HEX",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = HEX;
+      elem_blk_parms[i].elem_type_val = EX_EL_HEX;
       /* determine side set node stride */
       if (elem_blk_parms[i].num_nodes_per_elem == 8)
-        elem_blk_parms[i].num_nodes_per_side = 4;
+        elem_blk_parms[i].num_nodes_per_side[0] = 4;
       else if (elem_blk_parms[i].num_nodes_per_elem == 9)
-        elem_blk_parms[i].num_nodes_per_side = 4;
+        elem_blk_parms[i].num_nodes_per_side[0] = 4;
       else if (elem_blk_parms[i].num_nodes_per_elem == 12)  /* HEXSHELL */
-        elem_blk_parms[i].num_nodes_per_side = 4;
+        elem_blk_parms[i].num_nodes_per_side[0] = 4;
       else if (elem_blk_parms[i].num_nodes_per_elem == 27)
-        elem_blk_parms[i].num_nodes_per_side = 9;
+        elem_blk_parms[i].num_nodes_per_side[0] = 9;
       else
-        elem_blk_parms[i].num_nodes_per_side = 8;
+        elem_blk_parms[i].num_nodes_per_side[0] = 8;
     }
     else if (strncmp(elem_blk_parms[i].elem_type,"TETRA",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = TETRA;
+      elem_blk_parms[i].elem_type_val = EX_EL_TETRA;
       /* determine side set node stride */
       if (elem_blk_parms[i].num_nodes_per_elem == 4)
-        elem_blk_parms[i].num_nodes_per_side = 3;
+        elem_blk_parms[i].num_nodes_per_side[0] = 3;
       else if (elem_blk_parms[i].num_nodes_per_elem == 8)
-        elem_blk_parms[i].num_nodes_per_side = 4;
+        elem_blk_parms[i].num_nodes_per_side[0] = 4;
       else
-        elem_blk_parms[i].num_nodes_per_side = 6;
+        elem_blk_parms[i].num_nodes_per_side[0] = 6;
     }
     else if (strncmp(elem_blk_parms[i].elem_type,"WEDGE",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = WEDGE;
+      elem_blk_parms[i].elem_type_val = EX_EL_WEDGE;
       /* determine side set node stride */
       if (elem_blk_parms[i].num_nodes_per_elem == 6)
-        elem_blk_parms[i].num_nodes_per_side = 4;
+        elem_blk_parms[i].num_nodes_per_side[0] = 4;
       else
-        elem_blk_parms[i].num_nodes_per_side = 8;
+        elem_blk_parms[i].num_nodes_per_side[0] = 8;
       sprintf(errmsg,
              "Warning: WEDGE%d is assumed to have %d nodes per face",
               elem_blk_parms[i].num_nodes_per_elem,
-              elem_blk_parms[i].num_nodes_per_side);
+              elem_blk_parms[i].num_nodes_per_side[0]);
       ex_err("ex_cvt_nodes_to_sides",errmsg,EX_MSG);
     }
     else if (strncmp(elem_blk_parms[i].elem_type,"PYRAMID",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = PYRAMID;
+      elem_blk_parms[i].elem_type_val = EX_EL_PYRAMID;
       /* determine side set node stride */
       if (elem_blk_parms[i].num_nodes_per_elem == 5)
-        elem_blk_parms[i].num_nodes_per_side = 4;
+        elem_blk_parms[i].num_nodes_per_side[0] = 4;
       else
-        elem_blk_parms[i].num_nodes_per_side = 8;
+        elem_blk_parms[i].num_nodes_per_side[0] = 8;
       sprintf(errmsg,
              "Warning: PYRAMID%d is assumed to have %d nodes per face",
               elem_blk_parms[i].num_nodes_per_elem,
-              elem_blk_parms[i].num_nodes_per_side);
+              elem_blk_parms[i].num_nodes_per_side[0]);
       ex_err("ex_cvt_nodes_to_sides",errmsg,EX_MSG);
     }
     else if (strncmp(elem_blk_parms[i].elem_type,"BEAM",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = BEAM;
+      elem_blk_parms[i].elem_type_val = EX_EL_BEAM;
       /* determine side set node stride */
       if (elem_blk_parms[i].num_nodes_per_elem == 2)
-        elem_blk_parms[i].num_nodes_per_side = 2;
+        elem_blk_parms[i].num_nodes_per_side[0] = 2;
       else 
-        elem_blk_parms[i].num_nodes_per_side = 3;
+        elem_blk_parms[i].num_nodes_per_side[0] = 3;
     }
     else if ( (strncmp(elem_blk_parms[i].elem_type,"TRUSS",3) == 0) ||
               (strncmp(elem_blk_parms[i].elem_type,"BAR",3) == 0)  ||
               (strncmp(elem_blk_parms[i].elem_type,"EDGE",3) == 0) )
     {
-      elem_blk_parms[i].elem_type_val = TRUSS;
+      elem_blk_parms[i].elem_type_val = EX_EL_TRUSS;
       /* determine side set node stride */
       if (elem_blk_parms[i].num_nodes_per_elem == 2)
-        elem_blk_parms[i].num_nodes_per_side = 2;
+        elem_blk_parms[i].num_nodes_per_side[0] = 2;
       else 
-        elem_blk_parms[i].num_nodes_per_side = 3;
+        elem_blk_parms[i].num_nodes_per_side[0] = 3;
     }
     else if (strncmp(elem_blk_parms[i].elem_type,"NULL",3) == 0)
     {
-      elem_blk_parms[i].elem_type_val = '\0';
+      elem_blk_parms[i].elem_type_val = EX_EL_NULL_ELEMENT;
       /* set side set node stride */
-      elem_blk_parms[i].num_nodes_per_side = 0;
+      elem_blk_parms[i].num_nodes_per_side[0] = 0;
     }
     else
     { /* unsupported element type; no problem if no sides specified for
          this element block */
-      elem_blk_parms[i].elem_type_val = UNK;
-      elem_blk_parms[i].num_nodes_per_side = 0;
+      elem_blk_parms[i].elem_type_val = EX_EL_UNK;
+      elem_blk_parms[i].num_nodes_per_side[0] = 0;
     }
     elem_blk_parms[i].elem_blk_id = elem_blk_ids[i];    /* save id */
     elem_ctr += elem_blk_parms[i].num_elem_in_blk;
@@ -555,23 +532,26 @@ int ex_cvt_nodes_to_sides(int exoid,
 
   elem_ctr = num_elem_per_set[0];
   same_elem_type[0] = TRUE;
-  for ( i = 0, k = 0; i < tot_num_ss_elem; i++ ) {
-    for ( j = 0; j < num_elem_blks; j++ ) {
+  for (i=0,k=0;i<tot_num_ss_elem;i++)
+  {
+    for (j=0; j<num_elem_blks; j++)
+    {
       if (side_sets_elem_list[i] <= elem_blk_parms[j].elem_ctr) break;
     }
 
-    if ( i == 0 ) {
+    if (i==0) {
       el_type = elem_blk_parms[j].elem_type_val;
     } 
 
     /* determine which side set this element is in; assign to kth side set */
-    if ( i >= elem_ctr ) {
+    if (i >= elem_ctr) {
       elem_ctr += num_elem_per_set[++k];
       el_type = elem_blk_parms[j].elem_type_val;
       same_elem_type[k] = TRUE;
     }
 
-    if ( el_type != elem_blk_parms[j].elem_type_val ) same_elem_type[k] = FALSE;
+    if (el_type != elem_blk_parms[j].elem_type_val) same_elem_type[k] = FALSE;
+
   }
 
 /* Build side set element to node list index and side set element 
@@ -603,7 +583,7 @@ int ex_cvt_nodes_to_sides(int exoid,
          (same_elem_type[k])) {  /* all side set elements are same type */
        node_ctr += num_nodes_per_set[k] /num_elem_per_set[k];
     } else {
-       node_ctr += elem_blk_parms[j].num_nodes_per_side;
+       node_ctr += elem_blk_parms[j].num_nodes_per_side[0];
     }
   }
 
@@ -688,23 +668,23 @@ int ex_cvt_nodes_to_sides(int exoid,
       {
         switch (elem_blk_parms[ss_parm_ndx[ss_elem_ndx[j]]].elem_type_val)
         {
-          case CIRCLE:
-          case SPHERE:
+          case EX_EL_CIRCLE:
+          case EX_EL_SPHERE:
           {
             /* simple case: 1st node number is same as side # */
                 side_sets_side_list[ss_elem_ndx[j]] = n+1;
             break;
           }
-          case QUAD:
-          case TRIANGLE:
-          case TRUSS:
-          case BEAM:
+          case EX_EL_QUAD:
+          case EX_EL_TRIANGLE:
+          case EX_EL_TRUSS:
+          case EX_EL_BEAM:
           {
             /* simple case: 1st node number is same as side # */
                 side_sets_side_list[ss_elem_ndx[j]] = n+1;
             break;
           }
-          case TRISHELL:
+          case EX_EL_TRISHELL:
           {
             /* use table to find which node to compare to next */
             num_node_per_side = ss_elem_node_ndx[ss_elem_ndx[j]+1] - 
@@ -752,7 +732,7 @@ int ex_cvt_nodes_to_sides(int exoid,
             break;
 
           }
-          case SHELL:
+          case EX_EL_SHELL:
           {
             /* use table to find which node to compare to next */
 
@@ -813,7 +793,7 @@ int ex_cvt_nodes_to_sides(int exoid,
             break;
 
           }
-          case HEX:
+          case EX_EL_HEX:
           {
             /* use table to find which node to compare to next */
           
@@ -849,7 +829,7 @@ int ex_cvt_nodes_to_sides(int exoid,
             }
             break;
           }
-          case TETRA:
+          case EX_EL_TETRA:
           {
             /* use table to find which node to compare to next */
           
@@ -885,7 +865,7 @@ int ex_cvt_nodes_to_sides(int exoid,
             }
             break;
           }
-          case PYRAMID:
+          case EX_EL_PYRAMID:
           {
  /* NOTE: PYRAMID elements in side set node lists are currently not supported */
             exerrval = EX_BADPARAM;
@@ -901,7 +881,7 @@ int ex_cvt_nodes_to_sides(int exoid,
             free(ss_elem_ndx);
             return (EX_FATAL);
           }
-          case WEDGE:
+          case EX_EL_WEDGE:
           {
 #if 1
  /* NOTE: WEDGE elements in side set node lists are currently not supported */

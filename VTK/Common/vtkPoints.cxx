@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPoints.cxx,v $
+  Module:    vtkPoints.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,7 +29,6 @@
 #include "vtkUnsignedLongArray.h"
 #include "vtkUnsignedShortArray.h"
 
-vtkCxxRevisionMacro(vtkPoints, "$Revision: 1.54 $");
 
 //----------------------------------------------------------------------------
 // Needed when we don't use the vtkStandardNewMacro.
@@ -66,6 +65,7 @@ vtkPoints::vtkPoints(int dataType)
   this->SetDataType(dataType);
 
   this->Data->SetNumberOfComponents(3);
+  this->Data->SetName("Points");
 
   this->Bounds[0] = this->Bounds[2] = this->Bounds[4] = 0.0;
   this->Bounds[1] = this->Bounds[3] = this->Bounds[5] = 1.0;
@@ -164,6 +164,7 @@ void vtkPoints::SetDataType(int dataType)
   this->Data->Delete();
   this->Data = vtkDataArray::CreateDataArray(dataType);
   this->Data->SetNumberOfComponents(3);
+  this->Data->SetName("Points");
 }
 
 // Set the data for this object. The tuple dimension must be consistent with
@@ -180,6 +181,10 @@ void vtkPoints::SetData(vtkDataArray *data)
     this->Data->UnRegister(this);
     this->Data = data;
     this->Data->Register(this);
+    if (!this->Data->GetName())
+      {
+      this->Data->SetName("Points");
+      }
     this->Modified();
     }
 }

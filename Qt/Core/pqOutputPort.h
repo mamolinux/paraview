@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqOutputPort.h,v $
+   Module:    pqOutputPort.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -40,6 +40,9 @@ class pqPipelineSource;
 class pqServer;
 class pqView;
 class vtkPVDataInformation;
+class vtkPVTemporalDataInformation;
+class vtkSMOutputPort;
+class vtkSMSourceProxy;
 
 /// pqOutputPort is a server manager model item for an output port of any
 /// pqPipelineSource item. This makes it possible to refer to a particular
@@ -57,6 +60,9 @@ public:
   pqOutputPort(pqPipelineSource* source, int portno);
   virtual ~pqOutputPort();
 
+  /// Returns the vtkSMOutputPort proxy for this port.
+  vtkSMOutputPort* getOutputPortProxy() const;
+
   /// Returns the pqPipelineSource whose output port this is.
   pqPipelineSource* getSource() const
     { return this->Source; }
@@ -68,11 +74,17 @@ public:
   int getPortNumber() const
     { return this->PortNumber; }
 
+  /// Returns the port name for this output port.
+  QString getPortName() const;
+
   /// Returns the number of consumers connected to this output port. 
   int getNumberOfConsumers() const;
 
   /// Get the consumer at a particular index on this output port.
   pqPipelineSource* getConsumer(int index) const;
+
+  /// Returns a list of consumers.
+  QList<pqPipelineSource*> getConsumers() const;
 
   /// Returns a list of representations for this output port in the given view.
   /// If view == NULL, returns all representations of this port.
@@ -86,15 +98,34 @@ public:
   /// has representations added (the representations may not be visible).
   QList<pqView*> getViews() const;
 
+  /// Returns the current data information at this output port.
+  /// This does not update the pipeline, it simply returns the data information
+  /// for data currently present on the output port on the server.
+  vtkPVDataInformation* getDataInformation() const;
+
+  /// Collects data information over time. This can potentially be a very slow
+  /// process, so use with caution.
+  vtkPVTemporalDataInformation* getTemporalDataInformation();
+
+  /// Returns the class name of the output data.
+  const char* getDataClassName() const;
+
+  /// Calls vtkSMSourceProxy::GetSelectionInput() on the underlying source
+  /// proxy.
+  vtkSMSourceProxy* getSelectionInput();
+
+  /// Calls vtkSMSourceProxy::GetSelectionInputPort() on the underlying source
+  /// proxy.
+  unsigned int getSelectionInputPort();
+
+  /// Set the selection input.
+  void setSelectionInput(vtkSMSourceProxy* src, int port);
+
+public slots:
   /// This method updates all render modules to which all  
   /// representations for this source belong, if force is true, it for an 
   /// immediate render otherwise render on idle.
   void renderAllViews(bool force=false);
-
-  /// Returns the current data information at this output port. 
-  /// If \c update is true, then the pipeline is updated before obtaining the
-  /// data information, otherwise the current data information is returned.
-  vtkPVDataInformation* getDataInformation(bool update) const;
 
 signals:
   /// Fired when a connection is added between this output port and a consumer.

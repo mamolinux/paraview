@@ -17,6 +17,9 @@ IF(JAVA_COMPILE)
   IF (VTK_USE_PARALLEL)
     INCLUDE(${VTK_BINARY_DIR}/Parallel/JavaDependencies.cmake OPTIONAL)
   ENDIF(VTK_USE_PARALLEL)
+  IF (VTK_USE_GEOVIS)
+    INCLUDE(${VTK_BINARY_DIR}/Geovis/JavaDependencies.cmake OPTIONAL)
+  ENDIF(VTK_USE_GEOVIS)
   IF (VTK_USE_INFOVIS)
     INCLUDE(${VTK_BINARY_DIR}/Infovis/JavaDependencies.cmake OPTIONAL)
   ENDIF(VTK_USE_INFOVIS)
@@ -51,6 +54,9 @@ IF(JAVA_COMPILE)
     IF (VTK_USE_PARALLEL)
       SET(KITS ${KITS} Parallel)
     ENDIF(VTK_USE_PARALLEL)
+    IF (VTK_USE_GEOVIS)
+      SET(KITS ${KITS} Geovis)
+    ENDIF(VTK_USE_GEOVIS)
     IF (VTK_USE_INFOVIS)
       SET(KITS ${KITS} Infovis)
     ENDIF(VTK_USE_INFOVIS)
@@ -102,18 +108,20 @@ IF(JAVA_COMPILE)
       INCLUDE(${VTK_BINARY_DIR}/${kit}/JavaDependencies.cmake OPTIONAL)
       VTK_GENERATE_JAVA_DEPENDENCIES(VTKJava${kit} ${VTK_JAVA_DEPENDENCIES})
       #ADD_DEPENDENCIES(VTKJava${kit} VTKJavaExecutable)
-      ADD_DEPENDENCIES(VTKJava${kit} vtk${kit}JavaJavaClasses)
+      #ADD_DEPENDENCIES(VTKJava${kit} vtk${kit}JavaJavaClasses)
       #ADD_DEPENDENCIES(VTKJavaJar VTKJava${kit})
+      # Make sure all .java files are build before any .class files are built.
+      FOREACH(otherKit ${KITS})
+        ADD_DEPENDENCIES(VTKJava${kit} vtk${otherKit}JavaJavaClasses)
+      ENDFOREACH(otherKit)
     ENDFOREACH(kit)
 
     CONFIGURE_FILE(${VTK_SOURCE_DIR}/Wrapping/Java/vtkBuildAllDriver.java.in
       ${VTK_BINARY_DIR}/java/vtk/vtkBuildAllDriver.java)
     ADD_CUSTOM_TARGET(VTKBuildAll ALL)
 
-#    ADD_CUSTOM_COMMAND(OUTPUT ${VTK_BINARY_DIR}/java/vtk/vtkBuildAllDriver.class
-#      COMMAND ${JAVA_COMPILE}
-#      ARGS -classpath ${VTK_JAVA_HOME}/.. -d ${VTK_JAVA_HOME}/.. ${VTK_BINARY_DIR}/java/vtk/vtkBuildAllDriver.java
-#      DEPENDS ${VTK_BUILD_ALL_DEPENDS})
+    CONFIGURE_FILE(${VTK_SOURCE_DIR}/Wrapping/Java/vtk/vtkSettings.java.in
+      ${VTK_BINARY_DIR}/java/vtk/vtkSettings.java)
 
     ADD_CUSTOM_COMMAND(
       TARGET VTKBuildAll
@@ -148,10 +156,23 @@ IF(JAVA_COMPILE)
     ADD_DEPENDENCIES(VTKJavaGenericFiltering VTKJavaGraphics)
     ADD_DEPENDENCIES(VTKJavaImaging VTKJavaFiltering)
 
-    SET(VTK_JAVA_DEPENDENCIES vtkTesting2 vtkSettings)
+    SET(VTK_JAVA_DEPENDENCIES
+      Algorithm
+      CellType
+      DynamicClassLoader
+      SampleAlgorithm
+      vtkGlobalJavaHash
+      vtkJavaGarbageCollector
+      vtkNativeLibrary
+      vtkSettings
+      vtkTesting2
+    )
     IF(VTK_USE_RENDERING)
-      SET(VTK_JAVA_DEPENDENCIES ${VTK_JAVA_DEPENDENCIES} vtkCanvas vtkPanel)
-      SET(VTK_JAVA_DEPENDENCIES ${VTK_JAVA_DEPENDENCIES} vtkPanel)
+      SET(VTK_JAVA_DEPENDENCIES ${VTK_JAVA_DEPENDENCIES}
+        vtkCanvas
+        vtkPanel
+        vtkRenderWindowPanel
+      )
       ADD_DEPENDENCIES(VTKJavaRendering VTKJavaGraphics VTKJavaImaging)
       ADD_DEPENDENCIES(VTKJavaVolumeRendering VTKJavaRendering)
       ADD_DEPENDENCIES(VTKJavaHybrid VTKJavaRendering)
@@ -160,6 +181,9 @@ IF(JAVA_COMPILE)
     IF(VTK_USE_PARALLEL)
       ADD_DEPENDENCIES(VTKJavaParallel VTKJavaRendering)
     ENDIF(VTK_USE_PARALLEL)
+    IF(VTK_USE_GEOVIS)
+      ADD_DEPENDENCIES(VTKJavaGeovis VTKJavaWidgets)
+    ENDIF(VTK_USE_GEOVIS)
     IF(VTK_USE_INFOVIS)
       ADD_DEPENDENCIES(VTKJavaInfovis VTKJavaWidgets)
     ENDIF(VTK_USE_INFOVIS)
@@ -171,24 +195,16 @@ IF(JAVA_COMPILE)
       SET(src ${VTK_SOURCE_DIR}/Wrapping/Java/vtk/${jfile}.java)
       SET(dst ${VTK_JAVA_HOME}/${jfile}.java)
       SET(class ${VTK_JAVA_HOME}/${jfile}.class)
-      IF(${jfile} MATCHES vtkSettings)
-        CONFIGURE_FILE(${VTK_SOURCE_DIR}/Wrapping/Java/vtk/vtkSettings.java.in
-          ${VTK_JAVA_HOME}/vtkSettings.java)
-      ELSE(${jfile} MATCHES vtkSettings)
-        ADD_CUSTOM_COMMAND(
-          TARGET VTKJavaJar
-          SOURCE ${src}
-          OUTPUTS ${dst}
-          COMMAND ${CMAKE_COMMAND}
-          ARGS -E copy ${src} ${dst}
-          )
-      ENDIF(${jfile} MATCHES vtkSettings)
+      IF(jfile MATCHES "vtkSettings")
+      ELSE(jfile MATCHES "vtkSettings")
+        CONFIGURE_FILE(${src} ${dst} COPYONLY)
+      ENDIF(jfile MATCHES "vtkSettings")
 
       ADD_CUSTOM_COMMAND(
         TARGET VTKJavaJar
         SOURCE ${dst}
         OUTPUTS ${class}
-        DEPENDS ${VTK_JAVA_HOME}/vtkPanel.java
+        DEPENDS ${VTK_JAVA_HOME}/vtkPanel.java ${VTK_JAVA_HOME}/Algorithm.java
         COMMAND ${JAVA_COMPILE}
         ARGS -classpath ${VTK_JAVA_HOME}/.. -d ${VTK_JAVA_HOME}/.. ${dst}
         )
@@ -212,17 +228,23 @@ IF(JAVA_COMPILE)
       DEPENDS ${VTK_JAR_PATH}/vtk.jar)
 
     IF(BUILD_TESTING)
+      IF(WIN32)
+        SET(SEPARATOR "\;")
+      ELSE(WIN32)
+        SET(SEPARATOR ":")
+      ENDIF(WIN32)
+
       FOREACH(jfile
           SimpleVTK
           Regression
+          AxesActor
           TestVTKCanvas
           TestInternalFrames
-          ImagePlaneWidget
-          AxesActor)
+          ImagePlaneWidget)
         ADD_CUSTOM_COMMAND(
           SOURCE ${VTK_SOURCE_DIR}/Wrapping/Java/${jfile}.java
           COMMAND ${JAVA_COMPILE}
-          ARGS -classpath ${VTK_JAR_PATH}/vtk.jar
+          ARGS -classpath ${VTK_JAR_PATH}/vtk.jar${SEPARATOR}${VTK_BINARY_DIR}/Wrapping/Java
           -sourcepath ${VTK_SOURCE_DIR}/Wrapping/Java
           -d ${VTK_BINARY_DIR}/Wrapping/Java
           ${VTK_SOURCE_DIR}/Wrapping/Java/${jfile}.java
@@ -233,18 +255,17 @@ IF(JAVA_COMPILE)
         SET(JAVA_TESTS ${JAVA_TESTS} ${VTK_BINARY_DIR}/Wrapping/Java/${jfile}.class)
       ENDFOREACH(jfile)
 
-      IF(WIN32)
-        SET(SEPARATOR "\;")
-      ELSE(WIN32)
-        SET(SEPARATOR ":")
-      ENDIF(WIN32)
-
       # Since vtkTesting is within vtkRendering we need blockers
       IF(VTK_USE_RENDERING AND VTK_USE_DISPLAY)
-        ADD_TEST(JavaRegression ${JAVA_RUNTIME} 
+
+        # If JAVA_DATAMODEL_FLAG is set, pass it as first argument. Otherwise, it's empty.
+        # For exampel, use "-d64" to force 64-bit java jvm.
+        #
+        ADD_TEST(JavaRegression ${JAVA_RUNTIME} ${VTK_TEST_JAVA_DATAMODEL_FLAG} 
           -classpath ${VTK_JAR_PATH}/vtk.jar${SEPARATOR}${VTK_BINARY_DIR}/Wrapping/Java
           Regression -D ${VTK_DATA_ROOT}
-          -V Baseline/Graphics/Cone.png)
+          -V Baseline/Graphics/Cone.png 
+          -T ${VTK_BINARY_DIR}/Testing/Temporary)
       ENDIF(VTK_USE_RENDERING AND VTK_USE_DISPLAY)
     ENDIF(BUILD_TESTING)
 
@@ -276,17 +297,23 @@ IF(JAVA_COMPILE)
         OUTPUTS ${VTK_JAR_PATH}/vtk.jar)
 
       IF(BUILD_TESTING)
+        IF(WIN32)
+          SET(SEPARATOR "\;")
+        ELSE(WIN32)
+          SET(SEPARATOR ":")
+        ENDIF(WIN32)
+
         FOREACH(jfile
             SimpleVTK
             Regression
+            AxesActor
             TestVTKCanvas
             TestInternalFrames
-            ImagePlaneWidget
-            AxesActor)
+            ImagePlaneWidget)
           ADD_CUSTOM_COMMAND(
             SOURCE ${VTK_SOURCE_DIR}/Wrapping/Java/${jfile}.java
             COMMAND ${JAVA_COMPILE}
-            ARGS -classpath ${VTK_JAR_PATH}/vtk.jar
+            ARGS -classpath ${VTK_JAR_PATH}/vtk.jar${SEPARATOR}${VTK_BINARY_DIR}/Wrapping/Java
             -sourcepath ${VTK_SOURCE_DIR}/Wrapping/Java
             -d ${VTK_BINARY_DIR}/Wrapping/Java
             ${VTK_SOURCE_DIR}/Wrapping/Java/${jfile}.java
@@ -296,18 +323,13 @@ IF(JAVA_COMPILE)
           SET(JAVA_TESTS ${JAVA_TESTS} ${VTK_BINARY_DIR}/Wrapping/Java/${jfile}.class)
         ENDFOREACH(jfile)
 
-        IF(WIN32)
-          SET(SEPARATOR "\;")
-        ELSE(WIN32)
-          SET(SEPARATOR ":")
-        ENDIF(WIN32)
-
         # Since vtkTesting is within vtkRendering we need blockers
         IF(VTK_USE_RENDERING AND VTK_USE_DISPLAY)
           ADD_TEST(JavaRegression ${JAVA_RUNTIME} 
             -classpath ${VTK_JAR_PATH}/vtk.jar${SEPARATOR}${VTK_BINARY_DIR}/Wrapping/Java
             Regression -D ${VTK_DATA_ROOT}
-            -V Baseline/Graphics/Cone.png)
+            -V Baseline/Graphics/Cone.png 
+            -T ${VTK_BINARY_DIR}/Testing/Temporary)
         ENDIF(VTK_USE_RENDERING AND VTK_USE_DISPLAY)
       ENDIF(BUILD_TESTING)
 
@@ -325,7 +347,7 @@ IF(JAVA_COMPILE)
   IF(NOT VTK_INSTALL_NO_RUNTIME)
     INSTALL(FILES
       ${VTK_JAR_PATH}/vtk.jar
-      DESTINATION ${VTK_INSTALL_JAVA_DIR_CM24}/vtk
+      DESTINATION ${VTK_INSTALL_JAVA_DIR_CM24}
       COMPONENT RuntimeLibraries)
   ENDIF(NOT VTK_INSTALL_NO_RUNTIME)
 ENDIF(JAVA_COMPILE)

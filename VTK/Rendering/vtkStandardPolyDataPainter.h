@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStandardPolyDataPainter.h,v $
+  Module:    vtkStandardPolyDataPainter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,10 +28,11 @@
 // much any vtkPolyData, and attributes, and vtkPolyDataPainterDeviceAdapter.  On
 // the flip side, the vtkStandardPolyDataPainter will be slower than the more
 // special purpose painters.
-//
 // .SECTION See Also
 // vtkDefaultPainter
-//
+// .SECTION Thanks
+// Support for generic vertex attributes in VTK was contributed in
+// collaboration with Stephane Ploix at EDF.
 
 
 #ifndef __vtkStandardPolyDataPainter_h
@@ -40,17 +41,21 @@
 #include "vtkPolyDataPainter.h"
 
 class vtkCellArray;
+class vtkDataArray;
 class vtkPointData;
 class vtkPoints;
+class vtkShaderDeviceAdapter;
+class vtkGLSLShaderDeviceAdapter2;
 
 class VTK_RENDERING_EXPORT vtkStandardPolyDataPainter : public vtkPolyDataPainter
 {
 public:
-  vtkTypeRevisionMacro(vtkStandardPolyDataPainter, vtkPolyDataPainter);
+  vtkTypeMacro(vtkStandardPolyDataPainter, vtkPolyDataPainter);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
   static vtkStandardPolyDataPainter *New();
 
-
+  void AddMultiTextureCoordsArray(vtkDataArray * array);
+//BTX
 protected:
   vtkStandardPolyDataPainter();
   ~vtkStandardPolyDataPainter();
@@ -59,16 +64,31 @@ protected:
   // Generates rendering primitives of appropriate type(s). Multiple types 
   // of preimitives can be requested by or-ring the primitive flags. 
   virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor,
-    unsigned long typeflags);
+                              unsigned long typeflags, bool forceCompileOnly);
 
   void DrawCells(int mode, vtkCellArray *connectivity,
-    vtkIdType startCellId, vtkRenderer *renderer, 
-    int buildnormals, int interpolation);
+                 vtkIdType startCellId, 
+                 vtkShaderDeviceAdapter *shaderDevice,
+                 vtkGLSLShaderDeviceAdapter2 *shaderDevice2,
+                 vtkRenderer *renderer, 
+                 int buildnormals, int interpolation);
+
+  // Description:
+  // Called before RenderInternal() if the Information has been changed
+  // since the last time this method was called.
+  virtual void ProcessInformation(vtkInformation*);
+
+  void UpdateGenericAttributesCache(vtkShaderDeviceAdapter *shaderDevice,
+                                    vtkGLSLShaderDeviceAdapter2 *shaderDevice2);
 
   vtkIdType TotalCells;
 private:
   vtkStandardPolyDataPainter(const vtkStandardPolyDataPainter&); // Not implemented.
   void operator=(const vtkStandardPolyDataPainter&); // Not implemented.
+
+  class vtkInternal;
+  vtkInternal* Internal;
+//ETX
 };
 
 #endif //__vtkStandardPolyDataPainter_h

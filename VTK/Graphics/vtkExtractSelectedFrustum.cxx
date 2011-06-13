@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractSelectedFrustum.cxx,v $
+  Module:    vtkExtractSelectedFrustum.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -34,8 +34,8 @@
 #include "vtkVoxel.h"
 #include "vtkLine.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 
-vtkCxxRevisionMacro(vtkExtractSelectedFrustum, "$Revision: 1.10 $");
 vtkStandardNewMacro(vtkExtractSelectedFrustum);
 vtkCxxSetObjectMacro(vtkExtractSelectedFrustum,Frustum,vtkPlanes);
 
@@ -49,7 +49,6 @@ vtkExtractSelectedFrustum::vtkExtractSelectedFrustum(vtkPlanes *f)
 
   this->ShowBounds = 0;
 
-  this->PassThrough = 0;
   this->FieldType = 0;
   this->ContainingCells = 0;
   this->InsideOut = 0;
@@ -175,8 +174,8 @@ void vtkExtractSelectedFrustum::ComputePlane(int idx,
 //and we sometimes want to change it to make an UnstructuredGrid regardless of 
 //input type
 int vtkExtractSelectedFrustum::RequestDataObject(
-  vtkInformation*, 
-  vtkInformationVector** inputVector , 
+  vtkInformation* req,
+  vtkInformationVector** inputVector ,
   vtkInformationVector* outputVector)
 {
   vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
@@ -187,54 +186,19 @@ int vtkExtractSelectedFrustum::RequestDataObject(
 
   vtkDataSet *input = vtkDataSet::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
-  if (input)
+  if (input && this->ShowBounds)
     {
-    this->PassThrough = 0;
-    vtkInformation* selInfo = inputVector[1]->GetInformationObject(0);
-    if (selInfo)
+    vtkInformation* info = outputVector->GetInformationObject(0);
+    vtkDataSet *output = vtkDataSet::GetData(info);
+    if (!output || !output->IsA("vtkUnstructuredGrid"))
       {
-      vtkSelection *sel = vtkSelection::SafeDownCast(
-        selInfo->Get(vtkDataObject::DATA_OBJECT()));
-      if (sel->GetProperties()->Has(vtkSelection::PRESERVE_TOPOLOGY()) &&
-          sel->GetProperties()->Get(vtkSelection::PRESERVE_TOPOLOGY()) != 0)
-        {
-        this->PassThrough = 1;
-        }
+      vtkUnstructuredGrid* newOutput = vtkUnstructuredGrid::New();
+      newOutput->SetPipelineInformation(info);
+      newOutput->Delete();
       }
-
-    for(int i=0; i < this->GetNumberOfOutputPorts(); ++i)
-      {
-      vtkInformation* info = outputVector->GetInformationObject(i);
-      vtkDataSet *output = vtkDataSet::SafeDownCast(
-        info->Get(vtkDataObject::DATA_OBJECT()));
-      
-      if (!output || 
-          ((this->ShowBounds || !this->PassThrough) && !output->IsA("vtkUnstructuredGrid")) ||
-          (this->PassThrough && !output->IsA(input->GetClassName()))
-        ) 
-        {
-        if (this->ShowBounds || !this->PassThrough)
-          { 
-          vtkUnstructuredGrid* newOutput = vtkUnstructuredGrid::New();
-          newOutput->SetPipelineInformation(info);
-          newOutput->Delete();
-          this->GetOutputPortInformation(0)->Set(
-            vtkDataObject::DATA_EXTENT_TYPE(), newOutput->GetExtentType());
-          }
-        else
-          {
-          vtkDataSet* newOutput;
-          newOutput = input->NewInstance();
-          newOutput->SetPipelineInformation(info);
-          newOutput->Delete();
-          this->GetOutputPortInformation(0)->Set(
-            vtkDataObject::DATA_EXTENT_TYPE(), newOutput->GetExtentType());
-          }
-        }
-      }
-    return 1;
     }
-  return 0;
+
+  return this->Superclass::RequestDataObject(req, inputVector, outputVector);
 }
 
 //----------------------------------------------------------------------------
@@ -249,44 +213,32 @@ int vtkExtractSelectedFrustum::RequestData(
     vtkInformation *selInfo = inputVector[1]->GetInformationObject(0);
     vtkSelection *sel = vtkSelection::SafeDownCast(
       selInfo->Get(vtkDataObject::DATA_OBJECT()));
-    if (sel && 
-        sel->GetProperties()->Has(vtkSelection::CONTENT_TYPE()) &&
-        (sel->GetProperties()->Get(vtkSelection::CONTENT_TYPE()) 
-         == 
-         vtkSelection::FRUSTUM))
-
+    vtkSelectionNode *node = 0;
+    if (sel->GetNumberOfNodes() == 1)
+      {
+      node = sel->GetNode(0);
+      }
+    if (node && node->GetContentType() == vtkSelectionNode::FRUSTUM)
       {
       vtkDoubleArray *corners = vtkDoubleArray::SafeDownCast(
-        sel->GetSelectionList());
+        node->GetSelectionList());
       this->CreateFrustum(corners->GetPointer(0));
-      if (sel->GetProperties()->Has(vtkSelection::PRESERVE_TOPOLOGY()))
-        {
-        this->SetPassThrough(
-          sel->GetProperties()->Get(vtkSelection::PRESERVE_TOPOLOGY())
-          );
-        }
-      if (sel->GetProperties()->Has(vtkSelection::INVERSE()))
+      if (node->GetProperties()->Has(vtkSelectionNode::INVERSE()))
         {
         this->SetInsideOut(
-          sel->GetProperties()->Get(vtkSelection::INVERSE())
+          node->GetProperties()->Get(vtkSelectionNode::INVERSE())
           );
         }
-      if (sel->GetProperties()->Has(vtkSelection::FIELD_TYPE()))
+      if (node->GetProperties()->Has(vtkSelectionNode::FIELD_TYPE()))
         {
         this->SetFieldType(
-          sel->GetProperties()->Get(vtkSelection::FIELD_TYPE())
+          node->GetProperties()->Get(vtkSelectionNode::FIELD_TYPE())
           );
         }
-      if (sel->GetProperties()->Has(vtkSelection::CONTAINING_CELLS()))
+      if (node->GetProperties()->Has(vtkSelectionNode::CONTAINING_CELLS()))
         {
         this->SetContainingCells(
-          sel->GetProperties()->Get(vtkSelection::CONTAINING_CELLS())
-          );
-        }
-      if (sel->GetProperties()->Has(vtkSelection::SHOW_BOUNDS()))
-        {
-        this->SetShowBounds(
-          sel->GetProperties()->Get(vtkSelection::SHOW_BOUNDS())
+          node->GetProperties()->Get(vtkSelectionNode::CONTAINING_CELLS())
           );
         }
       }    
@@ -304,7 +256,7 @@ int vtkExtractSelectedFrustum::RequestData(
     return 0;
     }
 
-  // get the input and ouptut
+  // get the input and output
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
   vtkDataSet *input = vtkDataSet::SafeDownCast(
@@ -313,7 +265,7 @@ int vtkExtractSelectedFrustum::RequestData(
   vtkUnstructuredGrid *outputUG = vtkUnstructuredGrid::SafeDownCast(
     outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
-  if (this->ShowBounds)
+  if (this->ShowBounds && !this->PreserveTopology)
     {
     //for debugging, shows rough outline of the selection frustum
     //only valid if CreateFrustum was called
@@ -425,7 +377,7 @@ int vtkExtractSelectedFrustum::RequestData(
 
   signed char flag = this->InsideOut ? 1 : -1;
 
-  if (this->PassThrough)
+  if (this->PreserveTopology)
     {
     //the output is a copy of the input, with two new arrays defined
     outputDS->ShallowCopy(input);
@@ -455,15 +407,19 @@ int vtkExtractSelectedFrustum::RequestData(
     //the output is a new unstructured grid
     outputUG->Allocate(numCells/4); //allocate storage for geometry/topology
     newPts->Allocate(numPts/4,numPts);
+    outputPD->SetCopyGlobalIds(1);
+    outputPD->CopyFieldOff("vtkOriginalPointIds");
     outputPD->CopyAllocate(pd);
 
-    if ((this->FieldType == vtkSelection::CELL)
+    if ((this->FieldType == vtkSelectionNode::CELL)
         ||
-        this->PassThrough 
+        this->PreserveTopology 
         ||
         this->ContainingCells
       )
       {
+      outputCD->SetCopyGlobalIds(1);
+      outputCD->CopyFieldOff("vtkOriginalCellIds");
       outputCD->CopyAllocate(cd);
 
       originalCellIds = vtkIdTypeArray::New();
@@ -484,7 +440,7 @@ int vtkExtractSelectedFrustum::RequestData(
 
   vtkIdType updateInterval;
 
-  if (this->FieldType == vtkSelection::CELL)
+  if (this->FieldType == vtkSelectionNode::CELL)
     {
     //cell based isect test, a cell is inside if any part of it is inside the
     //frustum, a point is inside if it belongs to an inside cell, or is not 
@@ -508,7 +464,7 @@ int vtkExtractSelectedFrustum::RequestData(
       {
       if ( ! (cellId % updateInterval) ) //manage progress reports 
           {
-          this->UpdateProgress ((float)cellId / numCells);
+          this->UpdateProgress (static_cast<double>(cellId) / numCells);
           }
 
       input->GetCellBounds(cellId, bounds);
@@ -537,7 +493,7 @@ int vtkExtractSelectedFrustum::RequestData(
             */
 
             input->GetPoint(ptId, x);      
-            if (this->PassThrough)
+            if (this->PreserveTopology)
               {
               pointInArray->SetValue(ptId, flag);
               newPointId = ptId;
@@ -553,7 +509,7 @@ int vtkExtractSelectedFrustum::RequestData(
           newCellPts->InsertId(i,newPointId);
           }
 
-        if (this->PassThrough)
+        if (this->PreserveTopology)
           {
           cellInArray->SetValue(cellId, flag);
           }
@@ -593,7 +549,7 @@ int vtkExtractSelectedFrustum::RequestData(
           /*
           NUMPTS++;
           */
-          if (this->PassThrough)
+          if (this->PreserveTopology)
             {
             pointInArray->SetValue(ptId, flag);
             }
@@ -608,7 +564,7 @@ int vtkExtractSelectedFrustum::RequestData(
       }
     }
 
-  else //this->FieldType == vtkSelection::POINT
+  else //this->FieldType == vtkSelectionNode::POINT
     {
     //point based isect test
 
@@ -620,7 +576,7 @@ int vtkExtractSelectedFrustum::RequestData(
       
       if ( ! (ptId % updateInterval) ) //manage progress reports
           {
-          this->UpdateProgress ((float)ptId / numPts);
+          this->UpdateProgress (static_cast<double>(ptId) / numPts);
           }
 
       input->GetPoint(ptId,x);      
@@ -630,7 +586,7 @@ int vtkExtractSelectedFrustum::RequestData(
         /*
         NUMPTS++;
         */
-        if (this->PassThrough)
+        if (this->PreserveTopology)
           {
           newPointId = ptId;
           pointInArray->SetValue(ptId,flag);
@@ -651,7 +607,7 @@ int vtkExtractSelectedFrustum::RequestData(
     timer->StartTimer();
     */
 
-    if (this->PassThrough)
+    if (this->PreserveTopology)
       {
       //we have already created a copy of the input and marked points as 
       //being in or not
@@ -766,7 +722,7 @@ int vtkExtractSelectedFrustum::RequestData(
   pointInArray->Delete();
   cellInArray->Delete();
 
-  if (!this->PassThrough)
+  if (!this->PreserveTopology)
     {
     outputUG->SetPoints(newPts);
     }
@@ -851,17 +807,15 @@ int vtkExtractSelectedFrustum::ABoxFrustumIsect(double *bounds, vtkCell *cell)
   verts[7][1] = bounds[3];
   verts[7][2] = bounds[5];
 
-  int pid;
-  vtkPlane *plane;
   int intersect = 0;
-  double dist;
-  int nvid;
-  int pvid;
 
   //reject if any plane rejects the entire bbox
-  for (pid = 0; pid < MAXPLANE; pid++)
+  for (int pid = 0; pid < MAXPLANE; pid++)
     {
-    plane = this->Frustum->GetPlane(pid);
+    vtkPlane *plane = this->Frustum->GetPlane(pid);
+    double dist;
+    int nvid;
+    int pvid;
     nvid = this->np_vertids[pid][0];
     dist = plane->EvaluateFunction(verts[nvid]);
     if (dist > 0.0)     
@@ -876,6 +830,7 @@ int vtkExtractSelectedFrustum::ABoxFrustumIsect(double *bounds, vtkCell *cell)
     if (dist > 0.0)
       {
       intersect = 1;
+      break;
       }
     }
 
@@ -894,7 +849,7 @@ int vtkExtractSelectedFrustum::ABoxFrustumIsect(double *bounds, vtkCell *cell)
   */
   vtkCell *face;
   vtkCell *edge;
-  vtkPoints *pts;
+  vtkPoints *pts=0;
   double *vertbuffer;
   int maxedges = 16;
   //be ready to resize if we hit a polygon with many vertices
@@ -910,8 +865,41 @@ int vtkExtractSelectedFrustum::ABoxFrustumIsect(double *bounds, vtkCell *cell)
     int nedges = cell->GetNumberOfEdges();
     if (nedges < 1)
       {
-      delete[] vertbuffer;
-      return this->IsectDegenerateCell(cell);
+      // VTK_LINE and VTK_POLY_LINE have no "edges" -- the cells
+      // themselves are edges.  We catch them here and assemble the
+      // list of vertices by hand because the code below assumes that
+      // GetNumberOfEdges()==0 means a degenerate cell containing only
+      // points.
+      if (cell->GetCellType() == VTK_LINE)
+        {
+        nedges = 2;
+        vtkPoints *points = cell->GetPoints();
+        points->GetPoint(0, &vlist[0*3]);
+        points->GetPoint(1, &vlist[1*3]);
+        }
+      else if (cell->GetCellType() == VTK_POLY_LINE)
+        {
+        nedges = cell->GetPointIds()->GetNumberOfIds();
+        vtkPoints *points = cell->GetPoints();
+        if (nedges + 4 > maxedges)
+          {
+          delete [] vertbuffer;
+          maxedges = (nedges + 4) * 2;
+          vertbuffer = new double[3*maxedges*3];
+          vlist = &vertbuffer[0*maxedges*3];
+          wvlist = &vertbuffer[1*maxedges*3];
+          ovlist = &vertbuffer[2*maxedges*3];
+          }
+        for (vtkIdType i = 0; i < cell->GetNumberOfPoints(); ++i)
+          {
+          points->GetPoint(i, &vlist[i*3]);
+          }
+        }
+      else
+        {
+        delete[] vertbuffer;
+        return this->IsectDegenerateCell(cell);
+        }
       }
     if (nedges+4 > maxedges)
       {
@@ -923,9 +911,12 @@ int vtkExtractSelectedFrustum::ABoxFrustumIsect(double *bounds, vtkCell *cell)
       ovlist = &vertbuffer[2*maxedges*3];
       }
     edge = cell->GetEdge(0);
-    pts = edge->GetPoints();
-    pts->GetPoint(0, &vlist[0*3]);
-    pts->GetPoint(1, &vlist[1*3]);
+    if (edge)
+      {
+      pts = edge->GetPoints();
+      pts->GetPoint(0, &vlist[0*3]);
+      pts->GetPoint(1, &vlist[1*3]);
+      }
     switch (cell->GetCellType())
       {
       case VTK_PIXEL:
@@ -944,9 +935,10 @@ int vtkExtractSelectedFrustum::ABoxFrustumIsect(double *bounds, vtkCell *cell)
         break;
         }
       case VTK_LINE:
-        {
-        break;
-        }
+      case VTK_POLY_LINE:
+      {
+      break;
+      }
       default:
         {
         for (int e = 1; e < nedges-1; e++)
@@ -1069,7 +1061,7 @@ int vtkExtractSelectedFrustum::FrustumClipPolygon(int nverts,
                                             double *ovlist)
 {
   int nwverts = nverts;
-  memcpy((void*)wvlist, (void*)ivlist, nverts*sizeof(double)*3);
+  memcpy(wvlist,ivlist, nverts*sizeof(double)*3);
 
   int noverts = 0;
   int pid;
@@ -1081,7 +1073,7 @@ int vtkExtractSelectedFrustum::FrustumClipPolygon(int nverts,
       {
       return 0;
       }
-    memcpy((void*)wvlist, (void*)ovlist, noverts*sizeof(double)*3);
+    memcpy(wvlist,ovlist, noverts*sizeof(double)*3);
     nwverts = noverts;
     }
 
@@ -1141,33 +1133,14 @@ void vtkExtractSelectedFrustum::PlaneClipEdge(double *V0, double *V1, int pid,
 }
 
 //----------------------------------------------------------------------------
-int vtkExtractSelectedFrustum::FillInputPortInformation(
-  int port, vtkInformation* info)
-{
-  if (port==0)
-    {
-    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");    
-    }
-  else
-    {
-    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkSelection");
-    info->Set(vtkAlgorithm::INPUT_IS_OPTIONAL(), 1);
-    }
-  return 1;
-}
-
-//----------------------------------------------------------------------------
 void vtkExtractSelectedFrustum::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
 
   os << indent << "Frustum: " 
-     << (void *)this->Frustum << "\n";
+     << static_cast<void *>(this->Frustum) << "\n";
 
   os << indent << "ClipPoints: " << this->ClipPoints << "\n";
-
-  os << indent << "PassThrough: " 
-     << (this->PassThrough ? "On\n" : "Off\n");
 
   os << indent << "FieldType: "
      << (this->FieldType ? "On\n" : "Off\n");

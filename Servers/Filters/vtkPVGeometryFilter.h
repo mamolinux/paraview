@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVGeometryFilter.h,v $
+  Module:    vtkPVGeometryFilter.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 #define __vtkPVGeometryFilter_h
 
 #include "vtkPolyDataAlgorithm.h"
-
 class vtkAppendPolyData;
 class vtkCallbackCommand;
 class vtkDataObject;
@@ -32,7 +31,7 @@ class vtkGenericGeometryFilter;
 class vtkHyperOctree;
 class vtkImageData;
 class vtkInformationVector;
-class vtkMultiGroupDataSet;
+class vtkCompositeDataSet;
 class vtkMultiProcessController;
 class vtkOutlineSource;
 class vtkRectilinearGrid;
@@ -43,7 +42,7 @@ class VTK_EXPORT vtkPVGeometryFilter : public vtkPolyDataAlgorithm
 {
 public:
   static vtkPVGeometryFilter *New();
-  vtkTypeRevisionMacro(vtkPVGeometryFilter,vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkPVGeometryFilter,vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -102,9 +101,20 @@ public:
   vtkGetMacro(PassThroughPointIds,int);
   vtkBooleanMacro(PassThroughPointIds,int);
   
+  // Description:
+  // If off, which is the default, extracts the surface of the data fed 
+  // into the geometry filter. If on, it produces a bounding box for the 
+  // input to the filter that is producing that data instead.
+  vtkSetMacro(MakeOutlineOfInput,int);
+  vtkGetMacro(MakeOutlineOfInput,int);
+  vtkBooleanMacro(MakeOutlineOfInput,int);
+
+//BTX
 protected:
   vtkPVGeometryFilter();
   ~vtkPVGeometryFilter();
+
+  class vtkPolyDataVector;
 
   virtual int RequestInformation(vtkInformation* request,
                                  vtkInformationVector** inputVector,
@@ -138,12 +148,10 @@ protected:
     vtkPolyData* input, vtkPolyData* output, int doCommunicate);
   void OctreeExecute(
     vtkHyperOctree* input, vtkPolyData* output, int doCommunicate);
-  void DataSetSurfaceExecute(vtkDataSet* input, vtkPolyData* output);
   void ExecuteCellNormals(vtkPolyData* output, int doCommunicate);
-  int ExecuteCompositeDataSet(vtkMultiGroupDataSet* mgInput, 
-                              vtkAppendPolyData* append, 
-                              int& numInputs,
-                              int updateGroup);
+  int ExecuteCompositeDataSet(vtkCompositeDataSet* mgInput, 
+                              vtkPolyDataVector &outputs,
+                              int& numInputs);
 
   void ChangeUseStripsInternal(int val, int force);
 
@@ -159,6 +167,8 @@ protected:
   
   int CheckAttributes(vtkDataObject* input);
 
+  void FillPartialArrays(vtkPolyDataVector& inputs);
+
   // Callback registered with the InternalProgressObserver.
   static void InternalProgressCallbackFunction(vtkObject*, unsigned long,
                                                void* clientdata, void*);
@@ -170,18 +180,35 @@ protected:
 
   virtual void ReportReferences(vtkGarbageCollector*);
 
+  // Description:
+  // Overridden to request ghost-cells for vtkUnstructuredGrid inputs so that we
+  // don't generate internal surfaces.
+  virtual int RequestUpdateExtent(vtkInformation*,
+                                  vtkInformationVector**,
+                                  vtkInformationVector*);
+
+
+  // Convenience method to purge ghost cells.
+  void RemoveGhostCells(vtkPolyData*);
+
   int PassThroughCellIds;
   int PassThroughPointIds;
   int ForceUseStrips;
   vtkTimeStamp     StripSettingMTime;
   int StripModFirstPass;
+  int MakeOutlineOfInput;
 
 private:
   vtkPVGeometryFilter(const vtkPVGeometryFilter&); // Not implemented
   void operator=(const vtkPVGeometryFilter&); // Not implemented
 
-  int GenerateGroupScalars;
-  unsigned int CurrentGroup;
+  void AddCompositeIndex(vtkPolyData* pd, unsigned int index);
+  void AddHierarchicalIndex(vtkPolyData* pd, unsigned int level, unsigned int index);
+
+  unsigned int CompositeIndex;
+
+  class BoundsReductionOperation;
+//ETX
 };
 
 #endif

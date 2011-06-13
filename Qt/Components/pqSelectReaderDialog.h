@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSelectReaderDialog.h,v $
+   Module:    pqSelectReaderDialog.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -37,7 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqComponentsExport.h"
 
 class pqServer;
-class pqReaderFactory;
+class vtkSMReaderFactory;
 
 /// a dialog that prompts for a reader type to open a file
 class PQCOMPONENTS_EXPORT pqSelectReaderDialog : public QDialog
@@ -47,13 +47,16 @@ public:
   /// constructor
   pqSelectReaderDialog(const QString& file,
                        pqServer* s, 
-                       pqReaderFactory* factory,
+                       vtkSMReaderFactory* factory,
                        QWidget* p = 0);
   /// destructor
   ~pqSelectReaderDialog();
 
   /// get the reader that was chosen to read a file
   QString getReader() const;
+
+  /// get the group for the chosen reader.
+  QString getGroup() const;
 
 protected:
   class pqInternal;

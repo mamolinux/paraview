@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqMenuEventTranslator.cxx,v $
+   Module:    pqMenuEventTranslator.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -57,8 +57,18 @@ bool pqMenuEventTranslator::translateEvent(QObject* Object, QEvent* Event,
     return false;
     }
 
-  if(menubar)
+  if (menubar)
     {
+    QMouseEvent* e = static_cast<QMouseEvent*>(Event);
+    if (e->button() == Qt::LeftButton)
+      {
+      QAction* action = menubar->actionAt(e->pos());
+      if (action && action->menu())
+        {
+        QString which = action->menu()->objectName();
+        emit recordEvent(menubar, "activate", which);
+        }
+      }
     return true;
     }
 
@@ -86,7 +96,7 @@ bool pqMenuEventTranslator::translateEvent(QObject* Object, QEvent* Event,
     if(e->button() == Qt::LeftButton)
       {
       QAction* action = menu->actionAt(e->pos());
-      if(action && !action->menu())
+      if (action && !action->menu())
         {
         QString which = action->objectName();
         if(which == QString::null)

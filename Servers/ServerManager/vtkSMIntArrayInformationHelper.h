@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMIntArrayInformationHelper.h,v $
+  Module:    vtkSMIntArrayInformationHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,7 @@ class VTK_EXPORT vtkSMIntArrayInformationHelper : public vtkSMInformationHelper
 {
 public:
   static vtkSMIntArrayInformationHelper* New();
-  vtkTypeRevisionMacro(vtkSMIntArrayInformationHelper, vtkSMInformationHelper);
+  vtkTypeMacro(vtkSMIntArrayInformationHelper, vtkSMInformationHelper);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   //BTX

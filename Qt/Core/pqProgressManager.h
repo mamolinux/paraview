@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqProgressManager.h,v $
+   Module:    pqProgressManager.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -36,6 +36,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QObject>
 #include <QPointer>
 #include <QList>
+
+class vtkEventQtSlotConnect;
 
 /// pqProgressManager is progress manager. It centralizes progress raising/
 /// handling. Provides ability for any object to lock progress so that
@@ -69,7 +71,6 @@ public:
   void removeNonBlockableObject(QObject* o)
     { this->NonBlockableObjects.removeAll(o); }
 
-
   /// Returns the list of non-blockable objects.
   const QList<QPointer<QObject> >& nonBlockableObjects() const
     {return this->NonBlockableObjects; }
@@ -85,6 +86,10 @@ public slots:
 
   /// Enables progress. 
   void setEnableProgress(bool);
+
+  /// Convenience slots that simply call setEnableProgress().
+  void beginProgress() { this->setEnableProgress(true); }
+  void endProgress() { this->setEnableProgress(false); }
 
   /// Enables abort.
   void setEnableAbort(bool);
@@ -102,11 +107,22 @@ signals:
 
   void enableAbort(bool);
 
+protected slots:
+  /// callbacks for signals fired from vtkProcessModule.
+  void onStartProgress();
+  void onEndProgress();
+  void onProgress();
+
 protected:
   QPointer<QObject> Lock;
   QList<QPointer<QObject> > NonBlockableObjects;
   int ProgressCount;
+  bool InUpdate; // used to avoid recursive updates.
 
+  double LastProgressTime;
+  bool EnableProgress;
+  bool ReadyEnableProgress;
+  vtkEventQtSlotConnect* VTKConnect;
 private:
   pqProgressManager(const pqProgressManager&); // Not implemented.
   void operator=(const pqProgressManager&); // Not implemented.

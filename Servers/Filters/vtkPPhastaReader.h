@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPPhastaReader.h,v $
+  Module:    vtkPPhastaReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -51,15 +51,14 @@
 // @endverbatim
 // The GeometryFileNamePattern and FieldFileNamePattern elements have
 // three attributes:
-// @verbatim
-// 1. pattern: This is the pattern used to get the Phasta filenames.
+// \li pattern: This is the pattern used to get the Phasta filenames.
 //   The %d placeholders will be replaced by appropriate 
 //   indices. The first index is time (if specified), the
 //   second one is piece.
-// 2. has_piece_entry (0 or 1): Specifies whether the pattern has a
+// \li has_piece_entry (0 or 1): Specifies whether the pattern has a
 //   piece placeholder. The piece placeholder is replaced by the 
 //   update piece number.
-// 3. has_time_entry (0 or 1): Specified whether the pattern has a
+// \li has_time_entry (0 or 1): Specified whether the pattern has a
 //   time placeholder. The time placeholder is replaced by an index
 //   specified in the TimeSteps element
 //
@@ -117,7 +116,7 @@
 #ifndef __vtkPPhastaReader_h
 #define __vtkPPhastaReader_h
 
-#include "vtkUnstructuredGridAlgorithm.h"
+#include "vtkMultiBlockDataSetAlgorithm.h"
 
 class vtkPVXMLParser;
 class vtkPhastaReader;
@@ -126,11 +125,11 @@ class vtkPhastaReader;
 struct vtkPPhastaReaderInternal;
 //ETX
 
-class VTK_EXPORT vtkPPhastaReader : public vtkUnstructuredGridAlgorithm
+class VTK_EXPORT vtkPPhastaReader : public vtkMultiBlockDataSetAlgorithm
 {
 public:
   static vtkPPhastaReader* New();
-  vtkTypeRevisionMacro(vtkPPhastaReader, vtkUnstructuredGridAlgorithm);
+  vtkTypeMacro(vtkPPhastaReader, vtkMultiBlockDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -146,6 +145,8 @@ public:
   // Description:
   // The min and max values of timesteps.
   vtkGetVector2Macro(TimeStepRange, int);
+
+  static int CanReadFile(const char *filename);
 
 protected:
   vtkPPhastaReader();

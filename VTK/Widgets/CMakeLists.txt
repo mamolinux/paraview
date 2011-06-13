@@ -4,7 +4,8 @@ SET(UKIT WIDGETS)
 SET(KIT_TCL_LIBS vtkRenderingTCL vtkHybridTCL)
 SET(KIT_PYTHON_LIBS vtkRenderingPythonD vtkHybridPythonD)
 SET(KIT_JAVA_LIBS vtkRenderingJava vtkHybridJava)
-SET(KIT_LIBS vtkRendering vtkHybrid)
+SET(KIT_INTERFACE_LIBRARIES vtkRendering vtkHybrid)
+SET(KIT_LIBS ${OPENGL_gl_LIBRARY})
 
 SET ( Kit_SRCS
 vtk3DWidget.cxx
@@ -14,6 +15,7 @@ vtkAffineRepresentation2D.cxx
 vtkAffineWidget.cxx
 vtkAngleRepresentation.cxx
 vtkAngleRepresentation2D.cxx
+vtkAngleRepresentation3D.cxx
 vtkAngleWidget.cxx
 vtkBalloonRepresentation.cxx
 vtkBalloonWidget.cxx
@@ -23,12 +25,17 @@ vtkBiDimensionalWidget.cxx
 vtkBorderRepresentation.cxx
 vtkBorderWidget.cxx
 vtkBoundedPlanePointPlacer.cxx
+vtkBoxRepresentation.cxx
 vtkBoxWidget.cxx
+vtkBoxWidget2.cxx
 vtkCameraRepresentation.cxx
 vtkCameraWidget.cxx
 vtkCaptionRepresentation.cxx
 vtkCaptionWidget.cxx
+vtkCenteredSliderRepresentation.cxx
 vtkCenteredSliderWidget.cxx
+vtkContinuousValueWidget.cxx
+vtkContinuousValueWidgetRepresentation.cxx
 vtkContourLineInterpolator.cxx
 vtkContourRepresentation.cxx
 vtkFocalPlaneContourRepresentation.cxx
@@ -36,9 +43,11 @@ vtkContourWidget.cxx
 vtkCheckerboardRepresentation.cxx
 vtkCheckerboardWidget.cxx
 vtkConstrainedPointHandleRepresentation.cxx
+vtkDijkstraImageContourLineInterpolator.cxx
 vtkDistanceWidget.cxx
 vtkDistanceRepresentation.cxx
 vtkDistanceRepresentation2D.cxx
+vtkEllipsoidTensorProbeRepresentation.cxx
 vtkEvent.cxx
 vtkFocalPlanePointPlacer.cxx
 vtkHandleRepresentation.cxx
@@ -51,6 +60,7 @@ vtkImageTracerWidget.cxx
 vtkImplicitPlaneRepresentation.cxx
 vtkImplicitPlaneWidget.cxx
 vtkImplicitPlaneWidget2.cxx
+vtkLinearContourLineInterpolator.cxx
 vtkLineRepresentation.cxx
 vtkLineWidget.cxx
 vtkLineWidget2.cxx
@@ -61,6 +71,7 @@ vtkOrientedGlyphContourRepresentation.cxx
 vtkOrientedGlyphFocalPlaneContourRepresentation.cxx
 vtkParallelopipedRepresentation.cxx
 vtkParallelopipedWidget.cxx
+vtkClosedSurfacePointPlacer.cxx
 vtkPlaneWidget.cxx
 vtkPlaybackRepresentation.cxx
 vtkPlaybackWidget.cxx
@@ -70,12 +81,15 @@ vtkPointPlacer.cxx
 vtkPointWidget.cxx
 vtkPolyDataSourceWidget.cxx
 vtkPolyDataPointPlacer.cxx
+vtkAbstractPolygonalHandleRepresentation3D.cxx
 vtkPolygonalHandleRepresentation3D.cxx
+vtkOrientedPolygonalHandleRepresentation3D.cxx
 vtkPolygonalSurfacePointPlacer.cxx
 vtkPolyDataContourLineInterpolator.cxx
 vtkPolygonalSurfaceContourLineInterpolator.cxx
 vtkRectilinearWipeRepresentation.cxx
 vtkRectilinearWipeWidget.cxx
+vtkScalarBarRepresentation.cxx
 vtkScalarBarWidget.cxx
 vtkSeedRepresentation.cxx
 vtkSeedWidget.cxx
@@ -84,8 +98,14 @@ vtkSliderRepresentation2D.cxx
 vtkSliderRepresentation3D.cxx
 vtkSliderWidget.cxx
 vtkSphereHandleRepresentation.cxx
+vtkSphereRepresentation.cxx
 vtkSphereWidget.cxx
+vtkSphereWidget2.cxx
+vtkSplineRepresentation.cxx
 vtkSplineWidget.cxx
+vtkSplineWidget2.cxx
+vtkTensorProbeWidget.cxx
+vtkTensorProbeRepresentation.cxx
 vtkTerrainDataPointPlacer.cxx
 vtkTerrainContourLineInterpolator.cxx
 vtkTextRepresentation.cxx
@@ -101,16 +121,20 @@ vtkXYPlotWidget.cxx
 SET_SOURCE_FILES_PROPERTIES(
 vtk3DWidget
 vtkAbstractWidget
+vtkAbstractPolygonalHandleRepresentation3D
 vtkAffineRepresentation
 vtkAngleRepresentation
-vtkPolyDataContourLineInterpolator
+vtkContinuousValueWidget
+vtkContinuousValueWidgetRepresentation
 vtkContourLineInterpolator
 vtkContourRepresentation
 vtkFocalPlaneContourRepresentation
 vtkDistanceRepresentation
 vtkHandleRepresentation
+vtkPolyDataContourLineInterpolator
 vtkPolyDataSourceWidget
 vtkSliderRepresentation
+vtkTensorProbeRepresentation
 vtkWidgetRepresentation
 ABSTRACT
 )

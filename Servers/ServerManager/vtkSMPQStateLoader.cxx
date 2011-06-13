@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMPQStateLoader.cxx,v $
+  Module:    vtkSMPQStateLoader.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -17,17 +17,17 @@
 #include "vtkObjectFactory.h"
 #include "vtkPVXMLElement.h"
 #include "vtkSMProxyManager.h"
+#include "vtkSMViewProxy.h"
 #include "vtkSMRenderViewProxy.h"
 #include "vtkSmartPointer.h"
 #include <vtkstd/list>
 #include <vtkstd/algorithm>
 
 vtkStandardNewMacro(vtkSMPQStateLoader);
-vtkCxxRevisionMacro(vtkSMPQStateLoader, "$Revision: 1.20 $");
 
 struct vtkSMPQStateLoaderInternals
 {
-  vtkstd::list<vtkSmartPointer<vtkSMRenderViewProxy> > PreferredRenderViews;
+  vtkstd::list<vtkSmartPointer<vtkSMViewProxy> > PreferredViews;
 };
 
 
@@ -35,76 +35,81 @@ struct vtkSMPQStateLoaderInternals
 vtkSMPQStateLoader::vtkSMPQStateLoader()
 {
   this->PQInternal = new vtkSMPQStateLoaderInternals;
-  this->RenderViewXMLName = 0;
-  this->SetRenderViewXMLName("RenderView");
 }
 
 //-----------------------------------------------------------------------------
 vtkSMPQStateLoader::~vtkSMPQStateLoader()
 {
-  this->SetRenderViewXMLName(0);
   delete this->PQInternal;
 }
 
 //-----------------------------------------------------------------------------
-vtkSMProxy* vtkSMPQStateLoader::NewProxyInternal(
-  const char* xml_group, const char* xml_name)
+vtkSMProxy* vtkSMPQStateLoader::CreateProxy(
+  const char* xml_group, const char* xml_name, vtkIdType cid)
 {
-  // Check if the proxy requested is a render module.
+  // Check if the proxy requested is a view module.
   if (xml_group && xml_name && strcmp(xml_group, "views") == 0)
     {
     vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
     vtkSMProxy* prototype = pxm->GetPrototypeProxy(xml_group, xml_name);
-    if (prototype && prototype->IsA("vtkSMRenderViewProxy"))
+    if (prototype && prototype->IsA("vtkSMViewProxy"))
       {
-      if (!this->PQInternal->PreferredRenderViews.empty())
-        {
-        // Return a preferred render view if one exists.
-        vtkSMRenderViewProxy *renMod = this->PQInternal->PreferredRenderViews.front();
-        renMod->Register(this);
-        this->PQInternal->PreferredRenderViews.pop_front();
-        return renMod;
-        }
+      // Retrieve the view type that should be used/created
+      const char* preferred_xml_name = this->GetViewXMLName(cid, xml_name);
 
-      // Can't use exiting module (none present, or all present are have
-      // already been used, hence we allocate a new one.
-      return this->Superclass::NewProxyInternal(xml_group, 
-        this->RenderViewXMLName);
+      // Look for a view of this type among our preferred views, return the
+      // first one found
+      // Return a preferred render view if one exists of this type.
+      vtkstd::list<vtkSmartPointer<vtkSMViewProxy> >::iterator iter = 
+        this->PQInternal->PreferredViews.begin();
+      while(iter != this->PQInternal->PreferredViews.end())
+        {
+        vtkSMViewProxy *viewProxy = *iter;
+        if(viewProxy->GetConnectionID() == cid &&
+          strcmp(viewProxy->GetXMLName(), preferred_xml_name) == 0)
+          {
+          viewProxy->Register(this);
+          this->PQInternal->PreferredViews.erase(iter);
+          return viewProxy;
+          }
+        iter++;
+        }
       }
     }
 
-  return this->Superclass::NewProxyInternal(xml_group, xml_name);
+  // If all else fails, let the superclass handle it:
+  return this->Superclass::CreateProxy(xml_group, xml_name, cid);
 }
 
 //---------------------------------------------------------------------------
-void vtkSMPQStateLoader::AddPreferredRenderView(vtkSMRenderViewProxy *renderView)
+void vtkSMPQStateLoader::AddPreferredView(vtkSMViewProxy *view)
 {
-  if(!renderView)
+  if(!view)
     { 
     vtkWarningMacro("Could not add preffered render module.");
     return;
     }
   // Make sure it is not part of the list yet
-  vtkstd::list<vtkSmartPointer<vtkSMRenderViewProxy> >::iterator begin = 
-    this->PQInternal->PreferredRenderViews.begin();
-  vtkstd::list<vtkSmartPointer<vtkSMRenderViewProxy> >::iterator end = 
-    this->PQInternal->PreferredRenderViews.end();
-  if(find(begin,end,renderView) == end)
+  vtkstd::list<vtkSmartPointer<vtkSMViewProxy> >::iterator begin = 
+    this->PQInternal->PreferredViews.begin();
+  vtkstd::list<vtkSmartPointer<vtkSMViewProxy> >::iterator end = 
+    this->PQInternal->PreferredViews.end();
+  if(vtkstd::find(begin,end,view) == end)
     {
-    this->PQInternal->PreferredRenderViews.push_back(renderView);
+    this->PQInternal->PreferredViews.push_back(view);
     }
 }
 
 //---------------------------------------------------------------------------
-void vtkSMPQStateLoader::RemovePreferredRenderView(vtkSMRenderViewProxy *renderView)
+void vtkSMPQStateLoader::RemovePreferredView(vtkSMViewProxy *view)
 {
-  this->PQInternal->PreferredRenderViews.remove(renderView);
+  this->PQInternal->PreferredViews.remove(view);
 }
 
 //---------------------------------------------------------------------------
-void vtkSMPQStateLoader::ClearPreferredRenderViews()
+void vtkSMPQStateLoader::ClearPreferredViews()
 {
-  this->PQInternal->PreferredRenderViews.clear();
+  this->PQInternal->PreferredViews.clear();
 }
 
 //---------------------------------------------------------------------------
@@ -128,7 +133,4 @@ void vtkSMPQStateLoader::RegisterProxyInternal(const char* group,
 void vtkSMPQStateLoader::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
-  os << indent << "RenderViewXMLName: " 
-    << (this->RenderViewXMLName? this->RenderViewXMLName : "(none)")
-    << endl;
 }

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolyDataPointPlacer.h,v $
+  Module:    vtkPolyDataPointPlacer.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,7 +12,7 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME - Base class to place points given constraints on polygonal data
+// .NAME vtkPolyDataPointPlacer - Base class to place points given constraints on polygonal data
 //
 // .SECTION Description
 // vtkPolyDataPointPlacer is a base class to place points on the surface of 
@@ -47,7 +47,7 @@ public:
 
   // Description:
   // Standard methods for instances of this class.
-  vtkTypeRevisionMacro(vtkPolyDataPointPlacer,vtkPointPlacer);
+  vtkTypeMacro(vtkPolyDataPointPlacer,vtkPointPlacer);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Descuription:

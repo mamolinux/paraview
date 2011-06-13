@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMPQStateLoader.h,v $
+  Module:    vtkSMPQStateLoader.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -12,24 +12,18 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSMPQStateLoader - State loader for ParaView client.
+// .NAME vtkSMPQStateLoader - state loader with added functionality to reuse
+// views. The views to be reused can be set by using AddPreferredView().
 // .SECTION Description
-// SMState file has render module states in it. Typically one can simply load 
-// back the SMState and create new rendermodules from that SMState, just like 
-// other proxies. However, when using MultiViewFactory, if a 
-// MultiViewFactory exists, it must be used to obtain the 
-// rendermodules, otherwise they will not work correctly. Hence, we provide 
-// this loader. Set the MultiViewFactory on this loader before 
-// loading the state. Then, when a render module is encountered in the state 
-// the MultiViewFactory is requested to return
-// a render module and the state is loaded on that render module.
-
+// vtkSMPQStateLoader is a state loader with added functionality to reuse
+// views. The views to be reused can be set by using AddPreferredView().
+// OBSOLETE. To be removed when the pqLookmarkStateLoader is removed.
 #ifndef __vtkSMPQStateLoader_h
 #define __vtkSMPQStateLoader_h
 
 #include "vtkSMStateLoader.h"
 
-class vtkSMRenderViewProxy;
+class vtkSMViewProxy;
 //BTX
 struct vtkSMPQStateLoaderInternals;
 //ETX
@@ -38,36 +32,28 @@ class VTK_EXPORT vtkSMPQStateLoader : public vtkSMStateLoader
 {
 public:
   static vtkSMPQStateLoader* New();
-  vtkTypeRevisionMacro(vtkSMPQStateLoader, vtkSMStateLoader);
+  vtkTypeMacro(vtkSMPQStateLoader, vtkSMStateLoader);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // For every request to create a render module, one from this list is used 
   // first, if possible
-  virtual void AddPreferredRenderView(vtkSMRenderViewProxy*);
-  void RemovePreferredRenderView(vtkSMRenderViewProxy*);
-  void ClearPreferredRenderViews();
-
-  // Description:
-  // Set the name for the proxy to create when creating render views.
-  // This is required since the type of render view created usually depends on
-  // the type of connection/client etc.
-  vtkSetStringMacro(RenderViewXMLName);
+  virtual void AddPreferredView(vtkSMViewProxy*);
+  void RemovePreferredView(vtkSMViewProxy*);
+  void ClearPreferredViews();
 
 protected:
   vtkSMPQStateLoader();
   ~vtkSMPQStateLoader();
 
   // Description:
-  // Overridden so that render modules and displays can be created of appropriate
-  // types.
-  virtual vtkSMProxy* NewProxyInternal(const char* xmlgroup, const char* xmlname);
+  // Overridden so that 'preferred views' are used if possible.
+  virtual vtkSMProxy* CreateProxy(
+    const char* xmlgroup, const char* xmlname, vtkIdType cid);
 
   // Overridden to avoid registering the reused rendermodules twice.
   virtual void RegisterProxyInternal(const char* group, 
     const char* name, vtkSMProxy* proxy);
-
-  char* RenderViewXMLName;
 
   vtkSMPQStateLoaderInternals *PQInternal;
 private:

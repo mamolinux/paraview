@@ -1,10 +1,10 @@
 /*=========================================================================
 
   Program:   Insight Segmentation & Registration Toolkit
-  Module:    $RCSfile: metaOutput.cxx,v $
+  Module:    metaOutput.cxx
   Language:  C++
-  Date:      $Date: 2007/06/08 21:51:09 $
-  Version:   $Revision: 1.12 $
+  Date:      $Date$
+  Version:   $Revision$
 
   Copyright (c) 2002 Insight Consortium. All rights reserved.
   See ITKCopyright.txt or http://www.itk.org/HTML/Copyright.htm for details.
@@ -16,6 +16,7 @@
 =========================================================================*/
 #ifdef _MSC_VER
 #pragma warning(disable:4702)
+#pragma warning(disable:4996)
 #endif
 
 #include "metaOutput.h"
@@ -32,11 +33,26 @@
 #include <arpa/inet.h>
 #endif
 
+#include <string.h>
+#include <time.h>
+
 #include <typeinfo>
 
 #if (METAIO_USE_NAMESPACE)
 namespace METAIO_NAMESPACE {
 #endif
+
+
+/** Stolen from kwsys */
+METAIO_STL::string GetCurrentDateTime(const char* format)
+{
+  char buf[1024];
+  time_t t;
+  time(&t);
+  strftime(buf, sizeof(buf), format, localtime(&t));
+  return METAIO_STL::string(buf);
+}
+
 
 /****/
 MetaOutputStream::
@@ -213,7 +229,7 @@ AddField(METAIO_STL::string name,
   Field field;
   field.name = name;
   field.description = description;
-  field.value = value;
+  field.value.push_back(value);
   field.type = type;
   field.rangeMin = rangeMin;
   field.rangeMax = rangeMax;
@@ -253,19 +269,39 @@ AddIntField(METAIO_STL::string name,
   return true;
 }
 
+/** Add list field */
+bool MetaOutput::AddListField(METAIO_STL::string name,
+                              METAIO_STL::string description,
+                              ListType list)
+{
+  Field field;
+  field.name = name;
+  field.description = description;
+  ListType::const_iterator it = list.begin();
+  while(it != list.end())
+    {
+    field.value.push_back(*it);
+    it++;
+    }
+  field.type = LIST;
+  m_FieldVector.push_back(field);
+  return true;
+}
 
 /** Add meta command */
 void MetaOutput::
 SetMetaCommand(MetaCommand* metaCommand)
 {
   m_MetaCommand = metaCommand;
-  m_MetaCommand->SetOption("GenerateMetaOutput","generateMetaOutput",
-                           false,"Generate MetaOutput");
-  m_MetaCommand->SetOption("GenerateXMLMetaOutput","oxml",
+  m_MetaCommand->SetOption("GenerateMetaOutput","",false,"Generate MetaOutput");
+  m_MetaCommand->SetOptionLongTag("GenerateMetaOutput","generateMetaOutput");
+  m_MetaCommand->SetOption("GenerateXMLMetaOutput","",
                            false,"Generate XML MetaOutput to the console");
-  m_MetaCommand->SetOption("GenerateXMLFile","ofxml",
+  m_MetaCommand->SetOptionLongTag("GenerateXMLMetaOutput","oxml");
+  m_MetaCommand->SetOption("GenerateXMLFile","",
             false,"Generate XML MetaOutput to a file",MetaCommand::STRING,"",
             MetaCommand::DATA_OUT);
+  m_MetaCommand->SetOptionLongTag("GenerateXMLFile","ofxml");
 }
 
 /** Get the username */
@@ -372,9 +408,9 @@ METAIO_STL::string MetaOutput::GenerateXML(const char* filename)
   buffer += " version=\""+m_CurrentVersion+"\">\n";
 
   buffer += "<Creation date=\"" 
-             + METAIO_KWSYS::SystemTools::GetCurrentDateTime("%Y%m%d") + "\"";
+             + GetCurrentDateTime("%Y%m%d") + "\"";
   buffer += " time=\"" 
-             + METAIO_KWSYS::SystemTools::GetCurrentDateTime("%H%M%S") + "\"";
+             + GetCurrentDateTime("%H%M%S") + "\"";
   buffer += " hostname=\""+this->GetHostname() +"\"";
   buffer += " hostIP=\""+this->GetHostip() +"\"";
   buffer += " user=\"" + this->GetUsername() + "\"/>\n";
@@ -451,15 +487,33 @@ METAIO_STL::string MetaOutput::GenerateXML(const char* filename)
     {
     buffer += "  <Output name=\""+ (*itOutput).name + "\"";
     buffer += " description=\""+ (*itOutput).description + "\"";
-    buffer += " value=\""+ (*itOutput).value + "\"";
     buffer += " type=\""+ this->TypeToString((*itOutput).type) + "\"";
+   
+    unsigned int index = 0;
+    typedef METAIO_STL::vector<METAIO_STL::string> VectorType;
+    VectorType::const_iterator itValue = (*itOutput).value.begin();
+    while(itValue != (*itOutput).value.end())
+      {
+      buffer += " value";
+      if((*itOutput).value.size()>1)
+        {
+        char* val = new char[10];
+        sprintf(val,"%d",index);
+        buffer += val;
+        delete [] val;
+        }
+      buffer += "=\"" + *itValue + "\"";
+      itValue++;
+      index++;
+      }
     buffer += "/>\n";
     itOutput++;
     }
   buffer += "</Outputs>\n";
   
   // CRC32
-  unsigned long crc = crc32(0L,(const Bytef*)buffer.c_str(),buffer.size());
+  unsigned long crc = crc32(0L,(const Bytef*)buffer.c_str(),
+    static_cast<int>(buffer.size()));
   char * crcstring = new char[10];
   sprintf(crcstring,"%lu",crc);
   // Compute the crc

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkThresholdTable.cxx,v $
+  Module:    vtkThresholdTable.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkThresholdTable.h"
 
@@ -28,10 +29,9 @@
 #include "vtkVariant.h"
 #include "vtkVariantArray.h"
 
-vtkCxxRevisionMacro(vtkThresholdTable, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkThresholdTable);
 
-vtkThresholdTable::vtkThresholdTable() : MinValue(0), MaxValue(VTK_INT_MAX)
+vtkThresholdTable::vtkThresholdTable() : MinValue(0), MaxValue(VTK_INT_MAX), Mode(0)
 {
 }
 
@@ -63,7 +63,7 @@ void vtkThresholdTable::PrintSelf(ostream& os, vtkIndent indent)
 
 bool vtkThresholdTableCompare(vtkVariant a, vtkVariant b)
 {
-  return a.ToDouble() < b.ToDouble();
+  return a.ToDouble() <= b.ToDouble();
 }
 
 template <typename iterT>
@@ -94,11 +94,22 @@ void vtkThresholdTableThresholdRows(iterT* it, vtkTable* input, vtkTable* output
       {
       vtkVariantArray* row = input->GetRow(i);
       output->InsertNextRow(row);
-      row->Delete();
       }
     }
 }
 
+void vtkThresholdTable::ThresholdBetween(vtkVariant lower, vtkVariant upper)
+{
+  if ( this->MinValue != lower || this->MaxValue != upper ||
+       this->Mode != vtkThresholdTable::ACCEPT_BETWEEN)
+    {
+    this->MinValue = lower; 
+    this->MaxValue = upper;
+    this->Mode = vtkThresholdTable::ACCEPT_BETWEEN;
+    this->Modified();
+    }
+}
+  
 int vtkThresholdTable::RequestData(
   vtkInformation*, 
   vtkInformationVector** inputVector, 

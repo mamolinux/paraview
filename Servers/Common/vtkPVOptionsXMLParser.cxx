@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkPVOptionsXMLParser.cxx,v $
+  Module:    vtkPVOptionsXMLParser.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,7 +18,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVOptionsXMLParser);
-vtkCxxRevisionMacro(vtkPVOptionsXMLParser, "$Revision: 1.3 $");
 
 //----------------------------------------------------------------------------
 void vtkPVOptionsXMLParser::SetProcessType(const char* ptype)

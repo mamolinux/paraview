@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMServerProxyManagerReviver.h,v $
+  Module:    vtkSMServerProxyManagerReviver.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -42,7 +42,7 @@ class VTK_EXPORT vtkSMServerProxyManagerReviver : public vtkSMProxyManagerRevive
 {
 public:
   static vtkSMServerProxyManagerReviver* New();
-  vtkTypeRevisionMacro(vtkSMServerProxyManagerReviver, vtkSMProxyManagerReviver);
+  vtkTypeMacro(vtkSMServerProxyManagerReviver, vtkSMProxyManagerReviver);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

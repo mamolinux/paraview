@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkCacheSizeKeeper.h,v $
+  Module:    vtkCacheSizeKeeper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkCacheSizeKeeper : public vtkObject
 {
 public:
   static vtkCacheSizeKeeper* New();
-  vtkTypeRevisionMacro(vtkCacheSizeKeeper, vtkObject);
+  vtkTypeMacro(vtkCacheSizeKeeper, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

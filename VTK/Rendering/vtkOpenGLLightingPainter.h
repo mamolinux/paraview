@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLLightingPainter.h,v $
+  Module:    vtkOpenGLLightingPainter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -30,9 +30,19 @@ class VTK_RENDERING_EXPORT vtkOpenGLLightingPainter : public vtkLightingPainter
 {
 public:
   static vtkOpenGLLightingPainter* New();
-  vtkTypeRevisionMacro(vtkOpenGLLightingPainter, vtkLightingPainter);
+  vtkTypeMacro(vtkOpenGLLightingPainter, vtkLightingPainter);
   void PrintSelf(ostream& os ,vtkIndent indent);
-    
+
+  // Description:
+  // This painter overrides GetTimeToDraw() to never pass the request to the
+  // delegate. This is done since this class may propagate a single render
+  // request multiple times to the delegate. In that case the time accumulation
+  // responsibility is borne by the painter causing the multiple rendering
+  // requests i.e. this painter itself.
+  virtual double GetTimeToDraw()
+    {
+    return this->TimeToDraw;
+    }
 protected:
   vtkOpenGLLightingPainter();
   ~vtkOpenGLLightingPainter();
@@ -40,8 +50,10 @@ protected:
   // Description:
   // Setups lighting state before calling render on delegate 
   // painter.
-  virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor, 
-    unsigned long typeflags);
+  virtual void RenderInternal(vtkRenderer *renderer,
+                              vtkActor *actor, 
+                              unsigned long typeflags,
+                              bool forceCompileOnly);
 
 private:
   vtkOpenGLLightingPainter(const vtkOpenGLLightingPainter&); // Not implemented.

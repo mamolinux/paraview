@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: TestRemoteProcess.cxx,v $
+  Module:    TestRemoteProcess.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

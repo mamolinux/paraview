@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMRepresentationProxy.cxx,v $
+  Module:    vtkSMRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,8 +18,8 @@
 #include "vtkSMIntVectorProperty.h"
 #include "vtkSMInputProperty.h"
 #include "vtkInformation.h"
+#include "vtkPVDataInformation.h"
 
-vtkCxxRevisionMacro(vtkSMRepresentationProxy, "$Revision: 1.8 $");
 vtkCxxSetObjectMacro(vtkSMRepresentationProxy, ViewInformation, vtkInformation);
 //----------------------------------------------------------------------------
 vtkSMRepresentationProxy::vtkSMRepresentationProxy()
@@ -68,6 +68,24 @@ bool vtkSMRepresentationProxy::GetVisibility()
     return true;
     }
   return false;
+}
+
+//-----------------------------------------------------------------------------
+bool vtkSMRepresentationProxy::GetBounds(double bounds[6])
+{
+  vtkPVDataInformation* info = this->GetRepresentedDataInformation(true);
+  if (!info)
+    {
+    return false;
+    }
+  info->GetBounds(bounds);
+  
+  if(bounds[1] < bounds[0])
+    {
+    return false;
+    }
+
+  return true;
 }
 
 //----------------------------------------------------------------------------

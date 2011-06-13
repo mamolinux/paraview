@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkVRMLExporter.h,v $
+  Module:    vtkVRMLExporter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -32,12 +32,14 @@ class vtkActor;
 class vtkPoints;
 class vtkDataArray;
 class vtkUnsignedCharArray;
+class vtkPolyData;
+class vtkPointData;
 
 class VTK_RENDERING_EXPORT vtkVRMLExporter : public vtkExporter
 {
 public:
   static vtkVRMLExporter *New();
-  vtkTypeRevisionMacro(vtkVRMLExporter,vtkExporter);
+  vtkTypeMacro(vtkVRMLExporter,vtkExporter);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -65,6 +67,10 @@ protected:
   void WritePointData(vtkPoints *points, vtkDataArray *normals, 
                       vtkDataArray *tcoords, vtkUnsignedCharArray *colors, 
                       FILE *fp);
+  void WriteShapeBegin(vtkActor* actor, FILE *fileP,
+                       vtkPolyData *polyData,vtkPointData *pntData,
+                       vtkUnsignedCharArray *color);
+  void WriteShapeEnd( FILE *fileP );
   char *FileName;
   FILE *FilePointer;
   double Speed;

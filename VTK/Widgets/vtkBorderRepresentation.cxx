@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBorderRepresentation.cxx,v $
+  Module:    vtkBorderRepresentation.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 #include "vtkObjectFactory.h"
 
 
-vtkCxxRevisionMacro(vtkBorderRepresentation, "$Revision: 1.7 $");
 vtkStandardNewMacro(vtkBorderRepresentation);
 
 
@@ -338,6 +337,10 @@ int vtkBorderRepresentation::ComputeInteractionState(int X, int Y, int vtkNotUse
       {
       if ( this->Moving )
         {
+        // FIXME: This must be wrong.  Moving is not an entry in the
+        // _InteractionState enum.  It is an ivar flag and it has no business
+        // being set to InteractionState.  This just happens to work because
+        // Inside happens to be 1, and this gets set when Moving is 1.
         this->InteractionState = vtkBorderRepresentation::Moving;
         }
       else

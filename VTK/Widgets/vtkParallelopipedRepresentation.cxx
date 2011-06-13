@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkParallelopipedRepresentation.cxx,v $
+  Module:    vtkParallelopipedRepresentation.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -30,7 +30,7 @@
 #include "vtkEvent.h"
 #include "vtkSphereHandleRepresentation.h"
 #include "vtkLine.h"
-#include "vtkBoundedPlanePointPlacer.h"
+#include "vtkClosedSurfacePointPlacer.h"
 #include "vtkPlaneCollection.h"
 #include "vtkPlane.h"
 #include <vtkstd/vector>
@@ -79,7 +79,10 @@ public:
       }
     int i = 0;
     for (vtkstd::set< vtkIdType >::const_iterator it = neighbors.begin(); 
-         it != neighbors.end(); neighborPtIds[i++] = *it, ++it);
+         it != neighbors.end(); neighborPtIds[i++] = *it, ++it)
+      {
+      ;
+      }
     }
 
   void GetNeighbors( vtkIdType node, vtkIdType neighborPtIds[3], 
@@ -110,9 +113,9 @@ public:
 
   void FindCellsContainingNodes( int configuration, vtkCellArray *cellArray, 
                         const vtkstd::vector< vtkIdType > & nodes ) const
-    {
-    vtkParallelopipedTopology::PopulateTopology(
-      FindCellsContainingNodes(m_Topology[configuration], nodes), cellArray);
+    { 
+    vtkParallelopipedTopology::PopulateTopology( 
+      FindCellsContainingNodes( m_Topology[configuration], nodes), cellArray );
     }
 
   vtkstd::vector< CellType > FindCellsContainingNodes( 
@@ -133,7 +136,10 @@ public:
     m_Topology.push_back(clique);
 
     for ( vtkIdType i = 0; i < 8; 
-          m_Topology.push_back( GetChairClique( i++, clique ) ) );
+          m_Topology.push_back( GetChairClique( i++, clique ) ) )
+      {
+      ;
+      }
 
     // README : The goal of the class is succintly described by the line below
     // PrintTopology( cout );
@@ -239,7 +245,10 @@ private:
       vtkIdType *ids = new vtkIdType[clit->size()];
       int i = 0;
       for (CellType::const_iterator cit = clit->begin(); 
-           cit != clit->end(); ids[i++] = *cit, ++cit );
+           cit != clit->end(); ids[i++] = *cit, ++cit )
+        {
+        ;
+        }
       cellArray->InsertNextCell( clit->size(), ids );
       delete [] ids;
       }
@@ -267,7 +276,10 @@ private:
   static void PrintCell( const CellType & cell, ostream &os )
     {
     for (CellType::const_iterator cit = cell.begin(); 
-         cit != cell.end(); os << *cit << " ", ++cit );
+         cit != cell.end(); os << *cit << " ", ++cit )
+      {
+      ;
+      }
     }
 
   static void PrintClique( const CliqueType & clique, ostream &os )
@@ -286,7 +298,6 @@ private:
 };
 
 //----------------------------------------------------------------------------
-vtkCxxRevisionMacro(vtkParallelopipedRepresentation, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkParallelopipedRepresentation);
 
 vtkCxxSetObjectMacro(vtkParallelopipedRepresentation, 
@@ -375,21 +386,22 @@ vtkParallelopipedRepresentation::vtkParallelopipedRepresentation()
   this->SetHandleRepresentation(hRep);
   hRep->Delete();
   
-  // Define the point coordinates and initial placement of the widget
-  double bounds[6] = { -0.5, 0.5, -0.5, 0.5, -0.5, 0.5 };
-  this->PlaceWidget(bounds);
-
   this->CurrentHandleIdx  = -1;
   this->LastResizeAxisIdx = -1;
   this->ChairHandleIdx    = -1;
   
   // Point placer to dictate placement of the chair point inside the 
   // parallelopiped.  
-  this->ChairPointPlacer  = vtkBoundedPlanePointPlacer::New();
+  this->ChairPointPlacer  = vtkClosedSurfacePointPlacer::New();
   
-  this->InitialChairDepth = 0.1;
+  this->InitialChairDepth = 0.25;
   this->MinimumThickness  = 0.05;
+  this->AbsoluteMinimumThickness  = 0.05;
   this->PlaceFactor       = 1.0;
+  
+  // Define the point coordinates and initial placement of the widget
+  double bounds[6] = { -0.5, 0.5, -0.5, 0.5, -0.5, 0.5 };
+  this->PlaceWidget(bounds);
 }
 
 //----------------------------------------------------------------------------
@@ -443,7 +455,10 @@ void vtkParallelopipedRepresentation
     if (!this->HandleRepresentations)
       {
       this->HandleRepresentations = new vtkHandleRepresentation* [8];      
-      for (int i=0; i<8; this->HandleRepresentations[i++] = NULL);
+      for (int i=0; i<8; this->HandleRepresentations[i++] = NULL)
+        {
+        ;
+        }
       }
     }
   else
@@ -451,7 +466,10 @@ void vtkParallelopipedRepresentation
     // Free the 8 handles if they haven't been freed.
     if (this->HandleRepresentations)
       {
-      for (int i=0; i<8; this->HandleRepresentations[i++]->Delete());
+      for (int i=0; i<8; this->HandleRepresentations[i++]->Delete())
+        {
+        ;
+        }
       delete [] this->HandleRepresentations;
       this->HandleRepresentations = NULL;
       }
@@ -771,6 +789,24 @@ int vtkParallelopipedRepresentation
             break;
           case vtkParallelopipedRepresentation::RequestChairMode:
             {
+            
+            // Toggle chair mode if we already have a chair here.. We are 
+            // trying to toggle of course.. In this case remove all chairs,
+            if (this->CurrentHandleIdx == this->ChairHandleIdx &&
+                this->HexPolyData->GetPolys()->GetNumberOfCells() == 9)
+              {
+              this->RemoveExistingChairs();
+              this->LastEventPosition[0] = X;
+              this->LastEventPosition[1] = Y;
+              this->InteractionState = vtkParallelopipedRepresentation::Inside;
+
+              // Synchronize the handle representations with our recently updated 
+              // "Points" data-structure.
+              this->PositionHandles();
+              return this->InteractionState;
+              }
+
+            // We aren't trying to toggle. Create one
             // Create a chair with a default cavity depth of 0.1
             this->UpdateChairAtNode( this->CurrentHandleIdx );
 
@@ -804,7 +840,7 @@ int vtkParallelopipedRepresentation
       // Now check if we are within the parallelopiped or outside the 
       // parallelopiped. We will use the pointplacer to evaluate this.
       vtkPlaneCollection *pc = vtkPlaneCollection::New();
-      this->GetBoundingPlanes( pc );
+      this->GetParallelopipedBoundingPlanes( pc );
       this->ChairPointPlacer->SetBoundingPlanes( pc );
       pc->Delete();
 
@@ -976,7 +1012,7 @@ int vtkParallelopipedRepresentation
           }
         }
 
-      // "cells" below contains the face to be translate.
+      // "cells" below contains the face to be translated.
       vtkSmartPointer< vtkCellArray > cells = vtkSmartPointer<vtkCellArray>::New();
       this->Topology->FindCellsContainingNodes( 
         (this->ChairHandleIdx == -1) ? 0 : 
@@ -987,7 +1023,7 @@ int vtkParallelopipedRepresentation
       cells->GetNextCell(npts, cellPtIds);
 
       // The translation vector      
-      const double handleTranslation[3] = 
+      double handleTranslation[3] = 
         { t * neighborWorldPos[axisIdx][0] - t * handleWorldPos[0],
           t * neighborWorldPos[axisIdx][1] - t * handleWorldPos[1],
           t * neighborWorldPos[axisIdx][2] - t * handleWorldPos[2]  };
@@ -995,6 +1031,48 @@ int vtkParallelopipedRepresentation
       double newHandleWorldPos[3] = { handleWorldPos[0] + handleTranslation[0],
                                       handleWorldPos[1] + handleTranslation[1],
                                       handleWorldPos[2] + handleTranslation[2]};
+
+      if (   t > 0.0  // We are moving towards the other handle
+          && (vtkMath::Distance2BetweenPoints(
+              neighborWorldPos[axisIdx], newHandleWorldPos)) < (
+              this->AbsoluteMinimumThickness * this->AbsoluteMinimumThickness))
+        {
+        // Too close. We don't want the parallelopiped collapsing, do we ?
+        vtkDebugMacro( << "AbsoluteMaximumThickness = " 
+          << this->AbsoluteMinimumThickness << " This move will bring us " 
+          << sqrt(vtkMath::Distance2BetweenPoints(
+              neighborWorldPos[axisIdx], newHandleWorldPos)) << " far away to ("
+          << newHandleWorldPos[0] << "," << newHandleWorldPos[1] << ","
+          << newHandleWorldPos[2] << "). We can\'t do that." );
+
+        // Revise 't' so as to maintain minimum thickness. The bottom line is
+        // that although 't E [-inf, 1.0]', 't' will never hit 1.0 unless 
+        // AbsoluteMinimumThickness is 0.0. 
+        t = 1.0 - this->AbsoluteMinimumThickness / sqrt(
+            vtkMath::Distance2BetweenPoints(
+              neighborWorldPos[axisIdx], handleWorldPos));
+
+        // Recompute these 2 positions with our revised 't' value.
+        handleTranslation[0] = t * neighborWorldPos[axisIdx][0] - t * handleWorldPos[0];
+        handleTranslation[1] = t * neighborWorldPos[axisIdx][1] - t * handleWorldPos[1];
+        handleTranslation[2] = t * neighborWorldPos[axisIdx][2] - t * handleWorldPos[2];
+
+        newHandleWorldPos[0] = handleWorldPos[0] + handleTranslation[0];
+        newHandleWorldPos[1] = handleWorldPos[1] + handleTranslation[1];
+        newHandleWorldPos[2] = handleWorldPos[2] + handleTranslation[2];
+
+        if (t < 0.0)
+          {
+          // Sanity check. We should never get here in the first place.
+          this->LastEventPosition[0] = X;
+          this->LastEventPosition[1] = Y;
+          return this->InteractionState;
+          }
+
+        vtkDebugMacro( "So we are revising the value of t to " << t 
+          << " and newHandleWorldPos to (" << newHandleWorldPos[0] << "," 
+          << newHandleWorldPos[1] << "," << newHandleWorldPos[2] << ")" );
+        }
 
       // If we have a chair, prevent the handle from being translated beyond
       // the plane of the chair, otherwise it will cause the chair to turn 
@@ -1026,7 +1104,6 @@ int vtkParallelopipedRepresentation
             return this->InteractionState;
             }
           }
-        
         }
 
       // Highlight this face...
@@ -1034,7 +1111,10 @@ int vtkParallelopipedRepresentation
       
       // Translate this face...
       for (vtkIdType i = 0; i < npts; 
-           this->TranslatePoint( cellPtIds[i++], handleTranslation ));
+           this->TranslatePoint( cellPtIds[i++], handleTranslation ))
+        {
+        ;
+        }
         
       // Cache the axis along which we resized the previous time, so we don't
       // have to recompute it.
@@ -1297,13 +1377,19 @@ void vtkParallelopipedRepresentation::PositionHandles()
 //----------------------------------------------------------------------------
 void vtkParallelopipedRepresentation::HandlesOn()
 {
-  for (int i=0; i<8; this->HandleRepresentations[i++]->SetVisibility(1));
+  for (int i=0; i<8; this->HandleRepresentations[i++]->SetVisibility(1))
+    {
+    ;
+    }
 }
 
 //----------------------------------------------------------------------------
 void vtkParallelopipedRepresentation::HandlesOff()
 {
-  for (int i=0; i<8; this->HandleRepresentations[i++]->SetVisibility(0));
+  for (int i=0; i<8; this->HandleRepresentations[i++]->SetVisibility(0))
+    {
+    ;
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -1366,7 +1452,8 @@ void vtkParallelopipedRepresentation::Translate( int X, int Y )
 
   // First compute the centroid. Its only use is to determine a reference 
   // plane, on which we will assume lastEventPos and eventPos lie.
-  double *pts = ((vtkDoubleArray *)this->Points->GetData())->GetPointer(0);
+  double *pts =
+         static_cast<vtkDoubleArray *>(this->Points->GetData())->GetPointer(0);
   double center[3] = {0.0, 0.0, 0.0};
   for (int i=0; i<8; i++)
     {
@@ -1406,7 +1493,8 @@ void vtkParallelopipedRepresentation::Translate( int X, int Y )
 // Loop through all points and translate them
 void vtkParallelopipedRepresentation::Translate(double translation[3])
 {
-  double *pts = ((vtkDoubleArray *)this->Points->GetData())->GetPointer(0);
+  double *pts =
+         static_cast<vtkDoubleArray *>(this->Points->GetData())->GetPointer(0);
   for (int i=0; i<16; i++)
     {
     *pts++ += translation[0];
@@ -1422,9 +1510,10 @@ void vtkParallelopipedRepresentation::Translate(double translation[3])
 //----------------------------------------------------------------------------
 void vtkParallelopipedRepresentation::Scale( int vtkNotUsed(X), int Y )
 {
-  double *pts = ((vtkDoubleArray *)this->Points->GetData())->GetPointer(0);
+  double *pts =
+          static_cast<vtkDoubleArray *>(this->Points->GetData())->GetPointer(0);
   double *center 
-    = ((vtkDoubleArray *)this->Points->GetData())->GetPointer(3*14);
+    = static_cast<vtkDoubleArray *>(this->Points->GetData())->GetPointer(3*14);
   double sf = ( Y > this->LastEventPosition[1] ? 1.03 : 0.97 );
   
   for (int i=0; i<16; i++, pts+=3)
@@ -1465,7 +1554,10 @@ void vtkParallelopipedRepresentation::PlaceWidget(double corners[8][3])
   double center[3] = {0.0, 0.0, 0.0}, newCorners[8][3];
   for (int j = 0; j < 3; j++)
     {
-    for (int i = 0; i < 8; center[j] += corners[i][j], i++);
+    for (int i = 0; i < 8; center[j] += corners[i][j], i++)
+      {
+      ;
+      }
     center[j] /= 8.0;
     
     for (int i = 0; i < 8; i++)
@@ -1479,6 +1571,16 @@ void vtkParallelopipedRepresentation::PlaceWidget(double corners[8][3])
     {
     this->Points->SetPoint(i, newCorners[i]);
     }
+  this->AbsoluteMinimumThickness = 
+    this->HexPolyData->GetLength()*this->MinimumThickness;
+
+  this->ChairPointPlacer->SetMinimumDistance( 0.5 * this->AbsoluteMinimumThickness );
+  
+  // Initialize the chair points too
+  for (int i = 8; i < 16; i++)
+    {
+    this->Points->SetPoint(i, newCorners[0]);
+    }
   
   this->PositionHandles();
 }
@@ -1491,12 +1593,87 @@ void vtkParallelopipedRepresentation::GetPolyData(vtkPolyData *pd)
 }
 
 //----------------------------------------------------------------------------
+double *vtkParallelopipedRepresentation::GetBounds()
+{
+  return this->Points->GetBounds();
+}
+
+//----------------------------------------------------------------------------
 void vtkParallelopipedRepresentation::BuildRepresentation()
 {
+  this->Points->Modified();
 }
 
 //----------------------------------------------------------------------------
 void vtkParallelopipedRepresentation::PrintSelf(ostream& os, vtkIndent indent)
 {
- this->Superclass::PrintSelf(os,indent);
+  this->Superclass::PrintSelf(os,indent);
+
+  os << indent << "Minimum Thickness: " << this->MinimumThickness << "\n";
+
+  if ( this->HandleProperty )
+    {
+    os << indent << "Handle Property: " << this->HandleProperty << "\n";
+    }
+  else
+    {
+    os << indent << "Handle Property: (none)\n";
+    }
+
+  if ( this->HoveredHandleProperty )
+    {
+    os << indent << "Hovered Handle Property: " << this->HoveredHandleProperty << "\n";
+    }
+  else
+    {
+    os << indent << "Hovered Handle Property: (none)\n";
+    }
+
+  if ( this->FaceProperty )
+    {
+    os << indent << "Face Property: " << this->FaceProperty << "\n";
+    }
+  else
+    {
+    os << indent << "Face Property: (none)\n";
+    }
+
+  if ( this->OutlineProperty )
+    {
+    os << indent << "Outline Property: " << this->OutlineProperty << "\n";
+    }
+  else
+    {
+    os << indent << "Outline Property: (none)\n";
+    }
+
+  if ( this->SelectedHandleProperty )
+    {
+    os << indent << "Selected Handle Property: " << this->SelectedHandleProperty << "\n";
+    }
+  else
+    {
+    os << indent << "Selected Handle Property: (none)\n";
+    }
+
+  if ( this->SelectedFaceProperty )
+    {
+    os << indent << "Selected Face Property: " << this->SelectedFaceProperty << "\n";
+    }
+  else
+    {
+    os << indent << "Selected Face Property: (none)\n";
+    }
+
+  if ( this->SelectedOutlineProperty )
+    {
+    os << indent << "Selected Outline Property: " << this->SelectedOutlineProperty << "\n";
+    }
+  else
+    {
+    os << indent << "Selected Outline Property: (none)\n";
+    }
+
+  // this->InteractionState is printed in superclass
+  // this is commented to avoid PrintSelf errors
 }

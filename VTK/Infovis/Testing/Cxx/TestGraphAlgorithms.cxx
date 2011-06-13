@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestGraphAlgorithms.cxx,v $
+  Module:    TestGraphAlgorithms.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,16 +12,18 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 #include "vtkActor.h"
 #include "vtkGlyph3D.h"
 #include "vtkGlyphSource2D.h"
 #include "vtkGraph.h"
 #include "vtkGraphToPolyData.h"
 #include "vtkGraphWriter.h"
+#include "vtkMutableUndirectedGraph.h"
 #include "vtkPolyDataMapper.h"
 #include "vtkProperty.h"
 #include "vtkRegressionTestImage.h"
@@ -79,8 +81,7 @@ void PerformAlgorithm(vtkRenderer* ren, vtkAlgorithm* alg,
 int TestGraphAlgorithms(int argc, char* argv[])
 {
   // Create the test graph
-  VTK_CREATE(vtkGraph, g);
-  g->SetDirected(false);
+  VTK_CREATE(vtkMutableUndirectedGraph, g);
 
   VTK_CREATE(vtkPoints, pts);
   g->AddVertex();

@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfLightData.h,v 1.6 2007/07/12 17:14:15 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/12 17:14:15 $ */
-/*  Version : $Revision: 1.6 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -27,6 +27,9 @@
 
 #include "XdmfObject.h"
 
+#ifndef SWIG
+#include <string.h> // strcmp, strlen, strcpy
+#endif
 
 // typedef XdmfPointer XdmfXmlNode;
 struct _xmlNode;

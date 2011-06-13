@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataArrayTemplate.h,v $
+  Module:    vtkDataArrayTemplate.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -102,6 +102,10 @@ public:
   void Squeeze() { this->ResizeAndExtend (this->MaxId+1); }
 
   // Description:
+  // Return the capacity in typeof T units of the current array.
+  vtkIdType Capacity() { return this->Size; }
+
+  // Description:
   // Resize the array while conserving the data.
   virtual int Resize(vtkIdType numTuples);
 
@@ -124,6 +128,10 @@ public:
   // Description:
   // Insert data at a specified position in the array.
   void InsertValue(vtkIdType id, T f);
+
+  // Description:
+  // Insert data at a specified position in the array.
+  void InsertVariantValue(vtkIdType id, vtkVariant value);
 
   // Description:
   // Insert data at the end of the array. Return its location in the array.
@@ -213,10 +221,6 @@ public:
   virtual void ExportToVoidPointer(void *out_ptr);
 
   // Description:
-  // Do not call.  Use GetRange.
-  virtual void ComputeRange(int comp);
-
-  // Description:
   // Returns a vtkArrayIteratorTemplate<T>.
   virtual vtkArrayIterator* NewIterator();
   
@@ -239,6 +243,12 @@ public:
   virtual void DataChanged();
   
   // Description:
+  // Tell the array explicitly that a single data element has
+  // changed. Like DataChanged(), then is only necessary when you
+  // modify the array contents without using the array's API. 
+  virtual void DataElementChanged(vtkIdType id);
+
+  // Description:
   // Delete the associated fast lookup data structure on this array,
   // if it exists.  The lookup will be rebuilt on the next call to a lookup
   // function.
@@ -250,6 +260,7 @@ protected:
 
   T* Array;   // pointer to data
   T* ResizeAndExtend(vtkIdType sz);  // function to resize data
+  T* Realloc(vtkIdType sz);
   
   int TupleSize; //used for data conversion
   double* Tuple;
@@ -257,8 +268,8 @@ protected:
   int SaveUserArray;
   int DeleteMethod;
 
-  void ComputeScalarRange(int comp);
-  void ComputeVectorRange();
+  virtual void ComputeScalarRange(int comp);
+  virtual void ComputeVectorRange();
 private:
   vtkDataArrayTemplate(const vtkDataArrayTemplate&);  // Not implemented.
   void operator=(const vtkDataArrayTemplate&);  // Not implemented.
@@ -288,6 +299,20 @@ private:
 #  pragma warning (disable: 4091) // warning C4091: 'extern ' : 
    // ignored on left of 'int' when no variable is declared
 #  pragma warning (disable: 4231) // Compiler-specific extension warning.
+
+   // We need to disable warning 4910 and do an extern dllexport
+   // anyway.  When deriving vtkCharArray and other types from an
+   // instantiation of this template the compiler does an explicit
+   // instantiation of the base class.  From outside the vtkCommon
+   // library we block this using an extern dllimport instantiation.
+   // For classes inside vtkCommon we should be able to just do an
+   // extern instantiation, but VS 2008 complains about missing
+   // definitions.  We cannot do an extern dllimport inside vtkCommon
+   // since the symbols are local to the dll.  An extern dllexport
+   // seems to be the only way to convince VS 2008 to do the right
+   // thing, so we just disable the warning.
+#  pragma warning (disable: 4910) // extern and dllexport incompatible
+
    // Use an "extern explicit instantiation" to give the class a DLL
    // interface.  This is a compiler-specific extension.
    extern VTK_DATA_ARRAY_TEMPLATE_INSTANTIATE(VTK_DATA_ARRAY_TEMPLATE_TYPE);

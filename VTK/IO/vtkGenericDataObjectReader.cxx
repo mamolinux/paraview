@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGenericDataObjectReader.cxx,v $
+  Module:    vtkGenericDataObjectReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -13,6 +13,7 @@
 
 =========================================================================*/
 #include "vtkGenericDataObjectReader.h"
+#include "vtkDirectedGraph.h"
 #include "vtkGraph.h"
 #include "vtkGraphReader.h"
 #include "vtkImageData.h"
@@ -32,14 +33,14 @@
 #include "vtkTableReader.h"
 #include "vtkTree.h"
 #include "vtkTreeReader.h"
+#include "vtkUndirectedGraph.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkUnstructuredGridReader.h"
 
-vtkCxxRevisionMacro(vtkGenericDataObjectReader, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkGenericDataObjectReader);
 
 template<typename ReaderT, typename DataT>
-static void ReadData(const char* DataClass, vtkDataReader* Owner, vtkTimeStamp& MTime, vtkDataObject* Output)
+void ReadData(const char* DataClass, vtkDataReader* Owner, vtkTimeStamp& MTime, vtkDataObject* Output)
 {
   ReaderT* const reader = ReaderT::New();
   
@@ -117,8 +118,11 @@ int vtkGenericDataObjectReader::RequestDataObject(
     {
     switch (outputType)
       {
-      case VTK_GRAPH:
-        output = vtkGraph::New();
+      case VTK_DIRECTED_GRAPH:
+        output = vtkDirectedGraph::New();
+        break;
+      case VTK_UNDIRECTED_GRAPH:
+        output = vtkUndirectedGraph::New();
         break;
       case VTK_IMAGE_DATA:
         output = vtkImageData::New();
@@ -148,10 +152,8 @@ int vtkGenericDataObjectReader::RequestDataObject(
         return 0;
       }
     
-    this->GetExecutive()->SetOutputData(0, output);
+    output->SetPipelineInformation(info);
     output->Delete();
-    this->GetOutputPortInformation(0)->Set(
-      vtkDataObject::DATA_EXTENT_TYPE(), output->GetExtentType());
     }
 
   return 1;
@@ -175,7 +177,8 @@ int vtkGenericDataObjectReader::RequestInformation(
   int retVal;
   switch (this->ReadOutputType())
     {
-    case VTK_GRAPH:
+    case VTK_UNDIRECTED_GRAPH:
+    case VTK_DIRECTED_GRAPH:
       reader = vtkGraphReader::New();
       break;
     case VTK_IMAGE_DATA:
@@ -231,9 +234,14 @@ int vtkGenericDataObjectReader::RequestData(
 
   switch (this->ReadOutputType())
     {
-    case VTK_GRAPH:
+    case VTK_DIRECTED_GRAPH:
       {
-      ReadData<vtkGraphReader, vtkGraph>("vtkGraph", this, this->MTime, output);
+      ReadData<vtkGraphReader, vtkDirectedGraph>("vtkDirectedGraph", this, this->MTime, output);
+      return 1;
+      }
+    case VTK_UNDIRECTED_GRAPH:
+      {
+      ReadData<vtkGraphReader, vtkUndirectedGraph>("vtkUndirectedGraph", this, this->MTime, output);
       return 1;
       }
     case VTK_IMAGE_DATA:
@@ -301,7 +309,7 @@ int vtkGenericDataObjectReader::ReadOutputType()
     return -1;
     }
 
-  if(!strncmp(this->LowerCase(line),"dataset",(unsigned long)7))
+  if(!strncmp(this->LowerCase(line),"dataset",static_cast<unsigned long>(7)))
     {
     // See iftype is recognized.
     //
@@ -314,9 +322,13 @@ int vtkGenericDataObjectReader::ReadOutputType()
 
     this->CloseVTKFile();
     
-    if(!strncmp(this->LowerCase(line), "graph", 5))
+    if(!strncmp(this->LowerCase(line), "directed_graph", 5))
       {
-      return VTK_GRAPH;
+      return VTK_DIRECTED_GRAPH;
+      }
+    if(!strncmp(this->LowerCase(line), "undirected_graph", 5))
+      {
+      return VTK_UNDIRECTED_GRAPH;
       }
     if(!strncmp(this->LowerCase(line), "polydata",8))
       {
@@ -350,7 +362,7 @@ int vtkGenericDataObjectReader::ReadOutputType()
     vtkDebugMacro(<< "Cannot read dataset type: " << line);
     return -1;
     }
-  else if(!strncmp(this->LowerCase(line),"field",(unsigned long)5))
+  else if(!strncmp(this->LowerCase(line),"field",static_cast<unsigned long>(5)))
     {
     vtkDebugMacro(<<"This object can only read data objects, not fields");
     }

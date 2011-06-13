@@ -5,6 +5,7 @@ for {set i  0} {$i < [expr $argc - 1]} {incr i} {
 }
 
 package require vtk
+vtkTimerLog timer
 vtkObject a
 a GlobalWarningDisplayOff
 a Delete
@@ -15,6 +16,10 @@ vtkObject-GetSuperClassName
 vtkPropAssembly-GetBounds
 vtkRenderWindow-GetEventPending
 vtkSQLiteDatabase-GetQueryInstance
+vtkMySQLDatabase-GetQueryInstance
+vtkPostgreSQLDatabase-GetQueryInstance
+vtkODBCDatabase-GetQueryInstance
+vtkUniformVariables-GetCurrentName
 vtkXOpenGLRenderWindow-GetEventPending
 vtkXMesaRenderWindow-GetEventPending
 vtkMPICommunicator-GetWorldCommunicator
@@ -53,9 +58,31 @@ proc TestOne {cname} {
          }
       }
    }
-   # Test the PrintRevisions method.
-   b PrintRevisions
-   b Delete
+  puts "Testing DescribeMethods Class $cname"
+  # $object DescribeMethods with no arguments returns a list of methods for the object.
+  # $object DescribeMethods <MethodName> returns a list containing the following:
+  # MethodName {arglist} {description} {c++ signature} DefiningSuperclass
+  set Methods [b DescribeMethods]
+  # Find the Get methods
+  foreach GetMethod [lsearch -inline -all -glob $Methods Get*] {
+    # See how many arguments it requires, and only test get methods with 0 arguments
+    if { [llength [lindex [b DescribeMethods $GetMethod] 1]] > 0 } { continue }
+    # check the exceptions list
+    if {[lsearch $exceptions "$cname-$GetMethod"] != -1} { continue }
+    puts "  Invoking $GetMethod"
+    set tmp [b $GetMethod]
+    set SetMethodSearch Set[string range $GetMethod 3 end]
+    foreach SetMethod [lsearch -inline -all $Methods $SetMethodSearch] {
+      puts "    Invoking $SetMethod"
+      catch { eval b $SetMethod $tmp }
+      catch { b $SetMethod $tmp }
+    }
+  }
+  
+  
+  # Test the PrintRevisions method.
+  b PrintRevisions
+  b Delete
 }
 
 set classExceptions {
@@ -80,13 +107,26 @@ set classExceptions {
 
 proc rtSetGetTest { fileid } { 
    global classExceptions
+   set totalTime 0.0
    # for every class
    set all [lsort [info command vtk*]]
    foreach a $all {
       if {[lsearch $classExceptions $a] == -1} {
          # test some set get methods
-         #puts "Testing -- $a"
+         timer StartTimer
+         
          TestOne $a
+         
+         timer StopTimer
+	     set elapsedTime [timer GetElapsedTime]
+	     set totalTime [expr $totalTime + $elapsedTime]
+	   
+	     if { $elapsedTime > 1.0 } {
+	       puts "Elapsed Time: $elapsedTime and took longer than 1 second."
+	     } else {
+	       puts "Elapsed Time: $elapsedTime"
+	     }
+         puts "Total Elapsed Time: $totalTime"
       }
    }
 }
@@ -95,5 +135,7 @@ proc rtSetGetTest { fileid } {
 
 puts "CTEST_FULL_OUTPUT (Avoid ctest truncation of output)"
 rtSetGetTest stdout
+
+timer Delete
 
 exit

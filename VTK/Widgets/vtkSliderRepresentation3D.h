@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSliderRepresentation3D.h,v $
+  Module:    vtkSliderRepresentation3D.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -52,7 +52,7 @@ public:
 
   // Description:
   // Standard methods for the class.
-  vtkTypeRevisionMacro(vtkSliderRepresentation3D,vtkSliderRepresentation);
+  vtkTypeMacro(vtkSliderRepresentation3D,vtkSliderRepresentation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -115,8 +115,8 @@ public:
   // Methods to interface with the vtkSliderWidget.
   virtual void PlaceWidget(double bounds[6]);
   virtual void BuildRepresentation();
-  virtual void StartWidgetInteraction(double*);
-  virtual void WidgetInteraction(double*);
+  virtual void StartWidgetInteraction(double eventPos[2]);
+  virtual void WidgetInteraction(double newEventPos[2]);
   virtual void Highlight(int);
 
   // Decsription:

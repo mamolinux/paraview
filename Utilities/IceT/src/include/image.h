@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: image.h,v 1.4 2004/09/09 22:56:03 kmorel Exp $ */
+/* Id */
 
 #ifndef _ICET_IMAGE_H_
 #define _ICET_IMAGE_H_

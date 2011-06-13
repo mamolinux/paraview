@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkLinesPainter.cxx,v $
+  Module:    vtkLinesPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,6 @@
 #include "vtkUnsignedCharArray.h"
 
 vtkStandardNewMacro(vtkLinesPainter);
-vtkCxxRevisionMacro(vtkLinesPainter, "$Revision: 1.3 $");
 //-----------------------------------------------------------------------------
 vtkLinesPainter::vtkLinesPainter()
 {
@@ -61,7 +60,7 @@ vtkLinesPainter::~vtkLinesPainter()
       { \
       cellNum += 10000; \
       count = 0; \
-      this->UpdateProgress((double)(cellNum-cellNumStart)/totalCells); \
+      this->UpdateProgress(static_cast<double>(cellNum-cellNumStart)/totalCells); \
       if (ren->GetRenderWindow()->CheckAbortStatus()) \
         { \
         break; \
@@ -72,7 +71,8 @@ vtkLinesPainter::~vtkLinesPainter()
 }
 //-----------------------------------------------------------------------------
 void vtkLinesPainter::RenderInternal(vtkRenderer* renderer, vtkActor* actor, 
-  unsigned long typeflags)
+                                     unsigned long typeflags,
+                                     bool forceCompileOnly)
 {
   if (typeflags == vtkPainter::POLYS)
     {
@@ -82,17 +82,17 @@ void vtkLinesPainter::RenderInternal(vtkRenderer* renderer, vtkActor* actor,
     {
     this->RenderPolys = 0;
     }
-  this->Superclass::RenderInternal(renderer, actor, typeflags);
+  this->Superclass::RenderInternal(renderer, actor, typeflags,forceCompileOnly);
 }
 
 //-----------------------------------------------------------------------------
 int vtkLinesPainter::RenderPrimitive(unsigned long idx, vtkDataArray* n,
     vtkUnsignedCharArray* c, vtkDataArray* t, vtkRenderer* ren)
 {
-  vtkPoints* p = this->PolyData->GetPoints();
-  vtkCellArray* ca = (this->RenderPolys)? this->PolyData->GetPolys() :
-    this->PolyData->GetLines();
-  vtkIdType cellNum = this->PolyData->GetVerts()->GetNumberOfCells();
+  vtkPolyData* pd = this->GetInputAsPolyData();
+  vtkPoints* p = pd->GetPoints();
+  vtkCellArray* ca = (this->RenderPolys)? pd->GetPolys() : pd->GetLines();
+  vtkIdType cellNum = pd->GetVerts()->GetNumberOfCells();
   vtkIdType cellNumStart = cellNum;
   vtkIdType totalCells = ca->GetNumberOfCells();
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMRenderViewProxy.cxx,v $
+  Module:    vtkSMRenderViewProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,6 +22,7 @@
 #include "vtkCollection.h"
 #include "vtkCollectionIterator.h"
 #include "vtkCommand.h"
+#include "vtkDataArray.h"
 #include "vtkDoubleArray.h"
 #include "vtkErrorCode.h"
 #include "vtkExtractSelectedFrustum.h"
@@ -31,7 +32,9 @@
 #include "vtkInformation.h"
 #include "vtkInformationIntegerKey.h"
 #include "vtkInstantiator.h"
+#include "vtkMultiProcessController.h"
 #include "vtkObjectFactory.h"
+#include "vtkPointData.h"
 #include "vtkProcessModuleConnectionManager.h"
 #include "vtkProcessModule.h"
 #include "vtkPVClientServerIdCollectionInformation.h"
@@ -40,16 +43,20 @@
 #include "vtkPVOpenGLExtensionsInformation.h"
 #include "vtkPVOptions.h"
 #include "vtkPVServerInformation.h"
-#include "vtkPVVisibleCellSelector.h"
+#include "vtkPVXMLElement.h"
 #include "vtkRendererCollection.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkSmartPointer.h"
 #include "vtkSMDataRepresentationProxy.h"
 #include "vtkSMDoubleVectorProperty.h"
+#include "vtkSMEnumerationDomain.h"
+#include "vtkSMHardwareSelector.h"
 #include "vtkSMInputProperty.h"
 #include "vtkSMIntVectorProperty.h"
+#include "vtkSMPropertyHelper.h"
 #include "vtkSMPropertyIterator.h"
 #include "vtkSMPropRepresentationProxy.h"
 #include "vtkSMProxyManager.h"
@@ -58,11 +65,9 @@
 #include "vtkSMSelectionHelper.h"
 #include "vtkSMSourceProxy.h"
 #include "vtkSMStringVectorProperty.h"
+#include "vtkSMUtilities.h"
 #include "vtkTimerLog.h"
 #include "vtkWindowToImageFilter.h"
-
-#include "vtkSMMultiProcessRenderView.h"
-#include "vtkProp3DCollection.h"
 
 #include <vtksys/SystemTools.hxx>
 #include <vtkstd/map>
@@ -89,7 +94,6 @@ inline bool SetIntVectorProperty(vtkSMProxy* proxy, const char* pname,
 }
 
 //-----------------------------------------------------------------------------
-vtkCxxRevisionMacro(vtkSMRenderViewProxy, "$Revision: 1.50.2.1 $");
 vtkStandardNewMacro(vtkSMRenderViewProxy);
 
 vtkInformationKeyMacro(vtkSMRenderViewProxy, LOD_RESOLUTION, Integer);
@@ -126,6 +130,7 @@ vtkSMRenderViewProxy::vtkSMRenderViewProxy()
   this->RenderTimer = vtkTimerLog::New();
   this->ResetPolygonsPerSecondResults();
   this->MeasurePolygonsPerSecond = 0;
+  this->UseOffscreenRenderingForScreenshots = 0;
 
   this->LODThreshold = 0.0;
 
@@ -135,6 +140,8 @@ vtkSMRenderViewProxy::vtkSMRenderViewProxy()
   this->SetLODResolution(50);
   this->Information->Set(USE_ORDERED_COMPOSITING(), 0);
   this->Information->Set(USE_COMPOSITING(), 0);
+
+  this->LightKitAdded = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -170,10 +177,16 @@ vtkSMRenderViewProxy::~vtkSMRenderViewProxy()
 vtkSMRepresentationStrategy* vtkSMRenderViewProxy::NewStrategyInternal(
   int dataType)
 {
+  if (this->NewStrategyHelper)
+    {
+    return this->NewStrategyHelper->NewStrategyInternal(dataType);
+    }
+
   vtkSMProxyManager* pxm = vtkSMObject::GetProxyManager();
   vtkSMRepresentationStrategy* strategy = 0;
 
-  if ((dataType == VTK_POLY_DATA) || dataType == VTK_UNIFORM_GRID)
+  if (dataType == VTK_POLY_DATA || dataType == VTK_UNIFORM_GRID || 
+    dataType == VTK_IMAGE_DATA)
     {
     strategy = vtkSMRepresentationStrategy::SafeDownCast(
       pxm->NewProxy("strategies", "PolyDataStrategy"));
@@ -324,6 +337,7 @@ void vtkSMRenderViewProxy::EndCreateVTKObjects()
   this->Superclass::EndCreateVTKObjects();
 
   vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
+  vtkPVOptions* pvoptions = pm->GetOptions();
   
   // Set all the client side pointers.
   this->Renderer = vtkRenderer::SafeDownCast(
@@ -340,16 +354,27 @@ void vtkSMRenderViewProxy::EndCreateVTKObjects()
   // Set the helper for interaction.
   this->Interactor->SetPVRenderView(this->RenderViewHelper);
 
-  if (pm->GetOptions()->GetUseStereoRendering())
+  // Mark 2D renderer as non-interactive, since it's a slave to the 3D renderer.
+  this->Renderer2D->SetInteractive(0);
+
+  if (pvoptions->GetUseStereoRendering())
     {
     SetIntVectorProperty(this->RenderWindowProxy, "StereoCapableWindow", 1);
     SetIntVectorProperty(this->RenderWindowProxy, "StereoRender", 1);
+    vtkSMEnumerationDomain* domain = vtkSMEnumerationDomain::SafeDownCast(
+      this->RenderWindowProxy->GetProperty("StereoType")->GetDomain("enum"));
+    if (domain && domain->HasEntryText(pvoptions->GetStereoType()))
+      {
+      SetIntVectorProperty(this->RenderWindowProxy, "StereoType",
+        domain->GetEntryValueForText(pvoptions->GetStereoType()));
+      }
     }
 
   SetIntVectorProperty(this->Renderer2DProxy, "Erase", 0);
   SetIntVectorProperty(this->Renderer2DProxy, "Layer", 2);
 
-  SetIntVectorProperty(this->RendererProxy, "DepthPeeling", 1);
+  // This property is now exposed, hence it's not safe to modify it.
+  //SetIntVectorProperty(this->RendererProxy, "DepthPeeling", 1);
   SetIntVectorProperty(this->RenderWindowProxy, "NumberOfLayers", 3);
    
   this->Connect(this->RendererProxy, this->RenderWindowProxy, "Renderer");
@@ -376,7 +401,11 @@ void vtkSMRenderViewProxy::EndCreateVTKObjects()
   vtkCommand* observer = this->GetObserver();
   this->Renderer->AddObserver(
     vtkCommand::ResetCameraClippingRangeEvent, observer);
-  this->Renderer->AddObserver(vtkCommand::StartEvent, observer);
+
+  // Synchronize the renderers before any of the parallel render manager code
+  // takes control. Otherwise, interprocess communication may become
+  // interleaved because iceT as well as this observer make MPI calls.
+  this->RenderWindow->AddObserver(vtkCommand::StartEvent, observer, 1);
   this->RenderWindow->AddObserver(vtkCommand::AbortCheckEvent, 
     this->GetObserver());
 
@@ -397,14 +426,19 @@ void vtkSMRenderViewProxy::EndCreateVTKObjects()
     pm->SendStream(this->ConnectionID, 
       vtkProcessModule::RENDER_SERVER, stream);
 
-    // Ensure that the client always does onscreen rendering.
-    stream  << vtkClientServerStream::Invoke
-            << this->RenderWindowProxy->GetID()
-            << "SetOffScreenRendering"
-            << 0
-            << vtkClientServerStream::End;
-    pm->SendStream(this->ConnectionID, 
-      vtkProcessModule::CLIENT, stream);
+    // Ensure that the client always does onscreen rendering, unless we are
+    // running in batch mode and offscreen rendering is requested.
+    if (pvoptions->GetUseOffscreenRendering() == 0)
+      {
+      // pvoptions->GetUseOffscreenRendering() can be set only in batch mode.
+      stream  << vtkClientServerStream::Invoke
+              << this->RenderWindowProxy->GetID()
+              << "SetOffScreenRendering"
+              << 0
+              << vtkClientServerStream::End;
+      pm->SendStream(this->ConnectionID, 
+        vtkProcessModule::CLIENT, stream);
+      }
     }
 
   this->Interactor->Enable();
@@ -428,7 +462,7 @@ void vtkSMRenderViewProxy::ProcessEvents(vtkObject* caller, unsigned long eventI
     // renderer.
     this->ResetCameraClippingRange();
     }
-  else if (eventId == vtkCommand::StartEvent && caller == this->Renderer)
+  else if (eventId == vtkCommand::StartEvent && caller == this->RenderWindow)
     {
     // At the start of every render ensure that the 2D renderer and 3D renderer
     // have the same camera.
@@ -447,6 +481,13 @@ void vtkSMRenderViewProxy::SetUseLight(int enable)
     return;
     }
 
+  if ((enable==1) == this->LightKitAdded)
+    {
+    // nothing to do.
+    return;
+    }
+
+  this->LightKitAdded = enable==1;
   vtkClientServerStream stream;
   vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
   stream  << vtkClientServerStream::Invoke
@@ -473,6 +514,11 @@ int vtkSMRenderViewProxy::GetLODResolution()
 //-----------------------------------------------------------------------------
 void vtkSMRenderViewProxy::SetUseLOD(bool use_lod)
 {
+  if (this->GetUseLOD() != use_lod)
+    {
+    // we only need to invalidate the DisplayDataSize, but we do both for now.
+    this->InvalidateDataSizes();
+    }
   this->Information->Set(USE_LOD(), use_lod);
 }
 
@@ -494,31 +540,11 @@ void vtkSMRenderViewProxy::BeginInteractiveRender()
   vtkRenderWindow *renWin = this->GetRenderWindow(); 
   renWin->SetDesiredUpdateRate(5.0);
 
-  bool using_lod = this->GetUseLOD();
+  // Determine if we are using LOD or not
+  // This may partially update the representation pipelines to get correct data
+  // size information.
+  this->SetUseLOD(this->GetLODDecision());
 
-  // Determine if we are using LOD or not.
-  if (this->GetLODDecision())
-    {
-    this->SetUseLOD(true);
-    if (!using_lod)
-      {
-      // We changed LOD decision, implying that the LOD pipelines for all
-      // representations aren't up-to-date, ensure that they are updated.
-      // This can be done by setting the ForceRepresentationUpdate to true
-      // as a result of which the superclass will update the representations once 
-      // again before performing render.
-      this->SetForceRepresentationUpdate(true);
-      }
-    }
-  else
-    {
-    this->SetUseLOD(false);
-    // Even if using_lod was true, we don't need to UpdateAllRepresentations
-    // since calling UpdateAllRepresentations when UseLOD is true updates the
-    // full-res pipeline anyways.
-    }
-
-  this->GetRenderer()->ResetCameraClippingRange();
   this->Superclass::BeginInteractiveRender();
 }
 
@@ -535,14 +561,6 @@ void vtkSMRenderViewProxy::EndInteractiveRender()
 void vtkSMRenderViewProxy::BeginStillRender()
 {
   vtkRenderWindow *renWindow = this->GetRenderWindow(); 
-  // Still Render can get called some funky ways.
-  // Interactive renders get called through the PVInteractorStyles
-  // which cal ResetCameraClippingRange on the Renderer.
-  // We could convert them to call a method on the module directly ...
-  if ( ! vtkProcessModule::GetStreamBlock())
-    {
-    this->GetRenderer()->ResetCameraClippingRange();
-    }
   renWindow->SetDesiredUpdateRate(0.002);
 
   this->SetUseLOD(false);
@@ -564,10 +582,22 @@ void vtkSMRenderViewProxy::PerformRender()
   if ( this->MeasurePolygonsPerSecond )
     {
     this->RenderTimer->StartTimer();
-    }
+    } 
 
-  vtkRenderWindow *renWindow = this->GetRenderWindow(); 
-  renWindow->Render();
+  this->GetRenderer()->ResetCameraClippingRange();
+
+  vtkClientServerStream stream;
+  stream << vtkClientServerStream::Invoke
+         << this->RenderWindowProxy->GetID()
+         << "Render"
+         << vtkClientServerStream::End;
+  vtkProcessModule::GetProcessModule()->SendStream(
+    this->ConnectionID,
+    vtkProcessModule::CLIENT,
+    stream);
+
+  //vtkRenderWindow *renWindow = this->GetRenderWindow(); 
+  //renWindow->Render();
 
   if ( this->MeasurePolygonsPerSecond )
     {
@@ -766,6 +796,15 @@ vtkPVClientServerIdCollectionInformation* vtkSMRenderViewProxy
 //-----------------------------------------------------------------------------
 void vtkSMRenderViewProxy::ResetCamera()
 {
+  // Dont' call UpdateAllRepresentations() explicitly, since
+  // UpdateAllRepresentations() results in delivering the data to rendering
+  // nodes as well. All we want is for the pipeline to be updated until enough
+  // information about the bounds can be known. That's already done by
+  // vtkSMRepresentationProxy::GetBounds(). So we don't need to call update on
+  // representations explicitly here.
+  // This fixes BUG #9055.
+  // this->UpdateAllRepresentations();
+
   double bds[6];
   this->ComputeVisiblePropBounds(bds);
   if (bds[0] <= bds[1] && bds[2] <= bds[3] && bds[4] <= bds[5])
@@ -789,31 +828,11 @@ void vtkSMRenderViewProxy::ResetCamera(double bds[6])
 void vtkSMRenderViewProxy::ResetCameraClippingRange()
 {
   double bds[6];
-  double range1[2];
-  double range2[2];
   vtkRenderer* ren = this->GetRenderer();
-  // Get default clipping range.
-  // Includes 3D widgets but not all processes.
-  ren->GetActiveCamera()->GetClippingRange(range1);
 
   this->ComputeVisiblePropBounds(bds);
   ren->ResetCameraClippingRange(bds);
   
-  // Get part clipping range.
-  // Includes all process partitions, but not 3d Widgets.
-  ren->GetActiveCamera()->GetClippingRange(range2);
-
-  // Merge
-  if (range1[0] < range2[0])
-    {
-    range2[0] = range1[0];
-    }
-  if (range1[1] > range2[1])
-    {
-    range2[1] = range1[1];
-    }
-  // Includes all process partitions and 3D Widgets.
-  ren->GetActiveCamera()->SetClippingRange(range2);
   this->Modified();
 }
 
@@ -831,18 +850,16 @@ void vtkSMRenderViewProxy::ComputeVisiblePropBounds(double bds[6])
       iter->GetCurrentObject());
     if (repr && repr->GetVisibility())
       {
-      vtkPVDataInformation* info = repr->GetDisplayedDataInformation();
-      if (!info)
+      double tmp[6];
+      if (repr->GetBounds(tmp))
         {
-        continue;
+        if (tmp[0] < bds[0]) { bds[0] = tmp[0]; }  
+        if (tmp[1] > bds[1]) { bds[1] = tmp[1]; }  
+        if (tmp[2] < bds[2]) { bds[2] = tmp[2]; }  
+        if (tmp[3] > bds[3]) { bds[3] = tmp[3]; }  
+        if (tmp[4] < bds[4]) { bds[4] = tmp[4]; }  
+        if (tmp[5] > bds[5]) { bds[5] = tmp[5]; }  
         }
-      double *tmp = info->GetBounds();
-      if (tmp[0] < bds[0]) { bds[0] = tmp[0]; }  
-      if (tmp[1] > bds[1]) { bds[1] = tmp[1]; }  
-      if (tmp[2] < bds[2]) { bds[2] = tmp[2]; }  
-      if (tmp[3] > bds[3]) { bds[3] = tmp[3]; }  
-      if (tmp[4] < bds[4]) { bds[4] = tmp[4]; }  
-      if (tmp[5] > bds[5]) { bds[5] = tmp[5]; }  
       }
     }
 
@@ -1019,13 +1036,38 @@ vtkPVXMLElement* vtkSMRenderViewProxy::SaveState(vtkPVXMLElement* root)
 }
 
 //-----------------------------------------------------------------------------
+void vtkSMRenderViewProxy::SetUseOffscreen(int offscreen)
+{
+  if (this->ObjectsCreated)
+    {
+    this->GetRenderWindow()->SetOffScreenRendering(offscreen);
+    }
+}
+
+//-----------------------------------------------------------------------------
+int vtkSMRenderViewProxy::GetUseOffscreen()
+{
+  if (this->ObjectsCreated)
+    {
+    return this->GetRenderWindow()->GetOffScreenRendering();
+    }
+  return 0;
+}
+
+//-----------------------------------------------------------------------------
 vtkImageData* vtkSMRenderViewProxy::CaptureWindow(int magnification)
 {
   // Offscreen rendering is not functioning properly on the mac.
   // Do not use it.
 #if !defined(__APPLE__)
-  this->GetRenderWindow()->SetOffScreenRendering(1);
+  int useOffscreenRenderingForScreenshots = this->UseOffscreenRenderingForScreenshots;
+  int prevOffscreen = this->GetRenderWindow()->GetOffScreenRendering();
+  if (useOffscreenRenderingForScreenshots && !prevOffscreen)
+    {
+    this->GetRenderWindow()->SetOffScreenRendering(1);
+    }
 #endif
+
   this->GetRenderWindow()->SwapBuffersOff();
   this->StillRender();
 
@@ -1034,7 +1076,17 @@ vtkImageData* vtkSMRenderViewProxy::CaptureWindow(int magnification)
   w2i->SetMagnification(magnification);
   w2i->ReadFrontBufferOff();
   w2i->ShouldRerenderOff();
-  w2i->Update();
+
+  // BUG #8715: We go through this indirection since the active connection needs
+  // to be set during update since it may request re-renders if magnification >1.
+  vtkClientServerStream stream;
+  stream << vtkClientServerStream::Invoke
+         << w2i << "Update"
+         << vtkClientServerStream::End;
+  vtkProcessModule::GetProcessModule()->SendStream(
+    this->ConnectionID,
+    vtkProcessModule::CLIENT,
+    stream);
 
   vtkImageData* capture = vtkImageData::New();
   capture->ShallowCopy(w2i->GetOutput());
@@ -1042,8 +1094,43 @@ vtkImageData* vtkSMRenderViewProxy::CaptureWindow(int magnification)
 
   this->GetRenderWindow()->SwapBuffersOn();
   this->GetRenderWindow()->Frame();
+
 #if !defined(__APPLE__)
-  this->GetRenderWindow()->SetOffScreenRendering(0);
+  if (useOffscreenRenderingForScreenshots && !prevOffscreen)
+    {
+    this->GetRenderWindow()->SetOffScreenRendering(0);
+    }
+
+  if (useOffscreenRenderingForScreenshots)
+    {
+    vtkDataArray* scalars = capture->GetPointData()->GetScalars();
+    bool invalid_image = true;
+    for (int comp=0; comp < scalars->GetNumberOfComponents(); comp++)
+      {
+      double range[2];
+      scalars->GetRange(range, comp);
+      if (range[0] != 0.0 || range[1] != 0.0)
+        {
+        invalid_image = false;
+        break;
+        }
+      }
+
+    if (invalid_image && 
+      vtkProcessModule::GetProcessModule()->GetNumberOfLocalPartitions() == 1)
+      {
+      // free up current image.
+      capture->Delete();
+      capture = 0;
+      vtkWarningMacro("Disabling offscreen rendering since empty image was detected.");
+      this->UseOffscreenRenderingForScreenshots = false;
+      if (prevOffscreen)
+        {
+        this->GetRenderWindow()->SetOffScreenRendering(0);
+        }
+      return this->CaptureWindow(magnification);
+      }
+    }
 #endif
 
   // Update image extents based on ViewPosition
@@ -1059,6 +1146,14 @@ vtkImageData* vtkSMRenderViewProxy::CaptureWindow(int magnification)
 }
 
 //-----------------------------------------------------------------------------
+int vtkSMRenderViewProxy::WriteImage(const char* filename, int magnification)
+{
+  vtkSmartPointer<vtkImageData> shot;
+  shot.TakeReference(this->CaptureWindow(magnification));
+  return vtkSMUtilities::SaveImage(shot, filename);
+}
+
+//-----------------------------------------------------------------------------
 int vtkSMRenderViewProxy::WriteImage(const char* filename,
   const char* writerName, int magnification)
 {
@@ -1067,30 +1162,9 @@ int vtkSMRenderViewProxy::WriteImage(const char* filename,
     return vtkErrorCode::UnknownError;
     }
 
-  vtkObject* object = vtkInstantiator::CreateInstance(writerName);
-  if (!object)
-    {
-    vtkErrorMacro("Failed to create Writer " << writerName);
-    return vtkErrorCode::UnknownError;
-    }
-  vtkImageWriter* writer = vtkImageWriter::SafeDownCast(object);
-  if (!writer)
-    {
-    vtkErrorMacro("Object is not a vtkImageWriter: " << object->GetClassName());
-    object->Delete();
-    return vtkErrorCode::UnknownError;
-    }
-
-  vtkImageData* shot = this->CaptureWindow(magnification);
-  writer->SetInput(shot);
-  writer->SetFileName(filename);
-  writer->Write();
-  int error_code = writer->GetErrorCode();
-
-  writer->Delete();
-  shot->Delete();
-  
-  return error_code;
+  vtkSmartPointer<vtkImageData> shot;
+  shot.TakeReference(this->CaptureWindow(magnification));
+  return vtkSMUtilities::SaveImageOnProcessZero(shot, filename, writerName);
 }
 
 //-----------------------------------------------------------------------------
@@ -1156,7 +1230,7 @@ vtkIdType vtkSMRenderViewProxy::GetTotalNumberOfPolygons()
       iter->GetCurrentObject());
     if (repr && repr->GetVisibility())
       {
-      vtkPVDataInformation* info = repr->GetDisplayedDataInformation();
+      vtkPVDataInformation* info = repr->GetRepresentedDataInformation(true);
       if (!info)
         {
         continue;
@@ -1179,45 +1253,44 @@ void vtkSMRenderViewProxy::ResetPolygonsPerSecondResults()
 }
 
 //-----------------------------------------------------------------------------
-int vtkSMRenderViewProxy::IsSelectionAvailable()
-{ 
-  //check if we are not supposed to turn compositing on (in parallel)
-  //the paraview gui uses a big number to say never composite
-  //it we are not supposed to turn it on, then disallow selections
-  double compThresh = 0;
-  vtkSMMultiProcessRenderView *me2 = 
-    vtkSMMultiProcessRenderView::SafeDownCast(this);
-  if (me2 != NULL)
+bool vtkSMRenderViewProxy::IsSelectionAvailable()
+{
+  const char* msg = this->IsSelectVisibleCellsAvailable();
+  if (msg)
     {
-    compThresh = me2->GetRemoteRenderThreshold();
-    if (compThresh > 100.0) //the highest setting in the paraview gui
-      {
-      return 0;
-      }
-
-    if (!me2->GetRemoteRenderAvailable())
-      {
-      // Cannot remote render.
-      return 0;
-      }
+    vtkErrorMacro(<< msg);
+    return false;
     }
 
+  return true;
+}
+
+//-----------------------------------------------------------------------------
+const char* vtkSMRenderViewProxy::IsSelectVisibleCellsAvailable()
+{ 
   //check if we don't have enough color depth to do color buffer selection
   //if we don't then disallow selection
   int rgba[4];
   vtkRenderWindow *rwin = this->GetRenderWindow();
   if (!rwin)
     {
-    return 0;
+    return "No render window available";
     }
+
   rwin->GetColorBufferSizes(rgba);
   if (rgba[0] < 8 || rgba[1] < 8 || rgba[2] < 8)
     {
-    return 0;
+    return "Selection not supported due to insufficient color depth.";
     }
 
   //yeah!
-  return 1;
+  return NULL;
+}
+
+//-----------------------------------------------------------------------------
+const char* vtkSMRenderViewProxy::IsSelectVisiblePointsAvailable()
+{
+  return this->IsSelectVisibleCellsAvailable();
 }
 
 //-----------------------------------------------------------------------------
@@ -1225,19 +1298,18 @@ vtkSelection* vtkSMRenderViewProxy::NewSelectionForProp(
   vtkSelection* selection, vtkClientServerID propId)
 {
   vtkSelection* newSelection = vtkSelection::New();
-  newSelection->GetProperties()->Copy(selection->GetProperties(), 0);
-  unsigned int numChildren = selection->GetNumberOfChildren();
-  for(unsigned int i=0; i<numChildren; i++)
+  unsigned int numNodes = selection->GetNumberOfNodes();
+  for(unsigned int i=0; i<numNodes; i++)
     {
-    vtkSelection* child = selection->GetChild(i);
-    vtkInformation* properties = child->GetProperties();
-    if (properties->Has(vtkSelection::PROP_ID()) &&
-      properties->Get(vtkSelection::PROP_ID()) == (int)propId.ID)
+    vtkSelectionNode* node = selection->GetNode(i);
+    vtkInformation* properties = node->GetProperties();
+    if (properties->Has(vtkSelectionNode::PROP_ID()) &&
+      properties->Get(vtkSelectionNode::PROP_ID()) == (int)propId.ID)
       {
-      vtkSelection* newChildSelection = vtkSelection::New();
-      newChildSelection->ShallowCopy(child);
-      newSelection->AddChild(newChildSelection);
-      newChildSelection->Delete();
+      vtkSelectionNode* newNode = vtkSelectionNode::New();
+      newNode->ShallowCopy(node);
+      newSelection->AddNode(newNode);
+      newNode->Delete();
       }
     }
 
@@ -1249,20 +1321,20 @@ static void vtkSMRenderViewProxyShrinkSelection(vtkSelection* sel)
 {
   vtkstd::map<int, int> propToPixelCount;
   
-  unsigned int numChildren = sel->GetNumberOfChildren();
+  unsigned int numNodes = sel->GetNumberOfNodes();
   unsigned int cc;
 
   int choosenPropId = -1;
   int maxPixels = -1;
-  for (cc=0; cc < numChildren; cc++)
+  for (cc=0; cc < numNodes; cc++)
     {
-    vtkSelection* child = sel->GetChild(cc);
-    vtkInformation* properties = child->GetProperties();
-    if (properties->Has(vtkSelection::PIXEL_COUNT()) && 
-      properties->Has(vtkSelection::PROP_ID()))
+    vtkSelectionNode* node = sel->GetNode(cc);
+    vtkInformation* properties = node->GetProperties();
+    if (properties->Has(vtkSelectionNode::PIXEL_COUNT()) && 
+      properties->Has(vtkSelectionNode::PROP_ID()))
       {
-      int numPixels = properties->Get(vtkSelection::PIXEL_COUNT());
-      int prop_id = properties->Get(vtkSelection::PROP_ID());
+      int numPixels = properties->Get(vtkSelectionNode::PIXEL_COUNT());
+      int prop_id = properties->Get(vtkSelectionNode::PROP_ID());
       if (propToPixelCount.find(prop_id) != propToPixelCount.end())
         {
         numPixels += propToPixelCount[prop_id];
@@ -1277,24 +1349,24 @@ static void vtkSMRenderViewProxyShrinkSelection(vtkSelection* sel)
       }
     }
 
-  vtkstd::vector<vtkSmartPointer<vtkSelection> > choosenChildren;
+  vtkstd::vector<vtkSmartPointer<vtkSelectionNode> > choosenNodes;
   if (choosenPropId != -1)
     {
-    for (cc=0; cc < numChildren; cc++)
+    for (cc=0; cc < numNodes; cc++)
       {
-      vtkSelection* child = sel->GetChild(cc);
-      vtkInformation* properties = child->GetProperties();
-      if (properties->Has(vtkSelection::PROP_ID()) && 
-        properties->Get(vtkSelection::PROP_ID()) == choosenPropId)
+      vtkSelectionNode* node = sel->GetNode(cc);
+      vtkInformation* properties = node->GetProperties();
+      if (properties->Has(vtkSelectionNode::PROP_ID()) && 
+        properties->Get(vtkSelectionNode::PROP_ID()) == choosenPropId)
         {
-        choosenChildren.push_back(child);
+        choosenNodes.push_back(node);
         }
       }
     }
-  sel->RemoveAllChildren();
-  for (cc=0; cc <choosenChildren.size(); cc++)
+  sel->RemoveAllNodes();
+  for (cc=0; cc <choosenNodes.size(); cc++)
     {
-    sel->AddChild(choosenChildren[cc]);
+    sel->AddNode(choosenNodes[cc]);
     }
 }
 
@@ -1311,7 +1383,8 @@ bool vtkSMRenderViewProxy::SelectOnSurface(unsigned int x0,
   //   Will returns a surface selection in terms of cells selected on the 
   //   visible props from all representations.
   vtkSelection* surfaceSel = this->SelectVisibleCells(x0, y0, x1, y1, ofPoints);
-  
+  // cout << surfaceSel->GetNumberOfChildren() << endl;
+
   if (!multiple_selections)
     {
     vtkSMRenderViewProxyShrinkSelection(surfaceSel);
@@ -1356,7 +1429,7 @@ bool vtkSMRenderViewProxy::SelectFrustum(unsigned int x0,
                                          vtkCollection* selectedRepresentations,
                                          vtkCollection* selectionSources,
                                          vtkCollection* frustumSelections,
-                                         bool vtkNotUsed(multiple_selections),
+                                         bool multiple_selections,
                                          bool ofPoints/*=false*/)
 {
   int displayRectangle[4] = {x0, y0, x1, y1};
@@ -1426,14 +1499,16 @@ bool vtkSMRenderViewProxy::SelectFrustum(unsigned int x0,
     worldP[index*4+2], worldP[index*4+3]);
 
   vtkSelection* frustumSel = vtkSelection::New();
-  frustumSel->GetProperties()->Set(
-    vtkSelection::CONTENT_TYPE(), vtkSelection::FRUSTUM);
+  vtkSelectionNode* frustumNode = vtkSelectionNode::New();
+  frustumSel->AddNode(frustumNode);
+  frustumNode->GetProperties()->Set(
+    vtkSelectionNode::CONTENT_TYPE(), vtkSelectionNode::FRUSTUM);
   if (ofPoints)
     {
-    frustumSel->GetProperties()->Set(
-      vtkSelection::FIELD_TYPE(), vtkSelection::POINT);
+    frustumNode->GetProperties()->Set(
+      vtkSelectionNode::FIELD_TYPE(), vtkSelectionNode::POINT);
     }
-  frustumSel->SetSelectionList(frustcorners);
+  frustumNode->SetSelectionList(frustcorners);
   frustcorners->Delete();
 
   // 2) Figure out which representation is "selected".
@@ -1443,8 +1518,6 @@ bool vtkSMRenderViewProxy::SelectFrustum(unsigned int x0,
   double bounds[6];
 
   vtkSelection* frustumParent = vtkSelection::New();
-  frustumParent->GetProperties()->Set(
-    vtkSelection::CONTENT_TYPE(), vtkSelection::SELECTIONS);
 
   // Now we just use the first selected representation,
   // until we have other mechanisms to select one.
@@ -1460,7 +1533,13 @@ bool vtkSMRenderViewProxy::SelectFrustum(unsigned int x0,
       {
       continue;
       }
-    vtkPVDataInformation* datainfo = repr->GetDisplayedDataInformation();
+    if (repr->GetProperty("Pickable") &&
+      vtkSMPropertyHelper(repr, "Pickable").GetAsInt() == 0)
+      {
+      // skip non-pickable representations.
+      continue;
+      }
+    vtkPVDataInformation* datainfo = repr->GetRepresentedDataInformation(true);
     if (!datainfo)
       {
       continue;
@@ -1469,7 +1548,7 @@ bool vtkSMRenderViewProxy::SelectFrustum(unsigned int x0,
 
     if(FrustumExtractor->OverallBoundsTest(bounds))
       {
-      frustumParent->AddChild(frustumSel);
+      frustumParent->AddNode(frustumNode);
 
       vtkSMProxy* selectionSource = repr->ConvertSelection(frustumParent);
       if (!selectionSource)
@@ -1485,11 +1564,15 @@ bool vtkSMRenderViewProxy::SelectFrustum(unsigned int x0,
       selectedRepresentations->AddItem(repr);
 
       selectionSource->Delete();
-      break;
+      if(!multiple_selections)
+        {
+        break;
+        }
       }
     }
 
   frustumSel->Delete();
+  frustumNode->Delete();
   frustumParent->Delete();
   FrustumExtractor->Delete();
   return true;
@@ -1502,7 +1585,7 @@ vtkSelection* vtkSMRenderViewProxy::SelectVisibleCells(unsigned int x0,
   if (!this->IsSelectionAvailable())
     {
     vtkSelection *selection = vtkSelection::New();
-    selection->Clear();
+    selection->Initialize();
     return selection;
     }
 
@@ -1531,12 +1614,12 @@ vtkSelection* vtkSMRenderViewProxy::SelectVisibleCells(unsigned int x0,
       continue;
       }
 
-    vtkPVDataInformation *gi = repr->GetDisplayedDataInformation();
+    vtkPVDataInformation *gi = repr->GetRepresentedDataInformation(true);
     if (!gi)
       {
       continue;
       }
-    vtkIdType numCells = gi->GetNumberOfCells();
+    vtkIdType numCells = ofPoints? gi->GetNumberOfPoints() : gi->GetNumberOfCells();
     if (numCells > maxNumCells)
       {
       maxNumCells = numCells;
@@ -1544,13 +1627,11 @@ vtkSelection* vtkSMRenderViewProxy::SelectVisibleCells(unsigned int x0,
     }
   iter->Delete();
 
-  vtkIdType needs_2_passes = (maxNumCells+1)>>24;//more than 2^24-1 cells
-  vtkIdType needs_3_passes = needs_2_passes>>24; //more than 2^48-1
-
   vtkSMProxyManager* proxyManager = vtkSMObject::GetProxyManager();  
-  vtkSMProxy *vcsProxy = proxyManager->NewProxy("PropPickers", "PVVisibleCellSelector");
+  vtkSMHardwareSelector *vcsProxy = vtkSMHardwareSelector::SafeDownCast(
+      proxyManager->NewProxy("PropPickers", "HardwareSelector"));
   vcsProxy->SetConnectionID(this->ConnectionID);
-  vcsProxy->SetServers(this->Servers);
+  vcsProxy->SetServers(vtkProcessModule::CLIENT|vtkProcessModule::RENDER_SERVER);
 
   //don't let the RenderSyncManager control back/front buffer swapping so that
   //we can do it here instead.
@@ -1567,40 +1648,14 @@ vtkSelection* vtkSMRenderViewProxy::SelectVisibleCells(unsigned int x0,
     renderSyncManager->UpdateVTKObjects();
     }
 
-  //how we get access to the renderers
-  vtkSMProxyProperty *setRendererMethod = vtkSMProxyProperty::SafeDownCast(
-    vcsProxy->GetProperty("SetRenderer"));
-  setRendererMethod->AddProxy(this->RendererProxy);
+  // Set default property values for the selector.
+  int area[4] = {x0, y0, x1, y1};
+  vtkSMPropertyHelper(vcsProxy, "Renderer").Set(this->RendererProxy);
+  vtkSMPropertyHelper(vcsProxy, "Area").Set(area, 4);
+  vtkSMPropertyHelper(vcsProxy, "FieldAssociation").Set(ofPoints? 0 : 1);
+  vtkSMPropertyHelper(vcsProxy, "NumberOfProcesses").Set(numProcessors);
+  vtkSMPropertyHelper(vcsProxy, "NumberOfIDs").Set(maxNumCells);
   vcsProxy->UpdateVTKObjects();   
-
-  //how we put the renderers into selection mode
-  vtkSMIntVectorProperty *setModeMethod = vtkSMIntVectorProperty::SafeDownCast(
-    vcsProxy->GetProperty("SetSelectMode"));
-  vtkSMProperty *setPIdMethod = vcsProxy->GetProperty("LookupProcessorId");
-
-  //I'm using the auto created PVVisCellSelectors in the vcsProxy above just
-  //to set the SelectionMode of the remote renderers.
-  //I use this one below to convert the composited images that arrive here
-  //into a selection.
-  vtkPVVisibleCellSelector *pti = vtkPVVisibleCellSelector::New();
-  pti->SetRenderer(this->GetRenderer());
-  pti->SetArea(x0,y0,x1,y1);
-  pti->GetArea(x0,y0,x1,y1);
-
-  //Use the back buffer
-  int usefrontbuf = 0;
-  if (!usefrontbuf)
-    {
-    this->GetRenderWindow()->SwapBuffersOff();
-    }
-
-  //Set background to black to indicate misses.
-  //vtkRenderer::UpdateGeometryForSelection does this also, but in that case
-  //iceT ignores it. Thus I duplicate the same effect here.
-  double origBG[3];
-  this->GetRenderer()->GetBackground(origBG);
-  double black[3] = {0.0,0.0,0.0};
-  this->SetBackgroundColorCM(black);
 
   //don't draw the scalar bar, text annotation, orientation axes
   vtkRendererCollection *rcol = this->RenderWindow->GetRenderers();
@@ -1639,76 +1694,13 @@ vtkSelection* vtkSMRenderViewProxy::SelectVisibleCells(unsigned int x0,
     this->ForceTriStripUpdate = 0;
     }
 
-  double compThresh = 0.0;
-  //Force parallel compositing on for the selection render.
-  //TODO: intelligently code dataserver rank into originalcellids to
-  //make this ugly hack unecessary.
-  vtkSMMultiProcessRenderView *me2 = 
-    vtkSMMultiProcessRenderView::SafeDownCast(this);
-  if (me2 != NULL)
-    {
-    compThresh = me2->GetRemoteRenderThreshold();
-    me2->SetRemoteRenderThreshold(0.0);
-    }      
-
-  if (ofPoints)
-    {
-    pti->SetDoVertices(1);
-    }
-
-  unsigned char *buf;  
-  for (int p = 0; p < 6; p++)
-    {
-    if ((p==0) && (numProcessors==1))
-      {
-      p++;
-      }
-    if ((p==2) && (needs_3_passes==0))
-      {
-      p++;
-      }
-    if ((p==3) && (needs_2_passes==0))
-      {
-      p++;
-      }
-    if ((p==5) && (!ofPoints))
-      {
-      break;
-      }
-    //put into a selection mode
-    setModeMethod->SetElements1(p+1);
-    if (p==0)
-      {
-      setPIdMethod->Modified();
-      }
-    vcsProxy->UpdateVTKObjects();   
-
-    //draw
-    this->StillRender();  
-
-    //get the intermediate results
-    //renderwindow allocates this buffer
-    buf = this->GetRenderWindow()->GetRGBACharPixelData(x0,y0,x1,y1,usefrontbuf); 
-    //pti will deallocate the buffer when it is deleted
-    pti->SavePixelBuffer(p, buf); 
-    }
-  
-  //restore original rendering state
-  //clear selection mode to resume normal rendering
-  setModeMethod->SetElements1(0);
-  vcsProxy->UpdateVTKObjects();   
+  vtkSelection* selection = vcsProxy->Select(); 
 
   //Turn stripping back on if we had turned it off
   if (use_strips)
     {
     this->SetUseTriangleStrips(1);
     }
-
-  //Force parallel compositing on for the selection render.
-  if (me2 != NULL)
-    {
-    me2->SetRemoteRenderThreshold(compThresh);
-    }      
 
   for (int i = 0; i < numlayers; i++)
     {
@@ -1726,12 +1718,6 @@ vtkSelection* vtkSMRenderViewProxy::SelectVisibleCells(unsigned int x0,
     }
   delete[] renOldVis;
 
-  this->SetBackgroundColorCM(origBG);
-  if (!usefrontbuf)
-    {
-    this->GetRenderWindow()->SwapBuffersOn();
-    }
-
   if (setAllowBuffSwap != NULL)
     {
     //let the RenderSyncManager control back/front buffer swapping
@@ -1739,15 +1725,7 @@ vtkSelection* vtkSMRenderViewProxy::SelectVisibleCells(unsigned int x0,
     renderSyncManager->UpdateVTKObjects();
     }
   
-  //convert the intermediate results into  the selection data structure 
-  pti->ComputeSelectedIds();
-  vtkSelection *selection = vtkSelection::New();
-  pti->GetSelectedIds(selection);
-
-  //cleanup
-  pti->Delete();
   vcsProxy->Delete();
-
   return selection;
 }
 
@@ -1799,13 +1777,52 @@ vtkSMRepresentationProxy* vtkSMRenderViewProxy::CreateDefaultRepresentation(
       pxm->NewProxy("representations", "UniformGridRepresentation"));
     }
 
-  return vtkSMRepresentationProxy::SafeDownCast(
+  prototype = pxm->GetPrototypeProxy("representations",
+    "GeometryRepresentation");
+  pp = vtkSMInputProperty::SafeDownCast(
+    prototype->GetProperty("Input"));
+  pp->RemoveAllUncheckedProxies();
+  pp->AddUncheckedInputConnection(source, opport);
+  bool g = (pp->IsInDomains()>0);
+  pp->RemoveAllUncheckedProxies();
+  if (g)
+    {
+    return vtkSMRepresentationProxy::SafeDownCast(
       pxm->NewProxy("representations", "GeometryRepresentation"));
+    }
+
+  vtkPVXMLElement* hints = source->GetHints();
+  if (hints)
+    {
+    // If the source has an hint as follows, then it's a text producer and must
+    // be is display-able.
+    //  <Hints>
+    //    <OutputPort name="..." index="..." type="text" />
+    //  </Hints>
+
+    unsigned int numElems = hints->GetNumberOfNestedElements(); 
+    for (unsigned int cc=0; cc < numElems; cc++)
+      {
+      int index;
+      vtkPVXMLElement* child = hints->GetNestedElement(cc);
+      if (child->GetName() &&
+        strcmp(child->GetName(), "OutputPort") == 0 &&
+        child->GetScalarAttribute("index", &index) &&
+        index == opport &&
+        child->GetAttribute("type") &&
+        strcmp(child->GetAttribute("type"), "text") == 0)
+        {
+        return vtkSMRepresentationProxy::SafeDownCast(
+          pxm->NewProxy("representations", "TextSourceRepresentation"));
+        }
+      }
+    }
+
+  return 0;
 }
 
 //-----------------------------------------------------------------------------
-const char* vtkSMRenderViewProxy::GetSuggestedRenderViewType(
-  vtkIdType connectionID)
+const char* vtkSMRenderViewProxy::GetSuggestedViewType(vtkIdType connectionID)
 {
   vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
 
@@ -1823,6 +1840,10 @@ const char* vtkSMRenderViewProxy::GetSuggestedRenderViewType(
         {
         // tiled-display
         renderViewName = "IceTMultiDisplayRenderView";
+        }
+      else if (server_info->GetNumberOfMachines())
+        {
+        renderViewName = "CaveRenderView";
         }
       else
         {
@@ -1863,6 +1884,8 @@ void vtkSMRenderViewProxy::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "RenderWindow: " << this->RenderWindow << endl;
   os << indent << "MeasurePolygonsPerSecond: " 
     << this->MeasurePolygonsPerSecond << endl;
+  os << indent << "UseOffscreenRenderingForScreenshots: "
+    << this->UseOffscreenRenderingForScreenshots << endl;
   os << indent << "AveragePolygonsPerSecond: " 
     << this->AveragePolygonsPerSecond << endl;
   os << indent << "MaximumPolygonsPerSecond: " 

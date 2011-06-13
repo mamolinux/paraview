@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkParallelopipedRepresentation.h,v $
+  Module:    vtkParallelopipedRepresentation.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,11 +12,16 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkParallelopipedRepresentation - Representation for the class vtkParallelopipedWidget
+// .NAME vtkParallelopipedRepresentation - Default representation for vtkParallelopipedWidget
 // .SECTION Description
-// See vtkParallelopipedWidget for details.
+// This class provides the default geometrical representation for 
+// vtkParallelopipedWidget. As a result of interactions of the widget, this
+// representation can take on of the following shapes:
+// <p>1) A parallelopiped. (8 handles, 6 faces)
+// <p>2) Paralleopiped with a chair depression on any one handle. (A chair
+// is a depression on one of the handles that carves inwards so as to allow 
+// the user to visualize cuts in the volume). (14 handles, 9 faces).
 //
-// .SECTION Caveats
 // .SECTION See Also
 // vtkParallelopipedWidget
 
@@ -34,7 +39,7 @@ class vtkProperty;
 class vtkCellArray;
 class vtkTransform;
 class vtkHandleRepresentation;
-class vtkBoundedPlanePointPlacer;
+class vtkClosedSurfacePointPlacer;
 class vtkPlaneCollection;
 class vtkParallelopipedTopology;
 
@@ -48,7 +53,7 @@ public:
 
   // Description:
   // Standard methods for instances of this class.
-  vtkTypeRevisionMacro(vtkParallelopipedRepresentation,vtkWidgetRepresentation);
+  vtkTypeMacro(vtkParallelopipedRepresentation,vtkWidgetRepresentation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -89,6 +94,10 @@ public:
   void GetPolyData(vtkPolyData *pd);
 
   // Description:
+  // The parallelopiped polydata.
+  virtual double *GetBounds();
+
+  // Description:
   // Set/Get the handle properties. 
   virtual void SetHandleProperty           (vtkProperty *);
   virtual void SetHoveredHandleProperty    (vtkProperty *);
@@ -101,7 +110,7 @@ public:
   vtkHandleRepresentation* GetHandleRepresentation(int index);
 
   // Description:
-  // Turns the visibility of the handles on/off.. Sometimes they may get in
+  // Turns the visibility of the handles on/off. Sometimes they may get in
   // the way of visualization.
   void HandlesOn();
   void HandlesOff();
@@ -118,6 +127,9 @@ public:
   vtkGetObjectMacro(OutlineProperty,vtkProperty);
   vtkGetObjectMacro(SelectedOutlineProperty,vtkProperty);
   
+  // Description:
+  // This actually constructs the geometry of the widget from the various
+  // data parameters.
   virtual void BuildRepresentation();
  
   // Description:
@@ -126,6 +138,9 @@ public:
   virtual int  RenderOverlay(vtkViewport *viewport);
   virtual int  RenderOpaqueGeometry(vtkViewport *viewport);
 
+  // Description:
+  // Given and x-y display coordinate, compute the interaction state of 
+  // the widget.
   virtual int ComputeInteractionState(int X, int Y, int modify=0);
 
   //BTX - manage the state of the widget
@@ -144,7 +159,7 @@ public:
     ChairMode,
     TranslatingParallelopiped,
     ScalingParallelopiped,
-    RotatingParallelopiped,
+    RotatingParallelopiped
   };
   //ETX
 
@@ -155,13 +170,14 @@ public:
   
   // Description:
   // Synchronize the parallelopiped handle positions with the 
-  // Polygonal datastructure
+  // Polygonal datastructure.
   virtual void PositionHandles();
   
   // Description:
   // Minimum thickness for the parallelopiped. User interactions cannot make
   // any individual axis of the parallopiped thinner than this value.
-  // Default is 0.05
+  // Default is 0.05 expressed as a fraction of the diagonal of the bounding
+  // box used in the PlaceWidget() invocation.
   vtkSetMacro( MinimumThickness, double );
   vtkGetMacro( MinimumThickness, double );
   
@@ -212,7 +228,6 @@ protected:
   vtkPolyDataMapper                 * HexMapper;
   vtkPolyData                       * HexPolyData;
   vtkPoints                         * Points;
-  vtkPoints                         * ChairPoints;
   vtkActor                          * HexFaceActor;
   vtkPolyDataMapper                 * HexFaceMapper;
   vtkPolyData                       * HexFacePolyData;
@@ -239,9 +254,10 @@ protected:
   vtkProperty                       * SelectedHandleProperty;
   vtkProperty                       * SelectedFaceProperty;
   vtkProperty                       * SelectedOutlineProperty;
-  vtkBoundedPlanePointPlacer        * ChairPointPlacer;
+  vtkClosedSurfacePointPlacer       * ChairPointPlacer;
   vtkParallelopipedTopology         * Topology;
   double                              MinimumThickness;
+  double                              AbsoluteMinimumThickness;
 
 private:
   vtkParallelopipedRepresentation(const vtkParallelopipedRepresentation&);  //Not implemented

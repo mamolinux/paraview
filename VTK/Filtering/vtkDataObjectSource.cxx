@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataObjectSource.cxx,v $
+  Module:    vtkDataObjectSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkInformation.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkDataObjectSource, "$Revision: 1.17 $");
 
 vtkDataObjectSource::vtkDataObjectSource()
 {
@@ -41,7 +40,7 @@ vtkDataObject *vtkDataObjectSource::GetOutput()
     return NULL;
     }
   
-  return (vtkDataObject *)(this->Outputs[0]);
+  return this->Outputs[0];
 }
 
 //----------------------------------------------------------------------------

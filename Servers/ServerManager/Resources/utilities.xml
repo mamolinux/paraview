@@ -73,7 +73,7 @@
 
     </LookupTableProxy>
 
-    <PVLookupTableProxy name="PVLookupTable" class="vtkPVLookupTable">
+    <PVLookupTableProxy name="PVLookupTable" class="vtkDiscretizableColorTransferFunction">
       <IntVectorProperty
         name="LockScalarRange"
         number_of_elements="1"
@@ -111,6 +111,8 @@
         <EnumerationDomain name="enum">
           <Entry value="0" text="RGB" />
           <Entry value="1" text="HSV" />
+          <Entry value="2" text="Lab" />
+          <Entry value="3" text="Diverging" />
         </EnumerationDomain>
       </IntVectorProperty>
 
@@ -175,6 +177,193 @@
       <!-- End of PVLookupTable -->
     </PVLookupTableProxy>
   </ProxyGroup>
+
+  <ProxyGroup name="parametric_functions">
+    <Proxy name="Spline" class="vtkParametricSpline">
+      <DoubleVectorProperty name="Points"
+        command="SetPoint"
+        set_number_command="SetNumberOfPoints"
+        use_index="1"
+        number_of_elements_per_command="3"
+        repeat_command="1"
+        number_of_elements="6"
+        default_values="0 0 0 1 0 0">
+      </DoubleVectorProperty>
+
+      <IntVectorProperty name="Closed"
+        command="SetClosed"
+        number_of_elements="1"
+        default_values="0">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+
+      <Hints>
+        <!-- Hints are metadata associated with the proxy.
+             As far as the ServerManager is concerned, Hints have no 
+             significance. GUI is free to interpret the hints as
+             it chooses. Hints provide a mechanism to add some GUI
+             pertinant information to the server manager XML.
+        -->
+        <PropertyGroup type="Spline">
+          <Property name="Points" function="HandlePositions" />
+          <Property name="Closed" function="Closed" />
+        </PropertyGroup>
+      </Hints>
+      <!-- end of Spline -->
+    </Proxy>
+  </ProxyGroup>
+  
+  <!-- incremental point locators begin -->
+  <ProxyGroup name="incremental_point_locators" >
+    
+    <NullProxy name="None">
+    </NullProxy>
+
+    <NullProxy name="Scalar">
+    </NullProxy>
+    
+    <Proxy name="PointLocator" class="vtkPointLocator">
+      <Documentation>
+        Point locator based on a search structure of uniform fixed-resolution bins / buckets for point location and generic (zero or non-zero) tolerance point insertion.
+      </Documentation>
+        
+      <IntVectorProperty name="Divisions"
+        command="SetDivisions"
+        number_of_elements="3"
+        default_values="50 50 50" >
+        <Documentation>
+          Specify the number of divisions in each axis / direction (x, y, z) for creating a search structure of uniform fixed-resolution bins / buckets.  
+        </Documentation>
+      </IntVectorProperty>
+        
+      <IntVectorProperty name="NumberOfPointsPerBucket"
+        command="SetNumberOfPointsPerBucket"
+        label="Number of points per bucket"
+        number_of_elements="1"
+        default_values="8" >
+        <Documentation>
+          Specify the average number of points in each bin / bucket that determines the initial and growing sizes (in terms of number of points) of each bin / bucket.
+        </Documentation>
+      </IntVectorProperty>
+        
+      <DoubleVectorProperty name="Tolerance"
+        command="SetTolerance"
+        number_of_elements="1"
+        default_values="0.001" >
+        <Documentation>
+          Specify an absolute tolerance for check-based / tolerance-based point insertion.
+        </Documentation>
+      </DoubleVectorProperty> 
+    </Proxy>
+      
+    <Proxy name="MergePoints" class="vtkMergePoints" label="Uniform Binning" >
+      <Documentation>
+        A point merger using a search structure of uniform fixed-resolution bins / buckets for zero tolerance point insertion (to avoid exactly duplicate / coincident points).
+      </Documentation>
+        
+      <IntVectorProperty name="Divisions"
+        command="SetDivisions"
+        number_of_elements="3"
+        default_values="50 50 50" >
+        <Documentation>
+          Specify the number of divisions in each axis / direction (x, y, z) for creating a search structure of uniform fixed-resolution bins / buckets.
+        </Documentation>
+      </IntVectorProperty>
+        
+      <IntVectorProperty name="NumberOfPointsPerBucket"
+        command="SetNumberOfPointsPerBucket"
+        label="Number of points per bucket"
+        number_of_elements="1"
+        default_values="8" >
+        <Documentation>
+          Specify the average number of points in each bin / bucket that determines the initial and growing sizes (in terms of number of points) of each bin / bucket.
+        </Documentation>
+      </IntVectorProperty>
+    </Proxy>
+    
+    <Proxy name="NonMergingPointLocator" class="vtkNonMergingPointLocator" label="Don't Merge Points" >
+      <Documentation>
+        Perform direct / check-free point insertion (any point is inserted to a vtkPoints object) and therefore there can be duplicate points.
+      </Documentation>  
+      
+      <IntVectorProperty name="Divisions"
+        command="SetDivisions"
+        number_of_elements="3"
+        default_values="50 50 50" >
+        <Documentation>
+          Specify the number of divisions in each axis / direction (x, y, z) for creating a search structure of uniform fixed-resolution bins / buckets.
+        </Documentation>
+      </IntVectorProperty>
+        
+      <IntVectorProperty name="NumberOfPointsPerBucket"
+        command="SetNumberOfPointsPerBucket"
+        label="Number of points per bucket"
+        number_of_elements="1"
+        default_values="8" >
+        <Documentation>
+          Specify the average number of points in each bin / bucket that determines the initial and growing sizes (in terms of number of points) of each bin / bucket.
+        </Documentation>
+      </IntVectorProperty>
+    </Proxy>
+      
+    <Proxy name="IncrementalOctreePointLocator" class="vtkIncrementalOctreePointLocator">
+      <Documentation>
+        Point locator based on a fast search structure of data-aware multi-resolution octree nodes for point location and generic (zero or non-zero) tolerance point insertion.
+      </Documentation>
+        
+      <IntVectorProperty name="MaxPointsPerLeaf"
+        command="SetMaxPointsPerLeaf"
+        label="Max number of points per leaf"
+        number_of_elements="1"
+        default_values="128" >
+        <IntRangeDomain name="range" min="16" max="256" />
+        <Documentation>
+          Specify the maximum number of points that a leaf node may maintain. This value is a trade-off between the cost of dynamic octree construction (top-down recursive node sub-division into eight children as points are incrementally inserted to the octree) and the speed of point location (particularly within a container leaf node).
+        </Documentation>
+      </IntVectorProperty>
+        
+      <DoubleVectorProperty name="Tolerance"
+        command="SetTolerance"
+        number_of_elements="1"
+        default_values="0.001" >
+        <Documentation>
+          Specify an absolute tolerance for check-based / tolerance-based point insertion.
+        </Documentation>
+      </DoubleVectorProperty>
+    </Proxy>
+      
+    <Proxy name="IncrementalOctreeMergePoints" class="vtkIncrementalOctreePointLocator" label="Octree Binning" >
+      <Documentation>
+        A point merger exploiting a fast search structure of data-aware multi-resolution octree nodes for zero-tolerance point insertion (to avoid exactly duplicate / coincident points).
+      </Documentation>
+        
+      <IntVectorProperty name="MaxPointsPerLeaf"
+        command="SetMaxPointsPerLeaf"
+        label="Max number of points per leaf"
+        number_of_elements="1"
+        default_values="128" >
+        <IntRangeDomain name="range" min="16" max="256" />
+        <Documentation>
+          Specify the maximum number of points that a leaf node may maintain. This value is a trade-off between the cost of dynamic octree construction (top-down recursive node sub-division into eight children as points are incrementally inserted to the octree) and the speed of point location (particularly within a container leaf node).
+        </Documentation>
+      </IntVectorProperty>
+        
+      <DoubleVectorProperty name="Tolerance"
+        command="SetTolerance"
+        number_of_elements="1"
+        default_values="0.0" >
+        <Documentation>
+          Always specify a zero tolerance for point insertion --- merging points.
+        </Documentation>
+      </DoubleVectorProperty>
+        
+      <Hints>
+        <Property name="Tolerance" show="0"/>
+      </Hints>
+    </Proxy>
+      
+  </ProxyGroup>
+  <!-- incremental point locators end -->
 
   <ProxyGroup name="implicit_functions">
     <NullProxy name="None">
@@ -271,7 +460,7 @@
         name="Bounds"
         command="SetBounds"
         number_of_elements="6"
-        default_values="0 1 0 1 0 1" >
+        default_values="none" >
       </DoubleVectorProperty>
       <DoubleVectorProperty
         name="Position"
@@ -297,9 +486,25 @@
         number_of_elements="3"
         animateable="1"
         update_self="1"
-        default_values="0.0 0.0 0.0" >
+        default_values="1.0 1.0 1.0" >
         <DoubleRangeDomain name="range" />
       </DoubleVectorProperty>
+      <Hints>
+        <!-- Hints are metadata associated with the proxy.
+             As far as the ServerManager is concerned, Hints have no 
+             significance. GUI is free to interpret the hints as
+             it chooses. Hints provide a mechanism to add some GUI
+             pertinant information to the server manager XML.
+        -->
+        <PropertyGroup type="Box">
+          <Property name="Position" function="Position" />
+          <Property name="Rotation" function="Rotation" />
+          <Property name="Scale" function="Scale" />
+          <Property name="Bounds" function="PlaceWidget" />
+        </PropertyGroup>
+
+      </Hints>
+      <!-- End of Box -->
     </BoxProxy>
     
     <Proxy name="Sphere" class="vtkSphere">
@@ -307,8 +512,7 @@
         name="Center"
         command="SetCenter"
         number_of_elements="3"
-        animateable="1"
-        default_values="0.0 0.0 0.0" >
+        default_values="none" >
         <DoubleRangeDomain name="range" />
       </DoubleVectorProperty>
 
@@ -316,10 +520,22 @@
         name="Radius"
         command="SetRadius"
         number_of_elements="1"
-        animateable="1"
-        default_values="1.0" >
+        default_values="none" >
         <DoubleRangeDomain name="range" min="0" />
       </DoubleVectorProperty>
+      <Hints>
+        <!-- Hints are metadata associated with the proxy.
+             As far as the ServerManager is concerned, Hints have no 
+             significance. GUI is free to interpret the hints as
+             it chooses. Hints provide a mechanism to add some GUI
+             pertinant information to the server manager XML.
+        -->
+        <PropertyGroup type="Sphere">
+          <Property name="Center" function="Center" />
+          <Property name="Radius" function="Radius" />
+        </PropertyGroup>
+
+      </Hints>
     </Proxy>
   </ProxyGroup>
 
@@ -346,32 +562,59 @@
         command="SetPosition"
         number_of_elements="3"
         update_self="1"
-        animateable="1"
         label="Translate"
+        information_property="PositionInfo"
         default_values="0.0 0.0 0.0" >
         <DoubleRangeDomain name="range" />
       </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="PositionInfo"
+        command="GetPosition"
+        information_only="1"
+        number_of_elements="3"
+        default_values="0.0 0.0 0.0">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+
       <DoubleVectorProperty
         name="Rotation"
         command="SetRotation"
         number_of_elements="3"
         update_self="1"
-        animateable="1"
+        information_property="RotationInfo"
         label="Rotate"
         default_values="0.0 0.0 0.0" >
         <DoubleRangeDomain name="range" />
       </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="RotationInfo"
+        command="GetOrientation"
+        information_only="1"
+        number_of_elements="3"
+        default_values="0.0 0.0 0.0">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+
       <DoubleVectorProperty
         name="Scale"
         command="SetScale"
         number_of_elements="3"
         update_self="1"
-        animateable="1"
         label="Scale"
+        information_property="ScaleInfo"
         default_values="1.0 1.0 1.0" >
         <DoubleRangeDomain name="range" />
       </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="ScaleInfo"
+        command="GetScale"
+        information_only="1"
+        number_of_elements="3"
+        default_values="1.0 1.0 1.0">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
     </TransformProxy>
+
   </ProxyGroup>
 
   <ProxyGroup name="matrices">
@@ -418,57 +661,36 @@
   </ProxyGroup>
   
   <ProxyGroup name="3d_widgets">
-    <Proxy name="3DWidgetsBase">
-      <DoubleVectorProperty
-        name="PlaceFactor"
-        command="SetPlaceFactor"
-        number_of_elements="1"
-        default_values="1.0" />
-    </Proxy>
+    <Proxy name="WidgetBase">
+      <Documentation>
+        Base API definition for all 3D widgets.
+      </Documentation>
 
-    <Proxy name="SliderWidget" class="vtkSliderWidget">
       <ProxyProperty name="Representation"
          command="SetRepresentation">
         <ProxyGroupDomain name="groups">
           <Group name="props" />
         </ProxyGroupDomain>
       </ProxyProperty>
-      <IntVectorProperty name="Enabled" 
+      <IntVectorProperty name="Enabled"
                          command="SetEnabled"
                          number_of_elements="1"
                          default_values="0">
         <BooleanDomain/>
       </IntVectorProperty>
+      <!-- End of WidgetBase -->
     </Proxy>
 
-    <Proxy name="HandleWidget" class="vtkHandleWidget">
-      <ProxyProperty name="Representation"
-        command="SetRepresentation">
-        <ProxyGroupDomain name="groups">
-          <Group name="props" />
-        </ProxyGroupDomain>
-      </ProxyProperty>
-      <IntVectorProperty name="Enabled" 
-                         command="SetEnabled"
-                         number_of_elements="1"
-                         default_values="0">
-        <BooleanDomain/>
-      </IntVectorProperty>
+    <Proxy name="SliderWidget" class="vtkSliderWidget"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
     </Proxy>
 
-    <Proxy name="LineWidget2" class="vtkLineWidget2">
-      <ProxyProperty name="Representation"
-        command="SetRepresentation">
-        <ProxyGroupDomain name="groups">
-          <Group name="props" />
-        </ProxyGroupDomain>
-      </ProxyProperty>
-      <IntVectorProperty name="Enabled" 
-                         command="SetEnabled"
-                         number_of_elements="1"
-                         default_values="0">
-        <BooleanDomain/>
-      </IntVectorProperty>
+    <Proxy name="HandleWidget" class="vtkHandleWidget"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
+    </Proxy>
+
+    <Proxy name="LineWidget2" class="vtkLineWidget2"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
       <IntVectorProperty name="ProcessEvents" 
                          command="SetProcessEvents"
                          number_of_elements="1"
@@ -477,36 +699,47 @@
       </IntVectorProperty>
     </Proxy>
 
-    <Proxy name="ImplicitPlaneWidget2" class="vtkImplicitPlaneWidget2">
-      <ProxyProperty name="Representation"
-         command="SetRepresentation">
-        <ProxyGroupDomain name="groups">
-          <Group name="props" />
-        </ProxyGroupDomain>
-      </ProxyProperty>
-      <IntVectorProperty name="Enabled" 
-                         command="SetEnabled"
+    <Proxy name="DistanceWidget" class="vtkDistanceWidget"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
+      <IntVectorProperty name="ProcessEvents" 
+                         command="SetProcessEvents"
                          number_of_elements="1"
-                         default_values="0">
+                         default_values="1">
         <BooleanDomain/>
       </IntVectorProperty>
     </Proxy>
 
-    <Proxy name="TextWidget" class="vtkTextWidget">
-      <ProxyProperty name="Representation"
-         command="SetRepresentation">
-        <ProxyGroupDomain name="groups">
-          <Group name="props" />
-        </ProxyGroupDomain>
-      </ProxyProperty>
+    <Proxy name="ImplicitPlaneWidget2" class="vtkImplicitPlaneWidget2"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
+    </Proxy>
 
-      <IntVectorProperty name="Enabled" 
-                         command="SetEnabled"
-                         number_of_elements="1"
-                         default_values="0">
+    <Proxy name="SplineWidget2" class="vtkSplineWidget2"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
+    </Proxy>
+    
+    <Proxy name="ContourWidget" class="vtkContourWidget"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
+      
+      <Property name="CloseLoop" command="CloseLoop" />
+      <Property name="Initialize" command="Initialize" />
+
+      <IntVectorProperty name="AllowNodePicking"
+        command="SetAllowNodePicking"
+        number_of_elements="1"
+        default_values="1">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+      <IntVectorProperty name="ProcessEvents"
+        command="SetProcessEvents"
+        number_of_elements="1"
+        default_values="1">
         <BooleanDomain/>
       </IntVectorProperty>
 
+    </Proxy>
+
+    <Proxy name="ScalarBarWidget" class="vtkScalarBarWidget"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
       <IntVectorProperty name="Selectable"
                          command="SetSelectable"
                          number_of_elements="1"
@@ -522,22 +755,58 @@
         <BooleanDomain name="bool"/>
       </IntVectorProperty>
 
-      <!-- End of TextWidget -->
+      <IntVectorProperty name="Repositionable"
+                         command="SetRepositionable"
+                         number_of_elements="1"
+                         default_values="1"
+                         animateable="0">
+        <BooleanDomain name="bool"/>
+      </IntVectorProperty>
+
+      <!-- End of ScalarBarWidget -->
     </Proxy>
-    
-    <Proxy name="AbstractWidget" class="vtkAbstractWidget">
-      <ProxyProperty name="Representation"
-         command="SetRepresentation">
-        <ProxyGroupDomain name="groups">
-          <Group name="props" />
-        </ProxyGroupDomain>
-      </ProxyProperty>
-      <IntVectorProperty name="Enabled"
-                         command="SetEnabled"
+
+    <Proxy name="TextWidget" class="vtkTextWidget"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
+      
+      <IntVectorProperty name="Selectable"
+                         command="SetSelectable"
                          number_of_elements="1"
                          default_values="0">
         <BooleanDomain/>
       </IntVectorProperty>
+
+      <IntVectorProperty name="Resizable"
+                         command="SetResizable"
+                         number_of_elements="1"
+                         default_values="0"
+                         animateable="0">
+        <BooleanDomain name="bool"/>
+      </IntVectorProperty>
+
+      <IntVectorProperty name="ProcessEvents"
+                         command="SetProcessEvents"
+                         number_of_elements="1"
+                         default_values="1">
+        <BooleanDomain/>
+      </IntVectorProperty>
+
+
+      <!-- End of TextWidget -->
+    </Proxy>
+
+    <Proxy name="BoxWidget2" class="vtkBoxWidget2"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
+      <Documentation>
+        Proxy for vtkBoxWidget2.
+      </Documentation>
+    </Proxy>
+
+    <Proxy name="SphereWidget2" class="vtkSphereWidget2"
+      base_proxygroup="3d_widgets" base_proxyname="WidgetBase">
+      <Documentation>
+        Proxy for vtkSphereWidget2.
+      </Documentation>
     </Proxy>
 
     <!-- End of ProxyGroup 3d_widgets -->
@@ -621,6 +890,17 @@
       <!-- End of AnimationCueBase -->
     </Proxy>
 
+    <ComparativeAnimationCueProxy name="ComparativeAnimationCue" 
+      class="vtkAnimationCue"
+      base_proxygroup="animation" base_proxyname="AnimationCueBase">
+      <Documentation>
+        Animation cue used by comparative views.
+      </Documentation>
+
+      <!-- No server side objects created. All properties are updateself -->
+      <!-- End of ComparativeAnimationCue -->
+    </ComparativeAnimationCueProxy>
+
     <AnimationCueProxy name="AnimationCue" class="vtkAnimationCue"
       base_proxygroup="animation" base_proxyname="AnimationCueBase">
       <Documentation>
@@ -674,6 +954,7 @@
         <ExposedProperties>
           <Property name="KeyFrames" />
           <Property name="LastAddedKeyFrameIndex" />
+          <Property name="Mode" />
         </ExposedProperties>
       </SubProxy>
       <!-- End of CameraAnimationCue -->
@@ -712,6 +993,7 @@
       <ProxyProperty name="ViewModules"
         command="AddViewModule"
         clean_command="RemoveAllViewModules"
+        repeat_command="1"
         update_self="1">
         <ProxyGroupDomain name="groups">
           <Group name="views" />
@@ -725,6 +1007,7 @@
       <ProxyProperty name="Cues"
         update_self="1"
         command="AddCueProxy"
+        repeat_command="1"
         remove_command="RemoveCueProxy">
         <ProxyGroupDomain name="groups">
           <Group name="animation" />
@@ -734,51 +1017,78 @@
         </Documentation>
       </ProxyProperty>
       
-      <DoubleVectorProperty
-        name="AnimationTime"
+      <DoubleVectorProperty name="AnimationTime"
         command="SetAnimationTime"
         update_self="1"
         number_of_elements="1"
-        default_values="none"
-        is_internal="1">
+        precision="16"
+        default_values="none">
         <Documentation>
           Set the current animation time.
         </Documentation>
       </DoubleVectorProperty>
 
-      <DoubleVectorProperty
-        name="StartTime"
+      <DoubleVectorProperty name="StartTime"
+        label="Start Time"
         command="SetStartTime"
         number_of_elements="1"
-        default_values="0">
+        information_property="StartTimeInfo"
+        precision="16"
+        default_values="0.0">
         <Documentation>
           Set the start time for the animation scene.
         </Documentation>
       </DoubleVectorProperty>
 
-      <DoubleVectorProperty
-        name="EndTime"
+      <DoubleVectorProperty name="EndTime"
+        label="End Time"
         command="SetEndTime"
         number_of_elements="1"
-        default_values="1">
+        information_property="EndTimeInfo"
+        precision="16"
+        default_values="1.0">
         <Documentation>
           Set the end time for the animation scene.
         </Documentation>
       </DoubleVectorProperty>
 
-      <IntVectorProperty
-        name="ClockTimeRangeLocks"
-        label="Lock Animation Start/End Time"
-        number_of_elements="2"
-        default_values="0 0">
+      <DoubleVectorProperty name="StartTimeInfo"
+        command="GetStartTime"
+        information_only="1" >
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="EndTimeInfo"
+        command="GetEndTime"
+        information_only="1" >
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+
+      <IntVectorProperty name="LockStartTime"
+        command="SetLockStartTime"
+        number_of_elements="1"
+        default_values="0"
+        update_self="1">
+        <BooleanDomain name="bool" />
         <Documentation>
-          This is a "no-command" property, has not effect 
-          on the proxy, but used by the GUI to keep the range lock state.
+          When set the StartTime will not be changed when the data time steps
+          change. 
         </Documentation>
       </IntVectorProperty>
 
-      <IntVectorProperty
-        name="Caching"
+      <IntVectorProperty name="LockEndTime"
+        command="SetLockEndTime"
+        number_of_elements="1"
+        default_values="0"
+        update_self="1">
+        <BooleanDomain name="bool" />
+        <Documentation>
+          When set the EndTime will not be changed when the data time steps
+          change. 
+        </Documentation>
+      </IntVectorProperty>
+
+      <IntVectorProperty name="Caching"
         command="SetCaching"
         number_of_elements="1"
         default_values="0"
@@ -789,8 +1099,7 @@
         </Documentation>
       </IntVectorProperty>
 
-      <IntVectorProperty
-        name="CacheLimit"
+      <IntVectorProperty name="CacheLimit"
         command="SetCacheLimit"
         number_of_elements="1"
         update_self="1"
@@ -800,6 +1109,16 @@
           Cache limit used to limit cache size. 
         </Documentation>
       </IntVectorProperty>
+
+      <ProxyProperty name="TimeKeeper"
+        command="SetTimeKeeper"
+        update_self="1">
+        <Documentation>
+          Set the time keeper. Time keeper is used to obtain the information
+          about timesteps. This is required to play animation in "Snap To
+          Timesteps" mode.
+        </Documentation>
+      </ProxyProperty>
 
       <SubProxy>
         <Proxy name="AnimationPlayer"
@@ -816,7 +1135,6 @@
           <Property name="PlayMode" />
           <Property name="NumberOfFrames" />
           <Property name="Duration" />
-          <Property name="TimeSteps" />
           <Property name="FramesPerTimestep" />
         </ExposedProperties>
       </SubProxy>
@@ -853,12 +1171,12 @@
         </Documentation>
       </IntVectorProperty>
 
-      <Property name="Play" command="Play" />
-      <Property name="Stop" command="Stop" />
-      <Property name="GoToNext" command="GoToNext" />
-      <Property name="GoToPrevious" command="GoToPrevious" />
-      <Property name="GoToFirst" command="GoToFirst" />
-      <Property name="GoToLast" command="GoToLast" />
+      <Property name="Play" command="Play" is_internal="0"/>
+      <Property name="Stop" command="Stop" is_internal="0"/>
+      <Property name="GoToNext" command="GoToNext" is_internal="0"/>
+      <Property name="GoToPrevious" command="GoToPrevious" is_internal="0"/>
+      <Property name="GoToFirst" command="GoToFirst" is_internal="0"/>
+      <Property name="GoToLast" command="GoToLast" is_internal="0"/>
 
       <!-- End of AnimationPlayerBase -->
     </Proxy>
@@ -1040,7 +1358,17 @@
     <CameraManipulatorProxy name="CameraManipulator"
       base_proxygroup="animation_manipulators" 
       base_proxyname="KeyFrameAnimationCueManipulator">
-      <!-- Not special interface -->
+
+      <IntVectorProperty name="Mode"
+        command="SetMode"
+        update_self="1"
+        number_of_elements="1"
+        default_values="0">
+        <EnumerationDomain name="enum">
+          <Entry text="Interpolate Camera" value="0" />
+          <Entry text="Path-based" value="1" />
+        </EnumerationDomain>
+      </IntVectorProperty>
     </CameraManipulatorProxy>
 
   </ProxyGroup>
@@ -1194,44 +1522,109 @@
     </SinusoidKeyFrameProxy>
 
     <CameraKeyFrameProxy name="CameraKeyFrame"
+      class="vtkCameraInterpolator2"
       base_proxygroup="animation_keyframes" base_proxyname="KeyFrame">
-      <!-- TODO: added interface to set key value using properties -->
-      <DoubleVectorProperty
-        name="Position"
+
+      <DoubleVectorProperty name="Position"
         command="SetPosition"
         number_of_elements="3"
         update_self="1"
         default_values="0.0 0.0 0.0">
       </DoubleVectorProperty>
 
-      <DoubleVectorProperty
-        name="FocalPoint"
+      <DoubleVectorProperty name="FocalPoint"
         command="SetFocalPoint"
         number_of_elements="3"
         update_self="1"
         default_values="0.0 0.0 0.0">
       </DoubleVectorProperty>
 
-      <DoubleVectorProperty
-        name="ViewUp"
+      <DoubleVectorProperty name="ViewUp"
         command="SetViewUp"
         number_of_elements="3"
         update_self="1"
         default_values="0.0 1.0 0.0">
       </DoubleVectorProperty>
 
-      <DoubleVectorProperty
-        name="ViewAngle"
+      <DoubleVectorProperty name="ViewAngle"
         command="SetViewAngle"
         number_of_elements="1"
+        update_self="1"
         default_values="30">
       </DoubleVectorProperty> 
+
+      <DoubleVectorProperty name="ParallelScale"
+        command="SetParallelScale"
+        number_of_elements="1"
+        update_self="1"
+        default_values="1.0">
+      </DoubleVectorProperty>
+
+      <!-- These are properties for the new style camera interpolation
+           using path
+      -->
+      <DoubleVectorProperty name="PositionPathPoints"
+        command="AddPositionPathPoint"
+        clean_command="ClearPositionPath"
+        number_of_elements_per_command="3"
+        repeat_command="1"
+        number_of_elements="9"
+        default_values="5 0 0 5 5 0 5 0 0" >
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="FocalPathPoints"
+        command="AddFocalPathPoint"
+        clean_command="ClearFocalPath"
+        number_of_elements_per_command="3"
+        repeat_command="1"
+        number_of_elements="6"
+        default_values="0 0 0 1 0 0" >
+      </DoubleVectorProperty>
+
+      <IntVectorProperty name="PositionMode"
+        command="SetPositionMode"
+        number_of_elements="1"
+        default_values="0">
+        <EnumerationDomain name="enum">
+          <Entry text="Path" value="0" />
+          <Entry text="FixedDirection" value="1" />
+          <Entry text="LookAhead" value="2" />
+          <Entry text="Orthogonal" value="3" />
+        </EnumerationDomain>
+      </IntVectorProperty>
+
+      <IntVectorProperty name="FocalPointMode"
+        command="SetFocalPointMode"
+        number_of_elements="1"
+        default_values="0">
+        <EnumerationDomain name="enum">
+          <Entry text="Path" value="0" />
+          <Entry text="FixedDirection" value="1" />
+          <Entry text="LookAhead" value="2" />
+          <Entry text="Orthogonal" value="3" />
+        </EnumerationDomain>
+      </IntVectorProperty>
+
+      <IntVectorProperty name="ClosedFocalPath"
+        command="SetClosedFocalPath"
+        number_of_elements="1"
+        default_values="0">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+
+      <IntVectorProperty name="ClosedPositionPath"
+        command="SetClosedPositionPath"
+        number_of_elements="1"
+        default_values="0">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
     </CameraKeyFrameProxy>
 
   </ProxyGroup>
 
   <ProxyGroup name="piecewise_functions">
-    <Proxy name="PiecewiseFunction"  class="vtkPiecewiseFunction">
+    <Proxy name="PiecewiseFunction"  class="vtkPiecewiseFunction"
+           processes="client,renderserver" >
       <DoubleVectorProperty
         name="Points"
         command="AddPoint"
@@ -1265,6 +1658,8 @@
         <EnumerationDomain name="enum">
           <Entry value="0" text="RGB" />
           <Entry value="1" text="HSV" />
+          <Entry value="2" text="Lab" />
+          <Entry value="3" text="Diverging" />
         </EnumerationDomain>
       </IntVectorProperty>
 
@@ -1313,7 +1708,7 @@
       </IntVectorProperty>
     </Proxy>
 
-    <ScalarBarActorProxy name="ScalarBarActor" class="vtkScalarBarActor">
+    <ScalarBarActorProxy name="ScalarBarActor" class="vtkPVScalarBarActor">
       <ProxyProperty
         name="LookupTable"
         command="SetLookupTable"
@@ -1330,18 +1725,6 @@
         default_values="1"
         animateable="0">
         <BooleanDomain name="bool"/>
-      </IntVectorProperty>
-
-      <IntVectorProperty
-        name="Orientation"
-        command="SetOrientation"
-        number_of_elements="1"
-        default_values="1"
-        animateable="0">
-        <EnumerationDomain name="enum">
-          <Entry value="0" text="Horizontal"/>
-          <Entry value="1" text="Vertical"/>
-        </EnumerationDomain>
       </IntVectorProperty>
 
       <DoubleVectorProperty
@@ -1363,6 +1746,13 @@
         animateable="0">
         <DoubleRangeDomain name="range" min="0 0" max="1 1" />
       </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="AspectRatio"
+                            command="SetAspectRatio"
+                            number_of_elements="1"
+                            default_values="20">
+        <DoubleRangeDomain name="range" min="0.001" />
+      </DoubleVectorProperty>
       
       <StringVectorProperty
         name="Title"
@@ -1371,6 +1761,13 @@
         default_values=""
         animateable="0">
       </StringVectorProperty>
+
+      <IntVectorProperty name="AutomaticLabelFormat"
+                         command="SetAutomaticLabelFormat"
+                         number_of_elements="1"
+                         default_values="1">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
       
       <StringVectorProperty
         name="LabelFormat"
@@ -1485,8 +1882,43 @@
   </ProxyGroup>
 
   <ProxyGroup name="selection_helpers">
+
     <Proxy name="Selection" class="vtkSelection">
     </Proxy>
+
+    <SourceProxy name="AnnotationLink" class="vtkAnnotationLink">
+
+      <InputProperty name="Input" command="SetInputConnection" port_index="0">
+        <ProxyGroupDomain name="groups">
+          <Group name="sources"/>
+          <Group name="filters"/>
+        </ProxyGroupDomain>
+        <DataTypeDomain name="input_type">
+          <DataType value="vtkAnnotationLayers"/>
+          <DataType value="vtkSelection"/>
+        </DataTypeDomain>
+      </InputProperty>
+
+      <InputProperty name="DomainMaps" command="SetInputConnection" port_index="1">
+        <ProxyGroupDomain name="groups">
+          <Group name="sources"/>
+          <Group name="filters"/>
+        </ProxyGroupDomain>
+        <DataTypeDomain name="input_type">
+          <DataType value="vtkTable"/>
+        </DataTypeDomain>
+      </InputProperty>
+
+      <ProxyProperty 
+        name="Annotations" command="SetAnnotations">
+      </ProxyProperty>
+
+      <OutputPort name="Annotations" index="0"/>
+      <OutputPort name="Domain Maps" index="1"/>
+      <OutputPort name="Selection" index="2"/>
+
+    </SourceProxy>
+
   </ProxyGroup>
 
   <ProxyGroup name="connection_cleaners">
@@ -1554,7 +1986,7 @@
     </SourceProxy>
 
     <SourceProxy name="HighResLineSource" class="vtkLineSource" 
-                 label="Line Source">
+                 label="High Resolution Line Source">
       <DoubleVectorProperty
          name="Point1"
          command="SetPoint1"
@@ -1662,7 +2094,7 @@
     </SourceProxy>
 
     <SourceProxy name="FixedRadiusPointSource" class="vtkPointSource"
-                 label="Point Source">
+                 label="Fixed Radius Point Source">
        <DoubleVectorProperty
           name="Center"
           command="SetCenter"
@@ -1711,6 +2143,355 @@
        </Hints>
     <!-- End PointSource -->
     </SourceProxy>
+
+    <TransformProxy name="Transform3" class="vtkTransform" label="Transform">
+      <DoubleVectorProperty
+        name="Position"
+        command="SetPosition"
+        number_of_elements="3"
+        update_self="1"
+        label="Translate"
+        information_property="PositionInfo"
+        default_values="0.0 0.0 0.0" >
+        <DoubleRangeDomain name="range" />
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="PositionInfo"
+        command="GetPosition"
+        information_only="1"
+        number_of_elements="3"
+        default_values="0.0 0.0 0.0">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty
+        name="Rotation"
+        command="SetRotation"
+        number_of_elements="3"
+        update_self="1"
+        information_property="RotationInfo"
+        label="Rotate"
+        default_values="0.0 0.0 0.0" >
+        <DoubleRangeDomain name="range" />
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="RotationInfo"
+        command="GetOrientation"
+        information_only="1"
+        number_of_elements="3"
+        default_values="0.0 0.0 0.0">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty
+        name="Scale"
+        command="SetScale"
+        number_of_elements="3"
+        update_self="1"
+        label="Scale"
+        information_property="ScaleInfo"
+        default_values="1.0 1.0 1.0" >
+        <DoubleRangeDomain name="range" />
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="ScaleInfo"
+        command="GetScale"
+        information_only="1"
+        number_of_elements="3"
+        default_values="1.0 1.0 1.0">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+
+       <Hints>
+        <PropertyGroup type="Box">
+          <Property name="Position" function="Position" />
+          <Property name="Rotation" function="Rotation" />
+          <Property name="Scale" function="Scale" />
+        </PropertyGroup>
+<!--
+         <ProxyList>
+           <Link name="DummyInput" with_property="Input" />
+         </ProxyList>
+         -->
+       </Hints>
+    </TransformProxy>
+  </ProxyGroup>
+
+  <ProxyGroup name="extended_filters">
+    <!-- Group for internal filters -->
+
+    <!-- ==================================================================== -->
+    <SourceProxy name="ChartRepresentationPreprocessor"
+       class="vtkBlockDeliveryPreprocessor">
+       <Documentation>
+         vtkBlockDeliveryPreprocessor is an internal filter. This is used by
+         chart representations to preprocess the table that is delivered to the
+         client.
+       </Documentation>
+
+       <InputProperty name="Input"
+         command="SetInputConnection">
+         <Documentation>
+           This property specifies the input to the Extract Datasets filter.
+         </Documentation>
+       </InputProperty>
+
+       <IntVectorProperty name="FieldAssociation"
+         command="SetFieldAssociation"
+         number_of_elements="1"
+         default_values="0">
+         <Documentation>
+           Select the attribute data to pass.
+         </Documentation>
+         <FieldDataDomain name="enum"
+            enable_field_data="1"
+            disable_update_domain_entries="1" >
+           <RequiredProperties>
+              <Property name="Input" function="Input"/>
+           </RequiredProperties>
+         </FieldDataDomain>
+       </IntVectorProperty>
+
+       <IntVectorProperty name="CompositeDataSetIndex"
+         command="SetCompositeDataSetIndex"
+         number_of_elements="1"
+         default_values="0">
+         <Documentation>
+           In case of Composite datasets, set the flat index of the dataset to 
+           pass. The flat index must point to a non-empty, non-composite dataset 
+           for anything to be passed through. If the input is not a composite 
+           dataset, then this index is ignored.
+         </Documentation>
+         <CompositeTreeDomain name="tree" mode="leaves">
+           <RequiredProperties>
+              <Property name="Input" function="Input"/>
+           </RequiredProperties>
+        </CompositeTreeDomain>
+       </IntVectorProperty>
+    <!-- End of ChartRepresentationPreprocessor -->
+    </SourceProxy>
+
+    <!-- ==================================================================== -->
+    <SourceProxy name="XYChartRepresentationPreprocessor"
+       class="vtkBlockDeliveryPreprocessor">
+       <Documentation>
+         vtkBlockDeliveryPreprocessor is an internal filter. This is used by
+         XY chart representations to preprocess the table that is delivered to the
+         client.
+       </Documentation>
+
+       <InputProperty name="Input"
+         command="SetInputConnection">
+         <Documentation>
+           This property specifies the input to the Extract Datasets filter.
+         </Documentation>
+       </InputProperty>
+
+       <IntVectorProperty name="FlattenTable"
+         command="SetFlattenTable"
+         number_of_elements="1"
+         default_values="1">
+         <Documentation>
+           Should the table be flattened (multicomponent columns split to single component)?
+         </Documentation>
+         <FieldDataDomain name="enum"
+            enable_field_data="1"
+            disable_update_domain_entries="1" >
+           <RequiredProperties>
+              <Property name="Input" function="Input"/>
+           </RequiredProperties>
+         </FieldDataDomain>
+       </IntVectorProperty>
+
+       <IntVectorProperty name="FieldAssociation"
+         command="SetFieldAssociation"
+         number_of_elements="1"
+         default_values="0">
+         <Documentation>
+           Select the attribute data to pass.
+         </Documentation>
+         <FieldDataDomain name="enum"
+            enable_field_data="1"
+            disable_update_domain_entries="1" >
+           <RequiredProperties>
+              <Property name="Input" function="Input"/>
+           </RequiredProperties>
+         </FieldDataDomain>
+       </IntVectorProperty>
+
+       <IntVectorProperty name="CompositeDataSetIndex"
+         command="SetCompositeDataSetIndex"
+         number_of_elements="1"
+         default_values="0">
+         <Documentation>
+           In case of Composite datasets, set the flat index of the dataset to
+           pass. The flat index must point to a non-empty, non-composite dataset
+           for anything to be passed through. If the input is not a composite
+           dataset, then this index is ignored.
+         </Documentation>
+         <CompositeTreeDomain name="tree" mode="leaves">
+           <RequiredProperties>
+              <Property name="Input" function="Input"/>
+           </RequiredProperties>
+        </CompositeTreeDomain>
+       </IntVectorProperty>
+    <!-- End of XYChartRepresentationPreprocessor -->
+    </SourceProxy>
+
+    <!-- ==================================================================== -->
+    <SourceProxy name="BlockDeliveryPreprocessor"
+       class="vtkBlockDeliveryPreprocessor">
+       <Documentation>
+         vtkBlockDeliveryPreprocessor is an internal filter.
+       </Documentation>
+
+       <InputProperty name="Input"
+         command="SetInputConnection">
+         <Documentation>
+           This property specifies the input to the Extract Datasets filter.
+         </Documentation>
+       </InputProperty>
+
+       <IntVectorProperty name="FieldAssociation"
+         command="SetFieldAssociation"
+         number_of_elements="1"
+         default_values="0">
+         <Documentation>
+           Select the attribute data to pass.
+         </Documentation>
+         <FieldDataDomain name="enum"
+            enable_field_data="1">
+           <RequiredProperties>
+              <Property name="Input" function="Input"/>
+           </RequiredProperties>
+         </FieldDataDomain>
+       </IntVectorProperty>
+
+       <IntVectorProperty name="CompositeDataSetIndex"
+         command="SetCompositeDataSetIndex"
+         number_of_elements="1"
+         default_values="0">
+         <Documentation>
+           In case of Composite datasets, set the flat index of the dataset to 
+           pass. The flat index must point to a non-empty, non-composite dataset 
+           for anything to be passed through. If the input is not a composite 
+           dataset, then this index is ignored.
+         </Documentation>
+         <CompositeTreeDomain name="tree" mode="leaves">
+           <RequiredProperties>
+              <Property name="Input" function="Input"/>
+           </RequiredProperties>
+        </CompositeTreeDomain>
+       </IntVectorProperty>
+    <!-- End of BlockDeliveryPreprocessor -->
+    </SourceProxy>
+
+    <!-- ==================================================================== -->
+    <SourceProxy name="TableStreamer" class="vtkTableStreamer">
+       <Documentation>
+         vtkTableStreamer is a block-based vtkTable streaming filter. 
+       </Documentation>
+
+       <InputProperty name="Input"
+         command="SetInputConnection">
+         <Documentation>
+           This property specifies the input to the Extract Datasets filter.
+         </Documentation>
+       </InputProperty>
+
+       <IdTypeVectorProperty name="BlockSize"
+         command="SetBlockSize"
+         number_of_elements="1"
+         default_values="1024">
+         <Documentation>
+           Get/Set the number of rows that fit within one block. The output of
+           this filter will have at most BlockSize rows.
+         </Documentation>
+       </IdTypeVectorProperty>
+
+       <IdTypeVectorProperty name="Block"
+         command="SetBlock"
+         number_of_elements="1"
+         default_values="0">
+         <Documentation>
+           Get/Set the block to pass.
+         </Documentation>
+       </IdTypeVectorProperty>
+
+       <IntVectorProperty name="GenerateOriginalIds"
+         command="SetGenerateOriginalIds"
+         default_values="1"
+         number_of_elements="1">
+         <Documentation>
+           When set (default) the vtkOriginalIndices array will be added to the
+           output. Can be overridden by setting this flag to 0.
+         </Documentation>
+       </IntVectorProperty>
+    <!-- End of TableStreamer --> 
+    </SourceProxy>
+
+    <!-- ==================================================================== -->
+    <SourceProxy name="SelectionStreamer" class="vtkSelectionStreamer">
+       <Documentation>
+         vtkSelectionStreamer is a block-based vtkSelection streaming filter.
+         This is designed to be used in conjunction with vtkTableStreamer.
+       </Documentation>
+
+       <InputProperty name="DataInput"
+         command="SetInputConnection"
+         port_index="1" >
+         <Documentation>
+           This property specifies the input to the Extract Datasets filter.
+         </Documentation>
+       </InputProperty>
+
+       <InputProperty name="Input"
+         command="SetInputConnection"
+         port_index="0" >
+         <Documentation>
+           This property specifies the input to the Extract Datasets filter.
+         </Documentation>
+       </InputProperty>
+
+       <IdTypeVectorProperty name="BlockSize"
+         command="SetBlockSize"
+         number_of_elements="1"
+         default_values="1024">
+         <Documentation>
+           Get/Set the number of rows that fit within one block. The output of
+           this filter will have at most BlockSize rows.
+         </Documentation>
+       </IdTypeVectorProperty>
+
+       <IdTypeVectorProperty name="Block"
+         command="SetBlock"
+         number_of_elements="1"
+         default_values="0">
+         <Documentation>
+           Get/Set the block to pass.
+         </Documentation>
+       </IdTypeVectorProperty>
+
+       <IntVectorProperty name="FieldAssociation"
+         command="SetFieldAssociation"
+         number_of_elements="1"
+         default_values="0">
+         <Documentation>
+           Select the attribute data to pass.
+         </Documentation>
+         <EnumerationDomain name="enum">
+           <Entry text="Points" value="0" />
+           <Entry text="Cells" value="1" />
+           <Entry text="Field Data" value="2" />
+           <Entry text="Vertices" value="3" />
+           <Entry text="Edges" value="4" />
+           <Entry text="Rows" value="5" />
+         </EnumerationDomain>
+       </IntVectorProperty>
+
+    <!-- End of SelectionStreamer --> 
+    </SourceProxy>
+
   </ProxyGroup>
 
   <ProxyGroup name="misc">
@@ -1773,29 +2554,62 @@
         update_self="1"
         immediate_update="1" 
         number_of_elements="1"
+        precision="16"
         default_values="0">
         <DoubleRangeDomain name="range" />
       </DoubleVectorProperty>
 
       <DoubleVectorProperty
         name="TimestepValues"
-        immediate_update="1" >
+        information_only="1" >
+        <Documentation>
+          The timesteps currently available. This property does not have any
+          information helper since vtkSMTimeKeeperProxy keeps this updated
+          without any need to call UpdatePropertyInformation().
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty
+        name="TimeRange"
+        number_of_elements="2"
+        default_values="0.0 0.0"
+        precision="16"
+        information_only="1" >
+        <Documentation>
+          This is the time range. It's possible that there are no TimestepValues
+          but there is a valid TimeRange since some sources may provide
+          continuous time.
+        </Documentation>
       </DoubleVectorProperty>
 
       <ProxyProperty
         name="Views"
         command="AddView"
         remove_command="RemoveView"
-        update_self="1">
+        update_self="1"
+        repeatable="1">
         <Documentation>
           Views with their view time linked with this time keeper.
+        </Documentation>
+      </ProxyProperty>
+
+      <ProxyProperty
+        name="TimeSources"
+        command="AddTimeSource"
+        remove_command="RemoveTimeSource"
+        update_self="1"
+        repeatable="1">
+        <Documentation>
+          List of proxies that provide time. TimestepValues property has
+          a set of timesteps provided by all the sources added to this property
+          alone.
         </Documentation>
       </ProxyProperty>
 
       <!-- End of TimeKeeper -->
     </TimeKeeperProxy>
     
-    <Proxy name="PluginLoader" class="vtkPVPluginLoader">
+    <PluginProxy name="PluginLoader" class="vtkPVPluginLoader">
       <StringVectorProperty
         name="FileName"
         command="SetFileName"
@@ -1831,290 +2645,31 @@
       <StringVectorProperty
         name="ServerManagerXML"
         command="GetServerManagerXML"
-        number_of_elements="1"
         information_only="1">
-        <SimpleStringInformationHelper />
+        <StringArrayHelper />
       </StringVectorProperty>
 
-      <!-- End of PluginLoader -->
-    </Proxy>
-    
-    <Proxy name="ExodusReaderHelper" class="">
-      <!--
-        This proxy helps apps with the interaction of
-        BlockArrayStatus/MaterialArrayStatus/HierarchyArrayStatus
-        in the ExodusReader 
-      -->
-     
-     <StringVectorProperty 
-        name="BlockArrayInfo"
-        information_only="1">
-        <ArraySelectionInformationHelper attribute_name="Block"/>
-     </StringVectorProperty>
-     <StringVectorProperty
-        name="BlockArrayStatus"
-        command="SetBlockArrayStatus"
-        number_of_elements="2" 
-        repeat_command="1"
-        number_of_elements_per_command="2"
-        element_types="2 0" 
-        animateable="0"
-        information_property="BlockArrayInfo"
-        label="Block Arrays">
-       <ArraySelectionDomain name="array_list">
-          <RequiredProperties>
-             <Property name="BlockArrayInfo" function="ArrayList"/>
-          </RequiredProperties>
-       </ArraySelectionDomain>
-     </StringVectorProperty>
+      <StringVectorProperty name="PythonModuleNames"
+                            command="GetPythonModuleNames"
+                            information_only="1">
+        <StringArrayHelper />
+      </StringVectorProperty>
 
-     <StringVectorProperty 
-        name="MaterialArrayInfo"
-        information_only="1">
-        <ArraySelectionInformationHelper attribute_name="Material"/>
-     </StringVectorProperty>
+      <StringVectorProperty name="PythonModuleSources"
+                            command="GetPythonModuleSources"
+                            information_only="1">
+        <StringArrayHelper />
+      </StringVectorProperty>
 
-     <StringVectorProperty
-        name="MaterialArrayStatus"
-        command="SetMaterialArrayStatus"
-        number_of_elements="2" 
-        repeat_command="1"
-        number_of_elements_per_command="2"
-        element_types="2 0" 
-        animateable="0"
-        information_property="MaterialArrayInfo"
-        label="Material Arrays">
-       <ArraySelectionDomain name="array_list">
-          <RequiredProperties>
-             <Property name="MaterialArrayInfo" function="ArrayList"/>
-          </RequiredProperties>
-       </ArraySelectionDomain>
-     </StringVectorProperty>
-
-     <StringVectorProperty 
-        name="HierarchyArrayInfo"
-        information_only="1">
-        <ArraySelectionInformationHelper attribute_name="Hierarchy"/>
-     </StringVectorProperty>
-
-     <StringVectorProperty
-        name="HierarchyArrayStatus"
-        command="SetHierarchyArrayStatus"
-        number_of_elements="2" 
-        repeat_command="1"
-        number_of_elements_per_command="2"
-        element_types="2 0" 
-        animateable="0"
-        information_property="HierarchyArrayInfo"
-        label="Hierarchy Arrays">
-       <ArraySelectionDomain name="array_list">
-          <RequiredProperties>
-             <Property name="HierarchyArrayInfo" function="ArrayList"/>
-          </RequiredProperties>
-       </ArraySelectionDomain>
-     </StringVectorProperty>
-
-      <!-- End of ExodusReaderHelper -->
-    </Proxy>
-
-    <Proxy name="ExodusIIReaderHelper" class="">
-      <!--        
-        This proxy helps apps with the interaction of
-        BlockArrayStatus/MaterialArrayStatus/HierarchyArrayStatus
-        in the ExodusReader 
-      -->
-     
-     <StringVectorProperty 
-        name="ElementBlockArrayInfo"
-        information_only="1">
-        <ArraySelectionInformationHelper attribute_name="ElementBlock"/>
-     </StringVectorProperty>
-     <StringVectorProperty
-        name="ElementBlockArrayStatus"
-        command="SetElementBlockArrayStatus"
-        number_of_elements="2" 
-        repeat_command="1"
-        number_of_elements_per_command="2"
-        element_types="2 0" 
-        animateable="0"
-        information_property="ElementBlockArrayInfo"
-        label="Element Block Arrays">
-       <ArraySelectionDomain name="array_list">
-          <RequiredProperties>
-             <Property name="ElementBlockArrayInfo" function="ArrayList"/>
-          </RequiredProperties>
-       </ArraySelectionDomain>
-     </StringVectorProperty>
-
-     <StringVectorProperty 
-        name="MaterialArrayInfo"
-        information_only="1">
-        <ArraySelectionInformationHelper attribute_name="Material"/>
-     </StringVectorProperty>
-
-     <StringVectorProperty
-        name="MaterialArrayStatus"
-        command="SetMaterialArrayStatus"
-        number_of_elements="2" 
-        repeat_command="1"
-        number_of_elements_per_command="2"
-        element_types="2 0" 
-        animateable="0"
-        information_property="MaterialArrayInfo"
-        label="Material Arrays">
-       <ArraySelectionDomain name="array_list">
-          <RequiredProperties>
-             <Property name="MaterialArrayInfo" function="ArrayList"/>
-          </RequiredProperties>
-       </ArraySelectionDomain>
-     </StringVectorProperty>
-
-     <StringVectorProperty 
-        name="HierarchyArrayInfo"
-        information_only="1">
-        <ArraySelectionInformationHelper attribute_name="Hierarchy"/>
-     </StringVectorProperty>
-
-     <StringVectorProperty
-        name="HierarchyArrayStatus"
-        command="SetHierarchyArrayStatus"
-        number_of_elements="2" 
-        repeat_command="1"
-        number_of_elements_per_command="2"
-        element_types="2 0" 
-        animateable="0"
-        information_property="HierarchyArrayInfo"
-        label="Hierarchy Arrays">
-       <ArraySelectionDomain name="array_list">
-          <RequiredProperties>
-             <Property name="HierarchyArrayInfo" function="ArrayList"/>
-          </RequiredProperties>
-       </ArraySelectionDomain>
-     </StringVectorProperty>
-
-      <!-- End of ExodusIIReaderHelper -->
-    </Proxy>
-
-    <Proxy name="XdmfReaderHelper" class="">
-      <Documentation>
-        This proxy helps apps with the interaction of
-        interdependent properties in the XdmfReader 
-      </Documentation>
-     
-      <StringVectorProperty
-        name="GetDomainName"
-        command="GetDomainName"
-        number_of_elements="1"
-        information_only="1">
-        <XDMFInformationHelper info_type="domains"/>
-     </StringVectorProperty> 
-
-     <StringVectorProperty
-        name="SetDomainName"
-        command="SetDomainName"
-        number_of_elements="1">
-     </StringVectorProperty>
-     
-     <StringVectorProperty
-        name="GetGridName"
-        command="GetGridName"
-        number_of_elements="1"
-        information_only="1">
-        <XDMFInformationHelper info_type="grids"/>
-     </StringVectorProperty> 
-
-     <Property
-       name="RemoveAllGrids"
-       command="RemoveAllGrids">
-     </Property>
-                  
-     <StringVectorProperty
-        name="EnableGrid"
-        command="EnableGrid"
-        number_of_elements="1" 
-        repeat_command="1">
-     </StringVectorProperty>
-     
-     <StringVectorProperty 
-        name="CellArrayInfo"
-        information_only="1">
-        <ArraySelectionInformationHelper attribute_name="Cell"/>
-     </StringVectorProperty>
-
-     <StringVectorProperty
-        name="CellArrayStatus"
-        command="SetCellArrayStatus"
-        number_of_elements="0" 
-        repeat_command="1"
-        number_of_elements_per_command="2"
-        element_types="2 0"
-        information_property="CellArrayInfo"
-        animateable="0"
-        label="Cell Arrays">
-       <ArraySelectionDomain name="array_list">
-          <RequiredProperties>
-             <Property name="CellArrayInfo" function="ArrayList"/>
-          </RequiredProperties>
-       </ArraySelectionDomain>
-     </StringVectorProperty>
-
-
-     <StringVectorProperty 
-        name="PointArrayInfo"
-        information_only="1">
-        <ArraySelectionInformationHelper attribute_name="Point"/>
-     </StringVectorProperty>
-
-     <StringVectorProperty
-        name="PointArrayStatus"
-        command="SetPointArrayStatus"
-        number_of_elements="0" 
-        repeat_command="1"
-        number_of_elements_per_command="2"
-        element_types="2 0"
-        information_property="PointArrayInfo"
-        animateable="0"
-        label="Point Arrays">
-       <ArraySelectionDomain name="array_list">
-          <RequiredProperties>
-             <Property name="PointArrayInfo" function="ArrayList"/>
-          </RequiredProperties>
-       </ArraySelectionDomain>
-     </StringVectorProperty>
-      
-     <IntVectorProperty
-         name="Stride"
-         command="SetStride"
-         number_of_elements="3"
-         default_values="1 1 1" 
-         animateable="0">
-        <IntRangeDomain name="range" min="1 1 1" />
+      <IntVectorProperty name="PythonPackageFlags"
+                         command="GetPythonPackageFlags"
+                         information_only="1">
+        <IntArrayInformationHelper />
       </IntVectorProperty>
-     
-     <StringVectorProperty 
-        name="ParametersInfo"
-        information_only="1">
-        <XDMFInformationHelper info_type="parameters"/>
-     </StringVectorProperty>
 
-     <StringVectorProperty
-        name="ParameterIndex"
-        command="SetParameterIndex"
-        number_of_elements="0" 
-        repeat_command="1"
-        number_of_elements_per_command="2"
-        element_types="2 0"
-        animateable="1">
-       <XDMFPropertyDomain name="range">
-          <RequiredProperties>
-             <Property name="ParametersInfo" function="ParameterRanges"/>
-          </RequiredProperties>
-       </XDMFPropertyDomain>
-     </StringVectorProperty>
-     
-      <!-- End of XDMFReaderHelper -->
-    </Proxy>
-
+      <!-- End of PluginLoader -->
+    </PluginProxy>
+    
     <Proxy name="KdTreeManager" class="vtkKdTreeManager">
       <ProxyProperty  
         name="KdTree"
@@ -2127,7 +2682,7 @@
       <ProxyProperty
         name="Producers"
         command="AddProducer"
-        clean_command="RemoveAllProducers" >
+        remove_command="RemoveProducer" >
         <Documentation>
           Producers/algorithms producing data that needs to be distributed.
         </Documentation>
@@ -2150,7 +2705,433 @@
       <!-- End of KdTreeManager -->
     </Proxy>
 
+    <RepresentationAnimationHelperProxy name="RepresentationAnimationHelper">
+      <Documentation>
+        Used to help in animation representation properties.
+      </Documentation>
+      <ProxyProperty name="Source"
+        update_self="1"
+        command="SetSourceProxy" />
+
+      <IntVectorProperty name="Visibility"
+        command="SetVisibility"
+        update_self="1"
+        number_of_elements="1"
+        is_internal="1"
+        default_values="none">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+
+      <DoubleVectorProperty name="Opacity"
+        command="SetOpacity"
+        update_self="1"
+        number_of_elements="1"
+        is_internal="1"
+        default_values="none">
+        <DoubleRangeDomain name="range" min="0.0" max="1.0" />
+      </DoubleVectorProperty>
+
+      <!-- End of RepresentationAnimationHelper -->
+    </RepresentationAnimationHelperProxy>
+
+    <Proxy name="GlobalProperties" >
+      <DoubleVectorProperty name="ForegroundColor"
+        label="Foreground"
+        number_of_elements="3"
+        default_values="1.0 1.0 1.0">
+        <DoubleRangeDomain name="range" min="0 0 0" max="1 1 1"/>
+        <Documentation>
+          Foreground color.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="BackgroundColor"
+        label="Background"
+        number_of_elements="3"
+        default_values="0.32 0.34 0.43">
+        <DoubleRangeDomain name="range" min="0 0 0" max="1 1 1"/>
+        <Documentation>
+          Background color.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="SurfaceColor"
+        label="Surface"
+        number_of_elements="3"
+        default_values="1.0 1.0 1.0">
+        <DoubleRangeDomain name="range" min="0 0 0" max="1 1 1"/>
+        <Documentation>
+          Surface color.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="TextAnnotationColor"
+        label="Text"
+        number_of_elements="3"
+        default_values="1.0 1.0 1.0">
+        <DoubleRangeDomain name="range" min="0 0 0" max="1 1 1"/>
+        <Documentation>
+          Color used for text annotations.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="SelectionColor"
+        label="Selection"
+        number_of_elements="3"
+        default_values="1.0 0.0 1.0">
+        <DoubleRangeDomain name="range" min="0 0 0" max="1 1 1"/>
+        <Documentation>
+          Color used for showing selected cells/points.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="EdgeColor"
+        label="Edges"
+        number_of_elements="3"
+        default_values="0.0 0.0 0.5">
+        <DoubleRangeDomain name="range" min="0 0 0" max="1 1 1"/>
+        <Documentation>
+          Color used for showing selected cells/points.
+        </Documentation>
+      </DoubleVectorProperty>
+
+    <!-- End of GlobalProperties -->
+    </Proxy>
+
     <!-- End of group "misc" -->
+  </ProxyGroup>
+
+  <ProxyGroup name="palettes">
+    <Proxy name="Screen" label="Screen">
+      <DoubleVectorProperty name="ForegroundColor"
+        label="Foreground"
+        number_of_elements="3"
+        default_values="1.0 1.0 1.0">
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="BackgroundColor"
+        label="Background"
+        number_of_elements="3"
+        default_values="0.32 0.34 0.43">
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="SurfaceColor"
+        label="Surface"
+        number_of_elements="3"
+        default_values="1.0 1.0 1.0">
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="TextAnnotationColor"
+        label="Text"
+        number_of_elements="3"
+        default_values="1.0 1.0 1.0">
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="SelectionColor"
+        label="Selection"
+        number_of_elements="3"
+        default_values="1.0 0.0 1.0">
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="EdgeColor"
+        label="Edges"
+        number_of_elements="3"
+        default_values="0.0 0.0 0.5">
+      </DoubleVectorProperty>
+
+    <!-- End of (palettes, Screen) -->
+    </Proxy>
+
+    <Proxy name="Print" label="Print">
+      <DoubleVectorProperty name="ForegroundColor"
+        label="Foreground"
+        number_of_elements="3"
+        default_values="0.0 0.0 0.0">
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="BackgroundColor"
+        label="Background"
+        number_of_elements="3"
+        default_values="1.0 1.0 1.0">
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="SurfaceColor"
+        label="Surface"
+        number_of_elements="3"
+        default_values="1.0 1.0 1.0">
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="TextAnnotationColor"
+        label="Text"
+        number_of_elements="3"
+        default_values="0.0 0.0 0.0">
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="SelectionColor"
+        label="Selection"
+        number_of_elements="3"
+        default_values="1.0 0.0 1.0">
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="EdgeColor"
+        label="Edges"
+        number_of_elements="3"
+        default_values="0.0 0.0 0.5">
+      </DoubleVectorProperty>
+
+    <!-- End of (palettes, Print) -->
+    </Proxy>
+
+
+    <!-- End of group "palettes" -->
+  </ProxyGroup>
+
+  <ProxyGroup name="exporters">
+    <!-- Proxy group for exporters used to export views.  -->
+
+    <RenderViewExporterProxy name="X3DExporter" class="vtkX3DExporter"
+      file_extension="x3d">
+      <Documentation short_help="X3D Files" long_help="Export X3D Files">
+        vtkX3DExporter is a render window exporter which writes out the
+        renderered scene into an X3D file. X3D is an XML-based format for
+        representation 3D scenes (similar to VRML). Check out
+        http://www.web3d.org/x3d/ for more details.
+      </Documentation>
+
+      <StringVectorProperty name="FileName"
+        command="SetFileName"
+        number_of_elements="1">
+        <Documentation>
+          Name of the file to be written.
+        </Documentation>
+      </StringVectorProperty>
+
+      <ProxyProperty name="View"
+        command="SetView"
+        update_self="1">
+        <Documentation>
+          The view to export.
+        </Documentation>
+        <ProxyGroupDomain name="group">
+          <Group name="views"/>
+        </ProxyGroupDomain>
+      </ProxyProperty>
+
+      <Property name="Write" command="Write" 
+        update_self="1">
+        <Documentation>
+          Triggers exporting of the view.
+        </Documentation>
+      </Property>
+
+      <!-- End of X3DExporter -->
+    </RenderViewExporterProxy>
+
+    <RenderViewExporterProxy name="X3DExporterBinary" class="vtkX3DExporter"
+      base_proxygroup="exporters" base_proxyname="X3DExporter"
+      file_extension="x3db" >
+      <Documentation>
+        Binary x3d exporter
+      </Documentation>
+      <IntVectorProperty name="Binary"
+        command="SetBinary"
+        number_of_elements="1"
+        default_values="1">
+        <BooleanDomain name="bool" />
+        <Documentation>
+          Turn on binary mode
+        </Documentation>
+      </IntVectorProperty>
+
+      <IntVectorProperty name="Fastest"
+        command="SetFastest"
+        number_of_elements="1"
+        default_values="0">
+        <BooleanDomain name="bool" />
+        <Documentation>
+          In binary mode use fastest instead of best compression.
+        </Documentation>
+      </IntVectorProperty>
+    </RenderViewExporterProxy>
+
+    <RenderViewExporterProxy name="VRMLExporter" class="vtkVRMLExporter"
+      file_extension="vrml">
+      <Documentation>
+        Exporter to export a single render view to an VRML file.
+      </Documentation>
+
+      <StringVectorProperty name="FileName"
+        command="SetFileName"
+        number_of_elements="1">
+        <Documentation>
+          Name of the file to be written.
+        </Documentation>
+      </StringVectorProperty>
+
+      <ProxyProperty name="View"
+        command="SetView"
+        update_self="1">
+        <Documentation>
+          The view to export.
+        </Documentation>
+        <ProxyGroupDomain name="group">
+          <Group name="views"/>
+        </ProxyGroupDomain>
+      </ProxyProperty>
+
+      <Property name="Write" command="Write" 
+        update_self="1">
+        <Documentation>
+          Triggers exporting of the view.
+        </Documentation>
+      </Property>
+
+      <!-- End of VRMLExporter -->
+    </RenderViewExporterProxy>
+
+    <CSVExporterProxy name="CSVExporter" class="vtkCSVExporter"
+      file_extension="csv">
+      <Documentation>
+        Exporter to export a single render view to an CSV file.
+      </Documentation>
+
+      <StringVectorProperty name="FileName"
+        command="SetFileName"
+        number_of_elements="1">
+        <Documentation>
+          Name of the file to be written.
+        </Documentation>
+      </StringVectorProperty>
+
+      <ProxyProperty name="View"
+        command="SetView"
+        update_self="1">
+        <Documentation>
+          The view to export.
+        </Documentation>
+        <ProxyGroupDomain name="group">
+          <Group name="views"/>
+        </ProxyGroupDomain>
+      </ProxyProperty>
+
+      <Property name="Write" command="Write" 
+        update_self="1">
+        <Documentation>
+          Triggers exporting of the view.
+        </Documentation>
+      </Property>
+
+      <!-- End of VRMLExporter -->
+    </CSVExporterProxy>
+
+    <RenderViewExporterProxy name="POVExporter" class="vtkPOVExporter"
+      file_extension="pov">
+      <Documentation short_help="POV Files" long_help="Export POV Ray Files">
+        vtkPOVExporter is a render window exporter which writes out the
+        renderered scene into an POV Ray file. 
+      </Documentation>
+
+      <StringVectorProperty name="FileName"
+        command="SetFileName"
+        number_of_elements="1">
+        <Documentation>
+          Name of the file to be written.
+        </Documentation>
+      </StringVectorProperty>
+
+      <ProxyProperty name="View"
+        command="SetView"
+        update_self="1"> 
+        <Documentation>  
+          The view to export.
+        </Documentation>
+        <ProxyGroupDomain name="group">
+          <Group name="views"/>
+        </ProxyGroupDomain>
+      </ProxyProperty>
+
+      <Property name="Write" command="Write" 
+        update_self="1">
+        <Documentation> 
+          Triggers exporting of the view.
+        </Documentation>
+      </Property>
+
+      <!-- End of POVExporter -->
+    </RenderViewExporterProxy>
+
+    <!-- End of "exporters" -->
+  </ProxyGroup>
+  
+  <ProxyGroup name="point_placers">
+    <Proxy name="PointPlacerBase" class="not-used">
+      <Documentation>
+        Base API definition for all point placers.
+      </Documentation>
+      <!-- End of "PointPlacerBase" -->
+    </Proxy>
+    
+    <Proxy name="FocalPlanePointPlacer" class="vtkFocalPlanePointPlacer"
+      base_proxygroup="point_placers" base_proxyname="PointPlacerBase">
+    </Proxy>
+    <Proxy name="BoundedPlanePointPlacer" class="vtkBoundedPlanePointPlacer"
+      base_proxygroup="point_placers" base_proxyname="PointPlacerBase">
+      
+      <IntVectorProperty
+         name="ProjectionNormal"
+         command="SetProjectionNormal"
+         number_of_elements="1"
+         default_values="2">
+        <EnumerationDomain name="enum">
+          <Entry value="0" text="XAxis" />
+          <Entry value="1" text="YAxis" />
+          <Entry value="2" text="ZAxis" />
+          <Entry value="3" text="Oblique" />
+        </EnumerationDomain>
+      </IntVectorProperty>
+      <DoubleVectorProperty
+         name="ProjectionPosition"
+         command="SetProjectionPosition"
+         number_of_elements="1"
+         default_values="0.0">
+      </DoubleVectorProperty>
+
+      <ProxyProperty name="BoundingPlanes"
+        command="AddBoundingPlane"
+        repeat_command="1"
+        number_of_elements_per_command="1"
+        clean_command="RemoveAllBoundingPlanes">
+        <ProxyGroupDomain name="groups">
+          <Group name="implicit_functions" />
+        </ProxyGroupDomain>
+        <ProxyListDomain name="proxy_list">
+          <Proxy group="implicit_functions" name="Plane" />
+          <Proxy group="implicit_functions" name="Box" />
+        </ProxyListDomain>
+      </ProxyProperty>
+    </Proxy>
+    <Proxy name="PolygonalSurfacePointPlacer" class="vtkPolygonalSurfacePointPlacer"
+      base_proxygroup="point_placers" base_proxyname="PointPlacerBase">
+    </Proxy>
+  </ProxyGroup>
+  
+  <ProxyGroup name="contour_line_interpolators">
+    <Proxy name="ContourLineInterpolatorBase" class="not-used">
+      <Documentation>
+        Base API definition for all contour line interpolators.
+      </Documentation>
+      <!-- End of "ContourLineInterpolatorBase" -->
+    </Proxy>
+    
+    <Proxy name="BezierContourLineInterpolator" class="vtkBezierContourLineInterpolator"
+      base_proxygroup="contour_line_interpolators" base_proxyname="ContourLineInterpolatorBase">
+    </Proxy>
+    <Proxy name="PolyDataContourLineInterpolator" class="vtkPolyDataContourLineInterpolator"
+      base_proxygroup="contour_line_interpolators" base_proxyname="ContourLineInterpolatorBase">
+    </Proxy>
+    <Proxy name="PolygonalSurfaceContourLineInterpolator" class="vtkPolygonalSurfaceContourLineInterpolator"
+      base_proxygroup="contour_line_interpolators" base_proxyname="ContourLineInterpolatorBase">
+    </Proxy>
   </ProxyGroup>
 
 </ServerManagerConfiguration>

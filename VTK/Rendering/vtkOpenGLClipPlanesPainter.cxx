@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLClipPlanesPainter.cxx,v $
+  Module:    vtkOpenGLClipPlanesPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,6 @@
 
 #ifndef VTK_IMPLEMENT_MESA_CXX
 vtkStandardNewMacro(vtkOpenGLClipPlanesPainter);
-vtkCxxRevisionMacro(vtkOpenGLClipPlanesPainter, "$Revision: 1.4 $");
 #endif
 //-----------------------------------------------------------------------------
 vtkOpenGLClipPlanesPainter::vtkOpenGLClipPlanesPainter()
@@ -40,8 +39,10 @@ vtkOpenGLClipPlanesPainter::~vtkOpenGLClipPlanesPainter()
 }
 
 //-----------------------------------------------------------------------------
-void vtkOpenGLClipPlanesPainter::RenderInternal(vtkRenderer* renderer, 
-  vtkActor* actor, unsigned long typeflags)
+void vtkOpenGLClipPlanesPainter::RenderInternal(vtkRenderer *renderer, 
+                                                vtkActor *actor,
+                                                unsigned long typeflags,
+                                                bool forceCompileOnly)
 {
   vtkPlaneCollection *clipPlanes;
   vtkPlane *plane;
@@ -65,7 +66,7 @@ void vtkOpenGLClipPlanesPainter::RenderInternal(vtkRenderer* renderer,
 
   for (i = 0; i < numClipPlanes; i++)
     {
-    glEnable((GLenum)(GL_CLIP_PLANE0+i));
+    glEnable(static_cast<GLenum>(GL_CLIP_PLANE0+i));
     }
 
   if ( clipPlanes )
@@ -80,7 +81,7 @@ void vtkOpenGLClipPlanesPainter::RenderInternal(vtkRenderer* renderer,
 
     for (i = 0; i < numClipPlanes; i++)
       {    
-      plane = (vtkPlane *)clipPlanes->GetItemAsObject(i);
+      plane = static_cast<vtkPlane *>(clipPlanes->GetItemAsObject(i));
 
       plane->GetOrigin(origin);
       plane->GetNormal(normal);
@@ -95,7 +96,7 @@ void vtkOpenGLClipPlanesPainter::RenderInternal(vtkRenderer* renderer,
       planeEquation[3] = -(planeEquation[0]*origin[0]+
         planeEquation[1]*origin[1]+
         planeEquation[2]*origin[2]);
-      glClipPlane((GLenum)(GL_CLIP_PLANE0+i),planeEquation);
+      glClipPlane(static_cast<GLenum>(GL_CLIP_PLANE0+i),planeEquation);
 
       glPopMatrix();
       }
@@ -103,11 +104,11 @@ void vtkOpenGLClipPlanesPainter::RenderInternal(vtkRenderer* renderer,
     actorMatrix->Delete();  
     }
 
-  this->Superclass::RenderInternal(renderer, actor, typeflags);
+  this->Superclass::RenderInternal(renderer, actor, typeflags,forceCompileOnly);
 
   for (i = 0; i < numClipPlanes; i++)
     {
-    glDisable((GLenum)(GL_CLIP_PLANE0+i));
+    glDisable(static_cast<GLenum>(GL_CLIP_PLANE0+i));
     }
 }
 

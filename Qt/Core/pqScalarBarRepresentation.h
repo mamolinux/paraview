@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqScalarBarRepresentation.h,v $
+   Module:    pqScalarBarRepresentation.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -36,12 +36,15 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 class pqPipelineRepresentation;
 class pqScalarsToColors;
+class vtkUndoElement;
 
 // PQ object for a scalar bar. Keeps itself connected with the pqScalarsToColors
 // object, if any.
 class PQCORE_EXPORT pqScalarBarRepresentation : public pqRepresentation
 {
   Q_OBJECT
+
+  typedef pqRepresentation Superclass;
 public:
   pqScalarBarRepresentation(const QString& group, const QString& name,
     vtkSMProxy* scalarbar, pqServer* server,
@@ -51,12 +54,6 @@ public:
   /// Get the lookup table this scalar bar shows, if any.
   pqScalarsToColors* getLookupTable() const;
 
-  /// Calls this method to set up a title for the scalar bar
-  /// using the color by array name from the display.
-  /// The component used to color with is obtained from the 
-  /// LookupTable already stored by this object.
-  void makeTitle(pqPipelineRepresentation* display);
-
   /// A scalar bar title is divided into two parts (any of which can be empty).
   /// Typically the first is the array name and the second is the component.
   /// This method returns the pair.
@@ -65,15 +62,42 @@ public:
   /// Set the title formed by combining two parts.
   void setTitle(const QString& name, const QString& component);
 
-  /// set by pqPipelineRepresentation when it forces the visiblity of the scalar
-  /// bar to be off.
+  /// Set the visibility. Note that this affects the visibility of the
+  /// display in the view it has been added to, if any. This method does not 
+  /// call a re-render on the view, caller must call that explicitly.
+  virtual void setVisible(bool visible);
+
+  /// set by pqPipelineRepresentation when it forces the visibility of the
+  /// scalar bar to be off.
   void setAutoHidden(bool h)
     { this->AutoHidden = h; }
   bool getAutoHidden() const
     { return this->AutoHidden; }
 
+  virtual void setDefaultPropertyValues();
+
+  /// Returns the default string for showing the given component.
+  static QString getDefaultComponentLabel(int component_no, int numComps);
+
+signals:
+  /// Fired just before the color is changed on the underlying proxy.
+  /// This must be hooked to an undo stack to record the
+  /// changes in a undo set.
+  void begin(const QString&);
+
+  /// Fired just after the color is changed on the underlying proxy.
+  /// This must be hooked to an undo stack to record the
+  /// changes in a undo set.
+  void end();
+  
+  /// For undo-stack.
+  void addToActiveUndoSet(vtkUndoElement* element);
+
 protected slots:
   void onLookupTableModified();
+
+  void startInteraction();
+  void endInteraction();
 
 protected:
   /// flag set to true, when the scalarbar has been hidden by

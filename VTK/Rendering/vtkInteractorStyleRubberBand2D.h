@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkInteractorStyleRubberBand2D.h,v $
+  Module:    vtkInteractorStyleRubberBand2D.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkInteractorStyleRubberBand2D - A rubber band interactor for a 2D view
 //
 // .SECTION Description
@@ -42,7 +43,7 @@ class VTK_RENDERING_EXPORT vtkInteractorStyleRubberBand2D : public vtkInteractor
 {
 public:
   static vtkInteractorStyleRubberBand2D *New();
-  vtkTypeRevisionMacro(vtkInteractorStyleRubberBand2D, vtkInteractorStyle);
+  vtkTypeMacro(vtkInteractorStyleRubberBand2D, vtkInteractorStyle);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   virtual void OnLeftButtonDown();
@@ -54,6 +55,12 @@ public:
   virtual void OnMouseMove();
   virtual void OnMouseWheelForward();
   virtual void OnMouseWheelBackward();
+
+  // Description:
+  // Whether to invoke a render when the mouse moves.
+  vtkSetMacro(RenderOnMouseMove, bool);
+  vtkGetMacro(RenderOnMouseMove, bool);
+  vtkBooleanMacro(RenderOnMouseMove, bool);
 
   //BTX
   // Description:
@@ -90,13 +97,16 @@ protected:
   void RedrawRubberBand();
   
   // The end position of the selection
-  unsigned int StartPosition[2];
+  int StartPosition[2];
   
   // The start position of the selection
-  unsigned int EndPosition[2];
+  int EndPosition[2];
   
   // The pixel array for the rubber band
   vtkUnsignedCharArray* PixelArray;
+
+  // Whether to render when the mouse moves
+  bool RenderOnMouseMove;
   
 private:
   vtkInteractorStyleRubberBand2D(const vtkInteractorStyleRubberBand2D&); // Not implemented

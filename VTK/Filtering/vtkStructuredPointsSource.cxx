@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStructuredPointsSource.cxx,v $
+  Module:    vtkStructuredPointsSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkPointData.h"
 #include "vtkStructuredPoints.h"
 
-vtkCxxRevisionMacro(vtkStructuredPointsSource, "$Revision: 1.39 $");
 
 //----------------------------------------------------------------------------
 vtkStructuredPointsSource::vtkStructuredPointsSource()
@@ -49,13 +48,13 @@ vtkStructuredPoints *vtkStructuredPointsSource::GetOutput()
     return NULL;
     }
   
-  return (vtkStructuredPoints *)(this->Outputs[0]);
+  return static_cast<vtkStructuredPoints *>(this->Outputs[0]);
 }
 
 //----------------------------------------------------------------------------
 vtkStructuredPoints *vtkStructuredPointsSource::GetOutput(int idx)
 {
-  return (vtkStructuredPoints *) this->vtkSource::GetOutput(idx); 
+  return static_cast<vtkStructuredPoints *>(this->vtkSource::GetOutput(idx));
 }
 
 //----------------------------------------------------------------------------

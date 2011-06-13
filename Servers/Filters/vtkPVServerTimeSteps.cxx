@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVServerTimeSteps.cxx,v $
+  Module:    vtkPVServerTimeSteps.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -24,7 +24,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVServerTimeSteps);
-vtkCxxRevisionMacro(vtkPVServerTimeSteps, "$Revision: 1.5 $");
 
 //----------------------------------------------------------------------------
 class vtkPVServerTimeStepsInternals

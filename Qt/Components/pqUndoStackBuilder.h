@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqUndoStackBuilder.h,v $
+   Module:    pqUndoStackBuilder.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -72,7 +72,7 @@ class PQCOMPONENTS_EXPORT pqUndoStackBuilder : public vtkSMUndoStackBuilder
 {
 public:
   static pqUndoStackBuilder* New();
-  vtkTypeRevisionMacro(pqUndoStackBuilder, vtkSMUndoStackBuilder);
+  vtkTypeMacro(pqUndoStackBuilder, vtkSMUndoStackBuilder);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   /// Get/Set if all modifications triggerred when not within a Begin/End

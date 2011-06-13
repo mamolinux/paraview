@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqProxyInformationWidget.h,v $
+   Module:    pqProxyInformationWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -37,6 +37,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqComponentsExport.h"
 
 class pqOutputPort;
+class QTreeWidgetItem;
+class vtkEventQtSlotConnect;
+class vtkPVDataInformation;
 
 /// Widget which provides information about an output port of a source proxy
 class PQCOMPONENTS_EXPORT pqProxyInformationWidget : public QWidget
@@ -59,8 +62,19 @@ public slots:
   /// the accept button in case another client modifies the pipeline.
   void updateInformation();
 
+private slots:
+  void onItemClicked(QTreeWidgetItem* item);
+
+private:
+  /// builds the composite tree structure.
+  QTreeWidgetItem* fillCompositeInformation(vtkPVDataInformation* info,
+    QTreeWidgetItem* parent=0);
+
+  void fillDataInformation(vtkPVDataInformation* info);
+
 private:
   QPointer<pqOutputPort> OutputPort;
+  vtkEventQtSlotConnect* VTKConnect;
   class pqUi;
   pqUi* Ui;
 };

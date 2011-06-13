@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMViewProxy.h,v $
+  Module:    vtkSMViewProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -42,7 +42,7 @@ class VTK_EXPORT vtkSMViewProxy : public vtkSMProxy
 {
 public:
   static vtkSMViewProxy* New();
-  vtkTypeRevisionMacro(vtkSMViewProxy, vtkSMProxy);
+  vtkTypeMacro(vtkSMViewProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -71,8 +71,8 @@ public:
   // Description:
   // Renders the view using full resolution.
   // Internally calls 
-  // \li UpdateAllDisplays()
   // \li BeginStillRender()
+  // \li UpdateAllRepresentations()
   // \li PerformRender()
   // \li EndStillRender() 
   // in that order.
@@ -81,8 +81,8 @@ public:
   // Description:
   // Renders the view using lower resolution is possible.
   // Internally calls 
-  // \li UpdateAllDisplays()
   // \li BeginInteractiveRender()
+  // \li UpdateAllRepresentations()
   // \li PerformRender()
   // \li EndInteractiveRender() 
   // in that order.
@@ -112,22 +112,12 @@ public:
   // the server render window. (0,0) corresponds to upper left corner.
   vtkSetVector2Macro(ViewPosition, int);
   vtkGetVector2Macro(ViewPosition, int);
-
-  // Description:
-  // Returns the memory size for the visible data.
-  unsigned long GetVisibleDisplayedDataSize();
-
-  // Description:
-  // Returns the full resoultion memory size for the all the visible
-  // representations irresepective of whether low resolution (LOD) data is
-  // currently shown in the view.
-  unsigned long GetVisibileFullResDataSize();
  
   // Description:
   // Create a default representation for the given output port of source proxy.
   // Returns a new proxy.
   virtual vtkSMRepresentationProxy* CreateDefaultRepresentation(vtkSMProxy*, int opport);
-  virtual vtkSMRepresentationProxy* CreateDefaultRepresentation(vtkSMProxy* proxy)
+  vtkSMRepresentationProxy* CreateDefaultRepresentation(vtkSMProxy* proxy)
     { return this->CreateDefaultRepresentation(proxy, 0); }
 
 
@@ -135,20 +125,68 @@ public:
   // Every view has a update time i.e. a time to which all the representations
   // in it will be updated to (ofcourse, every representation has flags on it
   // to avoid using the view's update time).
-  void SetViewUpdateTime(double time);
+  virtual void SetViewUpdateTime(double time);
   vtkGetMacro(ViewUpdateTime, double);
 
   // Description:
   // When caching is enabled (typically, when playing animations,
   // this time must be updated when each frame is changed.
-  void SetCacheTime(double time);
+  virtual void SetCacheTime(double time);
   vtkGetMacro(CacheTime, double);
 
   // Description:
   // Set/get whether cached geometry should be used whenever possible.
   // Called by vtkSMAnimationSceneProxy to enable caching.
-  void SetUseCache(int);
+  virtual void SetUseCache(int);
   vtkGetMacro(UseCache, int);
+
+  // Description:
+  // Generally each view type is different class of view eg. bar char view, line
+  // plot view etc. However in some cases a different view types are indeed the
+  // same class of view the only different being that each one of them works in
+  // a different configuration eg. "RenderView" in builin mode, 
+  // "IceTDesktopRenderView" in remote render mode etc. This method is used to
+  // determine what type of view needs to be created for the given class. When
+  // user requests the creation of a view class, the application can call this
+  // method on a prototype instantaiated for the requested class and the
+  // determine the actual xmlname for the view to create. Default implementation
+  // simply returns the XML name for the prototype (which is the case where view
+  // types don't change based on configurations).
+  virtual const char* GetSuggestedViewType(vtkIdType vtkNotUsed(connectionId))
+    {
+    return this->GetXMLName();
+    }
+
+  // Description:
+  // Views keep this false to schedule additional passes.
+  virtual int GetDisplayDone() { return 1; }
+
+  // Description:
+  // Implementation to create a representation requested strategy. 
+  //DDM TODO Do I have to make this public?
+  virtual vtkSMRepresentationStrategy* NewStrategyInternal(
+    int vtkNotUsed(dataType))
+    { return 0; }
+
+  //Description:
+  // When set, strategy creation will defer to the otherView.
+  // Note this is not reference counted to avoid circular dependency
+  void SetNewStrategyHelper(vtkSMViewProxy *otherView)
+  {
+    this->NewStrategyHelper = otherView;
+  }
+  vtkGetObjectMacro(NewStrategyHelper, vtkSMViewProxy);
+
+  // Collection of representation objects added to this view.
+  vtkCollection* Representations; //DDM TODO Do I have to make this public?
+
+  // Description:
+  // Called by AddRepresentation(). Subclasses can override to add 
+  // observers etc. //DDM TODO Do I have to make this public?
+  virtual void AddRepresentationInternal(vtkSMRepresentationProxy* rep);
+
+  //Description: For streaming provide a hook to stop multipass rendering.
+  virtual void Interrupt() {};
 
 //BTX
 protected:
@@ -157,10 +195,11 @@ protected:
 
   // Description:
   // Method called at the start of StillRender().
-  // Before this method is called, we as assured that all representations are
-  // updated. However, if this method invalidates any of the representations,
-  // it must set ForceRepresentationUpdate flag to true so that representations
-  // are updated once again before performing the render.
+  // All the representations are in an un-updated state. It is not recommended
+  // to update the representation until important decisions such as use of
+  // lod/compositing are made. It is safe however to use
+  // GetVisibileFullResDataSize() or GetVisibleDisplayedDataSize() since these
+  // methods only partially update the representation pipelines, if at all.
   virtual void BeginStillRender();
 
   // Description:
@@ -169,8 +208,11 @@ protected:
 
   // Description:
   // Method called at the start of InteractiveRender().
-  // Before this method is called, we as assured that all representations are
-  // updated. However, if this method invalidates any of the representations,
+  // All the representations are in an un-updated state. It is not recommended
+  // to update the representation until important decisions such as use of
+  // lod/compositing are made. It is safe however to use
+  // GetVisibileFullResDataSize() or GetVisibleDisplayedDataSize() since these
+  // methods only partially update the representation pipelines, if at all.
   virtual void BeginInteractiveRender();
   
   // Description:
@@ -193,11 +235,6 @@ protected:
   virtual void EndCreateVTKObjects() {};
 
   // Description:
-  // Called by AddRepresentation(). Subclasses can override to add 
-  // observers etc.
-  virtual void AddRepresentationInternal(vtkSMRepresentationProxy* rep);
-
-  // Description:
   // Called by RemoveRepresentation(). Subclasses can override to remove 
   // observers etc.
   virtual void RemoveRepresentationInternal(vtkSMRepresentationProxy* rep);
@@ -218,12 +255,6 @@ protected:
   virtual void CreateVTKObjects();
 
   // Description:
-  // Implementation to create a representation requested strategy.
-  virtual vtkSMRepresentationStrategy* NewStrategyInternal(
-    int vtkNotUsed(dataType))
-    { return 0; }
-
-  // Description:
   // Equivaluent to 
   // vtkSMProxyProperty::SafeDownCast(consumer)->GetProperty(
   //    propertyname)->AddProxy(producer).
@@ -235,14 +266,29 @@ protected:
   void InvalidateDataSizes();
 
   // Description:
+  // Returns the memory size for the visible data.
+  // If some of the visible representations are dirty, this results in updating
+  // those representations partially. i.e. the representation is updated only
+  // until the filter from which the data size information is updated (which is
+  // generally before the expensive data transfer filters).
+  unsigned long GetVisibleDisplayedDataSize();
+
+  // Description:
+  // Returns the full resoultion memory size for the all the visible
+  // representations irresepective of whether low resolution (LOD) data is
+  // currently shown in the view.
+  // If some of the visible representations are dirty, this results in updating
+  // those representations partially. i.e. the representation is updated only
+  // until the filter from which the data size information is updated (which is
+  // generally before the expensive data transfer filters).
+  unsigned long GetVisibileFullResDataSize();
+
+  // Description:
   // In multiview setups, some viewmodules may share certain objects with each
   // other. This method is used in such cases to give such views an opportunity
   // to share those objects.
   // Default implementation is empty.
   virtual void InitializeForMultiView(vtkSMViewProxy* vtkNotUsed(otherView)) {}
-
-  // Collection of representation objects added to this view.
-  vtkCollection* Representations;
 
   // Information object used to keep rendering specific information.
   // It is passed to the representations added to the view.
@@ -251,19 +297,15 @@ protected:
   int GUISize[2];
   int ViewPosition[2];
 
-  // Can be set to true in BeginInteractiveRender() or BeginStillRender() is the
-  // representations are modified by these methods. This flag is reset at the
-  // end of the render.
-  void SetForceRepresentationUpdate(bool b)
-    { this->ForceRepresentationUpdate = b; }
-  vtkGetMacro(ForceRepresentationUpdate, bool);
-
   // Description:
   // Read attributes from an XML element.
   virtual int ReadXMLAttributes(vtkSMProxyManager* pm, vtkPVXMLElement* element);
 
   vtkSetStringMacro(DefaultRepresentationName);
   char* DefaultRepresentationName;
+
+  vtkSMViewProxy *NewStrategyHelper;
+
 private:
   vtkSMViewProxy(const vtkSMViewProxy&); // Not implemented
   void operator=(const vtkSMViewProxy&); // Not implemented
@@ -299,8 +341,6 @@ private:
 
   unsigned long FullResDataSize;
   bool FullResDataSizeValid;
-
-  bool ForceRepresentationUpdate;
 
   double ViewUpdateTime;
   bool ViewUpdateTimeInitialized;

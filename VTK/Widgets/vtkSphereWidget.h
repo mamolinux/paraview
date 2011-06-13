@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSphereWidget.h,v $
+  Module:    vtkSphereWidget.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -78,7 +78,7 @@ public:
   // Instantiate the object.
   static vtkSphereWidget *New();
 
-  vtkTypeRevisionMacro(vtkSphereWidget,vtk3DWidget);
+  vtkTypeMacro(vtkSphereWidget,vtk3DWidget);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -93,7 +93,8 @@ public:
 
   // Description:
   // Set the representation of the sphere. Different representations are
-  // useful depending on the application.
+  // useful depending on the application. The default is 
+  // VTK_SPHERE_WIREFRAME.
   vtkSetClampMacro(Representation,int,VTK_SPHERE_OFF,VTK_SPHERE_SURFACE);
   vtkGetMacro(Representation,int);
   void SetRepresentationToOff()
@@ -105,6 +106,7 @@ public:
 
   // Description:
   // Set/Get the resolution of the sphere in the Theta direction.
+  // The default is 16.
   void SetThetaResolution(int r)
     { this->SphereSource->SetThetaResolution(r); }
   int GetThetaResolution()
@@ -112,6 +114,7 @@ public:
 
   // Description:
   // Set/Get the resolution of the sphere in the Phi direction.
+  // The default is 8.
   void SetPhiResolution(int r)
     { this->SphereSource->SetPhiResolution(r); }
   int GetPhiResolution()
@@ -166,7 +169,8 @@ public:
 
   // Description:
   // Set/Get the direction vector of the handle relative to the center of
-  // the sphere.
+  // the sphere. The direction of the handle is from the sphere center to
+  // the handle position.
   vtkSetVector3Macro(HandleDirection,double);
   vtkGetVector3Macro(HandleDirection,double);
 
@@ -184,7 +188,7 @@ public:
 
   // Description:
   // Get the spherical implicit function defined by this widget.  Note that
-  // vtkPlanes is a subclass of vtkImplicitFunction, meaning that it can be
+  // vtkSphere is a subclass of vtkImplicitFunction, meaning that it can be
   // used by a variety of filters to perform clipping, cutting, and selection
   // of data.
   void GetSphere(vtkSphere *sphere);

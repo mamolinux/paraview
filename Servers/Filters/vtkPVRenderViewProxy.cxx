@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVRenderViewProxy.cxx,v $
+  Module:    vtkPVRenderViewProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -13,7 +13,6 @@
 
 =========================================================================*/
 #include "vtkPVRenderViewProxy.h"
-vtkCxxRevisionMacro(vtkPVRenderViewProxy, "$Revision: 1.3 $");
 
 void vtkPVRenderViewProxy::PrintSelf(ostream& os, vtkIndent indent)
 {

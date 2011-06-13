@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMSimpleStringInformationHelper.h,v $
+  Module:    vtkSMSimpleStringInformationHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_EXPORT vtkSMSimpleStringInformationHelper : public vtkSMInformationHel
 {
 public:
   static vtkSMSimpleStringInformationHelper* New();
-  vtkTypeRevisionMacro(vtkSMSimpleStringInformationHelper, vtkSMInformationHelper);
+  vtkTypeMacro(vtkSMSimpleStringInformationHelper, vtkSMInformationHelper);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   //BTX

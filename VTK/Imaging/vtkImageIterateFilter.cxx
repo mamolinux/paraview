@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageIterateFilter.cxx,v $
+  Module:    vtkImageIterateFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkInformationVector.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-vtkCxxRevisionMacro(vtkImageIterateFilter, "$Revision: 1.39 $");
 
 //----------------------------------------------------------------------------
 vtkImageIterateFilter::vtkImageIterateFilter()
@@ -238,7 +237,8 @@ void vtkImageIterateFilter::SetNumberOfIterations(int num)
     }
   
   // create new ones (first and last set later to input and output)
-  this->IterationData = (vtkImageData **) new void *[num + 1];
+  this->IterationData =
+    reinterpret_cast<vtkImageData **>( new void *[num + 1]);
   this->IterationData[0] = this->IterationData[num] = NULL;
   for (idx = 1; idx < num; ++idx)
     {

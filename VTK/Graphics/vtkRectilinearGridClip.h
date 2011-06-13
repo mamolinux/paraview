@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkRectilinearGridClip.h,v $
+  Module:    vtkRectilinearGridClip.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_GRAPHICS_EXPORT vtkRectilinearGridClip : public vtkRectilinearGridAlgo
 {
 public:
   static vtkRectilinearGridClip *New();
-  vtkTypeRevisionMacro(vtkRectilinearGridClip,vtkRectilinearGridAlgorithm);
+  vtkTypeMacro(vtkRectilinearGridClip,vtkRectilinearGridAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -74,8 +74,6 @@ protected:
                                   vtkInformationVector *);
 
   void CopyData(vtkRectilinearGrid *inData, vtkRectilinearGrid *outData, int *ext);
-
-  int SplitExtentTmp(int piece, int numPieces, int *ext);
 
   virtual int RequestData(vtkInformation *,
                           vtkInformationVector **,

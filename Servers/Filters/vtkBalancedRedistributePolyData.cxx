@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkBalancedRedistributePolyData.cxx,v $
+  Module:    vtkBalancedRedistributePolyData.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -24,7 +24,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkBalancedRedistributePolyData);
-vtkCxxRevisionMacro(vtkBalancedRedistributePolyData, "$Revision: 1.4 $");
 
 //----------------------------------------------------------------------------
 vtkBalancedRedistributePolyData::vtkBalancedRedistributePolyData()

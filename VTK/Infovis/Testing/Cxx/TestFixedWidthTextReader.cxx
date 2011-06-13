@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestFixedWidthTextReader.cxx,v $
+  Module:    TestFixedWidthTextReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include <vtkFixedWidthTextReader.h>
 #include <vtkStringArray.h>
@@ -80,7 +81,6 @@ TestFixedWidthTextReader(int argc, char *argv[])
              << value.ToString() << endl;
         }
       }
-    row->Delete();
     }
   
   reader->Delete();
@@ -134,7 +134,6 @@ TestFixedWidthTextReader(int argc, char *argv[])
              << value.ToString() << endl;
         }
       }
-    row->Delete();
     }
   
   reader->Delete();

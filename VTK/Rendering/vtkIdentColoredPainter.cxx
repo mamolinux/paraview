@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkIdentColoredPainter.cxx,v $
+  Module:    vtkIdentColoredPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,6 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
+
+// to remove warning about deprecated method
+// vtkPainterDeviceAdapter::MakeVertexEmphasisWithStencilCheck
+// as class vtkIdentColoredPainter is deprecated
+#define VTK_LEGACY_SILENT
 
 #include "vtkIdentColoredPainter.h"
 
@@ -37,7 +42,6 @@
 #endif
 
 //-----------------------------------------------------------------------------
-vtkCxxRevisionMacro(vtkIdentColoredPainter, "$Revision: 1.23 $");
 vtkStandardNewMacro(vtkIdentColoredPainter);
 
 //-----------------------------------------------------------------------------
@@ -258,7 +262,8 @@ void vtkIdentColoredPainter::GetCurrentColor(unsigned char *RGB)
 //-----------------------------------------------------------------------------
 void vtkIdentColoredPainter::RenderInternal(vtkRenderer* renderer, 
                                             vtkActor* actor, 
-                                            unsigned long typeflags)
+                                            unsigned long typeflags,
+                                            bool forceCompileOnly)
 {
   if (typeflags == 0)
     {
@@ -275,8 +280,9 @@ void vtkIdentColoredPainter::RenderInternal(vtkRenderer* renderer,
     return;
     }
 
+  vtkPolyData* polyData = this->GetInputAsPolyData();
   this->TotalCells = 
-    vtkIdentColoredPainterGetTotalCells(this->PolyData, typeflags);
+    vtkIdentColoredPainterGetTotalCells(polyData, typeflags);
 
   this->Timer->StartTimer();
 
@@ -294,41 +300,41 @@ void vtkIdentColoredPainter::RenderInternal(vtkRenderer* renderer,
 
   if (typeflags & vtkPainter::VERTS)
     {
-    this->DrawCells(VTK_POLY_VERTEX, this->PolyData->GetVerts(), startCell,
+    this->DrawCells(VTK_POLY_VERTEX, polyData->GetVerts(), startCell,
                     renderer);
     }
-  startCell += this->PolyData->GetNumberOfVerts();
+  startCell += polyData->GetNumberOfVerts();
 
   if (typeflags & vtkPainter::LINES)
     {
-    this->DrawCells(VTK_POLY_LINE, this->PolyData->GetLines(), startCell,
+    this->DrawCells(VTK_POLY_LINE, polyData->GetLines(), startCell,
                     renderer);
     }
-  startCell += this->PolyData->GetNumberOfLines();
+  startCell += polyData->GetNumberOfLines();
 
   if (typeflags & vtkPainter::POLYS)
     {
 #if defined(__APPLE__) && (defined(VTK_USE_CARBON) || defined(VTK_USE_COCOA))
     if (actor->GetProperty()->GetRepresentation() == VTK_WIREFRAME)
       {
-      this->DrawCells(VTK_TETRA, this->PolyData->GetPolys(), startCell,
+      this->DrawCells(VTK_TETRA, polyData->GetPolys(), startCell,
                       renderer);
       }
     else
 #endif
       {
-      this->DrawCells(VTK_POLYGON, this->PolyData->GetPolys(), startCell,
+      this->DrawCells(VTK_POLYGON, polyData->GetPolys(), startCell,
                       renderer);
       }
     } 
-  startCell += this->PolyData->GetNumberOfPolys();
+  startCell += polyData->GetNumberOfPolys();
 
   if (typeflags & vtkPainter::STRIPS)
     {
-    this->DrawCells(VTK_TRIANGLE_STRIP, this->PolyData->GetStrips(), startCell,
+    this->DrawCells(VTK_TRIANGLE_STRIP, polyData->GetStrips(), startCell,
                       renderer);
     }
-  startCell += this->PolyData->GetNumberOfStrips();
+  startCell += polyData->GetNumberOfStrips();
 
   //reset lighting back to the default
   device->MakeBlending(origBlending);
@@ -341,7 +347,8 @@ void vtkIdentColoredPainter::RenderInternal(vtkRenderer* renderer,
   // let the superclass pass on the request to delegate painter.
   // Ofcouse, more than likely, this call will never have a delegate,
   // but anyways.
-  this->Superclass::RenderInternal(renderer, actor, typeflags);
+  this->Superclass::RenderInternal(renderer, actor, typeflags,
+                                   forceCompileOnly);
 }
 
 //-----------------------------------------------------------------------------
@@ -349,16 +356,10 @@ void vtkIdentColoredPainter::DrawCells(int mode, vtkCellArray *connectivity,
                                        vtkIdType startCellId, 
                                        vtkRenderer *renderer)
 {
-  if (!this->PolyData)
-    {
-    vtkWarningMacro("No polydata to render!");
-    return;
-    }
-
   vtkPainterDeviceAdapter* device = renderer->GetRenderWindow()->
     GetPainterDeviceAdapter();
 
-  vtkPoints* p = this->PolyData->GetPoints();
+  vtkPoints* p = this->GetInputAsPolyData()->GetPoints();
   vtkIdType npts, *pts;
   vtkIdType cellId = startCellId;
 
@@ -394,7 +395,7 @@ void vtkIdentColoredPainter::DrawCells(int mode, vtkCellArray *connectivity,
           color[1] = 0;
           color[2] = 0;
           device->WriteStencil(cellId);
-          device->MakeVertexEmphasis(0);
+          device->MakeVertexEmphasisWithStencilCheck(0);
           }
         else
           {
@@ -402,7 +403,7 @@ void vtkIdentColoredPainter::DrawCells(int mode, vtkCellArray *connectivity,
           this->GetCurrentColor(color);
           tmode = VTK_POLY_VERTEX;
           device->TestStencil(cellId);
-          device->MakeVertexEmphasis(1);
+          device->MakeVertexEmphasisWithStencilCheck(1);
           }          
         }
       
@@ -443,7 +444,7 @@ void vtkIdentColoredPainter::DrawCells(int mode, vtkCellArray *connectivity,
         if (this->ColorMode == COLORBYVERTEX)
           {
           device->Stencil(0);
-          device->MakeVertexEmphasis(0);
+          device->MakeVertexEmphasisWithStencilCheck(0);
           }
         return;
         }
@@ -452,7 +453,7 @@ void vtkIdentColoredPainter::DrawCells(int mode, vtkCellArray *connectivity,
   if (this->ColorMode == COLORBYVERTEX)
     {
     device->Stencil(0);
-    device->MakeVertexEmphasis(0);
+    device->MakeVertexEmphasisWithStencilCheck(0);
     }
 }
 

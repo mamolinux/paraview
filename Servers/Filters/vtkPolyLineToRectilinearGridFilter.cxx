@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolyLineToRectilinearGridFilter.cxx,v $
+  Module:    vtkPolyLineToRectilinearGridFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 #include "vtkDoubleArray.h"
 
 vtkStandardNewMacro(vtkPolyLineToRectilinearGridFilter);
-vtkCxxRevisionMacro(vtkPolyLineToRectilinearGridFilter, "$Revision: 1.3 $");
 //-----------------------------------------------------------------------------
 vtkPolyLineToRectilinearGridFilter::vtkPolyLineToRectilinearGridFilter()
 {

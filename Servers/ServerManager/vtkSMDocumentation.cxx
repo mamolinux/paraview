@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMDocumentation.cxx,v $
+  Module:    vtkSMDocumentation.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkPVXMLElement.h"
 
 vtkStandardNewMacro(vtkSMDocumentation);
-vtkCxxRevisionMacro(vtkSMDocumentation, "$Revision: 1.2 $");
 vtkCxxSetObjectMacro(vtkSMDocumentation, DocumentationElement,
   vtkPVXMLElement);
 //-----------------------------------------------------------------------------

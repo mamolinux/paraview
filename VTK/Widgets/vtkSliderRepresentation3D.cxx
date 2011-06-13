@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSliderRepresentation3D.cxx,v $
+  Module:    vtkSliderRepresentation3D.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -39,7 +39,6 @@
 #include "vtkWindow.h"
 
 
-vtkCxxRevisionMacro(vtkSliderRepresentation3D, "$Revision: 1.9 $");
 vtkStandardNewMacro(vtkSliderRepresentation3D);
 
 //----------------------------------------------------------------------
@@ -579,7 +578,7 @@ void vtkSliderRepresentation3D::BuildRepresentation()
     double theta, axisLen = vtkMath::Norm(axis);
     if ( axisLen != 0.0 )
       {
-      theta = asin(axisLen) * vtkMath::DoubleRadiansToDegrees();
+      theta = vtkMath::DegreesFromRadians( asin( axisLen ) );
       }
     else
       {

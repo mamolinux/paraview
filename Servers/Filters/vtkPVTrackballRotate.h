@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVTrackballRotate.h,v $
+  Module:    vtkPVTrackballRotate.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -26,7 +26,7 @@ class VTK_EXPORT vtkPVTrackballRotate : public vtkCameraManipulator
 {
 public:
   static vtkPVTrackballRotate *New();
-  vtkTypeRevisionMacro(vtkPVTrackballRotate, vtkCameraManipulator);
+  vtkTypeMacro(vtkPVTrackballRotate, vtkCameraManipulator);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -41,15 +41,15 @@ public:
 
   // Description:
   // For setting the center of rotation.
-  vtkSetVector3Macro(Center, float);
-  vtkGetVector3Macro(Center, float);
+  vtkSetVector3Macro(Center, double);
+  vtkGetVector3Macro(Center, double);
   
 protected:
   vtkPVTrackballRotate();
   ~vtkPVTrackballRotate();
 
-  float Center[3];
-  float DisplayCenter[2];
+  double Center[3];
+  double DisplayCenter[2];
 
   vtkPVTrackballRotate(const vtkPVTrackballRotate&); // Not implemented
   void operator=(const vtkPVTrackballRotate&); // Not implemented

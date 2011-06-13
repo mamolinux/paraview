@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfGrid.h,v 1.8 2007/04/26 14:14:05 clarke Exp $  */
-/*  Date : $Date: 2007/04/26 14:14:05 $ */
-/*  Version : $Revision: 1.8 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -30,7 +30,11 @@
 
 class XdmfGeometry;
 class XdmfTopology;
+class XdmfInformation;
 class XdmfAttribute;
+class XdmfArray;
+class XdmfTime;
+class XdmfSet;
 
 #define XDMF_GRID_UNIFORM       0x00000 // Type xor XDMF_GRID_MASK = XdmfTopology Type
 #define XDMF_GRID_COLLECTION    0x10000
@@ -44,6 +48,10 @@ class XdmfAttribute;
 #define XDMF_GRID_SECTION_ALL           0x100000
 #define XDMF_GRID_SECTION_DATA_ITEM     0x200000
 #define XDMF_GRID_SECTION_MASK          0xF00000
+
+#define XDMF_GRID_COLLECTION_TEMPORAL   0x0001
+#define XDMF_GRID_COLLECTION_SPATIAL    0x0002
+#define XDMF_GRID_COLLECTION_UNSET      0x0FFFF
 
 //! In memory representation of an XDMF Grid
 /*!
@@ -109,8 +117,6 @@ class XdmfAttribute;
 
 \endverbatim
 
-\endverbatim
-
         Typical API usage might look like :
         \code
 
@@ -148,11 +154,20 @@ public:
   XdmfSetValueMacro( Topology, XdmfTopology *);
 //! Get the XdmfTopology for an XdmfGrid
   XdmfGetValueMacro( Topology, XdmfTopology *);
+//! Explicitly set the XdmfTime for an XdmfGrid
+  XdmfSetValueMacro( Time, XdmfTime *);
+//! Get the XdmfTime for an XdmfGrid
+  XdmfGetValueMacro( Time, XdmfTime *);
 
   //! Get the Grid Type as a string
   XdmfConstString GetGridTypeAsString();
 
   XdmfInt32 SetGridTypeFromString(XdmfConstString GridType);
+
+  //! Get the Collection Type as a string
+  XdmfConstString GetCollectionTypeAsString();
+  XdmfInt32 SetCollectionTypeFromString(XdmfConstString CollectionType);
+
 
   //! Build the XML (OUTPUT)
   XdmfInt32 Build();
@@ -167,6 +182,14 @@ public:
   XdmfGetValueMacro( GridType, XdmfInt32);
   //! Set the Grid Type
   XdmfSetValueMacro( GridType, XdmfInt32);
+  //! Get the Collection Type
+  XdmfGetValueMacro( CollectionType, XdmfInt32);
+  //! Set the Collection Type
+  XdmfSetValueMacro( CollectionType, XdmfInt32);
+  //! Get Build Time Flag
+  XdmfGetValueMacro( BuildTime, XdmfInt32);
+  //! Set the Build Time Flag
+  XdmfSetValueMacro( BuildTime, XdmfInt32);
 
   //! Copy Information from Another DataItem
   XdmfInt32 Copy(XdmfElement *Source);
@@ -186,12 +209,22 @@ public:
         on the Node, Cell, Edge, Face, or Grid.
 */
   XdmfGetValueMacro( NumberOfAttributes, XdmfInt32 );
+
+//! Get Number of Sets
+  XdmfGetValueMacro( NumberOfSets, XdmfInt32 );
+
+//! Get Number of Informations
+  XdmfGetValueMacro( NumberOfInformations, XdmfInt32 );
+
 //! Retreive a particilar XdmfAttribute
 /*!
         Returns the Xdmf Attribute from the grid.
         \param Index    0 based index of the Attribute to retreive
 */
   XdmfGetIndexValueMacro( Attribute, XdmfAttribute * );
+
+//! Get a particular Set
+  XdmfGetIndexValueMacro( Sets, XdmfSet * );
 
 //! Update an Attribute and Mark it as Primary
 /*!
@@ -258,17 +291,37 @@ public:
  //! Get one of the child Grids from a Collection or Tree
   XdmfGrid  *GetChild(XdmfInt32 Index);
 
+ //! Get one of the child Grids from a Collection or Tree
+  XdmfInformation  *GetInformation(XdmfInt32 Index);
+
+ //! Return indexes of first level children that are valid at a time
+ XdmfInt32 FindGridsInTimeRange(XdmfFloat64 TimeMin, XdmfFloat64 TimeMax, XdmfArray *ArrayToFill);
+
+ //! Return indexes of first level children that are valid at a time
+ XdmfInt32 FindGridsAtTime(XdmfTime *Time, XdmfArray *ArrayToFill, XdmfFloat64 Epsilon = 0.0, XdmfInt32 Append=0);
+
+ //! Release Big Data
+ XdmfInt32 Release();
+
 protected:
 
   XdmfGeometry  *Geometry;
   XdmfTopology  *Topology;
+  XdmfTime      *Time;
   XdmfInt32     GeometryIsMine;
   XdmfInt32     TopologyIsMine;
+  XdmfInt32     TimeIsMine;
   XdmfInt32     NumberOfAttributes;
+  XdmfInt32	NumberOfInformations;
+  XdmfInt32     NumberOfSets;
   XdmfInt32     GridType;
+  XdmfInt32     CollectionType;
   XdmfInt32     NumberOfChildren;
+  XdmfInt32     BuildTime;
   XdmfGrid      **Children;
+  XdmfSet       **Sets;
   XdmfAttribute **Attribute;
+  XdmfInformation **Informations;
   XdmfAttribute *AssignedAttribute;
 };
 

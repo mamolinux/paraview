@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPrimitivePainter.h,v $
+  Module:    vtkPrimitivePainter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -19,6 +19,9 @@
 // of primitive i.e. verts, lines, polys or tstrips. 
 // Concrete subclasses will pass a Render() call to the delegate painter,
 // if any, only if it could not render.
+// .SECTION Thanks
+// Support for generic vertex attributes in VTK was contributed in
+// collaboration with Stephane Ploix at EDF.
 
 #ifndef __vtkPrimitivePainter_h
 #define __vtkPrimitivePainter_h
@@ -28,22 +31,17 @@
 class vtkDataArray;
 class vtkPoints;
 class vtkUnsignedCharArray;
-class vtkInformationIntegerKey;
 
 class VTK_RENDERING_EXPORT vtkPrimitivePainter : public vtkPolyDataPainter
 {
 public:
-  vtkTypeRevisionMacro(vtkPrimitivePainter, vtkPolyDataPainter);
+  vtkTypeMacro(vtkPrimitivePainter, vtkPolyDataPainter);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
   // Get the type of primitive supported by this painter.
   // This must be set by concrete subclasses.
   vtkGetMacro(SupportedPrimitive, int);
-
-  // Description:
-  // Key added to disable any scalar coloring for the current pass.
-  static vtkInformationIntegerKey* DISABLE_SCALAR_COLOR();
 
 protected:
   vtkPrimitivePainter();
@@ -57,7 +55,8 @@ protected:
     VTK_PDM_CELL_COLORS = 0x08,
     VTK_PDM_CELL_NORMALS = 0x10,
     VTK_PDM_OPAQUE_COLORS = 0x20,
-    VTK_PDM_FIELD_COLORS = 0x40
+    VTK_PDM_FIELD_COLORS = 0x40,
+    VTK_PDM_GENERIC_VERTEX_ATTRIBUTES =0x80
   };
   //ETX
 
@@ -78,7 +77,7 @@ protected:
 
   // Description:
   // Subclasses need to override this to return the output of the pipeline.
-  virtual vtkPolyData *GetOutputData() { return this->OutputData; }
+  virtual vtkDataObject* GetOutput();
 
   // Description:
   // The actual rendering happens here. This method is called only when
@@ -91,7 +90,7 @@ protected:
   // forwareded to the delegate does not include a request to render the 
   // supported primitive type.
   virtual int RenderPrimitive(unsigned long flags, vtkDataArray* n,
-    vtkUnsignedCharArray* c, vtkDataArray* t, vtkRenderer* ren) = 0;
+    vtkUnsignedCharArray* c, vtkDataArray* t, vtkRenderer* ren) =0;
 
   // Description:
   // Based on the input polydata, setups certains flags and call
@@ -100,7 +99,8 @@ protected:
   // is with typeflags = (typeflags & ~this->SupportedPrimitive) i.e.
   // the request is to render everything other than what the subclass rendered.
   virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor, 
-    unsigned long typeflags);
+                              unsigned long typeflags,
+                              bool forceCompileOnly);
 
   // Description:
   // Take part in garbage collection.
@@ -110,19 +110,15 @@ protected:
   vtkSetMacro(SupportedPrimitive, int);
 
   int DisableScalarColor;
-  vtkSetMacro(DisableScalarColor, int);
 
   vtkPolyData* OutputData;
   vtkTimeStamp OutputUpdateTime;
+  bool GenericVertexAttributes;
+  bool MultiTextureAttributes;
 
 private:
   vtkPrimitivePainter(const vtkPrimitivePainter&); // Not implemented.
   void operator=(const vtkPrimitivePainter&); // Not implemented.
 };
 
-
-
-
 #endif
-
-

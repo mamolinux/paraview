@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImplicitPlaneWidget2.h,v $
+  Module:    vtkImplicitPlaneWidget2.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -100,7 +100,7 @@ public:
 
   // Description:
   // Standard vtkObject methods
-  vtkTypeRevisionMacro(vtkImplicitPlaneWidget2,vtkAbstractWidget);
+  vtkTypeMacro(vtkImplicitPlaneWidget2,vtkAbstractWidget);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -129,6 +129,11 @@ protected:
   static void ScaleAction(vtkAbstractWidget*);
   static void EndSelectAction(vtkAbstractWidget*);
   static void MoveAction(vtkAbstractWidget*);
+
+  // Description:
+  // Update the cursor shape based on the interaction state. Returns 1
+  // if the cursor shape requested is different from the existing one.
+  int UpdateCursorShape( int interactionState );
 
 private:
   vtkImplicitPlaneWidget2(const vtkImplicitPlaneWidget2&);  //Not implemented

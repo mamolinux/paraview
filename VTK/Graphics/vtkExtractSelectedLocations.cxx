@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractSelectedLocations.cxx,v $
+  Module:    vtkExtractSelectedLocations.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,11 +28,11 @@
 #include "vtkPoints.h"
 #include "vtkPolyData.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkSignedCharArray.h"
 #include "vtkSmartPointer.h"
 #include "vtkUnstructuredGrid.h"
 
-vtkCxxRevisionMacro(vtkExtractSelectedLocations, "$Revision: 1.13 $");
 vtkStandardNewMacro(vtkExtractSelectedLocations);
 
 //----------------------------------------------------------------------------
@@ -44,73 +44,6 @@ vtkExtractSelectedLocations::vtkExtractSelectedLocations()
 //----------------------------------------------------------------------------
 vtkExtractSelectedLocations::~vtkExtractSelectedLocations()
 {
-}
-
-//----------------------------------------------------------------------------
-//needed because parent class sets output type to input type
-//and we sometimes want to change it to make a PolyData or UnstructuredGrid
-//regardless of input type
-int vtkExtractSelectedLocations::RequestDataObject(
-  vtkInformation*,
-  vtkInformationVector** inputVector ,
-  vtkInformationVector* outputVector)
-{
-  vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
-  if (!inInfo)
-    {
-    return 0;
-    }
-  
-  vtkDataSet *input = vtkDataSet::SafeDownCast(
-    inInfo->Get(vtkDataObject::DATA_OBJECT()));
-  if (input)
-    {
-    vtkInformation* selInfo = inputVector[1]->GetInformationObject(0);
-    int passThrough = 0;
-    if (selInfo)
-      {
-      vtkSelection *sel = vtkSelection::SafeDownCast(
-        selInfo->Get(vtkDataObject::DATA_OBJECT()));
-      if (sel->GetProperties()->Has(vtkSelection::PRESERVE_TOPOLOGY()) &&
-          sel->GetProperties()->Get(vtkSelection::PRESERVE_TOPOLOGY()) != 0)
-        {
-        passThrough = 1;
-        }
-      }
-    
-    for(int i=0; i < this->GetNumberOfOutputPorts(); ++i)
-      {
-      vtkInformation* info = outputVector->GetInformationObject(i);
-      vtkDataSet *output = vtkDataSet::SafeDownCast(
-        info->Get(vtkDataObject::DATA_OBJECT()));
-      
-      if (!output
-          ||
-          (passThrough && !output->IsA(input->GetClassName()))
-          ||
-          (!passThrough && !output->IsA("vtkUnstructuredGrid"))
-        )
-        {
-        vtkDataSet* newOutput = NULL;
-        if (!passThrough)
-          {
-          // The mesh will be modified.
-          newOutput = vtkUnstructuredGrid::New();
-          }
-        else
-          {
-          // The mesh will not be modified.
-          newOutput = input->NewInstance();
-          }
-        newOutput->SetPipelineInformation(info);
-        newOutput->Delete();
-        this->GetOutputPortInformation(i)->Set(
-          vtkDataObject::DATA_EXTENT_TYPE(), newOutput->GetExtentType());
-        }
-      }
-    return 1;
-    }
-  return 0;
 }
 
 //----------------------------------------------------------------------------
@@ -141,10 +74,19 @@ int vtkExtractSelectedLocations::RequestData(
 
   vtkSelection *sel = vtkSelection::SafeDownCast(
     selInfo->Get(vtkDataObject::DATA_OBJECT()));
-  if (!sel->GetProperties()->Has(vtkSelection::CONTENT_TYPE()) ||
-      sel->GetProperties()->Get(vtkSelection::CONTENT_TYPE()) != vtkSelection::LOCATIONS)
+  vtkSelectionNode *node = 0;
+  if (sel->GetNumberOfNodes() == 1)
     {
-    vtkErrorMacro("Missing or incompatible CONTENT_TYPE.");
+    node = sel->GetNode(0);
+    }
+  if (!node)
+    {
+    vtkErrorMacro("Selection must have a single node.");
+    return 0;
+    }
+  if (node->GetContentType() != vtkSelectionNode::LOCATIONS)
+    {
+    vtkErrorMacro("Incompatible CONTENT_TYPE.");
     return 0;
     }
 
@@ -153,17 +95,17 @@ int vtkExtractSelectedLocations::RequestData(
   
   vtkDebugMacro(<< "Extracting from dataset");
   
-  int fieldType = vtkSelection::CELL;
-  if (sel->GetProperties()->Has(vtkSelection::FIELD_TYPE()))
+  int fieldType = vtkSelectionNode::CELL;
+  if (node->GetProperties()->Has(vtkSelectionNode::FIELD_TYPE()))
     {
-    fieldType = sel->GetProperties()->Get(vtkSelection::FIELD_TYPE());
+    fieldType = node->GetProperties()->Get(vtkSelectionNode::FIELD_TYPE());
     }
   switch (fieldType)
     {
-    case vtkSelection::CELL:
-      return this->ExtractCells(sel, input, output);
-    case vtkSelection::POINT:
-      return this->ExtractPoints(sel, input, output);
+    case vtkSelectionNode::CELL:
+      return this->ExtractCells(node, input, output);
+    case vtkSelectionNode::POINT:
+      return this->ExtractPoints(node, input, output);
     }
   return 1;
 }
@@ -177,6 +119,7 @@ void vtkExtractSelectedLocationsCopyPoints(vtkDataSet* input, vtkDataSet* output
   
   vtkPointData* inPD = input->GetPointData();
   vtkPointData* outPD = output->GetPointData();
+  outPD->SetCopyGlobalIds(1);
   outPD->CopyAllocate(inPD);
 
   vtkIdTypeArray* originalPtIds = vtkIdTypeArray::New();
@@ -214,6 +157,7 @@ void vtkExtractSelectedLocationsCopyCells(vtkDataSet* input, T* output, signed c
   
   vtkCellData* inCD = input->GetCellData();
   vtkCellData* outCD = output->GetCellData();
+  outCD->SetCopyGlobalIds(1);
   outCD->CopyAllocate(inCD);
   
   vtkIdTypeArray* originalIds = vtkIdTypeArray::New();
@@ -244,7 +188,7 @@ void vtkExtractSelectedLocationsCopyCells(vtkDataSet* input, T* output, signed c
 
 //----------------------------------------------------------------------------
 int vtkExtractSelectedLocations::ExtractCells(
-  vtkSelection *sel,
+  vtkSelectionNode *sel,
   vtkDataSet* input,
   vtkDataSet *output)
 {
@@ -258,15 +202,15 @@ int vtkExtractSelectedLocations::ExtractCells(
     }
 
   int passThrough = 0;
-  if (sel->GetProperties()->Has(vtkSelection::PRESERVE_TOPOLOGY()))
+  if (this->PreserveTopology)
     {
-    passThrough = sel->GetProperties()->Get(vtkSelection::PRESERVE_TOPOLOGY());
+    passThrough = 1;
     }
 
   int invert = 0;
-  if (sel->GetProperties()->Has(vtkSelection::INVERSE()))
+  if (sel->GetProperties()->Has(vtkSelectionNode::INVERSE()))
     {
-    invert = sel->GetProperties()->Get(vtkSelection::INVERSE());
+    invert = sel->GetProperties()->Get(vtkSelectionNode::INVERSE());
     }
 
   vtkIdType i, numPts = input->GetNumberOfPoints();
@@ -396,7 +340,7 @@ int vtkExtractSelectedLocations::ExtractCells(
 
 //----------------------------------------------------------------------------
 int vtkExtractSelectedLocations::ExtractPoints(
-  vtkSelection *sel,
+  vtkSelectionNode *sel,
   vtkDataSet* input,
   vtkDataSet *output)
 {
@@ -409,27 +353,27 @@ int vtkExtractSelectedLocations::ExtractPoints(
     }
 
   int passThrough = 0;
-  if (sel->GetProperties()->Has(vtkSelection::PRESERVE_TOPOLOGY()))
+  if (this->PreserveTopology)
     {
-    passThrough = sel->GetProperties()->Get(vtkSelection::PRESERVE_TOPOLOGY());
+    passThrough = 1;
     }
 
   int invert = 0;
-  if (sel->GetProperties()->Has(vtkSelection::INVERSE()))
+  if (sel->GetProperties()->Has(vtkSelectionNode::INVERSE()))
     {
-    invert = sel->GetProperties()->Get(vtkSelection::INVERSE());
+    invert = sel->GetProperties()->Get(vtkSelectionNode::INVERSE());
     }
 
   int containingCells = 0;
-  if (sel->GetProperties()->Has(vtkSelection::CONTAINING_CELLS()))
+  if (sel->GetProperties()->Has(vtkSelectionNode::CONTAINING_CELLS()))
     {
-    containingCells = sel->GetProperties()->Get(vtkSelection::CONTAINING_CELLS());
+    containingCells = sel->GetProperties()->Get(vtkSelectionNode::CONTAINING_CELLS());
     }
 
   double epsilon = 0.1;
-  if (sel->GetProperties()->Has(vtkSelection::EPSILON()))
+  if (sel->GetProperties()->Has(vtkSelectionNode::EPSILON()))
     {
-    epsilon = sel->GetProperties()->Get(vtkSelection::EPSILON());
+    epsilon = sel->GetProperties()->Get(vtkSelectionNode::EPSILON());
     }
 
   vtkIdType i, numPts = input->GetNumberOfPoints();
@@ -586,18 +530,3 @@ void vtkExtractSelectedLocations::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os,indent);
 }
 
-//----------------------------------------------------------------------------
-int vtkExtractSelectedLocations::FillInputPortInformation(
-  int port, vtkInformation* info)
-{
-  if (port==0)
-    {
-    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");    
-    }
-  else
-    {
-    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkSelection");
-    info->Set(vtkAlgorithm::INPUT_IS_OPTIONAL(), 1);
-    }
-  return 1;
-}

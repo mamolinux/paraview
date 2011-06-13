@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkQuaternionInterpolator.cxx,v $
+  Module:    vtkQuaternionInterpolator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,7 +17,6 @@
 #include "vtkMath.h"
 #include <vtkstd/vector>
 
-vtkCxxRevisionMacro(vtkQuaternionInterpolator, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkQuaternionInterpolator);
 
 //----------------------------------------------------------------------------
@@ -46,8 +45,8 @@ struct vtkQuaternion
       this->Q[3] = this->QUnit[3] = q[3];
 
       // determine theta, sin(theta), cos(theta) for unit quaternion
-      this->QUnit[0] *= vtkMath::DegreesToRadians(); //convert to radians
-      vtkQuaternion::Normalize(this->QUnit);
+      this->QUnit[0] = vtkMath::RadiansFromDegrees( this->QUnit[0] ); //convert to radians
+      vtkQuaternion::Normalize( this->QUnit );
     }
   static void Add(double q0[4], double q1[4], double q[4])
     {
@@ -109,7 +108,7 @@ struct vtkQuaternion
         q[2] /= vNorm;
         q[3] /= vNorm;
         }
-      q[0] *= vtkMath::RadiansToDegrees();
+      q[0] = vtkMath::DegreesFromRadians( q[0] );
     }
   // compute unit vector where q is a unit quaternion
   static void UnitVector(double q[4], double &theta, double &sinTheta, 
@@ -185,7 +184,7 @@ vtkQuaternionInterpolator::~vtkQuaternionInterpolator()
 //----------------------------------------------------------------------------
 int vtkQuaternionInterpolator::GetNumberOfQuaternions()
 {
-    return this->QuaternionList->size();
+  return static_cast<int>(this->QuaternionList->size());
 }
 
 
@@ -228,7 +227,7 @@ void vtkQuaternionInterpolator::Initialize()
 //----------------------------------------------------------------------------
 void vtkQuaternionInterpolator::AddQuaternion(double t, double q[4])
 {
-  int size = this->QuaternionList->size();
+  int size = static_cast<int>(this->QuaternionList->size());
 
   // Check special cases: t at beginning or end of list
   if ( size <= 0 || t < this->QuaternionList->front().Time )

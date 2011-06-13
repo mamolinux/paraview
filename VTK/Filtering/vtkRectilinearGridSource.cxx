@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkRectilinearGridSource.cxx,v $
+  Module:    vtkRectilinearGridSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkRectilinearGrid.h"
 
-vtkCxxRevisionMacro(vtkRectilinearGridSource, "$Revision: 1.21 $");
 
 //----------------------------------------------------------------------------
 vtkRectilinearGridSource::vtkRectilinearGridSource()
@@ -36,7 +35,7 @@ vtkRectilinearGridSource::vtkRectilinearGridSource()
 //----------------------------------------------------------------------------
 vtkRectilinearGrid *vtkRectilinearGridSource::GetOutput(int idx)
 {
-  return (vtkRectilinearGrid *) this->vtkSource::GetOutput(idx); 
+  return static_cast<vtkRectilinearGrid *>(this->vtkSource::GetOutput(idx));
 }
 
 //----------------------------------------------------------------------------
@@ -47,7 +46,7 @@ vtkRectilinearGrid *vtkRectilinearGridSource::GetOutput()
     return NULL;
     }
   
-  return (vtkRectilinearGrid *)(this->Outputs[0]);
+  return static_cast<vtkRectilinearGrid *>(this->Outputs[0]);
 }
 
 //----------------------------------------------------------------------------

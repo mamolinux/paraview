@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkLocator.h,v $
+  Module:    vtkLocator.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -58,7 +58,7 @@ class vtkPolyData;
 class VTK_FILTERING_EXPORT vtkLocator : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkLocator,vtkObject);
+  vtkTypeMacro(vtkLocator,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -69,12 +69,14 @@ public:
   // Description:
   // Set the maximum allowable level for the tree. If the Automatic ivar is 
   // off, this will be the target depth of the locator.
+  // Initial value is 8.
   vtkSetClampMacro(MaxLevel,int,0,VTK_LARGE_INTEGER);
   vtkGetMacro(MaxLevel,int);
 
   // Description:
   // Get the level of the locator (determined automatically if Automatic is 
   // true). The value of this ivar may change each time the locator is built.
+  // Initial value is 8.
   vtkGetMacro(Level,int);
 
   // Description:
@@ -91,14 +93,6 @@ public:
   // geometric operations.
   vtkSetClampMacro(Tolerance,double,0.0,VTK_DOUBLE_MAX);
   vtkGetMacro(Tolerance,double);
-
-  // Description:
-  // Boolean controls whether to maintain list of entities in each bucket.
-  // Normally the lists are maintained, but if the locator is being used
-  // as a geometry simplification technique, there is no need to keep them.
-  vtkSetMacro(RetainCellLists,int);
-  vtkGetMacro(RetainCellLists,int);
-  vtkBooleanMacro(RetainCellLists,int);
 
   // Description:
   // Cause the locator to rebuild itself if it or its input dataset has 
@@ -141,7 +135,6 @@ protected:
   double Tolerance; // for performing merging
   int MaxLevel;
   int Level;
-  int RetainCellLists;
 
   vtkTimeStamp BuildTime;  // time at which locator was built
 

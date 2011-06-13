@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkPVServerOptions.cxx,v $
+  Module:    vtkPVServerOptions.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVServerOptions);
-vtkCxxRevisionMacro(vtkPVServerOptions, "$Revision: 1.6 $");
 
 //----------------------------------------------------------------------------
 vtkPVServerOptions::vtkPVServerOptions()
@@ -114,7 +113,8 @@ int vtkPVServerOptions::ParseExtraXMLTag(const char* name, const char** atts)
 //----------------------------------------------------------------------------
 unsigned int vtkPVServerOptions::GetNumberOfMachines()
 {
-  return this->Internals->MachineInformationVector.size();
+  return static_cast<unsigned int>(
+    this->Internals->MachineInformationVector.size());
 }
 
 //----------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMComparativeViewProxy.h,v $
+  Module:    vtkSMComparativeViewProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -23,29 +23,15 @@
 
 #include "vtkSMViewProxy.h"
 
-class vtkSMAnimationSceneProxy;
+class vtkSMComparativeAnimationCueProxy;
 class vtkCollection;
 
 class VTK_EXPORT vtkSMComparativeViewProxy : public vtkSMViewProxy
 {
 public:
   static vtkSMComparativeViewProxy* New();
-  vtkTypeRevisionMacro(vtkSMComparativeViewProxy, vtkSMViewProxy);
+  vtkTypeMacro(vtkSMComparativeViewProxy, vtkSMViewProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
-
-  //BTX
-  enum Types
-    {
-    FILM_STRIP,
-    COMPARATIVE
-    };
-  //ETX
-  
-  // Description:
-  // Set the mode. In FILM_STRIP mode, AnimationSceneX is used while in
-  // COMPARATIVE mode AnimationSceneX as well as AnimationSceneY are used.
-  vtkSetMacro(Mode, int);
-  vtkGetMacro(Mode, int);
 
   // Description:
   // Builds the MxN views. This method simply creates the MxN internal view modules.
@@ -75,21 +61,14 @@ public:
   virtual void RemoveAllRepresentations();
 
   // Description:
-  // Forwards the call to all internal views.
-  virtual void StillRender();
-
-  // Description:
-  // Renders the view using lower resolution is possible.
-  // Forwards the call to all internal views.
-  virtual void InteractiveRender();
+  // Updates the data pipelines for all visible representations.
+  virtual void UpdateAllRepresentations();
 
   // Description:
   // Create a default representation for the given source proxy.
   // Returns a new proxy.
   // Overridden to forward the call to the internal root view proxy.
   virtual vtkSMRepresentationProxy* CreateDefaultRepresentation(vtkSMProxy*, int);
-  virtual vtkSMRepresentationProxy* CreateDefaultRepresentation(vtkSMProxy* proxy)
-    { return this->Superclass::CreateDefaultRepresentation(proxy); }
 
   // Description:
   // Get all the internal views. The views should only be used to be layed out
@@ -98,14 +77,16 @@ public:
   void GetViews(vtkCollection* collection);
 
   // Description:
-  // Returns the root view proxy.
-  vtkSMViewProxy* GetRootView();
+  // Get all internal vtkSMRepresentations for a given view.  If the given
+  // view is not managed by this comparative view it will be ignored.  The
+  // representations should only be used by the GUI for creating representation
+  // clones.  It is not recommended to directly change the properties of the returned
+  // representations.
+  void GetRepresentationsForView(vtkSMViewProxy*, vtkCollection*);
 
   // Description:
-  // Called on every still render. This checks if the comparative visualization
-  // needs to be regenerated (following changes to proxies involved in
-  // generating the comparative visualization)/tim
-  void UpdateVisualization();
+  // Returns the root view proxy.
+  vtkSMViewProxy* GetRootView();
 
   // Description:
   // ViewSize, ViewPosition need to split up among all the component
@@ -141,25 +122,37 @@ public:
   vtkGetVector2Macro(Spacing, int);
 
   // Description:
-  // Set the time range for film-strip visualization.
-  // This is temporary API.
-  void SetTimeRange (double min, double max)
-    {
-    if ( (this->TimeRange[0] != min) || (this->TimeRange[1] != max))
-      {
-      this->TimeRange[0] = min;
-      this->TimeRange[1] = max;
-      this->Modified();
-      this->MarkSceneOutdated();
-      }
-    }
-  void SetTimeRange(double x[2])
-    {
-    this->SetTimeRange(x[0], x[1]);
-    }
-  vtkGetVector2Macro(TimeRange, double);
+  // Gets the X property and element number currently being compared, if any.
+  virtual bool GetXPropertyAndElement(vtkSMProperty *&, int &);
 
-//BTX
+  // Description:
+  // Gets the Y property and element currently being compared, if any.
+  virtual bool GetYPropertyAndElement(vtkSMProperty *&, int &);
+
+  // Description:
+  // Generally each view type is different class of view eg. bar char view, line
+  // plot view etc. However in some cases a different view types are indeed the
+  // same class of view the only different being that each one of them works in
+  // a different configuration eg. "RenderView" in builin mode, 
+  // "IceTDesktopRenderView" in remote render mode etc. This method is used to
+  // determine what type of view needs to be created for the given class. When
+  // user requests the creation of a view class, the application can call this
+  // method on a prototype instantaiated for the requested class and the
+  // determine the actual xmlname for the view to create.
+  // Overridden to choose the correct type of render view.
+  virtual const char* GetSuggestedViewType(vtkIdType connectionID);
+
+  // Description:
+  // Add/Remove parameter cues.
+  void AddCue(vtkSMComparativeAnimationCueProxy*);
+  void RemoveCue(vtkSMComparativeAnimationCueProxy*);
+
+  // Description:
+  // Dirty means this algorithm will execute during next update.
+  // This all marks all consumers as dirty.
+  virtual void MarkDirty(vtkSMProxy* modifiedProxy); 
+
+  //BTX
 protected:
   vtkSMComparativeViewProxy();
   ~vtkSMComparativeViewProxy();
@@ -179,34 +172,26 @@ protected:
   void RemoveView(vtkSMViewProxy* remove);
 
   // Description:
-  // Update comparative scene.
-  void UpdateComparativeVisualization(vtkSMAnimationSceneProxy* sceneX,
-    vtkSMAnimationSceneProxy* sceneY);
-
-  // Description:
-  // Update timestrip scene.
-  void UpdateFilmStripVisualization(vtkSMAnimationSceneProxy* scene);
-
-  // Description:
-  // Marks the view dirty i.e. on next StillRender it needs to regenerate the
-  // comparative vis by replaying the animation(s).
-  void MarkSceneOutdated()
-    { this->SceneOutdated=true; }
+  virtual void EndStillRender();
+  virtual void EndInteractiveRender();
 
   // Description:
   // Update layout for internal views.
   void UpdateViewLayout();
 
-  int Mode;
+  // Description:
+  // Marks the view dirty i.e. on next StillRender it needs to regenerate the
+  // comparative vis by replaying the animation(s).
+  void MarkOutdated()
+    { this->Outdated=true; }
+
+  void ClearDataCaches();
+
   int Dimensions[2];
   int ViewSize[2];
   int Spacing[2];
-  double TimeRange[2];
 
-  vtkSMAnimationSceneProxy* AnimationSceneX;
-  vtkSMAnimationSceneProxy* AnimationSceneY;
-
-  bool SceneOutdated;
+  bool Outdated;
 
 private:
   vtkSMComparativeViewProxy(const vtkSMComparativeViewProxy&); // Not implemented
@@ -214,9 +199,9 @@ private:
 
   class vtkInternal;
   vtkInternal* Internal;
-  vtkCommand* SceneObserver;
+  vtkCommand* MarkOutdatedObserver;
 
-//ETX
+  //ETX
 };
 
 #endif

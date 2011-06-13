@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkRandomLayoutStrategy.cxx,v $
+  Module:    vtkRandomLayoutStrategy.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,26 +12,26 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkRandomLayoutStrategy.h"
 
-#include <vtkCellArray.h>
-#include <vtkCellData.h>
-#include <vtkMath.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-#include <vtkFloatArray.h>
-#include <vtkDataArray.h>
-
+#include "vtkCellArray.h"
+#include "vtkCellData.h"
+#include "vtkDataArray.h"
+#include "vtkFloatArray.h"
+#include "vtkMath.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkObjectFactory.h"
+#include "vtkPointData.h"
+#include "vtkPoints.h"
 #include "vtkTree.h"
 
-vtkCxxRevisionMacro(vtkRandomLayoutStrategy, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkRandomLayoutStrategy);
 
 vtkRandomLayoutStrategy::vtkRandomLayoutStrategy()
@@ -50,7 +50,8 @@ vtkRandomLayoutStrategy::~vtkRandomLayoutStrategy()
 // Random graph layout method
 // Fixme: Temporary Hack
 void vtkRandomLayoutStrategy::Layout() {}; 
-void vtkRandomLayoutStrategy::SetGraph(vtkAbstractGraph *graph)
+
+void vtkRandomLayoutStrategy::SetGraph(vtkGraph *graph)
 {
   if (graph == NULL)
     {
@@ -61,7 +62,7 @@ void vtkRandomLayoutStrategy::SetGraph(vtkAbstractGraph *graph)
   // as the graph bounds.
   if ( this->AutomaticBoundsComputation )
     {
-    vtkPoints* pts = graph->GetPoints();
+    vtkPoints *pts = graph->GetPoints();
     pts->GetBounds(this->GraphBounds);
     }
 
@@ -74,19 +75,19 @@ void vtkRandomLayoutStrategy::SetGraph(vtkAbstractGraph *graph)
     }
           
   // Generate the points, either x,y,0 or x,y,z
-  srand(this->RandomSeed);
+  vtkMath::RandomSeed(this->RandomSeed);
 
-  vtkPoints* newPoints = vtkPoints::New();
+  vtkPoints *newPoints = vtkPoints::New();
   for (int i=0; i< graph->GetNumberOfVertices(); i++)
     {
     double x, y, z, r;
-    r = static_cast<double>(rand()) / static_cast<double>(RAND_MAX);
+    r = vtkMath::Random();
     x = (this->GraphBounds[1] - this->GraphBounds[0])*r + this->GraphBounds[0];
-    r = static_cast<double>(rand()) / static_cast<double>(RAND_MAX);
+    r = vtkMath::Random();
     y = (this->GraphBounds[3] - this->GraphBounds[2])*r + this->GraphBounds[2];
     if (this->ThreeDimensionalLayout)
       {
-      r = static_cast<double>(rand()) / static_cast<double>(RAND_MAX);
+      r = vtkMath::Random();
       z = (this->GraphBounds[5] - this->GraphBounds[4])*r + this->GraphBounds[4];
       }
     else

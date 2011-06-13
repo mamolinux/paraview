@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLMaterial.cxx,v $
+  Module:    vtkXMLMaterial.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,6 +23,8 @@
 #include "vtkXMLShader.h"
 
 #include <vtkstd/vector>
+#include <assert.h>
+
 class vtkXMLMaterialInternals
 {
 public:
@@ -42,7 +44,6 @@ public:
 };
 
 vtkStandardNewMacro(vtkXMLMaterial);
-vtkCxxRevisionMacro(vtkXMLMaterial, "$Revision: 1.6 $");
 //-----------------------------------------------------------------------------
 vtkXMLMaterial::vtkXMLMaterial()
 {
@@ -149,26 +150,26 @@ void vtkXMLMaterial::SetRootElement(vtkXMLDataElement* root)
 //-----------------------------------------------------------------------------
 int vtkXMLMaterial::GetNumberOfProperties()
 {
-  return this->Internals->Properties.size();
+  return static_cast<int>(this->Internals->Properties.size());
 }
 
 
 //-----------------------------------------------------------------------------
 int vtkXMLMaterial::GetNumberOfTextures()
 {
-  return this->Internals->Textures.size();
+  return static_cast<int>(this->Internals->Textures.size());
 }
 
 //-----------------------------------------------------------------------------
 int vtkXMLMaterial::GetNumberOfVertexShaders()
 {
-  return this->Internals->VertexShaders.size();
+  return static_cast<int>(this->Internals->VertexShaders.size());
 }
 
 //-----------------------------------------------------------------------------
 int vtkXMLMaterial::GetNumberOfFragmentShaders()
 {
-  return this->Internals->FragmentShaders.size();
+  return static_cast<int>(this->Internals->FragmentShaders.size());
 }
 
 //-----------------------------------------------------------------------------
@@ -247,6 +248,46 @@ int vtkXMLMaterial::GetShaderLanguage()
     return this->GetFragmentShader()->GetLanguage();
     }
   return vtkXMLShader::LANGUAGE_NONE;
+}
+
+// ----------------------------------------------------------------------------
+// Description:
+// Get the style the shaders.
+// \post valid_result: result==1 || result==2
+int vtkXMLMaterial::GetShaderStyle()
+{
+  int result=1;
+  if(this->GetShaderLanguage()==vtkXMLShader::LANGUAGE_GLSL)
+    {
+    int vStyle=0;
+    if(this->GetVertexShader())
+      {
+      vStyle=this->GetVertexShader()->GetStyle();
+      }
+    int fStyle=0;
+    if(this->GetFragmentShader())
+      {
+      fStyle=this->GetFragmentShader()->GetStyle();
+      }
+    if(vStyle!=0 && fStyle!=0 && vStyle!=fStyle)
+      {
+      vtkErrorMacro(<<"vertex shader and fragment shader style differ.");
+      }
+    else
+      {
+      if(vStyle!=0)
+        {
+        result=vStyle;
+        }
+      else
+        {
+        result=fStyle;
+        }
+      }
+    }
+  
+  assert("post: valid_result" && (result==1 || result==2) );
+  return result;
 }
 
 //-----------------------------------------------------------------------------

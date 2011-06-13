@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageActorPointPlacer.cxx,v $
+  Module:    vtkImageActorPointPlacer.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkImageActor.h"
 #include "vtkImageData.h"
 
-vtkCxxRevisionMacro(vtkImageActorPointPlacer, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkImageActorPointPlacer);
 
 vtkCxxSetObjectMacro(vtkImageActorPointPlacer, ImageActor, vtkImageActor);
@@ -36,6 +35,8 @@ vtkImageActorPointPlacer::vtkImageActorPointPlacer()
   this->SavedBounds[3] = 0.0;
   this->SavedBounds[4] = 0.0;
   this->SavedBounds[5] = 0.0;
+  this->Bounds[0] = this->Bounds[2] = this->Bounds[4] = VTK_DOUBLE_MAX;
+  this->Bounds[1] = this->Bounds[3] = this->Bounds[5] = VTK_DOUBLE_MIN;
 }
 
 //----------------------------------------------------------------------
@@ -138,6 +139,15 @@ int vtkImageActorPointPlacer::UpdateInternalState()
   
   double bounds[6];
   this->ImageActor->GetBounds(bounds);
+  if (this->Bounds[0] != VTK_DOUBLE_MAX)
+    {
+    bounds[0] = (bounds[0] < this->Bounds[0]) ? this->Bounds[0] : bounds[0];
+    bounds[1] = (bounds[1] > this->Bounds[1]) ? this->Bounds[1] : bounds[1];
+    bounds[2] = (bounds[2] < this->Bounds[2]) ? this->Bounds[2] : bounds[2];
+    bounds[3] = (bounds[3] > this->Bounds[3]) ? this->Bounds[3] : bounds[3];
+    bounds[4] = (bounds[4] < this->Bounds[4]) ? this->Bounds[4] : bounds[4];
+    bounds[5] = (bounds[5] > this->Bounds[5]) ? this->Bounds[5] : bounds[5];
+    }
   
   int displayExtent[6];
   this->ImageActor->GetDisplayExtent(displayExtent);
@@ -240,9 +250,39 @@ int vtkImageActorPointPlacer::UpdateInternalState()
 }
 
 //----------------------------------------------------------------------
+void vtkImageActorPointPlacer::SetWorldTolerance( double tol )
+{
+  if (this->WorldTolerance != 
+      (tol<0.0?0.0:(tol>VTK_DOUBLE_MAX?VTK_DOUBLE_MAX:tol)))
+    {
+    this->WorldTolerance = 
+      (tol<0.0?0.0:(tol>VTK_DOUBLE_MAX?VTK_DOUBLE_MAX:tol));
+    this->Placer->SetWorldTolerance(tol);
+    this->Modified();
+    }
+}
+
+//----------------------------------------------------------------------
 void vtkImageActorPointPlacer::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
   
+  double *bounds = this->GetBounds();
+  if ( bounds != NULL )
+    {
+    os << indent << "Bounds: \n";
+    os << indent << "  Xmin,Xmax: ("
+       << this->Bounds[0] << ", " << this->Bounds[1] << ")\n";
+    os << indent << "  Ymin,Ymax: ("
+       << this->Bounds[2] << ", " << this->Bounds[3] << ")\n";
+    os << indent << "  Zmin,Zmax: ("
+       << this->Bounds[4] << ", " << this->Bounds[5] << ")\n";
+    }
+  else
+    {
+    os << indent << "Bounds: (not defined)\n";
+    }
+
+  os << indent << "Image Actor: " << this->ImageActor << "\n";
 }
 

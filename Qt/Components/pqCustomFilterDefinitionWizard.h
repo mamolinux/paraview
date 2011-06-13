@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqCustomFilterDefinitionWizard.h,v $
+   Module:    pqCustomFilterDefinitionWizard.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -43,8 +43,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 class pqCustomFilterDefinitionModel;
 class pqCustomFilterDefinitionWizardForm;
 class pqCustomFilterManagerModel;
+class pqOutputPort;
 class QModelIndex;
-class vtkSMCompoundProxy;
+class vtkSMCompoundSourceProxy;
 
 /*! \class pqCustomFilterDefinitionWizard
  *  \brief
@@ -269,9 +270,12 @@ private slots:
 private:
   int CurrentPage;                          ///< Stores the current page.
   bool OverwriteOK;                         ///< Used with name validation.
-  vtkSMCompoundProxy *Filter;               ///< Stores the custom filter.
+  vtkSMCompoundSourceProxy *Filter;         ///< Stores the custom filter.
   pqCustomFilterDefinitionModel *Model;     ///< Stores the source hierarchy.
   pqCustomFilterDefinitionWizardForm *Form; ///< Defines the gui layout.
+
+  /// Internal method called by addOutput().
+  void addOutputInternal(pqOutputPort* port, const QString& string);
 };
 
 #endif

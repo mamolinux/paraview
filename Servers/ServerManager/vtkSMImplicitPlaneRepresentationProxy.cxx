@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMImplicitPlaneRepresentationProxy.cxx,v $
+  Module:    vtkSMImplicitPlaneRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkProcessModule.h"
 
 vtkStandardNewMacro(vtkSMImplicitPlaneRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMImplicitPlaneRepresentationProxy, "$Revision: 1.4 $");
 
 //---------------------------------------------------------------------------
 vtkSMImplicitPlaneRepresentationProxy::vtkSMImplicitPlaneRepresentationProxy()

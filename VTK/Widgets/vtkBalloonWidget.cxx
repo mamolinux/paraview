@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBalloonWidget.cxx,v $
+  Module:    vtkBalloonWidget.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,7 +29,6 @@
 #include "vtkImageData.h"
 #include <vtkstd/map>
 
-vtkCxxRevisionMacro(vtkBalloonWidget, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkBalloonWidget);
 
 //-- Define the PIMPLd array of vtkProp and vtkString --
@@ -248,8 +247,7 @@ int vtkBalloonWidget::SubclassHoverAction()
   double e[2];
   e[0] = static_cast<double>(this->Interactor->GetEventPosition()[0]);
   e[1] = static_cast<double>(this->Interactor->GetEventPosition()[1]);
-  vtkRenderer *ren = 
-    this->Interactor->GetRenderWindow()->GetRenderers()->GetFirstRenderer();
+  vtkRenderer *ren = this->CurrentRenderer;
   if ( this->CurrentProp )
     {
     this->CurrentProp->UnRegister(this);

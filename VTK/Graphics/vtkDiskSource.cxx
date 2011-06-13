@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDiskSource.cxx,v $
+  Module:    vtkDiskSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,7 +22,6 @@
 #include "vtkPoints.h"
 #include "vtkPolyData.h"
 
-vtkCxxRevisionMacro(vtkDiskSource, "$Revision: 1.34 $");
 vtkStandardNewMacro(vtkDiskSource);
 
 vtkDiskSource::vtkDiskSource()
@@ -68,14 +67,13 @@ int vtkDiskSource::RequestData(
 
   // Create disk
   //
-  theta = 2.0 * vtkMath::Pi() / ((double)this->CircumferentialResolution);
-  deltaRadius = (this->OuterRadius - this->InnerRadius) / 
-                       ((double)this->RadialResolution);
+  theta = 2.0 * vtkMath::Pi() / this->CircumferentialResolution;
+  deltaRadius = (this->OuterRadius - this->InnerRadius)/this->RadialResolution;
 
   for (i=0; i < this->CircumferentialResolution; i++) 
     {
-    cosTheta = cos((double)i*theta);
-    sinTheta = sin((double)i*theta);
+    cosTheta = cos(i*theta);
+    sinTheta = sin(i*theta);
     for (j=0; j <= this->RadialResolution; j++)
       {
       x[0] = (this->InnerRadius + j*deltaRadius) * cosTheta;

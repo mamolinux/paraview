@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMProxyLink.h,v $
+  Module:    vtkSMProxyLink.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_EXPORT vtkSMProxyLink : public vtkSMLink
 {
 public:
   static vtkSMProxyLink* New();
-  vtkTypeRevisionMacro(vtkSMProxyLink, vtkSMLink);
+  vtkTypeMacro(vtkSMProxyLink, vtkSMLink);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -98,7 +98,7 @@ protected:
 
   // Description:
   // Load the link state.
-  virtual int LoadState(vtkPVXMLElement* linkElement, vtkSMStateLoader* loader);
+  virtual int LoadState(vtkPVXMLElement* linkElement, vtkSMProxyLocator* locator);
 private:
   vtkSMProxyLinkInternals* Internals;
 

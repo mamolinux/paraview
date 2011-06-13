@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkAppendRectilinearGrid.cxx,v $
+  Module:    vtkAppendRectilinearGrid.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -25,7 +25,6 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 
 vtkStandardNewMacro(vtkAppendRectilinearGrid);
-vtkCxxRevisionMacro(vtkAppendRectilinearGrid, "$Revision: 1.1 $");
 //-----------------------------------------------------------------------------
 vtkAppendRectilinearGrid::vtkAppendRectilinearGrid()
 {

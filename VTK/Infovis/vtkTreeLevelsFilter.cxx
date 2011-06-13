@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTreeLevelsFilter.cxx,v $
+  Module:    vtkTreeLevelsFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkTreeLevelsFilter.h"
 
@@ -32,7 +33,6 @@
 #include "vtkTree.h"
 #include "vtkGraph.h"
 
-vtkCxxRevisionMacro(vtkTreeLevelsFilter, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkTreeLevelsFilter);
 
 vtkTreeLevelsFilter::vtkTreeLevelsFilter()
@@ -50,9 +50,9 @@ int vtkTreeLevelsFilter::RequestData(
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
   
   // Storing the inputTree and outputTree handles
-  vtkTree* inputTree = vtkTree::SafeDownCast(
+  vtkTree *inputTree = vtkTree::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
-  vtkTree* outputTree = vtkTree::SafeDownCast(
+  vtkTree *outputTree = vtkTree::SafeDownCast(
     outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
   // Copy the input to the output.
@@ -64,7 +64,7 @@ int vtkTreeLevelsFilter::RequestData(
   levelArray->SetName("level");
   levelArray->SetNumberOfComponents(1);
   levelArray->SetNumberOfTuples(outputTree->GetNumberOfVertices());
-  vtkPointData* data = outputTree->GetPointData(); 
+  vtkDataSetAttributes *data = outputTree->GetVertexData(); 
   data->AddArray(levelArray);
   
   // Add the 1-tuple array that will marks each

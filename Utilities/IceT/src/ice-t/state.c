@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: state.c,v 1.11 2006/07/07 13:11:08 kmorel Exp $ */
+/* Id */
 
 #include <state.h>
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestThresholdTable.cxx,v $
+  Module:    TestThresholdTable.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkDoubleArray.h"
 #include "vtkIntArray.h"
@@ -62,8 +63,8 @@ int TestThresholdTable(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
   threshold->SetInput(table);
   
   int errors = 0;
-  threshold->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE, "intArr");
-  threshold->SetMinValue(vtkVariant(2));
+  threshold->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, "intArr");
+  threshold->SetMinValue(vtkVariant(3));
   threshold->SetMaxValue(vtkVariant(5));
   threshold->SetMode(vtkThresholdTable::ACCEPT_BETWEEN);
   threshold->Update();
@@ -95,8 +96,8 @@ int TestThresholdTable(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
       }
     }
   
-  threshold->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE, "doubleArr");
-  threshold->SetMaxValue(vtkVariant(1.3));
+  threshold->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, "doubleArr");
+  threshold->SetMaxValue(vtkVariant(1.2));
   threshold->SetMode(vtkThresholdTable::ACCEPT_LESS_THAN);
   threshold->Update();
   output = threshold->GetOutput();
@@ -132,9 +133,9 @@ int TestThresholdTable(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
       }
     }
   
-  threshold->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE, "stringArr");
-  threshold->SetMinValue(vtkVariant("11"));
-  threshold->SetMaxValue(vtkVariant("12"));
+  threshold->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, "stringArr");
+  threshold->SetMinValue(vtkVariant("10"));
+  threshold->SetMaxValue(vtkVariant("13"));
   threshold->SetMode(vtkThresholdTable::ACCEPT_OUTSIDE);
   threshold->Update();
   output = threshold->GetOutput();

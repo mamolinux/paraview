@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMultiBlockPLOT3DReader.cxx,v $
+  Module:    vtkMultiBlockPLOT3DReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,7 +23,6 @@
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkIntArray.h"
-#include "vtkMultiGroupDataInformation.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
@@ -33,7 +32,6 @@
 #include "vtkSmartPointer.h"
 #include <vtkstd/vector>
 
-vtkCxxRevisionMacro(vtkMultiBlockPLOT3DReader, "$Revision: 1.9 $");
 vtkStandardNewMacro(vtkMultiBlockPLOT3DReader);
 
 #define VTK_RHOINF 1.0
@@ -527,7 +525,7 @@ int vtkMultiBlockPLOT3DReader::GetNumberOfBlocksInternal(FILE* xyzFp, int verify
 int vtkMultiBlockPLOT3DReader::ReadGeometryHeader(FILE* fp)
 {
   int numGrid = this->GetNumberOfBlocksInternal(fp, 1);
-  int numBlocks = this->Internal->Blocks.size();
+  int numBlocks = static_cast<int>(this->Internal->Blocks.size());
   int i;
   vtkDebugMacro("Geometry number of grids: " << numGrid);
   if ( numGrid == 0 )
@@ -544,16 +542,12 @@ int vtkMultiBlockPLOT3DReader::ReadGeometryHeader(FILE* fp)
   this->SkipByteCount(fp);
   for(i=0; i<numGrid; i++)
     {
-    int ni, nj, nk;
+    int ni, nj, nk=1;
     this->ReadIntBlock(fp, 1, &ni);
     this->ReadIntBlock(fp, 1, &nj);
     if (!this->TwoDimensionalGeometry)
       {
       this->ReadIntBlock(fp, 1, &nk);
-      }
-    else
-      {
-      nk = 1;
       }
     vtkDebugMacro("Geometry, block " << i << " dimensions: "
                   << ni << " " << nj << " " << nk);
@@ -616,10 +610,13 @@ int vtkMultiBlockPLOT3DReader::ReadQHeader(FILE* fp)
   this->SkipByteCount(fp);
   for(int i=0; i<numGrid; i++)
     {
-    int ni, nj, nk;
+    int ni, nj, nk=1;
     this->ReadIntBlock(fp, 1, &ni);
     this->ReadIntBlock(fp, 1, &nj);
-    this->ReadIntBlock(fp, 1, &nk);
+    if (!this->TwoDimensionalGeometry)
+      {
+      this->ReadIntBlock(fp, 1, &nk);
+      }
     vtkDebugMacro("Q, block " << i << " dimensions: "
                   << ni << " " << nj << " " << nk);
 
@@ -745,18 +742,6 @@ int vtkMultiBlockPLOT3DReader::RequestInformation(
   vtkInformation* info = outputVector->GetInformationObject(0);
   info->Set(
     vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(), 1);
-
-  int numBlocks = this->Internal->Blocks.size();
-  vtkMultiGroupDataInformation *compInfo =
-    vtkMultiGroupDataInformation::New();
-  info->Set(vtkCompositeDataPipeline::COMPOSITE_DATA_INFORMATION(),compInfo);
-  compInfo->SetNumberOfGroups(numBlocks);
-  for (int i=0; i<numBlocks; i++)
-    {
-    compInfo->SetNumberOfDataSets(i, 1);
-    }
-  compInfo->Delete();
-
   return 1;
 }
 
@@ -781,7 +766,7 @@ int vtkMultiBlockPLOT3DReader::RequestData(
   int numberOfDims;
   vtkIdType index;
 
-  int numBlocks = this->Internal->Blocks.size();
+  int numBlocks = static_cast<int>(this->Internal->Blocks.size());
 
   // Don't read the geometry if we already have it!
   if ( (!this->PointCache) || (!this->PointCache[0]) )
@@ -1041,6 +1026,7 @@ int vtkMultiBlockPLOT3DReader::RequestData(
       nthOutput->GetPointData()->AddArray(se);
       se->Delete();
 
+      this->SkipByteCount(qFp);
       
       if ( this->FunctionList->GetNumberOfTuples() > 0 )
         {
@@ -1065,7 +1051,7 @@ int vtkMultiBlockPLOT3DReader::RequestData(
   for(i=0; i<numBlocks; i++)
     {
     vtkStructuredGrid* nthOutput = this->Internal->Blocks[i];
-    mb->SetDataSet(i, 0, nthOutput);
+    mb->SetBlock(i, nthOutput);
     }
 
   this->Internal->Blocks.clear();

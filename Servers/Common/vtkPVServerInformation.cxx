@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVServerInformation.cxx,v $
+  Module:    vtkPVServerInformation.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -23,7 +23,6 @@
 #include "vtkToolkits.h"
 
 vtkStandardNewMacro(vtkPVServerInformation);
-vtkCxxRevisionMacro(vtkPVServerInformation, "$Revision: 1.13 $");
 
 //----------------------------------------------------------------------------
 vtkPVServerInformation::vtkPVServerInformation()
@@ -47,6 +46,11 @@ vtkPVServerInformation::vtkPVServerInformation()
 # if defined(VTK_USE_FFMPEG_ENCODER)
   this->AVISupport = 1;
 # endif
+#endif
+#if defined(VTK_USE_OGGTHEORA_ENCODER)
+  this->OGVSupport = 1;
+#else
+  this->OGVSupport = 0;
 #endif
 
   this->RenderModuleName = NULL;
@@ -73,6 +77,7 @@ void vtkPVServerInformation::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "UseIceT: " << this->UseIceT << endl;
   os << indent << "RenderModuleName: "
      << (this->RenderModuleName ? this->RenderModuleName : "(none)") << endl;
+  os << indent << "OGVSupport: " << this->OGVSupport << endl;
   os << indent << "AVISupport: " << this->AVISupport << endl;
   os << indent << "Timeout: " << this->Timeout << endl;
 }
@@ -108,21 +113,30 @@ void vtkPVServerInformation::CopyFromObject(vtkObject* obj)
     return;
     }
   
-  vtkPVServerOptions *options =
-    vtkPVServerOptions::SafeDownCast(pm->GetOptions());
+  vtkPVOptions* options = pm->GetOptions();
+  vtkPVServerOptions *serverOptions = vtkPVServerOptions::SafeDownCast(options);
+
   options->GetTileDimensions(this->TileDimensions);
   options->GetTileMullions(this->TileMullions);
+#if !defined(__APPLE__)
   this->UseOffscreenRendering = options->GetUseOffscreenRendering();
+#else
+  this->UseOffscreenRendering = 0;
+#endif  
   this->Timeout = options->GetTimeout();
   this->SetRenderModuleName(options->GetRenderModuleName());
-  this->SetNumberOfMachines(options->GetNumberOfMachines());
-  unsigned int idx;
-  for (idx = 0; idx < options->GetNumberOfMachines(); idx++)
+
+  if (serverOptions)
     {
-    this->SetEnvironment(idx, options->GetDisplayName(idx));
-    this->SetLowerLeft(idx, options->GetLowerLeft(idx));
-    this->SetLowerRight(idx, options->GetLowerRight(idx));
-    this->SetUpperLeft(idx, options->GetUpperLeft(idx));
+    this->SetNumberOfMachines(serverOptions->GetNumberOfMachines());
+    unsigned int idx;
+    for (idx = 0; idx < serverOptions->GetNumberOfMachines(); idx++)
+      {
+      this->SetEnvironment(idx, serverOptions->GetDisplayName(idx));
+      this->SetLowerLeft(idx, serverOptions->GetLowerLeft(idx));
+      this->SetLowerRight(idx, serverOptions->GetLowerRight(idx));
+      this->SetUpperLeft(idx, serverOptions->GetUpperLeft(idx));
+      }
     }
 }
 
@@ -158,6 +172,11 @@ void vtkPVServerInformation::AddInformation(vtkPVInformation* info)
       this->Timeout = serverInfo->GetTimeout();
       }
 
+    if (!serverInfo->GetOGVSupport())
+      {
+      this->OGVSupport = 0;
+      }
+
     if (!serverInfo->GetAVISupport())
       {
       this->AVISupport = 0;
@@ -190,6 +209,7 @@ void vtkPVServerInformation::CopyToStream(vtkClientServerStream* css)
   *css << this->Timeout;
   *css << this->UseIceT;
   *css << this->RenderModuleName;
+  *css << this->OGVSupport;
   *css << this->AVISupport;
   *css << this->GetNumberOfMachines();
   unsigned int idx;
@@ -248,13 +268,18 @@ void vtkPVServerInformation::CopyFromStream(const vtkClientServerStream* css)
     return;
     }
   this->SetRenderModuleName(rmName);
-  if (!css->GetArgument(0, 9, &this->AVISupport))
+  if (!css->GetArgument(0, 9, &this->OGVSupport))
+    {
+    vtkErrorMacro("Error parsing OGVSupport flag from message.");
+    return;
+    }
+  if (!css->GetArgument(0, 10, &this->AVISupport))
     {
     vtkErrorMacro("Error parsing AVISupport flag from message.");
     return;
     }
   unsigned int numMachines;
-  if (!css->GetArgument(0, 10, &numMachines))
+  if (!css->GetArgument(0, 11, &numMachines))
     {
     vtkErrorMacro("Error parsing number of machines from message.");
     return;
@@ -264,37 +289,37 @@ void vtkPVServerInformation::CopyFromStream(const vtkClientServerStream* css)
   const char* env;
   for (idx = 0; idx < numMachines; idx++)
     {
-    if (!css->GetArgument(0, 11 + idx*10, &env))
+    if (!css->GetArgument(0, 12 + idx*10, &env))
       {
       vtkErrorMacro("Error parsing display environment from message.");
       return;
       }
     this->MachinesInternals->MachineInformationVector[idx].Environment = env;
-    if (!css->GetArgument(0, 12 + idx*10,
+    if (!css->GetArgument(0, 13 + idx*10,
                           &this->MachinesInternals->MachineInformationVector[idx].LowerLeft[0]) ||
-        !css->GetArgument(0, 13 + idx*10,
-                          &this->MachinesInternals->MachineInformationVector[idx].LowerLeft[1]) ||
         !css->GetArgument(0, 14 + idx*10,
+                          &this->MachinesInternals->MachineInformationVector[idx].LowerLeft[1]) ||
+        !css->GetArgument(0, 15 + idx*10,
                           &this->MachinesInternals->MachineInformationVector[idx].LowerLeft[2]))
       {
       vtkErrorMacro("Error parsing lower left coordinate from message.");
       return;
       }
-    if (!css->GetArgument(0, 15 + idx*10,
+    if (!css->GetArgument(0, 16 + idx*10,
                           &this->MachinesInternals->MachineInformationVector[idx].LowerRight[0]) ||
-        !css->GetArgument(0, 16 + idx*10,
-                          &this->MachinesInternals->MachineInformationVector[idx].LowerRight[1]) ||
         !css->GetArgument(0, 17 + idx*10,
+                          &this->MachinesInternals->MachineInformationVector[idx].LowerRight[1]) ||
+        !css->GetArgument(0, 18 + idx*10,
                           &this->MachinesInternals->MachineInformationVector[idx].LowerRight[2]))
       {
       vtkErrorMacro("Error parsing lower right coordinate from message.");
       return;
       }
-    if (!css->GetArgument(0, 18 + idx*10,
+    if (!css->GetArgument(0, 19 + idx*10,
                           &this->MachinesInternals->MachineInformationVector[idx].UpperLeft[0]) ||
-        !css->GetArgument(0, 19 + idx*10,
-                          &this->MachinesInternals->MachineInformationVector[idx].UpperLeft[1]) ||
         !css->GetArgument(0, 20 + idx*10,
+                          &this->MachinesInternals->MachineInformationVector[idx].UpperLeft[1]) ||
+        !css->GetArgument(0, 21 + idx*10,
                           &this->MachinesInternals->MachineInformationVector[idx].UpperLeft[2]))
       {
       vtkErrorMacro("Error parsing upper left coordinate from message.");
@@ -319,7 +344,8 @@ void vtkPVServerInformation::SetNumberOfMachines(unsigned int num)
 //----------------------------------------------------------------------------
 unsigned int vtkPVServerInformation::GetNumberOfMachines() const
 {
-  return this->MachinesInternals->MachineInformationVector.size();
+  return static_cast<unsigned int>(
+    this->MachinesInternals->MachineInformationVector.size());
 }
 
 //----------------------------------------------------------------------------

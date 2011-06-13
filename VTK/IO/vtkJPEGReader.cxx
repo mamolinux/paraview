@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkJPEGReader.cxx,v $
+  Module:    vtkJPEGReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,9 +31,14 @@ extern "C" {
 }
 
 
-vtkCxxRevisionMacro(vtkJPEGReader, "$Revision: 1.25 $");
 vtkStandardNewMacro(vtkJPEGReader);
 
+
+#if defined ( _MSC_VER )
+#if defined ( _WIN64 )
+#pragma warning ( disable : 4324 ) // structure was padded at end...
+#endif
+#endif
 
 // create an error handler for jpeg that
 // can longjmp out of the jpeg library 

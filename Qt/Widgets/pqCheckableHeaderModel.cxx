@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqCheckableHeaderModel.cxx,v $
+   Module:    pqCheckableHeaderModel.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -252,7 +252,10 @@ void pqCheckableHeaderModel::updateCheckState(int section,
     if(item->State != state)
       {
       item->State = state;
+      item->Previous = item->State;
+      this->beginMultiStateChange();
       emit this->headerDataChanged(orient, section, section);
+      this->endMultipleStateChange();
       }
     }
 }
@@ -354,6 +357,10 @@ void pqCheckableHeaderModel::endMultipleStateChange()
 void pqCheckableHeaderModel::setIndexCheckState(Qt::Orientation orient,
     int first, int last)
 {
+  if (this->Internal->IgnoreUpdate)
+    {
+    return;
+    }
   this->beginMultiStateChange();
   for(int section = first; section <= last; section++)
     {

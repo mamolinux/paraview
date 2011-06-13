@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkLightingPainter.cxx,v $
+  Module:    vtkLightingPainter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 
 // Needed when we don't use the vtkStandardNewMacro.
 vtkInstantiatorNewMacro(vtkLightingPainter);
-vtkCxxRevisionMacro(vtkLightingPainter, "$Revision: 1.2 $");
 //-----------------------------------------------------------------------------
 vtkLightingPainter::vtkLightingPainter()
 {
@@ -35,7 +34,7 @@ vtkLightingPainter::~vtkLightingPainter()
 vtkLightingPainter* vtkLightingPainter::New()
 {
   vtkObject* o = vtkGraphicsFactory::CreateInstance("vtkLightingPainter");
-  return (vtkLightingPainter*)o;
+  return static_cast<vtkLightingPainter *>(o);
 }
 
 //-----------------------------------------------------------------------------

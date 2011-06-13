@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageConstantPad.h,v $
+  Module:    vtkImageConstantPad.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -16,7 +16,7 @@
 // .SECTION Description
 // vtkImageConstantPad changes the image extent of its input.
 // Any pixels outside of the original image extent are filled with
-// a constant value.
+// a constant value (default is 0.0).
 
 // .SECTION See Also
 // vtkImageWrapPad vtkImageMirrorPad
@@ -31,7 +31,7 @@ class VTK_IMAGING_EXPORT vtkImageConstantPad : public vtkImagePadFilter
 {
 public:
   static vtkImageConstantPad *New();
-  vtkTypeRevisionMacro(vtkImageConstantPad,vtkImagePadFilter);
+  vtkTypeMacro(vtkImageConstantPad,vtkImagePadFilter);
 
   void PrintSelf(ostream& os, vtkIndent indent);
 

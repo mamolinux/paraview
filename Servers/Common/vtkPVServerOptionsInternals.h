@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVServerOptionsInternals.h,v $
+  Module:    vtkPVServerOptionsInternals.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

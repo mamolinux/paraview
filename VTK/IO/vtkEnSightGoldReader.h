@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkEnSightGoldReader.h,v $
+  Module:    vtkEnSightGoldReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -31,6 +31,8 @@
 // what types they will be.
 // This reader can only handle static EnSight datasets (both static geometry
 // and variables).
+// .SECTION Thanks
+// Thanks to Yvan Fournier for providing the code to support nfaced elements.
 
 #ifndef __vtkEnSightGoldReader_h
 #define __vtkEnSightGoldReader_h
@@ -47,7 +49,7 @@ class VTK_IO_EXPORT vtkEnSightGoldReader : public vtkEnSightReader
 {
 public:
   static vtkEnSightGoldReader *New();
-  vtkTypeRevisionMacro(vtkEnSightGoldReader, vtkEnSightReader);
+  vtkTypeMacro(vtkEnSightGoldReader, vtkEnSightReader);
   virtual void PrintSelf(ostream& os, vtkIndent indent);
   
 protected:
@@ -161,6 +163,9 @@ protected:
   // Description:
   // Handle the undef / partial support for EnSight gold
   UndefPartialInternal* UndefPartial;
+
+  int NodeIdsListed;
+  int ElementIdsListed;
 
 private:
   vtkEnSightGoldReader(const vtkEnSightGoldReader&);  // Not implemented.

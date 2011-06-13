@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPNGReader.h,v $
+  Module:    vtkPNGReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,10 +29,11 @@ class VTK_IO_EXPORT vtkPNGReader : public vtkImageReader2
 {
 public:
   static vtkPNGReader *New();
-  vtkTypeRevisionMacro(vtkPNGReader,vtkImageReader2);
+  vtkTypeMacro(vtkPNGReader,vtkImageReader2);
   virtual void PrintSelf(ostream& os, vtkIndent indent);
 
-  // Description: is the given file name a png file?
+  // Description:
+  // Is the given file a PNG file?
   virtual int CanReadFile(const char* fname);
 
   // Description:

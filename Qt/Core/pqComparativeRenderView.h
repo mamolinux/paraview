@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqComparativeRenderView.h,v $
+   Module:    pqComparativeRenderView.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -63,6 +63,12 @@ public:
 
   /// Returns the root render view in the comparative view.
   virtual vtkSMRenderViewProxy* getRenderViewProxy() const;
+
+  /// Capture the view image into a new vtkImageData with the given magnification
+  /// and return it.
+  virtual vtkImageData* captureImage(int magnification);
+  virtual vtkImageData* captureImage(const QSize& size)
+    { return this->Superclass::captureImage(size); }
 
   /// Sets default values for the underlying proxy. 
   /// This is during the initialization stage of the pqProxy 

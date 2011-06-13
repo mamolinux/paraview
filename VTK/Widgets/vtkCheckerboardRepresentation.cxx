@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCheckerboardRepresentation.cxx,v $
+  Module:    vtkCheckerboardRepresentation.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkCommand.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkCheckerboardRepresentation, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkCheckerboardRepresentation);
 
 vtkCxxSetObjectMacro(vtkCheckerboardRepresentation,Checkerboard,vtkImageCheckerboard);
@@ -364,4 +363,17 @@ void vtkCheckerboardRepresentation::PrintSelf(ostream& os, vtkIndent indent)
     }
   
   os << indent << "Corner Offset: " << this->CornerOffset << "\n";
+
+  os << indent << "Top Representation\n";
+  this->TopRepresentation->PrintSelf(os,indent.GetNextIndent());
+
+  os << indent << "Bottom Representation\n";
+  this->BottomRepresentation->PrintSelf(os,indent.GetNextIndent());
+
+  os << indent << "Right Representation\n";
+  this->RightRepresentation->PrintSelf(os,indent.GetNextIndent());
+
+  os << indent << "Left Representation\n";
+  this->LeftRepresentation->PrintSelf(os,indent.GetNextIndent());
+
 }

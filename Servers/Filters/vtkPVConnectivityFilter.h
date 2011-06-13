@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVConnectivityFilter.h,v $
+  Module:    vtkPVConnectivityFilter.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@
 class VTK_EXPORT vtkPVConnectivityFilter : public vtkConnectivityFilter
 {
 public:
-  vtkTypeRevisionMacro(vtkPVConnectivityFilter, vtkConnectivityFilter);
+  vtkTypeMacro(vtkPVConnectivityFilter, vtkConnectivityFilter);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   static vtkPVConnectivityFilter *New();
@@ -36,8 +36,6 @@ protected:
   vtkPVConnectivityFilter();
   ~vtkPVConnectivityFilter() {};
 
-  virtual int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
-  
 private:
   vtkPVConnectivityFilter(const vtkPVConnectivityFilter&);  // Not implemented
   void operator=(const vtkPVConnectivityFilter&);  // Not implemented

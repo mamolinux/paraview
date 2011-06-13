@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOpenGLScalarsToColorsPainter.h,v $
+  Module:    vtkOpenGLScalarsToColorsPainter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -30,8 +30,8 @@ class VTK_RENDERING_EXPORT vtkOpenGLScalarsToColorsPainter :
 {
 public:
   static vtkOpenGLScalarsToColorsPainter* New();
-  vtkTypeRevisionMacro(vtkOpenGLScalarsToColorsPainter, 
-    vtkScalarsToColorsPainter);
+  vtkTypeMacro(vtkOpenGLScalarsToColorsPainter,
+               vtkScalarsToColorsPainter);
   void PrintSelf(ostream& os, vtkIndent indent);
   
 
@@ -40,6 +40,8 @@ public:
   // The parameter window could be used to determine which graphic
   // resources to release. 
   virtual void ReleaseGraphicsResources(vtkWindow *);
+  
+  virtual int GetPremultiplyColorsWithAlpha(vtkActor* actor);
 protected:
   vtkOpenGLScalarsToColorsPainter();
   ~vtkOpenGLScalarsToColorsPainter();
@@ -52,7 +54,7 @@ protected:
   // Subclasses may override this method. Default implementation propagates
   // the call to Deletegate Painter, in any.
   virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor, 
-    unsigned long typeflags);
+                              unsigned long typeflags,bool forceCompileOnly);
 
 private:
   vtkOpenGLScalarsToColorsPainter(const vtkOpenGLScalarsToColorsPainter&); // Not implemented.

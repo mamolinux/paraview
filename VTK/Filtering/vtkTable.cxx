@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTable.cxx,v $
+  Module:    vtkTable.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,34 +12,37 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkArrayIteratorIncludes.h"
 #include "vtkTable.h"
+
+#include "vtkAbstractArray.h"
+#include "vtkDataArray.h"
+#include "vtkDataSetAttributes.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkObjectFactory.h"
+#include "vtkStringArray.h"
+#include "vtkUnicodeStringArray.h"
 #include "vtkVariantArray.h"
-#include <vtkFieldData.h>
-#include <vtkObjectFactory.h>
-#include <vtkStringArray.h>
-#include <vtkDataArray.h>
-#include <vtkAbstractArray.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
 
 //
 // Standard functions
 //
 
-vtkCxxRevisionMacro(vtkTable, "$Revision: 1.9 $");
 vtkStandardNewMacro(vtkTable);
+vtkCxxSetObjectMacro(vtkTable, RowData, vtkDataSetAttributes);
 
 //----------------------------------------------------------------------------
-
 vtkTable::vtkTable()
 {
-  this->Rows = 0;
+  this->RowArray = vtkVariantArray::New();
+  this->RowData = vtkDataSetAttributes::New();
 
   this->Information->Set(vtkDataObject::DATA_EXTENT_TYPE(), VTK_PIECES_EXTENT);
   this->Information->Set(vtkDataObject::DATA_PIECE_NUMBER(), -1);
@@ -48,35 +51,117 @@ vtkTable::vtkTable()
 }
 
 //----------------------------------------------------------------------------
+vtkTable::~vtkTable()
+{
+  if (this->RowArray)
+    {
+    this->RowArray->Delete();
+    }
+  if (this->RowData)
+    {
+    this->RowData->Delete();
+    }
+}
 
+//----------------------------------------------------------------------------
 void vtkTable::PrintSelf(ostream &os, vtkIndent indent)
 {
   vtkDataObject::PrintSelf(os, indent);
-  os << indent << "Number Of Rows: " << this->Rows << endl;
+  os << indent << "RowData: " << (this->RowData ? "" : "(none)") << endl;
+  if (this->RowData)
+    {
+    this->RowData->PrintSelf(os, indent.GetNextIndent());
+    }
 }
 
 //----------------------------------------------------------------------------
+void vtkTable::Dump( unsigned int colWidth )
 
-void vtkTable::SetFieldData(vtkFieldData* data)
 {
-  // Set the Rows field to the appropriate value
-  if (data != NULL && data->GetNumberOfArrays() > 0)
+  if ( ! this->GetNumberOfColumns() )
     {
-    this->Rows = data->GetAbstractArray(0)->GetNumberOfTuples();
+    cout << "++\n++\n";
+    return;
     }
-  else
+
+  vtkStdString lineStr;
+  for ( int c = 0; c < this->GetNumberOfColumns(); ++ c )
     {
-    this->Rows = 0;
+    lineStr += "+-";
+
+    for ( unsigned int i = 0; i < colWidth; ++ i )
+      {
+      lineStr += "-";
+      }
     }
-  this->Superclass::SetFieldData(data);
+  lineStr += "-+\n";
+
+  cout << lineStr;
+
+  for ( int c = 0; c < this->GetNumberOfColumns(); ++ c )
+    {
+    cout << "| ";
+    const char* name = this->GetColumnName( c );
+    vtkStdString str = name ? name : "";
+
+    if ( colWidth < str.length() )
+      {
+      cout << str.substr( 0, colWidth );
+      }
+    else
+      {
+      cout << str;
+      for ( unsigned int i = static_cast<unsigned int>(str.length()); i < colWidth; ++ i )
+        {
+        cout << " ";
+        }
+      }
+    }
+
+  cout << " |\n"
+       << lineStr;
+
+  for ( vtkIdType r = 0; r < this->GetNumberOfRows(); ++ r )
+    {
+    for ( int c = 0; c < this->GetNumberOfColumns(); ++ c )
+      {
+      cout << "| ";
+      vtkStdString str = this->GetValue( r, c ).ToString();
+
+      if ( colWidth < str.length() )
+        {
+        cout << str.substr( 0, colWidth );
+        }
+      else
+        {
+        cout << str;
+        for ( unsigned int i = static_cast<unsigned int>(str.length()); i < colWidth; ++ i )
+          {
+          cout << " ";
+          }
+        }
+      }
+    cout << " |\n";
+    }
+
+  cout << lineStr;
 }
-
+ 
 //----------------------------------------------------------------------------
-
 void vtkTable::Initialize()
 {
   this->Superclass::Initialize();
-  this->Rows = 0;
+  if (this->RowData)
+    {
+    this->RowData->Initialize();
+    }
+}
+
+//----------------------------------------------------------------------------
+unsigned long vtkTable::GetActualMemorySize()
+{
+  return this->RowData->GetActualMemorySize() +
+         this->Superclass::GetActualMemorySize();
 }
 
 //
@@ -84,55 +169,81 @@ void vtkTable::Initialize()
 //
 
 //----------------------------------------------------------------------------
-
 vtkIdType vtkTable::GetNumberOfRows()
 {
-  return this->Rows;
+  if (this->GetNumberOfColumns() > 0)
+    {
+    return this->GetColumn(0)->GetNumberOfTuples();
+    }
+  return 0;
 }
 
 //----------------------------------------------------------------------------
+void vtkTable::SetNumberOfRows( vtkIdType n )
+{
+  if( this->RowData )
+    {
+      this->RowData->SetNumberOfTuples( n );
+    }
+}
 
+//----------------------------------------------------------------------------
 vtkVariantArray* vtkTable::GetRow(vtkIdType row)
 {
-  vtkVariantArray* varr = vtkVariantArray::New();
-  for (int i = 0; i < this->FieldData->GetNumberOfArrays(); i++)
+  vtkIdType ncol = this->GetNumberOfColumns();
+  this->RowArray->SetNumberOfTuples(ncol);
+  for (vtkIdType i = 0; i < ncol; i++)
     {
-    varr->InsertNextValue(this->GetValue(row, i));
+    this->RowArray->SetValue(i, this->GetValue(row, i));
     }
-  return varr;
+  return this->RowArray;
 }
 
 //----------------------------------------------------------------------------
-
-void vtkTable::SetRow(vtkIdType row, vtkVariantArray* values)
+void vtkTable::GetRow(vtkIdType row, vtkVariantArray *values)
 {
-  for (int i = 0; i < this->GetNumberOfColumns(); i++)
+  vtkIdType ncol = this->GetNumberOfColumns();
+  values->SetNumberOfTuples(ncol);
+  for (vtkIdType i = 0; i < ncol; i++)
+    {
+    values->SetValue(i, this->GetValue(row, i));
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkTable::SetRow(vtkIdType row, vtkVariantArray *values)
+{
+  vtkIdType ncol = this->GetNumberOfColumns();
+  if (values->GetNumberOfTuples() != ncol)
+    {
+    vtkErrorMacro(<< "Incorrect number of tuples in SetRow");
+    }
+  for (vtkIdType i = 0; i < ncol; i++)
     {
     this->SetValue(row, i, values->GetValue(i));
     }
 }
 
 //----------------------------------------------------------------------------
-
-vtkIdType vtkTable::InsertNextBlankRow()
+vtkIdType vtkTable::InsertNextBlankRow(double default_num_val)
 {
-  int n = this->FieldData->GetNumberOfArrays();
-  for (int i = 0; i < n; i++)
+  vtkIdType ncol = this->GetNumberOfColumns();
+  for (vtkIdType i = 0; i < ncol; i++)
     {
-    vtkAbstractArray* arr = this->FieldData->GetAbstractArray(i);
+    vtkAbstractArray* arr = this->GetColumn(i);
     int comps = arr->GetNumberOfComponents();
-    if (arr->IsA("vtkDataArray"))
+    if (vtkDataArray::SafeDownCast(arr))
       {
       vtkDataArray* data = vtkDataArray::SafeDownCast(arr);
       double* tuple = new double[comps];
       for (int j = 0; j < comps; j++)
         {
-        tuple[j] = 0;
+        tuple[j] = default_num_val;
         }
       data->InsertNextTuple(tuple);
       delete[] tuple;
       }
-    else if (arr->IsA("vtkStringArray"))
+    else if (vtkStringArray::SafeDownCast(arr))
       {
       vtkStringArray* data = vtkStringArray::SafeDownCast(arr);
       for (int j = 0; j < comps; j++)
@@ -140,7 +251,7 @@ vtkIdType vtkTable::InsertNextBlankRow()
         data->InsertNextValue(vtkStdString(""));
         }
       }
-    else if (arr->IsA("vtkVariantArray"))
+    else if (vtkVariantArray::SafeDownCast(arr))
       {
       vtkVariantArray* data = vtkVariantArray::SafeDownCast(arr);
       for (int j = 0; j < comps; j++)
@@ -148,17 +259,32 @@ vtkIdType vtkTable::InsertNextBlankRow()
         data->InsertNextValue(vtkVariant());
         }
       }
+    else if (vtkUnicodeStringArray::SafeDownCast(arr))
+      {
+      vtkUnicodeStringArray* data = vtkUnicodeStringArray::SafeDownCast(arr);
+      for (int j = 0; j < comps; j++)
+        {
+        data->InsertNextValue(vtkUnicodeString::from_utf8(""));
+        }
+      }
+    else
+      {
+      vtkErrorMacro(<< "Unsupported array type for InsertNextBlankRow");
+      }
     }
-  this->Rows++;
-  return this->Rows - 1;
+  return this->GetNumberOfRows() - 1;
 }
 
 //----------------------------------------------------------------------------
-
 vtkIdType vtkTable::InsertNextRow(vtkVariantArray* values)
 {
+  vtkIdType ncol = this->GetNumberOfColumns();
+  if (values->GetNumberOfTuples() != ncol)
+    {
+    vtkErrorMacro(<< "Incorrect number of tuples in SetRow");
+    }
   vtkIdType row = this->InsertNextBlankRow();
-  for (int i = 0; i < this->GetNumberOfColumns(); i++)
+  for (vtkIdType i = 0; i < ncol; i++)
     {
     this->SetValue(row, i, values->GetValue(i));
     }
@@ -166,20 +292,19 @@ vtkIdType vtkTable::InsertNextRow(vtkVariantArray* values)
 }
 
 //----------------------------------------------------------------------------
-
 void vtkTable::RemoveRow(vtkIdType row)
 {
-  int n = this->FieldData->GetNumberOfArrays();
-  for (int i = 0; i < n; i++)
+  vtkIdType ncol = this->GetNumberOfColumns();
+  for (vtkIdType i = 0; i < ncol; i++)
     {
-    vtkAbstractArray* arr = this->FieldData->GetAbstractArray(i);
+    vtkAbstractArray* arr = this->GetColumn(i);
     int comps = arr->GetNumberOfComponents();
-    if (arr->IsA("vtkDataArray"))
+    if (vtkDataArray::SafeDownCast(arr))
       {
       vtkDataArray* data = vtkDataArray::SafeDownCast(arr);
       data->RemoveTuple(row);
       }
-    else if (arr->IsA("vtkStringArray"))
+    else if (vtkStringArray::SafeDownCast(arr))
       {
       // Manually move all elements past the index back one place.
       vtkStringArray* data = vtkStringArray::SafeDownCast(arr);
@@ -189,7 +314,7 @@ void vtkTable::RemoveRow(vtkIdType row)
         }
       data->Resize(data->GetNumberOfTuples() - 1);
       }
-    else if (arr->IsA("vtkVariantArray"))
+    else if (vtkVariantArray::SafeDownCast(arr))
       {
       // Manually move all elements past the index back one place.
       vtkVariantArray* data = vtkVariantArray::SafeDownCast(arr);
@@ -200,7 +325,6 @@ void vtkTable::RemoveRow(vtkIdType row)
       data->Resize(data->GetNumberOfTuples() - 1);
       }
     }
-  this->Rows--;
 }
 
 //
@@ -208,69 +332,56 @@ void vtkTable::RemoveRow(vtkIdType row)
 //
 
 //----------------------------------------------------------------------------
-
 vtkIdType vtkTable::GetNumberOfColumns()
 {
-  return this->FieldData->GetNumberOfArrays();
+  return this->RowData->GetNumberOfArrays();
 }
 
 //----------------------------------------------------------------------------
-
 void vtkTable::AddColumn(vtkAbstractArray* arr)
 {
-  if (this->FieldData->GetNumberOfArrays() == 0)
+  if (this->GetNumberOfColumns() > 0 &&
+      arr->GetNumberOfTuples() != this->GetNumberOfRows())
     {
-    this->FieldData->AddArray(arr);
-    this->Rows = arr->GetNumberOfTuples();
+    vtkErrorMacro(<< "Column \"" << arr->GetName() << "\" must have " 
+      << this->GetNumberOfRows() << " rows, but has "
+      << arr->GetNumberOfTuples() << ".");
+    return;
     }
-  else
-    {
-    if (arr->GetNumberOfTuples() != this->Rows)
-      {
-      vtkErrorMacro(<< "Column \"" << arr->GetName() << "\" must have " 
-        << this->Rows << " rows, but has " << arr->GetNumberOfTuples() << ".");
-      return;
-      }
-    this->FieldData->AddArray(arr);
-    }
+  this->RowData->AddArray(arr);
 }
 
 //----------------------------------------------------------------------------
-
 void vtkTable::RemoveColumnByName(const char* name)
 {
-  this->FieldData->RemoveArray(name);
+  this->RowData->RemoveArray(name);
 }
 
 //----------------------------------------------------------------------------
-
 void vtkTable::RemoveColumn(vtkIdType col)
 {
   int column = static_cast<int>(col);
-  this->FieldData->RemoveArray(this->FieldData->GetArrayName(column));
+  this->RowData->RemoveArray(this->RowData->GetArrayName(column));
 }
 
 //----------------------------------------------------------------------------
-
 const char* vtkTable::GetColumnName(vtkIdType col)
 {
   int column = static_cast<int>(col);
-  return this->FieldData->GetArrayName(column);
+  return this->RowData->GetArrayName(column);
 }
 
 //----------------------------------------------------------------------------
-
 vtkAbstractArray* vtkTable::GetColumnByName(const char* name)
 {
-  return this->FieldData->GetAbstractArray(name);
+  return this->RowData->GetAbstractArray(name);
 }
 
 //----------------------------------------------------------------------------
-
 vtkAbstractArray* vtkTable::GetColumn(vtkIdType col)
 {
   int column = static_cast<int>(col);
-  return this->FieldData->GetAbstractArray(column);
+  return this->RowData->GetAbstractArray(column);
 }
 
 //
@@ -278,20 +389,15 @@ vtkAbstractArray* vtkTable::GetColumn(vtkIdType col)
 //
 
 //----------------------------------------------------------------------------
-
 void vtkTable::SetValue(vtkIdType row, vtkIdType col, vtkVariant value)
 {
-  int column = static_cast<int>(col);
-  this->SetValueByName(row, this->GetColumnName(column), value);
-}
-
-//----------------------------------------------------------------------------
-
-void vtkTable::SetValueByName(vtkIdType row, const char* col, vtkVariant value)
-{
-  vtkAbstractArray* arr = this->GetColumnByName(col);
+  vtkAbstractArray* arr = this->GetColumn(col);
+  if (!arr)
+    {
+    return;
+    }
   int comps = arr->GetNumberOfComponents();
-  if (arr->IsA("vtkDataArray"))
+  if (vtkDataArray::SafeDownCast(arr))
     {
     vtkDataArray* data = vtkDataArray::SafeDownCast(arr);
     if (comps == 1)
@@ -300,7 +406,8 @@ void vtkTable::SetValueByName(vtkIdType row, const char* col, vtkVariant value)
       }
     else
       {
-      if (value.IsArray() && value.ToArray()->IsA("vtkDataArray") && value.ToArray()->GetNumberOfComponents() == comps)
+      if (value.IsArray() && vtkDataArray::SafeDownCast(value.ToArray()) &&
+          value.ToArray()->GetNumberOfComponents() == comps)
         {
         data->SetTuple(row, vtkDataArray::SafeDownCast(value.ToArray())->GetTuple(0));
         }
@@ -311,7 +418,7 @@ void vtkTable::SetValueByName(vtkIdType row, const char* col, vtkVariant value)
         }
       }
     }
-  else if (arr->IsA("vtkStringArray"))
+  else if (vtkStringArray::SafeDownCast(arr))
     {
     vtkStringArray* data = vtkStringArray::SafeDownCast(arr);
     if (comps == 1)
@@ -320,7 +427,8 @@ void vtkTable::SetValueByName(vtkIdType row, const char* col, vtkVariant value)
       }
     else
       {
-      if (value.IsArray() && value.ToArray()->IsA("vtkStringArray") && value.ToArray()->GetNumberOfComponents() == comps)
+      if (value.IsArray() && vtkStringArray::SafeDownCast(value.ToArray()) &&
+          value.ToArray()->GetNumberOfComponents() == comps)
         {
         data->SetTuple(row, 0, vtkStringArray::SafeDownCast(value.ToArray()));
         }
@@ -331,7 +439,7 @@ void vtkTable::SetValueByName(vtkIdType row, const char* col, vtkVariant value)
         }
       }
     }
-  else if (arr->IsA("vtkVariantArray"))
+  else if (vtkVariantArray::SafeDownCast(arr))
     {
     vtkVariantArray* data = vtkVariantArray::SafeDownCast(arr);
     if (comps == 1)
@@ -351,19 +459,47 @@ void vtkTable::SetValueByName(vtkIdType row, const char* col, vtkVariant value)
         }
       }
     }
+  else if(vtkUnicodeStringArray::SafeDownCast(arr))
+    {
+    vtkUnicodeStringArray* data = vtkUnicodeStringArray::SafeDownCast(arr);
+    if(comps==1)
+      {
+      data->SetValue(row, value.ToUnicodeString());      
+      }
+    else
+      {
+      if(value.IsArray() && vtkUnicodeStringArray::SafeDownCast(value.ToArray()) &&
+         value.ToArray()->GetNumberOfComponents() == comps)
+        {
+        data->SetTuple(row, 0, vtkUnicodeStringArray::SafeDownCast(value.ToArray()));
+        }
+      else
+        {
+        vtkWarningMacro("Cannot assign this variant type to multi-component unicode string array.");
+        return;
+        }
+      }
+    }
+  else
+    {
+    vtkWarningMacro("Unable to process array named " << col);
+    }
 }
 
 //----------------------------------------------------------------------------
-
-vtkVariant vtkTable::GetValue(vtkIdType row, vtkIdType col)
+void vtkTable::SetValueByName(vtkIdType row, const char* col, vtkVariant value)
 {
-  int column = static_cast<int>(col);
-  return this->GetValueByName(row, this->GetColumnName(column));
+  int colIndex = -1;
+  this->RowData->GetAbstractArray(col, colIndex);
+  if (colIndex < 0)
+    {
+    vtkErrorMacro(<< "Could not find column named " << col);
+    return;
+    }
+  this->SetValue(row, colIndex, value);
 }
 
-
 //----------------------------------------------------------------------------
-
 template <typename iterT>
 vtkVariant vtkTableGetVariantValue(iterT* it, vtkIdType row)
 {
@@ -371,17 +507,16 @@ vtkVariant vtkTableGetVariantValue(iterT* it, vtkIdType row)
 }
 
 //----------------------------------------------------------------------------
-
-vtkVariant vtkTable::GetValueByName(vtkIdType row, const char* col)
+vtkVariant vtkTable::GetValue(vtkIdType row, vtkIdType col)
 {
-  vtkAbstractArray* arr = this->GetColumnByName(col);
+  vtkAbstractArray* arr = this->GetColumn(col);
   if (!arr)
     {
     return vtkVariant();
     }
 
   int comps = arr->GetNumberOfComponents();
-  if (arr->IsA("vtkDataArray"))
+  if (vtkDataArray::SafeDownCast(arr))
     {
     if (comps == 1)
       {
@@ -407,7 +542,7 @@ vtkVariant vtkTable::GetValueByName(vtkIdType row, const char* col)
       return v;
       }
     }
-  else if (arr->IsA("vtkStringArray"))
+  else if (vtkStringArray::SafeDownCast(arr))
     {
     vtkStringArray* data = vtkStringArray::SafeDownCast(arr);
     if (comps == 1)
@@ -425,7 +560,25 @@ vtkVariant vtkTable::GetValueByName(vtkIdType row, const char* col)
       return v;
       }
     }
-  else if (arr->IsA("vtkVariantArray"))
+  else if (vtkUnicodeStringArray::SafeDownCast(arr))
+    {
+    vtkUnicodeStringArray* data = vtkUnicodeStringArray::SafeDownCast(arr);
+    if (comps == 1)
+      {
+      return vtkVariant(data->GetValue(row));
+      }
+    else
+      {
+      // Create a variant holding a vtkStringArray with one tuple.
+      vtkUnicodeStringArray* sa = vtkUnicodeStringArray::New();
+      sa->SetNumberOfComponents(comps);
+      sa->InsertNextTuple(row, data);
+      vtkVariant v(sa);
+      sa->Delete();
+      return v;
+      }
+    }
+  else if (vtkVariantArray::SafeDownCast(arr))
     {
     vtkVariantArray* data = vtkVariantArray::SafeDownCast(arr);
     if (comps == 1)
@@ -447,6 +600,18 @@ vtkVariant vtkTable::GetValueByName(vtkIdType row, const char* col)
 }
 
 //----------------------------------------------------------------------------
+vtkVariant vtkTable::GetValueByName(vtkIdType row, const char* col)
+{
+  int colIndex = -1;
+  this->RowData->GetAbstractArray(col, colIndex);
+  if (colIndex < 0)
+    {
+    return vtkVariant();
+    }
+  return this->GetValue(row, colIndex);
+}
+
+//----------------------------------------------------------------------------
 vtkTable* vtkTable::GetData(vtkInformation* info)
 {
   return info? vtkTable::SafeDownCast(info->Get(DATA_OBJECT())) : 0;
@@ -458,12 +623,50 @@ vtkTable* vtkTable::GetData(vtkInformationVector* v, int i)
   return vtkTable::GetData(v->GetInformationObject(i));
 }
 
+//----------------------------------------------------------------------------
 void vtkTable::ShallowCopy(vtkDataObject* src)
 {
-  if(vtkTable* const table = vtkTable::SafeDownCast(src))
+  if (vtkTable* const table = vtkTable::SafeDownCast(src))
     {
-    this->Rows = table->Rows;
+    this->RowData->ShallowCopy(table->RowData);
+    this->Modified();
     }
 
-  Superclass::ShallowCopy(src);
+  this->Superclass::ShallowCopy(src);
+}
+
+//----------------------------------------------------------------------------
+void vtkTable::DeepCopy(vtkDataObject* src)
+{
+  if (vtkTable* const table = vtkTable::SafeDownCast(src))
+    {
+    this->RowData->DeepCopy(table->RowData);
+    this->Modified();
+    }
+
+  Superclass::DeepCopy(src);
+}
+
+//----------------------------------------------------------------------------
+vtkFieldData* vtkTable::GetAttributesAsFieldData(int type)
+{
+  switch(type)
+    {
+    case ROW:
+      return this->GetRowData();
+      break;
+    }
+  return this->Superclass::GetAttributesAsFieldData(type);
+}
+
+//----------------------------------------------------------------------------
+vtkIdType vtkTable::GetNumberOfElements(int type)
+{
+  switch (type)
+    {
+    case ROW:
+      return this->GetNumberOfRows();
+      break;
+    }
+  return this->Superclass::GetNumberOfElements(type);;
 }

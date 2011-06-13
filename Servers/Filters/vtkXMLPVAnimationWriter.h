@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkXMLPVAnimationWriter.h,v $
+  Module:    vtkXMLPVAnimationWriter.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@ class VTK_EXPORT vtkXMLPVAnimationWriter: public vtkXMLPVDWriter
 {
 public:
   static vtkXMLPVAnimationWriter* New();
-  vtkTypeRevisionMacro(vtkXMLPVAnimationWriter,vtkXMLPVDWriter);
+  vtkTypeMacro(vtkXMLPVAnimationWriter,vtkXMLPVDWriter);
   void PrintSelf(ostream& os, vtkIndent indent);  
   
   // Description:

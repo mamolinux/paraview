@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkEnSightReader.h,v $
+  Module:    vtkEnSightReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -19,15 +19,16 @@
 
 #include "vtkGenericEnSightReader.h"
 
+class vtkDataSet;
 class vtkDataSetCollection;
-class vtkMultiBlockDataSet;
-class vtkIdList;
 class vtkEnSightReaderCellIdsType;
+class vtkIdList;
+class vtkMultiBlockDataSet;
 
 class VTK_IO_EXPORT vtkEnSightReader : public vtkGenericEnSightReader
 {
 public:
-  vtkTypeRevisionMacro(vtkEnSightReader, vtkGenericEnSightReader);
+  vtkTypeMacro(vtkEnSightReader, vtkGenericEnSightReader);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   //BTX
@@ -41,14 +42,16 @@ public:
     TRIA6     = 5,
     QUAD4     = 6,
     QUAD8     = 7,
-    TETRA4    = 8,
-    TETRA10   = 9,
-    PYRAMID5  = 10,
-    PYRAMID13 = 11,
-    HEXA8     = 12,
-    HEXA20    = 13,
-    PENTA6    = 14,
-    PENTA15   = 15
+    NFACED    = 8,
+    TETRA4    = 9,
+    TETRA10   = 10,
+    PYRAMID5  = 11,
+    PYRAMID13 = 12,
+    HEXA8     = 13,
+    HEXA20    = 14,
+    PENTA6    = 15,
+    PENTA15   = 16,
+    NUMBER_OF_ELEMENT_TYPES  = 17
   };
 
   enum VariableTypesList
@@ -230,6 +233,24 @@ protected:
 
   // Get the vtkIdList for the given output index and cell type.
   vtkIdList* GetCellIds(int index, int cellType);
+
+  // Description:
+  // Convenience method use to convert the readers from VTK 5 multiblock API 
+  // to the current composite data infrastructure.
+  void AddToBlock(vtkMultiBlockDataSet* output, 
+                  unsigned int blockNo, 
+                  vtkDataSet* dataset);
+
+  // Description:
+  // Convenience method use to convert the readers from VTK 5 multiblock API 
+  // to the current composite data infrastructure.
+  vtkDataSet* GetDataSetFromBlock(vtkMultiBlockDataSet* output,
+                                  unsigned int blockNo);
+
+  // Description:
+  // Set the name of a block.
+  void SetBlockName(vtkMultiBlockDataSet* output, unsigned int blockNo, 
+    const char* name);
   
   char* MeasuredFileName;
   char* MatchFileName; // may not actually be necessary to read this file
@@ -300,6 +321,21 @@ protected:
   int ParticleCoordinatesByIndex;
   
   double ActualTimeValue;
+  
+  //BTX
+  enum { FORWARD_TIME_STEP_SHIFT_NON = 0, 
+         FORWARD_TIME_STEP_SHIFT_YES = 1, 
+         FORWARD_TIME_STEP_SHIFT_END = 2 
+       };
+  //ETX
+  
+  // Whether (non-zero) or not (zero) the next time step is a successor 
+  // (unnecessarily immediate) of the previous one in the same geometry
+  // file. Specifically a value of 2 means that the file just ends with
+  // the the next time step.
+  int       PreviousTimeStepInFile;
+  int       ForwardTimeStepShiftMode;
+  istream * ForwardTimeStepShiftIS;
 
 private:
   vtkEnSightReader(const vtkEnSightReader&);  // Not implemented.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMPropertyIterator.cxx,v $
+  Module:    vtkSMPropertyIterator.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -15,12 +15,10 @@
 #include "vtkSMPropertyIterator.h"
 
 #include "vtkObjectFactory.h"
-#include "vtkSMCompoundProxy.h"
 #include "vtkSMProxy.h"
 #include "vtkSMProxyInternals.h"
 
 vtkStandardNewMacro(vtkSMPropertyIterator);
-vtkCxxRevisionMacro(vtkSMPropertyIterator, "$Revision: 1.8 $");
 
 struct vtkSMPropertyIteratorInternals
 {
@@ -47,16 +45,6 @@ vtkSMPropertyIterator::~vtkSMPropertyIterator()
 //---------------------------------------------------------------------------
 void vtkSMPropertyIterator::SetProxy(vtkSMProxy* proxy)
 {
-  if (proxy && proxy->IsA("vtkSMCompoundProxy"))
-    {
-    vtkSMProxy* mainProxy = 
-      static_cast<vtkSMCompoundProxy*>(proxy)->GetMainProxy();
-    if (mainProxy)
-      {
-      proxy = mainProxy;
-      }
-    }
-
   if (this->Proxy != proxy)
     {
     if (this->Proxy != NULL) { this->Proxy->UnRegister(this); }
@@ -179,6 +167,25 @@ const char* vtkSMPropertyIterator::GetKey()
 }
 
 //---------------------------------------------------------------------------
+const char* vtkSMPropertyIterator::GetPropertyLabel()
+{
+  // Self property
+  if (this->Internals->PropertyIterator != 
+      this->Proxy->Internals->Properties.end())
+    {
+    return this->GetProperty()->GetXMLLabel();
+    }
+
+  // Property of a sub-proxy
+  if (this->TraverseSubProxies)
+    {
+    return this->GetKey();
+    }
+
+  return 0;
+}
+
+//---------------------------------------------------------------------------
 vtkSMProperty* vtkSMPropertyIterator::GetProperty()
 {
   if (!this->Proxy)
@@ -201,10 +208,24 @@ vtkSMProperty* vtkSMPropertyIterator::GetProperty()
         this->Internals->ExposedPropertyIterator->second.SubProxyName.c_str());
       if (!proxy)
         {
+        vtkErrorMacro(<< "In proxy " << this->Proxy->GetXMLName()
+                      << " cannot find sub proxy "
+                      << this->Internals->ExposedPropertyIterator->second.SubProxyName.c_str()
+                      << " that is supposed to contain exposed property "
+                      << this->Internals->ExposedPropertyIterator->first.c_str());
         return 0;
         }
-      return proxy->GetProperty(
-        this->Internals->ExposedPropertyIterator->second.PropertyName.c_str());
+      vtkSMProperty *property = proxy->GetProperty(
+         this->Internals->ExposedPropertyIterator->second.PropertyName.c_str());
+      if (!property)
+        {
+        vtkErrorMacro(<< "In proxy " << this->Proxy->GetXMLName()
+                      << " cannot find exposed property "
+                      << this->Internals->ExposedPropertyIterator->second.PropertyName.c_str()
+                      << " in sub proxy "
+                      << this->Internals->ExposedPropertyIterator->second.SubProxyName.c_str());
+        }
+      return property;
       }
     }
   return 0;

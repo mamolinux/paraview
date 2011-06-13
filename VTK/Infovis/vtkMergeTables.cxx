@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMergeTables.cxx,v $
+  Module:    vtkMergeTables.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkMergeTables.h"
 
@@ -27,7 +28,6 @@
 #include "vtkStringArray.h"
 #include "vtkTable.h"
 
-vtkCxxRevisionMacro(vtkMergeTables, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkMergeTables);
 //---------------------------------------------------------------------------
 vtkMergeTables::vtkMergeTables()
@@ -96,6 +96,10 @@ int vtkMergeTables::RequestData(
     vtkAbstractArray* newCol = vtkAbstractArray::CreateArray(col->GetDataType());
     newCol->DeepCopy(col);
     newCol->SetName(newName);
+    if(newName!=name)
+      {
+      delete[] newName;
+      }
     //vtkWarningMacro("adding column " << newCol->GetName() << " of size " << newCol->GetNumberOfTuples());
     output->AddColumn(newCol);
     newCol->Delete();
@@ -135,6 +139,8 @@ int vtkMergeTables::RequestData(
       toMerge->InsertNextValue(newName1);
       toMerge->InsertNextValue(newName2);
       toMerge->InsertNextValue(name);
+      delete[] newName1;
+      delete[] newName2;
       }
     else
       {
@@ -148,6 +154,10 @@ int vtkMergeTables::RequestData(
         strcat(newName, name);
         }
       newCol->SetName(newName);
+      if(newName!=name)
+        {
+        delete[] newName;
+        }
       }
     tempTable->AddColumn(newCol);
     newCol->Delete();
@@ -189,10 +199,10 @@ int vtkMergeTables::RequestData(
     for (vtkIdType i = 0; i < toMerge->GetNumberOfValues(); i += 3)
       {
       mergeColumns->SetInputArrayToProcess(
-        0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE,
+        0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS,
         toMerge->GetValue(i).c_str());
       mergeColumns->SetInputArrayToProcess(
-        1, 0, 0, vtkDataObject::FIELD_ASSOCIATION_NONE,
+        1, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS,
         toMerge->GetValue(i+1).c_str());
       mergeColumns->SetMergedColumnName(toMerge->GetValue(i+2).c_str());
       mergeColumns->Update();

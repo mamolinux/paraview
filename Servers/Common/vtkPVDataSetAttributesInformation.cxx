@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVDataSetAttributesInformation.cxx,v $
+  Module:    vtkPVDataSetAttributesInformation.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVDataSetAttributesInformation);
-vtkCxxRevisionMacro(vtkPVDataSetAttributesInformation, "$Revision: 1.14 $");
 
 //----------------------------------------------------------------------------
 vtkPVDataSetAttributesInformation::vtkPVDataSetAttributesInformation()
@@ -474,7 +473,8 @@ vtkPVDataSetAttributesInformation
     size_t length;
     this->GetArrayInformation(idx)->CopyToStream(&acss);
     acss.GetData(&data, &length);
-    *css << vtkClientServerStream::InsertArray(data, length);
+    *css << vtkClientServerStream::InsertArray(data,
+      static_cast<int>(length));
     acss.Reset();
     }
 

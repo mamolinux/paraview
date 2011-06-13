@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkAxisActor2D.h,v $
+  Module:    vtkAxisActor2D.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -66,7 +66,7 @@ class vtkTextProperty;
 class VTK_RENDERING_EXPORT vtkAxisActor2D : public vtkActor2D
 {
 public:
-  vtkTypeRevisionMacro(vtkAxisActor2D,vtkActor2D);
+  vtkTypeMacro(vtkAxisActor2D,vtkActor2D);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -269,6 +269,13 @@ public:
                                  int *stringSize);
 
   // Description:
+  // Specify whether to size the fonts relative to the viewport or relative to
+  // length of the axis. By default, fonts are resized relative to the axis.
+  vtkSetMacro(SizeFontRelativeToAxis,int);
+  vtkGetMacro(SizeFontRelativeToAxis,int);
+  vtkBooleanMacro(SizeFontRelativeToAxis,int);
+
+  // Description:
   // Shallow copy of an axis actor. Overloads the virtual vtkProp method.
   void ShallowCopy(vtkProp *prop);
 
@@ -307,6 +314,8 @@ protected:
   int   LastSize[2];
   int   LastMaxLabelSize[2];
   
+  int  SizeFontRelativeToAxis;
+
   virtual void BuildAxis(vtkViewport *viewport);
   static double ComputeStringOffset(double width, double height, double theta);
   static void SetOffsetPosition(double xTick[3], double theta, 

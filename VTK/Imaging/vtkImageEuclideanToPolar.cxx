@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkImageEuclideanToPolar.cxx,v $
+  Module:    vtkImageEuclideanToPolar.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 
 #include <math.h>
 
-vtkCxxRevisionMacro(vtkImageEuclideanToPolar, "$Revision: 1.28 $");
 vtkStandardNewMacro(vtkImageEuclideanToPolar);
 
 //----------------------------------------------------------------------------
@@ -56,8 +55,8 @@ void vtkImageEuclideanToPolarExecute(vtkImageEuclideanToPolar *self,
     while (outSI != outSIEnd)
       {
       // Pixel operation
-      X = (double)(*inSI);
-      Y = (double)(inSI[1]);
+      X = static_cast<double>(*inSI);
+      Y = static_cast<double>(inSI[1]);
       
       if ((X == 0.0) && (Y == 0.0))
         {
@@ -74,8 +73,8 @@ void vtkImageEuclideanToPolarExecute(vtkImageEuclideanToPolar *self,
         R = sqrt(X*X + Y*Y);
         }
       
-      *outSI = (T)(Theta);
-      outSI[1] = (T)(R);
+      *outSI = static_cast<T>(Theta);
+      outSI[1] = static_cast<T>(R);
       inSI += maxC;
       outSI += maxC;
       }

@@ -28,16 +28,17 @@ ADD_LIBRARY(vtkPVPythonInterpretor
   vtkPVPythonInterpretor.cxx
   vtkPVPythonInteractiveInterpretor.cxx)
 
-ADD_EXECUTABLE(pvpython${PV_EXE_SUFFIX}
-  pvpython.cxx
+ADD_LIBRARY(vtkPVPython
   vtkPVPythonOptions.cxx
   vtkPVProcessModulePythonHelper.cxx)
 
-ADD_EXECUTABLE(pvbatch${PV_EXE_SUFFIX}
-  pvbatch.cxx
-  vtkPVPythonOptions.cxx
-  vtkPVProcessModulePythonHelper.cxx)
+add_executable_with_forwarding(PV_EXE_SUFFIX
+  pvpython
+  pvpython.cxx)
 
+add_executable_with_forwarding(PV_EXE_SUFFIX
+  pvbatch
+  pvbatch.cxx)
 
 IF(CMAKE_SYSTEM_NAME MATCHES "AIX")
   GET_FILENAME_COMPONENT(CMAKE_PYTHON_LIB_PREFIX "${PYTHON_LIBRARY}" PATH)
@@ -61,7 +62,6 @@ IF(VTK_USE_CARBON)
       TARGET pvbatch${PV_EXE_SUFFIX} POST_BUILD
       COMMAND ${VTK_APPLE_RESOURCE} Carbon.r -o ${pvbatch_location}
       )
-
   ENDIF(VTK_APPLE_RESOURCE)
 ENDIF(VTK_USE_CARBON)
 
@@ -83,12 +83,26 @@ IF (APPLE)
   SET_TARGET_PROPERTIES(pvbatch${PV_EXE_SUFFIX} PROPERTIES LINK_FLAGS "-flat_namespace -undefined suppress -u _PyMac_Error")
 ENDIF (APPLE)
 
+# When paraview is linked statically (for example during
+# cross-compiling) the python wrapper module "init" functions must be
+# referenced and called at startup.  The necessary code is written
+# into pvpythonmodules.h and included in vtkPVPythonInterpretor.cxx
+# for compilation.  Then the vtkPVPythonInterpretor static library
+# "links" to all the module archives.  This creates a circular
+# dependency chain between the interpreter and the wrapper modules.
+#
+# In the future we should change this to have a library whose purpose
+# is to reference all the module init functions.  That library may
+# then depend on the modules and vtkPVPythonInterpretor without
+# creating a cycle.
 IF(UNIX)
   SET(PYTHON_MODULE_PREFIX "lib")
 ELSE(UNIX)
   SET(PYTHON_MODULE_PREFIX "")
 ENDIF(UNIX)
 PYTHON_WRITE_MODULES_HEADER(${CMAKE_CURRENT_BINARY_DIR}/pvpythonmodules.h)
+# The PYTHON_ADD_MODULE macro stores the list of static modules in a global property
+GET_PROPERTY(PY_STATIC_MODULES_LIST GLOBAL PROPERTY PY_STATIC_MODULES_LIST)
 IF(PY_STATIC_MODULES_LIST)
   TARGET_LINK_LIBRARIES(vtkPVPythonInterpretor ${PY_STATIC_MODULES_LIST})
 ENDIF(PY_STATIC_MODULES_LIST)
@@ -115,9 +129,13 @@ IF(VTK_WRAP_TCL)
   SET(_PVPYTHON_LINK_LIBS ${_PVPYTHON_LINK_LIBS}  ${VTK_TK_LIBRARIES})
 ENDIF(VTK_WRAP_TCL)
 
-TARGET_LINK_LIBRARIES(pvpython${PV_EXE_SUFFIX} ${_PVPYTHON_LINK_LIBS})
+IF(VTK_USE_FFMPEG_ENCODER)
+  LIST(APPEND _PVPYTHON_LINK_LIBS ${FFMPEG_LIBRARIES})
+ENDIF(VTK_USE_FFMPEG_ENCODER)
 
-TARGET_LINK_LIBRARIES(pvbatch${PV_EXE_SUFFIX} ${_PVPYTHON_LINK_LIBS})
+TARGET_LINK_LIBRARIES(vtkPVPython ${_PVPYTHON_LINK_LIBS})
+TARGET_LINK_LIBRARIES(pvpython${PV_EXE_SUFFIX} vtkPVPython)
+TARGET_LINK_LIBRARIES(pvbatch${PV_EXE_SUFFIX} vtkPVPython)
 
 IF(BORLAND)
   SET(KITS Common PVServerCommon PVServerManager)
@@ -127,27 +145,25 @@ IF(BORLAND)
   ENDFOREACH(KIT)
 ENDIF(BORLAND)
 
-# Install vtkPVPythonInterpretor library.
-IF(PV_INSTALL_HAS_CMAKE_24)
-  INSTALL(TARGETS vtkPVPythonInterpretor
-    RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR_CM24} COMPONENT Runtime
-    LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR_CM24} COMPONENT Runtime
-    ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR_CM24} COMPONENT Development)
-ELSE(PV_INSTALL_HAS_CMAKE_24)
-  INSTALL_TARGETS(${PV_INSTALL_LIB_DIR} vtkPVPythonInterpretor)
-ENDIF(PV_INSTALL_HAS_CMAKE_24)
+# Install vtkPVPythonInterpretor and vtkPVPython library.
+INSTALL(TARGETS vtkPVPythonInterpretor vtkPVPython
+  RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
+  LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
+  ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
 
 # Install the pvpython executable.
 SET(PV_EXE_LIST pvpython pvbatch)
 FOREACH(pvexe ${PV_EXE_LIST})
   IF(NOT PV_INSTALL_NO_RUNTIME)
-    IF(PV_INSTALL_HAS_CMAKE_24)
+    INSTALL(TARGETS ${pvexe}
+      DESTINATION ${PV_INSTALL_BIN_DIR}
+      COMPONENT Runtime)
+    IF (PV_EXE_SUFFIX)
+      # Shared forwarding enabled.
       INSTALL(TARGETS ${pvexe}${PV_EXE_SUFFIX} 
-        DESTINATION ${PV_EXE_INSTALL_CM24}
+        DESTINATION ${PV_INSTALL_LIB_DIR}
         COMPONENT Runtime)
-    ELSE(PV_INSTALL_HAS_CMAKE_24)
-      INSTALL_TARGETS(${PV_EXE_INSTALL} ${pvexe}${PV_EXE_SUFFIX})
-    ENDIF(PV_INSTALL_HAS_CMAKE_24)
+    ENDIF (PV_EXE_SUFFIX)
   ENDIF(NOT PV_INSTALL_NO_RUNTIME)
 ENDFOREACH(pvexe)
 
@@ -156,24 +172,3 @@ ENDFOREACH(pvexe)
 INCLUDE (${VTK_BINARY_DIR}/Wrapping/Tcl/LocalUserOptions.cmake OPTIONAL)
 INCLUDE (${VTK_SOURCE_DIR}/Wrapping/Tcl/LocalUserOptions.cmake OPTIONAL)
 
-# Add shared link forwarding executables if necessary.
-IF(PV_NEED_SHARED_FORWARD)
-  FOREACH(pvexe ${PV_EXE_LIST})
-    SET(PV_FORWARD_EXE ${pvexe}${PV_EXE_SUFFIX})
-    CONFIGURE_FILE(
-      ${ParaView_SOURCE_DIR}/Servers/Executables/pv-forward.c.in
-      ${CMAKE_CURRENT_BINARY_DIR}/${pvexe}-forward.c
-      @ONLY IMMEDIATE)
-    ADD_EXECUTABLE(${pvexe} ${CMAKE_CURRENT_BINARY_DIR}/${pvexe}-forward.c)
-    ADD_DEPENDENCIES(${pvexe} ${pvexe}${PV_EXE_SUFFIX})
-    IF(NOT PV_INSTALL_NO_RUNTIME)
-      IF(PV_INSTALL_HAS_CMAKE_24)
-        INSTALL(TARGETS ${pvexe}
-          DESTINATION ${PV_INSTALL_BIN_DIR_CM24}
-          COMPONENT Runtime)
-      ELSE(PV_INSTALL_HAS_CMAKE_24)
-        INSTALL_TARGETS(${PV_INSTALL_BIN_DIR} ${pvexe})
-      ENDIF(PV_INSTALL_HAS_CMAKE_24)
-    ENDIF(NOT PV_INSTALL_NO_RUNTIME)
-  ENDFOREACH(pvexe)
-ENDIF(PV_NEED_SHARED_FORWARD)

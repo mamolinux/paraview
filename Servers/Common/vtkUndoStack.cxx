@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkUndoStack.cxx,v $
+  Module:    vtkUndoStack.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,13 +20,13 @@
 
 
 vtkStandardNewMacro(vtkUndoStack);
-vtkCxxRevisionMacro(vtkUndoStack, "$Revision: 1.5 $");
 //-----------------------------------------------------------------------------
 vtkUndoStack::vtkUndoStack()
 {
   this->Internal = new vtkUndoStackInternal;
   this->InUndo = false;
   this->InRedo = false;
+  this->StackDepth = 10;
 }
 
 //-----------------------------------------------------------------------------
@@ -47,6 +47,12 @@ void vtkUndoStack::Clear()
 void vtkUndoStack::Push(const char* label, vtkUndoSet* changeSet)
 {
   this->Internal->RedoStack.clear();
+
+  while (this->Internal->UndoStack.size() >= 
+    static_cast<unsigned int>(this->StackDepth) && this->StackDepth > 0)
+    {
+    this->Internal->UndoStack.erase(this->Internal->UndoStack.begin()); 
+    }
   this->Internal->UndoStack.push_back(
     vtkUndoStackInternal::Element(label, changeSet));
   this->Modified();
@@ -71,7 +77,8 @@ const char* vtkUndoStack::GetUndoSetLabel(unsigned int position)
     {
     return NULL;
     }
-  position = (this->Internal->UndoStack.size() - position) -1;
+  position = (static_cast<unsigned int>(
+      this->Internal->UndoStack.size()) - position) -1;
   return this->Internal->UndoStack[position].Label.c_str();
 }
 
@@ -82,7 +89,8 @@ const char* vtkUndoStack::GetRedoSetLabel(unsigned int position)
     {
     return NULL;
     }
-  position = (this->Internal->RedoStack.size() - position) -1;
+  position = (static_cast<unsigned int>(
+      this->Internal->RedoStack.size()) - position) -1;
   return this->Internal->RedoStack[position].Label.c_str();
 }
 
@@ -174,4 +182,5 @@ void vtkUndoStack::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "InUndo: " << this->InUndo << endl;
   os << indent << "InRedo: " << this->InRedo << endl;
+  os << indent << "StackDepth: " << this->StackDepth << endl;
 }

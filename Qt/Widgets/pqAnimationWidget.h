@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqAnimationWidget.h,v $
+   Module:    pqAnimationWidget.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -52,6 +52,9 @@ public:
 
   pqAnimationModel* animationModel() const;
 
+  /// Enabled header is used to show if the track is enabled.
+  QHeaderView* enabledHeader() const;
+
   QHeaderView* createDeleteHeader() const;
   QWidget* createDeleteWidget() const;
 
@@ -61,10 +64,14 @@ signals:
   void deleteTrackClicked(pqAnimationTrack*);
   void createTrackClicked();
 
+  /// request enable/disabling of the track.
+  void enableTrackClicked(pqAnimationTrack*);
+
 protected slots:
   void updateSizes();
   void headerDblClicked(int);
   void headerDeleteClicked(int);
+  void headerEnabledClicked(int which);
 
 protected:
   void updateGeometries();
@@ -77,6 +84,7 @@ protected:
 private:
   QGraphicsView* View;
   QHeaderView* CreateDeleteHeader;
+  QHeaderView* EnabledHeader;
   QStandardItemModel CreateDeleteModel;
   QHeaderView* Header;
   QWidget* CreateDeleteWidget;

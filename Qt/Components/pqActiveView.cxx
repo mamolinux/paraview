@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqActiveView.cxx,v $
+   Module:    pqActiveView.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -31,31 +31,81 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 =========================================================================*/
 #include "pqActiveView.h"
 
+#include "vtkSMProxyManager.h"
+#include "vtkSMProxySelectionModel.h"
+#include "vtkEventQtSlotConnect.h"
+
+#include "pqApplicationCore.h"
+#include "pqServerManagerModel.h"
+#include "pqView.h"
+
+//-----------------------------------------------------------------------------
 pqActiveView& pqActiveView::instance()
 {
   static pqActiveView the_instance;
   return the_instance;
 }
 
-pqActiveView::pqActiveView() :
-  ActiveView(0)
+//-----------------------------------------------------------------------------
+pqActiveView::pqActiveView() : ActiveView(0)
 {
+  vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
+  this->SMActiveView = pxm->GetSelectionModel("ActiveView");
+  if (!this->SMActiveView)
+    {
+    this->SMActiveView = vtkSMProxySelectionModel::New();
+    pxm->RegisterSelectionModel("ActiveView", this->SMActiveView);
+    this->SMActiveView->Delete();
+    }
+
+  this->VTKConnect = vtkEventQtSlotConnect::New();
+  this->VTKConnect->Connect(this->SMActiveView, vtkCommand::CurrentChangedEvent,
+    this, SLOT(smCurrentChanged()));
+
+  pqServerManagerModel* smmodel =
+    pqApplicationCore::instance()->getServerManagerModel();
+  QObject::connect(smmodel, SIGNAL(viewRemoved(pqView*)),
+    this, SLOT(onViewRemoved(pqView*)));
 }
 
+//-----------------------------------------------------------------------------
 pqActiveView::~pqActiveView()
 {
+  this->VTKConnect->Delete();
 }
 
+//-----------------------------------------------------------------------------
 pqView* pqActiveView::current()
 {
   return this->ActiveView;
 }
 
-void pqActiveView::setCurrent(pqView* view)
+//-----------------------------------------------------------------------------
+void pqActiveView::smCurrentChanged()
 {
-  if(this->ActiveView != view)
+  pqServerManagerModel* smmodel =
+    pqApplicationCore::instance()->getServerManagerModel();
+  pqView* view = smmodel->findItem<pqView*>(this->SMActiveView->GetCurrentProxy());
+  if (this->ActiveView != view)
     {
     this->ActiveView = view;
     emit this->changed(view);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqActiveView::setCurrent(pqView* view)
+{
+  vtkSMProxy* viewProxy = view? view->getProxy() : 0;
+  this->SMActiveView->SetCurrentProxy(viewProxy,
+    vtkSMProxySelectionModel::NO_UPDATE);
+}
+
+//-----------------------------------------------------------------------------
+void pqActiveView::onViewRemoved(pqView* view)
+{
+  if (this->ActiveView == view)
+    {
+    this->setCurrent(0);
     }
 }

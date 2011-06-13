@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBiDimensionalRepresentation2D.h,v $
+  Module:    vtkBiDimensionalRepresentation2D.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -61,7 +61,7 @@ public:
 
   // Description:
   // Standard VTK methods.
-  vtkTypeRevisionMacro(vtkBiDimensionalRepresentation2D,vtkWidgetRepresentation);
+  vtkTypeMacro(vtkBiDimensionalRepresentation2D,vtkWidgetRepresentation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -177,9 +177,10 @@ public:
 
   // Description:
   // Toggle whether to display the label above or below the widget.
-  // Defaults to 1
+  // Defaults to 1.
   vtkSetMacro(ShowLabelAboveWidget, int);
   vtkGetMacro(ShowLabelAboveWidget, int);
+  vtkBooleanMacro(ShowLabelAboveWidget, int);
 
   // Description:
   // Set/get the id to display in the label.
@@ -194,6 +195,7 @@ public:
   // Get the position of the widget's label in display coordinates.
   double* GetLabelPosition();
   void GetLabelPosition(double pos[3]);
+  void GetWorldLabelPosition(double pos[3]);
 
 protected:
   vtkBiDimensionalRepresentation2D();

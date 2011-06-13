@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTemporalInterpolator.cxx,v $
+  Module:    vtkTemporalInterpolator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,36 +12,35 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-
-/*================================================
-  Created by Ken Martin, 
-  leveraging code written by John Biddiscombe
-  ================================================*/
-
 #include "vtkTemporalInterpolator.h"
 
-#include "vtkTemporalDataSet.h"
+#include "vtkCellData.h"
+#include "vtkCompositeDataIterator.h"
 #include "vtkDataSet.h"
+#include "vtkDoubleArray.h"
+#include "vtkFloatArray.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
-#include "vtkStreamingDemandDrivenPipeline.h"
-#include "vtkFloatArray.h"
-#include "vtkDoubleArray.h"
-#include "vtkPointSet.h"
 #include "vtkPointData.h"
-#include "vtkCellData.h"
+#include "vtkPointSet.h"
+#include "vtkSmartPointer.h"
+#include "vtkStreamingDemandDrivenPipeline.h"
+#include "vtkTemporalDataSet.h"
 
 #include "vtkstd/algorithm"
 #include "vtkstd/vector"
 
-vtkCxxRevisionMacro(vtkTemporalInterpolator, "$Revision: 1.10 $");
 vtkStandardNewMacro(vtkTemporalInterpolator);
 
 //----------------------------------------------------------------------------
 vtkTemporalInterpolator::vtkTemporalInterpolator()
 {
   this->DiscreteTimeStepInterval = 0.0; // non value
+  this->ResampleFactor           = 0;   // non value
+  this->Ratio  = 0.0;
+  this->DeltaT = 0.0;
+  this->Tfrac  = 0.0;
 }
 
 //----------------------------------------------------------------------------
@@ -54,6 +53,8 @@ void vtkTemporalInterpolator::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
 
+  os << indent << "ResampleFactor: "
+     << this->ResampleFactor << "\n";
   os << indent << "DiscreteTimeStepInterval: "
      << this->DiscreteTimeStepInterval << "\n";
 }
@@ -63,7 +64,7 @@ int vtkTemporalInterpolator::FillInputPortInformation(
   int port, 
   vtkInformation* info)
 {
-  if (port==0) {
+  if (port == 0) {
     info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkTemporalDataSet");
   }
   return 1;
@@ -90,16 +91,14 @@ int vtkTemporalInterpolator::RequestDataObject(
       vtkDataObject *output = outInfo->Get(vtkDataObject::DATA_OBJECT());
     
       if (!output || !output->IsA(input->GetClassName())) 
-        {
+{
         vtkDataObject* newOutput = input->NewInstance();
         newOutput->SetPipelineInformation(outInfo);
         newOutput->Delete();
-        this->GetOutputPortInformation(0)->Set(
-          vtkDataObject::DATA_EXTENT_TYPE(), newOutput->GetExtentType());
         }
       }
-    return 1;
-    }
+  return 1;
+}
   return 0;
 }
 */
@@ -114,9 +113,12 @@ int vtkTemporalInterpolator::RequestInformation (
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
 
-  double *inTimes;
-  int numTimes;
-  double outRange[2];
+  //
+  // find time on input
+  //
+  int     numTimes = 0;
+  double *inTimes  = NULL;
+  double  outRange[2];
 
   if (inInfo->Has(vtkStreamingDemandDrivenPipeline::TIME_STEPS()))
     {
@@ -129,46 +131,64 @@ int vtkTemporalInterpolator::RequestInformation (
     outRange[1] = inTimes[numTimes-1];
     outInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_RANGE(),
                  outRange,2);
-    // we throw out the discrete entries and our output is considered to be
-    // continuous
-    if (this->DiscreteTimeStepInterval<=0.0) 
-      {
-      // unset the time steps if they are set
-      if (outInfo->Has(vtkStreamingDemandDrivenPipeline::TIME_STEPS()))
-        {
-        outInfo->Remove(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
-        }
-      }
-    else 
-      {
-      //
-      // We know the input has got N time steps, 
-      // how many output steps are we capable of
-      // producing, and what are they.
-      //
-      if (numTimes>1) 
-        {
-        int NumberOfOutputTimeSteps = 1 + 
-          static_cast<int>(0.5+((outRange[1]-outRange[0])/this->DiscreteTimeStepInterval));
-
-        // Generate list of new output time step values
-        vtkstd::vector<double> OutputTimeValues;
-        for (int i=0; i<NumberOfOutputTimeSteps; i++) 
-          {
-          OutputTimeValues.push_back(
-            (double)(i)*this->DiscreteTimeStepInterval + outRange[0]);
-          }
-        outInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), 
-          &OutputTimeValues[0], NumberOfOutputTimeSteps);
-        }
-      else 
-        { 
-        vtkErrorMacro(<<"Not enough input time steps for interpolation");
-        return 0;
-        }
-      }
     }
 
+  // Can we continue
+  if (numTimes<2) 
+    {
+    vtkErrorMacro(<<"Not enough input time steps for interpolation");
+    return 0;
+    }
+
+  //
+  // Now compute the interpolated output times
+  //
+  if (this->DiscreteTimeStepInterval>0.0)
+    {
+    //
+    // We know the input has got N time steps, 
+    // how many output steps are we producing, and what are they.
+    //
+    int NumberOfOutputTimeSteps = 1 + 
+      static_cast<int>(0.5+((outRange[1]-outRange[0])/this->DiscreteTimeStepInterval));
+
+    // Generate list of new output time step values
+    vtkstd::vector<double> OutputTimeValues;
+    for (int i=0; i<NumberOfOutputTimeSteps; i++) 
+      {
+      OutputTimeValues.push_back(
+        (double)(i)*this->DiscreteTimeStepInterval + outRange[0]);
+      }
+    outInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), 
+      &OutputTimeValues[0], NumberOfOutputTimeSteps);
+    }
+  else if (this->ResampleFactor>0)
+    {
+    // Generate list of new output time step values
+    vtkstd::vector<double> OutputTimeValues;
+    OutputTimeValues.reserve(numTimes*this->ResampleFactor);
+    for (int i=1; i<numTimes; i++) 
+      {
+      double t0 = inTimes[i-1];
+      double t1 = inTimes[i];
+      double step = (t1-t0)/(double)this->ResampleFactor;
+      for (int j=0; j<this->ResampleFactor; j++) 
+        {
+        double newT = t0 + j*step;
+        OutputTimeValues.push_back(newT);
+        }
+      }
+    outInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), 
+      &OutputTimeValues[0], static_cast<int>(OutputTimeValues.size()));
+    }
+  else 
+    {
+    // unset the time steps if they are set
+    if (outInfo->Has(vtkStreamingDemandDrivenPipeline::TIME_STEPS()))
+      {
+      outInfo->Remove(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
+      }
+    }
   return 1;
 }
 
@@ -214,11 +234,14 @@ int vtkTemporalInterpolator::RequestData(
       {
       // pass the lowest data
       vtkDebugMacro(<<"Interpolation time below/== range : " << inTimes[0]);
-      vtkDataObject *in1 = inData->GetDataSet(0,0);
+      vtkDataObject *in1 = inData->GetTimeStep(0);
       out1 = in1->NewInstance();
       out1->ShallowCopy(in1);
-      outData->SetDataSet(upIdx,0,out1);
-//      outData->ShallowCopy(out1);
+      outData->SetTimeStep(upIdx, out1);
+      if (in1->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()))
+        {
+        out1->GetInformation()->Set(vtkDataObject::DATA_GEOMETRY_UNMODIFIED(),1);
+        }
       out1->Delete();
       }
     // above the range?
@@ -226,11 +249,14 @@ int vtkTemporalInterpolator::RequestData(
       {
       // pass the highest data
       vtkDebugMacro(<<"Interpolation time above/== range : " << inTimes[numInTimes-1] << " of " << numInTimes);
-      vtkDataObject *in1 = inData->GetDataSet(numInTimes-1,0);
+      vtkDataObject *in1 = inData->GetTimeStep(numInTimes-1);
       out1 = in1->NewInstance();
       out1->ShallowCopy(in1);
-      outData->SetDataSet(upIdx,0,out1);
-//      outData->ShallowCopy(out1);
+      outData->SetTimeStep(upIdx, out1);
+        if (in1->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()))
+          {
+          out1->GetInformation()->Set(vtkDataObject::DATA_GEOMETRY_UNMODIFIED(),1);
+          }
       out1->Delete();
       }
     // in the middle, interpolate
@@ -246,34 +272,50 @@ int vtkTemporalInterpolator::RequestData(
         {
         // pass the match
         vtkDebugMacro(<<"Interpolation time " << inTimes[i]);
-        vtkDataObject *in1 = inData->GetDataSet(i,0);
+        vtkDataObject *in1 = inData->GetTimeStep(i);
         out1 = in1->NewInstance();
         out1->ShallowCopy(in1);
-        outData->SetDataSet(upIdx,0,out1);
-//        outData->ShallowCopy(out1);
+        outData->SetTimeStep(upIdx, out1);
+        if (in1->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()))
+          {
+          out1->GetInformation()->Set(vtkDataObject::DATA_GEOMETRY_UNMODIFIED(),1);
+          }
         out1->Delete();
         }
       else
         {
         // interpolate i-1 and i
-        vtkDataObject *in1 = inData->GetDataSet(i-1,0);
-        vtkDataObject *in2 = inData->GetDataSet(i,0);
-        double ratio = (upTimes[upIdx]-inTimes[i-1])/(inTimes[i] - inTimes[i-1]);
+        vtkDataObject *in1 = inData->GetTimeStep(i-1);
+        vtkDataObject *in2 = inData->GetTimeStep(i);
+        this->Ratio  = (upTimes[upIdx]-inTimes[i-1])/(inTimes[i] - inTimes[i-1]);
+        this->Tfrac  = (upTimes[upIdx]-inTimes[i-1]);
+        this->DeltaT = (inTimes[i] - inTimes[i-1]);
         vtkDebugMacro(<<"Interpolation times " << inTimes[i-1] << "->" << inTimes[i] 
-          << " : " << upTimes[upIdx] << " Interpolation ratio " << ratio );
-        out1 = this->InterpolateDataObject(in1,in2,ratio);
-        outData->SetDataSet(upIdx,0,out1);
-//        outData->ShallowCopy(out1);
+          << " : " << upTimes[upIdx] << " Interpolation ratio " << this->Ratio );
+        out1 = this->InterpolateDataObject(in1,in2,this->Ratio);
+        // stamp this new dataset with a time key
+        out1->GetInformation()->Set(vtkDataObject::DATA_TIME_STEPS(), 
+                                 upTimes, numUpTimes);
+        outData->SetTimeStep(upIdx, out1);
         out1->Delete();
         }
-      out1->GetInformation()->Set(vtkDataObject::DATA_TIME_STEPS(), 
+      outData->GetInformation()->Set(vtkDataObject::DATA_TIME_STEPS(), 
                                  &upTimes[upIdx], 1);
       }
     }
 
-  // set the resulting times
+  // @TODO remove this when we move to new time framework
+  // stamp the new temporal dataset with a time key (old style of management)
   outData->GetInformation()->Set(vtkDataObject::DATA_TIME_STEPS(), 
                                  upTimes, numUpTimes);
+
+  vtkSmartPointer<vtkDoubleArray> originalTimes = vtkSmartPointer<vtkDoubleArray>::New();
+  originalTimes->SetName("OriginalTimeSteps");
+  originalTimes->SetNumberOfTuples(numInTimes);
+  for (int i=0; i<numInTimes; i++) {
+    originalTimes->SetValue(i, inTimes[i]);
+  }
+  outData->GetFieldData()->AddArray(originalTimes);
 
   return 1;
 }
@@ -406,51 +448,49 @@ vtkDataObject *vtkTemporalInterpolator
     vtkDataSet *inds2 = vtkDataSet::SafeDownCast(in2);
     return this->InterpolateDataSet(inds1, inds2, ratio);
     }
-  else if (vtkMultiGroupDataSet::SafeDownCast(in1)) 
+  else if (vtkCompositeDataSet::SafeDownCast(in1)) 
     {
-    vtkMultiGroupDataSet *mgds[2];
-    mgds[0] = vtkMultiGroupDataSet::SafeDownCast(in1);
-    mgds[1] = vtkMultiGroupDataSet::SafeDownCast(in2);
+    vtkCompositeDataSet*mgds[2];
+    mgds[0] = vtkCompositeDataSet::SafeDownCast(in1);
+    mgds[1] = vtkCompositeDataSet::SafeDownCast(in2);
 
+    // It is essential that mgds[0] an mgds[1] has the same structure.
     //
     // We need to loop over blocks etc and build up a new dataset
     //
-    vtkMultiGroupDataSet *output = mgds[0]->NewInstance();
-    int numGroups = mgds[0]->GetNumberOfGroups();
-    output->SetNumberOfGroups(numGroups);
-    //
-    for (int g=0; g<numGroups; ++g) 
+    vtkCompositeDataSet *output = mgds[0]->NewInstance();
+    output->CopyStructure(mgds[0]);
+    vtkSmartPointer<vtkCompositeDataIterator> iter;
+    iter.TakeReference(mgds[0]->NewIterator());
+
+    for (iter->InitTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextItem())
       {
-      int numDataSets = mgds[0]->GetNumberOfDataSets(g);
-      output->SetNumberOfDataSets(g,numDataSets);
-      for (int d=0; d<numDataSets; ++d) 
+      vtkDataObject* dataobj1 = iter->GetCurrentDataObject();
+      vtkDataObject* dataobj2 = mgds[1]->GetDataSet(iter);
+      if (!dataobj1 || !dataobj2) 
         {
-        // These multigroup dataset can have null data, it's bad, but
-        // we'll just skip the rest of that bundle
-        vtkDataObject *dataobj1 = mgds[0]->GetDataSet(g,d);
-        vtkDataObject *dataobj2 = mgds[1]->GetDataSet(g,d);
-        if (!dataobj1 || !dataobj2) 
-          {
-          vtkWarningMacro
-            (
-             "The MultiGroup datasets were not identical in structure : Group " 
-             << g << " Dataset " << d << " was skipped");
-          continue;
-          }
-        vtkDataObject *result = 
-          this->InterpolateDataObject(dataobj1, dataobj2, ratio);
-        if (result) 
-          {
-          output->SetDataSet(g, d, result); 
-          result->Delete();
-          }
-        else 
-          {
-          vtkErrorMacro(<<"Unexpected error during interpolation");
-          // need to clear up memory we may have allocated and lost :(
-          return NULL;
-          }
+        vtkWarningMacro(
+          "The composite datasets were not identical in structure.");
+        continue;
         }
+      vtkDataObject *result = 
+        this->InterpolateDataObject(dataobj1, dataobj2, ratio);
+      if (result)
+        {
+        output->SetDataSet(iter, result);
+        result->Delete();
+        }
+      else
+        {
+        vtkErrorMacro(<<"Unexpected error during interpolation");
+        // need to clear up memory we may have allocated and lost :(
+        return NULL;
+        }
+      }
+    if (in1->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()) &&
+        in2->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()))
+      {
+      output->GetInformation()->Set(vtkDataObject::DATA_GEOMETRY_UNMODIFIED(),1);
       }
     return output;
     }
@@ -480,29 +520,40 @@ vtkDataSet *vtkTemporalInterpolator
   vtkPointSet *outPointSet = vtkPointSet::SafeDownCast(output);
   if (inPointSet1 && inPointSet2) 
     {
-    vtkDataArray *arrays[2];
-    arrays[0] = inPointSet1->GetPoints()->GetData();
-    arrays[1] = inPointSet2->GetPoints()->GetData();
+    vtkDataArray *outarray = NULL;
+    vtkPoints *outpoints;
 
-    // allocate double for output if input is double - otherwise float
-    // do a quick check to see if all arrays have the same number of tuples
-    if (!this->VerifyArrays(arrays, 2)) 
+    if (inPointSet1->GetNumberOfPoints()>0 && inPointSet2->GetNumberOfPoints()>0)
       {
-      vtkWarningMacro
-        ("Interpolation aborted for points because the number of "
-         "tuples/components in each time step are different");
-      }
-    vtkDataArray *outarray = 
-      this->InterpolateDataArray(
-        ratio, arrays,arrays[0]->GetNumberOfTuples());
+      vtkDataArray *arrays[2];
+      arrays[0] = inPointSet1->GetPoints()->GetData();
+      arrays[1] = inPointSet2->GetPoints()->GetData();
 
-    // Do not shallow copy points from either input, because otherwise when
-    // we set the actual point coordinate data we overwrite the original
-    // we must instantiate a new points object 
-    // (ie we override the copystrucure above)
-    vtkPoints *inpoints = inPointSet1->GetPoints();
-    vtkPoints *outpoints = inpoints->NewInstance();
-    outPointSet->SetPoints(outpoints);
+      // allocate double for output if input is double - otherwise float
+      // do a quick check to see if all arrays have the same number of tuples
+      if (!this->VerifyArrays(arrays, 2)) 
+        {
+        vtkWarningMacro
+          ("Interpolation aborted for points because the number of "
+           "tuples/components in each time step are different");
+        }
+      outarray = this->InterpolateDataArray(
+          ratio, arrays,arrays[0]->GetNumberOfTuples());
+      // Do not shallow copy points from either input, because otherwise when
+      // we set the actual point coordinate data we overwrite the original
+      // we must instantiate a new points object 
+      // (ie we override the copystrucure above)
+      vtkPoints *inpoints = inPointSet1->GetPoints();
+      outpoints = inpoints->NewInstance();
+      outPointSet->SetPoints(outpoints);
+      }
+    else
+      {
+      // not much we can do really
+      outpoints = vtkPoints::New();
+      outPointSet->SetPoints(outpoints);
+      }
+
     if (vtkDoubleArray::SafeDownCast(outarray)) 
       {
       outpoints->SetDataTypeToDouble();
@@ -511,10 +562,13 @@ vtkDataSet *vtkTemporalInterpolator
       {
       outpoints->SetDataTypeToFloat();
       }
-    outpoints->SetNumberOfPoints(arrays[0]->GetNumberOfTuples());
+    outpoints->SetNumberOfPoints(inPointSet1->GetNumberOfPoints());
     outpoints->SetData(outarray);
     outpoints->Delete();
-    outarray->Delete();
+    if (outarray)
+      {
+      outarray->Delete();
+      }
     }
   //
   // Interpolate pointdata if present
@@ -603,6 +657,11 @@ vtkDataSet *vtkTemporalInterpolator
     output->GetCellData()->AddArray(outarray);
     outarray->Delete();
     }
+  if (in1->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()) &&
+      in2->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()))
+    {
+    output->GetInformation()->Set(vtkDataObject::DATA_GEOMETRY_UNMODIFIED(),1);
+    }
   return output;
 }
 
@@ -619,18 +678,18 @@ void vtkTemporalInterpolatorExecute(vtkTemporalInterpolator *,
                                     T *)
 {
   T *outData = static_cast<T*>(output->GetVoidPointer(0));
-  T *inData1 = static_cast<T*>(arrays[0]->GetVoidPointer(0));
-  T *inData2 = static_cast<T*>(arrays[1]->GetVoidPointer(0));
+  T *inData0 = static_cast<T*>(arrays[0]->GetVoidPointer(0));
+  T *inData1 = static_cast<T*>(arrays[1]->GetVoidPointer(0));
 
   double oneMinusRatio = 1.0 - ratio;
 
   unsigned long idx;
   for (idx = 0; idx < static_cast<unsigned long>(numTuple*numComp); ++idx)
     {
-    *outData = static_cast<T>((*inData1)*oneMinusRatio + (*inData2)*ratio);
+    *outData = static_cast<T>((*inData0)*oneMinusRatio + (*inData1)*ratio);
     outData++;
+    inData0++;
     inData1++;
-    inData2++;
   }
 }
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkType.h,v $
+  Module:    vtkType.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -52,6 +52,13 @@
    VTK_TYPE_CONVERT_UI64_TO_DOUBLE are both defined.  */
 #define VTK_UNSIGNED___INT64   19
 
+/* These types are required by vtkVariant and vtkVariantArray */
+#define VTK_VARIANT 20
+#define VTK_OBJECT 21
+
+/* Storage for Unicode strings */
+#define VTK_UNICODE_STRING 22
+
 /*--------------------------------------------------------------------------*/
 /* Define a unique integer identifier for each vtkDataObject type.          */
 /* When adding a new data type here, make sure to update                    */
@@ -79,6 +86,11 @@
 #define VTK_GRAPH                          20
 #define VTK_TREE                           21
 #define VTK_SELECTION                      22
+#define VTK_DIRECTED_GRAPH                 23
+#define VTK_UNDIRECTED_GRAPH               24
+#define VTK_MULTIPIECE_DATA_SET            25
+#define VTK_DIRECTED_ACYCLIC_GRAPH         26
+#define VTK_ARRAY_DATA                     27
 
 /*--------------------------------------------------------------------------*/
 /* Define a casting macro for use by the constants below.  */

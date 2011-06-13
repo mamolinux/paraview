@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVLODActor.h,v $
+  Module:    vtkPVLODActor.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -32,7 +32,7 @@ class vtkMapper;
 class VTK_EXPORT vtkPVLODActor : public vtkActor
 {
 public:
-  vtkTypeRevisionMacro(vtkPVLODActor,vtkActor);
+  vtkTypeMacro(vtkPVLODActor,vtkActor);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   static vtkPVLODActor *New();

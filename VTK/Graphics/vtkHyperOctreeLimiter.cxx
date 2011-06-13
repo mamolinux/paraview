@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkHyperOctreeLimiter.cxx,v $
+  Module:    vtkHyperOctreeLimiter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -29,7 +29,6 @@
 #include "vtkCellType.h"
 #include "vtkDoubleArray.h"
 
-vtkCxxRevisionMacro(vtkHyperOctreeLimiter, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkHyperOctreeLimiter);
 
 //----------------------------------------------------------------------------
@@ -376,7 +375,7 @@ void vtkHyperOctreeLimiter::AddInteriorAttributes(vtkHyperOctreeCursor *incursor
         {
         double now = this->AccumScratch[pos];
         //cerr << "w " << now << endl;
-        double contr = (double)ida->GetComponent(iid, j) * weight;
+        double contr = static_cast<double>(ida->GetComponent(iid, j)) * weight;
         //cerr << "c " << contr << endl;
         this->AccumScratch[pos++] = now + contr;
         }
@@ -393,7 +392,7 @@ void vtkHyperOctreeLimiter::AddInteriorAttributes(vtkHyperOctreeCursor *incursor
       for (int j = 0; j < ncomp; j++)
         {
         double now = this->AccumScratch[pos];
-        double contr = (double)ida->GetComponent(iid, j) * weight;
+        double contr = static_cast<double>(ida->GetComponent(iid, j)) * weight;
         this->AccumScratch[pos++] = now+contr;
         }
       }
@@ -425,7 +424,7 @@ int vtkHyperOctreeLimiter::FillInputPortInformation(int, vtkInformation *info)
 //----------------------------------------------------------------------------
 int vtkHyperOctreeLimiter::FillOutputPortInformation(int, vtkInformation *info)
 {
-  info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkHyperOctree");
+  info->Set(vtkDataObject::DATA_TYPE_NAME(), "vtkHyperOctree");
   return 1;
 }
 

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkMPICompositeManager.h,v $
+  Module:    vtkMPICompositeManager.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,7 +25,7 @@ class VTK_EXPORT vtkMPICompositeManager : public vtkCompositeRenderManager
 {
 public:
   static vtkMPICompositeManager* New();
-  vtkTypeRevisionMacro(vtkMPICompositeManager, vtkCompositeRenderManager);
+  vtkTypeMacro(vtkMPICompositeManager, vtkCompositeRenderManager);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

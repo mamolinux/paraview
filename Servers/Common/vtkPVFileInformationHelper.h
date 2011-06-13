@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVFileInformationHelper.h,v $
+  Module:    vtkPVFileInformationHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -31,7 +31,7 @@ class VTK_EXPORT vtkPVFileInformationHelper : public vtkObject
 {
 public:
   static vtkPVFileInformationHelper* New();
-  vtkTypeRevisionMacro(vtkPVFileInformationHelper, vtkObject);
+  vtkTypeMacro(vtkPVFileInformationHelper, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

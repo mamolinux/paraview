@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaView
-   Module:    $RCSfile: pqSignalAdaptorKeyFrameTime.h,v $
+   Module:    pqSignalAdaptorKeyFrameTime.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -45,8 +45,8 @@ class pqAnimationScene;
 /// clock time range.
 class PQCOMPONENTS_EXPORT pqSignalAdaptorKeyFrameTime : public QObject
 {
-  Q_OBJECT;
-  Q_PROPERTY(double normalizedTime READ normalizedTime WRITE setNormalizedTime);
+  Q_OBJECT
+  Q_PROPERTY(double normalizedTime READ normalizedTime WRITE setNormalizedTime)
 public:
   /// Constructor. \c object is the QObject showing the time in the GUI
   /// \c propertyname is the Qt property to get/set the GUI's time value

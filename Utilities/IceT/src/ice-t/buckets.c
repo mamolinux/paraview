@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: buckets.c,v 1.1 2003/06/17 18:38:54 andy Exp $ */
+/* Id */
 
 #include <GL/ice-t_buckets.h>
 #include <GL/ice-t.h>

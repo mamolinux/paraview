@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkRenderer.cxx,v $
+  Module:    vtkRenderer.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -14,40 +14,48 @@
 =========================================================================*/
 #include "vtkRenderer.h"
 
+#include "vtkAreaPicker.h"
 #include "vtkAssemblyNode.h"
 #include "vtkAssemblyPath.h"
 #include "vtkCamera.h"
 #include "vtkCommand.h"
-#include "vtkCuller.h"
 #include "vtkCullerCollection.h"
+#include "vtkCuller.h"
 #include "vtkFrustumCoverageCuller.h"
 #include "vtkGraphicsFactory.h"
-#include "vtkLight.h"
+#include "vtkHardwareSelector.h"
 #include "vtkLightCollection.h"
+#include "vtkLight.h"
 #include "vtkMath.h"
 #include "vtkMatrix4x4.h"
 #include "vtkOutputWindow.h"
+#include "vtkPainterPolyDataMapper.h"
 #include "vtkPicker.h"
-#include "vtkAreaPicker.h"
 #include "vtkProp3DCollection.h"
+#include "vtkPropCollection.h"
+#include "vtkRendererDelegate.h"
 #include "vtkRenderWindow.h"
 #include "vtkTimerLog.h"
 #include "vtkVolume.h"
-#include "vtkPropCollection.h"
+#include "vtkRenderPass.h"
+#include "vtkRenderState.h"
+#include "vtkTexture.h"
+
+vtkCxxSetObjectMacro(vtkRenderer, Delegate, vtkRendererDelegate);
+vtkCxxSetObjectMacro(vtkRenderer, Pass, vtkRenderPass);
+vtkCxxSetObjectMacro(vtkRenderer, BackgroundTexture, vtkTexture);
+
+#if !defined(VTK_LEGACY_REMOVE)
 #include "vtkIdentColoredPainter.h"
-#include "vtkPainterPolyDataMapper.h"
-#include "vtkPolyDataPainter.h"
-
-vtkCxxRevisionMacro(vtkRenderer, "$Revision: 1.235 $");
-
 vtkCxxSetObjectMacro(vtkRenderer, IdentPainter, vtkIdentColoredPainter);
+#endif
 
 //----------------------------------------------------------------------------
 // Needed when we don't use the vtkStandardNewMacro.
 vtkInstantiatorNewMacro(vtkRenderer);
 //----------------------------------------------------------------------------
 
-// Create a vtkRenderer with a black background, a white ambient light, 
+// Create a vtkRenderer with a black background, a white ambient light,
 // two-sided lighting turned on, a viewport of (0,0,1,1), and backface culling
 // turned off.
 vtkRenderer::vtkRenderer()
@@ -61,17 +69,17 @@ vtkRenderer::vtkRenderer()
 
   this->AllocatedRenderTime = 100;
   this->TimeFactor = 1.0;
-  
+
   this->CreatedLight = NULL;
   this->AutomaticLightCreation = 1;
-  
+
   this->TwoSidedLighting        = 1;
   this->BackingStore            = 0;
   this->BackingImage            = NULL;
   this->BackingStoreSize[0]     = -1;
-  this->BackingStoreSize[1]     = -1;  
+  this->BackingStoreSize[1]     = -1;
   this->LastRenderTimeInSeconds = -1.0;
-  
+
   this->RenderWindow = NULL;
   this->Lights  =  vtkLightCollection::New();
   this->Actors  =  vtkActorCollection::New();
@@ -88,6 +96,7 @@ vtkRenderer::vtkRenderer()
   this->PathArrayCount = 0;
 
   this->Layer                    = 0;
+  this->PreserveDepthBuffer = 0;
 
   this->ComputedVisiblePropBounds[0] = VTK_DOUBLE_MAX;
   this->ComputedVisiblePropBounds[1] = -VTK_DOUBLE_MAX;
@@ -97,33 +106,42 @@ vtkRenderer::vtkRenderer()
   this->ComputedVisiblePropBounds[5] = -VTK_DOUBLE_MAX;
 
   this->Interactive              = 1;
-  this->Cullers = vtkCullerCollection::New();  
+  this->Cullers = vtkCullerCollection::New();
   vtkFrustumCoverageCuller *cull = vtkFrustumCoverageCuller::New();
   this->Cullers->AddItem(cull);
-  cull->Delete();  
-  
+  cull->Delete();
+
   // a value of 0 indicates it is uninitialized
   this->NearClippingPlaneTolerance = 0;
 
   this->Erase = 1;
   this->Draw = 1;
 
+#if !defined(VTK_LEGACY_REMOVE)
   this->SelectMode = vtkRenderer::NOT_SELECTING;
   this->SelectConst = 1;
   this->PropsSelectedFrom = NULL;
   this->PropsSelectedFromCount = 0;
   this->IdentPainter = NULL;
-  
+#endif
+
   this->UseDepthPeeling=0;
   this->OcclusionRatio=0.0;
   this->MaximumNumberOfPeels=4;
   this->LastRenderingUsedDepthPeeling=0;
+
+  this->Selector = 0;
+  this->Delegate=0;
+  this->Pass=0;
+
+  this->TexturedBackground = false;
+  this->BackgroundTexture = NULL;
 }
 
 vtkRenderer::~vtkRenderer()
 {
   this->SetRenderWindow( NULL );
-  
+
   if (this->ActiveCamera)
     {
     this->ActiveCamera->UnRegister(this);
@@ -140,7 +158,7 @@ vtkRenderer::~vtkRenderer()
     {
     delete [] this->BackingImage;
     }
-  
+
   this->Actors->Delete();
   this->Actors = NULL;
   this->Volumes->Delete();
@@ -150,6 +168,7 @@ vtkRenderer::~vtkRenderer()
   this->Cullers->Delete();
   this->Cullers = NULL;
 
+#if !defined(VTK_LEGACY_REMOVE)
   if ( this->PropsSelectedFrom)
     {
     delete [] this->PropsSelectedFrom;
@@ -161,20 +180,40 @@ vtkRenderer::~vtkRenderer()
     this->IdentPainter->Delete();
     this->IdentPainter = NULL;
     }
+#endif
 
+  if(this->Delegate!=0)
+    {
+    this->Delegate->UnRegister(this);
+    }
+  if(this->Pass!=0)
+    {
+    this->Pass->UnRegister(this);
+    }
+
+  if(this->BackgroundTexture != NULL)
+    {
+    this->BackgroundTexture->Delete();
+    }
 }
 
-// return the correct type of Renderer 
+// return the correct type of Renderer
 vtkRenderer *vtkRenderer::New()
-{ 
+{
   // First try to create the object from the vtkObjectFactory
   vtkObject* ret = vtkGraphicsFactory::CreateInstance("vtkRenderer");
-  return (vtkRenderer *)ret;
+  return static_cast<vtkRenderer *>(ret);
 }
 
 // Concrete render method.
 void vtkRenderer::Render(void)
 {
+  if(this->Delegate!=0 && this->Delegate->GetUsed())
+    {
+      this->Delegate->Render(this);
+      return;
+    }
+
   double   t1, t2;
   int      i;
   vtkProp  *aProp;
@@ -192,24 +231,24 @@ void vtkRenderer::Render(void)
   this->InvokeEvent(vtkCommand::StartEvent,NULL);
 
   size = this->RenderWindow->GetSize();
-  
+
   // if backing store is on and we have a stored image
   if (this->BackingStore && this->BackingImage &&
       this->MTime < this->RenderTime &&
       this->ActiveCamera->GetMTime() < this->RenderTime &&
       this->RenderWindow->GetMTime() < this->RenderTime &&
       this->BackingStoreSize[0] == size[0] &&
-      this->BackingStoreSize[1] == size[1])      
+      this->BackingStoreSize[1] == size[1])
     {
     int mods = 0;
     vtkLight *light;
-    
+
     // now we just need to check the lights and actors
     vtkCollectionSimpleIterator sit;
-    for(this->Lights->InitTraversal(sit); 
+    for(this->Lights->InitTraversal(sit);
         (light = this->Lights->GetNextLight(sit)); )
       {
-      if (light->GetSwitch() && 
+      if (light->GetSwitch() &&
           light->GetMTime() > this->RenderTime)
         {
         mods = 1;
@@ -217,10 +256,10 @@ void vtkRenderer::Render(void)
         }
       }
     vtkCollectionSimpleIterator pit;
-    for (this->Props->InitTraversal(pit); 
+    for (this->Props->InitTraversal(pit);
          (aProp = this->Props->GetNextProp(pit)); )
       {
-      // if it's invisible, we can skip the rest 
+      // if it's invisible, we can skip the rest
       if (aProp->GetVisibility())
         {
         if (aProp->GetRedrawMTime() > this->RenderTime)
@@ -230,19 +269,23 @@ void vtkRenderer::Render(void)
           }
         }
       }
-    
+
     completed_mod_check:
 
     if (!mods)
       {
       int rx1, ry1, rx2, ry2;
-      
+
       // backing store should be OK, lets use it
       // calc the pixel range for the renderer
-      rx1 = (int)(this->Viewport[0]*(this->RenderWindow->GetSize()[0] - 1));
-      ry1 = (int)(this->Viewport[1]*(this->RenderWindow->GetSize()[1] - 1));
-      rx2 = (int)(this->Viewport[2]*(this->RenderWindow->GetSize()[0] - 1));
-      ry2 = (int)(this->Viewport[3]*(this->RenderWindow->GetSize()[1] - 1));
+      rx1 = static_cast<int>(this->Viewport[0]*
+                             (this->RenderWindow->GetSize()[0] - 1));
+      ry1 = static_cast<int>(this->Viewport[1]*
+                             (this->RenderWindow->GetSize()[1] - 1));
+      rx2 = static_cast<int>(this->Viewport[2]*
+                             (this->RenderWindow->GetSize()[0] - 1));
+      ry2 = static_cast<int>(this->Viewport[3]*
+                             (this->RenderWindow->GetSize()[1] - 1));
       this->RenderWindow->SetPixelData(rx1,ry1,rx2,ry2,this->BackingImage,0);
       this->InvokeEvent(vtkCommand::EndEvent,NULL);
       return;
@@ -255,7 +298,7 @@ void vtkRenderer::Render(void)
   // maybe re-ordered by the cullers. Also create the
   // sublists for the props that need ray casting, and
   // the props that need to be rendered into an image.
-  // Fill these in later (in AllocateTime) - get a 
+  // Fill these in later (in AllocateTime) - get a
   // count of them there too
   if ( this->Props->GetNumberOfItems() > 0 )
     {
@@ -268,7 +311,7 @@ void vtkRenderer::Render(void)
 
   this->PropArrayCount = 0;
   vtkCollectionSimpleIterator pit;
-  for ( this->Props->InitTraversal(pit); 
+  for ( this->Props->InitTraversal(pit);
         (aProp = this->Props->GetNextProp(pit)); )
     {
     if ( aProp->GetVisibility() )
@@ -276,7 +319,7 @@ void vtkRenderer::Render(void)
       this->PropArray[this->PropArrayCount++] = aProp;
       }
     }
-  
+
   if ( this->PropArrayCount == 0 )
     {
     vtkDebugMacro( << "There are no visible props!" );
@@ -290,10 +333,20 @@ void vtkRenderer::Render(void)
     }
 
   // do the render library specific stuff
-  this->DeviceRender();
+  if(this->Pass!=0)
+    {
+    vtkRenderState s(this);
+    s.SetPropArrayAndCount(this->PropArray,this->PropArrayCount);
+    s.SetFrameBuffer(0);
+    this->Pass->Render(&s);
+    }
+  else
+    {
+    this->DeviceRender();
+    }
 
   // If we aborted, restore old estimated times
-  // Setting the allocated render time to zero also sets the 
+  // Setting the allocated render time to zero also sets the
   // estimated render time to zero, so that when we add back
   // in the old value we have set it correctly.
   if ( this->RenderWindow->GetAbortRender() )
@@ -318,30 +371,30 @@ void vtkRenderer::Render(void)
       {
       delete [] this->BackingImage;
       }
-    
+
     int rx1, ry1, rx2, ry2;
-    
+
     // backing store should be OK, lets use it
     // calc the pixel range for the renderer
-    rx1 = (int)(this->Viewport[0]*(size[0] - 1));
-    ry1 = (int)(this->Viewport[1]*(size[1] - 1));
-    rx2 = (int)(this->Viewport[2]*(size[0] - 1));
-    ry2 = (int)(this->Viewport[3]*(size[1] - 1));
+    rx1 = static_cast<int>(this->Viewport[0]*(size[0] - 1));
+    ry1 = static_cast<int>(this->Viewport[1]*(size[1] - 1));
+    rx2 = static_cast<int>(this->Viewport[2]*(size[0] - 1));
+    ry2 = static_cast<int>(this->Viewport[3]*(size[1] - 1));
     this->BackingImage = this->RenderWindow->GetPixelData(rx1,ry1,rx2,ry2,0);
     this->BackingStoreSize[0] = size[0];
     this->BackingStoreSize[1] = size[1];
     }
-    
+
 
   // If we aborted, do not record the last render time.
-  // Lets play around with determining the acuracy of the 
-  // EstimatedRenderTimes.  We can try to adjust for bad 
+  // Lets play around with determining the acuracy of the
+  // EstimatedRenderTimes.  We can try to adjust for bad
   // estimates with the TimeFactor.
   if ( ! this->RenderWindow->GetAbortRender() )
     {
     // Measure the actual RenderTime
     t2 = vtkTimerLog::GetUniversalTime();
-    this->LastRenderTimeInSeconds = (double) (t2 - t1);
+    this->LastRenderTimeInSeconds = static_cast<double>(t2 - t1);
 
     if (this->LastRenderTimeInSeconds == 0.0)
       {
@@ -363,7 +416,7 @@ void vtkRenderer::DeviceRenderTranslucentPolygonalGeometry()
   // because UpdateTranslucentPolygonalGeometry() will eventually call
   // vtkOpenGLActor::Render() that uses this flag.
   this->LastRenderingUsedDepthPeeling=0;
-  
+
   this->UpdateTranslucentPolygonalGeometry();
 }
 
@@ -394,8 +447,8 @@ int vtkRenderer::UpdateCamera ()
     }
 
   // update the viewing transformation
-  this->ActiveCamera->Render((vtkRenderer *)this); 
-  
+  this->ActiveCamera->Render(this);
+
   return 1;
 }
 
@@ -412,7 +465,7 @@ int vtkRenderer::UpdateLightsGeometryToFollowCamera()
   lightMatrix = camera->GetCameraLightTransformMatrix();
 
   vtkCollectionSimpleIterator sit;
-  for(this->Lights->InitTraversal(sit); 
+  for(this->Lights->InitTraversal(sit);
       (light = this->Lights->GetNextLight(sit)); )
     {
     if (light->LightTypeIsSceneLight())
@@ -431,7 +484,7 @@ int vtkRenderer::UpdateLightsGeometryToFollowCamera()
       {
       light->SetTransformMatrix(lightMatrix);
       }
-    else 
+    else
       {
       vtkErrorMacro(<< "light has unknown light type");
       }
@@ -441,15 +494,15 @@ int vtkRenderer::UpdateLightsGeometryToFollowCamera()
 
 int vtkRenderer::UpdateLightGeometry()
 {
-  if (this->LightFollowCamera) 
+  if (this->LightFollowCamera)
     {
     // only update the light's geometry if this Renderer is tracking
     // this lights.  That allows one renderer to view the lights that
     // another renderer is setting up.
-  
+
     return this->UpdateLightsGeometryToFollowCamera();
     }
-  
+
   return 1;
 }
 
@@ -467,14 +520,14 @@ void vtkRenderer::AllocateTime()
   // Give each of the cullers a chance to modify allocated rendering time
   // for the entire set of props. Each culler returns the total time given
   // by AllocatedRenderTime for all props. Each culler is required to
-  // place any props that have an allocated render time of 0.0 
+  // place any props that have an allocated render time of 0.0
   // at the end of the list. The PropArrayCount value that is
   // returned is the number of non-zero, visible actors.
   // Some cullers may do additional sorting of the list (by distance,
   // importance, etc).
   //
-  // The first culler will initialize all the allocated render times. 
-  // Any subsequent culling will multiply the new render time by the 
+  // The first culler will initialize all the allocated render times.
+  // Any subsequent culling will multiply the new render time by the
   // existing render time for an actor.
 
   totalTime = this->PropArrayCount;
@@ -482,11 +535,11 @@ void vtkRenderer::AllocateTime()
 
   // It is very likely that the culler framework will call our
   // GetActiveCamera (say, to get the view frustrum planes for example).
-  // This does not reset the camera anymore. If no camera has been 
+  // This does not reset the camera anymore. If no camera has been
   // created though, we want it not only to be created but also reset
   // so that it behaves nicely for people who never bother with the camera
   // (i.e. neither call GetActiveCamera or ResetCamera). Of course,
-  // it is very likely that the camera has already been created 
+  // it is very likely that the camera has already been created
   // (guaranteed if this renderer is being rendered as part of a
   // vtkRenderWindow).
 
@@ -500,9 +553,7 @@ void vtkRenderer::AllocateTime()
        (aCuller=this->Cullers->GetNextCuller(sit));)
     {
     totalTime =
-      aCuller->Cull((vtkRenderer *)this, 
-                    this->PropArray, this->PropArrayCount,
-                    initialized );
+      aCuller->Cull(this,this->PropArray, this->PropArrayCount,initialized );
     }
 
   // loop through all props and set the AllocatedRenderTime
@@ -518,26 +569,27 @@ void vtkRenderer::AllocateTime()
     // (all prop's AllocatedRenderTime added together) would be equal
     // to the renderer's AllocatedRenderTime.
     aProp->
-      SetAllocatedRenderTime(( renderTime / totalTime ) * 
-                             this->AllocatedRenderTime, 
-                             this );  
+      SetAllocatedRenderTime(( renderTime / totalTime ) *
+                             this->AllocatedRenderTime,
+                             this );
     }
 }
 
-// Ask actors to render themselves. As a side effect will cause 
+// Ask actors to render themselves. As a side effect will cause
 // visualization network to update.
 int vtkRenderer::UpdateGeometry()
 {
   int        i;
-  
+
   this->NumberOfPropsRendered = 0;
 
-  if ( this->PropArrayCount == 0 ) 
+  if ( this->PropArrayCount == 0 )
     {
     this->InvokeEvent(vtkCommand::EndEvent,NULL);
     return 0;
     }
 
+#if !defined(VTK_LEGACY_REMOVE)
   if (this->SelectMode != vtkRenderer::NOT_SELECTING)
     {
     //we are doing a visible polygon selection instead of a normal render
@@ -546,10 +598,24 @@ int vtkRenderer::UpdateGeometry()
     this->InvokeEvent(vtkCommand::EndEvent,NULL);
     this->RenderTime.Modified();
 
-    vtkDebugMacro( << "Rendered " << 
+    vtkDebugMacro( << "Rendered " <<
                    this->NumberOfPropsRendered << " actors" );
 
     return ret;
+    }
+#endif
+
+  if (this->Selector)
+    {
+    // When selector is present, we are performing a selection,
+    // so do the selection rendering pass instead of the normal passes.
+    // Delegate the rendering of the props to the selector itself.
+    this->NumberOfPropsRendered = this->Selector->Render(this,
+      this->PropArray, this->PropArrayCount);
+    this->InvokeEvent(vtkCommand::EndEvent,NULL);
+    this->RenderTime.Modified();
+    vtkDebugMacro("Rendered " << this->NumberOfPropsRendered << " actors" );
+    return this->NumberOfPropsRendered;
     }
 
   // We can render everything because if it was
@@ -558,20 +624,20 @@ int vtkRenderer::UpdateGeometry()
   // no time (culled) it would have been removed from
   // the list
 
-  // loop through props and give them a chance to 
+  // loop through props and give them a chance to
   // render themselves as opaque geometry
   for ( i = 0; i < this->PropArrayCount; i++ )
-    { 
-    this->NumberOfPropsRendered += 
+    {
+    this->NumberOfPropsRendered +=
       this->PropArray[i]->RenderOpaqueGeometry(this);
     }
-  
+
   // do the render library specific stuff about translucent polygonal geometry.
   // As it can be expensive, do a quick check if we can skip this step
   int hasTranslucentPolygonalGeometry=0;
   for ( i = 0; !hasTranslucentPolygonalGeometry && i < this->PropArrayCount;
         i++ )
-    { 
+    {
     hasTranslucentPolygonalGeometry=
       this->PropArray[i]->HasTranslucentPolygonalGeometry();
     }
@@ -579,29 +645,27 @@ int vtkRenderer::UpdateGeometry()
     {
     this->DeviceRenderTranslucentPolygonalGeometry();
     }
-  
-  
-    
-  // loop through props and give them a chance to 
+
+  // loop through props and give them a chance to
   // render themselves as volumetric geometry.
   for ( i = 0; i < this->PropArrayCount; i++ )
     {
-    this->NumberOfPropsRendered += 
+    this->NumberOfPropsRendered +=
       this->PropArray[i]->RenderVolumetricGeometry(this);
     }
-  
-  // loop through props and give them a chance to 
+
+  // loop through props and give them a chance to
   // render themselves as an overlay (or underlay)
   for ( i = 0; i < this->PropArrayCount; i++ )
     {
-    this->NumberOfPropsRendered += 
+    this->NumberOfPropsRendered +=
       this->PropArray[i]->RenderOverlay(this);
     }
 
   this->InvokeEvent(vtkCommand::EndEvent,NULL);
   this->RenderTime.Modified();
 
-  vtkDebugMacro( << "Rendered " << 
+  vtkDebugMacro( << "Rendered " <<
                     this->NumberOfPropsRendered << " actors" );
 
   return  this->NumberOfPropsRendered;
@@ -617,7 +681,7 @@ int vtkRenderer::UpdateGeometry()
 int vtkRenderer::UpdateTranslucentPolygonalGeometry()
 {
   int result=0;
-  // loop through props and give them a chance to 
+  // loop through props and give them a chance to
   // render themselves as translucent geometry
   for (int i = 0; i < this->PropArrayCount; i++ )
     {
@@ -654,14 +718,17 @@ void vtkRenderer::SetActiveCamera(vtkCamera *cam)
 
   this->ActiveCamera = cam;
   this->Modified();
+  this->InvokeEvent(vtkCommand::ActiveCameraEvent, cam);
 }
 
 //----------------------------------------------------------------------------
 vtkCamera* vtkRenderer::MakeCamera()
 {
-  return vtkCamera::New();
+  vtkCamera *cam = vtkCamera::New();
+  this->InvokeEvent(vtkCommand::CreateCameraEvent, cam);
+  return cam;
 }
-  
+
 //----------------------------------------------------------------------------
 vtkCamera *vtkRenderer::GetActiveCamera()
 {
@@ -729,12 +796,12 @@ void vtkRenderer::AddLight(vtkLight *light)
 vtkActorCollection *vtkRenderer::GetActors()
 {
   vtkProp *aProp;
-  
+
   // clear the collection first
   this->Actors->RemoveAllItems();
-  
+
   vtkCollectionSimpleIterator pit;
-  for (this->Props->InitTraversal(pit); 
+  for (this->Props->InitTraversal(pit);
        (aProp = this->Props->GetNextProp(pit)); )
     {
     aProp->GetActors(this->Actors);
@@ -746,12 +813,12 @@ vtkActorCollection *vtkRenderer::GetActors()
 vtkVolumeCollection *vtkRenderer::GetVolumes()
 {
   vtkProp *aProp;
-  
+
   // clear the collection first
   this->Volumes->RemoveAllItems();
-  
+
   vtkCollectionSimpleIterator pit;
-  for (this->Props->InitTraversal(pit); 
+  for (this->Props->InitTraversal(pit);
        (aProp = this->Props->GetNextProp(pit)); )
     {
     aProp->GetVolumes(this->Volumes);
@@ -783,6 +850,20 @@ void vtkRenderer::RemoveCuller(vtkCuller *culler)
   this->Cullers->RemoveItem(culler);
 }
 
+// ----------------------------------------------------------------------------
+void vtkRenderer::SetLightCollection(vtkLightCollection *lights)
+{
+  assert("pre lights_exist" && lights!=0);
+
+  this->Lights->Delete(); // this->Lights is always not NULL.
+  this->Lights=lights;
+  this->Lights->Register(this);
+  this->Modified();
+
+  assert("post: lights_set" && lights==this->GetLights());
+}
+
+// ----------------------------------------------------------------------------
 vtkLight *vtkRenderer::MakeLight()
 {
   return vtkLight::New();
@@ -824,51 +905,54 @@ void vtkRenderer::ComputeVisiblePropBounds( double allBounds[6] )
   double      *bounds;
   int        nothingVisible=1;
 
+  this->InvokeEvent(vtkCommand::ComputeVisiblePropBoundsEvent, this);
+
   allBounds[0] = allBounds[2] = allBounds[4] = VTK_DOUBLE_MAX;
   allBounds[1] = allBounds[3] = allBounds[5] = -VTK_DOUBLE_MAX;
-  
+
   // loop through all props
   vtkCollectionSimpleIterator pit;
-  for (this->Props->InitTraversal(pit); 
+  for (this->Props->InitTraversal(pit);
        (prop = this->Props->GetNextProp(pit)); )
     {
-    // if it's invisible, or has no geometry, we can skip the rest 
-    if ( prop->GetVisibility() )
+    // if it's invisible, or if its bounds should be ignored,
+    // or has no geometry, we can skip the rest
+    if ( prop->GetVisibility() && prop->GetUseBounds())
       {
       bounds = prop->GetBounds();
       // make sure we haven't got bogus bounds
       if ( bounds != NULL && vtkMath::AreBoundsInitialized(bounds))
         {
         nothingVisible = 0;
-        
+
         if (bounds[0] < allBounds[0])
           {
-          allBounds[0] = bounds[0]; 
+          allBounds[0] = bounds[0];
           }
         if (bounds[1] > allBounds[1])
           {
-          allBounds[1] = bounds[1]; 
+          allBounds[1] = bounds[1];
           }
         if (bounds[2] < allBounds[2])
           {
-          allBounds[2] = bounds[2]; 
+          allBounds[2] = bounds[2];
           }
         if (bounds[3] > allBounds[3])
           {
-          allBounds[3] = bounds[3]; 
+          allBounds[3] = bounds[3];
           }
         if (bounds[4] < allBounds[4])
           {
-          allBounds[4] = bounds[4]; 
+          allBounds[4] = bounds[4];
           }
         if (bounds[5] > allBounds[5])
           {
-          allBounds[5] = bounds[5]; 
+          allBounds[5] = bounds[5];
           }
         }//not bogus
       }
     }
-  
+
   if ( nothingVisible )
     {
     vtkMath::UninitializeBounds(allBounds);
@@ -885,7 +969,7 @@ double *vtkRenderer::ComputeVisiblePropBounds()
 
 // Automatically set up the camera based on the visible actors.
 // The camera will reposition itself to view the center point of the actors,
-// and move along its initial view plane normal (i.e., vector defined from 
+// and move along its initial view plane normal (i.e., vector defined from
 // camera position to focal point) so that all of the actors can be seen.
 void vtkRenderer::ResetCamera()
 {
@@ -902,7 +986,7 @@ void vtkRenderer::ResetCamera()
     this->ResetCamera(allBounds);
     }
 
-  // Here to let parallel/distributed compositing intercept 
+  // Here to let parallel/distributed compositing intercept
   // and do the right thing.
   this->InvokeEvent(vtkCommand::ResetCameraEvent,this);
 }
@@ -924,7 +1008,7 @@ void vtkRenderer::ResetCameraClippingRange()
     this->ResetCameraClippingRange(allBounds);
     }
 
-  // Here to let parallel/distributed compositing intercept 
+  // Here to let parallel/distributed compositing intercept
   // and do the right thing.
   this->InvokeEvent(vtkCommand::ResetCameraClippingRangeEvent,this);
 }
@@ -933,8 +1017,8 @@ void vtkRenderer::ResetCameraClippingRange()
 // Automatically set up the camera based on a specified bounding box
 // (xmin,xmax, ymin,ymax, zmin,zmax). Camera will reposition itself so
 // that its focal point is the center of the bounding box, and adjust its
-// distance and position to preserve its initial view plane normal 
-// (i.e., vector defined from camera position to focal point). Note: if 
+// distance and position to preserve its initial view plane normal
+// (i.e., vector defined from camera position to focal point). Note: if
 // the view plane is parallel to the view up axis, the view up axis will
 // be reset to one of the three coordinate axes.
 void vtkRenderer::ResetCamera(double bounds[6])
@@ -985,8 +1069,31 @@ void vtkRenderer::ResetCamera(double bounds[6])
   // this forms a right triangle with one side being the radius, another being
   // the target distance for the camera, then just find the target dist using
   // a sin.
-  distance =
-    radius/sin(this->ActiveCamera->GetViewAngle()*vtkMath::Pi()/360.0);
+  double angle=vtkMath::RadiansFromDegrees(this->ActiveCamera->GetViewAngle());
+  double parallelScale=radius;
+
+  this->ComputeAspect();
+  double aspect[2];
+  this->GetAspect(aspect);
+
+  if(aspect[0]>=1.0) // horizontal window, deal with vertical angle|scale
+    {
+    if(this->ActiveCamera->GetUseHorizontalViewAngle())
+      {
+      angle=2.0*atan(tan(angle*0.5)/aspect[0]);
+      }
+    }
+  else // vertical window, deal with horizontal angle|scale
+    {
+    if(!this->ActiveCamera->GetUseHorizontalViewAngle())
+      {
+      angle=2.0*atan(tan(angle*0.5)*aspect[0]);
+      }
+
+    parallelScale=parallelScale/aspect[0];
+    }
+
+  distance =radius/sin(angle*0.5);
 
   // check view-up vector against view plane normal
   vup = this->ActiveCamera->GetViewUp();
@@ -1005,7 +1112,7 @@ void vtkRenderer::ResetCamera(double bounds[6])
   this->ResetCameraClippingRange( bounds );
 
   // setup default parallel scale
-  this->ActiveCamera->SetParallelScale(radius);
+  this->ActiveCamera->SetParallelScale(parallelScale);
 }
 
 // Alternative version of ResetCamera(bounds[6]);
@@ -1070,7 +1177,7 @@ void vtkRenderer::ResetCameraClippingRange( double bounds[6] )
         }
       }
     }
-  
+
   // Do not let the range behind the camera throw off the calculation.
   if (range[0] < 0.0)
     {
@@ -1099,7 +1206,7 @@ void vtkRenderer::ResetCameraClippingRange( double bounds[6] )
         }
       }
     }
-  
+
   // make sure the front clipping range is not too far from the far clippnig
   // range, this is to make sure that the zbuffer resolution is effectively
   // used
@@ -1107,13 +1214,13 @@ void vtkRenderer::ResetCameraClippingRange( double bounds[6] )
     {
     range[0] = this->NearClippingPlaneTolerance*range[1];
     }
-  
+
   this->ActiveCamera->SetClippingRange( range );
 }
 
 // Alternative version of ResetCameraClippingRange(bounds[6]);
-void vtkRenderer::ResetCameraClippingRange(double xmin, double xmax, 
-                                           double ymin, double ymax, 
+void vtkRenderer::ResetCameraClippingRange(double xmin, double xmax,
+                                           double ymin, double ymax,
                                            double zmin, double zmax)
 {
   double bounds[6];
@@ -1135,7 +1242,7 @@ void vtkRenderer::ResetCameraClippingRange(double xmin, double xmax,
 void vtkRenderer::SetRenderWindow(vtkRenderWindow *renwin)
 {
   vtkProp *aProp;
-  
+
   if (renwin != this->RenderWindow)
     {
     // This renderer is be dis-associated with its previous render window.
@@ -1152,10 +1259,20 @@ void vtkRenderer::SetRenderWindow(vtkRenderWindow *renwin)
       }
     // what about lights?
     // what about cullers?
-    
+
+    if(this->Pass!=0 && this->RenderWindow!=0)
+      {
+      this->Pass->ReleaseGraphicsResources(this->RenderWindow);
+      }
+
+    if(this->BackgroundTexture != 0 && this->RenderWindow!=0)
+      {
+      this->BackgroundTexture->ReleaseGraphicsResources(this->RenderWindow);
+      }
+
+    this->VTKWindow = renwin;
+    this->RenderWindow = renwin;
     }
-  this->VTKWindow = renwin;
-  this->RenderWindow = renwin;
 }
 
 // Given a pixel location, return the Z value
@@ -1195,23 +1312,23 @@ void vtkRenderer::ViewToWorld(double &x, double &y, double &z)
   vtkMatrix4x4 *mat = vtkMatrix4x4::New();
   double result[4];
 
-  // get the perspective transformation from the active camera 
+  // get the perspective transformation from the active camera
   mat->DeepCopy(this->ActiveCamera->
-                GetCompositePerspectiveTransformMatrix(
+                GetCompositeProjectionTransformMatrix(
                   this->GetTiledAspectRatio(),0,1));
-  
-  // use the inverse matrix 
+
+  // use the inverse matrix
   mat->Invert();
- 
-  // Transform point to world coordinates 
+
+  // Transform point to world coordinates
   result[0] = x;
   result[1] = y;
   result[2] = z;
   result[3] = 1.0;
 
   mat->MultiplyPoint(result,result);
-  
-  // Get the transformed vector & set WorldPoint 
+
+  // Get the transformed vector & set WorldPoint
   // while we are at it try to keep w at one
   if (result[3])
     {
@@ -1239,9 +1356,9 @@ void vtkRenderer::WorldToView(double &x, double &y, double &z)
   vtkMatrix4x4 *matrix = vtkMatrix4x4::New();
   double     view[4];
 
-  // get the perspective transformation from the active camera 
+  // get the perspective transformation from the active camera
   matrix->DeepCopy(this->ActiveCamera->
-                GetCompositePerspectiveTransformMatrix(
+                GetCompositeProjectionTransformMatrix(
                   this->GetTiledAspectRatio(),0,1));
 
   view[0] = x*matrix->Element[0][0] + y*matrix->Element[0][1] +
@@ -1266,14 +1383,14 @@ void vtkRenderer::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
 
-  os << indent << "Near Clipping Plane Tolerance: " 
+  os << indent << "Near Clipping Plane Tolerance: "
      << this->NearClippingPlaneTolerance << "\n";
 
-  os << indent << "Ambient: (" << this->Ambient[0] << ", " 
+  os << indent << "Ambient: (" << this->Ambient[0] << ", "
      << this->Ambient[1] << ", " << this->Ambient[2] << ")\n";
 
   os << indent << "Backing Store: " << (this->BackingStore ? "On\n":"Off\n");
-  os << indent << "Display Point: ("  << this->DisplayPoint[0] << ", " 
+  os << indent << "Display Point: ("  << this->DisplayPoint[0] << ", "
     << this->DisplayPoint[1] << ", " << this->DisplayPoint[2] << ")\n";
   os << indent << "Lights:\n";
   this->Lights->PrintSelf(os,indent.GetNextIndent());
@@ -1281,27 +1398,29 @@ void vtkRenderer::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Light Follow Camera: "
      << (this->LightFollowCamera ? "On\n" : "Off\n");
 
-  os << indent << "View Point: (" << this->ViewPoint[0] << ", " 
+  os << indent << "View Point: (" << this->ViewPoint[0] << ", "
     << this->ViewPoint[1] << ", " << this->ViewPoint[2] << ")\n";
 
-  os << indent << "Two Sided Lighting: " 
+  os << indent << "Two Sided Lighting: "
      << (this->TwoSidedLighting ? "On\n" : "Off\n");
 
-  os << indent << "Automatic Light Creation: " 
+  os << indent << "Automatic Light Creation: "
      << (this->AutomaticLightCreation ? "On\n" : "Off\n");
 
   os << indent << "Layer = " << this->Layer << "\n";
-  os << indent << "Interactive = " << (this->Interactive ? "On" : "Off") 
+  os << indent << "PreserveDepthBuffer: " <<
+    (this->PreserveDepthBuffer? "On" : "Off") << "\n";
+  os << indent << "Interactive = " << (this->Interactive ? "On" : "Off")
      << "\n";
 
   os << indent << "Allocated Render Time: " << this->AllocatedRenderTime
      << "\n";
 
-  os << indent << "Last Time To Render (Seconds): " 
+  os << indent << "Last Time To Render (Seconds): "
      << this->LastRenderTimeInSeconds << endl;
   os << indent << "TimeFactor: " << this->TimeFactor << endl;
 
-  os << indent << "Erase: " 
+  os << indent << "Erase: "
      << (this->Erase ? "On\n" : "Off\n");
 
   os << indent << "Draw: "
@@ -1309,18 +1428,52 @@ void vtkRenderer::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "UseDepthPeeling: "
      << (this->UseDepthPeeling ? "On" : "Off")<< "\n";
-  
+
   os << indent << "OcclusionRation: "
      << this->OcclusionRatio << "\n";
-  
+
   os << indent << "MaximumNumberOfPeels: "
      << this->MaximumNumberOfPeels << "\n";
-  
+
   os << indent << "LastRenderingUsedDepthPeeling: "
      << (this->LastRenderingUsedDepthPeeling ? "On" : "Off")<< "\n";
-  
+
   // I don't want to print this since it is used just internally
   // os << indent << this->NumberOfPropsRendered;
+
+  os << indent << "Delegate:";
+  if(this->Delegate!=0)
+    {
+      os << "exists" << endl;
+    }
+  else
+    {
+      os << "null" << endl;
+    }
+  os << indent << "Selector: " << this->Selector << endl;
+
+  os << indent << "Pass:";
+  if(this->Pass!=0)
+    {
+      os << "exists" << endl;
+    }
+  else
+    {
+      os << "null" << endl;
+    }
+
+  os << indent << "TexturedBackground: "
+    << (this->TexturedBackground ? "On" : "Off") << "\n";
+
+  os << indent << "BackgroundTexture:";
+  if(this->BackgroundTexture != 0)
+    {
+    os << "exists" << endl;
+    }
+  else
+    {
+    os << "null" << endl;
+    }
 }
 
 int vtkRenderer::VisibleActorCount()
@@ -1348,7 +1501,7 @@ int vtkRenderer::VisibleVolumeCount()
 
   // loop through volumes
   vtkCollectionSimpleIterator pit;
-  for (this->Props->InitTraversal(pit); 
+  for (this->Props->InitTraversal(pit);
         (aProp = this->Props->GetNextProp(pit)); )
     {
     if (aProp->GetVisibility())
@@ -1391,8 +1544,8 @@ vtkAssemblyPath* vtkRenderer::PickProp(double selectionX1, double selectionY1,
   int numberPickFrom;
   vtkPropCollection *props;
 
-  // Initialize the pick (we're picking a path, the path 
-  // includes info about nodes) 
+  // Initialize the pick (we're picking a path, the path
+  // includes info about nodes)
   if (this->PickFromProps)
     {
     props = this->PickFromProps;
@@ -1405,7 +1558,7 @@ vtkAssemblyPath* vtkRenderer::PickProp(double selectionX1, double selectionY1,
   numberPickFrom = 2*props->GetNumberOfPaths()*3 + 1;
 
   this->IsPicking = 1; // turn on picking
-  this->StartPick(numberPickFrom);
+  this->StartPick(static_cast<unsigned int>(numberPickFrom));
   this->PathArray = new vtkAssemblyPath *[numberPickFrom];
   this->PathArrayCount = 0;
 
@@ -1432,7 +1585,7 @@ vtkAssemblyPath* vtkRenderer::PickProp(double selectionX1, double selectionY1,
     // because each Prop has RenderOpaqueGeometry,
     // RenderTranslucentPolygonalGeometry, RenderVolumetricGeometry and
     // RenderOverlay called on it.
-    pickedId = pickedId % this->PathArrayCount;
+    pickedId = pickedId % static_cast<unsigned int>(this->PathArrayCount);
     this->PickedProp = this->PathArray[pickedId];
     this->PickedProp->Register(this);
     }
@@ -1451,7 +1604,7 @@ vtkAssemblyPath* vtkRenderer::PickProp(double selectionX1, double selectionY1,
   for (unsigned int pIdx = 0; pIdx < numPicked; pIdx++)
     {
     nextId = idBuff[pIdx] - 1; // pick ids start at 1, so move back one
-    nextId = nextId % this->PathArrayCount;
+    nextId = nextId % static_cast<unsigned int>(this->PathArrayCount);
     vtkProp *propCandidate = this->PathArray[nextId]->GetLastNode()->GetViewProp();
     this->PickResultProps->AddItem(propCandidate);
     }
@@ -1465,8 +1618,8 @@ vtkAssemblyPath* vtkRenderer::PickProp(double selectionX1, double selectionY1,
   return this->PickedProp; //returns an assembly path
 }
 
-// Do a render in pick or select mode.  This is normally done with 
-// rendering turned off. Before each Prop is rendered the pick id is 
+// Do a render in pick or select mode.  This is normally done with
+// rendering turned off. Before each Prop is rendered the pick id is
 // incremented
 void vtkRenderer::PickRender(vtkPropCollection *props)
 {
@@ -1478,13 +1631,13 @@ void vtkRenderer::PickRender(vtkPropCollection *props)
     {
     return;
     }
-  
+
   // Create a place to store all props that remain after culling
   vtkPropCollection* pickFrom = vtkPropCollection::New();
 
   // Extract all the prop3D's out of the props collection.
   // This collection will be further culled by using a bounding box
-  // pick later (vtkPicker). Things that are not vtkProp3D will get 
+  // pick later (vtkPicker). Things that are not vtkProp3D will get
   // put into the Paths list directly.
   vtkCollectionSimpleIterator pit;
   for (  props->InitTraversal(pit); (aProp = props->GetNextProp(pit)); )
@@ -1547,17 +1700,17 @@ void vtkRenderer::PickRender(vtkPropCollection *props)
     aCullPicker->PickFromListOn();
 
     // do the pick
-    aCullPicker->AreaPick(this->PickX1, this->PickY1, 
-                          this->PickX2, this->PickY2, 
+    aCullPicker->AreaPick(this->PickX1, this->PickY1,
+                          this->PickX2, this->PickY2,
                           this);
 
     cullPicked = aCullPicker->GetProp3Ds();
-    }  
+    }
 
   // Put all the ones that were picked by the cull process
   // into the PathArray to be picked from
   vtkCollectionSimpleIterator p3dit;
-  for (cullPicked->InitTraversal(p3dit); 
+  for (cullPicked->InitTraversal(p3dit);
        (aProp = cullPicked->GetNextProp3D(p3dit));)
     {
     if ( aProp != NULL )
@@ -1579,7 +1732,7 @@ void vtkRenderer::PickRender(vtkPropCollection *props)
     {
     aCullPicker->Delete();
     }
-  
+
   if ( this->PathArrayCount == 0 )
     {
     vtkDebugMacro( << "There are no visible props!" );
@@ -1591,12 +1744,12 @@ void vtkRenderer::PickRender(vtkPropCollection *props)
 }
 
 void vtkRenderer::PickGeometry()
-{  
+{
   int        i;
-  
+
   this->NumberOfPropsRendered = 0;
 
-  if ( this->PathArrayCount == 0 ) 
+  if ( this->PathArrayCount == 0 )
     {
     return ;
     }
@@ -1606,8 +1759,8 @@ void vtkRenderer::PickGeometry()
   // list in the first place, and if it was allocated
   // no time (culled) it would have been removed from
   // the list
-  
-  // loop through props and give them a change to 
+
+  // loop through props and give them a change to
   // render themselves as opaque geometry
   vtkProp *prop;
   vtkMatrix4x4 *matrix;
@@ -1621,7 +1774,7 @@ void vtkRenderer::PickGeometry()
     prop->PokeMatrix(NULL);
     }
 
-  // loop through props and give them a chance to 
+  // loop through props and give them a chance to
   // render themselves as translucent polygonal geometry
   for ( i = 0; i < this->PathArrayCount; i++ )
     {
@@ -1629,12 +1782,12 @@ void vtkRenderer::PickGeometry()
     prop = this->PathArray[i]->GetLastNode()->GetViewProp();
     matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
     prop->PokeMatrix(matrix);
-    this->NumberOfPropsRendered += 
+    this->NumberOfPropsRendered +=
       prop->RenderTranslucentPolygonalGeometry(this);
     prop->PokeMatrix(NULL);
     }
 
-   // loop through props and give them a chance to 
+   // loop through props and give them a chance to
   // render themselves as volumetric geometry
   for ( i = 0; i < this->PathArrayCount; i++ )
     {
@@ -1642,23 +1795,23 @@ void vtkRenderer::PickGeometry()
     prop = this->PathArray[i]->GetLastNode()->GetViewProp();
     matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
     prop->PokeMatrix(matrix);
-    this->NumberOfPropsRendered += 
+    this->NumberOfPropsRendered +=
       prop->RenderVolumetricGeometry(this);
     prop->PokeMatrix(NULL);
     }
-  
+
   for ( i = 0; i < this->PathArrayCount; i++ )
     {
     this->UpdatePickId();
     prop = this->PathArray[i]->GetLastNode()->GetViewProp();
     matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
     prop->PokeMatrix(matrix);
-    this->NumberOfPropsRendered += 
+    this->NumberOfPropsRendered +=
       prop->RenderOverlay(this);
     prop->PokeMatrix(NULL);
     }
 
-  vtkDebugMacro( << "Pick Rendered " << 
+  vtkDebugMacro( << "Pick Rendered " <<
                     this->NumberOfPropsRendered << " actors" );
 
 }
@@ -1685,7 +1838,7 @@ double vtkRenderer::GetTiledAspectRatio()
   this->vtkViewport::ComputeAspect();
   this->vtkViewport::GetAspect(aspect2);
   double aspectModification = aspect[0]*aspect2[1]/(aspect[1]*aspect2[0]);
-  
+
   double finalAspect = 1.0;
   if(vsize && usize)
     {
@@ -1694,6 +1847,7 @@ double vtkRenderer::GetTiledAspectRatio()
   return finalAspect;
 }
 
+#if !defined(VTK_LEGACY_REMOVE)
 //----------------------------------------------------------------------------
 int vtkRenderer::UpdateGeometryForSelection()
 {
@@ -1711,6 +1865,8 @@ int vtkRenderer::UpdateGeometryForSelection()
   double origBG[3];
   this->GetBackground(origBG);
   this->SetBackground(0.0,0.0,0.0);
+  bool origGrad = this->GetGradientBackground();
+  this->GradientBackgroundOff();
   this->Clear();
 
   //todo: save off and swap in other renderer/renderwindow settings that
@@ -1718,7 +1874,7 @@ int vtkRenderer::UpdateGeometryForSelection()
 
   //create holders for prop's original rendering settings
   int orig_visibility;
-  vtkPolyDataPainter *orig_painter = NULL;
+  vtkPainter*orig_painter = NULL;
 
   //create a painter that will color each cell with an index
   if (this->IdentPainter==NULL)
@@ -1753,13 +1909,13 @@ int vtkRenderer::UpdateGeometryForSelection()
       break;
     default:
       //should never get here
-      return 0; 
-    }        
+      return 0;
+    }
 
-  // loop through props and give them a chance to 
+  // loop through props and give them a chance to
   // render themselves as opaque geometry
   for ( i = 0; i < this->PropArrayCount; i++ )
-    { 
+    {
     this->PropsSelectedFrom[i] = this->PropArray[i];
     if (this->SelectMode == vtkRenderer::COLOR_BY_ACTOR)
       {
@@ -1772,7 +1928,7 @@ int vtkRenderer::UpdateGeometryForSelection()
       {
       //each actor starts it's cell count at 0
       this->IdentPainter->ResetCurrentId();
-      }        
+      }
 
     //try to swap the ident color painter for the original one
     //if this prop can not be selected, its visibility is turned off
@@ -1781,38 +1937,39 @@ int vtkRenderer::UpdateGeometryForSelection()
     //render the prop
     if (this->PropArray[i]->GetVisibility())
       {
-      this->NumberOfPropsRendered += 
+      this->NumberOfPropsRendered +=
         this->PropArray[i]->RenderOpaqueGeometry(this);
       }
 
     //restore the prop's original settings
-    this->SwapOutSelectablePainter(this->PropArray[i], orig_painter, orig_visibility);      
+    this->SwapOutSelectablePainter(this->PropArray[i], orig_painter, orig_visibility);
     }
 
   //restore original background
   this->SetBackground(origBG);
+  this->SetGradientBackground(origGrad);
 
   return this->NumberOfPropsRendered;
 }
 
 //----------------------------------------------------------------------------
-vtkPolyDataPainter* vtkRenderer::SwapInSelectablePainter(
+vtkPainter* vtkRenderer::SwapInSelectablePainter(
   vtkProp *prop,
   int &orig_visibility)
 {
-  vtkPolyDataPainter* orig_painter = NULL;
+  vtkPainter* orig_painter = NULL;
   vtkPainterPolyDataMapper *orig_mapper = NULL;
-  
+
   //try to find a polydatapainter that we can swap out
   vtkActor *actor = vtkActor::SafeDownCast(prop);
-  if (actor && 
+  if (actor &&
       !
-      (actor->IsA("vtkFollower") || 
+      (actor->IsA("vtkFollower") ||
        actor->IsA("vtkLODActor") ||
        !actor->GetPickable())
     )
     {
-    orig_mapper = 
+    orig_mapper =
       vtkPainterPolyDataMapper::SafeDownCast(actor->GetMapper());
 
     if (orig_mapper)
@@ -1822,8 +1979,8 @@ vtkPolyDataPainter* vtkRenderer::SwapInSelectablePainter(
 
       //Register this to prevent orig_painter from being deleted
       //while we momentarily swap in a different painter
-      orig_painter->Register(this); 
-          
+      orig_painter->Register(this);
+
       //ident painter colors each polygon based on the current selectmode.
       orig_mapper->SetPainter(this->IdentPainter);
       }
@@ -1840,19 +1997,19 @@ vtkPolyDataPainter* vtkRenderer::SwapInSelectablePainter(
 //----------------------------------------------------------------------------
 void vtkRenderer::SwapOutSelectablePainter(
   vtkProp *prop,
-  vtkPolyDataPainter* orig_painter,
-  int orig_visibility) 
+  vtkPainter* orig_painter,
+  int orig_visibility)
 {
   vtkPainterPolyDataMapper *orig_mapper = NULL;
   //try to restore the swapped out painter
   vtkActor *actor = vtkActor::SafeDownCast(prop);
-  if (actor && 
+  if (actor &&
       !
-      (actor->IsA("vtkFollower") || 
+      (actor->IsA("vtkFollower") ||
        actor->IsA("vtkLODActor")  ||
        !actor->GetPickable()))
     {
-    orig_mapper = 
+    orig_mapper =
       vtkPainterPolyDataMapper::SafeDownCast(actor->GetMapper());
 
     if (orig_painter)
@@ -1868,3 +2025,4 @@ void vtkRenderer::SwapOutSelectablePainter(
     prop->SetVisibility(orig_visibility);
     }
 }
+#endif

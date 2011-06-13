@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkWidgetCallbackMapper.h,v $
+  Module:    vtkWidgetCallbackMapper.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -43,7 +43,7 @@ public:
 
   // Description:
   // Standard macros.
-  vtkTypeRevisionMacro(vtkWidgetCallbackMapper,vtkObject);
+  vtkTypeMacro(vtkWidgetCallbackMapper,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -69,7 +69,7 @@ public:
   void SetCallbackMethod(unsigned long VTKEvent, unsigned long widgetEvent, 
                          vtkAbstractWidget *w, CallbackType f);
   void SetCallbackMethod(unsigned long VTKEvent, int modifiers, char keyCode, 
-                         int repeatCount, char* keySym,
+                         int repeatCount, const char* keySym,
                          unsigned long widgetEvent, 
                          vtkAbstractWidget *w, CallbackType f);
   //void SetCallbackMethod(vtkWidgetEvent *vtkEvent, unsigned long widgetEvent,

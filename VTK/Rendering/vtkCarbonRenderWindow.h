@@ -1,7 +1,7 @@
 /*=========================================================================
 
 Program:   Visualization Toolkit
-Module:    $RCSfile: vtkCarbonRenderWindow.h,v $
+Module:    vtkCarbonRenderWindow.h
 
 Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
 All rights reserved.
@@ -16,11 +16,24 @@ PURPOSE.  See the above copyright notice for more information.
 //
 // .SECTION Description
 // vtkCarbonRenderWindow is a concrete implementation of the abstract
-// class vtkOpenGLRenderWindow. vtkCarbonRenderWindow interfaces to the
-// OpenGL graphics library using the Carbon API on Mac OSX.
+// class vtkOpenGLRenderWindow. It is only available on Mac OS X 10.3
+// and later.
+// To use this class, build VTK with VTK_USE_CARBON turned ON.
+// This class can be used only by 32 bit processes, as Carbon is
+// unavailable in 64 bit. If you need 64 bit support, use
+// vtkCocoaRenderWindow.
+// vtkCarbonRenderWindow interfaces to the OpenGL graphics library using
+// the Carbon AGL APIs.
+//
+// .SECTION See Also
+// vtkOpenGLRenderWindow vtkCocoaRenderWindow
 
 #ifndef __vtkCarbonRenderWindow_h
 #define __vtkCarbonRenderWindow_h
+
+#if defined(__LP64__) && __LP64__
+  #error vtkCarbonRenderWindow does not work in 64 bit
+#endif
 
 #include "vtkOpenGLRenderWindow.h"
 
@@ -43,7 +56,7 @@ class VTK_RENDERING_EXPORT vtkCarbonRenderWindow : public vtkOpenGLRenderWindow
 {
 public:
   static vtkCarbonRenderWindow *New();
-  vtkTypeRevisionMacro(vtkCarbonRenderWindow,vtkOpenGLRenderWindow);
+  vtkTypeMacro(vtkCarbonRenderWindow,vtkOpenGLRenderWindow);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -188,11 +201,20 @@ public:
   void MakeCurrent();
 
   // Description:
+  // Tells if this window is the current OpenGL context for the calling thread.
+  virtual bool IsCurrent();
+  
+  // Description:
   // If called, allow MakeCurrent() to skip cache-check when called.
   // MakeCurrent() reverts to original behavior of cache-checking
   // on the next render.
   void SetForceMakeCurrent();
 
+  // Description:
+  // Is this render window using hardware acceleration? 0-false, 1-true.
+  // Always true for Carbon.
+  virtual int IsDirect();
+  
   // Description:
   // Check to see if an event is pending for this window.
   // This is a useful check to abort a long render.

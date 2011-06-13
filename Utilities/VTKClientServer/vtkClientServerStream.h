@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkClientServerStream.h,v $
+  Module:    vtkClientServerStream.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkAllToNRedistributePolyData.h,v $
+  Module:    vtkAllToNRedistributePolyData.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -30,7 +30,7 @@ class vtkMultiProcessController;
 class VTK_EXPORT vtkAllToNRedistributePolyData : public vtkWeightedRedistributePolyData
 {
 public:
-  vtkTypeRevisionMacro(vtkAllToNRedistributePolyData, vtkWeightedRedistributePolyData);
+  vtkTypeMacro(vtkAllToNRedistributePolyData, vtkWeightedRedistributePolyData);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

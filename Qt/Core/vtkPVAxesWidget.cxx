@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: vtkPVAxesWidget.cxx,v $
+   Module:    vtkPVAxesWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -47,7 +47,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkRenderWindowInteractor.h"
 
 vtkStandardNewMacro(vtkPVAxesWidget);
-vtkCxxRevisionMacro(vtkPVAxesWidget, "$Revision: 1.2 $");
 
 vtkCxxSetObjectMacro(vtkPVAxesWidget, AxesActor, vtkPVAxesActor);
 vtkCxxSetObjectMacro(vtkPVAxesWidget, ParentRenderer, vtkRenderer);
@@ -130,11 +129,11 @@ vtkPVAxesWidget::vtkPVAxesWidget()
 vtkPVAxesWidget::~vtkPVAxesWidget()
 {
   this->Observer->Delete();
-  this->SetParentRenderer(NULL);
-  this->Renderer->Delete();
   this->AxesActor->Delete();
   this->OutlineActor->Delete();
   this->Outline->Delete();
+  this->SetParentRenderer(NULL);
+  this->Renderer->Delete();
 }
 
 //----------------------------------------------------------------------------
@@ -198,6 +197,7 @@ void vtkPVAxesWidget::SetEnabled(int enabling)
       if (this->ParentRenderer->GetRenderWindow())
         {
         this->ParentRenderer->GetRenderWindow()->RemoveRenderer(this->Renderer);
+        this->AxesActor->ReleaseGraphicsResources(this->ParentRenderer->GetRenderWindow());
         }
       if (this->StartEventObserverId != 0)
         {

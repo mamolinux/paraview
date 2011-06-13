@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractScatterPlot.cxx,v $
+  Module:    vtkExtractScatterPlot.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,6 @@
 
 #include "vtkIOStream.h"
 
-vtkCxxRevisionMacro(vtkExtractScatterPlot, "$Revision: 1.6 $");
 vtkStandardNewMacro(vtkExtractScatterPlot);
 
 vtkExtractScatterPlot::vtkExtractScatterPlot() :

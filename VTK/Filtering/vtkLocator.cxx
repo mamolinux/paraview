@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkLocator.cxx,v $
+  Module:    vtkLocator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,20 +17,16 @@
 #include "vtkDataSet.h"
 #include "vtkGarbageCollector.h"
 
-vtkCxxRevisionMacro(vtkLocator, "$Revision: 1.3 $");
 
 vtkCxxSetObjectMacro(vtkLocator,DataSet,vtkDataSet);
 
-// Construct with automatic computation of divisions, averaging
-// 25 points per bucket.
 vtkLocator::vtkLocator()
 {
   this->DataSet = NULL;
-  this->MaxLevel = 8;
-  this->Level = 8;
   this->Tolerance = 0.001;
   this->Automatic = 1;
-  this->RetainCellLists = 1;
+  this->MaxLevel = 8;
+  this->Level = 8;
 }
 
 vtkLocator::~vtkLocator()
@@ -73,12 +69,11 @@ void vtkLocator::PrintSelf(ostream& os, vtkIndent indent)
     os << indent << "DataSet: (none)\n";
     }
 
-  os << indent << "Automatic: " << (this->Automatic ? "On\n" : "Off\n");
-  os << indent << "Tolerance: " << this->Tolerance << "\n" ;
-  os << indent << "Level: " << this->Level << "\n" ;
-  os << indent << "MaxLevel: " << this->MaxLevel << "\n" ;
-  os << indent << "Retain Cell Lists: " << (this->RetainCellLists ? "On\n" : "Off\n");
+  os << indent << "Automatic: "  << (this->Automatic ? "On\n" : "Off\n");
+  os << indent << "Tolerance: "  << this->Tolerance << "\n" ;
   os << indent << "Build Time: " << this->BuildTime.GetMTime() << "\n";
+  os << indent << "MaxLevel: "   << this->MaxLevel << "\n" ;
+  os << indent << "Level: "      << this->Level << "\n" ;
 }
 
 //----------------------------------------------------------------------------

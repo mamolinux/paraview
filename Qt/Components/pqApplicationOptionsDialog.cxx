@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqApplicationOptionsDialog.cxx,v $
+   Module:    pqApplicationOptionsDialog.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -29,14 +29,19 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-
 #include "pqApplicationOptionsDialog.h"
+
+#include "pqApplicationCore.h"
 #include "pqApplicationOptions.h"
 #include "pqGlobalRenderViewOptions.h"
+#include "pqPluginManager.h"
+#include "pqViewOptionsInterface.h"
   
+//-----------------------------------------------------------------------------
 pqApplicationOptionsDialog::pqApplicationOptionsDialog(QWidget* p)
   : pqOptionsDialog(p)
 {
+  this->setWindowTitle("Settings");
   this->setApplyNeeded(true);
 
   pqApplicationOptions* appOptions = new pqApplicationOptions;
@@ -50,10 +55,37 @@ pqApplicationOptionsDialog::pqApplicationOptionsDialog(QWidget* p)
     {
     this->setCurrentPage(pages[0]);
     }
+
+  /// Add panes as plugins are loaded.
+  QObject::connect(pqApplicationCore::instance()->getPluginManager(),
+    SIGNAL(guiInterfaceLoaded(QObject*)),
+    this, SLOT(pluginLoaded(QObject*)));
+
+  // Load panes from already loaded plugins.
+  foreach (QObject* plugin_interface,
+    pqApplicationCore::instance()->getPluginManager()->interfaces())
+    {
+    this->pluginLoaded(plugin_interface);
+    }
 }
 
-pqApplicationOptionsDialog::~pqApplicationOptionsDialog()
+//-----------------------------------------------------------------------------
+void pqApplicationOptionsDialog::pluginLoaded(QObject* iface)
 {
+  pqViewOptionsInterface* viewOptions =
+    qobject_cast<pqViewOptionsInterface*>(iface);
+  if (viewOptions)
+    {
+    foreach(QString viewtype, viewOptions->viewTypes())
+      {
+      // Try to create global view options
+      pqOptionsContainer* globalOptions =
+        viewOptions->createGlobalViewOptions(viewtype, this);
+      if (globalOptions)
+        {
+        this->addOptions(globalOptions);
+        }
+      }
+    }
 }
-
 

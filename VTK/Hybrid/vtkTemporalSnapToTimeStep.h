@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTemporalSnapToTimeStep.h,v $
+  Module:    vtkTemporalSnapToTimeStep.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,6 +18,14 @@
 // the data without changing the data itself. The data is not resampled
 // by this filter, only the information accompanying the data is modified.
 
+// .SECTION Thanks
+// John Bidiscombe of CSCS - Swiss National Supercomputing Centre
+// for creating and contributing this class.
+// For related material, please refer to : 
+// John Biddiscombe, Berk Geveci, Ken Martin, Kenneth Moreland, David Thompson,
+// "Time Dependent Processing in a Parallel Pipeline Architecture", 
+// IEEE Visualization 2007. 
+
 #ifndef __vtkTemporalSnapToTimeStep_h
 #define __vtkTemporalSnapToTimeStep_h
 
@@ -31,7 +39,7 @@ class VTK_HYBRID_EXPORT vtkTemporalSnapToTimeStep : public vtkTemporalDataSetAlg
 {
 public:
   static vtkTemporalSnapToTimeStep *New();
-  vtkTypeRevisionMacro(vtkTemporalSnapToTimeStep, vtkTemporalDataSetAlgorithm);
+  vtkTypeMacro(vtkTemporalSnapToTimeStep, vtkTemporalDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
 //BTX

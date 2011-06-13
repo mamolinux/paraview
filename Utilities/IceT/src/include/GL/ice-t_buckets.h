@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: ice-t_buckets.h,v 1.3 2007/01/19 14:37:52 berk Exp $ */
+/* Id */
 
 #ifndef _ICET_BUCKETS_H_
 #define _ICET_BUCKETS_H_

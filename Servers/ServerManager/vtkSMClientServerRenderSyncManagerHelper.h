@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMClientServerRenderSyncManagerHelper.h,v $
+  Module:    vtkSMClientServerRenderSyncManagerHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,7 @@ struct vtkClientServerID;
 class VTK_EXPORT vtkSMClientServerRenderSyncManagerHelper : public vtkSMObject
 {
 public:
-  vtkTypeRevisionMacro(vtkSMClientServerRenderSyncManagerHelper, vtkSMObject);
+  vtkTypeMacro(vtkSMClientServerRenderSyncManagerHelper, vtkSMObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 //BTX
   // Description:

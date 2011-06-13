@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMIdTypeVectorProperty.cxx,v $
+  Module:    vtkSMIdTypeVectorProperty.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 #include <vtkstd/vector>
 
 vtkStandardNewMacro(vtkSMIdTypeVectorProperty);
-vtkCxxRevisionMacro(vtkSMIdTypeVectorProperty, "$Revision: 1.16 $");
 
 struct vtkSMIdTypeVectorPropertyInternals
 {
@@ -68,7 +67,7 @@ vtkSMIdTypeVectorProperty::~vtkSMIdTypeVectorProperty()
 void vtkSMIdTypeVectorProperty::AppendCommandToStream(
   vtkSMProxy*, vtkClientServerStream* str, vtkClientServerID objectId )
 {
-  if (this->InformationOnly)
+  if (this->InformationOnly || !this->Initialized)
     {
     return;
     }
@@ -84,6 +83,14 @@ void vtkSMIdTypeVectorProperty::AppendCommandToStream(
     *str << vtkClientServerStream::Invoke
       << objectId << this->CleanCommand
       << vtkClientServerStream::End;
+    }
+
+  if (this->SetNumberCommand)
+    {
+    *str << vtkClientServerStream::Invoke 
+         << objectId << this->SetNumberCommand 
+         << this->GetNumberOfElements() / this->NumberOfElementsPerCommand
+         << vtkClientServerStream::End;
     }
   
   if (!this->RepeatCommand)
@@ -149,20 +156,28 @@ void vtkSMIdTypeVectorProperty::SetNumberOfElements(unsigned int num)
     }
   this->Internals->Values.resize(num, 0);
   this->Internals->UncheckedValues.resize(num, 0);
-  this->Initialized = false;
+  if (num == 0)
+    {
+    // If num == 0, then we already have the intialized values (so to speak).
+    this->Initialized = true;
+    }
+  else
+    {
+    this->Initialized = false;
+    }
   this->Modified();
 }
 
 //---------------------------------------------------------------------------
 unsigned int vtkSMIdTypeVectorProperty::GetNumberOfUncheckedElements()
 {
-  return this->Internals->UncheckedValues.size();
+  return static_cast<unsigned int>(this->Internals->UncheckedValues.size());
 }
 
 //---------------------------------------------------------------------------
 unsigned int vtkSMIdTypeVectorProperty::GetNumberOfElements()
 {
-  return this->Internals->Values.size();
+  return static_cast<unsigned int>(this->Internals->Values.size());
 }
 
 //---------------------------------------------------------------------------
@@ -218,8 +233,10 @@ int vtkSMIdTypeVectorProperty::SetElement(unsigned int idx, vtkIdType value)
     this->SetNumberOfElements(idx+1);
     }
   this->Internals->Values[idx] = value;
+  // Make sure to initialize BEFORE Modified() is called. Otherwise,
+  // the value would not be pushed.
+  this->Initialized = true;    
   this->Modified();
-  this->Initialized = true;
   return 1;
 }
 
@@ -334,7 +351,7 @@ int vtkSMIdTypeVectorProperty::ReadXMLAttributes(vtkSMProxy* parent,
         this->Internals->UpdateLastPushedValues();
         this->Internals->UpdateDefaultValues();
         }
-      else
+      else if (!this->Initialized)
         {
         vtkErrorMacro("No default value is specified for property: "
                       << this->GetXMLName()
@@ -349,7 +366,7 @@ int vtkSMIdTypeVectorProperty::ReadXMLAttributes(vtkSMProxy* parent,
 
 //---------------------------------------------------------------------------
 int vtkSMIdTypeVectorProperty::LoadState(vtkPVXMLElement* element,
-  vtkSMStateLoaderBase* loader, int loadLastPushedValues/*=0*/)
+  vtkSMProxyLocator* loader, int loadLastPushedValues/*=0*/)
 {
   int prevImUpdate = this->ImmediateUpdate;
 
@@ -379,6 +396,7 @@ int vtkSMIdTypeVectorProperty::LoadState(vtkPVXMLElement* element,
     element = actual_element;
     }
 
+  bool prev = this->SetBlockModifiedEvents(true);
   unsigned int numElems = element->GetNumberOfNestedElements();
   for (unsigned int i=0; i<numElems; i++)
     {
@@ -397,9 +415,13 @@ int vtkSMIdTypeVectorProperty::LoadState(vtkPVXMLElement* element,
         }
       }
     }
+  this->SetBlockModifiedEvents(prev);
 
   // Do not immediately update. Leave it to the loader.
-  this->Modified();
+  if (this->GetPendingModifiedEvents())
+    {
+    this->Modified();
+    }
   this->ImmediateUpdate = prevImUpdate;
 
   return 1;
@@ -428,7 +450,7 @@ void vtkSMIdTypeVectorProperty::ChildSaveState(vtkPVXMLElement* propertyElement,
 
   if (saveLastPushedValues)
     {
-    size = this->Internals->LastPushedValues.size();
+    size = static_cast<unsigned int>(this->Internals->LastPushedValues.size());
     
     vtkPVXMLElement* element = vtkPVXMLElement::New();
     element->SetName("LastPushedValues");
@@ -455,23 +477,24 @@ void vtkSMIdTypeVectorProperty::Copy(vtkSMProperty* src)
 
   vtkSMIdTypeVectorProperty* dsrc = vtkSMIdTypeVectorProperty::SafeDownCast(
     src);
-  if (dsrc)
+  if (dsrc && dsrc->Initialized)
     {
-    int imUpdate = this->ImmediateUpdate;
-    this->ImmediateUpdate = 0;
-    this->SetNumberOfElements(dsrc->GetNumberOfElements());
-    this->SetNumberOfUncheckedElements(dsrc->GetNumberOfUncheckedElements());
-    if (this->GetNumberOfElements() > 0)
+    bool modified = false;
+    if (this->Internals->Values != dsrc->Internals->Values)
       {
-      this->SetElements(&dsrc->Internals->Values[0]);
+      this->Internals->Values = dsrc->Internals->Values;
+      modified = true;
       }
-    if (this->GetNumberOfUncheckedElements() > 0)
+    // If we were not initialized, we are now modified even if the value
+    // did not change
+    modified = modified || !this->Initialized;
+    this->Initialized = true;
+
+    this->Internals->UncheckedValues = dsrc->Internals->UncheckedValues;
+    if (modified)
       {
-      memcpy(&this->Internals->UncheckedValues[0], 
-             &dsrc->Internals->UncheckedValues[0], 
-             this->GetNumberOfUncheckedElements()*sizeof(vtkIdType));
+      this->Modified();
       }
-    this->ImmediateUpdate = imUpdate;
     }
 }
 
@@ -481,10 +504,10 @@ void vtkSMIdTypeVectorProperty::ResetToDefaultInternal()
   if (this->Internals->DefaultValues != this->Internals->Values &&
     this->Internals->DefaultsValid)
     {
-    this->Internals->Values.clear();
-    this->Internals->Values.insert(this->Internals->Values.end(),
-      this->Internals->DefaultValues.begin(),
-      this->Internals->DefaultValues.end());
+    this->Internals->Values = this->Internals->DefaultValues;
+    // Make sure to initialize BEFORE Modified() is called. Otherwise,
+    // the value would not be pushed.
+    this->Initialized = true;    
     this->Modified();
     }
 }

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMLinearAnimationCueManipulatorProxy.cxx,v $
+  Module:    vtkSMLinearAnimationCueManipulatorProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkSMProperty.h"
 #include "vtkClientServerID.h"
 
-vtkCxxRevisionMacro(vtkSMLinearAnimationCueManipulatorProxy, "$Revision: 1.5 $");
 vtkStandardNewMacro(vtkSMLinearAnimationCueManipulatorProxy);
 
 //----------------------------------------------------------------------------

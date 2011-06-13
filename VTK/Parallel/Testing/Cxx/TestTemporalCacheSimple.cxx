@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestTemporalCacheSimple.cxx,v $
+  Module:    TestTemporalCacheSimple.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,7 @@
 #include "vtkCompositeDataPipeline.h"
 #include "vtkContourFilter.h"
 #include "vtkInformation.h"
-#include "vtkMultiGroupPolyDataMapper.h"
+#include "vtkCompositePolyDataMapper.h"
 #include "vtkPolyDataMapper.h"
 #include "vtkRegressionTestImage.h"
 #include "vtkRenderWindow.h"
@@ -48,7 +48,7 @@ class vtkTemporalSphereSource : public vtkSphereSource {
 
 public:
   static vtkTemporalSphereSource *New();
-  vtkTypeRevisionMacro(vtkTemporalSphereSource, vtkSphereSource);
+  vtkTypeMacro(vtkTemporalSphereSource, vtkSphereSource);
 
   // Description:
   // Set/Get the time value at which to get the value.
@@ -84,7 +84,6 @@ public:
   vtkstd::vector<double> TimeStepValues;
 };
 //----------------------------------------------------------------------------
-vtkCxxRevisionMacro(vtkTemporalSphereSource, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkTemporalSphereSource);
 //----------------------------------------------------------------------------
 vtkTemporalSphereSource::vtkTemporalSphereSource()
@@ -114,7 +113,7 @@ int vtkTemporalSphereSource::RequestInformation(
   }
 
   outInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), 
-    &this->TimeStepValues[0], this->TimeStepValues.size());
+    &this->TimeStepValues[0], static_cast<int>(this->TimeStepValues.size()));
   double timeRange[2];
   timeRange[0] = this->TimeStepValues.front();
   timeRange[1] = this->TimeStepValues.back();
@@ -232,8 +231,8 @@ int TestTemporalCacheSimple(int , char *[])
   interp->SetInputConnection(cache->GetOutputPort());
   
   // map them
-  vtkSmartPointer<vtkMultiGroupPolyDataMapper> mapper = 
-    vtkSmartPointer<vtkMultiGroupPolyDataMapper>::New();
+  vtkSmartPointer<vtkCompositePolyDataMapper> mapper = 
+    vtkSmartPointer<vtkCompositePolyDataMapper>::New();
   mapper->SetInputConnection(interp->GetOutputPort());
   
   vtkSmartPointer<vtkActor> actor = vtkSmartPointer<vtkActor>::New();

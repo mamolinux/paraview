@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTetra.cxx,v $
+  Module:    vtkTetra.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,11 +20,10 @@
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
-#include "vtkPointLocator.h"
+#include "vtkIncrementalPointLocator.h"
 #include "vtkTriangle.h"
 #include "vtkUnstructuredGrid.h"
 
-vtkCxxRevisionMacro(vtkTetra, "$Revision: 1.7 $");
 vtkStandardNewMacro(vtkTetra);
 
 //----------------------------------------------------------------------------
@@ -113,8 +112,9 @@ int vtkTetra::EvaluatePosition(double x[3], double* closestPoint,
       {
       for (minDist2=VTK_DOUBLE_MAX,i=0; i<4; i++)
         {
-        triangle = (vtkTriangle *) this->GetFace (i);
-        triangle->EvaluatePosition(x,closest,sub,pc,dist2,(double *)w);
+        triangle = static_cast<vtkTriangle *>(this->GetFace(i));
+        triangle->EvaluatePosition(x,closest,sub,pc,dist2,
+                                   static_cast<double *>(w));
 
         if ( dist2 < minDist2 )
           {
@@ -248,7 +248,7 @@ static TRIANGLE_CASES triCases[] = {
 
 //----------------------------------------------------------------------------
 void vtkTetra::Contour(double value, vtkDataArray *cellScalars, 
-                       vtkPointLocator *locator,
+                       vtkIncrementalPointLocator *locator,
                        vtkCellArray *verts, 
                        vtkCellArray *lines, 
                        vtkCellArray *polys,
@@ -820,7 +820,7 @@ static TETRA_CASES tetraCases[] = {
 // carefully designed to insure that face neighbors--after clipping--are
 // remain compatible.
 void vtkTetra::Clip(double value, vtkDataArray *cellScalars,
-                    vtkPointLocator *locator, vtkCellArray *tets,
+                    vtkIncrementalPointLocator *locator, vtkCellArray *tets,
                     vtkPointData *inPD, vtkPointData *outPD,
                     vtkCellData *inCD, vtkIdType cellId, vtkCellData *outCD,
                     int insideOut)

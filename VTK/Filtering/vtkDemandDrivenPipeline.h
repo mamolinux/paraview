@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDemandDrivenPipeline.h,v $
+  Module:    vtkDemandDrivenPipeline.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -38,7 +38,7 @@ class VTK_FILTERING_EXPORT vtkDemandDrivenPipeline : public vtkExecutive
 {
 public:
   static vtkDemandDrivenPipeline* New();
-  vtkTypeRevisionMacro(vtkDemandDrivenPipeline,vtkExecutive);
+  vtkTypeMacro(vtkDemandDrivenPipeline,vtkExecutive);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -129,6 +129,11 @@ public:
   // This is here for backwards compatibility. Use 
   // vtkDataObjectTypes::NewDataObject() instead.
   static vtkDataObject* NewDataObject(const char* type);
+
+  // Description:
+  // Key to be used for REQUEST_INFORMATION and REQUEST_DATA_OBJECT
+  // passes when you modification time should not be taken into account.
+  static vtkInformationIntegerKey* REQUEST_REGENERATE_INFORMATION();
 
 protected:
   vtkDemandDrivenPipeline();

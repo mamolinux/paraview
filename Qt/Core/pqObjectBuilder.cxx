@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqObjectBuilder.cxx,v $
+   Module:    pqObjectBuilder.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -33,8 +33,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "vtkProcessModuleConnectionManager.h"
 #include "vtkProcessModule.h"
+#include "vtkPVXMLElement.h"
 #include "vtkSmartPointer.h"
-#include "vtkSMCompoundProxy.h"
 #include "vtkSMDomain.h"
 #include "vtkSMDomainIterator.h"
 #include "vtkSMInputProperty.h"
@@ -50,21 +50,33 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqAnimationScene.h"
 #include "pqApplicationCore.h"
-#include "pqComparativeRenderView.h"
 #include "pqDataRepresentation.h"
+#include "pqDisplayPolicy.h"
 #include "pqNameCount.h"
 #include "pqOutputPort.h"
 #include "pqPipelineFilter.h"
 #include "pqPipelineSource.h"
 #include "pqPluginManager.h"
+#include "pqProxyModifiedStateUndoElement.h"
 #include "pqRenderView.h"
 #include "pqScalarBarRepresentation.h"
 #include "pqScalarsToColors.h"
 #include "pqServer.h"
 #include "pqServerManagerModel.h"
 #include "pqSMAdaptor.h"
+#include "pqUndoStack.h"
 #include "pqView.h"
 #include "pqViewModuleInterface.h"
+
+inline QString pqObjectBuilderGetName(vtkSMProxy* proxy,
+  pqNameCount *nameGenerator)
+{
+  QString label = 
+    proxy->GetXMLLabel()? proxy->GetXMLLabel() : proxy->GetXMLName();
+  label.remove(' ');
+  return QString("%1%2").arg(label).arg(
+    nameGenerator->GetCountAndIncrement(label));
+}
 
 //-----------------------------------------------------------------------------
 pqObjectBuilder::pqObjectBuilder(QObject* _parent/*=0*/) :QObject(_parent)
@@ -78,13 +90,12 @@ pqObjectBuilder::~pqObjectBuilder()
   delete this->NameGenerator;
 }
 
-
 //-----------------------------------------------------------------------------
 pqPipelineSource* pqObjectBuilder::createSource(const QString& sm_group,
     const QString& sm_name, pqServer* server)
 {
   vtkSMProxy* proxy = 
-    this->createProxyInternal(sm_group, sm_name, server, "sources");
+    this->createProxyInternal(sm_group, sm_name, server, "sources", QString(), QMap<QString,QVariant>());
   if (proxy)
     {
     pqPipelineSource* source = pqApplicationCore::instance()->
@@ -94,6 +105,12 @@ pqPipelineSource* pqObjectBuilder::createSource(const QString& sm_group,
     source->setDefaultPropertyValues();
     source->setModifiedState(pqProxy::UNINITIALIZED);
 
+    pqProxyModifiedStateUndoElement* elem =
+      pqProxyModifiedStateUndoElement::New();
+    elem->MadeUninitialized(source);
+    ADD_UNDO_ELEM(elem);
+    elem->Delete();
+
     emit this->sourceCreated(source);
     emit this->proxyCreated(source);
     return source;
@@ -101,26 +118,23 @@ pqPipelineSource* pqObjectBuilder::createSource(const QString& sm_group,
   return 0;
 }
 
-//-----------------------------------------------------------------------------
 pqPipelineSource* pqObjectBuilder::createFilter(
-  const QString& group, const QString& name, pqPipelineSource* input)
+  const QString& group, const QString& name,
+  QMap<QString, QList<pqOutputPort*> > namedInputs, pqServer* server)
 {
-  QMap<QString, QList<pqOutputPort*> > namedInputs;
-  QList<pqOutputPort*> inputs;
-  inputs.push_back(input->getOutputPort(0));
-  namedInputs["Input"] = inputs;
-
-  return this->createFilter(group, name, namedInputs, input->getServer());
+  return this->createFilter(group, name, namedInputs, server, QMap<QString, QVariant>());
 }
+
 
 //-----------------------------------------------------------------------------
 pqPipelineSource* pqObjectBuilder::createFilter(
   const QString& group, const QString& name,
   QMap<QString, QList<pqOutputPort*> > namedInputs,
-  pqServer* server)
+  pqServer* server,
+  const QMap<QString, QVariant>& properties/*=QMap<QString, QVariant>()*/)
 {
   vtkSMProxy* proxy = 
-    this->createProxyInternal(group, name, server, "sources");
+    this->createProxyInternal(group, name, server, "sources",QString(),properties);
   if (!proxy)
     {
     return 0;
@@ -169,39 +183,24 @@ pqPipelineSource* pqObjectBuilder::createFilter(
 }
 
 //-----------------------------------------------------------------------------
-pqPipelineSource* pqObjectBuilder::createCustomFilter(const QString& sm_name,
-    pqServer* server, pqPipelineSource* input/*=0*/)
+pqPipelineSource* pqObjectBuilder::createFilter(
+  const QString& group, const QString& name, pqPipelineSource* input, int output_port)
 {
-  vtkSMProxy* proxy = 
-    this->createProxyInternal(QString(), sm_name, server, "sources");
-  if (!proxy)
-    {
-    return 0;
-    }
+  QMap<QString, QList<pqOutputPort*> > namedInputs;
+  QList<pqOutputPort*> inputs;
+  inputs.push_back(input->getOutputPort(output_port));
+  namedInputs["Input"] = inputs;
 
-  pqPipelineSource* filter = pqApplicationCore::instance()->
-    getServerManagerModel()->findItem<pqPipelineSource*>(proxy);
-  if (!filter)
-    {
-    qDebug() << "Failed to locate pqPipelineSource for the created custom filter proxy "
-      << sm_name;
-    return 0;
-    }
+  return this->createFilter(group, name, namedInputs, input->getServer());
+}
 
-  vtkSMProperty* inputProperty = proxy->GetProperty("Input");
-  if (inputProperty && input)
+inline QString pqObjectBuilderGetPath(const QString& filename, bool use_dir)
+{
+  if (use_dir)
     {
-    pqSMAdaptor::setProxyProperty(inputProperty, input->getProxy());
-    proxy->UpdateVTKObjects();
-    inputProperty->UpdateDependentDomains();
+    return QFileInfo(filename).path();
     }
-
-  // Set default property values.
-  filter->setDefaultPropertyValues();
-  filter->setModifiedState(pqProxy::UNINITIALIZED);
-  emit this->customFilterCreated(filter);
-  emit this->proxyCreated(filter);
-  return filter;
+  return filename;
 }
 
 //-----------------------------------------------------------------------------
@@ -213,11 +212,31 @@ pqPipelineSource* pqObjectBuilder::createReader(const QString& sm_group,
     return 0;
     }
 
-  QFileInfo fileInfo(files[0]);
+  unsigned int numFiles = files.size();
+  QString reg_name = QFileInfo(files[0]).fileName();
+
+  if (numFiles > 1)
+    {
+    // Find the largest prefix that matches all filenames, and then append a '*'
+    // to signify that it is a collection of files.  If they all start with
+    // something different, just give up and add the '*' anyway.
+    for (unsigned int i = 1; i < numFiles; i++)
+      {
+      QString nextFile = QFileInfo(files[i]).fileName();
+      if (nextFile.startsWith(reg_name)) continue;
+      QString commonPrefix = reg_name;
+      do
+        {
+        commonPrefix.chop(1);
+        } while (!nextFile.startsWith(commonPrefix) && !commonPrefix.isEmpty());
+      if (commonPrefix.isEmpty()) break;
+      reg_name = commonPrefix;
+      }
+    reg_name += '*';
+    }
 
   vtkSMProxy* proxy = 
-    this->createProxyInternal(sm_group, sm_name, server, "sources", 
-      fileInfo.fileName());
+    this->createProxyInternal(sm_group, sm_name, server, "sources", reg_name, QMap<QString,QVariant>());
   if (!proxy)
     {
     return 0;
@@ -243,17 +262,25 @@ pqPipelineSource* pqObjectBuilder::createReader(const QString& sm_group,
       return 0;
       }
 
-    unsigned int numElems = files.size();
-    if (numElems == 1 || !prop->GetRepeatCommand())
+    // If there's a hint on the property indicating that this property expects a
+    // directory name, then, we will set the directory name on it.
+    bool use_dir = false;
+    if (prop->GetHints() && prop->GetHints()->FindNestedElementByName("UseDirectoryName"))
       {
-      pqSMAdaptor::setElementProperty(prop, files[0]);
+      use_dir = true;
+      }
+
+    if (numFiles == 1 || !prop->GetRepeatCommand())
+      {
+      pqSMAdaptor::setElementProperty(prop, 
+        pqObjectBuilderGetPath(files[0], use_dir));
       }
     else
       {
       QList<QVariant> values;
       foreach (QString file, files)
         {
-        values.push_back(file);
+        values.push_back(pqObjectBuilderGetPath(file, use_dir));
         }
       pqSMAdaptor::setMultipleElementProperty(prop, values);
       }
@@ -263,7 +290,15 @@ pqPipelineSource* pqObjectBuilder::createReader(const QString& sm_group,
   reader->setDefaultPropertyValues();
   reader->setModifiedState(pqProxy::UNINITIALIZED);
 
+  pqProxyModifiedStateUndoElement* elem =
+    pqProxyModifiedStateUndoElement::New();
+  elem->MadeUninitialized(reader);
+  ADD_UNDO_ELEM(elem);
+  elem->Delete();
+
   emit this->readerCreated(reader, files[0]);
+  emit this->readerCreated(reader, files);
+  emit this->sourceCreated(reader);
   emit this->proxyCreated(reader);
   return reader;
 }
@@ -276,7 +311,7 @@ void pqObjectBuilder::destroy(pqPipelineSource* source)
     return;
     }
 
-  if (source->getNumberOfConsumers())
+  if (source->getAllConsumers().size() > 0)
     {
     qDebug() << "Cannot remove source with consumers.";
     return;
@@ -287,20 +322,28 @@ void pqObjectBuilder::destroy(pqPipelineSource* source)
   // * remove inputs.
   // TODO: this step should not be necessary, but it currently
   // is :(. Needs some looking into.
-  vtkSMProxyProperty* pp = vtkSMProxyProperty::SafeDownCast(
-    source->getProxy()->GetProperty("Input"));
-  if (pp)
+  vtkSmartPointer<vtkSMPropertyIterator> piter;
+  piter.TakeReference(source->getProxy()->NewPropertyIterator());
+  for(piter->Begin(); !piter->IsAtEnd(); piter->Next())
     {
-    pp->RemoveAllProxies();
+    vtkSMProxyProperty* pp = vtkSMProxyProperty::SafeDownCast(
+      piter->GetProperty());
+    if (pp)
+      {
+      pp->RemoveAllProxies();
+      }
     }
 
   // * remove all representations.
-  QList<pqDataRepresentation*> reprs = source->getRepresentations(0);
-  foreach (pqDataRepresentation* repr, reprs)
+  for (int cc=0; cc < source->getNumberOfOutputPorts(); cc++)
     {
-    if (repr)
+    QList<pqDataRepresentation*> reprs = source->getRepresentations(cc, NULL);
+    foreach (pqDataRepresentation* repr, reprs)
       {
-      this->destroy(repr);
+      if (repr)
+        {
+        this->destroy(repr);
+        }
       }
     }
 
@@ -320,41 +363,29 @@ pqView* pqObjectBuilder::createView(const QString& type,
 
   vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
   vtkSMProxy* proxy= 0;
-  if(type == pqRenderView::renderViewType())
+
+  QObjectList ifaces =
+    pqApplicationCore::instance()->getPluginManager()->interfaces();
+  foreach(QObject* iface, ifaces)
     {
-    proxy = server->newRenderView();
-    }
-  else if (type == pqComparativeRenderView::comparativeRenderViewType())
-    {
-    QString xmlname = server->getRenderViewXMLName();
-    xmlname = "Comparative" + xmlname;
-    proxy = pxm->NewProxy("views", xmlname.toAscii().data());
-    }
-  else
-    {
-    QObjectList ifaces =
-      pqApplicationCore::instance()->getPluginManager()->interfaces();
-    foreach(QObject* iface, ifaces)
+    pqViewModuleInterface* vmi = qobject_cast<pqViewModuleInterface*>(iface);
+    if(vmi && vmi->viewTypes().contains(type))
       {
-      pqViewModuleInterface* vmi = qobject_cast<pqViewModuleInterface*>(iface);
-      if(vmi && vmi->viewTypes().contains(type))
-        {
-        proxy = vmi->createViewProxy(type);
-        break;
-        }
+      proxy = vmi->createViewProxy(type, server);
+      break;
       }
     }
 
   if (!proxy)
     {
-    qDebug() << "Failed to create a proxy for the requested view type.";
+    qDebug() << "Failed to create a proxy for the requested view type:"
+             << type;
     return NULL;
     }
 
   proxy->SetConnectionID(server->GetConnectionID());
 
-  QString name = QString("%1%2").arg(proxy->GetXMLName()).arg(
-    this->NameGenerator->GetCountAndIncrement(proxy->GetXMLName()));
+  QString name = ::pqObjectBuilderGetName(proxy, this->NameGenerator);
   pxm->RegisterProxy("views", name.toAscii().data(), proxy);
   proxy->Delete();
 
@@ -370,8 +401,8 @@ pqView* pqObjectBuilder::createView(const QString& type,
     }
   else
     {
-    qDebug() << "Cannot locate the pqView for the " 
-      << "view module proxy.";
+    qDebug() << "Cannot locate the pqView for the view module proxy:"
+             << name << "of type" << type;
     }
 
   return view;
@@ -408,7 +439,8 @@ void pqObjectBuilder::destroy(pqView* view)
 
 //-----------------------------------------------------------------------------
 pqDataRepresentation* pqObjectBuilder::createDataRepresentation(
-  pqOutputPort* opPort, pqView* view)
+  pqOutputPort* opPort, pqView* view,
+  const QString &representationType)
 {
   if (!opPort || !view)
     {
@@ -428,12 +460,10 @@ pqDataRepresentation* pqObjectBuilder::createDataRepresentation(
 
   // HACK to create correct representation for text sources/filters.
   QString srcProxyName = source->getProxy()->GetXMLName();
-  if ( (srcProxyName == "TextSource" || srcProxyName == "TimeToTextConvertor"
-      || srcProxyName == "TimeToTextConvertorSource") && 
-    qobject_cast<pqRenderView*>(view))
+  if (representationType != "")
     {
     reprProxy = vtkSMObject::GetProxyManager()->NewProxy(
-      "representations", "TextSourceRepresentation");
+      "representations", representationType.toAscii().data());
     }
   else
     {
@@ -462,6 +492,12 @@ pqDataRepresentation* pqObjectBuilder::createDataRepresentation(
   // Set the reprProxy's input.
   pqSMAdaptor::setInputProperty(reprProxy->GetProperty("Input"), 
     source->getProxy(), opPort->getPortNumber());
+  // Let application ignore default and hide display of filters if they must.
+  if (pqApplicationCore::instance()->getDisplayPolicy()->getHideByDefault())
+    {
+    pqSMAdaptor::setElementProperty(reprProxy->GetProperty("Visibility"),
+                                    0);
+    }
   reprProxy->UpdateVTKObjects();
 
   // Add the reprProxy to render module.
@@ -475,6 +511,9 @@ pqDataRepresentation* pqObjectBuilder::createDataRepresentation(
   if (repr)
     {
     repr->setDefaultPropertyValues();
+
+    // inherit properties from the representation for the input if applicable.
+    this->initializeInheritedProperties(repr);
 
     emit this->dataRepresentationCreated(repr);
     emit this->proxyCreated(repr);
@@ -538,7 +577,8 @@ pqScalarBarRepresentation* pqObjectBuilder::createScalarBarDisplay(
 
   pqServer* server = view->getServer();
   vtkSMProxy* scalarBarProxy = this->createProxyInternal(
-    "representations", "ScalarBarWidgetRepresentation", server, "scalar_bars");
+    "representations", "ScalarBarWidgetRepresentation", server, "scalar_bars",
+    QString(), QMap<QString,QVariant>());
 
   if (!scalarBarProxy)
     {
@@ -565,7 +605,8 @@ pqScalarBarRepresentation* pqObjectBuilder::createScalarBarDisplay(
 pqAnimationScene* pqObjectBuilder::createAnimationScene(pqServer* server)
 {
   vtkSMProxy* proxy = 
-    this->createProxyInternal("animation", "AnimationScene", server, "animation");
+    this->createProxyInternal("animation", "AnimationScene", server,
+      "animation", QString(), QMap<QString,QVariant>());
   if (proxy)
     {
     proxy->SetServers(vtkProcessModule::CLIENT);
@@ -589,7 +630,7 @@ vtkSMProxy* pqObjectBuilder::createProxy(const QString& sm_group,
     const QString& reg_group, const QString& reg_name/*=QString()*/)
 {
   vtkSMProxy* proxy = this->createProxyInternal(
-    sm_group, sm_name, server, reg_group, reg_name);
+    sm_group, sm_name, server, reg_group, reg_name, QMap<QString,QVariant>());
   if (proxy)
     {
     emit this->proxyCreated(proxy);
@@ -618,7 +659,7 @@ void pqObjectBuilder::destroySources(pqServer* server)
     {
     for(int i=0; i<sources.size(); i++)
       {
-      if(sources[i]->getNumberOfConsumers() == 0)
+      if(sources[i]->getAllConsumers().size() == 0)
         {
         builder->destroy(sources[i]);
         sources[i] = NULL;
@@ -673,32 +714,24 @@ void pqObjectBuilder::destroyAllProxies(pqServer* server)
 //-----------------------------------------------------------------------------
 vtkSMProxy* pqObjectBuilder::createProxyInternal(const QString& sm_group, 
   const QString& sm_name, pqServer* server, 
-  const QString& reg_group, const QString& reg_name/*=QString()*/)
+  const QString& reg_group, const QString& reg_name/*=QString()*/,
+  const QMap<QString, QVariant>& properties/*=QMap<QString, QVariant>()*/)
 {
   if (!server)
     {
     qDebug() << "server cannot be null";
     return 0;
     }
-
-  QString actual_regname = reg_name;
-  if (reg_name.isEmpty())
+  if (sm_group.isEmpty() || sm_name.isEmpty())
     {
-    actual_regname = QString("%1%2").arg(sm_name).arg(
-      this->NameGenerator->GetCountAndIncrement(sm_name));
+    qCritical() << "Group name and proxy name must be non empty.";
+    return 0;
     }
 
   vtkSMProxyManager* pxm = vtkSMObject::GetProxyManager();
   vtkSmartPointer<vtkSMProxy> proxy;
-  if (sm_group.isEmpty())
-    {
-    proxy.TakeReference(pxm->NewCompoundProxy(sm_name.toAscii().data()));
-    }
-  else
-    {
-    proxy.TakeReference(
-      pxm->NewProxy(sm_group.toAscii().data(), sm_name.toAscii().data()));
-    }
+  proxy.TakeReference(
+    pxm->NewProxy(sm_group.toAscii().data(), sm_name.toAscii().data()));
 
   if (!proxy.GetPointer())
     {
@@ -707,8 +740,41 @@ vtkSMProxy* pqObjectBuilder::createProxyInternal(const QString& sm_group,
     }
   proxy->SetConnectionID(server->GetConnectionID());
 
+  QString actual_regname = reg_name;
+  if (reg_name.isEmpty())
+    {
+    actual_regname = ::pqObjectBuilderGetName(proxy, this->NameGenerator);
+    }
+
   pxm->RegisterProxy(reg_group.toAscii().data(), 
     actual_regname.toAscii().data(), proxy);
+
+
+  QMap<QString, QVariant>::const_iterator mapIter;
+  for (mapIter = properties.begin(); mapIter != properties.end(); ++mapIter)
+    {
+    QString propertyName = mapIter.key();
+    QVariant propertyValue = mapIter.value();
+
+    vtkSMProperty *prop=proxy->GetProperty(propertyName.toAscii().data());
+
+    if(prop)
+      {
+        switch (pqSMAdaptor::getPropertyType(prop))
+        {
+        case pqSMAdaptor::FILE_LIST:
+          {
+            pqSMAdaptor::setFileListProperty(prop, propertyValue.toStringList());
+          }
+          break;
+        default:
+          break;
+        }
+      }
+    }
+
+
+
   return proxy;
 }
 
@@ -724,7 +790,7 @@ void pqObjectBuilder::destroyProxyInternal(pqProxy* proxy)
 }
 
 //-----------------------------------------------------------------------------
-QString pqObjectBuilder::getFileNamePropertyName(vtkSMProxy* proxy) const
+QString pqObjectBuilder::getFileNamePropertyName(vtkSMProxy* proxy)
 {
   // Find the first property that has a vtkSMFileListDomain. Assume that
   // it is the property used to set the filename.
@@ -734,7 +800,7 @@ QString pqObjectBuilder::getFileNamePropertyName(vtkSMProxy* proxy) const
   while(!piter->IsAtEnd())
     {
     vtkSMProperty* prop = piter->GetProperty();
-    if (prop->IsA("vtkSMStringVectorProperty"))
+    if (prop && prop->IsA("vtkSMStringVectorProperty"))
       {
       vtkSmartPointer<vtkSMDomainIterator> diter;
       diter.TakeReference(prop->NewDomainIterator());
@@ -842,3 +908,39 @@ void pqObjectBuilder::removeServer(pqServer* server)
   core->getServerManagerModel()->endRemoveServer();
 }
 
+//-----------------------------------------------------------------------------
+void pqObjectBuilder::initializeInheritedProperties(pqDataRepresentation* repr)
+{
+ vtkPVXMLElement* hints = repr->getProxy()->GetHints();
+ hints = hints? hints->FindNestedElementByName("InheritRepresentationProperties") : 0;
+ if (hints == 0)
+   {
+   return;
+   }
+
+ pqDataRepresentation* input_repr = 
+   repr->getRepresentationForUpstreamSource();
+ if (!input_repr)
+   {
+   return;
+   }
+
+ vtkSMProxy* reprProxy = repr->getProxy();
+ vtkSMProxy* inputReprProxy = input_repr->getProxy();
+  unsigned int num_children = hints->GetNumberOfNestedElements();
+  for (unsigned int cc=0; cc < num_children; cc++)
+    {
+    vtkPVXMLElement* child = hints->GetNestedElement(cc);
+    if (child && child->GetName() && strcmp(child->GetName(), "Property") == 0)
+      {
+      const char* propname = child->GetAttribute("name");
+      if (propname && reprProxy->GetProperty(propname) &&
+        inputReprProxy->GetProperty(propname))
+        {
+        reprProxy->GetProperty(propname)->Copy(
+          inputReprProxy->GetProperty(propname));
+        }
+      }
+    }
+  reprProxy->UpdateVTKObjects();
+}

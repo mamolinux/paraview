@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVArrowSource.cxx,v $
+  Module:    vtkPVArrowSource.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -16,7 +16,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPolyData.h"
 
-vtkCxxRevisionMacro(vtkPVArrowSource, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkPVArrowSource);
 
 

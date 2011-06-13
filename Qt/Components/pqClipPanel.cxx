@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqClipPanel.cxx,v $
+   Module:    pqClipPanel.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -60,9 +60,9 @@ void pqClipPanel::setScalarWidgetsVisibility(pqSMProxy aproxy)
     return;
     }
 
-  QLabel* label = this->findChild<QLabel*>("SelectInputScalars_label");
+  QLabel* label = this->findChild<QLabel*>("_labelForSelectInputScalars");
   QComboBox* arraySel = this->findChild<QComboBox*>("SelectInputScalars");
-  QLabel* label2 = this->findChild<QLabel*>("Value_label");
+  QLabel* label2 = this->findChild<QLabel*>("_labelForValue");
   QLineEdit* value = this->findChild<QLineEdit*>("Value");
   if (strcmp(aproxy->GetXMLName(), "Scalar") == 0)
     {

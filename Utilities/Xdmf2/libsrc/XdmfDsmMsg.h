@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format              */
 /*                                                                 */
-/*  Id : $Id: XdmfDsmMsg.h,v 1.3 2007/05/31 21:06:01 clarke Exp $  */
-/*  Date : $Date $ */
-/*  Version : $Revision $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -38,7 +38,7 @@
 
 #define XDMF_DSM_ANY_SOURCE     -1
 
-class XdmfDsmMsg : public XdmfObject {
+class XDMF_EXPORT XdmfDsmMsg : public XdmfObject {
 
     public :
         XdmfDsmMsg();

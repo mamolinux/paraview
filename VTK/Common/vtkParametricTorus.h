@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkParametricTorus.h,v $
+  Module:    vtkParametricTorus.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen 
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_COMMON_EXPORT vtkParametricTorus : public vtkParametricFunction
 {
 
 public:
-  vtkTypeRevisionMacro(vtkParametricTorus,vtkParametricFunction);
+  vtkTypeMacro(vtkParametricTorus,vtkParametricFunction);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -68,8 +68,8 @@ public:
   //
   // This function performs the mapping \f$f(u,v) \rightarrow (x,y,x)\f$, returning it
   // as Pt. It also returns the partial derivatives Du and Dv.
-  // \f$Pt = (x, y, z), Du = (dx/du, dy/du, dz/du), Dv = (dx/dv, dy/dv, dz/dv)\f$ .
-  // Then the normal is \f$N = Du X Dv\f$ .
+  // \f$Pt = (x, y, z), Du = (dx/du, dy/du, dz/du), Dv = (dx/dv, dy/dv, dz/dv)\f$.
+  // Then the normal is \f$N = Du X Dv\f$.
   virtual void Evaluate(double uvw[3], double Pt[3], double Duvw[9]);
 
   // Description:

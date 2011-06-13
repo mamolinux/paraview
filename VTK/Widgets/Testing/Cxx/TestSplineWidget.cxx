@@ -194,6 +194,7 @@ int TestSplineWidget( int argc, char *argv[] )
   vtkRenderer* ren1 = vtkRenderer::New();
   vtkRenderer* ren2 = vtkRenderer::New();
   vtkRenderWindow* renWin = vtkRenderWindow::New();
+    renWin->SetMultiSamples(0);
     renWin->AddRenderer( ren1);
     renWin->AddRenderer( ren2);
   vtkRenderWindowInteractor* iren = vtkRenderWindowInteractor::New();
@@ -231,7 +232,8 @@ int TestSplineWidget( int argc, char *argv[] )
     spline->SetProjectionNormal(0);
     spline->SetProjectionPosition(102.4);  //initial plane oriented position
     spline->SetProjectionNormal(3); //allow arbitrary oblique orientations
-    spline->SetPlaneSource((vtkPlaneSource*)ipw->GetPolyDataAlgorithm());
+    spline->SetPlaneSource(
+      static_cast<vtkPlaneSource*>(ipw->GetPolyDataAlgorithm()));
 
 
   // Specify the type of spline (change from default vtkCardinalSpline)

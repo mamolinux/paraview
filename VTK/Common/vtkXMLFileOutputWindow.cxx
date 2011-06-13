@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLFileOutputWindow.cxx,v $
+  Module:    vtkXMLFileOutputWindow.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -15,7 +15,6 @@
 #include "vtkXMLFileOutputWindow.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkXMLFileOutputWindow, "$Revision: 1.7 $");
 vtkStandardNewMacro(vtkXMLFileOutputWindow);
 
 void vtkXMLFileOutputWindow::Initialize() 
@@ -24,7 +23,7 @@ void vtkXMLFileOutputWindow::Initialize()
     {
     if (!this->FileName)
       {
-      const char* fileName = "vtkMessageLog.xml";
+      const char fileName[] = "vtkMessageLog.xml";
       this->FileName = new char[strlen(fileName)+1];
       strcpy(this->FileName, fileName);
       }

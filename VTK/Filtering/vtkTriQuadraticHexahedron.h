@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTriQuadraticHexahedron.h,v $
+  Module:    vtkTriQuadraticHexahedron.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -30,6 +30,32 @@
 // (3,0,4,7;11,16,15,19), (0,1,2,3;8,9,10,11), (4,5,6,7;12,13,14,15).
 // The last point lies in the center of the cell (0,1,2,3,4,5,6,7).
 //
+// \verbatim
+//
+// top 
+//  7--14--6
+//  |      |
+// 15  25  13
+//  |      |
+//  4--12--5
+//
+//  middle
+// 19--23--18
+//  |      |
+// 20  26  21
+//  |      |
+// 16--22--17
+//
+// bottom
+//  3--10--2
+//  |      |
+// 11  24  9 
+//  |      |
+//  0-- 8--1
+//  
+// \endverbatim
+//
+
 // .SECTION See Also
 // vtkQuadraticEdge vtkQuadraticTriangle vtkQuadraticTetra
 // vtkQuadraticQuad vtkQuadraticPyramid vtkQuadraticWedge
@@ -53,7 +79,7 @@ class VTK_FILTERING_EXPORT vtkTriQuadraticHexahedron : public vtkNonLinearCell
 {
 public:
   static vtkTriQuadraticHexahedron *New ();
-  vtkTypeRevisionMacro (vtkTriQuadraticHexahedron, vtkNonLinearCell);
+  vtkTypeMacro (vtkTriQuadraticHexahedron, vtkNonLinearCell);
   void PrintSelf (ostream & os, vtkIndent indent);
 
   // Description:
@@ -68,7 +94,7 @@ public:
 
   int CellBoundary (int subId, double pcoords[3], vtkIdList * pts);
   void Contour (double value, vtkDataArray * cellScalars,
-    vtkPointLocator * locator, vtkCellArray * verts,
+    vtkIncrementalPointLocator * locator, vtkCellArray * verts,
     vtkCellArray * lines, vtkCellArray * polys,
     vtkPointData * inPd, vtkPointData * outPd, vtkCellData * inCd,
     vtkIdType cellId, vtkCellData * outCd);
@@ -84,7 +110,7 @@ public:
   // contouring, except that it cuts the hex to produce linear
   // tetrahedron.
   void Clip (double value, vtkDataArray * cellScalars,
-       vtkPointLocator * locator, vtkCellArray * tetras,
+       vtkIncrementalPointLocator * locator, vtkCellArray * tetras,
        vtkPointData * inPd, vtkPointData * outPd,
        vtkCellData * inCd, vtkIdType cellId, vtkCellData * outCd, int insideOut);
 
@@ -99,7 +125,7 @@ public:
   static void InterpolationFunctions (double pcoords[3], double weights[27]);
   // Description:
   // @deprecated Replaced by vtkTriQuadraticHexahedron::InterpolateDerivs as of VTK 5.2
-  static void InterpolationDerivs (double pcoords[3], double derivs[71]);
+  static void InterpolationDerivs (double pcoords[3], double derivs[81]);
   // Description:
   // Compute the interpolation functions/derivatives
   // (aka shape functions/derivatives)
@@ -107,7 +133,7 @@ public:
     {
     vtkTriQuadraticHexahedron::InterpolationFunctions(pcoords,weights);
     }
-  virtual void InterpolateDerivs (double pcoords[3], double derivs[71])
+  virtual void InterpolateDerivs (double pcoords[3], double derivs[81])
     {
     vtkTriQuadraticHexahedron::InterpolationDerivs(pcoords,derivs);
     }
@@ -121,7 +147,7 @@ public:
   // Given parametric coordinates compute inverse Jacobian transformation
   // matrix. Returns 9 elements of 3x3 inverse Jacobian plus interpolation
   // function derivatives.
-  void JacobianInverse (double pcoords[3], double **inverse, double derivs[71]);
+  void JacobianInverse (double pcoords[3], double **inverse, double derivs[81]);
 
 protected:
   vtkTriQuadraticHexahedron ();

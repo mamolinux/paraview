@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCornerAnnotation.h,v $
+  Module:    vtkCornerAnnotation.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -33,7 +33,7 @@ class vtkTextProperty;
 class VTK_HYBRID_EXPORT vtkCornerAnnotation : public vtkActor2D
 {
 public:
-  vtkTypeRevisionMacro(vtkCornerAnnotation,vtkActor2D);
+  vtkTypeMacro(vtkCornerAnnotation,vtkActor2D);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -119,7 +119,7 @@ public:
   vtkGetObjectMacro(TextProperty,vtkTextProperty);
 
   // Description:
-  // Even if there is an image actor, should <slice> and <image> be displayed?
+  // Even if there is an image actor, should `slice' and `image' be displayed?
   vtkBooleanMacro(ShowSliceAndImage, int);
   vtkSetMacro(ShowSliceAndImage, int);
   vtkGetMacro(ShowSliceAndImage, int);

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMBlockDeliveryStrategy.cxx,v $
+  Module:    vtkSMBlockDeliveryStrategy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -19,7 +19,6 @@
 #include "vtkSMSourceProxy.h"
 
 vtkStandardNewMacro(vtkSMBlockDeliveryStrategy);
-vtkCxxRevisionMacro(vtkSMBlockDeliveryStrategy, "$Revision: 1.1 $");
 //----------------------------------------------------------------------------
 vtkSMBlockDeliveryStrategy::vtkSMBlockDeliveryStrategy()
 {

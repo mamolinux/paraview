@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqOutputPort.cxx,v $
+   Module:    pqOutputPort.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -32,8 +32,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqOutputPort.h"
 
 // Server Manager Includes.
+#include "vtkPVClassNameInformation.h"
 #include "vtkPVDataInformation.h"
-#include "vtkSMCompoundProxy.h"
+#include "vtkSMOutputPort.h"
 #include "vtkSMSourceProxy.h"
 
 // Qt Includes.
@@ -84,30 +85,93 @@ pqServer* pqOutputPort::getServer() const
 }
 
 //-----------------------------------------------------------------------------
-vtkPVDataInformation* pqOutputPort::getDataInformation(bool update) const
+vtkSMOutputPort* pqOutputPort::getOutputPortProxy() const
 {
-  vtkSMCompoundProxy* compoundProxy = vtkSMCompoundProxy::SafeDownCast(
+  vtkSMSourceProxy* source = vtkSMSourceProxy::SafeDownCast(
     this->getSource()->getProxy());
 
-  vtkSMSourceProxy* source = compoundProxy?
-    vtkSMSourceProxy::SafeDownCast(compoundProxy->GetConsumableProxy()):
-    vtkSMSourceProxy::SafeDownCast(this->getSource()->getProxy());
+  if (!source || !source->GetOutputPortsCreated())
+    {
+    return NULL;
+    }
+
+  return source->GetOutputPort(this->PortNumber);
+}
+
+//-----------------------------------------------------------------------------
+vtkPVDataInformation* pqOutputPort::getDataInformation() const
+{
+  vtkSMSourceProxy* source = vtkSMSourceProxy::SafeDownCast(
+    this->getSource()->getProxy());
 
   if (!source)
     {
     return 0;
     }
 
+  return source->GetDataInformation(this->PortNumber);
+}
 
-  if (update)
+//-----------------------------------------------------------------------------
+vtkPVTemporalDataInformation* pqOutputPort::getTemporalDataInformation()
+{
+  return this->getOutputPortProxy()->GetTemporalDataInformation();
+}
+
+//-----------------------------------------------------------------------------
+const char* pqOutputPort::getDataClassName() const
+{
+  vtkSMSourceProxy* source = vtkSMSourceProxy::SafeDownCast(
+    this->getSource()->getProxy());
+
+  if (!source)
     {
-    pqTimeKeeper* timekeeper = this->getSource()->getServer()->getTimeKeeper();
-    double time = timekeeper->getTime();
-    source->UpdatePipeline(time);
+    return 0;
     }
 
-  return source->GetDataInformation(this->PortNumber, false);
+  vtkPVClassNameInformation* ciInfo = 
+    source->GetOutputPort(this->PortNumber)->GetClassNameInformation();
+  return ciInfo? ciInfo->GetVTKClassName(): 0;
 }
+
+//-----------------------------------------------------------------------------
+QString pqOutputPort::getPortName() const
+{
+  vtkSMSourceProxy* source = 
+    vtkSMSourceProxy::SafeDownCast(this->getSource()->getProxy());
+  return QString(source->GetOutputPortName(
+      static_cast<unsigned int>(this->PortNumber)));
+}
+
+//-----------------------------------------------------------------------------
+/// Called to set the selection input.
+void pqOutputPort::setSelectionInput(vtkSMSourceProxy* selSrc, int port)
+{
+  vtkSMSourceProxy* src = vtkSMSourceProxy::SafeDownCast(
+    this->getSource()->getProxy());
+  src->SetSelectionInput(this->getPortNumber(), selSrc, port);
+}
+
+//-----------------------------------------------------------------------------
+/// Calls vtkSMSourceProxy::GetSelectionInput() on the underlying source
+/// proxy.
+vtkSMSourceProxy* pqOutputPort::getSelectionInput()
+{
+  vtkSMSourceProxy* src = vtkSMSourceProxy::SafeDownCast(
+    this->getSource()->getProxy());
+  return src->GetSelectionInput(this->getPortNumber());
+}
+
+//-----------------------------------------------------------------------------
+/// Calls vtkSMSourceProxy::GetSelectionInputPort() on the underlying source
+/// proxy.
+unsigned int pqOutputPort::getSelectionInputPort()
+{
+  vtkSMSourceProxy* src = vtkSMSourceProxy::SafeDownCast(
+    this->getSource()->getProxy());
+  return src->GetSelectionInputPort(this->getPortNumber());
+}
+
 
 //-----------------------------------------------------------------------------
 int pqOutputPort::getNumberOfConsumers() const
@@ -125,6 +189,12 @@ pqPipelineSource* pqOutputPort::getConsumer(int index) const
     }
 
   return this->Internal->Consumers[index];
+}
+
+//-----------------------------------------------------------------------------
+QList<pqPipelineSource*> pqOutputPort::getConsumers() const
+{
+  return this->Internal->Consumers;
 }
 
 //-----------------------------------------------------------------------------

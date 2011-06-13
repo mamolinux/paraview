@@ -8,7 +8,7 @@
  * of authorship are reproduced on all copies.
  */
 
-/* $Id: diagnostics.c,v 1.2 2004/05/25 19:02:49 martink Exp $ */
+/* Id */
 
 #include <diagnostics.h>
 #include <GL/ice-t.h>

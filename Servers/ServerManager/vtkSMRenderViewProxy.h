@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMRenderViewProxy.h,v $
+  Module:    vtkSMRenderViewProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -40,7 +40,7 @@ class VTK_EXPORT vtkSMRenderViewProxy : public vtkSMViewProxy
 {
 public:
   static vtkSMRenderViewProxy* New();
-  vtkTypeRevisionMacro(vtkSMRenderViewProxy, vtkSMViewProxy);
+  vtkTypeMacro(vtkSMRenderViewProxy, vtkSMViewProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -74,9 +74,11 @@ public:
   vtkGetObjectMacro(Renderer2D, vtkRenderer);
   vtkGetObjectMacro(RenderWindow, vtkRenderWindow);
   vtkGetObjectMacro(Interactor, vtkPVGenericRenderWindowInteractor);
+  vtkGetObjectMacro(ActiveCamera, vtkCamera);
+
   vtkGetObjectMacro(RendererProxy, vtkSMProxy);
   vtkGetObjectMacro(Renderer2DProxy, vtkSMProxy);
-  vtkGetObjectMacro(ActiveCamera, vtkCamera);
+  vtkGetObjectMacro(RenderWindowProxy, vtkSMProxy);
   vtkGetObjectMacro(InteractorProxy, vtkSMProxy);
   
   // Description:
@@ -121,9 +123,15 @@ public:
 
   // Description:
   // Generate a screenshot from the render window.
+  // Obsolete, use API without writer name.
   int WriteImage(const char* filename, const char* writerName, int magnification);
   int WriteImage(const char* filename, const char* writerName)
     { return this->WriteImage(filename, writerName, 1); }
+
+  // Description:
+  // Generate a screenshot from the render window.
+  // The file format is determined from the extension of the file to write.
+  int WriteImage(const char* filename, int magnification);
 
   // Description:
   // Enable/Disable the LightKit.
@@ -138,11 +146,33 @@ public:
   // Called when saving server manager state.
   // Overridden to SynchronizeCameraProperties before saving the properties.
   virtual vtkPVXMLElement* SaveState(vtkPVXMLElement* root);
+  
+  // Description:
+  // Un-hide the method. See vtkSMProxy for description.
+    virtual vtkPVXMLElement* SaveState(
+        vtkPVXMLElement* root,
+        vtkSMPropertyIterator *iter,
+        int saveSubProxies)
+      {
+      return this->Superclass::SaveState(root,iter,saveSubProxies);
+      }
 
   // Description:
   // Returns an image data that contains a "screenshot" of the window.
   // It is the responsibility of the caller to delete the image data.
   virtual vtkImageData* CaptureWindow(int magnification);
+
+  // Description:
+  // Set or get whether offscreen rendering should be used during
+  // CaptureWindow calls.
+  vtkSetClampMacro(UseOffscreenRenderingForScreenshots, int, 0, 1);
+  vtkBooleanMacro(UseOffscreenRenderingForScreenshots, int);
+  vtkGetMacro(UseOffscreenRenderingForScreenshots, int);
+
+  // Description:
+  // Switches the render window into an offscreen mode.
+  void SetUseOffscreen(int offscreen);
+  int GetUseOffscreen();
 
   // Description:
   // Enable measurement of Polygons Per Second
@@ -164,11 +194,19 @@ public:
   // Checks if color depth is sufficient to support selection.
   // If not, will return 0 and any calls to SelectVisibleCells will 
   // quietly return an empty selection.
-  int IsSelectionAvailable();
+  virtual bool IsSelectionAvailable();
+
+  //BTX
+  // Description:
+  // Similar to IsSelectionAvailable(), however, on failure returns the 
+  // error message otherwise 0.
+  virtual const char* IsSelectVisibleCellsAvailable();
+  virtual const char* IsSelectVisiblePointsAvailable();
+  //ETX
 
   // Description:
   // Return a list of visible cells within the provided screen area.
-  vtkSelection *SelectVisibleCells(unsigned int x0, unsigned int y0, 
+  virtual vtkSelection *SelectVisibleCells(unsigned int x0, unsigned int y0, 
     unsigned int x1, unsigned int y1, int ofPoints);
 
   // Description:
@@ -217,13 +255,28 @@ public:
   // Returns a new proxy.
   virtual vtkSMRepresentationProxy* CreateDefaultRepresentation(
     vtkSMProxy*, int opport);
-  virtual vtkSMRepresentationProxy* CreateDefaultRepresentation(vtkSMProxy* proxy)
-    { return this->Superclass::CreateDefaultRepresentation(proxy); }
 
   // Description:
-  // This method returns the suggested render view type (as a proxy name)
-  // for the given connection. 
-  static const char* GetSuggestedRenderViewType(vtkIdType connectionID);
+  // Generally each view type is different class of view eg. bar char view, line
+  // plot view etc. However in some cases a different view types are indeed the
+  // same class of view the only different being that each one of them works in
+  // a different configuration eg. "RenderView" in builin mode, 
+  // "IceTDesktopRenderView" in remote render mode etc. This method is used to
+  // determine what type of view needs to be created for the given class. When
+  // user requests the creation of a view class, the application can call this
+  // method on a prototype instantaiated for the requested class and the
+  // determine the actual xmlname for the view to create.
+  // Overridden to choose the correct type of render view.
+ virtual const char* GetSuggestedViewType(vtkIdType connectionID);
+
+  // Description:
+  // Called by AddRepresentation(). Subclasses can override to add 
+  // observers etc. //DDM TODO Do I have to make this public?
+  virtual void AddRepresentationInternal(vtkSMRepresentationProxy* rep);
+
+  // Description:
+  // Reset the camera clipping range.
+  void ResetCameraClippingRange();
 
 //BTX
 protected:
@@ -237,11 +290,6 @@ protected:
   // Description:
   // Called at the end of CreateVTKObjects().
   virtual void EndCreateVTKObjects();
-
-  // Description:
-  // Called by AddRepresentation(). Subclasses can override to add 
-  // observers etc.
-  virtual void AddRepresentationInternal(vtkSMRepresentationProxy* rep);
 
   // Description:
   // Creates a new vtkSMRepresentationStrategy subclass based on the type
@@ -274,10 +322,6 @@ protected:
   // Synchornizes the properties of the 2D and 3D renders before
   // each render.
   void SynchronizeRenderers();
-
-  // Description:
-  // Reset the camera clipping range.
-  void ResetCameraClippingRange();
 
   // Description:
   // Returns a new selection consisting of all the selections with the given
@@ -314,7 +358,8 @@ protected:
   int ForceTriStripUpdate;
   int UseImmediateMode;
   double LODThreshold;
-  
+
+public:  
   // Description:
   // Method called before/after Still Render is called.
   // Used to perform some every-still-render-setup actions.
@@ -332,14 +377,20 @@ protected:
   // render.
   virtual void PerformRender();
 
+  // Description:
+  // For internal use only. 
+  void CalculatePolygonsPerSecond(double time); //DDM TODO Do I have to make this public?
+
+protected:
   vtkTimerLog *RenderTimer;
   double LastPolygonsPerSecond;
   double MaximumPolygonsPerSecond;
   double AveragePolygonsPerSecond;
   double AveragePolygonsPerSecondAccumulated;
   vtkIdType AveragePolygonsPerSecondCount;
-  void CalculatePolygonsPerSecond(double time);
   int MeasurePolygonsPerSecond;
+  int UseOffscreenRenderingForScreenshots;
+  bool LightKitAdded;
 
   // Description:
   // Get the number of polygons this render module is rendering

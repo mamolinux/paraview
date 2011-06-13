@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLStructuredDataReader.h,v $
+  Module:    vtkXMLStructuredDataReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -30,7 +30,7 @@
 class VTK_IO_EXPORT vtkXMLStructuredDataReader : public vtkXMLDataReader
 {
 public:
-  vtkTypeRevisionMacro(vtkXMLStructuredDataReader,vtkXMLDataReader);
+  vtkTypeMacro(vtkXMLStructuredDataReader,vtkXMLDataReader);
   void PrintSelf(ostream& os, vtkIndent indent);  
   
   // Description:
@@ -81,6 +81,8 @@ protected:
   int CellDimensions[3];
   vtkIdType PointIncrements[3];
   vtkIdType CellIncrements[3];
+
+  int WholeExtent[6];
   
   // The extent currently being read.
   int SubExtent[6];
@@ -98,10 +100,11 @@ protected:
   
   // Internal utility methods.
   int ReadPiece(vtkXMLDataElement* ePiece);
-  int ReadSubExtent(int* inExtent, int* inDimensions, vtkIdType* inIncrements,
-                    int* outExtent,int* outDimensions,vtkIdType* outIncrements,
-                    int* subExtent, int* subDimensions, vtkXMLDataElement* da,
-                    vtkAbstractArray* array);
+  virtual int ReadSubExtent(
+      int* inExtent, int* inDimensions, vtkIdType* inIncrements,
+      int* outExtent,int* outDimensions,vtkIdType* outIncrements,
+      int* subExtent, int* subDimensions, vtkXMLDataElement* da,
+      vtkAbstractArray* array);
   
 private:
   vtkXMLStructuredDataReader(const vtkXMLStructuredDataReader&);  // Not implemented.

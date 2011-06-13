@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMTimeAnimationCueProxy.cxx,v $
+  Module:    vtkSMTimeAnimationCueProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -14,12 +14,12 @@
 =========================================================================*/
 #include "vtkSMTimeAnimationCueProxy.h"
 
+#include "vtkCommand.h"
 #include "vtkObjectFactory.h"
 #include "vtkSMDomain.h"
 #include "vtkSMProperty.h"
 
 vtkStandardNewMacro(vtkSMTimeAnimationCueProxy);
-vtkCxxRevisionMacro(vtkSMTimeAnimationCueProxy, "$Revision: 1.1 $");
 //----------------------------------------------------------------------------
 vtkSMTimeAnimationCueProxy::vtkSMTimeAnimationCueProxy()
 {
@@ -51,6 +51,7 @@ void vtkSMTimeAnimationCueProxy::TickInternal(void* info)
       {
       proxy->UpdateVTKObjects();
       }
+    this->InvokeEvent(vtkCommand::AnimationCueTickEvent, info);
     }
   else
     {

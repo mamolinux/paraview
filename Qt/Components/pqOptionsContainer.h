@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqOptionsContainer.h,v $
+   Module:    pqOptionsContainer.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -59,7 +59,18 @@ public:
   ///   Constructs an options container.
   /// \param parent The parent widget.
   pqOptionsContainer(QWidget *parent=0);
-  virtual ~pqOptionsContainer() {}
+  virtual ~pqOptionsContainer();
+
+  /// \brief
+  ///   Gets the page path prefix.
+  /// \return
+  ///   The page path prefix.
+  const QString &getPagePrefix() const;
+
+  /// \brief
+  ///   Sets the page path prefix.
+  /// \param prefix The new page path prefix.
+  void setPagePrefix(const QString &prefix);
 
   /// \brief
   ///   Sets the currently displayed page.
@@ -70,6 +81,10 @@ public:
   ///   Gets the list of available pages in the container.
   /// \param pages Used to return the list of available pages.
   virtual QStringList getPageList() = 0;
+
+private:
+  QString *Prefix; ///< Stores the page prefix.
 };
 
 #endif
+

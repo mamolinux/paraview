@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkCompleteArrays.h,v $
+  Module:    vtkCompleteArrays.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ class vtkDataSetAttributes;
 class VTK_EXPORT vtkCompleteArrays : public vtkDataSetAlgorithm 
 {
 public:
-  vtkTypeRevisionMacro(vtkCompleteArrays,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkCompleteArrays,vtkDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

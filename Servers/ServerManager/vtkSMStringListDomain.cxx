@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMStringListDomain.cxx,v $
+  Module:    vtkSMStringListDomain.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -23,7 +23,6 @@
 #include "vtkStdString.h"
 
 vtkStandardNewMacro(vtkSMStringListDomain);
-vtkCxxRevisionMacro(vtkSMStringListDomain, "$Revision: 1.19 $");
 
 struct vtkSMStringListDomainInternals
 {
@@ -63,23 +62,26 @@ unsigned int vtkSMStringListDomain::AddString(const char* string)
 }
 
 //---------------------------------------------------------------------------
-void vtkSMStringListDomain::RemoveString(const char* string)
+int vtkSMStringListDomain::RemoveString(const char* string)
 {
   if (!string)
     {
-    return;
+    return -1;
     }
+  int index=0;
   vtkstd::vector<vtkStdString>::iterator iter =
     this->SLInternals->Strings.begin();
-  for(; iter != this->SLInternals->Strings.end(); iter++)
+  for(; iter != this->SLInternals->Strings.end(); iter++, index++)
     {
     if (strcmp(string, iter->c_str()) == 0)
       {
       this->SLInternals->Strings.erase(iter);
       this->Modified();
-      break;
+      return index;
       }
     }
+
+  return -1;
 }
 
 //---------------------------------------------------------------------------
@@ -149,9 +151,22 @@ void vtkSMStringListDomain::Update(vtkSMProperty* prop)
     {
     this->RemoveAllStrings();
     unsigned int numStrings = svp->GetNumberOfElements();
-    for (unsigned int i=0; i<numStrings; i++)
+    if (svp->GetNumberOfElementsPerCommand()==2)
       {
-      this->AddString(svp->GetElement(i));
+      // if the information property is something like a array-status-info
+      // property on readers where the first value is the array name while the
+      // second is it's status.
+      for (unsigned int i=0; i<numStrings; i+=2)
+        {
+        this->AddString(svp->GetElement(i));
+        }
+      }
+    else
+      {
+      for (unsigned int i=0; i<numStrings; i++)
+        {
+        this->AddString(svp->GetElement(i));
+        }
       }
     this->InvokeModified();
     }
@@ -208,7 +223,7 @@ void vtkSMStringListDomain::ChildSaveState(vtkPVXMLElement* domainElement)
 
 //---------------------------------------------------------------------------
 int vtkSMStringListDomain::LoadState(vtkPVXMLElement* domainElement, 
-    vtkSMStateLoaderBase* loader)
+    vtkSMProxyLocator* loader)
 {
   this->Superclass::LoadState(domainElement, loader);
   
@@ -255,9 +270,20 @@ int vtkSMStringListDomain::SetDefaultValues(vtkSMProperty* prop)
   unsigned int num_string = this->GetNumberOfStrings();
   if (svp && num_string > 0)
     {
-    if (svp->GetNumberOfElements() == 1 && !svp->GetRepeatCommand())
+    if (svp->GetNumberOfElements() == 1 && 
+      !svp->GetRepeatCommand() )
       {
-      svp->SetElement(0, this->GetString(0));
+      const char* defaultValue = svp->GetDefaultValue(0);
+      unsigned int temp;
+      if (defaultValue && this->IsInDomain(defaultValue, temp))
+        {
+        svp->SetElement(0, defaultValue);
+        }
+      else
+        {
+        svp->SetElement(0, this->GetString(0));
+        }
+
       return 1;
       }
     if (svp->GetRepeatCommand() && svp->GetNumberOfElementsPerCommand()==1)
@@ -270,7 +296,6 @@ int vtkSMStringListDomain::SetDefaultValues(vtkSMProperty* prop)
       return 1;
       }
     }
-
 
   return this->Superclass::SetDefaultValues(prop);
 }

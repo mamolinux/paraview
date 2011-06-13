@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestTable.cxx,v $
+  Module:    TestTable.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,17 +12,17 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
-#include "vtkTable.h"
-#include "vtkIntArray.h"
-#include "vtkStringArray.h"
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 #include "vtkDoubleArray.h"
-#include "vtkVariantArray.h"
-#include "vtkFieldData.h"
+#include "vtkIntArray.h"
 #include "vtkMath.h"
+#include "vtkStringArray.h"
+#include "vtkTable.h"
+#include "vtkVariantArray.h"
 
 #include <time.h>
 #include <vtkstd/vector>
@@ -118,7 +118,6 @@ void CheckEqual(vtkTable* table, vector<vector<double> > & stdTable)
         exit(1);
         }
       }
-    arr->Delete();
     }
 }
 

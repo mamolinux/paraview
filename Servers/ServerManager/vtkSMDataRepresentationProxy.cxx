@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMDataRepresentationProxy.cxx,v $
+  Module:    vtkSMDataRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -16,7 +16,6 @@
 
 #include "vtkCommand.h"
 #include "vtkObjectFactory.h"
-#include "vtkPVDataInformation.h"
 #include "vtkSMDoubleVectorProperty.h"
 #include "vtkSMPropertyLink.h"
 #include "vtkSMProxyProperty.h"
@@ -54,7 +53,6 @@ protected:
 };
 
 
-vtkCxxRevisionMacro(vtkSMDataRepresentationProxy, "$Revision: 1.7 $");
 vtkCxxSetObjectMacro(vtkSMDataRepresentationProxy, InputProxy, vtkSMSourceProxy);
 //----------------------------------------------------------------------------
 vtkSMDataRepresentationProxy::vtkSMDataRepresentationProxy()
@@ -160,8 +158,8 @@ bool vtkSMDataRepresentationProxy::EndCreateVTKObjects()
     return;
     }
 
-  input->CreateParts();
-  int numParts = input->GetNumberOfParts();
+  input->CreateOutputPorts();
+  int numParts = input->GetNumberOfOutputPorts();
 
   if (numParts == 0)
     {
@@ -205,41 +203,6 @@ bool vtkSMDataRepresentationProxy::UpdateRequired()
     }
 
   return (update_required? true: this->Superclass::UpdateRequired());
-}
-
-//----------------------------------------------------------------------------
-vtkPVDataInformation* vtkSMDataRepresentationProxy::GetDisplayedDataInformation()
-{
-  vtkSMRepresentationStrategyVector::iterator iter;
-  for (iter = this->RepresentationStrategies->begin(); 
-    iter != this->RepresentationStrategies->end(); ++iter)
-    {
-    vtkPVDataInformation* subInfo = 
-      iter->GetPointer()->GetDisplayedDataInformation();
-    if (subInfo)
-      {
-      return subInfo;
-      }
-    }
-  return 0;
-
-}
-
-//----------------------------------------------------------------------------
-vtkPVDataInformation* vtkSMDataRepresentationProxy::GetFullResDataInformation()
-{
-  vtkSMRepresentationStrategyVector::iterator iter;
-  for (iter = this->RepresentationStrategies->begin(); 
-    iter != this->RepresentationStrategies->end(); ++iter)
-    {
-    vtkPVDataInformation* subInfo = 
-      iter->GetPointer()->GetFullResDataInformation();
-    if (subInfo)
-      {
-      return subInfo;
-      }
-    }
-  return 0;
 }
 
 //----------------------------------------------------------------------------
@@ -338,21 +301,92 @@ void vtkSMDataRepresentationProxy::AddStrategy(
 }
 
 //----------------------------------------------------------------------------
-void vtkSMDataRepresentationProxy::MarkModified(vtkSMProxy* modifiedProxy)
+void vtkSMDataRepresentationProxy::MarkDirty(vtkSMProxy* modifiedProxy)
 {
   // If some changes to the representation proxy invalidate the data
-  // then we must expilictly call Strategy->MarkModified();
+  // then we must expilictly call Strategy->MarkDirty();
   if (modifiedProxy != this)
     {
     vtkSMRepresentationStrategyVector::iterator iter;
     for (iter = this->RepresentationStrategies->begin(); 
       iter != this->RepresentationStrategies->end(); ++iter)
       {
-      iter->GetPointer()->MarkModified(modifiedProxy);
+      iter->GetPointer()->MarkDirty(modifiedProxy);
       }
     }
 
-  this->Superclass::MarkModified(modifiedProxy);
+  this->Superclass::MarkDirty(modifiedProxy);
+}
+
+//----------------------------------------------------------------------------
+vtkPVDataInformation* vtkSMDataRepresentationProxy::GetRepresentedDataInformation(
+  bool update/*=true*/)
+{
+  if (!this->GetInputProxy())
+    {
+    vtkErrorMacro("Input not set, cannot gather information.");
+    return 0;
+    }
+
+  // Don't call update, UpdateDataInformation() will update the sub-pipeline
+  // until the place from which the data information is obtained if needed.
+  //if (update)
+  //  {
+  //  this->Update();
+  //  }
+
+  // We don't use active stratgies since active strategies are returned only
+  // when visibile.
+  vtkSMRepresentationStrategyVector::iterator iter;
+  for (iter = this->RepresentationStrategies->begin(); 
+    iter != this->RepresentationStrategies->end(); ++iter)
+    {
+    if (update)
+      {
+      iter->GetPointer()->UpdateDataInformation();
+      }
+    return iter->GetPointer()->GetRepresentedDataInformation();
+    }
+
+  return 0;
+}
+
+//----------------------------------------------------------------------------
+unsigned long vtkSMDataRepresentationProxy::GetFullResMemorySize()
+{
+  unsigned long size = 0;
+
+  vtkSMRepresentationStrategyVector activeStrategies;
+  this->GetActiveStrategies(activeStrategies);
+
+  vtkSMRepresentationStrategyVector::iterator iter;
+  for (iter = activeStrategies.begin(); iter != activeStrategies.end(); ++iter)
+    {
+    // update part of pipeline to obtain correct data size information.
+    iter->GetPointer()->UpdateDataInformation();
+    size += iter->GetPointer()->GetFullResMemorySize();
+    }
+
+  return size;
+}
+
+//----------------------------------------------------------------------------
+unsigned long vtkSMDataRepresentationProxy::GetDisplayedMemorySize()
+{
+  unsigned long size = 0;
+
+  vtkSMRepresentationStrategyVector activeStrategies;
+  this->GetActiveStrategies(activeStrategies);
+
+  vtkSMRepresentationStrategyVector::iterator iter;
+  for (iter = activeStrategies.begin(); iter != activeStrategies.end(); ++iter)
+    {
+    // update part of pipeline to obtain correct data size information.
+    iter->GetPointer()->UpdateDataInformation();
+    size += iter->GetPointer()->GetDisplayedMemorySize();
+    }
+
+  return size;
 }
 
 //----------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCellIntegrator.cxx,v $
+  Module:    vtkCellIntegrator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkMath.h"
 #include "vtkPoints.h"
 
-vtkCxxRevisionMacro(vtkCellIntegrator, "$Revision: 1.3 $");
 
 //-----------------------------------------------------------------------------
 double vtkCellIntegrator::IntegratePolyLine(vtkDataSet* input, 

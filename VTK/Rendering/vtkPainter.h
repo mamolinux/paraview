@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPainter.h,v $
+  Module:    vtkPainter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -41,8 +41,12 @@
 #define __vtkPainter_h
 
 #include "vtkObject.h"
+#include "vtkWeakPointer.h" // needed for vtkWeakPointer.
 
+class vtkAbstractArray;
 class vtkActor;
+class vtkDataObject;
+class vtkDataSet;
 class vtkInformation;
 class vtkInformationIntegerKey;
 class vtkPainterObserver;
@@ -53,7 +57,7 @@ class vtkWindow;
 class VTK_RENDERING_EXPORT vtkPainter : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkPainter, vtkObject);
+  vtkTypeMacro(vtkPainter, vtkObject);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
   // Description:
@@ -105,8 +109,9 @@ public:
   // of primitives can be requested by or-ring the primitive flags. 
   // Default implementation calls UpdateDelegatePainter() to update the 
   // deletagate painter and then calls RenderInternal().
+  // forceCompileOnly is passed to the display list painters.
   virtual void Render(vtkRenderer* renderer, vtkActor* actor, 
-    unsigned long typeflags);
+                      unsigned long typeflags, bool forceCompileOnly);
   
   // Description:
   // Release any graphics resources that are being consumed by this painter.
@@ -132,6 +137,19 @@ public:
   // does not modify the geometry, the bounds are passed through.
   virtual void UpdateBounds(double bounds[6]);
 
+  // Description:
+  // Set the data object to paint. Currently we only support one data object per
+  // painter chain.
+  void SetInput(vtkDataObject*);
+  vtkGetObjectMacro(Input, vtkDataObject);
+
+  // Description:
+  // Get the output data object from this painter. The default implementation
+  // simply forwards the input data object as the output.
+  virtual vtkDataObject* GetOutput()
+    { return this->Input; }
+
+//BTX
 protected:
   vtkPainter();
   ~vtkPainter();
@@ -170,7 +188,7 @@ protected:
   // DelegatePainter is in sync with this painter i.e. UpdateDelegatePainter()
   // has been called.
   virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor, 
-    unsigned long typeflags);
+                              unsigned long typeflags, bool forceCompileOnly);
 
   // Description:
   // Called when the delegate painter reports its progress.
@@ -193,13 +211,21 @@ protected:
   // amount. The parameter amount should range between (0,1).
   // Raises vtkCommand::ProgressEvent.
   void UpdateProgress(double amount);
+
+  // Description:
+  // Helper method to get input array to process.
+  vtkAbstractArray* GetInputArrayToProcess(int fieldAssociation, 
+    int fieldAttributeType,
+    vtkDataSet* ds,
+    bool *use_cell_data=0);
+  vtkAbstractArray* GetInputArrayToProcess(int fieldAssociation, 
+    const char* name, vtkDataSet* dsl, 
+    bool *use_cell_data=0);
  
   // Time of most recent call to ProcessInformation().
   vtkTimeStamp InformationProcessTime;
-  //BTX
   friend class vtkPainterObserver;
   vtkPainterObserver* Observer;
-  //ETX
  
   vtkInformation* Information;
   vtkPainter* DelegatePainter;
@@ -211,11 +237,14 @@ protected:
   double TimeToDraw;
   vtkTimerLog* Timer;
   
-  vtkWindow* LastWindow; // Window used for previous render.
+  vtkWeakPointer<vtkWindow> LastWindow; // Window used for previous render.
                          // This is not reference counted.
 private:
   vtkPainter(const vtkPainter &); // Not implemented.
   void operator=(const vtkPainter &);   // Not implemented.
+
+  vtkDataObject* Input;
+//ETX
 };
 
 #endif //__vtkPainter_h

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkFixedWidthTextReader.h,v $
+  Module:    vtkFixedWidthTextReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 // .NAME vtkFixedWidthTextReader - reader for pulling in text files with fixed-width fields
 //
@@ -49,7 +50,7 @@ class VTK_INFOVIS_EXPORT vtkFixedWidthTextReader : public vtkTableAlgorithm
 {
 public:
   static vtkFixedWidthTextReader* New();
-  vtkTypeRevisionMacro(vtkFixedWidthTextReader,vtkTableAlgorithm);
+  vtkTypeMacro(vtkFixedWidthTextReader,vtkTableAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   vtkGetStringMacro(FileName);

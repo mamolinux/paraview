@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqScalarsToColors.h,v $
+   Module:    pqScalarsToColors.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -37,7 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 class pqScalarsToColorsInternal;
 class pqScalarBarRepresentation;
-class pqRenderView;
+class pqRenderViewBase;
 
 /// pqScalarsToColors is a represents a vtkScalarsToColors proxy.
 class PQCORE_EXPORT pqScalarsToColors : public pqProxy
@@ -50,7 +50,7 @@ public:
 
   /// Returns the first scalar bar visible in the given render module,
   /// if any.
-  pqScalarBarRepresentation* getScalarBar(pqRenderView* ren) const;
+  pqScalarBarRepresentation* getScalarBar(pqRenderViewBase* ren) const;
 
   /// Returns if the lookup table's scalar range is locked.
   bool getScalarRangeLock() const;
@@ -72,6 +72,9 @@ public:
   /// returns (0, 0).
   QPair<double, double> getScalarRange() const;
 
+  /// Returns true if a log scale is being used.
+  bool getUseLogScale() const;
+
   enum Mode
     {
     MAGNITUDE = 0,
@@ -87,6 +90,27 @@ public:
   // getVectorComponent() is indeterminate.
   Mode getVectorMode() const;
   int getVectorComponent() const;
+
+  /// Convenience method to update the titles for all color legends showing this 
+  /// lookup table. This only updates the component part of the title.
+  void updateScalarBarTitles(const QString& component);
+
+  enum RangeScalingModes
+    {
+    GROW_ON_MODIFIED, /* only when a pipeline object is explicitly modified */
+    GROW_ON_UPDATED   /* any time the pipeline updates */
+    };
+
+  /// This merely update the application settings with correct values for the
+  /// temporal range scaling mode. Components that scale scalar range should
+  /// look at this setting to determine how the scaling should be done.
+
+  /// This provides access to the application settings that controls when color
+  /// table ranges are updated by the application. Components that scale scalar
+  /// range should look at this setting to determine how the scaling should be
+  /// done.
+  static void setColorRangeScalingMode(int);
+  static int colorRangeScalingMode(int default_value=GROW_ON_MODIFIED);
 
 public slots:
   // This method checks if this LUT is used by any display,
@@ -107,6 +131,11 @@ protected:
 
   void addScalarBar(pqScalarBarRepresentation*);
   void removeScalarBar(pqScalarBarRepresentation*);
+
+protected slots:
+  /// Checks to make sure that the range is compatible with the log flag
+  /// and adjusts it if necessary.
+  void checkRange();
 
 private:
   pqScalarsToColorsInternal* Internal;

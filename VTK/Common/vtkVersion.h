@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkVersion.h,v $
+  Module:    vtkVersion.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,6 +21,8 @@
 // This file will change frequently to update the VTKSourceVersion which
 // timestamps a particular source release.
 
+//
+// Updated for cvs tag VTK-5-6-0-rc1
 
 #ifndef __vtkVersion_h
 #define __vtkVersion_h
@@ -28,14 +30,19 @@
 
 #include "vtkObject.h"
 
-#define VTK_SOURCE_VERSION "vtk version " VTK_VERSION ", vtk source $Revision: 1.2886 $, $Date: 2007/09/24 03:09:08 $ (GMT)"
+#if VTK_MINOR_VERSION & 1
+# include <vtksys/DateStamp.h> // For date stamp
+# define VTK_SOURCE_VERSION "vtk version " VTK_VERSION ", Date: " vtksys_DATE_STAMP_STRING
+#else
+# define VTK_SOURCE_VERSION "vtk version " VTK_VERSION
+#endif
 
 
 class VTK_COMMON_EXPORT vtkVersion : public vtkObject
 {
 public:
   static vtkVersion *New();
-  vtkTypeRevisionMacro(vtkVersion,vtkObject);
+  vtkTypeMacro(vtkVersion,vtkObject);
 
   // Description: 
   // Return the version of vtk this object is a part of.
@@ -56,3 +63,4 @@ private:
 };
 
 #endif 
+

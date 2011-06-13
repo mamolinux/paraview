@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSourceComboBox.h,v $
+   Module:    pqSourceComboBox.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -64,6 +64,13 @@ public:
   void setUpdateSelectionWithCurrent(bool state)
     { this->UpdateSelectionWithCurrent = state; }
 
+  /// When set to something other than the empty string, only allows sources
+  /// which output a specific data type, empty by default.
+  void setAllowedDataType(const QString& type)
+    { this->AllowedDataType = type; }
+  QString allowedDataType()
+    { return this->AllowedDataType; }
+
   /// Returns the currently selected source, if any.
   pqPipelineSource* currentSource() const;
 
@@ -76,6 +83,10 @@ public slots:
 
   /// Change the current item to the indicated source.
   void setCurrentSource(pqPipelineSource* source);
+  void setCurrentSource(vtkSMProxy* source);
+
+  /// Populate the combobox with all relevant sources.
+  void populateComboBox();
 
 signals:
   /// Fired when a new source is added.
@@ -105,6 +116,7 @@ protected slots:
 protected:
   bool UpdateCurrentWithSelection;
   bool UpdateSelectionWithCurrent;
+  QString AllowedDataType;
 
 private:
   pqSourceComboBox(const pqSourceComboBox&); // Not implemented.

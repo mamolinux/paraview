@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMExtentDomain.cxx,v $
+  Module:    vtkSMExtentDomain.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkSMSourceProxy.h"
 
 vtkStandardNewMacro(vtkSMExtentDomain);
-vtkCxxRevisionMacro(vtkSMExtentDomain, "$Revision: 1.7 $");
 
 //---------------------------------------------------------------------------
 vtkSMExtentDomain::vtkSMExtentDomain()
@@ -74,7 +73,6 @@ void vtkSMExtentDomain::Update(vtkSMProxyProperty *pp)
         this->AddMinimum(j, extent[2*j]);
         this->AddMaximum(j, extent[2*j+1]);
         }
-      this->InvokeModified();
       return;
       }
     }
@@ -101,7 +99,6 @@ void vtkSMExtentDomain::Update(vtkSMProxyProperty *pp)
         this->AddMinimum(j, extent[2*j]);
         this->AddMaximum(j, extent[2*j+1]);
         }
-      this->InvokeModified();
       return;
       }
     }

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkRotationalExtrusionFilter.cxx,v $
+  Module:    vtkRotationalExtrusionFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -25,7 +25,6 @@
 #include "vtkCellData.h"
 #include "vtkPolyData.h"
 
-vtkCxxRevisionMacro(vtkRotationalExtrusionFilter, "$Revision: 1.56 $");
 vtkStandardNewMacro(vtkRotationalExtrusionFilter);
 
 // Create object with capping on, angle of 360 degrees, resolution = 12, and
@@ -49,7 +48,7 @@ int vtkRotationalExtrusionFilter::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkPolyData *input = vtkPolyData::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *output = vtkPolyData::SafeDownCast(
@@ -140,7 +139,7 @@ int vtkRotationalExtrusionFilter::RequestData(
   // loop assumes rotation around z-axis
   radIncr = this->DeltaRadius / this->Resolution;
   transIncr = this->Translation / this->Resolution;
-  angleIncr = this->Angle / this->Resolution * vtkMath::DegreesToRadians();
+  angleIncr = vtkMath::RadiansFromDegrees( this->Angle ) / this->Resolution;
   for ( i = 1; i <= this->Resolution; i++ )
     {
     this->UpdateProgress(0.1 + 0.5*(i-1)/this->Resolution);

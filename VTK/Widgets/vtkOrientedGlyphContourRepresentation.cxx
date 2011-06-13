@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkOrientedGlyphContourRepresentation.cxx,v $
+  Module:    vtkOrientedGlyphContourRepresentation.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -40,8 +40,8 @@
 #include "vtkFocalPlanePointPlacer.h"
 #include "vtkBezierContourLineInterpolator.h"
 #include "vtkOpenGL.h"
+#include "vtkSphereSource.h"
 
-vtkCxxRevisionMacro(vtkOrientedGlyphContourRepresentation, "$Revision: 1.15 $");
 vtkStandardNewMacro(vtkOrientedGlyphContourRepresentation);
 
 //----------------------------------------------------------------------
@@ -182,6 +182,13 @@ vtkOrientedGlyphContourRepresentation::vtkOrientedGlyphContourRepresentation()
   this->InteractionOffset[1] = 0.0;
 
   this->AlwaysOnTop = 0;
+  
+  this->SelectedNodesPoints = NULL;
+  this->SelectedNodesData = NULL;
+  this->SelectedNodesCursorShape = NULL;
+  this->SelectedNodesGlypher = NULL;
+  this->SelectedNodesMapper = NULL;
+  this->SelectedNodesActor = NULL;
 }
 
 //----------------------------------------------------------------------
@@ -211,6 +218,32 @@ vtkOrientedGlyphContourRepresentation::~vtkOrientedGlyphContourRepresentation()
   this->Property->Delete();
   this->ActiveProperty->Delete();
   this->LinesProperty->Delete();
+  
+  // Clear the selected nodes representation
+  if(this->SelectedNodesPoints)
+    {
+    this->SelectedNodesPoints->Delete();
+    }
+  if(this->SelectedNodesData)
+    {
+    this->SelectedNodesData->Delete();
+    }
+  if(this->SelectedNodesCursorShape)
+    {
+    this->SelectedNodesCursorShape->Delete();
+    }
+  if(this->SelectedNodesGlypher)
+    {
+    this->SelectedNodesGlypher->Delete();
+    }
+  if(this->SelectedNodesMapper)
+    {
+    this->SelectedNodesMapper->Delete();
+    }
+  if(this->SelectedNodesActor)
+    {
+    this->SelectedNodesActor->Delete();
+    }
 }
 
 //----------------------------------------------------------------------
@@ -351,6 +384,14 @@ void vtkOrientedGlyphContourRepresentation::WidgetInteraction(double eventPos[2]
     {
     this->Translate(eventPos);
     }
+  if ( this->CurrentOperation == vtkContourRepresentation::Shift )
+    {
+    this->ShiftContour(eventPos);
+    }
+  if ( this->CurrentOperation == vtkContourRepresentation::Scale )
+    {
+    this->ScaleContour(eventPos);
+    }
 
   // Book keeping
   this->LastEventPosition[0] = eventPos[0];
@@ -373,7 +414,9 @@ void vtkOrientedGlyphContourRepresentation::Translate(double eventPos[2])
   displayPos[1] = eventPos[1] + this->InteractionOffset[1];
   
   double worldPos[3];
-  double worldOrient[9];
+  double worldOrient[9] = {1.0,0.0,0.0,
+                           0.0,1.0,0.0,
+                           0.0,0.0,1.0};
   if ( this->PointPlacer->ComputeWorldPosition(this->Renderer,
                                                displayPos, ref, worldPos,
                                                worldOrient ) )
@@ -387,6 +430,118 @@ void vtkOrientedGlyphContourRepresentation::Translate(double eventPos[2])
     }
 }
 
+//----------------------------------------------------------------------
+void vtkOrientedGlyphContourRepresentation::ShiftContour(double eventPos[2])
+{
+  double ref[3];
+
+  if ( !this->GetActiveNodeWorldPosition( ref ) )
+    {
+    return;
+    }
+
+  double displayPos[2];
+  displayPos[0] = eventPos[0] + this->InteractionOffset[0];
+  displayPos[1] = eventPos[1] + this->InteractionOffset[1];
+
+  double worldPos[3];
+  double worldOrient[9] = {1.0,0.0,0.0,
+                           0.0,1.0,0.0,
+                           0.0,0.0,1.0};
+  if ( this->PointPlacer->ComputeWorldPosition(this->Renderer,
+                                               displayPos, ref, worldPos,
+                                               worldOrient ) )
+    {
+
+    this->SetActiveNodeToWorldPosition(worldPos, worldOrient);
+
+    double vector[3];
+    vector[0] = worldPos[0] - ref[0];
+    vector[1] = worldPos[1] - ref[1];
+    vector[2] = worldPos[2] - ref[2];
+
+    for ( int i = 0; i < this->GetNumberOfNodes(); i++ )
+      {
+      if( i != this->ActiveNode )
+        {
+        this->GetNthNodeWorldPosition( i, ref );
+        worldPos[0] = ref[0] + vector[0];
+        worldPos[1] = ref[1] + vector[1];
+        worldPos[2] = ref[2] + vector[2];
+        this->SetNthNodeWorldPosition( i, worldPos, worldOrient );
+        }
+      }
+    }
+}
+//----------------------------------------------------------------------
+void vtkOrientedGlyphContourRepresentation::ScaleContour(double eventPos[2])
+{
+  double ref[3];
+
+  if ( !this->GetActiveNodeWorldPosition( ref ) )
+    {
+    return;
+    }
+
+  double centroid[3];
+  ComputeCentroid( centroid );
+
+  double r2 = vtkMath::Distance2BetweenPoints( ref, centroid );
+
+  double displayPos[2];
+  displayPos[0] = eventPos[0] + this->InteractionOffset[0];
+  displayPos[1] = eventPos[1] + this->InteractionOffset[1];
+
+  double worldPos[3];
+  double worldOrient[9] = {1.0,0.0,0.0,
+                           0.0,1.0,0.0,
+                           0.0,0.0,1.0};
+  if ( this->PointPlacer->ComputeWorldPosition(this->Renderer,
+                                               displayPos, ref, worldPos,
+                                               worldOrient ) )
+    {
+    double d2 = vtkMath::Distance2BetweenPoints( worldPos, centroid );
+    if( d2 != 0. )
+      {
+      double ratio = sqrt( d2 / r2 );
+//       this->SetActiveNodeToWorldPosition(worldPos, worldOrient);
+
+      for ( int i = 0; i < this->GetNumberOfNodes(); i++ )
+        {
+//         if( i != this->ActiveNode )
+          {
+          this->GetNthNodeWorldPosition( i, ref );
+          worldPos[0] = centroid[0] + ratio * ( ref[0] - centroid[0] );
+          worldPos[1] = centroid[0] + ratio * ( ref[1] - centroid[1] );
+          worldPos[2] = centroid[0] + ratio * ( ref[2] - centroid[2] );
+          this->SetNthNodeWorldPosition( i, worldPos, worldOrient );
+          }
+        }
+      }
+    }
+}
+
+//----------------------------------------------------------------------
+void vtkOrientedGlyphContourRepresentation::ComputeCentroid(
+  double* ioCentroid )
+{
+  double p[3];
+  ioCentroid[0] = 0.;
+  ioCentroid[1] = 0.;
+  ioCentroid[2] = 0.;
+
+  for ( int i = 0; i < this->GetNumberOfNodes(); i++ )
+    {
+    this->GetNthNodeWorldPosition( i, p );
+    ioCentroid[0] += p[0];
+    ioCentroid[1] += p[1];
+    ioCentroid[2] += p[2];
+    }
+  double inv_N = 1. / static_cast< double >( this->GetNumberOfNodes() );
+  ioCentroid[0] *= inv_N;
+  ioCentroid[1] *= inv_N;
+  ioCentroid[2] *= inv_N;
+}
 
 //----------------------------------------------------------------------
 void vtkOrientedGlyphContourRepresentation::Scale(double eventPos[2])
@@ -401,6 +556,10 @@ void vtkOrientedGlyphContourRepresentation::Scale(double eventPos[2])
   
   // Scale the handle
   this->Glypher->SetScaleFactor(sf);
+  if(this->ShowSelectedNodes && this->SelectedNodesGlypher)
+    {
+    this->SelectedNodesGlypher->SetScaleFactor(sf);
+    }
 }
 
 //----------------------------------------------------------------------
@@ -553,37 +712,70 @@ void vtkOrientedGlyphContourRepresentation::BuildRepresentation()
   
   this->Glypher->SetScaleFactor( distance * this->HandleSize );
   this->ActiveGlypher->SetScaleFactor( distance * this->HandleSize );
-    
   int numPoints = this->GetNumberOfNodes();
-  
-  if ( this->ActiveNode >= 0 &&
-       this->ActiveNode < this->GetNumberOfNodes() )
+  int i;
+  if(this->ShowSelectedNodes && this->SelectedNodesGlypher) 
     {
-    this->FocalPoint->SetNumberOfPoints(numPoints-1);  
-    this->FocalData->GetPointData()->GetNormals()->SetNumberOfTuples(numPoints-1);
-    }
+    this->SelectedNodesGlypher->SetScaleFactor( distance * this->HandleSize );
+    this->FocalPoint->Reset();
+    this->FocalPoint->SetNumberOfPoints(0);  
+    this->FocalData->GetPointData()->GetNormals()->SetNumberOfTuples(0);
+    this->SelectedNodesPoints->Reset();
+    this->SelectedNodesPoints->SetNumberOfPoints(0);  
+    this->SelectedNodesData->GetPointData()->GetNormals()->SetNumberOfTuples(0);
+    for ( i = 0; i < numPoints; i++ )
+      {
+      if ( i != this->ActiveNode )  
+        {
+        double worldPos[3];
+        double worldOrient[9];
+        this->GetNthNodeWorldPosition( i, worldPos );
+        this->GetNthNodeWorldOrientation( i, worldOrient );
+        if(this->GetNthNodeSelected(i))
+          {
+          this->SelectedNodesPoints->InsertNextPoint(worldPos );
+          this->SelectedNodesData->GetPointData()->GetNormals()->InsertNextTuple(worldOrient+6);
+          }
+        else
+          {
+          this->FocalPoint->InsertNextPoint(worldPos );
+          this->FocalData->GetPointData()->GetNormals()->InsertNextTuple(worldOrient+6);
+          }
+        }
+      }
+    this->SelectedNodesPoints->Modified();
+    this->SelectedNodesData->GetPointData()->GetNormals()->Modified();
+    this->SelectedNodesData->Modified();
+    }   
   else
     {
-    this->FocalPoint->SetNumberOfPoints(numPoints);  
-    this->FocalData->GetPointData()->GetNormals()->SetNumberOfTuples(numPoints);
-    }
-
-  int i;
-  int idx = 0;
-  for ( i = 0; i < numPoints; i++ )
-    {
-    if ( i != this->ActiveNode )  
+    if ( this->ActiveNode >= 0 &&
+      this->ActiveNode < this->GetNumberOfNodes() )
       {
-      double worldPos[3];
-      double worldOrient[9];
-      this->GetNthNodeWorldPosition( i, worldPos );
-      this->GetNthNodeWorldOrientation( i, worldOrient );
-      this->FocalPoint->SetPoint(idx, worldPos );
-      this->FocalData->GetPointData()->GetNormals()->SetTuple(idx,worldOrient+6);
-      idx++;
+      this->FocalPoint->SetNumberOfPoints(numPoints-1);  
+      this->FocalData->GetPointData()->GetNormals()->SetNumberOfTuples(numPoints-1);
+      }
+    else
+      {
+      this->FocalPoint->SetNumberOfPoints(numPoints);  
+      this->FocalData->GetPointData()->GetNormals()->SetNumberOfTuples(numPoints);
+      }
+    int idx = 0;
+    for ( i = 0; i < numPoints; i++ )
+      {
+      if ( i != this->ActiveNode )  
+        {
+        double worldPos[3];
+        double worldOrient[9];
+        this->GetNthNodeWorldPosition( i, worldPos );
+        this->GetNthNodeWorldOrientation( i, worldOrient );
+        this->FocalPoint->SetPoint(idx, worldPos );
+        this->FocalData->GetPointData()->GetNormals()->SetTuple(idx,worldOrient+6);
+        idx++;
+        }
       }
     }
-  
+    
   this->FocalPoint->Modified();
   this->FocalData->GetPointData()->GetNormals()->Modified();
   this->FocalData->Modified();
@@ -591,21 +783,21 @@ void vtkOrientedGlyphContourRepresentation::BuildRepresentation()
   if ( this->ActiveNode >= 0 &&
        this->ActiveNode < this->GetNumberOfNodes() )
     {
-      double worldPos[3];
-      double worldOrient[9];
-      this->GetNthNodeWorldPosition( this->ActiveNode, worldPos );
-      this->GetNthNodeWorldOrientation( this->ActiveNode, worldOrient );
-      this->ActiveFocalPoint->SetPoint(0, worldPos );
-      this->ActiveFocalData->GetPointData()->GetNormals()->SetTuple(0,worldOrient+6);
+    double worldPos[3];
+    double worldOrient[9];
+    this->GetNthNodeWorldPosition( this->ActiveNode, worldPos );
+    this->GetNthNodeWorldOrientation( this->ActiveNode, worldOrient );
+    this->ActiveFocalPoint->SetPoint(0, worldPos );
+    this->ActiveFocalData->GetPointData()->GetNormals()->SetTuple(0,worldOrient+6);
 
-      this->ActiveFocalPoint->Modified();
-      this->ActiveFocalData->GetPointData()->GetNormals()->Modified();
-      this->ActiveFocalData->Modified();
-      this->ActiveActor->VisibilityOn();
+    this->ActiveFocalPoint->Modified();
+    this->ActiveFocalData->GetPointData()->GetNormals()->Modified();
+    this->ActiveFocalData->Modified();
+    this->ActiveActor->VisibilityOn();
     }
   else
     {
-      this->ActiveActor->VisibilityOff();
+    this->ActiveActor->VisibilityOff();
     }
 
 }
@@ -615,6 +807,11 @@ void vtkOrientedGlyphContourRepresentation::GetActors(vtkPropCollection *pc)
 {
   this->Actor->GetActors(pc);
   this->ActiveActor->GetActors(pc);
+  this->LinesActor->GetActors(pc);
+  if(this->ShowSelectedNodes && this->SelectedNodesActor)
+    {
+    this->SelectedNodesActor->GetActors(pc);
+    }
 }
 
 //----------------------------------------------------------------------
@@ -622,6 +819,7 @@ void vtkOrientedGlyphContourRepresentation::ReleaseGraphicsResources(vtkWindow *
 {
   this->Actor->ReleaseGraphicsResources(win);
   this->ActiveActor->ReleaseGraphicsResources(win);
+  this->LinesActor->ReleaseGraphicsResources(win);
 }
 
 //----------------------------------------------------------------------
@@ -670,6 +868,11 @@ int vtkOrientedGlyphContourRepresentation::RenderOpaqueGeometry(
     {
     count += this->ActiveActor->RenderOpaqueGeometry(viewport);
     }
+  if(this->ShowSelectedNodes && this->SelectedNodesActor &&
+      this->SelectedNodesActor->GetVisibility())
+    {
+    count += this->SelectedNodesActor->RenderOpaqueGeometry(viewport);
+    }
 
   if(flag && this->AlwaysOnTop
           && (this->ActiveActor->GetVisibility() ||
@@ -714,6 +917,110 @@ int vtkOrientedGlyphContourRepresentation::HasTranslucentPolygonalGeometry()
   return result;
 }
 
+//----------------------------------------------------------------------------
+void vtkOrientedGlyphContourRepresentation::SetLineColor(
+  double r, double g, double b)
+{
+  if(this->GetLinesProperty())
+    {
+    this->GetLinesProperty()->SetColor(r, g, b);
+    }
+}
+
+//----------------------------------------------------------------------
+void vtkOrientedGlyphContourRepresentation::SetShowSelectedNodes(
+  int flag )
+{
+  vtkDebugMacro(<< this->GetClassName() << " (" << this
+    << "): setting ShowSelectedNodes to " << flag);
+  if (this->ShowSelectedNodes != flag)
+    {
+    this->ShowSelectedNodes = flag;
+    this->Modified();
+
+    if(this->ShowSelectedNodes)
+      {
+      if(!this->SelectedNodesActor)
+        {
+        this->CreateSelectedNodesRepresentation();
+        }
+      else
+        {
+        this->SelectedNodesActor->SetVisibility(1);
+        }
+      }
+    else
+      {
+      if(this->SelectedNodesActor)
+        {
+        this->SelectedNodesActor->SetVisibility(0);
+        }
+      }
+    }  
+}
+
+//----------------------------------------------------------------------
+double* vtkOrientedGlyphContourRepresentation::GetBounds()
+{
+  return this->Lines->GetPoints() ? 
+         this->Lines->GetPoints()->GetBounds() : NULL;
+}
+
+//-----------------------------------------------------------------------------
+void vtkOrientedGlyphContourRepresentation::CreateSelectedNodesRepresentation()
+{
+  vtkSphereSource *sphere = vtkSphereSource::New();
+  sphere->SetThetaResolution(12);
+  sphere->SetRadius(0.3);
+  this->SelectedNodesCursorShape = sphere->GetOutput();
+  this->SelectedNodesCursorShape->Register(this);
+  sphere->Delete();
+
+  // Represent the position of the cursor
+  this->SelectedNodesPoints = vtkPoints::New();
+  this->SelectedNodesPoints->SetNumberOfPoints(100);
+  //this->SelectedNodesPoints->SetNumberOfPoints(1);
+  //this->SelectedNodesPoints->SetPoint(0, 0.0,0.0,0.0);
+
+  vtkDoubleArray *normals = vtkDoubleArray::New();
+  normals->SetNumberOfComponents(3);
+  normals->SetNumberOfTuples(100);
+  normals->SetNumberOfTuples(1);
+  double n[3] = {0,0,0};
+  normals->SetTuple(0,n);
+
+  this->SelectedNodesData = vtkPolyData::New();
+  this->SelectedNodesData->SetPoints(this->SelectedNodesPoints);
+  this->SelectedNodesData->GetPointData()->SetNormals(normals);  
+  normals->Delete();
+
+  this->SelectedNodesGlypher = vtkGlyph3D::New();
+  this->SelectedNodesGlypher->SetInput(this->SelectedNodesData);
+  this->SelectedNodesGlypher->SetVectorModeToUseNormal();
+  this->SelectedNodesGlypher->OrientOn();
+  this->SelectedNodesGlypher->ScalingOn();
+  this->SelectedNodesGlypher->SetScaleModeToDataScalingOff();
+  this->SelectedNodesGlypher->SetScaleFactor(1.0);
+
+  this->SelectedNodesGlypher->SetSource(this->SelectedNodesCursorShape);
+
+  this->SelectedNodesMapper = vtkPolyDataMapper::New();
+  this->SelectedNodesMapper->SetInput(this->SelectedNodesGlypher->GetOutput());
+  this->SelectedNodesMapper->SetResolveCoincidentTopologyToPolygonOffset();
+  this->SelectedNodesMapper->ScalarVisibilityOff();
+  this->SelectedNodesMapper->ImmediateModeRenderingOn();
+
+  vtkProperty* selProperty = vtkProperty::New();
+  selProperty->SetColor(0.0,1.0,0.0);
+  selProperty->SetLineWidth(0.5);
+  selProperty->SetPointSize(3);
+
+  this->SelectedNodesActor = vtkActor::New();
+  this->SelectedNodesActor->SetMapper(this->SelectedNodesMapper);
+  this->SelectedNodesActor->SetProperty(selProperty);
+  selProperty->Delete();
+}
+
 //-----------------------------------------------------------------------------
 void vtkOrientedGlyphContourRepresentation::PrintSelf(ostream& os,
                                                       vtkIndent indent)
@@ -721,4 +1028,35 @@ void vtkOrientedGlyphContourRepresentation::PrintSelf(ostream& os,
   //Superclass typedef defined in vtkTypeMacro() found in vtkSetGet.h
   this->Superclass::PrintSelf(os,indent);
   
+  os << indent << "Always On Top: " 
+     << (this->AlwaysOnTop ? "On\n" : "Off\n");
+  os << indent << "ShowSelectedNodes: " << this->ShowSelectedNodes << endl;
+
+  if ( this->Property )
+    {
+    os << indent << "Property: " << this->Property << "\n";
+    }
+  else
+    {
+    os << indent << "Property: (none)\n";
+    }
+
+  if ( this->ActiveProperty )
+    {
+    os << indent << "Active Property: " << this->ActiveProperty << "\n";
+    }
+  else
+    {
+    os << indent << "Active Property: (none)\n";
+    }
+
+  if ( this->LinesProperty )
+    {
+    os << indent << "Lines Property: " << this->LinesProperty << "\n";
+    }
+  else
+    {
+    os << indent << "Lines Property: (none)\n";
+    }
+
 }

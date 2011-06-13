@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkVisibleCellSelector.h,v $
+  Module:    vtkVisibleCellSelector.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -13,9 +13,10 @@
 
 =========================================================================*/
 // .NAME vtkVisibleCellSelector - A helper that orchestrates color buffer
-// visible cell selection.
+// visible cell selection. This is deprecated. Refer to vtkHardwareSelector instead.
 //
 // .SECTION Description
+// DEPRECATED: Please refer to vtkHardwareSelector instead.
 // This class can be used to determine what cells are visible within a given
 // rectangle of the RenderWindow. To use it, call in order, SetRenderer(), 
 // SetArea(), SetProcessorId(), SetRenderPasses(), and then Select(). Select 
@@ -65,7 +66,7 @@ class vtkIdentColoredPainter;
 class VTK_RENDERING_EXPORT vtkVisibleCellSelector  : public vtkObject
 {
 public:
-  vtkTypeRevisionMacro(vtkVisibleCellSelector, vtkObject);
+  vtkTypeMacro(vtkVisibleCellSelector, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkVisibleCellSelector *New();
 

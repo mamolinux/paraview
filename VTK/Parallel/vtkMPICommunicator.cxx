@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkMPICommunicator.cxx,v $
+  Module:    vtkMPICommunicator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,32 +17,23 @@
 
 #include "vtkImageData.h"
 #include "vtkMPIController.h"
-#include "vtkMPIGroup.h"
+//#include "vtkMPIGroup.h"
 #include "vtkProcessGroup.h"
 #include "vtkObjectFactory.h"
 #include "vtkRectilinearGrid.h"
 #include "vtkStructuredGrid.h"
 #include "vtkToolkits.h"
-
 #include "vtkMPI.h"
-
 #include "vtkSmartPointer.h"
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
 #include <vtkstd/vector>
 
-vtkCxxRevisionMacro(vtkMPICommunicator, "$Revision: 1.45 $");
 vtkStandardNewMacro(vtkMPICommunicator);
 
 vtkMPICommunicator* vtkMPICommunicator::WorldCommunicator = 0;
 
-//-----------------------------------------------------------------------------
-class vtkMPICommunicatorOpaqueRequest
-{
-public:
-  MPI_Request Handle;
-};
 
 vtkMPICommunicatorOpaqueComm::vtkMPICommunicatorOpaqueComm()
 {
@@ -58,7 +49,8 @@ MPI_Comm* vtkMPICommunicatorOpaqueComm::GetHandle()
 // This MPI error handler basically does the same thing as the default error
 // handler, but also provides a convenient place to attache a debugger
 // breakpoint.
-void vtkMPICommunicatorMPIErrorHandler(MPI_Comm *comm, int *errorcode, ...)
+extern "C" void vtkMPICommunicatorMPIErrorHandler(MPI_Comm *comm,
+                                                  int *errorcode, ...)
 {
   char ErrorMessage[MPI_MAX_ERROR_STRING];
   int len;
@@ -202,34 +194,49 @@ template <class T>
 int vtkMPICommunicatorSendData(const T* data, int length, int sizeoftype, 
                                int remoteProcessId, int tag, 
                                MPI_Datatype datatype, MPI_Comm *Handle, 
-                               int useCopy) 
+                               int useCopy,
+                               int useSsend)
 {
   if (useCopy)
     {
     int retVal;
-    
+
     char* tmpData = vtkMPICommunicator::Allocate(length*sizeoftype);
     memcpy(tmpData, data, length*sizeoftype);
-    retVal = MPI_Send(tmpData, length, datatype, remoteProcessId, tag, 
-                      *(Handle));
+    if (useSsend)
+      {
+      retVal = MPI_Ssend(tmpData, length, datatype, remoteProcessId, tag, 
+        *(Handle));
+      }
+    else
+      {
+      retVal = MPI_Send(tmpData, length, datatype, remoteProcessId, tag, 
+        *(Handle));
+      }
     vtkMPICommunicator::Free(tmpData);
     return retVal;
     }
   else
     {
-    return MPI_Send(const_cast<T *>(data), length, datatype,
-                    remoteProcessId, tag, *(Handle));
+    if (useSsend)
+      {
+      return MPI_Ssend(const_cast<T *>(data), length, datatype,
+        remoteProcessId, tag, *(Handle));
+      }
+    else
+      {
+      return MPI_Send(const_cast<T *>(data), length, datatype,
+        remoteProcessId, tag, *(Handle));
+      }
     }
 }
 //----------------------------------------------------------------------------
-template <class T>
-int vtkMPICommunicatorReceiveData(T* data, int length, int sizeoftype, 
-                                  int remoteProcessId, int tag, 
-                                  MPI_Datatype datatype, MPI_Comm *Handle, 
-                                  int useCopy, int& senderId)
+int vtkMPICommunicator::ReceiveDataInternal(
+  char* data, int length, int sizeoftype,
+  int remoteProcessId, int tag,
+  vtkMPICommunicatorReceiveDataInfo* info,
+  int useCopy, int& senderId)
 {
-  MPI_Status status; 
-  
   if (remoteProcessId == vtkMultiProcessController::ANY_SOURCE)
     {
     remoteProcessId = MPI_ANY_SOURCE;
@@ -240,23 +247,24 @@ int vtkMPICommunicatorReceiveData(T* data, int length, int sizeoftype,
   if (useCopy)
     {
     char* tmpData = vtkMPICommunicator::Allocate(length*sizeoftype);
-    retVal = MPI_Recv(tmpData, length, datatype, remoteProcessId, tag, 
-                      *(Handle), &status);
+    retVal = MPI_Recv(tmpData, length, info->DataType, remoteProcessId, tag, 
+                      *(info->Handle), &(info->Status));
     memcpy(data, tmpData, length*sizeoftype);
     vtkMPICommunicator::Free(tmpData);
     }
   else
     {
-    retVal = MPI_Recv(data, length, datatype, remoteProcessId, tag, 
-                      *(Handle), &status);
+    retVal = MPI_Recv(data, length, info->DataType, remoteProcessId, tag, 
+                      *(info->Handle), &(info->Status));
     }
 
   if (retVal == MPI_SUCCESS)
     {
-    senderId = status.MPI_SOURCE;
+    senderId = info->Status.MPI_SOURCE;
     }
   return retVal;
 }
+
 //----------------------------------------------------------------------------
 template <class T>
 int vtkMPICommunicatorNoBlockSendData(const T* data, int length, 
@@ -310,9 +318,16 @@ int vtkMPICommunicatorAllReduceData(const void *sendBuffer, void *recvBuffer,
 //-----------------------------------------------------------------------------
 // Method for converting an MPI operation to a
 // vtkMultiProcessController::Operation.
+// MPIAPI is defined in the microsoft mpi.h which decorates
+// with the __stdcall decoration.
 static vtkCommunicator::Operation *CurrentOperation;
+#ifdef MPIAPI
+extern "C" void MPIAPI vtkMPICommunicatorUserFunction(void *invec, void *inoutvec,
+                                               int *len, MPI_Datatype *datatype)
+#else
 extern "C" void vtkMPICommunicatorUserFunction(void *invec, void *inoutvec,
                                                int *len, MPI_Datatype *datatype)
+#endif
 {
   int vtkType = vtkMPICommunicatorGetVTKType(*datatype);
   CurrentOperation->Function(invec, inoutvec, *len, vtkType);
@@ -367,6 +382,7 @@ void vtkMPICommunicator::PrintSelf(ostream& os, vtkIndent indent)
     {
     os << "(none)\n";
     }
+  os << indent << "UseSsend: " << (this->UseSsend? "On" : " Off") << endl;
   os << indent << "Initialized: " << (this->Initialized ? "On\n" : "Off\n");
   os << indent << "Keep handle: " << (this->KeepHandle ? "On\n" : "Off\n");
   if ( this != vtkMPICommunicator::WorldCommunicator )
@@ -393,6 +409,7 @@ vtkMPICommunicator::vtkMPICommunicator()
   this->Initialized = 0;
   this->KeepHandle = 0;
   this->LastSenderId = -1;
+  this->UseSsend = 0;
 }
 
 //----------------------------------------------------------------------------
@@ -414,19 +431,19 @@ vtkMPICommunicator::~vtkMPICommunicator()
 }
 
 //-----------------------------------------------------------------------------
-#ifndef VTK_LEGACY_REMOVE
-int vtkMPICommunicator::Initialize(vtkMPICommunicator  *mpiComm,
-                                   vtkMPIGroup *deprecatedGroup)
-{
-  VTK_LEGACY_REPLACED_BODY(Initialize(vtkMPICommunicator *, vtkMPIGroup *),
-                           "5.2", Initialize(vtkProcessGroup *));
-
-  VTK_CREATE(vtkProcessGroup, group);
-  deprecatedGroup->CopyInto(group, mpiComm);
-
-  return this->Initialize(group);
-}
-#endif
+//#ifndef VTK_LEGACY_REMOVE
+//int vtkMPICommunicator::Initialize(vtkMPICommunicator  *mpiComm,
+//                                   vtkMPIGroup *deprecatedGroup)
+//{
+//  VTK_LEGACY_REPLACED_BODY(Initialize(vtkMPICommunicator *, vtkMPIGroup *),
+//                           "5.2", Initialize(vtkProcessGroup *));
+//
+//  VTK_CREATE(vtkProcessGroup, group);
+//  deprecatedGroup->CopyInto(group, mpiComm);
+//
+//  return this->Initialize(group);
+//}
+//#endif
 
 //-----------------------------------------------------------------------------
 int vtkMPICommunicator::Initialize(vtkProcessGroup *group)
@@ -534,6 +551,53 @@ int vtkMPICommunicator::Initialize(vtkProcessGroup *group)
   return 1;
 }
 
+//-----------------------------------------------------------------------------
+int vtkMPICommunicator::SplitInitialize(vtkCommunicator *oldcomm,
+                                        int color, int key)
+{
+  if (this->Initialized) return 0;
+
+  vtkMPICommunicator *mpiComm = vtkMPICommunicator::SafeDownCast(oldcomm);
+  if (!mpiComm)
+    {
+    vtkErrorMacro("Split communicator must be an MPI communicator.");
+    return 0;
+    }
+
+  // If mpiComm has been initialized, it is guaranteed (unless the MPI calls
+  // return an error somewhere) to have valid Communicator.
+  if (!mpiComm->Initialized)
+    {
+    vtkWarningMacro("The communicator passed has not been initialized!");
+    return 0;
+    }
+
+  this->KeepHandleOff();
+
+  this->MPIComm->Handle = new MPI_Comm;
+  int err;
+  if (   (err = MPI_Comm_split(*(mpiComm->MPIComm->Handle), color, key,
+                               this->MPIComm->Handle))
+      != MPI_SUCCESS )
+    {
+    delete this->MPIComm->Handle;
+    this->MPIComm->Handle = 0;
+
+    char *msg = vtkMPIController::ErrorString(err);
+    vtkErrorMacro("MPI error occured: " << msg);
+    delete[] msg;
+
+    return 0;
+    }
+
+  this->InitializeNumberOfProcesses();
+  this->Initialized = 1;
+
+  this->Modified();
+
+  return 1;
+}
+
 //----------------------------------------------------------------------------
 // Start the copying process  
 void vtkMPICommunicator::InitializeCopy(vtkMPICommunicator* source)
@@ -574,12 +638,6 @@ int vtkMPICommunicator::InitializeNumberOfProcesses()
     vtkErrorMacro("MPI error occured: " << msg);
     delete[] msg;
     return 0;
-    }
-
-  if (this->MaximumNumberOfProcesses > vtkMultiProcessController::MAX_PROCESSES)
-    {
-    vtkWarningMacro("Maximum of " << vtkMultiProcessController::MAX_PROCESSES);
-    this->MaximumNumberOfProcesses = vtkMultiProcessController::MAX_PROCESSES;
     }
   
   this->NumberOfProcesses = this->MaximumNumberOfProcesses;
@@ -688,25 +746,38 @@ int vtkMPICommunicator::SendVoidArray(const void *data, vtkIdType length,
       break;
     }
 
-  int maxSend = VTK_INT_MAX/sizeOfType;
-  while (length > maxSend)
+  int maxSend = VTK_INT_MAX;
+  while (length >= maxSend)
     {
-    vtkMPICommunicatorSendData(byteData, maxSend, sizeOfType, remoteProcessId,
-                               tag, mpiType, this->MPIComm->Handle,
-                               vtkCommunicator::UseCopy);
+    if (CheckForMPIError(
+        vtkMPICommunicatorSendData(byteData, maxSend, sizeOfType, remoteProcessId,
+          tag, mpiType, this->MPIComm->Handle,
+          vtkCommunicator::UseCopy,
+          this->UseSsend)) == 0)
+      {
+      // Failed to send.
+      return 0;
+      }
     byteData += maxSend*sizeOfType;
     length -= maxSend;
     }
   return CheckForMPIError
     (vtkMPICommunicatorSendData(byteData, length, sizeOfType, remoteProcessId,
                                 tag, mpiType, this->MPIComm->Handle,
-                                vtkCommunicator::UseCopy));
+                                vtkCommunicator::UseCopy, this->UseSsend));
 }
 
 //-----------------------------------------------------------------------------
-int vtkMPICommunicator::ReceiveVoidArray(void *data, vtkIdType length, int type,
+inline vtkIdType vtkMPICommunicatorMin(vtkIdType a, vtkIdType b)
+{
+  return (a > b)? b : a;
+}
+
+//-----------------------------------------------------------------------------
+int vtkMPICommunicator::ReceiveVoidArray(void *data, vtkIdType maxlength, int type,
                                          int remoteProcessId, int tag)
 {
+  this->Count = 0;
   char *byteData = static_cast<char *>(data);
   MPI_Datatype mpiType = vtkMPICommunicatorGetMPIType(type);
   int sizeOfType;
@@ -719,24 +790,44 @@ int vtkMPICommunicator::ReceiveVoidArray(void *data, vtkIdType length, int type,
       break;
     }
 
-  int maxReceive = VTK_INT_MAX/sizeOfType;
-  while (length > maxReceive)
+  // maxReceive is the maximum size of data that can be fetched in a one atomic
+  // receive. If when sending the data-length >= maxReceive, then the sender
+  // splits it into multiple packets of at most maxReceive size each.  (Note
+  // that when the sending exactly maxReceive length message, it is split into 2
+  // packets of sizes maxReceive and 0 repectively).
+  int maxReceive = VTK_INT_MAX;
+  vtkMPICommunicatorReceiveDataInfo info;
+  info.Handle = this->MPIComm->Handle;
+  info.DataType = mpiType;
+  while (CheckForMPIError(
+      this->ReceiveDataInternal(byteData,
+        vtkMPICommunicatorMin(maxlength, maxReceive),
+        sizeOfType, remoteProcessId,
+        tag, &info,
+        vtkCommunicator::UseCopy,
+        this->LastSenderId)) != 0)
     {
-    vtkMPICommunicatorReceiveData(byteData, maxReceive, sizeOfType,
-                                  remoteProcessId,
-                                  tag, mpiType, this->MPIComm->Handle,
-                                  vtkCommunicator::UseCopy,
-                                  this->LastSenderId);
     remoteProcessId = this->LastSenderId;
-    byteData += maxReceive*sizeOfType;
-    length -= maxReceive;
+
+    int words_received=0;
+    if (CheckForMPIError(MPI_Get_count(&info.Status, mpiType, &words_received)) == 0)
+      {
+      // Failed.
+      return 0;
+      }
+    this->Count += words_received;
+    byteData += words_received*sizeOfType;
+    maxlength -= words_received;
+    if (words_received < maxReceive)
+      {
+      // words_received in this packet is exactly equal to maxReceive, then it
+      // means that the sender is sending atleast one more packet for this
+      // message. Otherwise, we have received all the packets for this message 
+      // and we no longer need to iterate.
+      return 1;
+      }
     }
-  return CheckForMPIError
-    (vtkMPICommunicatorReceiveData(byteData, length, sizeOfType,
-                                   remoteProcessId,
-                                   tag, mpiType, this->MPIComm->Handle,
-                                   vtkCommunicator::UseCopy,
-                                   this->LastSenderId));
+  return 0;
 }
 
 //----------------------------------------------------------------------------
@@ -996,6 +1087,22 @@ int vtkMPICommunicator::GatherVVoidArray(const void *sendBuffer,
     {
     int numProc;
     MPI_Comm_size(*this->MPIComm->Handle, &numProc);
+#if defined(OPEN_MPI) && (OMPI_MAJOR_VERSION <= 1) && (OMPI_MINOR_VERSION <= 2)
+    // I found a bug in OpenMPI 1.2 and earlier where MPI_Gatherv sometimes
+    // fails with only one process.  I am told that they will fix it in a later
+    // version, but here is a workaround for now.
+    if (numProc == 1)
+      {
+      switch(type)
+        {
+        vtkTemplateMacro(vtkstd::copy(
+                       reinterpret_cast<const VTK_TT*>(sendBuffer),
+                       reinterpret_cast<const VTK_TT*>(sendBuffer) + sendLength,
+                       reinterpret_cast<VTK_TT*>(recvBuffer) + offsets[0]));
+        }
+      return 1;
+      }
+#endif //OPEN_MPI
     vtkstd::vector<int> mpiRecvLengths, mpiOffsets;
     mpiRecvLengths.resize(numProc);  mpiOffsets.resize(numProc);
     for (int i = 0; i < numProc; i++)
@@ -1054,6 +1161,23 @@ int vtkMPICommunicator::ScatterVVoidArray(const void *sendBuffer,
     {
     int numProc;
     MPI_Comm_size(*this->MPIComm->Handle, &numProc);
+#if defined(OPEN_MPI) && (OMPI_MAJOR_VERSION <= 1) && (OMPI_MINOR_VERSION <= 2)
+    // I found a bug in OpenMPI 1.2 and earlier where MPI_Scatterv sometimes
+    // fails with only one process.  I am told that they will fix it in a later
+    // version, but here is a workaround for now.
+    if (numProc == 1)
+      {
+      switch(type)
+        {
+        vtkTemplateMacro(vtkstd::copy(
+                   reinterpret_cast<const VTK_TT*>(sendBuffer) + offsets[0],
+                   reinterpret_cast<const VTK_TT*>(sendBuffer) + offsets[0]
+                                                               + sendLengths[0],
+                   reinterpret_cast<VTK_TT*>(recvBuffer)));
+        }
+      return 1;
+      }
+#endif //OPEN_MPI
     vtkstd::vector<int> mpiSendLengths, mpiOffsets;
     mpiSendLengths.resize(numProc);  mpiOffsets.resize(numProc);
     for (int i = 0; i < numProc; i++)
@@ -1107,6 +1231,37 @@ int vtkMPICommunicator::AllGatherVVoidArray(const void *sendBuffer,
   // become int arrays.
   int numProc;
   MPI_Comm_size(*this->MPIComm->Handle, &numProc);
+#if defined(OPEN_MPI) && (OMPI_MAJOR_VERSION <= 1) && (OMPI_MINOR_VERSION <= 2)
+  // I found a bug in OpenMPI 1.2 and earlier where MPI_Allgatherv sometimes
+  // fails with only one process.  I am told that they will fix it in a later
+  // version, but here is a workaround for now.
+  if (numProc == 1)
+    {
+    switch(type)
+      {
+      vtkTemplateMacro(vtkstd::copy(
+                       reinterpret_cast<const VTK_TT*>(sendBuffer),
+                       reinterpret_cast<const VTK_TT*>(sendBuffer) + sendLength,
+                       reinterpret_cast<VTK_TT*>(recvBuffer) + offsets[0]));
+      }
+    return 1;
+    }
+
+  // I found another bug with Allgatherv where it sometimes fails to send data
+  // to all processes when one process is sending nothing.  That is not
+  // sufficient and I have not figured out what else needs to occur (although
+  // the TestMPIController test's random tries eventually catches it if you
+  // run it a bunch).  I sent a report to the OpenMPI mailing list.  Hopefully
+  // they will have it fixed in a future version.
+  for (int i = 0; i < this->NumberOfProcesses; i++)
+    {
+    if (recvLengths[i] < 1)
+      {
+      this->Superclass::AllGatherVVoidArray(sendBuffer, recvBuffer, sendLength,
+                                            recvLengths, offsets, type);
+      }
+    }
+#endif //OPEN_MPI
   vtkstd::vector<int> mpiRecvLengths, mpiOffsets;
   mpiRecvLengths.resize(numProc);  mpiOffsets.resize(numProc);
   for (int i = 0; i < numProc; i++)
@@ -1233,109 +1388,3 @@ int vtkMPICommunicator::AllReduceVoidArray(
 
   return res;
 }
-
-//=============================================================================
-// Deprecated reduce methods.
-#ifndef VTK_LEGACY_REMOVE
-
-int vtkMPICommunicator::ReduceMax(int *data, int *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceMax, "5.2", Reduce);
-  return this->Reduce(data, to, size, MAX_OP, root);
-}
-
-int vtkMPICommunicator::ReduceMax(unsigned long *data, unsigned long *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceMax, "5.2", Reduce);
-  return this->Reduce(data, to, size, MAX_OP, root);
-}
-
-int vtkMPICommunicator::ReduceMax(float *data, float *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceMax, "5.2", Reduce);
-  return this->Reduce(data, to, size, MAX_OP, root);
-}
-
-int vtkMPICommunicator::ReduceMax(double *data, double *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceMax, "5.2", Reduce);
-  return this->Reduce(data, to, size, MAX_OP, root);
-}
-
-int vtkMPICommunicator::ReduceMin(int *data, int *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceMin, "5.2", Reduce);
-  return this->Reduce(data, to, size, MIN_OP, root);
-}
-
-int vtkMPICommunicator::ReduceMin(unsigned long *data, unsigned long *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceMin, "5.2", Reduce);
-  return this->Reduce(data, to, size, MIN_OP, root);
-}
-
-int vtkMPICommunicator::ReduceMin(float *data, float *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceMin, "5.2", Reduce);
-  return this->Reduce(data, to, size, MIN_OP, root);
-}
-
-int vtkMPICommunicator::ReduceMin(double *data, double *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceMin, "5.2", Reduce);
-  return this->Reduce(data, to, size, MIN_OP, root);
-}
-
-int vtkMPICommunicator::ReduceSum(int *data, int *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceSum, "5.2", Reduce);
-  return this->Reduce(data, to, size, SUM_OP, root);
-}
-
-int vtkMPICommunicator::ReduceSum(unsigned long *data, unsigned long *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceSum, "5.2", Reduce);
-  return this->Reduce(data, to, size, SUM_OP, root);
-}
-
-int vtkMPICommunicator::ReduceSum(float *data, float *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceSum, "5.2", Reduce);
-  return this->Reduce(data, to, size, SUM_OP, root);
-}
-
-int vtkMPICommunicator::ReduceSum(double *data, double *to,
-                                  int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceSum, "5.2", Reduce);
-  return this->Reduce(data, to, size, SUM_OP, root);
-}
-
-int vtkMPICommunicator::ReduceAnd(bool *data, bool *to, int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceAnd, "5.2", Reduce);
-  return this->Reduce(reinterpret_cast<char *>(data),
-                      reinterpret_cast<char *>(to), size,
-                      LOGICAL_AND_OP, root);
-}
-
-int vtkMPICommunicator::ReduceOr(bool *data, bool *to, int size, int root)
-{
-  VTK_LEGACY_REPLACED_BODY(ReduceOr, "5.2", Reduce);
-  return this->Reduce(reinterpret_cast<char *>(data),
-                      reinterpret_cast<char *>(to), size,
-                      LOGICAL_OR_OP, root);
-}
-
-#endif // VTK_LEGACY_REMOVE

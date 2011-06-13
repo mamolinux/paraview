@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkParallelCoordinatesActor.cxx,v $
+  Module:    vtkParallelCoordinatesActor.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -26,7 +26,6 @@
 #include "vtkViewport.h"
 #include "vtkWindow.h"
 
-vtkCxxRevisionMacro(vtkParallelCoordinatesActor, "$Revision: 1.36 $");
 vtkStandardNewMacro(vtkParallelCoordinatesActor);
 
 vtkCxxSetObjectMacro(vtkParallelCoordinatesActor,Input,vtkDataObject);
@@ -474,10 +473,11 @@ int vtkParallelCoordinatesActor::PlaceAxes(vtkViewport *viewport, int *vtkNotUse
   this->YMax = p2[1];
   for (i=0; i<this->N; i++)
     {
-    this->Xs[i] = (int) (p1[0] + (double)i/((double)this->N) * (p2[0]-p1[0]));
-    this->Axes[i]->GetPositionCoordinate()->SetValue((double)this->Xs[i], 
+    this->Xs[i] = static_cast<int>(
+      p1[0] + i/static_cast<double>(this->N) * (p2[0]-p1[0]));
+    this->Axes[i]->GetPositionCoordinate()->SetValue(this->Xs[i], 
                                                      this->YMin);
-    this->Axes[i]->GetPosition2Coordinate()->SetValue((double)this->Xs[i], 
+    this->Axes[i]->GetPosition2Coordinate()->SetValue(this->Xs[i], 
                                                       this->YMax);
     }
 

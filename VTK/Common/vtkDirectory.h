@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDirectory.h,v $
+  Module:    vtkDirectory.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,10 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkDirectory - OS independent class for access to system directories
+// .NAME vtkDirectory - OS independent class for access and manipulation of system directories
 // .SECTION Description
 // vtkDirectory provides a portable way of finding the names of the files
-// in a system directory.
+// in a system directory.  It also provides methods of manipulating directories.
 
 // .SECTION Caveats
 // vtkDirectory works with windows and unix only.
@@ -34,7 +34,7 @@ class VTK_COMMON_EXPORT vtkDirectory : public vtkObject
 public:
   // Description:
   // Return the class name as a string.
-  vtkTypeRevisionMacro(vtkDirectory,vtkObject);
+  vtkTypeMacro(vtkDirectory,vtkObject);
 
   // Description:
   // Create a new vtkDirectory object.
@@ -52,11 +52,11 @@ public:
 
   // Description:
   // Return the number of files in the current directory.
-  int GetNumberOfFiles();
+  vtkIdType GetNumberOfFiles();
 
   // Description:
   // Return the file at the given index, the indexing is 0 based
-  const char* GetFile(int index);
+  const char* GetFile(vtkIdType index);
 
   // Description:
   // Return true if the file is a directory.  If the file is not an
@@ -74,9 +74,16 @@ public:
   static const char* GetCurrentWorkingDirectory(char* buf, unsigned int len);
 
   // Description:
-  // Create directory. Needs rework to do all the testing and to work
-  // on all platforms.
+  // Create directory.
   static int MakeDirectory(const char* dir);
+
+  // Description:
+  // Remove a directory.
+  static int DeleteDirectory(const char* dir);
+  
+  // Description:
+  // Rename a file or directory.
+  static int Rename(const char* oldname, const char* newname);
 
 #ifdef VTK_WORKAROUND_WINDOWS_MANGLE
 # define CreateDirectoryA CreateDirectory

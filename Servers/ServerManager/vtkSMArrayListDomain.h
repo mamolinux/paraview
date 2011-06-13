@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMArrayListDomain.h,v $
+  Module:    vtkSMArrayListDomain.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,12 +27,24 @@
 //    - normals
 //    - tcoords
 //    - tensors
-// * data_type - one of:
-//    - VTK_BIT, VTK_CHAR, etc or the equivalent integers
+// * data_type - one or more of:
+//    - VTK_BIT, VTK_CHAR, VTK_INT, VTK_FLOAT, VTK_DOUBLE,... etc etc or the equivalent integers
 //      from vtkType.h
 //    - VTK_VOID, and 0 are equivalent to not specifying, meaning any data type
 //      is allowed
+// * none_string - when specified, this string appears as the first entry in
+//      the list and can be used to show "None", or "Not available" etc.
 // @endverbatim
+// Additionally, vtkSMArrayListDomain support 'default_values' attribute which
+// specifies a string (only 1 string value is supported). When
+// SetDefaultValues() is called, if the array name specified as 'default_values'
+// is present in the domain, then that will be used, otherwise, it simply uses
+// the first available array (which is default).
+//
+// Additionally, vtkSMArrayListDomain takes an  option required property with
+// function "FieldDataSelection" which can be a vtkSMIntVectorProperty with a
+// single value. If preset, this property's value is used to determine what type
+// of field-data i.e. point-data, cell-data etc. is currently available.
 // .SECTION See Also
 // vtkSMDomain vtkSMProxyProperty vtkSMInputArrayDomain
 
@@ -54,7 +66,7 @@ class VTK_EXPORT vtkSMArrayListDomain : public vtkSMStringListDomain
 {
 public:
   static vtkSMArrayListDomain* New();
-  vtkTypeRevisionMacro(vtkSMArrayListDomain, vtkSMStringListDomain);
+  vtkTypeMacro(vtkSMArrayListDomain, vtkSMStringListDomain);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -78,6 +90,10 @@ public:
   int IsArrayPartial(unsigned int idx);
 
   // Description:
+  // Get field association for the array.
+  int GetFieldAssociation(unsigned int idx);
+
+  // Description:
   // Return the attribute type. The values are listed in
   // vtkDataSetAttributes.h.
   vtkGetMacro(AttributeType, int);
@@ -94,9 +110,16 @@ public:
   virtual int SetDefaultValues(vtkSMProperty*);
 
   // Description:
-  // Return the attribute format. unsigned char, float, int, double etc.
-  // See vtkType.h for the type listing.
-  vtkGetMacro(DataType, int);
+  // Adds a new string to the domain.
+  unsigned int AddString(const char* string);
+
+  // Description:
+  // Removes a string from the domain.
+  virtual int RemoveString(const char* string);
+
+  // Description:
+  // Removes all strings from the domain.
+  virtual void RemoveAllStrings();
 
 protected:
   vtkSMArrayListDomain();
@@ -112,7 +135,8 @@ protected:
   void AddArrays(vtkSMSourceProxy* sp, 
                  int outputport,
                  vtkPVDataSetAttributesInformation* info, 
-                 vtkSMInputArrayDomain* iad);
+                 vtkSMInputArrayDomain* iad,
+                 int association);
   void Update(vtkSMSourceProxy* sp, vtkSMInputArrayDomain* iad, int outputport);
   void Update(vtkSMProxyProperty* pp, vtkSMSourceProxy* sp, int outputport);
   void Update(vtkSMProxyProperty* pp);
@@ -125,14 +149,20 @@ protected:
 
   int AttributeType;
   int Attribute;
+  int Association;
   unsigned int DefaultElement;
-  int DataType;
 
-  vtkSetStringMacro(InputDomainName);
+  // Description:
+  // InputDomainName refers to a input property domain that describes
+  // the type of array is needed by this property.
   vtkGetStringMacro(InputDomainName);
+  vtkSetStringMacro(InputDomainName);
+
+  vtkSetStringMacro(NoneString);
+  vtkGetStringMacro(NoneString);
 
   char* InputDomainName;
-
+  char* NoneString;
 private:
   vtkSMArrayListDomain(const vtkSMArrayListDomain&); // Not implemented
   void operator=(const vtkSMArrayListDomain&); // Not implemented

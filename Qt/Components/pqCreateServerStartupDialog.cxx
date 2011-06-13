@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqCreateServerStartupDialog.cxx,v $
+   Module:    pqCreateServerStartupDialog.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -207,6 +207,20 @@ void pqCreateServerStartupDialog::updateServerType()
       this->Implementation->UI.dataServerPort->setVisible(true);
       this->Implementation->UI.renderServerPortLabel->setVisible(true);
       this->Implementation->UI.renderServerPort->setVisible(true);
+      break;
+    }
+
+  // hide host names for reverse connection.
+  switch (this->Implementation->UI.type->currentIndex())
+    {
+  case CLIENT_DATA_SERVER_RENDER_SERVER_REVERSE_CONNECT:
+  case CLIENT_SERVER_REVERSE_CONNECT:
+      this->Implementation->UI.hostLabel->setVisible(false);
+      this->Implementation->UI.host->setVisible(false);
+      this->Implementation->UI.dataServerHostLabel->setVisible(false);
+      this->Implementation->UI.dataServerHost->setVisible(false);
+      this->Implementation->UI.renderServerHostLabel->setVisible(false);
+      this->Implementation->UI.renderServerHost->setVisible(false);
       break;
     }
 }

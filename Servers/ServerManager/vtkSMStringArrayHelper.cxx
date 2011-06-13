@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMStringArrayHelper.cxx,v $
+  Module:    vtkSMStringArrayHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkSMStringVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMStringArrayHelper);
-vtkCxxRevisionMacro(vtkSMStringArrayHelper, "$Revision: 1.1 $");
 
 //---------------------------------------------------------------------------
 vtkSMStringArrayHelper::vtkSMStringArrayHelper()

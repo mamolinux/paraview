@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkVertexGlyphFilter.h,v $
+  Module:    vtkVertexGlyphFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -24,7 +24,8 @@
 // a vertex on each point.  The intended use of this filter is roughly
 // equivalent to the vtkGlyph3D filter, except this filter is specifically for
 // data that has many vertices, making the rendered result faster and less
-// cluttered than the glyph filter.
+// cluttered than the glyph filter. This filter may take a graph or point set
+// as input.
 //
 
 #ifndef _vtkVertexGlyphFilter_h
@@ -35,7 +36,7 @@
 class VTK_GRAPHICS_EXPORT vtkVertexGlyphFilter : public vtkPolyDataAlgorithm
 {
 public:
-  vtkTypeRevisionMacro(vtkVertexGlyphFilter, vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkVertexGlyphFilter, vtkPolyDataAlgorithm);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
   static vtkVertexGlyphFilter *New();
 

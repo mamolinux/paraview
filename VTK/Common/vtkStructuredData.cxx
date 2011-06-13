@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkStructuredData.cxx,v $
+  Module:    vtkStructuredData.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkObjectFactory.h"
 #include <assert.h>
 
-vtkCxxRevisionMacro(vtkStructuredData, "$Revision: 1.62 $");
 
 // Return the topological dimension of the data (e.g., 0, 1, 2, or 3D).
 int vtkStructuredData::GetDataDimension(int dataDescription)
@@ -42,6 +41,20 @@ int vtkStructuredData::GetDataDimension(int dataDescription)
     default:
       return -1;
     }
+}
+
+// Returns the data description given the dimensions (eg. VTK_SINGLE_POINT,
+// VTK_X_LINE, VTK_XY_PLANE etc.)
+int vtkStructuredData::GetDataDescription(int dims[3])
+{
+  int tempDims[3];
+  // It is essential that dims != tempDims, then alone will SetDimensions()
+  // return the correct data description.
+  tempDims[0] = dims[0] + 1;
+  tempDims[1] = dims[1] + 1;
+  tempDims[2] = dims[2] + 1;
+
+  return vtkStructuredData::SetDimensions(dims, tempDims);
 }
 
 // Specify the dimensions of a regular, rectangular dataset. The input is
@@ -195,7 +208,7 @@ void vtkStructuredData::GetCellPoints(vtkIdType cellId, vtkIdList *ptIds,
   int loc[3];
   vtkIdType idx, npts;
   int iMin, iMax, jMin, jMax, kMin, kMax;
-  int d01 = dim[0]*dim[1];
+  vtkIdType d01 = static_cast<vtkIdType>(dim[0])*dim[1];
 
   ptIds->Reset();
   iMin = iMax = jMin = jMax = kMin = kMax = 0;
@@ -249,11 +262,11 @@ void vtkStructuredData::GetCellPoints(vtkIdType cellId, vtkIdList *ptIds,
       iMax = iMin + 1;
       jMin = (cellId / (dim[0] - 1)) % (dim[1] - 1);
       jMax = jMin + 1;
-      kMin = cellId / ((dim[0] - 1) * (dim[1] - 1));
+      kMin = cellId / (static_cast<vtkIdType>(dim[0] - 1) * (dim[1] - 1));
       kMax = kMin + 1;
       break;
     default:
-      assert("check: impossible case."); // reaching this line is a bug.
+      assert("check: impossible case." && 0); // reaching this line is a bug.
       break;
     }
 
@@ -264,7 +277,7 @@ void vtkStructuredData::GetCellPoints(vtkIdType cellId, vtkIdList *ptIds,
       {
       for (loc[0]=iMin; loc[0]<=iMax; loc[0]++)
         {
-        idx = loc[0] + loc[1]*dim[0] + loc[2]*d01;
+        idx = loc[0] + loc[1]*static_cast<vtkIdType>(dim[0]) + loc[2]*d01;
         ptIds->InsertId(npts++,idx);
         }
       }
@@ -275,7 +288,7 @@ void vtkStructuredData::GetCellPoints(vtkIdType cellId, vtkIdList *ptIds,
 void vtkStructuredData::GetPointCells(vtkIdType ptId, vtkIdList *cellIds,
                                       int dim[3])
 {
-  int cellDim[3];
+  vtkIdType cellDim[3];
   int ptLoc[3], cellLoc[3];
   int i, j;
   vtkIdType cellId;
@@ -295,7 +308,7 @@ void vtkStructuredData::GetPointCells(vtkIdType ptId, vtkIdList *cellIds,
   //
   ptLoc[0] = ptId % dim[0];
   ptLoc[1] = (ptId / dim[0]) % dim[1];
-  ptLoc[2] = ptId / (dim[0]*dim[1]);
+  ptLoc[2] = ptId / (static_cast<vtkIdType>(dim[0])*dim[1]);
 
   //  From the point location, compute the cell locations.  There are at
   //  most eight possible.
@@ -326,7 +339,8 @@ void vtkStructuredData::GetPointCells(vtkIdType ptId, vtkIdList *cellIds,
 void vtkStructuredData::GetCellNeighbors(vtkIdType cellId, vtkIdList *ptIds,
                                         vtkIdList *cellIds, int dim[3])
 {
-  int j, seedLoc[3], ptLoc[3], cellLoc[3], cellDim[3];
+  int j, seedLoc[3], ptLoc[3], cellLoc[3];
+  vtkIdType cellDim[3];
   int offset[8][3];
   vtkIdType numPts = ptIds->GetNumberOfIds(), id, i;
 
@@ -361,7 +375,7 @@ void vtkStructuredData::GetCellNeighbors(vtkIdType cellId, vtkIdList *ptIds,
     id = ptIds->GetId(i);
     ptLoc[0] = id % dim[0];
     ptLoc[1] = (id / dim[0]) % dim[1];
-    ptLoc[2] = id / (dim[0]*dim[1]);
+    ptLoc[2] = id / (static_cast<vtkIdType>(dim[0])*dim[1]);
 
     if ( (ptLoc[0]-1) == seedLoc[0] )
       {

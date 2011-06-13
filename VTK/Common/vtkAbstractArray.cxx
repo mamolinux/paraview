@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkAbstractArray.cxx,v $
+  Module:    vtkAbstractArray.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -19,16 +19,19 @@
 #include "vtkDoubleArray.h"
 #include "vtkFloatArray.h"
 #include "vtkIdList.h"
-#include "vtkIntArray.h"
 #include "vtkIdTypeArray.h"
+#include "vtkInformation.h"
+#include "vtkIntArray.h"
 #include "vtkLongArray.h"
 #include "vtkShortArray.h"
 #include "vtkSignedCharArray.h"
 #include "vtkStringArray.h"
+#include "vtkUnicodeStringArray.h"
 #include "vtkUnsignedCharArray.h"
 #include "vtkUnsignedIntArray.h"
 #include "vtkUnsignedLongArray.h"
 #include "vtkUnsignedShortArray.h"
+#include "vtkVariantArray.h"
 
 #if defined(VTK_TYPE_USE_LONG_LONG)
 # include "vtkLongLongArray.h"
@@ -41,7 +44,8 @@
 #  include "vtkUnsigned__Int64Array.h"
 # endif
 #endif
-vtkCxxRevisionMacro(vtkAbstractArray, "$Revision: 1.9 $");
+
+
 //----------------------------------------------------------------------------
 // Construct object with sane defaults.
 vtkAbstractArray::vtkAbstractArray(vtkIdType vtkNotUsed(numComp))
@@ -50,12 +54,33 @@ vtkAbstractArray::vtkAbstractArray(vtkIdType vtkNotUsed(numComp))
   this->MaxId = -1;
   this->NumberOfComponents = 1;
   this->Name = NULL;
+  this->Information = NULL;
 }
 
 //----------------------------------------------------------------------------
 vtkAbstractArray::~vtkAbstractArray()
 {
   this->SetName(NULL);
+  this->SetInformation(NULL);
+}
+
+//----------------------------------------------------------------------------
+void vtkAbstractArray::SetInformation(vtkInformation *args)
+{
+  // Same as in vtkCxxSetObjectMacro, but no Modified() so that
+  // this doesn't cause extra pipeline updates.
+  vtkDebugMacro(<< this->GetClassName() << " (" << this
+      << "): setting Information to " << args );
+  if (this->Information != args)
+    {
+    vtkInformation* tempSGMacroVar = this->Information;
+    this->Information = args;
+    if (this->Information != NULL) { this->Information->Register(this); }
+    if (tempSGMacroVar != NULL)
+      {
+      tempSGMacroVar->UnRegister(this);
+      }
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -94,6 +119,39 @@ void vtkAbstractArray::GetTuples(vtkIdType p1, vtkIdType p2,
     }
 }
 
+//----------------------------------------------------------------------------
+void vtkAbstractArray::DeepCopy( vtkAbstractArray* da )
+{
+  if (da && da->HasInformation() && da!=this)
+    {
+    this->CopyInformation(da->GetInformation(),/*deep=*/1);
+    }
+}
+
+//----------------------------------------------------------------------------
+int vtkAbstractArray::CopyInformation(vtkInformation *infoFrom, int deep)
+{
+  // Copy all keys. NOTE: subclasses rely on this.
+  vtkInformation *myInfo=this->GetInformation();
+  myInfo->Copy(infoFrom,deep);
+
+  // remove any keys we own that are not to be coppied
+  // here.
+
+  return 1;
+}
+
+//----------------------------------------------------------------------------
+vtkInformation* vtkAbstractArray::GetInformation()
+{
+  if ( ! this->Information )
+    {
+    vtkInformation* info = vtkInformation::New();
+    this->SetInformation( info );
+    info->FastDelete();
+    }
+  return this->Information;
+}
 
 //----------------------------------------------------------------------------
 template <class T>
@@ -115,6 +173,10 @@ int vtkAbstractArray::GetDataTypeSize(int type)
       break;
 
     case VTK_STRING:
+      return 0;
+      break;
+
+    case VTK_UNICODE_STRING:
       return 0;
       break;
 
@@ -192,6 +254,12 @@ vtkAbstractArray* vtkAbstractArray::CreateArray(int dataType)
     case VTK_STRING:
       return vtkStringArray::New();
 
+    case VTK_UNICODE_STRING:
+      return vtkUnicodeStringArray::New();
+
+    case VTK_VARIANT:
+      return vtkVariantArray::New();
+
     default:
       break;
     }
@@ -199,6 +267,25 @@ vtkAbstractArray* vtkAbstractArray::CreateArray(int dataType)
   vtkGenericWarningMacro("Unsupported data type: " << dataType
                          << "! Setting to VTK_DOUBLE");
   return vtkDoubleArray::New();
+}
+
+//---------------------------------------------------------------------------
+template <typename T>
+vtkVariant vtkAbstractArrayGetVariantValue(T* arr, vtkIdType index)
+{
+  return vtkVariant(arr[index]);
+}
+
+//----------------------------------------------------------------------------
+vtkVariant vtkAbstractArray::GetVariantValue(vtkIdType i)
+{
+  vtkVariant val;
+  switch(this->GetDataType())
+    {
+    vtkExtraExtendedTemplateMacro(val = vtkAbstractArrayGetVariantValue(
+      static_cast<VTK_TT*>(this->GetVoidPointer(0)), i));
+    }
+  return val;
 }
 
 //----------------------------------------------------------------------------
@@ -219,4 +306,9 @@ void vtkAbstractArray::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Size: " << this->Size << "\n";
   os << indent << "MaxId: " << this->MaxId << "\n";
   os << indent << "NumberOfComponents: " << this->NumberOfComponents << endl;
+  os << indent << "Information: " << this->Information << endl;
+  if ( this->Information )
+    {
+    this->Information->PrintSelf( os, indent.GetNextIndent() );
+    }
 }

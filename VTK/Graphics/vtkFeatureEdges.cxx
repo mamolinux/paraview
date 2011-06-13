@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkFeatureEdges.cxx,v $
+  Module:    vtkFeatureEdges.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,8 +28,8 @@
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
 #include "vtkPointData.h"
+#include "vtkIncrementalPointLocator.h"
 
-vtkCxxRevisionMacro(vtkFeatureEdges, "$Revision: 1.73 $");
 vtkStandardNewMacro(vtkFeatureEdges);
 
 // Construct object with feature angle = 30; all types of edges, except 
@@ -64,7 +64,7 @@ int vtkFeatureEdges::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkPolyData *input = vtkPolyData::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *output = vtkPolyData::SafeDownCast(
@@ -91,7 +91,8 @@ int vtkFeatureEdges::RequestData(
   vtkPointData *pd=input->GetPointData(), *outPD=output->GetPointData();
   vtkCellData *cd=input->GetCellData(), *outCD=output->GetCellData();
   unsigned char* ghostLevels=0;
-  unsigned char  updateLevel = (unsigned char)(output->GetUpdateGhostLevel());
+  unsigned char  updateLevel = static_cast<unsigned char>(
+    output->GetUpdateGhostLevel());
   
   vtkDebugMacro(<<"Executing feature edges");
 
@@ -107,7 +108,7 @@ int vtkFeatureEdges::RequestData(
     }
   else
     {
-    ghostLevels = ((vtkUnsignedCharArray*)temp)->GetPointer(0);
+    ghostLevels = static_cast<vtkUnsignedCharArray *>(temp)->GetPointer(0);
     }
   
   //  Check input
@@ -199,7 +200,7 @@ int vtkFeatureEdges::RequestData(
       polyNormals->InsertTuple(cellId,n);
       }
 
-    cosAngle = cos ((double) vtkMath::DegreesToRadians() * this->FeatureAngle);
+    cosAngle = cos( vtkMath::RadiansFromDegrees( this->FeatureAngle ) );
     }
 
   neighbors = vtkIdList::New();
@@ -214,7 +215,7 @@ int vtkFeatureEdges::RequestData(
     {
     if ( ! (cellId % progressInterval) ) //manage progress / early abort
       {
-      this->UpdateProgress ((double)cellId / numCells);
+      this->UpdateProgress (static_cast<double>(cellId) / numCells);
       abort = this->GetAbortExecute();
       }
 
@@ -372,7 +373,7 @@ void vtkFeatureEdges::CreateDefaultLocator()
 
 // Specify a spatial locator for merging points. By
 // default an instance of vtkMergePoints is used.
-void vtkFeatureEdges::SetLocator(vtkPointLocator *locator)
+void vtkFeatureEdges::SetLocator(vtkIncrementalPointLocator *locator)
 {
   if ( this->Locator == locator ) 
     {

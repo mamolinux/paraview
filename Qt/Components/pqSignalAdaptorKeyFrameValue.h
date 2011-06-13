@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program:   ParaView
-   Module:    $RCSfile: pqSignalAdaptorKeyFrameValue.h,v $
+   Module:    pqSignalAdaptorKeyFrameValue.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -49,9 +49,9 @@ class pqAnimationCue;
 // to contain the value widget (passed as \c parent to the constructor).
 class PQCOMPONENTS_EXPORT pqSignalAdaptorKeyFrameValue : public QObject
 {
-  Q_OBJECT;
-  Q_PROPERTY(QList<QVariant> values READ values WRITE setValue);
-  Q_PROPERTY(QVariant value READ value WRITE setValue);
+  Q_OBJECT
+  Q_PROPERTY(QList<QVariant> values READ values WRITE setValue)
+  Q_PROPERTY(QVariant value READ value WRITE setValue)
 public:
   // Constructor. 
   // \c lparent is the frame which can be used to pack large widgets

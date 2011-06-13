@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkPVBatchOptions.cxx,v $
+  Module:    vtkPVBatchOptions.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,7 +22,6 @@
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVBatchOptions);
-vtkCxxRevisionMacro(vtkPVBatchOptions, "$Revision: 1.7 $");
 
 //----------------------------------------------------------------------------
 vtkPVBatchOptions::vtkPVBatchOptions()

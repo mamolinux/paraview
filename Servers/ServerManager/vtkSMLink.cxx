@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMLink.cxx,v $
+  Module:    vtkSMLink.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,7 +22,6 @@
 
 #include <vtkstd/list>
 
-vtkCxxRevisionMacro(vtkSMLink, "$Revision: 1.7 $");
 //-----------------------------------------------------------------------------
 class vtkSMLinkObserver : public vtkCommand
 {

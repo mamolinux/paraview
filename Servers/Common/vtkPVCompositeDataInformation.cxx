@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVCompositeDataInformation.cxx,v $
+  Module:    vtkPVCompositeDataInformation.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -15,30 +15,30 @@
 #include "vtkPVCompositeDataInformation.h"
 
 #include "vtkClientServerStream.h"
-#include "vtkMultiGroupDataSet.h"
+#include "vtkCompositeDataIterator.h"
+#include "vtkInformation.h"
+#include "vtkMultiPieceDataSet.h"
 #include "vtkObjectFactory.h"
 #include "vtkPVDataInformation.h"
+#include "vtkSmartPointer.h"
 #include "vtkTimerLog.h"
 
-#include "vtkSmartPointer.h"
 #include <vtkstd/vector>
-
-#include "vtkAlgorithmOutput.h"
-#include "vtkAlgorithm.h"
+#include <vtkstd/string>
 
 vtkStandardNewMacro(vtkPVCompositeDataInformation);
-vtkCxxRevisionMacro(vtkPVCompositeDataInformation, "$Revision: 1.9 $");
 
 struct vtkPVCompositeDataInformationInternals
 {
-  typedef 
-  vtkstd::vector<vtkSmartPointer<vtkPVDataInformation> > 
-  GroupDataInformationType;
+  struct vtkNode
+    {
+    vtkSmartPointer<vtkPVDataInformation> Info;
+    vtkstd::string Name;
+    };
+  typedef vtkstd::vector<vtkNode> VectorOfDataInformation;
 
-  typedef 
-  vtkstd::vector<GroupDataInformationType> DataInformationType;
 
-  DataInformationType DataInformation;
+  VectorOfDataInformation ChildrenInformation;
 };
 
 //----------------------------------------------------------------------------
@@ -46,7 +46,9 @@ vtkPVCompositeDataInformation::vtkPVCompositeDataInformation()
 {
   this->Internal = new vtkPVCompositeDataInformationInternals;
   this->DataIsComposite = 0;
-  this->DataIsHierarchical = 0;
+  this->DataIsMultiPiece = 0;
+  this->NumberOfPieces = 0;
+  // DON'T FORGET TO UPDATE Initialize().
 }
 
 //----------------------------------------------------------------------------
@@ -59,56 +61,103 @@ vtkPVCompositeDataInformation::~vtkPVCompositeDataInformation()
 void vtkPVCompositeDataInformation::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
+  os << indent << "DataIsMultiPiece: " << this->DataIsMultiPiece << endl;
   os << indent << "DataIsComposite: " << this->DataIsComposite << endl;
-  os << indent << "DataIsHierarchical: " << this->DataIsHierarchical << endl;
+}
+
+//----------------------------------------------------------------------------
+vtkPVDataInformation* vtkPVCompositeDataInformation::GetDataInformationForCompositeIndex(
+  int *index)
+{
+  if (!this->DataIsComposite)
+    {
+    return 0;
+    }
+
+  if (this->DataIsMultiPiece)
+    {
+    if ((*index) < static_cast<int>(this->NumberOfPieces))
+      {
+      (*index)=-1;
+      return NULL;
+      }
+
+    (*index) -= this->NumberOfPieces;
+    }
+
+  vtkPVCompositeDataInformationInternals::VectorOfDataInformation::iterator iter = 
+    this->Internal->ChildrenInformation.begin();
+  for ( ; iter!= this->Internal->ChildrenInformation.end(); ++iter)
+    {
+    if (iter->Info)
+      {
+      vtkPVDataInformation* info = 
+        iter->Info->GetDataInformationForCompositeIndex(index);
+      if ( (*index) == -1)
+        {
+        return info;
+        }
+      }
+    else
+      {
+      (*index)--;
+      if ((*index) < 0)
+        {
+        return NULL;
+        }
+      }
+    }
+  return NULL;
 }
 
 //----------------------------------------------------------------------------
 void vtkPVCompositeDataInformation::Initialize()
 {
+  this->DataIsMultiPiece = 0;
+  this->NumberOfPieces = 0;
   this->DataIsComposite = 0;
-  this->Internal->DataInformation.clear();
+  this->Internal->ChildrenInformation.clear();
 }
 
 //----------------------------------------------------------------------------
-unsigned int vtkPVCompositeDataInformation::GetNumberOfGroups()
+unsigned int vtkPVCompositeDataInformation::GetNumberOfChildren()
 {
-  return this->Internal->DataInformation.size();
-}
-
-//----------------------------------------------------------------------------
-unsigned int vtkPVCompositeDataInformation::GetNumberOfDataSets(
-  unsigned int level)
-{
-  if (level >= this->GetNumberOfGroups())
-    {
-    return 0;
-    }
-
-  vtkPVCompositeDataInformationInternals::GroupDataInformationType& ldata = 
-    this->Internal->DataInformation[level];
-
-  return ldata.size();
+  return this->DataIsMultiPiece?
+    this->NumberOfPieces : 
+    static_cast<int>(this->Internal->ChildrenInformation.size());
 }
 
 //----------------------------------------------------------------------------
 vtkPVDataInformation* vtkPVCompositeDataInformation::GetDataInformation(
-  unsigned int level, unsigned int idx)
+  unsigned int idx)
 {
-  if (level >= this->GetNumberOfGroups())
+  if (this->DataIsMultiPiece)
     {
-    return 0;
+    return NULL;
     }
 
-  vtkPVCompositeDataInformationInternals::GroupDataInformationType& ldata = 
-    this->Internal->DataInformation[level];
-
-  if (idx >= ldata.size())
+  if (idx >= this->Internal->ChildrenInformation.size())
     {
-    return 0;
+    return NULL;
     }
 
-  return ldata[idx];
+  return this->Internal->ChildrenInformation[idx].Info;
+}
+
+//----------------------------------------------------------------------------
+const char* vtkPVCompositeDataInformation::GetName(unsigned int idx)
+{
+  if (this->DataIsMultiPiece)
+    {
+    return NULL;
+    }
+
+  if (idx >= this->Internal->ChildrenInformation.size())
+    {
+    return NULL;
+    }
+
+  return this->Internal->ChildrenInformation[idx].Name.c_str();
 }
 
 //----------------------------------------------------------------------------
@@ -116,67 +165,57 @@ void vtkPVCompositeDataInformation::CopyFromObject(vtkObject* object)
 {
   this->Initialize();
 
-  vtkMultiGroupDataSet* hds = 
-    vtkMultiGroupDataSet::SafeDownCast(object);
-  if (!hds)
+  vtkCompositeDataSet* cds = 
+    vtkCompositeDataSet::SafeDownCast(object);
+  if (!cds)
     {
     return;
     }
 
-  if (hds->IsA("vtkHierarchicalDataSet"))
-    {
-    this->DataIsHierarchical = 1;
-    }
-
-//  vtkTimerLog::MarkStartEvent("Copying information from composite data");
-
   this->DataIsComposite = 1;
 
-  unsigned int numGroups = hds->GetNumberOfGroups();
-  this->Internal->DataInformation.resize(numGroups);
-  for (unsigned int i=0; i<numGroups; i++)
+  vtkMultiPieceDataSet* mpDS = vtkMultiPieceDataSet::SafeDownCast(cds);
+  if (mpDS)
     {
-    vtkPVCompositeDataInformationInternals::GroupDataInformationType& ldata = 
-      this->Internal->DataInformation[i];
-    unsigned int numDataSets = hds->GetNumberOfDataSets(i);
-    ldata.resize(numDataSets);
-    // If data is a vtkHierarchicalDataSet or sub-class, do not get the
-    // information for sub-datasets. There may be a lot of them.
-    // Temprorarily disabling this. When an AMR dataset gets converted to
-    // a multi-group dataset due to filter application, this was causing
-    // large amount meta-data delivery to the client.
-    /*
-    if (!this->DataIsHierarchical)
-      {
-      vtkTimerLog::MarkStartEvent("Copying information from hierarchical data");
-      for (unsigned int j=0; j<numDataSets; j++)
-        {
-        vtkDataObject* dobj = hds->GetDataSet(i, j);
-        if (dobj)
-          {
-          vtkPVDataInformation* dataInf = vtkPVDataInformation::New();
-          if (dobj->IsA("vtkCompositeDataSet"))
-            {
-            dataInf->CopyFromCompositeDataSet(
-              static_cast<vtkCompositeDataSet*>(dobj), 0);
-            }
-          else
-            {
-            dataInf->CopyFromObject(dobj);
-            }
-          ldata[j] = dataInf;
-          dataInf->Delete();
-          }
-        }
-      vtkTimerLog::MarkEndEvent("Copying information from hierarchical data");
-      }
-    */
+    this->DataIsMultiPiece = 1;
+    this->SetNumberOfPieces(mpDS->GetNumberOfPieces());
+    return;
     }
 
-//  vtkTimerLog::MarkEndEvent("Copying information from composite data");
+  vtkSmartPointer<vtkCompositeDataIterator> iter;
+  iter.TakeReference(cds->NewIterator());
+  iter->VisitOnlyLeavesOff();
+  iter->TraverseSubTreeOff();
+  iter->SkipEmptyNodesOff();
+
+  // vtkTimerLog::MarkStartEvent("Copying information from composite data");
+  unsigned int index=0;
+  for (iter->InitTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextItem(), index++)
+    {
+    vtkSmartPointer<vtkPVDataInformation> childInfo;
+    vtkDataObject* curDO = iter->GetCurrentDataObject();
+    if (curDO)
+      {
+      childInfo = vtkSmartPointer<vtkPVDataInformation>::New();
+      childInfo->CopyFromObject(curDO); 
+      }
+    this->Internal->ChildrenInformation.resize(index+1);
+    this->Internal->ChildrenInformation[index].Info = childInfo;
+    if (iter->HasCurrentMetaData())
+      {
+      vtkInformation* info = iter->GetCurrentMetaData();
+      if (info->Has(vtkCompositeDataSet::NAME()))
+        {
+        this->Internal->ChildrenInformation[index].Name = 
+          info->Get(vtkCompositeDataSet::NAME());
+        }
+      }
+    }
+  // vtkTimerLog::MarkEndEvent("Copying information from composite data");
 }
 
 //----------------------------------------------------------------------------
+// Called to merge informations from two processess.
 void vtkPVCompositeDataInformation::AddInformation(vtkPVInformation* pvi)
 {
   vtkPVCompositeDataInformation *info;
@@ -189,52 +228,57 @@ void vtkPVCompositeDataInformation::AddInformation(vtkPVInformation* pvi)
     }
 
   this->DataIsComposite = info->GetDataIsComposite();
-  this->DataIsHierarchical = info->GetDataIsHierarchical();
-
-  unsigned int otherNumGroups = info->Internal->DataInformation.size();
-  unsigned int numGroups = this->Internal->DataInformation.size();
-  if ( otherNumGroups > numGroups )
+  this->DataIsMultiPiece = info->GetDataIsMultiPiece();
+  if (this->DataIsMultiPiece)
     {
-    numGroups = otherNumGroups;
-    this->Internal->DataInformation.resize(numGroups);
+    if (this->NumberOfPieces != info->NumberOfPieces)
+      {
+      // vtkWarningMacro("Mismatch in number of pieces among processes.");
+      }
+    if (info->NumberOfPieces > this->NumberOfPieces)
+      {
+      this->NumberOfPieces = info->NumberOfPieces;
+      }
+    return;
     }
 
-  for (unsigned int i=0; i < otherNumGroups; i++)
+  size_t otherNumChildren = info->Internal->ChildrenInformation.size();
+  size_t numChildren = this->Internal->ChildrenInformation.size();
+  if ( otherNumChildren > numChildren)
     {
-    vtkPVCompositeDataInformationInternals::GroupDataInformationType& 
-      otherldata = info->Internal->DataInformation[i];
-    vtkPVCompositeDataInformationInternals::GroupDataInformationType& ldata = 
-      this->Internal->DataInformation[i];
-    unsigned otherNumDataSets = otherldata.size();
-    unsigned numDataSets = ldata.size();
-    if (otherNumDataSets > numDataSets)
+    numChildren = otherNumChildren;
+    this->Internal->ChildrenInformation.resize(numChildren);
+    }
+
+  for (size_t i=0; i < otherNumChildren; i++)
+    {
+    vtkPVDataInformation* otherInfo = info->Internal->ChildrenInformation[i].Info;
+    vtkPVDataInformation* localInfo = this->Internal->ChildrenInformation[i].Info;
+    if (otherInfo)
       {
-      numDataSets = otherNumDataSets;
-      ldata.resize(numDataSets);
-      }
-    // If data is a vtkHierarchicalDataSet or sub-class, do not get the
-    // information for sub-datasets. There may be a lot of them.
-    if (!this->DataIsHierarchical)
-      {
-      for (unsigned int j=0; j < otherNumDataSets; j++)
+      if (localInfo)
         {
-        vtkPVDataInformation* otherInfo = otherldata[j];
-        vtkPVDataInformation* localInfo = ldata[j];
-        if (otherInfo)
-          {
-          if (localInfo)
-            {
-            localInfo->AddInformation(otherInfo);
-            }
-          else
-            {
-            vtkPVDataInformation* dinf = vtkPVDataInformation::New();
-            dinf->AddInformation(otherInfo);
-            ldata[j] = dinf;
-            dinf->Delete();
-            }
-          }
+        localInfo->AddInformation(otherInfo);
         }
+      else
+        {
+        vtkPVDataInformation* dinf = vtkPVDataInformation::New();
+        dinf->AddInformation(otherInfo);
+        this->Internal->ChildrenInformation[i].Info = dinf;
+        dinf->Delete();
+        }
+      }
+
+    vtkstd::string &otherName = info->Internal->ChildrenInformation[i].Name;
+    vtkstd::string &localName = this->Internal->ChildrenInformation[i].Name;
+    if (!otherName.empty())
+      {
+      if (!localName.empty() && localName != otherName)
+        {
+        vtkWarningMacro("Same block is named as \'" << localName.c_str()
+          << "\' as well as \'" << otherName.c_str() << "\'");
+        }
+      localName = otherName;
       }
     }
 }
@@ -243,58 +287,37 @@ void vtkPVCompositeDataInformation::AddInformation(vtkPVInformation* pvi)
 void vtkPVCompositeDataInformation::CopyToStream(
   vtkClientServerStream* css)
 {
-  unsigned int i, j;
-
 //  vtkTimerLog::MarkStartEvent("Copying composite information to stream");
   css->Reset();
-  *css << vtkClientServerStream::Reply;
-  *css << this->DataIsComposite;
-  *css << this->DataIsHierarchical;
-  if (!this->DataIsComposite)
-    {
-//    vtkTimerLog::MarkEndEvent("Copying composite information to stream");
-    *css << vtkClientServerStream::End;
-    return;
-    }
-  unsigned int numGroups = this->Internal->DataInformation.size();
-  *css << numGroups;
-  for(i=0; i<numGroups; i++)
-    {
-    vtkPVCompositeDataInformationInternals::GroupDataInformationType& ldata = 
-      this->Internal->DataInformation[i];
-    *css << ldata.size();
-    }
+  *css  << vtkClientServerStream::Reply
+        << this->DataIsComposite
+        << this->DataIsMultiPiece
+        << this->NumberOfPieces;
 
-  // If data is a vtkHierarchicalDataSet or sub-class, do not get the
-  // information for sub-datasets. There may be a lot of them.
-  if (!this->DataIsHierarchical)
+  unsigned int numChildren = static_cast<unsigned int>(
+    this->Internal->ChildrenInformation.size());
+  *css << numChildren;
+  
+  for(unsigned i=0; i<numChildren; i++)
     {
-    vtkClientServerStream dcss;
-    size_t length;
-    const unsigned char* data;
-    
-    for(i=0; i<numGroups; i++)
+    vtkPVDataInformation* dataInf = this->Internal->ChildrenInformation[i].Info;
+    if (dataInf)
       {
-      vtkPVCompositeDataInformationInternals::GroupDataInformationType& ldata = 
-        this->Internal->DataInformation[i];
-      unsigned int numDataSets = ldata.size();
-      for(j=0; j<numDataSets; j++)
-        {
-        vtkPVDataInformation* dataInf = ldata[j];
-        if (dataInf)
-          {
-          *css << i;
-          *css << j;
-          dcss.Reset();
-          dataInf->CopyToStream(&dcss);
-          dcss.GetData(&data, &length);
-          *css << vtkClientServerStream::InsertArray(data, length);
-          }
-        }
+      *css << i 
+           << this->Internal->ChildrenInformation[i].Name.c_str();
+
+      vtkClientServerStream dcss;
+      dataInf->CopyToStream(&dcss);
+      
+      size_t length;
+      const unsigned char* data;
+      dcss.GetData(&data, &length);
+      *css << vtkClientServerStream::InsertArray(data,
+        static_cast<int>(length));
       }
-    *css << numGroups;
-    *css << vtkClientServerStream::End;
     }
+  *css << numChildren; // DONE marker
+  *css << vtkClientServerStream::End;
 //  vtkTimerLog::MarkEndEvent("Copying composite information to stream");
 }
 
@@ -302,66 +325,54 @@ void vtkPVCompositeDataInformation::CopyToStream(
 void vtkPVCompositeDataInformation::CopyFromStream(
   const vtkClientServerStream* css)
 {
+  this->Initialize();
+
   if(!css->GetArgument(0, 0, &this->DataIsComposite))
     {
     vtkErrorMacro("Error parsing data set type.");
     return;
     }
-  if (!this->DataIsComposite)
-    {
-    return;
-    }
-  if(!css->GetArgument(0, 1, &this->DataIsHierarchical))
+
+  if(!css->GetArgument(0, 1, &this->DataIsMultiPiece))
     {
     vtkErrorMacro("Error parsing data set type.");
     return;
     }
-  unsigned int numGroups;
-  if(!css->GetArgument(0, 2, &numGroups))
-    {
-    vtkErrorMacro("Error parsing data set type.");
-    return;
-    }
-  int msgIdx = 2;
-  this->Internal->DataInformation.resize(numGroups);
-  for (unsigned int i=0; i<numGroups; i++)
-    {
-    unsigned int numDataSets;
-    msgIdx++;
-    if(!css->GetArgument(0, msgIdx, &numDataSets))
-      {
-      vtkErrorMacro("Error parsing data set type.");
-      return;
-      }
-    vtkPVCompositeDataInformationInternals::GroupDataInformationType& ldata = 
-      this->Internal->DataInformation[i];
-    ldata.resize(numDataSets);
-    }
 
-  // If data is a vtkHierarchicalDataSet or sub-class, do not get the
-  // information for sub-datasets. There may be a lot of them.
-  if (this->DataIsHierarchical)
+  if(!css->GetArgument(0, 2, &this->NumberOfPieces))
     {
+    vtkErrorMacro("Error parsing number of pieces.");
     return;
     }
 
+  unsigned int numChildren;
+  if(!css->GetArgument(0, 3, &numChildren))
+    {
+    vtkErrorMacro("Error parsing number of children.");
+    return;
+    }
+  int msgIdx = 3;
+  this->Internal->ChildrenInformation.resize(numChildren);
+  
   while (1)
     {
     msgIdx++;
-    unsigned int levelIdx, dataSetIdx;
-    if(!css->GetArgument(0, msgIdx, &levelIdx))
+    unsigned int childIdx;
+    if(!css->GetArgument(0, msgIdx, &childIdx))
       {
       vtkErrorMacro("Error parsing data set type.");
       return;
       }
-    if (levelIdx >= numGroups)
+    if (childIdx >= numChildren) //receiver DONE marker.
       {
       break;
       }
     msgIdx++;
-    if(!css->GetArgument(0, msgIdx, &dataSetIdx))
+
+    const char* name = 0;
+    if (!css->GetArgument(0, msgIdx, &name))
       {
-      vtkErrorMacro("Error parsing data set type.");
+      vtkErrorMacro("Error parsing the name for the block.");
       return;
       }
 
@@ -387,9 +398,8 @@ void vtkPVCompositeDataInformation::CopyFromStream(
       }
     dcss.SetData(&*data.begin(), length);
     dataInf->CopyFromStream(&dcss);
-    vtkPVCompositeDataInformationInternals::GroupDataInformationType& ldata = 
-      this->Internal->DataInformation[levelIdx];
-    ldata[dataSetIdx] = dataInf;
+    this->Internal->ChildrenInformation[childIdx].Info = dataInf;
+    this->Internal->ChildrenInformation[childIdx].Name = name;
     dataInf->Delete();
     }
 

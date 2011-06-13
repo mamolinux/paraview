@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPainterDeviceAdapter.cxx,v $
+  Module:    vtkPainterDeviceAdapter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,7 +28,6 @@
 
 // Needed when we don't use the vtkStandardNewMacro.
 vtkInstantiatorNewMacro(vtkPainterDeviceAdapter);
-vtkCxxRevisionMacro(vtkPainterDeviceAdapter, "$Revision: 1.3 $");
 
 //-----------------------------------------------------------------------------
 vtkPainterDeviceAdapter::vtkPainterDeviceAdapter()
@@ -44,8 +43,16 @@ vtkPainterDeviceAdapter::~vtkPainterDeviceAdapter()
 vtkPainterDeviceAdapter* vtkPainterDeviceAdapter::New()
 {
   vtkObject* ret = vtkGraphicsFactory::CreateInstance("vtkPainterDeviceAdapter");
-  return (vtkPainterDeviceAdapter*)ret;
+  return static_cast<vtkPainterDeviceAdapter *>(ret);
 }
+
+#ifndef VTK_LEGACY_REMOVE
+// ----------------------------------------------------------------------------
+void vtkPainterDeviceAdapter::MakeVertexEmphasisWithStencilCheck(
+  int vtkNotUsed(mode))
+{
+}
+#endif
 
 //-----------------------------------------------------------------------------
 void vtkPainterDeviceAdapter::PrintSelf(ostream &os, vtkIndent indent)

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkUnstructuredGrid.cxx,v $
+  Module:    vtkUnstructuredGrid.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,6 +18,7 @@
 #include "vtkCellData.h"
 #include "vtkCellLinks.h"
 #include "vtkConvexPointSet.h"
+#include "vtkCubicLine.h"
 #include "vtkEmptyCell.h"
 #include "vtkGenericCell.h"
 #include "vtkHexahedron.h"
@@ -55,8 +56,8 @@
 #include "vtkBiQuadraticQuad.h"
 #include "vtkBiQuadraticQuadraticWedge.h"
 #include "vtkBiQuadraticQuadraticHexahedron.h"
+#include "vtkBiQuadraticTriangle.h"
 
-vtkCxxRevisionMacro(vtkUnstructuredGrid, "$Revision: 1.11 $");
 vtkStandardNewMacro(vtkUnstructuredGrid);
 
 vtkUnstructuredGrid::vtkUnstructuredGrid ()
@@ -90,6 +91,8 @@ vtkUnstructuredGrid::vtkUnstructuredGrid ()
   this->QuadraticLinearWedge = NULL;
   this->BiQuadraticQuadraticWedge = NULL;
   this->BiQuadraticQuadraticHexahedron = NULL;
+  this->BiQuadraticTriangle = NULL; 
+  this->CubicLine = NULL;
   
   this->ConvexPointSet = NULL;
   this->EmptyCell = NULL;
@@ -152,7 +155,8 @@ void vtkUnstructuredGrid::Allocate (vtkIdType numCells, int extSize)
 //----------------------------------------------------------------------------
 vtkUnstructuredGrid::~vtkUnstructuredGrid()
 {
-  vtkUnstructuredGrid::Initialize();
+  this->Cleanup();
+
   if(this->Vertex)
     {
     this->Vertex->Delete();
@@ -269,7 +273,15 @@ vtkUnstructuredGrid::~vtkUnstructuredGrid()
     {
     this->BiQuadraticQuadraticHexahedron->Delete ();
     }
-
+  if(this->BiQuadraticTriangle)
+    {
+    this->BiQuadraticTriangle->Delete ();
+    }
+  if(this->CubicLine)
+    {
+    this->CubicLine->Delete ();
+    }
+  
   if(this->ConvexPointSet)
     {
     this->ConvexPointSet->Delete();
@@ -302,7 +314,7 @@ int vtkUnstructuredGrid::GetGhostLevel()
 // Copy the geometric and topological structure of an input unstructured grid.
 void vtkUnstructuredGrid::CopyStructure(vtkDataSet *ds)
 {
-  vtkUnstructuredGrid *ug=(vtkUnstructuredGrid *)ds;
+  vtkUnstructuredGrid *ug=static_cast<vtkUnstructuredGrid *>(ds);
   vtkPointSet::CopyStructure(ds);
 
   if (this->Connectivity != ug->Connectivity)
@@ -356,20 +368,11 @@ void vtkUnstructuredGrid::CopyStructure(vtkDataSet *ds)
       this->Locations->Register(this);
       }
     }
-
-  // Reset this information to maintain the functionality that was present when
-  // CopyStructure called Initialize, which incorrectly wiped out attribute
-  // data.  Someone MIGHT argue that this isn't the right thing to do.
-  this->Information->Set(vtkDataObject::DATA_PIECE_NUMBER(), -1);
-  this->Information->Set(vtkDataObject::DATA_NUMBER_OF_PIECES(), 0);
-  this->Information->Set(vtkDataObject::DATA_NUMBER_OF_GHOST_LEVELS(), 0);
 }
 
 //----------------------------------------------------------------------------
-void vtkUnstructuredGrid::Initialize()
+void vtkUnstructuredGrid::Cleanup()
 {
-  vtkPointSet::Initialize();
-
   if ( this->Connectivity )
     {
     this->Connectivity->UnRegister(this);
@@ -393,6 +396,14 @@ void vtkUnstructuredGrid::Initialize()
     this->Locations->UnRegister(this);
     this->Locations = NULL;
     }
+}
+
+//----------------------------------------------------------------------------
+void vtkUnstructuredGrid::Initialize()
+{
+  vtkPointSet::Initialize();
+
+  this->Cleanup();
 
   if(this->Information)
     {
@@ -406,8 +417,8 @@ void vtkUnstructuredGrid::Initialize()
 int vtkUnstructuredGrid::GetCellType(vtkIdType cellId)
 {
 
-  vtkDebugMacro(<< "Returning cell type " << (int)this->Types->GetValue(cellId));
-  return (int)this->Types->GetValue(cellId);
+  vtkDebugMacro(<< "Returning cell type " << static_cast<int>(this->Types->GetValue(cellId)));
+  return static_cast<int>(this->Types->GetValue(cellId));
 }
 
 //----------------------------------------------------------------------------
@@ -418,7 +429,7 @@ vtkCell *vtkUnstructuredGrid::GetCell(vtkIdType cellId)
   vtkCell *cell = NULL;
   vtkIdType *pts, numPts;
 
-  switch ((int)this->Types->GetValue(cellId))
+  switch (static_cast<int>(this->Types->GetValue(cellId)))
     {
     case VTK_VERTEX:
       if(!this->Vertex)
@@ -651,6 +662,20 @@ vtkCell *vtkUnstructuredGrid::GetCell(vtkIdType cellId)
         }
       cell = this->BiQuadraticQuadraticHexahedron;
       break;
+    case VTK_BIQUADRATIC_TRIANGLE:
+      if(!this->BiQuadraticTriangle)
+        {
+        this->BiQuadraticTriangle = vtkBiQuadraticTriangle::New();
+        }
+      cell = this->BiQuadraticTriangle;
+      break;
+    case VTK_CUBIC_LINE:
+      if(!this->CubicLine)
+        {
+        this->CubicLine = vtkCubicLine::New();
+        }
+      cell = this->CubicLine;
+      break;
 
     case VTK_CONVEX_POINT_SET:
       if(!this->ConvexPointSet)
@@ -703,7 +728,7 @@ void vtkUnstructuredGrid::GetCell(vtkIdType cellId, vtkGenericCell *cell)
   double  x[3];
   vtkIdType *pts, numPts;
 
-  cell->SetCellType((int)Types->GetValue(cellId));
+  cell->SetCellType(static_cast<int>(Types->GetValue(cellId)));
 
   loc = this->Locations->GetValue(cellId);
   this->Connectivity->GetCell(loc,numPts,pts);
@@ -797,7 +822,7 @@ vtkIdType vtkUnstructuredGrid::InsertNextCell(int type, vtkIdList *ptIds)
   vtkDebugMacro(<< "insert location "
                 << this->Connectivity->GetInsertLocation(npts));
   this->Locations->InsertNextValue(this->Connectivity->GetInsertLocation(npts));
-  return this->Types->InsertNextValue((unsigned char) type);
+  return this->Types->InsertNextValue(static_cast<unsigned char>(type));
 
 }
 
@@ -812,8 +837,9 @@ vtkIdType vtkUnstructuredGrid::InsertNextCell(int type, vtkIdType npts,
   // insert type and storage information
   vtkDebugMacro(<< "insert location "
                 << this->Connectivity->GetInsertLocation(npts));
-  this->Locations->InsertNextValue(this->Connectivity->GetInsertLocation(npts));
-  return this->Types->InsertNextValue((unsigned char) type);
+  this->Locations->InsertNextValue(
+    this->Connectivity->GetInsertLocation(npts));
+  return this->Types->InsertNextValue(static_cast<unsigned char>(type));
 
 }
 
@@ -858,7 +884,7 @@ void vtkUnstructuredGrid::SetCells(int type, vtkCellArray *cells)
   // build types
   for (i=0, cells->InitTraversal(); cells->GetNextCell(npts,pts); i++)
     {
-    this->Types->InsertNextValue((unsigned char) type);
+    this->Types->InsertNextValue(static_cast<unsigned char>(type));
     this->Locations->InsertNextValue(cells->GetTraversalLocation(npts));
     }
 }
@@ -904,7 +930,7 @@ void vtkUnstructuredGrid::SetCells(int *types, vtkCellArray *cells)
   // build types
   for (i=0, cells->InitTraversal(); cells->GetNextCell(npts,pts); i++)
     {
-    this->Types->InsertNextValue((unsigned char) types[i]);
+    this->Types->InsertNextValue(static_cast<unsigned char>(types[i]));
     this->Locations->InsertNextValue(cells->GetTraversalLocation(npts));
     }
 }
@@ -953,6 +979,12 @@ void vtkUnstructuredGrid::SetCells(vtkUnsignedCharArray *cellTypes,
 //----------------------------------------------------------------------------
 void vtkUnstructuredGrid::BuildLinks()
 {
+  // Remove the old links if they are already built
+  if (this->Links)
+    {
+    this->Links->UnRegister(this);
+    }
+
   this->Links = vtkCellLinks::New();
   this->Links->Allocate(this->GetNumberOfPoints());
   this->Links->Register(this);
@@ -1254,14 +1286,6 @@ void vtkUnstructuredGrid::DeepCopy(vtkDataObject *dataObject)
       this->Links->UnRegister(this);
       this->Links = NULL;
       }
-    if (grid->Links)
-      {
-      this->Links = vtkCellLinks::New();
-      this->Links->DeepCopy(grid->Links);
-      this->Links->Register(this);
-      this->Links->Delete();
-      }
-
     if ( this->Types )
       {
       this->Types->UnRegister(this);
@@ -1291,6 +1315,14 @@ void vtkUnstructuredGrid::DeepCopy(vtkDataObject *dataObject)
 
   // Do superclass
   this->vtkPointSet::DeepCopy(dataObject);
+
+  // Finally Build Links if we need to
+  if (grid && grid->Links)
+    {
+    this->BuildLinks();
+    }
+
+
 }
 
 
@@ -1402,7 +1434,7 @@ void vtkUnstructuredGrid::GetIdsOfCellsOfType(int type, vtkIdTypeArray *array)
 {
   for (int cellId = 0; cellId < this->GetNumberOfCells(); cellId++)
     {
-    if ((int)Types->GetValue(cellId) == type)
+    if (static_cast<int>(Types->GetValue(cellId)) == type)
       {
       array->InsertNextValue(cellId);
       }
@@ -1447,7 +1479,7 @@ void vtkUnstructuredGrid::RemoveGhostCells(int level)
     newGrid->Delete();
     return;
     }
-  cellGhostLevels =((vtkUnsignedCharArray*)temp)->GetPointer(0);
+  cellGhostLevels =(static_cast<vtkUnsignedCharArray*>(temp))->GetPointer(0);
 
 
   // Now threshold based on the cell ghost level array.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataObject.h,v $
+  Module:    vtkDataObject.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -34,7 +34,9 @@
 
 #include "vtkObject.h"
 
+class vtkAbstractArray;
 class vtkAlgorithmOutput;
+class vtkDataSetAttributes;
 class vtkExecutive;
 class vtkFieldData;
 class vtkInformation;
@@ -62,7 +64,7 @@ class VTK_FILTERING_EXPORT vtkDataObject : public vtkObject
 public:
   static vtkDataObject *New();
 
-  vtkTypeRevisionMacro(vtkDataObject,vtkObject);
+  vtkTypeMacro(vtkDataObject,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -126,7 +128,7 @@ public:
   static int GetGlobalReleaseDataFlag();
 
   // Description:
-  // Assign or retrieve field data to this data object.
+  // Assign or retrieve a general field data to this data object.
   virtual void SetFieldData(vtkFieldData*);
   vtkGetObjectMacro(FieldData,vtkFieldData);
   
@@ -424,9 +426,62 @@ public:
     FIELD_ASSOCIATION_CELLS,
     FIELD_ASSOCIATION_NONE,
     FIELD_ASSOCIATION_POINTS_THEN_CELLS,
+    FIELD_ASSOCIATION_VERTICES,
+    FIELD_ASSOCIATION_EDGES,
+    FIELD_ASSOCIATION_ROWS,
     NUMBER_OF_ASSOCIATIONS
   };
   //ETX
+
+  //BTX
+  // Description:
+  // Possible attribute types.
+  // POINT_THEN_CELL is provided for consistency with FieldAssociations.
+  enum AttributeTypes
+  {
+    POINT,
+    CELL,
+    FIELD,
+    POINT_THEN_CELL,
+    VERTEX,
+    EDGE,
+    ROW,
+    NUMBER_OF_ATTRIBUTE_TYPES
+  };
+  //ETX
+
+  // Description:
+  // Returns the attributes of the data object of the specified
+  // attribute type. The type may be:
+  // <ul>
+  // <li>POINT  - Defined in vtkDataSet subclasses.
+  // <li>CELL   - Defined in vtkDataSet subclasses.
+  // <li>VERTEX - Defined in vtkGraph subclasses.
+  // <li>EDGE   - Defined in vtkGraph subclasses.
+  // <li>ROW    - Defined in vtkTable.
+  // </ul>
+  // The other attribute type, FIELD, will return NULL since
+  // field data is stored as a vtkFieldData instance, not a
+  // vtkDataSetAttributes instance. To retrieve field data, use
+  // GetAttributesAsFieldData.
+  virtual vtkDataSetAttributes* GetAttributes(int type);
+
+  // Description:
+  // Returns the attributes of the data object as a vtkFieldData.
+  // This returns non-null values in all the same cases as GetAttributes,
+  // in addition to the case of FIELD, which will return the field data
+  // for any vtkDataObject subclass.
+  virtual vtkFieldData* GetAttributesAsFieldData(int type);
+
+  // Description:
+  // Retrieves the attribute type that an array came from.
+  // This is useful for obtaining which attribute type a input array
+  // to an algorithm came from (retrieved from GetInputAbstractArrayToProcesss).
+  virtual int GetAttributeTypeForArray(vtkAbstractArray* arr);
+
+  // Description:
+  // Get the number of elements for a specific attribute type (POINT, CELL, etc.).
+  virtual vtkIdType GetNumberOfElements(int type);
 
   //BTX
   // Description:
@@ -452,9 +507,12 @@ public:
   static vtkInformationIntegerKey* DATA_PIECE_NUMBER();
   static vtkInformationIntegerKey* DATA_NUMBER_OF_PIECES();
   static vtkInformationIntegerKey* DATA_NUMBER_OF_GHOST_LEVELS();
+  static vtkInformationDoubleKey* DATA_RESOLUTION();
   static vtkInformationDoubleVectorKey* DATA_TIME_STEPS();
   static vtkInformationInformationVectorKey* POINT_DATA_VECTOR();
   static vtkInformationInformationVectorKey* CELL_DATA_VECTOR();
+  static vtkInformationInformationVectorKey* VERTEX_DATA_VECTOR();
+  static vtkInformationInformationVectorKey* EDGE_DATA_VECTOR();
   static vtkInformationIntegerKey* FIELD_ARRAY_TYPE();
   static vtkInformationIntegerKey* FIELD_ASSOCIATION();
   static vtkInformationIntegerKey* FIELD_ATTRIBUTE_TYPE();
@@ -463,10 +521,15 @@ public:
   static vtkInformationIntegerKey* FIELD_NUMBER_OF_TUPLES();
   static vtkInformationIntegerKey* FIELD_OPERATION();
   static vtkInformationDoubleVectorKey* FIELD_RANGE();
+  static vtkInformationDoubleVectorKey* PIECE_FIELD_RANGE();
+  static vtkInformationIntegerVectorKey* PIECE_EXTENT();
   static vtkInformationStringKey* FIELD_NAME();
   static vtkInformationDoubleVectorKey* ORIGIN();
   static vtkInformationDoubleVectorKey* SPACING();
   static vtkInformationIntegerKey* DATA_GEOMETRY_UNMODIFIED();
+
+  // Key used to put SIL information in the output information by readers.
+  static vtkInformationDataObjectKey* SIL();
 
   //BTX
   // Description:

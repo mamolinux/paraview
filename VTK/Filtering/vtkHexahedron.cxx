@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkHexahedron.cxx,v $
+  Module:    vtkHexahedron.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,11 +20,10 @@
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
-#include "vtkPointLocator.h"
+#include "vtkIncrementalPointLocator.h"
 #include "vtkPoints.h"
 #include "vtkQuad.h"
 
-vtkCxxRevisionMacro(vtkHexahedron, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkHexahedron);
 
 static const double VTK_DIVERGED = 1.e6;
@@ -180,7 +179,8 @@ int vtkHexahedron::EvaluatePosition(double x[3], double* closestPoint,
           pc[i] = pcoords[i];
           }
         }
-      this->EvaluateLocation(subId, pc, closestPoint, (double *)w);
+      this->EvaluateLocation(subId, pc, closestPoint,
+                             static_cast<double *>(w));
       dist2 = vtkMath::Distance2BetweenPoints(closestPoint,x);
       }
     return 0;
@@ -357,7 +357,7 @@ static int faces[6][4] = { {0,4,7,3}, {1,2,6,5},
 #include "vtkMarchingCubesCases.h"
 
 void vtkHexahedron::Contour(double value, vtkDataArray *cellScalars, 
-                            vtkPointLocator *locator,
+                            vtkIncrementalPointLocator *locator,
                             vtkCellArray *verts, 
                             vtkCellArray *lines, 
                             vtkCellArray *polys, 

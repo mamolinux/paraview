@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkCompositeDataPipeline.h,v $
+  Module:    vtkCompositeDataPipeline.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,10 +22,8 @@
 // execution can be summarized as follows: 
 //
 // * REQUEST_INFORMATION: The producers have to provide information about
-// the contents of the composite dataset in this pass. This is accomplished
-// by creating and populating a vtkMultiGroupDataInformation and setting
-// it using the COMPOSITE_DATA_INFORMATION() key in the output information
-// vector. Sources that can produce more than one piece (note that a piece is
+// the contents of the composite dataset in this pass. 
+// Sources that can produce more than one piece (note that a piece is
 // different than a block; each piece consistes of 0 or more blocks) should
 // set MAXIMUM_NUMBER_OF_PIECES to -1.
 //
@@ -36,9 +34,9 @@
 // vtkCompositeDataPipeline is assigned to a simple filter, 
 // it will invoke the  vtkStreamingDemandDrivenPipeline passes in a loop, 
 // passing a different block each time and will collect the results in a 
-// composite dataset (vtkMultiGroupDataSet).
+// composite dataset. 
 // .SECTION See also
-//  vtkMultiGroupDataInformation vtkCompositeDataSet vtkMultiGroupDataSet
+//  vtkCompositeDataSet
 
 #ifndef __vtkCompositeDataPipeline_h
 #define __vtkCompositeDataPipeline_h
@@ -46,7 +44,6 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 
 class vtkCompositeDataSet;
-class vtkMultiGroupDataSet;
 class vtkInformationDoubleKey;
 class vtkInformationIntegerVectorKey;
 class vtkInformationObjectBaseKey;
@@ -58,7 +55,7 @@ class VTK_FILTERING_EXPORT vtkCompositeDataPipeline : public vtkStreamingDemandD
 {
 public:
   static vtkCompositeDataPipeline* New();
-  vtkTypeRevisionMacro(vtkCompositeDataPipeline,vtkStreamingDemandDrivenPipeline);
+  vtkTypeMacro(vtkCompositeDataPipeline,vtkStreamingDemandDrivenPipeline);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -81,9 +78,35 @@ public:
 
   // Description:
   // vtkCompositeDataPipeline specific keys
-  static vtkInformationObjectBaseKey*    COMPOSITE_DATA_INFORMATION();
-  static vtkInformationObjectBaseKey*    UPDATE_BLOCKS();
   static vtkInformationIntegerKey*       REQUIRES_TIME_DOWNSTREAM();
+
+  // Description:
+  // COMPOSITE_DATA_META_DATA is a key placed in the output-port information by
+  // readers/sources producing composite datasets. This meta-data provides
+  // information about the structure of the composite dataset and things like
+  // data-bounds etc.
+  // *** THIS IS AN EXPERIMENTAL FEATURE. IT MAY CHANGE WITHOUT NOTICE ***
+  static vtkInformationObjectBaseKey* COMPOSITE_DATA_META_DATA();
+
+  // Description:
+  // UPDATE_COMPOSITE_INDICES is a key placed in the request to request a set of
+  // composite indices from a reader/source producing composite dataset.
+  // Typically, the reader publishes its structure using
+  // COMPOSITE_DATA_META_DATA() and then the sink requests blocks of interest
+  // using UPDATE_COMPOSITE_INDICES().
+  // Note that UPDATE_COMPOSITE_INDICES has to be sorted vector with increasing
+  // indices.
+  // *** THIS IS AN EXPERIMENTAL FEATURE. IT MAY CHANGE WITHOUT NOTICE ***
+  static vtkInformationIntegerVectorKey* UPDATE_COMPOSITE_INDICES();
+
+  // Description:
+  // COMPOSITE_INDICES() is put in the output information by the executive if
+  // the request has UPDATE_COMPOSITE_INDICES() using the generated composite
+  // dataset's structure.
+  // Note that COMPOSITE_INDICES has to be sorted vector with increasing
+  // indices.
+  // *** THIS IS AN EXPERIMENTAL FEATURE. IT MAY CHANGE WITHOUT NOTICE ***
+  static vtkInformationIntegerVectorKey* COMPOSITE_INDICES();
 
 protected:
   vtkCompositeDataPipeline();
@@ -170,6 +193,24 @@ protected:
   int SuppressResetPipelineInformation;
 
   virtual void ResetPipelineInformation(int port, vtkInformation*);
+
+  // Description:
+  // Tries to create the best possible composite data output for the given input
+  // and non-composite algorithm output. Returns a new instance on success.
+  // Don't use this method for creating vtkTemporalDataSet. It's main purpose is
+  // to determine if vtkHierarchicalBoxDataSet can be propagated as
+  // vtkHierarchicalBoxDataSet in the output (if the algorithm can produce
+  // vtkUniformGrid given vtkUniformGrid inputs) or if it should be downgraded
+  // to a vtkMultiBlockDataSet.
+  vtkCompositeDataSet* CreateOutputCompositeDataSet(
+    vtkCompositeDataSet* input, int compositePort);
+
+  // Override this to handle UPDATE_COMPOSITE_INDICES().
+  virtual void MarkOutputsGenerated(vtkInformation* request,
+                                    vtkInformationVector** inInfoVec,
+                                    vtkInformationVector* outInfoVec);
+
+  int NeedToExecuteBasedOnCompositeIndices(vtkInformation* outInfo);
 
 private:
   vtkCompositeDataPipeline(const vtkCompositeDataPipeline&);  // Not implemented.

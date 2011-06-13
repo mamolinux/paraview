@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTreeLayoutStrategy.h,v $
+  Module:    vtkTreeLayoutStrategy.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkTreeLayoutStrategy - hierarchical layout
 //
 // .SECTION Description
@@ -43,7 +44,7 @@ class VTK_INFOVIS_EXPORT vtkTreeLayoutStrategy : public vtkGraphLayoutStrategy
 public:
   static vtkTreeLayoutStrategy *New();
 
-  vtkTypeRevisionMacro(vtkTreeLayoutStrategy, vtkGraphLayoutStrategy);
+  vtkTypeMacro(vtkTreeLayoutStrategy, vtkGraphLayoutStrategy);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -68,8 +69,9 @@ public:
   // Description:
   // The spacing of tree levels. Levels near zero give more space
   // to levels near the root, while levels near one (the default)
-  // create evenly-spaced levels.
-  vtkSetClampMacro(LogSpacingValue, double, 0.0, 1.0);
+  // create evenly-spaced levels. Levels above one give more space
+  // to levels near the leaves.
+  vtkSetMacro(LogSpacingValue, double);
   vtkGetMacro(LogSpacingValue, double);
 
   // Description:
@@ -80,6 +82,8 @@ public:
   vtkGetMacro(LeafSpacing, double);
 
   // Description:
+  // Get/Set the array to use to determine the distance from the
+  // root.
   vtkSetStringMacro(DistanceArrayName);
   vtkGetStringMacro(DistanceArrayName);
 
@@ -91,7 +95,7 @@ protected:
   bool Radial;
   double LogSpacingValue;
   double LeafSpacing;
-  char* DistanceArrayName;
+  char *DistanceArrayName;
 
 private:
 

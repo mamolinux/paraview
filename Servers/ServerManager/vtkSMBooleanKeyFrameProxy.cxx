@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMBooleanKeyFrameProxy.cxx,v $
+  Module:    vtkSMBooleanKeyFrameProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkSMProxy.h"
 #include "vtkSMVectorProperty.h"
 #include "vtkSMAnimationCueProxy.h"
-vtkCxxRevisionMacro(vtkSMBooleanKeyFrameProxy, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkSMBooleanKeyFrameProxy);
 
 //----------------------------------------------------------------------------

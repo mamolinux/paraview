@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPointLocator.cxx,v $
+  Module:    vtkPointLocator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPolyData.h"
 
-vtkCxxRevisionMacro(vtkPointLocator, "$Revision: 1.2 $");
 vtkStandardNewMacro(vtkPointLocator);
 
 static const int VTK_INITIAL_SIZE=1000;
@@ -146,22 +145,13 @@ void vtkPointLocator::FreeSearchStructure()
     }
 }
 
-// Given a position x-y-z, return the id of the point closest to it.
-vtkIdType vtkPointLocator::FindClosestPoint(double x, double y, double z)
-{
-  double xyz[3];
-
-  xyz[0] = x; xyz[1] = y; xyz[2] = z;
-  return this->FindClosestPoint(xyz);
-}
-
 // Given a position x, return the id of the point closest to it.
 vtkIdType vtkPointLocator::FindClosestPoint(const double x[3])
 {
   int i, j;
   double minDist2;
   double dist2 = VTK_DOUBLE_MAX;
-  double *pt;
+  double pt[3];
   int closest, level;
   vtkIdType ptId, cno;
   vtkIdList *ptIds;
@@ -180,8 +170,9 @@ vtkIdType vtkPointLocator::FindClosestPoint(const double x[3])
   //
   for (j=0; j<3; j++) 
     {
-    ijk[j] = (int)(((x[j] - this->Bounds[2*j]) / 
-        (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
+    ijk[j] = static_cast<int>(
+      ((x[j] - this->Bounds[2*j]) / 
+       (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
 
     if (ijk[j] < 0)
       {
@@ -214,7 +205,7 @@ vtkIdType vtkPointLocator::FindClosestPoint(const double x[3])
         for (j=0; j < ptIds->GetNumberOfIds(); j++) 
           {
           ptId = ptIds->GetId(j);
-          pt = this->DataSet->GetPoint(ptId);
+          this->DataSet->GetPoint(ptId, pt);
           if ( (dist2 = vtkMath::Distance2BetweenPoints(x,pt)) < minDist2 ) 
             {
             closest = ptId;
@@ -243,7 +234,7 @@ vtkIdType vtkPointLocator::FindClosestPoint(const double x[3])
         for (j=0; j < ptIds->GetNumberOfIds(); j++) 
           {
           ptId = ptIds->GetId(j);
-          pt = this->DataSet->GetPoint(ptId);
+          this->DataSet->GetPoint(ptId, pt);
           if ( (dist2 = vtkMath::Distance2BetweenPoints(x,pt)) < minDist2 ) 
             {
             closest = ptId;
@@ -257,16 +248,13 @@ vtkIdType vtkPointLocator::FindClosestPoint(const double x[3])
   return closest;
 }
 
-
-
 vtkIdType vtkPointLocator::FindClosestPointWithinRadius(double radius, 
                                                         const double x[3],
                                                         double& dist2)
-  {
-  return FindClosestPointWithinRadius(radius, x, this->DataSet->GetLength(),
-                                      dist2);
-  }
-
+{
+  return this->FindClosestPointWithinRadius(radius, x, this->DataSet->GetLength(),
+                                            dist2);
+}
 
 vtkIdType vtkPointLocator::FindClosestPointWithinRadius(double radius,
                                                         const double x[3], 
@@ -274,7 +262,7 @@ vtkIdType vtkPointLocator::FindClosestPointWithinRadius(double radius,
                                                         double& dist2)
 {
   int i, j;
-  double *pt;
+  double pt[3];
   vtkIdType ptId, closest = -1;
   vtkIdList *ptIds;
   int ijk[3], *nei;
@@ -292,7 +280,8 @@ vtkIdType vtkPointLocator::FindClosestPointWithinRadius(double radius,
   radius2 = radius*radius;
   minDist2 = 1.01*radius2;   // something slightly bigger....
   
-  vtkDataArray *pointData = ((vtkPointSet *)this->DataSet)->GetPoints()->GetData();
+  vtkDataArray *pointData =
+    static_cast<vtkPointSet *>(this->DataSet)->GetPoints()->GetData();
   int flag = 1;
 
   //
@@ -300,8 +289,9 @@ vtkIdType vtkPointLocator::FindClosestPointWithinRadius(double radius,
   //
   for (j=0; j<3; j++) 
     {
-    ijk[j] = (int)(((x[j] - this->Bounds[2*j]) / 
-        (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
+    ijk[j] = static_cast<int>(
+      ((x[j] - this->Bounds[2*j]) / 
+       (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
 
     if (ijk[j] < 0)
       {
@@ -323,11 +313,11 @@ vtkIdType vtkPointLocator::FindClosestPointWithinRadius(double radius,
       ptId = ptIds->GetId(j);
       if (flag)
         {
-        pt = pointData->GetTuple(ptId);
+        pointData->GetTuple(ptId, pt);
         }
       else
         {
-        pt = this->DataSet->GetPoint(ptId);
+        this->DataSet->GetPoint(ptId, pt);
         }
       if ( (dist2 = vtkMath::Distance2BetweenPoints(x,pt)) < minDist2 ) 
         {
@@ -370,7 +360,7 @@ vtkIdType vtkPointLocator::FindClosestPointWithinRadius(double radius,
 
   for (i = 0; i < 3; i++)  
     {
-    radiusLevels[i] = (int)(refinedRadius/this->H[i]);
+    radiusLevels[i] = static_cast<int>(refinedRadius/this->H[i]);
     if (radiusLevels[i] > this->Divisions[i] / 2)
       {
       radiusLevels[i] = this->Divisions[i] / 2;
@@ -417,11 +407,11 @@ vtkIdType vtkPointLocator::FindClosestPointWithinRadius(double radius,
           ptId = ptIds->GetId(j);
           if (flag)
             {
-            pt = pointData->GetTuple(ptId);
+            pointData->GetTuple(ptId, pt);
             }
           else
             {
-            pt = this->DataSet->GetPoint(ptId);
+            this->DataSet->GetPoint(ptId, pt);
             }
           if ( (dist2 = vtkMath::Distance2BetweenPoints(x,pt)) < minDist2 ) 
             {
@@ -438,7 +428,8 @@ vtkIdType vtkPointLocator::FindClosestPointWithinRadius(double radius,
     // ii appropriately
     if (refinedRadius < currentRadius && ii > 2) //always check ii==1
       {
-      ii = (int)((double)ii * (refinedRadius / currentRadius)) + 1;
+      ii = static_cast<int>(static_cast<double>(ii)
+                            * (refinedRadius / currentRadius)) + 1;
       if (ii < 2)
         {
         ii = 2;
@@ -561,7 +552,7 @@ void vtkPointLocator::FindDistributedPoints(int N, const double x[3],
 {
   int i, j;
   double dist2;
-  double *pt;
+  double pt[3];
   int level;
   vtkIdType ptId, cno;
   vtkIdList *ptIds;
@@ -589,8 +580,9 @@ void vtkPointLocator::FindDistributedPoints(int N, const double x[3],
   //
   for (j=0; j<3; j++) 
     {
-    ijk[j] = (int)(((x[j] - this->Bounds[2*j]) / 
-          (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
+    ijk[j] = static_cast<int>(
+      ((x[j] - this->Bounds[2*j]) / 
+       (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
     if (ijk[j] >= this->Divisions[j])
       {
       ijk[j] = this->Divisions[j] - 1;
@@ -628,7 +620,7 @@ void vtkPointLocator::FindDistributedPoints(int N, const double x[3],
           {
           pointsChecked++;
           ptId = ptIds->GetId(j);
-          pt = this->DataSet->GetPoint(ptId);
+          this->DataSet->GetPoint(ptId, pt);
           dist2 = vtkMath::Distance2BetweenPoints(x,pt);
           oct = GetOctent(x,pt);
           if (currentCount[oct] < N)
@@ -683,7 +675,7 @@ void vtkPointLocator::FindDistributedPoints(int N, const double x[3],
         {
         pointsChecked++;
         ptId = ptIds->GetId(j);
-        pt = this->DataSet->GetPoint(ptId);
+        this->DataSet->GetPoint(ptId, pt);
         dist2 = vtkMath::Distance2BetweenPoints(x,pt);
         oct = GetOctent(x,pt);
         if (dist2 < maxDistance[oct])
@@ -708,23 +700,12 @@ void vtkPointLocator::FindDistributedPoints(int N, const double x[3],
     }
 }
 
-void vtkPointLocator::FindClosestNPoints(int N, double x,
-                                         double y, double z,
-                                         vtkIdList *result)
-{
-  double p[3];
-  p[0] = x;
-  p[1] = y;
-  p[2] = z;
-  this->FindClosestNPoints(N,p,result);
-}
-
 void vtkPointLocator::FindClosestNPoints(int N, const double x[3],
                                          vtkIdList *result)
 {
   int i, j;
   double dist2;
-  double *pt;
+  double pt[3];
   int level;
   vtkIdType ptId, cno;
   vtkIdList *ptIds;
@@ -741,8 +722,9 @@ void vtkPointLocator::FindClosestNPoints(int N, const double x[3],
   //
   for (j=0; j<3; j++) 
     {
-    ijk[j] = (int)(((x[j] - this->Bounds[2*j]) / 
-        (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
+    ijk[j] = static_cast<int>(
+      ((x[j] - this->Bounds[2*j]) / 
+       (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
 
     if (ijk[j] < 0)
       {
@@ -776,7 +758,7 @@ void vtkPointLocator::FindClosestNPoints(int N, const double x[3],
         for (j=0; j < ptIds->GetNumberOfIds(); j++) 
           {
           ptId = ptIds->GetId(j);
-          pt = this->DataSet->GetPoint(ptId);
+          this->DataSet->GetPoint(ptId, pt);
           dist2 = vtkMath::Distance2BetweenPoints(x,pt);
           if (currentCount < N)
             {
@@ -823,7 +805,7 @@ void vtkPointLocator::FindClosestNPoints(int N, const double x[3],
       for (j=0; j < ptIds->GetNumberOfIds(); j++) 
         {
         ptId = ptIds->GetId(j);
-        pt = this->DataSet->GetPoint(ptId);
+        this->DataSet->GetPoint(ptId, pt);
         dist2 = vtkMath::Distance2BetweenPoints(x,pt);
         if (dist2 < maxDistance)
           {
@@ -846,26 +828,12 @@ void vtkPointLocator::FindClosestNPoints(int N, const double x[3],
   delete [] res;
 }
 
-
-void vtkPointLocator::FindPointsWithinRadius(double R, double x,
-                                             double y, double z,
-                                             vtkIdList *result)
-{
-  double p[3];
-  p[0] = x;
-  p[1] = y;
-  p[2] = z;
-  this->FindPointsWithinRadius(R,p,result);
-}
-
-
-
 void vtkPointLocator::FindPointsWithinRadius(double R, const double x[3],
                                              vtkIdList *result)
 {
   int i, j;
   double dist2;
-  double *pt;
+  double pt[3];
   vtkIdType ptId, cno;
   vtkIdList *ptIds;
   int ijk[3], *nei;
@@ -878,8 +846,9 @@ void vtkPointLocator::FindPointsWithinRadius(double R, const double x[3],
   //
   for (j=0; j<3; j++) 
     {
-    ijk[j] = (int)(((x[j] - this->Bounds[2*j]) / 
-        (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
+    ijk[j] = static_cast<int>(
+      ((x[j] - this->Bounds[2*j]) / 
+       (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
 
     if (ijk[j] < 0)
       {
@@ -910,7 +879,7 @@ void vtkPointLocator::FindPointsWithinRadius(double R, const double x[3],
       for (j=0; j < ptIds->GetNumberOfIds(); j++) 
         {
         ptId = ptIds->GetId(j);
-        pt = this->DataSet->GetPoint(ptId);
+        this->DataSet->GetPoint(ptId, pt);
         dist2 = vtkMath::Distance2BetweenPoints(x,pt);
         if (dist2 <= R2)
           {
@@ -937,7 +906,7 @@ void vtkPointLocator::BuildLocator()
   vtkIdType idx;
   vtkIdList *bucket;
   vtkIdType numPts;
-  double *x;
+  double x[3];
   typedef vtkIdList *vtkIdListPtr;
 
   if ( (this->HashTable != NULL) && (this->BuildTime > this->MTime)
@@ -978,18 +947,19 @@ void vtkPointLocator::BuildLocator()
 
   if ( this->Automatic ) 
     {
-    level = (double) numPts / this->NumberOfPointsPerBucket;
-    level = ceil( pow((double)level,(double)0.33333333) );
+    level = static_cast<double>(numPts) / this->NumberOfPointsPerBucket;
+    level = ceil( pow(static_cast<double>(level),
+                      static_cast<double>(0.33333333)));
     for (i=0; i<3; i++)
       {
-      ndivs[i] = (int) level;
+      ndivs[i] = static_cast<int>(level);
       }
     } 
   else 
     {
     for (i=0; i<3; i++)
       {
-      ndivs[i] = (int) this->Divisions[i];
+      ndivs[i] = static_cast<int>(this->Divisions[i]);
       }
     }
 
@@ -1016,11 +986,14 @@ void vtkPointLocator::BuildLocator()
   product = ndivs[0]*ndivs[1];
   for (i=0; i<numPts; i++) 
     {
-    x = this->DataSet->GetPoint(i);
+    this->DataSet->GetPoint(i, x);
     for (j=0; j<3; j++) 
       {
-      ijk[j] = (int) ((double) ((x[j] - this->Bounds[2*j]) / 
-                        (this->Bounds[2*j+1] - this->Bounds[2*j])) * ndivs[j]);
+      ijk[j] = static_cast<int>(
+        static_cast<double>((x[j] - this->Bounds[2*j]) / 
+                            (this->Bounds[2*j+1] - this->Bounds[2*j]))
+        * ndivs[j]);
+      
       if (ijk[j] >= this->Divisions[j])
         {
         ijk[j] = this->Divisions[j] - 1;
@@ -1113,10 +1086,14 @@ void vtkPointLocator::GetOverlappingBuckets(vtkNeighborPoints* buckets,
   // Determine the range of indices in each direction
   for (i=0; i < 3; i++)
     {
-    minLevel[i] = (int) ((double) (((x[i]-dist) - this->Bounds[2*i]) / 
-        (this->Bounds[2*i+1] - this->Bounds[2*i])) * this->Divisions[i]);
-    maxLevel[i] = (int) ((double) (((x[i]+dist) - this->Bounds[2*i]) / 
-        (this->Bounds[2*i+1] - this->Bounds[2*i])) * this->Divisions[i]);
+    minLevel[i] = static_cast<int>(
+      static_cast<double>(((x[i]-dist) - this->Bounds[2*i]) / 
+                          (this->Bounds[2*i+1] - this->Bounds[2*i]))
+      * this->Divisions[i]);
+    maxLevel[i] = static_cast<int>(
+      static_cast<double>(((x[i]+dist) - this->Bounds[2*i]) / 
+                          (this->Bounds[2*i+1] - this->Bounds[2*i]))
+      * this->Divisions[i]);
 
     if ( minLevel[i] < 0 )
       {
@@ -1165,10 +1142,10 @@ void vtkPointLocator::GetOverlappingBuckets(vtkNeighborPoints* buckets,
   // Determine the range of indices in each direction
   for (i=0; i < 3; i++)
     {
-    minLevel[i] = (int) ((double) (((x[i]-dist) - this->Bounds[2*i])
-                                  / this->H[i]));
-    maxLevel[i] = (int) ((double) (((x[i]+dist) - this->Bounds[2*i])
-                                  / this->H[i]));
+    minLevel[i] = static_cast<int>(
+      static_cast<double>(((x[i]-dist) - this->Bounds[2*i]) / this->H[i]));
+    maxLevel[i] = static_cast<int>(
+      static_cast<double>(((x[i]+dist) - this->Bounds[2*i]) / this->H[i]));
     
     if ( minLevel[i] < 0 )
       {
@@ -1297,18 +1274,19 @@ int vtkPointLocator::InitPointInsertion(vtkPoints *newPts,
 
   if ( this->Automatic && (estNumPts > 0) )
     {
-    level = (double) estNumPts / this->NumberOfPointsPerBucket;
-    level = ceil( pow((double)level,(double)0.33333333) );
+    level = static_cast<double>(estNumPts) / this->NumberOfPointsPerBucket;
+    level = ceil( pow(static_cast<double>(level),
+                      static_cast<double>(0.33333333)) );
     for (i=0; i<3; i++)
       {
-      ndivs[i] = (int) level;
+      ndivs[i] = static_cast<int>(level);
       }
     } 
   else 
     {
     for (i=0; i<3; i++)
       {
-      ndivs[i] = (int) this->Divisions[i];
+      ndivs[i] = static_cast<int>(this->Divisions[i]);
       }
     }
 
@@ -1337,8 +1315,9 @@ int vtkPointLocator::InitPointInsertion(vtkPoints *newPts,
     hmin = (this->H[i] < hmin ? this->H[i] : hmin);
     maxDivs = (maxDivs > this->Divisions[i] ? maxDivs : this->Divisions[i]);
     }
-  this->InsertionLevel = ceil ((double) this->Tolerance / hmin);
-  this->InsertionLevel = (this->InsertionLevel > maxDivs ? maxDivs : this->InsertionLevel);
+  this->InsertionLevel = ceil (static_cast<double>(this->Tolerance) / hmin);
+  this->InsertionLevel =
+    (this->InsertionLevel > maxDivs ? maxDivs : this->InsertionLevel);
   return 1;
 }
 
@@ -1360,8 +1339,10 @@ vtkIdType vtkPointLocator::InsertNextPoint(const double x[3])
   //
   for (i=0; i<3; i++)
     {
-    ijk[i] = (int) ((double) ((x[i] - this->Bounds[2*i]) / 
-        (this->Bounds[2*i+1] - this->Bounds[2*i])) * this->Divisions[i]);
+    ijk[i] = static_cast<int>(
+      static_cast<double>((x[i] - this->Bounds[2*i]) / 
+                          (this->Bounds[2*i+1] - this->Bounds[2*i]))
+      * this->Divisions[i]);
     if (ijk[i] >= this->Divisions[i])
       {
       ijk[i] = this->Divisions[i] - 1;
@@ -1387,7 +1368,7 @@ vtkIdType vtkPointLocator::InsertNextPoint(const double x[3])
 // Incrementally insert a point into search structure with a particular
 // index value. You should use the method IsInsertedPoint() to see whether 
 // this point has already been inserted (that is, if you desire to prevent
-// dulicate points). Before using this method you must make sure that 
+// duplicate points). Before using this method you must make sure that 
 // newPts have been supplied, the bounds has been set properly, and that 
 // divs are properly set. (See InitPointInsertion().)
 void vtkPointLocator::InsertPoint(vtkIdType ptId, const double x[3])
@@ -1400,8 +1381,10 @@ void vtkPointLocator::InsertPoint(vtkIdType ptId, const double x[3])
   //
   for (i=0; i<3; i++)
     {
-    ijk[i] = (int) ((double) ((x[i] - this->Bounds[2*i]) / 
-       (this->Bounds[2*i+1] - this->Bounds[2*i])) * this->Divisions[i]);
+    ijk[i] = static_cast<int>(
+      static_cast<double>((x[i] - this->Bounds[2*i]) /
+                          (this->Bounds[2*i+1] - this->Bounds[2*i]))
+      * this->Divisions[i]);
     if (ijk[i] >= this->Divisions[i])
       {
       ijk[i] = this->Divisions[i] - 1;
@@ -1435,8 +1418,10 @@ vtkIdType vtkPointLocator::IsInsertedPoint(const double x[3])
   //
   for (i=0; i<3; i++)
     {
-    ijk[i] = (int) ((double) ((x[i] - this->Bounds[2*i]) / 
-        (this->Bounds[2*i+1] - this->Bounds[2*i])) * this->Divisions[i]);
+    ijk[i] = static_cast<int>(
+      static_cast<double>((x[i] - this->Bounds[2*i]) / 
+                          (this->Bounds[2*i+1] - this->Bounds[2*i]))
+      * this->Divisions[i]);
     if (ijk[i] >= this->Divisions[i])
       {
       ijk[i] = this->Divisions[i] - 1;
@@ -1532,8 +1517,9 @@ vtkIdType vtkPointLocator::FindClosestInsertedPoint(const double x[3])
   //
   for (j=0; j<3; j++) 
     {
-    ijk[j] = (int)(((x[j] - this->Bounds[2*j]) / 
-        (this->Bounds[2*j+1] - this->Bounds[2*j])) * this->Divisions[j]);
+    ijk[j] = static_cast<int>(((x[j] - this->Bounds[2*j]) / 
+                               (this->Bounds[2*j+1] - this->Bounds[2*j]))
+                              * this->Divisions[j]);
     if (ijk[j] >= this->Divisions[j])
       {
       ijk[j] = this->Divisions[j] - 1;
@@ -1638,8 +1624,9 @@ vtkIdList *vtkPointLocator::GetPointsInBucket(const double x[3],
   //
   for (i=0; i<3; i++) 
     {
-    ijk[i] = (int)(((x[i] - this->Bounds[2*i]) / 
-        (this->Bounds[2*i+1] - this->Bounds[2*i])) * this->Divisions[i]);
+    ijk[i] = static_cast<int>(((x[i] - this->Bounds[2*i]) / 
+                               (this->Bounds[2*i+1] - this->Bounds[2*i]))
+                              * this->Divisions[i]);
     if (ijk[i] >= this->Divisions[i])
       {
       ijk[i] = this->Divisions[i] - 1;

@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkCommandOptions.cxx,v $
+  Module:    vtkCommandOptions.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -34,7 +34,6 @@ public:
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkCommandOptions);
-vtkCxxRevisionMacro(vtkCommandOptions, "$Revision: 1.6.4.1 $");
 
 //----------------------------------------------------------------------------
 vtkCommandOptions::vtkCommandOptions()
@@ -69,11 +68,7 @@ vtkCommandOptions::~vtkCommandOptions()
   this->CleanArgcArgv();
   delete this->Internals;
   
-  if( this->ApplicationPath )
-    {
-    delete this->ApplicationPath;
-    this->ApplicationPath = 0;
-    }
+  this->SetApplicationPath(NULL);
 
   if (this->XMLParser)
     {
@@ -279,6 +274,30 @@ void vtkCommandOptions::AddArgument(const char* longarg, const char* shortarg, c
 }
 
 //----------------------------------------------------------------------------
+void vtkCommandOptions::AddCallback(const char* longarg, const char* shortarg,
+  vtkCommandOptions::CallbackType callback, void* call_data, const char* help,
+  int type)
+{
+  if(type & XMLONLY)
+    {
+    vtkErrorMacro("Callback arguments cannot be processed through XML.");
+    return;
+    }
+
+  if (type & this->ProcessType || type == vtkCommandOptions::EVERYBODY)
+    {
+    typedef vtksys::CommandLineArguments argT;
+    this->Internals->CMD.AddCallback(longarg, argT::EQUAL_ARGUMENT,
+      callback, call_data, help);
+    if ( shortarg )
+      {
+      this->Internals->CMD.AddCallback(shortarg, argT::EQUAL_ARGUMENT,
+        callback, call_data, longarg);
+      }
+    }
+}
+
+//----------------------------------------------------------------------------
 int vtkCommandOptions::UnknownArgumentHandler(const char* argument, void* call_data)
 {
   vtkCommandOptions* self = static_cast<vtkCommandOptions*>(call_data);
@@ -319,11 +338,7 @@ int vtkCommandOptions::GetLastArgument()
 //----------------------------------------------------------------------------
 void vtkCommandOptions::ComputeApplicationPath()
 {
-  if( this->ApplicationPath )
-    {
-    delete this->ApplicationPath;
-    this->ApplicationPath = 0;
-    }
+  this->SetApplicationPath(NULL);
   
   vtkstd::string argv0 = this->GetArgv0();
   if(argv0.size())
@@ -339,23 +354,22 @@ void vtkCommandOptions::ComputeApplicationPath()
       // no path separator found, search PATH for it
       argv0 = vtksys::SystemTools::FindProgram(argv0.c_str()).c_str();
       }
-    this->ApplicationPath = new char[argv0.size()+1];
-    strcpy(this->ApplicationPath, argv0.c_str());
+    this->SetApplicationPath(argv0.c_str());
     }
-}
-
-//----------------------------------------------------------------------------
-const char* vtkCommandOptions::GetApplicationPath()
-{
-  return this->ApplicationPath;
 }
 
 //----------------------------------------------------------------------------
 void vtkCommandOptions::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
-  os << indent << "XMLConfigFile: " << (this->XMLConfigFile?this->XMLConfigFile:"(none)") << endl;
-  os << indent << "UnknownArgument: " << (this->UnknownArgument?this->UnknownArgument:"(none)") << endl;
-  os << indent << "ErrorMessage: " << (this->ErrorMessage?this->ErrorMessage:"(none)") << endl;
+  os << indent << "XMLConfigFile: " 
+    << (this->XMLConfigFile?this->XMLConfigFile:"(none)") << endl;
+  os << indent << "UnknownArgument: " 
+    << (this->UnknownArgument?this->UnknownArgument:"(none)") << endl;
+  os << indent << "ErrorMessage: " 
+    << (this->ErrorMessage?this->ErrorMessage:"(none)") << endl;
   os << indent << "HelpSelected: " << this->HelpSelected << endl;
+  os << indent << "ApplicationPath: " 
+    << (this->ApplicationPath? this->ApplicationPath : "(none)") << endl;
+
 }

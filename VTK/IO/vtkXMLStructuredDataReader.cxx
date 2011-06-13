@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkXMLStructuredDataReader.cxx,v $
+  Module:    vtkXMLStructuredDataReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,7 +22,6 @@
 #include "vtkXMLDataElement.h"
 #include "vtkXMLDataParser.h"
 
-vtkCxxRevisionMacro(vtkXMLStructuredDataReader, "$Revision: 1.23 $");
 
 //----------------------------------------------------------------------------
 vtkXMLStructuredDataReader::vtkXMLStructuredDataReader()
@@ -42,6 +41,13 @@ vtkXMLStructuredDataReader::vtkXMLStructuredDataReader()
   this->CellDimensions[0] = 0;
   this->CellDimensions[1] = 0;
   this->CellDimensions[2] = 0;
+  
+  this->WholeExtent[0] = 0;
+  this->WholeExtent[1] = -1;
+  this->WholeExtent[2] = 0;
+  this->WholeExtent[3] = -1;
+  this->WholeExtent[4] = 0;
+  this->WholeExtent[5] = -1;
 }
 
 //----------------------------------------------------------------------------
@@ -67,8 +73,12 @@ int vtkXMLStructuredDataReader::ReadPrimaryElement(vtkXMLDataElement* ePrimary)
   int extent[6];
   if(ePrimary->GetVectorAttribute("WholeExtent", 6, extent) == 6)
     {
+    memcpy(this->WholeExtent, extent, 6*sizeof(int));
+    
     // Set the output's whole extent.
-    this->GetOutputAsDataSet(0)->SetWholeExtent(extent);
+    vtkInformation* outInfo = this->GetCurrentOutputInformation();
+    outInfo->Set(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(),
+        extent, 6);
 
     // Check each axis to see if it has cells.
     for(int a=0; a < 3; ++a)
@@ -94,7 +104,8 @@ vtkXMLStructuredDataReader::CopyOutputInformation(vtkInformation* outInfo,
   this->Superclass::CopyOutputInformation(outInfo, port);
 
   // All structured data has a whole extent.
-  vtkInformation* localInfo = this->GetExecutive()->GetOutputInformation(port);
+  vtkInformation *localInfo = 
+    this->GetExecutive()->GetOutputInformation( port );
   if(localInfo->Has(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT()))
     {
     outInfo->CopyEntry(localInfo,
@@ -105,9 +116,7 @@ vtkXMLStructuredDataReader::CopyOutputInformation(vtkInformation* outInfo,
 //----------------------------------------------------------------------------
 void vtkXMLStructuredDataReader::SetupEmptyOutput()
 {
-  // Special extent to indicate no input.
-  this->GetOutputAsDataSet(0)->SetWholeExtent(0, -1, 0, -1, 0, -1);
-  this->GetOutputAsDataSet(0)->SetUpdateExtent(0, -1, 0, -1, 0, -1);
+  this->GetCurrentOutput()->Initialize();
 }
 
 //----------------------------------------------------------------------------
@@ -206,7 +215,9 @@ int vtkXMLStructuredDataReader::ReadPiece(vtkXMLDataElement* ePiece)
 void vtkXMLStructuredDataReader::ReadXMLData()
 {
   // Get the requested Update Extent.
-  this->GetOutputAsDataSet(0)->GetUpdateExtent(this->UpdateExtent);
+  vtkInformation* outInfo = this->GetCurrentOutputInformation();
+  outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(),
+      this->UpdateExtent);
   
   vtkDebugMacro("Updating extent "
                 << this->UpdateExtent[0] << " " << this->UpdateExtent[1] << " "
@@ -378,16 +389,29 @@ vtkXMLStructuredDataReader
   int components = array->GetNumberOfComponents();
   
   if((inDimensions[0] == outDimensions[0]) &&
-     (inDimensions[1] == outDimensions[1]))
+     (subDimensions[0] == outDimensions[0]) &&
+     (inDimensions[1] == outDimensions[1]) &&
+     (subDimensions[1] == outDimensions[1])
+    )
     {
-    if(inDimensions[2] == outDimensions[2])
+    if ((inDimensions[2] == outDimensions[2]) &&
+        (subDimensions[2] == outDimensions[2])
+      )
       {
       // Read the whole volume at once.  This fills the array's entire
       // progress range.
       vtkIdType volumeTuples =
         (inDimensions[0]*inDimensions[1]*inDimensions[2]);
-      if(!this->ReadArrayValues(da, 0, array,
-          0, volumeTuples*components))
+
+      vtkIdType sourceTuple =
+        this->GetStartTuple(inExtent, inIncrements,
+                            subExtent[0], subExtent[2], subExtent[4]);
+      vtkIdType destTuple =
+        this->GetStartTuple(outExtent, outIncrements,
+                            subExtent[0], subExtent[2], subExtent[4]);
+
+      if(!this->ReadArrayValues(da, destTuple*components, array,
+          sourceTuple*components, volumeTuples*components))
         {
         return 0;
         }

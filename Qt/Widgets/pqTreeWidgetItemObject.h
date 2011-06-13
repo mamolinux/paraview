@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqTreeWidgetItemObject.h,v $
+   Module:    pqTreeWidgetItemObject.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -44,9 +44,9 @@ class QTWIDGETS_EXPORT pqTreeWidgetItemObject : public QObject, public QTreeWidg
   Q_PROPERTY(bool checked READ isChecked WRITE setChecked)
 public:
   /// construct list widget item to for QTreeWidget with a string
-  pqTreeWidgetItemObject(const QStringList& t);
-  pqTreeWidgetItemObject(QTreeWidget* p, const QStringList& t);
-  pqTreeWidgetItemObject(QTreeWidgetItem* p, const QStringList& t);
+  pqTreeWidgetItemObject(const QStringList& t, int type=QTreeWidgetItem::UserType);
+  pqTreeWidgetItemObject(QTreeWidget* p, const QStringList& t, int type=QTreeWidgetItem::UserType);
+  pqTreeWidgetItemObject(QTreeWidgetItem* p, const QStringList& t, int type=QTreeWidgetItem::UserType);
 
   /// overload setData() to emit changed signal
   virtual void setData(int column, int role, const QVariant& v);

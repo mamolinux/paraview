@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGraphLayout.cxx,v $
+  Module:    vtkGraphLayout.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,39 +12,45 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkGraphLayout.h"
 
-#include <vtkCellArray.h>
-#include <vtkCellData.h>
-#include <vtkDataArray.h>
-#include <vtkEventForwarderCommand.h>
-#include <vtkFloatArray.h>
-#include <vtkMath.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-
+#include "vtkAbstractTransform.h"
+#include "vtkCellArray.h"
+#include "vtkCellData.h"
+#include "vtkDataArray.h"
+#include "vtkEventForwarderCommand.h"
+#include "vtkFloatArray.h"
 #include "vtkGraphLayoutStrategy.h"
+#include "vtkMath.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkObjectFactory.h"
+#include "vtkPointData.h"
+#include "vtkPoints.h"
+#include "vtkTable.h"
 
-vtkCxxRevisionMacro(vtkGraphLayout, "$Revision: 1.7 $");
 vtkStandardNewMacro(vtkGraphLayout);
+vtkCxxSetObjectMacro(vtkGraphLayout, Transform, vtkAbstractTransform);
 
 // ----------------------------------------------------------------------
 
 vtkGraphLayout::vtkGraphLayout()
 {
   this->LayoutStrategy = 0;
+  this->StrategyChanged = false;
   this->LastInput = NULL;
   this->LastInputMTime = 0;
-  this->InternalGraph = NULL;
+  this->InternalGraph = 0;
+  this->ZRange = 0.0;
+  this->Transform = 0;
+  this->UseTransform = false;
 
-  this->ObserverTag = 0;
   this->EventForwarder = vtkEventForwarderCommand::New();
   this->EventForwarder->SetTarget(this);
 }
@@ -55,11 +61,16 @@ vtkGraphLayout::~vtkGraphLayout()
 {
   if (this->LayoutStrategy)
     {
+    this->LayoutStrategy->RemoveObserver(this->EventForwarder);
     this->LayoutStrategy->Delete();
     }
   if (this->InternalGraph)
     {
     this->InternalGraph->Delete();
+    }
+  if (this->Transform)
+    {
+    this->Transform->Delete();
     }
   this->EventForwarder->Delete();
 }
@@ -74,14 +85,17 @@ vtkGraphLayout::SetLayoutStrategy(vtkGraphLayoutStrategy *strategy)
   if (strategy != this->LayoutStrategy)
     {
     vtkGraphLayoutStrategy *tmp = this->LayoutStrategy;
+    if (tmp)
+      {
+      tmp->RemoveObserver(this->EventForwarder);
+      }
     this->LayoutStrategy = strategy;
     if (this->LayoutStrategy != NULL)
       {
       this->StrategyChanged = true;
       this->LayoutStrategy->Register(this);
-      this->ObserverTag =
-        this->LayoutStrategy->AddObserver(vtkCommand::ProgressEvent, 
-                                          this->EventForwarder);
+      this->LayoutStrategy->AddObserver(vtkCommand::ProgressEvent, 
+                                        this->EventForwarder);
       if (this->InternalGraph)
         {
         // Set the graph in the layout strategy
@@ -90,12 +104,10 @@ vtkGraphLayout::SetLayoutStrategy(vtkGraphLayoutStrategy *strategy)
       }
     if (tmp != NULL)
       {
-      tmp->RemoveObserver(this->ObserverTag);
       tmp->UnRegister(this);
       }
     this->Modified();
     }
-  
 }
 
 // ----------------------------------------------------------------------
@@ -147,9 +159,9 @@ vtkGraphLayout::RequestData(vtkInformation *vtkNotUsed(request),
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
   // get the input and output
-  vtkAbstractGraph *input = vtkAbstractGraph::SafeDownCast(
+  vtkGraph *input = vtkGraph::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
-  vtkAbstractGraph *output = vtkAbstractGraph::SafeDownCast(
+  vtkGraph *output = vtkGraph::SafeDownCast(
     outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
   // Is this a completely new input?  Is it the same input as the last
@@ -213,6 +225,53 @@ vtkGraphLayout::RequestData(vtkInformation *vtkNotUsed(request),
   this->LayoutStrategy->Layout();
   output->ShallowCopy(this->InternalGraph);
 
+  // Perturb points so they do not all have the same z value.
+  if (this->ZRange != 0.0)
+    {
+    vtkIdType numVert = output->GetNumberOfVertices();
+    double x[3];
+    bool onPlane = true;
+    for (vtkIdType i = 0; i < numVert; ++i)
+      {
+      output->GetPoint(i, x);
+      if (x[2] != 0.0)
+        {
+        onPlane = false;
+        break;
+        }
+      }
+    if (onPlane)
+      {
+      vtkPoints* pts = vtkPoints::New();
+      pts->SetNumberOfPoints(numVert);
+      for (vtkIdType i = 0; i < numVert; ++i)
+        {
+        output->GetPoint(i, x);
+        x[2] = this->ZRange*static_cast<double>(i)/numVert;
+        pts->SetPoint(i, x);
+        }
+      output->SetPoints(pts);
+      pts->Delete();
+      }
+    }
+
+  if (this->UseTransform && this->Transform)
+    {
+    vtkIdType numVert = output->GetNumberOfVertices();
+    double x[3];
+    double y[3];
+    vtkPoints* pts = vtkPoints::New();
+    pts->SetNumberOfPoints(numVert);
+    for (vtkIdType i = 0; i < numVert; ++i)
+      {
+      output->GetPoint(i, x);
+      this->Transform->TransformPoint(x, y);
+      pts->SetPoint(i, y);
+      }
+    output->SetPoints(pts);
+    pts->Delete();
+    }
+
   return 1;
 }
 
@@ -233,4 +292,11 @@ void vtkGraphLayout::PrintSelf(ostream& os, vtkIndent indent)
     {
     this->InternalGraph->PrintSelf(os, indent.GetNextIndent());
     }
+  os << indent << "ZRange: " << this->ZRange << endl;
+  os << indent << "Transform: " << (this->Transform ? "" : "(none)") << endl;
+  if (this->Transform)
+    {
+    this->Transform->PrintSelf(os, indent.GetNextIndent());
+    }
+  os << indent << "UseTransform: " << (this->UseTransform ? "True" : "False") << endl;
 }

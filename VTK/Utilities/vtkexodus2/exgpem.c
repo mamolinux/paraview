@@ -36,12 +36,6 @@
 *
 * exgpem - ex_get_partial_elem_map
 *
-* author - Sandia National Laboratories
-*          Larry A. Schoof - Original
-*
-*          
-* environment - UNIX
-*
 * entry conditions - 
 *   input parameters:
 *       int     exoid                   exodus file id
@@ -65,136 +59,102 @@
  * reads the element map with specified ID
  */
 
-int ex_get_partial_elem_map (int   exoid,
-           int   map_id,
-           int ent_start,
-           int ent_count, 
-           int  *elem_map)
+int ex_get_partial_elem_map (int  exoid,
+                             int  map_id,
+                             int  ent_start,
+                             int  ent_count, 
+                             int *elem_map)
 {
-   int dimid, var_id, id_ndx, iresult;
-   long num_elem, start[1], count[1]; 
-   nclong *longs;
-   char errmsg[MAX_ERR_LENGTH];
+  int dimid, var_id, id_ndx, status;
+  size_t num_elem, start[1], count[1]; 
+  char errmsg[MAX_ERR_LENGTH];
 
-   exerrval = 0; /* clear error code */
+  exerrval = 0; /* clear error code */
 
-   /* See if file contains any elements...*/
-   if ((dimid = ncdimid (exoid, DIM_NUM_ELEM)) == -1)
-   {
-     return (EX_NOERR);
-   }
+  /* See if file contains any elements...*/
+  if (nc_inq_dimid (exoid, DIM_NUM_ELEM, &dimid) != NC_NOERR) {
+    return (EX_NOERR);
+  }
 
-   if (ncdiminq (exoid, dimid, (char *) 0, &num_elem) == -1)
-   {
-     exerrval = ncerr;
-     sprintf(errmsg,
-            "Error: failed to get number of elements in file id %d", exoid);
-     ex_err("ex_get_partial_elem_map",errmsg,exerrval);
-     return (EX_FATAL);
-   }
-
-  /* Check input parameters for a valid range of numbers */
-  if (ent_start <= 0 || ent_start > num_elem) {
-    exerrval = EX_FATAL;
+  if ((status = nc_inq_dimlen(exoid, dimid, &num_elem)) != NC_NOERR) {
+    exerrval = status;
     sprintf(errmsg,
-      "Error: start count is invalid in file id %d",
-      exoid);
+            "Error: failed to get number of elements in file id %d", exoid);
     ex_err("ex_get_partial_elem_map",errmsg,exerrval);
     return (EX_FATAL);
   }
+
+  /* Check input parameters for a valid range of numbers */
+  if (ent_start <= 0 || ent_start > (int)num_elem) {
+    exerrval = EX_FATAL;
+    sprintf(errmsg,
+            "Error: start count is invalid in file id %d",
+            exoid);
+    ex_err("ex_get_partial_elem_map",errmsg,exerrval);
+    return (EX_FATAL);
+  }
+
   if (ent_count < 0) {
     exerrval = EX_FATAL;
     sprintf(errmsg,
-      "Error: Invalid count value in file id %d",
-      exoid);
+            "Error: Invalid count value in file id %d",
+            exoid);
     ex_err("ex_get_partial_elem_map",errmsg,exerrval);
     return (EX_FATAL);
   }
-  if (ent_start+ent_count-1 > num_elem) {
+
+  if (ent_start+ent_count-1 > (int)num_elem) {
     exerrval = EX_FATAL;
     sprintf(errmsg,
-      "Error: start+count-1 is larger than element count in file id %d",
-      exoid);
+            "Error: start+count-1 is larger than element count in file id %d",
+            exoid);
     ex_err("ex_get_partial_elem_map",errmsg,exerrval);
     return (EX_FATAL);
   }
 
-/* first check if any element maps have been defined */
-
-   if ((dimid = ncdimid (exoid, DIM_NUM_EM))  == -1)
-   {
-     exerrval = ncerr;
-     sprintf(errmsg,
+  /* first check if any element maps have been defined */
+  if ((status = nc_inq_dimid (exoid, DIM_NUM_EM, &dimid)) != NC_NOERR) {
+    exerrval = status;
+    sprintf(errmsg,
             "Warning: no element maps defined in file id %d",
-             exoid);
-     ex_err("ex_get_partial_elem_map",errmsg,exerrval);
-     return (EX_WARN);
-   }
+            exoid);
+    ex_err("ex_get_partial_elem_map",errmsg,exerrval);
+    return (EX_WARN);
+  }
 
-/* Lookup index of element map id property array */
+  /* Lookup index of element map id property array */
+  id_ndx = ex_id_lkup(exoid,EX_ELEM_MAP,map_id);
+  if (exerrval != 0) {
+    sprintf(errmsg,
+            "Error: failed to locate element map id %d in %s in file id %d",
+            map_id,VAR_EM_PROP(1),exoid);
+    ex_err("ex_get_partial_elem_map",errmsg,exerrval);
+    return (EX_FATAL);
+  }
 
-   id_ndx = ex_id_lkup(exoid,VAR_EM_PROP(1),map_id);
-   if (exerrval != 0) 
-   {
-
-      sprintf(errmsg,
-              "Error: failed to locate element map id %d in %s in file id %d",
-               map_id,VAR_EM_PROP(1),exoid);
-      ex_err("ex_get_partial_elem_map",errmsg,exerrval);
-      return (EX_FATAL);
-   }
-
-/* inquire id's of previously defined dimensions and variables */
-
-   if ((var_id = ncvarid (exoid, VAR_ELEM_MAP(id_ndx))) == -1)
-   {
-     exerrval = ncerr;
-     sprintf(errmsg,
+  /* inquire id's of previously defined dimensions and variables */
+  if ((status = nc_inq_varid(exoid, VAR_ELEM_MAP(id_ndx), &var_id)) != NC_NOERR) {
+    exerrval = status;
+    sprintf(errmsg,
             "Error: failed to locate element map %d in file id %d",
-             map_id,exoid);
-     ex_err("ex_get_partial_elem_map",errmsg,exerrval);
-     return (EX_FATAL);
-   }
+            map_id,exoid);
+    ex_err("ex_get_partial_elem_map",errmsg,exerrval);
+    return (EX_FATAL);
+  }
 
+  /* read in the element map */
+  start[0] = ent_start-1;
+  count[0] = ent_count;
 
-/* read in the element map */
+  status = nc_get_vara_int(exoid, var_id, start, count, elem_map);
 
-/* application code has allocated an array of ints but netcdf is expecting
-   a pointer to nclongs;  if ints are different sizes than nclongs,
-   we must allocate an array of nclongs then convert them to ints with ltoi */
-
-   start[0] = ent_start-1;
-   count[0] = ent_count;
-
-   if (sizeof(int) == sizeof(nclong)) {
-     iresult = ncvarget (exoid, var_id, start, count, elem_map);
-   } else {
-     if (!(longs = malloc(ent_count * sizeof(nclong)))) {
-       exerrval = EX_MEMFAIL;
-       sprintf(errmsg,
-               "Error: failed to allocate memory for element map for file id %d",
-               exoid);
-       ex_err("ex_get_partial_elem_map",errmsg,exerrval);
-       return (EX_FATAL);
-     }
-      iresult = ncvarget (exoid, var_id, start, count, longs);
-   }
-
-   if (iresult == -1)
-   {
-     exerrval = ncerr;
-     sprintf(errmsg,
+  if (status == -1) {
+    exerrval = status;
+    sprintf(errmsg,
             "Error: failed to get element map in file id %d",
-             exoid);
-     ex_err("ex_get_partial_elem_map",errmsg,exerrval);
-     return (EX_FATAL);
-   }
-
-   if (sizeof(int) != sizeof(nclong)) {
-      ltoi (longs, elem_map, ent_count);
-      free (longs);
-   }
-
-   return (EX_NOERR);
-
+            exoid);
+    ex_err("ex_get_partial_elem_map",errmsg,exerrval);
+    return (EX_FATAL);
+  }
+  return (EX_NOERR);
 }

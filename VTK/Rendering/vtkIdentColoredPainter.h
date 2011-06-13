@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkIdentColoredPainter.h,v $
+  Module:    vtkIdentColoredPainter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -13,10 +13,11 @@
 
 =========================================================================*/
 
-// .NAME vtkIdentColoredPainter - A vtkPolyDataPainter that colors each polygon
+// .NAME vtkIdentColoredPainter - DEPRECATED A vtkPolyDataPainter that colors each polygon
 // with a color coded integer.
 //
 // .SECTION Description
+// DEPRECATED. Refer to vtkHardwareSelectionPolyDataPainter instead.
 // This painter will color each polygon in a color that encodes an integer.
 // Doing so allows us to determine what polygon is behind each pixel on the 
 // screen.
@@ -51,7 +52,7 @@ class vtkProp;
 class VTK_RENDERING_EXPORT vtkIdentColoredPainter : public vtkPolyDataPainter
 {
 public:
-  vtkTypeRevisionMacro(vtkIdentColoredPainter, vtkPolyDataPainter);
+  vtkTypeMacro(vtkIdentColoredPainter, vtkPolyDataPainter);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
   static vtkIdentColoredPainter *New();
 
@@ -91,7 +92,7 @@ protected:
   ~vtkIdentColoredPainter();
   
   virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor,
-    unsigned long typeflags);
+                              unsigned long typeflags,bool forceCompileOnly);
 
   void DrawCells(int mode, vtkCellArray *connectivity,
     vtkIdType startCellId, vtkRenderer *renderer);

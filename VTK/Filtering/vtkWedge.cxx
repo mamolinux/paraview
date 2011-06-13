@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkWedge.cxx,v $
+  Module:    vtkWedge.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,12 +20,11 @@
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
-#include "vtkPointLocator.h"
+#include "vtkIncrementalPointLocator.h"
 #include "vtkQuad.h"
 #include "vtkTriangle.h"
 #include "vtkUnstructuredGrid.h"
 
-vtkCxxRevisionMacro(vtkWedge, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkWedge);
 
 static const double VTK_DIVERGED = 1.e6;
@@ -181,7 +180,8 @@ int vtkWedge::EvaluatePosition(double x[3], double* closestPoint,
           pc[i] = pcoords[i];
           }
         }
-      this->EvaluateLocation(subId, pc, closestPoint, (double *)w);
+      this->EvaluateLocation(subId, pc, closestPoint,
+                             static_cast<double *>(w));
       dist2 = vtkMath::Distance2BetweenPoints(closestPoint,x);
       }
     return 0;
@@ -373,7 +373,7 @@ static TRIANGLE_CASES triCases[] = {
 
 //----------------------------------------------------------------------------
 void vtkWedge::Contour(double value, vtkDataArray *cellScalars, 
-                       vtkPointLocator *locator,
+                       vtkIncrementalPointLocator *locator,
                        vtkCellArray *verts, 
                        vtkCellArray *lines, 
                        vtkCellArray *polys,
@@ -611,11 +611,34 @@ int vtkWedge::Triangulate(int vtkNotUsed(index), vtkIdList *ptIds,
 {
   ptIds->Reset();
   pts->Reset();
-    
-  for ( int i=0; i < 4; i++ )
+
+  // one wedge (or prism) is decomposed into 3 tetrahedrons and four
+  // pairs of (pointId, pointCoordinates) are provided for each tetrahedron
+
+  int i, p[4];
+
+  // Tetra #0 info (orginal point Ids): { 0, 2, 1, 3 }
+  p[0] = 0; p[1] = 2; p[2] = 1; p[3] = 3;
+  for ( i=0; i < 4; i++ )
     {
-    ptIds->InsertId(i,this->PointIds->GetId(i));
-    pts->InsertPoint(i,this->Points->GetPoint(i));
+    ptIds->InsertNextId(this->PointIds->GetId(p[i]));
+    pts->InsertNextPoint(this->Points->GetPoint(p[i]));
+    }
+
+  // Tetra #1 info (orginal point Ids): { 1, 3, 5, 4 }
+  p[0] = 1; p[1] = 3; p[2] = 5; p[3] = 4;
+  for ( i=0; i < 4; i++ )
+    {
+    ptIds->InsertNextId(this->PointIds->GetId(p[i]));
+    pts->InsertNextPoint(this->Points->GetPoint(p[i]));
+    }
+
+  // Tetra #2 info (orginal point Ids): { 1, 2, 5, 3 }
+  p[0] = 1; p[1] = 2; p[2] = 5; p[3] = 3;
+  for ( i=0; i < 4; i++ )
+    {
+    ptIds->InsertNextId(this->PointIds->GetId(p[i]));
+    pts->InsertNextPoint(this->Points->GetPoint(p[i]));
     }
 
   return 1;

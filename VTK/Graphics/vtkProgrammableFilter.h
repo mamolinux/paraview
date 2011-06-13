@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkProgrammableFilter.h,v $
+  Module:    vtkProgrammableFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -37,13 +37,17 @@
 #ifndef __vtkProgrammableFilter_h
 #define __vtkProgrammableFilter_h
 
-#include "vtkDataSetAlgorithm.h"
+#include "vtkPassInputTypeAlgorithm.h"
 
-class VTK_GRAPHICS_EXPORT vtkProgrammableFilter : public vtkDataSetAlgorithm
+class vtkGraph;
+class vtkTable;
+
+class VTK_GRAPHICS_EXPORT vtkProgrammableFilter : public vtkPassInputTypeAlgorithm
 {
 public:
   static vtkProgrammableFilter *New();
-  vtkTypeRevisionMacro(vtkProgrammableFilter,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkProgrammableFilter,vtkPassInputTypeAlgorithm);
+  void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Specify the function to use to operate on the point attribute data. Note
@@ -77,15 +81,34 @@ public:
   // Get the input as a concrete type.
   vtkRectilinearGrid *GetRectilinearGridInput();
 
+  // Description:
+  // Get the input as a concrete type.
+  vtkGraph *GetGraphInput();
+
+  
+  // Description:
+  // Get the input as a concrete type.
+  vtkTable *GetTableInput();
+
+  // Description:
+  // When CopyArrays is true, all arrays are copied to the output
+  // iff input and output are of the same type. False by default.
+  vtkSetMacro(CopyArrays, bool);
+  vtkGetMacro(CopyArrays, bool);
+  vtkBooleanMacro(CopyArrays, bool);
+  
 protected:
   vtkProgrammableFilter();
   ~vtkProgrammableFilter();
 
   int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
+  virtual int FillInputPortInformation(int port, vtkInformation* info);
 
   void (*ExecuteMethod)(void *); //function to invoke
   void (*ExecuteMethodArgDelete)(void *);
   void *ExecuteMethodArg;
+  
+  bool CopyArrays;
   
 private:
   vtkProgrammableFilter(const vtkProgrammableFilter&);  // Not implemented.

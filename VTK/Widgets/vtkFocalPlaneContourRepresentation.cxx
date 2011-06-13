@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkFocalPlaneContourRepresentation.cxx,v $
+  Module:    vtkFocalPlaneContourRepresentation.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -32,7 +32,6 @@
 #include <vtkstd/algorithm>
 #include <vtkstd/iterator>
 
-vtkCxxRevisionMacro(vtkFocalPlaneContourRepresentation, "$Revision: 1.4 $");
 
 //----------------------------------------------------------------------
 vtkFocalPlaneContourRepresentation::vtkFocalPlaneContourRepresentation()
@@ -228,7 +227,7 @@ int vtkFocalPlaneContourRepresentation::UpdateContour()
   
   if ( this->ClosedLoop )
     {
-    this->UpdateLine( this->Internal->Nodes.size()-1, 0);
+    this->UpdateLine( static_cast<int>(this->Internal->Nodes.size())-1, 0);
     }
   this->BuildLines();
   

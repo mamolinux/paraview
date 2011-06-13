@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVDemoPaths.h.in,v $
+  Module:    vtkPVDemoPaths.h.in
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

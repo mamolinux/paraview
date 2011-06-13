@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqCommandServerStartup.cxx,v $
+   Module:    pqCommandServerStartup.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -32,14 +32,47 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqCommandServerStartup.h"
 
-#include <QtNetwork/QHostInfo>
 #include <QTimer>
 #include <QtDebug>
+
+#if defined(Q_WS_WIN)
+# include <winsock2.h>
+#else
+# include <unistd.h>
+#endif
 
 #include "vtkPVXMLElement.h"
 
 #include "pqServerResource.h"
 
+class pqCommandServerStartupWSAInit
+{
+public:
+  pqCommandServerStartupWSAInit()
+    {
+#if defined(Q_WS_WIN)
+    WSAData wsadata;
+    WSAStartup(MAKEWORD(2,0), &wsadata);
+#endif
+    }
+  ~pqCommandServerStartupWSAInit()
+    {
+#if defined(Q_WS_WIN)
+    WSACleanup();
+#endif
+    }
+};
+
+// TODO maybe move this to kwsys or something
+static QString localHostName()
+{
+  pqCommandServerStartupWSAInit init;
+  char hostName[512];
+  if (gethostname(hostName, sizeof(hostName)) == -1)
+    return QString();
+  hostName[sizeof(hostName) - 1] = '\0';
+  return QString::fromLocal8Bit(hostName);
+}
 
 /////////////////////////////////////////////////////////////////////////////
 // pqCommandServerStartup
@@ -81,7 +114,7 @@ void pqCommandServerStartup::execute(const OptionsT& user_options)
   options["PV_CONNECTION_SCHEME"] =
     this->Server.scheme();
   options["PV_CLIENT_HOST"] =
-    QHostInfo::localHostName();
+    localHostName();
   options["PV_SERVER_HOST"] =
     this->Server.host();
   options["PV_SERVER_PORT"] =
@@ -118,16 +151,25 @@ void pqCommandServerStartup::execute(const OptionsT& user_options)
     }
   
   // Setup the process arguments ...
-  const QString executable = this->getExecutable();
+  QString executable = this->getExecutable();
   // const double timeout = this->getTimeout();
   QStringList arguments = this->getArguments();
 
+  QRegExp regex("\\$([^$]*)\\$");
+  // Do string-substitution on the executable
+  while (regex.indexIn(executable) > -1)
+    {
+    QString before = regex.cap(0);
+    QString variable = regex.cap(1);
+    QString after = options[variable];
+    executable.replace(before, after);
+    }
+
   // Do string-substitution on the process arguments ...
-  QRegExp regex("[$]([^$].*)[$]");
-  for(QStringList::iterator i = arguments.begin(); i != arguments.end(); )
+  for (QStringList::iterator i = arguments.begin(); i != arguments.end(); )
     {
     QString& argument = *i;
-    if(regex.indexIn(argument) > -1)
+    while (regex.indexIn(argument) > -1)
       {
       const QString before = regex.cap(0);
       const QString variable = regex.cap(1);

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMRepresentationStrategyVector.h,v $
+  Module:    vtkSMRepresentationStrategyVector.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

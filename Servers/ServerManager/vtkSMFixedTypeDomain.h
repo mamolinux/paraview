@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMFixedTypeDomain.h,v $
+  Module:    vtkSMFixedTypeDomain.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -33,7 +33,7 @@ class VTK_EXPORT vtkSMFixedTypeDomain : public vtkSMDomain
 {
 public:
   static vtkSMFixedTypeDomain* New();
-  vtkTypeRevisionMacro(vtkSMFixedTypeDomain, vtkSMDomain);
+  vtkTypeMacro(vtkSMFixedTypeDomain, vtkSMDomain);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

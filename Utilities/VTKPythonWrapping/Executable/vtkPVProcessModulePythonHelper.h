@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVProcessModulePythonHelper.h,v $
+  Module:    vtkPVProcessModulePythonHelper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class VTK_EXPORT vtkPVProcessModulePythonHelper : public vtkProcessModuleGUIHelp
 {
 public: 
   static vtkPVProcessModulePythonHelper* New();
-  vtkTypeRevisionMacro(vtkPVProcessModulePythonHelper,vtkProcessModuleGUIHelper);
+  vtkTypeMacro(vtkPVProcessModulePythonHelper,vtkProcessModuleGUIHelper);
   void PrintSelf(ostream& os, vtkIndent indent);
   // Description: 
   // run main gui loop from process module
@@ -55,7 +55,7 @@ public:
   // default.
   vtkSetMacro(DisableConsole, bool);
   vtkGetMacro(DisableConsole, bool);
-  
+
 protected:
   vtkPVProcessModulePythonHelper();
   virtual ~vtkPVProcessModulePythonHelper();

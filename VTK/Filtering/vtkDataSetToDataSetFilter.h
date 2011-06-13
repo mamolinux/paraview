@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDataSetToDataSetFilter.h,v $
+  Module:    vtkDataSetToDataSetFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -32,7 +32,7 @@
 
 // .SECTION See Also
 // vtkBrownianPoints vtkProbeFilter vtkThresholdTextureCoords vtkDicer
-// vtkElevationFilter vtkImplicitTextureCoords vtkTextureMapToBox 
+// vtkElevationFilter vtkImplicitTextureCoords  
 // vtkTextureMapToPlane vtkVectorDot vtkVectorNorm
 
 #ifndef __vtkDataSetToDataSetFilter_h
@@ -51,7 +51,7 @@ class VTK_FILTERING_EXPORT vtkDataSetToDataSetFilter : public vtkDataSetSource
 {
 
 public:
-  vtkTypeRevisionMacro(vtkDataSetToDataSetFilter,vtkDataSetSource);
+  vtkTypeMacro(vtkDataSetToDataSetFilter,vtkDataSetSource);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

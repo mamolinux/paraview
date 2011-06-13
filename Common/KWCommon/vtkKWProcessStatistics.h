@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkKWProcessStatistics.h,v $
+  Module:    vtkKWProcessStatistics.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -25,7 +25,7 @@ public:
   // Description:
   // Construct the ProcessStatistics with eight points.
   static vtkKWProcessStatistics *New();
-  vtkTypeRevisionMacro(vtkKWProcessStatistics,vtkObject);
+  vtkTypeMacro(vtkKWProcessStatistics,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   int   GetProcessSizeInBytes();

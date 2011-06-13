@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVTrackballRoll.h,v $
+  Module:    vtkPVTrackballRoll.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -27,7 +27,7 @@ class VTK_EXPORT vtkPVTrackballRoll : public vtkCameraManipulator
 {
 public:
   static vtkPVTrackballRoll *New();
-  vtkTypeRevisionMacro(vtkPVTrackballRoll, vtkCameraManipulator);
+  vtkTypeMacro(vtkPVTrackballRoll, vtkCameraManipulator);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:

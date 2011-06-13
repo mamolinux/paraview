@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkConnectionIterator.cxx,v $
+  Module:    vtkConnectionIterator.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -28,7 +28,6 @@ public:
 
 //*****************************************************************************
 vtkStandardNewMacro(vtkConnectionIterator);
-vtkCxxRevisionMacro(vtkConnectionIterator, "$Revision: 1.4 $");
 vtkCxxSetObjectMacro(vtkConnectionIterator, ConnectionManager,
   vtkProcessModuleConnectionManager);
 //-----------------------------------------------------------------------------

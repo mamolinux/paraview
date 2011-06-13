@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBoostBreadthFirstSearch.h,v $
+  Module:    vtkBoostBreadthFirstSearch.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 // .NAME vtkBoostBreadthFirstSearch - Boost breadth_first_search on a vtkGraph
 //
 // .SECTION Description
@@ -25,7 +26,7 @@
 // a 'source' vertex on the input graph (a vtkGraph).
 //
 // .SECTION See Also
-// vtkGraph vtkGraphToBoostAdapter
+// vtkGraph vtkBoostGraphAdapter
 
 #ifndef __vtkBoostBreadthFirstSearch_h
 #define __vtkBoostBreadthFirstSearch_h
@@ -41,7 +42,7 @@ class VTK_INFOVIS_EXPORT vtkBoostBreadthFirstSearch : public vtkGraphAlgorithm
 {
 public:
   static vtkBoostBreadthFirstSearch *New();
-  vtkTypeRevisionMacro(vtkBoostBreadthFirstSearch, vtkGraphAlgorithm);
+  vtkTypeMacro(vtkBoostBreadthFirstSearch, vtkGraphAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
   
   // Description:
@@ -67,6 +68,14 @@ public:
   // know the specific index of the vertex.
   void SetOriginVertex(vtkStdString arrayName, vtkVariant value);
   //ETX
+
+  // Description:
+  // Convenience method for setting the origin vertex
+  // given an array name and string value.
+  // This method is primarily for the benefit of the
+  // VTK Parallel client/server layer, callers should
+  // prefer to use SetOriginVertex() whenever possible.
+  void SetOriginVertexString(char* arrayName, char* value);
 
   // Description:
   // Set the output array name. If no output array name is

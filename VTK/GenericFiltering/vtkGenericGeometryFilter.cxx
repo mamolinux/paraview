@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkGenericGeometryFilter.cxx,v $
+  Module:    vtkGenericGeometryFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -38,11 +38,11 @@
 #include "vtkGenericAttributeCollection.h"
 #include "vtkGenericAttribute.h"
 #include "vtkGenericCellTessellator.h"
+#include "vtkIncrementalPointLocator.h"
 
-vtkCxxRevisionMacro(vtkGenericGeometryFilter, "$Revision: 1.12 $");
 vtkStandardNewMacro(vtkGenericGeometryFilter);
 
-vtkCxxSetObjectMacro(vtkGenericGeometryFilter,Locator,vtkPointLocator);
+vtkCxxSetObjectMacro(vtkGenericGeometryFilter,Locator,vtkIncrementalPointLocator);
 //----------------------------------------------------------------------------
 // Construct with all types of clipping turned off.
 vtkGenericGeometryFilter::vtkGenericGeometryFilter()
@@ -185,8 +185,8 @@ int vtkGenericGeometryFilter::RequestData(
       {
       cell = cellIt->GetCell();
       cellId = cell->GetId();
-      if ( this->CellClipping && cellId < this->CellMinimum ||
-           cellId > this->CellMaximum )
+      if ( this->CellClipping && (cellId < this->CellMinimum ||
+                                  cellId > this->CellMaximum) )
         {
         cellVis[cellId] = 0;
         }
@@ -252,7 +252,13 @@ int vtkGenericGeometryFilter::RequestData(
     {
     attribute=attributes->GetAttribute(i);
     attributeType=attribute->GetType();
-    if(attribute->GetCentering()==vtkPointCentered)
+    int centering = attribute->GetCentering();
+    if ( centering != vtkPointCentered && centering != vtkCellCentered )
+      { // skip boundary-centered attributes.
+      continue;
+      }
+
+    if ( centering == vtkPointCentered )
       {
       dsAttributes = outputPD;
       
@@ -282,7 +288,7 @@ int vtkGenericGeometryFilter::RequestData(
       }
     }
   
-  vtkPointLocator *locator = 0;
+  vtkIncrementalPointLocator *locator = 0;
   if ( this->Merging )
     {
     if ( this->Locator == NULL )
@@ -319,7 +325,7 @@ int vtkGenericGeometryFilter::RequestData(
     if ( !(cellId % progressInterval) )
       {
       vtkDebugMacro(<<"Process cell #" << cellId);
-      this->UpdateProgress ((double)cellId/numCells);
+      this->UpdateProgress(static_cast<double>(cellId)/numCells);
       abort = this->GetAbortExecute();
       }
 

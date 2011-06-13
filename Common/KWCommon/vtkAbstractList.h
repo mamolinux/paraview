@@ -1,6 +1,6 @@
 /*=========================================================================
 
-  Module:    $RCSfile: vtkAbstractList.h,v $
+  Module:    vtkAbstractList.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolyDataConnectivityFilter.h,v $
+  Module:    vtkPolyDataConnectivityFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -57,7 +57,7 @@ class vtkIdTypeArray;
 class VTK_GRAPHICS_EXPORT vtkPolyDataConnectivityFilter : public vtkPolyDataAlgorithm
 {
 public:
-  vtkTypeRevisionMacro(vtkPolyDataConnectivityFilter,vtkPolyDataAlgorithm);
+  vtkTypeMacro(vtkPolyDataConnectivityFilter,vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -161,10 +161,10 @@ private:
   // used to support algorithm execution
   vtkDataArray *CellScalars;
   vtkIdList *NeighborCellPointIds;
-  int *Visited;
+  vtkIdType *Visited;
   vtkIdType *PointMap;
   vtkDataArray *NewScalars;
-  int RegionNumber;
+  vtkIdType RegionNumber;
   vtkIdType PointNumber;    
   vtkIdType NumCellsInRegion;
   vtkDataArray *InScalars;

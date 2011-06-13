@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkAnimationPlayer.cxx,v $
+  Module:    vtkAnimationPlayer.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -18,7 +18,6 @@
 #include "vtkCommand.h"
 #include "vtkObjectFactory.h"
 
-vtkCxxRevisionMacro(vtkAnimationPlayer, "$Revision: 1.2 $");
 vtkCxxSetObjectMacro(vtkAnimationPlayer, AnimationScene, vtkPVAnimationScene);
 //----------------------------------------------------------------------------
 vtkAnimationPlayer::vtkAnimationPlayer()
@@ -65,7 +64,7 @@ void vtkAnimationPlayer::Play()
 
   do 
     {
-    this->StartLoop(starttime, endtime);
+    this->StartLoop(starttime, endtime, this->CurrentTime);
     this->AnimationScene->Initialize();
     double deltatime = 0.0;
     while (!this->StopPlay && this->CurrentTime <= endtime)

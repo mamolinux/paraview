@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolyDataNormals.cxx,v $
+  Module:    vtkPolyDataNormals.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -27,7 +27,6 @@
 #include "vtkTriangleStrip.h"
 #include "vtkPriorityQueue.h"
 
-vtkCxxRevisionMacro(vtkPolyDataNormals, "$Revision: 1.68 $");
 vtkStandardNewMacro(vtkPolyDataNormals);
 
 // Construct with feature angle=30, splitting and consistency turned on, 
@@ -59,7 +58,7 @@ int vtkPolyDataNormals::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkPolyData *input = vtkPolyData::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *output = vtkPolyData::SafeDownCast(
@@ -97,7 +96,7 @@ int vtkPolyDataNormals::RequestData(
 
 
   // If there is nothing to do, pass the data through
-  if ( this->ComputePointNormals == 0 && this->ComputeCellNormals == 0 || 
+  if ( (this->ComputePointNormals == 0 && this->ComputeCellNormals == 0) || 
        (numPolys < 1 && numStrips < 1) )
     { //don't do anything! pass data through
     output->CopyStructure(input);
@@ -339,8 +338,7 @@ int vtkPolyDataNormals::RequestData(
     //  edges found, split mesh creating new nodes.  Update polygon 
     // connectivity.
     //
-    this->CosAngle = cos ((double) 
-                          vtkMath::DegreesToRadians() * this->FeatureAngle);
+      this->CosAngle = cos( vtkMath::RadiansFromDegrees( this->FeatureAngle) );
     //  Splitting will create new points.  We have to create index array 
     // to map new points into old points.
     //

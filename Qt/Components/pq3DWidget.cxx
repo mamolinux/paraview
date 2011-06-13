@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pq3DWidget.cxx,v $
+   Module:    pq3DWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -32,34 +32,94 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pq3DWidget.h"
 
 // ParaView Server Manager includes.
+#include "vtkBoundingBox.h"
+#include "vtkEventQtSlotConnect.h"
 #include "vtkMemberFunctionCommand.h"
 #include "vtkPVDataInformation.h"
 #include "vtkPVXMLElement.h"
 #include "vtkSmartPointer.h"
+#include "vtkSMInputProperty.h"
 #include "vtkSMIntVectorProperty.h"
 #include "vtkSMNewWidgetRepresentationProxy.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMProxyProperty.h"
 #include "vtkSMRenderViewProxy.h"
 #include "vtkSMSourceProxy.h"
-#include "vtkSMCompoundProxy.h"
-#include "vtkSMInputProperty.h"
 
 // Qt includes.
 #include <QtDebug>
 #include <QPointer>
+#include <QShortcut>
 
 // ParaView GUI includes.
+#include "pq3DWidgetInterface.h"
 #include "pqApplicationCore.h"
+#include "pqBoxWidget.h"
+#include "pqDistanceWidget.h"
 #include "pqImplicitPlaneWidget.h"
 #include "pqLineSourceWidget.h"
+#include "pqPickHelper.h"
 #include "pqPipelineFilter.h"
 #include "pqPipelineSource.h"
+#include "pqPluginManager.h"
 #include "pqPointSourceWidget.h"
 #include "pqProxy.h"
-#include "pqRenderView.h"
+#include "pqRenderViewBase.h"
+#include "pqServerManagerSelectionModel.h"
 #include "pqSMAdaptor.h"
+#include "pqSphereWidget.h"
+#include "pqSplineWidget.h"
 
+//-----------------------------------------------------------------------------
+class pq3DWidget::pqStandardWidgets : public pq3DWidgetInterface
+{
+public:
+  pq3DWidget* newWidget(const QString& name,
+    vtkSMProxy* referenceProxy,
+    vtkSMProxy* controlledProxy)
+    {
+    pq3DWidget *widget = 0;
+    if (name == "Plane")
+      {
+      widget = new pqImplicitPlaneWidget(referenceProxy, controlledProxy, 0);
+      }
+    else if (name == "Box")
+      {
+      widget = new pqBoxWidget(referenceProxy, controlledProxy, 0);
+      }
+    else if (name == "Handle")
+      {
+      widget = new pqHandleWidget(referenceProxy, controlledProxy, 0);
+      }
+    else if (name == "PointSource")
+      {
+      widget = new pqPointSourceWidget(referenceProxy, controlledProxy, 0);
+      }
+    else if (name == "LineSource")
+      {
+      widget = new pqLineSourceWidget(referenceProxy, controlledProxy, 0);
+      }
+    else if (name == "Line")
+      {
+      widget = new pqLineWidget(referenceProxy, controlledProxy, 0);
+      }
+    else if (name == "Distance")
+      {
+      widget = new pqDistanceWidget(referenceProxy, controlledProxy, 0);
+      }
+    else if (name == "Sphere")
+      {
+      widget = new pqSphereWidget(referenceProxy, controlledProxy, 0);
+      }
+    else if (name == "Spline")
+      {
+      widget = new pqSplineWidget(referenceProxy, controlledProxy, 0);
+      }
+    return widget;
+    }
+};
+
+//-----------------------------------------------------------------------------
 class pq3DWidgetInternal
 {
 public:
@@ -68,12 +128,14 @@ public:
     WidgetVisible(true),
     Selected(false)
   {
+  this->VTKConnect = vtkSmartPointer<vtkEventQtSlotConnect>::New();
   }
     
   vtkSmartPointer<vtkSMProxy> ReferenceProxy;
   vtkSmartPointer<vtkSMNewWidgetRepresentationProxy> WidgetProxy;
   vtkSmartPointer<vtkCommand> ControlledPropertiesObserver;
   vtkSmartPointer<vtkPVXMLElement> Hints;
+  vtkSmartPointer<vtkEventQtSlotConnect> VTKConnect;
 
   QMap<vtkSmartPointer<vtkSMProperty>, vtkSmartPointer<vtkSMProperty> > PropertyMap;
 
@@ -83,6 +145,10 @@ public:
   bool WidgetVisible;
   /// Stores the selected/not selected state of the 3D widget (controlled by the owning panel)
   bool Selected;
+
+  pqPickHelper PickHelper;
+  QKeySequence PickSequence;
+  QPointer<QShortcut> PickShortcut;
 };
 
 //-----------------------------------------------------------------------------
@@ -90,6 +156,7 @@ pq3DWidget::pq3DWidget(vtkSMProxy* refProxy, vtkSMProxy* pxy, QWidget* _p) :
   pqProxyPanel(pxy, _p),
   Internal(new pq3DWidgetInternal())
 {
+  this->UseSelectionDataBounds = false;
   this->Internal->ReferenceProxy = refProxy;
 
   this->Internal->ControlledPropertiesObserver.TakeReference(
@@ -98,6 +165,10 @@ pq3DWidget::pq3DWidget(vtkSMProxy* refProxy, vtkSMProxy* pxy, QWidget* _p) :
   this->Internal->IgnorePropertyChange = false;
 
   this->setControlledProxy(pxy);
+
+  QObject::connect(&this->Internal->PickHelper,
+    SIGNAL(pickFinished(double, double, double)),
+    this, SLOT(pick(double, double, double)));
 }
 
 //-----------------------------------------------------------------------------
@@ -113,6 +184,9 @@ QList<pq3DWidget*> pq3DWidget::createWidgets(vtkSMProxy* refProxy, vtkSMProxy* p
 {
   QList<pq3DWidget*> widgets;
 
+  QList<pq3DWidgetInterface*> interfaces =
+    pqApplicationCore::instance()->getPluginManager()->findInterfaces<pq3DWidgetInterface*>();
+
   vtkPVXMLElement* hints = pxy->GetHints();
   unsigned int max = hints->GetNumberOfNestedElements();
   for (unsigned int cc=0; cc < max; cc++)
@@ -122,27 +196,22 @@ QList<pq3DWidget*> pq3DWidget::createWidgets(vtkSMProxy* refProxy, vtkSMProxy* p
       {
       QString widgetType = element->GetAttribute("type");
       pq3DWidget *widget = 0;
-      if (widgetType == "Plane")
-        {
-        widget = new pqImplicitPlaneWidget(refProxy, pxy, 0);
-        }
-      else if (widgetType == "Handle")
-        {
-        widget = new pqHandleWidget(refProxy, pxy, 0);
-        }
-      else if (widgetType == "PointSource")
-        {
-        widget = new pqPointSourceWidget(refProxy, pxy, 0);
-        }
-      else if (widgetType == "LineSource")
-        {
-        widget = new pqLineSourceWidget(refProxy, pxy, 0);
-        }
-      else if (widgetType == "Line")
-        {
-        widget = new pqLineWidget(refProxy, pxy, 0);
-        }
 
+      // Create the widget from plugins.
+      foreach (pq3DWidgetInterface* iface, interfaces)
+        {
+        widget = iface->newWidget(widgetType, refProxy, pxy);
+        if (widget)
+          {
+          break;
+          }
+        }
+      if (!widget)
+        {
+        // try to create the standard widget if the plugins fail.
+        pqStandardWidgets standardWidgets;
+        widget = standardWidgets.newWidget(widgetType, refProxy, pxy);
+        }
       if (widget)
         {
         widget->setHints(element);
@@ -154,55 +223,76 @@ QList<pq3DWidget*> pq3DWidget::createWidgets(vtkSMProxy* refProxy, vtkSMProxy* p
 }
 
 //-----------------------------------------------------------------------------
-pqRenderView* pq3DWidget::renderView() const
+pqRenderViewBase* pq3DWidget::renderView() const
 {
-  return qobject_cast<pqRenderView*>(this->view());
+  return qobject_cast<pqRenderViewBase*>(this->view());
+}
+
+//-----------------------------------------------------------------------------
+void pq3DWidget::pickingSupported(const QKeySequence& key)
+{
+  this->Internal->PickSequence = key;
 }
 
 //-----------------------------------------------------------------------------
 void pq3DWidget::setView(pqView* pqview)
-{
-  if (pqview == this->renderView())
+{ 
+  pqRenderViewBase* rview = this->renderView();
+  if (pqview == rview)
     {
     this->Superclass::setView(pqview);
     return;
     }
 
+  // get rid of old shortcut.
+  delete this->Internal->PickShortcut;
+
   bool cur_visbility = this->widgetVisible();
   this->hideWidget();
 
   vtkSMRepresentationProxy* widget = this->getWidgetProxy();
-  if (this->renderView() && widget)
+  if (rview && widget)
     {
     // To add/remove the 3D widget display from the view module.
     // we don't use the property. This is so since the 3D widget add/remove 
     // should not get saved in state or undo-redo. 
-    this->renderView()->getRenderViewProxy()->RemoveRepresentation(widget);
+    rview->getViewProxy()->RemoveRepresentation(widget);
     }
 
   this->Superclass::setView(pqview);
+  this->Internal->PickHelper.setView(pqview);
 
-  if (this->renderView() && widget)
+  rview = this->renderView();
+  if (rview && !this->Internal->PickSequence.isEmpty())
+    {
+    this->Internal->PickShortcut = new QShortcut(
+      this->Internal->PickSequence, pqview->getWidget());
+    QObject::connect(this->Internal->PickShortcut, SIGNAL(activated()),
+      &this->Internal->PickHelper, SLOT(pick()));
+    }
+
+  if (rview && widget)
     {
     // To add/remove the 3D widget display from the view module.
     // we don't use the property. This is so since the 3D widget add/remove 
     // should not get saved in state or undo-redo. 
     this->updateWidgetVisibility();
-    this->renderView()->getRenderViewProxy()->AddRepresentation(widget);
+    rview->getViewProxy()->AddRepresentation(widget);
     }
 
   if (cur_visbility)
     {
     this->showWidget();
     }
+  this->updatePickShortcut();
 }
 
 //-----------------------------------------------------------------------------
 void pq3DWidget::render()
 {
-  if (this->renderView())
+  if (pqRenderViewBase* rview = this->renderView())
     {
-    this->renderView()->render();
+    rview->render();
     }
 }
 
@@ -221,26 +311,41 @@ void pq3DWidget::onControlledPropertyChanged()
 //-----------------------------------------------------------------------------
 void pq3DWidget::setWidgetProxy(vtkSMNewWidgetRepresentationProxy* pxy)
 {
- vtkSMNewWidgetRepresentationProxy* widget = this->getWidgetProxy();
+  this->Internal->VTKConnect->Disconnect();
 
- if (this->renderView() && widget)
+    vtkSMNewWidgetRepresentationProxy* widget = this->getWidgetProxy();
+  pqRenderViewBase* rview = this->renderView();
+  if (rview && widget)
     {
     // To add/remove the 3D widget display from the view module.
     // we don't use the property. This is so since the 3D widget add/remove 
     // should not get saved in state or undo-redo. 
-    this->renderView()->getRenderViewProxy()->RemoveRepresentation(widget);
-    this->renderView()->render();
+    rview->getViewProxy()->RemoveRepresentation(widget);
+    rview->render();
     }
+
   this->Internal->WidgetProxy = pxy;
 
-  if (this->renderView() && pxy)
+  if (pxy)
+    {
+    this->Internal->VTKConnect->Connect(pxy, vtkCommand::StartInteractionEvent,
+      this, SIGNAL(widgetStartInteraction()));
+    this->Internal->VTKConnect->Connect(pxy, vtkCommand::StartInteractionEvent,
+      this, SLOT(setModified()));
+    this->Internal->VTKConnect->Connect(pxy, vtkCommand::InteractionEvent,
+      this, SIGNAL(widgetInteraction()));
+    this->Internal->VTKConnect->Connect(pxy, vtkCommand::EndInteractionEvent,
+      this, SIGNAL(widgetEndInteraction()));
+    }
+
+  if (rview && pxy)
     {
     // To add/remove the 3D widget display from the view module.
     // we don't use the property. This is so since the 3D widget add/remove 
     // should not get saved in state or undo-redo. 
     this->updateWidgetVisibility();
-    this->renderView()->getRenderViewProxy()->AddRepresentation(widget);
-    this->renderView()->render();
+    rview->getViewProxy()->AddRepresentation(widget);
+    rview->render();
     }
 }
 
@@ -371,14 +476,13 @@ void pq3DWidget::reset()
     ++iter)
     {
     iter.key()->Copy(iter.value());
-    iter.key()->Modified();
     }
 
   if (this->Internal->WidgetProxy)
     {
     this->Internal->WidgetProxy->UpdateVTKObjects();
     this->Internal->WidgetProxy->UpdatePropertyInformation();
-    pqApplicationCore::instance()->render();
+    this->render();
     }
   this->blockSignals(false);
 }
@@ -387,6 +491,12 @@ void pq3DWidget::reset()
 bool pq3DWidget::widgetVisible() const
 {
   return this->Internal->WidgetVisible;
+}
+
+//-----------------------------------------------------------------------------
+bool pq3DWidget::widgetSelected() const
+{
+  return this->Internal->Selected;
 }
 
 //-----------------------------------------------------------------------------
@@ -436,30 +546,35 @@ void pq3DWidget::hideWidget()
 //-----------------------------------------------------------------------------
 int pq3DWidget::getReferenceInputBounds(double bounds[6]) const
 {
-  if (!this->getReferenceProxy())
+  vtkSMProxy* refProxy = this->getReferenceProxy();
+  if (!refProxy)
     {
     return 0;
     }
   
   vtkSMSourceProxy* input = NULL;
   vtkSMInputProperty* ivp = vtkSMInputProperty::SafeDownCast(
-    this->getReferenceProxy()->GetProperty("Input"));
-  if(ivp && ivp->GetNumberOfProxies())
+    refProxy->GetProperty("Input"));
+  int output_port = 0;
+  if (ivp && ivp->GetNumberOfProxies())
     {
     vtkSMProxy* pxy = ivp->GetProxy(0);
     input = vtkSMSourceProxy::SafeDownCast(pxy);
-    vtkSMCompoundProxy* cp;
-    cp = vtkSMCompoundProxy::SafeDownCast(pxy);
-    if(cp)
-      {
-      input = vtkSMSourceProxy::SafeDownCast(cp->GetConsumableProxy());
-      }
+    output_port =ivp->GetOutputPortForConnection(0);
+    }
+  else
+    {
+    // reference proxy has no input. This generally happens when the widget is
+    // controlling properties of a source. In that case, if the source has been
+    // "created", simply use the source's bounds.
+    input = vtkSMSourceProxy::SafeDownCast(refProxy);
     }
 
   if(input)
     {
-    input->GetDataInformation()->GetBounds(bounds);
-    return 1;
+    input->GetDataInformation(output_port)->GetBounds(bounds);
+    return (bounds[1] >= bounds[0] && bounds[3] >= bounds[2] && bounds[5] >=
+      bounds[4]) ? 1 : 0;
     }
   return 0;
 }
@@ -472,7 +587,13 @@ void pq3DWidget::updateWidgetVisibility()
     
   const bool widget_enabled = widget_visible;
   
-  if(this->Internal->WidgetProxy && this->renderView())
+  this->updateWidgetState(widget_visible, widget_enabled);
+}
+
+//-----------------------------------------------------------------------------
+void pq3DWidget::updateWidgetState(bool widget_visible, bool widget_enabled)
+{
+  if (this->Internal->WidgetProxy && this->renderView())
     {
     if(vtkSMIntVectorProperty* const visibility =
       vtkSMIntVectorProperty::SafeDownCast(
@@ -490,9 +611,54 @@ void pq3DWidget::updateWidgetVisibility()
 
     this->Internal->WidgetProxy->UpdateVTKObjects();
 
-    // We don't need to explicitly call a render here since the 
-    // vtkAbstractWidget render the views when enable/visibily 
-    // state changes.
-    //pqApplicationCore::instance()->render();
+    // need to render since the widget visibility state changed.
+    this->render();
     }
+  this->updatePickShortcut();
+}
+
+//-----------------------------------------------------------------------------
+void pq3DWidget::updatePickShortcut()
+{
+  bool pickable = (this->Internal->Selected
+    && this->Internal->WidgetVisible &&
+    this->Internal->WidgetProxy && this->renderView());
+
+  this->updatePickShortcut(pickable);
+}
+
+//-----------------------------------------------------------------------------
+void pq3DWidget::updatePickShortcut(bool pickable)
+{
+  if (this->Internal->PickShortcut)
+    {
+    this->Internal->PickShortcut->setEnabled(pickable);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pq3DWidget::resetBounds()
+{
+  vtkSMNewWidgetRepresentationProxy* widget = this->getWidgetProxy();
+  if (!widget)
+    {
+    return;
+    }
+
+  double input_bounds[6];
+  if (this->UseSelectionDataBounds)
+    {
+    if (!pqApplicationCore::instance()->getSelectionModel()->
+      getSelectionDataBounds(input_bounds))
+      {
+      return;
+      }
+    }
+  else if (!this->getReferenceInputBounds(input_bounds))
+    {
+    return;
+    }
+  this->resetBounds(input_bounds);
+  this->setModified();
+  this->render();
 }

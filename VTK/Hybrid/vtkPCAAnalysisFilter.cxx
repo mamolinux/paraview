@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPCAAnalysisFilter.cxx,v $
+  Module:    vtkPCAAnalysisFilter.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,7 +22,6 @@
 #include "vtkMath.h"
 #include "vtkFloatArray.h"
 
-vtkCxxRevisionMacro(vtkPCAAnalysisFilter, "$Revision: 1.13 $");
 vtkStandardNewMacro(vtkPCAAnalysisFilter);
 
 //------------------------------------------------------------------------
@@ -187,7 +186,7 @@ int vtkPCAAnalysisFilter::RequestData(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkPointSet *input = vtkPointSet::SafeDownCast(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPointSet *output = vtkPointSet::SafeDownCast(
@@ -447,6 +446,22 @@ void vtkPCAAnalysisFilter::SetNumberOfInputs(int n)
 void vtkPCAAnalysisFilter::SetInput(int idx, vtkPointSet *p)
 {
   this->SetNthInputConnection(0, idx, p ? p->GetProducerPort() : 0);
+}
+
+//----------------------------------------------------------------------------
+void vtkPCAAnalysisFilter::SetInput(int idx, vtkDataObject* input)
+{
+  vtkPointSet* p = vtkPointSet::SafeDownCast(input);
+
+  if (p)
+    {
+    this->SetInput(idx, p);
+    }
+  else
+    {
+    vtkErrorMacro(<< this->GetClassName() << " input is a " <<
+      input->GetClassName() << " -- it should be a vtkPointSet");
+    }
 }
 
 //----------------------------------------------------------------------------

@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqRubberBandHelper.h,v $
+   Module:    pqRubberBandHelper.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -69,7 +69,9 @@ public:
     SELECT, //aka, Surface selection
     SELECT_POINTS,
     FRUSTUM,
-    FRUSTUM_POINTS
+    FRUSTUM_POINTS,
+    BLOCKS,
+    ZOOM
   };
   //ETX
 
@@ -80,14 +82,25 @@ public slots:
 
   /// Begin rubber band surface selection on the view. 
   /// Has any effect only if active view is a render view.
-  void beginSelection();
+  void beginSurfaceSelection();
   void beginSurfacePointsSelection();
   void beginFrustumSelection();
   void beginFrustumPointsSelection();
+  void beginBlockSelection();
+  void beginZoom();
 
   /// End rubber band selection.
   /// Has any effect only if active view is a render view.
   void endSelection();
+  void endZoom()
+    { this->endSelection(); }
+
+  /// Called to disable selection.
+  void DisabledPush();
+  
+  /// Called to pop disabling of selection. If there are as many DisabledPop() as
+  /// DisabledPush(), the selection will be enabled.
+  void DisabledPop();
 
 signals:
   /// fired after mouse up in selection mode
@@ -95,7 +108,12 @@ signals:
 
   /// Fired to indicate whether the selection can be create on the currently set
   /// view.
-  void enabled(bool enable);
+  void enableSurfaceSelection(bool enabled);
+  void enableSurfacePointsSelection(bool enabled);
+  void enableFrustumSelection(bool enabled);
+  void enableFrustumPointSelection(bool enabled);
+  void enableBlockSelection(bool enabled);
+  void enableZoom(bool enabled);
 
   /// Fired with selection mode changes. 
   /// \c selectionMode is enum Modes{...}.
@@ -104,11 +122,19 @@ signals:
   /// This is inverse of selectionModeChanged signal, provided for convenience.
   void interactionModeChanged(bool notselectable);
 
+  /// Fired to mark the start and ends of election.
+  void startSelection();
+  void stopSelection();
+
+protected slots:
+  void emitEnabledSignals();
+
 protected:
   int setRubberBandOn(int mode);
   int setRubberBandOff();
   int Mode;
   int Xs, Ys, Xe, Ye;
+  int DisableCount;
 
 private:
   class pqInternal;

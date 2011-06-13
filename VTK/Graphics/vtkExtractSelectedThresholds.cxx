@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkExtractSelectedThresholds.cxx,v $
+  Module:    vtkExtractSelectedThresholds.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -22,6 +22,7 @@
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkCell.h"
 #include "vtkCellData.h"
@@ -30,7 +31,6 @@
 #include "vtkDoubleArray.h"
 #include "vtkSignedCharArray.h"
 
-vtkCxxRevisionMacro(vtkExtractSelectedThresholds, "$Revision: 1.12 $");
 vtkStandardNewMacro(vtkExtractSelectedThresholds);
 
 //----------------------------------------------------------------------------
@@ -42,73 +42,6 @@ vtkExtractSelectedThresholds::vtkExtractSelectedThresholds()
 //----------------------------------------------------------------------------
 vtkExtractSelectedThresholds::~vtkExtractSelectedThresholds()
 {
-}
-
-//----------------------------------------------------------------------------
-//needed because parent class sets output type to input type
-//and we sometimes want to change it to make a PolyData or UnstructuredGrid
-//regardless of input type
-int vtkExtractSelectedThresholds::RequestDataObject(
-  vtkInformation*,
-  vtkInformationVector** inputVector ,
-  vtkInformationVector* outputVector)
-{
-  vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
-  if (!inInfo)
-    {
-    return 0;
-    }
-  
-  vtkDataSet *input = vtkDataSet::SafeDownCast(
-    inInfo->Get(vtkDataObject::DATA_OBJECT()));  
-  if (input)
-    {
-    int passThrough = 0;
-    vtkInformation* selInfo = inputVector[1]->GetInformationObject(0);
-    if (selInfo)
-      {
-      vtkSelection *sel = vtkSelection::SafeDownCast(
-        selInfo->Get(vtkDataObject::DATA_OBJECT()));
-      if (sel->GetProperties()->Has(vtkSelection::PRESERVE_TOPOLOGY()) &&
-          sel->GetProperties()->Get(vtkSelection::PRESERVE_TOPOLOGY()) != 0)
-        {
-        passThrough = 1;
-        }
-      }
-    
-    for(int i=0; i < this->GetNumberOfOutputPorts(); ++i)
-      {
-      vtkInformation* info = outputVector->GetInformationObject(i);
-      vtkDataSet *output = vtkDataSet::SafeDownCast(
-        info->Get(vtkDataObject::DATA_OBJECT()));
-      
-      if (!output
-          ||
-          (passThrough && !output->IsA(input->GetClassName()))
-          ||
-          (!passThrough && !output->IsA("vtkUnstructuredGrid"))
-        )
-        {
-        vtkDataSet* newOutput = NULL;
-        if (!passThrough)
-          {
-          // The mesh will be modified.
-          newOutput = vtkUnstructuredGrid::New();
-          }
-        else
-          {
-          // The mesh will not be modified.
-          newOutput = input->NewInstance();
-          }
-        newOutput->SetPipelineInformation(info);
-        newOutput->Delete();
-        this->GetOutputPortInformation(i)->Set(
-          vtkDataObject::DATA_EXTENT_TYPE(), newOutput->GetExtentType());
-        }
-      }
-    return 1;
-    }
-  return 0;
 }
 
 //----------------------------------------------------------------------------
@@ -137,10 +70,26 @@ int vtkExtractSelectedThresholds::RequestData(
     return 1;
     }
 
+  if (input->GetNumberOfCells() == 0 && input->GetNumberOfPoints() == 0)
+    {
+    // empty input, nothing to do..
+    return 1;
+    }
+
   vtkSelection *sel = vtkSelection::SafeDownCast(
     selInfo->Get(vtkDataObject::DATA_OBJECT()));
-  if (!sel->GetProperties()->Has(vtkSelection::CONTENT_TYPE()) ||
-      sel->GetProperties()->Get(vtkSelection::CONTENT_TYPE()) != vtkSelection::THRESHOLDS)
+  vtkSelectionNode *node = 0;
+  if (sel->GetNumberOfNodes() == 1)
+    {
+    node = sel->GetNode(0);
+    }
+  if (!node)
+    {
+    vtkErrorMacro("Selection must have a single node.");
+    return 1;
+    }
+  if (!node->GetProperties()->Has(vtkSelectionNode::CONTENT_TYPE()) ||
+      node->GetProperties()->Get(vtkSelectionNode::CONTENT_TYPE()) != vtkSelectionNode::THRESHOLDS)
     {
     vtkErrorMacro("Missing or invalid CONTENT_TYPE.");
     return 1;
@@ -153,27 +102,27 @@ int vtkExtractSelectedThresholds::RequestData(
   vtkDebugMacro(<< "Extracting from dataset");
 
   int thresholdByPointVals = 0;
-  int fieldType = vtkSelection::CELL;
-  if (sel->GetProperties()->Has(vtkSelection::FIELD_TYPE()))
+  int fieldType = vtkSelectionNode::CELL;
+  if (node->GetProperties()->Has(vtkSelectionNode::FIELD_TYPE()))
     {
-    fieldType = sel->GetProperties()->Get(vtkSelection::FIELD_TYPE());
-    if (fieldType == vtkSelection::POINT)
+    fieldType = node->GetProperties()->Get(vtkSelectionNode::FIELD_TYPE());
+    if (fieldType == vtkSelectionNode::POINT)
       {
-      if (sel->GetProperties()->Has(vtkSelection::CONTAINING_CELLS()))
+      if (node->GetProperties()->Has(vtkSelectionNode::CONTAINING_CELLS()))
         {
         thresholdByPointVals = 
-          sel->GetProperties()->Get(vtkSelection::CONTAINING_CELLS());
+          node->GetProperties()->Get(vtkSelectionNode::CONTAINING_CELLS());
         }
       }
     }
 
-  if (thresholdByPointVals || fieldType==vtkSelection::CELL)
+  if (thresholdByPointVals || fieldType == vtkSelectionNode::CELL)
     {
-    return this->ExtractCells(sel, input, output, thresholdByPointVals);
+    return this->ExtractCells(node, input, output, thresholdByPointVals);
     }
-  if (fieldType == vtkSelection::POINT)
+  if (fieldType == vtkSelectionNode::POINT)
     {
-    return this->ExtractPoints(sel, input, output);
+    return this->ExtractPoints(node, input, output);
     }
 
   return 1;
@@ -181,13 +130,13 @@ int vtkExtractSelectedThresholds::RequestData(
 
 //----------------------------------------------------------------------------
 int vtkExtractSelectedThresholds::ExtractCells(
-  vtkSelection *sel, 
+  vtkSelectionNode *sel, 
   vtkDataSet *input, 
   vtkDataSet *output,
   int usePointScalars)
 {
   //find the values to threshold within
-  vtkDoubleArray *lims = vtkDoubleArray::SafeDownCast(sel->GetSelectionList());
+  vtkDataArray *lims = vtkDataArray::SafeDownCast(sel->GetSelectionList());
   if (lims == NULL)
     {
     vtkErrorMacro(<<"No values to threshold with");
@@ -196,12 +145,24 @@ int vtkExtractSelectedThresholds::ExtractCells(
 
   //find out what array we are suppose to threshold in
   vtkDataArray *inScalars = NULL;
+  bool use_ids = false;
   if (usePointScalars)
     {
     if (sel->GetSelectionList()->GetName())
       {
-      inScalars = input->GetPointData()->GetArray(
-        sel->GetSelectionList()->GetName());
+      if (strcmp(sel->GetSelectionList()->GetName(), "vtkGlobalIds") == 0)
+        {
+        inScalars = input->GetPointData()->GetGlobalIds();
+        }
+      else if (strcmp(sel->GetSelectionList()->GetName(), "vtkIndices") == 0)
+        {
+        use_ids = true;
+        }
+      else
+        {
+        inScalars = input->GetPointData()->GetArray(
+          sel->GetSelectionList()->GetName());
+        }
       }
     else
       {
@@ -212,31 +173,47 @@ int vtkExtractSelectedThresholds::ExtractCells(
     {
     if (sel->GetSelectionList()->GetName())
       {
-      inScalars = input->GetCellData()->GetArray(
-        sel->GetSelectionList()->GetName());
+      if (strcmp(sel->GetSelectionList()->GetName(), "vtkGlobalIds") == 0)
+        {
+        inScalars = input->GetCellData()->GetGlobalIds();
+        }
+      else if (strcmp(sel->GetSelectionList()->GetName(), "vtkIndices") == 0)
+        {
+        use_ids = true;
+        }
+      else
+        {
+        inScalars = input->GetCellData()->GetArray(
+          sel->GetSelectionList()->GetName());
+        }
       }
     else
       {
       inScalars = input->GetCellData()->GetScalars();
       }
     }
-  if (inScalars == NULL)
+  if (inScalars == NULL && !use_ids)
     {
     vtkErrorMacro("Could not figure out what array to threshold in.");
     return 1;
     }
   
   int inverse = 0;
-  if (sel->GetProperties()->Has(vtkSelection::INVERSE()))
+  if (sel->GetProperties()->Has(vtkSelectionNode::INVERSE()))
     {
-    inverse = sel->GetProperties()->Get(vtkSelection::INVERSE());
+    inverse = sel->GetProperties()->Get(vtkSelectionNode::INVERSE());
     }
 
   int passThrough = 0;
-  if (sel->GetProperties()->Has(vtkSelection::PRESERVE_TOPOLOGY()) &&
-      sel->GetProperties()->Get(vtkSelection::PRESERVE_TOPOLOGY()) != 0)
+  if (this->PreserveTopology)
     {
     passThrough = 1;
+    }
+
+  int comp_no = 0;
+  if (sel->GetProperties()->Has(vtkSelectionNode::COMPONENT_NUMBER()))
+    {
+    comp_no = sel->GetProperties()->Get(vtkSelectionNode::COMPONENT_NUMBER());
     }
 
   vtkIdType cellId, newCellId;
@@ -333,16 +310,32 @@ int vtkExtractSelectedThresholds::ExtractCells(
     cell = input->GetCell(cellId);
     cellPts = cell->GetPointIds();
     numCellPts = cell->GetNumberOfPoints();
-    
+
+    // BUG: This code misses the case where the threshold is contained
+    // completely within the cell but none of its points are inside
+    // the range.  Consider as an example the threshold range [1, 2]
+    // with a cell [0, 3].  
     if ( usePointScalars )
       {
       keepCell = 0;
+      int totalAbove = 0;
+      int totalBelow = 0;
       for ( i=0; 
             (i < numCellPts) && (passThrough || !keepCell); 
             i++)
         {
+        int above = 0; 
+        int below = 0;
         ptId = cellPts->GetId(i);
-        int inside = this->EvaluateValue( inScalars, ptId, lims );
+        int inside = this->EvaluateValue(
+          inScalars, comp_no, ptId, lims, &above, &below, NULL);
+        totalAbove += above;
+        totalBelow += below;
+        // Have we detected a cell that straddles the threshold?
+        if ((!inside) && (totalAbove && totalBelow))
+          {
+          inside = 1;
+          }
         if (passThrough && (inside ^ inverse))
           {
           pointInArray->SetValue(ptId, flag);
@@ -353,7 +346,7 @@ int vtkExtractSelectedThresholds::ExtractCells(
       }
     else //use cell scalars
       {
-      keepCell = this->EvaluateValue( inScalars, cellId, lims );
+      keepCell = this->EvaluateValue(inScalars, comp_no, cellId, lims);
       if (passThrough && (keepCell ^ inverse))
         {
         cellInArray->SetValue(cellId, flag);
@@ -408,12 +401,12 @@ int vtkExtractSelectedThresholds::ExtractCells(
 
 //----------------------------------------------------------------------------
 int vtkExtractSelectedThresholds::ExtractPoints(
-  vtkSelection *sel, 
+  vtkSelectionNode *sel, 
   vtkDataSet *input, 
   vtkDataSet *output)
 {
   //find the values to threshold within
-  vtkDoubleArray *lims = vtkDoubleArray::SafeDownCast(sel->GetSelectionList());
+  vtkDataArray *lims = vtkDataArray::SafeDownCast(sel->GetSelectionList());
   if (lims == NULL)
     {
     vtkErrorMacro(<<"No values to threshold with");
@@ -422,32 +415,49 @@ int vtkExtractSelectedThresholds::ExtractPoints(
 
   //find out what array we are suppose to threshold in
   vtkDataArray *inScalars = NULL;
+  bool use_ids = false;
   if (sel->GetSelectionList()->GetName())
     {
-    inScalars = input->GetPointData()->GetArray(
-      sel->GetSelectionList()->GetName());
+    if (strcmp(sel->GetSelectionList()->GetName(), "vtkGlobalIds") == 0)
+      {
+      inScalars = input->GetPointData()->GetGlobalIds();
+      }
+    else if (strcmp(sel->GetSelectionList()->GetName(), "vtkIndices") == 0)
+      {
+      use_ids = true;
+      }
+    else
+      {
+      inScalars = input->GetPointData()->GetArray(
+        sel->GetSelectionList()->GetName());
+      }
     }
   else
     {
     inScalars = input->GetPointData()->GetScalars();
     }
-  if (inScalars == NULL)
+  if (inScalars == NULL && !use_ids)
     {
     vtkErrorMacro("Could not figure out what array to threshold in.");
     return 1;
     }
   
   int inverse = 0;
-  if (sel->GetProperties()->Has(vtkSelection::INVERSE()))
+  if (sel->GetProperties()->Has(vtkSelectionNode::INVERSE()))
     {
-    inverse = sel->GetProperties()->Get(vtkSelection::INVERSE());
+    inverse = sel->GetProperties()->Get(vtkSelectionNode::INVERSE());
     }
 
   int passThrough = 0;
-  if (sel->GetProperties()->Has(vtkSelection::PRESERVE_TOPOLOGY()) &&
-      sel->GetProperties()->Get(vtkSelection::PRESERVE_TOPOLOGY()) != 0)
+  if (this->PreserveTopology)
     {
     passThrough = 1;
+    }
+
+  int comp_no = 0;
+  if (sel->GetProperties()->Has(vtkSelectionNode::COMPONENT_NUMBER()))
+    {
+    comp_no = sel->GetProperties()->Get(vtkSelectionNode::COMPONENT_NUMBER());
     }
 
   vtkIdType numPts = input->GetNumberOfPoints();
@@ -487,8 +497,8 @@ int vtkExtractSelectedThresholds::ExtractPoints(
     newPts->Allocate(numPts);
     outputUG->SetPoints(newPts);
 
-    outPD->CopyAllocate(inputPD);
     outPD->CopyGlobalIdsOn();
+    outPD->CopyAllocate(inputPD);
 
     originalPointIds = vtkIdTypeArray::New();
     originalPointIds->SetNumberOfComponents(1);
@@ -502,7 +512,7 @@ int vtkExtractSelectedThresholds::ExtractPoints(
   vtkIdType outPtCnt = 0;
   for (vtkIdType ptId = 0; ptId < numPts; ptId++)
     {
-    int keepPoint = this->EvaluateValue( inScalars, ptId, lims );
+    int keepPoint = this->EvaluateValue( inScalars, comp_no, ptId, lims );
     if (keepPoint ^ inverse)
       {
       if (passThrough)
@@ -538,37 +548,129 @@ void vtkExtractSelectedThresholds::PrintSelf(ostream& os, vtkIndent indent)
 
 }
 
-//----------------------------------------------------------------------------
-int vtkExtractSelectedThresholds::FillInputPortInformation(
-  int port, vtkInformation* info)
+namespace
 {
-  if (port==0)
+  template <class daT>
+  bool TestItem(vtkIdType numLims, daT* limsPtr, double value)
     {
-    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");    
+    for (int i = 0; i < numLims; i+=2)
+      {
+      if (value >= limsPtr[i] && value <= limsPtr[i+1])
+        {
+        return true;
+        }
+      }
+    return false;
     }
-  else
+
+  template <class daT>
+  bool TestItem(vtkIdType numLims, daT* limsPtr, double value,
+    int &above, int &below, int& inside)
     {
-    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkSelection");
-    info->Set(vtkAlgorithm::INPUT_IS_OPTIONAL(), 1);
+    bool keepCell = false;
+    for (vtkIdType i = 0; i < numLims; i+=2)
+      {
+      daT low = limsPtr[i];
+      daT high = limsPtr[i+1];
+      if (value >= low && value <= high)
+        {
+        keepCell = true;
+        ++inside;
+        }
+      else if (value < low)
+        {
+        ++below;
+        }
+      else if (value > high)
+        {
+        ++above;
+        }
+      }
+    return keepCell;
     }
-  return 1;
-}
-  
+};
 //----------------------------------------------------------------------------
 int vtkExtractSelectedThresholds::EvaluateValue(
-  vtkDataArray *scalars, vtkIdType id, vtkDoubleArray *lims)
+  vtkDataArray *scalars, int comp_no, vtkIdType id, vtkDataArray *lims)
 {
   int keepCell = 0;
   //check the value in the array against all of the thresholds in lims
   //if it is inside any, return true
-  for (int i = 0; i < lims->GetNumberOfTuples(); i+=2)
+  double value = 0.0;
+  if (comp_no < 0 && scalars)
     {
-    double value = scalars->GetComponent(id, 0);
-    if (value >= lims->GetValue(i) && value <= lims->GetValue(i+1))
+    // use magnitude.
+    int numComps = scalars->GetNumberOfComponents();
+    const double *tuple = scalars->GetTuple(id);
+    for (int cc=0; cc < numComps; cc++)
       {
-      keepCell = 1;
+      value += tuple[cc]*tuple[cc];
       }
+    value = sqrt(value);
     }
+  else
+    {
+    value = scalars? scalars->GetComponent(id, comp_no) :
+      static_cast<double>(id); /// <=== precision loss when using id.
+    }
+
+  void* rawLimsPtr = lims->GetVoidPointer(0);
+  vtkIdType numLims = lims->GetNumberOfComponents() * lims->GetNumberOfTuples();
+  switch (lims->GetDataType())
+    {
+    vtkTemplateMacro(
+      keepCell = TestItem<VTK_TT>(numLims,
+        static_cast<VTK_TT*>(rawLimsPtr),
+        value));
+    }
+  return keepCell;
+}
+
+
+//----------------------------------------------------------------------------
+int vtkExtractSelectedThresholds::EvaluateValue(
+  vtkDataArray *scalars, int comp_no, vtkIdType id, vtkDataArray *lims,
+  int *AboveCount, int *BelowCount, int *InsideCount)
+{
+  double value = 0.0;
+  if (comp_no < 0 && scalars)
+    {
+    // use magnitude.
+    int numComps = scalars->GetNumberOfComponents();
+    const double *tuple = scalars->GetTuple(id);
+    for (int cc=0; cc < numComps; cc++)
+      {
+      value += tuple[cc]*tuple[cc];
+      }
+    value = sqrt(value);
+    }
+  else
+    {
+    value = scalars? scalars->GetComponent(id, comp_no) :
+      static_cast<double>(id); /// <=== precision loss when using id.
+    }
+
+  int keepCell = 0;
+  //check the value in the array against all of the thresholds in lims
+  //if it is inside any, return true
+  int above = 0;
+  int below = 0;
+  int inside = 0;
+
+  void* rawLimsPtr = lims->GetVoidPointer(0);
+  vtkIdType numLims = lims->GetNumberOfComponents() * lims->GetNumberOfTuples();
+  switch (lims->GetDataType())
+    {
+    vtkTemplateMacro(
+      keepCell = TestItem<VTK_TT>(numLims,
+        static_cast<VTK_TT*>(rawLimsPtr),
+        value,
+        above, below, inside));
+    }
+
+  if (AboveCount) *AboveCount = above;
+  if (BelowCount) *BelowCount = below;
+  if (InsideCount) *InsideCount = inside;
   return keepCell;
 }
 

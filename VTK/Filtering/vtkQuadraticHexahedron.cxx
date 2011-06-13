@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkQuadraticHexahedron.cxx,v $
+  Module:    vtkQuadraticHexahedron.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -24,7 +24,6 @@
 #include "vtkQuadraticQuad.h"
 #include "vtkPoints.h"
 
-vtkCxxRevisionMacro(vtkQuadraticHexahedron, "$Revision: 1.10.10.1 $");
 vtkStandardNewMacro(vtkQuadraticHexahedron);
 
 //----------------------------------------------------------------------------
@@ -171,7 +170,7 @@ void vtkQuadraticHexahedron::Subdivide(vtkPointData *inPd, vtkCellData *inCd,
     {
     this->CellData->CopyData(inCd,cellId,i);
     }
-  
+
   //Interpolate new values
   double p[3];
   for ( numMidPts=0; numMidPts < 7; numMidPts++ )
@@ -323,7 +322,8 @@ int vtkQuadraticHexahedron::EvaluatePosition(double* x,
           pc[i] = pcoords[i];
           }
         }
-      this->EvaluateLocation(subId, pc, closestPoint, (double *)w);
+      this->EvaluateLocation(subId, pc, closestPoint,
+                             static_cast<double *>(w));
       dist2 = vtkMath::Distance2BetweenPoints(closestPoint,x);
       }
     return 0;
@@ -352,10 +352,11 @@ void vtkQuadraticHexahedron::EvaluateLocation(int& vtkNotUsed(subId),
 }
 
 //----------------------------------------------------------------------------
-int vtkQuadraticHexahedron::CellBoundary(int subId, double pcoords[3], 
-                                         vtkIdList *pts)
+int vtkQuadraticHexahedron::CellBoundary( int subId, 
+                                          double pcoords[3], 
+                                          vtkIdList *pts )
 {
-  for ( int i = 0; i < 8; ++ i ) // For each of the eight vertices of the hexhedron
+  for ( int i = 0; i < 8; ++ i ) // For each of the eight vertices of the hex
     {
     this->Hex->PointIds->SetId( i, this->PointIds->GetId( i ) );
     }
@@ -366,7 +367,7 @@ int vtkQuadraticHexahedron::CellBoundary(int subId, double pcoords[3],
 //----------------------------------------------------------------------------
 void vtkQuadraticHexahedron::Contour(double value, 
                                      vtkDataArray* cellScalars, 
-                                     vtkPointLocator* locator, 
+                                     vtkIncrementalPointLocator* locator,
                                      vtkCellArray *verts, 
                                      vtkCellArray* lines, 
                                      vtkCellArray* polys, 
@@ -548,7 +549,7 @@ void vtkQuadraticHexahedron::Derivatives(int vtkNotUsed(subId),
 // except that it cuts the hex to produce tetrahedra.
 void vtkQuadraticHexahedron::Clip(double value,
                                   vtkDataArray* cellScalars,
-                                  vtkPointLocator* locator, vtkCellArray* tets,
+                                  vtkIncrementalPointLocator* locator, vtkCellArray* tets,
                                   vtkPointData* inPd, vtkPointData* outPd,
                                   vtkCellData* inCd, vtkIdType cellId, 
                                   vtkCellData* outCd, int insideOut)
@@ -701,6 +702,11 @@ void vtkQuadraticHexahedron::InterpolationDerivs(double pcoords[3],
   derivs[57] = -0.5*t*rp*sm;
   derivs[58] = -0.5*t*rp*sp;
   derivs[59] = -0.5*t*rm*sp;
+
+  // we compute derivatives in in [-1; 1] but we need them in [ 0; 1]  
+  for(int i = 0; i < 60; i++)
+    derivs[i] *= 2;  
+
 }
 
 //----------------------------------------------------------------------------

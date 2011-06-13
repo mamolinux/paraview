@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestRandomGraphSource.cxx,v $
+  Module:    TestRandomGraphSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,17 +12,18 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
+#include "vtkAdjacentVertexIterator.h"
 #include "vtkBitArray.h"
 #include "vtkGraph.h"
-#include "vtkGraphIdList.h"
 #include "vtkIdTypeArray.h"
 #include "vtkRandomGraphSource.h"
-
 #include "vtkSmartPointer.h"
+
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
@@ -77,15 +78,15 @@ int TestRandomGraphSource(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
   stack->SetNumberOfTuples(g->GetNumberOfVertices());
   vtkIdType top = 0;
   stack->SetValue(top, 0);
-  VTK_CREATE(vtkGraphIdList, adj);
+  VTK_CREATE(vtkAdjacentVertexIterator, adj);
   while (top >= 0)
     {
     vtkIdType u = stack->GetValue(top);
     top--;
     g->GetAdjacentVertices(u, adj);
-    for (int ind = 0; ind < adj->GetNumberOfIds(); ind++)
+    while (adj->HasNext())
       {
-      vtkIdType v = adj->GetId(ind);
+      vtkIdType v = adj->Next();
       if (!visited->GetValue(v))
         {
         visited->SetValue(v, 1);

@@ -1,8 +1,14 @@
 PROJECT(PVServerCommon)
-IF(COMMAND CMAKE_POLICY)
-  CMAKE_POLICY(SET CMP0003 NEW)
-ENDIF(COMMAND CMAKE_POLICY)
 INCLUDE_REGULAR_EXPRESSION("^vtk.*$")
+
+# needed by vtkExportKit.cmake
+SET(VTK_INSTALL_PACKAGE_DIR_CM24 ${PV_INSTALL_LIB_DIR})
+SET(VTK_INSTALL_PACKAGE_DIR ${PV_INSTALL_LIB_DIR})
+
+# Any build configured headers should be added to this 
+# variable so that they also get installed.
+SET (dynamicHeaders)
+
 
 SET(KIT PVServerCommon)
 SET(KIT_UPCASE "PVSERVERCOMMON")
@@ -30,17 +36,22 @@ SET(Kit_SRCS
   vtkClientConnection.cxx
   vtkConnectionIterator.cxx
   vtkMPISelfConnection.cxx
+  vtkMultiProcessControllerHelper.cxx
+  vtkPriorityHelper.cxx
   vtkProcessModuleConnection.cxx
   vtkProcessModuleConnectionManager.cxx
   vtkProcessModule.cxx
   vtkProcessModuleGUIHelper.cxx
+  vtkPVAlgorithmPortsInformation.cxx
   vtkPVArrayInformation.cxx
   vtkPVCacheSizeInformation.cxx
   vtkPVClassNameInformation.cxx
   vtkPVClientServerIdCollectionInformation.cxx
   vtkPVCompositeDataInformation.cxx
+  vtkPVCompositeDataInformationIterator.cxx
   vtkPVDataInformation.cxx
   vtkPVDataSetAttributesInformation.cxx
+  vtkPVDataSizeInformation.cxx
   vtkPVDisplayInformation.cxx
   vtkPVEnvironmentInformation.cxx
   vtkPVEnvironmentInformationHelper.cxx
@@ -48,13 +59,18 @@ SET(Kit_SRCS
   vtkPVFileInformationHelper.cxx
   vtkPVGenericAttributeInformation.cxx
   vtkPVInformation.cxx
-  vtkPVNumberOfOutputsInformation.cxx
   vtkPVOpenGLExtensionsInformation.cxx
+  vtkPVPlugin.cxx
+  vtkPVPluginInformation.cxx
   vtkPVPluginLoader.cxx
   vtkPVProgressHandler.cxx
+  vtkPVPythonModule.cxx
   vtkPVSelectionInformation.cxx
   vtkPVServerInformation.cxx
   vtkPVServerOptions.cxx
+  vtkPVSILInformation.cxx
+  vtkPVTemporalDataInformation.cxx
+  vtkPVTestUtilities.cxx
   vtkPVTimerInformation.cxx
   vtkRemoteConnection.cxx
   vtkSelectionConverter.cxx
@@ -62,38 +78,66 @@ SET(Kit_SRCS
   vtkSelfConnection.cxx
   vtkServerConnection.cxx
   vtkStringList.cxx  
+  vtkSynchronousMPISelfConnection.cxx
   vtkUndoElement.cxx
   vtkUndoSet.cxx
   vtkUndoStack.cxx
+  vtkPVServerManagerPluginInterface.cxx
+  vtkPVPythonPluginInterface.cxx
 
 # these files seem to be socket related, so for Cray Xt3/Catamount they probably have to 
 # be excluded, e.g. via IF(HAVE_SOCKETS) coming from VTK/Parallel/VTKParallelCMakeTests.cmake, Alex
     vtkMPIMToNSocketConnection.cxx
     vtkMPIMToNSocketConnectionPortInformation.cxx
     vtkPVServerSocket.cxx )
+  
+IF (VTK_USE_N_WAY_ARRAYS)
 
+ENDIF (VTK_USE_N_WAY_ARRAYS)
 
+IF (VTK_USE_MPI)
+  INCLUDE_DIRECTORIES(${MPI_INCLUDE_PATH})
+  SET (Kit_SRCS ${Kit_SRCS}
+    vtkPVMPICommunicator.cxx)
+  SET_SOURCE_FILES_PROPERTIES(
+    vtkPVMPICommunicator.cxx
+    WRAP_EXCLUDE)
+  IF (MPI_LIBRARY) 
+    SET(KIT_LIBS ${KIT_LIBS} "${MPI_LIBRARY}")   
+  ELSE (MPI_LIBRARY)   
+    MESSAGE("Could not find the required MPI libraries")
+  ENDIF (MPI_LIBRARY)   
+  IF (MPI_EXTRA_LIBRARY)   
+    SET(KIT_LIBS ${KIT_LIBS} "${MPI_EXTRA_LIBRARY}")   
+  ENDIF (MPI_EXTRA_LIBRARY) 
+ENDIF (VTK_USE_MPI)
 
 # Abstract and Wrap exclude
 SET_SOURCE_FILES_PROPERTIES(
   vtkCellIntegrator.cxx
-  vtkPVCreateProcessModule
-  vtkPVInformation
   vtkProcessModuleConnection
   vtkProcessModuleGUIHelper
+  vtkPVCreateProcessModule
+  vtkPVInformation
+  vtkPVPlugin.cxx
   vtkRemoteConnection
   vtkUndoElement
+  vtkPVServerManagerPluginInterface
+  vtkPVPythonPluginInterface
   ABSTRACT
   )
 SET_SOURCE_FILES_PROPERTIES(
   vtkCommandOptionsXMLParser.cxx
   vtkConnectionIterator.cxx
-  vtkPVProgressHandler.cxx
-  vtkStringList.cxx
+  vtkPVCreateProcessModule
   vtkPVOptionsXMLParser.cxx
+  vtkPVPlugin.cxx
   vtkPVServerOptions.cxx
   vtkPVServerSocket.cxx
-  vtkPVCreateProcessModule
+  vtkPVTestUtilities.cxx
+  vtkPVServerManagerPluginInterface.cxx
+  vtkPVPythonPluginInterface.cxx
+  # vtkStringList.cxx
   WRAP_EXCLUDE
   )
 
@@ -112,6 +156,12 @@ ENDIF (VTK_USE_X)
 
 SET(VTK_WRAP_HINTS ${CMAKE_CURRENT_SOURCE_DIR}/hints)
 
+# Include PVCommandOptions_SRCS in the Kit_SRCS -nix
+SET (Kit_SRCS
+      ${Kit_SRCS}
+      ${PVCommandOptions_SRCS} 
+    )
+  
 # Setup vtkInstantiator registration for this library's classes.
 INCLUDE(${ParaView_SOURCE_DIR}/VTK/CMake/vtkMakeInstantiator.cmake)
 VTK_MAKE_INSTANTIATOR3(vtk${KIT}Instantiator KitInstantiator_SRCS
@@ -132,7 +182,7 @@ INCLUDE(${VTK_CMAKE_DIR}/vtkExportKit.cmake)
 VTK_EXPORT_KIT("${KIT}" "${KIT_UPCASE}" "${Kit_SRCS}")
 SET(VTK_BINARY_DIR "${_VTK_BINARY_DIR}")
 
-
+SET (dynamicHeaders "${dynamicHeaders};${PVServerCommon_BINARY_DIR}/vtkPVPaths.h")
 CONFIGURE_FILE(${PVServerCommon_SOURCE_DIR}/vtkPVPaths.h.in
   ${PVServerCommon_BINARY_DIR}/vtkPVPaths.h
   ESCAPE_QUOTES)
@@ -150,22 +200,30 @@ ADD_LIBRARY(vtk${KIT}
 TARGET_LINK_LIBRARIES(vtk${KIT}
   vtkHybridCS vtkParallelCS vtkInfovisCS KWCommon vtksys
   ${PARAVIEW_HDF5_LIBRARIES}
+  ${KIT_LIBS}
   vtkClientServer
   vtkPVCommandOptions)
 
+# for vtkPVFileInformation
+IF(WIN32)
+  TARGET_LINK_LIBRARIES(vtk${KIT} mpr)
+ENDIF(WIN32)
 IF(MINGW)
   TARGET_LINK_LIBRARIES(vtk${KIT} uuid ole32)
 ENDIF(MINGW)
+IF(APPLE)
+  TARGET_LINK_LIBRARIES (vtk${KIT} "-framework CoreServices")
+ENDIF(APPLE)
 
 IF (PARAVIEW_ENABLE_PYTHON)
   SET(Kit_PYTHON_EXTRA_SRCS)
 
-  SET (Kit_SRCS
-      ${Kit_SRCS}
-      ${PVCommandOptions_SRCS} 
-    )
+#    SET (Kit_SRCS
+#       ${Kit_SRCS}
+#       ${PVCommandOptions_SRCS} 
+#     )
   SET(KIT_PYTHON_LIBS
-    vtkCommonPythonD vtkPVServerCommon vtk${KIT}CS
+    vtkCommonPythonD vtkFilteringPythonD vtkIOPythonD vtkPVServerCommon vtk${KIT}CS
     )
   # Tell vtkWrapPython.cmake to set VTK_PYTHON_LIBRARIES for us.
   SET(VTK_WRAP_PYTHON_FIND_LIBS 1)
@@ -176,10 +234,11 @@ IF (PARAVIEW_ENABLE_PYTHON)
   IF(VTKPythonWrapping_INSTALL_BIN_DIR)
     SET(VTK_INSTALL_NO_LIBRARIES)
   ENDIF(VTKPythonWrapping_INSTALL_BIN_DIR)
+
   SET(VTK_INSTALL_LIB_DIR "${VTKPythonWrapping_INSTALL_LIB_DIR}")
   SET(VTK_INSTALL_BIN_DIR "${VTKPythonWrapping_INSTALL_BIN_DIR}")
-  STRING(REGEX REPLACE "^/" "" VTK_INSTALL_LIB_DIR_CM24 "${VTK_INSTALL_LIB_DIR}")
-  STRING(REGEX REPLACE "^/" "" VTK_INSTALL_BIN_DIR_CM24 "${VTK_INSTALL_BIN_DIR}")
+  SET(VTK_INSTALL_LIB_DIR_CM24 "${VTKPythonWrapping_INSTALL_LIB_DIR}")
+  SET(VTK_INSTALL_BIN_DIR_CM24 "${VTKPythonWrapping_INSTALL_BIN_DIR}")
 
   # include python wrapping from VTK
   INCLUDE(KitCommonPythonWrapBlock)
@@ -195,19 +254,24 @@ IF(NOT PV_INSTALL_NO_LIBRARIES)
       ${temp_TO_INSTALL}
       vtk${KIT}Python)
   ENDIF (PARAVIEW_ENABLE_PYTHON)
-    
-  IF(PV_INSTALL_HAS_CMAKE_24)
-    INSTALL(TARGETS ${temp_TO_INSTALL}
-      RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR_CM24} COMPONENT Runtime
-      LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR_CM24} COMPONENT Runtime
-      ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR_CM24} COMPONENT Development)
-  ELSE(PV_INSTALL_HAS_CMAKE_24)
-    INSTALL_TARGETS(${PV_INSTALL_LIB_DIR}
-      ${temp_TO_INSTALL}
-      )
-  ENDIF(PV_INSTALL_HAS_CMAKE_24)
 
+  INSTALL(TARGETS ${temp_TO_INSTALL}
+    RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
+    LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
+    ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
 ENDIF(NOT PV_INSTALL_NO_LIBRARIES)
+
+# Development files install
+IF (NOT PV_INSTALL_NO_DEVELOPMENT)
+  GLOB_INSTALL_DEVELOPMENT(
+      ${CMAKE_CURRENT_SOURCE_DIR}
+      ${PV_INSTALL_INCLUDE_DIR} 
+      "*.h;*.hxx;*.txx")
+  INSTALL(
+      FILES ${dynamicHeaders}
+      DESTINATION ${PV_INSTALL_INCLUDE_DIR}
+      COMPONENT Development)
+ENDIF (NOT PV_INSTALL_NO_DEVELOPMENT)
 
 IF(BUILD_TESTING)
   SUBDIRS(Testing)

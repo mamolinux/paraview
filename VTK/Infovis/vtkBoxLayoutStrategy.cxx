@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkBoxLayoutStrategy.cxx,v $
+  Module:    vtkBoxLayoutStrategy.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,27 +12,29 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 
 #include "vtkBoxLayoutStrategy.h"
+
+#include "vtkAdjacentVertexIterator.h"
+#include "vtkCellArray.h"
+#include "vtkCellData.h"
+#include "vtkDataArray.h"
+#include "vtkFloatArray.h"
+#include "vtkMath.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkObjectFactory.h"
+#include "vtkPointData.h"
+#include "vtkPoints.h"
+#include "vtkSmartPointer.h"
+#include "vtkTree.h"
 #include "vtkTreeDFSIterator.h"
 
-#include <vtkCellArray.h>
-#include <vtkCellData.h>
-#include <vtkMath.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-#include <vtkFloatArray.h>
-#include <vtkDataArray.h>
-
-#include "vtkTree.h"
-
-vtkCxxRevisionMacro(vtkBoxLayoutStrategy, "$Revision: 1.3 $");
 vtkStandardNewMacro(vtkBoxLayoutStrategy);
 
 vtkBoxLayoutStrategy::vtkBoxLayoutStrategy()
@@ -43,14 +45,26 @@ vtkBoxLayoutStrategy::~vtkBoxLayoutStrategy()
 {
 }
 
-void vtkBoxLayoutStrategy::Layout(vtkTree *inputTree, 
-  vtkDataArray *coordsArray)
+void vtkBoxLayoutStrategy::Layout(
+    vtkTree* inputTree,
+    vtkDataArray* coordsArray,
+    vtkDataArray* vtkNotUsed(sizeArray))
 {
-  vtkTreeDFSIterator* dfs = vtkTreeDFSIterator::New();
+  if (!inputTree)
+    {
+    return;
+    }
+  if (!coordsArray)
+    {
+    vtkErrorMacro("Area array not defined.");
+    return;
+    }
+  vtkSmartPointer<vtkTreeDFSIterator> dfs =
+    vtkSmartPointer<vtkTreeDFSIterator>::New();
   dfs->SetTree(inputTree);
   float coords[4];
-  vtkIdType nchildren;
-  const vtkIdType* children;
+  vtkSmartPointer<vtkAdjacentVertexIterator> children =
+    vtkSmartPointer<vtkAdjacentVertexIterator>::New();
   while (dfs->HasNext())
     {
     vtkIdType vertex = dfs->Next();
@@ -58,6 +72,10 @@ void vtkBoxLayoutStrategy::Layout(vtkTree *inputTree,
       {
       coords[0] = 0; coords[1] = 1; coords[2] = 0; coords[3] = 1;
       coordsArray->SetTuple(vertex, coords);
+      inputTree->GetPoints()->SetPoint(vertex,
+        (coords[0] + coords[1])/2.0,
+        (coords[2] + coords[3])/2.0,
+        0.0);
       }
     double doubleCoords[4];
     coordsArray->GetTuple(vertex, doubleCoords);
@@ -73,53 +91,56 @@ void vtkBoxLayoutStrategy::Layout(vtkTree *inputTree,
     float xSpace = parentMaxX - parentMinX;
     float ySpace = parentMaxY - parentMinY;
 
-    inputTree->GetChildren(vertex, nchildren, children);
-    if (nchildren > 0)
+    vtkIdType nchildren = inputTree->GetNumberOfChildren(vertex);
+    if (!inputTree->IsLeaf(vertex))
       {
       // Divide the available space with simple algo
-      int xDivisions = (int)(sqrt((float)nchildren)+1); // Ceiling
+      int xDivisions =
+        static_cast<int>(sqrt(static_cast<double>(nchildren))+1); // Ceiling
       int yDivisions = xDivisions;
-       
+
       // Okay try shrinking the bounds
       if ((xDivisions-1)*yDivisions >= nchildren)
         --xDivisions;
       if (xDivisions*(yDivisions-1) >= nchildren)
         --yDivisions;
-        
+
+      // Get the children
+      inputTree->GetChildren(vertex, children);
+
       // Now break up the space evenly and pack
       float xDelta = xSpace / xDivisions;
       float yDelta = ySpace / yDivisions;
-      int childIndex = 0;
       for (int i = 0; i < yDivisions; i++)
         {
         for (int j = 0; j < xDivisions; j++)
           {
           // Check to see if we have more children
-          if (childIndex >= nchildren)
+          if (!children->HasNext())
             {
             break;
             }
-          
+          vtkIdType child = children->Next();
+
           // Give children their positions
-          coords[0] = 
+          coords[0] =
             parentMinX + xDelta * j;// minX
-          coords[1] = 
+          coords[1] =
             parentMinX + xDelta * (j + 1.0);// maxX
-          coords[2] = 
+          coords[2] =
             parentMinY + ySpace - yDelta * (i + 1.0);// minY
-          coords[3] = 
+          coords[3] =
             parentMinY + ySpace - yDelta*i;// maxY
-          
-          int id = children[childIndex];
-          coordsArray->SetTuple(id, coords);
-        
-          // Increment child count
-          ++childIndex;
+
+          coordsArray->SetTuple(child, coords);
+          inputTree->GetPoints()->SetPoint(child,
+            (coords[0] + coords[1])/2.0,
+            (coords[2] + coords[3])/2.0,
+            0.0);
           }
         }
       }
     }
-  dfs->Delete();
 }
 
 void vtkBoxLayoutStrategy::PrintSelf(ostream& os, vtkIndent indent)

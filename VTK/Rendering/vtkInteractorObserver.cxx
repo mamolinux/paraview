@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkInteractorObserver.cxx,v $
+  Module:    vtkInteractorObserver.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -21,7 +21,6 @@
 #include "vtkRenderWindowInteractor.h"
 #include "vtkObserverMediator.h" 
 
-vtkCxxRevisionMacro(vtkInteractorObserver, "$Revision: 1.36 $");
 
 vtkCxxSetObjectMacro(vtkInteractorObserver,DefaultRenderer,vtkRenderer);
 
@@ -44,7 +43,7 @@ vtkInteractorObserver::vtkInteractorObserver()
   this->CurrentRenderer = NULL;
   this->DefaultRenderer = NULL;
 
-  this->Priority = 0.0;
+  this->Priority = 0.0f;
 
   this->KeyPressActivation = 1;
   this->KeyPressActivationValue = 'i';
@@ -315,6 +314,11 @@ void vtkInteractorObserver::ReleaseFocus()
 //----------------------------------------------------------------------------
 int vtkInteractorObserver::RequestCursorShape(int requestedShape)
 {
+  if ( !this->Interactor )
+    {
+    return 0;
+    }
+    
   if ( ! this->ObserverMediator )
     {
     this->ObserverMediator = this->Interactor->GetObserverMediator();

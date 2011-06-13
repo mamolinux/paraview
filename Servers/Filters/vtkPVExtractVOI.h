@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVExtractVOI.h,v $
+  Module:    vtkPVExtractVOI.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -37,7 +37,7 @@ class VTK_EXPORT vtkPVExtractVOI : public vtkDataSetAlgorithm
 
 public:
   static vtkPVExtractVOI *New();
-  vtkTypeRevisionMacro(vtkPVExtractVOI,vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkPVExtractVOI,vtkDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

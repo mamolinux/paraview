@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkTimeToTextConvertor.h,v $
+  Module:    vtkTimeToTextConvertor.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -29,7 +29,7 @@ class VTK_EXPORT vtkTimeToTextConvertor : public vtkTableAlgorithm
 {
 public:
   static vtkTimeToTextConvertor* New();
-  vtkTypeRevisionMacro(vtkTimeToTextConvertor, vtkTableAlgorithm);
+  vtkTypeMacro(vtkTimeToTextConvertor, vtkTableAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -38,6 +38,16 @@ public:
   // Default is "Time: %f".
   vtkSetStringMacro(Format);
   vtkGetStringMacro(Format);
+
+  // Description:
+  // Apply a translation to the time
+  vtkSetMacro(Shift, double);
+  vtkGetMacro(Shift, double);
+
+  // Description:
+  // Apply a scale to the time.
+  vtkSetMacro(Scale, double);
+  vtkGetMacro(Scale, double);
 
 // BTX
 protected:
@@ -53,7 +63,10 @@ protected:
                                  vtkInformationVector **inputVector,
                                  vtkInformationVector *outputVector);
 
-  char* Format;
+  char  *Format;
+  double Shift;
+  double Scale;
+
 private:
   vtkTimeToTextConvertor(const vtkTimeToTextConvertor&); // Not implemented
   void operator=(const vtkTimeToTextConvertor&); // Not implemented

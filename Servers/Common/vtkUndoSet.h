@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkUndoSet.h,v $
+  Module:    vtkUndoSet.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -39,7 +39,7 @@ class VTK_EXPORT vtkUndoSet : public vtkObject
 {
 public:
   static vtkUndoSet* New();
-  vtkTypeRevisionMacro(vtkUndoSet, vtkObject);
+  vtkTypeMacro(vtkUndoSet, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

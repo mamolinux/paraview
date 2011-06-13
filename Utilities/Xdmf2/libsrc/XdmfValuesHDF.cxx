@@ -2,9 +2,9 @@
 /*                               XDMF                              */
 /*                   eXtensible Data Model and Format */
 /*                                                                 */
-/*  Id : $Id: XdmfValuesHDF.cxx,v 1.5 2007/07/12 16:51:10 dave.demarle Exp $  */
-/*  Date : $Date: 2007/07/12 16:51:10 $ */
-/*  Version : $Revision: 1.5 $ */
+/*  Id : Id  */
+/*  Date : $Date$ */
+/*  Version : $Revision$ */
 /*                                                                 */
 /*  Author:                                                        */
 /*     Jerry A. Clarke                                             */
@@ -53,6 +53,8 @@ XdmfValuesHDF::Read(XdmfArray *anArray){
         return(NULL);
     }
     XDMF_WORD_TRIM(DataSetName);
+    //! Possible Read from DSM. Make sure we're connected.
+    if(!this->DsmBuffer) this->SetDsmBuffer(anArray->GetDsmBuffer());
     XdmfDebug("Opening HDF5 Data for Reading : " << DataSetName);
     // Allocate Array if Necessary
     if(!RetArray){
@@ -66,6 +68,7 @@ XdmfValuesHDF::Read(XdmfArray *anArray){
         RetArray->CopySelection(this->DataDesc);
         RetArray->Allocate();
     }
+    H5.SetDsmBuffer(this->DsmBuffer);
     if( H5.Open( DataSetName, "r" ) == XDMF_FAIL ) {
         XdmfErrorMessage("Can't Open Dataset " << DataSetName);
         if(!anArray) delete RetArray;
@@ -82,8 +85,12 @@ XdmfValuesHDF::Read(XdmfArray *anArray){
                 // Select the HyperSlab from HDF5
                 Rank = this->DataDesc->GetHyperSlab( Start, Stride, Count );
                 H5.SelectHyperSlab( Start, Stride, Count );
-                RetArray->SetShape(Rank, Count);
-                RetArray->SelectAll();
+                if(RetArray->GetSelectionSize() < H5.GetSelectionSize()){
+                    XdmfErrorMessage("Return Array No Large Enough to Hold Selected Data");
+                    RetArray->SetShapeFromSelection(&H5);
+                }
+                // RetArray->SetShape(Rank, Count);
+                // RetArray->SelectAll();
             } else {
                 XdmfInt64  NumberOfCoordinates;
                 XdmfInt64  *Coordinates;
@@ -97,7 +104,7 @@ XdmfValuesHDF::Read(XdmfArray *anArray){
                 delete Coordinates;
                 }
             }
-
+        XdmfDebug("Reading " << H5.GetSelectionSize() << " into Array of " << RetArray->GetSelectionSize() );
         if( H5.Read(RetArray) == NULL ){
             XdmfErrorMessage("Can't Read Dataset " << DataSetName);
             if(!anArray) delete RetArray;
@@ -116,10 +123,32 @@ XdmfValuesHDF::Write(XdmfArray *anArray, XdmfConstString aHeavyDataSetName){
     char* hds;
     XdmfHDF H5;
 
+    H5.SetWorkingDirectory(this->DOM->GetWorkingDirectory());
     if(!aHeavyDataSetName) aHeavyDataSetName = this->GetHeavyDataSetName();
     if(!aHeavyDataSetName){
-        aHeavyDataSetName = "Xdmf.h5:/Data";
+        if(anArray->GetHeavyDataSetName())
+          {
+          aHeavyDataSetName = (XdmfConstString)anArray->GetHeavyDataSetName();
+          }
+        else
+          {
+          static char FName[256];
+          sprintf(FName, "%s", this->DOM->GetOutputFileName());
+          char *ext = strstr(FName, ".xmf");
+          const char *NewExt = ".h5:/Data";
+          if (ext && ext < FName+(256-strlen(NewExt)))
+            {
+            sprintf(ext, "%s", NewExt);
+            aHeavyDataSetName = this->GetUniqueName(FName);
+            }
+          else
+            {
+            aHeavyDataSetName = this->GetUniqueName("Xdmf.h5:/Data");
+            }
+          }
     }
+    // Possible Write to DSM. Make sure we're connected
+    if(!this->DsmBuffer) this->SetDsmBuffer(anArray->GetDsmBuffer());
     XdmfDebug("Writing Values to " << aHeavyDataSetName);
     if(!this->DataDesc ){
         XdmfErrorMessage("DataDesc has not been set");
@@ -132,9 +161,11 @@ XdmfValuesHDF::Write(XdmfArray *anArray, XdmfConstString aHeavyDataSetName){
     XDMF_STRING_DUPLICATE(hds, aHeavyDataSetName);
     XDMF_WORD_TRIM( hds );
     this->Set("CDATA", hds);
+    H5.SetCompression(anArray->GetCompression());
     H5.CopyType(this->DataDesc);
     H5.CopyShape(this->DataDesc);
     H5.CopySelection(this->DataDesc);
+    H5.SetDsmBuffer(this->DsmBuffer);
     if(H5.Open(hds, "rw") == XDMF_FAIL){
         XdmfErrorMessage("Error Opening " << hds << " for Writing");
         delete [] hds ;
@@ -149,4 +180,31 @@ XdmfValuesHDF::Write(XdmfArray *anArray, XdmfConstString aHeavyDataSetName){
     H5.Close();
     delete [] hds;
     return(XDMF_SUCCESS);
+}
+
+XdmfString XdmfValuesHDF::DataItemFromHDF(XdmfConstString H5DataSet){
+    XdmfHDF         H5;
+    ostrstream      StringOutput;
+    char            *Ptr;
+    static XdmfString ReturnString = NULL;
+
+    if(H5.Open(H5DataSet, "r") == XDMF_FAIL){
+        XdmfErrorMessage("Can't open H5 Dataset " << H5DataSet << " for reading");
+        return(NULL);
+    }
+    StringOutput << "<DataItem NumberType=\"";
+    StringOutput << XdmfTypeToClassString(H5.GetNumberType());
+    StringOutput << "\" Precision=\"";
+    StringOutput << H5.GetElementSize();
+    StringOutput << "\" Dimensions=\"";
+    StringOutput << H5.GetShapeAsString();
+    StringOutput << "\">" << H5DataSet << "</DataItem>";
+    StringOutput << ends;
+    H5.Close();
+
+    if ( ReturnString != NULL ) delete [] ReturnString;
+    Ptr = StringOutput.str();
+    ReturnString = new char[strlen(Ptr) + 2 ];
+    strcpy( ReturnString, Ptr );
+    return(ReturnString);
 }

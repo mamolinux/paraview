@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkParse.y,v $
+  Module:    vtkParse.y
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -132,17 +132,17 @@ char *vtkstrdup(const char *in)
   
 #define YYMAXDEPTH 1000
 
-  void checkSigSize(char *arg)
+  void checkSigSize(const char *arg)
     {
     if (strlen(currentFunction->Signature) + strlen(arg) + 3 > 
         sigAllocatedLength)
       {
       currentFunction->Signature = (char *)
-	realloc(currentFunction->Signature, sigAllocatedLength*2);
+        realloc(currentFunction->Signature, sigAllocatedLength*2);
       sigAllocatedLength = sigAllocatedLength*2;
       }
     } 
-  void preSig(char *arg)
+  void preSig(const char *arg)
     {
     if (!currentFunction->Signature)
       {
@@ -159,7 +159,7 @@ char *vtkstrdup(const char *in)
       free(tmp);
       }
     }
-  void postSig(char *arg)
+  void postSig(const char *arg)
     {
     if (!currentFunction->Signature)
       {
@@ -200,7 +200,11 @@ char *vtkstrdup(const char *in)
 %union{
   char *str;
   int   integer;
-  }
+  struct {
+    char* name;
+    int external;
+  } vtkid;
+}
 
 %token CLASS
 %token PUBLIC
@@ -268,12 +272,24 @@ char *vtkstrdup(const char *in)
 %token ViewportCoordinateMacro
 %token WorldCoordinateMacro
 %token TypeMacro
+%token VTK_WRAP_EXTERN
 
 %%
 /*
  * Here is the start of the grammer
  */
 strt: maybe_other class_def maybe_other;
+
+vtk_id : VTK_ID VTK_WRAP_EXTERN 
+         {
+           ($<vtkid>$).name = $<str>1;
+           ($<vtkid>$).external = 1;
+         }
+       | VTK_ID 
+         {
+           ($<vtkid>$).name = $<str>1;
+           ($<vtkid>$).external = 0;
+         };
 
 class_def : CLASS VTK_ID 
       {
@@ -300,58 +316,58 @@ function: '~' func { preSig("~"); }
       | type func 
          {
          currentFunction->ReturnType = $<integer>1;
-	 } 
+         } 
       | type CONST func 
          {
          currentFunction->ReturnType = $<integer>1;
-	 } 
+         } 
       | VIRTUAL type CONST func 
          {
          preSig("virtual ");
          currentFunction->ReturnType = $<integer>2;
-	 }
+         }
       | VIRTUAL type func 
          {
          preSig("virtual ");
          currentFunction->ReturnType = $<integer>2;
-	 }
+         }
       | VIRTUAL func
          {
          preSig("virtual ");
-	 };
+         };
 
 operator:
         operator_sig
          {
          output_function();
-	 }
+         }
       | type operator_sig
          {
          currentFunction->ReturnType = $<integer>1;
          output_function();
-	 }
+         }
       | type CONST operator_sig
          {
          currentFunction->ReturnType = $<integer>1;
          output_function();
-	 }
+         }
       | VIRTUAL type CONST operator_sig
          {
          preSig("virtual ");
          currentFunction->ReturnType = $<integer>2;
          output_function();
-	 }
+         }
       | VIRTUAL type operator_sig
          {
          preSig("virtual ");
          currentFunction->ReturnType = $<integer>2;
          output_function();
-	 }
+         }
       | VIRTUAL operator_sig
          {
          preSig("virtual ");
          output_function();
-	 };
+         };
 
 operator_sig: OPERATOR maybe_other_no_semi ';'
     {
@@ -382,7 +398,7 @@ const_mod: CONST {postSig("const ");};
 
 static_mod: STATIC {postSig("static ");};
 
-any_id: VTK_ID {postSig($<str>1);} | ID {postSig($<str>1);};
+any_id: vtk_id {postSig(($<vtkid>1).name);} | ID {postSig($<str>1);};
 
 func_body: ';' 
     | '{' maybe_other '}' ';' 
@@ -398,13 +414,13 @@ arg: type
     {
       currentFunction->ArgCounts[currentFunction->NumberOfArguments] = 0; 
       currentFunction->ArgTypes[currentFunction->NumberOfArguments] = 
-	$<integer>1;} 
+        $<integer>1;} 
   | type var_id 
     {
       currentFunction->ArgCounts[currentFunction->NumberOfArguments] = 
-	$<integer>2 / 0x10000; 
+        $<integer>2 / 0x10000; 
       currentFunction->ArgTypes[currentFunction->NumberOfArguments] = 
-	$<integer>1 + $<integer>2 % 0x10000;
+        $<integer>1 + $<integer>2 % 0x10000;
     } opt_var_assign
   | VAR_FUNCTION 
     { 
@@ -488,21 +504,24 @@ type_primitive:
       sprintf(ctmpid,"%s ",$<str>1);
       postSig(ctmpid);
       $<integer>$ = 0x8;} |
-  VTK_ID  
+  vtk_id  
     { 
       char ctmpid[2048];
-      sprintf(ctmpid,"%s ",$<str>1);
+      sprintf(ctmpid,"%s ",($<vtkid>1).name);
       postSig(ctmpid);
       $<integer>$ = 0x9; 
       currentFunction->ArgClasses[currentFunction->NumberOfArguments] =
-        vtkstrdup($1); 
+        vtkstrdup(($<vtkid>1).name); 
+      currentFunction->ArgExternals[currentFunction->NumberOfArguments] =
+        ($<vtkid>1).external;
       /* store the string into the return value just in case we need it */
       /* this is a parsing hack because the first "type" parser will */
       /* possibly be ht ereturn type of the first argument */
       if ((!currentFunction->ReturnClass) && 
           (!currentFunction->NumberOfArguments)) 
         { 
-        currentFunction->ReturnClass = vtkstrdup($1); 
+        currentFunction->ReturnClass = vtkstrdup(($<vtkid>1).name); 
+        currentFunction->ReturnExternal = ($<vtkid>1).external;
         }
     } |
   IdType { postSig("vtkIdType "); $<integer>$ = 0xA;} |
@@ -1016,7 +1035,58 @@ macro:
    currentFunction->Signature = (char *)malloc(2048);
    sigAllocatedLength = 2048;
    sprintf(currentFunction->Signature, "%s *NewInstance ();",
-	   $<str>3);
+           $<str>3);
+   sprintf(temps,"NewInstance"); 
+   currentFunction->Name = vtkstrdup(temps);
+   currentFunction->NumberOfArguments = 0;
+   currentFunction->ReturnType = 0x309;
+   currentFunction->ReturnClass = vtkstrdup($<str>3);
+   output_function();
+
+   if ( data.IsConcrete )
+     {
+     currentFunction->Signature = (char *)malloc(2048);
+     sigAllocatedLength = 2048;
+     sprintf(currentFunction->Signature, "%s *SafeDownCast (vtkObject* o);",
+             $<str>3);
+     sprintf(temps,"SafeDownCast"); 
+     currentFunction->Name = vtkstrdup(temps);
+     currentFunction->NumberOfArguments = 1;
+     currentFunction->ArgTypes[0] = 0x309;
+     currentFunction->ArgCounts[0] = 1;
+     currentFunction->ArgClasses[0] = vtkstrdup("vtkObject");
+     currentFunction->ReturnType = 0x2309;
+     currentFunction->ReturnClass = vtkstrdup($<str>3);
+     output_function();
+     }
+   }
+| TypeMacro '(' any_id ',' any_id ',' ')'
+   { 
+   currentFunction->Signature = (char *)malloc(2048);
+   sigAllocatedLength = 2048;
+   sprintf(currentFunction->Signature, "const char *GetClassName ();");
+   sprintf(temps,"GetClassName"); 
+   currentFunction->Name = vtkstrdup(temps);
+   currentFunction->NumberOfArguments = 0;
+   currentFunction->ReturnType = 0x1303;
+   output_function();
+
+   currentFunction->Signature = (char *)malloc(2048);
+   sigAllocatedLength = 2048;
+   sprintf(currentFunction->Signature,
+           "int IsA (const char *name);");
+   sprintf(temps,"IsA"); 
+   currentFunction->Name = vtkstrdup(temps);
+   currentFunction->NumberOfArguments = 1;
+   currentFunction->ArgTypes[0] = 0x1303;
+   currentFunction->ArgCounts[0] = 0;
+   currentFunction->ReturnType = 0x4;
+   output_function();
+
+   currentFunction->Signature = (char *)malloc(2048);
+   sigAllocatedLength = 2048;
+   sprintf(currentFunction->Signature, "%s *NewInstance ();",
+           $<str>3);
    sprintf(temps,"NewInstance"); 
    currentFunction->Name = vtkstrdup(temps);
    currentFunction->NumberOfArguments = 0;
@@ -1116,9 +1186,9 @@ void look_for_hint(void)
   while (fscanf(fhint,"%s %s %x %i",h_cls,h_func,&h_type,&h_value) != EOF)
     {
     if ((!strcmp(h_cls,data.ClassName))&&
-	currentFunction->Name &&
-	(!strcmp(h_func,currentFunction->Name))&&
-	((int)h_type == currentFunction->ReturnType))
+        currentFunction->Name &&
+        (!strcmp(h_func,currentFunction->Name))&&
+        ((int)h_type == currentFunction->ReturnType))
       {
       currentFunction->HaveHint = 1;
       currentFunction->HintSize = h_value;
@@ -1170,7 +1240,7 @@ void output_function()
       case 0x301: case 0x302: case 0x307: case 0x30A: case 0x30B: case 0x30C:
       case 0x304: case 0x305: case 0x306: case 0x313:
         look_for_hint();
-	break;
+        break;
       }
     }
 

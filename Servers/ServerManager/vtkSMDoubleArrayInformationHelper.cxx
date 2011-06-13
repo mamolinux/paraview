@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMDoubleArrayInformationHelper.cxx,v $
+  Module:    vtkSMDoubleArrayInformationHelper.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -20,7 +20,6 @@
 #include "vtkSMDoubleVectorProperty.h"
 
 vtkStandardNewMacro(vtkSMDoubleArrayInformationHelper);
-vtkCxxRevisionMacro(vtkSMDoubleArrayInformationHelper, "$Revision: 1.1 $");
 //-----------------------------------------------------------------------------
 vtkSMDoubleArrayInformationHelper::vtkSMDoubleArrayInformationHelper()
 {

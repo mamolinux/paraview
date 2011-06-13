@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqTextDisplayPropertiesWidget.cxx,v $
+   Module:    pqTextDisplayPropertiesWidget.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -39,10 +39,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <QPointer>
 
+#include "pqApplicationCore.h"
 #include "pqPropertyLinks.h"
 #include "pqRepresentation.h"
-#include "pqTextRepresentation.h"
 #include "pqSignalAdaptors.h"
+#include "pqStandardColorLinkAdaptor.h"
+#include "pqTextRepresentation.h"
+#include "pqUndoStack.h"
 
 class pqTextDisplayPropertiesWidget::pqInternal : 
   public Ui::pqTextDisplayPropertiesWidget
@@ -96,6 +99,17 @@ pqTextDisplayPropertiesWidget::pqTextDisplayPropertiesWidget(pqRepresentation* d
       this->Internal->comboTextAlign);
 
   this->setDisplay(display);
+
+  this->Internal->buttonColor->setUndoLabel("Change Color");
+  pqUndoStack* stack = pqApplicationCore::instance()->getUndoStack();
+  if (stack)
+    {
+    QObject::connect(this->Internal->buttonColor,
+      SIGNAL(beginUndo(const QString&)),
+      stack, SLOT(beginUndoSet(const QString&)));
+    QObject::connect(this->Internal->buttonColor,
+      SIGNAL(endUndo()), stack, SLOT(endUndoSet()));
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -131,12 +145,9 @@ void pqTextDisplayPropertiesWidget::setDisplay(pqRepresentation* display)
     this->Internal->Visibility, "checked", SIGNAL(stateChanged(int)),
     proxy, proxy->GetProperty("Visibility"));
 
-  QObject::connect(this->Internal->Visibility, SIGNAL(stateChanged(int)),
-    this, SLOT(onVisibilityChanged(int)));
-
   this->Internal->Links.addPropertyLink(
     this->Internal->Interactivity, "checked", SIGNAL(stateChanged(int)),
-    proxy, proxy->GetProperty("Enabled"));
+    proxy, proxy->GetProperty("Interactivity"));
   this->Internal->Links.addPropertyLink(
     this->Internal->Position1X, "value", SIGNAL(editingFinished()),
     proxy, proxy->GetProperty("Position"), 0);
@@ -157,6 +168,9 @@ void pqTextDisplayPropertiesWidget::setDisplay(pqRepresentation* display)
   this->Internal->Links.addPropertyLink(this->Internal->ColorAdaptor, 
       "color", SIGNAL(colorChanged(const QVariant&)),
       proxy, proxy->GetProperty("Color"));
+  // This manages the global property linking.
+  new pqStandardColorLinkAdaptor(this->Internal->buttonColor,
+    proxy, "Color");
   this->Internal->Links.addPropertyLink(this->Internal->FontFamilyAdaptor,
       "currentText", SIGNAL(currentTextChanged(const QString&)),
       proxy, proxy->GetProperty("FontFamily"));
@@ -187,15 +201,6 @@ void pqTextDisplayPropertiesWidget::setDisplay(pqRepresentation* display)
   QObject::connect(this->Internal->toolButtonUR, SIGNAL(clicked(bool)),
     this, SLOT(onTextLocationChanged(bool)));
 
-}
-
-//-----------------------------------------------------------------------------
-void pqTextDisplayPropertiesWidget::onVisibilityChanged(int state)
-{
-  if (state == Qt::Unchecked)
-    {
-    this->Internal->Interactivity->setCheckState(Qt::Unchecked);
-    }
 }
 
 //-----------------------------------------------------------------------------

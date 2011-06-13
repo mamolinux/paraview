@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVFiltersConfig.h.in,v $
+  Module:    vtkPVFiltersConfig.h.in
 
   Copyright (c) Kitware, Inc.
   All rights reserved.

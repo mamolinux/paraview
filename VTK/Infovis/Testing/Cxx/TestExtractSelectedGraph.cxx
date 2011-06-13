@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: TestExtractSelectedGraph.cxx,v $
+  Module:    TestExtractSelectedGraph.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,10 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 #include "vtkActor.h"
 #include "vtkCircularLayoutStrategy.h"
 #include "vtkDoubleArray.h"
@@ -25,6 +26,7 @@
 #include "vtkGraphLayout.h"
 #include "vtkGraphToPolyData.h"
 #include "vtkIdTypeArray.h"
+#include "vtkMutableUndirectedGraph.h"
 #include "vtkPointData.h"
 #include "vtkPolyDataMapper.h"
 #include "vtkProperty.h"
@@ -33,6 +35,7 @@
 #include "vtkRenderWindow.h"
 #include "vtkRenderWindowInteractor.h"
 #include "vtkSelection.h"
+#include "vtkSelectionNode.h"
 #include "vtkTestUtilities.h"
 
 #include "vtkSmartPointer.h"
@@ -71,7 +74,7 @@ int TestExtractSelectedGraph(int argc, char* argv[])
   VTK_CREATE(vtkRenderer, ren);
   
   cerr << "Creating test graph..." << endl;
-  VTK_CREATE(vtkGraph, graph);
+  VTK_CREATE(vtkMutableUndirectedGraph, graph);
   graph->AddVertex();
   graph->AddVertex();
   graph->AddVertex();
@@ -99,13 +102,15 @@ int TestExtractSelectedGraph(int argc, char* argv[])
     
   cerr << "Testing threshold selection..." << endl;
   VTK_CREATE(vtkSelection, threshold);
-  threshold->SetContentType(vtkSelection::THRESHOLDS);
-  threshold->SetFieldType(vtkSelection::POINT);
+  VTK_CREATE(vtkSelectionNode, thresholdNode);
+  threshold->AddNode(thresholdNode);
+  thresholdNode->SetContentType(vtkSelectionNode::THRESHOLDS);
+  thresholdNode->SetFieldType(vtkSelectionNode::VERTEX);
   VTK_CREATE(vtkDoubleArray, thresholdArr);
   thresholdArr->SetName("value");
   thresholdArr->InsertNextValue(0.0);
   thresholdArr->InsertNextValue(1.0);
-  threshold->SetSelectionList(thresholdArr); 
+  thresholdNode->SetSelectionList(thresholdArr); 
   
   VTK_CREATE(vtkExtractSelectedGraph, extractThreshold);
   extractThreshold->SetInputConnection(0, layout->GetOutputPort());
@@ -115,13 +120,15 @@ int TestExtractSelectedGraph(int argc, char* argv[])
   
   cerr << "Testing indices selection..." << endl;
   VTK_CREATE(vtkSelection, indices);
-  indices->SetContentType(vtkSelection::INDICES);
-  indices->SetFieldType(vtkSelection::POINT);
+  VTK_CREATE(vtkSelectionNode, indicesNode);
+  indices->AddNode(indicesNode);
+  indicesNode->SetContentType(vtkSelectionNode::INDICES);
+  indicesNode->SetFieldType(vtkSelectionNode::VERTEX);
   VTK_CREATE(vtkIdTypeArray, indicesArr);
   indicesArr->InsertNextValue(0);
   indicesArr->InsertNextValue(2);
   indicesArr->InsertNextValue(4);
-  indices->SetSelectionList(indicesArr);
+  indicesNode->SetSelectionList(indicesArr);
   
   VTK_CREATE(vtkExtractSelectedGraph, extractIndices);
   extractIndices->SetInputConnection(0, layout->GetOutputPort());
@@ -131,8 +138,11 @@ int TestExtractSelectedGraph(int argc, char* argv[])
   
   VTK_CREATE(vtkRenderWindowInteractor, iren);
   VTK_CREATE(vtkRenderWindow, win);
+  win->SetMultiSamples(0);
   win->AddRenderer(ren);
   win->SetInteractor(iren);
+
+  win->Render();
 
   int retVal = vtkRegressionTestImage(win);
   if (retVal == vtkRegressionTester::DO_INTERACTOR)

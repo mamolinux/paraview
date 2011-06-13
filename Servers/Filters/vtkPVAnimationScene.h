@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPVAnimationScene.h,v $
+  Module:    vtkPVAnimationScene.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -19,8 +19,9 @@
 // animates with time, while vtkPVAnimationScene represents scene or setup 
 // for the animation, which consists of individual cues or other scenes.
 //
-// A scene can be played in real time mode, or as a seqence of frames
-// 1/frame rate apart in time.
+// The main difference between vtkAnimationScene and vtkPVAnimationScene is that
+// vtkPVAnimationScene does not include any of the scene playing logic. All that
+// has been moved to the vtkAnimationPlayer (and subclasses).
 // .SECTION See Also
 // vtkAnimationCue
 
@@ -37,7 +38,7 @@ class vtkTimerLog;
 class VTK_EXPORT vtkPVAnimationScene: public vtkAnimationCue
 {
 public:
-  vtkTypeRevisionMacro(vtkPVAnimationScene, vtkAnimationCue);
+  vtkTypeMacro(vtkPVAnimationScene, vtkAnimationCue);
   void PrintSelf(ostream& os, vtkIndent indent);
   static vtkPVAnimationScene* New();
 

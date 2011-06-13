@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMTextWidgetRepresentationProxy.cxx,v $
+  Module:    vtkSMTextWidgetRepresentationProxy.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -22,7 +22,6 @@
 //----------------------------------------------------------------------------
 
 vtkStandardNewMacro(vtkSMTextWidgetRepresentationProxy);
-vtkCxxRevisionMacro(vtkSMTextWidgetRepresentationProxy, "$Revision: 1.1 $");
 
 //----------------------------------------------------------------------------
 vtkSMTextWidgetRepresentationProxy::vtkSMTextWidgetRepresentationProxy()
@@ -30,7 +29,6 @@ vtkSMTextWidgetRepresentationProxy::vtkSMTextWidgetRepresentationProxy()
   this->TextActorProxy = 0;
   this->TextPropertyProxy = 0;
   this->ViewProxy = 0;
-  this->Visibility = 0;
 }
 
 //----------------------------------------------------------------------------
@@ -128,6 +126,5 @@ void vtkSMTextWidgetRepresentationProxy::CreateVTKObjects()
 void vtkSMTextWidgetRepresentationProxy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
-  os << indent << "Visibility: " << this->Visibility << endl;
 
 }

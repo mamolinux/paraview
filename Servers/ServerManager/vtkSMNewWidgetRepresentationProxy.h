@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkSMNewWidgetRepresentationProxy.h,v $
+  Module:    vtkSMNewWidgetRepresentationProxy.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -36,7 +36,7 @@ class VTK_EXPORT vtkSMNewWidgetRepresentationProxy :
 {
 public:
   static vtkSMNewWidgetRepresentationProxy* New();
-  vtkTypeRevisionMacro(vtkSMNewWidgetRepresentationProxy, vtkSMRepresentationProxy);
+  vtkTypeMacro(vtkSMNewWidgetRepresentationProxy, vtkSMRepresentationProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
  
   // Description:
@@ -44,8 +44,21 @@ public:
   virtual void UnRegister(vtkObjectBase* o);
  
   // Description:
-  // Calls set enabled on the WidgetProxy.
-  void SetEnabled(int enable);
+  // Calls set/get enabled on the WidgetProxy.
+  virtual void SetEnabled(int enable);
+  vtkGetMacro(Enabled, int);
+  
+  // Description:
+  // Get the bounds for the representation.  Returns true if successful.
+  virtual bool GetBounds(double bounds[6]);
+
+  // Description:
+  // Get the widget for the representation.
+  vtkGetObjectMacro(Widget, vtkAbstractWidget);
+  
+  // Description:
+  // Get Representation Proxy.
+  vtkGetObjectMacro(RepresentationProxy, vtkSMProxy);
 
 //BTX
 protected:
@@ -69,21 +82,33 @@ protected:
   // Currently a representation can be added to only one view.
   virtual bool RemoveFromView(vtkSMViewProxy* view);
 
+  // Description:
+  // Updates the widget's enabled state.
+  void UpdateEnabled();
+
+  // Description:
+  // Updates state from an XML element. Returns 0 on failure.
+  virtual int LoadState(vtkPVXMLElement* element, vtkSMProxyLocator* loader);
+
   vtkSMProxy* RepresentationProxy;
   vtkSMProxy* WidgetProxy;
   vtkAbstractWidget* Widget;
   vtkSMNewWidgetRepresentationObserver* Observer;
   vtkSMNewWidgetRepresentationInternals* Internal;
 
-//BTX
   friend class vtkSMNewWidgetRepresentationObserver;
-//ETX
 
+  // Description:
+  // Called every time the user interacts with the widget.
+  virtual void ExecuteEvent(unsigned long event);
+
+  int Enabled;
 private:
-  void ExecuteEvent(unsigned long event);
 
   vtkSMNewWidgetRepresentationProxy(const vtkSMNewWidgetRepresentationProxy&); // Not implemented
   void operator=(const vtkSMNewWidgetRepresentationProxy&); // Not implemented
+
+  bool StateLoaded;
 //ETX
 };
 

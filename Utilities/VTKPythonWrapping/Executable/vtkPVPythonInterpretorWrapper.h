@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile: vtkPVPythonInterpretorWrapper.h,v $
+  Module:    vtkPVPythonInterpretorWrapper.h
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -21,15 +21,18 @@
 #ifndef __vtkPVPythonInterpretorWrapper_h
 #define __vtkPVPythonInterpretorWrapper_h
 
+#include "structmember.h"
+
 struct vtkPVPythonInterpretorWrapper
 {
   PyObject_HEAD
+  int softspace;  // Used by print to keep track of its state.
   vtkPVPythonInterpretor* Interpretor;
   bool DumpToError;
 
-  vtkPVPythonInterpretorWrapper() 
-    {
-    }
+  // vtkPVPythonInterpretorWrapper() 
+  //   {
+  //   }
 
   void Write(const char* string)
     {
@@ -45,13 +48,25 @@ struct vtkPVPythonInterpretorWrapper
         }
       }
     }
+
+  vtkStdString Read()
+    {
+    vtkStdString ret;
+    if (this->Interpretor)
+      {
+      ret = this->Interpretor->GetInputLine();
+      }
+    return ret;
+    }
 };
 
 static PyObject* vtkWrite(PyObject* self, PyObject* args);
+static PyObject* vtkRead(PyObject* self, PyObject* args);
 
 // const_cast since older versions of python are not const correct.
 static PyMethodDef vtkPVPythonInterpretorWrapperMethods[] = {
     {const_cast<char*>("write"), vtkWrite, METH_VARARGS, const_cast<char*>("Dump message")},
+    {const_cast<char*>("readline"), vtkRead, METH_VARARGS, const_cast<char*>("Read input line")},
     {0, 0, 0, 0}
 };
 
@@ -60,6 +75,13 @@ static PyObject* vtkPVPythonInterpretorWrapperNew(
 {
   return type->tp_alloc(type, 0);
 }
+
+static PyMemberDef vtkPVPythonInterpretorWrapperMembers[] = {
+  { const_cast<char*>("softspace"),
+    T_INT, offsetof(vtkPVPythonInterpretorWrapper, softspace), 0,
+    const_cast<char *>("Placeholder so print can keep state.") },
+  { 0, 0, 0, 0, 0 }
+};
 
 static PyTypeObject vtkPVPythonInterpretorWrapperType = {
     PyObject_HEAD_INIT(NULL)
@@ -79,8 +101,8 @@ static PyTypeObject vtkPVPythonInterpretorWrapperType = {
     0,                         // tp_hash 
     0,                         // tp_call
     0,                         // tp_str
-    0,                         // tp_getattro
-    0,                         // tp_setattro
+    PyObject_GenericGetAttr,   // tp_getattro
+    PyObject_GenericSetAttr,   // tp_setattro
     0,                         // tp_as_buffer
     Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE, // tp_flags
     const_cast<char*>("vtkPVPythonInterpretorWrapper"),   //  tp_doc 
@@ -91,7 +113,7 @@ static PyTypeObject vtkPVPythonInterpretorWrapperType = {
     0,                         //  tp_iter 
     0,                         //  tp_iternext 
     vtkPVPythonInterpretorWrapperMethods, //  tp_methods 
-    0,                         //  tp_members 
+    vtkPVPythonInterpretorWrapperMembers, //  tp_members 
     0,                         //  tp_getset 
     0,                         //  tp_base 
     0,                         //  tp_dict 
@@ -130,6 +152,25 @@ static PyObject* vtkWrite(PyObject* self, PyObject* args)
     wrapper->Write(string);
     }
   return Py_BuildValue(const_cast<char*>(""));
+}
+
+static PyObject* vtkRead(PyObject* self, PyObject* args)
+{
+  (void)args;
+  if(!self || !PyObject_TypeCheck(self, &vtkPVPythonInterpretorWrapperType))
+    {
+    return 0;
+    }
+
+  vtkPVPythonInterpretorWrapper* wrapper = 
+    reinterpret_cast<vtkPVPythonInterpretorWrapper*>(self);
+
+  vtkStdString ret;
+  if (wrapper)
+    {
+    ret = wrapper->Read();
+    }
+  return Py_BuildValue(const_cast<char*>("s"), const_cast<char*>(ret.c_str()));
 }
 
 static vtkPVPythonInterpretorWrapper* vtkWrapInterpretor(vtkPVPythonInterpretor* interpretor)

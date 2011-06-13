@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkWin32VideoSource.cxx,v $
+  Module:    vtkWin32VideoSource.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -49,7 +49,6 @@ public:
 // VFW compressed formats are listed at http://www.webartz.com/fourcc/
 #define VTK_BI_UYVY 0x59565955
 
-vtkCxxRevisionMacro(vtkWin32VideoSource, "$Revision: 1.30 $");
 vtkStandardNewMacro(vtkWin32VideoSource);
 
 //----------------------------------------------------------------------------
@@ -237,7 +236,7 @@ void vtkWin32VideoSource::Initialize()
     sprintf(this->WndClassName,"VTKVideo %d",i);
     }
     
-  if (i > 32)
+  if (i > 10)
     {
     vtkErrorMacro(<< "Initialize: failed to register VTKVideo class"\
                     << " (" << GetLastError() << ")");

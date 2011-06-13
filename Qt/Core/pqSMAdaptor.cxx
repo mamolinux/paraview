@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSMAdaptor.cxx,v $
+   Module:    pqSMAdaptor.cxx
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -39,6 +39,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // vtk includes
 #include "vtkConfigure.h"   // for 64-bitness
+#include "vtkStringList.h"
+#include "vtkSmartPointer.h"
 
 // server manager includes
 #include "vtkSMArrayListDomain.h"
@@ -67,9 +69,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMVectorProperty.h"
 #include "vtkSMExtentDomain.h"
 #include "vtkSMFileListDomain.h"
+#include "vtkSMCompositeTreeDomain.h"
+#include "vtkSMSILDomain.h"
 
 // ParaView includes
 #include "pqSMProxy.h"
+
+#include <QStringList>
 
 static const int metaId = qRegisterMetaType<QList<QList<QVariant> > >("ListOfList");
 
@@ -119,10 +125,16 @@ pqSMAdaptor::PropertyType pqSMAdaptor::getPropertyType(vtkSMProperty* Property)
     vtkSMProxyGroupDomain* proxyGroupDomain = NULL;
     vtkSMFileListDomain* fileListDomain = NULL;
     vtkSMStringListDomain* stringListDomain = NULL;
+    vtkSMCompositeTreeDomain* compositeTreeDomain = NULL;
+    vtkSMSILDomain* silDomain = NULL;
     
     vtkSMDomainIterator* iter = Property->NewDomainIterator();
     for(iter->Begin(); !iter->IsAtEnd(); iter->Next())
       {
+      if (!silDomain)
+        {
+        silDomain = vtkSMSILDomain::SafeDownCast(iter->GetDomain());
+        }
       if(!stringListRangeDomain)
         {
         stringListRangeDomain = vtkSMStringListRangeDomain::SafeDownCast(iter->GetDomain());
@@ -147,6 +159,10 @@ pqSMAdaptor::PropertyType pqSMAdaptor::getPropertyType(vtkSMProperty* Property)
         {
         stringListDomain = vtkSMStringListDomain::SafeDownCast(iter->GetDomain());
         }
+      if (!compositeTreeDomain)
+        {
+        compositeTreeDomain = vtkSMCompositeTreeDomain::SafeDownCast(iter->GetDomain());
+        }
       }
     iter->Delete();
 
@@ -154,9 +170,18 @@ pqSMAdaptor::PropertyType pqSMAdaptor::getPropertyType(vtkSMProperty* Property)
       {
       type = pqSMAdaptor::FILE_LIST;
       }
-    else if(stringListRangeDomain || 
+    else if (compositeTreeDomain)
+      {
+      type = pqSMAdaptor::COMPOSITE_TREE;
+      }
+    else if (silDomain)
+      {
+      type = pqSMAdaptor::SIL;
+      }
+    else if(!silDomain && (
+      stringListRangeDomain || 
       (VectorProperty && VectorProperty->GetRepeatCommand() && 
-       (stringListDomain || enumerationDomain)))
+       (stringListDomain || enumerationDomain))))
       {
       type = pqSMAdaptor::SELECTION;
       }
@@ -464,6 +489,25 @@ QList<QVariant> pqSMAdaptor::getSelectionProperty(vtkSMProperty* Property,
             }
           }
         }
+
+      vtkSMStringVectorProperty* infoSP = vtkSMStringVectorProperty::SafeDownCast(
+        StringProperty->GetInformationProperty());
+      if (!value.isValid() && infoSP)
+        {
+        // check if the information property is giving us the status for the
+        // array selection.
+
+        numElements = infoSP->GetNumberOfElements();
+        for(int i=0; (i+1)<numElements; i+=2)
+          {
+          if(StringName == infoSP->GetElement(i))
+            {
+            value = infoSP->GetElement(i+1);
+            break;
+            }
+          }
+        }
+
       // make up a zero
       if(!value.isValid())
         {
@@ -638,20 +682,31 @@ void pqSMAdaptor::setSelectionProperty(vtkSMProperty* Property,
         return;
         }
       }
-    // not found, just put it in the first empty slot
+
+    // Not found, add it...
+    // We will create a vtkStringList for the name,value pair and then
+    // set the string values in one atomic call.
+    vtkSmartPointer<vtkStringList> stringValues = vtkSmartPointer<vtkStringList>::New();
+    StringProperty->GetElements(stringValues);
+    numElems = stringValues->GetLength();
+
+    // First look for an empty slot to add the values
     for(i=0; i<numElems; i+=2)
       {
       const char* elem = StringProperty->GetElement(i);
       if(!elem || elem[0] == '\0')
         {
-        StringProperty->SetElement(i, name.toAscii().data());
-        StringProperty->SetElement(i+1, valueStr.toAscii().data());
+        stringValues->SetString(i, name.toAscii().data());
+        stringValues->SetString(i+1, valueStr.toAscii().data());
+        StringProperty->SetElements(stringValues);
         return;
         }
       }
-    // If we didn't find any empty spots, append to the vector
-    StringProperty->SetElement(numElems, name.toAscii().data());
-    StringProperty->SetElement(numElems+1, valueStr.toAscii().data());
+
+    // Add the values at the end
+    stringValues->SetString(numElems, name.toAscii().data());
+    stringValues->SetString(numElems+1, valueStr.toAscii().data());
+    StringProperty->SetElements(stringValues);
     }
   else if(EnumerationDomain)
     {
@@ -1696,46 +1751,65 @@ QList<QVariant> pqSMAdaptor::getMultipleElementPropertyDomain(
   return domain;
 }
 
-QString pqSMAdaptor::getFileListProperty(vtkSMProperty* Property)
+QStringList pqSMAdaptor::getFileListProperty(vtkSMProperty* Property)
 {
-  QString file;
+  QStringList files;
 
   vtkSMStringVectorProperty* svp;
   svp = vtkSMStringVectorProperty::SafeDownCast(Property);
 
-  if(svp && svp->GetNumberOfElements() > 0)
+  if (svp)
     {
-    file = svp->GetElement(0);
+    for (unsigned int i = 0; i < svp->GetNumberOfElements(); i++)
+      {
+      files.append(svp->GetElement(i));
+      }
     }
-  return file;
+
+  return files;
 }
 
-void pqSMAdaptor::setFileListProperty(vtkSMProperty* Property, QString Value)
+void pqSMAdaptor::setFileListProperty(vtkSMProperty* Property,
+                                      QStringList Value)
 {
   vtkSMStringVectorProperty* svp;
   svp = vtkSMStringVectorProperty::SafeDownCast(Property);
 
-  if(svp && svp->GetNumberOfElements() > 0)
+  if (!svp) return;
+
+  unsigned int i = 0;
+  foreach (QString file, Value)
     {
-    if(!Value.isNull())
-      {
-      svp->SetElement(0, Value.toAscii().data());
-      }
+    if (!svp->GetRepeatCommand() && (i >= svp->GetNumberOfElements())) break;
+    svp->SetElement(i, file.toAscii().data());
+    i++;
+    }
+
+  if (static_cast<int>(svp->GetNumberOfElements()) != Value.size())
+    {
+    svp->SetNumberOfElements(svp->GetNumberOfElements());
     }
 }
 
 void pqSMAdaptor::setUncheckedFileListProperty(vtkSMProperty* Property,
-                                               QString Value)
+                                               QStringList Value)
 {
   vtkSMStringVectorProperty* svp;
   svp = vtkSMStringVectorProperty::SafeDownCast(Property);
 
-  if(svp && svp->GetNumberOfElements() > 0)
+  if (!svp) return;
+
+  unsigned int i = 0;
+  foreach (QString file, Value)
     {
-    if(!Value.isNull())
-      {
-      svp->SetUncheckedElement(0, Value.toAscii().data());
-      }
+    if (!svp->GetRepeatCommand() && (i >= svp->GetNumberOfElements())) break;
+    svp->SetUncheckedElement(i, file.toAscii().data());
+    i++;
+    }
+
+  if (static_cast<int>(svp->GetNumberOfElements()) != Value.size())
+    {
+    svp->SetNumberOfElements(svp->GetNumberOfElements());
     }
   Property->UpdateDependentDomains();
 }
@@ -1878,6 +1952,7 @@ void pqSMAdaptor::setUncheckedFieldSelectionScalar(vtkSMProperty* prop,
     }
 }
 
+//-----------------------------------------------------------------------------
 QList<QString> pqSMAdaptor::getFieldSelectionScalarDomain(vtkSMProperty* prop)
 {
   QList<QString> types;
@@ -1897,6 +1972,32 @@ QList<QString> pqSMAdaptor::getFieldSelectionScalarDomain(vtkSMProperty* prop)
     for(int i=0; i<numEntries; i++)
       {
       types.append(domain->GetString(i));
+      }
+    }
+  return types;
+}
+
+//-----------------------------------------------------------------------------
+QList<QPair<QString, bool> > pqSMAdaptor::getFieldSelectionScalarDomainWithPartialArrays(
+  vtkSMProperty* prop)
+{
+  QList<QPair<QString, bool> > types;
+  if (!prop)
+    {
+    return types;
+    }
+
+  vtkSMStringVectorProperty* Property =
+    vtkSMStringVectorProperty::SafeDownCast(prop);
+  vtkSMArrayListDomain* domain = prop ?
+    vtkSMArrayListDomain::SafeDownCast(prop->GetDomain("array_list")) : 0;
+  
+  if(Property && domain)
+    {
+    int numEntries = domain->GetNumberOfStrings();
+    for(int i=0; i<numEntries; i++)
+      {
+      types.append(QPair<QString, bool>(domain->GetString(i), domain->IsArrayPartial(i)!=0));
       }
     }
   return types;

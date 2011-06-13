@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkSquarifyLayoutStrategy.cxx,v $
+  Module:    vtkSquarifyLayoutStrategy.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -12,92 +12,97 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-/*----------------------------------------------------------------------------
- Copyright (c) Sandia Corporation
- See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
-----------------------------------------------------------------------------*/
+/*-------------------------------------------------------------------------
+  Copyright 2008 Sandia Corporation.
+  Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
+  the U.S. Government retains certain rights in this software.
+-------------------------------------------------------------------------*/
 #include "vtkSquarifyLayoutStrategy.h"
 
-#include <vtkCellArray.h>
-#include <vtkCellData.h>
-#include <vtkMath.h>
-#include <vtkInformation.h>
-#include <vtkInformationVector.h>
-#include <vtkObjectFactory.h>
-#include <vtkPointData.h>
-#include <vtkFloatArray.h>
-#include <vtkDataArray.h>
-
+#include "vtkDataArray.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkObjectFactory.h"
+#include "vtkPoints.h"
 #include "vtkTree.h"
 
-vtkCxxRevisionMacro(vtkSquarifyLayoutStrategy, "$Revision: 1.4 $");
 vtkStandardNewMacro(vtkSquarifyLayoutStrategy);
 
 vtkSquarifyLayoutStrategy::vtkSquarifyLayoutStrategy()
 {
-  this->SizeFieldName = 0;
-  this->SetSizeFieldName("size");
 }
 
 vtkSquarifyLayoutStrategy::~vtkSquarifyLayoutStrategy()
 {
-  this->SetSizeFieldName(0);
 }
 
 void vtkSquarifyLayoutStrategy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
-  os << indent << "SizeFieldName: " << (this->SizeFieldName ? this->SizeFieldName : "(none)") << endl;
 }
 
-void vtkSquarifyLayoutStrategy::Layout(vtkTree *inputTree, 
-  vtkDataArray *coordsArray)
+void vtkSquarifyLayoutStrategy::Layout(
+    vtkTree* inputTree,
+    vtkDataArray* coordsArray,
+    vtkDataArray* sizeArray)
 {
-  // Get the size array
-  vtkDataArray* sizeArray = 
-    inputTree->GetVertexData()->GetArray(this->SizeFieldName);
+  if (!inputTree || inputTree->GetNumberOfVertices() == 0)
+    {
+    return;
+    }
+  if (!coordsArray)
+    {
+    vtkErrorMacro("Area array undefined");
+    return;
+    }
 
   // Get the root vertex and set it to 0,1,0,1
   vtkIdType rootId = inputTree->GetRoot();
   float coords[] = {0,1,0,1};
   coordsArray->SetTuple(rootId, coords);
-  
+  inputTree->GetPoints()->SetPoint(rootId, 0.5, 0.5, 0.0);
+
   // Now layout the children vertices
-  vtkIdType nchildren;
-  const vtkIdType* children;
-  inputTree->GetChildren(rootId, nchildren, children);
   this->AddBorder(coords);
-  this->LayoutChildren(inputTree, coordsArray, sizeArray, nchildren, children, 0,
-                       coords[0], coords[1], coords[2], coords[3]);
+  this->LayoutChildren(inputTree, coordsArray, sizeArray,
+      inputTree->GetNumberOfChildren(rootId), rootId, 0,
+      coords[0], coords[1], coords[2], coords[3]);
 }
 
 void vtkSquarifyLayoutStrategy::LayoutChildren(
-  vtkTree *tree, 
+  vtkTree *tree,
   vtkDataArray *coordsArray,
   vtkDataArray *sizeArray,
   vtkIdType nchildren,
-  const vtkIdType* children,
-  vtkIdType begin, 
-  float minX, float maxX, 
+  vtkIdType parent,
+  vtkIdType begin,
+  float minX, float maxX,
   float minY, float maxY)
 {
   float sizeX = maxX - minX;
   float sizeY = maxY - minY;
-  if ((sizeX == 0.0) || (sizeY == 0.0)) 
+  if ((sizeX == 0.0) || (sizeY == 0.0))
     {
     vtkErrorMacro(<< "Invalid Box Sizes for Vertex: "
-                  << children[begin] << " ("
+                  << tree->GetChild(parent, begin) << " ("
                   << sizeX << ", " << sizeY << ")");
     return;
     }
   bool vertical = (sizeX < sizeY);
   float total = 0;
-  for (vtkIdType i = begin; i < nchildren; i++)
+  if (sizeArray)
     {
-    total += static_cast<float>(sizeArray->GetTuple1(children[i]));
+    for (vtkIdType i = begin; i < nchildren; i++)
+      {
+      total += static_cast<float>(sizeArray->GetTuple1(tree->GetChild(parent, i)));
+      }
+    }
+  else
+    {
+    total = nchildren;
     }
   float factor = (sizeX * sizeY) / total;
-  
+
   vtkIdType cur = begin;
   float oldRowError = VTK_FLOAT_MAX;
   float rowError = VTK_FLOAT_MAX;
@@ -106,7 +111,14 @@ void vtkSquarifyLayoutStrategy::LayoutChildren(
   while (rowError <= oldRowError && cur < nchildren)
     {
     oldCurTotal = curTotal;
-    curTotal += factor * static_cast<float>(sizeArray->GetTuple1(children[cur]));
+    if (sizeArray)
+      {
+      curTotal += factor * static_cast<float>(sizeArray->GetTuple1(tree->GetChild(parent, cur)));
+      }
+    else
+      {
+      curTotal += 1.0f;
+      }
 
     oldRowError = rowError;
     // Compute the new row error
@@ -114,7 +126,12 @@ void vtkSquarifyLayoutStrategy::LayoutChildren(
     float width = vertical ? (curTotal / sizeX) : (curTotal / sizeY);
     for (vtkIdType i = begin; i <= cur; i++)
       {
-      float curHeight = factor * static_cast<float>(sizeArray->GetTuple1(children[i])) / width;
+      float curValue = 1.0f;
+      if (sizeArray)
+        {
+        curValue = static_cast<float>(sizeArray->GetTuple1(tree->GetChild(parent, i)));
+        }
+      float curHeight = factor * curValue / width;
       float ratio1 = curHeight / width;
       float ratio2 = width / curHeight;
       float curError = (ratio1 > ratio2) ? ratio1 : ratio2;
@@ -125,14 +142,7 @@ void vtkSquarifyLayoutStrategy::LayoutChildren(
       }
     cur++;
     }
-  /*
-  if (rowError <= oldRowError)
-    {
-    cur = children->GetNumberOfIds();
-    }
-    */
   if (rowError > oldRowError)
-  //else
     {
     cur--;
     curTotal = oldCurTotal;
@@ -158,8 +168,15 @@ void vtkSquarifyLayoutStrategy::LayoutChildren(
   float position = 0;
   for (vtkIdType j = begin; j < cur; j++)
     {
-    int id = children[j];
-    part += factor * static_cast<float>(sizeArray->GetTuple1(id));
+    int id = tree->GetChild(parent, j);
+    if (sizeArray)
+      {
+      part += factor * static_cast<float>(sizeArray->GetTuple1(id));
+      }
+    else
+      {
+      part += factor * 1.0f;
+      }
     oldPosition = position;
     // Give children their positions
     if (vertical)
@@ -189,18 +206,19 @@ void vtkSquarifyLayoutStrategy::LayoutChildren(
         }
       coords[0] = rowMinX;                   // minX
       coords[1] = rowMaxX;                   // maxX
-      coords[2] = rowMaxY - position;     // minY
-      coords[3] = rowMaxY - oldPosition;        // maxY
+      coords[2] = rowMaxY - position;        // minY
+      coords[3] = rowMaxY - oldPosition;     // maxY
       }
 
     coordsArray->SetTuple(id, coords);
-    vtkIdType numNewChildren;
-    const vtkIdType* newChildren;
-    tree->GetChildren(id, numNewChildren, newChildren);
+    tree->GetPoints()->SetPoint(id,
+        (coords[0] + coords[1])/2.0,
+        (coords[2] + coords[3])/2.0, 0.0);
+    vtkIdType numNewChildren = tree->GetNumberOfChildren(id);
     if (numNewChildren > 0)
       {
       this->AddBorder(coords);
-      this->LayoutChildren(tree, coordsArray, sizeArray, numNewChildren, newChildren, 0,
+      this->LayoutChildren(tree, coordsArray, sizeArray, numNewChildren, id, 0,
         coords[0], coords[1], coords[2], coords[3]);
       }
     }
@@ -225,7 +243,7 @@ void vtkSquarifyLayoutStrategy::LayoutChildren(
       restMinY = rowMinY;
       restMaxY = rowMaxY;
       }
-    this->LayoutChildren(tree, coordsArray, sizeArray, nchildren, children, cur,
+    this->LayoutChildren(tree, coordsArray, sizeArray, nchildren, parent, cur,
       restMinX, restMaxX, restMinY, restMaxY);
     }
 }

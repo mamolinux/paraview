@@ -1,15 +1,15 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    $RCSfile: pqSelectionManager.h,v $
+   Module:    pqSelectionManager.h
 
-   Copyright (c) 2005,2006 Sandia Corporation, Kitware Inc.
+   Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.1. 
+   under the terms of the ParaView license version 1.2. 
 
-   See License_v1.1.txt for the full ParaView license.
+   See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
    28 Corporate Drive
@@ -45,8 +45,10 @@ class pqRenderView;
 class pqSelectionManagerImplementation;
 class pqView;
 class vtkDataObject;
+class vtkSelection;
 class vtkSMClientDeliveryRepresentationProxy;
 class vtkSMProxy;
+class vtkSMSourceProxy;
 
 /// pqSelectionManager is the nexus for introspective surface selection in 
 //  paraview. 
@@ -85,9 +87,14 @@ public:
   /// For the current selection, returns the list of indices selected.
   QList<QPair<int, vtkIdType> > getIndices(vtkSMProxy* selectionSource,pqOutputPort* opport);
 
+  /// Make a selection source proxy for a client-side selection.
+  /// Only supports pedigree id selections.
+  static vtkSMSourceProxy* createSelectionSource(vtkSelection* s, vtkIdType connId);
+
 signals:
-  /// fired when the selection changes.
-  void selectionChanged(pqSelectionManager*);
+  /// Fired when the selection changes. Argument is the pqOutputPort (if any)
+  /// that was selected. If selection was cleared then the argument is NULL.
+  void selectionChanged(pqOutputPort*);
 
 public slots:
   /// Clear all selections. Note that this does not clear
@@ -97,14 +104,12 @@ public slots:
   /// Used to keep track of active render module
   void setActiveView(pqView*);
 
+  /// Updates the selected port.
+  void select(pqOutputPort*);
+
 private slots:
-  /// Called when a source is removed from the pipeline browser
-  void sourceRemoved(pqPipelineSource*);
-
-  /// Called when the view fires signal indicating that is has made a selection.
-  void onSelected(pqOutputPort*);
-
-protected:  
+  /// Called when server manager item is being deleted.
+  void onItemRemoved(pqServerManagerModelItem* item);
 
 private:
   pqSelectionManagerImplementation* Implementation;
