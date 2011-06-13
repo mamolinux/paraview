@@ -1,0 +1,28 @@
+Index: paraview-3.2.2/Utilities/IceT/src/CMakeLists.txt
+===================================================================
+--- paraview-3.2.2.orig/Utilities/IceT/src/CMakeLists.txt	2009/06/03 15:46:18	1.8
++++ paraview-3.2.2/Utilities/IceT/src/CMakeLists.txt	2010/01/11 16:11:05	1.9
+@@ -18,18 +18,18 @@
+       "${CMAKE_CURRENT_SOURCE_DIR}/communication"
+       "${CMAKE_CURRENT_SOURCE_DIR}/strategies")
+   SET(filesToInstall)
+-  FOREACH(p IN ${resPath})
++  FOREACH(p ${resPath})
+       SET(tmpFilesToInstall)
+       SET(exts "${p}/*.h;${p}/*.hxx;${p}/*.txx")
+-      FOREACH(ext IN ${exts})
++      FOREACH(ext ${exts})
+           FILE(GLOB tmpFilesToInstall
+           RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+           "${ext}")
+           IF(tmpFilesToInstall)
+               SET(filesToInstall "${filesToInstall};${tmpFilesToInstall}")
+           ENDIF(tmpFilesToInstall)
+-      ENDFOREACH(ext IN ${exts})
+-  ENDFOREACH(p IN ${resPath})
++      ENDFOREACH(ext)
++  ENDFOREACH(p)
+   INSTALL(
+       FILES ${filesToInstall}
+       DESTINATION "${ICET_INSTALL_INCLUDE_DIR}/ice-t"
+
