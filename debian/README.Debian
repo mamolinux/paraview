@@ -78,4 +78,18 @@ http://www.paraview.org/Wiki/images/2/26/Servermanager.pdf
 Paraview is built against python2.5 only (it works with python2.4, but you
 would have to compile it yourself, changing build depends and debian/rules).
 
- -- Ondrej Certik <ondrej@certik.cz>  Sun, 15 Jun 2008 20:03:47 +0200
+Problems
+--------
+
+ o paraview crashes while saving screenshot
+
+   see http://openfoam.cfd-online.com/forum/messages/1/4438.html
+
+   add the following line in  /etc/X11/xorg.conf  file in ServerLayout section
+
+   Section "ServerLayout"
+   Option "AIGLX" "false"
+   EndSection
+
+
+ -- Christophe Prud'homme <prudhomm@debian.org>, Tue, 29 Jul 2008 15:49:31 +0200

@@ -1,0 +1,2 @@
+debian/tmp/usr/lib/paraview/plugins  /usr/lib/paraview/
+debian/tmp/usr/bin/plugins           /usr/lib/paraview/
