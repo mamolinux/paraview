@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -45,15 +45,16 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QString>
 
 #include "pqApplicationCore.h"
-#include "pqBarChartView.h"
 #include "pqDataRepresentation.h"
-#include "pqLineChartView.h"
 #include "pqObjectBuilder.h"
 #include "pqOutputPort.h"
 #include "pqPipelineSource.h"
 #include "pqRenderView.h"
 #include "pqServer.h"
+#include "pqSpreadSheetView.h"
 #include "pqTwoDRenderView.h"
+#include "pqXYBarChartView.h"
+#include "pqXYChartView.h"
 
 //-----------------------------------------------------------------------------
 pqDisplayPolicy::pqDisplayPolicy(QObject* _parent) :QObject(_parent)
@@ -81,28 +82,40 @@ QString pqDisplayPolicy::getPreferredViewType(pqOutputPort* opPort,
     {
     source->updatePipeline();
     }
-  
+
+  // Some sources have hints that say that the output is to be treated as raw
+  // text. We flag such sources.
+  bool is_text = false;
+
   vtkPVXMLElement* hints = source->getHints();
   if (hints)
     {
     for (unsigned int cc=0; cc < hints->GetNumberOfNestedElements(); cc++)
       {
       vtkPVXMLElement* child = hints->GetNestedElement(cc);
-      if (child && child->GetName() &&
-        strcmp(child->GetName(), "View") == 0)
+      if (child && child->GetName())
         {
-        int port;
-        // If port exists, then it must match the port number for this port.
-        if (child->GetScalarAttribute("port", &port))
+        if (strcmp(child->GetName(), "View") == 0)
           {
-          if (opPort->getPortNumber() != port)
+          int port;
+          // If port exists, then it must match the port number for this port.
+          if (child->GetScalarAttribute("port", &port))
             {
-            continue;
+            if (opPort->getPortNumber() != port)
+              {
+              continue;
+              }
+            }
+          if (child->GetAttribute("type"))
+            {
+            return child->GetAttribute("type");
             }
           }
-        if (child->GetAttribute("type"))
+        else if (strcmp(child->GetName(), "OutputPort") == 0 &&
+          child->GetAttribute("type") &&
+          strcmp(child->GetAttribute("type"), "text") ==  0)
           {
-          return child->GetAttribute("type");
+          is_text = true;
           }
         }
       }
@@ -125,7 +138,7 @@ QString pqDisplayPolicy::getPreferredViewType(pqOutputPort* opPort,
   QString className = datainfo?  datainfo->GetDataClassName() : QString();
 
   // * Check if we should create the 2D view.
-  if ((className == "vtkImageData" || className == "vtkUniformGrid") && 
+  if ((className == "vtkImageData" || className == "vtkUniformGrid") &&
     datainfo->GetCompositeDataClassName()==0)
     {
     int extent[6];
@@ -139,15 +152,8 @@ QString pqDisplayPolicy::getPreferredViewType(pqOutputPort* opPort,
       }
     }
 
-  // * Check if we should create any of the Plot Views.
-  if (className != "vtkRectilinearGrid")
-    {
-    return view_type;
-    }
-
-  // The proxy gives us no hint. In that case we try to determine the
-  // preferred view by looking at the output from the source.
-  if (datainfo)
+  //Check if we should create any of the Plot Views.
+  if (datainfo && ( className == "vtkRectilinearGrid" || className == "vtkImageData"  ) )
     {
     int extent[6];
     datainfo->GetExtent(extent);
@@ -162,18 +168,27 @@ QString pqDisplayPolicy::getPreferredViewType(pqOutputPort* opPort,
     if (dimensionality == 1 && cellDataInfo->GetNumberOfArrays() > 0)
       {
       // Has cell data, mostlikely this is a histogram.
-      view_type = pqBarChartView::barChartViewType();
+      view_type = pqXYBarChartView::XYBarChartViewType();
       }
-    else if (dimensionality == 1 && 
+    else if (dimensionality == 1 &&
       (pointDataInfo->GetNumberOfArrays() > 0 ||
-       cellDataInfo->GetNumberOfArrays() > 0 ) && 
+       cellDataInfo->GetNumberOfArrays() > 0 ) &&
       datainfo->GetNumberOfPoints() > 1)
       {
       // No cell data, but some point data -- may be a XY line plot.
-      view_type = pqLineChartView::lineChartViewType();
+      view_type = pqXYChartView::XYChartViewType();
       }
     }
 
+  // Show table in spreadsheet view by default (unless the table is to be
+  // treated as a "string" source).
+  if (className == "vtkTable" && !is_text)
+    {
+    return pqSpreadSheetView::spreadsheetViewType(); 
+    }
+
+   // The proxy gives us no hint. In that case we try to determine the
+  // preferred view by looking at the output from the source.
   return view_type;
 }
 
@@ -181,9 +196,9 @@ QString pqDisplayPolicy::getPreferredViewType(pqOutputPort* opPort,
 pqView* pqDisplayPolicy::getPreferredView(
   pqOutputPort* opPort, pqView* currentView) const
 {
-  pqObjectBuilder* builder = 
+  pqObjectBuilder* builder =
     pqApplicationCore::instance()->getObjectBuilder();
-  QString view_type = this->getPreferredViewType(opPort, true); 
+  QString view_type = this->getPreferredViewType(opPort, true);
 
   if (!view_type.isNull())
     {
@@ -238,9 +253,9 @@ pqDataRepresentation* pqDisplayPolicy::createPreferredRepresentation(
     return NULL;
     }
 
-  if (!dont_create_view) 
+  if (!dont_create_view)
     {
-    view = this->getPreferredView(opPort, view); 
+    view = this->getPreferredView(opPort, view);
     if (!view)
       {
       // Could not create a view suitable for this source.
@@ -285,25 +300,24 @@ pqDataRepresentation* pqDisplayPolicy::setRepresentationVisibility(
     }
   if (!repr)
     {
-    qDebug() << "Cannot show the data in the current view although "
-      "the view reported that it can show the data.";
+    if (view && view->canDisplay(opPort))
+      {
+      qDebug() << "Cannot show the data in the current view although "
+        "the view reported that it can show the data.";
+      }
     return 0;
     }
 
   repr->setVisible(visible);
 
-  // If this is the only source displayed in the view, reset the camera to make 
-  // sure its visible. Only do so if a source is being turned ON. Otherwise when 
-  // the next to last source is turned off, the camera would be reset to fit the 
-  // last remaining one which would be unexpected to the user 
+  // If this is the only source displayed in the view, reset the camera to make
+  // sure its visible. Only do so if a source is being turned ON. Otherwise when
+  // the next to last source is turned off, the camera would be reset to fit the
+  // last remaining one which would be unexpected to the user
   // (hence the conditional on "visible")
   if(view->getNumberOfVisibleRepresentations()==1 && visible)
     {
-    pqRenderViewBase* ren = qobject_cast<pqRenderViewBase*>(view);
-    if (ren)
-      {
-      ren->resetCamera();
-      }
+    view->resetDisplay();
     }
 
   return repr;
@@ -340,7 +354,7 @@ pqDisplayPolicy::VisibilityState pqDisplayPolicy::getVisibility(
 
 
 //-----------------------------------------------------------------------------
-pqDataRepresentation* pqDisplayPolicy::newRepresentation(pqOutputPort* port, 
+pqDataRepresentation* pqDisplayPolicy::newRepresentation(pqOutputPort* port,
   pqView* view) const
 {
   return pqApplicationCore::instance()->getObjectBuilder()->

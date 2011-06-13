@@ -62,29 +62,31 @@ if len(GetRepresentations()) or len(GetRenderViews()) or len(GetSources()):
     fail("Not all proxies were cleaned up.")
 
 # Compile the trace code and run it
-code = compile(trace_string, "python trace string", "exec")
+code = compile(trace_string, "<string>", "exec")
 exec(code)
 
 # Get the recreated proxies
-view = GetRenderViews()[1]
-view2 = GetRenderViews()[0] # ok this is a little weird, the views are in a different order
+view = GetRenderViews()[0]
+view2 = GetRenderViews()[1]
 sphere = FindSource("my sphere")
 glyph = FindSource("my glyph")
 clip = FindSource("my clip")
 group = FindSource("my group")
 
+
 # Test the results
+epsilon = 0.000001
 if not sphere:
     fail("Could not find sphere")
 if glyph.GlyphType.Resolution != 15:
     fail("Glyph cone resolution is incorrect.")
-if abs(clip.ClipType.Radius - 0.25) > 0.000001:
+if abs(clip.ClipType.Radius - 0.25) > epsilon:
     fail("Clip sphere radius is incorrect.")
 if sphere not in group.Input or clip not in group.Input:
     fail("Group has wrong inputs.")
 if GetDisplayProperties(group).Representation != "Surface With Edges":
     fail("Group representation is incorrect")
-if view.Background[1] != 0 or view.Background[2] != 1:
+if abs(view.Background[1] - 0) > epsilon or abs(view.Background[2] - 1) > epsilon:
     fail("View has incorrect background color")
 if len(view.Representations) != 1:
     fail("First view has incorrect number of representations.")

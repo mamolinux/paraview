@@ -41,18 +41,16 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqAnimationCue.h
   pqAnimationScene.h
   pqApplicationCore.h
-  pqBarChartView.h
   pqBrandPluginsLoader.h
   pqChartRepresentation.h
-  pqChartView.h
   pqContextView.h
   pqColorButtonEventPlayer.h
   pqColorButtonEventTranslator.h
   pqCommandServerStartup.h
-  pqComparativeBarChartView.h
-  pqComparativeChartView.h
-  pqComparativeLineChartView.h
+  pqComparativeContextView.h
   pqComparativeRenderView.h
+  pqComparativeXYBarChartView.h
+  pqComparativeXYChartView.h
   pqCoreTestUtility.h
   pqDataRepresentation.h
   pqDisplayPolicy.h
@@ -66,7 +64,6 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqFormBuilder.h
   pqHelperProxyStateLoader.h
   pqHistogramTableModel.h
-  pqLineChartView.h
   pqLinksModel.h
   pqLinkViewWidget.h
   pqLookupTableManager.h
@@ -75,6 +72,8 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqOutputWindow.h
   pqOutputWindowAdapter.h
   pqOutputPort.h
+  pqParallelCoordinatesChartView.h
+  pqParallelCoordinatesSettingsModel.h
   pqPickHelper.h
   pqPipelineSource.h
   pqPipelineFilter.h
@@ -85,6 +84,7 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqPropertyLinks.h
   pqPropertyManager.h
   pqProxy.h
+  pqQVTKWidget.h
   pqQVTKWidgetEventTranslator.h
   pqRenderView.h
   pqRenderViewBase.h
@@ -94,7 +94,7 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqScalarBarVisibilityAdaptor.h
   pqScalarOpacityFunction.h
   pqScalarsToColors.h
-  pqScatterPlotRepresentation.h
+#  pqScatterPlotRepresentation.h
   pqServer.h
   pqServerManagerModel.h
   pqServerManagerModelItem.h
@@ -114,7 +114,7 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqTextRepresentation.h
   pqTimeKeeper.h
   pqTwoDRenderView.h
-  pqScatterPlotView.h
+#  pqScatterPlotView.h
   pqUndoStack.h
   pqView.h
   pqViewExporterManager.h
@@ -170,7 +170,7 @@ SOURCE_GROUP("Generated" FILES
   ${UI_BUILT_SOURCES}
 )
 
-ADD_LIBRARY(pqCore
+VTK_ADD_LIBRARY(pqCore
   pq3DWidgetFactory.cxx
   pq3DWidgetFactory.h
   pqAnimationCue.cxx
@@ -181,14 +181,10 @@ ADD_LIBRARY(pqCore
   pqAnimationSceneImageWriter.h
   pqApplicationCore.cxx
   pqApplicationCore.h
-  pqBarChartView.cxx
-  pqBarChartView.h
   pqBrandPluginsLoader.cxx
   pqBrandPluginsLoader.h
   pqChartRepresentation.cxx
   pqChartRepresentation.h
-  pqChartView.cxx
-  pqChartView.h
   pqContextView.cxx
   pqContextView.h
   pqColorButtonEventPlayer.cxx
@@ -197,14 +193,14 @@ ADD_LIBRARY(pqCore
   pqColorButtonEventTranslator.h
   pqCommandServerStartup.cxx
   pqCommandServerStartup.h
-  pqComparativeBarChartView.cxx
-  pqComparativeBarChartView.h
-  pqComparativeChartView.cxx
-  pqComparativeChartView.h
-  pqComparativeLineChartView.cxx
-  pqComparativeLineChartView.h
+  pqComparativeContextView.cxx
+  pqComparativeContextView.h
   pqComparativeRenderView.cxx
   pqComparativeRenderView.h
+  pqComparativeXYBarChartView.cxx
+  pqComparativeXYBarChartView.h
+  pqComparativeXYChartView.cxx
+  pqComparativeXYChartView.h
   pqCoreExport.h
   pqCoreInit.cxx
   pqCoreInit.h
@@ -244,8 +240,6 @@ ADD_LIBRARY(pqCore
   pqHistogramTableModel.h
   pqImageUtil.cxx
   pqImageUtil.h
-  pqLineChartView.cxx
-  pqLineChartView.h
   pqLinksModel.cxx
   pqLinksModel.h
   pqLinkViewWidget.cxx
@@ -266,6 +260,10 @@ ADD_LIBRARY(pqCore
   pqOutputWindowAdapter.h
   pqOutputPort.cxx
   pqOutputPort.h
+  pqParallelCoordinatesSettingsModel.cxx
+  pqParallelCoordinatesSettingsModel.h
+  pqParallelCoordinatesChartView.cxx
+  pqParallelCoordinatesChartView.h
   pqPickHelper.cxx
   pqPickHelper.h
   pqPipelineFilter.cxx
@@ -290,6 +288,8 @@ ADD_LIBRARY(pqCore
   pqProxyModifiedStateUndoElement.h
   pqProxyUnRegisterUndoElement.cxx
   pqProxyUnRegisterUndoElement.h
+  pqQVTKWidget.cxx
+  pqQVTKWidget.h
   pqQVTKWidgetEventPlayer.cxx
   pqQVTKWidgetEventPlayer.h
   pqQVTKWidgetEventTranslator.cxx
@@ -312,8 +312,8 @@ ADD_LIBRARY(pqCore
   pqScalarOpacityFunction.h
   pqScalarsToColors.cxx
   pqScalarsToColors.h
-  pqScatterPlotRepresentation.cxx
-  pqScatterPlotRepresentation.h
+#  pqScatterPlotRepresentation.cxx
+#  pqScatterPlotRepresentation.h
   pqServer.cxx
   pqServer.h
   pqServerManagerModel.cxx
@@ -359,8 +359,8 @@ ADD_LIBRARY(pqCore
   pqTreeLayoutStrategyInterface.h
   pqTwoDRenderView.cxx
   pqTwoDRenderView.h
-  pqScatterPlotView.cxx
-  pqScatterPlotView.h
+#  pqScatterPlotView.cxx
+#  pqScatterPlotView.h
   pqUndoStack.cxx
   pqUndoStack.h
   pqView.cxx
@@ -387,11 +387,6 @@ ADD_LIBRARY(pqCore
   ${UI_BUILT_SOURCES}
 
   ${PYTHON_CORE_SRCS}
-
-  vtkPVAxesWidget.cxx
-  vtkPVAxesWidget.h
-  vtkPVAxesActor.cxx
-  vtkPVAxesActor.h
   vtkPVGUIPluginInterface.cxx
   vtkPVGUIPluginInterface.h
 )
@@ -400,7 +395,6 @@ TARGET_LINK_LIBRARIES(pqCore
   QtTesting
   pqWidgets
   QVTK
-  vtkQtChart
   vtkCharts
   vtkPVServerManager
 )
@@ -422,10 +416,13 @@ CONFIGURE_FILE("${CMAKE_CURRENT_SOURCE_DIR}/pqCoreExport.h.in"
 SET(dynamicHeaders 
     "${dynamicHeaders};${CMAKE_CURRENT_BINARY_DIR}/pqCoreExport.h")
 
-INSTALL(TARGETS pqCore
-  RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
-  LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
-  ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
+IF(NOT PV_INSTALL_NO_LIBRARIES)
+  INSTALL(TARGETS pqCore
+    EXPORT ${PV_INSTALL_EXPORT_NAME}
+    RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
+    LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
+    ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
+ENDIF()
 
 IF (NOT PV_INSTALL_NO_DEVELOPMENT)
   # Headers

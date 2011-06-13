@@ -32,6 +32,7 @@ vtkBitArrayIterator.cxx
 vtkBoundingBox.cxx
 vtkBox.cxx
 vtkBoxMuellerRandomSequence.cxx
+vtkBreakPoint.cxx
 vtkByteSwap.cxx
 vtkCallbackCommand.cxx
 vtkCharArray.cxx
@@ -172,6 +173,7 @@ vtkSphericalTransform.cxx
 vtkStdString.cxx
 vtkStringArray.cxx
 vtkStructuredData.cxx
+vtkStructuredExtent.cxx
 vtkStructuredVisibilityConstraint.cxx
 vtkTableExtentTranslator.cxx
 vtkTensor.cxx
@@ -321,6 +323,14 @@ CONFIGURE_FILE(
   ${CMAKE_CURRENT_BINARY_DIR}/vtkFloatingPointExceptionsConfigure.h
   )
 
+# header files that have constants that can be wrapped
+SET(Kit_WRAP_HEADERS
+  vtkSystemIncludes.h
+  vtkType.h
+  ${CMAKE_CURRENT_BINARY_DIR}/vtkMathConfigure.h
+  ${VTK_BINARY_DIR}/vtkConfigure.h
+  )
+
 SET_SOURCE_FILES_PROPERTIES(
 # vtkObjectBase is marked ABSTRACT so that instantiators are happy.
 vtkAbstractArray
@@ -376,8 +386,8 @@ ABSTRACT
 SET_SOURCE_FILES_PROPERTIES(
   vtkArrayIteratorTemplate.txx
   vtkBoundingBox.cxx
+  vtkBreakPoint.cxx
   vtkCallbackCommand.cxx
-  vtkCommand.cxx
   vtkCommonInformationKeyManager.cxx
   vtkDebugLeaksManager.cxx
   vtkErrorCode.cxx
@@ -398,6 +408,13 @@ SET_SOURCE_FILES_PROPERTIES(
   vtkUnicodeString.cxx
 
   WRAP_EXCLUDE
+)
+
+SET_SOURCE_FILES_PROPERTIES(
+  vtkTimeStamp.cxx
+  vtkVariant.cxx
+
+  PROPERTIES WRAP_SPECIAL 1
 )
 
 # Activate code in "vtkVariant.cxx".  See the comment in the source.
@@ -433,12 +450,20 @@ IF(VTK_USE_N_WAY_ARRAYS)
     WRAP_EXCLUDE
     )
 
+  SET_SOURCE_FILES_PROPERTIES(
+    vtkArrayCoordinates.cxx
+    vtkArrayExtents.cxx
+    vtkArrayExtentsList.cxx
+    vtkArrayRange.cxx
+    PROPERTIES WRAP_SPECIAL 1
+  )
+
 ENDIF(VTK_USE_N_WAY_ARRAYS)
 
 SET(Kit_EXTRA_SRCS)
 SET(Kit_EXTRA_CMDS)
 SET(Kit_TCL_EXTRA_SRCS vtkTclUtil.cxx)
-SET(Kit_PYTHON_EXTRA_SRCS vtkPythonUtil.cxx)
+SET(Kit_PYTHON_EXTRA_SRCS vtkPythonCommand.cxx)
 SET(Kit_JAVA_EXTRA_SRCS vtkJavaUtil.cxx)
 SET(KIT_TCL_DEPS)
 SET(KIT_PYTHON_DEPS)
@@ -498,6 +523,7 @@ IF(NOT VTK_INSTALL_NO_DEVELOPMENT)
     vtkDenseArray.h
     vtkIOStream.h
     vtkIOStreamFwd.h
+    vtkNew.h
     vtkSetGet.h
     vtkSmartPointer.h
     vtkSystemIncludes.h
@@ -524,16 +550,15 @@ IF(NOT VTK_INSTALL_NO_DEVELOPMENT)
   ENDIF(VTK_WRAP_TCL)
   IF(VTK_WRAP_PYTHON)
     SET(__inst_files ${__inst_files}
-      vtkPythonUtil.h
-      vtkPython.h
+      vtkPythonCommand.h
       )
     IF (TK_FOUND)
-      IF(NOT VTK_USE_COCOA)
+      IF(VTK_USE_TK)
         SET(__inst_files ${__inst_files}
           vtkTcl.h
           vtkTk.h
           )
-      ENDIF(NOT VTK_USE_COCOA)
+      ENDIF(VTK_USE_TK)
     ENDIF (TK_FOUND)
   ENDIF(VTK_WRAP_PYTHON)
   IF(VTK_WRAP_JAVA)

@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -35,6 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqOutputPort.h"
 #include "pqPipelineSource.h"
 #include "pqServerManagerModel.h"
+#include "pqServerManagerObserver.h"
 #include "pqServerManagerSelectionModel.h"
 #include "pqUndoStack.h"
 #include "pqObjectBuilder.h"
@@ -54,6 +55,12 @@ pqDeleteReaction::pqDeleteReaction(QAction* parentObject, bool delete_all)
       SIGNAL(selectionChanged(const pqServerManagerSelection&,
           const pqServerManagerSelection&)),
       this, SLOT(updateEnableState()));
+
+    //needed for when you delete the only consumer of an item. The selection
+    //signal is emitted before the consumer is removed
+    QObject::connect( core->getServerManagerObserver(),
+      SIGNAL(proxyUnRegistered(const QString&, const QString&, vtkSMProxy*) ),
+      this, SLOT(updateEnableState()) );
     }
 
   this->updateEnableState();

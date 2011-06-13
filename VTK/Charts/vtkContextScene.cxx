@@ -19,6 +19,8 @@
 #include "vtkContext2D.h"
 #include "vtkTransform2D.h"
 #include "vtkMatrix3x3.h"
+#include "vtkContextScenePrivate.h"
+#include "vtkContextMouseEvent.h"
 
 // Get my new commands
 #include "vtkCommand.h"
@@ -33,9 +35,9 @@
 #include "vtkContextBufferId.h"
 #include "vtkOpenGLContextBufferId.h"
 #include "vtkOpenGLRenderWindow.h"
+#include "vtkSmartPointer.h"
 
 // My STL containers
-#include <vtkstd/vector>
 #include <assert.h>
 
 //-----------------------------------------------------------------------------
@@ -77,26 +79,26 @@ public:
           this->Target->MouseMoveEvent(x, y);
           break;
         case vtkCommand::LeftButtonPressEvent :
-          this->Target->ButtonPressEvent(0, x, y);
+          this->Target->ButtonPressEvent(vtkContextMouseEvent::LEFT_BUTTON, x, y);
           break;
         case vtkCommand::MiddleButtonPressEvent :
-          this->Target->ButtonPressEvent(1, x, y);
+          this->Target->ButtonPressEvent(vtkContextMouseEvent::MIDDLE_BUTTON, x, y);
           break;
         case vtkCommand::RightButtonPressEvent :
-          this->Target->ButtonPressEvent(2, x, y);
+          this->Target->ButtonPressEvent(vtkContextMouseEvent::RIGHT_BUTTON, x, y);
           break;
         case vtkCommand::LeftButtonReleaseEvent :
-          this->Target->ButtonReleaseEvent(0, x, y);
+          this->Target->ButtonReleaseEvent(vtkContextMouseEvent::LEFT_BUTTON, x, y);
           break;
         case vtkCommand::MiddleButtonReleaseEvent :
-          this->Target->ButtonReleaseEvent(1, x, y);
+          this->Target->ButtonReleaseEvent(vtkContextMouseEvent::MIDDLE_BUTTON, x, y);
           break;
         case vtkCommand::RightButtonReleaseEvent :
-          this->Target->ButtonReleaseEvent(2, x, y);
+          this->Target->ButtonReleaseEvent(vtkContextMouseEvent::RIGHT_BUTTON, x, y);
           break;
         case vtkCommand::MouseWheelForwardEvent :
           // There is a forward and a backward event - not clear on deltas...
-          this->Target->MouseWheelEvent(1, x, y);
+          this->Target->MouseWheelEvent(+1, x, y);
           break;
         case vtkCommand::MouseWheelBackwardEvent :
           // There is a forward and a backward event - not clear on deltas...
@@ -124,23 +126,15 @@ class vtkContextScene::Private
 public:
   Private()
     {
-    this->itemMousePressCurrent = -1;
-    this->Event.Button = -1;
+    this->Event.Button = vtkContextMouseEvent::NO_BUTTON;
     this->IsDirty = true;
     }
   ~Private()
     {
-    size_t size = this->items.size();
-    for (size_t i = 0; i < size; ++i)
-      {
-      this->items[i]->Delete();
-      this->items[i] = NULL;
-      }
     }
 
-  vtkstd::vector<vtkContextItem *> items;
-  vtkstd::vector<bool> itemState;
-  int itemMousePressCurrent; // Index of the item with a current mouse down
+  vtkSmartPointer<vtkAbstractContextItem> itemMousePressCurrent; // Index of the item with a current mouse down
+  vtkSmartPointer<vtkAbstractContextItem> itemPicked; // Item the mouse was last over
   vtkContextMouseEvent Event; // Mouse event structure
   bool IsDirty;
 };
@@ -159,8 +153,13 @@ vtkContextScene::vtkContextScene()
   this->Geometry[1] = 0;
   this->BufferId=0;
   this->BufferIdDirty=true;
-  this->UseBufferId = false;
+  this->BufferIdSupportTested=false;
+  this->BufferIdSupported=false;
+  this->UseBufferId = true;
+  this->ScaleTiles = true;
   this->Transform = NULL;
+  this->Children = new vtkContextScenePrivate(NULL);
+  this->Children->SetScene(this);
 }
 
 //-----------------------------------------------------------------------------
@@ -179,29 +178,27 @@ vtkContextScene::~vtkContextScene()
     {
     this->Transform->Delete();
     }
+  delete this->Children;
 }
 
 //-----------------------------------------------------------------------------
 void vtkContextScene::SetRenderer(vtkRenderer *r)
 {
   this->Renderer=r;
+  this->BufferIdSupportTested=false;
 }
 
 //-----------------------------------------------------------------------------
 bool vtkContextScene::Paint(vtkContext2D *painter)
 {
   vtkDebugMacro("Paint event called.");
-  size_t size = this->Storage->items.size();
+  size_t size = this->Children->size();
   if (size && this->Transform)
     {
     painter->PushMatrix();
     painter->SetTransform(this->Transform);
     }
-  for (size_t i = 0; i < size; ++i)
-    {
-    painter->SetTransform(this->Storage->items[i]->GetTransform());
-    this->Storage->items[i]->Paint(painter);
-    }
+  this->Children->PaintItems(painter);
   if (size && this->Transform)
     {
     painter->PopMatrix();
@@ -219,7 +216,7 @@ bool vtkContextScene::Paint(vtkContext2D *painter)
 void vtkContextScene::PaintIds()
 {
   vtkDebugMacro("PaintId called.");
-  size_t size = this->Storage->items.size();
+  size_t size = this->Children->size();
 
   if(size>16777214) // 24-bit limit, 0 reserved for background encoding.
     {
@@ -228,40 +225,55 @@ void vtkContextScene::PaintIds()
     }
   for (size_t i = 0; i < size; ++i)
     {
-    this->LastPainter->SetTransform(this->Storage->items[i]->GetTransform());
     this->LastPainter->ApplyId(i+1);
-    this->Storage->items[i]->Paint(this->LastPainter);
+    (*this->Children)[i]->Paint(this->LastPainter);
     }
   this->Storage->IsDirty = false;
 }
 
 //-----------------------------------------------------------------------------
-void vtkContextScene::AddItem(vtkContextItem *item)
+unsigned int vtkContextScene::AddItem(vtkAbstractContextItem *item)
 {
-  item->Register(this);
-  item->SetScene(this);
-  this->Storage->items.push_back(item);
-  this->Storage->itemState.push_back(false);
+  return this->Children->AddItem(item);
 }
 
 //-----------------------------------------------------------------------------
-int vtkContextScene::GetNumberOfItems()
+bool vtkContextScene::RemoveItem(vtkAbstractContextItem* item)
 {
-  return static_cast<int>(this->Storage->items.size());
+  return this->Children->RemoveItem(item);
 }
 
 //-----------------------------------------------------------------------------
-vtkContextItem * vtkContextScene::GetItem(int index)
+bool vtkContextScene::RemoveItem(unsigned int index)
 {
-  if (index < this->GetNumberOfItems())
+  return this->Children->RemoveItem(index);
+}
+
+//-----------------------------------------------------------------------------
+vtkAbstractContextItem * vtkContextScene::GetItem(unsigned int index)
+{
+  if (index < this->Children->size())
     {
-    return this->Storage->items[index];
+    return this->Children->at(index);
     }
   else
     {
-    return NULL;
+    return 0;
     }
 }
+
+//-----------------------------------------------------------------------------
+unsigned int vtkContextScene::GetNumberOfItems()
+{
+  return static_cast<unsigned int>(this->Children->size());
+}
+
+//-----------------------------------------------------------------------------
+void vtkContextScene::ClearItems()
+{
+  this->Children->Clear();
+}
+
 
 //-----------------------------------------------------------------------------
 int vtkContextScene::GetViewWidth()
@@ -310,9 +322,10 @@ void vtkContextScene::SetInteractorStyle(vtkInteractorStyle *interactor)
 }
 
 //-----------------------------------------------------------------------------
-void vtkContextScene::ProcessEvents(vtkObject* caller, unsigned long eventId,
-                             void*)
+void vtkContextScene::ProcessEvents(vtkObject* caller, 
+                             unsigned long eventId, void*)
 {
+  (void)caller; (void)eventId; // unused warning
   vtkDebugMacro("ProcessEvents called! " << caller->GetClassName() << "\t"
       << vtkCommand::GetStringFromEventId(eventId)
       << "\n\t" << vtkInteractorStyleRubberBand2D::SafeDownCast(caller)->GetInteraction());
@@ -335,8 +348,8 @@ void vtkContextScene::ReleaseGraphicsResources()
     {
     this->BufferId->ReleaseGraphicsResources();
     }
-  vtkstd::vector<vtkContextItem *>::iterator it;
-  for (it = this->Storage->items.begin(); it != this->Storage->items.end(); ++it)
+  for(vtkContextScenePrivate::const_iterator it = this->Children->begin();
+    it != this->Children->end(); ++it)
     {
     (*it)->ReleaseGraphicsResources();
     }
@@ -405,6 +418,21 @@ void vtkContextScene::ProcessSelectionEvent(vtkObject* caller, void* callData)
 }
 
 // ----------------------------------------------------------------------------
+void vtkContextScene::TestBufferIdSupport()
+{
+  if(!this->BufferIdSupportTested)
+    {
+    vtkOpenGLContextBufferId *b=vtkOpenGLContextBufferId::New();
+    b->SetContext(static_cast<vtkOpenGLRenderWindow *>(
+                    this->Renderer->GetRenderWindow()));
+    this->BufferIdSupported=b->IsSupported();
+    b->ReleaseGraphicsResources();
+    b->Delete();
+    this->BufferIdSupportTested=true;
+    }
+}
+
+// ----------------------------------------------------------------------------
 void vtkContextScene::UpdateBufferId()
 {
   int lowerLeft[2];
@@ -437,21 +465,39 @@ void vtkContextScene::UpdateBufferId()
 }
 
 // ----------------------------------------------------------------------------
+vtkAbstractContextItem* vtkContextScene::GetPickedItem()
+{
+  vtkContextMouseEvent &event = this->Storage->Event;
+  for(vtkContextScenePrivate::const_reverse_iterator it =
+      this->Children->rbegin(); it != this->Children->rend(); ++it)
+    {
+    vtkAbstractContextItem* item = (*it)->GetPickedItem(event);
+    if (item)
+      {
+      return item;
+      }
+    }
+  return NULL;
+}
+
+// ----------------------------------------------------------------------------
 vtkIdType vtkContextScene::GetPickedItem(int x, int y)
 {
   vtkIdType result = -1;
-  if (this->UseBufferId)
+  this->TestBufferIdSupport();
+  if (this->UseBufferId && this->BufferIdSupported)
     {
     this->UpdateBufferId();
     result=this->BufferId->GetPickedItem(x,y);
     }
   else
     {
-    int size = static_cast<int>(this->Storage->items.size());
+    size_t i = this->Children->size()-1;
     vtkContextMouseEvent &event = this->Storage->Event;
-    for (int i = size-1; i >= 0; --i)
+    for(vtkContextScenePrivate::const_reverse_iterator it =
+        this->Children->rbegin(); it != this->Children->rend(); ++it, --i)
       {
-      if (this->Storage->items[i]->Hit(event))
+      if ((*it)->Hit(event))
         {
         result = static_cast<vtkIdType>(i);
         break;
@@ -468,179 +514,160 @@ vtkIdType vtkContextScene::GetPickedItem(int x, int y)
   // As a workaround, any value out of the scope of
   // [-1,this->GetNumberOfItems()-1] is set to -1 (<=> no hit)
 
-  if(result<-1 || result>=this->GetNumberOfItems())
+  if(result<-1 || result>=static_cast<vtkIdType>(this->GetNumberOfItems()))
     {
     result=-1;
     }
 
   assert("post: valid_result" && result>=-1 &&
-         result<this->GetNumberOfItems());
+         result<static_cast<vtkIdType>(this->GetNumberOfItems()));
   return result;
 }
 
 //-----------------------------------------------------------------------------
 void vtkContextScene::MouseMoveEvent(int x, int y)
 {
-  int size = static_cast<int>(this->Storage->items.size());
   vtkContextMouseEvent &event = this->Storage->Event;
-  event.ScreenPos[0] = x;
-  event.ScreenPos[1] = y;
-  event.ScenePos[0] = x;
-  event.ScenePos[1] = y;
+  event.ScreenPos.Set(x, y);
+  event.ScenePos.Set(x, y);
+  event.Pos.Set(x, y);
 
-  if(size != 0)
+  vtkAbstractContextItem* newItemPicked = this->GetPickedItem();
+#if 0
+  if (newItemPicked)
     {
-    // Fire mouse enter and leave event prior to firing a mouse event.
-    vtkIdType pickedItem=this->GetPickedItem(x,y);
-//    if(pickedItem>=0)
-//      {
-//      cout << "item i="<< pickedItem << " is under the mouse cursor."<< endl;
-//      }
-
-    for (int i = size-1; i >= 0; --i)
+    cerr << "picked a " << newItemPicked->GetClassName() << endl;
+    }
+  else
+    {
+    cerr << "picked nothing" << endl;
+    }
+#endif
+  if (this->Storage->itemPicked.GetPointer() != newItemPicked)
+    {
+    if (this->Storage->itemPicked.GetPointer())
       {
-      if (this->Storage->itemMousePressCurrent == i)
+      // Make sure last picked object is still part of this scene.
+      if (this->Storage->itemPicked->GetScene() == this)
         {
-        // Don't send the mouse move event twice...
-        continue;
-        }
-      this->PerformTransform(this->Storage->items[i]->GetTransform(), event);
-
-      if (i==pickedItem)
-        {
-        if (!this->Storage->itemState[i] && this->Storage->itemMousePressCurrent < 0)
-          {
-          this->Storage->itemState[i] = true;
-          this->Storage->items[i]->MouseEnterEvent(event);
-//          cout << "enter" << endl;
-          }
-        }
-      else
-        {
-        if (this->Storage->itemState[i])
-          {
-          this->Storage->itemState[i] = false;
-          this->Storage->items[i]->MouseLeaveEvent(event);
-//          cout << "leave" << endl;
-          }
+        vtkAbstractContextItem* cur = this->Storage->itemPicked;
+        this->ProcessItem(cur, event, &vtkAbstractContextItem::MouseLeaveEvent);
         }
       }
-
-    // Fire mouse move event regardless of where it occurred.
-
-    // Check if there is a selected item that needs to receive a move event
-    if (this->Storage->itemMousePressCurrent >= 0)
+    if (newItemPicked)
       {
-      this->PerformTransform(
-        this->Storage->items[this->Storage->itemMousePressCurrent]->GetTransform(),
-        event);
-      this->Storage->items[this->Storage->itemMousePressCurrent]->MouseMoveEvent(event);
-      }
-    else
-      {
-      // Propagate mouse move events
-      for (int i = size-1; i >= 0; --i)
-        {
-        if (this->Storage->items[i]->MouseMoveEvent(event))
-          {
-          break;
-          }
-        }
+      vtkAbstractContextItem* cur = newItemPicked;
+      this->ProcessItem(cur, event, &vtkAbstractContextItem::MouseEnterEvent);
       }
     }
 
+  this->Storage->itemPicked = newItemPicked;
+
+  // Fire mouse move event regardless of where it occurred.
+
+  // Check if there is a selected item that needs to receive a move event
+  if (this->Storage->itemMousePressCurrent.GetPointer() &&
+      this->Storage->itemMousePressCurrent->GetScene() == this)
+    {
+    vtkAbstractContextItem* cur = this->Storage->itemMousePressCurrent;
+    this->ProcessItem(cur, event, &vtkAbstractContextItem::MouseMoveEvent);
+    }
+  else if (this->Storage->itemPicked.GetPointer())
+    {
+    vtkAbstractContextItem* cur = this->Storage->itemPicked;
+    this->ProcessItem(cur, event, &vtkAbstractContextItem::MouseMoveEvent);
+    }
+
   // Update the last positions now
-  event.LastScreenPos[0] = event.ScreenPos[0];
-  event.LastScreenPos[1] = event.ScreenPos[1];
-  event.LastScenePos[0] = event.ScenePos[0];
-  event.LastScenePos[1] = event.ScenePos[1];
+  event.LastScreenPos = event.ScreenPos;
+  event.LastScenePos = event.ScenePos;
+  event.LastPos = event.Pos;
 }
 
 //-----------------------------------------------------------------------------
 void vtkContextScene::ButtonPressEvent(int button, int x, int y)
 {
-  int size = static_cast<int>(this->Storage->items.size());
   vtkContextMouseEvent &event = this->Storage->Event;
-  event.ScreenPos[0] = event.LastScreenPos[0] = x;
-  event.ScreenPos[1] = event.LastScreenPos[1] = y;
-  event.ScenePos[0] = event.LastScenePos[0] = x;
-  event.ScenePos[1] = event.LastScenePos[1] = y;
+  event.ScreenPos.Set(x, y);
+  event.ScenePos.Set(x, y);
+  event.Pos.Set(x, y);
+  event.LastScreenPos = event.ScreenPos;
+  event.LastScenePos = event.ScenePos;
+  event.LastPos = event.Pos;
   event.Button = button;
-  for (int i = size-1; i >= 0; --i)
+
+  vtkAbstractContextItem* newItemPicked = this->GetPickedItem();
+  if (newItemPicked)
     {
-    this->PerformTransform(this->Storage->items[i]->GetTransform(), event);
-    if (this->Storage->items[i]->Hit(event))
-      {
-      if (this->Storage->items[i]->MouseButtonPressEvent(event))
-        {
-        // The event was accepted - stop propagating
-        this->Storage->itemMousePressCurrent = i;
-        return;
-        }
-      }
+    vtkAbstractContextItem* cur = newItemPicked;
+    this->ProcessItem(cur, event, &vtkAbstractContextItem::MouseButtonPressEvent);
     }
+  this->Storage->itemMousePressCurrent = newItemPicked;
 }
 
 //-----------------------------------------------------------------------------
 void vtkContextScene::ButtonReleaseEvent(int button, int x, int y)
 {
-  if (this->Storage->itemMousePressCurrent >= 0)
+  if (this->Storage->itemMousePressCurrent.GetPointer())
     {
     vtkContextMouseEvent &event = this->Storage->Event;
-    event.ScreenPos[0] = x;
-    event.ScreenPos[1] = y;
-    event.ScenePos[0] = x;
-    event.ScenePos[1] = y;
+    event.ScreenPos.Set(x, y);
+    event.ScenePos.Set(x, y);
+    event.Pos.Set(x, y);
     event.Button = button;
-    this->PerformTransform(
-        this->Storage->items[this->Storage->itemMousePressCurrent]->GetTransform(),
-        event);
-    this->Storage->items[this->Storage->itemMousePressCurrent]->MouseButtonReleaseEvent(event);
-    this->Storage->itemMousePressCurrent = -1;
+    vtkAbstractContextItem* cur = this->Storage->itemMousePressCurrent;
+    this->ProcessItem(cur, event, &vtkAbstractContextItem::MouseButtonReleaseEvent);
+    this->Storage->itemMousePressCurrent = NULL;
     }
-  this->Storage->Event.Button = -1;
+  this->Storage->Event.Button = vtkContextMouseEvent::NO_BUTTON;
 }
 
+//-----------------------------------------------------------------------------
 void vtkContextScene::MouseWheelEvent(int delta, int x, int y)
 {
-  int size = static_cast<int>(this->Storage->items.size());
   vtkContextMouseEvent &event = this->Storage->Event;
-  event.ScreenPos[0] = event.LastScreenPos[0] = x;
-  event.ScreenPos[1] = event.LastScreenPos[1] = y;
-  event.ScenePos[0] = event.LastScenePos[0] = x;
-  event.ScenePos[1] = event.LastScenePos[1] = y;
-  //event.Button = 1;
-  for (int i = size-1; i >= 0; --i)
+  event.ScreenPos.Set(x, y);
+  event.ScenePos.Set(x, y);
+  event.Pos.Set(x, y);
+  event.LastScreenPos = event.ScreenPos;
+  event.LastScenePos = event.ScenePos;
+  event.LastPos = event.Pos;
+
+  vtkAbstractContextItem* newItemPicked = this->GetPickedItem();
+  if (newItemPicked)
     {
-    this->PerformTransform(this->Storage->items[i]->GetTransform(), event);
-    if (this->Storage->items[i]->Hit(event))
+    vtkContextMouseEvent itemEvent = event;
+    vtkAbstractContextItem* cur = newItemPicked;
+    itemEvent.Pos = cur->MapFromScene(event.Pos);
+    itemEvent.LastPos = cur->MapFromScene(event.LastPos);
+    while (cur && !cur->MouseWheelEvent(itemEvent, delta))
       {
-      if (this->Storage->items[i]->MouseWheelEvent(event, delta))
+      cur = cur->GetParent();
+      if (cur)
         {
-        // The event was accepted - stop propagating
-        break;
+        itemEvent.Pos = cur->MapToParent(itemEvent.Pos);
+        itemEvent.LastPos = cur->MapToParent(itemEvent.LastPos);
         }
       }
-    }
-
-  if (this->Renderer)
-    {
-    this->Renderer->GetRenderWindow()->Render();
     }
 }
 
 //-----------------------------------------------------------------------------
-inline void vtkContextScene::PerformTransform(vtkTransform2D *transform,
-                                              vtkContextMouseEvent &mouse)
+inline void vtkContextScene::ProcessItem(vtkAbstractContextItem* cur,
+                                         const vtkContextMouseEvent& event,
+                                         MouseEvents eventPtr)
 {
-  if (transform)
+  vtkContextMouseEvent itemEvent = event;
+  itemEvent.Pos = cur->MapFromScene(event.Pos);
+  itemEvent.LastPos = cur->MapFromScene(event.LastPos);
+  while (cur && !(cur->*eventPtr)(itemEvent))
     {
-    transform->InverseTransformPoints(&mouse.ScenePos[0], &mouse.Pos[0], 1);
-    }
-  else
-    {
-    mouse.Pos[0] = mouse.ScenePos[0];
-    mouse.Pos[1] = mouse.ScenePos[1];
+    cur = cur->GetParent();
+    if (cur)
+      {
+      itemEvent.Pos = cur->MapToParent(itemEvent.Pos);
+      itemEvent.LastPos = cur->MapToParent(itemEvent.LastPos);
+      }
     }
 }
 

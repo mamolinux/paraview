@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -31,18 +31,32 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ========================================================================*/
 #include "pqComponentsTestUtility.h"
 
+#include "pqPluginTreeWidgetEventPlayer.h"
+#include "pqPluginTreeWidgetEventTranslator.h"
+
 #include "pqActiveObjects.h"
 #include "pqView.h"
 #include "vtkImageData.h"
+#include "vtkSMPropertyHelper.h"
 #include "vtkSMViewProxy.h"
 
 #include <QWidget>
 #include <QDebug>
 
+pqComponentsTestUtility::pqComponentsTestUtility(QObject* parentObj) :
+  Superclass(parentObj)
+{
+  this->eventTranslator()->addWidgetEventTranslator(
+    new pqPluginTreeWidgetEventTranslator(this));
+
+  this->eventPlayer()->addWidgetEventPlayer(
+    new pqPluginTreeWidgetEventPlayer(this));
+}
+
 //-----------------------------------------------------------------------------
 bool pqComponentsTestUtility::CompareView(
   const QString& referenceImage,
-  double threshold, 
+  double threshold,
   const QString& tempDirectory)
 {
   pqView* curView = pqActiveObjects::instance().activeView();
@@ -65,7 +79,7 @@ bool pqComponentsTestUtility::CompareView(
   // The returned image will have extents translated to match the view position,
   // we shift them back.
   int viewPos[2];
-  curView->getViewProxy()->GetViewPosition(viewPos);
+  vtkSMPropertyHelper(curView->getViewProxy(), "ViewPosition").Get(viewPos, 2);
   // Update image extents based on ViewPosition
   int extents[6];
   test_image->GetExtent(extents);
@@ -75,7 +89,7 @@ bool pqComponentsTestUtility::CompareView(
     }
   test_image->SetExtent(extents);
 
-  bool ret = pqCoreTestUtility::CompareImage(test_image, referenceImage, 
+  bool ret = pqCoreTestUtility::CompareImage(test_image, referenceImage,
     threshold, cout, tempDirectory);
   test_image->Delete();
   curView->getWidget()->resize(cur_size);

@@ -3,7 +3,6 @@ PROJECT(pqApplicationComponents)
 INCLUDE_DIRECTORIES(
   ${pqApplicationComponents_SOURCE_DIR}
   ${pqApplicationComponents_BINARY_DIR}
-  ${pqApplicationComponents_BINARY_DIR}/Resources/UI
   ${pqComponents_BINARY_DIR}
   ${pqComponents_SOURCE_DIR}
   ${pqComponents_BINARY_DIR}/Resources/UI
@@ -13,8 +12,6 @@ INCLUDE_DIRECTORIES(
   ${PARAVIEW_INCLUDE_DIRS}
   ${ParaView_SOURCE_DIR}/VTK/GUISupport/Qt
   ${ParaView_BINARY_DIR}/VTK/GUISupport/Qt
-  ${ParaView_SOURCE_DIR}/VTK/GUISupport/Qt/Chart
-  ${ParaView_BINARY_DIR}/VTK/GUISupport/Qt/Chart
   ${QtTesting_SOURCE_DIR}
   ${QtTesting_BINARY_DIR}
   ${QtWidgets_SOURCE_DIR}
@@ -39,6 +36,7 @@ SET (MOC_HEADERS
   pqChangePipelineInputReaction.h
   pqColorToolbar.h
   pqCommandLineOptionsBehavior.h
+  pqCopyReaction.h
   pqCrashRecoveryBehavior.h
   pqCreateCustomFilterReaction.h
   pqDataTimeStepBehavior.h
@@ -54,15 +52,17 @@ SET (MOC_HEADERS
   pqFixPathsInStateFilesBehavior.h
   pqHelpReaction.h
   pqIgnoreSourceTimeReaction.h
-  pqListNewProxyDefinitionsBehavior.h
+  pqUpdateProxyDefinitionsBehavior.h
   pqLoadDataReaction.h
   pqLoadStateReaction.h
   pqMainControlsToolbar.h
   pqManageCustomFiltersReaction.h
   pqManageLinksReaction.h
   pqManagePluginsReaction.h
+  pqObjectPickingBehavior.h
   pqParaViewBehaviors.h
   pqPersistentMainWindowStateBehavior.h
+  pqPipelineContextMenuBehavior.h
   pqPluginActionGroupBehavior.h
   pqPluginDockWidgetsBehavior.h
   pqProxyGroupMenuManager.h
@@ -93,6 +93,7 @@ SET (MOC_HEADERS
   pqUndoRedoBehavior.h
   pqUndoRedoReaction.h
   pqVCRToolbar.h
+  pqVerifyRequiredPluginBehavior.h
   pqViewFrameActionsBehavior.h
   pqViewMenuManager.h
   pqViewSettingsManager.h
@@ -104,6 +105,7 @@ SET (UI_FILES
   Resources/UI/pqAxesToolbar.ui
   Resources/UI/pqCameraToolbar.ui
   Resources/UI/pqColorToolbar.ui
+  Resources/UI/pqCopyReactionDialog.ui
   Resources/UI/pqDefaultMainWindow.ui
   Resources/UI/pqEditMenuBuilder.ui
   Resources/UI/pqFileMenuBuilder.ui
@@ -114,9 +116,11 @@ SET (UI_FILES
 )
 
 # List qrc files
-SET (UI_RESOURCES
-  Resources/pqApplicationComponents.qrc
-)
+# DP - the resource file is empty at the moment
+# comment this back in when we have some resources
+#SET (UI_RESOURCES
+#  Resources/pqApplicationComponents.qrc
+#)
 
 # List all source files.
 SET (SOURCE_FILES
@@ -150,6 +154,8 @@ SET (SOURCE_FILES
   pqColorToolbar.h
   pqCommandLineOptionsBehavior.cxx
   pqCommandLineOptionsBehavior.h
+  pqCopyReaction.cxx
+  pqCopyReaction.h
   pqCrashRecoveryBehavior.cxx
   pqCrashRecoveryBehavior.h
   pqCreateCustomFilterReaction.cxx
@@ -180,8 +186,8 @@ SET (SOURCE_FILES
   pqHelpReaction.h
   pqIgnoreSourceTimeReaction.cxx
   pqIgnoreSourceTimeReaction.h
-  pqListNewProxyDefinitionsBehavior.cxx
-  pqListNewProxyDefinitionsBehavior.h
+  pqUpdateProxyDefinitionsBehavior.cxx
+  pqUpdateProxyDefinitionsBehavior.h
   pqLoadDataReaction.cxx
   pqLoadDataReaction.h
   pqLoadStateReaction.cxx
@@ -194,12 +200,16 @@ SET (SOURCE_FILES
   pqManageLinksReaction.h
   pqManagePluginsReaction.cxx
   pqManagePluginsReaction.h
+  pqObjectPickingBehavior.cxx
+  pqObjectPickingBehavior.h
   pqParaViewBehaviors.cxx
   pqParaViewBehaviors.h
   pqParaViewMenuBuilders.cxx
   pqParaViewMenuBuilders.h
   pqPersistentMainWindowStateBehavior.cxx
   pqPersistentMainWindowStateBehavior.h
+  pqPipelineContextMenuBehavior.cxx
+  pqPipelineContextMenuBehavior.h
   pqPluginActionGroupBehavior.cxx
   pqPluginActionGroupBehavior.h
   pqPluginDockWidgetsBehavior.cxx
@@ -260,6 +270,8 @@ SET (SOURCE_FILES
   pqUndoRedoReaction.h
   pqVCRToolbar.cxx
   pqVCRToolbar.h
+  pqVerifyRequiredPluginBehavior.cxx
+  pqVerifyRequiredPluginBehavior.h
   pqViewFrameActionsBehavior.cxx
   pqViewFrameActionsBehavior.h
   pqViewMenuManager.cxx
@@ -269,7 +281,21 @@ SET (SOURCE_FILES
   pqViewSettingsReaction.cxx
   pqViewSettingsReaction.h
 )
-
+#---------------------------------------------
+IF(PARAVIEW_ENABLE_PYTHON)
+  SET (MOC_HEADERS
+    ${MOC_HEADERS}
+    pqMacroReaction.h
+    pqTraceReaction.h
+    )
+  SET (SOURCE_FILES
+    ${SOURCE_FILES}
+    pqMacroReaction.cxx
+    pqMacroReaction.h
+    pqTraceReaction.cxx
+    pqTraceReaction.h
+    )
+ENDIF(PARAVIEW_ENABLE_PYTHON)
 #---------------------------------------------
 CONFIGURE_FILE("${CMAKE_CURRENT_SOURCE_DIR}/pqApplicationComponentsExport.h.in"
                "${CMAKE_CURRENT_BINARY_DIR}/pqApplicationComponentsExport.h")
@@ -301,7 +327,7 @@ SOURCE_GROUP("Generated" FILES
   ${CMAKE_CURRENT_BINARY_DIR}/pqApplicationComponentsExport.h
 )
 
-ADD_LIBRARY(pqApplicationComponents
+VTK_ADD_LIBRARY(pqApplicationComponents
   ${SOURCE_FILES}
   ${UI_BUILT_SOURCES}
   ${MOC_BUILT_SOURCES}
@@ -312,10 +338,13 @@ TARGET_LINK_LIBRARIES(pqApplicationComponents
   pqComponents
   )
 
-INSTALL(TARGETS pqApplicationComponents
-  RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
-  LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
-  ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
+IF(NOT PV_INSTALL_NO_LIBRARIES)
+  INSTALL(TARGETS pqApplicationComponents
+    EXPORT ${PV_INSTALL_EXPORT_NAME}
+    RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
+    LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
+    ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
+ENDIF()
   
 IF (NOT PV_INSTALL_NO_DEVELOPMENT)
   # Headers

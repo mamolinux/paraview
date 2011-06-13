@@ -39,10 +39,11 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkClientServerInterpreter.h"
 
 #include "vtkDummyProcessModuleHelper.h"
+#include "vtkProcessModule.h"
 #include "vtkPVMain.h"
 #include "vtkPVOptions.h"
-#include "vtkProcessModule.h"
 #include "vtkSMApplication.h"
+#include "vtkSmartPointer.h"
 #include "vtkSMProperty.h"
 
 #include <vtkstd/string>
@@ -69,6 +70,11 @@ extern "C" void vtkPVServerCommonCS_Initialize(vtkClientServerInterpreter*);
 extern "C" void vtkPVFiltersCS_Initialize(vtkClientServerInterpreter*);
 extern "C" void vtkXdmfCS_Initialize(vtkClientServerInterpreter *);
 
+#ifdef PARAVIEW_USE_VISITBRIDGE
+extern "C" void vtkVisItAVTAlgorithmsCS_Initialize(vtkClientServerInterpreter *);
+extern "C" void vtkVisItDatabasesCS_Initialize(vtkClientServerInterpreter *);
+#endif
+
 vtkProcessModuleGUIHelper* vtkInitializationHelper::Helper = 0;
 vtkPVMain* vtkInitializationHelper::PVMain = 0;
 vtkPVOptions* vtkInitializationHelper::Options = 0;
@@ -76,6 +82,13 @@ vtkSMApplication* vtkInitializationHelper::Application = 0;
 
 //----------------------------------------------------------------------------
 void vtkInitializationHelper::Initialize(const char* executable)
+{
+  vtkInitializationHelper::Initialize(executable, NULL);
+}
+
+//----------------------------------------------------------------------------
+void vtkInitializationHelper::Initialize(const char* executable,
+  vtkPVOptions* options)
 {
   if (!executable)
     {
@@ -86,9 +99,13 @@ void vtkInitializationHelper::Initialize(const char* executable)
   // Pass the program name to make option parser happier
   char* argv = new char[strlen(executable)+1];
   strcpy(argv, executable);
-  vtkPVOptions* options = vtkPVOptions::New();
-  vtkInitializationHelper::Initialize(1, &argv, options);
-  options->Delete();
+
+  vtkSmartPointer<vtkPVOptions> newoptions = options;
+  if (!options)
+    {
+    newoptions = vtkSmartPointer<vtkPVOptions>::New();
+    }
+  vtkInitializationHelper::Initialize(1, &argv, newoptions);
   delete[] argv;
 }
 
@@ -107,12 +124,21 @@ void vtkInitializationHelper::Initialize(int argc, char**argv, vtkPVOptions* opt
     return;
     }
 
-  vtkPVMain::SetUseMPI(0); // don't use MPI even when available.
+  // don't change process type if the caller has already initialized it.
+  if (options->GetProcessType() == vtkPVOptions::ALLPROCESS)
+    {
+    options->SetProcessType(vtkPVOptions::PVCLIENT);
+    }
+
+  if (options->GetProcessType() == vtkPVOptions::PVCLIENT)
+    {
+    // in client mode, we don't provide access to MPI.
+    vtkPVMain::SetUseMPI(0); // don't use MPI even when available.
+    }
   vtkInitializationHelper::PVMain = vtkPVMain::New();
   vtkInitializationHelper::Options = options;
   vtkInitializationHelper::Options->Register(0); // keep reference.
 
-  vtkInitializationHelper::Options->SetProcessType(vtkPVOptions::PVCLIENT);
 
   // This process module helper does nothing. ProcessModuleHelpers are to be
   // deprecated, then don't serve much anymore.
@@ -120,9 +146,9 @@ void vtkInitializationHelper::Initialize(int argc, char**argv, vtkPVOptions* opt
 
   // First initialization
   PVMain->Initialize(
-    vtkInitializationHelper::Options, 
+    vtkInitializationHelper::Options,
     vtkInitializationHelper::Helper,
-    vtkInitializationHelperInit, 
+    vtkInitializationHelperInit,
     argc, argv);
 
   vtkInitializationHelper::Application = vtkSMApplication::New();
@@ -190,7 +216,12 @@ void vtkInitializationHelperInit(vtkProcessModule* pm)
   vtkPVServerCommonCS_Initialize(pm->GetInterpreter());
   vtkPVFiltersCS_Initialize(pm->GetInterpreter());
   vtkXdmfCS_Initialize(pm->GetInterpreter());
+#ifdef PARAVIEW_USE_VISITBRIDGE
+  vtkVisItAVTAlgorithmsCS_Initialize(pm->GetInterpreter());
+  vtkVisItDatabasesCS_Initialize(pm->GetInterpreter());
 #endif
+#endif
+
 }
 
 //----------------------------------------------------------------------------

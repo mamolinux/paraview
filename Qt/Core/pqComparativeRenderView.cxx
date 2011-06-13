@@ -188,6 +188,10 @@ void pqComparativeRenderView::onComparativeVisLayoutChanged()
   // Now layout the views.
   int dimensions[2];
   compView->GetDimensions(dimensions);
+  if (compView->GetOverlayAllComparisons())
+    {
+    dimensions[0] = dimensions[1] = 1;
+    }
 
   // destroy the old layout and create a new one. 
   QWidget* widget = this->getWidget();
@@ -249,6 +253,12 @@ vtkImageData* pqComparativeRenderView::captureImage(int magnification)
   this->getComparativeRenderViewProxy()->GetViews(currentViews);
   this->getComparativeRenderViewProxy()->GetDimensions(dimensions);
 
+  if (this->getComparativeRenderViewProxy()->GetOverlayAllComparisons())
+    {
+    dimensions[0] = dimensions[1] = 1;
+    }
+
+
   int imageSize[3];
   int finalImageSize[2] = {0, 0};
 
@@ -264,11 +274,12 @@ vtkImageData* pqComparativeRenderView::captureImage(int magnification)
         currentViews->GetItemAsObject(index));
       if (view)
         {
+#ifdef FIXME
         // There seems to be a bug where offscreen rendering
         // does not work with comparative view screenshots, so we
         // will force offscreen rendering off... FIXME!
         view->SetUseOffscreenRenderingForScreenshots(0);
-        
+#endif
         // Capture the image
         vtkImageData * image = view->CaptureWindow(magnification);
 

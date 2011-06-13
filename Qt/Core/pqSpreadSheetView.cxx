@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -32,9 +32,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqSpreadSheetView.h"
 
 // Server Manager Includes.
+#include "vtkEventQtSlotConnect.h"
 #include "vtkSMProperty.h"
+#include "vtkSMPropertyHelper.h"
 #include "vtkSMSourceProxy.h"
-#include "vtkSMSpreadSheetRepresentationProxy.h"
 #include "vtkSMViewProxy.h"
 
 // Qt Includes.
@@ -56,19 +57,22 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 class pqSpreadSheetView::pqInternal
 {
 public:
-  pqInternal():Model(), SelectionModel(&this->Model)
+  pqInternal(pqSpreadSheetViewModel* model):Model(model), SelectionModel(model)
   {
   pqSpreadSheetViewWidget* table = new pqSpreadSheetViewWidget();
   table->setAlternatingRowColors(true);
 
   this->Table= table;
-  this->Table->setModel(&this->Model);
+  this->Table->setModel(this->Model);
   this->Table->setAlternatingRowColors(true);
   this->Table->setCornerButtonEnabled(false);
   this->Table->setSelectionBehavior(QAbstractItemView::SelectRows);
   this->Table->setSelectionModel(&this->SelectionModel);
   this->Table->horizontalHeader()->setMovable(true);
   this->SingleColumnMode = false;
+
+  // Do not show the sorting arrow as default
+  this->Table->setSortingEnabled(false);
   }
 
   ~pqInternal()
@@ -78,7 +82,7 @@ public:
 
   QPointer<QWidget> Container;
   QPointer<QTableView> Table;
-  pqSpreadSheetViewModel Model;
+  pqSpreadSheetViewModel *Model;
   pqSpreadSheetViewSelectionModel SelectionModel;
   bool SingleColumnMode;
 };
@@ -86,16 +90,14 @@ public:
 
 //-----------------------------------------------------------------------------
 pqSpreadSheetView::pqSpreadSheetView(
- const QString& group, const QString& name, 
-    vtkSMViewProxy* viewModule, pqServer* server, 
+ const QString& group, const QString& name,
+    vtkSMViewProxy* viewModule, pqServer* server,
     QObject* _parent/*=NULL*/):
    pqView(spreadsheetViewType(), group, name, viewModule, server, _parent)
 {
-  this->Internal = new pqInternal();
+  this->Internal = new pqInternal(new pqSpreadSheetViewModel(viewModule, this));
   QObject::connect(this, SIGNAL(representationAdded(pqRepresentation*)),
     this, SLOT(onAddRepresentation(pqRepresentation*)));
-  QObject::connect(this, SIGNAL(representationRemoved(pqRepresentation*)),
-    this, SLOT(onRemoveRepresentation(pqRepresentation*)));
   QObject::connect(
     this, SIGNAL(representationVisibilityChanged(pqRepresentation*, bool)),
     this, SLOT(updateRepresentationVisibility(pqRepresentation*, bool)));
@@ -105,20 +107,25 @@ pqSpreadSheetView::pqSpreadSheetView(
   QObject::connect(
     &this->Internal->SelectionModel, SIGNAL(selection(vtkSMSourceProxy*)),
     this, SLOT(onCreateSelection(vtkSMSourceProxy*)));
-  
-  QObject::connect( &(this->Internal->Model), SIGNAL( selectionOnly(int) ),
-    this, SLOT( onSelectionOnly(int) ) );
-  
+
+  this->getConnector()->Connect(
+    viewModule->GetProperty("SelectionOnly"),
+    vtkCommand::ModifiedEvent,
+    this, SLOT(onSelectionOnly()));
+  this->onSelectionOnly();
+
   foreach(pqRepresentation* rep, this->getRepresentations())
     {
     this->onAddRepresentation(rep);
     }
 
   this->Internal->Container = new QWidget();
+  this->Internal->Container->setObjectName("pqSpreadSheetContainer");
   QVBoxLayout *layout = new QVBoxLayout(this->Internal->Container);
   layout->setSpacing(2);
   layout->setContentsMargins(0, 0, 0, 0);
   layout->addWidget(this->Internal->Table);
+
 }
 
 //-----------------------------------------------------------------------------
@@ -139,24 +146,20 @@ void pqSpreadSheetView::onAddRepresentation(pqRepresentation* repr)
   this->updateRepresentationVisibility(repr, repr->isVisible());
 }
 
-
-//-----------------------------------------------------------------------------
-void pqSpreadSheetView::onRemoveRepresentation(pqRepresentation* repr)
-{
-  if (repr && repr->getProxy() == this->Internal->Model.getRepresentationProxy())
-    {
-    this->Internal->Model.setRepresentation(0);
-    }
-}
-
 //-----------------------------------------------------------------------------
 void pqSpreadSheetView::updateRepresentationVisibility(
   pqRepresentation* repr, bool visible)
 {
-  if (!visible && repr && 
-    this->Internal->Model.getRepresentationProxy() == repr->getProxy())
+  static bool __updating_visibility__ = false;
+  if (__updating_visibility__)
     {
-    this->Internal->Model.setRepresentation(0);
+    return;
+    }
+
+  if (!visible && repr &&
+    this->Internal->Model->activeRepresentation() == repr)
+    {
+    this->Internal->Model->setActiveRepresentation(NULL);
     emit this->showing(0);
     }
 
@@ -164,6 +167,8 @@ void pqSpreadSheetView::updateRepresentationVisibility(
     {
     return;
     }
+
+  __updating_visibility__ = true;
 
   // If visible, turn-off visibility of all other representations.
   QList<pqRepresentation*> reprs = this->getRepresentations();
@@ -174,9 +179,10 @@ void pqSpreadSheetView::updateRepresentationVisibility(
       cur_repr->setVisible(false);
       }
     }
+  __updating_visibility__ = false;
 
   pqDataRepresentation* dataRepr = qobject_cast<pqDataRepresentation*>(repr);
-  this->Internal->Model.setRepresentation(dataRepr);
+  this->Internal->Model->setActiveRepresentation(dataRepr);
   emit this->showing(dataRepr);
 }
 
@@ -185,21 +191,9 @@ void pqSpreadSheetView::onBeginRender()
 {
   // If in "selection-only" mode, and showing composite dataset, we want to make
   // sure that we are shown a block with non-empty cells/points (if possible).
-  vtkSMProxy* repr = this->Internal->Model.getRepresentationProxy();
-  if (repr)
+  if (vtkSMPropertyHelper(this->getProxy(),"SelectionOnly").GetAsInt() != 0)
     {
-    if (pqSMAdaptor::getElementProperty(repr->GetProperty("SelectionOnly")).toBool())
-      {
-      this->Internal->Model.resetCompositeDataSetIndex();
-      /*
-      unsigned int current_index = pqSMAdaptor::getElementProperty(
-        repr->GetProperty("CompositeDataSetIndex")).toUInt();
-
-      pqOutputPort* inputPort = repr->
-      vtkPVDataInformation* info = 
-      repr->GetProperty("CompositeDataSetIndex")->ResetToDefault();
-      */
-      }
+    this->Internal->Model->resetCompositeDataSetIndex();
     }
 }
 
@@ -208,21 +202,24 @@ void pqSpreadSheetView::onEndRender()
 {
   // cout << "Render" << endl;
   //this->Internal->Model.forceUpdate();
-  this->Internal->Model.update();
+  //this->Internal->Model->update();
   this->Internal->Table->viewport()->update();
 }
 
 //-----------------------------------------------------------------------------
 bool pqSpreadSheetView::canDisplay(pqOutputPort* opPort) const
 {
-  return (opPort && opPort->getServer()->GetConnectionID() == 
+  return (opPort && opPort->getServer()->GetConnectionID() ==
     this->getServer()->GetConnectionID());
 }
 
 //-----------------------------------------------------------------------------
 void pqSpreadSheetView::onCreateSelection(vtkSMSourceProxy* selSource)
 {
-  pqDataRepresentation* repr = this->Internal->Model.getRepresentation();
+  if(this->Internal->Table->selectionMode() == QAbstractItemView::NoSelection)
+    return;
+
+  pqDataRepresentation* repr = this->Internal->Model->activeRepresentation();
   if (repr)
     {
     pqOutputPort* opport = repr->getOutputPortFromInput();
@@ -243,13 +240,13 @@ void pqSpreadSheetView::onCreateSelection(vtkSMSourceProxy* selSource)
 }
 
 //-----------------------------------------------------------------------------
-void pqSpreadSheetView::onSelectionOnly(int selOnly)
+void pqSpreadSheetView::onSelectionOnly()
 {
-  if (selOnly)
+  if (vtkSMPropertyHelper(this->getProxy(), "SelectionOnly").GetAsInt() != 0)
     {
     // The user is disallowed to make further (embedded / recursive) selection
     // once checkbox "Show Only Selected Elements" is checked.
-    this->Internal->Table->setSelectionMode(QAbstractItemView::NoSelection); 
+    this->Internal->Table->setSelectionMode(QAbstractItemView::NoSelection);
     }
   else
     {
@@ -262,5 +259,5 @@ void pqSpreadSheetView::onSelectionOnly(int selOnly)
 //-----------------------------------------------------------------------------
 pqSpreadSheetViewModel* pqSpreadSheetView::getViewModel()
 {
-  return &this->Internal->Model;
+  return this->Internal->Model;
 }

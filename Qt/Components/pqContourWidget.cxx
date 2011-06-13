@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -42,6 +42,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QDoubleValidator>
 #include <QShortcut>
 #include <QtDebug>
+#include <QMessageBox>
 
 #include "vtkEventQtSlotConnect.h"
 #include "vtkSmartPointer.h"
@@ -66,8 +67,9 @@ pqContourWidget::pqContourWidget(
   Superclass(_smproxy, pxy, p)
 {
   this->Internals = new pqInternals();
-  this->Internals->ClosedLoopConnect = 
+  this->Internals->ClosedLoopConnect =
     vtkSmartPointer<vtkEventQtSlotConnect>::New();
+
   this->Internals->setupUi(this);
 
   this->Internals->Visibility->setChecked(this->widgetVisible());
@@ -78,10 +80,18 @@ pqContourWidget::pqContourWidget(
     SIGNAL(toggled(bool)), this, SLOT(setWidgetVisible(bool)));
 
   QObject::connect(this->Internals->Closed,
-    SIGNAL(toggled(bool)), this, SLOT(closeLoop(bool)));    
+    SIGNAL(toggled(bool)), this, SLOT(closeLoop(bool)));
 
   QObject::connect(this->Internals->Delete, SIGNAL(clicked()),
-    this, SLOT(removeAllNodes()));
+    this, SLOT(deleteAllNodes()));
+
+  QObject::connect(this->Internals->EditMode, SIGNAL(toggled(bool)),
+    this, SLOT(updateMode()));
+  QObject::connect(this->Internals->ModifyMode, SIGNAL(toggled(bool)),
+    this, SLOT(updateMode()));
+  QObject::connect(this->Internals->Finished, SIGNAL(clicked()),
+    this, SLOT(finishContour()));
+
 
   pqServerManagerModel* smmodel =
     pqApplicationCore::instance()->getServerManagerModel();
@@ -98,11 +108,17 @@ pqContourWidget::~pqContourWidget()
 //-----------------------------------------------------------------------------
 void pqContourWidget::createWidget(pqServer* server)
 {
-  vtkSMNewWidgetRepresentationProxy* widget =
-    pqApplicationCore::instance()->get3DWidgetFactory()->
+  vtkSMNewWidgetRepresentationProxy* widget = NULL;
+  widget = pqApplicationCore::instance()->get3DWidgetFactory()->
+    get3DWidget("ContourWidgetRepresentation2", server);
+  if ( !widget )
+    {
+    widget = pqApplicationCore::instance()->get3DWidgetFactory()->
     get3DWidget("ContourWidgetRepresentation", server);
+    }
+
   this->setWidgetProxy(widget);
-  
+
   widget->UpdateVTKObjects();
   widget->UpdatePropertyInformation();
 
@@ -115,7 +131,7 @@ void pqContourWidget::createWidget(pqServer* server)
 void pqContourWidget::cleanupWidget()
 {
   vtkSMNewWidgetRepresentationProxy* widget = this->getWidgetProxy();
-  
+
   if (widget)
     {
     widget->InvokeCommand("Initialize");
@@ -132,13 +148,8 @@ void pqContourWidget::select()
   this->setLineColor(QColor::fromRgbF(1.0,0.0,1.0));
   this->Superclass::select();
   this->Superclass::updatePickShortcut(true);
-  this->getWidgetProxy()->SetEnabled(1);
-}
-
-//-----------------------------------------------------------------------------
-bool pqContourWidget::getBounds(double bounds[6]) const
-{
-  return this->getWidgetProxy()->GetBounds(bounds);
+  vtkSMPropertyHelper(this->getWidgetProxy(), "Enabled").Set(1);
+  this->getWidgetProxy()->UpdateVTKObjects();
 }
 
 //-----------------------------------------------------------------------------
@@ -158,6 +169,19 @@ void pqContourWidget::updateWidgetVisibility()
 }
 
 //-----------------------------------------------------------------------------
+void pqContourWidget::deleteAllNodes()
+{
+  QMessageBox msgBox;
+  msgBox.setText("Delete all contour nodes.");
+  msgBox.setInformativeText("Do you want to delete everything you have drawn?");
+  msgBox.setStandardButtons(QMessageBox::Ok | QMessageBox::Cancel);
+  int ret = msgBox.exec();
+  if (ret == QMessageBox::Ok)
+    {
+    this->removeAllNodes();
+    }
+}
+//-----------------------------------------------------------------------------
 void pqContourWidget::removeAllNodes()
 {
   vtkSMNewWidgetRepresentationProxy* widget = this->getWidgetProxy();
@@ -165,9 +189,10 @@ void pqContourWidget::removeAllNodes()
     {
     widget->InvokeCommand("ClearAllNodes");
     widget->InvokeCommand("Initialize");
+    this->setModified();
+    this->render();
     }
-  this->setModified();
-  this->render();
+
 }
 
 //-----------------------------------------------------------------------------
@@ -183,10 +208,12 @@ void pqContourWidget::checkContourLoopClosed()
       {
       this->Internals->Closed->blockSignals(true);
       this->Internals->Closed->setChecked(1);
-      this->Internals->Closed->blockSignals(0);
+      this->Internals->Closed->blockSignals(false);
+      this->Internals->ModifyMode->setChecked(1);
       emit this->contourLoopClosed();
       }
     }
+
 }
 
 //-----------------------------------------------------------------------------
@@ -205,14 +232,51 @@ void pqContourWidget::closeLoop(bool val)
         {
         widget->InvokeCommand("CloseLoop");
         }
+      this->Internals->ModifyMode->setChecked(val);
       pqSMAdaptor::setElementProperty(
         widget->GetRepresentationProxy()->GetProperty("ClosedLoop"), val);
       widget->GetRepresentationProxy()->UpdateVTKObjects();
       this->setModified();
       this->render();
-      
       }
     }
+}
+//-----------------------------------------------------------------------------
+void pqContourWidget::updateMode()
+{
+  //the text should always be updated to this.
+  vtkSMNewWidgetRepresentationProxy* widget = this->getWidgetProxy();
+  if (widget)
+    {
+    if (this->Internals->EditMode->isChecked() )
+      {
+       pqSMAdaptor::setElementProperty(
+        widget->GetProperty("WidgetState"), 1);
+      }
+    else if (this->Internals->ModifyMode->isChecked() )
+      {
+      pqSMAdaptor::setElementProperty(
+        widget->GetProperty("WidgetState"), 2);
+      }
+    widget->UpdateVTKObjects();
+    }
+}
+//-----------------------------------------------------------------------------
+void pqContourWidget::toggleEditMode()
+{
+  if(this->Internals->EditMode->isChecked())
+    {
+    this->Internals->ModifyMode->setChecked(true);
+    }
+  else
+    {
+    this->Internals->EditMode->setChecked(true);
+    }
+}
+//-----------------------------------------------------------------------------
+void pqContourWidget::finishContour( )
+{
+  emit this->contourDone();
 }
 
 //----------------------------------------------------------------------------
@@ -228,6 +292,18 @@ void pqContourWidget::setLineInterpolator(vtkSMProxy* interpProxy)
 }
 
 //-----------------------------------------------------------------------------
+void pqContourWidget::reset()
+{
+  this->Superclass::reset();
+
+  //update our mode
+  this->Internals->EditMode->setChecked(true);
+  this->Internals->Closed->blockSignals(true);
+  this->Internals->Closed->setChecked(false);
+  this->Internals->Closed->blockSignals(false);
+}
+
+//-----------------------------------------------------------------------------
 void pqContourWidget::setLineColor(const QColor& color)
 {
   vtkSMProxy* widget = this->getWidgetProxy();
@@ -237,7 +313,7 @@ void pqContourWidget::setLineColor(const QColor& color)
     "LineColor").Set(1,color.greenF());
   vtkSMPropertyHelper(widget,
     "LineColor").Set(2 , color.blueF());
-  widget->UpdateVTKObjects(); 
+  widget->UpdateVTKObjects();
 }
 
 //-----------------------------------------------------------------------------
@@ -247,7 +323,7 @@ void pqContourWidget::updateRepProperty(
   vtkSMNewWidgetRepresentationProxy* widget = this->getWidgetProxy();
   if (widget && propertyName && *propertyName)
     {
-    vtkSMProxyProperty* proxyProp = 
+    vtkSMProxyProperty* proxyProp =
       vtkSMProxyProperty::SafeDownCast(
         widget->GetProperty(propertyName));
     if (proxyProp)

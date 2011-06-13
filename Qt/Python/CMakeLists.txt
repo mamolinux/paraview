@@ -27,17 +27,15 @@ QT4_WRAP_CPP(QtPython_MOC_BUILT_SOURCES
   pqPythonManager.h
   pqPythonScriptEditor.h
   pqPythonShell.h
-  pqPythonToolsWidget.h
 )
 
 QT4_WRAP_UI(QtPython_UI_BUILT_SOURCES
   pqPythonDialog.ui
-  pqPythonToolsWidget.ui
 )
 
 SET_DIRECTORY_PROPERTIES(PROPERTIES INCLUDE_DIRECTORIES "${include_dirs_tmp}")
 
-ADD_LIBRARY(QtPython
+VTK_ADD_LIBRARY(QtPython
   pqPythonDialog.cxx
   pqPythonDialog.h
   pqPythonMacroSupervisor.cxx
@@ -48,8 +46,6 @@ ADD_LIBRARY(QtPython
   pqPythonScriptEditor.h
   pqPythonShell.cxx
   pqPythonShell.h
-  pqPythonToolsWidget.cxx
-  pqPythonToolsWidget.h
   QtPythonExport.h
   ${QtPython_MOC_BUILT_SOURCES}
   ${QtPython_UI_BUILT_SOURCES}
@@ -79,6 +75,7 @@ SOURCE_GROUP("Generated Files" FILES
 IF(NOT PV_INSTALL_NO_LIBRARIES)
   SET (targets_to_install QtPython)
   INSTALL(TARGETS ${targets_to_install}
+    EXPORT ${PV_INSTALL_EXPORT_NAME}
     RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
     LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
     ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)

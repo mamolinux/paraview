@@ -7,6 +7,10 @@ SET(KIT_JAVA_LIBS vtkRenderingJava vtkHybridJava)
 SET(KIT_INTERFACE_LIBRARIES vtkRendering vtkHybrid)
 SET(KIT_LIBS ${OPENGL_gl_LIBRARY})
 
+IF (VTK_OPENGL_HAS_OSMESA AND OSMESA_LIBRARY)
+  SET (KIT_LIBS ${KIT_LIBS} ${OSMESA_LIBRARY} )
+ENDIF (VTK_OPENGL_HAS_OSMESA AND OSMESA_LIBRARY)
+
 SET ( Kit_SRCS
 vtk3DWidget.cxx
 vtkAbstractWidget.cxx
@@ -17,9 +21,12 @@ vtkAngleRepresentation.cxx
 vtkAngleRepresentation2D.cxx
 vtkAngleRepresentation3D.cxx
 vtkAngleWidget.cxx
+vtkAxesTransformWidget.cxx
+vtkAxesTransformRepresentation.cxx
 vtkBalloonRepresentation.cxx
 vtkBalloonWidget.cxx
 vtkBezierContourLineInterpolator.cxx
+vtkBiDimensionalRepresentation.cxx
 vtkBiDimensionalRepresentation2D.cxx
 vtkBiDimensionalWidget.cxx
 vtkBorderRepresentation.cxx
@@ -47,6 +54,7 @@ vtkDijkstraImageContourLineInterpolator.cxx
 vtkDistanceWidget.cxx
 vtkDistanceRepresentation.cxx
 vtkDistanceRepresentation2D.cxx
+vtkDistanceRepresentation3D.cxx
 vtkEllipsoidTensorProbeRepresentation.cxx
 vtkEvent.cxx
 vtkFocalPlanePointPlacer.cxx
@@ -124,6 +132,7 @@ vtkAbstractWidget
 vtkAbstractPolygonalHandleRepresentation3D
 vtkAffineRepresentation
 vtkAngleRepresentation
+vtkBiDimensionalRepresentation
 vtkContinuousValueWidget
 vtkContinuousValueWidgetRepresentation
 vtkContourLineInterpolator

@@ -32,7 +32,6 @@
 #include <vtksys/ios/sstream>
 
 vtkStandardNewMacro(vtkCSVWriter);
-
 //-----------------------------------------------------------------------------
 vtkCSVWriter::vtkCSVWriter()
 {

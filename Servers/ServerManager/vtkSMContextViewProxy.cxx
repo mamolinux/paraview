@@ -15,17 +15,13 @@
 #include "vtkSMContextViewProxy.h"
 
 #include "vtkContextView.h"
-#include "vtkRenderWindow.h"
-#include "vtkWindowToImageFilter.h"
-#include "vtkProcessModule.h"
 #include "vtkErrorCode.h"
-
 #include "vtkObjectFactory.h"
-#include "vtkSMChartOptionsProxy.h"
+#include "vtkProcessModule.h"
+#include "vtkPVContextView.h"
+#include "vtkRenderWindow.h"
 #include "vtkSMUtilities.h"
-
-#include "QVTKWidget.h"
-#include <QPointer>
+#include "vtkWindowToImageFilter.h"
 
 //-----------------------------------------------------------------------------
 // Minimal storage class for STL containers etc.
@@ -35,13 +31,10 @@ public:
   Private() { }
   ~Private()
   {
-  delete this->Widget;
   }
-
-  QPointer<QVTKWidget> Widget;
 };
 
-
+vtkStandardNewMacro(vtkSMContextViewProxy);
 //----------------------------------------------------------------------------
 vtkSMContextViewProxy::vtkSMContextViewProxy()
 {
@@ -52,11 +45,6 @@ vtkSMContextViewProxy::vtkSMContextViewProxy()
 //----------------------------------------------------------------------------
 vtkSMContextViewProxy::~vtkSMContextViewProxy()
 {
-  if (this->ChartView)
-    {
-    this->ChartView->Delete();
-    this->ChartView = NULL;
-    }
   delete this->Storage;
   this->Storage = NULL;
 }
@@ -68,25 +56,23 @@ void vtkSMContextViewProxy::CreateVTKObjects()
     {
     return;
     }
+  this->Superclass::CreateVTKObjects();
+  if (!this->ObjectsCreated)
+    {
+    return;
+    }
+
+  vtkPVContextView* pvview = vtkPVContextView::SafeDownCast(
+    this->GetClientSideObject());
 
   this->Storage = new Private;
-  this->ChartView = vtkContextView::New();
-  this->NewChartView();
-
-  this->Superclass::CreateVTKObjects();
+  this->ChartView = pvview->GetContextView();
 }
 
 //----------------------------------------------------------------------------
-QVTKWidget* vtkSMContextViewProxy::GetChartWidget()
+vtkRenderWindow* vtkSMContextViewProxy::GetRenderWindow()
 {
-  if (!this->Storage->Widget)
-    {
-    this->Storage->Widget = new QVTKWidget;
-    this->ChartView->SetInteractor(this->Storage->Widget->GetInteractor());
-    this->Storage->Widget->SetRenderWindow(this->ChartView->GetRenderWindow());
-    }
-
-  return this->Storage->Widget;
+  return this->ChartView->GetRenderWindow();
 }
 
 //----------------------------------------------------------------------------
@@ -95,13 +81,18 @@ vtkContextView* vtkSMContextViewProxy::GetChartView()
   return this->ChartView;
 }
 
-//-----------------------------------------------------------------------------
-vtkImageData* vtkSMContextViewProxy::CaptureWindow(int magnification)
+//----------------------------------------------------------------------------
+vtkChart* vtkSMContextViewProxy::GetChart()
 {
-  // Now update all representation pipelines - should not be necessary once
-  // ParaView is ported to use vtkRenderViewBase, and handle the logic
-  // centrally for all views derived from the base view.
-  this->UpdateAllRepresentations();
+  vtkPVContextView* pvview = vtkPVContextView::SafeDownCast(
+    this->GetClientSideObject());
+  return pvview? pvview->GetChart() : NULL;
+}
+
+//-----------------------------------------------------------------------------
+vtkImageData* vtkSMContextViewProxy::CaptureWindowInternal(int magnification)
+{
+  this->StillRender();
 
   this->GetChartView()->Render();
 
@@ -115,38 +106,7 @@ vtkImageData* vtkSMContextViewProxy::CaptureWindow(int magnification)
   vtkImageData* capture = vtkImageData::New();
   capture->ShallowCopy(w2i->GetOutput());
   w2i->Delete();
-
-  // Update image extents based on ViewPosition
-  int extents[6];
-  capture->GetExtent(extents);
-  for (int cc=0; cc < 4; cc++)
-    {
-    extents[cc] += this->ViewPosition[cc/2]*magnification;
-    }
-  capture->SetExtent(extents);
-
   return capture;
-}
-
-//-----------------------------------------------------------------------------
-int vtkSMContextViewProxy::WriteImage(const char* filename,
-  const char* writerName, int magnification)
-{
-  if (!filename || !writerName)
-    {
-    return vtkErrorCode::UnknownError;
-    }
-
-  vtkSmartPointer<vtkImageData> shot;
-  shot.TakeReference(this->CaptureWindow(magnification));
-  return vtkSMUtilities::SaveImageOnProcessZero(shot, filename, writerName);
-}
-
-//----------------------------------------------------------------------------
-void vtkSMContextViewProxy::PerformRender()
-{
-  int size[2];
-  this->GetGUISize(size);
 }
 
 //----------------------------------------------------------------------------
@@ -154,5 +114,3 @@ void vtkSMContextViewProxy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-
-

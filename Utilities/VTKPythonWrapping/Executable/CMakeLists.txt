@@ -1,5 +1,10 @@
 # Tell vtkWrapPython.cmake to set VTK_PYTHON_LIBRARIES for us.
 SET(VTK_WRAP_PYTHON_FIND_LIBS 1)
+SET(VTK_WRAP_INCLUDE_DIRS
+  "${ParaView_BINARY_DIR}/VTK"
+  "${ParaView_SOURCE_DIR}/VTK/Common"
+  "${ParaView_SOURCE_DIR}/VTK/Parallel"
+  )
 INCLUDE("${VTK_CMAKE_DIR}/vtkWrapPython.cmake")
 
 INCLUDE_DIRECTORIES(
@@ -10,6 +15,7 @@ INCLUDE_DIRECTORIES(
   "${ParaView_BINARY_DIR}/VTK"
   "${ParaView_SOURCE_DIR}/VTK/Common"
   "${ParaView_SOURCE_DIR}/VTK/Parallel"
+  "${ParaView_SOURCE_DIR}/VTK/Wrapping/Python"
   "${ParaView_SOURCE_DIR}/Servers/Common"
   "${ParaView_SOURCE_DIR}/Servers/Filters"
   "${ParaView_SOURCE_DIR}/Servers/ServerManager"
@@ -24,11 +30,11 @@ INCLUDE_DIRECTORIES(
 CONFIGURE_FILE(${CMAKE_CURRENT_SOURCE_DIR}/vtkPythonAppInitConfigure.h.in
   ${CMAKE_CURRENT_BINARY_DIR}/vtkPythonAppInitConfigure.h)
 
-ADD_LIBRARY(vtkPVPythonInterpretor
+VTK_ADD_LIBRARY(vtkPVPythonInterpretor
   vtkPVPythonInterpretor.cxx
   vtkPVPythonInteractiveInterpretor.cxx)
 
-ADD_LIBRARY(vtkPVPython
+VTK_ADD_LIBRARY(vtkPVPython
   vtkPVPythonOptions.cxx
   vtkPVProcessModulePythonHelper.cxx)
 
@@ -95,11 +101,7 @@ ENDIF (APPLE)
 # is to reference all the module init functions.  That library may
 # then depend on the modules and vtkPVPythonInterpretor without
 # creating a cycle.
-IF(UNIX)
-  SET(PYTHON_MODULE_PREFIX "lib")
-ELSE(UNIX)
-  SET(PYTHON_MODULE_PREFIX "")
-ENDIF(UNIX)
+SET(PYTHON_MODULE_PREFIX "")
 PYTHON_WRITE_MODULES_HEADER(${CMAKE_CURRENT_BINARY_DIR}/pvpythonmodules.h)
 # The PYTHON_ADD_MODULE macro stores the list of static modules in a global property
 GET_PROPERTY(PY_STATIC_MODULES_LIST GLOBAL PROPERTY PY_STATIC_MODULES_LIST)
@@ -113,9 +115,9 @@ TARGET_LINK_LIBRARIES(vtkPVPythonInterpretor
   ${PYTHON_UTIL_LIBRARY_LIB})
 
 # Link against all the kit wrappers.
-SET(_PVPYTHON_LINK_LIBS 
+SET(_PVPYTHON_LINK_LIBS
   vtkPVServerManagerPythonD
-  vtkCommon 
+  vtkCommon
   vtkFiltering
   vtkIO
   vtkGraphics
@@ -128,10 +130,6 @@ SET(_PVPYTHON_LINK_LIBS
 IF(VTK_WRAP_TCL)
   SET(_PVPYTHON_LINK_LIBS ${_PVPYTHON_LINK_LIBS}  ${VTK_TK_LIBRARIES})
 ENDIF(VTK_WRAP_TCL)
-
-IF(VTK_USE_FFMPEG_ENCODER)
-  LIST(APPEND _PVPYTHON_LINK_LIBS ${FFMPEG_LIBRARIES})
-ENDIF(VTK_USE_FFMPEG_ENCODER)
 
 TARGET_LINK_LIBRARIES(vtkPVPython ${_PVPYTHON_LINK_LIBS})
 TARGET_LINK_LIBRARIES(pvpython${PV_EXE_SUFFIX} vtkPVPython)
@@ -146,10 +144,13 @@ IF(BORLAND)
 ENDIF(BORLAND)
 
 # Install vtkPVPythonInterpretor and vtkPVPython library.
-INSTALL(TARGETS vtkPVPythonInterpretor vtkPVPython
-  RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
-  LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
-  ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
+IF(NOT PV_INSTALL_NO_LIBRARIES)
+  INSTALL(TARGETS vtkPVPythonInterpretor vtkPVPython
+    EXPORT ${PV_INSTALL_EXPORT_NAME}
+    RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
+    LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
+    ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
+ENDIF()
 
 # Install the pvpython executable.
 SET(PV_EXE_LIST pvpython pvbatch)
@@ -160,7 +161,7 @@ FOREACH(pvexe ${PV_EXE_LIST})
       COMPONENT Runtime)
     IF (PV_EXE_SUFFIX)
       # Shared forwarding enabled.
-      INSTALL(TARGETS ${pvexe}${PV_EXE_SUFFIX} 
+      INSTALL(TARGETS ${pvexe}${PV_EXE_SUFFIX}
         DESTINATION ${PV_INSTALL_LIB_DIR}
         COMPONENT Runtime)
     ENDIF (PV_EXE_SUFFIX)

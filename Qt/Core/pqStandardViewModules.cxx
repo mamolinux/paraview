@@ -33,8 +33,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqStandardViewModules.h"
 
 #include "pqChartRepresentation.h"
-#include "pqComparativeBarChartView.h"
-#include "pqComparativeLineChartView.h"
 #include "pqComparativeRenderView.h"
 #include "pqRenderView.h"
 #include "pqServer.h"
@@ -42,12 +40,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqTableView.h"
 #include "pqTextRepresentation.h"
 #include "pqTwoDRenderView.h"
-#include "pqScatterPlotView.h"
+//#include "pqScatterPlotView.h"
 #include "pqXYChartView.h"
 #include "pqXYBarChartView.h"
-#include "vtkSMChartViewProxy.h"
+#include "pqComparativeXYChartView.h"
+#include "pqComparativeXYBarChartView.h"
+#include "pqParallelCoordinatesChartView.h"
 #include "vtkSMContextViewProxy.h"
-#include "vtkSMXYChartViewProxy.h"
 #include "vtkSMComparativeViewProxy.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMRenderViewProxy.h"
@@ -70,12 +69,13 @@ QStringList pqStandardViewModules::viewTypes() const
     pqTwoDRenderView::twoDRenderViewType() <<
     pqTableView::tableType() <<
     pqSpreadSheetView::spreadsheetViewType() <<
-    pqScatterPlotView::scatterPlotViewType() <<
+//    pqScatterPlotView::scatterPlotViewType() <<
     pqXYChartView::XYChartViewType() <<
     pqXYBarChartView::XYBarChartViewType() <<
     pqComparativeRenderView::comparativeRenderViewType() <<
-    pqComparativeBarChartView::comparativeBarChartViewType() <<
-    pqComparativeLineChartView::comparativeLineChartViewType();
+    pqComparativeXYChartView::chartViewType() <<
+    pqComparativeXYBarChartView::chartViewType() <<
+    pqParallelCoordinatesChartView::chartViewType();
 }
 
 QStringList pqStandardViewModules::displayTypes() const
@@ -100,13 +100,13 @@ QString pqStandardViewModules::viewTypeName(const QString& type) const
     {
     return pqComparativeRenderView::comparativeRenderViewTypeName();
     }
-  else if (type == pqComparativeBarChartView::comparativeBarChartViewType())
+  else if (type == pqComparativeXYBarChartView::chartViewType())
     {
-    return pqComparativeBarChartView::comparativeBarChartViewTypeName();
+    return pqComparativeXYBarChartView::chartViewTypeName();
     }
-  else if (type == pqComparativeLineChartView::comparativeLineChartViewType())
+  else if (type == pqComparativeXYChartView::chartViewType())
     {
-    return pqComparativeLineChartView::comparativeLineChartViewTypeName();
+    return pqComparativeXYChartView::chartViewTypeName();
     }
   else if (type == pqSpreadSheetView::spreadsheetViewType())
     {
@@ -116,10 +116,10 @@ QString pqStandardViewModules::viewTypeName(const QString& type) const
     {
     return pqTwoDRenderView::twoDRenderViewTypeName();
     }
-  else if  (type == pqScatterPlotView::scatterPlotViewType())
-    {
-    return pqScatterPlotView::scatterPlotViewTypeName();
-    }
+//  else if  (type == pqScatterPlotView::scatterPlotViewType())
+//    {
+//    return pqScatterPlotView::scatterPlotViewTypeName();
+//    }
   else if (type == pqXYChartView::XYChartViewType())
     {
     return pqXYChartView::XYChartViewTypeName();
@@ -127,6 +127,10 @@ QString pqStandardViewModules::viewTypeName(const QString& type) const
   else if (type == pqXYBarChartView::XYBarChartViewType())
     {
     return pqXYBarChartView::XYBarChartViewTypeName();
+    }
+  else if (type == pqParallelCoordinatesChartView::chartViewType())
+    {
+    return pqParallelCoordinatesChartView::chartViewTypeName();
     }
 
   return QString();
@@ -138,7 +142,7 @@ bool pqStandardViewModules::canCreateView(const QString& viewtype) const
 }
 
 vtkSMProxy* pqStandardViewModules::createViewProxy(const QString& viewtype,
-                                                   pqServer *server)
+                                                   pqServer *vtkNotUsed(server))
 {
   vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
   const char* root_xmlname = 0;
@@ -150,13 +154,13 @@ vtkSMProxy* pqStandardViewModules::createViewProxy(const QString& viewtype,
     {
     root_xmlname = "ComparativeRenderView";
     }
-  else if(viewtype == pqComparativeBarChartView::comparativeBarChartViewType())
+  else if(viewtype == pqComparativeXYBarChartView::chartViewType())
     {
-    root_xmlname = "ComparativeBarChartView";
+    root_xmlname = "ComparativeXYBarChartView";
     }
-  else if(viewtype == pqComparativeLineChartView::comparativeLineChartViewType())
+  else if(viewtype == pqComparativeXYChartView::chartViewType())
     {
-    root_xmlname = "ComparativeXYPlotView";
+    root_xmlname = "ComparativeXYChartView";
     }
   else if (viewtype == pqTwoDRenderView::twoDRenderViewType())
     {
@@ -170,10 +174,10 @@ vtkSMProxy* pqStandardViewModules::createViewProxy(const QString& viewtype,
     {
     root_xmlname = "SpreadSheetView";
     }
-  else if (viewtype == pqScatterPlotView::scatterPlotViewType())
-    {
-    root_xmlname = "ScatterPlotRenderView";
-    }
+//  else if (viewtype == pqScatterPlotView::scatterPlotViewType())
+//    {
+//    root_xmlname = "ScatterPlotRenderView";
+//    }
   else if (viewtype == pqXYChartView::XYChartViewType())
     {
     root_xmlname = "XYChartView";
@@ -182,16 +186,14 @@ vtkSMProxy* pqStandardViewModules::createViewProxy(const QString& viewtype,
     {
     root_xmlname = "XYBarChartView";
     }
+  else if (viewtype == pqParallelCoordinatesChartView::chartViewType())
+    {
+    root_xmlname = "ParallelCoordinatesChartView";
+    }
 
   if (root_xmlname)
     {
-    vtkSMViewProxy* prototype = vtkSMViewProxy::SafeDownCast(
-      pxm->GetPrototypeProxy("views", root_xmlname));
-    if (prototype)
-      {
-      return pxm->NewProxy("views",
-        prototype->GetSuggestedViewType(server->GetConnectionID()));
-      }
+    return pxm->NewProxy("views", root_xmlname);
     }
 
   return NULL;
@@ -214,21 +216,26 @@ pqView* pqStandardViewModules::createView(const QString& viewtype,
     return new pqSpreadSheetView(
       group, viewname, viewmodule, server, p);
     }
+  else if (viewmodule->IsA("vtkSMTwoDRenderViewProxy"))
+    {
+    return new pqTwoDRenderView(
+      group, viewname, viewmodule, server, p);
+    }
   else if (viewmodule->IsA("vtkSMRenderViewProxy"))
     {
     return new pqRenderView(group, viewname, viewmodule, server, p);
     }
-  else if (viewtype == pqComparativeBarChartView::comparativeBarChartViewType()
+  else if (viewtype == pqComparativeXYBarChartView::chartViewType()
     && viewmodule->IsA("vtkSMComparativeViewProxy"))
     {
-    return new pqComparativeBarChartView(
+    return new pqComparativeXYBarChartView(
       group, viewname, vtkSMComparativeViewProxy::SafeDownCast(viewmodule),
       server, p);
     }
-  else if (viewtype == pqComparativeLineChartView::comparativeLineChartViewType()
+  else if (viewtype == pqComparativeXYChartView::chartViewType()
     && viewmodule->IsA("vtkSMComparativeViewProxy"))
     {
-    return new pqComparativeLineChartView(
+    return new pqComparativeXYChartView(
       group, viewname, vtkSMComparativeViewProxy::SafeDownCast(viewmodule),
       server, p);
     }
@@ -238,29 +245,28 @@ pqView* pqStandardViewModules::createView(const QString& viewtype,
     return new pqComparativeRenderView(
       group, viewname, viewmodule, server, p);
     }
-  else if (viewmodule->IsA("vtkSMTwoDRenderViewProxy"))
-    {
-    return new pqTwoDRenderView(
-      group, viewname, viewmodule, server, p);
-    }
-  else if (viewmodule->IsA("vtkSMScatterPlotViewProxy"))
-    {
-    return new pqScatterPlotView(
-      group, viewname, viewmodule, server, p);
-    }
-  else if (viewmodule->IsA("vtkSMXYChartViewProxy") &&
-           viewtype == "XYChartView")
+//  else if (viewmodule->IsA("vtkSMScatterPlotViewProxy"))
+//    {
+//    return new pqScatterPlotView(
+//      group, viewname, viewmodule, server, p);
+//    }
+  else if (viewtype == "XYChartView")
     {
     return new pqXYChartView(group, viewname,
-                            vtkSMXYChartViewProxy::SafeDownCast(viewmodule),
+                            vtkSMContextViewProxy::SafeDownCast(viewmodule),
                             server, p);
     }
-  else if (viewmodule->IsA("vtkSMXYChartViewProxy") &&
-           viewtype == "XYBarChartView")
+  else if (viewtype == "XYBarChartView")
     {
     return new pqXYBarChartView(group, viewname,
-                                vtkSMXYChartViewProxy::SafeDownCast(viewmodule),
+                                vtkSMContextViewProxy::SafeDownCast(viewmodule),
                                 server, p);
+    }
+  else if (viewtype == "ParallelCoordinatesChartView")
+    {
+    return new pqParallelCoordinatesChartView(group, viewname,
+                                        vtkSMContextViewProxy::SafeDownCast(viewmodule),
+                                        server, p);
     }
 
   qDebug() << "Failed to create a proxy" << viewmodule->GetClassName();

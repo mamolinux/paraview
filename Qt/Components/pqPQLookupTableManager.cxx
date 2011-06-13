@@ -296,6 +296,10 @@ void pqPQLookupTableManager::setLUTDefaultState(vtkSMProxy* lutProxy)
     lutProxy->GetProperty("RGBPoints"), values);
   pqSMAdaptor::setEnumerationProperty(
     lutProxy->GetProperty("ColorSpace"), "Diverging");
+  values.clear();
+  values << 0.25 << 0.0 << 0.0;
+  pqSMAdaptor::setMultipleElementProperty(
+    lutProxy->GetProperty("NanColor"), values);
   pqSMAdaptor::setEnumerationProperty(
     lutProxy->GetProperty("VectorMode"), "Magnitude");
 
@@ -315,7 +319,6 @@ pqScalarsToColors* pqPQLookupTableManager::createLookupTable(pqServer* server,
   vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
   vtkSMProxy* lutProxy =
     pxm->NewProxy("lookup_tables", "PVLookupTable");
-  lutProxy->SetServers(vtkProcessModule::CLIENT|vtkProcessModule::RENDER_SERVER);
   lutProxy->SetConnectionID(server->GetConnectionID());
   QString name = this->Internal->getRegistrationName(
     QString(lutProxy->GetXMLName()),
@@ -388,8 +391,6 @@ pqScalarOpacityFunction* pqPQLookupTableManager::createOpacityFunction(
   vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
   vtkSMProxy* opacityFunction = 
     pxm->NewProxy("piecewise_functions", "PiecewiseFunction");
-  opacityFunction->SetServers(
-    vtkProcessModule::CLIENT|vtkProcessModule::RENDER_SERVER);
   opacityFunction->SetConnectionID(server->GetConnectionID());
   //opacityFunction->UpdateVTKObjects();
 

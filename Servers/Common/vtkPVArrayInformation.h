@@ -25,8 +25,9 @@
 #define __vtkPVArrayInformation_h
 
 #include "vtkPVInformation.h"
-
 class vtkClientServerStream;
+class vtkStdString;
+class vtkStringArray;
 
 class VTK_EXPORT vtkPVArrayInformation : public vtkPVInformation
 {
@@ -50,6 +51,16 @@ public:
   // Changing the number of components clears the ranges back to the default.
   void SetNumberOfComponents(int numComps);
   vtkGetMacro(NumberOfComponents, int);
+
+  // Description:
+  // Set the name for a component. Must be >= 1. 
+  void SetComponentName( vtkIdType component, const char *name );
+  
+  //Description:
+  // Get the component name for a given component.
+  // Note: the const char* that is returned is only valid
+  // intill the next call to this method!
+  const char* GetComponentName( vtkIdType component );
 
   // Description:
   // Set/get the array's length
@@ -108,6 +119,19 @@ public:
   // Remove all infommation. Next add will be like a copy.
   void Initialize();
 
+  // Description:
+  // Merge (union) keys into this object.
+  void AddInformationKeys(vtkPVArrayInformation *info);
+  void AddInformationKey(const char* location, const char* name);
+  void AddUniqueInformationKey(const char* location, const char* name);
+
+  // Description:
+  // Get information on the InformationKeys of this array
+  int GetNumberOfInformationKeys();
+  const char* GetInformationKeyLocation(int);
+  const char* GetInformationKeyName(int);
+  int HasInformationKey(const char* location, const char* name);
+
 protected:
   vtkPVArrayInformation();
   ~vtkPVArrayInformation();
@@ -118,6 +142,25 @@ protected:
   int NumberOfTuples;
   char *Name;
   double *Ranges;
+  
+  // this array is used to store existing information keys (location/name pairs)
+  //BTX
+  class vtkInternalInformationKeys;
+  vtkInternalInformationKeys *InformationKeys;
+  //ETX
+
+  //this is used by GetComponentName, so that it always return a valid component name
+  //BTX
+  vtkStdString *DefaultComponentName;
+  //ETX
+  
+  /// assigns to a string to DefaultComponentName for this component
+  void DetermineDefaultComponentName( const int &component_no, const int &numComps);
+  
+  //BTX
+  class vtkInternalComponentNames;
+  vtkInternalComponentNames* ComponentNames;
+  //ETX
 
   vtkPVArrayInformation(const vtkPVArrayInformation&); // Not implemented
   void operator=(const vtkPVArrayInformation&); // Not implemented

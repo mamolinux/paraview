@@ -4,7 +4,7 @@ PROJECT(PVFilters)
 SET(VTK_INSTALL_PACKAGE_DIR_CM24 ${PV_INSTALL_LIB_DIR})
 SET(VTK_INSTALL_PACKAGE_DIR ${PV_INSTALL_LIB_DIR})
 
-# Any build configured headers should be added to this 
+# Any build configured headers should be added to this
 # variable so that they also get installed.
 SET (dynamicHeaders)
 
@@ -25,6 +25,7 @@ IF(PARAVIEW_ENABLE_PYTHON)
 ENDIF(PARAVIEW_ENABLE_PYTHON)
 
 SET(Filters_SRCS
+  vtk3DWidgetRepresentation.cxx
   vtkAMRDualClip.cxx
   vtkAMRDualContour.cxx
   vtkAMRDualGridHelper.cxx
@@ -34,25 +35,25 @@ SET(Filters_SRCS
   vtkAttributeDataReductionFilter.cxx
   vtkAttributeDataToTableFilter.cxx
   vtkBlockDeliveryPreprocessor.cxx
+  vtkBSPCutsGenerator.cxx
   vtkCameraInterpolator2.cxx
   vtkCameraManipulator.cxx
   vtkCameraManipulatorGUIHelper.cxx
+  vtkCaveSynchronizedRenderers.cxx
+  vtkChartRepresentation.cxx
   vtkCleanArrays.cxx
   vtkCleanUnstructuredGrid.cxx
   vtkClientServerMoveData.cxx
   vtkCompleteArrays.cxx
   vtkCompositeAnimationPlayer.cxx
   vtkCompositeDataToUnstructuredGridFilter.cxx
+  vtkCompositeRepresentation.cxx
+  vtkContextNamedOptions.cxx
   vtkCSVExporter.cxx
   vtkCSVWriter.cxx
+  vtkCubeAxesRepresentation.cxx
+  vtkDataLabelRepresentation.cxx
   vtkDataSetToRectilinearGrid.cxx
-  vtkDesktopDeliveryClient.cxx
-  vtkDesktopDeliveryServer.cxx
-  vtkEnSight6BinaryReader2.cxx
-  vtkEnSight6Reader2.cxx
-  vtkEnSightGoldReader2.cxx
-  vtkEnSightGoldBinaryReader2.cxx
-  vtkEnSightReader2.cxx
   vtkEnzoReader.cxx
   vtkEquivalenceSet.cxx
   vtkExodusFileSeriesReader.cxx
@@ -62,17 +63,24 @@ SET(Filters_SRCS
   vtkFileSeriesWriter.cxx
   vtkFlashContour.cxx
   vtkFlashReader.cxx
+  vtkGlyph3DRepresentation.cxx
   vtkHierarchicalFractal.cxx
-  vtkGenericEnSightReader2.cxx
+  vtkGeometryRepresentation.cxx
+  vtkGeometryRepresentationWithFaces.cxx
   vtkGridConnectivity.cxx
   vtkImageCompressor.cxx
+  vtkImageSliceDataDeliveryFilter.cxx
   vtkImageSliceMapper.cxx
+  vtkImageSliceRepresentation.cxx
+  vtkImageVolumeRepresentation.cxx
   vtkIntegrateAttributes.cxx
   vtkIntegrateFlowThroughSurface.cxx
   vtkInteractorStyleTransferFunctionEditor.cxx
   vtkIntersectFragments.cxx
+  vtkIsoVolume.cxx
   vtkKdTreeGenerator.cxx
   vtkKdTreeManager.cxx
+  vtkMarkSelectedRows.cxx
   vtkMaterialInterfaceCommBuffer.cxx
   vtkMaterialInterfaceFilter.cxx
   vtkMaterialInterfaceIdList.cxx
@@ -90,12 +98,14 @@ SET(Filters_SRCS
   vtkMultiViewManager.cxx
   vtkNetworkImageSource.cxx
   vtkOrderedCompositeDistributor.cxx
+  vtkOutlineRepresentation.cxx
   vtkPConvertSelection.cxx
   vtkPExtractHistogram.cxx
   vtkParallelSerialWriter.cxx
-  vtkPEnSightGoldBinaryReader2.cxx
-  vtkPEnSightGoldReader2.cxx
-  vtkPEnSightReader2.cxx
+  vtkPEnSightGoldBinaryReader.cxx
+  vtkPEnSightGoldReader.cxx
+  vtkPEnSightReader.cxx
+  vtkPGenericEnSightReader.cxx
   vtkPhastaReader.cxx
   vtkPlotEdges.cxx
   vtkPointHandleRepresentationSphere.cxx
@@ -106,16 +116,26 @@ SET(Filters_SRCS
   vtkPSciVizMultiCorrelativeStats.cxx
   vtkPSciVizPCAStats.cxx
   vtkPSciVizKMeans.cxx
+  vtkPVAMRDualClip.cxx
   vtkPVAnimationScene.cxx
   vtkPVArrayCalculator.cxx
   vtkPVArrowSource.cxx
+  vtkPVAxesActor.cxx
+  vtkPVAxesWidget.cxx
   vtkPVCacheKeeper.cxx
   vtkPVCacheKeeperPipeline.cxx
-  vtkPVClientServerRenderManager.cxx
+  vtkPVCenterAxesActor.cxx
+  vtkPVClientServerSynchronizedRenderers.cxx
+  vtkPVClipClosedSurface.cxx
   vtkPVClipDataSet.cxx
+  vtkPVCompositeDataPipeline.cxx
   vtkPVConnectivityFilter.cxx
-  vtkPVDesktopDeliveryClient.cxx
-  vtkPVDesktopDeliveryServer.cxx
+  vtkPVContextView.cxx
+  vtkPVContourFilter.cxx
+  vtkPVCompositeRepresentation.cxx
+  vtkPVDataRepresentation.cxx
+  vtkPVDataRepresentationPipeline.cxx
+  vtkPVDefaultPass.cxx
   vtkPVDReader.cxx
   vtkPVEnSightMasterServerReader.cxx
   vtkPVEnSightMasterServerReader2.cxx
@@ -123,22 +143,30 @@ SET(Filters_SRCS
   vtkPVExtentTranslator.cxx
   vtkPVExtractSelection.cxx
   vtkPVExtractVOI.cxx
+  vtkPVFrustumActor.cxx
   vtkPVGenericRenderWindowInteractor.cxx
   vtkPVGeometryFilter.cxx
   vtkPVGeometryInformation.cxx
   vtkPVGlyphFilter.cxx
-  vtkPVImageSlicer.cxx
   vtkPVInteractorStyle.cxx
   vtkPVJoystickFly.cxx
   vtkPVJoystickFlyIn.cxx
   vtkPVJoystickFlyOut.cxx
+  vtkPVLastSelectionInformation.cxx
   vtkPVLinearExtrusionFilter.cxx
   vtkPVLODActor.cxx
   vtkPVLODVolume.cxx
   vtkPVMain.cxx
   vtkPVMergeTables.cxx
   vtkPVNullSource.cxx
+  vtkPVParallelCoordinatesRepresentation.cxx
+  vtkPVPostFilter.cxx
+  vtkPVPostFilterExecutive.cxx
+  vtkPVRecoverGeometryWireframe.cxx
+  vtkPV2DRenderView.cxx
+  vtkPVRenderView.cxx
   vtkPVRenderViewProxy.cxx
+  vtkPVRepresentedDataInformation.cxx
   vtkPVScalarBarActor.cxx
   vtkPVSelectionSource.cxx
   vtkPVServerArrayHelper.cxx
@@ -148,6 +176,8 @@ SET(Filters_SRCS
   vtkPVServerSelectTimeSet.cxx
   vtkPVServerTimeSteps.cxx
   vtkPVStringArrayHelper.cxx
+  vtkPVSynchronizedRenderer.cxx
+  vtkPVSynchronizedRenderWindows.cxx
   vtkPVTextSource.cxx
   vtkPVTrackballMoveActor.cxx
   vtkPVTrackballMultiRotate.cxx
@@ -155,8 +185,12 @@ SET(Filters_SRCS
   vtkPVTrackballRoll.cxx
   vtkPVTrackballRotate.cxx
   vtkPVTrackballZoom.cxx
+  vtkPVTrivialExtentTranslator.cxx
+  vtkPVTrivialProducer.cxx
   vtkPVUpdateSuppressor.cxx
   vtkPVHardwareSelector.cxx
+  vtkPVView.cxx
+  vtkPVXYChartView.cxx
   vtkQuerySelectionSource.cxx
   vtkRealtimeAnimationPlayer.cxx
   vtkRectilinearGridConnectivity.cxx
@@ -164,19 +198,27 @@ SET(Filters_SRCS
   vtkScatterPlotMapper.cxx
   vtkScatterPlotPainter.cxx
   vtkSciVizStatistics.cxx
-  vtkSelectionStreamer.cxx
+  vtkSelectionConverter.cxx
+  vtkSelectionDeliveryFilter.cxx
+  vtkSelectionRepresentation.cxx
   vtkSequenceAnimationPlayer.cxx
+  vtkSortedTableStreamer.cxx
+  vtkSpreadSheetView.cxx
+  vtkSpreadSheetRepresentation.cxx
   vtkSpyPlotBlock.cxx
   vtkSpyPlotBlockIterator.cxx
   vtkSpyPlotIStream.cxx
   vtkSpyPlotReader.cxx
+  vtkSpyPlotHistoryReader.cxx
   vtkSpyPlotReaderMap.cxx
   vtkSpyPlotUniReader.cxx
   vtkSquirtCompressor.cxx
   vtkZlibImageCompressor.cxx
   vtkSurfaceVectors.cxx
+  vtkTextSourceRepresentation.cxx
+  vtkTileDisplayHelper.cxx
+  vtkTilesHelper.cxx
   vtkTableFFT.cxx
-  vtkTableStreamer.cxx
 #  vtkTemporalCacheFilter.cxx
 #  vtkTemporalPickFilter.cxx
 #  vtkTemporalProbeFilter.cxx
@@ -195,12 +237,15 @@ SET(Filters_SRCS
   vtkTransferFunctionEditorWidgetShapes2D.cxx
   vtkTransferFunctionEditorWidgetSimple1D.cxx
   vtkTransferFunctionViewer.cxx
+  vtkUnstructuredDataDeliveryFilter.cxx
+  vtkUnstructuredGridVolumeRepresentation.cxx
   vtkUpdateSuppressorPipeline.cxx
   vtkVolumeRepresentationPreprocessor.cxx
   vtkVRMLSource.cxx
   vtkXMLCollectionReader.cxx
   vtkXMLPVAnimationWriter.cxx
   vtkXMLPVDWriter.cxx
+  vtkXYChartRepresentation.cxx
   )
 
 SET_SOURCE_FILES_PROPERTIES(
@@ -224,18 +269,25 @@ SET_SOURCE_FILES_PROPERTIES(
 SET_SOURCE_FILES_PROPERTIES(
   vtkAnimationPlayer.cxx
   vtkCameraManipulatorGUIHelper.cxx
-  vtkEnSightReader2.cxx
   vtkImageCompressor.cxx
-  vtkPEnSightReader2.cxx
-  vtkPVClientServerRenderManager.cxx
+  vtkPEnSightReader.cxx
+  vtkPVContextView.cxx
+  vtkPVDataRepresentation.cxx
   vtkPVJoystickFly.cxx
   vtkPVRenderViewProxy.cxx
+  vtkPVView.cxx
   vtkSciVizStatistics.cxx
+  vtkTileDisplayHelper.cxx
   vtkTransferFunctionEditorRepresentation1D.cxx
   vtkTransferFunctionEditorRepresentation.cxx
   vtkTransferFunctionEditorWidget1D.cxx
   vtkTransferFunctionEditorWidget.cxx
   ABSTRACT)
+
+# The set of source files to be encoded.
+SET(glsl_files
+  vtkIceTCompositeZPassShader_fs
+  )
 
 IF(PARAVIEW_ENABLE_PYTHON)
   SET(Filters_SRCS ${Filters_SRCS}
@@ -244,17 +296,11 @@ IF(PARAVIEW_ENABLE_PYTHON)
     )
 ENDIF(PARAVIEW_ENABLE_PYTHON)
 
-IF(PARAVIEW_USE_SILO)
-  SET(Filters_SRCS ${Filters_SRCS}
-    vtkSiloReader.cxx
-    )
-  INCLUDE_DIRECTORIES(${SILO_INCLUDE_DIR})
-ENDIF(PARAVIEW_USE_SILO)
-
 IF(VTK_USE_MPI)
   SET(Filters_SRCS ${Filters_SRCS}
     vtkBalancedRedistributePolyData.cxx
     vtkAllToNRedistributePolyData.cxx
+    vtkAllToNRedistributeCompositePolyData.cxx
     vtkRedistributePolyData.cxx
     vtkWeightedRedistributePolyData.cxx
     )
@@ -262,16 +308,24 @@ ENDIF(VTK_USE_MPI)
 
 IF (PARAVIEW_USE_ICE_T)
   IF(VTK_USE_MPI)
-    SET(Filters_SRCS 
+    SET(Filters_SRCS
       ${Filters_SRCS}
-      vtkCaveRenderManager.cxx
+      #vtkCaveRenderManager.cxx
+      vtkIceTCompositePass.cxx
       vtkIceTContext.cxx
-      vtkIceTRenderManager.cxx
-      vtkIceTRenderer.cxx
+      vtkIceTSynchronizedRenderers.cxx
       )
   ENDIF(VTK_USE_MPI)
 ENDIF (PARAVIEW_USE_ICE_T)
 
+IF (VTK_USE_QVTK)
+  FIND_PACKAGE(Qt4)
+  INCLUDE(${QT_USE_FILE})
+  INCLUDE_DIRECTORIES(
+    ${QT_INCLUDE_DIR}
+    ${ParaView_SOURCE_DIR}/VTK/GUISupport/Qt
+    ${ParaView_BINARY_DIR}/VTK/GUISupport/Qt)
+ENDIF (VTK_USE_QVTK)
 
 SET(_VTK_BINARY_DIR "${VTK_BINARY_DIR}")
 SET(VTK_BINARY_DIR "${PVFilters_BINARY_DIR}")
@@ -293,9 +347,9 @@ INCLUDE_DIRECTORIES(
 # The following was copy/paste from vtkIncludeDirectories.cmake
 # OpenGL include directories.
 IF(APPLE)
-  IF(VTK_USE_X)
+  IF(VTK_USE_X OR VTK_OPENGL_HAS_OSMESA)
     INCLUDE_DIRECTORIES(${OPENGL_INCLUDE_DIR})
-  ENDIF(VTK_USE_X)
+  ENDIF(VTK_USE_X OR VTK_OPENGL_HAS_OSMESA)
 ELSE(APPLE)
   INCLUDE_DIRECTORIES(${OPENGL_INCLUDE_DIR})
 ENDIF(APPLE)
@@ -304,6 +358,35 @@ ENDIF(APPLE)
 IF(VTK_USE_MPI)
   INCLUDE_DIRECTORIES(${MPI_INCLUDE_PATH})
 ENDIF(VTK_USE_MPI)
+
+IF(VTK_USE_SYSTEM_ZLIB)
+  INCLUDE_DIRECTORIES(${ZLIB_INCLUDE_DIR})
+ENDIF(VTK_USE_SYSTEM_ZLIB)
+
+
+IF(VTK_USE_RENDERING)
+# Create custom commands to encode each assembly file into a C string
+# literal in a header file.
+
+SET(glsl_h_files)
+FOREACH(file ${glsl_files})
+  SET(src ${PVFilters_SOURCE_DIR}/${file}.glsl)
+  SET(res ${PVFilters_BINARY_DIR}/${file}.cxx)
+  SET(resh ${PVFilters_BINARY_DIR}/${file}.h)
+  SET(glsl_h_files ${glsl_h_files} "${resh}")
+  ADD_CUSTOM_COMMAND(
+    OUTPUT ${res} ${resh}
+    DEPENDS ${src} vtkEncodeString
+    COMMAND ${VTK_ENCODESTRING_EXE}
+    ARGS ${res} ${src} ${file} --build-header VTK_EXPORT vtkSystemIncludes.h
+    )
+  SET(Filters_SRCS ${Filters_SRCS} ${res})
+  SET_SOURCE_FILES_PROPERTIES( ${res} WRAP_EXCLUDE)
+ENDFOREACH(file)
+
+ENDIF(VTK_USE_RENDERING)
+
+
 
 #########################################################################
 # Configure ParaViewAdaptor
@@ -316,7 +399,7 @@ IF(PARAVIEW_BUILD_WITH_ADAPTOR)
     )
   IF(PARAVIEW_ADAPTOR_LIBRARY)
     MESSAGE("adaptor lib found.")
-    GET_FILENAME_COMPONENT(PARAVIEW_ADAPTOR_LIBRARY_PATH 
+    GET_FILENAME_COMPONENT(PARAVIEW_ADAPTOR_LIBRARY_PATH
       "${PARAVIEW_ADAPTOR_LIBRARY}" PATH)
     SET(PARAVIEW_ADAPTOR_INCLUDE_DIR ${PARAVIEW_ADAPTOR_LIBRARY_PATH}/../../include/vtk)
   ENDIF(PARAVIEW_ADAPTOR_LIBRARY)
@@ -343,41 +426,53 @@ SET(VTK_WRAP_HINTS ${CMAKE_CURRENT_SOURCE_DIR}/hints)
 
 # Setup vtkInstantiator registration for this library's classes.
 INCLUDE(${ParaView_SOURCE_DIR}/VTK/CMake/vtkMakeInstantiator.cmake)
-VTK_MAKE_INSTANTIATOR3(vtkPVFiltersInstantiator FiltersInst_SRCS 
+VTK_MAKE_INSTANTIATOR3(vtkPVFiltersInstantiator FiltersInst_SRCS
   "${Filters_SRCS}"
   VTK_EXPORT
   "${PVFilters_BINARY_DIR}" "")
 
 # Create filters library.
-ADD_LIBRARY(vtkPVFilters ${Filters_SRCS} ${FiltersInst_SRCS}
+VTK_ADD_LIBRARY(vtkPVFilters ${Filters_SRCS} ${FiltersInst_SRCS}
   ${ExtraParaViewServer_SRCS} ${ExtraParaViewServerNonWrapped_SRCS})
 TARGET_LINK_LIBRARIES(vtkPVFilters
   vtkPVServerCommon
-  vtkPVServerCommonCS 
+  vtkPVServerCommonCS
   vtkXdmfCS
   vtkHybridCS
   vtkParallelCS
   vtkVolumeRenderingCS
   vtkWidgetsCS
+  vtkViews
+  vtkViewsCS
+  vtkCharts
+  vtkChartsCS
   KWCommon
   vtksys
   ${OPENGL_gl_LIBRARY}
   ${PARAVIEW_ADDITIONAL_LIBRARIES}
   )
 
+IF (VTK_OPENGL_HAS_OSMESA AND OSMESA_LIBRARY)
+  TARGET_LINK_LIBRARIES(vtkPVFilters ${OSMESA_LIBRARY} )
+ENDIF (VTK_OPENGL_HAS_OSMESA AND OSMESA_LIBRARY)
+
 IF(PARAVIEW_ENABLE_PYTHON)
-  TARGET_LINK_LIBRARIES(vtkPVFilters 
+  TARGET_LINK_LIBRARIES(vtkPVFilters
     ${PYTHON_LIBRARIES}
     vtkPVPythonInterpretor
-  ) 
+  )
 ENDIF(PARAVIEW_ENABLE_PYTHON)
+
+IF (VTK_USE_QVTK)
+  TARGET_LINK_LIBRARIES(vtkPVFilters QVTK)
+ENDIF (VTK_USE_QVTK)
 
 TARGET_LINK_LIBRARIES(vtkPVFilters ${PARAVIEW_HDF5_LIBRARIES} ${SPCTH_LIBRARIES})
 TARGET_LINK_LIBRARIES(vtkPVFilters vtkClientServer)
 
 IF(VTK_USE_MPI AND PARAVIEW_USE_ICE_T)
-  TARGET_LINK_LIBRARIES(vtkPVFilters icet icet_mpi icet_strategies)
-  INCLUDE_DIRECTORIES(${ICE_T_INCLUDE_DIR})
+  TARGET_LINK_LIBRARIES(vtkPVFilters IceTCore IceTMPI IceTGL)
+  INCLUDE_DIRECTORIES(${ICET_INCLUDE_DIR})
 ENDIF(VTK_USE_MPI AND PARAVIEW_USE_ICE_T)
 
 IF (PARAVIEW_ADAPTOR_LIBRARY)
@@ -404,16 +499,14 @@ IF (PARAVIEW_ENABLE_PYTHON)
   SET(Kit_PYTHON_EXTRA_SRCS)
   SET(KIT_PYTHON_LIBS
     vtkPVFilters vtkPVServerCommonPythonD vtkPVFiltersPythonD vtkPVFiltersCS vtkRenderingPythonD vtkWidgetsPythonD vtkParallelPythonD
+    vtkViewsPythonD
     )
   # Tell vtkWrapPython.cmake to set VTK_PYTHON_LIBRARIES for us.
   SET(VTK_WRAP_PYTHON_FIND_LIBS 1)
+  SET(VTK_WRAP_INCLUDE_DIRS ${VTK_INCLUDE_DIR})
   INCLUDE("${VTK_CMAKE_DIR}/vtkWrapPython.cmake")
   INCLUDE_DIRECTORIES(${PYTHON_INCLUDE_PATH})
   SET(KIT_PYTHON_DEPS)
-  SET(VTK_INSTALL_NO_LIBRARIES 1)
-  IF(VTKPythonWrapping_INSTALL_BIN_DIR)
-    SET(VTK_INSTALL_NO_LIBRARIES)
-  ENDIF(VTKPythonWrapping_INSTALL_BIN_DIR)
 
   SET(VTK_INSTALL_LIB_DIR "${VTKPythonWrapping_INSTALL_LIB_DIR}")
   SET(VTK_INSTALL_BIN_DIR "${VTKPythonWrapping_INSTALL_BIN_DIR}")
@@ -429,7 +522,8 @@ ENDIF (PARAVIEW_ENABLE_PYTHON)
 #-------------------------------------------------------------------------------------------------
 # Libraries
 IF(NOT PV_INSTALL_NO_LIBRARIES)
-    INSTALL(TARGETS vtkPVFiltersCS vtkPVFilters
+    INSTALL(TARGETS vtkPVFilters
+      EXPORT ${PV_INSTALL_EXPORT_NAME}
       RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
       LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
       ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
@@ -438,16 +532,16 @@ ENDIF(NOT PV_INSTALL_NO_LIBRARIES)
 IF (NOT PV_INSTALL_NO_DEVELOPMENT)
   GLOB_INSTALL_DEVELOPMENT(
       ${CMAKE_CURRENT_SOURCE_DIR}
-      ${PV_INSTALL_INCLUDE_DIR} 
+      ${PV_INSTALL_INCLUDE_DIR}
       "*.h;*.hxx;*.txx")
   INSTALL(
       FILES ${dynamicHeaders}
-      DESTINATION ${PV_INSTALL_INCLUDE_DIR} 
+      DESTINATION ${PV_INSTALL_INCLUDE_DIR}
       COMPONENT Development)
 ENDIF (NOT PV_INSTALL_NO_DEVELOPMENT)
 
 # Tests
 #-------------------------------------------------------------------------------------------------
 IF(BUILD_TESTING)
-  SUBDIRS(Testing)
+  ADD_SUBDIRECTORY(Testing)
 ENDIF(BUILD_TESTING)

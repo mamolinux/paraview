@@ -50,6 +50,9 @@ public slots:
   /// Reloads the series list from the display.
   void reloadSeries();
 
+  /// Rescale the chart
+  void rescaleChart();
+
 protected slots:
   /// Slot to listen to clicks for changing color.
   void activateItem(const QModelIndex &index);
@@ -69,6 +72,8 @@ protected slots:
   void useArrayIndexToggled(bool);
 
   void useDataArrayToggled(bool);
+
+  void headerCheckStateChanged();
 
 private:
   pqXYChartDisplayPanel(const pqXYChartDisplayPanel&); // Not implemented.

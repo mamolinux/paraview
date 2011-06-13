@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -47,6 +47,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqCategoryToolbarsBehavior.h"
 #include "pqChangePipelineInputReaction.h"
 #include "pqColorToolbar.h"
+#include "pqCopyReaction.h"
 #include "pqCreateCustomFilterReaction.h"
 #include "pqDataQueryReaction.h"
 #include "pqDeleteReaction.h"
@@ -54,7 +55,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqFiltersMenuReaction.h"
 #include "pqHelpReaction.h"
 #include "pqIgnoreSourceTimeReaction.h"
-#include "pqListNewProxyDefinitionsBehavior.h"
+#include "pqUpdateProxyDefinitionsBehavior.h"
 #include "pqLoadDataReaction.h"
 #include "pqLoadStateReaction.h"
 #include "pqMainControlsToolbar.h"
@@ -71,6 +72,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqSaveDataReaction.h"
 #include "pqSaveScreenshotReaction.h"
 #include "pqSaveStateReaction.h"
+
 #include "pqSelectionToolbar.h"
 #include "pqServerConnectReaction.h"
 #include "pqServerDisconnectReaction.h"
@@ -84,7 +86,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqViewSettingsReaction.h"
 
 #ifdef PARAVIEW_ENABLE_PYTHON
+#include "pqMacroReaction.h"
 #include "pqPythonManager.h"
+#include "pqTraceReaction.h"
 #endif
 
 #include <QDockWidget>
@@ -140,6 +144,7 @@ void pqParaViewMenuBuilders::buildEditMenu(QMenu& menu)
   new pqIgnoreSourceTimeReaction(ui.actionIgnoreTime);
   new pqDeleteReaction(ui.actionDelete);
   new pqDeleteReaction(ui.actionDelete_All, true);
+  new pqCopyReaction(ui.actionCopy);
   new pqApplicationSettingsReaction(ui.actionEditSettings);
   new pqViewSettingsReaction(ui.actionEditViewSettings);
   new pqDataQueryReaction(ui.actionQuery);
@@ -151,8 +156,8 @@ void pqParaViewMenuBuilders::buildSourcesMenu(QMenu&  menu,
 {
   pqProxyGroupMenuManager* mgr = new pqProxyGroupMenuManager(&menu, "ParaViewSources");
   new pqSourcesMenuReaction(mgr);
-  new pqListNewProxyDefinitionsBehavior(
-    pqListNewProxyDefinitionsBehavior::SOURCES, "sources", mgr);
+  new pqUpdateProxyDefinitionsBehavior(
+    pqUpdateProxyDefinitionsBehavior::SOURCES, "sources", mgr);
   pqPVApplicationCore::instance()->registerForQuicklaunch(&menu);
   if (mainWindow)
     {
@@ -169,8 +174,8 @@ void pqParaViewMenuBuilders::buildFiltersMenu(QMenu& menu,
     new pqProxyGroupMenuManager(&menu, "ParaViewFilters");
   mgr->setRecentlyUsedMenuSize(10);
   new pqFiltersMenuReaction(mgr);
-  new pqListNewProxyDefinitionsBehavior(
-    pqListNewProxyDefinitionsBehavior::FILTERS, "filters", mgr);
+  new pqUpdateProxyDefinitionsBehavior(
+    pqUpdateProxyDefinitionsBehavior::FILTERS, "filters", mgr);
   pqPVApplicationCore::instance()->registerForQuicklaunch(&menu);
 
   if (mainWindow)
@@ -205,15 +210,16 @@ void pqParaViewMenuBuilders::buildToolsMenu(QMenu& menu)
   action2->setStatusTip(action2->toolTip());
 #endif
 
-   
-  menu.addSeparator();
+
+  menu.addSeparator(); // --------------------------------------------------
+
   //<addaction name="actionToolsDumpWidgetNames" />
   new pqTestingReaction(menu.addAction("Record Test")
     << pqSetName("actionToolsRecordTest"),
     pqTestingReaction::RECORD);
   new pqTestingReaction(menu.addAction("Play Test")
     << pqSetName("actionToolsPlayTest"),
-    pqTestingReaction::PLAYBACK);
+    pqTestingReaction::PLAYBACK,Qt::QueuedConnection);
   new pqTestingReaction(menu.addAction("Lock View Size")
     << pqSetName("actionTesting_Window_Size"),
     pqTestingReaction::LOCK_VIEW_SIZE);
@@ -228,9 +234,21 @@ void pqParaViewMenuBuilders::buildToolsMenu(QMenu& menu)
   QObject::connect(action, SIGNAL(triggered()),
     pqApplicationCore::instance(),
     SLOT(showOutputWindow()));
-  menu.addSeparator();
+
+
+  menu.addSeparator(); // --------------------------------------------------
+
   new pqPythonShellReaction(menu.addAction("Python Shell")
     << pqSetName("actionToolsPythonShell"));
+
+#ifdef PARAVIEW_ENABLE_PYTHON
+  menu.addSeparator(); // --------------------------------------------------
+
+  new pqTraceReaction( menu.addAction("Start Trace")
+                       << pqSetName("actionToolsStartTrace"), true);
+  new pqTraceReaction(menu.addAction("Stop Trace")
+                      << pqSetName("actionToolsStartTrace"), false);
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -249,7 +267,8 @@ void pqParaViewMenuBuilders::buildPipelineBrowserContextMenu(QWidget& widget)
   widget.setObjectName(objectName);
   widget.setContextMenuPolicy(Qt::ActionsContextMenu);
 
-  if (widget.metaObject()->indexOfSignal("deleteKey()") != -1)
+  QByteArray signalName=QMetaObject::normalizedSignature("deleteKey()");
+  if (widget.metaObject()->indexOfSignal(signalName) != -1)
     {
     // Trigger a delete when the user requests a delete.
     QObject::connect(&widget, SIGNAL(deleteKey()),
@@ -263,6 +282,7 @@ void pqParaViewMenuBuilders::buildPipelineBrowserContextMenu(QWidget& widget)
   new pqCreateCustomFilterReaction(ui.actionPBCreateCustomFilter);
   new pqIgnoreSourceTimeReaction(ui.actionPBIgnoreTime);
   new pqDeleteReaction(ui.actionPBDelete);
+  new pqCopyReaction(ui.actionPBCopy);
 }
 
 //-----------------------------------------------------------------------------
@@ -278,7 +298,14 @@ void pqParaViewMenuBuilders::buildMacrosMenu
   pqPythonManager* manager = pqPVApplicationCore::instance()->pythonManager();
   if (manager)
     {
-    manager->addWidgetForMacros(&menu);
+    new pqMacroReaction(menu.addAction("Add new macro")
+                        << pqSetName("actionMacroCreate"));
+    QMenu *editMenu = menu.addMenu("Edit...");
+    QMenu *deleteMenu = menu.addMenu("Delete...");
+    menu.addSeparator();
+    manager->addWidgetForRunMacros(&menu);
+    manager->addWidgetForEditMacros(editMenu);
+    manager->addWidgetForDeleteMacros(deleteMenu);
     }
 #endif
 }
@@ -348,7 +375,7 @@ void pqParaViewMenuBuilders::buildToolbars(QMainWindow& mainWindow)
     {
     QToolBar* macrosToolbar = new QToolBar("Macros Toolbars", &mainWindow)
       << pqSetName("MacrosToolbar");
-    manager->addWidgetForMacros(macrosToolbar);
+    manager->addWidgetForRunMacros(macrosToolbar);
     mainWindow.addToolBar(Qt::TopToolBarArea, macrosToolbar);
     }
 #endif

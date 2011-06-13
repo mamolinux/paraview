@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -48,6 +48,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <QDebug>
 
+#include "vtkStringList.h"
+
 //-----------------------------------------------------------------------------
 pqLoadDataReaction::pqLoadDataReaction(QAction* parentObject)
   : Superclass(parentObject)
@@ -68,7 +70,7 @@ void pqLoadDataReaction::updateEnableState()
 }
 
 //-----------------------------------------------------------------------------
-pqPipelineSource* pqLoadDataReaction::loadData()
+QList<pqPipelineSource*> pqLoadDataReaction::loadData()
 {
   pqServer* server = pqActiveObjects::instance().activeServer();
   vtkSMReaderFactory* readerFactory =
@@ -85,15 +87,24 @@ pqPipelineSource* pqLoadDataReaction::loadData()
     tr("Open File:"), QString(), filters);
   fileDialog.setObjectName("FileOpenDialog");
   fileDialog.setFileMode(pqFileDialog::ExistingFiles);
+  QList<pqPipelineSource*> sources;
   if (fileDialog.exec() == QDialog::Accepted)
     {
-    return pqLoadDataReaction::loadData(fileDialog.getSelectedFiles());
+    QList<QStringList> files = fileDialog.getAllSelectedFiles();    
+    pqLoadDataReaction::loadData(files);
     }
-  return NULL;
+  return sources;
 }
 
 //-----------------------------------------------------------------------------
 pqPipelineSource* pqLoadDataReaction::loadData(const QStringList& files)
+{
+  QList<QStringList> f;
+  f.append(files);
+  return pqLoadDataReaction::loadData(f);
+}
+//-----------------------------------------------------------------------------
+pqPipelineSource* pqLoadDataReaction::loadData(const QList<QStringList>& files)
 {
   if (files.empty())
     {
@@ -109,34 +120,75 @@ pqPipelineSource* pqLoadDataReaction::loadData(const QStringList& files)
 
   vtkSMReaderFactory* readerFactory =
     vtkSMProxyManager::GetProxyManager()->GetReaderFactory();
+  pqPipelineSource* reader = NULL;
 
-  // For performance, only check if the first file is readable.
-  for (int i=0; i < 1 /*files.size()*/; i++)
+  //Extension to ReaderType,ReaderGroup Hash table
+  QHash<QString,QPair<QString,QString> > extensionToReaderSelection;
+  QStringList file;
+  foreach(file,files)
     {
-    if (!readerFactory->TestFileReadability(files[i].toAscii().data(),
-        server->GetConnectionID()))
+    QPair<QString,QString> readerInfo; //type,group    
+    QString filename(file[0]);
+    QFileInfo fi(filename);
+
+    if (!pqLoadDataReaction::TestFileReadability(filename,server,readerFactory))
       {
-      qWarning() << "File '" << files[i] << "' cannot be read.";
-      return NULL;
+      qWarning() << "File '" << filename << "' cannot be read.";
+      continue;
       }
-    }
+    // Determine reader type based on if we have asked the user for this extension before
+    QHash<QString,QPair<QString,QString> >::const_iterator it = 
+      extensionToReaderSelection.find(fi.suffix());
+    if (it != extensionToReaderSelection.end())
+      {
+      readerInfo = it.value();
+      }
+    else
+      {
+      //Determine reader type based on the first file
+      bool valid = pqLoadDataReaction::DetermineFileReader(filename,server,readerFactory,readerInfo);
+      if ( valid == 0)
+        {
+        //no reader selected
+        continue;
+        }
+      }
+    //read the file
+    BEGIN_UNDO_SET("Create 'Reader'");
+    reader = pqLoadDataReaction::LoadFile(file,server,readerInfo);
+    END_UNDO_SET();
 
-  // Determine reader type based on first file. For now, we are relying
-  // on the user to avoid mixing file types.
-  QString filename = files[0];
-  QString readerType, readerGroup; 
-  if (readerFactory->CanReadFile(filename.toAscii().data(),
-      server->GetConnectionID()))
-    {
-    readerType = readerFactory->GetReaderName();
-    readerGroup = readerFactory->GetReaderGroup();
+    //add this extension to the hash set    
+    extensionToReaderSelection.insert(fi.suffix(),readerInfo);    
     }
-  else
+  return reader;
+}
+
+//-----------------------------------------------------------------------------
+bool pqLoadDataReaction::TestFileReadability(
+  const QString& file,
+  pqServer *server,
+  vtkSMReaderFactory *factory)
+{
+  return factory->TestFileReadability(file.toAscii().data(),
+    server->GetConnectionID());
+}
+
+//-----------------------------------------------------------------------------
+bool pqLoadDataReaction::DetermineFileReader(
+  const QString& filename, 
+  pqServer *server,
+  vtkSMReaderFactory *factory,
+  QPair<QString,QString>& readerInfo)
+{
+  QString readerType,readerGroup;
+  vtkStringList* list = factory->GetReaders(filename.toAscii().data(),
+    server->GetConnectionID());
+  if(list->GetLength() > 3)
     {
-    // The reader factory could not determine the type of reader to create for the
-    // file. Ask the user.
-    pqSelectReaderDialog prompt(filename, server, 
-      readerFactory, pqCoreUtilities::mainWidget());
+    // If more than one readers found.
+    pqSelectReaderDialog prompt(filename, server,
+      list, pqCoreUtilities::mainWidget());
     if (prompt.exec() == QDialog::Accepted)
       {
       readerType = prompt.getReader();
@@ -145,15 +197,48 @@ pqPipelineSource* pqLoadDataReaction::loadData(const QStringList& files)
     else
       {
       // User didn't choose any reader.
-      return NULL;
+      return false;
+      }
+    }        
+  else if (factory->CanReadFile(filename.toAscii().data(),
+    server->GetConnectionID()))
+    {
+    //reader knows the type
+    readerType = factory->GetReaderName();
+    readerGroup = factory->GetReaderGroup();
+    }
+  else
+    {
+    // The reader factory could not determine the type of reader to create for the
+    // file. Ask the user.
+    pqSelectReaderDialog prompt(filename, server,
+      factory, pqCoreUtilities::mainWidget());
+    if (prompt.exec() == QDialog::Accepted)
+      {
+      readerType = prompt.getReader();
+      readerGroup = prompt.getGroup();
+      }
+    else
+      {
+      // User didn't choose any reader.
+      return false;
       }
     }
+  readerInfo.first = readerType;
+  readerInfo.second = readerGroup;
+  return true;
+}
 
-  BEGIN_UNDO_SET("Create 'Reader'");
-  pqObjectBuilder* builder = 
+//-----------------------------------------------------------------------------
+pqPipelineSource* pqLoadDataReaction::LoadFile(
+  const QStringList& files,
+  pqServer *server,
+  const QPair<QString,QString>& readerInfo)
+{  
+  pqObjectBuilder* builder =
     pqApplicationCore::instance()->getObjectBuilder();
-  pqPipelineSource* reader = builder->createReader(readerGroup,
-    readerType, files, server);
+  pqPipelineSource* reader = builder->createReader(readerInfo.second,
+    readerInfo.first, files, server);
 
   if (reader)
     {
@@ -172,7 +257,6 @@ pqPipelineSource* pqLoadDataReaction::loadData(const QStringList& files)
     core->serverResources().add(resource);
     core->serverResources().save(*core->settings());
     }
-  END_UNDO_SET();
+  
   return reader;
 }
-

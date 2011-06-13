@@ -1775,7 +1775,7 @@ vtkFlashReader::vtkFlashReader()
 
   this->FileName = NULL;
   this->Internal = new vtkFlashReaderInternal;
-  this->MaximumNumberOfBlocks = 100;
+  this->MaximumNumberOfBlocks = -1;
   this->LoadParticles   = 1;
   this->LoadMortonCurve = 0;
   this->BlockOutputType = 0;
@@ -2259,7 +2259,7 @@ const char * vtkFlashReader::GetParticleAttributeName( int attrIndx )
   vtkstd::map< vtkstd::string, int >::iterator i;
   for (   i  = this->Internal->ParticleAttributeNamesToIds.begin(); 
           i != this->Internal->ParticleAttributeNamesToIds.end() &&
-         (  ( *i ).second != attrIndx  );   i ++   );
+          (  ( *i ).second != attrIndx  );   i ++   ) {}
     
   return ( *i ).first.c_str();
 }
@@ -2286,7 +2286,9 @@ void vtkFlashReader::PrintSelf( ostream & os, vtkIndent indent )
 {
   this->Superclass::PrintSelf( os, indent );
   
-  os << indent << "FileName: "        << this->FileName        << "\n";
+
+  os << indent << "FileName: "
+     << (this->FileName?this->FileName:"(none)") << endl;
   os << indent << "BlockOutputType: " << this->BlockOutputType << "\n";
   if ( this->CellDataArraySelection )
     {
@@ -2348,7 +2350,8 @@ void vtkFlashReader::GenerateBlockMap()
       }
     }
   
-  while (((int)(this->ToGlobalBlockMap.size())+7) <= this->MaximumNumberOfBlocks)
+  while (((int)(this->ToGlobalBlockMap.size())+7) <= this->MaximumNumberOfBlocks ||
+    this->MaximumNumberOfBlocks < 0)
     { // Find the block with the highest rank.
     int bestIdx = 0;
     double bestRank = -1.0;

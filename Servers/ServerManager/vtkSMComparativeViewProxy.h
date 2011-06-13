@@ -39,30 +39,34 @@ public:
   // This method does nothing unless the dimensions have changed, in which case
   // it creates new internal view modules (or destroys extra ones). Note that
   // the it's the responsibility of the application to lay the views out so that
-  // they form a MxN grid. 
+  // they form a MxN grid.
   void Build(int dx, int dy);
+
+  // Description:
+  void SetOverlayAllComparisons(bool);
+  vtkGetMacro(OverlayAllComparisons, bool);
 
   // Description:
   // Returns the dimensions used by the most recent Build() request.
   vtkGetVector2Macro(Dimensions, int);
 
   // Description:
-  // Adds a representation proxy to this view. 
-  virtual void AddRepresentation(vtkSMRepresentationProxy*);
+  // Adds a representation proxy to this view.
+  virtual void AddRepresentation(vtkSMProxy*);
 
   // Description:
   // Removes a representation proxy from this view.
-  virtual void RemoveRepresentation(vtkSMRepresentationProxy*);
+  virtual void RemoveRepresentation(vtkSMProxy*);
 
   // Description:
   // Removes all added representations from this view.
-  // Simply calls RemoveRepresentation() on all added representations 
+  // Simply calls RemoveRepresentation() on all added representations
   // one by one.
   virtual void RemoveAllRepresentations();
 
   // Description:
   // Updates the data pipelines for all visible representations.
-  virtual void UpdateAllRepresentations();
+  virtual void Update();
 
   // Description:
   // Create a default representation for the given source proxy.
@@ -83,6 +87,7 @@ public:
   // clones.  It is not recommended to directly change the properties of the returned
   // representations.
   void GetRepresentationsForView(vtkSMViewProxy*, vtkCollection*);
+  void GetRepresentations(int x, int y, vtkCollection*);
 
   // Description:
   // Returns the root view proxy.
@@ -103,44 +108,15 @@ public:
   // views correctly.
   virtual void SetViewPosition(int x, int y)
     {
-    this->Superclass::SetViewPosition(x, y);
+    this->ViewPosition[0] = x;
+    this->ViewPosition[1] = y;
     this->UpdateViewLayout();
     }
 
   // Description:
-  // ViewSize, ViewPosition need to split up among all the component
-  // views correctly.
-  virtual void SetGUISize(int x, int y)
-    {
-    this->Superclass::SetGUISize(x, y);
-    this->UpdateViewLayout();
-    }
-
-  // Description:
-  // Set spacing between views. 
+  // Set spacing between views.
   vtkSetVector2Macro(Spacing, int);
   vtkGetVector2Macro(Spacing, int);
-
-  // Description:
-  // Gets the X property and element number currently being compared, if any.
-  virtual bool GetXPropertyAndElement(vtkSMProperty *&, int &);
-
-  // Description:
-  // Gets the Y property and element currently being compared, if any.
-  virtual bool GetYPropertyAndElement(vtkSMProperty *&, int &);
-
-  // Description:
-  // Generally each view type is different class of view eg. bar char view, line
-  // plot view etc. However in some cases a different view types are indeed the
-  // same class of view the only different being that each one of them works in
-  // a different configuration eg. "RenderView" in builin mode, 
-  // "IceTDesktopRenderView" in remote render mode etc. This method is used to
-  // determine what type of view needs to be created for the given class. When
-  // user requests the creation of a view class, the application can call this
-  // method on a prototype instantaiated for the requested class and the
-  // determine the actual xmlname for the view to create.
-  // Overridden to choose the correct type of render view.
-  virtual const char* GetSuggestedViewType(vtkIdType connectionID);
 
   // Description:
   // Add/Remove parameter cues.
@@ -150,7 +126,12 @@ public:
   // Description:
   // Dirty means this algorithm will execute during next update.
   // This all marks all consumers as dirty.
-  virtual void MarkDirty(vtkSMProxy* modifiedProxy); 
+  virtual void MarkDirty(vtkSMProxy* modifiedProxy);
+
+  // Description:
+  // Get/Set the view time.
+  vtkSetMacro(ViewTime, double);
+  vtkGetMacro(ViewTime, double);
 
   //BTX
 protected:
@@ -158,8 +139,7 @@ protected:
   ~vtkSMComparativeViewProxy();
 
   // Description:
-  // Called at start of CreateVTKObjects().
-  virtual bool BeginCreateVTKObjects();
+  virtual void CreateVTKObjects();
 
   // Description:
   // Creates and appends a new internal view.
@@ -172,12 +152,16 @@ protected:
   void RemoveView(vtkSMViewProxy* remove);
 
   // Description:
-  virtual void EndStillRender();
-  virtual void EndInteractiveRender();
+  // Passes on the render request to the root view.
+  virtual void PostRender(bool interactive);
 
   // Description:
   // Update layout for internal views.
   void UpdateViewLayout();
+
+  // Description:
+  // Update all representations belonging for the indicated position.
+  void UpdateAllRepresentations(int x, int y);
 
   // Description:
   // Marks the view dirty i.e. on next StillRender it needs to regenerate the
@@ -189,7 +173,11 @@ protected:
 
   int Dimensions[2];
   int ViewSize[2];
+  int ViewPosition[2];
   int Spacing[2];
+  double ViewTime;
+
+  bool OverlayAllComparisons;
 
   bool Outdated;
 

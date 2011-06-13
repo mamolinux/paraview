@@ -34,9 +34,6 @@ SET(Kit_SRCS
   vtkSMArrayRangeDomain.cxx
   vtkSMArraySelectionDomain.cxx
   vtkSMArraySelectionInformationHelper.cxx
-  vtkSMAxesRepresentationProxy.cxx
-  vtkSMBlockDeliveryRepresentationProxy.cxx
-  vtkSMBlockDeliveryStrategy.cxx
   vtkSMBooleanDomain.cxx
   vtkSMBooleanKeyFrameProxy.cxx
   vtkSMBoundsDomain.cxx
@@ -49,11 +46,8 @@ SET(Kit_SRCS
   vtkSMCameraManipulatorProxy.cxx
   vtkSMCameraProxy.cxx
   #vtkSMCaveRenderModuleProxy.cxx
-  vtkSMCaveRenderViewProxy.cxx
-  vtkSMClientDeliveryRepresentationProxy.cxx
-  vtkSMClientDeliveryStrategyProxy.cxx
-  vtkSMClientServerRenderSyncManagerHelper.cxx
-  vtkSMClientServerRenderViewProxy.cxx
+#  vtkSMCaveRenderViewProxy.cxx
+  vtkSMChartRepresentationProxy.cxx
   vtkSMComparativeAnimationCueProxy.cxx
   vtkSMComparativeViewProxy.cxx
   vtkSMCompositeKeyFrameProxy.cxx
@@ -61,10 +55,10 @@ SET(Kit_SRCS
   vtkSMCompoundSourceProxy.cxx
   vtkSMCompoundProxyDefinitionLoader.cxx
   vtkSMConnectionCleanerProxy.cxx
+  vtkSMContextArraysInformationHelper.cxx
+  vtkSMContextNamedOptionsProxy.cxx
+  vtkSMContextViewProxy.cxx
   vtkSMCSVExporterProxy.cxx
-  vtkSMCubeAxesRepresentationProxy.cxx
-  vtkSMDataLabelRepresentationProxy.cxx
-  vtkSMDataRepresentationProxy.cxx
   vtkSMDataTypeDomain.cxx
   vtkSMDeserializer.cxx
   vtkSMDimensionsDomain.cxx
@@ -86,13 +80,8 @@ SET(Kit_SRCS
   vtkSMGlobalPropertiesManager.cxx
   vtkSMGlobalPropertiesLinkUndoElement.cxx
   vtkSMHardwareSelector.cxx
-  vtkSMIceTCompositeViewProxy.cxx
-  vtkSMIceTDesktopRenderViewProxy.cxx
-  vtkSMIceTMultiDisplayRenderViewProxy.cxx
   vtkSMIdBasedProxyLocator.cxx
   vtkSMIdTypeVectorProperty.cxx
-  vtkSMImageDataParallelStrategy.cxx
-  vtkSMImageSliceRepresentationProxy.cxx
   vtkSMImageTextureProxy.cxx
   vtkSMImplicitPlaneProxy.cxx
   vtkSMImplicitPlaneRepresentationProxy.cxx
@@ -110,16 +99,15 @@ SET(Kit_SRCS
   vtkSMLink.cxx
   vtkSMLookupTableProxy.cxx
   vtkSMMaterialLoaderProxy.cxx
-  vtkSMMultiProcessRenderView.cxx
   vtkSMNewWidgetRepresentationProxy.cxx
   vtkSMNullProxy.cxx
   vtkSMNumberOfComponentsDomain.cxx
   vtkSMNumberOfGroupsDomain.cxx
   vtkSMObject.cxx
   vtkSMOrderedPropertyIterator.cxx
-  vtkSMOutlineRepresentationProxy.cxx
   vtkSMOutputPort.cxx
   vtkSMNetworkImageSourceProxy.cxx
+  vtkSMParallelCoordinatesRepresentationProxy.cxx
   vtkSMPQStateLoader.cxx
   vtkSMPSWriterProxy.cxx
   vtkSMPluginManager.cxx
@@ -132,7 +120,6 @@ SET(Kit_SRCS
   vtkSMNamedPropertyIterator.cxx
   vtkSMPropertyLink.cxx
   vtkSMPropertyModificationUndoElement.cxx
-  vtkSMPropRepresentationProxy.cxx
   vtkSMProxy.cxx
   vtkSMProxyConfigurationReader.cxx
   vtkSMProxyConfigurationWriter.cxx
@@ -155,18 +142,15 @@ SET(Kit_SRCS
   vtkSMPWriterProxy.cxx
   vtkSMRampKeyFrameProxy.cxx
   vtkSMReaderFactory.cxx
-  vtkSMRenderViewHelper.cxx
   vtkSMRenderViewProxy.cxx
   vtkSMRenderViewExporterProxy.cxx
   vtkSMRepresentationAnimationHelperProxy.cxx
   vtkSMRepresentationProxy.cxx
-  vtkSMRepresentationStrategy.cxx
   vtkSMScalarBarActorProxy.cxx
   vtkSMScalarBarWidgetRepresentationProxy.cxx
-  vtkSMScatterPlotArraysInformationHelper.cxx
-  vtkSMScatterPlotRepresentationProxy.cxx
-  vtkSMScatterPlotViewProxy.cxx
-  vtkSMSelectionDeliveryRepresentationProxy.cxx
+#  vtkSMScatterPlotArraysInformationHelper.cxx
+#  vtkSMScatterPlotViewProxy.cxx
+#  vtkSMSelectionDeliveryRepresentationProxy.cxx
   vtkSMSelectionHelper.cxx
   vtkSMSelectionRepresentationProxy.cxx
   vtkSMServerFileListingProxy.cxx
@@ -178,8 +162,6 @@ SET(Kit_SRCS
   vtkSMSimpleDoubleInformationHelper.cxx
   vtkSMSimpleIdTypeInformationHelper.cxx
   vtkSMSimpleIntInformationHelper.cxx
-  vtkSMSimpleParallelStrategy.cxx
-  vtkSMSimpleStrategy.cxx
   vtkSMSimpleStringInformationHelper.cxx
   vtkSMSinusoidKeyFrameProxy.cxx
   vtkSMSourceProxy.cxx
@@ -192,7 +174,6 @@ SET(Kit_SRCS
   vtkSMStringListRangeDomain.cxx
   vtkSMStringVectorProperty.cxx
   vtkSMSubPropertyIterator.cxx
-  vtkSMSurfaceRepresentationProxy.cxx
 #  vtkSMTemporalInputDomain.cxx
   vtkSMTesting.cxx
   vtkSMTextSourceRepresentationProxy.cxx
@@ -207,14 +188,10 @@ SET(Kit_SRCS
   vtkSMUndoRedoStateLoader.cxx
   vtkSMUndoStackBuilder.cxx
   vtkSMUndoStack.cxx
-  vtkSMUniformGridParallelStrategy.cxx
   vtkSMUniformGridVolumeRepresentationProxy.cxx
-  vtkSMUnstructuredDataParallelStrategy.cxx
-  vtkSMUnstructuredGridParallelStrategy.cxx
   vtkSMUnstructuredGridVolumeRepresentationProxy.cxx
-  vtkSMUtilities.cxx
   vtkSMUpdateInformationUndoElement.cxx
-  vtkSMUpdateSuppressorProxy.cxx
+  vtkSMUtilities.cxx
   vtkSMVectorProperty.cxx
   vtkSMViewProxy.cxx
   vtkSMWidgetRepresentationProxy.cxx
@@ -223,39 +200,6 @@ SET(Kit_SRCS
   vtkSMXMLPVAnimationWriterProxy.cxx
   vtkSMDataSourceProxy.cxx
   )
-
-IF (VTK_USE_QVTK)
-  SET (Kit_SRCS
-    ${Kit_SRCS}
-    vtkSMBarChartViewProxy.cxx
-    vtkSMChartingArraysInformationHelper.cxx
-    vtkSMChartNamedOptionsModelProxy.cxx
-    vtkSMChartOptionsProxy.cxx
-    vtkSMChartRepresentationProxy.cxx
-    vtkSMChartViewProxy.cxx
-    vtkSMContextNamedOptionsProxy.cxx
-    vtkSMContextArraysInformationHelper.cxx
-    vtkSMContextViewProxy.cxx
-    vtkSMLineChartViewProxy.cxx
-    vtkSMXYChartRepresentationProxy.cxx
-    vtkSMXYChartViewProxy.cxx
-    )
-  FIND_PACKAGE(Qt4)
-  INCLUDE(${QT_USE_FILE})
-  INCLUDE_DIRECTORIES(
-    ${QT_INCLUDE_DIR}
-    ${ParaView_SOURCE_DIR}/VTK/Charts
-    ${ParaView_SOURCE_DIR}/VTK/GUISupport/Qt
-    ${ParaView_BINARY_DIR}/VTK/GUISupport/Qt
-    ${ParaView_SOURCE_DIR}/VTK/GUISupport/Qt/Chart
-    ${ParaView_BINARY_DIR}/VTK/GUISupport/Qt/Chart)
-
-  SET_SOURCE_FILES_PROPERTIES(
-    vtkSMChartViewProxy.cxx
-    vtkSMContextViewProxy.cxx
-    ABSTRACT)
-ENDIF (VTK_USE_QVTK)
-
 
 SET( ServerManagerNonWrapped_SRCS
   vtkPVBatchOptions.cxx
@@ -275,15 +219,11 @@ SET_SOURCE_FILES_PROPERTIES(
   vtkSMAnimationCueManipulatorProxy.cxx
   vtkSMAnimationSceneWriter.cxx
   vtkSMClientServerRenderSyncManagerHelper.cxx
-  vtkSMDataRepresentationProxy.cxx
   vtkSMDomain.cxx
   vtkSMInformationHelper.cxx
   vtkSMLink.cxx
-  vtkSMMultiProcessRenderView.cxx
-  vtkSMMultiProcessRenderView.cxx
+#  vtkSMMultiProcessRenderView.cxx
   vtkSMProxyManagerReviver.cxx
-  vtkSMRepresentationProxy.cxx
-  vtkSMRepresentationStrategy.cxx
   vtkSMStateVersionControllerBase.cxx
   vtkSMStateVersionControllerBase.cxx
   vtkSMUndoElement.cxx
@@ -294,7 +234,6 @@ SET_SOURCE_FILES_PROPERTIES(
   )
 
 SET_SOURCE_FILES_PROPERTIES(
-  vtkSMRenderViewHelper.cxx
   vtkSMPropertyHelper.cxx
   WRAP_EXCLUDE)
 
@@ -347,7 +286,7 @@ IF(PARAVIEW_MINIMAL_BUILD)
 ENDIF(PARAVIEW_MINIMAL_BUILD)
 
 # Create the library.
-ADD_LIBRARY(vtk${KIT}
+VTK_ADD_LIBRARY(vtk${KIT}
   ${ServerManager_SRCS}
   ${MIN_INIT_SRC}
   ${CMInstantiator_SRCS}
@@ -358,15 +297,15 @@ TARGET_LINK_LIBRARIES(vtk${KIT}
   vtkPVFiltersCS
   vtkClientServer
   ${KWCommon_LIBRARIES}
+  vtkCharts
   vtkXdmfCS vtkXdmf)
 
-IF (VTK_USE_QVTK)
+IF(PARAVIEW_USE_VISITBRIDGE)
   TARGET_LINK_LIBRARIES(vtk${KIT}
-    vtkCharts
-    vtkQtChart
-    QVTK)
-ENDIF (VTK_USE_QVTK)
-
+  vtkVisItDatabasesCS
+  vtkVisItDatabases
+  )
+ENDIF(PARAVIEW_USE_VISITBRIDGE)
 
 IF (PARAVIEW_ENABLE_PYTHON)
   SET(Kit_PYTHON_EXTRA_SRCS)
@@ -379,13 +318,10 @@ IF (PARAVIEW_ENABLE_PYTHON)
     )
   # Tell vtkWrapPython.cmake to set VTK_PYTHON_LIBRARIES for us.
   SET(VTK_WRAP_PYTHON_FIND_LIBS 1)
+  SET(VTK_WRAP_INCLUDE_DIRS ${VTK_INCLUDE_DIR})
   INCLUDE("${VTK_CMAKE_DIR}/vtkWrapPython.cmake")
   INCLUDE_DIRECTORIES(${PYTHON_INCLUDE_PATH})
   SET(KIT_PYTHON_DEPS)
-  SET(VTK_INSTALL_NO_LIBRARIES 1)
-  IF(VTKPythonWrapping_INSTALL_BIN_DIR)
-    SET(VTK_INSTALL_NO_LIBRARIES)
-  ENDIF(VTKPythonWrapping_INSTALL_BIN_DIR)
 
 #   SET(VTK_INSTALL_LIB_DIR      "${VTKPythonWrapping_INSTALL_LIB_DIR}")
 #   SET(VTK_INSTALL_BIN_DIR      "${VTKPythonWrapping_INSTALL_BIN_DIR}")
@@ -410,21 +346,30 @@ SET(resourceFiles
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/readers.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/utilities.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/rendering.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/Resources/views_and_representations.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/Resources/3d_widgets.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/internal_writers.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/writers.xml
   ${PARAVIEW_EXTRA_SERVERMANAGER_RESOURCES}
   )
+
 IF(PARAVIEW_ENABLE_PYTHON)
-  SET(resourceFiles
+  OPTION(PARAVIEW_ENABLE_PYTHON_FILTERS "Enable Python calculator and programmable filters." ON)
+  IF(PARAVIEW_ENABLE_PYTHON_FILTERS)
+    SET(resourceFiles
       ${resourceFiles}
       ${CMAKE_CURRENT_SOURCE_DIR}/Resources/pythonfilter.xml
       )
+  ENDIF(PARAVIEW_ENABLE_PYTHON_FILTERS)
 ENDIF(PARAVIEW_ENABLE_PYTHON)
 
+#needs to depend on vtkParaViewIncludeModulesToSMApplication so
+#we can regenerate when python filters or VisItBridge are toggled on/off
 ADD_CUSTOM_COMMAND(
   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/vtkSMGeneratedModules.h
   DEPENDS ${resourceFiles}
   ${CMD_DEP}
+  "${CMAKE_CURRENT_BINARY_DIR}/vtkParaViewIncludeModulesToSMApplication.h"
   COMMAND ${CMD}
   ARGS ${CMAKE_CURRENT_BINARY_DIR}/vtkSMGeneratedModules.h
   vtkSMDefaultModules Interface GetInterfaces
@@ -519,12 +464,8 @@ SET_SOURCE_FILES_PROPERTIES(vtkSMApplication.cxx PROPERTIES OBJECT_DEPENDS
 IF(NOT PV_INSTALL_NO_LIBRARIES)
   SET (targets_to_install)
 
-  IF(PARAVIEW_ENABLE_PYTHON)
-    SET (targets_to_install ${targets_to_install}
-      vtk${KIT}Python)
-  ENDIF(PARAVIEW_ENABLE_PYTHON)
-
   INSTALL(TARGETS vtk${KIT} ${targets_to_install}
+      EXPORT ${PV_INSTALL_EXPORT_NAME}
       RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
       LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
       ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
@@ -552,7 +493,7 @@ ENDIF (NOT PV_INSTALL_NO_DEVELOPMENT)
 # Testing
 #----------------------------------------------------------------------------------------------------
 IF(BUILD_TESTING)
-  SUBDIRS(Testing)
+  ADD_SUBDIRECTORY(Testing)
 ENDIF(BUILD_TESTING)
 
 

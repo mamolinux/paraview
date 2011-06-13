@@ -12,10 +12,6 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkCPPythonHelper - Singleton class for python interpretor.
-// .SECTION Description
-// Singleton class for python interpretor.
-
 #ifndef vtkCPPythonHelper_h
 #define vtkCPPythonHelper_h
 
@@ -27,6 +23,8 @@ class vtkPVMain;
 class vtkPVPythonOptions;
 class vtkPVPythonInterpretor;
 
+/// @ingroup CoProcessing
+/// Singleton class for python interpretor.
 class COPROCESSING_EXPORT vtkCPPythonHelper : public vtkObject
 {
 public:
@@ -34,8 +32,7 @@ public:
   vtkTypeMacro(vtkCPPythonHelper,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
-  // Description:
-  // Get the interpretor that has been setup.
+  /// Get the interpretor that has been setup.
   vtkPVPythonInterpretor* GetPythonInterpretor();
 
 protected:
@@ -50,8 +47,7 @@ private:
   vtkPVMain* PVMain;
   vtkPVPythonOptions* PythonOptions;
 
-  // Description:
-  // The singleton instance of the class.
+  /// The singleton instance of the class.
   static vtkCPPythonHelper* Instance;
 };
 

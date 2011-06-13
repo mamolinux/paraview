@@ -14,15 +14,14 @@
 =========================================================================*/
 #include "vtkPVArrayCalculator.h"
 
-#include "vtkCellData.h"
-#include "vtkDataObject.h"
-#include "vtkDataSet.h"
-#include "vtkFunctionParser.h"
 #include "vtkGraph.h"
-#include "vtkInformation.h"
-#include "vtkInformationVector.h"
-#include "vtkObjectFactory.h"
+#include "vtkDataSet.h"
+#include "vtkCellData.h"
 #include "vtkPointData.h"
+#include "vtkDataObject.h"
+#include "vtkInformation.h"
+#include "vtkObjectFactory.h"
+#include "vtkInformationVector.h"
 
 #include <vtksys/ios/sstream>
 #include <assert.h>
@@ -40,7 +39,7 @@ vtkPVArrayCalculator::~vtkPVArrayCalculator()
 
 // ----------------------------------------------------------------------------
 void vtkPVArrayCalculator::UpdateArrayAndVariableNames
-   ( vtkDataObject * theInputObj, vtkDataSetAttributes * inDataAttrs )
+   ( vtkDataObject * vtkNotUsed(theInputObj), vtkDataSetAttributes * inDataAttrs )
 { 
   static  char   stringSufix[3][3] = { "_X", "_Y", "_Z" };
   unsigned long mtime = this->GetMTime();
@@ -50,10 +49,6 @@ void vtkPVArrayCalculator::UpdateArrayAndVariableNames
   // It's safe to call these methods in RequestData() since they don't call
   // this->Modified().
   this->RemoveAllVariables();
-
-  // This ensures that the vtkFunctionParser re-evalutes the expression.
-  this->FunctionParser->SetFunction(0);
-  this->FunctionParser->SetFunction(this->Function);
   
   // Add coordinate scalar and vector variables
   this->AddCoordinateScalarVariable( "coordsX", 0 );
@@ -84,7 +79,15 @@ void vtkPVArrayCalculator::UpdateArrayAndVariableNames
           this->AddScalarVariable(var_name.str().c_str(), array_name, i );
           }
         vtksys_ios::ostringstream var_name2;
-        var_name2 << array_name << "_" << i;
+        var_name2 << array_name << "_";
+        if (array->GetComponentName(i))
+          {
+          var_name2 << array->GetComponentName(i);
+          }
+        else
+          {
+          var_name2 << i;
+          }
         this->AddScalarVariable(var_name2.str().c_str(), array_name, i );
         }
       
@@ -94,9 +97,10 @@ void vtkPVArrayCalculator::UpdateArrayAndVariableNames
         }
       }
     }
-  
+
   assert(this->GetMTime() == mtime &&
     "post: mtime cannot be changed in RequestData()");
+  static_cast<void>(mtime); // added so compiler won't complain im release mode.
 }
 
 // ----------------------------------------------------------------------------

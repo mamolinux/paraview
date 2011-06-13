@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -48,6 +48,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqStandardColorLinkAdaptor.h"
 
 #include "vtkSMPVRepresentationProxy.h"
+#include "vtkSMPropertyHelper.h"
 
 class pqCubeAxesEditorDialog::pqInternal : public Ui::CubeAxesEditorDialog
 {
@@ -89,7 +90,7 @@ pqCubeAxesEditorDialog::pqCubeAxesEditorDialog(
   QObject::connect(this->Internal->Ok, SIGNAL(clicked()),
     this, SLOT(accept()), Qt::QueuedConnection);
   QObject::connect(this->Internal->Cancel, SIGNAL(clicked()),
-    this, SLOT(reject()), Qt::QueuedConnection);  
+    this, SLOT(reject()), Qt::QueuedConnection);
 }
 
 //-----------------------------------------------------------------------------
@@ -103,7 +104,7 @@ pqCubeAxesEditorDialog::~pqCubeAxesEditorDialog()
 #define PV_LINEEDIT_REGISTER(ui, propName, index)\
 {\
   this->Internal->PropertyManager->registerLink(\
-    this->Internal->ui, "text",SIGNAL(editingFinished()),\
+    this->Internal->ui, "text",SIGNAL(textChanged(const QString &)),\
     repr, repr->GetProperty(propName), index);\
 }
 
@@ -128,18 +129,17 @@ void pqCubeAxesEditorDialog::setRepresentationProxy(vtkSMProxy* repr)
     // set up links between the property manager and the widgets.
     pqNamedWidgets::link(this, repr, this->Internal->PropertyManager);
     this->Internal->PropertyManager->registerLink(
-      this->Internal->ColorAdaptor, "color", 
+      this->Internal->ColorAdaptor, "color",
       SIGNAL(colorChanged(const QVariant&)),
       repr, repr->GetProperty("CubeAxesColor"));
     new pqStandardColorLinkAdaptor(this->Internal->Color,
       repr, "CubeAxesColor");
-   
+
     //fill the ui elements with the correct object bounds
     double pvBounds[6];
     vtkSMPVRepresentationProxy *pvProxy = vtkSMPVRepresentationProxy::SafeDownCast(repr);
     if ( pvProxy )
-      {                
-      
+      {
       //link the ui elements to the vtkSMCubeAxesRepresentationProxy
       PV_LINEEDIT_REGISTER(CubeAxesXCustomBoundsMin, "CustomBounds", 0);
       PV_LINEEDIT_REGISTER(CubeAxesXCustomBoundsMax, "CustomBounds", 1);
@@ -154,21 +154,22 @@ void pqCubeAxesEditorDialog::setRepresentationProxy(vtkSMProxy* repr)
       PV_GROUPBOX_REGISTER(CubeAxesZCustomBounds, "CustomBoundsActive", 2);
 
       //now they are linked, set them to objects bounds.
-      pvProxy->GetBounds( pvBounds );
+      vtkSMPropertyHelper(repr,"DataBounds").UpdateValueFromServer();
+      vtkSMPropertyHelper(repr,"DataBounds").Get(pvBounds,6);
       this->setupCustomAxes( pvBounds[0],pvBounds[1],
         !this->Internal->CubeAxesXCustomBounds->isChecked(),
         this->Internal->CubeAxesXCustomBoundsMin,
-        this->Internal->CubeAxesXCustomBoundsMax);       
+        this->Internal->CubeAxesXCustomBoundsMax);
 
       this->setupCustomAxes( pvBounds[2], pvBounds[3],
         !this->Internal->CubeAxesYCustomBounds->isChecked(),
         this->Internal->CubeAxesYCustomBoundsMin,
-        this->Internal->CubeAxesYCustomBoundsMax);       
+        this->Internal->CubeAxesYCustomBoundsMax);
 
       this->setupCustomAxes( pvBounds[4], pvBounds[5],
         !this->Internal->CubeAxesZCustomBounds->isChecked(),
         this->Internal->CubeAxesZCustomBoundsMin,
-        this->Internal->CubeAxesZCustomBoundsMax);       
+        this->Internal->CubeAxesZCustomBoundsMax);
 
       }
     }
@@ -181,9 +182,15 @@ void pqCubeAxesEditorDialog::setRepresentationProxy(vtkSMProxy* repr)
 void pqCubeAxesEditorDialog::setupCustomAxes( const double &min, const double &max,
     const bool &enabled, QLineEdit *minWidget, QLineEdit *maxWidget)
 {
-  //setup the validator for this axes
-  minWidget->setValidator(new QDoubleValidator(minWidget));
-  maxWidget->setValidator(new QDoubleValidator(maxWidget));
+  //setup the validator for this axes]
+  if (minWidget->validator() == NULL )
+    {
+    minWidget->setValidator(new QDoubleValidator(minWidget));
+    }
+  if (maxWidget->validator() == NULL )
+    {
+    maxWidget->setValidator(new QDoubleValidator(maxWidget));
+    }
 
   //setup initial values
   if ( enabled )

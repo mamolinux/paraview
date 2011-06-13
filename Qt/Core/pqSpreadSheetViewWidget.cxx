@@ -44,6 +44,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QApplication>
 #include <QVBoxLayout>
 
+namespace
+{
+  inline bool pqIsColumnInternal(const QString& str)
+    {
+    return (str == "__vtkIsSelected__");
+    }
+}
+
 //-----------------------------------------------------------------------------
 class pqSpreadSheetViewWidget::pqDelegate : public QItemDelegate
 {
@@ -109,6 +117,7 @@ public:
     this->TextOption.setAlignment(
       QStyle::visualAlignment(option.direction, option.displayAlignment));
     // assume this is representative of the largest number we'll show
+    
     int len = option.fontMetrics.width("-8.88888e-8888 ");
     this->TextOption.setTabStop(len);
     this->TextLayout.setTextOption(this->TextOption);
@@ -195,6 +204,10 @@ pqSpreadSheetViewWidget::pqSpreadSheetViewWidget(QWidget* parentObject)
   QObject::connect(
     this->horizontalHeader(), SIGNAL(sectionDoubleClicked(int)),
     this, SLOT(onSectionDoubleClicked(int)), Qt::QueuedConnection);
+
+  QObject::connect(
+      this->horizontalHeader(), SIGNAL(sortIndicatorChanged(int,Qt::SortOrder)),
+      this, SLOT(onSortIndicatorChanged(int,Qt::SortOrder)));
 }
 
 //-----------------------------------------------------------------------------
@@ -208,6 +221,26 @@ void pqSpreadSheetViewWidget::setModel(QAbstractItemModel* model)
   // if model is non-null, then it must be a pqSpreadSheetViewModel.
   Q_ASSERT(model==NULL || qobject_cast<pqSpreadSheetViewModel*>(model) != NULL);
   this->Superclass::setModel(model);
+  if (model)
+    {
+    QObject::connect(
+      model, SIGNAL(headerDataChanged(Qt::Orientation, int, int)),
+      this, SLOT(onHeaderDataChanged()));
+    QObject::connect(
+      model, SIGNAL(modelReset()),
+      this, SLOT(onHeaderDataChanged()));
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqSpreadSheetViewWidget::onHeaderDataChanged()
+{
+  for (int cc=0; cc < this->model()->columnCount(); cc++)
+    {
+    QString headerTitle =
+      this->model()->headerData(cc, Qt::Horizontal).toString();
+    this->setColumnHidden(cc, pqIsColumnInternal(headerTitle));
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -234,7 +267,7 @@ void pqSpreadSheetViewWidget::paintEvent(QPaintEvent* pevent)
   if (del && smodel)
     {
     del->endPaint();
-    smodel->setActiveBlock(del->Top, del->Bottom);
+    smodel->setActiveRegion(del->Top.row(), del->Bottom.row());
     }
 }
 
@@ -252,8 +285,16 @@ void pqSpreadSheetViewWidget::onSectionDoubleClicked(int logicalindex)
   this->SingleColumnMode = !this->SingleColumnMode;
   for (int cc=0; cc < numcols;cc++)
     {
-    this->setColumnHidden(cc,
-      (this->SingleColumnMode && cc!=logicalindex));
+    QString headerTitle =
+      this->model()->headerData(cc, Qt::Horizontal).toString();
+    if (pqIsColumnInternal(headerTitle))
+      {
+      this->setColumnHidden(cc, true);
+      }
+    else
+      {
+      this->setColumnHidden(cc, (this->SingleColumnMode && cc!=logicalindex));
+      }
     if (this->SingleColumnMode && cc == logicalindex)
       {
       header->setResizeMode(cc, QHeaderView::Stretch);
@@ -267,5 +308,22 @@ void pqSpreadSheetViewWidget::onSectionDoubleClicked(int logicalindex)
   if (!this->SingleColumnMode)
     {
     this->resizeColumnsToContents();
+    }
+}
+//-----------------------------------------------------------------------------
+/// Called when user clicks on a column header for sorting purpose.
+void pqSpreadSheetViewWidget::onSortIndicatorChanged(int section, Qt::SortOrder order)
+{
+  // Qt side
+  pqSpreadSheetViewModel* internModel =
+      qobject_cast<pqSpreadSheetViewModel*>(this->model());
+  if(internModel->isSortable(section))
+    {
+    internModel->sortSection(section, order);
+    this->horizontalHeader()->setSortIndicatorShown(true);
+    }
+  else
+    {
+    this->horizontalHeader()->setSortIndicatorShown(false);
     }
 }

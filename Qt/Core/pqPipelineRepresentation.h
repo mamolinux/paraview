@@ -47,10 +47,10 @@ class pqServer;
 class vtkPVArrayInformation;
 class vtkPVDataSetAttributesInformation;
 class vtkPVDataSetAttributesInformation;
-class vtkSMPropRepresentationProxy;
+class vtkSMRepresentationProxy;
 
 /// This is PQ representation for a single display. A pqRepresentation represents
-/// a single vtkSMPropRepresentationProxy. The display can be added to
+/// a single vtkSMRepresentationProxy. The display can be added to
 /// only one render module or more (ofcouse on the same server, this class
 /// doesn't worry about that.
 class PQCORE_EXPORT pqPipelineRepresentation : public pqDataRepresentation
@@ -76,7 +76,7 @@ public:
 
 
   // Get the internal display proxy.
-  vtkSMPropRepresentationProxy* getRepresentationProxy() const;
+  vtkSMRepresentationProxy* getRepresentationProxy() const;
 
   // Sets the default color mapping for the display.
   // The rules are:
@@ -121,6 +121,10 @@ public:
   /// Returns the number of components for the given field.
   /// field is a string of format "<arrayname> (cell|point)".
   int getColorFieldNumberOfComponents(const QString& field);
+
+  /// Returns the name of a component for the given field.
+  /// field is a string of format "<arrayname> (cell|point)".  
+  QString getColorFieldComponentName( const QString& array, const int &component );
 
   /// Returns the proxy for the piecewise function used to
   /// map scalars to opacity.
@@ -197,6 +201,10 @@ protected slots:
   /// We mark this representation's LUT ranges dirty so that when the pipeline
   /// finally updates, we can reset the LUT ranges.
   void onInputAccepted();
+
+  virtual int getNumberOfComponents(const char* arrayname, int fieldType);
+  virtual QString getComponentName( const char* arrayname, int fieldtype, int component);
+
 protected:
   /// Creates helper proxies such as as the proxy
   /// for volume opacity function.
@@ -207,9 +215,11 @@ protected:
 
   /// Creates a default proxy for volume opacity function.
   vtkSMProxy* createOpacityFunctionProxy(
-    vtkSMPropRepresentationProxy* repr);
+    vtkSMRepresentationProxy* repr);
  
   bool UpdateLUTRangesOnDataUpdate;
+
+  
 
 private:
   class pqInternal;
@@ -218,9 +228,7 @@ private:
     vtkPVDataSetAttributesInformation* attrInfo,
     vtkPVDataSetAttributesInformation* inAttrInfo,
     vtkPVArrayInformation*& arrayInfo);
-
-  int getNumberOfComponents(const char* arrayname, int fieldType);
-
+  
   /// Returns the settings key.
   static const char* UNSTRUCTURED_GRID_OUTLINE_THRESHOLD();
 };

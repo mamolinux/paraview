@@ -50,7 +50,7 @@ ENDIF("${ParaView_SOURCE_DIR}"  STREQUAL "${ParaView_BINARY_DIR}")
 
 #########################################################################
 SET(PARAVIEW_VERSION_MAJOR 3)
-SET(PARAVIEW_VERSION_MINOR 8)
+SET(PARAVIEW_VERSION_MINOR 10)
 SET(PARAVIEW_VERSION_PATCH 1)
 #SET(PARAVIEW_VERSION_RC 1)
 SET(PARAVIEW_VERSION "${PARAVIEW_VERSION_MAJOR}.${PARAVIEW_VERSION_MINOR}")
@@ -80,7 +80,7 @@ IF (PARAVIEW_BUILD_QT_GUI)
   SET(VTK_USE_QT ON CACHE BOOL "Build VTK with Qt Support" FORCE)
   # ParaView requires this minimum version of Qt, and let's do it here before
   # our first call to FindQt4.cmake
-  SET(QT_MIN_VERSION "4.5.0")
+  SET(QT_MIN_VERSION "4.6.0")
   SET(QT_OFFICIAL_VERSION "4.6")
   SET(QT_REQUIRED TRUE)
   FIND_PACKAGE(Qt4)
@@ -102,7 +102,7 @@ ELSE (PARAVIEW_BUILD_QT_GUI)
   SET(VTK_USE_QT OFF CACHE BOOL "Build VTK with Qt Support" FORCE)
 ENDIF (PARAVIEW_BUILD_QT_GUI)
 # Mark these Qt variables as advanced. Users don't really have to set them.
-MARK_AS_ADVANCED(VTK_USE_QT VTK_USE_GUISUPPORT)
+MARK_AS_ADVANCED(VTK_USE_QT VTK_USE_QTCHARTS VTK_USE_GUISUPPORT)
 MARK_AS_ADVANCED(QT_MKSPECS_DIR QT_PLUGINS_DIR QT_X11_X11_LIBRARY QT_X11_Xext_LIBRARY QT_X11_m_LIBRARY)
 # these should be all marked as advanced automatically but FindQt4 in cmake ...
 MARK_AS_ADVANCED(QT_QTMOTIF_INCLUDE_DIR QT_QTMOTIF_LIBRARY_DEBUG QT_QTMOTIF_LIBRARY_RELEASE QT_HELP_GENERATOR)
@@ -191,6 +191,8 @@ ENDIF (PARAVIEW_ENABLE_PYTHON AND PV_TARGET_SUPPORTS_SHARED_LIBS)
 
 IF (PARAVIEW_ENABLE_PYTHON)
   SET(VTK_WRAP_PYTHON ON CACHE INTERNAL "" FORCE)
+  SET(VTK_WRAP_PYTHON_EXE vtkWrapPython)
+  SET(VTK_WRAP_PYTHON_INIT_EXE vtkWrapPythonInit)
 
   # ParaView python uses NewInterpretor API, which cannot be used with the
   # python's thread support API (PyGIL*). Hence, we disable all thread support.
@@ -199,6 +201,10 @@ IF (PARAVIEW_ENABLE_PYTHON)
 ELSE (PARAVIEW_ENABLE_PYTHON)
   SET(VTK_WRAP_PYTHON OFF CACHE INTERNAL "" FORCE)
 ENDIF (PARAVIEW_ENABLE_PYTHON)
+
+#########################################################################
+# Set the EncodeString executable
+SET(VTK_ENCODESTRING_EXE vtkEncodeString)
 
 #########################################################################
 # Set the ServerManager test data dir,
@@ -232,12 +238,15 @@ SET (CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${ParaView_CMAKE_DIR})
 SET(ParaView_QT_DIR ${ParaView_SOURCE_DIR}/Qt)
 SET(PARAVIEW_QT_QMAKE_EXECUTABLE ${QT_QMAKE_EXECUTABLE})
 
+# Check that the Git submodules have been initialized correctly, and the local
+# Git hooks have been installed.
+INCLUDE(ParaViewCheckSourceTree)
+
 INCLUDE(ParaViewMacros)
 INCLUDE(ParaViewCommon)
 INCLUDE(ParaViewPlugins)
 INCLUDE(ParaViewBranding)
 INCLUDE(ParaViewBrandingCPack)
-INCLUDE(ParaViewSourceVersion)
 
 #########################################################################
 IF(BUILD_DOCUMENTATION)
@@ -265,7 +274,11 @@ SET(PARAVIEW_USE_FILE "${ParaView_SOURCE_DIR}/ParaViewUse.cmake")
 SET(PARAVIEW_VTK_DIR "${ParaView_BINARY_DIR}/VTK")
 
 #SET(PARAVIEW_CMAKE_EXTENSIONS "${ParaView_SOURCE_DIR}/CMake;${ParaView_SOURCE_DIR}/VTK/CMake")
-GET_TARGET_PROPERTY(VTK_WRAP_ClientServer_EXE_CONFIG vtkWrapClientServer LOCATION)
+IF("${CMAKE_CFG_INTDIR}" STREQUAL ".")
+  SET(VTK_WRAP_ClientServer_EXE_CONFIG ${EXECUTABLE_OUTPUT_PATH}/vtkWrapClientServer)
+ELSE("${CMAKE_CFG_INTDIR}" STREQUAL ".")
+  SET(VTK_WRAP_ClientServer_EXE_CONFIG ${EXECUTABLE_OUTPUT_PATH}/${CMAKE_CFG_INTDIR}/vtkWrapClientServer)
+ENDIF("${CMAKE_CFG_INTDIR}" STREQUAL ".")
 
 SET(PARAVIEW_LIBRARY_DIRS 
   ${LIBRARY_OUTPUT_PATH} ${PARAVIEW_EXTRA_LINK_DIRECTORIES})
@@ -323,20 +336,21 @@ IF (PARAVIEW_BUILD_QT_GUI)
 ENDIF (PARAVIEW_BUILD_QT_GUI)
 
 ####################################################################################
-# The ParaView library dependencies.
-SET(PARAVIEW_LIBRARY_DEPENDS_FILE
-  "${ParaView_BINARY_DIR}/ParaViewLibraryDepends.cmake")
-EXPORT_LIBRARY_DEPENDENCIES(${PARAVIEW_LIBRARY_DEPENDS_FILE})
+# Export Targets file.
+SET(PARAVIEW_TARGETS_FILE "${CMAKE_BINARY_DIR}/${PV_INSTALL_EXPORT_NAME}.cmake")
+
+GET_PROPERTY(VTK_TARGETS GLOBAL PROPERTY VTK_TARGETS)
+# The PYTHON_ADD_MODULE macro stores the list of static modules in a global property
+GET_PROPERTY(PY_STATIC_MODULES_LIST GLOBAL PROPERTY PY_STATIC_MODULES_LIST)
+EXPORT(TARGETS ${VTK_TARGETS} ${PY_STATIC_MODULES_LIST} FILE ${PARAVIEW_TARGETS_FILE})
 
 #########################################################################
 # Configure the CoProcessing library
-IF (PARAVIEW_ENABLE_PYTHON)
-  OPTION(PARAVIEW_ENABLE_COPROCESSING "Enable/Disable the CoProcessing library." OFF)
-  MARK_AS_ADVANCED(PARAVIEW_ENABLE_COPROCESSING)
-  IF (PARAVIEW_ENABLE_COPROCESSING)
-    ADD_SUBDIRECTORY (CoProcessing)
-  ENDIF (PARAVIEW_ENABLE_COPROCESSING)
-ENDIF (PARAVIEW_ENABLE_PYTHON) 
+OPTION(PARAVIEW_ENABLE_COPROCESSING "Enable/Disable the CoProcessing library." OFF)
+MARK_AS_ADVANCED(PARAVIEW_ENABLE_COPROCESSING)
+IF (PARAVIEW_ENABLE_COPROCESSING)
+  ADD_SUBDIRECTORY (CoProcessing)
+ENDIF (PARAVIEW_ENABLE_COPROCESSING)
 
 # Perform build tree configuration. Install configuration is
 # handled below.
@@ -358,6 +372,9 @@ set(REL_REF "")
 IF (NOT PV_INSTALL_NO_DEVELOPMENT)
   MESSAGE(STATUS "Configuring development install...")
 
+  # Install Targets export file.
+  INSTALL(EXPORT ${PV_INSTALL_EXPORT_NAME} DESTINATION ${PV_INSTALL_CMAKE_DIR})
+
   INSTALL(
       FILES ${dynamicHeaders} 
       DESTINATION ${PV_INSTALL_INCLUDE_DIR}
@@ -366,7 +383,6 @@ IF (NOT PV_INSTALL_NO_DEVELOPMENT)
   SET(cmakeDevFiles
       ${ParaView_CMAKE_DIR}/branded_splash.png
       ${ParaView_SOURCE_DIR}/ParaViewUse.cmake
-      ${ParaView_BINARY_DIR}/ParaViewLibraryDepends.cmake
       ${ParaView_CMAKE_DIR}/ParaViewMacros.cmake
       ${ParaView_CMAKE_DIR}/ParaViewPlugins.cmake
       ${ParaView_CMAKE_DIR}/ParaViewBranding.cmake
@@ -412,12 +428,10 @@ IF (NOT PV_INSTALL_NO_DEVELOPMENT)
   # Re-configure for the install.
   SET(SOURCE_TREE                                  ${ParaView_SOURCE_DIR})
   SET(BUILD_TREE                                   ${ParaView_BINARY_DIR}) 
-  #SET(ParaView_SOURCE_DIR                         "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_INCLUDE_DIR}")
   SET(ParaView_CMAKE_DIR                          "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_CMAKE_DIR}")
   SET(ParaView_BINARY_DIR                         "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_BIN_DIR}")
   SET(PARAVIEW_USE_FILE                           "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_CMAKE_DIR}/ParaViewUse.cmake")
   SET(PARAVIEW_VTK_DIR                            "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_LIB_DIR}")
-#  SET(PARAVIEW_CMAKE_EXTENSIONS                   "${CMAKE_INSTALL_PREFIX}/${PV_INSTALL_CMAKE_DIR}")
   SET(VTK_WRAP_ClientServer_EXE_CONFIG            "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_BIN_DIR}/vtkWrapClientServer")
   SET(PARAVIEW_INCLUDE_DIRS                       "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_INCLUDE_DIR}")
   SET(ParaView_QT_DIR                             "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_INCLUDE_DIR}/Qt")
@@ -435,8 +449,10 @@ IF (NOT PV_INSTALL_NO_DEVELOPMENT)
   SET(PARAVIEW_SMTESTDRIVER_EXECUTABLE            "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_BIN_DIR}/smTestDriver${PV_EXE_SUFFIX}")
   SET(PARAVIEW_SERVER_MANAGER_RESOURCES_DIRECTORY "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_LIB_DIR}/Servers/ServerManager/Resources")
   SET(VTKCS_CONFIG_DIR                            "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_CMAKE_DIR}")
-  SET(PARAVIEW_LIBRARY_DEPENDS_FILE               "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_CMAKE_DIR}/ParaViewLibraryDepends.cmake")
+  SET(PARAVIEW_TARGETS_FILE                       "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_CMAKE_DIR}/${PV_INSTALL_EXPORT_NAME}.cmake")
   SET(VTK_MAKE_INSTANTIATOR                       "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_CMAKE_DIR}")
+  SET(VISITBRIDGE_CMAKE_DIR                       "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_CMAKE_DIR}")
+  SET(VISITBRIDGE_USE_FILE                        "\${ParaView_INSTALL_PREFIX}/${PV_INSTALL_CMAKE_DIR}/VisItBridgeUse.cmake")
   
   set(REL_REF)
   IF(NOT WIN32)

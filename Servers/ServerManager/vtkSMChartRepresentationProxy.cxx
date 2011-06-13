@@ -14,30 +14,29 @@
 =========================================================================*/
 #include "vtkSMChartRepresentationProxy.h"
 
-#include "vtkDataObject.h"
+#include "vtkChartRepresentation.h"
+#include "vtkClientServerStream.h"
 #include "vtkObjectFactory.h"
-#include "vtkQtChartNamedSeriesOptionsModel.h"
-#include "vtkQtChartRepresentation.h"
-#include "vtkQtChartView.h"
-#include "vtkSMChartNamedOptionsModelProxy.h"
-#include "vtkSMChartViewProxy.h"
+#include "vtkProcessModule.h"
+#include "vtkSMPropertyHelper.h"
 
 vtkStandardNewMacro(vtkSMChartRepresentationProxy);
 //----------------------------------------------------------------------------
 vtkSMChartRepresentationProxy::vtkSMChartRepresentationProxy()
 {
-  this->VTKRepresentation = vtkQtChartRepresentation::New();
-  this->Visibility = 1;
-
-  this->UseIndexForXAxis = true;
-  this->XSeriesName = 0;
 }
 
 //----------------------------------------------------------------------------
 vtkSMChartRepresentationProxy::~vtkSMChartRepresentationProxy()
 {
-  this->SetXSeriesName(0);
-  this->VTKRepresentation->Delete();
+}
+
+//----------------------------------------------------------------------------
+vtkChartRepresentation* vtkSMChartRepresentationProxy::GetRepresentation()
+{
+  this->CreateVTKObjects();
+  return vtkChartRepresentation::SafeDownCast(
+    this->GetClientSideObject());
 }
 
 //----------------------------------------------------------------------------
@@ -47,136 +46,50 @@ void vtkSMChartRepresentationProxy::PrintSelf(ostream& os, vtkIndent indent)
 }
 
 //----------------------------------------------------------------------------
-bool vtkSMChartRepresentationProxy::EndCreateVTKObjects()
+void vtkSMChartRepresentationProxy::AddInput(unsigned int inputPort,
+  vtkSMSourceProxy* input, unsigned int outputPort, const char* method)
 {
-  if (!this->Superclass::EndCreateVTKObjects())
+  this->Superclass::AddInput(inputPort, input, outputPort, method);
+  input->CreateSelectionProxies();
+  if (inputPort == 0)
     {
-    return false;
-    }
-
-  // The reduction type for all chart representation is TABLE_MERGE since charts
-  // always deliver tables.
-  this->SetReductionType(vtkSMClientDeliveryRepresentationProxy::TABLE_MERGE);
-
-  this->OptionsProxy = vtkSMChartNamedOptionsModelProxy::SafeDownCast(
-    this->GetSubProxy("SeriesOptions"));
-  this->OptionsProxy->CreateObjects(this->VTKRepresentation);
-  this->VTKRepresentation->SetOptionsModel(
-    this->OptionsProxy->GetOptionsModel());
-  return true;
-}
-
-//----------------------------------------------------------------------------
-bool vtkSMChartRepresentationProxy::AddToView(vtkSMViewProxy* view)
-{
-  if (!this->Superclass::AddToView(view))
-    {
-    return false;
-    }
-
-  vtkSMChartViewProxy* chartView = vtkSMChartViewProxy::SafeDownCast(view);
-  if (!chartView)
-    {
-    return false;
-    }
-
-  this->ChartViewProxy = chartView;
-  if (this->Visibility)
-    {
-    this->ChartViewProxy->GetChartView()->AddRepresentation(
-      this->VTKRepresentation);
-    }
-  return true;
-}
-
-//----------------------------------------------------------------------------
-bool vtkSMChartRepresentationProxy::RemoveFromView(vtkSMViewProxy* view)
-{
-  vtkSMChartViewProxy* chartView = vtkSMChartViewProxy::SafeDownCast(view);
-  if (!chartView || chartView != this->ChartViewProxy)
-    {
-    return false;
-    }
-
-  if (this->Visibility && this->ChartViewProxy)
-    {
-    this->ChartViewProxy->GetChartView()->RemoveRepresentation(
-      this->VTKRepresentation);
-    }
-  this->ChartViewProxy = 0;
-  return this->Superclass::RemoveFromView(view);
-}
-
-//----------------------------------------------------------------------------
-void vtkSMChartRepresentationProxy::SetVisibility(int visible)
-{
-  if (this->Visibility != visible)
-    {
-    this->Visibility = visible;
-    if (this->ChartViewProxy)
+    vtkSMSourceProxy* esProxy = input->GetSelectionOutput(outputPort);
+    if (!esProxy)
       {
-      if (this->Visibility)
-        {
-        this->ChartViewProxy->GetChartView()->AddRepresentation(
-          this->VTKRepresentation);
-        }
-      else
-        {
-        this->ChartViewProxy->GetChartView()->RemoveRepresentation(
-          this->VTKRepresentation);
-        }
+      vtkErrorMacro("Input proxy does not support selection extraction.");
+      return;
       }
+
+    // We use these internal properties since we need to add consumer dependecy
+    // on this proxy so that MarkModified() is called correctly.
+    vtkSMPropertyHelper(this, "InternalInput1").Set(esProxy, 1);
+    this->UpdateProperty("InternalInput1");
     }
 }
 
-//----------------------------------------------------------------------------
-void vtkSMChartRepresentationProxy::Update(vtkSMViewProxy* view)
+//-----------------------------------------------------------------------------
+void vtkSMChartRepresentationProxy::CreateVTKObjects()
 {
-  this->Superclass::Update(view);
-  this->VTKRepresentation->SetInputConnection(
-    this->GetOutput()->GetProducerPort());
-  this->VTKRepresentation->Update();
-  this->UpdatePropertyInformation();
-}
-
-//----------------------------------------------------------------------------
-int vtkSMChartRepresentationProxy::GetNumberOfSeries()
-{
-  return this->VTKRepresentation->GetNumberOfSeries();
-}
-
-//----------------------------------------------------------------------------
-const char* vtkSMChartRepresentationProxy::GetSeriesName(int series)
-{
-  return this->VTKRepresentation->GetSeriesName(series);
-}
-
-//----------------------------------------------------------------------------
-void vtkSMChartRepresentationProxy::SetUseIndexForXAxis(bool use_index)
-{
-  this->UseIndexForXAxis = use_index;
-  this->UpdateXSeriesName();
-  this->Modified();
-}
-
-//----------------------------------------------------------------------------
-void vtkSMChartRepresentationProxy::SetXAxisSeriesName(const char* name)
-{
-  this->SetXSeriesName(name);
-  this->UpdateXSeriesName();
-  this->Modified();
-}
-
-//----------------------------------------------------------------------------
-void vtkSMChartRepresentationProxy::UpdateXSeriesName()
-{
-  if (!this->UseIndexForXAxis && this->XSeriesName && this->XSeriesName[0])
+  if (this->ObjectsCreated)
     {
-    this->VTKRepresentation->SetKeyColumn(this->XSeriesName);
+    return;
     }
-  else
+  this->Superclass::CreateVTKObjects();
+  if (!this->ObjectsCreated)
     {
-    this->VTKRepresentation->SetKeyColumn(0);
+    return;
+    }
+
+  vtkSMProxy* optionsProxy = this->GetSubProxy("PlotOptions");
+  if (optionsProxy)
+    {
+    vtkClientServerStream stream;
+    stream << vtkClientServerStream::Invoke
+      << this->GetID()
+      << "SetOptions"
+      << optionsProxy->GetID()
+      << vtkClientServerStream::End;
+    vtkProcessModule::GetProcessModule()->SendStream(
+      this->ConnectionID, this->Servers, stream);
     }
 }
-

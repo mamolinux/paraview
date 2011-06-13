@@ -32,10 +32,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqDisplayColorWidget.h"
 
+#include "vtkDataObject.h"
 #include "vtkEventQtSlotConnect.h"
-#include "vtkSMPVRepresentationProxy.h"
-#include "vtkSMProperty.h"
 #include "vtkSMOutputPort.h"
+#include "vtkSMProperty.h"
+#include "vtkSMPVRepresentationProxy.h"
 
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -256,11 +257,11 @@ void pqDisplayColorWidget::onVariableChanged(pqVariableType type,
       break;
     case VARIABLE_TYPE_NODE:
       display->colorByArray(name.toAscii().data(),
-        vtkSMDataRepresentationProxy::POINT_DATA);
+        vtkDataObject::FIELD_ASSOCIATION_POINTS);
       break;
     case VARIABLE_TYPE_CELL:
       display->colorByArray(name.toAscii().data(), 
-        vtkSMDataRepresentationProxy::CELL_DATA);
+        vtkDataObject::FIELD_ASSOCIATION_CELLS);
       break;
       }
     END_UNDO_SET();
@@ -298,7 +299,19 @@ void pqDisplayColorWidget::updateComponents()
     pqScalarsToColors* lut = display->getLookupTable();
     int numComponents = display->getColorFieldNumberOfComponents(
         display->getColorField());
-    if(lut && numComponents > 1)
+    if ( lut && numComponents == 1 )
+      {
+      //we need to show a single name
+      QString compName = display->getColorFieldComponentName( 
+        display->getColorField(), 0);
+      if ( compName.length() > 0 )
+        {
+        //only add an item if a component name exists, that way
+        //we don't get a drop down box with a single empty item
+        this->Components->addItem( compName );          
+        }
+      }
+    else if(lut && numComponents > 1)
       {
       // delayed connection for when lut finally exists
       // remove previous connection, if any
@@ -311,10 +324,9 @@ void pqDisplayColorWidget::updateComponents()
 
       this->Components->addItem("Magnitude");
       for(int i=0; i<numComponents; i++)
-        {
-        this->Components->addItem(
-          pqScalarBarRepresentation::getDefaultComponentLabel(
-            i, numComponents));
+        {        
+        this->Components->addItem(  
+          display->getColorFieldComponentName( display->getColorField(), i) );          
         }
       
       if(lut->getVectorMode() == pqScalarsToColors::MAGNITUDE)
@@ -418,13 +430,13 @@ void pqDisplayColorWidget::reloadGUI()
       {
       arrayName = arrayName.replace(regExpCell, "");
       this->addVariable(VARIABLE_TYPE_CELL, arrayName, 
-        display->isPartial(arrayName, vtkSMDataRepresentationProxy::CELL_DATA));
+        display->isPartial(arrayName, vtkDataObject::FIELD_ASSOCIATION_CELLS));
       }
     else if (regExpPoint.indexIn(arrayName) != -1)
       {
       arrayName = arrayName.replace(regExpPoint, "");
       this->addVariable(VARIABLE_TYPE_NODE, arrayName,
-        display->isPartial(arrayName, vtkSMDataRepresentationProxy::POINT_DATA));
+        display->isPartial(arrayName, vtkDataObject::FIELD_ASSOCIATION_POINTS));
       }
     }
     
