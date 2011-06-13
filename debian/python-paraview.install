@@ -1,2 +1,0 @@
-debian/tmp/usr/lib/paraview/python/ /usr/lib/python*/site-packages/paraview/
-debian/tmp/usr/lib/paraview/python2.5/lib-dynload/*.so /usr/lib/python*/site-packages/paraview/
