@@ -9,7 +9,7 @@ Build-Depends: debhelper (>= 7.0.50~), quilt (>= 0.46-4), cmake (>= 2.6.3), libq
  libavutil-dev, libavcodec-dev, libswscale-dev, python-dev, python-support, chrpath, libglu1-mesa-dev, libxt-dev,
  libxext-dev, doxygen, graphviz, gnuplot, libtiff-dev, libpng-dev, libjpeg-dev, libxml2-dev, libexpat-dev,
  zlib1g-dev, libfreetype6-dev, libmysqlclient-dev, libpq-dev
-Standards-Version: 3.9.1
+Standards-Version: 3.9.2
 XS-Python-Version: current
 Homepage: http://www.paraview.org/
 Vcs-Svn: svn://svn.debian.org/svn/debian-science/packages/paraview/trunk
