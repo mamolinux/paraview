@@ -12,8 +12,8 @@ Build-Depends: debhelper (>= 7.0.50~), quilt (>= 0.46-4), cmake (>= 2.6.3), libq
 Standards-Version: 3.9.2
 XS-Python-Version: current
 Homepage: http://www.paraview.org/
-Vcs-Svn: svn://svn.debian.org/svn/debian-science/packages/paraview/trunk
-Vcs-Browser: http://svn.debian.org/viewsvn/debian-science/packages/paraview/trunk
+Vcs-Git: git://git.debian.org/git/debian-science/packages/paraview.git
+Vcs-Browser: http://git.debian.org/?p=debian-science/packages/paraview.git
 
 Package: paraview
 XS-Python-Version: >= 2.4
