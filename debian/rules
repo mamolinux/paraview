@@ -1,138 +1,51 @@
-#!/usr/bin/make -f
+#! /usr/bin/make -f
+BUILDDIR = $(CURDIR)/debian/build
 
-# Uncomment this to turn on verbose mode.
-#export DH_VERBOSE=1
-
-DEB_COMPRESS_EXCLUDE     := .adp .pdf
-PYVER     = $(shell pyversions -dv)
-PYVERS=$(shell pyversions -r debian/control)
-
-# DEB_PYTHON_SYSTEM=pycentral
-
-include /usr/share/cdbs/1/class/cmake.mk
-include /usr/share/cdbs/1/rules/debhelper.mk
-include /usr/share/cdbs/1/rules/patchsys-quilt.mk
-
-DEB_DH_MAKESHLIBS_ARGS_paraview := -n
-
-ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
-	NUMJOBS = $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
-	MAKEFLAGS += -j$(NUMJOBS)
-	DEB_MAKE_PARALLEL := -j$(NUMJOBS)
-endif
+%:
+	dh $@ --buildsystem=cmake --builddirectory=$(BUILDDIR)
 
 export LD_LIBRARY_PATH+=:$(CURDIR)/debian/paraview/usr/lib/paraview
+PYVER = $(shell pyversions -dv)
+extra_flags += 	-DPARAVIEW_GENERATE_PROXY_DOCUMENTATION=ON \
+	-DBUILD_SHARED_LIBS=ON \
+	-DVTK_USE_SYSTEM_FREETYPE=ON \
+	-DVTK_USE_SYSTEM_JPEG=ON \
+	-DVTK_USE_SYSTEM_PNG=ON \
+	-DPARAVIEW_INSTALL_THIRD_PARTY_LIBRARIES=OFF \
+	-DBUILD_TESTING=OFF \
+	-DVTK_USE_MPEG2_ENCODER=OFF \
+	-DVTK_USE_FFMPEG_ENCODER=ON \
+	-DFFMPEG_INCLUDE_DIR=/usr/include/libavcodec \
+	-DPV_INSTALL_LIB_DIR="lib/paraview" \
+	-DPV_INSTALL_INCLUDE_DIR="include/paraview" \
+	-DVTK_USE_SYSTEM_TIFF=ON \
+	-DVTK_USE_SYSTEM_ZLIB=ON \
+	-DBUILD_EXAMPLES=OFF \
+	-DVTK_USE_GL2PS=ON \
+	-DVTK_USE_BOOST=ON \
+	-DVTK_USE_SYSTEM_LIBXML2=ON \
+	-DVTK_USE_SYSTEM_EXPAT=ON \
+	-DDOCUMENTATION_HTML_HELP=ON \
+	-DPARAVIEW_INSTALL_DEVELOPMENT=ON \
+	-DBUILD_DOCUMENTATION=ON \
+	-DCMAKE_BUILD_TYPE="Release" \
+	-DVTK_USE_MYSQL=ON \
+	-DVTK_USE_POSTGRES=ON \
+	-DVTK_USE_N_WAY_ARRAYS=ON \
+	-DPARAVIEW_USE_MPI=ON \
+	-DMPI_INCLUDE_PATH=/usr/include/mpi \
+	-DPARAVIEW_USE_SYSTEM_HDF5=ON \
+	-DHDF5_ENABLE_PARALLEL=ON \
+	-DMPI_LINK_FLAGS=-Wl \
+	-DPARAVIEW_ENABLE_PYTHON=ON \
+#	-DPYTHON_EXECUTABLE=/usr/bin/python$(PVER) \
+#	-DCMAKE_INSTALL_RPATH=/usr/lib/paraview \
+#	-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
+#	-DVTK_USE_RPATH:BOOL=ON \
+#	-DCMAKE_VERBOSE_MAKEFILE=OFF \
+# -DPYTHON_INCLUDE_PATH:PATH=/usr/include/$(PYVERS) \
+# -DPYTHON_LIBRARY:FILEPATH=/usr/lib/lib$(PYVERS).so \
 
-DEB_CMAKE_EXTRA_FLAGS=                   \
-        -DBUILD_DOCUMENTATION=ON         \
-				-DPARAVIEW_INSTALL_THIRD_PARTY_LIBRARIES:BOOL=OFF \
-        -DDOCUMENTATION_HTML_HELP=ON     \
-        -DBUILD_EXAMPLES=OFF              \
-        -DBUILD_SHARED_LIBS=ON           \
-        -DVTK_USE_RPATH:BOOL=ON               \
-        -DCMAKE_VERBOSE_MAKEFILE=OFF     \
-        -DCMAKE_BUILD_TYPE="Release"     \
-        -DCMAKE_INSTALL_RPATH=/usr/lib/paraview \
-        -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF  \
-        -DBUILD_TESTING=OFF              \
-        -DVTK_USE_MPEG2_ENCODER=OFF       \
-        -DVTK_USE_FFMPEG_ENCODER=ON      \
-        -DVTK_USE_MYSQL=ON      \
-        -DVTK_USE_POSTGRES:BOOL=ON \
-	-DFFMPEG_INCLUDE_DIR=/usr/include/ffmpeg \
-	-DPARAVIEW_BUILD_OverView=OFF       \
-	-DPARAVIEW_BUILD_StreamingParaView=OFF \
-	-DPARAVIEW_BUILD_PLUGIN_Array=OFF      \
-        \
-	-DPARAVIEW_BUILD_PLUGIN_Array=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_ClientGeoView=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_ClientGeoView2D=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_ClientGraphView=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_ClientGraphViewFrame=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_ClientHierarchyView=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_ClientRecordView=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_ClientTableView=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_ClientTreeView=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_CommonToolbar=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_CosmoFilters=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_GraphLayoutFilterPanel=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_Infovis=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_Moments=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_PointSprite=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_Prism=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_SLACTools=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_SQLDatabaseGraphSourcePanel=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_SQLDatabaseTableSourcePanel=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_SplitTableFieldPanel=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_StatisticsToolbar=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_Streaming=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_TableToGraphPanel=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_TableToSparseArrayPanel=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_ThresholdTablePanel=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_VisItReaderPlugin=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_netCDFReaders=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_pvblot=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_SQLDatabaseGraphSourcePanel=OFF\
-	-DPARAVIEW_BUILD_PLUGIN_SQLDatabaseTableSourcePanel=OFF\
-        \
-	-DPARAVIEW_INSTALL_DEVELOPMENT=ON  \
-        -DPARAVIEW_USE_MPI=ON              \
-        -DPARAVIEW_USE_SYSTEM_HDF5=ON      \
-        \
-	-DVTK_USE_BOOST=ON                 \
-	-DVTK_USE_N_WAY_ARRAYS=ON          \
-        -DVTK_USE_GL2PS=ON                 \
-        -DVTK_USE_SYSTEM_LIBXML2=ON        \
-        -DVTK_USE_SYSTEM_EXPAT=ON          \
-        -DVTK_USE_SYSTEM_FREETYPE=ON       \
-        -DVTK_USE_SYSTEM_JPEG=ON           \
-        -DVTK_USE_SYSTEM_PNG=ON            \
-        -DVTK_USE_SYSTEM_TIFF=ON           \
-        -DVTK_USE_SYSTEM_ZLIB=ON           \
-        \
-        -DHDF5_ENABLE_PARALLEL=ON    	   \
-        -DPARAVIEW_ENABLE_PYTHON=ON        \
-        -DMPI_INCLUDE_PATH=/usr/include/mpi \
-        -DPYTHON_EXECUTABLE=/usr/bin/python$(PVER) \
-	      -DPYTHON_INCLUDE_PATH:PATH=/usr/include/$(PYVERS) \
-	      -DPYTHON_LIBRARY:FILEPATH=/usr/lib/lib$(PYVERS).so \
-        -DPV_INSTALL_LIB_DIR="lib/paraview" \
-        -DPV_INSTALL_INCLUDE_DIR="include/paraview"
 
-DEB_DH_SHLIBDEPS_ARGS=-l$(CURDIR)/debian/paraview/usr/lib/paraview -l$(CURDIR)/debian/paraview/usr/lib/python$(PVER)/site-packages/paraview/python/
-
-binary-install/paraview::
-	-chmod a+x $(CURDIR)/debian/paraview/usr/lib/paraview/testing/FindString.tcl
-	# we need to keep: vtkWrapClientServer, remove vtkWrapPython  vtkWrapPythonInit
-	find debian/paraview/usr/bin -type f -name vtk\* -not -name vtkWrapClientServer -print | xargs rm
-	# The assistant is actually the one from Qt, simply a convient copy, remove it !
-	-rm debian/paraview/usr/bin/assistant
-	# Technically we should be using system installed lproj:
-	-rm debian/paraview/usr/bin/lproj
-	# remove cmake test driver
-	-rm debian/paraview/usr/bin/smTestDriver
-	# need to handle this one more gracefully
-	-mv debian/paraview/usr/doc/paraview.qch debian/paraview/usr/share/doc/paraview/paraview.qch
-	-rmdir debian/paraview/usr/doc
-
-	if [ "$(PYVER)" = "2.6" ]; \
-	then \
-	  dh_install -pparaview -XCMake -Xcmake -XMakefile \
-	    $(DEB_BUILDDIR)/Utilities/VTKPythonWrapping/site-packages/paraview/ \
-	    usr/lib/python$(PYVER)/dist-packages; \
-	else \
-	  dh_install -pparaview -XCMake -Xcmake -XMakefile \
-	    $(DEB_BUILDDIR)/Utilities/VTKPythonWrapping/site-packages/paraview/ \
-	    usr/lib/python$(PYVER)/site-packages; \
-	fi
-	dh_pysupport -pparaview
-	-chmod a-x $(CURDIR)/debian/paraview/usr/share/pyshared/paraview/*.py
-	-chmod a-x $(CURDIR)/debian/paraview/usr/share/pyshared/paraview/vtk/*.py
-
-clean::
-	-find $(CURDIR) -name "*.pyc" | xargs rm -f
-	-find $(CURDIR) -name "Makefile.orig" | xargs rm -f
-
-get-orig-source:
-	uscan --force-download
-
+override_dh_auto_configure:
+	dh_auto_configure -- $(extra_flags)
