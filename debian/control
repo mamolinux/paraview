@@ -16,8 +16,6 @@ Vcs-Git: git://git.debian.org/git/debian-science/packages/paraview.git
 Vcs-Browser: http://git.debian.org/?p=debian-science/packages/paraview.git
 
 Package: paraview
-XS-Python-Version: >= 2.4
-XB-Python-Version: ${python:Versions}
 Architecture: any
 Depends: qt4-dev-tools, tcl8.5 | tclsh, ${shlibs:Depends}, ${misc:Depends}, ${python:Depends}
 Recommends: qt4-dev-tools (>= 4.3.3-2), mpi-default-bin
