@@ -1,0 +1,9 @@
+debian/paraview.1
+debian/vtkWrapClientServer.1
+debian/kwProcessXML.1
+debian/pvbatch.1
+debian/pvdataserver.1
+debian/pvpython.1
+debian/pvrenderserver.1
+debian/pvserver.1
+debian/tmp/usr/share/man/man3/*

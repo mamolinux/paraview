@@ -1,10 +1,16 @@
 #! /usr/bin/make -f
 BUILDDIR = $(CURDIR)/debian/build
+DESTDIR = $(CURDIR)/debian/tmp
 
 %:
 	dh $@ --buildsystem=cmake --builddirectory=$(BUILDDIR)
 
 export LD_LIBRARY_PATH+=:$(CURDIR)/debian/paraview/usr/lib/paraview
+
+# -lXt is added for compiling not in clean environment. It gives an error without it.
+CFLAGS := -Wall -lXt $(shell dpkg-buildflags --get CFLAGS)
+CXXFLAGS := -Wall -lXt $(shell dpkg-buildflags --get CXXFLAGS)
+
 PYVER = $(shell pyversions -dv)
 extra_flags += 	-DPARAVIEW_GENERATE_PROXY_DOCUMENTATION=ON \
 	-DBUILD_SHARED_LIBS=ON \
@@ -39,9 +45,23 @@ extra_flags += 	-DPARAVIEW_GENERATE_PROXY_DOCUMENTATION=ON \
 	-DMPI_LINK_FLAGS=-Wl \
 	-DPARAVIEW_ENABLE_PYTHON=ON \
 	-DPYTHON_EXECUTABLE=/usr/bin/python$(PVER) \
-    -DVTK_USE_OGGTHEORA_ENCODER=ON \
-    -DVTK_USE_SYSTEM_OGGTHEORA=ON
+	-DVTK_USE_OGGTHEORA_ENCODER=ON \
+	-DVTK_USE_SYSTEM_OGGTHEORA=ON \
+	-DCMAKE_C_FLAGS='$(CFLAGS)' \
+	-DCMAKE_CXX_FLAGS='$(CXXFLAGS)' \
 
 
 override_dh_auto_configure:
 	dh_auto_configure -- $(extra_flags)
+
+override_dh_auto_clean:
+	rm -rf $(BUILDDIR)
+	rm -rf $(DESTDIR)
+	dh_clean
+	
+override_dh_auto_install:
+	dh_auto_install -- DESTDIR=$(DESTDIR)
+
+override_dh_auto_build:
+	dh_auto_build
+	cd $(BUILDDIR); make HTMLDocumentation
