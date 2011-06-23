@@ -40,6 +40,8 @@ Description: Parallel Visualization Application
  
 Package: libparaview-dev
 Architecture: all
+Section: libdevel
+Depends: ${misc:Depends}
 Recommends: paraview
 Description: Parallel Visualization Application. Development header files
  ParaView is an open-source, multi-platform application designed to
