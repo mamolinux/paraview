@@ -1,2 +1,3 @@
 stddef_ptrdiff.patch
 enable_some_more_plugins.patch
+fix_manpages_errors.patch
