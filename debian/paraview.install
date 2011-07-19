@@ -1,5 +1,8 @@
 usr/bin usr
 usr/lib usr
+usr/lib/paraview/vistrails/plugin/pgui/resources/images/* usr/share/doc/paraview/images/vistrails/pgui/images
+usr/lib/paraview/vistrails/plugin/app/resources/images/app_icon.png usr/share/doc/paraview/images/vistrails/app/images
+usr/lib/paraview/CMake/branded_splash.png usr/share/docs/paraview/images/CMake/
 debian/paraview.xpm usr/share/pixmaps
 debian/paraview.xml usr/share/mime/packages
 debian/paraview.desktop usr/share/applications

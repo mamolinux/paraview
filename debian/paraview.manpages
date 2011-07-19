@@ -1,2 +1,2 @@
-debian/manuals/*
+debian/manuals/*.1
 debian/tmp/usr/share/man/man3/*
