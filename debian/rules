@@ -58,10 +58,27 @@ override_dh_auto_clean:
 	rm -rf $(BUILDDIR)
 	rm -rf $(DESTDIR)
 	dh_clean
-	
-override_dh_auto_install:
-	dh_auto_install -- DESTDIR=$(DESTDIR)
 
 override_dh_auto_build:
 	dh_auto_build
 	cd $(BUILDDIR); make HTMLDocumentation
+
+override_dh_auto_install:
+	dh_auto_install -- DESTDIR=$(DESTDIR)
+	chmod a+x $(DESTDIR)/usr/lib/paraview/testing/FindString.tcl
+	if [ "$(PYVER)" = "2.6" ]; \
+	then \
+		dh_install -pparaview -XCMake -Xcmake -XMakefile \
+			--sourcedir=$(BUILDDIR) \
+			Utilities/VTKPythonWrapping/site-packages/paraview/ \
+			usr/lib/python$(PYVER)/dist-packages; \
+	else \
+		dh_install -pparaview -XCMake -Xcmake -XMakefile \
+			--sourcedir=$(BUILDDIR) \
+			Utilities/VTKPythonWrapping/site-packages/paraview/ \
+			usr/lib/python$(PYVER)/site-packages; \
+	fi
+	dh_python2 -pparaview
+	dh_install -pparaview --sourcedir=$(CURDIR)/debian paraview.xpm usr/share/pixmaps
+	dh_install -pparaview --sourcedir=$(CURDIR)/debian paraview.xml usr/share/mime/packages
+	dh_install -pparaview --sourcedir=$(CURDIR)/debian paraview.desktop usr/share/applications
