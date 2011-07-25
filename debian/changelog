@@ -1,4 +1,4 @@
-paraview (3.10.1-1) UNRELEASED; urgency=low
+paraview (3.10.1-1) unstable; urgency=low
 
   [ Mathieu Malaterre ]
   * [a111d9b] Fix compilation on gcc 4.6. (Closes: #625055) 
@@ -24,9 +24,8 @@ paraview (3.10.1-1) UNRELEASED; urgency=low
       (Closes: #595683)
   * [5c7c089] Switch hardcoded install of python-files to more 
       reliable dh_python2. (Closes: #585267)
-      
 
- -- Anton Gladky <gladky.anton@gmail.com>  Mon, 25 Jul 2011 19:57:07 +0200
+ -- Anton Gladky <gladky.anton@gmail.com>  Tue, 26 Jul 2011 00:37:47 +0200
 
 paraview (3.8.1-3) unstable; urgency=low
 
