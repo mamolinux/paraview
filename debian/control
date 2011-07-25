@@ -11,13 +11,13 @@ Build-Depends: debhelper (>= 7.0.50~), quilt (>= 0.46-4), cmake (>= 2.6.3),
  qt4-dev-tools, libboost-all-dev, 
  libavformat-dev (>= 0.svn20080206),
  libavutil-dev, libavcodec-dev, libswscale-dev, python-dev, python-support, 
- chrpath, libglu1-mesa-dev, libxt-dev,
+ chrpath, libglu1-mesa-dev, libxt-dev, python-all, python-all-dev,
  libxext-dev, doxygen, graphviz, gnuplot, libtiff-dev, libpng-dev, libjpeg-dev, 
  libxml2-dev, libexpat-dev,
  zlib1g-dev, libfreetype6-dev, libmysqlclient-dev, libpq-dev, libtheora-dev, 
  libogg-dev, mpi-default-dev, libhdf5-serial-dev
 Standards-Version: 3.9.2
-XS-Python-Version: current
+X-Python-Version: >=2.6
 Homepage: http://www.paraview.org/
 Vcs-Git: git://git.debian.org/git/debian-science/packages/paraview.git
 Vcs-Browser: http://git.debian.org/?p=debian-science/packages/paraview.git

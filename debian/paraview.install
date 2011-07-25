@@ -1,5 +1,7 @@
+debian/*.xpm usr/share/pixmaps/
+debian/*.desktop usr/share/applications/
 usr/bin usr
 usr/lib usr
 usr/lib/paraview/vistrails/plugin/pgui/resources/images/* usr/share/doc/paraview/images/vistrails/pgui/images
 usr/lib/paraview/vistrails/plugin/app/resources/images/app_icon.png usr/share/doc/paraview/images/vistrails/app/images
-usr/lib/paraview/CMake/branded_splash.png usr/share/docs/paraview/images/CMake/
+usr/lib/paraview/CMake/branded_splash.png usr/share/doc/paraview/images/CMake/
