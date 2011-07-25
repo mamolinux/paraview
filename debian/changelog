@@ -1,12 +1,26 @@
 paraview (3.10.1-1) UNRELEASED; urgency=low
 
   [ Mathieu Malaterre ]
-  * Fix debian/watch to scan 3.10 and older versions too.
-  
-  [ Anton Gladky ]
-  * Imported Upstream version 3.10.1
+  * [a111d9b] Fix compilation on gcc 4.6 (Closes: #616549) 
 
- -- Anton Gladky <gladky.anton@gmail.com>  Mon, 13 Jun 2011 15:07:07 +0200
+  [ Anton Gladky ]
+  * [e88f820] Imported Upstream version 3.10.1 (Closes: #619270) 
+  * [4e6920c] Switch to 3.0 (quilt).
+  * [f94868b] Update build-depends.
+  * [b407944] Switch to Standards-Version: 3.9.2 (no changes).
+  * [03177f7] Switch to dh 7.
+  * [63c1c38] Change VCS-fields to git.
+  * [82dd5e9] Enable Ogg/Theora (Closes: #616549)
+  * [0cc8ce1] Divide binary-library and development files.
+  * [42b2c6b] Fix lintian warning in control-file.
+  * [6d564e4] Add paraview-doc binary. Rename libparaview-dev on paraview-dev.
+  * [7516e41] Add .links file to prevent images file being in /usr/lib.
+  * [88a5551] Fix warnings in manpages.
+  * [729c6cf] Add myself to uploaders.
+  * [41db40f] Add lintian-overrides to block unresolvable errors.
+  * [a0d65b4] Enable python-support.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Mon, 25 Jul 2011 19:57:07 +0200
 
 paraview (3.8.1-3) unstable; urgency=low
 
