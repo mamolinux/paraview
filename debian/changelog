@@ -13,12 +13,18 @@ paraview (3.10.1-1) UNRELEASED; urgency=low
   * [82dd5e9] Enable Ogg/Theora. (Closes: #616549)
   * [0cc8ce1] Divide binary-library and development files. (Closes: #528615)
   * [42b2c6b] Fix lintian warning in control-file.
-  * [6d564e4] Add paraview-doc binary. Rename libparaview-dev on paraview-dev.
+  * [6d564e4] Add paraview-doc binary. Rename libparaview-dev to 
+      paraview-dev. (Closes: #587504)
   * [7516e41] Add .links file to prevent images file being in /usr/lib.
   * [88a5551] Fix warnings in manpages.
   * [729c6cf] Add myself to uploaders.
   * [41db40f] Add lintian-overrides to block unresolvable errors.
   * [a0d65b4] Enable python-support. (Closes: #576837)
+  * [5c7c089] Install .desktop and .pixmap files with .install. 
+      (Closes: #595683)
+  * [5c7c089] Switch hardcoded install of python-files to more 
+      reliable dh_python2. (Closes: #585267)
+      
 
  -- Anton Gladky <gladky.anton@gmail.com>  Mon, 25 Jul 2011 19:57:07 +0200
 
