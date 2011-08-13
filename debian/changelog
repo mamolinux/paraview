@@ -4,6 +4,7 @@ paraview (3.10.1-2) unstable; urgency=low
   * [ea0f0df] Add paraview-python in "Recommends" section of paraview.
   * [19d9bc5] Fix FTBFS on KFreeBSD, changing -std=c99 parameter on -std=gnu99.
   * [25e3fe9] Fix BD-problem on hurd-i386, deleting libhdf5-mpi-dev from BD.
+  * [f9c008d] Make paraview-python and paraview-doc architecture independent.
 
  -- Anton Gladky <gladky.anton@gmail.com>  Sat, 13 Aug 2011 15:49:29 +0200
 
