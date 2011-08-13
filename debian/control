@@ -67,7 +67,7 @@ Description: Parallel Visualization Application. Development header files
  interface written using Qt. Development header files
 
 Package: paraview-doc
-Architecture: any
+Architecture: all
 Recommends: paraview
 Section: doc
 Depends: ${misc:Depends}
@@ -89,7 +89,7 @@ Description: Parallel Visualization Application. Comprehensive documentation
  interface written using Qt. Comprehensive documentation.
 
 Package: paraview-python
-Architecture: any
+Architecture: all
 Section: python
 Depends: paraview, ${python:Depends}, ${misc:Depends}
 Provides: ${python:Provides}
