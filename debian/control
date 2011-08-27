@@ -15,7 +15,8 @@ Build-Depends: debhelper (>= 7.0.50~), quilt (>= 0.46-4), cmake (>= 2.6.3),
  libxext-dev, doxygen, graphviz, gnuplot, libtiff-dev, libpng-dev, libjpeg-dev, 
  libxml2-dev, libexpat-dev,
  zlib1g-dev, libfreetype6-dev, libmysqlclient-dev, libpq-dev, libtheora-dev, 
- libogg-dev, mpi-default-dev [!hurd-i386], libhdf5-mpi-dev [!hurd-i386]
+ libogg-dev, mpi-default-dev [!hurd-i386], libhdf5-mpi-dev [!hurd-i386],
+ libgl2ps-dev, libgl2ps0
 Standards-Version: 3.9.2
 X-Python-Version: >=2.6
 Homepage: http://www.paraview.org/
