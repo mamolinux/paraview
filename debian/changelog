@@ -6,8 +6,10 @@ paraview (3.10.1-3) unstable; urgency=low
               fixes FTBFS on this platform.
   * [2293398] Add gl2ps library and headers to BD. VTK_USE_SYSTEM_GL2PS 
               is on (should use system`s gl2ps-library). (Closes: #638797)
+  * [8696bbf] Make paraview-python arch-dependend because of binaries.
+  * [9e50716] Add ${shlibs:Depends} to depends of paraview-python.
 
- -- Anton Gladky <gladky.anton@gmail.com>  Sun, 28 Aug 2011 06:43:37 +0200
+ -- Anton Gladky <gladky.anton@gmail.com>  Sun, 28 Aug 2011 09:33:24 +0200
 
 paraview (3.10.1-2) unstable; urgency=low
 
