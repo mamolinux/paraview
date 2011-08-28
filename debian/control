@@ -90,7 +90,7 @@ Description: Parallel Visualization Application. Comprehensive documentation
  interface written using Qt. Comprehensive documentation.
 
 Package: paraview-python
-Architecture: all
+Architecture: any
 Section: python
 Depends: paraview, ${python:Depends}, ${misc:Depends}
 Provides: ${python:Provides}
