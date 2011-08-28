@@ -92,7 +92,7 @@ Description: Parallel Visualization Application. Comprehensive documentation
 Package: paraview-python
 Architecture: any
 Section: python
-Depends: paraview, ${python:Depends}, ${misc:Depends}
+Depends: paraview, ${python:Depends}, ${misc:Depends}, ${shlibs:Depends}
 Provides: ${python:Provides}
 Conflicts: python-vtk
 Description: Parallel Visualization Application. Python-support
