@@ -1,3 +1,11 @@
+paraview (3.10.1-4) unstable; urgency=low
+
+  * [cb824b2] Revert hurd-i386 restriction, because it does not help to 
+              resolve BD-problems for this platform.
+  * [2e250a5] Use packaged-HDF5. Hopefully fixes FTBFS on mipsel and sparc.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Wed, 31 Aug 2011 18:01:19 +0200
+
 paraview (3.10.1-3) unstable; urgency=low
 
   * [e5cb2e3] Put pvpython, vtkWrapPython, vtkWrapPythonInit into 
