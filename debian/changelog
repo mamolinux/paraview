@@ -1,3 +1,10 @@
+paraview (3.10.1-5) unstable; urgency=low
+
+  * [c75b9bf] Fix FTBFS with libav/0.7.1. 
+    Thanks to Moritz Mühlenhoff <jmm@inutil.org>. (Closes: #638246)
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Sat, 03 Sep 2011 19:34:04 +0200
+
 paraview (3.10.1-4) unstable; urgency=low
 
   * [cb824b2] Revert hurd-i386 restriction, because it does not help to 
