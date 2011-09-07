@@ -240,7 +240,7 @@ SET(PARAVIEW_QT_QMAKE_EXECUTABLE ${QT_QMAKE_EXECUTABLE})
 
 # Check that the Git submodules have been initialized correctly, and the local
 # Git hooks have been installed.
-INCLUDE(ParaViewCheckSourceTree)
+#INCLUDE(ParaViewCheckSourceTree)
 
 INCLUDE(ParaViewMacros)
 INCLUDE(ParaViewCommon)
