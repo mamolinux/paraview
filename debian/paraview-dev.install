@@ -1,1 +1,7 @@
-debian/tmp/usr/include usr
+usr/include
+usr/lib/paraview/*.so
+usr/lib/paraview/CMake/
+usr/bin/vtkWrapClientServer
+usr/bin/vtkEncodeString
+usr/bin/smTestDriver
+usr/bin/kwProcessXML

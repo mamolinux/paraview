@@ -1,3 +1,5 @@
-usr/bin/pvpython usr/bin
-usr/bin/vtkWrapPython usr/bin
-usr/bin/vtkWrapPythonInit usr/bin
+usr/bin/pvpython
+# dup python-vtk:
+usr/bin/vtkWrapPython
+usr/bin/vtkWrapPythonInit
+usr/bin/vtkWrapHierarchy
