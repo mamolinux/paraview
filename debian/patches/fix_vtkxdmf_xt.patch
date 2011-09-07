@@ -1,5 +1,9 @@
-Reported as:
-http://paraview.org/Bug/view.php?id=12576
+Description: rusr/lib/paraview/libvtkXdmf.so contains an unresolvable 
+ reference to symbol XtDispatchEvent.
+Author: Mathieu Malaterre <mathieu.malaterre@gmail.com>
+Bug: http://paraview.org/Bug/view.php?id=12576
+Last-Update: 2011-09-07
+
 Index: paraview/Utilities/Xdmf2/vtk/CMakeLists.txt
 ===================================================================
 --- paraview.orig/Utilities/Xdmf2/vtk/CMakeLists.txt	2011-09-07 08:39:36.000000000 +0000

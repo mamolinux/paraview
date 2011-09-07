@@ -1,3 +1,7 @@
+Description: Import patch from VTK to remove sqlite
+Author: Mathieu Malaterre <mathieu.malaterre@gmail.com>
+Last-Update: 2011-09-07
+
 Index: paraview/VTK/IO/vtkSQLiteDatabase.cxx
 ===================================================================
 --- paraview.orig/VTK/IO/vtkSQLiteDatabase.cxx	2011-09-07 09:55:32.000000000 +0000

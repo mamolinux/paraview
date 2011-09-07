@@ -3,5 +3,5 @@ stddef_ptrdiff.patch
 fix_manpages_errors.patch
 change_std_parameter_for_compiler.patch
 paraview-fix-libav07-compat.patch
-fixvtkxdmf_xt.patch
+fix_vtkxdmf_xt.patch
 removesqlite.patch
