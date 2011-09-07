@@ -1,0 +1,13 @@
+Index: paraview/CMakeLists.txt
+===================================================================
+--- paraview.orig/CMakeLists.txt	2011-09-07 08:44:54.000000000 +0000
++++ paraview/CMakeLists.txt	2011-09-07 08:44:58.000000000 +0000
+@@ -240,7 +240,7 @@
+ 
+ # Check that the Git submodules have been initialized correctly, and the local
+ # Git hooks have been installed.
+-INCLUDE(ParaViewCheckSourceTree)
++#INCLUDE(ParaViewCheckSourceTree)
+ 
+ INCLUDE(ParaViewMacros)
+ INCLUDE(ParaViewCommon)
