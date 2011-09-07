@@ -1,7 +1,7 @@
 Index: paraview/VTK/IO/vtkSQLiteDatabase.cxx
 ===================================================================
---- paraview.orig/VTK/IO/vtkSQLiteDatabase.cxx	2011-09-07 08:29:38.000000000 +0000
-+++ paraview/VTK/IO/vtkSQLiteDatabase.cxx	2011-09-07 09:04:22.000000000 +0000
+--- paraview.orig/VTK/IO/vtkSQLiteDatabase.cxx	2011-09-07 09:55:32.000000000 +0000
++++ paraview/VTK/IO/vtkSQLiteDatabase.cxx	2011-09-07 09:55:35.000000000 +0000
 @@ -29,7 +29,7 @@
  #include <vtksys/ios/fstream>
  #include <vtksys/ios/sstream>
@@ -75,8 +75,8 @@ Index: paraview/VTK/IO/vtkSQLiteDatabase.cxx
  }
 Index: paraview/VTK/IO/vtkSQLiteQuery.cxx
 ===================================================================
---- paraview.orig/VTK/IO/vtkSQLiteQuery.cxx	2011-09-07 08:29:38.000000000 +0000
-+++ paraview/VTK/IO/vtkSQLiteQuery.cxx	2011-09-07 09:04:22.000000000 +0000
+--- paraview.orig/VTK/IO/vtkSQLiteQuery.cxx	2011-09-07 09:55:32.000000000 +0000
++++ paraview/VTK/IO/vtkSQLiteQuery.cxx	2011-09-07 09:55:35.000000000 +0000
 @@ -25,7 +25,7 @@
  #include "vtkVariant.h"
  #include "vtkVariantArray.h"
@@ -464,8 +464,8 @@ Index: paraview/VTK/IO/vtkSQLiteQuery.cxx
      errormessage << "sqlite_clear_bindings returned error: " << status;
 Index: paraview/VTK/IO/vtkSQLiteDatabase.h
 ===================================================================
---- paraview.orig/VTK/IO/vtkSQLiteDatabase.h	2011-09-07 08:29:38.000000000 +0000
-+++ paraview/VTK/IO/vtkSQLiteDatabase.h	2011-09-07 09:04:22.000000000 +0000
+--- paraview.orig/VTK/IO/vtkSQLiteDatabase.h	2011-09-07 09:55:32.000000000 +0000
++++ paraview/VTK/IO/vtkSQLiteDatabase.h	2011-09-07 09:55:35.000000000 +0000
 @@ -48,7 +48,7 @@
  class vtkSQLQuery;
  class vtkSQLiteQuery;
@@ -486,8 +486,8 @@ Index: paraview/VTK/IO/vtkSQLiteDatabase.h
    // should not be setting this for any reason
 Index: paraview/VTK/IO/vtkSQLiteQuery.h
 ===================================================================
---- paraview.orig/VTK/IO/vtkSQLiteQuery.h	2011-09-07 08:29:38.000000000 +0000
-+++ paraview/VTK/IO/vtkSQLiteQuery.h	2011-09-07 09:04:22.000000000 +0000
+--- paraview.orig/VTK/IO/vtkSQLiteQuery.h	2011-09-07 09:55:32.000000000 +0000
++++ paraview/VTK/IO/vtkSQLiteQuery.h	2011-09-07 09:55:35.000000000 +0000
 @@ -46,7 +46,7 @@
  class vtkSQLiteDatabase;
  class vtkVariant;
@@ -508,8 +508,8 @@ Index: paraview/VTK/IO/vtkSQLiteQuery.h
    char *LastErrorText;
 Index: paraview/VTK/Utilities/CMakeLists.txt
 ===================================================================
---- paraview.orig/VTK/Utilities/CMakeLists.txt	2011-09-07 08:29:38.000000000 +0000
-+++ paraview/VTK/Utilities/CMakeLists.txt	2011-09-07 09:04:22.000000000 +0000
+--- paraview.orig/VTK/Utilities/CMakeLists.txt	2011-09-07 09:55:32.000000000 +0000
++++ paraview/VTK/Utilities/CMakeLists.txt	2011-09-07 09:55:35.000000000 +0000
 @@ -42,7 +42,7 @@
    ADD_SUBDIRECTORY(vtkmetaio)
    SET_PROPERTY(GLOBAL APPEND PROPERTY VTK_TARGETS vtkmetaio)
@@ -519,3 +519,16 @@ Index: paraview/VTK/Utilities/CMakeLists.txt
  
  IF(VTK_HAS_EXODUS)
    ADD_SUBDIRECTORY(vtkexodus2)
+Index: paraview/VTK/IO/CMakeLists.txt
+===================================================================
+--- paraview.orig/VTK/IO/CMakeLists.txt	2011-09-07 09:55:45.000000000 +0000
++++ paraview/VTK/IO/CMakeLists.txt	2011-09-07 09:55:51.000000000 +0000
+@@ -19,7 +19,7 @@
+ SET(KIT_JAVA_LIBS vtkFilteringJava)
+ SET(KIT_INTERFACE_LIBRARIES vtkFiltering)
+ SET(KIT_LIBS vtkDICOMParser vtkNetCDF vtkNetCDF_cxx
+-  ${_VTK_METAIO_LIB} vtksqlite
++  ${_VTK_METAIO_LIB} sqlite3
+   ${VTK_PNG_LIBRARIES} ${VTK_ZLIB_LIBRARIES} ${VTK_JPEG_LIBRARIES}
+   ${VTK_TIFF_LIBRARIES} ${VTK_EXPAT_LIBRARIES} ${VTK_OGGTHEORA_LIBRARIES}
+   ${KWSYS_NAMESPACE})

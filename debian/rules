@@ -1,8 +1,10 @@
 #! /usr/bin/make -f
+#export DH_VERBOSE=1
+
 DESTDIR = $(CURDIR)/debian/tmp
 
 %:
-	dh $@ --parallel --buildsystem=cmake --with python2
+	dh $@ --with python2 --parallel
 
 export LD_LIBRARY_PATH+=:$(CURDIR)/debian/paraview/usr/lib/paraview
 
