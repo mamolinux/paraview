@@ -22,7 +22,8 @@ export LDFLAGS := $(shell dpkg-buildflags --get LDFLAGS)
 # Explicit settings of MPI_* is required see
 # http://www.vtk.org/Bug/view.php?id=12572
 PYVER = $(shell pyversions -dv)
-extra_flags += 	-DPARAVIEW_GENERATE_PROXY_DOCUMENTATION=ON \
+extra_flags += \
+	-DPARAVIEW_GENERATE_PROXY_DOCUMENTATION=ON \
 	-DCMAKE_SKIP_RPATH=OFF \
 	-DBUILD_SHARED_LIBS=ON \
 	-DVTK_USE_SYSTEM_FREETYPE=ON \
@@ -61,7 +62,6 @@ extra_flags += 	-DPARAVIEW_GENERATE_PROXY_DOCUMENTATION=ON \
 	-DVTK_USE_SYSTEM_OGGTHEORA=ON \
 	-DPARAVIEW_BUILD_PLUGIN_AdiosReader:BOOL=ON \
 	-DPARAVIEW_BUILD_PLUGIN_EyeDomeLighting:BOOL=ON \
-
 
 override_dh_auto_configure:
 	dh_auto_configure -- $(extra_flags)
