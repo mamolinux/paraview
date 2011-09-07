@@ -1,2 +1,14 @@
 Reported as:
 http://paraview.org/Bug/view.php?id=12576
+Index: paraview/Utilities/Xdmf2/vtk/CMakeLists.txt
+===================================================================
+--- paraview.orig/Utilities/Xdmf2/vtk/CMakeLists.txt	2011-09-07 08:39:36.000000000 +0000
++++ paraview/Utilities/Xdmf2/vtk/CMakeLists.txt	2011-09-07 08:39:52.000000000 +0000
+@@ -105,6 +105,7 @@
+   ELSE(VTK_USE_PARALLEL)
+     TARGET_LINK_LIBRARIES(vtkXdmf vtkIO Xdmf vtkRendering)
+   ENDIF(VTK_USE_PARALLEL)
++  TARGET_LINK_LIBRARIES(${X11_Xt_LIB})
+ 
+   IF (VTK_USE_MPI)
+     # Needed for mpich 2
