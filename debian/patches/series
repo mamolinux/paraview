@@ -5,3 +5,4 @@ change_std_parameter_for_compiler.patch
 paraview-fix-libav07-compat.patch
 fix_vtkxdmf_xt.patch
 removesqlite.patch
+install_htmldoc.patch

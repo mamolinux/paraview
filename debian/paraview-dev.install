@@ -1,5 +1,4 @@
 usr/include
-usr/lib/paraview/*.so
 usr/lib/paraview/CMake/*.cmake
 usr/lib/paraview/CMake/*.in
 usr/lib/paraview/*.cmake

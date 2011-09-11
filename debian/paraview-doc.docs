@@ -1,1 +1,1 @@
-debian/build/Documentation/*
+debian/tmp/usr/share/doc/paraview-3.10/paraview.qch

@@ -13,6 +13,7 @@ usr/lib/paraview/pvrenderserver
 usr/bin/pvserver
 usr/lib/paraview/pvserver
 usr/lib/paraview/*.so.*
+usr/lib/paraview/*.so
 usr/lib/paraview/CMake/*.png
 usr/share
 usr/lib/paraview/vistrails/plugin/pgui/resources/images/* usr/share/doc/paraview/images/vistrails/pgui/images

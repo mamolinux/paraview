@@ -48,7 +48,7 @@ Description: Parallel Visualization Application
 Package: paraview-dev
 Architecture: any
 Section: libdevel
-Depends: qt4-dev-tools, ${misc:Depends}, paraview (= ${binary:Version})
+Depends: qt4-dev-tools, ${shlibs:Depends}, ${misc:Depends}, paraview (= ${binary:Version})
 Recommends: qt4-dev-tools (>= 4.3.3-2)
 Description: Parallel Visualization Application. Development header files
  ParaView is an open-source, multi-platform application designed to
@@ -89,10 +89,34 @@ Description: Parallel Visualization Application. Comprehensive documentation
  Toolkit as the data processing and rendering engine and has a user
  interface written using Qt. Comprehensive documentation.
 
+Package: paraview-doc-html
+Architecture: all
+Recommends: paraview
+Section: doc
+Depends: ${misc:Depends}
+Description: Parallel Visualization Application. HTML Documentation
+ ParaView is an open-source, multi-platform application designed to
+ visualize data sets of size varying from small to very large. The
+ goals of the ParaView project include the following:
+ .
+     * Develop an open-source, multi-platform visualization application.
+     * Support distributed computation models to process large data sets.
+     * Create an open, flexible, and intuitive user interface.
+     * Develop an extensible architecture based on open standards.
+ .
+ ParaView runs on distributed and shared memory parallel as well as
+ single processor systems and has been successfully tested on Windows,
+ Mac OS X, Linux and various Unix workstations, clusters and
+ supercomputers. Under the hood, ParaView uses the Visualization
+ Toolkit as the data processing and rendering engine and has a user
+ interface written using Qt.
+ .
+ The documentation is provided in HTML format.
+
 Package: paraview-python
 Architecture: any
 Section: python
-Depends: paraview, ${python:Depends}, ${misc:Depends}, ${shlibs:Depends}
+Depends: paraview (= ${binary:Version}), ${python:Depends}, ${misc:Depends}, ${shlibs:Depends}
 Provides: ${python:Provides}
 Conflicts: python-vtk
 XB-Python-Version: ${python:Versions}
