@@ -6,3 +6,4 @@ paraview-fix-libav07-compat.patch
 fix_vtkxdmf_xt.patch
 removesqlite.patch
 install_htmldoc.patch
+kwprocessxml_rpath.patch

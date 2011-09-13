@@ -22,8 +22,10 @@ export LDFLAGS := $(shell dpkg-buildflags --get LDFLAGS)
 # Explicit settings of MPI_* is required see
 # http://www.vtk.org/Bug/view.php?id=12572
 PYVER = $(shell pyversions -dv)
-extra_flags += \
+extra_flags += -Wno-dev \
 	-DPARAVIEW_GENERATE_PROXY_DOCUMENTATION=ON \
+	-DCMAKE_INSTALL_RPATH=/usr/lib/paraview \
+	-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF  \
 	-DCMAKE_SKIP_RPATH=OFF \
 	-DBUILD_SHARED_LIBS=ON \
 	-DVTK_USE_SYSTEM_FREETYPE=ON \
