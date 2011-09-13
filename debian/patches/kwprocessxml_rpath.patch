@@ -1,5 +1,9 @@
-This patch forces building of kwProcessXML as shared forwarded executable
-in our case (even is CMAKE_SKIP_RPATH is OFF in debian)
+Description: This patch forces building of kwProcessXML as shared forwarded 
+ executable in our case (even is CMAKE_SKIP_RPATH is OFF in debian)
+Author: Mathieu Malaterre <mathieu.malaterre@gmail.com>
+Bug-Debian: http://bugs.debian.org/640305
+Last-Update: 2011-09-13
+
 Index: paraview/Common/KWCommon/CMakeLists.txt
 ===================================================================
 --- paraview.orig/Common/KWCommon/CMakeLists.txt	2011-09-13 16:33:23.000000000 +0000
