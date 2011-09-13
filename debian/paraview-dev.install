@@ -7,3 +7,4 @@ usr/bin/vtkWrapClientServer
 usr/bin/vtkEncodeString
 usr/bin/smTestDriver
 usr/bin/kwProcessXML
+usr/lib/paraview/kwProcessXML-real
