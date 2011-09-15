@@ -1,3 +1,35 @@
+paraview (3.10.1-6) unstable; urgency=low
+
+  [ Mathieu Malaterre ]
+  * [948a543] Changes to d/control:
+              - remove chrpath not required anymore from B-D.
+              - remove libgl2ps0 from B-D.
+              - update version for libavformat-dev (libav transition).
+              - remove qt4-dev-tools from paraview client package recommends.
+              - paraview-dev is any not all.
+              - add XB-Python-Version to paraview-python.
+  * [34c442d] d/rules changes:
+              - Add --parallel flags.
+              - Remove -lXt from global C*FLAGS.
+              - Add doc for CMAKE_SKIP_RPATH value to OFF.
+              - Explicitely set MPI libs values.
+              - Activate AdiosReader & EyeDomeLighting plugin.
+  * [ddb7bf9] Remove BUILDDIR in debian/rules for simplification.
+  * [c08591a] *.install files: shuffle things to split into client and
+              dev package. (Closes: #640195)
+  * [b8874d3] Fix building of vtkXdmf: missing -lXt on link line.
+  * [c80f0f3] Import patch from VTK to remove sqlite.
+  * [ff19b7e] Split documentation into qch and HTML. Fix lintian reports.
+  * [16bdc77] Fix issue with kwProcessXML. (Closes: #640305)
+  * [f3d92a5] Add patch for installing html doc.
+
+  [ Anton Gladky ]
+  * [6d6c88a] Use DEP-3 for patches.
+  * [b952a7a] Add lintian-overrides for paraview-python.
+  * [c8bfc6a] Move html-docs into paraview-doc.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Thu, 15 Sep 2011 19:43:01 +0200
+
 paraview (3.10.1-5) unstable; urgency=low
 
   * [c75b9bf] Fix FTBFS with libav/0.7.1. 
