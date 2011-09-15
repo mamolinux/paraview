@@ -27,8 +27,9 @@ paraview (3.10.1-6) unstable; urgency=low
   * [6d6c88a] Use DEP-3 for patches.
   * [b952a7a] Add lintian-overrides for paraview-python.
   * [c8bfc6a] Move html-docs into paraview-doc.
+  * [3b774f5] Reshuffle manpages according to binaries.
 
- -- Anton Gladky <gladky.anton@gmail.com>  Thu, 15 Sep 2011 19:43:01 +0200
+ -- Anton Gladky <gladky.anton@gmail.com>  Thu, 15 Sep 2011 22:13:23 +0200
 
 paraview (3.10.1-5) unstable; urgency=low
 
