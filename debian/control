@@ -96,7 +96,7 @@ Depends: paraview (= ${binary:Version}), ${python:Depends}, ${misc:Depends}, ${s
 Provides: ${python:Provides}
 Conflicts: python-vtk
 XB-Python-Version: ${python:Versions}
-Description: Parallel Visualization Application. Python-support
+Description: Parallel Visualization Application. python-support
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
  goals of the ParaView project include the following:
