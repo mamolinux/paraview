@@ -12,7 +12,7 @@ paraview (3.10.1-6) unstable; urgency=low
               - Add --parallel flags.
               - Remove -lXt from global C*FLAGS.
               - Add doc for CMAKE_SKIP_RPATH value to OFF.
-              - Explicitely set MPI libs values.
+              - Explicitly set MPI libs values.
               - Activate AdiosReader & EyeDomeLighting plugin.
   * [ddb7bf9] Remove BUILDDIR in debian/rules for simplification.
   * [c08591a] *.install files: shuffle things to split into client and
