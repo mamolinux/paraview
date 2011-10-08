@@ -1,3 +1,14 @@
+paraview (3.10.1-7) unstable; urgency=low
+
+  [ Mathieu Malaterre ]
+  * [465d4bc] Remove XB-Python-Version line, as per dh_python2 policy. 
+              (Closes: #643982)
+  * [35324f0] Remove CMake release flag.
+  * [cbf5c3e] Rely on mpi compiler to detect mpi installation.
+  * [60cc610] Make sure to compile with openmpi.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Sat, 08 Oct 2011 20:23:55 +0200
+
 paraview (3.10.1-6) unstable; urgency=low
 
   [ Mathieu Malaterre ]
