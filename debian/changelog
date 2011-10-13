@@ -6,6 +6,9 @@ paraview (3.10.1-7) unstable; urgency=low
   * [35324f0] Remove CMake release flag.
   * [cbf5c3e] Rely on mpi compiler to detect mpi installation.
   * [60cc610] Make sure to compile with openmpi.
+  
+  [ Anton Gladky ]
+  * [c9b74a2] Fix FTBFS "format not a string literal and no format arg".
 
  -- Anton Gladky <gladky.anton@gmail.com>  Sat, 08 Oct 2011 20:23:55 +0200
 
