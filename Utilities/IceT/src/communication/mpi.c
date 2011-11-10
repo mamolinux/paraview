@@ -9,7 +9,10 @@
 
 #include <IceTMPI.h>
 
+#include <IceTDevCommunication.h>
 #include <IceTDevDiagnostics.h>
+#include <IceTDevPorting.h>
+#include <IceTDevState.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -18,29 +21,76 @@
 #define BREAK_ON_MPI_ERROR
 #endif
 
+#if MPI_VERSION >= 2
+#define ICET_USE_MPI_IN_PLACE
+#endif
+
 #define ICET_MPI_REQUEST_MAGIC_NUMBER ((IceTEnum)0xD7168B00)
+
+#define ICET_MPI_TEMP_BUFFER_0  (ICET_COMMUNICATION_LAYER_START | (IceTEnum)0x00)
 
 static IceTCommunicator Duplicate(IceTCommunicator self);
 static void Destroy(IceTCommunicator self);
+static void Barrier(IceTCommunicator self);
 static void Send(IceTCommunicator self,
-                 const void *buf, int count, IceTEnum datatype, int dest,
+                 const void *buf,
+                 int count,
+                 IceTEnum datatype,
+                 int dest,
                  int tag);
 static void Recv(IceTCommunicator self,
-                 void *buf, int count, IceTEnum datatype, int src, int tag);
+                 void *buf,
+                 int count,
+                 IceTEnum datatype,
+                 int src,
+                 int tag);
 static void Sendrecv(IceTCommunicator self,
-                     const void *sendbuf, int sendcount, IceTEnum sendtype,
-                     int dest, int sendtag,
-                     void *recvbuf, int recvcount, IceTEnum recvtype,
-                     int src, int recvtag);
+                     const void *sendbuf,
+                     int sendcount,
+                     IceTEnum sendtype,
+                     int dest,
+                     int sendtag,
+                     void *recvbuf,
+                     int recvcount,
+                     IceTEnum recvtype,
+                     int src,
+                     int recvtag);
+static void Gather(IceTCommunicator self,
+                   const void *sendbuf,
+                   int sendcount,
+                   IceTEnum datatype,
+                   void *recvbuf,
+                   int root);
+static void Gatherv(IceTCommunicator self,
+                    const void *sendbuf,
+                    int sendcount,
+                    IceTEnum datatype,
+                    void *recvbuf,
+                    const int *recvcounts,
+                    const int *recvoffsets,
+                    int root);
 static void Allgather(IceTCommunicator self,
-                      const void *sendbuf, int sendcount, int type,
+                      const void *sendbuf,
+                      int sendcount,
+                      IceTEnum datatype,
                       void *recvbuf);
+static void Alltoall(IceTCommunicator self,
+                     const void *sendbuf,
+                     int sendcount,
+                     IceTEnum datatype,
+                     void *recvbuf);
 static IceTCommRequest Isend(IceTCommunicator self,
-                             const void *buf, int count, IceTEnum datatype,
-                             int dest, int tag);
+                             const void *buf,
+                             int count,
+                             IceTEnum datatype,
+                             int dest,
+                             int tag);
 static IceTCommRequest Irecv(IceTCommunicator self,
-                             void *buf, int count, IceTEnum datatype,
-                             int src, int tag);
+                             void *buf,
+                             int count,
+                             IceTEnum datatype,
+                             int src,
+                             int tag);
 static void Waitone(IceTCommunicator self, IceTCommRequest *request);
 static int  Waitany(IceTCommunicator self,
                     int count, IceTCommRequest *array_of_requests);
@@ -89,8 +139,20 @@ static IceTCommRequest create_request(void)
     IceTCommRequest request;
 
     request = (IceTCommRequest)malloc(sizeof(struct IceTCommRequestStruct));
+    if (request == NULL) {
+        icetRaiseError("Could not allocate memory for IceTCommRequest",
+                       ICET_OUT_OF_MEMORY);
+        return NULL;
+    }
+
     request->magic_number = ICET_MPI_REQUEST_MAGIC_NUMBER;
     request->internals=malloc(sizeof(struct IceTMPICommRequestInternalsStruct));
+    if (request->internals == NULL) {
+        free(request);
+        icetRaiseError("Could not allocate memory for IceTCommRequest",
+                       ICET_OUT_OF_MEMORY);
+        return NULL;
+    }
 
     setMPIRequest(request, MPI_REQUEST_NULL);
 
@@ -132,19 +194,36 @@ IceTCommunicator icetCreateMPICommunicator(MPI_Comm mpi_comm)
     MPI_Errhandler eh;
 #endif
 
+    if (comm == NULL) {
+        icetRaiseError("Could not allocate memory for IceTCommunicator.",
+                       ICET_OUT_OF_MEMORY);
+        return NULL;
+    }
+
     comm->Duplicate = Duplicate;
     comm->Destroy = Destroy;
+    comm->Barrier = Barrier;
     comm->Send = Send;
     comm->Recv = Recv;
     comm->Sendrecv = Sendrecv;
+    comm->Gather = Gather;
+    comm->Gatherv = Gatherv;
     comm->Allgather = Allgather;
+    comm->Alltoall = Alltoall;
     comm->Isend = Isend;
     comm->Irecv = Irecv;
     comm->Wait = Waitone;
     comm->Waitany = Waitany;
     comm->Comm_size = Comm_size;
     comm->Comm_rank = Comm_rank;
+
     comm->data = malloc(sizeof(MPI_Comm));
+    if (comm->data == NULL) {
+        free(comm);
+        icetRaiseError("Could not allocate memory for IceTCommunicator.",
+                       ICET_OUT_OF_MEMORY);
+        return NULL;
+    }
     MPI_Comm_dup(mpi_comm, (MPI_Comm *)comm->data);
 
 #ifdef BREAK_ON_MPI_ERROR
@@ -176,8 +255,14 @@ static void Destroy(IceTCommunicator self)
     free(self);
 }
 
+static void Barrier(IceTCommunicator self)
+{
+    MPI_Barrier(MPI_COMM);
+}
+
 #define CONVERT_DATATYPE(icet_type, mpi_type)                                \
     switch (icet_type) {                                                     \
+      case ICET_BOOLEAN:mpi_type = MPI_BYTE;    break;                       \
       case ICET_BYTE:   mpi_type = MPI_BYTE;    break;                       \
       case ICET_SHORT:  mpi_type = MPI_SHORT;   break;                       \
       case ICET_INT:    mpi_type = MPI_INT;     break;                       \
@@ -191,7 +276,11 @@ static void Destroy(IceTCommunicator self)
     }
 
 static void Send(IceTCommunicator self,
-                 const void *buf, int count, IceTEnum datatype, int dest, int tag)
+                 const void *buf,
+                 int count,
+                 IceTEnum datatype,
+                 int dest,
+                 int tag)
 {
     MPI_Datatype mpidatatype;
     CONVERT_DATATYPE(datatype, mpidatatype);
@@ -199,7 +288,11 @@ static void Send(IceTCommunicator self,
 }
 
 static void Recv(IceTCommunicator self,
-                 void *buf, int count, IceTEnum datatype, int src, int tag)
+                 void *buf,
+                 int count,
+                 IceTEnum datatype,
+                 int src,
+                 int tag)
 {
     MPI_Datatype mpidatatype;
     CONVERT_DATATYPE(datatype, mpidatatype);
@@ -207,10 +300,16 @@ static void Recv(IceTCommunicator self,
 }
 
 static void Sendrecv(IceTCommunicator self,
-                     const void *sendbuf, int sendcount, IceTEnum sendtype,
-                     int dest, int sendtag,
-                     void *recvbuf, int recvcount, IceTEnum recvtype,
-                     int src, int recvtag)
+                     const void *sendbuf,
+                     int sendcount,
+                     IceTEnum sendtype,
+                     int dest,
+                     int sendtag,
+                     void *recvbuf,
+                     int recvcount,
+                     IceTEnum recvtype,
+                     int src,
+                     int recvtag)
 {
     MPI_Datatype mpisendtype;
     MPI_Datatype mpirecvtype;
@@ -222,21 +321,115 @@ static void Sendrecv(IceTCommunicator self,
                  MPI_STATUS_IGNORE);
 }
 
+static void Gather(IceTCommunicator self,
+                   const void *sendbuf,
+                   int sendcount,
+                   IceTEnum datatype,
+                   void *recvbuf,
+                   int root)
+{
+    MPI_Datatype mpitype;
+    CONVERT_DATATYPE(datatype, mpitype);
+
+    if (sendbuf == ICET_IN_PLACE_COLLECT) {
+#ifdef ICET_USE_MPI_IN_PLACE
+        sendbuf = MPI_IN_PLACE;
+#else
+        int rank;
+        MPI_Comm_rank(MPI_COMM, &rank);
+        sendbuf = icetGetStateBuffer(ICET_MPI_TEMP_BUFFER_0,
+                                     sendcount*icetTypeWidth(datatype));
+        memcpy((void *)sendbuf,
+               ((const IceTByte *)recvbuf) + rank*sendcount,
+               sendcount);
+#endif
+    }
+
+    MPI_Gather((void *)sendbuf, sendcount, mpitype,
+               recvbuf, sendcount, mpitype, root,
+               MPI_COMM);
+}
+
+static void Gatherv(IceTCommunicator self,
+                    const void *sendbuf,
+                    int sendcount,
+                    IceTEnum datatype,
+                    void *recvbuf,
+                    const int *recvcounts,
+                    const int *recvoffsets,
+                    int root)
+{
+    MPI_Datatype mpitype;
+    CONVERT_DATATYPE(datatype, mpitype);
+
+    if (sendbuf == ICET_IN_PLACE_COLLECT) {
+#ifdef ICET_USE_MPI_IN_PLACE
+        sendbuf = MPI_IN_PLACE;
+#else
+        int rank;
+        MPI_Comm_rank(MPI_COMM, &rank);
+        sendcount = recvcounts[rank];
+        sendbuf = icetGetStateBuffer(ICET_MPI_TEMP_BUFFER_0,
+                                     sendcount*icetTypeWidth(datatype));
+        memcpy((void *)sendbuf,
+               ((const IceTByte *)recvbuf) + recvoffsets[rank],
+               sendcount);
+#endif
+    }
+
+    MPI_Gatherv((void *)sendbuf, sendcount, mpitype,
+                recvbuf, (int *)recvcounts, (int *)recvoffsets, mpitype,
+                root, MPI_COMM);
+}
+
 static void Allgather(IceTCommunicator self,
-                      const void *sendbuf, int sendcount, int type,
+                      const void *sendbuf,
+                      int sendcount,
+                      IceTEnum datatype,
                       void *recvbuf)
 {
     MPI_Datatype mpitype;
-    CONVERT_DATATYPE(type, mpitype);
+    CONVERT_DATATYPE(datatype, mpitype);
+
+    if (sendbuf == ICET_IN_PLACE_COLLECT) {
+#ifdef ICET_USE_MPI_IN_PLACE
+        sendbuf = MPI_IN_PLACE;
+#else
+        int rank;
+        MPI_Comm_rank(MPI_COMM, &rank);
+        sendbuf = icetGetStateBuffer(ICET_MPI_TEMP_BUFFER_0,
+                                     sendcount*icetTypeWidth(datatype));
+        memcpy((void *)sendbuf,
+               ((const IceTByte *)recvbuf) + rank*sendcount,
+               sendcount);
+#endif
+    }
 
     MPI_Allgather((void *)sendbuf, sendcount, mpitype,
                   recvbuf, sendcount, mpitype,
                   MPI_COMM);
 }
 
+static void Alltoall(IceTCommunicator self,
+                     const void *sendbuf,
+                     int sendcount,
+                     IceTEnum datatype,
+                     void *recvbuf)
+{
+    MPI_Datatype mpitype;
+    CONVERT_DATATYPE(datatype, mpitype);
+
+    MPI_Alltoall((void *)sendbuf, sendcount, mpitype,
+                 recvbuf, sendcount, mpitype,
+                 MPI_COMM);
+}
+
 static IceTCommRequest Isend(IceTCommunicator self,
-                             const void *buf, int count, IceTEnum datatype,
-                             int dest, int tag)
+                             const void *buf,
+                             int count,
+                             IceTEnum datatype,
+                             int dest,
+                             int tag)
 {
     IceTCommRequest icet_request;
     MPI_Request mpi_request;
@@ -253,8 +446,11 @@ static IceTCommRequest Isend(IceTCommunicator self,
 }
 
 static IceTCommRequest Irecv(IceTCommunicator self,
-                             void *buf, int count, IceTEnum datatype,
-                             int src, int tag)
+                             void *buf,
+                             int count,
+                             IceTEnum datatype,
+                             int src,
+                             int tag)
 {
     IceTCommRequest icet_request;
     MPI_Request mpi_request;
@@ -270,7 +466,7 @@ static IceTCommRequest Irecv(IceTCommunicator self,
     return icet_request;
 }
 
-static void Waitone(IceTCommunicator self , IceTCommRequest *icet_request)
+static void Waitone(IceTCommunicator self, IceTCommRequest *icet_request)
 {
     MPI_Request mpi_request;
 
@@ -287,7 +483,7 @@ static void Waitone(IceTCommunicator self , IceTCommRequest *icet_request)
     *icet_request = ICET_COMM_REQUEST_NULL;
 }
 
-static int  Waitany(IceTCommunicator  self,
+static int  Waitany(IceTCommunicator self,
                     int count, IceTCommRequest *array_of_requests)
 {
     MPI_Request *mpi_requests;
@@ -297,6 +493,12 @@ static int  Waitany(IceTCommunicator  self,
     (void)self;
 
     mpi_requests = malloc(sizeof(MPI_Request)*count);
+    if (mpi_requests == NULL) {
+        icetRaiseError("Could not allocate array for MPI requests.",
+                       ICET_OUT_OF_MEMORY);
+        return -1;
+    }
+
     for (idx = 0; idx < count; idx++) {
         mpi_requests[idx] = getMPIRequest(array_of_requests[idx]);
     }

@@ -7,8 +7,8 @@
  * This source code is released under the New BSD License.
  */
 
-#ifndef _ICET_H_
-#define _ICET_H_
+#ifndef __IceT_h
+#define __IceT_h
 
 #include <IceTConfig.h>
 
@@ -33,7 +33,7 @@ typedef IceTInt8                IceTByte;
 typedef IceTUnsignedInt8        IceTUByte;
 typedef IceTUnsignedInt8        IceTBoolean;
 typedef void                    IceTVoid;
-typedef IceTPointerArithmetic   IceTSizeType;
+typedef IceTInt32               IceTSizeType;
 
 struct IceTContextStruct;
 typedef struct IceTContextStruct *IceTContext;
@@ -50,27 +50,68 @@ struct IceTCommunicatorStruct {
     struct IceTCommunicatorStruct *
          (*Duplicate)(struct IceTCommunicatorStruct *self);
     void (*Destroy)(struct IceTCommunicatorStruct *self);
+    void (*Barrier)(struct IceTCommunicatorStruct *self);
     void (*Send)(struct IceTCommunicatorStruct *self,
-                 const void *buf, int count, IceTEnum datatype, int dest,
+                 const void *buf,
+                 int count,
+                 IceTEnum datatype,
+                 int dest,
                  int tag);
     void (*Recv)(struct IceTCommunicatorStruct *self,
-                 void *buf, int count, IceTEnum datatype, int src, int tag);
+                 void *buf,
+                 int count,
+                 IceTEnum datatype,
+                 int src,
+                 int tag);
 
     void (*Sendrecv)(struct IceTCommunicatorStruct *self,
-                     const void *sendbuf, int sendcount, IceTEnum sendtype,
-                     int dest, int sendtag,
-                     void *recvbuf, int recvcount, IceTEnum recvtype,
-                     int src, int recvtag);
+                     const void *sendbuf,
+                     int sendcount,
+                     IceTEnum sendtype,
+                     int dest,
+                     int sendtag,
+                     void *recvbuf,
+                     int recvcount,
+                     IceTEnum recvtype,
+                     int src,
+                     int recvtag);
+    void (*Gather)(struct IceTCommunicatorStruct *self,
+                   const void *sendbuf,
+                   int sendcount,
+                   IceTEnum datatype,
+                   void *recvbuf,
+                   int root);
+    void (*Gatherv)(struct IceTCommunicatorStruct *self,
+                    const void *sendbuf,
+                    int sendcount,
+                    IceTEnum datatype,
+                    void *recvbuf,
+                    const int *recvcounts,
+                    const int *recvoffsets,
+                    int root);
     void (*Allgather)(struct IceTCommunicatorStruct *self,
-                      const void *sendbuf, int sendcount, int type,
+                      const void *sendbuf,
+                      int sendcount,
+                      IceTEnum datatype,
                       void *recvbuf);
+    void (*Alltoall)(struct IceTCommunicatorStruct *self,
+                     const void *sendbuf,
+                     int sendcount,
+                     IceTEnum datatype,
+                     void *recvbuf);
 
     IceTCommRequest (*Isend)(struct IceTCommunicatorStruct *self,
-                             const void *buf, int count, IceTEnum datatype,
-                             int dest, int tag);
+                             const void *buf,
+                             int count,
+                             IceTEnum datatype,
+                             int dest,
+                             int tag);
     IceTCommRequest (*Irecv)(struct IceTCommunicatorStruct *self,
-                             void *buf, int count, IceTEnum datatype,
-                             int src, int tag);
+                             void *buf,
+                             int count,
+                             IceTEnum datatype,
+                             int src,
+                             int tag);
 
     void (*Wait)(struct IceTCommunicatorStruct *self, IceTCommRequest *request);
     int  (*Waitany)(struct IceTCommunicatorStruct *self,
@@ -97,6 +138,7 @@ ICET_EXPORT void        icetCopyState(IceTContext dest, const IceTContext src);
 #define ICET_INT        (IceTEnum)0x8003
 #define ICET_FLOAT      (IceTEnum)0x8004
 #define ICET_DOUBLE     (IceTEnum)0x8005
+#define ICET_SIZE_TYPE  ICET_INT
 #define ICET_POINTER    (IceTEnum)0x8008
 #define ICET_VOID       (IceTEnum)0x800F
 #define ICET_NULL       (IceTEnum)0x0000
@@ -171,6 +213,7 @@ ICET_EXPORT const char *icetGetStrategyName(void);
 #define ICET_SINGLE_IMAGE_STRATEGY_AUTOMATIC    (IceTEnum)0x7001
 #define ICET_SINGLE_IMAGE_STRATEGY_BSWAP        (IceTEnum)0x7002
 #define ICET_SINGLE_IMAGE_STRATEGY_TREE         (IceTEnum)0x7003
+#define ICET_SINGLE_IMAGE_STRATEGY_RADIXK       (IceTEnum)0x7004
 
 ICET_EXPORT void icetSingleImageStrategy(IceTEnum strategy);
 
@@ -242,6 +285,9 @@ ICET_EXPORT void icetDiagnostics(IceTBitField mask);
 #define ICET_DATA_REPLICATION_GROUP_SIZE (ICET_STATE_ENGINE_START | (IceTEnum)0x002D)
 #define ICET_FRAME_COUNT        (ICET_STATE_ENGINE_START | (IceTEnum)0x002E)
 
+#define ICET_MAGIC_K            (ICET_STATE_ENGINE_START | (IceTEnum)0x0040)
+#define ICET_MAX_IMAGE_SPLIT    (ICET_STATE_ENGINE_START | (IceTEnum)0x0041)
+
 #define ICET_DRAW_FUNCTION      (ICET_STATE_ENGINE_START | (IceTEnum)0x0060)
 #define ICET_RENDER_LAYER_DESTRUCTOR (ICET_STATE_ENGINE_START|(IceTEnum)0x0061)
 
@@ -259,10 +305,19 @@ ICET_EXPORT void icetDiagnostics(IceTBitField mask);
 #define ICET_ALL_CONTAINED_TILES_MASKS (ICET_STATE_FRAME_START|(IceTEnum)0x0009)
 #define ICET_TILE_CONTRIB_COUNTS (ICET_STATE_FRAME_START| (IceTEnum)0x000A)
 #define ICET_TOTAL_IMAGE_COUNT  (ICET_STATE_FRAME_START | (IceTEnum)0x000B)
+#define ICET_NEED_BACKGROUND_CORRECTION (ICET_STATE_FRAME_START | (IceTEnum)0x000C)
+#define ICET_TRUE_BACKGROUND_COLOR (ICET_STATE_FRAME_START | (IceTEnum)0x000D)
+#define ICET_TRUE_BACKGROUND_COLOR_WORD (ICET_STATE_FRAME_START | (IceTEnum)0x000E)
 
-#define ICET_RENDERED_VIEWPORT  (ICET_STATE_FRAME_START | (IceTEnum)0x0010)
-#define ICET_RENDER_BUFFER      (ICET_STATE_FRAME_START | (IceTEnum)0x0011)
-#define ICET_RENDER_BUFFER_SIZE (ICET_STATE_FRAME_START | (IceTEnum)0x0012)
+#define ICET_VALID_PIXELS_TILE  (ICET_STATE_FRAME_START | (IceTEnum)0x0018)
+#define ICET_VALID_PIXELS_OFFSET (ICET_STATE_FRAME_START | (IceTEnum)0x0019)
+#define ICET_VALID_PIXELS_NUM   (ICET_STATE_FRAME_START | (IceTEnum)0x001A)
+
+#define ICET_RENDERED_VIEWPORT  (ICET_STATE_FRAME_START | (IceTEnum)0x0020)
+#define ICET_RENDER_BUFFER      (ICET_STATE_FRAME_START | (IceTEnum)0x0021)
+#define ICET_RENDER_BUFFER_SIZE (ICET_STATE_FRAME_START | (IceTEnum)0x0022)
+#define ICET_RENDER_BUFFER_HOLD (ICET_STATE_FRAME_START | (IceTEnum)0x0023)
+#define ICET_TILE_PROJECTIONS   (ICET_STATE_FRAME_START | (IceTEnum)0x0024)
 
 #define ICET_STATE_TIMING_START (IceTEnum)0x000000C0
 
@@ -273,8 +328,14 @@ ICET_EXPORT void icetDiagnostics(IceTBitField mask);
 #define ICET_COMPARE_TIME       (ICET_STATE_TIMING_START | (IceTEnum)0x0005)
 #define ICET_BLEND_TIME         ICET_COMPARE_TIME
 #define ICET_COMPOSITE_TIME     (ICET_STATE_TIMING_START | (IceTEnum)0x0006)
-#define ICET_TOTAL_DRAW_TIME    (ICET_STATE_TIMING_START | (IceTEnum)0x0007)
-#define ICET_BYTES_SENT         (ICET_STATE_TIMING_START | (IceTEnum)0x0010)
+#define ICET_COLLECT_TIME       (ICET_STATE_TIMING_START | (IceTEnum)0x0007)
+#define ICET_TOTAL_DRAW_TIME    (ICET_STATE_TIMING_START | (IceTEnum)0x0008)
+#define ICET_BYTES_SENT         (ICET_STATE_TIMING_START | (IceTEnum)0x0009)
+
+#define ICET_DRAW_START_TIME    (ICET_STATE_TIMING_START | (IceTEnum)0x0010)
+#define ICET_DRAW_TIME_ID       (ICET_STATE_TIMING_START | (IceTEnum)0x0011)
+#define ICET_SUBFUNC_START_TIME (ICET_STATE_TIMING_START | (IceTEnum)0x0012)
+#define ICET_SUBFUNC_TIME_ID    (ICET_STATE_TIMING_START | (IceTEnum)0x0013)
 
 /* This set of state variables are reserved for the rendering layer. */
 #define ICET_RENDER_LAYER_STATE_START (IceTEnum)0x00000100
@@ -287,6 +348,8 @@ ICET_EXPORT void icetDiagnostics(IceTBitField mask);
 #define ICET_ORDERED_COMPOSITE  (ICET_STATE_ENABLE_START | (IceTEnum)0x0002)
 #define ICET_CORRECT_COLORED_BACKGROUND (ICET_STATE_ENABLE_START | (IceTEnum)0x0003)
 #define ICET_COMPOSITE_ONE_BUFFER (ICET_STATE_ENABLE_START | (IceTEnum)0x0004)
+#define ICET_INTERLACE_IMAGES   (ICET_STATE_ENABLE_START | (IceTEnum)0x0005)
+#define ICET_COLLECT_IMAGES     (ICET_STATE_ENABLE_START | (IceTEnum)0x0006)
 
 /* This set of enable state variables are reserved for the rendering layer. */
 #define ICET_RENDER_LAYER_ENABLE_START (ICET_STATE_ENABLE_START | (IceTEnum)0x0030)
@@ -303,9 +366,17 @@ ICET_EXPORT void icetDiagnostics(IceTBitField mask);
 #define ICET_CONTAINED_LIST_BUF (ICET_CORE_BUFFER_START | (IceTEnum)0x0001)
 #define ICET_CONTAINED_MASK_BUF (ICET_CORE_BUFFER_START | (IceTEnum)0x0002)
 #define ICET_DATA_REP_GROUP_BUF (ICET_CORE_BUFFER_START | (IceTEnum)0x0003)
+#define ICET_COMM_COUNT_BUF     (ICET_CORE_BUFFER_START | (IceTEnum)0x0004)
+#define ICET_COMM_OFFSET_BUF    (ICET_CORE_BUFFER_START | (IceTEnum)0x0005)
+#define ICET_STRATEGY_COMMON_BUF_0 (ICET_CORE_BUFFER_START | (IceTEnum)0x0006)
+#define ICET_STRATEGY_COMMON_BUF_1 (ICET_CORE_BUFFER_START | (IceTEnum)0x0007)
+#define ICET_STRATEGY_COMMON_BUF_2 (ICET_CORE_BUFFER_START | (IceTEnum)0x0008)
 
-#define ICET_STRATEGY_BUFFER_START (ICET_STATE_BUFFER_START | (IceTEnum)0x0010)
-#define ICET_STRATEGY_BUFFER_END   (ICET_STATE_BUFFER_START | (IceTEnum)0x0020)
+#define ICET_RENDER_LAYER_BUFFER_START (ICET_STATE_BUFFER_START | (IceTEnum)0x0010)
+#define ICET_RENDER_LAYER_BUFFER_END   (ICET_STATE_BUFFER_START | (IceTEnum)0x0020)
+
+#define ICET_STRATEGY_BUFFER_START (ICET_STATE_BUFFER_START | (IceTEnum)0x0020)
+#define ICET_STRATEGY_BUFFER_END   (ICET_STATE_BUFFER_START | (IceTEnum)0x0030)
 #define ICET_NUM_STRATEGY_BUFFERS  (ICET_STRATEGY_BUFFER_END - ICET_STRATEGY_BUFFER_START)
 #define ICET_STRATEGY_BUFFER_0  (ICET_STRATEGY_BUFFER_START | (IceTEnum)0x0000)
 #define ICET_STRATEGY_BUFFER_1  (ICET_STRATEGY_BUFFER_START | (IceTEnum)0x0001)
@@ -324,8 +395,8 @@ ICET_EXPORT void icetDiagnostics(IceTBitField mask);
 #define ICET_STRATEGY_BUFFER_14 (ICET_STRATEGY_BUFFER_START | (IceTEnum)0x000E)
 #define ICET_STRATEGY_BUFFER_15 (ICET_STRATEGY_BUFFER_START | (IceTEnum)0x000F)
 
-#define ICET_SI_STRATEGY_BUFFER_START   (ICET_STATE_BUFFER_START | (IceTEnum)0x0020)
-#define ICET_SI_STRATEGY_BUFFER_END     (ICET_STATE_BUFFER_START | (IceTEnum)0x0030)
+#define ICET_SI_STRATEGY_BUFFER_START   (ICET_STATE_BUFFER_START | (IceTEnum)0x0030)
+#define ICET_SI_STRATEGY_BUFFER_END     (ICET_STATE_BUFFER_START | (IceTEnum)0x0040)
 #define ICET_NUM_SI_STRATEGY_BUFFERS    (SI_STRATEGY_BUFFER_END - SI_STRATEGY_BUFFER_START)
 #define ICET_SI_STRATEGY_BUFFER_0  (ICET_SI_STRATEGY_BUFFER_START | (IceTEnum)0x0000)
 #define ICET_SI_STRATEGY_BUFFER_1  (ICET_SI_STRATEGY_BUFFER_START | (IceTEnum)0x0001)
@@ -344,7 +415,11 @@ ICET_EXPORT void icetDiagnostics(IceTBitField mask);
 #define ICET_SI_STRATEGY_BUFFER_14 (ICET_SI_STRATEGY_BUFFER_START | (IceTEnum)0x000E)
 #define ICET_SI_STRATEGY_BUFFER_15 (ICET_SI_STRATEGY_BUFFER_START | (IceTEnum)0x000F)
 
+#define ICET_COMMUNICATION_LAYER_START (ICET_STATE_BUFFER_START | (IceTEnum)0x0040)
+#define ICET_COMMUNICATION_LAYER_END  (ICET_STATE_BUFFER_START | (IceTEnum)0x0050)
+
 #define ICET_STATE_SIZE         (IceTEnum)0x00000200
+#define ICET_STATE_ENGINE_END   (ICET_STATE_ENGINE_START + ICET_STATE_SIZE)
 
 ICET_EXPORT void icetGetDoublev(IceTEnum pname, IceTDouble *params);
 ICET_EXPORT void icetGetFloatv(IceTEnum pname, IceTFloat *params);
@@ -372,4 +447,4 @@ ICET_EXPORT IceTEnum icetGetError(void);
 }
 #endif
 
-#endif /* _ICET_H_ */
+#endif /* __IceT_h */

@@ -22,11 +22,15 @@
 #include <time.h>
 #include <string.h>
 
-static int tile_dim;
+static int g_tile_dim;
+static float g_color[3];
+static IceTFloat g_modelview[16];
+static IceTImage g_refimage_opaque;
+static IceTImage g_refimage_transparent;
 
 static void draw(void)
 {
-    printf("In draw\n");
+    /* printstat("In draw\n"); */
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glBegin(GL_QUADS);
       glVertex3d(-1.0, -1.0, 0.0);
@@ -34,7 +38,7 @@ static void draw(void)
       glVertex3d(1.0, 1.0, 0.0);
       glVertex3d(-1.0, 1.0, 0.0);
     glEnd();
-    printf("Leaving draw\n");
+    /* printstat("Leaving draw\n"); */
 }
 
 #define DIFF(x, y)      ((x) < (y) ? (y) - (x) : (x) - (y))
@@ -42,24 +46,26 @@ static void draw(void)
 static int compare_color_buffers(IceTSizeType local_width,
                                  IceTSizeType local_height,
                                  IceTImage refimage,
-                                 IceTImage testimage,
-                                 int rank)
+                                 IceTImage testimage)
 {
     IceTSizeType ref_off_x, ref_off_y;
     IceTSizeType bad_pixel_count;
     IceTSizeType x, y;
     char filename[FILENAME_MAX];
     IceTUByte *refcbuf, *cb;
+    IceTInt rank;
 
-    printf("Checking returned image.\n");
+    printstat("Checking returned image.\n");
+
+    icetGetIntegerv(ICET_RANK, &rank);
 
     if (    (local_width != icetImageGetWidth(testimage))
          || (local_height != icetImageGetHeight(testimage)) ) {
-        printf("Image dimensions not what is expected!!!!!\n");
-        printf("Expected %dx%d, received %dx%d\n",
-               (int)local_width, (int)local_height,
-               (int)icetImageGetWidth(testimage),
-               (int)icetImageGetHeight(testimage));
+        printrank("Image dimensions not what is expected!!!!!\n");
+        printrank("Expected %dx%d, received %dx%d\n",
+                  (int)local_width, (int)local_height,
+                  (int)icetImageGetWidth(testimage),
+                  (int)icetImageGetHeight(testimage));
         return 0;
     }
 
@@ -69,8 +75,8 @@ static int compare_color_buffers(IceTSizeType local_width,
     cb = malloc(icetImageGetNumPixels(testimage)*4);
     icetImageCopyColorub(testimage, cb, ICET_IMAGE_COLOR_RGBA_UBYTE);
 
-    ref_off_x = (rank%tile_dim) * local_width;
-    ref_off_y = (rank/tile_dim) * local_height;
+    ref_off_x = (rank%g_tile_dim) * local_width;
+    ref_off_y = (rank/g_tile_dim) * local_height;
     bad_pixel_count = 0;
 #define CBR(x, y) (cb[(y)*local_width*4 + (x)*4 + 0])
 #define CBG(x, y) (cb[(y)*local_width*4 + (x)*4 + 1])
@@ -111,7 +117,7 @@ static int compare_color_buffers(IceTSizeType local_width,
         && (bad_pixel_count > local_height) )
     {
       /* Too many errors.  Call it bad. */
-        printf("Too many bad pixels!!!!!!\n");
+        printrank("Too many bad pixels!!!!!!\n");
       /* Write current images. */
         sprintf(filename, "ref%03d.ppm", rank);
         write_ppm(filename, refcbuf, (int)SCREEN_WIDTH, (int)SCREEN_HEIGHT);
@@ -157,14 +163,13 @@ static int compare_color_buffers(IceTSizeType local_width,
     free(cb);
 
     return 1;
-        
+
 }
 
 static int compare_depth_buffers(IceTSizeType local_width,
                                  IceTSizeType local_height,
                                  IceTImage refimage,
-                                 IceTImage testimage,
-                                 int rank)
+                                 IceTImage testimage)
 {
     IceTSizeType ref_off_x, ref_off_y;
     IceTSizeType bad_pixel_count;
@@ -172,12 +177,16 @@ static int compare_depth_buffers(IceTSizeType local_width,
     char filename[FILENAME_MAX];
     IceTFloat *refdbuf;
     IceTFloat *db;
+    IceTInt rank;
 
-    printf("Checking returned image.\n");
+    printstat("Checking returned image.\n");
+
+    icetGetIntegerv(ICET_RANK, &rank);
+
     refdbuf = icetImageGetDepthf(refimage);
     db = icetImageGetDepthf(testimage);
-    ref_off_x = (rank%tile_dim) * local_width;
-    ref_off_y = (rank/tile_dim) * local_height;
+    ref_off_x = (rank%g_tile_dim) * local_width;
+    ref_off_y = (rank/g_tile_dim) * local_height;
     bad_pixel_count = 0;
 
     for (y = 0; y < local_height; y++) {
@@ -203,7 +212,7 @@ static int compare_depth_buffers(IceTSizeType local_width,
         IceTUByte *errbuf;
 
       /* Too many errors.  Call it bad. */
-        printf("Too many bad pixels!!!!!!\n");
+        printrank("Too many bad pixels!!!!!!\n");
 
         errbuf = malloc(4*local_width*local_height);
 
@@ -228,7 +237,7 @@ static int compare_depth_buffers(IceTSizeType local_width,
             }
         }
         sprintf(filename, "depth_error%03d.ppm", rank);
-        write_ppm(filename, (IceTUByte *)db,
+        write_ppm(filename, (IceTUByte *)errbuf,
                   (int)local_width, (int)local_height);
 
         free(errbuf);
@@ -265,23 +274,176 @@ static void check_results(int result)
     }
 }
 
+static void RandomTransformDoRender(IceTBoolean transparent,
+                                    IceTSizeType local_width,
+                                    IceTSizeType local_height)
+{
+    IceTImage image;
+    IceTInt rank;
+    int result = TEST_PASSED;
+
+    icetGetIntegerv(ICET_RANK, &rank);
+
+    printstat("Rendering frame.\n");
+    if (transparent) {
+        glColor4f(0.5f*g_color[0], 0.5f*g_color[1], 0.5f*g_color[2], 0.5f);
+    } else {
+        glColor4f(g_color[0], g_color[1], g_color[2], 1.0f);
+    }
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(-1.0f,
+            (GLfloat)((2.0*local_width*g_tile_dim)/SCREEN_WIDTH-1.0),
+            -1.0f,
+            (GLfloat)((2.0*local_height*g_tile_dim)/SCREEN_HEIGHT-1.0),
+            -1.0f, 1.0f);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadMatrixf(g_modelview);
+    image = icetGLDrawFrame();
+    swap_buffers();
+
+    if (rank < g_tile_dim*g_tile_dim) {
+        if (transparent) {
+            if (!compare_color_buffers(local_width, local_height,
+                                       g_refimage_transparent, image)) {
+                result = TEST_FAILED;
+            }
+        } else {
+            if (icetImageGetColorFormat(image) != ICET_IMAGE_COLOR_NONE) {
+                if (!compare_color_buffers(local_width, local_height,
+                                           g_refimage_opaque, image)) {
+                    result = TEST_FAILED;
+                }
+            }
+            if (icetImageGetDepthFormat(image) != ICET_IMAGE_DEPTH_NONE) {
+                if (!compare_depth_buffers(local_width, local_height,
+                                           g_refimage_opaque, image)) {
+                    result = TEST_FAILED;
+                }
+            }
+        }
+    } else {
+        /* printrank("Not a display node.  Not testing image.\n"); */
+    }
+    check_results(result);
+}
+
+static void RandomTransformTryInterlace(IceTBoolean transparent,
+                                        IceTSizeType local_width,
+                                        IceTSizeType local_height)
+{
+    printstat("\nTurning image interlace on.\n");
+    icetEnable(ICET_INTERLACE_IMAGES);
+    RandomTransformDoRender(transparent, local_width, local_height);
+
+    printstat("\nTurning image interlace off.\n");
+    icetDisable(ICET_INTERLACE_IMAGES);
+    RandomTransformDoRender(transparent, local_width, local_height);
+}
+
+static void RandomTransformTryStrategy()
+{
+    IceTSizeType local_width = SCREEN_WIDTH/g_tile_dim;
+    IceTSizeType local_height = SCREEN_HEIGHT/g_tile_dim;
+    IceTSizeType viewport_width = SCREEN_WIDTH;
+    IceTSizeType viewport_height = SCREEN_HEIGHT;
+    IceTSizeType viewport_offset_x = 0;
+    IceTSizeType viewport_offset_y = 0;
+    IceTBoolean test_ordering;
+    int x, y;
+
+    icetGetBooleanv(ICET_STRATEGY_SUPPORTS_ORDERING, &test_ordering);
+
+    printstat("\nRunning on a %d x %d display.\n", g_tile_dim, g_tile_dim);
+    icetResetTiles();
+    for (y = 0; y < g_tile_dim; y++) {
+        for (x = 0; x < g_tile_dim; x++) {
+            icetAddTile((IceTInt)(x*local_width),
+                        (IceTInt)(y*local_height),
+                        local_width,
+                        local_height,
+                        y*g_tile_dim + x);
+        }
+    }
+
+    if (g_tile_dim > 1) {
+        viewport_width
+            = rand()%(SCREEN_WIDTH-local_width) + local_width;
+        viewport_height
+            = rand()%(SCREEN_HEIGHT-local_height) + local_height;
+    }
+    if (viewport_width < SCREEN_WIDTH) {
+        viewport_offset_x = rand()%(SCREEN_WIDTH-viewport_width);
+    }
+    if (viewport_width < SCREEN_HEIGHT) {
+        viewport_offset_y = rand()%(SCREEN_HEIGHT-viewport_height);
+    }
+
+    glViewport((GLint)viewport_offset_x, (GLint)viewport_offset_y,
+               (GLsizei)viewport_width, (GLsizei)viewport_height);
+    /* glViewport(0, 0, local_width, local_height); */
+
+    printstat("\nDoing color buffer.\n");
+    icetSetColorFormat(ICET_IMAGE_COLOR_RGBA_UBYTE);
+    icetSetDepthFormat(ICET_IMAGE_DEPTH_FLOAT);
+    icetCompositeMode(ICET_COMPOSITE_MODE_Z_BUFFER);
+    icetDisable(ICET_COMPOSITE_ONE_BUFFER);
+    icetDisable(ICET_ORDERED_COMPOSITE);
+
+    RandomTransformTryInterlace(ICET_FALSE, local_width, local_height);
+
+    printstat("\nDoing float color buffer.\n");
+    icetSetColorFormat(ICET_IMAGE_COLOR_RGBA_FLOAT);
+    icetSetDepthFormat(ICET_IMAGE_DEPTH_FLOAT);
+    icetCompositeMode(ICET_COMPOSITE_MODE_Z_BUFFER);
+    icetEnable(ICET_COMPOSITE_ONE_BUFFER);
+    icetDisable(ICET_ORDERED_COMPOSITE);
+
+    RandomTransformTryInterlace(ICET_FALSE, local_width, local_height);
+
+    printstat("\nDoing depth buffer.\n");
+    icetSetColorFormat(ICET_IMAGE_COLOR_NONE);
+    icetSetDepthFormat(ICET_IMAGE_DEPTH_FLOAT);
+    icetCompositeMode(ICET_COMPOSITE_MODE_Z_BUFFER);
+    icetDisable(ICET_ORDERED_COMPOSITE);
+
+    RandomTransformTryInterlace(ICET_FALSE, local_width, local_height);
+
+    if (test_ordering) {
+        printstat("\nDoing blended color buffer.\n");
+        icetSetColorFormat(ICET_IMAGE_COLOR_RGBA_UBYTE);
+        icetSetDepthFormat(ICET_IMAGE_DEPTH_NONE);
+        icetCompositeMode(ICET_COMPOSITE_MODE_BLEND);
+        icetEnable(ICET_ORDERED_COMPOSITE);
+
+        RandomTransformTryInterlace(ICET_TRUE, local_width, local_height);
+
+        printstat("\nDoing blended float color buffer.\n");
+        icetSetColorFormat(ICET_IMAGE_COLOR_RGBA_FLOAT);
+        icetSetDepthFormat(ICET_IMAGE_DEPTH_NONE);
+        icetCompositeMode(ICET_COMPOSITE_MODE_BLEND);
+        icetEnable(ICET_ORDERED_COMPOSITE);
+
+        RandomTransformTryInterlace(ICET_TRUE, local_width, local_height);
+    } else {
+        printstat("\nStrategy does not support ordering, skipping.\n");
+    }
+}
+
 static int RandomTransformRun()
 {
-    int i, x, y;
+    int i;
     IceTImage image;
-    IceTImage refimage;
     IceTVoid *refbuf;
-    IceTImage refimage2;
     IceTVoid *refbuf2;
     int result = TEST_PASSED;
-    IceTFloat mat[16];
     int rank, num_proc;
     IceTInt *image_order;
     IceTInt rep_group_size;
-    IceTInt *rep_group;
-    IceTFloat color[3];
+    const IceTInt *rep_group;
     IceTFloat background_color[3];
     unsigned int seed;
+    int strategy_idx;
 
     icetGetIntegerv(ICET_RANK, &rank);
     icetGetIntegerv(ICET_NUM_PROCESSES, &num_proc);
@@ -290,25 +452,25 @@ static int RandomTransformRun()
     image_order = malloc(num_proc * sizeof(IceTInt));
     if (rank == 0) {
         seed = (int)time(NULL);
-        printf("Base seed = %u\n", seed);
+        printstat("Base seed = %u\n", seed);
         srand(seed);
         for (i = 0; i < num_proc; i++) image_order[i] = i;
-        printf("Image order:\n");
+        printstat("Image order:\n");
         for (i = 0; i < num_proc; i++) {
             int swap_idx = rand()%(num_proc-i) + i;
             int swap = image_order[swap_idx];
             image_order[swap_idx] = image_order[i];
             image_order[i] = swap;
-            printf("%4d", image_order[i]);
+            printstat("%4d", image_order[i]);
         }
-        printf("\n");
+        printstat("\n");
         if (rand()%2) {
           /* No data replication. */
             rep_group_size = 1;
         } else {
             rep_group_size = rand()%num_proc + 1;
         }
-        printf("Data replication group sizes: %d\n", rep_group_size);
+        printstat("Data replication group sizes: %d\n", rep_group_size);
         for (i = 1; i < num_proc; i++) {
             icetCommSend(&seed, 1, ICET_INT, i, 29);
             icetCommSend(image_order, num_proc, ICET_INT, i, 30);
@@ -353,44 +515,48 @@ static int RandomTransformRun()
     glLoadIdentity();
     glTranslatef(2.0f*rand()/RAND_MAX - 1.0f,
                  2.0f*rand()/RAND_MAX - 1.0f,
-                 2.0f*rand()/RAND_MAX - 1.0f);
+                 ((rand()%19998) - 9999) * 0.0001f);
     glRotatef(360.0f*rand()/RAND_MAX, 0.0f, 0.0f,
               (float)rand()/RAND_MAX);
     glScalef((float)(1.0/sqrt(num_proc) - 1.0)*(float)rand()/RAND_MAX + 1.0f,
              (float)(1.0/sqrt(num_proc) - 1.0)*(float)rand()/RAND_MAX + 1.0f,
              1.0f);
-    glGetFloatv(GL_MODELVIEW_MATRIX, mat);
+    glGetFloatv(GL_MODELVIEW_MATRIX, g_modelview);
 
   /* Set up data replication groups and ensure that they all share the same
    * transformation. */
   /* Pick a color based on my index into the object ordering. */
     for (i = 0; image_order[i] != rank; i++);
     i /= rep_group_size;
-    printf("My data replication group: %d\n", i);
+    printstat("My data replication group: %d\n", i);
     icetDataReplicationGroupColor(i);
     if ((i&0x07) == 0) {
-        color[0] = 0.5f;  color[1] = 0.5f;  color[2] = 0.5f;
+        g_color[0] = 0.5f;  g_color[1] = 0.5f;  g_color[2] = 0.5f;
     } else {
-        color[0] = 1.0f*((i&0x01) == 0x01);
-        color[1] = 1.0f*((i&0x02) == 0x02);
-        color[2] = 1.0f*((i&0x04) == 0x04);
+        g_color[0] = 1.0f*((i&0x01) == 0x01);
+        g_color[1] = 1.0f*((i&0x02) == 0x02);
+        g_color[2] = 1.0f*((i&0x04) == 0x04);
     }
   /* Get the true group size. */
     icetGetIntegerv(ICET_DATA_REPLICATION_GROUP_SIZE, &rep_group_size);
     rep_group = icetUnsafeStateGetInteger(ICET_DATA_REPLICATION_GROUP);
     if (rep_group[0] == rank) {
         for (i = 1; i < rep_group_size; i++) {
-            icetCommSend(mat, 16, ICET_FLOAT, rep_group[i], 40);
+            icetCommSend(g_modelview, 16, ICET_FLOAT, rep_group[i], 40);
         }
     } else {
-        icetCommRecv(mat, 16, ICET_FLOAT, rep_group[0], 40);
+        icetCommRecv(g_modelview, 16, ICET_FLOAT, rep_group[0], 40);
     }
 
-    printf("Transformation:\n");
-    printf("    %f %f %f %f\n", mat[0], mat[4], mat[8], mat[12]);
-    printf("    %f %f %f %f\n", mat[1], mat[5], mat[9], mat[13]);
-    printf("    %f %f %f %f\n", mat[2], mat[6], mat[10], mat[14]);
-    printf("    %f %f %f %f\n", mat[3], mat[7], mat[11], mat[15]);
+    printstat("Transformation:\n");
+    printstat("    %f %f %f %f\n",
+              g_modelview[0], g_modelview[4], g_modelview[8], g_modelview[12]);
+    printstat("    %f %f %f %f\n",
+              g_modelview[1], g_modelview[5], g_modelview[9], g_modelview[13]);
+    printstat("    %f %f %f %f\n",
+              g_modelview[2], g_modelview[6], g_modelview[10], g_modelview[14]);
+    printstat("    %f %f %f %f\n",
+              g_modelview[3], g_modelview[7], g_modelview[11], g_modelview[15]);
 
   /* Let everyone get a base image for comparison. */
     glViewport(0, 0, (GLsizei)SCREEN_WIDTH, (GLsizei)SCREEN_HEIGHT);
@@ -400,247 +566,83 @@ static int RandomTransformRun()
         icetAddTile(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, i);
     }
 
-    printf("\nGetting base images for z compare.\n");
+    printstat("\nGetting base images for z compare.\n");
     icetSetColorFormat(ICET_IMAGE_COLOR_RGBA_UBYTE);
     icetSetDepthFormat(ICET_IMAGE_DEPTH_FLOAT);
     icetCompositeMode(ICET_COMPOSITE_MODE_Z_BUFFER);
     icetDisable(ICET_COMPOSITE_ONE_BUFFER);
-    glColor4f(color[0], color[1], color[2], 1.0f);
+    glColor4f(g_color[0], g_color[1], g_color[2], 1.0f);
     glMatrixMode(GL_MODELVIEW);
-    glLoadMatrixf(mat);
+    glLoadMatrixf(g_modelview);
     image = icetGLDrawFrame();
     swap_buffers();
 
     refbuf = malloc(icetImageBufferSize(icetImageGetWidth(image),
                                         icetImageGetHeight(image)));
-    refimage = icetImageAssignBuffer(refbuf, icetImageGetWidth(image),
-                                     icetImageGetHeight(image));
-    icetImageCopyPixels(image, 0, refimage, 0, icetImageGetNumPixels(image));
+    g_refimage_opaque = icetImageAssignBuffer(refbuf, icetImageGetWidth(image),
+                                              icetImageGetHeight(image));
+    icetImageCopyPixels(image,
+                        0,
+                        g_refimage_opaque,
+                        0,
+                        icetImageGetNumPixels(image));
 
-    printf("Getting base image for color blend.\n");
+    printstat("Getting base image for color blend.\n");
     icetSetColorFormat(ICET_IMAGE_COLOR_RGBA_UBYTE);
     icetSetDepthFormat(ICET_IMAGE_DEPTH_NONE);
     icetCompositeMode(ICET_COMPOSITE_MODE_BLEND);
     icetEnable(ICET_ORDERED_COMPOSITE);
-    glColor4f(0.5f*color[0], 0.5f*color[1], 0.5f*color[2], 0.5f);
+    glColor4f(0.5f*g_color[0], 0.5f*g_color[1], 0.5f*g_color[2], 0.5f);
     image = icetGLDrawFrame();
     swap_buffers();
 
     refbuf2 = malloc(icetImageBufferSize(icetImageGetWidth(image),
                                          icetImageGetHeight(image)));
-    refimage2 = icetImageAssignBuffer(refbuf2, icetImageGetWidth(image),
-                                      icetImageGetHeight(image));
-    icetImageCopyPixels(image, 0, refimage2, 0, icetImageGetNumPixels(image));
+    g_refimage_transparent = icetImageAssignBuffer(refbuf2,
+                                                   icetImageGetWidth(image),
+                                                   icetImageGetHeight(image));
+    icetImageCopyPixels(image,
+                        0,
+                        g_refimage_transparent,
+                        0,
+                        icetImageGetNumPixels(image));
 
     glViewport(0, 0, (GLsizei)SCREEN_WIDTH, (GLsizei)SCREEN_HEIGHT);
 
-    for (i = 0; i < STRATEGY_LIST_SIZE; i++) {
-        IceTBoolean test_ordering;
+    for (strategy_idx = 0; strategy_idx < STRATEGY_LIST_SIZE; strategy_idx++) {
+        IceTEnum strategy = strategy_list[strategy_idx];
+        int si_strategy_idx;
+        int num_single_image_strategy;
 
-        icetStrategy(strategy_list[i]);
-        printf("\n\nUsing %s strategy.\n", icetGetStrategyName());
+        icetStrategy(strategy);
+        printstat("\n\nUsing %s strategy.\n", icetGetStrategyName());
 
-        icetGetBooleanv(ICET_STRATEGY_SUPPORTS_ORDERING, &test_ordering);
+        if (strategy_uses_single_image_strategy(strategy)) {
+            num_single_image_strategy = SINGLE_IMAGE_STRATEGY_LIST_SIZE;
+        } else {
+          /* Set to one since single image strategy does not matter. */
+            num_single_image_strategy = 1;
+        }
 
-        for (tile_dim = 1; tile_dim*tile_dim <= num_proc; tile_dim++) {
-            IceTSizeType local_width = SCREEN_WIDTH/tile_dim;
-            IceTSizeType local_height = SCREEN_HEIGHT/tile_dim;
-            IceTSizeType viewport_width = SCREEN_WIDTH;
-            IceTSizeType viewport_height = SCREEN_HEIGHT;
-            IceTSizeType viewport_offset_x = 0;
-            IceTSizeType viewport_offset_y = 0;
+        for (si_strategy_idx = 0;
+             si_strategy_idx < num_single_image_strategy;
+             si_strategy_idx++) {
+            IceTEnum single_image_strategy
+                = single_image_strategy_list[si_strategy_idx];
 
-            printf("\nRunning on a %d x %d display.\n", tile_dim, tile_dim);
-            icetResetTiles();
-            for (y = 0; y < tile_dim; y++) {
-                for (x = 0; x < tile_dim; x++) {
-                    icetAddTile((IceTInt)(x*local_width),
-                                (IceTInt)(y*local_height),
-                                local_width,
-                                local_height,
-                                y*tile_dim + x);
-                }
-            }
+            icetSingleImageStrategy(single_image_strategy);
+            printstat("\nUsing %s single image sub-strategy.\n",
+                   icetGetSingleImageStrategyName());
 
-            if (tile_dim > 1) {
-                viewport_width
-                    = rand()%(SCREEN_WIDTH-local_width) + local_width;
-                viewport_height
-                    = rand()%(SCREEN_HEIGHT-local_height) + local_height;
-            }
-            if (viewport_width < SCREEN_WIDTH) {
-                viewport_offset_x = rand()%(SCREEN_WIDTH-viewport_width);
-            }
-            if (viewport_width < SCREEN_HEIGHT) {
-                viewport_offset_y = rand()%(SCREEN_HEIGHT-viewport_height);
-            }
-            
-            glViewport((GLint)viewport_offset_x, (GLint)viewport_offset_y,
-                       (GLsizei)viewport_width, (GLsizei)viewport_height);
-/*          glViewport(0, 0, local_width, local_height); */
-
-            printf("\nDoing color buffer.\n");
-            icetSetColorFormat(ICET_IMAGE_COLOR_RGBA_UBYTE);
-            icetSetDepthFormat(ICET_IMAGE_DEPTH_FLOAT);
-            icetCompositeMode(ICET_COMPOSITE_MODE_Z_BUFFER);
-            icetDisable(ICET_COMPOSITE_ONE_BUFFER);
-            icetDisable(ICET_ORDERED_COMPOSITE);
-
-            printf("Rendering frame.\n");
-            glColor4f(color[0], color[1], color[2], 1.0f);
-            glMatrixMode(GL_PROJECTION);
-            glLoadIdentity();
-            glOrtho(-1.0f,
-                    (GLfloat)((2.0*local_width*tile_dim)/SCREEN_WIDTH-1.0),
-                    -1.0f,
-                    (GLfloat)((2.0*local_height*tile_dim)/SCREEN_HEIGHT-1.0),
-                    -1.0f, 1.0f);
-            glMatrixMode(GL_MODELVIEW);
-            glLoadMatrixf(mat);
-            image = icetGLDrawFrame();
-            swap_buffers();
-
-            if (rank < tile_dim*tile_dim) {
-                if (!compare_color_buffers(local_width, local_height,
-                                           refimage, image, rank)) {
-                    result = TEST_FAILED;
-                }
-            } else {
-                printf("Not a display node.  Not testing image.\n");
-            }
-            check_results(result);
-
-            printf("\nDoing float color buffer.\n");
-            icetSetColorFormat(ICET_IMAGE_COLOR_RGBA_FLOAT);
-            icetSetDepthFormat(ICET_IMAGE_DEPTH_FLOAT);
-            icetCompositeMode(ICET_COMPOSITE_MODE_Z_BUFFER);
-            icetEnable(ICET_COMPOSITE_ONE_BUFFER);
-            icetDisable(ICET_ORDERED_COMPOSITE);
-
-            printf("Rendering frame.\n");
-            glColor4f(color[0], color[1], color[2], 1.0f);
-            glMatrixMode(GL_PROJECTION);
-            glLoadIdentity();
-            glOrtho(-1.0f,
-                    (GLfloat)((2.0*local_width*tile_dim)/SCREEN_WIDTH-1.0),
-                    -1.0f,
-                    (GLfloat)((2.0*local_height*tile_dim)/SCREEN_HEIGHT-1.0),
-                    -1.0f, 1.0f);
-            glMatrixMode(GL_MODELVIEW);
-            glLoadMatrixf(mat);
-            image = icetGLDrawFrame();
-            swap_buffers();
-
-            if (rank < tile_dim*tile_dim) {
-                if (!compare_color_buffers(local_width, local_height,
-                                           refimage, image, rank)) {
-                    result = TEST_FAILED;
-                }
-            } else {
-                printf("Not a display node.  Not testing image.\n");
-            }
-            check_results(result);
-
-            printf("\nDoing depth buffer.\n");
-            icetSetColorFormat(ICET_IMAGE_COLOR_NONE);
-            icetSetDepthFormat(ICET_IMAGE_DEPTH_FLOAT);
-            icetCompositeMode(ICET_COMPOSITE_MODE_Z_BUFFER);
-            icetDisable(ICET_ORDERED_COMPOSITE);
-
-            printf("Rendering frame.\n");
-            glMatrixMode(GL_PROJECTION);
-            glLoadIdentity();
-            glOrtho(-1.0f,
-                    (GLfloat)((2.0*local_width*tile_dim)/SCREEN_WIDTH-1.0),
-                    -1.0f,
-                    (GLfloat)((2.0*local_height*tile_dim)/SCREEN_HEIGHT-1.0),
-                    -1.0f, 1.0f);
-            glMatrixMode(GL_MODELVIEW);
-            glLoadMatrixf(mat);
-            image = icetGLDrawFrame();
-            swap_buffers();
-
-            if (rank < tile_dim*tile_dim) {
-                if (!compare_depth_buffers(local_width, local_height,
-                                           refimage, image, rank)) {
-                    result = TEST_FAILED;
-                }
-            } else {
-                printf("Not a display node.  Not testing image.\n");
-            }
-            check_results(result);
-
-            if (test_ordering) {
-                printf("\nDoing blended color buffer.\n");
-                icetSetColorFormat(ICET_IMAGE_COLOR_RGBA_UBYTE);
-                icetSetDepthFormat(ICET_IMAGE_DEPTH_NONE);
-                icetCompositeMode(ICET_COMPOSITE_MODE_BLEND);
-                icetEnable(ICET_ORDERED_COMPOSITE);
-
-                printf("Rendering frame.\n");
-                glColor4f(0.5f*color[0], 0.5f*color[1], 0.5f*color[2], 0.5f);
-                glMatrixMode(GL_PROJECTION);
-                glLoadIdentity();
-                glOrtho(
-                       -1.0f,
-                       (GLfloat)((2.0*local_width*tile_dim)/SCREEN_WIDTH-1.0),
-                       -1.0f,
-                       (GLfloat)((2.0*local_height*tile_dim)/SCREEN_HEIGHT-1.0),
-                       -1.0f,
-                       1.0f);
-                glMatrixMode(GL_MODELVIEW);
-                glLoadMatrixf(mat);
-                image = icetGLDrawFrame();
-                swap_buffers();
-
-                if (rank < tile_dim*tile_dim) {
-                    if (!compare_color_buffers(local_width, local_height,
-                                               refimage2, image, rank)) {
-                        result = TEST_FAILED;
-                    }
-                } else {
-                    printf("Not a display node.  Not testing image.\n");
-                }
-                check_results(result);
-
-                printf("\nDoing blended float color buffer.\n");
-                icetSetColorFormat(ICET_IMAGE_COLOR_RGBA_FLOAT);
-                icetSetDepthFormat(ICET_IMAGE_DEPTH_NONE);
-                icetCompositeMode(ICET_COMPOSITE_MODE_BLEND);
-                icetEnable(ICET_ORDERED_COMPOSITE);
-
-                printf("Rendering frame.\n");
-                glColor4f(0.5f*color[0], 0.5f*color[1], 0.5f*color[2], 0.5f);
-                glMatrixMode(GL_PROJECTION);
-                glLoadIdentity();
-                glOrtho(
-                       -1.0f,
-                       (GLfloat)((2.0*local_width*tile_dim)/SCREEN_WIDTH-1.0),
-                       -1.0f,
-                       (GLfloat)((2.0*local_height*tile_dim)/SCREEN_HEIGHT-1.0),
-                       -1.0f,
-                       1.0f);
-                glMatrixMode(GL_MODELVIEW);
-                glLoadMatrixf(mat);
-                image = icetGLDrawFrame();
-                swap_buffers();
-
-                if (rank < tile_dim*tile_dim) {
-                    if (!compare_color_buffers(local_width, local_height,
-                                               refimage2, image, rank)) {
-                        result = TEST_FAILED;
-                    }
-                } else {
-                    printf("Not a display node.  Not testing image.\n");
-                }
-                check_results(result);
-            } else {
-                printf("\nStrategy does not support ordering, skipping.\n");
+            for (g_tile_dim = 1;
+                 g_tile_dim*g_tile_dim <= num_proc;
+                 g_tile_dim++) {
+                RandomTransformTryStrategy();
             }
         }
     }
 
-    printf("Cleaning up.\n");
+    printstat("Cleaning up.\n");
     free(image_order);
     free(refbuf);
     free(refbuf2);

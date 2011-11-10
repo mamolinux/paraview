@@ -14,6 +14,8 @@
 #include <IceTDevProjections.h>
 #include <IceTDevState.h>
 #include <IceTDevDiagnostics.h>
+#include <IceTDevMatrix.h>
+#include <IceTDevTiming.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -34,9 +36,11 @@
 #define ICET_IMAGE_DATA(image) \
     ((IceTVoid *)&(ICET_IMAGE_HEADER(image)[ICET_IMAGE_DATA_START_INDEX]))
 
-#define INACTIVE_RUN_LENGTH(rl) (((IceTUShort *)(rl))[0])
-#define ACTIVE_RUN_LENGTH(rl)   (((IceTUShort *)(rl))[1])
-#define RUN_LENGTH_SIZE         (2*sizeof(IceTUShort))
+typedef IceTUnsignedInt32 IceTRunLengthType;
+
+#define INACTIVE_RUN_LENGTH(rl) (((IceTRunLengthType *)(rl))[0])
+#define ACTIVE_RUN_LENGTH(rl)   (((IceTRunLengthType *)(rl))[1])
+#define RUN_LENGTH_SIZE         ((IceTSizeType)(2*sizeof(IceTRunLengthType)))
 
 #ifdef DEBUG
 static void ICET_TEST_IMAGE_HEADER(IceTImage image)
@@ -51,10 +55,12 @@ static void ICET_TEST_IMAGE_HEADER(IceTImage image)
 }
 static void ICET_TEST_SPARSE_IMAGE_HEADER(IceTSparseImage image)
 {
-    if (    ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]
-         != ICET_SPARSE_IMAGE_MAGIC_NUM ) {
-        icetRaiseError("Detected invalid image header.",
-                       ICET_SANITY_CHECK_FAIL);
+    if (!icetSparseImageIsNull(image)) {
+        if (    ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]
+            != ICET_SPARSE_IMAGE_MAGIC_NUM ) {
+            icetRaiseError("Detected invalid image header.",
+                           ICET_SANITY_CHECK_FAIL);
+        }
     }
 }
 #else /*DEBUG*/
@@ -69,6 +75,18 @@ static void ICET_TEST_SPARSE_IMAGE_HEADER(IceTSparseImage image)
 #define MAX(x, y)       ((x) < (y) ? (y) : (x))
 #endif
 
+#define BIT_REVERSE(result, x, max_val_plus_one)                              \
+{                                                                             \
+    int placeholder;                                                          \
+    int input = (x);                                                          \
+    (result) = 0;                                                             \
+    for (placeholder=0x0001; placeholder<max_val_plus_one; placeholder<<=1) { \
+        (result) <<= 1;                                                       \
+        (result) += input & 0x0001;                                           \
+        input >>= 1;                                                          \
+    }                                                                         \
+}
+
 #ifdef _MSC_VER
 #pragma warning(disable:4055)
 #endif
@@ -76,6 +94,99 @@ static void ICET_TEST_SPARSE_IMAGE_HEADER(IceTSparseImage image)
 /* Returns the size, in bytes, of a color/depth value for a single pixel. */
 static IceTSizeType colorPixelSize(IceTEnum color_format);
 static IceTSizeType depthPixelSize(IceTEnum depth_format);
+
+/* Given a sparse image and a pointer to the end of the data, fill in the entry
+   for the actual buffer size. */
+static void icetSparseImageSetActualSize(IceTSparseImage image,
+                                         const IceTVoid *data_end);
+
+/* Given a pointer to a data element in a sparse image data buffer, the amount
+ * of inactive pixels before this data element, and the number of active pixels
+ * until the next run length, advance the pointer for the number of pixels given
+ * and update the inactive and active parameters.  Note that the pointer may
+ * point to a run length entry if the number of active is set to zero.  If
+ * out_data_p is non-NULL, the data will also be written, in sparse format, to
+ * the data pointed there and advanced.  It is up to the calling method to
+ * handle the sparse image header.  The parameters mean the following.
+ *
+ * in_data_p (input/output): Points to the data part of a sparse image.
+ *     This is where data will be read from.  When this function returns,
+ *     this parameter will be set after the last data point read.
+ * inactive_before_p (input/output): The input may be in the middle of a
+ *     run length.  The number of inactive to be considered before in_data_p
+ *     should be passed here.  Likewise, this parameter will be set based on
+ *     where the data lies upon completion.
+ * active_till_next_runl_p (input/output): The input may be in the middle of
+ *     a run length.  The number of active pixels the advance in_data_p
+ *     before getting to the next run length is passed in here.  If this is
+ *     set to 0, then in_data_p must point to a run length (or be passed the
+ *     edge of the image).  This parameter will be set based on where the
+ *     data lies upon completion.
+ * last_in_run_length_p (output): If non-NULL, the location of the last run
+ *     length read from the input is stored here.  The intention is that
+ *     an in-place copy may need to modify this run length.
+ * pixels_to_skip (input): The number of pixels to advance (and optionally
+ *     copy) in_data_p (and inactive_before_p and active_till_next_runl_p).
+ * pixel_size (input): The size, in bytes, for the data of each pixel.
+ * out_data_p (input/output): If the intention is to copy the data, this
+ *     points to the end of a data part of another sparse image.  The
+ *     scanned pixels will be copied to this buffer.  This parameter will
+ *     be set to the location after where the portion of data is copied.
+ *     This parameter is optional.  If set to NULL, it is ignored and no
+ *     data is copied.
+ * out_run_length_p (input/output): The output may be in the middle of a
+ *     run length.  If so, this parameter can point to the last run length
+ *     already in the output.  Likewise, this parameter will be set to point
+ *     to the last run length.  This parameter is optional.  If set to NULL,
+ *     it is assumed that out_data_p will initially point to a run length.
+ *     This parameter is ignored if out_data_p is NULL.
+ */   
+static void icetSparseImageScanPixels(const IceTVoid **in_data_p,
+                                      IceTSizeType *inactive_before_p,
+                                      IceTSizeType *active_till_next_runl_p,
+                                      IceTVoid **last_in_run_length_p,
+                                      IceTSizeType pixels_to_skip,
+                                      IceTSizeType pixel_size,
+                                      IceTVoid **out_data_p,
+                                      IceTVoid **out_run_length_p);
+
+/* Similar calling structure as icetSparseImageScanPixels except that the
+   data is also copied to out_image. */
+static void icetSparseImageCopyPixelsInternal(
+                                          const IceTVoid **data_p,
+                                          IceTSizeType *inactive_before_p,
+                                          IceTSizeType *active_till_next_runl_p,
+                                          IceTSizeType pixels_to_copy,
+                                          IceTSizeType pixel_size,
+                                          IceTSparseImage out_image);
+
+/* Similar to icetSparseImageCopyPixelsInternal except that data_p should be
+   pointing to the entry of the data in out_image and the inactive_before and
+   active_till_next_runl should be 0.  The pixels in the input (and output since
+   they are the same) will be skipped as normal except that the header
+   information and last run length for the image will be adjusted so that it is
+   equivalent to a copy. */
+static void icetSparseImageCopyPixelsInPlaceInternal(
+                                          const IceTVoid **data_p,
+                                          IceTSizeType *inactive_before_p,
+                                          IceTSizeType *active_till_next_runl_p,
+                                          IceTSizeType pixels_to_copy,
+                                          IceTSizeType pixel_size,
+                                          IceTSparseImage out_image);
+
+/* Choose the partitions (defined by offsets) for the given number of partitions
+   and size.  The partitions are choosen such that if given a power of 2 as the
+   number of partitions, you will get the same partitions if you recursively
+   partition the size by 2s.  That is, creating 4 partitions is equivalent to
+   creating 2 partitions and then recursively creating 2 more partitions.  If
+   the size does not split evenly by 4, the remainder will be divided amongst
+   the partitions in the same way. */
+static void icetSparseImageSplitChoosePartitions(
+                                           IceTInt num_partitions,
+                                           IceTSizeType eventual_num_partitions,
+                                           IceTSizeType size,
+                                           IceTSizeType first_offset,
+                                           IceTSizeType *offsets);
 
 /* Renders the geometry for a tile and returns an image of the rendered data.
    If IceT determines that it is most efficient to render the data directly to
@@ -159,16 +270,30 @@ IceTSizeType icetSparseImageBufferSizeType(IceTEnum color_format,
                                            IceTSizeType width,
                                            IceTSizeType height)
 {
-  /* Sparse images are designed to never take more than the same size of a full
-     image plus the space of 2 run lengths per 0xFFFF (65,535) pixels.  This
-     occurs when there are no inactive pixels (hence all data is stored plus the
-     necessary run lengths, where the largest run length is 0xFFFF so it can fit
-     into a 16-bit integer).  Even in the pathalogical case where every run
-     length is 1, we are still never any more than that because the 2
-     active/inactive run lengths are packed into 2-bit shorts, which total takes
-     no more space than a color or depth value for a single pixel. */
-    return (  2*sizeof(IceTUShort)*((width*height)/0xFFFF + 1)
+    IceTSizeType size;
+    IceTSizeType pixel_size;
+
+    /* A sparse image full of active pixels will be the same size as a full
+       image plus a set of run lengths. */
+    size = (  RUN_LENGTH_SIZE
             + icetImageBufferSizeType(color_format,depth_format,width,height) );
+
+    /* For most common image formats, this is as large as the sparse image may
+       be.  When the size of the run length pair is no bigger than the size of a
+       pixel (the amount of data saved by writing the run lengths), then even in
+       the pathological case of every other pixel being active.  However, it is
+       possible that the run lengths take more space to store than the pixel
+       data.  Thus, if there is an inactive run length of one, it is possible to
+       have the data set a little bigger.  It is extremely unlikely to need this
+       much memory, but we will have to allocate it just in case.  I suppose we
+       could change the compress functions to not allow run lengths of size 1,
+       but that could increase the time to compress and would definitely
+       increase the complexity of the code. */
+    pixel_size = colorPixelSize(color_format) + depthPixelSize(depth_format);
+    if (pixel_size < RUN_LENGTH_SIZE) {
+        size += (RUN_LENGTH_SIZE - pixel_size)*((width*height+1)/2);
+    }
+    return size;
 }
 
 IceTImage icetGetStateBufferImage(IceTEnum pname,
@@ -306,6 +431,22 @@ IceTSparseImage icetSparseImageAssignBuffer(IceTVoid *buffer,
     icetClearSparseImage(image);
 
     return image;
+}
+
+IceTSparseImage icetSparseImageNull(void)
+{
+    IceTSparseImage image;
+    image.opaque_internals = NULL;
+    return image;
+}
+
+IceTBoolean icetSparseImageIsNull(const IceTSparseImage image)
+{
+    if (image.opaque_internals == NULL) {
+        return ICET_TRUE;
+    } else {
+        return ICET_FALSE;
+    }
 }
 
 void icetImageAdjustForOutput(IceTImage image)
@@ -474,6 +615,19 @@ void icetSparseImageSetDimensions(IceTSparseImage image,
 
   /* Make sure the runlengths are valid. */
     icetClearSparseImage(image);
+}
+
+static void icetSparseImageSetActualSize(IceTSparseImage image,
+                                         const IceTVoid *data_end)
+{
+    /* Compute the actual number of bytes used to store the image. */
+    IceTPointerArithmetic buffer_begin
+        =(IceTPointerArithmetic)ICET_IMAGE_HEADER(image);
+    IceTPointerArithmetic buffer_end
+        =(IceTPointerArithmetic)data_end;
+    IceTPointerArithmetic compressed_size = buffer_end - buffer_begin;
+    ICET_IMAGE_HEADER(image)[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX]
+        = (IceTInt)compressed_size;
 }
 
 const IceTVoid *icetImageGetColorConstVoid(const IceTImage image,
@@ -1009,6 +1163,16 @@ void icetSparseImagePackageForSend(IceTSparseImage image,
 {
     ICET_TEST_SPARSE_IMAGE_HEADER(image);
 
+    if (icetSparseImageIsNull(image)) {
+        /* Should we return a Null pointer and 0 size without error?
+           Would all versions of MPI accept that? */
+        icetRaiseError("Cannot package NULL image for send.",
+                       ICET_INVALID_VALUE);
+        *buffer = NULL;
+        *size = 0;
+        return;
+    }
+
     *buffer = image.opaque_internals;
     *size = ICET_IMAGE_HEADER(image)[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX];
 }
@@ -1066,6 +1230,574 @@ IceTSparseImage icetSparseImageUnpackageFromReceive(IceTVoid *buffer)
     return image;
 }
 
+IceTBoolean icetSparseImageEqual(const IceTSparseImage image1,
+                                 const IceTSparseImage image2)
+{
+    return image1.opaque_internals == image2.opaque_internals;
+}
+
+static void icetSparseImageScanPixels(const IceTVoid **in_data_p,
+                                      IceTSizeType *inactive_before_p,
+                                      IceTSizeType *active_till_next_runl_p,
+                                      IceTVoid **last_in_run_length_p,
+                                      IceTSizeType pixels_to_skip,
+                                      IceTSizeType pixel_size,
+                                      IceTVoid **out_data_p,
+                                      IceTVoid **out_run_length_p)
+{
+    const IceTByte *in_data = *in_data_p; /* IceTByte for byte-pointer arithmetic. */
+    IceTSizeType inactive_before = *inactive_before_p;
+    IceTSizeType active_till_next_runl = *active_till_next_runl_p;
+    IceTSizeType pixels_left = pixels_to_skip;
+    const IceTVoid *last_in_run_length = NULL;
+    IceTByte *out_data;
+    IceTVoid *last_out_run_length;
+
+    if (pixels_left < 1) { return; }    /* Nothing to do. */
+
+#define ADVANCE_OUT_RUN_LENGTH()                        \
+    {                                                   \
+        last_out_run_length = out_data;                 \
+        out_data += RUN_LENGTH_SIZE;                    \
+        INACTIVE_RUN_LENGTH(last_out_run_length) = 0;   \
+        ACTIVE_RUN_LENGTH(last_out_run_length) = 0;     \
+    }        
+
+    if (out_data_p != NULL) {
+        out_data = *out_data_p;
+        if (out_run_length_p != NULL) {
+            last_out_run_length = *out_run_length_p;
+        } else /* out_run_length_p == NULL */ {
+            ADVANCE_OUT_RUN_LENGTH();
+        }
+    } else /* out_data_p == NULL */ {
+        out_data = NULL;
+        last_out_run_length = NULL;
+    }
+
+    while (pixels_left > 0) {
+        IceTSizeType count;
+        if ((inactive_before == 0) && (active_till_next_runl == 0)) {
+            last_in_run_length = in_data;
+            inactive_before = INACTIVE_RUN_LENGTH(in_data);
+            active_till_next_runl = ACTIVE_RUN_LENGTH(in_data);
+            in_data += RUN_LENGTH_SIZE;
+        }
+
+        count = MIN(inactive_before, pixels_left);
+        if (count > 0) {
+            if (out_data != NULL) {
+                if (ACTIVE_RUN_LENGTH(last_out_run_length) > 0) {
+                    ADVANCE_OUT_RUN_LENGTH();
+                }
+                INACTIVE_RUN_LENGTH(last_out_run_length) += count;
+            }
+            inactive_before -= count;
+            pixels_left -= count;
+        }
+
+        count = MIN(active_till_next_runl, pixels_left);
+        if (count > 0) {
+            if (out_data != NULL) {
+                ACTIVE_RUN_LENGTH(last_out_run_length) += count;
+                memcpy(out_data, in_data, count*pixel_size);
+                out_data += count*pixel_size;
+            }
+            in_data += count*pixel_size;
+            active_till_next_runl -= count;
+            pixels_left -= count;
+        }
+    }
+    if (pixels_left < 0) {
+        icetRaiseError("Miscounted pixels", ICET_SANITY_CHECK_FAIL);
+    }
+
+    *in_data_p = in_data;
+    *inactive_before_p = inactive_before;
+    *active_till_next_runl_p = active_till_next_runl;
+    if (last_in_run_length_p) {
+        *last_in_run_length_p = (IceTVoid *)last_in_run_length;
+    }
+    if (out_data_p) {
+        *out_data_p = out_data;
+    }
+    if (out_run_length_p) {
+        *out_run_length_p = last_out_run_length;
+    }
+
+#undef ADVANCE_OUT_RUN_LENGTH
+}
+
+static void icetSparseImageCopyPixelsInternal(
+                                          const IceTVoid **in_data_p,
+                                          IceTSizeType *inactive_before_p,
+                                          IceTSizeType *active_till_next_runl_p,
+                                          IceTSizeType pixels_to_copy,
+                                          IceTSizeType pixel_size,
+                                          IceTSparseImage out_image)
+{
+    IceTVoid *out_data = ICET_IMAGE_DATA(out_image);
+
+    icetSparseImageSetDimensions(out_image, pixels_to_copy, 1);
+
+    icetSparseImageScanPixels(in_data_p,
+                              inactive_before_p,
+                              active_till_next_runl_p,
+                              NULL,
+                              pixels_to_copy,
+                              pixel_size,
+                              &out_data,
+                              NULL);
+
+    icetSparseImageSetActualSize(out_image, out_data);
+}
+
+static void icetSparseImageCopyPixelsInPlaceInternal(
+                                          const IceTVoid **in_data_p,
+                                          IceTSizeType *inactive_before_p,
+                                          IceTSizeType *active_till_next_runl_p,
+                                          IceTSizeType pixels_to_copy,
+                                          IceTSizeType pixel_size,
+                                          IceTSparseImage out_image)
+{
+    IceTVoid *last_run_length = NULL;
+
+#ifdef DEBUG
+    if (   (*in_data_p != ICET_IMAGE_DATA(out_image))
+        || (*inactive_before_p != 0)
+        || (*active_till_next_runl_p != 0) ) {
+        icetRaiseError("icetSparseImageCopyPixelsInPlaceInternal not called"
+                       " at beginning of buffer.",
+                       ICET_SANITY_CHECK_FAIL);
+    }
+#endif
+
+    icetSparseImageScanPixels(in_data_p,
+                              inactive_before_p,
+                              active_till_next_runl_p,
+                              &last_run_length,
+                              pixels_to_copy,
+                              pixel_size,
+                              NULL,
+                              NULL);
+
+    ICET_IMAGE_HEADER(out_image)[ICET_IMAGE_WIDTH_INDEX]
+        = (IceTInt)pixels_to_copy;
+    ICET_IMAGE_HEADER(out_image)[ICET_IMAGE_HEIGHT_INDEX] = (IceTInt)1;
+
+    if (last_run_length != NULL) {
+        INACTIVE_RUN_LENGTH(last_run_length) -= *inactive_before_p;
+        ACTIVE_RUN_LENGTH(last_run_length) -= *active_till_next_runl_p;
+    }
+
+    icetSparseImageSetActualSize(out_image, *in_data_p);
+}
+
+void icetSparseImageCopyPixels(const IceTSparseImage in_image,
+                               IceTSizeType in_offset,
+                               IceTSizeType num_pixels,
+                               IceTSparseImage out_image)
+{
+    IceTEnum color_format;
+    IceTEnum depth_format;
+    IceTSizeType pixel_size;
+
+    const IceTVoid *in_data;
+    IceTSizeType start_inactive;
+    IceTSizeType start_active;
+
+    icetTimingCompressBegin();
+
+    color_format = icetSparseImageGetColorFormat(in_image);
+    depth_format = icetSparseImageGetDepthFormat(in_image);
+    if (   (color_format != icetSparseImageGetColorFormat(out_image))
+        || (depth_format != icetSparseImageGetDepthFormat(out_image)) ) {
+        icetRaiseError("Cannot copy pixels of images with different formats.",
+                       ICET_INVALID_VALUE);
+        icetTimingCompressEnd();
+        return;
+    }
+
+    if (   (in_offset == 0)
+        && (num_pixels == icetSparseImageGetNumPixels(in_image)) ) {
+        /* Special case, copying image in its entirety.  Using the standard
+         * method will work, but doing a raw data copy can be faster. */
+        IceTSizeType bytes_to_copy
+            = ICET_IMAGE_HEADER(in_image)[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX];
+        IceTSizeType max_pixels
+            = ICET_IMAGE_HEADER(out_image)[ICET_IMAGE_MAX_NUM_PIXELS_INDEX];
+
+        ICET_TEST_SPARSE_IMAGE_HEADER(out_image);
+
+        if (max_pixels < num_pixels) {
+            icetRaiseError("Cannot set an image size to greater than what the"
+                           " image was originally created.",
+                           ICET_INVALID_VALUE);
+            icetTimingCompressEnd();
+            return;
+        }
+
+        memcpy(ICET_IMAGE_HEADER(out_image),
+               ICET_IMAGE_HEADER(in_image),
+               bytes_to_copy);
+
+        ICET_IMAGE_HEADER(out_image)[ICET_IMAGE_MAX_NUM_PIXELS_INDEX]
+            = max_pixels;
+
+        icetTimingCompressEnd();
+        return;
+    }
+
+    pixel_size = colorPixelSize(color_format) + depthPixelSize(depth_format);
+
+    in_data = ICET_IMAGE_DATA(in_image);
+    start_inactive = start_active = 0;
+    icetSparseImageScanPixels(&in_data,
+                              &start_inactive,
+                              &start_active,
+                              NULL,
+                              in_offset,
+                              pixel_size,
+                              NULL,
+                              NULL);
+
+    icetSparseImageCopyPixelsInternal(&in_data,
+                                      &start_inactive,
+                                      &start_active,
+                                      num_pixels,
+                                      pixel_size,
+                                      out_image);
+
+    icetTimingCompressEnd();
+}
+
+IceTSizeType icetSparseImageSplitPartitionNumPixels(
+                                                IceTSizeType input_num_pixels,
+                                                IceTInt num_partitions,
+                                                IceTInt eventual_num_partitions)
+{
+    IceTInt sub_partitions = eventual_num_partitions/num_partitions;
+
+#ifdef DEBUG
+    if (eventual_num_partitions%num_partitions != 0) {
+        icetRaiseError("num_partitions not a factor"
+                       " of eventual_num_partitions.",
+                       ICET_INVALID_VALUE);
+    }
+#endif
+
+    return input_num_pixels/num_partitions + sub_partitions;
+}
+
+static void icetSparseImageSplitChoosePartitions(
+                                                IceTInt num_partitions,
+                                                IceTInt eventual_num_partitions,
+                                                IceTSizeType size,
+                                                IceTSizeType first_offset,
+                                                IceTSizeType *offsets)
+{
+    IceTSizeType remainder = size%eventual_num_partitions;
+    IceTInt sub_partitions = eventual_num_partitions/num_partitions;
+    IceTSizeType partition_lower_size
+        = (size/eventual_num_partitions)*sub_partitions;
+    IceTSizeType this_offset = first_offset;
+    IceTInt partition_idx;
+
+#ifdef DEBUG
+    if (eventual_num_partitions%num_partitions != 0) {
+        icetRaiseError("num_partitions not a factor"
+                       " of eventual_num_partitions.",
+                       ICET_INVALID_VALUE);
+    }
+#endif
+
+    for (partition_idx = 0; partition_idx < num_partitions; partition_idx++) {
+        offsets[partition_idx] = this_offset;
+        this_offset += partition_lower_size;
+        if (remainder > sub_partitions) {
+            this_offset += sub_partitions;
+            remainder -= sub_partitions;
+        } else {
+            this_offset += remainder;
+            remainder = 0;
+        }
+    }
+}
+
+void icetSparseImageSplit(const IceTSparseImage in_image,
+                          IceTSizeType in_image_offset,
+                          IceTInt num_partitions,
+                          IceTInt eventual_num_partitions,
+                          IceTSparseImage *out_images,
+                          IceTSizeType *offsets)
+{
+    IceTSizeType total_num_pixels;
+
+    IceTEnum color_format;
+    IceTEnum depth_format;
+    IceTSizeType pixel_size;
+
+    const IceTVoid *in_data;
+    IceTSizeType start_inactive;
+    IceTSizeType start_active;
+
+    IceTInt partition;
+
+    icetTimingCompressBegin();
+
+    if (num_partitions < 2) {
+        icetRaiseError("It does not make sense to call icetSparseImageSplit"
+                       " with less than 2 partitions.",
+                       ICET_INVALID_VALUE);
+        icetTimingCompressEnd();
+        return;
+    }
+
+    total_num_pixels = icetSparseImageGetNumPixels(in_image);
+
+    color_format = icetSparseImageGetColorFormat(in_image);
+    depth_format = icetSparseImageGetDepthFormat(in_image);
+    pixel_size = colorPixelSize(color_format) + depthPixelSize(depth_format);
+
+    in_data = ICET_IMAGE_DATA(in_image);
+    start_inactive = start_active = 0;
+
+    icetSparseImageSplitChoosePartitions(num_partitions,
+                                         eventual_num_partitions,
+                                         total_num_pixels,
+                                         in_image_offset,
+                                         offsets);
+
+    for (partition = 0; partition < num_partitions; partition++) {
+        IceTSparseImage out_image = out_images[partition];
+        IceTSizeType partition_num_pixels;
+
+        if (   (color_format != icetSparseImageGetColorFormat(out_image))
+            || (depth_format != icetSparseImageGetDepthFormat(out_image)) ) {
+            icetRaiseError("Cannot copy pixels of images with different"
+                           " formats.",
+                           ICET_INVALID_VALUE);
+            icetTimingCompressEnd();
+            return;
+        }
+
+        if (partition < num_partitions-1) {
+            partition_num_pixels = offsets[partition+1] - offsets[partition];
+        } else {
+            partition_num_pixels
+                = total_num_pixels + in_image_offset - offsets[partition];
+        }
+
+        if (icetSparseImageEqual(in_image, out_image)) {
+            if (partition == 0) {
+                icetSparseImageCopyPixelsInPlaceInternal(&in_data,
+                                                         &start_inactive,
+                                                         &start_active,
+                                                         partition_num_pixels,
+                                                         pixel_size,
+                                                         out_image);
+            } else {
+                icetRaiseError("icetSparseImageSplit copy in place only allowed"
+                               " in first partition.",
+                               ICET_INVALID_VALUE);
+            }
+        } else {
+            icetSparseImageCopyPixelsInternal(&in_data,
+                                              &start_inactive,
+                                              &start_active,
+                                              partition_num_pixels,
+                                              pixel_size,
+                                              out_image);
+        }
+    }
+
+#ifdef DEBUG
+    if (   (start_inactive != 0)
+        || (start_active != 0) ) {
+        icetRaiseError("Counting problem.", ICET_SANITY_CHECK_FAIL);
+    }
+#endif
+
+    icetTimingCompressEnd();
+}
+
+void icetSparseImageInterlace(const IceTSparseImage in_image,
+                              IceTInt eventual_num_partitions,
+                              IceTEnum scratch_state_buffer,
+                              IceTSparseImage out_image)
+{
+    IceTSizeType num_pixels = icetSparseImageGetNumPixels(in_image);
+    IceTEnum color_format = icetSparseImageGetColorFormat(in_image);
+    IceTEnum depth_format = icetSparseImageGetDepthFormat(in_image);
+    IceTSizeType lower_partition_size = num_pixels/eventual_num_partitions;
+    IceTSizeType remaining_pixels = num_pixels%eventual_num_partitions;
+    IceTSizeType pixel_size;
+    IceTInt original_partition_idx;
+    IceTInt interlaced_partition_idx;
+    const IceTVoid **in_data_array;
+    IceTSizeType *inactive_before_array;
+    IceTSizeType *active_till_next_runl_array;
+    const IceTVoid *in_data;
+    IceTVoid *out_data;
+    IceTSizeType inactive_before;
+    IceTSizeType active_till_next_runl;
+    IceTVoid *last_run_length;
+
+    /* Special case, nothing to do. */
+    if (eventual_num_partitions < 2) {
+        icetSparseImageCopyPixels(in_image, 0, num_pixels, out_image);
+        return;
+    }
+
+    if (   (color_format != icetSparseImageGetColorFormat(out_image))
+        || (depth_format != icetSparseImageGetDepthFormat(out_image)) ) {
+        icetRaiseError("Cannot copy pixels of images with different formats.",
+                       ICET_INVALID_VALUE);
+        return;
+    }
+
+    pixel_size = colorPixelSize(color_format) + depthPixelSize(depth_format);
+
+    {
+        IceTByte *buffer = icetGetStateBuffer(
+                              scratch_state_buffer,
+                                eventual_num_partitions*sizeof(IceTVoid*)
+                              + 2*eventual_num_partitions*sizeof(IceTSizeType));
+        in_data_array = (const IceTVoid **)buffer;
+        inactive_before_array
+            = (IceTSizeType *)(  buffer
+                               + eventual_num_partitions*sizeof(IceTVoid*));
+        active_till_next_runl_array
+            = inactive_before_array + eventual_num_partitions;
+    }
+
+    /* Run through the input data and figure out where each interlaced
+       partition needs to read from. */
+    in_data = ICET_IMAGE_DATA(in_image);
+    inactive_before = 0;
+    active_till_next_runl = 0;
+    for (original_partition_idx = 0;
+         original_partition_idx < eventual_num_partitions;
+         original_partition_idx++) {
+        IceTSizeType pixels_to_skip;
+
+        BIT_REVERSE(interlaced_partition_idx,
+                    original_partition_idx,
+                    eventual_num_partitions);
+        if (eventual_num_partitions <= interlaced_partition_idx) {
+            interlaced_partition_idx = original_partition_idx;
+        }
+
+        pixels_to_skip = lower_partition_size;
+        if (interlaced_partition_idx < remaining_pixels) {
+            pixels_to_skip += 1;
+        }
+
+        in_data_array[interlaced_partition_idx] = in_data;
+        inactive_before_array[interlaced_partition_idx] = inactive_before;
+        active_till_next_runl_array[interlaced_partition_idx]
+            = active_till_next_runl;
+
+        if (original_partition_idx < eventual_num_partitions-1) {
+            icetSparseImageScanPixels((const IceTVoid**)&in_data,
+                                      &inactive_before,
+                                      &active_till_next_runl,
+                                      NULL,
+                                      pixels_to_skip,
+                                      pixel_size,
+                                      NULL,
+                                      NULL);
+        }
+    }
+
+    /* Set up output image. */
+    icetSparseImageSetDimensions(out_image,
+                                 icetSparseImageGetWidth(in_image),
+                                 icetSparseImageGetHeight(in_image));
+    out_data = ICET_IMAGE_DATA(out_image);
+    INACTIVE_RUN_LENGTH(out_data) = 0;
+    ACTIVE_RUN_LENGTH(out_data) = 0;
+    last_run_length = out_data;
+    out_data = (IceTByte*)out_data + RUN_LENGTH_SIZE;
+
+    for (interlaced_partition_idx = 0;
+         interlaced_partition_idx < eventual_num_partitions;
+         interlaced_partition_idx++) {
+        IceTSizeType pixels_left;
+
+        pixels_left = lower_partition_size;
+        if (interlaced_partition_idx < remaining_pixels) {
+            pixels_left += 1;
+        }
+
+        in_data = in_data_array[interlaced_partition_idx];
+        inactive_before = inactive_before_array[interlaced_partition_idx];
+        active_till_next_runl
+            = active_till_next_runl_array[interlaced_partition_idx];
+
+        icetSparseImageScanPixels((const IceTVoid **)&in_data,
+                                  &inactive_before,
+                                  &active_till_next_runl,
+                                  NULL,
+                                  pixels_left,
+                                  pixel_size,
+                                  (IceTVoid **)&out_data,
+                                  &last_run_length);
+    }
+
+    icetSparseImageSetActualSize(out_image, out_data);
+}
+
+IceTSizeType icetGetInterlaceOffset(IceTInt partition_index,
+                                    IceTInt eventual_num_partitions,
+                                    IceTSizeType original_image_size)
+{
+    IceTSizeType lower_partition_size;
+    IceTSizeType remaining_pixels;
+    IceTSizeType offset;
+    IceTInt original_partition_idx;
+
+    if ((partition_index < 0) || (eventual_num_partitions <= partition_index)) {
+        icetRaiseError("Invalid partition for interlace offset",
+                       ICET_INVALID_VALUE);
+        return 0;
+    }
+
+    lower_partition_size = original_image_size/eventual_num_partitions;
+    remaining_pixels = original_image_size%eventual_num_partitions;
+
+    offset = 0;
+    for (original_partition_idx = 0;
+         original_partition_idx < eventual_num_partitions;
+         original_partition_idx++) {
+        IceTInt interlaced_partition_idx;
+        IceTSizeType partition_size;
+
+        BIT_REVERSE(interlaced_partition_idx,
+                    original_partition_idx,
+                    eventual_num_partitions);
+        if (eventual_num_partitions <= interlaced_partition_idx) {
+            interlaced_partition_idx = original_partition_idx;
+        }
+
+        if (interlaced_partition_idx == partition_index) {
+            /* Found any partitions before this one. */
+            return offset;
+        }
+
+        partition_size = lower_partition_size;
+        if (interlaced_partition_idx < remaining_pixels) {
+            partition_size += 1;
+        }
+
+        offset += partition_size;
+    }
+
+    /* Should never get here. */
+    icetRaiseError("Could not find partition index.", ICET_SANITY_CHECK_FAIL);
+    return 0;
+}
+
 void icetClearImage(IceTImage image)
 {
     IceTInt region[4] = {0, 0, 0, 0};
@@ -1075,23 +1807,17 @@ void icetClearImage(IceTImage image)
 void icetClearSparseImage(IceTSparseImage image)
 {
     IceTByte *data;
-    IceTSizeType p;
 
     ICET_TEST_SPARSE_IMAGE_HEADER(image);
 
+    if (icetSparseImageIsNull(image)) { return; }
+
     /* Use IceTByte for byte-based pointer arithmetic. */
     data = ICET_IMAGE_DATA(image);
-    p = icetSparseImageGetNumPixels(image);
-
-    while (p > 0xFFFF) {
-        INACTIVE_RUN_LENGTH(data) = 0xFFFF;
-        ACTIVE_RUN_LENGTH(data) = 0;
-        data += RUN_LENGTH_SIZE;
-        p -= 0xFFFF;
-    }
-
-    INACTIVE_RUN_LENGTH(data) = (IceTUShort)p;
+    INACTIVE_RUN_LENGTH(data) = icetSparseImageGetNumPixels(image);
     ACTIVE_RUN_LENGTH(data) = 0;
+
+    icetSparseImageSetActualSize(image, data+RUN_LENGTH_SIZE);
 }
 
 void icetSetColorFormat(IceTEnum color_format)
@@ -1142,11 +1868,9 @@ void icetSetDepthFormat(IceTEnum depth_format)
 void icetGetTileImage(IceTInt tile, IceTImage image)
 {
     IceTInt screen_viewport[4], target_viewport[4];
-    IceTInt *viewports;
+    const IceTInt *viewports;
     IceTSizeType width, height;
     IceTImage rendered_image;
-    IceTDouble read_time;
-    IceTDouble timer;
 
     viewports = icetUnsafeStateGetInteger(ICET_TILE_VIEWPORTS);
     width = viewports[4*tile+2];
@@ -1155,7 +1879,7 @@ void icetGetTileImage(IceTInt tile, IceTImage image)
 
     rendered_image = renderTile(tile, screen_viewport, target_viewport, image);
 
-    timer = icetWallTime();
+    icetTimingBufferReadBegin();
 
     if (icetImageEqual(rendered_image, image)) {
       /* Check to make sure the screen and target viewports are also equal. */
@@ -1174,16 +1898,14 @@ void icetGetTileImage(IceTInt tile, IceTImage image)
 
     icetImageClearAroundRegion(image, target_viewport);
 
-    icetGetDoublev(ICET_BUFFER_READ_TIME, &read_time);
-    read_time += icetWallTime() - timer;
-    icetStateSetDouble(ICET_BUFFER_READ_TIME, read_time);
+    icetTimingBufferReadEnd();
 }
 
 void icetGetCompressedTileImage(IceTInt tile, IceTSparseImage compressed_image)
 {
     IceTInt screen_viewport[4], target_viewport[4];
     IceTImage raw_image;
-    IceTInt *viewports;
+    const IceTInt *viewports;
     IceTSizeType width, height;
     IceTSizeType space_left, space_right, space_bottom, space_top;
 
@@ -1194,6 +1916,12 @@ void icetGetCompressedTileImage(IceTInt tile, IceTSparseImage compressed_image)
 
     raw_image = renderTile(tile, screen_viewport, target_viewport,
                            icetImageNull());
+
+    if ((target_viewport[2] < 1) || (target_viewport[3] < 1)) {
+        /* Tile empty.  Just clear result. */
+        icetClearSparseImage(compressed_image);
+        return;
+    }
 
     space_left = target_viewport[0];
     space_right = width - target_viewport[2] - space_left;
@@ -1252,16 +1980,66 @@ void icetCompressSubImage(const IceTImage image,
 void icetDecompressImage(const IceTSparseImage compressed_image,
                          IceTImage image)
 {
-    ICET_TEST_IMAGE_HEADER(image);
-    ICET_TEST_SPARSE_IMAGE_HEADER(compressed_image);
-
     icetImageSetDimensions(image,
                            icetSparseImageGetWidth(compressed_image),
                            icetSparseImageGetHeight(compressed_image));
 
+    icetDecompressSubImage(compressed_image, 0, image);
+}
+
+void icetDecompressSubImage(const IceTSparseImage compressed_image,
+                            IceTSizeType offset,
+                            IceTImage image)
+{
+    ICET_TEST_IMAGE_HEADER(image);
+    ICET_TEST_SPARSE_IMAGE_HEADER(compressed_image);
+
 #define INPUT_SPARSE_IMAGE      compressed_image
 #define OUTPUT_IMAGE            image
 #define TIME_DECOMPRESSION
+#define OFFSET                  offset
+#define PIXEL_COUNT             icetSparseImageGetNumPixels(compressed_image)
+#include "decompress_func_body.h"
+}
+
+void icetDecompressImageCorrectBackground(const IceTSparseImage compressed_image,
+                                          IceTImage image)
+{
+    icetImageSetDimensions(image,
+                           icetSparseImageGetWidth(compressed_image),
+                           icetSparseImageGetHeight(compressed_image));
+
+    icetDecompressSubImageCorrectBackground(compressed_image, 0, image);
+}
+
+void icetDecompressSubImageCorrectBackground(
+                                         const IceTSparseImage compressed_image,
+                                         IceTSizeType offset,
+                                         IceTImage image)
+{
+    IceTBoolean need_correction;
+    const IceTFloat *background_color;
+    const IceTUByte *background_color_word;
+
+    icetGetBooleanv(ICET_NEED_BACKGROUND_CORRECTION, &need_correction);
+    if (!need_correction) {
+        /* Do a normal decompress. */
+        icetDecompressSubImage(compressed_image, offset, image);
+    }
+
+    ICET_TEST_IMAGE_HEADER(image);
+    ICET_TEST_SPARSE_IMAGE_HEADER(compressed_image);
+
+    background_color = icetUnsafeStateGetFloat(ICET_TRUE_BACKGROUND_COLOR);
+    background_color_word =
+        (IceTUByte*)icetUnsafeStateGetInteger(ICET_TRUE_BACKGROUND_COLOR_WORD);
+
+#define INPUT_SPARSE_IMAGE      compressed_image
+#define OUTPUT_IMAGE            image
+#define TIME_DECOMPRESSION
+#define OFFSET                  offset
+#define PIXEL_COUNT             icetSparseImageGetNumPixels(compressed_image)
+#define CORRECT_BACKGROUND
 #include "decompress_func_body.h"
 }
 
@@ -1273,8 +2051,6 @@ void icetComposite(IceTImage destBuffer, const IceTImage srcBuffer,
     IceTSizeType i;
     IceTEnum composite_mode;
     IceTEnum color_format, depth_format;
-    IceTDouble timer;
-    IceTDouble *compare_time;
 
     pixels = icetImageGetNumPixels(destBuffer);
     if (pixels != icetImageGetNumPixels(srcBuffer)) {
@@ -1295,8 +2071,7 @@ void icetComposite(IceTImage destBuffer, const IceTImage srcBuffer,
 
     icetGetEnumv(ICET_COMPOSITE_MODE, &composite_mode);
 
-    compare_time = icetUnsafeStateGetDouble(ICET_COMPARE_TIME);
-    timer = icetWallTime();
+    icetTimingBlendBegin();
 
     if (composite_mode == ICET_COMPOSITE_MODE_Z_BUFFER) {
         if (depth_format == ICET_IMAGE_DEPTH_FLOAT) {
@@ -1387,7 +2162,7 @@ void icetComposite(IceTImage destBuffer, const IceTImage srcBuffer,
                        ICET_SANITY_CHECK_FAIL);
     }
 
-    *compare_time += icetWallTime() - timer;
+    icetTimingBlendEnd();
 }
 
 void icetCompressedComposite(IceTImage destBuffer,
@@ -1406,11 +2181,7 @@ void icetCompressedSubComposite(IceTImage destBuffer,
                                 const IceTSparseImage srcBuffer,
                                 int srcOnTop)
 {
-    IceTDouble timer;
-    IceTDouble *compare_time;
-
-    compare_time = icetUnsafeStateGetDouble(ICET_COMPARE_TIME);
-    timer = icetWallTime();
+    icetTimingBlendBegin();
 
     if (srcOnTop) {
 #define INPUT_SPARSE_IMAGE      srcBuffer
@@ -1432,7 +2203,98 @@ void icetCompressedSubComposite(IceTImage destBuffer,
 #include "decompress_func_body.h"
     }
 
-    *compare_time += icetWallTime() - timer;
+    icetTimingBlendEnd();
+}
+
+void icetCompressedCompressedComposite(const IceTSparseImage front_buffer,
+                                       const IceTSparseImage back_buffer,
+                                       IceTSparseImage dest_buffer)
+{
+    if (   icetSparseImageEqual(front_buffer, back_buffer)
+        || icetSparseImageEqual(front_buffer, dest_buffer)
+        || icetSparseImageEqual(back_buffer, dest_buffer) ) {
+        icetRaiseError("Detected reused buffer in"
+                       " compressed-compressed composite.",
+                       ICET_SANITY_CHECK_FAIL);
+    }
+
+    icetTimingBlendBegin();
+
+#define FRONT_SPARSE_IMAGE front_buffer
+#define BACK_SPARSE_IMAGE back_buffer
+#define DEST_SPARSE_IMAGE dest_buffer
+#include "cc_composite_func_body.h"
+
+    icetTimingBlendEnd();
+}
+
+void icetImageCorrectBackground(IceTImage image)
+{
+    IceTBoolean need_correction;
+    IceTSizeType num_pixels;
+    IceTEnum color_format;
+
+    icetGetBooleanv(ICET_NEED_BACKGROUND_CORRECTION, &need_correction);
+    if (!need_correction) { return; }
+
+    num_pixels = icetImageGetNumPixels(image);
+    color_format = icetImageGetColorFormat(image);
+
+    icetTimingBlendBegin();
+
+    if (color_format == ICET_IMAGE_COLOR_RGBA_UBYTE) {
+        IceTUByte *color = icetImageGetColorub(image);
+        IceTInt background_color_word;
+        IceTUByte *bc;
+        IceTSizeType p;
+
+        icetGetIntegerv(ICET_TRUE_BACKGROUND_COLOR_WORD,
+                        &background_color_word);
+        bc = (IceTUByte *)(&background_color_word);
+
+        for (p = 0; p < num_pixels; p++) {
+            ICET_UNDER_UBYTE(bc, color);
+            color += 4;
+        }
+    } else if (color_format == ICET_IMAGE_COLOR_RGBA_FLOAT) {
+        IceTFloat *color = icetImageGetColorf(image);
+        IceTFloat background_color[4];
+        IceTSizeType p;
+
+        icetGetFloatv(ICET_TRUE_BACKGROUND_COLOR, background_color);
+
+        for (p = 0; p < num_pixels; p++) {
+            ICET_UNDER_FLOAT(background_color, color);
+            color += 4;
+        }
+    } else {
+        icetRaiseError("Encountered invalid color buffer type"
+                       " with color blending.", ICET_SANITY_CHECK_FAIL);
+    }
+
+    icetTimingBlendEnd();
+}
+
+void icetClearImageTrueBackground(IceTImage image)
+{
+    IceTFloat true_background[4];
+    IceTInt true_background_word;
+    IceTFloat original_background[4];
+    IceTInt original_background_word;
+
+    icetGetFloatv(ICET_TRUE_BACKGROUND_COLOR, true_background);
+    icetGetIntegerv(ICET_TRUE_BACKGROUND_COLOR_WORD, &true_background_word);
+
+    icetGetFloatv(ICET_BACKGROUND_COLOR, original_background);
+    icetGetIntegerv(ICET_BACKGROUND_COLOR_WORD, &original_background_word);
+
+    icetStateSetFloatv(ICET_BACKGROUND_COLOR, 4, true_background);
+    icetStateSetInteger(ICET_BACKGROUND_COLOR_WORD, true_background_word);
+
+    icetClearImage(image);
+
+    icetStateSetFloatv(ICET_BACKGROUND_COLOR, 4, original_background);
+    icetStateSetInteger(ICET_BACKGROUND_COLOR_WORD, original_background_word);
 }
 
 static IceTImage renderTile(int tile,
@@ -1440,15 +2302,13 @@ static IceTImage renderTile(int tile,
                             IceTInt *target_viewport,
                             IceTImage tile_buffer)
 {
-    IceTInt *contained_viewport;
-    IceTInt *tile_viewport;
-    IceTBoolean *contained_mask;
+    const IceTInt *contained_viewport;
+    const IceTInt *tile_viewport;
+    const IceTBoolean *contained_mask;
     IceTInt physical_width, physical_height;
     IceTBoolean use_floating_viewport;
     IceTDrawCallbackType drawfunc;
     IceTVoid *value;
-    IceTDouble render_time;
-    IceTDouble timer;
     IceTInt readback_viewport[4];
     IceTImage render_buffer;
     IceTDouble projection_matrix[16];
@@ -1611,7 +2471,7 @@ static IceTImage renderTile(int tile,
         if (  icetStateGetTime(ICET_RENDERED_VIEWPORT)
             > icetStateGetTime(ICET_IS_DRAWING_FRAME) ) {
           /* Already rendered image for this tile. */
-            IceTInt *old_rendered_viewport
+            const IceTInt *old_rendered_viewport
                 = icetUnsafeStateGetInteger(ICET_RENDERED_VIEWPORT);
             IceTBoolean old_rendered_viewport_valid
                 = (   (old_rendered_viewport[0] == rendered_viewport[0])
@@ -1634,8 +2494,9 @@ static IceTImage renderTile(int tile,
                                rendered_viewport[2], rendered_viewport[3],
                                viewport_project_matrix);
         icetGetDoublev(ICET_PROJECTION_MATRIX, global_projection_matrix);
-        icetMultMatrix(projection_matrix,
-                       viewport_project_matrix, global_projection_matrix);
+        icetMatrixMultiply(projection_matrix,
+                           viewport_project_matrix,
+                           global_projection_matrix);
     }
 
   /* Make sure that the current render_buffer is sized appropriately for the
@@ -1653,12 +2514,10 @@ static IceTImage renderTile(int tile,
     icetGetPointerv(ICET_DRAW_FUNCTION, &value);
     drawfunc = (IceTDrawCallbackType)value;
     icetRaiseDebug("Calling draw function.");
-    timer = icetWallTime();
+    icetTimingRenderBegin();
     (*drawfunc)(projection_matrix, modelview_matrix, background_color,
                 readback_viewport, render_buffer);
-    icetGetDoublev(ICET_RENDER_TIME, &render_time);
-    render_time += icetWallTime() - timer;
-    icetStateSetDouble(ICET_RENDER_TIME, render_time);
+    icetTimingRenderEnd();
 
     return render_buffer;
 }
@@ -1669,26 +2528,36 @@ static IceTImage getRenderBuffer(void)
     /* Check to see if we are in the same frame as the last time we returned
        this buffer.  In that case, just restore the buffer because it still has
        the image we need. */
-    if (  icetStateGetTime(ICET_RENDER_BUFFER_SIZE)
+    if (  icetStateGetTime(ICET_RENDER_BUFFER_HOLD)
         > icetStateGetTime(ICET_IS_DRAWING_FRAME) ) {
       /* A little bit of hackery: this assumes that a buffer initialized is the
          same one returned from icetImagePackageForSend.  It (currently)
          does. */
         IceTVoid *buffer;
         icetRaiseDebug("Last render should still be good.");
-        buffer = icetGetStateBuffer(ICET_RENDER_BUFFER, 0);
+        icetGetPointerv(ICET_RENDER_BUFFER_HOLD, &buffer);
         return icetImageUnpackageFromReceive(buffer);       
     } else {
         IceTInt dim[2];
+        IceTImage image;
+        IceTVoid *buffer;
+        IceTSizeType dummy_size;
 
         icetGetIntegerv(ICET_PHYSICAL_RENDER_WIDTH, &dim[0]);
         icetGetIntegerv(ICET_PHYSICAL_RENDER_HEIGHT, &dim[1]);
 
-      /* Creating a new image object.  "Touch" the ICET_RENDER_BUFFER_SIZE state
-         variable to signify the time we created the image so the above check
-         works on the next call. */
+        /* Create a new image object. */
+        image = icetGetStateBufferImage(ICET_RENDER_BUFFER, dim[0], dim[1]);
+
+        /* Record image size and pointer to memory.  It is important to "touch"
+           ICET_RENDER_BUFFER_HOLD to signify the time we created the image so
+           that the above check works on the next call. */
+
         icetStateSetIntegerv(ICET_RENDER_BUFFER_SIZE, 2, dim);
 
-        return icetGetStateBufferImage(ICET_RENDER_BUFFER, dim[0], dim[1]);
+        icetImagePackageForSend(image, &buffer, &dummy_size);
+        icetStateSetPointer(ICET_RENDER_BUFFER_HOLD, buffer);
+
+        return image;
     }
 }

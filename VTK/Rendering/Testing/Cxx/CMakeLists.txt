@@ -22,6 +22,7 @@ IF(VTK_USE_DISPLAY)
     TestBlurAndSobelPasses.cxx
     TestDynamic2DLabelMapper.cxx
     TestFBO.cxx
+    TestFollowerPicking.cxx
     TestGaussianBlurPass.cxx
     TestGlyph3DMapper.cxx
     TestGlyph3DMapperMasking.cxx
@@ -30,6 +31,18 @@ IF(VTK_USE_DISPLAY)
     TestGPUInfo.cxx
     TestGradientBackground.cxx
     TestHomogeneousTransformOfActor.cxx
+    TestImageResliceMapperAlpha.cxx
+    TestImageResliceMapperBorder.cxx
+    TestImageResliceMapperInterpolation.cxx
+    TestImageResliceMapperOffAxis.cxx
+    TestImageResliceMapperOrient3D.cxx
+    TestImageResliceMapperSlab.cxx
+    TestImageSliceMapperAlpha.cxx
+    TestImageSliceMapperBorder.cxx
+    TestImageSliceMapperOrient2D.cxx
+    TestImageSliceMapperOrient3D.cxx
+    TestImageSliceMapperInterpolation.cxx
+    TestImageStack.cxx
     TestInteractorTimers.cxx
     TestLabelPlacer.cxx
     TestLabelPlacer2D.cxx
@@ -39,6 +52,7 @@ IF(VTK_USE_DISPLAY)
     TestLightActor.cxx
     TestLODActor.cxx
     TestManyActors.cxx
+#    TestOffAxisStereo.cxx
     TestOrderedTriangulator.cxx
     TestOpacity.cxx
     TestOpenGLPolyDataMapper.cxx

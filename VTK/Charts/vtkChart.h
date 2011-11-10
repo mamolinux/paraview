@@ -22,7 +22,7 @@
 #define __vtkChart_h
 
 #include "vtkContextItem.h"
-#include "vtkVector.h"      // For vtkRectf
+#include "vtkRect.h"        // For vtkRectf
 #include "vtkStdString.h"   // For vtkStdString ivars
 
 class vtkTransform2D;
@@ -53,9 +53,10 @@ public:
   // Description:
   // Enum of valid chart action types
   enum {
-    PAN,
+    PAN = 0,
     ZOOM,
-    SELECT
+    SELECT,
+    NOTIFY
     };
 //ETX
 
@@ -178,6 +179,16 @@ public:
   vtkGetMacro(AutoSize, bool);
 
   // Description:
+  // Set/get whether the chart should still render its axes and decorations
+  // even if the chart has no visible plots. Default is false (do not render
+  // an empty plot).
+  //
+  // Note that if you wish to render axes for an empty plot you should also
+  // set AutoSize to false, as that will hide all axes for an empty plot.
+  vtkSetMacro(RenderEmpty, bool);
+  vtkGetMacro(RenderEmpty, bool);
+
+  // Description:
   // Assign action types to mouse buttons. Available action types are PAN, ZOOM
   // and SELECT in the chart enum, the default assigns the LEFT_BUTTON to
   // PAN, MIDDLE_BUTTON to ZOOM and RIGHT_BUTTON to SELECT. Valid mouse enums
@@ -192,6 +203,18 @@ public:
   // Get the mouse button associated with the supplied action. The mouse button
   // enum is from vtkContextMouseEvent, and the action enum is from vtkChart.
   virtual int GetActionToButton(int action);
+
+  // Description:
+  // Assign action types to single mouse clicks. Available action types are
+  // SELECT and NOTIFY in the chart enum. The default assigns the LEFT_BUTTON
+  // to NOTIFY, and the RIGHT_BUTTON to SELECT.
+  virtual void SetClickActionToButton(int action, int button);
+
+  // Description:
+  // Get the mouse button associated with the supplied click action. The mouse
+  // button enum is from vtkContextMouseEvent, and the action enum is from
+  // vtkChart.
+  virtual int GetClickActionToButton(int action);
 
 protected:
   vtkChart();
@@ -235,6 +258,7 @@ protected:
 
   vtkRectf Size;
   bool AutoSize;
+  bool RenderEmpty;
 
   // Description:
   // Hold mouse action mappings.
@@ -248,8 +272,18 @@ protected:
     short& operator[](int index) { return Data[index]; }
     short Data[3];
     };
+  class MouseClickActions
+    {
+  public:
+    MouseClickActions();
+    short& Notify() { return Data[0]; }
+    short& Select() { return Data[1]; }
+    short& operator[](int index) { return Data[index]; }
+    short Data[2];
+    };
 
   MouseActions Actions;
+  MouseClickActions ActionsClick;
 
 private:
   vtkChart(const vtkChart &); // Not implemented.

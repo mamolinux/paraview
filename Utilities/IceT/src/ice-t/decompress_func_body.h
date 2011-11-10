@@ -15,7 +15,7 @@
  * try to debug big macros, we just include this file with various parameters.
  *
  * The following macros must be defined:
- *      INPUT_SPARSE_IMAGE - an IcetSparseImage object containing the data to
+ *      INPUT_SPARSE_IMAGE - an IceTSparseImage object containing the data to
  *              be decompressed.
  *      OUTPUT_IMAGE - an allocated IceTImage object to place the decompressed
  *              image.
@@ -34,9 +34,11 @@
  *                      values.
  *              BLEND_RGBA_FLOAT(src, dest) - same as above except src and dest
  *                      are IceTFloat arrays.
+ *	CORRECT_BACKGROUND - if defined, the output color will be blended
+ *		with the true background color.  This should only be set
+ *		if ICET_NEED_BACKGROUND_CORRECTION is true.
  *      OFFSET - If defined to a number (or variable holding a number), skips
- *              that many pixels at the beginning of the image.  This probably
- *              only makes sense when COMPOSITE is on.
+ *              that many pixels at the beginning of the image.
  *      PIXEL_COUNT - If defined to a number (or a variable holding a number),
  *              uses this as the size of the image rather than the actual size
  *              defined in the image.  This should be defined if OFFSET is
@@ -62,12 +64,9 @@
     IceTEnum _color_format, _depth_format;
     IceTSizeType _pixel_count;
     IceTEnum _composite_mode;
-#ifdef TIME_DECOMPRESSION
-    IceTDouble _timer;
-    IceTDouble *_compress_time;
 
-    _compress_time = icetUnsafeStateGetDouble(ICET_COMPRESS_TIME);
-    _timer = icetWallTime();
+#ifdef TIME_DECOMPRESSION
+    icetTimingCompressBegin();
 #endif /* TIME_DECOMPRESSION */
 
     icetGetEnumv(ICET_COMPOSITE_MODE, &_composite_mode);
@@ -251,11 +250,21 @@
 #ifdef OFFSET
             _color += OFFSET;
 #endif
+#ifdef CORRECT_BACKGROUND
+            icetGetIntegerv(ICET_TRUE_BACKGROUND_COLOR_WORD,
+                            (IceTInt *)&_background_color);
+#else
             icetGetIntegerv(ICET_BACKGROUND_COLOR_WORD,
                             (IceTInt *)&_background_color);
+#endif
 #ifdef COMPOSITE
 #define COPY_PIXEL(c_src, c_dest) \
             BLEND_RGBA_UBYTE(((IceTUByte*)c_src), ((IceTUByte*)c_dest))
+#elif defined(CORRECT_BACKGROUND)
+#define COPY_PIXEL(c_src, c_dest)                               \
+            ICET_BLEND_UBYTE(((IceTUByte*)c_src),               \
+                             ((IceTUByte*)&_background_color),  \
+                             ((IceTUByte*)c_dest))
 #else
 #define COPY_PIXEL(c_src, c_dest) \
             c_dest[0] = c_src[0];
@@ -286,9 +295,16 @@
 #ifdef OFFSET
             _color += 4*(OFFSET);
 #endif
+#ifdef CORRECT_BACKGROUND
+            icetGetFloatv(ICET_TRUE_BACKGROUND_COLOR, _background_color);
+#else
             icetGetFloatv(ICET_BACKGROUND_COLOR, _background_color);
+#endif
 #ifdef COMPOSITE
 #define COPY_PIXEL(c_src, c_dest) BLEND_RGBA_FLOAT(c_src, c_dest);
+#elif defined(CORRECT_BACKGROUND)
+#define COPY_PIXEL(c_src, c_dest) \
+            ICET_BLEND_FLOAT(c_src, _background_color, c_dest);
 #else
 #define COPY_PIXEL(c_src, c_dest)                               \
                                 c_dest[0] = c_src[0];           \
@@ -331,7 +347,7 @@
     }
 
 #ifdef TIME_DECOMPRESSION
-    *_compress_time += icetWallTime() - _timer;
+    icetTimingCompressEnd();
 #endif
 }
 

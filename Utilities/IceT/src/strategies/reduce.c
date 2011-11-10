@@ -21,96 +21,137 @@
 #pragma warning(disable:4127)
 #endif
 
-#define REDUCE_IMAGE_BUFFER             ICET_STRATEGY_BUFFER_0
-#define REDUCE_IN_SPARSE_IMAGE_BUFFER   ICET_STRATEGY_BUFFER_1
-#define REDUCE_OUT_SPARSE_IMAGE_BUFFER  ICET_STRATEGY_BUFFER_2
+#define REDUCE_OUT_IMAGE_BUFFER                 ICET_STRATEGY_BUFFER_0
+#define REDUCE_IN_IMAGE_BUFFER                  ICET_STRATEGY_BUFFER_1
+#define REDUCE_COMPOSITE_IMAGE_BUFFER_1         ICET_STRATEGY_BUFFER_2
+#define REDUCE_COMPOSITE_IMAGE_BUFFER_2         ICET_STRATEGY_BUFFER_3
 
-#define REDUCE_NUM_PROC_FOR_TILE_BUFFER ICET_STRATEGY_BUFFER_3
-#define REDUCE_NODE_ASSIGNMENT_BUFFER   ICET_STRATEGY_BUFFER_4
-#define REDUCE_TILE_PROC_GROUPS_BUFFER  ICET_STRATEGY_BUFFER_5
-#define REDUCE_GROUP_SIZES_BUFFER       ICET_STRATEGY_BUFFER_6
-#define REDUCE_TILE_IMAGE_DEST_BUFFER   ICET_STRATEGY_BUFFER_7
-#define REDUCE_CONTRIBUTORS_BUFFER      ICET_STRATEGY_BUFFER_8
+#define REDUCE_NUM_PROC_FOR_TILE_BUFFER         ICET_STRATEGY_BUFFER_5
+#define REDUCE_NODE_ASSIGNMENT_BUFFER           ICET_STRATEGY_BUFFER_6
+#define REDUCE_TILE_PROC_GROUPS_BUFFER          ICET_STRATEGY_BUFFER_7
+#define REDUCE_GROUP_SIZES_BUFFER               ICET_STRATEGY_BUFFER_8
+#define REDUCE_TILE_IMAGE_DEST_BUFFER           ICET_STRATEGY_BUFFER_9
+#define REDUCE_CONTRIBUTORS_BUFFER              ICET_STRATEGY_BUFFER_10
 
-static IceTInt delegate(IceTInt **tile_image_destp,
-                        IceTInt **compose_groupp, IceTInt *group_sizep,
-                        IceTInt *group_image_destp);
+static IceTInt reduceDelegate(IceTInt **tile_image_destp,
+                              IceTInt **compose_groupp, IceTInt *group_sizep,
+                              IceTInt *group_image_destp);
+
+static IceTImage reduceCollect(const IceTSparseImage composited_image,
+                               IceTInt compose_tile,
+                               IceTInt piece_offset);
 
 
 IceTImage icetReduceCompose(void)
 {
-    IceTVoid *inSparseImageBuffer;
-    IceTSparseImage outSparseImage;
-    IceTImage image;
-    IceTInt max_width, max_height;
-    IceTInt num_processes;
-    IceTInt tile_displayed;
-    IceTSizeType sparse_image_size;
+    IceTSparseImage rendered_image;
+    IceTSparseImage composited_image;
+    IceTImage result_image;
 
     IceTInt *tile_image_dest;
     IceTInt *compose_group, group_size, group_image_dest;
     IceTInt compose_tile;
+    IceTSizeType piece_offset;
 
     icetRaiseDebug("In reduceCompose");
 
-    icetGetIntegerv(ICET_NUM_PROCESSES, &num_processes);
-    icetGetIntegerv(ICET_TILE_MAX_WIDTH, &max_width);
-    icetGetIntegerv(ICET_TILE_MAX_HEIGHT, &max_height);
+    /* Figure out who is compositing what tiles. */
+    compose_tile = reduceDelegate(&tile_image_dest,
+                                  &compose_group, &group_size,
+                                  &group_image_dest);
 
-    compose_tile = delegate(&tile_image_dest,
-                            &compose_group, &group_size, &group_image_dest);
+    /* Render images and transfer to appropriate process. */
+    {
+        IceTInt max_width;
+        IceTInt max_height;
 
-    sparse_image_size = icetSparseImageBufferSize(max_width, max_height);
-    inSparseImageBuffer  = icetGetStateBuffer(REDUCE_IN_SPARSE_IMAGE_BUFFER,
-                                              sparse_image_size);
-    outSparseImage       = icetGetStateBufferSparseImage(
-                                                 REDUCE_OUT_SPARSE_IMAGE_BUFFER,
-                                                 max_width, max_height);
-    image                = icetGetStateBufferImage(REDUCE_IMAGE_BUFFER,
-                                                   max_width, max_height);
+        IceTSizeType sparse_image_size;
+        IceTVoid *inImageBuffer;
+        IceTSparseImage outSparseImage;
+        IceTSparseImage composite_image1;
+        IceTSparseImage composite_image2;
 
-    icetRenderTransferFullImages(image,
-                                 inSparseImageBuffer,
-                                 outSparseImage,
-                                 tile_image_dest);
+        icetGetIntegerv(ICET_TILE_MAX_WIDTH, &max_width);
+        icetGetIntegerv(ICET_TILE_MAX_HEIGHT, &max_height);
+
+        sparse_image_size = icetSparseImageBufferSize(max_width, max_height);
+        inImageBuffer  = icetGetStateBuffer(REDUCE_IN_IMAGE_BUFFER,
+                                            sparse_image_size);
+        outSparseImage = icetGetStateBufferSparseImage(REDUCE_OUT_IMAGE_BUFFER,
+                                                       max_width, max_height);
+        composite_image1 = icetGetStateBufferSparseImage(
+                                                REDUCE_COMPOSITE_IMAGE_BUFFER_1,
+                                                max_width, max_height);
+        composite_image2 = icetGetStateBufferSparseImage(
+                                                REDUCE_COMPOSITE_IMAGE_BUFFER_2,
+                                                max_width, max_height);
+
+        icetRenderTransferSparseImages(composite_image1,
+                                       composite_image2,
+                                       inImageBuffer,
+                                       outSparseImage,
+                                       tile_image_dest,
+                                       &rendered_image);
+    }
 
     if (compose_tile >= 0) {
-        icetSingleImageCompose(compose_group, group_size,
-                               group_image_dest, image);
+        icetSingleImageCompose(compose_group,
+                               group_size,
+                               group_image_dest,
+                               rendered_image,
+                               &composited_image,
+                               &piece_offset);
     } else {
-      /* Not assigned to compose any tile.  Do nothing. */
+        /* Not assigned to compose any tile.  Do nothing.  These variables set
+           for safety. */
+        composited_image = icetSparseImageNull();
+        piece_offset = 0;
     }
 
-    icetGetIntegerv(ICET_TILE_DISPLAYED, &tile_displayed);
-    if ((tile_displayed >= 0) && (tile_displayed != compose_tile)) {
-      /* Return empty image if nothing in this tile. */
-        IceTInt *tile_viewports =icetUnsafeStateGetInteger(ICET_TILE_VIEWPORTS);
-        IceTInt *display_tile_viewport = tile_viewports + 4*tile_displayed;
-        IceTInt display_tile_width = display_tile_viewport[2];
-        IceTInt display_tile_height = display_tile_viewport[3];
-
-        icetRaiseDebug("Clearing pixels");
-        icetImageSetDimensions(image, display_tile_width, display_tile_height);
-        icetClearImage(image);
+    if (icetIsEnabled(ICET_COLLECT_IMAGES)) {
+        result_image = reduceCollect(composited_image,
+                                     compose_tile,
+                                     piece_offset);
+    } else {
+        IceTSizeType piece_size = icetSparseImageGetNumPixels(composited_image);
+        const IceTInt *tile_viewports
+            = icetUnsafeStateGetInteger(ICET_TILE_VIEWPORTS);
+        IceTSizeType tile_width = tile_viewports[compose_tile + 2];
+        IceTSizeType tile_height = tile_viewports[compose_tile + 3];
+        if (piece_size > 0) {
+            result_image = icetGetStateBufferImage(REDUCE_OUT_IMAGE_BUFFER,
+                                                   tile_width, tile_height);
+            icetDecompressSubImage(composited_image,
+                                   piece_offset,
+                                   result_image);
+            icetStateSetInteger(ICET_VALID_PIXELS_TILE, compose_tile);
+            icetStateSetInteger(ICET_VALID_PIXELS_OFFSET, piece_offset);
+            icetStateSetInteger(ICET_VALID_PIXELS_NUM, piece_size);
+        } else {
+            result_image = icetImageNull();
+            icetStateSetInteger(ICET_VALID_PIXELS_TILE, -1);
+            icetStateSetInteger(ICET_VALID_PIXELS_OFFSET, 0);
+            icetStateSetInteger(ICET_VALID_PIXELS_NUM, 0);
+        }
     }
 
-    return image;
+    return result_image;
 }
 
-static IceTInt delegate(IceTInt **tile_image_destp,
-                        IceTInt **compose_groupp,
-                        IceTInt *group_sizep,
-                        IceTInt *group_image_destp)
+static IceTInt reduceDelegate(IceTInt **tile_image_destp,
+                              IceTInt **compose_groupp,
+                              IceTInt *group_sizep,
+                              IceTInt *group_image_destp)
 {
-    IceTBoolean *all_contained_tiles_masks;
-    IceTInt *contrib_counts;
+    const IceTBoolean *all_contained_tiles_masks;
+    const IceTInt *contrib_counts;
     IceTInt total_image_count;
 
     IceTInt num_tiles;
     IceTInt num_processes;
     IceTInt rank;
-    IceTInt *tile_display_nodes;
-    IceTInt *composite_order;
+    const IceTInt *tile_display_nodes;
+    const IceTInt *composite_order;
 
     IceTInt *num_proc_for_tile;
     IceTInt *node_assignment;
@@ -242,7 +283,8 @@ group_sizes[(tile)]++;
   /* Assign each node to a tile it is rendering, if possible. */
     for (node = 0; node < num_processes; node++) {
         if (node_assignment[node] < 0) {
-            IceTBoolean *tile_mask = all_contained_tiles_masks + node*num_tiles;
+            const IceTBoolean *tile_mask
+                = all_contained_tiles_masks + node*num_tiles;
             for (tile = 0; tile < num_tiles; tile++) {
                 if (   (tile_mask[tile])
                     && (group_sizes[tile] < num_proc_for_tile[tile])) {
@@ -415,4 +457,69 @@ group_sizes[(tile)]++;
         *group_image_destp = group_image_dest;
     }
     return node_assignment[rank];
+}
+
+IceTImage reduceCollect(const IceTSparseImage composited_image,
+                        IceTInt compose_tile,
+                        IceTInt piece_offset)
+{
+    IceTInt tile_displayed;
+    IceTInt num_tiles;
+    const IceTInt *tile_viewports;
+    const IceTInt *tile_display_nodes;
+    IceTImage result_image;
+    IceTInt tile_idx;
+
+    icetGetIntegerv(ICET_TILE_DISPLAYED, &tile_displayed);
+    icetGetIntegerv(ICET_NUM_TILES, &num_tiles);
+    tile_viewports = icetUnsafeStateGetInteger(ICET_TILE_VIEWPORTS);
+    tile_display_nodes = icetUnsafeStateGetInteger(ICET_DISPLAY_NODES);
+
+    /* Run collect function for all tiles with data.  Unlike compose where
+       we only had to call it for the tile we participated in, with collect
+       all processes have to make a call for each tile. */
+    result_image = icetImageNull();
+    for (tile_idx = 0; tile_idx < num_tiles; tile_idx++) {
+        const IceTInt *collect_tile_viewport = tile_viewports + 4*tile_idx;
+        IceTSizeType collect_tile_width = collect_tile_viewport[2];
+        IceTSizeType collect_tile_height = collect_tile_viewport[3];
+        IceTSizeType offset;
+        IceTSparseImage out_image;
+        IceTImage in_image;
+
+        if (tile_idx == compose_tile) {
+            offset = piece_offset;
+            out_image = composited_image;
+        } else {
+            offset = 0;
+            out_image = icetSparseImageNull();
+        }
+
+        if (tile_idx == tile_displayed) {
+            result_image = icetGetStateBufferImage(REDUCE_OUT_IMAGE_BUFFER,
+                                                   collect_tile_width,
+                                                   collect_tile_height);
+            in_image = result_image;
+        } else if (tile_idx == compose_tile) {
+            in_image = icetGetStateBufferImage(REDUCE_IN_IMAGE_BUFFER,
+                                               collect_tile_width,
+                                               collect_tile_height);
+        } else {
+            in_image = icetImageNull();
+        }
+
+        icetSingleImageCollect(out_image,
+                               tile_display_nodes[tile_idx],
+                               offset,
+                               in_image);
+    }
+
+    icetGetIntegerv(ICET_TILE_DISPLAYED, &tile_displayed);
+    if ((tile_displayed >= 0) && (tile_displayed != compose_tile)) {
+        /* Return empty image if nothing in this tile. */
+        icetRaiseDebug("Clearing pixels");
+        icetClearImageTrueBackground(result_image);
+    }
+
+    return result_image;
 }

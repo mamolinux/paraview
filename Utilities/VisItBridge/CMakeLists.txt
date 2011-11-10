@@ -1,5 +1,11 @@
 cmake_minimum_required(VERSION 2.6.3)
 
+FOREACH(policy CMP0012 CMP0013 CMP0014 CMP0017)
+  IF(POLICY ${policy})
+    CMAKE_POLICY(SET ${policy} NEW)
+  ENDIF()
+ENDFOREACH()
+
 project(VisItBridgePlugin)
 
 #Setup the version since some files need this
@@ -320,6 +326,12 @@ CONFIGURE_FILE(${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgeUse.cmake.in
 
 add_subdirectory(databases)
 
+
+#######################################################################
+# Update if we found SILO,CGNS,MILI
+  set(VISITBRIDGE_USE_MILI ${VISITBRIDGE_USE_MILI} PARENT_SCOPE)  
+  set(VISITBRIDGE_USE_CGNS ${VISITBRIDGE_USE_CGNS} PARENT_SCOPE)
+  set(VISITBRIDGE_USE_SILO ${VISITBRIDGE_USE_SILO} PARENT_SCOPE)
 
 #######################################################################
 # INSTALL

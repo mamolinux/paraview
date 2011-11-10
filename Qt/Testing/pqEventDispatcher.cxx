@@ -104,6 +104,8 @@ bool pqEventDispatcher::playEvents(pqEventSource& source, pqEventPlayer& player)
     return false;
     }
 
+  emit this->started();
+
   this->ActiveSource = &source;
   this->ActivePlayer = &player;
 
@@ -128,7 +130,6 @@ bool pqEventDispatcher::playEvents(pqEventSource& source, pqEventPlayer& player)
   //   playback loop, and it continues.
   this->PlayBackStatus = true; // success.
   this->PlayBackFinished = false;
-  this->PlaybackStartTime = QTime::currentTime();
   while (!this->PlayBackFinished)
     {
     this->playEvent();
@@ -140,6 +141,8 @@ bool pqEventDispatcher::playEvents(pqEventSource& source, pqEventPlayer& player)
                    this, SLOT(aboutToBlock()));
   QObject::disconnect(QAbstractEventDispatcher::instance(), SIGNAL(awake()),
                    this, SLOT(awake()));
+
+  emit this->stopped();
 
   return this->PlayBackStatus;
 }
@@ -207,7 +210,8 @@ void pqEventDispatcher::playEvent(int indent)
 #endif
   if (print_debug)
     {
-    cout << QTime::currentTime().secsTo(this->PlaybackStartTime) << " : "
+    cout <<  QTime::currentTime().toString("hh:mm:ss").toStdString().c_str()
+         << " : "
          << QString().fill(' ', 4*indent).toStdString().c_str()
          << local_counter << ": Test (" << indent << "): "
          << pretty_name.toStdString().c_str() << ": "
@@ -220,16 +224,21 @@ void pqEventDispatcher::playEvent(int indent)
   this->BlockTimer.stop();
   //QCoreApplication::sendPostedEvents();
   //QCoreApplication::flush();
-  if (print_debug) { cout << "       -- pre-processEventsAndWait: " <<
-    local_counter <<endl;}
-  this->processEventsAndWait(QT_TESTING_EVENT_PLAYBACK_DELAY); // let what's going to happen after the
-                                   // playback, happen.
-  if (print_debug) { cout << "       -- post-processEventsAndWait: " <<
-    local_counter <<endl;}
+  if (print_debug)
+    {
+    cout << "       -- pre-processEventsAndWait: " << local_counter <<endl;
+    }
+  // let what's going to happen after the playback, happen.
+  this->processEventsAndWait(QT_TESTING_EVENT_PLAYBACK_DELAY);
+  if (print_debug)
+    {
+    cout << "       -- post-processEventsAndWait: " << local_counter <<endl;
+    }
   this->BlockTimer.stop();
   if (print_debug)
     {
-    cout << QTime::currentTime().secsTo(this->PlaybackStartTime) << " : "
+    cout << QTime::currentTime().toString("hh:mm:ss").toStdString().c_str()
+         << " : "
          << QString().fill(' ', 4*indent).toStdString().c_str()
          << local_counter << ": Done" << endl;
     }
@@ -248,11 +257,21 @@ void pqEventDispatcher::processEventsAndWait(int ms)
   pqEventDispatcher::DeferMenuTimeouts = true;
   if (ms > 0)
     {
+    ms = (ms < 100) ? 100 : ms;
     QApplication::processEvents();
     QEventLoop loop;
     QTimer::singleShot(ms, &loop, SLOT(quit()));
     loop.exec();
     }
   QApplication::processEvents();
+  pqEventDispatcher::DeferMenuTimeouts = prev;
+}
+
+//-----------------------------------------------------------------------------
+void pqEventDispatcher::processEvents(QEventLoop::ProcessEventsFlags flags)
+{
+  bool prev = pqEventDispatcher::DeferMenuTimeouts;
+  pqEventDispatcher::DeferMenuTimeouts = true;
+  QApplication::processEvents(flags);
   pqEventDispatcher::DeferMenuTimeouts = prev;
 }

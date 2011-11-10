@@ -38,6 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QObject>
 #include <QTimer>
 #include <QTime>
+#include <QEventLoop>
 
 class pqEventPlayer;
 class pqEventSource;
@@ -61,8 +62,22 @@ public:
   bool playEvents(pqEventSource& source, pqEventPlayer& player);
 
   /** Wait function provided for players that need to wait for the GUI
-      to perform a certain action */
+      to perform a certain action.
+      Note: the minimum wait time is 100ms. This is set to avoid timiing issues
+      on slow processors that hang tests.*/
   static void processEventsAndWait(int ms);
+
+    /** proccessEvents method for widgets and paraview to use instead of
+    calling Qt version, since that will break test playback*/
+  static void processEvents(QEventLoop::ProcessEventsFlags flags = QEventLoop::AllEvents);
+
+signals:
+
+  /// signal when playback starts
+  void started();
+
+  /// signal when playback stops
+  void stopped();
 
 protected slots:
   /// Plays a single event. this->PlayBackFinished and this->PlayBackStatus are
@@ -84,7 +99,6 @@ protected:
   pqEventSource* ActiveSource;
   pqEventPlayer* ActivePlayer;
   QTimer BlockTimer;
-  QTime PlaybackStartTime;
 };
 
 #endif // !_pqEventDispatcher_h

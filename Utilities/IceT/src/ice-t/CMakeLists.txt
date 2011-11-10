@@ -12,6 +12,8 @@ SET(ICET_SRCS
         diagnostics.c
         communication.c
         tiles.c
+	timing.c
+        matrix.c
         projections.c
         draw.c
         image.c
@@ -23,28 +25,19 @@ SET(ICET_SRCS
         ../strategies/split.c
         ../strategies/reduce.c
         ../strategies/vtree.c
-	../strategies/bswap.c
-	../strategies/tree.c
-	../strategies/automatic.c
         ../strategies/bswap.c
+        ../strategies/radixk.c
         ../strategies/tree.c
         ../strategies/automatic.c
 )
 
-ADD_LIBRARY(IceTCore ${ICET_SRCS})
+ICET_ADD_LIBRARY(IceTCore ${ICET_SRCS})
 
 IF (UNIX)
   # Depend on the math library under Unix.
   TARGET_LINK_LIBRARIES(IceTCore m)
 ENDIF (UNIX)
 
-IF(NOT ICET_INSTALL_NO_LIBRARIES)
-  INSTALL(TARGETS IceTCore
-        EXPORT ${ICET_INSTALL_EXPORT_NAME}
-        RUNTIME DESTINATION ${ICET_INSTALL_BIN_DIR} COMPONENT RuntimeLibraries
-        LIBRARY DESTINATION ${ICET_INSTALL_LIB_DIR} COMPONENT RuntimeLibraries
-        ARCHIVE DESTINATION ${ICET_INSTALL_LIB_DIR} COMPONENT RuntimeLibraries)
-ENDIF(NOT ICET_INSTALL_NO_LIBRARIES)
 IF(NOT ICET_INSTALL_NO_DEVELOPMENT)
   INSTALL(FILES ${ICET_SOURCE_DIR}/src/include/IceT.h
     ${ICET_BINARY_DIR}/src/include/IceTConfig.h

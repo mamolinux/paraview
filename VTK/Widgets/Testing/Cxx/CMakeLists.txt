@@ -9,12 +9,14 @@ IF(VTK_USE_DISPLAY)
 SET(MyTests
   BoxWidget.cxx
   BoxWidget2.cxx
+#  ScaledBoxWidget2.cxx
   TestAffineWidget.cxx
   TestAngleWidget2D.cxx
   TestAngleWidget3D.cxx
 #  TestAxesTransformWidget.cxx
   TestBalloonWidget.cxx
   TestBorderWidget.cxx
+  TestButtonWidget.cxx
   TestCameraWidget.cxx
 #  TestCaptionWidget.cxx
   TestCenteredSliderWidget2D.cxx
@@ -40,6 +42,7 @@ SET(MyTests
   TestDijkstraGraphGeodesicPath.cxx
   TestParallelopipedWidget.cxx
   TestSeedWidgetNonUniformRepresentations.cxx
+  TestPolyPlane.cxx
   vtkAngleWidgetTest1.cxx
   vtkBiDimensionalWidgetTest1.cxx
   vtkImplicitPlaneWidget2Test1.cxx
@@ -91,6 +94,8 @@ IF (VTK_DATA_ROOT)
     TestOrthoPlanes.cxx
     TestPlaneWidget.cxx
     TestPointWidget.cxx
+    TestResliceCursorWidget2.cxx
+    TestResliceCursorWidget3.cxx
     TestScalarBarWidget.cxx
     TestSeedWidget2.cxx
     TestSplineWidget.cxx

@@ -10,9 +10,15 @@
 #include "test-util.h"
 #include "test_codes.h"
 
+#ifdef ICET_TESTS_USE_OPENGL
 #include <IceTGL.h>
+#endif
 
+#include <IceTDevCommunication.h>
+
+#ifndef __USE_POSIX
 #define __USE_POSIX
+#endif
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -23,12 +29,14 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 
+#ifdef ICET_TESTS_USE_OPENGL
 #ifndef __APPLE__
 #include <GL/glut.h>
 #include <GL/gl.h>
 #else
 #include <GLUT/glut.h>
 #include <OpenGL/gl.h>
+#endif
 #endif
 
 #ifndef WIN32
@@ -43,57 +51,68 @@ IceTEnum strategy_list[5];
 int STRATEGY_LIST_SIZE = 5;
 /* int STRATEGY_LIST_SIZE = 1; */
 
-IceTEnum single_image_strategy_list[3];
-int SINGLE_IMAGE_STRATEGY_LIST_SIZE = 3;
+IceTEnum single_image_strategy_list[4];
+int SINGLE_IMAGE_STRATEGY_LIST_SIZE = 4;
 /* int SINGLE_IMAGE_STRATEGY_LIST_SIZE = 1; */
 
 IceTSizeType SCREEN_WIDTH;
 IceTSizeType SCREEN_HEIGHT;
 
+#ifdef ICET_TESTS_USE_OPENGL
 static int windowId;
 
 static int (*test_function)(void);
+#endif /* ICET_TESTS_USE_OPENGL */
 
+#ifdef ICET_TESTS_USE_OPENGL
 static void checkOglError(void)
 {
     GLenum error = glGetError();
-#define TRY_ERROR(ename)                                                \
-    if (error == ename) {                                               \
-        printf("## Current OpenGL error = " #ename "\n");               \
-        return;                                                         \
-    }
-    
-    TRY_ERROR(GL_NO_ERROR);
-    TRY_ERROR(GL_INVALID_ENUM);
-    TRY_ERROR(GL_INVALID_VALUE);
-    TRY_ERROR(GL_INVALID_OPERATION);
-    TRY_ERROR(GL_STACK_OVERFLOW);
-    TRY_ERROR(GL_STACK_UNDERFLOW);
-    TRY_ERROR(GL_OUT_OF_MEMORY);
+
+#define CASE_ERROR(ename)                                               \
+    case ename: printrank("## Current IceT error = " #ename "\n"); break;
+
+    switch (error) {
+      CASE_ERROR(GL_NO_ERROR);
+      CASE_ERROR(GL_INVALID_ENUM);
+      CASE_ERROR(GL_INVALID_VALUE);
+      CASE_ERROR(GL_INVALID_OPERATION);
+      CASE_ERROR(GL_STACK_OVERFLOW);
+      CASE_ERROR(GL_STACK_UNDERFLOW);
+      CASE_ERROR(GL_OUT_OF_MEMORY);
 #ifdef GL_TABLE_TOO_LARGE
-    TRY_ERROR(GL_TABLE_TOO_LARGE);
+      CASE_ERROR(GL_TABLE_TOO_LARGE);
 #endif
-    printf("## UNKNOWN OPENGL ERROR CODE!!!!!!\n");
-#undef TRY_ERROR
+      default:
+          printrank("## UNKNOWN OPENGL ERROR CODE!!!!!!\n");
+          break;
+    }
+
+#undef CASE_ERROR
 }
+#endif /* ICET_TESTS_USE_OPENGL */
 
 static void checkIceTError(void)
 {
     IceTEnum error = icetGetError();
-#define TRY_ERROR(ename)                                                \
-    if (error == ename) {                                               \
-        printf("## Current IceT error = " #ename "\n");                \
-        return;                                                         \
+
+#define CASE_ERROR(ename)                                               \
+    case ename: printrank("## Current IceT error = " #ename "\n"); break;
+
+    switch (error) {
+      CASE_ERROR(ICET_NO_ERROR);
+      CASE_ERROR(ICET_SANITY_CHECK_FAIL);
+      CASE_ERROR(ICET_INVALID_ENUM);
+      CASE_ERROR(ICET_BAD_CAST);
+      CASE_ERROR(ICET_OUT_OF_MEMORY);
+      CASE_ERROR(ICET_INVALID_OPERATION);
+      CASE_ERROR(ICET_INVALID_VALUE);
+      default:
+          printrank("## UNKNOWN ICET ERROR CODE!!!!!\n");
+          break;
     }
-    TRY_ERROR(ICET_NO_ERROR);
-    TRY_ERROR(ICET_SANITY_CHECK_FAIL);
-    TRY_ERROR(ICET_INVALID_ENUM);
-    TRY_ERROR(ICET_BAD_CAST);
-    TRY_ERROR(ICET_OUT_OF_MEMORY);
-    TRY_ERROR(ICET_INVALID_OPERATION);
-    TRY_ERROR(ICET_INVALID_VALUE);
-    printf("## UNKNOWN ICET ERROR CODE!!!!!\n");
-#undef TRY_ERROR
+
+#undef CASE_ERROR
 }
 
 /* Just in case I need to actually print stuff out to the screen in the
@@ -113,6 +132,35 @@ static void realprintf(const char *fmt, ...)
 }
 #endif
 
+void printstat(const char *fmt, ...)
+{
+    va_list ap;
+    IceTInt rank;
+
+    icetGetIntegerv(ICET_RANK, &rank);
+
+    if ((rank == 0) || (realstdout == NULL)) {
+        va_start(ap, fmt);
+        vprintf(fmt, ap);
+        va_end(ap);
+        fflush(stdout);
+    }
+}
+
+void printrank(const char *fmt, ...)
+{
+    va_list ap;
+    IceTInt rank;
+
+    icetGetIntegerv(ICET_RANK, &rank);
+
+    printf("%d> ", rank);
+    va_start(ap, fmt);
+    vprintf(fmt, ap);
+    va_end(ap);
+    fflush(stdout);
+}
+
 static IceTContext context;
 
 static void usage(char **argv)
@@ -123,11 +171,11 @@ static void usage(char **argv)
     printf("  -height <n> Height of window (default n=768).\n");
     printf("  -display <display>\n");
     printf("              X server each node contacts.  Default display=localhost:0\n");
-    printf("  -nologdebug Do not add debugging statements.  Provides less information, but\n");
-    printf("              makes identifying errors and warnings easier.\n");
+    printf("  -logdebug   Add debugging statements.  Provides more information, but\n");
+    printf("              makes identifying errors, warnings, and statuses harder\n");
     printf("  -redirect   Redirect standard output to log.????, where ???? is the rank\n");
     printf("  --          Parse no more arguments.\n");
-    printf("  -h          This help message.\n");
+    printf("  -h, -help   This help message.\n");
 }
 
 void initialize_test(int *argcp, char ***argvp, IceTCommunicator comm)
@@ -137,7 +185,7 @@ void initialize_test(int *argcp, char ***argvp, IceTCommunicator comm)
     char **argv = *argvp;
     int width = 1024;
     int height = 768;
-    IceTBitField diag_level = ICET_DIAG_FULL;
+    IceTBitField diag_level = ICET_DIAG_ALL_NODES | ICET_DIAG_WARNINGS;
     int redirect = 0;
     int rank, num_proc;
 
@@ -152,8 +200,10 @@ void initialize_test(int *argcp, char ***argvp, IceTCommunicator comm)
     /*     while (i == 0) sleep(1); */
     /* } */
 
+#ifdef ICET_TESTS_USE_OPENGL
   /* Let Glut have first pass at the arguments to grab any that it can use. */
     glutInit(argcp, *argvp);
+#endif
 
   /* Parse my arguments. */
     for (arg = 1; arg < argc; arg++) {
@@ -161,11 +211,12 @@ void initialize_test(int *argcp, char ***argvp, IceTCommunicator comm)
             width = atoi(argv[++arg]);
         } else if (strcmp(argv[arg], "-height") == 0) {
             height = atoi(argv[++arg]);
-        } else if (strcmp(argv[arg], "-nologdebug") == 0) {
-            diag_level &= ICET_DIAG_WARNINGS | ICET_DIAG_ALL_NODES;
+        } else if (strcmp(argv[arg], "-logdebug") == 0) {
+            diag_level = ICET_DIAG_FULL;
         } else if (strcmp(argv[arg], "-redirect") == 0) {
             redirect = 1;
-        } else if (strcmp(argv[arg], "-h") == 0) {
+        } else if (   (strcmp(argv[arg], "-h") == 0)
+                   || (strcmp(argv[arg], "-help") == 0) ) {
             usage(argv);
             exit(0);
         } else if (   (strcmp(argv[arg], "-R") == 0)
@@ -199,6 +250,7 @@ void initialize_test(int *argcp, char ***argvp, IceTCommunicator comm)
         exit(1);
     }
 
+#ifdef ICET_TESTS_USE_OPENGL
   /* Create a renderable window. */
     glutInitDisplayMode(GLUT_RGBA | GLUT_DOUBLE | GLUT_DEPTH | GLUT_ALPHA);
     glutInitWindowPosition(0, 0);
@@ -209,6 +261,7 @@ void initialize_test(int *argcp, char ***argvp, IceTCommunicator comm)
         sprintf(title, "IceT Test %d of %d", rank, num_proc);
         windowId = glutCreateWindow(title);
     }
+#endif /* ICET_TESTS_USE_OPENGL */
 
     SCREEN_WIDTH = width;
     SCREEN_HEIGHT = height;
@@ -216,7 +269,9 @@ void initialize_test(int *argcp, char ***argvp, IceTCommunicator comm)
   /* Create an IceT context. */
     context = icetCreateContext(comm);
     icetDiagnostics(diag_level);
+#ifdef ICET_TESTS_USE_OPENGL
     icetGLInitialize();
+#endif
 
   /* Redirect standard output on demand. */
     if (redirect) {
@@ -246,7 +301,8 @@ void initialize_test(int *argcp, char ***argvp, IceTCommunicator comm)
 
     single_image_strategy_list[0] = ICET_SINGLE_IMAGE_STRATEGY_AUTOMATIC;
     single_image_strategy_list[1] = ICET_SINGLE_IMAGE_STRATEGY_BSWAP;
-    single_image_strategy_list[2] = ICET_SINGLE_IMAGE_STRATEGY_TREE;
+    single_image_strategy_list[2] = ICET_SINGLE_IMAGE_STRATEGY_RADIXK;
+    single_image_strategy_list[3] = ICET_SINGLE_IMAGE_STRATEGY_TREE;
 }
 
 IceTBoolean strategy_uses_single_image_strategy(IceTEnum strategy)
@@ -258,10 +314,12 @@ IceTBoolean strategy_uses_single_image_strategy(IceTEnum strategy)
       case ICET_STRATEGY_REDUCE:        return ICET_TRUE;
       case ICET_STRATEGY_VTREE:         return ICET_FALSE;
       default:
-          printf("ERROR: unknown strategy type.");
+          printrank("ERROR: unknown strategy type.");
           return ICET_TRUE;
     }
 }
+
+#ifdef ICET_TESTS_USE_OPENGL
 
 static void no_op()
 {
@@ -302,21 +360,53 @@ int run_test(int (*tf)(void))
     return TEST_NOT_PASSED;
 }
 
+#else /* ICET_TESTS_USE_OPENGL */
+
+int run_test(int (*tf)(void))
+{
+    int result;
+
+    result = tf();
+
+    finalize_test(result);
+
+    return result;
+}
+
+#endif /* ICET_TESTS_USE_OPENGL */
+
+#ifdef ICET_TESTS_USE_OPENGL
 void swap_buffers(void)
 {
     glutSwapBuffers();
 }
+#endif
 
+#define TEST_RESULT_TAG 3492
 extern void finalize_communication(void);
-void finalize_test(int result)
+void finalize_test(IceTInt result)
 {
     IceTInt rank;
+    IceTInt num_proc;
 
+#ifdef ICET_TESTS_USE_OPENGL
     checkOglError();
+#endif
     checkIceTError();
 
     icetGetIntegerv(ICET_RANK, &rank);
+    icetGetIntegerv(ICET_NUM_PROCESSES, &num_proc);
+
     if (rank == 0) {
+        IceTInt p_id;
+        for (p_id = 1; p_id < num_proc; p_id++) {
+            IceTInt remote_result;
+            icetCommRecv(&remote_result, 1, ICET_INT, p_id, TEST_RESULT_TAG);
+            if (remote_result != TEST_PASSED) {
+                result = remote_result;
+            }
+        }
+
         switch (result) {
           case TEST_PASSED:
               printf("***Test Passed***\n");
@@ -328,12 +418,17 @@ void finalize_test(int result)
               printf("***TEST NOT PASSED***\n");
               break;
           case TEST_FAILED:
+          default:
               printf("***TEST FAILED***\n");
               break;
         }
+    } else {
+        icetCommSend(&result, 1, ICET_INT, 0, TEST_RESULT_TAG);
     }
 
     icetDestroyContext(context);
     finalize_communication();
+#ifdef ICET_TESTS_USE_OPENGL
     glutDestroyWindow(windowId);
+#endif
 }

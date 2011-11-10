@@ -5,17 +5,25 @@
 ## This source code is released under the New BSD License.
 #
 
-PROJECT(ICET C)
 CMAKE_MINIMUM_REQUIRED(VERSION 2.6)
+
+# Turn off policy 0017, which makes modules packaged with CMake find
+# any module rather than just others packaged with CMake.  This is
+# necessary for backward compatibility when included from ParaView.
+IF (POLICY CMP0017)
+  CMAKE_POLICY(SET CMP0017 OLD)
+ENDIF (POLICY CMP0017)
+
+PROJECT(ICET C)
 
 # Set the current IceT version.
 SET(ICET_MAJOR_VERSION 2)
-SET(ICET_MINOR_VERSION 0)
-SET(ICET_PATCH_VERSION 1)
+SET(ICET_MINOR_VERSION 1)
+SET(ICET_PATCH_VERSION 0)
 SET(ICET_VERSION "${ICET_MAJOR_VERSION}.${ICET_MINOR_VERSION}.${ICET_PATCH_VERSION}")
 
 # Set output paths.
-SET(LIBRARY_OUTPUT_PATH ${ICET_BINARY_DIR}/bin CACHE PATH
+SET(LIBRARY_OUTPUT_PATH ${ICET_BINARY_DIR}/lib CACHE PATH
   "Output directory for building all libraries.")
 SET(EXECUTABLE_OUTPUT_PATH ${ICET_BINARY_DIR}/bin CACHE PATH
   "Output directory for building all executable.")
@@ -24,6 +32,11 @@ SET(ICET_LIBRARY_DIR ${LIBRARY_OUTPUT_PATH})
 SET(ICET_EXECUTABLE_DIR ${EXECUTABLE_OUTPUT_PATH})
 SET(C_TEST_PATH ${EXECUTABLE_OUTPUT_PATH})
 
+SET(CMAKE_MODULE_PATH
+  ${CMAKE_MODULE_PATH}
+  ${CMAKE_SOURCE_DIR}/cmake
+  )
+
 # Turn shared libraries on or off.
 OPTION(BUILD_SHARED_LIBS "Build IceT with shared libraries." OFF)
 SET(ICET_BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS})
@@ -31,6 +44,36 @@ SET(ICET_BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS})
 # Options controlling support libraries
 OPTION(ICET_USE_OPENGL "Build OpenGL support layer for IceT." ON)
 OPTION(ICET_USE_MPI "Build MPI communication layer for IceT." ON)
+
+# Option to set the preferred K value to use in the radix-k algorithm
+SET(initial_magic_k 8)
+IF ("${CMAKE_SYSTEM_NAME}" MATCHES "^BlueGene")
+  SET(initial_magic_k 16)
+ENDIF ("${CMAKE_SYSTEM_NAME}" MATCHES "^BlueGene")
+IF ("$ENV{ICET_MAGIC_K}" GREATER 1)
+  SET(initial_magic_k $ENV{ICET_MAGIC_K})
+ENDIF ("$ENV{ICET_MAGIC_K}" GREATER 1)
+SET(ICET_MAGIC_K ${initial_magic_k} CACHE STRING
+  "Sets the preferred `k' value for the radix-k algorithm.  This is the amount of simultaneous messages each process receives.  A value of 8 is generally good on most architectures, but in others that have slower computation with respect to network (such as BlueGene), a larger value may give better performance."
+  )
+IF (NOT ${ICET_MAGIC_K} GREATER 1)
+  MESSAGE(SEND_ERROR "ICET_MAGIC_K must be set to a number greater than 1.")
+ENDIF (NOT ${ICET_MAGIC_K} GREATER 1)
+
+# Option to set the preferred number of ways to break up an image.
+SET(initial_max_image_split 512)
+IF ("$ENV{ICET_MAX_IMAGE_SPLIT}" GREATER 0)
+  SET(initial_max_image_split $ENV{ICET_MAX_IMAGE_SPLIT})
+ENDIF ("$ENV{ICET_MAX_IMAGE_SPLIT}" GREATER 0)
+SET(ICET_MAX_IMAGE_SPLIT ${initial_max_image_split} CACHE STRING
+  "Sets the preferred number of times an image may be split.  Some image compositing algorithms prefer to partition the images such that each process gets a piece.  Too many partitions, though, and you end up spending more time collecting them than you save balancing the compositing."
+  )
+
+# Configure MPE support
+IF (ICET_USE_MPI)
+  OPTION(ICET_USE_MPE "Use MPE to trace MPI communications.  This is helpful for developers trying to measure the performance of parallel compositing algorithms." OFF)
+  MARK_AS_ADVANCED(ICET_USE_MPE)
+ENDIF (ICET_USE_MPI)
 
 # Configure testing support.
 INCLUDE(Dart)
@@ -100,13 +143,18 @@ IF (ICET_USE_MPI)
   MARK_AS_ADVANCED(ICET_MPI_MAX_NUMPROCS)
   SEPARATE_ARGUMENTS(ICET_MPI_PREFLAGS)
   SEPARATE_ARGUMENTS(ICET_MPI_POSTFLAGS)
+
+  IF (ICET_USE_MPE)
+    FIND_PACKAGE(MPE REQUIRED)
+    INCLUDE_DIRECTORIES(${MPE_LOG_INCLUDE_PATH})
+    SET(ICET_MPI_LIBRARIES ${MPE_LOG_LIBRARIES} ${ICET_MPI_LIBRARIES})
+  ENDIF (ICET_USE_MPE)
 ENDIF (ICET_USE_MPI)
 
 # Add extra warnings when possible.  The IceT build should be clean.  I expect
 # no warnings when bulding this code.
 IF (CMAKE_COMPILER_IS_GNUCC)
   SET(ICET_C_FLAGS_WARN "-ansi -Wall -Wno-long-long -Wcast-align -Wextra -Wformat-security -Wshadow -Wunused -Wreturn-type -Wpointer-arith -Wdeclaration-after-statement")
-  SET(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${ICET_C_FLAGS_WARN}")
 ENDIF (CMAKE_COMPILER_IS_GNUCC)
 
 # Configure testing support.
@@ -169,61 +217,100 @@ CONFIGURE_FILE(${ICET_SOURCE_DIR}/src/include/IceTConfig.h.in
 INCLUDE_DIRECTORIES(${ICET_SOURCE_DIR}/src/include)
 INCLUDE_DIRECTORIES(${ICET_BINARY_DIR}/src/include)
 
+# When creating one of the IceT libraries, we want special instructions
+# for building and installing.
+SET(ICET_INSTALL_TARGETS "" CACHE INTERNAL "" FORCE)
+MACRO(ICET_ADD_LIBRARY library_name)
+  SET(ICET_INSTALL_TARGETS ${ICET_INSTALL_TARGETS} ${library_name}
+    CACHE INTERNAL "" FORCE
+    )
+  SET(icet_library_sources ${ARGN})
+  ADD_LIBRARY(${library_name} ${icet_library_sources})
+  IF (ICET_C_FLAGS_WARN)
+    SET_SOURCE_FILES_PROPERTIES(${icet_library_sources}
+      PROPERTIES COMPILE_FLAGS ${ICET_C_FLAGS_WARN}
+      )
+  ENDIF (ICET_C_FLAGS_WARN)
+  IF(NOT ICET_INSTALL_NO_LIBRARIES)
+    INSTALL(TARGETS ${library_name}
+      EXPORT ${ICET_INSTALL_EXPORT_NAME}
+      RUNTIME DESTINATION ${ICET_INSTALL_BIN_DIR} COMPONENT RuntimeLibraries
+      LIBRARY DESTINATION ${ICET_INSTALL_LIB_DIR} COMPONENT RuntimeLibraries
+      ARCHIVE DESTINATION ${ICET_INSTALL_LIB_DIR} COMPONENT RuntimeLibraries
+      )
+    IF (NOT ICET_INSTALL_NO_DEVELOPMENT)
+      INSTALL(EXPORT ${ICET_INSTALL_EXPORT_NAME}
+	DESTINATION ${ICET_INSTALL_LIB_DIR}
+	)
+    ENDIF (NOT ICET_INSTALL_NO_DEVELOPMENT)
+  ENDIF(NOT ICET_INSTALL_NO_LIBRARIES)
+ENDMACRO(ICET_ADD_LIBRARY)
+
 ADD_SUBDIRECTORY(src)
 
 IF (BUILD_TESTING AND ICET_BUILD_TESTING)
-  IF (ICET_USE_OPENGL AND ICET_USE_MPI)
-    FIND_PACKAGE(GLUT)
-    IF (GLUT_FOUND)
-      ADD_SUBDIRECTORY(tests)
-    ELSE (GLUT_FOUND)
-      MESSAGE(STATUS "Tests require Glut, which is not found.  Disabling tests.")
-    ENDIF (GLUT_FOUND)
-  ELSE (ICET_USE_OPENGL AND ICET_USE_MPI)
-    MESSAGE(STATUS "Tests require ICET_USE_OPENGL and ICET_USE_MPI.  Disabling tests.")
-  ENDIF (ICET_USE_OPENGL AND ICET_USE_MPI)
+  IF (ICET_USE_MPI)
+    ADD_SUBDIRECTORY(tests)
+  ELSE (ICET_USE_MPI)
+    MESSAGE(STATUS "Tests require ICET_USE_MPI.  Disabling tests.")
+  ENDIF (ICET_USE_MPI)
 ENDIF (BUILD_TESTING AND ICET_BUILD_TESTING)
 
 ADD_SUBDIRECTORY(doc)
 
-# Save the CMake settings so another project can import them.  Loaded by:
-#  INCLUDE(${CMAKE_ROOT}/Modules/CMakeImportBuildSettings.cmake)
-#  CMAKE_IMPORT_BUILD_SETTINGS(<build_file>)
-INCLUDE(CMakeExportBuildSettings)
-CMAKE_EXPORT_BUILD_SETTINGS(${ICET_BINARY_DIR}/ICETBuildSettings.cmake)
-INSTALL(FILES ${ICET_BINARY_DIR}/ICETBuildSettings.cmake DESTINATION ${ICET_INSTALL_LIB_DIR})
-
-# Save the library dependency graph for external projects.
-EXPORT_LIBRARY_DEPENDENCIES(${ICET_BINARY_DIR}/ICETLibraryDepends.cmake)
-INSTALL(FILES ${ICET_BINARY_DIR}/ICETLibraryDepends.cmake DESTINATION ${ICET_INSTALL_LIB_DIR})
+# Save the CMake targets so another project can import them.
+EXPORT(TARGETS ${ICET_INSTALL_TARGETS}
+  FILE ${ICET_LIBRARY_DIR}/IceTTargets.cmake
+  )
 
 # Save IceT specific configuration options.
+
 #First, configuration for build directory.
 SET(ICET_INCLUDE_DIRS_CONFIG "${ICET_SOURCE_DIR}/src/include;${ICET_BINARY_DIR}/src/include")
-SET(ICET_LIBRARY_DIRS_CONFIG ${ICET_LIBRARY_DIR})
-SET(ICET_BUILD_SETTINGS_FILE_CONFIG ${ICET_BINARY_DIR}/ICETBuildSettings.cmake)
-SET(ICET_LIBRARY_DEPENDS_FILE ${ICET_BINARY_DIR}/ICETLibraryDepends.cmake)
-GET_TARGET_PROPERTY(ICET_LIBRARY_FILE IceTCore LOCATION)
-GET_TARGET_PROPERTY(ICET_GL_LIBRARY_FILE IceTGL LOCATION)
-GET_TARGET_PROPERTY(ICET_MPI_LIBRARY_FILE IceTMPI LOCATION)
-CONFIGURE_FILE(${ICET_SOURCE_DIR}/IceTConfig.cmake.in
-  ${ICET_BINARY_DIR}/IceTConfig.cmake @ONLY IMMEDIATE)
+SET(ICET_CORE_LIBRARY_TARGET IceTCore)
+IF (ICET_USE_OPENGL)
+  SET(ICET_GL_LIBRARY_TARGET IceTGL)
+ENDIF (ICET_USE_OPENGL)
+IF (ICET_USE_MPI)
+  SET(ICET_MPI_LIBRARY_TARGET IceTMPI)
+ENDIF (ICET_USE_MPI)
+CONFIGURE_FILE(
+  ${ICET_SOURCE_DIR}/cmake/IceTConfig.cmake.in
+  ${ICET_LIBRARY_DIR}/IceTConfig.cmake
+  @ONLY IMMEDIATE
+  )
+
 #Second, configuration for install directory.
-SET(ICET_INCLUDE_DIRS_CONFIG ${CMAKE_INSTALL_PREFIX}${ICET_INSTALL_INCLUDE_DIR})
-SET(ICET_LIBRARY_DIRS_CONFIG ${CMAKE_INSTALL_PREFIX}${ICET_INSTALL_LIB_DIR})
-SET(ICET_BUILD_SETTINGS_FILE_CONFIG
-  ${CMAKE_INSTALL_PREFIX}${ICET_INSTALL_LIB_DIR}/ICETBuildSettings.cmake)
-SET(ICET_LIBRARY_DEPENDS_FILE
-  ${CMAKE_INSTALL_PREFIX}${ICET_INSTALL_LIB_DIR}/ICETLibraryDepends.cmake)
-GET_FILENAME_COMPONENT(ICET_LIBRARY_FILE "${ICET_LIBRARY_FILE}" NAME)
-SET(ICET_LIBRARY_FILE "${CMAKE_INSTALL_PREFIX}${ICET_INSTALL_LIB_DIR}/${ICET_LIBRARY_FILE}")
-GET_FILENAME_COMPONENT(ICET_GL_LIBRARY_FILE "${ICET_GL_LIBRARY_FILE}" NAME)
-SET(ICET_GL_LIBRARY_FILE "${CMAKE_INSTALL_PREFIX}${ICET_INSTALL_LIB_DIR}/${ICET_GL_LIBRARY_FILE}")
-GET_FILENAME_COMPONENT(ICET_MPI_LIBRARY_FILE "${ICET_MPI_LIBRARY_FILE}" NAME)
-SET(ICET_MPI_LIBRARY_FILE "${CMAKE_INSTALL_PREFIX}${ICET_INSTALL_LIB_DIR}/${ICET_MPI_LIBRARY_FILE}")
-CONFIGURE_FILE(${ICET_SOURCE_DIR}/IceTConfig.cmake.in
-               ${ICET_LIBRARY_DIR}/IceTConfig.cmake @ONLY IMMEDIATE)
-INSTALL(FILES ${ICET_LIBRARY_DIR}/IceTConfig.cmake DESTINATION ${ICET_INSTALL_LIB_DIR})
+IF (NOT ICET_INSTALL_NO_DEVELOPMENT)
+  SET(ICET_INCLUDE_DIRS_CONFIG "\${_install_dir}/${ICET_INSTALL_INCLUDE_DIR}")
+  SET(ICET_CORE_LIBRARY_TARGET IceTCore)
+  IF (ICET_USE_OPENGL)
+    SET(ICET_GL_LIBRARY_TARGET IceTGL)
+  ENDIF (ICET_USE_OPENGL)
+  IF (ICET_USE_MPI)
+    SET(ICET_MPI_LIBRARY_TARGET IceTMPI)
+  ENDIF (ICET_USE_MPI)
+  CONFIGURE_FILE(
+    ${ICET_SOURCE_DIR}/cmake/IceTConfig.cmake.in
+    ${ICET_LIBRARY_DIR}/IceTConfig.cmake.install
+    @ONLY IMMEDIATE)
+  INSTALL(FILES ${ICET_LIBRARY_DIR}/IceTConfig.cmake.install
+    DESTINATION ${ICET_INSTALL_LIB_DIR}
+    RENAME IceTConfig.cmake
+    )
+ENDIF (NOT ICET_INSTALL_NO_DEVELOPMENT)
+
+# Create supplemental version configuration file.
+CONFIGURE_FILE(
+  ${ICET_SOURCE_DIR}/cmake/IceTConfigVersion.cmake.in
+  ${ICET_LIBRARY_DIR}/IceTConfigVersion.cmake
+  @ONLY
+  )
+IF (NOT ICET_INSTALL_NO_DEVELOPMENT)
+  INSTALL(FILES ${ICET_LIBRARY_DIR}/IceTConfigVersion.cmake
+    DESTINATION ${ICET_INSTALL_LIB_DIR}
+    )
+ENDIF (NOT ICET_INSTALL_NO_DEVELOPMENT)
 
 # Enable CPack packaging.
 SET(CPACK_PACKAGE_DESCRIPTION_FILE ${ICET_SOURCE_DIR}/README)
