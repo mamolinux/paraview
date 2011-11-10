@@ -12,6 +12,7 @@
 #include <IceT.h>
 #include <IceTDevDiagnostics.h>
 #include <IceTDevImage.h>
+#include <IceTDevState.h>
 
 /* Declaration of strategy compose functions. */
 extern IceTImage icetDirectCompose(void);
@@ -21,15 +22,30 @@ extern IceTImage icetReduceCompose(void);
 extern IceTImage icetVtreeCompose(void);
 
 /* Declaration of single image strategy compose functions. */
-extern void icetAutomaticCompose(IceTInt *compose_group, IceTInt group_size,
+extern void icetAutomaticCompose(const IceTInt *compose_group,
+                                 IceTInt group_size,
                                  IceTInt image_dest,
-                                 IceTImage image);
-extern void icetBswapCompose(IceTInt *compose_group, IceTInt group_size,
+                                 IceTSparseImage input_image,
+                                 IceTSparseImage *result_image,
+                                 IceTSizeType *piece_offset);
+extern void icetBswapCompose(const IceTInt *compose_group,
+                             IceTInt group_size,
                              IceTInt image_dest,
-                             IceTImage image);
-extern void icetTreeCompose(IceTInt *compose_group, IceTInt group_size,
+                             IceTSparseImage input_image,
+                             IceTSparseImage *result_image,
+                             IceTSizeType *piece_offset);
+extern void icetTreeCompose(const IceTInt *compose_group,
+                            IceTInt group_size,
                             IceTInt image_dest,
-                            IceTImage image);
+                            IceTSparseImage input_image,
+                            IceTSparseImage *result_image,
+                            IceTSizeType *piece_offset);
+extern void icetRadixkCompose(const IceTInt *compose_group,
+                              IceTInt group_size,
+                              IceTInt image_dest,
+                              IceTSparseImage input_image,
+                              IceTSparseImage *result_image,
+                              IceTSizeType *piece_offset);
 
 /*==================================================================*/
 
@@ -87,6 +103,9 @@ IceTBoolean icetStrategySupportsOrdering(IceTEnum strategy)
 
 IceTImage icetInvokeStrategy(IceTEnum strategy)
 {
+    icetRaiseDebug1("Invoking strategy %s",
+                    icetStrategyNameFromEnum(strategy));
+
     switch (strategy) {
       case ICET_STRATEGY_DIRECT:        return icetDirectCompose();
       case ICET_STRATEGY_SEQUENTIAL:    return icetSequentialCompose();
@@ -112,6 +131,7 @@ IceTBoolean icetSingleImageStrategyValid(IceTEnum strategy)
       case ICET_SINGLE_IMAGE_STRATEGY_AUTOMATIC:
       case ICET_SINGLE_IMAGE_STRATEGY_BSWAP:
       case ICET_SINGLE_IMAGE_STRATEGY_TREE:
+      case ICET_SINGLE_IMAGE_STRATEGY_RADIXK:
           return ICET_TRUE;
       default:
           return ICET_FALSE;
@@ -124,6 +144,7 @@ const char *icetSingleImageStrategyNameFromEnum(IceTEnum strategy)
       case ICET_SINGLE_IMAGE_STRATEGY_AUTOMATIC:        return "Automatic";
       case ICET_SINGLE_IMAGE_STRATEGY_BSWAP:            return "Binary Swap";
       case ICET_SINGLE_IMAGE_STRATEGY_TREE:             return "Binary Tree";
+      case ICET_SINGLE_IMAGE_STRATEGY_RADIXK:           return "Radix-k";
       default:
           icetRaiseError("Invalid single image strategy.", ICET_INVALID_ENUM);
           return "<Invalid>";
@@ -131,23 +152,53 @@ const char *icetSingleImageStrategyNameFromEnum(IceTEnum strategy)
 }
 
 void icetInvokeSingleImageStrategy(IceTEnum strategy,
-                                   IceTInt *compose_group,
+                                   const IceTInt *compose_group,
                                    IceTInt group_size,
                                    IceTInt image_dest,
-                                   IceTImage image)
+                                   IceTSparseImage input_image,
+                                   IceTSparseImage *result_image,
+                                   IceTSizeType *piece_offset)
 {
+    icetRaiseDebug1("Invoking single image strategy %s",
+                    icetSingleImageStrategyNameFromEnum(strategy));
+
     switch(strategy) {
       case ICET_SINGLE_IMAGE_STRATEGY_AUTOMATIC:
-          icetAutomaticCompose(compose_group, group_size, image_dest, image);
+          icetAutomaticCompose(compose_group,
+                               group_size,
+                               image_dest,
+                               input_image,
+                               result_image,
+                               piece_offset);
           break;
       case ICET_SINGLE_IMAGE_STRATEGY_BSWAP:
-          icetBswapCompose(compose_group, group_size, image_dest, image);
+          icetBswapCompose(compose_group,
+                           group_size,
+                           image_dest,
+                           input_image,
+                           result_image,
+                           piece_offset);
           break;
       case ICET_SINGLE_IMAGE_STRATEGY_TREE:
-          icetTreeCompose(compose_group, group_size, image_dest, image);
+          icetTreeCompose(compose_group,
+                          group_size,
+                          image_dest,
+                          input_image,
+                          result_image,
+                          piece_offset);
+          break;
+      case ICET_SINGLE_IMAGE_STRATEGY_RADIXK:
+          icetRadixkCompose(compose_group,
+                            group_size,
+                            image_dest,
+                            input_image,
+                            result_image,
+                            piece_offset);
           break;
       default:
           icetRaiseError("Invalid single image strategy.", ICET_INVALID_ENUM);
           break;
     }
+
+    icetStateCheckMemory();
 }

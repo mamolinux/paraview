@@ -21,7 +21,7 @@
    uses memory given with the buffer arguments, and will make its best
    efforts to get the graphics and network hardware to run in parallel.
 
-   imageBuffer - An image big enough to hold color and/or depth values
+   image - An image big enough to hold color and/or depth values
         that is ICET_MAX_PIXELS big.  The results will be put in this
         image.
    inSparseImageBuffer - A buffer big enough to hold sparse color and
@@ -33,14 +33,45 @@
    tile_image_dest - if tile t is in ICET_CONTAINED_TILES, then the
         rendered image for tile t is sent to tile_image_dest[t].
 
-   This function returns an image object (using the imageBuffer)
-   containing the composited image send to this process.  The contents
-   are undefined if nothing sent to this process.
-*/
+   This function returns an image object (using the image) containing the
+   composited image send to this process.  The contents are undefined if nothing
+   sent to this process.  */
 void icetRenderTransferFullImages(IceTImage image,
                                   IceTVoid *inSparseImageBuffer,
                                   IceTSparseImage outSparseImage,
                                   IceTInt *tile_image_dest);
+
+/* icetRenderTransferSparseImages
+
+   Same as icetRenderTransferSparseImage except that it returns a sparse image
+   rather than a full image.  Using this method can be more efficient if the
+   resulting image is compressed afterward.
+
+   compositeImage1, compositeImage2 - Sparse images big enough to hold color
+        and/or depth values that are ICET_MAX_PIXELS big.  These buffers are
+        used store composite results.
+   inImageBuffer - A buffer big enough to hold sparse color and
+        depth information for an image that is ICET_MAX_PIXELS big.
+        The size can be determined with the icetSparseImageBufferSize
+        function in image.h.
+   outSparseImage - A sparse image big enough to hold color and/or depth values
+        that is ICET_MAX_PIXELS big.
+   tile_image_dest - if tile t is in ICET_CONTAINED_TILES, then the
+        rendered image for tile t is sent to tile_image_dest[t].
+   resultImage - Will be set to the image with the final results.  It will point
+        to either compositeImage1 or compositeImage2 depending on which buffer
+        the result happened to end in.
+
+   This function returns an image object (using the imageBuffer)
+   containing the composited image send to this process.  The contents
+   are undefined if nothing sent to this process.
+*/
+void icetRenderTransferSparseImages(IceTSparseImage compositeImage1,
+                                    IceTSparseImage compositeImage2,
+                                    IceTVoid *inImageBuffer,
+                                    IceTSparseImage outSparseImage,
+                                    IceTInt *tile_image_dest,
+                                    IceTSparseImage *resultImage);
 
 
 /* icetSendRecvLargeMessages
@@ -65,8 +96,10 @@ void icetRenderTransferFullImages(IceTImage image,
    messageDestinations - An array of size numMessagesSending that contains
         the ranks of message destinations.
    messagesInOrder - If true, then messages will be received in the order
-        specified by the ICET_PROCESS_ORDERS state variable.  If false,
-        messages may come in an arbitrary order.
+        specified by the ICET_PROCESS_ORDERS state variable.  The locally
+        generated message will come in first, followed by messages adjacent to
+        either the left or right.  If messagesInOrder is false, messages may
+        come in an arbitrary order.
    generateDataFunc - A callback function that generates messages.  The
         function is given the index in messageDestinations and the rank of
         the destination as arguments.  The data of the message and the size
@@ -87,17 +120,22 @@ typedef IceTVoid *(*IceTGenerateData)(IceTInt id, IceTInt dest,
                                       IceTSizeType *size);
 typedef void (*IceTHandleData)(void *buffer, IceTInt src);
 void icetSendRecvLargeMessages(IceTInt numMessagesSending,
-                               IceTInt *messageDestinations,
+                               const IceTInt *messageDestinations,
                                IceTBoolean messagesInOrder,
                                IceTGenerateData generateDataFunc,
                                IceTHandleData handleDataFunc,
                                IceTVoid *incomingBuffer,
                                IceTSizeType bufferSize);
 
-/* icetBswapCompose
+/* icetSingleImageCompose
 
-   Performs a binary swap composition amongst a subset of processors in the
-   current communicator (see context.h).
+   Performs a composition of a single image using the current
+   ICET_SINGLE_IMAGE_STRATEGY.  The composition happens in the subset of
+   processes given in compose_group (and group_size).  If ordered compositing is
+   on, the images will be composited in the order determined by ranks in
+   compose_group with the first process on top.  The resulting image is left
+   partitioned amongst processes.  Use icetSingleImageCollect to combine the
+   images.
 
    compose_group - A mapping of processors from the MPI ranks to the "group"
         ranks.  The composed image ends up in the processor with rank
@@ -106,16 +144,50 @@ void icetSendRecvLargeMessages(IceTInt numMessagesSending,
         array should have group_size entries.
    image_dest - The location of where the final composed image should be
         placed.  It is an index into compose_group, not the actual rank
-        of the process.
-   image - The input image colors and/or depth to be used.  If this
-        processor has rank compose_group[image_dest], any output data
-        will be put in this buffer.  If the color or depth value is not to
-        be computed or this processor is not rank
-        compose_group[compose_group], the buffer has undefined partial
-        results when the function returns.
+        of the process.  This is a hint to the composite algorithm rather
+        than a determination of where data will end up.
+   input_image - The input image colors and/or depth to be used.  This buffer
+        may (and probably will) be changed during the composition.  The end data
+        is undefined.
+   result_image - An image containing the results of the composition.  The image
+        need not be (should not be) allocated before its pointer is passed to
+        this function.  The results may be distributed amongst all the processes
+        in the group.  That is, the final image will be partitioned amongst the
+        processes and each process will have a separate piece.  The piece in
+        each process is always a contiguous set of pixels starting at the offset
+        set in piece_offset and the length of result_image.  result_image may or
+        may not be set to input_image.  Use icetSparseImageEqual() to find out.
+   piece_offset - The offset to the start of the valid pixels will be placed
+        in this argument.
 */
-void icetSingleImageCompose(IceTInt *compose_group, IceTInt group_size,
+void icetSingleImageCompose(const IceTInt *compose_group,
+                            IceTInt group_size,
                             IceTInt image_dest,
-                            IceTImage image);
+                            IceTSparseImage input_image,
+                            IceTSparseImage *result_image,
+                            IceTSizeType *piece_offset);
+
+/* icetSingleImageCollect
+
+   Collects image partitions distributed amongst processes.  The intension is to
+   call this function after a call to icetSingleImageCompose to complete the
+   image composition.  Unlike icetSingleImageCompose, however, this function
+   must be called on all processes, not just those in a group.  Processes that
+   have no piece of the image should pass 0 for piece_offset and a null or other
+   zero-size image for input_image.
+
+   input_image - Contains the composited image partition returned from
+        icetSingleImageCompose.
+   dest - The rank of the process to where the image should be collected.  Be
+        aware that this is generally a different value than the image_dest
+        parameter of icetSingleImageCompose.
+   piece_offset - The offset to the start of the valid pixels will be placed
+        in this argument.  Same value as returned from icetSingleImageCompose.
+   result_image - an allocated and sized image in which to place the
+        uncompressed results of the collection.  */
+void icetSingleImageCollect(const IceTSparseImage input_image,
+                            IceTInt dest,
+                            IceTSizeType piece_offset,
+                            IceTImage result_image);
 
 #endif /*_ICET_STRATEGY_COMMON_H_*/

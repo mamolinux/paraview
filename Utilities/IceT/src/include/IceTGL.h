@@ -7,8 +7,8 @@
  * This source code is released under the New BSD License.
  */
 
-#ifndef _ICET_GL_H_
-#define _ICET_GL_H_
+#ifndef __IceTGL_h
+#define __IceTGL_h
 
 #include <IceT.h>
 
@@ -55,9 +55,15 @@ ICET_GL_EXPORT void icetGLDrawCallback(IceTGLDrawCallbackType callback);
 #define ICET_GL_DISPLAY_INFLATE (ICET_GL_STATE_ENABLE_START | (IceTEnum)0x0002)
 #define ICET_GL_DISPLAY_INFLATE_WITH_HARDWARE (ICET_GL_STATE_ENABLE_START | (IceTEnum)0x0003)
 
+#define ICET_GL_BUFFER_START    ICET_RENDER_LAYER_BUFFER_START
+#define ICET_GL_BUFFER_END      ICET_RENDER_LAYER_BUFFER_END
+
+#define ICET_GL_DISPLAY_BUFFER  (ICET_GL_BUFFER_START | (IceTEnum)0x0000)
+#define ICET_GL_INFLATE_BUFFER  (ICET_GL_BUFFER_START | (IceTEnum)0x0001)
+
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* _ICET_GL_H_ */
+#endif /* __IceTGL_h */
