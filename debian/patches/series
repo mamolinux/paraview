@@ -1,5 +1,4 @@
 removegitcheck.patch
-stddef_ptrdiff.patch
 fix_manpages_errors.patch
 change_std_parameter_for_compiler.patch
 paraview-fix-libav07-compat.patch
