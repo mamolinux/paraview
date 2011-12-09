@@ -4,7 +4,6 @@ usr/lib/paraview/CMake/*.in
 usr/lib/paraview/*.cmake
 usr/lib/paraview/hints
 usr/bin/vtkWrapClientServer
-usr/bin/vtkEncodeString
 usr/bin/smTestDriver
 usr/bin/kwProcessXML
 usr/lib/paraview/kwProcessXML-real
