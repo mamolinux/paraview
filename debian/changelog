@@ -1,3 +1,10 @@
+paraview (3.10.1-9) unstable; urgency=high
+
+  * [dac6a6f] Remove vtkEncodeString from paraview-dev. (Closes: #651369)
+  * [94757b2] Remove vtkWrapHierarchy from paraview-python. (Closes: #651544)
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Fri, 09 Dec 2011 23:20:24 +0100
+
 paraview (3.10.1-8) unstable; urgency=low
 
   * [9cc7b9e] Place python-modules into correct places via symlinks. 
