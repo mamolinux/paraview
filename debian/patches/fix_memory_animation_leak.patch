@@ -1,0 +1,76 @@
+Description: fixes "out of memory when exporting animations"
+Author: Utkarsh Ayachit <utkarsh.ayachit@kitware.com>
+Origin: http://www.paraview.org/pipermail/paraview/2011-December/023481.html
+Bug: http://www.vtk.org/Bug/view.php?id=12424
+Applied-Upstream: http://www.vtk.org/gitweb?p=VTK.git;a=commit;h=0f9080648f1086b8abaecbc8bdfdbf9e58e66451
+                  http://paraview.org/gitweb?p=stage/ParaView.git;a=commit;h=5a22b27811fe928209101d26b657c59334c43e5b
+Last-Update: 2011-12-13
+
+
+--- a/VTK/Rendering/vtkOpenGLDisplayListPainter.cxx
++++ b/VTK/Rendering/vtkOpenGLDisplayListPainter.cxx
+@@ -42,17 +42,13 @@
+   // Refers to the build time of the first display list.
+   vtkTimeStamp BuildTime;
+ 
+-  void ReleaseAllLists(vtkWindow* win)
++  void ReleaseAllLists()
+     {
+-    // Checking is win->GetMapped() is causing segfaults on AIX.
+-    if (win /*&& win->GetMapped()*/)
++    DisplayListMapType::iterator iter;
++    for (iter = this->DisplayListMap.begin(); iter != this->DisplayListMap.end();
++      iter++)
+       {
+-      DisplayListMapType::iterator iter;
+-      for (iter = this->DisplayListMap.begin(); iter != this->DisplayListMap.end();
+-        iter++)
+-        {
+         glDeleteLists(iter->second, 1);
+-        }
+       }
+     this->DisplayListMap.clear();
+     }
+@@ -100,7 +96,7 @@
+   if (win && win->GetMapped())
+     {
+     win->MakeCurrent();
+-    this->Internals->ReleaseAllLists(win);
++    this->Internals->ReleaseAllLists();
+     }
+   this->Internals->DisplayListMap.clear();
+   this->Superclass::ReleaseGraphicsResources(win);
+@@ -113,11 +109,11 @@
+                                                  unsigned long typeflags,
+                                                  bool forceCompileOnly)
+ {
+-  if (this->GetMTime() > this->Internals->BuildTime ||
+-    (this->LastWindow && (renderer->GetRenderWindow() != this->LastWindow.GetPointer())))
++  // if active render window has changed, then release the old display lists on
++  // the old window, if the old window is still valid.
++  if (this->LastWindow &&
++    (renderer->GetRenderWindow() != this->LastWindow.GetPointer()))
+     {
+-    // MTime changes when input changes or someother iVar changes, so display
+-    // lists are obsolete so we can let go of them.
+     this->ReleaseGraphicsResources(this->LastWindow);
+     renderer->GetRenderWindow()->MakeCurrent();
+     }
+@@ -141,6 +137,8 @@
+   // First check for the cases where all display lists (irrespective of
+   // typeflags are obsolete.
+   if (
++    // the painter has changed.
++    this->GetMTime() > this->Internals->BuildTime ||
+     // Since input changed
+     input->GetMTime() > this->Internals->BuildTime  ||
+     // actor's properties were modified
+@@ -148,7 +146,7 @@
+     // mapper information was modified
+     this->Information->GetMTime() > this->Internals->BuildTime)
+     {
+-    this->Internals->ReleaseAllLists(this->LastWindow);
++    this->Internals->ReleaseAllLists();
+     this->LastWindow = 0;
+     }
+ 
