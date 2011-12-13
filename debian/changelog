@@ -1,4 +1,4 @@
-paraview (3.10.1-10) unstable; urgency=low
+paraview (3.10.1-10) unstable; urgency=medium
 
   * [432acb9] Fix memory leak during animation export.
 
