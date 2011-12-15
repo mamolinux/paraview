@@ -8,3 +8,4 @@ removesqlite.patch
 install_htmldoc.patch
 kwprocessxml_rpath.patch
 fix_memory_animation_leak.patch
+workaround_strict-aliasing_in_mpi4py_MPI.patch
