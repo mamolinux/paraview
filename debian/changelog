@@ -1,3 +1,10 @@
+paraview (3.10.1-10) unstable; urgency=medium
+
+  * [432acb9] Fix memory leak during animation export.
+  * [7bb111a] Fix FTBFS due to strict-aliasing.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Thu, 15 Dec 2011 18:49:41 +0100
+
 paraview (3.10.1-9) unstable; urgency=high
 
   * [dac6a6f] Remove vtkEncodeString from paraview-dev. (Closes: #651369)

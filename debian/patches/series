@@ -5,4 +5,6 @@ fix_vtkxdmf_xt.patch
 removesqlite.patch
 install_htmldoc.patch
 kwprocessxml_rpath.patch
+fix_memory_animation_leak.patch
 fix_format_not_a_string_FTBFS.patch
+workaround_strict-aliasing_in_mpi4py_MPI.patch
