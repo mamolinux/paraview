@@ -8,3 +8,4 @@ kwprocessxml_rpath.patch
 fix_memory_animation_leak.patch
 fix_format_not_a_string_FTBFS.patch
 workaround_strict-aliasing_in_mpi4py_MPI.patch
+fix_boost-1.48_compilation.patch
