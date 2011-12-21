@@ -14,8 +14,8 @@ usr/lib/paraview/libvtkPVCommonPythonD.so usr/lib/python2.7/dist-packages/vtkPVC
 usr/lib/paraview/libvtkPVPythonInterpretor.so usr/lib/python2.7/dist-packages/vtkPVPythonInterpretor.so
 usr/lib/paraview/libvtkPVPython.so usr/lib/python2.7/dist-packages/vtkPVPython.so
 usr/lib/paraview/libvtkPVServerImplementationPythonD.so usr/lib/python2.7/dist-packages/vtkPVServerImplementationPython.so
-usr/lib/paraview/libvtkPVServerManagerPythonD.so usr/lib/python2.7/dist-packages/vtkPVServerManagerPythonD.so
-usr/lib/paraview/libvtkPVVTKExtensionsPythonD.so usr/lib/python2.7/dist-packages/vtkPVVTKExtensionsPythonD.so
+usr/lib/paraview/libvtkPVServerManagerPythonD.so usr/lib/python2.7/dist-packages/vtkPVServerManagerPython.so
+usr/lib/paraview/libvtkPVVTKExtensionsPythonD.so usr/lib/python2.7/dist-packages/vtkPVVTKExtensionsPython.so
 usr/lib/paraview/libvtkPythonCore.so usr/lib/python2.7/dist-packages/vtkPythonCore.so
 usr/lib/paraview/libvtkRenderingPythonD.so usr/lib/python2.7/dist-packages/vtkRenderingPython.so
 usr/lib/paraview/libvtkViewsPythonD.so usr/lib/python2.7/dist-packages/vtkViewsPython.so
