@@ -34,6 +34,14 @@ Last-Update: 2011-07-19
  .TP
  \fBICET_SINGLE_IMAGE_STRATEGY_RADIXK\fP
   The radix\-k 
+@@ -71,7 +70,6 @@
+ process partners with another, and one of the processes sends its entire 
+ image to the other. The algorithm recurses with the group of processes 
+ that received images until only one process has an image. 
+-.igsingle image strategy!tree
+ .PP
+ By default \fBIceT \fPsets the single image strategy to 
+ \fBICET_SINGLE_IMAGE_STRATEGY_AUTOMATIC\fP
 --- a/Utilities/IceT/doc/man/man3/icetImageGetDepthf.3
 +++ b/Utilities/IceT/doc/man/man3/icetImageGetDepthf.3
 @@ -15,8 +15,6 @@
@@ -397,7 +405,15 @@ Last-Update: 2011-07-19
  .TP
  \fBICET_STRATEGY_REDUCE\fP
   A two phase algorithm. In the 
-@@ -89,7 +88,7 @@
+@@ -77,7 +76,6 @@
+ well in a wide variety of multi\-tile applications. (However, in the 
+ special case where only one tile is defined, the sequential strategy is 
+ probably better.) 
+-.igstrategy!reduce
+ .TP
+ \fBICET_STRATEGY_VTREE\fP
+  An extension to the binary tree 
+@@ -89,7 +87,7 @@
  or \fBICET_STRATEGY_SPLIT\fP,
  but 
  has very well behaved network communication. 
@@ -512,6 +528,13 @@ Last-Update: 2011-07-19
  .PP
  .SH Synopsis
  
+@@ -154,6 +152,5 @@
+ \fIicetImageGetColorFormat\fP(3),
+ \fIicetImageGetDepthFormat\fP(3)
+ .PP
+-.igicetImageGetDepth|)textbf
+ .PP
+ .\" NOTE: This file is generated, DO NOT EDIT.
 --- a/Utilities/IceT/doc/man/man3/icetImageGetDepthcf.3
 +++ b/Utilities/IceT/doc/man/man3/icetImageGetDepthcf.3
 @@ -15,8 +15,6 @@
@@ -523,3 +546,46 @@ Last-Update: 2011-07-19
  .PP
  .SH Synopsis
  
+@@ -154,6 +152,5 @@
+ \fIicetImageGetColorFormat\fP(3),
+ \fIicetImageGetDepthFormat\fP(3)
+ .PP
+-.igicetImageGetDepth|)textbf
+ .PP
+ .\" NOTE: This file is generated, DO NOT EDIT.
+--- a/Utilities/IceT/doc/man/man3/icetImageGetColorcui.3
++++ b/Utilities/IceT/doc/man/man3/icetImageGetColorcui.3
+@@ -15,8 +15,6 @@
+ 
+ \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
+ .PP
+-.igmanpage:icetImageGetDepth
+-.igicetImageGetDepth|(textbf
+ .PP
+ .SH Synopsis
+ 
+@@ -154,6 +152,5 @@
+ \fIicetImageGetColorFormat\fP(3),
+ \fIicetImageGetDepthFormat\fP(3)
+ .PP
+-.igicetImageGetDepth|)textbf
+ .PP
+ .\" NOTE: This file is generated, DO NOT EDIT.
+--- a/Utilities/IceT/doc/man/man3/icetImageGetColorcub.3
++++ b/Utilities/IceT/doc/man/man3/icetImageGetColorcub.3
+@@ -15,8 +15,6 @@
+ 
+ \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
+ .PP
+-.igmanpage:icetImageGetDepth
+-.igicetImageGetDepth|(textbf
+ .PP
+ .SH Synopsis
+ 
+@@ -154,6 +152,5 @@
+ \fIicetImageGetColorFormat\fP(3),
+ \fIicetImageGetDepthFormat\fP(3)
+ .PP
+-.igicetImageGetDepth|)textbf
+ .PP
+ .\" NOTE: This file is generated, DO NOT EDIT.
