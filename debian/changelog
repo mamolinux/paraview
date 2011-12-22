@@ -5,8 +5,9 @@ paraview (3.12.0-1) unstable; urgency=low
   * [c2db80a] Remove hange_std_parameter_for_compiler.patch. 
               Upsteam probably fixed that.
   * [8feea33] Fix FTBFS with boost 1.48
+  * [373810b] Use boost 1.48 instead of default version.
 
- -- Anton Gladky <gladky.anton@gmail.com>  Wed, 21 Dec 2011 21:26:14 +0100
+ -- Anton Gladky <gladky.anton@gmail.com>  Thu, 22 Dec 2011 19:58:22 +0100
 
 paraview (3.10.1-10) unstable; urgency=medium
 
