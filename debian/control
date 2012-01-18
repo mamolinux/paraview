@@ -16,7 +16,7 @@ Build-Depends: debhelper (>= 7.0.50~), cmake (>= 2.6.3),
  libxext-dev, doxygen, graphviz, gnuplot, libtiff-dev, libpng-dev, libjpeg-dev, 
  libxml2-dev, libexpat-dev,
  zlib1g-dev, libfreetype6-dev, libmysqlclient-dev, libpq-dev, libtheora-dev, 
- libogg-dev, mpi-default-dev, libhdf5-mpi-dev, hdf5-tools,
+ libogg-dev, mpi-default-dev, libhdf5-mpi-dev (>= 1.8.8), hdf5-tools,
  libgl2ps-dev
 Standards-Version: 3.9.2
 Homepage: http://www.paraview.org/
