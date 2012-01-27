@@ -1,3 +1,11 @@
+paraview (3.12.0-3) unstable; urgency=low
+
+  * [59afb75] Remove files from paraview-python, which are conflicting 
+              with python-vtk.
+  * [c30e764] Replace libhdf5-mpi-dev on libhdf5-dev in BD.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Fri, 27 Jan 2012 21:16:14 +0100
+
 paraview (3.12.0-2) unstable; urgency=low
 
   * [5041c41] Make  hdf5-transition (>= 1.8.8).
