@@ -93,9 +93,8 @@ Package: paraview-python
 Architecture: any
 Section: python
 Depends: paraview (= ${binary:Version}), ${python:Depends}, ${misc:Depends}, 
- ${shlibs:Depends}, python (>= 2.7), python (<<2.8),
+ ${shlibs:Depends}, python (>= 2.7), python (<<2.8), python-vtk
 Provides: ${python:Provides}
-Conflicts: python-vtk
 Description: Parallel Visualization Application. python-support
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
