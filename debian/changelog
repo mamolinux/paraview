@@ -1,3 +1,12 @@
+paraview (3.12.0-4) unstable; urgency=low
+
+  * [e3cb27f] Remove man-pages, which are related to python-vtk and 
+              paraview-python. (Closes: #657797)
+  * [b34a3ab] Remove man-pages, which are related to libvtk5-dev and 
+              paraview-dev. (Closes: #657794)
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Sat, 28 Jan 2012 23:00:34 +0100
+
 paraview (3.12.0-3) unstable; urgency=low
 
   * [59afb75] Remove files from paraview-python, which are conflicting 
