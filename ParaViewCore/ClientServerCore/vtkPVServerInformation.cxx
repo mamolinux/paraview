@@ -22,12 +22,16 @@
 #include "vtkPVServerOptions.h"
 #include "vtkPVServerOptionsInternals.h"
 #include "vtkToolkits.h"
+#include "vtkPVSession.h"
+#include "vtkCompositeMultiProcessController.h"
 
 vtkStandardNewMacro(vtkPVServerInformation);
 
 //----------------------------------------------------------------------------
 vtkPVServerInformation::vtkPVServerInformation()
 {
+  this->MultiClientsEnable = 0;
+  this->ClientId = 0;
   this->NumberOfProcesses = vtkMultiProcessController::GetGlobalController() ?
                             vtkMultiProcessController::GetGlobalController()->GetNumberOfProcesses() :
                             1;
@@ -46,7 +50,7 @@ vtkPVServerInformation::vtkPVServerInformation()
   this->AVISupport = 0;
 #if defined(_WIN32)
   this->AVISupport = 1;
-#else 
+#else
 # if defined(VTK_USE_FFMPEG_ENCODER)
   this->AVISupport = 1;
 # endif
@@ -85,11 +89,15 @@ void vtkPVServerInformation::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "AVISupport: " << this->AVISupport << endl;
   os << indent << "Timeout: " << this->Timeout << endl;
   os << indent << "NumberOfProcesses: " << this->NumberOfProcesses << endl;
+  os << indent << "MultiClientsEnable: " << this->MultiClientsEnable << endl;
+  os << indent << "ClientId: " << this->ClientId << endl;
 }
 
 //----------------------------------------------------------------------------
 void vtkPVServerInformation::DeepCopy(vtkPVServerInformation *info)
 {
+  this->MultiClientsEnable = info->GetMultiClientsEnable();
+  this->ClientId = info->GetClientId();
   this->RemoteRendering = info->GetRemoteRendering();
   info->GetTileDimensions(this->TileDimensions);
   info->GetTileMullions(this->TileMullions);
@@ -106,6 +114,7 @@ void vtkPVServerInformation::DeepCopy(vtkPVServerInformation *info)
     this->SetLowerRight(idx, info->GetLowerRight(idx));
     this->SetUpperRight(idx, info->GetUpperRight(idx));
     }
+  this->SetEyeSeparation(info->GetEyeSeparation());
   this->NumberOfProcesses = info->NumberOfProcesses;
 }
 
@@ -119,21 +128,23 @@ void vtkPVServerInformation::CopyFromObject(vtkObject* vtkNotUsed(obj))
     return;
     }
 
+  // Options
   vtkPVOptions* options = pm->GetOptions();
-  vtkPVServerOptions *serverOptions = vtkPVServerOptions::SafeDownCast(options);
-
   options->GetTileDimensions(this->TileDimensions);
   options->GetTileMullions(this->TileMullions);
 #if !defined(__APPLE__)
   this->UseOffscreenRendering = options->GetUseOffscreenRendering();
 #else
   this->UseOffscreenRendering = 0;
-#endif  
+#endif
   this->Timeout = options->GetTimeout();
   this->SetRenderModuleName(options->GetRenderModuleName());
 
+  // Server options
+  vtkPVServerOptions *serverOptions = vtkPVServerOptions::SafeDownCast(options);
   if (serverOptions)
     {
+    this->MultiClientsEnable = serverOptions->GetMultiClientMode();
     this->SetNumberOfMachines(serverOptions->GetNumberOfMachines());
     unsigned int idx;
     for (idx = 0; idx < serverOptions->GetNumberOfMachines(); idx++)
@@ -143,6 +154,19 @@ void vtkPVServerInformation::CopyFromObject(vtkObject* vtkNotUsed(obj))
       this->SetLowerRight(idx, serverOptions->GetLowerRight(idx));
       this->SetUpperRight(idx, serverOptions->GetUpperRight(idx));
       }
+    this->SetEyeSeparation(serverOptions->GetEyeSeparation());
+    }
+
+  vtkPVSession* session = vtkPVSession::SafeDownCast(pm->GetSession());
+  vtkCompositeMultiProcessController* ctrl;
+  if( session && (ctrl =
+                  vtkCompositeMultiProcessController::SafeDownCast(session->GetController(vtkPVSession::CLIENT))))
+    {
+    this->ClientId = ctrl->GetActiveControllerID();
+    }
+  else
+    {
+    this->ClientId = 0;
     }
 }
 
@@ -172,7 +196,7 @@ void vtkPVServerInformation::AddInformation(vtkPVInformation* info)
       this->UseOffscreenRendering = 1;
       }
 
-    if (this->Timeout <= 0 || 
+    if (this->Timeout <= 0 ||
       (serverInfo->GetTimeout() > 0 && serverInfo->GetTimeout() < this->Timeout))
       {
       this->Timeout = serverInfo->GetTimeout();
@@ -200,10 +224,19 @@ void vtkPVServerInformation::AddInformation(vtkPVInformation* info)
       this->SetLowerRight(idx, serverInfo->GetLowerRight(idx));
       this->SetUpperRight(idx, serverInfo->GetUpperRight(idx));
       }
+    this->SetEyeSeparation(serverInfo->GetEyeSeparation());
 
     if (this->NumberOfProcesses < serverInfo->NumberOfProcesses)
       {
       this->NumberOfProcesses = serverInfo->NumberOfProcesses;
+      }
+    if (this->MultiClientsEnable < serverInfo->MultiClientsEnable)
+      {
+      this->MultiClientsEnable = serverInfo->MultiClientsEnable;
+      }
+    if (this->ClientId < serverInfo->ClientId)
+      {
+      this->ClientId = serverInfo->ClientId;
       }
     }
 }
@@ -235,6 +268,9 @@ void vtkPVServerInformation::CopyToStream(vtkClientServerStream* css)
     *css << this->GetUpperRight(idx)[0] << this->GetUpperRight(idx)[1]
          << this->GetUpperRight(idx)[2];
     }
+  *css << this->GetEyeSeparation();
+  *css << this->MultiClientsEnable;
+  *css << this->ClientId;
   *css << vtkClientServerStream::End;
 }
 
@@ -346,6 +382,36 @@ void vtkPVServerInformation::CopyFromStream(const vtkClientServerStream* css)
       return;
       }
     }
+  double eyeSeparation;
+  if (!css->GetArgument(0, 23 + (numMachines-1)*10, &eyeSeparation))
+    {
+    vtkErrorMacro("Error parsing eye-separations from message.");
+    return;
+    }
+  this->SetEyeSeparation(eyeSeparation);
+
+  if(!css->GetArgument(0, 24 + (numMachines-1)*10, &this->MultiClientsEnable))
+    {
+    vtkErrorMacro("Error parsing MultiClientsEnable from message.");
+    return;
+    }
+  if(!css->GetArgument(0, 25 + (numMachines-1)*10, &this->ClientId))
+    {
+    vtkErrorMacro("Error parsing ClientId from message.");
+    return;
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkPVServerInformation::SetEyeSeparation(double value)
+{
+  this->MachinesInternals->EyeSeparation = value;
+}
+
+//----------------------------------------------------------------------------
+double vtkPVServerInformation::GetEyeSeparation() const
+{
+  return static_cast<double>(this->MachinesInternals->EyeSeparation);
 }
 
 //----------------------------------------------------------------------------

@@ -185,6 +185,12 @@ void pqView::initialize()
 }
 
 //-----------------------------------------------------------------------------
+void pqView::cancelPendingRenders()
+{
+  this->Internal->RenderTimer.stop();
+}
+
+//-----------------------------------------------------------------------------
 void pqView::render()
 {
   this->Internal->RenderTimer.start();
@@ -193,7 +199,8 @@ void pqView::render()
 //-----------------------------------------------------------------------------
 void pqView::tryRender()
 {
-  if (this->getProxy()->GetSession()->GetPendingProgress())
+  if ( this->getProxy()->GetSession()->GetPendingProgress() ||
+       this->getServer()->isProcessingPending())
     {
     this->render();
     }

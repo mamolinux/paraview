@@ -197,13 +197,17 @@ SET(VTK_INSTALL_NO_DEVELOPMENT ${PV_INSTALL_NO_DEVELOPMENT})
 # installations.
 SET (VTK_INSTALL_NO_PYTHON ON)
 SET (VTK_INSTALL_NO_VTKPYTHON ON)
-# Tell VTK to install python extension modules using CMake so they get installed
-# with the other python extension modules ParaView creates.
-IF(WIN32)
-  SET (VTK_INSTALL_PYTHON_USING_CMAKE ON)
-ELSE()
-  SET (VTK_INSTALL_PYTHON_USING_CMAKE OFF)
-ENDIF()
+# --- this code seems to be half-baked, so disabling that for now. Let's just do
+# traditional python module installation for this release ---
+## Tell VTK to install python extension modules using CMake so they get installed
+## with the other python extension modules ParaView creates.
+##IF(WIN32)
+##  SET (VTK_INSTALL_PYTHON_USING_CMAKE ON)
+##ELSE()
+##  SET (VTK_INSTALL_PYTHON_USING_CMAKE OFF)
+##ENDIF()
+SET (VTK_INSTALL_PYTHON_USING_CMAKE ON)
+
 SET (VTK_INSTALL_NO_QT_PLUGIN ON)
 SET (VTK_INSTALL_NO_LIBRARIES ${PV_INSTALL_NO_LIBRARIES})
 
@@ -362,9 +366,13 @@ ENDIF (PARAVIEW_DISABLE_VTK_TESTING)
 # use a set cache internal so people don't try and use them
 SET(ICET_MPIRUN_EXE "${VTK_MPIRUN_EXE}" CACHE INTERNAL
   "This is set from VTK_MPIRUN_EXE.")
-SET(ICET_MPI_PREFLAGS
-  "${VTK_MPI_PRENUMPROC_FLAGS};${VTK_MPI_PREFLAGS}" CACHE INTERNAL
-  "This is set from a combination of VTK_MPI_PREFLAGS and VTK_MPI_PREFLAGS.")
+SET(ICET_MPI_NUMPROC_FLAG
+  "${VTK_MPI_PRENUMPROC_FLAGS};${VTK_MPI_NUMPROC_FLAG}"
+  CACHE INTERNAL
+  "This is set from a combination of VTK_MPI_PRENUMPROC_FLAGS and VTK_MPI_NUMPROC_FLAG"
+)
+SET(ICET_MPI_PREFLAGS "${VTK_MPI_PREFLAGS}" CACHE INTERNAL
+  "This is set from VTK_MPI_PREFLAGS.")
 SET(ICET_MPI_POSTFLAGS "${VTK_MPI_POSTFLAGS}"  CACHE INTERNAL
   "This is set from VTK_MPI_POSTFLAGS.")
 SET(ICET_MPI_MAX_NUMPROCS "${VTK_MPI_MAX_NUMPROCS}"  CACHE INTERNAL

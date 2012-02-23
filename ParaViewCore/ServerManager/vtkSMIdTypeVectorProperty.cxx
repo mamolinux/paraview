@@ -53,7 +53,7 @@ void vtkSMIdTypeVectorProperty::WriteTo(vtkSMMessage* msg)
   prop->set_name(this->GetXMLName());
   Variant *variant = prop->mutable_value();
   variant->set_type(Variant::IDTYPE);
-  vtkstd::vector<vtkIdType>::iterator iter;
+  std::vector<vtkIdType>::iterator iter;
   for (iter = this->Internals->Values.begin(); iter!=
     this->Internals->Values.end(); ++iter)
     {
@@ -62,7 +62,8 @@ void vtkSMIdTypeVectorProperty::WriteTo(vtkSMMessage* msg)
 }
 
 //---------------------------------------------------------------------------
-void vtkSMIdTypeVectorProperty::ReadFrom(const vtkSMMessage* msg, int offset)
+void vtkSMIdTypeVectorProperty::ReadFrom(const vtkSMMessage* msg, int offset,
+                                         vtkSMProxyLocator*)
 {
   assert(msg->ExtensionSize(ProxyState::property) > offset);
 
@@ -170,6 +171,18 @@ int vtkSMIdTypeVectorProperty::SetElements(const vtkIdType* values,
 }
 
 //---------------------------------------------------------------------------
+int vtkSMIdTypeVectorProperty::SetUncheckedElements(const vtkIdType* values)
+{
+  return this->Internals->SetUncheckedElements(values);
+}
+
+//---------------------------------------------------------------------------
+int vtkSMIdTypeVectorProperty::SetUncheckedElements(const vtkIdType* values, unsigned int numValues)
+{
+  return this->Internals->SetUncheckedElements(values, numValues);
+}
+
+//---------------------------------------------------------------------------
 int vtkSMIdTypeVectorProperty::ReadXMLAttributes(vtkSMProxy* parent,
                                                  vtkPVXMLElement* element)
 {
@@ -213,7 +226,7 @@ int vtkSMIdTypeVectorProperty::ReadXMLAttributes(vtkSMProxy* parent,
           return 0;
           }
         vtkIdType *idtype_values = new vtkIdType[numElems];
-        vtkstd::copy(initVal, initVal+numElems, idtype_values);
+        std::copy(initVal, initVal+numElems, idtype_values);
         this->SetElements(idtype_values);
         delete[] idtype_values;
         this->Internals->UpdateDefaultValues();
@@ -242,6 +255,12 @@ void vtkSMIdTypeVectorProperty::Copy(vtkSMProperty* src)
     {
     this->Internals->Copy(dsrc->Internals);
     }
+}
+
+//---------------------------------------------------------------------------
+void vtkSMIdTypeVectorProperty::ClearUncheckedElements()
+{
+  this->Internals->ClearUncheckedElements();
 }
 
 //---------------------------------------------------------------------------

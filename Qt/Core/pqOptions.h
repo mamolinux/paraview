@@ -62,9 +62,11 @@ public:
   /// to load.
   vtkGetStringMacro(ServerResourceName);
 
+  /// Provides access to server-url if specified on the command line.
+  vtkGetStringMacro(ServerURL);
+
   vtkSetStringMacro(TestDirectory);
   vtkSetStringMacro(DataDirectory);
-  vtkSetStringMacro(ServerResourceName);
 
   int GetNumberOfTestScripts()
     { return this->TestScripts.size(); }
@@ -88,6 +90,11 @@ public:
   vtkSetMacro(DisableLightKit, int);
 
   // Description:
+  // These flags are used for testing multi-clients configurations.
+  vtkGetMacro(TestMaster, int);
+  vtkGetMacro(TestSlave, int);
+
+  // Description:
   // Using --script option, user can specify a python script to be run on
   // startup. This have any effect only when ParaView is built with Python
   // support.
@@ -108,13 +115,18 @@ protected:
   char* TestDirectory;
   char* DataDirectory;
   char* ServerResourceName;
+  char* ServerURL;
   int ExitAppWhenTestsDone;
   int DisableRegistry;
   int DisableLightKit;
   int CurrentImageThreshold;
+  int TestMaster;
+  int TestSlave;
   char* PythonScript;
 
   vtkSetStringMacro(PythonScript);
+  vtkSetStringMacro(ServerResourceName);
+  vtkSetStringMacro(ServerURL);
 
   struct TestInfo
     {

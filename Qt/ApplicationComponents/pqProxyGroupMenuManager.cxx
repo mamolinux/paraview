@@ -31,6 +31,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ========================================================================*/
 #include "pqProxyGroupMenuManager.h"
 
+#include "pqActiveObjects.h"
 #include "pqPVApplicationCore.h"
 #include "pqServerManagerModel.h"
 #include "pqSetData.h"
@@ -40,6 +41,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkPVXMLElement.h"
 #include "vtkSMProxy.h"
 #include "vtkSMProxyManager.h"
+#include "vtkSMSessionProxyManager.h"
 #include "vtkSMProxyDefinitionManager.h"
 #include "vtkPVProxyDefinitionIterator.h"
 
@@ -146,6 +148,10 @@ pqProxyGroupMenuManager::pqProxyGroupMenuManager(
   QObject::connect(pqApplicationCore::instance()->getServerManagerModel(),
     SIGNAL(serverAdded(pqServer*)),
     this, SLOT(addProxyDefinitionUpdateObservers()));
+
+  QObject::connect(&pqActiveObjects::instance(),
+                   SIGNAL(serverChanged(pqServer*)),
+                   this, SLOT(lookForNewDefinitions()));
 }
 
 //-----------------------------------------------------------------------------
@@ -457,7 +463,8 @@ QAction* pqProxyGroupMenuManager::getAction(
     return 0;
     }
 
-  vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
+  vtkSMSessionProxyManager* pxm =
+      vtkSMProxyManager::GetProxyManager()->GetActiveSessionProxyManager();
   vtkSMProxy* prototype = pxm->GetPrototypeProxy(
     pgroup.toAscii().data(), pname.toAscii().data());
   if (prototype)
@@ -472,6 +479,7 @@ QAction* pqProxyGroupMenuManager::getAction(
       action << pqSetName(name) << pqSetData(data_list);
       this->Internal->Widget.addAction(action); // we add action to ourselves so it won't get
                                // deleted as we are updating the menu.
+      iter.value().Action = action;
       }
     action->setText(label);
     QString icon = this->Internal->Proxies[key].Icon;
@@ -487,8 +495,9 @@ QAction* pqProxyGroupMenuManager::getAction(
       action->setIcon(QIcon(icon));
       }
 
-    QObject::connect(action, SIGNAL(triggered(bool)), 
-      this, SLOT(triggered()));
+    // this avoids creating duplicate connections.
+    QObject::disconnect(action, 0,  this, 0);
+    QObject::connect(action, SIGNAL(triggered(bool)), this, SLOT(triggered()));
     return action;
     }
   return 0;
@@ -552,7 +561,8 @@ vtkSMProxy* pqProxyGroupMenuManager::getPrototype(QAction* action) const
     }
 
   QPair<QString, QString> key (data_list[0], data_list[1]);
-  vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
+  vtkSMSessionProxyManager* pxm =
+      vtkSMProxyManager::GetProxyManager()->GetActiveSessionProxyManager();
   return pxm->GetPrototypeProxy(
     key.first.toAscii().data(), key.second.toAscii().data());
 }
@@ -662,14 +672,14 @@ void pqProxyGroupMenuManager::addProxyDefinitionUpdateObservers()
 void pqProxyGroupMenuManager::lookForNewDefinitions()
 {
   // Look inside the group name that are tracked
-  vtkSMProxyManager* pxm = vtkSMProxyManager::GetProxyManager();
-  vtkSMProxyDefinitionManager* pxdm = pxm->GetProxyDefinitionManager();
+  vtkSMSessionProxyManager* pxm =
+      vtkSMProxyManager::GetProxyManager()->GetActiveSessionProxyManager();
 
-  if(this->Internal->ProxyDefinitionGroupToListen.size() == 0 || pxdm == NULL ||
-    pxdm->GetSession() == NULL)
+  if(this->Internal->ProxyDefinitionGroupToListen.size() == 0 || pxm == NULL)
     {
     return; // Nothing to look into...
     }
+  vtkSMProxyDefinitionManager* pxdm = pxm->GetProxyDefinitionManager();
 
   // Setup definition iterator
   vtkSmartPointer<vtkPVProxyDefinitionIterator> iter;

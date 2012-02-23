@@ -21,7 +21,7 @@
       <DoubleVectorProperty name="CacheKey"
         command="SetCacheKey"
         number_of_elements="1"
-        is_internal="1"
+        state_ignored="1"
         default_values="none">
         <DoubleRangeDomain name="range"/>
         <Documentation>
@@ -33,7 +33,7 @@
       <IntVectorProperty name="UseCache"
         command="SetUseCache"
         number_of_elements="1"
-        is_internal="1"
+        state_ignored="1"
         default_values="0">
         <BooleanDomain name="bool" />
         <Documentation>
@@ -48,13 +48,20 @@
         <Documentation>
           Set the position on this view in the multiview configuration.
         </Documentation>
+        <Hints>
+          <NoDefault />
+        </Hints>
       </IntVectorProperty>
 
       <IntVectorProperty name="ViewSize"
         command="SetSize"
         number_of_elements="2"
         state_ignored="1"
+        ignore_synchronization="1"
         default_values="400 400" >
+        <Hints>
+          <NoDefault />
+        </Hints>
         <Documentation>
           Set the size of this view in the multiview configuration.
         </Documentation>
@@ -81,6 +88,7 @@
       <IntVectorProperty name="UseOffscreenRendering"
         command="SetUseOffscreenRendering"
         number_of_elements="1"
+        ignore_synchronization="1"
         default_values="0">
         <BooleanDomain name="bool" />
         <Documentation>
@@ -91,7 +99,7 @@
       <IntVectorProperty name="UseOffscreenRenderingForScreenshots"
         command="SetUseOffscreenRenderingForScreenshots"
         number_of_elements="1"
-        default_values="1">
+        default_values="0">
         <BooleanDomain name="bool" />
         <Documentation>
           Set whether offscreen rendering should be used during
@@ -165,6 +173,7 @@
       <DoubleVectorProperty name="RemoteRenderThreshold"
         command="SetRemoteRenderingThreshold"
         number_of_elements="1"
+        ignore_synchronization="1"
         default_values="20.0">
         <DoubleRangeDomain name="range" min="0" />
         <Documentation>
@@ -592,8 +601,8 @@
          <Property name="CameraParallelScaleInfo" />
          <Property name="CameraParallelProjection" />
          <Property name="EyeAngle" />
-	 <Property name="HeadPose" />
-	 <Property name="WandPose" />
+         <Property name="HeadPose" />
+         <Property name="WandPose" />
        </ExposedProperties>
      </SubProxy>
     </RenderViewProxy>
@@ -942,6 +951,18 @@
     </ContextViewProxy>
 
     <!-- ================================================================== -->
+    <PlotMatrixViewProxy name="PlotMatrixView"
+      base_proxygroup="views"
+      base_proxyname="ViewBase"
+      class="vtkPVPlotMatrixView"
+      processes="client|renderserver|dataserver"
+      representation_name="PlotMatrixRepresentation">
+      <Documentation>
+        This is the proxy for the plot matrix view.
+      </Documentation>
+    </PlotMatrixViewProxy>
+
+    <!-- ================================================================== -->
     <ViewProxy name="SpreadSheetView"
       base_proxygroup="views"
       base_proxyname="ViewBase"
@@ -1228,7 +1249,11 @@
           <Property exposed_name="CubeAxesZAxisVisibility" name="ZAxisVisibility" />
           <Property exposed_name="CubeAxesZGridLines" name="ZGridLines" />
           <Property exposed_name="CubeAxesZTitle" name="ZTitle" />
-		  <Property name="DataBounds" />
+          <Property exposed_name="CubeAxesEnableCustomAxisRange" name="EnableCustomAxisRange" />
+          <Property exposed_name="CubeAxesXAxisRange" name="XAxisRange" />
+          <Property exposed_name="CubeAxesYAxisRange" name="YAxisRange" />
+          <Property exposed_name="CubeAxesZAxisRange" name="ZAxisRange" />
+          <Property name="DataBounds" />
           <Property name="CustomBounds"/>
           <Property name="CustomBoundsActive"/>
         </ExposedProperties>
@@ -1398,14 +1423,11 @@
           <Exception name="Visibility" />
         </ShareProperties>
         <ExposedProperties>
-          <Property name="LockSampleDistanceToInputSpacing" />
           <Property name="ScalarOpacityUnitDistance" />
           <Property name="ScalarOpacityFunction" />
-          <Property name="SelectMapper" />
-          <Property name="BlendMode"/>
-          <Property name="AutoAdjustSampleDistances"/>
-          <Property name="SampleDistance"/>
+          <Property name="VolumeRenderingMode" />
           <Property name="Shade"/>
+          <Property name="InterpolationType"/>
         </ExposedProperties>
       </SubProxy>
 
@@ -1560,6 +1582,9 @@
         command="SetPickable"
         number_of_elements="1"
         default_values="1">
+        <Hints>
+          <NoDefault />
+        </Hints>
         <IntRangeDomain name="bool" />
       </IntVectorProperty>
 
@@ -1574,14 +1599,16 @@
       </IntVectorProperty>
 
       <ProxyProperty name="LookupTable"
-        command="SetColor">
+        command="SetColor"
+        skip_dependency="1" >
         <ProxyGroupDomain name="groups">
           <Group name="transfer_functions" />
         </ProxyGroupDomain>
       </ProxyProperty>
 
       <ProxyProperty name="ScalarOpacityFunction"
-        command="SetScalarOpacity">
+        command="SetScalarOpacity"
+        skip_dependency="1" >
         <ProxyGroupDomain name="groups">
           <Group name="piecewise_functions" />
         </ProxyGroupDomain>
@@ -1779,6 +1806,9 @@
         command="SetPickable"
         number_of_elements="1"
         default_values="1">
+        <Hints>
+          <NoDefault />
+        </Hints>
         <IntRangeDomain name="bool" />
       </IntVectorProperty>
 
@@ -1789,11 +1819,13 @@
         <EnumerationDomain name="enum" >
           <Entry value="0" text="Nearest" />
           <Entry value="1" text="Linear" />
+          <Entry value="2" text="Cubic" />
         </EnumerationDomain>
       </IntVectorProperty>
 
       <ProxyProperty name="LookupTable"
-        command="SetColor">
+        command="SetColor"
+        skip_dependency="1" >
         <ProxyGroupDomain name="groups">
           <Group name="transfer_functions" />
         </ProxyGroupDomain>
@@ -1837,25 +1869,36 @@
         </Documentation>
       </IntVectorProperty>
 
+      <IntVectorProperty name="MapScalars"
+        command="SetIndependantComponents"
+        number_of_elements="1"
+        default_values="1">
+        <BooleanDomain name="bool" />
+        <Documentation>
+          Enable/Disable independant component usage such a unsigned char RGBA data array.
+        </Documentation>
+      </IntVectorProperty>
+
       <ProxyProperty name="ScalarOpacityFunction"
-        command="SetScalarOpacity">
+        command="SetScalarOpacity"
+        skip_dependency="1" >
         <ProxyGroupDomain name="groups">
           <Group name="piecewise_functions" />
         </ProxyGroupDomain>
       </ProxyProperty>
 
-      <StringVectorProperty name="SelectMapper"
-        command="SetActiveVolumeMapper"
+      <IntVectorProperty name="VolumeRenderingMode"
+        command="SetRequestedRenderMode"
         number_of_elements="1"
-        default_values="Fixed point">
-        <Documentation>
-          Select the volume mapper to use for Volume rendering.
-        </Documentation>
-        <StringListDomain name="list">
-          <String value="Fixed point" />
-          <String value="GPU" />
-        </StringListDomain>
-      </StringVectorProperty>
+        default_values="0">
+        <EnumerationDomain name="enum" >
+          <Entry value="0" text="Smart" />
+          <Entry value="1" text="Ray Cast and Texture Mapping" />
+          <Entry value="2" text="Ray Cast Only" />
+          <Entry value="3" text="Texture Mapping Only" />
+          <Entry value="4" text="GPU Based" />
+        </EnumerationDomain>
+      </IntVectorProperty>
 
       <DoubleVectorProperty name="ScalarOpacityUnitDistance"
         command="SetScalarOpacityUnitDistance"
@@ -1863,27 +1906,6 @@
         default_values="1">
       </DoubleVectorProperty>
 
-      <SubProxy>
-        <Proxy name="VolumeFixedPointRayCastMapper"
-          proxygroup="mappers" proxyname="FixedPointVolumeRayCastMapper">
-        </Proxy>
-        <ExposedProperties>
-          <Property name="LockSampleDistanceToInputSpacing" />
-          <Property name="BlendMode"/>
-        </ExposedProperties>
-      </SubProxy>
-
-      <SubProxy>
-        <Proxy name="VolumeGPURayCastMapper"
-          proxygroup="mappers" proxyname="GPUVolumeRayCastMapper">
-        </Proxy>
-        <ShareProperties subproxy="VolumeFixedPointRayCastMapper">
-        </ShareProperties>
-        <ExposedProperties>
-          <Property name="AutoAdjustSampleDistances"/>
-          <Property name="SampleDistance"/>
-        </ExposedProperties>
-      </SubProxy>
       <!-- end of UniformGridVolumeRepresentation -->
     </RepresentationProxy>
 
@@ -2023,7 +2045,8 @@
       </DoubleVectorProperty>
 
       <ProxyProperty name="LookupTable"
-        command="SetLookupTable">
+        command="SetLookupTable"
+        skip_dependency="1" >
         <Documentation>
           Set the lookup-table to use to map data array to colors. Lookuptable
           is only used with MapScalars to ON.
@@ -2201,7 +2224,8 @@
         </Documentation>
       </IntVectorProperty>
 
-      <ProxyProperty name="LookupTable" command="SetLookupTable">
+      <ProxyProperty name="LookupTable" command="SetLookupTable"
+        skip_dependency="1">
         <Documentation>
           Set the lookup table to use for scalar mapping.
         </Documentation>
@@ -2253,6 +2277,9 @@
         command="SetPickable"
         number_of_elements="1"
         default_values="1">
+        <Hints>
+          <NoDefault />
+        </Hints>
         <IntRangeDomain name="bool" />
       </IntVectorProperty>
 
@@ -2493,6 +2520,9 @@
         command="SetPickable"
         number_of_elements="1"
         default_values="1">
+        <Hints>
+          <NoDefault />
+        </Hints>
         <IntRangeDomain name="bool" />
       </IntVectorProperty>
 
@@ -2505,7 +2535,8 @@
       </ProxyProperty>
 
       <ProxyProperty name="LookupTable"
-        command="SetLookupTable">
+        command="SetLookupTable"
+        skip_dependency="1" >
         <Documentation>
           Set the lookup-table to use to map data array to colors. Lookuptable
           is only used with MapScalars to ON.
@@ -2814,13 +2845,13 @@
         <DoubleRangeDomain name="range" />
       </DoubleVectorProperty>
 
-	  <DoubleVectorProperty
+      <DoubleVectorProperty
         name="DataBounds"
         command="GetDataBounds"
-		information_only="1"
+        information_only="1"
         number_of_elements="6"
         default_values="0 1 0 1 0 1">
-		<SimpleDoubleInformationHelper/>
+        <SimpleDoubleInformationHelper/>
       </DoubleVectorProperty>
 
       <DoubleVectorProperty
@@ -2920,6 +2951,16 @@
         <BooleanDomain name="bool"/>
         <Documentation>
           Specify if X axis is visible.
+        </Documentation>
+      </IntVectorProperty>
+
+      <IntVectorProperty  name="EnableCustomAxisRange"
+        command="EnableCustomAxisRange"
+        number_of_elements="1"
+        default_values="0">
+        <BooleanDomain name="bool"/>
+        <Documentation>
+          Allow user to enable or disable custom range label
         </Documentation>
       </IntVectorProperty>
 
@@ -3046,6 +3087,31 @@
           Set the location of tick marks.
         </Documentation>
       </IntVectorProperty>
+
+      <DoubleVectorProperty
+        name="XAxisRange"
+        command="SetXAxisRange"
+        number_of_elements="2"
+        default_values="0 1">
+        <DoubleRangeDomain name="range" />
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty
+        name="YAxisRange"
+        command="SetYAxisRange"
+        number_of_elements="2"
+        default_values="0 1">
+        <DoubleRangeDomain name="range" />
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty
+        name="ZAxisRange"
+        command="SetZAxisRange"
+        number_of_elements="2"
+        default_values="0 1">
+        <DoubleRangeDomain name="range" />
+      </DoubleVectorProperty>
+
       <!-- End of CubeAxesRepresentation -->
     </RepresentationProxy>
 
@@ -3844,6 +3910,247 @@
     </ParallelCoordinatesRepresentationProxy>
 
     <!-- =================================================================== -->
+    <ChartRepresentationProxy name="PlotMatrixRepresentation"
+      base_proxygroup="representations"
+      class="vtkPVPlotMatrixRepresentation"
+      processes="client|dataserver|renderserver" >
+      <Documentation>
+        Representation used by PlotMatrixView.
+      </Documentation>
+
+      <InputProperty name="Input" command="SetInputConnection" >
+        <Documentation>
+          Data input for the representation.
+        </Documentation>
+        <DataTypeDomain name="input_type">
+          <DataType value="vtkDataObject"/>
+        </DataTypeDomain>
+      </InputProperty>
+
+      <IntVectorProperty name="Visibility"
+        command="SetVisibility"
+        number_of_elements="1"
+        default_values="1" >
+        <BooleanDomain name="bool" />
+        <Documentation>
+          Visibility of the representation.
+        </Documentation>
+      </IntVectorProperty>
+
+      <IntVectorProperty name="ForceUseCache"
+        command="SetForceUseCache"
+        is_internal="1"
+        number_of_elements="1"
+        default_values="0">
+        <BooleanDomain name="bool" />
+        <Documentation>
+          Typically UseCache and CacheKey are updated by the View and
+          representations cache based on what the view tells it. However in some
+          cases we may want to force a representation to cache irrespective of
+          the view (e.g. comparative views). In which case these ivars can up
+          set. If ForcedCacheKey is true, it overrides UseCache and CacheKey.
+          Instead, ForcedCacheKey is used.
+        </Documentation>
+      </IntVectorProperty>
+
+      <DoubleVectorProperty name="ForcedCacheKey"
+        command="SetForcedCacheKey"
+        is_internal="1"
+        number_of_elements="1"
+        default_values="none">
+        <DoubleRangeDomain name="range" />
+        <Documentation>
+          Typically UseCache and CacheKey are updated by the View and
+          representations cache based on what the view tells it. However in some
+          cases we may want to force a representation to cache irrespective of
+          the view (e.g. comparative views). In which case these ivars can up
+          set. If ForcedCacheKey is true, it overrides UseCache and CacheKey.
+          Instead, ForcedCacheKey is used.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <IntVectorProperty name="FieldAssociation"
+        command="SetFieldAssociation"
+        number_of_elements="1"
+        default_values="0">
+        <Documentation>
+          Select the attribute data to pass.
+        </Documentation>
+        <FieldDataDomain name="enum"
+           enable_field_data="1"
+           disable_update_domain_entries="1" >
+          <RequiredProperties>
+             <Property name="Input" function="Input"/>
+          </RequiredProperties>
+        </FieldDataDomain>
+      </IntVectorProperty>
+
+      <IntVectorProperty name="CompositeDataSetIndex"
+        command="SetCompositeDataSetIndex"
+        number_of_elements="1"
+        default_values="0">
+        <Documentation>
+          In case of Composite datasets, set the flat index of the dataset to
+          pass. The flat index must point to a non-empty, non-composite dataset
+          for anything to be passed through. If the input is not a composite
+          dataset, then this index is ignored.
+        </Documentation>
+        <CompositeTreeDomain name="tree" mode="leaves">
+          <RequiredProperties>
+             <Property name="Input" function="Input"/>
+          </RequiredProperties>
+       </CompositeTreeDomain>
+      </IntVectorProperty>
+
+      <StringVectorProperty name="SeriesVisibilityInfo"
+        number_of_elements_per_command="2"
+        repeat_command="1"
+        information_only="1">
+        <Documentation>
+          Property which has the current state of visibility for the series
+          available currently.
+        </Documentation>
+      </StringVectorProperty>
+
+      <StringVectorProperty name="SeriesVisibility"
+        command="SetSeriesVisibility"
+        number_of_elements_per_command="2"
+        element_types="2 0"
+        repeat_command="1"
+        information_property="SeriesVisibilityInfo" >
+        <Documentation>
+          Set the series visibility.
+        </Documentation>
+      </StringVectorProperty>
+
+      <StringVectorProperty name="SeriesLabelInfo"
+        number_of_elements_per_command="2"
+        repeat_command="1"
+        information_only="1">
+        <Documentation>
+          Property which has the current state of labels for the series
+          available currently.
+        </Documentation>
+      </StringVectorProperty>
+
+      <StringVectorProperty name="SeriesLabel"
+        command="SetSeriesLabel"
+        number_of_elements_per_command="2"
+        element_types="2 2"
+        repeat_command="1"
+        information_property="LabelInfo">
+        <Documentation>
+          Set the series labels.
+        </Documentation>
+      </StringVectorProperty>
+
+      <StringVectorProperty name="SeriesNamesInfo"
+        number_of_elements_per_command="1"
+        element_types="2"
+        information_only="1"
+        si_class="vtkSIContextArraysProperty" >
+        <Documentation>
+          Property providing list of available series that can be plotted.
+        </Documentation>
+      </StringVectorProperty>
+
+      <DoubleVectorProperty name="Color"
+        command="SetColor"
+        number_of_elements_per_command="3"
+        repeat_command="1"
+        default_values="0 0 0">
+        <Documentation>
+          Sets the color.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="ActivePlotColor"
+        command="SetActivePlotColor"
+        number_of_elements_per_command="3"
+        repeat_command="1"
+        default_values="0 0 0">
+        <Documentation>
+          Sets the color for the active plot.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="HistogramColor"
+        command="SetHistogramColor"
+        number_of_elements_per_command="3"
+        repeat_command="1"
+        default_values="0 0 0">
+        <Documentation>
+          Sets the color for the histograms.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <IntVectorProperty name="ScatterPlotMarkerStyle"
+        command="SetMarkerStyle"
+        default_values="4"
+        number_of_elements="1">
+        <Documentation>
+          Property which sets the marker style for the scatter plots.
+        </Documentation>
+      </IntVectorProperty>
+
+      <IntVectorProperty name="ActivePlotMarkerStyle"
+        command="SetActivePlotMarkerStyle"
+        default_values="4"
+        number_of_elements="1">
+        <Documentation>
+          Property which sets the marker style for the active plot.
+        </Documentation>
+      </IntVectorProperty>
+
+      <DoubleVectorProperty name="ScatterPlotMarkerSize"
+        command="SetMarkerSize"
+        default_values="5"
+        number_of_elements="1">
+        <Documentation>
+          Property which sets the marker size for the scatter plots.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty name="ActivePlotMarkerSize"
+        command="SetActivePlotMarkerSize"
+        default_values="8"
+        number_of_elements="1">
+        <Documentation>
+          Property which sets the marker size for the active plots.
+        </Documentation>
+      </DoubleVectorProperty>
+
+      <InputProperty name="InternalInput1"
+        command="SetInputConnection"
+        port_index="1"
+        is_internal="1">
+        <Documentation>
+          Internal property. Please don't touch this.
+        </Documentation>
+      </InputProperty>
+
+      <SubProxy>
+        <Proxy name="PlotOptions"
+          proxygroup="options"
+          proxyname="PlotOptionsBase">
+        </Proxy>
+        <ExposedProperties>
+          <Property name="Visibility" exposed_name="SeriesVisibility" />
+          <Property name="Color" exposed_name="SeriesColor" />
+          <Property name="Label" exposed_name="SeriesLabel" />
+          <Property name="MarkerStyle" exposed_name="SeriesMarkerStyle" />
+          <Property name="PlotCorner" exposed_name="SeriesPlotCorner" />
+
+          <Property name="VisibilityInfo" exposed_name="SeriesVisibilityInfo" />
+          <Property name="ColorInfo" exposed_name="SeriesColorInfo" />
+          <Property name="MarkerStyleInfo" exposed_name="SeriesMarkerStyleInfo" />
+          <Property name="PlotCornerInfo" exposed_name="SeriesPlotCornerInfo" />
+        </ExposedProperties>
+      </SubProxy>
+
+    </ChartRepresentationProxy>
+
+    <!-- =================================================================== -->
     <!-- New representation for ContextView based charts. -->
     <ChartRepresentationProxy name="XYChartRepresentation"
       base_proxygroup="representations"
@@ -3972,15 +4279,6 @@
       <InputProperty name="InternalInput1"
         command="SetInputConnection"
         port_index="1"
-        is_internal="1">
-        <Documentation>
-          Internal property. Please don't touch this.
-        </Documentation>
-      </InputProperty>
-
-      <InputProperty name="InternalInput2"
-        command="SetInputConnection"
-        port_index="2"
         is_internal="1">
         <Documentation>
           Internal property. Please don't touch this.
@@ -4146,7 +4444,7 @@
 
       <DoubleVectorProperty name="CacheKey"
         number_of_elements="1"
-        is_internal="1"
+        state_ignored="1"
         default_values="none">
         <DoubleRangeDomain name="range"/>
         <Documentation>
@@ -4157,7 +4455,7 @@
 
       <IntVectorProperty name="UseCache"
         number_of_elements="1"
-        is_internal="1"
+        state_ignored="1"
         default_values="0">
         <BooleanDomain name="bool" />
         <Documentation>
@@ -4169,6 +4467,9 @@
         command="SetViewPosition"
         number_of_elements="2"
         default_values="0 0">
+        <Hints>
+          <NoDefault />
+        </Hints>
         <Documentation>
           Set the position on this view in the multiview configuration.
         </Documentation>
@@ -4178,7 +4479,11 @@
         command="SetViewSize"
         number_of_elements="2"
         state_ignored="1"
+        ignore_synchronization="1"
         default_values="400 400" >
+        <Hints>
+          <NoDefault />
+        </Hints>
         <Documentation>
           Set the size of this view in the multiview configuration.
         </Documentation>

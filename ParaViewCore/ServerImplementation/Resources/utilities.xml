@@ -1270,12 +1270,12 @@
       <DoubleVectorProperty
         name="Points"
         command="AddPoint"
-        number_of_elements_per_command="2"
+        number_of_elements_per_command="4"
         repeat_command="1"
         clean_command="RemoveAllPoints"
         animateable="0"
         number_of_elements="4"
-        default_values="0.0 0.0 1.0 1.0">
+        default_values="0.0 0.0 0.5 0.0">
       </DoubleVectorProperty>
     </Proxy>
   </ProxyGroup>
@@ -1561,14 +1561,18 @@
 
   </ProxyGroup>
 
-  <ProxyGroup name="connection_cleaners">
-    <ConnectionCleanerProxy name="AnimationPlayer" class="vtkSMServerSideAnimationPlayer">
-
-      <ProxyProperty name="Writer"
-        command="SetWriter">
-      </ProxyProperty>
-    <!-- End of AnimationPlayer -->
-    </ConnectionCleanerProxy>
+  <ProxyGroup name="remote_player">
+    <!-- Proxy used to save animation remotely when the client disconnect -->
+    <Proxy name="AnimationPlayer" class="vtkPVServerSideAnimationPlayer">
+        <ProxyProperty name="Writer" command="SetWriter">
+        </ProxyProperty>
+        <StringVectorProperty name="XMLState" command="SetSessionProxyManagerState"
+                              number_of_elements="1" default_values="">
+          <Documentation>
+            Set the XML content of the vtkSMSessionProxyManager state.
+          </Documentation>
+        </StringVectorProperty>
+    </Proxy>
   </ProxyGroup>
 
   <ProxyGroup name="extended_sources">
@@ -2000,7 +2004,6 @@
         command="AddView"
         remove_command="RemoveView"
         argument_type="SMProxy"
-        state_ignored="1"
         repeatable="1">
         <Documentation>
           Views with their view time linked with this time keeper.
@@ -2194,7 +2197,7 @@
            class="vtkPolyDataMapper"
            processes="client|renderserver">
       <Documentation>
-        This proxy is useful for changing gloabal mapper settings such as
+        This proxy is useful for changing global mapper settings such as
         the coincident topology resolution setting on all rendering proceses.
       </Documentation>
       <IntVectorProperty name="Mode"
@@ -2308,6 +2311,13 @@
       </IntVectorProperty>
       <!-- End of TimerLog -->
     </Proxy>
+
+    <ViewLayoutProxy name="ViewLayout" class="vtkViewLayout"
+      processes="renderserver">
+      <Documentation>
+        Proxy used to manage layout for mutliple views.
+      </Documentation>
+    </ViewLayoutProxy>
 
     <!-- End of group "misc" -->
   </ProxyGroup>

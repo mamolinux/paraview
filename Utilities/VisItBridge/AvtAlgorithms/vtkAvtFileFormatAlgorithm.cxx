@@ -55,6 +55,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "avtMaterial.h"
 #include "avtMaterialMetaData.h"
 #include "avtScalarMetaData.h"
+#include "avtSpatialBoxSelection.h"
 #include "avtVariableCache.h"
 #include "avtVectorMetaData.h"
 #include "TimingsManager.h"
@@ -239,7 +240,7 @@ void vtkAvtFileFormatAlgorithm::AssignProperties( vtkDataSet *data,
       continue;
       }
 
-    vtkstd::string name = scalarMeta.name;
+    std::string name = scalarMeta.name;
 
     //now check against what arrays the user has selected to load
     bool selected = false;
@@ -303,7 +304,7 @@ void vtkAvtFileFormatAlgorithm::AssignProperties( vtkDataSet *data,
       //this mesh doesn't have this vector property, go to next
       continue;
       }
-    vtkstd::string name = vectorMeta.name;
+    std::string name = vectorMeta.name;
 
     //now check agianst what arrays the user has selected to load
     bool selected = false;
@@ -374,7 +375,7 @@ void vtkAvtFileFormatAlgorithm::AssignMaterials( vtkDataSet *data,
       continue;
       }    
         
-    vtkstd::string name = materialMetaData->name;
+    std::string name = materialMetaData->name;
     //lets first try and see if the data has been cached
     //get the aux data from the cache for the material
     vr = this->Cache->GetVoidRef(name.c_str(),
@@ -478,7 +479,8 @@ void vtkAvtFileFormatAlgorithm::SetupBlockBoundsInformation(
   int timeStep = this->GetCurrentTimeStep(outInfo);
   for ( int i=0; i < size; ++i)
     {    
-    const avtMeshMetaData *meshMetaData = this->MetaData->GetMesh(i);    
+    const avtMeshMetaData *meshMetaData = this->MetaData->GetMesh(i);
+
     int numBlocks = meshMetaData->numBlocks;
     
     //setup the block that represents this mesh
@@ -546,6 +548,21 @@ bool vtkAvtFileFormatAlgorithm::GetDataSpatialExtents(const char* meshName,
   }
 
 //-----------------------------------------------------------------------------
+void vtkAvtFileFormatAlgorithm::CreateAVTDataSelections()
+{
+  //by default the box selection is a box from FLT MIN to FLT MAX so
+  //we will be asking the reader to load everything in.
+  avtSpatialBoxSelection* selectWholeMesh = new avtSpatialBoxSelection();
+
+  std::vector<avtDataSelection_p> selections;
+  selections.push_back(selectWholeMesh);
+
+  std::vector<bool> selectionResults(selections.size());
+
+  this->AvtFile->RegisterDataSelections(selections,&selectionResults);
+}
+
+//-----------------------------------------------------------------------------
 unsigned int vtkAvtFileFormatAlgorithm::GetCurrentTimeStep(vtkInformation *outInfo)
 {
   int tsLength =
@@ -580,8 +597,8 @@ void vtkAvtFileFormatAlgorithm::SetupTemporalInformation(
 
   int numTimeValues;
   double timeRange[2];
-  vtkstd::vector< double > timesteps;
-  vtkstd::vector< int > cycles;
+  std::vector< double > timesteps;
+  std::vector< int > cycles;
 
   try
     {
@@ -597,6 +614,25 @@ void vtkAvtFileFormatAlgorithm::SetupTemporalInformation(
   bool hasTime = timesteps.size() > 0;
   bool hasCycles = cycles.size() > 0;
   bool hasTimeAndCycles = hasTime && hasCycles;
+
+  //in some case the times and cycles have all zero values.
+  //This is caused by a file reader that generates the time value
+  //once the reader moves to that timestep.
+  //That kind of behaviour is not possible currently in ParaView. Instead
+  //we will force the reader to generate the time values for each timestep
+  //by cycling through everytime step but not requesting any data.
+  if(hasTime && timesteps[0] == timesteps[timesteps.size()-1])
+    {
+    //we have hit a timestep range that needs to be cycled
+    for(int i=0; i < timesteps.size();++i)
+      {
+      this->ActivateTimestep(i);
+      //Nek and other readers don't update the time info intill you
+      //call gettimes.
+      this->AvtFile->FormatGetTimes(timesteps);
+      }
+    }
+
 
   //need to figure out the use case of when cycles and timesteps don't match
   if (hasTimeAndCycles && timesteps.size()==cycles.size() )
@@ -651,7 +687,7 @@ void vtkAvtFileFormatAlgorithm::SetupDataArraySelections( )
   //add them to the point & cell selection arrays for user control if they don't already exist
   //by default all properties are disabled
   int size = this->MetaData->GetNumScalars();
-  vtkstd::string name;
+  std::string name;
   for ( int i=0; i < size; ++i)
     {
     const avtScalarMetaData scalarMetaData = this->MetaData->GetScalars(i);
@@ -717,7 +753,7 @@ void vtkAvtFileFormatAlgorithm::SetupMeshSelections( )
   //go through the meta data and get all the mesh names
   //by default all meshes are disabled but the first one
   int size = this->MetaData->GetNumMeshes();
-  vtkstd::string name;
+  std::string name;
   for ( int i=0; i < size; ++i)
     {
     const avtMeshMetaData *meshMetaData = this->MetaData->GetMesh(i);
@@ -743,7 +779,7 @@ void vtkAvtFileFormatAlgorithm::SetupMaterialSelections()
     }
   //go through the meta data and get all the material names  
   int size = this->MetaData->GetNumMaterials();
-  vtkstd::string name;
+  std::string name;
   for ( int i=0; i < size; ++i)
     {
     const avtMaterialMetaData* matMetaData = this->MetaData->GetMaterial(i);

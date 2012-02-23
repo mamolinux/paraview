@@ -28,7 +28,10 @@
 #include "vtkSMProxyManager.h"
 #include "vtkSMSession.h"
 #include "vtkSMRepresentationProxy.h"
+#include "vtkSMSessionProxyManager.h"
 #include "vtkSMUtilities.h"
+
+#include <assert.h>
 
 vtkStandardNewMacro(vtkSMViewProxy);
 //----------------------------------------------------------------------------
@@ -36,6 +39,7 @@ vtkSMViewProxy::vtkSMViewProxy()
 {
   this->SetLocation(vtkProcessModule::CLIENT_AND_SERVERS);
   this->DefaultRepresentationName = 0;
+  this->Enable = true;
 }
 
 //----------------------------------------------------------------------------
@@ -84,8 +88,8 @@ void vtkSMViewProxy::CreateVTKObjects()
   this->ExecuteStream(stream);
 
   vtkObject::SafeDownCast(this->GetClientSideObject())->AddObserver(
-    vtkPVView::ViewTimeChangedEvent,
-    this, &vtkSMViewProxy::ViewTimeChanged);
+      vtkPVView::ViewTimeChangedEvent,
+      this, &vtkSMViewProxy::ViewTimeChanged);
 }
 
 //----------------------------------------------------------------------------
@@ -173,10 +177,26 @@ void vtkSMViewProxy::Update()
   if (this->ObjectsCreated && this->NeedsUpdate)
     {
     vtkClientServerStream stream;
+
+    // To avoid race conditions in multi-client modes, we are taking a peculiar
+    // approach. Any ivar that affect parallel communication are overridden
+    // using the client-side values in the same ExecuteStream() call. That
+    // ensures that two clients cannot enter race condition. This results in minor
+    // increase in the size of the messages sent, but overall the benefits are
+    // greater.
+    vtkPVView* pvview = vtkPVView::SafeDownCast(this->GetClientSideObject());
+    if (pvview)
+      {
+      int use_cache =  pvview->GetUseCache()? 1 : 0;
+      stream << vtkClientServerStream::Invoke
+             << VTKOBJECT(this)
+             << "SetUseCache" << use_cache
+             << vtkClientServerStream::End;
+      }
     stream << vtkClientServerStream::Invoke
-      << VTKOBJECT(this)
-      << "Update"
-      << vtkClientServerStream::End;
+           << VTKOBJECT(this)
+           << "Update"
+           << vtkClientServerStream::End;
     this->GetSession()->PrepareProgress();
     this->ExecuteStream(stream);
     this->GetSession()->CleanupPendingProgress();
@@ -206,7 +226,8 @@ vtkSMRepresentationProxy* vtkSMViewProxy::CreateDefaultRepresentation(
 {
   if (this->DefaultRepresentationName)
     {
-    vtkSMProxyManager* pxm = vtkSMObject::GetProxyManager();
+    assert("The session should be valid" && this->Session);
+    vtkSMSessionProxyManager* pxm = this->GetSessionProxyManager();
     vtkSmartPointer<vtkSMProxy> p;
     p.TakeReference(pxm->NewProxy("representations", this->DefaultRepresentationName));
     vtkSMRepresentationProxy* repr = vtkSMRepresentationProxy::SafeDownCast(p);
@@ -221,7 +242,7 @@ vtkSMRepresentationProxy* vtkSMViewProxy::CreateDefaultRepresentation(
 
 //----------------------------------------------------------------------------
 int vtkSMViewProxy::ReadXMLAttributes(
-  vtkSMProxyManager* pm, vtkPVXMLElement* element)
+  vtkSMSessionProxyManager* pm, vtkPVXMLElement* element)
 {
   if (!this->Superclass::ReadXMLAttributes(pm, element))
     {
@@ -301,4 +322,9 @@ int vtkSMViewProxy::WriteImage(const char* filename,
 void vtkSMViewProxy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
+}
+//----------------------------------------------------------------------------
+bool vtkSMViewProxy::HasDirtyRepresentation()
+{
+  return this->NeedsUpdate;
 }

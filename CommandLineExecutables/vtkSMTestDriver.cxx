@@ -17,13 +17,32 @@
 #include "vtkSMTestDriver.h"
 #include "vtkSMTestDriverConfig.h"
 
-#include <vtksys/SystemTools.hxx>
+#include <vtksys/RegularExpression.hxx>
 #include <vtksys/String.hxx>
+#include <vtksys/SystemTools.hxx>
 
+#include <assert.h>
+
+#include <vtksys/ios/sstream>
 #if !defined(_WIN32) || defined(__CYGWIN__)
 # include <unistd.h>
 # include <sys/wait.h>
 #endif
+namespace
+{
+  bool GetHostAndPort(
+    const std::string &output, std::string &hostname, int &port)
+    {
+    vtksys::RegularExpression regEx("Accepting connection\\(s\\): ([^:]+):([0-9]+)");
+    if (regEx.find(output))
+      {
+      hostname = regEx.match(1);
+      port = atoi(regEx.match(2).c_str());
+      return true;
+      }
+    return false;
+    }
+}
 
 // The main function as this class should only be used by this program
 int main(int argc, char* argv[])
@@ -43,6 +62,7 @@ vtkSMTestDriver::vtkSMTestDriver()
   this->TestTiledDisplay = 0;
   this->ReverseConnection = 0;
   this->TestRemoteRendering = 0;
+  this->TestMultiClient = 0;
 }
 
 vtkSMTestDriver::~vtkSMTestDriver()
@@ -52,11 +72,11 @@ vtkSMTestDriver::~vtkSMTestDriver()
 // now implement the vtkSMTestDriver class
 
 void vtkSMTestDriver::SeparateArguments(const char* str,
-                                     vtkstd::vector<vtkstd::string>& flags)
+                                     std::vector<std::string>& flags)
 {
-  vtkstd::string arg = str;
-  vtkstd::string::size_type pos1 = 0;
-  vtkstd::string::size_type pos2 = arg.find_first_of(" ;");
+  std::string arg = str;
+  std::string::size_type pos1 = 0;
+  std::string::size_type pos2 = arg.find_first_of(" ;");
   if(pos2 == arg.npos)
     {
     flags.push_back(str);
@@ -147,13 +167,13 @@ void vtkSMTestDriver::CollectConfiguredOptions()
 }
 
 /// This adds the debug/build configuration crap for the executable on windows.
-static vtkstd::string FixExecutablePath(const vtkstd::string& path)
+static std::string FixExecutablePath(const std::string& path)
 {
 #ifdef  CMAKE_INTDIR
-  vtkstd::string parent_dir =
+  std::string parent_dir =
     vtksys::SystemTools::GetFilenamePath(path.c_str());
 
-  vtkstd::string filename =
+  std::string filename =
     vtksys::SystemTools::GetFilenameName(path);
   parent_dir += "/" CMAKE_INTDIR "/";
   return parent_dir + filename;
@@ -164,72 +184,78 @@ static vtkstd::string FixExecutablePath(const vtkstd::string& path)
 
 int vtkSMTestDriver::ProcessCommandLine(int argc, char* argv[])
 {
-  this->ArgStart = 1;
   int i;
   for(i =1; i < argc - 1; ++i)
     {
     if(strcmp(argv[i], "--client") == 0)
       {
-      this->ArgStart = i+2;
-      this->ClientExecutable = ::FixExecutablePath(argv[i+1]);
+      ClientExecutableInfo info;
+      info.ClientExecutable = ::FixExecutablePath(argv[i+1]);
+      info.ArgStart = i+2;
+      info.ArgEnd = argc;
+      this->ClientExecutables.push_back(info);
+      if (this->ClientExecutables.size() > 1)
+        {
+        // if more than one client executable was specified, we truncate the
+        // previous client's arguments processing at the "--client".
+        ClientExecutableInfo &prevInfo =
+          this->ClientExecutables[this->ClientExecutables.size()-2];
+        prevInfo.ArgEnd = i;
+        }
       }
     if(strcmp(argv[i], "--test-remote-rendering") == 0)
       {
-      this->ArgStart = i+1;
       this->TestRemoteRendering = 1;
       fprintf(stderr, "Test Render Server.\n");
       }
     if(strcmp(argv[i], "--render-server") == 0)
       {
-      this->ArgStart = i+2;
       this->TestRenderServer = 1;
       this->RenderServerExecutable = ::FixExecutablePath(argv[i+1]);
       fprintf(stderr, "Test Render Server.\n");
       }
     if (strcmp(argv[i], "--data-server") == 0)
       {
-      this->ArgStart = i+2;
       this->TestServer = 1;
       this->DataServerExecutable = ::FixExecutablePath(argv[i+1]);
       fprintf(stderr, "Test Render Server.\n");
       }
     if(strcmp(argv[i], "--server") == 0)
       {
-      this->ArgStart = i+2;
       this->TestServer = 1;
       this->ServerExecutable = ::FixExecutablePath(argv[i+1]);
       fprintf(stderr, "Test Server.\n");
       }
     if(strcmp(argv[i], "--test-tiled") == 0)
       {
-      this->ArgStart = i+1;
       this->TestServer = 1;
       this->TestTiledDisplay = 1;
+      fprintf(stderr, "Test Tiled Display.\n");
+      }
+    if(strcmp(argv[i], "--test-multi-clients") == 0)
+      {
+      this->TestMultiClient = 1;
       fprintf(stderr, "Test Tiled Display.\n");
       }
     if(strcmp(argv[i], "--one-mpi-np") == 0)
       {
       this->MPIServerNumProcessFlag = 
         this->MPIRenderServerNumProcessFlag = "1";
-      this->ArgStart = i+1;
       fprintf(stderr, "Test with one mpi process.\n");
       }
     if(strcmp(argv[i], "--test-rc") == 0)
       {
-      this->ArgStart = i+1;
       this->ReverseConnection = 1;
       fprintf(stderr, "Test reverse connection.\n");
       }
     if(strcmp(argv[i], "--timeout") == 0)
       {
-      this->ArgStart = i+2;
       this->TimeOut = atoi(argv[i+1]);
       fprintf(stderr, "The timeout was set to %f.\n", this->TimeOut);
       }
     if (strncmp(argv[i], "--server-exit-timeout",
         strlen("--server-exit-timeout")) == 0)
       {
-      this->ArgStart = i+2;
       this->ServerExitTimeOut = atoi(argv[i+1]);
       fprintf(stderr, "The server exit timeout was set to %f.\n", 
         this->ServerExitTimeOut);
@@ -237,34 +263,38 @@ int vtkSMTestDriver::ProcessCommandLine(int argc, char* argv[])
     if(strncmp(argv[i], "--server-preflags",17) == 0)
       {
       this->SeparateArguments(argv[i+1], this->MPIServerPreFlags);
-      this->ArgStart = i+2;
       fprintf(stderr, "Extras server preflags were specified: %s\n", argv[i+1]);
       }
     if(strncmp(argv[i], "--server-postflags",18 ) == 0)
       {
       this->SeparateArguments(argv[i+1], this->MPIServerPostFlags);
-      this->ArgStart = i+2;
       fprintf(stderr, "Extras server postflags were specified: %s\n", argv[i+1]);
       }
     if (strncmp(argv[i], "--allow-errors", strlen("--allow-errors"))==0)
       {
-      this->ArgStart =i+1;
       this->AllowErrorInOutput = 1;
       fprintf(stderr, "The allow erros in output flag was set to %d.\n", 
         this->AllowErrorInOutput);
       }
     }
 
+ if (this->TestMultiClient &&
+   (!this->TestServer || this->TestRenderServer))
+   {
+   fprintf(stderr, "Multi-client tests require --server.\n");
+   abort();
+   }
+
   return 1;
 }
-
+//-----------------------------------------------------------------------------
 void
 vtkSMTestDriver::CreateCommandLine(vtksys_stl::vector<const char*>& commandLine,
                                 const char* paraView,
                                 vtkSMTestDriver::ProcessType type,
                                 const char* numProc,
                                 int argStart,
-                                int argCount,
+                                int argEnd,
                                 char* argv[])
 {
   if(this->MPIRun.size() && type != CLIENT)
@@ -369,7 +399,7 @@ vtkSMTestDriver::CreateCommandLine(vtksys_stl::vector<const char*>& commandLine,
       }
 
     // remaining flags for the test
-    for(int ii = argStart; ii < argCount; ++ii)
+    for(int ii = argStart; ii < argEnd; ++ii)
       {
       commandLine.push_back(argv[ii]);
       }
@@ -382,12 +412,38 @@ vtkSMTestDriver::CreateCommandLine(vtksys_stl::vector<const char*>& commandLine,
     }
 #endif
 
+  if (type == SERVER && this->TestMultiClient)
+    {
+    commandLine.push_back("--multi-clients");
+    }
+
+#ifdef PV_TEST_USE_RANDOM_PORTS
+  if (!this->ReverseConnection)
+    {
+    // tell the server to pick a random port number.
+    if (type == DATA_SERVER)
+      {
+      commandLine.push_back("-dsp=0");
+      }
+    else if (type ==SERVER)
+      {
+      commandLine.push_back("-sp=0");
+      }
+    else if (type == RENDER_SERVER)
+      {
+      commandLine.push_back("-rsp=0");
+      }
+    }
+#endif
+
   commandLine.push_back(0);
 }
 
-int vtkSMTestDriver::StartServer(vtksysProcess* server, const char* name,
-                              vtkstd::vector<char>& out,
-                              vtkstd::vector<char>& err)
+int vtkSMTestDriver::StartProcessAndWait(vtksysProcess* server, const char* name,
+  std::vector<char>& out,
+  std::vector<char>& err,
+  const char* string_to_wait_for,
+  std::string &matched_line)
 {
   if(!server)
     {
@@ -397,11 +453,12 @@ int vtkSMTestDriver::StartServer(vtksysProcess* server, const char* name,
   vtksysProcess_SetTimeout(server, this->TimeOut);
   vtksysProcess_Execute(server);
   int foundWaiting = 0;
-  vtkstd::string output;
+  std::string output;
   while(!foundWaiting)
     {
-    int pipe = this->WaitForAndPrintLine(name, server, output, 100.0, out, err,
-                                         &foundWaiting);
+    int pipe = this->WaitForAndPrintLine(
+      name, server, output, 100.0, out, err,
+      string_to_wait_for, &foundWaiting, &matched_line);
     if(pipe == vtksysProcess_Pipe_None ||
        pipe == vtksysProcess_Pipe_Timeout)
       {
@@ -421,7 +478,7 @@ int vtkSMTestDriver::StartServer(vtksysProcess* server, const char* name,
     }
 }
 
-int vtkSMTestDriver::StartClient(vtksysProcess* client, const char* name)
+int vtkSMTestDriver::StartProcess(vtksysProcess* client, const char* name)
 {
   if(!client)
     {
@@ -453,7 +510,7 @@ void vtkSMTestDriver::Stop(vtksysProcess* p, const char* name)
     }
 }
 
-int vtkSMTestDriver::OutputStringHasError(const char* pname, vtkstd::string& output)
+int vtkSMTestDriver::OutputStringHasError(const char* pname, std::string& output)
 {
   const char* possibleMPIErrors[] = {
     "error",
@@ -486,8 +543,8 @@ int vtkSMTestDriver::OutputStringHasError(const char* pname, vtkstd::string& out
     return 0;
     }
 
-  vtkstd::vector<vtkstd::string> lines;
-  vtkstd::vector<vtkstd::string>::iterator it;
+  std::vector<std::string> lines;
+  std::vector<std::string>::iterator it;
   vtksys::SystemTools::Split(output.c_str(), lines);
 
   int i, j;
@@ -522,7 +579,10 @@ int vtkSMTestDriver::OutputStringHasError(const char* pname, vtkstd::string& out
 }
 
 #define VTK_CLEAN_PROCESSES \
-  vtksysProcess_Delete(client); \
+  for (size_t __kk=0; __kk < clients.size(); __kk++)\
+    {\
+    vtksysProcess_Delete(clients[__kk]);\
+    }\
   vtksysProcess_Delete(renderServer); \
   vtksysProcess_Delete(server); 
 
@@ -536,11 +596,11 @@ int vtkSMTestDriver::Main(int argc, char* argv[])
   // For example: "killall -9 rsh paraview;"
   if(strlen(PV_TEST_INIT_COMMAND) > 0)
     {
-    vtkstd::vector<vtksys::String> commands = vtksys::SystemTools::SplitString(
+    std::vector<vtksys::String> commands = vtksys::SystemTools::SplitString(
       PV_TEST_INIT_COMMAND, ';');
     for (unsigned int cc=0; cc < commands.size(); cc++)
       {
-      vtkstd::string command = commands[cc];
+      std::string command = commands[cc];
       if (command.size() > 0)
         {
         system(command.c_str());
@@ -570,7 +630,7 @@ int vtkSMTestDriver::Main(int argc, char* argv[])
   // Allocate process managers.
   vtksysProcess* renderServer = 0;
   vtksysProcess* server = 0;
-  vtksysProcess* client = 0;
+  std::vector<vtksysProcess*> clients;
   if(this->TestRenderServer)
     {
     renderServer = vtksysProcess_New();
@@ -587,94 +647,61 @@ int vtkSMTestDriver::Main(int argc, char* argv[])
     if(!server)
       {
       VTK_CLEAN_PROCESSES;
-      cerr << "vtkSMTestDriver: Cannot allocate vtksysProcess to run the server.\n";
+      cerr << "vtkSMTestDriver: Cannot allocate vtksysProcess to run the server (or dataserver).\n";
       return 1;
       }
     }
-  client = vtksysProcess_New();
-  if(!client)
-    {
-    VTK_CLEAN_PROCESSES;
-    cerr << "vtkSMTestDriver: Cannot allocate vtksysProcess to run the client.\n";
-    return 1;
-    }
 
-  vtkstd::vector<char> ClientStdOut;
-  vtkstd::vector<char> ClientStdErr;
-  vtkstd::vector<char> ServerStdOut;
-  vtkstd::vector<char> ServerStdErr;
-  vtkstd::vector<char> RenderServerStdOut;
-  vtkstd::vector<char> RenderServerStdErr;
-
-  // Construct the render server process command line
-  vtksys_stl::vector<const char*> renderServerCommand;
-  if(renderServer)
+  for (size_t cc=0; cc < this->ClientExecutables.size(); cc++)
     {
-    this->CreateCommandLine(renderServerCommand,
-                            this->RenderServerExecutable.c_str(),
-                            RENDER_SERVER,
-                            this->MPIRenderServerNumProcessFlag.c_str());
-    this->ReportCommand(&renderServerCommand[0], "renderserver");
-    vtksysProcess_SetCommand(renderServer, &renderServerCommand[0]);
-    vtksysProcess_SetWorkingDirectory(renderServer,
-      this->GetDirectory(this->RenderServerExecutable).c_str());
-    }
-
-  vtksys_stl::vector<const char*> serverCommand;
-  if(server)
-    {
-    const char* serverExe = this->ServerExecutable.c_str();
-    vtkSMTestDriver::ProcessType serverType = SERVER;
-    if(this->TestRenderServer)
+    vtksysProcess* client = vtksysProcess_New();
+    if(!client)
       {
-      serverExe = this->DataServerExecutable.c_str();
-      serverType = DATA_SERVER;
+      VTK_CLEAN_PROCESSES;
+      cerr << "vtkSMTestDriver: Cannot allocate vtksysProcess to run the client.\n";
+      return 1;
       }
-
-
-    this->CreateCommandLine(serverCommand,
-                            serverExe,
-                            serverType,
-                            this->MPIServerNumProcessFlag.c_str());
-    this->ReportCommand(&serverCommand[0], "server");
-    vtksysProcess_SetCommand(server, &serverCommand[0]);
-    vtksysProcess_SetWorkingDirectory(server, this->GetDirectory(serverExe).c_str());
+    clients.push_back(client);
     }
 
-  // Construct the client process command line.
-  vtksys_stl::vector<const char*> clientCommand;
-  
-  const char* pv = this->ClientExecutable.c_str();
-  this->CreateCommandLine(clientCommand,
-                          pv,
-                          CLIENT,
-                          "",
-                          this->ArgStart, argc, argv);
-  this->ReportCommand(&clientCommand[0], "client");
-  vtksysProcess_SetCommand(client, &clientCommand[0]);
-  vtksysProcess_SetWorkingDirectory(client, this->GetDirectory(pv).c_str());
+  std::vector<char> ClientStdOut;
+  std::vector<char> ClientStdErr;
+  std::vector<char> ServerStdOut;
+  std::vector<char> ServerStdErr;
+  std::vector<char> RenderServerStdOut;
+  std::vector<char> RenderServerStdErr;
 
-  // Kill the processes if they are taking too long.
-  if(this->ReverseConnection)
+  if (this->ReverseConnection)
     {
-    if(!this->StartServer(client, "client",
-                          ClientStdOut, ClientStdErr))
+    // FIXME: NEED TO FIX REVERSE CONNECTION TESTS
+    // reverse connection is not supported with multiple clients.
+    assert(clients.size() == 1);
+
+    std::string connection_info;
+    this->SetupClient(clients[0], this->ClientExecutables[0], argv);
+    if (!this->StartProcessAndWait(clients[0], "client",
+                          ClientStdOut, ClientStdErr, "Waiting",
+                          connection_info))
       {
       cerr << "vtkSMTestDriver: Reverse connection client never started.\n";
       VTK_CLEAN_PROCESSES;
       return -1;
       }
+
     // Now run the server
-    if(!this->StartClient(server, "server"))
+    this->SetupServer(server);
+    if(!this->StartProcess(server, "server"))
       {
-      this->Stop(client, "client");
+      this->Stop(clients[0], "client");
       VTK_CLEAN_PROCESSES;
       return -1;
       }
+
     // Now run the render server
-    if(!this->StartClient(renderServer, "renderserver"))
+    this->SetupRenderServer(renderServer);
+    if(!this->StartProcess(renderServer, "renderserver"))
       {
-      this->Stop(client, "client");
+      this->Stop(clients[0], "client");
       this->Stop(server, "server");
       VTK_CLEAN_PROCESSES;
       return -1;
@@ -682,41 +709,97 @@ int vtkSMTestDriver::Main(int argc, char* argv[])
     }
   else
     {
-    // Start the render server if there is one
-    if(!this->StartServer(renderServer, "renderserver",
-                          RenderServerStdOut, RenderServerStdErr))
+    // Start the render server if there is one.
+    std::string rs_connection_info;
+    this->SetupRenderServer(renderServer);
+    if(!this->StartProcessAndWait(renderServer, "renderserver",
+        RenderServerStdOut, RenderServerStdErr, "Accepting connection(s):",
+        rs_connection_info))
       {
       cerr << "vtkSMTestDriver: Render server never started.\n";
       VTK_CLEAN_PROCESSES;
       return -1;
       }
-    // Start the data server if there is one
-    if(!this->StartServer(server, "server",
-                          ServerStdOut, ServerStdErr))
+
+    // Start the data server if there is one.
+    std::string s_connection_info;
+    this->SetupServer(server);
+    if(!this->StartProcessAndWait(server, renderServer? "dataserver": "server",
+        ServerStdOut, ServerStdErr, "Accepting connection(s):",
+        s_connection_info))
       {
       this->Stop(renderServer, "renderserver");
       cerr << "vtkSMTestDriver: Server never started.\n";
       VTK_CLEAN_PROCESSES;
       return -1;
       }
-    // Now run the client
-    if(!this->StartClient(client, "client"))
+
+    // before launching the clients, we need to identify the host and port for
+    // the server processes so we can tell the client.
+    if (renderServer && server)
       {
-      this->Stop(server, "server");
-      this->Stop(renderServer, "renderserver");
-      VTK_CLEAN_PROCESSES;
-      return -1;
+      std::string rs_host("localhost"), ds_host("localhost");
+      int rs_port(22221), ds_port(11111);
+      GetHostAndPort(rs_connection_info, rs_host, rs_port);
+      GetHostAndPort(s_connection_info, ds_host, ds_port);
+      vtksys_ios::ostringstream stream;
+      stream << "-url=cdsrs://" << ds_host.c_str() << ":" << ds_port
+        << "/" << rs_host.c_str() << ":" << rs_port;
+      this->ServerURL = stream.str();
+      }
+    else if (server)
+      {
+      std::string host("localhost");
+      int port(11111);
+      GetHostAndPort(s_connection_info, host, port);
+      vtksys_ios::ostringstream stream;
+      stream << "-url=cs://" << host.c_str() << ":" << port;
+      this->ServerURL = stream.str();
+      }
+
+    // Now run the client(s).
+    for (size_t cc=0; cc < clients.size(); cc++)
+      {
+      vtksys_ios::ostringstream client_name;
+      client_name << "client";
+      if (clients.size() > 1)
+        {
+        client_name << cc;
+        }
+
+      std::string output_to_ignore;
+      this->SetupClient(clients[cc], this->ClientExecutables[cc], argv);
+      if (!this->StartProcessAndWait(clients[cc], client_name.str().c_str(),
+          ClientStdOut, ClientStdErr, "started", output_to_ignore))
+        {
+        this->Stop(server, "server");
+        this->Stop(renderServer, "renderserver");
+        VTK_CLEAN_PROCESSES;
+        return -1;
+        }
       }
     }
 
   // Report the output of the processes.
   int clientPipe = 1;
-  vtkstd::string output;
+  std::string output;
   int mpiError = 0;
+  std::vector<int> client_pipe_status;
+  client_pipe_status.resize(clients.size(), 1);
   while(clientPipe)
     {
-    clientPipe = this->WaitForAndPrintLine("client", client, output, 0.1,
-                                           ClientStdOut, ClientStdErr, 0);
+    clientPipe = 0;
+    for (size_t cc=0; cc < clients.size(); cc++)
+      {
+      // we don't stop listening from clients until all clients have closed
+      // their pipes.
+      if (client_pipe_status[cc])
+        {
+        client_pipe_status [cc] = this->WaitForAndPrintLine("client", clients[cc], output, 0.1,
+          ClientStdOut, ClientStdErr);
+        }
+      clientPipe |= client_pipe_status[cc];
+      }
     if(!mpiError && this->OutputStringHasError("client", output))
       {
       mpiError = 1;
@@ -726,14 +809,14 @@ int vtkSMTestDriver::Main(int argc, char* argv[])
     double timeout = (clientPipe)? 0.1 : this->ServerExitTimeOut;
     output = "";
     this->WaitForAndPrintLine("server", server, output, timeout,
-                                           ServerStdOut, ServerStdErr, 0);
+                              ServerStdOut, ServerStdErr, 0);
     if(!mpiError && this->OutputStringHasError("server", output))
       {
       mpiError = 1;
       }
     output = "";
     this->WaitForAndPrintLine("renderserver", renderServer, output, timeout,
-                                RenderServerStdOut, RenderServerStdErr, 0);
+                              RenderServerStdOut, RenderServerStdErr, 0);
     if(!mpiError && this->OutputStringHasError("renderserver", output))
       {
       mpiError = 1;
@@ -742,7 +825,10 @@ int vtkSMTestDriver::Main(int argc, char* argv[])
     }
 
   // Wait for the client and server to exit.
-  vtksysProcess_WaitForExit(client, 0);
+  for (size_t cc=0; cc < clients.size(); cc++)
+    {
+    vtksysProcess_WaitForExit(clients[cc], 0);
+    }
 
   // Once client is finished, the servers
   // must finish quickly. If not, is usually is a sign that
@@ -763,18 +849,21 @@ int vtkSMTestDriver::Main(int argc, char* argv[])
   //
   // For example: "killall -9 rsh paraview"
   //
-  if(vtksysProcess_GetState(client) != vtksysProcess_State_Exited ||
-     vtksysProcess_GetState(server) != vtksysProcess_State_Exited ||
-     vtksysProcess_GetState(renderServer) != vtksysProcess_State_Exited)
+  if(strlen(PV_TEST_CLEAN_COMMAND) > 0)
     {
-    if(strlen(PV_TEST_CLEAN_COMMAND) > 0)
-      {
-      system(PV_TEST_CLEAN_COMMAND);
-      }
+    system(PV_TEST_CLEAN_COMMAND);
     }
 #endif
-  // Get the results.
-  int clientResult = this->ReportStatus(client, "client");
+  // Get the results (0 == success).
+  int clientResult = 0;
+  for (size_t cc=0; cc < clients.size(); cc++)
+    {
+    vtksys_ios::ostringstream client_name;
+    client_name << "client" << cc;
+    int cur_result = this->ReportStatus(clients[cc], client_name.str().c_str());
+    // 0 == success
+    clientResult |= cur_result;
+    }
   int serverResult = 0;
   if(server)
     {
@@ -895,14 +984,14 @@ int vtkSMTestDriver::ReportStatus(vtksysProcess* process, const char* name)
 }
 
 //----------------------------------------------------------------------------
-int vtkSMTestDriver::WaitForLine(vtksysProcess* process, vtkstd::string& line,
+int vtkSMTestDriver::WaitForLine(vtksysProcess* process, std::string& line,
                               double timeout,
-                              vtkstd::vector<char>& out,
-                              vtkstd::vector<char>& err)
+                              std::vector<char>& out,
+                              std::vector<char>& err)
 {
   line = "";
-  vtkstd::vector<char>::iterator outiter = out.begin();
-  vtkstd::vector<char>::iterator erriter = err.begin();
+  std::vector<char>::iterator outiter = out.begin();
+  std::vector<char>::iterator erriter = err.begin();
   while(1)
     {
     // Check for a newline in stdout.
@@ -963,14 +1052,14 @@ int vtkSMTestDriver::WaitForLine(vtksysProcess* process, vtkstd::string& line,
     else if(pipe == vtksysProcess_Pipe_STDOUT)
       {
       // Append to the stdout buffer.
-      vtkstd::vector<char>::size_type size = out.size();
+      std::vector<char>::size_type size = out.size();
       out.insert(out.end(), data, data+length);
       outiter = out.begin()+size;
       }
     else if(pipe == vtksysProcess_Pipe_STDERR)
       {
       // Append to the stderr buffer.
-      vtkstd::vector<char>::size_type size = err.size();
+      std::vector<char>::size_type size = err.size();
       err.insert(err.end(), data, data+length);
       erriter = err.begin()+size;
       }
@@ -1014,25 +1103,105 @@ void vtkSMTestDriver::PrintLine(const char* pname, const char* line)
 
 //----------------------------------------------------------------------------
 int vtkSMTestDriver::WaitForAndPrintLine(const char* pname, vtksysProcess* process,
-                                      vtkstd::string& line, double timeout,
-                                      vtkstd::vector<char>& out,
-                                      vtkstd::vector<char>& err,
-                                      int* foundWaiting)
+                                      std::string& line, double timeout,
+                                      std::vector<char>& out,
+                                      std::vector<char>& err,
+                                      const char* string_to_wait_for,
+                                      int* foundWaiting,
+                                      std::string* matched_line/*=NULL*/)
 {
   int pipe = this->WaitForLine(process, line, timeout, out, err);
   if(pipe == vtksysProcess_Pipe_STDOUT || pipe == vtksysProcess_Pipe_STDERR)
     {
     this->PrintLine(pname, line.c_str());
-    if(foundWaiting && (line.find("Waiting") != line.npos))
+    if (foundWaiting && string_to_wait_for && (line.find(string_to_wait_for) != line.npos))
       {
       *foundWaiting = 1;
+      if (matched_line)
+        {
+        *matched_line = line;
+        }
       }
     }
   return pipe;
 }
 
 //----------------------------------------------------------------------------
-vtkstd::string vtkSMTestDriver::GetDirectory(vtkstd::string location)
+bool vtkSMTestDriver::SetupRenderServer(vtksysProcess* renderServer)
+{
+  // Construct the render server process command line
+  if(renderServer)
+    {
+    vtksys_stl::vector<const char*> renderServerCommand;
+    this->CreateCommandLine(renderServerCommand,
+      this->RenderServerExecutable.c_str(),
+      RENDER_SERVER,
+      this->MPIRenderServerNumProcessFlag.c_str());
+    this->ReportCommand(&renderServerCommand[0], "renderserver");
+    vtksysProcess_SetCommand(renderServer, &renderServerCommand[0]);
+    vtksysProcess_SetWorkingDirectory(renderServer,
+      this->GetDirectory(this->RenderServerExecutable).c_str());
+    return true;
+    }
+  return false;
+}
+
+//----------------------------------------------------------------------------
+bool vtkSMTestDriver::SetupServer(vtksysProcess* server)
+{
+  if (server)
+    {
+    vtksys_stl::vector<const char*> serverCommand;
+    const char* serverExe = this->ServerExecutable.c_str();
+    vtkSMTestDriver::ProcessType serverType = SERVER;
+    if(this->TestRenderServer)
+      {
+      serverExe = this->DataServerExecutable.c_str();
+      serverType = DATA_SERVER;
+      }
+
+    this->CreateCommandLine(serverCommand,
+      serverExe,
+      serverType,
+      this->MPIServerNumProcessFlag.c_str());
+    this->ReportCommand(&serverCommand[0], "server");
+    vtksysProcess_SetCommand(server, &serverCommand[0]);
+    vtksysProcess_SetWorkingDirectory(server, this->GetDirectory(serverExe).c_str());
+    return true;
+    }
+  return false;
+}
+
+//----------------------------------------------------------------------------
+bool vtkSMTestDriver::SetupClient(
+  vtksysProcess* process, const ClientExecutableInfo& info, char* argv[])
+{
+  if (process)
+    {
+    vtksys_stl::vector<const char*> clientCommand;
+    this->CreateCommandLine(clientCommand,
+      info.ClientExecutable.c_str(),
+      CLIENT,
+      "",
+      info.ArgStart, info.ArgEnd, argv);
+    if (!this->ReverseConnection && !this->ServerURL.empty())
+      {
+      // push-back server url, if present.
+      clientCommand.pop_back(); // since the list is NULL terminated.
+      clientCommand.push_back(this->ServerURL.c_str());
+      clientCommand.push_back(NULL);
+      }
+    this->ReportCommand(&clientCommand[0], "client");
+    vtksysProcess_SetCommand(process, &clientCommand[0]);
+    vtksysProcess_SetWorkingDirectory(process, this->GetDirectory(
+        info.ClientExecutable.c_str()).c_str());
+    return true;
+    }
+  return false;
+}
+
+//----------------------------------------------------------------------------
+std::string vtkSMTestDriver::GetDirectory(std::string location)
 {
   return vtksys::SystemTools::GetParentDirectory(location.c_str());
 }

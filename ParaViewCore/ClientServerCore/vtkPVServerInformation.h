@@ -14,7 +14,7 @@
 =========================================================================*/
 // .NAME vtkPVServerInformation - Gets features of the server.
 // .SECTION Description
-// This objects is used by the client to get the features 
+// This objects is used by the client to get the features
 // suported by the server.
 // At the moment, server information is only on the root.
 
@@ -37,7 +37,7 @@ public:
   // Description:
   // This flag indicates whether the server can render remotely.
   // If it is off, all rendering has to be on the client.
-  // This is only off when the user starts the server with 
+  // This is only off when the user starts the server with
   // the --disable-composite command line option.
   vtkSetMacro(RemoteRendering, int);
   vtkGetMacro(RemoteRendering, int);
@@ -95,6 +95,11 @@ public:
   vtkGetMacro(Timeout, int);
 
   // Description:
+  // Set/Get the EyeSeparation on server
+  void SetEyeSeparation(double value);
+  double GetEyeSeparation() const;
+
+  // Description:
   // Number of machines to use in data or render server
   // Setting the number of machines has the side effect of wiping out any
   // machine parameters previously set.
@@ -124,6 +129,15 @@ public:
   // Description:
   // Get the number of processes.
   vtkGetMacro(NumberOfProcesses, int);
+
+  // Description:
+  // Return true if the server allow server client to connect to itself
+  vtkGetMacro(MultiClientsEnable, int);
+
+  // Description:
+  // Get the id that correspond to the current client
+  vtkGetMacro(ClientId, int);
+
 protected:
   vtkPVServerInformation();
   ~vtkPVServerInformation();
@@ -137,6 +151,8 @@ protected:
   int Timeout;
   int UseIceT;
   int UseOffscreenRendering;
+  int MultiClientsEnable;
+  int ClientId;
   char* RenderModuleName;
 
   vtkPVServerOptionsInternals* MachinesInternals;

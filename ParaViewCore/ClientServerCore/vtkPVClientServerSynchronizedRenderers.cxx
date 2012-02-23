@@ -45,7 +45,8 @@ vtkPVClientServerSynchronizedRenderers::~vtkPVClientServerSynchronizedRenderers(
 void vtkPVClientServerSynchronizedRenderers::MasterEndRender()
 {
   // receive image from slave.
-  assert(this->ParallelController->IsA("vtkSocketController"));
+  assert(this->ParallelController->IsA("vtkSocketController") ||
+         this->ParallelController->IsA("vtkCompositeMultiProcessController") );
 
   vtkRawImage& rawImage = (this->ImageReductionFactor == 1)?
     this->FullImage : this->ReducedImage;
@@ -73,7 +74,8 @@ void vtkPVClientServerSynchronizedRenderers::MasterEndRender()
 //----------------------------------------------------------------------------
 void vtkPVClientServerSynchronizedRenderers::SlaveEndRender()
 {
-  assert(this->ParallelController->IsA("vtkSocketController"));
+  assert(this->ParallelController->IsA("vtkSocketController") ||
+         this->ParallelController->IsA("vtkCompositeMultiProcessController") );
 
   vtkRawImage &rawImage = this->CaptureRenderedImage();
 
@@ -142,8 +144,8 @@ void vtkPVClientServerSynchronizedRenderers::ConfigureCompressor(const char *str
   // contain the class name of the compressor type to use,
   // follwed by a stream that the named class will restore itself
   // from.
-  vtkstd::istringstream iss(stream);
-  vtkstd::string className;
+  std::istringstream iss(stream);
+  std::string className;
   iss >> className;
 
   // Allocate the desired compressor unless we have one in hand.

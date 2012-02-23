@@ -21,14 +21,14 @@
 
 // This will turn on validation and debug i/o of the filter.
 //#define vtkAMRDualContourDEBUG
-#define vtkAMRDualContourPROFILE
+//#define vtkAMRDualContourPROFILE
 
 #ifndef __vtkAMRDualContour_h
 #define __vtkAMRDualContour_h
 
 #include "vtkMultiBlockDataSetAlgorithm.h"
-#include <vtkstd/vector>
-#include <vtkstd/string>
+#include <vector>
+#include <string>
 
 class vtkDataSet;
 class vtkImageData;
@@ -102,7 +102,7 @@ public:
 
 protected:
   vtkAMRDualContour();
-  ~vtkAMRDualContour();
+  virtual ~vtkAMRDualContour();
 
   double IsoValue;
 

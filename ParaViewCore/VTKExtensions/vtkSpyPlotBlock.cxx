@@ -1,3 +1,4 @@
+
 /*=========================================================================
 
 Program:   Visualization Toolkit
@@ -15,12 +16,15 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkSpyPlotBlock.h"
 
 #include "vtkCellData.h"
+#include "vtkDoubleArray.h"
 #include "vtkFloatArray.h"
 #include "vtkMath.h"
 #include "vtkSpyPlotIStream.h"
 #include "vtkByteSwap.h"
 #include "vtkBoundingBox.h"
+#include "vtkUnsignedCharArray.h"
 
+#include <map>
 #include <sstream>
 #include <assert.h>
 
@@ -566,118 +570,189 @@ void vtkSpyPlotBlock::SetCoordinateSystem(const int &coordinateSystem)
 //-----------------------------------------------------------------------------
 void vtkSpyPlotBlock::ComputeDerivedVariables( vtkCellData *data, 
   const int &numberOfMaterials, vtkDataArray** materialMasses, 
-  vtkDataArray** materialVolumeFractions, int dims[3],
+  vtkDataArray** materialVolumeFractions,
   const int& downConvertVolumeFraction  ) const
-{
-  double spacing[3] = {0,0,0};
-  this->GetSpacing(spacing);
-  
-  //construct the density arrays for all the materials
-  vtkFloatArray** materialDensities = new vtkFloatArray*[numberOfMaterials];  
-  bool* validDensityToCompute = new bool[numberOfMaterials];
-  
+{  
+  vtkIdType arraySize =
+      this->SavedRealDims[0]*this->SavedRealDims[1]*this->SavedRealDims[2];
+  vtkDoubleArray* volumeArray = vtkDoubleArray::New();
+  volumeArray->SetName("Derived Volume");
+  volumeArray->SetNumberOfValues(arraySize);
+
+  vtkDoubleArray* averageDensityArray = vtkDoubleArray::New();
+  averageDensityArray->SetName("Derived Average Density");
+  averageDensityArray->SetNumberOfValues(arraySize);
+
+  typedef std::map<int, vtkDoubleArray*> MapOfArrays;
+  MapOfArrays materialDensityArrays;
+
   for ( int i=0; i < numberOfMaterials; i++)
     {
     //only create density arrays for materials that we have all the needed information for
-    validDensityToCompute[i] = materialMasses[i] != NULL && materialVolumeFractions[i] != NULL;
-    if ( validDensityToCompute[i] )
+    bool validDensity = materialMasses[i] != NULL && materialVolumeFractions[i] != NULL;
+    if (validDensity)
       {
-      materialDensities[i] = vtkFloatArray::New();
+      vtkDoubleArray* materialDensity = vtkDoubleArray::New();
       std::stringstream buffer;
       buffer << "Derived Density - " << i+1;
-      materialDensities[i]->SetName(buffer.str().c_str());
-      materialDensities[i]->SetNumberOfComponents(1);
-      materialDensities[i]->SetNumberOfTuples(dims[0]*dims[1]*dims[2]);
-      }
-    }  
+      materialDensity->SetName(buffer.str().c_str());
+      materialDensity->SetNumberOfComponents(1);
+      materialDensity->SetNumberOfTuples(arraySize);
 
-  double volume = -1, mass = -1, density = -1, volfrac = -1;  
+      materialDensityArrays[i] = materialDensity;
+      data->AddArray(materialDensity);
+      materialDensity->FastDelete();
+      }
+    }
+
+  data->AddArray(volumeArray);
+  volumeArray->FastDelete();
+
+  data->AddArray(averageDensityArray);
+  averageDensityArray->FastDelete();
+
   vtkIdType pos = 0;
-  for ( int i=0; i < dims[0]; i++)
+  for ( int k=0; k < this->SavedRealDims[2]; k++)
     {
-    //not a bug, volume is constant for across the x value
-    volume = this->GetCellVolume(spacing,i);
-    for ( int j=0; j < dims[1]; j++)
+    for ( int j=0; j < this->SavedRealDims[1]; j++)
       {
-      for ( int k=0; k < dims[2]; k++, pos++)
+      for ( int i=0; i < this->SavedRealDims[0]; i++, pos++)
         {
         //sum the mass for each each material
-        for(int mat=0; mat<numberOfMaterials;++mat)
+        volumeArray->SetValue(pos, this->GetCellVolume(i,j,k));
+
+        double mass_sum = 0, occupied_volume_sum = 0;
+        for (MapOfArrays::iterator iter = materialDensityArrays.begin();
+          iter != materialDensityArrays.end(); ++iter)
           {
-          if ( validDensityToCompute[mat] )
+          int index = iter->first;
+          vtkDoubleArray* materialDensity = iter->second;
+          double material_mass = 0, material_volume = 0;
+          if (downConvertVolumeFraction)
             {
-            mass = materialMasses[mat]->GetTuple1(pos);
-            volfrac = materialVolumeFractions[mat]->GetTuple1(pos);
-            if ( downConvertVolumeFraction )
-              {
-              //converting from 0-255 to a float
-              volfrac /= 255.0; 
-              }
-            density = mass * ( volume * volfrac );
-            materialDensities[mat]->SetTuple1(pos,density);
+            vtkUnsignedCharArray* materialFraction =
+              static_cast<vtkUnsignedCharArray*>(materialVolumeFractions[index]);
+            this->ComputeMaterialDensity(pos, materialMasses[index],
+              materialFraction, volumeArray, materialDensity,
+              &material_mass, &material_volume);
             }
-          }        
+          else
+            {
+            vtkFloatArray* materialFraction =
+              static_cast<vtkFloatArray*>(materialVolumeFractions[index]);
+            this->ComputeMaterialDensity(pos, materialMasses[index],
+              materialFraction, volumeArray, materialDensity,
+              &material_mass, &material_volume);
+            }
+          mass_sum += material_mass;
+          occupied_volume_sum += material_volume;
+          }
+
+        double average_density = (occupied_volume_sum == 0)? 0 :
+          (mass_sum / occupied_volume_sum);
+        averageDensityArray->SetValue(pos, average_density);
         }
       }
     }
-  
-  for ( int i=0; i < numberOfMaterials; i++)
-    {
-    if ( validDensityToCompute[i] )
-      {
-      data->AddArray(materialDensities[i]);
-      materialDensities[i]->Delete();
-      }
-    }
-  delete[] materialDensities;
-  delete[] validDensityToCompute;
-  
 }
+
 //-----------------------------------------------------------------------------
-double vtkSpyPlotBlock::GetCellVolume( double spacing[3], const int &i) const
+double vtkSpyPlotBlock::GetCellVolume(int i, int j, int k) const
 {  
-  if ( this->CoordSystem == Cartesian3D )
-    {
-    //3d space
-    return spacing[2] * spacing[1] * spacing[0];    
-    }
-  else
-    {
-    //make sure the cell index is valid;
-    double volume = -1;
-    if ( i < 0 || i >= this->Dimensions[0])
-      {
-      //invalid coordinate
-      return volume;
-      }
 
-    double xCoordSquared = (spacing[0] * i) * (spacing[0] * i); //get the x coordinate squared
-    double nextXCoordSquared = (spacing[0] * i + spacing[0]) * (spacing[0] * i + spacing[0]);
-
-    //determine the volume by the blocks coordiate system:
-    switch(this->CoordSystem)
-      {
-      case vtkSpyPlotBlock::Cylinder1D:      
-        volume = vtkMath::Pi() * (nextXCoordSquared - xCoordSquared);
-        break;
-      case vtkSpyPlotBlock::Sphere1D:
-        volume = 4 * (vtkMath::Pi()/3) * (nextXCoordSquared - xCoordSquared);
-        break;
-      case vtkSpyPlotBlock::Cartesian2D:
-        volume = spacing[1] * spacing[0];
-        break;
-      case vtkSpyPlotBlock::Cylinder2D:
-        volume = vtkMath::Pi() * (spacing[1]) * (nextXCoordSquared - xCoordSquared);
-        break;
-      case vtkSpyPlotBlock::Cartesian3D:
-        break;
-      }
+  //make sure the cell index is valid;
+  double volume = -1;
+  if ( i < 0 || i >= this->SavedRealDims[0] ||
+       j < 0 || j >= this->SavedRealDims[1] ||
+       k < 0 || k >= this->SavedRealDims[2] )
+    {
+    //invalid coordinate
     return volume;
     }
 
-  return -1;
+    //determine the volume by the blocks coordiate system:
+    float* x = static_cast<float*>(this->XYZArrays[0]->GetVoidPointer(0));
+    float* y = static_cast<float*>(this->XYZArrays[1]->GetVoidPointer(0));
+    float* z = static_cast<float*>(this->XYZArrays[2]->GetVoidPointer(0));
+    switch(this->CoordSystem)
+      {
+      case vtkSpyPlotBlock::Cylinder1D:      
+        volume = vtkMath::DoublePi() * (x[i+1]*x[i+1]-x[i]*x[i]);;
+        break;
+      case vtkSpyPlotBlock::Sphere1D:
+        volume = 4 * (vtkMath::DoublePi()/3) * (x[i+1]*x[i+1]*x[i+1]-x[i]*x[i]*x[i]);
+        break;
+      case vtkSpyPlotBlock::Cartesian2D:
+        volume = (y[j+1]-y[j])*(x[i+1]-x[i]);
+        break;
+      case vtkSpyPlotBlock::Cylinder2D:
+        volume = vtkMath::DoublePi() *(y[j+1]-y[j])*(x[i+1]*x[i+1]-x[i]*x[i]);
+        break;
+      case vtkSpyPlotBlock::Cartesian3D:
+        volume = (z[k+1]-z[k])*(y[j+1]-y[j])*(x[i+1]-x[i]);
+        break;
+      }
+  return volume;
 }
 
+//-----------------------------------------------------------------------------
+void vtkSpyPlotBlock::ComputeMaterialDensity(
+  vtkIdType pos,
+  vtkDataArray*  materialMass, vtkUnsignedCharArray* materialFraction,
+  vtkDoubleArray* volumes, vtkDoubleArray* materialDensity,
+  double * material_mass, double* material_volume) const
+{
+  double mass = -1, volume = -1, density = -1, volfrac = -1;
+
+  mass = materialMass->GetTuple1(pos);
+  volfrac = static_cast<int>(materialFraction->GetValue(pos)) / 255.0;
+  volume = volumes->GetValue(pos);
+  if(volfrac == 0 || mass == 0 || volume == 0)
+    {
+    density = 0;
+    *material_mass = 0;
+    *material_volume = 0;
+    }
+  else
+    {
+    density = mass / ( volume * volfrac );
+
+    *material_mass = mass;
+    *material_volume = volume*volfrac;
+    }
+
+  materialDensity->SetValue(pos,density);
+}
+
+//-----------------------------------------------------------------------------
+void vtkSpyPlotBlock::ComputeMaterialDensity(
+  vtkIdType pos,
+  vtkDataArray*  materialMass, vtkFloatArray* materialFraction,
+  vtkDoubleArray* volumes, vtkDoubleArray* materialDensity,
+  double * material_mass, double* material_volume) const
+{
+  double mass = -1, volume = -1, density = -1, volfrac = -1;
+
+  mass = materialMass->GetTuple1(pos);
+  volfrac = materialFraction->GetValue(pos);
+  volume = volumes->GetValue(pos);
+
+  if(volfrac == 0 || mass == 0 || volume == 0)
+    {
+    density = 0;
+
+    *material_mass = 0;
+    *material_volume = 0;
+    }
+  else
+    {
+    density = mass / ( volume * volfrac );
+
+    *material_mass = mass;
+    *material_volume = volume*volfrac;
+    }
+  materialDensity->SetValue(pos,density);
+}
  
 //-----------------------------------------------------------------------------
 /* SetGeometry - sets the geometric definition of the block's ith direction

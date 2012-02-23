@@ -11,6 +11,7 @@ IF (VTK_USE_RENDERING AND VTK_USE_DISPLAY)
         MultipleUpdateExtents
         reconstructSurface
         resampledTexture
+        ResliceBSpline
         ResliceColorWrap
         ResliceInformationInput
         ResliceInterpolationModes
@@ -60,6 +61,7 @@ IF (VTK_USE_RENDERING AND VTK_USE_DISPLAY)
         TestIdealLowPass
         TestImageCanvas
         TestImageProjection
+        TestImageThresholdConnectivity
         TestImageWeightedSum
         TestInPlaceFilter
         TestIslandRemoval2D

@@ -33,10 +33,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqCPWritersMenuManager.h"
 
-#include <QDebug>
-#include <QMainWindow>
-#include <QMenuBar>
-
 //-----------------------------------------------------------------------------
 pqCPPluginManager::pqCPPluginManager(QObject* parentObject):
   Superclass(parentObject)
@@ -51,10 +47,9 @@ pqCPPluginManager::~pqCPPluginManager()
 //-----------------------------------------------------------------------------
 void pqCPPluginManager::startup()
 {
+  // don't delete menuMgr, it will be cleaned up by Qt.
   pqCPWritersMenuManager *menuMgr = new pqCPWritersMenuManager(this);
   menuMgr->createMenu();
-
-  // don't delete menuMgr, it will be cleaned up by Qt.
 }
 
 //-----------------------------------------------------------------------------

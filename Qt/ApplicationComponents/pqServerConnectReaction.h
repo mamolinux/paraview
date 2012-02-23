@@ -34,6 +34,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqReaction.h"
 
+class pqServerConfiguration;
+class pqServerResource;
+
 /// @ingroup Reactions
 /// Reaction for connecting to a server.
 class PQAPPLICATIONCOMPONENTS_EXPORT pqServerConnectReaction : public pqReaction
@@ -49,7 +52,18 @@ public:
   /// having to create a reaction instance.
   static void connectToServerWithWarning();
   static void connectToServer();
-  static void connectToServer(const char* server_resource_name);
+
+  /// ParaView names server configurations (in pvsc files). To connect to a
+  /// server using the configuration specified, use this API.
+  static bool connectToServerUsingConfigurationName(const char* config_name);
+
+  /// To connect to a server given a configuration, use this API.
+  static bool connectToServerUsingConfiguration(
+    const pqServerConfiguration& config);
+
+  /// Connect to server using the resource. This will create a temporary
+  /// configuration for the resource.
+  static bool connectToServer(const pqServerResource& resource);
 
 protected:
   /// Called when the action is triggered.

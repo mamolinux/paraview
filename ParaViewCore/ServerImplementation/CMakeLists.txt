@@ -26,6 +26,7 @@ SET (Kit_SRCS
   vtkPVSessionServer.cxx
   vtkSIArraySelectionProperty.cxx
   vtkSIChartRepresentationProxy.cxx
+  vtkSICollaborationManager.cxx
   vtkSICompoundSourceProxy.cxx
   vtkSIContextArraysProperty.cxx
   vtkSIDataArrayProperty.cxx
@@ -64,7 +65,6 @@ SET_SOURCE_FILES_PROPERTIES(
 
 SET_SOURCE_FILES_PROPERTIES(
   vtkPVProxyDefinitionIterator.cxx
-  vtkSIObject.cxx
   vtkSIVectorProperty.cxx
   vtkPVSessionBase.cxx
   vtkSMMessage.cxx
@@ -134,6 +134,9 @@ IF(PARAVIEW_ENABLE_PYTHON)
       )
   ENDIF(PARAVIEW_ENABLE_PYTHON_FILTERS)
 ENDIF(PARAVIEW_ENABLE_PYTHON)
+
+SET (PARAVIEW_SERVERMANAGER_XMLS ${resourceFiles}
+    CACHE INTERNAL "Server Manager XMLs")
 
 #needs to depend on vtkParaViewIncludeModulesToSMApplication so
 #we can regenerate when python filters or VisItBridge are toggled on/off

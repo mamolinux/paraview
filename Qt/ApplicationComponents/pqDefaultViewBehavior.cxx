@@ -38,8 +38,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqServer.h"
 #include "pqServerManagerModel.h"
 #include "pqSettings.h"
-#include "vtkSMSession.h"
 #include "vtkPVDisplayInformation.h"
+#include "vtkSMSession.h"
+#include "vtkSMSessionProxyManager.h"
 
 #include <QMessageBox>
 
@@ -71,13 +72,33 @@ void pqDefaultViewBehavior::onServerCreation(pqServer* server)
       QMessageBox::Ok);
     }
   di->Delete();
-  pqSettings* settings = core->settings();
-  QString curView = settings->value("/defaultViewType",
-    pqRenderView::renderViewType()).toString();
-  if (curView != "None" && !curView.isEmpty()) 
+
+  // See if some view are already present. This allow us to create one by
+  // default if needed and use the existing one if a client connect to a
+  // collaborative visualization server.
+  if(core->getServerManagerModel()->getNumberOfItems<pqView*>() == 0)
     {
-    // When a server is created, we create a new render view for it.
-    core->getObjectBuilder()->createView(curView, server);
+    pqObjectBuilder* builder =
+      pqApplicationCore::instance()->getObjectBuilder();
+
+    // before creating a view, ensure that a layout (vtkSMViewLayoutProxy) is
+    // present.
+    if (server->proxyManager()->GetNumberOfProxies("layouts") == 0)
+      {
+      vtkSMProxy* vlayout = builder->createProxy(
+        "misc", "ViewLayout", server, "layouts");
+      Q_ASSERT(vlayout != NULL);
+      (void)vlayout;
+      }
+
+    pqSettings* settings = core->settings();
+    QString curView = settings->value("/defaultViewType",
+                                      pqRenderView::renderViewType()).toString();
+    if (curView != "None" && !curView.isEmpty())
+      {
+      // When a server is created, we create a new render view for it.
+      builder->createView(curView, server);
+      }
     }
 
   // Show warning dialogs before server times out.

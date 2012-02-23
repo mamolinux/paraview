@@ -42,11 +42,12 @@
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
-#include <vtkstd/algorithm>
-#include <vtkstd/map>
-#include <vtkstd/set>
-#include <vtkstd/string>
-#include <vtkstd/vector>
+#include <algorithm>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+#include <ctype.h> // for isprint().
 
 //=============================================================================
 vtkStandardNewMacro(vtkFileSeriesReader);
@@ -63,13 +64,13 @@ public:
   int GetAggregateTimeInfo(vtkInformation *outInfo);
   int GetInputTimeInfo(int index, vtkInformation *outInfo);
   int GetIndexForTime(double time);
-  vtkstd::set<int> ChooseInputs(vtkInformation *outInfo);
-  vtkstd::vector<double> GetTimesForInput(int inputId, vtkInformation *outInfo);
+  std::set<int> ChooseInputs(vtkInformation *outInfo);
+  std::vector<double> GetTimesForInput(int inputId, vtkInformation *outInfo);
 private:
   static vtkInformationIntegerKey *INDEX();
-  typedef vtkstd::map<double, vtkSmartPointer<vtkInformation> > RangeMapType;
+  typedef std::map<double, vtkSmartPointer<vtkInformation> > RangeMapType;
   RangeMapType RangeMap;
-  vtkstd::map<int, vtkSmartPointer<vtkInformation> > InputLookup;
+  std::map<int, vtkSmartPointer<vtkInformation> > InputLookup;
 };
 
 vtkInformationKeyMacro(vtkFileSeriesReaderTimeRanges, INDEX, Integer);
@@ -151,7 +152,7 @@ int vtkFileSeriesReaderTimeRanges::GetAggregateTimeInfo(vtkInformation *outInfo)
 
   outInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_RANGE(), timeRange, 2);
 
-  vtkstd::vector<double> timeSteps;
+  std::vector<double> timeSteps;
 
   RangeMapType::iterator itr = this->RangeMap.begin();
   while (itr != this->RangeMap.end())
@@ -239,10 +240,10 @@ int vtkFileSeriesReaderTimeRanges::GetIndexForTime(double time)
 }
 
 //-----------------------------------------------------------------------------
-vtkstd::set<int> vtkFileSeriesReaderTimeRanges::ChooseInputs(
+std::set<int> vtkFileSeriesReaderTimeRanges::ChooseInputs(
                                                         vtkInformation *outInfo)
 {
-  vtkstd::set<int> indices;
+  std::set<int> indices;
   if(outInfo->Has(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS()))
     {
     // get the update times
@@ -265,7 +266,7 @@ vtkstd::set<int> vtkFileSeriesReaderTimeRanges::ChooseInputs(
 }
 
 //-----------------------------------------------------------------------------
-vtkstd::vector<double> vtkFileSeriesReaderTimeRanges::GetTimesForInput(
+std::vector<double> vtkFileSeriesReaderTimeRanges::GetTimesForInput(
                                                         int inputId,
                                                         vtkInformation *outInfo)
 {
@@ -303,7 +304,7 @@ vtkstd::vector<double> vtkFileSeriesReaderTimeRanges::GetTimesForInput(
     }
 
   // Now we are finally ready to identify the times
-  vtkstd::vector<double> times;
+  std::vector<double> times;
 
   // Get the update times
   int numUpTimes = 
@@ -317,8 +318,8 @@ vtkstd::vector<double> vtkFileSeriesReaderTimeRanges::GetTimesForInput(
       {
       // Add the time.  Clamp it to the input's supported time range in
       // case that input is clipping based on the time.
-      times.push_back(vtkstd::max(supportedTimeRange[0],
-                                  vtkstd::min(supportedTimeRange[1],
+      times.push_back(std::max(supportedTimeRange[0],
+                                  std::min(supportedTimeRange[1],
                                               upTimes[i])));
       }
     }
@@ -326,10 +327,59 @@ vtkstd::vector<double> vtkFileSeriesReaderTimeRanges::GetTimesForInput(
   return times;
 }
 
+namespace
+{
+  // Helper class used to ensure that ProcessRequest() never results in change
+  // in MTime as that can have disastrous effects.
+  class vtkEnsureMTime
+    {
+    vtkObject* Object;
+    unsigned long MTime;
+  public:
+    vtkEnsureMTime(vtkObject* object):
+      Object(object),
+      MTime(object? object->GetMTime() : 0)
+    {
+    }
+    ~vtkEnsureMTime()
+      {
+      if (this->Object &&
+        this->Object->GetMTime() != this->MTime)
+        {
+        cerr << this->Object->GetClassName() <<
+          "'s MTime was changed unexpectedly.\n"
+          "This can imply serious problem in the reader logic and cause\n"
+          "unexpected issues when running in parallel. \n"
+          "Please address the issues." << endl;
+        abort();
+        }
+      }
+    };
+
+  class vtkRecordMTime
+    {
+    vtkObject* Object;
+    unsigned long &MTime;
+  public:
+    vtkRecordMTime(vtkObject* obj, unsigned long &mtime):
+      Object(obj), MTime(mtime)
+    {
+    this->MTime = 0;
+    }
+    ~vtkRecordMTime()
+      {
+      if (this->Object)
+        {
+        this->MTime = this->Object->GetMTime();
+        }
+      }
+    };
+}
+
 //=============================================================================
 struct vtkFileSeriesReaderInternals
 {
-  vtkstd::vector<vtkstd::string> FileNames;
+  std::vector<std::string> FileNames;
   bool FileNameIsSet;
   vtkFileSeriesReaderTimeRanges *TimeRanges;
 };
@@ -406,15 +456,27 @@ unsigned long vtkFileSeriesReader::GetMTime()
 //----------------------------------------------------------------------------
 void vtkFileSeriesReader::AddFileName(const char* name)
 {
-  this->Internal->FileNames.push_back(name);
+  this->AddFileNameInternal(name);
   this->Modified();
 }
 
 //----------------------------------------------------------------------------
 void vtkFileSeriesReader::RemoveAllFileNames()
 {
-  this->Internal->FileNames.clear();
+  this->RemoveAllFileNamesInternal();
   this->Modified();
+}
+
+//----------------------------------------------------------------------------
+void vtkFileSeriesReader::AddFileNameInternal(const char* name)
+{
+  this->Internal->FileNames.push_back(name);
+}
+
+//----------------------------------------------------------------------------
+void vtkFileSeriesReader::RemoveAllFileNamesInternal()
+{
+  this->Internal->FileNames.clear();
 }
 
 //----------------------------------------------------------------------------
@@ -468,7 +530,7 @@ int vtkFileSeriesReader::CanReadFile(vtkAlgorithm *reader, const char *filename)
     {
     int canRead = 1;
     vtkClientServerInterpreter *interpreter =
-        vtkClientServerInterpreterInitializer::GetInterpreter();
+        vtkClientServerInterpreterInitializer::GetGlobalInterpreter();
 
     // Build stream request
     vtkClientServerStream stream;
@@ -491,10 +553,17 @@ int vtkFileSeriesReader::ProcessRequest(vtkInformation* request,
                                         vtkInformationVector** inputVector,
                                         vtkInformationVector* outputVector)
 {
+  vtkEnsureMTime check(this);
+
   this->UpdateMetaData();
 
   if (this->Reader)
     {
+    // We want to suppress the modification time change in the Reader.  See
+    // vtkFileSeriesReader::GetMTime() for details on how this works.
+    this->SavedReaderModification = this->GetMTime();
+    vtkRecordMTime record_time(this->Reader, this->HiddenReaderModification);
+
     // Make sure that there is a file to get information from.
     if (request->Has(vtkDemandDrivenPipeline::REQUEST_DATA_OBJECT()))
       {
@@ -602,7 +671,7 @@ int vtkFileSeriesReader::RequestUpdateExtent(
                                  vtkInformationVector* outputVector)
 {
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
-  vtkstd::set<int> inputs = this->Internal->TimeRanges->ChooseInputs(outInfo);
+  std::set<int> inputs = this->Internal->TimeRanges->ChooseInputs(outInfo);
   if (inputs.size() > 1)
     {
     vtkErrorMacro("vtkTemporalDataSet not fully supported.");
@@ -638,7 +707,7 @@ int vtkFileSeriesReader::RequestUpdateExtent(
   // here for completeness.
   if(outInfo->Has(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS()))
     {
-    vtkstd::vector<double> times
+    std::vector<double> times
       = this->Internal->TimeRanges->GetTimesForInput(index, outInfo);
     outInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS(),
                  &times[0], times.size());
@@ -724,11 +793,7 @@ void vtkFileSeriesReader::SetReaderFileName(const char* fname)
   if (this->Reader && this->FileNameMethod)
     {
     vtkClientServerInterpreter *interpreter =
-        vtkClientServerInterpreterInitializer::GetInterpreter();
-
-    // We want to suppress the modification time change in the Reader.  See
-    // vtkFileSeriesReader::GetMTime() for details on how this works.
-    this->SavedReaderModification = this->GetMTime();
+        vtkClientServerInterpreterInitializer::GetGlobalInterpreter();
 
     // Build stream request
     vtkClientServerStream stream;
@@ -740,8 +805,6 @@ void vtkFileSeriesReader::SetReaderFileName(const char* fname)
 
     // Process stream and delete interpreter
     interpreter->ProcessStream(stream);
-
-    this->HiddenReaderModification = this->Reader->GetMTime();
     }
   this->SetCurrentFileName(fname);
 }
@@ -795,8 +858,8 @@ int vtkFileSeriesReader::ReadMetaDataFile(const char *metafilename,
     return 0;
     }
   // Get the path of the metafile for relative paths within.
-  vtkstd::string filePath = metafilename;
-  vtkstd::string::size_type pos = filePath.find_last_of("/\\");
+  std::string filePath = metafilename;
+  std::string::size_type pos = filePath.find_last_of("/\\");
   if(pos != filePath.npos)
     {
     filePath = filePath.substr(0, pos+1);
@@ -815,6 +878,14 @@ int vtkFileSeriesReader::ReadMetaDataFile(const char *metafilename,
     vtkStdString fname;
     metafile >> fname;
     if (fname.empty()) continue;
+    for (size_t cc=0; cc < fname.size(); cc++)
+      {
+      if (!isprint(fname.c_str()[cc]))
+        {
+        // must not be an ASCII file.
+        return 0;
+        }
+      }
     if ((fname.at(0) != '/') && ((fname.size() < 2) || (fname.at(1) != ':')))
       {
       fname = filePath + fname;
@@ -836,10 +907,13 @@ void vtkFileSeriesReader::UpdateMetaData()
       return;
       }
 
-    this->RemoveAllFileNames();
+    // essential that we don't use the public methods AddFileName(),
+    // RemoveAllFileNames() since those change the MTime of this class in
+    // ProcessRequest() method.
+    this->Internal->FileNames.clear();
     for (int i = 0; i < dataFiles->GetNumberOfValues(); i++)
       {
-      this->AddFileName(dataFiles->GetValue(i).c_str());
+      this->Internal->FileNames.push_back(dataFiles->GetValue(i));
       }
 
     this->MetaFileReadTime.Modified();
