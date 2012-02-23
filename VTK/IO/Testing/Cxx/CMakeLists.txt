@@ -18,6 +18,8 @@ IF(VTK_USE_DISPLAY AND VTK_USE_RENDERING)
   SET(ConditionalTests
     ${ConditionalTests}
     TestHyperOctreeIO.cxx
+    TestLSDynaReader.cxx
+    TestLSDynaReaderSPH.cxx
     TestMPASReader.cxx
     TestPLYReader.cxx
     TestProStarReader.cxx
@@ -126,6 +128,7 @@ IF (VTK_DATA_ROOT)
     ADD_TEST(TestSQLiteTableReadWrite ${CXX_TEST_PATH}/${KIT}CxxTests
       TestSQLiteTableReadWrite ${VTK_DATA_ROOT}/Baseline/IO/simple_table.vtk)
   ENDIF (WIN32)
+  set_tests_properties(TestSQLiteTableReadWrite PROPERTIES RUN_SERIAL ON)
 
   IF(VTK_USE_METAIO)
     ADD_TEST(TestMetaIO ${CXX_TEST_PATH}/${KIT}CxxTests TestMetaIO
@@ -155,6 +158,15 @@ ENDIF (VTK_DATA_ROOT)
 
 IF (VTK_LARGE_DATA_ROOT)
   IF (VTK_USE_DISPLAY AND VTK_USE_RENDERING)
+  ADD_TEST(TestLSDynaReader ${CXX_TEST_PATH}/${KIT}CxxTests
+         TestLSDynaReader -D ${VTK_LARGE_DATA_ROOT}
+         -T ${VTK_BINARY_DIR}/Testing/Temporary
+         -V ${VTK_LARGE_DATA_ROOT}/Baseline/${KIT}/TestLSDynaReader.png)
+  ADD_TEST(TestLSDynaReaderSPH ${CXX_TEST_PATH}/${KIT}CxxTests
+         TestLSDynaReaderSPH -D ${VTK_LARGE_DATA_ROOT}
+         -T ${VTK_BINARY_DIR}/Testing/Temporary
+         -V ${VTK_LARGE_DATA_ROOT}/Baseline/${KIT}/TestLSDynaReaderSPH.png)
+
     ADD_TEST(SLACReaderLinear ${CXX_TEST_PATH}/${KIT}CxxTests
          SLACReaderLinear -D ${VTK_LARGE_DATA_ROOT}
          -T ${VTK_BINARY_DIR}/Testing/Temporary
@@ -197,6 +209,7 @@ IF(VTK_USE_FFMPEG_ENCODER)
 ENDIF(VTK_USE_FFMPEG_ENCODER)
 IF(VTK_HAS_UINT64_ARRAY)
   ADD_TEST(TestSQLiteDatabase ${CXX_TEST_PATH}/${KIT}CxxTests TestSQLiteDatabase)
+  set_tests_properties(TestSQLiteDatabase PROPERTIES RUN_SERIAL ON)
 ENDIF(VTK_HAS_UINT64_ARRAY)
 IF(VTK_USE_POSTGRES AND VTK_PSQL_TEST_URL)
   ADD_TEST(TestPostgreSQLDatabase ${CXX_TEST_PATH}/${KIT}CxxTests TestPostgreSQLDatabase)
@@ -236,6 +249,7 @@ IF(VTK_USE_N_WAY_ARRAYS)
 
   CREATE_TEST_SOURCELIST(ArrayIOTests ArrayIOCxxTests.cxx
     TestArraySerialization.cxx
+    TestArrayDataWriter.cxx
     TestArrayDenormalized.cxx
     EXTRA_INCLUDE vtkTestDriver.h
     )

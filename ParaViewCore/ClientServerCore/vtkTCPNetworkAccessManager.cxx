@@ -23,21 +23,30 @@
 #include "vtkSocketController.h"
 #include "vtkTimerLog.h"
 #include "vtkWeakPointer.h"
+#include "vtkSmartPointer.h"
 
 #include <vtksys/RegularExpression.hxx>
+#include <vtksys/SystemInformation.hxx>
 #include <vtksys/SystemTools.hxx>
-#include <vtkstd/string>
-#include <vtkstd/vector>
-#include <vtkstd/map>
 
+#include <string>
+#include <vtksys/ios/sstream>
+#include <vector>
+#include <map>
+
+// set this to 1 if you want to generate a log file with all the raw socket
+// communication.
+#define GENERATE_DEBUG_LOG 0
+
+#define MAX_SOCKETS 256
 
 class vtkTCPNetworkAccessManager::vtkInternals
 {
 public:
-  typedef vtkstd::vector<vtkWeakPointer<vtkSocketController> >
+  typedef std::vector<vtkWeakPointer<vtkSocketController> >
     VectorOfControllers;
   VectorOfControllers Controllers;
-  typedef vtkstd::map<int, vtkSmartPointer<vtkServerSocket> >
+  typedef std::map<int, vtkSmartPointer<vtkServerSocket> >
     MapToServerSockets;
   MapToServerSockets ServerSockets;
 };
@@ -69,22 +78,22 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::NewConnection(const char*
     re_connect("^tcp://([^:]+)?:([0-9]+)\\?\?((&?[a-zA-Z0-9%]+=[^&]+)*)");
   vtksys::RegularExpression key_val("([a-zA-Z0-9%]+)=([^&]+)");
 
-  vtkstd::map<vtkstd::string, vtkstd::string> parameters;
+  std::map<std::string, std::string> parameters;
   if (re_connect.find(url))
     {
-    vtkstd::string hostname = re_connect.match(1);
+    std::string hostname = re_connect.match(1);
     int port = atoi(re_connect.match(2).c_str());
 
     // there some issue with RegularExpression that I cannot extract parameters.
     // hence we do this:
-    vtkstd::vector<vtksys::String> param_vals =
+    std::vector<vtksys::String> param_vals =
       vtksys::SystemTools::SplitString(re_connect.match(3).c_str(), '&');
     for (size_t cc=0; cc < param_vals.size(); cc++)
       {
       if (key_val.find(param_vals[cc]))
         {
-        vtkstd::string key = key_val.match(1);
-        vtkstd::string value = key_val.match(2);
+        std::string key = key_val.match(1);
+        std::string value = key_val.match(2);
         parameters[key] = value;
         }
       }
@@ -113,7 +122,7 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::NewConnection(const char*
     }
   else
     {
-    vtkErrorMacro("Malformed URL: " << (url? url : ""));
+    vtkErrorMacro("Malformed URL: " << (url? url : "(empty)"));
     }
 
   return NULL;
@@ -134,13 +143,26 @@ bool vtkTCPNetworkAccessManager::GetPendingConnectionsPresent()
   return false;
 }
 
-#define MAX_SOCKETS 256
+//----------------------------------------------------------------------------
+bool vtkTCPNetworkAccessManager::GetNetworkEventsAvailable()
+{
+  return (this->ProcessEventsInternal(1, false) == 1);
+}
+
 //----------------------------------------------------------------------------
 int vtkTCPNetworkAccessManager::ProcessEvents(unsigned long timeout_msecs)
+{
+  return this->ProcessEventsInternal(timeout_msecs, true);
+}
+
+//----------------------------------------------------------------------------
+int vtkTCPNetworkAccessManager::ProcessEventsInternal(
+  unsigned long timeout_msecs, bool do_processing)
 {
   int sockets_to_select[MAX_SOCKETS];
   vtkObject* controller_or_server_socket[MAX_SOCKETS];
 
+  vtkSocketController* ctrlWithBufferToEmpty = NULL;
   int size=0;
   vtkInternals::VectorOfControllers::iterator iter1;
   for (iter1 = this->Internals->Controllers.begin();
@@ -159,9 +181,22 @@ int vtkTCPNetworkAccessManager::ProcessEvents(unsigned long timeout_msecs)
       {
       sockets_to_select[size] = socket->GetSocketDescriptor();
       controller_or_server_socket[size] = controller;
+      if(comm->HasBufferredMessages())
+        {
+        ctrlWithBufferToEmpty = controller;
+        if (!do_processing)
+          {
+          // we do have events to process, but we were told not to process them,
+          // so just return and say we have something to process here.
+          return 1;
+          }
+        }
       size++;
       }
     }
+
+  // Only one client connected, so if it fails, just quit...
+  bool can_quit_if_error = (size == 1);
 
   // Now add server sockets.
   vtkInternals::MapToServerSockets::iterator iter2;
@@ -178,17 +213,30 @@ int vtkTCPNetworkAccessManager::ProcessEvents(unsigned long timeout_msecs)
       }
     }
 
-  if (size == 0)
+  if (size == 0 || this->AbortPendingConnectionFlag)
     {
     return -1;
     }
 
+  // Try to empty RMI buffered messages if any
+  if(ctrlWithBufferToEmpty && (ctrlWithBufferToEmpty->ProcessRMIs(0,1) ==
+                               vtkMultiProcessController::RMI_NO_ERROR))
+    {
+    return 1;
+    }
+
   int selected_index = -1;
   int result = vtkSocket::SelectSockets(sockets_to_select, size,
-    timeout_msecs, &selected_index);
+                                        timeout_msecs, &selected_index);
   if (result <= 0)
     {
     return result;
+    }
+  if (result > 0 && !do_processing)
+    {
+    // we were told not to do any processing, so just let the caller know that
+    // we have events to process.
+    return 1;
     }
 
   if (controller_or_server_socket[selected_index]->IsA("vtkServerSocket"))
@@ -201,7 +249,10 @@ int vtkTCPNetworkAccessManager::ProcessEvents(unsigned long timeout_msecs)
     }
   else
     {
-    vtkMultiProcessController* controller =
+    // We use smart pointer here to make sure the controller will live
+    // during the whole ProcessRMIs call. As that call can release
+    // the controller while executing.
+    vtkSmartPointer<vtkMultiProcessController> controller =
       vtkMultiProcessController::SafeDownCast(
         controller_or_server_socket[selected_index]);
     result = controller->ProcessRMIs(0, 1);
@@ -211,12 +262,13 @@ int vtkTCPNetworkAccessManager::ProcessEvents(unsigned long timeout_msecs)
       return 1;
       }
 
+    // Close cleanly the socket in error
     vtkSocketCommunicator* comm = vtkSocketCommunicator::SafeDownCast(
-      controller->GetCommunicator());
-    cout << "GetIsConnected " << comm->GetIsConnected() << endl;
-    // Processing error or connection was closed.
-    // TODO: handle this.
-    return -1;
+        controller->GetCommunicator());
+    comm->CloseConnection();
+
+    return can_quit_if_error ? -1 /* Quit */ :
+                                1 /* Pretend it's OK */;
     }
 
   return 0;
@@ -254,6 +306,11 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::ConnectToRemote(
   vtkSocketController* controller = vtkSocketController::New();
   vtkSocketCommunicator* comm = vtkSocketCommunicator::SafeDownCast(
     controller->GetCommunicator());
+#if GENERATE_DEBUG_LOG
+  vtksys_ios::ostringstream mystr;
+  mystr << "/tmp/client."<< getpid() << ".log";
+  comm->LogToFile(mystr.str().c_str());
+#endif
   comm->SetSocket(cs);
   if (!comm->Handshake() ||
     !this->ParaViewHandshake(controller, false, handshake))
@@ -290,6 +347,15 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::WaitForConnection(
     this->Internals->ServerSockets[port] = server_socket;
     server_socket->FastDelete();
     }
+
+  vtksys::SystemInformation sys_info;
+  sys_info.RunOSCheck();
+  const char* sys_hostname = sys_info.GetHostname()?
+    sys_info.GetHostname() : "localhost";
+
+  // print out a status message.
+  cout << "Accepting connection(s): " << sys_hostname << ":"
+      << server_socket->GetServerPort() << endl;
 
   this->AbortPendingConnectionFlag = false;
   vtkSocketController* controller = NULL;

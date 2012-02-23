@@ -60,10 +60,6 @@ protected:
   virtual bool Push(vtkSMMessage*, int);
 
   // Description:
-  // Pull the current state of the underneath implementation
-  virtual bool Pull(vtkSMMessage*);
-
-  // Description:
   // Parse the xml for the property.
   virtual bool ReadXMLAttributes(vtkSIProxy* proxyhelper, vtkPVXMLElement* element);
 
@@ -110,6 +106,9 @@ private:
   void operator=(const vtkSIProxyProperty&); // Not implemented
   class InternalCache;
   InternalCache *Cache;
+
+  class vtkObjectCache;
+  vtkObjectCache* ObjectCache;
 //ETX
 };
 

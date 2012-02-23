@@ -45,6 +45,7 @@ vtkCubeAxesRepresentation::vtkCubeAxesRepresentation()
   this->CustomBoundsActive[0] = 0;
   this->CustomBoundsActive[1] = 0;
   this->CustomBoundsActive[2] = 0;
+  this->UseBoundsRangeAsLabel = true;
 }
 
 //----------------------------------------------------------------------------
@@ -117,6 +118,21 @@ int vtkCubeAxesRepresentation::ProcessViewRequest(
 
   if (request_type == vtkPVView::REQUEST_PREPARE_FOR_RENDER())
     {
+    if (this->BoundsUpdateTime < this->GetMTime())
+      {
+      outInfo->Set(vtkPVRenderView::NEEDS_DELIVERY(), 1);
+      }
+    }
+  else if (request_type == vtkPVView::REQUEST_DELIVERY())
+    {
+    if (this->View)
+      {
+      // This is a complex code that ensures that all processes end up with the
+      // max bounds. This includes the client, data-server, render-server nodes.
+      this->View->SynchronizeBounds(this->DataBounds);
+      }
+    this->BoundsUpdateTime.Modified();
+
     this->UpdateBounds();
     }
 
@@ -171,16 +187,6 @@ int vtkCubeAxesRepresentation::RequestData(vtkInformation*,
 //----------------------------------------------------------------------------
 void vtkCubeAxesRepresentation::UpdateBounds()
 {
-  if (this->BoundsUpdateTime < this->GetMTime())
-    {
-    if (this->View)
-      {
-      // This is a complex code that ensures that all processes end up with the
-      // max bounds. This includes the client, data-server, render-server nodes.
-      this->View->SynchronizeBounds(this->DataBounds);
-      }
-    this->BoundsUpdateTime.Modified();
-    }
   double *scale = this->Scale;
   double *position = this->Position;
   double *rotation = this->Orientation;
@@ -233,6 +239,12 @@ void vtkCubeAxesRepresentation::UpdateBounds()
       }
     }
   this->CubeAxesActor->SetBounds(bds);
+  if(UseBoundsRangeAsLabel)
+    {
+    this->CubeAxesActor->SetXAxisRange(&bds[0]);
+    this->CubeAxesActor->SetYAxisRange(&bds[2]);
+    this->CubeAxesActor->SetZAxisRange(&bds[4]);
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -354,4 +366,41 @@ void vtkCubeAxesRepresentation::SetZAxisMinorTickVisibility(int val)
 void vtkCubeAxesRepresentation::SetDrawZGridlines(int val)
 {
   this->CubeAxesActor->SetDrawZGridlines(val);
+}
+//----------------------------------------------------------------------------
+void vtkCubeAxesRepresentation::SetXAxisRange(double min, double max)
+{
+  if(!UseBoundsRangeAsLabel)
+    {
+    this->CubeAxesActor->SetXAxisRange(min, max);
+    }
+}
+//----------------------------------------------------------------------------
+void vtkCubeAxesRepresentation::SetYAxisRange(double min, double max)
+{
+  if(!UseBoundsRangeAsLabel)
+    {
+    this->CubeAxesActor->SetYAxisRange(min, max);
+    }
+}
+//----------------------------------------------------------------------------
+void vtkCubeAxesRepresentation::SetZAxisRange(double min, double max)
+{
+  if(!UseBoundsRangeAsLabel)
+    {
+    this->CubeAxesActor->SetZAxisRange(min, max);
+    }
+}
+//----------------------------------------------------------------------------
+void vtkCubeAxesRepresentation::EnableCustomAxisRange(bool useCustomRange)
+{
+  this->UseBoundsRangeAsLabel = !useCustomRange;
+  if(UseBoundsRangeAsLabel)
+    {
+    double bounds[6];
+    this->CubeAxesActor->GetBounds(bounds);
+    this->CubeAxesActor->SetXAxisRange(&bounds[0]);
+    this->CubeAxesActor->SetYAxisRange(&bounds[2]);
+    this->CubeAxesActor->SetZAxisRange(&bounds[4]);
+    }
 }

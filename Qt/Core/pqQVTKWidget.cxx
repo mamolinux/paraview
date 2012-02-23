@@ -34,38 +34,43 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QMoveEvent>
 #include <QResizeEvent>
 #include <QTimer>
+#include <QPixmap>
+#include <QImage>
+#include <QPainter>
+#include <QPointer>
+#include <QPoint>
 
 #include "pqUndoStack.h"
 #include "vtkSMPropertyHelper.h"
 #include "vtkSMProxy.h"
 #include "vtkSMSession.h"
+#include "vtkRenderWindow.h"
+
+#include "QVTKInteractorAdapter.h"
 
 //----------------------------------------------------------------------------
 pqQVTKWidget::pqQVTKWidget(QWidget* parentObject, Qt::WFlags f)
   : Superclass(parentObject, f)
 {
   this->setAutomaticImageCacheEnabled(getenv("DASHBOARD_TEST_FROM_CTEST")==NULL);
+
+  // Tmp objects
+  QPixmap mousePixmap(":/pqWidgets/Icons/pqMousePick15.png");
+  int w = mousePixmap.width();
+  int h = mousePixmap.height();
+  QImage image(w, h, QImage::Format_ARGB32);
+  QPainter painter(&image);
+  painter.drawPixmap(0,0,mousePixmap);
+  painter.end();
+  image = image.rgbSwapped();
+
+  // Save the loaded image
+  this->MousePointerToDraw = image.mirrored();
 }
 
 //----------------------------------------------------------------------------
 pqQVTKWidget::~pqQVTKWidget()
 {
-}
-
-//----------------------------------------------------------------------------
-void pqQVTKWidget::setPositionReference(QWidget* widget)
-{
-  this->PositionReference = widget;
-}
-
-//----------------------------------------------------------------------------
-QWidget* pqQVTKWidget::positionReference() const
-{
-  if (this->PositionReference)
-    {
-    return this->PositionReference;
-    }
-  return this->parentWidget();
 }
 
 //----------------------------------------------------------------------------
@@ -85,15 +90,7 @@ void pqQVTKWidget::updateSizeProperties()
     view_size[0] = this->size().width();
     view_size[1] = this->size().height();
     vtkSMPropertyHelper(this->ViewProxy, "ViewSize").Set(view_size, 2);
-
-    QPoint view_pos = this->mapTo(this->positionReference(), QPoint(0,0)) -
-      this->mapToParent(QPoint(0, 0));
-    int view_position[2];
-    view_position[0] = view_pos.x();
-    view_position[1] = view_pos.y();;
-    vtkSMPropertyHelper(this->ViewProxy, "ViewPosition").Set(view_position, 2);
     this->ViewProxy->UpdateProperty("ViewSize");
-    this->ViewProxy->UpdateProperty("ViewPosition");
     END_UNDO_EXCLUDE();
     }
 
@@ -150,4 +147,29 @@ bool pqQVTKWidget::paintCachedImage()
     return true;
     }
   return false;
+}
+//----------------------------------------------------------------------------
+vtkTypeUInt32 pqQVTKWidget::getProxyId()
+{
+  if(this->ViewProxy)
+    {
+    return this->ViewProxy->GetGlobalID();
+    }
+  return 0;
+}
+
+//----------------------------------------------------------------------------
+void pqQVTKWidget::paintMousePointer(int xLocation, int yLocation)
+{
+  // Local repaint
+  QVTKWidget::paintEvent(NULL);
+
+  // Paint mouse pointer image on top of it
+  int imagePointingDelta = 10;
+  this->mRenWin->SetRGBACharPixelData(
+      xLocation - imagePointingDelta,
+      this->height() - yLocation + imagePointingDelta,
+      this->MousePointerToDraw.width()+xLocation-1 - imagePointingDelta,
+      this->height() - (this->MousePointerToDraw.height() + yLocation + 1) + imagePointingDelta,
+      this->MousePointerToDraw.bits(), 1, 1);
 }

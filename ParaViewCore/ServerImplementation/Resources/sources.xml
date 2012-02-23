@@ -230,6 +230,9 @@ The Box source can be used to add a box to the 3D scene. The output of the Box s
         <Documentation>
           This property specifies the length of the box in the X direction.
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
       <DoubleVectorProperty
@@ -242,6 +245,9 @@ The Box source can be used to add a box to the 3D scene. The output of the Box s
         <Documentation>
           This property specifies the length of the box in the Y direction.
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
       <DoubleVectorProperty
@@ -254,6 +260,9 @@ The Box source can be used to add a box to the 3D scene. The output of the Box s
         <Documentation>
           This property specifies the length of the box in the Z direction.
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
       <DoubleVectorProperty
@@ -266,6 +275,9 @@ The Box source can be used to add a box to the 3D scene. The output of the Box s
         <Documentation>
           This property specifies the center of the box.
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
    <!-- End Box -->
    </SourceProxy>
@@ -299,6 +311,9 @@ The Cone source can be used to add a polygonal cone to the 3D scene. The output 
         <Documentation>
           This property specifies the radius of the base of the cone.
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
       <DoubleVectorProperty
@@ -311,6 +326,9 @@ The Cone source can be used to add a polygonal cone to the 3D scene. The output 
         <Documentation>
           This property specifies the height of the cone.
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
       <DoubleVectorProperty
@@ -323,6 +341,9 @@ The Cone source can be used to add a polygonal cone to the 3D scene. The output 
          <Documentation>
            This property specifies the center of the cone.
          </Documentation>
+         <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
       <DoubleVectorProperty
@@ -335,6 +356,9 @@ The Cone source can be used to add a polygonal cone to the 3D scene. The output 
         <Documentation>
           Set the orientation vector of the cone.  The vector does not have to be normalized.  The cone will point in the direction specified.
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
      <IntVectorProperty 
@@ -934,6 +958,9 @@ The Sphere source can be used to add a polygonal sphere to the 3D scene. The out
         <Documentation>
           This property specifies the 3D coordinates for the center of the sphere.
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
       <DoubleVectorProperty
@@ -946,6 +973,9 @@ The Sphere source can be used to add a polygonal sphere to the 3D scene. The out
         <Documentation>
           This property specifies the radius of the sphere.
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
       <IntVectorProperty
@@ -1040,6 +1070,9 @@ The Disk source can be used to add a polygonal disk to the 3D scene. The output 
         <Documentation>
           Specify inner radius of hole in disc.
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
       <DoubleVectorProperty
@@ -1052,6 +1085,9 @@ The Disk source can be used to add a polygonal disk to the 3D scene. The output 
         <Documentation>
           Specify outer radius of disc. 
         </Documentation>
+        <Hints>
+          <ShowInSummaryPanel/>
+        </Hints>
       </DoubleVectorProperty>
 
       <IntVectorProperty
@@ -1392,56 +1428,11 @@ OS is the output scalar; M represents the maximum value; G represents the Gaussi
         </EnumerationDomain>
      </IntVectorProperty>
 
-     <IntVectorProperty name="TermMode"
-        command="SetTermMode"
-        number_of_elements="1"
-        default_values="0">
-        <EnumerationDomain name="enum">
-          <Entry value="0" text="None" />
-          <Entry value="1" text="ID" />
-          <Entry value="2" text="GLOBALID" />
-          <Entry value="3" text="ARRAY" />
-          <Entry value="4" text="LOCATION" />
-          <Entry value="5" text="BLOCK" />
-        </EnumerationDomain>
-      </IntVectorProperty>
-
-      <IntVectorProperty name="Operator"
-        command="SetOperator"
-        number_of_elements="1"
-        default_values="0">
-        <EnumerationDomain name="enum">
-          <Entry value="0" text="None" />
-          <Entry value="1" text="IS_ONE_OF" />
-          <Entry value="2" text="IS_BETWEEN" />
-          <Entry value="3" text="IS_GE" />
-          <Entry value="4" text="IS_LE" />
-        </EnumerationDomain>
-      </IntVectorProperty>
-
-      <StringVectorProperty name="ArrayName"
-        command="SetArrayName"
+      <StringVectorProperty name="QueryString"
+        command="SetQueryString"
         number_of_elements="1"
         default_values="">
       </StringVectorProperty>
-
-      <IntVectorProperty name="ArrayComponent"
-        command="SetArrayComponent"
-        number_of_elements="1"
-        default_values="0">
-      </IntVectorProperty>
-
-      <IdTypeVectorProperty name="IdTypeValues"
-        command="SetIdTypeValues"
-        set_number_command="SetNumberOfIdTypeValues"
-        argument_is_array="1">
-      </IdTypeVectorProperty>
-
-      <DoubleVectorProperty name="DoubleValues"
-        command="SetDoubleValues"
-        set_number_command="SetNumberOfDoubleValues"
-        argument_is_array="1">
-      </DoubleVectorProperty>
 
       <IntVectorProperty name="CompositeIndex"
         command="SetCompositeIndex"
@@ -1455,7 +1446,6 @@ OS is the output scalar; M represents the maximum value; G represents the Gaussi
         default_values="-1">
       </IntVectorProperty>
 
-
       <IntVectorProperty name="HierarchicalIndex"
         command="SetHierarchicalIndex"
         number_of_elements="1"
@@ -1468,17 +1458,6 @@ OS is the output scalar; M represents the maximum value; G represents the Gaussi
         default_values="-1">
       </IntVectorProperty>
 
-      <IntVectorProperty name="ContainingCells"
-        command="SetContainingCells"
-        number_of_elements="1"
-        default_values="0">
-        <BooleanDomain name="bool" />
-        <Documentation>
-          Useful only when FieldType==POINT. This results in selecting the cells
-          that contain the matching points.
-        </Documentation>
-      </IntVectorProperty>
-
       <StringVectorProperty name="UserFriendlyText"
         information_only="1"
         command="GetUserFriendlyText">
@@ -1487,19 +1466,6 @@ OS is the output scalar; M represents the maximum value; G represents the Gaussi
           Reconstructs the query as a user friendly text eg. "IDs >= 12".
         </Documentation>
       </StringVectorProperty>
-
-      <IntVectorProperty 
-         name="InsideOut" 
-         command="SetInverse" 
-         number_of_elements="1"
-         default_values="0" >
-        <BooleanDomain name="bool"/>
-        <Documentation>
-          When this property is false the selection describes everything that
-          should be extracted. When this is true the selection describes
-          everything that should NOT be extracted.
-        </Documentation>
-      </IntVectorProperty>
     <!-- end of SelectionQuerySource -->
    </SourceProxy>
 

@@ -91,6 +91,7 @@ IF (PARAVIEW_ENABLE_PYTHON)
     vtk/dataset_adapter
     servermanager
     __init__
+    collaboration
     numeric
     util
     variant
@@ -100,6 +101,7 @@ IF (PARAVIEW_ENABLE_PYTHON)
     smstate
     pvfilters
     pvvtkextensions
+    extract_selection
     )
 
   # Now copy these files if necessary.

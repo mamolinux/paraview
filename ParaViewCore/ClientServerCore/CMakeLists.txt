@@ -34,9 +34,9 @@ SET (Kit_SRCS
   vtkPVImageSliceMapper.cxx
   vtkImageSliceRepresentation.cxx
   vtkImageVolumeRepresentation.cxx
+  vtkMPIMoveData.cxx
   vtkMPIMToNSocketConnection.cxx
   vtkMPIMToNSocketConnectionPortInformation.cxx
-  vtkMPIMoveData.cxx
   vtkNetworkAccessManager.cxx
   vtkNetworkImageSource.cxx
   vtkOutlineRepresentation.cxx
@@ -64,6 +64,7 @@ SET (Kit_SRCS
   vtkPVDisplayInformation.cxx
   vtkPVEnvironmentInformation.cxx
   vtkPVEnvironmentInformationHelper.cxx
+  vtkPVExtractSelection.cxx
   vtkPVFileInformation.cxx
   vtkPVFileInformationHelper.cxx
   vtkPVGenericAttributeInformation.cxx
@@ -71,11 +72,14 @@ SET (Kit_SRCS
   vtkPVInformation.cxx
   vtkPVLastSelectionInformation.cxx
   vtkPVLineChartView.cxx
+  vtkPVMultiClientsInformation.cxx
   vtkPVOpenGLExtensionsInformation.cxx
   vtkPVOptions.cxx
   vtkPVOptionsXMLParser.cxx
   vtkPVParallelCoordinatesChartView.cxx
   vtkPVParallelCoordinatesRepresentation.cxx
+  vtkPVPlotMatrixView.cxx
+  vtkPVPlotMatrixRepresentation.cxx
   vtkPVPlugin.cxx
   vtkPVPluginLoader.cxx
   vtkPVPluginTracker.cxx
@@ -86,13 +90,15 @@ SET (Kit_SRCS
   vtkPVRenderView.cxx
   vtkPVRepresentedDataInformation.cxx
   vtkPVSILInformation.cxx
+  vtkPVSingleOutputExtractSelection.cxx
   vtkPVSelectionInformation.cxx
   vtkPVServerInformation.cxx
   vtkPVServerManagerPluginInterface.cxx
   vtkPVServerOptions.cxx
   vtkPVSession.cxx
-  vtkPVSynchronizedRenderWindows.cxx
   vtkPVSynchronizedRenderer.cxx
+  vtkPVSynchronizedRenderWindows.cxx
+  vtkPVSystemInformation.cxx
   vtkPVTemporalDataInformation.cxx
   vtkPVTimerInformation.cxx
   vtkPVView.cxx
@@ -136,6 +142,7 @@ IF(PARAVIEW_ENABLE_PYTHON)
     vtkPythonAnimationCue.cxx
     vtkPythonCalculator.cxx
     vtkPythonProgrammableFilter.cxx
+    vtkPythonExtractSelection.cxx
     )
   SET (KIT_LIBS ${KIT_LIBS} ${PYTHON_LIBRARIES} vtkPVPythonInterpretor)
   INCLUDE_DIRECTORIES(
@@ -165,6 +172,7 @@ SET_SOURCE_FILES_PROPERTIES(
   vtkPVPythonPluginInterface.cxx
   vtkPVServerManagerPluginInterface.cxx
   vtkPVSession.cxx
+  vtkPVSynchronizedRenderWindows.cxx
   vtkPVView.cxx
   vtkSession.cxx
   vtkTileDisplayHelper.cxx

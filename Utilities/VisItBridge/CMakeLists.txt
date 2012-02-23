@@ -35,7 +35,7 @@ if(VISIT_DISABLE_COMPILER_WARNINGS)
     endif(MSVC)  
   else(WIN32)  
     set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -w")
-    set (CMAKE_CXX_FLAGS "${CMAKE_C_FLAGS} -w")
+    set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -w")
   endif(WIN32)
 endif(VISIT_DISABLE_COMPILER_WARNINGS)
 
@@ -211,10 +211,13 @@ endif(MILI_FOUND)
 include_directories(${VTK_ZLIB_INCLUDE_DIRS})
 
 #setup netcdf
-VISIT_VTK_THIRD_PARTY_INCLUDE(NETCDF vtknetcdf)
+VISIT_VTK_THIRD_PARTY_INCLUDE(NETCDF vtknetcdf/include)
 
 #setup png
 VISIT_VTK_THIRD_PARTY_INCLUDE(PNG vtkpng)
+
+#setup tiff
+VISIT_VTK_THIRD_PARTY_INCLUDE(TIFF vtktiff)
 
 
 #-----------------------------------------------------------------------------
