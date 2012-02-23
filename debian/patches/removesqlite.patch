@@ -504,7 +504,7 @@ Last-Update: 2011-09-07
    char *LastErrorText;
 --- a/VTK/Utilities/CMakeLists.txt
 +++ b/VTK/Utilities/CMakeLists.txt
-@@ -47,7 +47,7 @@
+@@ -55,7 +55,7 @@
      SET_PROPERTY(GLOBAL APPEND PROPERTY VTK_TARGETS vtkmetaio)
    ENDIF(NOT VTK_INSTALL_NO_LIBRARIES)
  ENDIF(VTK_USE_METAIO)
@@ -518,7 +518,7 @@ Last-Update: 2011-09-07
 @@ -19,7 +19,7 @@
  SET(KIT_JAVA_LIBS vtkFilteringJava)
  SET(KIT_INTERFACE_LIBRARIES vtkFiltering)
- SET(KIT_LIBS vtkDICOMParser vtkNetCDF vtkNetCDF_cxx
+ SET(KIT_LIBS vtkDICOMParser vtkNetCDF vtkNetCDF_cxx LSDyna
 -  ${_VTK_METAIO_LIB} vtksqlite
 +  ${_VTK_METAIO_LIB} sqlite3
    ${VTK_PNG_LIBRARIES} ${VTK_ZLIB_LIBRARIES} ${VTK_JPEG_LIBRARIES}

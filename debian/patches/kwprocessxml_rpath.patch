@@ -4,10 +4,8 @@ Author: Mathieu Malaterre <mathieu.malaterre@gmail.com>
 Bug-Debian: http://bugs.debian.org/640305
 Last-Update: 2011-09-13
 
-Index: paraview/Common/KWCommon/CMakeLists.txt
-===================================================================
---- paraview.orig/Common/KWCommon/CMakeLists.txt	2011-09-13 16:33:23.000000000 +0000
-+++ paraview/Common/KWCommon/CMakeLists.txt	2011-09-13 16:33:35.000000000 +0000
+--- a/Common/KWCommon/CMakeLists.txt
++++ b/Common/KWCommon/CMakeLists.txt
 @@ -225,7 +225,7 @@
  IF(KWCOMMON_BUILD_PROCESSXML)
    # For shared libraries on non-windows systems use the KWSys shared-forward
