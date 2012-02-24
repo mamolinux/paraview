@@ -13,11 +13,11 @@ Build-Depends: debhelper (>= 7.0.50~), cmake (>= 2.6.3),
  libavutil-dev, libavcodec-dev, libswscale-dev, python-dev, python-support, 
  libglu1-mesa-dev, libxt-dev, python-all, 
  python-all-dev (>= 2.7), python-all-dev (<< 2.8),
- libxext-dev, doxygen, graphviz, gnuplot, libtiff-dev, libpng-dev, libjpeg-dev, 
+ libxext-dev, doxygen, graphviz, gnuplot, libtiff-dev, libpng-dev, libjpeg-dev,
  libxml2-dev, libexpat-dev,
  zlib1g-dev, libfreetype6-dev, libmysqlclient-dev, libpq-dev, libtheora-dev, 
  libogg-dev, mpi-default-dev, libhdf5-dev (>= 1.8.8), hdf5-tools,
- libgl2ps-dev
+ libgl2ps-dev, libqtwebkit-dev
 Standards-Version: 3.9.2
 Homepage: http://www.paraview.org/
 Vcs-Git: git://git.debian.org/git/debian-science/packages/paraview.git
