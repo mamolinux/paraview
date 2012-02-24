@@ -1,12 +1,13 @@
-paraview (3.14.0-1) UNRELEASED; urgency=low
+paraview (3.14.0-1) unstable; urgency=low
 
   * [821685f] Imported Upstream version 3.14.0
-  * [eb136f8] Update patches.
   * [a35cc48] Update patches.
   * [e04e98a] Remove fix_memory_animation_leak.patch. Applied by upstream.
-  * [6ca32d8] Remove fix_boost-1.48_compilation.patch. Seems upstream fixed boost-1.48 issue.
+  * [6ca32d8] Remove fix_boost-1.48_compilation.patch. Fixed by upstream.
+  * [7252874] Add libqtwebkit-dev to BD, needed for build.
+  * [289cf74] Update version numbers, where it hardcoded.
 
- -- Anton Gladky <gladky.anton@gmail.com>  Thu, 23 Feb 2012 22:03:43 +0100
+ -- Anton Gladky <gladky.anton@gmail.com>  Fri, 24 Feb 2012 21:03:01 +0100
 
 paraview (3.12.0-4) unstable; urgency=low
 
