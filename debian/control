@@ -8,7 +8,7 @@ Uploaders: Christophe Prud'homme <prudhomm@debian.org>,
  Anton Gladky <gladky.anton@gmail.com>
 Build-Depends: debhelper (>= 7.0.50~), cmake (>= 2.6.3), 
  libqt4-dev (>= 4.3.3-2), libsqlite3-dev,
- qt4-dev-tools, libboost1.48-all-dev, 
+ qt4-dev-tools, libboost-all-dev, 
  libavformat-dev (>= 0.7.1),
  libavutil-dev, libavcodec-dev, libswscale-dev, python-dev, python-support, 
  libglu1-mesa-dev, libxt-dev, python-all, 
