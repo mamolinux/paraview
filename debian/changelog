@@ -1,3 +1,12 @@
+paraview (3.14.1-2) unstable; urgency=low
+
+  * [c746c1f] Install usr/lib/paraview/pvpython. (Closes: #671753)
+  * [d04f9a0] Fix FTBFS against boost 1.49.
+  * [1558d81] Use libboost-all-dev instead of hardcoded 1.48 version.
+  * [66163b1] Use Standards-Version: 3.9.3. No changes.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Mon, 07 May 2012 19:12:52 +0200
+
 paraview (3.14.1-1) unstable; urgency=low
 
   * [726d949] Imported Upstream version 3.14.1
