@@ -1,3 +1,10 @@
+paraview (3.14.1-4) unstable; urgency=low
+
+  * [4c779aa] Tough version of libqtwebkit-dev (>=2.2.1). (Closes: #672716)
+  * [6e40327] Use compat-version 8.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Sun, 13 May 2012 22:57:04 +0200
+
 paraview (3.14.1-3) unstable; urgency=low
 
   * [cfe1177] Fix FTBFS against gcc-4.7. (Closes: #672037)
