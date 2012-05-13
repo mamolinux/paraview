@@ -17,7 +17,7 @@ Build-Depends: debhelper (>= 7.0.50~), cmake (>= 2.6.3),
  libxml2-dev, libexpat-dev,
  zlib1g-dev, libfreetype6-dev, libmysqlclient-dev, libpq-dev, libtheora-dev, 
  libogg-dev, mpi-default-dev, libhdf5-dev (>= 1.8.8), hdf5-tools,
- libgl2ps-dev, libqtwebkit-dev
+ libgl2ps-dev, libqtwebkit-dev (>=2.2.1)
 Standards-Version: 3.9.3
 Homepage: http://www.paraview.org/
 Vcs-Git: git://git.debian.org/git/debian-science/packages/paraview.git
