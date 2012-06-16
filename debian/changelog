@@ -1,3 +1,9 @@
+paraview (3.14.1-5) unstable; urgency=low
+
+  * [4b21168] Fix installation of cmake-files. (Closes: #677492)
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Sat, 16 Jun 2012 15:13:50 +0200
+
 paraview (3.14.1-4) unstable; urgency=low
 
   * [4c779aa] Tough version of libqtwebkit-dev (>=2.2.1). (Closes: #672716)
