@@ -1,3 +1,10 @@
+paraview (3.14.1-6) unstable; urgency=low
+
+  * [6183021] Install ParaViewUse.cmake.
+  * [d986588] Install *.xsl files into cmake-directory.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Tue, 19 Jun 2012 21:08:22 +0200
+
 paraview (3.14.1-5) unstable; urgency=low
 
   * [4b21168] Fix installation of cmake-files. (Closes: #677492)
