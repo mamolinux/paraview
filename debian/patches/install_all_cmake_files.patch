@@ -11,7 +11,7 @@ Last-Update: 2012-06-15
 
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -395,48 +395,11 @@
+@@ -395,50 +395,16 @@
        DESTINATION ${PV_INSTALL_INCLUDE_DIR}
        COMPONENT Development)
  
@@ -58,9 +58,16 @@ Last-Update: 2012-06-15
 +  # install all cmake files.
    INSTALL(
 -      FILES ${cmakeDevFiles} 
+-      DESTINATION ${PV_INSTALL_CMAKE_DIR}
+-      COMPONENT Development)
 +      # the extra "/" is essential to ensure we don't end up with an extra
 +      # directory at the install location.
 +      DIRECTORY "${ParaView_CMAKE_DIR}/" 
-       DESTINATION ${PV_INSTALL_CMAKE_DIR}
-       COMPONENT Development)
++      DESTINATION ${PV_INSTALL_CMAKE_DIR})
++  
++  INSTALL( FILES ${ParaView_SOURCE_DIR}/ParaViewUse.cmake 
++    DESTINATION ${PV_INSTALL_CMAKE_DIR}
++  )
        
+   # Re-configure for the install.
+   SET(SOURCE_TREE                                  ${ParaView_SOURCE_DIR})
