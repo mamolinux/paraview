@@ -3,6 +3,8 @@
 
 DESTDIR = $(CURDIR)/debian/tmp
 
+UPSTREAM_VERSION = $(shell dpkg-parsechangelog | awk '/^Version:/ { sub("-[^-]*$$", "", $$2); print $$2}')
+
 %:
 	dh $@ --with python2 --parallel
 
@@ -73,3 +75,6 @@ override_dh_auto_install:
 
 override_dh_install:
 	dh_install --list-missing
+
+override_dh_makeshlibs:
+	dh_makeshlibs -V'paraview (>= $(UPSTREAM_VERSION)), paraview (<< $(UPSTREAM_VERSION).)'
