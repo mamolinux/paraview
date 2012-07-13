@@ -8,7 +8,8 @@ paraview (3.14.1-7) unstable; urgency=low
   * [bdef31b] Add -Wall -pedantic -Wl,--as-needed to buildflags.
 
   [ Julien Cristau ]
-  * [8feb118] Restrict shlibs to depend on the upstream version. (Closes: #680359)
+  * [8feb118] Restrict shlibs to depend on the upstream version. 
+              (Closes: #680359)
 
  -- Anton Gladky <gladky.anton@gmail.com>  Fri, 13 Jul 2012 20:56:41 +0200
 
