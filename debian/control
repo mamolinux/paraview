@@ -25,7 +25,7 @@ Vcs-Browser: http://git.debian.org/?p=debian-science/packages/paraview.git
 
 Package: paraview
 Architecture: any
-Depends: qt4-dev-tools, tcl8.5 | tclsh, ${shlibs:Depends}, ${misc:Depends}
+Depends: tcl8.5 | tclsh, ${shlibs:Depends}, ${misc:Depends}
 Suggests: hdf5-tools, h5utils
 Recommends: mpi-default-bin, paraview-python, paraview-doc
 Description: Parallel Visualization Application
