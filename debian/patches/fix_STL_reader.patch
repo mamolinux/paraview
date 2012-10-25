@@ -1,0 +1,30 @@
+Description: STL ascii reader was report failures prematurely.
+Author: Utkarsh Ayachit <utkarsh.ayachit@kitware.com>
+Reviewed-by: Anton Gladky <gladky.anton@gmail.com>
+Bug: http://paraview.org/Bug/view.php?id=13101
+Applied-Upstream: http://review.source.kitware.com/#/c/5242/1/IO/vtkSTLReader.cxx
+Last-Update: 2012-10-25
+
+--- a/VTK/IO/vtkSTLReader.cxx
++++ b/VTK/IO/vtkSTLReader.cxx
+@@ -442,12 +442,15 @@
+         {
+         if (!fgets(line, 255, fp))
+           {
+-          vtkErrorMacro ("STLReader error reading file: " << this->FileName
+-                         << " Premature EOF while reading end solid.");
+-          fclose(fp);
+-          return 0;
++          done = feof(fp);
++          if (!done)
++            {
++            vtkErrorMacro ("STLReader error reading file: " << this->FileName
++              << " Premature EOF while reading end solid.");
++            fclose(fp);
++            return 0;
++            }
+           }
+-
+         done = feof(fp);
+         }
+ 
