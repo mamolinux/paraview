@@ -9,3 +9,4 @@ kwprocessxml_rpath.patch
 fix_format_not_a_string_FTBFS.patch
 workaround_strict-aliasing_in_mpi4py_MPI.patch
 fix_STL_reader.patch
+disable.dbus.warnings.patch
