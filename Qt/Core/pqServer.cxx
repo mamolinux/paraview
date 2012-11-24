@@ -32,6 +32,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqServer.h"
 
 #include "pqApplicationCore.h"
+#include "pqCoreUtilities.h"
 #include "pqOptions.h"
 #include "pqServerManagerModel.h"
 #include "pqSettings.h"
@@ -43,9 +44,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkNetworkAccessManager.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
-#include "vtkProcessModule.h"
 #include "vtkPVOptions.h"
 #include "vtkPVServerInformation.h"
+#include "vtkProcessModule.h"
 #include "vtkSMCollaborationManager.h"
 #include "vtkSMMessage.h"
 #include "vtkSMProperty.h"
@@ -54,8 +55,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMProxy.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMProxySelectionModel.h"
-#include "vtkSMSessionClient.h"
 #include "vtkSMSession.h"
+#include "vtkSMSessionClient.h"
 #include "vtkSMSessionProxyManager.h"
 #include "vtkSMViewProxy.h"
 #include "vtkToolkits.h"
@@ -145,6 +146,19 @@ pqServer::~pqServer()
 }
 
 //-----------------------------------------------------------------------------
+void pqServer::setMonitorServerNotifications(bool val)
+{
+  if (val)
+    {
+    this->IdleCollaborationTimer.start();
+    }
+  else
+    {
+    this->IdleCollaborationTimer.stop();
+    }
+}
+
+//-----------------------------------------------------------------------------
 void pqServer::initialize()
 {
   vtkSMSessionProxyManager* pxm = this->proxyManager();
@@ -208,7 +222,6 @@ void pqServer::initialize()
   // server notification so collaboration could happen
   if(this->session()->IsMultiClients())
     {
-    this->IdleCollaborationTimer.start();
     vtkSMSessionClient* currentSession = vtkSMSessionClient::SafeDownCast(this->session());
     if(currentSession)
       {
@@ -220,6 +233,7 @@ void pqServer::initialize()
           this,
           SLOT(onCollaborationCommunication(vtkObject*,ulong,void*,void*)));
       }
+    this->setMonitorServerNotifications(true);
     }
 
   // Force a proper active SessionProxyManager once this one is fully initialized
@@ -235,6 +249,10 @@ void pqServer::initialize()
     {
     vtkSMProxyManager::GetProxyManager()->SetActiveSession(this->Session);
     }
+
+  // Allow Python shell to trigger a disconnect request. Make sure that request
+  // get forwarded to pqServerDisconnectReaction
+  pqCoreUtilities::connect(this->session(), vtkCommand::ExitEvent, this, SIGNAL(closeSessionRequest()));
 }
 
 //-----------------------------------------------------------------------------
@@ -621,19 +639,25 @@ vtkSMSessionProxyManager* pqServer::proxyManager() const
 void pqServer::processServerNotification()
 {
   vtkSMSessionClient* sessionClient = vtkSMSessionClient::SafeDownCast(this->Session);
-  if (sessionClient && sessionClient->IsNotBusy() && !this->isProgressPending())
+  if ( (sessionClient && !sessionClient->IsNotBusy()) ||
+    this->isProgressPending())
     {
-    // process all server-notification events.
-    while (vtkProcessModule::GetProcessModule()->GetNetworkAccessManager()->ProcessEvents(1) == 1)
+    // try again later.
+    this->IdleCollaborationTimer.start();
+    return;
+    }
+
+  // process all server-notification events.
+  vtkNetworkAccessManager* nam =
+    vtkProcessModule::GetProcessModule()->GetNetworkAccessManager();
+  while (nam->ProcessEvents(1) == 1) { }
+
+  foreach(pqView* view, pqApplicationCore::instance()->findChildren<pqView*>())
+    {
+    vtkSMViewProxy* viewProxy = view->getViewProxy();
+    if(viewProxy && viewProxy->HasDirtyRepresentation())
       {
-      }
-    foreach(pqView* view, pqApplicationCore::instance()->findChildren<pqView*>())
-      {
-      vtkSMViewProxy* viewProxy = view->getViewProxy();
-      if(viewProxy && viewProxy->HasDirtyRepresentation())
-        {
-        view->render();
-        }
+      view->render();
       }
     }
   this->IdleCollaborationTimer.start();

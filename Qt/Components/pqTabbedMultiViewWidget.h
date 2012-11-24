@@ -33,7 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define __pqTabbedMultiViewWidget_h
 
 #include <QWidget>
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
 #include "vtkType.h" // needed for vtkIdType
 
 class pqProxy;
@@ -105,6 +105,12 @@ protected slots:
   /// verifies that all views loaded from state are indeed assigned to some view
   /// layout, or we just assign them to one.
   void onStateLoaded();
+
+  /// called when pqObjectBuilder is about to create a new view. We ensure that
+  /// a layout exists to accept that view. This is essential for collaborative
+  /// mode to work correctly without ending up multiple layouts on the two
+  /// processes.
+  void aboutToCreateView(pqServer*);
 
 protected:
   bool eventFilter(QObject *obj, QEvent *event);

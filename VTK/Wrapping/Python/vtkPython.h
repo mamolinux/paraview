@@ -18,22 +18,6 @@
 #include "vtkPythonConfigure.h"
 #include "vtkABI.h"
 
-#if defined(WIN32)
-# if defined(vtkPythonCore_EXPORTS)
-#  define VTK_PYTHON_EXPORT VTK_ABI_EXPORT
-# else
-#  define VTK_PYTHON_EXPORT VTK_ABI_IMPORT
-# endif
-# if defined(vtkCommonPythonD_EXPORTS)
-#  define VTK_COMMON_PYTHON_EXPORT VTK_ABI_EXPORT
-# else
-#  define VTK_COMMON_PYTHON_EXPORT VTK_ABI_IMPORT
-# endif
-#else
-# define VTK_PYTHON_EXPORT
-# define VTK_COMMON_PYTHON_EXPORT
-#endif
-
 /*
    Use the real python debugging library if it is provided.
    Otherwise use the "documented" trick involving checking for _DEBUG
@@ -48,8 +32,8 @@
 #if defined(_DEBUG) && !defined(VTK_WINDOWS_PYTHON_DEBUGGABLE)
 # define VTK_PYTHON_UNDEF_DEBUG
 // Include these low level headers before undefing _DEBUG. Otherwise when doing
-// a debug build against a release build of python the compiler will end up 
-// including these low level headers without DEBUG enabled, causing it to try 
+// a debug build against a release build of python the compiler will end up
+// including these low level headers without DEBUG enabled, causing it to try
 // and link release versions of this low level C api.
 # include <basetsd.h>
 # include <assert.h>
@@ -57,7 +41,6 @@
 # include <errno.h>
 # include <io.h>
 # include <math.h>
-# include <sal.h>
 # include <stdarg.h>
 # include <stddef.h>
 # include <stdio.h>
@@ -72,15 +55,18 @@
 # endif
 #endif
 
-/* Undefine macros that Python.h defines to avoid redefinition warning.  */
-#undef _POSIX_THREADS
-#if VTK_PYTHON_VERSION_HEX >= 0x02020000
-#undef _LARGEFILE_SOURCE
-#endif
-#if VTK_PYTHON_VERSION_HEX >= 0x02030000
-#undef _POSIX_C_SOURCE
-#undef _XOPEN_SOURCE
-#endif
+/* We used to try to #undef feature macros that Python.h defines
+to avoid re-definition warnings.  However, such warnings usually
+indicate a violation of Python's documented inclusion policy:
+
+ "Since Python may define some pre-processor definitions which
+  affect the standard headers on some systems, you must include
+  Python.h before any standard headers are included."
+ (http://docs.python.org/c-api/intro.html#include-files)
+
+To avoid re-definitions warnings, ensure "vtkPython.h" is included
+before _any_ headers that define feature macros, whether or not
+they are system headers.  Do NOT add any #undef lines here.  */
 
 #include <Python.h>
 

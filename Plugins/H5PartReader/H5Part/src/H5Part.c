@@ -100,7 +100,7 @@ Last modified on April 19, 2007.
 static unsigned   _debug = 0;
 static h5part_int64_t  _h5part_errno = H5PART_SUCCESS;
 static h5part_error_handler _err_handler = H5PartReportErrorHandler;
-static char *__funcname = "NONE";
+static const char *__funcname = "NONE";
 
 /********** Declaration of private functions ******/
 
@@ -161,8 +161,10 @@ _H5Part_open_file (
   MPI_Info info = MPI_INFO_NULL;
 
   /* ks: IBM_large_block_io */
+  char large_block_io_key[] = "IBM_largeblock_io";
+  char large_block_io_value[] = "true";
   MPI_Info_create(&info);
-  MPI_Info_set(info, "IBM_largeblock_io", "true" );
+  MPI_Info_set(info, large_block_io_key, large_block_io_value);
 
   if (MPI_Comm_size (comm, &f->nprocs) != MPI_SUCCESS) {
    HANDLE_MPI_COMM_SIZE_ERR;
@@ -835,7 +837,7 @@ _H5Part_read_attrib (
  if ( space_id < 0 ) return HANDLE_H5A_GET_SPACE_ERR;
 
  nelem = H5Sget_simple_extent_npoints ( space_id );
- if ( nelem < 0 ) return HANDLE_H5S_GET_SIMPLE_EXTENT_NPOINTS_ERR;
+ // Never gone to happen: if ( nelem < 0 ) return HANDLE_H5S_GET_SIMPLE_EXTENT_NPOINTS_ERR;
 
  type_id = _H5Part_normalize_h5_type ( mytype );
 
@@ -1836,12 +1838,12 @@ _H5Part_get_num_particles (
 
  if ( H5PartHasView ( f ) ) {
   nparticles = H5Sget_select_npoints ( space_id );
-  if ( nparticles < 0 ) return HANDLE_H5S_GET_SELECT_NPOINTS_ERR;
+  // Never gone to happen: if ( nparticles < 0 ) return HANDLE_H5S_GET_SELECT_NPOINTS_ERR;
  }
  else {
   nparticles = H5Sget_simple_extent_npoints ( space_id );
-  if ( nparticles < 0 )
-   return HANDLE_H5S_GET_SIMPLE_EXTENT_NPOINTS_ERR;
+  // Never gone to happen: if ( nparticles < 0 )
+  // Never gone to happen:  return HANDLE_H5S_GET_SIMPLE_EXTENT_NPOINTS_ERR;
  }
  if ( space_id != H5S_ALL ) {
   herr = H5Sclose ( space_id );
@@ -1966,7 +1968,7 @@ _set_view (
    end==-1 to mean end of file
  */
  total = (hsize_t) _H5Part_get_num_particles ( f );
- if ( total < 0 ) return HANDLE_H5PART_GET_NUM_PARTICLES_ERR ( total );
+ // Never gone to happen: if ( total < 0 ) return HANDLE_H5PART_GET_NUM_PARTICLES_ERR ( total );
 
  if ( start == -1 ) start = 0;
  if ( end == -1 )   end = total;
@@ -2603,7 +2605,7 @@ _H5Part_print_debug (
 
 void
 _H5Part_set_funcname (
- char  * const fname
+ const char  *fname
  ) {
  __funcname = fname;
 }

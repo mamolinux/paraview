@@ -1440,11 +1440,25 @@ QVariant pqSMAdaptor::getMultipleElementProperty(vtkSMProperty* Property,
 
   if(Type == CHECKED)
     {
-    variant = vtkSMPropertyHelper(Property).GetAsVariant(Index);
+    if (vtkSMPropertyHelper(Property).GetNumberOfElements() > Index)
+      {
+      variant = vtkSMPropertyHelper(Property).GetAsVariant(Index);
+      }
+    else
+      {
+      return QVariant();
+      }
     }
   else if(Type == UNCHECKED)
     {
-    variant = vtkSMUncheckedPropertyHelper(Property).GetAsVariant(Index);
+    if (vtkSMUncheckedPropertyHelper(Property).GetNumberOfElements() > Index)
+      {
+      variant = vtkSMUncheckedPropertyHelper(Property).GetAsVariant(Index);
+      }
+    else
+      {
+      return QVariant();
+      }
     }
 
   return convertToQVariant(variant);
@@ -1692,7 +1706,7 @@ QStringList pqSMAdaptor::getFieldSelection(vtkSMProperty *Property,
 
   if(StringVectorProperty && domain)
     {
-    int which;
+    int which = -1;
 
     if(Type == CHECKED)
       {
@@ -1739,6 +1753,8 @@ void pqSMAdaptor::setFieldSelection(vtkSMProperty *prop,
 
   if(Value.size() != 2)
     {
+    qDebug() << "pqSMAdaptor::setFieldSelection(): "
+                "Value should be string list with (AttributeType, ArrayName).";
     return;
     }
 
@@ -1748,16 +1764,17 @@ void pqSMAdaptor::setFieldSelection(vtkSMProperty *prop,
       {
       if(Value[0] == domain->GetEntryText(i))
         {
-        const char *text = QString("%1").arg(domain->GetEntryValue(i)).toAscii().data();
+        std::string text = QString("%1").arg(
+          domain->GetEntryValue(i)).toStdString();
 
         if(Type == CHECKED)
           {
-          Property->SetElement(3, text);
+          Property->SetElement(3, text.c_str());
           Property->SetElement(4, Value[1].toAscii().data());
           }
         else if(Type == UNCHECKED)
           {
-          Property->SetUncheckedElement(3, text);
+          Property->SetUncheckedElement(3, text.c_str());
           Property->SetUncheckedElement(4, Value[1].toAscii().data());
           Property->UpdateDependentDomains();
           }
@@ -1778,7 +1795,7 @@ QString pqSMAdaptor::getFieldSelectionMode(vtkSMProperty* prop,
   
   if(Property && domain)
     {
-    int which;
+    int which = -1;
 
     if(Type == CHECKED)
       {
@@ -1818,15 +1835,16 @@ void pqSMAdaptor::setFieldSelectionMode(vtkSMProperty* prop,
       {
       if(val == domain->GetEntryText(i))
         {
-        const char *text = QString("%1").arg(domain->GetEntryValue(i)).toAscii().data();
+        std::string text = QString("%1").arg(
+          domain->GetEntryValue(i)).toStdString();
 
         if(Type == CHECKED)
           {
-          Property->SetElement(3, text);
+          Property->SetElement(3, text.c_str());
           }
         else if(Type == UNCHECKED)
           {
-          Property->SetUncheckedElement(3, text);
+          Property->SetUncheckedElement(3, text.c_str());
           Property->UpdateDependentDomains();
           }
         break;

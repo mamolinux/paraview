@@ -30,38 +30,41 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
 #include "pqCPExportStateWizard.h"
-#include <QMessageBox>
-#include <QPointer>
-#include <QRegExp>
-#include <QRegExpValidator>
-#include <QWizardPage>
 
 #include <pqApplicationCore.h>
 #include <pqContextView.h>
-#include <pqPipelineRepresentation.h>
 #include <pqFileDialog.h>
 #include <pqPipelineFilter.h>
+#include <pqPipelineRepresentation.h>
 #include <pqPipelineSource.h>
 #include <pqPythonDialog.h>
 #include <pqPythonManager.h>
 #include <pqRenderViewBase.h>
 #include <pqServerManagerModel.h>
 
+#include <vtkCPHelperScripts.h>
+#include <vtkImageData.h>
+#include <vtkNew.h>
+#include <vtkPNGWriter.h>
 #include <vtkPVXMLElement.h>
 #include <vtkSMProxyManager.h>
 #include <vtkSMSessionProxyManager.h>
 #include <vtkSMSourceProxy.h>
 #include <vtkSMViewProxy.h>
+#include <vtkSmartPointer.h>
+#include <vtkUnsignedCharArray.h>
 #include <vtksys/SystemTools.hxx>
 
-#include <QSize>
-#include <vtkPNGWriter.h>
-#include <vtkImageData.h>
-#include <vtkSmartPointer.h>
-#include <vtkNew.h>
-#include <vtkUnsignedCharArray.h>
-#include <QPixmap>
 #include <QLabel>
+#include <QPixmap>
+#include <QSize>
+#include <QMessageBox>
+#include <QPointer>
+#include <QRegExp>
+#include <QRegExpValidator>
+#include <QWizardPage>
+
+#include <QDebug>
 
 extern const char* cp_export_py;
 
@@ -215,7 +218,7 @@ void pqImageOutputInfo::setupScreenshotInfo()
   vtkSmartPointer<vtkImageData> image;
   image.TakeReference(this->View->captureImage(thumbnailSize));
   vtkNew<vtkPNGWriter> pngWriter;
-  pngWriter->SetInput(image);
+  pngWriter->SetInputData(image);
   pngWriter->WriteToMemoryOn();
   pngWriter->Update();
   pngWriter->Write();
@@ -335,6 +338,12 @@ pqCPExportStateWizard::pqCPExportStateWizard(
     this->Internals->nextView->setEnabled(true);
     }
   this->Internals->viewsContainer->setCurrentIndex(0);
+
+  // a bit of a hack but we name the finish button here since for testing
+  // it's having a hard time finding that button otherwise.
+  QAbstractButton* finishButton = this->button(FinishButton);
+  QString name("finishButton");
+  finishButton->setObjectName(name);
 }
 
 //-----------------------------------------------------------------------------
@@ -500,12 +509,13 @@ bool pqCPExportStateWizard::validateCurrentPage()
       pqImageOutputInfo* viewInfo = dynamic_cast<pqImageOutputInfo*>(
         this->Internals->viewsContainer->widget(i));
       pqView* view = viewInfo->getView();
+      QSize viewSize = view->getSize();
       vtkSMViewProxy* viewProxy = view->getViewProxy();
-      QString info = QString(" '%1' : ['%2', '%3', '%4', '%5'],").
+      QString info = QString(" '%1' : ['%2', %3, '%4', '%5', '%6', '%7'],").
         arg(proxyManager->GetProxyName("views", viewProxy)).
         arg(viewInfo->getImageFileName()).arg(viewInfo->getWriteFrequency()).
         arg(static_cast<int>(viewInfo->fitToScreen())).
-        arg(viewInfo->getMagnification());
+        arg(viewInfo->getMagnification()).arg(viewSize.width()).arg(viewSize.height());
       rendering_info+= info;
       }
     // remove the last comma -- assume that there's at least one view
@@ -555,9 +565,13 @@ bool pqCPExportStateWizard::validateCurrentPage()
   QString rescale_data_range = (this->Internals->rescaleDataRange->isChecked() == true ?
                                 "True" : "False");
 
-  QString command =
-    QString(cp_export_py).arg(export_rendering).arg(sim_inputs_map).arg(rendering_info).arg(rescale_data_range).arg(filename);
+  QString live_visualization = (this->Internals->liveViz->isChecked() == true ?
+                                "True" : "False");
 
+  QString command =
+    QString(cp_export_py).arg(export_rendering).arg(sim_inputs_map).arg(rendering_info).arg(rescale_data_range).arg(filename).arg(live_visualization);
+
+  dialog->runString(vtkCPHelperScripts::GetPythonHelperScript());
   dialog->runString(command);
 
   return true;

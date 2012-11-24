@@ -237,7 +237,16 @@
    <attribute name="dockWidgetArea">
     <number>2</number>
    </attribute>
-   <widget class="pqMemoryInspector" name="dockWidgetContents"/>
+   <widget class="pqMemoryInspectorPanel" name="dockWidgetContents"/>
+  </widget>
+  <widget class="QDockWidget" name="propertiesDock">
+   <property name="windowTitle">
+    <string>Properties</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>1</number>
+   </attribute>
+   <widget class="pqPropertiesPanel" name="propertiesPanel"/>
   </widget>
  </widget>
  <customwidgets>
@@ -307,9 +316,15 @@
    <container>1</container>
   </customwidget>
   <customwidget>
-   <class>pqMemoryInspector</class>
+   <class>pqMemoryInspectorPanel</class>
    <extends>QWidget</extends>
-   <header>pqMemoryInspector.h</header>
+   <header>pqMemoryInspectorPanel.h</header>
+   <container>1</container>
+  </customwidget>
+  <customwidget>
+   <class>pqPropertiesPanel</class>
+   <extends>QWidget</extends>
+   <header>pqPropertiesPanel.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>

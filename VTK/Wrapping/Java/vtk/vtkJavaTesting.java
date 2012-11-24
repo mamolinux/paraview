@@ -43,7 +43,7 @@ public class vtkJavaTesting {
                 && vtkJavaTesting.LoadLib(libname, verbose) != 1
                 && vtkJavaTesting.LoadLib(releaselibname, verbose) != 1
                 && vtkJavaTesting.LoadLib(debuglibname, verbose) != 1) {
-            System.out.println("Problem loading apropriate library");
+            System.out.println("Problem loading appropriate library");
         }
     }
 
@@ -81,7 +81,7 @@ public class vtkJavaTesting {
     public static void Exit(int retVal) {
         vtkJavaTesting.Tester = null;
         System.gc();
-        vtkObject.JAVA_OBJECT_MANAGER.gc(true);
+        vtkObjectBase.JAVA_OBJECT_MANAGER.gc(true);
 
         if (retVal == vtkJavaTesting.FAILED || retVal == vtkJavaTesting.NOT_RUN) {
             System.out.println("Test failed or was not run");
@@ -104,7 +104,6 @@ public class vtkJavaTesting {
     public static void StartTimeoutExit(long time, TimeUnit unit) {
         ScheduledExecutorService killerThread = Executors.newSingleThreadScheduledExecutor();
         Runnable killer = new Runnable() {
-            @Override
             public void run() {
                 System.exit(0);
             }
@@ -113,7 +112,7 @@ public class vtkJavaTesting {
     }
 
     public static vtkJavaGarbageCollector StartGCInEDT(long time, TimeUnit unit) {
-        vtkJavaGarbageCollector gc = vtkObject.JAVA_OBJECT_MANAGER.getAutoGarbageCollector();
+        vtkJavaGarbageCollector gc = vtkObjectBase.JAVA_OBJECT_MANAGER.getAutoGarbageCollector();
         gc.SetScheduleTime(time, unit);
         gc.SetAutoGarbageCollection(true);
         return gc;

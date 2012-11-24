@@ -1,12 +1,12 @@
+project(CoProcessingScriptGeneratorPlugin)
+
+if(PARAVIEW_ENABLE_COPROCESSING)
 #--------------------------------------------------
 # Find and Use ParaView
 #--------------------------------------------------
 IF (ParaView_SOURCE_DIR)
   INCLUDE_DIRECTORIES(
-    ${PARAVIEW_INCLUDE_DIRS}
-    ${PARAVIEW_GUI_INCLUDE_DIRS}
-    ${PARAVIEW_KWSYS_INCLUDE_DIRS}
-    ${VTK_INCLUDE_DIR}
+    ${VTK_INCLUDE_DIRS}
   )
 ELSE (ParaView_SOURCE_DIR)
   FIND_PACKAGE(ParaView REQUIRED)
@@ -67,7 +67,8 @@ ADD_PARAVIEW_AUTO_START(
 ADD_CUSTOM_COMMAND(
   OUTPUT  "${CMAKE_CURRENT_BINARY_DIR}/cp_export_py.cxx"
   DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/cp_export.py"
-  COMMAND ${VTK_ENCODESTRING_EXE}
+          vtkEncodeString
+  COMMAND vtkEncodeString
   ARGS "${CMAKE_CURRENT_BINARY_DIR}/cp_export_py.cxx"
        "${CMAKE_CURRENT_SOURCE_DIR}/cp_export.py"
        cp_export_py)
@@ -89,3 +90,24 @@ ADD_PARAVIEW_PLUGIN(
     cp_export_py.cxx
 )
 
+target_link_libraries(CoProcessingPlugin vtkCoProcessor)
+
+IF (BUILD_TESTING)
+  include(ParaViewTestingMacros)
+  # this test is redundant with the CoProcessingFullWorkflow test
+  # in the coprocessing library but that may not be built so we
+  # add it here as well. this test though is a subset of that test.
+  IF ( BUILD_SHARED_LIBS )
+    set(CoProcessingGUI_USE_NEW_PANELS TRUE)
+    add_client_tests("pv"
+      TEST_SCRIPTS ${CMAKE_CURRENT_SOURCE_DIR}/Testing/CoProcessingGUI.xml )
+    SET_TESTS_PROPERTIES(pv.CoProcessingGUI PROPERTIES RUN_SERIAL ON)
+  ELSE ( BUILD_SHARED_LIBS )
+    set(CoProcessingGUI-static_USE_NEW_PANELS TRUE)
+    add_client_tests("pv"
+      TEST_SCRIPTS ${CMAKE_CURRENT_SOURCE_DIR}/Testing/CoProcessingGUI-static.xml )
+    SET_TESTS_PROPERTIES(pv.CoProcessingGUI-static PROPERTIES RUN_SERIAL ON)
+  ENDIF ( BUILD_SHARED_LIBS )
+ENDIF (BUILD_TESTING)
+
+endif(PARAVIEW_ENABLE_COPROCESSING)

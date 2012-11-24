@@ -16,14 +16,14 @@
 #define vtkCPPythonHelper_h
 
 #include "vtkCPPipeline.h"
-#include "CPWin32Header.h" // For windows import/export of shared libraries
+#include "vtkCoProcessorImplementationModule.h" // For windows import/export of shared libraries
 
 class vtkPVPythonOptions;
 class vtkPVPythonInterpretor;
 
 /// @ingroup CoProcessing
 /// Singleton class for python interpretor.
-class COPROCESSING_EXPORT vtkCPPythonHelper : public vtkObject
+class VTKCOPROCESSORIMPLEMENTATION_EXPORT vtkCPPythonHelper : public vtkObject
 {
 public:
   static vtkCPPythonHelper* New();
@@ -31,7 +31,7 @@ public:
   void PrintSelf(ostream& os, vtkIndent indent);
 
   /// Get the interpretor that has been setup.
-  vtkPVPythonInterpretor* GetPythonInterpretor();
+  static vtkPVPythonInterpretor* GetPythonInterpretor();
 
 protected:
   vtkCPPythonHelper();

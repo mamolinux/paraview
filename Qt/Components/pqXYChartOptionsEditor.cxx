@@ -92,18 +92,16 @@ public:
   QFont LabelFont;
   QFont TitleFont;
   QString Title;
-  QString Minimum;
-  QString Maximum;
   QStringListModel Labels;
   int GridType;
   int Notation;
   int Precision;
-  int AxisLayout;
   int TitleAlignment;
   bool ShowAxis;
   bool ShowGrid;
   bool ShowLabels;
   bool UseLogScale;
+  bool UseCustomLabels;
 };
 
 class pqXYChartOptionsEditorForm : public Ui::pqChartOptionsWidget
@@ -126,18 +124,17 @@ public:
 //----------------------------------------------------------------------------
 pqXYChartOptionsEditorAxis::pqXYChartOptionsEditorAxis()
   : AxisColor(Qt::black), GridColor(Qt::lightGray), LabelColor(Qt::black),
-    TitleColor(Qt::black), LabelFont(), TitleFont(), Title(), Minimum(),
-    Maximum(), Labels()
+    TitleColor(Qt::black), LabelFont(), TitleFont(), Title(), Labels()
 {
   this->GridType = 0;
   this->Notation = 0;
   this->Precision = 2;
-  this->AxisLayout = 0;
   this->TitleAlignment = 1;
   this->ShowAxis = true;
   this->ShowGrid = true;
   this->ShowLabels = true;
   this->UseLogScale = false;
+  this->UseCustomLabels = false;
 }
 
 //----------------------------------------------------------------------------
@@ -248,8 +245,6 @@ pqXYChartOptionsEditor::pqXYChartOptionsEditor(QWidget *widgetParent)
                    this, SIGNAL(changesAvailable()));
   QObject::connect(this->Internal->Form->UseChartSelect, SIGNAL(toggled(bool)),
                    this, SLOT(changeLayoutPage(bool)));
-  QObject::connect(this->Internal->Form->UseBestFit, SIGNAL(toggled(bool)),
-                   this, SLOT(changeLayoutPage(bool)));
   QObject::connect(this->Internal->Form->UseFixedInterval, SIGNAL(toggled(bool)),
                    this, SLOT(changeLayoutPage(bool)));
   QObject::connect(this->Internal->Form->ShowAxis, SIGNAL(toggled(bool)),
@@ -275,11 +270,6 @@ pqXYChartOptionsEditor::pqXYChartOptionsEditor(QWidget *widgetParent)
   QObject::connect(this->Internal->Form->LabelPrecision,
                    SIGNAL(valueChanged(int)),
                    this, SLOT(setLabelPrecision(int)));
-
-  QObject::connect(this->Internal->Form->AxisMinimum, SIGNAL(textEdited(QString)),
-                   this, SLOT(setAxisMinimum()));
-  QObject::connect(this->Internal->Form->AxisMaximum, SIGNAL(textEdited(QString)),
-                   this, SLOT(setAxisMaximum()));
 
   QObject::connect(this->Internal->Form->UseLogScale, SIGNAL(toggled(bool)),
                    this, SLOT(setUsingLogScale(bool)));
@@ -588,26 +578,6 @@ void pqXYChartOptionsEditor::setUsingLogScale(bool usingLogScale)
     {
     this->Internal->Form->AxisData[this->Internal->Form->AxisIndex]->UseLogScale
         = usingLogScale;
-    this->changesAvailable();
-    }
-}
-
-void pqXYChartOptionsEditor::setAxisMinimum()
-{
-  if(this->Internal->Form->AxisIndex != -1)
-    {
-    this->Internal->Form->AxisData[this->Internal->Form->AxisIndex]->Minimum
-        = this->Internal->Form->AxisMinimum->text();
-    this->changesAvailable();
-    }
-}
-
-void pqXYChartOptionsEditor::setAxisMaximum()
-{
-  if(this->Internal->Form->AxisIndex != -1)
-    {
-    this->Internal->Form->AxisData[this->Internal->Form->AxisIndex]->Maximum
-        = this->Internal->Form->AxisMaximum->text();
     this->changesAvailable();
     }
 }
@@ -938,21 +908,6 @@ void pqXYChartOptionsEditor::updateOptions()
     }
 
   values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisBehavior"));
-  for(int i = 0; i < 4 && i < values.size(); ++i)
-    {
-    this->Internal->Form->AxisData[i]->AxisLayout = values[i].toInt();
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
-      proxy->GetProperty("AxisRange"));
-  for(int i = 0; i < 4 && values.size() == 8; ++i)
-    {
-    this->Internal->Form->AxisData[i]->Minimum = values[2*i].toString();
-    this->Internal->Form->AxisData[i]->Maximum = values[2*i+1].toString();
-    }
-
-  values = pqSMAdaptor::getMultipleElementProperty(
       proxy->GetProperty("AxisTitle"));
   for(int i = 0; i < 4 && i < values.size(); ++i)
     {
@@ -990,6 +945,53 @@ void pqXYChartOptionsEditor::updateOptions()
 
   this->Internal->Form->TooltipPrecision->setValue(
     pqSMAdaptor::getElementProperty(proxy->GetProperty("TooltipPrecision")).toInt());
+
+  values = pqSMAdaptor::getMultipleElementProperty(
+    proxy->GetProperty("AxisUseCustomLabels"));
+  if (values.size() == 4)
+    {
+    for (int cc=0; cc < 4; cc++)
+      {
+      this->Internal->Form->AxisData[cc]->UseCustomLabels = values[cc].toBool();
+      }
+    }
+
+  values = pqSMAdaptor::getMultipleElementProperty(
+    proxy->GetProperty("AxisLabelsLeft"));
+  QStringList labels;
+  foreach (const QVariant& val, values)
+    {
+    labels << val.toString();
+    }
+  this->Internal->Form->AxisData[vtkAxis::LEFT]->Labels.setStringList(labels);
+  labels.clear();
+
+  values = pqSMAdaptor::getMultipleElementProperty(
+    proxy->GetProperty("AxisLabelsBottom"));
+  foreach (const QVariant& val, values)
+    {
+    labels << val.toString();
+    }
+  this->Internal->Form->AxisData[vtkAxis::BOTTOM]->Labels.setStringList(labels);
+  labels.clear();
+
+  values = pqSMAdaptor::getMultipleElementProperty(
+    proxy->GetProperty("AxisLabelsRight"));
+  foreach (const QVariant& val, values)
+    {
+    labels << val.toString();
+    }
+  this->Internal->Form->AxisData[vtkAxis::RIGHT]->Labels.setStringList(labels);
+  labels.clear();
+
+  values = pqSMAdaptor::getMultipleElementProperty(
+    proxy->GetProperty("AxisLabelsTop"));
+  foreach (const QVariant& val, values)
+    {
+    labels << val.toString();
+    }
+  this->Internal->Form->AxisData[vtkAxis::TOP]->Labels.setStringList(labels);
+  labels.clear();
 
   this->blockSignals(false);
 
@@ -1086,11 +1088,11 @@ void pqXYChartOptionsEditor::applyAxisOptions()
   values.clear();
   for (int i = 0; i < 4; ++i)
     {
-    QFont font = this->Internal->Form->AxisData[i]->LabelFont;
-    values.append(QVariant(font.family()));
-    values.append(QVariant(font.pointSize()));
-    values.append(QVariant(font.bold() ? 1 : 0));
-    values.append(QVariant(font.italic() ? 1 : 0));
+    QFont labelFont = this->Internal->Form->AxisData[i]->LabelFont;
+    values.append(QVariant(labelFont.family()));
+    values.append(QVariant(labelFont.pointSize()));
+    values.append(QVariant(labelFont.bold() ? 1 : 0));
+    values.append(QVariant(labelFont.italic() ? 1 : 0));
     }
   pqSMAdaptor::setMultipleElementProperty(
       proxy->GetProperty("AxisLabelFont"), values);
@@ -1113,14 +1115,14 @@ void pqXYChartOptionsEditor::applyAxisOptions()
   pqSMAdaptor::setMultipleElementProperty(
       proxy->GetProperty("AxisLabelPrecision"), values);
 
-  // Axis behavior
+  // Axis use custom labels.
   values.clear();
   for(int i = 0; i < 4; ++i)
     {
-    values.append(this->Internal->Form->AxisData[i]->AxisLayout);
+    values.append(this->Internal->Form->AxisData[i]->UseCustomLabels);
     }
   pqSMAdaptor::setMultipleElementProperty(
-      proxy->GetProperty("AxisBehavior"), values);
+      proxy->GetProperty("AxisUseCustomLabels"), values);
 
   // Custom axis labels for the bottom axis
   values.clear();
@@ -1160,23 +1162,6 @@ void pqXYChartOptionsEditor::applyAxisOptions()
   pqSMAdaptor::setMultipleElementProperty(
       proxy->GetProperty("AxisLabelsTop"), values);
 
-  // Force the update of these properties, assume they are always dirty as the
-  // axis does not retain this list when they render other label schemes.
-  proxy->UpdateProperty("AxisLabelsLeft", 1);
-  proxy->UpdateProperty("AxisLabelsBottom", 1);
-  proxy->UpdateProperty("AxisLabelsRight", 1);
-  proxy->UpdateProperty("AxisLabelsTop", 1);
-
-  // Axis range
-  values.clear();
-  for(int i = 0; i < 4; ++i)
-    {
-    values.append(this->Internal->Form->AxisData[i]->Minimum);
-    values.append(this->Internal->Form->AxisData[i]->Maximum);
-    }
-  pqSMAdaptor::setMultipleElementProperty(
-      proxy->GetProperty("AxisRange"), values);
-
   // Axis use log scale
   values.clear();
   for(int i = 0; i < 4; ++i)
@@ -1211,14 +1196,16 @@ void pqXYChartOptionsEditor::applyAxisOptions()
   values.clear();
   for (int i = 0; i < 4; ++i)
     {
-    QFont font = this->Internal->Form->AxisData[i]->TitleFont;
-    values.append(QVariant(font.family()));
-    values.append(QVariant(font.pointSize()));
-    values.append(QVariant(font.bold() ? 1 : 0));
-    values.append(QVariant(font.italic() ? 1 : 0));
+    QFont titleFont = this->Internal->Form->AxisData[i]->TitleFont;
+    values.append(QVariant(titleFont.family()));
+    values.append(QVariant(titleFont.pointSize()));
+    values.append(QVariant(titleFont.bold() ? 1 : 0));
+    values.append(QVariant(titleFont.italic() ? 1 : 0));
     }
   pqSMAdaptor::setMultipleElementProperty(
       proxy->GetProperty("AxisTitleFont"), values);
+
+  proxy->UpdateVTKObjects();
 }
 
 void pqXYChartOptionsEditor::loadAxisPage()
@@ -1244,21 +1231,16 @@ void pqXYChartOptionsEditor::loadAxisLayoutPage()
   pqXYChartOptionsEditorAxis *axis =
           this->Internal->Form->AxisData[this->Internal->Form->AxisIndex];
   this->Internal->Form->UseLogScale->setChecked(axis->UseLogScale);
-  if(axis->AxisLayout == 0)
-    {
-    this->Internal->Form->UseChartSelect->setChecked(true);
-    }
-  else if(axis->AxisLayout == 1)
-    {
-    this->Internal->Form->UseBestFit->setChecked(true);
-    }
-  else
+  if (axis->UseCustomLabels)
     {
     this->Internal->Form->UseFixedInterval->setChecked(true);
     }
+  else
+    {
+    this->Internal->Form->UseChartSelect->setChecked(true);
+    }
   this->changeLayoutPage(true);
-  this->Internal->Form->AxisMinimum->setText(axis->Minimum);
-  this->Internal->Form->AxisMaximum->setText(axis->Maximum);
+
   QItemSelectionModel *model =
           this->Internal->Form->LabelList->selectionModel();
   if(model)
@@ -1294,23 +1276,17 @@ void pqXYChartOptionsEditor::changeLayoutPage(bool checked)
     // Change the axis layout stack page when the user picks an option.
     pqXYChartOptionsEditorAxis *axis =
         this->Internal->Form->AxisData[this->Internal->Form->AxisIndex];
-    if(this->Internal->Form->UseBestFit->isChecked())
-      {
-      this->Internal->Form->AxisLayoutPages->setCurrentWidget(
-              this->Internal->Form->RangePage);
-      axis->AxisLayout = vtkAxis::FIXED;
-      }
-    else if(this->Internal->Form->UseFixedInterval->isChecked())
+    if(this->Internal->Form->UseFixedInterval->isChecked())
       {
       this->Internal->Form->AxisLayoutPages->setCurrentWidget(
               this->Internal->Form->ListPage);
-      axis->AxisLayout = vtkAxis::CUSTOM;
+      axis->UseCustomLabels = true;
       }
     else
       {
       this->Internal->Form->AxisLayoutPages->setCurrentWidget(
               this->Internal->Form->BlankPage);
-      axis->AxisLayout = vtkAxis::AUTO;
+      axis->UseCustomLabels = false;
       }
     this->changesAvailable();
     }
@@ -1325,13 +1301,13 @@ void pqXYChartOptionsEditor::updateRemoveButton()
     }
 }
 
-bool pqXYChartOptionsEditor::pickFont(QLabel *label, QFont &font)
+bool pqXYChartOptionsEditor::pickFont(QLabel *label, QFont &fontToUse)
 {
   bool ok = false;
-  font = QFontDialog::getFont(&ok, font, this);
+  fontToUse = QFontDialog::getFont(&ok, fontToUse, this);
   if(ok)
     {
-    this->updateDescription(label, font);
+    this->updateDescription(label, fontToUse);
     this->changesAvailable();
     return true;
     }

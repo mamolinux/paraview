@@ -730,6 +730,15 @@ void pqSelectionInspectorPanel::updateDisplayStyleGUI()
   // This updates the Combo-box for the array name based on the property value.
   this->updateSelectionPointLabelArrayName();
   this->updateSelectionCellLabelArrayName();
+
+  // Fix Bug 13663
+  // Make sure we have valid selection information before going forward
+  if( reprProxy->GetProperty("SelectionPointFieldDataArrayName") == NULL ||
+      reprProxy->GetProperty("SelectionCellFieldDataArrayName") == NULL )
+    {
+    return;
+    }
+
   this->Implementation->VTKConnectRep->Connect(
     reprProxy->GetProperty("SelectionPointFieldDataArrayName"),
     vtkCommand::ModifiedEvent, this,
@@ -1369,6 +1378,7 @@ void pqSelectionInspectorPanel::onActiveViewChanged(pqView* view)
   this->Implementation->ActiveView = renView;
 
   // update the frustum widget.
+  // FIXME:TIMER
   QTimer::singleShot(10, this, SLOT(updateFrustum()));
 
   // Update the "Display Style" GUI since it shows the representation in the

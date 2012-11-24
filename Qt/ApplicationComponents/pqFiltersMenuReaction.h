@@ -33,9 +33,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define __pqFiltersMenuReaction_h
 
 #include <QObject>
-#include <QTimer>
 
-#include "pqApplicationComponentsExport.h"
+#include "pqApplicationComponentsModule.h"
+#include "pqTimer.h"
 
 class pqPipelineSource;
 class pqProxyGroupMenuManager;
@@ -65,12 +65,10 @@ protected slots:
   virtual void onTriggered(const QString& group, const QString& name)
     { pqFiltersMenuReaction::createFilter(group, name); } 
 
-  void onDataUpdated();
-
 private:
   Q_DISABLE_COPY(pqFiltersMenuReaction)
 
-  QTimer Timer;
+  pqTimer Timer;
 };
 
 #endif

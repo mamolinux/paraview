@@ -38,7 +38,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QHeaderView>
 #include <QLineEdit>
 #include <QStringList>
-#include <QTimer>
 
 // VTK includes
 #include "vtkCommand.h"
@@ -313,8 +312,15 @@ void pqProxyInformationWidget::fillDataInformation(
   if (dataInformation->GetHasTime())
     {
     this->Ui->dataTimeLabel->setVisible(true);
+    const char* timeLabel = dataInformation->GetTimeLabel();
     this->Ui->dataTimeLabel->setText(
-      QString("Current data time: %1").arg(dataInformation->GetTime()));
+          QString("Current data %2: %1")
+          .arg(dataInformation->GetTime()).arg(timeLabel ? timeLabel : "time"));
+    this->Ui->groupDataTime->setTitle(timeLabel);
+    }
+  else
+    {
+    this->Ui->groupDataTime->setTitle("Time");
     }
 
   vtkPVDataSetAttributesInformation* info[6];
@@ -491,8 +497,14 @@ QTreeWidgetItem* pqProxyInformationWidget::fillCompositeInformation(
     return node;
     }
 
+  bool isNonOverlappingAMR =
+    (strcmp(info->GetCompositeDataClassName(),"vtkNonOverlappingAMR") ==0);
+  bool isOverlappingAMR =
+    (strcmp(info->GetCompositeDataClassName(),"vtkOverlappingAMR") ==0);
   bool isHB = 
     (strcmp(info->GetCompositeDataClassName(),"vtkHierarchicalBoxDataSet") ==0);
+
+  bool isAMR = isHB || isOverlappingAMR || isNonOverlappingAMR;
 
   unsigned int numChildren = compositeInformation->GetNumberOfChildren();
   for (unsigned int cc=0; cc < numChildren; cc++)
@@ -508,7 +520,7 @@ QTreeWidgetItem* pqProxyInformationWidget::fillCompositeInformation(
       // use name given to the block.
       childItem->setText(0, name);
       }
-    else if (isHB)
+    else if (isAMR)
       {
       childItem->setText(0, QString("Level %1").arg(cc));
       }

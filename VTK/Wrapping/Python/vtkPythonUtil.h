@@ -18,6 +18,7 @@
 #ifndef __vtkPythonUtil_h
 #define __vtkPythonUtil_h
 
+#include "vtkWrappingPythonModule.h" // For export macro
 #include "vtkPython.h"
 #include "PyVTKClass.h"
 #include "PyVTKMutableObject.h"
@@ -34,7 +35,7 @@ class vtkUnicodeString;
 
 extern "C" void vtkPythonUtilDelete();
 
-class VTK_PYTHON_EXPORT vtkPythonUtil
+class VTKWRAPPINGPYTHON_EXPORT vtkPythonUtil
 {
 public:
 
@@ -156,10 +157,10 @@ private:
 };
 
 // For use by SetXXMethod() , SetXXMethodArgDelete()
-extern VTK_PYTHON_EXPORT void vtkPythonVoidFunc(void *);
-extern VTK_PYTHON_EXPORT void vtkPythonVoidFuncArgDelete(void *);
+extern VTKWRAPPINGPYTHON_EXPORT void vtkPythonVoidFunc(void *);
+extern VTKWRAPPINGPYTHON_EXPORT void vtkPythonVoidFuncArgDelete(void *);
 
-// The following macro is used to supress missing initializer
+// The following macro is used to suppress missing initializer
 // warnings.  Python documentation says these should not be necessary.
 // We define it as a macro in case the length needs to change across
 // python versions.

@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -31,10 +31,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 =========================================================================*/
 
 #include "pqPlotMatrixDisplayPanel.h"
+#include "pqChartSeriesSettingsModel.h"
 #include "pqDataRepresentation.h"
+#include "pqSignalAdaptors.h"
 #include "vtkSMProxy.h"
 
 #include "ui_pqPlotMatrixDisplayPanel.h"
+#include "pqSignalAdaptorCompositeTreeWidget.h"
+#include "vtkSMIntVectorProperty.h"
 
 pqPlotMatrixDisplayPanel::pqPlotMatrixDisplayPanel(pqRepresentation *representation, QWidget *pWidget)
   : pqDisplayPanel(representation, pWidget)
@@ -42,8 +46,9 @@ pqPlotMatrixDisplayPanel::pqPlotMatrixDisplayPanel(pqRepresentation *representat
   Ui::pqPlotMatrixDisplayPanel ui;
   ui.setupUi(this);
 
-  this->SettingsModel = new pqPlotSettingsModel(this);
-  this->SettingsModel->setRepresentation(qobject_cast<pqDataRepresentation*>(representation));
+  this->SettingsModel = new pqChartSeriesSettingsModel(this);
+  pqDataRepresentation* dispRep = qobject_cast<pqDataRepresentation*>(representation);
+  this->SettingsModel->setRepresentation(dispRep);
   ui.Series->setModel(this->SettingsModel);
   ui.Series->setAcceptDrops(true);
   ui.Series->setDragEnabled(true);
@@ -112,23 +117,36 @@ pqPlotMatrixDisplayPanel::pqPlotMatrixDisplayPanel(pqRepresentation *representat
                               proxy,
                               proxy->GetProperty("ScatterPlotMarkerStyle"));
 
+  this->CompositeIndexAdaptor = new pqSignalAdaptorCompositeTreeWidget(
+    ui.CompositeIndex,  vtkSMIntVectorProperty::SafeDownCast(
+      proxy->GetProperty("CompositeDataSetIndex")),
+    /*autoUpdateVisibility=*/true);
+
+  this->Links.addPropertyLink(this->CompositeIndexAdaptor,
+                              "values",
+                              SIGNAL(valuesChanged()),
+                              proxy,
+                              proxy->GetProperty("CompositeDataSetIndex"));
+
   QObject::connect(this->SettingsModel,
                    SIGNAL(dataChanged(QModelIndex,QModelIndex)),
                    this,
                    SLOT(dataChanged(QModelIndex, QModelIndex)));
+  QObject::connect(this->SettingsModel, SIGNAL(redrawChart()),
+                   this, SLOT(updateAllViews()));
+  QObject::connect(ui.Series->header(), SIGNAL(checkStateChanged()),
+                   this, SLOT(headerCheckStateChanged()));
 
-  QObject::connect(ui.Series->header(),
-                   SIGNAL(checkStateChanged()),
-                   this,
-                   SLOT(headerCheckStateChanged()));
+  this->Series = ui.Series;
+
+  QObject::connect(dispRep, SIGNAL(dataUpdated()), this, SLOT(reloadSeries()));
+
+  this->reloadSeries();
 }
 
 pqPlotMatrixDisplayPanel::~pqPlotMatrixDisplayPanel()
 {
-}
-
-void pqPlotMatrixDisplayPanel::headerCheckStateChanged()
-{
+  delete this->CompositeIndexAdaptor;
 }
 
 void pqPlotMatrixDisplayPanel::dataChanged(QModelIndex topLeft, QModelIndex bottomRight)
@@ -136,4 +154,33 @@ void pqPlotMatrixDisplayPanel::dataChanged(QModelIndex topLeft, QModelIndex bott
   Q_UNUSED(topLeft);
   Q_UNUSED(bottomRight);
   this->Representation->renderViewEventually();
+}
+//-----------------------------------------------------------------------------
+void pqPlotMatrixDisplayPanel::reloadSeries()
+{
+  this->updateAllViews();
+  this->SettingsModel->reload();
+}
+
+//-----------------------------------------------------------------------------
+void pqPlotMatrixDisplayPanel::headerCheckStateChanged()
+{
+  // get current check state/
+  QHeaderView* header = this->Series->header();
+  QAbstractItemModel* headerModel = header->model();
+  bool checkable = false;
+  int cs = headerModel->headerData(0, header->orientation(),
+                                   Qt::CheckStateRole).toInt(&checkable);
+  if (checkable)
+    {
+    if (cs ==  Qt::Checked)
+      {
+      cs = Qt::Unchecked;
+      }
+    else
+      {
+      cs = Qt::Checked;
+      }
+    headerModel->setHeaderData(0, header->orientation(), cs, Qt::CheckStateRole);
+    }
 }

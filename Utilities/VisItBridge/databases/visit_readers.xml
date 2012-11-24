@@ -2,11 +2,12 @@
   <ProxyGroup name="internal_readers">
 
     <!-- ================================================================= -->
-    <Proxy name="VisItReaderBase">      
+    <Proxy name="VisItReaderBase">
       <StringVectorProperty
         name="FileName"
         command="SetFileName"
-        number_of_elements="1">
+        number_of_elements="1"
+        panel_visibility="never">
         <FileListDomain name="files"/>
         <Documentation>
         This property specifies the file name for the reader
@@ -135,7 +136,7 @@
     <Documentation
        long_help="Format that stores fMRI data of brain scans">
        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
-       The default file extensions are .img and .hdr.       
+       The default file extensions are .img and .hdr.
     </Documentation>
       <Hints>
         <ReaderFactory extensions="img hdr"
@@ -148,7 +149,7 @@
        long_help="ASCII file format used for input to the ANSYS suite">
        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
        The default file extension is .inp.
-    </Documentation>       
+    </Documentation>
       <Hints>
         <ReaderFactory extensions="inp"
           file_description="ANSYS Files" />
@@ -157,7 +158,7 @@
 
     <SourceProxy name="VisItAUXFileReader" class="vtkVisItAuxFileReader"
       base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
-    <Documentation>    
+    <Documentation>
        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
        The default file extension is .aux.
     </Documentation>
@@ -192,7 +193,7 @@
      </Hints>
     </SourceProxy>
 
-#ifdef VISITBRIDGE_USE_CGNS
+#ifdef VISIT_BUILD_READER_CGNS
     <SourceProxy name="VisItCGNSReader" class="vtkVisItCGNSReader"
       base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
       <Documentation
@@ -319,7 +320,7 @@
      <Documentation>
        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
        The default file extension is .exvol.
-     </Documentation>      
+     </Documentation>
      <Hints>
        <ReaderFactory extensions="exvol"
                       file_description="ExtrudedVol Files" />
@@ -383,7 +384,7 @@
     <Documentation>
        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
        The default file extension is .h5.
-    </Documentation>      
+    </Documentation>
      <Hints>
        <ReaderFactory extensions="h5"
                       file_description="GTC Files" />
@@ -460,7 +461,7 @@
     <Documentation>
        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
        The default file extension is .lines.
-    </Documentation>      
+    </Documentation>
      <Hints>
        <ReaderFactory extensions="lines"
                       file_description="Lines Files" />
@@ -494,7 +495,37 @@
      </Hints>
     </SourceProxy>
 
-#ifdef VISITBRIDGE_USE_MILI
+#ifdef VISIT_BUILD_READER_MFIX
+    <SourceProxy name="VisItMFIXReader" class="vtkVisItMFIXReader"
+      base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
+      <Documentation
+       long_help="Multiphase Flow with Interphase eXchanges(MFiX) reader for result files.">
+       Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
+       The default file extensions are .RES
+      </Documentation>
+
+     <Hints>
+       <ReaderFactory extensions="RES"
+                      file_description="MFiX Res Files (VisIt)" />
+     </Hints>
+    </SourceProxy>
+#endif
+
+    <SourceProxy name="VisItMFIXCDFReader" class="vtkVisItMFIXCDFReader"
+      base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
+      <Documentation
+       long_help="Multiphase Flow with Interphase eXchanges(MFiX) reader for new netcdf based format.">
+       Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
+       The default file extensions are .nc
+      </Documentation>
+
+     <Hints>
+       <ReaderFactory extensions="nc"
+                      file_description="MFiX netcdf Files" />
+     </Hints>
+    </SourceProxy>
+
+#ifdef VISIT_BUILD_READER_Mili
     <SourceProxy name="VisItMiliReader" class="vtkVisItMiliReader"
       base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
       <Documentation
@@ -749,7 +780,7 @@
      <Documentation>
        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
        The default file extension is .h5.
-     </Documentation>      
+     </Documentation>
      <Hints>
        <ReaderFactory extensions="h5"
                       file_description="PFLOTRAN Files" />
@@ -774,7 +805,7 @@
      <Documentation>
        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
        The default file extensions are .csv, .tsv, and .txt.
-     </Documentation>      
+     </Documentation>
      <Hints>
        <ReaderFactory extensions="csv tsv txt"
                       file_description="Plain Text Files" />
@@ -887,7 +918,7 @@
      </Hints>
     </SourceProxy>
 
-#ifdef VISITBRIDGE_USE_SILO
+#ifdef VISIT_BUILD_READER_Silo
     <SourceProxy name="VisItSiloReader" class="vtkVisItSiloReader"
       base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
       <Documentation
@@ -922,11 +953,11 @@
         The default file extensions are .tp, and .tec
       </Documentation>
      <Hints>
-       <ReaderFactory extensions="tp tec"
+       <ReaderFactory extensions="tec TEC Tec tp TP"
                       file_description="Tecplot Files (VisIt)" />
      </Hints>
     </SourceProxy>
-	
+
     <SourceProxy name="VisItTecplotBinaryReader" class="vtkVisItTecplotBinaryReader"
       base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
       <Documentation
@@ -1080,12 +1111,26 @@
      <Documentation>
        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
        The default file extension is .xyz.
-     </Documentation>      
+     </Documentation>
      <Hints>
        <ReaderFactory extensions="xyz"
                       file_description="XYZ Files" />
      </Hints>
     </SourceProxy>
 
+#ifdef VISIT_BUILD_READER_GMV
+    <SourceProxy name="VisItGMVReader" class="vtkVisItGMVReader"
+      base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
+     <Documentation
+       long_help="Reads GMV files">
+       Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
+       The default file extensions is .gmv
+    </Documentation>
+     <Hints>
+       <ReaderFactory extensions="gmv"
+                      file_description="GMV Files" />
+     </Hints>
+     </SourceProxy>
+#endif
   </ProxyGroup>
 </ServerManagerConfiguration>

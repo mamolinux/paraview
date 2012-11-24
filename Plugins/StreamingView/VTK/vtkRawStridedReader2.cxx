@@ -45,6 +45,8 @@ vtkStandardNewMacro(vtkRawStridedReader2);
 
 int vtkRawStridedReader2::Read(float* data, int* uExtents)
 {
+  size_t freadResult = 0; // For warning complain
+
   size_t ir = uExtents[1] - uExtents[0] + 1;
   size_t jr = uExtents[3] - uExtents[2] + 1;
   size_t kr = uExtents[5] - uExtents[4] + 1;
@@ -80,7 +82,7 @@ int vtkRawStridedReader2::Read(float* data, int* uExtents)
           else
             {
             fseek(this->fp, index * sizeof(float), SEEK_SET);
-            fread(&(data[di]), sizeof(float), 1, this->fp);
+            freadResult = fread(&(data[di]), sizeof(float), 1, this->fp);
             }
           }
         }
@@ -98,7 +100,7 @@ int vtkRawStridedReader2::Read(float* data, int* uExtents)
               (uExtents[0] +
                (j + uExtents[2]) * js + (k + uExtents[4]) * ks) *
               sizeof(float), SEEK_SET);
-        fread(&(data[di]), sizeof(float), ir, this->fp);
+        freadResult = fread(&(data[di]), sizeof(float), ir, this->fp);
         }
       }
 #ifndef _WIN32
@@ -109,6 +111,8 @@ int vtkRawStridedReader2::Read(float* data, int* uExtents)
     {
     vtkByteSwap::SwapVoidRange(data, ir * jr * kr, sizeof(float));
     }
+
+  (void)freadResult; // To avoid warning
 
   return 1;
 }
@@ -346,8 +350,8 @@ int vtkRawStridedReader2::RequestInformation
 
   outInfo->Set(vtkDataObject::SPACING(), this->Spacing, 3);
 
-  vtkImageData *outData = vtkImageData::SafeDownCast
-    (outInfo->Get(vtkDataObject::DATA_OBJECT()));
+  //vtkImageData *outData = vtkImageData::SafeDownCast
+  //  (outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
   this->sWholeExtent[0] = this->WholeExtent[0];
   this->sWholeExtent[1] = this->WholeExtent[1];
@@ -377,7 +381,8 @@ int vtkRawStridedReader2::RequestInformation
     splitPath = ia->GetPointer(0);
 
     //save split path in translator
-    vtkExtentTranslator *et = outData->GetExtentTranslator();
+    vtkExtentTranslator *et = vtkExtentTranslator::SafeDownCast(
+      outInfo->Get(vtkStreamingDemandDrivenPipeline::EXTENT_TRANSLATOR()));
     et->SetSplitPath(pathLen, splitPath);
 
     // set the parameters
@@ -449,7 +454,7 @@ int vtkRawStridedReader2::RequestData(
 
   //TODO: We need to be able to have user definable data type
   //TODO: also multiple arrays/multiple scalarComponents
-  outData->AllocateScalars();
+  outData->AllocateScalars(outInfo);
   outData->GetPointData()->GetScalars()->SetName("point_scalars");
 
   // file stuff

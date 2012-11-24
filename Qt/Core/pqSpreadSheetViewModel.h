@@ -35,7 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QAbstractTableModel>
 #include <QPair>
 #include <QSet>
-#include "pqCoreExport.h"
+#include "pqCoreModule.h"
 #include "vtkType.h" // needed for vtkIdType.
 
 /// This is the model used by SpreadSheetView to show the data. This model works
@@ -105,6 +105,12 @@ public:
 
   /// Return true only if the given column is sortable.
   bool isSortable(int section);
+
+  /// Return true only if the given column is visible
+  bool isVisible(int section);
+
+  /// Set the visibility of a given column
+  void setVisible(int section, bool visible);
 
   /// Returns the field type for the data currently shown by this model.
   int getFieldType() const;

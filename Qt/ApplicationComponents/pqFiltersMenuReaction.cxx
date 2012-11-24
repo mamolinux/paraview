@@ -126,10 +126,9 @@ pqFiltersMenuReaction::pqFiltersMenuReaction(
   pqActiveObjects* activeObjects = &pqActiveObjects::instance();
   QObject::connect(activeObjects, SIGNAL(serverChanged(pqServer*)),
     &this->Timer, SLOT(start()));
-  QObject::connect(activeObjects, SIGNAL(portChanged(pqOutputPort*)),
+  QObject::connect(activeObjects, SIGNAL(selectionChanged(pqProxySelection)),
     &this->Timer, SLOT(start()));
-  QObject::connect(pqApplicationCore::instance()->getServerManagerModel(),
-    SIGNAL(dataUpdated(pqPipelineSource*)),
+  QObject::connect(activeObjects, SIGNAL(dataUpdated()),
     &this->Timer, SLOT(start()));
   QObject::connect(pqApplicationCore::instance()->getPluginManager(),
                    SIGNAL(pluginsUpdated()),
@@ -161,6 +160,11 @@ void pqFiltersMenuReaction::updateEnableState()
   bool enabled = (server != NULL);
   enabled = enabled ? server->isMaster() : enabled;
 
+  // Make sure we already have a selection model
+  vtkSMProxySelectionModel* selModel =
+    pqActiveObjects::instance().activeSourcesSelectionModel();
+  enabled = enabled && (selModel != NULL);
+
   // selected ports.
   QList<pqOutputPort*> outputPorts;
 
@@ -169,8 +173,7 @@ void pqFiltersMenuReaction::updateEnableState()
     {
     pqApplicationCore* core = pqApplicationCore::instance();
     pqServerManagerModel* smmodel = core->getServerManagerModel();
-    vtkSMProxySelectionModel* selModel =
-      pqActiveObjects::instance().activeSourcesSelectionModel();
+
     for (unsigned int cc=0; cc < selModel->GetNumberOfSelectedProxies(); cc++)
       {
       pqServerManagerModelItem* item =
@@ -189,16 +192,7 @@ void pqFiltersMenuReaction::updateEnableState()
       if (source && source->modifiedState() == pqProxy::UNINITIALIZED)
         {
         enabled = false;
-        // we listen to state change so that we can update enable state when the
-        // proxy gets initialized.
-        //
-        // It is better to expect a dataUpdated(pqPipelineSource*) signal than
-        // modifiedStateChanged(pqServerManagerModelItem*)
-        // as the rest of the GUI expect the dataUpdated(pqPipelineSource*))
-        // SIGNAL to happen after an apply even if the data did not changed.
-        QObject::connect(source,
-          SIGNAL(dataUpdated(pqPipelineSource*)),
-          this, SLOT(onDataUpdated()));
+        // we will update when the active representation updates the data.
         break;
         }
 
@@ -290,13 +284,6 @@ void pqFiltersMenuReaction::updateEnableState()
     {
     mgr->setEnabled(false);
     }
-}
-
-//-----------------------------------------------------------------------------
-void pqFiltersMenuReaction::onDataUpdated()
-{
-  QObject::disconnect(this->sender(), 0, this, 0);
-  this->Timer.start(10);
 }
 
 //-----------------------------------------------------------------------------
