@@ -36,21 +36,20 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqComparativeRenderView.h"
 #include "pqComparativeXYBarChartView.h"
 #include "pqComparativeXYChartView.h"
+#include "pqMultiSliceView.h"
 #include "pqParallelCoordinatesChartView.h"
 #include "pqPlotMatrixView.h"
 #include "pqRenderView.h"
-//#include "pqScatterPlotView.h"
 #include "pqServer.h"
 #include "pqSpreadSheetView.h"
 #include "pqTextRepresentation.h"
-#include "pqTwoDRenderView.h"
 #include "pqXYBarChartView.h"
 #include "pqXYChartView.h"
 #include "vtkSMComparativeViewProxy.h"
 #include "vtkSMContextViewProxy.h"
 #include "vtkSMProxyManager.h"
-#include "vtkSMSessionProxyManager.h"
 #include "vtkSMRenderViewProxy.h"
+#include "vtkSMSessionProxyManager.h"
 
 #include <QDebug>
 
@@ -67,15 +66,14 @@ QStringList pqStandardViewModules::viewTypes() const
 {
   return QStringList() <<
     pqRenderView::renderViewType() <<
-    pqTwoDRenderView::twoDRenderViewType() <<
     pqSpreadSheetView::spreadsheetViewType() <<
-//    pqScatterPlotView::scatterPlotViewType() <<
     pqXYChartView::XYChartViewType() <<
     pqXYBarChartView::XYBarChartViewType() <<
     pqComparativeRenderView::comparativeRenderViewType() <<
     pqComparativeXYChartView::chartViewType() <<
     pqComparativeXYBarChartView::chartViewType() <<
     pqParallelCoordinatesChartView::chartViewType() <<
+    pqMultiSliceView::multiSliceViewType() <<
     pqPlotMatrixView::viewType();
 }
 
@@ -110,14 +108,6 @@ QString pqStandardViewModules::viewTypeName(const QString& type) const
     {
     return pqSpreadSheetView::spreadsheetViewTypeName();
     }
-  else if  (type == pqTwoDRenderView::twoDRenderViewType())
-    {
-    return pqTwoDRenderView::twoDRenderViewTypeName();
-    }
-//  else if  (type == pqScatterPlotView::scatterPlotViewType())
-//    {
-//    return pqScatterPlotView::scatterPlotViewTypeName();
-//    }
   else if (type == pqXYChartView::XYChartViewType())
     {
     return pqXYChartView::XYChartViewTypeName();
@@ -133,6 +123,10 @@ QString pqStandardViewModules::viewTypeName(const QString& type) const
   else if (type == pqPlotMatrixView::viewType())
     {
     return pqPlotMatrixView::viewTypeName();
+    }
+  else if (type == pqMultiSliceView::multiSliceViewType())
+    {
+    return pqMultiSliceView::multiSliceViewTypeName();
     }
 
   return QString();
@@ -164,18 +158,10 @@ vtkSMProxy* pqStandardViewModules::createViewProxy(const QString& viewtype,
     {
     root_xmlname = "ComparativeXYChartView";
     }
-  else if (viewtype == pqTwoDRenderView::twoDRenderViewType())
-    {
-    root_xmlname = "2DRenderView";
-    }
   else if (viewtype == pqSpreadSheetView::spreadsheetViewType())
     {
     root_xmlname = "SpreadSheetView";
     }
-//  else if (viewtype == pqScatterPlotView::scatterPlotViewType())
-//    {
-//    root_xmlname = "ScatterPlotRenderView";
-//    }
   else if (viewtype == pqXYChartView::XYChartViewType())
     {
     root_xmlname = "XYChartView";
@@ -191,6 +177,10 @@ vtkSMProxy* pqStandardViewModules::createViewProxy(const QString& viewtype,
   else if (viewtype == pqPlotMatrixView::viewType())
     {
     root_xmlname = "PlotMatrixView";
+    }
+  else if (viewtype == pqMultiSliceView::multiSliceViewType())
+    {
+    root_xmlname = "MultiSlice";
     }
 
   if (root_xmlname)
@@ -218,10 +208,14 @@ pqView* pqStandardViewModules::createView(const QString& viewtype,
     return new pqSpreadSheetView(
       group, viewname, viewmodule, server, p);
     }
-  else if (viewmodule->IsA("vtkSMTwoDRenderViewProxy"))
+  else if (viewtype == pqMultiSliceView::multiSliceViewType())
     {
-    return new pqTwoDRenderView(
-      group, viewname, viewmodule, server, p);
+    return new pqMultiSliceView(viewtype,
+                                group,
+                                viewname,
+                                viewmodule,
+                                server,
+                                p);
     }
   else if (viewmodule->IsA("vtkSMRenderViewProxy"))
     {

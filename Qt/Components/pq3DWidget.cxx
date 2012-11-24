@@ -56,6 +56,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QShortcut>
 
 // ParaView GUI includes.
+#include "pq3DWidgetFactory.h"
 #include "pq3DWidgetInterface.h"
 #include "pqActiveObjects.h"
 #include "pqApplicationCore.h"
@@ -64,7 +65,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqImplicitPlaneWidget.h"
 #include "pqInterfaceTracker.h"
 #include "pqLineSourceWidget.h"
-#include "pqPickHelper.h"
+#include "pqRubberBandHelper.h"
 #include "pqPipelineFilter.h"
 #include "pqPipelineSource.h"
 #include "pqPointSourceWidget.h"
@@ -149,7 +150,8 @@ public:
     IgnorePropertyChange(false),
     WidgetVisible(true),
     Selected(false),
-    LastWidgetVisibilityGoal(true)
+    LastWidgetVisibilityGoal(true),
+    InDeleteCall(false)
   {
   this->VTKConnect = vtkSmartPointer<vtkEventQtSlotConnect>::New();
   this->IsMaster = pqApplicationCore::instance()->getActiveServer()->isMaster();
@@ -170,11 +172,12 @@ public:
   /// Stores the selected/not selected state of the 3D widget (controlled by the owning panel)
   bool Selected;
 
-  pqPickHelper PickHelper;
+  pqRubberBandHelper PickHelper;
   QKeySequence PickSequence;
   QPointer<QShortcut> PickShortcut;
   bool IsMaster;
   bool LastWidgetVisibilityGoal;
+  bool InDeleteCall;
 };
 
 //-----------------------------------------------------------------------------
@@ -193,7 +196,7 @@ pq3DWidget::pq3DWidget(vtkSMProxy* refProxy, vtkSMProxy* pxy, QWidget* _p) :
   this->setControlledProxy(pxy);
 
   QObject::connect(&this->Internal->PickHelper,
-    SIGNAL(pickFinished(double, double, double)),
+    SIGNAL(intersectionFinished(double, double, double)),
     this, SLOT(pick(double, double, double)));
 
   QObject::connect( pqApplicationCore::instance(),
@@ -209,6 +212,13 @@ pq3DWidget::pq3DWidget(vtkSMProxy* refProxy, vtkSMProxy* pxy, QWidget* _p) :
 //-----------------------------------------------------------------------------
 pq3DWidget::~pq3DWidget()
 {
+  this->Internal->InDeleteCall = true;
+  vtkSMNewWidgetRepresentationProxy* widget = this->getWidgetProxy();
+  if(widget)
+    {
+    pqApplicationCore::instance()->get3DWidgetFactory()->free3DWidget(widget);
+    }
+  this->setWidgetProxy(0);
   this->setView(0);
   this->setControlledProxy(0);
   delete this->Internal;
@@ -317,7 +327,7 @@ void pq3DWidget::setView(pqView* pqview)
     this->Internal->PickShortcut = new QShortcut(
       this->Internal->PickSequence, pqview->getWidget());
     QObject::connect(this->Internal->PickShortcut, SIGNAL(activated()),
-      &this->Internal->PickHelper, SLOT(pick()));
+      &this->Internal->PickHelper, SLOT(triggerFastIntersect()));
     }
 
   if (rview && widget)
@@ -364,7 +374,7 @@ void pq3DWidget::setWidgetProxy(vtkSMNewWidgetRepresentationProxy* pxy)
 {
   this->Internal->VTKConnect->Disconnect();
 
-    vtkSMNewWidgetRepresentationProxy* widget = this->getWidgetProxy();
+  vtkSMNewWidgetRepresentationProxy* widget = this->getWidgetProxy();
   pqRenderViewBase* rview = this->renderView();
   vtkSMProxy* viewProxy = rview? rview->getProxy() : NULL;
   if (rview && widget)
@@ -389,6 +399,9 @@ void pq3DWidget::setWidgetProxy(vtkSMNewWidgetRepresentationProxy* pxy)
       this, SIGNAL(widgetInteraction()));
     this->Internal->VTKConnect->Connect(pxy, vtkCommand::EndInteractionEvent,
       this, SIGNAL(widgetEndInteraction()));
+
+    bool visible = vtkSMPropertyHelper(pxy, "Visibility").GetAsInt() == 1;
+    this->setWidgetVisible(visible);
     }
 
   if (rview && pxy)
@@ -396,7 +409,6 @@ void pq3DWidget::setWidgetProxy(vtkSMNewWidgetRepresentationProxy* pxy)
     // To add/remove the 3D widget display from the view module.
     // we don't use the property. This is so since the 3D widget add/remove 
     // should not get saved in state or undo-redo. 
-    this->updateWidgetVisibility();
     vtkSMPropertyHelper(viewProxy,"HiddenRepresentations").Add(widget);
     viewProxy->UpdateVTKObjects();
     rview->render();
@@ -460,16 +472,12 @@ void pq3DWidget::setHints(vtkPVXMLElement* hints)
     }
 
   vtkSMProxy* pxy = this->proxy();
-  unsigned int max = hints->GetNumberOfNestedElements();
-  for (unsigned int cc=0; cc < max; cc++)
+  unsigned int max_props = hints->GetNumberOfNestedElements();
+  for (unsigned int i=0; i < max_props; i++)
     {
-    unsigned int max_props = hints->GetNumberOfNestedElements();
-    for (unsigned int i=0; i < max_props; i++)
-      {
-      vtkPVXMLElement* propElem = hints->GetNestedElement(i);
-      this->setControlledProperty(propElem->GetAttribute("function"),
-        pxy->GetProperty(propElem->GetAttribute("name")));
-      }
+    vtkPVXMLElement* propElem = hints->GetNestedElement(i);
+    this->setControlledProperty(propElem->GetAttribute("function"),
+      pxy->GetProperty(propElem->GetAttribute("name")));
     }
 }
 
@@ -593,7 +601,8 @@ void pq3DWidget::setWidgetVisible(bool visible)
     pqPythonManager* manager =
         qobject_cast<pqPythonManager*>(core->manager("PYTHON_MANAGER"));
     if (manager && manager->interpreterIsInitialized() &&
-        manager->canStopTrace() && this->renderView())
+        manager->canStopTrace() && this->renderView() &&
+        !this->Internal->InDeleteCall)
       {
       QString script =
           QString("try:\n"

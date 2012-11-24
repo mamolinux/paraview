@@ -1,19 +1,4 @@
 PROJECT(TestDriver)
-cmake_minimum_required(VERSION 2.6)
-
-#--------------------------------------------------
-# Find and Use ParaView
-#--------------------------------------------------
-IF (ParaView_SOURCE_DIR)
-  INCLUDE_DIRECTORIES(
-    ${PARAVIEW_INCLUDE_DIRS}
-    ${PARAVIEW_GUI_INCLUDE_DIRS}
-    ${PARAVIEW_KWSYS_INCLUDE_DIRS}
-  )
-ELSE (ParaView_SOURCE_DIR)
-  FIND_PACKAGE(ParaView REQUIRED)
-  INCLUDE(${PARAVIEW_USE_FILE})
-ENDIF (ParaView_SOURCE_DIR)
 
 include_directories(
   ${TestDriver_SOURCE_DIR} 
@@ -51,10 +36,10 @@ SET_SOURCE_FILES_PROPERTIES(
   ABSTRACT
 )
 
-ADD_LIBRARY(vtkCPTestDriver
+vtk_add_library(vtkCPTestDriver
   ${TestDriver_SRCS} 
 )
-TARGET_LINK_LIBRARIES(vtkCPTestDriver vtkCoProcessor vtkFiltering)
+TARGET_LINK_LIBRARIES(vtkCPTestDriver vtkCoProcessorImplementation vtkFiltersCore)
 
 IF (VTK_WRAP_PYTHON)
   # Create Python bindings for the co-processing library
@@ -63,8 +48,8 @@ IF (VTK_WRAP_PYTHON)
   # Create a shared library containing the python wrappers.  Executables
   # can link to this but it is not directly loaded dynamically as a
   # module.
-  ADD_LIBRARY(vtkCPTestDriverPythonD ${TestDriverPython_SRCS})
-  TARGET_LINK_LIBRARIES(vtkCPTestDriverPythonD vtkCPTestDriver vtkIOPythonD)
+  vtk_add_library(vtkCPTestDriverPythonD ${TestDriverPython_SRCS})
+  TARGET_LINK_LIBRARIES(vtkCPTestDriverPythonD vtkCPTestDriver vtkIOCorePythonD)
 
   # On some UNIX platforms the python library is static and therefore
   # should not be linked into the shared library.  Instead the symbols
@@ -78,22 +63,14 @@ IF (VTK_WRAP_PYTHON)
 
   # Create a python module that can be loaded dynamically.  It links to
   # the shared library containing the wrappers for this kit.
-  PYTHON_ADD_MODULE(vtkCPTestDriverPython vtkCPTestDriverPythonInit.cxx)
+  _vtk_add_python_module(vtkCPTestDriverPython vtkCPTestDriverPythonInit.cxx)
   TARGET_LINK_LIBRARIES(vtkCPTestDriverPython vtkCPTestDriverPythonD)
-
-  # Python extension modules on Windows must have the extension ".pyd"
-  # instead of ".dll" as of Python 2.5.  Older python versions do support
-  # this suffix.
-  IF(WIN32 AND NOT CYGWIN)
-    SET_TARGET_PROPERTIES(vtkCPTestDriverPython PROPERTIES SUFFIX ".pyd")
-  ENDIF(WIN32 AND NOT CYGWIN)
 
   IF(WIN32 OR APPLE)
     TARGET_LINK_LIBRARIES (vtkCPTestDriverPython ${PYTHON_LIBRARIES})
   ENDIF(WIN32 OR APPLE)
 ENDIF (VTK_WRAP_PYTHON)
 
-option(BUILD_TESTING "Build TestDriver Testing" ON)
 if(BUILD_TESTING)
   add_subdirectory(Testing)
 endif(BUILD_TESTING)

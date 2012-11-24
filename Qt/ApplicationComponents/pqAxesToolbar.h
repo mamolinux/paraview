@@ -33,9 +33,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define __pqAxesToolbar_h
 
 #include <QToolBar>
-#include "pqApplicationComponentsExport.h"
+#include "pqApplicationComponentsModule.h"
 
-class pqPickHelper;
+class pqRubberBandHelper;
 
 /// pqAxesToolbar is the toolbar that has buttons for setting the center
 /// rotation axes, toggling its visibility etc.
@@ -67,7 +67,7 @@ protected slots:
 private:
   Q_DISABLE_COPY(pqAxesToolbar)
 
-  pqPickHelper* PickHelper;
+  pqRubberBandHelper* PickHelper;
 
   class pqInternals;
   pqInternals* Internals;

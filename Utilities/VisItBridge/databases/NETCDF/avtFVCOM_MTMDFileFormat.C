@@ -65,7 +65,7 @@
 #include <NETCDFFileObject.h>
 #include <avtFVCOMReader.h>
 #include <avtMaterial.h>
-#include <netcdf.h>
+#include "vtk_netcdf.h"
 
 using     std::string;
 
@@ -1464,7 +1464,6 @@ avtFVCOM_MTMDFileFormat::GetMesh(int timestate, int domain, const char *meshname
         }
     
         retval->GetCellData()->AddArray(ghostCells);
-        retval->SetUpdateGhostLevel(0);
         ghostCells->Delete();
         debug4 << mName << "Found Ghost Zones" << endl;
 

@@ -33,7 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define __pqCubeAxesEditorDialog_h
 
 #include <QDialog>
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
 class vtkSMProxy;
 class QLineEdit;
 
@@ -51,6 +51,9 @@ public:
 
   /// Overridden to push changes if user hit accept.
   virtual void done(int r);
+
+protected slots:
+  void onUseAxesOriginChange(bool);
 
 private:
   pqCubeAxesEditorDialog(const pqCubeAxesEditorDialog&); // Not implemented.

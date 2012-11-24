@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    vtkPythonUtil.cxx
+  Module:    PyVTKObject.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -19,6 +19,7 @@
 #ifndef __PyVTKObject_h
 #define __PyVTKObject_h
 
+#include "vtkWrappingPythonModule.h" // For export macro
 #include "vtkPython.h"
 
 class vtkObjectBase;
@@ -34,30 +35,34 @@ struct PyVTKObject {
   PyVTKClass *vtk_class;
   PyObject *vtk_dict;
   vtkObjectBase *vtk_ptr;
-  long vtk_flags;
+  unsigned long *vtk_observers;
+  unsigned int vtk_flags;
 #if PY_VERSION_HEX >= 0x02010000
   PyObject *vtk_weakreflist;
 #endif
 };
 
-extern VTK_PYTHON_EXPORT PyTypeObject PyVTKObject_Type;
+extern VTKWRAPPINGPYTHON_EXPORT PyTypeObject PyVTKObject_Type;
 
 #define PyVTKObject_Check(obj) ((obj)->ob_type == &PyVTKObject_Type)
 
 extern "C"
 {
-VTK_PYTHON_EXPORT
+VTKWRAPPINGPYTHON_EXPORT
 PyObject *PyVTKObject_New(
   PyObject *vtkclass, PyObject *pydict, vtkObjectBase *ptr);
 
-VTK_PYTHON_EXPORT
+VTKWRAPPINGPYTHON_EXPORT
 vtkObjectBase *PyVTKObject_GetObject(PyObject *obj);
 
-VTK_PYTHON_EXPORT
-void PyVTKObject_SetFlag(PyObject *obj, long flag, int val);
+VTKWRAPPINGPYTHON_EXPORT
+void PyVTKObject_AddObserver(PyObject *obj, unsigned long id);
 
-VTK_PYTHON_EXPORT
-long PyVTKObject_GetFlags(PyObject *obj);
+VTKWRAPPINGPYTHON_EXPORT
+void PyVTKObject_SetFlag(PyObject *obj, unsigned int flag, int val);
+
+VTKWRAPPINGPYTHON_EXPORT
+unsigned int PyVTKObject_GetFlags(PyObject *obj);
 }
 
 #endif

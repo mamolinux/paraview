@@ -37,24 +37,36 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqOutputPort.h"
 #include "pqRenderView.h"
 #include "pqServer.h"
+#include "pqTimer.h"
 
 // Qt Includes.
 #include <QCursor>
 #include <QPointer>
-#include <QTimer>
 #include <QWidget>
 #include <QMouseEvent>
 
 // ParaView includes.
+#include "pqPipelineSource.h"
+#include "vtkCamera.h"
+#include "vtkCell.h"
+#include "vtkCollection.h"
 #include "vtkInteractorStyleRubberBandZoom.h"
+#include "vtkMath.h"
 #include "vtkMemberFunctionCommand.h"
+#include "vtkNew.h"
 #include "vtkPVGenericRenderWindowInteractor.h"
 #include "vtkPVRenderView.h"
-#include "vtkSmartPointer.h"
+#include "vtkPVRenderView.h"
+#include "vtkRenderer.h"
+#include "vtkSMDoubleVectorProperty.h"
 #include "vtkSMOutputPort.h"
+#include "vtkSMPVRepresentationProxy.h"
 #include "vtkSMPropertyHelper.h"
 #include "vtkSMProxySelectionModel.h"
 #include "vtkSMRenderViewProxy.h"
+#include "vtkSMSessionProxyManager.h"
+#include "vtkSMSourceProxy.h"
+#include "vtkSmartPointer.h"
 
 #include "zoom.xpm"
 
@@ -63,21 +75,105 @@ class pqRubberBandHelper::pqInternal
 {
 public:
   // Current render view.
+  vtkWeakPointer<vtkObject> ObservedProxy;
+  QPointer<pqRubberBandHelper> Owner;
   QPointer<pqRenderView> RenderView;
-  vtkSmartPointer<vtkCommand> Observer;
-  int StartPosition[2];
+  int PreviousInteractionMode;
+  unsigned long ObserverId;
+  unsigned long PressEventObserverId;
+  int LastPressedPosition[2];
 
   QCursor ZoomCursor;
 
-  pqInternal(pqRubberBandHelper*) :
+  pqInternal(pqRubberBandHelper* owner) :
     ZoomCursor(QPixmap(zoom_xpm), 11, 11)
     {
-    this->StartPosition[0] = this->StartPosition[1] = -1000;
+    this->Owner = owner;
+    this->ObserverId = this->PressEventObserverId = 0;
+    this->LastPressedPosition[0] = this->LastPressedPosition[1] = -10000;
     }
 
   ~pqInternal()
     {
+    this->RemoveObserver();
     }
+
+  void AddSelectionObserver(vtkSMRenderViewProxy* proxyToObserver)
+  {
+    this->RemoveObserver();
+    this->ObservedProxy = proxyToObserver;
+    if(this->ObservedProxy)
+      {
+      this->ObserverId = this->ObservedProxy->AddObserver(
+            vtkCommand::SelectionChangedEvent,
+            this->Owner.data(),
+            &pqRubberBandHelper::onSelectionChanged);
+      }
+  }
+
+  void AddZoomObserver(vtkPVGenericRenderWindowInteractor* proxyToObserver)
+  {
+    this->RemoveObserver();
+    this->ObservedProxy = proxyToObserver;
+    if(this->ObservedProxy)
+      {
+      this->ObserverId = this->ObservedProxy->AddObserver(
+            vtkCommand::LeftButtonReleaseEvent,
+            this->Owner.data(),
+            &pqRubberBandHelper::onZoom);
+      }
+  }
+
+  void AddPickObserver(vtkPVGenericRenderWindowInteractor* proxyToObserver)
+  {
+    this->RemoveObserver();
+    this->ObservedProxy = proxyToObserver;
+    if(this->ObservedProxy)
+      {
+      this->ObserverId = this->ObservedProxy->AddObserver(
+            vtkCommand::LeftButtonReleaseEvent,
+            this->Owner.data(),
+            &pqRubberBandHelper::onPickOnClick);
+      this->PressEventObserverId = this->ObservedProxy->AddObserver(
+            vtkCommand::LeftButtonPressEvent,
+            this,
+            &pqRubberBandHelper::pqInternal::UpdatePressedPosition);
+      }
+  }
+
+  void RemoveObserver()
+  {
+    if(this->ObservedProxy && this->ObserverId)
+      {
+      this->ObservedProxy->RemoveObserver(this->ObserverId);
+      if(this->PressEventObserverId)
+        {
+        this->ObservedProxy->RemoveObserver(this->PressEventObserverId);
+        }
+      }
+    this->ObserverId = 0;
+    this->PressEventObserverId = 0;
+  }
+
+  void UpdatePressedPosition(vtkObject* obj, unsigned long, void*)
+  {
+    vtkPVGenericRenderWindowInteractor* interactor =
+        vtkPVGenericRenderWindowInteractor::SafeDownCast(obj);
+    if(interactor)
+      {
+      interactor->GetEventPosition(this->LastPressedPosition);
+      }
+  }
+
+  bool IsSamePosition(int pos[2])
+  {
+    return (pos[0] == this->LastPressedPosition[0] && pos[1] == this->LastPressedPosition[1]);
+  }
+
+  void ClearPressPosition()
+  {
+    this->LastPressedPosition[0] = this->LastPressedPosition[1] = -1000;
+  }
 };
 
 //-----------------------------------------------------------------------------
@@ -85,9 +181,6 @@ pqRubberBandHelper::pqRubberBandHelper(QObject* _parent/*=null*/)
 : QObject(_parent)
 {
   this->Internal = new pqInternal(this);
-  this->Internal->Observer.TakeReference(
-    vtkMakeMemberFunctionCommand(
-      *this, &pqRubberBandHelper::onSelectionChanged));
 
   this->Mode = INTERACT;
   this->DisableCount = 0;
@@ -136,9 +229,12 @@ void pqRubberBandHelper::emitEnabledSignals()
     {
     vtkSMRenderViewProxy* proxy =
       this->Internal->RenderView->getRenderViewProxy();
-    emit this->enableSurfaceSelection(proxy->IsSelectionAvailable());
-    emit this->enableSurfacePointsSelection(proxy->IsSelectionAvailable());
-    emit this->enablePick(proxy->IsSelectionAvailable());
+    emit this->enableSurfaceSelection(proxy ?
+          NULL == proxy->IsSelectVisibleCellsAvailable() : false);
+    emit this->enableSurfacePointsSelection(proxy ?
+          NULL == proxy->IsSelectVisiblePointsAvailable() : false);
+    emit this->enablePick(proxy ?
+          proxy->IsSelectionAvailable() : false);
     emit this->enableFrustumSelection(true);
     emit this->enableFrustumPointSelection(true);
     emit this->enableZoom(true);
@@ -163,7 +259,7 @@ void pqRubberBandHelper::setView(pqView* view)
 
   this->Internal->RenderView = renView;
   this->Mode = INTERACT;
-  QTimer::singleShot(10, this, SLOT(emitEnabledSignals()));
+  pqTimer::singleShot(10, this, SLOT(emitEnabledSignals()));
 }
 
 //-----------------------------------------------------------------------------
@@ -187,34 +283,37 @@ int pqRubberBandHelper::setRubberBandOn(int selectionMode)
     return 0;
     }
 
+  // Store the previous interaction mode so we get back to that exact same
+  // interaction mode once we are done.
+  vtkSMPropertyHelper(rmp, "InteractionMode").Get(
+        &this->Internal->PreviousInteractionMode);
+
   if (selectionMode == ZOOM)
     {
     vtkSMPropertyHelper(rmp, "InteractionMode").Set(
       vtkPVRenderView::INTERACTION_MODE_ZOOM);
+    this->Internal->AddZoomObserver(rmp->GetInteractor());
     rmp->UpdateVTKObjects();
-    this->Internal->RenderView->getWidget()->setCursor(
+    this->Internal->RenderView->setCursor(
       this->Internal->ZoomCursor);
-    this->Internal->RenderView->getWidget()->installEventFilter(this);
     }
   else if (selectionMode == PICK_ON_CLICK)
     {
-    // we don't use render-window-interactor for picking-on-clicking since we
-    // don't want to change the default interaction style. Instead we install an
-    // event filter to listen to mouse click events.
-    this->Internal->RenderView->getWidget()->installEventFilter(this);
+    this->Internal->AddPickObserver(rmp->GetInteractor());
     }
-  else
+  else // FAST_INTERSECT, SELECT, SELECT_POINTS, FRUSTUM, FRUSTUM_POINTS, BLOCKS, PICK
     {
     vtkSMPropertyHelper(rmp, "InteractionMode").Set(
       vtkPVRenderView::INTERACTION_MODE_SELECTION);
-    rmp->AddObserver(vtkCommand::SelectionChangedEvent, this->Internal->Observer);
+    this->Internal->AddSelectionObserver(rmp);
     rmp->UpdateVTKObjects();
-    this->Internal->RenderView->getWidget()->setCursor(Qt::CrossCursor);
+    this->Internal->RenderView->setCursor(Qt::CrossCursor);
     }
 
   this->Mode = selectionMode;
   emit this->selectionModeChanged(this->Mode);
   emit this->interactionModeChanged(false);
+  emit this->selecting(true);
   emit this->startSelection();
   return 1;
 }
@@ -236,69 +335,18 @@ int pqRubberBandHelper::setRubberBandOff()
     }
 
   vtkSMPropertyHelper(rmp, "InteractionMode").Set(
-    vtkPVRenderView::INTERACTION_MODE_3D);
+    this->Internal->PreviousInteractionMode);
   rmp->UpdateVTKObjects();
-  rmp->RemoveObserver(this->Internal->Observer);
-
-  this->Internal->RenderView->getWidget()->removeEventFilter(this);
+  this->Internal->RemoveObserver();
 
   // set the interaction cursor
-  this->Internal->RenderView->getWidget()->setCursor(QCursor());
+  this->Internal->RenderView->setCursor(QCursor());
   this->Mode = INTERACT;
   emit this->selectionModeChanged(this->Mode);
   emit this->interactionModeChanged(true);
+  emit this->selecting(false);
   emit this->stopSelection();
   return 1;
-}
-
-//-----------------------------------------------------------------------------
-bool pqRubberBandHelper::eventFilter(QObject *watched, QEvent *_event)
-{
-  if (this->Mode == PICK_ON_CLICK &&
-    watched == this->Internal->RenderView->getWidget())
-    {
-    if (_event->type() == QEvent::MouseButtonPress)
-      {
-      QMouseEvent& mouseEvent = (*static_cast<QMouseEvent*>(_event));
-      if (mouseEvent.button() == Qt::LeftButton)
-        {
-        this->Internal->StartPosition[0] = mouseEvent.x();
-        this->Internal->StartPosition[1] = mouseEvent.y();
-        }
-      }
-    else if (_event->type() == QEvent::MouseButtonRelease)
-      {
-      QMouseEvent& mouseEvent = (*static_cast<QMouseEvent*>(_event));
-      if (mouseEvent.button() == Qt::LeftButton)
-        {
-        if (this->Internal->StartPosition[0] == mouseEvent.x() &&
-          this->Internal->StartPosition[1] == mouseEvent.y())
-          {
-          // we need to flip Y.
-          int height = this->Internal->RenderView->getWidget()->size().height();
-          int region[4] = {mouseEvent.x(), height - mouseEvent.y(),
-            mouseEvent.x(), height - mouseEvent.y()};
-          this->onSelectionChanged(NULL, 0, region);
-          }
-        }
-      this->Internal->StartPosition[0] = -1000;
-      this->Internal->StartPosition[1] = -1000;
-      }
-    }
-  else if (this->Mode == ZOOM &&
-    watched == this->Internal->RenderView->getWidget())
-    {
-    if (_event->type() == QEvent::MouseButtonRelease)
-      {
-      QMouseEvent& mouseEvent = (*static_cast<QMouseEvent*>(_event));
-      if (mouseEvent.button() == Qt::LeftButton)
-        {
-        QTimer::singleShot(0, this, SLOT(delayedSelectionChanged()));
-        }
-      }
-    }
-
-  return this->Superclass::eventFilter(watched, _event);
 }
 
 //-----------------------------------------------------------------------------
@@ -353,6 +401,12 @@ void pqRubberBandHelper::beginPick()
 void pqRubberBandHelper::beginPickOnClick()
 {
   this->setRubberBandOn(PICK_ON_CLICK);
+}
+
+//-----------------------------------------------------------------------------
+void pqRubberBandHelper::beginFastIntersect()
+{
+  this->setRubberBandOn(FAST_INTERSECT);
 }
 
 //-----------------------------------------------------------------------------
@@ -443,10 +497,175 @@ void pqRubberBandHelper::onSelectionChanged(vtkObject*, unsigned long,
         }
       }
     break;
+  case FAST_INTERSECT:
+    if (region[0] == region[2] && region[1] == region[3])
+      {
+      vtkSMRenderViewProxy* renderViewProxy =
+          this->Internal->RenderView->getRenderViewProxy();
+      vtkSMSessionProxyManager* spxm = renderViewProxy->GetSessionProxyManager();
+
+      vtkNew<vtkCollection> representations;
+      vtkNew<vtkCollection> sources;
+      renderViewProxy->SelectSurfaceCells(region, representations.GetPointer(), sources.GetPointer(), false);
+
+      if(representations->GetNumberOfItems() > 0 && sources->GetNumberOfItems() > 0)
+        {
+        vtkSMPVRepresentationProxy* rep =
+            vtkSMPVRepresentationProxy::SafeDownCast(representations->GetItemAsObject(0));
+        vtkSMProxy* input = vtkSMPropertyHelper(rep, "Input").GetAsProxy(0);
+        vtkSMSourceProxy* selection = vtkSMSourceProxy::SafeDownCast(sources->GetItemAsObject(0));
+
+        // Picking info
+        // {r0, r1, 1} => We want to make sure the ray that start from the camera reach
+        // the end of the scene so it could cross any cell of the scene
+        double nearDisplayPoint[3] = { (double)region[0], (double)region[1], 0.0 };
+        double farDisplayPoint[3]  = { (double)region[0], (double)region[1], 1.0 };
+        double farLinePoint[3];
+        double nearLinePoint[3];
+        double* world;
+
+        vtkRenderer* renderer = renderViewProxy->GetRenderer();
+
+        // compute near line point
+        renderer->SetDisplayPoint(nearDisplayPoint);
+        renderer->DisplayToWorld();
+        world = renderer->GetWorldPoint();
+        for (int i=0; i < 3; i++)
+          {
+          nearLinePoint[i] = world[i] / world[3];
+          }
+
+        // compute far line point
+        renderer->SetDisplayPoint(farDisplayPoint);
+        renderer->DisplayToWorld();
+        world = renderer->GetWorldPoint();
+        for (int i=0; i < 3; i++)
+          {
+          farLinePoint[i] = world[i] / world[3];
+          }
+
+        // Compute the  intersection...
+        double intersection[3] = {0,0,0};
+        vtkSMProxy* pickingHelper = spxm->NewProxy("misc","PickingHelper");
+        vtkSMPropertyHelper(pickingHelper, "Input").Set( input );
+        vtkSMPropertyHelper(pickingHelper, "Selection").Set( selection );
+        vtkSMPropertyHelper(pickingHelper, "PointA").Set(nearLinePoint, 3);
+        vtkSMPropertyHelper(pickingHelper, "PointB").Set(farLinePoint, 3);
+        pickingHelper->UpdateVTKObjects();
+        pickingHelper->UpdateProperty("Update",1);
+        vtkSMPropertyHelper(pickingHelper, "Intersection").UpdateValueFromServer();
+        vtkSMPropertyHelper(pickingHelper, "Intersection").Get(intersection, 3);
+        pickingHelper->Delete();
+
+        emit intersectionFinished(intersection[0], intersection[1], intersection[2]);
+        }
+      else
+        {
+        // Need to warn user when used in RenderServer mode
+        if(!renderViewProxy->IsSelectionAvailable())
+          {
+          qWarning("Snapping to the surface is not available therefore "
+                   "the camera focal point will be used to determine "
+                   "the depth of the picking.");
+          }
+
+        // Use camera focal point to get some Zbuffer
+        double cameraFP[4];
+        vtkRenderer* renderer = renderViewProxy->GetRenderer();
+        vtkCamera* camera = renderer->GetActiveCamera();
+        camera->GetFocalPoint(cameraFP); cameraFP[3] = 1.0;
+        renderer->SetWorldPoint(cameraFP);
+        renderer->WorldToDisplay();
+        double *displayCoord = renderer->GetDisplayPoint();
+
+        // Handle display to world conversion
+        double display[3] = {(double)region[0], (double)region[1], displayCoord[2]};
+        double center[3];
+        renderer->SetDisplayPoint(display);
+        renderer->DisplayToWorld();
+        double* world = renderer->GetWorldPoint();
+        for (int i=0; i < 3; i++)
+          {
+          center[i] = world[i] / world[3];
+          }
+        emit intersectionFinished(center[0], center[1], center[2]);
+        }
+      }
+    break;
     }
   if (region)
     {
     emit this->selectionFinished(region[0], region[1], region[2], region[3]);
     }
 }
+//-----------------------------------------------------------------------------
+void pqRubberBandHelper::triggerFastIntersect()
+{
+  if (!this->Internal->RenderView)
+    {
+    //qDebug("Pick is unavailable without visible data.");
+    return;
+    }
 
+  vtkSMRenderViewProxy* rmp =
+    this->Internal->RenderView->getRenderViewProxy();
+  if (!rmp)
+    {
+    qDebug("No render module proxy specified. Cannot switch to selection");
+    return;
+    }
+
+  vtkRenderWindowInteractor* rwi = rmp->GetInteractor();
+  if (!rwi)
+    {
+    qDebug("No interactor specified. Cannot switch to selection");
+    return;
+    }
+
+  // Get region
+  int* eventpos = rwi->GetEventPosition();
+  int region[4] = { eventpos[0], eventpos[1], eventpos[0], eventpos[1] };
+
+  // Trigger fast intersection
+  this->beginFastIntersect();
+  this->onSelectionChanged(NULL, 0, region);
+  this->endSelection();
+}
+//-----------------------------------------------------------------------------
+void pqRubberBandHelper::onZoom(vtkObject*, unsigned long, void*)
+{
+  pqTimer::singleShot(0, this, SLOT(delayedSelectionChanged()));
+}
+
+//-----------------------------------------------------------------------------
+void pqRubberBandHelper::onPickOnClick(vtkObject*, unsigned long, void*)
+{
+  if(!this->Internal->RenderView->getRenderViewProxy() ||
+     !this->Internal->RenderView->getRenderViewProxy()->GetInteractor())
+    {
+    return; // We can not do anything
+    }
+
+  int region[4] = {0,0,0,0};
+
+  // Get point coordinate
+  pqRenderView* rm = this->Internal->RenderView;
+  rm->getRenderViewProxy()->GetInteractor()->GetEventPosition(region);
+
+  if(this->Internal->IsSamePosition(region))
+    {
+    // we need to flip Y.
+    int height = this->Internal->RenderView->getWidget()->size().height();
+    region[1] = height - region[1];
+
+    // Need to duplicate [x,y,0,0] to be [x,y,x,y]
+    region[2] = region[0];
+    region[3] = region[1];
+
+    // Trigger event
+    this->onSelectionChanged(NULL, 0, region);
+
+    // Reset presion press position
+    this->Internal->ClearPressPosition();
+    }
+}

@@ -434,13 +434,13 @@ void vtkPieceCacheFilter::AppendPieces()
     }
 
   vtkIdType cnt = 0;
-  this->AppendFilter->SetNumberOfInputs(this->Cache.size());
+  this->AppendFilter->SetNumberOfInputs(static_cast<int>(this->Cache.size()));
   for (pos = this->Cache.begin(); pos != this->Cache.end(); )
     {
     vtkPolyData *content = vtkPolyData::SafeDownCast(pos->second.second);
     if (content)
       {
-      this->AppendFilter->SetInputByNumber(cnt++, content);
+      this->AppendFilter->SetInputDataByNumber(cnt++, content);
 
       //remember that this piece is in the appended result
       vtkInformation* dataInfo = content->GetInformation();

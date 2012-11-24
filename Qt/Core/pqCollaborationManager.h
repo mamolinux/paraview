@@ -32,7 +32,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef _pqCollaborationManager_h
 #define _pqCollaborationManager_h
 
-#include "pqCoreExport.h"
+#include "pqCoreModule.h"
 #include "vtkSMMessageMinimal.h"
 #include <QObject>
 
@@ -123,9 +123,6 @@ public slots:
   /// Attach a mouse listener if its a 3D view so we can share that
   /// information with other clients
   void attachMouseListenerTo3DViews();
-
-  /// Attach bounds listener if the given view is a pqContextView
-  void attachChartViewBoundsListener(pqView*);
 
   /// Enable/disable local mouse pointer location
   void enableMousePointerSharing(bool);

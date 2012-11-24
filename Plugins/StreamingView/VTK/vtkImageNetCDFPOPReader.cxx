@@ -262,9 +262,10 @@ int vtkImageNetCDFPOPReader::RequestInformation(
        cerr << endl;
        );
     //save split path in translator
-    vtkImageData *outData = vtkImageData::SafeDownCast(
-      outInfo->Get(vtkDataObject::DATA_OBJECT()));
-    vtkExtentTranslator *et = outData->GetExtentTranslator();
+    //vtkImageData *outData = vtkImageData::SafeDownCast(
+    //  outInfo->Get(vtkDataObject::DATA_OBJECT()));
+    vtkExtentTranslator *et = vtkExtentTranslator::SafeDownCast(
+      outInfo->Get(vtkStreamingDemandDrivenPipeline::EXTENT_TRANSLATOR()));
     et->SetSplitPath(pathLen, splitPath);
 
     this->Internals->GridSampler->SetSpacing(sSpacing);
@@ -348,13 +349,17 @@ int vtkImageNetCDFPOPReader::RequestData(vtkInformation* request,
   imageData->SetExtent(subext);
 
   //setup extents for netcdf library to read the netcdf data file
-  size_t start[]= {subext[4]*this->Internals->SK,
-                   subext[2]*this->Internals->SJ,
-                   subext[0]*this->Internals->SI};
+  size_t start[]= {
+    static_cast<size_t>(subext[4]*this->Internals->SK),
+    static_cast<size_t>(subext[2]*this->Internals->SJ),
+    static_cast<size_t>(subext[0]*this->Internals->SI)
+  };
 
-  size_t count[]= {subext[5]-subext[4]+1,
-                   subext[3]-subext[2]+1,
-                   subext[1]-subext[0]+1};
+  size_t count[]= {
+    static_cast<size_t>(subext[5]-subext[4]+1),
+    static_cast<size_t>(subext[3]-subext[2]+1),
+    static_cast<size_t>(subext[1]-subext[0]+1)
+  };
 
   ptrdiff_t rStride[3] = { (ptrdiff_t)this->Internals->SK,
                            (ptrdiff_t)this->Internals->SJ,

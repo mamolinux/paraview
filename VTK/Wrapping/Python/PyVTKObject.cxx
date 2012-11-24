@@ -32,6 +32,7 @@
 #include "vtkPythonUtil.h"
 #include "vtkObjectBase.h"
 #include "vtkDataArray.h"
+#include "vtkPythonCommand.h"
 
 #include <stddef.h>
 #include <vtksys/ios/sstream>
@@ -258,6 +259,31 @@ static int PyVTKObject_Traverse(PyObject *o, visitproc visit, void *arg)
       }
     }
 
+  if (self->vtk_observers != 0)
+    {
+    unsigned long *olist = self->vtk_observers;
+    while (err == 0 && *olist != 0)
+      {
+      vtkObject *op = static_cast<vtkObject *>(self->vtk_ptr);
+      vtkCommand *c = op->GetCommand(*olist);
+      if (c == 0)
+        {
+        // observer is gone, remove from list
+        unsigned long *tmp = olist;
+        do { tmp++; } while (*tmp != 0);
+        *olist = *--tmp;
+        *tmp = 0;
+        }
+      else
+        {
+        // visit the observer
+        vtkPythonCommand *cbc = static_cast<vtkPythonCommand *>(c);
+        err = visit(cbc->obj, arg);
+        olist++;
+        }
+      }
+    }
+
   return err;
 }
 #endif
@@ -284,6 +310,7 @@ static void PyVTKObject_Delete(PyObject *op)
 
   Py_DECREF((PyObject *)self->vtk_class);
   Py_DECREF(self->vtk_dict);
+  delete [] self->vtk_observers;
 
 #if PY_VERSION_HEX >= 0x02020000
   PyObject_GC_Del(op);
@@ -398,7 +425,7 @@ PyTypeObject PyVTKObject_Type = {
   PyVTKObject_SetAttr,                   // tp_setattro
   &PyVTKObject_AsBuffer,                 // tp_as_buffer
 #if PY_VERSION_HEX >= 0x02020000
-  Py_TPFLAGS_HAVE_GC | Py_TPFLAGS_HAVE_WEAKREFS, // tp_flags
+  Py_TPFLAGS_DEFAULT | Py_TPFLAGS_HAVE_GC, // tp_flags
 #elif PY_VERSION_HEX >= 0x02010000
   Py_TPFLAGS_HAVE_WEAKREFS,              // tp_flags
 #else
@@ -417,7 +444,29 @@ PyTypeObject PyVTKObject_Type = {
 #else
   0, 0, 0, 0,                            // reserved
 #endif
-  VTK_PYTHON_UTIL_SUPRESS_UNINITIALIZED
+#if PY_VERSION_HEX >= 0x02020000
+  0,                                     // tp_iter
+  0,                                     // tp_iternext
+  0,                                     // tp_methods
+  0,                                     // tp_members
+  0,                                     // tp_getset
+  0,                                     // tp_base
+  0,                                     // tp_dict
+  0,                                     // tp_descr_get
+  0,                                     // tp_descr_set
+  0,                                     // tp_dictoffset
+  0,                                     // tp_init
+  0,                                     // tp_alloc
+  0,                                     // tp_new
+  0,                                     // tp_free
+  0,                                     // tp_is_gc
+  0,                                     // tp_bases
+  0,                                     // tp_mro
+  0,                                     // tp_cache
+  0,                                     // tp_subclasses
+  0,                                     // tp_weaklist
+#endif
+  VTK_WRAP_PYTHON_SUPRESS_UNINITIALIZED
 };
 
 PyObject *PyVTKObject_New(
@@ -434,6 +483,16 @@ PyObject *PyVTKObject_New(
     if(vtkclass->vtk_new)
       {
       ptr = vtkclass->vtk_new();
+      if (!ptr)
+        {
+        // The vtk_new() method returns null when a factory class has no
+        // implementation (i.e. cannot provide a concrete class instance.)
+        // NotImplementedError indicates a pure virtual method call.
+        PyErr_SetString(
+          PyExc_NotImplementedError,
+          (char*)"no concrete implementation exists for this class");
+        return 0;
+        }
       haveRef = true;
       }
     else
@@ -487,6 +546,7 @@ PyObject *PyVTKObject_New(
   self->vtk_flags = 0;
   self->vtk_class = (PyVTKClass *)cls;
   self->vtk_dict = dict;
+  self->vtk_observers = 0;
 
 #if PY_VERSION_HEX >= 0x02010000
   self->vtk_weakreflist = NULL;
@@ -514,12 +574,43 @@ vtkObjectBase *PyVTKObject_GetObject(PyObject *obj)
   return ((PyVTKObject *)obj)->vtk_ptr;
 }
 
-long PyVTKObject_GetFlags(PyObject *obj)
+void PyVTKObject_AddObserver(PyObject *obj, unsigned long id)
+{
+  unsigned long *olist = ((PyVTKObject *)obj)->vtk_observers;
+  unsigned long n = 0;
+  if (olist == 0)
+    {
+    olist = new unsigned long[8];
+    ((PyVTKObject *)obj)->vtk_observers = olist;
+    }
+  else
+    {
+    // count the number of items
+    while (olist[n] != 0) { n++; }
+    // check if n+1 is a power of two (base allocation is 8)
+    unsigned long m = n+1;
+    if (m >= 8 && (n & m) == 0)
+      {
+      unsigned long *tmp = olist;
+      olist = new unsigned long[2*m];
+      for (unsigned long i = 0; i < n; i++)
+        {
+        olist[i] = tmp[i];
+        }
+      delete [] tmp;
+      ((PyVTKObject *)obj)->vtk_observers = olist;
+      }
+    }
+  olist[n++] = id;
+  olist[n] = 0;
+}
+
+unsigned int PyVTKObject_GetFlags(PyObject *obj)
 {
   return ((PyVTKObject *)obj)->vtk_flags;
 }
 
-void PyVTKObject_SetFlag(PyObject *obj, long flag, int val)
+void PyVTKObject_SetFlag(PyObject *obj, unsigned int flag, int val)
 {
   if (val)
     {

@@ -37,8 +37,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define _pqColorPresetManager_h
 
 
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
 #include <QDialog>
+
+#include "pqColorMapModel.h" // for pqColorMapModel
 
 class pqColorPresetManagerForm;
 class pqColorPresetModel;
@@ -67,6 +69,8 @@ public:
   void restoreSettings();
 
   virtual bool eventFilter(QObject *object, QEvent *e);
+
+  static pqColorMapModel createColorMapFromXML(vtkPVXMLElement *element);
 
 public slots:
   void importColorMap(const QStringList &files);

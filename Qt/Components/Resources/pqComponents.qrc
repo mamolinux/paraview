@@ -2,6 +2,7 @@
     <qresource prefix="/pqWidgets" >
         <file>Icons/PVSplashScreen.png</file>
         <file>Icons/pq3DView16.png</file>
+        <file>Icons/pqAdvanced26.png</file>
         <file>Icons/pqAddFavorites16.png</file>
         <file>Icons/pqAppIcon16.png</file>
         <file>Icons/pqAppIcon22.png</file>
@@ -26,6 +27,7 @@
         <file>Icons/pqCaptureScreenshot24.png</file>
         <file>Icons/pqCellCenterData16.png</file>
         <file>Icons/pqCellData16.png</file>
+        <file>Icons/pqClient32.png</file>
         <file>Icons/pqClip24.png</file>
         <file>Icons/pqComparative3DView16.png</file>
         <file>Icons/pqComparativeVis16.png</file>
@@ -34,6 +36,7 @@
         <file>Icons/pqConnect32.png</file>
         <file>Icons/pqCopy22.png</file>
         <file>Icons/pqCut22.png</file>
+        <file>Icons/pqDataServer32.png</file>
         <file>Icons/pqDisconnect16.png</file>
         <file>Icons/pqDisconnect24.png</file>
         <file>Icons/pqDisconnect32.png</file>
@@ -88,6 +91,7 @@
         <file>Icons/pqLineChart16.png</file>
         <file>Icons/pqLinkBack16.png</file>
         <file>Icons/pqLinkIn16.png</file>
+        <file>Icons/pqLinkIn16d.png</file>
         <file>Icons/pqLock24.png</file>
         <file>Icons/pqMeasure24.png</file>
         <file>Icons/pqMinus16.png</file>
@@ -154,6 +158,7 @@
         <file>Icons/pqSelectChart16.png</file>
         <file>Icons/pqSelectChartMinus16.png</file>
         <file>Icons/pqSelectChartPlus16.png</file>
+        <file>Icons/pqSelectChartPolygon16.png</file>
         <file>Icons/pqSelectChartToggle16.png</file>
         <file>Icons/pqSelectFrustPoints24.png</file>
         <file>Icons/pqSelectSurfPoints24.png</file>

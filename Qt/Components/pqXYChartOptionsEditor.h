@@ -36,7 +36,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef _pqXYChartOptionsEditor_h
 #define _pqXYChartOptionsEditor_h
 
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
 #include "pqOptionsContainer.h"
 #include "pqChartValue.h"
 
@@ -95,8 +95,6 @@ protected slots:
   void setLabelNotation(int notation);
   void setLabelPrecision(int precision);
   void setUsingLogScale(bool usingLogScale);
-  void setAxisMinimum();
-  void setAxisMaximum();
   void pickAxisTitleFont();
   void setAxisTitleColor(const QColor& color);
   void setAxisTitle(const QString& title);

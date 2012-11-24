@@ -35,7 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QObject>
 #include <QMap>
 #include <QList>
-#include "pqCoreExport.h"
+#include "pqCoreModule.h"
 
 class vtkPVXMLElement;
 class pqServerResource;
@@ -76,6 +76,7 @@ public:
   /// load/save configurations from/to file.
   bool load(const QString& filename, bool mutable_configs);
   bool save(const QString& filename, bool only_mutable);
+  bool saveNow();
 
   /// Add a server configuration.
   void addConfiguration(vtkPVXMLElement* configuration, bool mutable_config=true);

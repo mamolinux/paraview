@@ -28,37 +28,41 @@
 # Arguments are:
 #   source_dir : Source directory
 #   git_command : git executable
-#   alternative_version_file : <deprecated, no longer used>
 #   var_prefix : prefix for variables e.g. "PARAVIEW".
-function(determine_version source_dir git_command alternative_version_file var_prefix)
+function(determine_version source_dir git_command var_prefix)
   set (major)
   set (minor)
   set (patch)
   set (full)
   set (patch_extra)
+  set (result -1)
 
-  if (EXISTS ${git_command})
-    execute_process(
-      COMMAND ${git_command} describe
-      WORKING_DIRECTORY ${source_dir}
-      RESULT_VARIABLE result
-      OUTPUT_VARIABLE output
-      ERROR_QUIET
-      OUTPUT_STRIP_TRAILING_WHITESPACE
-      ERROR_STRIP_TRAILING_WHITESPACE)
-    if (${result} EQUAL 0)
-      string(REGEX MATCH "([0-9]+)\\.([0-9]+)\\.([0-9]+)[-]*(.*)"
-        version_matches ${output})
-      if (CMAKE_MATCH_0)
-        message(STATUS "Determined Source Version : ${CMAKE_MATCH_0}")
-        set (full ${CMAKE_MATCH_0})
-        set (major ${CMAKE_MATCH_1})
-        set (minor ${CMAKE_MATCH_2})
-        set (patch ${CMAKE_MATCH_3})
-        set (patch_extra ${CMAKE_MATCH_4})
-        # not sure if I want to write the file out yet.
-        #file (WRITE ${alternative_version_file} ${full})
-      endif()
+  if (NOT PARAVIEW_GIT_DESCRIBE)
+    if (EXISTS ${git_command})
+      execute_process(
+        COMMAND ${git_command} describe
+        WORKING_DIRECTORY ${source_dir}
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE output
+        ERROR_QUIET
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_STRIP_TRAILING_WHITESPACE)
+    endif()
+  else()
+    set(result 0)
+    set(output ${PARAVIEW_GIT_DESCRIBE})
+  endif()
+
+  if (${result} EQUAL 0)
+    string(REGEX MATCH "([0-9]+)\\.([0-9]+)\\.([0-9]+)[-]*(.*)"
+      version_matches ${output})
+    if (CMAKE_MATCH_0)
+      message(STATUS "Determined Source Version : ${CMAKE_MATCH_0}")
+      set (full ${CMAKE_MATCH_0})
+      set (major ${CMAKE_MATCH_1})
+      set (minor ${CMAKE_MATCH_2})
+      set (patch ${CMAKE_MATCH_3})
+      set (patch_extra ${CMAKE_MATCH_4})
     endif()
   endif()
 

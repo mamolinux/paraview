@@ -33,7 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define __pqSpreadSheetViewWidget_h
 
 #include <QTableView>
-#include "pqCoreExport.h"
+#include "pqCoreModule.h"
 
 class pqSpreadSheetViewModel;
 
@@ -72,6 +72,10 @@ protected slots:
   /// called when header data changes. We ensure that internal columns stay
   /// hidden.
   void onHeaderDataChanged();
+
+  /// Call that method when you want to use a present of column order
+  /// [ PointID/CellID, BlockNumber, Structured Coordinates/Points, etc...]
+  void sortColumns();
 
 protected:
   /// Overridden to tell the pqSpreadSheetViewModel about the active viewport.

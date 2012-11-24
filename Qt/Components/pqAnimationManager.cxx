@@ -184,6 +184,14 @@ void pqAnimationManager::onProxyRemoved(pqProxy* proxy)
 //-----------------------------------------------------------------------------
 void pqAnimationManager::onActiveServerChanged(pqServer* server)
 {
+  // In case of multi-server that method can be called when we disconnect
+  // from one or our connected server.
+  // Check if the server is going to be deleted and if so just skip creation
+  if(!server || !server->session() || server->session()->GetReferenceCount() == 1)
+    {
+    return;
+    }
+
   this->Internals->ActiveServer = server;
   if (server && !this->getActiveScene())
     {
@@ -511,6 +519,7 @@ bool pqAnimationManager::saveAnimation()
       stereo = 0;
       }
     }
+  bool compression = (dialogUI.compression->checkState() == Qt::Checked);
 
   // Now obtain filename for the animation.
   vtkSmartPointer<vtkPVServerInformation> serverInfo;
@@ -626,6 +635,7 @@ bool pqAnimationManager::saveAnimation()
     vtkSMPropertyHelper(writer, "FileName").Set(filename.toAscii().data());
     vtkSMPropertyHelper(writer, "Magnification").Set(magnification);
     vtkSMPropertyHelper(writer, "FrameRate").Set(dialogUI.frameRate->value());
+    vtkSMPropertyHelper(writer, "Compression").Set(compression);
     writer->UpdateVTKObjects();
     writer->Delete();
 
@@ -681,6 +691,7 @@ bool pqAnimationManager::saveAnimation()
   writer->SetMagnification(magnification);
   writer->SetAnimationScene(sceneProxy);
   writer->SetFrameRate(dialogUI.frameRate->value());
+  writer->SetCompression(compression);
 
   pqProgressManager* progress_manager = 
     pqApplicationCore::instance()->getProgressManager();

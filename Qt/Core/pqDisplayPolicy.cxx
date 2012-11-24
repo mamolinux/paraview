@@ -40,6 +40,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMSourceProxy.h"
 #include "vtkSMViewProxy.h"
 #include "vtkStructuredData.h"
+#include "vtkSMPropertyHelper.h"
 
 #include <QtDebug>
 #include <QString>
@@ -52,7 +53,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqRenderView.h"
 #include "pqServer.h"
 #include "pqSpreadSheetView.h"
-#include "pqTwoDRenderView.h"
 #include "pqXYBarChartView.h"
 #include "pqXYChartView.h"
 
@@ -72,7 +72,8 @@ QString pqDisplayPolicy::getPreferredViewType(pqOutputPort* opPort,
 {
   QString view_type = QString::null;
 
-  if (!opPort)
+  if (!opPort ||
+    opPort->getServer()->getResource().scheme() == "catalyst")
     {
     return view_type;
     }
@@ -137,21 +138,6 @@ QString pqDisplayPolicy::getPreferredViewType(pqOutputPort* opPort,
   vtkPVDataInformation* datainfo = opPort->getDataInformation();
   QString className = datainfo?  datainfo->GetDataClassName() : QString();
 
-  // * Check if we should create the 2D view.
-  if ((className == "vtkImageData" || className == "vtkUniformGrid") &&
-    datainfo->GetCompositeDataClassName()==0)
-    {
-    int extent[6];
-    datainfo->GetExtent(extent);
-    int temp[6]={0, 0, 0, 0, 0, 0};
-    int dimensionality = vtkStructuredData::GetDataDimension(
-      vtkStructuredData::SetExtent(extent, temp));
-    if (dimensionality == 2)
-      {
-      return pqTwoDRenderView::twoDRenderViewType();
-      }
-    }
-
   // Show table in spreadsheet view by default (unless the table is to be
   // treated as a "string" source).
   if (className == "vtkTable" && !is_text)
@@ -168,6 +154,12 @@ QString pqDisplayPolicy::getPreferredViewType(pqOutputPort* opPort,
 pqView* pqDisplayPolicy::getPreferredView(
   pqOutputPort* opPort, pqView* currentView) const
 {
+  if (opPort && opPort->getServer() &&
+    opPort->getServer()->getResource().scheme() == "catalyst")
+    {
+    return 0;
+    }
+
   pqObjectBuilder* builder =
     pqApplicationCore::instance()->getObjectBuilder();
   QString view_type = this->getPreferredViewType(opPort, true);
@@ -203,6 +195,13 @@ pqView* pqDisplayPolicy::getPreferredView(
       currentView = builder->createView(pqRenderView::renderViewType(),
         opPort->getServer());
       }
+    }
+
+  // Try to provide the best interaction mode to it if possible
+  pqRenderView* view = qobject_cast<pqRenderView*>(currentView);
+  if(view && 0 == vtkSMPropertyHelper(view->getProxy(), "Representations").GetNumberOfElements())
+    {
+    view->updateInteractionMode(opPort);
     }
 
   // No hints. We don't know what type of view is suitable
@@ -246,6 +245,12 @@ pqDataRepresentation* pqDisplayPolicy::setRepresentationVisibility(
   if (!opPort)
     {
     // Cannot really repr a NULL source.
+    return 0;
+    }
+
+  if (opPort->getServer() &&
+    opPort->getServer()->getResource().scheme() == "catalyst")
+    {
     return 0;
     }
 
@@ -318,6 +323,20 @@ pqDisplayPolicy::VisibilityState pqDisplayPolicy::getVisibility(
       // No repr exists, not can one be created.
       return NotApplicable;
       }
+    }
+
+
+  // If the port is on a CatalystSession or it hasn't been initialized yet,
+  // it has "no visiblily", so to speak.
+  if (port && port->getServer() &&
+    port->getServer()->getResource().scheme() == "catalyst")
+    {
+    return NotApplicable;
+    }
+  if (port && port->getSource() &&
+    port->getSource()->modifiedState() == pqProxy::UNINITIALIZED)
+    {
+    return NotApplicable;
     }
 
   // Default behavior if no view is present

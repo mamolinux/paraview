@@ -34,7 +34,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <QObject>
 #include <QAction>
-#include "pqApplicationComponentsExport.h"
+#include "pqApplicationComponentsModule.h"
 
 /// @defgroup Reactions ParaView Reactions
 /// ParaView client relies of a collection of reactions that autonomous entities
@@ -59,6 +59,9 @@ public:
     {
     return qobject_cast<QAction*>(this->parent());
     }
+
+signals:
+  void enableStateToggled(bool enabled);
 
 protected slots:
   /// Called when the action is triggered.
