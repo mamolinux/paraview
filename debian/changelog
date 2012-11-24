@@ -1,3 +1,12 @@
+paraview (3.98~rc3-exp1) experimental; urgency=low
+
+  * [65ee5c1] Remove qt4-dev-tools from Depends of paraview. 
+              Thanks to Torquil Macdonald Sørensen <torquil@gmail.com>. 
+  * [ec2f02b] Imported Upstream version 3.98~rc3
+  * [4f57393] Update/remove patches.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Sat, 24 Nov 2012 17:47:29 +0100
+
 paraview (3.14.1-7) unstable; urgency=low
 
   [ Anton Gladky ]
