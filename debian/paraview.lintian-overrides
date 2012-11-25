@@ -3,3 +3,5 @@
 paraview binary: embedded-library usr/lib/paraview/libvtkftgl.so.pv3.14: ftgl
 paraview: postinst-has-useless-call-to-ldconfig
 paraview: postrm-has-useless-call-to-ldconfig
+paraview: binary-or-shlib-defines-rpath 
+
