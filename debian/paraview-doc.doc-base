@@ -20,5 +20,5 @@ Abstract: Parallel Visualization Application. Comprehensive documentation
 Section: Science/Data Analysis
 
 Format: HTML
-Index: /usr/share/doc/paraview-doc/index.html
-Files: /usr/share/doc/paraview-doc/*
+Index: /usr/share/doc/paraview-doc/Book/Book_Chapter_01_Intro.html
+Files: /usr/share/doc/paraview-doc/Book/*
