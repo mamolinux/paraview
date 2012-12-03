@@ -39,8 +39,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqPropertyWidget.h"
 
-struct pqPropertiesPanelItem
+class pqPropertiesPanelItem
 {
+public:
   QString Name;
   QLabel *LabelWidget;
   pqPropertyWidget *PropertyWidget;
