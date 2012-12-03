@@ -1,3 +1,9 @@
+paraview (3.98.0-1~exp1) experimental; urgency=low
+
+  * [f77524a] Imported Upstream version 3.98.0
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Mon, 03 Dec 2012 23:45:25 +0100
+
 paraview (3.98~rc3-1~exp1) experimental; urgency=low
 
   * [65ee5c1] Remove qt4-dev-tools from Depends of paraview. 
