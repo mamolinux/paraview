@@ -47,13 +47,17 @@ void vtkPlotPoints3D::PrintSelf(ostream &os, vtkIndent indent)
 bool vtkPlotPoints3D::Paint(vtkContext2D *painter)
 {
   if (!this->Visible || this->Points.size() == 0)
+    {
     return false;
+    }
 
   // Get the 3D context.
   vtkContext3D *context = painter->GetContext3D();
 
   if (!context)
+    {
     return false;
+    }
 
   this->Update();
 

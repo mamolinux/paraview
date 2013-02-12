@@ -14,13 +14,15 @@
 =========================================================================*/
 #include "vtkHyperTreeGridAxisCut.h"
 
+#include "vtkBitArray.h"
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
+#include "vtkDataSetAttributes.h"
+#include "vtkHyperTreeGrid.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
-#include "vtkCellData.h"
-#include "vtkHyperTreeGrid.h"
+#include "vtkPointData.h"
 #include "vtkPolyData.h"
 
 vtkStandardNewMacro(vtkHyperTreeGridAxisCut);
@@ -28,135 +30,102 @@ vtkStandardNewMacro(vtkHyperTreeGridAxisCut);
 //-----------------------------------------------------------------------------
 vtkHyperTreeGridAxisCut::vtkHyperTreeGridAxisCut()
 {
-  this->Points = 0;
-  this->Cells = 0;
   this->Input = 0;
   this->Output = 0;
 
-  this->PlanePosition = 0.0;
+  this->InData = 0;
+  this->OutData = 0;
+
+  this->Points = 0;
+  this->Cells = 0;
+
+  this->PlanePosition = 0.;
   this->PlaneNormalAxis = 0;
 }
 
 //-----------------------------------------------------------------------------
-void vtkHyperTreeGridAxisCut::ProcessTrees()
+vtkHyperTreeGridAxisCut::~vtkHyperTreeGridAxisCut()
 {
-  // TODO: MTime on generation of this table.
-  this->Input->GenerateSuperCursorTraversalTable();
-
-  // Primal corner points
-  this->Points = vtkPoints::New();
-  this->Cells = vtkCellArray::New();
-
-  // Iterate over all hyper trees
-  int* gridSize = this->Input->GetGridSize();
-  for ( int k = 0; k < gridSize[2]; ++ k )
+  if ( this->Points )
     {
-    for ( int j = 0; j < gridSize[1]; ++ j )
-      {
-        for ( int i = 0; i < gridSize[0]; ++ i )
-        {
-        // Storage for super cursors
-        vtkHyperTreeSuperCursor superCursor;
+    this->Points->Delete();
+    this->Points = 0;
+    }
 
-        // Initialize center cursor
-        this->Input->InitializeSuperCursor(&superCursor, i, j, k );
-
-        // Traverse and populate dual recursively
-        this->RecursiveProcessTree( &superCursor );
-        } // i
-      } // j
-    } // k
-
-  if ( this->Input->GetDimension() == 1 )
+  if ( this->Cells )
     {
-    this->Output->SetLines( this->Cells );
+    this->Cells->Delete();
+    this->Cells = 0;
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkHyperTreeGridAxisCut::PrintSelf( ostream& os, vtkIndent indent )
+{
+  this->Superclass::PrintSelf( os, indent );
+
+  if( this->Input )
+    {
+    os << indent << "Input:\n";
+    this->Input->PrintSelf( os, indent.GetNextIndent() );
     }
   else
     {
-    this->Output->SetPolys( this->Cells );
+    os << indent << "Input: ( none )\n";
     }
 
-  this->Output->SetPoints( this->Points );
-  this->Points->Delete();
-  this->Points = 0;
-  this->Cells->Delete();
-  this->Cells = 0;
-}
-
-
-//----------------------------------------------------------------------------
-void vtkHyperTreeGridAxisCut::AddFace( vtkIdType inId, double* origin, 
-                                       double* size, double offset0,
-                                       int axis0, int axis1, int axis2 )
-{
-  vtkIdType ids[4];
-  double pt[3];
-  pt[0] = origin[0];
-  pt[1] = origin[1];
-  pt[2] = origin[2];
-  pt[axis0] += size[axis0] * offset0;
-
-  ids[0] = this->Points->InsertNextPoint( pt );
-  pt[axis1] += size[axis1];
-  ids[1] = this->Points->InsertNextPoint( pt );
-  pt[axis2] += size[axis2];
-  ids[2] = this->Points->InsertNextPoint( pt );
-  pt[axis1] = origin[axis1];
-  ids[3] = this->Points->InsertNextPoint( pt );
-
-  vtkIdType outId = this->Cells->InsertNextCell( 4, ids );
-  this->Output->GetCellData()->CopyData( this->Input->GetCellData(), inId, outId );
-}
-
-//----------------------------------------------------------------------------
-void vtkHyperTreeGridAxisCut::RecursiveProcessTree( vtkHyperTreeSuperCursor* superCursor )
-{
-  // Terminate if the node does not touch the plane.
-  if ( superCursor->Origin[this->PlaneNormalAxis] > this->PlanePosition ||
-       superCursor->Origin[this->PlaneNormalAxis] + superCursor->Size[this->PlaneNormalAxis]
-       < this->PlanePosition )
+  if( this->Output )
     {
-    return;
+    os << indent << "Output:\n";
+    this->Output->PrintSelf( os, indent.GetNextIndent() );
+    }
+  else
+    {
+    os << indent << "Output: ( none )\n";
     }
 
-  // If we are at a leaf, create the outer surfaces.
-  if ( superCursor->GetCursor( 0 )->GetIsLeaf() )
+  if( this->InData )
     {
-    vtkIdType inId = superCursor->GetCursor( 0 )->GetGlobalLeafIndex();
-    double k = this->PlanePosition-superCursor->Origin[this->PlaneNormalAxis];
-    k = k / superCursor->Size[this->PlaneNormalAxis];
-    int axis1, axis2;
-    switch ( this->PlaneNormalAxis )
-      {
-      case 0:
-        axis1 = 1;
-        axis2 = 2;
-        break;
-      case 1:
-        axis1 = 0;
-        axis2 = 2;
-        break;
-      case 2:
-        axis1 = 0;
-        axis2 = 1;
-        break;
-      default:
-        vtkErrorMacro( "Bad Axis." );
-        return;
-      }
-    this->AddFace( inId, superCursor->Origin, 
-                   superCursor->Size, k, this->PlaneNormalAxis, axis1, axis2 );
-    return;
+    os << indent << "InData:\n";
+    this->InData->PrintSelf( os, indent.GetNextIndent() );
+    }
+  else
+    {
+    os << indent << "InData: ( none )\n";
     }
 
-  // Not a leaf.  Recurse children to leaves.
-  int numChildren = this->Input->GetNumberOfChildren();
-  for ( int child = 0; child < numChildren; ++ child )
+  if( this->OutData )
     {
-    vtkHyperTreeSuperCursor newSuperCursor;
-    this->Input->InitializeSuperCursorChild( superCursor,&newSuperCursor, child );
-    this->RecursiveProcessTree( &newSuperCursor );
+    os << indent << "OutData:\n";
+    this->OutData->PrintSelf( os, indent.GetNextIndent() );
     }
+  else
+    {
+    os << indent << "OutData: ( none )\n";
+    }
+
+  if( this->Points )
+    {
+    os << indent << "Points:\n";
+    this->Points->PrintSelf( os, indent.GetNextIndent() );
+    }
+  else
+    {
+    os << indent << "Points: ( none )\n";
+    }
+
+  if( this->Cells )
+    {
+    os << indent << "Cells:\n";
+    this->Cells->PrintSelf( os, indent.GetNextIndent() );
+    }
+  else
+    {
+    os << indent << "Cells: ( none )\n";
+    }
+
+  os << indent << "Plane Normal Axis : " << this->PlaneNormalAxis << endl;
+  os << indent << "Plane Position : " << this->PlanePosition << endl;
 }
 
 //-----------------------------------------------------------------------------
@@ -186,26 +155,13 @@ int vtkHyperTreeGridAxisCut::RequestData( vtkInformation*,
     return 0;
     }
 
-  // Ensure that primal grid API is used for hyper trees
-  int inputDualFlagIsOn = this->Input->GetDualGridFlag();
-  if ( inputDualFlagIsOn )
-    {
-    this->Input->SetDualGridFlag( 0 );
-    }
-
   // Initialize output cell data
-  vtkCellData *outCD = this->Output->GetCellData();
-  vtkCellData *inCD = this->Input->GetCellData();
-  outCD->CopyAllocate( inCD );
+  this->InData = static_cast<vtkDataSetAttributes*>( this->Input->GetPointData() );
+  this->OutData = static_cast<vtkDataSetAttributes*>( this->Output->GetCellData() );
+  this->OutData->CopyAllocate( this->InData );
 
   // Cut through hyper tree grid
   this->ProcessTrees();
-
-  // Return duality flag of input to its original state
-  if ( inputDualFlagIsOn )
-    {
-    this->Input->SetDualGridFlag( 1 );
-    }
 
   // Clean up
   this->Input = 0;
@@ -216,48 +172,142 @@ int vtkHyperTreeGridAxisCut::RequestData( vtkInformation*,
   return 1;
 }
 
-//----------------------------------------------------------------------------
-void vtkHyperTreeGridAxisCut::PrintSelf( ostream& os, vtkIndent indent )
+//-----------------------------------------------------------------------------
+void vtkHyperTreeGridAxisCut::ProcessTrees()
 {
-  this->Superclass::PrintSelf( os, indent );
+  // TODO: MTime on generation of this table.
+  this->Input->GenerateSuperCursorTraversalTable();
 
-  if( this->Input )
+  // Primal corner points
+  this->Points = vtkPoints::New();
+  this->Cells = vtkCellArray::New();
+
+  // Iterate over all hyper trees
+  unsigned int index = 0;
+  unsigned int* gridSize = this->Input->GetGridSize();
+  for ( unsigned int k = 0; k < gridSize[2]; ++ k )
     {
-    os << indent << "Input:\n";
-    this->Input->PrintSelf( os, indent.GetNextIndent() );
+    for ( unsigned int j = 0; j < gridSize[1]; ++ j )
+      {
+        for ( unsigned int i = 0; i < gridSize[0]; ++ i, ++ index )
+        {
+        // Storage for super cursors
+        vtkHyperTreeGrid::vtkHyperTreeGridSuperCursor superCursor;
+
+        // Initialize center cursor
+        this->Input->InitializeSuperCursor( &superCursor, i, j, k, index );
+
+        // Traverse and populate dual recursively
+        this->RecursiveProcessTree( &superCursor );
+        } // i
+      } // j
+    } // k
+
+
+  // Set output geometry and topology
+  this->Output->SetPoints( this->Points );
+  this->Output->SetPolys( this->Cells );
+}
+
+//----------------------------------------------------------------------------
+void vtkHyperTreeGridAxisCut::AddFace( vtkIdType inId, double* origin,
+                                       double* size, double offset0,
+                                       int axis0, int axis1, int axis2 )
+{
+  // Generate 4 points
+  double pt[3];
+  memcpy( pt, origin, 3 * sizeof(double) );
+  pt[axis0] += size[axis0] * offset0;
+
+  // Storage for cell IDs
+  vtkIdType ids[4];
+  ids[0] = this->Points->InsertNextPoint( pt );
+  pt[axis1] += size[axis1];
+  ids[1] = this->Points->InsertNextPoint( pt );
+  pt[axis2] += size[axis2];
+  ids[2] = this->Points->InsertNextPoint( pt );
+  pt[axis1] = origin[axis1];
+  ids[3] = this->Points->InsertNextPoint( pt );
+
+  vtkIdType outId = this->Cells->InsertNextCell( 4, ids );
+  this->OutData->CopyData( this->InData, inId, outId );
+}
+
+//----------------------------------------------------------------------------
+void vtkHyperTreeGridAxisCut::RecursiveProcessTree( void* cursor )
+{
+  vtkHyperTreeGrid::vtkHyperTreeGridSuperCursor* superCursor =
+    static_cast<vtkHyperTreeGrid::vtkHyperTreeGridSuperCursor*>( cursor );
+
+  // Get cursor at super cursor center
+  vtkHyperTreeGrid::vtkHyperTreeSimpleCursor* cursor0 = superCursor->GetCursor( 0 );
+
+  if ( cursor0->IsLeaf() )
+    {
+    // Cursor is a leaf
+    ProcessLeaf3D( cursor );
     }
   else
     {
-    os << indent << "Input: ( none )\n";
+    // If cursor is not at leaf, recurse to all children
+    int numChildren = this->Input->GetNumberOfChildren();
+    for ( int child = 0; child < numChildren; ++ child )
+      {
+      vtkHyperTreeGrid::vtkHyperTreeGridSuperCursor newSuperCursor;
+      this->Input->InitializeSuperCursorChild( superCursor,&newSuperCursor, child );
+      this->RecursiveProcessTree( &newSuperCursor );
+      }
     }
-  if( this->Output )
+}
+
+//----------------------------------------------------------------------------
+void vtkHyperTreeGridAxisCut::ProcessLeaf3D( void* sc )
+{
+  // Get cursor at super cursor center
+  vtkHyperTreeGrid::vtkHyperTreeGridSuperCursor* superCursor =
+    static_cast<vtkHyperTreeGrid::vtkHyperTreeGridSuperCursor*>( sc );
+  vtkHyperTreeGrid::vtkHyperTreeSimpleCursor* cursor0 = superCursor->GetCursor( 0 );
+
+  // Cursor is a leaf, retrieve its global index
+  vtkIdType inId = cursor0->GetGlobalLeafIndex();
+
+  // If leaf is masked, skip it
+  if ( this->Input->GetMaterialMask()->GetTuple1( inId ) )
     {
-    os << indent << "Output:\n";
-    this->Output->PrintSelf( os, indent.GetNextIndent() );
-    }
-  else
-    {
-    os << indent << "Output: ( none )\n";
-    }
-  if( this->Points )
-    {
-    os << indent << "Points:\n";
-    this->Points->PrintSelf( os, indent.GetNextIndent() );
-    }
-  else
-    {
-    os << indent << "Points: ( none )\n";
-    }
-  if( this->Cells )
-    {
-    os << indent << "Cells:\n";
-    this->Cells->PrintSelf( os, indent.GetNextIndent() );
-    }
-  else
-    {
-    os << indent << "Cells: ( none )\n";
+    return;
     }
 
-  os << indent << "Plane Normal Axis : " << this->PlaneNormalAxis << endl;
-  os << indent << "Plane Position : " << this->PlanePosition << endl;
+  // Terminate if the node does not touch the plane.
+  if ( superCursor->Origin[this->PlaneNormalAxis] > this->PlanePosition ||
+    ( superCursor->Origin[this->PlaneNormalAxis] +
+    superCursor->Size[this->PlaneNormalAxis] < this->PlanePosition ) )
+    {
+    return;
+    }
+
+  // Create rectangles at plane/grid intersection
+  double k = ( this->PlanePosition - superCursor->Origin[this->PlaneNormalAxis] ) /
+    superCursor->Size[this->PlaneNormalAxis];
+  int axis1, axis2;
+  switch ( this->PlaneNormalAxis )
+    {
+    case 0:
+      axis1 = 1;
+      axis2 = 2;
+      break;
+    case 1:
+      axis1 = 0;
+      axis2 = 2;
+      break;
+    case 2:
+      axis1 = 0;
+      axis2 = 1;
+      break;
+    default:
+      vtkErrorMacro( "Bad Axis." );
+      return;
+    }
+
+  this->AddFace( inId, superCursor->Origin, superCursor->Size,
+    k, this->PlaneNormalAxis, axis1, axis2 );
 }

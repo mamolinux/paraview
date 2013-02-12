@@ -85,11 +85,11 @@ void vtkWin32OpenGLRenderWindow::Clean()
   GLuint id;
 
   /* finish OpenGL rendering */
-  if (this->ContextId)
+  if (this->OwnContext && this->ContextId)
     {
     this->MakeCurrent();
 
-    /* first delete all the old lights */
+     /* first delete all the old lights */
     for (short cur_light = GL_LIGHT0; cur_light < GL_LIGHT0+VTK_MAX_LIGHTS; cur_light++)
       {
       glDisable((GLenum)cur_light);
@@ -127,8 +127,9 @@ void vtkWin32OpenGLRenderWindow::Clean()
       {
       vtkErrorMacro("wglDeleteContext failed in Clean(), error: " << GetLastError());
       }
-    this->ContextId = NULL;
     }
+  this->ContextId = NULL;
+
   if (this->Palette)
     {
     SelectPalette(this->DeviceContext, this->OldPalette, FALSE); // SVA delete the old palette
@@ -209,6 +210,22 @@ int vtkWin32OpenGLRenderWindow::GetEventPending()
     }
 
   return 0;
+}
+
+// ----------------------------------------------------------------------------
+bool vtkWin32OpenGLRenderWindow::InitializeFromCurrentContext()
+{
+  HGLRC currentContext = wglGetCurrentContext();
+  if (currentContext != NULL)
+    {
+    this->SetWindowId(WindowFromDC(wglGetCurrentDC()));
+    this->SetDeviceContext(wglGetCurrentDC());
+    this->SetContextId(currentContext);
+    this->OpenGLInit();
+    this->OwnContext = 0;
+    return true;
+    }
+  return false;
 }
 
 // ----------------------------------------------------------------------------
@@ -886,6 +903,35 @@ void vtkWin32OpenGLRenderWindow::InitializeApplication()
 
 void vtkWin32OpenGLRenderWindow::CreateAWindow()
 {
+
+  WNDCLASS wndClass;
+  // has the class been registered ?
+#ifdef UNICODE
+  if (!GetClassInfo(this->ApplicationInstance,L"vtkOpenGL",&wndClass))
+#else
+  if (!GetClassInfo(this->ApplicationInstance,"vtkOpenGL",&wndClass))
+#endif
+    {
+    wndClass.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
+    wndClass.lpfnWndProc = vtkWin32OpenGLRenderWindow::WndProc;
+    wndClass.cbClsExtra = 0;
+    wndClass.hInstance = this->ApplicationInstance;
+    wndClass.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    wndClass.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wndClass.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+    wndClass.lpszMenuName = NULL;
+#ifdef UNICODE
+    wndClass.lpszClassName = L"vtkOpenGL";
+#else
+    wndClass.lpszClassName = "vtkOpenGL";
+#endif
+    // vtk doesn't use the first extra vtkLONG's worth of bytes,
+    // but app writers may want them, so we provide them. VTK
+    // does use the second vtkLONG's worth of bytes of extra space.
+    wndClass.cbWndExtra = 2 * sizeof(vtkLONG);
+    RegisterClass(&wndClass);
+    }
+
   if(this->WindowIdReferenceCount == 0)
     {
     static int count = 1;
@@ -893,7 +939,6 @@ void vtkWin32OpenGLRenderWindow::CreateAWindow()
 
     if (!this->WindowId)
       {
-      WNDCLASS wndClass;
       this->DeviceContext = 0;
 
       int len = static_cast<int>(strlen("Visualization Toolkit - Win32OpenGL #"))
@@ -903,33 +948,6 @@ void vtkWin32OpenGLRenderWindow::CreateAWindow()
       sprintf(windowName,"Visualization Toolkit - Win32OpenGL #%i",count++);
       this->SetWindowName(windowName);
       delete [] windowName;
-
-      // has the class been registered ?
-#ifdef UNICODE
-      if (!GetClassInfo(this->ApplicationInstance,L"vtkOpenGL",&wndClass))
-#else
-        if (!GetClassInfo(this->ApplicationInstance,"vtkOpenGL",&wndClass))
-#endif
-          {
-          wndClass.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
-          wndClass.lpfnWndProc = vtkWin32OpenGLRenderWindow::WndProc;
-          wndClass.cbClsExtra = 0;
-          wndClass.hInstance = this->ApplicationInstance;
-          wndClass.hIcon = LoadIcon(NULL, IDI_APPLICATION);
-          wndClass.hCursor = LoadCursor(NULL, IDC_ARROW);
-          wndClass.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-          wndClass.lpszMenuName = NULL;
-#ifdef UNICODE
-          wndClass.lpszClassName = L"vtkOpenGL";
-#else
-          wndClass.lpszClassName = "vtkOpenGL";
-#endif
-          // vtk doesn't use the first extra vtkLONG's worth of bytes,
-          // but app writers may want them, so we provide them. VTK
-          // does use the second vtkLONG's worth of bytes of extra space.
-          wndClass.cbWndExtra = 2 * sizeof(vtkLONG);
-          RegisterClass(&wndClass);
-          }
 
 #ifdef UNICODE
       wchar_t *wname = new wchar_t [mbstowcs(NULL, this->WindowName, 32000)+1];
@@ -968,19 +986,25 @@ void vtkWin32OpenGLRenderWindow::CreateAWindow()
           {
           style = WS_POPUP | WS_CLIPCHILDREN /*| WS_CLIPSIBLINGS*/;
           }
+        RECT r;
+        r.left = x;
+        r.top = y;
+        r.right = r.left + width;
+        r.bottom = r.top + height;
+        BOOL result = AdjustWindowRect( &r, style, FALSE );
+        if (!result)
+          {
+          vtkErrorMacro("AdjustWindowRect failed, error: " << GetLastError());
+          }
 #ifdef UNICODE
         this->WindowId = CreateWindow(
           L"vtkOpenGL", wname, style,
-          x,y, width+2*GetSystemMetrics(SM_CXFRAME),
-          height+2*GetSystemMetrics(SM_CYFRAME)
-          +GetSystemMetrics(SM_CYCAPTION),
+          x, y, r.right-r.left, r.bottom-r.top,
           NULL, NULL, this->ApplicationInstance, NULL);
 #else
         this->WindowId = CreateWindow(
           "vtkOpenGL", this->WindowName, style,
-          x,y, width+2*GetSystemMetrics(SM_CXFRAME),
-          height+2*GetSystemMetrics(SM_CYFRAME)
-          +GetSystemMetrics(SM_CYCAPTION),
+          x, y, r.right-r.left, r.bottom-r.top,
           NULL, NULL, this->ApplicationInstance, NULL);
 #endif
         }

@@ -61,6 +61,7 @@ signals:
 
 protected slots:
   void updateProperty();
+  void delayedUpdateProperty(bool check_state);
 
 protected:
   /// overridden to handle QDynamicPropertyChangeEvent when properties are

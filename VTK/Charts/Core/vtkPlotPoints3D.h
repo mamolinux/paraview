@@ -18,6 +18,10 @@
 // .SECTION Description
 // 3D scatter plot.
 //
+// .SECTION See Also
+// vtkPlotLine3D
+// vtkPlotPoints
+//
 
 #ifndef __vtkPlotPoints3D_h
 #define __vtkPlotPoints3D_h
@@ -46,8 +50,8 @@ protected:
 private:
   vtkPlotPoints3D(const vtkPlotPoints3D &); // Not implemented.
   void operator=(const vtkPlotPoints3D &); // Not implemented.
-
 //ETX
+
 };
 
 #endif //__vtkPlotPoints3D_h

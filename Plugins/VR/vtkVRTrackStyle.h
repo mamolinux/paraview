@@ -49,8 +49,7 @@ public:
   vtkTypeMacro(vtkVRTrackStyle, vtkVRInteractorStyle)
   void PrintSelf(ostream &os, vtkIndent indent);
 
-  virtual bool Configure(vtkPVXMLElement* child, vtkSMProxyLocator*);
-  virtual vtkPVXMLElement* SaveConfiguration() const;
+  virtual int GetControlledPropertySize() { return 16; }
 
 protected:
   vtkVRTrackStyle();

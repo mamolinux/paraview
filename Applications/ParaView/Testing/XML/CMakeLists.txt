@@ -64,6 +64,7 @@ SET (TESTS_WITH_BASELINES
   ${CMAKE_CURRENT_SOURCE_DIR}/CalcParens.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Calculator.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/CameraLink.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/ChartAxisRangeAndLabels.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Clip.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/NewColorEditor1.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/ColorEditor2.xml
@@ -71,6 +72,8 @@ SET (TESTS_WITH_BASELINES
   ${CMAKE_CURRENT_SOURCE_DIR}/ColorEditor4.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/CategoricalColorScalarBar1.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/ComparativeVisPanel.xml
+  # disabling overlay test for now. It has issues with Time 0.
+  #  ${CMAKE_CURRENT_SOURCE_DIR}/ComparativeOverlay.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/CompositeSurfaceSelection.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Contour.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/ContourRange.xml
@@ -216,10 +219,13 @@ set(AnimatePipelineTime_USE_NEW_PANELS TRUE)
 set(CalcParens_USE_NEW_PANELS TRUE)
 set(Calculator_USE_NEW_PANELS TRUE)
 set(CameraLink_USE_NEW_PANELS TRUE)
+set(ChartAxisRangeAndLabels_USE_NEW_PANELS TRUE)
 set(Clip_USE_NEW_PANELS TRUE)
 set(ColorEditor2_USE_NEW_PANELS TRUE)
 set(ColorEditor4_USE_NEW_PANELS TRUE)
 set(CompositeSurfaceSelection_USE_NEW_PANELS TRUE)
+set(ComparativeVisPanel_USE_NEW_PANELS TRUE)
+set(ComparativeOverlay_USE_NEW_PANELS TRUE)
 set(ContourRange_USE_NEW_PANELS TRUE)
 set(Contour_USE_NEW_PANELS TRUE)
 set(CreateDelete_USE_NEW_PANELS TRUE)
@@ -382,10 +388,12 @@ SET (PropertyConversion3_BREAK TRUE)
 set (ReadXMLPolyDataFileSeries_BREAK TRUE)
 set (ExodusXML_BREAK TRUE)
 SET (ComparativeVisPanel_BREAK TRUE)
+SET (ComparativeOverlay_BREAK TRUE)
 SET (SpreadSheet1_BREAK TRUE)
 SET (SPTimeseries_BREAK TRUE)
 SET (XYChart_BREAK TRUE)
 SET (XYHistogram_BREAK TRUE)
+set (ChartAxisRangeAndLabels_BREAK TRUE)
 
 SET(ExtractLevel_BREAK TRUE)
 
@@ -401,6 +409,7 @@ SET (UndoRedo4_THRESHOLD 15)
 SET (XYChart_THRESHOLD 150)
 
 SET (XYHistogram_THRESHOLD 60)
+set (ChartAxisRangeAndLabels_THRESHOLD 60)
 
 # The color and opacity are often different on different machines.
 SET (NewColorEditor1_THRESHOLD 60)
@@ -617,13 +626,11 @@ IF (PARAVIEW_DATA_ROOT)
   add_client_tests("pv"
     BASELINE_DIR ${PARAVIEW_DATA_ROOT}/Baseline
     TEST_SCRIPTS ${TESTS_WITH_BASELINES}
-    DATA_DIR     ${PARAVIEW_DATA_ROOT}
   )
 
   add_client_server_tests("pvcs"
     BASELINE_DIR ${PARAVIEW_DATA_ROOT}/Baseline
     TEST_SCRIPTS ${TESTS_WITH_BASELINES}
-    DATA_DIR     ${PARAVIEW_DATA_ROOT}
   )
 
   add_client_server_tests("pvcs"
@@ -634,7 +641,6 @@ IF (PARAVIEW_DATA_ROOT)
     add_client_render_server_tests("pvcrs"
       BASELINE_DIR ${PARAVIEW_DATA_ROOT}/Baseline
       TEST_SCRIPTS ${TESTS_WITH_BASELINES}
-      DATA_DIR     ${PARAVIEW_DATA_ROOT}
     )
 
     add_client_render_server_tests("pvcrs"

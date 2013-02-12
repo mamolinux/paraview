@@ -32,13 +32,17 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqExodusIIVariableSelectionWidget.h"
 
 #include <QDynamicPropertyChangeEvent>
+#include <QList>
 #include <QMap>
 #include <QPixmap>
 #include <QPointer>
+#include <QSet>
 #include <QtDebug>
 
-#include "pqTreeWidgetItemObject.h"
 #include "pqSMAdaptor.h"
+#include "pqTimer.h"
+#include "pqTreeWidgetCheckHelper.h"
+#include "pqTreeWidgetItemObject.h"
 
 namespace
 {
@@ -113,6 +117,13 @@ class pqExodusIIVariableSelectionWidget::pqInternals
 {
 public:
   pqPixmapMap Pixmaps;
+  pqTimer Timer;
+  QSet<QString> KeysToUpdate;
+  bool UpdatingSelectionCheckStates;
+
+  pqInternals() : UpdatingSelectionCheckStates(false)
+  {
+  }
 
   QMap<QString, QList<QPointer<pqTreeWidgetItemObject> > > Items;
   pqTreeWidgetItemObject* findItem(
@@ -129,6 +140,15 @@ public:
     pqTreeWidgetItemObject* item = new pqTreeWidgetItemObject(widget, argument);
     item->setData(0, Qt::ToolTipRole, text);
     item->setData(0, Qt::UserRole, key);
+    // BUG #0013739. If we leave the item User-Checkable, it interferes with the
+    // selection of item and we experience odd behaviors when user clicks on the
+    // check-box or clicks on the name of the item. Hence we make the item
+    // non-user checkable. However, pqTreeWidgetCheckHelper ends up handling the
+    // click as click on the name of the item and hence we still get the item's
+    // checkstate being updated when the user clicks on it. At the same time,
+    // the item gets selected as well and hence the group-check-state-changing
+    // works as well.
+    item->setFlags(item->flags() & (~Qt::ItemIsUserCheckable));
     if (this->Pixmaps.contains(key))
       {
       item->setData(0, Qt::DecorationRole, this->Pixmaps[key]);
@@ -137,7 +157,7 @@ public:
     this->Items[key].push_back(item);
     return item;
     }
-  
+
   // returns the strings for the given key.
   QStringList texts(const QString& key)
     {
@@ -197,7 +217,17 @@ pqExodusIIVariableSelectionWidget::pqExodusIIVariableSelectionWidget(QWidget* pa
   : Superclass(parentObject),
   Internals(new pqInternals())
 {
+  this->Internals->Timer.setSingleShot(true);
+
   this->installEventFilter(this);
+  QObject::connect(&this->Internals->Timer, SIGNAL(timeout()),
+    this, SLOT(updateProperty()));
+
+  // Make a click anywhere on a variable's row change its checked/unchecked state.
+  new pqTreeWidgetCheckHelper(this, 0, this);
+
+  this->setSelectionMode(QAbstractItemView::ContiguousSelection);
+  this->setSelectionBehavior(QAbstractItemView::SelectRows);
 }
 
 //-----------------------------------------------------------------------------
@@ -265,23 +295,56 @@ void pqExodusIIVariableSelectionWidget::setStatus(
 {
   pqTreeWidgetItemObject* item = this->Internals->findItem(this, key, text);
   item->setChecked(value);
+
+  // BUG #13726. To avoid dramatic performance degradation when dealing with
+  // large list of variables, we use a timer to collapse all update requests.
   QObject::connect(item, SIGNAL(checkedStateChanged(bool)),
-    this, SLOT(updateProperty()), Qt::UniqueConnection);
+    this, SLOT(delayedUpdateProperty(bool)), Qt::UniqueConnection);
+}
+
+//-----------------------------------------------------------------------------
+void pqExodusIIVariableSelectionWidget::delayedUpdateProperty(bool check_state)
+{
+  // BUG: 13739. To make toggling of check-states for a bunch of items easier,
+  // we follow the style adopted by GMail: we change the state of all selected
+  // items to match the current items state.
+  if (!this->Internals->UpdatingSelectionCheckStates)
+    {
+    this->Internals->UpdatingSelectionCheckStates = true;
+    foreach (QTreeWidgetItem* selItem, this->selectedItems())
+      {
+      bool item_state = selItem->checkState(0) == Qt::Unchecked? false : true;
+      if (item_state != check_state)
+        {
+        selItem->setCheckState(0, check_state? Qt::Checked : Qt::Unchecked);
+        }
+      }
+    this->Internals->UpdatingSelectionCheckStates = false;
+    }
+
+  this->Internals->Timer.start(0);
+  // save the pqTreeWidgetItemObject that fired this signal so we can update
+  // property using its state later.
+  pqTreeWidgetItemObject* item =
+    qobject_cast<pqTreeWidgetItemObject*>(this->sender());
+  if (item)
+    {
+    QString key = item->data(0, Qt::UserRole).toString();
+    this->Internals->KeysToUpdate.insert(key);
+    }
 }
 
 //-----------------------------------------------------------------------------
 void pqExodusIIVariableSelectionWidget::updateProperty()
 {
-  pqTreeWidgetItemObject* item = qobject_cast<pqTreeWidgetItemObject*>(
-    this->sender());
-  if (item)
+  foreach (const QString& key, this->Internals->KeysToUpdate)
     {
-    QString key = item->data(0, Qt::UserRole).toString();
     QVariant newValue = this->Internals->value(key);
     if (this->property(key.toAscii().data()) != newValue)
       {
       this->setProperty(key.toAscii().data(), newValue);
       }
     }
+  this->Internals->KeysToUpdate.clear();
   emit this->widgetModified();
 }

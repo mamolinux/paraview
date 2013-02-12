@@ -12,42 +12,56 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkHyperTreeGridGeometry - Outer surface of HyperTreeGrid
-// .SECTION Description
+// .NAME vtkHyperTreeGridGeometry - Hyper tree grid outer surface
+//
+// .SECTION See Also
+// vtkHyperTreeGrid
+//
+// .SECTION Thanks
+// This class was written by Philippe Pebay and Charles Law, Kitware 2012
+// This work was supported in part by Commissariat a l'Energie Atomique (CEA/DIF)
 
 #ifndef __vtkHyperTreeGridGeometry_h
 #define __vtkHyperTreeGridGeometry_h
 
 #include "vtkFiltersHyperTreeModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
-#include "vtkHyperTreeGrid.h" // We need this because of supercursor
 
-class vtkPoints;
 class vtkCellArray;
+class vtkDataSetAttributes;
+class vtkHyperTreeGrid;
+class vtkPoints;
 
 class VTKFILTERSHYPERTREE_EXPORT vtkHyperTreeGridGeometry : public vtkPolyDataAlgorithm
 {
 public:
-  static vtkHyperTreeGridGeometry *New();
-  vtkTypeMacro(vtkHyperTreeGridGeometry,vtkPolyDataAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  static vtkHyperTreeGridGeometry* New();
+  vtkTypeMacro( vtkHyperTreeGridGeometry, vtkPolyDataAlgorithm );
+  void PrintSelf( ostream&, vtkIndent );
 
 protected:
   vtkHyperTreeGridGeometry();
-  ~vtkHyperTreeGridGeometry() {};
+  ~vtkHyperTreeGridGeometry();
 
-  virtual int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
-  virtual int FillInputPortInformation(int port, vtkInformation *info);
+  virtual int RequestData( vtkInformation*, vtkInformationVector**, vtkInformationVector* );
+  virtual int FillInputPortInformation( int, vtkInformation* );
 
   void ProcessTrees();
-  void RecursiveProcessTree(vtkHyperTreeSuperCursor* superCursor);
+  void RecursiveProcessTree( void* );
+  void ProcessLeaf1D( void* );
+  void ProcessLeaf2D( void* );
+  void ProcessLeaf3D( void* );
+  void AddFace( vtkIdType inId, double* origin, double* size,
+                int offset, int orientation );
 
   vtkHyperTreeGrid* Input;
   vtkPolyData* Output;
+
+  vtkDataSetAttributes* InData;
+  vtkDataSetAttributes* OutData;
+
   vtkPoints* Points;
   vtkCellArray* Cells;
-  void AddFace(vtkIdType inId, double* origin, double* size,
-               int offset0, int axis0, int axis1, int axis2);
 
 private:
   vtkHyperTreeGridGeometry(const vtkHyperTreeGridGeometry&);  // Not implemented.
