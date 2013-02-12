@@ -43,6 +43,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QPointer>
 #include <QFormLayout>
 #include <QStackedLayout>
+#include <QShortcut>
 
 namespace Ui {
   class pqPropertiesPanel;
@@ -95,6 +96,30 @@ public:
   static int autoApplyDelay();
 
 public slots:
+  /// Apply the changes properties to the proxies.
+  ///
+  /// This is triggered when the user clicks the "Apply" button on the
+  /// properties panel.
+  void apply();
+
+  /// Reset the changes made.
+  ///
+  /// This is triggered when the user clicks the "Reset" button on the
+  /// properties panel.
+  void reset();
+
+  /// Deletes the current proxy.
+  ///
+  /// This is triggered when the user clicks the "Delete" button on the
+  /// properties panel.
+  void deleteProxy();
+
+  /// Shows the help dialog.
+  ///
+  /// This is triggered when the user clicks the "?" button on the
+  /// properties panel.
+  void showHelp();
+
   /// Sets the current render view to \p view.
   void setView(pqView *view);
 
@@ -119,26 +144,17 @@ signals:
   void helpRequested(const QString &groupname, const QString &proxyType);
 
 private slots:
-  /// Apply the changes properties to the proxies.
-  void apply();
-
-  /// Reset the changes made.
-  void reset();
-
   /// Removes the proxy.
   void removeProxy(pqPipelineSource *proxy);
-
-  /// Deletes the current proxy.
-  void deleteProxy();
-
-  /// Shows the help dialog.
-  void showHelp();
 
   /// Sets the enabled state of the delete button.
   void handleConnectionChanged(pqPipelineSource *in, pqPipelineSource *out);
 
   /// Called when the search string changes.
   void searchTextChanged(const QString &string);
+
+  /// Called when Esc key is pressed.
+  void clearSearchText();
 
   /// Called when the advanced button is toggled.
   void advancedButtonToggled(bool state);
@@ -160,13 +176,14 @@ private:
   QList<pqPropertiesPanelItem> createWidgetsForProxy(pqProxy *proxy);
 
   /// Returns \c true if \p item should be visible.
-  bool isPanelItemVisible(const pqPropertiesPanelItem &item) const;
+  bool isPanelItemVisible(const pqPropertiesPanelItem &item, bool show_advanced) const;
 
   /// Update information properties and domains.
   void updateInformationAndDomains();
 
 private:
   Ui::pqPropertiesPanel *Ui;
+  QShortcut *esc;
   QPointer<pqView> View;
   QPointer<pqProxy> Proxy;
   QPointer<pqOutputPort> OutputPort;

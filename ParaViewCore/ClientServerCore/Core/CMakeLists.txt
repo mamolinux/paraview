@@ -34,6 +34,7 @@ set (Module_SRCS
   vtkMPIMToNSocketConnection.cxx
   vtkMPIMToNSocketConnectionPortInformation.cxx
   vtkNetworkAccessManager.cxx
+  vtkPConvertSelection.cxx
   vtkProcessModuleAutoMPI.cxx
   vtkProcessModule.cxx
   vtkPVAlgorithmPortsInformation.cxx
@@ -48,6 +49,7 @@ set (Module_SRCS
   vtkPVDisableStackTraceSignalHandler.cxx
   vtkPVEnableStackTraceSignalHandler.cxx
   vtkPVExtractSelection.cxx
+  vtkPVExtractArraysOverTime.cxx
   vtkPVGenericAttributeInformation.cxx
   vtkPVInformation.cxx
   vtkPVMemoryUseInformation.cxx
@@ -84,14 +86,6 @@ if (PARAVIEW_ENABLE_PYTHON)
     vtkPythonProgrammableFilter.cxx
     vtkPythonAnnotationFilter.cxx
     )
-endif()
-
-if (PARAVIEW_USE_MPI)
-  list(APPEND Module_SRCS
-    vtkPVMPICommunicator.cxx)
-  set_source_files_properties(
-    vtkPVMPICommunicator
-    WRAP_EXCLUDE)
 endif()
 
 set_source_files_properties(

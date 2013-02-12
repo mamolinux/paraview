@@ -45,17 +45,13 @@ public:
   vtkTypeMacro(vtkVRControlSlicePositionStyle, vtkVRInteractorStyle)
   void PrintSelf(ostream &os, vtkIndent indent);
 
+  virtual int GetControlledPropertySize() { return 3; }
+
   /// called to update all the remote vtkObjects and perhaps even to render.
   /// Typically processing intensive operations go here. The method should not
   /// be called from within the handler and is reserved to be called from an
   /// external interaction style manager.
   virtual bool Update();
-
-  /// configure the style using the xml configuration.
-  virtual bool Configure(vtkPVXMLElement* child, vtkSMProxyLocator*);
-
-  /// save the xml configuration.
-  virtual vtkPVXMLElement* SaveConfiguration() const;
 
 protected:
   vtkVRControlSlicePositionStyle();
@@ -64,16 +60,9 @@ protected:
   void HandleButton(const vtkVREventData& data);
   void HandleTracker(const vtkVREventData& data);
 
-  void RecordCurrentPosition(const vtkVREventData& data);
-
   bool Enabled;
   bool InitialPositionRecorded;
-  double InitialPos[3];
   double Origin[4];
-
-  vtkNew<vtkTransform> Old;
-  vtkNew<vtkTransform> Tx;
-  vtkNew<vtkTransform> Neo;
   vtkNew<vtkMatrix4x4> InitialInvertedPose;
 
 private:

@@ -14,6 +14,7 @@ PURPOSE.  See the above copyright notice for more information.
 =========================================================================*/
 #include "vtkHyperTreeGridSource.h"
 
+#include "vtkBitArray.h"
 #include "vtkDataArray.h"
 #include "vtkDoubleArray.h"
 #include "vtkHyperTreeGrid.h"
@@ -23,12 +24,14 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
+#include "vtkQuadric.h"
 
 #include <vtksys/ios/sstream>
 
 #include <assert.h>
 
 vtkStandardNewMacro(vtkHyperTreeGridSource);
+vtkCxxSetObjectMacro(vtkHyperTreeGridSource,Quadric,vtkQuadric);
 
 //----------------------------------------------------------------------------
 vtkHyperTreeGridSource::vtkHyperTreeGridSource()
@@ -37,8 +40,7 @@ vtkHyperTreeGridSource::vtkHyperTreeGridSource()
   this->SetNumberOfInputPorts( 0 );
 
   // Grid parameters
-  this->AxisBranchFactor = 2;
-  this->MinimumLevel = 1;
+  this->BranchFactor = 2;
   this->MaximumLevel = 1;
 
   // Grid topology
@@ -48,6 +50,9 @@ vtkHyperTreeGridSource::vtkHyperTreeGridSource()
   this->GridSize[2] = 1;
 
   // Grid geometry
+  this->Origin[0] = 0.;
+  this->Origin[1] = 0.;
+  this->Origin[2] = 0.;
   this->GridScale[0] = 1.;
   this->GridScale[1] = 1.;
   this->GridScale[2] = 1.;
@@ -64,12 +69,26 @@ vtkHyperTreeGridSource::vtkHyperTreeGridSource()
   this->ZCoordinates->SetComponent( 0, 0, 0. );
   this->ZCoordinates->SetComponent( 1, 0, this->GridScale[2] );
 
+  // By default use the descriptor string
+  this->UseDescriptor = true;
+
+  // By default do not use the material mask
+  this->UseMaterialMask = false;
+
   // Grid description
   this->Descriptor = ".";
 
-  // By default expose the primal grid API
-  this->Dual = false;
+  // Material mask
+  this->MaterialMask = "0";
 
+  // Default quadric is a sphere with radius 1
+  this->Quadric = vtkQuadric::New();
+  this->Quadric->SetCoefficients( 1., 1., 1.,
+                                  0., 0., 0.,
+                                  0., 0., 0.,
+                                  -1. );
+
+  // Keep reference to hyper tree grid output
   this->Output = NULL;
 }
 
@@ -93,6 +112,12 @@ vtkHyperTreeGridSource::~vtkHyperTreeGridSource()
     this->ZCoordinates->UnRegister( this );
     this->ZCoordinates = NULL;
     }
+
+  if ( this->Quadric )
+    {
+    this->Quadric->UnRegister( this );
+    this->Quadric = NULL;
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -105,15 +130,19 @@ void vtkHyperTreeGridSource::PrintSelf( ostream& os, vtkIndent indent )
      << this->GridSize[1] <<","
      << this->GridSize[2] << endl;
 
+  os << indent << "Origin: "
+     << this->Origin[0] <<","
+     << this->Origin[1] <<","
+     << this->Origin[2] << endl;
+
   os << indent << "GridScale: "
      << this->GridScale[0] <<","
      << this->GridScale[1] <<","
      << this->GridScale[2] << endl;
 
   os << indent << "MaximumLevel: " << this->MaximumLevel << endl;
-  os << indent << "MinimumLevel: " << this->MinimumLevel << endl;
   os << indent << "Dimension: " << this->Dimension << endl;
-  os << indent << "AxisBranchFactor: " <<this->AxisBranchFactor << endl;
+  os << indent << "BranchFactor: " <<this->BranchFactor << endl;
   os << indent << "BlockSize: " <<this->BlockSize << endl;
 
   if ( this->XCoordinates )
@@ -129,12 +158,18 @@ void vtkHyperTreeGridSource::PrintSelf( ostream& os, vtkIndent indent )
     this->ZCoordinates->PrintSelf( os, indent.GetNextIndent() );
     }
 
+  os << indent << "UseDescriptor: " << this->UseDescriptor << endl;
+  os << indent << "UseMaterialMask: " << this->UseMaterialMask << endl;
   os << indent << "Descriptor: " << this->Descriptor << endl;
-  os << indent << "Dual: " << this->Dual << endl;
-  os << indent << "Output: " << endl;
-
+  os << indent << "MaterialMask: " << this->Descriptor << endl;
   os << indent << "LevelDescriptors: " << this->LevelDescriptors.size() << endl;
+  os << indent << "LevelMaterialMasks: " << this->LevelMaterialMasks.size() << endl;
   os << indent << "LevelCounters: " << this->LevelCounters.size() << endl;
+
+  if ( this->Quadric )
+    {
+    this->Quadric->PrintSelf( os, indent.GetNextIndent() );
+    }
 
   os << indent
      << "Output: ";
@@ -151,6 +186,11 @@ void vtkHyperTreeGridSource::PrintSelf( ostream& os, vtkIndent indent )
 //----------------------------------------------------------------------------
 void vtkHyperTreeGridSource::SetDescriptor( const vtkStdString& string )
 {
+  if ( this->Descriptor == string )
+    {
+    return;
+    }
+
   this->Descriptor = string;
   this->Modified();
 }
@@ -159,6 +199,24 @@ void vtkHyperTreeGridSource::SetDescriptor( const vtkStdString& string )
 vtkStdString vtkHyperTreeGridSource::GetDescriptor()
 {
   return this->Descriptor;
+}
+
+//----------------------------------------------------------------------------
+void vtkHyperTreeGridSource::SetMaterialMask( const vtkStdString& string )
+{
+  if ( this->MaterialMask == string )
+    {
+    return;
+    }
+
+  this->MaterialMask = string;
+  this->Modified();
+}
+
+//----------------------------------------------------------------------------
+vtkStdString vtkHyperTreeGridSource::GetMaterialMask()
+{
+  return this->MaterialMask;
 }
 
 //----------------------------------------------------------------------------
@@ -191,49 +249,9 @@ void vtkHyperTreeGridSource::SetMaximumLevel( unsigned int levels )
     }
 
   this->MaximumLevel = levels;
-
-  // Update minimum level as well if needed
-  if( this->MinimumLevel > levels )
-    {
-    this->MinimumLevel = levels;
-    }
   this->Modified();
 
   assert( "post: is_set" && this->GetMaximumLevel() == levels );
-  assert( "post: min_is_valid" && this->GetMinimumLevel() <= this->GetMaximumLevel() );
-}
-
-
-//----------------------------------------------------------------------------
-// Description:
-// Return the minimal number of levels of systematic subdivision.
-// \post positive_result: result>=0
-unsigned int vtkHyperTreeGridSource::GetMinimumLevel()
-{
-  assert( "post: positive_result" );
-  return this->MinimumLevel;
-}
-
-//----------------------------------------------------------------------------
-// Description:
-// Set the minimal number of levels of systematic subdivision.
-// \pre positive_minLevels: minLevels>=0 && minLevels<this->GetLevels()
-// \post is_set: this->GetMinLevels()==minLevels
-void vtkHyperTreeGridSource::SetMinimumLevel( unsigned int minLevels )
-{
-  if ( minLevels < 1 )
-    {
-    minLevels = 1;
-    }
-
-  if ( this->MinimumLevel == minLevels )
-    {
-    return;
-    }
-
-  this->Modified();
-  this->MinimumLevel = minLevels;
-  assert( "post: is_set" && this->GetMinimumLevel() == minLevels );
 }
 
 //----------------------------------------------------------------------------
@@ -271,9 +289,10 @@ int vtkHyperTreeGridSource::RequestData( vtkInformation*,
     {
     return 0;
     }
+  vtkPointData* outData = this->Output->GetPointData();
 
-  // Initialize descriptor parsing
-  if ( ! this->Initialize() )
+  // When using descriptor-based definition, initialize descriptor parsing
+  if ( this->UseDescriptor && ! this->InitializeFromDescriptor() )
     {
     return 0;
     }
@@ -281,18 +300,18 @@ int vtkHyperTreeGridSource::RequestData( vtkInformation*,
   // Set grid parameters
   this->Output->SetGridSize( this->GridSize );
   this->Output->SetDimension( this->Dimension );
-  this->Output->SetAxisBranchFactor( this->AxisBranchFactor );
-  this->Output->SetDualGridFlag( this->Dual );
+  this->Output->SetBranchFactor( this->BranchFactor );
 
   // Create geometry
-  for ( int i = 0; i < 3; ++ i )
+  for ( unsigned int i = 0; i < 3; ++ i )
     {
-    vtkDoubleArray *coords = vtkDoubleArray::New();
-    int n = this->GridSize[i] + 1;
+    vtkDoubleArray* coords = vtkDoubleArray::New();
+    unsigned int n = this->GridSize[i] + 1;
     coords->SetNumberOfValues( n );
-    for ( int j = 0; j < n; ++ j )
+    for ( unsigned int j = 0; j < n; ++ j )
       {
-      coords->SetValue( j, this->GridScale[i] * static_cast<double>( j ) );
+      double coord = this->Origin[i] + this->GridScale[i] * static_cast<double>( j );
+      coords->SetValue( j, coord );
       }
 
     switch ( i )
@@ -312,49 +331,67 @@ int vtkHyperTreeGridSource::RequestData( vtkInformation*,
     coords->Delete();
     }
 
-  // Prepare array of doubles for cell values
-  vtkDoubleArray* scalars = vtkDoubleArray::New();
-  scalars->SetName( "Cell Value" );
-  scalars->SetNumberOfComponents( 1 );
+  // Prepare array of doubles for depth values
+  vtkDoubleArray* depthArray = vtkDoubleArray::New();
+  depthArray->SetName( "Depth" );
+  depthArray->SetNumberOfComponents( 1 );
   vtkIdType fact = 1;
   for ( unsigned int i = 1; i < this->MaximumLevel; ++ i )
     {
-    fact *= this->AxisBranchFactor;
+    fact *= this->BranchFactor;
     }
-  scalars->Allocate( fact * fact );
+  fact *= fact;
+  depthArray->Allocate( fact );
+  outData->SetScalars( depthArray );
+  depthArray->UnRegister( this );
 
-  // Set leaf (cell) data and clean up
-  this->Output->GetLeafData()->SetScalars( scalars );
-  scalars->UnRegister( this );
+  if ( ! this->UseDescriptor )
+    {
+    // Prepare array of doubles for quadric values
+    vtkDoubleArray* quadricArray = vtkDoubleArray::New();
+    quadricArray->SetName( "Quadric" );
+    quadricArray->SetNumberOfComponents( 1 );
+
+    quadricArray->Allocate( fact );
+    outData->AddArray( quadricArray );
+    quadricArray->UnRegister( this );
+    }
 
   // Iterate over grid of trees
-  int n[3];
-  this->Output->GetGridSize( n );
-  for ( int k = 0; k < n[2]; ++ k )
+  for ( unsigned int k = 0; k < this->GridSize[2]; ++ k )
     {
-    for ( int j = 0; j < n[1]; ++ j )
+    for ( unsigned int j = 0; j < this->GridSize[1]; ++ j )
       {
-      for ( int i = 0; i < n[0]; ++ i )
+      for ( unsigned int i = 0; i < this->GridSize[0]; ++ i )
         {
-        // Calculate global index
-        int index_g = ( k * this->GridSize[1] + j ) * this->GridSize[0] + i;
+        // Calculate tree index
+        int treeIdx = ( k * this->GridSize[1] + j ) * this->GridSize[0] + i;
 
         // Initialize cursor
-        vtkHyperTreeCursor* cursor = this->Output->NewCellCursor( i, j, k );
+        vtkHyperTreeCursor* cursor = this->Output->NewCursor( treeIdx );
         cursor->ToRoot();
 
         // Initialize local cell index
-        int idx[3];
-        idx[0] = idx[1] = idx[2] = 0;
+        int idx[3] = { 0, 0, 0 };
 
         // Retrieve offset into array of scalars and recurse
-        this->Subdivide( cursor,
-                         0,
-                         index_g,
-                         0,
-                         idx,
-                         this->Output->GetLeafData()->GetScalars()->GetNumberOfTuples(),
-                         0 );
+        vtkIdType nt = outData->GetScalars()->GetNumberOfTuples();
+        if ( this->UseDescriptor )
+          {
+          // Subdivide using descriptor
+          this->SubdivideFromDescriptor( cursor, 0, treeIdx, 0, idx, nt, 0 );
+          }
+        else
+          {
+          // Initialize coordinate system for implicit function
+          double origin[3];
+          origin[0] = ( i % this->GridSize[0] ) * this->GridScale[0];
+          origin[1] = ( j % this->GridSize[1] ) * this->GridScale[1];
+          origin[2] = ( k % this->GridSize[2] ) * this->GridScale[2];
+
+          // Subdivide based on quadric implicit function
+          this->SubdivideFromQuadric( cursor, 0, treeIdx, idx, nt, origin, this->GridScale );
+          }
 
         // Clean up
         cursor->UnRegister( this );
@@ -362,41 +399,90 @@ int vtkHyperTreeGridSource::RequestData( vtkInformation*,
       } // j
     } // k
 
+  // Squeeze output data arrays
+  for ( int a = 0; a < outData->GetNumberOfArrays(); ++ a )
+    {
+    outData->GetArray( a )->Squeeze();
+    }
+
   assert( "post: dataset_and_data_size_match" && this->Output->CheckAttributes() == 0 );
 
   return 1;
 }
 
 //-----------------------------------------------------------------------------
-int vtkHyperTreeGridSource::Initialize()
+int vtkHyperTreeGridSource::InitializeFromDescriptor()
 {
-  // Calculate refined block size
-  this->BlockSize = this->AxisBranchFactor;
-  for ( int i = 1; i < this->Dimension; ++ i )
+  // Verify that grid and material specifications are consistent
+  if ( this->UseMaterialMask
+        && this->MaterialMask.size() != this->Descriptor.size() )
     {
-    this->BlockSize *= this->AxisBranchFactor;
+    vtkErrorMacro(<<"Material mask is used but has length "
+                  << this->MaterialMask.size()
+                  << " != "
+                  << this->Descriptor.size()
+                  << " which is the length of the grid descriptor.");
+
+    return 0;
+    }
+
+   // Calculate refined block size
+  this->BlockSize = this->BranchFactor;
+  for ( unsigned int i = 1; i < this->Dimension; ++ i )
+    {
+    this->BlockSize *= this->BranchFactor;
     }
 
   // Calculate total level 0 grid size
   unsigned int nTotal = this->GridSize[0] * this->GridSize[1] * this->GridSize[2];
 
-  // Parse string descriptor
+  // Initialize material mask iterator only if needed
+  vtkStdString::iterator mit;
+  if ( this->UseMaterialMask )
+    {
+    mit = this->MaterialMask.begin();
+    }
+
+  // Parse string descriptor and material mask if used
   unsigned int nRefined = 0;
   unsigned int nLeaves = 0;
   unsigned int nNextLevel = nTotal;
   bool rootLevel = true;
-  vtksys_ios::ostringstream stream;
-  for ( vtkStdString::iterator it = this->Descriptor.begin(); it != this->Descriptor.end(); ++ it )
+  vtksys_ios::ostringstream descriptor;
+  vtksys_ios::ostringstream mask;
+  for ( vtkStdString::iterator dit = this->Descriptor.begin();
+    dit != this->Descriptor.end();  ++ dit )
     {
-    char c = *it;
-    switch ( c )
+    switch ( *dit )
       {
       case ' ':
-        // Space is allowed as benign separator
-        continue;
+        // Space is allowed as separator, verify mask consistenty if needed
+        if ( this->UseMaterialMask && *mit != ' ' )
+          {
+          vtkErrorMacro(<<"Space separators do not match between "
+            "descriptor and material mask.");
+          return 0;
+          }
+
+        // Advance material mask iterator only if needed
+        if ( this->UseMaterialMask )
+          {
+          ++ mit;
+          }
+        continue; // case ' '
+
       case '|':
-        //  A level is complete
-        this->LevelDescriptors.push_back( stream.str().c_str() );
+        //  A level is complete, verify mask consistenty if needed
+        if ( this->UseMaterialMask && *mit != '|' )
+          {
+          vtkErrorMacro(<<"Level separators do not match between "
+            "descriptor and material mask.");
+          return 0;
+          }
+
+        // Store descriptor and material mask for current level
+        this->LevelDescriptors.push_back( descriptor.str().c_str() );
+        this->LevelMaterialMasks.push_back( mask.str().c_str() );
 
         // Check whether cursor is still at rool level
         if ( rootLevel )
@@ -418,12 +504,12 @@ int vtkHyperTreeGridSource::Initialize()
         else
           {
           // Verify that level descriptor cardinality matches expected value
-          if (  stream.str().size() != nNextLevel )
+          if (  descriptor.str().size() != nNextLevel )
             {
             vtkErrorMacro(<<"String level descriptor "
-                          << stream.str().c_str()
+                          << descriptor.str().c_str()
                           << " has cardinality "
-                          << stream.str().size()
+                          << descriptor.str().size()
                           << " which is not expected value of "
                           << nNextLevel);
 
@@ -435,50 +521,77 @@ int vtkHyperTreeGridSource::Initialize()
         nNextLevel = nRefined * this->BlockSize;
 
         // Reset per level values
-        stream.str( "" );
+        descriptor.str( "" );
+        mask.str( "" );
         nRefined = 0;
         nLeaves = 0;
+        break; // case '|'
 
-        break;
       case 'R':
+        //  Refined cell, verify mask consistenty if needed
+        if ( this->UseMaterialMask && *mit == '0' )
+          {
+          vtkErrorMacro(<<"A refined branch must contain material.");
+          return 0;
+          }
         // Refined cell, update branch counter
         ++ nRefined;
 
-        // Append character to per level string
-        stream << c;
+        // Append characters to per level descriptor and material mask if used
+        descriptor << *dit;
+        if ( this->UseMaterialMask )
+          {
+          mask << *mit;
+          }
+        break; // case 'R'
 
-        break;
       case '.':
         // Leaf cell, update leaf counter
         ++ nLeaves;
 
-        // Append character to per level string
-        stream << c;
+        // Append characters to per level descriptor and material mask if used
+        descriptor << *dit;
+        if ( this->UseMaterialMask )
+          {
+          mask << *mit;
+          }
+        break; // case '.'
 
-        break;
       default:
         vtkErrorMacro(<< "Unrecognized character: "
-                      << c
+                      << *dit
                       << " in string "
                       << this->Descriptor);
 
-        return 0;
-      } // switch( c )
-    } // i
+        return 0; // default
+      } // switch( *dit )
+
+    // Advance material mask iterator only if needed
+    if ( this->UseMaterialMask )
+      {
+      ++ mit;
+      }
+    } // dit
 
   // Verify and append last level string
-  if (  stream.str().size() != nNextLevel )
+  if (  descriptor.str().size() != nNextLevel )
     {
     vtkErrorMacro(<<"String level descriptor "
-                  << stream.str().c_str()
+                  << descriptor.str().c_str()
                   << " has cardinality "
-                  << stream.str().size()
+                  << descriptor.str().size()
                   << " which is not expected value of "
                   << nNextLevel);
 
     return 0;
     }
-  this->LevelDescriptors.push_back( stream.str().c_str() );
+
+  // Push per-level descriptor and material mask if used
+  this->LevelDescriptors.push_back( descriptor.str().c_str() );
+  if ( this->UseMaterialMask )
+    {
+    this->LevelMaterialMasks.push_back( mask.str().c_str() );
+    }
 
   // Reset maximum depth if fewer levels are described
   unsigned int nLevels = static_cast<unsigned int>( this->LevelDescriptors.size() );
@@ -497,47 +610,43 @@ int vtkHyperTreeGridSource::Initialize()
 }
 
 //----------------------------------------------------------------------------
-void vtkHyperTreeGridSource::Subdivide( vtkHyperTreeCursor* cursor,
-                                        unsigned int level,
-                                        int index_g,
-                                        int index_l,
-                                        int idx[3],
-                                        int cellIdOffset,
-                                        int parentPos )
+void vtkHyperTreeGridSource::SubdivideFromDescriptor( vtkHyperTreeCursor* cursor,
+                                                      unsigned int level,
+                                                      int treeIdx,
+                                                      int childIdx,
+                                                      int idx[3],
+                                                      int cellIdOffset,
+                                                      int parentPos )
 {
+  // Get handle on leaf scalar data
+  vtkDataArray* depthArray = this->Output->GetPointData()->GetArray( "Depth" );
+
   // Calculate pointer into level descriptor string
-  int pointer = level ? index_l + parentPos * this->BlockSize : index_g;
+  int pointer = level ? childIdx + parentPos * this->BlockSize : treeIdx;
 
-  // Determine whether to subdivide or not
-  bool subdivide = this->LevelDescriptors.at( level ).at( pointer ) == 'R' ? true : false;
-
-  // Check for hard coded minimum and maximum level restrictions
-  if ( level + 1 >= this->MaximumLevel )
-    {
-    subdivide = 0;
-    }
-
-  if ( subdivide )
+  // Subdivide further or stop recursion with terminal leaf
+  if ( level + 1 < this->MaximumLevel
+       && this->LevelDescriptors.at( level ).at( pointer ) == 'R' )
     {
     // Subdivide hyper tree grid leaf
-    this->Output->SubdivideLeaf( cursor, index_g );
+    this->Output->SubdivideLeaf( cursor, treeIdx );
 
-    // Now traverse to children.
-    int xDim, yDim, zDim;
-    xDim = yDim = zDim = 1;
-    if ( this->Dimension == 1 )
+    // Now traverse to children
+    int xDim = 1;
+    int yDim = 1;
+    int zDim = 1;
+    switch ( this->Dimension )
       {
-      xDim = this->AxisBranchFactor;
+      // Warning: Run through is intended! Do NOT add break statements
+      case 3:
+        zDim = this->BranchFactor;
+      case 2:
+        yDim = this->BranchFactor;
+      case 1:
+        xDim = this->BranchFactor;
       }
-    else if ( this->Dimension == 2 )
-      {
-      xDim = yDim = this->AxisBranchFactor;
-      }
-    else if ( this->Dimension == 3 )
-      {
-      xDim = yDim = zDim = this->AxisBranchFactor;
-      }
-    int childIdx = 0;
+
+    int newChildIdx = 0;
     int newIdx[3];
     for ( int z = 0; z < zDim; ++ z )
       {
@@ -550,57 +659,239 @@ void vtkHyperTreeGridSource::Subdivide( vtkHyperTreeCursor* cursor,
           newIdx[0] = idx[0] * xDim + x;
 
           // Set cursor to child
-          cursor->ToChild( childIdx );
-
-          // Calculate local index
-          index_l = x + this->AxisBranchFactor
-            * ( y + this->AxisBranchFactor * z );
+          cursor->ToChild( newChildIdx );
 
           // Recurse
-          this->Subdivide( cursor,
-                           level + 1,
-                           index_g,
-                           index_l,
-                           newIdx,
-                           cellIdOffset,
-                           this->LevelCounters.at( level ) );
+          this->SubdivideFromDescriptor( cursor,
+                                         level + 1,
+                                         treeIdx,
+                                         newChildIdx,
+                                         newIdx,
+                                         cellIdOffset,
+                                         this->LevelCounters.at( level ) );
 
           // Reset cursor to parent
           cursor->ToParent();
 
           // Increment child index
-          ++ childIdx;
-          }
-        }
-      }
+          ++ newChildIdx;
+          } // x
+        } // y
+      } // z
 
     // Increment current level counter
     ++ this->LevelCounters.at( level );
     } // if ( subdivide )
   else
     {
-    // Retrieve cartesian coordinates w.r.t. global grid
-//     int gs[3];
-//     this->Output->GetGridSize( gs );
-//     div_t q1 = div( index_g, gs[0] );
-//     double x[3];
-//     x[0] = q1.rem;
-//     x[1] = 0.;
-//     x[2] = 0.;
-//     if ( gs[1] )
-//       {
-//       div_t q2 = div( q1.quot, gs[1] );
-//       x[1] = q2.rem;
-//       x[2] = q2.quot;
-//       }
-
-    // Cell value is depth level
-    double val = level;
-
-    // Offset cell index as needed
+    // We are at a leaf cell, calculate its global index
     vtkIdType id = cellIdOffset + cursor->GetLeafId();
-    this->Output->GetLeafData()->GetScalars()->InsertTuple1( id, val );
+
+    // Blank leaf if needed
+    if ( this->UseMaterialMask
+         && this->LevelMaterialMasks.at( level ).at( pointer ) == '0' )
+      {
+      // Blank leaf in underlying hyper tree
+      this->Output->GetMaterialMask()->InsertTuple1( id, 1 );
+      }
+    else
+      {
+      // Do not blank leaf in underlying hyper tree
+      this->Output->GetMaterialMask()->InsertTuple1( id, 0 );
+      }
+
+    // Cell value: depth level
+    depthArray->InsertTuple1( id, level );
     } // else
 }
 
 //-----------------------------------------------------------------------------
+void vtkHyperTreeGridSource::SubdivideFromQuadric( vtkHyperTreeCursor* cursor,
+                                                   unsigned int level,
+                                                   int treeIdx,
+                                                   int idx[3],
+                                                   int cellIdOffset,
+                                                   double origin[3],
+                                                   double size[3] )
+{
+  // Get handle on leaf scalar data
+  vtkPointData* outData = this->Output->GetPointData();
+  vtkDataArray* depthArray = outData->GetArray( "Depth" );
+  vtkDataArray* quadricArray = outData->GetArray( "Quadric" );
+
+  // Compute cell origin coordinates
+  double O[] = { 0., 0., 0. };
+  for ( unsigned int d = 0; d < this->Dimension; ++ d )
+    {
+    O[d] = origin[d] + idx[d] * size[d];
+    }
+
+  // Iterate over all vertices
+  int nPos = 0;
+  int nNeg = 0;
+  double sum = 0.;
+  double nVert = 1 << this->Dimension;
+  for ( int v = 0; v < nVert; ++ v )
+    {
+    // Transform flat index into triple
+    div_t d1 = div( v, 2 );
+    div_t d2 = div( d1.quot, 2 );
+
+    // Compute vertex coordinates
+    double pt[3];
+    pt[0] = O[0] + d1.rem * size[0];
+    pt[1] = O[1] + d2.rem * size[1];
+    pt[2] = O[2] + d2.quot * size[2];
+
+    // Evaluate quadric at current vertex
+    double qv = this->Quadric->EvaluateFunction( pt );
+    if ( qv > 0 )
+      {
+      // Found positive value at this vertex
+      ++ nPos;
+
+      // Update integral
+      sum += qv;
+      }
+    else if ( qv < 0 )
+      {
+      // Found negative value at this vertex
+      ++ nNeg;
+
+      // Update integral
+      sum += qv;
+      }
+    } // v
+
+  // Subdivide iff quadric changes sign within cell
+  bool subdivide = ( nPos != nVert && nNeg != nVert ) ? true : false;
+
+  // Assign cell value
+  if ( subdivide && level + 1 == this->MaximumLevel )
+    {
+    // Intersecting cells at deepest level are 0-set
+    sum = 0.;
+    }
+  else
+    {
+    // Cell value is average of all corner quadric values
+    sum /= nVert;
+    }
+
+  // Subdivide further or stop recursion with terminal leaf
+  if ( subdivide && level + 1 < this->MaximumLevel )
+    {
+    // Subdivide hyper tree grid leaf
+    this->Output->SubdivideLeaf( cursor, treeIdx );
+
+    // Now traverse to children
+    int xDim = 1;
+    int yDim = 1;
+    int zDim = 1;
+    double newSize[] = { 0., 0., 0. };
+    switch ( this->Dimension )
+      {
+      // Warning: Run through is intended! Do NOT add break statements
+      case 3:
+        zDim = this->BranchFactor;
+        newSize[2] = size[2] / this->BranchFactor;
+      case 2:
+        yDim = this->BranchFactor;
+        newSize[1] = size[1] / this->BranchFactor;
+      case 1:
+        xDim = this->BranchFactor;
+        newSize[0] = size[0] / this->BranchFactor;
+      }
+
+    int newChildIdx = 0;
+    int newIdx[3];
+    for ( int z = 0; z < zDim; ++ z )
+      {
+      newIdx[2] = idx[2] * zDim + z;
+      for ( int y = 0; y < yDim; ++ y )
+        {
+        newIdx[1] = idx[1] * yDim + y;
+        for ( int x = 0; x < xDim; ++ x )
+          {
+          newIdx[0] = idx[0] * xDim + x;
+
+          // Set cursor to child
+          cursor->ToChild( newChildIdx );
+
+          // Recurse
+          this->SubdivideFromQuadric( cursor,
+                                      level + 1,
+                                      treeIdx,
+                                      newIdx,
+                                      cellIdOffset,
+                                      origin,
+                                      newSize );
+
+          // Reset cursor to parent
+          cursor->ToParent();
+
+          // Increment child index
+          ++ newChildIdx;
+          } // x
+        } // y
+      } // z
+    } // if ( subdivide )
+  else
+    {
+    // We are at a leaf cell, calculate its global index
+    vtkIdType id = cellIdOffset + cursor->GetLeafId();
+
+    // Blank leaf if needed
+    if ( this->UseMaterialMask && nPos > 0 )
+      {
+      // Blank leaf in underlying hyper tree
+      this->Output->GetMaterialMask()->InsertTuple1( id, 1 );
+      }
+    else
+      {
+      // Do not blank leaf in underlying hyper tree
+      this->Output->GetMaterialMask()->InsertTuple1( id, 0 );
+      }
+
+    // Cell values: depth level and quadric function value
+    depthArray->InsertTuple1( id, level );
+    quadricArray->InsertTuple1( id, sum );
+    } // else
+}
+
+//-----------------------------------------------------------------------------
+void vtkHyperTreeGridSource::SetQuadricCoefficients( double a[10] )
+{
+  if ( ! this->Quadric )
+    {
+    this->Quadric = vtkQuadric::New();
+    }
+  this->Quadric->SetCoefficients( a );
+  this->Modified();
+}
+
+//-----------------------------------------------------------------------------
+void vtkHyperTreeGridSource::GetQuadricCoefficients( double a[10] )
+{
+  this->Quadric->GetCoefficients( a );
+}
+
+//-----------------------------------------------------------------------------
+double* vtkHyperTreeGridSource::GetQuadricCoefficients()
+{
+  return this->Quadric->GetCoefficients();
+}
+
+//----------------------------------------------------------------------------
+unsigned long vtkHyperTreeGridSource::GetMTime()
+{
+  unsigned long mTime = this->Superclass::GetMTime();
+
+  if ( this->Quadric )
+    {
+    unsigned long time = this->Quadric->GetMTime();
+    mTime = ( time > mTime ? time : mTime );
+    }
+
+  return mTime;
+}

@@ -25,7 +25,8 @@
 #include "vtkIdTypeArray.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
-#include "vtkLongArray.h"
+#include "vtkTypeInt32Array.h"
+#include "vtkTypeInt64Array.h"
 #include "vtkMultiBlockDataSet.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
@@ -46,7 +47,6 @@ namespace GMVRead {
 #   include "gmvread.c"
   }
 
-#ifndef GMVREADER_SKIP_DATARANGE_CALCULATIONS
   template <class C> void minmax(C * pointer, size_t len, C& min_out, C& max_out)
   {
     if (len <= 0)
@@ -62,7 +62,6 @@ namespace GMVRead {
       max_out = std::max(max_out, *pointer);
       }
   }
-#endif
 
   template <class C> void cleanup(C **pointer)
   {
@@ -232,7 +231,7 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
   vtkFloatArray *coords;
   vtkIdType *nodeIds;
   vtkIdType list[8];
-  vtkLongArray *polygonMaterials;
+  vtkTypeInt64Array *polygonMaterials;
   vtkPoints *points;
   vtkPoints *polygonPoints;
   vtkPolyData* pd;
@@ -290,6 +289,10 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
   pd = NULL;
   keepParsing = true;
   firstPolygonParsed = false;
+  polygonPoints = NULL;
+  polygonCells = NULL;
+  polygonMaterials = NULL;
+  polygonMaterialPosInDataArray = -1;
 
   if (this->Mesh)
     {
@@ -663,7 +666,13 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
       case (MATERIAL):
         switch(GMVRead::gmv_data.datatype)
           {
-          vtkLongArray *materials;
+          // GMV file format documentation, page 91, states:
+          // Only up to 1000 materials supported. (The GMV binary sets materials > 1000 to mod 1000.)
+          // So, vtkTypeInt32Array is sufficient.
+          vtkTypeInt32Array *materials;
+#define GMV_MAX_MATERIALS 1000
+          long miL, mxL;
+          unsigned long int count;
 
           case (NODE):
             // Find out whether material property has been selected for reading
@@ -680,12 +689,26 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
 
             if (posInDataArray >= 0 && this->PointDataArraySelection->GetArraySetting(posInDataArray))
               {
-              materials = vtkLongArray::New();
+              materials = vtkTypeInt32Array::New();
               materials->SetNumberOfComponents(1);
               materials->SetNumberOfTuples(this->NumberOfNodes);
               materials->SetName("material id");
+              GMVRead::minmax(GMVRead::gmv_data.longdata1, this->NumberOfNodes, miL, mxL);
+              if (mxL > GMV_MAX_MATERIALS)
+                vtkWarningMacro("Warning, there are more than " << GMV_MAX_MATERIALS << " materials." << endl
+                                << "   Note, materials > " << GMV_MAX_MATERIALS
+                                << " will be set to mod " << GMV_MAX_MATERIALS);
+              count = 0;
               for (unsigned long int i=0; i < this->NumberOfNodes; ++i)
-                materials->SetComponent(i, 0, long(GMVRead::gmv_data.longdata1[i]));
+                {
+                if (GMVRead::gmv_data.longdata1[i] > GMV_MAX_MATERIALS)
+                  count++;
+                // The GMV binary sets materials > 1000 to mod 1000.
+                materials->SetComponent(i, 0, vtkTypeInt32(GMVRead::gmv_data.longdata1[i] % GMV_MAX_MATERIALS));
+                }
+              if (count > 0)
+                vtkWarningMacro("Warning, there are " << count
+                                << " nodes with material > " << GMV_MAX_MATERIALS << ".");
               this->Mesh->GetPointData()->AddArray(materials);
               // VTK File Formats states that the attributes "Scalars"
               // and "Vectors" "of PointData and CellData are used to
@@ -711,12 +734,26 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
 
             if (posInDataArray >= 0 && this->CellDataArraySelection->GetArraySetting(posInDataArray))
               {
-              materials = vtkLongArray::New();
+              materials = vtkTypeInt32Array::New();
               materials->SetNumberOfComponents(1);
               materials->SetNumberOfTuples(this->NumberOfCells);
               materials->SetName("material id");
+              GMVRead::minmax(GMVRead::gmv_data.longdata1, this->NumberOfCells, miL, mxL);
+              if (mxL > GMV_MAX_MATERIALS)
+                vtkWarningMacro("Warning, there are more than " << GMV_MAX_MATERIALS << " materials." << endl
+                                << "   Note, materials > " << GMV_MAX_MATERIALS
+                                << " will be set to mod " << GMV_MAX_MATERIALS);
+              count = 0;
               for (unsigned long int i = 0; i < this->NumberOfCells; ++i)
-                materials->SetComponent(i, 0, long(GMVRead::gmv_data.longdata1[i]));
+                {
+                if (GMVRead::gmv_data.longdata1[i] > GMV_MAX_MATERIALS)
+                  count++;
+                // The GMV binary sets materials > 1000 to mod 1000.
+                materials->SetComponent(i, 0, vtkTypeInt32(GMVRead::gmv_data.longdata1[i] % GMV_MAX_MATERIALS));
+                }
+              if (count > 0)
+                vtkWarningMacro("Warning, there are " << count
+                                << " elements with material > " << GMV_MAX_MATERIALS << ".");
               this->Mesh->GetCellData()->AddArray(materials);
               // VTK File Formats states that the attributes "Scalars"
               // and "Vectors" "of PointData and CellData are used to
@@ -1192,9 +1229,6 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
             // specify the number of polygons beforehand. Luckily, we already parsed
             // all files in RequestInformation() and stored the number per file.
             blockNo = output->GetNumberOfBlocks();
-            polygonPoints = NULL;
-            polygonCells = NULL;
-            polygonMaterials = NULL;
 
             pd = vtkPolyData::New();
             pd->Allocate(this->NumberOfPolygons);
@@ -1222,7 +1256,7 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
             if (polygonMaterialPosInDataArray >= 0 &&
                 this->CellDataArraySelection->GetArraySetting(polygonMaterialPosInDataArray))
               {
-              polygonMaterials = vtkLongArray::New();
+              polygonMaterials = vtkTypeInt64Array::New();
               polygonMaterials->SetNumberOfComponents(1);
               polygonMaterials->SetNumberOfTuples(this->NumberOfPolygons);
               polygonMaterials->SetName("material id");
@@ -1262,7 +1296,7 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
                               << "  material #" << GMVRead::gmv_data.num
                               << "  total polygon #" << this->NumberOfPolygons);
                 polygonMaterials->SetComponent(polygonCells->GetNumberOfCells() - 1,
-                                               0, GMVRead::gmv_data.num);
+                                               0, vtkTypeInt64(GMVRead::gmv_data.num));
                 }
 
               break;
@@ -1440,14 +1474,14 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
           if (posInDataArray >= 0 &&
               this->PointDataArraySelection->GetArraySetting(posInDataArray))
             {
-            vtkLongArray *tracerIds = vtkLongArray::New();
+            vtkTypeInt64Array *tracerIds = vtkTypeInt64Array::New();
             tracerIds->SetNumberOfComponents(1);
             tracerIds->SetNumberOfTuples(this->NumberOfTracers);
             tracerIds->SetName("tracer id");
 
             for (unsigned long int i = 0; i < this->NumberOfTracers; i++)
               {
-              tracerIds->SetComponent(i, 0, GMVRead::gmv_data.longdata1[i]);
+              tracerIds->SetComponent(i, 0, vtkTypeInt64(GMVRead::gmv_data.longdata1[i]));
               }
 
             this->Tracers->GetPointData()->AddArray(tracerIds);
@@ -1520,7 +1554,7 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
       case (NODEIDS):
         switch(GMVRead::gmv_data.datatype)
           {
-          vtkLongArray *nodeids;
+          vtkTypeInt64Array *nodeids;
 
           case (REGULAR):
             // Find out whether this variable has been selected for reading
@@ -1537,12 +1571,12 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
 
             if (posInDataArray >= 0 && this->PointDataArraySelection->GetArraySetting(posInDataArray))
               {
-              nodeids = vtkLongArray::New();
+              nodeids = vtkTypeInt64Array::New();
               nodeids->SetNumberOfComponents(1);
               nodeids->SetNumberOfTuples(this->NumberOfNodes);
               nodeids->SetName("Point IDs (Alternate)");
               for (unsigned long int i = 0; i < this->NumberOfNodes; ++i)
-                nodeids->SetComponent(i, 0, long(GMVRead::gmv_data.longdata1[i]));
+                nodeids->SetComponent(i, 0, vtkTypeInt64(GMVRead::gmv_data.longdata1[i]));
               this->Mesh->GetPointData()->AddArray(nodeids);
               // VTK File Formats states that the attributes "Scalars"
               // and "Vectors" "of PointData and CellData are used to
@@ -1560,7 +1594,7 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
       case (CELLIDS):
         switch(GMVRead::gmv_data.datatype)
           {
-          vtkLongArray *cellids;
+          vtkTypeInt64Array *cellids;
 
           case (REGULAR):
             // Find out whether this variable has been selected for reading
@@ -1577,12 +1611,12 @@ int vtkGMVReader::RequestData(vtkInformation *vtkNotUsed(request),
 
             if (posInDataArray >= 0 && this->CellDataArraySelection->GetArraySetting(posInDataArray))
               {
-              cellids = vtkLongArray::New();
+              cellids = vtkTypeInt64Array::New();
               cellids->SetNumberOfComponents(1);
               cellids->SetNumberOfTuples(this->NumberOfCells);
               cellids->SetName("Cell IDs (Alternate)");
               for (unsigned long int i = 0; i < this->NumberOfCells; ++i)
-                cellids->SetComponent(i, 0, long(GMVRead::gmv_data.longdata1[i]));
+                cellids->SetComponent(i, 0, vtkTypeInt64(GMVRead::gmv_data.longdata1[i]));
               this->Mesh->GetCellData()->AddArray(cellids);
               // VTK File Formats states that the attributes "Scalars"
               // and "Vectors" "of PointData and CellData are used to

@@ -48,19 +48,19 @@ public:
   virtual void SetCutFunction(vtkImplicitFunction*);
   vtkGetObjectMacro(CutFunction,vtkImplicitFunction);
 
- // Description:
-  // If this is enabled (by default), the output will be triangles
-  // otherwise, the output will be the intersection polygons
-  vtkSetMacro(GenerateTriangles,int);
-  vtkGetMacro(GenerateTriangles,int);
-  vtkBooleanMacro(GenerateTriangles,int);
+  // Description:
+  // Set/get the desired precision for the output types. See the documentation
+  // for the vtkAlgorithm::DesiredOutputPrecision enum for an explanation of
+  // the available precision settings.
+  vtkSetClampMacro(OutputPointsPrecision, int, SINGLE_PRECISION, DEFAULT_PRECISION);
+  vtkGetMacro(OutputPointsPrecision, int);
 
 protected:
   vtkSynchronizedTemplatesCutter3D();
   ~vtkSynchronizedTemplatesCutter3D();
 
   vtkImplicitFunction *CutFunction;
-  int GenerateTriangles;
+  int OutputPointsPrecision;
 
   virtual int RequestData(vtkInformation *,
                           vtkInformationVector **,

@@ -5,11 +5,25 @@ create_test_sourcelist(Tests ${vtk-module}CxxTests.cxx
   TestHyperOctreeDual.cxx
   TestHyperOctreeSurfaceFilter.cxx
   TestHyperOctreeToUniformGrid.cxx
-  TestHyperTreeGridTernary3DAxisCut.cxx
-  TestHyperTreeGridTernary3DContour.cxx
-  TestHyperTreeGridTernary3DGeometry.cxx
   TestHyperTreeGridBinary2D.cxx
-
+  TestHyperTreeGridBinary2DMaterial.cxx
+  TestHyperTreeGridTernary2DBiMaterial.cxx
+  TestHyperTreeGridBinaryEllipseMaterial.cxx
+  TestHyperTreeGridBinaryHyperbolicParaboloidMaterial.cxx
+  TestHyperTreeGridTernary2D.cxx
+  TestHyperTreeGridTernary2DMaterial.cxx
+  TestHyperTreeGridTernary3DAxisCut.cxx
+  TestHyperTreeGridTernary3DAxisCutMaterial.cxx
+  TestHyperTreeGridTernary3DContour.cxx
+  TestHyperTreeGridTernary3DContourMaterial.cxx
+  TestHyperTreeGridTernary3DClip.cxx
+  TestHyperTreeGridTernary3DCut.cxx
+  TestHyperTreeGridTernary3DGeometry.cxx
+  TestHyperTreeGridTernary3DGeometryMaterial.cxx
+  TestHyperTreeGridTernary3DUnstructured.cxx
+  TestHyperTreeGridTernary3DUnstructuredMaterial.cxx
+  TestHyperTreeGridTernaryHyperbola.cxx
+  TestHyperTreeGridTernarySphereMaterial.cxx
   EXTRA_INCLUDE vtkTestDriver.h
 )
 
