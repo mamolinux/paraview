@@ -2,9 +2,7 @@ Source: paraview
 Section: science
 Priority: extra
 Maintainer: Debian Science Team <debian-science-maintainers@lists.alioth.debian.org>
-DM-Upload-Allowed: yes
 Uploaders: Christophe Prud'homme <prudhomm@debian.org>, 
- Mathieu Malaterre <mathieu.malaterre@gmail.com>, 
  Anton Gladky <gladky.anton@gmail.com>
 Build-Depends: debhelper (>= 9), cmake (>= 2.6.3), 
  libqt4-dev (>= 4.3.3-2), libsqlite3-dev,

@@ -1,3 +1,10 @@
+paraview (3.14.1-7.1) UNRELEASED; urgency=low
+
+  * Remove self from maint list
+  * Remove deprecated DMUA flag
+
+ -- Mathieu Malaterre <malat@debian.org>  Fri, 15 Mar 2013 16:44:49 +0100
+
 paraview (3.14.1-7) unstable; urgency=low
 
   [ Anton Gladky ]
