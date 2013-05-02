@@ -1,10 +1,11 @@
-paraview (3.98.1-1~exp1) experimental; urgency=low
+paraview (3.98.2~git201306024.904e8ad-1~exp1) experimental; urgency=low
 
   * [5a831f3] Remove useless links. (Closes: #696637)
-  * [34d5edc] Imported Upstream version 3.98.1
   * [1215b9e] Remove some patches.
+  * [495c493] Imported Upstream version 3.98.2~git201306024.904e8ad. 
+              (Closes: #697347)
 
- -- Anton Gladky <gladk@debian.org>  Tue, 12 Feb 2013 22:12:50 +0100
+ -- Anton Gladky <gladk@debian.org>  Thu, 02 May 2013 21:53:52 +0200
 
 paraview (3.98.0-1~exp1) experimental; urgency=low
 
