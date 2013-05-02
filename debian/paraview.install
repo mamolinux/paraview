@@ -2,7 +2,6 @@ debian/*.xpm usr/share/pixmaps/
 debian/*.desktop usr/share/applications/
 usr/bin/paraview
 usr/lib/paraview/paraview
-usr/lib/paraview/plugins
 usr/bin/pvbatch
 usr/lib/paraview/pvbatch
 usr/bin/pvblot
