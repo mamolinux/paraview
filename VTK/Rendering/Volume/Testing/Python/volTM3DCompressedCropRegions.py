@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import sys
 
 # Simple volume rendering example.
 reader = vtk.vtkSLCReader()
@@ -73,14 +74,9 @@ ren1.GetCullers().InitTraversal()
 culler = ren1.GetCullers().GetNextItem()
 culler.SetSortingStyleToBackToFront()
 valid = volumeMapper_0_0.IsRenderSupported(volumeProperty,ren1)
-if ():
-    ren1.RemoveAllViewProps()
-    t = vtk.vtkTextActor()
-    t.SetInput("Required Extensions Not Supported")
-    t.SetDisplayPosition(300,150)
-    t.GetTextProperty().SetJustificationToCentered()
-    ren1.AddViewProp(t)
-    pass
+if (valid == 0):
+    print "Required Extensions Not Supported"
+    sys.exit(0)
 ren1.ResetCamera()
 ren1.GetActiveCamera().Zoom(3.0)
 renWin.Render()

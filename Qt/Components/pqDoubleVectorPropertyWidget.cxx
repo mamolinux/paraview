@@ -41,18 +41,20 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMBoundsDomain.h"
 
 #include "pqSignalAdaptors.h"
-#include "pqDoubleEdit.h"
 #include "pqDoubleRangeWidget.h"
 #include "pqScalarValueListPropertyWidget.h"
 
-#include <QHBoxLayout>
 #include <QDoubleSpinBox>
+#include <QHBoxLayout>
+#include "pqLineEdit.h"
 
 pqDoubleVectorPropertyWidget::pqDoubleVectorPropertyWidget(vtkSMProperty *smProperty,
                                                            vtkSMProxy *smProxy,
                                                            QWidget *parentObject)
   : pqPropertyWidget(smProxy, parentObject)
 {
+  this->setChangeAvailableAsChangeFinished(false);
+
   vtkSMDoubleVectorProperty *dvp = vtkSMDoubleVectorProperty::SafeDownCast(smProperty);
   if(!dvp)
     {
@@ -88,12 +90,13 @@ pqDoubleVectorPropertyWidget::pqDoubleVectorPropertyWidget(vtkSMProperty *smProp
         new pqScalarValueListPropertyWidget(smProperty, smProxy, this);
       widget->setObjectName("ScalarValueList");
       this->addPropertyLink(widget, "scalars", SIGNAL(scalarsChanged()), smProperty);
+      this->setChangeAvailableAsChangeFinished(true);
       layoutLocal->addWidget(widget);
       this->setShowLabel(false);
 
-      this->setReason() << "pqScalarValueListPropertyWidget for a repeatable "
-                           "DoubleVectorProperty with a BoundsDomain ("  <<
-                           pqPropertyWidget::getXMLName(range) << ") ";
+      PV_DEBUG_PANELS() << "pqScalarValueListPropertyWidget for a repeatable "
+                    << "DoubleVectorProperty with a BoundsDomain ("
+                    << pqPropertyWidget::getXMLName(range) << ") ";
       }
     else if(dvp->GetNumberOfElements() == 1 &&
             range->GetMinimumExists(0) &&
@@ -106,14 +109,16 @@ pqDoubleVectorPropertyWidget::pqDoubleVectorPropertyWidget(vtkSMProperty *smProp
       widget->setMaximum(range->GetMaximum(0));
 
       this->addPropertyLink(widget, "value", SIGNAL(valueChanged(double)), smProperty);
+      this->connect(widget, SIGNAL(valueEdited(double)),
+                    this, SIGNAL(changeFinished()));
 
       layoutLocal->setSpacing(4);
       layoutLocal->addWidget(widget);
 
-      this->setReason() << "pqDoubleRangeWidget for an DoubleVectorProperty "
-                        << "with a single element and a "
-                        << "DoubleRangeDomain (" << pqPropertyWidget::getXMLName(range) << ") "
-                        << "with a minimum and a maximum";
+      PV_DEBUG_PANELS() << "pqDoubleRangeWidget for an DoubleVectorProperty "
+                    << "with a single element and a "
+                    << "DoubleRangeDomain (" << pqPropertyWidget::getXMLName(range) << ") "
+                    << "with a minimum and a maximum";
       }
     else
       {
@@ -128,41 +133,56 @@ pqDoubleVectorPropertyWidget::pqDoubleVectorPropertyWidget(vtkSMProperty *smProp
 
         for(int i = 0; i < 3; i++)
           {
-          pqDoubleEdit *lineEdit = new pqDoubleEdit(this);
+          pqLineEdit *lineEdit = new pqLineEdit(this);
+          lineEdit->setValidator(new QDoubleValidator(lineEdit));
           lineEdit->setObjectName(QString("LineEdit%1").arg(i));
-          lineEdit->setValue(vtkSMPropertyHelper(smProperty).GetAsDouble(i));
-          gridLayout->addWidget(lineEdit, 0, i);
-          this->addPropertyLink(lineEdit, "value", SIGNAL(valueChanged(double)), dvp, i);
+          lineEdit->setTextAndResetCursor(
+            QVariant(vtkSMPropertyHelper(smProperty).GetAsDouble(i)).toString());
+          gridLayout->addWidget(lineEdit, i, 0);
+          this->addPropertyLink(lineEdit, "text2",
+                                SIGNAL(textChanged(const QString&)), dvp, i);
+          this->connect(lineEdit, SIGNAL(textChangedAndEditingFinished()),
+                        this, SIGNAL(changeFinished()));
 
-          lineEdit = new pqDoubleEdit(this);
+          lineEdit = new pqLineEdit(this);
+          lineEdit->setValidator(new QDoubleValidator(lineEdit));
           lineEdit->setObjectName(QString("LineEdit%1").arg(i+3));
-          lineEdit->setValue(vtkSMPropertyHelper(smProperty).GetAsDouble(i + 3));
-          gridLayout->addWidget(lineEdit, 1, i);
-          this->addPropertyLink(lineEdit, "value", SIGNAL(valueChanged(double)), dvp, i + 3);
+          lineEdit->setTextAndResetCursor(
+            QVariant(vtkSMPropertyHelper(smProperty).GetAsDouble(i + 3)).toString());
+          gridLayout->addWidget(lineEdit, i, 1);
+          this->addPropertyLink(lineEdit, "text2",
+                                SIGNAL(textChanged(const QString&)), dvp, i + 3);
+          this->connect(lineEdit, SIGNAL(textChangedAndEditingFinished()),
+                        this, SIGNAL(changeFinished()));
           }
 
         layoutLocal->addLayout(gridLayout);
 
-        this->setReason() << "3x2 grid of QLineEdit's for an DoubleVectorProperty "
-                          << "with an "
-                          << "DoubleRangeDomain (" << pqPropertyWidget::getXMLName(range) << ") "
-                          << "and 6 elements";
+        PV_DEBUG_PANELS() << "3x2 grid of QLineEdit's for an DoubleVectorProperty "
+                      << "with an "
+                      << "DoubleRangeDomain (" << pqPropertyWidget::getXMLName(range) << ") "
+                      << "and 6 elements";
         }
       else
         {
         for(unsigned int i = 0; i < dvp->GetNumberOfElements(); i++)
           {
-          pqDoubleEdit *lineEdit = new pqDoubleEdit(this);
+          pqLineEdit *lineEdit = new pqLineEdit(this);
+          lineEdit->setValidator(new QDoubleValidator(lineEdit));
           lineEdit->setObjectName(QString("LineEdit%1").arg(i));
-          lineEdit->setValue(vtkSMPropertyHelper(smProperty).GetAsDouble(i));
+          lineEdit->setTextAndResetCursor(
+            QVariant(vtkSMPropertyHelper(smProperty).GetAsDouble(i)).toString());
           layoutLocal->addWidget(lineEdit);
-          this->addPropertyLink(lineEdit, "value", SIGNAL(valueChanged(double)), dvp, i);
+          this->addPropertyLink(lineEdit, "text2",
+                                SIGNAL(textChanged(const QString&)), dvp, i);
+          this->connect(lineEdit, SIGNAL(textChangedAndEditingFinished()),
+                        this, SIGNAL(changeFinished()));
           }
 
-        this->setReason() << "List of QLineEdit's for an DoubleVectorProperty "
-                          << "with an "
-                          << "DoubleRangeDomain (" << pqPropertyWidget::getXMLName(range) << ") "
-                          << "and more than one element";
+        PV_DEBUG_PANELS() << "List of QLineEdit's for an DoubleVectorProperty "
+                      << "with an "
+                      << "DoubleRangeDomain (" << pqPropertyWidget::getXMLName(range) << ") "
+                      << "and more than one element";
         }
       }
     }

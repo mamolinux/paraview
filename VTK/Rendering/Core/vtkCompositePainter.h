@@ -25,6 +25,8 @@
 #include "vtkRenderingCoreModule.h" // For export macro
 #include "vtkPainter.h"
 
+class vtkColor3d;
+
 class VTKRENDERINGCORE_EXPORT vtkCompositePainter : public vtkPainter
 {
 public:
@@ -54,6 +56,15 @@ protected:
   // has been called.
   virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor,
     unsigned long typeflags, bool forceCompileOnly);
+
+  void RenderBlock(vtkRenderer *renderer,
+                   vtkActor *actor,
+                   unsigned long typeflags,
+                   bool forceCompileOnly,
+                   vtkDataObject *dobj,
+                   unsigned int &flat_index,
+                   bool &visible,
+                   vtkColor3d &color);
 
   vtkDataObject* OutputData;
 private:

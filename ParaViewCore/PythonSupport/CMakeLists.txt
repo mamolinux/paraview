@@ -28,6 +28,9 @@
 #  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 #==========================================================================
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/vtkPVPythonAppInitConfigure.h.in
+  ${CMAKE_CURRENT_BINARY_DIR}/vtkPVPythonAppInitConfigure.h)
+
 set (Module_SRCS
   vtkPVPythonInteractiveInterpretor.cxx
   vtkPVPythonInteractiveInterpretor.h
@@ -35,16 +38,6 @@ set (Module_SRCS
   vtkPVPythonInterpretor.h
   vtkPVPythonInterpretorWrapper.h
 )
-
-include_directories(
-  "${VTK_SOURCE_DIR}/Wrapping/Python"
-  "${VTK_BINARY_DIR}/Wrapping/Python"
-  "${PYTHON_INCLUDE_PATH}"
-  )
-
-set(VTK_WRAP_PYTHON_FIND_LIBS ON)
-include (vtkWrapPython)
-include_directories("${PYTHON_INCLUDE_PATH}")
 
 vtk_module_library(vtkPVPythonSupport ${Module_SRCS})
 target_link_libraries(vtkPVPythonSupport

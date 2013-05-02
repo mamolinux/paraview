@@ -63,22 +63,6 @@
 "Undefined"))))))))))))))))))))))
 
 //
-// Set built-in type. Creates member Set"name"() & Get"name"()
-// Note: This method can be used by objects that do not inherit
-// by vtkObject.
-//
-#define vtkSetNGetMacro(name,type) \
-virtual void Set##name( type _arg ) \
-  { \
-    this->name = _arg; \
-  } \
-virtual type Get##name( ) \
-  { \
-    return this->name; \
-  }
-
-
-//
 // Set built-in type.  Creates member Set"name"() (e.g., SetVisibility());
 //
 #define vtkSetMacro(name,type) \
@@ -640,65 +624,6 @@ virtual double *Get##name() \
 # define vtkCxxRevisionMacro(thisClass, revision)
 #endif
 
-// Macro to implement the body of the object factory form of the New() method.
-#define VTK_OBJECT_FACTORY_NEW_BODY(thisClass) \
-  vtkObject* ret = vtkObjectFactory::CreateInstance(#thisClass); \
-  if(ret) \
-    { \
-    return static_cast<thisClass*>(ret); \
-    } \
-  return new thisClass;
-
-// Macro to implement the body of the abstract object factory form of the New()
-// method, i.e. an abstract base class that can only be instantiated if the
-// object factory overrides it.
-#define VTK_ABSTRACT_OBJECT_FACTORY_NEW_BODY(thisClass) \
-  vtkObject* ret = vtkObjectFactory::CreateInstance(#thisClass); \
-  if(ret) \
-    { \
-    return static_cast<thisClass*>(ret); \
-    } \
-  return NULL;
-
-// Macro to implement the body of the standard form of the New() method.
-#if defined(VTK_ALL_NEW_OBJECT_FACTORY)
-# define VTK_STANDARD_NEW_BODY(thisClass) \
-  VTK_OBJECT_FACTORY_NEW_BODY(thisClass)
-#elif defined(VTK_DEBUG_LEAKS)
-# define VTK_STANDARD_NEW_BODY(thisClass) \
-  vtkObjectFactory::ConstructInstance(#thisClass); \
-  return new thisClass;
-#else
-# define VTK_STANDARD_NEW_BODY(thisClass) \
-  return new thisClass;
-#endif
-
-// Macro to implement the standard form of the New() method.
-#define vtkStandardNewMacro(thisClass) \
-  thisClass* thisClass::New() \
-  { \
-  VTK_STANDARD_NEW_BODY(thisClass) \
-  } \
-  vtkInstantiatorNewMacro(thisClass)
-
-// Macro to implement the object factory form of the New() method.
-#define vtkObjectFactoryNewMacro(thisClass) \
-  thisClass* thisClass::New() \
-  { \
-  VTK_OBJECT_FACTORY_NEW_BODY(thisClass) \
-  } \
-  vtkInstantiatorNewMacro(thisClass)
-
-// Macro to implement the abstract object factory form of the New() method.
-// That is an abstract base class that can only be instantiated of the
-// object factory overrides it.
-#define vtkAbstractObjectFactoryNewMacro(thisClass) \
-  thisClass* thisClass::New() \
-  { \
-  VTK_ABSTRACT_OBJECT_FACTORY_NEW_BODY(thisClass) \
-  } \
-  vtkInstantiatorNewMacro(thisClass)
-
 // Macro to implement the instantiator's wrapper around the New()
 // method.  Use this macro if and only if vtkStandardNewMacro or
 // vtkObjectFactoryNewMacro is not used by the class.
@@ -842,7 +767,7 @@ virtual double *Get##name() \
   // possible on this compiler.
 # if defined(__GNUC__) && !defined(__INTEL_COMPILER) && (__GNUC__ > 3 || (__GNUC__ == 3 && __GNUC_MINOR__ >= 1))
 #  define VTK_LEGACY(method) method __attribute__((deprecated))
-# elif defined(_MSC_VER) && _MSC_VER >= 1300
+# elif defined(_MSC_VER)
 #  define VTK_LEGACY(method) __declspec(deprecated) method
 # else
 #  define VTK_LEGACY(method) method

@@ -18,7 +18,7 @@
 #include "vtkCommand.h"
 #include "vtkObjectFactory.h"
 #include "vtkPVConfig.h"
-#include "vtkPythonAppInitConfigure.h"
+#include "vtkPVPythonAppInitConfigure.h"
 #include "vtkStdString.h"
 #include "vtkWindows.h"
 
@@ -98,7 +98,6 @@ static void vtkPythonAppInitPrependPath(const char* self_dir)
 #if defined(CMAKE_INTDIR)
   pkg_prefix += "/..";
 #endif
-  vtkPythonAppInitPrependPath2(pkg_prefix, "Utilities/mpi4py");
   vtkPythonAppInitPrependPath2(pkg_prefix, "/site-packages");
   vtkPythonAppInitPrependPath2(pkg_prefix, "/lib/site-packages");
   vtkPythonAppInitPrependPath2(pkg_prefix, "/../lib/site-packages");

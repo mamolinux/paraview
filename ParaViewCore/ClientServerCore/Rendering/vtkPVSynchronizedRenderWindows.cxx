@@ -545,6 +545,7 @@ vtkRenderWindow* vtkPVSynchronizedRenderWindows::NewRenderWindow()
       window->DoubleBufferOn();
       window->AlphaBitPlanesOn();
       window->SetWindowName("ParaView");
+      window->SetSize(400, 400); // set some default size for the window.
       return window;
       }
 
@@ -587,6 +588,7 @@ vtkRenderWindow* vtkPVSynchronizedRenderWindows::NewRenderWindow()
       // cout << "Using shared render window" << endl;
       }
     this->Internals->SharedRenderWindow->Register(this);
+    this->Internals->SharedRenderWindow->SetSize(400, 400); // set some default size for the window.
     return this->Internals->SharedRenderWindow;
 
   case INVALID:
@@ -1148,6 +1150,16 @@ void vtkPVSynchronizedRenderWindows::UpdateWindowLayout()
                 geometry[3] <= 0)
               {
               geometry = NULL;
+              }
+            }
+
+          int stereoType = this->Session->GetServerInformation()->GetStereoType(idx);
+          if (stereoType != -1)
+            {
+            this->Internals->SharedRenderWindow->SetStereoRender(stereoType!=0);
+            if (stereoType > 0)
+              {
+              this->Internals->SharedRenderWindow->SetStereoType(stereoType);
               }
             }
           }

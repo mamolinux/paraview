@@ -28,14 +28,12 @@ SET(RenderingTestsWithArguments
   TestHomogeneousTransformOfActor.cxx
   TestImageResliceMapperAlpha.cxx
   TestImageResliceMapperBackground.cxx
-  TestImageResliceMapperBorder.cxx
   TestImageResliceMapperInterpolation.cxx
   TestImageResliceMapperOffAxis.cxx
   TestImageResliceMapperOrient3D.cxx
   TestImageResliceMapperSlab.cxx
   TestImageSliceMapperAlpha.cxx
   TestImageSliceMapperBackground.cxx
-  TestImageSliceMapperBorder.cxx
   TestImageSliceMapperOrient2D.cxx
   TestImageSliceMapperOrient3D.cxx
   TestImageSliceMapperInterpolation.cxx
@@ -55,6 +53,7 @@ SET(RenderingTestsWithArguments
   TestOpacity.cxx
   TestOpenGLPolyDataMapper.cxx
   TestOSConeCxx.cxx
+  TestPolygonSelection.cxx
   TestPOVExporter.cxx
   TestResetCameraVerticalAspectRatio.cxx
   TestResetCameraVerticalAspectRatioParallel.cxx
@@ -77,12 +76,18 @@ SET(RenderingTestsWithArguments
   TestTranslucentLUTTextureDepthPeeling.cxx
   )
 
+if(APPLE)
+  list(REMOVE_ITEM RenderingTestsWithArguments TestShadowMapPass.cxx)
+endif()
+
 if(WIN32 AND NOT VTK_USE_X)
   set(RenderingTestsWithArguments
     ${RenderingTestsWithArguments}
     TestWin32OpenGLRenderWindow.cxx
     )
 endif()
+
+include_directories(${OPENGL_INCLUDE_DIR})
 
 if(VTK_DATA_ROOT)
   set(RenderingTestsWithArguments
@@ -91,6 +96,8 @@ if(VTK_DATA_ROOT)
     TestMultiTexturing.cxx
     TestMultiTexturingTransform.cxx
     TestGlyph3DMapperArrow.cxx
+    TestImageSliceMapperBorder.cxx
+    TestImageResliceMapperBorder.cxx
     TestScalarBar.cxx
     TestScenePicker.cxx
     TestTextureRGBA.cxx
@@ -209,3 +216,8 @@ if(VTK_USE_GLSL_SHADERS)
     ${vtk-module}Cxx-TestGenericVertexAttributesGLSLDepthPeelingPass
     PROPERTIES FAIL_REGULAR_EXPRESSION "ERROR:.*vtkOpenGLProperty.*Couldn't build the shader program. At this point , it can be an error in a shader or a driver bug.")
 endif()
+
+set_tests_properties(${vtk-module}Cxx-TestOpacity
+  PROPERTIES TIMEOUT 70)
+set_tests_properties(${vtk-module}Cxx-TestTextureSize
+  PROPERTIES TIMEOUT 90)

@@ -47,6 +47,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMStringVectorProperty.h"
 #include "vtkSMFieldDataDomain.h"
 
+#include "pqLineEdit.h"
 #include "pqSignalAdaptors.h"
 #include "pqApplicationCore.h"
 #include "pqArrayListDomain.h"
@@ -63,7 +64,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <QComboBox>
 #include <QLabel>
-#include <QLineEdit>
 #include <QTextEdit>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -75,6 +75,8 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
                                                            QWidget *pWidget)
   : pqPropertyWidget(smProxy, pWidget)
 {
+  this->setChangeAvailableAsChangeFinished(false);
+
   vtkSMStringVectorProperty *svp = vtkSMStringVectorProperty::SafeDownCast(smProperty);
   if(!svp)
     {
@@ -156,6 +158,7 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
                             "filenames",
                             SIGNAL(filenamesChanged(QStringList)),
                             smProperty);
+      this->setChangeAvailableAsChangeFinished(true);
       }
     else
       {
@@ -165,6 +168,7 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
                             "singleFilename",
                             SIGNAL(filenameChanged(QString)),
                             smProperty);
+      this->setChangeAvailableAsChangeFinished(true);
       }
 
     // If there's a hint on the smproperty indicating that this smproperty expects a
@@ -182,8 +186,8 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
 
     vbox->addWidget(chooser);
 
-    this->setReason() << "pqFileChooserWidget for a StringVectorProperty with "
-                      << "a FileListDomain";
+    PV_DEBUG_PANELS() << "pqFileChooserWidget for a StringVectorProperty with "
+                  << "a FileListDomain";
     }
   else if(arrayListDomain)
     {
@@ -202,9 +206,9 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
 
       vbox->addWidget(selectorWidget);
 
-      this->setReason() << "pqExodusIIVariableSelectionWidget for a "
-                        << "StringVectorProperty with a repeatable "
-                        << "ArrayListDomain (" << arrayListDomain->GetXMLName() << ")";
+      PV_DEBUG_PANELS() << "pqExodusIIVariableSelectionWidget for a "
+                    << "StringVectorProperty with a repeatable "
+                    << "ArrayListDomain (" << arrayListDomain->GetXMLName() << ")";
 
       // unlike vtkSMArraySelectionDomain which is doesn't tend to change based
       // on values of other properties, typically, vtkSMArrayListDomain changes
@@ -215,12 +219,12 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
         smProxy->GetPropertyName(smProperty),
         smProxy, smProperty, arrayListDomain);
 
-      this->setReason() 
-        << " Also creating pqArrayListDomain to keep the list updated.";
+      PV_DEBUG_PANELS() << " Also creating pqArrayListDomain to keep the list updated.";
 
       this->addPropertyLink(
         selectorWidget, smProxy->GetPropertyName(smProperty),
         SIGNAL(widgetModified()), smProperty);
+      this->setChangeAvailableAsChangeFinished(true);
       }
     else if(fieldDataDomain)
       {
@@ -234,12 +238,13 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
                             "selection",
                             SIGNAL(selectionChanged()),
                             svp);
+      this->setChangeAvailableAsChangeFinished(true);
 
       vbox->addWidget(comboBox);
 
-      this->setReason() << "QComboBox for a StringVectorProperty with a "
-                           "ArrayListDomain (" << arrayListDomain->GetXMLName() << ")" <<
-                           "and a FieldDataDomain (" << fieldDataDomain->GetXMLName() << ")";
+      PV_DEBUG_PANELS() << "QComboBox for a StringVectorProperty with a "
+                    << "ArrayListDomain (" << arrayListDomain->GetXMLName() << ")"
+                    << "and a FieldDataDomain (" << fieldDataDomain->GetXMLName() << ")";
       }
     else
       {
@@ -255,11 +260,12 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
                             "currentText",
                             SIGNAL(currentTextChanged(QString)),
                             svp);
+      this->setChangeAvailableAsChangeFinished(true);
 
       vbox->addWidget(comboBox);
 
-      this->setReason() << "QComboBox for a StringVectorProperty with a "
-                           "ArrayListDomain (" << arrayListDomain->GetXMLName() << ")";
+      PV_DEBUG_PANELS() << "QComboBox for a StringVectorProperty with a "
+                    << "ArrayListDomain (" << arrayListDomain->GetXMLName() << ")";
       }
     }
   else if(stringListDomain)
@@ -278,11 +284,12 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
                           "currentText",
                           SIGNAL(currentTextChanged(QString)),
                           svp);
+    this->setChangeAvailableAsChangeFinished(true);
 
     vbox->addWidget(comboBox);
 
-    this->setReason() << "QComboBox for a StringVectorProperty with a "
-                      << "StringListDomain (" << stringListDomain->GetXMLName() << ")";
+    PV_DEBUG_PANELS() << "QComboBox for a StringVectorProperty with a "
+                  << "StringListDomain (" << stringListDomain->GetXMLName() << ")";
     }
   else if (silDomain)
     {
@@ -298,14 +305,15 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
 
     this->addPropertyLink(tree->activeModel(), "values",
       SIGNAL(valuesChanged()), smProperty);
+    this->setChangeAvailableAsChangeFinished(true);
 
     // hide widget label
     setShowLabel(false);
 
     vbox->addWidget(tree);
 
-    this->setReason() << "pqSILWidget for a StringVectorProperty with a "
-                      << "SILDomain (" << silDomain->GetXMLName() << ")";
+    PV_DEBUG_PANELS() << "pqSILWidget for a StringVectorProperty with a "
+                  << "SILDomain (" << silDomain->GetXMLName() << ")";
     }
   else if (arraySelectionDomain)
     {
@@ -317,14 +325,15 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
     this->addPropertyLink(
       selectorWidget, smProxy->GetPropertyName(smProperty),
       SIGNAL(widgetModified()), smProperty);
+    this->setChangeAvailableAsChangeFinished(true);
 
     // hide widget label
     setShowLabel(false);
 
     vbox->addWidget(selectorWidget);
 
-    this->setReason() << "pqExodusIIVariableSelectionWidget for a StringVectorProperty "
-                      << "with a ArraySelectionDomain (" << arraySelectionDomain->GetXMLName() << ")";
+    PV_DEBUG_PANELS() << "pqExodusIIVariableSelectionWidget for a StringVectorProperty "
+                  << "with a ArraySelectionDomain (" << arraySelectionDomain->GetXMLName() << ")";
    }
   else if (multiline_text)
     {
@@ -340,13 +349,16 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
     textEdit->setTabStopWidth(2);
     textEdit->setLineWrapMode(QTextEdit::NoWrap);
 
+    this->setChangeAvailableAsChangeFinished(false);
     this->addPropertyLink(textEdit, "plainText",
       SIGNAL(textChanged()), smProperty);
-    
+    this->connect(textEdit, SIGNAL(textChanged()),
+                  this, SIGNAL(changeFinished()));
+
     vbox->addWidget(textEdit);
     this->setShowLabel(false);
 
-    this->setReason() << "QTextEdit for a StringVectorProperty with multi line text";
+    PV_DEBUG_PANELS() << "QTextEdit for a StringVectorProperty with multi line text";
     }
   else if(enumerationDomain)
     {
@@ -359,6 +371,7 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
                           "currentText",
                           SIGNAL(currentTextChanged(QString)),
                           svp);
+    this->setChangeAvailableAsChangeFinished(true);
 
     for(unsigned int i = 0; i < enumerationDomain->GetNumberOfEntries(); i++)
       {
@@ -367,20 +380,23 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(vtkSMProperty *smProp
 
     vbox->addWidget(comboBox);
 
-    this->setReason() << "QComboBox for a StringVectorProperty with an "
+    PV_DEBUG_PANELS() << "QComboBox for a StringVectorProperty with an "
                       << "EnumerationDomain (" << enumerationDomain->GetXMLName() << ")";
     }
   else
     {
     // add a single line edit.
-    QLineEdit* lineEdit = new QLineEdit(this);
+    QLineEdit* lineEdit = new pqLineEdit(this);
     lineEdit->setObjectName(smProxy->GetPropertyName(smProperty));
     this->addPropertyLink(lineEdit, "text",
       SIGNAL(textChanged(const QString&)), smProperty);
+    this->connect(lineEdit, SIGNAL(textChangedAndEditingFinished()),
+                  this, SIGNAL(changeFinished()));
+    this->setChangeAvailableAsChangeFinished(false);
 
     vbox->addWidget(lineEdit);
 
-    this->setReason() << "QLineEdit for a StringVectorProperty with no domain";
+    PV_DEBUG_PANELS() << "QLineEdit for a StringVectorProperty with no domain";
     }
   this->setLayout(vbox);
 }

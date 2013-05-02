@@ -35,6 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "QVTKWidget.h"
 #include "vtkCollection.h"
 #include "vtkEventQtSlotConnect.h"
+#include "vtkIntArray.h"
 #include "vtkPVDataInformation.h"
 #include "vtkPVGenericRenderWindowInteractor.h"
 #include "vtkPVInteractorStyle.h"
@@ -107,6 +108,23 @@ pqRenderView::ManipulatorType pqRenderView::DefaultManipulatorTypes[] =
   { 2, 0, 1, "Pan", "Camera2DManipulators"},
   { 3, 0, 1, "Rotate" , "Camera2DManipulators"},
 };
+
+namespace {
+
+// converts a vtkSMRepresentationProxy to its corresponding pqDataRepresentation
+pqDataRepresentation* findRepresentationFromProxy(vtkSMRepresentationProxy *proxy)
+{
+  if(!proxy)
+    {
+    return 0;
+    }
+
+  pqServerManagerModel *smm = pqApplicationCore::instance()->getServerManagerModel();
+
+  return smm->findItem<pqDataRepresentation*>(proxy);
+}
+
+} // end anonymous namespace
 
 class pqRenderView::pqInternal
 {
@@ -685,15 +703,24 @@ pqDataRepresentation* pqRenderView::pick(int pos[2])
 {
   vtkSMRenderViewProxy* renderView = this->getRenderViewProxy();
   vtkSMRepresentationProxy* repr = renderView->Pick(pos[0], pos[1]);
-  pqDataRepresentation* pq_repr = NULL;
-  if (repr)
+  pqDataRepresentation* pq_repr = findRepresentationFromProxy(repr);
+  if(pq_repr)
     {
-    pq_repr =
-      pqApplicationCore::instance()->getServerManagerModel()->findItem<pqDataRepresentation*>(repr);
-    if (pq_repr)
-      {
-      emit this->picked(pq_repr->getOutputPortFromInput());
-      }
+    emit this->picked(pq_repr->getOutputPortFromInput());
+    }
+  return pq_repr;
+}
+
+//-----------------------------------------------------------------------------
+pqDataRepresentation* pqRenderView::pickBlock(int pos[2],
+                                              unsigned int &flatIndex)
+{
+  vtkSMRenderViewProxy* renderView = this->getRenderViewProxy();
+  vtkSMRepresentationProxy* repr = renderView->PickBlock(pos[0], pos[1], flatIndex);
+  pqDataRepresentation* pq_repr = findRepresentationFromProxy(repr);
+  if(pq_repr)
+    {
+    emit this->picked(pq_repr->getOutputPortFromInput());
     }
   return pq_repr;
 }
@@ -808,6 +835,60 @@ void pqRenderView::selectPointsOnSurface(int rect[4], bool expand)
   // Fire selection event to let the world know that this view selected
   // something.
   this->emitSelectionSignal(output_ports);
+}
+
+//-----------------------------------------------------------------------------
+void pqRenderView::selectPolygonPoints(vtkIntArray* polygon, bool expand)
+{
+  QList<pqOutputPort*> output_ports;
+  this->selectPolygonInternal(polygon, output_ports, true, expand, false);
+  // Fire selection event to let the world know that this view selected
+  // something.
+  this->emitSelectionSignal(output_ports);
+}
+
+//-----------------------------------------------------------------------------
+void pqRenderView::selectPolygonCells(vtkIntArray* polygon, bool expand)
+{
+  QList<pqOutputPort*> output_ports;
+  this->selectPolygonInternal(polygon, output_ports, false, expand, false);
+  // Fire selection event to let the world know that this view selected
+  // something.
+  this->emitSelectionSignal(output_ports);
+}
+
+//-----------------------------------------------------------------------------
+void pqRenderView::selectPolygonInternal(vtkIntArray* polygon,
+  QList<pqOutputPort*>& pqOutputPorts,  bool select_points,
+  bool expand, bool select_blocks)
+{
+  vtkSMRenderViewProxy* renderModuleP = this->getRenderViewProxy();
+
+  vtkSmartPointer<vtkCollection> selectedRepresentations =
+    vtkSmartPointer<vtkCollection>::New();
+  vtkSmartPointer<vtkCollection> selectionSources =
+    vtkSmartPointer<vtkCollection>::New();
+  if (select_points)
+    {
+    if (!renderModuleP->SelectPolygonPoints(polygon,
+      selectedRepresentations, selectionSources,
+      this->UseMultipleRepresentationSelection))
+      {
+      return;
+      }
+    }
+  else
+    {
+    if (!renderModuleP->SelectPolygonCells(polygon,
+      selectedRepresentations, selectionSources,
+      this->UseMultipleRepresentationSelection))
+      {
+      return;
+      }
+    }
+
+  this->collectSelectionPorts(selectedRepresentations,
+    selectionSources, pqOutputPorts, expand, select_blocks);
 }
 
 //-----------------------------------------------------------------------------

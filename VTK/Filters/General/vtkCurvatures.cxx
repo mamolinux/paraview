@@ -31,20 +31,6 @@
 
 vtkStandardNewMacro(vtkCurvatures);
 
-//------------------------------------------------------------------------------
-#if VTK3
-vtkCurvatures* vtkCurvatures::New()
-{
-  // First try to create the object from the vtkObjectFactory
-  vtkObject* ret = vtkObjectFactory::CreateInstance("vtkCurvatures");
-  if(ret)
-    {
-    return (vtkCurvatures*)ret;
-    }
-  // If the factory was unable to create the object, then create it here.
-  return new vtkCurvatures;
-}
-#endif
 //-------------------------------------------------------//
 vtkCurvatures::vtkCurvatures()
 {
@@ -102,7 +88,6 @@ void vtkCurvatures::GetMeanCurvature(vtkPolyData *mesh)
 
     mesh->BuildLinks();
     //data init
-    f = 0;
     F = mesh->GetNumberOfCells();
     // init, preallocate the mean curvature
     int* num_neighb = new int[numPts];

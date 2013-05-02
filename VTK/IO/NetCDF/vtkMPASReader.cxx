@@ -99,7 +99,6 @@ PURPOSE.  See the above copyright notice for more information.
 using namespace std;
 
 #define MAX_VARS 100
-#define DEFAULT_LAYER_THICKNESS 10
 
 
 //----------------------------------------------------------------------------
@@ -682,6 +681,11 @@ void vtkMPASReader::SetDefaults() {
   this->PointVarDataArray = NULL;
   this->PointVarData = NULL;
   this->TimeSteps = NULL;
+
+  this->NumberOfPointVars = 0;
+  this->NumberOfCellVars = 0;
+  this->MaximumPoints = 0;
+  this->MaximumCells = 0;
 }
 
 //----------------------------------------------------------------------------

@@ -37,11 +37,6 @@
         "value":"OFF"
       },
       {
-        "name":"VTK_Group_CoProcessing",
-        "type":"BOOL",
-        "value":"OFF"
-      },
-      {
         "name":"Module_vtkFiltersSources",
         "type":"BOOL",
         "value":"ON"
@@ -60,27 +55,30 @@
         "name":"Module_vtkIOXML",
         "type":"BOOL",
         "value":"ON"
+      },
+      {
+        "name": "Module_vtkUtilitiesEncodeString",
+        "type": "BOOL",
+        "value": "ON"
       }
     ]
   },
   "modules":[
     {
-      "name":"vtkCoProcessor",
-      "path":"CoProcessing/Core",
-      "pythonwrap":true
+      "name":"Catalyst",
+      "path":"CoProcessing/Catalyst",
+      "pythonwrap":true,
+      "exclude": [
+        {
+          "path":"Testing"
+        }
+      ]
     },
     {
-      "name":"FortranAdaptors",
-      "path":"CoProcessing/Adaptors/FortranAdaptors"
-    },
-    {
-      "name":"ParticleAdaptor",
-      "path":"CoProcessing/Adaptors/ParticleAdaptor"
-    },
-    {
-      "name":"vtkCoProcessorImplementation",
-      "path":"CoProcessing/CoProcessor",
-      "exclude":[
+      "name":"PythonCatalyst",
+      "path":"CoProcessing/PythonCatalyst",
+      "pythonwrap":true,
+      "exclude": [
         {
           "path":"Testing"
         }
@@ -224,6 +222,10 @@
     {
       "name":"vtkprotobuf",
       "path":"ThirdParty/protobuf"
+    },
+    {
+      "name":"vtkmpi4py",
+      "path":"ThirdParty/mpi4py"
     },
     {
       "name":"vtkqttesting",
@@ -679,9 +681,6 @@
   ],
   "paths":[
     {
-      "path":"CoProcessing/Adaptors/PythonAdaptor"
-    },
-    {
       "path":"ParaViewCore/ServerManager/SMApplication/Resources",
       "replace":[
         {
@@ -834,6 +833,10 @@
       "path":"VTK/Wrapping/Python"
     },
     {
+      "path":"VTK/Wrapping/PythonCore"
+    },
+
+    {
       "path":"VTK/Utilities/GitSetup"
     },
     {
@@ -874,6 +877,9 @@
     },
     {
       "path":"VTK/Utilities/vtkTclTest2Py"
+    },
+    {
+      "path":"VTK/Utilities/Python"
     }
   ]
 }
