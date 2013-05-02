@@ -30,10 +30,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
 #include "vtkPVConfig.h"
-#ifndef BUILD_SHARED_LIBS
-# ifdef PARAVIEW_ENABLE_PYTHON
-#   include "paraviewpythonmodules.h"
-# endif
+#ifdef PARAVIEW_ENABLE_PYTHON
+extern "C" {
+  void vtkPVInitializePythonModules();
+}
 #endif
 
 #include "ParaViewMainWindow.h"
@@ -63,11 +63,10 @@ class ParaViewMainWindow::pqInternals : public Ui::pqClientMainWindow
 //-----------------------------------------------------------------------------
 ParaViewMainWindow::ParaViewMainWindow()
 {
-#ifndef BUILD_SHARED_LIBS
 #ifdef PARAVIEW_ENABLE_PYTHON
-  CMakeLoadAllPythonModules();
+  vtkPVInitializePythonModules();
 #endif
-#endif
+
   // init the ParaView embedded documentation.
   PARAVIEW_DOCUMENTATION_INIT();
 
@@ -87,6 +86,7 @@ ParaViewMainWindow::ParaViewMainWindow()
   this->Internals->comparativePanelDock->hide();
   this->Internals->collaborationPanelDock->hide();
   this->Internals->memoryInspectorDock->hide();
+  this->Internals->multiBlockInspectorDock->hide();
   this->tabifyDockWidget(this->Internals->animationViewDock,
     this->Internals->statisticsDock);
 

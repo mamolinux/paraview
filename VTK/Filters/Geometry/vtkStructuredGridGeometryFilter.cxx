@@ -31,11 +31,11 @@ vtkStandardNewMacro(vtkStructuredGridGeometryFilter);
 vtkStructuredGridGeometryFilter::vtkStructuredGridGeometryFilter()
 {
   this->Extent[0] = 0;
-  this->Extent[1] = VTK_LARGE_INTEGER;
+  this->Extent[1] = VTK_INT_MAX;
   this->Extent[2] = 0;
-  this->Extent[3] = VTK_LARGE_INTEGER;
+  this->Extent[3] = VTK_INT_MAX;
   this->Extent[4] = 0;
-  this->Extent[5] = VTK_LARGE_INTEGER;
+  this->Extent[5] = VTK_INT_MAX;
 }
 
 int vtkStructuredGridGeometryFilter::RequestData(
@@ -262,7 +262,7 @@ int vtkStructuredGridGeometryFilter::RequestData(
       newPts = vtkPoints::New();
       newPts->Allocate(totPoints);
       newPolys = vtkCellArray::New();
-      newPolys->Allocate(newLines->EstimateSize(numPolys,4));
+      newPolys->Allocate(newPolys->EstimateSize(numPolys,4));
       outPD->CopyAllocate(pd,totPoints);
       outCD->CopyAllocate(cd,numPolys);
 
@@ -449,26 +449,22 @@ int vtkStructuredGridGeometryFilter::RequestUpdateExtent(
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
 
-  int piece, numPieces;
-  int *wholeExt;
-  int ext[6];
-  vtkExtentTranslator *translator;
-
-  translator = vtkExtentTranslator::SafeDownCast(
+  vtkExtentTranslator *translator = vtkExtentTranslator::SafeDownCast(
     inInfo->Get(vtkStreamingDemandDrivenPipeline::EXTENT_TRANSLATOR()));
-  wholeExt =
+  int *wholeExt =
     inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT());
 
   // Copy whole extent only if present
+  int ext[6];
   if ( wholeExt )
     {
     memcpy( ext, wholeExt, 6 * sizeof( int ) );
     }
 
   // Get request from output information
-  piece =
+  int piece =
     outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER());
-  numPieces =
+  int numPieces =
     outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_PIECES());
 
   // get the extent associated with the piece.

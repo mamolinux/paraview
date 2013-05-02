@@ -27,7 +27,7 @@ if(PARAVIEW_USE_VRPN)
   if(NOT EXISTS VRPN_INCLUDE_DIR)
     find_path(VRPN_INCLUDE_DIR vrpn_Tracker.h)
   endif()
-  if(UNIX)
+  if(UNIX AND NOT APPLE)
     find_path(VRPN_LIBUSB_INCLUDE_DIR libusb.h PATHS /usr/include /usr/local/include)
     if(NOT EXISTS VRPN_LIBUSB_INCLUDE_DIR)
       mark_as_advanced(CLEAR VRPN_LIBUSB_INCLUDE_DIR)
@@ -94,6 +94,7 @@ SET( VR_SOURCE_FILES
   vtkVRInteractorStyleFactory.cxx
   vtkVRQueue.cxx
   vtkVRTrackStyle.cxx
+  vtkVRSpaceNavigatorGrabWorldStyle.cxx
   ${MOC_SRCS})
 
 ADD_PARAVIEW_AUTO_START(IFACES IFACE_SRCS CLASS_NAME pqVRStarter

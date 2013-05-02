@@ -72,6 +72,7 @@ public:
   // larger one (\c dest). The location of the smaller image in the larger image
   // are determined by their extents.
   static void Merge(vtkImageData* dest, vtkImageData* src);
+
 //BTX
 protected:
   vtkSMUtilities() {}
@@ -84,4 +85,3 @@ private:
 };
 
 #endif
-

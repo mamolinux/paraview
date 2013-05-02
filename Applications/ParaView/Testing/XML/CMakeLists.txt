@@ -23,18 +23,14 @@ else()
   SET (TESTS_WITH_BASELINES ${TESTS_WITH_BASELINES}
     ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgeChombo.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgeEnzo.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgeLAMMPSDump.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgeLAMMPSDump2.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgeNas.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgeNek.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgePdb.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgePFLOTRAN.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgePixie.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgeSamrai.xml)
-  set(VisItBridgeChombo_USE_NEW_PANELS TRUE)
-  set(VisItBridgeEnzo_USE_NEW_PANELS TRUE)
-  set(VisItBridgeNas_USE_NEW_PANELS TRUE)
-  set(VisItBridgeNek_USE_NEW_PANELS TRUE)
-  set(VisItBridgePdb_USE_NEW_PANELS TRUE)
-  set(VisItBridgePixie_USE_NEW_PANELS TRUE)
-  set(VisItBridgeSamrai_USE_NEW_PANELS TRUE)
 endif()
 
 if(Module_vtkIOXdmf2)
@@ -109,6 +105,8 @@ SET (TESTS_WITH_BASELINES
   ${CMAKE_CURRENT_SOURCE_DIR}/Plot3DReader.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PlotEdges.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PlotEdges2.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/PolygonCellSelection.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/PolygonPointSelection.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/ProbePicking.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PropertyConversion.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PropertyConversion1.xml
@@ -172,8 +170,6 @@ if (EXISTS "${smooth_flash}" AND PARAVIEW_DATA_ROOT)
   set (streaming_tests
     ${CMAKE_CURRENT_BINARY_DIR}/AMRStreaming.xml
     ${CMAKE_CURRENT_BINARY_DIR}/AMRVolumeRendering.xml)
-  set(AMRStreaming_USE_NEW_PANELS TRUE)
-  set(AMRVolumeRendering_USE_NEW_PANELS TRUE)
   set(AMRVolumeRendering_BREAK TRUE)
 
   foreach (tname ${streaming_tests})
@@ -212,109 +208,20 @@ IF ("1" STREQUAL ${HAS_NUMPY})
   SET(TESTS_WITH_BASELINES ${TESTS_WITH_BASELINES} ${CMAKE_CURRENT_SOURCE_DIR}/FindDataDialog.xml)
 ENDIF ("1" STREQUAL ${HAS_NUMPY})
 
-# These tests run using the new properties panel
-set(3DWidgetInCustomFilter_USE_NEW_PANELS TRUE)
-set(AboutDialog_USE_NEW_PANELS TRUE)
-set(AnimatePipelineTime_USE_NEW_PANELS TRUE)
-set(CalcParens_USE_NEW_PANELS TRUE)
-set(Calculator_USE_NEW_PANELS TRUE)
-set(CameraLink_USE_NEW_PANELS TRUE)
-set(ChartAxisRangeAndLabels_USE_NEW_PANELS TRUE)
-set(Clip_USE_NEW_PANELS TRUE)
-set(ColorEditor2_USE_NEW_PANELS TRUE)
-set(ColorEditor4_USE_NEW_PANELS TRUE)
-set(CompositeSurfaceSelection_USE_NEW_PANELS TRUE)
-set(ComparativeVisPanel_USE_NEW_PANELS TRUE)
-set(ComparativeOverlay_USE_NEW_PANELS TRUE)
-set(ContourRange_USE_NEW_PANELS TRUE)
-set(Contour_USE_NEW_PANELS TRUE)
-set(CreateDelete_USE_NEW_PANELS TRUE)
-set(CTHAMRBaseline_USE_NEW_PANELS TRUE)
-set(CTHAMRContour_USE_NEW_PANELS TRUE)
-set(CTHDerivedDensity2DClyinder_USE_NEW_PANELS TRUE)
-set(CustomFilter_USE_NEW_PANELS TRUE)
-set(CustomSourceProbe_USE_NEW_PANELS TRUE)
-set(D3SmallCells_USE_NEW_PANELS TRUE)
-set(DataOutlines_USE_NEW_PANELS TRUE)
-set(DualSphereAnimation_USE_NEW_PANELS TRUE)
-set(EnSight_USE_NEW_PANELS TRUE)
-set(ExodusXML_USE_NEW_PANELS TRUE)
-set(ExportX3dPOVVRML_USE_NEW_PANELS TRUE)
-set(ExTimeseries2_USE_NEW_PANELS TRUE)
-set(ExTimeseries_USE_NEW_PANELS TRUE)
-set(ExtractBlock_USE_NEW_PANELS TRUE)
-set(ExtractLevel_USE_NEW_PANELS TRUE)
-set(FFTOverTime_USE_NEW_PANELS TRUE)
-set(FindDataDialog_USE_NEW_PANELS TRUE)
-set(Flow2_USE_NEW_PANELS TRUE)
-set(Flow_USE_NEW_PANELS TRUE)
-set(Fractal2D_USE_NEW_PANELS TRUE)
-set(GridConnectivity_USE_NEW_PANELS TRUE)
-set(H5PartReaderPlugin_USE_NEW_PANELS TRUE)
-set(LoadPlugins_USE_NEW_PANELS TRUE)
-set(LoadSaveStateAnimation_USE_NEW_PANELS TRUE)
-set(LoadState_USE_NEW_PANELS TRUE)
-set(NiftiReaderWriterPlugin_USE_NEW_PANELS TRUE)
-set(MemoryInspectorPanel_USE_NEW_PANELS TRUE)
-set(MultiSliceWavelet_USE_NEW_PANELS TRUE)
-set(MultiSliceMultiBlock_USE_NEW_PANELS TRUE)
-set(NewColorEditor1_USE_NEW_PANELS TRUE)
-set(NewColorEditor3_USE_NEW_PANELS TRUE)
-set(NormalGlyphs_USE_NEW_PANELS TRUE)
-set(OpenSaveData_USE_NEW_PANELS TRUE)
-set(ProbePicking_USE_NEW_PANELS TRUE)
-set(Plot3DReader_USE_NEW_PANELS TRUE)
-set(PlotEdges2_USE_NEW_PANELS TRUE)
-set(PlotEdges_USE_NEW_PANELS TRUE)
-set(PropertyConversion1_USE_NEW_PANELS TRUE)
-set(PropertyConversion2_USE_NEW_PANELS TRUE)
-set(PropertyConversion3_USE_NEW_PANELS TRUE)
-set(PropertyConversion_USE_NEW_PANELS TRUE)
-set(PropertyLink_USE_NEW_PANELS TRUE)
-set(RectilinearFractal_USE_NEW_PANELS TRUE)
-set(RenderNan_USE_NEW_PANELS TRUE)
-set(RepresentationSelector_USE_NEW_PANELS TRUE)
-set(SaveColorMap_USE_NEW_PANELS TRUE)
-set(SaveCSV_USE_NEW_PANELS TRUE)
-set(SelectReader_USE_NEW_PANELS TRUE)
-set(SelectionLabels_USE_NEW_PANELS TRUE)
-set(SimpleInteraction_USE_NEW_PANELS TRUE)
-set(Slice_USE_NEW_PANELS TRUE)
-set(SpreadSheet1_USE_NEW_PANELS TRUE)
-set(SpreadSheet2_USE_NEW_PANELS TRUE)
-set(SPTimeseries_USE_NEW_PANELS TRUE)
-set(SpyPlotHistoryReader_USE_NEW_PANELS TRUE)
-set(StreamTracerUpdates_USE_NEW_PANELS TRUE)
-set(StructuredGridVolumeRendering_USE_NEW_PANELS TRUE)
-set(TabbedViews_USE_NEW_PANELS TRUE)
-set(TemporalInterpolator_USE_NEW_PANELS TRUE)
-set(TemporalShiftScale_USE_NEW_PANELS TRUE)
-set(Tessellate_USE_NEW_PANELS TRUE)
-set(TestIsoVolume_USE_NEW_PANELS TRUE)
-set(UndoRedo1_USE_NEW_PANELS TRUE)
-set(UndoRedo2_USE_NEW_PANELS TRUE)
-set(UndoRedo3_USE_NEW_PANELS TRUE)
-set(UndoRedo5_USE_NEW_PANELS TRUE)
-set(UndoRedo6_USE_NEW_PANELS TRUE)
-set(UndoRedo7_USE_NEW_PANELS TRUE)
-set(UndoRedo_USE_NEW_PANELS TRUE)
-set(UnstructuredOutline_USE_NEW_PANELS TRUE)
-set(VariableSelector1_USE_NEW_PANELS TRUE)
-set(VariableSelector_USE_NEW_PANELS TRUE)
-set(ViewSettingsDialog_USE_NEW_PANELS TRUE)
-set(XdmfReadImageDataCollection_USE_NEW_PANELS TRUE)
-set(XdmfReadImageData_USE_NEW_PANELS TRUE)
-set(XdmfReadRectilinearGridCollection_USE_NEW_PANELS TRUE)
-set(XdmfReadRectilinearGrid_USE_NEW_PANELS TRUE)
-set(XdmfRead_USE_NEW_PANELS TRUE)
-set(XYChart_USE_NEW_PANELS TRUE)
-set(XYHistogram_USE_NEW_PANELS TRUE)
-set(ZLibXDMF_USE_NEW_PANELS TRUE)
-set(AnalyzeReaderWriterPlugin_USE_NEW_PANELS TRUE)
+#------------------------------------------------------------------------------
+# These tests run using the old panels.
+
+# GlobalProperties test uses global colors which are not currently supported by
+# the new panels.
+set (GlobalProperties_USE_OLD_PANELS TRUE)
+
+#------------------------------------------------------------------------------
 
 # Selection is not available in CRS mode
 set(MultiSliceWavelet_DISABLE_CRS TRUE)
 set(MultiSliceMultiBlock_DISABLE_CRS TRUE)
+set(PolygonCellSelection_DISABLE_CRS TRUE)
+set(PolygonPointSelection_DISABLE_CRS TRUE)
 
 # These tests should not be run along with those using the new panels
 set(3DWidgetInCustomFilter_BREAK TRUE)
@@ -326,6 +233,8 @@ set(DataOutlines_BREAK TRUE)
 # changed events.
 set (AnimatePipelineTime_FORCE_SERIAL TRUE)
 set (ProbePicking_FORCE_SERIAL TRUE)
+set (PolygonCellSelection_FORCE_SERIAL TRUE)
+set (PolygonPointSelection_FORCE_SERIAL TRUE)
 
 # Set properties for CTH tests
 set(CTHAMRBaseline_BREAK TRUE)
@@ -352,7 +261,7 @@ set (TabbedViews_BREAK TRUE)
 # Since this test forces remote-rendering, we run it by itself.
 set (StructuredGridVolumeRendering_BREAK TRUE)
 set (StructuredGridVolumeRendering_FORCE_SERIAL TRUE)
-set (StructuredGridVolumeRendering_DISABLE_CRS TRUE) 
+set (StructuredGridVolumeRendering_DISABLE_CRS TRUE)
   # <-- since volume rendering is not supported in CRS mode.
 
 # Since this test needs selection, disable in CRS mode.
@@ -383,6 +292,8 @@ set (ColorEditor4_BREAK TRUE)
 set (GridConnectivity_BREAK TRUE)
 set (H5PartReaderPlugin_BREAK TRUE)
 SET (PlotEdges2_BREAK TRUE)
+SET (PolygonCellSelection_BREAK TRUE)
+SET (PolygonPointSelection_BREAK TRUE)
 SET (PropertyConversion2_BREAK TRUE)
 SET (PropertyConversion3_BREAK TRUE)
 set (ReadXMLPolyDataFileSeries_BREAK TRUE)

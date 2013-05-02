@@ -26,6 +26,7 @@
 #include "vtkDataArray.h"
 #include "vtkDataSetAttributes.h"
 #include "vtkObjectFactory.h"
+#include "vtkOpenGLGL2PSHelper.h"
 #include "vtkOpenGLExtensionManager.h"
 #include "vtkRenderer.h"
 #include "vtkgl.h"
@@ -712,7 +713,10 @@ void vtkOpenGLPainterDeviceAdapter::SendMaterialPropertiesForFace(unsigned int f
         glMaterialfv(face, GL_SPECULAR, static_cast<const GLfloat *>(specular));
         }
 
-      glMaterialfv(face, GL_SHININESS, static_cast<const GLfloat *>(specular_power));
+      if(specular_power)
+        {
+        glMaterialfv(face, GL_SHININESS, static_cast<const GLfloat *>(specular_power));
+        }
       }
       break;
     case GL_DOUBLE:
@@ -745,7 +749,7 @@ void vtkOpenGLPainterDeviceAdapter::SendMaterialPropertiesForFace(unsigned int f
           static_cast<GLfloat>(static_cast<const double *>(diffuse)[2]),
           diffuse_alpha
         };
-        glMaterialfv(face, GL_AMBIENT, diffuse4);
+        glMaterialfv(face, GL_DIFFUSE, diffuse4);
 
         const GLfloat specular4[] = {
           static_cast<GLfloat>(static_cast<const double *>(specular)[0]),
@@ -753,12 +757,14 @@ void vtkOpenGLPainterDeviceAdapter::SendMaterialPropertiesForFace(unsigned int f
           static_cast<GLfloat>(static_cast<const double *>(specular)[2]),
           specular_alpha
         };
-        glMaterialfv(face, GL_AMBIENT, specular4);
+        glMaterialfv(face, GL_SPECULAR, specular4);
 
-        GLfloat specular_power_float =
-          static_cast<GLfloat>(static_cast<const double *>(specular_power)[0]
-        );
-        glMaterialfv(face, GL_SHININESS, &specular_power_float);
+        if(specular_power)
+          {
+          GLfloat specular_power_float =
+            static_cast<GLfloat>(static_cast<const double *>(specular_power)[0]);
+          glMaterialfv(face, GL_SHININESS, &specular_power_float);
+          }
       }
       break;
     default:
@@ -1059,6 +1065,7 @@ void vtkOpenGLPainterDeviceAdapter::MakeVertexEmphasis(bool mode)
     glGetFloatv(GL_POINT_SIZE, &s);
     this->PointSize = s;
     glPointSize(4.0); //make verts large enough to be sure to overlap cell
+    vtkOpenGLGL2PSHelper::SetPointSize(4.0);
 
     float nf[2];   //put verts just in front of associated cells
     glGetFloatv(GL_DEPTH_RANGE, nf);
@@ -1070,6 +1077,7 @@ void vtkOpenGLPainterDeviceAdapter::MakeVertexEmphasis(bool mode)
   else
     {
     glPointSize(static_cast<GLfloat>(this->PointSize));
+    vtkOpenGLGL2PSHelper::SetPointSize(static_cast<GLfloat>(this->PointSize));
     glDepthRange(this->RangeNear, this->RangeFar);
     glDepthMask(GL_TRUE);
     }

@@ -30,6 +30,7 @@
 #include "vtkTransform.h"
 
 #include <vtksys/SystemTools.hxx>
+#include <sstream>
 #include <string>
 
 vtkStandardNewMacro(vtkSMUtilities);
@@ -256,11 +257,8 @@ void vtkSMUtilities::Merge(vtkImageData* dest, vtkImageData* src)
     }
 }
 
-
 //----------------------------------------------------------------------------
 void vtkSMUtilities::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-
-

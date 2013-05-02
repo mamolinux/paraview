@@ -1,8 +1,3 @@
-# Check that python is found
-if(NOT PYTHON_LIBRARIES)
-  message(FATAL_ERROR "Cannot build RenderingMatplotlib: PYTHON_LIBRARIES not set.")
-endif()
-
 set(Module_SRCS
   vtkMatplotlibMathTextUtilities.cxx
   ${CMAKE_CURRENT_BINARY_DIR}/${vtk-module}ObjectFactory.cxx

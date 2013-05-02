@@ -26,6 +26,7 @@
 
 class vtkCamera;
 class vtkCollection;
+class vtkIntArray;
 class vtkPVGenericRenderWindowInteractor;
 class vtkRenderer;
 class vtkRenderWindow;
@@ -56,11 +57,25 @@ public:
     vtkCollection* selectedRepresentations,
     vtkCollection* selectionSources,
     bool multiple_selections=false);
+  bool SelectPolygonPoints(vtkIntArray* polygon,
+    vtkCollection* selectedRepresentations,
+    vtkCollection* selectionSources,
+    bool multiple_selections=false);
+  bool SelectPolygonCells(vtkIntArray* polygon,
+    vtkCollection* selectedRepresentations,
+    vtkCollection* selectionSources,
+    bool multiple_selections=false);
 
   // Description:
   // Convenience method to pick a location. Internally uses SelectSurfaceCells
   // to locate the picked object. In future, we can make this faster.
   vtkSMRepresentationProxy* Pick(int x, int y);
+
+  // Description:
+  // Convenience method to pick a block in a multi-block data set. Will return
+  // the selected representation. Furthermore, if it is a multi-block data set
+  // the flat index of the selected block will be returned in flatIndex.
+  vtkSMRepresentationProxy* PickBlock(int x, int y, unsigned int &flatIndex);
 
   // Description:
   // Checks if color depth is sufficient to support selection.
@@ -157,6 +172,11 @@ protected:
     vtkCollection* selectionSources,
     bool multiple_selections,
     int fieldAssociation);
+  bool SelectPolygonInternal(vtkIntArray* polygon,
+    vtkCollection* selectedRepresentations,
+    vtkCollection* selectionSources,
+    bool multiple_selections,
+    const char* method);
 
   virtual vtkTypeUInt32 PreRender(bool interactive);
   virtual void PostRender(bool interactive);

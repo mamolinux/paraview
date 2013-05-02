@@ -40,6 +40,7 @@ class pqDataRepresentation;
 class QAction;
 class QVTKWidget;
 class vtkCollection;
+class vtkIntArray;
 class vtkSMRenderViewProxy;
 
 // This is a PQ abstraction of a render view.
@@ -194,6 +195,11 @@ public:
   /// pick.
   pqDataRepresentation* pick(int pos[2]);
 
+  /// Picks the representation at the given position. Furthermore, if the
+  /// picked representation is a multi-block data set the picked block will
+  /// be returned in the flatIndex variable.
+  pqDataRepresentation* pickBlock(int pos[2], unsigned int &flatIndex);
+
   /// Creates a new frustum selection given the rectangle in display
   /// coordinates.
   void selectFrustum(int rectangle[4]);
@@ -202,6 +208,14 @@ public:
   /// Creates a "block" selection given the rectangle in display coordinates.
   /// block selection is selection of a block in a composite dataset.
   void selectBlock(int rectangle[4], bool expand=false);
+
+  /// Creates a new surface points selection given the polygon in display
+  /// coordinates.
+  void selectPolygonPoints(vtkIntArray* polygon, bool expand=false);
+
+  /// Creates a new surface cells selection given the polygon in display
+  /// coordinates.
+  void selectPolygonCells(vtkIntArray* polygon, bool expand=false);
 
 signals:
   // Triggered when interaction mode change underneath
@@ -324,6 +338,9 @@ private:
   pqInternal* Internal;
   void selectOnSurfaceInternal(int rect[4], QList<pqOutputPort*>&,
     bool select_points, bool expand, bool select_blocks);
+  void selectPolygonInternal(vtkIntArray* polygon, QList<pqOutputPort*>&,
+    bool select_points, bool expand, bool select_blocks);
+
   void emitSelectionSignal(QList<pqOutputPort*>);
   void collectSelectionPorts(vtkCollection* selectedRepresentations,
     vtkCollection* selectionSources, QList<pqOutputPort*> &pqPorts,

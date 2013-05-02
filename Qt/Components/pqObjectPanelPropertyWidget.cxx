@@ -39,7 +39,13 @@ pqObjectPanelPropertyWidget::pqObjectPanelPropertyWidget(pqObjectPanel *objectPa
   : pqPropertyWidget(objectPanel->proxy(), parentObject)
 {
   this->ObjectPanel = objectPanel;
-  this->connect(this->ObjectPanel, SIGNAL(modified()), this, SIGNAL(modified()));
+  this->connect(this->ObjectPanel, SIGNAL(modified()),
+    this, SIGNAL(changeAvailable()));
+  this->connect(this->ObjectPanel, SIGNAL(modified()),
+    this, SIGNAL(changeFinished()));
+
+  this->connect(this, SIGNAL(viewChanged(pqView*)),
+                this->ObjectPanel, SLOT(setView(pqView*)));
 
   QVBoxLayout *layoutLocal = new QVBoxLayout;
   layoutLocal->setMargin(0);

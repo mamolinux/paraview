@@ -17,6 +17,13 @@ endif()
 #----------------------------------------------------------------------
 # Load the module DAG.
 
+# Remove old ${vtk-module}.*.cmake files generated for enabled modules.
+# These will be re-written on currently enabled modules.
+file(GLOB module_files "${VTK_MODULES_DIR}/*.cmake")
+if (module_files)
+  file(REMOVE ${module_files})
+endif()
+
 # Assess modules, and tests in the repository.
 vtk_module_search(${_test_languages})
 
@@ -177,7 +184,7 @@ topological_sort(VTK_MODULES_ENABLED "" _DEPENDS)
 # Report what will be built.
 set(_modules_enabled_alpha "${VTK_MODULES_ENABLED}")
 list(SORT _modules_enabled_alpha)
-list(REMOVE_ITEM _modules_enabled_alpha vtkWrappingJava vtkWrappingPython)
+list(REMOVE_ITEM _modules_enabled_alpha vtkWrappingJava vtkWrappingPythonCore)
 list(LENGTH _modules_enabled_alpha _length)
 message(STATUS "Enabled ${_length} modules:")
 foreach(vtk-module ${_modules_enabled_alpha})
@@ -290,8 +297,6 @@ set(VTK_CONFIG_CMAKE_DIR "${VTK_SOURCE_DIR}/CMake")
 set(VTK_CONFIG_TARGETS_CONDITION " AND NOT VTK_BINARY_DIR")
 set(VTK_CONFIG_TARGETS_FILE "${VTK_BINARY_DIR}/VTKTargets.cmake")
 set(VTK_CONFIG_MODULE_API_FILE "${VTK_SOURCE_DIR}/CMake/vtkModuleAPI.cmake")
-set(VTK_CONFIG_TESTING_MACROS_FILE "${VTK_SOURCE_DIR}/CMake/vtkTestingMacros.cmake")
-
 # Target used to ensure VTKConfig is load just once
 set(VTK_COMMON_TARGET vtkCommonCore)
 configure_file(CMake/VTKConfig.cmake.in VTKConfig.cmake @ONLY)
@@ -328,7 +333,7 @@ if (NOT VTK_INSTALL_NO_DEVELOPMENT)
                 CMake/vtkForwardingExecutable.cmake
                 CMake/vtkJavaWrapping.cmake
                 CMake/vtkModuleAPI.cmake
-                CMake/vtkModuleClasses.cmake.in
+                CMake/vtkModuleHeaders.cmake.in
                 CMake/vtkModuleInfo.cmake.in
                 CMake/vtkModuleMacros.cmake
                 CMake/vtkObjectFactory.cxx.in

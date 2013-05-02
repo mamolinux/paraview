@@ -4,6 +4,8 @@ vtk_module(vtkPVPythonSupport
   DEPENDS
     vtkCommonCore
     vtksys
+    vtkWrappingPythonCore
+    vtkPython
   EXCLUDE_FROM_WRAPPING
   TEST_LABELS
     PARAVIEW

@@ -33,10 +33,25 @@ project(ParaView)
 
 # Disallow in-source build
 if ("${ParaView_SOURCE_DIR}"  STREQUAL "${ParaView_BINARY_DIR}")
-  message(FATAL_ERROR 
+  message(FATAL_ERROR
     "ParaView requires an out of source Build. "
     "Please create a separate binary directory and run CMake there.")
 endif()
+
+#------------------------------------------------------------------------------
+# Set a default build type if none was specified
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  message(STATUS "Setting build type to 'Debug' as none was specified.")
+  set(CMAKE_BUILD_TYPE Debug CACHE STRING "Choose the type of build." FORCE)
+  # Set the possible values of build type for cmake-gui
+  set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release"
+    "MinSizeRel" "RelWithDebInfo")
+endif()
+
+#------------------------------------------------------------------------------
+# Choose static or shared libraries.
+option(BUILD_SHARED_LIBS "Build VTK with shared libraries." ON)
+set(VTK_BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS})
 
 #------------------------------------------------------------------------------
 # Setup CMake Environment
@@ -56,9 +71,9 @@ foreach(policy CMP0017)
   endif()
 endforeach()
 
+#-------------------------------------------------------------------------------
 set (ParaView_CMAKE_DIR "${ParaView_SOURCE_DIR}/CMake")
 set (CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${ParaView_CMAKE_DIR})
-
 
 # Use the new version of the variable names for output of build process.
 # These are consistent with what VTK sets.
@@ -75,7 +90,6 @@ include(ParaViewDetermineVersion)
 include(CMakeDependentOption)
 #------------------------------------------------------------------------------
 
-
 #------------------------------------------------------------------------------
 # Setup ParaView Environment
 #------------------------------------------------------------------------------
@@ -83,7 +97,7 @@ include(CMakeDependentOption)
 set (PARAVIEW_VERSION_MAJOR 3)
 set (PARAVIEW_VERSION_MINOR 98)
 set (PARAVIEW_VERSION_PATCH 1)
-set (PARAVIEW_VERSION_PATCH_EXTRA "")
+set (PARAVIEW_VERSION_PATCH_EXTRA "enhanced")
 set (PARAVIEW_VERSION "3.98")
 set (PARAVIEW_VERSION_FULL "3.98.1")
 
@@ -129,6 +143,8 @@ endif()
 if(NOT VTK_MODULES_DIR)
   set(VTK_MODULES_DIR "${ParaView_BINARY_DIR}/${VTK_INSTALL_PACKAGE_DIR}/Modules")
 endif()
+set(PARAVIEW_MODULES_DIR ${VTK_MODULES_DIR})
+
 if (NOT DEFINED VTK_CUSTOM_LIBRARY_SUFFIX)
   set (VTK_CUSTOM_LIBRARY_SUFFIX "-pv${PARAVIEW_VERSION}")
 endif()
@@ -222,18 +238,6 @@ FIND_PATH(PARAVIEW_DATA_ROOT ParaViewData.readme
   ${ParaView_BINARY_DIR}/../ParaViewData
   $ENV{PARAVIEW_DATA_ROOT})
 
-# CoProcessing related options.
-# I am keeping them as they were, we can propobably minimize these as well.
-option(PARAVIEW_ENABLE_COPROCESSING "Enable/Disable the CoProcessing library." ON)
-cmake_dependent_option(BUILD_FORTRAN_COPROCESSING_ADAPTORS
-  "Build a coprocessing adaptor that can be called from Fortran or C" OFF
-  "PARAVIEW_ENABLE_COPROCESSING" OFF)
-cmake_dependent_option(BUILD_PARTICLE_COPROCESSING_ADAPTORS
-  "Build a coprocessing adaptor that renders particle systems" OFF
-  "PARAVIEW_ENABLE_COPROCESSING" OFF)
-mark_as_advanced(BUILD_PARTICLE_COPROCESSING_ADAPTORS)
-mark_as_advanced(BUILD_FORTRAN_COPROCESSING_ADAPTORS)
-
 if (APPLE)
   # If building on apple, we will set cmake rules for ParaView such that "make
   # install" will result in creation of an application bundle by default.
@@ -278,6 +282,51 @@ endif()
 if (UNIX AND NOT APPLE)
   set(VTK_BUILD_FORWARDING_EXECUTABLES TRUE)
 endif()
+
+cmake_dependent_option(PARAVIEW_ENABLE_WEB "Enable/Disable web support" ON
+    "PARAVIEW_ENABLE_PYTHON" OFF)
+
+mark_as_advanced(PARAVIEW_ENABLE_WEB)
+
+set(Module_vtkParaViewWeb ${PARAVIEW_ENABLE_WEB} CACHE BOOL "" FORCE)
+mark_as_advanced(Module_vtkParaViewWeb)
+
+option(PARAVIEW_BUILD_WEB_DOCUMENTATION "Enable/Disable web documentation" OFF)
+mark_as_advanced(PARAVIEW_BUILD_WEB_DOCUMENTATION)
+
+set(Module_vtkParaViewWebDocumentation ${PARAVIEW_BUILD_WEB_DOCUMENTATION}
+  CACHE BOOL "" FORCE)
+mark_as_advanced(Module_vtkParaViewWebDocumentation)
+
+option(PARAVIEW_ENABLE_CATALYST "Enable Catalyst CoProcessing modules" ON)
+cmake_dependent_option(PARAVIEW_BUILD_CATALYST_ADAPTORS
+  "Build Adaptors for various simulation codes" ON
+  "PARAVIEW_ENABLE_CATALYST" OFF)
+mark_as_advanced(PARAVIEW_BUILD_CATALYST_ADAPTORS)
+
+set (Module_vtkPVCatalyst ${PARAVIEW_ENABLE_CATALYST} CACHE BOOL "" FORCE)
+mark_as_advanced(Module_vtkPVCatalyst)
+
+if (PARAVIEW_ENABLE_CATALYST)
+  set (Module_vtkPVCatalystTestDriver ${BUILD_TESTING} CACHE BOOL "" FORCE)
+  # When Catalyst is enabled, Fortran is optionally needed. Hence we enable
+  # Fortran at the top level itself. When individual module called
+  # enable_language(...), it failed during first cmake configure but worked o
+  # subsequent. enable_language(... OPTIONAL) overcomes that issue altogether.
+
+  if (NOT WIN32)
+    # Theoretically, CheckFortran should not be needed, but it
+    # enable_language(OPTIONAL) fails with Ninja generator.
+    include(CheckFortran)
+    if  (CMAKE_Fortran_COMPILER)
+      enable_language(Fortran OPTIONAL)
+    endif()
+  endif()
+else()
+  set (Module_vtkPVCatalystTestDriver OFF CACHE BOOL "" FORCE)
+endif()
+mark_as_advanced(Module_vtkPVCatalystTestDriver)
+
 #------------------------------------------------------------------------------
 
 
@@ -334,17 +383,12 @@ set (VTK_Group_ParaViewCore ON CACHE BOOL "")
 set (VTK_Group_ParaViewRendering ON CACHE BOOL "")
 set (VTK_Group_ParaViewQt ${PARAVIEW_BUILD_QT_GUI} CACHE BOOL "" FORCE)
 set (VTK_Group_ParaViewPython ${PARAVIEW_ENABLE_PYTHON} CACHE BOOL "" FORCE)
-set (VTK_Group_CoProcessing ${PARAVIEW_ENABLE_COPROCESSING} CACHE BOOL "" FORCE)
-
-# Turn Cosmo and VPIC MPI build flags based on value of PARAVIEW_USE_MPI
-set(VTK_COSMO_USE_MPI ${PARAVIEW_USE_MPI} CACHE BOOL "" FORCE)
-mark_as_advanced(VTK_COSMOS_USE_MPI)
-set(VTK_VPIC_USE_MPI ${PARAVIEW_USE_MPI} CACHE BOOL "" FORCE)
-mark_as_advanced(VTK_VPIC_USE_MPI)
 
 #------------------------------------------------------------------------------
 
 include_directories(${ParaView_BINARY_DIR})
+
+set (PARAVIEW_MODULE_ROOTS)
 
 #------------------------------------------------------------------------------
 # Bring in VTK
@@ -358,30 +402,44 @@ include_directories(${ParaView_BINARY_DIR})
 if (NOT __paraview_configured AND USE_EXTERNAL_VTK)
   # the __paraview_configured ensures that USE_EXTERNAL_VTK has no effect except
   # in an empty binary dir.
-  set (use_external_vtk TRUE CACHE INTERNAL "Using external VTK" FORCE)
+  set (PARAVIEW_USING_EXTERNAL_VTK TRUE CACHE INTERNAL "Using external VTK" FORCE)
 endif()
 set (__paraview_configured TRUE CACHE INTERNAL
   "ParaView has been configured" FORCE)
 
+if (PARAVIEW_USING_EXTERNAL_VTK)
+  find_package(VTK REQUIRED)
+  message(STATUS "Using External VTK from \"${VTK_DIR}\"")
 
-if (use_external_vtk)
-  find_package(VTK REQUIRED ${required_vtk_modules})
+  # Update CMAKE_MODULE_PATH to include VTK's cmake files.
+  set (CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH}
+                         ${VTK_CMAKE_DIR}
+                         ${VTK_MODULES_DIR})
 
-  # TODO: Report errors if key VTK build settings don't match ParaView's. For
-  # now we will assume they do since this setting is only meant for advanced
-  # developers.
-
-  # When VTK is brought in externally, there are several variables that VTK sets
-  # that are no longer set.
-  set (CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${VTK_CMAKE_DIR})
+  # Since importing VTK changes the VTK_MODULES_DIR variable to point to the
+  # location where VTK's modules are, we update the variable. That way new
+  # configuration files generated for modules ParaView adds go in the correct
+  # location.
+  set (VTK_MODULES_DIR ${PARAVIEW_MODULES_DIR})
 
 else()
-  #setup VTK environment and add vtk-subdir
+
+  # Update CMAKE_MODULE_PATH to include VTK's cmake files.
   set (VTK_CMAKE_DIR ${ParaView_SOURCE_DIR}/VTK/CMake)
   set (CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${VTK_CMAKE_DIR})
-  include(vtkModuleAPI)
-  include(vtkModuleMacros)
-  include(ParaViewMacros)
+
+  #----------------------------------------------------------------------------------
+  # Set some flags that affect VTK's modules.
+  set (VTK_NO_PYTHON_THREADS 1 CACHE INTERNAL
+                               "Disable Python Threads support" FORCE)
+  set(VTK_WRAP_PYTHON ${PARAVIEW_ENABLE_PYTHON}
+    CACHE INTERNAL "Should VTK Python wrapping be built?" FORCE)
+
+  # Turn Cosmo and VPIC MPI build flags based on value of PARAVIEW_USE_MPI
+  set(VTK_COSMO_USE_MPI ${PARAVIEW_USE_MPI} CACHE BOOL "" FORCE)
+  mark_as_advanced(VTK_COSMOS_USE_MPI)
+  set(VTK_VPIC_USE_MPI ${PARAVIEW_USE_MPI} CACHE BOOL "" FORCE)
+  mark_as_advanced(VTK_VPIC_USE_MPI)
 
   # Change VTK default, since VTK is set up to enable TK when python wrapping is
   # enabled.
@@ -390,125 +448,72 @@ else()
   # turn of groups that VTK turns on by default. We will enable modules as
   # needed.
   set(VTK_Group_StandAlone OFF CACHE BOOL "" FORCE)
-  mark_as_advanced(VTK_Group_StandAlone)
   set(VTK_Group_Rendering OFF CACHE BOOL "" FORCE)
-  mark_as_advanced(VTK_Group_Rendering)
 
-  set(VTK_WRAP_PYTHON ${PARAVIEW_ENABLE_PYTHON}
-    CACHE INTERNAL "Should VTK Python wrapping be built?" FORCE)
-
-  # FIXME: How do we handle this when using external VTK? We can't and hence we
-  # need a better mechanism.
-  set (VTK_NO_PYTHON_THREADS 1 CACHE INTERNAL "Disbale Python Threads support" FORCE)
-
-  # turn some module ON to avoid warnings from VTK.
-  # set(Module_vtkCommonExecutionModel  ON CACHE INTERNAL "" FORCE)
-
-  set (ParaViewModulesDirs
-    ThirdParty/protobuf
-    ThirdParty/QtTesting
-    Utilities/ProcessXML
-    Utilities/ColorSeriesToXML
-    Utilities/VisItBridge/databases
-    Utilities/VisItBridge/Library
-    Utilities/WrapClientServer
-
-    ParaViewCore/ClientServerStream
-    ParaViewCore/PythonSupport
-    ParaViewCore/Common
-    ParaViewCore/VTKExtensions/Core
-    ParaViewCore/VTKExtensions/Rendering
-    ParaViewCore/VTKExtensions/Default
-    ParaViewCore/VTKExtensions/WebGLExporter
-    ParaViewCore/ClientServerCore/Core
-    ParaViewCore/ClientServerCore/Rendering
-    ParaViewCore/ClientServerCore/Default
-    ParaViewCore/ServerImplementation/Core
-    ParaViewCore/ServerImplementation/Rendering
-    ParaViewCore/ServerImplementation/Default
-    ParaViewCore/ServerManager/Core
-    ParaViewCore/ServerManager/Rendering
-    ParaViewCore/ServerManager/Default
-    ParaViewCore/ServerManager/ParaViewWeb
-    ParaViewCore/ServerManager/SMApplication
-
-    Qt/Widgets
-    Qt/Core
-    Qt/Components
-    Qt/Python
-    Qt/ApplicationComponents
-  )
-
-  if (PARAVIEW_USE_ICE_T)
-    list(APPEND ParaViewModulesDirs
-      ThirdParty/IceT)
-  endif()
-
-  if (PARAVIEW_ENABLE_COPROCESSING)
-    list (APPEND ParaViewModulesDirs
-      CoProcessing/Core
-      CoProcessing/CoProcessor)
-  endif()
-
-  if (BUILD_FORTRAN_COPROCESSING_ADAPTORS)
-    list (APPEND ParaViewModulesDirs
-      CoProcessing/Adaptors/FortranAdaptors)
-  endif()
-
-  if (BUILD_PARTICLE_COPROCESSING_ADAPTORS)
-    list (APPEND ParaViewModulesDirs
-      CoProcessing/Adaptors/ParticleAdaptor)
-  endif()
-
-  if (BUILD_TESTING)
-    list (APPEND  ParaViewModulesDirs
-    Utilities/TestDriver)
-  endif()
-
-  foreach(dir ${ParaViewModulesDirs})
-    vtk_add_to_module_search_path(
-    "${ParaView_SOURCE_DIR}/${dir}"
-    "${ParaView_BINARY_DIR}/${dir}")
-  endforeach()
-
-  # include VTK
-  set (old_build_examples ${BUILD_EXAMPLES})
-  set (BUILD_EXAMPLES FALSE CACHE BOOL "" FORCE) 
-  add_subdirectory(VTK)
-  set (BUILD_EXAMPLES ${old_build_examples} CACHE BOOL "" FORCE) 
-
-  # keep VTK cmake variables from polluting the non-advanced space.
-  mark_as_advanced(
-    VTK_EXTRA_COMPILER_WARNINGS
-    VTK_Group_CoProcessing
-    VTK_Group_Imaging
-    VTK_Group_MPI
-    VTK_Group_ParaView
-    VTK_Group_ParaViewCore
-    VTK_Group_ParaViewPython
-    VTK_Group_ParaViewQt
-    VTK_Group_ParaViewRendering
-    VTK_Group_Qt
-    VTK_Group_Views
-    VTK_USE_TK
-    VTK_WRAP_JAVA
-    VTK_WRAP_TCL)
-
-  include(${ParaView_BINARY_DIR}/VTK/VTKConfig.cmake)
 endif()
+
+#----------------------------------------------------------------------------------
+# Import all essential CMake files. Based on whether we are using internal or
+# external VTK, these modules will be imported for the appropropriate locations.
+include(vtkModuleAPI)
+include(vtkModuleMacros)
+include(ParaViewMacros)
+
+#----------------------------------------------------------------------------------
+list (APPEND PARAVIEW_MODULE_ROOTS
+             ThirdParty
+             Utilities
+             ParaViewCore
+             Qt
+             CoProcessing/Catalyst
+             CoProcessing/TestDriver)
+
+if (PARAVIEW_ENABLE_WEB)
+  list (APPEND PARAVIEW_MODULE_ROOTS
+               Web)
+endif()
+
+if (PARAVIEW_BUILD_WEB_DOCUMENTATION)
+  list (APPEND ParaViewModulesDirs
+    Web/Documentation)
+endif()
+
+include(ParaViewModuleTop)
+
+#----------------------------------------------------------------------------------
+# keep VTK cmake variables from polluting the non-advanced space.
+mark_as_advanced(
+  VTK_EXTRA_COMPILER_WARNINGS
+  VTK_Group_Imaging
+  VTK_Group_MPI
+  VTK_Group_ParaView
+  VTK_Group_ParaViewCore
+  VTK_Group_ParaViewPython
+  VTK_Group_ParaViewQt
+  VTK_Group_ParaViewRendering
+  VTK_Group_Qt
+  VTK_Group_Rendering
+  VTK_Group_StandAlone
+  VTK_Group_Views
+  VTK_USE_TK
+  VTK_WRAP_JAVA
+  VTK_WRAP_TCL)
+
 
 #------------------------------------------------------------------------------
 # Based on state of VTK modules, set up some variables that paraview needs to
 # compile optional code.
+
+# FIXME: VTK_HAS_* variables need to be removed, it's not wise to enable
+# ParaView components based on if something was enabled in VTK or not.
 set (VTK_HAS_OGGTHEORA_SUPPORT FALSE)
 set (VTK_HAS_FFMPEG_SUPPORT FALSE)
+if (TARGET vtkIOFFMPEG AND PARAVIEW_ENABLE_FFMPEG)
+  set (VTK_HAS_FFMPEG_SUPPORT TRUE)
+endif()
 if (TARGET vtkoggtheora)
   set (VTK_HAS_OGGTHEORA_SUPPORT TRUE)
 endif()
-if (TARGET vtkIOFFMPEG)
-set (VTK_HAS_FFMPEG_SUPPORT TRUE)
-endif()
-
 
 configure_file(
   ${ParaView_SOURCE_DIR}/vtkPVConfig.h.in
@@ -535,6 +540,49 @@ add_subdirectory(Wrapping/ClientServer)
 add_subdirectory(Wrapping/Python)
 
 #------------------------------------------------------------------------------
+# Process modules that need to be add at the end, after all other modules have
+# been processed.
+if (PARAVIEW_ENABLE_PYTHON)
+  add_subdirectory(Utilities/PythonInitializer)
+endif()
+
+if (PARAVIEW_ENABLE_PYTHON AND PARAVIEW_ENABLE_CATALYST)
+  vtk_add_module(${CMAKE_CURRENT_SOURCE_DIR}/CoProcessing/PythonCatalyst
+                module.cmake
+                ${CMAKE_CURRENT_BINARY_DIR}/CoProcessing/PythonCatalyst
+                Cxx
+                Python)
+  list(APPEND VTK_MODULES_ENABLED vtkPVPythonCatalyst)
+  # the following variable needs to stay vtk-module
+  set(vtk-module vtkPVPythonCatalyst)
+  add_subdirectory("${${vtk-module}_SOURCE_DIR}" "${${vtk-module}_BINARY_DIR}")
+  set(${vtk-module}_WRAP_PYTHON ON)
+  set_property(GLOBAL APPEND PROPERTY VTK_PYTHON_WRAPPED ${vtk-module})
+
+  set(vtkPVPythonCatalyst_INCLUDE_DIRS
+    ${ParaView_BINARY_DIR}/CoProcessing/PythonCatalyst/
+    ${CMAKE_CURRENT_SOURCE_DIR}/CoProcessing/PythonCatalyst/)
+
+  list(APPEND VTK_PYTHON_MODULES ${vtk-module})
+  set(vtkPVPythonCatalyst_HEADERS vtkCPPythonHelper vtkCPPythonScriptPipeline vtkCPPythonProcessor)
+  vtk_add_python_wrapping(${vtk-module})
+  if (BUILD_TESTING)
+    set (_test_module_name "${vtk-module}-Test-Cxx")
+    add_subdirectory(
+      "${${_test_module_name}_SOURCE_DIR}" "${${_test_module_name}_BINARY_DIR}")
+  endif()
+
+  set_property(TARGET vtkPVPythonCatalystPythonD PROPERTY INCLUDE_DIRECTORIES
+    ${VTK_INCLUDE_DIRS} ${PYTHON_INCLUDE_DIR}
+    ${vtkPVPythonCatalyst_INCLUDE_DIRS}
+    ${ParaView_BINARY_DIR}/CoProcessing/Catalyst)
+  set_property(TARGET vtkPVPythonCatalystPython PROPERTY INCLUDE_DIRECTORIES
+    ${VTK_INCLUDE_DIRS} ${PYTHON_INCLUDE_DIR}
+    ${vtkPVPythonCatalyst_INCLUDE_DIRS}
+    ${ParaView_BINARY_DIR}/CoProcessing/Catalyst)
+endif()
+
+#------------------------------------------------------------------------------
 # Process ParaView Plugins. These are processed similar to VTK modules.
 include(ParaViewPluginsMacros)
 # This will set two variables:
@@ -543,10 +591,9 @@ include(ParaViewPluginsMacros)
 pv_process_plugins(
   ${CMAKE_CURRENT_SOURCE_DIR}/Plugins
   ${CMAKE_CURRENT_BINARY_DIR}/Plugins)
-  
+
 add_subdirectory(CommandLineExecutables)
 add_subdirectory(Applications)
-add_subdirectory(Utilities/mpi4py)
 
 #------------------------------------------------------------------------------
 # We add a mechanism to incorporate arbitrary install rules into the
@@ -617,16 +664,27 @@ unset(_vtk_all_targets)
 
 #-----------------------------------------------------------------------------
 if (BUILD_EXAMPLES)
+        # Don't do parallel make when cross compiling.
   # BuildExamples.cmake builds the examples as a separate project. This ensures
   # that examples can be built by themselves as well as avoiding pollution of
   # the ParaView target space with targets (and other things) from examples.
   include(${CMAKE_CURRENT_SOURCE_DIR}/Examples/BuildExamples.cmake)
 endif()
 
+
+#-----------------------------------------------------------------------------
+if (PARAVIEW_BUILD_CATALYST_ADAPTORS)
+  # BuildAdaptors.cmake builds the adaptors as a separate project. We mark is
+  # OPTIONAL for Catalyst packages that don't have the adaptors included.
+  include(${CMAKE_CURRENT_SOURCE_DIR}/CoProcessing/Adaptors/BuildAdaptors.cmake
+          OPTIONAL)
+endif()
+
 #-----------------------------------------------------------------------------
 # Build doxygen documentation.
 if (BUILD_DOCUMENTATION)
   add_subdirectory(Utilities/Doxygen)
+  add_subdirectory(Utilities/Sphinx)
 endif()
 
 
