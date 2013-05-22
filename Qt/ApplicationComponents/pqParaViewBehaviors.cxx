@@ -42,7 +42,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqDeleteBehavior.h"
 #include "pqFixPathsInStateFilesBehavior.h"
 #include "pqInterfaceTracker.h"
-#include "pqMultiServerBehavior.h"
 #include "pqObjectPickingBehavior.h"
 #include "pqPVNewSourceBehavior.h"
 #include "pqPersistentMainWindowStateBehavior.h"
@@ -83,6 +82,7 @@ pqParaViewBehaviors::pqParaViewBehaviors(
   new pqViewFrameActionsBehavior(this);
   new pqSpreadSheetVisibilityBehavior(this);
   new pqPipelineContextMenuBehavior(this);
+  new pqObjectPickingBehavior(this);
   new pqDefaultViewBehavior(this);
   new pqAlwaysConnectedBehavior(this);
   new pqPVNewSourceBehavior(this);
@@ -96,9 +96,7 @@ pqParaViewBehaviors::pqParaViewBehaviors(
   new pqFixPathsInStateFilesBehavior(this);
   new pqCommandLineOptionsBehavior(this);
   new pqPersistentMainWindowStateBehavior(mainWindow);
-  new pqObjectPickingBehavior(this);
   new pqCollaborationBehavior(this);
-  new pqMultiServerBehavior(this);
   new pqViewStreamingBehavior(this);
 
   // Setup quick-launch shortcuts.

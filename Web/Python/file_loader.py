@@ -1,3 +1,31 @@
+r"""
+    This module is a ParaViewWeb server application.
+    The following command line illustrate how to use it::
+
+        $ pvpython .../file_loader.py --data-dir /.../path-to-your-data-directory --file-to-load /.../any-vtk-friendly-file.vtk
+
+    --file-to-load is optional and allow the user to pre-load a given dataset.
+    --data-dir is used to list that directory on the server and let the client
+               choose a file to load.
+
+    Any ParaViewWeb executable script come with a set of standard arguments that
+    can be overriden if need be::
+
+        --port 8080
+             Port number on which the HTTP server will listen to.
+
+        --content /path-to-web-content/
+             Directory that you want to server as static web content.
+             By default, this variable is empty which mean that we rely on another server
+             to deliver the static content and the current process only focus on the
+             WebSocket connectivity of clients.
+
+        --authKey paraviewweb-secret
+             Secret key that should be provided by the client to allow it to make any
+             WebSocket communication. The client will assume if none is given that the
+             server expect "paraviewweb-secret" as secret key.
+"""
+
 # import to process args
 import sys
 import os
@@ -19,7 +47,7 @@ except ImportError:
 # Create custom File Opener class to handle clients requests
 # =============================================================================
 
-class FileOpener(paraviewweb_wamp.ServerProtocol):
+class _FileOpener(paraviewweb_wamp.ServerProtocol):
 
     # Application configuration
     reader     = None
@@ -37,53 +65,53 @@ class FileOpener(paraviewweb_wamp.ServerProtocol):
         self.registerParaViewWebProtocol(paraviewweb_protocols.ParaViewWebTimeHandler())
 
         # Update authentication key to use
-        self.updateSecret(FileOpener.authKey)
+        self.updateSecret(_FileOpener.authKey)
 
         # Create default pipeline
-        if FileOpener.fileToLoad:
-            FileOpener.reader = simple.OpenDataFile(FileOpener.fileToLoad)
+        if _FileOpener.fileToLoad:
+            _FileOpener.reader = simple.OpenDataFile(_FileOpener.fileToLoad)
             simple.Show()
 
-            FileOpener.view = simple.Render()
-            FileOpener.view.ViewSize = [800,800]
+            _FileOpener.view = simple.Render()
+            _FileOpener.view.ViewSize = [800,800]
             # If this is running on a Mac DO NOT use Offscreen Rendering
             #view.UseOffscreenRendering = 1
             simple.ResetCamera()
         else:
-            FileOpener.view = simple.GetRenderView()
+            _FileOpener.view = simple.GetRenderView()
             simple.Render()
-            FileOpener.view.ViewSize = [800,800]
-        simple.SetActiveView(FileOpener.view)
+            _FileOpener.view.ViewSize = [800,800]
+        simple.SetActiveView(_FileOpener.view)
 
     @exportRpc("openFile")
     def openFile(self, file):
         id = ""
-        if FileOpener.reader:
+        if _FileOpener.reader:
             try:
-                simple.Delete(FileOpener.reader)
+                simple.Delete(_FileOpener.reader)
             except:
-                FileOpener.reader = None
+                _FileOpener.reader = None
         try:
-            FileOpener.reader = simple.OpenDataFile(file)
+            _FileOpener.reader = simple.OpenDataFile(file)
             simple.Show()
             simple.Render()
             simple.ResetCamera()
-            id = FileOpener.reader.GetGlobalIDAsString()
+            id = _FileOpener.reader.GetGlobalIDAsString()
         except:
-            FileOpener.reader = None
+            _FileOpener.reader = None
         return id
 
     @exportRpc("openFileFromPath")
     def openFileFromPath(self, file):
-        file = os.path.join(FileOpener.pathToList, file)
+        file = os.path.join(_FileOpener.pathToList, file)
         return self.openFile(file)
 
     @exportRpc("listFiles")
     def listFiles(self):
         nodeTree = {}
         rootNode = { "data": "/", "children": [] , "state" : "open"}
-        nodeTree[FileOpener.pathToList] = rootNode
-        for path, directories, files in os.walk(FileOpener.pathToList):
+        nodeTree[_FileOpener.pathToList] = rootNode
+        for path, directories, files in os.walk(_FileOpener.pathToList):
             parent = nodeTree[path]
             for directory in directories:
                 child = {'data': directory , 'children': [], "state" : "open", 'metadata': {'path': 'dir'}}
@@ -116,9 +144,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     # Configure our current application
-    FileOpener.fileToLoad = args.data
-    FileOpener.pathToList = args.path
-    FileOpener.authKey    = args.authKey
+    _FileOpener.fileToLoad = args.data
+    _FileOpener.pathToList = args.path
+    _FileOpener.authKey    = args.authKey
 
     # Start server
-    web.start_webserver(options=args, protocol=FileOpener)
+    web.start_webserver(options=args, protocol=_FileOpener)

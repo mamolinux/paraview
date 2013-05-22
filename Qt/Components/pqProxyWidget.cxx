@@ -139,6 +139,26 @@ namespace
     return decoratorTypes;
     }
 
+  void DetermineLegacyHiddenProperties(QSet<QString> &properties, vtkSMProxy* proxy)
+    {
+    vtkPVXMLElement* hints = proxy->GetHints();
+    if (!hints)
+      {
+      return;
+      }
+
+    for (unsigned int cc=0; cc < hints->GetNumberOfNestedElements(); cc++)
+      {
+      vtkPVXMLElement* child = hints->GetNestedElement(cc);
+      if (child->GetName() && strcmp(child->GetName(), "Property") == 0 &&
+          child->GetAttribute("name") &&
+          strcmp(child->GetAttributeOrEmpty("show"), "0") == 0)
+        {
+        properties.insert(child->GetAttribute("name"));
+        }
+      }
+    }
+
   // class corresponding to a single widget for a property/properties.
   class pqProxyWidgetItem : public QObject
     {
@@ -293,6 +313,20 @@ namespace
       return true;
       }
 
+    bool enableWidget() const
+      {
+      foreach (const pqPropertyWidgetDecorator* decorator,
+        this->PropertyWidget->decorators())
+        {
+        if (decorator && !decorator->enableWidget())
+          {
+          return false;
+          }
+        }
+
+      return true;
+      }
+
     bool isAdvanced(vtkSMProxy* proxy) const
       {
       if (this->DefaultVisibilityForRepresentations.size() > 0 &&
@@ -307,7 +341,7 @@ namespace
       }
 
     void show(QGridLayout* layout, int &row_index,
-              const pqProxyWidgetItem* prevItem) const
+              const pqProxyWidgetItem* prevItem, bool enabled=true) const
       {
       if (this->GroupFooter)
         {
@@ -348,6 +382,7 @@ namespace
         layout->addWidget(this->PropertyWidget, row_index, 0, 1, -1);
         }
       this->PropertyWidget->show();
+      this->PropertyWidget->setEnabled(enabled);
       row_index++;
       }
 
@@ -672,7 +707,7 @@ void pqProxyWidget::createPropertyWidgets()
                       << propertyWidget->metaObject()->className();
 
         propertyWidget->setParent(this);
-        QString groupTypeName = group->GetType();
+        QString groupTypeName = group->GetPanelWidget();
         groupTypeName.replace(" ", "");
         propertyWidget->setObjectName(groupTypeName);
 
@@ -680,7 +715,7 @@ void pqProxyWidget::createPropertyWidgets()
         pqProxyWidgetItem* item = pqProxyWidgetItem::newGroupItem(
           propertyWidget, group->GetXMLLabel(), this);
         item->Advanced = QString(group->GetPanelVisibility()) == "advanced";
-        item->SearchTags << group->GetType()
+        item->SearchTags << group->GetPanelWidget()
                          << group->GetXMLLabel();
         // FIXME: Maybe SearchTags should have the labels for all the properties
         // in this group.
@@ -690,6 +725,13 @@ void pqProxyWidget::createPropertyWidgets()
         }
       }
     }
+
+  // Handle legacy-hidden properties: previously, developers hid properties from
+  // panels by adding XML in the hints section. We need to ensure that that
+  // works too. So, we'll scan the hints and create a list of properties to
+  // hide.
+  QSet<QString> legacyHiddenProperties;
+  DetermineLegacyHiddenProperties(legacyHiddenProperties, smproxy);
 
   // iterate over each property, and create corresponding widgets
   vtkNew<vtkSMOrderedPropertyIterator> propertyIter;
@@ -702,7 +744,7 @@ void pqProxyWidget::createPropertyWidgets()
       {
       // skip information only properties
       PV_DEBUG_PANELS()
-        << "Property:" << smproxy->GetPropertyName(smProperty)
+        << "Property:" << propertyIter->GetKey()
         << " (" << smProperty->GetXMLLabel() << ")"
         << " gets skipped because it is an information only property";
       PV_DEBUG_PANELS() << ""; // this adds a newline.
@@ -713,7 +755,7 @@ void pqProxyWidget::createPropertyWidgets()
       {
       // skip internal properties
       PV_DEBUG_PANELS()
-        << "Property:" << smproxy->GetPropertyName(smProperty)
+        << "Property:" << propertyIter->GetKey()
         << " (" << smProperty->GetXMLLabel() << ")"
         << " gets skipped because it is an internal property";
       PV_DEBUG_PANELS() << ""; // this adds a newline.
@@ -724,10 +766,20 @@ void pqProxyWidget::createPropertyWidgets()
       {
       // skip properties marked as never show
       PV_DEBUG_PANELS()
-        << "Property:" << smproxy->GetPropertyName(smProperty)
+        << "Property:" << propertyIter->GetKey()
         << "(" << smProperty->GetXMLLabel() << ")"
         << " gets skipped because it has panel_visibility of \"never\"";
       PV_DEBUG_PANELS() << ""; // this adds a newline.
+      continue;
+      }
+
+    if (legacyHiddenProperties.contains(propertyIter->GetKey()))
+      {
+      // skipping properties marked with "show=0" in the hints section.
+      PV_DEBUG_PANELS()
+        << "Property:" << propertyIter->GetKey()
+        << "(" << smProperty->GetXMLLabel() << ")"
+        << " gets skipped because is has show='0' specified in the Hints.";
       continue;
       }
 
@@ -766,7 +818,7 @@ void pqProxyWidget::createPropertyWidgets()
       {
       PV_DEBUG_PANELS()
         << "Property:"
-        << smproxy->GetPropertyName(smProperty)
+        << propertyIter->GetKey()
         << "(" << smProperty->GetXMLLabel() << ")"
         << " gets skipped as we could not determine the widget type to create.";
       continue;
@@ -793,6 +845,8 @@ void pqProxyWidget::createPropertyWidgets()
       item->propertyWidget()->decorators())
       {
       QObject::connect(decorator, SIGNAL(visibilityChanged()),
+        this, SLOT(updatePanel()));
+      QObject::connect(decorator, SIGNAL(enableStateChanged()),
         this, SLOT(updatePanel()));
       }
 
@@ -926,13 +980,14 @@ bool pqProxyWidget::filterWidgets(bool show_advanced, const QString& filterText)
 
   int row_index = 0;
   const pqProxyWidgetItem* prevItem = NULL;
+  vtkSMProxy* smProxy = this->Internals->Proxy;
   foreach (const pqProxyWidgetItem* item, this->Internals->Items)
     {
-    bool visible = item->canShowWidget(
-      show_advanced, filterText, this->Internals->Proxy);
+    bool visible = item->canShowWidget(show_advanced, filterText, smProxy);
     if (visible)
       {
-      item->show(gridLayout, row_index, prevItem);
+      bool enabled = item->enableWidget();
+      item->show(gridLayout, row_index, prevItem, enabled);
       prevItem = item;
       }
     else

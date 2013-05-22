@@ -14,24 +14,23 @@
 =========================================================================*/
 #include "vtkPythonCalculator.h"
 
+#include "vtkCellData.h"
+#include "vtkDataArray.h"
 #include "vtkDataObject.h"
 #include "vtkDataObjectTypes.h"
 #include "vtkDataSet.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
-#include "vtkPVOptions.h"
-#include "vtkPVPythonInterpretor.h"
 #include "vtkPointData.h"
-#include "vtkPythonProgrammableFilter.h"
-#include "vtkCellData.h"
 #include "vtkProcessModule.h"
-#include "vtkDataArray.h"
+#include "vtkPVOptions.h"
+#include "vtkPythonInterpreter.h"
 
-#include <vtksys/SystemTools.hxx>
 #include <algorithm>
 #include <map>
 #include <string>
+#include <vtksys/SystemTools.hxx>
 
 vtkStandardNewMacro(vtkPythonCalculator);
 
@@ -220,19 +219,17 @@ void vtkPythonCalculator::Exec(const char* expression,
     {
     fscript += "  return None\n";
     }
-  
-  vtkPythonProgrammableFilter::GetGlobalPipelineInterpretor()->RunSimpleString(fscript.c_str());
+ 
+  // ensure Python is initialized.
+  vtkPythonInterpreter::Initialize();
+  vtkPythonInterpreter::RunSimpleString(fscript.c_str());
 
   std::string runscript;
   runscript += "import paraview\n";
-  runscript += "paraview.fromFilter = True\n";
   runscript += "from paraview import vtk\n";
   runscript += "from paraview.vtk import dataset_adapter\n";
   runscript += "from numpy import *\n";
   runscript += "from paraview.vtk.algorithms import *\n";
-  runscript += "from paraview import servermanager\n";
-  runscript += "if servermanager.progressObserverTag:\n";
-  runscript += "  servermanager.ToggleProgressPrinting()\n";
 
   // Set self to point to this
   char addrofthis[1024];
@@ -287,8 +284,7 @@ void vtkPythonCalculator::Exec(const char* expression,
   runscript += "del retVal\n";
   runscript += "del output\n";
   
-  vtkPythonProgrammableFilter::GetGlobalPipelineInterpretor()->RunSimpleString(runscript.c_str());
-  vtkPythonProgrammableFilter::GetGlobalPipelineInterpretor()->FlushMessages();
+  vtkPythonInterpreter::RunSimpleString(runscript.c_str());
 }
 
 //----------------------------------------------------------------------------

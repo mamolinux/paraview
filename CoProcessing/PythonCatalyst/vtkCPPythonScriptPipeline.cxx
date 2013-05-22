@@ -15,21 +15,78 @@
 #include "vtkCPPythonScriptPipeline.h"
 
 #include "vtkCPDataDescription.h"
-#include "vtkCPPythonHelper.h"
 #include "vtkDataObject.h"
+#include "vtkNew.h"
 #include "vtkObjectFactory.h"
 #include "vtkProcessModule.h"
-#include "vtkPVPythonInterpretor.h"
+#include "vtkPVConfig.h"
 #include "vtkPVPythonOptions.h"
-#include "vtkSMProxyManager.h"
+#include "vtkPythonInterpreter.h"
 #include "vtkSMObject.h"
+#include "vtkSMProxyManager.h"
+
+// for PARAVIEW_INSTALL_DIR and PARAVIEW_BINARY_DIR variables
+#include "vtkCPPythonScriptPipelineConfig.h"
 
 #include <string>
 #include <vtksys/SystemTools.hxx>
 #include <vtksys/ios/sstream>
 
-vtkStandardNewMacro(vtkCPPythonScriptPipeline);
+extern "C" {
+  void vtkPVInitializePythonModules();
+}
 
+namespace
+{
+  //----------------------------------------------------------------------------
+  void InitializePython()
+    {
+    static bool initialized = false;
+    if (initialized) { return; }
+    initialized = true;
+
+    vtkPythonInterpreter::PrependPythonPath(PARAVIEW_INSTALL_DIR "/lib");
+    vtkPythonInterpreter::PrependPythonPath(
+      PARAVIEW_INSTALL_DIR "/lib/paraview-" PARAVIEW_VERSION);
+    vtkPythonInterpreter::PrependPythonPath(
+      PARAVIEW_INSTALL_DIR "/lib/paraview-" PARAVIEW_VERSION "/site-packages");
+
+#if defined(_WIN32)
+    vtkPythonInterpreter::PrependPythonPath(PARAVIEW_BINARY_DIR "/bin/site-packages");
+# if defined(CMAKE_INTDIR)
+    vtkPythonInterpreter::PrependPythonPath(PARAVIEW_BINARY_DIR "/bin/" CMAKE_INTDIR);
+# else
+    vtkPythonInterpreter::PrependPythonPath(PARAVIEW_BINARY_DIR "/bin");
+# endif
+#else // UNIX/OsX
+    vtkPythonInterpreter::PrependPythonPath(PARAVIEW_BINARY_DIR "/lib");
+    vtkPythonInterpreter::PrependPythonPath(PARAVIEW_BINARY_DIR "/lib/site-packages");
+#endif
+
+    vtkPythonInterpreter::Initialize();
+    
+    // register callback to initialize modules statically. The callback is
+    // empty when BUILD_SHARED_LIBS is ON.
+    vtkPVInitializePythonModules();
+
+    vtksys_ios::ostringstream loadPythonModules;
+    loadPythonModules
+      << "import sys\n"
+      << "import paraview\n"
+      << "f1 = paraview.print_error\n"
+      << "f2 = paraview.print_debug_info\n"
+      << "def print_dummy(text):\n"
+      << "  pass\n"
+      << "paraview.print_error = print_dummy\n"
+      << "paraview.print_debug_info = print_dummy\n"
+      << "paraview.print_error = f1\n"
+      << "paraview.print_debug_info = f2\n"
+      << "import vtkPVCatalystPython\n";
+    vtkPythonInterpreter::RunSimpleString(loadPythonModules.str().c_str());
+    }
+}
+
+vtkStandardNewMacro(vtkCPPythonScriptPipeline);
 //----------------------------------------------------------------------------
 vtkCPPythonScriptPipeline::vtkCPPythonScriptPipeline()
 {
@@ -51,6 +108,8 @@ int vtkCPPythonScriptPipeline::Initialize(const char* fileName)
     return 0;
     }
 
+  InitializePython();
+
   // for now do not check on filename extension:
   //vtksys::SystemTools::GetFilenameLastExtension(FileName) == ".py" == 0)
 
@@ -65,9 +124,7 @@ int vtkCPPythonScriptPipeline::Initialize(const char* fileName)
     << "sys.path.append('" << fileNamePath << "')\n"
     << "import " << fileNameName << "\n";
 
-  vtkCPPythonHelper::GetPythonInterpretor()->RunSimpleString(
-    loadPythonModules.str().c_str());
-  vtkCPPythonHelper::GetPythonInterpretor()->FlushMessages();
+  vtkPythonInterpreter::RunSimpleString(loadPythonModules.str().c_str());
   return 1;
 }
 
@@ -80,6 +137,9 @@ int vtkCPPythonScriptPipeline::RequestDataDescription(
     vtkWarningMacro("dataDescription is NULL.");
     return 0;
     }
+
+  InitializePython();
+
   // check the script to see if it should be run...
   vtkStdString dataDescriptionString = this->GetPythonAddress(dataDescription);
 
@@ -88,8 +148,7 @@ int vtkCPPythonScriptPipeline::RequestDataDescription(
               << dataDescriptionString << "')\n"
               << this->PythonScriptName << ".RequestDataDescription(dataDescription)\n";
 
-  vtkCPPythonHelper::GetPythonInterpretor()->RunSimpleString(pythonInput.str().c_str());
-  vtkCPPythonHelper::GetPythonInterpretor()->FlushMessages();
+  vtkPythonInterpreter::RunSimpleString(pythonInput.str().c_str());
 
   return dataDescription->GetIfAnyGridNecessary()? 1: 0;
 }
@@ -103,6 +162,9 @@ int vtkCPPythonScriptPipeline::CoProcess(
     vtkWarningMacro("DataDescription is NULL.");
     return 0;
     }
+
+  InitializePython();
+
   vtkStdString dataDescriptionString = this->GetPythonAddress(dataDescription);
 
   vtksys_ios::ostringstream pythonInput;
@@ -111,9 +173,7 @@ int vtkCPPythonScriptPipeline::CoProcess(
     << dataDescriptionString << "')\n"
     << this->PythonScriptName << ".DoCoProcessing(dataDescription)\n";
 
-  vtkCPPythonHelper::GetPythonInterpretor()->RunSimpleString(
-    pythonInput.str().c_str());
-  vtkCPPythonHelper::GetPythonInterpretor()->FlushMessages();
+  vtkPythonInterpreter::RunSimpleString(pythonInput.str().c_str());
 
   return 1;
 }

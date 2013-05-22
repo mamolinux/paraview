@@ -228,7 +228,7 @@ void pqApplicationOptions::updatePalettes()
 {
   vtkSMSessionProxyManager* pxm =
       vtkSMProxyManager::GetProxyManager()->GetActiveSessionProxyManager();
-  if (pxm->GetSession() == NULL)
+  if (pxm == NULL || pxm->GetSession() == NULL)
     {
     // cannot update the definitions since no valid session is present.
     return;
@@ -432,7 +432,7 @@ void pqApplicationOptions::resetChanges()
     settings->value("strictLoadBalancing", false).toBool());
 
   this->Internal->DisableSplashScreen->setChecked(
-    settings->value("disableSplashScreen", false).toBool());
+    settings->value("disableSplashScreen", true).toBool());
 
   this->Internal->OnlyApplyCurrentPanel->setChecked(
     settings->value("onlyApplyCurrentPanel", false).toBool());

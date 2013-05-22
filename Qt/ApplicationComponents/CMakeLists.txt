@@ -111,6 +111,8 @@ set (Module_SRCS
   pqHelpReaction.h
   pqIgnoreSourceTimeReaction.cxx
   pqIgnoreSourceTimeReaction.h
+  pqInputDataTypeDecorator.cxx
+  pqInputDataTypeDecorator.h
   pqListPropertyWidget.cxx
   pqListPropertyWidget.h
   pqLoadDataReaction.cxx
@@ -127,8 +129,6 @@ set (Module_SRCS
   pqManagePluginsReaction.h
   pqMasterOnlyReaction.cxx
   pqMasterOnlyReaction.h
-  pqMultiServerBehavior.cxx
-  pqMultiServerBehavior.h
   pqObjectPickingBehavior.cxx
   pqObjectPickingBehavior.h
   pqParaViewBehaviors.cxx
@@ -159,6 +159,8 @@ set (Module_SRCS
   pqQtMessageHandlerBehavior.h
   pqReaction.cxx
   pqReaction.h
+  pqRenderViewSelectionReaction.cxx
+  pqRenderViewSelectionReaction.h
   pqRepresentationToolbar.cxx
   pqRepresentationToolbar.h
   pqResetScalarRangeReaction.cxx
@@ -175,8 +177,6 @@ set (Module_SRCS
   pqSaveStateReaction.h
   pqScalarBarVisibilityReaction.cxx
   pqScalarBarVisibilityReaction.h
-  pqSelection3DHelper.cxx
-  pqSelection3DHelper.h
   pqSelectionInspectorWidget.cxx
   pqSelectionInspectorWidget.h
   pqServerConnectReaction.cxx
@@ -263,6 +263,7 @@ set (Module_MOC_HDRS
   pqFixPathsInStateFilesBehavior.h
   pqHelpReaction.h
   pqIgnoreSourceTimeReaction.h
+  pqInputDataTypeDecorator.h
   pqListPropertyWidget.h
   pqLoadDataReaction.h
   pqLoadStateReaction.h
@@ -271,7 +272,6 @@ set (Module_MOC_HDRS
   pqManageLinksReaction.h
   pqManagePluginsReaction.h
   pqMasterOnlyReaction.h
-  pqMultiServerBehavior.h
   pqObjectPickingBehavior.h
   pqParaViewBehaviors.h
   pqPersistentMainWindowStateBehavior.h
@@ -286,6 +286,7 @@ set (Module_MOC_HDRS
   pqPythonShellReaction.h
   pqQtMessageHandlerBehavior.h
   pqReaction.h
+  pqRenderViewSelectionReaction.h
   pqRepresentationToolbar.h
   pqResetScalarRangeReaction.h
   pqSaveAnimationGeometryReaction.h
@@ -294,7 +295,6 @@ set (Module_MOC_HDRS
   pqSaveScreenshotReaction.h
   pqSaveStateReaction.h
   pqScalarBarVisibilityReaction.h
-  pqSelection3DHelper.h
   pqSelectionInspectorWidget.h
   pqServerConnectReaction.h
   pqServerDisconnectReaction.h

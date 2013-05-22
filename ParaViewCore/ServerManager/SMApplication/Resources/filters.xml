@@ -5363,6 +5363,9 @@ found and the point will be rejected.</Documentation>
         <Documentation>This parameter controls whether to extract entire cells
         in the given region or clip those cells so all of the output one stay
         only inside that region.</Documentation>
+        <Hints>
+          <PropertyWidgetDecorator type="ClipScalarsDecorator" exclude="1" />
+        </Hints>
       </IntVectorProperty>
       <Hints>
         <Visibility replace_input="2" />
@@ -5421,12 +5424,19 @@ found and the point will be rejected.</Documentation>
         <Documentation>Generate clipping outlines in the output wherever an
         input face is cut by the clipping plane.</Documentation>
       </IntVectorProperty>
-      <IntVectorProperty command="SetGenerateColorScalars"
+      <IntVectorProperty command="SetScalarMode"
                          default_values="0"
                          label="Generate Cell Origins"
-                         name="GenerateColorScalars"
+                         name="ScalarMode"
                          number_of_elements="1">
-        <BooleanDomain name="bool" />
+                         <EnumerationDomain name="enum">
+                           <Entry text="None"
+                                  value="0" />
+                           <Entry text="Color"
+                                  value="1" />
+                           <Entry text="Label"
+                                  value="2" />
+                         </EnumerationDomain>
         <Documentation>Generate (cell) data for coloring purposes such that the
         newly generated cells (including capping faces and clipping outlines)
         can be distinguished from the input cells.</Documentation>
@@ -5705,33 +5715,15 @@ found and the point will be rejected.</Documentation>
         from which the contour filter will compute isolines and/or
         isosurfaces.</Documentation>
       </StringVectorProperty>
-      <DoubleVectorProperty animateable="1"
-                            command="SetValue"
-                            label="Isosurfaces"
-                            name="ContourValues"
-                            number_of_elements="0"
-                            number_of_elements_per_command="1"
-                            repeat_command="1"
-                            set_number_command="SetNumberOfContours"
-                            use_index="1">
-        <ArrayRangeDomain name="scalar_range">
-          <RequiredProperties>
-            <Property function="Input"
-                      name="Input" />
-            <Property function="ArraySelection"
-                      name="SelectInputScalars" />
-          </RequiredProperties>
-        </ArrayRangeDomain>
-        <Documentation>This property specifies the values at which to compute
-        isosurfaces/isolines and also the number of such
-        values.</Documentation>
-      </DoubleVectorProperty>
       <IntVectorProperty animateable="0"
                          command="SetComputeNormals"
                          default_values="1"
                          name="ComputeNormals"
                          number_of_elements="1">
         <BooleanDomain name="bool" />
+        <Hints>
+          <PropertyWidgetDecorator type="NonPolyDataInputDecorator" />
+        </Hints>
         <Documentation>If this property is set to 1, a scalar array containing
         a normal value at each point in the isosurface or isoline will be
         created by the contour filter; otherwise an array of normals will not
@@ -5747,6 +5739,9 @@ found and the point will be rejected.</Documentation>
                          name="ComputeGradients"
                          number_of_elements="1">
         <BooleanDomain name="bool" />
+        <Hints>
+          <PropertyWidgetDecorator type="InputDataTypeDecorator" name="Structured" />
+        </Hints>
         <Documentation>If this property is set to 1, a scalar array containing
         a gradient value at each point in the isosurface or isoline will be
         created by this filter; otherwise an array of gradients will not be
@@ -5778,6 +5773,27 @@ found and the point will be rejected.</Documentation>
         Warning: Many filters do not properly handle non-trianglular polygons.
         </Documentation>
       </IntVectorProperty>
+      <DoubleVectorProperty animateable="1"
+                            command="SetValue"
+                            label="Isosurfaces"
+                            name="ContourValues"
+                            number_of_elements="0"
+                            number_of_elements_per_command="1"
+                            repeat_command="1"
+                            set_number_command="SetNumberOfContours"
+                            use_index="1">
+        <ArrayRangeDomain name="scalar_range">
+          <RequiredProperties>
+            <Property function="Input"
+                      name="Input" />
+            <Property function="ArraySelection"
+                      name="SelectInputScalars" />
+          </RequiredProperties>
+        </ArrayRangeDomain>
+        <Documentation>This property specifies the values at which to compute
+        isosurfaces/isolines and also the number of such
+        values.</Documentation>
+      </DoubleVectorProperty>
       <Hints>
         <Visibility replace_input="2" />
       </Hints>
@@ -5800,6 +5816,14 @@ found and the point will be rejected.</Documentation>
         merging duplicate / coincident points.</Documentation>
       </ProxyProperty>
       <!-- incremental point locator end -->
+
+      <PropertyGroup label="Isosurfaces">
+        <Property name="ContourValues" />
+      </PropertyGroup>
+      <PropertyGroup label="Point Locator">
+        <Property name="Locator" />
+      </PropertyGroup>
+
       <!-- End Contour -->
     </SourceProxy>
     <!-- ==================================================================== -->
@@ -6021,6 +6045,13 @@ found and the point will be rejected.</Documentation>
         </Documentation>
       </IntVectorProperty>
 
+      <PropertyGroup label="Glyph Source">
+        <Property name="Source" />
+      </PropertyGroup>
+      <PropertyGroup label="Glyph Transform">
+        <Property name="GlyphTransform" />
+      </PropertyGroup>
+
       <Hints>
         <!-- Visibility Element can be used to suggest the GUI about
           visibility of this filter (or its input) on creation.
@@ -6223,6 +6254,10 @@ found and the point will be rejected.</Documentation>
         and in the same order between timesteps.
         </Documentation>
       </IntVectorProperty>
+
+      <PropertyGroup label="Glyph Source">
+        <Property name="Source" />
+      </PropertyGroup>
 
       <Hints>
         <!-- Visibility Element can be used to suggest the GUI about
@@ -7966,6 +8001,38 @@ found and the point will be rejected.</Documentation>
         from which the contour filter will compute isolines and/or
         isosurfaces.</Documentation>
       </StringVectorProperty>
+      <IntVectorProperty animateable="0"
+                         command="SetComputeNormals"
+                         default_values="1"
+                         name="ComputeNormals"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Hints>
+          <PropertyWidgetDecorator type="InputDataTypeDecorator"
+                                   name="vtkPolyData"
+                                   exclude="1" />
+        </Hints>
+        <Documentation>Select whether to compute normals.</Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty animateable="0"
+                         command="SetComputeGradients"
+                         default_values="0"
+                         name="ComputeGradients"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Hints>
+          <PropertyWidgetDecorator type="StructuredInputDecorator" />
+        </Hints>
+        <Documentation>Select whether to compute gradients.</Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty animateable="0"
+                         command="SetComputeScalars"
+                         default_values="0"
+                         name="ComputeScalars"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Select whether to compute scalars.</Documentation>
+      </IntVectorProperty>
       <DoubleVectorProperty animateable="1"
                             command="SetValue"
                             label="Isosurfaces"
@@ -7987,30 +8054,6 @@ found and the point will be rejected.</Documentation>
         isosurfaces/isolines and also the number of such
         values.</Documentation>
       </DoubleVectorProperty>
-      <IntVectorProperty animateable="0"
-                         command="SetComputeNormals"
-                         default_values="1"
-                         name="ComputeNormals"
-                         number_of_elements="1">
-        <BooleanDomain name="bool" />
-        <Documentation>Select whether to compute normals.</Documentation>
-      </IntVectorProperty>
-      <IntVectorProperty animateable="0"
-                         command="SetComputeGradients"
-                         default_values="0"
-                         name="ComputeGradients"
-                         number_of_elements="1">
-        <BooleanDomain name="bool" />
-        <Documentation>Select whether to compute gradients.</Documentation>
-      </IntVectorProperty>
-      <IntVectorProperty animateable="0"
-                         command="SetComputeScalars"
-                         default_values="0"
-                         name="ComputeScalars"
-                         number_of_elements="1">
-        <BooleanDomain name="bool" />
-        <Documentation>Select whether to compute scalars.</Documentation>
-      </IntVectorProperty>
       <Hints>
         <Visibility replace_input="0" />
       </Hints>
@@ -8033,6 +8076,14 @@ found and the point will be rejected.</Documentation>
         merging duplicate / coincident points.</Documentation>
       </ProxyProperty>
       <!-- incremental point locator end -->
+
+      <PropertyGroup label="Isosurfaces">
+        <Property name="ContourValues" />
+      </PropertyGroup>
+      <PropertyGroup label="Point Locator">
+        <Property name="Locator" />
+      </PropertyGroup>
+
       <!-- End GenericContour -->
     </SourceProxy>
     <!-- ==================================================================== -->

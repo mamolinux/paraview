@@ -201,11 +201,12 @@ public:
   QPointer<pqDataRepresentation> Representation;
   QMap<void*, QPointer<pqProxyWidgets> > SourceWidgets;
   QPointer<pqProxyWidgets> DisplayWidgets;
+  bool ReceivedChangeAvailable;
 
   vtkNew<vtkEventQtSlotConnect> RepresentationEventConnect;
 
   //---------------------------------------------------------------------------
-  pqInternals(pqPropertiesPanel* panel)
+  pqInternals(pqPropertiesPanel* panel): ReceivedChangeAvailable(false)
     {
     this->Ui.setupUi(panel);
 
@@ -489,7 +490,10 @@ void pqPropertiesPanel::updateDisplayPanel()
 //-----------------------------------------------------------------------------
 void pqPropertiesPanel::updateDisplayPanel(pqDataRepresentation* repr)
 {
-  if (this->Internals->Representation != repr)
+  // since this->Internals->Representation is QPointer, it can go NULL (e.g. during
+  // disconnect) before we get the chance to clear the panel's widgets. Hence we
+  // do the block of code if (repr==NULL) event if nothing has changed.
+  if (this->Internals->Representation != repr || repr == NULL)
     {
     // Representation has changed, destroy the current display panel and create
     // a new one. Unlike properties panels, display panels are not cached.
@@ -560,6 +564,17 @@ void pqPropertiesPanel::sourcePropertyChanged(bool change_finished/*=true*/)
     //  }
     }
 
+  if (!change_finished)
+    {
+    this->Internals->ReceivedChangeAvailable = true;
+    }
+  if (change_finished && !this->Internals->ReceivedChangeAvailable)
+    {
+    DEBUG_APPLY_BUTTON()
+      << "Received change-finished before change-available. Ignoring it.";
+    return;
+    }
+
   DEBUG_APPLY_BUTTON()
       << "Property change "
       << (change_finished? "finished" : "available")
@@ -622,6 +637,14 @@ void pqPropertiesPanel::updateButtonState()
       this->Internals->Ui.Accept->setEnabled(true);
       this->Internals->Ui.Reset->setEnabled(true);
       }
+    }
+
+  if (!this->Internals->Ui.Accept->isEnabled())
+    {
+    // It's a good place to reset the ReceivedChangeAvailable if Accept button
+    // is not enabled. This is same as doing it in apply()/reset() or if the
+    // only modified proxy is deleted.
+    this->Internals->ReceivedChangeAvailable = false;
     }
 }
 

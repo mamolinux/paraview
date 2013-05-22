@@ -67,17 +67,7 @@ int vtkCPProcessor::AddPipeline(vtkCPPipeline* pipeline)
     vtkErrorMacro("Pipeline is NULL.");
     return 0;
     }
-  if(pipeline->IsA("vtkCPPythonScriptPipeline") == 1 &&
-     this->IsA("vtkCPPythonProcessor") == 0)
-    {
-    // If this isn't a vtkCPPythonProcessor we should assume that Python
-    // isn't initialized and we can't execute any vtkCPPythonScriptPipeline.
-    // We add in a warning because originally vtkCPProcessor would properly
-    // initialize Python and this new behavior isn't backwards compatible.
-    vtkErrorMacro("Must have a vtkCPPythonProcessor in order to use a " <<
-                  "vtkCPPythonScriptPipeline. This script will not be added");
-    return 0;
-    }
+
   this->Internal->Pipelines.push_back(pipeline);
   return 1;
 }
@@ -140,14 +130,19 @@ int vtkCPProcessor::Initialize()
     vtkSMProxyManager* proxyManager = vtkSMProxyManager::GetProxyManager();
     vtkSMSessionProxyManager* sessionProxyManager =
       proxyManager->GetActiveSessionProxyManager();
-    vtkSmartPointer<vtkSMProxy> globalMapperProperties;
-    globalMapperProperties.TakeReference(
-      sessionProxyManager->NewProxy("misc", "GlobalMapperProperties"));
-    vtkSMIntVectorProperty* immediateModeRendering =
-      vtkSMIntVectorProperty::SafeDownCast(
-        globalMapperProperties->GetProperty("GlobalImmediateModeRendering"));
-    immediateModeRendering->SetElements1(1);
-    globalMapperProperties->UpdateVTKObjects();
+    // Catalyst configurations may not have rendering enable and thus
+    // won't have GlobalMapperProperties.
+    if(sessionProxyManager->HasDefinition("misc", "GlobalMapperProperties"))
+      {
+      vtkSmartPointer<vtkSMProxy> globalMapperProperties;
+      globalMapperProperties.TakeReference(
+        sessionProxyManager->NewProxy("misc", "GlobalMapperProperties"));
+      vtkSMIntVectorProperty* immediateModeRendering =
+        vtkSMIntVectorProperty::SafeDownCast(
+          globalMapperProperties->GetProperty("GlobalImmediateModeRendering"));
+      immediateModeRendering->SetElements1(1);
+      globalMapperProperties->UpdateVTKObjects();
+      }
     }
   return 1;
 }
@@ -161,6 +156,11 @@ int vtkCPProcessor::RequestDataDescription(
     vtkWarningMacro("DataDescription is NULL.");
     return 0;
     }
+  if(dataDescription->GetForceOutput() == true)
+    {
+    return 1;
+    }
+
   dataDescription->ResetInputDescriptions();
   int doCoProcessing = 0;
   for(vtkCPProcessorInternals::PipelineListIterator iter =
@@ -188,9 +188,13 @@ int vtkCPProcessor::CoProcess(vtkCPDataDescription* dataDescription)
         this->Internal->Pipelines.begin();
       iter!=this->Internal->Pipelines.end();iter++)
     {
-    if(!iter->GetPointer()->CoProcess(dataDescription))
+    if(dataDescription->GetForceOutput() == true ||
+       iter->GetPointer()->RequestDataDescription(dataDescription))
       {
-      success = 0;
+      if(!iter->GetPointer()->CoProcess(dataDescription))
+        {
+        success = 0;
+        }
       }
     }
   // we want to reset everything here to make sure that new information

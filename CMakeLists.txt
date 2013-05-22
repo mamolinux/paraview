@@ -94,12 +94,12 @@ include(CMakeDependentOption)
 # Setup ParaView Environment
 #------------------------------------------------------------------------------
 # Determine ParaView Source Version
-set (PARAVIEW_VERSION_MAJOR 3)
-set (PARAVIEW_VERSION_MINOR 98)
-set (PARAVIEW_VERSION_PATCH 1)
-set (PARAVIEW_VERSION_PATCH_EXTRA "enhanced")
-set (PARAVIEW_VERSION "3.98")
-set (PARAVIEW_VERSION_FULL "3.98.1")
+set (PARAVIEW_VERSION_MAJOR 4)
+set (PARAVIEW_VERSION_MINOR 0)
+set (PARAVIEW_VERSION_PATCH 0)
+set (PARAVIEW_VERSION_PATCH_EXTRA "RC1")
+set (PARAVIEW_VERSION "4.0")
+set (PARAVIEW_VERSION_FULL "4.0.0")
 
 determine_version(${ParaView_SOURCE_DIR} ${GIT_EXECUTABLE} "PARAVIEW")
 
@@ -142,6 +142,9 @@ if(NOT VTK_INSTALL_EXPORT_NAME)
 endif()
 if(NOT VTK_MODULES_DIR)
   set(VTK_MODULES_DIR "${ParaView_BINARY_DIR}/${VTK_INSTALL_PACKAGE_DIR}/Modules")
+endif()
+if(NOT PARAVIEW_WWW_DIR)
+  set(PARAVIEW_WWW_DIR "${ParaView_BINARY_DIR}/www")
 endif()
 set(PARAVIEW_MODULES_DIR ${VTK_MODULES_DIR})
 
@@ -468,14 +471,21 @@ list (APPEND PARAVIEW_MODULE_ROOTS
              CoProcessing/Catalyst
              CoProcessing/TestDriver)
 
-if (PARAVIEW_ENABLE_WEB)
-  list (APPEND PARAVIEW_MODULE_ROOTS
-               Web)
-endif()
+add_custom_target(ParaViewDoc)
+add_custom_command(
+     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/www.stamp
+     COMMAND ${CMAKE_COMMAND} -E make_directory "${PARAVIEW_WWW_DIR}")
 
-if (PARAVIEW_BUILD_WEB_DOCUMENTATION)
-  list (APPEND ParaViewModulesDirs
-    Web/Documentation)
+install(DIRECTORY "${PARAVIEW_WWW_DIR}"
+    DESTINATION ${VTK_INSTALL_LIBRARY_DIR}
+    COMPONENT Runtime)
+
+if (PARAVIEW_ENABLE_WEB)
+  list (APPEND PARAVIEW_MODULE_ROOTS Web)
+
+  if (PARAVIEW_BUILD_WEB_DOCUMENTATION)
+    list (APPEND ParaViewModulesDirs Web/Documentation)
+  endif()
 endif()
 
 include(ParaViewModuleTop)
@@ -564,7 +574,7 @@ if (PARAVIEW_ENABLE_PYTHON AND PARAVIEW_ENABLE_CATALYST)
     ${CMAKE_CURRENT_SOURCE_DIR}/CoProcessing/PythonCatalyst/)
 
   list(APPEND VTK_PYTHON_MODULES ${vtk-module})
-  set(vtkPVPythonCatalyst_HEADERS vtkCPPythonHelper vtkCPPythonScriptPipeline vtkCPPythonProcessor)
+  set(vtkPVPythonCatalyst_HEADERS vtkCPPythonScriptPipeline)
   vtk_add_python_wrapping(${vtk-module})
   if (BUILD_TESTING)
     set (_test_module_name "${vtk-module}-Test-Cxx")
@@ -685,8 +695,8 @@ endif()
 if (BUILD_DOCUMENTATION)
   add_subdirectory(Utilities/Doxygen)
   add_subdirectory(Utilities/Sphinx)
+  add_subdirectory(Documentation)
 endif()
-
 
 #-----------------------------------------------------------------------------
 # Configure the CTestCustom.cmake file for exclusions.

@@ -242,7 +242,7 @@ pqSpreadSheetViewModel::pqSpreadSheetViewModel(vtkSMProxy* view,
     this, SLOT(delayedUpdate()));
 
   this->Internal->SelectionTimer.setSingleShot(true);
-  this->Internal->SelectionTimer.setInterval(10);//milliseconds.
+  this->Internal->SelectionTimer.setInterval(100);//milliseconds.
   QObject::connect(&this->Internal->SelectionTimer, SIGNAL(timeout()),
     this, SLOT(triggerSelectionChanged()));
 
@@ -342,6 +342,8 @@ void pqSpreadSheetViewModel::forceUpdate()
       emit this->dataChanged(this->index(0, 0), this->index(rows-1, columns-1));
       }
     }
+  // this ensures that we update the selected based on the current state.
+  this->Internal->SelectionTimer.start();
 }
 
 //-----------------------------------------------------------------------------
