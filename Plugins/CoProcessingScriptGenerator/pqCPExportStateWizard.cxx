@@ -37,8 +37,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <pqPipelineFilter.h>
 #include <pqPipelineRepresentation.h>
 #include <pqPipelineSource.h>
-#include <pqPythonDialog.h>
-#include <pqPythonManager.h>
 #include <pqRenderViewBase.h>
 #include <pqServerManagerModel.h>
 
@@ -46,13 +44,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <vtkNew.h>
 #include <vtkPNGWriter.h>
 #include <vtkPVXMLElement.h>
+#include <vtkPythonInterpreter.h>
+#include <vtkSmartPointer.h>
 #include <vtkSMProxyManager.h>
 #include <vtkSMSessionProxyManager.h>
 #include <vtkSMSourceProxy.h>
 #include <vtkSMViewProxy.h>
-#include <vtkSmartPointer.h>
 #include <vtkUnsignedCharArray.h>
-#include <vtkCPPythonHelper.h>
 #include <vtksys/SystemTools.hxx>
 
 #include <QLabel>
@@ -66,7 +64,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <QDebug>
 
-extern const char* cp_export_py;
+static const char* cp_python_export_code =
+"from paraview import cpexport\n"
+"cpexport.DumpCoProcessingScript(export_rendering=%1,\n"
+"   simulation_input_map={%2},\n"
+"   screenshot_info={%3},\n"
+"   rescale_data_range=%4,\n"
+"   enable_live_viz=%5,\n"
+"   filename='%6')\n";
 
 // HACK.
 namespace
@@ -444,11 +449,12 @@ bool pqCPExportStateWizard::validateCurrentPage()
     return true;
     }
 
-  QString export_rendering = "True";
+  QString export_rendering = this->Internals->outputRendering->isChecked() ?
+    "True" : "False";
   QString rendering_info; // a map from the render view name to render output params
-  if (this->Internals->outputRendering->isChecked() == 0)
+  if (this->Internals->outputRendering->isChecked() == 0 &&
+      this->Internals->liveViz->isChecked() == 0)
     {
-    export_rendering = "False";
     // check to make sure that there is a writer hooked up since we aren't
     // exporting an image
     vtkSMSessionProxyManager* proxyManager =
@@ -480,12 +486,11 @@ bool pqCPExportStateWizard::validateCurrentPage()
     if(!haveSomeWriters)
       {
       QMessageBox messageBox;
-      QString message(tr("No output writers specified. Either add writers in the pipeline or check <b>Output rendering components</b>."));
+      QString message(tr("No output specified. Generated script should be modified to output information."));
       messageBox.setText(message);
       messageBox.exec();
-      return false;
       }
-    if(filtersWithoutConsumers.size() != 0)
+    else if(filtersWithoutConsumers.size() != 0)
       {
       QMessageBox messageBox;
       QString message(tr("The following filters have no consumers and will not be saved:\n"));
@@ -500,8 +505,8 @@ bool pqCPExportStateWizard::validateCurrentPage()
       messageBox.exec();
       }
     }
-  else // we are creating images so add information to the view proxies
-    {
+  else if(this->Internals->outputRendering->isChecked())
+    { // we are creating images so add information to the view proxies
     vtkSMSessionProxyManager* proxyManager =
         vtkSMProxyManager::GetProxyManager()->GetActiveSessionProxyManager();
     for(int i=0;i<this->Internals->viewsContainer->count();i++)
@@ -536,18 +541,6 @@ bool pqCPExportStateWizard::validateCurrentPage()
   QString filename = file_dialog.getSelectedFiles()[0];
 
   // Last Page, export the state.
-  pqPythonManager* manager = qobject_cast<pqPythonManager*>(
-    pqApplicationCore::instance()->manager("PYTHON_MANAGER"));
-  pqPythonDialog* dialog = 0;
-  if (manager)
-    {
-    dialog = manager->pythonShellDialog();
-    }
-  if (!dialog)
-    {
-    qCritical("Failed to locate Python dialog. Cannot save state.");
-    return true;
-    }
 
   // the map from the simulation inputs in the paraview gui
   // to the adaptor's named inputs (usually 'input')
@@ -568,11 +561,14 @@ bool pqCPExportStateWizard::validateCurrentPage()
   QString live_visualization = (this->Internals->liveViz->isChecked() == true ?
                                 "True" : "False");
 
-  QString command =
-    QString(cp_export_py).arg(export_rendering).arg(sim_inputs_map).arg(rendering_info).arg(rescale_data_range).arg(filename).arg(live_visualization);
+  QString command(cp_python_export_code);
+  command = command.arg(export_rendering)
+                   .arg(sim_inputs_map)
+                   .arg(rendering_info)
+                   .arg(rescale_data_range)
+                   .arg(live_visualization)
+                   .arg(filename);
 
-  dialog->runString(vtkCPPythonHelper::GetPythonHelperScript());
-  dialog->runString(command);
-
+  vtkPythonInterpreter::RunSimpleString(command.toAscii().data());
   return true;
 }

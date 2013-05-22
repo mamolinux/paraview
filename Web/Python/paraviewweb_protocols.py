@@ -117,7 +117,10 @@ class ParaViewWebViewPort(ParaViewWebProtocol):
         """
         view = self.getView(view)
         simple.ResetCamera(view)
-        view.CenterOfRotation = view.CameraFocalPoint
+        try:
+            view.CenterOfRotation = view.CameraFocalPoint
+        except:
+            pass
 
         self.getApplication().InvalidateCache(view.SMProxy)
         return view.GetGlobalIDAsString()
@@ -332,7 +335,7 @@ class ParaViewWebPipelineManager(ParaViewWebProtocol):
                     if array.Name == name:
                         nbComp = array.GetNumberOfComponents()
             elif type == 'CELL_DATA':
-                data = proxy.GetPointDataInformation()
+                data = proxy.GetCellDataInformation()
                 for i in range(data.GetNumberOfArrays()):
                     array = data.GetArray(i)
                     if array.Name == name:

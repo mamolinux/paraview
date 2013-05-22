@@ -91,6 +91,7 @@ public:
       }
     if (option.state & QStyle::State_Selected)
       {
+      painter->fillRect(option.rect, option.palette.brush(QPalette::Highlight));
       painter->setPen(option.palette.color(cg, QPalette::HighlightedText));
       }
     else
@@ -175,6 +176,7 @@ pqSpreadSheetViewWidget::pqSpreadSheetViewWidget(QWidget* parentObject)
   this->setCornerButtonEnabled(false);
   this->setSelectionBehavior(QAbstractItemView::SelectRows);
   this->horizontalHeader()->setMovable(true);
+  this->horizontalHeader()->setHighlightSections(false);
   this->SingleColumnMode = false;
 
   //setup the delegate.

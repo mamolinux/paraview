@@ -29,11 +29,8 @@
 #
 #==========================================================================
 set (Module_SRCS
-  cp_helper_py.cxx
   CPythonAdaptorAPI.cxx
   vtkCPPythonAdaptorAPI.cxx
-  vtkCPPythonHelper.cxx
-  vtkCPPythonProcessor.cxx
   vtkCPPythonScriptPipeline.cxx
 )
 
@@ -41,20 +38,8 @@ set_source_files_properties(
   vtkCPPythonAdaptorAPI
   ABSTRACT)
 
-# Embed helper Python script inside code base
-add_custom_command(
-    OUTPUT  "${CMAKE_CURRENT_BINARY_DIR}/cp_helper_py.cxx"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/cp_helper.py"
-            vtkEncodeString
-    COMMAND vtkEncodeString
-    ARGS "${CMAKE_CURRENT_BINARY_DIR}/cp_helper_py.cxx"
-         "${CMAKE_CURRENT_SOURCE_DIR}/cp_helper.py"
-         cp_helper_py)
-
-set_source_files_properties(cp_helper_py WRAP_EXCLUDE)
-
-configure_file(vtkCPPythonHelperConfig.h.in
-               vtkCPPythonHelperConfig.h @ONLY)
+configure_file(vtkCPPythonScriptPipelineConfig.h.in
+               vtkCPPythonScriptPipelineConfig.h @ONLY)
 
 
 set (${vtk-module}_HDRS CPythonAdaptorAPI.h)
@@ -72,7 +57,7 @@ if (CMAKE_Fortran_COMPILER_WORKS)
   set (${vtk-module}_HDRS
        ${${vtk-module}_HDRS}
        FortranPythonAdaptorAPI.h
-       FortranPythonAdaptorAPIMangling.h)
+       ${CMAKE_CURRENT_BINARY_DIR}/FortranPythonAdaptorAPIMangling.h)
 endif()
 
 vtk_module_library(${vtk-module} ${Module_SRCS})

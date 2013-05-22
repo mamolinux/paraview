@@ -49,7 +49,7 @@ vtkSMAnimationSceneGeometryWriter::~vtkSMAnimationSceneGeometryWriter()
 }
 
 //-----------------------------------------------------------------------------
-bool vtkSMAnimationSceneGeometryWriter::SaveInitialize()
+bool vtkSMAnimationSceneGeometryWriter::SaveInitialize(int vtkNotUsed(startCount))
 {
   if (!this->ViewModule)
     {

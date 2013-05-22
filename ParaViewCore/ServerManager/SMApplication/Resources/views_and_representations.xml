@@ -1106,7 +1106,7 @@
                proxyname="SurfaceRepresentation"></Proxy>
         <ExposedProperties>
           <PropertyGroup panel_visibility="default"
-                         type="ColorEditor"
+                         panel_widget="ColorEditor"
                          label="Coloring" >
             <Property name="Ambient" />
             <Property name="AmbientColor" />
@@ -1191,10 +1191,14 @@
                       panel_visibility="never" />
             <Property name="UserTransform"
                       panel_visibility="never" />
-            <Property name="BlockVisibility"
-                      panel_visibility="never" />
             <Property name="NonlinearSubdivisionLevel"
                       panel_visibility="advanced" />
+            <Property name="BlockVisibility"
+	                    panel_visibility="never" />
+            <Property name="BlockColor"
+	                    panel_visibility="never" />
+            <Property name="BlockOpacity"
+	                    panel_visibility="never" />
           </PropertyGroup>
         </ExposedProperties>
       </SubProxy>
@@ -1247,7 +1251,7 @@
         <ExposedProperties>
           <PropertyGroup label="Cube Axes"
                          panel_visibility="default"
-                         type="CubeAxes">
+                         panel_widget="CubeAxes">
             <Property exposed_name="CubeAxesColor"
                       name="Color" />
             <Property exposed_name="CubeAxesCornerOffset"
@@ -1304,6 +1308,12 @@
             <Property name="CustomRangeActive" />
             <Property name="UseAxesOrigin" />
             <Property name="AxesOrigin" />
+            <Property exposed_name="CubeAxesXLabelFormat"
+                      name="XLabelFormat" />
+            <Property exposed_name="CubeAxesYLabelFormat"
+                      name="YLabelFormat" />
+            <Property exposed_name="CubeAxesZLabelFormat"
+                      name="ZLabelFormat" />
           </PropertyGroup>
         </ExposedProperties>
         <ShareProperties subproxy="SurfaceRepresentation">
@@ -2567,15 +2577,33 @@
                          number_of_elements="1">
         <BooleanDomain name="bool" />
       </IntVectorProperty>
-	  <IntVectorProperty name="BlockVisibility"
-	                     command="SetBlockVisibility"
+      <IntVectorProperty name="BlockVisibility"
+                         command="SetBlockVisibility"
                          clean_command="RemoveBlockVisibilities"
-						 number_of_elements_per_command="2"
-						 repeatable="1">
-	    <Documentation>
-		  Set the visibility for a block. Value is (property, visibility).
-		</Documentation>
-	  </IntVectorProperty>
+                         number_of_elements_per_command="2"
+                         repeatable="1">
+        <Documentation>
+          Set the visibility for a block. Value is (property, visibility).
+        </Documentation>
+      </IntVectorProperty>
+      <DoubleMapProperty name="BlockColor"
+                         command="SetBlockColor"
+                         clean_command="RemoveBlockColors"
+                         number_of_components="3"
+                         repeatable="1">
+        <Documentation>
+          Set the color for a block. Value is (index, r, g, b).
+        </Documentation>
+      </DoubleMapProperty>
+      <DoubleMapProperty name="BlockOpacity"
+                         command="SetBlockOpacity"
+                         clean_command="RemoveBlockOpacities"
+                         number_of_components="1"
+                         repeatable="1">
+        <Documentation>
+          Set the opacity for a block. Value is (index, alpha).
+        </Documentation>
+      </DoubleMapProperty>
       <!-- End of SurfaceRepresentationBase -->
     </RepresentationProxy>
     <!-- ================================================================== -->
@@ -2665,22 +2693,6 @@
         <DataTypeDomain name="input_type">
           <DataType value="vtkPolyData" />
         </DataTypeDomain>
-        <ProxyListDomain name="proxy_list">
-          <Proxy group="sources"
-                 name="ArrowSource" />
-          <Proxy group="sources"
-                 name="ConeSource" />
-          <Proxy group="sources"
-                 name="CubeSource" />
-          <Proxy group="sources"
-                 name="CylinderSource" />
-          <Proxy group="sources"
-                 name="LineSource" />
-          <Proxy group="sources"
-                 name="SphereSource" />
-          <Proxy group="sources"
-                 name="GlyphSource2D" />
-        </ProxyListDomain>
       </InputProperty>
       <IntVectorProperty command="SetMeshVisibility"
                          default_values="0"
@@ -3079,6 +3091,28 @@
         <BooleanDomain name="bool" />
         <Documentation>Specify if the AxesCenter should be used to draw the axes.</Documentation>
       </IntVectorProperty>
+
+      <StringVectorProperty command="SetXLabelFormat"
+                         default_values="%-#6.3g"
+                         name="XLabelFormat"
+                         number_of_elements="1">
+        <Documentation>Specify the axis label format.</Documentation>
+      </StringVectorProperty>
+
+      <StringVectorProperty command="SetYLabelFormat"
+                         default_values="%-#6.3g"
+                         name="YLabelFormat"
+                         number_of_elements="1">
+        <Documentation>Specify the axis label format.</Documentation>
+      </StringVectorProperty>
+
+      <StringVectorProperty command="SetZLabelFormat"
+                         default_values="%-#6.3g"
+                         name="ZLabelFormat"
+                         number_of_elements="1">
+        <Documentation>Specify the axis label format.</Documentation>
+      </StringVectorProperty>
+
       <!-- End of CubeAxesRepresentation -->
     </RepresentationProxy>
     <!-- ================================================================== -->
@@ -4284,7 +4318,7 @@
           <ExposedProperties>
             <PropertyGroup panel_visibility="default"
                            label="Color"
-                           type="ColorEditor">
+                           panel_widget="ColorEditor">
               <Property name="AllowSpecularHighlightingWithScalarColoring" />
               <Property name="Ambient" />
               <Property name="AmbientColor" />
@@ -4441,7 +4475,7 @@
       <ExposedProperties>
         <PropertyGroup label="Cube Axes"
                        panel_visibility="default"
-                       type="CubeAxes">
+                       panel_widget="CubeAxes">
           <Property exposed_name="CubeAxesColor"
                     name="Color" />
           <Property exposed_name="CubeAxesCornerOffset"
@@ -4498,6 +4532,12 @@
           <Property name="CustomRangeActive" />
           <Property name="UseAxesOrigin" />
           <Property name="AxesOrigin" />
+          <Property exposed_name="CubeAxesXLabelFormat"
+                    name="XLabelFormat" />
+          <Property exposed_name="CubeAxesYLabelFormat"
+                    name="YLabelFormat" />
+          <Property exposed_name="CubeAxesZLabelFormat"
+                    name="ZLabelFormat" />
         </PropertyGroup>
       </ExposedProperties>
       <ShareProperties subproxy="SurfaceRepresentation">

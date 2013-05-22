@@ -65,17 +65,22 @@
   },
   "modules":[
     {
-      "name":"Catalyst",
+      "name":"vtkPVCatalyst",
       "path":"CoProcessing/Catalyst",
       "pythonwrap":true,
       "exclude": [
         {
           "path":"Testing"
         }
+      ],
+      "replace":[
+        {
+          "path":"CoProcessing/Catalyst/module.cmake"
+        }
       ]
     },
     {
-      "name":"PythonCatalyst",
+      "name":"vtkPVPythonCatalyst",
       "path":"CoProcessing/PythonCatalyst",
       "pythonwrap":true,
       "exclude": [
@@ -95,10 +100,6 @@
     {
       "name":"vtkUtilitiesTestDriver",
       "path":"Utilities/TestDriver"
-    },
-    {
-      "name":"vtkPVPythonSupport",
-      "path":"ParaViewCore/PythonSupport"
     },
     {
       "name":"vtkPVServerImplementationCore",
@@ -835,7 +836,9 @@
     {
       "path":"VTK/Wrapping/PythonCore"
     },
-
+    {
+      "path":"VTK/Utilities/PythonInterpreter"
+    },
     {
       "path":"VTK/Utilities/GitSetup"
     },
