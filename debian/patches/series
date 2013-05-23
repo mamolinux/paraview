@@ -1,2 +1,3 @@
 fix_manpages_errors.patch
 enable_FFMPEG.patch
+fix_compilation_FFMPEG.patch

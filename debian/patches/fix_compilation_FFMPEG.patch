@@ -1,0 +1,20 @@
+--- a/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
++++ b/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
+@@ -153,7 +153,7 @@
+   strcpy(this->avFormatContext->filename, this->Writer->GetFileName());
+ 
+   //create a stream for that file
+-  this->avStream = av_new_stream(this->avFormatContext, 0);
++  this->avStream = avformat_new_stream(this->avFormatContext, 0);
+   if (!this->avStream)
+     {
+     vtkGenericWarningMacro (<< "Could not create video stream.");
+@@ -231,7 +231,7 @@
+     vtkGenericWarningMacro (<< "Codec not found." );
+     return 0;
+     }
+-  if (avcodec_open(c, codec) < 0)
++  if (avcodec_is_open(c) < 0)
+     {
+     vtkGenericWarningMacro (<< "Could not open codec.");
+     return 0;
