@@ -32,7 +32,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef __pqAnimationViewWidget_h
 #define __pqAnimationViewWidget_h
 
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
 #include <QWidget>
 
 class pqAnimationKeyFrame;
@@ -102,6 +102,9 @@ protected slots:
   // sets the current time
   void setCurrentTime(double);
   void setKeyFrameTime(pqAnimationTrack*, pqAnimationKeyFrame*, int, double);
+
+  // update the time labels
+  void onTimeLabelChanged();
 
 private:
   pqAnimationViewWidget(const pqAnimationViewWidget&); // Not implemented.

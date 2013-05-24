@@ -33,8 +33,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define __pqComparativeCueWidget_h
 
 #include <QTableWidget>
-#include <QTimer>
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
+#include "pqTimer.h"
 #include "vtkSmartPointer.h"
 
 class vtkEventQtSlotConnect;
@@ -64,9 +64,9 @@ public:
 
 public slots:
   /// Set the comparative grid size.
-  void setSize(int x, int y)
+  void setSize(int w, int h)
     { 
-    this->Size = QSize(x, y);
+    this->Size = QSize(w, h);
     this->updateGUIOnIdle();
     }
 
@@ -98,7 +98,7 @@ private:
   vtkEventQtSlotConnect* VTKConnect;
   bool InUpdateGUI;
   bool SelectionChanged;
-  QTimer IdleUpdateTimer;
+  pqTimer IdleUpdateTimer;
   QSize Size;
   vtkSmartPointer<vtkSMComparativeAnimationCueProxy> Cue;
 };

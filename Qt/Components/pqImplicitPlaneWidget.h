@@ -33,7 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef _pqImplicitPlaneWidget_h
 #define _pqImplicitPlaneWidget_h
 
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
 
 #include "pqProxy.h"
 
@@ -86,9 +86,6 @@ protected:
 protected:
   /// Internal method to create the widget.
   void createWidget(pqServer*);
-
-  /// Internal method to cleanup widget.
-  void cleanupWidget();
   
 private slots:
   /// Called to show/hide the 3D widget

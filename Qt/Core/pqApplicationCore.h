@@ -32,7 +32,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef __pqApplicationCore_h
 #define __pqApplicationCore_h
 
-#include "pqCoreExport.h"
+#include "pqCoreModule.h"
 #include <QObject>
 #include <QPointer>
 
@@ -178,6 +178,10 @@ public:
   pqDisplayPolicy* getDisplayPolicy() const
     { return this->DisplayPolicy; }
 
+  /// Returns the output window.
+  pqOutputWindowAdapter* outputWindowAdapter()
+    { return this->OutputWindowAdapter; }
+
   /// It is possible to change the display policy used by
   /// the application. Used to change the active display
   /// policy. The pqApplicationCore takes over the ownership of the display policy.
@@ -264,6 +268,7 @@ public slots:
   /// which different components that support configuration catch and process to
   /// update their behavior.
   void loadConfiguration(const QString& filename);
+  void loadConfigurationXML(const char* xmldata);
 
   /// Renders all windows
   void render();

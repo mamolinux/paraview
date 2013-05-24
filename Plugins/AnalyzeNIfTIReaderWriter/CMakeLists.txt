@@ -8,13 +8,11 @@
 #--------------------------------------------------
 IF (ParaView_SOURCE_DIR)
   INCLUDE_DIRECTORIES(
-    ${PARAVIEW_INCLUDE_DIRS}
-    ${PARAVIEW_GUI_INCLUDE_DIRS}
-    ${PARAVIEW_KWSYS_INCLUDE_DIRS}
-    ${VTK_INCLUDE_DIR}
+    ${VTK_INCLUDE_DIRS}
     ${MPI_INCLUDE_PATH}
   )
-  
+
+# fixme: I am not sure this is needed after modularization.
 IF(VTK_USE_SYSTEM_ZLIB)
   INCLUDE_DIRECTORIES(${ZLIB_INCLUDE_DIR})
 ENDIF(VTK_USE_SYSTEM_ZLIB)
@@ -23,22 +21,6 @@ ELSE (ParaView_SOURCE_DIR)
   FIND_PACKAGE(ParaView REQUIRED)
   INCLUDE(${PARAVIEW_USE_FILE})
 ENDIF (ParaView_SOURCE_DIR)
-
-IF(PARAVIEW_BUILD_QT_GUI)
-   FIND_PACKAGE(Qt4)
-   IF(QT4_FOUND)
-      INCLUDE(${QT_USE_FILE})
-
-      INCLUDE_DIRECTORIES(${PARAVIEW_INCLUDE_DIRS}
-                          ${VTK_INCLUDE_DIR}
-                          ${pqCore_BINARY_DIR}
-                          ${pqCore_SOURCE_DIR}
-                          ${pqComponents_BINARY_DIR}
-                          ${pqComponents_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}
-       )
-   ENDIF(QT4_FOUND)
-ENDIF(PARAVIEW_BUILD_QT_GUI)
 
 ADD_PARAVIEW_PLUGIN(AnalyzeNIfTIIO "1.0"
   SERVER_MANAGER_SOURCES vtkAnalyzeReader.cxx

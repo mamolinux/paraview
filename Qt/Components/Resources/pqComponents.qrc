@@ -2,6 +2,7 @@
     <qresource prefix="/pqWidgets" >
         <file>Icons/PVSplashScreen.png</file>
         <file>Icons/pq3DView16.png</file>
+        <file>Icons/pqAdvanced26.png</file>
         <file>Icons/pqAddFavorites16.png</file>
         <file>Icons/pqAppIcon16.png</file>
         <file>Icons/pqAppIcon22.png</file>
@@ -11,6 +12,8 @@
         <file>Icons/pqArrowUp16.png</file>
         <file>Icons/pqAutoApply32.png</file>
         <file>Icons/pqBack16.png</file>
+        <file>Icons/pqBlockInheritColor16.png</file>
+        <file>Icons/pqBlockInheritOpacity16.png</file>
         <file>Icons/pqBottomCenter32.png</file>
         <file>Icons/pqBottomLeftCorner32.png</file>
         <file>Icons/pqBottomRightCorner32.png</file>
@@ -26,6 +29,7 @@
         <file>Icons/pqCaptureScreenshot24.png</file>
         <file>Icons/pqCellCenterData16.png</file>
         <file>Icons/pqCellData16.png</file>
+        <file>Icons/pqClient32.png</file>
         <file>Icons/pqClip24.png</file>
         <file>Icons/pqComparative3DView16.png</file>
         <file>Icons/pqComparativeVis16.png</file>
@@ -34,6 +38,7 @@
         <file>Icons/pqConnect32.png</file>
         <file>Icons/pqCopy22.png</file>
         <file>Icons/pqCut22.png</file>
+        <file>Icons/pqDataServer32.png</file>
         <file>Icons/pqDisconnect16.png</file>
         <file>Icons/pqDisconnect24.png</file>
         <file>Icons/pqDisconnect32.png</file>
@@ -61,6 +66,9 @@
         <file>Icons/pqFilter22.png</file>
         <file>Icons/pqFilter32.png</file>
         <file>Icons/pqFind22.png</file>
+        <file>Icons/pqFindData16.png</file>
+        <file>Icons/pqFindData24.png</file>
+        <file>Icons/pqFindData32.png</file>
         <file>Icons/pqFloppyDisk16.png</file>
         <file>Icons/pqFloppyDisk22.png</file>
         <file>Icons/pqFloppyDisk32.png</file>
@@ -88,6 +96,7 @@
         <file>Icons/pqLineChart16.png</file>
         <file>Icons/pqLinkBack16.png</file>
         <file>Icons/pqLinkIn16.png</file>
+        <file>Icons/pqLinkIn16d.png</file>
         <file>Icons/pqLock24.png</file>
         <file>Icons/pqMeasure24.png</file>
         <file>Icons/pqMinus16.png</file>
@@ -114,7 +123,10 @@
         <file>Icons/pqPickCenter24.png</file>
         <file>Icons/pqPipelineList22.png</file>
         <file>Icons/pqPlotCellOverTime24.png</file>
+        <file>Icons/pqPlotGlobalOverTime24.png</file>
         <file>Icons/pqPlotLineOverTime24.png</file>
+        <file>Icons/pqPlotSelectionOverTime24.png</file>
+        <file>Icons/pqPlotOverLine24.png</file>
         <file>Icons/pqPlotPointOverTime24.png</file>
         <file>Icons/PluginGray.png</file>
         <file>Icons/PluginGreen.png</file>
@@ -122,6 +134,8 @@
         <file>Icons/PluginYellow.png</file>
         <file>Icons/pqPointData16.png</file>
         <file>Icons/pqPolydata16.png</file>
+        <file>Icons/pqPolygonSelectSurfaceCell24.png</file>
+        <file>Icons/pqPolygonSelectSurfacePoint24.png</file>
         <file>Icons/pqPrint22.png</file>
         <file>Icons/pqProbeLocation24.png</file>
         <file>Icons/pqProgrammableFilter24.png</file>
@@ -154,6 +168,7 @@
         <file>Icons/pqSelectChart16.png</file>
         <file>Icons/pqSelectChartMinus16.png</file>
         <file>Icons/pqSelectChartPlus16.png</file>
+        <file>Icons/pqSelectChartPolygon16.png</file>
         <file>Icons/pqSelectChartToggle16.png</file>
         <file>Icons/pqSelectFrustPoints24.png</file>
         <file>Icons/pqSelectSurfPoints24.png</file>
@@ -243,6 +258,7 @@
         <file>Icons/pqZPlus16.png</file>
         <file>Icons/pqZPlus24.png</file>
         <file>Icons/pqZPlus32.png</file>
+        <file>Icons/pqZoomToData24.png</file>
         <file>Icons/pqZoomToSelection24.png</file>
         <file>Icons/SplitViewHorizontal.png</file>
         <file>Icons/SplitViewVertical.png</file>

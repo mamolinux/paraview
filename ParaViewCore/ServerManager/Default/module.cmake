@@ -1,0 +1,14 @@
+vtk_module(vtkPVServerManagerDefault
+  DEPENDS
+    vtkIOMovie
+    vtkIOParallelExodus
+    vtkPVServerImplementationDefault
+    vtkPVServerManagerRendering
+    vtkRenderingVolumeOpenGL
+    vtkTestingRendering
+  TEST_DEPENDS
+    vtkPVServerManagerApplication
+  TEST_LABELS
+    PARAVIEW
+)
+unset(extra_depends)

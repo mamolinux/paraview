@@ -32,7 +32,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef __pq3DWidget_h
 #define __pq3DWidget_h
 
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
 #include "pqProxyPanel.h"
 
 class QKeySequence;
@@ -165,6 +165,9 @@ public slots:
 protected slots:
   /// Called to request a render.
   void render();
+
+  /// triggers a pick action using the current location of the mouse.
+  void pickPoint();
   
   /// Called on each pick, default implementation does nothing.
   virtual void pick(double, double, double) {};

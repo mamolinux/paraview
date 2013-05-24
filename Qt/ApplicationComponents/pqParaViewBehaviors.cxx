@@ -43,18 +43,19 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqFixPathsInStateFilesBehavior.h"
 #include "pqInterfaceTracker.h"
 #include "pqObjectPickingBehavior.h"
+#include "pqPVNewSourceBehavior.h"
 #include "pqPersistentMainWindowStateBehavior.h"
 #include "pqPipelineContextMenuBehavior.h"
 #include "pqPluginActionGroupBehavior.h"
 #include "pqPluginDockWidgetsBehavior.h"
-#include "pqPVNewSourceBehavior.h"
 #include "pqQtMessageHandlerBehavior.h"
 #include "pqSpreadSheetVisibilityBehavior.h"
 #include "pqStandardViewModules.h"
-#include "pqStandardSummaryPanelImplementation.h"
 #include "pqUndoRedoBehavior.h"
 #include "pqVerifyRequiredPluginBehavior.h"
 #include "pqViewFrameActionsBehavior.h"
+#include "pqStandardPropertyWidgetInterface.h"
+#include "pqViewStreamingBehavior.h"
 
 #include <QShortcut>
 #include <QMainWindow>
@@ -70,7 +71,7 @@ pqParaViewBehaviors::pqParaViewBehaviors(
   // * adds support for standard paraview views.
   pgm->addInterface(new pqStandardViewModules(pgm));
 
-  pgm->addInterface(new pqStandardSummaryPanelImplementation(pgm));
+  pgm->addInterface(new pqStandardPropertyWidgetInterface(pgm));
 
   // Load plugins distributed with application.
   pqApplicationCore::instance()->loadDistributedPlugins();
@@ -81,6 +82,7 @@ pqParaViewBehaviors::pqParaViewBehaviors(
   new pqViewFrameActionsBehavior(this);
   new pqSpreadSheetVisibilityBehavior(this);
   new pqPipelineContextMenuBehavior(this);
+  new pqObjectPickingBehavior(this);
   new pqDefaultViewBehavior(this);
   new pqAlwaysConnectedBehavior(this);
   new pqPVNewSourceBehavior(this);
@@ -94,8 +96,8 @@ pqParaViewBehaviors::pqParaViewBehaviors(
   new pqFixPathsInStateFilesBehavior(this);
   new pqCommandLineOptionsBehavior(this);
   new pqPersistentMainWindowStateBehavior(mainWindow);
-  new pqObjectPickingBehavior(this);
   new pqCollaborationBehavior(this);
+  new pqViewStreamingBehavior(this);
 
   // Setup quick-launch shortcuts.
   QShortcut *ctrlSpace = new QShortcut(Qt::CTRL + Qt::Key_Space,

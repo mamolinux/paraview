@@ -67,6 +67,32 @@ pqOutputWindow::~pqOutputWindow()
   delete Implementation;
 }
 
+void pqOutputWindow::onDisplayTextInWindow(const QString& text)
+{
+  QTextCharFormat format = this->Implementation->Ui.consoleWidget->getFormat();
+  format.setForeground(Qt::darkGreen);
+  format.clearBackground();
+  this->Implementation->Ui.consoleWidget->setFormat(format);
+  this->Implementation->Ui.consoleWidget->printString(text);
+  if (this->ShowOutput && !text.trimmed().isEmpty())
+    {
+    this->show();
+    }
+}
+
+void pqOutputWindow::onDisplayErrorTextInWindow(const QString& text)
+{
+  QTextCharFormat format = this->Implementation->Ui.consoleWidget->getFormat();
+  format.setForeground(Qt::darkRed);
+  format.clearBackground();
+  this->Implementation->Ui.consoleWidget->setFormat(format);
+  this->Implementation->Ui.consoleWidget->printString(text);
+  if (this->ShowOutput && !text.trimmed().isEmpty())
+    {
+    this->show();
+    }
+}
+
 void pqOutputWindow::onDisplayText(const QString& text)
 {
   QTextCharFormat format = this->Implementation->Ui.consoleWidget->getFormat();
@@ -76,8 +102,7 @@ void pqOutputWindow::onDisplayText(const QString& text)
   
   this->Implementation->Ui.consoleWidget->printString(text + "\n");
   cerr << text.toAscii().data() << endl;
-
-  if (this->ShowOutput)
+  if (this->ShowOutput && !text.trimmed().isEmpty())
     {
     this->show();
     }
@@ -87,7 +112,7 @@ void pqOutputWindow::onDisplayWarningText(const QString& text)
 {
   if (
     text.contains("QEventDispatcherUNIX::unregisterTimer", Qt::CaseSensitive) ||
-    text.contains("looking for 'HistogramView") || 
+    text.contains("looking for 'HistogramView") ||
     text.contains("(looking for 'XYPlot") ||
     text.contains("Unrecognised OpenGL version")
     )
@@ -102,7 +127,7 @@ void pqOutputWindow::onDisplayWarningText(const QString& text)
   this->Implementation->Ui.consoleWidget->printString(text + "\n");
   cerr << text.toAscii().data() << endl;
 
-  if (this->ShowOutput)
+  if (this->ShowOutput && !text.trimmed().isEmpty())
     {
     this->show();
     }
@@ -118,7 +143,7 @@ void pqOutputWindow::onDisplayGenericWarningText(const QString& text)
   this->Implementation->Ui.consoleWidget->printString(text + "\n");
   cerr << text.toAscii().data() << endl;
 
-  if (this->ShowOutput)
+  if (this->ShowOutput && !text.trimmed().isEmpty())
     {
     this->show();
     }
@@ -127,8 +152,11 @@ void pqOutputWindow::onDisplayGenericWarningText(const QString& text)
 void pqOutputWindow::onDisplayErrorText(const QString& text)
 {
   if (
-    text.contains("Unrecognised OpenGL version")
-  )
+    text.contains("Unrecognised OpenGL version") ||
+/* Skip DBusMenuExporterPrivate errors. These, I suspect, are due to
+     * repeated menu actions in the menus. */
+    text.contains("DBusMenuExporterPrivate") ||
+    text.contains("DBusMenuExporterDBus")  )
     {
     return;
     }
@@ -141,7 +169,7 @@ void pqOutputWindow::onDisplayErrorText(const QString& text)
   this->Implementation->Ui.consoleWidget->printString(text + "\n");
   cerr << text.toAscii().data() << endl;
 
-  if (this->ShowOutput)
+  if (this->ShowOutput && !text.trimmed().isEmpty())
     {
     this->show();
     }

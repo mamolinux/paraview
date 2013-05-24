@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -32,28 +32,29 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqProxyGroupMenuManager.h"
 
 #include "pqActiveObjects.h"
+#include "pqCoreUtilities.h"
 #include "pqPVApplicationCore.h"
 #include "pqServerManagerModel.h"
 #include "pqSetData.h"
 #include "pqSetName.h"
 #include "pqSettings.h"
 #include "vtkCollection.h"
+#include "vtkPVProxyDefinitionIterator.h"
 #include "vtkPVXMLElement.h"
 #include "vtkSMProxy.h"
+#include "vtkSMProxyDefinitionManager.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMSessionProxyManager.h"
-#include "vtkSMProxyDefinitionManager.h"
-#include "vtkPVProxyDefinitionIterator.h"
 
 #include "vtkSmartPointer.h"
 #include "vtkNew.h"
 
-#include <QDebug>
 #include <QMenu>
 #include <QMap>
 #include <QPointer>
 #include <QPair>
 #include <QSet>
+#include <QStringList>
 
 namespace
 {
@@ -78,6 +79,7 @@ public:
   struct Info
     {
     QString Icon; //<-- Name of the icon to use, if any.
+    QStringList OmitFromToolbar; //<-- a list of category names whose toolbars should not contain this action.
     QPointer<QAction> Action; //<-- Action for this proxy.
     };
 
@@ -88,21 +90,32 @@ public:
     QString Label;
     bool PreserveOrder;
     bool ShowInToolbar;
+    bool HideForTests;
     QList<QPair<QString, QString> > Proxies;
-    CategoryInfo() 
-      { 
+    CategoryInfo()
+      {
       this->PreserveOrder = false;
       this->ShowInToolbar = false;
+      this->HideForTests = false;
       }
     };
 
   typedef QMap<QString, CategoryInfo> CategoryInfoMap;
- 
-  void addProxy(const QString& pgroup, const QString& pname, const QString& icon)
+
+  pqInternal()
+  {
+    this->LocalActiveSession = NULL;
+  }
+
+  void addProxy(const QString& pgroup, const QString& pname, const QString& icon, const QString& omitFromToolbar = QString())
     {
     if (!pname.isEmpty() && !pgroup.isEmpty())
       {
       Info& info = this->Proxies[QPair<QString, QString>(pgroup, pname)];
+      if (!omitFromToolbar.isEmpty())
+        {
+        info.OmitFromToolbar << omitFromToolbar;
+        }
       if (!icon.isEmpty())
         {
         info.Icon = icon;
@@ -118,7 +131,7 @@ public:
       this->Proxies.remove(pair);
       }
     }
- 
+
   // Proxies and Categories is what gets shown in the menu.
   ProxyInfoMap Proxies;
   CategoryInfoMap Categories;
@@ -126,6 +139,9 @@ public:
   QSet<QString> ProxyDefinitionGroupToListen;
   QSet<unsigned long> CallBackIDs;
   QWidget Widget;
+  QPointer<QAction> SearchAction;
+  unsigned long ProxyManagerCallBackId;
+  void* LocalActiveSession;
 };
 
 //-----------------------------------------------------------------------------
@@ -152,12 +168,22 @@ pqProxyGroupMenuManager::pqProxyGroupMenuManager(
   QObject::connect(&pqActiveObjects::instance(),
                    SIGNAL(serverChanged(pqServer*)),
                    this, SLOT(lookForNewDefinitions()));
+
+  this->Internal->ProxyManagerCallBackId = pqCoreUtilities::connect(
+        vtkSMProxyManager::GetProxyManager(),
+        vtkSMProxyManager::ActiveSessionChanged,
+        this, SLOT(switchActiveServer()));
 }
 
 //-----------------------------------------------------------------------------
 pqProxyGroupMenuManager::~pqProxyGroupMenuManager()
 {
   this->removeProxyDefinitionUpdateObservers();
+  if(vtkSMProxyManager::IsInitialized())
+    {
+    vtkSMProxyManager::GetProxyManager()->RemoveObserver(
+          this->Internal->ProxyManagerCallBackId);
+    }
   delete this->Internal;
   this->Internal = 0;
 }
@@ -258,14 +284,17 @@ void pqProxyGroupMenuManager::loadConfiguration(vtkPVXMLElement* root)
         curElem->GetAttribute("menu_label") : categoryName;
       int preserve_order = 0;
       curElem->GetScalarAttribute("preserve_order", &preserve_order);
-      int show_in_toolbar=0;
+      int show_in_toolbar = 0;
       curElem->GetScalarAttribute("show_in_toolbar", &show_in_toolbar);
+      int hide_for_tests = 0;
+      curElem->GetScalarAttribute("hide_for_tests", &hide_for_tests);
 
       // Valid category encountered. Update the Internal datastructures.
       pqInternal::CategoryInfo& category = this->Internal->Categories[categoryName];
       category.Label = categoryLabel;
-      category.PreserveOrder = category.PreserveOrder || (preserve_order==1);
-      category.ShowInToolbar = category.ShowInToolbar || (show_in_toolbar==1);
+      category.PreserveOrder = category.PreserveOrder || (preserve_order == 1);
+      category.ShowInToolbar = category.ShowInToolbar || (show_in_toolbar == 1);
+      category.HideForTests = category.HideForTests || (hide_for_tests == 1);
       unsigned int numCategoryElems = curElem->GetNumberOfNestedElements();
       for (unsigned int kk=0; kk < numCategoryElems; ++kk)
         {
@@ -275,11 +304,14 @@ void pqProxyGroupMenuManager::loadConfiguration(vtkPVXMLElement* root)
           const char* name = child->GetAttribute("name");
           const char* group = child->GetAttribute("group");
           const char* icon = child->GetAttribute("icon");
+          int omit = 0;
+          child->GetScalarAttribute("omit_from_toolbar", &omit);
           if (!name || !group)
             {
             continue;
             }
-          this->Internal->addProxy(group, name, icon);
+          this->Internal->addProxy(group, name, icon, omit ?
+            categoryName : QString());
           if (!category.Proxies.contains(QPair<QString, QString>(group, name)))
             {
             category.Proxies.push_back(QPair<QString, QString>(group, name));
@@ -376,6 +408,10 @@ void pqProxyGroupMenuManager::populateMenu()
     QObject::disconnect(action, 0,  this, 0);
     }
   menuActions.clear();
+  if(!this->Internal->SearchAction.isNull())
+    {
+    this->Internal->SearchAction->deleteLater();
+    }
 
 
   QList<QMenu*> submenus = _menu->findChildren<QMenu*>();
@@ -386,9 +422,9 @@ void pqProxyGroupMenuManager::populateMenu()
   _menu->clear();
 
 #ifdef Q_WS_MAC
-  _menu->addAction("Search...\tAlt+Space", this, SLOT(quickLaunch()));
+  this->Internal->SearchAction = _menu->addAction("Search...\tAlt+Space", this, SLOT(quickLaunch()));
 #else
-  _menu->addAction("Search...\tCtrl+Space", this, SLOT(quickLaunch()));
+  this->Internal->SearchAction = _menu->addAction("Search...\tCtrl+Space", this, SLOT(quickLaunch()));
 #endif
 
   if (this->RecentlyUsedMenuSize > 0)
@@ -399,7 +435,7 @@ void pqProxyGroupMenuManager::populateMenu()
     }
 
   // Add categories.
-  pqInternal::CategoryInfoMap::iterator categoryIter = 
+  pqInternal::CategoryInfoMap::iterator categoryIter =
     this->Internal->Categories.begin();
   for (; categoryIter != this->Internal->Categories.end(); ++categoryIter)
     {
@@ -420,7 +456,7 @@ void pqProxyGroupMenuManager::populateMenu()
       << pqSetName("Alphabetical");
     }
 
-  pqInternal::ProxyInfoMap::iterator proxyIter = 
+  pqInternal::ProxyInfoMap::iterator proxyIter =
     this->Internal->Proxies.begin();
 
   QList<QAction*> someActions;
@@ -477,10 +513,16 @@ QAction* pqProxyGroupMenuManager::getAction(
       QStringList data_list;
       data_list << pgroup << pname;
       action << pqSetName(name) << pqSetData(data_list);
-      this->Internal->Widget.addAction(action); // we add action to ourselves so it won't get
-                               // deleted as we are updating the menu.
+      if (iter.value().OmitFromToolbar.size() > 0)
+        {
+        action->setProperty("OmitFromToolbar", iter.value().OmitFromToolbar);
+        }
       iter.value().Action = action;
       }
+
+    // Add action in the pool for the QuickSearch...
+    this->Internal->Widget.addAction(action);
+
     action->setText(label);
     QString icon = this->Internal->Proxies[key].Icon;
 
@@ -522,7 +564,7 @@ void pqProxyGroupMenuManager::triggered()
     {
     this->Internal->RecentlyUsed.removeAll(key);
     this->Internal->RecentlyUsed.push_front(key);
-    while (this->Internal->RecentlyUsed.size() > 
+    while (this->Internal->RecentlyUsed.size() >
       static_cast<int>(this->RecentlyUsedMenuSize))
       {
       this->Internal->RecentlyUsed.pop_back();
@@ -542,9 +584,29 @@ void pqProxyGroupMenuManager::quickLaunch()
 }
 
 //-----------------------------------------------------------------------------
+QWidget* pqProxyGroupMenuManager::widgetActionsHolder() const
+{
+  return &this->Internal->Widget;
+}
+
+//-----------------------------------------------------------------------------
 QList<QAction*> pqProxyGroupMenuManager::actions() const
 {
-  return this->Internal->Widget.actions();
+  return this->widgetActionsHolder()->actions();
+}
+
+//-----------------------------------------------------------------------------
+bool pqProxyGroupMenuManager::hideForTests(const QString& category) const
+{
+  pqInternal::CategoryInfoMap::iterator categoryIter =
+    this->Internal->Categories.find(category);
+  if (
+    categoryIter == this->Internal->Categories.end() ||
+    (categoryIter.value().ShowInToolbar && !categoryIter.value().HideForTests))
+    {
+    return false;
+    }
+  return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -572,7 +634,7 @@ QStringList pqProxyGroupMenuManager::getToolbarCategories() const
 {
   QStringList categories_in_toolbar;
 
-  pqInternal::CategoryInfoMap::iterator categoryIter = 
+  pqInternal::CategoryInfoMap::iterator categoryIter =
     this->Internal->Categories.begin();
   for (; categoryIter != this->Internal->Categories.end(); ++categoryIter)
     {
@@ -588,7 +650,7 @@ QStringList pqProxyGroupMenuManager::getToolbarCategories() const
 QList<QAction*> pqProxyGroupMenuManager::actions(const QString& category)
 {
   QList<QAction*> category_actions;
-  pqInternal::CategoryInfoMap::iterator categoryIter = 
+  pqInternal::CategoryInfoMap::iterator categoryIter =
     this->Internal->Categories.find(category);
   if (categoryIter == this->Internal->Categories.end())
     {
@@ -619,7 +681,11 @@ QList<QAction*> pqProxyGroupMenuManager::actions(const QString& category)
 void pqProxyGroupMenuManager::setEnabled(bool enable)
 {
   this->Enabled = enable;
+#ifndef Q_OS_MAC
+  // on Mac, with Qt 4.8.1, the enabling/disabling of the menu itself causes
+  // issues; the menu never re-enables itself after being disabled (BUG #13184).
   this->menu()->setEnabled(enable);
+#endif
 }
 //-----------------------------------------------------------------------------
 void pqProxyGroupMenuManager::addProxyDefinitionUpdateListener(const QString& proxyGroupName)
@@ -722,9 +788,15 @@ void pqProxyGroupMenuManager::lookForNewDefinitions()
 
         definitionSet.insert(QPair<QString, QString>(group, name));
         this->Internal->addProxy(group, name, NULL);
-        if(categoryName != NULL && this->Internal->Categories.contains(categoryName))
+        if(categoryName != NULL)
           {
           pqInternal::CategoryInfo& category = this->Internal->Categories[categoryName];
+          // If no label just make it up
+          if(category.Label.isEmpty())
+            {
+            category.Label = categoryName;
+            }
+
           if(!category.Proxies.contains(QPair<QString, QString>(group, name)))
             {
             category.Proxies.push_back(QPair<QString, QString>(group, name));
@@ -751,4 +823,26 @@ void pqProxyGroupMenuManager::lookForNewDefinitions()
 
   // Update the menu with the current definition
   this->populateMenu();
+}
+//-----------------------------------------------------------------------------
+void pqProxyGroupMenuManager::switchActiveServer()
+{
+  void* newActiveSession = vtkSMProxyManager::IsInitialized() ?
+        vtkSMProxyManager::GetProxyManager()->GetActiveSession() : NULL;
+
+  if(newActiveSession && newActiveSession != this->Internal->LocalActiveSession)
+    {
+    // Make sure we don't clear the menu twice for the same server
+    this->Internal->LocalActiveSession = newActiveSession;
+
+    // Clear the QuickSearch QAction pool...
+    QList<QAction*> action_list = this->Internal->Widget.actions();
+    foreach(QAction* action, action_list)
+      {
+      this->Internal->Widget.removeAction(action);
+      }
+
+    // Fill is back by updating the menu
+    this->lookForNewDefinitions();
+    }
 }

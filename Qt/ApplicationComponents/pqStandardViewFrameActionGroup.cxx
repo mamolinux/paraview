@@ -37,39 +37,63 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqCameraUndoRedoReaction.h"
 #include "pqChartSelectionReaction.h"
 #include "pqContextView.h"
+#include "pqCoreUtilities.h"
+#include "pqDataQueryReaction.h"
 #include "pqEditCameraReaction.h"
 #include "pqInterfaceTracker.h"
-#include "pqViewFrame.h"
 #include "pqObjectBuilder.h"
 #include "pqRenderView.h"
+#include "pqRenderViewSelectionReaction.h"
+#include "pqToggleInteractionViewMode.h"
 #include "pqUndoStack.h"
+#include "pqViewFrame.h"
 #include "pqViewModuleInterface.h"
 #include "pqViewSettingsReaction.h"
-
+#include "vtkChart.h"
 #include "vtkContextScene.h"
 
 #include <QMenu>
 #include <QPushButton>
 #include <QSet>
+#include <QShortcut>
 
 //-----------------------------------------------------------------------------
-inline void createChartSelectionAction(
+inline QAction* createChartSelectionAction(
   const QString &filename, const QString &actText,
   const QString &objName, QObject* actParent,
-  int selType, pqViewFrame* actFrame, pqContextView* chart_view)
+  int selType, pqViewFrame* actFrame, pqContextView* chart_view,
+  int enumSelAction=0)
 {
   QAction* selAction = new QAction(
     QIcon(filename), actText, actParent);
   selAction->setObjectName(objName);
   selAction->setCheckable(true);
   actFrame->addTitleBarAction(selAction);
-  new pqChartSelectionReaction(selAction, chart_view,selType);
+  new pqChartSelectionReaction(selAction, chart_view,selType, enumSelAction);
+  return selAction;
 }
 
 //-----------------------------------------------------------------------------
 pqStandardViewFrameActionGroup::pqStandardViewFrameActionGroup(QObject* parentObject)
   : Superclass(parentObject)
 {
+  QWidget* mainWindow = pqCoreUtilities::mainWidget();
+  this->ShortCutSurfaceCells = new QShortcut(QKeySequence(tr("s")), mainWindow);
+  this->ShortCutSurfacePoints = new QShortcut(QKeySequence(tr("d")), mainWindow);
+  this->ShortCutFrustumCells = new QShortcut(QKeySequence(tr("f")), mainWindow);
+  this->ShortCutFrustumPoints = new QShortcut(QKeySequence(tr("g")), mainWindow);
+  this->ShortCutBlocks = new QShortcut(QKeySequence("b"), mainWindow);
+
+  QObject::connect(this->ShortCutSurfaceCells, SIGNAL(activated()),
+    this, SLOT(selectSurfaceCellsTrigerred()));
+  QObject::connect(this->ShortCutSurfacePoints, SIGNAL(activated()),
+    this, SLOT(selectSurfacePointsTrigerred()));
+  QObject::connect(this->ShortCutFrustumCells, SIGNAL(activated()),
+    this, SLOT(selectFrustumCellsTriggered()));
+  QObject::connect(this->ShortCutFrustumPoints, SIGNAL(activated()),
+    this, SLOT(selectFrustumPointsTriggered()));
+  QObject::connect(this->ShortCutBlocks, SIGNAL(activated()),
+    this, SLOT(selectBlocksTriggered()));
 }
 
 //-----------------------------------------------------------------------------
@@ -97,56 +121,118 @@ bool pqStandardViewFrameActionGroup::connect(pqViewFrame *frame, pqView *view)
     return true;
     }
 
-  pqRenderView* const render_module = qobject_cast<pqRenderView*>(view);
-  if (render_module)
-    {
-    QAction* cameraAction = frame->addTitleBarAction(
-      QIcon(":/pqWidgets/Icons/pqEditCamera16.png"), "Adjust Camera");
-    cameraAction->setObjectName("CameraButton");
-    new pqEditCameraReaction(cameraAction, view);
-    }
-
   QAction* optionsAction = frame->addTitleBarAction(
     QIcon(":/pqWidgets/Icons/pqOptions16.png"), "Edit View Options");
   optionsAction->setObjectName("OptionsButton");
   new pqViewSettingsReaction(optionsAction, view);
 
-  if (view->supportsUndo())
+  pqRenderView* const renderView = qobject_cast<pqRenderView*>(view);
+  if (renderView)
     {
-    // Setup undo/redo connections if the view module
-    // supports interaction undo.
-    QAction* forwardAction = frame->addTitleBarAction(
-      QIcon(":/pqWidgets/Icons/pqRedoCamera24.png"),
-      "Camera Redo");
-    forwardAction->setObjectName("ForwardButton");
-    new pqCameraUndoRedoReaction(forwardAction, false, view);
+    //QAction* actionPickObject = frame->addTitleBarAction(
+    //  QIcon(":/pqWidgets/Icons/pqMousePick15.png"), "Pick Object (n)");
+    //actionPickObject->setObjectName("actionPickObject");
+    //actionPickObject->setCheckable (true);
+    //actionPickObject->setShortcut(QString("n"));
 
-    QAction* backAction = frame->addTitleBarAction(
-      QIcon(":/pqWidgets/Icons/pqUndoCamera24.png"),
-      "Camera Undo");
-    backAction->setObjectName("BackButton");
-    new pqCameraUndoRedoReaction(backAction, true, view);
+    QAction* actionSelect_Block = frame->addTitleBarAction(
+      QIcon(":/pqWidgets/Icons/pqSelectBlock24.png"), "Select Block (b)");
+    actionSelect_Block->setObjectName("actionSelect_Block");
+    actionSelect_Block->setCheckable (true);
+    new pqRenderViewSelectionReaction(actionSelect_Block, renderView,
+      pqRenderViewSelectionReaction::SELECT_BLOCKS);
+
+    QAction* actionSelectionPolygonPoints = frame->addTitleBarAction(
+      QIcon(":/pqWidgets/Icons/pqPolygonSelectSurfacePoint24.png"), "Select Points With Polygon");
+    actionSelectionPolygonPoints->setObjectName("actionPolygonSelectionPoints");
+    actionSelectionPolygonPoints->setCheckable (true);
+    new pqRenderViewSelectionReaction(actionSelectionPolygonPoints, renderView,
+      pqRenderViewSelectionReaction::SELECT_SURFACE_POINTS_POLYGON);
+
+    QAction* actionSelectionPolygonCells = frame->addTitleBarAction(
+      QIcon(":/pqWidgets/Icons/pqPolygonSelectSurfaceCell24.png"), "Select Cells With Polygon");
+    actionSelectionPolygonCells->setObjectName("actionPolygonSelectionCells");
+    actionSelectionPolygonCells->setCheckable (true);
+    new pqRenderViewSelectionReaction(actionSelectionPolygonCells, renderView,
+      pqRenderViewSelectionReaction::SELECT_SURFACE_CELLS_POLYGON);
+
+    QAction* actionSelectFrustumPoints = frame->addTitleBarAction(
+      QIcon(":/pqWidgets/Icons/pqFrustumSelectionPoint24.png"),
+      "Select Points Through (g)");
+    actionSelectFrustumPoints->setObjectName("actionSelectFrustumPoints");
+    actionSelectFrustumPoints->setCheckable (true);
+    new pqRenderViewSelectionReaction(actionSelectFrustumPoints, renderView,
+      pqRenderViewSelectionReaction::SELECT_FRUSTUM_POINTS);
+
+    QAction* actionSelect_Frustum = frame->addTitleBarAction(
+      QIcon(":/pqWidgets/Icons/pqFrustumSelectionCell24.png"),
+      "Select Cells Through (f)");
+    actionSelect_Frustum->setObjectName("actionSelect_Frustum");
+    actionSelect_Frustum->setCheckable (true);
+    new pqRenderViewSelectionReaction(actionSelect_Frustum, renderView,
+      pqRenderViewSelectionReaction::SELECT_FRUSTUM_CELLS);
+
+    QAction* actionSelectSurfacePoints = frame->addTitleBarAction(
+      QIcon(":/pqWidgets/Icons/pqSurfaceSelectionPoint24.png"), "Select Points On (d)");
+    actionSelectSurfacePoints->setObjectName("actionSelectSurfacePoints");
+    actionSelectSurfacePoints->setCheckable (true);
+    new pqRenderViewSelectionReaction(actionSelectSurfacePoints, renderView,
+      pqRenderViewSelectionReaction::SELECT_SURFACE_POINTS);
+
+    QAction* actionSelectionMode = frame->addTitleBarAction(
+      QIcon(":/pqWidgets/Icons/pqSurfaceSelectionCell24.png"), "Select Cells On (s)");
+    actionSelectionMode->setObjectName("actionSelectionMode");
+    actionSelectionMode->setCheckable (true);
+    new pqRenderViewSelectionReaction(actionSelectionMode, renderView,
+      pqRenderViewSelectionReaction::SELECT_SURFACE_CELLS);
+
+    QAction* cameraAction = frame->addTitleBarAction(
+      QIcon(":/pqWidgets/Icons/pqEditCamera16.png"), "Adjust Camera");
+    cameraAction->setObjectName("CameraButton");
+    new pqEditCameraReaction(cameraAction, view);
+
+    QAction* interactionModeAction = frame->addTitleBarAction("3D");
+    interactionModeAction->setObjectName("ToggleInteractionMode");
+    new pqToggleInteractionViewMode(interactionModeAction, view);
     }
+
   // Adding special selection controls for chart/context view
   pqContextView* const chart_view = qobject_cast<pqContextView*>(view);
   if (chart_view && chart_view->supportsSelection())
     {
+    // selection mode
     createChartSelectionAction(
       ":/pqWidgets/Icons/pqSelectChartToggle16.png",
-      "Toggle Selection", "ChartSelectToggleButton",
+      "Toggle Selection (Ctrl+Shift Keys)", "ChartSelectToggleButton",
       this, vtkContextScene::SELECTION_TOGGLE, frame, chart_view);
     createChartSelectionAction(
       ":/pqWidgets/Icons/pqSelectChartMinus16.png",
-      "Subtract Selection", "ChartSelectMinusButton",
+      "Subtract Selection (Ctrl Key)", "ChartSelectMinusButton",
       this, vtkContextScene::SELECTION_SUBTRACTION, frame, chart_view);
-    createChartSelectionAction(
+    QAction* plusAction = createChartSelectionAction(
       ":/pqWidgets/Icons/pqSelectChartPlus16.png",
-      "Add Selection", "ChartSelectPlusButton",
+      "Add Selection (Shift Key)", "ChartSelectPlusButton",
       this, vtkContextScene::SELECTION_ADDITION, frame, chart_view);
-    createChartSelectionAction(
+
+    // selection action
+    QAction* polySelAction = createChartSelectionAction(
+      ":/pqWidgets/Icons/pqSelectChartPolygon16.png",
+      "Polygon Selection", "ChartSelectPolygonButton",
+      this, vtkContextScene::SELECTION_NONE, frame, chart_view,
+      vtkChart::SELECT_POLYGON);
+    QAction* rectSelAction = createChartSelectionAction(
       ":/pqWidgets/Icons/pqSelectChart16.png",
-      "Start Selection", "ChartSelectButton",
-      this, vtkContextScene::SELECTION_DEFAULT, frame, chart_view);
+      "Rectangle Selection", "ChartSelectButton",
+      this, vtkContextScene::SELECTION_NONE, frame, chart_view,
+      vtkChart::SELECT_RECTANGLE);
+    QActionGroup *selActionGroup = new QActionGroup(this);
+    selActionGroup->setExclusive(true);
+    selActionGroup->addAction(polySelAction);
+    selActionGroup->addAction(rectSelAction);
+    // by default, the rectangle selection is checked
+    rectSelAction->setChecked(true);
+    // The separator does not seems to show ??
+    frame->contextMenu()->insertSeparator(plusAction);
     }
   return true;
 }
@@ -269,4 +355,59 @@ void pqStandardViewFrameActionGroup::invoked()
     }
 
   END_UNDO_SET();
+}
+
+
+//-----------------------------------------------------------------------------
+namespace
+{
+  inline QAction* findActiveAction(const QString& name)
+    {
+    pqView* activeView = pqActiveObjects::instance().activeView();
+    if (activeView && activeView->getWidget() &&
+      activeView->getWidget()->parentWidget())
+      {
+      return activeView->getWidget()->parentWidget()->findChild<QAction*>(name);
+      }
+    return NULL;
+    }
+
+  inline void triggerAction(const QString& name)
+    {
+    QAction* atcn = findActiveAction(name);
+    if (atcn)
+      {
+      atcn->trigger();
+      }
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqStandardViewFrameActionGroup::selectSurfaceCellsTrigerred()
+{
+  triggerAction("actionSelectionMode");
+}
+
+//-----------------------------------------------------------------------------
+void pqStandardViewFrameActionGroup::selectSurfacePointsTrigerred()
+{
+  triggerAction("actionSelectSurfacePoints");
+}
+
+//-----------------------------------------------------------------------------
+void pqStandardViewFrameActionGroup::selectFrustumCellsTriggered()
+{
+  triggerAction("actionSelect_Frustum");
+}
+
+//-----------------------------------------------------------------------------
+void pqStandardViewFrameActionGroup::selectFrustumPointsTriggered()
+{
+  triggerAction("actionSelectFrustumPoints");
+}
+
+//-----------------------------------------------------------------------------
+void pqStandardViewFrameActionGroup::selectBlocksTriggered()
+{
+  triggerAction("actionSelect_Block");
 }

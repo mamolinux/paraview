@@ -37,7 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqApplicationCore.h"
 #include "pqChartRepresentation.h"
 #include "pqInterfaceTracker.h"
-#include "pqObjectInspectorWidget.h"
+#include "pqPropertiesPanel.h"
 #include "pqPipelineRepresentation.h"
 #include "pqPluginManager.h"
 #include "pqRenderView.h"
@@ -54,6 +54,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMProxyDefinitionManager.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMSessionProxyManager.h"
+#include "vtkMultiThreader.h"
 
 #include <QMenu>
 #include <QDoubleValidator>
@@ -129,6 +130,12 @@ pqApplicationOptions::pqApplicationOptions(QWidget *widgetParent)
   QObject::connect(this->Internal->AutoMPI,
                   SIGNAL(toggled(bool)),
                   this, SIGNAL(changesAvailable()));
+  QObject::connect(this->Internal->AutoMPI,
+                  SIGNAL(stateChanged(int)),
+                  this, SLOT(onAutoMPINumberOfProcesses()));
+  QObject::connect(this->Internal->AutoMPI_NumberOfCores,
+                  SIGNAL(valueChanged(int)),
+                  this, SIGNAL(changesAvailable()));
   QObject::connect(this->Internal->StrictLoadBalancing,
                    SIGNAL(toggled(bool)),
                    this, SIGNAL(changesAvailable()));
@@ -136,6 +143,9 @@ pqApplicationOptions::pqApplicationOptions(QWidget *widgetParent)
                    SIGNAL(toggled(bool)),
                    this, SIGNAL(changesAvailable()));
   QObject::connect(this->Internal->DisableSplashScreen,
+                   SIGNAL(toggled(bool)),
+                   this, SIGNAL(changesAvailable()));
+  QObject::connect(this->Internal->OnlyApplyCurrentPanel,
                    SIGNAL(toggled(bool)),
                    this, SIGNAL(changesAvailable()));
 
@@ -199,8 +209,11 @@ pqApplicationOptions::pqApplicationOptions(QWidget *widgetParent)
 #else
   this->Internal->LabelMultiCore->setEnabled(false);
   this->Internal->AutoMPI->setEnabled(false);
+  this->Internal->LabelNumberOfCores->setEnabled(false);
+  this->Internal->AutoMPI_NumberOfCores->setEnabled (false);
 #endif
 
+  this->onAutoMPINumberOfProcesses ();
   this->updatePalettes();
 }
 
@@ -215,7 +228,7 @@ void pqApplicationOptions::updatePalettes()
 {
   vtkSMSessionProxyManager* pxm =
       vtkSMProxyManager::GetProxyManager()->GetActiveSessionProxyManager();
-  if (pxm->GetSession() == NULL)
+  if (pxm == NULL || pxm->GetSession() == NULL)
     {
     // cannot update the definitions since no valid session is present.
     return;
@@ -270,6 +283,19 @@ QStringList pqApplicationOptions::getPageList()
 }
 
 //-----------------------------------------------------------------------------
+void pqApplicationOptions::onAutoMPINumberOfProcesses ()
+{
+  if(this->Internal->AutoMPI->isChecked ())
+    {
+    this->Internal->AutoMPI_NumberOfCores->setEnabled (true);
+    }
+  else
+    {
+    this->Internal->AutoMPI_NumberOfCores->setEnabled (false);
+    }
+}
+
+//-----------------------------------------------------------------------------
 void pqApplicationOptions::applyChanges()
 {
   pqSettings* settings = pqApplicationCore::instance()->settings();
@@ -287,7 +313,7 @@ void pqApplicationOptions::applyChanges()
 
   bool autoAccept = this->Internal->AutoAccept->isChecked();
   settings->setValue("autoAccept", autoAccept);
-  pqObjectInspectorWidget::setAutoAccept(autoAccept);
+  pqPropertiesPanel::setAutoApply(autoAccept);
 
   bool autoConvert = this->Internal->AutoConvertProperties->isChecked();
   settings->setValue("GlobalProperties/AutoConvertProperties",autoConvert);
@@ -297,8 +323,11 @@ void pqApplicationOptions::applyChanges()
 
 #if defined(PARAVIEW_USE_MPI)
   bool autoMPI = this->Internal->AutoMPI->isChecked();
+  int autoMPI_NumberOfCores =  this->Internal->AutoMPI_NumberOfCores->value();
   settings->setValue("autoMPI",autoMPI);
-  vtkProcessModuleAutoMPI::SetUseMulticoreProcessors(autoMPI);
+  settings->setValue("autoMPI_NumberOfCores",autoMPI_NumberOfCores);
+  vtkProcessModuleAutoMPI::SetEnableAutoMPI(autoMPI);
+  vtkProcessModuleAutoMPI::SetNumberOfCores(autoMPI_NumberOfCores);
 #endif
 
   bool specularHighlighting = this->Internal->SpecularHighlighting->isChecked();
@@ -309,6 +338,9 @@ void pqApplicationOptions::applyChanges()
 
   bool disableSpashScreen = this->Internal->DisableSplashScreen->isChecked();
   settings->setValue("disableSplashScreen", disableSpashScreen);
+
+  bool onlyApplyCurrentPanel = this->Internal->OnlyApplyCurrentPanel->isChecked();
+  settings->setValue("onlyApplyCurrentPanel", onlyApplyCurrentPanel);
 
   settings->setValue("GlobalProperties/ForegroundColor",
     this->Internal->ForegroundColor->chosenColor());
@@ -388,6 +420,9 @@ void pqApplicationOptions::resetChanges()
 #if defined(PARAVIEW_USE_MPI)
   this->Internal->AutoMPI->setChecked(
     settings->value("autoMPI", false).toBool());
+  this->Internal->AutoMPI_NumberOfCores->setValue (
+        settings->value("autoMPI_NumberOfCores",
+                        vtkMultiThreader::GetGlobalMaximumNumberOfThreads ()).toInt());
 #endif
 
   this->Internal->SpecularHighlighting->setChecked(
@@ -397,7 +432,10 @@ void pqApplicationOptions::resetChanges()
     settings->value("strictLoadBalancing", false).toBool());
 
   this->Internal->DisableSplashScreen->setChecked(
-    settings->value("disableSplashScreen", false).toBool());
+    settings->value("disableSplashScreen", true).toBool());
+
+  this->Internal->OnlyApplyCurrentPanel->setChecked(
+    settings->value("onlyApplyCurrentPanel", false).toBool());
 
   this->Internal->ForegroundColor->setChosenColor(
     settings->value("GlobalProperties/ForegroundColor",

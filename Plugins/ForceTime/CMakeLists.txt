@@ -1,32 +1,17 @@
 #--------------------------------------------------
 # Find and Use ParaView
 #--------------------------------------------------
-IF (ParaView_SOURCE_DIR)
-  INCLUDE_DIRECTORIES(
-    ${PARAVIEW_INCLUDE_DIRS}
-    ${PARAVIEW_GUI_INCLUDE_DIRS}
-    ${VTK_INCLUDE_DIR}
-  )
-ELSE (ParaView_SOURCE_DIR)
-  FIND_PACKAGE(ParaView REQUIRED)
-  INCLUDE(${PARAVIEW_USE_FILE})
-ENDIF (ParaView_SOURCE_DIR)
+if(NOT ParaView_SOURCE_DIR)
+  find_package(ParaView)
+  include("${PARAVIEW_USE_FILE}")
+  include (ParaViewPlugins)
+else()
+  # we're building from within ParaView Source.
+endif()
 
-IF(PARAVIEW_BUILD_QT_GUI)
-   FIND_PACKAGE(Qt4)
-   IF(QT4_FOUND)
-      INCLUDE(${QT_USE_FILE})
-   ENDIF(QT4_FOUND)
-ENDIF(PARAVIEW_BUILD_QT_GUI)
-
-SET(Plugin_SRCS
-  vtkForceTime.cxx
-)
-
-ADD_PARAVIEW_PLUGIN( ForceTime "1.0"
-  SERVER_MANAGER_SOURCES ${Plugin_SRCS}
+include_directories(${VTK_INCLUDE_DIRS})
+add_paraview_plugin(ForceTime "1.0"
+  SERVER_MANAGER_SOURCES vtkForceTime.cxx
   SERVER_MANAGER_XML ForceTimeServer.xml
   GUI_RESOURCE_FILES ForceTimeClient.xml
 )
-
-TARGET_LINK_LIBRARIES(ForceTime vtkFiltering)

@@ -9,7 +9,7 @@
 #                       generated qrc file.
 # file_list: IN : list of files to be added into the resource file.
 #------------------------------------------------------------------------------
-MACRO(GENERATE_QT_RESOURCE_FROM_FILES resource_file resource_prefix file_list)
+FUNCTION(GENERATE_QT_RESOURCE_FROM_FILES resource_file resource_prefix file_list)
   SET (pq_resource_file_contents "<RCC>\n  <qresource prefix=\"${resource_prefix}\">\n")
   GET_FILENAME_COMPONENT(current_directory ${resource_file} PATH)
   FOREACH (resource ${file_list})
@@ -24,8 +24,11 @@ MACRO(GENERATE_QT_RESOURCE_FROM_FILES resource_file resource_prefix file_list)
     "${pq_resource_file_contents}  </qresource>\n</RCC>\n")
 
   # Generate the resource file.
-  FILE (WRITE "${resource_file}" "${pq_resource_file_contents}")
-ENDMACRO(GENERATE_QT_RESOURCE_FROM_FILES)
+  set (CMAKE_CONFIGURABLE_FILE_CONTENT "${pq_resource_file_contents}")
+  configure_file(${CMAKE_ROOT}/Modules/CMakeConfigurableFile.in
+                 "${resource_file}")
+  unset (CMAKE_CONFIGURABLE_FILE_CONTENT)
+ENDFUNCTION(GENERATE_QT_RESOURCE_FROM_FILES)
 
 #----------------------------------------------------------------------------
 # PV_PARSE_ARGUMENTS is a macro useful for writing macros that take a key-word
@@ -99,104 +102,6 @@ FUNCTION (pv_install_library libpath dest component)
   ENDIF (NOT WIN32)
 ENDFUNCTION (pv_install_library)
 
-#----------------------------------------------------------------------------
-# Function for adding an executable with support for shared forwarding.
-# Typically, one just uses ADD_EXECUTABLE to add an executable target. However
-# on linuxes when rpath is off, and shared libararies are on, to over come the
-# need for setting the LD_LIBRARY_PATH, we use shared-forwarding. This macro
-# makes it easier to employ shared forwarding if needed. 
-# ARGUMENTS:
-# out_real_exe_suffix -- (out) suffix to be added to the exe-target to locate the
-#                     real executable target when shared forwarding is employed.
-#                     This is empty when shared forwarding is not needed.
-# exe_name        -- (in)  exe target name i.e. the first argument to
-#                    ADD_EXECUTABLE.
-# Any remaining arguments are simply passed on to the ADD_EXECUTABLE call.
-# While writing install rules for this executable. One typically does the
-# following.
-#   INSTALL(TARGETS exe_name
-#           DESTINATION "bin"
-#           COMPONENT Runtime)
-#   IF (pv_exe_suffix)
-#     # Shared forwarding enabled.
-#     INSTALL(TARGETS exe_name${out_real_exe_suffix}
-#             DESTINATION "lib"
-#             COMPONENT Runtime)
-#   ENDIF (pv_exe_suffix)
-#----------------------------------------------------------------------------
-FUNCTION (add_executable_with_forwarding
-            out_real_exe_suffix
-            exe_name
-            )
-  if (NOT DEFINED PV_INSTALL_LIB_DIR)
-    MESSAGE(FATAL_ERROR
-      "PV_INSTALL_LIB_DIR variable must be set before calling add_executable_with_forwarding"
-    )
-  endif (NOT DEFINED PV_INSTALL_LIB_DIR)
-
-  add_executable_with_forwarding2(out_var "" "" 
-    ${PV_INSTALL_LIB_DIR}
-    ${exe_name} ${ARGN})
-  set (${out_real_exe_suffix} "${out_var}" PARENT_SCOPE)
-ENDFUNCTION(add_executable_with_forwarding)
-
-#----------------------------------------------------------------------------
-FUNCTION (add_executable_with_forwarding2
-            out_real_exe_suffix
-            extra_build_dirs
-            extra_install_dirs
-            install_lib_dir
-            exe_name
-            )
-
-  SET(mac_bundle)
-  IF (APPLE)
-    set (largs ${ARGN})
-    LIST (FIND largs "MACOSX_BUNDLE" mac_bundle_index)
-    IF (mac_bundle_index GREATER -1)
-      SET (mac_bundle TRUE)
-    ENDIF (mac_bundle_index GREATER -1)
-  ENDIF (APPLE)
-
-  SET(PV_EXE_SUFFIX)
-  IF (BUILD_SHARED_LIBS AND NOT mac_bundle)
-    IF(NOT WIN32)
-      SET(exe_output_path ${EXECUTABLE_OUTPUT_PATH})
-      IF (NOT EXECUTABLE_OUTPUT_PATH)
-        SET (exe_output_path ${CMAKE_BINARY_DIR})
-      ENDIF (NOT EXECUTABLE_OUTPUT_PATH)
-      SET(PV_EXE_SUFFIX -real)
-      SET(PV_FORWARD_DIR_BUILD "${exe_output_path}")
-      SET(PV_FORWARD_DIR_INSTALL "../${install_lib_dir}")
-      SET(PV_FORWARD_PATH_BUILD "\"${PV_FORWARD_DIR_BUILD}\"")
-      SET(PV_FORWARD_PATH_INSTALL "\"${PV_FORWARD_DIR_INSTALL}\"")
-      FOREACH(dir ${extra_build_dirs})
-        SET (PV_FORWARD_PATH_BUILD "${PV_FORWARD_PATH_BUILD},\"${dir}\"")
-      ENDFOREACH(dir)
-      FOREACH(dir ${extra_install_dirs})
-        SET (PV_FORWARD_PATH_INSTALL "${PV_FORWARD_PATH_INSTALL},\"${dir}\"")
-      ENDFOREACH(dir)
-
-      SET(PV_FORWARD_EXE ${exe_name})
-      CONFIGURE_FILE(
-        ${ParaView_CMAKE_DIR}/pv-forward.c.in
-        ${CMAKE_CURRENT_BINARY_DIR}/${exe_name}-forward.c
-        @ONLY IMMEDIATE)
-      add_executable(${exe_name}
-        ${CMAKE_CURRENT_BINARY_DIR}/${exe_name}-forward.c)
-      set_target_properties(${exe_name} PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/launcher)
-      ADD_DEPENDENCIES(${exe_name} ${exe_name}${PV_EXE_SUFFIX})
-    ENDIF(NOT WIN32)
-  ENDIF (BUILD_SHARED_LIBS AND NOT mac_bundle)
-
-  add_executable(${exe_name}${PV_EXE_SUFFIX} ${ARGN})
-  set_target_properties(${exe_name}${PV_EXE_SUFFIX} PROPERTIES
-        OUTPUT_NAME ${exe_name})
-
-  set (${out_real_exe_suffix} "${PV_EXE_SUFFIX}" PARENT_SCOPE)
-ENDFUNCTION (add_executable_with_forwarding2)
-          
 #########################################################################
 # Function to compile a proto file to generate a .h and .cc file
 # Arguments:
@@ -246,12 +151,6 @@ function(generate_header name)
     ${ARGN}
     )
 
-  if (NOT PARAVIEW_PROCESS_XML_EXECUTABLE)
-    MESSAGE (FATAL_ERROR
-      "No PARAVIEW_PROCESS_XML_EXECUTABLE specified
-      Could not locate kwProcessXML executable")
-  endif ()
-
   set (function_names)
   set (input_files)
   set (have_xmls)
@@ -271,7 +170,7 @@ function(generate_header name)
   if (have_xmls)
     add_custom_command(
       OUTPUT "${name}"
-      COMMAND "${PARAVIEW_PROCESS_XML_EXECUTABLE}"
+      COMMAND kwProcessXML
               ${base_64}
               ${name}
               \"${arg_PREFIX}\" 
@@ -279,7 +178,7 @@ function(generate_header name)
               \"${arg_SUFFIX}\"
               ${input_files}
       DEPENDS ${arg_FILES}
-              ${PARAVIEW_PROCESS_XML_EXECUTABLE}
+              kwProcessXML 
      ) 
   endif ()
 
@@ -483,3 +382,181 @@ function(build_help_project name)
     WORKING_DIRECTORY "${arg_DESTINATION_DIRECTORY}"
   )
 endfunction(build_help_project)
+
+macro(pv_set_link_interface_libs target)
+  # if not lion then we need to set LINK_INTERFACE_LIBRARIES to reduce the number
+  # of libraries we link against there is a limit of 253.
+  if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND CMAKE_SYSTEM_VERSION VERSION_LESS 11.0) 
+    set_property(TARGET ${target}
+      PROPERTY LINK_INTERFACE_LIBRARIES "${ARGN}")
+  endif()
+endmacro()
+
+#------------------------------------------------------------------------------
+# replacement for vtk-add executable that also adds the install rules.
+#------------------------------------------------------------------------------
+include(vtkForwardingExecutable)
+
+function(pv_add_executable name)
+  set (VTK_EXE_SUFFIX)
+  if(UNIX AND VTK_BUILD_FORWARDING_EXECUTABLES)
+    vtk_add_executable_with_forwarding(VTK_EXE_SUFFIX ${name} ${ARGN})
+    set_property(GLOBAL APPEND PROPERTY VTK_TARGETS ${name})
+  else()
+    add_executable(${name} ${ARGN})
+    set_property(GLOBAL APPEND PROPERTY VTK_TARGETS ${name})
+  endif()
+  pv_executable_install(${name} "${VTK_EXE_SUFFIX}")
+endfunction()
+
+#------------------------------------------------------------------------------
+# Function used to add install rules for executables.
+#------------------------------------------------------------------------------
+function (pv_executable_install name exe_suffix)
+  if (NOT VTK_INSTALL_NO_RUNTIME)
+    if (exe_suffix)
+      # we have two executables to install, one in the bin dir and another in the
+      # lib dir
+
+      # install the real-binary in the lib-dir
+      install(TARGETS ${name}
+              DESTINATION ${VTK_INSTALL_LIBRARY_DIR}
+              COMPONENT Runtime)
+    endif()
+
+    # install the launcher binary in the binary dir. When exe_suffix is empty, the
+    # launcher binary is same as the real binary.
+    install(TARGETS ${name}${exe_suffix}
+            DESTINATION ${VTK_INSTALL_RUNTIME_DIR}
+            COMPONENT Runtime)
+  endif()
+endfunction()
+
+#------------------------------------------------------------------------------
+# Function used to copy a Python package into the binary directory and compile
+# it.
+# package     :- The name of the Python package.
+# source_dir  :- The directory containing the Python source.
+# binary_dir  :- The directory to copy files to and compile into.
+#------------------------------------------------------------------------------
+function(build_python_package package source_dir binary_dir)
+  
+  set (copy-complete "${binary_dir}/${package}-copy-complete")
+
+  copy_files_recursive("${source_dir}"
+    DESTINATION "${binary_dir}"
+    REGEX "^(.*\\.py)$"
+    OUTPUT ${copy-complete}
+    LABEL "Copying ${package} files")
+
+  set(CMAKE_CONFIGURABLE_FILE_CONTENT
+    "from compileall import compile_dir
+compile_dir('${binary_dir}')
+file = open('${binary_dir}/${package}_complete', 'w')
+file.write('Done')
+")
+  configure_file(${CMAKE_ROOT}/Modules/CMakeConfigurableFile.in
+    "${CMAKE_CURRENT_BINARY_DIR}/compile_py" @ONLY)
+  unset(CMAKE_CONFIGURABLE_FILE_CONTENT)
+
+  add_custom_command(
+    COMMAND ${PYTHON_EXECUTABLE} ARGS ${CMAKE_CURRENT_BINARY_DIR}/compile_py
+    COMMAND ${PYTHON_EXECUTABLE} ARGS -O ${CMAKE_CURRENT_BINARY_DIR}/compile_py
+    DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/compile_py
+            ${copy-complete}
+    OUTPUT  "${binary_dir}/${package}_complete"
+    COMMENT "Compiling Python files")
+
+  add_custom_target(${package} ALL DEPENDS "${binary_dir}/${package}_complete")
+endfunction()
+
+#------------------------------------------------------------------------------
+# Function used to copy arbitrary files matching certain patterns.
+# Usage:
+# copy_files_recursive(<source-dir>
+#   DESTINATION <destination-dir>
+#   [LABEL "<label to use>"]
+#   [OUTPUT "<file generated to mark end of copying>"]
+#   [REGEX <regex> [EXCLUDE]]
+#   )
+# One can specify multiple REGEX or REGEX <regex> EXCLUDE arguments.
+#------------------------------------------------------------------------------
+function(copy_files_recursive source-dir)
+  set (dest-dir)
+  set (patterns)
+  set (exclude-patterns)
+  set (output-file)
+  set (label "Copying files")
+
+  set (doing "")
+  foreach (arg ${ARGN})
+    if (arg MATCHES "^(DESTINATION|REGEX|OUTPUT|LABEL)$")
+      set (doing "${arg}")
+    elseif ("${doing}" STREQUAL "DESTINATION")
+      set (doing "")
+      set (dest-dir "${arg}")
+    elseif ("${doing}" STREQUAL "REGEX")
+      set (doing "SET")
+      list (APPEND patterns "${arg}")
+    elseif (("${arg}" STREQUAL "EXCLUDE") AND ("${doing}" STREQUAL "SET"))
+      set (doing "")
+      list (GET patterns -1 cur-pattern)
+      list (REMOVE_AT patterns -1)
+      list (APPEND exclude-patterns "${cur-pattern}")
+    elseif ("${doing}" STREQUAL "OUTPUT")
+      set (doing "")
+      set (output-file "${arg}")
+    elseif ("${doing}" STREQUAL "LABEL")
+      set (doing "")
+      set (label "${arg}")
+    else()
+      message(AUTHOR_WARNING "Unknown argument [${arg}]")
+    endif()
+  endforeach()
+
+  set (match-regex)
+  foreach (_item ${patterns})
+    if (match-regex)
+      set (match-regex "${match-regex}")
+    endif()
+    set (match-regex "${match-regex}${_item}")
+  endforeach()
+
+  set (exclude-regex)
+  foreach (_item ${exclude-patterns})
+    if (exclude-regex)
+      set (exclude-regex "${exclude-regex}|")
+    endif()
+    set (exclude-regex "${exclude-regex}${_item}")
+  endforeach()
+
+  file(GLOB_RECURSE _all_files RELATIVE "${source-dir}" "${source-dir}/*")
+  
+  set (all_files)
+  set (copy-commands)
+  foreach (_file ${_all_files})
+    if (exclude-regex AND ("${_file}" MATCHES "${exclude-regex}"))
+      # skip
+    elseif ("${_file}" MATCHES "${match-regex}")
+      set (in-file "${source-dir}/${_file}")
+      set (out-file "${dest-dir}/${_file}")
+      get_filename_component(out-path ${out-file} PATH)
+      list (APPEND all_files ${in-file})
+      set (copy-commands "${copy-commands}
+        file(COPY \"${in-file}\" DESTINATION \"${out-path}\")")
+    endif()
+  endforeach()
+
+  get_filename_component(_name ${output-file} NAME)
+  set(CMAKE_CONFIGURABLE_FILE_CONTENT ${copy-commands})
+  configure_file(${CMAKE_ROOT}/Modules/CMakeConfigurableFile.in
+    "${CMAKE_CURRENT_BINARY_DIR}/${_name}.cfr.cmake" @ONLY)
+  unset(CMAKE_CONFIGURABLE_FILE_CONTENT)
+
+  add_custom_command(OUTPUT ${output-file}
+    COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_BINARY_DIR}/${_name}.cfr.cmake"
+    COMMAND ${CMAKE_COMMAND} -E touch ${output-file}
+    DEPENDS ${all_files}
+            "${CMAKE_CURRENT_BINARY_DIR}/${_name}.cfr.cmake"
+    COMMENT ${label})
+endfunction()

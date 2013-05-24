@@ -58,16 +58,16 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkCellType.h"
 
 // Qt Includes.
-#include <QTimer>
 #include <QItemSelectionModel>
 #include <QtDebug>
 #include <QPointer>
 
 // ParaView Includes.
-#include "pqSMAdaptor.h"
 #include "pqDataRepresentation.h"
 #include "pqOutputPort.h"
 #include "pqPipelineSource.h"
+#include "pqSMAdaptor.h"
+#include "pqTimer.h"
 
 
 static uint qHash(pqSpreadSheetViewModel::vtkIndex index)
@@ -203,8 +203,8 @@ public:
   }
 
   QItemSelectionModel SelectionModel;
-  QTimer Timer;
-  QTimer SelectionTimer;
+  pqTimer Timer;
+  pqTimer SelectionTimer;
   int DecimalPrecision;
   vtkIdType LastRowCount;
   vtkIdType LastColumnCount;
@@ -214,6 +214,7 @@ public:
   QPointer<pqDataRepresentation> ActiveRepresentation;
   vtkWeakPointer<vtkSMProxy> ActiveRepresentationProxy;
   vtkSpreadSheetView *VTKView;
+  QList<bool> ColumnVisibility;
   bool Dirty;
 };
 
@@ -241,7 +242,7 @@ pqSpreadSheetViewModel::pqSpreadSheetViewModel(vtkSMProxy* view,
     this, SLOT(delayedUpdate()));
 
   this->Internal->SelectionTimer.setSingleShot(true);
-  this->Internal->SelectionTimer.setInterval(10);//milliseconds.
+  this->Internal->SelectionTimer.setInterval(100);//milliseconds.
   QObject::connect(&this->Internal->SelectionTimer, SIGNAL(timeout()),
     this, SLOT(triggerSelectionChanged()));
 
@@ -341,6 +342,8 @@ void pqSpreadSheetViewModel::forceUpdate()
       emit this->dataChanged(this->index(0, 0), this->index(rows-1, columns-1));
       }
     }
+  // this ensures that we update the selected based on the current state.
+  this->Internal->SelectionTimer.start();
 }
 
 //-----------------------------------------------------------------------------
@@ -428,6 +431,16 @@ QVariant pqSpreadSheetViewModel::data(
       QItemSelectionModel::Select|QItemSelectionModel::Rows);
     }
 
+  if (value.IsVTKObject() && !value.IsArray())
+    {
+    vtkObjectBase* obj = value.ToVTKObject();
+    if (obj)
+      {
+      return QString("(%1)").arg(obj->GetClassName());
+      }
+    return QString("(null)");
+    }
+
   QString str = value.ToString().c_str();
   if (value.IsChar() || value.IsUnsignedChar() || value.IsSignedChar())
     {
@@ -494,7 +507,10 @@ QVariant pqSpreadSheetViewModel::data(
         }
       }
     }
-  str.replace(" ", "\t");
+  if (!value.IsString() && !value.IsUnicodeString())
+    {
+    str.replace(" ", "\t");
+    }
   return str;
 }
 
@@ -766,13 +782,34 @@ int pqSpreadSheetViewModel::getDecimalPrecision()
   return this->Internal->DecimalPrecision;
 }
 //-----------------------------------------------------------------------------
-Qt::ItemFlags pqSpreadSheetViewModel::flags ( const QModelIndex & index ) const
+Qt::ItemFlags pqSpreadSheetViewModel::flags ( const QModelIndex & idx ) const
 {
-  return QAbstractTableModel::flags(index) | Qt::ItemIsEditable;
+  return QAbstractTableModel::flags(idx) | Qt::ItemIsEditable;
 }
 //-----------------------------------------------------------------------------
-bool pqSpreadSheetViewModel::setData ( const QModelIndex & index, const QVariant & value, int role )
+bool pqSpreadSheetViewModel::setData ( const QModelIndex&, const QVariant&, int)
 {
   // Do nothing, we are not supposed to change our data...
+  return true;
+}
+
+//-----------------------------------------------------------------------------
+void pqSpreadSheetViewModel::setVisible ( int section, bool visibility )
+{
+  while(this->Internal->ColumnVisibility.size() <= section)
+    {
+    this->Internal->ColumnVisibility.append(true);
+    }
+  this->Internal->ColumnVisibility[section] = visibility;
+  emit this->headerDataChanged(Qt::Horizontal, section-1, section);
+}
+
+//-----------------------------------------------------------------------------
+bool pqSpreadSheetViewModel::isVisible ( int section )
+{
+  if(this->Internal->ColumnVisibility.size() > section)
+    {
+    return this->Internal->ColumnVisibility.at(section);
+    }
   return true;
 }

@@ -35,17 +35,22 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "QVTKWidget.h"
 #include "vtkCollection.h"
 #include "vtkEventQtSlotConnect.h"
+#include "vtkIntArray.h"
 #include "vtkProcessModule.h"
+#include "vtkPVDataInformation.h"
 #include "vtkPVGenericRenderWindowInteractor.h"
 #include "vtkPVInteractorStyle.h"
+#include "vtkPVRenderView.h"
 #include "vtkPVTrackballRoll.h"
 #include "vtkPVTrackballRotate.h"
 #include "vtkPVTrackballZoom.h"
 #include "vtkSelection.h"
 #include "vtkSelectionNode.h"
 #include "vtkSmartPointer.h"
+#include "vtkSMGlobalPropertiesManager.h"
 #include "vtkSMInteractionUndoStackBuilder.h"
 #include "vtkSMIntVectorProperty.h"
+#include "vtkSMPropertyHelper.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMProxyProperty.h"
 #include "vtkSMRenderViewProxy.h"
@@ -53,9 +58,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMSelectionHelper.h"
 #include "vtkSMSourceProxy.h"
 #include "vtkSMUndoStack.h"
+#include "vtkStructuredData.h"
 #include "vtkTrackballPan.h"
-#include "vtkSMPropertyHelper.h"
-#include "vtkSMGlobalPropertiesManager.h"
 
 // Qt includes.
 #include <QFileInfo>
@@ -81,32 +85,62 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqServerManagerModel.h"
 #include "pqSettings.h"
 #include "pqSMAdaptor.h"
+#include "pqUndoStack.h"
 
-pqRenderView::ManipulatorType pqRenderView::DefaultManipulatorTypes[] = 
+pqRenderView::ManipulatorType pqRenderView::DefaultManipulatorTypes[] =
 {
-    { 1, 0, 0, "Rotate"},
-    { 2, 0, 0, "Pan"},
-    { 3, 0, 0, "Zoom"},
-    { 1, 1, 0, "Roll"},
-    { 2, 1, 0, "Rotate"},
-    { 3, 1, 0, "Pan"},
-    { 1, 0, 1, "Zoom"},
-    { 2, 0, 1, "Rotate"},
-    { 3, 0, 1, "Zoom"},
+  { 1, 0, 0, "Rotate", "Camera3DManipulators"},
+  { 2, 0, 0, "Pan",    "Camera3DManipulators"},
+  { 3, 0, 0, "Zoom",   "Camera3DManipulators"},
+  { 1, 1, 0, "Roll",   "Camera3DManipulators"},
+  { 2, 1, 0, "Rotate", "Camera3DManipulators"},
+  { 3, 1, 0, "Pan",    "Camera3DManipulators"},
+  { 1, 0, 1, "Zoom",   "Camera3DManipulators"},
+  { 2, 0, 1, "Rotate", "Camera3DManipulators"},
+  { 3, 0, 1, "Zoom",   "Camera3DManipulators"},
+  // ------------- 3D / 2D -------------
+  { 1, 0, 0, "Pan",  "Camera2DManipulators"},
+  { 2, 0, 0, "Roll",  "Camera2DManipulators"},
+  { 3, 0, 0, "Zoom", "Camera2DManipulators"},
+  { 1, 1, 0, "Zoom", "Camera2DManipulators"},
+  { 2, 1, 0, "Zoom", "Camera2DManipulators"},
+  { 3, 1, 0, "Zoom", "Camera2DManipulators"},
+  { 1, 0, 1, "Roll", "Camera2DManipulators"},
+  { 2, 0, 1, "Pan", "Camera2DManipulators"},
+  { 3, 0, 1, "Rotate" , "Camera2DManipulators"},
 };
+
+namespace {
+
+// converts a vtkSMRepresentationProxy to its corresponding pqDataRepresentation
+pqDataRepresentation* findRepresentationFromProxy(vtkSMRepresentationProxy *proxy)
+{
+  if(!proxy)
+    {
+    return 0;
+    }
+
+  pqServerManagerModel *smm = pqApplicationCore::instance()->getServerManagerModel();
+
+  return smm->findItem<pqDataRepresentation*>(proxy);
+}
+
+} // end anonymous namespace
 
 class pqRenderView::pqInternal
 {
 public:
-
+  QMap<QString, QString> SettingsGroupToManipulatorName;
   vtkSmartPointer<vtkSMUndoStack> InteractionUndoStack;
   vtkSmartPointer<vtkSMInteractionUndoStackBuilder> UndoStackBuilder;
   QList<pqRenderView* > LinkedUndoStacks;
   bool UpdatingStack;
+  int CurrentInteractionMode;
 
   bool InitializedWidgets;
   pqInternal()
     {
+    this->CurrentInteractionMode = -1;
     this->InitializedWidgets = false;
     this->UpdatingStack = false;
     this->InteractionUndoStack = vtkSmartPointer<vtkSMUndoStack>::New();
@@ -115,6 +149,12 @@ public:
       vtkSmartPointer<vtkSMInteractionUndoStackBuilder>::New();
     this->UndoStackBuilder->SetUndoStack(
       this->InteractionUndoStack);
+
+    // Fill the mapping table
+    this->SettingsGroupToManipulatorName["renderModule/InteractorStyle"] =
+        "Camera3DManipulators";
+    this->SettingsGroupToManipulatorName["renderModule2D/InteractorStyle"] =
+        "Camera2DManipulators";
     }
 
   ~pqInternal()
@@ -137,6 +177,12 @@ void pqRenderView::InternalConstructor(vtkSMViewProxy* renModule)
   this->getConnector()->Connect(
     renModule, vtkCommand::ResetCameraEvent,
     this, SLOT(onResetCameraEvent()));
+
+  // Monitor any interaction mode change
+  this->getConnector()->Connect(
+        this->getProxy()->GetProperty("InteractionMode"),
+        vtkCommand::ModifiedEvent,
+        this, SLOT(onInteractionModeChange()));
 }
 
 //-----------------------------------------------------------------------------
@@ -656,17 +702,30 @@ void pqRenderView::emitSelectionSignal(QList<pqOutputPort*> opPorts)
 //-----------------------------------------------------------------------------
 pqDataRepresentation* pqRenderView::pick(int pos[2])
 {
+  BEGIN_UNDO_EXCLUDE();
   vtkSMRenderViewProxy* renderView = this->getRenderViewProxy();
   vtkSMRepresentationProxy* repr = renderView->Pick(pos[0], pos[1]);
-  pqDataRepresentation* pq_repr = NULL;
-  if (repr)
+  pqDataRepresentation* pq_repr = findRepresentationFromProxy(repr);
+  END_UNDO_EXCLUDE();
+  if(pq_repr)
     {
-    pq_repr =
-      pqApplicationCore::instance()->getServerManagerModel()->findItem<pqDataRepresentation*>(repr);
-    if (pq_repr)
-      {
-      emit this->picked(pq_repr->getOutputPortFromInput());
-      }
+    emit this->picked(pq_repr->getOutputPortFromInput());
+    }
+  return pq_repr;
+}
+
+//-----------------------------------------------------------------------------
+pqDataRepresentation* pqRenderView::pickBlock(int pos[2],
+                                              unsigned int &flatIndex)
+{
+  BEGIN_UNDO_EXCLUDE();
+  vtkSMRenderViewProxy* renderView = this->getRenderViewProxy();
+  vtkSMRepresentationProxy* repr = renderView->PickBlock(pos[0], pos[1], flatIndex);
+  pqDataRepresentation* pq_repr = findRepresentationFromProxy(repr);
+  END_UNDO_EXCLUDE();
+  if(pq_repr)
+    {
+    emit this->picked(pq_repr->getOutputPortFromInput());
     }
   return pq_repr;
 }
@@ -744,6 +803,8 @@ void pqRenderView::selectOnSurfaceInternal(
   bool expand,
   bool select_blocks)
 {
+  BEGIN_UNDO_EXCLUDE();
+
   vtkSMRenderViewProxy* renderModuleP = this->getRenderViewProxy();
 
   vtkSmartPointer<vtkCollection> selectedRepresentations =
@@ -756,6 +817,7 @@ void pqRenderView::selectOnSurfaceInternal(
         selectedRepresentations, selectionSources,
         this->UseMultipleRepresentationSelection))
       {
+      END_UNDO_EXCLUDE();
       return;
       }
     }
@@ -765,10 +827,12 @@ void pqRenderView::selectOnSurfaceInternal(
         selectedRepresentations, selectionSources,
         this->UseMultipleRepresentationSelection))
       {
+      END_UNDO_EXCLUDE();
       return;
       }
     }
 
+  END_UNDO_EXCLUDE();
   this->collectSelectionPorts(selectedRepresentations,
     selectionSources, pqOutputPorts, expand, select_blocks);
 }
@@ -784,6 +848,64 @@ void pqRenderView::selectPointsOnSurface(int rect[4], bool expand)
 }
 
 //-----------------------------------------------------------------------------
+void pqRenderView::selectPolygonPoints(vtkIntArray* polygon, bool expand)
+{
+  QList<pqOutputPort*> output_ports;
+  this->selectPolygonInternal(polygon, output_ports, true, expand, false);
+  // Fire selection event to let the world know that this view selected
+  // something.
+  this->emitSelectionSignal(output_ports);
+}
+
+//-----------------------------------------------------------------------------
+void pqRenderView::selectPolygonCells(vtkIntArray* polygon, bool expand)
+{
+  QList<pqOutputPort*> output_ports;
+  this->selectPolygonInternal(polygon, output_ports, false, expand, false);
+  // Fire selection event to let the world know that this view selected
+  // something.
+  this->emitSelectionSignal(output_ports);
+}
+
+//-----------------------------------------------------------------------------
+void pqRenderView::selectPolygonInternal(vtkIntArray* polygon,
+  QList<pqOutputPort*>& pqOutputPorts,  bool select_points,
+  bool expand, bool select_blocks)
+{
+  vtkSMRenderViewProxy* renderModuleP = this->getRenderViewProxy();
+  vtkSmartPointer<vtkCollection> selectedRepresentations =
+    vtkSmartPointer<vtkCollection>::New();
+  vtkSmartPointer<vtkCollection> selectionSources =
+    vtkSmartPointer<vtkCollection>::New();
+
+  BEGIN_UNDO_EXCLUDE();
+  if (select_points)
+    {
+    if (!renderModuleP->SelectPolygonPoints(polygon,
+      selectedRepresentations, selectionSources,
+      this->UseMultipleRepresentationSelection))
+      {
+      END_UNDO_EXCLUDE();
+      return;
+      }
+    }
+  else
+    {
+    if (!renderModuleP->SelectPolygonCells(polygon,
+      selectedRepresentations, selectionSources,
+      this->UseMultipleRepresentationSelection))
+      {
+      END_UNDO_EXCLUDE();
+      return;
+      }
+    }
+
+  END_UNDO_EXCLUDE();
+  this->collectSelectionPorts(selectedRepresentations,
+    selectionSources, pqOutputPorts, expand, select_blocks);
+}
+
+//-----------------------------------------------------------------------------
 void pqRenderView::selectFrustum(int rect[4])
 {
   vtkSMRenderViewProxy* renderModuleP = this->getRenderViewProxy();
@@ -793,13 +915,17 @@ void pqRenderView::selectFrustum(int rect[4])
   vtkSmartPointer<vtkCollection> selectionSources =
     vtkSmartPointer<vtkCollection>::New();
   QList<pqOutputPort*> output_ports;
+
+  BEGIN_UNDO_EXCLUDE();
   if (!renderModuleP->SelectFrustumCells(rect,
     selectedRepresentations, selectionSources,
     this->UseMultipleRepresentationSelection))
     {
+    END_UNDO_EXCLUDE();
     this->emitSelectionSignal(output_ports);
     return;
     }
+  END_UNDO_EXCLUDE();
 
   this->collectSelectionPorts(selectedRepresentations,
     selectionSources, output_ports, false, false);
@@ -818,15 +944,18 @@ void pqRenderView::selectFrustumPoints(int rect[4])
     vtkSmartPointer<vtkCollection>::New();
   vtkSmartPointer<vtkCollection> selectionSources =
     vtkSmartPointer<vtkCollection>::New();
-
   QList<pqOutputPort*> output_ports;
+
+  BEGIN_UNDO_EXCLUDE();
   if (!renderModuleP->SelectFrustumPoints(rect,
     selectedRepresentations, selectionSources,
     this->UseMultipleRepresentationSelection))
     {
+    END_UNDO_EXCLUDE();
     this->emitSelectionSignal(output_ports);
     return;
     }
+  END_UNDO_EXCLUDE();
 
   this->collectSelectionPorts(selectedRepresentations,
     selectionSources, output_ports, false, false);
@@ -858,4 +987,80 @@ void pqRenderView::textAnnotationColorChanged()
   vtkSMPropertyHelper(this->getProxy(), "OrientationAxesLabelColor", true).Set(
     value, 3);
   this->getProxy()->UpdateProperty("OrientationAxesLabelColor");
+}
+//-----------------------------------------------------------------------------
+pqRenderViewBase::ManipulatorType* pqRenderView::getManipulatorTypes(int &numberOfManipulatorType)
+{
+  numberOfManipulatorType = 18; // 9 + 9
+  return pqRenderView::DefaultManipulatorTypes;
+}
+//-----------------------------------------------------------------------------
+QMap<QString, QString> pqRenderView::interactorStyleSettingsGroupToCameraManipulatorName() const
+{
+  return this->Internal->SettingsGroupToManipulatorName;
+}
+//-----------------------------------------------------------------------------
+void pqRenderView::updateInteractionMode(pqOutputPort* opPort)
+{
+  vtkPVDataInformation* datainfo = opPort->getDataInformation();
+  QString className = datainfo ?  datainfo->GetDataClassName() : QString();
+
+  // Regardless the type of data, see if it is flat
+  double bounds[6];
+  datainfo->GetBounds(bounds);
+
+  double focal[3] = {(bounds[0]+bounds[1])/2,(bounds[2]+bounds[3])/2,(bounds[4]+bounds[5])/2};
+  double position[3] = {0,0,0};
+  double viewUp[3] = {0,0,0};
+  bool is2DDataSet = false;
+
+  // Update camera infos
+  for(int i=0; i<3; i++)
+    {
+    if(bounds[i*2+1]-bounds[i*2] == 0)
+      {
+      position[i] = focal[i] + 10000;
+      viewUp[(i+2)%3] = 1;
+      is2DDataSet = true;
+      }
+    else
+      {
+      position[i] = focal[i];
+      }
+    }
+
+  if(is2DDataSet)
+    {
+    // Update camera position
+    vtkSMPropertyHelper(this->getProxy(), "CameraFocalPoint").Set(focal, 3);
+    vtkSMPropertyHelper(this->getProxy(), "CameraPosition").Set(position, 3);
+    vtkSMPropertyHelper(this->getProxy(), "CameraViewUp").Set(viewUp, 3);
+
+    // Update the interaction
+    vtkSMPropertyHelper(this->getProxy(), "InteractionMode").Set(vtkPVRenderView::INTERACTION_MODE_2D);
+    this->getProxy()->UpdateVTKObjects();
+    }
+  else
+    {
+    // Update the interaction
+    vtkSMPropertyHelper(this->getProxy(), "InteractionMode").Set(vtkPVRenderView::INTERACTION_MODE_3D);
+    this->getProxy()->UpdateProperty("InteractionMode",1);
+    }
+}
+//-----------------------------------------------------------------------------
+void pqRenderView::onInteractionModeChange()
+{
+  int mode = -1;
+  vtkSMPropertyHelper(this->getProxy(), "InteractionMode").Get(&mode);
+  if(mode != this->Internal->CurrentInteractionMode)
+    {
+    this->Internal->CurrentInteractionMode = mode;
+    emit updateInteractionMode(this->Internal->CurrentInteractionMode);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqRenderView::setCursor(const QCursor &c)
+{
+  this->getWidget()->setCursor(c);
 }

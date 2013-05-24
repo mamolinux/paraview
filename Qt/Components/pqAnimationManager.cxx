@@ -184,10 +184,19 @@ void pqAnimationManager::onProxyRemoved(pqProxy* proxy)
 //-----------------------------------------------------------------------------
 void pqAnimationManager::onActiveServerChanged(pqServer* server)
 {
+  // In case of multi-server that method can be called when we disconnect
+  // from one or our connected server.
+  // Check if the server is going to be deleted and if so just skip creation
+  if(!server || !server->session() || server->session()->GetReferenceCount() == 1)
+    {
+    return;
+    }
+
   this->Internals->ActiveServer = server;
   if (server && !this->getActiveScene())
     {
     this->createActiveScene();
+    emit this->activeServerChanged(server);
     }
   emit this->activeSceneChanged(this->getActiveScene());
 }
@@ -411,6 +420,7 @@ bool pqAnimationManager::saveAnimation()
   // when saving in SNAP_TO_TIMESTEPS mode.
   dialogUI.spinBoxFramesPerTimestep->hide();
   dialogUI.labelFramesPerTimestep->hide();
+  dialogUI.labelTimeRange->setText("Frame range");
 
   int playMode = pqSMAdaptor::getElementProperty(
     sceneProxy->GetProperty("PlayMode")).toInt();
@@ -427,12 +437,17 @@ bool pqAnimationManager::saveAnimation()
   int frames_per_timestep = pqSMAdaptor::getElementProperty(
     sceneProxy->GetProperty("FramesPerTimestep")).toInt();
 
+  int startFrameCount = 0;
+
   switch (playMode)
     {
   case SEQUENCE:
     dialogUI.spinBoxNumberOfFrames->setValue(num_frames);
     dialogUI.animationDuration->setEnabled(false);
     dialogUI.animationDuration->setValue(num_frames/frame_rate);
+    dialogUI.startTime->setMaximum(num_frames-1);
+    dialogUI.endTime->setMaximum(num_frames-1);
+    dialogUI.endTime->setValue(num_frames-1);
     break;
 
   case REALTIME:
@@ -450,6 +465,11 @@ bool pqAnimationManager::saveAnimation()
     dialogUI.spinBoxFramesPerTimestep->show();
     dialogUI.spinBoxFramesPerTimestep->setValue(frames_per_timestep);
     dialogUI.labelFramesPerTimestep->show();
+    dialogUI.labelTimeRange->setText("Timestep range");
+    int nbTimeSteps = scene->getTimeSteps().size() - 1;
+    dialogUI.startTime->setMaximum(nbTimeSteps);
+    dialogUI.endTime->setMaximum(nbTimeSteps);
+    dialogUI.endTime->setValue(nbTimeSteps);
     break;
     }
 
@@ -511,6 +531,7 @@ bool pqAnimationManager::saveAnimation()
       stereo = 0;
       }
     }
+  bool compression = (dialogUI.compression->checkState() == Qt::Checked);
 
   // Now obtain filename for the animation.
   vtkSmartPointer<vtkPVServerInformation> serverInfo;
@@ -582,27 +603,35 @@ bool pqAnimationManager::saveAnimation()
     pqRenderViewBase::setStereo(stereo);
     }
 
+  double playbackTimeWindow[2] = {1,-1};
+  double start, end;
+  int nbFrames = dialogUI.spinBoxNumberOfFrames->value();
   switch (playMode)
     {
-  case SEQUENCE:
-    pqSMAdaptor::setElementProperty(sceneProxy->GetProperty("NumberOfFrames"),
-      dialogUI.spinBoxNumberOfFrames->value());
-    break;
-
   case REALTIME:
-    // Since even in real-time mode, while saving animation, it is played back 
+    // Since even in real-time mode, while saving animation, it is played back
     // in sequence mode, we change the NumberOfFrames instead of changing the
     // Duration. The spinBoxNumberOfFrames is updated to satisfy
     // duration * frame rate = number of frames.
-    pqSMAdaptor::setElementProperty(sceneProxy->GetProperty("NumberOfFrames"),
-      dialogUI.spinBoxNumberOfFrames->value());
-    pqSMAdaptor::setElementProperty(sceneProxy->GetProperty("PlayMode"),
-      SEQUENCE);
+    pqSMAdaptor::setElementProperty(sceneProxy->GetProperty("PlayMode"), SEQUENCE);
+    pqSMAdaptor::setElementProperty(sceneProxy->GetProperty("NumberOfFrames"),nbFrames);
+    break; // Break or not break, this is the question...
+
+  case SEQUENCE:
+    pqSMAdaptor::setElementProperty(sceneProxy->GetProperty("NumberOfFrames"), nbFrames);
+    start = pqSMAdaptor::getElementProperty(sceneProxy->GetProperty("StartTime")).toDouble();
+    end = pqSMAdaptor::getElementProperty(sceneProxy->GetProperty("EndTime")).toDouble();
+    startFrameCount = dialogUI.startTime->value();
+    playbackTimeWindow[0] = start + (end-start) * ((double)dialogUI.startTime->value()) / ((double)(nbFrames-1));
+    playbackTimeWindow[1] = start + (end-start) * ((double)dialogUI.endTime->value()) / ((double)(nbFrames-1));
     break;
 
   case SNAP_TO_TIMESTEPS:
     pqSMAdaptor::setElementProperty(sceneProxy->GetProperty("FramesPerTimestep"),
       dialogUI.spinBoxFramesPerTimestep->value());
+    startFrameCount = dialogUI.spinBoxFramesPerTimestep->value() * dialogUI.startTime->value();
+    playbackTimeWindow[0] = scene->getTimeSteps().at(dialogUI.startTime->value());
+    playbackTimeWindow[1] = scene->getTimeSteps().at(dialogUI.endTime->value());
     break;
     }
 
@@ -626,6 +655,9 @@ bool pqAnimationManager::saveAnimation()
     vtkSMPropertyHelper(writer, "FileName").Set(filename.toAscii().data());
     vtkSMPropertyHelper(writer, "Magnification").Set(magnification);
     vtkSMPropertyHelper(writer, "FrameRate").Set(dialogUI.frameRate->value());
+    vtkSMPropertyHelper(writer, "Compression").Set(compression);
+    vtkSMPropertyHelper(writer, "PlaybackTimeWindow").Set(playbackTimeWindow, 2);
+    vtkSMPropertyHelper(writer, "StartFileCount").Set(startFrameCount);
     writer->UpdateVTKObjects();
     writer->Delete();
 
@@ -681,6 +713,9 @@ bool pqAnimationManager::saveAnimation()
   writer->SetMagnification(magnification);
   writer->SetAnimationScene(sceneProxy);
   writer->SetFrameRate(dialogUI.frameRate->value());
+  writer->SetCompression(compression);
+  writer->SetPlaybackTimeWindow(playbackTimeWindow);
+  writer->SetStartFileCount(startFrameCount);
 
   pqProgressManager* progress_manager = 
     pqApplicationCore::instance()->getProgressManager();

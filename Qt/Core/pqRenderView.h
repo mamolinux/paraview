@@ -40,6 +40,7 @@ class pqDataRepresentation;
 class QAction;
 class QVTKWidget;
 class vtkCollection;
+class vtkIntArray;
 class vtkSMRenderViewProxy;
 
 // This is a PQ abstraction of a render view.
@@ -165,14 +166,24 @@ public:
 
   /// restore the default light parameters
   virtual void restoreDefaultLightSettings();
+
+  /// Let internal class handle which internal widget should change its cursor
+  /// This is usually used for selection and in case of QuadView/SliceView
+  /// which contains an aggregation of QWidget, we don't necessary want all of
+  /// them to share the same cursor.
+  virtual void setCursor(const QCursor &);
+
 public:
-  /// Returns a array of 9 ManipulatorType objects defining
-  /// default set of camera manipulators used by this type of view.
-  /// There are exactly 9 entires in the returned array. It's is deliberately
-  /// returned as non-constant. Developers can change the default by directly
-  /// updating the entries.
-  static ManipulatorType* getDefaultManipulatorTypes()
-    { return pqRenderView::DefaultManipulatorTypes; }
+  /// Return 9 default 3D manipulators (Used inside settings)
+  static ManipulatorType* getDefault3DManipulatorTypes()
+  { return & pqRenderView::DefaultManipulatorTypes[0]; }
+
+  /// Return 9 default 2D manipulators (Used inside settings)
+  static ManipulatorType* getDefault2DManipulatorTypes()
+  { return & pqRenderView::DefaultManipulatorTypes[9]; }
+
+  /// Return all possible manipulators
+  virtual ManipulatorType* getManipulatorTypes(int &numberOfManipulatorType);
 
   /// Creates a new surface selection given the rectangle in display
   /// coordinates.
@@ -184,6 +195,11 @@ public:
   /// pick.
   pqDataRepresentation* pick(int pos[2]);
 
+  /// Picks the representation at the given position. Furthermore, if the
+  /// picked representation is a multi-block data set the picked block will
+  /// be returned in the flatIndex variable.
+  pqDataRepresentation* pickBlock(int pos[2], unsigned int &flatIndex);
+
   /// Creates a new frustum selection given the rectangle in display
   /// coordinates.
   void selectFrustum(int rectangle[4]);
@@ -192,6 +208,18 @@ public:
   /// Creates a "block" selection given the rectangle in display coordinates.
   /// block selection is selection of a block in a composite dataset.
   void selectBlock(int rectangle[4], bool expand=false);
+
+  /// Creates a new surface points selection given the polygon in display
+  /// coordinates.
+  void selectPolygonPoints(vtkIntArray* polygon, bool expand=false);
+
+  /// Creates a new surface cells selection given the polygon in display
+  /// coordinates.
+  void selectPolygonCells(vtkIntArray* polygon, bool expand=false);
+
+signals:
+  // Triggered when interaction mode change underneath
+  void updateInteractionMode(int mode);
 
 public slots:
   // Toggle the orientation axes visibility.
@@ -243,6 +271,9 @@ public slots:
   void resetCenterOfRotationIfNeeded()
     { this->onResetCameraEvent(); }
 
+  /// Try to provide the best view orientation and interaction mode
+  void updateInteractionMode(pqOutputPort* opPort);
+
 private slots:
   // Called when vtkSMRenderViewProxy fires
   // ResetCameraEvent.
@@ -255,6 +286,9 @@ private slots:
   /// When the default text annotation color changes, we need to update the
   /// orientation text actor.
   void textAnnotationColorChanged();
+
+  /// Called when VTK event get trigger to notify that the interaction mode has changed
+  void onInteractionModeChange();
 
 protected:
   /// Restores the visibility etc. for the annotations added by this view such
@@ -291,14 +325,8 @@ protected:
     { return "renderModule"; }
 
   /// Returns the name of the group in which to save the interactor style
-  /// settings.
-  virtual const char* interactorStyleSettingsGroup() const
-    { return "renderModule/InteractorStyle"; }
-
-
-  /// Must be overridden to return the default manipulator types.
-  virtual const ManipulatorType* getDefaultManipulatorTypesInternal()
-    { return pqRenderView::getDefaultManipulatorTypes(); }
+  /// settings with the corresponding CameraManipulator name.
+  virtual QMap<QString, QString> interactorStyleSettingsGroupToCameraManipulatorName() const;
 
   /// Setups up RenderModule and QVTKWidget binding.
   /// This method is called for all pqRenderView objects irrespective
@@ -310,12 +338,15 @@ private:
   pqInternal* Internal;
   void selectOnSurfaceInternal(int rect[4], QList<pqOutputPort*>&,
     bool select_points, bool expand, bool select_blocks);
+  void selectPolygonInternal(vtkIntArray* polygon, QList<pqOutputPort*>&,
+    bool select_points, bool expand, bool select_blocks);
+
   void emitSelectionSignal(QList<pqOutputPort*>);
   void collectSelectionPorts(vtkCollection* selectedRepresentations,
     vtkCollection* selectionSources, QList<pqOutputPort*> &pqPorts,
     bool expand, bool select_blocks);
 
-  static ManipulatorType DefaultManipulatorTypes[9];
+  static ManipulatorType DefaultManipulatorTypes[18];
 
   void InternalConstructor(vtkSMViewProxy *renModule);
 };

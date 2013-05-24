@@ -33,7 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define __pqObjectBuilder_h
 
 #include <QObject>
-#include "pqCoreExport.h"
+#include "pqCoreModule.h"
 #include <QMap>
 #include <QVariant>
 
@@ -211,9 +211,6 @@ signals:
   /// Emitted after a new server connection is created
   void finishedAddingServer(pqServer *server);
 
-  /// Emitted when another server is avilable after a server remove
-  void activeServerChanged(pqServer *server);
-
   /// Fired on successful completion of createSource().
   /// Remember that this signal is fired only when the creation of the object
   /// is requested by the GUI. It wont be triggered when the python client
@@ -232,6 +229,9 @@ signals:
   /// creates the source or when state is loaded or on undo/redo. 
   void readerCreated(pqPipelineSource*, const QString& filename);
   void readerCreated(pqPipelineSource*, const QStringList& filename);
+
+  /// fired before attempting to create a view.
+  void aboutToCreateView(pqServer* server);
 
   /// Fired on successful completion of createView().
   /// Remember that this signal is fired only when the creation of the object

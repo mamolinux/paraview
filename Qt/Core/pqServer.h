@@ -45,14 +45,15 @@ class vtkSMRenderViewProxy;
 class vtkSMSession;
 class vtkSMSessionProxyManager;
 
-#include "pqCoreExport.h"
+#include "pqCoreModule.h"
 #include "pqServerManagerModelItem.h"
 #include "pqServerResource.h"
+#include "pqTimer.h"
 #include "vtkSmartPointer.h"
 #include "vtkSMMessageMinimal.h"
 #include "vtkWeakPointer.h"
+
 #include <QPointer>
-#include <QTimer>
 
 /// pqServer (should be renamed to pqSession) is a pqServerManagerModelItem
 /// subclass that represents a vtkSMSession. Besides providing API to access
@@ -73,6 +74,7 @@ public:
 
   /// Returns the connection id for the server connection.
   vtkIdType GetConnectionID() const;
+  vtkIdType sessionId() const { return this->GetConnectionID(); }
 
   /// Returns the proxy manager for this session.
   vtkSMSessionProxyManager* proxyManager() const;
@@ -144,6 +146,8 @@ public:
   static void setGlobalImmediateModeRenderingSetting(bool val);
   static bool globalImmediateModeRenderingSetting();
 
+  /// enable/disable monitoring of server notifications.
+  void setMonitorServerNotifications(bool);
 
 signals:
   /// Fired when the name of the proxy is changed.
@@ -232,7 +236,7 @@ private:
   // For now, this is same as the vtkProcessModule::Options.
   vtkSmartPointer<vtkPVOptions> Options;
 
-  QTimer IdleCollaborationTimer;
+  pqTimer IdleCollaborationTimer;
 
   class pqInternals;
   pqInternals* Internals;

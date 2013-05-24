@@ -32,47 +32,114 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef __vtkVRInteractorStyle_h
 #define __vtkVRInteractorStyle_h
 
-#include <QObject>
+#include <vtkObject.h>
+#include <vtkStdString.h> // For vtkStdString
+
+#include <map>
 #include <vector>
 
 class vtkPVXMLElement;
 class vtkSMProxyLocator;
 class vtkSMProxy;
 class vtkSMDoubleVectorProperty;
+class vtkStringList;
 struct vtkVREventData;
 
-class vtkVRInteractorStyle : public QObject
+class vtkVRInteractorStyle : public vtkObject
 {
-  Q_OBJECT
-  typedef QObject Superclass;
 public:
-  vtkVRInteractorStyle(QObject* parent=0);
+  static vtkVRInteractorStyle *New();
+  vtkTypeMacro(vtkVRInteractorStyle, vtkObject)
+  void PrintSelf(ostream &os, vtkIndent indent);
+
+  // Description:
+  // Get the vector size of the controlled property this style expects, e.g. a
+  // 4x4 matrix will be 16, a 3D vector will be 3, etc. This is used to limit
+  // the number of options presented to the user when prompting for a property.
+  // This is NOT checked internally by SetControlledPropertyName.
+  //
+  // A value of -1 means no filtering will be done, and all available properties
+  // will be shown.
+  virtual int GetControlledPropertySize() { return -1; }
+
+  virtual void SetControlledProxy(vtkSMProxy *);
+  vtkGetObjectMacro(ControlledProxy, vtkSMProxy)
+
+  vtkSetStringMacro(ControlledPropertyName)
+  vtkGetStringMacro(ControlledPropertyName)
+
+  virtual bool HandleEvent(const vtkVREventData& data);
+  virtual bool Update();
+
+  // Description:
+  // Get a list of defined roles for each output type.
+  void GetAnalogRoles(vtkStringList *);
+  void GetButtonRoles(vtkStringList *);
+  void GetTrackerRoles(vtkStringList *);
+
+  // Description:
+  // Get the number of roles defined for each output type.
+  int GetNumberOfAnalogRoles();
+  int GetNumberOfButtonRoles();
+  int GetNumberOfTrackerRoles();
+
+  // Description:
+  // Get the role of the input with the given name. If the name is not
+  // set or recognized, an empty string is returned.
+  vtkStdString GetAnalogRole(const vtkStdString &name);
+  vtkStdString GetButtonRole(const vtkStdString &name);
+  vtkStdString GetTrackerRole(const vtkStdString &name);
+
+  // Description:
+  // Set/Get the name of the input that fulfills the specified role.
+  bool SetAnalogName(const vtkStdString &role, const vtkStdString &name);
+  vtkStdString GetAnalogName(const vtkStdString &role);
+  bool SetButtonName(const vtkStdString &role, const vtkStdString &name);
+  vtkStdString GetButtonName(const vtkStdString &role);
+  bool SetTrackerName(const vtkStdString &role, const vtkStdString &name);
+  vtkStdString GetTrackerName(const vtkStdString &role);
+
+  /// Load state for the style from XML.
+  virtual bool Configure(vtkPVXMLElement* child, vtkSMProxyLocator*);
+
+  /// Save state to xml.
+  virtual vtkPVXMLElement* SaveConfiguration() const;
+
+protected:
+  vtkVRInteractorStyle();
   virtual ~vtkVRInteractorStyle();
-  virtual bool handleEvent(const vtkVREventData& data);
-  virtual bool update();
-  virtual bool configure(vtkPVXMLElement* child, vtkSMProxyLocator*);
-  virtual vtkPVXMLElement* saveConfiguration() const;
 
   virtual void HandleButton ( const vtkVREventData& data );
   virtual void HandleAnalog ( const vtkVREventData& data );
   virtual void HandleTracker( const vtkVREventData& data );
-  std::vector<std::string> tokenize( std::string input);
-  bool GetProxy( std::string name, vtkSMProxy ** proxy );
-  bool GetProperty( vtkSMProxy* proxy,
-                    std::string name,
-                    vtkSMDoubleVectorProperty** property );
 
-protected:
-  bool GetOutProxyNProperty();
+  static std::vector<std::string> Tokenize( std::string input);
 
-protected:
-  std::string OutProxyName;
-  std::string OutPropertyName;
-  vtkSMProxy *OutProxy;
-  vtkSMDoubleVectorProperty *OutProperty;
-  bool IsFoundOutProxyProperty;
+  vtkSMProxy *ControlledProxy;
+  char *ControlledPropertyName;
+
+  // Description:
+  // Add a new input role to the interactor style.
+  void AddAnalogRole(const vtkStdString &role);
+  void AddButtonRole(const vtkStdString &role);
+  void AddTrackerRole(const vtkStdString &role);
+
+  typedef std::map<std::string, std::string> StringMap;
+  StringMap Analogs;
+  StringMap Buttons;
+  StringMap Trackers;
+  void MapKeysToStringList(const StringMap &source,
+                           vtkStringList *target);
+  bool SetValueInMap(StringMap &map_,
+                     const vtkStdString &key, const vtkStdString &value);
+  vtkStdString GetValueInMap(const StringMap &map_,
+                             const vtkStdString &key);
+  vtkStdString GetKeyInMap(const StringMap &map_,
+                           const vtkStdString &value);
+
 private:
-  Q_DISABLE_COPY(vtkVRInteractorStyle)
+  vtkVRInteractorStyle(const vtkVRInteractorStyle&); // Not implemented.
+  void operator=(const vtkVRInteractorStyle&); // Not implemented.
 };
 
 #endif

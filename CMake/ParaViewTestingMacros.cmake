@@ -1,10 +1,7 @@
 # Set up some common testing environment.
-SET (CLIENT_EXECUTABLE ${EXECUTABLE_OUTPUT_PATH}/paraview)
-IF (Q_WS_MAC)
-  SET(CLIENT_EXECUTABLE
-    ${EXECUTABLE_OUTPUT_PATH}/paraview.app/Contents/MacOS/paraview)
-ENDIF (Q_WS_MAC)
-
+SET (CLIENT_EXECUTABLE  "\$<TARGET_FILE:paraview>")
+# FIXME: need to verify that the above points to the paraview executable within
+# the app bundle on Mac.
 
 MACRO (process_args out_extra_args)
   SET (temp_args)
@@ -27,6 +24,8 @@ FUNCTION (add_pv_test prefix skip_test_flag_suffix)
     set (counter 0)
     set (extra_args)
     set (full_test_name)
+    set (force_serial FALSE)
+
     while (${counter} LESS ${TEST_GROUP_SIZE})
       list(LENGTH ACT_TEST_SCRIPTS num_tests)
       if (num_tests)
@@ -50,6 +49,9 @@ FUNCTION (add_pv_test prefix skip_test_flag_suffix)
             set (full_test_name "${full_test_name}.${test_name}")
             set (extra_args ${extra_args} "--test-script=${test}")
             process_args(extra_args)
+            if (DEFINED ${test_name}_USE_OLD_PANELS)
+              set (extra_args ${extra_args} "--use-old-panels")
+            endif ()
           endif (NOT ${test_name}${skip_test_flag_suffix})
         endif (${counter} LESS 100000)
       endif (num_tests)
@@ -57,15 +59,26 @@ FUNCTION (add_pv_test prefix skip_test_flag_suffix)
       if (DEFINED ${test_name}_BREAK)
         set (counter 100000) # stop the group.
       endif (DEFINED ${test_name}_BREAK)
+      if (${test_name}_FORCE_SERIAL)
+        set (force_serial TRUE)
+      endif (${test_name}_FORCE_SERIAL)
     endwhile (${counter} LESS ${TEST_GROUP_SIZE})
 
     if (extra_args)
-      ADD_TEST("${prefix}${full_test_name}"
-        ${PARAVIEW_SMTESTDRIVER_EXECUTABLE} 
+      ADD_TEST(NAME "${prefix}${full_test_name}"
+        COMMAND smTestDriver
         ${ACT_COMMAND}
         ${extra_args}
         --exit
         )
+      if (force_serial)
+        set_tests_properties("${prefix}${full_test_name}" PROPERTIES RUN_SERIAL ON)
+        message(STATUS "Running in serial \"${prefix}${full_test_name}\"")
+      endif()
+ 
+      # add the "PARAVIEW" label to the test properties. this allows for the user
+      # to instruct cmake to run just the ParaView tests with the '-L' flag
+      set_tests_properties("${prefix}${full_test_name}" PROPERTIES LABELS "PARAVIEW")
     endif (extra_args)
   endwhile (ACT_TEST_SCRIPTS)
 
@@ -84,7 +97,7 @@ ENDFUNCTION (add_client_tests)
 FUNCTION (add_client_server_tests prefix)
   add_pv_test(${prefix} "_DISABLE_CS"
     COMMAND
-       --server ${PARAVIEW_SERVER_EXECUTABLE}
+       --server $<TARGET_FILE:pvserver>
        --client ${CLIENT_EXECUTABLE}
        -dr
        --disable-light-kit
@@ -95,8 +108,8 @@ ENDFUNCTION (add_client_server_tests)
 FUNCTION (add_client_render_server_tests prefix)
   add_pv_test(${prefix} "_DISABLE_CRS"
     COMMAND
-       --data-server ${PARAVIEW_DATA_SERVER_EXECUTABLE}
-       --render-server ${PARAVIEW_RENDER_SERVER_EXECUTABLE}
+       --data-server $<TARGET_FILE:pvdataserver>
+       --render-server $<TARGET_FILE:pvrenderserver>
        --client ${CLIENT_EXECUTABLE}
        -dr
        --disable-light-kit
@@ -111,11 +124,16 @@ FUNCTION(add_multi_client_tests prefix)
     get_filename_component(test_name ${test_script} NAME_WE)
     if (${test_name}_ENABLE_COLLAB)
       set (extra_args)
+      set (use_old_panels)
       process_args(extra_args)
-      add_test("${prefix}.${test_name}"
-          ${PARAVIEW_SMTESTDRIVER_EXECUTABLE}
+      if (DEFINED ${test_name}_USE_OLD_PANELS)
+        set (use_old_panels "--use-old-panels")
+      endif ()
+
+      add_test(NAME "${prefix}.${test_name}"
+        COMMAND smTestDriver
         --test-multi-clients
-        --server ${PARAVIEW_SERVER_EXECUTABLE}
+        --server $<TARGET_FILE:pvserver>
 
         --client ${CLIENT_EXECUTABLE}
         -dr
@@ -123,6 +141,7 @@ FUNCTION(add_multi_client_tests prefix)
         --test-directory=${PARAVIEW_TEST_DIR}
         --test-script=${test_script}
         --test-master
+        ${use_old_panels}
         --exit
 
         --client ${CLIENT_EXECUTABLE}
@@ -133,6 +152,75 @@ FUNCTION(add_multi_client_tests prefix)
         ${extra_args}
         --exit
         )
+      if (${test_name}_FORCE_SERIAL)
+        set_tests_properties("${prefix}.${test_name}" PROPERTIES RUN_SERIAL ON)
+        message(STATUS "Running in serial \"${prefix}.${test_name}\"")
+      endif (${test_name}_FORCE_SERIAL)
+
+      set_tests_properties("${prefix}.${test_name}" PROPERTIES LABELS "PARAVIEW")
     endif()
   endforeach(test_script)
 ENDFUNCTION(add_multi_client_tests)
+
+FUNCTION(add_multi_server_tests prefix nbServers)
+  PV_PARSE_ARGUMENTS(ACT "TEST_SCRIPTS;BASELINE_DIR" "" ${ARGN})
+
+  foreach (test_script ${ACT_TEST_SCRIPTS})
+    get_filename_component(test_name ${test_script} NAME_WE)
+      set (extra_args)
+      process_args(extra_args)
+      add_test(NAME "${prefix}.${test_name}"
+        COMMAND smTestDriver
+        --test-multi-servers ${nbServers}
+        --server $<TARGET_FILE:pvserver>
+
+        --client ${CLIENT_EXECUTABLE}
+        -dr
+        --disable-light-kit
+        --test-directory=${PARAVIEW_TEST_DIR}
+        --test-script=${test_script}
+        ${extra_args}
+        --exit
+        )
+      set_tests_properties("${prefix}.${test_name}" PROPERTIES LABELS "PARAVIEW")
+  endforeach(test_script)
+ENDFUNCTION(add_multi_server_tests)
+
+FUNCTION (add_tile_display_tests prefix tdx tdy )
+  PV_PARSE_ARGUMENTS(ACT "TEST_SCRIPTS;BASELINE_DIR" "" ${ARGN})
+
+
+  MATH(EXPR REQUIRED_CPU '${tdx}*${tdy}-1') # -1 is for LESS
+  if (${PARAVIEW_USE_MPI})
+    if (NOT DEFINED VTK_MPI_MAX_NUMPROCS)
+      set (VTK_MPI_MAX_NUMPROCS ${MPIEXEC_MAX_NUMPROCS})
+    endif()
+    if (${REQUIRED_CPU} LESS ${VTK_MPI_MAX_NUMPROCS})
+      foreach (test_script ${ACT_TEST_SCRIPTS})
+
+        get_filename_component(test_name ${test_script} NAME_WE)
+        set (extra_args)
+        process_args(extra_args)
+        add_test(NAME "${prefix}-${tdx}x${tdy}.${test_name}"
+            COMMAND smTestDriver
+            --test-tiled ${tdx} ${tdy}
+            --server $<TARGET_FILE:pvserver>
+
+            --client ${CLIENT_EXECUTABLE}
+            -dr
+            --disable-light-kit
+            --test-directory=${PARAVIEW_TEST_DIR}
+            --test-script=${test_script}
+            --tile-image-prefix=${PARAVIEW_TEST_DIR}/${test_name}
+
+            ${extra_args}
+            --exit
+            )
+        set_property(TEST "${prefix}-${tdx}x${tdy}.${test_name}"
+                     PROPERTY ENVIRONMENT "PV_ICET_WINDOW_BORDERS=1")
+        set_tests_properties("${prefix}-${tdx}x${tdy}.${test_name}" PROPERTIES RUN_SERIAL ON)
+        set_tests_properties("${prefix}-${tdx}x${tdy}.${test_name}" PROPERTIES LABELS "PARAVIEW")
+      endforeach(test_script)
+    endif(${REQUIRED_CPU} LESS ${VTK_MPI_MAX_NUMPROCS})
+  endif()
+ENDFUNCTION (add_tile_display_tests)

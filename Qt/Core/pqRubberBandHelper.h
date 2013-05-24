@@ -33,7 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef __pqRubberBandHelper_h
 #define __pqRubberBandHelper_h
 
-#include "pqCoreExport.h"
+#include "pqCoreModule.h"
 #include <QObject>
 
 class pqRenderView;
@@ -46,12 +46,16 @@ class vtkObject;
  * are switched between interaction and rubber band modes.
  * TODO: We may want to extend this class to create different type of selections
  * i.e. surface/frustrum.
+ *
+ * @deprecated Use pqRenderViewSelectionReaction instead.
  */
 class PQCORE_EXPORT pqRubberBandHelper : public QObject
 {
   Q_OBJECT
   typedef QObject Superclass;
 public:
+  // @deprecated Please modify your code to use pqRenderViewSelectionReaction
+  // instead.
   pqRubberBandHelper(QObject* parent=NULL);
   virtual ~pqRubberBandHelper();
 
@@ -69,16 +73,15 @@ public:
     BLOCKS,
     ZOOM,
     PICK,
-    PICK_ON_CLICK
+    PICK_ON_CLICK,
+    FAST_INTERSECT,
+    POLYGON_POINTS,
+    POLYGON_CELLS
   };
   // PICK_ON_CLICK mode is same as pick, except that the helper does not change
   // the interactor or draw any rubber bands, now change the cursor. It just
   // sets up observer to call "pick" when user clicks.
   //ETX
-
-  /// Used in PICK_ON_CLICK mode to capture click events from the rendering
-  /// widget.
-  virtual bool eventFilter(QObject *watched, QEvent *event);
 
 public slots:
   /// Set active view. If a view has been set previously, this method ensures
@@ -95,6 +98,11 @@ public slots:
   void beginZoom();
   void beginPick();
   void beginPickOnClick();
+  void beginFastIntersect();
+
+  /// Instantly trigger a FastIntersect processing which will fire
+  /// intersectionFinished(xyz) based on the curent mouse location.
+  void triggerFastIntersect();
 
   /// End rubber band selection.
   /// Has any effect only if active view is a render view.
@@ -124,6 +132,8 @@ signals:
   void enableBlockSelection(bool enabled);
   void enableZoom(bool enabled);
   void enablePick(bool enabled);
+  void enablePolygonPointsSelection(bool enabled);
+  void enablePolygonCellsSelection(bool enabled);
 
   /// Fired with selection mode changes.
   /// \c selectionMode is enum Modes{...}.
@@ -132,9 +142,13 @@ signals:
   /// This is inverse of selectionModeChanged signal, provided for convenience.
   void interactionModeChanged(bool notselectable);
 
-  /// Fired to mark the start and ends of election.
+  /// Fired to mark the start and ends of selection.
   void startSelection();
   void stopSelection();
+  void selecting(bool);
+
+  /// Fired in FAST_INTERSECT_MODE
+  void intersectionFinished(double x, double y, double z);
 
 protected slots:
   void emitEnabledSignals();
@@ -150,8 +164,17 @@ protected:
   int Xs, Ys, Xe, Ye;
   int DisableCount;
 
+  // Called whenever a zoom is made in the view
+  void onZoom(vtkObject*, unsigned long, void*);
+
+  // Called whenever a pick_on_click is made in the view
+  void onPickOnClick(vtkObject*, unsigned long, void*);
+
   // Called whenever a selection is made in the view.
   void onSelectionChanged(vtkObject*, unsigned long, void*);
+
+  // Called whenever a polygon is drawn in the view
+  void onPolygonSelection(vtkObject*, unsigned long, void*);
 
 private:
   class pqInternal;

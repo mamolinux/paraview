@@ -33,19 +33,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define __pqCameraToolbar_h
 
 #include <QToolBar>
-#include "pqApplicationComponentsExport.h"
-#include "vtkWeakPointer.h"
-
-class pqRubberBandHelper;
-class pqView;
-class vtkPVGenericRenderWindowInteractor;
+#include "pqApplicationComponentsModule.h"
 
 /// pqCameraToolbar is the toolbar that has icons for resetting camera
-/// orientation.
-///
-/// CAVEATS: This class currently uses pqRubberBandHelper for zooming. That
-/// needs to be cleaned up soon since pqRubberBandHelper is resulting in hacky
-/// code in pqParaViewMenuBuilders::buildToolbars().
+/// orientations as well as zoom-to-data and zoom-to-box.
 class PQAPPLICATIONCOMPONENTS_EXPORT pqCameraToolbar : public QToolBar
 {
   Q_OBJECT
@@ -63,21 +54,12 @@ public:
     }
 
 private slots:
-  void onSelectionModeChanged(int mode);
-  void startZoomToBox();
-  void endZoomToBox();
-  void activeViewChanged(pqView*);
+  void updateEnabledState();
 
 private:
   Q_DISABLE_COPY(pqCameraToolbar)
   void constructor();
-
-  QAction* ZoomAction;
-  bool ZoomToBoxStarted;
-  pqRubberBandHelper* SelectionHelper;
-  vtkWeakPointer<vtkPVGenericRenderWindowInteractor> Interactor;
+  QAction* ZoomToDataAction;
 };
 
 #endif
-
-

@@ -35,7 +35,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QObject>
 #include <QPoint> // needed for QPoint.
 #include <QPointer>
-#include "pqApplicationComponentsExport.h"
+#include <QList> // needed for QList.
+#include "vtkType.h"
+#include "pqApplicationComponentsModule.h"
 
 class pqDataRepresentation;
 class pqPipelineRepresentation;
@@ -65,6 +67,35 @@ protected slots:
   /// called to hide the representation.
   void hide();
 
+  /// called to hide the block. the action which emits the signal will
+  /// contain the block index in its data().
+  void hideBlock();
+
+  /// called to show only the selected block. the action which emits the
+  /// signal will contain the block index in its data().
+  void showOnlyBlock();
+
+  /// called to unset the visibility flag for the block. after this call the
+  /// block will inherit the visibility from its parent. the action which
+  /// emits the signal will contain the block index in its data()
+  void unsetBlockVisibility();
+
+  /// called to set the color for the block. the action which emits the
+  /// signal will contain the block index in its data()
+  void setBlockColor();
+
+  /// called to unset the color for the block. the action which emits the
+  /// signal will contain the block index in its data()
+  void unsetBlockColor();
+
+  /// called to set the opacity for the block. the action which emits the
+  /// signal will contain the block index in its data()
+  void setBlockOpacity();
+
+  /// called to unset the opacity for the block. the action which emits the
+  /// signal will contain the block index in its data()
+  void unsetBlockOpacity();
+
   /// called to change the representation type.
   void reprTypeChanged(QAction* action);
 
@@ -72,8 +103,10 @@ protected slots:
   void colorMenuTriggered(QAction* action);
 
 protected:
-  /// called to build the context menu for the given representation.
-  virtual void buildMenu(pqDataRepresentation* repr);
+  /// called to build the context menu for the given representation. If the
+  /// picked representation was a composite data set the block index of the
+  /// selected block will be passed in blockIndex.
+  virtual void buildMenu(pqDataRepresentation* repr, unsigned int blockIndex);
 
   /// called to build the color arrays submenu.
   virtual void buildColorFieldsMenu(
@@ -85,9 +118,13 @@ protected:
   /// dragging state.
   virtual bool eventFilter(QObject* caller, QEvent* e);
 
+  /// return the name of the block from its flat index
+  QString lookupBlockName(unsigned int flatIndex) const;
+
   QMenu* Menu;
   QPoint Position;
   QPointer<pqDataRepresentation> PickedRepresentation;
+  QList<unsigned int> PickedBlocks;
 private:
   Q_DISABLE_COPY(pqPipelineContextMenuBehavior)
 

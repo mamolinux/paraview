@@ -38,6 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /// this is set when the plugin has source headers that are wrapped.
 #cmakedefine INITIALIZE_WRAPPING
+#cmakedefine INITIALIZE_EXTRA_CS_MODULES
 
 #include "vtkPVPlugin.h"
 
@@ -75,6 +76,8 @@ class @PLUGIN_NAME@_Plugin :
   Q_OBJECT
 #endif
 public:
+  @PLUGIN_NAME@_Plugin();
+
    // Description:
   // Returns the name for this plugin.
   virtual const char* GetPluginName()

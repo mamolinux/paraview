@@ -43,9 +43,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QPointer>
 #include <QPushButton>
 #include <QSignalMapper>
-#include <QSpinBox>
-#include <QtDebug>
+#include <QToolButton>
 #include <QVBoxLayout>
+#include <QtDebug>
 
 #include "pqActiveObjects.h"
 #include "pqAnimatablePropertiesComboBox.h"
@@ -63,12 +63,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqPipelineTimeKeyFrameEditor.h"
 #include "pqPropertyLinks.h"
 #include "pqRenderView.h"
+#include "pqSMAdaptor.h"
 #include "pqServer.h"
 #include "pqServerManagerModel.h"
 #include "pqSetName.h"
 #include "pqSignalAdaptors.h"
-#include "pqSMAdaptor.h"
+#include "pqTimeKeeper.h"
 #include "pqUndoStack.h"
+
 #include "vtkCamera.h"
 #include "vtkPVConfig.h"
 #include "vtkSMProperty.h"
@@ -95,16 +97,19 @@ public:
   QPointer<QDialog> Editor;
   QComboBox* PlayMode;
   QLineEdit* Time;
+  QLabel* TimeLabel;
   QLineEdit* StartTime;
+  QLabel* StartTimeLabel;
   QLineEdit* EndTime;
+  QLabel* EndTimeLabel;
   QLabel* DurationLabel;
-  QSpinBox* Duration;
+  QLineEdit* Duration;
   pqPropertyLinks Links;
   pqPropertyLinks DurationLink;
   pqAnimatableProxyComboBox* CreateSource;
   pqAnimatablePropertiesComboBox* CreateProperty;
-  QPushButton* LockEndTime;
-  QPushButton* LockStartTime;
+  QToolButton* LockEndTime;
+  QToolButton* LockStartTime;
 
   pqAnimationTrack* findTrack(pqAnimationCue* cue)
     {
@@ -255,25 +260,33 @@ pqAnimationViewWidget::pqAnimationViewWidget(QWidget* _parent) : QWidget(_parent
 {
   this->Internal = new pqAnimationViewWidget::pqInternal();
   QVBoxLayout* vboxlayout = new QVBoxLayout(this);
+  vboxlayout->setMargin(2);
+  vboxlayout->setSpacing(2);
+
   QHBoxLayout* hboxlayout = new QHBoxLayout;
   vboxlayout->addLayout(hboxlayout);
   hboxlayout->setMargin(0);
+  hboxlayout->setSpacing(2);
 
   hboxlayout->addWidget(new QLabel("Mode:", this));
   this->Internal->PlayMode = new QComboBox(this) << pqSetName("PlayMode");
   this->Internal->PlayMode->addItem("Snap to Timesteps");
   hboxlayout->addWidget(this->Internal->PlayMode);
-  hboxlayout->addWidget(new QLabel("Time:", this));
+  this->Internal->TimeLabel = new QLabel("Time:", this);
+  hboxlayout->addWidget(this->Internal->TimeLabel);
   this->Internal->Time = new QLineEdit(this) << pqSetName("Time");
   this->Internal->Time->setValidator(
     new QDoubleValidator(this->Internal->Time));
+  this->Internal->Time->setMinimumWidth(30);
   hboxlayout->addWidget(this->Internal->Time);
-  hboxlayout->addWidget(new QLabel("Start Time:", this));
+  this->Internal->StartTimeLabel = new QLabel("Start Time:", this);
+  hboxlayout->addWidget(this->Internal->StartTimeLabel);
   this->Internal->StartTime = new QLineEdit(this) << pqSetName("StartTime");
+  this->Internal->StartTime->setMinimumWidth(30);
   this->Internal->StartTime->setValidator(
     new QDoubleValidator(this->Internal->StartTime));
   hboxlayout->addWidget(this->Internal->StartTime);
-  this->Internal->LockStartTime = new QPushButton(this) <<
+  this->Internal->LockStartTime = new QToolButton(this) <<
     pqSetName("LockStartTime");
   this->Internal->LockStartTime->setIcon(QIcon(":pqWidgets/Icons/pqLock24.png"));
   this->Internal->LockStartTime->setToolTip(
@@ -284,12 +297,14 @@ pqAnimationViewWidget::pqAnimationViewWidget(QWidget* _parent) : QWidget(_parent
     "as available data times change</html>");
   this->Internal->LockStartTime->setCheckable(true);
   hboxlayout->addWidget(this->Internal->LockStartTime);
-  hboxlayout->addWidget(new QLabel("End Time:", this));
+  this->Internal->EndTimeLabel = new QLabel("End Time:", this);
+  hboxlayout->addWidget(this->Internal->EndTimeLabel);
   this->Internal->EndTime = new QLineEdit(this) << pqSetName("EndTime");
+  this->Internal->EndTime->setMinimumWidth(30);
   this->Internal->EndTime->setValidator(
     new QDoubleValidator(this->Internal->EndTime));
   hboxlayout->addWidget(this->Internal->EndTime);
-  this->Internal->LockEndTime = new QPushButton(this) <<
+  this->Internal->LockEndTime = new QToolButton(this) <<
     pqSetName("LockEndTime");
   this->Internal->LockEndTime->setIcon(QIcon(":pqWidgets/Icons/pqLock24.png"));
   this->Internal->LockEndTime->setToolTip(
@@ -302,8 +317,10 @@ pqAnimationViewWidget::pqAnimationViewWidget(QWidget* _parent) : QWidget(_parent
   hboxlayout->addWidget(this->Internal->LockEndTime);
   this->Internal->DurationLabel = new QLabel(this);
   hboxlayout->addWidget(this->Internal->DurationLabel);
-  this->Internal->Duration = new QSpinBox(this) << pqSetName("Duration");
-  this->Internal->Duration->setRange(1, (int)(~0u >> 1));
+  this->Internal->Duration = new QLineEdit(this) << pqSetName("Duration");
+  this->Internal->Duration->setMinimumWidth(30);
+  this->Internal->Duration->setValidator(
+    new QIntValidator(1, static_cast<int>(~0u >> 1), this->Internal->Duration));
   hboxlayout->addWidget(this->Internal->Duration);
   hboxlayout->addStretch();
 
@@ -444,10 +461,14 @@ void pqAnimationViewWidget::setScene(pqAnimationScene* scene)
       this, SLOT(updateTicks()));
     QObject::connect(scene, SIGNAL(playModeChanged()), 
       this, SLOT(updateSceneTime()));
+    QObject::connect(scene, SIGNAL(timeLabelChanged()),
+      this, SLOT(onTimeLabelChanged()));
+
     this->updateSceneTimeRange();
     this->updateSceneTime();
     this->updatePlayMode();
     this->updateTicks();
+    this->onTimeLabelChanged();
     }
 }
 
@@ -724,8 +745,8 @@ void pqAnimationViewWidget::updatePlayMode()
     this->Internal->DurationLabel->setEnabled(true);
     this->Internal->DurationLabel->setText("Duration:");
     this->Internal->DurationLink.addPropertyLink(
-      this->Internal->Duration, "value",
-      SIGNAL(valueChanged(int)), this->Internal->Scene->getProxy(),
+      this->Internal->Duration, "text",
+      SIGNAL(editingFinished()), this->Internal->Scene->getProxy(),
       this->Internal->Scene->getProxy()->GetProperty("Duration"));
     }
   else if(mode == "Sequence")
@@ -738,8 +759,8 @@ void pqAnimationViewWidget::updatePlayMode()
     this->Internal->DurationLabel->setEnabled(true);
     this->Internal->DurationLabel->setText("No. Frames:");
     this->Internal->DurationLink.addPropertyLink(
-      this->Internal->Duration, "value",
-      SIGNAL(valueChanged(int)), this->Internal->Scene->getProxy(),
+      this->Internal->Duration, "text",
+      SIGNAL(editingFinished()), this->Internal->Scene->getProxy(),
       this->Internal->Scene->getProxy()->GetProperty("NumberOfFrames"));
     }
   else if(mode == "Snap To TimeSteps")
@@ -968,4 +989,22 @@ void pqAnimationViewWidget::createPythonTrack()
   qCritical() << "Python support not enabled. Please recompile ParaView "
     "with Python enabled.";
 #endif
+}
+
+//-----------------------------------------------------------------------------
+void pqAnimationViewWidget::onTimeLabelChanged()
+{
+  QString timeName = "Time";
+  if(this->Internal->Scene)
+    {
+    timeName =
+        pqSMAdaptor::getElementProperty(
+          this->Internal->Scene->getServer()->getTimeKeeper()->getProxy()->
+          GetProperty("TimeLabel")).toString();
+    }
+
+  // Update labels
+  this->Internal->TimeLabel->setText(timeName);
+  this->Internal->StartTimeLabel->setText(QString("Start %1:").arg(timeName));
+  this->Internal->EndTimeLabel->setText(QString("End %1:").arg(timeName));
 }

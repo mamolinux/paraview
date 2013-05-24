@@ -73,12 +73,13 @@
 #include "vtkDoubleArray.h"
 #include "vtkSmartPointer.h"
 
-#ifdef VTK_USE_MPI
+#ifdef PARAVIEW_USE_MPI
 #include "vtkMultiProcessController.h"
 vtkCxxSetObjectMacro(vtkH5PartReader, Controller, vtkMultiProcessController);
 #endif
 
 #include <algorithm>
+#include <functional>
 
 #include "H5Part.h"
 //----------------------------------------------------------------------------
@@ -167,7 +168,7 @@ vtkH5PartReader::vtkH5PartReader()
   this->SetXarray("Coords_0");
   this->SetYarray("Coords_1");
   this->SetZarray("Coords_2");
-#ifdef VTK_USE_MPI
+#ifdef PARAVIEW_USE_MPI
   this->Controller = NULL;
   this->SetController(vtkMultiProcessController::GetGlobalController());
 #endif
@@ -191,7 +192,7 @@ vtkH5PartReader::~vtkH5PartReader()
   this->PointDataArraySelection->Delete();
   this->PointDataArraySelection = 0;
 
-#ifdef VTK_USE_MPI
+#ifdef PARAVIEW_USE_MPI
   this->SetController(NULL);
 #endif
 }
@@ -307,7 +308,7 @@ int vtkH5PartReader::RequestInformation(
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
   outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(), -1);
 
-#ifdef VTK_USE_MPI
+#ifdef PARAVIEW_USE_MPI
   if (this->Controller)
     {
     this->UpdatePiece = this->Controller->GetLocalProcessId();
@@ -572,7 +573,7 @@ int vtkH5PartReader::RequestData(
   // get the ouptut
   vtkPolyData *output = vtkPolyData::SafeDownCast(outInfo->Get(vtkDataObject::DATA_OBJECT()));
   //
-#ifdef VTK_USE_MPI
+#ifdef PARAVIEW_USE_MPI
   if (this->Controller &&
       (this->UpdatePiece != this->Controller->GetLocalProcessId() ||
        this->UpdateNumPieces != this->Controller->GetNumberOfProcesses()))
@@ -680,9 +681,9 @@ int vtkH5PartReader::RequestData(
   //
   this->TimeOutOfRange = 0;
   this->ActualTimeStep = this->TimeStep;
-  if (outInfo->Has(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS()))
+  if (outInfo->Has(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEP()))
     {
-    double requestedTimeValue = outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEPS())[0];
+    double requestedTimeValue = outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEP());
     this->ActualTimeStep = std::find_if(
       this->TimeStepValues.begin(), this->TimeStepValues.end(),
       std::bind2nd( H5PartToleranceCheck( this->TimeStepTolerance ), requestedTimeValue ))
@@ -692,7 +693,7 @@ int vtkH5PartReader::RequestData(
       {
       this->TimeOutOfRange = 1;
       }
-    output->GetInformation()->Set(vtkDataObject::DATA_TIME_STEPS(), &requestedTimeValue, 1);
+    output->GetInformation()->Set(vtkDataObject::DATA_TIME_STEP(), requestedTimeValue);
     }
   else
     {
@@ -706,7 +707,7 @@ int vtkH5PartReader::RequestData(
       {
       timevalue[0] = this->TimeStepValues[0];
       }
-    output->GetInformation()->Set(vtkDataObject::DATA_TIME_STEPS(), &timevalue[0], 1);
+    output->GetInformation()->Set(vtkDataObject::DATA_TIME_STEP(), timevalue[0]);
     }
 
   if (this->TimeOutOfRange && this->MaskOutOfTimeRangeOutput)

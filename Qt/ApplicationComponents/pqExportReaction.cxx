@@ -33,8 +33,19 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqActiveObjects.h"
 #include "pqCoreUtilities.h"
-#include "pqViewExporterManager.h"
 #include "pqFileDialog.h"
+#include "pqProxyWidget.h"
+#include "pqViewExporterManager.h"
+
+#include "vtkSMExporterProxy.h"
+#include "vtkSMProperty.h"
+
+#include <QtGui/QCheckBox>
+#include <QtGui/QDialog>
+#include <QtGui/QDialogButtonBox>
+#include <QtGui/QFormLayout>
+#include <QtGui/QLabel>
+#include <QtGui/QVBoxLayout>
 
 //-----------------------------------------------------------------------------
 pqExportReaction::pqExportReaction(QAction* parentObject)
@@ -78,7 +89,45 @@ void pqExportReaction::exportActiveView()
   if (file_dialog.exec() == QDialog::Accepted &&
     file_dialog.getSelectedFiles().size() > 0)
     {
-    if (!this->Exporter->write(file_dialog.getSelectedFiles()[0]))
+    vtkSMExporterProxy *proxy = this->Exporter->proxyForFile(
+      file_dialog.getSelectedFiles().first());
+
+    if (!proxy)
+      {
+      qCritical("Couldn't handle export filename.");
+      return;
+      }
+
+    QPointer<pqProxyWidget> proxyWidget = new pqProxyWidget(proxy);
+    proxyWidget->setApplyChangesImmediately(true);
+
+    // Show a configuration dialog if options are available:
+    if (proxyWidget->filterWidgets(true))
+      {
+      QDialog dialog(pqCoreUtilities::mainWidget());
+      QVBoxLayout* vbox = new QVBoxLayout(&dialog);
+      vbox->addWidget(proxyWidget);
+
+      QDialogButtonBox bbox(QDialogButtonBox::Save|QDialogButtonBox::Cancel);
+      connect(&bbox, SIGNAL(accepted()), &dialog, SLOT(accept()));
+      connect(&bbox, SIGNAL(rejected()), &dialog, SLOT(reject()));
+      vbox->addWidget(&bbox);
+
+      dialog.setWindowTitle(tr("Export Options"));
+
+      // Show the dialog:
+      int dialogCode = dialog.exec();
+
+      if (static_cast<QDialog::DialogCode>(dialogCode) == QDialog::Rejected)
+        {
+        proxy->Delete();
+        return;
+        }
+      }
+
+    delete proxyWidget;
+
+    if (!this->Exporter->write(proxy))
       {
       qCritical("Failed to export correctly.");
       }

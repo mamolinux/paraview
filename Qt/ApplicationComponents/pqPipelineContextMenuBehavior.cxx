@@ -35,19 +35,28 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqApplicationCore.h"
 #include "pqEditColorMapReaction.h"
 #include "pqPipelineRepresentation.h"
+#include "pqMultiBlockInspectorPanel.h"
 #include "pqRenderView.h"
 #include "pqScalarsToColors.h"
 #include "pqServerManagerModel.h"
 #include "pqSetName.h"
 #include "pqSMAdaptor.h"
 #include "pqUndoStack.h"
+#include "pqSelectionManager.h"
+#include "pqPVApplicationCore.h"
 #include "vtkSMProxy.h"
+#include "vtkPVDataInformation.h"
+#include "vtkPVCompositeDataInformation.h"
+#include "vtkSMPropertyHelper.h"
+#include "vtkSMSourceProxy.h"
 
 #include <QWidget>
 #include <QAction>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QRegExp>
+#include <QApplication>
+#include <QColorDialog>
 
 namespace
 {
@@ -69,7 +78,23 @@ namespace
       }
     return false;
     }
-};
+
+  pqMultiBlockInspectorPanel* getMultiBlockInspectorPanel()
+  {
+    // get multi-block inspector panel
+    pqMultiBlockInspectorPanel *panel = 0;
+    foreach(QWidget *widget, qApp->topLevelWidgets())
+      {
+      panel = widget->findChild<pqMultiBlockInspectorPanel *>();
+
+      if(panel)
+        {
+        break;
+        }
+      }
+    return panel;
+  }
+}
 
 //-----------------------------------------------------------------------------
 pqPipelineContextMenuBehavior::pqPipelineContextMenuBehavior(QObject* parentObject)
@@ -128,8 +153,9 @@ bool pqPipelineContextMenuBehavior::eventFilter(QObject* caller, QEvent* e)
           // we need to flip Y.
           int height = senderWidget->size().height();
           pos[1] = height - pos[1];
-          this->PickedRepresentation = view->pick(pos);
-          this->buildMenu(this->PickedRepresentation);
+          unsigned int blockIndex = 0;
+          this->PickedRepresentation = view->pickBlock(pos, blockIndex);
+          this->buildMenu(this->PickedRepresentation, blockIndex);
           this->Menu->popup(senderWidget->mapToGlobal(newPos));
           }
         }
@@ -141,14 +167,121 @@ bool pqPipelineContextMenuBehavior::eventFilter(QObject* caller, QEvent* e)
 }
 
 //-----------------------------------------------------------------------------
-void pqPipelineContextMenuBehavior::buildMenu(pqDataRepresentation* repr)
+void pqPipelineContextMenuBehavior::buildMenu(pqDataRepresentation* repr,
+                                              unsigned int blockIndex)
 {
   pqRenderView* view = qobject_cast<pqRenderView*>(
     pqActiveObjects::instance().activeView());  
 
+  // get currently selected block ids
+  this->PickedBlocks.clear();
+
+  bool picked_block_in_selected_blocks = false;
+  pqSelectionManager *selectionManager =
+    pqPVApplicationCore::instance()->selectionManager();
+  if(selectionManager)
+    {
+    pqOutputPort *port = selectionManager->getSelectedPort();
+    if(port)
+      {
+      vtkSMSourceProxy *activeSelection = port->getSelectionInput();
+      if(activeSelection &&
+         strcmp(activeSelection->GetXMLName(), "BlockSelectionSource") == 0)
+        {
+        vtkSMPropertyHelper blocksProp(activeSelection, "Blocks");
+        QVector <vtkIdType> vblocks;
+        vblocks.resize(blocksProp.GetNumberOfElements());
+        blocksProp.Get(&vblocks[0], blocksProp.GetNumberOfElements());
+        foreach (const vtkIdType &index, vblocks)
+          {
+          if (index >= 0)
+            {
+            if (static_cast<unsigned int>(index) == blockIndex)
+              {
+              picked_block_in_selected_blocks = true;
+              }
+            this->PickedBlocks.push_back(static_cast<unsigned int>(index));
+            }
+          }
+        }
+      }
+    }
+
+  if (!picked_block_in_selected_blocks)
+    {
+    // the block that was clicked on is not one of the currently selected
+    // block so actions should only affect that block
+    this->PickedBlocks.clear();
+    this->PickedBlocks.append(static_cast<unsigned int>(blockIndex));
+    }
+
   if (repr)
     {
     this->Menu->clear();
+
+    vtkPVDataInformation *info = repr->getInputDataInformation();
+    vtkPVCompositeDataInformation *compositeInfo = info->GetCompositeDataInformation();
+    if(compositeInfo && compositeInfo->GetDataIsComposite())
+      {
+      bool multipleBlocks = this->PickedBlocks.size() > 1;
+
+      if(multipleBlocks)
+        {
+        this->Menu->addAction(QString("%1 Blocks").arg(this->PickedBlocks.size()));
+        }
+      else
+        {
+        QString blockName = this->lookupBlockName(blockIndex);
+        this->Menu->addAction(QString("Block '%1'").arg(blockName));
+        }
+      this->Menu->addSeparator();
+
+      QAction *hideBlockAction =
+        this->Menu->addAction(QString("Hide Block%1").arg(multipleBlocks ? "s" : ""));
+      this->connect(hideBlockAction, SIGNAL(triggered()),
+                    this, SLOT(hideBlock()));
+
+      QAction *showOnlyBlockAction =
+        this->Menu->addAction(QString("Show Only Block%1").arg(multipleBlocks ? "s" : ""));
+      this->connect(showOnlyBlockAction, SIGNAL(triggered()),
+                    this, SLOT(showOnlyBlock()));
+
+      QAction *unsetVisibilityAction =
+        this->Menu->addAction(QString("Unset Block %1")
+            .arg(multipleBlocks ? "Visibilities" : "Visibility"));
+      this->connect(unsetVisibilityAction, SIGNAL(triggered()),
+                    this, SLOT(unsetBlockVisibility()));
+
+      this->Menu->addSeparator();
+
+      QAction *setBlockColorAction =
+        this->Menu->addAction(QString("Set Block Color%1")
+          .arg(multipleBlocks ? "s" : ""));
+      this->connect(setBlockColorAction, SIGNAL(triggered()),
+                    this, SLOT(setBlockColor()));
+
+      QAction *unsetBlockColorAction =
+        this->Menu->addAction(QString("Unset Block Color%1")
+          .arg(multipleBlocks ? "s" : ""));
+      this->connect(unsetBlockColorAction, SIGNAL(triggered()),
+                    this, SLOT(unsetBlockColor()));
+
+      this->Menu->addSeparator();
+
+      QAction *setBlockOpacityAction =
+        this->Menu->addAction(QString("Set Block %1")
+          .arg(multipleBlocks ? "Opacities" : "Opacity"));
+      this->connect(setBlockOpacityAction, SIGNAL(triggered()),
+                    this, SLOT(setBlockOpacity()));
+
+      QAction *unsetBlockOpacityAction =
+        this->Menu->addAction(QString("Unset Block %1")
+            .arg(multipleBlocks ? "Opacities" : "Opacity"));
+      this->connect(unsetBlockOpacityAction, SIGNAL(triggered()),
+                    this, SLOT(unsetBlockOpacity()));
+
+      this->Menu->addSeparator();
+      }
 
     QAction* action;
     action = this->Menu->addAction("Hide");
@@ -323,5 +456,132 @@ void pqPipelineContextMenuBehavior::hide()
     repr->setVisible(false);
     repr->renderViewEventually();
     END_UNDO_SET();
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineContextMenuBehavior::hideBlock()
+{
+  QAction *action = qobject_cast<QAction *>(sender());
+  if(!action)
+    {
+    return;
+    }
+
+  pqMultiBlockInspectorPanel *panel = getMultiBlockInspectorPanel();
+  if (panel)
+    {
+    panel->setBlockVisibility(this->PickedBlocks, false);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineContextMenuBehavior::showOnlyBlock()
+{
+  QAction *action = qobject_cast<QAction *>(sender());
+  if(!action)
+    {
+    return;
+    }
+
+  pqMultiBlockInspectorPanel *panel = getMultiBlockInspectorPanel();
+  if (panel)
+    {
+    panel->showOnlyBlocks(this->PickedBlocks);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineContextMenuBehavior::unsetBlockVisibility()
+{
+  QAction *action = qobject_cast<QAction *>(sender());
+  if(!action)
+    {
+    return;
+    }
+
+  pqMultiBlockInspectorPanel *panel = getMultiBlockInspectorPanel();
+  if(panel)
+    {
+    panel->clearBlockVisibility(this->PickedBlocks);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineContextMenuBehavior::setBlockColor()
+{
+  QAction *action = qobject_cast<QAction *>(sender());
+  if(!action)
+    {
+    return;
+    }
+
+  pqMultiBlockInspectorPanel *panel = getMultiBlockInspectorPanel();
+  if (panel)
+    {
+    QColor color = QColorDialog::getColor(Qt::gray);
+    panel->setBlockColor(this->PickedBlocks, color);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineContextMenuBehavior::unsetBlockColor()
+{
+  QAction *action = qobject_cast<QAction *>(sender());
+  if(!action)
+    {
+    return;
+    }
+
+  pqMultiBlockInspectorPanel *panel = getMultiBlockInspectorPanel();
+  if(panel)
+    {
+    panel->clearBlockColor(this->PickedBlocks);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineContextMenuBehavior::setBlockOpacity()
+{
+  QAction *action = qobject_cast<QAction *>(sender());
+  if(!action)
+    {
+    return;
+    }
+
+  pqMultiBlockInspectorPanel *panel = getMultiBlockInspectorPanel();
+  if(panel)
+    {
+    panel->promptAndSetBlockOpacity(this->PickedBlocks);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void pqPipelineContextMenuBehavior::unsetBlockOpacity()
+{
+  QAction *action = qobject_cast<QAction *>(sender());
+  if(!action)
+    {
+    return;
+    }
+
+  pqMultiBlockInspectorPanel *panel = getMultiBlockInspectorPanel();
+  if(panel)
+    {
+    panel->clearBlockOpacity(this->PickedBlocks);
+    }
+}
+
+//-----------------------------------------------------------------------------
+QString pqPipelineContextMenuBehavior::lookupBlockName(unsigned int flatIndex) const
+{
+  pqMultiBlockInspectorPanel *panel = getMultiBlockInspectorPanel();
+  if(panel)
+    {
+    return panel->lookupBlockName(flatIndex);
+    }
+  else
+    {
+    return QString();
     }
 }

@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -32,11 +32,17 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef _pqPlotMatrixDisplayPanel_h
 #define _pqPlotMatrixDisplayPanel_h
 
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
 #include "pqDisplayPanel.h"
-#include "pqPlotSettingsModel.h"
 #include "pqPropertyLinks.h"
-#include "pqSignalAdaptors.h"
+
+#include <QModelIndex>
+
+class pqSignalAdaptorColor;
+class pqSignalAdaptorComboBox;
+class pqChartSeriesSettingsModel;
+class pqTreeView;
+class pqSignalAdaptorCompositeTreeWidget;
 
 class PQCOMPONENTS_EXPORT pqPlotMatrixDisplayPanel : public pqDisplayPanel
 {
@@ -46,18 +52,24 @@ public:
   pqPlotMatrixDisplayPanel(pqRepresentation *representation, QWidget *parent = NULL);
   ~pqPlotMatrixDisplayPanel();
 
-private slots:
+protected slots:
   void headerCheckStateChanged();
+
+private slots:
   void dataChanged(QModelIndex topLeft, QModelIndex bottomRight);
+  /// Reloads the series list from the display.
+  void reloadSeries();
 
 private:
-  pqPlotSettingsModel* SettingsModel;
+  pqChartSeriesSettingsModel* SettingsModel;
   pqPropertyLinks Links;
   pqSignalAdaptorColor *ActivePlotColorAdaptor;
   pqSignalAdaptorColor *ScatterPlotsColorAdaptor;
   pqSignalAdaptorColor *HistogramColorAdaptor;
   pqSignalAdaptorComboBox *ActivePlotMarkerStyleAdaptor;
   pqSignalAdaptorComboBox *ScatterPlotsMarkerStyleAdaptor;
+  pqTreeView *Series;
+  pqSignalAdaptorCompositeTreeWidget* CompositeIndexAdaptor;
 };
 
 #endif

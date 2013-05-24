@@ -33,7 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define __pqSpreadSheetViewDecorator_h
 
 #include <QObject>
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
 
 class pqSpreadSheetView;
 class pqOutputPort;
@@ -55,6 +55,9 @@ protected slots:
   void currentIndexChanged(pqOutputPort*);
   void showing(pqDataRepresentation*);
   void displayPrecisionChanged(int);
+  void showToggleColumnPopupMenu();
+  void updateColumnVisibility();
+  void toggleCellConnectivity();
   
 protected:
   pqSpreadSheetView* Spreadsheet;

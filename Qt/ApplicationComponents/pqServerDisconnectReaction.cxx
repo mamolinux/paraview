@@ -39,14 +39,20 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqServer.h"
 #include "pqServerManagerModel.h"
 
-#include "vtkSMSession.h"
-
 #include <QMessageBox>
 
 //-----------------------------------------------------------------------------
 pqServerDisconnectReaction::pqServerDisconnectReaction(QAction* parentObject)
   : Superclass(parentObject)
 {
+  this->UpdateTimer.setInterval(500);
+  this->UpdateTimer.setSingleShot(true);
+
+  QObject::connect(&pqActiveObjects::instance(), SIGNAL(serverChanged(pqServer*)),
+    &this->UpdateTimer, SLOT(start()));
+  QObject::connect(&this->UpdateTimer, SIGNAL(timeout()),
+    this, SLOT(updateState()));
+  this->updateState();
 }
 
 //-----------------------------------------------------------------------------
@@ -80,8 +86,20 @@ void pqServerDisconnectReaction::disconnectFromServer()
   pqServer* server = pqActiveObjects::instance().activeServer();
   if (server)
     {
-    server->session()->PreDisconnection();
     core->getObjectBuilder()->removeServer(server);
     }
 }
 
+//-----------------------------------------------------------------------------
+void pqServerDisconnectReaction::updateState()
+{
+  this->parentAction()->setEnabled(
+    pqActiveObjects::instance().activeServer() != NULL);
+}
+
+//-----------------------------------------------------------------------------
+void pqServerDisconnectReaction::onTriggered()
+{
+  this->parentAction()->setEnabled(false);
+  pqServerDisconnectReaction::disconnectFromServerWithWarning();
+}

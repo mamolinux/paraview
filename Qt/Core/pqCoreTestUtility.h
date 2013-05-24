@@ -33,7 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef _pqCoreTestUtility_h
 #define _pqCoreTestUtility_h
 
-#include "pqCoreExport.h"
+#include "pqCoreModule.h"
 #include "pqTestUtility.h"
 #include <vtkIOStream.h>
 #include <QStringList>
@@ -101,7 +101,8 @@ public:
                            const QSize& size = QSize(300, 300));
 
   static bool CompareView(pqView* curView,
-    const QString& referenceImage, double threshold, const QString& tempDirectory);
+    const QString& referenceImage, double threshold, const QString& tempDirectory,
+    const QSize& size=QSize());
 
 private:
   QStringList TestFilenames;

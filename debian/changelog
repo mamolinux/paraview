@@ -1,9 +1,48 @@
-paraview (3.14.1-7.1) UNRELEASED; urgency=low
+paraview (4.0.0~rc1-1) unstable; urgency=low
 
+  [ Anton Gladky ]
+  * [139fbb1] Update email.
+  * [70b36d7] Imported Upstream version 4.0.0~rc1
+  * [a9c43ce] Remove applied by upstream patch.
+  * [9a0ff86] Enable FFMPEG-support.
+  * [036f281] Fix compilation against FFMPEG.
+
+  [ Mathieu Malaterre ]
   * Remove self from maint list
   * Remove deprecated DMUA flag
 
- -- Mathieu Malaterre <malat@debian.org>  Fri, 15 Mar 2013 16:44:49 +0100
+ -- Anton Gladky <gladk@debian.org>  Fri, 24 May 2013 22:29:19 +0200
+
+paraview (3.98.2~git201306024.904e8ad-1~exp1) experimental; urgency=low
+
+  * [5a831f3] Remove useless links. (Closes: #696637)
+  * [1215b9e] Remove some patches.
+  * [495c493] Imported Upstream version 3.98.2~git201306024.904e8ad. 
+              (Closes: #697347)
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 02 May 2013 21:53:52 +0200
+
+paraview (3.98.0-1~exp1) experimental; urgency=low
+
+  * [f77524a] Imported Upstream version 3.98.0
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Mon, 03 Dec 2012 23:45:25 +0100
+
+paraview (3.98~rc3-1~exp1) experimental; urgency=low
+
+  * [65ee5c1] Remove qt4-dev-tools from Depends of paraview. 
+              Thanks to Torquil Macdonald Sørensen <torquil@gmail.com>
+  * [ec2f02b] Imported Upstream version 3.98~rc3
+  * [4f57393] Update/remove patches.
+  * [e48acbc] Add mpi-default-bin to Build-Depends
+  * [2951b8b] Update watch-file. Thanks to Bart Martens <bartm@debian.org>.
+  * [100ae82] Remove obselete flag DM-Upload-Allowed.
+  * [15fe78e] Override rpath-issue. Seems the problem somewhere 
+              in cmake or openmpi.
+  * [1feabd0] Install Book.
+  * [8a4b47b] Install plugins into the correct place.
+
+ -- Anton Gladky <gladky.anton@gmail.com>  Mon, 26 Nov 2012 19:43:17 +0100
 
 paraview (3.14.1-7) unstable; urgency=low
 

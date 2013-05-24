@@ -76,8 +76,8 @@ pqPythonDialog::pqPythonDialog(QWidget* Parent) :
   QObject::connect(
     this->Implementation->Ui.reset,
     SIGNAL(clicked()),
-    this,
-    SLOT(initializeInterpretor()));                
+    this->Implementation->Ui.shellWidget,
+    SLOT(reset()));
 
   QObject::connect(
     this->Implementation->Ui.shellWidget,
@@ -112,10 +112,10 @@ pqPythonDialog::~pqPythonDialog()
   delete Implementation;
 }
 
-void pqPythonDialog::closeEvent(QCloseEvent *event)
+void pqPythonDialog::closeEvent(QCloseEvent *e)
 {
   pqApplicationCore::instance()->settings()->saveState(*this, "PythonDialog");
-  event->accept();
+  e->accept();
 }
 
 pqPythonShell* pqPythonDialog::shell()
@@ -152,11 +152,12 @@ void pqPythonDialog::runScript(const QStringList& files)
       QByteArray code = file.readAll();
 
       QString script =
+      "current_script_path = '%1'\n"
       "try:\n"
       "  paraview.smtrace\n"
-      "  paraview.smtrace.trace_save_execute_script('''%1''')\n"
+      "  paraview.smtrace.trace_save_execute_script('''%2''')\n"
       "except AttributeError: pass\n";
-      this->Implementation->Ui.shellWidget->executeScript(script.arg(code.data()));
+      this->Implementation->Ui.shellWidget->executeScript(script.arg(files[i]).arg(code.data()));
 
       this->Implementation->Ui.shellWidget->executeScript(code.data());
 
@@ -188,10 +189,3 @@ void pqPythonDialog::clearConsole()
 {
   this->Implementation->Ui.shellWidget->clear();
 }
-
-void pqPythonDialog::initializeInterpretor()
-{
-  this->Implementation->Ui.shellWidget->initializeInterpretor();
-  emit this->interpreterInitialized();
-}
-

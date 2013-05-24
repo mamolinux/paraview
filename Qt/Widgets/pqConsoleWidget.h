@@ -33,7 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef _pqConsoleWidget_h
 #define _pqConsoleWidget_h
 
-#include "QtWidgetsExport.h"
+#include "pqWidgetsModule.h"
 
 #include <QWidget>
 #include <QTextCharFormat>
@@ -48,7 +48,7 @@ class pqConsoleWidgetCompleter;
   
   \sa pqPythonShell, pqOutputWindow
 */
-class QTWIDGETS_EXPORT pqConsoleWidget :
+class PQWIDGETS_EXPORT pqConsoleWidget :
   public QWidget
 {
   Q_OBJECT
@@ -102,10 +102,16 @@ private:
   class pqImplementation;
   pqImplementation* const Implementation;
   friend class pqImplementation;
+
+  friend class pqConsoleWidgetEventPlayer;
+
+  /// Prints and executes the command. Used by pqConsoleWidgetEventPlayer for
+  /// text playback.
+  void printAndExecuteCommand(const QString& text);
 };
 
 
-class QTWIDGETS_EXPORT pqConsoleWidgetCompleter : public QCompleter
+class PQWIDGETS_EXPORT pqConsoleWidgetCompleter : public QCompleter
 {
 public:
 

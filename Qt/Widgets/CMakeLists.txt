@@ -1,17 +1,34 @@
-PROJECT (QtWidgets)
-
-# Any build configured headers should be added to this 
-# variable so that they also get installed.
-SET (dynamicHeaders)
-
-INCLUDE_DIRECTORIES(
-  ${QtWidgets_SOURCE_DIR}
-  ${QtWidgets_BINARY_DIR}
-  ${QT_QTDESIGNER_INCLUDE_DIR}
-)
-
-## Add the source (*.cxx,*.h) files here.
-SET(QtWidgets_SRCS
+#==========================================================================
+#
+#     Program: ParaView
+#
+#     Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
+#     All rights reserved.
+#
+#     ParaView is a free software; you can redistribute it and/or modify it
+#     under the terms of the ParaView license version 1.2.
+#
+#     See License_v1.2.txt for the full ParaView license.
+#     A copy of this license can be obtained by contacting
+#     Kitware Inc.
+#     28 Corporate Drive
+#     Clifton Park, NY 12065
+#     USA
+#
+#  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+#  ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+#  LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+#  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHORS OR
+#  CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+#  EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+#  PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+#  PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+#  LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+#  NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+#  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+#
+#==========================================================================
+set(Module_SRCS
   pqAnimationKeyFrame.cxx
   pqAnimationKeyFrame.h
   pqAnimationModel.cxx
@@ -40,16 +57,24 @@ SET(QtWidgets_SRCS
   pqConnect.h
   pqConsoleWidget.cxx
   pqConsoleWidget.h
+  pqConsoleWidgetEventPlayer.cxx
+  pqConsoleWidgetEventPlayer.h
+  pqConsoleWidgetEventTranslator.cxx
+  pqConsoleWidgetEventTranslator.h
   pqDelimitedTextParser.cxx
   pqDelimitedTextParser.h
+  pqDoubleRangeDialog.cxx
+  pqDoubleRangeDialog.h
   pqDoubleRangeWidget.cxx
   pqDoubleRangeWidget.h
   pqDoubleSpinBox.cxx
   pqDoubleSpinBox.h
+  pqExpanderButton.cxx
+  pqExpanderButton.h
   pqFlatTreeView.cxx
   pqFlatTreeView.h
-  pqIntRangeWidget.cxx
-  pqIntRangeWidget.h
+  pqHelpWindow.cxx
+  pqHelpWindow.h
   pqLineEdit.cxx
   pqLineEdit.h
   pqListWidgetCheckHelper.cxx
@@ -74,32 +99,29 @@ SET(QtWidgets_SRCS
   pqSpinBox.h
   pqTreeView.cxx
   pqTreeView.h
-  pqTreeWidget.cxx
-  pqTreeWidget.h
+  pqTreeViewSelectionHelper.cxx
+  pqTreeViewSelectionHelper.h
   pqTreeWidgetCheckHelper.cxx
   pqTreeWidgetCheckHelper.h
+  pqTreeWidget.cxx
+  pqTreeWidget.h
   pqTreeWidgetItem.cxx
   pqTreeWidgetItem.h
   pqTreeWidgetItemObject.cxx
   pqTreeWidgetItemObject.h
   pqTreeWidgetSelectionHelper.cxx
   pqTreeWidgetSelectionHelper.h
-  pqTreeViewSelectionHelper.cxx
-  pqTreeViewSelectionHelper.h
   pqWaitCursor.cxx
   pqWaitCursor.h
-  pqHelpWindow.cxx
-  pqHelpWindow.h
-  QtWidgetsExport.h
-  QtWidgetsPlugin.cxx
-  QtWidgetsPlugin.h
+#  QtWidgetsPlugin.cxx
+#  QtWidgetsPlugin.h
 )
 
 ##########################################################################
 ## Add the header files that need to moc processed.
 
 QT4_WRAP_CPP(QtWidgets_MOC_SOURCES
-  QtWidgetsPlugin.h
+#  QtWidgetsPlugin.h
 
   pqAnimationKeyFrame.h
   pqAnimationModel.h
@@ -112,12 +134,15 @@ QT4_WRAP_CPP(QtWidgets_MOC_SOURCES
   pqCollapsedGroup.h
   pqColorChooserButton.h
   pqColorTableModel.h
+  pqConsoleWidgetEventPlayer.h
+  pqConsoleWidgetEventTranslator.h
   pqConsoleWidget.h
   pqDelimitedTextParser.h
+  pqDoubleRangeDialog.h
   pqDoubleRangeWidget.h
   pqDoubleSpinBox.h
+  pqExpanderButton.h
   pqFlatTreeView.h
-  pqIntRangeWidget.h
   pqLineEdit.h
   pqListWidgetCheckHelper.h
   pqListWidgetItemObject.h
@@ -139,8 +164,9 @@ QT4_WRAP_CPP(QtWidgets_MOC_SOURCES
 ##########################################################################
 ## Add *.ui files to be uic processed.
 SET(QtWidgets_UI_FORMS
-  Resources/UI/pqQuickLaunchDialog.ui
+  Resources/UI/pqExpanderButton.ui
   Resources/UI/pqHelpWindow.ui
+  Resources/UI/pqQuickLaunchDialog.ui
 )
 
 QT4_WRAP_UI(QtWidgets_UI_BUILT_SOURCES
@@ -157,7 +183,6 @@ QT4_ADD_RESOURCES(RCS_SOURCES
   ${UI_RESOURCES}
 )
 
-
 SOURCE_GROUP("Resources" FILES
   ${UI_RESOURCES}
   ${QtWidgets_UI_FORMS}
@@ -169,71 +194,67 @@ SOURCE_GROUP("Generated" FILES
   ${QtWidgets_UI_BUILT_SOURCES}
 )
 
-SET(QT_WIDGETS_ALL_SRCS ${QtWidgets_SRCS} ${QtWidgets_MOC_SOURCES}
+SET(QT_WIDGETS_ALL_SRCS ${Module_SRCS} ${QtWidgets_MOC_SOURCES}
   ${RCS_SOURCES} ${QtWidgets_UI_BUILT_SOURCES})
 
 ##########################################################################
-VTK_ADD_LIBRARY(pqWidgets ${QT_WIDGETS_ALL_SRCS})
+# import Qt4 build settings
 
+# Option to disable WebKit since QtWebkit has build issues on certain platforms.
+option(PQWIDGETS_DISABLE_QTWEBKIT "Disable use of QtWebKit." OFF)
+mark_as_advanced(PQWIDGETS_DISABLE_QTWEBKIT)
 
-## Widgets does not depend on VTK/ParaView. Only Qt.
-TARGET_LINK_LIBRARIES(pqWidgets
-  ${QT_LIBRARIES}  
-)
+set(QT_USE_QTNETWORK 1)
+set(QT_USE_QTHELP 1)
 
-if(APPLE)
-  TARGET_LINK_LIBRARIES(pqWidgets ${QT_QTCLUCENE_LIBRARY})
-  if(VTK_USE_CARBON)
-    TARGET_LINK_LIBRARIES(pqWidgets "-framework Carbon")
-  endif(VTK_USE_CARBON)
-  if(VTK_USE_COCOA)
-   TARGET_LINK_LIBRARIES(pqWidgets "-framework Cocoa")
-  endif(VTK_USE_COCOA)
-endif(APPLE)
+if (PQWIDGETS_DISABLE_QTWEBKIT)
+  set (QT_USE_QTWEBKIT 0)
+else()
+  set(QT_USE_QTWEBKIT 1)
+endif()
 
+find_package(Qt4 REQUIRED QUIET)
+include(${QT_USE_FILE})
 
-SET(QTWIDGETS_BUILD_SHARED_LIBS "${BUILD_SHARED_LIBS}")
-CONFIGURE_FILE("${CMAKE_CURRENT_SOURCE_DIR}/QtWidgetsExport.h.in"
-               "${CMAKE_CURRENT_BINARY_DIR}/QtWidgetsExport.h")
-SET(dynamicHeaders
-    "${dynamicHeaders};${CMAKE_CURRENT_BINARY_DIR}/QtWidgetsExport.h")
+# Setting this variable ensures that any module depending on pqWidgets
+# automatically inherits the Qt include dirs.
+set (${vtk-module}_INCLUDE_DIRS
+  ${QT_INCLUDES})
 
-IF(NOT PV_INSTALL_NO_LIBRARIES)
-  INSTALL(TARGETS pqWidgets
-    EXPORT ${PV_INSTALL_EXPORT_NAME}
-    RUNTIME DESTINATION ${PV_INSTALL_BIN_DIR} COMPONENT Runtime
-    LIBRARY DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Runtime
-    ARCHIVE DESTINATION ${PV_INSTALL_LIB_DIR} COMPONENT Development)
-ENDIF()
+set(${vtk-module}_NO_HeaderTest 1)
 
-IF (NOT PV_INSTALL_NO_DEVELOPMENT)
-  # Headers
-  GLOB_INSTALL_DEVELOPMENT(
-      ${CMAKE_CURRENT_SOURCE_DIR}
-      ${PV_INSTALL_INCLUDE_DIR} 
-      "*.h;*.hxx;*.txx")
-  INSTALL(
-      FILES ${dynamicHeaders}
-      DESTINATION ${PV_INSTALL_INCLUDE_DIR}
-      COMPONENT Development)
-  # QT resources
-  SET(resPath "${CMAKE_CURRENT_SOURCE_DIR}/Resources/UI")
-  GLOB_INSTALL_DEVELOPMENT(
-    "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${PV_INSTALL_INCLUDE_DIR}/Qt/Widgets/Resources/UI"
-    "${resPath}/*.ui")
-  SET(resPath "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icons")
-  GLOB_INSTALL_DEVELOPMENT(
-    "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${PV_INSTALL_INCLUDE_DIR}/Qt/Widgets/Resources/Icons"
-    "${resPath}/*.ico;${resPath}/*.png;${resPath}/*.svg;${resPath}/*.xpm;${resPath}/*.rc")
-  SET(resPath "${CMAKE_CURRENT_SOURCE_DIR}/Resources")
-  GLOB_INSTALL_DEVELOPMENT(
-    "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${PV_INSTALL_INCLUDE_DIR}/Qt/Widgets/Resources"
-    "${resPath}/*.ui;${resPath}/*.ico;${resPath}/*.png;${resPath}/*.svg;${resPath}/*.xpm;${resPath}/*.rc;${resPath}/*.qrc")
-ENDIF (NOT PV_INSTALL_NO_DEVELOPMENT)
+vtk_module_library(${vtk-module} ${QT_WIDGETS_ALL_SRCS})
+target_link_libraries(${vtk-module} ${QT_LIBRARIES})
 
-IF(BUILD_TESTING)
-  ADD_SUBDIRECTORY(Testing)
-ENDIF(BUILD_TESTING)
+if (PQWIDGETS_DISABLE_QTWEBKIT)
+  set_target_properties(${vtk-module}
+    PROPERTIES DEFINE_SYMBOL PQWIDGETS_DISABLE_QTWEBKIT)
+endif()
+
+#IF (NOT PV_INSTALL_NO_DEVELOPMENT)
+#  # Headers
+#  GLOB_INSTALL_DEVELOPMENT(
+#      ${CMAKE_CURRENT_SOURCE_DIR}
+#      ${PV_INSTALL_INCLUDE_DIR} 
+#      "*.h;*.hxx;*.txx")
+#  INSTALL(
+#      FILES ${dynamicHeaders}
+#      DESTINATION ${PV_INSTALL_INCLUDE_DIR}
+#      COMPONENT Development)
+#  # QT resources
+#  SET(resPath "${CMAKE_CURRENT_SOURCE_DIR}/Resources/UI")
+#  GLOB_INSTALL_DEVELOPMENT(
+#    "${CMAKE_CURRENT_SOURCE_DIR}"
+#    "${PV_INSTALL_INCLUDE_DIR}/Qt/Widgets/Resources/UI"
+#    "${resPath}/*.ui")
+#  SET(resPath "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icons")
+#  GLOB_INSTALL_DEVELOPMENT(
+#    "${CMAKE_CURRENT_SOURCE_DIR}"
+#    "${PV_INSTALL_INCLUDE_DIR}/Qt/Widgets/Resources/Icons"
+#    "${resPath}/*.ico;${resPath}/*.png;${resPath}/*.svg;${resPath}/*.xpm;${resPath}/*.rc")
+#  SET(resPath "${CMAKE_CURRENT_SOURCE_DIR}/Resources")
+#  GLOB_INSTALL_DEVELOPMENT(
+#    "${CMAKE_CURRENT_SOURCE_DIR}"
+#    "${PV_INSTALL_INCLUDE_DIR}/Qt/Widgets/Resources"
+#    "${resPath}/*.ui;${resPath}/*.ico;${resPath}/*.png;${resPath}/*.svg;${resPath}/*.xpm;${resPath}/*.rc;${resPath}/*.qrc")
+#ENDIF (NOT PV_INSTALL_NO_DEVELOPMENT)

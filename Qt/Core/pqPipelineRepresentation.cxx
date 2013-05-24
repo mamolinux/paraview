@@ -204,8 +204,8 @@ pqScalarOpacityFunction* pqPipelineRepresentation::getScalarOpacityFunction()
 {
   if (this->getRepresentationType().compare("Volume", Qt::CaseInsensitive) == 0)
     {
-    pqServerManagerModel* smmodel = 
-      pqApplicationCore::instance()->getServerManagerModel();
+    pqServerManagerModel* smmodel =
+        pqApplicationCore::instance()->getServerManagerModel();
     vtkSMProxy* opf = this->getScalarOpacityFunctionProxy();
 
     return (opf? smmodel->findItem<pqScalarOpacityFunction*>(opf): 0);
@@ -284,6 +284,25 @@ void pqPipelineRepresentation::setDefaultPropertyValues()
     return;
     }
 
+  // For some view all the default representation names may not exist
+  // therefore we need to filter them to match existing ones.
+  vtkSMPropertyHelper availableTypes(repr, "RepresentationTypesInfo");
+  const char* DEFAULT_OUTLINE = "Outline";
+  const char* DEFAULT_SURFACE = "Surface";
+  const char* DEFAULT_SLICE = "Slice";
+  if(availableTypes.GetNumberOfElements() == 1)
+    {
+    // All default value should be that UNIQUE possible choice
+    DEFAULT_OUTLINE = DEFAULT_SURFACE = DEFAULT_SLICE
+        = availableTypes.GetAsString(0);
+    }
+  else
+    {
+    // TODO if the issue arise
+    // We need to filter possible defaults with allowed value and if one of
+    // the default does not exist replace it with some allowed value
+    }
+
   pqSMAdaptor::setEnumerationProperty(repr->GetProperty("SelectionRepresentation"),
     "Wireframe");
   pqSMAdaptor::setElementProperty(repr->GetProperty("SelectionLineWidth"), 2);
@@ -333,7 +352,7 @@ void pqPipelineRepresentation::setDefaultPropertyValues()
        dataSetType == VTK_GENERIC_DATA_SET)
       {
       pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
-        "Surface");
+        DEFAULT_SURFACE);
       }
     else if (dataSetType == VTK_UNSTRUCTURED_GRID)
       {
@@ -341,7 +360,7 @@ void pqPipelineRepresentation::setDefaultPropertyValues()
         pqPipelineRepresentation::getUnstructuredGridOutlineThreshold()*1000000.0)
         {
         pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
-          "Outline");
+          DEFAULT_OUTLINE);
         }
       }
     else if (dataSetType == VTK_IMAGE_DATA)
@@ -355,12 +374,12 @@ void pqPipelineRepresentation::setDefaultPropertyValues()
         {
 
         pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
-          "Slice");
+          DEFAULT_SLICE);
         }
       else
         {
         pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
-          "Outline");
+          DEFAULT_OUTLINE);
         }
       }
     else if(dataSetType == VTK_RECTILINEAR_GRID ||
@@ -370,18 +389,18 @@ void pqPipelineRepresentation::setDefaultPropertyValues()
       if (ext[0] == ext[1] || ext[2] == ext[3] || ext[4] == ext[5])
         {
         pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
-          "Surface");
+          DEFAULT_SURFACE);
         }
       else
         {
         pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
-          "Outline");
+          DEFAULT_OUTLINE);
         }
       }
     else
       {
       pqSMAdaptor::setEnumerationProperty(repr->GetProperty("Representation"),
-        "Outline");
+        DEFAULT_OUTLINE);
       }
     }
   // Locate input display.
@@ -940,6 +959,7 @@ QList<QString> pqPipelineRepresentation::getColorFields()
   if (cellinfo)// && representation != vtkSMPVRepresentationProxy::VOLUME)
     {
     int dataSetType = -1;
+    int compositeDataType = -1;
     vtkPVDataInformation* dataInfo = NULL;
     if(this->getInput())
       {
@@ -948,12 +968,15 @@ QList<QString> pqPipelineRepresentation::getColorFields()
     if(dataInfo)
       {
       dataSetType = dataInfo->GetDataSetType();// get data set type
+      compositeDataType = dataInfo->GetCompositeDataSetType();
       }
 
-    if (representation.compare("Volume", Qt::CaseInsensitive) != 0 || (
-        dataSetType != VTK_UNIFORM_GRID &&
-        dataSetType != VTK_STRUCTURED_POINTS &&
-        dataSetType != VTK_IMAGE_DATA ))
+    if ((compositeDataType == VTK_OVERLAPPING_AMR) ||
+        (compositeDataType == VTK_HIERARCHICAL_BOX_DATA_SET) ||
+        (representation.compare("Volume", Qt::CaseInsensitive) != 0) ||
+        (dataSetType != VTK_UNIFORM_GRID &&
+         dataSetType != VTK_STRUCTURED_POINTS &&
+         dataSetType != VTK_IMAGE_DATA ))
       {
       for(int i=0; i<cellinfo->GetNumberOfArrays(); i++)
         {
@@ -1006,14 +1029,14 @@ int pqPipelineRepresentation::getColorFieldNumberOfComponents(const QString& arr
     {
     return 0;
     }
-  if(field.right(strlen(" (cell)")) == " (cell)")
+  if(field.right((int)strlen(" (cell)")) == " (cell)")
     {
-    field.chop(strlen(" (cell)"));
+    field.chop((int)strlen(" (cell)"));
     fieldType = vtkDataObject::FIELD_ASSOCIATION_CELLS;
     }
-  else if(field.right(strlen(" (point)")) == " (point)")
+  else if(field.right((int)strlen(" (point)")) == " (point)")
     {
-    field.chop(strlen(" (point)"));
+    field.chop((int)strlen(" (point)"));
     fieldType = vtkDataObject::FIELD_ASSOCIATION_POINTS;
     }
 
@@ -1031,14 +1054,14 @@ QString pqPipelineRepresentation::getColorFieldComponentName( const QString& arr
     {
     return 0;
     }
-  if(field.right(strlen(" (cell)")) == " (cell)")
+  if(field.right((int)strlen(" (cell)")) == " (cell)")
     {
-    field.chop(strlen(" (cell)"));
+    field.chop((int)strlen(" (cell)"));
     fieldType = vtkDataObject::FIELD_ASSOCIATION_CELLS;
     }
-  else if(field.right(strlen(" (point)")) == " (point)")
+  else if(field.right((int)strlen(" (point)")) == " (point)")
     {
-    field.chop(strlen(" (point)"));
+    field.chop((int)strlen(" (point)"));
     fieldType = vtkDataObject::FIELD_ASSOCIATION_POINTS;
     }
 
@@ -1066,14 +1089,14 @@ pqPipelineRepresentation::getColorFieldRange(const QString& array, int component
     {
     return ret;
     }
-  if(field.right(strlen(" (cell)")) == " (cell)")
+  if(field.right((int)strlen(" (cell)")) == " (cell)")
     {
-    field.chop(strlen(" (cell)"));
+    field.chop((int)strlen(" (cell)"));
     fieldType = vtkDataObject::FIELD_ASSOCIATION_CELLS;
     }
-  else if(field.right(strlen(" (point)")) == " (point)")
+  else if(field.right((int)strlen(" (point)")) == " (point)")
     {
-    field.chop(strlen(" (point)"));
+    field.chop((int)strlen(" (point)"));
     fieldType = vtkDataObject::FIELD_ASSOCIATION_POINTS;
     }
 
@@ -1131,15 +1154,15 @@ void pqPipelineRepresentation::setColorField(const QString& value)
     }
   else
     {
-    if(field.right(strlen(" (cell)")) == " (cell)")
+    if(field.right((int)strlen(" (cell)")) == " (cell)")
       {
-      field.chop(strlen(" (cell)"));
+      field.chop((int)strlen(" (cell)"));
       this->colorByArray(field.toAscii().data(), 
                          vtkDataObject::FIELD_ASSOCIATION_CELLS);
       }
-    else if(field.right(strlen(" (point)")) == " (point)")
+    else if(field.right((int)strlen(" (point)")) == " (point)")
       {
-      field.chop(strlen(" (point)"));
+      field.chop((int)strlen(" (point)"));
       this->colorByArray(field.toAscii().data(), 
                          vtkDataObject::FIELD_ASSOCIATION_POINTS);
       }
@@ -1276,7 +1299,10 @@ void pqPipelineRepresentation::updateScalarBarVisibility(bool visible)
 //-----------------------------------------------------------------------------
 const char* pqPipelineRepresentation::UNSTRUCTURED_GRID_OUTLINE_THRESHOLD()
 {
-  return "/representation/UnstructuredGridOutlineThreshold";
+  // BUG #13564. I am renaming this key since we want to change the default
+  // value for this key. Renaming the key makes it possible to override the
+  // value without forcing users to reset their .config files.
+  return "/representation/UnstructuredGridOutlineThreshold2";
 }
 
 //-----------------------------------------------------------------------------
@@ -1309,7 +1335,7 @@ double pqPipelineRepresentation::getUnstructuredGridOutlineThreshold()
       }
     }
 
-  return 0.5; //  1/2 million cells.
+  return 250; //  250 million cells.
 }
 
 //-----------------------------------------------------------------------------

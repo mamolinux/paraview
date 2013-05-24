@@ -16,22 +16,19 @@
 #ifndef __vtkPVConfig_h
 #define __vtkPVConfig_h
 
-#cmakedefine PARAVIEW_LINK_XDMF
 #cmakedefine PARAVIEW_USE_ICE_T
-#cmakedefine PARAVIEW_USE_SYSTEM_HDF5
 #cmakedefine PARAVIEW_USE_VISITBRIDGE
-#cmakedefine VISITBRIDGE_USE_SILO
-#cmakedefine VISITBRIDGE_USE_CGNS
-#cmakedefine VISITBRIDGE_USE_MILI
-#cmakedefine XDMF_SYSTEM_HDF5
-#cmakedefine PARAVIEW_BUILD_DEVELOPMENT
-#cmakedefine PARAVIEW_BLT_LIBRARY
+
+// flags controlling various visit-bridge components being built.
+#cmakedefine VISIT_BUILD_READER_CGNS
+#cmakedefine VISIT_BUILD_READER_GMV
+#cmakedefine VISIT_BUILD_READER_Silo
+#cmakedefine VISIT_BUILD_READER_Mili
+
 #cmakedefine PARAVIEW_ENABLE_PYTHON
-#cmakedefine PARAVIEW_MINIMAL_BUILD
 #cmakedefine PARAVIEW_BUILD_ARCHITECTURE "@PARAVIEW_BUILD_ARCHITECTURE@"
 
 // Added for AutoMPI
-#define PARAVIEW_BINARY_DIR "@EXECUTABLE_OUTPUT_PATH@"
 #cmakedefine VTK_MPIRUN_EXE "@MPIEXEC@"
 #cmakedefine VTK_MPI_PRENUMPROC_FLAGS "@VTK_MPI_PRENUMPROC_FLAGS@"
 #cmakedefine VTK_MPI_NUMPROC_FLAG "@VTK_MPI_NUMPROC_FLAG@"
@@ -39,7 +36,6 @@
 #cmakedefine VTK_MPI_POSTFLAGS "@VTK_MPI_POSTFLAGS@"
 #cmakedefine VTK_MPI_SERVER_PREFLAGS "@VTK_MPI_SERVER_PREFLAGS@"
 #cmakedefine VTK_MPI_SERVER_POSTFLAGS "@VTK_MPI_SERVER_POSTFLAGS@"
-#cmakedefine VTK_USE_MPI
 
 // Indicates the Qt support is enabled in VTK.
 #cmakedefine VTK_USE_QVTK
@@ -69,6 +65,9 @@
 // defined when SSEND must be used for communication by default.
 #cmakedefine PARAVIEW_USE_MPI_SSEND
 
+// defined when qt support is enabled
+#cmakedefine PARAVIEW_ENABLE_QT_SUPPORT
+
 // ParaView data root (useful for testing).
 #define PARAVIEW_DATA_ROOT "@PARAVIEW_DATA_ROOT@"
 
@@ -76,9 +75,22 @@
 #cmakedefine PARAVIEW_OGGTHEORA_USE_SUBSAMPLING
 
 #cmakedefine BUILD_SHARED_LIBS
+#ifdef BUILD_SHARED_LIBS
+// for sake of old code, we define the PARAVIEW_BUILD_SHARED_LIBS variable. This
+// can be deprecated once the cleanup is complete.
+# define PARAVIEW_BUILD_SHARED_LIBS
+#endif
+
+// The ParaView version of VTK_USE_X
+#cmakedefine PARAVIEW_USE_X
 
 // The default prevision value for conversion for string to double
 // and double to string
 #define DEFAULT_DOUBLE_PRECISION_VALUE 16
+
+#cmakedefine VTK_HAS_FFMPEG_SUPPORT
+#cmakedefine VTK_HAS_OGGTHEORA_SUPPORT
+
+#cmakedefine PARAVIEW_USE_PISTON
 
 #endif

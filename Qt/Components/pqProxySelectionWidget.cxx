@@ -53,6 +53,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqNamedWidgets.h"
 #include "pqCollapsedGroup.h"
 #include "pqNamedWidgets.h"
+#include "pqPropertyWidget.h"
 
 //-----------------------------------------------------------------------------
 class pqProxySelectionWidget::pqInternal
@@ -167,14 +168,28 @@ void pqProxySelectionWidget::handleProxyChanged()
 //-----------------------------------------------------------------------------
 void pqProxySelectionWidget::initialize3DWidget()
 {
+  // proxy panel is the parent widget with the old panels
   pqProxyPanel* panel = qobject_cast<pqProxyPanel*>(this->parentWidget());
+
+  // property widget is the parent widget with the new properties panel
+  pqPropertyWidget *propertyWidget =
+    qobject_cast<pqPropertyWidget*>(this->parentWidget());
 
   if (this->Internal->Widget)
     {
     this->Internal->Widget->deselect();
     this->Internal->Widget->setView(0);
     this->Internal->Widget->hide();
-    QObject::disconnect(panel, 0, this->Internal->Widget, 0);
+
+    if(panel)
+      {
+      QObject::disconnect(panel, 0, this->Internal->Widget, 0);
+      }
+    else if(propertyWidget)
+      {
+      QObject::disconnect(propertyWidget, 0, this->Internal->Widget, 0);
+      }
+
     this->Internal->Widget = NULL;
     }
 
@@ -229,12 +244,7 @@ void pqProxySelectionWidget::initialize3DWidget()
     if(!this->Internal->Widget)
       {
       pqProxyPanel* sub_panel = new pqProxyPanel(smProxy, this);
-      pqCollapsedGroup* group = new pqCollapsedGroup(sub_panel);
       QGridLayout* gl = new QGridLayout(sub_panel);
-      gl->setMargin(0);
-      gl->addWidget(group);
-      gl = new QGridLayout(group);
-      group->setTitle(smProxy->GetXMLLabel());
       gl->setMargin(2);
       pqNamedWidgets::createWidgets(gl, smProxy);
       if (gl->rowCount() <= 2)
@@ -244,7 +254,7 @@ void pqProxySelectionWidget::initialize3DWidget()
         }
       else
         {
-        pqNamedWidgets::link(group, smProxy, sub_panel->propertyManager());
+        pqNamedWidgets::link(sub_panel, smProxy, sub_panel->propertyManager());
         QGridLayout* l = qobject_cast<QGridLayout*>(this->layout());
         this->Internal->Widget = sub_panel;
         l->addWidget(this->Internal->Widget, 1, 0, 1, 2);
@@ -260,19 +270,29 @@ void pqProxySelectionWidget::initialize3DWidget()
   // Save the panel for later.
   this->Internal->Panels[smProxy] = this->Internal->Widget;
   
-  QObject::connect(panel, SIGNAL(onselect()),
-                   this->Internal->Widget, SLOT(select()));
-  QObject::connect(panel, SIGNAL(ondeselect()),
-                   this->Internal->Widget, SLOT(deselect()));
-  QObject::connect(panel, SIGNAL(onaccept()),
-                   this->Internal->Widget, SLOT(accept()));
-  QObject::connect(panel, SIGNAL(onreset()),
-                   this->Internal->Widget, SLOT(reset()));
-  QObject::connect(this->Internal->Widget, SIGNAL(modified()), 
-                   panel, SLOT(setModified()));
-  QObject::connect(panel, SIGNAL(viewChanged(pqView*)),
-                   this->Internal->Widget, SLOT(setView(pqView*)));
-  
+  if(panel)
+    {
+    QObject::connect(panel, SIGNAL(onselect()),
+                     this->Internal->Widget, SLOT(select()));
+    QObject::connect(panel, SIGNAL(ondeselect()),
+                     this->Internal->Widget, SLOT(deselect()));
+    QObject::connect(panel, SIGNAL(onaccept()),
+                     this->Internal->Widget, SLOT(accept()));
+    QObject::connect(panel, SIGNAL(onreset()),
+                     this->Internal->Widget, SLOT(reset()));
+    QObject::connect(this->Internal->Widget, SIGNAL(modified()),
+                     panel, SLOT(setModified()));
+    QObject::connect(panel, SIGNAL(viewChanged(pqView*)),
+                     this->Internal->Widget, SLOT(setView(pqView*)));
+    }
+  else if(propertyWidget)
+    {
+    QObject::connect(this->Internal->Widget, SIGNAL(modified()),
+                     this, SIGNAL(modified()));
+    QObject::connect(propertyWidget, SIGNAL(viewChanged(pqView*)),
+                     this->Internal->Widget, SLOT(setView(pqView*)));
+    }
+
   this->Internal->Widget->setView(this->Internal->View);
   if (this->Internal->Selected)
     {

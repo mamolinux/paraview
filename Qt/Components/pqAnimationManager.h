@@ -32,7 +32,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef __pqAnimationManager_h
 #define __pqAnimationManager_h
 
-#include "pqComponentsExport.h"
+#include "pqComponentsModule.h"
 #include <QObject>
 
 class QSize;
@@ -89,6 +89,9 @@ public:
 signals:
   /// emitted when the active scene changes (\c scene may be NULL).
   void activeSceneChanged(pqAnimationScene* scene);
+
+  /// emitted when the active server changes and updated active scene.
+  void activeServerChanged(pqServer* scene);
 
   /// emitted with the current save progress.
   void saveProgress(const QString&, int);

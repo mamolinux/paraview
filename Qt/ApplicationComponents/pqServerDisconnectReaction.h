@@ -33,6 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define __pqServerDisconnectReaction_h
 
 #include "pqReaction.h"
+#include "pqTimer.h" // needed for pqTimer.
 
 /// @ingroup Reactions
 /// Reaction to disconnect from a server.
@@ -50,11 +51,14 @@ public:
   static void disconnectFromServerWithWarning();
   static void disconnectFromServer();
 
+private slots:
+  void updateState();
+
 protected:
   /// Called when the action is triggered.
-  virtual void onTriggered()
-    { pqServerDisconnectReaction::disconnectFromServerWithWarning(); }
+  virtual void onTriggered();
 
+  pqTimer UpdateTimer;
 private:
   Q_DISABLE_COPY(pqServerDisconnectReaction)
 };

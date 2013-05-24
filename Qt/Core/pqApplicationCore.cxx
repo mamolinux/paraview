@@ -286,6 +286,12 @@ void pqApplicationCore::createOutputWindow()
   this->OutputWindow->connect(owAdapter,
     SIGNAL(displayGenericWarningText(const QString&)),
     SLOT(onDisplayGenericWarningText(const QString&)));
+  this->OutputWindow->connect(owAdapter,
+    SIGNAL(displayTextInWindow(const QString&)),
+    SLOT(onDisplayTextInWindow(const QString&)));
+  this->OutputWindow->connect(owAdapter,
+    SIGNAL(displayErrorTextInWindow(const QString&)),
+    SLOT(onDisplayErrorTextInWindow(const QString&)));
   vtkOutputWindow::SetInstance(owAdapter);
   this->OutputWindowAdapter = owAdapter;
 }
@@ -529,16 +535,29 @@ void pqApplicationCore::loadState(
   BEGIN_UNDO_EXCLUDE();
   QList<pqProxy*> proxies =
     this->ServerManagerModel->findItems<pqProxy*>(server);
+  QList<QPointer<pqProxy> > to_destroy;
   foreach (pqProxy* proxy, proxies)
     {
     pqView* view = qobject_cast<pqView*>(proxy);
     if (view)
       {
-      this->ObjectBuilder->destroy(view);
+      to_destroy.push_back(view);
       }
     else if (proxy->getSMGroup()=="layouts")
       {
-      this->ObjectBuilder->destroy(proxy);
+      to_destroy.push_back(proxy);
+      }
+    }
+  foreach (pqProxy* cur, to_destroy)
+    {
+    pqView* view = qobject_cast<pqView*>(cur);
+    if (view)
+      {
+      this->ObjectBuilder->destroy(view);
+      }
+    else if (cur)
+      {
+      this->ObjectBuilder->destroy(cur);
       }
     }
   END_UNDO_EXCLUDE();
@@ -616,10 +635,9 @@ pqSettings* pqApplicationCore::settings()
       vtkProcessModule::GetProcessModule()->GetOptions());
     if (options && options->GetDisableRegistry())
       {
-      this->Settings = new pqSettings(
-        QApplication::organizationName(),
-        QApplication::applicationName() + QApplication::applicationVersion()
-        + ".DisabledRegistry", this);
+      QTemporaryFile tFile;
+      tFile.open();
+      this->Settings = new pqSettings(tFile.fileName() + ".ini", true, this);
       this->Settings->clear();
       }
     else
@@ -629,9 +647,9 @@ pqSettings* pqApplicationCore::settings()
         QApplication::applicationName() + QApplication::applicationVersion(),
         this);
       }
+    vtkProcessModuleAutoMPI::SetEnableAutoMPI(this->Settings->value("autoMPI").toBool());
+    vtkProcessModuleAutoMPI::SetNumberOfCores(this->Settings->value("autoMPI_NumberOfCores").toInt());
     }
-  vtkProcessModuleAutoMPI::
-    SetUseMulticoreProcessors(this->Settings->value("autoMPI").toBool());
   return this->Settings;
 }
 
@@ -705,11 +723,18 @@ void pqApplicationCore::loadConfiguration(const QString& filename)
     }
 
   QByteArray dat = xml.readAll();
+  this->loadConfigurationXML(dat.data());
+  xml.close();
+}
+
+//-----------------------------------------------------------------------------
+void pqApplicationCore::loadConfigurationXML(const char* xmldata)
+{
   vtkSmartPointer<vtkPVXMLParser> parser =
     vtkSmartPointer<vtkPVXMLParser>::New();
-  if (!parser->Parse(dat.data()))
+
+  if (!parser->Parse(xmldata))
     {
-    xml.close();
     return;
     }
 

@@ -12,16 +12,23 @@ the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
+#include "vtkPVConfig.h"
+
+# ifdef PARAVIEW_ENABLE_PYTHON
+extern "C" {
+  void vtkPVInitializePythonModules();  
+}
+#endif
+
 #include "vtkInitializationHelper.h"
 #include "vtkMultiProcessController.h"
 #include "vtkNetworkAccessManager.h"
 #include "vtkPVServerOptions.h"
 #include "vtkProcessModule.h"
 #include "vtkPVSessionServer.h"
-#include "vtkPVConfig.h"
 
 #ifndef BUILD_SHARED_LIBS
-#include "pvStaticPluginsInit.h"
+# include "pvStaticPluginsInit.h"
 #endif
 
 static bool RealMain(int argc, char* argv[],
@@ -37,14 +44,22 @@ static bool RealMain(int argc, char* argv[],
 
   // Init current process type
   vtkInitializationHelper::Initialize( argc, argv, type, options );
-  if (options->GetTellVersion() || options->GetHelpSelected())
+  if (options->GetTellVersion() || options->GetHelpSelected() ||
+      options->GetPrintMonitors())
     {
     vtkInitializationHelper::Finalize();
     return 1;
     }
 
-  // load static plugins
+
+#ifdef PARAVIEW_ENABLE_PYTHON
+  // register callback to initialize modules statically. The callback is
+  // empty when BUILD_SHARED_LIBS is ON.
+  vtkPVInitializePythonModules();
+#endif
+
 #ifndef BUILD_SHARED_LIBS
+  // load static plugins
   paraview_static_plugins_init();
 #endif
 
