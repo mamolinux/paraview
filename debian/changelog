@@ -1,9 +1,12 @@
-paraview (4.0.0~rc1-1) UNRELEASED; urgency=low
+paraview (4.0.0~rc1-1) unstable; urgency=low
 
+  * [139fbb1] Update email.
   * [70b36d7] Imported Upstream version 4.0.0~rc1
+  * [a9c43ce] Remove applied by upstream patch.
   * [9a0ff86] Enable FFMPEG-support.
+  * [036f281] Fix compilation against FFMPEG.
 
- -- Anton Gladky <gladk@debian.org>  Thu, 23 May 2013 22:18:47 +0200
+ -- Anton Gladky <gladk@debian.org>  Fri, 24 May 2013 22:29:19 +0200
 
 paraview (3.98.2~git201306024.904e8ad-1~exp1) experimental; urgency=low
 
