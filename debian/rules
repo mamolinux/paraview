@@ -2,7 +2,6 @@
 #export DH_VERBOSE=1
 
 DESTDIR = $(CURDIR)/debian/tmp
-
 UPSTREAM_VERSION = $(shell dpkg-parsechangelog | awk '/^Version:/ { sub("-[^-]*$$", "", $$2); print $$2}')
 
 %:
@@ -51,7 +50,8 @@ extra_flags += -Wno-dev \
 	-DVTK_USE_SYSTEM_HDF5=ON \
 	-DPARAVIEW_ENABLE_PYTHON=ON \
 	-DPARAVIEW_BUILD_PLUGIN_AdiosReader:BOOL=ON \
-	-DPARAVIEW_BUILD_PLUGIN_EyeDomeLighting:BOOL=ON
+	-DPARAVIEW_BUILD_PLUGIN_EyeDomeLighting:BOOL=ON \
+	-DEigen_DIR=/usr/include/eigen3
 	
   
 override_dh_auto_configure:
