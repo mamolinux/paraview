@@ -145,8 +145,9 @@ extern int LZero; /* Flag to determine whether to use Legendre quad zeros   */
 
 /* Macros */
 
-#define max(a,b) ( (b) < (a) ? (a) : (b) )
-#define min(a,b) ( (b) > (a) ? (a) : (b) )
+#include <algorithm>
+using std::max;
+using std::min;
 #define clamp(t,a,b)  (max (min(t,b), a) )
 
 #define set_state(E,c) {Element *El; for(El=E;El;El=El->next)  El->state = c;}
@@ -382,10 +383,10 @@ void   vector_set    (int   vsize, ... /* v1, v2, ..., f(vn) */ );
 double scalar        (char *function);
 double dparam_set    (char *name, double value);
 double dparam        (char *name);
-int    option_set    (char *name, int value);
+int    option_set    (const char *name, int value);
 int    option        (char *name);
-int    iparam_set    (char *name, int value);
-int    iparam        (char *name);
+int    iparam_set    (const char *name, int value);
+int    iparam        (const char *name);
 }
 
 /* functions in Fieldfiles.C */
@@ -517,8 +518,7 @@ void FacFullMatrix (double *a, int n, int *ipiv, int bwidth);
 void PackFullMatrix(double **a, int n, double *b, int bwidth);
 
 // Functions in H_Matrix.C
-void  Tri_HelmMat(Element *T, LocMat *helm, double lambda);
-
+void Tri_HelmMat(Element *T, LocMat *helm, double lambda);
 
 
 

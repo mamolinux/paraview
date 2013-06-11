@@ -97,7 +97,7 @@ include(CMakeDependentOption)
 set (PARAVIEW_VERSION_MAJOR 4)
 set (PARAVIEW_VERSION_MINOR 0)
 set (PARAVIEW_VERSION_PATCH 0)
-set (PARAVIEW_VERSION_PATCH_EXTRA "RC1")
+set (PARAVIEW_VERSION_PATCH_EXTRA "RC3")
 set (PARAVIEW_VERSION "4.0")
 set (PARAVIEW_VERSION_FULL "4.0.0")
 
@@ -513,17 +513,6 @@ mark_as_advanced(
 #------------------------------------------------------------------------------
 # Based on state of VTK modules, set up some variables that paraview needs to
 # compile optional code.
-
-# FIXME: VTK_HAS_* variables need to be removed, it's not wise to enable
-# ParaView components based on if something was enabled in VTK or not.
-set (VTK_HAS_OGGTHEORA_SUPPORT FALSE)
-set (VTK_HAS_FFMPEG_SUPPORT FALSE)
-if (TARGET vtkIOFFMPEG AND PARAVIEW_ENABLE_FFMPEG)
-  set (VTK_HAS_FFMPEG_SUPPORT TRUE)
-endif()
-if (TARGET vtkoggtheora)
-  set (VTK_HAS_OGGTHEORA_SUPPORT TRUE)
-endif()
 
 configure_file(
   ${ParaView_SOURCE_DIR}/vtkPVConfig.h.in
