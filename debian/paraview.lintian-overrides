@@ -5,3 +5,5 @@ paraview: postinst-has-useless-call-to-ldconfig
 paraview: postrm-has-useless-call-to-ldconfig
 paraview: binary-or-shlib-defines-rpath 
 
+# Seems this issue due to --as-needed flag
+paraview: library-not-linked-against-libc
