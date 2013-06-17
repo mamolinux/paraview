@@ -1,3 +1,15 @@
+paraview (4.0.1-1) unstable; urgency=low
+
+  * [8b91fed] Use packages eigen3 instead of embedded.
+  * [7539caf] Bump Standards-Version: 3.9.4. No changes.
+  * [c9b1653] Use system packaged json instead of embedded.
+  * [90ff2d4] Imported Upstream version 4.0.1
+  * [f084d7f] Override rpath-issue in pvpython. Seems the issue in the cmake.
+  * [7567e81] Override library-not-linked-against-libc. Seems due 
+              to --as-needed option.
+
+ -- Anton Gladky <gladk@debian.org>  Mon, 17 Jun 2013 23:00:03 +0200
+
 paraview (4.0.0~rc1-1) unstable; urgency=low
 
   [ Anton Gladky ]
