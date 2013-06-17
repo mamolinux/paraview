@@ -96,10 +96,10 @@ include(CMakeDependentOption)
 # Determine ParaView Source Version
 set (PARAVIEW_VERSION_MAJOR 4)
 set (PARAVIEW_VERSION_MINOR 0)
-set (PARAVIEW_VERSION_PATCH 0)
-set (PARAVIEW_VERSION_PATCH_EXTRA "RC3")
+set (PARAVIEW_VERSION_PATCH 1)
+set (PARAVIEW_VERSION_PATCH_EXTRA)
 set (PARAVIEW_VERSION "4.0")
-set (PARAVIEW_VERSION_FULL "4.0.0")
+set (PARAVIEW_VERSION_FULL "4.0.1")
 
 determine_version(${ParaView_SOURCE_DIR} ${GIT_EXECUTABLE} "PARAVIEW")
 
@@ -474,7 +474,11 @@ list (APPEND PARAVIEW_MODULE_ROOTS
 add_custom_target(ParaViewDoc)
 add_custom_command(
      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/www.stamp
-     COMMAND ${CMAKE_COMMAND} -E make_directory "${PARAVIEW_WWW_DIR}")
+     COMMAND ${CMAKE_COMMAND} -E make_directory "${PARAVIEW_WWW_DIR}"
+     COMMAND ${CMAKE_COMMAND} -E touch "${CMAKE_CURRENT_BINARY_DIR}/www.stamp")
+
+add_custom_target(ParaViewWWW ALL
+    DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/www.stamp)
 
 install(DIRECTORY "${PARAVIEW_WWW_DIR}"
     DESTINATION ${VTK_INSTALL_LIBRARY_DIR}
