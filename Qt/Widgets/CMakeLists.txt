@@ -29,6 +29,10 @@
 #
 #==========================================================================
 set(Module_SRCS
+  ctkRangeSlider.h
+  ctkRangeSlider.cpp
+  ctkDoubleRangeSlider.h
+  ctkDoubleRangeSlider.cpp
   pqAnimationKeyFrame.cxx
   pqAnimationKeyFrame.h
   pqAnimationModel.cxx
@@ -49,6 +53,8 @@ set(Module_SRCS
   pqCollapsedGroup.h
   pqColorChooserButton.cxx
   pqColorChooserButton.h
+  pqColorDialog.cxx
+  pqColorDialog.h
   pqColorTableDelegate.cxx
   pqColorTableDelegate.h
   pqColorTableModel.cxx
@@ -123,6 +129,8 @@ set(Module_SRCS
 QT4_WRAP_CPP(QtWidgets_MOC_SOURCES
 #  QtWidgetsPlugin.h
 
+  ctkRangeSlider.h
+  ctkDoubleRangeSlider.h
   pqAnimationKeyFrame.h
   pqAnimationModel.h
   pqAnimationTrack.h
@@ -133,6 +141,7 @@ QT4_WRAP_CPP(QtWidgets_MOC_SOURCES
   pqCheckBoxPixMaps.h
   pqCollapsedGroup.h
   pqColorChooserButton.h
+  pqColorDialog.h
   pqColorTableModel.h
   pqConsoleWidgetEventPlayer.h
   pqConsoleWidgetEventTranslator.h
