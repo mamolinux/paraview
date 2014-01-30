@@ -14,6 +14,5 @@ usr/lib/paraview/*.so.*
 usr/lib/paraview/*.so
 usr/lib/cmake/paraview/*.png
 usr/lib/cmake/paraview/branded_splash.png usr/share/doc/paraview/images/CMake/
-usr/lib/paraview-4.0/*.so usr/lib/
+usr/lib/paraview-4.1/*.so usr/lib/
 usr/lib/paraview/.plugins
-usr/bin/vtkProcessShader
