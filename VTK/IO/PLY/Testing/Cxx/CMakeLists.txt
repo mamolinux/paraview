@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 set(testswithdata)
 if (VTK_DATA_ROOT)
   set(testswithdata
@@ -29,3 +30,7 @@ foreach(test ${TestsToRun})
       COMMAND ${vtk-module}CxxTests ${TName})
   endif()
 endforeach()
+=======
+vtk_add_test_cxx(TestPLYReader.cxx)
+vtk_test_cxx_executable(${vtk-module}CxxTests)
+>>>>>>> upstream/4.1.0

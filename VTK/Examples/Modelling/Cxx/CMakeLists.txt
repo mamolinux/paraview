@@ -2,20 +2,17 @@ cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
 
 PROJECT (Modelling)
 
-if(NOT VTK_BINARY_DIR)
-  find_package(VTK COMPONENTS
-    vtkCommonCore
-    vtkCommonDataModel
-    vtkFiltersCore
-    vtkFiltersGeneral
-    vtkIOXML
-    vtkImagingHybrid
-    vtkRenderingCore
-    vtkRenderingOpenGL
-    vtkInteractionStyle
+find_package(VTK COMPONENTS
+  vtkCommonCore
+  vtkCommonDataModel
+  vtkFiltersGeneral
+  vtkIOXML
+  vtkImagingHybrid
+  vtkInteractionStyle
+  vtkRenderingOpenGL
+  vtkTestingRendering
 )
-  include(${VTK_USE_FILE})
-endif()
+include(${VTK_USE_FILE})
 
 add_executable(finance MACOSX_BUNDLE finance.cxx)
 target_link_libraries(finance ${VTK_LIBRARIES})
@@ -29,6 +26,7 @@ target_link_libraries(Delaunay3DAlpha ${VTK_LIBRARIES})
 if(BUILD_TESTING)
   if(vtkTestingRendering_LOADED)
     ######## Regression Testing ########
+<<<<<<< HEAD
     set(KIT ModellingExamples)
     set(MyTests TestFinance.cxx TestDelaunay3D.cxx TestDelaunay3DAlpha.cxx)
 
@@ -49,5 +47,25 @@ if(BUILD_TESTING)
                .5 ${VTK_DATA_ROOT}/Data/cow.vtp
                ${VTK_TEST_OUTPUT_DIR}/Delaunay3DAlpha.vtu)
     endif()
+=======
+    set(vtk-example ModellingExamples)
+    set(TestFinance_ARGS "DATA{${VTK_TEST_INPUT_DIR}/financial.txt}")
+    set(TestDelaunay3D_ARGS
+      "DATA{${VTK_TEST_INPUT_DIR}/cow.vtp}"
+      ${VTK_TEST_OUTPUT_DIR}/Delaunay3D.vtu
+      )
+    set(TestDelaunay3DAlpha_ARGS
+      .5 "DATA{${VTK_TEST_INPUT_DIR}/cow.vtp}"
+      ${VTK_TEST_OUTPUT_DIR}/Delaunay3DAlpha.vtu
+      )
+    vtk_add_test_cxx(
+      TestFinance.cxx
+      )
+    vtk_add_test_cxx(NO_DATA NO_VALID NO_OUTPUT
+      TestDelaunay3D.cxx
+      TestDelaunay3DAlpha.cxx
+      )
+    vtk_test_cxx_executable(${vtk-example}CxxTests RENDERING_FACTORY)
+>>>>>>> upstream/4.1.0
   endif()
 endif()

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 add_test_python(TestCaptionActor.py Hybrid)
 add_test_python(bore.py Hybrid)
 add_test_python(cubeAxes.py Hybrid)
@@ -10,3 +11,14 @@ if (VTK_DATA_ROOT)
   add_test_python(xyPlot3.py Hybrid)
   add_test_python(xyPlot4.py Hybrid)
 endif()
+=======
+vtk_add_test_python(TestCaptionActor.py)
+vtk_add_test_python(bore.py)
+vtk_add_test_python(cubeAxes.py)
+vtk_add_test_python(xyPlot.py)
+vtk_add_test_python(xyPlot2.py)
+vtk_add_test_python(xyPlot3.py)
+vtk_add_test_python(xyPlot4.py)
+vtk_add_test_python(cubeAxes2.py)
+vtk_add_test_python(cubeAxes3.py)
+>>>>>>> upstream/4.1.0

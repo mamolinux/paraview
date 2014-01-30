@@ -1,4 +1,5 @@
 if(NOT VTK_OPENGL_HAS_OSMESA)
+<<<<<<< HEAD
   add_test_python(TestImagePlaneWidget.py Widgets)
   if (VTK_DATA_ROOT)
     add_test_python1(TestBoxWidget.py Baseline/Widgets)
@@ -6,4 +7,11 @@ if(NOT VTK_OPENGL_HAS_OSMESA)
     add_test_python1(TestSphereWidget.py Baseline/Widgets)
     add_test_python1(TestTextWidget.py Baseline/Widgets)
   endif()
+=======
+  vtk_add_test_python(TestImagePlaneWidget.py)
+  vtk_add_test_python(TestBoxWidget.py NO_RT)
+  vtk_add_test_python(TestInteractorEventRecorder.py NO_RT)
+  vtk_add_test_python(TestSphereWidget.py NO_RT)
+  vtk_add_test_python(TestTextWidget.py NO_RT)
+>>>>>>> upstream/4.1.0
 endif()

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 set(testswithdata)
 if (VTK_DATA_ROOT)
   set(testswithdata
@@ -6,12 +7,16 @@ if (VTK_DATA_ROOT)
 endif()
 
 create_test_sourcelist(Tests ${vtk-module}CxxTests.cxx
+=======
+vtk_add_test_cxx(
+>>>>>>> upstream/4.1.0
   TestButterflyScalars.cxx
   TestNamedColorsIntegration.cxx
   TestPolyDataPointSampler.cxx
   TestQuadRotationalExtrusion.cxx
   TestRotationalExtrusion.cxx
   TestSelectEnclosedPoints.cxx
+<<<<<<< HEAD
   ${testswithdata}
 
   EXTRA_INCLUDE vtkTestDriver.h
@@ -36,3 +41,7 @@ foreach(test ${TestsToRun})
       COMMAND ${vtk-module}CxxTests ${TName})
   endif()
 endforeach()
+=======
+  )
+vtk_test_cxx_executable(${vtk-module}CxxTests)
+>>>>>>> upstream/4.1.0

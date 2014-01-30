@@ -2,9 +2,13 @@ vtk_module(vtkIOVisItBridge
   DEPENDS
     vtkCommonDataModel
     vtkCommonExecutionModel
-    vtknetcdf
-    vtkhdf5
+    vtkFiltersAMR
+    vtkParallelCore
+  PRIVATE_DEPENDS
     VisItLib
+    vtkhdf5
+    vtknetcdf
+    vtkzlib
   TEST_DEPENDS
   EXCLUDE_FROM_WRAP_HIERARCHY
 )
@@ -13,7 +17,3 @@ vtk_module(vtkIOVisItBridge
 set_property (GLOBAL PROPERTY
   vtkIOVisItBridge_SERVERMANAGER_XMLS
   ${CMAKE_CURRENT_LIST_DIR}/visit_readers.xml)
-
-set_property (GLOBAL PROPERTY
-  vtkIOVisItBridge_PARAVIEW_GUI_XMLS
-  ${CMAKE_CURRENT_LIST_DIR}/visit_readers_gui.xml)
