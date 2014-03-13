@@ -1,10 +1,15 @@
-paraview (4.0.1-1.1) unstable; urgency=low
+paraview (4.0.1+dfsg-1) unstable; urgency=medium
 
-  * Non-maintainer upload.
-  * debian/paraview.install:
-    - add usr/bin/vtkProcessShader
+  [ Christophe Trophime ]
+  * [c20bad7] Add missing file from install 
+              (needed to install salome-paravis for instance).
 
- -- Christophe Trophime <christophe.trophime@lncmi.cnrs.fr>  Sun, 06 Oct 2013 16:57:40 +0200
+  [ Anton Gladky ]
+  * [0f6c102] Imported Upstream version 4.0.1+dfsg
+  * [f4ccb4e] Fix libav10 compilation. (Closes: #739434)
+  * [9e0766d] Replace "viewer" by "client" in desktop-file. (Closes: #718252)
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 13 Mar 2014 19:58:40 +0100
 
 paraview (4.0.1-1) unstable; urgency=low
 
