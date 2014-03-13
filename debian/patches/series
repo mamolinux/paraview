@@ -1,2 +1,3 @@
 fix_manpages_errors.patch
 use_system_json.patch
+fix_libav10.patch
