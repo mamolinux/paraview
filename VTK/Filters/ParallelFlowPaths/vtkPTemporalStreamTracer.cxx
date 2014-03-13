@@ -46,7 +46,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkOutputWindow.h"
 #include "vtkAbstractParticleWriter.h"
 #include "vtkToolkits.h"
-#include <cassert>
+#include "assert.h"
 #include "vtkMPIController.h"
 
 using namespace vtkTemporalStreamTracerNamespace;

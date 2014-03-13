@@ -29,7 +29,7 @@
 #include "vtkUnstructuredGrid.h"
 
 
-#include <cassert>
+#include <assert.h>
 #include <ctype.h>
 #include <string>
 

@@ -17,7 +17,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkMultiProcessController.h"
 
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkClientServerSynchronizedRenderers);
 //----------------------------------------------------------------------------

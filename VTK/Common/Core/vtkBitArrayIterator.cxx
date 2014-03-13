@@ -31,7 +31,10 @@ vtkBitArrayIterator::vtkBitArrayIterator()
 vtkBitArrayIterator::~vtkBitArrayIterator()
 {
   this->SetArray(0);
-  delete [] this->Tuple;
+  if (this->Tuple)
+    {
+    delete [] this->Tuple;
+    }
 }
 
 //-----------------------------------------------------------------------------

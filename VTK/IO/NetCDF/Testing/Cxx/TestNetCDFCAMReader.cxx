@@ -14,7 +14,7 @@
 =========================================================================*/
 // .NAME Test of vtkNetCDFCAMReader
 // .SECTION Description
-// Tests the vtkNetCDFCAMReader.
+// Tests the vtkNetCDFCAMReader.  Requires VTKLargeData to be used.
 
 #include "vtkNetCDFCAMReader.h"
 

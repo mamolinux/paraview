@@ -15,7 +15,7 @@
 
 #include "vtkVolumetricPass.h"
 #include "vtkObjectFactory.h"
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkVolumetricPass);
 

@@ -44,7 +44,7 @@
 #include "vtkVariantArray.h"
 #include "vtkStringArray.h"
 
-#include <cassert>
+#include <assert.h>
 #include <vtksys/stl/algorithm>
 #include <vtksys/stl/set>
 #include <vtksys/stl/vector>
@@ -185,16 +185,13 @@ void vtkGraph::ComputeBounds()
 
   if ( this->Points )
     {
-    if ( this->GetMTime() >= this->ComputeTime )
+    bounds = this->Points->GetBounds();
+    for (int i=0; i<6; i++)
       {
-      bounds = this->Points->GetBounds();
-      for (int i=0; i<6; i++)
-        {
-        this->Bounds[i] = bounds[i];
-        }
-      // TODO: how to compute the bounds for a distributed graph?
-      this->ComputeTime.Modified();
+      this->Bounds[i] = bounds[i];
       }
+    // TODO: how to compute the bounds for a distributed graph?
+    this->ComputeTime.Modified();
     }
 }
 

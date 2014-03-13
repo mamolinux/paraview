@@ -31,47 +31,8 @@ vtkStandardNewMacro(vtkClientServerInterpreter);
 class vtkClientServerInterpreterInternals
 {
 public:
-  struct ContextInformation
-    {
-    ContextInformation(void* ctx, vtkContextFreeFunction freeFunction)
-      {
-      this->Context = ctx;
-      this->FreeFunction = freeFunction;
-      }
-    ~ContextInformation()
-      {
-      if(this->FreeFunction)
-        {
-        this->FreeFunction(this->Context);
-        }
-      }
-
-    void* Context;
-    vtkContextFreeFunction FreeFunction;
-    };
-  template <typename FunctionType>
-  struct FunctionWithContext
-    {
-    FunctionWithContext(FunctionType function, ContextInformation* ctx)
-      {
-      this->Function = function;
-      this->Context = ctx;
-      }
-    ~FunctionWithContext()
-      {
-      delete this->Context;
-      }
-
-    FunctionType Function;
-    ContextInformation* Context;
-    private:
-      FunctionWithContext(const FunctionWithContext&);  // Not implemented.
-      FunctionWithContext& operator=(const FunctionWithContext&);  // Not implemented.
-    };
-  typedef FunctionWithContext<vtkClientServerNewInstanceFunction> NewInstanceFunction;
-  typedef FunctionWithContext<vtkClientServerCommandFunction> CommandFunction;
-  typedef std::map<std::string, const NewInstanceFunction*> NewInstanceFunctionsType;
-  typedef std::map<std::string, const CommandFunction*> ClassToFunctionMapType;
+  typedef std::map<std::string, vtkClientServerNewInstanceFunction> NewInstanceFunctionsType;
+  typedef std::map<std::string, vtkClientServerCommandFunction> ClassToFunctionMapType;
   typedef std::map<vtkTypeUInt32, vtkClientServerStream*> IDToMessageMapType;
   NewInstanceFunctionsType NewInstanceFunctions;
   ClassToFunctionMapType ClassToFunctionMap;
@@ -91,22 +52,6 @@ vtkClientServerInterpreter::vtkClientServerInterpreter()
 //----------------------------------------------------------------------------
 vtkClientServerInterpreter::~vtkClientServerInterpreter()
 {
-  // Delete any remaining instance functions.
-  vtkClientServerInterpreterInternals::NewInstanceFunctionsType::iterator ni;
-  for(ni = this->Internal->NewInstanceFunctions.begin();
-      ni != this->Internal->NewInstanceFunctions.end(); ++ni)
-    {
-    delete ni->second;
-    }
-
-  // Delete any remaining command functions.
-  vtkClientServerInterpreterInternals::ClassToFunctionMapType::iterator ci;
-  for(ci = this->Internal->ClassToFunctionMap.begin();
-      ci != this->Internal->ClassToFunctionMap.end(); ++ci)
-    {
-    delete ci->second;
-    }
-
   // Delete any remaining messages.
   vtkClientServerInterpreterInternals::IDToMessageMapType::iterator hi;
   for(hi = this->Internal->IDToMessageMap.begin();
@@ -320,7 +265,7 @@ vtkClientServerInterpreter
   this->LastResultMessage->Reset();
 
   // Make sure we have some instance creation functions registered.
-  if(this->Internal->NewInstanceFunctions.empty())
+  if(this->Internal->NewInstanceFunctions.size() == 0)
     {
     *this->LastResultMessage
       << vtkClientServerStream::Error
@@ -359,13 +304,9 @@ vtkClientServerInterpreter
 
     // Find a NewInstance function that knows about the class.
     int created = 0;
-    if(this->Internal->NewInstanceFunctions.count(cname))
+    if(vtkClientServerNewInstanceFunction n = this->Internal->NewInstanceFunctions[cname])
       {
-      const vtkClientServerInterpreterInternals::NewInstanceFunction* n =
-        this->Internal->NewInstanceFunctions[cname];
-      vtkClientServerNewInstanceFunction function = n->Function;
-      void* ctx = n->Context ? n->Context->Context : 0;
-      this->NewInstance(function(ctx),id);
+      this->NewInstance(n(),id);
       created =1;
       }
     if(created)
@@ -431,10 +372,11 @@ vtkClientServerInterpreter
       }
 
     // Find the command function for this object's type.
-    if(obj && this->HasCommandFunction(obj->GetClassName()))
+    if(vtkClientServerCommandFunction func = this->GetCommandFunction(obj))
       {
-      if (this->CallCommandFunction(obj->GetClassName(), obj, method, msg,
-                                    *this->LastResultMessage))
+      // Try to invoke the method.  If it fails, LastResultMessage
+      // will have the error message.
+      if(func(this, obj, method, msg, *this->LastResultMessage))
         {
         return 1;
         }
@@ -786,92 +728,67 @@ int vtkClientServerInterpreter::NewObserver(vtkObject* obj, const char* event,
 //----------------------------------------------------------------------------
 void
 vtkClientServerInterpreter
-::AddCommandFunction(const char* cname, vtkClientServerCommandFunction func,
-                     void* ctx, vtkContextFreeFunction freeFunction)
+::AddCommandFunction(const char* cname, vtkClientServerCommandFunction func)
 {
-  if(this->Internal->ClassToFunctionMap.count(cname))
-    {
-    *this->LogStream << "Ignoring duplicate command function for " << cname << '\n';
-    }
-
-  vtkClientServerInterpreterInternals::ContextInformation* context = NULL;
-  if(ctx || freeFunction)
-    {
-    context = new vtkClientServerInterpreterInternals::ContextInformation(ctx, freeFunction);
-    }
-
-  this->Internal->ClassToFunctionMap[cname] =
-    new vtkClientServerInterpreterInternals::CommandFunction(func, context);
+  this->Internal->ClassToFunctionMap[cname] = func;
 }
 
 //----------------------------------------------------------------------------
-bool
-vtkClientServerInterpreter::HasCommandFunction(const char* cname)
+vtkClientServerCommandFunction
+vtkClientServerInterpreter::GetCommandFunction(vtkObjectBase* obj)
 {
-  if (!cname)
+  if(obj)
     {
-    return false;
+    // Lookup the function for this object's class.
+    const char* cname = obj->GetClassName();
+    vtkClientServerInterpreterInternals::ClassToFunctionMapType::iterator res;
+    res = this->Internal->ClassToFunctionMap.find(cname);
+    if(res == this->Internal->ClassToFunctionMap.end())
+      {
+      vtkErrorMacro("Cannot find command function for \"" << cname << "\".");
+      return 0;
+      }
+    return res->second;
     }
-  return (this->Internal->ClassToFunctionMap.count(cname) > 0);
+  else
+    {
+    return 0;
+    }
 }
 
 //----------------------------------------------------------------------------
-int
-vtkClientServerInterpreter::CallCommandFunction(const char* cname,
-                                                vtkObjectBase* ptr,
-                                                const char* method,
-                                                const vtkClientServerStream& msg,
-                                                vtkClientServerStream& result)
+vtkClientServerCommandFunction
+vtkClientServerInterpreter::GetCommandFunction(const char* cname)
 {
-  vtkClientServerInterpreterInternals::ClassToFunctionMapType::const_iterator f =
-    this->Internal->ClassToFunctionMap.find(cname);
-
-  if (f == this->Internal->ClassToFunctionMap.end())
+  if(cname)
     {
-    vtkErrorMacro("Cannot find command function for \"" << cname << "\".");
-    return 1;
+    // Lookup the function for this object's class.
+    vtkClientServerInterpreterInternals::ClassToFunctionMapType::iterator res;
+    res = this->Internal->ClassToFunctionMap.find(cname);
+    if(res == this->Internal->ClassToFunctionMap.end())
+      {
+      vtkErrorMacro("Cannot find command function for \"" << cname << "\".");
+      return 0;
+      }
+    return res->second;
     }
-
-  const vtkClientServerInterpreterInternals::CommandFunction* n = f->second;
-
-  vtkClientServerCommandFunction function = n->Function;
-  void* ctx = n->Context ? n->Context->Context : 0;
-
-  return function(this, ptr, method, msg, result, ctx);
+  else
+    {
+    return 0;
+    }
 }
 
 void
 vtkClientServerInterpreter::AddNewInstanceFunction(const char* name,
-                                                   vtkClientServerNewInstanceFunction f,
-                                                   void* ctx,
-                                                   vtkContextFreeFunction freeFunction)
+                                                   vtkClientServerNewInstanceFunction f)
 {
-  if(this->Internal->NewInstanceFunctions.count(name))
-    {
-    *this->LogStream << "Ignoring duplicate instance function for " << name << '\n';
-    }
-
-  vtkClientServerInterpreterInternals::ContextInformation* context = NULL;
-  if(ctx || freeFunction)
-    {
-    context = new vtkClientServerInterpreterInternals::ContextInformation(ctx, freeFunction);
-    }
-
-  this->Internal->NewInstanceFunctions[name] =
-    new vtkClientServerInterpreterInternals::NewInstanceFunction(f, context);
+  this->Internal->NewInstanceFunctions[name]=f;
 }
 
 //----------------------------------------------------------------------------
 int vtkClientServerInterpreter::Load(const char* moduleName)
 {
-  int ret = LoadImpl(moduleName);
-
-  if (ret)
-    {
-    ret = this->Load(moduleName, 0);
-    }
-
-  return ret;
+  return this->Load(moduleName, 0);
 }
 
 //----------------------------------------------------------------------------
@@ -1038,18 +955,12 @@ vtkClientServerID vtkClientServerInterpreter::GetNextAvailableId()
 //----------------------------------------------------------------------------
 vtkObjectBase* vtkClientServerInterpreter::NewInstance(const char* classname)
 {
-  if(!this->Internal->NewInstanceFunctions.count(classname))
+  if (vtkClientServerNewInstanceFunction n =
+    this->Internal->NewInstanceFunctions[classname])
     {
-    return NULL;
+    return n();
     }
-
-  const vtkClientServerInterpreterInternals::NewInstanceFunction* n =
-    this->Internal->NewInstanceFunctions[classname];
-
-  vtkClientServerNewInstanceFunction function = n->Function;
-  void* ctx = n->Context ? n->Context->Context : 0;
-
-  return function(ctx);
+  return NULL;
 }
 
 //----------------------------------------------------------------------------

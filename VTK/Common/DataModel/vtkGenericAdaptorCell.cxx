@@ -14,7 +14,7 @@
 =========================================================================*/
 #include "vtkGenericAdaptorCell.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include "vtkPoints.h"
 #include "vtkIncrementalPointLocator.h"

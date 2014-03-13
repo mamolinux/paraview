@@ -40,7 +40,7 @@
 #include "vtkOrderedTriangulator.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include <math.h>
-#include <cassert>
+#include <assert.h>
 #include "vtkHyperOctreeClipCutPointsGrabber.h"
 #include "vtkIncrementalPointLocator.h"
 

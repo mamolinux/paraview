@@ -34,7 +34,7 @@
 # include <set>
 #endif
 
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkGarbageCollector);
 

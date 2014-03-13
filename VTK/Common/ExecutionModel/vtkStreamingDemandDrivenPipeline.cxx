@@ -1233,18 +1233,12 @@ vtkStreamingDemandDrivenPipeline
   // not in an execute continuation.
   if(request->Get(CONTINUE_EXECUTING()))
     {
-    if (!this->ContinueExecuting)
-      {
-      this->ContinueExecuting = 1;
-      }
+    this->ContinueExecuting = 1;
     this->Update(request->Get(FROM_OUTPUT_PORT()));
     }
   else
     {
-    if (this->ContinueExecuting)
-      {
-      this->ContinueExecuting = 0;
-      }
+    this->ContinueExecuting = 0;
     this->Superclass::ExecuteDataEnd(request,inInfoVec,outInfoVec);
     }
 }

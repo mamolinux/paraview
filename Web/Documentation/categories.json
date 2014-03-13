@@ -3,23 +3,36 @@
           "name": "Client",
           "groups": [
               {
-                  "name": "VTKWeb",
+                  "name": "Paraview",
                   "classes": [
-                      "vtkWeb",
-                      "vtkWeb.launcher",
-                      "vtkWeb.connect",
-                      "vtkWeb.viewport",
-                      "vtkWeb.viewports.image",
-                      "vtkWeb.viewports.webgl",
-                      "vtkWeb.viewports.vgl"
+                      "paraview",
+                      "paraview.launcher",
+                      "paraview.connect",
+                      "paraview.viewport",
+                      "paraview.viewport.image",
+                      "paraview.viewport.webgl"
                   ]
               }, {
-                  "name": "VTKWeb Objects",
+                  "name": "ParaView Objects",
                   "classes": [
-                      "vtkWeb.Connection",
-                      "vtkWeb.Session",
-                      "vtkWeb.Viewport",
-                      "vtkWeb.Future"
+                      "pv.ViewPortConfig",
+                      "pv.ConnectionConfig",
+                      "pv.PipelineBrowserConfig",
+                      "pv.Connection",
+                      "pv.Session",
+                      "pv.Viewport",
+                      "pv.Future"
+                  ]
+              }, {
+                  "name": "Request",
+                  "classes": [
+                      "request.InteractionEvent",
+                      "request.Render"
+                  ]
+              }, {
+                  "name": "Reply",
+                  "classes": [
+                      "reply.Render"
                   ]
               }, {
                   "name": "Widgets",
@@ -38,25 +51,12 @@
               {
                   "name": "Protocols",
                   "classes": [
-                      "protocols.ParaViewWebProtocol",
-                      "protocols.ParaViewWebViewPort",
-                      "protocols.ParaViewWebStateLoader",
-                      "protocols.ParaViewWebFileListing",
-                      "protocols.ParaViewWebTimeHandler",
-                      "protocols.ParaViewWebFilterList",
-                      "protocols.ParaViewWebFileManager",
-                      "protocols.ParaViewWebMouseHandler",
-                      "protocols.ParaViewWebPipelineManager",
-                      "protocols.ParaViewWebRemoteConnection",
-                      "protocols.ParaViewWebViewPortImageDelivery",
-                      "protocols.ParaViewWebViewPortGeometryDelivery"
+                      "server.ParaViewProtocol"
                   ]
-              },
-              {
-                  "name": "Startup Protocols",
+              },{
+                  "name": "WebHandler",
                   "classes": [
-                      "protocols.ParaViewWebStartupRemoteConnection",
-                      "protocols.ParaViewWebStartupPluginLoader"
+                      "server.WebServer"
                   ]
               }
           ]

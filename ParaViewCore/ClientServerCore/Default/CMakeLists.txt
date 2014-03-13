@@ -53,6 +53,5 @@ vtk_module_library(vtkPVClientServerCoreDefault ${Module_SRCS})
 
 # for vtkPVFileInformation
 if (WIN32)
-  target_link_libraries(vtkPVClientServerCoreDefault
-    LINK_PRIVATE mpr)
+  target_link_libraries(vtkPVClientServerCoreDefault mpr)
 endif()

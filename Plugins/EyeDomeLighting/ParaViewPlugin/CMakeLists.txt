@@ -22,7 +22,9 @@ add_paraview_plugin(
     ${iface_srcs}
     ${MOC_SRCS}
 )
-target_link_libraries(EyeDomeLightingView LINK_PUBLIC vtkEyeDomeLighting)
+
+target_link_libraries(EyeDomeLightingView
+  vtkEyeDomeLighting)
 
 # Add testing if necessary
 if (BUILD_TESTING)

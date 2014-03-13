@@ -14,7 +14,7 @@
 =========================================================================*/
 #include "vtkBase64Utilities.h"
 #include "vtkObjectFactory.h"
-#include <cassert>
+#include <assert.h>
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkBase64Utilities);

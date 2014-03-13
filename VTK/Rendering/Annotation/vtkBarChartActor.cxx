@@ -135,8 +135,11 @@ vtkBarChartActor::~vtkBarChartActor()
     this->Input = NULL;
     }
 
-  delete [] this->Title;
-  this->Title = NULL;
+  if (this->Title)
+    {
+    delete [] this->Title;
+    this->Title = NULL;
+    }
 
   delete this->Labels;
   this->SetLabelTextProperty(NULL);
@@ -153,7 +156,10 @@ vtkBarChartActor::~vtkBarChartActor()
   this->TitleActor = NULL;
 
   this->YAxis->Delete();
-  delete [] this->YTitle;
+  if ( this->YTitle )
+    {
+    delete [] this->YTitle;
+    }
 
   this->PlotData->Delete();
   this->PlotMapper->Delete();
@@ -178,8 +184,11 @@ void vtkBarChartActor::Initialize()
     }
 
   this->N = 0;
-  delete [] this->Heights;
-  this->Heights = NULL;
+  if ( this->Heights )
+    {
+    delete [] this->Heights;
+    this->Heights = NULL;
+    }
 }
 
 //----------------------------------------------------------------------------

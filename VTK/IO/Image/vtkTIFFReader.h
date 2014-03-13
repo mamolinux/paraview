@@ -142,8 +142,8 @@ private:
   int TotalColors;
   unsigned int ImageFormat;
   vtkTIFFReaderInternal *InternalImage;
-  int OutputExtent[6];
-  vtkIdType OutputIncrements[3];
+  int *OutputExtent;
+  vtkIdType *OutputIncrements;
   unsigned int OrientationType;
   bool OrientationTypeSpecifiedFlag;
   bool OriginSpecifiedFlag;

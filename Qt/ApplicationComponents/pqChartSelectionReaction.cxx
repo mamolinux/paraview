@@ -31,163 +31,135 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ========================================================================*/
 #include "pqChartSelectionReaction.h"
 
-#include "pqContextView.h"
+#include "pqActiveObjects.h"
 #include "pqCoreUtilities.h"
+#include "pqContextView.h"
 #include "vtkChart.h"
-#include "vtkCommand.h"
 #include "vtkContextMouseEvent.h"
 #include "vtkContextScene.h"
-#include "vtkContextView.h"
-#include "vtkRenderWindowInteractor.h"
 #include "vtkScatterPlotMatrix.h"
 #include "vtkSMContextViewProxy.h"
 
-#include <QActionGroup>
-#include <QtDebug>
-
-namespace
-{
-  inline int getSelectionModifier(QActionGroup* group)
-    {
-    if (!group)
-      {
-      return vtkContextScene::SELECTION_DEFAULT;
-      }
-
-    // we cannot use QActionGroup::checkedAction() since the ModifierGroup may
-    // not be exclusive.
-    foreach (QAction* maction, group->actions())
-      {
-      if (maction->isChecked() && maction->data().isValid())
-        {
-        return maction->data().toInt();
-        }
-      }
-
-    return vtkContextScene::SELECTION_DEFAULT;
-    }
-}
-
 //-----------------------------------------------------------------------------
 pqChartSelectionReaction::pqChartSelectionReaction(
-  QAction *parentObject, pqContextView *view, QActionGroup* modifierGroup)
-: Superclass(parentObject),
-  View(view),
-  ModifierGroup(modifierGroup)
+  QAction* parentObject, pqContextView* view,
+  int selectionMode, int selectAction)
+  : Superclass(parentObject), View(view),
+    SelectionMode(selectionMode), SelectionAction(selectAction)
 {
-  parentObject->setEnabled(view != NULL && view->supportsSelection());
-  this->connect(parentObject, SIGNAL(triggered(bool)), SLOT(triggered(bool)));
-
-  vtkRenderWindowInteractor* interactor = 
-    (view ? view->getVTKContextView()->GetInteractor() : 0);
-  if (interactor)
+  if (!view)
     {
-    pqCoreUtilities::connect(
-      interactor, vtkCommand::LeftButtonReleaseEvent,
-      this, SLOT(stopSelection()));
+    QObject::connect(&pqActiveObjects::instance(), SIGNAL(viewChanged(pqView*)),
+      this, SLOT(updateEnableState()), Qt::QueuedConnection);
     }
 
-  // if modified is changed while selection is in progress, we need to ensure we
-  // update the selection modifier on the view.
-  if (modifierGroup)
-    {
-    this->connect(modifierGroup, SIGNAL(triggered(QAction*)),
-      SLOT(modifiersChanged()));
-    }
+  this->updateEnableState();
 }
 
 //-----------------------------------------------------------------------------
-inline void setChartParameters(
-  pqContextView* view,
-  int selectionType, bool update_type,
-  int selectionModifier, bool update_modifier)
+void pqChartSelectionReaction::updateEnableState()
 {
-  if (view == NULL && !view->supportsSelection() && view->getContextViewProxy() == NULL)
+  pqView *view = this->View;
+  if (!view)
     {
-    return;
+    view = pqActiveObjects::instance().activeView();
     }
-
-  vtkAbstractContextItem* contextItem =
-    view->getContextViewProxy()->GetContextItem();
-  vtkChart *chart = vtkChart::SafeDownCast(contextItem);
-  vtkScatterPlotMatrix *chartMatrix =
-    vtkScatterPlotMatrix::SafeDownCast(contextItem);
-  if (chartMatrix)
+  pqContextView *thisView = qobject_cast<pqContextView*>(view);
+  if (thisView && thisView->supportsSelection())
     {
-    chart = chartMatrix->GetMainChart();
+    this->parentAction()->setEnabled(true);
     }
-
-  if (update_modifier &&
-    (selectionModifier < vtkContextScene::SELECTION_NONE ||
-     selectionModifier > vtkContextScene::SELECTION_TOGGLE))
+  else
     {
-    qWarning() << "Invalid selection modifier  " << selectionModifier
-      << ", using vtkContextScene::SELECTION_DEFAULT";
-    selectionModifier = vtkContextScene::SELECTION_DEFAULT;
-    }
-
-  if (chart)
-    {
-    if (update_type)
-      {
-      chart->SetActionToButton(selectionType, vtkContextMouseEvent::LEFT_BUTTON);
-      }
-    if (update_modifier)
-      {
-      chart->SetSelectionMode(selectionModifier);
-      }
-    }
-  if (chartMatrix && update_modifier)
-    {
-    chart->SetSelectionMode(selectionModifier);
+    this->parentAction()->setEnabled(false);
     }
 }
 
 //-----------------------------------------------------------------------------
 void pqChartSelectionReaction::startSelection(
-  pqContextView* view, int selectionType, int selectionModifier)
+  pqContextView* view, int selMode, int selAction)
 {
-  ::setChartParameters(view, selectionType, true, selectionModifier, true);
-}
-
-//-----------------------------------------------------------------------------
-void pqChartSelectionReaction::stopSelection()
-{
-  ::setChartParameters(this->View,
-    vtkChart::PAN, true, vtkContextScene::SELECTION_DEFAULT, true);
-  this->parentAction()->setChecked(false);
-}
-
-//-----------------------------------------------------------------------------
-void pqChartSelectionReaction::modifiersChanged()
-{
-  int selectionModifier = getSelectionModifier(this->ModifierGroup);
-  ::setChartParameters(this->View, -1, false, selectionModifier, true);
-}
-
-//-----------------------------------------------------------------------------
-void pqChartSelectionReaction::triggered(bool checked)
-{
-  if (this->View &&
-      this->View->supportsSelection() &&
-      this->View->getContextViewProxy())
+  if(view && view->supportsSelection() && view->getContextViewProxy())
     {
-    QAction* _action = this->parentAction();
-    int selectionType = vtkChart::SELECT_RECTANGLE;
-    if (_action->data().isValid())
+    vtkAbstractContextItem* contextItem =
+      view->getContextViewProxy()->GetContextItem();
+    vtkChart *chart = vtkChart::SafeDownCast(contextItem);
+    vtkScatterPlotMatrix *chartMatrix =
+      vtkScatterPlotMatrix::SafeDownCast(contextItem);
+    if (chart)
       {
-      selectionType = _action->data().toInt();
+      chart->SetSelectionMode(selMode);
       }
+    else if(chartMatrix)
+      {
+      chartMatrix->SetSelectionMode(selMode);
+      chart = chartMatrix->GetMainChart();
+      }
+    // Handle selection actions
+    if(!chart)
+      {
+      return;
+      }
+    view->setSelectionAction(selAction);
+    // if none of the ADD/Subtract/Toggle button is picked
+    // go back to default right-button selection;
+    // if any of these selection mode button is triggered
+    // make the selection to use left-button
+    chart->SetActionToButton(selAction,
+      selMode == vtkContextScene::SELECTION_NONE ?
+      vtkContextMouseEvent::RIGHT_BUTTON :
+      vtkContextMouseEvent::LEFT_BUTTON);
+    }
+}
 
-    int selectionModifier = getSelectionModifier(this->ModifierGroup);
-    if (checked)
+//-----------------------------------------------------------------------------
+void pqChartSelectionReaction::onTriggered()
+{ 
+  if(this->View->supportsSelection() && this->View->getContextViewProxy())
+    {
+    vtkAbstractContextItem* contextItem =
+      this->View->getContextViewProxy()->GetContextItem();
+    vtkChart *chart = vtkChart::SafeDownCast(contextItem);
+    vtkScatterPlotMatrix *chartMatrix =
+      vtkScatterPlotMatrix::SafeDownCast(contextItem);
+    int selMode = -1;
+    if (chart)
+      {
+      selMode =chart->GetSelectionMode();
+      }
+    else if(chartMatrix)
+      {
+      selMode = chartMatrix->GetSelectionMode();
+      }
+    // we have to have a valid mode to continue
+    if(selMode < 0)
+      {
+      return;
+      }
+    int selAction = this->View->selectionAction();
+    // if selection action buttons are invoked
+    if(this->SelectionAction != 0)
+      {
+      if(selAction != this->SelectionAction)
+        {
+        pqChartSelectionReaction::startSelection(this->View,
+          selMode, this->SelectionAction);    
+        }
+      }
+    // if a different selection mode button
+    else if(selMode != this->SelectionMode)
       {
       pqChartSelectionReaction::startSelection(this->View,
-        selectionType, selectionModifier);
+        this->SelectionMode, selAction);
       }
+    // if the same selection mode button
     else
       {
-      pqChartSelectionReaction::stopSelection();
+      this->parentAction()->blockSignals(true);
+      this->parentAction()->setChecked(false);
+      this->parentAction()->blockSignals(false);
+      pqChartSelectionReaction::startSelection(this->View,
+        vtkContextScene::SELECTION_NONE, selAction);    
       }
     }
 }

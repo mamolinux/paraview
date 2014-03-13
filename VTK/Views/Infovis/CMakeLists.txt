@@ -1,10 +1,8 @@
 SET(Module_SRCS
   vtkApplyColors.cxx
   vtkApplyIcons.cxx
-  vtkDendrogramItem.cxx
   vtkGraphItem.cxx
   vtkGraphLayoutView.cxx
-  vtkHeatmapItem.cxx
   vtkHierarchicalGraphPipeline.cxx
   vtkHierarchicalGraphView.cxx
   vtkIcicleView.cxx
@@ -19,8 +17,6 @@ SET(Module_SRCS
   vtkRenderedSurfaceRepresentation.cxx
   vtkRenderedTreeAreaRepresentation.cxx
   vtkRenderView.cxx
-  vtkSCurveSpline.cxx
-  vtkTanglegramItem.cxx
   vtkTreeAreaView.cxx
   vtkTreeHeatmapItem.cxx
   vtkTreeMapView.cxx

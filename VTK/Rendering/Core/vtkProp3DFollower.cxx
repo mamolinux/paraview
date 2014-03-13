@@ -48,7 +48,7 @@ vtkProp3DFollower::~vtkProp3DFollower()
     this->Camera->UnRegister(this);
     }
 
-  if (this->Device)
+  if (this->Camera)
     {
     this->Device->Delete();
     }
@@ -230,12 +230,12 @@ int vtkProp3DFollower::RenderOpaqueGeometry(vtkViewport *vp)
     this->ComputeMatrix();
     this->Device->SetUserMatrix(this->Matrix);
 
-    if (this->GetVisibility())
-      {
-      return this->Device->RenderOpaqueGeometry(vp);
-      }
+    return this->Device->RenderOpaqueGeometry(vp);
     }
-  return 0;
+  else
+    {
+    return 0;
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -245,12 +245,12 @@ int vtkProp3DFollower::RenderTranslucentPolygonalGeometry(vtkViewport *vp)
     {
     this->ComputeMatrix();
     this->Device->SetUserMatrix(this->Matrix);
-    if (this->GetVisibility())
-      {
-      return this->Device->RenderTranslucentPolygonalGeometry(vp);
-      }
+    return this->Device->RenderTranslucentPolygonalGeometry(vp);
     }
-  return 0;
+  else
+    {
+    return 0;
+    }
 }
 
 //----------------------------------------------------------------------
@@ -260,12 +260,12 @@ int vtkProp3DFollower::RenderVolumetricGeometry(vtkViewport *vp)
     {
     this->ComputeMatrix();
     this->Device->SetUserMatrix(this->Matrix);
-    if (this->GetVisibility())
-      {
-      return this->Device->RenderVolumetricGeometry(vp);
-      }
+    return this->Device->RenderVolumetricGeometry(vp);
     }
-  return 0;
+  else
+    {
+    return 0;
+    }
 }
 
 //----------------------------------------------------------------------

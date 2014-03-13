@@ -77,66 +77,35 @@ vtkPoints::~vtkPoints()
 }
 
 // Given a list of pt ids, return an array of points.
-void vtkPoints::GetPoints(vtkIdList *ptIds, vtkPoints *outPoints)
+void vtkPoints::GetPoints(vtkIdList *ptIds, vtkPoints *fp)
 {
-  outPoints->Data->SetNumberOfTuples(ptIds->GetNumberOfIds());
-  this->Data->GetTuples(ptIds, outPoints->Data);
-}
+  vtkIdType num = ptIds->GetNumberOfIds();
 
-namespace
-{
-  template <class T>
-  void InternalComputeBounds(vtkDataArray* array,
-                             double* bounds,
-                             T*)
-  {
-    bounds[0] = bounds[2] = bounds[4] =  VTK_DOUBLE_MAX;
-    bounds[1] = bounds[3] = bounds[5] = -VTK_DOUBLE_MAX;
-
-    if (vtkTypedDataArray<T>* tarray = vtkTypedDataArray<T>::FastDownCast(array))
-      {
-      T x[3];
-      vtkIdType numPts = tarray->GetNumberOfTuples();
-      for (vtkIdType i=0; i<numPts; i++)
-        {
-        tarray->GetTupleValue(i, x);
-        bounds[0] = x[0] < bounds[0] ? x[0] : bounds[0];
-        bounds[1] = x[0] > bounds[1] ? x[0] : bounds[1];
-        bounds[2] = x[1] < bounds[2] ? x[1] : bounds[2];
-        bounds[3] = x[1] > bounds[3] ? x[1] : bounds[3];
-        bounds[4] = x[2] < bounds[4] ? x[2] : bounds[4];
-        bounds[5] = x[2] > bounds[5] ? x[2] : bounds[5];
-        }
-      }
-    else
-      {
-      double x[3];
-      vtkIdType numPts = array->GetNumberOfTuples();
-      for (vtkIdType i=0; i<numPts; i++)
-        {
-        array->GetTuple(i, x);
-        bounds[0] = x[0] < bounds[0] ? x[0] : bounds[0];
-        bounds[1] = x[0] > bounds[1] ? x[0] : bounds[1];
-        bounds[2] = x[1] < bounds[2] ? x[1] : bounds[2];
-        bounds[3] = x[1] > bounds[3] ? x[1] : bounds[3];
-        bounds[4] = x[2] < bounds[4] ? x[2] : bounds[4];
-        bounds[5] = x[2] > bounds[5] ? x[2] : bounds[5];
-        }
-      }
-  }
+  for (vtkIdType i=0; i < num; i++)
+    {
+    fp->InsertPoint(i, this->GetPoint(ptIds->GetId(i)));
+    }
 }
 
 // Determine (xmin,xmax, ymin,ymax, zmin,zmax) bounds of points.
 void vtkPoints::ComputeBounds()
 {
+  vtkIdType i;
+  double *x;
+
   if ( this->GetMTime() > this->ComputeTime )
     {
-    switch (this->Data->GetDataType())
+    this->Bounds[0] = this->Bounds[2] = this->Bounds[4] =  VTK_DOUBLE_MAX;
+    this->Bounds[1] = this->Bounds[3] = this->Bounds[5] = -VTK_DOUBLE_MAX;
+    for (i=0; i<this->GetNumberOfPoints(); i++)
       {
-      vtkTemplateMacro(InternalComputeBounds(
-                         this->Data,
-                         this->Bounds,
-                         (VTK_TT*)0));
+      x = this->GetPoint(i);
+      this->Bounds[0] = x[0] < this->Bounds[0] ? x[0] : this->Bounds[0];
+      this->Bounds[1] = x[0] > this->Bounds[1] ? x[0] : this->Bounds[1];
+      this->Bounds[2] = x[1] < this->Bounds[2] ? x[1] : this->Bounds[2];
+      this->Bounds[3] = x[1] > this->Bounds[3] ? x[1] : this->Bounds[3];
+      this->Bounds[4] = x[2] < this->Bounds[4] ? x[2] : this->Bounds[4];
+      this->Bounds[5] = x[2] > this->Bounds[5] ? x[2] : this->Bounds[5];
       }
 
     this->ComputeTime.Modified();
@@ -250,18 +219,23 @@ void vtkPoints::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
 
+  double *bounds;
+
   os << indent << "Data: " << this->Data << "\n";
-  if ( this->Data->GetName() )
+  if ( this->Data )
     {
-    os << indent << "Data Array Name: " << this->Data->GetName() << "\n";
-    }
-  else
-    {
-    os << indent << "Data Array Name: (none)\n";
+    if ( this->Data->GetName() )
+      {
+      os << indent << "Data Array Name: " << this->Data->GetName() << "\n";
+      }
+    else
+      {
+      os << indent << "Data Array Name: (none)\n";
+      }
     }
 
   os << indent << "Number Of Points: " << this->GetNumberOfPoints() << "\n";
-  double *bounds = this->GetBounds();
+  bounds = this->GetBounds();
   os << indent << "Bounds: \n";
   os << indent << "  Xmin,Xmax: (" << bounds[0] << ", " << bounds[1] << ")\n";
   os << indent << "  Ymin,Ymax: (" << bounds[2] << ", " << bounds[3] << ")\n";

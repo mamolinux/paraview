@@ -27,7 +27,7 @@
 
 #include <vtksqlite/vtk_sqlite3.h>
 
-#include <cassert>
+#include <assert.h>
 
 #include <vtksys/ios/sstream>
 #include <vtksys/stl/vector>

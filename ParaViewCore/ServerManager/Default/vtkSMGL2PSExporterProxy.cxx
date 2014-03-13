@@ -16,7 +16,6 @@
 
 #include "vtkObjectFactory.h"
 #include "vtkPVGL2PSExporter.h"
-#include "vtkPVXMLElement.h"
 #include "vtkSMProxy.h"
 #include "vtkSMRenderViewProxy.h"
 #include "vtkSMContextViewProxy.h"
@@ -25,7 +24,6 @@ vtkStandardNewMacro(vtkSMGL2PSExporterProxy)
 
 //----------------------------------------------------------------------------
 vtkSMGL2PSExporterProxy::vtkSMGL2PSExporterProxy()
-  : ViewType(None)
 {
 }
 
@@ -37,10 +35,8 @@ vtkSMGL2PSExporterProxy::~vtkSMGL2PSExporterProxy()
 //----------------------------------------------------------------------------
 bool vtkSMGL2PSExporterProxy::CanExport(vtkSMProxy* proxy)
 {
-  return proxy && ( ( this->ViewType == RenderView &&
-                      proxy->IsA("vtkSMRenderViewProxy") ) ||
-                    ( this->ViewType == ContextView &&
-                      proxy->IsA("vtkSMContextViewProxy") ) );
+  return proxy && ( proxy->IsA("vtkSMRenderViewProxy") ||
+                    proxy->IsA("vtkSMContextViewProxy") );
 }
 
 //----------------------------------------------------------------------------
@@ -48,85 +44,43 @@ void vtkSMGL2PSExporterProxy::Write()
 {
   this->CreateVTKObjects();
 
-  vtkPVGL2PSExporter* exporter =
-      vtkPVGL2PSExporter::SafeDownCast(this->GetClientSideObject());
-
-  vtkSMRenderViewProxy* rv = this->ViewType == RenderView  ?
-        vtkSMRenderViewProxy::SafeDownCast(this->View) : NULL;
-  vtkSMContextViewProxy *cv = this->ViewType == ContextView ?
-        vtkSMContextViewProxy::SafeDownCast(this->View) : NULL;
+  vtkPVGL2PSExporter* exporter = vtkPVGL2PSExporter::SafeDownCast(
+        this->GetClientSideObject());
 
   vtkRenderWindow *renWin = NULL;
-  if (rv)
+  // Forces vtkGL2PSExporter::NO_SORT for charts, as they use a painter.
+  bool forceNoSort = false;
+  if (vtkSMRenderViewProxy* rv = vtkSMRenderViewProxy::SafeDownCast(this->View))
     {
     renWin = rv->GetRenderWindow();
     }
-  else if (cv)
+  else if (vtkSMContextViewProxy *cv =
+           vtkSMContextViewProxy::SafeDownCast(this->View))
     {
     renWin = cv->GetRenderWindow();
+    forceNoSort = true;
     }
 
   if (exporter && renWin)
     {
+    int oldSort = -1;
+    if (forceNoSort)
+      {
+      oldSort = exporter->GetSort();
+      exporter->SetSortToOff();
+      }
     exporter->SetRenderWindow(renWin);
     exporter->Write();
-    exporter->SetRenderWindow(NULL);
-    }
-}
-
-//----------------------------------------------------------------------------
-int vtkSMGL2PSExporterProxy::ReadXMLAttributes(vtkSMSessionProxyManager *pm,
-                                               vtkPVXMLElement *element)
-{
-  const char *viewType(element->GetAttribute("viewtype"));
-  this->ViewType = None;
-  if (viewType)
-    {
-    if (strcmp(viewType, "none") == 0)
+    exporter->SetRenderWindow(0);
+    if (forceNoSort)
       {
-      // This proxy definition just defines a base interface.
-      return 0;
-      }
-    if (strcmp(viewType, "renderview") == 0)
-      {
-      this->ViewType = RenderView;
-      }
-    else if (strcmp(viewType, "contextview") == 0)
-      {
-      this->ViewType = ContextView;
-      }
-    else
-      {
-      vtkErrorMacro(<<"Invalid viewtype specified: " << viewType);
-      return 0;
+      exporter->SetSort(oldSort);
       }
     }
-  else
-    {
-    vtkErrorMacro(<<"No viewtype specified.");
-    return 0;
-    }
-
-  return this->Superclass::ReadXMLAttributes(pm, element);
 }
 
 //----------------------------------------------------------------------------
 void vtkSMGL2PSExporterProxy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
-
-  os << indent << "ViewType: ";
-  switch (ViewType)
-    {
-    case RenderView:
-      os << "RenderView";
-      break;
-    case ContextView:
-      os << "RenderView";
-      break;
-    default:
-      os << "Unknown";
-      break;
-    }
-  os << endl;
 }

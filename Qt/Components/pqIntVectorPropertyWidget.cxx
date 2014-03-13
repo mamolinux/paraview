@@ -32,16 +32,15 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqIntVectorPropertyWidget.h"
 
-#include "vtkSmartPointer.h"
-#include "vtkSMBooleanDomain.h"
-#include "vtkSMCompositeTreeDomain.h"
 #include "vtkSMDomain.h"
-#include "vtkSMDomainIterator.h"
-#include "vtkSMEnumerationDomain.h"
-#include "vtkSMIntRangeDomain.h"
-#include "vtkSMIntVectorProperty.h"
 #include "vtkSMProperty.h"
+#include "vtkSMDomainIterator.h"
+#include "vtkSMIntVectorProperty.h"
+#include "vtkSMBooleanDomain.h"
 #include "vtkSMPropertyHelper.h"
+#include "vtkSMIntRangeDomain.h"
+#include "vtkSMCompositeTreeDomain.h"
+#include "vtkSMEnumerationDomain.h"
 
 #include "pqIntRangeWidget.h"
 #include "pqLineEdit.h"
@@ -70,7 +69,9 @@ pqIntVectorPropertyWidget::pqIntVectorPropertyWidget(vtkSMProperty *smproperty,
     }
   
   // find the domain
-  vtkSmartPointer<vtkSMDomain> domain;
+  vtkSMIntRangeDomain *defaultDomain = NULL;
+
+  vtkSMDomain *domain = 0;
   vtkSMDomainIterator *domainIter = ivp->NewDomainIterator();
   for(domainIter->Begin(); !domainIter->IsAtEnd(); domainIter->Next())
     {
@@ -80,7 +81,8 @@ pqIntVectorPropertyWidget::pqIntVectorPropertyWidget(vtkSMProperty *smproperty,
 
   if(!domain)
     {
-    domain = vtkSmartPointer<vtkSMIntRangeDomain>::New();
+    defaultDomain = vtkSMIntRangeDomain::New();
+    domain = defaultDomain;
     }
 
   QHBoxLayout *layoutLocal = new QHBoxLayout;
@@ -268,4 +270,9 @@ pqIntVectorPropertyWidget::pqIntVectorPropertyWidget(vtkSMProperty *smproperty,
     }
 
   this->setLayout(layoutLocal);
+
+  if (defaultDomain)
+    {
+    defaultDomain->Delete();
+    }
 }

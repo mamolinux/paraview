@@ -22,7 +22,7 @@
 #include "vtkStringArray.h"
 #include "vtkVariantArray.h"
 
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkLookupTable);
 

@@ -31,33 +31,40 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ========================================================================*/
 #include "pqContextView.h"
 
-#include "pqDataRepresentation.h"
 #include "pqEventDispatcher.h"
 #include "pqImageUtil.h"
 #include "pqOutputPort.h"
 #include "pqPipelineSource.h"
-#include "pqQVTKWidget.h"
+#include "pqDataRepresentation.h"
 #include "pqServer.h"
+#include "pqImageUtil.h"
 #include "pqSMAdaptor.h"
-#include "vtkAnnotationLink.h"
-#include "vtkChartXY.h"
-#include "vtkCommand.h"
-#include "vtkContextView.h"
-#include "vtkErrorCode.h"
+
 #include "vtkEventQtSlotConnect.h"
-#include "vtkIdTypeArray.h"
+#include "vtkErrorCode.h"
 #include "vtkImageData.h"
-#include "vtkNew.h"
-#include "vtkProcessModule.h"
 #include "vtkPVDataInformation.h"
 #include "vtkPVXMLElement.h"
+#include "vtkProcessModule.h"
+
+#include "vtkContextView.h"
+#include "vtkSMContextViewProxy.h"
+#include "vtkChartXY.h"
+#include "vtkAnnotationLink.h"
 #include "vtkSelection.h"
 #include "vtkSelectionNode.h"
-#include "vtkSMContextViewProxy.h"
-#include "vtkSMPropertyHelper.h"
-#include "vtkSMSelectionHelper.h"
-#include "vtkSMSourceProxy.h"
+#include "vtkAbstractArray.h"
+#include "vtkIdTypeArray.h"
 #include "vtkVariant.h"
+#include "vtkSMSourceProxy.h"
+#include "vtkSMStringVectorProperty.h"
+#include "vtkSMSessionProxyManager.h"
+#include "vtkSMPropertyHelper.h"
+
+#include "vtkCommand.h"
+#include "vtkNew.h"
+
+#include "pqQVTKWidget.h"
 
 #include <QList>
 #include <QVariant>
@@ -226,6 +233,52 @@ vtkSMContextViewProxy* pqContextView::getContextViewProxy() const
 }
 
 //-----------------------------------------------------------------------------
+/// This view does not support saving to image.
+bool pqContextView::saveImage(int width, int height, const QString& filename)
+{
+  QWidget* vtkwidget = this->getWidget();
+  QSize cursize = vtkwidget->size();
+  QSize fullsize = QSize(width, height);
+  QSize newsize = cursize;
+  int magnification = 1;
+  if (width>0 && height>0)
+    {
+    magnification = pqView::computeMagnification(fullsize, newsize);
+    vtkwidget->resize(newsize);
+    }
+  this->render();
+
+  int error_code = vtkErrorCode::UnknownError;
+  vtkImageData* vtkimage = this->captureImage(magnification);
+  if (vtkimage)
+    {
+    error_code = pqImageUtil::saveImage(vtkimage, filename);
+    vtkimage->Delete();
+    }
+
+  switch (error_code)
+    {
+    case vtkErrorCode::UnrecognizedFileTypeError:
+      qCritical() << "Failed to determine file type for file:"
+        << filename.toAscii().data();
+      break;
+    case vtkErrorCode::NoError:
+      // success.
+      break;
+    default:
+      qCritical() << "Failed to save image.";
+    }
+
+  if (width>0 && height>0)
+    {
+    vtkwidget->resize(newsize);
+    vtkwidget->resize(cursize);
+    this->render();
+    }
+  return (error_code == vtkErrorCode::NoError);
+}
+
+//-----------------------------------------------------------------------------
 /// Capture the view image into a new vtkImageData with the given magnification
 /// and returns it. The caller is responsible for freeing the returned image.
 vtkImageData* pqContextView::captureImage(int magnification)
@@ -346,15 +399,62 @@ void pqContextView::setSelection(vtkSelection* sel)
   pqOutputPort* opPort = pqRepr->getOutputPortFromInput();
   vtkSMSourceProxy* repSource = vtkSMSourceProxy::SafeDownCast(
     opPort->getSource()->getProxy());
+  vtkSMSourceProxy* selectionSource = opPort->getSelectionInput();
 
-  vtkSMProxy* selectionSource =
-    vtkSMSelectionHelper::NewSelectionSourceFromSelection(
-      repSource->GetSession(), sel);
+  int selectionType = vtkSelectionNode::POINT;
+  if (QString(opPort->getDataClassName()) == "vtkTable")
+    {
+    selectionType = vtkSelectionNode::ROW;
+    }
+
+  if (!selectionSource)
+    {
+    vtkSMSessionProxyManager* pxm = this->proxyManager();
+    selectionSource =
+      vtkSMSourceProxy::SafeDownCast(pxm->NewProxy("sources", "IDSelectionSource"));
+    vtkSMPropertyHelper(selectionSource, "FieldType").Set(selectionType);
+    selectionSource->UpdateVTKObjects();
+    }
+  else
+    {
+    selectionSource->Register(repSource);
+    }
+
+  // Fill the selection source with the selection
+  vtkSMVectorProperty* vp = vtkSMVectorProperty::SafeDownCast(
+    selectionSource->GetProperty("IDs"));
+  QList<QVariant> ids = pqSMAdaptor::getMultipleElementProperty(vp);
+
+  vtkSelectionNode* node = 0;
+
+  if (sel->GetNumberOfNodes())
+    {
+    node = sel->GetNode(0);
+    }
+  else
+    {
+    node = vtkSelectionNode::New();
+    sel->AddNode(node);
+    node->Delete();
+    }
+
+  vtkIdTypeArray *arr = vtkIdTypeArray::SafeDownCast(node->GetSelectionList());
+  ids.clear();
+  if (arr)
+    {
+    for (vtkIdType i = 0; i < arr->GetNumberOfTuples(); ++i)
+      {
+      ids.push_back(-1);
+      ids.push_back(arr->GetValue(i));
+      }
+    }
+
+  pqSMAdaptor::setMultipleElementProperty(vp, ids);
+  selectionSource->UpdateVTKObjects();
 
   // Set the selection on the representation's source
   repSource->CleanSelectionInputs(opPort->getPortNumber());
-  repSource->SetSelectionInput(opPort->getPortNumber(),
-    vtkSMSourceProxy::SafeDownCast(selectionSource), 0);
+  repSource->SetSelectionInput(opPort->getPortNumber(), selectionSource, 0);
   selectionSource->Delete();
 
   emit this->selected(opPort);

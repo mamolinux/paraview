@@ -4,14 +4,17 @@ vtk_module(vtkRenderingCore
   DEPENDS
     vtkCommonExecutionModel
     vtkCommonTransforms
-  PRIVATE_DEPENDS
     vtkFiltersSources
+    vtkFiltersGeneral
     vtkFiltersGeometry
     vtkFiltersExtraction
-    vtksys
+    vtkIOImage
+    vtkIOXMLParser
+  COMPILE_DEPENDS
+    vtkUtilitiesMaterialLibrary
   TEST_DEPENDS
     vtkIOXML
     vtkTestingCore
     vtkTestingRendering
-    vtkRenderingOpenGL
+    vtkRenderingContext2D
   )

@@ -42,8 +42,10 @@ vtkExtractUserDefinedPiece::vtkExtractUserDefinedPiece()
 }
 vtkExtractUserDefinedPiece::~vtkExtractUserDefinedPiece()
 {
-  delete [] (char *)this->ConstantData;
-  this->ConstantData = NULL;
+  if (this->ConstantData){
+    delete [] (char *)this->ConstantData;
+    this->ConstantData = NULL;
+  }
 }
 void vtkExtractUserDefinedPiece::PrintSelf(ostream& os, vtkIndent indent)
 {

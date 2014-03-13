@@ -276,14 +276,8 @@ void vtkLightActor::UpdateViewProps()
     }
   else
     {
-    if(this->ConeActor)
-      {
-      this->ConeActor->SetMapper(0);
-      }
-    if(this->FrustumActor)
-      {
-      this->FrustumActor->SetCamera(0);
-      }
+    this->ConeActor->SetMapper(0);
+    this->FrustumActor->SetCamera(0);
     vtkErrorMacro(<< "not a spotlight.");
     return;
     }

@@ -51,8 +51,11 @@ vtkPlanesIntersection::~vtkPlanesIntersection()
     this->regionPts->Delete();
     this->regionPts = NULL;
     }
-  delete [] this->Plane;
-  this->Plane = NULL;
+  if (this->Plane)
+    {
+    delete [] this->Plane;
+    this->Plane = NULL;
+    }
 }
 void vtkPlanesIntersection::SetRegionVertices(vtkPoints *v)
 {
@@ -569,7 +572,7 @@ void vtkPlanesIntersection::SetPlaneEquations()
   // vtkPlanes stores normals & pts instead of
   //   plane equation coefficients
 
-  delete [] this->Plane;
+  if (this->Plane) delete [] this->Plane;
 
   this->Plane = new double[nplanes*4];
 

@@ -45,7 +45,7 @@ void vtkImageLogarithmicScaleExecute(vtkImageLogarithmicScale *self,
 
   c = self->GetConstant();
 
-  // Loop through output pixels
+  // Loop through ouput pixels
   while (!outIt.IsAtEnd())
     {
     T* inSI = inIt.BeginSpan();

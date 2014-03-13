@@ -32,23 +32,23 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef __pqCPPluginManager_h
 #define __pqCPPluginManager_h
 
-#include <pqSGPluginManager.h>
+#include <QObject>
 
 /// pqCPPluginManager is the central class that orchestrates the behaviour of
 /// this co-processing plugin.
-class pqCPPluginManager :  public pqSGPluginManager
+class pqCPPluginManager : public QObject
 {
   Q_OBJECT
-  typedef pqSGPluginManager Superclass;
+  typedef QObject Superclass;
 public:
   pqCPPluginManager(QObject* parent=0);
   ~pqCPPluginManager();
 
-  /// Get the name of the writers menu from the concrete subclass.
-  virtual const char* getWritersMenuName();
+  /// Methods used to shartup and shutdown the plugin.
+  void startup();
 
-  /// Get the Qt name of the writers menu from the concrete subclass.
-  virtual const char* getObjectMenuName();
+  /// Methods used to shartup and shutdown the plugin.
+  void shutdown();
 
 private:
   pqCPPluginManager(const pqCPPluginManager&); // Not implemented.

@@ -14,7 +14,7 @@
 =========================================================================*/
 // .NAME Test of vtkPWindBladeReader
 // .SECTION Description
-// Tests the vtkPWindBladeReader.
+// Tests the vtkPWindBladeReader.  Requires VTKLargeData to be set.
 
 #include "vtkPWindBladeReader.h"
 

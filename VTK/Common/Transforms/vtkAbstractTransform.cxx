@@ -29,8 +29,8 @@ vtkAbstractTransform::vtkAbstractTransform()
   this->MyInverse = NULL;
   this->DependsOnInverse = 0;
   this->InUnRegister = 0;
-  this->UpdateMutex = new vtkSimpleCriticalSection;
-  this->InverseMutex = new vtkSimpleCriticalSection;
+  this->UpdateMutex = vtkSimpleCriticalSection::New();
+  this->InverseMutex = vtkSimpleCriticalSection::New();
 }
 
 //----------------------------------------------------------------------------
@@ -40,8 +40,14 @@ vtkAbstractTransform::~vtkAbstractTransform()
     {
     this->MyInverse->Delete();
     }
-  delete this->UpdateMutex;
-  delete this->InverseMutex;
+  if (this->UpdateMutex)
+    {
+    this->UpdateMutex->Delete();
+    }
+  if (this->InverseMutex)
+    {
+    this->InverseMutex->Delete();
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -329,7 +335,7 @@ void vtkAbstractTransform::UnRegister(vtkObjectBase *o)
   if (this->InUnRegister)
     { // we don't want to go into infinite recursion...
     vtkDebugMacro(<<"UnRegister: circular reference eliminated");
-    --this->ReferenceCount;
+    this->ReferenceCount--;
     return;
     }
 
@@ -411,7 +417,10 @@ vtkTransformConcatenation::~vtkTransformConcatenation()
         }
       }
     }
-  delete [] this->TransformList;
+  if (this->TransformList)
+    {
+    delete [] this->TransformList;
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -444,7 +453,10 @@ void vtkTransformConcatenation::Concatenate(vtkAbstractTransform *trans)
       transList[i].ForwardTransform = this->TransformList[i].ForwardTransform;
       transList[i].InverseTransform = this->TransformList[i].InverseTransform;
       }
-    delete [] this->TransformList;
+    if (this->TransformList)
+      {
+      delete [] this->TransformList;
+      }
     this->TransformList = transList;
     this->MaxNumberOfTransforms = nMax;
     }
@@ -743,7 +755,10 @@ void vtkTransformConcatenation::DeepCopy(vtkTransformConcatenation *concat)
       newList[i].ForwardTransform = NULL;
       newList[i].InverseTransform = NULL;
       }
-    delete [] this->TransformList;
+    if (this->TransformList)
+      {
+      delete [] this->TransformList;
+      }
     this->MaxNumberOfTransforms = newMax;
     this->TransformList = newList;
     }
@@ -851,12 +866,10 @@ void vtkTransformConcatenation::DeepCopy(vtkTransformConcatenation *concat)
     if (this->TransformList[i].ForwardTransform)
       {
       this->TransformList[i].ForwardTransform->Delete();
-      this->TransformList[i].ForwardTransform = NULL;
       }
     if (this->TransformList[i].InverseTransform)
       {
       this->TransformList[i].InverseTransform->Delete();
-      this->TransformList[i].InverseTransform = NULL;
       }
     }
 
@@ -1007,7 +1020,10 @@ vtkTransformConcatenationStack::~vtkTransformConcatenationStack()
     this->StackBottom[i]->Delete();
     }
 
-  delete [] this->StackBottom;
+  if (this->StackBottom)
+    {
+    delete [] this->StackBottom;
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -1045,7 +1061,10 @@ void vtkTransformConcatenationStack::Push(vtkTransformConcatenation **concat)
       {
       newStackBottom[i] = this->StackBottom[i];
       }
-    delete [] this->StackBottom;
+    if (this->StackBottom)
+      {
+      delete [] this->StackBottom;
+      }
     this->StackBottom = newStackBottom;
     this->Stack = this->StackBottom+this->StackSize;
     this->StackSize = newStackSize;
@@ -1076,7 +1095,10 @@ void vtkTransformConcatenationStack::DeepCopy(
       {
       newStackBottom[j] = this->StackBottom[j];
       }
-    delete [] this->StackBottom;
+    if (this->StackBottom)
+      {
+      delete [] this->StackBottom;
+      }
     this->StackBottom = newStackBottom;
     this->Stack = this->StackBottom+this->StackSize;
     this->StackSize = newStackSize;

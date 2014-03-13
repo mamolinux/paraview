@@ -29,7 +29,6 @@
 #define __vtkTypeTemplate_h
 
 #include "vtkObjectBase.h"
-#include <string>
 #include <typeinfo>
 
 template<class ThisT, class BaseT>
@@ -46,8 +45,7 @@ public:
 
   static ThisT* SafeDownCast(vtkObjectBase* o)
   {
-    if(o &&
-       o->IsA(vtkTypeTemplate<ThisT, BaseT>::GetClassNameInternalCachedName()))
+    if(o && o->IsA(typeid(ThisT).name()))
       {
       return static_cast<ThisT*>(o);
       }
@@ -66,8 +64,7 @@ protected:
   // "normal" VTK classes.
   static int IsTypeOf(const char* type)
   {
-    if (strcmp(vtkTypeTemplate<ThisT, BaseT>::GetClassNameInternalCachedName(),
-               type) == 0)
+    if(!strcmp(typeid(ThisT).name(), type))
       {
       return 1;
       }
@@ -82,22 +79,10 @@ protected:
     return this->IsTypeOf(type);
   }
 
-  vtkTypeTemplate() {}
-
 private:
-  // not implemented:
-  vtkTypeTemplate(const vtkTypeTemplate<ThisT, BaseT>&);
-  void operator=(const vtkTypeTemplate<ThisT, BaseT>&);
-
-  static const char* GetClassNameInternalCachedName()
-  {
-    static std::string thisType(typeid(ThisT).name());
-    return thisType.c_str();
-  }
-
   virtual const char* GetClassNameInternal() const
   {
-    return this->GetClassNameInternalCachedName();
+    return typeid(ThisT).name();
   }
 };
 

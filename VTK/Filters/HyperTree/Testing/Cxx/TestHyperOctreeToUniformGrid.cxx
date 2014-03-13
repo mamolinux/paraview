@@ -32,7 +32,7 @@
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
 #include "vtkRenderWindowInteractor.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkLookupTable.h"
 #include "vtkXMLImageDataWriter.h"
 #include "vtkHyperOctreeToUniformGridFilter.h"

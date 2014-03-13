@@ -49,14 +49,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkPVCompositeDataInformation.h"
 #include "vtkSMPropertyHelper.h"
 #include "vtkSMSourceProxy.h"
+#include "pqColorDialog.h"
 
+#include <QWidget>
 #include <QAction>
-#include <QApplication>
-#include <QColorDialog>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QRegExp>
-#include <QWidget>
+#include <QApplication>
 
 namespace
 {
@@ -215,9 +215,10 @@ void pqPipelineContextMenuBehavior::buildMenu(pqDataRepresentation* repr,
     this->PickedBlocks.append(static_cast<unsigned int>(blockIndex));
     }
 
-  this->Menu->clear();
   if (repr)
     {
+    this->Menu->clear();
+
     vtkPVDataInformation *info = repr->getInputDataInformation();
     vtkPVCompositeDataInformation *compositeInfo = info->GetCompositeDataInformation();
     if(compositeInfo && compositeInfo->GetDataIsComposite())
@@ -323,13 +324,14 @@ void pqPipelineContextMenuBehavior::buildMenu(pqDataRepresentation* repr,
 
     action = this->Menu->addAction("Edit Color");
     new pqEditColorMapReaction(action);
-
-    this->Menu->addSeparator();
     }
-
-  // when nothing was picked we show the "link camera" menu.
-  this->Menu->addAction("Link Camera...",
-    view, SLOT(linkToOtherView()));
+  else
+    {
+      // when nothing was picked we show the "link camera" menu.
+      this->Menu->clear();
+      this->Menu->addAction("Link Camera...",
+        view, SLOT(linkToOtherView()));
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -532,8 +534,9 @@ void pqPipelineContextMenuBehavior::setBlockColor()
   pqMultiBlockInspectorPanel *panel = getMultiBlockInspectorPanel();
   if (panel)
     {
-    QColor color = QColorDialog::getColor(QColor(), panel, "Choose Block Color",
-      QColorDialog::DontUseNativeDialog);
+    pqColorDialog dialog;
+    dialog.exec();
+    QColor color = dialog.selectedColor();
     if(color.isValid())
       {
       panel->setBlockColor(this->PickedBlocks, color);

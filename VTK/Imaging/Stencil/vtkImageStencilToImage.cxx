@@ -103,7 +103,7 @@ void vtkImageStencilToImageExecute(
 
   vtkImageStencilIterator<T> outIter(outData, stencil, outExt, self, id);
 
-  // Loop through output pixels
+  // Loop through ouput pixels
   while (!outIter.IsAtEnd())
     {
     T* outPtr = outIter.BeginSpan();

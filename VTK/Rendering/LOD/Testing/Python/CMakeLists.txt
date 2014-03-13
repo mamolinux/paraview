@@ -1,1 +1,1 @@
-vtk_add_test_python(TestQuadricLODActor.py)
+add_test_python(TestQuadricLODActor.py Rendering)

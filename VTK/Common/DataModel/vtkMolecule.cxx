@@ -26,7 +26,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkVector.h"
 #include "vtkVectorOperators.h"
 
-#include <cassert>
+#include <assert.h>
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkMolecule);

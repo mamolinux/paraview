@@ -14,7 +14,7 @@
 =========================================================================*/
 // .NAME Test of vtkLSDynaReader
 // .SECTION Description
-// Tests the vtkLSDynaReader.
+// Tests the vtkLSDynaReader.  Requires VTKLargeData.
 
 #include "vtkLSDynaReader.h"
 #include "vtkDebugLeaks.h"

@@ -18,7 +18,7 @@
 #include "vtkOrderedTriangulator.h"
 #include <set>
 #include "vtkPolygon.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkPoints.h"
 
 vtkStandardNewMacro(vtkHyperOctreeClipCutPointsGrabber);

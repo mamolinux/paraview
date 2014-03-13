@@ -1,7 +1,7 @@
 vtk_module(vtkCommonCore
   GROUPS
     StandAlone
-  PRIVATE_DEPENDS
+  DEPENDS
     vtksys
   TEST_DEPENDS
     vtkTestingCore

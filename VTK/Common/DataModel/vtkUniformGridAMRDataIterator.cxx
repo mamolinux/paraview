@@ -20,7 +20,7 @@
 #include "vtkDataObject.h"
 #include "vtkUniformGrid.h"
 #include "vtkInformation.h"
-#include <cassert>
+#include <assert.h>
 
 //----------------------------------------------------------------
 class AMRIndexIterator: public vtkObject

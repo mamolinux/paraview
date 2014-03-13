@@ -37,7 +37,6 @@ vtkCxxSetObjectMacro(vtkTransformFilter,Transform,vtkAbstractTransform);
 vtkTransformFilter::vtkTransformFilter()
 {
   this->Transform = NULL;
-  this->OutputPointsPrecision = vtkAlgorithm::DEFAULT_PRECISION;
 }
 
 vtkTransformFilter::~vtkTransformFilter()
@@ -160,21 +159,6 @@ int vtkTransformFilter::RequestData(
   numCells = input->GetNumberOfCells();
 
   newPts = vtkPoints::New();
-
-  // Set the desired precision for the points in the output.
-  if(this->OutputPointsPrecision == vtkAlgorithm::DEFAULT_PRECISION)
-    {
-    newPts->SetDataType(inPts->GetDataType());
-    }
-  else if(this->OutputPointsPrecision == vtkAlgorithm::SINGLE_PRECISION)
-    {
-    newPts->SetDataType(VTK_FLOAT);
-    }
-  else if(this->OutputPointsPrecision == vtkAlgorithm::DOUBLE_PRECISION)
-    {
-    newPts->SetDataType(VTK_DOUBLE);
-    }
-
   newPts->Allocate(numPts);
   if ( inVectors )
     {
@@ -306,6 +290,4 @@ void vtkTransformFilter::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os,indent);
 
   os << indent << "Transform: " << this->Transform << "\n";
-  os << indent << "Output Points Precision: " << this->OutputPointsPrecision
-     << "\n";
 }

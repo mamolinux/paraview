@@ -5,7 +5,7 @@
 
 #include <metaUtils.h>
 
-int main(int, char * [])
+int main(int argc, char **argv)
   {
 
   if(MET_SystemByteOrderMSB())

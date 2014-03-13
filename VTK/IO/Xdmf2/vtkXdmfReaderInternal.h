@@ -48,7 +48,7 @@
 #include <set>
 #include <map>
 #include <vtksys/SystemTools.hxx>
-#include <cassert>
+#include <assert.h>
 #include <functional>
 #include <algorithm>
 #include <vtksys/ios/sstream>

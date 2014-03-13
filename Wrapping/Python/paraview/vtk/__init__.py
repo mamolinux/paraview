@@ -30,9 +30,9 @@ try:
 except ImportError:
     paraview.print_error("Error: Could not import vtkRenderingCorePython")
 try:
-    from vtkFiltersCorePython import *
+    from vtkFiltersCore import *
 except ImportError:
-    paraview.print_error("Error: Could not import vtkFiltersCorePython")
+    paraview.print_error("Error: Could not import vtkFiltersCore")
 
 # --------------------------------------
 

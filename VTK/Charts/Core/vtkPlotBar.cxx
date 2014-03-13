@@ -32,7 +32,6 @@
 #include "vtkSmartPointer.h"
 #include "vtkColorSeries.h"
 #include "vtkStringArray.h"
-#include "vtkNew.h"
 
 #include "vtkObjectFactory.h"
 
@@ -46,75 +45,51 @@ namespace {
 
 // Copy the two arrays into the points array
 template<class A, class B>
-void CopyToPoints(vtkPoints2D *points, vtkPoints2D *previousPoints, A *a, B *b,
-                  int n, int logScale, const vtkRectd &ss)
+void CopyToPoints(vtkPoints2D *points, vtkPoints2D *previous_points, A *a, B *b,
+                  int n, int logScale)
 {
   points->SetNumberOfPoints(n);
-  float* data = static_cast<float*>(points->GetVoidPointer(0));
-  float* prevData = NULL;
-  if (previousPoints && static_cast<int>(previousPoints->GetNumberOfPoints()) == n)
-    {
-    prevData = static_cast<float*>(previousPoints->GetVoidPointer(0));
-    }
-  float prev = 0.0;
   for (int i = 0; i < n; ++i)
     {
-    if (prevData)
-      {
-      prev = prevData[2 * i + 1];
-      }
-    A tmpA((a[i] + ss[0]) * ss[2]);
-    B tmpB((b[i] + ss[1]) * ss[3]);
-    data[2 * i]     = static_cast<float>((logScale & 1) ?
-                                         log10(static_cast<double>(tmpA))
-                                         : tmpA);
-    data[2 * i + 1] = static_cast<float>((logScale & 2) ?
-                                         log10(static_cast<double>(tmpB + prev))
-                                         : (tmpB + prev));
+    double prev[] = {0.0,0.0};
+    if (previous_points)
+      previous_points->GetPoint(i,prev);
+    points->SetPoint(i,
+      (logScale & 1) ? log10(static_cast<double>(a[i])) : a[i],
+      (logScale & 2) ?
+        log10(static_cast<double>(b[i] + prev[1])) : (b[i] + prev[1]));
     }
 }
 
 // Copy one array into the points array, use the index of that array as x
 template<class A>
-void CopyToPoints(vtkPoints2D *points, vtkPoints2D *previousPoints, A *a, int n,
-                  int logScale, const vtkRectd &ss)
+void CopyToPoints(
+  vtkPoints2D *points, vtkPoints2D *previous_points, A *a, int n, int logScale)
 {
   points->SetNumberOfPoints(n);
-  float* data = static_cast<float*>(points->GetVoidPointer(0));
-  float* prevData = NULL;
-  if (previousPoints && static_cast<int>(previousPoints->GetNumberOfPoints()) == n)
-    {
-    prevData = static_cast<float*>(previousPoints->GetVoidPointer(0));
-    }
-  float prev = 0.0;
   for (int i = 0; i < n; ++i)
     {
-    if (prevData)
-      {
-      prev = prevData[2 * i + 1];
-      }
-    A tmpA((a[i] + ss[1]) * ss[3]);
-    data[2 * i]     = static_cast<float>((logScale & 1) ?
-                                         log10(static_cast<double>(i + 1.0))
-                                         : i);
-    data[2 * i + 1] = static_cast<float>((logScale & 2) ?
-                                         log10(static_cast<double>(tmpA + prev))
-                                         : (tmpA + prev));
+    double prev[] = {0.0,0.0};
+    if (previous_points)
+      previous_points->GetPoint(i,prev);
+    points->SetPoint(i, i, a[i] + prev[1]);
+    points->SetPoint(i,
+      (logScale & 1) ? log10(static_cast<double>(i + 1.0)) : i,
+      (logScale & 2) ?
+        log10(static_cast<double>(a[i] + prev[1])) : (a[i] + prev[1]));
     }
 }
 
 // Copy the two arrays into the points array
 template<class A>
-void CopyToPointsSwitch(vtkPoints2D *points, vtkPoints2D *previousPoints, A *a,
-                        vtkDataArray *b, int n, int logScale,
-                        const vtkRectd &ss)
+void CopyToPointsSwitch(vtkPoints2D *points, vtkPoints2D *previous_points, A *a,
+                        vtkDataArray *b, int n, int logScale)
 {
   switch(b->GetDataType())
     {
     vtkTemplateMacro(
-        CopyToPoints(points,previousPoints, a,
-                     static_cast<VTK_TT*>(b->GetVoidPointer(0)), n, logScale,
-                     ss));
+        CopyToPoints(points,previous_points, a,
+                     static_cast<VTK_TT*>(b->GetVoidPointer(0)), n, logScale));
     }
 }
 
@@ -180,8 +155,9 @@ class vtkPlotBarSegment : public vtkObject {
       delete this->SelectionSet;
       }
 
-    void Configure(vtkPlotBar* bar, vtkDataArray* xArray, vtkDataArray* yArray,
-                   vtkAxis* xAxis, vtkAxis* yAxis, vtkPlotBarSegment* prev)
+    void Configure(
+      vtkPlotBar* bar, vtkDataArray* x_array, vtkDataArray* y_array,
+      vtkAxis* x_axis, vtkAxis* y_axis, vtkPlotBarSegment* prev)
       {
       this->Bar = bar;
       this->Previous = prev;
@@ -193,28 +169,27 @@ class vtkPlotBarSegment : public vtkObject {
       delete this->Sorted;
       delete this->SelectionSet;
 
-      int logScale = (xAxis->GetLogScaleActive() ? 1 : 0) +
-          (yAxis->GetLogScaleActive() ? 2 : 0);
-      if (xArray)
+      int logScale =
+        (x_axis->GetLogScaleActive() ? 1 : 0) +
+        (y_axis->GetLogScaleActive() ? 2 : 0);
+      if (x_array)
         {
-        switch (xArray->GetDataType())
+        switch (x_array->GetDataType())
           {
             vtkTemplateMacro(
               CopyToPointsSwitch(this->Points,this->Previous ? this->Previous->Points : 0,
-                                 static_cast<VTK_TT*>(xArray->GetVoidPointer(0)),
-                                 yArray, xArray->GetNumberOfTuples(), logScale,
-                                 this->Bar->GetShiftScale()));
+                                 static_cast<VTK_TT*>(x_array->GetVoidPointer(0)),
+                                 y_array,x_array->GetNumberOfTuples(), logScale));
           }
         }
       else
         { // Using Index for X Series
-        switch (yArray->GetDataType())
+        switch (y_array->GetDataType())
           {
           vtkTemplateMacro(
             CopyToPoints(this->Points, this->Previous ? this->Previous->Points : 0,
-                         static_cast<VTK_TT*>(yArray->GetVoidPointer(0)),
-                         yArray->GetNumberOfTuples(), logScale,
-                         this->Bar->GetShiftScale()));
+                         static_cast<VTK_TT*>(y_array->GetVoidPointer(0)),
+                         y_array->GetNumberOfTuples(), logScale));
           }
         }
       }
@@ -415,7 +390,6 @@ class vtkPlotBarSegment : public vtkObject {
     vtkPlotBar *Bar;
     VectorPIMPL* Sorted;
     std::set<vtkIdType>* SelectionSet;
-    vtkVector2d ScalingFactor;
     };
 
 vtkStandardNewMacro(vtkPlotBarSegment);
@@ -431,13 +405,14 @@ public:
     }
 
   vtkPlotBarSegment* AddSegment(
-    vtkDataArray *xArray, vtkDataArray *yArray,
-    vtkAxis* xAxis, vtkAxis* yAxis, vtkPlotBarSegment *prev = 0)
+    vtkDataArray *x_array, vtkDataArray *y_array,
+    vtkAxis* x_axis, vtkAxis* y_axis, vtkPlotBarSegment *prev=0)
     {
-    vtkNew<vtkPlotBarSegment> segment;
-    segment->Configure(this->Bar, xArray, yArray, xAxis, yAxis, prev);
-    this->Segments.push_back(segment.GetPointer());
-    return segment.GetPointer();
+    vtkSmartPointer<vtkPlotBarSegment> segment =
+        vtkSmartPointer<vtkPlotBarSegment>::New();
+    segment->Configure(this->Bar, x_array, y_array, x_axis, y_axis, prev);
+    this->Segments.push_back(segment);
+    return segment;
     }
 
   void PaintSegments(vtkContext2D *painter, vtkColorSeries *colorSeries,
@@ -632,7 +607,7 @@ void vtkPlotBar::GetBounds(double bounds[4], bool unscaled)
   vtkDataArray *y = this->Data->GetInputArrayToProcess(1, table);
   if (!y)
     {
-    return;
+      return;
     }
 
   if (this->UseIndexForXSeries)
@@ -654,14 +629,14 @@ void vtkPlotBar::GetBounds(double bounds[4], bool unscaled)
 
   y->GetRange(&bounds[valuesLow]);
 
-  double yRange[2];
+  double y_range[2];
   std::map< int, std::string >::iterator it;
   for ( it = this->Private->AdditionalSeries.begin(); it !=
                   this->Private->AdditionalSeries.end(); ++it )
     {
     y = vtkDataArray::SafeDownCast(table->GetColumnByName((*it).second.c_str()));
-    y->GetRange(yRange);
-    bounds[valuesHigh] += yRange[1];
+    y->GetRange(y_range);
+    bounds[valuesHigh] += y_range[1];
     }
 
   // Bar plots always have one of the value bounds at the origin
@@ -829,8 +804,7 @@ bool vtkPlotBar::UpdateTableCache(vtkTable *table)
 
   this->Private->Update();
 
-  vtkPlotBarSegment *prev = this->Private->AddSegment(x, y, this->GetXAxis(),
-                                                      this->GetYAxis());
+  vtkPlotBarSegment *prev = this->Private->AddSegment(x, y, this->GetXAxis(), this->GetYAxis());
 
   std::map< int, std::string >::iterator it;
 
@@ -911,7 +885,7 @@ bool vtkPlotBar::SelectPoints(const vtkVector2f& min, const vtkVector2f& max)
 }
 
 //-----------------------------------------------------------------------------
-vtkStdString vtkPlotBar::GetTooltipLabel(const vtkVector2d &plotPos,
+vtkStdString vtkPlotBar::GetTooltipLabel(const vtkVector2f &plotPos,
                                          vtkIdType seriesIndex,
                                          vtkIdType segmentIndex)
 {

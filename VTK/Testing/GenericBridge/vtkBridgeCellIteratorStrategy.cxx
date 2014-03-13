@@ -24,7 +24,7 @@
 
 #include "vtkBridgeCellIteratorStrategy.h"
 
-#include <cassert>
+#include <assert.h>
 
 
 //-----------------------------------------------------------------------------

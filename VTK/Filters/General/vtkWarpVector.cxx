@@ -15,7 +15,6 @@
 #include "vtkWarpVector.h"
 
 #include "vtkCellData.h"
-#include "vtkDataArrayIteratorMacro.h"
 #include "vtkImageData.h"
 #include "vtkImageDataToPointSet.h"
 #include "vtkInformation.h"
@@ -87,47 +86,51 @@ int vtkWarpVector::RequestDataObject(vtkInformation *request,
 }
 
 //----------------------------------------------------------------------------
-template <class InputIterator, class OutputType, class VectorIterator>
-void vtkWarpVectorExecute2(vtkWarpVector *self,
-                           InputIterator begin, InputIterator end,
-                           OutputType *outPts, VectorIterator inVec)
+template <class T1, class T2>
+void vtkWarpVectorExecute2(vtkWarpVector *self, T1 *inPts,
+                           T1 *outPts, T2 *inVec, vtkIdType max)
 {
-  OutputType scaleFactor = static_cast<OutputType>(self->GetScaleFactor());
+  vtkIdType ptId;
+  T1 scaleFactor = (T1)self->GetScaleFactor();
 
   // Loop over all points, adjusting locations
-  vtkIdType counter = 0;
-  vtkIdType numPts = static_cast<vtkIdType>(end - begin);
-  while (begin != end)
+  for (ptId=0; ptId < max; ptId++)
     {
-    if (!(counter & 0xfff))
+    if (!(ptId & 0xfff))
       {
-      self->UpdateProgress(static_cast<double>(counter) /
-                           static_cast<double>(numPts+1));
+      self->UpdateProgress ((double)ptId/(max+1));
       if (self->GetAbortExecute())
         {
         break;
         }
       }
 
-    *outPts++ = *begin++ + scaleFactor * static_cast<OutputType>(*inVec++);
-    *outPts++ = *begin++ + scaleFactor * static_cast<OutputType>(*inVec++);
-    *outPts++ = *begin++ + scaleFactor * static_cast<OutputType>(*inVec++);
+    *outPts = *inPts + scaleFactor * (T1)(*inVec);
+    outPts++; inPts++; inVec++;
+    *outPts = *inPts + scaleFactor * (T1)(*inVec);
+    outPts++; inPts++; inVec++;
+    *outPts = *inPts + scaleFactor * (T1)(*inVec);
+    outPts++; inPts++; inVec++;
     }
 }
 
 //----------------------------------------------------------------------------
-template <class InputIterator, class OutputType>
+template <class T>
 void vtkWarpVectorExecute(vtkWarpVector *self,
-                          InputIterator begin,
-                          InputIterator end,
-                          OutputType *outPts,
+                          T *inPts,
+                          T *outPts,
+                          vtkIdType max,
                           vtkDataArray *vectors)
 {
+  void *inVec;
+  inVec = vectors->GetVoidPointer(0);
+
   // call templated function
   switch (vectors->GetDataType())
     {
-    vtkDataArrayIteratorMacro(vectors,
-      vtkWarpVectorExecute2(self, begin, end, outPts, vtkDABegin));
+    vtkTemplateMacro(
+      vtkWarpVectorExecute2(self, inPts, outPts,
+                            (VTK_TT *)(inVec), max));
     default:
       break;
     }
@@ -203,16 +206,15 @@ int vtkWarpVector::RequestData(
   output->SetPoints(points);
   points->Delete();
 
-  // We know that this array has a standard memory layout, as we just created
-  // it above.
+  void *inPtr = input->GetPoints()->GetVoidPointer(0);
   void *outPtr = output->GetPoints()->GetVoidPointer(0);
 
   // call templated function
   switch (input->GetPoints()->GetDataType())
     {
-    vtkDataArrayIteratorMacro(input->GetPoints()->GetData(),
-      vtkWarpVectorExecute(this, vtkDABegin, vtkDAEnd,
-                           static_cast<vtkDAValueType*>(outPtr), vectors));
+    vtkTemplateMacro(
+      vtkWarpVectorExecute( this, (VTK_TT *)(inPtr),
+                            (VTK_TT *)(outPtr), numPts, vectors) );
     default:
       break;
     }

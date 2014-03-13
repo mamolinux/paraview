@@ -147,12 +147,7 @@ vtkImageData* vtkSMContextViewProxy::CaptureWindowInternal(int magnification)
   // Do not use it.
 #if !defined(__APPLE__)
   int prevOffscreen = window->GetOffScreenRendering();
-
-  vtkPVContextView* view = vtkPVContextView::SafeDownCast(
-    this->GetClientSideObject());
-  bool use_offscreen = view->GetUseOffscreenRendering() ||
-    view->GetUseOffscreenRenderingForScreenshots();
-  window->SetOffScreenRendering(use_offscreen? 1: 0);
+  window->SetOffScreenRendering(1);
 #endif
 
   window->SwapBuffersOff();

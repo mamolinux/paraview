@@ -26,7 +26,7 @@
 #include "vtkUnsignedCharArray.h"
 
 #include <string>
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkPExtractArraysOverTime);
 vtkCxxSetObjectMacro(vtkPExtractArraysOverTime, Controller, vtkMultiProcessController);

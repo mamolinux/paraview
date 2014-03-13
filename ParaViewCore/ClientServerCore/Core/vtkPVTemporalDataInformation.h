@@ -26,7 +26,6 @@
 #include "vtkPVClientServerCoreCoreModule.h" //needed for exports
 #include "vtkPVInformation.h"
 
-class vtkPVArrayInformation;
 class vtkPVDataSetAttributesInformation;
 
 class VTKPVCLIENTSERVERCORECORE_EXPORT vtkPVTemporalDataInformation : public vtkPVInformation
@@ -96,17 +95,6 @@ public:
   // Description:
   // Access to information about field data, if any.
   vtkGetObjectMacro(FieldDataInformation,vtkPVDataSetAttributesInformation);
-
-  // Description:
-  // Method to find and return attribute array information for a particular
-  // array for the given attribute type if one exists.
-  // Returns NULL if none is found.
-  // \c fieldAssociation can be vtkDataObject::FIELD_ASSOCIATION_POINTS,
-  // vtkDataObject::FIELD_ASSOCIATION_CELLS etc.
-  // (use vtkDataObject::FIELD_ASSOCIATION_NONE for field data) (or
-  // vtkDataObject::POINT, vtkDataObject::CELL, vtkDataObject::FIELD).
-  vtkPVArrayInformation* GetArrayInformation(
-    const char* arrayname, int fieldAssociation);
 
 //BTX
 protected:

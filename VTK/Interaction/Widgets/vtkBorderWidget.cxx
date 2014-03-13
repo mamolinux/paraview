@@ -221,19 +221,16 @@ void vtkBorderWidget::MoveAction(vtkAbstractWidget *w)
     int stateAfter = self->WidgetRep->GetInteractionState();
     self->SetCursor(stateAfter);
 
-    vtkBorderRepresentation* borderRepresentation =
-      reinterpret_cast<vtkBorderRepresentation*>(self->WidgetRep);
     if ( self->Selectable || stateAfter != vtkBorderRepresentation::Inside )
       {
-      borderRepresentation->MovingOff();
+      reinterpret_cast<vtkBorderRepresentation*>(self->WidgetRep)->MovingOff();
       }
     else
       {
-      borderRepresentation->MovingOn();
+      reinterpret_cast<vtkBorderRepresentation*>(self->WidgetRep)->MovingOn();
       }
 
-    if ( (borderRepresentation->GetShowVerticalBorder() == vtkBorderRepresentation::BORDER_ACTIVE ||
-          borderRepresentation->GetShowHorizontalBorder() == vtkBorderRepresentation::BORDER_ACTIVE) &&
+    if ( reinterpret_cast<vtkBorderRepresentation*>(self->WidgetRep)->GetShowBorder() == vtkBorderRepresentation::BORDER_ACTIVE &&
          stateBefore != stateAfter &&
          (stateBefore == vtkBorderRepresentation::Outside || stateAfter == vtkBorderRepresentation::Outside) )
       {

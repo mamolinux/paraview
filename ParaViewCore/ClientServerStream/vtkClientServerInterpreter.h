@@ -29,6 +29,7 @@ class vtkClientServerInterpreter;
 class vtkClientServerInterpreterCommand;
 class vtkClientServerInterpreterInternals;
 class vtkClientServerStream;
+class vtkTimerLog;
 
 // Description:
 // The type of a command function.  One such function is generated per
@@ -38,14 +39,11 @@ typedef int (*vtkClientServerCommandFunction)(vtkClientServerInterpreter*,
                                               vtkObjectBase* ptr,
                                               const char* method,
                                               const vtkClientServerStream& msg,
-                                              vtkClientServerStream& result,
-                                              void* ctx);
+                                              vtkClientServerStream& result);
 
 // Description:
 // The type of a new-instance function.
-typedef vtkObjectBase* (*vtkClientServerNewInstanceFunction)(void* ctx);
-
-typedef void (*vtkContextFreeFunction)(void* ctx);
+typedef vtkObjectBase* (*vtkClientServerNewInstanceFunction)();
 
 // Description:
 // A pointer to this struct is sent as call data when an ErrorEvent is
@@ -121,28 +119,20 @@ public:
   // Description:
   // Add a command function for a class.
   void AddCommandFunction(const char* cname,
-                          vtkClientServerCommandFunction func,
-                          void* ctx = NULL,
-                          vtkContextFreeFunction ctx_free = NULL);
+                          vtkClientServerCommandFunction func);
 
   // Description:
-  // Return true if the classname has a command function, false otherwise.
-  bool HasCommandFunction(const char* cname);
+  // Get the command function for an object's class.
+  vtkClientServerCommandFunction GetCommandFunction(vtkObjectBase* obj);
 
   // Description:
-  // Call a command function.
-  int CallCommandFunction(const char* classname,
-                          vtkObjectBase* ptr,
-                          const char* method,
-                          const vtkClientServerStream& msg,
-                          vtkClientServerStream& result);
+  // Get the command function for an object's class.
+  vtkClientServerCommandFunction GetCommandFunction(const char* classname);
 
   // Description:
   // Add a function used to create new objects.
   void AddNewInstanceFunction(const char*cname,
-                              vtkClientServerNewInstanceFunction f,
-                              void* ctx = NULL,
-                              vtkContextFreeFunction ctx_free = NULL);
+                              vtkClientServerNewInstanceFunction f);
 
   // Description:
   // The callback data structure passed to observers looking for VTK
@@ -190,8 +180,6 @@ protected:
   int ExpandMessage(const vtkClientServerStream& in, int inIndex,
                     int startArgument, vtkClientServerStream& out);
 
-  // Load a module from an alternate backend implementation.
-  int LoadImpl(const char* moduleName);
   // Load a module dynamically given the full path to it.
   int LoadInternal(const char* moduleName, const char* fullPath);
 

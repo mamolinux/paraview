@@ -88,7 +88,7 @@ class VTKMANTA_EXPORT vtkMantaRenderer : public vtkOpenGLRenderer
 {
 public:
   static vtkMantaRenderer *New();
-  vtkTypeMacro(vtkMantaRenderer, vtkOpenGLRenderer);
+  vtkTypeMacro(vtkMantaRenderer,vtkRenderer);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   //Description:

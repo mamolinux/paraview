@@ -1,4 +1,5 @@
-enable_language(C Fortran)
+
+project(vec C Fortran)
 
 include_directories(${Nektar_SOURCE_DIR}/include)
 
@@ -99,7 +100,8 @@ set(veclib_memory_sources
   memory/icopy.c
   )
 
-vtk_module_library(vec STATIC
+
+add_library(vec STATIC 
   ${veclib_math_sources}
   ${veclib_triad_sources}
   ${veclib_relational_sources}
@@ -107,6 +109,6 @@ vtk_module_library(vec STATIC
   ${veclib_conversion_sources}
   ${veclib_misc_sources}
   ${veclib_memory_sources}
-)
+  )
 
 set_target_properties(vec PROPERTIES LINKER_LANGUAGE C)

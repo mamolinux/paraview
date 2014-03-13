@@ -176,17 +176,17 @@ vtkTextCodec* vtkTextCodecFactory::CodecToHandle(istream& SampleData)
   return NULL;
 }
 
-static vtkTextCodec* vtkASCIITextCodecFromCallback()
+vtkTextCodec* vtkASCIITextCodecFromCallback()
 {
    return vtkASCIITextCodec::New();
 }
 
-static vtkTextCodec* vtkUTF8TextCodecFromCallback()
+vtkTextCodec* vtkUTF8TextCodecFromCallback()
 {
    return vtkUTF8TextCodec::New();
 }
 
-static vtkTextCodec* vtkUTF16TextCodecFromCallback()
+vtkTextCodec* vtkUTF16TextCodecFromCallback()
 {
    return vtkUTF16TextCodec::New();
 }

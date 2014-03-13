@@ -32,10 +32,6 @@ extern "C" {
 #include <setjmp.h>
 }
 
-#if _MSC_VER
-#define snprintf _snprintf
-#endif
-
 vtkStandardNewMacro(vtkJPEGWriter);
 
 vtkCxxSetObjectMacro(vtkJPEGWriter,Result,vtkUnsignedCharArray);
@@ -81,10 +77,10 @@ void vtkJPEGWriter::Write()
     }
 
   // Make sure the file name is allocated
-  size_t InternalFileNameSize = (this->FileName ? strlen(this->FileName) : 1) +
-    (this->FilePrefix ? strlen(this->FilePrefix) : 1) +
-    (this->FilePattern ? strlen(this->FilePattern) : 1) + 10;
-  this->InternalFileName = new char[InternalFileNameSize];
+  this->InternalFileName =
+    new char[(this->FileName ? strlen(this->FileName) : 1) +
+            (this->FilePrefix ? strlen(this->FilePrefix) : 1) +
+            (this->FilePattern ? strlen(this->FilePattern) : 1) + 10];
 
   // Fill in image information.
   vtkDemandDrivenPipeline::SafeDownCast(this->GetInputExecutive(0, 0))->UpdateInformation();
@@ -121,8 +117,7 @@ void vtkJPEGWriter::Write()
         }
       else
         {
-        snprintf(this->InternalFileName, InternalFileNameSize,
-          this->FilePattern, this->FileNumber);
+        sprintf(this->InternalFileName, this->FilePattern,this->FileNumber);
         }
       }
     this->GetInputExecutive(0, 0)->Update();
@@ -143,7 +138,7 @@ void vtkJPEGWriter::Write()
 // these three routines are for writing into memory
 extern "C"
 {
-  static void vtkJPEGWriteToMemoryInit(j_compress_ptr cinfo)
+  void vtkJPEGWriteToMemoryInit(j_compress_ptr cinfo)
   {
     vtkJPEGWriter *self = vtkJPEGWriter::SafeDownCast(
       static_cast<vtkObject *>(cinfo->client_data));
@@ -166,7 +161,7 @@ extern "C"
 
 extern "C"
 {
-  static boolean vtkJPEGWriteToMemoryEmpty(j_compress_ptr cinfo)
+  boolean vtkJPEGWriteToMemoryEmpty(j_compress_ptr cinfo)
   {
     // Even if (cinfo->dest->free_in_buffer != 0) we still need to write on the
     // new array and not at (arraySize - nbFree)
@@ -189,7 +184,7 @@ extern "C"
 
 extern "C"
 {
-  static void vtkJPEGWriteToMemoryTerm(j_compress_ptr cinfo)
+  void vtkJPEGWriteToMemoryTerm(j_compress_ptr cinfo)
   {
     vtkJPEGWriter *self = vtkJPEGWriter::SafeDownCast(
       static_cast<vtkObject *>(cinfo->client_data));

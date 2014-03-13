@@ -11,7 +11,7 @@ All rights reserved.
 #include "Node.h"
 #include "Cell.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include <vtkUnstructuredGrid.h>
 #include <vtkPoints.h>

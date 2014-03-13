@@ -10,18 +10,14 @@ vtk_module(vtkPVClientServerCoreRendering
     vtkDomainsChemistry
     vtkFiltersAMR
     vtkPVClientServerCoreCore
-    vtkPVVTKExtensionsDefault
     vtkPVVTKExtensionsRendering
-    vtkWebGLExporter
+    vtkPVVTKExtensionsWebGLExporter
     vtkRenderingLabel
     vtkRenderingVolumeAMR
     vtkRenderingVolumeOpenGL
     vtkViewsContext2D
     vtkViewsCore
     ${__dependencies}
-  PRIVATE_DEPENDS
-    vtksys
-    vtkzlib
   TEST_LABELS
     PARAVIEW
 )

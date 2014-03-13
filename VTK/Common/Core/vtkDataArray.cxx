@@ -15,7 +15,6 @@
 #include "vtkDataArray.h"
 #include "vtkBitArray.h"
 #include "vtkCharArray.h"
-#include "vtkDataArrayIteratorMacro.h"
 #include "vtkDoubleArray.h"
 #include "vtkFloatArray.h"
 #include "vtkInformation.h"
@@ -30,7 +29,6 @@
 #include "vtkMath.h"
 #include "vtkShortArray.h"
 #include "vtkSignedCharArray.h"
-#include "vtkTypedDataArrayIterator.h"
 #include "vtkTypeTraits.h"
 #include "vtkUnsignedCharArray.h"
 #include "vtkUnsignedIntArray.h"
@@ -45,11 +43,14 @@ vtkInformationKeyRestrictedMacro(vtkDataArray, L2_NORM_RANGE, DoubleVector, 2);
 
 //----------------------------------------------------------------------------
 // Construct object with default tuple dimension (number of components) of 1.
-vtkDataArray::vtkDataArray()
+vtkDataArray::vtkDataArray(vtkIdType numComp)
 {
+  this->Size = 0;
+  this->MaxId = -1;
   this->LookupTable = NULL;
-  this->Range[0] = 0;
-  this->Range[1] = 0;
+
+  this->NumberOfComponents = static_cast<int>(numComp < 1 ? 1 : numComp);
+  this->Name = 0;
 }
 
 //----------------------------------------------------------------------------
@@ -63,18 +64,39 @@ vtkDataArray::~vtkDataArray()
 }
 
 //----------------------------------------------------------------------------
-template <class InputIterator>
-void vtkDeepCopySwitchOnOutput(InputIterator begin, InputIterator end,
-                               vtkDataArray *outputArray)
+template <class IT, class OT>
+void vtkDeepCopyArrayOfDifferentType(IT *input, OT *output,
+                                     vtkIdType numTuples, vtkIdType nComp)
 {
-  switch (outputArray->GetDataType())
+  vtkIdType i;
+  vtkIdType j;
+  for (i=0; i<numTuples; i++)
     {
-    vtkDataArrayIteratorMacro(outputArray,
-                              std::copy(begin, end, vtkDABegin));
+    for (j=0; j<nComp; j++)
+      {
+      output[i*nComp+j] = static_cast<OT>(input[i*nComp+j]);
+      }
+    }
+}
+
+//----------------------------------------------------------------------------
+template <class IT>
+void vtkDeepCopySwitchOnOutput(IT *input, vtkDataArray *da,
+                               vtkIdType numTuples, vtkIdType nComp)
+{
+  void *output = da->GetVoidPointer(0);
+
+  switch (da->GetDataType())
+    {
+    vtkTemplateMacro(
+      vtkDeepCopyArrayOfDifferentType(input,
+                                      static_cast<VTK_TT*>(output),
+                                      numTuples,
+                                      nComp));
 
     default:
-      vtkGenericWarningMacro("Unsupported data type "
-                             << outputArray->GetDataTypeAsString() << "!");
+      vtkGenericWarningMacro("Unsupported data type " << da->GetDataType()
+                             <<"!");
     }
 }
 
@@ -86,11 +108,11 @@ void vtkDataArray::DeepCopy(vtkAbstractArray* aa)
     return;
     }
 
-  vtkDataArray *da = vtkDataArray::FastDownCast(aa);
+  vtkDataArray *da = vtkDataArray::SafeDownCast( aa );
   if (da == NULL)
     {
-    vtkErrorMacro(<< "Input array is not a vtkDataArray ("
-                  << aa->GetClassName() << ")");
+    vtkErrorMacro(<< "Input array is not a vtkDataArray.  Actual data "
+      << "type: " << aa->GetDataTypeAsString() );
     return;
     }
 
@@ -116,27 +138,27 @@ void vtkDataArray::DeepCopy(vtkDataArray *da)
     vtkIdType numTuples = da->GetNumberOfTuples();
     this->NumberOfComponents = da->NumberOfComponents;
     this->SetNumberOfTuples(numTuples);
+    void *input=da->GetVoidPointer(0);
 
-    if (numTuples > 0)
+    switch (da->GetDataType())
       {
-      switch (da->GetDataType())
-        {
-        vtkDataArrayIteratorMacro(
-          da, vtkDeepCopySwitchOnOutput(vtkDABegin, vtkDAEnd, this)
-          );
+      vtkTemplateMacro(
+        vtkDeepCopySwitchOnOutput(static_cast<VTK_TT*>(input),
+                                  this,
+                                  numTuples,
+                                  this->NumberOfComponents));
 
-        case VTK_BIT:
-          {//bit not supported, using generic double API
-          for (vtkIdType i=0; i < numTuples; i++)
-            {
-            this->SetTuple(i, da->GetTuple(i));
-            }
-          break;
+      case VTK_BIT:
+        {//bit not supported, using generic double API
+        for (vtkIdType i=0; i < numTuples; i++)
+          {
+          this->SetTuple(i, da->GetTuple(i));
           }
-
-        default:
-          vtkErrorMacro("Unsupported data type " << da->GetDataType() << "!");
+        break;
         }
+
+      default:
+        vtkErrorMacro("Unsupported data type " << da->GetDataType() << "!");
       }
 
     this->SetLookupTable(0);
@@ -146,8 +168,6 @@ void vtkDataArray::DeepCopy(vtkDataArray *da)
       this->LookupTable->DeepCopy(da->LookupTable);
       }
     }
-
-  this->Squeeze();
 }
 
 //----------------------------------------------------------------------------
@@ -254,8 +274,8 @@ inline void vtkDataArrayRoundIfNecessary(double val, float* retVal)
 }
 
 //--------------------------------------------------------------------------
-template <class Scalar, class Iterator>
-void vtkDataArrayInterpolateTuple(Iterator from, Scalar *to, int numComp,
+template <class T>
+void vtkDataArrayInterpolateTuple(T* from, T* to, int numComp,
   vtkIdType* ids, vtkIdType numIds, double* weights)
 {
   for(int i=0; i < numComp; ++i)
@@ -263,14 +283,13 @@ void vtkDataArrayInterpolateTuple(Iterator from, Scalar *to, int numComp,
     double c = 0;
     for(vtkIdType j=0; j < numIds; ++j)
       {
-      c += weights[j] * static_cast<double>(from[ids[j]*numComp+i]);
+      c += weights[j]*static_cast<double>(from[ids[j]*numComp+i]);
       }
     // Round integer types. Don't round floating point types.
     vtkDataArrayRoundIfNecessary(c, to);
-    ++to;
+    to++;
     }
 }
-
 //----------------------------------------------------------------------------
 // Interpolate array value from other array value given the
 // indices and associated interpolation weights.
@@ -285,7 +304,7 @@ void vtkDataArray::InterpolateTuple(vtkIdType i, vtkIdList *ptIndices,
     return;
     }
 
-  vtkDataArray* fromData = vtkDataArray::FastDownCast(source);
+  vtkDataArray* fromData = vtkDataArray::SafeDownCast(source);
   if (fromData)
     {
     int numComp = fromData->GetNumberOfComponents();
@@ -293,13 +312,6 @@ void vtkDataArray::InterpolateTuple(vtkIdType i, vtkIdList *ptIndices,
     vtkIdType *ids=ptIndices->GetPointer(0);
     vtkIdType idx= i*numComp;
     double c;
-
-    // Note that we must call WriteVoidPointer before GetVoidPointer
-    // in case WriteVoidPointer reallocates memory and fromData ==
-    // this. The vtkBitArray implementation doesn't use pointers, so skip
-    // the resizing in this case.
-    void* vto = fromData->GetDataType() != VTK_BIT ?
-          this->WriteVoidPointer(idx, numComp) : 0;
 
     switch (fromData->GetDataType())
       {
@@ -317,10 +329,15 @@ void vtkDataArray::InterpolateTuple(vtkIdType i, vtkIdList *ptIndices,
           }
         }
       break;
-        vtkDataArrayIteratorMacro(fromData,
-          vtkDataArrayInterpolateTuple(vtkDABegin,
-                                       static_cast<vtkDAValueType*>(vto),
-                                       numComp, ids, numIds, weights)
+      // Note that we must call WriteVoidPointer before GetVoidPointer
+      // in case WriteVoidPointer reallocates memory and fromData ==
+      // this.
+      vtkTemplateMacro(
+        void* vto = this->WriteVoidPointer(idx, numComp);
+        void* vfrom = fromData->GetVoidPointer(0);
+        vtkDataArrayInterpolateTuple(static_cast<VTK_TT*>(vfrom),
+          static_cast<VTK_TT*>(vto),
+          numComp, ids, numIds, weights)
       );
     default:
       vtkErrorMacro("Unsupported data type " << fromData->GetDataType()
@@ -331,14 +348,17 @@ void vtkDataArray::InterpolateTuple(vtkIdType i, vtkIdList *ptIndices,
 
 
 //----------------------------------------------------------------------------
-template <class Scalar, class Iterator>
-void vtkDataArrayInterpolateTuple(Iterator from1, Iterator from2, Scalar* to,
+template <class T>
+void vtkDataArrayInterpolateTuple(T* from1, T* from2, T* to,
   int numComp, double t)
 {
-  const double oneMinusT = 1.0 - t;
-  while (numComp-- > 0)
+  for(int i=0; i < numComp; ++i)
     {
-    *(to++) = oneMinusT * (*(from1++)) + t * (*(from2++));
+    double c = (1.0 - t) * static_cast<double>(*from1)
+      + t * static_cast<double>(*from2);
+    from1++;
+    from2++;
+    *to++ = static_cast<T>(c);
     }
 }
 
@@ -360,17 +380,20 @@ void vtkDataArray::InterpolateTuple(vtkIdType i,
     return;
     }
 
-  int k, numComp = source1->GetNumberOfComponents();
+  vtkDataArray* fromData1 = vtkDataArray::SafeDownCast(source1);
+  vtkDataArray* fromData2 = vtkDataArray::SafeDownCast(source2);
+
+  int k, numComp=fromData1->GetNumberOfComponents();
   double c;
   vtkIdType loc = i * numComp;
 
-  switch (type)
+  switch (fromData1->GetDataType())
     {
     case VTK_BIT:
       {
-      vtkBitArray *from1 = static_cast<vtkBitArray *>(source1);
-      vtkBitArray *from2 = static_cast<vtkBitArray *>(source2);
-      vtkBitArray *to = static_cast<vtkBitArray *>(this);
+      vtkBitArray *from1=static_cast<vtkBitArray *>(fromData1);
+      vtkBitArray *from2=static_cast<vtkBitArray *>(fromData2);
+      vtkBitArray *to=static_cast<vtkBitArray *>(this);
       for (k=0; k<numComp; k++)
         {
         c = from1->GetValue(id1) + t * (from2->GetValue(id2) - from1->GetValue(id1));
@@ -378,46 +401,18 @@ void vtkDataArray::InterpolateTuple(vtkIdType i,
         }
       }
       break;
-      // Note that we must call WriteVoidPointer before GetVoidPointer/creating
-      // iterators in case WriteVoidPointer reallocates memory and
-      // fromData1==this or fromData2==this.
+    // Note that we must call WriteVoidPointer before GetVoidPointer
+    // in case WriteVoidPointer reallocates memory and fromData1==this
+    // or fromData2==this.
     vtkTemplateMacro(
-      // If either of the source arrays are mapped, use iterators. Otherwise,
-      // void pointers are safe.
-      if (source1->HasStandardMemoryLayout() &&
-          source2->HasStandardMemoryLayout())
-        {
-        // Use pointers:
-        void *vto = this->WriteVoidPointer(loc, numComp);
-        void *vfrom1 = source1->GetVoidPointer(id1 * numComp);
-        void *vfrom2 = source2->GetVoidPointer(id2 * numComp);
-        vtkDataArrayInterpolateTuple<VTK_TT>(static_cast<VTK_TT*>(vfrom1),
-                                             static_cast<VTK_TT*>(vfrom2),
-                                             static_cast<VTK_TT*>(vto),
-                                             numComp, t);
-        }
-      else
-        {
-        vtkTypedDataArray<VTK_TT> *tfrom1 =
-            vtkTypedDataArray<VTK_TT>::FastDownCast(source1);
-        vtkTypedDataArray<VTK_TT> *tfrom2 =
-            vtkTypedDataArray<VTK_TT>::FastDownCast(source2);
-        if (!tfrom1 || !tfrom2)
-          {
-          vtkErrorMacro(<<"Cannot call this function with non-standard arrays "
-                        "unless all arrays are vtkTypedDataArray subclasses.");
-          return;
-          }
-        VTK_TT *vto = static_cast<VTK_TT*>(
-            this->WriteVoidPointer(loc, numComp));
-        vtkDataArrayInterpolateTuple<VTK_TT>(
-            vtkTypedDataArrayIterator<VTK_TT>(tfrom1, id1 * numComp),
-            vtkTypedDataArrayIterator<VTK_TT>(tfrom2, id2 * numComp),
-            vto, numComp, t);
-        }
+      void* vto = this->WriteVoidPointer(loc, numComp);
+      void* vfrom1 = fromData1->GetVoidPointer(id1*numComp);
+      void* vfrom2 = fromData2->GetVoidPointer(id2*numComp);
+      vtkDataArrayInterpolateTuple(static_cast<VTK_TT*>(vfrom1),
+        static_cast<VTK_TT*>(vfrom2), static_cast<VTK_TT*>(vto), numComp, t)
       );
     default:
-      vtkErrorMacro("Unsupported data type " << type
+      vtkErrorMacro("Unsupported data type " << fromData1->GetDataType()
                     << " during interpolation!");
     }
 
@@ -447,10 +442,7 @@ void vtkDataArray::SetLookupTable(vtkLookupTable* lut)
       this->LookupTable->UnRegister(this);
       }
     this->LookupTable = lut;
-    if ( this->LookupTable )
-      {
-      this->LookupTable->Register(this);
-      }
+    this->LookupTable->Register(this);
     this->Modified();
     }
 }
@@ -776,79 +768,74 @@ vtkDataArray* vtkDataArray::CreateDataArray(int dataType)
   return da;
 }
 
-namespace {
 //----------------------------------------------------------------------------
-typedef vtkIdType* IdIterator;
-
-//----------------------------------------------------------------------------
-template <class InputIterator, class OutputIterator>
-void vtkDataArrayGetTuplesTemplate2(IdIterator ids, IdIterator idsEnd,
-                                    InputIterator inIter,
-                                    OutputIterator outIter,
-                                    int numComps)
+template <class IT, class OT>
+void vtkCopyTuples(IT* input, OT* output, int nComp, vtkIdList* ptIds )
 {
-  InputIterator inPt;
-  while (ids != idsEnd)
+  int i, j;
+  vtkIdType num=ptIds->GetNumberOfIds();
+  for (i=0; i<num; i++)
     {
-    inPt = inIter + (*(ids++) * numComps);
-    outIter = std::copy(inPt, inPt + numComps, outIter);
+    for (j=0; j<nComp; j++)
+      {
+      output[i*nComp+j] = static_cast<OT>(input[ptIds->GetId(i)*nComp+j]);
+      }
     }
 }
 
 //----------------------------------------------------------------------------
-template <class InputIterator>
-void vtkDataArrayGetTuplesTemplate1(IdIterator ids, IdIterator idsEnd,
-                                    InputIterator inIter,
-                                    vtkDataArray *outArray,
-                                    int numComps)
+template <class IT>
+void vtkCopyTuples1(IT* input, vtkDataArray* output, vtkIdList* ptIds)
 {
-  switch (outArray->GetDataType())
+  switch (output->GetDataType())
     {
-    vtkDataArrayIteratorMacro(outArray,
-      vtkDataArrayGetTuplesTemplate2(ids, idsEnd, inIter, vtkDABegin, numComps)
-      );
+    vtkTemplateMacro(vtkCopyTuples(input,
+                                   static_cast<VTK_TT *>(output->GetVoidPointer(0)),
+                                   output->GetNumberOfComponents(), ptIds) );
+
     default:
-      vtkGenericWarningMacro("vtkDataArray::GetTuples: "
-                             "Unsupported output type.");
+      vtkGenericWarningMacro("Sanity check failed: Unsupported data type "
+                             << output->GetDataType() << ".");
       return;
     }
 }
 
-} // end anon namespace
-
-
 //----------------------------------------------------------------------------
 void vtkDataArray::GetTuples(vtkIdList *ptIds, vtkAbstractArray *aa)
 {
-  vtkDataArray *outArray = vtkDataArray::FastDownCast(aa);
-  if (!outArray)
+  vtkDataArray* da = vtkDataArray::SafeDownCast(aa);
+  if (!da)
     {
     vtkWarningMacro("Input is not a vtkDataArray.");
     return;
     }
 
-  if ((outArray->GetNumberOfComponents() != this->GetNumberOfComponents()))
+  if ((da->GetNumberOfComponents() != this->GetNumberOfComponents()))
     {
     vtkWarningMacro("Number of components for input and output do not match");
     return;
     }
 
-  IdIterator ids = ptIds->GetPointer(0);
-  IdIterator idsEnd = ptIds->GetPointer(ptIds->GetNumberOfIds());
 
   switch (this->GetDataType())
     {
-    vtkDataArrayIteratorMacro(this,
-      vtkDataArrayGetTuplesTemplate1(ids, idsEnd, vtkDABegin, outArray,
-                                     this->NumberOfComponents)
-      );
-    default: // Fallback to the double interface
+    vtkTemplateMacro(vtkCopyTuples1 (static_cast<VTK_TT *>(this->GetVoidPointer(0)), da,
+                                     ptIds ));
+    // This is not supported by the template macro.
+    // Switch to using the double interface.
+    case VTK_BIT:
+      {
       vtkIdType num=ptIds->GetNumberOfIds();
       for (vtkIdType i=0; i<num; i++)
         {
-        outArray->SetTuple(i, this->GetTuple(ptIds->GetId(i)));
+        da->SetTuple(i,this->GetTuple(ptIds->GetId(i)));
         }
+      }
       break;
+    default:
+      vtkErrorMacro("Sanity check failed: Unsupported data type "
+                    << this->GetDataType() << ".");
+      return;
     }
 }
 

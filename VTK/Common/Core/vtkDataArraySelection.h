@@ -75,7 +75,7 @@ public:
   const char* GetArrayName(int index);
 
   // Description:
-  // Get an index of the array with the given name.
+  // Get an index of the array containing name within the enabled arrays
   int GetArrayIndex(const char *name);
 
   // Description:

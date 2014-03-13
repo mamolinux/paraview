@@ -29,6 +29,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
+
 #ifndef _pqScalarValueListPropertyWidget_h
 #define _pqScalarValueListPropertyWidget_h
 
@@ -39,15 +40,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 class QListWidgetItem;
 class vtkSMDoubleRangeDomain;
 class vtkSMDoubleVectorPropertyWidget;
+class pqScalarValueListPropertyWidgetPrivate;
 
-/// pqScalarValueListPropertyWidget provides a table widget to which users are
-/// add values e.g. for IsoValues for the Contour filter.
 class PQCOMPONENTS_EXPORT pqScalarValueListPropertyWidget : public pqPropertyWidget
 {
   Q_OBJECT
   Q_PROPERTY(QVariantList scalars READ scalars WRITE setScalars)
 
-  typedef pqPropertyWidget Superclass;
 public:
   pqScalarValueListPropertyWidget(vtkSMProperty *property,
                                   vtkSMProxy *proxy,
@@ -64,21 +63,19 @@ signals:
   void scalarsChanged();
 
 private slots:
-  void smRangeModified();
-
-  /// slots called when corresponding buttons are clicked.
-  void add();
+  void itemChanged(QListWidgetItem *item);
+  void addScalar();
+  QListWidgetItem* addScalar(double scalar);
   void addRange();
-  void remove();
-  void removeAll();
-  void editPastLastRow();
-private:
-  Q_DISABLE_COPY(pqScalarValueListPropertyWidget);
-
+  void deleteScalar();
+  void deleteAllScalars();
+  void smRangeModified();
   bool getRange(double& range_min, double& range_max);
 
-  class pqInternals;
-  pqInternals* Internals;
+private:
+  Q_DISABLE_COPY(pqScalarValueListPropertyWidget)
+
+  pqScalarValueListPropertyWidgetPrivate* const d;
 };
 
 #endif // _pqScalarValueListPropertyWidget_h

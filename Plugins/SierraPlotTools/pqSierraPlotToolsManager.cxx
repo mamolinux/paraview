@@ -63,6 +63,7 @@
 #include "pqPipelineSource.h"
 #include "pqRenderView.h"
 #include "pqScalarsToColors.h"
+#include "pqSelectionInspectorPanel.h"
 #include "pqServer.h"
 #include "pqServerManagerModel.h"
 #include <pqSetName.h>
@@ -233,6 +234,7 @@ public:
   QString whoAmI;
   QList<QPair<int,QString> > plotHeaders;
   QMap<int, QString> typeToHeaderMap;
+  QList<pqSelectionInspectorPanel *> selectionInspectors;
 
   QVector<QString> plotMenuItemsList;
   QMap<QString, PlotterMetaData *> plotterMap;

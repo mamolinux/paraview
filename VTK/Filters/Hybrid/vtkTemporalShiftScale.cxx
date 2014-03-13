@@ -20,7 +20,7 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkCompositeDataPipeline.h"
 
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkTemporalShiftScale);
 

@@ -26,13 +26,19 @@ vtkIdList::vtkIdList()
 
 vtkIdList::~vtkIdList()
 {
-  delete [] this->Ids;
+  if ( this->Ids != NULL )
+    {
+    delete [] this->Ids;
+    }
 }
 
 void vtkIdList::Initialize()
 {
-  delete [] this->Ids;
-  this->Ids = NULL;
+  if ( this->Ids != NULL )
+    {
+    delete [] this->Ids;
+    this->Ids = NULL;
+    }
   this->NumberOfIds = 0;
   this->Size = 0;
 }
@@ -56,6 +62,19 @@ void vtkIdList::SetNumberOfIds(const vtkIdType number)
 {
   this->Allocate(number,0);
   this->NumberOfIds = number;
+}
+
+void vtkIdList::InsertId(const vtkIdType i, const vtkIdType vtkid)
+{
+  if ( i >= this->Size )
+    {
+    this->Resize(i+1);
+    }
+  this->Ids[i] = vtkid;
+  if ( i >= this->NumberOfIds )
+    {
+    this->NumberOfIds = i + 1;
+    }
 }
 
 vtkIdType vtkIdList::InsertUniqueId(const vtkIdType vtkid)
@@ -111,12 +130,14 @@ void vtkIdList::DeleteId(vtkIdType vtkid)
 
 void vtkIdList::DeepCopy(vtkIdList *ids)
 {
-  this->SetNumberOfIds(ids->NumberOfIds);
-  if (ids->NumberOfIds > 0)
+  this->Initialize();
+  this->NumberOfIds = ids->NumberOfIds;
+  this->Size = ids->Size;
+  this->Ids = new vtkIdType [ids->Size];
+  for (vtkIdType i=0; i < ids->NumberOfIds; i++)
     {
-    std::copy(ids->Ids, ids->Ids + ids->NumberOfIds, this->Ids);
+    this->Ids[i] = ids->Ids[i];
     }
-  this->Squeeze();
 }
 
 vtkIdType *vtkIdList::Resize(const vtkIdType sz)

@@ -18,6 +18,10 @@
 =========================================================================
 '''
 
+# Run this test like so:
+# vtkpython TestBoxWidget.py  -D $VTK_DATA_ROOT \
+# -B $VTK_DATA_ROOT/Baseline/Widgets
+
 import sys
 import vtk
 import vtk.test.Testing

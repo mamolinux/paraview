@@ -19,6 +19,8 @@
 #include "vtkRenderWindow.h"
 #include "vtkRenderWindowInteractor.h"
 
+#include "vtkRegressionTestImage.h"
+
 #include "vtkSmartPointer.h"
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
@@ -27,7 +29,7 @@
 
 const int SPLAT_IMAGE_SIZE = 100;
 
-int FastSplatter(int, char *[])
+int FastSplatter(int argc, char *argv[])
 {
   // For the purposes of this example we'll build the splat image by
   // hand.
@@ -116,10 +118,14 @@ int FastSplatter(int, char *[])
   ImageViewer->Render();
   ImageViewer->GetRenderer()->ResetCamera();
 
-  iren->Initialize();
-  ImageViewer->Render();
-  iren->Start();
+  int retVal = vtkRegressionTestImage(ImageViewer->GetRenderWindow());
+  if (retVal == vtkRegressionTester::DO_INTERACTOR)
+    {
+    ImageViewer->Render();
+    iren->Start();
+    retVal = vtkRegressionTester::PASSED;
+    }
 
-  return EXIT_SUCCESS;
+  return !retVal;
 }
 

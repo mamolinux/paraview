@@ -69,7 +69,6 @@ class vtkQuad;
 class vtkPolygon;
 class vtkTriangleStrip;
 class vtkEmptyCell;
-struct vtkPolyDataDummyContainter;
 
 class VTKCOMMONDATAMODEL_EXPORT vtkPolyData : public vtkPointSet
 {
@@ -452,7 +451,7 @@ protected:
   vtkCellArray *Strips;
 
   // dummy static member below used as a trick to simplify traversal
-  static vtkPolyDataDummyContainter DummyContainer;
+  static vtkCellArray *Dummy;
 
   // supporting structures for more complex topological operations
   // built only when necessary

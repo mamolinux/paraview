@@ -12,9 +12,7 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-#include "vtkSphereSource.h"
-#include "vtkPolyDataMapper.h"
-#include "vtkActor.h"
+// This tests the spider plot capabilities in VTK.
 #include "vtkAxisActor.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
@@ -23,73 +21,53 @@
 #include "vtkStringArray.h"
 #include "vtkSmartPointer.h"
 #include "vtkTestUtilities.h"
+#include "vtkRegressionTestImage.h"
 
 //----------------------------------------------------------------------------
-int TestAxisActor3D( int vtkNotUsed(argc), char * vtkNotUsed(argv) [] )
+int TestAxisActor3D( int argc, char * argv [] )
 {
   // Create the axis actor
-  vtkSmartPointer<vtkAxisActor> axis =
-    vtkSmartPointer<vtkAxisActor>::New();
+  vtkSmartPointer<vtkAxisActor> axis = vtkSmartPointer<vtkAxisActor>::New();
   axis->SetPoint1(0,0,0);
-  axis->SetPoint2(1,1,0);
+  axis->SetPoint2(1,1,1);
   axis->SetBounds(0,1,0,0,0,0);
   axis->SetTickLocationToBoth();
   axis->SetAxisTypeToX();
   axis->SetTitle("1.0");
-  axis->SetTitleScale(0.5);
-  axis->SetTitleVisibility(1);
   axis->SetMajorTickSize(0.01);
   axis->SetRange(0,1);
-
-  vtkSmartPointer<vtkStringArray> labels =
-    vtkSmartPointer<vtkStringArray>::New();
-  labels->SetNumberOfTuples(1);
+  vtkSmartPointer<vtkStringArray> labels = vtkSmartPointer<vtkStringArray>::New();
+  labels->SetNumberOfTuples(3);
   labels->SetValue(0,"X");
-
-  axis->SetLabels(labels);
-  axis->SetLabelScale(.2);
+  labels->SetValue(1,"Y");
+  labels->SetValue(2,"Z");
+//  axis->SetLabels(labels);
+  axis->SetLabelScale(0.01);
+  axis->SetTitleScale(0.02);
   axis->MinorTicksVisibleOff();
-  axis->SetDeltaMajor(0,.1);
-  axis->SetCalculateTitleOffset(0);
-  axis->SetCalculateLabelOffset(0);
-  axis->Print(std::cout);
-
-  vtkSmartPointer<vtkSphereSource> source =
-    vtkSmartPointer<vtkSphereSource>::New();
-  source->SetCenter(1,1,1);
-  vtkSmartPointer<vtkPolyDataMapper> mapper =
-    vtkSmartPointer<vtkPolyDataMapper>::New();
-  mapper->SetInputConnection(source->GetOutputPort());
-
- vtkSmartPointer<vtkActor> actor =
-    vtkSmartPointer<vtkActor>::New();
- actor->SetMapper(mapper);
+  axis->SetDeltaMajor(0.1);
 
   // Create the RenderWindow, Renderer and both Actors
-  vtkSmartPointer<vtkRenderer> ren1 =
-    vtkSmartPointer<vtkRenderer>::New();
-  vtkSmartPointer<vtkRenderWindow> renWin =
-    vtkSmartPointer<vtkRenderWindow>::New();
+  vtkSmartPointer<vtkRenderer> ren1 = vtkRenderer::New();
+  vtkSmartPointer<vtkRenderWindow> renWin = vtkRenderWindow::New();
   renWin->AddRenderer(ren1);
-  vtkSmartPointer<vtkRenderWindowInteractor> iren =
-    vtkSmartPointer<vtkRenderWindowInteractor>::New();
+  vtkSmartPointer<vtkRenderWindowInteractor> iren = vtkRenderWindowInteractor::New();
   iren->SetRenderWindow(renWin);
 
   axis->SetCamera(ren1->GetActiveCamera());
 
-  ren1->AddActor(actor);
   ren1->AddActor(axis);
-
-  ren1->SetBackground(.3, .4, .5);
+  ren1->SetBackground(0,0,0);
   renWin->SetSize(500,200);
-  ren1->ResetCamera();
-  ren1->ResetCameraClippingRange();
 
   // render the image
-  iren->Initialize();
   renWin->Render();
 
-  iren->Start();
+  int retVal = vtkRegressionTestImage( renWin );
+  if ( retVal == vtkRegressionTester::DO_INTERACTOR)
+    {
+    iren->Start();
+    }
 
-  return EXIT_SUCCESS;
+  return !retVal;
 }

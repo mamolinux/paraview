@@ -15,7 +15,7 @@
 
 #include "vtkOpaquePass.h"
 #include "vtkObjectFactory.h"
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkOpaquePass);
 

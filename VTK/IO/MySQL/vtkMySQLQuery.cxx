@@ -34,7 +34,7 @@
 # define LOWERCASE_COMPARE strcasecmp
 #endif
 
-#include <cassert>
+#include <assert.h>
 
 #include <vtksys/ios/sstream>
 #include <vtksys/stl/vector>
@@ -872,9 +872,8 @@ vtkMySQLQuery::DataValue(vtkIdType column)
 
     // Initialize base as a VTK_VOID value... only populate with
     // data when a column value is non-NULL.
-    bool isNull = !this->Internals->CurrentRow[column];
     vtkVariant base;
-    if ( !isNull )
+    if ( this->Internals->CurrentRow[column] )
       {
       // Make a string holding the data, including possible embedded null characters.
       vtkStdString s( this->Internals->CurrentRow[column],
@@ -891,17 +890,17 @@ vtkMySQLQuery::DataValue(vtkIdType column)
       case VTK_INT:
       case VTK_SHORT:
       case VTK_BIT:
-        return isNull ? base : vtkVariant(base.ToInt());
+        return vtkVariant(base.ToInt());
 
       case VTK_LONG:
       case VTK_UNSIGNED_LONG:
-        return isNull ? base : vtkVariant(base.ToLong());
+        return vtkVariant(base.ToLong());
 
       case VTK_FLOAT:
-        return isNull ? base : vtkVariant(base.ToFloat());
+        return vtkVariant(base.ToFloat());
 
       case VTK_DOUBLE:
-        return isNull ? base : vtkVariant(base.ToDouble());
+        return vtkVariant(base.ToDouble());
 
       case VTK_STRING:
         return base; // it's already a string

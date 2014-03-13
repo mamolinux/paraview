@@ -21,7 +21,7 @@
 #include "vtkSocketController.h"
 #include "vtkStdString.h"
 #include "vtkTypeTraits.h"
-#include <cassert>
+#include <assert.h>
 
 #include <algorithm>
 #include <vector>

@@ -34,7 +34,7 @@
 #include <vtksys/ios/sstream>
 
 // Reference values
-const vtkIdType cardCellDistanceSelection3D[] =
+vtkIdType cardCellDistanceSelection3D[] =
 {
   125,
   16,

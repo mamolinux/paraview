@@ -2,10 +2,10 @@
 
 from paraview.simple import *
 
-from paraview import smtesting
-smtesting.ProcessCommandLineArguments()
+import SMPythonTesting
+SMPythonTesting.ProcessCommandLineArguments()
 
-filename = smtesting.DataDir + '/Data/can.ex2'
+filename = SMPythonTesting.DataDir + '/Data/can.ex2'
 can_ex2 = OpenDataFile(filename)
 
 AnimationScene1 = GetAnimationScene()
@@ -94,7 +94,7 @@ Render()
 AnimationScene1.GoToNext()
 Render()
 
-if not smtesting.DoRegressionTesting(RenderView1.SMProxy):
+if not SMPythonTesting.DoRegressionTesting(RenderView1.SMProxy):
   # This will lead to VTK object leaks.
   import sys
   sys.exit(1)

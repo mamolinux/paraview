@@ -97,13 +97,6 @@ public:
   vtkSetClampMacro(RadialRatio,double,1.0,VTK_DOUBLE_MAX);
   vtkGetMacro(RadialRatio,double);
 
-  // Description:
-  // Set/get the desired precision for the output points.
-  // vtkAlgorithm::SINGLE_PRECISION - Output single-precision floating point.
-  // vtkAlgorithm::DOUBLE_PRECISION - Output double-precision floating point.
-  vtkSetMacro(OutputPointsPrecision,int);
-  vtkGetMacro(OutputPointsPrecision,int);
-
 protected:
   vtkEllipticalButtonSource();
   ~vtkEllipticalButtonSource() {}
@@ -113,10 +106,9 @@ protected:
   double Width;
   double Height;
   double Depth;
-  int    CircumferentialResolution;
-  int    TextureResolution;
-  int    ShoulderResolution;
-  int    OutputPointsPrecision;
+  int   CircumferentialResolution;
+  int   TextureResolution;
+  int   ShoulderResolution;
   double RadialRatio;
 
 private:

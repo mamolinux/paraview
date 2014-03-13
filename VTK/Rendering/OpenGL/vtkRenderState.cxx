@@ -13,7 +13,7 @@
 
 =========================================================================*/
 #include "vtkRenderState.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkRenderer.h"
 #include "vtkFrameBufferObject.h"
 

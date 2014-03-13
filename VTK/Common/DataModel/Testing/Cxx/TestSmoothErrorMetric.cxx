@@ -38,7 +38,7 @@
 #include "vtkGenericGeometryFilter.h"
 #include "vtkGenericCellTessellator.h"
 #include "vtkGenericSubdivisionErrorMetric.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkLookupTable.h"
 #include "vtkPolyDataMapper.h"
 #include "vtkPolyData.h"

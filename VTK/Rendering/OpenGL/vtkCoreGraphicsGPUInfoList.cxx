@@ -17,7 +17,7 @@
 #include "vtkGPUInfoListArray.h"
 #include "vtkObjectFactory.h"
 
-#include <cassert>
+#include <assert.h>
 #include <ApplicationServices/ApplicationServices.h>
 
 vtkStandardNewMacro(vtkCoreGraphicsGPUInfoList);

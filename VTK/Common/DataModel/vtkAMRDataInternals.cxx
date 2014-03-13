@@ -16,7 +16,7 @@
 #include "vtkUniformGrid.h"
 #include "vtkObjectFactory.h"
 
-#include <cassert>
+#include <assert.h>
 vtkStandardNewMacro(vtkAMRDataInternals);
 
 vtkAMRDataInternals::Block::Block(unsigned int i, vtkUniformGrid* g)

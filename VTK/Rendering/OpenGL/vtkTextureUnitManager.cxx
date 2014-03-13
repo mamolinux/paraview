@@ -19,7 +19,7 @@
 #include "vtkOpenGLRenderWindow.h"
 #include "vtkOpenGLHardwareSupport.h"
 
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkTextureUnitManager);
 

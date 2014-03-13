@@ -69,9 +69,9 @@ public:
 
 
 extern "C" {
-static void vtkTIFFReaderInternalErrorHandler(const char* vtkNotUsed(module),
-                                              const char* vtkNotUsed(fmt),
-                                              va_list vtkNotUsed(ap))
+void vtkTIFFReaderInternalErrorHandler(const char* vtkNotUsed(module),
+                                          const char* vtkNotUsed(fmt),
+                                          va_list vtkNotUsed(ap))
 {
     // Do nothing
     // Ignore errors
@@ -289,15 +289,8 @@ vtkTIFFReader::vtkTIFFReader()
 
   this->InitializeColors();
   this->InternalImage = new vtkTIFFReaderInternal;
-  this->OutputExtent[0] = 0;
-  this->OutputExtent[1] = 0;
-  this->OutputExtent[2] = 0;
-  this->OutputExtent[3] = 0;
-  this->OutputExtent[4] = 0;
-  this->OutputExtent[5] = 0;
-  this->OutputIncrements[0] = 0;
-  this->OutputIncrements[1] = 0;
-  this->OutputIncrements[2] = 0;
+  this->OutputExtent = 0;
+  this->OutputIncrements = 0;
 
   this->OrientationTypeSpecifiedFlag = false;
   this->OriginSpecifiedFlag = false;
@@ -458,13 +451,11 @@ void vtkTIFFReader::ExecuteInformation()
     {
     if(this->GetInternalImage()->SubFiles>0)
       {
-      this->DataExtent[4] = 0;
-      this->DataExtent[5] = this->GetInternalImage()->SubFiles - 1;
+      this->DataExtent[5] = this->GetInternalImage()->SubFiles;
       }
     else
       {
-      this->DataExtent[4] = 0;
-      this->DataExtent[5] = this->GetInternalImage()->NumberOfPages - 1;
+      this->DataExtent[5] = this->GetInternalImage()->NumberOfPages;
       }
 
     if( !SpacingSpecifiedFlag )
@@ -563,8 +554,15 @@ void vtkTIFFReaderUpdate2(vtkTIFFReader *self, vtkTIFFReaderInternal *reader,
 // templated to handle different data types.
 template <class OT>
 void vtkTIFFReaderUpdate(vtkTIFFReader *self, vtkTIFFReaderInternal *reader,
-                         OT *outPtr, int outExtent[6], vtkIdType outIncr[3])
+                         vtkImageData *data, OT *outPtr)
 {
+  vtkIdType outIncr[3];
+  int outExtent[6];
+  OT *outPtr2;
+
+  data->GetExtent(outExtent);
+  data->GetIncrements(outIncr);
+
   // multiple number of pages
   if(reader->NumberOfPages>1 )
     {
@@ -584,8 +582,9 @@ void vtkTIFFReaderUpdate(vtkTIFFReader *self, vtkTIFFReaderInternal *reader,
   //file
   reader->Clean();
 
-  OT *outPtr2 = outPtr;
-  for (int idx2 = outExtent[4]; idx2 <= outExtent[5]; ++idx2)
+  outPtr2 = outPtr;
+  int idx2;
+  for (idx2 = outExtent[4]; idx2 <= outExtent[5]; ++idx2)
     {
     self->ComputeInternalFileName(idx2);
     // read in a TIFF file
@@ -603,6 +602,7 @@ void vtkTIFFReaderUpdate(vtkTIFFReader *self, vtkTIFFReaderInternal *reader,
 void vtkTIFFReader::ExecuteDataWithInformation(vtkDataObject *output,
                                                vtkInformation *outInfo)
 {
+  vtkImageData *data = this->AllocateOutputData(output, outInfo);
   vtkTIFFReaderInternal *reader = this->GetInternalImage();
 
   if (this->InternalFileName == NULL)
@@ -613,18 +613,18 @@ void vtkTIFFReader::ExecuteDataWithInformation(vtkDataObject *output,
 
   this->ComputeDataIncrements();
 
-  // Get the data
-  vtkImageData *data = this->AllocateOutputData(output, outInfo);
-  data->GetExtent(this->OutputExtent);
-  data->GetIncrements(this->OutputIncrements);
+  // Call the correct templated function for the output
+  void *outPtr;
 
   // Call the correct templated function for the input
-  void *outPtr = data->GetScalarPointer();
+  outPtr = data->GetScalarPointer();
+  // Needed deep in reading for finding the correct starting location.
+  this->OutputIncrements = data->GetIncrements();
 
   switch (data->GetScalarType())
     {
-    vtkTemplateMacro(vtkTIFFReaderUpdate(this, reader, (VTK_TT *)(outPtr),
-                     this->OutputExtent, this->OutputIncrements));
+    vtkTemplateMacro(vtkTIFFReaderUpdate(this, reader, data,
+                                         (VTK_TT *)(outPtr)));
     default:
       vtkErrorMacro("UpdateFromFile: Unknown data type");
     }
@@ -1510,11 +1510,12 @@ void vtkTIFFReader::ReadGenericImage( void *out,
 
 //-------------------------------------------------------------------------
 void vtkTIFFReader::ReadImageInternal( void* vtkNotUsed(in), void* outPtr,
-                                       int* vtkNotUsed(outExt),
+                                       int* outExt,
                                        unsigned int vtkNotUsed(size) )
 {
   int width  = this->GetInternalImage()->Width;
   int height = this->GetInternalImage()->Height;
+  this->OutputExtent = outExt;
 
   if ( !this->GetInternalImage()->CanRead() )
     {

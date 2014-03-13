@@ -17,8 +17,6 @@
 // The command line arguments are:
 // -I        => run in interactive mode
 
-#include "vtkSmartPointer.h"
-
 #include "vtkRenderWindowInteractor.h"
 #include "vtkInteractorStyleImage.h"
 #include "vtkRenderWindow.h"
@@ -36,21 +34,20 @@
 #include "vtkImageResize.h"
 
 #include "vtkTestUtilities.h"
+#include "vtkRegressionTestImage.h"
 
 int ImageResizeCropping(int argc, char *argv[])
 {
-  vtkSmartPointer<vtkRenderWindowInteractor> iren =
-    vtkSmartPointer<vtkRenderWindowInteractor>::New();
-  vtkSmartPointer<vtkInteractorStyle> style =
-    vtkSmartPointer<vtkInteractorStyle>::New();
-  vtkSmartPointer<vtkRenderWindow> renWin =
-    vtkSmartPointer<vtkRenderWindow>::New();
+  vtkRenderWindowInteractor *iren = vtkRenderWindowInteractor::New();
+  vtkInteractorStyle *style = vtkInteractorStyleImage::New();
+  vtkRenderWindow *renWin = vtkRenderWindow::New();
   renWin->SetMultiSamples(0);
   iren->SetRenderWindow(renWin);
   iren->SetInteractorStyle(style);
+  renWin->Delete();
+  style->Delete();
 
-  vtkSmartPointer<vtkTIFFReader> reader =
-    vtkSmartPointer<vtkTIFFReader>::New();
+  vtkTIFFReader *reader = vtkTIFFReader::New();
 
   char* fname = vtkTestUtilities::ExpandDataFileName(
     argc, argv, "Data/beach.tif");
@@ -67,23 +64,19 @@ int ImageResizeCropping(int argc, char *argv[])
     { 9.5, 149.5, 199.5, 49.5, 0, 0 },
   };
 
-  vtkSmartPointer<vtkOutlineSource> outline =
-    vtkSmartPointer<vtkOutlineSource>::New();
+  vtkOutlineSource *outline = vtkOutlineSource::New();
   outline->SetBounds(10, 149, 50, 199, -1, 1);
 
-  vtkSmartPointer<vtkDataSetMapper> mapper =
-    vtkSmartPointer<vtkDataSetMapper>::New();
+  vtkDataSetMapper *mapper = vtkDataSetMapper::New();
   mapper->SetInputConnection(outline->GetOutputPort());
 
-  vtkSmartPointer<vtkActor> actor =
-    vtkSmartPointer<vtkActor>::New();
+  vtkActor *actor = vtkActor::New();
   actor->SetMapper(mapper);
   actor->GetProperty()->SetColor(1.0, 0.0, 0.0);
 
   for (int i = 0; i < 4; i++)
     {
-    vtkSmartPointer<vtkImageResize> resize =
-      vtkSmartPointer<vtkImageResize>::New();
+    vtkImageResize *resize = vtkImageResize::New();
     resize->SetNumberOfThreads(1);
     resize->SetInputConnection(reader->GetOutputPort());
     resize->SetOutputDimensions(256, 256, 1);
@@ -93,8 +86,7 @@ int ImageResizeCropping(int argc, char *argv[])
       resize->SetCroppingRegion(cropping[i]);
       }
 
-    vtkSmartPointer<vtkImageSliceMapper> imageMapper =
-      vtkSmartPointer<vtkImageSliceMapper>::New();
+    vtkImageSliceMapper *imageMapper = vtkImageSliceMapper::New();
     imageMapper->SetInputConnection(resize->GetOutputPort());
 
     if ((i & 2) == 2)
@@ -103,15 +95,13 @@ int ImageResizeCropping(int argc, char *argv[])
       imageMapper->BorderOn();
       }
 
-    vtkSmartPointer<vtkImageSlice> image =
-      vtkSmartPointer<vtkImageSlice>::New();
+    vtkImageSlice *image = vtkImageSlice::New();
     image->SetMapper(imageMapper);
 
     image->GetProperty()->SetColorWindow(range[1] - range[0]);
     image->GetProperty()->SetColorLevel(0.5*(range[0] + range[1]));
 
-    vtkSmartPointer<vtkRenderer> renderer =
-      vtkSmartPointer<vtkRenderer>::New();
+    vtkRenderer *renderer = vtkRenderer::New();
     renderer->AddViewProp(image);
     if (i == 0)
       {
@@ -132,13 +122,26 @@ int ImageResizeCropping(int argc, char *argv[])
     camera->ParallelProjectionOn();
     camera->SetParallelScale(100);
 
+    imageMapper->Delete();
+    renderer->Delete();
+    image->Delete();
+    resize->Delete();
     }
 
   renWin->SetSize(512,512);
 
-  iren->Initialize();
   renWin->Render();
-  iren->Start();
+  int retVal = vtkRegressionTestImage( renWin );
+  if ( retVal == vtkRegressionTester::DO_INTERACTOR )
+    {
+    iren->Start();
+    }
+  iren->Delete();
 
-  return EXIT_SUCCESS;
+  reader->Delete();
+  outline->Delete();
+  mapper->Delete();
+  actor->Delete();
+
+  return !retVal;
 }

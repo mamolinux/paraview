@@ -25,16 +25,16 @@
 #ifndef __vtkPVHardwareSelector_h
 #define __vtkPVHardwareSelector_h
 
-#include "vtkOpenGLHardwareSelector.h"
+#include "vtkHardwareSelector.h"
 #include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
 #include "vtkWeakPointer.h" // needed for vtkWeakPointer.
 
 class vtkPVSynchronizedRenderWindows;
-class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPVHardwareSelector : public vtkOpenGLHardwareSelector
+class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPVHardwareSelector : public vtkHardwareSelector
 {
 public:
   static vtkPVHardwareSelector* New();
-  vtkTypeMacro(vtkPVHardwareSelector, vtkOpenGLHardwareSelector);
+  vtkTypeMacro(vtkPVHardwareSelector, vtkHardwareSelector);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

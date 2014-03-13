@@ -16,7 +16,6 @@
 
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
-#include "vtkCellIterator.h"
 #include "vtkDoubleArray.h"
 #include "vtkGenericCell.h"
 #include "vtkHexahedron.h"
@@ -38,7 +37,6 @@
 #include "vtkTetra.h"
 #include "vtkUniformGrid.h"
 #include "vtkUnsignedCharArray.h"
-#include "vtkUnstructuredGridBase.h"
 #include "vtkUnstructuredGridGeometryFilter.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkVoxel.h"
@@ -50,21 +48,12 @@
 
 #include <cassert>
 
-static inline int sizeofFastQuad(int numPts)
+static int sizeofFastQuad(int numPts)
 {
-  const int qsize = sizeof(vtkFastGeomQuad);
-  const int sizeId = sizeof(vtkIdType);
-  // If necessary, we create padding after vtkFastGeomQuad such that
-  // the beginning of ids aligns evenly with sizeof(vtkIdType).
-  if (qsize % sizeId == 0)
-    {
-    return static_cast<int>(qsize+numPts*sizeId);
-    }
-  else
-    {
-    return static_cast<int>((qsize/sizeId+1+numPts)*sizeId);
-    }
+  // account for size of ptArray
+  return static_cast<int>(sizeof(vtkFastGeomQuad)+(numPts-4)*sizeof(vtkIdType));
 }
+
 
 class vtkDataSetSurfaceFilter::vtkEdgeInterpolationMap
 {
@@ -216,18 +205,11 @@ int vtkDataSetSurfaceFilter::RequestData(
     case VTK_STRUCTURED_GRID:
       {
       vtkStructuredGrid *grid = vtkStructuredGrid::SafeDownCast(input);
-      if (grid->GetCellBlanking())
-        {
-        return this->DataSetExecute(grid, output);
-        }
-      else
-        {
-        int* tmpext = grid->GetExtent();
-        ext[0] = tmpext[0]; ext[1] = tmpext[1];
-        ext[2] = tmpext[2]; ext[3] = tmpext[3];
-        ext[4] = tmpext[4]; ext[5] = tmpext[5];
-        return this->StructuredExecute(grid, output, ext, wholeExt);
-        }
+      int* tmpext = grid->GetExtent();
+      ext[0] = tmpext[0]; ext[1] = tmpext[1];
+      ext[2] = tmpext[2]; ext[3] = tmpext[3];
+      ext[4] = tmpext[4]; ext[5] = tmpext[5];
+      return this->StructuredExecute(grid, output, ext, wholeExt);
       }
     case VTK_UNIFORM_GRID:
     case VTK_STRUCTURED_POINTS:
@@ -1077,13 +1059,11 @@ int vtkDataSetSurfaceFilter::DataSetExecute(vtkDataSet *input,
   vtkCellData *cd = input->GetCellData();
   vtkPointData *outputPD = output->GetPointData();
   vtkCellData *outputCD = output->GetCellData();
+
   if (numCells == 0)
     {
     return 1;
     }
-
-  vtkStructuredGrid *sgridInput = vtkStructuredGrid::SafeDownCast(input);
-  bool mayBlank = sgridInput && sgridInput->GetCellBlanking();
 
   cellIds = vtkIdList::New();
   pts = vtkIdList::New();
@@ -1120,10 +1100,6 @@ int vtkDataSetSurfaceFilter::DataSetExecute(vtkDataSet *input,
       }
 
     input->GetCell(cellId,cell);
-    if (mayBlank && !sgridInput->IsCellVisible(cellId))
-      {
-      continue;
-      }
     switch (cell->GetCellDimension())
       {
       // create new points and then cell
@@ -1149,21 +1125,7 @@ int vtkDataSetSurfaceFilter::DataSetExecute(vtkDataSet *input,
           {
           face = cell->GetFace(j);
           input->GetCellNeighbors(cellId, face->PointIds, cellIds);
-          bool noNeighbors = cellIds->GetNumberOfIds()<=0;
-          if (!noNeighbors && mayBlank)
-            {
-            //faces with only blank neighbors count as external faces
-            noNeighbors = true;
-            for (vtkIdType ci = 0; ci < cellIds->GetNumberOfIds(); ci++)
-              {
-              if (sgridInput->IsCellVisible(cellIds->GetId(ci)))
-                {
-                noNeighbors = false;
-                break;
-                }
-              }
-            }
-          if ( noNeighbors )
+          if ( cellIds->GetNumberOfIds() <= 0)
             {
             npts = face->GetNumberOfPoints();
             pts->Reset();
@@ -1287,11 +1249,7 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
                                                      vtkPolyData *output,
                                                      int updateGhostLevel)
 {
-  vtkUnstructuredGridBase *input =
-      vtkUnstructuredGridBase::SafeDownCast(dataSetInput);
-
-  vtkSmartPointer<vtkCellIterator> cellIter =
-      vtkSmartPointer<vtkCellIterator>::Take(input->NewCellIterator());
+  vtkUnstructuredGrid *input = vtkUnstructuredGrid::SafeDownCast(dataSetInput);
 
   // Before we start doing anything interesting, check if we need handle
   // non-linear cells using sub-division.
@@ -1301,23 +1259,13 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
     // Check to see if the data actually has nonlinear cells.  Handling
     // nonlinear cells adds unnecessary work if we only have linear cells.
     vtkIdType numCells = input->GetNumberOfCells();
-    if (input->IsHomogeneous())
+    unsigned char* cellTypes = input->GetCellTypesArray()->GetPointer(0);
+    for (vtkIdType i = 0; i < numCells; i++)
       {
-      if (numCells >= 1)
+      if (!vtkCellTypes::IsLinear(cellTypes[i]))
         {
-        handleSubdivision = !vtkCellTypes::IsLinear(input->GetCellType(0));
-        }
-      }
-    else
-      {
-      for (cellIter->InitTraversal(); !cellIter->IsDoneWithTraversal();
-           cellIter->GoToNextCell())
-        {
-        if (!vtkCellTypes::IsLinear(cellIter->GetCellType()))
-          {
-          handleSubdivision = true;
-          break;
-          }
+        handleSubdivision = true;
+        break;
         }
       }
     }
@@ -1341,7 +1289,6 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
     tempInput = vtkSmartPointer<vtkUnstructuredGrid>::New();
     tempInput->ShallowCopy(uggf->GetOutputDataObject(0));
     input = tempInput;
-    cellIter = vtkSmartPointer<vtkCellIterator>::Take(input->NewCellIterator());
     }
 
   vtkCellArray *newVerts;
@@ -1350,14 +1297,13 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
   vtkPoints *newPts;
   vtkIdType *ids;
   int progressCount;
+  vtkIdType cellId;
   int i, j;
+  vtkIdType *cellPointer;
   int cellType;
   vtkIdType numPts=input->GetNumberOfPoints();
   vtkIdType numCells=input->GetNumberOfCells();
   vtkGenericCell *cell;
-  vtkIdList *pointIdList;
-  vtkIdType *pointIdArray;
-  vtkIdType *pointIdArrayEnd;
   int numFacePts, numCellPts;
   vtkIdType inPtId, outPtId;
   vtkPointData *inputPD = input->GetPointData();
@@ -1366,6 +1312,7 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
   vtkPointData *outputPD = output->GetPointData();
   vtkCellData *outputCD = output->GetCellData();
   vtkFastGeomQuad *q;
+  unsigned char* cellTypes = input->GetCellTypesArray()->GetPointer(0);
 
   // These are for the default case/
   vtkIdList *pts;
@@ -1429,26 +1376,26 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
     }
 
   // First insert all points.  Points have to come first in poly data.
-  for (cellIter->InitTraversal(); !cellIter->IsDoneWithTraversal();
-       cellIter->GoToNextCell())
+  cellPointer = input->GetCells()->GetPointer();
+  for(cellId=0; cellId < numCells; cellId++)
     {
-    cellType = cellIter->GetCellType();
+    // Direct access to cells.
+    cellType = cellTypes[cellId];
+    numCellPts = cellPointer[0];
+    ids = cellPointer+1;
+    // Move to the next cell.
+    cellPointer += (1 + *cellPointer);
 
     // A couple of common cases to see if things go faster.
     if (cellType == VTK_VERTEX || cellType == VTK_POLY_VERTEX)
       {
-      pointIdList = cellIter->GetPointIds();
-      numCellPts = pointIdList->GetNumberOfIds();
-      pointIdArray = pointIdList->GetPointer(0);
-      pointIdArrayEnd = pointIdArray + numCellPts;
       newVerts->InsertNextCell(numCellPts);
-      while (pointIdArray != pointIdArrayEnd)
+      for (i = 0; i < numCellPts; ++i)
         {
-        outPtId = this->GetOutputPointId(*(pointIdArray++), input, newPts,
-                                         outputPD);
+        inPtId = ids[i];
+        outPtId = this->GetOutputPointId(inPtId, input, newPts, outputPD);
         newVerts->InsertCellPoint(outPtId);
         }
-      vtkIdType cellId = cellIter->GetCellId();
       this->RecordOrigCellId(this->NumberOfNewCells, cellId);
       outputCD->CopyData(cd, cellId, this->NumberOfNewCells++);
       }
@@ -1462,10 +1409,10 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
 
   // First insert all points lines in output and 3D geometry in hash.
   // Save 2D geometry for second pass.
-  for(cellIter->InitTraversal(); !cellIter->IsDoneWithTraversal() && !abort;
-      cellIter->GoToNextCell())
+  // initialize the pointer to the cells for fast traversal.
+  cellPointer = input->GetCells()->GetPointer();
+  for(cellId=0; cellId < numCells && !abort; cellId++)
     {
-    vtkIdType cellId = cellIter->GetCellId();
     //Progress and abort method support
     if ( progressCount >= progressInterval )
       {
@@ -1476,215 +1423,201 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
       }
     progressCount++;
 
-    cellType = cellIter->GetCellType();
-    switch (cellType)
+    // Direct access to cells.
+    cellType = cellTypes[cellId];
+    numCellPts = cellPointer[0];
+    ids = cellPointer+1;
+    // Move to the next cell.
+    cellPointer += (1 + *cellPointer);
+
+    // A couple of common cases to see if things go faster.
+    if (cellType == VTK_VERTEX || cellType == VTK_POLY_VERTEX)
       {
-      case VTK_VERTEX:
-      case VTK_POLY_VERTEX:
-        // Do nothing -- these were handled previously.
-        break;
-
-      case VTK_LINE:
-      case VTK_POLY_LINE:
-        pointIdList = cellIter->GetPointIds();
-        numCellPts = pointIdList->GetNumberOfIds();
-        pointIdArray = pointIdList->GetPointer(0);
-        pointIdArrayEnd = pointIdArray + numCellPts;
-
-        newLines->InsertNextCell(numCellPts);
-        while (pointIdArray != pointIdArrayEnd)
-          {
-          outPtId = this->GetOutputPointId(*(pointIdArray++), input, newPts,
-                                           outputPD);
-          newLines->InsertCellPoint(outPtId);
-          }
-
-        this->RecordOrigCellId(this->NumberOfNewCells, cellId);
-        outputCD->CopyData(cd, cellId, this->NumberOfNewCells++);
-        break;
-
-      case VTK_HEXAHEDRON:
-        pointIdList = cellIter->GetPointIds();
-        ids = pointIdList->GetPointer(0);
-        this->InsertQuadInHash(ids[0], ids[1], ids[5], ids[4], cellId);
-        this->InsertQuadInHash(ids[0], ids[3], ids[2], ids[1], cellId);
-        this->InsertQuadInHash(ids[0], ids[4], ids[7], ids[3], cellId);
-        this->InsertQuadInHash(ids[1], ids[2], ids[6], ids[5], cellId);
-        this->InsertQuadInHash(ids[2], ids[3], ids[7], ids[6], cellId);
-        this->InsertQuadInHash(ids[4], ids[5], ids[6], ids[7], cellId);
-        break;
-
-      case VTK_VOXEL:
-        pointIdList = cellIter->GetPointIds();
-        ids = pointIdList->GetPointer(0);
-        this->InsertQuadInHash(ids[0], ids[1], ids[5], ids[4], cellId);
-        this->InsertQuadInHash(ids[0], ids[2], ids[3], ids[1], cellId);
-        this->InsertQuadInHash(ids[0], ids[4], ids[6], ids[2], cellId);
-        this->InsertQuadInHash(ids[1], ids[3], ids[7], ids[5], cellId);
-        this->InsertQuadInHash(ids[2], ids[6], ids[7], ids[3], cellId);
-        this->InsertQuadInHash(ids[4], ids[5], ids[7], ids[6], cellId);
-        break;
-
-      case VTK_TETRA:
-        pointIdList = cellIter->GetPointIds();
-        ids = pointIdList->GetPointer(0);
-        this->InsertTriInHash(ids[0], ids[1], ids[3], cellId, 2);
-        this->InsertTriInHash(ids[0], ids[2], ids[1], cellId, 3);
-        this->InsertTriInHash(ids[0], ids[3], ids[2], cellId, 1);
-        this->InsertTriInHash(ids[1], ids[2], ids[3], cellId, 0);
-        break;
-
-      case VTK_PENTAGONAL_PRISM:
-        pointIdList = cellIter->GetPointIds();
-        ids = pointIdList->GetPointer(0);
-        this->InsertQuadInHash (ids[0], ids[1], ids[6], ids[5], cellId);
-        this->InsertQuadInHash (ids[1], ids[2], ids[7], ids[6], cellId);
-        this->InsertQuadInHash (ids[2], ids[3], ids[8], ids[7], cellId);
-        this->InsertQuadInHash (ids[3], ids[4], ids[9], ids[8], cellId);
-        this->InsertQuadInHash (ids[4], ids[0], ids[5], ids[9], cellId);
-        this->InsertPolygonInHash(ids, 5, cellId);
-        this->InsertPolygonInHash(&ids[5], 5, cellId);
-        break;
-
-      case VTK_HEXAGONAL_PRISM:
-        pointIdList = cellIter->GetPointIds();
-        ids = pointIdList->GetPointer(0);
-        this->InsertQuadInHash(ids[0], ids[1], ids[7], ids[6], cellId);
-        this->InsertQuadInHash(ids[1], ids[2], ids[8], ids[7], cellId);
-        this->InsertQuadInHash(ids[2], ids[3], ids[9], ids[8], cellId);
-        this->InsertQuadInHash(ids[3], ids[4], ids[10], ids[9], cellId);
-        this->InsertQuadInHash(ids[4], ids[5], ids[11], ids[10], cellId);
-        this->InsertQuadInHash(ids[5], ids[0], ids[6], ids[11], cellId);
-        this->InsertPolygonInHash (ids, 6, cellId);
-        this->InsertPolygonInHash (&ids[6], 6, cellId);
-        break;
-
-      case VTK_PIXEL:
-      case VTK_QUAD:
-      case VTK_TRIANGLE:
-      case VTK_POLYGON:
-      case VTK_TRIANGLE_STRIP:
-      case VTK_QUADRATIC_TRIANGLE:
-      case VTK_BIQUADRATIC_TRIANGLE:
-      case VTK_QUADRATIC_QUAD:
-      case VTK_QUADRATIC_LINEAR_QUAD:
-      case VTK_BIQUADRATIC_QUAD:
-        // save 2D cells for third pass
-        flag2D = 1;
-        break;
-
-      default:
+      // Do nothing.  This case was handled in the previous loop.
+      }
+    else if (cellType == VTK_LINE || cellType == VTK_POLY_LINE)
+      {
+      newLines->InsertNextCell(numCellPts);
+      for (i = 0; i < numCellPts; ++i)
         {
-        // Default way of getting faces. Differentiates between linear
-        // and higher order cells.
-        cellIter->GetCell(cell);
-        if ( cell->IsLinear() )
+        inPtId = ids[i];
+        outPtId = this->GetOutputPointId(inPtId, input, newPts, outputPD);
+        newLines->InsertCellPoint(outPtId);
+        }
+      this->RecordOrigCellId(this->NumberOfNewCells, cellId);
+      outputCD->CopyData(cd, cellId, this->NumberOfNewCells++);
+      }
+    else if (cellType == VTK_HEXAHEDRON)
+      {
+      this->InsertQuadInHash(ids[0], ids[1], ids[5], ids[4], cellId);
+      this->InsertQuadInHash(ids[0], ids[3], ids[2], ids[1], cellId);
+      this->InsertQuadInHash(ids[0], ids[4], ids[7], ids[3], cellId);
+      this->InsertQuadInHash(ids[1], ids[2], ids[6], ids[5], cellId);
+      this->InsertQuadInHash(ids[2], ids[3], ids[7], ids[6], cellId);
+      this->InsertQuadInHash(ids[4], ids[5], ids[6], ids[7], cellId);
+      }
+    else if (cellType == VTK_VOXEL)
+      {
+      this->InsertQuadInHash(ids[0], ids[1], ids[5], ids[4], cellId);
+      this->InsertQuadInHash(ids[0], ids[2], ids[3], ids[1], cellId);
+      this->InsertQuadInHash(ids[0], ids[4], ids[6], ids[2], cellId);
+      this->InsertQuadInHash(ids[1], ids[3], ids[7], ids[5], cellId);
+      this->InsertQuadInHash(ids[2], ids[6], ids[7], ids[3], cellId);
+      this->InsertQuadInHash(ids[4], ids[5], ids[7], ids[6], cellId);
+      }
+    else if (cellType == VTK_TETRA)
+      {
+      this->InsertTriInHash(ids[0], ids[1], ids[3], cellId, 2);
+      this->InsertTriInHash(ids[0], ids[2], ids[1], cellId, 3);
+      this->InsertTriInHash(ids[0], ids[3], ids[2], cellId, 1);
+      this->InsertTriInHash(ids[1], ids[2], ids[3], cellId, 0);
+      }
+    else if (cellType == VTK_PENTAGONAL_PRISM)
+      {
+      // The quads :
+      this->InsertQuadInHash (ids[0], ids[1], ids[6], ids[5], cellId);
+      this->InsertQuadInHash (ids[1], ids[2], ids[7], ids[6], cellId);
+      this->InsertQuadInHash (ids[2], ids[3], ids[8], ids[7], cellId);
+      this->InsertQuadInHash (ids[3], ids[4], ids[9], ids[8], cellId);
+      this->InsertQuadInHash (ids[4], ids[0], ids[5], ids[9], cellId);
+      this->InsertPolygonInHash(ids, 5, cellId);
+      this->InsertPolygonInHash(&ids[5], 5, cellId);
+      }
+    else if (cellType == VTK_HEXAGONAL_PRISM)
+      {
+      // The quads :
+      this->InsertQuadInHash(ids[0], ids[1], ids[7], ids[6], cellId);
+      this->InsertQuadInHash(ids[1], ids[2], ids[8], ids[7], cellId);
+      this->InsertQuadInHash(ids[2], ids[3], ids[9], ids[8], cellId);
+      this->InsertQuadInHash(ids[3], ids[4], ids[10], ids[9], cellId);
+      this->InsertQuadInHash(ids[4], ids[5], ids[11], ids[10], cellId);
+      this->InsertQuadInHash(ids[5], ids[0], ids[6], ids[11], cellId);
+      this->InsertPolygonInHash (ids, 6, cellId);
+      this->InsertPolygonInHash (&ids[6], 6, cellId);
+      }
+    else if (cellType == VTK_PIXEL || cellType == VTK_QUAD ||
+             cellType == VTK_TRIANGLE || cellType == VTK_POLYGON ||
+             cellType == VTK_TRIANGLE_STRIP ||
+             cellType == VTK_QUADRATIC_TRIANGLE ||
+             cellType == VTK_BIQUADRATIC_TRIANGLE ||
+             cellType == VTK_QUADRATIC_QUAD ||
+             cellType == VTK_QUADRATIC_LINEAR_QUAD ||
+             cellType == VTK_BIQUADRATIC_QUAD )
+      { // save 2D cells for second pass
+      flag2D = 1;
+      }
+    else
+      // Default way of getting faces. Differentiates between linear
+      // and higher order cells.
+      {
+      input->GetCell(cellId,cell);
+      if ( cell->IsLinear() )
+        {
+        if (cell->GetCellDimension() == 3)
           {
-          if (cell->GetCellDimension() == 3)
+          int numFaces = cell->GetNumberOfFaces();
+          for (j=0; j < numFaces; j++)
             {
-            int numFaces = cell->GetNumberOfFaces();
-            for (j=0; j < numFaces; j++)
+            face = cell->GetFace(j);
+            numFacePts = face->GetNumberOfPoints();
+            if (numFacePts == 4)
               {
-              face = cell->GetFace(j);
-              numFacePts = face->GetNumberOfPoints();
-              if (numFacePts == 4)
+              this->InsertQuadInHash(face->PointIds->GetId(0),
+                                     face->PointIds->GetId(1),
+                                     face->PointIds->GetId(2),
+                                     face->PointIds->GetId(3), cellId);
+              }
+            else if (numFacePts == 3)
+              {
+              this->InsertTriInHash(face->PointIds->GetId(0),
+                                    face->PointIds->GetId(1),
+                                    face->PointIds->GetId(2), cellId);
+              }
+            else
+              {
+              this->InsertPolygonInHash(face->PointIds->GetPointer(0),
+                                        face->PointIds->GetNumberOfIds(),
+                                        cellId);
+              }
+            } // for all cell faces
+          } // if 3D
+        else
+          {
+          vtkDebugMacro("Missing cell type.");
+          }
+        } // a linear cell type
+
+      else //process nonlinear cells via triangulation
+        {
+        if ( cell->GetCellDimension() == 1 )
+          {
+          cell->Triangulate(0,pts,coords);
+          for (i=0; i < pts->GetNumberOfIds(); i+=2)
+            {
+            newLines->InsertNextCell(2);
+            inPtId = pts->GetId(i);
+            this->RecordOrigCellId(this->NumberOfNewCells, cellId);
+            outputCD->CopyData( cd, cellId, this->NumberOfNewCells++ );
+            outPtId = this->GetOutputPointId(inPtId, input, newPts, outputPD);
+            newLines->InsertCellPoint(outPtId);
+            inPtId = pts->GetId(i+1);
+            outPtId = this->GetOutputPointId(inPtId, input, newPts, outputPD);
+            newLines->InsertCellPoint(outPtId);
+            }
+          }
+        else if ( cell->GetCellDimension() == 2 )
+          {
+          vtkWarningMacro(<< "2-D nonlinear cells must be processed with all other 2-D cells.");
+          }
+        else //3D nonlinear cell
+          {
+          vtkIdList *cellIds = vtkIdList::New();
+          int numFaces = cell->GetNumberOfFaces();
+          for (j=0; j < numFaces; j++)
+            {
+            face = cell->GetFace(j);
+            input->GetCellNeighbors(cellId, face->PointIds, cellIds);
+            if ( cellIds->GetNumberOfIds() <= 0)
+              {
+              // FIXME: Face could not be consistent. vtkOrderedTriangulator is a better option
+              if (this->NonlinearSubdivisionLevel >= 1)
                 {
-                this->InsertQuadInHash(face->PointIds->GetId(0),
-                                       face->PointIds->GetId(1),
-                                       face->PointIds->GetId(2),
-                                       face->PointIds->GetId(3), cellId);
-                }
-              else if (numFacePts == 3)
-                {
-                this->InsertTriInHash(face->PointIds->GetId(0),
-                                      face->PointIds->GetId(1),
-                                      face->PointIds->GetId(2), cellId);
+                // TODO: Handle NonlinearSubdivisionLevel > 1 correctly.
+                face->Triangulate(0,pts,coords);
+                for (i=0; i < pts->GetNumberOfIds(); i+=3)
+                  {
+                  this->InsertTriInHash(pts->GetId(i), pts->GetId(i+1),
+                                        pts->GetId(i+2), cellId);
+                  }
                 }
               else
                 {
-                this->InsertPolygonInHash(face->PointIds->GetPointer(0),
-                                          face->PointIds->GetNumberOfIds(),
-                                          cellId);
-                }
-              } // for all cell faces
-            } // if 3D
-          else
-            {
-            vtkDebugMacro("Missing cell type.");
-            }
-          } // a linear cell type
-        else //process nonlinear cells via triangulation
-          {
-          if ( cell->GetCellDimension() == 1 )
-            {
-            cell->Triangulate(0,pts,coords);
-            for (i=0; i < pts->GetNumberOfIds(); i+=2)
-              {
-              newLines->InsertNextCell(2);
-              inPtId = pts->GetId(i);
-              this->RecordOrigCellId(this->NumberOfNewCells, cellId);
-              outputCD->CopyData( cd, cellId, this->NumberOfNewCells++ );
-              outPtId = this->GetOutputPointId(inPtId, input, newPts, outputPD);
-              newLines->InsertCellPoint(outPtId);
-              inPtId = pts->GetId(i+1);
-              outPtId = this->GetOutputPointId(inPtId, input, newPts, outputPD);
-              newLines->InsertCellPoint(outPtId);
-              }
-            }
-          else if ( cell->GetCellDimension() == 2 )
-            {
-            vtkWarningMacro(<< "2-D nonlinear cells must be processed with all other 2-D cells.");
-            }
-          else //3D nonlinear cell
-            {
-            vtkIdList *cellIds = vtkIdList::New();
-            int numFaces = cell->GetNumberOfFaces();
-            for (j=0; j < numFaces; j++)
-              {
-              face = cell->GetFace(j);
-              input->GetCellNeighbors(cellId, face->PointIds, cellIds);
-              if ( cellIds->GetNumberOfIds() <= 0)
-                {
-                // FIXME: Face could not be consistent. vtkOrderedTriangulator is a better option
-                if (this->NonlinearSubdivisionLevel >= 1)
+                switch (face->GetCellType())
                   {
-                  // TODO: Handle NonlinearSubdivisionLevel > 1 correctly.
-                  face->Triangulate(0,pts,coords);
-                  for (i=0; i < pts->GetNumberOfIds(); i+=3)
-                    {
-                    this->InsertTriInHash(pts->GetId(i), pts->GetId(i+1),
-                                          pts->GetId(i+2), cellId);
-                    }
-                  }
-                else
-                  {
-                  switch (face->GetCellType())
-                    {
-                    case VTK_QUADRATIC_TRIANGLE:
-                      this->InsertTriInHash(face->PointIds->GetId(0),
-                                            face->PointIds->GetId(1),
-                                            face->PointIds->GetId(2), cellId);
-                      break;
-                    case VTK_QUADRATIC_QUAD:
-                    case VTK_BIQUADRATIC_QUAD:
-                    case VTK_QUADRATIC_LINEAR_QUAD:
-                      this->InsertQuadInHash(face->PointIds->GetId(0),
-                                             face->PointIds->GetId(1),
-                                             face->PointIds->GetId(2),
-                                             face->PointIds->GetId(3), cellId);
-                      break;
-                    default:
-                      vtkWarningMacro(<< "Encountered unknown nonlinear face.");
-                      break;
-                    } // switch cell type
-                  } // subdivision level
-                } // cell has ids
-              } // for faces
-            cellIds->Delete();
-            } //3d cell
-          } //nonlinear cell
-        } // default switch case
-      } // switch(cellType)
+                  case VTK_QUADRATIC_TRIANGLE:
+                    this->InsertTriInHash(face->PointIds->GetId(0),
+                                          face->PointIds->GetId(1),
+                                          face->PointIds->GetId(2), cellId);
+                    break;
+                  case VTK_QUADRATIC_QUAD:
+                  case VTK_BIQUADRATIC_QUAD:
+                  case VTK_QUADRATIC_LINEAR_QUAD:
+                    this->InsertQuadInHash(face->PointIds->GetId(0),
+                                           face->PointIds->GetId(1),
+                                           face->PointIds->GetId(2),
+                                           face->PointIds->GetId(3), cellId);
+                    break;
+                  default:
+                    vtkWarningMacro(<< "Encountered unknown nonlinear face.");
+                    break;
+                  } // switch cell type
+                } // subdivision level
+              } // cell has ids
+            } // for faces
+          cellIds->Delete();
+          } //3d cell
+        } //nonlinear cell
+      } // Cell type else.
     } // for all cells.
 
   // It would be possible to add these (except for polygons with 5+ sides)
@@ -1693,13 +1626,16 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
 
   // Now insert 2DCells.  Because of poly datas (cell data) ordering,
   // the 2D cells have to come after points and lines.
-  for(cellIter->InitTraversal();
-      !cellIter->IsDoneWithTraversal() && !abort && flag2D;
-      cellIter->GoToNextCell())
+  // initialize the pointer to the cells for fast traversal.
+  cellPointer = input->GetCells()->GetPointer();
+  for(cellId=0; cellId < numCells && !abort && flag2D; cellId++)
     {
-    vtkIdType cellId = cellIter->GetCellId();
-    cellType = cellIter->GetCellType();
-    numCellPts = cellIter->GetNumberOfPoints();
+    // Direct acces to cells.
+    cellType = input->GetCellType(cellId);
+    numCellPts = cellPointer[0];
+    ids = cellPointer+1;
+    // Move to the next cell.
+    cellPointer += (1 + *cellPointer);
 
     // If we have a quadratic face and our subdivision level is zero, just treat
     // it as a linear cell.  This should work so long as the first points of the
@@ -1723,8 +1659,6 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
     // A couple of common cases to see if things go faster.
     if (cellType == VTK_PIXEL)
       { // Do we really want to insert the 2D cells into a hash?
-      pointIdList = cellIter->GetPointIds();
-      ids = pointIdList->GetPointer(0);
       pts->Reset();
       pts->InsertId(0, this->GetOutputPointId(ids[0], input, newPts, outputPD));
       pts->InsertId(1, this->GetOutputPointId(ids[1], input, newPts, outputPD));
@@ -1736,8 +1670,6 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
       }
     else if (cellType == VTK_POLYGON || cellType == VTK_TRIANGLE || cellType == VTK_QUAD)
       {
-      pointIdList = cellIter->GetPointIds();
-      ids = pointIdList->GetPointer(0);
       pts->Reset();
       for ( i=0; i < numCellPts; i++)
         {
@@ -1751,8 +1683,6 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
       }
     else if (cellType == VTK_TRIANGLE_STRIP)
       {
-      pointIdList = cellIter->GetPointIds();
-      ids = pointIdList->GetPointer(0);
       // Change strips to triangles so we do not have to worry about order.
       int toggle = 0;
       vtkIdType ptIds[3];
@@ -1780,7 +1710,7 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecute(vtkDataSet *dataSetInput,
       {
       // Note: we should not be here if this->NonlinearSubdivisionLevel is less
       // than 1.  See the check above.
-      cellIter->GetCell(cell);
+      input->GetCell( cellId, cell );
       cell->Triangulate( 0, pts, coords );
       // Copy the level 1 subdivision points (which also exist in the input and
       // can therefore just be copied over.  Note that the output of Triangulate
@@ -2133,7 +2063,7 @@ void vtkDataSetSurfaceFilter::InsertPolygonInHash(vtkIdType* ids,
 
   // find the index to the smallest id
   vtkIdType offset = 0;
-  for(int i=0; i < numPts; i++)
+  for(int i=1; i<numPts; i++)
     {
     if(ids[i] < ids[offset])
       {
@@ -2159,11 +2089,11 @@ void vtkDataSetSurfaceFilter::InsertPolygonInHash(vtkIdType* ids,
     bool match = true;
     if (numPts == quad->numPts)
       {
-      if ( tab[0] == quad->ptArray[0])
+      if ( tab[1] == quad->ptArray[1])
         {
         // if the first two points match loop through forwards
         // checking all points
-        for (int i = 1; i < numPts; i++)
+        for (int i = 2; i < numPts; i++)
           {
           if ( tab[i] != quad->ptArray[i])
             {
@@ -2172,13 +2102,13 @@ void vtkDataSetSurfaceFilter::InsertPolygonInHash(vtkIdType* ids,
             }
           }
         }
-      else if (tab[numPts-1] == quad->ptArray[0])
+      else if (tab[numPts-1] == quad->ptArray[1])
         {
         // the first two points match with the opposite sense.
         // loop though comparing the correct sense
-        for (int i = 1; i < numPts; i++)
+        for (int i = 2; i < numPts; i++)
           {
-          if ( tab[numPts - i - 1] != quad->ptArray[i])
+          if ( tab[numPts - i] != quad->ptArray[i])
             {
             match = false;
             break;
@@ -2324,19 +2254,6 @@ vtkFastGeomQuad* vtkDataSetSurfaceFilter::NewFastGeomQuad(int numPts)
   vtkFastGeomQuad* q = reinterpret_cast<vtkFastGeomQuad*>
     (this->FastGeomQuadArrays[this->NextArrayIndex] + this->NextQuadIndex);
   q->numPts = numPts;
-
-  const int qsize = sizeof(vtkFastGeomQuad);
-  const int sizeId = sizeof(vtkIdType);
-  // If necessary, we create padding after vtkFastGeomQuad such that
-  // the beginning of ids aligns evenly with sizeof(vtkIdType).
-  if (qsize % sizeId == 0)
-    {
-    q->ptArray = (vtkIdType*)q + qsize/sizeId;
-    }
-  else
-    {
-    q->ptArray = (vtkIdType*)q + qsize/sizeId + 1;
-    }
 
   this->NextQuadIndex += polySize;
 

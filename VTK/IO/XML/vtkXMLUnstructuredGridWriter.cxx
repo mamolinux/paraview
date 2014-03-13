@@ -16,7 +16,6 @@
 
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
-#include "vtkCellIterator.h"
 #include "vtkErrorCode.h"
 #include "vtkInformation.h"
 #include "vtkObjectFactory.h"
@@ -27,7 +26,7 @@
 #include "vtkXMLOffsetsManager.h"
 #undef vtkXMLOffsetsManager_DoNotInclude
 
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkXMLUnstructuredGridWriter);
 
@@ -50,9 +49,9 @@ void vtkXMLUnstructuredGridWriter::PrintSelf(ostream& os, vtkIndent indent)
 }
 
 //----------------------------------------------------------------------------
-vtkUnstructuredGridBase* vtkXMLUnstructuredGridWriter::GetInput()
+vtkUnstructuredGrid* vtkXMLUnstructuredGridWriter::GetInput()
 {
-  return static_cast<vtkUnstructuredGridBase*>(this->Superclass::GetInput());
+  return static_cast<vtkUnstructuredGrid*>(this->Superclass::GetInput());
 }
 
 //----------------------------------------------------------------------------
@@ -76,14 +75,14 @@ void vtkXMLUnstructuredGridWriter::WriteInlinePieceAttributes()
     return;
     }
 
-  vtkUnstructuredGridBase* input = this->GetInput();
+  vtkUnstructuredGrid* input = this->GetInput();
   this->WriteScalarAttribute("NumberOfCells", input->GetNumberOfCells());
 }
 
 //----------------------------------------------------------------------------
 void vtkXMLUnstructuredGridWriter::WriteInlinePiece(vtkIndent indent)
 {
-  vtkUnstructuredGridBase* input = this->GetInput();
+  vtkUnstructuredGrid* input = this->GetInput();
 
   // Split progress range by the approximate fraction of data written
   // by each step in this method.
@@ -106,19 +105,11 @@ void vtkXMLUnstructuredGridWriter::WriteInlinePiece(vtkIndent indent)
   this->SetProgressRange(progressRange, 1, fractions);
 
   // Write the cell specifications.
-  if (vtkUnstructuredGrid *grid = vtkUnstructuredGrid::SafeDownCast(input))
-    {
-    // This is a bit more efficient and avoids iteration over all cells.
-    this->WriteCellsInline("Cells", grid->GetCells(), grid->GetCellTypesArray(),
-                           grid->GetFaces(), grid->GetFaceLocations(), indent);
-    }
-  else
-    {
-    vtkCellIterator *cellIter = input->NewCellIterator();
-    this->WriteCellsInline("Cells", cellIter, input->GetNumberOfCells(),
-                           input->GetMaxCellSize(), indent);
-    cellIter->Delete();
-    }
+  this->WriteCellsInline("Cells", input->GetCells(),
+                         input->GetCellTypesArray(),
+                         input->GetFaces(),
+                         input->GetFaceLocations(),
+                         indent);
 }
 
 //----------------------------------------------------------------------------
@@ -156,32 +147,22 @@ void vtkXMLUnstructuredGridWriter::WriteAppendedPieceAttributes(int index)
 void vtkXMLUnstructuredGridWriter::WriteAppendedPiece(int index,
                                                       vtkIndent indent)
 {
-  vtkUnstructuredGridBase* input = this->GetInput();
+  vtkUnstructuredGrid* input = this->GetInput();
   this->Superclass::WriteAppendedPiece(index, indent);
   if (this->ErrorCode == vtkErrorCode::OutOfDiskSpaceError)
     {
     return;
     }
 
-  if (vtkUnstructuredGrid *grid = vtkUnstructuredGrid::SafeDownCast(input))
-    {
-    this->WriteCellsAppended("Cells", grid->GetCellTypesArray(),
-                             indent, &this->CellsOM->GetPiece(index));
-    }
-  else
-    {
-    vtkCellIterator *cellIter = input->NewCellIterator();
-    this->WriteCellsAppended("Cells", cellIter, input->GetNumberOfCells(),
-                             indent, &this->CellsOM->GetPiece(index));
-    cellIter->Delete();
-    }
+  this->WriteCellsAppended("Cells", input->GetCellTypesArray(),
+                           indent, &this->CellsOM->GetPiece(index));
 }
 
 //----------------------------------------------------------------------------
 void vtkXMLUnstructuredGridWriter::WriteAppendedPieceData(int index)
 {
   ostream& os = *(this->Stream);
-  vtkUnstructuredGridBase* input = this->GetInput();
+  vtkUnstructuredGrid* input = this->GetInput();
 
   std::streampos returnPosition = os.tellp();
   os.seekp(std::streampos(this->NumberOfCellsPositions[index]));
@@ -213,22 +194,10 @@ void vtkXMLUnstructuredGridWriter::WriteAppendedPieceData(int index)
   this->SetProgressRange(progressRange, 1, fractions);
 
   // Write the cell specification arrays.
-  if (vtkUnstructuredGrid *grid = vtkUnstructuredGrid::SafeDownCast(input))
-    {
-    this->WriteCellsAppendedData(grid->GetCells(), grid->GetCellTypesArray(),
-                                 grid->GetFaces(), grid->GetFaceLocations(),
-                                 this->CurrentTimeIndex,
-                                 &this->CellsOM->GetPiece(index));
-    }
-  else
-    {
-    vtkCellIterator *cellIter = input->NewCellIterator();
-    this->WriteCellsAppendedData(cellIter, input->GetNumberOfCells(),
-                                 input->GetMaxCellSize(),
-                                 this->CurrentTimeIndex,
-                                 &this->CellsOM->GetPiece(index));
-    cellIter->Delete();
-    }
+  this->WriteCellsAppendedData( input->GetCells(),
+    input->GetCellTypesArray(), input->GetFaces(),
+    input->GetFaceLocations(), this->CurrentTimeIndex,
+    &this->CellsOM->GetPiece(index));
 }
 
 //----------------------------------------------------------------------------
@@ -240,7 +209,7 @@ vtkIdType vtkXMLUnstructuredGridWriter::GetNumberOfInputCells()
 //----------------------------------------------------------------------------
 void vtkXMLUnstructuredGridWriter::CalculateSuperclassFraction(float* fractions)
 {
-  vtkUnstructuredGridBase* input = this->GetInput();
+  vtkUnstructuredGrid* input = this->GetInput();
 
   // The superclass will write point/cell data and point specifications.
   int pdArrays = input->GetPointData()->GetNumberOfArrays();
@@ -250,30 +219,16 @@ void vtkXMLUnstructuredGridWriter::CalculateSuperclassFraction(float* fractions)
   vtkIdType pointsSize = this->GetNumberOfInputPoints();
 
   // This class will write cell specifications.
-  vtkIdType connectSize = 0;
-  if (vtkUnstructuredGrid *grid = vtkUnstructuredGrid::SafeDownCast(input))
+  vtkIdType connectSize;
+  if(input->GetCells()==0)
     {
-    if (grid->GetCells() == 0)
-      {
-      connectSize = 0;
-      }
-    else
-      {
-      connectSize = (grid->GetCells()->GetData()->GetNumberOfTuples() -
-                     grid->GetNumberOfCells());
-      }
+    connectSize=0;
     }
   else
     {
-    vtkCellIterator *cellIter = input->NewCellIterator();
-    for (cellIter->InitTraversal(); !cellIter->IsDoneWithTraversal();
-         cellIter->GoToNextCell())
-      {
-      connectSize += cellIter->GetNumberOfPoints();
-      }
-    cellIter->Delete();
+    connectSize = (input->GetCells()->GetData()->GetNumberOfTuples() -
+                   input->GetNumberOfCells());
     }
-
   vtkIdType offsetSize = input->GetNumberOfCells();
   vtkIdType typesSize = input->GetNumberOfCells();
 
@@ -291,6 +246,6 @@ void vtkXMLUnstructuredGridWriter::CalculateSuperclassFraction(float* fractions)
 int vtkXMLUnstructuredGridWriter::FillInputPortInformation(
   int vtkNotUsed(port), vtkInformation* info)
 {
-  info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkUnstructuredGridBase");
+  info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkUnstructuredGrid");
   return 1;
 }

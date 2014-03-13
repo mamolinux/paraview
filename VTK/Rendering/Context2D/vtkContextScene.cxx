@@ -36,7 +36,7 @@
 #include "vtkOpenGLRenderWindow.h"
 
 // My STL containers
-#include <cassert>
+#include <assert.h>
 
 //-----------------------------------------------------------------------------
 // Minimal storage class for STL containers etc.

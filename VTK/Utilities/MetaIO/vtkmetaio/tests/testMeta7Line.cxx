@@ -2,7 +2,7 @@
 #include <ctype.h>
 #include <metaLine.h>
 
-int main(int, char * [])
+int main(int argc, char **argv)
 {
 
   METAIO_STREAM::cout << "Creating test file ...";

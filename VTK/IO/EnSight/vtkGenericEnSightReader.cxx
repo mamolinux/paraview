@@ -30,7 +30,7 @@
 
 #include <string>
 #include <map>
-#include <cassert>
+#include <assert.h>
 #include <ctype.h> /* isspace */
 
 vtkStandardNewMacro(vtkGenericEnSightReader);

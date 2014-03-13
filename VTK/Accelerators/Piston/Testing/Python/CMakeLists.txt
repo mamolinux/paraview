@@ -2,7 +2,7 @@ if (VTK_PYTHON_EXE)
   #
   # Test base functionality.
   #
-  set(TestConversion_OPTS NO_VALID)
+  string (REPLACE "vtk" "" _baselinedname ${vtk-module})
   foreach ( tfile
       TestConversion
       TestContour
@@ -11,8 +11,12 @@ if (VTK_PYTHON_EXE)
       TestSlice
       TestSort
       )
-    set(${tfile}_ARGS --normalize)
-    vtk_add_test_python(${tfile}.py NO_RT ${${tfile}_OPTS})
+    add_test(NAME ${vtk-module}Python-${tfile}
+      COMMAND ${VTK_PYTHON_EXE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py
+      -B ${VTK_DATA_ROOT}/Baseline/${_baselinedname}
+      -D ${VTK_DATA_ROOT}/Data
+      --normalize)
   endforeach ( )
 
   #
@@ -24,23 +28,21 @@ if (VTK_PYTHON_EXE)
       Slice
       Sort
       )
-    ExternalData_add_test(VTKData
-      NAME ${vtk-module}Python-TestPlaced${tfile}
+    add_test(NAME ${vtk-module}Python-TestPlaced${tfile}
       COMMAND ${VTK_PYTHON_EXE}
       ${CMAKE_CURRENT_SOURCE_DIR}/Test${tfile}.py
-      -B "DATA{../Data/Baseline/,REGEX:Test${tfile}(_[0-9]+)?.png}"
-      -D ${VTK_TEST_DATA_DIR}/Data)
+      -B ${VTK_DATA_ROOT}/Baseline/${_baselinedname}
+      -D ${VTK_DATA_ROOT}/Data)
   endforeach ( )
 
   #
   # Exercise thrust to gl direct on GPU rendering.
   #
-  ExternalData_add_test(VTKData
-    NAME ${vtk-module}Python-TestDirectRendering
+  add_test(NAME ${vtk-module}Python-TestDirectRendering
     COMMAND ${VTK_PYTHON_EXE}
     ${CMAKE_CURRENT_SOURCE_DIR}/TestRendering.py
-    -B "DATA{../Data/Baseline/,REGEX:TestRendering(_[0-9]+)?.png}"
-    -D ${VTK_TEST_DATA_DIR}/Data
+    -B ${VTK_DATA_ROOT}/Baseline/${_baselinedname}
+    -D ${VTK_DATA_ROOT}/Data
     --gpu_render)
 
 endif ()

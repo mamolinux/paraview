@@ -31,7 +31,7 @@
 #include "vtkTimerLog.h"
 #include "vtkTransform.h"
 
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkGeoAlignedImageSource);
 vtkCxxSetObjectMacro(vtkGeoAlignedImageSource, Image, vtkImageData);

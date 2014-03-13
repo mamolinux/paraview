@@ -29,7 +29,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkNew.h"
 
 #include <vector>
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkPStreaklineFilter)
 
@@ -48,13 +48,13 @@ void vtkPStreaklineFilter::Finalize()
   int leader = 0;
   int tag = 129;
 
-  if(this->Controller->GetLocalProcessId()==leader) //process 0 do the actual work
+  if(this->Rank==leader) //process 0 do the actual work
     {
     vtkNew<vtkAppendPolyData> append;
     int totalNumPts(0);
-    for(int i=0; i<this->Controller->GetNumberOfProcesses(); i++)
+    for(int i=0; i<this->NumProcs; i++)
       {
-      if(i!=this->Controller->GetLocalProcessId())
+      if(i!=this->Rank)
         {
         vtkSmartPointer<vtkPolyData> output_i = vtkSmartPointer<vtkPolyData>::New();
         this->Controller->Receive(output_i, i, tag);
@@ -80,6 +80,7 @@ void vtkPStreaklineFilter::Finalize()
     this->Controller->Send(this->Output,leader, tag);
     this->Output->Initialize();
     }
+
 
   return;
 }

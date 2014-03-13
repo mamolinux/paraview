@@ -1,15 +1,21 @@
 cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
 
-project (VolumeRendering)
+PROJECT (VolumeRendering)
 
-find_package(VTK COMPONENTS
-  vtkCommonCore
-  vtkIOImage
-  vtkIOXML
-  vtkInteractionWidgets
-  vtkRenderingVolumeOpenGL
-)
-include(${VTK_USE_FILE})
+if(NOT VTK_BINARY_DIR)
+  find_package(VTK COMPONENTS
+    vtkCommonCore
+    vtkCommonDataModel
+    vtkIOImage
+    vtkIOXML
+    vtkImagingCore
+    vtkInteractionWidgets
+    vtkRenderingCore
+    vtkRenderingOpenGL
+    vtkRenderingVolume
+  )
+  include(${VTK_USE_FILE})
+endif()
 
 set(RENDERING_EXAMPLES_SRCS
   GPURenderDemo

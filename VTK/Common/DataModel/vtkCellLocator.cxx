@@ -83,14 +83,20 @@ vtkCellLocator::vtkCellLocator()
 //----------------------------------------------------------------------------
 vtkCellLocator::~vtkCellLocator()
 {
-  delete this->Buckets;
-  this->Buckets = NULL;
+  if (this->Buckets)
+    {
+    delete this->Buckets;
+    this->Buckets = NULL;
+    }
 
   this->FreeSearchStructure();
   this->FreeCellBounds();
 
-  delete [] this->CellHasBeenVisited;
-  this->CellHasBeenVisited = NULL;
+  if (this->CellHasBeenVisited)
+    {
+    delete [] this->CellHasBeenVisited;
+    this->CellHasBeenVisited = NULL;
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -1223,8 +1229,11 @@ void vtkCellLocator::BuildLocatorInternal()
     {
     this->FreeSearchStructure();
     }
-  delete [] this->CellHasBeenVisited;
-  this->CellHasBeenVisited = NULL;
+  if ( this->CellHasBeenVisited )
+    {
+    delete [] this->CellHasBeenVisited;
+    this->CellHasBeenVisited = NULL;
+    }
   this->FreeCellBounds();
 
   //  Size the root cell.  Initialize cell data structure, compute
@@ -1657,11 +1666,11 @@ double vtkCellLocator::Distance2ToBounds(double x[3], double bounds[6])
   return distance;
 }
 //----------------------------------------------------------------------------
-static bool vtkCellLocator_Inside(const double bounds[6], const double point[3]) {
+bool vtkCellLocator_Inside(double bounds[6], double point[3]) {
   if (point[0]<bounds[0] || point[0]>bounds[1] ||
       point[1]<bounds[2] || point[1]>bounds[3] ||
-      point[2]<bounds[4] || point[2]>bounds[5]) return false;
-  return true;
+      point[2]<bounds[4] || point[2]>bounds[5]) return 0;
+  return 1;
 }
 //----------------------------------------------------------------------------
 vtkIdType vtkCellLocator::FindCell(

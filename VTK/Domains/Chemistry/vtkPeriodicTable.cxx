@@ -27,7 +27,7 @@
 #include "vtkStringArray.h"
 #include "vtkUnsignedShortArray.h"
 
-#include <cassert>
+#include <assert.h>
 #include <cctype>
 #include <cstring>
 

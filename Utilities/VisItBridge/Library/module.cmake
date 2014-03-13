@@ -1,16 +1,16 @@
 vtk_module(VisItLib
-  PRIVATE_DEPENDS
-    vtkCommonDataModel
-    vtkCommonExecutionModel
-    vtkCommonMisc
-    vtkFiltersExtraction
-    vtkFiltersAMR
-    vtkFiltersFlowPaths
-    vtkImagingHybrid
-    vtkIOGeometry
-    vtkIOImage
-    vtkParallelCore
-    vtkRenderingVolumeOpenGL
-    vtkIOLegacy
+  DEPENDS
+  vtkCommonDataModel
+  vtkCommonExecutionModel
+  vtkCommonMisc
+  vtkFiltersAMR
+  vtkFiltersFlowPaths
+  vtkImagingHybrid
+  vtkIOGeometry
+  vtkIOImage
+  vtkParallelCore
+  vtkRenderingFreeTypeOpenGL
+  vtkRenderingVolumeOpenGL
+  vtkIOLegacy
   EXCLUDE_FROM_WRAPPING
   )

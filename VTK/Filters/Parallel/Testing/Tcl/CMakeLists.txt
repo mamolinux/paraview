@@ -1,5 +1,8 @@
-vtk_add_test_tcl(RectOutline.tcl)
-vtk_add_test_tcl(TestExtractCTHPart.tcl)
-vtk_add_test_tcl(TestImageStreamer.tcl)
-vtk_add_test_tcl(TestCutMaterial.tcl)
-vtk_add_test_tcl(TestExtrudePiece.tcl)
+if(VTK_DATA_ROOT)
+  add_test_tcl(RectOutline.tcl Parallel)
+  add_test_tcl(TestExtractCTHPart.tcl Parallel)
+  add_test_tcl(TestImageStreamer.tcl Parallel)
+endif()
+
+add_test_tcl(TestCutMaterial.tcl Parallel)
+add_test_tcl(TestExtrudePiece.tcl Parallel)

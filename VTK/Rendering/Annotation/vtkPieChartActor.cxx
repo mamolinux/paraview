@@ -142,8 +142,11 @@ vtkPieChartActor::~vtkPieChartActor()
   this->ConnectionHolder->Delete();
   this->ConnectionHolder = 0;
 
-  delete [] this->Title;
-  this->Title = NULL;
+  if (this->Title)
+    {
+    delete [] this->Title;
+    this->Title = NULL;
+    }
 
   delete this->Labels;
   this->SetLabelTextProperty(NULL);
@@ -208,7 +211,10 @@ void vtkPieChartActor::Initialize()
 
   this->N = 0;
   this->Total = 0.0;
-  delete [] this->Fractions;
+  if ( this->Fractions )
+    {
+    delete [] this->Fractions;
+    }
 }
 
 //----------------------------------------------------------------------------

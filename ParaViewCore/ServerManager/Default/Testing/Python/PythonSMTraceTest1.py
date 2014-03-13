@@ -12,12 +12,12 @@
 
 from paraview.simple import *
 from paraview import smtrace
-from paraview import smtesting
+import SMPythonTesting
 import sys
 
 # Process command line args and get temp dir
-smtesting.ProcessCommandLineArguments()
-tempDir = smtesting.TempDir
+SMPythonTesting.ProcessCommandLineArguments()
+tempDir = SMPythonTesting.TempDir
 
 # Set APPLY to be an alias for append_trace function.  When running paraview
 # from the gui append_trace is called whenever the user hits the Apply button.
@@ -127,6 +127,6 @@ if not FindSource("My Clip"):
     sys.exit(1)
 
 # Do a screenshot regression test
-if not smtesting.DoRegressionTesting(ren.SMProxy):
-    raise smtesting.TestError('Image comparison failed.')
+if not SMPythonTesting.DoRegressionTesting(ren.SMProxy):
+    raise SMPythonTesting.Error('Image comparison failed.')
 

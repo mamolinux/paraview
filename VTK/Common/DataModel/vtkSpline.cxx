@@ -41,8 +41,14 @@ vtkSpline::vtkSpline ()
 vtkSpline::~vtkSpline ()
 {
   this->PiecewiseFunction->Delete();
-  delete [] this->Coefficients;
-  delete [] this->Intervals;
+  if (this->Coefficients)
+    {
+    delete [] this->Coefficients;
+    }
+  if (this->Intervals)
+    {
+    delete [] this->Intervals;
+    }
 }
 
 //----------------------------------------------------------------------------

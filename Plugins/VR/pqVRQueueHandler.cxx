@@ -238,14 +238,8 @@ void pqVRQueueHandler::configureStyles(vtkPVXMLElement* xml,
             factory->NewInteractorStyleFromClassName(class_name);
         if (style)
           {
-          if (style->Configure(child, locator))
-            {
-              this->add(style);
-            }
-          else
-            {
-              style->Delete();
-            }
+          style->Configure(child, locator);
+          this->add(style);
           }
         else
           {

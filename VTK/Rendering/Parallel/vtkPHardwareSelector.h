@@ -28,13 +28,13 @@
 #define __vtkPHardwareSelector_h
 
 #include "vtkRenderingParallelModule.h" // For export macro
-#include "vtkOpenGLHardwareSelector.h"
+#include "vtkHardwareSelector.h"
 
-class VTKRENDERINGPARALLEL_EXPORT vtkPHardwareSelector : public vtkOpenGLHardwareSelector
+class VTKRENDERINGPARALLEL_EXPORT vtkPHardwareSelector : public vtkHardwareSelector
 {
 public:
   static vtkPHardwareSelector* New();
-  vtkTypeMacro(vtkPHardwareSelector, vtkOpenGLHardwareSelector);
+  vtkTypeMacro(vtkPHardwareSelector, vtkHardwareSelector);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:

@@ -62,13 +62,6 @@ ${VTK_INCLUDE_DIRS}
 LINK_DIRECTORIES(${LIBRARY_OUTPUT_DIRECTORY} ${VTK_LIBRARY_DIRS})
 
 VTK_ADD_LIBRARY(avtivp ${AVTIVP_SOURCES})
-target_link_libraries(avtivp
-              LINK_PRIVATE
-                avtmath
-                visitcommon
-                visit_vtk
-                vtkCommonCore
-                vtkFiltersGeneral
-              )
+TARGET_LINK_LIBRARIES(avtivp avtmath visitcommon visit_vtk vtkCommonCore vtkFiltersGeneral)
 
 VISIT_INSTALL_TARGETS(avtivp)

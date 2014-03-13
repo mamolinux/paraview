@@ -202,7 +202,7 @@ int vtkImageToStructuredPoints::RequestData(
       int numComp = vData->GetNumberOfScalarComponents();
       int idx = 0;
 
-      // Loop through output pixels
+      // Loop through ouput pixels
       for (idxZ = 0; idxZ <= maxZ; idxZ++)
         {
         for (idxY = 0; idxY <= maxY; idxY++)

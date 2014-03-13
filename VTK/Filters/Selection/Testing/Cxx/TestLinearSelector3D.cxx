@@ -34,7 +34,7 @@
 #include <vtksys/ios/sstream>
 
 // Reference values
-const vtkIdType cardSelection[] =
+vtkIdType cardSelection[] =
 {
   54,
   54,

@@ -20,7 +20,7 @@
 #include "vtkGenericAdaptorCell.h"
 #include "vtkGenericDataSet.h"
 #include "vtkMath.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkCoordinate.h"
 #include "vtkViewport.h"
 

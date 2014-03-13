@@ -233,8 +233,8 @@ void vtkPLYWriter::WriteData()
       }
     }//for all polygons
 
-  delete [] pointColors;
-  delete [] cellColors;
+  if ( pointColors ) {delete [] pointColors;}
+  if ( cellColors ) {delete [] cellColors;}
 
   // close the PLY file
   vtkPLY::ply_close (ply);

@@ -3,10 +3,9 @@ vtk_module(vtkRenderingOpenGL
     Rendering
   IMPLEMENTS
     vtkRenderingCore
-  PRIVATE_DEPENDS
+  DEPENDS
     # These are likely to be removed soon - split Rendering/OpenGL further.
     vtkImagingHybrid # For vtkSampleFunction
-    vtksys
   COMPILE_DEPENDS
     vtkParseOGLExt
     vtkUtilitiesEncodeString
@@ -23,6 +22,5 @@ vtk_module(vtkRenderingOpenGL
     vtkImagingGeneral
     vtkImagingSources
     vtkFiltersProgrammable
-    vtkFiltersSources
     vtkRenderingAnnotation
   )

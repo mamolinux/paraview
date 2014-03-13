@@ -16,7 +16,7 @@
 
 #include "vtkObjectFactory.h"
 #include "vtkPiecewiseFunction.h"
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkCardinalSpline);
 
@@ -101,7 +101,10 @@ void vtkCardinalSpline::Compute ()
   // copy the independent variables. Note that if the spline
   // is closed the first and last point are assumed repeated -
   // so we add and extra point
-  delete [] this->Intervals;
+  if (this->Intervals)
+    {
+    delete [] this->Intervals;
+    }
 
   if ( !this->Closed )
     {
@@ -116,7 +119,10 @@ void vtkCardinalSpline::Compute ()
     work = new double[size];
 
     // allocate memory for coefficients
-    delete [] this->Coefficients;
+    if (this->Coefficients)
+      {
+      delete [] this->Coefficients;
+      }
     this->Coefficients = new double [4*size];
 
     // allocate memory for dependent variables
@@ -160,7 +166,10 @@ void vtkCardinalSpline::Compute ()
     work = new double[size];
 
     // allocate memory for coefficients
-    delete [] this->Coefficients;
+    if (this->Coefficients)
+      {
+      delete [] this->Coefficients;
+      }
     this->Coefficients = new double [4*size];
 
     // allocate memory for dependent variables

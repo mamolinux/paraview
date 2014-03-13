@@ -3,10 +3,8 @@ vtk_module(vtkRenderingQt
     Qt
   DEPENDS
     vtkRenderingLabel
-  PRIVATE_DEPENDS
-    vtkFiltersTexture
-    vtkFiltersSources
     vtkGUISupportQt
+    vtkFiltersTexture
   TEST_DEPENDS
     vtkTestingCore
   )

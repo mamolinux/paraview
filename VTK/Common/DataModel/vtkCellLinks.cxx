@@ -28,7 +28,10 @@ void vtkCellLinks::Allocate(vtkIdType sz, vtkIdType ext)
   static vtkCellLinks::Link linkInit = {0,NULL};
 
   this->Size = sz;
-  delete [] this->Array;
+  if ( this->Array != NULL )
+    {
+    delete [] this->Array;
+    }
   this->Array = new vtkCellLinks::Link[sz];
   this->Extend = ext;
   this->MaxId = -1;
@@ -49,7 +52,10 @@ vtkCellLinks::~vtkCellLinks()
 
   for (vtkIdType i=0; i<=this->MaxId; i++)
     {
-    delete [] this->Array[i].cells;
+    if ( this->Array[i].cells != NULL )
+      {
+      delete [] this->Array[i].cells;
+      }
     }
 
   delete [] this->Array;

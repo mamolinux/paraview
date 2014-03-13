@@ -1,8 +1,5 @@
 r"""
    This module provide classes to handle Rest API for WebGL piece request.
-
-   This module need more work to be truly available.
-   Right now it is left here for further work but you should not expect to work as is.
 """
 
 from twisted.web import server, resource
@@ -10,12 +7,10 @@ from twisted.web import server, resource
 from twisted.web.error import Error
 
 from paraview import simple
-from paraview.web import helper
+import web
 
 import exceptions
 import base64
-
-pv_web_app = vtkPVWebApplication()
 
 class WebGLResource(resource.Resource):
     """
@@ -74,7 +69,7 @@ class WebGLResource(resource.Resource):
 
         if vid:
             try:
-                view = helper.mapIdToProxy(vid)
+                view = web.mapIdToProxy(vid)
             except exceptions.TypeError:
                 pass
 
@@ -100,7 +95,9 @@ class WebGLResource(resource.Resource):
         if part > 0:
             part = part - 1
 
-        data = pv_web_app.GetWebGLBinaryData(view.SMProxy, object_id, part);
+        data = web.ParaViewServerProtocol.WebApplication.GetWebGLBinaryData(view.SMProxy,
+                                                                            object_id,
+                                                                            part);
 
         if data:
             request.setHeader('content-type', 'application/octet-stream+webgl')
@@ -117,7 +114,7 @@ class WebGLResource(resource.Resource):
         """
         view = self._get_view(vid)
 
-        data = pv_web_app.GetWebGLSceneMetaData(view.SMProxy)
+        data = web.ParaViewServerProtocol.WebApplication. GetWebGLSceneMetaData(view.SMProxy)
 
         if data:
             request.setHeader('content-type', 'application/json')

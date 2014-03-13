@@ -21,6 +21,7 @@
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
+#include "vtkOnePieceExtentTranslator.h"
 #include "vtkProcessModule.h"
 #include "vtkPVOptions.h"
 #include "vtkPythonInterpreter.h"
@@ -55,7 +56,6 @@ vtkPythonProgrammableFilter::vtkPythonProgrammableFilter() :
   this->PythonPath = 0;
   this->SetExecuteMethod(vtkPythonProgrammableFilter::ExecuteScript, this);
   this->OutputDataSetType = VTK_POLY_DATA;
-  this->Request = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -136,8 +136,23 @@ int vtkPythonProgrammableFilter::RequestDataObject(
 
 //----------------------------------------------------------------------------
 int vtkPythonProgrammableFilter::RequestInformation(
-  vtkInformation*, vtkInformationVector**, vtkInformationVector*)
+  vtkInformation*,
+  vtkInformationVector**,
+  vtkInformationVector* outputVector)
 {
+  vtkInformation* outInfo = outputVector->GetInformationObject(0);
+
+  // Setup ExtentTranslator so that all downstream piece requests are
+  // converted to whole extent update requests, as need by the histogram filter.
+  if (strcmp(
+      vtkStreamingDemandDrivenPipeline::GetExtentTranslator(outInfo)->GetClassName(),
+      "vtkOnePieceExtentTranslator") != 0)
+    {
+    vtkExtentTranslator* et = vtkOnePieceExtentTranslator::New();
+    vtkStreamingDemandDrivenPipeline::SetExtentTranslator(outInfo, et);
+    et->Delete();
+    }
+
   if (this->InformationScript)
     {
     this->Exec(this->InformationScript, "RequestInformation");
@@ -162,17 +177,6 @@ int vtkPythonProgrammableFilter::RequestUpdateExtent(
 }
 
 //----------------------------------------------------------------------------
-int vtkPythonProgrammableFilter::ProcessRequest(
-  vtkInformation*request,
-  vtkInformationVector**inputVector,
-  vtkInformationVector* outputVector)
-{
-  this->Request = request;
-  int retVal = this->Superclass::ProcessRequest(request, inputVector, outputVector);
-  this->Request = NULL;
-  return retVal;
-}
-//----------------------------------------------------------------------------
 void vtkPythonProgrammableFilter::SetParameterInternal(const char *raw_name,
                                                const char *raw_value)
 {
@@ -189,55 +193,41 @@ void vtkPythonProgrammableFilter::SetParameterInternal(const char *raw_name,
   this->Modified();
 }
 
-//----------------------------------------------------------------------------
 void vtkPythonProgrammableFilter::SetParameter(const char *raw_name,
-                                               int value)
+                                               const int value)
 {
   std::ostringstream buf;
   buf << value;
   this->SetParameterInternal(raw_name, buf.str().c_str() );
 }
 
-//----------------------------------------------------------------------------
 void vtkPythonProgrammableFilter::SetParameter(const char *raw_name,
-                                               double value)
+                                               const double value)
 {
   std::ostringstream buf;
   buf << value;
   this->SetParameterInternal(raw_name, buf.str().c_str() );
 }
 
-//----------------------------------------------------------------------------
 void vtkPythonProgrammableFilter::SetParameter(const char *raw_name,
                                                const char *value)
 {
   std::ostringstream buf;
-  buf << "'" << value << "'";
+  buf << value;
   this->SetParameterInternal(raw_name, buf.str().c_str() );
 }
 
-//----------------------------------------------------------------------------
 void vtkPythonProgrammableFilter::SetParameter(
     const char *raw_name,
-    double value1, 
-    double value2,
-    double value3)
+    const double value1, 
+    const double value2,
+    const double value3)
 {
   std::ostringstream buf;
-  buf << "[" << value1 << ", " << value2 << ", " << value3 << "]";
+  buf << value1 << value2 << value3;
   this->SetParameterInternal(raw_name, buf.str().c_str() );
 }
 
-//----------------------------------------------------------------------------
-void vtkPythonProgrammableFilter::SetParameter(
-    const char *raw_name,
-    double value1,
-    double value2)
-{
-  std::ostringstream buf;
-  buf << "[" << value1 << ", " << value2 << "]";
-  this->SetParameterInternal(raw_name, buf.str().c_str() );
-}
 
 //----------------------------------------------------------------------------
 void vtkPythonProgrammableFilter::ClearParameters()
@@ -292,18 +282,13 @@ void vtkPythonProgrammableFilter::Exec(const char* script,
       }
     }
 
-  // Remove the function if it already exists
-  std::string cleanupScript = "try: del " + std::string(funcname) + "\n"
-                              "except NameError: pass\n";
-  vtkPythonInterpreter::RunSimpleString(cleanupScript.c_str());
-
   // Construct a script that defines a function
   std::string fscript;
   fscript  = "def ";
   fscript += funcname;
 
   // Set the parameters defined by user.
-  fscript += "(self, inputs = None, output = None, request = None):\n";
+  fscript += "(self, inputs = None, output = None):\n";
   for(ParametersT::const_iterator parameter =
         this->Implementation->Parameters.begin();
       parameter != this->Implementation->Parameters.end();
@@ -362,42 +347,18 @@ void vtkPythonProgrammableFilter::Exec(const char* script,
   // Set self to point to this
   char addrofthis[1024];
   sprintf(addrofthis, "%p", this);
-  char *aplusthis = addrofthis;
+  char *aplus = addrofthis;
   if ((addrofthis[0] == '0') &&
       ((addrofthis[1] == 'x') || addrofthis[1] == 'X'))
     {
-    aplusthis += 2; //skip over "0x"
+    aplus += 2; //skip over "0x"
     }
-
 
   // Call the function
   runscript += "myarg = ";
   runscript += "vtk.vtkProgrammableFilter('";
-  runscript += aplusthis;
+  runscript += aplus;
   runscript += "')\n";
-
-  // pass in the request, but do some error checking first.
-  runscript += "request = ";
-  if(this->Request)
-    {
-    // Set pointer to request
-    char addrofrequest[1024];
-    sprintf(addrofrequest, "%p", this->Request);
-    char *aplusrequest = addrofrequest;
-    if ((addrofrequest[0] == '0') &&
-        ((addrofrequest[1] == 'x') || addrofrequest[1] == 'X'))
-      {
-      aplusrequest += 2; //skip over "0x"
-      }
-    runscript += "vtk.vtkInformation('";
-    runscript += aplusrequest;
-    runscript += "')\n";
-    }
-  else
-    {
-    vtkWarningMacro("Request is not set.");
-    runscript += "None\n";
-    }
   runscript += "if hasnumpy:\n";
   runscript += "  inputs = []\n";
   runscript += "  index = 0\n";
@@ -415,11 +376,10 @@ void vtkPythonProgrammableFilter::Exec(const char* script,
 
   // Call the function
   runscript += funcname;
-  runscript += "(myarg, inputs, output, request)\n";
+  runscript += "(myarg, inputs, output)\n";
   runscript += "del inputs\n";
   runscript += "del output\n";
   runscript += "del myarg\n";
-  runscript += "del request\n";
   runscript += "import gc\n";
   runscript += "gc.collect()\n";
 
@@ -459,12 +419,4 @@ void vtkPythonProgrammableFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "OutputDataSetType: " << this->OutputDataSetType << endl;
   os << indent << "PythonPath: "
     << (this->PythonPath? this->PythonPath : "(none)") << endl;
-  if(this->Request)
-    {
-    os << indent << "Request: " << this->Request << endl;
-    }
-  else
-    {
-    os << indent << "Request: (None)" << endl;
-    }
 }

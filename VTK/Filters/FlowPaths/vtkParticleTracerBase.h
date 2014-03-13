@@ -118,8 +118,9 @@ public:
   // Description
   // This can be used to scale the rate with which the streamribbons
   // twist. The default is 1.
-  vtkGetMacro(RotationScale, double);
   void SetRotationScale(double);
+  vtkGetMacro(RotationScale, double);
+
 
   // Description:
   // To get around problems with the Paraview Animation controls
@@ -136,8 +137,8 @@ public:
   // Note that if the particle source is also animated, this flag will be
   // redundant as the particles will be reinjected whenever the source changes
   // anyway
-  vtkGetMacro(ForceReinjectionEveryNSteps,int);
   void SetForceReinjectionEveryNSteps(int);
+  vtkGetMacro(ForceReinjectionEveryNSteps,int);
 
   // Description:
   // Setting TerminationTime to a positive value will cause particles
@@ -158,8 +159,9 @@ public:
   // to terminate when the time is reached. Use a vlue of zero to
   // diable termination. The units of time should be consistent with the
   // primary time variable.
-  vtkGetMacro(StartTime, double);
   void SetStartTime(double t);
+  vtkGetMacro(StartTime,double);
+
 
   // Description:
   // if StaticSeeds is set and the mesh is static,
@@ -168,8 +170,7 @@ public:
   // processor just once before start.
   // If StaticSeeds is set and a moving seed source is specified
   // the motion will be ignored and results will not be as expected.
-  // The default is that StaticSeeds is 0.
-  vtkSetMacro(StaticSeeds,int);
+  //vtkSetMacro(StaticSeeds,int);
   vtkGetMacro(StaticSeeds,int);
 
   // Description:
@@ -179,8 +180,7 @@ public:
   // setting it to true will force all optimizations.
   // Do not Set StaticMesh to true if a dynamic mesh is being used
   // as this will invalidate all results.
-  // The default is that StaticMesh is 0.
-  vtkSetMacro(StaticMesh,int);
+  //vtkSetMacro(StaticMesh,int);
   vtkGetMacro(StaticMesh,int);
 
   // Description:
@@ -292,6 +292,7 @@ public:
   int InitializeInterpolator();
   int UpdateDataCache(vtkDataObject *td);
 
+
   // Description : Test the list of particles to see if they are
   // inside our data. Add good ones to passed list and set count to the
   // number that passed
@@ -310,14 +311,14 @@ public:
   // If either are non static, then this step is skipped.
   virtual void AssignSeedsToProcessors(double time,
     vtkDataSet *source, int sourceID, int ptId,
-    vtkParticleTracerBaseNamespace::ParticleVector &localSeedPoints,
-    int &localAssignedCount);
+    vtkParticleTracerBaseNamespace::ParticleVector &LocalSeedPoints,
+    int &LocalAssignedCount);
 
   // Description : once seeds have been assigned to a process, we
   // give each one a uniqu ID. We need to use MPI to find out
   // who is using which numbers.
   virtual void AssignUniqueIds(
-    vtkParticleTracerBaseNamespace::ParticleVector &localSeedPoints);
+    vtkParticleTracerBaseNamespace::ParticleVector &LocalSeedPoints);
 
   // Description : copy list of particles from a vector used for testing particles
   // and sending between processors, into a list, which is used as the master
@@ -328,7 +329,7 @@ public:
   // Description : Perform a GatherV operation on a vector of particles
   // this is used during classification of seed points and also between iterations
   // of the main loop as particles leave each processor domain
-  virtual void UpdateParticleListFromOtherProcesses(){}
+  virtual void UpdateParticleListFromOtherProcesses(){};
 
   // Description : The main loop performing Runge-Kutta integration of a single
   // particle between the two times supplied.
@@ -399,16 +400,13 @@ public:
 private:
   // Description:
   // Hide this because we require a new interpolator type
-  void SetInterpolatorPrototype(vtkAbstractInterpolatedVelocityField*) {}
+  void SetInterpolatorPrototype(vtkAbstractInterpolatedVelocityField*) {};
 
-  // Description:
-  // When particles leave the domain, they must be collected
-  // and sent to the other processes for possible continuation.
+  // Description : When particle leave the domain, they must be collected
+  // and sent to the other processors for possible continuation.
   // These routines manage the collection and sending after each main iteration.
-  // RetryWithPush adds a small push to a particle along it's current velocity
-  // vector, this helps get over cracks in dynamic/rotating meshes. This is a
-  // firsr order integration though so it may introduce a bit extra error compared
-  // to the integrator that is used.
+  // RetryWithPush adds a small pusj to aparticle along it's current velocity
+  // vector, this helps get over cracks in dynamic/rotating meshes
   bool RetryWithPush(
     vtkParticleTracerBaseNamespace::ParticleInformation &info, double* point1,double delT, int subSteps);
 

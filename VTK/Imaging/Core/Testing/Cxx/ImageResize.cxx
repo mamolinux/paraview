@@ -17,8 +17,6 @@
 // The command line arguments are:
 // -I        => run in interactive mode
 
-#include "vtkSmartPointer.h"
-
 #include "vtkRenderWindowInteractor.h"
 #include "vtkInteractorStyleImage.h"
 #include "vtkRenderWindow.h"
@@ -32,20 +30,19 @@
 #include "vtkImageResize.h"
 
 #include "vtkTestUtilities.h"
+#include "vtkRegressionTestImage.h"
 
 int ImageResize(int argc, char *argv[])
 {
-  vtkSmartPointer<vtkRenderWindowInteractor> iren =
-    vtkSmartPointer<vtkRenderWindowInteractor>::New();
-  vtkSmartPointer<vtkInteractorStyle> style =
-    vtkSmartPointer<vtkInteractorStyle>::New();
-  vtkSmartPointer<vtkRenderWindow> renWin =
-    vtkSmartPointer<vtkRenderWindow>::New();
+  vtkRenderWindowInteractor *iren = vtkRenderWindowInteractor::New();
+  vtkInteractorStyle *style = vtkInteractorStyleImage::New();
+  vtkRenderWindow *renWin = vtkRenderWindow::New();
   iren->SetRenderWindow(renWin);
   iren->SetInteractorStyle(style);
+  renWin->Delete();
+  style->Delete();
 
-  vtkSmartPointer<vtkPNGReader> reader =
-    vtkSmartPointer<vtkPNGReader>::New();
+  vtkPNGReader *reader = vtkPNGReader::New();
 
   char* fname = vtkTestUtilities::ExpandDataFileName(
     argc, argv, "Data/fullhead15.png");
@@ -57,13 +54,11 @@ int ImageResize(int argc, char *argv[])
 
   for (int i = 0; i < 4; i++)
     {
-    vtkSmartPointer<vtkImageResize> resize =
-      vtkSmartPointer<vtkImageResize>::New();
+    vtkImageResize *resize = vtkImageResize::New();
     resize->SetInputConnection(reader->GetOutputPort());
     resize->SetOutputDimensions(64, 64, 1);
 
-    vtkSmartPointer<vtkImageSliceMapper> imageMapper =
-      vtkSmartPointer<vtkImageSliceMapper>::New();
+    vtkImageSliceMapper *imageMapper = vtkImageSliceMapper::New();
     imageMapper->SetInputConnection(resize->GetOutputPort());
     imageMapper->BorderOn();
 
@@ -85,16 +80,14 @@ int ImageResize(int argc, char *argv[])
       resize->InterpolateOn();
       }
 
-    vtkSmartPointer<vtkImageSlice> image =
-      vtkSmartPointer<vtkImageSlice>::New();
+    vtkImageSlice *image = vtkImageSlice::New();
     image->SetMapper(imageMapper);
 
     image->GetProperty()->SetColorWindow(range[1] - range[0]);
     image->GetProperty()->SetColorLevel(0.5*(range[0] + range[1]));
     image->GetProperty()->SetInterpolationTypeToNearest();
 
-    vtkSmartPointer<vtkRenderer> renderer =
-      vtkSmartPointer<vtkRenderer>::New();
+    vtkRenderer *renderer = vtkRenderer::New();
     renderer->AddViewProp(image);
     renderer->SetBackground(0.0,0.0,0.0);
     renderer->SetViewport(0.5*(i&1), 0.25*(i&2),
@@ -116,14 +109,23 @@ int ImageResize(int argc, char *argv[])
     camera->ParallelProjectionOn();
     camera->SetParallelScale(128);
 
+    imageMapper->Delete();
+    renderer->Delete();
+    image->Delete();
+    resize->Delete();
     }
 
   renWin->SetSize(512,512);
 
-  iren->Initialize();
   renWin->Render();
+  int retVal = vtkRegressionTestImage( renWin );
+  if ( retVal == vtkRegressionTester::DO_INTERACTOR )
+    {
+    iren->Start();
+    }
+  iren->Delete();
 
-  iren->Start();
+  reader->Delete();
 
-  return EXIT_SUCCESS;
+  return !retVal;
 }

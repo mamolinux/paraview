@@ -23,7 +23,7 @@
 #include "vtkPointData.h"
 #include "vtkSmartPointer.h"
 #include "vtkDoubleArray.h"
-#include <cassert>
+#include <assert.h>
 
 int TestFieldNames(int, char*[])
 {

@@ -20,7 +20,7 @@
 #include "vtkInformationVector.h"
 #include "vtkInformation.h"
 #include "vtkCellArray.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkCellData.h"
 #include "vtkPointData.h"
 #include "vtkImageData.h"

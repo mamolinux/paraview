@@ -31,7 +31,7 @@
 #include <vector>
 #include <stack>
 #include <map>
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkOrderedTriangulator);
 

@@ -19,7 +19,7 @@
  */
 #include "vtkPBGLDistributedGraphHelper.h"
 
-#include <cassert>
+#include "assert.h"
 #include "vtkGraph.h"
 #include "vtkGraphInternals.h"
 #include "vtkInformation.h"

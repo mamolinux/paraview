@@ -58,8 +58,11 @@ bool vtkAbstractCellLocator::StoreCellBounds()
 //----------------------------------------------------------------------------
 void vtkAbstractCellLocator::FreeCellBounds()
 {
-  delete [] this->CellBounds;
-  this->CellBounds = NULL;
+  if (this->CellBounds)
+    {
+    delete [] this->CellBounds;
+    this->CellBounds = NULL;
+    }
 }
 //----------------------------------------------------------------------------
 int vtkAbstractCellLocator::IntersectWithLine(

@@ -22,7 +22,7 @@
 
 #include "vtkBridgeCell.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include "vtkBridgeCellIterator.h"
 #include "vtkObjectFactory.h"

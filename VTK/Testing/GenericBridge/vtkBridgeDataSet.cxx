@@ -19,7 +19,7 @@
 
 #include "vtkBridgeDataSet.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include "vtkObjectFactory.h"
 #include "vtkDataSet.h"

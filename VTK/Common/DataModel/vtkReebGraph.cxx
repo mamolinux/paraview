@@ -1057,8 +1057,8 @@ vtkReebGraph::Implementation::vtkReebPath vtkReebGraph::Implementation::FindPath
           while (pq.size())
           {
             vtkReebPath aux=pq.top();pq.pop();
-            delete aux.ArcTable;
-            delete aux.NodeTable;
+            if (aux.ArcTable) delete aux.ArcTable;
+            if (aux.NodeTable) delete aux.NodeTable;
           }
 
           if (Ntouch) free(Ntouch);
@@ -1107,8 +1107,8 @@ vtkReebGraph::Implementation::vtkReebPath vtkReebGraph::Implementation::FindPath
       }
 
     //finished with this entry
-    delete entry.ArcTable;
-    delete [] entry.NodeTable;
+    if (entry.ArcTable) delete entry.ArcTable;
+    if (entry.NodeTable) delete [] entry.NodeTable;
     }
 
   goto NOT_FOUND;
