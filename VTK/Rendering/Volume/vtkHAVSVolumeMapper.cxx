@@ -19,14 +19,12 @@ PURPOSE.  See the above copyright notice for more information.
 
 #include "vtkCell.h"
 #include "vtkCellArray.h"
-#include "vtkCellIterator.h"
 #include "vtkColorTransferFunction.h"
 #include "vtkDataArray.h"
 #include "vtkInformation.h"
 #include "vtkObjectFactory.h"
 #include "vtkPiecewiseFunction.h"
 #include "vtkPointData.h"
-#include "vtkSmartPointer.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkVolume.h"
 #include "vtkVolumeProperty.h"
@@ -280,15 +278,15 @@ vtkHAVSVolumeMapper::vtkHAVSVolumeMapper()
 //----------------------------------------------------------------------------
 vtkHAVSVolumeMapper::~vtkHAVSVolumeMapper()
 {
-  delete [] this->Vertices;
-  delete [] this->Scalars;
-  delete [] this->Triangles;
-  delete [] this->BoundaryTriangles;
-  delete [] this->InternalTriangles;
-  delete [] this->SortedFaces;
-  delete [] this->RadixTemp;
-  delete [] this->Centers;
-  delete [] this->TransferFunction;
+  if (this->Vertices) { delete [] this->Vertices; }
+  if (this->Scalars) { delete [] this->Scalars; }
+  if (this->Triangles) { delete [] this->Triangles; }
+  if (this->BoundaryTriangles) { delete [] this->BoundaryTriangles; }
+  if (this->InternalTriangles) { delete [] this->InternalTriangles; }
+  if (this->SortedFaces) { delete [] this->SortedFaces; }
+  if (this->RadixTemp) { delete [] this->RadixTemp; }
+  if (this->Centers) { delete [] this->Centers; }
+  if (this->TransferFunction) { delete [] this->TransferFunction; }
 }
 
 //----------------------------------------------------------------------------
@@ -298,7 +296,7 @@ vtkHAVSVolumeMapper::~vtkHAVSVolumeMapper()
 void vtkHAVSVolumeMapper::InitializePrimitives(vtkVolume *vol)
 {
   // Check for valid input
-  vtkUnstructuredGridBase *ugrid = this->GetInput();
+  vtkUnstructuredGrid *ugrid = this->GetInput();
   vtkIdType numCells = ugrid->GetNumberOfCells();
   if (!numCells)
     {
@@ -306,16 +304,12 @@ void vtkHAVSVolumeMapper::InitializePrimitives(vtkVolume *vol)
     return;
     }
   bool tetrahedra = true;
-  vtkSmartPointer<vtkCellIterator> cellIter =
-      vtkSmartPointer<vtkCellIterator>::Take(ugrid->NewCellIterator());
-  for (cellIter->InitTraversal(); !cellIter->IsDoneWithTraversal();
-       cellIter->GoToNextCell())
+  for (vtkIdType i = 0; i < numCells; i++)
     {
-    if (cellIter->GetNumberOfPoints() != 4 &&
-        cellIter->GetNumberOfPoints() != 3)
+    vtkCell *c = ugrid->GetCell(i);
+    if (c->GetNumberOfPoints() != 4 && c->GetNumberOfPoints() != 3)
       {
       tetrahedra = false;
-      break;
       }
     }
   if (!tetrahedra)
@@ -324,13 +318,13 @@ void vtkHAVSVolumeMapper::InitializePrimitives(vtkVolume *vol)
     return;
     }
 
-  delete [] this->Vertices;
-  delete [] this->Triangles;
-  delete [] this->BoundaryTriangles;
-  delete [] this->InternalTriangles;
-  delete [] this->SortedFaces;
-  delete [] this->RadixTemp;
-  delete [] this->Centers;
+  if (this->Vertices) { delete [] this->Vertices; }
+  if (this->Triangles) { delete [] this->Triangles; }
+  if (this->BoundaryTriangles) { delete [] this->BoundaryTriangles; }
+  if (this->InternalTriangles) { delete [] this->InternalTriangles; }
+  if (this->SortedFaces) { delete [] this->SortedFaces; }
+  if (this->RadixTemp) { delete [] this->RadixTemp; }
+  if (this->Centers) { delete [] this->Centers; }
 
 
   // Extract the triangles from the tetrahedra
@@ -344,12 +338,12 @@ void vtkHAVSVolumeMapper::InitializePrimitives(vtkVolume *vol)
   std::pair<std::set<vtkHAVSFace, vtkHAVSFaceSetPIMPL::vtkHAVSLTFace>::iterator, bool> result4;
 
   // Insert faces into an stl set
-  for (cellIter->InitTraversal(); !cellIter->IsDoneWithTraversal();
-       cellIter->GoToNextCell())
+  for (unsigned int cellId = 0; cellId < this->NumberOfCells; cellId++)
     {
-    if (cellIter->GetNumberOfPoints() == 4)
+    vtkCell *cell = ugrid->GetCell(cellId);
+    if (cell->GetNumberOfPoints() == 4)
       {
-      vtkIdList *ids = cellIter->GetPointIds();
+      vtkIdList *ids = cell->GetPointIds();
 
       vtkHAVSFace f1(ids->GetId(0), ids->GetId(1), ids->GetId(2));
       vtkHAVSFace f2(ids->GetId(0), ids->GetId(1), ids->GetId(3));
@@ -366,9 +360,9 @@ void vtkHAVSVolumeMapper::InitializePrimitives(vtkVolume *vol)
       if (!result3.second) { (*result3.first).Boundary = false; }
       if (!result4.second) { (*result4.first).Boundary = false; }
       }
-    else if (cellIter->GetNumberOfPoints() == 3)
+    else if (cell->GetNumberOfPoints() == 3)
       {
-      vtkIdList *ids = cellIter->GetPointIds();
+      vtkIdList *ids = cell->GetPointIds();
       vtkHAVSFace f1(ids->GetId(0), ids->GetId(1), ids->GetId(2));
       result1 = faceSetContainer->FaceSet.insert(f1);
       if (!result1.second) { (*result1.first).Boundary = false; }
@@ -476,7 +470,7 @@ void vtkHAVSVolumeMapper::InitializePrimitives(vtkVolume *vol)
 // Get current scalars, normalize them, and create GPU structure
 void vtkHAVSVolumeMapper::InitializeScalars()
 {
-  vtkUnstructuredGridBase *ugrid = this->GetInput();
+  vtkUnstructuredGrid *ugrid = this->GetInput();
 
   if (this->Scalars) { delete [] this->Scalars; }
   this->Scalars = NULL;
@@ -696,7 +690,7 @@ void vtkHAVSVolumeMapper::InitializeLookupTables(vtkVolume *vol)
 void
 vtkHAVSVolumeMapper::FRadix(int byte, int len, vtkHAVSSortedFace *source, vtkHAVSSortedFace *dest, int *count)
 {
-  unsigned int i, j;
+  register unsigned int i, j;
   vtkHAVSSortedFace *k;
 
   static int index[256];
@@ -718,9 +712,9 @@ vtkHAVSVolumeMapper::FRadix(int byte, int len, vtkHAVSSortedFace *source, vtkHAV
 void
 vtkHAVSVolumeMapper::FRadixSort(vtkHAVSSortedFace *array, vtkHAVSSortedFace *temp, int lo, int up)
 {
-  int len = up-lo;
-  unsigned int i;
-  unsigned int u;
+  register int len = up-lo;
+  register unsigned int i;
+  register unsigned int u;
 
   vtkHAVSSortedFace * uints = array + lo;
 

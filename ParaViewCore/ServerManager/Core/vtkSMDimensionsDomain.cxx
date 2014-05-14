@@ -35,6 +35,9 @@ vtkSMDimensionsDomain::~vtkSMDimensionsDomain()
 //----------------------------------------------------------------------------
 void vtkSMDimensionsDomain::Update(vtkSMProperty*)
 {
+  this->RemoveAllMaxima();
+  this->RemoveAllMinima();
+
   vtkSMProxyProperty* pp = vtkSMProxyProperty::SafeDownCast(
     this->GetRequiredProperty("Input"));
   vtkSMIntVectorProperty* ivp = vtkSMIntVectorProperty::SafeDownCast(
@@ -42,6 +45,7 @@ void vtkSMDimensionsDomain::Update(vtkSMProperty*)
   if (pp)
     {
     this->Update(pp, ivp);
+    this->InvokeModified();
     }
 }
 
@@ -49,8 +53,6 @@ void vtkSMDimensionsDomain::Update(vtkSMProperty*)
 void vtkSMDimensionsDomain::Update(vtkSMProxyProperty* pp,
   vtkSMIntVectorProperty* ivp)
 {
-  std::vector<vtkEntry> entries;
-
   int extent[6] = {0, 0, 0, 0, 0, 0};
   this->GetExtent(pp, extent);
   if (extent[1] < extent[0] || extent[3] < extent[2] || extent[5] < extent[4])
@@ -62,35 +64,47 @@ void vtkSMDimensionsDomain::Update(vtkSMProxyProperty* pp,
     }
   if (ivp)
     {
+    this->AddMinimum(0, 0);
     int direction = this->GetDirection(ivp);
     switch (direction)
       {
     case VTK_YZ_PLANE:
-      entries.push_back(vtkEntry(0, extent[1]-extent[0]));
+      this->AddMaximum(0, extent[1]-extent[0]);
       break;
 
     case VTK_XZ_PLANE:
-      entries.push_back(vtkEntry(0, extent[3]-extent[2]));
+      this->AddMaximum(0, extent[3]-extent[2]);
       break;
 
     case VTK_XY_PLANE:
     default:
-      entries.push_back(vtkEntry(0, extent[5]-extent[4]));
+      this->AddMaximum(0, extent[5]-extent[4]);
       }
     }
   else
     {
-    entries.push_back(vtkEntry(0, extent[1]-extent[0]));
-    entries.push_back(vtkEntry(0, extent[3]-extent[2]));
-    entries.push_back(vtkEntry(0, extent[5]-extent[4]));
+    this->AddMinimum(0, 0);
+    this->AddMaximum(0, extent[1]-extent[0]);
+    this->AddMinimum(1, 0);
+    this->AddMaximum(1, extent[3]-extent[2]);
+    this->AddMinimum(2, 0);
+    this->AddMaximum(2, extent[5]-extent[4]);
     }
-  this->SetEntries(entries);
 }
 
 //----------------------------------------------------------------------------
 int vtkSMDimensionsDomain::GetDirection(vtkSMIntVectorProperty* ivp)
 {
-  return ivp->GetUncheckedElement(0);
+  int val = ivp->GetElement(0);
+  /* Unchecked values may not be set at all, in which case we get wrong results.
+   * There's no API to check if unchecked values are set, we need to fix this
+   * issue 
+  if (ivp->GetNumberOfUncheckedElements() == 1)
+    {
+    val = ivp->GetUncheckedElement(0);
+    }
+    */
+  return val;
 }
 
 //----------------------------------------------------------------------------
@@ -117,6 +131,25 @@ void vtkSMDimensionsDomain::GetExtent(vtkSMProxyProperty* pp, int extent[6])
       }
     }
 
+  // In case there is no valid unchecked proxy, use the actual
+  // proxy values
+  numProxs = pp->GetNumberOfProxies();
+  for (i=0; i<numProxs; i++)
+    {
+    vtkSMSourceProxy* sp = 
+      vtkSMSourceProxy::SafeDownCast(pp->GetProxy(i));
+    if (sp)
+      {
+      vtkPVDataInformation *info = sp->GetDataInformation(
+        (ip? ip->GetOutputPortForConnection(i):0));
+      if (!info)
+        {
+        continue;
+        }
+      info->GetExtent(extent);
+      return;
+      }
+    }
   extent[0] = extent[1] = extent[2] = 
     extent[3] = extent[4] = extent[5] = 0;
 }
@@ -126,3 +159,5 @@ void vtkSMDimensionsDomain::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+
+

@@ -14,7 +14,7 @@
 =========================================================================*/
 
 #include "vtkRenderPass.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkRenderer.h"
 #include "vtkOpenGLRenderer.h"
 

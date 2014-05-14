@@ -46,7 +46,7 @@
 
 #include <list>
 #include <vector>
-#include <cassert>
+#include <assert.h>
 
 #ifndef NDEBUG
 // #define DEBUGTRACE

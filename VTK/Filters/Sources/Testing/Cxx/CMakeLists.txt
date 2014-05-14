@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 set(testswithdata)
 if (VTK_DATA_ROOT)
   set(testswithdata
@@ -33,6 +36,7 @@ foreach(test ${TestsToRun})
       COMMAND ${vtk-module}CxxTests ${TName})
   endif()
 endforeach()
+<<<<<<< HEAD
 =======
 vtk_add_test_cxx(
   TestArcSource.cxx,NO_VALID
@@ -61,3 +65,5 @@ vtk_add_test_cxx(
   )
 vtk_test_cxx_executable(${vtk-module}CxxTests)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b

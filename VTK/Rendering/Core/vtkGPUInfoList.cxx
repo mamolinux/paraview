@@ -15,7 +15,7 @@
 
 #include "vtkGPUInfoList.h"
 
-#include <cassert>
+#include <assert.h>
 #include "vtkGPUInfo.h"
 #include "vtkGraphicsFactory.h"
 

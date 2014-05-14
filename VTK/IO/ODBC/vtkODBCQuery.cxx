@@ -35,7 +35,7 @@
 #include <vtkVariant.h>
 #include <vtkVariantArray.h>
 
-#include <cassert>
+#include <assert.h>
 
 #include <vtksys/ios/sstream>
 #include <vtksys/stl/vector>

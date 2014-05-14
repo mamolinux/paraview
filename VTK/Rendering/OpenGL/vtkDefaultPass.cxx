@@ -15,7 +15,7 @@
 
 #include "vtkDefaultPass.h"
 #include "vtkObjectFactory.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkRenderState.h"
 #include "vtkProp.h"
 #include "vtkRenderer.h"

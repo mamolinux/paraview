@@ -29,7 +29,7 @@
 #include <vtksys/SystemTools.hxx>
 #include <vtksys/ios/sstream>
 
-#include <cassert>
+#include <assert.h>
 
 #define VTK_MYSQL_DEFAULT_PORT 3306
 

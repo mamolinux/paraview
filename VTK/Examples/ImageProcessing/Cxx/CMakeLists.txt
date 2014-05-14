@@ -2,14 +2,20 @@ cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
 
 PROJECT(ImageProcessing)
 
-find_package(VTK COMPONENTS
-  vtkIOImage
-  vtkImagingCore
-  vtkInteractionStyle
-  vtkRenderingOpenGL
-  vtkTestingRendering
-)
+if(NOT VTK_BINARY_DIR)
+  find_package(VTK COMPONENTS
+    vtkCommonCore
+    vtkCommonDataModel
+    vtkCommonExecutionModel
+    vtkCommonMath
+    vtkIOImage
+    vtkImagingCore
+    vtkInteractionStyle
+    vtkRenderingCore
+    vtkRenderingOpenGL
+  )
 include(${VTK_USE_FILE})
+endif()
 
 add_executable(ImageSlicing MACOSX_BUNDLE ImageSlicing.cxx)
 target_link_libraries(ImageSlicing ${VTK_LIBRARIES})
@@ -17,6 +23,9 @@ target_link_libraries(ImageSlicing ${VTK_LIBRARIES})
 if(BUILD_TESTING)
   if(vtkTestingRendering_LOADED)
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
     ######## Regression Testing ########
     set(KIT ImageProcessingExamples)
     set(MyTests TestImageSlicing.cxx)
@@ -29,6 +38,7 @@ if(BUILD_TESTING)
         add_test(NAME ${KIT}-ImageSlicing COMMAND ${KIT}CxxTests
           TestImageSlicing ${VTK_DATA_ROOT}/Data/headsq/quarter)
       endif()
+<<<<<<< HEAD
 =======
    ######## Regression Testing ########
    set(vtk-example ImageProcessingExamples)
@@ -38,5 +48,7 @@ if(BUILD_TESTING)
      )
    vtk_test_cxx_executable(${vtk-example}CxxTests RENDERING_FACTORY)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
  endif()
 endif()

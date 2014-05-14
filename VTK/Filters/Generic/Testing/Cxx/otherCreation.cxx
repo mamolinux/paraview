@@ -33,7 +33,7 @@
 #include "vtkDoubleArray.h"
 #include "vtkPointData.h"
 #include "vtkGenericAttribute.h"
-#include <cassert>
+#include <assert.h>
 #include <string>
 #include <vtksys/ios/sstream>
 

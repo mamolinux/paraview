@@ -14,134 +14,108 @@
 =========================================================================*/
 #include "vtkFrameBufferObject.h"
 
-#include "vtkObjectFactory.h"
-#include "vtkOpenGLRenderWindow.h"
 #include "vtkTextureObject.h"
-#include "vtkRenderbuffer.h"
-#include "vtkPixelBufferObject.h"
+#include "vtkObjectFactory.h"
 #include "vtkOpenGLExtensionManager.h"
-#include "vtkOpenGLError.h"
+#include "vtkOpenGLRenderWindow.h"
 
 #include "vtkgl.h"
-
-#include <cassert>
-#include <vector>
-using std::vector;
+#include <assert.h>
 
 // #define VTK_FBO_DEBUG // display info on RenderQuad()
 
-//----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkFrameBufferObject);
-
 //----------------------------------------------------------------------------
 vtkFrameBufferObject::vtkFrameBufferObject()
 {
-  this->ColorBuffersDirty = true;
-  this->DepthBufferNeeded = true;
   this->FBOIndex = 0;
-  this->PreviousFBOIndex = -1;
+  this->DepthBufferNeeded = true;
   this->DepthBuffer = 0;
+  this->NumberOfRenderTargets = 1;
   this->LastSize[0] = this->LastSize[1] = -1;
   this->SetActiveBuffer(0);
-  this->NumberOfRenderTargets = 1;
+  this->PreviousFBOIndex=-1; // -1 Bind hasn't been called yet.
 }
 
 //----------------------------------------------------------------------------
 vtkFrameBufferObject::~vtkFrameBufferObject()
 {
-  this->DestroyFBO();
-  this->DestroyDepthBuffer();
-  this->DestroyColorBuffers();
-}
-
-//----------------------------------------------------------------------------
-void vtkFrameBufferObject::CreateFBO()
-{
-  this->FBOIndex=0;
-  GLuint temp;
-  vtkgl::GenFramebuffersEXT(1,&temp);
-  vtkOpenGLCheckErrorMacro("failed at glGenFramebuffers");
-  this->FBOIndex=temp;
-}
-
-//----------------------------------------------------------------------------
-void vtkFrameBufferObject::DestroyFBO()
-{
-  // because we don't hold a reference to the render
-  // context we don't have any control on when it is
-  // destroyed. In fact it may be destroyed before
-  // we are(eg smart pointers), in which case we should
-  // do nothing.
-  if (this->Context && (this->FBOIndex!=0))
+  if(this->Context!=0)
     {
-    GLuint fbo=static_cast<GLuint>(this->FBOIndex);
-    vtkgl::DeleteFramebuffersEXT(1,&fbo);
-    vtkOpenGLCheckErrorMacro("failed at glDeleteFramebuffers");
-    this->FBOIndex=0;
+      this->DestroyFBO();
+    this->DestroyBuffers();
+    this->DestroyColorBuffers();
     }
 }
 
+
 //----------------------------------------------------------------------------
+  // Description:
+  // Returns if the context supports the required extensions.
 bool vtkFrameBufferObject::IsSupported(vtkRenderWindow *win)
 {
-  vtkOpenGLRenderWindow *renWin=vtkOpenGLRenderWindow::SafeDownCast(win);
-  if (renWin)
+  // FBO passes make sense only with hardware acceleration, and Mesa has
+  // insufficient support for VTK's separate compilation units anyway.
+  if(const char* gl_version =
+     reinterpret_cast<const char*>(glGetString(GL_VERSION)))
     {
-    vtkOpenGLExtensionManager *mgr=renWin->GetExtensionManager();
+    if(strstr(gl_version, "Mesa"))
+      {
+      return false;
+      }
+    }
 
-    bool gl12 = mgr->ExtensionSupported("GL_VERSION_1_2")==1;
-    bool tex3D = gl12 || mgr->ExtensionSupported("GL_EXT_texture3D");
+  vtkOpenGLRenderWindow *renWin=vtkOpenGLRenderWindow::SafeDownCast(win);
+  if(renWin!=0)
+    {
+      vtkOpenGLExtensionManager *mgr=renWin->GetExtensionManager();
 
-    bool gl14 = mgr->ExtensionSupported("GL_VERSION_1_4")==1;
-    bool depthTex = gl14 || mgr->ExtensionSupported("GL_ARB_depth_texture")==1;
+      bool gl12=mgr->ExtensionSupported("GL_VERSION_1_2")==1;
+      bool gl14=mgr->ExtensionSupported("GL_VERSION_1_4")==1;
+      bool gl15=mgr->ExtensionSupported("GL_VERSION_1_5")==1;
+      bool gl20=mgr->ExtensionSupported("GL_VERSION_2_0")==1;
 
-    bool gl20 = mgr->ExtensionSupported("GL_VERSION_2_0")==1;
-    bool drawBufs = gl20 || mgr->ExtensionSupported("GL_ARB_draw_buffers")==1;
+      bool tex3D=gl12 || mgr->ExtensionSupported("GL_EXT_texture3D");
 
-    bool fbo = mgr->ExtensionSupported("GL_EXT_framebuffer_object")==1;
-    bool fboBlit = mgr->ExtensionSupported("GL_EXT_framebuffer_blit")==1;
+      bool depthTexture24=gl14 ||
+        mgr->ExtensionSupported("GL_ARB_depth_texture");
 
-    // On Mesa 8.0.4 reporting OpenGL 1.4 with renderer
-    // "Mesa DRI Intel(R) 945GME" shader fails to compile
-    // "gl_FragData[1] = ..." with the error
-    //  0:46(15): error: array index must be < 1
+      bool occlusion=gl15 ||
+        mgr->ExtensionSupported("GL_ARB_occlusion_query");
 
-    // Mesa 7 with renderer "Software Rasterizer
-    // has a bug GL_ARB_draw_buffers that leaves the FBO
-    // perpetually incomplete.
-    bool driver
-      = !(mgr->DriverIsMesa()
-        && (mgr->DriverGLVersionIs(1,4)
-        || (mgr->DriverVersionIs(7)
-        && (mgr->DriverGLRendererIs("Software Rasterizer")
-        || mgr->DriverGLRendererIs("Mesa X11")))));
+      bool drawbuffers=gl20 || mgr->ExtensionSupported("GL_ARB_draw_buffers");
 
-    return tex3D && depthTex && drawBufs && fbo && fboBlit && driver;
+      bool fbo=mgr->ExtensionSupported("GL_EXT_framebuffer_object")==1;
+
+      return tex3D && depthTexture24 && occlusion && drawbuffers && fbo;
     }
   return false;
 }
 
 //----------------------------------------------------------------------------
-bool vtkFrameBufferObject::LoadRequiredExtensions(vtkRenderWindow *win)
+bool vtkFrameBufferObject::LoadRequiredExtensions(
+                                              vtkOpenGLExtensionManager*mgr)
 {
-  vtkOpenGLRenderWindow *oglRenWin
-    = vtkOpenGLRenderWindow::SafeDownCast(win);
+  // Load extensions using vtkOpenGLExtensionManager
 
-  vtkOpenGLExtensionManager *mgr = oglRenWin->GetExtensionManager();
+  bool gl12=mgr->ExtensionSupported("GL_VERSION_1_2")==1;
+  bool gl14=mgr->ExtensionSupported("GL_VERSION_1_4")==1;
+  bool gl15=mgr->ExtensionSupported("GL_VERSION_1_5")==1;
+  bool gl20=mgr->ExtensionSupported("GL_VERSION_2_0")==1;
 
-  bool gl12 = mgr->ExtensionSupported("GL_VERSION_1_2")==1;
-  bool tex3D = gl12 || mgr->ExtensionSupported("GL_EXT_texture3D");
+  bool tex3D=gl12 || mgr->ExtensionSupported("GL_EXT_texture3D");
 
-  bool gl14 = mgr->ExtensionSupported("GL_VERSION_1_4")==1;
-  bool depthTex = gl14 || mgr->ExtensionSupported("GL_ARB_depth_texture")==1;
+  bool depthTexture24=gl14 ||
+    mgr->ExtensionSupported("GL_ARB_depth_texture");
 
-  bool gl20 = mgr->ExtensionSupported("GL_VERSION_2_0")==1;
-  bool drawBufs = gl20 || mgr->ExtensionSupported("GL_ARB_draw_buffers");
+  bool occlusion=gl15 ||
+    mgr->ExtensionSupported("GL_ARB_occlusion_query");
 
-  bool fbo = mgr->ExtensionSupported("GL_EXT_framebuffer_object")==1;
-  bool fboBlit = mgr->ExtensionSupported("GL_EXT_framebuffer_blit")==1;
+  bool drawbuffers=gl20 || mgr->ExtensionSupported("GL_ARB_draw_buffers");
 
-  bool supported = tex3D && depthTex && drawBufs && fbo && fboBlit;
+  bool fbo=mgr->ExtensionSupported("GL_EXT_framebuffer_object")==1;
+
+  bool supported=tex3D && depthTexture24 && occlusion && drawbuffers && fbo;
 
   if(supported)
     {
@@ -163,6 +137,15 @@ bool vtkFrameBufferObject::LoadRequiredExtensions(vtkRenderWindow *win)
       mgr->LoadCorePromotedExtension("GL_ARB_depth_texture");
       }
 
+    if(gl15)
+      {
+      mgr->LoadSupportedExtension("GL_VERSION_1_5");
+      }
+    else
+      {
+      mgr->LoadCorePromotedExtension("GL_ARB_occlusion_query");
+      }
+
     if(gl20)
       {
       mgr->LoadSupportedExtension("GL_VERSION_2_0");
@@ -171,8 +154,8 @@ bool vtkFrameBufferObject::LoadRequiredExtensions(vtkRenderWindow *win)
       {
       mgr->LoadCorePromotedExtension("GL_ARB_draw_buffers");
       }
+
     mgr->LoadSupportedExtension("GL_EXT_framebuffer_object");
-    mgr->LoadSupportedExtension("GL_EXT_framebuffer_blit");
     }
 
   return supported;
@@ -181,35 +164,30 @@ bool vtkFrameBufferObject::LoadRequiredExtensions(vtkRenderWindow *win)
 //----------------------------------------------------------------------------
 void vtkFrameBufferObject::SetContext(vtkRenderWindow *renWin)
 {
-  // avoid pointless re-assignment
-  if (this->Context==renWin)
+  if(this->Context==renWin)
     {
     return;
     }
-  // free previous resources
-  this->DestroyDepthBuffer();
-  this->DestroyColorBuffers();
-  this->DestroyFBO();
-  this->Context = NULL;
+
+  if(this->Context!=0)
+    {
+    this->DestroyFBO();
+    this->DestroyBuffers();
+    this->DestroyColorBuffers();
+    }
+
+  vtkOpenGLRenderWindow *openGLRenWin=
+    vtkOpenGLRenderWindow::SafeDownCast(renWin);
+  this->Context=openGLRenWin;
+  if(openGLRenWin!=0)
+    {
+    if (!this->LoadRequiredExtensions(openGLRenWin->GetExtensionManager()))
+      {
+      this->Context=0;
+      vtkErrorMacro("Required OpenGL extensions not supported by the context.");
+      }
+    }
   this->Modified();
-  // all done if assigned null
-  if (!renWin)
-    {
-    return;
-    }
-  // check for support
-  vtkOpenGLRenderWindow *context
-    = vtkOpenGLRenderWindow::SafeDownCast(renWin);
-  if ( !context
-    || !this->LoadRequiredExtensions(renWin))
-    {
-    vtkErrorMacro("Context does not support the required extensions");
-    return;
-    }
-  // intialize
-  this->Context=renWin;
-  this->Context->MakeCurrent();
-  this->CreateFBO();
 }
 
 //----------------------------------------------------------------------------
@@ -223,7 +201,15 @@ bool vtkFrameBufferObject::StartNonOrtho(int width,
                                          int height,
                                          bool shaderSupportsTextureInt)
 {
+  this->Context->MakeCurrent();
+  if(this->FBOIndex==0)
+    {
+      this->CreateFBO();
+    }
+
   this->Bind();
+
+  // this->CheckFrameBufferStatus();
 
   // If width/height changed since last render, we need to resize the
   // buffers.
@@ -231,7 +217,7 @@ bool vtkFrameBufferObject::StartNonOrtho(int width,
     (this->DepthBuffer && !this->DepthBufferNeeded) ||
     (this->DepthBufferNeeded && !this->DepthBuffer))
     {
-    this->DestroyDepthBuffer();
+    this->DestroyBuffers();
     this->DestroyColorBuffers();
     }
 
@@ -239,31 +225,27 @@ bool vtkFrameBufferObject::StartNonOrtho(int width,
     || this->ColorBuffersDirty
     || this->DepthBufferNeeded)
     {
-    this->CreateDepthBuffer(
-          width,
-          height,
-          vtkgl::DRAW_FRAMEBUFFER_EXT);
-
-    this->CreateColorBuffers(
-          width,
-          height,
-          vtkgl::DRAW_FRAMEBUFFER_EXT,
-          shaderSupportsTextureInt);
+    this->CreateBuffers(width, height);
+    //    this->CheckFrameBufferStatus();
+    this->CreateColorBuffers(width, height,shaderSupportsTextureInt);
     }
 
   this->LastSize[0] = width;
   this->LastSize[1] = height;
 
   this->ActivateBuffers();
+  // we cannot check the FBO status before calling this->ActivateBuffers()
+  // because the draw buffer status is part of
+  // the FBO status.
+  // Note this is because we are using FBO through the EXT extension.
+  // This is not true with the ARB extension (which we are not using here
+  // as it exists only on OpenGL 3.0 drivers)
 
   GLenum status = vtkgl::CheckFramebufferStatusEXT(vtkgl::FRAMEBUFFER_EXT);
   if (status != vtkgl::FRAMEBUFFER_COMPLETE_EXT)
     {
     vtkErrorMacro("Frame buffer object was not initialized correctly.");
-    this->CheckFrameBufferStatus(vtkgl::FRAMEBUFFER_EXT);
-    this->DisplayFrameBufferAttachments();
-    this->DisplayDrawBuffers();
-    this->DisplayReadBuffer();
+    this->CheckFrameBufferStatus();
     return false;
     }
 
@@ -296,19 +278,7 @@ bool vtkFrameBufferObject::Start(int width,
   glMatrixMode(GL_MODELVIEW);
   glLoadIdentity();
   glViewport(0, 0, width, height);
-
   return true;
-}
-
-//----------------------------------------------------------------------------
-void vtkFrameBufferObject::SetActiveBuffers(int num, unsigned int indices[])
-{
-  this->ActiveBuffers.clear();
-  for (int cc=0; cc < num; cc++)
-    {
-    this->ActiveBuffers.push_back(indices[cc]);
-    }
-  this->Modified();
 }
 
 //----------------------------------------------------------------------------
@@ -327,8 +297,6 @@ void vtkFrameBufferObject::ActivateBuffers()
     }
 
   vtkgl::DrawBuffers(count, buffers);
-  vtkOpenGLCheckErrorMacro("failed at glDrawBuffers");
-
   delete[] buffers;
 }
 
@@ -356,75 +324,86 @@ void vtkFrameBufferObject::UnBind()
 }
 
 //----------------------------------------------------------------------------
-void vtkFrameBufferObject::CreateDepthBuffer(
-        int width,
-        int height,
-        unsigned int mode)
+void vtkFrameBufferObject::SetActiveBuffers(int num,
+                                            unsigned int indices[])
 {
-  this->DestroyDepthBuffer();
-
-  if (this->UserDepthBuffer)
+  this->ActiveBuffers.clear();
+  for (int cc=0; cc < num; cc++)
     {
-    // Attach the depth buffer to the FBO.
-    vtkgl::FramebufferTexture2DEXT(
-          (GLenum)mode,
-          vtkgl::DEPTH_ATTACHMENT_EXT,
-          GL_TEXTURE_2D,
-          this->UserDepthBuffer->GetHandle(),
-          0);
-
-    vtkOpenGLCheckErrorMacro("failed at glFramebufferTexture2D");
+    this->ActiveBuffers.push_back(indices[cc]);
     }
-  else
-  if (this->DepthBufferNeeded)
+  this->Modified();
+}
+
+//----------------------------------------------------------------------------
+void vtkFrameBufferObject::CreateFBO()
+{
+  this->FBOIndex=0;
+  GLuint temp;
+  vtkgl::GenFramebuffersEXT(1,&temp);
+  this->FBOIndex=temp;
+}
+
+//----------------------------------------------------------------------------
+void vtkFrameBufferObject::DestroyFBO()
+{
+  if(this->FBOIndex!=0)
     {
-    // Create render buffers which are independent of render targets.
-    GLuint temp;
-    vtkgl::GenRenderbuffersEXT(1, &temp);
-    vtkOpenGLCheckErrorMacro("failed at glGenRenderbuffers");
-
-    this->DepthBuffer = temp;
-    vtkgl::BindRenderbufferEXT(vtkgl::RENDERBUFFER_EXT, this->DepthBuffer);
-    vtkOpenGLCheckErrorMacro("failed at glBindRenderbuffer");
-
-    // Assign storage to this depth buffer.
-    vtkgl::RenderbufferStorageEXT(
-          vtkgl::RENDERBUFFER_EXT,
-          vtkgl::DEPTH_COMPONENT24,
-          width,
-          height);
-
-    vtkOpenGLCheckErrorMacro("failed at glRenderbufferStorage");
-
-    // Attach the depth buffer to the FBO.
-    vtkgl::FramebufferRenderbufferEXT(
-          (GLenum)mode,
-          vtkgl::DEPTH_ATTACHMENT_EXT,
-          vtkgl::RENDERBUFFER_EXT,
-          this->DepthBuffer);
-
-    vtkOpenGLCheckErrorMacro("failed at glFramebufferRenderbuffer");
+    GLuint fbo=static_cast<GLuint>(this->FBOIndex);
+    vtkgl::DeleteFramebuffersEXT(1,&fbo);
+    this->FBOIndex=0;
     }
 }
 
 //----------------------------------------------------------------------------
-void vtkFrameBufferObject::DestroyDepthBuffer()
+void vtkFrameBufferObject::CreateBuffers(int width, int height)
 {
-  // because we don't hold a reference to the render
-  // context we don't have any control on when it is
-  // destroyed. In fact it may be destroyed before
-  // we are(eg smart pointers), in which case we should
-  // do nothing.
-  if(this->Context && this->DepthBuffer)
+  // Create render buffers which are independent of render targets.
+  this->DestroyBuffers();
+
+  if (this->UserDepthBuffer)
+    {
+    // Attach the depth buffer to the FBO.
+    vtkgl::FramebufferTexture2DEXT(vtkgl::FRAMEBUFFER_EXT,
+                                   vtkgl::DEPTH_ATTACHMENT_EXT,
+                                   GL_TEXTURE_2D,
+                                   this->UserDepthBuffer->GetHandle(), 0);
+    }
+  else
+    {
+    if (!this->DepthBufferNeeded)
+      {
+      return;
+      }
+
+    GLuint temp;
+    vtkgl::GenRenderbuffersEXT(1, &temp);
+    this->DepthBuffer = temp;
+    vtkgl::BindRenderbufferEXT(vtkgl::RENDERBUFFER_EXT, this->DepthBuffer);
+
+    // Assign storage to this depth buffer.
+    vtkgl::RenderbufferStorageEXT(vtkgl::RENDERBUFFER_EXT,
+      vtkgl::DEPTH_COMPONENT24, width, height);
+    // Attach the depth buffer to the FBO.
+    vtkgl::FramebufferRenderbufferEXT(vtkgl::FRAMEBUFFER_EXT,
+      vtkgl::DEPTH_ATTACHMENT_EXT,
+      vtkgl::RENDERBUFFER_EXT, this->DepthBuffer);
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkFrameBufferObject::DestroyBuffers()
+{
+  if(this->DepthBuffer!=0)
     {
     GLuint temp = static_cast<GLuint>(this->DepthBuffer);
     vtkgl::DeleteRenderbuffersEXT(1, &temp);
-    vtkOpenGLCheckErrorMacro("failed at glDeleteRenderbuffers");
     this->DepthBuffer = 0;
     }
 }
 
 //----------------------------------------------------------------------------
+// Destroy color buffers
 void vtkFrameBufferObject::DestroyColorBuffers()
 {
   this->ColorBuffers.clear();
@@ -433,26 +412,34 @@ void vtkFrameBufferObject::DestroyColorBuffers()
 
 //----------------------------------------------------------------------------
 void vtkFrameBufferObject::CreateColorBuffers(
-    int iwidth,
-    int iheight,
-    unsigned int mode,
-    bool shaderSupportsTextureInt)
+  int iwidth,
+  int iheight,
+  bool shaderSupportsTextureInt)
 {
   unsigned int width = static_cast<unsigned int>(iwidth);
   unsigned int height = static_cast <unsigned int>(iheight);
 
-  unsigned int nUserColorBuffers
-    = static_cast<unsigned int>(this->UserColorBuffers.size());
-
   this->ColorBuffers.resize(this->NumberOfRenderTargets);
   unsigned int cc;
-  for (cc=0; cc<this->NumberOfRenderTargets && cc<nUserColorBuffers; cc++)
+  for (cc=0;
+       cc < this->NumberOfRenderTargets && cc < this->UserColorBuffers.size();
+       cc++)
     {
     vtkTextureObject *userBuffer=this->UserColorBuffers[cc];
     if (userBuffer)
       {
-      assert(userBuffer->GetWidth()==width);
-      assert(userBuffer->GetHeight()==height);
+      if (userBuffer->GetNumberOfDimensions() != 2)
+        {
+        vtkWarningMacro("Skipping color buffer at index " << cc
+          << " due to dimension mismatch.");
+        continue;
+        }
+      if (userBuffer->GetWidth() != width || userBuffer->GetHeight() != height)
+        {
+        vtkWarningMacro("Skipping color buffer at index " << cc
+          << " due to size mismatch.");
+        continue;
+        }
       this->ColorBuffers[cc] = this->UserColorBuffers[cc];
       }
     }
@@ -462,103 +449,89 @@ void vtkFrameBufferObject::CreateColorBuffers(
     vtkSmartPointer<vtkTextureObject> colorBuffer = this->ColorBuffers[cc];
     if (!colorBuffer)
       {
-      // create a new color buffer for the user.
       colorBuffer = vtkSmartPointer<vtkTextureObject>::New();
       colorBuffer->SetContext(this->Context);
       colorBuffer->SetMinificationFilter(vtkTextureObject::Nearest);
       colorBuffer->SetLinearMagnification(false);
       colorBuffer->SetWrapS(vtkTextureObject::Clamp);
       colorBuffer->SetWrapT(vtkTextureObject::Clamp);
-      if (!colorBuffer->Create2D(
-                width,
-                height,
-                4,
-                VTK_UNSIGNED_CHAR,
-                shaderSupportsTextureInt))
+      if (!colorBuffer->Create2D(width, height, 4, VTK_UNSIGNED_CHAR,
+            shaderSupportsTextureInt))
         {
         vtkErrorMacro("Failed to create texture for color buffer.");
         return;
         }
       }
-
-    // attach the buffer
+    //    colorBuffer->Bind(); // useless and actually error-prone.
     if (colorBuffer->GetNumberOfDimensions() == 2)
       {
-      vtkgl::FramebufferTexture2DEXT(
-            (GLenum)mode,
-            vtkgl::COLOR_ATTACHMENT0_EXT+cc,
-            GL_TEXTURE_2D,
-            colorBuffer->GetHandle(),
-            0);
-
-      vtkOpenGLCheckErrorMacro("failed at glFramebufferTexture2D");
+      vtkgl::FramebufferTexture2DEXT(vtkgl::FRAMEBUFFER_EXT,
+        vtkgl::COLOR_ATTACHMENT0_EXT+cc,
+        GL_TEXTURE_2D, colorBuffer->GetHandle(), 0);
+      vtkGraphicErrorMacro(this->Context,"__FILE__ __LINE__");
       }
-    else
-    if (colorBuffer->GetNumberOfDimensions() == 3)
+    else if (colorBuffer->GetNumberOfDimensions() == 3)
       {
-      assert(this->UserZSlices[cc]<colorBuffer->GetDepth());
-      vtkgl::FramebufferTexture3DEXT(
-            (GLenum)mode,
-            vtkgl::COLOR_ATTACHMENT0_EXT+cc,
-            vtkgl::TEXTURE_3D,
-            colorBuffer->GetHandle(),
-            0,
-            this->UserZSlices[cc]);
-
-      vtkOpenGLCheckErrorMacro("failed at glFramebufferTexture3D");
+      unsigned int zSlice = this->UserZSlices[cc];
+      if (zSlice >= static_cast<unsigned int>(colorBuffer->GetDepth()))
+        {
+        vtkErrorMacro("Invalid zSlice " << zSlice << ". Using 0.");
+        zSlice = 0;
+        }
+      vtkgl::FramebufferTexture3DEXT(vtkgl::FRAMEBUFFER_EXT,
+        vtkgl::COLOR_ATTACHMENT0_EXT+cc,
+        vtkgl::TEXTURE_3D, colorBuffer->GetHandle(), 0, zSlice);
+      vtkGraphicErrorMacro(this->Context,"__FILE__ __LINE__");
       }
     this->ColorBuffers[cc] = colorBuffer;
     }
 
-  // unbind the remainder
   unsigned int attachments=this->GetMaximumNumberOfRenderTargets();
   while(cc<attachments)
     {
-    vtkgl::FramebufferRenderbufferEXT(
-          (GLenum)mode,
-          vtkgl::COLOR_ATTACHMENT0_EXT+cc,
-          vtkgl::RENDERBUFFER_EXT,
-          0);
-
-    vtkOpenGLCheckErrorMacro("failed at glFramebufferRenderbuffer");
+    vtkgl::FramebufferRenderbufferEXT(vtkgl::FRAMEBUFFER_EXT,
+                                      vtkgl::COLOR_ATTACHMENT0_EXT+cc,
+                                      vtkgl::RENDERBUFFER_EXT,0);
     ++cc;
     }
-
-  // color buffers are allocated and attached
   this->ColorBuffersDirty = false;
 }
-
 
 //----------------------------------------------------------------------------
 unsigned int vtkFrameBufferObject::GetMaximumNumberOfActiveTargets()
 {
-  unsigned int result = 0;
-  if (this->Context)
+  if (!this->Context)
     {
-    GLint maxbuffers;
-    glGetIntegerv(vtkgl::MAX_DRAW_BUFFERS, &maxbuffers);
-    result = static_cast<unsigned int>(maxbuffers);
+    return 0;
     }
-  return result;
+  GLint maxbuffers;
+  glGetIntegerv(vtkgl::MAX_DRAW_BUFFERS, &maxbuffers);
+  vtkGraphicErrorMacro(this->Context,"__FILE__ __LINE__");
+  return static_cast<unsigned int>(maxbuffers);
 }
 
 //----------------------------------------------------------------------------
 unsigned int vtkFrameBufferObject::GetMaximumNumberOfRenderTargets()
 {
-  unsigned int result = 0;
-  if (this->Context)
+  if (!this->Context)
     {
-    GLint maxColorAttachments;
-    glGetIntegerv(vtkgl::MAX_COLOR_ATTACHMENTS_EXT,&maxColorAttachments);
-    result = static_cast<unsigned int>(maxColorAttachments);
+    return 0;
     }
-  return result;
+
+  GLint maxColorAttachments;
+  glGetIntegerv(vtkgl::MAX_COLOR_ATTACHMENTS_EXT,&maxColorAttachments);
+  vtkGraphicErrorMacro(this->Context,"__FILE__ __LINE__");
+  return static_cast<unsigned int>(maxColorAttachments);
 }
 
 //----------------------------------------------------------------------------
 void vtkFrameBufferObject::SetNumberOfRenderTargets(unsigned int num)
 {
-  assert(num>0);
+  if (num == 0)
+    {
+    vtkErrorMacro("NumberOfRenderTargets must be >= 1");
+    return;
+    }
   this->NumberOfRenderTargets = num;
   this->ColorBuffersDirty = true;
 }
@@ -580,16 +553,15 @@ void vtkFrameBufferObject::RemoveDepthBuffer()
 }
 
 //----------------------------------------------------------------------------
-void vtkFrameBufferObject::SetColorBuffer(
-        unsigned int index,
-        vtkTextureObject* tex,
-        unsigned int zslice/*=0*/)
+void vtkFrameBufferObject::SetColorBuffer(unsigned int index,
+  vtkTextureObject* tex, unsigned int zslice/*=0*/)
 {
   if (this->UserColorBuffers.size() <= index)
     {
     this->UserColorBuffers.resize(index+1);
     this->UserZSlices.resize(index+1);
     }
+
   if (this->UserColorBuffers[index] != tex ||
     this->UserZSlices[index] != zslice)
     {
@@ -602,8 +574,11 @@ void vtkFrameBufferObject::SetColorBuffer(
 //----------------------------------------------------------------------------
 vtkTextureObject* vtkFrameBufferObject::GetColorBuffer(unsigned int index)
 {
-  assert(this->UserColorBuffers.size()>index);
-  return this->UserColorBuffers[index];
+  if (this->UserColorBuffers.size() > index)
+    {
+    return this->UserColorBuffers[index];
+    }
+  return 0;
 }
 
 //----------------------------------------------------------------------------
@@ -627,12 +602,59 @@ void vtkFrameBufferObject::RemoveAllColorBuffers()
 
 // ----------------------------------------------------------------------------
 // Description:
+// Display the status of the current framebuffer on the standard output.
+void vtkFrameBufferObject::CheckFrameBufferStatus()
+{
+  GLenum status;
+  status = vtkgl::CheckFramebufferStatusEXT(vtkgl::FRAMEBUFFER_EXT);
+  vtkGraphicErrorMacro(this->Context,"__FILE__ __LINE__");
+  switch(status)
+    {
+    case 0:
+      cout << "call to vtkgl::CheckFramebufferStatusEXT generates an error."
+           << endl;
+      break;
+    case vtkgl::FRAMEBUFFER_COMPLETE_EXT:
+//      cout<<"framebuffer is complete"<<endl;
+      break;
+    case vtkgl::FRAMEBUFFER_UNSUPPORTED_EXT:
+      cout << "framebuffer is unsupported" << endl;
+      break;
+    case vtkgl::FRAMEBUFFER_INCOMPLETE_ATTACHMENT_EXT:
+      cout << "framebuffer has an attachment error"<<endl;
+      break;
+    case vtkgl::FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT_EXT:
+      cout << "framebuffer has a missing attachment"<<endl;
+      break;
+    case vtkgl::FRAMEBUFFER_INCOMPLETE_DIMENSIONS_EXT:
+      cout << "framebuffer has bad dimensions"<<endl;
+      break;
+    case vtkgl::FRAMEBUFFER_INCOMPLETE_FORMATS_EXT:
+      cout << "framebuffer has bad formats"<<endl;
+      break;
+    case vtkgl::FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER_EXT:
+      cout << "framebuffer has bad draw buffer"<<endl;
+      break;
+    case vtkgl::FRAMEBUFFER_INCOMPLETE_READ_BUFFER_EXT:
+      cout << "framebuffer has bad read buffer"<<endl;
+      break;
+    default:
+      cout << "Unknown framebuffer status=0x" << hex<< status << dec << endl;
+    }
+  // DO NOT REMOVE THE FOLLOWING COMMENTED LINES. FOR DEBUGGING PURPOSE.
+  this->DisplayFrameBufferAttachments();
+  this->DisplayDrawBuffers();
+  this->DisplayReadBuffer();
+}
+
+// ----------------------------------------------------------------------------
+// Description:
 // Display all the attachments of the current framebuffer object.
 void vtkFrameBufferObject::DisplayFrameBufferAttachments()
 {
   GLint framebufferBinding;
   glGetIntegerv(vtkgl::FRAMEBUFFER_BINDING_EXT,&framebufferBinding);
-  vtkOpenGLCheckErrorMacro("after getting FRAMEBUFFER_BINDING_EXT");
+  vtkGraphicErrorMacro(this->Context,"after getting FRAMEBUFFER_BINDING_EXT");
   if(framebufferBinding==0)
     {
     cout<<"Current framebuffer is bind to the system one"<<endl;
@@ -644,7 +666,7 @@ void vtkFrameBufferObject::DisplayFrameBufferAttachments()
 
     GLint maxColorAttachments;
     glGetIntegerv(vtkgl::MAX_COLOR_ATTACHMENTS_EXT,&maxColorAttachments);
-    vtkOpenGLCheckErrorMacro("after getting MAX_COLOR_ATTACHMENTS_EXT");
+    vtkGraphicErrorMacro(this->Context,"after getting MAX_COLOR_ATTACHMENTS_EXT");
     int i=0;
     while(i<maxColorAttachments)
       {
@@ -672,7 +694,7 @@ void vtkFrameBufferObject::DisplayFrameBufferAttachment(
     vtkgl::FRAMEBUFFER_EXT,attachment,
     vtkgl::FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE_EXT,&params);
 
-  vtkOpenGLCheckErrorMacro("after getting FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE_EXT");
+  vtkGraphicErrorMacro(this->Context,"after getting FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE_EXT");
 
   switch(params)
     {
@@ -683,17 +705,17 @@ void vtkFrameBufferObject::DisplayFrameBufferAttachment(
       vtkgl::GetFramebufferAttachmentParameterivEXT(
         vtkgl::FRAMEBUFFER_EXT,attachment,
         vtkgl::FRAMEBUFFER_ATTACHMENT_OBJECT_NAME_EXT,&params);
-       vtkOpenGLCheckErrorMacro("after getting FRAMEBUFFER_ATTACHMENT_OBJECT_NAME_EXT");
+       vtkGraphicErrorMacro(this->Context,"after getting FRAMEBUFFER_ATTACHMENT_OBJECT_NAME_EXT");
       cout<<" this attachment is a texture with name: "<<params<<endl;
       vtkgl::GetFramebufferAttachmentParameterivEXT(
         vtkgl::FRAMEBUFFER_EXT,attachment,
         vtkgl::FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL_EXT,&params);
-      vtkOpenGLCheckErrorMacro("after getting FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL_EXT");
+      vtkGraphicErrorMacro(this->Context,"after getting FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL_EXT");
       cout<<" its mipmap level is: "<<params<<endl;
       vtkgl::GetFramebufferAttachmentParameterivEXT(
         vtkgl::FRAMEBUFFER_EXT,attachment,
         vtkgl::FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE_EXT,&params);
-      vtkOpenGLCheckErrorMacro("after getting FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE_EXT");
+      vtkGraphicErrorMacro(this->Context,"after getting FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE_EXT");
       if(params==0)
         {
         cout<<" this is not a cube map texture."<<endl;
@@ -707,7 +729,7 @@ void vtkFrameBufferObject::DisplayFrameBufferAttachment(
          vtkgl::FRAMEBUFFER_EXT,attachment,
          vtkgl::FRAMEBUFFER_ATTACHMENT_TEXTURE_3D_ZOFFSET_EXT,&params);
 
-       vtkOpenGLCheckErrorMacro("after getting FRAMEBUFFER_ATTACHMENT_TEXTURE_3D_ZOFFSET_EXT");
+       vtkGraphicErrorMacro(this->Context,"after getting FRAMEBUFFER_ATTACHMENT_TEXTURE_3D_ZOFFSET_EXT");
       if(params==0)
         {
         cout<<" this is not 3D texture."<<endl;
@@ -745,7 +767,7 @@ void vtkFrameBufferObject::DisplayFrameBufferAttachment(
         &params);
 //      this->PrintError("after getting RENDERBUFFER_INTERNAL_FORMAT_EXT");
 
-      cout<<" renderbuffer internal format=0x"<< std::hex<<params<<std::dec<<endl;
+      cout<<" renderbuffer internal format=0x"<< hex<<params<<dec<<endl;
 
       vtkgl::GetRenderbufferParameterivEXT(vtkgl::RENDERBUFFER_EXT,
                                            vtkgl::RENDERBUFFER_RED_SIZE_EXT,
@@ -861,8 +883,8 @@ void vtkFrameBufferObject::DisplayBuffer(int value)
       else
         {
         cout << "invalid aux buffer: " << b << ", upper limit is "
-             << (ivalue-1) << ", raw value is 0x" << std::hex << (GL_AUX0+b)
-             << std::dec;
+             << (ivalue-1) << ", raw value is 0x" << hex << (GL_AUX0+b)
+             << dec;
         }
       }
     else
@@ -900,7 +922,7 @@ void vtkFrameBufferObject::DisplayBuffer(int value)
           cout << "GL_FRONT_AND_BACK";
           break;
         default:
-          cout << "unknown 0x" << std::hex << value << std::dec;
+          cout << "unknown 0x" << hex << value << dec;
           break;
         }
       }
@@ -908,7 +930,10 @@ void vtkFrameBufferObject::DisplayBuffer(int value)
 }
 
 // ---------------------------------------------------------------------------
-void vtkFrameBufferObject::RenderQuad(int minX, int maxX, int minY, int maxY)
+void vtkFrameBufferObject::RenderQuad(int minX,
+                                         int maxX,
+                                         int minY,
+                                         int maxY)
 {
   assert("pre positive_minX" && minX>=0);
   assert("pre increasing_x" && minX<=maxX);
@@ -971,55 +996,4 @@ void vtkFrameBufferObject::PrintSelf(ostream& os, vtkIndent indent)
   os <<endl;
   os << indent << "NumberOfRenderTargets:" << this->NumberOfRenderTargets
      << endl;
-}
-
-// Description:
-// Common switch for parsing fbo status return.
-#define vtkFBOStrErrorMacro(status, str, ok) \
-  ok = false; \
-  switch(status) \
-    { \
-    case vtkgl::FRAMEBUFFER_COMPLETE_EXT: \
-      str = "FBO complete"; \
-      ok = true; \
-      break; \
-    case vtkgl::FRAMEBUFFER_UNSUPPORTED_EXT: \
-      str = "FRAMEBUFFER_UNSUPPORTED"; \
-      break; \
-    case vtkgl::FRAMEBUFFER_INCOMPLETE_ATTACHMENT_EXT: \
-      str = "FRAMEBUFFER_INCOMPLETE_ATTACHMENT"; \
-      break; \
-    case vtkgl::FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT_EXT: \
-      str = "FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT"; \
-      break; \
-    case vtkgl::FRAMEBUFFER_INCOMPLETE_DIMENSIONS_EXT: \
-      str = "FRAMEBUFFER_INCOMPLETE_DIMENSIONS"; \
-      break; \
-    case vtkgl::FRAMEBUFFER_INCOMPLETE_FORMATS_EXT: \
-      str = "FRAMEBUFFER_INCOMPLETE_FORMATS"; \
-      break; \
-    case vtkgl::FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER_EXT: \
-      str = "FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER"; \
-      break; \
-    case vtkgl::FRAMEBUFFER_INCOMPLETE_READ_BUFFER_EXT: \
-      str = "FRAMEBUFFER_INCOMPLETE_READ_BUFFER"; \
-      break; \
-    default: \
-      str = "Unknown status"; \
-    }
-
-// ----------------------------------------------------------------------------
-int vtkFrameBufferObject::CheckFrameBufferStatus(unsigned int mode)
-{
-  bool ok;
-  const char *desc = "error";
-  GLenum status = vtkgl::CheckFramebufferStatusEXT((GLenum)mode);
-  vtkOpenGLCheckErrorMacro("failed at glCheckFramebufferStatus");
-  vtkFBOStrErrorMacro(status, desc, ok);
-  if (!ok)
-    {
-    vtkErrorMacro("The framebuffer is incomplete : " << desc);
-    return 0;
-    }
-  return 1;
 }

@@ -16,7 +16,7 @@
 #include "vtkObjectFactory.h"
 
 #include <vector>
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkGenericEdgeTable);
 

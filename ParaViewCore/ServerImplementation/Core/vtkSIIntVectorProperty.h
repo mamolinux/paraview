@@ -24,13 +24,9 @@
 #include "vtkSIVectorProperty.h"
 #include "vtkSIVectorPropertyTemplate.h" // real superclass
 
-#ifndef __WRAP__
 #define vtkSIVectorProperty vtkSIVectorPropertyTemplate<int>
-#endif
 class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSIIntVectorProperty : public vtkSIVectorProperty
-#ifndef __WRAP__
 #undef vtkSIVectorProperty
-#endif
 {
 public:
   static vtkSIIntVectorProperty* New();

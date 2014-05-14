@@ -15,7 +15,7 @@
 #include "vtkShader2Collection.h"
 #include "vtkObjectFactory.h"
 #include "vtkShader2.h"
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkShader2Collection);
 

@@ -47,13 +47,19 @@ vtkSimpleScalarTree::vtkSimpleScalarTree()
 
 vtkSimpleScalarTree::~vtkSimpleScalarTree()
 {
-  delete [] this->Tree;
+  if ( this->Tree )
+    {
+    delete [] this->Tree;
+    }
 }
 
 // Initialize locator. Frees memory and resets object as appropriate.
 void vtkSimpleScalarTree::Initialize()
 {
-  delete [] this->Tree;
+  if ( this->Tree )
+    {
+    delete [] this->Tree;
+    }
   this->Tree = NULL;
 }
 

@@ -107,7 +107,6 @@ vtkSMSourceProxy::vtkSMSourceProxy()
   this->NumberOfAlgorithmOutputPorts = VTK_UNSIGNED_INT_MAX;
   this->NumberOfAlgorithmRequiredInputPorts = VTK_UNSIGNED_INT_MAX;
   this->ProcessSupport = vtkSMSourceProxy::BOTH;
-  this->MPIRequired = false;
 }
 
 //---------------------------------------------------------------------------
@@ -231,7 +230,8 @@ int vtkSMSourceProxy::ReadXMLAttributes(vtkSMSessionProxyManager* pm,
     {
     this->SetExecutiveName(executiveName);
     }
-  if (const char* mp = element->GetAttribute("multiprocess_support"))
+  const char* mp = element->GetAttribute("multiprocess_support");
+  if (mp)
     {
     if (strcmp(mp, "multiple_processes") == 0)
       {
@@ -244,18 +244,6 @@ int vtkSMSourceProxy::ReadXMLAttributes(vtkSMSessionProxyManager* pm,
     else
       {
       this->ProcessSupport = vtkSMSourceProxy::BOTH;
-      }
-    }
-
-  if (const char* mpi = element->GetAttribute("mpi_required"))
-    {
-    if (strcmp(mpi, "true") == 0 || strcmp(mpi, "1") == 0)
-      {
-      this->MPIRequired = true;
-      }
-    else
-      {
-      this->MPIRequired = false;
       }
     }
 

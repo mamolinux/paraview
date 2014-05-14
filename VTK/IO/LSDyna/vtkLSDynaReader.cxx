@@ -52,7 +52,7 @@
 #include <vector>
 #include <algorithm>
 #include <map>
-#include <cassert>
+#include <assert.h>
 
 #include <vtkCellType.h>
 #include <vtkDataObject.h>

@@ -18,7 +18,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkVector.h"
 #include "vtkVectorOperators.h"
 
-#include <cassert>
+#include <assert.h>
 
 //----------------------------------------------------------------------------
 vtkBond::vtkBond(vtkMolecule *parent, vtkIdType id,
@@ -29,6 +29,11 @@ vtkBond::vtkBond(vtkMolecule *parent, vtkIdType id,
   assert(id < parent->GetNumberOfBonds());
   assert(beginAtomId < parent->GetNumberOfAtoms());
   assert(endAtomId < parent->GetNumberOfAtoms());
+}
+
+//----------------------------------------------------------------------------
+vtkBond::~vtkBond()
+{
 }
 
 //----------------------------------------------------------------------------

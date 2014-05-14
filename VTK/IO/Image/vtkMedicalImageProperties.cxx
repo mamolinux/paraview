@@ -21,7 +21,7 @@
 #include <vtksys/stl/set>
 #include <time.h> // for strftime
 #include <ctype.h> // for isdigit
-#include <cassert>
+#include <assert.h>
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkMedicalImageProperties);
@@ -74,11 +74,8 @@ public:
       {
       UserDefinedValue key(name);
       UserDefinedValues::const_iterator it = UserDefinedValuePool.find( key );
-      if( it != UserDefinedValuePool.end() )
-        {
-        assert( strcmp(it->Name.c_str(), name) == 0 );
-        return it->Value.c_str();
-        }
+      assert( strcmp(it->Name.c_str(), name) == 0 );
+      return it->Value.c_str();
       }
     return NULL;
     }

@@ -36,7 +36,7 @@
 
 #include <queue>
 #include <algorithm>
-#include <cassert>
+#include <assert.h>
 
 // Timing data ---------------------------------------------
 

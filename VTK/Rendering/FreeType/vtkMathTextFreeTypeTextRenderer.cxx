@@ -94,9 +94,7 @@ bool vtkMathTextFreeTypeTextRenderer::GetBoundingBoxInternal(
       {
       vtkStdString cleanString(str);
       this->CleanUpFreeTypeEscapes(cleanString);
-      // Interpret string as UTF-8, use the UTF-16 GetBoundingBox overload:
-      return this->FreeTypeTools->GetBoundingBox(
-            tprop, vtkUnicodeString::from_utf8(cleanString), bbox);
+      return this->FreeTypeTools->GetBoundingBox(tprop, cleanString, bbox);
       }
     default:
       vtkDebugMacro("Unrecognized backend requested: " << backend);
@@ -201,9 +199,8 @@ bool vtkMathTextFreeTypeTextRenderer::RenderStringInternal(
       {
       vtkStdString cleanString(str);
       this->CleanUpFreeTypeEscapes(cleanString);
-      // Interpret string as UTF-8, use the UTF-16 RenderString overload:
-      return this->FreeTypeTools->RenderString(
-            tprop, vtkUnicodeString::from_utf8(cleanString), data, textDims);
+      return this->FreeTypeTools->RenderString(tprop, cleanString, data,
+                                               textDims);
       }
     default:
       vtkDebugMacro("Unrecognized backend requested: " << backend);

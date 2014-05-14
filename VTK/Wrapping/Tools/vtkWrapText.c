@@ -931,20 +931,22 @@ static void vtkWrapText_PythonTypeSignature(
     classname = "int";
     }
 
-  if ((vtkWrap_IsArray(arg) && arg->CountHint) ||
-      vtkWrap_IsPODPointer(arg))
+  if (vtkWrap_IsArray(arg))
     {
-    vtkWPString_Append(result, braces[0]);
-    vtkWPString_Append(result, classname);
-    vtkWPString_Append(result, ", ...");
-    vtkWPString_Append(result, braces[1]);
-    }
-  else if (vtkWrap_IsArray(arg))
-    {
-    sprintf(text, "%d", arg->Count);
-    dimension = text;
-    vtkWrapText_PythonArraySignature(result, classname, braces,
-      1, &dimension);
+    if (arg->CountHint)
+      {
+      vtkWPString_Append(result, braces[0]);
+      vtkWPString_Append(result, classname);
+      vtkWPString_Append(result, ", ...");
+      vtkWPString_Append(result, braces[1]);
+      }
+    else
+      {
+      sprintf(text, "%d", arg->Count);
+      dimension = text;
+      vtkWrapText_PythonArraySignature(result, classname, braces,
+        1, &dimension);
+      }
     }
   else if (vtkWrap_IsNArray(arg))
     {

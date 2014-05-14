@@ -34,7 +34,7 @@
 
 #include <libpq-fe.h>
 
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkPostgreSQLDatabase);
 

@@ -2,8 +2,8 @@
 # connection as well as switching from one to another.
 
 import sys
-from paraview import smtesting
-smtesting.ProcessCommandLineArguments()
+import SMPythonTesting
+SMPythonTesting.ProcessCommandLineArguments()
 
 # Test fails method
 def failed(msg):

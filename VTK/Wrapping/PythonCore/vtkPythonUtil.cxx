@@ -61,31 +61,11 @@ public:
 //--------------------------------------------------------------------
 // There are five maps associated with the Python wrappers
 
-//--------------------------------------------------------------------
-class vtkPythonReferenceCountedValue
-{
-public:
-  vtkPythonReferenceCountedValue()
-  {
-    this->VTKObject = NULL;
-    this->PythonObject = NULL;
-  }
-  vtkPythonReferenceCountedValue(vtkSmartPointerBase const& cpp,
-                                 PyObject* python)
-  {
-    this->VTKObject = cpp;
-    this->PythonObject = python;
-  }
-
-  vtkSmartPointerBase VTKObject;
-  PyObject* PythonObject;
-};
-
 // Map VTK objects to python objects (this is also the cornerstone
 // of the vtk/python garbage collection system, because it contains
 // exactly one pointer reference for each VTK object known to python)
 class vtkPythonObjectMap
-  : public std::map<vtkObjectBase*, vtkPythonReferenceCountedValue>
+  : public std::map<vtkSmartPointerBase, PyObject*>
 {
 };
 
@@ -310,7 +290,7 @@ void vtkPythonUtil::AddObjectToMap(PyObject *obj, vtkObjectBase *ptr)
 #endif
 
   ((PyVTKObject *)obj)->vtk_ptr = ptr;
-  (*vtkPythonMap->ObjectMap)[ptr] = vtkPythonReferenceCountedValue(ptr, obj);
+  (*vtkPythonMap->ObjectMap)[ptr] = obj;
 
 #ifdef VTKPYTHONDEBUG
   vtkGenericWarningMacro("Added object to map obj= " << obj << " "
@@ -328,7 +308,7 @@ void vtkPythonUtil::RemoveObjectFromMap(PyObject *obj)
                          << pobj << " " << pobj->vtk_ptr);
 #endif
 
-  if (vtkPythonMap && vtkPythonMap->ObjectMap->count(pobj->vtk_ptr))
+  if (vtkPythonMap)
     {
     vtkWeakPointerBase wptr;
 
@@ -388,11 +368,11 @@ PyObject *vtkPythonUtil::GetObjectFromPointer(vtkObjectBase *ptr)
 
   if (ptr)
     {
-    std::map<vtkObjectBase*, vtkPythonReferenceCountedValue>::iterator i =
+    std::map<vtkSmartPointerBase, PyObject*>::iterator i =
       vtkPythonMap->ObjectMap->find(ptr);
     if (i != vtkPythonMap->ObjectMap->end())
       {
-      obj = i->second.PythonObject;
+      obj = i->second;
       }
     if (obj)
       {

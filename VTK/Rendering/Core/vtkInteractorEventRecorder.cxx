@@ -52,7 +52,10 @@ vtkInteractorEventRecorder::~vtkInteractorEventRecorder()
 {
   this->SetInteractor(0);
 
-  delete [] this->FileName;
+  if ( this->FileName )
+    {
+    delete [] this->FileName;
+    }
 
   if ( this->InputStream )
     {
@@ -61,11 +64,17 @@ vtkInteractorEventRecorder::~vtkInteractorEventRecorder()
     this->InputStream = NULL;
     }
 
-  delete this->OutputStream;
-  this->OutputStream = NULL;
+  if ( this->OutputStream )
+    {
+    delete this->OutputStream;
+    this->OutputStream = NULL;
+    }
 
-  delete [] this->InputString;
-  this->InputString = NULL;
+  if ( this->InputString )
+    {
+    delete [] this->InputString;
+    this->InputString = NULL;
+    }
 }
 
 //----------------------------------------------------------------------------

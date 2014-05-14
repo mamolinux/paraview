@@ -28,13 +28,17 @@
 
 vtkStandardNewMacro(vtkTreeWriter);
 
-void vtkTreeWriter::WriteEdges(ostream& Stream, vtkTree* Tree)
+void vtkTreeWriter::WriteEdges(ostream& Stream, vtkTree* Tree, vtkIdType Vertex)
 {
-  for (vtkIdType e = 0; e < Tree->GetNumberOfEdges(); ++e)
+  if (Vertex != Tree->GetRoot())
     {
-    vtkIdType parent = Tree->GetSourceVertex(e);
-    vtkIdType child = Tree->GetTargetVertex(e);
-    Stream << child << " " << parent << "\n";
+    Stream << Vertex << " " << Tree->GetParent(Vertex) << "\n";
+    }
+
+  vtkIdType count = Tree->GetNumberOfChildren(Vertex);
+  for(vtkIdType child = 0; child != count; ++child)
+    {
+    WriteEdges(Stream, Tree, Tree->GetChild(Vertex, child));
     }
 }
 
@@ -81,7 +85,7 @@ void vtkTreeWriter::WriteData()
     {
     const vtkIdType edge_count = input->GetNumberOfEdges();
     *fp << "EDGES " << edge_count << "\n";
-    this->WriteEdges(*fp, input);
+    this->WriteEdges(*fp, input, input->GetRoot());
     }
   if (!error_occurred && !this->WriteEdgeData(fp, input))
     {

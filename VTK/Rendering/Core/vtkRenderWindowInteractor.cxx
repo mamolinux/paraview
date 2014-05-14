@@ -133,7 +133,10 @@ vtkRenderWindowInteractor::~vtkRenderWindowInteractor()
     {
     this->Picker->UnRegister(this);
     }
-  delete [] this->KeySym;
+  if ( this->KeySym )
+    {
+    delete [] this->KeySym;
+    }
   if ( this->ObserverMediator)
     {
     this->ObserverMediator->Delete();

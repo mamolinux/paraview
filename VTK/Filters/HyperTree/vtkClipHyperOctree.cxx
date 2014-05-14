@@ -42,7 +42,7 @@
 #include "vtkIncrementalPointLocator.h"
 
 #include <math.h>
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkClipHyperOctree);
 vtkCxxSetObjectMacro(vtkClipHyperOctree,ClipFunction,vtkImplicitFunction);

@@ -170,11 +170,7 @@ int vtkFFMPEGWriterInternal::Start()
 
   //Set up the codec.
   AVCodecContext *c = this->avStream->codec;
-#ifdef VTK_FFMPEG_AVCODECID
-  c->codec_id = static_cast<AVCodecID>(this->avOutputFormat->video_codec);
-#else
-  c->codec_id = static_cast<CodecID>(this->avOutputFormat->video_codec);
-#endif
+  c->codec_id = (CodecID)this->avOutputFormat->video_codec;
 #ifdef VTK_FFMPEG_HAS_OLD_HEADER
   c->codec_type = CODEC_TYPE_VIDEO;
 #else
@@ -373,12 +369,16 @@ int vtkFFMPEGWriterInternal::Write(vtkImageData *id)
 #endif
 
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 #if LIBAVFORMAT_VERSION_MAJOR >= 54
   AVPacket pkt = { 0 };
   int got_frame;
 #endif
 
   //run the encoder
+<<<<<<< HEAD
 =======
   //run the encoder
   AVPacket pkt;
@@ -387,6 +387,8 @@ int vtkFFMPEGWriterInternal::Write(vtkImageData *id)
   pkt.size = 0;
 
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
 #if LIBAVFORMAT_VERSION_MAJOR < 54
   int toAdd = avcodec_encode_video(cc,
                                    this->codecBuf,
@@ -395,11 +397,17 @@ int vtkFFMPEGWriterInternal::Write(vtkImageData *id)
   if (toAdd)
     {
 <<<<<<< HEAD
+<<<<<<< HEAD
     AVPacket pkt;
     av_init_packet(&pkt);
 
 =======
 >>>>>>> upstream/4.1.0
+=======
+    AVPacket pkt;
+    av_init_packet(&pkt);
+
+>>>>>>> 4.0b
     //to do playback at actual recorded rate, this will need more work
     pkt.pts = cc->coded_frame->pts;
     //pkt.dts = ?; not dure what decompression time stamp should be
@@ -427,9 +435,12 @@ int vtkFFMPEGWriterInternal::Write(vtkImageData *id)
 
 #else
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
   int got_frame;
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
   int ret = avcodec_encode_video2(cc,
                                   &pkt,
                                   this->yuvOutput,
@@ -483,7 +494,9 @@ void vtkFFMPEGWriterInternal::End()
     if (this->openedFile)
       {
       av_write_trailer(this->avFormatContext);
-#if LIBAVFORMAT_VERSION_MAJOR < 54
+#if VTK_FFMPEG_OLD_URL_FCLOSE
+      url_fclose(&this->avFormatContext->pb);
+#elif LIBAVFORMAT_VERSION_MAJOR < 54
       url_fclose(this->avFormatContext->pb);
 #else
       avio_close(this->avFormatContext->pb);

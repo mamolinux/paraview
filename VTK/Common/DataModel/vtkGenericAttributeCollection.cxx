@@ -20,7 +20,7 @@
 
 
 #include <vector>
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkGenericAttributeCollection);
 

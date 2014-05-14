@@ -41,7 +41,7 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkUnsignedCharArray.h"
 
-#include <cassert>
+#include "assert.h"
 #include <map>
 #include <string>
 #include <vtksys/ios/sstream>

@@ -3,10 +3,8 @@ vtk_module(vtkDomainsChemistry
     StandAlone
   DEPENDS
     vtkCommonDataModel
-    vtkRenderingCore
-  PRIVATE_DEPENDS
     vtkIOXML
-    vtkFiltersSources
+    vtkRenderingCore
   TEST_DEPENDS
     vtkTestingCore
     vtkTestingRendering

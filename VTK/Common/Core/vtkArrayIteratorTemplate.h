@@ -24,12 +24,10 @@
 #define __vtkArrayIteratorTemplate_h
 
 #include "vtkCommonCoreModule.h" // For export macro
-#include "vtkTypeTemplate.h" // For templated vtkObject API
 #include "vtkArrayIterator.h"
 
 template <class T>
-class VTKCOMMONCORE_EXPORT vtkArrayIteratorTemplate :
-    public vtkTypeTemplate<vtkArrayIteratorTemplate<T>, vtkArrayIterator>
+class VTKCOMMONCORE_EXPORT vtkArrayIteratorTemplate : public vtkArrayIterator
 {
 public:
   static vtkArrayIteratorTemplate<T>* New();

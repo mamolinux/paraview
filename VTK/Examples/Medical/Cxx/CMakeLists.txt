@@ -2,18 +2,27 @@ cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
 
 PROJECT (Medical)
 
-find_package(VTK COMPONENTS
-  vtkFiltersGeometry
-  vtkFiltersModeling
-  vtkIOImage
-  vtkIOXML
-  vtkImagingStatistics
-  vtkInteractionStyle
-  vtkRenderingVolumeOpenGL
-  vtkTestingRendering
-  vtksys
-)
-include(${VTK_USE_FILE})
+if(NOT VTK_BINARY_DIR)
+  find_package(VTK COMPONENTS
+    vtkCommonCore
+    vtkCommonDataModel
+    vtkCommonTransforms
+    vtkFiltersCore
+    vtkFiltersGeneral
+    vtkFiltersGeometry
+    vtkFiltersModeling
+    vtkIOImage
+    vtkIOXML
+    vtkImagingCore
+    vtkImagingStatistics
+    vtkRenderingCore
+    vtkRenderingOpenGL
+    vtkRenderingVolume
+    vtkRenderingVolumeOpenGL
+    vtkInteractionStyle
+  )
+  include(${VTK_USE_FILE})
+endif()
 
 add_executable(Medical1 MACOSX_BUNDLE Medical1.cxx)
 add_executable(Medical2 MACOSX_BUNDLE Medical2.cxx)
@@ -34,6 +43,9 @@ if(BUILD_TESTING)
   if(vtkTestingRendering_LOADED)
     ######## Regression Testing ########
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
     set(KIT MedicalExamples)
     set(MyTests TestMedical1.cxx TestMedical2.cxx TestMedical3.cxx TestMedical4.cxx)
 
@@ -52,6 +64,7 @@ if(BUILD_TESTING)
         add_test(NAME ${KIT}-Medical4 COMMAND ${KIT}CxxTests
           TestMedical4 ${VTK_DATA_ROOT}/Data/headsq/quarter)
       endif()
+<<<<<<< HEAD
 =======
     set(vtk-example MedicalExamples)
     set(TestMedical1_ARGS ${VTK_TEST_DATA_DIR}/Data/headsq/quarter)
@@ -66,5 +79,7 @@ if(BUILD_TESTING)
       )
     vtk_test_cxx_executable(${vtk-example}CxxTests RENDERING_FACTORY)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
   endif()
 endif()

@@ -167,7 +167,7 @@ public:
   // Description:
   // Set the information passed to the tooltip.
   virtual void SetTooltipInfo(const vtkContextMouseEvent &,
-                              const vtkVector2d &,
+                              const vtkVector2f &,
                               vtkIdType, vtkPlot*,
                               vtkIdType segmentIndex = -1);
 

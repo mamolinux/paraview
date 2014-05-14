@@ -38,7 +38,7 @@
 #include <vtksys/stl/vector>
 
 #include <stdlib.h>
-#include <cassert>
+#include <assert.h>
 
 using std::pair;
 using std::vector;

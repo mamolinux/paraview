@@ -126,11 +126,16 @@ void vtkQuadratureSchemeDefinition::Initialize(
 //-----------------------------------------------------------------------------
 void vtkQuadratureSchemeDefinition::ReleaseResources()
 {
-  delete [] this->ShapeFunctionWeights;
-  this->ShapeFunctionWeights=0;
-
-  delete [] this->QuadratureWeights;
-  this->QuadratureWeights=0;
+  if (this->ShapeFunctionWeights!=0)
+    {
+    delete [] this->ShapeFunctionWeights;
+    this->ShapeFunctionWeights=0;
+    }
+  if (this->QuadratureWeights!=0)
+    {
+    delete [] this->QuadratureWeights;
+    this->QuadratureWeights=0;
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -170,8 +175,7 @@ void vtkQuadratureSchemeDefinition::SetShapeFunctionWeights(const double *W)
 {
   if ((this->NumberOfQuadraturePoints<=0)
       || (this->NumberOfNodes<=0)
-      || (this->ShapeFunctionWeights==0)
-      || !W)
+      || (this->ShapeFunctionWeights==0))
     {
     return;
     }
@@ -188,8 +192,7 @@ void vtkQuadratureSchemeDefinition::SetQuadratureWeights(const double *W)
 {
   if ((this->NumberOfQuadraturePoints<=0)
       || (this->NumberOfNodes<=0)
-      || (this->QuadratureWeights==0)
-      || !W)
+      || (this->QuadratureWeights==0))
     {
     return;
     }
@@ -318,8 +321,14 @@ istream &operator>>(istream &sin, vtkQuadratureSchemeDefinition &def)
   def.Initialize(cellType,nNodes,nQuadPts,SfWt,QWt);
 
   // clean up
-  delete [] SfWt;
-  delete [] QWt;
+  if (SfWt!=NULL)
+    {
+    delete [] SfWt;
+    }
+  if (QWt!=NULL)
+    {
+    delete [] QWt;
+    }
 
   return sin;
 }

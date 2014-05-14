@@ -1,7 +1,7 @@
 # Test Undo/Redo.
 # Tests registering/unregistering/property modification.
 
-from paraview import smtesting
+import SMPythonTesting
 
 import os.path
 import sys
@@ -15,11 +15,11 @@ def RenderAndWait(ren):
   time.sleep(.1)
 
 
-smtesting.ProcessCommandLineArguments()
+SMPythonTesting.ProcessCommandLineArguments()
 
-pvsm_file = os.path.join(smtesting.SMStatesDir, "CompoundProxyUndoRedo.pvsm")
+pvsm_file = os.path.join(SMPythonTesting.SMStatesDir, "CompoundProxyUndoRedo.pvsm")
 print "State file: %s" % pvsm_file
-smtesting.LoadServerManagerState(pvsm_file)
+SMPythonTesting.LoadServerManagerState(pvsm_file)
 
 pxm = servermanager.ProxyManager()
 renModule = pxm.GetProxy("rendermodules", "RenderModule0")
@@ -93,7 +93,7 @@ if compound_proxy2.GetProperty("Input").GetNumberOfProxies() != 0:
   print "ERROR: Instantiated proxy should really have any inputs set as yet."
   sys.exit(1)
 
-if not smtesting.DoRegressionTesting():
+if not SMPythonTesting.DoRegressionTesting():
   # This will lead to VTK object leaks.
   sys.exit(1)
   pass

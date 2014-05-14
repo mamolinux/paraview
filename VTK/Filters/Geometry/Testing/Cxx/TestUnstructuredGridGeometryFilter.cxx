@@ -49,7 +49,7 @@
 #include "vtkRenderWindow.h"
 #include "vtkRenderWindowInteractor.h"
 #include "vtkXMLUnstructuredGridReader.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkLookupTable.h"
 #include "vtkPolyData.h"
 #include "vtkUnstructuredGridGeometryFilter.h"

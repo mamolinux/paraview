@@ -62,7 +62,6 @@ vtkSMDoubleMapProperty::~vtkSMDoubleMapProperty()
 void vtkSMDoubleMapProperty::SetNumberOfComponents(unsigned int components)
 {
   this->Private->NumberOfComponents = components;
-  this->Modified();
 }
 
 //---------------------------------------------------------------------------
@@ -76,12 +75,8 @@ void vtkSMDoubleMapProperty::SetElement(vtkIdType index,
                                         double value)
 {
   std::vector<double> &vector = this->Private->GetVector(index);
-
-  if(vector[0] != value)
-    {
-    vector[0] = value;
-    this->Modified();
-    }
+  vector[0] = value;
+  this->Modified();
 }
 
 //---------------------------------------------------------------------------
@@ -89,12 +84,8 @@ void vtkSMDoubleMapProperty::SetElements(vtkIdType index,
                                          const double *values)
 {
   std::vector<double> &vector = this->Private->GetVector(index);
-
-  if(!std::equal(vector.begin(), vector.end(), values))
-    {
-    vector.assign(values, values + this->Private->NumberOfComponents);
-    this->Modified();
-    }
+  vector.assign(values, values + this->Private->NumberOfComponents);
+  this->Modified();
 }
 
 //---------------------------------------------------------------------------
@@ -103,12 +94,8 @@ void vtkSMDoubleMapProperty::SetElements(vtkIdType index,
                                          unsigned int numValues)
 {
   std::vector<double> &vector = this->Private->GetVector(index);
-
-  if(!std::equal(vector.begin(), vector.begin() + numValues, values))
-    {
-    vector.assign(values, values + numValues);
-    this->Modified();
-    }
+  vector.assign(values, values + numValues);
+  this->Modified();
 }
 
 //---------------------------------------------------------------------------
@@ -117,12 +104,8 @@ void vtkSMDoubleMapProperty::SetElementComponent(vtkIdType index,
                                                  double value)
 {
   std::vector<double> &vector = this->Private->GetVector(index);
-
-  if(vector[component] != value)
-    {
-    vector[component] = value;
-    this->Modified();
-    }
+  vector[component] = value;
+  this->Modified();
 }
 
 //---------------------------------------------------------------------------
@@ -150,11 +133,8 @@ double vtkSMDoubleMapProperty::GetElementComponent(vtkIdType index,
 //---------------------------------------------------------------------------
 void vtkSMDoubleMapProperty::RemoveElement(vtkIdType index)
 {
-  if(this->Private->Map.count(index) != 0)
-    {
-    this->Private->Map.erase(index);
-    this->Modified();
-    }
+  this->Private->Map.erase(index);
+  this->Modified();
 }
 
 //---------------------------------------------------------------------------
@@ -166,11 +146,8 @@ vtkIdType vtkSMDoubleMapProperty::GetNumberOfElements()
 //---------------------------------------------------------------------------
 void vtkSMDoubleMapProperty::ClearElements()
 {
-  if(!this->Private->Map.empty())
-    {
-    this->Private->Map.clear();
-    this->Modified();
-    }
+  this->Private->Map.clear();
+  this->Modified();
 }
 
 //---------------------------------------------------------------------------
@@ -321,8 +298,6 @@ int vtkSMDoubleMapProperty::LoadState(vtkPVXMLElement* element, vtkSMProxyLocato
       }
     }
 
-  this->Modified();
-
   return 1;
 }
 
@@ -344,28 +319,4 @@ void* vtkSMDoubleMapProperty::GetMapPointer()
 void vtkSMDoubleMapProperty::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
-}
-
-//---------------------------------------------------------------------------
-void vtkSMDoubleMapProperty::Copy(vtkSMProperty* src)
-{
-  vtkSMDoubleMapProperty *other = vtkSMDoubleMapProperty::SafeDownCast(src);
-  if(other &&
-     (other->Private->NumberOfComponents != this->Private->NumberOfComponents ||
-      other->Private->Map.size() != this->Private->Map.size() ||
-      !std::equal(other->Private->Map.begin(), other->Private->Map.end(), this->Private->Map.begin())))
-    {
-    this->Private->Map = other->Private->Map;
-    this->Private->NumberOfComponents = other->Private->NumberOfComponents;
-    this->Modified();
-    }
-
-  this->Superclass::Copy(src);
-}
-
-//---------------------------------------------------------------------------
-void vtkSMDoubleMapProperty::ResetToDefaultInternal()
-{
-  // map properties are always empty by default
-  this->ClearElements();
 }

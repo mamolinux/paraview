@@ -34,7 +34,7 @@
 #include <math.h>
 #endif
 #include <time.h>
-#include <cassert>
+#include <assert.h>
 #if !defined(__MWERKS__)
 #include <sys/types.h>
 #endif

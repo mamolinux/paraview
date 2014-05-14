@@ -134,7 +134,7 @@ static void vtkWrapPython_OverloadMethodDef(
 static void vtkWrapPython_OverloadMasterMethod(
   FILE *fp, const char *classname, int *overloadMap, int maxArgs,
   FunctionInfo **wrappedFunctions, int numberOfWrappedFunctions, int fnum,
-  int is_vtkobject, int all_legacy);
+  int numberOfOccurrences, int is_vtkobject, int all_legacy);
 
 /* output the MethodDef table for this class */
 static void vtkWrapPython_ClassMethodDef(
@@ -183,7 +183,7 @@ static char *vtkWrapPython_FormatString(
   FunctionInfo *currentFunction);
 
 /* weed out methods that will never be called */
-static void vtkWrapPython_RemovePrecededMethods(
+static void vtkWrapPython_RemovePreceededMethods(
   FunctionInfo *wrappedFunctions[],
   int numberWrapped, int fnum);
 
@@ -657,8 +657,7 @@ static void vtkWrapPython_DeclareVariables(
       }
 
     /* temps for arrays */
-    if (vtkWrap_IsArray(arg) || vtkWrap_IsNArray(arg) ||
-        vtkWrap_IsPODPointer(arg))
+    if (vtkWrap_IsArray(arg) || vtkWrap_IsNArray(arg))
       {
       storageSize = 4;
       if (!vtkWrap_IsConst(arg) &&
@@ -668,7 +667,7 @@ static void vtkWrapPython_DeclareVariables(
         vtkWrap_DeclareVariable(fp, arg, "save", i, VTK_WRAP_ARG);
         storageSize *= 2;
         }
-      if (arg->CountHint || vtkWrap_IsPODPointer(arg))
+      if (arg->CountHint)
         {
         fprintf(fp,
                 "  %s small%d[%d];\n",
@@ -703,64 +702,54 @@ static void vtkWrapPython_GetSizesForArrays(
   FILE *fp, FunctionInfo *theFunc, int is_vtkobject)
 {
   int i, j, n;
-  const char *indentation = "";
+  const char *ndnt;
   const char *mtwo;
-  ValueInfo *arg;
+
+  /* the indentation amount */
+  ndnt = (is_vtkobject ? "  " : "");
 
   n = vtkWrap_CountWrappedParameters(theFunc);
 
-  j = ((is_vtkobject && !theFunc->IsStatic) ? 1 : 0);
+  j = (is_vtkobject ? 1 : 0);
   for (i = 0; i < n; i++)
     {
-    arg = theFunc->Parameters[i];
-
-    if (arg->CountHint || vtkWrap_IsPODPointer(arg))
+    if (theFunc->Parameters[i]->CountHint)
       {
       if (j == 1)
         {
         fprintf(fp,
                 "  if (op)\n"
                 "    {\n");
-        indentation = "  ";
         }
       j += 2;
-      if (arg->CountHint)
-        {
-        fprintf(fp,
-              "%s  size%d = op->%s;\n",
-              indentation, i, arg->CountHint);
-        }
-      else
-        {
-        fprintf(fp,
-              "%s  size%d = ap.GetArgSize(%d);\n",
-              indentation, i, i);
-        }
+      fprintf(fp,
+              "  %ssize%d = op->%s;\n",
+              ((j & 1) != 0 ? "  " : ""), i,
+              theFunc->Parameters[i]->CountHint);
 
       /* for non-const arrays, alloc twice as much space */
       mtwo = "";
-      if (!vtkWrap_IsConst(arg) && !vtkWrap_IsSetVectorMethod(theFunc))
+      if (!vtkWrap_IsConst(theFunc->Parameters[i]) &&
+          !vtkWrap_IsSetVectorMethod(theFunc))
         {
         mtwo = "2*";
         }
 
       fprintf(fp,
-              "%s  temp%d = small%d;\n"
-              "%s  if (size%d > 4)\n"
-              "%s    {\n"
-              "%s    temp%d = new %s[%ssize%d];\n"
-              "%s    }\n",
-              indentation, i, i,
-              indentation, i,
-              indentation,
-              indentation, i, vtkWrap_GetTypeName(arg), mtwo, i,
-              indentation);
+              "  %stemp%d = small%d;\n"
+              "  %sif (size%d > 4)\n"
+              "    %s{\n"
+              "    %stemp%d = new %s[%ssize%d];\n"
+              "    %s}\n",
+              ndnt, i, i, ndnt, i, ndnt, ndnt,
+              i, vtkWrap_GetTypeName(theFunc->Parameters[i]), mtwo, i,
+              ndnt);
 
       if (*mtwo)
         {
         fprintf(fp,
-              "%s  save%d = &temp%d[size%d];\n",
-              indentation, i, i, i);
+              "  %ssave%d = &temp%d[size%d];\n",
+              ndnt, i, i, i);
         }
       }
     }
@@ -860,11 +849,6 @@ static void vtkWrapPython_GetSingleArgument(
             i, arg->NumberOfDimensions, i);
     }
   else if (vtkWrap_IsArray(arg))
-    {
-    fprintf(fp, "%sGetArray(%stemp%d, size%d)",
-            prefix, argname, i, i);
-    }
-  else if (vtkWrap_IsPODPointer(arg))
     {
     fprintf(fp, "%sGetArray(%stemp%d, size%d)",
             prefix, argname, i, i);
@@ -1323,8 +1307,7 @@ static char *vtkWrapPython_ArgCheckString(
       currPos += strlen(pythonname);
       }
 
-    else if (vtkWrap_IsArray(arg) || vtkWrap_IsNArray(arg) ||
-             vtkWrap_IsPODPointer(arg))
+    else if (vtkWrap_IsArray(arg) || vtkWrap_IsNArray(arg))
       {
       result[currPos++] = ' ';
       result[currPos++] = '*';
@@ -1357,7 +1340,7 @@ static char *vtkWrapPython_ArgCheckString(
  * The type closest to the native Python type wins.
  */
 
-void vtkWrapPython_RemovePrecededMethods(
+void vtkWrapPython_RemovePreceededMethods(
   FunctionInfo *wrappedFunctions[],
   int numberOfWrappedFunctions, int fnum)
 {
@@ -1367,7 +1350,6 @@ void vtkWrapPython_RemovePrecededMethods(
   FunctionInfo *sig2;
   ValueInfo *val1;
   ValueInfo *val2;
-  int dim1, dim2;
   int vote1 = 0;
   int vote2 = 0;
   int occ1, occ2;
@@ -1405,11 +1387,7 @@ void vtkWrapPython_RemovePrecededMethods(
             argmatch = 0;
             val1 = sig1->Parameters[i];
             val2 = sig2->Parameters[i];
-            dim1 = (val1->NumberOfDimensions > 0 ? val1->NumberOfDimensions :
-                    (vtkWrap_IsPODPointer(val1) || vtkWrap_IsArray(val1)));
-            dim2 = (val2->NumberOfDimensions > 0 ? val2->NumberOfDimensions :
-                    (vtkWrap_IsPODPointer(val2) || vtkWrap_IsArray(val2)));
-            if (dim1 != dim2)
+            if (val1->NumberOfDimensions != val2->NumberOfDimensions)
               {
               vote1 = 0;
               vote2 = 0;
@@ -1721,13 +1699,12 @@ void vtkWrapPython_SaveArrayArgs(FILE *fp, FunctionInfo *currentFunction)
     {
     arg = currentFunction->Parameters[i];
     n = arg->NumberOfDimensions;
-    if (n < 1 && (vtkWrap_IsArray(arg) || vtkWrap_IsPODPointer(arg)))
+    if (n < 1 && vtkWrap_IsArray(arg))
       {
       n = 1;
       }
 
-    if ((vtkWrap_IsArray(arg) || vtkWrap_IsNArray(arg) ||
-         vtkWrap_IsPODPointer(arg)) &&
+    if ((vtkWrap_IsArray(arg) || vtkWrap_IsNArray(arg)) &&
         (arg->Type & VTK_PARSE_CONST) == 0)
       {
       noneDone = 0;
@@ -1975,7 +1952,7 @@ static void vtkWrapPython_WriteBackToArgs(
     {
     arg = currentFunction->Parameters[i];
     n = arg->NumberOfDimensions;
-    if (n < 1 && (vtkWrap_IsArray(arg) || vtkWrap_IsPODPointer(arg)))
+    if (n < 1 && vtkWrap_IsArray(arg))
       {
       n = 1;
       }
@@ -1991,8 +1968,7 @@ static void vtkWrapPython_WriteBackToArgs(
               i, i);
       }
 
-    else if ((vtkWrap_IsArray(arg) || vtkWrap_IsNArray(arg) ||
-              vtkWrap_IsPODPointer(arg)) &&
+    else if ((vtkWrap_IsArray(arg) || vtkWrap_IsNArray(arg)) &&
              !vtkWrap_IsConst(arg) &&
              !vtkWrap_IsSetVectorMethod(currentFunction))
       {
@@ -2052,7 +2028,7 @@ static void vtkWrapPython_FreeAllocatedArrays(
     {
     arg = currentFunction->Parameters[i];
 
-    if (arg->CountHint || vtkWrap_IsPODPointer(arg))
+    if (arg->CountHint)
       {
       fprintf(fp,
               "  if (temp%d && temp%d != small%d)\n"
@@ -2188,11 +2164,10 @@ static void vtkWrapPython_OverloadMethodDef(
       }
 
     fprintf(fp,
-            "  {NULL, Py%s_%s%s, METH_VARARGS%s,\n"
+            "  {NULL, Py%s_%s%s, 1,\n"
             "   (char*)\"%s\"},\n",
             classname, wrappedFunctions[occ]->Name,
             occSuffix,
-            theOccurrence->IsStatic ? " | METH_STATIC" : "",
             vtkWrapPython_ArgCheckString(
               (is_vtkobject && !theOccurrence->IsStatic),
               wrappedFunctions[occ]));
@@ -2224,12 +2199,11 @@ static void vtkWrapPython_OverloadMethodDef(
 static void vtkWrapPython_OverloadMasterMethod(
   FILE *fp, const char *classname, int *overloadMap, int maxArgs,
   FunctionInfo **wrappedFunctions, int numberOfWrappedFunctions, int fnum,
-  int is_vtkobject, int all_legacy)
+  int numberOfOccurrences, int is_vtkobject, int all_legacy)
 {
   FunctionInfo *currentFunction;
-  FunctionInfo *theOccurrence;
   int overlap = 0;
-  int occ, occCounter;
+  int occ;
   int i;
   int foundOne;
   int any_static = 0;
@@ -2284,45 +2258,24 @@ static void vtkWrapPython_OverloadMasterMethod(
           "  switch(nargs)\n"
           "    {\n");
 
-  /* find all occurrences of this method */
-  occCounter = 0;
-  for (occ = fnum; occ < numberOfWrappedFunctions; occ++)
+  for (occ = 1; occ <= numberOfOccurrences; occ++)
     {
-    theOccurrence = wrappedFunctions[occ];
-
-    /* is it the same name */
-    if (theOccurrence->Name &&
-        strcmp(currentFunction->Name, theOccurrence->Name) == 0)
+    foundOne = 0;
+    for (i = 0; i <= maxArgs; i++)
       {
-      occCounter++;
-
-      foundOne = 0;
-      for (i = 0; i <= maxArgs; i++)
-        {
-        if (overloadMap[i] == occCounter)
-          {
-          if (!foundOne && theOccurrence->IsLegacy && !all_legacy)
-            {
-            fprintf(fp,
-                 "#if !defined(VTK_LEGACY_REMOVE)\n");
-            }
-          fprintf(fp,
-                  "    case %d:\n",
-                  i);
-          foundOne = 1;
-          }
-        }
-      if (foundOne)
+      if (overloadMap[i] == occ)
         {
         fprintf(fp,
-                "      return Py%s_%s_s%d(self, args);\n",
-                classname, currentFunction->Name, occCounter);
-        if (theOccurrence->IsLegacy && !all_legacy)
-          {
-          fprintf(fp,
-                "#endif\n");
-          }
+                "    case %d:\n",
+                i);
+        foundOne = 1;
         }
+      }
+    if (foundOne)
+      {
+      fprintf(fp,
+              "      return Py%s_%s_s%d(self, args);\n",
+              classname, currentFunction->Name, occ);
       }
     }
 
@@ -2554,7 +2507,7 @@ void vtkWrapPython_GenerateOneMethod(
     vtkWrapPython_OverloadMasterMethod(
       fp, classname, overloadMap, maxArgs,
       wrappedFunctions, numberOfWrappedFunctions,
-      fnum, is_vtkobject, all_legacy);
+      fnum, numberOfOccurrences, is_vtkobject, all_legacy);
     }
 
   /* set the legacy flag */
@@ -2641,7 +2594,7 @@ static void vtkWrapPython_GenerateMethods(
 
     /* check for type precedence, don't need a "float" method if a
        "double" method exists */
-    vtkWrapPython_RemovePrecededMethods(
+    vtkWrapPython_RemovePreceededMethods(
       wrappedFunctions, numberOfWrappedFunctions, fnum);
 
     /* if theFunc wasn't removed, process all its signatures */
@@ -2701,10 +2654,9 @@ static void vtkWrapPython_ClassMethodDef(
         comment, maxlen - strlen(signatures));
 
       fprintf(fp,
-              "  {(char*)\"%s\", Py%s_%s, METH_VARARGS%s,\n",
+              "  {(char*)\"%s\", Py%s_%s, 1,\n",
               wrappedFunctions[fnum]->Name, classname,
-              wrappedFunctions[fnum]->Name,
-              wrappedFunctions[fnum]->IsStatic ? " | METH_STATIC" : "");
+              wrappedFunctions[fnum]->Name);
 
       fprintf(fp,
               "   (char*)\"%s\\n\\n%s\"},\n",
@@ -2844,8 +2796,7 @@ static int vtkWrapPython_IsValueWrappable(
   else if (vtkWrap_IsPointer(val))
     {
     if (vtkWrap_IsCharPointer(val) ||
-        vtkWrap_IsVoidPointer(val) ||
-        vtkWrap_IsPODPointer(val))
+        vtkWrap_IsVoidPointer(val))
       {
       return 1;
       }
@@ -4221,11 +4172,7 @@ static void vtkWrapPython_GenerateSpecialType(
       "#define DECLARED_Py%s_Type\n"
       "#endif\n"
       "\n",
-#if defined(VTK_BUILD_SHARED_LIBS)
       supername, (is_external ? "VTK_ABI_IMPORT" : "VTK_ABI_EXPORT"),
-#else
-      supername, "VTK_ABI_EXPORT",
-#endif
       supername, supername);
     }
 

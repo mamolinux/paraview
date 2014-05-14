@@ -212,9 +212,12 @@ protected:
   virtual void mouseMoveEvent(QMouseEvent* ev);
   virtual void mouseReleaseEvent(QMouseEvent* ev);
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
   virtual void mouseDoubleClickEvent(QMouseEvent *ev);
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
 
   bool isMinimumSliderDown()const;
   bool isMaximumSliderDown()const;

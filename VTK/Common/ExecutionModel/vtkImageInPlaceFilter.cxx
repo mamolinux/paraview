@@ -108,7 +108,7 @@ void vtkImageInPlaceFilter::CopyData(vtkImageData *inData,
   inIncZ *= size;
   outIncZ *= size;
 
-  // Loop through output pixels
+  // Loop through ouput pixels
   for (idxZ = 0; idxZ <= maxZ; idxZ++)
     {
     for (idxY = 0; idxY <= maxY; idxY++)

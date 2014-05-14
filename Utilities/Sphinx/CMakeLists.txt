@@ -32,7 +32,7 @@ configure_file(config/conf.py.in config/conf.py @ONLY)
 # since this CMakeLists.txt file is added at the end of the top-level
 # CMakeLists.txt file, that indeed is true.
 add_custom_target(ParaViewPythonDoc
-  COMMAND $<TARGET_FILE:pvpython>
+  COMMAND ${PYTHON_EXECUTABLE}
           "${CMAKE_CURRENT_SOURCE_DIR}/sphinx_apidoc.py"
           -o "${CMAKE_CURRENT_BINARY_DIR}/config"
           "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/site-packages/paraview"

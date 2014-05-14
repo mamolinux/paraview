@@ -167,8 +167,7 @@ int vtkTextSourceRepresentation::ProcessViewRequest(
     {
     vtkPVRenderView::SetPiece(inInfo, this, 
       this->CacheKeeper->GetOutputDataObject(0));
-    vtkPVRenderView::SetDeliverToClientAndRenderingProcesses(inInfo, this,
-      /*deliver_to_client=*/ true, /*gather_before_delivery=*/ false);
+    vtkPVRenderView::SetDeliverToAllProcesses(inInfo, this, true);
     }
   else if (request_type == vtkPVView::REQUEST_RENDER())
     {

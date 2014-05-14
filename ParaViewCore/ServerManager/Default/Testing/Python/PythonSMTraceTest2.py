@@ -4,12 +4,12 @@
 
 from paraview.simple import *
 from paraview import smstate
-from paraview import smtesting
+import SMPythonTesting
 import sys
 
 # Process command line args and get temp dir
-smtesting.ProcessCommandLineArguments()
-tempDir = smtesting.TempDir
+SMPythonTesting.ProcessCommandLineArguments()
+tempDir = SMPythonTesting.TempDir
 
 def fail(message):
     raise Exception(message)

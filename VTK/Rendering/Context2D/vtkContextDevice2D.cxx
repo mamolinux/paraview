@@ -23,7 +23,7 @@
 
 
 #include "vtkObjectFactory.h"
-#include <cassert>
+#include <assert.h>
 
 vtkContextDevice2D::vtkContextDevice2D()
 {

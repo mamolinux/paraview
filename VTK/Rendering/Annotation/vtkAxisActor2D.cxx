@@ -115,14 +115,20 @@ vtkAxisActor2D::vtkAxisActor2D()
 //----------------------------------------------------------------------------
 vtkAxisActor2D::~vtkAxisActor2D()
 {
-  delete [] this->LabelFormat;
-  this->LabelFormat = NULL;
+  if (this->LabelFormat)
+    {
+    delete [] this->LabelFormat;
+    this->LabelFormat = NULL;
+    }
 
   this->TitleMapper->Delete();
   this->TitleActor->Delete();
 
-  delete [] this->Title;
-  this->Title = NULL;
+  if (this->Title)
+    {
+    delete [] this->Title;
+    this->Title = NULL;
+    }
 
   if (this->LabelMappers != NULL )
     {
@@ -388,7 +394,7 @@ void vtkAxisActor2D::BuildAxis(vtkViewport *viewport)
   double *xp1, *xp2, len=0.0;
   if ( this->SizeFontRelativeToAxis )
     {
-    xp1 = this->PositionCoordinate->GetComputedDoubleViewportValue(viewport);
+    xp1 = this->PositionCoordinate->GetComputedDoubleDisplayValue(viewport);
     xp2 = this->Position2Coordinate->GetComputedDoubleViewportValue(viewport);
     len = sqrt((xp2[0]-xp1[0])*(xp2[0]-xp1[0]) + (xp2[1]-xp1[1])*(xp2[1]-xp1[1]));
     }

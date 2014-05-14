@@ -21,11 +21,7 @@
     <number>0</number>
    </property>
    <item>
-    <widget class="pqLineEdit" name="Function">
-     <property name="resetCursorPositionOnEditingFinished" stdset="0">
-      <bool>false</bool>
-     </property>
-    </widget>
+    <widget class="pqLineEdit" name="Function"/>
    </item>
    <item>
     <layout class="QHBoxLayout" name="horizontalLayout_2">

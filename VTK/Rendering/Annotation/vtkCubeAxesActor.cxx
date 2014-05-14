@@ -23,7 +23,6 @@
 #include "vtkFollower.h"
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
-#include "vtkProp3DAxisFollower.h"
 #include "vtkProperty.h"
 #include "vtkStringArray.h"
 #include "vtkTextProperty.h"
@@ -82,16 +81,10 @@ vtkCubeAxesActor::vtkCubeAxesActor() : vtkActor()
     this->TitleTextProperty[i] = vtkTextProperty::New();
     this->TitleTextProperty[i]->SetColor(1.,1.,1.);
     this->TitleTextProperty[i]->SetFontFamilyToArial();
-    this->TitleTextProperty[i]->SetFontSize(18.);
-    this->TitleTextProperty[i]->SetVerticalJustificationToCentered();
-    this->TitleTextProperty[i]->SetJustificationToCentered();
 
     this->LabelTextProperty[i] = vtkTextProperty::New();
     this->LabelTextProperty[i]->SetColor(1.,1.,1.);
     this->LabelTextProperty[i]->SetFontFamilyToArial();
-    this->LabelTextProperty[i]->SetFontSize(14.);
-    this->LabelTextProperty[i]->SetVerticalJustificationToBottom();
-    this->LabelTextProperty[i]->SetJustificationToLeft();
     }
 
   // Axis lines
@@ -181,37 +174,25 @@ vtkCubeAxesActor::vtkCubeAxesActor() : vtkActor()
 
     // Pass information to axes followers.
     vtkAxisFollower* follower = this->XAxes[i]->GetTitleActor();
+    follower->SetAxis(this->XAxes[i]);
     follower->SetEnableDistanceLOD( this->EnableDistanceLOD );
     follower->SetDistanceLODThreshold( this->DistanceLODThreshold );
     follower->SetEnableViewAngleLOD( this->EnableViewAngleLOD );
     follower->SetViewAngleLODThreshold( this->ViewAngleLODThreshold );
-    vtkProp3DAxisFollower* axisFollower = this->XAxes[i]->GetTitleProp3D();
-    axisFollower->SetEnableDistanceLOD( this->EnableDistanceLOD );
-    axisFollower->SetDistanceLODThreshold( this->DistanceLODThreshold );
-    axisFollower->SetEnableViewAngleLOD( this->EnableViewAngleLOD );
-    axisFollower->SetViewAngleLODThreshold( this->ViewAngleLODThreshold );
 
     follower = this->YAxes[i]->GetTitleActor();
+    follower->SetAxis(this->YAxes[i]);
     follower->SetEnableDistanceLOD( this->EnableDistanceLOD );
     follower->SetDistanceLODThreshold( this->DistanceLODThreshold );
     follower->SetEnableViewAngleLOD( this->EnableViewAngleLOD );
     follower->SetViewAngleLODThreshold( this->ViewAngleLODThreshold );
-    axisFollower = this->YAxes[i]->GetTitleProp3D();
-    axisFollower->SetEnableDistanceLOD( this->EnableDistanceLOD );
-    axisFollower->SetDistanceLODThreshold( this->DistanceLODThreshold );
-    axisFollower->SetEnableViewAngleLOD( this->EnableViewAngleLOD );
-    axisFollower->SetViewAngleLODThreshold( this->ViewAngleLODThreshold );
 
     follower = this->ZAxes[i]->GetTitleActor();
+    follower->SetAxis(this->ZAxes[i]);
     follower->SetEnableDistanceLOD( this->EnableDistanceLOD );
     follower->SetDistanceLODThreshold( this->DistanceLODThreshold );
     follower->SetEnableViewAngleLOD( this->EnableViewAngleLOD );
     follower->SetViewAngleLODThreshold( this->ViewAngleLODThreshold );
-    axisFollower = this->ZAxes[i]->GetTitleProp3D();
-    axisFollower->SetEnableDistanceLOD( this->EnableDistanceLOD );
-    axisFollower->SetDistanceLODThreshold( this->DistanceLODThreshold );
-    axisFollower->SetEnableViewAngleLOD( this->EnableViewAngleLOD );
-    axisFollower->SetViewAngleLODThreshold( this->ViewAngleLODThreshold );
     }
 
   this->XTitle = new char[7];
@@ -336,24 +317,6 @@ vtkCubeAxesActor::vtkCubeAxesActor() : vtkActor()
     }
   this->LabelScale = -1.0;
   this->TitleScale = -1.0;
-}
-
-// *************************************************************************
-void vtkCubeAxesActor::SetUseTextActor3D( int val )
-{
-  for( int i = 0 ; i < NUMBER_OF_ALIGNED_AXIS ; ++ i )
-    {
-    this->XAxes[i]->SetUseTextActor3D( val );
-    this->YAxes[i]->SetUseTextActor3D( val );
-    this->ZAxes[i]->SetUseTextActor3D( val );
-    }
-}
-
-// *************************************************************************
-int vtkCubeAxesActor::GetUseTextActor3D()
-{
-  // It is assumed that all axes have the same value
-  return this->XAxes[0]->GetUseTextActor3D();
 }
 
 void vtkCubeAxesActor::SetUse2DMode( int val )
@@ -481,41 +444,71 @@ vtkCubeAxesActor::~vtkCubeAxesActor()
     this->LabelTextProperty[i] = NULL;
     }
 
-  delete [] this->XLabelFormat;
-  this->XLabelFormat = NULL;
+  if (this->XLabelFormat)
+    {
+    delete [] this->XLabelFormat;
+    this->XLabelFormat = NULL;
+    }
 
-  delete [] this->YLabelFormat;
-  this->YLabelFormat = NULL;
+  if (this->YLabelFormat)
+    {
+    delete [] this->YLabelFormat;
+    this->YLabelFormat = NULL;
+    }
 
-  delete [] this->ZLabelFormat;
-  this->ZLabelFormat = NULL;
+  if (this->ZLabelFormat)
+    {
+    delete [] this->ZLabelFormat;
+    this->ZLabelFormat = NULL;
+    }
 
-  delete [] this->XTitle;
-  this->XTitle = NULL;
+  if (this->XTitle)
+    {
+    delete [] this->XTitle;
+    this->XTitle = NULL;
+    }
+  if (this->YTitle)
+    {
+    delete [] this->YTitle;
+    this->YTitle = NULL;
+    }
+  if (this->ZTitle)
+    {
+    delete [] this->ZTitle;
+    this->ZTitle = NULL;
+    }
 
-  delete [] this->YTitle;
-  this->YTitle = NULL;
+  if (this->XUnits)
+    {
+    delete [] this->XUnits;
+    this->XUnits = NULL;
+    }
+  if (this->YUnits)
+    {
+    delete [] this->YUnits;
+    this->YUnits = NULL;
+    }
+  if (this->ZUnits)
+    {
+    delete [] this->ZUnits;
+    this->ZUnits = NULL;
+    }
 
-  delete [] this->ZTitle;
-  this->ZTitle = NULL;
-
-  delete [] this->XUnits;
-  this->XUnits = NULL;
-
-  delete [] this->YUnits;
-  this->YUnits = NULL;
-
-  delete [] this->ZUnits;
-  this->ZUnits = NULL;
-
-  delete [] this->ActualXLabel;
-  this->ActualXLabel = NULL;
-
-  delete [] this->ActualYLabel;
-  this->ActualYLabel = NULL;
-
-  delete [] this->ActualZLabel;
-  this->ActualZLabel = NULL;
+  if (this->ActualXLabel)
+    {
+    delete [] this->ActualXLabel;
+    this->ActualXLabel = NULL;
+    }
+  if (this->ActualYLabel)
+    {
+    delete [] this->ActualYLabel;
+    this->ActualYLabel = NULL;
+    }
+  if (this->ActualZLabel)
+    {
+    delete [] this->ActualZLabel;
+    this->ActualZLabel = NULL;
+    }
 }
 
 // *************************************************************************
@@ -2109,7 +2102,7 @@ void vtkCubeAxesActor::AutoScale(vtkViewport *viewport, vtkAxisActor *axis[NUMBE
                           this->ScreenSize,
                           labelActors[j]->GetPosition());
 
-      axis[i]->SetLabelScale(j, newLabelScale);
+      labelActors[j]->SetScale(newLabelScale);
       }
     }
 }
@@ -2334,23 +2327,35 @@ vtkTextProperty* vtkCubeAxesActor::GetLabelTextProperty(int axis)
 // ****************************************************************************
 //  Set axes and screen size of the labels.
 // ****************************************************************************
-void vtkCubeAxesActor::UpdateLabels(vtkAxisActor **axis, int vtkNotUsed(index))
+void vtkCubeAxesActor::UpdateLabels(vtkAxisActor **axis, int index)
   {
   for (int i = 0; i < NUMBER_OF_ALIGNED_AXIS; i++)
     {
     int numberOfLabelsBuild = axis[i]->GetNumberOfLabelsBuilt();
     vtkAxisFollower **labelActors = axis[i]->GetLabelActors();
-    vtkProp3DAxisFollower **labelProps = axis[i]->GetLabelProps3D();
     for(int k=0; k < numberOfLabelsBuild; ++k)
       {
+      if(index == 0)
+        {
+        labelActors[k]->SetAxis(this->XAxes[i]);
+        }
+      else if(index == 1)
+        {
+        labelActors[k]->SetAxis(this->YAxes[i]);
+        }
+      else if(index == 2)
+        {
+        labelActors[k]->SetAxis(this->ZAxes[i]);
+        }
+      else
+        {
+        // Do nothing.
+        }
+
       labelActors[k]->SetEnableDistanceLOD( this->EnableDistanceLOD );
       labelActors[k]->SetDistanceLODThreshold( this->DistanceLODThreshold );
       labelActors[k]->SetEnableViewAngleLOD( this->EnableViewAngleLOD );
       labelActors[k]->SetViewAngleLODThreshold( this->ViewAngleLODThreshold );
-      labelProps[k]->SetEnableDistanceLOD( this->EnableDistanceLOD );
-      labelProps[k]->SetDistanceLODThreshold( this->DistanceLODThreshold );
-      labelProps[k]->SetEnableViewAngleLOD( this->EnableViewAngleLOD );
-      labelProps[k]->SetViewAngleLODThreshold( this->ViewAngleLODThreshold );
       }
     }
   }

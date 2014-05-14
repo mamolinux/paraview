@@ -49,7 +49,7 @@ public:
 
   // Equivalent set ids are reassinged to be sequential.
   // You cannot add anymore equivalences after this is called.
-  virtual int ResolveEquivalences();
+  int ResolveEquivalences();
 
   void DeepCopy(vtkEquivalenceSet* in);
 
@@ -67,8 +67,7 @@ public:
   // We should fix the pointer API and hide this ivar.
   int Resolved;
 
-  int GetReference(int memberId);
-protected:
+private:
   vtkEquivalenceSet();
   ~vtkEquivalenceSet();
 
@@ -79,6 +78,7 @@ protected:
   vtkIntArray *EquivalenceArray;
 
   // Return the id of the equivalent set.
+  int GetReference(int memberId);
   void EquateInternal(int id1, int id2);
 
 private:

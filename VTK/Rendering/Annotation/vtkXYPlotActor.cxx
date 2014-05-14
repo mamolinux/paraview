@@ -2821,7 +2821,10 @@ void vtkXYPlotActor::SetXLabelFormat( const char* _arg )
     return;
     }
 
-  delete [] this->XLabelFormat;
+  if ( this->XLabelFormat )
+    {
+    delete [] this->XLabelFormat;
+    }
 
   if (_arg )
     {
@@ -2851,7 +2854,10 @@ void vtkXYPlotActor::SetYLabelFormat( const char* _arg )
     return;
     }
 
-  delete [] this->YLabelFormat;
+  if ( this->YLabelFormat )
+    {
+    delete [] this->YLabelFormat;
+    }
 
   if (_arg )
     {

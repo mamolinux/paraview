@@ -309,9 +309,8 @@ vtkObjectFactory* vtkLoad()                     \
   VTK_OBJECT_FACTORY_NEW_BODY(thisClass)
 #elif defined(VTK_DEBUG_LEAKS)
 # define VTK_STANDARD_NEW_BODY(thisClass) \
-  thisClass *result = new thisClass; \
-  vtkObjectFactory::ConstructInstance(result->GetClassName()); \
-  return result;
+  vtkObjectFactory::ConstructInstance(#thisClass); \
+  return new thisClass;
 #else
 # define VTK_STANDARD_NEW_BODY(thisClass) \
   return new thisClass;

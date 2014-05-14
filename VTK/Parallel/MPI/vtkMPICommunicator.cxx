@@ -29,7 +29,7 @@
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
 #include <vector>
-#include <cassert>
+#include <assert.h>
 
 static inline void  vtkMPICommunicatorDebugBarrier(MPI_Comm* handle)
 {

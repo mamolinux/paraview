@@ -21,7 +21,7 @@
 
 #include "vtkBridgePointIteratorOnCell.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include "vtkObjectFactory.h"
 #include "vtkBridgeDataSet.h"

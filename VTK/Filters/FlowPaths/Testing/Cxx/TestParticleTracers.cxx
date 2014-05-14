@@ -31,7 +31,7 @@
 #include "vtkFloatArray.h"
 #include "vtkSmartPointer.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
-#include <cassert>
+#include <assert.h>
 #include <vector>
 using namespace std;
 

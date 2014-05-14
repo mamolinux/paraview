@@ -1,1 +1,1 @@
-vtk_add_test_tcl(TestQuadricLODActor)
+add_test_tcl(TestQuadricLODActor Hybrid)

@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 add_test_python(Hyper.py Graphics)
 add_test_python(HyperScalarBar.py Graphics)
 add_test_python(KlineBottle.py Graphics)
@@ -27,6 +30,7 @@ if (VTK_DATA_ROOT)
   add_test_python1(contour3DAll.py Baseline/Graphics)
   add_test_python1(sync3dAll.py Baseline/Graphics)
 endif ()
+<<<<<<< HEAD
 =======
 vtk_add_test_python(Hyper.py)
 vtk_add_test_python(HyperScalarBar.py)
@@ -54,3 +58,5 @@ vtk_add_test_python(contour2DAll.py NO_RT)
 vtk_add_test_python(contour3DAll.py NO_RT)
 vtk_add_test_python(sync3dAll.py NO_RT)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b

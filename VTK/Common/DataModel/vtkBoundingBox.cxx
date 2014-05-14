@@ -15,7 +15,7 @@
 #include "vtkBoundingBox.h"
 #include <vtkMath.h>
 #include <vtkPlane.h>
-#include <cassert>
+#include <assert.h>
 #include <math.h>
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 if (VTK_DATA_ROOT)
   add_test_python(EnSight6Elements.py Graphics)
   add_test_python(EnSight6OfficeBin.py Graphics)
@@ -23,6 +26,7 @@ if (VTK_DATA_ROOT)
   add_test_python(EnSightSelectArrays.py Graphics)
   add_test_python(nacaBinary.py Graphics)
 endif()
+<<<<<<< HEAD
 =======
 vtk_add_test_python(EnSight6Elements.py)
 vtk_add_test_python(EnSight6OfficeBin.py)
@@ -47,3 +51,5 @@ vtk_add_test_python(EnSightRectGridBin.py)
 vtk_add_test_python(EnSightSelectArrays.py)
 vtk_add_test_python(nacaBinary.py)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b

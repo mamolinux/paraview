@@ -50,6 +50,9 @@ set(Module_SRCS
   pqCollaborationManager.cxx
   pqCollaborationManager.h
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
   pqColorButtonEventPlayer.cxx
   pqColorButtonEventPlayer.h
   pqColorButtonEventTranslator.cxx
@@ -58,8 +61,11 @@ set(Module_SRCS
   pqColorDialogEventPlayer.h
   pqColorDialogEventTranslator.cxx
   pqColorDialogEventTranslator.h
+<<<<<<< HEAD
 =======
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
   pqComparativeContextView.cxx
   pqComparativeContextView.h
   pqComparativeRenderView.cxx
@@ -262,12 +268,18 @@ set (Module_MOC_HDRS
   pqCollaborationEventPlayer.h
   pqCollaborationManager.h
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
   pqColorButtonEventPlayer.h
   pqColorButtonEventTranslator.h
   pqColorDialogEventPlayer.h
   pqColorDialogEventTranslator.h
+<<<<<<< HEAD
 =======
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
   pqComparativeContextView.h
   pqComparativeRenderView.h
   pqComparativeXYBarChartView.h
@@ -354,14 +366,20 @@ set (Module_RESOURCE_FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/Resources/pqCore.qrc"
 )
 
-if (PARAVIEW_ENABLE_PYTHON AND PARAVIEW_ENABLE_MATPLOTLIB)
-  list (APPEND Module_SRCS
-    pqPythonView.cxx
-    pqPythonView.h
-    )
-  list (APPEND Module_MOC_HDRS
-    pqPythonView.h
-    )
+
+if (PARAVIEW_ENABLE_PYTHON)
+# list (APPEND Module_SRCS
+#   pqPythonEventSourceImage.cxx
+#   pqPythonEventSourceImage.h)
+
+# list (APPEND Module_MOC_HDRS
+#   pqPythonEventSourceImage.h)
+
+# include_directories(
+#   "${VTK_SOURCE_DIR}/Wrapping/Python"
+#   "${VTK_BINARY_DIR}/Wrapping/Python"
+#   "${PYTHON_INCLUDE_PATH}"
+#   )
 endif()
 
 
@@ -398,13 +416,13 @@ vtk_module_library(${vtk-module}
   ${__Module_RESOURCE_SRCS}
   ${__Module_MOC_SRCS}
   ${__Module_UI_SRCS})
-target_link_libraries(${vtk-module} LINK_PUBLIC ${QT_LIBRARIES})
+target_link_libraries(${vtk-module} ${QT_LIBRARIES})
 
 #IF (NOT PV_INSTALL_NO_DEVELOPMENT)
 #  # Headers
 #  GLOB_INSTALL_DEVELOPMENT(
 #      ${CMAKE_CURRENT_SOURCE_DIR}
-#      ${PV_INSTALL_INCLUDE_DIR}
+#      ${PV_INSTALL_INCLUDE_DIR} 
 #      "*.h;*.hxx;*.txx")
 #  INSTALL(
 #      FILES ${dynamicHeaders}
@@ -412,12 +430,12 @@ target_link_libraries(${vtk-module} LINK_PUBLIC ${QT_LIBRARIES})
 #      COMPONENT Development)
 #  # QT resources
 #  SET(resPath "${CMAKE_CURRENT_SOURCE_DIR}/Resources/UI")
-#  GLOB_INSTALL_DEVELOPMENT(
+#  GLOB_INSTALL_DEVELOPMENT( 
 #    "${CMAKE_CURRENT_SOURCE_DIR}"
 #    "${PV_INSTALL_INCLUDE_DIR}/Qt/Core/Resources/UI"
 #    "${resPath}/*.ui")
 #  SET(resPath "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Icons")
-#  GLOB_INSTALL_DEVELOPMENT(
+#  GLOB_INSTALL_DEVELOPMENT( 
 #    "${CMAKE_CURRENT_SOURCE_DIR}"
 #    "${PV_INSTALL_INCLUDE_DIR}/Qt/Core/Resources/Icons"
 #    "${resPath}/*.ico;${resPath}/*.png;${resPath}/*.svg;${resPath}/*.xpm;${resPath}/*.rc")

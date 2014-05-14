@@ -164,7 +164,6 @@ int vtkSelectPolyData::RequestData(
     {
     vtkErrorMacro("This filter operates on surface primitives");
     tf->Delete();
-    triMesh->UnRegister(this);
     return 1;
     }
 
@@ -234,38 +233,25 @@ int vtkSelectPolyData::RequestData(
       for (j=0; j<numNei; j++)
         {
         neiId = neighbors->GetId(j);
-        if ( neiId == nextId )
+        inPts->GetPoint(neiId, neiX);
+        for (k=0; k<3; k++)
           {
-          closest = neiId;
-          break;
+          dir[k] = neiX[k] - x[k];
           }
-        else
+        if ( neiId != prevId && vtkMath::Dot(dir,vec) > 0.0 ) //candidate
           {
-          inPts->GetPoint(neiId, neiX);
-          for (k=0; k<3; k++)
+          dist2 = vtkLine::DistanceToLine(neiX, x0, x1);
+          if ( dist2 < closestDist2 )
             {
-            dir[k] = neiX[k] - x[k];
+            closest = neiId;
+            closestDist2 = dist2;
             }
-          if ( neiId != prevId && vtkMath::Dot(dir,vec) > 0.0 ) //candidate
-            {
-            dist2 = vtkLine::DistanceToLine(neiX, x0, x1);
-            if ( dist2 < closestDist2 )
-              {
-              closest = neiId;
-              closestDist2 = dist2;
-              }
-            }//in direction of line
-          }
+          }//in direction of line
         }//for all neighbors
 
       if ( closest < 0 )
         {
         vtkErrorMacro(<<"Can't follow edge");
-        triMesh->UnRegister(this);
-        this->Mesh->Delete();
-        neighbors->Delete();
-        edgeIds->Delete();
-        loopIds->Delete();
         return 1;
         }
       else

@@ -41,14 +41,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqView.h"
 #include "vtkCommand.h"
 #include "vtkPVGenericRenderWindowInteractor.h"
+#include "vtkPVStreamingMacros.h"
 #include "vtkPVView.h"
 #include "vtkSMRenderViewProxy.h"
 #include "vtkSMSession.h"
-
-// #define PV_DEBUG_STREAMING
-#include "vtkPVStreamingMacros.h"
-
-static const int PQ_STREAMING_INTERVAL=1000;
 
 class pqStreamingTestingEventPlayer : public pqWidgetEventPlayer
 {
@@ -121,34 +117,34 @@ pqViewStreamingBehavior::~pqViewStreamingBehavior()
 //-----------------------------------------------------------------------------
 void pqViewStreamingBehavior::onViewAdded(pqView* view)
 {
-  vtkSMRenderViewProxy* rvProxy =
-    vtkSMRenderViewProxy::SafeDownCast(view->getProxy());
-  if (rvProxy)
+  if (vtkSMRenderViewProxy::SafeDownCast(view->getProxy()))
     {
-    rvProxy->AddObserver(vtkCommand::UpdateDataEvent,
+    view->getProxy()->AddObserver(
+      vtkCommand::UpdateDataEvent,
       this, &pqViewStreamingBehavior::onViewUpdated);
-    rvProxy->GetInteractor()->AddObserver(
-      vtkCommand::StartInteractionEvent,
-      this, &pqViewStreamingBehavior::onStartInteractionEvent);
-    rvProxy->GetInteractor()->AddObserver(
-      vtkCommand::EndInteractionEvent,
-      this, &pqViewStreamingBehavior::onEndInteractionEvent);
     }
 }
 //-----------------------------------------------------------------------------
 void pqViewStreamingBehavior::onViewUpdated(
-  vtkObject* vtkNotUsed(caller), unsigned long, void*)
+  vtkObject* caller, unsigned long, void*)
 {
   // every time the view "updates", we may have to stream new data and hence we
   // restart the streaming loop.
+  vtkSMRenderViewProxy* rvProxy = vtkSMRenderViewProxy::SafeDownCast(caller);
   if (vtkPVView::GetEnableStreaming())
     {
     vtkStreamingStatusMacro("View updated. Restarting streaming loop.");
     this->Pass = 0;
     if (!this->DisableAutomaticUpdates)
       {
-      this->Timer.start(PQ_STREAMING_INTERVAL);
+      this->Timer.start(1000);
       }
+    rvProxy->GetInteractor()->AddObserver(
+      vtkCommand::StartInteractionEvent,
+      this, &pqViewStreamingBehavior::onStartInteractionEvent);
+    rvProxy->GetInteractor()->AddObserver(
+      vtkCommand::EndInteractionEvent,
+      this, &pqViewStreamingBehavior::onEndInteractionEvent);
     }
 }
 
@@ -170,14 +166,6 @@ void pqViewStreamingBehavior::onEndInteractionEvent()
     {
     vtkStreamingStatusMacro("Resuming updates since done interacting.");
     }
-  else
-    {
-    if (vtkPVView::GetEnableStreaming())
-      {
-      this->Timer.start(PQ_STREAMING_INTERVAL);
-      vtkStreamingStatusMacro("View interaction changed. Restart streaming loop.");
-      }
-    }
 }
 
 //-----------------------------------------------------------------------------
@@ -188,21 +176,11 @@ void pqViewStreamingBehavior::onTimeout()
     {
     vtkSMRenderViewProxy* rvProxy = vtkSMRenderViewProxy::SafeDownCast(
       view->getProxy());
-    if(rvProxy == NULL)
-      {
-      // Not the valid active view. Then do nothing
-      return;
-      }
-
-    if (!rvProxy)
-      {
-      return;
-      }
 
     if (rvProxy->GetSession()->GetPendingProgress() ||
       view->getServer()->isProcessingPending() || this->DelayUpdate)
       {
-      this->Timer.start(PQ_STREAMING_INTERVAL);
+      this->Timer.start(1000);
       }
     else
       {
@@ -240,7 +218,7 @@ void pqViewStreamingBehavior::stopAutoUpdates()
 void pqViewStreamingBehavior::resumeAutoUpdates()
 {
   vtkStreamingStatusMacro("Resuming automatic updates.");
-  this->Timer.start(PQ_STREAMING_INTERVAL);
+  this->Timer.start(1000);
   this->DisableAutomaticUpdates = false;
 }
 

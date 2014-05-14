@@ -35,7 +35,7 @@
 #include "vtkTransform.h"
 #include "vtkTrivialProducer.h"
 
-#include <cassert>
+#include <assert.h>
 #include <vector>
 
 // Return NULL if no override is supplied.

@@ -92,8 +92,8 @@ vtkLinearRayIntegratorTransferFunction::vtkLinearRayIntegratorTransferFunction()
 
 vtkLinearRayIntegratorTransferFunction::~vtkLinearRayIntegratorTransferFunction()
 {
-  delete[] this->ControlPoints;
-  delete[] this->Colors;
+  if (this->ControlPoints) delete[] this->ControlPoints;
+  if (this->Colors) delete[] this->Colors;
 }
 
 static const double huebends[6] = {
@@ -219,8 +219,8 @@ void vtkLinearRayIntegratorTransferFunction::GetTransferFunction(
     }
 
   // Now record control points and colors.
-  delete[] this->ControlPoints;
-  delete[] this->Colors;
+  if (this->ControlPoints) delete[] this->ControlPoints;
+  if (this->Colors) delete[] this->Colors;
   this->NumControlPoints = static_cast<int>(cpset.size());
   this->ControlPoints = new double[this->NumControlPoints];
   this->Colors = new acolor[this->NumControlPoints];
@@ -272,8 +272,8 @@ void vtkLinearRayIntegratorTransferFunction::GetTransferFunction(
     }
 
   // Now record control points and colors.
-  delete[] this->ControlPoints;
-  delete[] this->Colors;
+  if (this->ControlPoints) delete[] this->ControlPoints;
+  if (this->Colors) delete[] this->Colors;
   this->NumControlPoints = static_cast<int>(cpset.size());
   this->ControlPoints = new double[this->NumControlPoints];
   this->Colors = new acolor[this->NumControlPoints];

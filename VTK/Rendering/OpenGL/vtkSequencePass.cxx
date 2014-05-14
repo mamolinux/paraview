@@ -15,7 +15,7 @@
 
 #include "vtkSequencePass.h"
 #include "vtkObjectFactory.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkRenderPassCollection.h"
 
 vtkStandardNewMacro(vtkSequencePass);

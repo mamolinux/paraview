@@ -41,7 +41,7 @@
 #include <vtksys/SystemTools.hxx>
 #include <vtksys/ios/sstream>
 
-#include <cassert>
+#include <assert.h>
 #include <string.h>
 
 #include <sql.h>

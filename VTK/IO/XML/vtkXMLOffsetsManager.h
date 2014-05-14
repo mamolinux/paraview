@@ -45,7 +45,7 @@
 
 #include "vtkSystemIncludes.h"
 #include <vector>
-#include <cassert>
+#include <assert.h>
 
 //----------------------------------------------------------------------------
 class OffsetsManager
@@ -55,6 +55,9 @@ public:
   OffsetsManager()
     {
       this->LastMTime = static_cast<unsigned long>(-1); //almost invalid state
+    }
+  ~OffsetsManager()
+    {
     }
   void Allocate(int numTimeStep)
     {

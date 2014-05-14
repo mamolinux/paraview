@@ -100,11 +100,16 @@ vtkLeaderActor2D::~vtkLeaderActor2D()
   this->LabelMapper->Delete();
   this->LabelActor->Delete();
 
-  delete [] this->Label;
-  this->Label = NULL;
-
-  delete [] this->LabelFormat;
-  this->LabelFormat = NULL;
+  if (this->Label)
+    {
+    delete [] this->Label;
+    this->Label = NULL;
+    }
+  if (this->LabelFormat)
+    {
+    delete [] this->LabelFormat;
+    this->LabelFormat = NULL;
+    }
 
   this->LeaderPoints->Delete();
   this->LeaderLines->Delete();

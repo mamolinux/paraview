@@ -96,8 +96,7 @@ int vtkActor2D::RenderOverlay(vtkViewport* viewport)
       if (renderWindow->GetCapturingGL2PSSpecialProps())
         {
         if (this->IsA("vtkTextActor") ||
-            (this->Mapper && (this->Mapper->IsA("vtkTextMapper") ||
-                              this->Mapper->IsA("vtkLabeledDataMapper"))))
+            (this->Mapper && this->Mapper->IsA("vtkTextMapper")))
           {
           renderer->CaptureGL2PSSpecialProp(this);
           }

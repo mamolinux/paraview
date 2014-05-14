@@ -78,7 +78,7 @@ typedef struct _vtkSortValues {
 
 extern "C"
 {
-  static int vtkCompareBackToFront(const void *val1, const void *val2)
+  int vtkCompareBackToFront(const void *val1, const void *val2)
   {
     if (((vtkSortValues *)val1)->z > ((vtkSortValues *)val2)->z)
       {
@@ -97,7 +97,7 @@ extern "C"
 
 extern "C"
 {
-  static int vtkCompareFrontToBack(const void *val1, const void *val2)
+  int vtkCompareFrontToBack(const void *val1, const void *val2)
   {
     if (((vtkSortValues *)val1)->z < ((vtkSortValues *)val2)->z)
       {

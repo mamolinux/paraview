@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 add_test_python(CellDataToPointData.py Graphics)
 add_test_python(Delaunay2D.py Graphics)
 add_test_python(Delaunay2DAlpha.py Graphics)
@@ -58,6 +61,7 @@ if(VTK_DATA_ROOT)
   add_test_python(streamSurface2.py Graphics)
   add_test_python(tubeComb.py Graphics)
 endif()
+<<<<<<< HEAD
 =======
 vtk_add_test_python(CellDataToPointData.py)
 vtk_add_test_python(Delaunay2D.py)
@@ -116,3 +120,5 @@ vtk_add_test_python(TestContourCases.py NO_DATA NO_VALID)
 vtk_add_test_python(pointsPrecisions.py NO_DATA NO_VALID NO_RT)
 vtk_add_test_python(TestCompositeCutter.py NO_VALID)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b

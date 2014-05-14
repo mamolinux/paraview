@@ -49,7 +49,7 @@ public:
   vtkActor     *Actor;
 };
 
-const char BoxWidgetEventLog2[] =
+char BoxWidgetEventLog2[] =
   "# StreamVersion 1\n"
   "CharEvent 187 242 0 0 105 1 i\n"
   "KeyReleaseEvent 187 242 0 0 105 1 i\n"

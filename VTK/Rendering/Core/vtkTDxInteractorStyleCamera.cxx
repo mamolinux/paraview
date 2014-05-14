@@ -16,7 +16,7 @@
 #include "vtkTDxInteractorStyleCamera.h"
 
 #include "vtkTransform.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkCamera.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"

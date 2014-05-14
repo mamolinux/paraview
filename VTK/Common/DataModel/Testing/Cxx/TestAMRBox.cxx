@@ -351,7 +351,10 @@ int TestAMRBoxSerialization()
     rc++;
     }
 
-  delete [] buffer;
+  if( buffer != NULL )
+    {
+    delete [] buffer;
+    }
 
   return( rc );
 }
@@ -373,7 +376,7 @@ void CheckTestStatus( int rc, std::string TestName )
     }
 }
 
-#include <cassert>
+#include "assert.h"
 //------------------------------------------------------------------------------
 int TestAMRBox(int , char *[])
 {

@@ -23,7 +23,7 @@
 #include "vtkInformationVector.h"
 #include "vtkMath.h"
 
-#include <cassert>
+#include <assert.h>
 
 vtkCxxSetObjectMacro(vtkGenericDataSet,Tessellator,vtkGenericCellTessellator);
 

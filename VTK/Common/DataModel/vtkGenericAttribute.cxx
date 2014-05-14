@@ -16,7 +16,7 @@
 // .SECTION Description
 
 #include "vtkGenericAttribute.h"
-#include <cassert>
+#include <assert.h>
 
 
 //---------------------------------------------------------------------------

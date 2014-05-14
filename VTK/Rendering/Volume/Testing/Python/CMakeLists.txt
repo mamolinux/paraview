@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 add_test_python(TestBunykRayCastFunction.py VolumeRendering)
 add_test_python(TestPTZSweep.py VolumeRendering)
 add_test_python(volRCRotateClip.py VolumeRendering)
@@ -7,6 +10,7 @@ add_test_python(VolumePickerCrop.py VolumeRendering)
 add_test_python(volTM3DCompressedCropRegions.py VolumeRendering)
 add_test_python(volTM3DCropRegions.py VolumeRendering)
 add_test_python(volTM3DRotateClip.py VolumeRendering)
+<<<<<<< HEAD
 =======
 vtk_add_test_python(TestBunykRayCastFunction.py)
 vtk_add_test_python(TestLODProp3D.py)
@@ -30,6 +34,8 @@ vtk_add_test_python(TestFixedPointRayCasterNearest.py NO_RT)
 vtk_add_test_python(TestFixedPointRayCasterNearestCropped.py NO_RT)
 vtk_add_test_python(VolumePicker.py NO_RT)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
 
 set_tests_properties(vtkRenderingVolumePython-volTM3DCompressedCropRegions
   PROPERTIES TIMEOUT 250)

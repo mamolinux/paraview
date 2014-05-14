@@ -40,7 +40,7 @@ struct vtkFastGeomQuadStruct
   struct vtkFastGeomQuadStruct *Next;
   vtkIdType SourceId;
   int numPts;
-  vtkIdType* ptArray;
+  vtkIdType ptArray[4]; // actually a variable length array.  MUST be last
 };
 typedef struct vtkFastGeomQuadStruct vtkFastGeomQuad;
 //ETX

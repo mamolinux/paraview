@@ -1,4 +1,4 @@
-vtk_add_test_cxx(
+set(MyTests
   HomogeneousRayIntegration.cxx
   LinearRayIntegration.cxx
   PartialPreIntegration.cxx
@@ -7,6 +7,9 @@ vtk_add_test_cxx(
   TestGPURayCastCompositeBinaryMask.cxx
   TestGPURayCastMIPBinaryMask.cxx
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 )
 
 # Tests with data
@@ -42,16 +45,8 @@ if(VTK_DATA_ROOT)
     volProt.cxx
     )
 endif()
-=======
-  TestGPURayCastMIPToComposite.cxx
-  TestGPURayCastPerspectiveParallel.cxx
-  TestProjectedHexahedra.cxx
-  TestSmartVolumeMapper.cxx
-  TestSmartVolumeMapperWindowLevel.cxx
-  TestTM3DLightComponents.cxx
-  ZsweepConcavities.cxx
-  )
 
+<<<<<<< HEAD
 # Tests with data
 vtk_add_test_cxx(
   ProjectedTetrahedraZoomIn.cxx,NO_VALID
@@ -70,6 +65,11 @@ vtk_test_cxx_executable(${vtk-module}CxxTests RENDERING_FACTORY
   ExerciseUnstructuredGridRayCastMapper.cxx)
 
 <<<<<<< HEAD
+=======
+# Use the testing object factory, to reduce boilerplate code in tests.
+include(vtkTestingObjectFactory)
+
+>>>>>>> 4.0b
 vtk_module_test_executable(${vtk-module}CxxTests ${Tests}
   ExerciseUnstructuredGridRayCastMapper.cxx )
 
@@ -97,6 +97,7 @@ if (VTK_DATA_ROOT)
   set_tests_properties(${vtk-module}Cxx-TestTM3DLightComponents
     PROPERTIES TIMEOUT 120)
 endif()
+<<<<<<< HEAD
 =======
 set_tests_properties(${vtk-module}Cxx-TestProp3DFollower
   PROPERTIES TIMEOUT 100)
@@ -104,3 +105,5 @@ set_tests_properties(${vtk-module}Cxx-TestProp3DFollower
 set_tests_properties(${vtk-module}Cxx-TestTM3DLightComponents
   PROPERTIES TIMEOUT 120)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b

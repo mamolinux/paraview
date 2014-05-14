@@ -355,25 +355,23 @@ void vtkLODActor::UpdateOwnLODs()
 // (number two and three)
 void vtkLODActor::DeleteOwnLODs()
 {
-  // remove the mappers from the LOD collection
-  if (this->LowMapper)
+  if (!this->MediumMapper)
     {
-    this->LODMappers->RemoveItem(this->LowMapper);
-    this->LowMapper->Delete();
-    this->LowMapper = NULL;
+    return;
     }
 
-  if (this->MediumMapper)
-    {
-    this->LODMappers->RemoveItem(this->MediumMapper);
-    this->MediumMapper->Delete();
-    this->MediumMapper = NULL;
-    }
+  // remove the mappers from the LOD collection
+  this->LODMappers->RemoveItem(this->LowMapper);
+  this->LODMappers->RemoveItem(this->MediumMapper);
 
   // delete the filters used to create the LODs ...
   // The NULL check should not be necessary, but for sanity ...
   this->SetLowResFilter(NULL);
   this->SetMediumResFilter(NULL);
+  this->LowMapper->Delete();
+  this->LowMapper = NULL;
+  this->MediumMapper->Delete();
+  this->MediumMapper = NULL;
 }
 
 //----------------------------------------------------------------------------

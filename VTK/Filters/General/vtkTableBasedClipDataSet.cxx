@@ -1295,10 +1295,6 @@ void vtkTableBasedClipperVolumeFromVolume::
       {
       outPts->SetDataType(inputPointSet->GetPoints()->GetDataType());
       }
-    else
-      {
-      outPts->SetDataType(VTK_FLOAT);
-      }
     }
   else if(this->OutputPointsPrecision == vtkAlgorithm::SINGLE_PRECISION)
     {
@@ -3441,7 +3437,7 @@ void vtkTableBasedClipDataSet::ClipUnstructuredGridData( vtkDataSet * inputGrd,
   inputPts = NULL;
 
 
-  // the stuff that can not be clipped
+  // the stuffs that can not be clipped
   if ( numCants > 0 )
     {
     vtkUnstructuredGrid * vtkUGrid  = vtkUnstructuredGrid::New();

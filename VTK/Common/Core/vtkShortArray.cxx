@@ -27,7 +27,7 @@ VTK_ARRAY_ITERATOR_TEMPLATE_INSTANTIATE(short);
 vtkStandardNewMacro(vtkShortArray);
 
 //----------------------------------------------------------------------------
-vtkShortArray::vtkShortArray()
+vtkShortArray::vtkShortArray(vtkIdType numComp): RealSuperclass(numComp)
 {
 }
 

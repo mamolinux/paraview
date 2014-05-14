@@ -19,7 +19,7 @@
 #include "vtkGenericAttributeCollection.h"
 #include "vtkGenericAdaptorCell.h"
 #include "vtkGenericDataSet.h"
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkAttributesErrorMetric);
 

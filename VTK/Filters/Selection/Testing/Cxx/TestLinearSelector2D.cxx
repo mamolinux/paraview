@@ -34,7 +34,7 @@
 #include <vtksys/ios/sstream>
 
 // Reference value
-const vtkIdType cardSelectionLinearSelector2D  = 20;
+vtkIdType cardSelectionLinearSelector2D  = 20;
 
 // ------------------------------------------------------------------------------------------------
 static int CheckExtractedUGrid( vtkExtractSelection* extract,

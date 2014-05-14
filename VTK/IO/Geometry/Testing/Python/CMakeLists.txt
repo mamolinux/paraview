@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 if (VTK_DATA_ROOT)
   add_test_python(ParticleReader.py IO)
   add_test_python(Plot3D IO)
@@ -15,6 +18,7 @@ if (VTK_DATA_ROOT)
   add_test_python(TestSimplePointsReader.py IO)
   add_test_python(TestPlot3DMeta.py IO)
 endif ()
+<<<<<<< HEAD
 =======
 vtk_add_test_python(ParticleReader.py)
 vtk_add_test_python(Plot3D NO_VALID)
@@ -31,3 +35,5 @@ vtk_add_test_python(TestChacoReader.py)
 vtk_add_test_python(TestSimplePointsReader.py)
 vtk_add_test_python(TestPlot3DMeta.py)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b

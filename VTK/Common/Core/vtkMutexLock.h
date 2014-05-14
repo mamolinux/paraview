@@ -72,10 +72,6 @@ public:
 protected:
   friend class vtkSimpleConditionVariable;
   vtkMutexType   MutexLock;
-
-private:
-  vtkSimpleMutexLock(const vtkSimpleMutexLock& other); // no copy constructor
-  vtkSimpleMutexLock& operator=(const vtkSimpleMutexLock& rhs); // no copy assignment
 };
 
 //ETX
@@ -102,7 +98,7 @@ protected:
   //ETX
 
   vtkSimpleMutexLock   SimpleMutexLock;
-  vtkMutexLock() {}
+  vtkMutexLock() {};
 private:
   vtkMutexLock(const vtkMutexLock&);  // Not implemented.
   void operator=(const vtkMutexLock&);  // Not implemented.

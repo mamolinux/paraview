@@ -30,7 +30,7 @@
 
 
 #include <limits.h> // CHAR_BIT
-#include <cassert> // assert()
+#include <assert.h> // assert()
 
 
 vtkInformationKeyMacro(vtkDistributedGraphHelper, DISTRIBUTEDVERTEXIDS, Integer);

@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 add_test_python(ImplicitSum.py Filtering)
 add_test_python(LineIntersectQuadraticCells.py Graphics)
 add_test_python(PerlinNoise.py Filtering)
@@ -16,6 +19,7 @@ if (VTK_DATA_ROOT)
   add_test_python1(quadricCut.py Baseline/Graphics)
   add_test_python1(TestICPTransform.py Baseline/Hybrid)
 endif()
+<<<<<<< HEAD
 =======
 vtk_add_test_python(ImplicitSum.py)
 vtk_add_test_python(LineIntersectQuadraticCells.py)
@@ -33,3 +37,5 @@ vtk_add_test_python(otherDataSetAttributes.py NO_DATA NO_VALID NO_RT)
 vtk_add_test_python(quadricCut.py NO_RT)
 vtk_add_test_python(TestICPTransform.py NO_RT)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b

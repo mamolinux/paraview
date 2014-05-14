@@ -105,7 +105,7 @@ class METAIO_EXPORT MetaImage : public MetaObject
 
     virtual void Clear(void);
 
-    bool InitializeEssential(int _nDims,
+    virtual bool InitializeEssential(int _nDims,
                                      const int * _dimSize,
                                      const float * _elementSpacing,
                                      MET_ValueEnumType _elementType,
@@ -234,13 +234,13 @@ class METAIO_EXPORT MetaImage : public MetaObject
     //
     //
     //
-    bool CanRead(const char *_headerName=NULL) const;
+    virtual bool CanRead(const char *_headerName=NULL) const;
 
-    bool Read(const char *_headerName=NULL,
+    virtual bool Read(const char *_headerName=NULL,
                       bool _readElements=true,
                       void * _buffer=NULL);
 
-    bool ReadROI(int * _indexMin, int * _indexMax,
+    virtual bool ReadROI(int * _indexMin, int * _indexMax,
                          const char *_headerName=NULL,
                          bool _readElements=true,
                          void * _buffer=NULL,
@@ -248,27 +248,27 @@ class METAIO_EXPORT MetaImage : public MetaObject
                          );
 
 
-    bool CanReadStream(METAIO_STREAM::ifstream * _stream) const;
+    virtual bool CanReadStream(METAIO_STREAM::ifstream * _stream) const;
 
-    bool ReadStream(int _nDims,
+    virtual bool ReadStream(int _nDims,
                             METAIO_STREAM::ifstream * _stream,
                             bool _readElements=true,
                             void * _buffer=NULL);
 
-    bool ReadROIStream(int * _indexMin, int * _indexMax,
+    virtual bool ReadROIStream(int * _indexMin, int * _indexMax,
                                int _nDims,
                                METAIO_STREAM::ifstream * _stream,
                                bool _readElements=true,
                                void * _buffer=NULL,
                                unsigned int subSamplingFactor=1);
 
-    bool Write(const char *_headName=NULL,
+    virtual bool Write(const char *_headName=NULL,
                        const char *_dataName=NULL,
                        bool _writeElements=true,
                        const void * _constElementData=NULL,
                        bool _append=false);
 
-    bool WriteROI(int * _indexMin, int * _indexMax,
+    virtual bool WriteROI(int * _indexMin, int * _indexMax,
                           const char *_headName=NULL,
                           const char *_dataName=NULL,
                           bool _writeElements=true,
@@ -276,12 +276,12 @@ class METAIO_EXPORT MetaImage : public MetaObject
                           bool _append=false
                           );
 
-    bool WriteStream(METAIO_STREAM::ofstream * _stream,
+    virtual bool WriteStream(METAIO_STREAM::ofstream * _stream,
                              bool _writeElements=true,
                              const void * _constElementData=NULL);
 
 
-    bool Append(const char *_headName=NULL);
+    virtual bool Append(const char *_headName=NULL);
 
 
     typedef METAIO_STL::pair<long,long> CompressionOffsetType;
@@ -327,13 +327,13 @@ class METAIO_EXPORT MetaImage : public MetaObject
     char               m_ElementDataFileName[255];
 
 
-    virtual void  M_Destroy(void);
+    void  M_Destroy(void);
 
-    virtual void  M_SetupReadFields(void);
+    void  M_SetupReadFields(void);
 
-    virtual void  M_SetupWriteFields(void);
+    void  M_SetupWriteFields(void);
 
-    virtual bool  M_Read(void);
+    bool  M_Read(void);
 
     // _dataQuantity is expressed in number of pixels. Internally it will be
     // scaled by the number of components and number of bytes per component.

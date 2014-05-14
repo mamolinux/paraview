@@ -21,7 +21,6 @@
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
 #include "vtkCellTypes.h"
-#include "vtkCellIterator.h"
 #include "vtkCleanArrays.h"
 #include "vtkCommand.h"
 #include "vtkCompositeDataPipeline.h"
@@ -485,10 +484,10 @@ void vtkPVGeometryFilter::ExecuteBlock(
     return;
     }
 
-  if (input->IsA("vtkUnstructuredGridBase"))
+  if (input->IsA("vtkUnstructuredGrid"))
     {
     this->UnstructuredGridExecute(
-      static_cast<vtkUnstructuredGridBase*>(input), output, doCommunicate);
+      static_cast<vtkUnstructuredGrid*>(input), output, doCommunicate);
     return;
     }
 
@@ -1359,7 +1358,7 @@ void vtkPVGeometryFilter::RectilinearGridExecute(vtkRectilinearGrid* input,
 
 //----------------------------------------------------------------------------
 void vtkPVGeometryFilter::UnstructuredGridExecute(
-  vtkUnstructuredGridBase* input, vtkPolyData* output, int doCommunicate)
+  vtkUnstructuredGrid* input, vtkPolyData* output, int doCommunicate)
 {
   if (!this->UseOutline)
     {
@@ -1370,12 +1369,11 @@ void vtkPVGeometryFilter::UnstructuredGridExecute(
       {
       // Check to see if the data actually has nonlinear cells.  Handling
       // nonlinear cells adds unnecessary work if we only have linear cells.
-      vtkSmartPointer<vtkCellIterator> cellIter =
-          vtkSmartPointer<vtkCellIterator>::Take(input->NewCellIterator());
-      for (cellIter->InitTraversal(); !cellIter->IsDoneWithTraversal();
-           cellIter->GoToNextCell())
+      vtkUnsignedCharArray *types = input->GetCellTypesArray();
+      vtkIdType numCells = input->GetNumberOfCells();
+      for (vtkIdType i = 0; i < numCells; i++)
         {
-        if (!vtkCellTypes::IsLinear(cellIter->GetCellType()))
+        if (!vtkCellTypes::IsLinear(types->GetValue(i)))
           {
           handleSubdivision = true;
           break;
@@ -1385,8 +1383,7 @@ void vtkPVGeometryFilter::UnstructuredGridExecute(
 
     vtkSmartPointer<vtkIdTypeArray> facePtIds2OriginalPtIds;
 
-    vtkSmartPointer<vtkUnstructuredGridBase> inputClone =
-        vtkSmartPointer<vtkUnstructuredGridBase>::Take(input->NewInstance());
+    VTK_CREATE(vtkUnstructuredGrid, inputClone);
     inputClone->ShallowCopy(input);
     input = inputClone;
 

@@ -3,10 +3,8 @@ vtk_module(vtkIOAMR
     StandAlone
   DEPENDS
     vtkParallelCore
-    vtkFiltersAMR
-  PRIVATE_DEPENDS
     vtkhdf5
-    vtksys
+    vtkFiltersAMR
   TEST_DEPENDS
     vtkIOXML
     vtkTestingCore

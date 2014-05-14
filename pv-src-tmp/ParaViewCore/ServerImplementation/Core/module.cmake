@@ -1,9 +1,0 @@
-vtk_module(vtkPVServerImplementationCore
-  GROUPS
-    ParaViewCore
-  DEPENDS
-    vtkPVClientServerCoreCore
-    vtkprotobuf
-  TEST_LABELS
-    PARAVIEW
-)

@@ -14,7 +14,7 @@
 =========================================================================*/
 #include "vtkTDxMacDevice.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include "vtkTDxMotionEventInfo.h"
 #include "vtkCommand.h"

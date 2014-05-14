@@ -1,5 +1,8 @@
 if(NOT VTK_OPENGL_HAS_OSMESA)
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
   add_test_python(TestFlyTo.py Rendering)
 
   if (VTK_DATA_ROOT)
@@ -12,6 +15,7 @@ if(NOT VTK_OPENGL_HAS_OSMESA)
     add_test_python1(TestStyleTrackballActor.py Baseline/Rendering)
     add_test_python1(TestStyleTrackballCamera.py Baseline/Rendering)
   endif()
+<<<<<<< HEAD
 =======
   vtk_add_test_python(TestFlyTo.py)
   vtk_add_test_python(TestStyleRubberBandZoom.py)
@@ -23,4 +27,6 @@ if(NOT VTK_OPENGL_HAS_OSMESA)
   vtk_add_test_python(TestStyleTrackballActor.py NO_RT)
   vtk_add_test_python(TestStyleTrackballCamera.py NO_RT)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
 endif()

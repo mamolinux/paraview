@@ -68,13 +68,8 @@ public:
      const int relationShip);
 
   // Description:
-  // Copy constructor.
-  vtkStructuredAMRNeighbor(const vtkStructuredAMRNeighbor &N) :
-    vtkStructuredNeighbor(N) { *this = N; }
-
-  // Description:
   // Destructor.
-  ~vtkStructuredAMRNeighbor() {}
+  virtual ~vtkStructuredAMRNeighbor();
 
   // Description:
   // Overload assignment operator.

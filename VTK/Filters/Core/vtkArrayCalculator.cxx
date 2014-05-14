@@ -52,8 +52,6 @@ vtkArrayCalculator::vtkArrayCalculator()
   this->SelectedCoordinateScalarComponents = NULL;
   this->SelectedCoordinateVectorComponents = NULL;
   this->CoordinateResults = 0;
-  this->ResultNormals = false;
-  this->ResultTCoords = false;
   this->ReplaceInvalidValues = 0;
   this->ReplacementValue = 0.0;
 
@@ -202,20 +200,6 @@ void vtkArrayCalculator::SetResultArrayName(const char* name)
   strcpy(this->ResultArrayName, name);
 }
 
-void CopyDataSetOrGraph(vtkDataSet* dsInput, vtkDataSet* dsOutput,
-                        vtkGraph* graphInput, vtkGraph* graphOutput)
-{
-  if (dsInput)
-    {
-    dsOutput->CopyStructure(dsInput);
-    dsOutput->CopyAttributes(dsInput);
-    }
-  else
-    {
-    graphOutput->ShallowCopy(graphInput);
-    }
-}
-
 int vtkArrayCalculator::RequestData(
   vtkInformation *vtkNotUsed(request),
   vtkInformationVector **inputVector,
@@ -228,16 +212,9 @@ int vtkArrayCalculator::RequestData(
   // get the input and output
   vtkDataObject *input = inInfo->Get(vtkDataObject::DATA_OBJECT());
   vtkDataObject *output = outInfo->Get(vtkDataObject::DATA_OBJECT());
-  enum ResultType
-  {
-    SCALAR_RESULT,
-    VECTOR_RESULT
-  } resultType = SCALAR_RESULT;
-  enum DataType
-  {
-    POINT_DATA,
-    CELL_DATA
-  } attributeDataType = POINT_DATA;
+
+  int resultType = 0; // 0 for scalar, 1 for vector
+  int attributeDataType = 0; // 0 for point data, 1 for cell data
   vtkIdType i;
   int j;
 
@@ -265,14 +242,14 @@ int vtkArrayCalculator::RequestData(
       {
       inFD = dsInput->GetPointData();
       outFD = dsOutput->GetPointData();
-      attributeDataType = POINT_DATA;
+      attributeDataType = 0;
       numTuples = dsInput->GetNumberOfPoints();
       }
     else
       {
       inFD = dsInput->GetCellData();
       outFD = dsOutput->GetCellData();
-      attributeDataType = CELL_DATA;
+      attributeDataType = 1;
       numTuples = dsInput->GetNumberOfCells();
       }
     }
@@ -283,14 +260,14 @@ int vtkArrayCalculator::RequestData(
       {
       inFD = graphInput->GetVertexData();
       outFD = graphOutput->GetVertexData();
-      attributeDataType = POINT_DATA;
+      attributeDataType = 0;
       numTuples = graphInput->GetNumberOfVertices();
       }
     else
       {
       inFD = graphInput->GetEdgeData();
       outFD = graphOutput->GetEdgeData();
-      attributeDataType = CELL_DATA;
+      attributeDataType = 1;
       numTuples = graphInput->GetNumberOfEdges();
       }
     }
@@ -322,7 +299,7 @@ int vtkArrayCalculator::RequestData(
         return 1;
         }
       }
-    else if(inFD->GetAbstractArray(this->ScalarArrayNames[i]) == NULL) // We ignore string array
+    else
       {
       vtkErrorMacro("Invalid array name: " << this->ScalarArrayNames[i]);
       return 1;
@@ -362,7 +339,8 @@ int vtkArrayCalculator::RequestData(
       }
     }
 
-  if(attributeDataType == POINT_DATA)
+  // we can add points
+  if(attributeDataType == 0)
     {
     for (i = 0; i < this->NumberOfCoordinateScalarArrays; i++)
       {
@@ -403,32 +381,28 @@ int vtkArrayCalculator::RequestData(
 
   if ( !this->Function || strlen(this->Function) == 0)
     {
-    CopyDataSetOrGraph(dsInput, dsOutput, graphInput, graphOutput);
+    dsOutput->CopyStructure(dsInput);
+    dsOutput->CopyAttributes(dsInput);
     return 1;
     }
   else if (this->FunctionParser->IsScalarResult())
     {
-    resultType = SCALAR_RESULT;
+    resultType = 0;
     }
   else if (this->FunctionParser->IsVectorResult())
     {
-    resultType = VECTOR_RESULT;
+    resultType = 1;
     }
   else
     {
-    CopyDataSetOrGraph(dsInput, dsOutput, graphInput, graphOutput);
+    dsOutput->CopyStructure(dsInput);
+    dsOutput->CopyAttributes(dsInput);
     // Error occurred in vtkFunctionParser.
     vtkWarningMacro("An error occurred when parsing the calculator's function.  See previous errors.");
     return 1;
     }
 
-  if(resultType == SCALAR_RESULT && this->ResultNormals)
-    {
-    vtkWarningMacro("ResultNormals specified but output is scalar");
-    }
-
-  if(resultType == VECTOR_RESULT &&
-     CoordinateResults != 0 && (psOutput || graphOutput))
+  if(resultType == 1 && CoordinateResults != 0 && (psOutput || graphOutput))
     {
     resultPoints = vtkPoints::New();
     resultPoints->SetNumberOfPoints(numTuples);
@@ -436,7 +410,7 @@ int vtkArrayCalculator::RequestData(
     }
   else if(CoordinateResults != 0)
     {
-    if(resultType != VECTOR_RESULT)
+    if(resultType != 1)
       {
       vtkErrorMacro("Coordinate output specified, "
                     "but there are no vector results");
@@ -454,7 +428,7 @@ int vtkArrayCalculator::RequestData(
         vtkDataArray::SafeDownCast(vtkAbstractArray::CreateArray(this->ResultArrayType));
     }
 
-  if (resultType == SCALAR_RESULT)
+  if (resultType == 0)
     {
     resultArray->SetNumberOfComponents(1);
     resultArray->SetNumberOfTuples(numTuples);
@@ -474,12 +448,9 @@ int vtkArrayCalculator::RequestData(
     for (j = 0; j < this->NumberOfScalarArrays; j++)
       {
       currentArray = inFD->GetArray(this->ScalarArrayNames[j]);
-      if(currentArray)
-        {
-        this->FunctionParser->
-          SetScalarVariableValue(
-            j, currentArray->GetComponent(i, this->SelectedScalarComponents[j]));
-        }
+      this->FunctionParser->
+        SetScalarVariableValue(
+          j, currentArray->GetComponent(i, this->SelectedScalarComponents[j]));
       }
     for (j = 0; j < this->NumberOfVectorArrays; j++)
       {
@@ -491,7 +462,7 @@ int vtkArrayCalculator::RequestData(
             i, this->SelectedVectorComponents[j][1]),
           currentArray->GetComponent(i, this->SelectedVectorComponents[j][2]));
       }
-    if(attributeDataType == POINT_DATA)
+    if(attributeDataType == 0)
       {
       double* pt = 0;
       if (dsInput)
@@ -518,7 +489,7 @@ int vtkArrayCalculator::RequestData(
             pt[this->SelectedCoordinateVectorComponents[j][2]]);
         }
       }
-    if (resultType == SCALAR_RESULT)
+    if (resultType == 0)
       {
       scalarResult[0] = this->FunctionParser->GetScalarResult();
       resultArray->SetTuple(i, scalarResult);
@@ -529,12 +500,15 @@ int vtkArrayCalculator::RequestData(
       }
     }
 
-  CopyDataSetOrGraph (dsInput, dsOutput, graphInput, graphOutput);
   if(resultPoints)
     {
     if(psInput)
       {
-      if(attributeDataType == CELL_DATA)
+      if(attributeDataType == 0)
+        {
+        psOutput->CopyStructure(psInput);
+        }
+      else
         {
         vtkPolyData* pd = vtkPolyData::SafeDownCast(psOutput);
         vtkUnstructuredGrid* ug = vtkUnstructuredGrid::SafeDownCast(psOutput);
@@ -558,48 +532,34 @@ int vtkArrayCalculator::RequestData(
           }
         }
       psOutput->SetPoints(resultPoints);
-      }
-    resultPoints->Delete();
-    }
-
-  if(this->ResultTCoords || this->ResultNormals || ! this->CoordinateResults)
-    {
-    resultArray->SetName(this->ResultArrayName);
-    outFD->AddArray(resultArray);
-    if(resultType == SCALAR_RESULT)
-      {
-      if (this->ResultTCoords)
-        {
-        outFD->SetActiveTCoords(this->ResultArrayName);
-        }
-      else
-        {
-        outFD->SetActiveScalars(this->ResultArrayName);
-        }
+      psOutput->CopyAttributes(dsInput);
       }
     else
       {
-      if (this->ResultTCoords || this ->ResultNormals)
-        {
-        if (this->ResultTCoords)
-          {
-          outFD->SetActiveTCoords(this->ResultArrayName);
-          }
-        if (this->ResultNormals)
-          {
-          outFD->SetActiveNormals(this->ResultArrayName);
-          }
-        }
-      else
-        {
-        outFD->SetActiveVectors(this->ResultArrayName);
-        }
+      graphOutput->CopyStructure(graphInput);
+      outFD->PassData(inFD);
       }
-    if (! resultPoints)
-      {
-      resultArray->Delete();
-      }
+    resultPoints->Delete();
     }
+  else
+    {
+    dsOutput->CopyStructure(dsInput);
+    dsOutput->CopyAttributes(dsInput);
+
+    resultArray->SetName(this->ResultArrayName);
+    outFD->AddArray(resultArray);
+    if (resultType == 0)
+      {
+      outFD->SetActiveScalars(this->ResultArrayName);
+      }
+    else
+      {
+      outFD->SetActiveVectors(this->ResultArrayName);
+      }
+
+    resultArray->Delete();
+    }
+
   return 1;
 }
 

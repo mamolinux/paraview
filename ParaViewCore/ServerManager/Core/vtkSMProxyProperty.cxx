@@ -119,16 +119,8 @@ struct vtkSMProxyPropertyInternals
 
   VectorOfProxies Proxies;
   std::vector<vtkSMProxy*> UncheckedProxies;
-
-  struct ProducerCountsItem
-    {
-    int Count;
-    unsigned long ObserverId;
-    ProducerCountsItem() : Count(0), ObserverId(0) { }
-    };
-  std::map<void*, ProducerCountsItem> ProducerCounts;
+  std::map<void*, int> ProducerCounts;
 };
-
 //***************************************************************************
 vtkStandardNewMacro(vtkSMProxyProperty);
 bool vtkSMProxyProperty::CreateProxyAllowed = false; // static init
@@ -585,15 +577,9 @@ void vtkSMProxyProperty::AddProducer(vtkSMProxy* producer)
 {
   if (producer && this->GetParent() && !this->SkipDependency)
     {
-    this->PPInternals->ProducerCounts[producer].Count++;
-    if (this->PPInternals->ProducerCounts[producer].Count == 1)
+    this->PPInternals->ProducerCounts[producer]++;
+    if (this->PPInternals->ProducerCounts[producer] == 1)
       {
-      // observer UpdateDataEvent, so we can update dependent domains when the
-      // data changes.
-      this->PPInternals->ProducerCounts[producer].ObserverId =
-        producer->AddObserver(vtkCommand::UpdateDataEvent,
-          this, &vtkSMProxyProperty::OnUpdateDataEvent);
-
       producer->AddConsumer(this, this->GetParent());
       this->GetParent()->AddProducer(this, producer);
       }
@@ -605,13 +591,10 @@ void vtkSMProxyProperty::RemoveProducer(vtkSMProxy* producer)
 {
   if (producer && this->GetParent() && !this->SkipDependency)
     {
-    this->PPInternals->ProducerCounts[producer].Count--;
-    assert(this->PPInternals->ProducerCounts[producer].Count >= 0);
-    if (this->PPInternals->ProducerCounts[producer].Count == 0)
+    this->PPInternals->ProducerCounts[producer]--;
+    assert(this->PPInternals->ProducerCounts[producer] >= 0);
+    if (this->PPInternals->ProducerCounts[producer] == 0)
       {
-      producer->RemoveObserver(this->PPInternals->ProducerCounts[producer].ObserverId);
-      this->PPInternals->ProducerCounts[producer].ObserverId = 0;
-
       producer->RemoveConsumer(this, this->GetParent());
       this->GetParent()->RemoveProducer(this, producer);
       }
@@ -756,11 +739,4 @@ void vtkSMProxyProperty::DisableProxyCreation()
 bool vtkSMProxyProperty::CanCreateProxy()
 {
   return vtkSMProxyProperty::CreateProxyAllowed;
-}
-
-//---------------------------------------------------------------------------
-bool vtkSMProxyProperty::IsValueDefault()
-{
-  // proxy properties are default only if they contain no proxies
-  return this->GetNumberOfProxies() == 0;
 }

@@ -3,16 +3,16 @@
  *
  * This module provides utility functions use for charting/plotting data.
  *
- * @class vtkWeb.helper
+ * @class paraview.ui.nv.utils
  */
 (function(GLOBAL, $) {
     // ----------------------------------------------------------------------
-    // Init vtkWeb module if needed
+    // Init paraview module if needed
     // ----------------------------------------------------------------------
-    if (GLOBAL.hasOwnProperty("vtkWeb")) {
-        module = GLOBAL.vtkWeb || {};
+    if (GLOBAL.hasOwnProperty("paraview")) {
+        module = GLOBAL.paraview || {};
     } else {
-        GLOBAL.vtkWeb = module;
+        GLOBAL.paraview = module;
     }
 
     // converts marshalled plot data into a JavaScript object that the
@@ -67,7 +67,7 @@
     }
 
     /**
-     * @member vtkWeb.helper
+     * @member paraview.ui.nv.utils
      * @method processPlotData
      * @param {Object} data
      * Object representing a vtkTable.

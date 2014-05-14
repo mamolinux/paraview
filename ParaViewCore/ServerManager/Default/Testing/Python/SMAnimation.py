@@ -1,6 +1,6 @@
 # Tests animation.
 
-from paraview import smtesting
+import SMPythonTesting
 from paraview import servermanager
 
 import os.path
@@ -8,12 +8,12 @@ import sys
 
 servermanager.Connect()
 
-smtesting.ProcessCommandLineArguments()
+SMPythonTesting.ProcessCommandLineArguments()
 
-pvsm_file = os.path.join(smtesting.SMStatesDir, "Animation.pvsm")
+pvsm_file = os.path.join(SMPythonTesting.SMStatesDir, "Animation.pvsm")
 print "State file: %s" % pvsm_file
 
-smtesting.LoadServerManagerState(pvsm_file)
+SMPythonTesting.LoadServerManagerState(pvsm_file)
 pxm = servermanager.ProxyManager() 
 rmProxy = pxm.GetProxy("rendermodules","RenderModule0")
 rmProxy.StillRender()
@@ -24,7 +24,7 @@ amScene.InvokeCommand("Play");
 
 amScene.SetAnimationTime(69)
 amScene.UpdateVTKObjects();
-if not smtesting.DoRegressionTesting():
+if not SMPythonTesting.DoRegressionTesting():
   # This will lead to VTK object leaks.
   sys.exit(1)
 

@@ -1323,7 +1323,10 @@ void vtkScalarsToColors::MapColorsToColors(
       }
     }
 
-  delete [] newPtr;
+  if (newPtr)
+    {
+    delete [] newPtr;
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -1380,7 +1383,10 @@ void vtkScalarsToColors::MapVectorsToMagnitude(
         numberOfTuples, vectorSize, inInc));
     }
 
-  delete [] newPtr;
+  if (newPtr)
+    {
+    delete [] newPtr;
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -1490,7 +1496,10 @@ void vtkScalarsToColors::MapScalarsThroughTable2(
       }
     }
 
-  delete [] newPtr;
+  if (newPtr)
+    {
+    delete [] newPtr;
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -1587,7 +1596,8 @@ void vtkScalarsToColors::SetAnnotations(
 {
   if (
     (values && !annotations) ||
-    (!values && annotations))
+    (!values && annotations) ||
+    (values == this->AnnotatedValues && annotations == this->Annotations))
     return;
 
   if (values && annotations &&
@@ -1600,49 +1610,36 @@ void vtkScalarsToColors::SetAnnotations(
     return;
     }
 
-  if (this->AnnotatedValues && !values)
+  bool sameVals = (values == this->AnnotatedValues);
+  bool sameText = (annotations == this->Annotations);
+  if (this->AnnotatedValues && !sameVals)
     {
     this->AnnotatedValues->Delete();
     this->AnnotatedValues = 0;
     }
-  else if (values)
-    { // Ensure arrays are of the same type before copying.
-    if (this->AnnotatedValues)
-      {
-      if (this->AnnotatedValues->GetDataType() != values->GetDataType())
-        {
-        this->AnnotatedValues->Delete();
-        this->AnnotatedValues = 0;
-        }
-      }
-    if (!this->AnnotatedValues)
-      {
-      this->AnnotatedValues =
-        vtkAbstractArray::CreateArray(
-          values->GetDataType());
-      }
-    }
-  bool sameVals = (values == this->AnnotatedValues);
-  if (!sameVals && values)
-    {
-    this->AnnotatedValues->DeepCopy(values);
-    }
-
-  if (this->Annotations && !annotations)
+  if (this->Annotations && !sameText)
     {
     this->Annotations->Delete();
     this->Annotations = 0;
     }
-  else if (!this->Annotations && annotations)
+  if (!values)
     {
-    this->Annotations = vtkStringArray::New();
+    return;
     }
-  bool sameText = (annotations == this->Annotations);
+  if (!sameVals)
+    {
+    this->AnnotatedValues = values;
+    this->AnnotatedValues->Register(this);
+    }
   if (!sameText)
     {
-    this->Annotations->DeepCopy(annotations);
+    this->Annotations = annotations;
+    this->Annotations->Register(this);
     }
-  this->UpdateAnnotatedValueMap();
+  if (this->AnnotatedValues)
+    {
+    this->UpdateAnnotatedValueMap();
+    }
   this->Modified();
 }
 
@@ -1821,8 +1818,7 @@ void vtkScalarsToColors::UpdateAnnotatedValueMap()
 {
   this->AnnotatedValueMap->clear();
 
-  vtkIdType na =
-    this->AnnotatedValues ? this->AnnotatedValues->GetMaxId() + 1 : 0;
+  vtkIdType na = this->AnnotatedValues->GetMaxId() + 1;
   for (vtkIdType i = 0; i < na; ++ i)
     {
     (*this->AnnotatedValueMap)[this->AnnotatedValues->GetVariantValue(i)] = i;

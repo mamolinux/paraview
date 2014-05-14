@@ -51,17 +51,20 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMSourceProxy.h"
 #include "pqColorDialog.h"
 
+#include <QWidget>
 #include <QAction>
-#include <QApplication>
-#include <QColorDialog>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QRegExp>
+<<<<<<< HEAD
 <<<<<<< HEAD
 #include <QApplication>
 =======
 #include <QWidget>
 >>>>>>> upstream/4.1.0
+=======
+#include <QApplication>
+>>>>>>> 4.0b
 
 namespace
 {
@@ -220,9 +223,10 @@ void pqPipelineContextMenuBehavior::buildMenu(pqDataRepresentation* repr,
     this->PickedBlocks.append(static_cast<unsigned int>(blockIndex));
     }
 
-  this->Menu->clear();
   if (repr)
     {
+    this->Menu->clear();
+
     vtkPVDataInformation *info = repr->getInputDataInformation();
     vtkPVCompositeDataInformation *compositeInfo = info->GetCompositeDataInformation();
     if(compositeInfo && compositeInfo->GetDataIsComposite())
@@ -328,13 +332,14 @@ void pqPipelineContextMenuBehavior::buildMenu(pqDataRepresentation* repr,
 
     action = this->Menu->addAction("Edit Color");
     new pqEditColorMapReaction(action);
-
-    this->Menu->addSeparator();
     }
-
-  // when nothing was picked we show the "link camera" menu.
-  this->Menu->addAction("Link Camera...",
-    view, SLOT(linkToOtherView()));
+  else
+    {
+      // when nothing was picked we show the "link camera" menu.
+      this->Menu->clear();
+      this->Menu->addAction("Link Camera...",
+        view, SLOT(linkToOtherView()));
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -538,6 +543,7 @@ void pqPipelineContextMenuBehavior::setBlockColor()
   if (panel)
     {
 <<<<<<< HEAD
+<<<<<<< HEAD
     pqColorDialog dialog;
     dialog.exec();
     QColor color = dialog.selectedColor();
@@ -545,6 +551,11 @@ void pqPipelineContextMenuBehavior::setBlockColor()
     QColor color = QColorDialog::getColor(QColor(), panel, "Choose Block Color",
       QColorDialog::DontUseNativeDialog);
 >>>>>>> upstream/4.1.0
+=======
+    pqColorDialog dialog;
+    dialog.exec();
+    QColor color = dialog.selectedColor();
+>>>>>>> 4.0b
     if(color.isValid())
       {
       panel->setBlockColor(this->PickedBlocks, color);

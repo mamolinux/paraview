@@ -33,7 +33,7 @@
 #include "vtkCompositeDataPipeline.h"
 #include "vtkSmartPointer.h"
 
-#include <cassert>
+#include <assert.h>
 
 //----------------------------------------------------------------------------
 class TemporalFractalOutputUtil: public vtkObject

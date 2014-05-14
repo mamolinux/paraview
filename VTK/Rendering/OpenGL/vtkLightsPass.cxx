@@ -15,7 +15,7 @@
 
 #include "vtkLightsPass.h"
 #include "vtkObjectFactory.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkRenderState.h"
 #include "vtkRenderer.h"
 #include "vtkgl.h"

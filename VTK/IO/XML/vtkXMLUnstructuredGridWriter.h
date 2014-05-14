@@ -31,7 +31,7 @@
 #include "vtkXMLUnstructuredDataWriter.h"
 
 
-class vtkUnstructuredGridBase;
+class vtkUnstructuredGrid;
 
 class VTKIOXML_EXPORT vtkXMLUnstructuredGridWriter : public vtkXMLUnstructuredDataWriter
 {
@@ -43,7 +43,7 @@ public:
   //BTX
   // Description:
   // Get/Set the writer's input.
-  vtkUnstructuredGridBase* GetInput();
+  vtkUnstructuredGrid* GetInput();
   //ETX
 
   // Description:

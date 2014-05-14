@@ -36,7 +36,7 @@
 #include "vtkGenericCutter.h"
 #include "vtkGenericCellTessellator.h"
 #include "vtkGenericSubdivisionErrorMetric.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkLookupTable.h"
 #include "vtkDataSetMapper.h"
 #include "vtkPolyData.h"

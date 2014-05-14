@@ -107,7 +107,7 @@ void vtkImageNoiseSource::ExecuteDataWithInformation(vtkDataObject *output,
 
   vtkImageProgressIterator<double> outIt(data, data->GetExtent(), this, 0);
 
-  // Loop through output pixels
+  // Loop through ouput pixels
   while (!outIt.IsAtEnd())
     {
     double* outSI = outIt.BeginSpan();

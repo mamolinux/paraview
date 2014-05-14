@@ -58,7 +58,7 @@
 #include "vtkDataObjectCollection.h"
 #include <vector>
 #include <algorithm>
-#include <cassert>
+#include <assert.h>
 
 #define VTK_CREATE(classname, varname) vtkSmartPointer<classname> varname = vtkSmartPointer<classname>::New()
 

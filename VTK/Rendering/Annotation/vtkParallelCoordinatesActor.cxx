@@ -118,11 +118,17 @@ vtkParallelCoordinatesActor::~vtkParallelCoordinatesActor()
   this->PlotMapper->Delete();
   this->PlotActor->Delete();
 
-  delete [] this->Title;
-  this->Title = NULL;
+  if (this->Title)
+    {
+    delete [] this->Title;
+    this->Title = NULL;
+    }
 
-  delete [] this->LabelFormat;
-  this->LabelFormat = NULL;
+  if (this->LabelFormat)
+    {
+    delete [] this->LabelFormat;
+    this->LabelFormat = NULL;
+    }
 
   this->SetLabelTextProperty(NULL);
   this->SetTitleTextProperty(NULL);

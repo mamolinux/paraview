@@ -17,7 +17,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkMath.h"
 #include "vtkVariant.h"
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkLookupTableWithEnabling);
 

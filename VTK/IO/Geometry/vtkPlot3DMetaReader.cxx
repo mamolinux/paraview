@@ -28,7 +28,11 @@
 #include <vector>
 #include <string>
 
-#include "vtk_jsoncpp.h"
+// Needed for Windows declspec import logic
+#if defined(WIN32) && defined(VTK_BUILD_SHARED_LIBS)
+# define JSON_DLL
+#endif
+#include <json/json.h>
 
 #define CALL_MEMBER_FN(object,ptrToMember)  ((object).*(ptrToMember))
 
@@ -359,7 +363,7 @@ int vtkPlot3DMetaReader::RequestInformation(
     {
     // report to the user the failure and their locations in the document.
     vtkErrorMacro("Failed to parse configuration\n"
-                  << reader.getFormatedErrorMessages().c_str());
+                  << reader.getFormattedErrorMessages().c_str());
     return 0;
     }
 

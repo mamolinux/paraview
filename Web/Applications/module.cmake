@@ -1,6 +1,5 @@
 vtk_module(vtkParaViewWebApplications
   DEPENDS
-    vtkParaViewWebPython
-    vtkWebJavaScript
+    vtkParaViewWebJavaScript
     vtkParaViewWebWidgets
   EXCLUDE_FROM_WRAPPING)

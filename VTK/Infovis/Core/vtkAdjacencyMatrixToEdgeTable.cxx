@@ -31,7 +31,6 @@
 #include "vtkSmartPointer.h"
 #include "vtkTable.h"
 
-#include <algorithm>
 #include <vtksys/stl/map>
 #include <vtksys/stl/functional>
 

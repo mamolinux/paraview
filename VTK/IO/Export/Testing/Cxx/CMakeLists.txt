@@ -1,24 +1,49 @@
-include(vtkGhostscript)
-
-# Only run GL2PS tests if GhostScript is available
-if(VTK_GHOSTSCRIPT_EXECUTABLE)
+# Only run GL2PS tests if GhostScript is available if VTK_DATA_ROOT is set
+if(VTK_GHOSTSCRIPT_EXECUTABLE AND VTK_DATA_ROOT)
   set(GL2PSTests
-    TestContextGL2PS.cxx,NO_VALID
+    TestContextGL2PS.cxx
     TestGL2PSExporterMultipleRenderers.cxx
-    TestGL2PSExporterRaster.cxx,NO_VALID
+    TestGL2PSExporterRaster.cxx
     TestGL2PSExporterRasterExclusion.cxx
-    TestGL2PSExporterVector.cxx,NO_VALID
-    TestGL2PSExporterVolumeRaster.cxx,NO_VALID
+    TestGL2PSExporterVector.cxx
+    TestGL2PSExporterVolumeRaster.cxx
     TestGL2PSTextActor3D.cxx
-    TestGL2PSLabeledDataMapper.cxx
-    TestLinePlotGL2PS.cxx
     TestStackedPlotGL2PS.cxx
   )
 endif()
 
-vtk_add_test_cxx(X3DTest.cxx NO_DATA NO_VALID)
-vtk_add_test_cxx(${GL2PSTests})
-vtk_test_cxx_executable(${vtk-module}CxxTests RENDERING_FACTORY)
+set(MyTests
+  X3DTest.cxx
+)
+
+if (VTK_DATA_ROOT)
+  set(MyTests
+    ${MyTest}
+    ${GL2PSTests}
+  )
+endif()
+
+# Use the testing object factory, to reduce boilerplate code in tests.
+include(vtkTestingObjectFactory)
+vtk_module_test_executable(${vtk-module}CxxTests ${Tests})
+
+set(TestsToRun ${Tests})
+list(REMOVE_ITEM TestsToRun CxxTests.cxx)
+
+# Add all the executables
+foreach(test ${TestsToRun})
+  get_filename_component(TName ${test} NAME_WE)
+  if(VTK_DATA_ROOT)
+    add_test(NAME ${vtk-module}Cxx-${TName}
+      COMMAND ${vtk-module}CxxTests ${TName}
+        -D ${VTK_DATA_ROOT}
+        -T ${VTK_TEST_OUTPUT_DIR}
+        -V Baseline/Hybrid/${TName}.png)
+  else()
+    add_test(NAME ${vtk-module}Cxx-${TName}
+      COMMAND ${vtk-module}CxxTests ${TName})
+  endif()
+endforeach()
 
 # The GL2PS tests produce postscript output, which cannot be compared using
 # the built-in image regression framework. The tests added above will create the
@@ -28,8 +53,6 @@ vtk_test_cxx_executable(${vtk-module}CxxTests RENDERING_FACTORY)
 if(GL2PSTests)
   set(TestGL2PSExporterVolumeRasterError 50)
   foreach(test ${GL2PSTests})
-    string(REGEX REPLACE ",.*" "" testsrc "${test}")
-    get_filename_component(TName ${testsrc} NAME_WE)
     add_test(NAME ${vtk-module}Cxx-${TName}-RasterizePNG
       COMMAND ${CMAKE_COMMAND}
         -DPSFILE=${VTK_TEST_OUTPUT_DIR}/${TName}.ps
@@ -53,13 +76,12 @@ if(GL2PSTests)
       set(_error_threshold 15)
     endif()
     # Image diff rasterized png with baseline
-    ExternalData_add_test(VTKData
-      NAME ${vtk-module}Cxx-${TName}-VerifyRasterizedPNG
+    add_test(NAME ${vtk-module}Cxx-${TName}-VerifyRasterizedPNG
       COMMAND vtkRenderingGL2PSCxxTests PNGCompare
-        -D ${VTK_TEST_DATA_DIR}
+        -D ${VTK_DATA_ROOT}
         -T ${VTK_TEST_OUTPUT_DIR}
         -E ${_error_threshold}
-        -V DATA{../Data/Baseline/${TName}-rasterRef.png,:}
+        -V Baseline/Hybrid/${TName}-rasterRef.png
         --test-file ${VTK_TEST_OUTPUT_DIR}/${TName}-raster.png
     )
     set_tests_properties("${vtk-module}Cxx-${TName}-VerifyRasterizedPNG"

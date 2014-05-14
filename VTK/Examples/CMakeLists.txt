@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 2.8.7 FATAL_ERROR)
+cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
 
 PROJECT(VTKExamples)
 include_regular_expression("^.*$")
@@ -10,18 +10,20 @@ else()
   find_package(VTK REQUIRED)
 endif()
 
+include(${VTK_USE_FILE})
+
 if (NOT vtkRenderingCore_LOADED)
   message(STATUS "vtkRenderingCore not found. No examples will be built")
 else()
   add_subdirectory(AMR/Cxx)
   add_subdirectory(Annotation/Cxx/LabeledMesh)
+  add_subdirectory(MultiBlock/Cxx)
   add_subdirectory(DataManipulation/Cxx)
+  add_subdirectory(Hybrid/Cxx)
   add_subdirectory(ImageProcessing/Cxx)
   add_subdirectory(IO/Cxx)
-  add_subdirectory(LIC/Cxx)
   add_subdirectory(Medical/Cxx)
   add_subdirectory(Modelling/Cxx)
-  add_subdirectory(MultiBlock/Cxx)
   add_subdirectory(Rendering/Cxx)
   add_subdirectory(Tutorial/Step1/Cxx)
   add_subdirectory(Tutorial/Step2/Cxx)
@@ -32,6 +34,7 @@ else()
   add_subdirectory(VisualizationAlgorithms/Cxx)
   add_subdirectory(VolumeRendering/Cxx)
   add_subdirectory(Widgets/Cxx)
+<<<<<<< HEAD
 <<<<<<< HEAD
   add_subdirectory(Build/vtkLocal)
 =======
@@ -47,6 +50,9 @@ else()
   endif()
 
 >>>>>>> upstream/4.1.0
+=======
+  add_subdirectory(Build/vtkLocal)
+>>>>>>> 4.0b
 #  add_subdirectory(Build/vtkMy)
 #  add_subdirectory(GUI/Motif)
 #  IF(VTK_USE_PARALLEL)

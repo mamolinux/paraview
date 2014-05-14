@@ -725,13 +725,13 @@ void vtkThinPlateSplineTransform::InternalDeepCopy(
 
 //------------------------------------------------------------------------
 // a very basic radial basis function
-static double vtkRBFr(double r)
+double vtkRBFr(double r)
 {
   return r;
 }
 
 // calculate both phi(r) its derivative wrt r
-static double vtkRBFDRr(double r, double &dUdr)
+double vtkRBFDRr(double r, double &dUdr)
 {
   dUdr = 1;
   return r;
@@ -739,7 +739,7 @@ static double vtkRBFDRr(double r, double &dUdr)
 
 //------------------------------------------------------------------------
 // the standard 2D thin plate spline basis function
-static double vtkRBFr2logr(double r)
+double vtkRBFr2logr(double r)
 {
   if (r)
     {
@@ -752,7 +752,7 @@ static double vtkRBFr2logr(double r)
 }
 
 // calculate both phi(r) its derivative wrt r
-static double vtkRBFDRr2logr(double r, double &dUdr)
+double vtkRBFDRr2logr(double r, double &dUdr)
 {
   if (r)
     {

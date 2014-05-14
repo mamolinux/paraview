@@ -1,6 +1,6 @@
 # Simple Test for pvbatch.
 
-from paraview import smtesting
+import SMPythonTesting
 import paraview
 paraview.compatibility.major = 3
 paraview.compatibility.minor = 4
@@ -8,12 +8,12 @@ from paraview import servermanager
 
 import sys
 
-smtesting.ProcessCommandLineArguments()
+SMPythonTesting.ProcessCommandLineArguments()
 
 servermanager.Connect()
 
 sphere = servermanager.sources.SphereSource()
-fname = smtesting.TempDir+"/stlfile.stl"
+fname = SMPythonTesting.TempDir+"/stlfile.stl"
 writer = servermanager.writers.PSTLWriter(Input=sphere, FileName=fname)
 writer.UpdatePipeline()
 
@@ -40,6 +40,6 @@ view.StillRender()
 view.ResetCamera()
 view.StillRender()
 
-smtesting.DoRegressionTesting(view.SMProxy)
-if not smtesting.DoRegressionTesting(view.SMProxy):
-    raise smtesting.TestError, 'Test failed.'
+SMPythonTesting.DoRegressionTesting(view.SMProxy)
+if not SMPythonTesting.DoRegressionTesting(view.SMProxy):
+    raise SMPythonTesting.TestError, 'Test failed.'

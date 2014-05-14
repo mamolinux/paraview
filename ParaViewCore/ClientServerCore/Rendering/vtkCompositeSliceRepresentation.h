@@ -104,8 +104,6 @@ protected:
 
   void ModifiedInternalCallback(vtkObject* src, unsigned long event, void* data);
   void UpdateSliceConfigurationCallBack(vtkObject* src, unsigned long event, void* data);
-  // Update Show flag for Outline
-  void UpdateFromViewConfigurationCallBack(vtkObject* view, unsigned long event, void* data);
 
   unsigned long ViewObserverId;
   bool OutlineVisibility;

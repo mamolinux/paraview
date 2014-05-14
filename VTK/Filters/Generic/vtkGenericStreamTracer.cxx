@@ -30,7 +30,7 @@
 #include "vtkGenericAttributeCollection.h"
 #include "vtkGenericAttribute.h"
 #include "vtkGenericAdaptorCell.h"
-#include <cassert>
+#include <assert.h>
 
 #include "vtkInformation.h"
 #include "vtkExecutive.h" // for GetExecutive()

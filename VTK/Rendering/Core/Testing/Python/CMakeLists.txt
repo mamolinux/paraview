@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 add_test_python(CamBlur.py Rendering)
 add_test_python(ImageActorStressed.py Rendering)
 add_test_python(NoLightGeneration.py Graphics)
@@ -37,6 +40,7 @@ if(VTK_USE_CG_SHADERS)
   add_test_python(TestGenericVertexAttributesCg.py Rendering)
   add_test_python(TestCgShader.py Rendering)
 endif()
+<<<<<<< HEAD
 =======
 vtk_add_test_python(CamBlur.py)
 vtk_add_test_python(ImageActor.py)
@@ -77,9 +81,11 @@ vtk_add_test_python(TestWindowToImageTransparency.py)
 vtk_add_test_python(TexturedSphere.py)
 vtk_add_test_python(cells.py NO_RT)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
 
 if(VTK_USE_GLSL_SHADERS)
-  vtk_add_test_python(TestGLSLShader.py)
+  add_test_python(TestGLSLShader.py Rendering)
 endif()
 
 if (VTK_DATA_ROOT)

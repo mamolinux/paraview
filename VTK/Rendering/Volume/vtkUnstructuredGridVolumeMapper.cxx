@@ -33,8 +33,8 @@ vtkUnstructuredGridVolumeMapper::~vtkUnstructuredGridVolumeMapper()
 
 void vtkUnstructuredGridVolumeMapper::SetInputData( vtkDataSet *genericInput )
 {
-  vtkUnstructuredGridBase *input =
-    vtkUnstructuredGridBase::SafeDownCast( genericInput );
+  vtkUnstructuredGrid *input =
+    vtkUnstructuredGrid::SafeDownCast( genericInput );
 
   if ( input )
     {
@@ -42,23 +42,22 @@ void vtkUnstructuredGridVolumeMapper::SetInputData( vtkDataSet *genericInput )
     }
   else
     {
-    vtkErrorMacro("The SetInput method of this mapper requires "
-                  "vtkUnstructuredGridBase as input");
+    vtkErrorMacro("The SetInput method of this mapper requires vtkUnstructuredGrid as input");
     }
 }
 
-void vtkUnstructuredGridVolumeMapper::SetInputData( vtkUnstructuredGridBase *input )
+void vtkUnstructuredGridVolumeMapper::SetInputData( vtkUnstructuredGrid *input )
 {
   this->SetInputDataInternal(0, input);
 }
 
-vtkUnstructuredGridBase *vtkUnstructuredGridVolumeMapper::GetInput()
+vtkUnstructuredGrid *vtkUnstructuredGridVolumeMapper::GetInput()
 {
   if (this->GetNumberOfInputConnections(0) < 1)
     {
     return 0;
     }
-  return vtkUnstructuredGridBase::SafeDownCast(
+  return vtkUnstructuredGrid::SafeDownCast(
     this->GetExecutive()->GetInputData(0, 0));
 }
 
@@ -75,8 +74,7 @@ void vtkUnstructuredGridVolumeMapper::PrintSelf(ostream& os, vtkIndent indent)
 int vtkUnstructuredGridVolumeMapper::FillInputPortInformation(
   int vtkNotUsed( port ), vtkInformation* info)
 {
-  info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(),
-            "vtkUnstructuredGridBase");
+  info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkUnstructuredGrid");
   return 1;
 }
 

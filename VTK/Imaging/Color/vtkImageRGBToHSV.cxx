@@ -46,7 +46,7 @@ void vtkImageRGBToHSVExecute(vtkImageRGBToHSV *self,
   // find the region to loop over
   maxC = inData->GetNumberOfScalarComponents()-1;
 
-  // Loop through output pixels
+  // Loop through ouput pixels
   while (!outIt.IsAtEnd())
     {
     T* inSI = inIt.BeginSpan();

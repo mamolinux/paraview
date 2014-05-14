@@ -32,7 +32,7 @@
 #include <QModelIndex>
 #include <QColor>
 
-#include <cassert>
+#include <assert.h>
 
 // ----------------------------------------------------------------------
 

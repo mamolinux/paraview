@@ -1,3 +1,19 @@
+<<<<<<< HEAD
+=======
+paraview (4.0.1+dfsg-1) unstable; urgency=medium
+
+  [ Christophe Trophime ]
+  * [c20bad7] Add missing file from install 
+              (needed to install salome-paravis for instance).
+
+  [ Anton Gladky ]
+  * [0f6c102] Imported Upstream version 4.0.1+dfsg
+  * [f4ccb4e] Fix libav10 compilation. (Closes: #739434)
+  * [9e0766d] Replace "viewer" by "client" in desktop-file. (Closes: #718252)
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 13 Mar 2014 19:58:40 +0100
+
+>>>>>>> 4.0b
 paraview (4.0.1-1) unstable; urgency=low
 
   * [8b91fed] Use packages eigen3 instead of embedded.

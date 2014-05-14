@@ -6,20 +6,23 @@ if(NOT VTK_SOURCE_DIR)
   message(ERROR " Cannot build Rendering examples without VTK_SOURCE_DIR")
 endif()
 
-find_package(VTK COMPONENTS
-  vtkCommonCore
-  vtkFiltersSources
-  vtkInteractionStyle
-  vtkRenderingOpenGL
-)
-include(${VTK_USE_FILE})
+if(NOT VTK_BINARY_DIR)
+  find_package(VTK COMPONENTS
+    vtkCommonCore
+    vtkFiltersSources
+    vtkRenderingCore
+    vtkRenderingOpenGL
+    vtkInteractionStyle
+  )
+  include(${VTK_USE_FILE})
+endif()
 
 set(RENDERING_EXAMPLES_SRCS
   Cylinder
   SpecularSpheres
   DiffuseSpheres
   AmbientSpheres
-#  MaterialObjects
+  MaterialObjects
   )
 
 foreach(name ${RENDERING_EXAMPLES_SRCS})
@@ -27,6 +30,9 @@ foreach(name ${RENDERING_EXAMPLES_SRCS})
   target_link_libraries(${name} ${VTK_LIBRARIES} )
 endforeach()
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
 
 if(vtkTestingCore_LOADED)
   include_directories(
@@ -37,5 +43,8 @@ if(vtkTestingCore_LOADED)
   add_executable(SurfaceLICDemo MACOSX_BUNDLE   SurfaceLICDemo.cxx)
   target_link_libraries(SurfaceLICDemo ${VTK_LIBRARIES} )
 endif()
+<<<<<<< HEAD
 =======
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b

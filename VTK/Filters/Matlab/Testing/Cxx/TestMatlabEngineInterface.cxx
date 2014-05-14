@@ -30,7 +30,7 @@
 #include <vtksys/stl/stdexcept>
 #include <stdio.h>
 #include <string.h>
-#include <cassert>
+#include <assert.h>
 
 namespace
 {

@@ -20,7 +20,7 @@
 
 vtkStandardNewMacro(vtkPNMReader);
 
-static char vtkPNMReaderGetChar(FILE *fp)
+char vtkPNMReaderGetChar(FILE *fp)
 {
   char c;
   int result;
@@ -47,7 +47,7 @@ static char vtkPNMReaderGetChar(FILE *fp)
   return c;
 }
 
-static int vtkPNMReaderGetInt(FILE *fp)
+int vtkPNMReaderGetInt(FILE *fp)
 {
   char c;
   int result = 0;

@@ -98,8 +98,7 @@ target_link_libraries(vtkPVServerManagerApplication
 #------------------------------------------------------------------------------
 # Setup SM xmls. 
 #------------------------------------------------------------------------------
-SET(requestedResourceFiles
-  ${CMAKE_CURRENT_SOURCE_DIR}/Resources/catalyst.xml
+SET(resourceFiles
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/filters.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/sources.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/readers.xml
@@ -113,16 +112,10 @@ SET(requestedResourceFiles
   )
 
 if (PARAVIEW_ENABLE_PYTHON)
-  list(APPEND requestedResourceFiles
+  list(APPEND resourceFiles
       ${CMAKE_CURRENT_SOURCE_DIR}/Resources/pythonfilter.xml
   )
 endif(PARAVIEW_ENABLE_PYTHON)
-set(resourceFiles)
-foreach(requestedResourceFile IN LISTS requestedResourceFiles)
-  if (EXISTS "${requestedResourceFile}")
-    list(APPEND resourceFiles "${requestedResourceFile}")
-  endif ()
-endforeach()
 set (PARAVIEW_SERVERMANAGER_XMLS ${resourceFiles}
     CACHE INTERNAL "Server Manager XMLs")
 

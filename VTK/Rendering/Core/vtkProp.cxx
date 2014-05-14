@@ -19,7 +19,7 @@
 #include "vtkInformation.h"
 #include "vtkInformationIterator.h"
 #include "vtkInformationKey.h"
-#include <cassert>
+#include <assert.h>
 
 vtkCxxSetObjectMacro(vtkProp,PropertyKeys,vtkInformation);
 
@@ -53,8 +53,10 @@ vtkProp::~vtkProp()
     {
     this->Paths->Delete();
     }
-
-  delete [] this->Consumers;
+  if (this->Consumers)
+    {
+    delete [] this->Consumers;
+    }
 
   if(this->PropertyKeys!=0)
     {

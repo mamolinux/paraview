@@ -32,7 +32,7 @@
 #include "vtkPointData.h"
 #include "vtkSetGet.h"
 
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro(vtkBridgeAttribute);
 

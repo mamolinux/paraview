@@ -10,7 +10,7 @@ endif()
 # at the specified locations. This will create a workable bundle that works on
 # the machine where its built (since it relies on other shared frameworks and
 # libraries) e.g. python
-macro(cleanup_bundle app app_root libdir pluginsdir datadir)
+macro(cleanup_bundle app app_root libdir pluginsdir)
   # take all libs from ${ARGN} and put it in the Libraries dir.
   file(GLOB_RECURSE dylibs ${libdir}/*.dylib)
   file(GLOB_RECURSE solibs ${libdir}/*.so)
@@ -43,14 +43,7 @@ macro(cleanup_bundle app app_root libdir pluginsdir datadir)
   endforeach()
 
   # Package web server content
-  file(GLOB webFiles ${datadir}/www/*)
-  foreach(webFile IN LISTS webFiles)
-    if (EXISTS "${webFile}/")
-      file(INSTALL "${webFile}"
-           DESTINATION ${app_root}/Contents/www
-           USE_SOURCE_PERMISSIONS)
-    endif()
-  endforeach()
+  file(INSTALL ${libdir}/www DESTINATION ${app_root}/Contents)
 
   # package other executables such as pvserver.
   get_filename_component(bin_dir "${app_root}" PATH)
@@ -63,15 +56,3 @@ macro(cleanup_bundle app app_root libdir pluginsdir datadir)
     endif()
   endforeach()
 endmacro()
-
-# When doing unix-style installs, we purge the "app" bundle, instead install the
-# executable as a command line executable.
-function(convert_bundle_to_executable app app_root bin_dir)
-  # copy the executable in the app bundle.
-  file(INSTALL ${app}
-       DESTINATION ${bin_dir}
-       USE_SOURCE_PERMISSIONS)
-
-  # now delete the app bundle.
-  file(REMOVE_RECURSE ${app_root})
-endfunction()

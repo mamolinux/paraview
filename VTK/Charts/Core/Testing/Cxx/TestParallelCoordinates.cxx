@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    TestParallelCoordinates.cxx
+  Module:    TestPCPlot.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -15,6 +15,7 @@
 
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
+#include "vtkSmartPointer.h"
 #include "vtkChartParallelCoordinates.h"
 #include "vtkPlot.h"
 #include "vtkTable.h"

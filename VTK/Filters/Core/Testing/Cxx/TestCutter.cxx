@@ -22,7 +22,7 @@
 #include "vtkDataSetTriangleFilter.h"
 #include "vtkPointDataToCellData.h"
 #include "vtkImageDataToPointSet.h"
-#include <cassert>
+#include <assert.h>
 
 bool TestStructured(int type)
 {

@@ -26,7 +26,7 @@ static const char *vtkDebugLeaksIgnoreClasses[] = {
 
 //----------------------------------------------------------------------------
 // return 1 if the class should be ignored
-static int vtkDebugLeaksIgnoreClassesCheck(const char* s)
+int vtkDebugLeaksIgnoreClassesCheck(const char* s)
 {
   int i =0;
   while(vtkDebugLeaksIgnoreClasses[i])
@@ -44,7 +44,7 @@ vtkStandardNewMacro(vtkDebugLeaks);
 
 //----------------------------------------------------------------------------
 // A hash function for converting a string to a long
-static inline size_t vtkHashString(const char* s)
+inline size_t vtkHashString(const char* s)
 {
   unsigned long h = 0;
   for ( ; *s; ++s)
@@ -79,7 +79,10 @@ public:
   ~vtkDebugLeaksHashNode()
     {
       delete [] this->Key;
-      delete this->Next;
+      if(this->Next)
+        {
+        delete this->Next;
+        }
     }
 public:
   vtkDebugLeaksHashNode *Next;

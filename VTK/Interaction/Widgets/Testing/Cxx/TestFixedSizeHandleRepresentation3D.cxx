@@ -39,7 +39,7 @@
 #include "vtkTestUtilities.h"
 #include "vtkTesting.h"
 
-const char TestFixedSizeHandleRepresentation3DLog[] =
+char TestFixedSizeHandleRepresentation3DLog[] =
 "# StreamVersion 1\n"
 "RenderEvent 0 0 0 0 0 0 0\n"
 "EnterEvent 156 11 0 0 0 0 0\n"

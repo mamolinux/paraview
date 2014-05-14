@@ -136,11 +136,15 @@ public:
         }
       else if (event == vtkCommand::EndInteractionEvent)
         {
-        if (this->Target->GetInteractiveRenderEnabled())
+        int cur_enabled = this->Target->GetInteractiveRenderEnabled();
+        if (cur_enabled)
           {
+          bool need_render = this->Target->InteractiveRenderHappened;
           this->Target->SetInteractiveRenderEnabled(0);
-          // This call will call vtkPVGenericRenderWindowInteractor::Render()
-          // hence we don't call it explicitly here.
+          if (need_render)
+            {
+            this->Target->Render();
+            }
           }
         }
       }

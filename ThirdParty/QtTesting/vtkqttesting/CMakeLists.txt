@@ -7,6 +7,8 @@ IF(NOT QT_FOUND)
   INCLUDE( ${QT_USE_FILE} )
 ENDIF()
 
+OPTION(QT_TESTING_INSTALL_DEVELOPMENT "Install Qt Testing development files." OFF)
+
 IF(NOT DEFINED QT_TESTING_WITH_PYTHON)
   OPTION(QT_TESTING_WITH_PYTHON "Enable Qt Testing with Python" OFF)
 ENDIF()
@@ -237,7 +239,6 @@ set( QtTesting_EXPORT_FILE "${QtTesting_BINARY_DIR}/QtTestingConfig.cmake" )
 configure_file(
   "${QtTesting_SOURCE_DIR}/QtTestingConfig.cmake.in"
   "${QtTesting_EXPORT_FILE}"
-  @ONLY
 )
 
 # Set up the install export
@@ -262,16 +263,13 @@ configure_file(
   @ONLY
 )
 
-IF(NOT QtTesting_INSTALL_NO_DEVELOPMENT)
+IF(QT_TESTING_INSTALL_DEVELOPMENT)
   install( FILES ${QtTesting_DEVEL_HEADERS}
     DESTINATION ${QtTesting_INSTALL_INCLUDE_DIR}
   )
 
   # Configure the CMake EXPORT file during installation
   install( FILES ${QtTesting_BINARY_DIR}/CMakeFiles/QtTestingConfig.cmake
-    DESTINATION ${QtTesting_INSTALL_CMAKE_DIR}
-  )
-  install( EXPORT ${QT_TESTING_INSTALL_EXPORT_NAME}
     DESTINATION ${QtTesting_INSTALL_CMAKE_DIR}
   )
 ENDIF()

@@ -3,20 +3,20 @@
 
 from paraview.simple import *
 import sys
-from paraview import smtesting
-smtesting.ProcessCommandLineArguments()
+import SMPythonTesting
+SMPythonTesting.ProcessCommandLineArguments()
 
 LoadDistributedPlugin('SLACTools', False, globals())
 LoadDistributedPlugin('SurfaceLIC', False, globals())
 
-filename = smtesting.DataDir + '/Data/disk_out_ref.ex2'
+filename = SMPythonTesting.DataDir + '/Data/disk_out_ref.ex2'
 data = OpenDataFile(filename)
 rep = Show()
 
 # Ensure that loading the SurfaceLIC lead to adding the SelectLICVectors
 # property correctly.
-print rep.GetProperty("SelectInputVectors")
-print rep.SelectInputVectors
+print rep.GetProperty("SelectLICVectors")
+print rep.SelectLICVectors
 
 try:
     LoadDistributedPlugin("NonExistantPluginName", False, globals())

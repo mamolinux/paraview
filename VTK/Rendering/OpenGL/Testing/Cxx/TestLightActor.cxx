@@ -54,7 +54,7 @@
 #include "vtkProperty.h"
 #include "vtkLight.h"
 #include "vtkLightCollection.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkMath.h"
 #include "vtkFrustumSource.h"
 #include "vtkPlanes.h"

@@ -245,11 +245,17 @@ vtkPolarAxesActor::~vtkPolarAxesActor()
     this->RadialAxesProperty->Delete();
     }
 
-  delete [] this->PolarLabelFormat;
-  this->PolarLabelFormat = NULL;
+  if ( this->PolarLabelFormat )
+    {
+    delete [] this->PolarLabelFormat;
+    this->PolarLabelFormat = NULL;
+    }
 
-  delete [] this->PolarAxisTitle;
-  this->PolarAxisTitle = NULL;
+  if ( this->PolarAxisTitle )
+    {
+    delete [] this->PolarAxisTitle;
+    this->PolarAxisTitle = NULL;
+    }
 
   if ( this->PolarAxisTitleTextProperty )
     {

@@ -2,7 +2,7 @@
 #include <ctype.h>
 #include <metaImage.h>
 
-int main(int, char * [])
+int main(int argc, char **argv)
   {
 
   MetaImage tIm(8, 8, 1, 2, MET_CHAR);

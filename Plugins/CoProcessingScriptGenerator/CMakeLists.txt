@@ -3,29 +3,41 @@ project(CoProcessingScriptGeneratorPlugin)
 #--------------------------------------------------
 # Find and Use ParaView
 #--------------------------------------------------
-INCLUDE_DIRECTORIES(${VTK_INCLUDE_DIRS})
-
+IF (ParaView_SOURCE_DIR)
+  INCLUDE_DIRECTORIES(
+    ${VTK_INCLUDE_DIRS}
+  )
+ELSE (ParaView_SOURCE_DIR)
+  FIND_PACKAGE(ParaView REQUIRED)
+  INCLUDE(${PARAVIEW_USE_FILE})
+ENDIF (ParaView_SOURCE_DIR)
+ 
 INCLUDE_DIRECTORIES(${CMAKE_CURRENT_BINARY_DIR}/Resources)
-INCLUDE_DIRECTORIES(${ParaView_SOURCE_DIR}/Applications/ParaView)
-INCLUDE_DIRECTORIES(${ParaView_BINARY_DIR}/Applications/ParaView)
 
 # Plugins for ParaView that add support to export state for CoProcessing etc.
 #------------------------------------------------------------------------------
 SET (CP_SOURCES
+  pqCPPluginManager.cxx
+  pqCPPluginManager.h
+  pqCPWritersMenuManager.cxx
+  pqCPWritersMenuManager.h
   pqCPActionsGroup.cxx
   pqCPActionsGroup.h
   pqCPExportStateWizard.cxx
   pqCPExportStateWizard.h
-  pqCPPluginManager.cxx
-  pqCPPluginManager.h
 )
+
+SET (UI_RESOURCES
+  Resources/ExportStateWizard.ui
+  Resources/ImageOutputInfo.ui)
 
 INCLUDE(${QT_USE_FILE})
 
 QT4_WRAP_CPP(MOC_SRCS
-  pqCPExportStateWizard.h
-  pqCPActionsGroup.h
   pqCPPluginManager.h
+  pqCPWritersMenuManager.h
+  pqCPActionsGroup.h
+  pqCPExportStateWizard.h
 )
 
 QT4_WRAP_UI(UI_SRCS
@@ -55,7 +67,7 @@ ADD_PARAVIEW_PLUGIN(
   CoProcessingPlugin
   #"${CoProcessing_VERSION_MAJOR}.${CoProcessing_VERSION_MINOR}.${CoProcessing_VERSION_PATCH}"
   "0.1.0"
-  SERVER_MANAGER_XML Resources/servermanagercp.xml
+  SERVER_MANAGER_XML Resources/servermanager.xml
   GUI_INTERFACES
     ${PARAVIEW_PLUGIN_IFACES}
     ${PARAVIEW_PLUGIN_IFACES2}
@@ -74,18 +86,11 @@ IF (BUILD_TESTING)
   # add it here as well. this test though is a subset of that test.
   IF ( BUILD_SHARED_LIBS )
     add_client_tests("pv"
-      LOAD_PLUGIN "CoProcessingPlugin"
       TEST_SCRIPTS ${CMAKE_CURRENT_SOURCE_DIR}/Testing/CoProcessingGUI.xml )
     SET_TESTS_PROPERTIES(pv.CoProcessingGUI PROPERTIES RUN_SERIAL ON)
   ELSE ( BUILD_SHARED_LIBS )
     add_client_tests("pv"
-      LOAD_PLUGIN "CoProcessingPlugin"
       TEST_SCRIPTS ${CMAKE_CURRENT_SOURCE_DIR}/Testing/CoProcessingGUI-static.xml )
     SET_TESTS_PROPERTIES(pv.CoProcessingGUI-static PROPERTIES RUN_SERIAL ON)
   ENDIF ( BUILD_SHARED_LIBS )
 ENDIF (BUILD_TESTING)
-
-if(PARAVIEW_USE_MPI)
-  include(vtkMPI)
-  vtk_mpi_link(CoProcessingPlugin)
-endif()

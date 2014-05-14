@@ -29,7 +29,7 @@
 #include "vtkGenericCellIterator.h"
 
 
-#include <cassert>
+#include <assert.h>
 
 #include "vtkMath.h"
 

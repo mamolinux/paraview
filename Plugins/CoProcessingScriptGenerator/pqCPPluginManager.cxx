@@ -31,6 +31,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ========================================================================*/
 #include "pqCPPluginManager.h"
 
+#include "pqCPWritersMenuManager.h"
+
 //-----------------------------------------------------------------------------
 pqCPPluginManager::pqCPPluginManager(QObject* parentObject):
   Superclass(parentObject)
@@ -43,13 +45,14 @@ pqCPPluginManager::~pqCPPluginManager()
 }
 
 //-----------------------------------------------------------------------------
-const char* pqCPPluginManager::getWritersMenuName()
+void pqCPPluginManager::startup()
 {
-  return "&Writers";
+  // don't delete menuMgr, it will be cleaned up by Qt.
+  pqCPWritersMenuManager *menuMgr = new pqCPWritersMenuManager(this);
+  menuMgr->createMenu();
 }
 
 //-----------------------------------------------------------------------------
-const char* pqCPPluginManager::getObjectMenuName()
+void pqCPPluginManager::shutdown()
 {
-  return "CPProxyWritersMenu";
 }

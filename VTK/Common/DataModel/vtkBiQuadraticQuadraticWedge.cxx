@@ -27,7 +27,7 @@
 #include "vtkQuadraticTriangle.h"
 #include "vtkPoints.h"
 
-#include <cassert>
+#include <assert.h>
 
 vtkStandardNewMacro (vtkBiQuadraticQuadraticWedge);
 

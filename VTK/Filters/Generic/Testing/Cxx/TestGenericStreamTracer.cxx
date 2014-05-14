@@ -37,7 +37,7 @@
 #include "vtkBridgeDataSet.h"
 #include "vtkGenericCellTessellator.h"
 #include "vtkGenericSubdivisionErrorMetric.h"
-#include <cassert>
+#include <assert.h>
 #include "vtkGeometricErrorMetric.h"
 #include "vtkAttributesErrorMetric.h"
 #include "vtkGenericOutlineFilter.h"

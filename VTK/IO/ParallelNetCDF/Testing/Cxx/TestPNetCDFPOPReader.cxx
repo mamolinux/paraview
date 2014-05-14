@@ -14,7 +14,7 @@
 =========================================================================*/
 // .NAME Test of vtkPNetCDFPOPReader
 // .SECTION Description
-// Tests the vtkPNetCDFPOPReader.
+// Tests the vtkPNetCDFPOPReader.  Requires VTKLargeData to be set.
 
 #include "vtkPNetCDFPOPReader.h"
 

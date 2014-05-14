@@ -568,13 +568,10 @@ void vtkPVSessionCore::PullState(vtkSMMessage* message)
   if (obj != NULL)
     {
     // Register the object in case some concurrent request will delete it
-    obj->Register(this);
+    this->RegisterSIObject(message);
 
     // Generic SIObject
     obj->Pull(message);
-
-    // release the reference.
-    obj->UnRegister(this);
     }
   else
     {

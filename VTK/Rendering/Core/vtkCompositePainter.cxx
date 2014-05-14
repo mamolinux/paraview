@@ -30,7 +30,7 @@
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
 
-#include <cassert>
+#include <assert.h>
 
 // Return NULL if no override is supplied.
 vtkAbstractObjectFactoryNewMacro(vtkCompositePainter)

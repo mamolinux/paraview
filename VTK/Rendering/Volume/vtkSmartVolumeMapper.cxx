@@ -26,6 +26,7 @@
 #include "vtkPiecewiseFunction.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
+#include "vtkTrivialProducer.h"
 #include "vtkVolume.h"
 #include "vtkVolumeProperty.h"
 #include "vtkVolumeTextureMapper3D.h"
@@ -527,7 +528,10 @@ void vtkSmartVolumeMapper::ConnectMapperInput(vtkVolumeMapper *m)
     // make sure we not create a shallow copy each time to avoid
     // performance penalty.
     input2=vtkImageData::New();
-    m->SetInputDataObject(input2);
+    vtkTrivialProducer* tp = vtkTrivialProducer::New();
+    tp->SetOutput(input2);
+    m->SetInputConnection(tp->GetOutputPort());
+    tp->Delete();
     input2->Delete();
     needShallowCopy=true;
     }
@@ -553,7 +557,7 @@ void vtkSmartVolumeMapper::ConnectFilterInput(vtkImageResample *f)
     // make sure we not create a shallow copy each time to avoid
     // performance penalty.
     input2=vtkImageData::New();
-    f->SetInputDataObject(input2);
+    f->SetInputConnection(f->GetInputConnection(0, 0));
     input2->Delete();
     needShallowCopy=true;
     }

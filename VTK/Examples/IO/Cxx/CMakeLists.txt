@@ -2,14 +2,16 @@ cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
 
 PROJECT (IO)
 
-find_package(VTK COMPONENTS
-  vtkCommonCore
-  vtkIOLegacy
-  vtkIOXML
-  vtkTestingRendering
-  vtksys
-)
-include(${VTK_USE_FILE})
+if(NOT VTK_BINARY_DIR)
+  find_package(VTK COMPONENTS
+    vtkCommonCore
+    vtkCommonDataModel
+    vtkIOGeometry
+    vtkIOXML
+    vtkRenderingOpenGL
+  )
+  include(${VTK_USE_FILE})
+endif()
 
 add_executable(DumpXMLFile MACOSX_BUNDLE DumpXMLFile.cxx)
 target_link_libraries(DumpXMLFile ${VTK_LIBRARIES})
@@ -21,6 +23,9 @@ if(BUILD_TESTING)
   if(vtkTestingRendering_LOADED)
     ######## Regression Testing ########
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
     SET(KIT IOExamples)
     SET(MyTests TestDumpXMLFile.cxx TestParticleReader.cxx)
 
@@ -38,6 +43,7 @@ if(BUILD_TESTING)
                TestDumpXMLFile
                  ${VTK_DATA_ROOT}/Data/cow.vtp)
     endif()
+<<<<<<< HEAD
 =======
     set(vtk-example IOExamples)
     set(TestDumpXMLFile_ARGS "DATA{${VTK_TEST_INPUT_DIR}/cow.vtp}")
@@ -50,5 +56,7 @@ if(BUILD_TESTING)
       )
     vtk_test_cxx_executable(${vtk-example}CxxTests RENDERING_FACTORY)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
   endif()
 endif()

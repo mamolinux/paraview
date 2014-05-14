@@ -1,18 +1,20 @@
 cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
 
-project (VisualizationAlgorithms)
+PROJECT (VisualizationAlgorithms)
 
-find_package(VTK COMPONENTS
-  vtkCommonCore
-  vtkCommonDataModel
-  vtkFiltersCore
-  vtkFiltersModeling
-  vtkIOXML
-  vtkInteractionStyle
-  vtkRenderingOpenGL
-  vtkTestingRendering
+if(NOT VTK_BINARY_DIR)
+  find_package(VTK COMPONENTS
+    vtkCommonCore
+    vtkCommonDataModel
+    vtkFiltersCore
+    vtkFiltersModeling
+    vtkIOXML
+    vtkInteractionStyle
+    vtkRenderingCore
+    vtkRenderingOpenGL
 )
-include(${VTK_USE_FILE})
+  include(${VTK_USE_FILE})
+endif()
 
 add_executable(TubesWithVaryingRadiusAndColors MACOSX_BUNDLE TubesWithVaryingRadiusAndColors.cxx)
 add_executable(FilledContours MACOSX_BUNDLE FilledContours.cxx)
@@ -26,6 +28,9 @@ if(BUILD_TESTING)
   if(vtkTestingRendering_LOADED)
     ######## Regression Testing ########
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 4.0b
     set(KIT VisualizationAlgorithmsExamples)
     set(MyTests
         TestFilledContours.cxx
@@ -51,6 +56,7 @@ if(BUILD_TESTING)
                TestBandedContours
                ${VTK_DATA_ROOT}/Data/filledContours.vtp 10)
     endif()
+<<<<<<< HEAD
 =======
     set(vtk-example VisualizationAlgorithmsExamples)
     set(TestFilledContours_ARGS "DATA{${VTK_TEST_INPUT_DIR}/filledContours.vtp}" 10)
@@ -62,5 +68,7 @@ if(BUILD_TESTING)
       )
     vtk_test_cxx_executable(${vtk-example}CxxTests RENDERING_FACTORY)
 >>>>>>> upstream/4.1.0
+=======
+>>>>>>> 4.0b
   endif()
 endif()

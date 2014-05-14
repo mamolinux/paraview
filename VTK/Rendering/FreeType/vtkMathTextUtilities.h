@@ -19,7 +19,7 @@
 // vtkMatplotlib module).
 
 #ifndef __vtkMathTextUtilities_h
-#define __vtkMathTextUtilities_h
+#define __vtkMathTypeUtilities_h
 
 #include "vtkRenderingFreeTypeModule.h" // For export macro
 #include "vtkObject.h"
@@ -38,10 +38,6 @@ class VTKRENDERINGFREETYPE_EXPORT vtkMathTextUtilitiesCleanup
 public:
   vtkMathTextUtilitiesCleanup();
   ~vtkMathTextUtilitiesCleanup();
-
-private:
-  vtkMathTextUtilitiesCleanup(const vtkMathTextUtilitiesCleanup& other); // no copy constructor
-  vtkMathTextUtilitiesCleanup& operator=(const vtkMathTextUtilitiesCleanup& rhs); // no copy assignment
 };
 
 class VTKRENDERINGFREETYPE_EXPORT vtkMathTextUtilities : public vtkObject

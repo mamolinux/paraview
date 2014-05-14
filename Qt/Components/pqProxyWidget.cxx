@@ -34,54 +34,48 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pq3DWidget.h"
 #include "pq3DWidgetPropertyWidget.h"
 #include "pqApplicationCore.h"
-#include "pqApplicationCore.h"
 #include "pqCommandPropertyWidget.h"
 #include "pqDisplayPanel.h"
 #include "pqDisplayPanelInterface.h"
 #include "pqDisplayPanelPropertyWidget.h"
 #include "pqDoubleVectorPropertyWidget.h"
-#include "pqIntVectorPropertyWidget.h"
 #include "pqInterfaceTracker.h"
+#include "pqIntVectorPropertyWidget.h"
 #include "pqObjectPanel.h"
 #include "pqObjectPanelInterface.h"
 #include "pqObjectPanelPropertyWidget.h"
 #include "pqPropertiesPanel.h"
-#include "pqPropertyWidget.h"
 #include "pqPropertyWidgetDecorator.h"
+#include "pqPropertyWidget.h"
 #include "pqPropertyWidgetInterface.h"
 #include "pqProxyPropertyWidget.h"
 #include "pqRepresentation.h"
-#include "pqServer.h"
 #include "pqServerManagerModel.h"
 #include "pqStandardLegacyCustomPanels.h"
 #include "pqStandardLegacyDisplayPanels.h"
 #include "pqStringVectorPropertyWidget.h"
-
 #include "vtkCollection.h"
 #include "vtkNew.h"
 #include "vtkPVXMLElement.h"
-
+#include "vtkSmartPointer.h"
 #include "vtkSMDomainIterator.h"
 #include "vtkSMDoubleVectorProperty.h"
 #include "vtkSMIntVectorProperty.h"
 #include "vtkSMOrderedPropertyIterator.h"
-#include "vtkSMProperty.h"
 #include "vtkSMPropertyGroup.h"
+#include "vtkSMProperty.h"
 #include "vtkSMPropertyHelper.h"
 #include "vtkSMProxy.h"
 #include "vtkSMProxyListDomain.h"
 #include "vtkSMProxyProperty.h"
 #include "vtkSMProxyProperty.h"
 #include "vtkSMStringVectorProperty.h"
-#include "vtkSmartPointer.h"
 
 #include <QGridLayout>
 #include <QHideEvent>
 #include <QLabel>
 #include <QPointer>
 #include <QShowEvent>
-
-//-----------------------------------------------------------------------------------
 namespace
 {
   QFrame* newHLine(QWidget* parent)
@@ -102,6 +96,24 @@ namespace
       pqPropertiesPanel::suggestedVerticalSpacing());
     vbox->setSpacing(0);
     vbox->addWidget(newHLine(widget));
+    return widget;
+    }
+
+  QWidget* newGroupLabel(const QString& labelText, QWidget* parent)
+    {
+    QWidget* widget = new QWidget(parent);
+
+    QVBoxLayout* hbox = new QVBoxLayout(widget);
+    hbox->setContentsMargins(0, pqPropertiesPanel::suggestedVerticalSpacing(), 0, 0);
+    hbox->setSpacing(0);
+
+    QLabel* label = new QLabel(
+      QString("<html><b>%1</b></html>").arg(labelText), widget);
+    label->setWordWrap(true);
+    label->setAlignment(Qt::AlignBottom|Qt::AlignLeft);
+    hbox->addWidget(label);
+
+    hbox->addWidget(newHLine(parent));
     return widget;
     }
 
@@ -202,8 +214,7 @@ namespace
       item->Group = true;
       if (!label.isEmpty() && widget->showLabel())
         {
-        item->GroupHeader = pqProxyWidget::newGroupLabelWidget(
-          label, widget->parentWidget());
+        item->GroupHeader = newGroupLabel(label, widget->parentWidget());
         item->GroupFooter = newGroupSeparator(widget->parentWidget());
         }
       item->hide();
@@ -222,8 +233,7 @@ namespace
 
       if (!group_label.isEmpty())
         {
-        item->GroupHeader = pqProxyWidget::newGroupLabelWidget(
-          group_label, widget->parentWidget());
+        item->GroupHeader = newGroupLabel(group_label, widget->parentWidget());
         item->GroupFooter = newGroupSeparator(widget->parentWidget());
         }
       item->hide();
@@ -456,25 +466,6 @@ namespace
     }
 }
 
-//-----------------------------------------------------------------------------------
-QWidget* pqProxyWidget::newGroupLabelWidget(const QString& labelText, QWidget* parent)
-{
-  QWidget* widget = new QWidget(parent);
-
-  QVBoxLayout* hbox = new QVBoxLayout(widget);
-  hbox->setContentsMargins(0, pqPropertiesPanel::suggestedVerticalSpacing(), 0, 0);
-  hbox->setSpacing(0);
-
-  QLabel* label = new QLabel(
-    QString("<html><b>%1</b></html>").arg(labelText), widget);
-  label->setWordWrap(true);
-  label->setAlignment(Qt::AlignBottom|Qt::AlignLeft);
-  hbox->addWidget(label);
-
-  hbox->addWidget(newHLine(parent));
-  return widget;
-}
-
 //*****************************************************************************
 class pqProxyWidget::pqInternals
 {
@@ -493,22 +484,6 @@ public:
     foreach (pqProxyWidgetItem* item, this->Items)
       {
       delete item;
-      }
-    }
-
-  /// Use this method to add pqProxyWidgetItem to the Items instance. Ensures
-  /// that signals/slots are setup correctly.
-  void appendToItems(pqProxyWidgetItem* item, pqProxyWidget* self)
-    {
-    this->Items.append(item);
-
-    foreach (pqPropertyWidgetDecorator* decorator,
-      item->propertyWidget()->decorators())
-      {
-      QObject::connect(decorator, SIGNAL(visibilityChanged()),
-        self, SLOT(updatePanel()));
-      QObject::connect(decorator, SIGNAL(enableStateChanged()),
-        self, SLOT(updatePanel()));
       }
     }
 };
@@ -533,38 +508,6 @@ pqProxyWidget::pqProxyWidget(
 
   this->setApplyChangesImmediately(false);
   this->hideEvent(NULL);
-
-  // In collaboration setup any pqProxyWidget should be disable
-  // when the user lose its MASTER role. And enable back when
-  // user became MASTER again.
-  // This is achieved by adding a PV_MUST_BE_MASTER property
-  // to the current container.
-  this->setProperty("PV_MUST_BE_MASTER", QVariant(true));
-  this->setEnabled(pqApplicationCore::instance()->getActiveServer()->isMaster());
-}
-
-//-----------------------------------------------------------------------------
-pqProxyWidget::pqProxyWidget(
-  vtkSMProxy* smproxy, const QStringList &properties, QWidget *parentObject, Qt::WindowFlags wflags)
-  : Superclass(parentObject, wflags),
-  ApplyChangesImmediately(false),
-  Internals(new pqProxyWidget::pqInternals(smproxy))
-{
-  Q_ASSERT(smproxy);
-
-  QGridLayout* gridLayout = new QGridLayout(this);
-  gridLayout->setMargin(pqPropertiesPanel::suggestedMargin());
-  gridLayout->setHorizontalSpacing(pqPropertiesPanel::suggestedHorizontalSpacing());
-  gridLayout->setVerticalSpacing(pqPropertiesPanel::suggestedVerticalSpacing());
-  gridLayout->setColumnStretch(0, 0);
-  gridLayout->setColumnStretch(1, 1);
-
-  this->createWidgets(properties);
-
-  this->setApplyChangesImmediately(false);
-  this->hideEvent(NULL);
-
-  this->updatePanel();
 }
 
 //-----------------------------------------------------------------------------
@@ -643,7 +586,7 @@ void pqProxyWidget::setApplyChangesImmediately(bool immediate_apply)
 }
 
 //---------------------------------------------------------------------------
-void pqProxyWidget::createWidgets(const QStringList &properties)
+void pqProxyWidget::createWidgets()
 {
   vtkSMProxy* smproxy = this->proxy();
 
@@ -666,7 +609,7 @@ void pqProxyWidget::createWidgets(const QStringList &properties)
       legacyObjectPanel, this);
     pqProxyWidgetItem *item = pqProxyWidgetItem::newItem(
       wdg, QString(), this);
-    this->Internals->appendToItems(item, this);
+    this->Internals->Items.append(item);
 
     PV_DEBUG_PANELS() << "Using custom (legacy) object panel:"
                       << legacyObjectPanel->metaObject()->className();
@@ -683,7 +626,7 @@ void pqProxyWidget::createWidgets(const QStringList &properties)
       legacyDisplayPanel, this);
     pqProxyWidgetItem *item =
       pqProxyWidgetItem::newItem(wdg, QString(), this);
-    this->Internals->appendToItems(item, this);
+    this->Internals->Items.append(item);
     PV_DEBUG_PANELS() << "Using custom display panel:"
                       << legacyDisplayPanel->metaObject()->className();
     }
@@ -691,13 +634,10 @@ void pqProxyWidget::createWidgets(const QStringList &properties)
   // Create widgets for properties if legacy panels were not created.
   if (!legacyObjectPanel && !legacyDisplayPanel)
     {
-    this->createPropertyWidgets(properties);
+    this->createPropertyWidgets();
 
     // handle hints to create 3D widgets, if any.
-    if(properties.isEmpty())
-      {
-      this->create3DWidgets();
-      }
+    this->create3DWidgets();
     }
 
   foreach (const pqProxyWidgetItem* item, this->Internals->Items)
@@ -706,11 +646,13 @@ void pqProxyWidget::createWidgets(const QStringList &properties)
       this, SIGNAL(changeAvailable()));
     QObject::connect(item->propertyWidget(), SIGNAL(changeFinished()),
       this, SIGNAL(changeFinished()));
+    QObject::connect(item->propertyWidget(), SIGNAL(changeFinished()),
+      item->propertyWidget(), SLOT(updateDependentDomains()));
     }
 }
 
 //-----------------------------------------------------------------------------
-void pqProxyWidget::createPropertyWidgets(const QStringList &properties)
+void pqProxyWidget::createPropertyWidgets()
 {
   vtkSMProxy *smproxy = this->proxy();
 
@@ -740,20 +682,7 @@ void pqProxyWidget::createPropertyWidgets(const QStringList &properties)
       continue;
       }
 
-    bool ignorePanelVisibility = false;
-    if(!properties.isEmpty())
-      {
-      if(!properties.contains(group->GetXMLLabel()))
-        {
-        continue;
-        }
-      else
-        {
-        ignorePanelVisibility = true;
-        }
-      }
-
-    if (QString(group->GetPanelVisibility()) == "never" && !ignorePanelVisibility)
+    if (QString(group->GetPanelVisibility()) == "never")
       {
       // skip property groups marked as never show
       PV_DEBUG_PANELS() << "  - Group " << group->GetXMLLabel()
@@ -811,30 +740,6 @@ void pqProxyWidget::createPropertyWidgets(const QStringList &properties)
   for (propertyIter->Begin(); !propertyIter->IsAtEnd(); propertyIter->Next())
     {
     vtkSMProperty *smProperty = propertyIter->GetProperty();
-
-    QString propertyKeyName = propertyIter->GetKey();
-    propertyKeyName.replace(" ", "");
-    const char *xmlLabel = smProperty->GetXMLLabel()? smProperty->GetXMLLabel():
-      propertyIter->GetKey();
-
-    bool ignorePanelVisibility = false;
-    if(!properties.isEmpty())
-      {
-      if(!properties.contains(propertyKeyName))
-        {
-        PV_DEBUG_PANELS()
-          << "Property:" << propertyIter->GetKey()
-          << " (" << smProperty->GetXMLLabel() << ")"
-          << " gets skipped because it is not listed in the properties argument";
-        PV_DEBUG_PANELS() << ""; // this adds a newline.
-        continue;
-        }
-      else
-        {
-        ignorePanelVisibility = true;
-        }
-      }
-
     if (smProperty->GetInformationOnly())
       {
       // skip information only properties
@@ -857,7 +762,7 @@ void pqProxyWidget::createPropertyWidgets(const QStringList &properties)
       continue;
       }
 
-    if (QString(smProperty->GetPanelVisibility()) == "never" && !ignorePanelVisibility)
+    if (QString(smProperty->GetPanelVisibility()) == "never")
       {
       // skip properties marked as never show
       PV_DEBUG_PANELS()
@@ -887,7 +792,7 @@ void pqProxyWidget::createPropertyWidgets(const QStringList &properties)
         if (groupItems[property_group_tag] != NULL)
           {
           // insert the group-item.
-          this->Internals->appendToItems(groupItems[property_group_tag], this);
+          this->Internals->Items.append(groupItems[property_group_tag]);
 
           // clear the widget so we don't add it multiple times.
           groupItems[property_group_tag] = NULL;
@@ -900,6 +805,11 @@ void pqProxyWidget::createPropertyWidgets(const QStringList &properties)
       // custom widget. That simply means we will add framing around this
       // property.
       }
+
+    QString propertyKeyName = propertyIter->GetKey();
+    propertyKeyName.replace(" ", "");
+    const char *xmlLabel = smProperty->GetXMLLabel()? smProperty->GetXMLLabel():
+      propertyIter->GetKey();
 
     // create property widget
     PV_DEBUG_PANELS() << "Property:" << propertyIter->GetKey() << "(" << xmlLabel << ")";
@@ -931,7 +841,16 @@ void pqProxyWidget::createPropertyWidgets(const QStringList &properties)
         smProperty->GetPanelVisibilityDefaultForRepresentation());
       }
 
-    this->Internals->appendToItems(item, this);
+    foreach (pqPropertyWidgetDecorator* decorator,
+      item->propertyWidget()->decorators())
+      {
+      QObject::connect(decorator, SIGNAL(visibilityChanged()),
+        this, SLOT(updatePanel()));
+      QObject::connect(decorator, SIGNAL(enableStateChanged()),
+        this, SLOT(updatePanel()));
+      }
+
+    this->Internals->Items.append(item);
     PV_DEBUG_PANELS() << ""; // this adds a newline.
     }
 }
@@ -954,7 +873,7 @@ void pqProxyWidget::create3DWidgets()
     pqProxyWidgetItem *item = pqProxyWidgetItem::newItem(wdg, QString(), this);
     widget3d->resetBounds();
     widget3d->reset();
-    this->Internals->appendToItems(item, this);
+    this->Internals->Items.append(item);
     }
 }
 

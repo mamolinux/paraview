@@ -41,7 +41,7 @@ vtkSMDomain::vtkSMDomain()
 {
   this->XMLName = 0;
   this->Internals = new vtkSMDomainInternals;
-  this->IsOptional = false;
+  this->IsOptional = 0;
 }
 
 //---------------------------------------------------------------------------
@@ -89,7 +89,7 @@ int vtkSMDomain::ReadXMLAttributes(vtkSMProperty* prop, vtkPVXMLElement* element
   int retVal = element->GetScalarAttribute("optional", &isOptional);
   if(retVal) 
     { 
-    this->SetIsOptional(isOptional!=0); 
+    this->SetIsOptional(isOptional); 
     }
 
   for(unsigned int i=0; i < element->GetNumberOfNestedElements(); ++i)
@@ -162,7 +162,7 @@ unsigned int vtkSMDomain::GetNumberOfRequiredProperties()
 }
 
 //---------------------------------------------------------------------------
-void vtkSMDomain::DomainModified()
+void vtkSMDomain::InvokeModified()
 {
   this->InvokeEvent(vtkCommand::DomainModifiedEvent, 0);
 }

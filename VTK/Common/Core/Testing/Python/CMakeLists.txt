@@ -8,7 +8,6 @@ if(VTK_PYTHON_EXE)
     TestMutable
     TestNumpySupport
     TestOperators
-    TestPointers
     TestStrings
     TestSubClass
     TestTerminationCrash
@@ -16,6 +15,8 @@ if(VTK_PYTHON_EXE)
     TestWeakref
     TestCommand
     )
-    vtk_add_test_python(${tfile}.py NO_DATA NO_VALID NO_OUTPUT)
+    add_test(NAME ${vtk-module}Python-${tfile}
+      COMMAND ${VTK_PYTHON_EXE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/${tfile}.py)
   endforeach()
 endif()

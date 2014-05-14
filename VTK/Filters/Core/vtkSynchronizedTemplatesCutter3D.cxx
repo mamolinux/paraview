@@ -62,7 +62,7 @@ vtkSynchronizedTemplatesCutter3D::~vtkSynchronizedTemplatesCutter3D()
 }
 
 //----------------------------------------------------------------------------
-static void vtkSynchronizedTemplatesCutter3DInitializeOutput(
+void vtkSynchronizedTemplatesCutter3DInitializeOutput(
   int *ext, int precision, vtkImageData *input, vtkPolyData *o)
 {
   vtkPoints *newPts;
@@ -84,10 +84,6 @@ static void vtkSynchronizedTemplatesCutter3DInitializeOutput(
     if(inputPointSet)
       {
       newPts->SetDataType(inputPointSet->GetPoints()->GetDataType());
-      }
-    else
-      {
-      newPts->SetDataType(VTK_FLOAT);
       }
     }
   else if(precision == vtkAlgorithm::SINGLE_PRECISION)
@@ -540,8 +536,8 @@ void ContourImage(vtkSynchronizedTemplatesCutter3D *self, int *exExt,
 // Contouring filter specialized for images (or slices from images)
 //
 void vtkSynchronizedTemplatesCutter3D::ThreadedExecute(vtkImageData *data,
-                                                       vtkInformation *outInfo,
-                                                       int)
+                                                 vtkInformation *outInfo,
+                                                 int *exExt, int)
 {
   vtkPolyData *output;
 
@@ -549,7 +545,6 @@ void vtkSynchronizedTemplatesCutter3D::ThreadedExecute(vtkImageData *data,
 
   output = vtkPolyData::SafeDownCast(outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
-  int* exExt = outInfo->Get(vtkSynchronizedTemplates3D::EXECUTE_EXTENT());
   if ( exExt[0] >= exExt[1] || exExt[2] >= exExt[3] || exExt[4] >= exExt[5] )
     {
     vtkDebugMacro(<<"Cutter3D structured contours requires Cutter3D data");
@@ -581,7 +576,7 @@ int vtkSynchronizedTemplatesCutter3D::RequestData(
   this->RequestUpdateExtent(request,inputVector,outputVector);
 
   // Just call the threaded execute directly.
-  this->ThreadedExecute(input, outInfo, 0);
+  this->ThreadedExecute(input, outInfo, this->ExecuteExtent, 0);
 
   output->Squeeze();
 

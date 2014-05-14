@@ -4,7 +4,7 @@ vtk_module(vtkIOParallelNetCDF
   DEPENDS
     vtkCommonCore
     vtkParallelMPI
-  PRIVATE_DEPENDS
+  COMPILE_DEPENDS
     vtknetcdf
   TEST_DEPENDS
     vtkCommonExecutionModel
