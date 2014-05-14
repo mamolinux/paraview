@@ -1,6 +1,3 @@
 fix_manpages_errors.patch
-<<<<<<< HEAD
-=======
 use_system_json.patch
 fix_libav10.patch
->>>>>>> 4.0b
