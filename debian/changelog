@@ -1,3 +1,17 @@
+paraview (4.0.1+dfsg-2) unstable; urgency=medium
+
+  [ Anton Gladky ]
+  * [53e8b0f] Set Standards-Versions: 3.9.5. No changes.
+  * [be39e23] Set canonical VCS.
+
+  [ Sebastian Ramacher ]
+  * [89cd375] debian/patches/fix_libav10.patch: Make it actually build 
+              against libav10. (Closes: #739434)
+  * [b3982bb] debian/control: Bump B-D on libavcodec-dev to >= 6:9 to 
+              make sure AVCodecID and AV_CODEC_* constants are available.
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 14 May 2014 22:10:10 +0200
+
 paraview (4.0.1+dfsg-1) unstable; urgency=medium
 
   [ Christophe Trophime ]
