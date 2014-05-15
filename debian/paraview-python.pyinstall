@@ -1,11 +1,3 @@
 debian/tmp/usr/lib/paraview/site-packages/paraview/*.py paraview
-debian/tmp/usr/lib/paraview/site-packages/paraview/*.xml paraview
 debian/tmp/usr/lib/paraview/site-packages/paraview/demos/*.py paraview.demos
 debian/tmp/usr/lib/paraview/site-packages/paraview/vtk/*.py paraview.vtk
-debian/tmp/usr/lib/paraview/site-packages/paraview/vtk/gtk/*.py paraview.vtk.gtk
-debian/tmp/usr/lib/paraview/site-packages/paraview/vtk/qt4/*.py paraview.vtk.qt4
-debian/tmp/usr/lib/paraview/site-packages/paraview/vtk/test/*.py paraview.vtk.test
-debian/tmp/usr/lib/paraview/site-packages/paraview/vtk/tk/*.py paraview.vtk.tk
-debian/tmp/usr/lib/paraview/site-packages/paraview/vtk/util/*.py paraview.vtk.util
-debian/tmp/usr/lib/paraview/site-packages/paraview/vtk/wx/*.py paraview.vtk.wx
-debian/tmp/usr/lib/paraview/site-packages/paraview/web/*.py paraview.web
