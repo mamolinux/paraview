@@ -1,2 +1,0 @@
-set(QtTesting_INCLUDE_DIRS "@QtTesting_SOURCE_DIR@;@QtTesting_BINARY_DIR@")
-set(QtTesting_LIBRARY_DIR "@QtTesting_BINARY_DIR@")
