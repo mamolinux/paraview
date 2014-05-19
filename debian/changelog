@@ -1,3 +1,14 @@
+paraview (4.1.0+dfsg-1) unstable; urgency=medium
+
+  * [ce4eead] Set Standards-Version: 3.9.5. No changes.
+  * [79bc66d] Update install files for new 4.1.0 release.
+  * [ab1b49a] Update debian/copyright to DEP-5.
+  * [a776028] Update watch-file to GitHub.
+  * [375de62] Imported Upstream version 4.1.0+dfsg
+  * [5bea70a] Add autopkgtest.
+
+ -- Anton Gladky <gladk@debian.org>  Mon, 19 May 2014 21:28:12 +0200
+
 paraview (4.0.1+dfsg-2) unstable; urgency=medium
 
   [ Anton Gladky ]
