@@ -1,6 +1,0 @@
-Remove some non-free files (See #737450)
-
-Web/JavaScript/Ext/jquery-1.8.2.min.js
-Web/JavaScript/Ext/jquery-1.8.3.min.js
-Web/Widgets/Ext/jquery-ui/jquery-ui-1.10.0.min.js
-pv-src-tmp/
