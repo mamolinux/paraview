@@ -808,7 +808,10 @@ void ctkRangeSlider::mouseReleaseEvent(QMouseEvent* mouseEvent)
 // --------------------------------------------------------------------------
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg
 void ctkRangeSlider::mouseDoubleClickEvent(QMouseEvent *mouseEvent)
 {
   Q_D(ctkRangeSlider);
@@ -848,9 +851,12 @@ void ctkRangeSlider::mouseDoubleClickEvent(QMouseEvent *mouseEvent)
 }
 
 // --------------------------------------------------------------------------
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg
 bool ctkRangeSlider::isMinimumSliderDown()const
 {
   Q_D(const ctkRangeSlider);

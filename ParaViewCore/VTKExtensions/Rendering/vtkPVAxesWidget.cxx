@@ -73,6 +73,7 @@ vtkPVAxesWidget::vtkPVAxesWidget()
   // vtkOpenGLRenderer::Clear() won't clear the color-buffer.
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
   this->Renderer->SetLayer(1);
 =======
   this->Renderer->SetLayer(vtkPVAxesWidget::RendererLayer);
@@ -80,6 +81,9 @@ vtkPVAxesWidget::vtkPVAxesWidget()
 =======
   this->Renderer->SetLayer(1);
 >>>>>>> 4.0b
+=======
+  this->Renderer->SetLayer(vtkPVAxesWidget::RendererLayer);
+>>>>>>> upstream/4.1.0+dfsg
   // Leaving Erase==1 ensures that the depth buffer is cleared. This ensures
   // that the orientation widget always stays on top of the rendered scene.
   this->Renderer->EraseOn();
