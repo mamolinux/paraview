@@ -29,6 +29,7 @@ extra_flags += -Wno-dev \
 	-DVTK_USE_MPEG2_ENCODER=OFF \
  	-DVTK_USE_FFMPEG_ENCODER=ON \
  	-DPARAVIEW_ENABLE_FFMPEG=ON \
+	-DPARAVIEW_ENABLE_WEB=OFF \
 	-DVTK_USE_OGGTHEORA_ENCODER=ON \
 	-DVTK_USE_SYSTEM_OGGTHEORA=ON \
 	-DVTK_INSTALL_LIBRARY_DIR="lib/paraview" \
@@ -56,6 +57,7 @@ extra_flags += -Wno-dev \
 	
   
 override_dh_auto_configure:
+	touch VTK/Web/WebGLExporter/glMatrix.js
 	dh_auto_configure -- $(extra_flags)
 
 override_dh_compress:

@@ -4,9 +4,11 @@ Applied-Upstream: http://review.source.kitware.com/#/c/14289/
 Reviewed-By: Anton Gladky <gladk@debian.org>
 Last-Update: 2014-05-14
 
---- a/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
-+++ b/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
-@@ -143,11 +143,11 @@
+Index: ParaView-v4.1.0/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
+===================================================================
+--- ParaView-v4.1.0.orig/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
++++ ParaView-v4.1.0/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
+@@ -143,11 +143,11 @@ int vtkFFMPEGWriterInternal::Start()
    if (this->Writer->GetCompression())
      {
      //choose a codec that is easily playable on windows
@@ -20,12 +22,3 @@ Last-Update: 2014-05-14
      }
  
    //assign the format to the context
-@@ -170,7 +170,7 @@
- 
-   //Set up the codec.
-   AVCodecContext *c = this->avStream->codec;
--  c->codec_id = (CodecID)this->avOutputFormat->video_codec;
-+  c->codec_id = (AVCodecID)this->avOutputFormat->video_codec;
- #ifdef VTK_FFMPEG_HAS_OLD_HEADER
-   c->codec_type = CODEC_TYPE_VIDEO;
- #else
