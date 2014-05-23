@@ -1,3 +1,9 @@
+paraview (4.1.0+dfsg-2) unstable; urgency=medium
+
+  * [31735d4] Fix FTBFS on many platforms in KWSYS. (Closes:#748889)
+
+ -- Anton Gladky <gladk@debian.org>  Fri, 23 May 2014 19:47:25 +0200
+
 paraview (4.1.0+dfsg-1) unstable; urgency=medium
 
   * [ce4eead] Set Standards-Version: 3.9.5. No changes.
