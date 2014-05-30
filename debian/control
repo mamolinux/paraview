@@ -18,8 +18,8 @@ Build-Depends: debhelper (>= 9), cmake (>= 2.6.3),
  libgl2ps-dev, libqtwebkit-dev (>=2.2.1), libeigen3-dev, libjsoncpp-dev
 Standards-Version: 3.9.5
 Homepage: http://www.paraview.org/
-Vcs-Git: git://git.debian.org/git/debian-science/packages/paraview.git
-Vcs-Browser: http://git.debian.org/?p=debian-science/packages/paraview.git
+Vcs-Git: git://anonscm.debian.org/debian-science/packages/paraview.git
+Vcs-Browser: http://anonscm.debian.org/gitweb/?p=debian-science/packages/paraview.git
 XS-Testsuite: autopkgtest
 
 Package: paraview
