@@ -1,3 +1,10 @@
+paraview (4.1.0+dfsg-3) unstable; urgency=medium
+
+  * [65f37ce] Fix compilation with gcc-4.9. (Closes: #746896)
+  * [7e62a21] Set canonical VCS-field.
+
+ -- Anton Gladky <gladk@debian.org>  Fri, 30 May 2014 23:38:07 +0200
+
 paraview (4.1.0+dfsg-2) unstable; urgency=medium
 
   * [31735d4] Fix FTBFS on many platforms in KWSYS. (Closes:#748889)
