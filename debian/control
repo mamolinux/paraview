@@ -24,7 +24,7 @@ XS-Testsuite: autopkgtest
 
 Package: paraview
 Architecture: any
-Depends: tcl8.5 | tclsh, ${shlibs:Depends}, ${misc:Depends}
+Depends: tcl8.5 | tclsh, ${shlibs:Depends}, ${misc:Depends}, python-matplotlib
 Suggests: hdf5-tools, h5utils
 Recommends: mpi-default-bin, paraview-python, paraview-doc
 Description: Parallel Visualization Application
