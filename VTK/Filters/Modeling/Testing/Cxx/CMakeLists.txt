@@ -1,5 +1,6 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 4.0b
 set(testswithdata)
@@ -16,10 +17,14 @@ vtk_add_test_cxx(
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+vtk_add_test_cxx(
+>>>>>>> upstream/4.1.0+dfsg+1
   TestButterflyScalars.cxx
   TestNamedColorsIntegration.cxx
   TestPolyDataPointSampler.cxx
   TestQuadRotationalExtrusion.cxx
+<<<<<<< HEAD
   TestRotationalExtrusion.cxx
   TestSelectEnclosedPoints.cxx
 <<<<<<< HEAD
@@ -57,3 +62,10 @@ vtk_test_cxx_executable(${vtk-module}CxxTests)
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+  TestQuadRotationalExtrusionMultiBlock.cxx
+  TestRotationalExtrusion.cxx
+  TestSelectEnclosedPoints.cxx
+  )
+vtk_test_cxx_executable(${vtk-module}CxxTests)
+>>>>>>> upstream/4.1.0+dfsg+1

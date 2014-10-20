@@ -1,5 +1,6 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 4.0b
 add_test_python(ImplicitSum.py Filtering)
@@ -21,6 +22,8 @@ if (VTK_DATA_ROOT)
 endif()
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 vtk_add_test_python(ImplicitSum.py)
 vtk_add_test_python(LineIntersectQuadraticCells.py)
 vtk_add_test_python(PerlinNoise.py)
@@ -36,6 +39,9 @@ vtk_add_test_python(TestConvexPointSet.py)
 vtk_add_test_python(otherDataSetAttributes.py NO_DATA NO_VALID NO_RT)
 vtk_add_test_python(quadricCut.py NO_RT)
 vtk_add_test_python(TestICPTransform.py NO_RT)
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1

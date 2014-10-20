@@ -1,5 +1,6 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 4.0b
 add_test_python(ContinuousClose2D.py Imaging)
@@ -98,6 +99,8 @@ if (VTK_DATA_ROOT)
 endif()
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 vtk_add_test_python(ContinuousClose2D.py)
 vtk_add_test_python(IdealHighPass.py)
 vtk_add_test_python(LaplacianEdgeEnhance.py)
@@ -189,6 +192,9 @@ vtk_add_test_python(TestImageThresholdConnectivity NO_RT)
 vtk_add_test_python(TestThreshold NO_RT)
 vtk_add_test_python(TestWipe NO_RT)
 vtk_add_test_python(reconstructSurface NO_RT)
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1

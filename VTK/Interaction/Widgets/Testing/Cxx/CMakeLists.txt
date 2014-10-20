@@ -1,4 +1,9 @@
+<<<<<<< HEAD
 set(MyTests
+=======
+set(TerrainPolylineEditor_ARGS -ProjectionMode 2 -HeightOffset 100)
+vtk_add_test_cxx(
+>>>>>>> upstream/4.1.0+dfsg+1
   BoxWidget.cxx
   BoxWidget2.cxx
   # ImagePlaneWidget.cxx # todo (unsatisfied deps)
@@ -40,10 +45,18 @@ set(MyTests
   TestPlaybackWidget.cxx
   TestPointHandleRepresentation3D.cxx
   TestProgrammaticPlacement.cxx
+<<<<<<< HEAD
   TestProp3DButtonRepresentation.cxx
   TestRectilinearWipeWidget.cxx
   # TestResliceCursorWidget2.cxx # todo (unsatistfied deps)
   # TestResliceCursorWidget3.cxx # todo (unsatistfied deps)
+=======
+  TestProp3DButtonRepresentation.cxx,NO_VALID
+  TestRectilinearWipeWidget.cxx
+  # TestResliceCursorWidget2.cxx # todo (unsatistfied deps)
+  # TestResliceCursorWidget3.cxx # todo (unsatistfied deps)
+  TestScalarBarWidget.cxx
+>>>>>>> upstream/4.1.0+dfsg+1
   TestSeedWidget.cxx
   TestSeedWidget2.cxx
   TestSeedWidgetNonUniformRepresentations.cxx
@@ -51,6 +64,11 @@ set(MyTests
   TestSliderWidget2D.cxx
   # TestSplineWidget.cxx # todo (unsatistfied deps)
   TestTextWidget.cxx
+<<<<<<< HEAD
+=======
+  )
+vtk_add_test_cxx(NO_VALID
+>>>>>>> upstream/4.1.0+dfsg+1
   vtkAngleRepresentation2DTest1.cxx
   vtkAngleRepresentation3DTest1.cxx
   vtkAngleWidgetTest1.cxx
@@ -70,6 +88,7 @@ set(MyTests
   vtkSplineWidget2Test1.cxx
   vtkTextRepresentationTest1.cxx
   vtkTextWidgetTest1.cxx
+<<<<<<< HEAD
 )
 
 # Tests with data
@@ -97,6 +116,11 @@ if(VTK_DATA_ROOT)
 endif()
 <<<<<<< HEAD
 =======
+=======
+  )
+
+# Tests with data
+>>>>>>> upstream/4.1.0+dfsg+1
 vtk_add_test_cxx(
   TestDijkstraGraphGeodesicPath.cxx
   TestLineWidget.cxx
@@ -111,6 +135,7 @@ vtk_add_test_cxx(
   TestSurfaceConstrainedHandleWidget.cxx
   TestTensorProbeWidget.cxx
   )
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
@@ -158,6 +183,17 @@ if (VTK_DATA_ROOT)
   set_tests_properties(${vtk-module}Cxx-TerrainPolylineEditor
     PROPERTIES TIMEOUT 90)
 endif()
+=======
+
+if(NOT VTK_OPENGL_HAS_OSMESA)
+  vtk_add_test_cxx(TestPickingManagerWidgets.cxx)
+endif()
+
+vtk_test_cxx_executable(${vtk-module}CxxTests RENDERING_FACTORY)
+
+set_tests_properties(${vtk-module}Cxx-TerrainPolylineEditor
+  PROPERTIES TIMEOUT 90)
+>>>>>>> upstream/4.1.0+dfsg+1
 
 if(NOT VTK_OPENGL_HAS_OSMESA)
   set_tests_properties(${vtk-module}Cxx-TestPickingManagerSeedWidget

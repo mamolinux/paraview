@@ -1,5 +1,6 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 4.0b
 if (VTK_DATA_ROOT)
@@ -20,6 +21,8 @@ if (VTK_DATA_ROOT)
 endif ()
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 vtk_add_test_python(ParticleReader.py)
 vtk_add_test_python(Plot3D NO_VALID)
 vtk_add_test_python(Plot3DScalars.py)
@@ -34,6 +37,9 @@ vtk_add_test_python(testHexaPenta.py)
 vtk_add_test_python(TestChacoReader.py)
 vtk_add_test_python(TestSimplePointsReader.py)
 vtk_add_test_python(TestPlot3DMeta.py)
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1

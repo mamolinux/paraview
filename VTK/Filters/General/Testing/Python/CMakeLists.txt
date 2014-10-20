@@ -1,5 +1,6 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 4.0b
 add_test_python(Canny.py Graphics)
@@ -50,6 +51,8 @@ if(VTK_DATA_ROOT)
 endif()
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 vtk_add_test_python(Canny.py)
 vtk_add_test_python(OBBCylinder.py)
 vtk_add_test_python(TestCellDerivs.py)
@@ -94,6 +97,9 @@ vtk_add_test_python(WarpVectorImage.py)
 vtk_add_test_python(cursor2D.py)
 vtk_add_test_python(spatialRepAll.py NO_RT)
 vtk_add_test_python(pointsPrecisions.py NO_DATA NO_VALID NO_RT)
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1

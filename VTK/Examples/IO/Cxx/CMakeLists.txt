@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
 
 PROJECT (IO)
 
+<<<<<<< HEAD
 if(NOT VTK_BINARY_DIR)
   find_package(VTK COMPONENTS
     vtkCommonCore
@@ -12,6 +13,16 @@ if(NOT VTK_BINARY_DIR)
   )
   include(${VTK_USE_FILE})
 endif()
+=======
+find_package(VTK COMPONENTS
+  vtkCommonCore
+  vtkIOLegacy
+  vtkIOXML
+  vtkTestingRendering
+  vtksys
+)
+include(${VTK_USE_FILE})
+>>>>>>> upstream/4.1.0+dfsg+1
 
 add_executable(DumpXMLFile MACOSX_BUNDLE DumpXMLFile.cxx)
 target_link_libraries(DumpXMLFile ${VTK_LIBRARIES})
@@ -22,6 +33,7 @@ target_link_libraries(ParticleReader ${VTK_LIBRARIES})
 if(BUILD_TESTING)
   if(vtkTestingRendering_LOADED)
     ######## Regression Testing ########
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 =======
@@ -45,6 +57,8 @@ if(BUILD_TESTING)
     endif()
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
     set(vtk-example IOExamples)
     set(TestDumpXMLFile_ARGS "DATA{${VTK_TEST_INPUT_DIR}/cow.vtp}")
     set(TestParticleReader_ARGS
@@ -55,8 +69,11 @@ if(BUILD_TESTING)
       TestDumpXMLFile.cxx
       )
     vtk_test_cxx_executable(${vtk-example}CxxTests RENDERING_FACTORY)
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
   endif()
 endif()

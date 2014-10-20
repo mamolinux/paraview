@@ -1,5 +1,6 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 4.0b
 add_test_python(3DMorph.py Hybrid)
@@ -29,6 +30,8 @@ if(VTK_DATA_ROOT)
 endif()
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 vtk_add_test_python(3DMorph.py)
 vtk_add_test_python(TestFacetReader.py)
 vtk_add_test_python(TestGreedyTerrainDecimation.py)
@@ -51,6 +54,9 @@ vtk_add_test_python(imageToPolyData.py)
 vtk_add_test_python(largeImageOffset.py)
 vtk_add_test_python(largeImageParallel.py)
 vtk_add_test_python(TestProcrustesRigidCentroid.py)
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1

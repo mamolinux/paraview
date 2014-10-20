@@ -1,5 +1,6 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 4.0b
 if (VTK_DATA_ROOT)
@@ -11,11 +12,16 @@ if (VTK_DATA_ROOT)
 endif()
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 vtk_add_test_python(NetCDFCF2DBounds.py)
 vtk_add_test_python(NetCDFCFSetOutputType.py)
 vtk_add_test_python(NetCDFCFSphericalCoords.py)
 vtk_add_test_python(NetCDFCFUnstructured.py)
 vtk_add_test_python(NetCDFReader.py)
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1

@@ -1,4 +1,5 @@
 # Tests with data
+<<<<<<< HEAD
 if(VTK_DATA_ROOT)
   set(NEEDS_DATA
   TestProStarReader.cxx
@@ -11,12 +12,43 @@ endif()
 <<<<<<< HEAD
 =======
 >>>>>>> 4.0b
+=======
+ExternalData_Expand_Arguments(VTKData _
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/0/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/0.5/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/0.5/uniform/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/1/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/1/uniform/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/1.5/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/1.5/uniform/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/2/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/2/uniform/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/2.5/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/2.5/uniform/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/constant/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/constant/polyMesh/,REGEX:.*}"
+  "DATA{${VTK_TEST_INPUT_DIR}/OpenFOAM/cavity/system/,REGEX:.*}"
+  )
+vtk_add_test_cxx(
+  TestOpenFOAMReader.cxx
+  TestProStarReader.cxx
+  TestTecplotReader.cxx
+  TestAMRReadWrite.cxx,NO_VALID
+  )
+
+vtk_add_test_cxx(NO_VALID
+  TestSimplePointsReaderWriter.cxx
+  )
+
+>>>>>>> upstream/4.1.0+dfsg+1
 set(_known_little_endian FALSE)
 if (DEFINED CMAKE_WORDS_BIGENDIAN)
   if (NOT CMAKE_WORDS_BIGENDIAN)
     set(_known_little_endian TRUE)
   endif()
 endif()
+<<<<<<< HEAD
 if(VTK_LARGE_DATA_ROOT AND _known_little_endian)
   set( WINDBLADE_TEST
   TestWindBladeReader.cxx
@@ -58,6 +90,8 @@ if (WINDBLADE_TEST)
     -V Baseline/Parallel/TestWindBladeReader.png)
 endif()
 <<<<<<< HEAD
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 if(VTK_USE_LARGE_DATA AND _known_little_endian)
   # Tell ExternalData to fetch test input at build time.
   ExternalData_Expand_Arguments(VTKData _
@@ -73,9 +107,15 @@ if(VTK_USE_LARGE_DATA AND _known_little_endian)
   vtk_add_test_cxx(NO_VALID
     TestMFIXReader.cxx
     )
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 endif()
 
 vtk_test_cxx_executable(${vtk-module}CxxTests)
 =======
 >>>>>>> 4.0b
+=======
+endif()
+
+vtk_test_cxx_executable(${vtk-module}CxxTests)
+>>>>>>> upstream/4.1.0+dfsg+1

@@ -5,6 +5,7 @@ cmake_minimum_required(VERSION 2.8)
 if(NOT VTK_BINARY_DIR)
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
   find_package(VTK 6.0 REQUIRED NO_MODULE)
 =======
 #  find_package(VTK 6.1 REQUIRED NO_MODULE)
@@ -13,6 +14,10 @@ if(NOT VTK_BINARY_DIR)
 =======
   find_package(VTK 6.0 REQUIRED NO_MODULE)
 >>>>>>> 4.0b
+=======
+#  find_package(VTK 6.1 REQUIRED NO_MODULE)
+  find_package(VTK vtkCommonCore)
+>>>>>>> upstream/4.1.0+dfsg+1
   include(${VTK_USE_FILE})
 endif()
 

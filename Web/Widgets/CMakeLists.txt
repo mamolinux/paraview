@@ -5,6 +5,7 @@ vtk_module_export("")
 # Everything under other directories is placed in www/lib/js or www/lib/css
 
 # =================================================================
+<<<<<<< HEAD
 # External components
 # =================================================================
 
@@ -18,6 +19,8 @@ copy_files_recursive(${ext_source_dir}
   LABEL "Copying widgets External files")
 
 # =================================================================
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 # NV charts
 # =================================================================
 
@@ -90,6 +93,7 @@ copy_files_recursive(${paraview_toolbars_source_dir}
 add_custom_target(ParaViewWebWidgets ALL DEPENDS
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
   ParaViewWWW
   "${CMAKE_CURRENT_BINARY_DIR}/ext-copy-complete"
 =======
@@ -98,6 +102,8 @@ add_custom_target(ParaViewWebWidgets ALL DEPENDS
   ParaViewWWW
   "${CMAKE_CURRENT_BINARY_DIR}/ext-copy-complete"
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
   "${CMAKE_CURRENT_BINARY_DIR}/nvcharts-js-copy-complete"
   "${CMAKE_CURRENT_BINARY_DIR}/rickshawcharts-js-copy-complete"
   "${CMAKE_CURRENT_BINARY_DIR}/paraview_pipeline-js-copy-complete"

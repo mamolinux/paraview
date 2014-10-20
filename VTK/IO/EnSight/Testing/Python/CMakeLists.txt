@@ -1,5 +1,6 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 4.0b
 if (VTK_DATA_ROOT)
@@ -28,6 +29,8 @@ if (VTK_DATA_ROOT)
 endif()
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 vtk_add_test_python(EnSight6Elements.py)
 vtk_add_test_python(EnSight6OfficeBin.py)
 vtk_add_test_python(EnSightBlow1ASCII.py)
@@ -50,6 +53,9 @@ vtk_add_test_python(EnSightRectGridASCII.py)
 vtk_add_test_python(EnSightRectGridBin.py)
 vtk_add_test_python(EnSightSelectArrays.py)
 vtk_add_test_python(nacaBinary.py)
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1

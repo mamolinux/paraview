@@ -6,6 +6,7 @@ if(NOT VTK_SOURCE_DIR)
   message(ERROR " Cannot build Rendering examples without VTK_SOURCE_DIR")
 endif()
 
+<<<<<<< HEAD
 if(NOT VTK_BINARY_DIR)
   find_package(VTK COMPONENTS
     vtkCommonCore
@@ -16,19 +17,33 @@ if(NOT VTK_BINARY_DIR)
   )
   include(${VTK_USE_FILE})
 endif()
+=======
+find_package(VTK COMPONENTS
+  vtkCommonCore
+  vtkFiltersSources
+  vtkInteractionStyle
+  vtkRenderingOpenGL
+)
+include(${VTK_USE_FILE})
+>>>>>>> upstream/4.1.0+dfsg+1
 
 set(RENDERING_EXAMPLES_SRCS
   Cylinder
   SpecularSpheres
   DiffuseSpheres
   AmbientSpheres
+<<<<<<< HEAD
   MaterialObjects
+=======
+#  MaterialObjects
+>>>>>>> upstream/4.1.0+dfsg+1
   )
 
 foreach(name ${RENDERING_EXAMPLES_SRCS})
   add_executable(${name} MACOSX_BUNDLE ${name}.cxx)
   target_link_libraries(${name} ${VTK_LIBRARIES} )
 endforeach()
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 =======
@@ -48,3 +63,5 @@ endif()
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1

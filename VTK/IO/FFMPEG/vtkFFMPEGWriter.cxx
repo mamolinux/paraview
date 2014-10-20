@@ -170,7 +170,15 @@ int vtkFFMPEGWriterInternal::Start()
 
   //Set up the codec.
   AVCodecContext *c = this->avStream->codec;
+<<<<<<< HEAD
   c->codec_id = (CodecID)this->avOutputFormat->video_codec;
+=======
+#ifdef VTK_FFMPEG_AVCODECID
+  c->codec_id = static_cast<AVCodecID>(this->avOutputFormat->video_codec);
+#else
+  c->codec_id = static_cast<CodecID>(this->avOutputFormat->video_codec);
+#endif
+>>>>>>> upstream/4.1.0+dfsg+1
 #ifdef VTK_FFMPEG_HAS_OLD_HEADER
   c->codec_type = CODEC_TYPE_VIDEO;
 #else
@@ -370,6 +378,7 @@ int vtkFFMPEGWriterInternal::Write(vtkImageData *id)
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 4.0b
 #if LIBAVFORMAT_VERSION_MAJOR >= 54
@@ -380,15 +389,20 @@ int vtkFFMPEGWriterInternal::Write(vtkImageData *id)
   //run the encoder
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
   //run the encoder
   AVPacket pkt;
   av_init_packet(&pkt);
   pkt.data = NULL;
   pkt.size = 0;
 
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 #if LIBAVFORMAT_VERSION_MAJOR < 54
   int toAdd = avcodec_encode_video(cc,
                                    this->codecBuf,
@@ -398,6 +412,7 @@ int vtkFFMPEGWriterInternal::Write(vtkImageData *id)
     {
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     AVPacket pkt;
     av_init_packet(&pkt);
 
@@ -408,6 +423,8 @@ int vtkFFMPEGWriterInternal::Write(vtkImageData *id)
     av_init_packet(&pkt);
 
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
     //to do playback at actual recorded rate, this will need more work
     pkt.pts = cc->coded_frame->pts;
     //pkt.dts = ?; not dure what decompression time stamp should be
@@ -436,11 +453,15 @@ int vtkFFMPEGWriterInternal::Write(vtkImageData *id)
 #else
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
   int got_frame;
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+  int got_frame;
+>>>>>>> upstream/4.1.0+dfsg+1
   int ret = avcodec_encode_video2(cc,
                                   &pkt,
                                   this->yuvOutput,
@@ -494,9 +515,13 @@ void vtkFFMPEGWriterInternal::End()
     if (this->openedFile)
       {
       av_write_trailer(this->avFormatContext);
+<<<<<<< HEAD
 #if VTK_FFMPEG_OLD_URL_FCLOSE
       url_fclose(&this->avFormatContext->pb);
 #elif LIBAVFORMAT_VERSION_MAJOR < 54
+=======
+#if LIBAVFORMAT_VERSION_MAJOR < 54
+>>>>>>> upstream/4.1.0+dfsg+1
       url_fclose(this->avFormatContext->pb);
 #else
       avio_close(this->avFormatContext->pb);

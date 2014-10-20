@@ -1,5 +1,6 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 >>>>>>> 4.0b
 set(testswithdata)
@@ -38,6 +39,8 @@ foreach(test ${TestsToRun})
 endforeach()
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
 vtk_add_test_cxx(
   TestArcSource.cxx,NO_VALID
   TestConeSource.cxx,NO_VALID
@@ -64,6 +67,9 @@ vtk_add_test_cxx(
   TestTexturedSphereSource.cxx,NO_VALID
   )
 vtk_test_cxx_executable(${vtk-module}CxxTests)
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1

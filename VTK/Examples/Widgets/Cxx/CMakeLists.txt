@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
 
+<<<<<<< HEAD
 PROJECT (Widgets)
 
 if(NOT VTK_BINARY_DIR)
@@ -16,6 +17,19 @@ if(NOT VTK_BINARY_DIR)
 )
   include(${VTK_USE_FILE})
 endif()
+=======
+project (Widgets)
+
+find_package(VTK COMPONENTS
+  vtkCommonCore
+  vtkFiltersSources
+  vtkInteractionWidgets
+  vtkRenderingOpenGL
+  vtkTestingRendering
+)
+include(${VTK_USE_FILE})
+
+>>>>>>> upstream/4.1.0+dfsg+1
 
 add_executable(Slider MACOSX_BUNDLE Slider.cxx)
 target_link_libraries(Slider ${VTK_LIBRARIES})
@@ -29,6 +43,7 @@ target_link_libraries(BalloonWidget ${VTK_LIBRARIES})
 if(BUILD_TESTING)
   if(vtkTestingRendering_LOADED)
     ######## Regression Testing ########
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 =======
@@ -46,6 +61,8 @@ if(BUILD_TESTING)
     add_test(NAME ${KIT}-BalloonWidget COMMAND ${KIT}CxxTests TestBalloonWidget)
 <<<<<<< HEAD
 =======
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
     set(vtk-example WidgetsExamples)
     vtk_add_test_cxx(
       TestSlider.cxx
@@ -53,8 +70,11 @@ if(BUILD_TESTING)
       TestBalloonWidget.cxx
       )
     vtk_test_cxx_executable(${vtk-example}CxxTests RENDERING_FACTORY)
+<<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> 4.0b
+=======
+>>>>>>> upstream/4.1.0+dfsg+1
   endif()
 endif()
