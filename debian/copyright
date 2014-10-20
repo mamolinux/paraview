@@ -1,7 +1,7 @@
 Format: http://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Source: http://www.paraview.org/
 Upstream-Name: ParaView
-Files-Excluded: Web/*
+Files-Excluded: Web VTK/Examples/GUI/Win32
 
 Files: *
 Copyright: 2005-2008 Sandia Corporation, Kitware Inc.
@@ -450,8 +450,9 @@ License: BSD-like
    assumed by the product vendor.
 
 Files: VTK/ThirdParty/hdf5/*
-Copyright: 1991-1998, Thomas G. Lane.
-License: 2006-2010 by The HDF Group.
+Copyright: 2006-2010 by The HDF Group
+           1998-2006 by the Board of Trustees of the University of Illinois
+License: BSD-like
    Redistribution and use in source and binary forms, with or without
    modification, are permitted for any purpose (including commercial purposes)
    provided that the following conditions are met:
@@ -487,7 +488,7 @@ License: 2006-2010 by The HDF Group.
 
 Files: VTK/ThirdParty/gl2ps/*
 Copyright: 1999-2012 C. Geuzaine
-License: LGPL2+
+License: LGPL-2
  On Debian systems, the full text of the GNU Library General Public
  License version 2 can be found in the file
  `/usr/share/common-licenses/LGPL-2'.
