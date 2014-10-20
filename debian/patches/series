@@ -3,3 +3,4 @@ fix_libav10.patch
 fix_path_paraview.patch
 fix_FTBFS_KWSys.patch
 fix_ftbfs_gcc49.patch
+fix_GLintptr_FTBFS.patch
