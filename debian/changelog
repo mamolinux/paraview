@@ -1,3 +1,10 @@
+paraview (4.1.0+dfsg+1-2) unstable; urgency=medium
+
+  * [151d46f] Fix FTBFS against new freetype. (Closes: #783842)
+  * [0065768] Install missing files in paraview-dev. (Closes: #783797)
+
+ -- Anton Gladky <gladk@debian.org>  Tue, 05 May 2015 19:17:31 +0200
+
 paraview (4.1.0+dfsg+1-1) unstable; urgency=medium
 
   * [130e468] Add python-matplotlib into Depends. (Closes: #761297)
