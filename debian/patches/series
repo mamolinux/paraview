@@ -6,3 +6,4 @@ fix_ftbfs_gcc49.patch
 fix_GLintptr_FTBFS.patch
 fix_ftbfs_freetype.patch
 reduce_cmake_error.cmake
+ffmpeg_2.9.patch
