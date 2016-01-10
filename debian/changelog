@@ -1,3 +1,14 @@
+paraview (4.1.0+dfsg+1-3) unstable; urgency=medium
+
+  [ Andreas Cadhalpun ]
+  * [53ca345] Replace deprecated FFmpeg API. (Closes: #803852)
+
+  [ Anton Gladky ]
+  * [ff45e72] Fix rescale over time. (Closes: #766406)
+  * [b909a2d] Apply cme fix dpkg.
+
+ -- Anton Gladky <gladk@debian.org>  Sun, 10 Jan 2016 13:53:22 +0100
+
 paraview (4.1.0+dfsg+1-2) unstable; urgency=medium
 
   * [151d46f] Fix FTBFS against new freetype. (Closes: #783842)
