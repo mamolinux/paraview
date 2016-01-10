@@ -1,32 +1,66 @@
 Source: paraview
-Section: science
-Priority: extra
 Maintainer: Debian Science Team <debian-science-maintainers@lists.alioth.debian.org>
-Uploaders: Christophe Prud'homme <prudhomm@debian.org>, 
- Anton Gladky <gladk@debian.org>
-Build-Depends: debhelper (>= 9), cmake (>= 2.6.3), 
- libqt4-dev (>= 4.3.3-2), libsqlite3-dev,
- qt4-dev-tools, libboost-all-dev, 
- libavformat-dev (>= 4:0.7.1),
- libavutil-dev, libavcodec-dev, libswscale-dev, python-dev, dh-python, 
- libglu1-mesa-dev, libxt-dev, python-all, 
- python-all-dev (>= 2.7), python-all-dev (<< 2.8),
- libxext-dev, doxygen, graphviz, gnuplot, libtiff-dev, libpng-dev, libjpeg-dev,
- libxml2-dev, libexpat-dev,
- zlib1g-dev, libfreetype6-dev, libmysqlclient-dev, libpq-dev, libtheora-dev, 
- libogg-dev, mpi-default-dev, mpi-default-bin, libhdf5-dev (>= 1.8.8), hdf5-tools,
- libgl2ps-dev, libqtwebkit-dev (>=2.2.1), libeigen3-dev, libjsoncpp-dev
-Standards-Version: 3.9.5
-Homepage: http://www.paraview.org/
+Uploaders: Christophe Prud'homme <prudhomm@debian.org>,
+           Anton Gladky <gladk@debian.org>
+Section: science
+Testsuite: autopkgtest
+Priority: extra
+Build-Depends: debhelper (>= 9),
+               cmake,
+               libqt4-dev,
+               libsqlite3-dev,
+               qt4-dev-tools,
+               libboost-all-dev,
+               libavformat-dev (>= 4:0.7.1),
+               libavutil-dev,
+               libavcodec-dev,
+               libswscale-dev,
+               python-dev,
+               dh-python,
+               libglu1-mesa-dev,
+               libxt-dev,
+               python-all,
+               python-all-dev (>= 2.7),
+               python-all-dev (<< 2.8),
+               libxext-dev,
+               doxygen,
+               graphviz,
+               gnuplot,
+               libtiff-dev,
+               libpng-dev,
+               libjpeg-dev,
+               libxml2-dev,
+               libexpat-dev,
+               zlib1g-dev,
+               libfreetype6-dev,
+               libmysqlclient-dev,
+               libpq-dev,
+               libtheora-dev,
+               libogg-dev,
+               mpi-default-dev,
+               mpi-default-bin,
+               libhdf5-dev,
+               hdf5-tools,
+               libgl2ps-dev,
+               libqtwebkit-dev,
+               libeigen3-dev,
+               libjsoncpp-dev
+Standards-Version: 3.9.6
+Vcs-Browser: https://anonscm.debian.org/cgit/debian-science/packages/paraview.git
 Vcs-Git: git://anonscm.debian.org/debian-science/packages/paraview.git
-Vcs-Browser: http://anonscm.debian.org/gitweb/?p=debian-science/packages/paraview.git
-XS-Testsuite: autopkgtest
+Homepage: http://www.paraview.org/
 
 Package: paraview
 Architecture: any
-Depends: tcl8.5 | tclsh, ${shlibs:Depends}, ${misc:Depends}, python-matplotlib
-Suggests: hdf5-tools, h5utils
-Recommends: mpi-default-bin, paraview-python, paraview-doc
+Depends: tcl8.5 | tclsh,
+         ${shlibs:Depends},
+         ${misc:Depends},
+         python-matplotlib
+Recommends: mpi-default-bin,
+            paraview-python,
+            paraview-doc
+Suggests: hdf5-tools,
+          h5utils
 Description: Parallel Visualization Application
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
@@ -43,12 +77,16 @@ Description: Parallel Visualization Application
  supercomputers. Under the hood, ParaView uses the Visualization
  Toolkit as the data processing and rendering engine and has a user
  interface written using Qt.
- 
+
 Package: paraview-dev
 Architecture: any
 Section: libdevel
-Depends: qt4-dev-tools, ${shlibs:Depends}, ${misc:Depends}, paraview (= ${binary:Version}), libeigen3-dev
-Recommends: qt4-dev-tools (>= 4.3.3-2)
+Depends: qt4-dev-tools,
+         ${shlibs:Depends},
+         ${misc:Depends},
+         paraview (= ${binary:Version}),
+         libeigen3-dev
+Recommends: qt4-dev-tools
 Description: Parallel Visualization Application. Development header files
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
@@ -68,9 +106,9 @@ Description: Parallel Visualization Application. Development header files
 
 Package: paraview-doc
 Architecture: all
-Recommends: paraview
 Section: doc
 Depends: ${misc:Depends}
+Recommends: paraview
 Description: Parallel Visualization Application. Comprehensive documentation
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
@@ -91,8 +129,13 @@ Description: Parallel Visualization Application. Comprehensive documentation
 Package: paraview-python
 Architecture: any
 Section: python
-Depends: paraview (= ${binary:Version}), ${python:Depends}, ${misc:Depends}, 
- ${shlibs:Depends}, python (>= 2.7), python (<<2.8), python-vtk6
+Depends: paraview (= ${binary:Version}),
+         ${python:Depends},
+         ${misc:Depends},
+         ${shlibs:Depends},
+         python (>= 2.7),
+         python (<< 2.8),
+         python-vtk6
 Provides: ${python:Provides}
 Description: Parallel Visualization Application. python-support
  ParaView is an open-source, multi-platform application designed to
