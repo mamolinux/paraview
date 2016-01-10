@@ -1,0 +1,35 @@
+From b3c276ee364710cce74599cdaf781e31c78a68a9 Mon Sep 17 00:00:00 2001
+From: Joachim Pouderoux <joachim.pouderoux@kitware.com>
+Date: Thu, 16 Jan 2014 17:15:48 +0100
+Subject: [PATCH] BUG: Fix rescale over time in color map editor
+
+Rename some function calls which were performed on the
+non-over-time version.
+
+The functionnality was broken in PV - since July 2013 I guess.
+
+Change-Id: I90abb87fc16067aed0ee4a8cd167282595948d07
+---
+
+Index: paraview/ParaViewCore/ServerManager/Rendering/vtkSMPVRepresentationProxy.h
+===================================================================
+--- paraview.orig/ParaViewCore/ServerManager/Rendering/vtkSMPVRepresentationProxy.h
++++ paraview/ParaViewCore/ServerManager/Rendering/vtkSMPVRepresentationProxy.h
+@@ -117,7 +117,7 @@ public:
+     {
+     vtkSMPVRepresentationProxy* self =
+       vtkSMPVRepresentationProxy::SafeDownCast(proxy);
+-    return self? self->RescaleTransferFunctionToDataRange() : false;
++    return self? self->RescaleTransferFunctionToDataRangeOverTime() : false;
+     }
+ 
+   // Description:
+@@ -129,7 +129,7 @@ public:
+     vtkSMPVRepresentationProxy* self =
+       vtkSMPVRepresentationProxy::SafeDownCast(proxy);
+     return self?
+-      self->RescaleTransferFunctionToDataRange(arrayname, attribute_type) : false;
++      self->RescaleTransferFunctionToDataRangeOverTime(arrayname, attribute_type) : false;
+     }
+ 
+ protected:

@@ -7,3 +7,4 @@ fix_GLintptr_FTBFS.patch
 fix_ftbfs_freetype.patch
 reduce_cmake_error.cmake
 ffmpeg_2.9.patch
+fix_rescale_over_time.patch
