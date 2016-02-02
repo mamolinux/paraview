@@ -2,6 +2,11 @@ Format: http://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: ParaView
 Source: http://www.paraview.org/
 Files-Excluded: Web VTK/Examples/GUI/Win32
+  Web/Applications/Parallel/www/js/jquery.backstretch.min.js
+  Web/Widgets/Pipeline/*.js
+  Web/Widgets/PipelineBrowser/paraview.ui.pipeline.js
+  VTK/Web
+
 
 Files: *
 Copyright: 2000-2005 Kitware Inc. 28 Corporate Drive, Suite 204,
