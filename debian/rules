@@ -53,11 +53,11 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_ENABLE_PYTHON=ON \
 	-DPARAVIEW_BUILD_PLUGIN_AdiosReader:BOOL=ON \
 	-DPARAVIEW_BUILD_PLUGIN_EyeDomeLighting:BOOL=ON \
+	-DPARAVIEW_BUILD_PLUGIN_MobileRemoteControl=OFF \
 	-DEigen_DIR=/usr/include/eigen3
 	
   
 override_dh_auto_configure:
-	touch VTK/Web/WebGLExporter/glMatrix.js
 	dh_auto_configure -- $(extra_flags)
 
 override_dh_compress:
