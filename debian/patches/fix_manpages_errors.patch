@@ -3,9 +3,11 @@ Description: rough editing of manpages, shipped with sources to fix
 Author: Anton Gladky <gladky.anton@gmail.com>
 Last-Update: 2012-11-25
 
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetCreateContext.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetCreateContext.3
-@@ -29,8 +29,7 @@
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetCreateContext.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetCreateContext.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetCreateContext.3
+@@ -29,8 +29,7 @@ l l l .
  
  .PP
  The \fBicetCreateContext\fP
@@ -15,9 +17,11 @@ Last-Update: 2012-11-25
  context, makes it current, and returns a 
  handle to the new context. The handle returned is of type 
  \fBIceTContext\fP\&.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetSingleImageStrategy.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetSingleImageStrategy.3
-@@ -46,7 +46,7 @@
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetSingleImageStrategy.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetSingleImageStrategy.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetSingleImageStrategy.3
+@@ -46,7 +46,7 @@ enumerated values:
   Automatically 
  chooses which single image strategy to use based on the number of 
  processes participating in the composition. 
@@ -26,7 +30,7 @@ Last-Update: 2012-11-25
  .TP
  \fBICET_SINGLE_IMAGE_STRATEGY_BSWAP\fP
   The classic binary swap 
-@@ -55,7 +55,6 @@
+@@ -55,7 +55,6 @@ partners with another, sends half of its
  receives the opposite half from its partner. The processes are then 
  partitioned into two groups that each have the same image part, and the 
  algorithm recurses. 
@@ -34,7 +38,7 @@ Last-Update: 2012-11-25
  .TP
  \fBICET_SINGLE_IMAGE_STRATEGY_RADIXK\fP
   The radix\-k 
-@@ -71,7 +70,6 @@
+@@ -71,7 +70,6 @@ variable or CMake variable.
  process partners with another, and one of the processes sends its entire 
  image to the other. The algorithm recurses with the group of processes 
  that received images until only one process has an image. 
@@ -42,8 +46,10 @@ Last-Update: 2012-11-25
  .PP
  By default \fBIceT \fPsets the single image strategy to 
  \fBICET_SINGLE_IMAGE_STRATEGY_AUTOMATIC\fP
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthf.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthf.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthf.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthf.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthf.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
@@ -53,15 +59,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -154,6 +152,5 @@
+@@ -154,6 +152,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthFormat.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthFormat.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthFormat.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthFormat.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthFormat.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColorFormat\fP,\fBicetImageGetDepthFormat\fP\-\- get the format of image buffers 
@@ -71,16 +79,18 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -109,6 +107,5 @@
+@@ -109,6 +107,5 @@ This source code is released under the N
  \fIicetSetColorFormat\fP(3),
  \fIicetSetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepthFormat|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetCompositeMode.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetCompositeMode.3
-@@ -45,8 +45,7 @@
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetCompositeMode.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetCompositeMode.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetCompositeMode.3
+@@ -45,8 +45,7 @@ is one of the following enumerations:
  .PP
  .TP
  \fBICET_COMPOSITE_MODE_Z_BUFFER\fP
@@ -90,7 +100,7 @@ Last-Update: 2012-11-25
  hidden\-surface removal operation. The 
  compositing operation compares the distance of pixel fragments from the 
  viewpoint and passes the fragment closest to the user. In order for 
-@@ -55,8 +54,7 @@
+@@ -55,8 +54,7 @@ this operation to work, images must have
  .TP
  \fBICET_COMPOSITE_MODE_BLEND\fP
   Blend two fragments together 
@@ -100,8 +110,10 @@ Last-Update: 2012-11-25
  operator. in 
  order for this operation to work, images must have a color buffer (set 
  with \fBicetSetColorFormat\fP)that has an alpha channel and there must be 
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetHeight.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetHeight.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetHeight.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetHeight.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetHeight.3
 @@ -15,11 +15,7 @@
  
  \fBicetImageGetWidth\fP,\fBicetImageGetHeight\fP,\fBicetImageGetNumPixels\fP\-\- get dimensions of an image 
@@ -114,7 +126,7 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -85,8 +81,6 @@
+@@ -85,8 +81,6 @@ This source code is released under the N
  \fIicetImageGetColor\fP(3),
  \fIicetImageGetDepth\fP(3)
  .PP
@@ -123,8 +135,10 @@ Last-Update: 2012-11-25
 -.igicetImageGetHeight|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetSetColorFormat.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetSetColorFormat.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetSetColorFormat.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetSetColorFormat.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetSetColorFormat.3
 @@ -15,8 +15,6 @@
  
  \fBicetSetColorFormat\fP,\fBicetSetDepthFormat\fP\-\- specifies the buffer formats for \fBIceT \fPto use when creating images 
@@ -134,15 +148,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -134,6 +132,5 @@
+@@ -138,6 +136,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetSetDepthFormat|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorui.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorui.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorui.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorui.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorui.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
@@ -152,15 +168,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -154,6 +152,5 @@
+@@ -154,6 +152,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetDisable.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetDisable.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetDisable.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetDisable.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetDisable.3
 @@ -15,8 +15,7 @@
  
  \fBicetEnable\fP,\fBicetDisable\fP\-\- enable/disable an \fBIceT \fPfeature. 
@@ -171,15 +189,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -177,6 +176,5 @@
+@@ -199,6 +198,5 @@ This source code is released under the N
  .PP
  \fIicetIsEnabled\fP(3)
  .PP
 -.igicetDisable|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetDrawCallback.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetDrawCallback.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetDrawCallback.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetDrawCallback.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetDrawCallback.3
 @@ -18,18 +18,6 @@
  .SH Synopsis
  
@@ -199,7 +219,7 @@ Last-Update: 2012-11-25
  .TS H
  l l l .
  void \fBicetDrawCallback\fP(	\fBIceTDrawCallbackType\fP	\fIcallback\fP  );
-@@ -70,8 +58,7 @@
+@@ -70,8 +58,7 @@ takes two projection matrices: \fIprojec
  and \fImodelview_matrix\fP\&.
  Each of these arguments is a 16\-value 
  array that represents a $4 *4$ transformation of homogeneous 
@@ -209,8 +229,10 @@ Last-Update: 2012-11-25
  order. 
  .PP
  Note that the \fIprojection_matrix\fP
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetEnable.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetEnable.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetEnable.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetEnable.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetEnable.3
 @@ -15,8 +15,7 @@
  
  \fBicetEnable\fP,\fBicetDisable\fP\-\- enable/disable an \fBIceT \fPfeature. 
@@ -221,15 +243,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -177,6 +176,5 @@
+@@ -199,6 +198,5 @@ This source code is released under the N
  .PP
  \fIicetIsEnabled\fP(3)
  .PP
 -.igicetDisable|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColorub.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColorub.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColorub.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColorub.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColorub.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageCopyColor\fP,\fBicetImageCopyDepth\fP\-\- retrieve pixel data from image 
@@ -239,15 +263,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -129,6 +127,5 @@
+@@ -129,6 +127,5 @@ This source code is released under the N
  \fIicetImageGetColor\fP(3),
  \fIicetImageGetDepth\fP(3)
  .PP
 -.igicetImageCopyDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyDepthf.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyDepthf.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyDepthf.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyDepthf.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyDepthf.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageCopyColor\fP,\fBicetImageCopyDepth\fP\-\- retrieve pixel data from image 
@@ -257,15 +283,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -129,6 +127,5 @@
+@@ -129,6 +127,5 @@ This source code is released under the N
  \fIicetImageGetColor\fP(3),
  \fIicetImageGetDepth\fP(3)
  .PP
 -.igicetImageCopyDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepth.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepth.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepth.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepth.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepth.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
@@ -275,15 +303,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -154,6 +152,5 @@
+@@ -154,6 +152,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorub.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorub.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorub.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorub.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorub.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
@@ -293,15 +323,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -154,6 +152,5 @@
+@@ -154,6 +152,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorFormat.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorFormat.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorFormat.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorFormat.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorFormat.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColorFormat\fP,\fBicetImageGetDepthFormat\fP\-\- get the format of image buffers 
@@ -311,15 +343,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -109,6 +107,5 @@
+@@ -109,6 +107,5 @@ This source code is released under the N
  \fIicetSetColorFormat\fP(3),
  \fIicetSetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepthFormat|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorf.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorf.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorf.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorf.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorf.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
@@ -329,15 +363,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -154,6 +152,5 @@
+@@ -154,6 +152,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColorf.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColorf.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColorf.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColorf.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColorf.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageCopyColor\fP,\fBicetImageCopyDepth\fP\-\- retrieve pixel data from image 
@@ -347,15 +383,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -129,6 +127,5 @@
+@@ -129,6 +127,5 @@ This source code is released under the N
  \fIicetImageGetColor\fP(3),
  \fIicetImageGetDepth\fP(3)
  .PP
 -.igicetImageCopyDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetWidth.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetWidth.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetWidth.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetWidth.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetWidth.3
 @@ -15,11 +15,7 @@
  
  \fBicetImageGetWidth\fP,\fBicetImageGetHeight\fP,\fBicetImageGetNumPixels\fP\-\- get dimensions of an image 
@@ -368,7 +406,7 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -85,8 +81,6 @@
+@@ -85,8 +81,6 @@ This source code is released under the N
  \fIicetImageGetColor\fP(3),
  \fIicetImageGetDepth\fP(3)
  .PP
@@ -377,9 +415,11 @@ Last-Update: 2012-11-25
 -.igicetImageGetHeight|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetStrategy.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetStrategy.3
-@@ -48,7 +48,6 @@
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetStrategy.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetStrategy.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetStrategy.3
+@@ -50,7 +50,6 @@ whether they draw into it, this strategy
  compositing for more than one tile, but is recommended for the single 
  tile case because it bypasses some of the communication necessary for 
  the other multi\-tile strategies. 
@@ -387,7 +427,7 @@ Last-Update: 2012-11-25
  .TP
  \fBICET_STRATEGY_DIRECT\fP
   As each process renders an image 
-@@ -56,7 +55,7 @@
+@@ -58,7 +57,7 @@ for a tile, that image is sent directly
  display that tile. This usually results in a few processes receiving 
  and processing the majority of the data, and is therefore usually an 
  inefficient strategy. 
@@ -396,7 +436,7 @@ Last-Update: 2012-11-25
  .TP
  \fBICET_STRATEGY_SPLIT\fP
   Like \fBICET_STRATEGY_DIRECT\fP,
-@@ -65,7 +64,7 @@
+@@ -67,7 +66,7 @@ piece of a tile in such a way that each
  about the same amount of data. This strategy is often very efficient, 
  but due to the large amount of messages passed, it has not proven to be 
  very scalable or robust. 
@@ -405,7 +445,7 @@ Last-Update: 2012-11-25
  .TP
  \fBICET_STRATEGY_REDUCE\fP
   A two phase algorithm. In the 
-@@ -77,7 +76,6 @@
+@@ -79,7 +78,6 @@ simultaneously. This is a well rounded s
  well in a wide variety of multi\-tile applications. (However, in the 
  special case where only one tile is defined, the sequential strategy is 
  probably better.) 
@@ -413,7 +453,7 @@ Last-Update: 2012-11-25
  .TP
  \fBICET_STRATEGY_VTREE\fP
   An extension to the binary tree 
-@@ -89,7 +87,7 @@
+@@ -91,7 +89,7 @@ between trees. This strategy is not quit
  or \fBICET_STRATEGY_SPLIT\fP,
  but 
  has very well behaved network communication. 
@@ -422,8 +462,10 @@ Last-Update: 2012-11-25
  .PP
  Not all of the strategies support ordered image composition. 
  \fBICET_STRATEGY_SEQUENTIAL\fP,
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColor.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColor.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColor.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColor.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyColor.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageCopyColor\fP,\fBicetImageCopyDepth\fP\-\- retrieve pixel data from image 
@@ -433,15 +475,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -129,6 +127,5 @@
+@@ -129,6 +127,5 @@ This source code is released under the N
  \fIicetImageGetColor\fP(3),
  \fIicetImageGetDepth\fP(3)
  .PP
 -.igicetImageCopyDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyDepth.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyDepth.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyDepth.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyDepth.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageCopyDepth.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageCopyColor\fP,\fBicetImageCopyDepth\fP\-\- retrieve pixel data from image 
@@ -451,15 +495,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -129,6 +127,5 @@
+@@ -129,6 +127,5 @@ This source code is released under the N
  \fIicetImageGetColor\fP(3),
  \fIicetImageGetDepth\fP(3)
  .PP
 -.igicetImageCopyDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetNumPixels.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetNumPixels.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetNumPixels.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetNumPixels.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetNumPixels.3
 @@ -15,11 +15,7 @@
  
  \fBicetImageGetWidth\fP,\fBicetImageGetHeight\fP,\fBicetImageGetNumPixels\fP\-\- get dimensions of an image 
@@ -472,7 +518,7 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -85,8 +81,6 @@
+@@ -85,8 +81,6 @@ This source code is released under the N
  \fIicetImageGetColor\fP(3),
  \fIicetImageGetDepth\fP(3)
  .PP
@@ -481,8 +527,10 @@ Last-Update: 2012-11-25
 -.igicetImageGetHeight|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetSetDepthFormat.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetSetDepthFormat.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetSetDepthFormat.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetSetDepthFormat.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetSetDepthFormat.3
 @@ -15,8 +15,6 @@
  
  \fBicetSetColorFormat\fP,\fBicetSetDepthFormat\fP\-\- specifies the buffer formats for \fBIceT \fPto use when creating images 
@@ -492,15 +540,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -134,6 +132,5 @@
+@@ -138,6 +136,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetSetDepthFormat|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColor.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColor.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColor.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColor.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColor.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
@@ -510,15 +560,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -154,6 +152,5 @@
+@@ -154,6 +152,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcf.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcf.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcf.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcf.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcf.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
@@ -528,15 +580,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -154,6 +152,5 @@
+@@ -154,6 +152,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthcf.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthcf.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthcf.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthcf.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetDepthcf.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
@@ -546,15 +600,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -154,6 +152,5 @@
+@@ -154,6 +152,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcui.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcui.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcui.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcui.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcui.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
@@ -564,15 +620,17 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -154,6 +152,5 @@
+@@ -154,6 +152,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP
 -.igicetImageGetDepth|)textbf
  .PP
  .\" NOTE: This file is generated, DO NOT EDIT.
---- a/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcub.3
-+++ b/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcub.3
+Index: ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcub.3
+===================================================================
+--- ParaView-v5.0.0-source.orig/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcub.3
++++ ParaView-v5.0.0-source/ThirdParty/IceT/vtkicet/doc/man/man3/icetImageGetColorcub.3
 @@ -15,8 +15,6 @@
  
  \fBicetImageGetColor , \fBicetImageGetDepth\fP\-\- retrieve pixel data buffer from image\fP
@@ -582,7 +640,7 @@ Last-Update: 2012-11-25
  .PP
  .SH Synopsis
  
-@@ -154,6 +152,5 @@
+@@ -154,6 +152,5 @@ This source code is released under the N
  \fIicetImageGetColorFormat\fP(3),
  \fIicetImageGetDepthFormat\fP(3)
  .PP

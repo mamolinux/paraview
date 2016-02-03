@@ -25,10 +25,12 @@ Forwarded: <no|not-needed|url proving that it has been forwarded>
 Reviewed-By: <name and email of someone who approved the patch>
 Last-Update: <YYYY-MM-DD>
 
---- paraview-4.1.0.orig/Wrapping/Python/paraview/__init__.py
-+++ paraview-4.1.0/Wrapping/Python/paraview/__init__.py
-@@ -9,6 +9,10 @@ it provides:
-   simple
+Index: ParaView-v5.0.0-source/Wrapping/Python/paraview/__init__.py
+===================================================================
+--- ParaView-v5.0.0-source.orig/Wrapping/Python/paraview/__init__.py
++++ ParaView-v5.0.0-source/Wrapping/Python/paraview/__init__.py
+@@ -17,6 +17,10 @@ ParaView modules to force backwards comp
+   from paraview.simple import *
  """
  
 +import sys

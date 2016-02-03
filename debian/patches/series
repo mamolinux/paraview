@@ -1,10 +1,7 @@
 fix_manpages_errors.patch
-fix_libav10.patch
 fix_path_paraview.patch
-fix_FTBFS_KWSys.patch
 fix_ftbfs_gcc49.patch
-fix_GLintptr_FTBFS.patch
-fix_ftbfs_freetype.patch
 reduce_cmake_error.cmake
-ffmpeg_2.9.patch
-fix_rescale_over_time.patch
+use_system_sqlite.patch
+use_system_xdmf.patch
+remove_webgl.patch

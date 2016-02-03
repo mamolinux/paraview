@@ -3,10 +3,10 @@ Author: Anton Gladky <gladk@debian.org>
 Bug-Debian: https://bugs.debian.org/783797
 Last-Update: 2015-05-05
 
-Index: paraview-4.1.0+dfsg+1/VTK/CMake/vtkModuleAPI.cmake
+Index: ParaView-v5.0.0-source/VTK/CMake/vtkModuleAPI.cmake
 ===================================================================
---- paraview-4.1.0+dfsg+1.orig/VTK/CMake/vtkModuleAPI.cmake
-+++ paraview-4.1.0+dfsg+1/VTK/CMake/vtkModuleAPI.cmake
+--- ParaView-v5.0.0-source.orig/VTK/CMake/vtkModuleAPI.cmake
++++ ParaView-v5.0.0-source/VTK/CMake/vtkModuleAPI.cmake
 @@ -50,7 +50,7 @@ macro(vtk_module_load mod)
        include(${mod} OPTIONAL)
      endif()
