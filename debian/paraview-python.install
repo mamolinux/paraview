@@ -1,3 +1,4 @@
 usr/bin/pvpython
 usr/lib/paraview/pvpython
-usr/lib/paraview/site-packages/vtk/*.so usr/lib/python2.7/dist-packages/paraview/
+usr/lib/paraview/site-packages/vtk/*.so /usr/lib/python2.7/dist-packages/paraview/
+usr/lib/paraview/site-packages/paraview/
