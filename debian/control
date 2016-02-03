@@ -44,7 +44,8 @@ Build-Depends: debhelper (>= 9),
                libgl2ps-dev,
                libqtwebkit-dev,
                libeigen3-dev,
-               libjsoncpp-dev
+               libjsoncpp-dev,
+               libxdmf-dev
 Standards-Version: 3.9.6
 Vcs-Browser: https://anonscm.debian.org/cgit/debian-science/packages/paraview.git
 Vcs-Git: git://anonscm.debian.org/debian-science/packages/paraview.git
