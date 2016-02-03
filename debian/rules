@@ -38,7 +38,7 @@ extra_flags += -Wno-dev \
 	-DVTK_INSTALL_DATA_DIR="share/paraview" \
 	-DVTK_INSTALL_DOC_DIR="share/doc/paraview" \
 	-DVTK_INSTALL_PACKAGE_DIR="lib/cmake/paraview" \
-	-DVTK_CUSTOM_LIBRARY_SUFFIX="-pv" \
+	-DVTK_CUSTOM_LIBRARY_SUFFIX="" \
 	-DVTK_USE_SYSTEM_TIFF=ON \
 	-DVTK_USE_SYSTEM_ZLIB=ON \
 	-DBUILD_EXAMPLES=OFF \
@@ -65,6 +65,8 @@ override_dh_compress:
 
 override_dh_install:
 	dh_install --list-missing
+	#Delete all pyc files
+	find . -name '*.pyc' -print0 | xargs -0 rm -f
 
 override_dh_makeshlibs:
 	dh_makeshlibs -V'paraview (>= $(UPSTREAM_VERSION)), paraview (<< $(UPSTREAM_VERSION).)'
