@@ -5,6 +5,11 @@ Files-Excluded: Web VTK/Examples/GUI/Win32
   Web/Applications/Parallel/www/js/jquery.backstretch.min.js
   Web/Widgets/Pipeline/*.js
   Web/Widgets/PipelineBrowser/paraview.ui.pipeline.js
+  VTK/.gi*
+  ThirdParty/QtTesting/vtkqttesting/.gi*
+  ThirdParty/IceT/vtkicet/.gi*
+  ThirdParty/protobuf/vtkprotobuf/.gi*
+  Utilities/VisItBridge/.gi*
   VTK/Web
   VTK/ThirdParty/expat/vtkexpat
   VTK/ThirdParty/freetype/vtkfreetype
