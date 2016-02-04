@@ -4,4 +4,6 @@ fix_ftbfs_gcc49.patch
 reduce_cmake_error.cmake
 use_system_sqlite.patch
 use_system_xdmf.patch
+use_system_utf8.patch
+use_system_mpi4py.patch
 remove_webgl.patch
