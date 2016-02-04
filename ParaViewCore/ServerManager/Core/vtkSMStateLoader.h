@@ -19,8 +19,8 @@
 // .SECTION See Also
 // vtkPVXMLParser vtkPVXMLElement
 
-#ifndef __vtkSMStateLoader_h
-#define __vtkSMStateLoader_h
+#ifndef vtkSMStateLoader_h
+#define vtkSMStateLoader_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMDeserializerXML.h"
@@ -91,10 +91,6 @@ protected:
   virtual void HandleCustomProxyDefinitions(vtkPVXMLElement* element);
   int HandleLinks(vtkPVXMLElement* linksElement);
   virtual int BuildProxyCollectionInformation(vtkPVXMLElement*);
-
-  // Description:
-  // Process the <GlobalPropertiesManagers /> element.
-  int HandleGlobalPropertiesManagers(vtkPVXMLElement*);
 
   // Description:
   // This method scans through the internal data structure built 

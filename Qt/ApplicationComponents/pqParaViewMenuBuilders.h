@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqParaViewMenuBuilders_h 
-#define __pqParaViewMenuBuilders_h
+#ifndef pqParaViewMenuBuilders_h
+#define pqParaViewMenuBuilders_h
 
 #include "pqApplicationComponentsModule.h"
 
@@ -63,6 +63,9 @@ public:
 
   /// Builds the "Tools" menu.
   static void buildToolsMenu(QMenu& menu);
+
+  /// Builds the "Catalyst" menu
+  static void buildCatalystMenu(QMenu& menu);
 
   /// Builds the "View" menu. 
   static void buildViewMenu(QMenu& menu, QMainWindow& window);

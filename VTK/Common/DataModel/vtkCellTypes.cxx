@@ -57,7 +57,7 @@ static const char* vtkCellTypesStrings[] = {
   "vtkBiQuadraticQuadraticHexahedron",
   "vtkBiQuadraticTriangle",
   "vtkCubicLine",
-  "UnknownClass",
+  "vtkQuadraticPolygon",
   "UnknownClass",
   "UnknownClass",
   "UnknownClass",
@@ -137,34 +137,29 @@ int vtkCellTypes::GetTypeIdFromClassName(const char* classname)
 }
 
 //----------------------------------------------------------------------------
-vtkCellTypes::vtkCellTypes ()
+vtkCellTypes::vtkCellTypes () :
+  TypeArray(vtkUnsignedCharArray::New()), LocationArray(vtkIntArray::New()),
+  Size(0), MaxId(-1), Extend(1000)
 {
+  this->TypeArray->Register(this);
+  this->TypeArray->Delete();
 
-  this->TypeArray = NULL;
-  this->LocationArray = NULL;
-  this->Size = 0;
-  this->MaxId = -1;
-  this->Extend = 1000;
-  this->Allocate(1000,this->Extend);
-
+  this->LocationArray->Register(this);
+  this->LocationArray->Delete();
 }
 
 //----------------------------------------------------------------------------
 vtkCellTypes::~vtkCellTypes()
 {
-
   if ( this->TypeArray )
     {
     this->TypeArray->UnRegister(this);
-    this->TypeArray = NULL;
     }
 
   if ( this->LocationArray )
     {
     this->LocationArray->UnRegister(this);
-    this->LocationArray = NULL;
     }
-
 }
 
 //----------------------------------------------------------------------------
@@ -215,7 +210,7 @@ void vtkCellTypes::InsertCell(int cellId, unsigned char type, int loc)
 
 //----------------------------------------------------------------------------
 // Add a cell to the object in the next available slot.
-int vtkCellTypes::InsertNextCell(unsigned char type, int loc)
+vtkIdType vtkCellTypes::InsertNextCell(unsigned char type, int loc)
 {
   vtkDebugMacro(<<"Insert Next Cell " << type << " location " << loc);
   this->InsertCell (++this->MaxId,type,loc);
@@ -224,7 +219,8 @@ int vtkCellTypes::InsertNextCell(unsigned char type, int loc)
 
 //----------------------------------------------------------------------------
 // Specify a group of cell types.
-void vtkCellTypes::SetCellTypes(int ncells, vtkUnsignedCharArray *cellTypes, vtkIntArray *cellLocations)
+void vtkCellTypes::SetCellTypes(int ncells,
+    vtkUnsignedCharArray *cellTypes, vtkIntArray *cellLocations)
 {
   this->Size = ncells;
 
@@ -242,9 +238,8 @@ void vtkCellTypes::SetCellTypes(int ncells, vtkUnsignedCharArray *cellTypes, vtk
     }
   this->LocationArray = cellLocations;
   cellLocations->Register(this);
-  this->Extend = 1;
-  this->MaxId = -1;
 
+  this->MaxId = ncells - 1;
 }
 
 //----------------------------------------------------------------------------
@@ -277,7 +272,7 @@ unsigned long vtkCellTypes::GetActualMemorySize()
     size += this->LocationArray->GetActualMemorySize();
     }
 
-  return static_cast<unsigned long>(ceil(size/1024.0)); //kilobytes
+  return static_cast<unsigned long>(ceil(size/1024.0)); // kibibytes
 }
 
 

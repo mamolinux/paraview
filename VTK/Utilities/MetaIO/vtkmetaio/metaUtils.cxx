@@ -19,7 +19,11 @@ inline bool IsBlank(int c)
 }
 }
 #else
-#define IsBlank(c) isblank((c))
+//# ifdef isblank
+#  define IsBlank(c) isblank((c))
+//# else
+//#  define IsBlank(x) (((x)==32) || ((x)==9))
+//# endif
 #endif
 
 #include "metaUtils.h"
@@ -313,6 +317,8 @@ bool MET_ValueToDouble(MET_ValueEnumType _type, const void *_data,
     case MET_STRING:
       *_value = atof(&(((const MET_CHAR_TYPE *)_data)[_index]));
       return true;
+    case MET_NONE:
+    case MET_OTHER:
     default:
       *_value = 0;
       return false;
@@ -379,6 +385,8 @@ bool MET_DoubleToValue(double _value,
     case MET_STRING:
       sprintf(&(((MET_CHAR_TYPE *)_data)[_index]), "%f", _value);
       return true;
+    case MET_NONE:
+    case MET_OTHER:
     default:
       return false;
     }
@@ -459,6 +467,8 @@ bool MET_ValueToValue(MET_ValueEnumType _fromType, const void *_fromData,
     case MET_STRING:
       sprintf(&(((MET_CHAR_TYPE *)_toData)[_index]), "%f", tf);
       return true;
+    case MET_NONE:
+    case MET_OTHER:
     default:
       return false;
     }
@@ -571,7 +581,7 @@ METAIO_STL::streamoff MET_UncompressStream(METAIO_STREAM::ifstream * stream,
       firstchunk = false;
       }
 
-    unsigned char* outdata = new unsigned char[buffersize];
+    unsigned char* outdata = new unsigned char[static_cast<size_t>(buffersize)];
 
     d_stream->avail_out = (uInt)( buffersize );
 
@@ -587,12 +597,12 @@ METAIO_STL::streamoff MET_UncompressStream(METAIO_STREAM::ifstream * stream,
       inputBufferSize = compressedDataSize-zseekpos;
       }
 
-    unsigned char* inputBuffer = new unsigned char[inputBufferSize];
+    unsigned char* inputBuffer = new unsigned char[static_cast<size_t>(inputBufferSize)];
     stream->seekg(currentPos+zseekpos,METAIO_STREAM::ios::beg);
     stream->read((char *)inputBuffer, (size_t)inputBufferSize);
 
     d_stream->next_in  = inputBuffer;
-    d_stream->avail_in = stream->gcount();
+    d_stream->avail_in = static_cast<int>(stream->gcount());
     d_stream->next_out = outdata;
 
     int inflate_error = inflate(d_stream, Z_NO_FLUSH);
@@ -691,9 +701,9 @@ unsigned char * MET_PerformCompression(const unsigned char * source,
 
   METAIO_STL::streamoff             buffer_size     = sourceSize;
   unsigned char * input_buffer    = const_cast<unsigned char *>(source);
-  unsigned char * output_buffer   = new unsigned char[buffer_size];
+  unsigned char * output_buffer   = new unsigned char[static_cast<size_t>(buffer_size)];
 
-  compressedData                  = new unsigned char[buffer_size];
+  compressedData                  = new unsigned char[static_cast<size_t>(buffer_size)];
 
   deflateInit(&z, compression_rate);
 
@@ -717,7 +727,7 @@ unsigned char * MET_PerformCompression(const unsigned char * source,
         // when the output is bigger than the input (true for small images)
         if(j+count>=buffer_size)
           {
-          unsigned char* compressedDataTemp = new unsigned char[j+count+1];
+          unsigned char* compressedDataTemp = new unsigned char[static_cast<size_t>(j+count+1)];
           memcpy(compressedDataTemp,compressedData,(size_t)buffer_size);
           delete [] compressedData;
           compressedData = compressedDataTemp;
@@ -734,7 +744,7 @@ unsigned char * MET_PerformCompression(const unsigned char * source,
       {
       if(j+count>=buffer_size)
         {
-        unsigned char* compressedDataTemp = new unsigned char[j+count+1];
+        unsigned char* compressedDataTemp = new unsigned char[static_cast<size_t>(j+count+1)];
         memcpy(compressedDataTemp,compressedData,(size_t)buffer_size);
         delete [] compressedData;
         compressedData = compressedDataTemp;
@@ -1012,7 +1022,7 @@ static bool MET_SkipToVal(METAIO_STREAM::istream &fp)
     return false;
     }
 
-  fp.putback(c);
+  fp.putback(static_cast<char>(c));
 
   return true;
   }
@@ -1056,17 +1066,17 @@ bool MET_Read(METAIO_STREAM::istream &fp,
   while(!fp.eof())
     {
     i = 0;
-    c = fp.get();
+    c = static_cast<unsigned char>(fp.get());
     while(!fp.eof() && c != MET_SeperatorChar && c != ':'
           && isspace(c))
       {
-      c = fp.get();
+      c = static_cast<unsigned char>(fp.get());
       }
     // save name up to separator or end of line
     while(!fp.eof() && c != MET_SeperatorChar && c != ':' && c != '\r' && c != '\n' && i<500)
       {
       s[i++] = c;
-      c = fp.get();
+      c = static_cast<unsigned char>(fp.get());
       }
     if(fp.eof() || i >= 500)
       {
@@ -1108,7 +1118,7 @@ bool MET_Read(METAIO_STREAM::istream &fp,
               {
               break;
               }
-            c = fp.get();
+            c = static_cast<unsigned char>(fp.get());
             (*fieldIter)->value[0] = (double)c;
             fp.getline( s, 500 );
             break;
@@ -1145,11 +1155,7 @@ bool MET_Read(METAIO_STREAM::istream &fp,
               }
             MET_CHAR_TYPE * str = (MET_CHAR_TYPE *)((*fieldIter)->value);
             fp.getline( str, 500 );
-            j = strlen(str) - 1;
-            while(!isprint(str[j]) || isspace(str[j]))
-              {
-              str[j--] = '\0';
-              }
+            MET_StringStripEnd(str);
             (*fieldIter)->length = static_cast<int>( strlen( str ) );
             break;
             }
@@ -1259,15 +1265,7 @@ bool MET_Read(METAIO_STREAM::istream &fp,
         MET_InitReadField(mF, s, MET_STRING, false);
         MET_CHAR_TYPE * str = (MET_CHAR_TYPE *)(mF->value);
         fp.getline( str, 500 );
-        j = strlen(str);
-        if(j > 1)
-          {
-          --j;
-          while(!isprint(str[j]) || isspace(str[j]))
-            {
-            str[j--] = '\0';
-            }
-          }
+        MET_StringStripEnd(str);
         mF->length = static_cast<int>( strlen( str ) );
         newFields->push_back(mF);
         }
@@ -1681,6 +1679,8 @@ bool MET_WriteFieldToFile(METAIO_STREAM::ostream & _fp, const char *_fieldName,
         f.value[i] = (double)((const MET_FLOAT_TYPE *)_v)[i];
         }
       break;
+    case MET_NONE:
+    case MET_OTHER:
     default:
       break;
     }
@@ -1777,4 +1777,3 @@ void MET_SwapByteIfSystemMSB(void* val, MET_ValueEnumType _type)
 #if (METAIO_USE_NAMESPACE)
 };
 #endif
-

@@ -18,7 +18,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkSmartPointerBase.h"
 
-#include <vtksys/ios/sstream>
+#include <sstream>
 #include <queue>
 #include <stack>
 #include <vector>
@@ -60,9 +60,9 @@ static vtkGarbageCollectorSingleton* vtkGarbageCollectorSingletonInstance;
 //----------------------------------------------------------------------------
 // Global debug setting.  This flag specifies whether a collector
 // should print debugging output.  This must be default initialized to
-// zero by the compiler and is therefore not initialized here.  The
+// false by the compiler and is therefore not initialized here.  The
 // ClassInitialize and ClassFinalize methods handle it.
-static int vtkGarbageCollectorGlobalDebugFlag;
+static bool vtkGarbageCollectorGlobalDebugFlag;
 
 //----------------------------------------------------------------------------
 // The thread identifier of the main thread.  Delayed garbage
@@ -93,13 +93,13 @@ void vtkGarbageCollector::PrintSelf(ostream& os, vtkIndent indent)
 }
 
 //----------------------------------------------------------------------------
-void vtkGarbageCollector::SetGlobalDebugFlag(int flag)
+void vtkGarbageCollector::SetGlobalDebugFlag(bool flag)
 {
   vtkGarbageCollectorGlobalDebugFlag = flag;
 }
 
 //----------------------------------------------------------------------------
-int vtkGarbageCollector::GetGlobalDebugFlag()
+bool vtkGarbageCollector::GetGlobalDebugFlag()
 {
   return vtkGarbageCollectorGlobalDebugFlag;
 }
@@ -439,7 +439,7 @@ vtkGarbageCollectorImpl::~vtkGarbageCollectorImpl()
   this->Visited.clear();
 
   // Disable debugging to avoid destruction message.
-  this->SetDebug(0);
+  this->SetDebug(false);
 }
 
 //----------------------------------------------------------------------------
@@ -613,7 +613,7 @@ void vtkGarbageCollectorImpl::Report(vtkObjectBase* obj, void* ptr,
     if(this->Debug && vtkObject::GetGlobalWarningDisplay())
       {
       vtkObjectBase* current = this->Current->Object;
-      vtksys_ios::ostringstream msg;
+      std::ostringstream msg;
       msg << "Report: "
           << current->GetClassName() << "(" << current << ") "
           << (desc?desc:"")
@@ -709,7 +709,7 @@ void vtkGarbageCollectorImpl::PrintComponent(ComponentType* c)
 {
   if(this->Debug && vtkObject::GetGlobalWarningDisplay())
     {
-    vtksys_ios::ostringstream msg;
+    std::ostringstream msg;
     msg << "Identified strongly connected component "
         << c->Identifier << " with net reference count "
         << c->NetCount << ":";
@@ -844,7 +844,7 @@ void vtkGarbageCollectorImpl::FlushEntryReferences(Entry* e)
 void vtkGarbageCollector::ClassInitialize()
 {
   // Set default debugging state.
-  vtkGarbageCollectorGlobalDebugFlag = 0;
+  vtkGarbageCollectorGlobalDebugFlag = false;
 
   // Record the id of the main thread.
   vtkGarbageCollectorMainThread = vtkMultiThreader::GetCurrentThreadID();

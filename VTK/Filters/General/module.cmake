@@ -5,11 +5,15 @@ vtk_module(vtkFiltersGeneral
     vtkCommonComputationalGeometry
     vtkFiltersCore
   TEST_DEPENDS
+    vtkFiltersFlowPaths
     vtkIOLegacy
     vtkIOXML
+    vtkImagingMath
     vtkInteractionStyle
-    vtkRenderingOpenGL
-    vtkRenderingFreeTypeOpenGL
+    vtkRendering${VTK_RENDERING_BACKEND}
     vtkRenderingAnnotation
+    vtkRenderingLabel
     vtkTestingRendering
+  KIT
+    vtkFilters
   )

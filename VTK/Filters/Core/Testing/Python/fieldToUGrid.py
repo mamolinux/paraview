@@ -124,7 +124,7 @@ try:
     ren1.SetBackground(1, 1, 1)
 
     renWin.SetSize(375, 200)
-
+    renWin.SetMultiSamples(0)
     iren.Initialize()
 
     # render the image
@@ -141,4 +141,4 @@ try:
 #    iren.Start()
 
 except IOError:
-    print  "Couldn't open UGridField.vtk for writing."
+    print("Couldn't open UGridField.vtk for writing.")

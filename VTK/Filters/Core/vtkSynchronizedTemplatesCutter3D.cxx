@@ -18,7 +18,6 @@
 #include "vtkCellData.h"
 #include "vtkCharArray.h"
 #include "vtkDoubleArray.h"
-#include "vtkExtentTranslator.h"
 #include "vtkFloatArray.h"
 #include "vtkImplicitFunction.h"
 #include "vtkInformation.h"
@@ -38,6 +37,7 @@
 #include "vtkUnsignedShortArray.h"
 #include "vtkPolygonBuilder.h"
 #include "vtkIdList.h"
+#include "vtkIdListCollection.h"
 #include "vtkSmartPointer.h"
 
 #include <math.h>
@@ -159,7 +159,8 @@ void ContourImage(vtkSynchronizedTemplatesCutter3D *self, int *exExt,
   vtkCellArray *newPolys;
   ptr += self->GetArrayComponent();
   vtkPolygonBuilder polyBuilder;
-  vtkSmartPointer<vtkIdList> poly = vtkSmartPointer<vtkIdList>::New();
+  vtkSmartPointer<vtkIdListCollection> polys =
+    vtkSmartPointer<vtkIdListCollection>::New();
 
   vtkSynchronizedTemplatesCutter3DInitializeOutput(exExt, self->GetOutputPointsPrecision(), data, output);
   newPts = output->GetPoints();
@@ -508,12 +509,19 @@ void ContourImage(vtkSynchronizedTemplatesCutter3D *self, int *exExt,
               }
             if(!outputTriangles)
               {
-              polyBuilder.GetPolygon(poly);
-              if(poly->GetNumberOfIds()>0)
+              polyBuilder.GetPolygons(polys);
+              int nPolys = polys->GetNumberOfItems();
+              for (int polyId = 0; polyId < nPolys; ++polyId)
                 {
-                outCellId = newPolys->InsertNextCell(poly);
-                outCD->CopyData(inCD, inCellId, outCellId);
+                vtkIdList* poly = polys->GetItem(polyId);
+                if(poly->GetNumberOfIds()!=0)
+                  {
+                  outCellId = newPolys->InsertNextCell(poly);
+                  outCD->CopyData(inCD, inCellId, outCellId);
+                  }
+                poly->Delete();
                 }
+              polys->RemoveAllItems();
               }
             }
           inPtrX += xIncFunc;
@@ -529,10 +537,7 @@ void ContourImage(vtkSynchronizedTemplatesCutter3D *self, int *exExt,
     }
   delete [] isect1;
 
-  if (scalars)
-    {
-    delete [] scalars;
-    }
+  delete [] scalars;
 }
 
 //----------------------------------------------------------------------------
@@ -549,7 +554,7 @@ void vtkSynchronizedTemplatesCutter3D::ThreadedExecute(vtkImageData *data,
 
   output = vtkPolyData::SafeDownCast(outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
-  int* exExt = outInfo->Get(vtkSynchronizedTemplates3D::EXECUTE_EXTENT());
+  int* exExt = data->GetExtent();
   if ( exExt[0] >= exExt[1] || exExt[2] >= exExt[3] || exExt[4] >= exExt[5] )
     {
     vtkDebugMacro(<<"Cutter3D structured contours requires Cutter3D data");
@@ -563,7 +568,7 @@ void vtkSynchronizedTemplatesCutter3D::ThreadedExecute(vtkImageData *data,
 
 //----------------------------------------------------------------------------
 int vtkSynchronizedTemplatesCutter3D::RequestData(
-  vtkInformation *request,
+  vtkInformation *vtkNotUsed(request),
   vtkInformationVector **inputVector,
   vtkInformationVector *outputVector)
 {
@@ -576,9 +581,6 @@ int vtkSynchronizedTemplatesCutter3D::RequestData(
     inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData *output = vtkPolyData::SafeDownCast(
     outInfo->Get(vtkDataObject::DATA_OBJECT()));
-
-  // to be safe recompute the
-  this->RequestUpdateExtent(request,inputVector,outputVector);
 
   // Just call the threaded execute directly.
   this->ThreadedExecute(input, outInfo, 0);

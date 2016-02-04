@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-#ifndef __pqComparativePlotView_h
-#define __pqComparativePlotView_h
+#ifndef pqComparativePlotView_h
+#define pqComparativePlotView_h
 
 #include "pqPlotView.h"
 
@@ -71,13 +71,6 @@ public:
 
   /// Returns the proxy of the root plot view in the comparative view.
   virtual vtkSMViewProxy* getViewProxy() const;
-
-  /// Sets default values for the underlying proxy. 
-  /// This is during the initialization stage of the pqProxy 
-  /// for proxies created by the GUI itself i.e.
-  /// for proxies loaded through state or created by python client
-  /// this method won't be called. 
-  virtual void setDefaultPropertyValues();
 
 public slots:
 

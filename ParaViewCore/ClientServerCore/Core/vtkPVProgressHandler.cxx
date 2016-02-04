@@ -148,17 +148,6 @@ void vtkPVProgressHandler::SetSession(vtkPVSession* conn)
 //----------------------------------------------------------------------------
 void vtkPVProgressHandler::PrepareProgress()
 {
-#ifndef PV_DISABLE_PROGRESS_HANDLING
-  SKIP_IF_DISABLED();
-  this->Internals->DisableProgressHandling =
-    this->Session ? this->Session->IsMultiClients() : true;
-#endif
-
-  SKIP_IF_DISABLED();
-
-  this->InvokeEvent(vtkCommand::StartEvent, this);
-  this->Internals->EnableProgress = true;
-
   if (this->AddedHandlers == false)
     {
     vtkMultiProcessController* ds_controller = this->Session->GetController(
@@ -179,6 +168,17 @@ void vtkPVProgressHandler::PrepareProgress()
       }
     }
   this->AddedHandlers = true;
+
+#ifndef PV_DISABLE_PROGRESS_HANDLING
+  SKIP_IF_DISABLED();
+  this->Internals->DisableProgressHandling =
+    this->Session ? this->Session->IsMultiClients() : true;
+#endif
+
+  SKIP_IF_DISABLED();
+
+  this->InvokeEvent(vtkCommand::StartEvent, this);
+  this->Internals->EnableProgress = true;
 }
 
 //----------------------------------------------------------------------------
@@ -188,8 +188,11 @@ void vtkPVProgressHandler::CleanupPendingProgress()
 
   if (!this->Internals->EnableProgress)
     {
+#ifndef NDEBUG
+    // warn only in debug builds.
     vtkWarningMacro("Non-critical internal ParaView Error: "
       "Got request for cleanup pending progress after being cleaned up");
+#endif
     return;
     }
 
@@ -257,9 +260,11 @@ void vtkPVProgressHandler::OnProgressEvent(
   double progress = *reinterpret_cast<double*>(calldata);
   if (progress < 0 || progress > 1.0)
     {
+#ifndef NDEBUG
+    // warn only in debug builds.
     vtkWarningMacro(<< caller->GetClassName() << " reported invalid progress ("
       << progress << "). Value must be between [0, 1]. Clamping to this range.");
-
+#endif
     progress = (progress < 0)? 0 : progress;
     progress = (progress > 1.0)? 1.0 : progress;
     }
@@ -362,8 +367,6 @@ bool vtkPVProgressHandler::OnWrongTagEvent(
 void vtkPVProgressHandler::OnMessageEvent(
   vtkObject* vtkNotUsed(caller), unsigned long eventid, void* calldata)
 {
-  SKIP_IF_DISABLED();
-
   if (eventid != vtkCommand::MessageEvent)
     {
     return;
@@ -382,7 +385,7 @@ void vtkPVProgressHandler::RefreshMessage(const char* message)
   if (client_controller != NULL && message != NULL)
     {
     // only true of server-nodes.
-    client_controller->Send(message, strlen(message), 1,
+    client_controller->Send(message, strlen(message)+1, 1,
       vtkPVProgressHandler::MESSAGE_EVENT_TAG);
     }
 

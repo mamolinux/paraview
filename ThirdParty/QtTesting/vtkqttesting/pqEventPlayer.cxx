@@ -40,6 +40,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqAbstractMiscellaneousEventPlayer.h"
 #include "pqAbstractStringEventPlayer.h"
 #include "pqBasicWidgetEventPlayer.h"
+#include "pqCommentEventPlayer.h"
 #include "pqObjectNaming.h"
 #include "pqTabBarEventPlayer.h"
 #include "pqTreeViewEventPlayer.h"
@@ -48,18 +49,22 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <QApplication>
 #include <QWidget>
-#include <QtDebug>
+#include <QDebug>
 
+// ----------------------------------------------------------------------------
 pqEventPlayer::pqEventPlayer()
 {
 }
 
+// ----------------------------------------------------------------------------
 pqEventPlayer::~pqEventPlayer()
 {
 }
 
+// ----------------------------------------------------------------------------
 void pqEventPlayer::addDefaultWidgetEventPlayers(pqTestUtility* util)
 {
+  addWidgetEventPlayer(new pqCommentEventPlayer(util));
   addWidgetEventPlayer(new pqBasicWidgetEventPlayer());
   addWidgetEventPlayer(new pqAbstractActivateEventPlayer());
   addWidgetEventPlayer(new pqAbstractBooleanEventPlayer());
@@ -74,25 +79,90 @@ void pqEventPlayer::addDefaultWidgetEventPlayers(pqTestUtility* util)
   addWidgetEventPlayer(new pqNativeFileDialogEventPlayer(util));
 }
 
+// ----------------------------------------------------------------------------
+QList<pqWidgetEventPlayer*> pqEventPlayer::players() const
+{
+  return this->Players;
+}
+
+// ----------------------------------------------------------------------------
 void pqEventPlayer::addWidgetEventPlayer(pqWidgetEventPlayer* Player)
 {
   if(Player)
     {
+    // We Check if the Player has already been added previously
+    int index =
+      this->getWidgetEventPlayerIndex(QString(Player->metaObject()->className()));
+    if (index != -1)
+      {
+      return;
+      }
+
     this->Players.push_front(Player);
     Player->setParent(this);
     }
 }
 
-void pqEventPlayer::playEvent(
-  const QString& Object, 
-  const QString& Command,
-  const QString& Arguments,
-  bool& Error)
+// ----------------------------------------------------------------------------
+bool pqEventPlayer::removeWidgetEventPlayer(const QString& className)
 {
+  int index = this->getWidgetEventPlayerIndex(className);
+  if (index == -1)
+    {
+    return false;
+    }
+
+  this->Players.removeAt(index);
+  return true;
+}
+
+// ----------------------------------------------------------------------------
+pqWidgetEventPlayer* pqEventPlayer::getWidgetEventPlayer(const QString& className)
+{
+  int index = this->getWidgetEventPlayerIndex(className);
+  if (index == -1)
+    {
+    return 0;
+    }
+
+  return this->Players.at(index);
+}
+
+// ----------------------------------------------------------------------------
+int pqEventPlayer::getWidgetEventPlayerIndex(const QString& className)
+{
+  for(int i = 0 ; i < this->Players.count() ; ++i)
+    {
+    if (this->Players.at(i)->metaObject()->className() == className)
+      {
+      return i;
+      }
+    }
+  return -1;
+}
+
+// ----------------------------------------------------------------------------
+void pqEventPlayer::playEvent(const QString& Object,
+                              const QString& Command,
+                              const QString& Arguments,
+                              bool& Error)
+{
+  emit this->eventAboutToBePlayed(Object, Command, Arguments);
   // If we can't find an object with the right name, we're done ...
   QObject* const object = pqObjectNaming::GetObject(Object);
-  if(!object)
+
+  // Scroll bar depends on monitor's resolution
+  if(!object && Object.contains(QString("QScrollBar")))
     {
+    emit this->eventPlayed(Object, Command, Arguments);
+    Error = false;
+    return;
+    }
+
+  if(!object && !Command.startsWith("comment"))
+    {
+    qCritical() << pqObjectNaming::lastErrorMessage();
+    emit this->errorMessage(pqObjectNaming::lastErrorMessage());
     Error = true;
     return;
     }
@@ -100,19 +170,37 @@ void pqEventPlayer::playEvent(
   // Loop through players until the event gets handled ...
   bool accepted = false;
   bool error = false;
-  for(int i = 0; i != this->Players.size(); ++i)
+  if (Command.startsWith("comment"))
     {
-    accepted = this->Players[i]->playEvent(object, Command, Arguments, error);
-    if(accepted)
+    pqWidgetEventPlayer* widgetPlayer =
+        this->getWidgetEventPlayer(QString("pqCommentEventPlayer"));
+    pqCommentEventPlayer* commentPlayer =
+        qobject_cast<pqCommentEventPlayer*>(widgetPlayer);
+    if (commentPlayer)
       {
-      break;
+      accepted = commentPlayer->playEvent(object, Command, Arguments, error);
+      }
+    }
+  else
+    {
+    for(int i = 0; i != this->Players.size(); ++i)
+      {
+      accepted = this->Players[i]->playEvent(object, Command, Arguments, error);
+      if(accepted)
+        {
+        break;
+        }
       }
     }
 
   // The event wasn't handled at all ...
   if(!accepted)
     {
-    qCritical() << "Unhandled event " << Command << " object " << object;
+    QString messageError =
+        QString("Unhandled event %1 object %2\n")
+          .arg(Command, object ? object->objectName() : Object);
+    qCritical() << messageError;
+    emit this->errorMessage(messageError);
     Error = true;
     return;
     }
@@ -120,12 +208,17 @@ void pqEventPlayer::playEvent(
   // The event was handled, but there was a problem ...    
   if(accepted && error)
     {
-    qCritical() << "Event error " << Command << " object " << object;
+    QString messageError =
+        QString("Event error %1 object %2\n")
+          .arg(Command, object ? object->objectName() : Object);
+    qCritical() << messageError;
+    emit this->errorMessage(messageError);
     Error = true;
     return;
     }
 
   // The event was handled successfully ...
+  emit this->eventPlayed(Object, Command, Arguments);
   Error = false;
 }
 

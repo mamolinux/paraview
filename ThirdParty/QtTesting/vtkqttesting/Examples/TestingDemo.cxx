@@ -114,6 +114,7 @@ protected:
       {
       qDebug() << "Invalid xml" << endl;
       }
+    return;
     }
 
   int getNextEvent(QString& widget, QString& command, QString&
@@ -173,6 +174,7 @@ void TestingDemo::record()
     QString(), "XML Files (*.xml)");
   if (!filename.isEmpty())
     {
+    QApplication::setActiveWindow(this);
     this->TestUtility->recordTests(filename);
     }
 }

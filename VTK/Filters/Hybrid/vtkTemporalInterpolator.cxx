@@ -46,6 +46,8 @@ vtkTemporalInterpolator::vtkTemporalInterpolator()
   this->SetNumberOfInputPorts(1);
   this->SetNumberOfOutputPorts(1);
 
+  this->CacheData = true;
+  this->NumberOfCacheEntries = 2;
 }
 
 //----------------------------------------------------------------------------
@@ -214,8 +216,7 @@ int vtkTemporalInterpolator::RequestData(
 {
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
-
-  vtkDataObject *outData = NULL;
+  vtkDataObject *outData = vtkDataObject::GetData(outInfo);
 
   // get the requested update times
   double upTime = outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEP());
@@ -227,12 +228,7 @@ int vtkTemporalInterpolator::RequestData(
   if (numTimeSteps==1)
     {
     // pass the lowest data
-    outData = inData->GetBlock(0);
-    if (outData->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()))
-      {
-      outData->GetInformation()->Set(vtkDataObject::DATA_GEOMETRY_UNMODIFIED(),1);
-      }
-    outInfo->Set(vtkDataObject::DATA_OBJECT(),outData);
+    outData->ShallowCopy(inData->GetBlock(0));
     }
   else
     {
@@ -247,11 +243,9 @@ int vtkTemporalInterpolator::RequestData(
     double t0 = data0->GetInformation()->Get(vtkDataObject::DATA_TIME_STEP());
     double t1 = data1->GetInformation()->Get(vtkDataObject::DATA_TIME_STEP());
     this->Ratio  = (upTime-t0)/(t1 - t0);
-    outData = this->InterpolateDataObject(data0,data1,this->Ratio);
-    // stamp this new dataset with a time key
-    outData->GetInformation()->Set(vtkDataObject::DATA_TIME_STEP(),upTime);
-    outInfo->Set(vtkDataObject::DATA_OBJECT(),outData);
-    outData->Delete();
+    vtkSmartPointer<vtkDataObject> newOutput;
+    newOutput.TakeReference(this->InterpolateDataObject(data0, data1, this->Ratio));
+    outData->ShallowCopy(newOutput);
     }
 
   // @TODO remove this when we move to new time framework
@@ -403,11 +397,6 @@ vtkDataObject *vtkTemporalInterpolator
         return NULL;
         }
       }
-    if (in1->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()) &&
-        in2->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()))
-      {
-      output->GetInformation()->Set(vtkDataObject::DATA_GEOMETRY_UNMODIFIED(),1);
-      }
     return output;
     }
   else
@@ -514,20 +503,33 @@ vtkDataSet *vtkTemporalInterpolator
         arrays.push_back(dataarray);
         }
       }
-    // do a quick check to see if all arrays have the same number of tuples
-    if (!this->VerifyArrays(&arrays[0], 2))
+    if (arrays[1])
       {
-      vtkWarningMacro(<<"Interpolation aborted for array "
-        << (scalarname ? scalarname : "(unnamed array)")
-        << " because the number of tuples/components"
-        << " in each time step are different");
+      // do a quick check to see if all arrays have the same number of tuples
+      if (!this->VerifyArrays(&arrays[0], 2))
+        {
+        vtkWarningMacro(<<"Interpolation aborted for array "
+                        << (scalarname ? scalarname : "(unnamed array)")
+                        << " because the number of tuples/components"
+                        << " in each time step are different");
+        }
+      else
+        {
+        // allocate double for output if input is double - otherwise float
+        vtkDataArray *outarray =
+          this->InterpolateDataArray(ratio, &arrays[0],
+                                     arrays[0]->GetNumberOfTuples());
+        output->GetPointData()->AddArray(outarray);
+        outarray->Delete();
+        }
       }
-    // allocate double for output if input is double - otherwise float
-    vtkDataArray *outarray =
-      this->InterpolateDataArray(ratio, &arrays[0],
-                                 arrays[0]->GetNumberOfTuples());
-    output->GetPointData()->AddArray(outarray);
-    outarray->Delete();
+    else
+      {
+      vtkDebugMacro(<<"Interpolation aborted for point array "
+                    << (scalarname ? scalarname : "(unnamed array)")
+                    << " because the array was not found"
+                    << " in the second time step");
+      }
     }
   //
   // Interpolate celldata if present
@@ -558,25 +560,31 @@ vtkDataSet *vtkTemporalInterpolator
         arrays.push_back(dataarray);
         }
       }
-    // do a quick check to see if all arrays have the same number of tuples
-    if (!this->VerifyArrays(&arrays[0], 2))
+    if (arrays[1])
       {
-      vtkWarningMacro(<<"Interpolation aborted for array "
-                      << (scalarname ? scalarname : "(unnamed array)")
-                      << " because the number of tuples/components"
-                      << " in each time step are different");
+      // do a quick check to see if all arrays have the same number of tuples
+      if (!this->VerifyArrays(&arrays[0], 2))
+        {
+        vtkWarningMacro(<<"Interpolation aborted for array "
+                        << (scalarname ? scalarname : "(unnamed array)")
+                        << " because the number of tuples/components"
+                        << " in each time step are different");
+        }
+      // allocate double for output if input is double - otherwise float
+      vtkDataArray *outarray =
+        this->InterpolateDataArray(ratio, &arrays[0],
+                                   arrays[0]->GetNumberOfTuples());
+      output->GetCellData()->AddArray(outarray);
+      outarray->Delete();
       }
-    // allocate double for output if input is double - otherwise float
-    vtkDataArray *outarray =
-      this->InterpolateDataArray(ratio, &arrays[0],
-                                 arrays[0]->GetNumberOfTuples());
-    output->GetCellData()->AddArray(outarray);
-    outarray->Delete();
-    }
-  if (in1->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()) &&
-      in2->GetInformation()->Has(vtkDataObject::DATA_GEOMETRY_UNMODIFIED()))
-    {
-    output->GetInformation()->Set(vtkDataObject::DATA_GEOMETRY_UNMODIFIED(),1);
+    else
+      {
+      vtkDebugMacro(<<"Interpolation aborted for cell array "
+                    << (scalarname ? scalarname : "(unnamed array)")
+                    << " because the array was not found"
+                    << " in the second time step");
+      }
+
     }
   return output;
 }

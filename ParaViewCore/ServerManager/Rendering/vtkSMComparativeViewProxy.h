@@ -21,8 +21,8 @@
 // vtkPVComparativeView is a client-side VTK object which literally uses the
 // view and representation proxies to simulate the comparative view. Refer to
 // vtkPVComparativeView for details.
-#ifndef __vtkSMComparativeViewProxy_h
-#define __vtkSMComparativeViewProxy_h
+#ifndef vtkSMComparativeViewProxy_h
+#define vtkSMComparativeViewProxy_h
 
 #include "vtkPVServerManagerRenderingModule.h" //needed for exports
 #include "vtkSMViewProxy.h"
@@ -39,12 +39,6 @@ public:
   // Description:
   // Updates the data pipelines for all visible representations.
   virtual void Update();
-
-  // Description:
-  // Create a default representation for the given source proxy.
-  // Returns a new proxy.
-  // Overridden to forward the call to the internal root view proxy.
-  virtual vtkSMRepresentationProxy* CreateDefaultRepresentation(vtkSMProxy*, int);
 
   // Description:
   // Get all the internal views. The views should only be used to be layed out
@@ -70,12 +64,35 @@ public:
   // This all marks all consumers as dirty.
   virtual void MarkDirty(vtkSMProxy* modifiedProxy);
 
+  // Description:
+  // Overridden to forward the call to the internal root view proxy.
+  virtual const char* GetRepresentationType(
+    vtkSMSourceProxy* producer, int outputPort);
+
+  // Description:
+  // Returns the render-window used by the root view, if any.
+  virtual vtkRenderWindow* GetRenderWindow()
+    { return this->GetRootView()? this->GetRootView()->GetRenderWindow() : NULL; }
+  virtual vtkRenderWindowInteractor* GetInteractor()
+    { return this->GetRootView()? this->GetRootView()->GetInteractor() : NULL; }
+
+  // Description:
+  // To avoid misuse of this method for comparative views, this method will
+  // raise an error. Client code should set up interactor for each of the
+  // internal views explicitly.
+  virtual void SetupInteractor(vtkRenderWindowInteractor* iren);
+
+  // Description:
+  // Overridden to call MakeRenderWindowInteractor() on each of the internal
+  // views.
+  virtual bool MakeRenderWindowInteractor(bool quiet=false);
+
 protected:
   vtkSMComparativeViewProxy();
   ~vtkSMComparativeViewProxy();
 
-  void InvokeConfigureEvent();
 
+  void InvokeConfigureEvent();
 
   // Description:
   virtual void CreateVTKObjects();

@@ -22,7 +22,10 @@
 // vtkTriangleFilter to triangulate non-triangular polygons prior to running
 // this filter if you need to strip all the data.) The filter will pass
 // through (to the output) vertices if they are present in the input
-// polydata.
+// polydata. Also note that if triangle strips or polylines are defined in
+// the input they are passed through and not joined nor extended. (If you wish
+// to strip these use vtkTriangleFilter to fragment the input into triangles
+// and lines prior to running vtkStripper.)
 //
 // The ivar MaximumLength can be used to control the maximum
 // allowable triangle strip and poly-line length.
@@ -48,8 +51,8 @@
 // .SECTION See Also
 // vtkTriangleFilter
 
-#ifndef __vtkStripper_h
-#define __vtkStripper_h
+#ifndef vtkStripper_h
+#define vtkStripper_h
 
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
@@ -95,6 +98,14 @@ public:
   vtkGetMacro(PassThroughPointIds,int);
   vtkBooleanMacro(PassThroughPointIds,int);
 
+  // Description:
+  // If on, the output polygonal segments will be joined if they are
+  // contiguous. This is useful after slicing a surface. The default
+  // is off.
+  vtkSetMacro(JoinContiguousSegments,int);
+  vtkGetMacro(JoinContiguousSegments,int);
+  vtkBooleanMacro(JoinContiguousSegments,int);
+
 protected:
   vtkStripper();
   ~vtkStripper() {}
@@ -106,6 +117,7 @@ protected:
   int PassCellDataAsFieldData;
   int PassThroughCellIds;
   int PassThroughPointIds;
+  int JoinContiguousSegments;
 
 private:
   vtkStripper(const vtkStripper&);  // Not implemented.

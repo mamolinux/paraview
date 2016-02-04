@@ -119,6 +119,19 @@ void vtkImageData::CopyInformationFromPipeline(vtkInformation* information)
 }
 
 //----------------------------------------------------------------------------
+void vtkImageData::CopyInformationToPipeline(vtkInformation* info)
+{
+  // Let the superclass copy information to the pipeline.
+  this->Superclass::CopyInformationToPipeline(info);
+
+  // Copy the spacing, origin, and scalar info
+  info->Set(vtkDataObject::SPACING(), this->Spacing, 3);
+  info->Set(vtkDataObject::ORIGIN(), this->Origin, 3);
+  vtkDataObject::SetPointDataActiveScalarInfo(
+    info, this->GetScalarType(), this->GetNumberOfScalarComponents());
+}
+
+//----------------------------------------------------------------------------
 // Graphics filters reallocate every execute.  Image filters try to reuse
 // the scalars.
 void vtkImageData::PrepareForNewData()
@@ -238,7 +251,6 @@ vtkCell *vtkImageData::GetCell(vtkIdType cellId)
     default:
       vtkErrorMacro("Invalid DataDescription.");
       return NULL;
-      break;
     }
 
   // Extract point coordinates and point ids
@@ -1634,6 +1646,16 @@ void vtkImageData::CopyAndCastFrom(vtkImageData *inData, int extent[6])
 //----------------------------------------------------------------------------
 void vtkImageData::Crop(const int* updateExtent)
 {
+  // Do nothing for empty datasets:
+  for (int dim = 0; dim < 3; ++dim)
+    {
+    if (this->Extent[2*dim] > this->Extent[2*dim + 1])
+      {
+      vtkDebugMacro(<<"Refusing to crop empty dataset.");
+      return;
+      }
+    }
+
   int           nExt[6];
   int           idxX, idxY, idxZ;
   int           maxX, maxY, maxZ;

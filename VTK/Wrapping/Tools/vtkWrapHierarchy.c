@@ -39,6 +39,7 @@
 
 #include "vtkParse.h"
 #include "vtkParseData.h"
+#include "vtkParseExtras.h"
 #include "vtkParseMain.h"
 #include "vtkParsePreprocess.h"
 #include <stdio.h>
@@ -56,14 +57,16 @@
  */
 static char **append_unique_line(char **lines, char *line, size_t *np)
 {
-  size_t l, n;
+  size_t l, n, m;
 
   n = *np;
+  m = vtkParse_NameLength(line);
 
   /* check to make sure this line isn't a duplicate */
   for (l = 0; l < n; l++)
     {
-    if (strcmp(line, lines[l]) == 0)
+    if (vtkParse_NameLength(lines[l]) == m &&
+        strncmp(line, lines[l], m) == 0)
       {
       break;
       }
@@ -633,8 +636,14 @@ static char **vtkWrapHierarchy_ReadHierarchyFile(FILE *fp, char **lines)
     /* if buffer not long enough, increase it */
     while (n == maxlen-1 && line[n-1] != '\n' && !feof(fp))
       {
+      char *oldline = line;
       maxlen *= 2;
       line = (char *)realloc(line, maxlen);
+      if (!line)
+        {
+        free(oldline);
+        return NULL;
+        }
       if (!fgets(&line[n], (int)(maxlen-n), fp)) { break; }
       n += strlen(&line[n]);
       }
@@ -706,8 +715,15 @@ static int vtkWrapHierarchy_CompareHierarchyFile(FILE *fp, char *lines[])
     /* if buffer not long enough, increase it */
     while (n == maxlen-1 && line[n-1] != '\n' && !feof(fp))
       {
+      char *oldline = line;
       maxlen *= 2;
       line = (char *)realloc(line, maxlen);
+      if (!line)
+        {
+        free(oldline);
+        free(matched);
+        return 0;
+        }
       if (!fgets(&line[n], (int)(maxlen-n), fp)) { break; }
       n += strlen(&line[n]);
       }

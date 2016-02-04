@@ -1,11 +1,32 @@
 /*
-   ____    _ __           ____               __    ____
-  / __/___(_) /  ___ ____/ __ \__ _____ ___ / /_  /  _/__  ____
- _\ \/ __/ / _ \/ -_) __/ /_/ / // / -_|_-</ __/ _/ // _ \/ __/
-/___/\__/_/_.__/\__/_/  \___\_\_,_/\__/___/\__/ /___/_//_/\__(_)
-
-Copyright 2012 SciberQuest Inc.
-*/
+ * Copyright 2012 SciberQuest Inc.
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ *  * Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ *  * Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ *  * Neither name of SciberQuest Inc. nor the names of any contributors may be
+ *    used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 #include "BOVMetaData.h"
 
 #include "SharedArray.hxx"
@@ -17,20 +38,18 @@ Copyright 2012 SciberQuest Inc.
 BOVMetaData::BOVMetaData()
 {
   this->Mode = 'c';
-
   this->IsOpen=0;
-
+  this->BrickFileExtension="brick";
   this->Origin[0]=
   this->Origin[1]=
   this->Origin[2]=0.0;
-
   this->Spacing[0]=
   this->Spacing[1]=
   this->Spacing[2]=1.0;
-
   this->Coordinates[0]=SharedArray<float>::New();
   this->Coordinates[1]=SharedArray<float>::New();
   this->Coordinates[2]=SharedArray<float>::New();
+  this->Dt=1.0;
 }
 
 //-----------------------------------------------------------------------------
@@ -53,6 +72,7 @@ BOVMetaData &BOVMetaData::operator=(const BOVMetaData &other)
   this->IsOpen=other.IsOpen;
   this->FileName=other.FileName;
   this->PathToBricks=other.PathToBricks;
+  this->BrickFileExtension=other.BrickFileExtension;
   this->Arrays=other.Arrays;
   this->TimeSteps=other.TimeSteps;
   this->Domain=other.Domain;
@@ -61,6 +81,7 @@ BOVMetaData &BOVMetaData::operator=(const BOVMetaData &other)
   this->DataSetType=other.DataSetType;
   this->SetOrigin(other.GetOrigin());
   this->SetSpacing(other.GetSpacing());
+  this->SetDt(other.GetDt());
   this->Coordinates[0]->Assign(other.Coordinates[0]);
   this->Coordinates[1]->Assign(other.Coordinates[1]);
   this->Coordinates[2]->Assign(other.Coordinates[2]);
@@ -75,6 +96,7 @@ int BOVMetaData::CloseDataset()
   this->IsOpen=0;
   this->FileName="";
   this->PathToBricks="";
+  this->BrickFileExtension="";
   this->Domain.Clear();
   this->Subset.Clear();
   this->Decomp.Clear();
@@ -83,6 +105,7 @@ int BOVMetaData::CloseDataset()
   this->DataSetType="";
   this->SetOrigin(0.0,0.0,0.0);
   this->SetSpacing(1.0,1.0,1.0);
+  this->SetDt(1.0);
   this->Coordinates[0]->Clear();
   this->Coordinates[1]->Clear();
   this->Coordinates[2]->Clear();
@@ -249,6 +272,7 @@ void BOVMetaData::Pack(BinaryStream &os)
   os.Pack(this->IsOpen);
   os.Pack(this->FileName);
   os.Pack(this->PathToBricks);
+  os.Pack(this->BrickFileExtension);
   os.Pack(this->Domain.GetData(),6);
   os.Pack(this->Decomp.GetData(),6);
   os.Pack(this->Subset.GetData(),6);
@@ -257,6 +281,7 @@ void BOVMetaData::Pack(BinaryStream &os)
   os.Pack(this->DataSetType);
   os.Pack(this->Origin,3);
   os.Pack(this->Spacing,3);
+  os.Pack(this->Dt);
   os.Pack(*this->Coordinates[0]);
   os.Pack(*this->Coordinates[1]);
   os.Pack(*this->Coordinates[2]);
@@ -269,6 +294,7 @@ void BOVMetaData::UnPack(BinaryStream &is)
   is.UnPack(this->IsOpen);
   is.UnPack(this->FileName);
   is.UnPack(this->PathToBricks);
+  is.UnPack(this->BrickFileExtension);
   is.UnPack(this->Domain.GetData(),6);
   is.UnPack(this->Decomp.GetData(),6);
   is.UnPack(this->Subset.GetData(),6);
@@ -277,6 +303,7 @@ void BOVMetaData::UnPack(BinaryStream &is)
   is.UnPack(this->DataSetType);
   is.UnPack(this->Origin,3);
   is.UnPack(this->Spacing,3);
+  is.UnPack(this->Dt);
   is.UnPack(*this->Coordinates[0]);
   is.UnPack(*this->Coordinates[1]);
   is.UnPack(*this->Coordinates[2]);
@@ -291,6 +318,7 @@ void BOVMetaData::Print(std::ostream &os) const
     << "\tIsOpen: " << this->IsOpen << std::endl
     << "\tFileName: " << this->FileName << std::endl
     << "\tPathToBricks: " << this->PathToBricks << std::endl
+    << "\tBrickFileExtension: " << this->BrickFileExtension << std::endl
     << "\tDomain: " << this->Domain << std::endl
     << "\tSubset: " << this->Subset << std::endl
     << "\tDecomp: " << this->Decomp << std::endl
@@ -299,6 +327,7 @@ void BOVMetaData::Print(std::ostream &os) const
     << "\tDataSetType: " << this->DataSetType << std::endl
     << "\tOrigin: " << Tuple<double>(this->Origin,3) << std::endl
     << "\tSpacing: " << Tuple<double>(this->Spacing,3) << std::endl
+    << "\tDt: " << this->Dt << std::endl
     << "\tCoordinates: " << std::endl
     << "\t\t" << *this->Coordinates[0] << std::endl
     << "\t\t" << *this->Coordinates[1] << std::endl

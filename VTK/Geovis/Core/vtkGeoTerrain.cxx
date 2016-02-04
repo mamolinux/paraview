@@ -39,10 +39,6 @@
 #include "vtkImageData.h"
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
-#include "vtkOpenGLHardwareSupport.h"
-#include "vtkOpenGLRenderWindow.h"
-#include "vtkPainter.h"
-#include "vtkPainterPolyDataMapper.h"
 #include "vtkPlane.h"
 #include "vtkPlanes.h"
 #include "vtkPointData.h"
@@ -58,8 +54,8 @@
 #include "vtkTransformFilter.h"
 #include "vtkXMLPolyDataWriter.h"
 
-#include <vtksys/stl/stack>
-#include <vtksys/stl/utility>
+#include <stack>
+#include <utility>
 
 vtkStandardNewMacro(vtkGeoTerrain);
 vtkCxxSetObjectMacro(vtkGeoTerrain, GeoSource, vtkGeoSource);
@@ -206,16 +202,9 @@ void vtkGeoTerrain::AddActors(
 
   this->InitializeNodeAnalysis(ren);
 
-  // See if we have multiTexturing
-  vtkOpenGLHardwareSupport * hardware =
-    vtkOpenGLRenderWindow::SafeDownCast(ren->GetRenderWindow())->GetHardwareSupport();
-
-  bool multiTexturing = hardware->GetSupportsMultiTexturing();
+  // Disable multitexturing, using deprecated API.
+  bool multiTexturing = false;
   int textureUnits = 0;
-  if(multiTexturing)
-    {
-    textureUnits = hardware->GetNumberOfFixedTextureUnits();
-    }
 
   // Extract the image representations from the collection.
   vtkGeoAlignedImageRepresentation* textureTree1 = 0;
@@ -253,7 +242,7 @@ void vtkGeoTerrain::AddActors(
     }
 
   // Use stack rather than recursion
-  vtksys_stl::stack<vtkGeoTerrainNode*> s;
+  std::stack<vtkGeoTerrainNode*> s;
   s.push(this->Root);
 
   vtkGeoTerrainNode* child = NULL;
@@ -504,7 +493,7 @@ void vtkGeoTerrain::SaveDatabase(const char* path, int depth)
     {
     this->Initialize();
     }
-  vtksys_stl::stack< vtkSmartPointer<vtkGeoTerrainNode> > s;
+  std::stack< vtkSmartPointer<vtkGeoTerrainNode> > s;
   s.push(this->Root);
   while (!s.empty())
     {

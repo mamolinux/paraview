@@ -14,8 +14,8 @@
 =========================================================================*/
 // .NAME vtkLargeInteger - class for arbitrarily large ints
 
-#ifndef __vtkLargeInteger_h
-#define __vtkLargeInteger_h
+#ifndef vtkLargeInteger_h
+#define vtkLargeInteger_h
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObject.h"
@@ -29,14 +29,8 @@ public:
   vtkLargeInteger(int n);
   vtkLargeInteger(unsigned int n);
   vtkLargeInteger(const vtkLargeInteger& n);
-#if defined(VTK_TYPE_USE_LONG_LONG)
   vtkLargeInteger(long long n);
   vtkLargeInteger(unsigned long long n);
-#endif
-#if defined(VTK_TYPE_USE___INT64)
-  vtkLargeInteger(__int64 n);
-  vtkLargeInteger(unsigned __int64 n);
-#endif
 
   ~vtkLargeInteger(void);
 

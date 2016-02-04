@@ -16,7 +16,6 @@
 
 // VTK includes
 #include "vtkObjectFactory.h"
-#include "vtkGhostArray.h"
 #include "vtkStructuredData.h"
 #include "vtkStructuredExtent.h"
 #include "vtkIdList.h"
@@ -324,18 +323,16 @@ void vtkStructuredGridConnectivity::MarkCellProperty(
   assert( "pre: node ghostfields should not be NULL" &&
            (nodeGhostFields != NULL) );
 
-  vtkGhostArray::Reset(pfield);
+  pfield = 0;
 
   for( int i=0; i < numNodes; ++i )
     {
-    if( vtkGhostArray::IsPropertySet(nodeGhostFields[i], vtkGhostArray::GHOST))
+    if(nodeGhostFields[i] & vtkDataSetAttributes::DUPLICATEPOINT)
       {
-      vtkGhostArray::SetProperty(pfield,vtkGhostArray::DUPLICATE);
+      pfield |= vtkDataSetAttributes::DUPLICATECELL;
       return;
       }
     } // END for all nodes
-
-  vtkGhostArray::SetProperty( pfield,vtkGhostArray::INTERIOR );
 }
 
 //------------------------------------------------------------------------------
@@ -343,27 +340,25 @@ void vtkStructuredGridConnectivity::MarkNodeProperty(
     const int gridID, const int i, const int j, const int k,
     int ext[6], int realExtent[6], unsigned char &p )
 {
-  vtkGhostArray::Reset( p );
+  p = 0;
 
   // Check if the node is an interior a node, i.e., it is not on any boundary
   // shared or real boundary and not in a ghost region. Interior nodes can only
   // be internal nodes!
-  if( this->IsNodeInterior( i,j,k, realExtent) )
-    {
-    vtkGhostArray::SetProperty( p, vtkGhostArray::INTERNAL );
-    }
-  else
+  if( ! this->IsNodeInterior( i,j,k, realExtent) )
     {
     // If the node is on the boundary of the computational domain mark it
     if( this->IsNodeOnBoundary(i,j,k) )
       {
-      vtkGhostArray::SetProperty( p, vtkGhostArray::BOUNDARY );
+      // BOUNDARY might be used in the future
+      //vtkGhostArray::SetProperty( p, vtkGhostArray::BOUNDARY );
       }
 
     // Check if the node is also on a shared boundary or if it is a ghost node
     if(this->IsNodeOnSharedBoundary(gridID,realExtent,i,j,k))
       {
-      vtkGhostArray::SetProperty( p, vtkGhostArray::SHARED );
+      // SHARED might be used in the future
+      //vtkGhostArray::SetProperty( p, vtkGhostArray::SHARED );
 
       // For shared nodes we must check for ownership
       vtkIdList *neiList = vtkIdList::New();
@@ -388,7 +383,8 @@ void vtkStructuredGridConnectivity::MarkNodeProperty(
           if( this->IsNodeWithinExtent(i,j,k,neiRealExtent) &&
               gridID > neiList->GetId( nei ) )
             {
-            vtkGhostArray::SetProperty(p,vtkGhostArray::IGNORE );
+            // this was originally vtkGhostArray::IGNORE
+            p |= vtkDataSetAttributes::HIDDENPOINT;
             break;
             }
           } // END for all neis
@@ -397,9 +393,7 @@ void vtkStructuredGridConnectivity::MarkNodeProperty(
       }// END if node is on a shared boundary
     else if( this->IsGhostNode(ext,realExtent,i,j,k) )
       {
-      vtkGhostArray::SetProperty( p, vtkGhostArray::GHOST );
-      // Ghost nodes are always ignored!
-      vtkGhostArray::SetProperty( p, vtkGhostArray::IGNORE );
+      p |= vtkDataSetAttributes::DUPLICATEPOINT;
       }
     }
 }
@@ -507,7 +501,7 @@ void vtkStructuredGridConnectivity::FillGhostArrays(
 
   // STEP 3: Get the cell extent
   int CellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       GridExtent,CellExtent,dataDescription );
 
   // STEP 4: Get the data dimension
@@ -1150,15 +1144,23 @@ void vtkStructuredGridConnectivity::CreateGhostedMaskArrays(const int gridID)
   int gridExtent[6];
   this->GetGridExtent( gridID, gridExtent );
 
-  int numNodes = vtkStructuredData::GetNumberOfNodes(
+  int numNodes = vtkStructuredData::GetNumberOfPoints(
       ghostedExtent, this->DataDescription );
 
   int numCells = vtkStructuredData::GetNumberOfCells(
       ghostedExtent,this->DataDescription );
 
-  // STEP 3: Allocated the ghosted node and cell arrays
+  // STEP 3: Allocated the ghosted node and cell arrays and initialize them
   this->GhostedPointGhostArray[gridID]->Allocate( numNodes );
   this->GhostedCellGhostArray[gridID]->Allocate( numCells );
+
+  // Initialize the arrays
+  unsigned char* pnodes =
+    this->GhostedPointGhostArray[gridID]->WritePointer(0, numNodes);
+  memset(pnodes, 0, numNodes);
+  unsigned char* pcells =
+    this->GhostedCellGhostArray[gridID]->WritePointer(0, numCells);
+  memset(pcells, 0, numCells);
 
   // STEP 4: Loop through the ghosted extent and mark the nodes in the ghosted
   // extent accordingly. If the node exists in the grown extent
@@ -1182,19 +1184,22 @@ void vtkStructuredGridConnectivity::CreateGhostedMaskArrays(const int gridID)
           vtkIdType srcidx =
               vtkStructuredData::ComputePointIdForExtent(
                           gridExtent,ijk,this->DataDescription);
-          p = this->GridPointGhostArrays[gridID]->GetValue( srcidx );
-          this->GhostedPointGhostArray[gridID]->SetValue(idx, p);
+          if(this->GridPointGhostArrays[gridID])
+            {
+            p = this->GridPointGhostArrays[gridID]->GetValue( srcidx );
+            this->GhostedPointGhostArray[gridID]->SetValue(idx, p);
+            }
           }
         else
           {
-          vtkGhostArray::Reset( p );
+          p = 0;
 
           if( this->IsNodeOnBoundary(i,j,k) )
             {
-            vtkGhostArray::SetProperty( p,vtkGhostArray::BOUNDARY );
+            // We might use BOUNDARY in the future
+            //vtkGhostArray::SetProperty( p,vtkGhostArray::BOUNDARY );
             }
-          vtkGhostArray::SetProperty( p, vtkGhostArray::GHOST );
-          vtkGhostArray::SetProperty( p, vtkGhostArray::IGNORE );
+          p |= vtkDataSetAttributes::DUPLICATEPOINT;
           this->GhostedPointGhostArray[gridID]->SetValue(idx,p);
           }
         } // END for all k
@@ -1203,7 +1208,8 @@ void vtkStructuredGridConnectivity::CreateGhostedMaskArrays(const int gridID)
 
   // STEP 5: Fill the cells ghost arrays for the ghosted grid
   int dim = vtkStructuredData::GetDataDimension( this->DataDescription );
-  assert( "pre: data dimensions must be 1, 2 or 3" );
+  assert( "pre: data dimensions must be 1, 2 or 3" &&
+          (dim >=1) && (dim <=3) );
 
   int dims[3];
   vtkStructuredData::GetDimensionsFromExtent(ghostedExtent,dims);
@@ -1211,7 +1217,7 @@ void vtkStructuredGridConnectivity::CreateGhostedMaskArrays(const int gridID)
   int numNodesPerCell = this->GetNumberOfNodesPerCell( dim );
 
   int CellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent( ghostedExtent,CellExtent );
+  vtkStructuredData::GetCellExtentFromPointExtent( ghostedExtent,CellExtent );
 
   this->FillCellsGhostArray(
       this->DataDescription, numNodesPerCell, dims, CellExtent,
@@ -1291,7 +1297,7 @@ void vtkStructuredGridConnectivity::InitializeGhostData(const int gridID)
 
   // STEP 1: Get the number of nodes/cells in the ghosted extent
   int numNodes =
-      vtkStructuredData::GetNumberOfNodes(
+      vtkStructuredData::GetNumberOfPoints(
           GhostedGridExtent, this->DataDescription );
   int numCells =
       vtkStructuredData::GetNumberOfCells(
@@ -1386,7 +1392,7 @@ void vtkStructuredGridConnectivity::TransferRegisteredDataToGhostedData(
 
   // STEP 1: Get the registered grid cell extent
   int GridCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       GridExtent, GridCellExtent, this->DataDescription );
 
   // STEP 2: Get the ghosted grid extent
@@ -1395,7 +1401,7 @@ void vtkStructuredGridConnectivity::TransferRegisteredDataToGhostedData(
 
   // STEP 3: Get the ghosted grid cell extent
   int GhostedGridCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       GhostedGridExtent, GhostedGridCellExtent, this->DataDescription );
 
   // STEP 2: Loop over the registered grid extent
@@ -1491,18 +1497,18 @@ void vtkStructuredGridConnectivity::TransferLocalNeighborData(
   int GhostedGridExtent[6];
   this->GetGhostedGridExtent( gridID, GhostedGridExtent );
   int GhostedGridCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       GhostedGridExtent, GhostedGridCellExtent );
 
   // STEP 1: Get the neighbor (node) extent and corresponding cell extent
   int NeighborExtent[6];
   this->GetGridExtent( Neighbor.NeighborID, NeighborExtent );
   int NeighborCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       NeighborExtent, NeighborCellExtent );
 
   int RcvCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       const_cast<int*>(Neighbor.RcvExtent), RcvCellExtent );
 
   // STEP 3: Transfer the RcvExtent to the grid from the Neighbor

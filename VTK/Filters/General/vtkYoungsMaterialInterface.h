@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkYoungsMaterialInterface.h,v $
+  Module:    vtkYoungsMaterialInterface.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -28,8 +28,8 @@
 // Implementation by Thierry Carrard (thierry.carrard@cea.fr)
 // Modification by Philippe Pebay (philippe.pebay@kitware.com)
 
-#ifndef __vtkYoungsMaterialInterface_h
-#define __vtkYoungsMaterialInterface_h
+#ifndef vtkYoungsMaterialInterface_h
+#define vtkYoungsMaterialInterface_h
 
 #include "vtkFiltersGeneralModule.h" // For export macro
 #include "vtkMultiBlockDataSetAlgorithm.h"

@@ -34,8 +34,8 @@
 // possible blocks. Unused points are filtered out internally.
 
 
-#ifndef __vtkPExodusIIReader_h
-#define __vtkPExodusIIReader_h
+#ifndef vtkPExodusIIReader_h
+#define vtkPExodusIIReader_h
 
 #include "vtkIOParallelExodusModule.h" // For export macro
 #include "vtkExodusIIReader.h"
@@ -102,15 +102,6 @@ public:
 
   virtual vtkIdType GetTotalNumberOfElements();
   virtual vtkIdType GetTotalNumberOfNodes();
-
-  // Description:
-  // Calls UpdateTimeInformation() on all serial readers so they'll re-read
-  // their time info from the file.
-  // The last time step that they all have in common
-  // is stored in LastCommonTimeStep, which is used in RequestInformation()
-  // to override the output time-specific information keys with the range
-  // of times that ALL readers can actually read.
-  virtual void UpdateTimeInformation();
 
   // Description:
   // Sends metadata (that read from the input file, not settings modified

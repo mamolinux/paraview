@@ -42,7 +42,7 @@ pqAbstractDoubleEventPlayer::pqAbstractDoubleEventPlayer(QObject* p)
 
 bool pqAbstractDoubleEventPlayer::playEvent(QObject* Object, const QString& Command, const QString& Arguments, bool& Error)
 {
-  if(Command != "set_double" && Command != "spin")
+   if(Command != "set_double" && Command != "spin")
     return false;
 
   const double value = Arguments.toDouble();

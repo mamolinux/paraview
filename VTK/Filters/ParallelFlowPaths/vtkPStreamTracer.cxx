@@ -17,7 +17,7 @@
 #include "vtkAppendPolyData.h"
 #include "vtkCellData.h"
 #include "vtkCompositeDataSet.h"
-#include <vtkFloatArray.h>
+#include "vtkFloatArray.h"
 #include "vtkIdList.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
@@ -33,7 +33,7 @@
 #include "vtkOverlappingAMR.h"
 #include "vtkAMRInterpolatedVelocityField.h"
 #include "vtkUniformGrid.h"
-#include "vtkAMRUtilities.h"
+#include "vtkParallelAMRUtilities.h"
 #include "vtkMath.h"
 #include "vtkCompositeDataIterator.h"
 #include "vtkNew.h"
@@ -213,8 +213,6 @@ namespace
         }
       }
   }
-
-
 }
 
 class PStreamTracerPoint: public vtkObject
@@ -232,6 +230,7 @@ public:
   vtkGetMacro(NumSteps,int)
   vtkGetMacro(Propagation,double)
   vtkGetMacro(Rank,int)
+  vtkGetMacro(IntegrationTime,double);
 
   vtkSetMacro(Id,int)
   vtkSetMacro(Direction,int)
@@ -239,8 +238,10 @@ public:
   vtkSetMacro(NumSteps,int)
   vtkSetMacro(Propagation,double)
   vtkSetMacro(Rank,int)
+  vtkSetMacro(IntegrationTime,double);
 
-  void Reseed(double* seed, double* normal, vtkPolyData* poly, int id)
+  void Reseed(double* seed, double* normal, vtkPolyData* poly, int id,
+              double propagation, double integrationTime)
   {
     memcpy( this->Seed, seed, 3*sizeof(double));
     memcpy( this->Normal, normal,3*sizeof(double));
@@ -250,6 +251,8 @@ public:
     this->Tail->GetPoints()->SetPoint(0,x);
     this->Tail->GetPointData()->CopyData(poly->GetPointData(),id,0);
     this->Rank = -1; //someone else figure this out
+    this->IntegrationTime = integrationTime;
+    this->Propagation = propagation;
   }
 
   vtkPolyData* GetTail()
@@ -313,6 +316,7 @@ public:
     stream>> this->Direction;
     stream>> this->NumSteps;
     stream>> this->Propagation;
+    stream>> this->IntegrationTime;
 
     char hasTail(0);
     stream>> hasTail;
@@ -354,7 +358,8 @@ public:
            <<this->Seed[2]
            <<this->Direction
            <<this->NumSteps
-           <<this->Propagation;
+           <<this->Propagation
+           <<this->IntegrationTime;
 
     stream<<(char)(this->Tail!=NULL);
 
@@ -387,6 +392,7 @@ private:
   double Propagation;
   vtkSmartPointer<vtkPolyData> Tail;
   int Rank;
+  double IntegrationTime;
 
 protected:
   PStreamTracerPoint(): Id(-1)
@@ -394,6 +400,7 @@ protected:
                        ,NumSteps(0)
                        ,Propagation(0)
                        ,Rank(-1)
+                       ,IntegrationTime(0)
   {
     this->Seed[0] = this->Seed[1] = this->Seed[2] = -999;
   }
@@ -843,7 +850,7 @@ public:
     AssertNe(this->InputData,NULL);
     this->AMR = vtkOverlappingAMR::SafeDownCast(this->InputData);
 
-    vtkAMRUtilities::DistributeProcessInformation(this->AMR, this->Controller, BlockProcess);
+    vtkParallelAMRUtilities::DistributeProcessInformation(this->AMR, this->Controller, BlockProcess);
     this->AMR->GenerateParentChildInformation();
   }
 
@@ -870,23 +877,6 @@ namespace
                  + ( x[2] - y[2] ) * ( x[2] - y[2] ) );
   }
 
-
-  inline double FirstSegmentLength(vtkPolyData* pathPoly)
-  {
-    vtkCellArray* pathCells = pathPoly->GetLines();
-    AssertEq(pathCells->GetNumberOfCells(),1);
-    vtkIdType* path(0);
-    vtkIdType nPoints(0);
-    pathCells->InitTraversal();
-    pathCells->GetNextCell(nPoints,path);
-    AssertGe(nPoints,2);
-    double x0[3],x1[3];
-    pathPoly->GetPoint(path[0],x0);
-    pathPoly->GetPoint(path[1],x1);
-    double d =  normvec3(x0,x1);
-    return d;
-  }
-
   inline vtkIdType LastPointIndex(vtkPolyData* pathPoly)
   {
     vtkCellArray* pathCells = pathPoly->GetLines();
@@ -900,6 +890,7 @@ namespace
 
   }
 
+#ifdef DEBUGTRACE
   inline double ComputeLength(vtkIdList* poly, vtkPoints* pts)
   {
     int n = poly->GetNumberOfIds();
@@ -919,20 +910,6 @@ namespace
     return s;
   }
 
-  inline int ComputePointDataSize(vtkPointData* data)
-  {
-    int size(0);
-    int numArrays(data->GetNumberOfArrays());
-    for(int i=0; i<numArrays;i++)
-      {
-      vtkDataArray* arr = data->GetArray(i);
-      int numComponents = arr->GetNumberOfComponents();
-      size+=numComponents;
-      }
-
-    return size;
-  }
-
   inline void PrintNames(ostream& out, vtkPointData* a)
   {
     for(int i=0; i<a->GetNumberOfArrays();i++)
@@ -941,6 +918,7 @@ namespace
       }
     out<<endl;
   }
+
   inline bool SameShape(vtkPointData* a, vtkPointData* b)
   {
     if (!a || !b)
@@ -966,6 +944,7 @@ namespace
 
     return true;
   }
+#endif
 
   class MessageBuffer
   {
@@ -1000,7 +979,7 @@ namespace
   class Task: public vtkObject
   {
   public:
-    vtkTypeMacro(Task,vtkObject);
+
     static Task *New();
 
     int GetId()
@@ -1038,7 +1017,6 @@ namespace
     }
     friend class TaskManager;
     friend MessageStream& operator<<(MessageStream& stream, const Task& task);
-    friend MessageStream& operator>>(MessageStream& stream, Task& task);
   };
   vtkStandardNewMacro(Task);
 
@@ -1268,12 +1246,6 @@ namespace
         delete ReceiveBuffer;
         }
     }
-    double ComputeReceiveTime()
-    {
-      double totalReceiveTime(0);
-      this->Controller->Reduce(&this->ReceiveTime,&totalReceiveTime,1,vtkCommunicator::SUM_OP,0);
-      return totalReceiveTime;
-    }
   private:
     ProcessLocator* Locator;
     vtkSmartPointer<PStreamTracerPoint> Proto;
@@ -1293,7 +1265,7 @@ namespace
 
     void Send(int msg, int rank, Task* task)
     {
-      if(msg==TaskFinished)
+      if(task && (msg==TaskFinished))
         {
         PRINT("Done in "<<task->Point->GetNumSteps()<<" steps "<<task->NumHops<<" hops");
         }
@@ -1352,15 +1324,6 @@ namespace
         rank = this->Locator->FindNextProcess(p->GetSeed());
         }
       AssertNe(rank,Rank);
-      return rank;
-    }
-    int NextProcess()
-    {
-      int rank=(this->Rank+1)%NumProcs;
-      while(!this->HasData[rank] && rank!=this->Rank)
-        {
-        rank = (rank+1)%NumProcs;
-        }
       return rank;
     }
 
@@ -1456,16 +1419,6 @@ namespace
     int NumSends;
     double ReceiveTime;
     vtkSmartPointer<vtkTimerLog> Timer;
-    void StartTimer()
-    {
-      Timer->StartTimer();
-    }
-
-    double StopTimer()
-    {
-      Timer->StopTimer();
-      return Timer->GetElapsedTime();
-    }
   };
 
 };
@@ -1542,17 +1495,6 @@ int vtkPStreamTracer::RequestUpdateExtent(
   return 1;
 }
 
-int vtkPStreamTracer::RequestInformation(
-  vtkInformation *vtkNotUsed(request),
-  vtkInformationVector **vtkNotUsed(inputVector),
-  vtkInformationVector *outputVector)
-{
-  vtkInformation *outInfo = outputVector->GetInformationObject(0);
-  outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(), -1);
-
-  return 1;
-}
-
 int vtkPStreamTracer::RequestData(
   vtkInformation *request,
   vtkInformationVector **inputVector,
@@ -1567,7 +1509,7 @@ int vtkPStreamTracer::RequestData(
     }
 
   this->Rank = this->Controller->GetLocalProcessId();
-  NumProcs = this->Controller->GetNumberOfProcesses();
+  this->NumProcs = this->Controller->GetNumberOfProcesses();
 
 
   vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
@@ -1643,16 +1585,10 @@ int vtkPStreamTracer::RequestData(
   while( (task = taskManager.NextTask()))
     {
     iterations++;
-    int res = this->CheckInputs(func, &maxCellSize);
-    if (res!=VTK_OK)
-      {
-      vtkErrorMacro("No appropriate inputs have been found.");
-      continue;
-      }
     PStreamTracerPoint* point = task->GetPoint();
 
     vtkSmartPointer<vtkPolyData> traceOut;
-    Trace(this->Utils->GetInput0(),
+    this->Trace(this->Utils->GetInput0(),
           this->Utils->GetVecType(),
           this->Utils->GetVecName(),
           point,
@@ -1664,10 +1600,10 @@ int vtkPStreamTracer::RequestData(
 
     if(task->GetTraceExtended() && task->GetPoint()->GetTail())
       {
-      Prepend(traceOut,task->GetPoint()->GetTail());
-      double addedLength = FirstSegmentLength(traceOut);
-      point->SetPropagation(point->GetPropagation()+addedLength);
-      point->SetNumSteps(point->GetNumSteps()+1);
+      // if we got this streamline from another process then this
+      // process is responsible for filling in the gap over
+      // the subdomain boundary
+      this->Prepend(traceOut,task->GetPoint()->GetTail());
       }
 
     int resTerm=vtkStreamTracer::OUT_OF_DOMAIN;
@@ -1694,10 +1630,6 @@ int vtkPStreamTracer::RequestData(
 
     traceIds.push_back(task->GetId());
     traceOutputs.push_back(traceOut);
-    if(func)
-      {
-      func->Delete();
-      }
     }
 
   this->Controller->Barrier();
@@ -1821,6 +1753,7 @@ void vtkPStreamTracer::Trace( vtkDataSet *input,
 
   double propagation = point->GetPropagation();
   vtkIdType numSteps = point->GetNumSteps();
+  double integrationTime = point->GetIntegrationTime();
 
   vtkStreamTracer::Integrate(input->GetPointData(),
                     traceOut,
@@ -1833,29 +1766,46 @@ void vtkPStreamTracer::Trace( vtkDataSet *input,
                     vecType,
                     vecName,
                     propagation,
-                    numSteps);
+                    numSteps,
+                    integrationTime);
   AssertGe(propagation, point->GetPropagation());
   AssertGe(numSteps, point->GetNumSteps());
 
   point->SetPropagation(propagation);
   point->SetNumSteps(numSteps);
+  point->SetIntegrationTime(integrationTime);
 
   if(this->GenerateNormalsInIntegrate)
     {
     this->GenerateNormals(traceOut, point->GetNormal(), vecName);
     }
 
-  if(traceOut->GetNumberOfPoints()>0 && traceOut->GetLines()->GetNumberOfCells()==0)
+  if(traceOut->GetNumberOfPoints()>0)
     {
-    PRINT( "Fix Single Point Path")
-    AssertEq(traceOut->GetNumberOfPoints(),1); //fix it
-    vtkNew<vtkCellArray> newCells;
-    vtkIdType cell;
-    cell = 0;
-    newCells->InsertNextCell(1,&cell);
-    traceOut->SetLines(newCells.GetPointer());
-    }
+    if (traceOut->GetLines()->GetNumberOfCells()==0)
+      {
+      PRINT( "Fix Single Point Path")
+      AssertEq(traceOut->GetNumberOfPoints(),1); //fix it
+      vtkNew<vtkCellArray> newCells;
+      vtkIdType cell;
+      cell = 0;
+      newCells->InsertNextCell(1,&cell);
+      traceOut->SetLines(newCells.GetPointer());
 
+      // Don't forget to add the ReasonForTermination cell array.
+      vtkNew<vtkIntArray> retVals;
+      retVals->SetName("ReasonForTermination");
+      retVals->SetNumberOfTuples(1);
+      retVals->SetValue(0, vtkStreamTracer::OUT_OF_DOMAIN);
+      traceOut->GetCellData()->AddArray(retVals.GetPointer());
+      }
+
+    vtkNew<vtkIntArray> ids;
+    ids->SetName("SeedIds");
+    ids->SetNumberOfTuples(1);
+    ids->SetValue(0, point->GetId());
+    traceOut->GetCellData()->AddArray(ids.GetPointer());
+    }
   Assert(SameShape(traceOut->GetPointData(),this->Utils->GetProto()->GetTail()->GetPointData()),"trace data does not match prototype");
 
 }
@@ -1878,9 +1828,9 @@ bool vtkPStreamTracer::TraceOneStep(vtkPolyData* traceOut,  vtkAbstractInterpola
 
   memcpy(outPoint,lastPoint,sizeof(double)*3);
 
-  this->SimpleIntegrate(0, outPoint, this->LastUsedStepSize, func);
+  double timeStepTaken = this->SimpleIntegrate(0, outPoint, this->LastUsedStepSize, func);
   PRINT("Simple Integrate from :"<<lastPoint[0]<<" "<<lastPoint[1]<<" "<<lastPoint[2]<<" to "<<outPoint[0]<<" "<<outPoint[1]<<" "<<outPoint[2]);
-  double d  =vtkMath::Distance2BetweenPoints(lastPoint,outPoint);
+  double d = sqrt(vtkMath::Distance2BetweenPoints(lastPoint,outPoint));
 
   this->SetIntegrator(ivp);
   ivp->UnRegister(this);
@@ -1895,9 +1845,11 @@ bool vtkPStreamTracer::TraceOneStep(vtkPolyData* traceOut,  vtkAbstractInterpola
   if(res)
     {
     Assert(SameShape(traceOut->GetPointData(),this->Utils->GetProto()->GetTail()->GetPointData()),"Point data mismatch");
-    point->Reseed(outPoint,outNormal,traceOut,lastPointIndex);
+    point->Reseed(outPoint,outNormal,traceOut,lastPointIndex,
+                  point->GetPropagation()+d, point->GetIntegrationTime()+timeStepTaken);
     AssertEq(point->GetTail()->GetPointData()->GetNumberOfTuples(),1);
     }
+
   return res;
 }
 
@@ -1916,7 +1868,6 @@ void vtkPStreamTracer::Prepend(vtkPolyData* pathPoly, vtkPolyData* headPoly)
   pathCells->GetNextCell(nPoints,path);
   AssertNe(path,NULL);
   AssertEq(nPoints,pathPoly->GetNumberOfPoints());
-
 
   vtkIdType newPointId = pathPoly->GetPoints()->InsertNextPoint(newPoint);
 

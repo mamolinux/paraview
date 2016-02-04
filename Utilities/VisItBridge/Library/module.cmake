@@ -3,14 +3,16 @@ vtk_module(VisItLib
     vtkCommonDataModel
     vtkCommonExecutionModel
     vtkCommonMisc
-    vtkFiltersExtraction
     vtkFiltersAMR
+    vtkFiltersExtraction
     vtkFiltersFlowPaths
     vtkImagingHybrid
     vtkIOGeometry
     vtkIOImage
-    vtkParallelCore
-    vtkRenderingVolumeOpenGL
     vtkIOLegacy
+    vtkParallelCore
+    vtkpng
+    vtkRenderingVolume${VTK_RENDERING_BACKEND}
+    vtkzlib
   EXCLUDE_FROM_WRAPPING
   )

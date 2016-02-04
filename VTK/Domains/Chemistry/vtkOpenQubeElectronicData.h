@@ -15,8 +15,8 @@
 // .NAME vtkOpenQubeElectronicData - Provides access to and storage of
 // electronic data calculated by OpenQube.
 
-#ifndef __vtkOpenQubeElectronicData_h
-#define __vtkOpenQubeElectronicData_h
+#ifndef vtkOpenQubeElectronicData_h
+#define vtkOpenQubeElectronicData_h
 
 #include "vtkDomainsChemistryModule.h" // For export macro
 #include "vtkAbstractElectronicData.h"
@@ -108,9 +108,8 @@ protected:
   double Spacing;
 
 private:
-  // Not implemented:
-  vtkOpenQubeElectronicData(const vtkOpenQubeElectronicData&);
-  void operator=(const vtkOpenQubeElectronicData&);
+  vtkOpenQubeElectronicData(const vtkOpenQubeElectronicData&); // Not implemented
+  void operator=(const vtkOpenQubeElectronicData&); // Not implemented
 };
 
 #endif

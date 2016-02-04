@@ -22,7 +22,6 @@
 #include "vtkOutlineRepresentation.h"
 #include "vtkPVAlgorithmPortsInformation.h"
 #include "vtkPVArrayInformation.h"
-#include "vtkPVBarChartView.h"
 #include "vtkPVCacheKeeper.h"
 #include "vtkPVCacheKeeperPipeline.h"
 #include "vtkPVCacheSizeInformation.h"
@@ -47,11 +46,9 @@
 #include "vtkPVImplicitPlaneRepresentation.h"
 #include "vtkPVInformation.h"
 #include "vtkPVLastSelectionInformation.h"
-#include "vtkPVLineChartView.h"
 #include "vtkPVOpenGLExtensionsInformation.h"
 #include "vtkPVOptions.h"
 #include "vtkPVOptionsXMLParser.h"
-#include "vtkPVParallelCoordinatesChartView.h"
 #include "vtkPVParallelCoordinatesRepresentation.h"
 #include "vtkPVPlugin.h"
 #include "vtkPVPluginLoader.h"
@@ -79,13 +76,11 @@
 #include "vtkSelectionDeliveryFilter.h"
 #include "vtkSelectionRepresentation.h"
 #include "vtkSession.h"
-#include "vtkSessionIterator.h"
 #include "vtkSpreadSheetRepresentation.h"
 #include "vtkSpreadSheetView.h"
 #include "vtkTCPNetworkAccessManager.h"
 #include "vtkTextSourceRepresentation.h"
 #include "vtkUnstructuredGridVolumeRepresentation.h"
-#include "vtkXMLPVAnimationWriter.h"
 #include "vtkXYChartRepresentation.h"
 
 #ifdef PARAVIEW_USE_MPI
@@ -105,7 +100,7 @@
   c = classname::New(); c->Print(cout); c->Delete();
 
 
-int main(int, char**)
+int ParaViewCoreClientServerCorePrintSelf(int, char*[])
 {
   vtkObject* c;
   PRINT_SELF(vtk3DWidgetRepresentation);
@@ -130,7 +125,6 @@ int main(int, char**)
   PRINT_SELF(vtkOutlineRepresentation);
   PRINT_SELF(vtkPVAlgorithmPortsInformation);
   PRINT_SELF(vtkPVArrayInformation);
-  //PRINT_SELF(vtkPVBarChartView);
   PRINT_SELF(vtkPVCacheKeeper);
   PRINT_SELF(vtkPVCacheKeeperPipeline);
   PRINT_SELF(vtkPVCacheSizeInformation);
@@ -155,11 +149,9 @@ int main(int, char**)
   PRINT_SELF(vtkPVImplicitPlaneRepresentation);
   PRINT_SELF(vtkPVInformation);
   PRINT_SELF(vtkPVLastSelectionInformation);
-  //PRINT_SELF(vtkPVLineChartView);
   PRINT_SELF(vtkPVOpenGLExtensionsInformation);
   PRINT_SELF(vtkPVOptions);
   PRINT_SELF(vtkPVOptionsXMLParser);
-  //PRINT_SELF(vtkPVParallelCoordinatesChartView);
   PRINT_SELF(vtkPVParallelCoordinatesRepresentation);
   //PRINT_SELF(vtkPVPlugin);
   PRINT_SELF(vtkPVPluginLoader);
@@ -187,13 +179,12 @@ int main(int, char**)
   PRINT_SELF(vtkSelectionDeliveryFilter);
   PRINT_SELF(vtkSelectionRepresentation);
   PRINT_SELF(vtkSession);
-  PRINT_SELF(vtkSessionIterator);
+  // PRINT_SELF(vtkSessionIterator); Requires process module to have been created.
   PRINT_SELF(vtkSpreadSheetRepresentation);
   //PRINT_SELF(vtkSpreadSheetView);
   PRINT_SELF(vtkTCPNetworkAccessManager);
   PRINT_SELF(vtkTextSourceRepresentation);
   PRINT_SELF(vtkUnstructuredGridVolumeRepresentation);
-  PRINT_SELF(vtkXMLPVAnimationWriter);
   PRINT_SELF(vtkXYChartRepresentation);
 
 #ifdef PARAVIEW_USE_MPI

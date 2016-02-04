@@ -35,8 +35,8 @@
 //
 // This proxy has no VTK objects that it creates on the server.
 
-#ifndef __vtkSMTimeKeeper_h
-#define __vtkSMTimeKeeper_h
+#ifndef vtkSMTimeKeeper_h
+#define vtkSMTimeKeeper_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkObject.h"
@@ -69,6 +69,12 @@ public:
   void AddTimeSource(vtkSMSourceProxy*);
   void RemoveTimeSource(vtkSMSourceProxy*);
   void RemoveAllTimeSources();
+
+  // Description:
+  // List of proxies that provide time. TimestepValues property has a set of
+  // timesteps provided by all the sources added to this property alone.
+  void AddSuppressedTimeSource(vtkSMSourceProxy*);
+  void RemoveSuppressedTimeSource(vtkSMSourceProxy*);
 
 //BTX
 protected:

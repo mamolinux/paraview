@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef __pqItemViewSearchWidget_h
-#define __pqItemViewSearchWidget_h
+#ifndef pqItemViewSearchWidget_h
+#define pqItemViewSearchWidget_h
 
 #include "pqComponentsModule.h"
 #include <QDialog>
@@ -83,7 +83,7 @@ protected:
   void showEvent(QShowEvent *);
   /// match the input string with the index's text
   virtual bool matchString( const QAbstractItemModel * M,
-    const QModelIndex & curIdx, 
+    const QModelIndex & curIdx,
     const QString & searchString) const;
 private:
   pqItemViewSearchWidget(const pqItemViewSearchWidget&); // Not implemented.

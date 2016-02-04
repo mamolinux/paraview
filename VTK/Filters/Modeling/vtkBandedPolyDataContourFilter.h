@@ -34,8 +34,8 @@
 // .SECTION See Also
 // vtkClipDataSet vtkClipPolyData vtkClipVolume vtkContourFilter
 //
-#ifndef __vtkBandedPolyDataContourFilter_h
-#define __vtkBandedPolyDataContourFilter_h
+#ifndef vtkBandedPolyDataContourFilter_h
+#define vtkBandedPolyDataContourFilter_h
 
 #include "vtkFiltersModelingModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
@@ -107,6 +107,20 @@ public:
   vtkBooleanMacro(GenerateContourEdges,int);
 
   // Description:
+  // Set/Get the clip tolerance. Warning: setting this too large will
+  // certainly cause numerical issues. Change from the default value
+  // of FLT_EPSILON at your own risk. The actual internal clip tolerance
+  // is computed by multiplying ClipTolerance by the scalar range.
+  vtkSetMacro(ClipTolerance,double);
+  vtkGetMacro(ClipTolerance,double);
+
+  // Description:
+  // Set/Get the component to use of an input scalars array with more than one
+  // component. Default is 0.
+  vtkSetMacro(Component,int);
+  vtkGetMacro(Component,int);
+
+  // Description:
   // Get the second output which contains the edges dividing the contour
   // bands. This output is empty unless GenerateContourEdges is enabled.
   vtkPolyData *GetContourEdgesOutput();
@@ -126,21 +140,26 @@ protected:
   int IsContourValue(double val);
   int ClipEdge(int v1, int v2, vtkPoints *pts, vtkDataArray *inScalars,
                vtkDoubleArray *outScalars,
-               vtkPointData *inPD, vtkPointData *outPD);
+               vtkPointData *inPD, vtkPointData *outPD, vtkIdType edgePts[]);
   int InsertCell(vtkCellArray *cells, int npts, vtkIdType *pts,
                  int cellId, double s, vtkFloatArray *newS);
-
+  int InsertLine(vtkCellArray *cells, vtkIdType pt1, vtkIdType pt2,
+                 int cellId, double s, vtkFloatArray *newS);
+  int ComputeClippedIndex(double s);
+  int InsertNextScalar(vtkFloatArray* scalars, int cellId, int idx);
   // data members
   vtkContourValues *ContourValues;
 
   int Clipping;
   int ScalarMode;
+  int Component;
 
   // sorted and cleaned contour values
   double *ClipValues;
   int   NumberOfClipValues;
   int ClipIndex[2]; //indices outside of this range (inclusive) are clipped
-  double ClipTolerance; //used to clean up numerical problems
+  double ClipTolerance; //specify numerical accuracy during clipping
+  double InternalClipTolerance; //used to clean up numerical problems
 
   //the second output
   int GenerateContourEdges;

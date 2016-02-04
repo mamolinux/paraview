@@ -26,8 +26,8 @@
 // .SECTION See Also
 //  vtkStructuredGridConnectivity vtkGhostArray
 
-#ifndef VTKPSTRUCTUREDGRIDCONNECTIVITY_H_
-#define VTKPSTRUCTUREDGRIDCONNECTIVITY_H_
+#ifndef vtkPStructuredGridConnectivity_h
+#define vtkPStructuredGridConnectivity_h
 
 // VTK include directives
 #include "vtkFiltersParallelGeometryModule.h" // For export macro
@@ -427,10 +427,7 @@ inline void vtkPStructuredGridConnectivity::ClearRawBuffers()
     {
     for( unsigned int j=0; j < this->SendBuffers[i].size(); ++j )
       {
-      if( this->SendBuffers[i][j] != NULL )
-        {
-        delete [] this->SendBuffers[i][j];
-        }
+      delete [] this->SendBuffers[i][j];
       } // END for all neighbors
     this->SendBuffers[i].clear();
     } // END for all grids
@@ -441,10 +438,7 @@ inline void vtkPStructuredGridConnectivity::ClearRawBuffers()
     {
     for( unsigned int j=0; j < this->RcvBuffers[i].size(); ++j )
       {
-      if( this->RcvBuffers[i][j] != NULL )
-        {
-        delete [] this->RcvBuffers[i][j];
-        }
+      delete [] this->RcvBuffers[i][j];
       } // END for all neighbors
     this->RcvBuffers[i].clear();
     } // END for all grids
@@ -522,4 +516,4 @@ inline int vtkPStructuredGridConnectivity::GetGridRank( const int gridID )
           (gridID >= 0  && gridID < static_cast<int>(this->NumberOfGrids)));
   return( this->GridRanks[ gridID ] );
 }
-#endif /* VTKPSTRUCTUREDGRIDCONNECTIVITY_H_ */
+#endif /* vtkPStructuredGridConnectivity_h */

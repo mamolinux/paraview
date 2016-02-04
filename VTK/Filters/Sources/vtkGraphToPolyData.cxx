@@ -37,9 +37,9 @@
 #include "vtkPolyData.h"
 #include "vtkSmartPointer.h"
 
-#include <vtksys/stl/map>
-#include <vtksys/stl/utility>
-#include <vtksys/stl/vector>
+#include <map>
+#include <utility>
+#include <vector>
 
 vtkStandardNewMacro(vtkGraphToPolyData);
 
@@ -75,7 +75,7 @@ int vtkGraphToPolyData::RequestData(
     arrowInfo->Get(vtkDataObject::DATA_OBJECT()));
 
   vtkDataArray* edgeGhostLevels = vtkDataArray::SafeDownCast(
-    input->GetEdgeData()->GetAbstractArray("vtkGhostLevels"));
+    input->GetEdgeData()->GetAbstractArray(vtkDataSetAttributes::GhostArrayName()));
 
   if (edgeGhostLevels == NULL)
     {

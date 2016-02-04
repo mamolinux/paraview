@@ -25,8 +25,8 @@
 // vtkAngleWidget vtkHandleRepresentation vtkAngleRepresentation2D
 
 
-#ifndef __vtkAngleRepresentation_h
-#define __vtkAngleRepresentation_h
+#ifndef vtkAngleRepresentation_h
+#define vtkAngleRepresentation_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
@@ -106,9 +106,8 @@ public:
   vtkGetMacro(ArcVisibility,int);
   vtkBooleanMacro(ArcVisibility,int);
 
-//BTX -- used to communicate about the state of the representation
+  // Used to communicate about the state of the representation
   enum {Outside=0,NearP1,NearCenter,NearP2};
-//ETX
 
   // Description:
   // These are methods that satisfy vtkWidgetRepresentation's API.

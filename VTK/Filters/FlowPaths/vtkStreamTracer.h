@@ -74,8 +74,8 @@
 // vtkCellLocatorInterpolatedVelocityField
 //
 
-#ifndef __vtkStreamTracer_h
-#define __vtkStreamTracer_h
+#ifndef vtkStreamTracer_h
+#define vtkStreamTracer_h
 
 #include "vtkFiltersFlowPathsModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
@@ -114,7 +114,9 @@ public:
 
   // Description:
   // Specify the source object used to generate starting points (seeds).
-  // Old style. Do not use.
+  // Note that this method does not connect the pipeline. The algorithm will
+  // work on the input data as it is without updating the producer of the data.
+  // See SetSourceConnection for connecting the pipeline.
   void SetSourceData(vtkDataSet *source);
   vtkDataSet *GetSource();
 
@@ -242,6 +244,12 @@ public:
   vtkSetMacro(TerminalSpeed, double);
   vtkGetMacro(TerminalSpeed, double);
 
+  // Description:
+  // Set/Unset the streamlines to be computed on a surface
+  vtkGetMacro(SurfaceStreamlines, bool);
+  vtkSetMacro(SurfaceStreamlines, bool);
+  vtkBooleanMacro(SurfaceStreamlines, bool);
+
 //BTX
   enum
   {
@@ -325,11 +333,12 @@ protected:
                  int vecType,
                  const char *vecFieldName,
                  double& propagation,
-                 vtkIdType& numSteps);
-  void SimpleIntegrate(double seed[3],
-                       double lastPoint[3],
-                       double stepSize,
-                       vtkAbstractInterpolatedVelocityField* func);
+                 vtkIdType& numSteps,
+                 double& integrationTime);
+  double SimpleIntegrate(double seed[3],
+                         double lastPoint[3],
+                         double stepSize,
+                         vtkAbstractInterpolatedVelocityField* func);
   int CheckInputs(vtkAbstractInterpolatedVelocityField*& func,
                   int* maxCellSize);
   void GenerateNormals(vtkPolyData* output, double* firstNormal, const char *vecName);
@@ -381,6 +390,9 @@ protected:
 
   bool ComputeVorticity;
   double RotationScale;
+
+  // Compute streamlines only on surface.
+  bool SurfaceStreamlines;
 
   vtkAbstractInterpolatedVelocityField * InterpolatorPrototype;
 

@@ -14,17 +14,19 @@
 =========================================================================*/
 #include "vtkDataSet.h"
 
+#include "vtkCallbackCommand.h"
 #include "vtkCell.h"
 #include "vtkCellData.h"
 #include "vtkCellTypes.h"
 #include "vtkDataSetCellIterator.h"
-#include "vtkExtentTranslator.h"
 #include "vtkGenericCell.h"
 #include "vtkIdList.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkMath.h"
 #include "vtkPointData.h"
+#include "vtkSmartPointer.h"
+#include "vtkStructuredData.h"
 
 #include <math.h>
 
@@ -34,9 +36,23 @@
 vtkDataSet::vtkDataSet ()
 {
   vtkMath::UninitializeBounds(this->Bounds);
+  // Observer for updating the cell/point ghost arrays pointers
+  this->DataObserver = vtkCallbackCommand::New();
+  this->DataObserver->SetCallback(&vtkDataSet::OnDataModified);
+  this->DataObserver->SetClientData(this);
 
   this->PointData = vtkPointData::New();
+  this->PointGhostArray = NULL;
+  this->PointGhostArrayCached = false;
+  // when point data is modified, we update the point data ghost array cache
+  this->PointData->AddObserver(vtkCommand::ModifiedEvent, this->DataObserver);
+
   this->CellData = vtkCellData::New();
+  this->CellGhostArray = NULL;
+  this->CellGhostArrayCached = false;
+  // when cell data is modified, we update the cell data ghost array cache
+  this->CellData->AddObserver(vtkCommand::ModifiedEvent, this->DataObserver);
+
   this->ScalarRange[0] = 0.0;
   this->ScalarRange[1] = 1.0;
 }
@@ -44,8 +60,13 @@ vtkDataSet::vtkDataSet ()
 //----------------------------------------------------------------------------
 vtkDataSet::~vtkDataSet ()
 {
+  this->PointData->RemoveObserver(this->DataObserver);
   this->PointData->Delete();
+
+  this->CellData->RemoveObserver(this->DataObserver);
   this->CellData->Delete();
+
+  this->DataObserver->Delete();
 }
 
 //----------------------------------------------------------------------------
@@ -461,11 +482,7 @@ int vtkDataSet::CheckAttributes()
 }
 
 //----------------------------------------------------------------------------
-void vtkDataSet::GenerateGhostLevelArray(int update_piece,
-                                         int update_num_pieces,
-                                         int vtkNotUsed(update_ghost_level),
-                                         int* whole_extent,
-                                         vtkExtentTranslator* translator)
+void vtkDataSet::GenerateGhostArray(int zeroExt[6], bool cellOnly)
 {
   // Make sure this is a structured data set.
   if(this->GetExtentType() != VTK_3D_EXTENT)
@@ -473,28 +490,42 @@ void vtkDataSet::GenerateGhostLevelArray(int update_piece,
     return;
     }
 
-  // Avoid generating these if the producer has generated them.
-  if(!this->PointData->GetArray("vtkGhostLevels"))
-    { // Create ghost levels for cells and points.
-    vtkUnsignedCharArray *levels;
-    int zeroExt[6], extent[6];
-    int i, j, k, di, dj, dk, dist;
+  int extent[6];
+  this->Information->Get(vtkDataObject::DATA_EXTENT(), extent);
 
-    this->Information->Get(vtkDataObject::DATA_EXTENT(), extent);
-    // Get the extent with ghost level 0.
-    translator->SetWholeExtent(whole_extent);
-    translator->SetPiece(update_piece);
-    translator->SetNumberOfPieces(update_num_pieces);
-    translator->SetGhostLevel(0);
-    translator->PieceToExtent();
-    translator->GetExtent(zeroExt);
+  int i, j, k, di, dj, dk, dist;
 
-    // ---- POINTS ----
-    // Allocate the appropriate number levels (number of points).
-    levels = vtkUnsignedCharArray::New();
-    levels->Allocate((extent[1]-extent[0] + 1) *
-                     (extent[3]-extent[2] + 1) *
-                     (extent[5]-extent[4] + 1));
+  bool sameExtent = true;
+  for (i=0; i<6; i++)
+    {
+    if (extent[i] != zeroExt[i])
+      {
+      sameExtent = false;
+      break;
+      }
+    }
+  if (sameExtent)
+    {
+    return;
+    }
+
+  vtkIdType index = 0;
+
+  // ---- POINTS ----
+
+  if (!cellOnly)
+    {
+    vtkSmartPointer<vtkUnsignedCharArray> ghostPoints =
+      vtkUnsignedCharArray::SafeDownCast(
+        this->PointData->GetArray(vtkDataSetAttributes::GhostArrayName()));
+    if (!ghostPoints)
+      {
+      ghostPoints.TakeReference(vtkUnsignedCharArray::New());
+      ghostPoints->SetName(vtkDataSetAttributes::GhostArrayName());
+      ghostPoints->SetNumberOfTuples(vtkStructuredData::GetNumberOfPoints(extent));
+      ghostPoints->FillComponent(0, 0);
+      this->PointData->AddArray(ghostPoints);
+      }
 
     // Loop through the points in this image.
     for (k = extent[4]; k <= extent[5]; ++k)
@@ -504,7 +535,7 @@ void vtkDataSet::GenerateGhostLevelArray(int update_piece,
         {
         dk = zeroExt[4] - k;
         }
-      if (k >= zeroExt[5] && k < whole_extent[5])
+      if (k > zeroExt[5])
         { // Special case for last tile.
         dk = k - zeroExt[5] + 1;
         }
@@ -515,7 +546,7 @@ void vtkDataSet::GenerateGhostLevelArray(int update_piece,
           {
           dj = zeroExt[2] - j;
           }
-        if (j >= zeroExt[3] && j < whole_extent[3])
+        if (j > zeroExt[3])
           { // Special case for last tile.
           dj = j - zeroExt[3] + 1;
           }
@@ -526,7 +557,7 @@ void vtkDataSet::GenerateGhostLevelArray(int update_piece,
             {
             di = zeroExt[0] - i;
             }
-          if (i >= zeroExt[1] && i < whole_extent[1])
+          if (i > zeroExt[1])
             { // Special case for last tile.
             di = i - zeroExt[1] + 1;
             }
@@ -540,98 +571,106 @@ void vtkDataSet::GenerateGhostLevelArray(int update_piece,
             {
             dist = dk;
             }
-
-          //cerr << "   " << i << ", " << j << ", " << k << endl;
-          //cerr << "   " << di << ", " << dj << ", " << dk << endl;
-          //cerr << dist << endl;
-
-          levels->InsertNextValue(static_cast<unsigned char>(dist));
+          unsigned char value = ghostPoints->GetValue(index);
+          if(dist > 0)
+            {
+            value |= vtkDataSetAttributes::DUPLICATEPOINT;
+            }
+          ghostPoints->SetValue(index, value);
+          index++;
           }
         }
       }
-    levels->SetName("vtkGhostLevels");
-    this->PointData->AddArray(levels);
-    levels->Delete();
-
-    // ---- CELLS ----
-    // Allocate the appropriate number levels (number of cells).
-    levels = vtkUnsignedCharArray::New();
-    levels->Allocate((extent[1]-extent[0]) *
-                     (extent[3]-extent[2]) *
-                     (extent[5]-extent[4]));
-
-    // Loop through the cells in this image.
-    // Cells may be 2d or 1d ... Treat all as 3D
-    if (extent[0] == extent[1])
-      {
-      ++extent[1];
-      ++zeroExt[1];
-      }
-    if (extent[2] == extent[3])
-      {
-      ++extent[3];
-      ++zeroExt[3];
-      }
-    if (extent[4] == extent[5])
-      {
-      ++extent[5];
-      ++zeroExt[5];
-      }
-
-    // Loop
-    for (k = extent[4]; k < extent[5]; ++k)
-      { // Determine the Manhatten distances to zero extent.
-      dk = 0;
-      if (k < zeroExt[4])
-        {
-        dk = zeroExt[4] - k;
-        }
-      if (k >= zeroExt[5])
-        {
-        dk = k - zeroExt[5] + 1;
-        }
-      for (j = extent[2]; j < extent[3]; ++j)
-        {
-        dj = 0;
-        if (j < zeroExt[2])
-          {
-          dj = zeroExt[2] - j;
-          }
-        if (j >= zeroExt[3])
-          {
-          dj = j - zeroExt[3] + 1;
-          }
-        for (i = extent[0]; i < extent[1]; ++i)
-          {
-          di = 0;
-          if (i < zeroExt[0])
-            {
-            di = zeroExt[0] - i;
-            }
-          if (i >= zeroExt[1])
-            {
-            di = i - zeroExt[1] + 1;
-            }
-          // Compute Manhatten distance.
-          dist = di;
-          if (dj > dist)
-            {
-            dist = dj;
-            }
-          if (dk > dist)
-            {
-            dist = dk;
-            }
-
-          levels->InsertNextValue(static_cast<unsigned char>(dist));
-          }
-        }
-      }
-    levels->SetName("vtkGhostLevels");
-    this->CellData->AddArray(levels);
-    levels->Delete();
     }
 
+  // ---- CELLS ----
+
+  vtkSmartPointer<vtkUnsignedCharArray> ghostCells =
+    vtkUnsignedCharArray::SafeDownCast(
+      this->CellData->GetArray(vtkDataSetAttributes::GhostArrayName()));
+  if (!ghostCells)
+    {
+    ghostCells.TakeReference(vtkUnsignedCharArray::New());
+    ghostCells->SetName(vtkDataSetAttributes::GhostArrayName());
+    ghostCells->SetNumberOfTuples(vtkStructuredData::GetNumberOfCells(extent));
+    ghostCells->FillComponent(0, 0);
+    this->CellData->AddArray(ghostCells);
+    }
+
+  index = 0;
+
+  // Loop through the cells in this image.
+  // Cells may be 2d or 1d ... Treat all as 3D
+  if (extent[0] == extent[1])
+    {
+    ++extent[1];
+    ++zeroExt[1];
+    }
+  if (extent[2] == extent[3])
+    {
+    ++extent[3];
+    ++zeroExt[3];
+    }
+  if (extent[4] == extent[5])
+    {
+    ++extent[5];
+    ++zeroExt[5];
+    }
+
+  // Loop
+  for (k = extent[4]; k < extent[5]; ++k)
+    { // Determine the Manhatten distances to zero extent.
+    dk = 0;
+    if (k < zeroExt[4])
+      {
+      dk = zeroExt[4] - k;
+      }
+    if (k >= zeroExt[5])
+      {
+      dk = k - zeroExt[5] + 1;
+      }
+    for (j = extent[2]; j < extent[3]; ++j)
+      {
+      dj = 0;
+      if (j < zeroExt[2])
+        {
+        dj = zeroExt[2] - j;
+        }
+      if (j >= zeroExt[3])
+        {
+        dj = j - zeroExt[3] + 1;
+        }
+      for (i = extent[0]; i < extent[1]; ++i)
+        {
+        di = 0;
+        if (i < zeroExt[0])
+          {
+          di = zeroExt[0] - i;
+          }
+        if (i >= zeroExt[1])
+          {
+          di = i - zeroExt[1] + 1;
+          }
+        // Compute Manhatten distance.
+        dist = di;
+        if (dj > dist)
+          {
+          dist = dj;
+          }
+        if (dk > dist)
+          {
+          dist = dk;
+          }
+        unsigned char value = ghostCells->GetValue(index);
+        if(dist > 0)
+          {
+          value |= vtkDataSetAttributes::DUPLICATECELL;
+          }
+        ghostCells->SetValue(index, value);
+        index++;
+        }
+      }
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -653,10 +692,8 @@ vtkFieldData* vtkDataSet::GetAttributesAsFieldData(int type)
     {
     case POINT:
       return this->GetPointData();
-      break;
     case CELL:
       return this->GetCellData();
-      break;
     }
   return this->Superclass::GetAttributesAsFieldData(type);
 }
@@ -668,10 +705,8 @@ vtkIdType vtkDataSet::GetNumberOfElements(int type)
     {
     case POINT:
       return this->GetNumberOfPoints();
-      break;
     case CELL:
       return this->GetNumberOfCells();
-      break;
     }
   return this->Superclass::GetNumberOfElements(type);;
 }
@@ -700,3 +735,134 @@ void vtkDataSet::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Compute Time: " <<this->ComputeTime.GetMTime() << "\n";
 }
 
+//----------------------------------------------------------------------------
+bool vtkDataSet::HasAnyGhostPoints()
+{
+  return IsAnyBitSet(
+    this->GetPointGhostArray(), vtkDataSetAttributes::DUPLICATEPOINT);
+}
+
+//----------------------------------------------------------------------------
+bool vtkDataSet::HasAnyGhostCells()
+{
+  return IsAnyBitSet(this->GetCellGhostArray(),
+                     vtkDataSetAttributes::DUPLICATECELL);
+}
+
+//----------------------------------------------------------------------------
+vtkUnsignedCharArray* vtkDataSet::GetPointGhostArray()
+{
+  if(!this->PointGhostArrayCached)
+    {
+    this->PointGhostArray = vtkUnsignedCharArray::SafeDownCast(
+      this->GetPointData()->GetArray(vtkDataSetAttributes::GhostArrayName()));
+    this->PointGhostArrayCached = true;
+    }
+  assert (this->PointGhostArray ==
+          vtkUnsignedCharArray::SafeDownCast(
+            this->GetPointData()->GetArray(
+              vtkDataSetAttributes::GhostArrayName())));
+  return this->PointGhostArray;
+}
+
+//----------------------------------------------------------------------------
+void vtkDataSet::UpdatePointGhostArrayCache()
+{
+  this->PointGhostArray = vtkUnsignedCharArray::SafeDownCast(
+    this->GetPointData()->GetArray(vtkDataSetAttributes::GhostArrayName()));
+  this->PointGhostArrayCached = true;
+}
+
+//----------------------------------------------------------------------------
+vtkUnsignedCharArray* vtkDataSet::AllocatePointGhostArray()
+{
+  if(!this->GetPointGhostArray())
+    {
+    vtkUnsignedCharArray *ghosts = vtkUnsignedCharArray::New();
+    ghosts->SetName(vtkDataSetAttributes::GhostArrayName());
+    ghosts->SetNumberOfComponents(1);
+    ghosts->SetNumberOfTuples(this->GetNumberOfPoints());
+    ghosts->FillComponent(0, 0);
+    this->GetPointData()->AddArray(ghosts);
+    ghosts->Delete();
+    this->PointGhostArray = ghosts;
+    this->PointGhostArrayCached = true;
+    }
+  return this->PointGhostArray;
+}
+
+//----------------------------------------------------------------------------
+vtkUnsignedCharArray* vtkDataSet::GetCellGhostArray()
+{
+  if(!this->CellGhostArrayCached)
+    {
+    this->CellGhostArray = vtkUnsignedCharArray::SafeDownCast(
+      this->GetCellData()->GetArray(vtkDataSetAttributes::GhostArrayName()));
+    this->CellGhostArrayCached = true;
+    }
+  assert (
+    this->CellGhostArray ==
+    vtkUnsignedCharArray::SafeDownCast(
+      this->GetCellData()->GetArray(vtkDataSetAttributes::GhostArrayName())));
+  return this->CellGhostArray;
+}
+
+//----------------------------------------------------------------------------
+void vtkDataSet::UpdateCellGhostArrayCache()
+{
+  this->CellGhostArray = vtkUnsignedCharArray::SafeDownCast(
+    this->GetCellData()->GetArray(vtkDataSetAttributes::GhostArrayName()));
+  this->CellGhostArrayCached = true;
+}
+
+
+//----------------------------------------------------------------------------
+vtkUnsignedCharArray* vtkDataSet::AllocateCellGhostArray()
+{
+  if(!this->GetCellGhostArray())
+    {
+    vtkUnsignedCharArray *ghosts = vtkUnsignedCharArray::New();
+    ghosts->SetName(vtkDataSetAttributes::GhostArrayName());
+    ghosts->SetNumberOfComponents(1);
+    ghosts->SetNumberOfTuples(this->GetNumberOfCells());
+    ghosts->FillComponent(0, 0);
+    this->GetCellData()->AddArray(ghosts);
+    ghosts->Delete();
+    this->CellGhostArray = ghosts;
+    this->CellGhostArrayCached = true;
+    }
+  return this->CellGhostArray;
+}
+
+//----------------------------------------------------------------------------
+bool vtkDataSet::IsAnyBitSet(vtkUnsignedCharArray *a, int bitFlag)
+{
+  if (a)
+    {
+    for (vtkIdType i = 0; i < a->GetNumberOfTuples(); ++i)
+      {
+      if (a->GetValue(i) & bitFlag)
+        {
+        return true;
+        }
+      }
+    }
+  return false;
+}
+
+//----------------------------------------------------------------------------
+void vtkDataSet::OnDataModified(
+  vtkObject* source, unsigned long, void* clientdata, void *)
+{
+  // update the point/cell pointers to ghost data arrays.
+  vtkDataSet* This = static_cast<vtkDataSet*>(clientdata);
+  if (source == This->GetPointData())
+    {
+    This->UpdatePointGhostArrayCache();
+    }
+  else
+    {
+    assert(source == This->GetCellData());
+    This->UpdateCellGhostArrayCache();
+    }
+}

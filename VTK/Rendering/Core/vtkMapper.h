@@ -49,12 +49,13 @@
 // .SECTION See Also
 // vtkDataSetMapper vtkPolyDataMapper
 
-#ifndef __vtkMapper_h
-#define __vtkMapper_h
+#ifndef vtkMapper_h
+#define vtkMapper_h
 
 #include "vtkRenderingCoreModule.h" // For export macro
 #include "vtkAbstractMapper3D.h"
-#include "vtkScalarsToColors.h" // For VTK_COLOR_MODE_DEFAULT and _MAP_SCALARS
+#include "vtkSystemIncludes.h" // For VTK_COLOR_MODE_DEFAULT and _MAP_SCALARS
+#include "vtkSmartPointer.h" // needed for vtkSmartPointer.
 
 #define VTK_RESOLVE_OFF 0
 #define VTK_RESOLVE_POLYGON_OFFSET 1
@@ -74,6 +75,8 @@ class vtkActor;
 class vtkDataSet;
 class vtkFloatArray;
 class vtkImageData;
+class vtkScalarsToColors;
+class vtkUnsignedCharArray;
 
 class VTKRENDERINGCORE_EXPORT vtkMapper : public vtkAbstractMapper3D
 {
@@ -126,20 +129,25 @@ public:
   vtkGetMacro(Static, int);
   vtkBooleanMacro(Static, int);
 
-  // Description:
-  // Control how the scalar data is mapped to colors.  By default
-  // (ColorModeToDefault), unsigned char scalars are treated as colors, and
-  // NOT mapped through the lookup table, while everything else is. Setting
-  // ColorModeToMapScalars means that all scalar data will be mapped through
-  // the lookup table.  (Note that for multi-component scalars, the
-  // particular component to use for mapping can be specified using the
-  // SelectColorArray() method.)
+  // Description: Control how the scalar data is mapped to colors.  By
+  // default (ColorModeToDefault), unsigned char scalars are treated
+  // as colors, and NOT mapped through the lookup table, while
+  // everything else is.  ColorModeToDirectScalar extends
+  // ColorModeToDefault such that all integer types are treated as
+  // colors with values in the range 0-255 and floating types are
+  // treated as colors with values in the range 0.0-1.0.  Setting
+  // ColorModeToMapScalars means that all scalar data will be mapped
+  // through the lookup table.  (Note that for multi-component
+  // scalars, the particular component to use for mapping can be
+  // specified using the SelectColorArray() method.)
   vtkSetMacro(ColorMode, int);
   vtkGetMacro(ColorMode, int);
   void SetColorModeToDefault()
     { this->SetColorMode(VTK_COLOR_MODE_DEFAULT); }
   void SetColorModeToMapScalars()
     { this->SetColorMode(VTK_COLOR_MODE_MAP_SCALARS); }
+  void SetColorModeToDirectScalars()
+  { this->SetColorMode(VTK_COLOR_MODE_DIRECT_SCALARS); }
 
   // Description:
   // Return the method of coloring scalar data.
@@ -221,11 +229,19 @@ public:
   // (ScalarModeToUseCellFieldData).  If scalars are coming from a field
   // data array, you must call SelectColorArray before you call
   // GetColors.
-  // When ScalarMode is set to use Field Data (ScalarModeToFieldData), you
-  // must call SelectColorArray to choose the field data array to be used to
-  // color cells. In this mode, if the poly data has triangle strips,
-  // the field data is treated as the celldata for each mini-cell formed by
-  // a triangle in the strip rather than the entire strip.
+
+  // When ScalarMode is set to use Field Data (ScalarModeToFieldData),
+  // you must call SelectColorArray to choose the field data array to
+  // be used to color cells. In this mode, the default behavior is to
+  // treat the field data tuples as being associated with cells. If
+  // the poly data contains triangle strips, the array is expected to
+  // contain the cell data for each mini-cell formed by any triangle
+  // strips in the poly data as opposed to treating them as a single
+  // tuple that applies to the entire strip.  This mode can also be
+  // used to color the entire poly data by a single color obtained by
+  // mapping the tuple at a given index in the field data array
+  // through the color map. Use SetFieldDataTupleId() to specify
+  // the tuple index.
   vtkSetMacro(ScalarMode, int);
   vtkGetMacro(ScalarMode, int);
   void SetScalarModeToDefault()
@@ -247,6 +263,17 @@ public:
   // The lookup table will decide how to convert vectors to colors.
   void SelectColorArray(int arrayNum);
   void SelectColorArray(const char* arrayName);
+
+  // Description:
+
+  // When ScalarMode is set to UseFieldData, set the index of the
+  // tuple by which to color the entire data set. By default, the
+  // index is -1, which means to treat the field data array selected
+  // with SelectColorArray as having a scalar value for each cell.
+  // Indices of 0 or higher mean to use the tuple at the given index
+  // for coloring the entire data set.
+  vtkSetMacro(FieldDataTupleId, vtkIdType);
+  vtkGetMacro(FieldDataTupleId, vtkIdType);
 
   // Description:
   // Legacy:
@@ -295,6 +322,55 @@ public:
     double factor, double units);
   static void GetResolveCoincidentTopologyPolygonOffsetParameters(
     double& factor, double& units);
+
+  // Description:
+  // Used to set the polygon offset values relative to the global
+  // Used when ResolveCoincidentTopology is set to PolygonOffset.
+  void SetRelativeCoincidentTopologyPolygonOffsetParameters(
+    double factor, double units);
+  void GetRelativeCoincidentTopologyPolygonOffsetParameters(
+    double& factor, double& units);
+
+  // Description:
+  // Used to set the line offset scale factor and units.
+  // Used when ResolveCoincidentTopology is set to PolygonOffset.
+  // These are global variables.
+  static void SetResolveCoincidentTopologyLineOffsetParameters(
+    double factor, double units);
+  static void GetResolveCoincidentTopologyLineOffsetParameters(
+    double& factor, double& units);
+
+  // Description:
+  // Used to set the line offset values relative to the global
+  // Used when ResolveCoincidentTopology is set to PolygonOffset.
+  void SetRelativeCoincidentTopologyLineOffsetParameters(
+    double factor, double units);
+  void GetRelativeCoincidentTopologyLineOffsetParameters(
+    double& factor, double& units);
+
+  // Description:
+  // Used to set the point offset value
+  // Used when ResolveCoincidentTopology is set to PolygonOffset.
+  // These are global variables.
+  static void SetResolveCoincidentTopologyPointOffsetParameter(
+    double units);
+  static void GetResolveCoincidentTopologyPointOffsetParameter(
+    double& units);
+
+  // Description:
+  // Used to set the point offset value relative to the global
+  // Used when ResolveCoincidentTopology is set to PolygonOffset.
+  void SetRelativeCoincidentTopologyPointOffsetParameter(double units);
+  void GetRelativeCoincidentTopologyPointOffsetParameter(double& units);
+
+  // Description:
+  // Get the net paramters for handlig coincident topology
+  // obtained by summing the global values with the relative values.
+  void GetCoincidentTopologyPolygonOffsetParameters(
+    double& factor, double& units);
+  void GetCoincidentTopologyLineOffsetParameters(
+    double& factor, double& units);
+  void GetCoincidentTopologyPointOffsetParameter(double& units);
 
   // Description:
   // Used when ResolveCoincidentTopology is set to PolygonOffset. The polygon
@@ -346,7 +422,9 @@ public:
   // typically done as part of the rendering process. The alpha parameter
   // allows the blending of the scalars with an additional alpha (typically
   // which comes from a vtkActor, etc.)
-  vtkUnsignedCharArray *MapScalars(double alpha);
+  virtual vtkUnsignedCharArray *MapScalars(double alpha);
+  virtual vtkUnsignedCharArray *MapScalars(vtkDataSet *input,
+                                           double alpha);
 
   // Description:
   // Set/Get the light-model color mode.
@@ -372,8 +450,7 @@ public:
   // component.  Default implementation simply returns true. Note that even if
   // this method returns true, an actor may treat the geometry as translucent
   // since a constant translucency is set on the property, for example.
-  virtual bool GetIsOpaque()
-    { return true; }
+  virtual bool GetIsOpaque();
 
   // Description:
   // WARNING: INTERNAL METHOD - NOT INTENDED FOR GENERAL USE
@@ -382,6 +459,39 @@ public:
   // selection.
   virtual bool GetSupportsSelection()
     { return false; }
+
+  // Description:
+  // Returns if we can use texture maps for scalar coloring. Note this doesn't
+  // say we "will" use scalar coloring. It says, if we do use scalar coloring,
+  // we will use a texture.
+  // When rendering multiblock datasets, if any 2 blocks provide different
+  // lookup tables for the scalars, then also we cannot use textures. This case
+  // can be handled if required.
+  virtual int CanUseTextureMapForColoring(vtkDataObject* input);
+
+  // Description:
+  // Used internally by vtkValuePass
+  void UseInvertibleColorFor(int scalarMode,
+    int arrayAccessMode,
+    int arrayId,
+    const char *arrayName,
+    int arrayComponent,
+    double *scalarRange);
+
+  // Description:
+  // Used internally by vtkValuePass.
+  void ClearInvertibleColor();
+
+  // Description:
+  // Convert a floating point value to an RGB triplet.
+  static void ValueToColor(double value, double min, double scale,
+    unsigned char *color);
+
+  // Description:
+  // Convert an RGB triplet to a floating point value.
+  static void ColorToValue(unsigned char *color, double min, double scale,
+    double &value);
+
 protected:
   vtkMapper();
   ~vtkMapper();
@@ -394,7 +504,12 @@ protected:
   vtkFloatArray *ColorCoordinates;
   // 1D ColorMap used for the texture image.
   vtkImageData* ColorTextureMap;
-  void MapScalarsToTexture(vtkDataArray* scalars, double alpha);
+  void MapScalarsToTexture(vtkAbstractArray* scalars, double alpha);
+
+  // Makes a lookup table that can be used for deferred colormaps
+  void AcquireInvertibleLookupTable();
+  bool UseInvertibleColors;
+  static vtkScalarsToColors *InvertibleLookupTable;
 
   vtkScalarsToColors *LookupTable;
   int ScalarVisibility;
@@ -414,9 +529,21 @@ protected:
   int ArrayComponent;
   int ArrayAccessMode;
 
+  // If coloring by field data, which tuple to use to color the entire
+  // data set. If -1, treat array values as cell data.
+  vtkIdType FieldDataTupleId;
+
   int Static;
 
   int ForceCompileOnly;
+
+  vtkAbstractArray *InvertibleScalars;
+
+  double CoincidentPolygonFactor;
+  double CoincidentPolygonOffset;
+  double CoincidentLineFactor;
+  double CoincidentLineOffset;
+  double CoincidentPointOffset;
 
 private:
   vtkMapper(const vtkMapper&);  // Not implemented.

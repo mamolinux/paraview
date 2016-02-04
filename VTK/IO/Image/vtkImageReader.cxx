@@ -103,6 +103,8 @@ int vtkImageReader::RequestInformation (
 
   // get the info objects
   vtkInformation* outInfo = outputVector->GetInformationObject(0);
+  outInfo->Set(vtkAlgorithm::CAN_PRODUCE_SUB_EXTENT(), 1);
+
   double spacing[3];
   int extent[6];
   double origin[3];
@@ -213,6 +215,7 @@ void vtkImageReaderUpdate2(vtkImageReader *self, vtkImageData *data,
 
   // Get the requested extents.
   data->GetExtent(inExtent);
+
   // Convert them into to the extent needed from the file.
   self->ComputeInverseTransformedExtent(inExtent,dataExtent);
 
@@ -355,14 +358,10 @@ void vtkImageReaderUpdate2(vtkImageReader *self, vtkImageData *data,
         filePos = self->GetFile()->tellg();
         }
 */
-#if ((defined(__sgi) && !defined(__GNUC__)) \
-    || (defined(__BORLANDC__) && (__BORLANDC__ >= 0x0560)) \
-    || defined (__APPLE_CC__))
-      // this check is required for SGI's
+#if (defined(__BORLANDC__) || defined (__APPLE_CC__))
+      // With Borland CBuilder 6 and Apple's gcc3:
       // seems that after a read that just reaches EOF, tellg reports a -1.
       // clear() does not work, so we have to reopen the file.
-      // NB: Also Borland CBuilder 6 suffers from same trouble
-      // As does Apple's gcc3
       if (filePos == -1)
         {
         self->OpenFile();

@@ -46,6 +46,8 @@
 #include "vtkCommand.h"
 #include "vtkWindow.h"
 
+#include <float.h> //for FLT_EPSILON
+
 vtkStandardNewMacro(vtkImplicitPlaneRepresentation);
 
 //----------------------------------------------------------------------------
@@ -1028,19 +1030,21 @@ void vtkImplicitPlaneRepresentation::SetOrigin(double x, double y, double z)
 
 //----------------------------------------------------------------------------
 // Description:
-// Set the origin of the plane.
+// Set the origin of the plane. Note that the origin is clamped slightly inside
+// the bounding box or the plane tends to disappear as it hits the boundary (and
+// when the plane is parallel to one of the faces of the bounding box).
 void vtkImplicitPlaneRepresentation::SetOrigin(double x[3])
 {
   double *bounds = this->Outline->GetOutput()->GetBounds();
   for (int i=0; i<3; i++)
     {
-    if ( x[i] < bounds[2*i] )
+    if ( x[i] <= bounds[2*i] )
       {
-      x[i] = bounds[2*i];
+      x[i] = bounds[2*i] + FLT_EPSILON;
       }
-    else if ( x[i] > bounds[2*i+1] )
+    else if ( x[i] >= bounds[2*i+1] )
       {
-      x[i] = bounds[2*i+1];
+      x[i] = bounds[2*i+1] - FLT_EPSILON;
       }
     }
   this->Plane->SetOrigin(x);
@@ -1185,6 +1189,18 @@ void vtkImplicitPlaneRepresentation::GetPlane(vtkPlane *plane)
 }
 
 //----------------------------------------------------------------------------
+void vtkImplicitPlaneRepresentation::SetPlane(vtkPlane *plane)
+{
+  if ( plane == NULL )
+    {
+    return;
+    }
+
+  this->Plane->SetNormal(plane->GetNormal());
+  this->Plane->SetOrigin(plane->GetOrigin());
+}
+
+//----------------------------------------------------------------------------
 void vtkImplicitPlaneRepresentation::UpdatePlacement()
 {
   this->Outline->Update();
@@ -1217,6 +1233,16 @@ void vtkImplicitPlaneRepresentation::BuildRepresentation()
     {
     return;
     }
+
+  vtkInformation *info = this->GetPropertyKeys();
+  this->OutlineActor->SetPropertyKeys(info);
+  this->CutActor->SetPropertyKeys(info);
+  this->EdgesActor->SetPropertyKeys(info);
+  this->ConeActor->SetPropertyKeys(info);
+  this->LineActor->SetPropertyKeys(info);
+  this->ConeActor2->SetPropertyKeys(info);
+  this->LineActor2->SetPropertyKeys(info);
+  this->SphereActor->SetPropertyKeys(info);
 
   if ( this->GetMTime() > this->BuildTime ||
        this->Plane->GetMTime() > this->BuildTime )

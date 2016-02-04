@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile$
+  Module:    vtkClientServerSynchronizedRenderers.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -17,8 +17,8 @@
 // vtkClientServerSynchronizedRenderers is a vtkSynchronizedRenderers subclass
 // designed to be used in 2 processes, client-server mode.
 
-#ifndef __vtkClientServerSynchronizedRenderers_h
-#define __vtkClientServerSynchronizedRenderers_h
+#ifndef vtkClientServerSynchronizedRenderers_h
+#define vtkClientServerSynchronizedRenderers_h
 
 #include "vtkRenderingParallelModule.h" // For export macro
 #include "vtkSynchronizedRenderers.h"

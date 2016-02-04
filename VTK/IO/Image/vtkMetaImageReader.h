@@ -56,8 +56,8 @@
 
 // .SECTION See Also
 
-#ifndef __vtkMetaImageReader2_h
-#define __vtkMetaImageReader2_h
+#ifndef vtkMetaImageReader_h
+#define vtkMetaImageReader_h
 
 #include "vtkIOImageModule.h" // For export macro
 #include "vtkImageReader2.h"
@@ -206,6 +206,3 @@ private:
 };
 
 #endif
-
-
-

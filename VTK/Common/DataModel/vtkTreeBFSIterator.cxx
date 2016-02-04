@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkTreeBFSIterator.cxx,v $
+  Module:    vtkTreeBFSIterator.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -38,11 +38,9 @@ vtkTreeBFSIterator::vtkTreeBFSIterator()
 
 vtkTreeBFSIterator::~vtkTreeBFSIterator()
 {
-  if (this->Internals)
-    {
-    delete this->Internals;
-    this->Internals = NULL;
-    }
+  delete this->Internals;
+  this->Internals = NULL;
+
   if (this->Color)
     {
     this->Color->Delete();

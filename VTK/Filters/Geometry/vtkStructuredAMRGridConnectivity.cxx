@@ -15,7 +15,6 @@
 #include "vtkStructuredAMRGridConnectivity.h"
 
 // VTK Includes
-#include "vtkGhostArray.h"
 #include "vtkObjectFactory.h"
 #include "vtkStructuredData.h"
 #include "vtkStructuredGridConnectivity.h"
@@ -213,6 +212,11 @@ void vtkStructuredAMRGridConnectivity::Initialize(
 void vtkStructuredAMRGridConnectivity::SetNumberOfGrids(
     const unsigned int N )
 {
+  if (N == 0)
+    {
+    vtkErrorMacro("Number of grids cannot be 0.");
+    return;
+    }
   this->NumberOfGrids = N;
   this->AllocateUserRegisterDataStructures();
 
@@ -373,7 +377,7 @@ void vtkStructuredAMRGridConnectivity::InitializeGhostData(
 
   // STEP 1: Get the number of nodes/cells in the ghosted extent
   int numNodes =
-    vtkStructuredData::GetNumberOfNodes(ghostedExtent,this->DataDescription);
+    vtkStructuredData::GetNumberOfPoints(ghostedExtent,this->DataDescription);
   int numCells =
     vtkStructuredData::GetNumberOfCells(ghostedExtent,this->DataDescription);
 
@@ -450,9 +454,9 @@ vtkStructuredAMRGridConnectivity::TransferRegisteredDataToGhostedData(
   // STEP 2: Get corresponding registered and ghosted cell extents
   int registeredCellExtent[6];
   int ghostedCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       registeredExtent,registeredCellExtent,this->DataDescription);
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       ghostedExtent,ghostedCellExtent,this->DataDescription);
 
   // STEP 3: Loop over registered grid extent
@@ -527,14 +531,14 @@ vtkStructuredAMRGridConnectivity::GetLocalCellCentersAtSameLevel(
   int RegisteredGridExtent[6];
   this->GetGridExtent( gridID, RegisteredGridExtent );
   int RegisteredGridCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       RegisteredGridExtent,RegisteredGridCellExtent,this->DataDescription);
 
   // STEP 1: Get the grid's ghosted extent and cell extent
   int GhostedGridExtent[6];
   this->GetGhostedExtent( gridID, GhostedGridExtent );
   int GhostedCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       GhostedGridExtent,GhostedCellExtent,this->DataDescription);
 
 
@@ -542,12 +546,12 @@ vtkStructuredAMRGridConnectivity::GetLocalCellCentersAtSameLevel(
   int NeighborExtent[6];
   this->GetGridExtent( nei.NeighborID, NeighborExtent );
   int NeighborCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       NeighborExtent,NeighborCellExtent,this->DataDescription);
 
   // STEP 3: Get RcvCell extent
   int RcvCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       const_cast<int*>(nei.RcvExtent),RcvCellExtent);
 
   // STEP 4: Loop through the RcvCellExtent and copy values iff a higher res
@@ -606,14 +610,14 @@ vtkStructuredAMRGridConnectivity::GetLocalCellCentersFromCoarserLevel(
   int RegisteredGridExtent[6];
   this->GetGridExtent( gridID, RegisteredGridExtent );
   int RegisteredGridCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       RegisteredGridExtent,RegisteredGridCellExtent,this->DataDescription);
 
   // STEP 1: Get the grid's ghosted extent and cell extent
   int GhostedGridExtent[6];
   this->GetGhostedExtent( gridID, GhostedGridExtent );
   int GhostedCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       GhostedGridExtent,GhostedCellExtent,this->DataDescription);
 
 
@@ -621,14 +625,14 @@ vtkStructuredAMRGridConnectivity::GetLocalCellCentersFromCoarserLevel(
   int NeighborExtent[6];
   this->GetGridExtent( nei.NeighborID, NeighborExtent );
   int NeighborCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       NeighborExtent,NeighborCellExtent,this->DataDescription);
 
   // STEP 4: Get RcvCell extent
   int rcvDataDescription = vtkStructuredData::GetDataDescriptionFromExtent(
                               const_cast<int*>(nei.RcvExtent));
   int RcvCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       const_cast<int*>(nei.RcvExtent),RcvCellExtent);
 
   // STEP 5: Loop through the rcv cell extent and fill ghost regions
@@ -716,14 +720,14 @@ vtkStructuredAMRGridConnectivity::GetLocalCellCentersFromFinerLevel(
   int RegisteredGridExtent[6];
   this->GetGridExtent( gridID, RegisteredGridExtent );
   int RegisteredGridCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       RegisteredGridExtent,RegisteredGridCellExtent,this->DataDescription);
 
   // STEP 1: Get the grid's ghosted extent and cell extent
   int GhostedGridExtent[6];
   this->GetGhostedExtent( gridID, GhostedGridExtent );
   int GhostedCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       GhostedGridExtent,GhostedCellExtent,this->DataDescription);
 
 
@@ -731,7 +735,7 @@ vtkStructuredAMRGridConnectivity::GetLocalCellCentersFromFinerLevel(
   int NeighborExtent[6];
   this->GetGridExtent( nei.NeighborID, NeighborExtent );
   int NeighborCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       NeighborExtent,NeighborCellExtent,this->DataDescription);
 
   // STEP 4: Get RcvCell extent
@@ -740,7 +744,7 @@ vtkStructuredAMRGridConnectivity::GetLocalCellCentersFromFinerLevel(
 //                   const_cast<int*>(nei.RcvExtent));
 
   int RcvCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       const_cast<int*>(nei.RcvExtent),RcvCellExtent);
 
   // STEP 5: Get receive node/cell extent w.r.t. this grid
@@ -752,7 +756,7 @@ vtkStructuredAMRGridConnectivity::GetLocalCellCentersFromFinerLevel(
 //  assert("pre: mismatching data description" &&
 //          (rcvDataDescription == GridRcvDataDescription) );
   int GridRcvCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       GridRcvExtent,GridRcvCellExtent);
 
   int ijk[3];
@@ -1063,7 +1067,7 @@ void vtkStructuredAMRGridConnectivity::CreateGhostedMaskArrays(
 
   // STEP 2: Compute numNodes/numCells on the ghosted grid
   int numNodes =
-    vtkStructuredData::GetNumberOfNodes(ghostExtent,this->DataDescription);
+    vtkStructuredData::GetNumberOfPoints(ghostExtent,this->DataDescription);
   int numCells =
     vtkStructuredData::GetNumberOfCells(ghostExtent,this->DataDescription);
 
@@ -1098,20 +1102,23 @@ void vtkStructuredAMRGridConnectivity::CreateGhostedMaskArrays(
           vtkIdType srcIdx =
              vtkStructuredData::ComputePointIdForExtent(
                  registeredGridExtent,ijk,this->DataDescription);
-          this->GhostedPointGhostArray[ gridID ]->SetValue(
-              pntIdx, this->GridPointGhostArrays[gridID]->GetValue(srcIdx) );
+          unsigned char p = 0;
+          if(this->GridPointGhostArrays[gridID])
+            {
+            p = this->GridPointGhostArrays[gridID]->GetValue(srcIdx);
+            }
+          this->GhostedPointGhostArray[ gridID ]->SetValue(pntIdx, p);
           } // END if node within the registered extent
         else
           {
           // The node is a ghost node
-          unsigned char p = '0';
-          vtkGhostArray::Reset( p );
-          vtkGhostArray::SetProperty(p,vtkGhostArray::GHOST);
-          vtkGhostArray::SetProperty(p,vtkGhostArray::IGNORE);
-
+          unsigned char p = 0;
+          p |= vtkDataSetAttributes::DUPLICATEPOINT;
           if( this->IsNodeOnBoundaryOfExtent(i,j,k,normalizedWholeExt) )
             {
-            vtkGhostArray::SetProperty(p,vtkGhostArray::BOUNDARY);
+            // We don't have BOUNDARY now but we might add
+            // it in the future.
+            //vtkGhostArray::SetProperty(p,vtkGhostArray::BOUNDARY);
             }
 
           this->GhostedPointGhostArray[ gridID ]->SetValue(pntIdx,p);
@@ -1123,11 +1130,11 @@ void vtkStructuredAMRGridConnectivity::CreateGhostedMaskArrays(
 
   // STEP 7: Fill ghosted cells ghost array
   int ghostCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       ghostExtent,ghostCellExtent,this->DataDescription);
 
   int registeredCellExtent[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(
+  vtkStructuredData::GetCellExtentFromPointExtent(
       registeredGridExtent,registeredCellExtent,this->DataDescription);
 
   for(int i=IMIN(ghostCellExtent); i <= IMAX(ghostCellExtent); ++i)
@@ -1146,14 +1153,17 @@ void vtkStructuredAMRGridConnectivity::CreateGhostedMaskArrays(
           vtkIdType srcCellIdx =
               vtkStructuredData::ComputePointIdForExtent(
                   registeredCellExtent,ijk,this->DataDescription);
-          this->GhostedCellGhostArray[ gridID ]->SetValue(
-             cellIdx,this->GridCellGhostArrays[gridID]->GetValue(srcCellIdx));
+          unsigned char p = 0;
+          if(this->GridCellGhostArrays[gridID])
+            {
+            p = this->GridCellGhostArrays[gridID]->GetValue(srcCellIdx);
+            }
+          this->GhostedCellGhostArray[ gridID ]->SetValue(cellIdx, p);
           }
         else
           {
-          unsigned char p = '0';
-          vtkGhostArray::Reset(p);
-          vtkGhostArray::SetProperty(p,vtkGhostArray::DUPLICATE);
+          unsigned char p = 0;
+          p |= vtkDataSetAttributes::DUPLICATECELL;
           this->GhostedCellGhostArray[ gridID ]->SetValue(cellIdx,p);
           }
         } // END for all k
@@ -1250,7 +1260,7 @@ void vtkStructuredAMRGridConnectivity::FillCellsGhostArray(
 
   // STEP 1: Get the cell extent
   int cellext[6];
-  vtkStructuredData::GetCellExtentFromNodeExtent(ext,cellext,dataDescription);
+  vtkStructuredData::GetCellExtentFromPointExtent(ext,cellext,dataDescription);
 
   // STEP 2: Mark all cells as internal
   unsigned char *ghostArrayPtr = cellsArray->GetPointer(0);
@@ -1269,9 +1279,7 @@ void vtkStructuredAMRGridConnectivity::FillCellsGhostArray(
             vtkStructuredData::ComputePointIdForExtent(
                 cellext,ijk,dataDescription);
         assert("pre: cell index is out-of-bounds!" && (idx < numCells) );
-
-        vtkGhostArray::Reset(ghostArrayPtr[idx]);
-        vtkGhostArray::SetProperty(ghostArrayPtr[idx],vtkGhostArray::INTERIOR);
+        ghostArrayPtr[idx] = 0;
         } // END for all k
       } // END for all j
     } // END for all i
@@ -1288,7 +1296,7 @@ void vtkStructuredAMRGridConnectivity::FillCellsGhostArray(
 
       // Get the cell overlap extent
       int overlapCellExt[6];
-      vtkStructuredData::GetCellExtentFromNodeExtent(
+      vtkStructuredData::GetCellExtentFromPointExtent(
           this->Neighbors[ gridId ][ nei ].GridOverlapExtent,
           overlapCellExt,
           dataDescription);
@@ -1304,7 +1312,7 @@ void vtkStructuredAMRGridConnectivity::FillCellsGhostArray(
                 vtkStructuredData::ComputePointIdForExtent(
                     cellext,ijk,dataDescription);
             assert("pre: cell index is out-of-bounds!" && (idx < numCells) );
-            vtkGhostArray::SetProperty(ghostArrayPtr[idx],vtkGhostArray::BLANK);
+            ghostArrayPtr[idx] |= vtkDataSetAttributes::REFINEDCELL;
             } // END for all k
           } // END for all j
         } // END for all i
@@ -1318,27 +1326,24 @@ void vtkStructuredAMRGridConnectivity::MarkNodeProperty(
     const int gridId, const int i, const int j, const int k,
     int gridExt[6], int wholeExt[6], unsigned char &p)
 {
-  vtkGhostArray::Reset( p );
+  p = 0;
 
-  if( this->IsNodeInterior(i,j,k,gridExt) )
-    {
-    vtkGhostArray::SetProperty( p, vtkGhostArray::INTERNAL );
-    } // END if
-  else
+  if( !this->IsNodeInterior(i,j,k,gridExt) )
     {
     if( this->IsNodeOnBoundaryOfExtent(i,j,k,wholeExt))
       {
-      vtkGhostArray::SetProperty( p, vtkGhostArray::BOUNDARY );
+      //We might use BOUNDARY in the future
+      //vtkGhostArray::SetProperty( p, vtkGhostArray::BOUNDARY );
       }
 
     if( this->IsNodeOnSharedBoundary(i,j,k, gridId, gridExt) )
       {
       // NOTE: for AMR grids, all the grids own all of ther points so we don't
       // ignore any of the points.
-      vtkGhostArray::SetProperty(p,vtkGhostArray::SHARED);
+      // We might use SHARED in the future
+      //vtkGhostArray::SetProperty(p,vtkGhostArray::SHARED);
       }
-
-    } // END else
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -2097,7 +2102,7 @@ void vtkStructuredAMRGridConnectivity::GetCoarsenedExtent(
 void vtkStructuredAMRGridConnectivity::CoarsenExtent(
     int orient[3], int ndim, int fromLevel, int toLevel, int ext[6])
 {
-  assert("pre: ndim must be either 1, 2 or 3" && (ndim > 0 || ndim <= 3) );
+  assert("pre: ndim must be either 1, 2 or 3" && (ndim > 0 && ndim <= 3) );
 
   if( this->HasConstantRefinementRatio() )
     {
@@ -2161,7 +2166,7 @@ void vtkStructuredAMRGridConnectivity::GetRefinedExtent(
 void vtkStructuredAMRGridConnectivity::RefineExtent(
     int orient[3], int ndim, int fromLevel, int toLevel, int ext[6])
 {
-  assert("pre: ndim must be either 1, 2 or 3" && (ndim > 0 || ndim <= 3) );
+  assert("pre: ndim must be either 1, 2 or 3" && (ndim > 0 && ndim <= 3) );
 
   if( this->HasConstantRefinementRatio() )
     {

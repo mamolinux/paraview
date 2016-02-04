@@ -102,7 +102,7 @@ vtkVariantArray::vtkVariantArray()
 //----------------------------------------------------------------------------
 vtkVariantArray::~vtkVariantArray()
 {
-  if ((this->Array) && (!this->SaveUserArray))
+  if (!this->SaveUserArray)
     {
     delete [] this->Array;
     }
@@ -120,7 +120,7 @@ int vtkVariantArray::Allocate(vtkIdType sz, vtkIdType)
 {
   if(sz > this->Size)
     {
-    if(this->Array && !this->SaveUserArray)
+    if(!this->SaveUserArray)
       {
       delete [] this->Array;
       }
@@ -143,7 +143,7 @@ int vtkVariantArray::Allocate(vtkIdType sz, vtkIdType)
 //----------------------------------------------------------------------------
 void vtkVariantArray::Initialize()
 {
-  if(this->Array && !this->SaveUserArray)
+  if(!this->SaveUserArray)
     {
     delete [] this->Array;
     }
@@ -330,6 +330,39 @@ void vtkVariantArray::InsertTuples(vtkIdList *dstIds, vtkIdList *srcIds,
   this->DataChanged();
 }
 
+//------------------------------------------------------------------------------
+void vtkVariantArray::InsertTuples(vtkIdType dstStart, vtkIdType n,
+                                   vtkIdType srcStart, vtkAbstractArray *source)
+{
+  if (this->NumberOfComponents != source->GetNumberOfComponents())
+    {
+    vtkWarningMacro("Input and output component sizes do not match.");
+    return;
+    }
+
+  vtkIdType srcEnd = srcStart + n;
+  if (srcEnd > source->GetNumberOfTuples())
+    {
+    vtkWarningMacro("Source range exceeds array size (srcStart=" << srcStart
+                    << ", n=" << n << ", numTuples="
+                    << source->GetNumberOfTuples() << ").");
+    return;
+    }
+
+  for (vtkIdType i = 0; i < n; ++i)
+    {
+    vtkIdType numComp = this->NumberOfComponents;
+    vtkIdType srcLoc = (srcStart + i) * this->NumberOfComponents;
+    vtkIdType dstLoc = (dstStart + i) * this->NumberOfComponents;
+    while (numComp-- > 0)
+      {
+      this->InsertValue(dstLoc++, source->GetVariantValue(srcLoc++));
+      }
+    }
+
+  this->DataChanged();
+}
+
 //----------------------------------------------------------------------------
 vtkIdType vtkVariantArray::InsertNextTuple(vtkIdType j, vtkAbstractArray* source)
 {
@@ -410,7 +443,7 @@ void vtkVariantArray::DeepCopy(vtkAbstractArray *aa)
     }
 
   // Free our previous memory.
-  if(this->Array && !this->SaveUserArray)
+  if(!this->SaveUserArray)
     {
     delete [] this->Array;
     }
@@ -421,7 +454,7 @@ void vtkVariantArray::DeepCopy(vtkAbstractArray *aa)
   this->SaveUserArray = 0;
   this->Array = new vtkVariant[this->Size];
 
-  for (int i = 0; i < this->Size; ++i)
+  for (int i = 0; i < (this->MaxId+1); ++i)
     {
     this->Array[i] = va->Array[i];
     }
@@ -555,6 +588,14 @@ void vtkVariantArray::SetVoidArray(void *arr, vtkIdType size, int save)
 }
 
 //----------------------------------------------------------------------------
+void vtkVariantArray::SetVoidArray(void *arr, vtkIdType size, int save,
+                                   int vtkNotUsed(deleteM))
+{
+  this->SetArray(static_cast<vtkVariant*>(arr), size, save);
+  this->DataChanged();
+}
+
+//----------------------------------------------------------------------------
 unsigned long vtkVariantArray::GetActualMemorySize()
 {
   // NOTE: Currently does not take into account the "pointed to" data.
@@ -564,7 +605,7 @@ unsigned long vtkVariantArray::GetActualMemorySize()
   totalSize = numPrims*sizeof(vtkVariant);
 
   return static_cast<unsigned long>(
-    ceil(static_cast<double>(totalSize) / 1024.0)); // kilobytes
+    ceil(static_cast<double>(totalSize) / 1024.0)); // kibibytes
 }
 
 //----------------------------------------------------------------------------
@@ -606,7 +647,10 @@ void vtkVariantArray::InsertValue(vtkIdType id, vtkVariant value)
 {
   if ( id >= this->Size )
     {
-    this->ResizeAndExtend(id+1);
+    if (!this->ResizeAndExtend(id+1))
+      {
+      return;
+      }
     }
   this->Array[id] = value;
   if ( id > this->MaxId )
@@ -620,6 +664,12 @@ void vtkVariantArray::InsertValue(vtkIdType id, vtkVariant value)
 void vtkVariantArray::SetVariantValue(vtkIdType id, vtkVariant value)
 {
   this->SetValue(id, value);
+}
+
+//----------------------------------------------------------------------------
+void vtkVariantArray::InsertVariantValue(vtkIdType id, vtkVariant value)
+{
+  this->InsertValue(id, value);
 }
 
 //----------------------------------------------------------------------------
@@ -917,9 +967,6 @@ void vtkVariantArray::DataElementChanged(vtkIdType id)
 //----------------------------------------------------------------------------
 void vtkVariantArray::ClearLookup()
 {
-  if (this->Lookup)
-    {
-    delete this->Lookup;
-    this->Lookup = NULL;
-    }
+  delete this->Lookup;
+  this->Lookup = NULL;
 }

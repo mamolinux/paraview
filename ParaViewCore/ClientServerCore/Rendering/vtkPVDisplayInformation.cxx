@@ -15,21 +15,26 @@
 #include "vtkPVDisplayInformation.h"
 
 #include "vtkClientServerStream.h"
+#include "vtkNew.h"
 #include "vtkObjectFactory.h"
-#include "vtkPVOptions.h"
 #include "vtkProcessModule.h"
+#include "vtkPVOptions.h"
+#include "vtkRenderWindow.h"
 #include "vtkToolkits.h"
 
-#if defined(PARAVIEW_USE_X)
+#include "vtkRenderingOpenGLConfigure.h" // needed for VTK_USE_X
+#if defined(VTK_USE_X)
 # include <X11/Xlib.h>
 #endif
 
+#include <vtksys/SystemTools.hxx>
 vtkStandardNewMacro(vtkPVDisplayInformation);
 
 //----------------------------------------------------------------------------
 vtkPVDisplayInformation::vtkPVDisplayInformation()
 {
   this->CanOpenDisplay = 1;
+  this->SupportsOpenGL = 1;
 }
 
 //----------------------------------------------------------------------------
@@ -41,30 +46,56 @@ vtkPVDisplayInformation::~vtkPVDisplayInformation()
 void vtkPVDisplayInformation::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
-
   os << indent << "CanOpenDisplay: " << this->CanOpenDisplay << endl;
+  os << indent << "SupportsOpenGL: " << this->SupportsOpenGL << endl;
 }
 
 //----------------------------------------------------------------------------
 bool vtkPVDisplayInformation::CanOpenDisplayLocally()
 {
-#if defined(PARAVIEW_USE_X)
-# if defined(VTK_OPENGL_HAS_OSMESA)
-  vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
-  if (pm->GetOptions()->GetUseOffscreenRendering())
+#if defined(VTK_USE_X)
+  vtkPVOptions* options = vtkProcessModule::GetProcessModule()?
+    vtkProcessModule::GetProcessModule()->GetOptions() : NULL;
+  if (options && options->GetDisableXDisplayTests() == 0)
     {
-    return true;
+    Display* dId = XOpenDisplay((char *)NULL);
+    if (dId)
+      {
+      XCloseDisplay(dId);
+      return true;
+      }
+    return false;
     }
-# endif
+#endif
+  return true;
+}
 
-  Display* dId = XOpenDisplay((char *)NULL);
-  if (dId)
+//----------------------------------------------------------------------------
+bool vtkPVDisplayInformation::SupportsOpenGLLocally()
+{
+#ifdef VTKGL2
+  if (vtksys::SystemTools::GetEnv("PV_DEBUG_SKIP_OPENGL_VERSION_CHECK") != NULL)
     {
-    XCloseDisplay(dId);
     return true;
     }
-  return false;
+  if (!vtkPVDisplayInformation::CanOpenDisplayLocally())
+    {
+    return false;
+    }
+  // We're going to skip OpenGL version checks too  if DisableXDisplayTests
+  // command line option is set.
+  vtkPVOptions* options = vtkProcessModule::GetProcessModule()?
+    vtkProcessModule::GetProcessModule()->GetOptions() : NULL;
+  if (options && options->GetDisableXDisplayTests() == 0)
+    {
+    vtkNew<vtkRenderWindow> window;
+    return window->SupportsOpenGL() == 1;
+    }
+  return true;
 #else
+  // We don't do any OpenGL check for old rendering backend since the old
+  // backend requires that the window is created for SupportsOpenGL() check to
+  // pass.
   return true;
 #endif
 }
@@ -73,6 +104,7 @@ bool vtkPVDisplayInformation::CanOpenDisplayLocally()
 void vtkPVDisplayInformation::CopyFromObject(vtkObject*)
 {
   this->CanOpenDisplay = vtkPVDisplayInformation::CanOpenDisplayLocally()?1:0;
+  this->SupportsOpenGL = vtkPVDisplayInformation::SupportsOpenGLLocally()? 1 : 0;
 }
 
 //----------------------------------------------------------------------------
@@ -87,13 +119,19 @@ void vtkPVDisplayInformation::AddInformation(vtkPVInformation* pvi)
     {
     this->CanOpenDisplay = 0;
     }
+  if (!this->SupportsOpenGL || !di->SupportsOpenGL)
+    {
+    this->SupportsOpenGL = 0;
+    }
 }
 
 //----------------------------------------------------------------------------
 void vtkPVDisplayInformation::CopyToStream(vtkClientServerStream* css)
 {
   css->Reset();
-  *css << vtkClientServerStream::Reply << this->CanOpenDisplay
+  *css << vtkClientServerStream::Reply
+       << this->CanOpenDisplay
+       << this->SupportsOpenGL
        << vtkClientServerStream::End;
 }
 
@@ -101,4 +139,5 @@ void vtkPVDisplayInformation::CopyToStream(vtkClientServerStream* css)
 void vtkPVDisplayInformation::CopyFromStream(const vtkClientServerStream* css)
 {
   css->GetArgument(0, 0, &this->CanOpenDisplay);
+  css->GetArgument(0, 1, &this->SupportsOpenGL);
 }

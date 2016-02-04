@@ -50,8 +50,8 @@ PURPOSE.  See the above copyright notice for more information.
 // for implementing this class.
 // Updated by Philippe Pebay, Kitware SAS 2012
 
-#ifndef __vtkStatisticsAlgorithm_h
-#define __vtkStatisticsAlgorithm_h
+#ifndef vtkStatisticsAlgorithm_h
+#define vtkStatisticsAlgorithm_h
 
 #include "vtkFiltersStatisticsModule.h" // For export macro
 #include "vtkTableAlgorithm.h"
@@ -62,6 +62,7 @@ class vtkStdString;
 class vtkStringArray;
 class vtkVariant;
 class vtkVariantArray;
+class vtkDoubleArray;
 class vtkStatisticsAlgorithmPrivate;
 
 class VTKFILTERSSTATISTICS_EXPORT vtkStatisticsAlgorithm : public vtkTableAlgorithm
@@ -86,9 +87,6 @@ public:
     {
     OUTPUT_DATA  = 0,       //!< Output 0 mirrors the input data, plus optional assessment columns
     OUTPUT_MODEL = 1,       //!< Output 1 contains any generated model
-#ifndef VTK_LEGACY_REMOVE
-    ASSESSMENT   = 2,       //!< This is an old, deprecated name for OUTPUT_TEST.
-#endif
     OUTPUT_TEST  = 2        //!< Output 2 contains result of statistical test(s)
     };
 //ETX
@@ -152,7 +150,7 @@ public:
   // A base class for a functor that assesses data.
   class AssessFunctor {
   public:
-    virtual void operator() ( vtkVariantArray*,
+    virtual void operator() ( vtkDoubleArray*,
                               vtkIdType ) = 0;
     virtual ~AssessFunctor() { }
   };
@@ -298,7 +296,7 @@ protected:
                                     AssessFunctor*& dfunc ) = 0;
   //ETX
 
-  int NumberOfPrimaryTables;
+  vtkIdType NumberOfPrimaryTables;
   bool LearnOption;
   bool DeriveOption;
   bool AssessOption;

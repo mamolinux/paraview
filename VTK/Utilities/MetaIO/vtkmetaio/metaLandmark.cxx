@@ -45,7 +45,7 @@ LandmarkPnt::
 ~LandmarkPnt()
 {
   delete []m_X;
-};
+}
 
 //
 // MedImage Constructors
@@ -330,7 +330,7 @@ M_Read(void)
     MET_SizeOfType(m_ElementType, &elementSize);
     METAIO_STL::streamsize readSize = m_NPoints*(m_NDims+4)*elementSize;
 
-    char* _data = new char[readSize];
+    char* _data = new char[static_cast<size_t>(readSize)];
     m_ReadStream->read((char *)_data, readSize);
 
     METAIO_STL::streamsize gc = m_ReadStream->gcount();
@@ -340,6 +340,7 @@ M_Read(void)
                 << METAIO_STREAM::endl;
       METAIO_STREAM::cout << "   ideal = " << readSize << " : actual = " << gc << METAIO_STREAM::endl;
       delete [] _data;
+      delete [] posDim;
       return false;
     }
 
@@ -410,7 +411,7 @@ M_Read(void)
     char c = ' ';
     while( (c!='\n') && (!m_ReadStream->eof()))
     {
-      c = m_ReadStream->get();// to avoid unrecognize charactere
+      c = static_cast<char>(m_ReadStream->get());// to avoid unrecognize charactere
     }
   }
 
@@ -491,4 +492,3 @@ M_Write(void)
 #if (METAIO_USE_NAMESPACE)
 };
 #endif
-

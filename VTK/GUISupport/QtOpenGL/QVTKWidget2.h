@@ -39,9 +39,11 @@ class vtkTDxDevice;
 class VTKGUISUPPORTQTOPENGL_EXPORT QVTKWidget2 : public QGLWidget
 {
   Q_OBJECT
+  typedef QGLWidget Superclass;
 public:
   //! constructor
   QVTKWidget2(QWidget* parent = NULL, const QGLWidget* shareWidget=0, Qt::WindowFlags f = 0);
+  QVTKWidget2(vtkGenericOpenGLRenderWindow* w, QWidget* parent = NULL, const QGLWidget* shareWidget=0, Qt::WindowFlags f = 0);
   QVTKWidget2(QGLContext* ctx, QWidget* parent = NULL, const QGLWidget* shareWidget=0, Qt::WindowFlags f = 0);
   QVTKWidget2(const QGLFormat& fmt, QWidget* parent = NULL, const QGLWidget* shareWidget=0, Qt::WindowFlags f = 0);
   //! destructor
@@ -60,6 +62,10 @@ public:
   virtual QVTKInteractor* GetInteractor();
 
   // Description:
+  // Get the number of multisamples used for antialiasing
+  virtual int GetMultiSamples() const;
+
+  // Description:
   // Use a 3DConnexion device. Initial value is false.
   // If VTK is not build with the TDx option, this is no-op.
   // If VTK is build with the TDx option, and a device is not connected,
@@ -73,6 +79,11 @@ public:
   // Make the swap buffers functions public
   void setAutoBufferSwap(bool);
   bool autoBufferSwap() const;
+
+  static QGLFormat GetDefaultVTKFormat(vtkGenericOpenGLRenderWindow* w = NULL);
+
+signals:
+  void mouseEvent(QMouseEvent* e);
 
 public Q_SLOTS:
 
@@ -109,6 +120,8 @@ protected:
   // overloaded move handler
   virtual void moveEvent(QMoveEvent* event);
 
+  // overloaded touch events
+  virtual bool event(QEvent* e);
   // overloaded mouse press handler
   virtual void mousePressEvent(QMouseEvent* event);
   // overloaded mouse move handler

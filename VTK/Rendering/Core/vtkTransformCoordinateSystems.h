@@ -22,8 +22,8 @@
 // .SECTION See Also
 // vtkCoordinate vtkTransformFilter vtkTransformPolyData vtkPolyDataMapper2D
 
-#ifndef __vtkTransformCoordinateSystems_h
-#define __vtkTransformCoordinateSystems_h
+#ifndef vtkTransformCoordinateSystems_h
+#define vtkTransformCoordinateSystems_h
 
 #include "vtkRenderingCoreModule.h" // For export macro
 #include "vtkPointSetAlgorithm.h"
@@ -73,10 +73,10 @@ public:
   unsigned long GetMTime();
 
   // Description:
-  // In order for successful coordinate transformation to occur, an
+  // In order for a successful coordinate transformation to occur, an
   // instance of vtkViewport (e.g., a VTK renderer) must be specified.
-  // NOTE: this is a raw pointer, not a weak pointer not a reference counted
-  // object to avoid reference cycle loop between rendering classes and filter
+  // NOTE: this is a raw pointer, not a weak pointer nor a reference counted
+  // object, to avoid reference cycle loop between rendering classes and filter
   // classes.
   void SetViewport(vtkViewport* viewport);
   vtkGetObjectMacro(Viewport, vtkViewport);

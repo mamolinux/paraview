@@ -21,8 +21,8 @@
 // .SECTION See Also
 // vtkSMIntRangeDomain
 
-#ifndef __vtkSMExtentDomain_h
-#define __vtkSMExtentDomain_h
+#ifndef vtkSMExtentDomain_h
+#define vtkSMExtentDomain_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMIntRangeDomain.h"
@@ -54,7 +54,7 @@ public:
   // Note that unlike the compile-time default values, the
   // application must explicitly call this method to initialize the
   // property.
-  virtual int SetDefaultValues(vtkSMProperty*);
+  virtual int SetDefaultValues(vtkSMProperty*, bool use_unchecked_values);
 protected:
   vtkSMExtentDomain();
   ~vtkSMExtentDomain();

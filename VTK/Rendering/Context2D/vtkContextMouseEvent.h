@@ -19,8 +19,8 @@
 // Provides a convenient data structure to represent mouse events in the
 // vtkContextScene. Passed to vtkAbstractContextItem objects.
 
-#ifndef __vtkContextMouseEvent_h
-#define __vtkContextMouseEvent_h
+#ifndef vtkContextMouseEvent_h
+#define vtkContextMouseEvent_h
 
 #include "vtkRenderingContext2DModule.h" // For export macro
 #include "vtkWin32Header.h" // For export macros.
@@ -109,11 +109,7 @@ public:
   // are NO_MODIFIER, ALT_MODIFIER, SHIFT_MODIFIER and/or CONTROL_MODIFIER.
   int GetModifiers() const;
 
-#ifdef VTK_LEGACY_REMOVE
-  // Deprecating the public exposure of member variables for mouse events
-  // Deprecated in VTK 5.9.
 protected:
-#endif
   // Description:
   // Position of the mouse in item coordinate system.
   vtkVector2f Pos;
@@ -146,5 +142,5 @@ protected:
   vtkRenderWindowInteractor *Interactor;
 };
 
-#endif // __vtkContextMouseEvent_h
+#endif // vtkContextMouseEvent_h
 // VTK-HeaderTest-Exclude: vtkContextMouseEvent.h

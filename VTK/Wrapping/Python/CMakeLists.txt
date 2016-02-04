@@ -1,3 +1,23 @@
+if (WIN32)
+  if (building_vtkpythonrc)
+    # XXX: With long paths, this command line can get too long because of all
+    # the include directories required for vtkpython to work. The thing is that
+    # CMake's RC rule in Ninja does not support response files, so the path can
+    # end up way too long. Since this doesn't need those include paths, act as
+    # if it is in a separate directory to avoid all the include_directories
+    # used here.
+    add_library(vtkpythonrc STATIC dummy.cxx vtkpython.rc)
+    return()
+  elseif (CMAKE_GENERATOR MATCHES "Visual Studio")
+    set(extra_srcs vtkpython.rc)
+  else ()
+    set(building_vtkpythonrc TRUE)
+    set(extra_links vtkpythonrc)
+    # Make a separate directory scope for building vtkpythonrc.
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/vtkpythonrc")
+  endif ()
+endif ()
+
 # This is where we actually wrap the modules that have requested it.
 include(vtkPythonWrapping)
 
@@ -17,6 +37,10 @@ foreach(module ${VTK_PYTHON_MODULES})
   vtk_add_python_wrapping(${module})
 endforeach()
 
+option(VTK_ENABLE_VTKPYTHON "Enable vtkpython and pvtkpython binaries" ON)
+mark_as_advanced(VTK_ENABLE_VTKPYTHON)
+if(VTK_ENABLE_VTKPYTHON)
+
 # Now to build the vtkPython executable, configure the .py files etc.
 get_property(VTK_PYTHON_MODULES GLOBAL PROPERTY VTK_PYTHON_WRAPPED)
 
@@ -26,10 +50,6 @@ include_directories(${CMAKE_CURRENT_BINARY_DIR}
   ${VTK_SOURCE_DIR}/Utilities
   ${vtkPython_INCLUDE_DIRS}
   ${vtkWrappingPythonCore_INCLUDE_DIRS})
-# Needed for the vtkpython executable.
-if(VTK_USE_CARBON)
-  find_program(VTK_APPLE_RESOURCE Rez "${OSX_DEVELOPER_ROOT}/usr/bin")
-endif()
 
 if(UNIX)
   find_library(PYTHON_UTIL_LIBRARY
@@ -49,7 +69,11 @@ vtk_write_python_modules_header_for_wrapped_modules(
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/vtkPythonAppInitConfigure.h.in
   ${CMAKE_CURRENT_BINARY_DIR}/vtkPythonAppInitConfigure.h)
 
-add_executable(vtkpython vtkPythonAppInit.cxx vtkpython.rc)
+add_executable(vtkpython vtkPythonAppInit.cxx ${extra_srcs})
+
+if (WIN32)
+  target_link_libraries(vtkpython ${extra_links})
+endif ()
 
 unset(VTKPYTHON_LINK_FLAGS)
 unset(VTKPYTHON_LINK_LIBS)
@@ -62,34 +86,8 @@ if(CMAKE_SYSTEM_NAME MATCHES "AIX")
   endif()
 endif()
 
-if(APPLE)
-  if(VTK_USE_CARBON AND VTK_APPLE_RESOURCE)
-    get_target_property(
-      VTKPYTHON_RUNTIME_DIR vtkpython RUNTIME_OUTPUT_DIRECTORY)
-    add_custom_command(
-      TARGET vtkpython POST_BUILD
-      COMMAND ${VTK_APPLE_RESOURCE} Carbon.r -o ${VTKPYTHON_RUNTIME_DIR}/vtkpython
-      )
-  endif()
-
-  if(VTK_USE_CARBON)
-    # MacOS python has a --enable-toolbox-glue option that is on by default,
-    # which adds the "-u _PyMac_Error" linker flag to force inclusion of some
-    # Carbon extension functions for Python.  It is irrelevant for Cocoa VTK.
-    set(VTKPYTHON_LINK_FLAGS "-u _PyMac_Error")
-  endif()
-endif()
-
 # Link against all the kit wrappers.
 list(APPEND VTKPYTHON_LINK_LIBS vtkWrappingPythonCore)
-
-set(vtkpython_pyc_depends
-  vtkCommonPython
-  vtkFilteringPython
-  vtkIOPython
-  vtkGraphicsPython
-  vtkImagingPython
-  )
 
 if(PYTHON_UTIL_LIBRARY)
   list(APPEND VTKPYTHON_LINK_LIBS ${PYTHON_UTIL_LIBRARY})
@@ -139,11 +137,8 @@ if(TARGET vtkParallelMPI)
   add_executable(pvtkpython vtkParaPythonAppInit.cxx)
   target_link_libraries(pvtkpython ${VTKPYTHON_LINK_LIBS} vtkParallelMPI
     ${MPI_LIBRARIES})
+endif()
 
-  if(VTK_USE_CARBON AND VTK_APPLE_RESOURCE)
-    add_custom_command(TARGET pvtkpython POST_BUILD
-      COMMAND ${VTK_APPLE_RESOURCE} Carbon.r -o ${VTK_EXECUTABLE_DIR}/pvtkpython)
-  endif()
 endif()
 
 # Handle out-of-source builds correctly.
@@ -159,10 +154,12 @@ if(PYTHON_EXECUTABLE)
   file(MAKE_DIRECTORY
     ${CMAKE_CURRENT_BINARY_DIR}/vtk/gtk
     ${CMAKE_CURRENT_BINARY_DIR}/vtk/qt4
+    ${CMAKE_CURRENT_BINARY_DIR}/vtk/qt
     ${CMAKE_CURRENT_BINARY_DIR}/vtk/tk
     ${CMAKE_CURRENT_BINARY_DIR}/vtk/util
     ${CMAKE_CURRENT_BINARY_DIR}/vtk/wx
-    ${CMAKE_CURRENT_BINARY_DIR}/vtk/test)
+    ${CMAKE_CURRENT_BINARY_DIR}/vtk/test
+    ${CMAKE_CURRENT_BINARY_DIR}/vtk/numpy_interface)
 
 # Now create a list of Python files.
 
@@ -170,14 +167,20 @@ if(PYTHON_EXECUTABLE)
   unset(VTK_PYTHON_FILES)
   unset(VTK_PYTHON_IMPORT_ALL)
   foreach(module ${VTK_PYTHON_MODULES})
-    set(VTK_PYTHON_IMPORT_ALL "${VTK_PYTHON_IMPORT_ALL}from ${module} import *\n")
+    set(VTK_PYTHON_IMPORT_ALL
+      "${VTK_PYTHON_IMPORT_ALL}from .${module} import *\n")
     configure_file(vtk/module.py.in vtk/${module}.py @ONLY)
+    list(APPEND VTK_PYTHON_FILES
+      "${CMAKE_CURRENT_BINARY_DIR}/vtk/${module}.py")
   endforeach()
   configure_file(vtk/__init__.py.in vtk/__init__.py @ONLY)
+  list(APPEND VTK_PYTHON_FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/vtk/__init__.py")
 
 # vtk.util package
   list(APPEND VTK_PYTHON_FILES
     vtk/util/__init__
+    vtk/util/_argparse
     vtk/util/vtkMethodParser
     vtk/util/misc
     vtk/util/vtkConstants
@@ -186,6 +189,8 @@ if(PYTHON_EXECUTABLE)
     vtk/util/vtkVariant
     vtk/util/colors
     vtk/util/numpy_support
+    vtk/util/vtkAlgorithm
+    vtk/util/keys
     )
 
 # vtk.test package
@@ -205,8 +210,10 @@ if(PYTHON_EXECUTABLE)
     vtk/tk/vtkTkPhotoImage
     )
 
-# PyQt v4 related files
+# PyQt related files
   list(APPEND VTK_PYTHON_FILES
+    vtk/qt/__init__
+    vtk/qt/QVTKRenderWindowInteractor
     vtk/qt4/__init__
     vtk/qt4/QVTKRenderWindowInteractor
     )
@@ -227,24 +234,35 @@ if(PYTHON_EXECUTABLE)
     vtk/gtk/GtkGLExtVTKRenderWindowInteractor
     )
 
+# vtk.numpy_interface related files
+  list(APPEND VTK_PYTHON_FILES
+    vtk/numpy_interface/__init__
+    vtk/numpy_interface/algorithms
+    vtk/numpy_interface/dataset_adapter
+    vtk/numpy_interface/internal_algorithms
+    )
 # Done listing of files.
 
 # Now copy these files if necessary.
   unset(VTK_PYTHON_SOURCE_FILES)
   unset(VTK_PYTHON_OUTPUT_FILES)
   foreach(file ${VTK_PYTHON_FILES})
-    set(src "${CMAKE_CURRENT_BINARY_DIR}/${file}.py")
-    set(VTK_PYTHON_SOURCE_FILES ${VTK_PYTHON_SOURCE_FILES} ${src})
+    if (NOT IS_ABSOLUTE "${file}")
+      set(src "${CMAKE_CURRENT_BINARY_DIR}/${file}.py")
+      list(APPEND VTK_PYTHON_SOURCE_FILES "${src}")
+    endif ()
   endforeach()
 
   if(NOT "${VTK_BINARY_DIR}" MATCHES "^${VTK_SOURCE_DIR}$")
     foreach(file ${VTK_PYTHON_FILES})
-      set(src "${CMAKE_CURRENT_SOURCE_DIR}/${file}.py")
-      set(tgt "${CMAKE_CURRENT_BINARY_DIR}/${file}.py")
-      add_custom_command(DEPENDS ${src}
-        COMMAND ${CMAKE_COMMAND} -E copy ${src} ${tgt}
-        OUTPUT ${tgt}
-        COMMENT "source copy")
+      if (NOT IS_ABSOLUTE "${file}")
+        set(src "${CMAKE_CURRENT_SOURCE_DIR}/${file}.py")
+        set(tgt "${CMAKE_CURRENT_BINARY_DIR}/${file}.py")
+        add_custom_command(DEPENDS ${src}
+          COMMAND ${CMAKE_COMMAND} -E copy ${src} ${tgt}
+          OUTPUT ${tgt}
+          COMMENT "source copy")
+      endif ()
     endforeach()
   endif()
 
@@ -261,11 +279,11 @@ if(PYTHON_EXECUTABLE)
   # Create a target on which custom commands can depend.  When this
   # is up-to-date, it is safe to run VTK python code.  Therefore
   # this should also depend on the vtkpython executable.
-  add_custom_target(vtkpython_pyc ALL echo "..."
+  add_custom_target(vtkpython_pyc ALL
     DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/vtk_compile_complete")
   add_dependencies(vtkpython_pyc
     vtkpython
-    ${vtkpython_pyc_depends})
+    )
 
   # If no runtime is to be installed then do not install python modules.
   if(NOT VTK_INSTALL_NO_RUNTIME)
@@ -279,7 +297,6 @@ if(PYTHON_EXECUTABLE)
     if (BUILD_SHARED_LIBS AND NOT VTK_INSTALL_NO_LIBRARIES)
       foreach(module ${VTK_PYTHON_MODULES})
         install(TARGETS ${module}Python
-          EXPORT ${VTK_INSTALL_EXPORT_NAME}
           RUNTIME DESTINATION ${VTK_INSTALL_RUNTIME_DIR} COMPONENT RuntimeLibraries
           LIBRARY DESTINATION ${VTK_INSTALL_PYTHON_MODULE_DIR}/vtk COMPONENT RuntimeLibraries
           ARCHIVE DESTINATION ${VTK_INSTALL_ARCHIVE_DIR} COMPONENT Development
@@ -288,7 +305,7 @@ if(PYTHON_EXECUTABLE)
     endif()
 
     # Install the conveniently configured python interpretters
-    if(NOT VTK_INSTALL_NO_PYTHON_EXES)
+    if(NOT VTK_INSTALL_NO_PYTHON_EXES AND VTK_ENABLE_VTKPYTHON)
       # Install the vtkpython executable
       install(TARGETS vtkpython
         DESTINATION ${VTK_INSTALL_RUNTIME_DIR})

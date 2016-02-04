@@ -19,9 +19,10 @@
 // .SECTION See Also
 // vtkContourGrid vtkCutter vtkContourFilter
 
-#ifndef __vtkContourHelper_h
-#define __vtkContourHelper_h
+#ifndef vtkContourHelper_h
+#define vtkContourHelper_h
 
+#include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkSmartPointer.h" //for a member variable
 #include "vtkPolygonBuilder.h" //for a member variable
 
@@ -31,9 +32,9 @@ class vtkPointData;
 class vtkCellData;
 class vtkCell;
 class vtkDataArray;
-class vtkIdList;
+class vtkIdListCollection;
 
-class vtkContourHelper
+class VTKFILTERSCORE_EXPORT vtkContourHelper
 {
 public:
   vtkContourHelper(vtkIncrementalPointLocator *locator,
@@ -50,6 +51,10 @@ public:
   void Contour(vtkCell* cell, double value, vtkDataArray *cellScalars, vtkIdType cellId);
 
  private:
+  // Not implemented
+  vtkContourHelper(const vtkContourHelper&);
+  vtkContourHelper& operator=(const vtkContourHelper&);
+
   vtkIncrementalPointLocator* Locator;
   vtkCellArray* Verts;
   vtkCellArray* Lines;
@@ -62,7 +67,7 @@ public:
 
   vtkCellArray* Tris;
   vtkPolygonBuilder PolyBuilder;
-  vtkIdList* Poly;
+  vtkIdListCollection* PolyCollection;
   bool GenerateTriangles;
 };
 

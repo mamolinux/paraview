@@ -117,13 +117,15 @@ int vtkRTAnalyticSource::RequestInformation(
   outInfo->Set(vtkDataObject::SPACING(), this->SubsampleRate,
                this->SubsampleRate, this->SubsampleRate);
   vtkDataObject::SetPointDataActiveScalarInfo(outInfo, VTK_FLOAT, 1);
+
+  outInfo->Set(CAN_PRODUCE_SUB_EXTENT(), 1);
+
   return 1;
 }
 
-void vtkRTAnalyticSource::ExecuteDataWithInformation(vtkDataObject *output,
+void vtkRTAnalyticSource::ExecuteDataWithInformation(vtkDataObject *vtkNotUsed(output),
                                                      vtkInformation *outInfo)
 {
-  vtkImageData *data;
   float *outPtr;
   int idxX, idxY, idxZ;
   int maxX, maxY, maxZ;
@@ -136,7 +138,33 @@ void vtkRTAnalyticSource::ExecuteDataWithInformation(vtkDataObject *output,
   unsigned long count = 0;
   unsigned long target;
 
-  data = this->AllocateOutputData(output, outInfo);
+  // Split the update extent further based on piece request.
+  int* execExt = outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT());
+
+  // For debugging
+  /*
+  int numPieces = outInfo->Get(
+    vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_PIECES());
+  int piece = outInfo->Get(
+    vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER());
+  int numGhosts = outInfo->Get(
+    vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_GHOST_LEVELS());
+
+  if (piece == 0)
+    {
+    cout << "Piece:" << piece << " " << numPieces << " " << numGhosts << endl;
+    cout << "Extent: "
+         << execExt[0] << " "
+         << execExt[1] << " "
+         << execExt[2] << " "
+         << execExt[3] << " "
+         << execExt[4] << " "
+         << execExt[5] << endl;
+    }
+  */
+
+  vtkImageData *data = vtkImageData::GetData(outInfo);
+  this->AllocateOutputData(data, outInfo, execExt);
   if (data->GetScalarType() != VTK_FLOAT)
     {
     vtkErrorMacro("Execute: This source only outputs floats");
@@ -176,21 +204,22 @@ void vtkRTAnalyticSource::ExecuteDataWithInformation(vtkDataObject *output,
   temp2 = 1.0 / (2.0 * this->StandardDeviation * this->StandardDeviation);
 
   double x, y, z;
+  const double xscale = (whlExt[1] > whlExt[0])? (1.0/(whlExt[1] - whlExt[0])) : 1.0;
+  const double yscale = (whlExt[3] > whlExt[2])? (1.0/(whlExt[3] - whlExt[2])) : 1.0;
+  const double zscale = (whlExt[5] > whlExt[4])? (1.0/(whlExt[5] - whlExt[4])) : 1.0;
   for (idxZ = 0; idxZ <= maxZ; idxZ++)
     {
-    if (idxZ % this->SubsampleRate)
+    if ((this->SubsampleRate > 1) && (idxZ % this->SubsampleRate))
       {
       continue;
       }
     z = this->Center[2] - (idxZ + newOutExt[4]);
-    if (whlExt[5] > whlExt[4])
-      {
-      z /= (whlExt[5] - whlExt[4]);
-      }
+    z *= zscale;
     zContrib = z * z;
+    const float zfactor = static_cast<float>(this->ZMag*cos(this->ZFreq*z));
     for (idxY = 0; !this->AbortExecute && idxY <= maxY; idxY++)
       {
-      if (idxY % this->SubsampleRate)
+      if ((this->SubsampleRate > 1) && (idxY % this->SubsampleRate))
         {
         continue;
         }
@@ -200,29 +229,25 @@ void vtkRTAnalyticSource::ExecuteDataWithInformation(vtkDataObject *output,
         }
       count++;
       y = this->Center[1] - (idxY + newOutExt[2]);
-      if (whlExt[3] > whlExt[2])
-        {
-        y /= (whlExt[3] - whlExt[2]);
-        }
+      y *= yscale;
       yContrib = y * y;
+      const float yfactor = static_cast<float>(this->YMag*sin(this->YFreq*y));
       for (idxX = 0; idxX <= maxX; idxX++)
         {
-        if (idxX % this->SubsampleRate)
+        if ((this->SubsampleRate > 1) && (idxX % this->SubsampleRate))
           {
           continue;
           }
         // Pixel operation
         sum = zContrib + yContrib;
         x = this->Center[0] - (idxX + newOutExt[0]);
-        if (whlExt[1] > whlExt[0])
-          {
-          x /= (whlExt[1] - whlExt[0]);
-          }
+        x *= xscale;
         sum = sum + (x * x);
+        const float xfactor = static_cast<float>(this->XMag*sin(this->XFreq*x));
         *outPtr = this->Maximum * exp(-sum * temp2)
-          + this->XMag*sin(this->XFreq*x)
-          + this->YMag*sin(this->YFreq*y)
-          + this->ZMag*cos(this->ZFreq*z);
+          + xfactor /*this->XMag*sin(this->XFreq*x)*/
+          + yfactor /*this->YMag*sin(this->YFreq*y)*/
+          + zfactor /*this->ZMag*cos(this->ZFreq*z)*/;
         outPtr++;
         }
       outPtr += outIncY;
@@ -254,4 +279,15 @@ void vtkRTAnalyticSource::PrintSelf(ostream& os, vtkIndent indent)
      << ", " << this->WholeExtent[5] << endl;
 
   os << indent << "SubsampleRate: " << this->SubsampleRate << endl;
+}
+
+int vtkRTAnalyticSource::FillOutputPortInformation(
+  int port, vtkInformation* info)
+{
+  if (!this->Superclass::FillOutputPortInformation(port, info))
+    {
+    return 0;
+    }
+
+  return 1;
 }

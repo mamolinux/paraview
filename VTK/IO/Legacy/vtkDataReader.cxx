@@ -27,6 +27,7 @@
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkIntArray.h"
+#include "vtkLegacyReaderVersion.h"
 #include "vtkLongArray.h"
 #include "vtkLookupTable.h"
 #include "vtkObjectFactory.h"
@@ -44,13 +45,9 @@
 #include "vtkUnsignedLongArray.h"
 #include "vtkUnsignedShortArray.h"
 #include "vtkVariantArray.h"
-#include <vtksys/ios/sstream>
+#include <sstream>
 
-// We only have vtkTypeUInt64Array if we have long long
-// or we have __int64 with conversion to double.
-#if defined(VTK_TYPE_USE_LONG_LONG) || (defined(VTK_TYPE_USE___INT64) && defined(VTK_TYPE_CONVERT_UI64_TO_DOUBLE))
 #include "vtkTypeUInt64Array.h"
-#endif
 
 #include <ctype.h>
 #include <sys/stat.h>
@@ -121,6 +118,8 @@ vtkDataReader::vtkDataReader()
   this->ReadAllColorScalars = 0;
   this->ReadAllTCoords = 0;
   this->ReadAllFields = 0;
+  this->FileMajorVersion = 0;
+  this->FileMinorVersion = 0;
 
   this->SetNumberOfInputPorts(0);
   this->SetNumberOfOutputPorts(1);
@@ -128,57 +127,21 @@ vtkDataReader::vtkDataReader()
 
 vtkDataReader::~vtkDataReader()
 {
-  if (this->FileName)
-    {
-    delete [] this->FileName;
-    }
-  if (this->ScalarsName)
-    {
-    delete [] this->ScalarsName;
-    }
-  if (this->VectorsName)
-    {
-    delete [] this->VectorsName;
-    }
-  if (this->TensorsName)
-    {
-    delete [] this->TensorsName;
-    }
-  if (this->NormalsName)
-    {
-    delete [] this->NormalsName;
-    }
-  if (this->TCoordsName)
-    {
-    delete [] this->TCoordsName;
-    }
-  if (this->LookupTableName)
-    {
-    delete [] this->LookupTableName;
-    }
-  if (this->FieldDataName)
-    {
-    delete [] this->FieldDataName;
-    }
-  if (this->ScalarLut)
-    {
-    delete [] this->ScalarLut;
-    }
-  if (this->InputString)
-    {
-    delete [] this->InputString;
-    }
-  if (this->Header)
-    {
-    delete [] this->Header;
-    }
+  delete [] this->FileName;
+  delete [] this->ScalarsName;
+  delete [] this->VectorsName;
+  delete [] this->TensorsName;
+  delete [] this->NormalsName;
+  delete [] this->TCoordsName;
+  delete [] this->LookupTableName;
+  delete [] this->FieldDataName;
+  delete [] this->ScalarLut;
+  delete [] this->InputString;
+  delete [] this->Header;
 
   this->SetInputArray(0);
   this->InitializeCharacteristics();
-  if ( this->IS )
-    {
-    delete this->IS;
-    }
+  delete this->IS;
 }
 
 void vtkDataReader::SetInputString(const char *in)
@@ -209,10 +172,7 @@ void vtkDataReader::SetInputString(const char *in, int len)
     return;
     }
 
-  if (this->InputString)
-    {
-    delete [] this->InputString;
-    }
+  delete [] this->InputString;
 
   if (in && len>0)
     {
@@ -356,29 +316,6 @@ int vtkDataReader::Read(unsigned long *result)
   return 1;
 }
 
-#if defined(VTK_TYPE_USE___INT64)
-int vtkDataReader::Read(__int64 *result)
-{
-  *this->IS >> *result;
-  if (this->IS->fail())
-    {
-    return 0;
-    }
-  return 1;
-}
-
-int vtkDataReader::Read(unsigned __int64 *result)
-{
-  *this->IS >> *result;
-  if (this->IS->fail())
-    {
-    return 0;
-    }
-  return 1;
-}
-#endif
-
-#if defined(VTK_TYPE_USE_LONG_LONG)
 int vtkDataReader::Read(long long *result)
 {
   *this->IS >> *result;
@@ -398,7 +335,6 @@ int vtkDataReader::Read(unsigned long long *result)
     }
   return 1;
 }
-#endif
 
 int vtkDataReader::Read(float *result)
 {
@@ -436,14 +372,14 @@ int vtkDataReader::OpenVTKFile()
       std::string str(this->InputArray->GetPointer(0),
         static_cast<size_t>( this->InputArray->GetNumberOfTuples()  *
                              this->InputArray->GetNumberOfComponents()) );
-      this->IS = new vtksys_ios::istringstream(str);
+      this->IS = new std::istringstream(str);
       return 1;
       }
     else if (this->InputString)
       {
       vtkDebugMacro(<< "Reading from InputString");
       std::string str(this->InputString, this->InputStringLength);
-      this->IS = new vtksys_ios::istringstream(str);
+      this->IS = new std::istringstream(str);
       return 1;
       }
     }
@@ -498,7 +434,8 @@ int vtkDataReader::ReadHeader()
     this->SetErrorCode( vtkErrorCode::PrematureEndOfFileError );
     return 0;
     }
-  if ( strncmp ("# vtk DataFile Version", line, 20) )
+  const int VERSION_PREFIX_LENGTH = 22;
+  if ( strncmp ("# vtk DataFile Version", line, VERSION_PREFIX_LENGTH) )
     {
     vtkErrorMacro(<< "Unrecognized file type: "<< line << " for file: "
                   << (this->FileName?this->FileName:"(Null FileName)"));
@@ -506,6 +443,25 @@ int vtkDataReader::ReadHeader()
     this->SetErrorCode( vtkErrorCode::UnrecognizedFileTypeError );
     return 0;
     }
+  if (sscanf (line + VERSION_PREFIX_LENGTH,
+              "%d.%d", &this->FileMajorVersion, &this->FileMinorVersion) != 2)
+    {
+    vtkWarningMacro(<< "Cannot read file version: " << line << " for file: "
+                    << (this->FileName?this->FileName:"(Null FileName)"));
+    this->FileMajorVersion = 0;
+    this->FileMinorVersion = 0;
+    }
+  if (this->FileMajorVersion > vtkLegacyReaderMajorVersion ||
+      (this->FileMajorVersion == vtkLegacyReaderMajorVersion &&
+       this->FileMinorVersion > vtkLegacyReaderMinorVersion))
+    {
+    // newer file than the reader version
+    vtkWarningMacro(
+      << "Reading file version: " << this->FileMajorVersion
+      << "." << this->FileMinorVersion << " with older reader version "
+      << vtkLegacyReaderMajorVersion << "." << vtkLegacyReaderMinorVersion);
+    }
+
   //
   // read title
   //
@@ -516,10 +472,7 @@ int vtkDataReader::ReadHeader()
     this->SetErrorCode( vtkErrorCode::PrematureEndOfFileError );
     return 0;
     }
-  if (this->Header)
-    {
-    delete [] this->Header;
-    }
+  delete [] this->Header;
   this->Header = new char[strlen(line) + 1];
   strcpy (this->Header, line);
 
@@ -708,7 +661,7 @@ int vtkDataReader::ReadCellData(vtkDataSet *ds, int numCells)
     //
     // read the pedigree id data
     //
-    else if ( ! strncmp(line, "pedigree_ids", 10) )
+    else if ( ! strncmp(line, "pedigree_ids", 12) )
       {
       if ( ! this->ReadPedigreeIds(a, numCells) )
         {
@@ -741,7 +694,7 @@ int vtkDataReader::ReadCellData(vtkDataSet *ds, int numCells)
     else if ( ! strncmp(line, "field", 5) )
       {
       vtkFieldData *f;
-      if ( ! (f=this->ReadFieldData()) )
+      if ( ! (f=this->ReadFieldData(CELL_DATA)) )
         {
         return 0;
         }
@@ -857,9 +810,19 @@ int vtkDataReader::ReadPointData(vtkDataSet *ds, int numPts)
     //
     // read the pedigree id data
     //
-    else if ( ! strncmp(line, "pedigree_ids", 10) )
+    else if ( ! strncmp(line, "pedigree_ids", 12) )
       {
       if ( ! this->ReadPedigreeIds(a, numPts) )
+        {
+        return 0;
+        }
+      }
+    //
+    // read the edge flags data
+    //
+    else if ( ! strncmp(line, "edge_flags", 10) )
+      {
+      if ( ! this->ReadEdgeFlags(a, numPts) )
         {
         return 0;
         }
@@ -890,7 +853,7 @@ int vtkDataReader::ReadPointData(vtkDataSet *ds, int numPts)
     else if ( ! strncmp(line, "field", 5) )
       {
       vtkFieldData *f;
-      if ( ! (f=this->ReadFieldData()) )
+      if ( ! (f=this->ReadFieldData(POINT_DATA)) )
         {
         return 0;
         }
@@ -1004,7 +967,7 @@ int vtkDataReader::ReadVertexData(vtkGraph *g, int numVertices)
     //
     // read the pedigree id data
     //
-    else if ( ! strncmp(line, "pedigree_ids", 10) )
+    else if ( ! strncmp(line, "pedigree_ids", 12) )
       {
       if ( ! this->ReadPedigreeIds(a, numVertices) )
         {
@@ -1151,7 +1114,7 @@ int vtkDataReader::ReadEdgeData(vtkGraph *g, int numEdges)
     //
     // read the pedigree id data
     //
-    else if ( ! strncmp(line, "pedigree_ids", 10) )
+    else if ( ! strncmp(line, "pedigree_ids", 12) )
       {
       if ( ! this->ReadPedigreeIds(a, numEdges) )
         {
@@ -1296,7 +1259,7 @@ int vtkDataReader::ReadRowData(vtkTable *t, int numEdges)
     //
     // read the pedigree id data
     //
-    else if ( ! strncmp(line, "pedigree_ids", 10) )
+    else if ( ! strncmp(line, "pedigree_ids", 12) )
       {
       if ( ! this->ReadPedigreeIds(a, numEdges) )
         {
@@ -1619,9 +1582,6 @@ vtkAbstractArray *vtkDataReader::ReadArray(const char *dataType, int numTuples, 
 
   else if ( ! strncmp(type, "vtktypeuint64", 13) )
     {
-// We only have vtkTypeUInt64Array if we have long long
-// or we have __int64 with conversion to double.
-#if defined(VTK_TYPE_USE_LONG_LONG) || (defined(VTK_TYPE_USE___INT64) && defined(VTK_TYPE_CONVERT_UI64_TO_DOUBLE))
     array = vtkTypeUInt64Array::New();
     array->SetNumberOfComponents(numComp);
     vtkTypeUInt64 *ptr = ((vtkTypeUInt64Array *)array)->WritePointer(0,numTuples*numComp);
@@ -1635,11 +1595,6 @@ vtkAbstractArray *vtkDataReader::ReadArray(const char *dataType, int numTuples, 
       {
       vtkReadASCIIData(this, ptr, numTuples, numComp);
       }
-#else
-    vtkErrorMacro("This version of VTK cannot read unsigned 64-bit integers.");
-    free(type);
-    return NULL;
-#endif
     }
 
   else if ( ! strncmp(type, "float", 5) )
@@ -1888,22 +1843,12 @@ vtkAbstractArray *vtkDataReader::ReadArray(const char *dataType, int numTuples, 
           case VTK_DOUBLE:
             v = sv.ToDouble();
             break;
-#ifdef VTK_TYPE_USE_LONG_LONG
           case VTK_LONG_LONG:
             v = sv.ToLongLong();
             break;
           case VTK_UNSIGNED_LONG_LONG:
             v = sv.ToUnsignedLongLong();
             break;
-#endif
-#ifdef VTK_TYPE_USE___INT64
-          case VTK___INT64:
-            v = sv.To__Int64();
-            break;
-          case VTK_UNSIGNED___INT64:
-            v = sv.ToUnsigned__Int64();
-            break;
-#endif
           case VTK_STRING:
             v = sv.ToString();
             break;
@@ -2518,6 +2463,50 @@ int vtkDataReader::ReadPedigreeIds(vtkDataSetAttributes *a, int numPts)
   return 1;
 }
 
+// Read edge flags. Return 0 if error.
+int vtkDataReader::ReadEdgeFlags(vtkDataSetAttributes *a, int numPts)
+{
+  int skipEdgeFlags = 0;
+  char line[256], name[256];
+  vtkAbstractArray *data;
+  char buffer[1024];
+
+  if (!(this->ReadString(buffer) && this->ReadString(line)))
+    {
+    vtkErrorMacro(<<"Cannot read edge flags data" << " for file: " << (this->FileName?this->FileName:"(Null FileName)"));
+    return 0;
+    }
+  this->DecodeString(name, buffer);
+
+  //
+  // See whether edge flags have been already read
+  //
+  if ( a->GetAttribute(vtkDataSetAttributes::EDGEFLAG) != NULL )
+    {
+    skipEdgeFlags = 1;
+    }
+
+  data = this->ReadArray(line, numPts, 1);
+  if ( data != NULL )
+    {
+    data->SetName(name);
+    if ( ! skipEdgeFlags )
+      {
+      a->SetAttribute(data, vtkDataSetAttributes::EDGEFLAG);
+      }
+    data->Delete();
+    }
+  else
+    {
+    return 0;
+    }
+
+  float progress = this->GetProgress();
+  this->UpdateProgress(progress + 0.5*(1.0 - progress));
+
+  return 1;
+}
+
 // Read lookup table. Return 0 if error.
 int vtkDataReader::ReadLutData(vtkDataSetAttributes *a)
 {
@@ -2648,6 +2637,10 @@ int vtkDataReader::ReadCells(int size, int *data,
       {
       vtkErrorMacro(<<"Error reading binary cell data!" << " for file: "
                     << (this->FileName?this->FileName:"(Null FileName)"));
+      if (tmp != data)
+        {
+        delete [] tmp;
+        }
       return 0;
       }
     vtkByteSwap::Swap4BERange(tmp,size);
@@ -2732,7 +2725,38 @@ int vtkDataReader::ReadCells(int size, int *data,
   return 1;
 }
 
-vtkFieldData *vtkDataReader::ReadFieldData()
+void vtkDataReader::ConvertGhostLevelsToGhostType(
+  FieldType fieldType, vtkAbstractArray *data) const
+{
+  vtkUnsignedCharArray* ucData = vtkUnsignedCharArray::SafeDownCast(data);
+  const char* name = data->GetName();
+  int numComp = data->GetNumberOfComponents();
+  if (this->FileMajorVersion < 4 && ucData &&
+      numComp == 1 && (fieldType == CELL_DATA || fieldType == POINT_DATA) &&
+      !strcmp(name, "vtkGhostLevels"))
+    {
+    // convert ghost levels to ghost type
+    unsigned char* ghosts = ucData->GetPointer(0);
+    // only CELL_DATA or POINT_DATA are possible at this point.
+    unsigned char newValue = vtkDataSetAttributes::DUPLICATEPOINT;
+    if (fieldType == CELL_DATA)
+      {
+      newValue = vtkDataSetAttributes::DUPLICATECELL;
+      }
+    vtkIdType numTuples = ucData->GetNumberOfTuples();
+    for (int i = 0; i < numTuples; ++i)
+      {
+      if (ghosts[i] > 0)
+        {
+        ghosts[i] = newValue;
+        }
+      }
+    data->SetName(vtkDataSetAttributes::GhostArrayName());
+    }
+}
+
+
+vtkFieldData *vtkDataReader::ReadFieldData(FieldType fieldType)
 {
   int i, numArrays=0, skipField=0;
   vtkFieldData *f;
@@ -2772,9 +2796,10 @@ vtkFieldData *vtkDataReader::ReadFieldData()
     data = this->ReadArray(type, numTuples, numComp);
     if ( data != NULL )
       {
-      data->SetName(name);
       if ( ! skipField  || this->ReadAllFields )
         {
+        data->SetName(name);
+        this->ConvertGhostLevelsToGhostType(fieldType, data);
         f->AddArray(data);
         }
       data->Delete();
@@ -2814,10 +2839,7 @@ char *vtkDataReader::LowerCase(char *str, const size_t len)
 void vtkDataReader::CloseVTKFile()
 {
   vtkDebugMacro(<<"Closing vtk file");
-  if ( this->IS != NULL )
-    {
-    delete this->IS;
-    }
+  delete this->IS;
   this->IS = NULL;
 }
 
@@ -3225,7 +3247,7 @@ int vtkDataReader::DecodeString(char *resname, const char* name)
     {
     return 0;
     }
-  vtksys_ios::ostringstream str;
+  std::ostringstream str;
   size_t cc = 0;
   unsigned int ch;
   size_t len = strlen(name);
@@ -3295,11 +3317,8 @@ void vtkDataReader::SetScalarLut(const char* sl)
     {
     return;
     }
-  if (this->ScalarLut)
-    {
-    delete[] this->ScalarLut;
-    this->ScalarLut = 0;
-    }
+  delete[] this->ScalarLut;
+  this->ScalarLut = 0;
   if (sl)
     {
     size_t n = strlen(sl) + 1;

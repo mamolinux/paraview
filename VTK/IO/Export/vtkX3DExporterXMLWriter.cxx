@@ -22,8 +22,8 @@
 #include "vtkCellArray.h"
 #include "vtkMath.h"
 
-#include <vtksys/ios/sstream>
-#include <vtksys/ios/fstream>
+#include <sstream>
+#include <fstream>
 #include <string>
 #include <cassert>
 
@@ -50,11 +50,8 @@ vtkStandardNewMacro(vtkX3DExporterXMLWriter);
 vtkX3DExporterXMLWriter::~vtkX3DExporterXMLWriter()
 {
   delete this->InfoStack;
-  if(this->OutputStream)
-    {
-    delete this->OutputStream;
-    this->OutputStream = NULL;
-    }
+  delete this->OutputStream;
+  this->OutputStream = NULL;
 }
 
 //-----------------------------------------------------------------------------
@@ -77,7 +74,7 @@ int vtkX3DExporterXMLWriter::OpenFile(const char* file)
 {
   this->CloseFile();
   this->WriteToOutputString = 0;
-  vtksys_ios::fstream* fileStream = new vtksys_ios::fstream();
+  std::fstream* fileStream = new std::fstream();
   fileStream->open (file, ios::out);
   if(fileStream->fail())
     {
@@ -97,7 +94,7 @@ int vtkX3DExporterXMLWriter::OpenStream()
   this->CloseFile();
 
   this->WriteToOutputString = 1;
-  this->OutputStream = new vtksys_ios::ostringstream();
+  this->OutputStream = new std::ostringstream();
   return 1;
 }
 
@@ -108,13 +105,10 @@ void vtkX3DExporterXMLWriter::CloseFile()
     {
     if(this->WriteToOutputString)
       {
-      vtksys_ios::ostringstream *ostr =
-        static_cast<vtksys_ios::ostringstream*>(this->OutputStream);
+      std::ostringstream *ostr =
+        static_cast<std::ostringstream*>(this->OutputStream);
 
-      if(this->OutputString)
-        {
-        delete [] this->OutputString;
-        }
+      delete [] this->OutputString;
       this->OutputStringLength = static_cast<int>(ostr->str().size());
       this->OutputString = new char[ostr->str().size()];
       memcpy(this->OutputString, ostr->str().c_str(),

@@ -144,6 +144,10 @@ void vtkViewport::RemoveViewProp(vtkProp *p)
 {
   if (p && this->HasViewProp(p))
     {
+    if (this->VTKWindow)
+      {
+      this->VTKWindow->MakeCurrent();
+      }
     p->ReleaseGraphicsResources(this->VTKWindow);
     p->RemoveConsumer(this);
     this->Props->RemoveItem(p);
@@ -714,6 +718,15 @@ vtkAssemblyPath* vtkViewport::PickPropFrom(double selectionX,
 {
   this->PickFromProps = pickfrom;
   return this->PickProp(selectionX, selectionY);
+}
+
+//----------------------------------------------------------------------------
+vtkAssemblyPath* vtkViewport::PickPropFrom(double selectionX1, double selectionY1,
+                                           double selectionX2, double selectionY2,
+                                           vtkPropCollection* pickfrom)
+{
+  this->PickFromProps = pickfrom;
+  return this->PickProp(selectionX1, selectionY1, selectionX2, selectionY2);
 }
 
 //----------------------------------------------------------------------------

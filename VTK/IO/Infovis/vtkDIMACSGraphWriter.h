@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkDIMACSGraphWriter.h,v $
+  Module:    vtkDIMACSGraphWriter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -42,8 +42,8 @@
 //
 
 
-#ifndef __vtkDIMACSGraphWriter_h
-#define __vtkDIMACSGraphWriter_h
+#ifndef vtkDIMACSGraphWriter_h
+#define vtkDIMACSGraphWriter_h
 
 #include "vtkIOInfovisModule.h" // For export macro
 #include "vtkDataWriter.h"

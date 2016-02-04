@@ -6,14 +6,18 @@ set(Module_SRCS
   vtkPythonCommand.cxx
   vtkPythonOverload.cxx
   vtkPythonUtil.cxx
-  PyVTKClass.cxx
+  vtkSmartPyObject.cxx
+  PyVTKExtras.cxx
+  PyVTKMethodDescriptor.cxx
   PyVTKMutableObject.cxx
+  PyVTKNamespace.cxx
   PyVTKObject.cxx
   PyVTKSpecialObject.cxx
   PyVTKTemplate.cxx
   )
 
 set(Module_HDRS
+  vtkPythonCompatibility.h
   ${CMAKE_CURRENT_BINARY_DIR}/${vtk-module}Module.h
   )
 

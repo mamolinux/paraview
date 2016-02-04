@@ -25,8 +25,8 @@
 #include "vtkXMLDataHeaderPrivate.h"
 #undef vtkXMLDataHeaderPrivate_DoNotInclude
 
-#include <vtksys/auto_ptr.hxx>
-#include <vtksys/ios/sstream>
+#include <memory>
+#include <sstream>
 
 #include "vtkXMLUtilities.h"
 
@@ -466,9 +466,9 @@ void vtkXMLDataParser::PerformByteSwap(void* data, size_t numWords,
 }
 
 //----------------------------------------------------------------------------
-void vtkXMLDataParser::ReadCompressionHeader()
+int vtkXMLDataParser::ReadCompressionHeader()
 {
-  vtksys::auto_ptr<vtkXMLDataHeader>
+  std::auto_ptr<vtkXMLDataHeader>
     ch(vtkXMLDataHeader::New(this->HeaderType, 3));
 
   this->DataStream->StartReading();
@@ -480,7 +480,7 @@ void vtkXMLDataParser::ReadCompressionHeader()
     {
     vtkErrorMacro("Error reading beginning of compression header.  Read "
                   << r << " of " << headerSize << " bytes.");
-    return;
+    return 0;
     }
 
   // Byte swap the header to make sure the values are correct.
@@ -493,16 +493,10 @@ void vtkXMLDataParser::ReadCompressionHeader()
 
   // Allocate the size and offset parts of the header.
   ch->Resize(this->NumberOfBlocks);
-  if(this->BlockCompressedSizes)
-    {
-    delete [] this->BlockCompressedSizes;
-    this->BlockCompressedSizes = 0;
-    }
-  if(this->BlockStartOffsets)
-    {
-    delete [] this->BlockStartOffsets;
-    this->BlockStartOffsets = 0;
-    }
+  delete [] this->BlockCompressedSizes;
+  this->BlockCompressedSizes = 0;
+  delete [] this->BlockStartOffsets;
+  this->BlockStartOffsets = 0;
   if(this->NumberOfBlocks > 0)
     {
     this->BlockCompressedSizes = new size_t[this->NumberOfBlocks];
@@ -513,7 +507,7 @@ void vtkXMLDataParser::ReadCompressionHeader()
     if(this->DataStream->Read(ch->Data(), len) < len)
       {
       vtkErrorMacro("Error reading compression header.");
-      return;
+      return 0;
       }
 
     // Byte swap the sizes to make sure the values are correct.
@@ -532,6 +526,7 @@ void vtkXMLDataParser::ReadCompressionHeader()
     this->BlockStartOffsets[i] = offset;
     offset += sz;
     }
+  return 1;
 }
 
 //----------------------------------------------------------------------------
@@ -594,7 +589,7 @@ size_t vtkXMLDataParser::ReadUncompressedData(unsigned char* data,
                                               size_t wordSize)
 {
   // First read the length of the data.
-  vtksys::auto_ptr<vtkXMLDataHeader>
+  std::auto_ptr<vtkXMLDataHeader>
     uh(vtkXMLDataHeader::New(this->HeaderType, 1));
   size_t const headerSize = uh->DataSize();
   size_t r = this->DataStream->Read(uh->Data(), headerSize);
@@ -685,6 +680,12 @@ size_t vtkXMLDataParser::ReadCompressedData(unsigned char* data,
     {
     totalSize -= this->BlockUncompressedSize;
     totalSize += this->PartialLastBlockUncompressedSize;
+    }
+
+  // Make sure there's even data to be read
+  if(totalSize == 0)
+    {
+    return 0;
     }
 
   // Adjust the size to be a multiple of the wordSize by taking
@@ -823,7 +824,11 @@ size_t vtkXMLDataParser::ReadBinaryData(void* in_buffer,
   size_t actualWords;
   if(this->Compressor)
     {
-    this->ReadCompressionHeader();
+    if (!this->ReadCompressionHeader())
+      {
+      vtkErrorMacro("ReadCompressionHeader failed. Aborting read.");
+      return 0;
+      }
     this->DataStream->StartReading();
     actualWords = this->ReadCompressedData(d, startWord, numWords, wordSize);
     this->DataStream->EndReading();

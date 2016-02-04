@@ -77,8 +77,8 @@
 // vtkImagePlaneWidget vtkImplicitPlaneWidget vtkPlaneWidget
 
 
-#ifndef __vtkBrokenLineWidget_h
-#define __vtkBrokenLineWidget_h
+#ifndef vtkBrokenLineWidget_h
+#define vtkBrokenLineWidget_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtk3DWidget.h"
@@ -219,7 +219,7 @@ protected:
   vtkBrokenLineWidget();
   ~vtkBrokenLineWidget();
 
-//BTX - manage the state of the widget
+  // Manage the state of the widget
   int State;
   enum WidgetState
   {
@@ -231,7 +231,6 @@ protected:
     Erasing,
     Outside
   };
-//ETX
 
   //handles the events
   static void ProcessEventsHandler(vtkObject* object,

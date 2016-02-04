@@ -72,8 +72,8 @@
 // vtkCheckerboardWidget
 
 
-#ifndef __vtkRectilinearWipeWidget_h
-#define __vtkRectilinearWipeWidget_h
+#ifndef vtkRectilinearWipeWidget_h
+#define vtkRectilinearWipeWidget_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkAbstractWidget.h"
@@ -121,14 +121,13 @@ protected:
   // helper methods for cursor management
   void SetCursor(int state);
 
-//BTX - manage the state of the widget
+  // Manage the state of the widget
   int WidgetState;
   enum _WidgetState
   {
     Start=0,
     Selected
   };
-//ETX
 
 private:
   vtkRectilinearWipeWidget(const vtkRectilinearWipeWidget&);  //Not implemented

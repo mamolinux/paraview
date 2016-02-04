@@ -1,7 +1,14 @@
-vtk_add_test_cxx(
+if(VTK_RENDERING_BACKEND STREQUAL "OpenGL2")
+  set(extra_opengl2_tests
+    # the following produce incorrect results in OpenGL
+    TestConeLayoutStrategy.cxx
+    )
+endif()
+
+vtk_add_test_cxx(${vtk-module}CxxTests tests
+  ${extra_opengl2_tests}
   TestCoincidentGraphLayoutView.cxx
   TestColumnTree.cxx
-  TestConeLayoutStrategy.cxx
   TestDendrogramItem.cxx
   TestGraphLayoutView.cxx
   TestHeatmapCategoryLegend.cxx
@@ -9,6 +16,7 @@ vtk_add_test_cxx(
   TestHeatmapScalarLegend.cxx
   TestHierarchicalGraphView.cxx
   TestIcicleView.cxx
+  TestIconGlyphFilter.cxx
   TestInteractorStyleTreeMapHover.cxx
   TestNetworkViews.cxx
   TestParallelCoordinatesView.cxx
@@ -21,6 +29,5 @@ vtk_add_test_cxx(
   TestTreeRingView.cxx
   )
 
-vtk_add_test_cxx(TestIconGlyphFilter.cxx)
-
-vtk_test_cxx_executable(${vtk-module}CxxTests RENDERING_FACTORY)
+vtk_test_cxx_executable(${vtk-module}CxxTests tests
+  RENDERING_FACTORY)

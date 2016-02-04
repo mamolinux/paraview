@@ -55,8 +55,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QToolButton>
 #include <QtDebug>
 
-/** Returns the name of an object as if it was unnamed.
-*/
+
+namespace
+{
+  QString ErrorMessage;
+}
+
+/** Returns the name of an object as if it was unnamed.*/
 static const QString InternalGetNameAsUnnamed(QObject& Object)
 {
   QString result;
@@ -182,9 +187,12 @@ QObject* pqObjectNaming::GetObject(const QString& Name)
 {
   QObject* result = 0;
   QObject* lastObject = 0;
-  const QStringList names = Name.split("/");
-  if(names.empty())
+  if(Name.isEmpty())
+    {
     return 0;
+    }
+
+  const QStringList names = Name.split("/");
 
   // see if QApplication is the requested object
   QString app_name = InternalGetName(*QApplication::instance());
@@ -241,23 +249,33 @@ QObject* pqObjectNaming::GetObject(const QString& Name)
   if(result)
     return result;
   
-  qCritical() << "Couldn't find object " << Name;
+  ErrorMessage = QString("Couldn't find object %1\n").arg(Name);
   if(lastObject)
     {
-    qCritical() << "Found up to " << pqObjectNaming::GetName(*lastObject);
+    ErrorMessage += QString("Found up to %1\n").arg(
+                      pqObjectNaming::GetName(*lastObject));
     }
-
-
+  bool foundMatch = false;
   if(lastObject)
     {
     QObjectList matches =
       lastObject->findChildren<QObject*>(names[names.size()-1]);
     foreach(QObject* o, matches)
       {
-      qCritical() << "\tPossible match: " << pqObjectNaming::GetName(*o) << "\n";
+      ErrorMessage  += QString("\tPossible match: %1\n").arg(pqObjectNaming::GetName(*o));
+      foundMatch = true;
+      }
+    }
+  if (!foundMatch)
+    {
+    QObjectList matches = lastObject->findChildren<QObject*>();
+    foreach(QObject* o, matches)
+      {
+      ErrorMessage  += QString("\tAvailable widget: %1\n").arg(pqObjectNaming::GetName(*o));
       }
     }
 
+  qCritical() << ErrorMessage ;
   return 0;
 }
 
@@ -280,3 +298,9 @@ void pqObjectNaming::DumpHierarchy(QObject& object, QStringList& results)
     DumpHierarchy(*children[i], results);
     }
 }
+
+QString pqObjectNaming::lastErrorMessage()
+{
+  return ErrorMessage;
+}
+

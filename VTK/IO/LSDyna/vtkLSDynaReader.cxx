@@ -54,20 +54,20 @@
 #include <map>
 #include <cassert>
 
-#include <vtkCellType.h>
-#include <vtkDataObject.h>
-#include <vtkDoubleArray.h>
-#include <vtkIdTypeArray.h>
-#include <vtkUnsignedCharArray.h>
-#include <vtkFloatArray.h>
-#include <vtkPoints.h>
-#include <vtkInformation.h>
-#include <vtkInformationDoubleVectorKey.h>
-#include <vtkInformationVector.h>
-#include <vtkMultiBlockDataSet.h>
-#include <vtkObjectFactory.h>
-#include <vtkStreamingDemandDrivenPipeline.h>
-#include <vtkUnstructuredGrid.h>
+#include "vtkCellType.h"
+#include "vtkDataObject.h"
+#include "vtkDoubleArray.h"
+#include "vtkIdTypeArray.h"
+#include "vtkUnsignedCharArray.h"
+#include "vtkFloatArray.h"
+#include "vtkPoints.h"
+#include "vtkInformation.h"
+#include "vtkInformationDoubleVectorKey.h"
+#include "vtkInformationVector.h"
+#include "vtkMultiBlockDataSet.h"
+#include "vtkObjectFactory.h"
+#include "vtkStreamingDemandDrivenPipeline.h"
+#include "vtkUnstructuredGrid.h"
 
 
 vtkStandardNewMacro(vtkLSDynaReader);
@@ -124,6 +124,9 @@ vtkStandardNewMacro(vtkLSDynaReader);
 #define LS_ARRAYNAME_PLASTICSTRAIN      "PlasticStrain"
 #define LS_ARRAYNAME_THICKNESS          "Thickness"
 #define LS_ARRAYNAME_MASS               "Mass"
+#define LS_ARRAYNAME_VOLUME_FRACTION_FMT "VolumeFraction%02d"
+#define LS_ARRAYNAME_DOMINANT_GROUP     "DominantGroup"
+#define LS_ARRAYNAME_SPECIES_MASS_FMT   "SpeciesMass%02d"
 
 // Possible material  options
 #define LS_MDLOPT_NONE 0
@@ -1432,10 +1435,17 @@ int vtkLSDynaReader::ReadHeaderInformation( int curAdapt )
   p->Title[40] = '\0';
 
   p->Fam.SkipToWord( LSDynaFamily::ControlSection, curAdapt /*timestep*/, 13 );
-  p->Fam.BufferChunk( LSDynaFamily::Int, 1 );
-  p->Dict["Code"] = p->Fam.GetNextWordAsInt();
+
+  // Release number: Release number in character*4 form: 50 for R5.0, 511c for R5.1.1c.
+  p->Fam.BufferChunk( LSDynaFamily::Char, 1 );
+  memcpy( p->ReleaseNumber, p->Fam.GetNextWordAsChars(), 4*sizeof(char));
+  p->ReleaseNumber[4] = '\0';
+
+  // Version: Code version, floating number, eg 960.0 it is used to distinguish the
+  // floating point format, like cray, ieee, and dpieee.
   p->Fam.BufferChunk( LSDynaFamily::Float, 1 );
-  p->Dict["Version"] = vtkIdType(p->Fam.GetNextWordAsFloat());
+  p->CodeVersion = p->Fam.GetNextWordAsFloat();
+
   p->Fam.BufferChunk( LSDynaFamily::Int, 49 );
   p->Dict[    "NDIM"] = p->Fam.GetNextWordAsInt();
   p->Dict[   "NUMNP"] = p->Fam.GetNextWordAsInt();
@@ -1477,6 +1487,17 @@ int vtkLSDynaReader::ReadHeaderInformation( int curAdapt )
   p->Dict[  "NADAPT"] = p->Fam.GetNextWordAsInt();
   p->Fam.GetNextWordAsInt(); // BLANK
 
+  // NUMFLUID: Total number of ALE fluid groups. Fluid density and
+  // volume fractions output as history variables, and a flag
+  // for the dominant group. If negative multi-material
+  // species mass for each group is also output. Order is: rho,
+  // vf1, … vfn, dvf flag, m1, … mn. Density is at position 8
+  // after the location for plastic strain. Any element material
+  // history variables are written before the Ale variables, and
+  // the six element strains components after these if
+  // ISTRN=1.
+  p->Dict["NUMFLUID"] = p->Fam.GetNextWordAsInt();
+
   // Compute the derived values in this->P
   // =========================================== Control Word Section Processing
   int itmp;
@@ -1497,6 +1518,7 @@ int vtkLSDynaReader::ReadHeaderInformation( int curAdapt )
     break;
   case 7:
     p->ReadRigidRoadMvmt = 1;
+    VTK_FALLTHROUGH;
   case 5:
     p->Dict["MATTYP"] = 1;
     p->ConnectivityUnpacked = 1;
@@ -1511,7 +1533,6 @@ int vtkLSDynaReader::ReadHeaderInformation( int curAdapt )
     vtkErrorMacro("Unknown Dimensionality " << p->Dimensionality << " encountered" );
     p->FileIsValid = 0;
     return 0;
-    break;
     }
 
   // FIXME Are these marks valid since we are marking the word past the end of the chunk?
@@ -2185,13 +2206,57 @@ int vtkLSDynaReader::ReadHeaderInformation( int curAdapt )
       }
     p->AddCellArray( LSDynaMetaData::SOLID, LS_ARRAYNAME_STRESS, 6, 1 );
     p->AddCellArray( LSDynaMetaData::SOLID, LS_ARRAYNAME_EPSTRAIN, 1, 1 );
+
+    int extraValues = p->Dict["NEIPH"];
+    if ( p->Dict["ISTRN"] )
+      {
+      extraValues -= 6; // last six values are strain.
+      }
+    assert(extraValues >= 0);
+    if ( std::abs(static_cast<int>(p->Dict["NUMFLUID"])) > 0 )
+      {
+      // Total number of ALE fluid groups. Fluid density and
+      // volume fractions output as history variables, and a flag
+      // for the dominant group. If negative multi-material
+      // species mass for each group is also output. Order is: rho,
+      // vf1, … vfn, dvf flag, m1, … mn. Density is at position 8
+      // after the location for plastic strain. Any element material
+      // history variables are written before the Ale variables, and
+      // the six element strains components after these if
+      // ISTRN=1.
+      vtkIdType numGroups = std::abs(static_cast<int>(p->Dict["NUMFLUID"]));
+      bool hasMass = (p->Dict["NUMFLUID"] < 0);
+      assert(extraValues >= (1 + numGroups + 1 + (hasMass? numGroups : 0)));
+      p->AddCellArray( LSDynaMetaData::SOLID, LS_ARRAYNAME_DENSITY, 1, 1 );
+      extraValues--;
+
+      for (vtkIdType g=0; g < numGroups; ++g)
+        {
+        sprintf( ctmp, LS_ARRAYNAME_VOLUME_FRACTION_FMT, static_cast<int>(g+1) );
+        p->AddCellArray( LSDynaMetaData::SOLID, ctmp, 1, 1 );
+        extraValues--;
+        }
+
+      p->AddCellArray( LSDynaMetaData::SOLID, LS_ARRAYNAME_DOMINANT_GROUP, 1, 1 );
+      extraValues--;
+
+      for (vtkIdType g=0; hasMass && (g < numGroups); ++g)
+        {
+        sprintf( ctmp, LS_ARRAYNAME_SPECIES_MASS_FMT, static_cast<int>(g+1) );
+        p->AddCellArray( LSDynaMetaData::SOLID, ctmp, 1, 1 );
+        extraValues--;
+        }
+      }
+    assert(extraValues >= 0);
+    if (extraValues > 0)
+      {
+      // I am not sure if this is correct, but let's assume so, so that what
+      // every we were doing before we added support for ALE continues to work.
+      p->AddCellArray( LSDynaMetaData::SOLID, LS_ARRAYNAME_INTEGRATIONPOINT, extraValues, 1 );
+      }
     if ( p->Dict["ISTRN"] )
       {
       p->AddCellArray( LSDynaMetaData::SOLID, LS_ARRAYNAME_STRAIN, 6, 1 );
-      }
-    if ( p->Dict["NEIPH"] > 0 )
-      {
-      p->AddCellArray( LSDynaMetaData::SOLID, LS_ARRAYNAME_INTEGRATIONPOINT, p->Dict["NEIPH"], 1 );
       }
     }
 
@@ -2367,10 +2432,6 @@ int vtkLSDynaReader::RequestInformation( vtkInformation* vtkNotUsed(request),
   timeRange[1] = p->TimeValues[p->TimeValues.size() - 1];
   outInfo->Set( vtkStreamingDemandDrivenPipeline::TIME_RANGE(), timeRange, 2 );
 
-  // Currently, this is a serial reader.
-  outInfo->Set(
-    vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(), 1);
-
   return 1;
 }
 
@@ -2427,9 +2488,11 @@ int vtkLSDynaReader::ReadNodes()
   LSDynaMetaData* p = this->P;
 
   // Skip reading coordinates if we are deflecting the mesh... they would be replaced anyway.
-  // Note that we still have to read the rigid road coordinates.
+  // The only exception is if the deflected coordinates are not included in the LS-Dyna output
+  // (i.e., when IU is 0).
+  // Note that in any event we still have to read the rigid road coordinates.
   // If the mesh is deformed each state will have the points so see ReadState
-  if ( ! this->DeformedMesh )
+  if ( ! this->DeformedMesh || ! p->Dict["IU"] )
     {
     p->Fam.SkipToWord( LSDynaFamily::GeometryData, p->Fam.GetCurrentAdaptLevel(), 0 );
     this->Parts->ReadPointProperty(p->NumberOfNodes,p->Dimensionality,NULL,false,true,false);
@@ -2734,33 +2797,57 @@ int vtkLSDynaReader::ReadCellStateInfo( vtkIdType vtkNotUsed(step) )
   char ctmp[128];
 
 #define VTK_LS_CELLARRAY(cond,celltype,arrayname,numComps)\
-  if ( cond && this->GetCellArrayStatus( celltype, arrayname ) ) \
+  if ( (cond) && this->GetCellArrayStatus( celltype, arrayname ) ) \
     { \
     this->Parts->AddProperty(celltype,arrayname,startPos,numComps); \
     } \
-  startPos+=numComps;
+  startPos+=(numComps);
 
   // Solid element data========================================================
   int startPos=0; //used to keep track of the startpos between calls to VTK_LS_CELLARRAY
 
   VTK_LS_CELLARRAY(1,LSDynaMetaData::SOLID,LS_ARRAYNAME_STRESS,6);
   VTK_LS_CELLARRAY(1,LSDynaMetaData::SOLID,LS_ARRAYNAME_EPSTRAIN,1);
-
-  //From the documentation if ISTRN is 1 and we have 6 or more values in NEIPH
-  //the last 6 are the strain
-  //quote "If ISTRN=1, and NEIPH>=6, the last 6 additional values are the six
-  //strain components"
-  vtkIdType neiph = p->Dict["NEIPH"], istrn = p->Dict["ISTRN"];
-  if(istrn == 1 && neiph >=6)
+  int extraValues = p->Dict["NEIPH"];
+  if ( p->Dict["ISTRN"] )
     {
-    VTK_LS_CELLARRAY(neiph > 6,LSDynaMetaData::SOLID,LS_ARRAYNAME_INTEGRATIONPOINT,neiph-6);
-    VTK_LS_CELLARRAY(p->Dict["ISTRN"] == 1,LSDynaMetaData::SOLID,LS_ARRAYNAME_STRAIN,6);
+    extraValues -= 6; // last six values are strain.
     }
-  else
+  assert(extraValues >= 0);
+  if ( std::abs(static_cast<int>(p->Dict["NUMFLUID"])) > 0 )
     {
-    VTK_LS_CELLARRAY(p->Dict["NEIPH"] > 0,LSDynaMetaData::SOLID,LS_ARRAYNAME_INTEGRATIONPOINT,p->Dict["NEIPH"]);
-    }
+    vtkIdType numGroups = std::abs(static_cast<int>(p->Dict["NUMFLUID"]));
+    bool hasMass = (p->Dict["NUMFLUID"] < 0);
+    assert(extraValues >= (1 + numGroups + 1 + (hasMass? numGroups : 0)));
+    VTK_LS_CELLARRAY(1,LSDynaMetaData::SOLID, LS_ARRAYNAME_DENSITY, 1);
+    extraValues--;
 
+    for (vtkIdType g=0; g < numGroups; ++g)
+      {
+      sprintf( ctmp, LS_ARRAYNAME_VOLUME_FRACTION_FMT, static_cast<int>(g+1) );
+      VTK_LS_CELLARRAY(1, LSDynaMetaData::SOLID, ctmp, 1);
+      extraValues--;
+      }
+
+    VTK_LS_CELLARRAY(1, LSDynaMetaData::SOLID, LS_ARRAYNAME_DOMINANT_GROUP, 1);
+    extraValues--;
+
+    for (vtkIdType g=0; hasMass && (g < numGroups); ++g)
+      {
+      sprintf( ctmp, LS_ARRAYNAME_SPECIES_MASS_FMT, static_cast<int>(g+1) );
+      VTK_LS_CELLARRAY(1, LSDynaMetaData::SOLID, ctmp, 1);
+      extraValues--;
+      }
+    }
+  assert(extraValues >= 0);
+  if (extraValues > 0)
+    {
+    VTK_LS_CELLARRAY(1, LSDynaMetaData::SOLID, LS_ARRAYNAME_INTEGRATIONPOINT, extraValues);
+    }
+  if (p->Dict["ISTRN"] == 1 && p->Dict["NEIPH"] >= 6)
+    {
+    VTK_LS_CELLARRAY(1, LSDynaMetaData::SOLID, LS_ARRAYNAME_STRAIN, 6);
+    }
   this->ReadCellProperties(LSDynaMetaData::SOLID, p->Dict["NV3D"]);
 
   // Thick Shell element data==================================================
@@ -2931,11 +3018,11 @@ int vtkLSDynaReader::ReadSPHState( vtkIdType vtkNotUsed(step) )
   p->Fam.SkipWords(p->SPHStateOffset);
 
 #define VTK_LS_SPHARRAY(cond,celltype,arrayname,numComps)\
-  if ( cond && this->GetCellArrayStatus( celltype, arrayname ) ) \
+  if ( (cond) && this->GetCellArrayStatus( celltype, arrayname ) ) \
     { \
     this->Parts->AddProperty(celltype,arrayname,startPos,numComps); \
     } \
-  startPos+=numComps;
+  startPos+=(numComps);
 
   // Smooth Particle ========================================================
 

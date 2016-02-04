@@ -24,8 +24,8 @@
 // vtkSliderWidget
 
 
-#ifndef __vtkSliderRepresentation3D_h
-#define __vtkSliderRepresentation3D_h
+#ifndef vtkSliderRepresentation3D_h
+#define vtkSliderRepresentation3D_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkSliderRepresentation.h"
@@ -204,13 +204,12 @@ protected:
   vtkMatrix4x4 *Matrix;
   vtkTransform *Transform;
 
-//BTX - manage the state of the widget
+  // Manage the state of the widget
   enum _SliderShape {
     SphereShape,
     CylinderShape
   };
 
-//ETX
 
 
 private:

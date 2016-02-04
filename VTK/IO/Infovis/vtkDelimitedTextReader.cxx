@@ -35,8 +35,8 @@
 #include "vtkTextCodec.h"
 #include "vtkTextCodecFactory.h"
 
-#include <vtksys/ios/sstream>
-#include <vtksys/ios/iostream>
+#include <sstream>
+#include <iostream>
 #include <algorithm>
 #include <iterator>
 #include <stdexcept>
@@ -135,18 +135,6 @@ public:
       {
       this->InsertField();
       }
-  }
-
-  DelimitedTextIterator& operator=(const DelimitedTextIterator& c)
-  {
-    if(this != &c)
-      {
-      this->CurrentField = c.CurrentField;
-      this->CurrentFieldIndex = c.CurrentFieldIndex;
-      this->CurrentRecordIndex = c.CurrentRecordIndex;
-      this->OutputTable = c.OutputTable;
-      }
-    return *this;
   }
 
   DelimitedTextIterator& operator=(const vtkUnicodeString::value_type value)
@@ -488,10 +476,7 @@ void vtkDelimitedTextReader::SetInputString(const char *in, int len)
     return;
     }
 
-  if (this->InputString)
-    {
-    delete [] this->InputString;
-    }
+  delete [] this->InputString;
 
   if (in && len>0)
     {

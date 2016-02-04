@@ -1,10 +1,32 @@
-/* ____    _ __           ____               __    ____
-  / __/___(_) /  ___ ____/ __ \__ _____ ___ / /_  /  _/__  ____
- _\ \/ __/ / _ \/ -_) __/ /_/ / // / -_|_-</ __/ _/ // _ \/ __/
-/___/\__/_/_.__/\__/_/  \___\_\_,_/\__/___/\__/ /___/_//_/\__(_)
-
-Copyright 2012 SciberQuest Inc.
-*/
+/*
+ * Copyright 2012 SciberQuest Inc.
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ *  * Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ *  * Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ *  * Neither name of SciberQuest Inc. nor the names of any contributors may be
+ *    used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 #include "GDAMetaData.h"
 #include "GDAMetaDataKeys.h"
 
@@ -107,6 +129,14 @@ int GDAMetaData::OpenDatasetForRead(const char *fileName)
   // Parse
   //ToLower(metaData);
 
+  // get the brick file extension
+  std::string ext;
+  if (ParseValue(metaData,0,"ext=",ext)==std::string::npos)
+    {
+    ext="gda";
+    }
+  this->SetBrickFileExtension(ext);
+
   // We are expecting are nx,ny, and nz in the header for all
   // mesh types.
   int nx,ny,nz;
@@ -122,9 +152,9 @@ int GDAMetaData::OpenDatasetForRead(const char *fileName)
   CartesianExtent domain(0,nx-1,0,ny-1,0,nz-1);
   this->SetDomain(domain);
 
-  if (Present(path,"x.gda")
-    && Present(path,"y.gda")
-    && Present(path,"z.gda"))
+  if ( Present(path,"x", ext.c_str())
+    && Present(path,"y", ext.c_str())
+    && Present(path,"z", ext.c_str()))
     {
     // mark as stretched mesh
     this->SetDataSetType("vtkRectilinearGrid");
@@ -141,7 +171,7 @@ int GDAMetaData::OpenDatasetForRead(const char *fileName)
       {
       // read coordinate array
       coordFn.str("");
-      coordFn << path << PATH_SEP << coordId[q] << ".gda";
+      coordFn << path << PATH_SEP << coordId[q] << "." << ext;
 
       SharedArray<float> *coord=this->GetCoordinate(q);
       coord->Resize(n[q]);
@@ -194,6 +224,14 @@ int GDAMetaData::OpenDatasetForRead(const char *fileName)
     double dX[3]={dx,dy,dz};
     this->SetSpacing(dX);
     }
+
+  double dt;
+  if (ParseValue(metaData,0,"dt=",dt)==std::string::npos)
+    {
+    // no time step size provided assume 1
+    dt=1;
+    }
+  this->SetDt(dt);
 
   // TODO
   // the following meta data enhancments are disabled until
@@ -415,7 +453,7 @@ int GDAMetaData::Write()
     os
       << "#################################" << std::endl
       << "# SciberQuestToolKit" << std::endl
-      << "# Metadata version 1.0" << std::endl
+      << "# Metadata version 1.1" << std::endl
       << "#################################" << std::endl;
 
     if (this->DataSetTypeIsImage())
@@ -432,7 +470,9 @@ int GDAMetaData::Write()
       os
         << "nx=" << nCells[0] << ", ny=" << nCells[1] << ", nz=" << nCells[2] << std::endl
         << "x0=" << x0[0] << ", y0=" << x0[1] << ", z0=" << x0[2] << std::endl
-        << "dx=" << dx[0] << ", dy=" << dx[1] << ", dz=" << dx[2] << std::endl;
+        << "dx=" << dx[0] << ", dy=" << dx[1] << ", dz=" << dx[2] << std::endl
+        << "dt=" << this->GetDt() << std::endl
+        << "ext=" << this->GetBrickFileExtension() << std::endl;
       }
     else
       {

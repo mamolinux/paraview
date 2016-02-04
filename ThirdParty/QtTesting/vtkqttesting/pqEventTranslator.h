@@ -36,8 +36,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "QtTestingExport.h"
 #include <QObject>
 
-class pqWidgetEventTranslator;
+class pqEventComment;
 class pqTestUtility;
+class pqWidgetEventTranslator;
 
 /**
 Manages serialization of user interaction for test-cases, demos, tutorials, etc.
@@ -59,15 +60,31 @@ public:
   pqEventTranslator(QObject* p=0);
   ~pqEventTranslator();
 
-  /**
-  Adds the default set of widget translators to the working set.  Translators are executed in order, so you may call
-  addWidgetEventTranslator() with your own custom translators before calling this method, to "override" the default translators.
-  */
+  /** Adds the default set of widget translators to the working set.
+  Translators are executed in order, so you may call addWidgetEventTranslator()
+  with your own custom translators before calling this method,
+  to "override" the default translators. */
   void addDefaultWidgetEventTranslators(pqTestUtility* util);
-  /// Adds a new translator to the current working set of widget translators.  pqEventTranslator assumes control of the lifetime of the supplied object.
+  /** Adds a new translator to the current working set of widget translators.
+  pqEventTranslator assumes control of the lifetime of the supplied object.*/
   void addWidgetEventTranslator(pqWidgetEventTranslator*);
+  /** Method to get a specific player */
+  bool removeWidgetEventTranslator(const QString& className);
+  /** Method to get a specific player */
+  pqWidgetEventTranslator* getWidgetEventTranslator(const QString& className);
 
-  /// Adds a Qt object to a list of objects that should be ignored when translating events (useful to prevent recording UI events from being captured as part of the recording)
+  /// Return a QList of all the Translators previously added.
+  QList<pqWidgetEventTranslator*> translators() const;
+
+  /// Add a new default eventComment in the scenario/recording to inform,
+  /// intract with the user during the play back.
+  void addDefaultEventManagers(pqTestUtility* util);
+  /// Return the pqEventComment, to be able to add any comment events
+  pqEventComment* eventComment() const;
+
+  /// Adds a Qt object to a list of objects that should be ignored when
+  /// translating events (useful to prevent recording UI events from being
+  /// captured as part of the recording)
   void ignoreObject(QObject* Object);
 
   /// start listening to the GUI and translating events
@@ -77,7 +94,9 @@ public:
   void stop();
 
 signals:
-  /// This signal will be emitted every time a translator generates a high-level ParaView event.  Observers should connect to this signal to serialize high-level events.
+  /// This signal will be emitted every time a translator generates a
+  /// high-level ParaView event.  Observers should connect to this signal
+  /// to serialize high-level events.
   void recordEvent(const QString& Object, const QString& Command, const QString& Arguments);
 
   /// this signals when recording starts
@@ -94,6 +113,7 @@ private:
   pqEventTranslator& operator=(const pqEventTranslator&);
 
   bool eventFilter(QObject* Object, QEvent* Event);
+  int getWidgetEventTranslatorIndex(const QString& className);
 
   struct pqImplementation;
   pqImplementation* const Implementation;

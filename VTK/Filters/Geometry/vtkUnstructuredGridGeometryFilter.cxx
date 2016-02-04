@@ -830,16 +830,11 @@ int vtkUnstructuredGridGeometryFilter::RequestData(
 //  vtkCellArray *conn=vtkCellArray::New();
 //  conn->Allocate(numCells);
 
-  // Ghost cells
-  unsigned char updateLevel=(unsigned char)(
-    outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_GHOST_LEVELS()));
-
-
   unsigned char *cellGhostLevels=0;
   vtkDataArray *temp=0;
   if(cd!=0)
     {
-    temp=cd->GetArray("vtkGhostLevels");
+    temp=cd->GetArray(vtkDataSetAttributes::GhostArrayName());
     }
   if(temp!=0&&temp->GetDataType()==VTK_UNSIGNED_CHAR&&temp->GetNumberOfComponents()==1)
     {
@@ -879,7 +874,8 @@ int vtkUnstructuredGridGeometryFilter::RequestData(
       cellId = cellIter->GetCellId();
       npts = cellIter->GetNumberOfPoints();
       pts = cellIter->GetPointIds()->GetPointer(0);
-      if((cellGhostLevels!=0 && cellGhostLevels[cellId] > updateLevel)||
+      if((cellGhostLevels!=0 &&
+          cellGhostLevels[cellId] & vtkDataSetAttributes::DUPLICATECELL)||
          (this->CellClipping && (cellId < this->CellMinimum ||
                                  cellId > this->CellMaximum)) )
         {
@@ -993,7 +989,10 @@ int vtkUnstructuredGridGeometryFilter::RequestData(
          ||(cellType>=VTK_QUADRATIC_EDGE && cellType<=VTK_QUADRATIC_QUAD)
          ||(cellType==VTK_BIQUADRATIC_QUAD)
          ||(cellType==VTK_QUADRATIC_LINEAR_QUAD)
-         ||(cellType==VTK_BIQUADRATIC_TRIANGLE))
+         ||(cellType==VTK_BIQUADRATIC_TRIANGLE)
+         ||(cellType==VTK_CUBIC_LINE)
+         ||(cellType==VTK_QUADRATIC_POLYGON)
+        )
         {
         vtkDebugMacro(<<"not 3D cell. type="<<cellType);
         // not 3D: just copy it
@@ -1387,6 +1386,11 @@ int vtkUnstructuredGridGeometryFilter::RequestData(
               ++face;
               }
             break;
+          default:
+            vtkErrorMacro(<< "Cell type "
+                          << vtkCellTypes::GetClassNameFromTypeId(cellType)
+                          << "(" << cellType << ")"
+                          << " is not a 3D cell.")
           }
         }
       } //if cell is visible
@@ -1488,6 +1492,7 @@ int vtkUnstructuredGridGeometryFilter::RequestData(
 //  conn->Delete();
 
   output->Squeeze();
+  delete [] cellVis;
   return 1;
 }
 

@@ -33,24 +33,28 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef _pqTestUtility_h
 #define _pqTestUtility_h
 
-#include <QObject>
-#include <QMap>
-#include <QSet>
-#include <QTextStream>
-#include <QFile>
+// Qt includes
 #include <QDir>
+#include <QFile>
+#include <QMap>
+#include <QObject>
+#include <QSet>
 #include <QStringList>
+#include <QTextStream>
 
-#include "QtTestingExport.h"
+// QtTesting includes
 #include "pqEventDispatcher.h"
 #include "pqEventPlayer.h"
+#include "pqEventRecorder.h"
 #include "pqEventTranslator.h"
+
+#include "QtTestingExport.h"
+
 class pqEventObserver;
 class pqEventSource;
 
 /// Organizes basic functionality for regression testing
-class QTTESTING_EXPORT pqTestUtility :
-  public QObject
+class QTTESTING_EXPORT pqTestUtility : public QObject
 {
   Q_OBJECT
 
@@ -62,6 +66,9 @@ public:
 
   /// Get the event dispatcher. Dispatcher is used to play tests back.
   pqEventDispatcher* dispatcher();
+
+  /// Get the event recorder. Recorder is used to record tests.
+  pqEventRecorder* recorder();
 
   /// Get the event player. This the test-file-interpreter (if you will), that
   /// parses the test file and creates events from it that can be dispatched by
@@ -75,12 +82,18 @@ public:
   /// An pqXMLEventSource is automatically added if XML support is enabled.
   /// A pqPythonEventSource is automatically added if Python support is enabled.
   void addEventSource(const QString& fileExtension, pqEventSource* source);
+
+  /// Return a QMap of all the eventSources.
+  QMap<QString, pqEventSource*> eventSources() const;
   
   /// add an event observer for recording files
   /// An pqXMLEventObserver is automatically added if XML support is enabled.
   /// A pqPythonEventObserver is automatically added if Python support is enabled.
   void addEventObserver(const QString& fileExtension, 
                           pqEventObserver* translator);
+
+  /// Return a QMap of all the event Observers.
+  QMap<QString, pqEventObserver*> eventObservers() const;
 
   /// Returns if the utility is currently playing a test.
   bool playingTest() const
@@ -89,36 +102,66 @@ public:
   /// Plays back the test given by the filename(s). This is a blocking call i.e.
   /// it does not return until the test has been played or aborted due to
   /// failure. Returns true if the test played successfully.
-  bool playTests(const QString& filename);
   virtual bool playTests(const QStringList& filenames);
 
   /// start the recording of tests to a file
-  void recordTests(const QString& filename);
+  void recordTests();
+  Q_INVOKABLE void recordTests(const QString& filename);
+  Q_INVOKABLE void recordTestsBySuffix(const QString& suffix);
+
+  /// Add custom object properties, which will be saved during the recording
+  /// and restored before the playback
+  void addObjectStateProperty(QObject* object, const QString& property);
+  QMap<QObject*, QStringList> objectStateProperty() const;
 
   /// add a directory for recording/playback of file dialogs
   void addDataDirectory(const QString& label, const QDir& path);
-
   /// remove a directory for recording/playback of file dialogs
-  void removeDataDirectory(const QString& label);
+  bool removeDataDirectory(const QString& label);
+  /// recover all dataDirectories
+  QMap<QString, QDir> dataDirectory() const;
 
   /// given filename convert to one of the data directories
   QString convertToDataDirectory(const QString& file);
-
   /// give a filename convert from one of the data directories
   QString convertFromDataDirectory(const QString& file);
 
-protected:
-  pqEventDispatcher Dispatcher;
-  pqEventPlayer Player;
-  pqEventTranslator Translator;
-  bool PlayingTest;
+public slots:
+  bool playTests(const QString& filename);
+  void openPlayerDialog();
 
-  QMap<QString, pqEventSource*> EventSources;
+  void stopTests();
+  void stopRecords(int value);
+
+  void onRecordStopped();
+
+signals:
+  void playbackStarted();
+  void playbackStopped();
+  void playbackStarted(const QString& filename);
+  void playbackStopped(const QString& filename, bool error);
+
+private:
+  QMap<QString, QDir>::iterator findBestIterator(const QString& file,
+                                                 QMap<QString, QDir>::iterator startIter);
+  bool objectStatePropertyAlreadyAdded(QObject* object, const QString& property);
+
+protected:
+  pqEventRecorder     Recorder;
+  pqEventDispatcher   Dispatcher;
+  pqEventPlayer       Player;
+  pqEventTranslator   Translator;
+  bool                PlayingTest;
+
+  QIODevice*          File;
+  QString             FileSuffix;
+
+  QMap<QString, pqEventSource*>   EventSources;
   QMap<QString, pqEventObserver*> EventObservers;
 
-  QMap<QString, QDir> DataDirectories;
+  QMap<QString, QDir>          DataDirectories;
+  QMap<QObject*, QStringList>  ObjectStateProperty;
 
 };
 
 #endif // !_pqTestUtility_h
-

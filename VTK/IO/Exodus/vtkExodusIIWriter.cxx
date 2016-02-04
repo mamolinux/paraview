@@ -29,6 +29,8 @@
 #include "vtkFieldData.h"
 #include "vtkCompositeDataSet.h"
 #include "vtkCompositeDataIterator.h"
+#include "vtkMultiBlockDataSet.h"
+#include "vtkDataObjectTreeIterator.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkCellData.h"
 #include "vtkPointData.h"
@@ -41,8 +43,11 @@
 #include "vtkToolkits.h" // for VTK_USE_PARALLEL
 
 #include "vtk_exodusII.h"
-#include <time.h>
 #include <ctype.h>
+#include <map>
+#include <ctime>
+
+
 
 vtkObjectFactoryNewMacro (vtkExodusIIWriter);
 vtkCxxSetObjectMacro (vtkExodusIIWriter, ModelMetadata, vtkModelMetadata);
@@ -80,29 +85,23 @@ vtkExodusIIWriter::vtkExodusIIWriter ()
 
   this->LocalNodeIdMap = 0;
   this->LocalElementIdMap = 0;
-
+  this->TopologyChanged = false;
 }
 
 vtkExodusIIWriter::~vtkExodusIIWriter ()
 {
   this->SetModelMetadata(0); // kill the reference if its there
 
-  if (this->FileName)
-    {
-    delete [] this->FileName;
-    }
-  if (this->BlockIdArrayName)
-    {
-    delete [] this->BlockIdArrayName;
-    }
+  delete [] this->FileName;
+  delete [] this->BlockIdArrayName;
+
   if (this->TimeValues)
     {
     this->TimeValues->Delete ();
     }
-  if (this->BlockElementVariableTruthTable)
-    {
-    delete [] this->BlockElementVariableTruthTable;
-    }
+
+  delete [] this->BlockElementVariableTruthTable;
+
   for (size_t i = 0; i < this->BlockIdList.size (); i ++)
     {
     this->BlockIdList[i]->UnRegister (this);
@@ -140,29 +139,7 @@ int vtkExodusIIWriter::ProcessRequest (
   else if(request->Has(
       vtkStreamingDemandDrivenPipeline::REQUEST_UPDATE_EXTENT()))
     {
-    // get the requested update extent
-    if(!this->TimeValues)
-      {
-      this->TimeValues = vtkDoubleArray::New();
-      vtkInformation *info = inputVector[0]->GetInformationObject(0);
-      double *data = info->Get(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
-      int len = info->Length(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
-      this->TimeValues->SetNumberOfValues (len);
-      for (int i = 0; i < len; i ++)
-        {
-        this->TimeValues->SetValue (i, data[i]);
-        }
-      }
-    if (this->WriteAllTimeSteps)
-      {
-      if(this->TimeValues->GetPointer(0))
-        {
-        double timeReq= this->TimeValues->GetValue(this->CurrentTimeIndex);
-        inputVector[0]->GetInformationObject(0)->Set
-        ( vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEP(),  timeReq);
-        }
-      }
-    return 1;
+    return this->RequestUpdateExtent(request, inputVector, outputVector);
     }
   // generate the data
   else if(request->Has(vtkDemandDrivenPipeline::REQUEST_DATA()))
@@ -190,6 +167,37 @@ int vtkExodusIIWriter::RequestInformation (
     this->NumberOfTimeSteps = 0;
     }
 
+  return 1;
+}
+
+//----------------------------------------------------------------------------
+int vtkExodusIIWriter::RequestUpdateExtent (
+  vtkInformation* vtkNotUsed(request),
+  vtkInformationVector** inputVector,
+  vtkInformationVector* vtkNotUsed(outputVector))
+{
+  // get the requested update extent
+  if(!this->TimeValues)
+    {
+    this->TimeValues = vtkDoubleArray::New();
+    vtkInformation *info = inputVector[0]->GetInformationObject(0);
+    double *data = info->Get(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
+    int len = info->Length(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
+    this->TimeValues->SetNumberOfValues (len);
+    for (int i = 0; i < len; i ++)
+      {
+      this->TimeValues->SetValue (i, data[i]);
+      }
+    }
+  if (this->WriteAllTimeSteps)
+    {
+    if(this->TimeValues->GetPointer(0))
+      {
+      double timeReq= this->TimeValues->GetValue(this->CurrentTimeIndex);
+      inputVector[0]->GetInformationObject(0)->Set
+      ( vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEP(),  timeReq);
+      }
+    }
   return 1;
 }
 
@@ -230,13 +238,14 @@ int vtkExodusIIWriter::RequestData (
   this->WriteData ();
 
   this->CurrentTimeIndex ++;
-  if (this->CurrentTimeIndex >= this->NumberOfTimeSteps)
+  if (this->CurrentTimeIndex >= this->NumberOfTimeSteps ||
+      this->TopologyChanged)
     {
     this->CloseExodusFile ();
     this->CurrentTimeIndex = 0;
     if (this->WriteAllTimeSteps)
       {
-      // Tell the pipeline to start looping.
+      // Tell the pipeline to stop looping.
       request->Set(vtkStreamingDemandDrivenPipeline::CONTINUE_EXECUTING(), 0);
       }
     }
@@ -246,7 +255,21 @@ int vtkExodusIIWriter::RequestData (
     this->CloseExodusFile ();
     }
 
+  int localContinue = request->Get(
+    vtkStreamingDemandDrivenPipeline::CONTINUE_EXECUTING());
+  if (this->GlobalContinueExecuting(localContinue) != localContinue)
+    {
+    // Some other node decided to stop the execution.
+    assert (localContinue == 1);
+    request->Set(vtkStreamingDemandDrivenPipeline::CONTINUE_EXECUTING(), 0);
+    }
   return 1;
+}
+
+//----------------------------------------------------------------------------
+int vtkExodusIIWriter::GlobalContinueExecuting(int localContinueExecution)
+{
+  return localContinueExecution;
 }
 
 //----------------------------------------------------------------------------
@@ -264,6 +287,16 @@ void vtkExodusIIWriter::WriteData ()
   if (this->FlattenedInput.size () != this->NewFlattenedInput.size ())
     {
     newHierarchy = true;
+    }
+
+  // For now, we don't support changing topology even if the writer supports it.
+  // The reader needs to be updated to support changing topology.
+  if (newHierarchy && this->FlattenedInput.size () != 0)
+    {
+    this->TopologyChanged = true;
+    vtkErrorMacro (
+      "Temporal data with changing topology is not yet supported.");
+    return;
     }
 
   // Copies over the new results data in the new objects
@@ -306,12 +339,6 @@ void vtkExodusIIWriter::WriteData ()
     if (!this->WriteInitializationParameters ())
       {
       vtkErrorMacro(<< "vtkExodusIIWriter::WriteData init params");
-      return;
-      }
-
-    if (!this->WriteQARecords ())
-      {
-      vtkErrorMacro("vtkExodusIIWriter::WriteData QA records");
       return;
       }
 
@@ -410,20 +437,50 @@ void vtkExodusIIWriter::StringUppercase(std::string& str)
 //----------------------------------------------------------------------------
 int vtkExodusIIWriter::FlattenHierarchy (vtkDataObject* input, bool& changed)
 {
-  if (input->IsA ("vtkCompositeDataSet"))
+  if (input->IsA ("vtkMultiBlockDataSet"))
     {
-    vtkCompositeDataSet* castObj = vtkCompositeDataSet::SafeDownCast(input);
-    vtkCompositeDataIterator* iter = castObj->NewIterator ();
+    vtkMultiBlockDataSet* castObj = vtkMultiBlockDataSet::SafeDownCast(input);
+    vtkSmartPointer<vtkDataObjectTreeIterator> iter;
+    iter.TakeReference (castObj->NewTreeIterator ());
+    iter->VisitOnlyLeavesOff ();
+    iter->TraverseSubTreeOff ();
+    iter->SkipEmptyNodesOff ();
     for (iter->InitTraversal ();
          !iter->IsDoneWithTraversal ();
          iter->GoToNextItem ())
       {
-      if (!this->FlattenHierarchy (iter->GetCurrentDataObject (), changed))
+      const char *name = iter->GetCurrentMetaData()->Get (vtkCompositeDataSet::NAME());
+      if (name != 0 && strstr (name, "Sets") != 0)
+        {
+        continue;
+        }
+      if (iter->GetCurrentDataObject () && !this->FlattenHierarchy (iter->GetCurrentDataObject (), changed))
         {
         return 0;
         }
       }
-    iter->Delete ();
+    }
+  else if (input->IsA ("vtkCompositeDataSet"))
+    {
+    vtkCompositeDataSet* castObj = vtkCompositeDataSet::SafeDownCast(input);
+    vtkSmartPointer<vtkCompositeDataIterator> iter;
+    iter.TakeReference (castObj->NewIterator ());
+    vtkDataObjectTreeIterator* treeIter = vtkDataObjectTreeIterator::SafeDownCast (castObj);
+    if (treeIter)
+      {
+      treeIter->VisitOnlyLeavesOff ();
+      treeIter->TraverseSubTreeOff ();
+      treeIter->SkipEmptyNodesOff ();
+      }
+    for (iter->InitTraversal ();
+         !iter->IsDoneWithTraversal ();
+         iter->GoToNextItem ())
+      {
+      if (iter->GetCurrentDataObject () && !this->FlattenHierarchy (iter->GetCurrentDataObject (), changed))
+        {
+        return 0;
+        }
+      }
     }
   else if (input->IsA ("vtkDataSet"))
     {
@@ -437,6 +494,7 @@ int vtkExodusIIWriter::FlattenHierarchy (vtkDataObject* input, bool& changed)
       {
       vtkDataSet* castObj = vtkDataSet::SafeDownCast (input);
 
+      output->GetFieldData ()->ShallowCopy (castObj->GetFieldData ());
       output->GetPointData ()->ShallowCopy (castObj->GetPointData ());
       output->GetCellData ()->ShallowCopy (castObj->GetCellData ());
 
@@ -507,7 +565,7 @@ int vtkExodusIIWriter::CreateNewExodusFile()
       }
     else
       {
-      char *myFileName = new char [1024];
+      char *myFileName = new char [VTK_MAXPATH];
       sprintf(myFileName, "%s_%06d", this->FileName, this->CurrentTimeIndex);
       this->fid = ex_create(myFileName, EX_CLOBBER, &compWordSize, &IOWordSize);
       if (fid <= 0)
@@ -521,7 +579,7 @@ int vtkExodusIIWriter::CreateNewExodusFile()
     }
   else
     {
-    char *myFileName = new char [1024];
+    char *myFileName = new char [VTK_MAXPATH];
     if (this->CurrentTimeIndex == 0)
       {
       sprintf(myFileName, "%s.%d.%d", this->FileName, this->NumberOfProcesses, this->MyRank);
@@ -619,7 +677,7 @@ void vtkExodusIIWriter::RemoveGhostCells()
 {
   for (size_t i = 0; i < this->FlattenedInput.size (); i ++)
     {
-    vtkDataArray *da = this->FlattenedInput[i]->GetCellData()->GetArray("vtkGhostLevels");
+    vtkUnsignedCharArray *da = this->FlattenedInput[i]->GetCellGhostArray();
 
     if (da)
       {
@@ -627,15 +685,15 @@ void vtkExodusIIWriter::RemoveGhostCells()
       t->SetInputData(this->FlattenedInput[i]);
       t->ThresholdByLower(0);
       t->SetInputArrayToProcess(
-        0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_CELLS, "vtkGhostLevels");
+        0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_CELLS, vtkDataSetAttributes::GhostArrayName());
 
       t->Update();
 
       this->FlattenedInput[i] = vtkSmartPointer<vtkUnstructuredGrid>(t->GetOutput());
       t->Delete();
 
-      this->FlattenedInput[i]->GetCellData()->RemoveArray("vtkGhostLevels");
-      this->FlattenedInput[i]->GetPointData()->RemoveArray("vtkGhostLevels");
+      this->FlattenedInput[i]->GetCellData()->RemoveArray(vtkDataSetAttributes::GhostArrayName());
+      this->FlattenedInput[i]->GetPointData()->RemoveArray(vtkDataSetAttributes::GhostArrayName());
 
       this->GhostLevel = 1;
       }
@@ -649,7 +707,7 @@ void vtkExodusIIWriter::RemoveGhostCells()
 
 //----------------------------------------------------------------------------
 int vtkExodusIIWriter::CheckParametersInternal (int _NumberOfProcesses, int _MyRank)
- {
+{
    if (!this->FileName)
      {
      vtkErrorMacro("No filename specified.");
@@ -689,29 +747,11 @@ int vtkExodusIIWriter::CheckParametersInternal (int _NumberOfProcesses, int _MyR
     return 0;
     }
 
-  if (!this->GetModelMetadata())
+  // Data (and possibly the topology) is different for every time step so
+  // always create a new metadata.
+  if (!this->CreateDefaultMetadata ())
     {
-    /* TODO recover packed meta data
-    if (vtkModelMetadata::HasMetadata ())
-      {
-      // All the metadata has been packed into field arrays of the ugrid,
-      // probably by the vtkExodusReader or vtkPExodusReader.
-
-      vtkModelMetadata *mmd = vtkModelMetadata::New();
-      mmd->Unpack(this->FlattenedInput[i], 1);
-
-      this->SetModelMetadata(mmd);
-      mmd->Delete();
-      }
-    else if (!this->CreateExodusModel())  // use sensible defaults
-      {
-      return 0;
-      }
-    */
-    if (!this->CreateDefaultMetadata ())
-      {
-      return 0;
-      }
+    return 0;
     }
 
   if (!this->ParseMetadata ())
@@ -750,55 +790,18 @@ int vtkExodusIIWriter::CheckInputArrays ()
     vtkCellData *cd = this->FlattenedInput[i]->GetCellData();
     vtkPointData *pd = this->FlattenedInput[i]->GetPointData();
 
-    // Trying to find block id
-    vtkDataArray *da = 0;
-    if (this->BlockIdArrayName)
+    vtkIntArray *bia = this->GetBlockIdArray (
+      this->BlockIdArrayName, this->FlattenedInput[i]);
+    if (bia)
       {
-      da = cd->GetArray(this->BlockIdArrayName);
-      }
-    if (!da)
-      {
-      da = cd->GetArray("ObjectId");
-      if (da)
-        {
-        this->SetBlockIdArrayName("ObjectId");
-        }
-      else
-        {
-        da = cd->GetArray("ElementBlockIds");
-        if (da)
-          {
-          this->SetBlockIdArrayName("ElementBlockIds");
-          }
-        else
-          {
-          this->SetBlockIdArrayName(0);
-          if ((this->NumberOfProcesses > 1))
-            {
-            // Parallel apps must have a global list of all block IDs, plus a
-            // list of block IDs for each cell.
-            vtkWarningMacro(<< "Attempting to proceed without metadata");
-            }
-          }
-        }
-      }
-
-    if (da)
-      {
-      vtkIntArray *ia = vtkIntArray::SafeDownCast(da);
-      if (!ia)
-        {
-        vtkErrorMacro(<< "vtkExodusIIWriter, block ID array is not an integer array");
-        return 1;
-        }
-      this->BlockIdList[i] = ia;
+      this->BlockIdList[i] = bia;
       this->BlockIdList[i]->Register (this);
       // computing the max known id in order to create unique fill in values below
       for (int j = 0; j < numCells; j ++)
         {
-        if (this->BlockIdList[i]->GetValue (j) > MaxId)
+        if (this->BlockIdList[i]->GetValue (j) > this->MaxId)
           {
-          MaxId = this->BlockIdList[i]->GetValue (j);
+          this->MaxId = this->BlockIdList[i]->GetValue (j);
           }
         }
       }
@@ -809,8 +812,8 @@ int vtkExodusIIWriter::CheckInputArrays ()
       }
 
     // Trying to find global element id
-    da = cd->GetGlobalIds();
-    if (this->WriteOutGlobalElementIdArray && da)
+    vtkDataArray *da = cd->GetGlobalIds();
+    if (da)
       {
       vtkIdTypeArray *ia = vtkIdTypeArray::SafeDownCast(da);
       if (!ia)
@@ -871,7 +874,7 @@ int vtkExodusIIWriter::ConstructBlockInfoMap ()
       ia->SetNumberOfValues (ncells);
       for (int j = 0; j < ncells; j ++)
         {
-        ia->SetValue (j, this->FlattenedInput[i]->GetCellType(j) + MaxId);
+        ia->SetValue (j, this->FlattenedInput[i]->GetCellType(j) + this->MaxId);
         }
 
       // Pretend we had it in the metadata
@@ -880,7 +883,7 @@ int vtkExodusIIWriter::ConstructBlockInfoMap ()
       ia->Delete ();
 
       // Also increment the MaxId so we can keep it unique
-      MaxId += VTK_NUMBER_OF_CELL_TYPES;
+      this->MaxId += VTK_NUMBER_OF_CELL_TYPES;
       }
 
     // Compute all the block information mappings.
@@ -967,7 +970,10 @@ int vtkExodusIIWriter::ConstructBlockInfoMap ()
 int vtkExodusIIWriter::ConstructVariableInfoMaps ()
 {
   // Create the variable info maps.
-  this->NumberOfScalarGlobalArrays = 0;
+  if (this->GlobalVariableMap.empty())
+    {
+    this->NumberOfScalarGlobalArrays = 0;
+    }
   this->NumberOfScalarElementArrays = 0;
   this->NumberOfScalarNodeArrays = 0;
   this->BlockVariableMap.clear ();
@@ -978,9 +984,9 @@ int vtkExodusIIWriter::ConstructVariableInfoMaps ()
     for (int j = 0; j < fd->GetNumberOfArrays (); j ++)
       {
       char *name = 0;
-      if (fd->GetArray(j))
+      if (fd->GetAbstractArray(j))
         {
-        name = fd->GetArray(j)->GetName();
+        name = fd->GetAbstractArray(j)->GetName();
         }
       if (name == 0)
         {
@@ -989,6 +995,10 @@ int vtkExodusIIWriter::ConstructVariableInfoMaps ()
         }
       std::string upper (name);
       this->StringUppercase(upper);
+      if (strncmp(upper.c_str (),"TITLE",5) == 0)
+        {
+        continue;
+        }
       if (strncmp(upper.c_str (),"QA_RECORD",9) == 0)
         {
         continue;
@@ -1001,7 +1011,7 @@ int vtkExodusIIWriter::ConstructVariableInfoMaps ()
         {
         continue;
         }
-      int numComp = fd->GetArray(j)->GetNumberOfComponents ();
+      int numComp = fd->GetAbstractArray(j)->GetNumberOfComponents ();
       std::map<std::string, VariableInfo>::const_iterator iter =
         this->GlobalVariableMap.find (name);
       if (iter == this->GlobalVariableMap.end ())
@@ -1199,6 +1209,8 @@ int vtkExodusIIWriter::CreateDefaultMetadata ()
     {
     return 0;
     }
+
+  this->CreateSetsMetadata(em);
   this->SetModelMetadata(em);
   em->Delete();
 
@@ -1422,6 +1434,177 @@ int vtkExodusIIWriter::CreateBlockVariableMetadata (vtkModelMetadata *em)
   return 1;
 }
 
+int vtkExodusIIWriter::CreateSetsMetadata (vtkModelMetadata* em)
+{
+  bool isASideSet = false;
+  bool isANodeSet = false;
+
+  if (this->OriginalInput->IsA ("vtkMultiBlockDataSet"))
+    {
+    int numNodeSets = 0;
+    int sumNodes = 0;
+    vtkSmartPointer<vtkIntArray> nodeSetIds = vtkSmartPointer<vtkIntArray>::New ();
+    vtkSmartPointer<vtkIntArray> nodeSetSizes = vtkSmartPointer<vtkIntArray>::New ();
+    vtkSmartPointer<vtkIntArray> nodeSetNumDF = vtkSmartPointer<vtkIntArray>::New ();
+    vtkSmartPointer<vtkIntArray> nodeIds = vtkSmartPointer<vtkIntArray>::New ();
+    int numSideSets = 0;
+    int sumSides = 0;
+    vtkSmartPointer<vtkIntArray> sideSetIds = vtkSmartPointer<vtkIntArray>::New ();
+    vtkSmartPointer<vtkIntArray> sideSetSizes = vtkSmartPointer<vtkIntArray>::New ();
+    vtkSmartPointer<vtkIntArray> sideSetNumDF = vtkSmartPointer<vtkIntArray>::New ();
+    vtkSmartPointer<vtkIntArray> sideSetElementList = vtkSmartPointer<vtkIntArray>::New ();
+    vtkSmartPointer<vtkIntArray> sideSetSideList = vtkSmartPointer<vtkIntArray>::New ();
+
+    vtkMultiBlockDataSet* castObj = vtkMultiBlockDataSet::SafeDownCast(this->OriginalInput);
+    vtkSmartPointer<vtkDataObjectTreeIterator> iter;
+    iter.TakeReference (castObj->NewTreeIterator ());
+    iter->VisitOnlyLeavesOff ();
+    iter->TraverseSubTreeOn ();
+    int node_id = 0;
+    int side_id = 0;
+    for (iter->InitTraversal ();
+         !iter->IsDoneWithTraversal ();
+         iter->GoToNextItem ())
+      {
+      const char *name = iter->GetCurrentMetaData()->Get (vtkCompositeDataSet::NAME());
+      if (iter->GetCurrentDataObject ()->IsA ("vtkMultiBlockDataSet"))
+        {
+        isASideSet = (name != 0 && strncmp (name, "Side Sets", 9) == 0);
+        isANodeSet = (name != 0 && strncmp (name, "Node Sets", 9) == 0);
+        }
+      else if (isANodeSet)
+        {
+        numNodeSets ++;
+        const char* id_str = name != 0 ? strstr (name, "ID:") : 0;
+        if (id_str != 0)
+          {
+          id_str += 3;
+          node_id = atoi (id_str);
+          }
+        nodeSetIds->InsertNextTuple1 (node_id);
+        node_id ++; // Make sure the node_id is unique if id_str is invalid
+        vtkUnstructuredGrid* grid = vtkUnstructuredGrid::SafeDownCast (iter->GetCurrentDataObject ());
+        vtkFieldData* field = grid->GetPointData ();
+        vtkIdTypeArray* globalIds = vtkIdTypeArray::SafeDownCast (field ? field->GetArray ("GlobalNodeId") : 0);
+        if (globalIds)
+          {
+          int size = 0;
+          for (int c = 0; c < grid->GetNumberOfCells (); c ++)
+            {
+            vtkCell* cell = grid->GetCell (c);
+            for (int p = 0; p < cell->GetNumberOfPoints (); p ++)
+              {
+              size ++;
+              vtkIdType pointId = cell->GetPointId (p);
+              vtkIdType gid = globalIds->GetValue (pointId);
+              nodeIds->InsertNextTuple1 (gid);
+              // TODO implement distribution factors
+              nodeSetNumDF->InsertNextTuple1 (0);
+              }
+            }
+          nodeSetSizes->InsertNextTuple1 (size);
+          sumNodes += size;
+          }
+        // else
+          // {
+          // vtkErrorMacro ("We have a node set, but it doesn't have GlobalNodeIDs");
+          // }
+        }
+      else if (isASideSet)
+        {
+        numSideSets ++;
+        const char* id_str = name != 0 ? strstr (name, "ID:") : 0;
+        if (id_str != 0)
+          {
+          id_str += 3;
+          side_id = atoi (id_str);
+          }
+        sideSetIds->InsertNextTuple1 (side_id);
+        side_id ++; // Make sure the side_id is unique if id_str is invalid
+        vtkUnstructuredGrid* grid = vtkUnstructuredGrid::SafeDownCast (iter->GetCurrentDataObject ());
+        vtkFieldData* field = grid->GetCellData ();
+        vtkIdTypeArray* sourceElement = vtkIdTypeArray::SafeDownCast (field ? field->GetArray ("SourceElementId") : 0);
+        vtkIntArray* sourceSide = vtkIntArray::SafeDownCast (field ? field->GetArray ("SourceElementSide") : 0);
+        if (sourceElement && sourceSide)
+          {
+          int cells = grid->GetNumberOfCells ();
+          for (int c = 0; c < cells; c ++)
+            {
+            sideSetElementList->InsertNextTuple1 (sourceElement->GetValue (c) + 1);
+            switch (GetElementType (sourceElement->GetValue (c) + 1))
+              {
+              case VTK_WEDGE:
+                {
+                int wedgeMapping[5] = {3, 4, 0, 1, 2};
+                sideSetSideList->InsertNextTuple1 (wedgeMapping[sourceSide->GetValue (c)] + 1);
+                break;
+                }
+              case VTK_HEXAHEDRON:
+                {
+                int hexMapping[6] = {3, 1, 0, 2, 4, 5};
+                sideSetSideList->InsertNextTuple1 (hexMapping[sourceSide->GetValue (c)] + 1);
+                break;
+                }
+              default:
+                sideSetSideList->InsertNextTuple1 (sourceSide->GetValue (c) + 1);
+              }
+            // TODO implement distribution factors
+            sideSetNumDF->InsertNextTuple1 (0);
+            }
+          sideSetSizes->InsertNextTuple1 (cells);
+          sumSides += cells;
+          }
+        // else
+          // {
+          // vtkErrorMacro ("We have a side set, but it doesn't have SourceElementId or SourceElementSide");
+          // }
+        }
+      }
+
+    em->SetNumberOfNodeSets (numNodeSets);
+    em->SetSumNodesPerNodeSet (sumNodes);
+
+    int *nodeSetIds_a = new int[nodeSetIds->GetNumberOfTuples ()];
+    memcpy (nodeSetIds_a, nodeSetIds->GetPointer (0), nodeSetIds->GetNumberOfTuples () * sizeof(int));
+    em->SetNodeSetIds (nodeSetIds_a);
+
+    int *nodeSetSizes_a = new int[nodeSetSizes->GetNumberOfTuples ()];
+    memcpy (nodeSetSizes_a, nodeSetSizes->GetPointer (0), nodeSetSizes->GetNumberOfTuples () * sizeof(int));
+    em->SetNodeSetSize (nodeSetSizes_a);
+
+    int *nodeSetNumDF_a = new int[nodeSetNumDF->GetNumberOfTuples ()];
+    memcpy (nodeSetNumDF_a, nodeSetNumDF->GetPointer (0), nodeSetNumDF->GetNumberOfTuples () * sizeof(int));
+    em->SetNodeSetNumberOfDistributionFactors (nodeSetNumDF_a);
+
+    int *nodeIds_a = new int[nodeIds->GetNumberOfTuples ()];
+    memcpy (nodeIds_a, nodeIds->GetPointer (0), nodeIds->GetNumberOfTuples() * sizeof(int));
+    em->SetNodeSetNodeIdList (nodeIds_a);
+
+    em->SetNumberOfSideSets (numSideSets);
+    em->SetSumSidesPerSideSet (sumSides);
+
+    int *sideSetIds_a = new int[sideSetIds->GetNumberOfTuples ()];
+    memcpy (sideSetIds_a, sideSetIds->GetPointer (0), sideSetIds->GetNumberOfTuples() * sizeof(int));
+    em->SetSideSetIds (sideSetIds_a);
+
+    int *sideSetSizes_a = new int[sideSetSizes->GetNumberOfTuples ()];
+    memcpy (sideSetSizes_a, sideSetSizes->GetPointer (0), sideSetSizes->GetNumberOfTuples() * sizeof(int));
+    em->SetSideSetSize (sideSetSizes_a);
+
+    int *sideSetNumDF_a = new int[sideSetNumDF->GetNumberOfTuples ()];
+    memcpy (sideSetNumDF_a, sideSetNumDF->GetPointer (0), sideSetNumDF->GetNumberOfTuples() * sizeof(int));
+    em->SetSideSetNumDFPerSide (sideSetNumDF_a);
+
+    int *sideSetElementList_a = new int[sideSetElementList->GetNumberOfTuples ()];
+    memcpy (sideSetElementList_a, sideSetElementList->GetPointer (0), sideSetElementList->GetNumberOfTuples() * sizeof(int));
+    em->SetSideSetElementList (sideSetElementList_a);
+
+    int *sideSetSideList_a = new int[sideSetSideList->GetNumberOfTuples ()];
+    memcpy (sideSetSideList_a, sideSetSideList->GetPointer (0), sideSetSideList->GetNumberOfTuples() * sizeof(int));
+    em->SetSideSetSideList (sideSetSideList_a);
+    }
+  return 1;
+}
 
 //----------------------------------------------------------------------------
 int vtkExodusIIWriter::ParseMetadata ()
@@ -1464,33 +1647,6 @@ int vtkExodusIIWriter::WriteInitializationParameters()
   int rc = ex_put_init(this->fid, title, dim, this->NumPoints, this->NumCells,
                        numBlocks, nnsets, nssets);
   return rc >= 0;
-}
-//
-//---------------------------------------------------------
-// Initialization, QA, Title, information records
-//---------------------------------------------------------
-int vtkExodusIIWriter::WriteQARecords()
-{
-  vtkModelMetadata *em = this->GetModelMetadata();
-
-  int nrecs = em->GetNumberOfQARecords();
-
-  if (nrecs > 0)
-    {
-    typedef char *p4[4];
-
-    p4 *qarecs = new p4 [nrecs];
-
-    for (int i=0; i<nrecs; i++)
-      {
-      em->GetQARecord(i, &qarecs[i][0], &qarecs[i][1], &qarecs[i][2], &qarecs[i][3]);
-      }
-    ex_put_qa(this->fid, nrecs, qarecs);
-
-    delete [] qarecs;
-    }
-
-  return 1;
 }
 
 //----------------------------------------------------------------------------
@@ -1640,7 +1796,9 @@ int vtkExodusIIWriter::WriteBlockInformation()
     int numNodes = blockIter->second.NodesPerElement;
 
     int numPoints;
-    if (numNodes == 0)
+    if (numNodes == 0 &&
+        // Number of elements is 0 if all data is on one process
+        numElts > 0)
       {
       numPoints = blockIter->second.EntityNodeOffsets[numElts - 1]
                 + blockIter->second.EntityCounts[numElts - 1];
@@ -1760,7 +1918,8 @@ int vtkExodusIIWriter::WriteBlockInformation()
        blockIter ++)
     {
     char *name = vtkExodusIIWriter::GetCellTypeName (blockIter->second.Type);
-    if (blockIter->second.NodesPerElement == 0)
+    if (blockIter->second.NodesPerElement == 0 &&
+        blockIter->second.NumElements > 0)
       {
       int numElts = blockIter->second.NumElements;
       int numPoints = blockIter->second.EntityNodeOffsets[numElts - 1]
@@ -1828,11 +1987,8 @@ int vtkExodusIIWriter::WriteBlockInformation()
 
   for (size_t n = 0; n < nblocks; n ++)
     {
-    if (connectivity[n])
-      {
-      delete [] connectivity[n];
-      }
-    if (this->PassDoubles && attributesD[n])
+    delete [] connectivity[n];
+    if (this->PassDoubles)
       {
       delete [] attributesD[n];
       }
@@ -2196,7 +2352,7 @@ std::string vtkExodusIIWriter::CreateNameForScalarArray(
       s = s.substr (0, MAX_STR_LENGTH - 11);
       }
     // assume largest for 32 bit decimal representation
-    char n[10];
+    char n[11];
     sprintf (n, "%10d", component);
     s.append (n);
     return s;
@@ -2298,11 +2454,12 @@ int vtkExodusIIWriter::WriteNodeSetInformation()
 
   int *emNsSize = em->GetNodeSetSize();
   int *emNumDF = em->GetNodeSetNumberOfDistributionFactors();
-  int *emIdIdx = em->GetNodeSetNodeIdListIndex();
-  int *emDFIdx = em->GetNodeSetDistributionFactorIndex();
 
   int nextId = 0;
   int nextDF = 0;
+
+  int *ids = em->GetNodeSetNodeIdList();
+  float *df = em->GetNodeSetDistributionFactors();
 
   for (i=0; i<nnsets; i++)
     {
@@ -2312,35 +2469,32 @@ int vtkExodusIIWriter::WriteNodeSetInformation()
     nsIdIdx[i] = nextId;
     nsDFIdx[i] = nextDF;
 
-    int *ids = em->GetNodeSetNodeIdList() + emIdIdx[i];
-    float *df = em->GetNodeSetDistributionFactors() + emDFIdx[i];
-
     for (j=0; j< emNsSize[i]; j++)
       {
-      // Have to check if this node is still in the ugrid.
-      // It may have been deleted since the ExodusModel was created.
-
-      int lid = this->GetNodeLocalId(ids[j]);
+      int lid = this->GetNodeLocalId(*ids);
+      ids ++;
 
       if (lid < 0) continue;
 
       nsSize[i]++;
       idBuf[nextId++] = lid + 1;
 
-      if (emNumDF[i] > 0)
+      if (*emNumDF > 0)
         {
         nsNumDF[i]++;
 
         if (this->PassDoubles)
           {
-          dfBufD[nextDF++] = (double)df[j];
+          dfBufD[nextDF++] = (double)*df;
           }
         else
           {
-          dfBuf[nextDF++] = df[j];
+          dfBuf[nextDF++] = *df;
           }
         }
       }
+      df ++;
+      emNumDF ++;
     }
 
   if (this->PassDoubles)
@@ -2359,8 +2513,8 @@ int vtkExodusIIWriter::WriteNodeSetInformation()
   delete [] nsIdIdx;
   delete [] nsDFIdx;
   delete [] idBuf;
-  if (dfBuf) delete [] dfBuf;
-  else if (dfBufD) delete [] dfBufD;
+  delete [] dfBuf;
+  delete [] dfBufD;
 
   return (rc >= 0);
 }
@@ -2397,6 +2551,26 @@ vtkIdType vtkExodusIIWriter::GetElementLocalId(vtkIdType id)
     {
       return mapit->second;
     }
+}
+
+int vtkExodusIIWriter::GetElementType(vtkIdType id)
+{
+  for (size_t i = 0; i < this->FlattenedInput.size (); i ++)
+    {
+    if (this->GlobalElementIdList[i])
+      {
+      vtkIdType ncells = this->FlattenedInput[i]->GetNumberOfCells();
+      for (vtkIdType j=0; j<ncells; j++)
+        {
+        vtkIdType gid = this->GlobalElementIdList[i][j];
+        if (gid == id)
+          {
+          return this->FlattenedInput[i]->GetCellType (j);
+          }
+        }
+      }
+    }
+  return -1;
 }
 
 //-----------------------------------------------------------------------
@@ -2458,11 +2632,14 @@ int vtkExodusIIWriter::WriteSideSetInformation()
     }
 
   int *emSsSize = em->GetSideSetSize();
-  int *emIdIdx = em->GetSideSetListIndex();
   int *emDFIdx = em->GetSideSetDistributionFactorIndex();
 
   int nextId = 0;
   int nextDF = 0;
+
+  int *ids = em->GetSideSetElementList();
+  int *sides = em->GetSideSetSideList();
+  int *numDFPerSide = em->GetSideSetNumDFPerSide();
 
   for (i=0; i<nssets; i++)
     {
@@ -2474,10 +2651,6 @@ int vtkExodusIIWriter::WriteSideSetInformation()
 
     if (emSsSize[i] == 0) continue;
 
-    int *ids = em->GetSideSetElementList() + emIdIdx[i];
-    int *sides = em->GetSideSetSideList() + emIdIdx[i];
-
-    int *numDFPerSide = em->GetSideSetNumDFPerSide() + emIdIdx[i];
     float *df = NULL;
 
     if (ndf > 0)
@@ -2490,31 +2663,33 @@ int vtkExodusIIWriter::WriteSideSetInformation()
       // Have to check if this element is still in the ugrid.
       // It may have been deleted since the ExodusModel was created.
 
-      int lid = this->GetElementLocalId(ids[j]);
+      int lid = this->GetElementLocalId(*ids);
+      ids ++;
 
       if (lid >= 0)
         {
         ssSize[i]++;
 
         idBuf[nextId] = lid+1;
-        sideBuf[nextId] = sides[j];
+        sideBuf[nextId] = *sides;
+        sides ++;
 
         nextId++;
 
-        if (numDFPerSide[j] > 0)
+        if (*numDFPerSide > 0)
           {
-          ssNumDF[i] += numDFPerSide[j];
+          ssNumDF[i] += *numDFPerSide;
 
           if (this->PassDoubles)
             {
-            for (k=0; k < numDFPerSide[j]; k++)
+            for (k=0; k < *numDFPerSide; k++)
               {
               dfBufD[nextDF++] = (double)df[k];
               }
             }
           else
             {
-            for (k=0; k < numDFPerSide[j]; k++)
+            for (k=0; k < *numDFPerSide; k++)
               {
               dfBuf[nextDF++] = df[k];
               }
@@ -2522,7 +2697,8 @@ int vtkExodusIIWriter::WriteSideSetInformation()
           }
         }
 
-      if (df) df += numDFPerSide[j];
+      if (df) df += *numDFPerSide;
+      numDFPerSide ++;
       }
     }
 
@@ -2543,8 +2719,8 @@ int vtkExodusIIWriter::WriteSideSetInformation()
   delete [] ssDFIdx;
   delete [] idBuf;
   delete [] sideBuf;
-  if (dfBuf) delete [] dfBuf;
-  else if (dfBufD) delete [] dfBufD;
+  delete [] dfBuf;
+  delete [] dfBufD;
 
   return rc >= 0;
 }
@@ -2991,4 +3167,73 @@ int vtkExodusIIWriter::WriteNextTimeStep()
 void vtkExodusIIWriter::CheckBlockInfoMap()
 {
   // no op for serial version
+}
+
+bool vtkExodusIIWriter::SameTypeOfCells (vtkIntArray* cellToBlockId,
+                                         vtkUnstructuredGrid* input)
+{
+  if(cellToBlockId->GetNumberOfComponents () != 1 ||
+      cellToBlockId->GetNumberOfTuples () != input->GetNumberOfCells())
+    {
+    return false;
+    }
+  std::map<int, int> blockIdToCellType;
+  for (vtkIdType cellId = 0; cellId < cellToBlockId->GetNumberOfTuples ();
+       ++cellId)
+    {
+    vtkIdType blockId = cellToBlockId->GetValue(cellId);
+    std::map<int, int>::iterator it = blockIdToCellType.find(blockId);
+    if (it == blockIdToCellType.end())
+      {
+      blockIdToCellType[blockId] = input->GetCellType(cellId);
+      }
+    else
+      {
+      if (it->second != input->GetCellType(cellId))
+        {
+        return false;
+        }
+      }
+    }
+  return true;
+}
+
+vtkIntArray* vtkExodusIIWriter::GetBlockIdArray (
+  const char* name, vtkUnstructuredGrid* input)
+{
+  vtkDataArray *da = 0;
+  vtkCellData *cd = input->GetCellData();
+  if (name)
+    {
+    da = cd->GetArray(name);
+    }
+  if (!da)
+    {
+    name = "ObjectId";
+    da = cd->GetArray(name);
+    if (!da)
+      {
+      name = "ElementBlockIds";
+      da = cd->GetArray(name);
+      }
+    }
+  if (da)
+    {
+    vtkIntArray *ia = vtkIntArray::SafeDownCast(da);
+    if (ia != 0 && vtkExodusIIWriter::SameTypeOfCells (ia, input))
+      {
+      this->SetBlockIdArrayName(name);
+      return ia;
+      }
+    }
+  this->SetBlockIdArrayName(0);
+  if ((this->NumberOfProcesses > 1) &&
+      // you don't have metadata but you have some tuples.
+      cd->GetNumberOfTuples() > 0)
+    {
+    // Parallel apps must have a global list of all block IDs, plus a
+    // list of block IDs for each cell.
+    vtkWarningMacro(<< "Attempting to proceed without metadata");
+    }
+  return 0;
 }

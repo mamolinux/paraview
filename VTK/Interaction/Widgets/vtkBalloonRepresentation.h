@@ -49,8 +49,8 @@
 // vtkBalloonWidget
 
 
-#ifndef __vtkBalloonRepresentation_h
-#define __vtkBalloonRepresentation_h
+#ifndef vtkBalloonRepresentation_h
+#define vtkBalloonRepresentation_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
@@ -69,7 +69,7 @@ class vtkTexture;
 class vtkPoints;
 class vtkPolyData;
 class vtkPolyDataMapper2D;
-class vtkActor2D;
+class vtkTexturedActor2D;
 
 class VTKINTERACTIONWIDGETS_EXPORT vtkBalloonRepresentation : public vtkWidgetRepresentation
 {
@@ -193,7 +193,7 @@ protected:
   vtkPolyData         *TexturePolyData;
   vtkPoints           *TexturePoints;
   vtkPolyDataMapper2D *TextureMapper;
-  vtkActor2D          *TextureActor;
+  vtkTexturedActor2D  *TextureActor;
   vtkProperty2D       *ImageProperty;
 
   // The frame

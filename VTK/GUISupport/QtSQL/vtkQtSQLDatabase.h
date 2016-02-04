@@ -22,17 +22,17 @@
 // .SECTION Description
 // Implements a vtkSQLDatabase using an underlying Qt QSQLDatabase.
 
-#ifndef __vtkQtSQLDatabase_h
-#define __vtkQtSQLDatabase_h
+#ifndef vtkQtSQLDatabase_h
+#define vtkQtSQLDatabase_h
 
 // Check for Qt SQL module before defining this class.
-#include <qglobal.h>
+#include <qglobal.h> // Needed to check if SQL is available
 #if (QT_EDITION & QT_MODULE_SQL)
 
-#include "vtkGUISupportQtSQLModule.h"
+#include "vtkGUISupportQtSQLModule.h" // For export macro
 #include "vtkSQLDatabase.h"
 
-#include <QtSql/QSqlDatabase>
+#include <QtSql/QSqlDatabase> // For the database member
 
 class vtkSQLQuery;
 class vtkStringArray;
@@ -121,7 +121,7 @@ public:
 
   // Description:
   // The port used for connecting to the database.
-  vtkSetClampMacro(Port, int, 0, VTK_INT_MAX);
+  vtkSetClampMacro(Port, int, 0, 65535);
   vtkGetMacro(Port, int);
 
   // Description:
@@ -173,5 +173,5 @@ private:
 };
 
 #endif // (QT_EDITION & QT_MODULE_SQL)
-#endif // __vtkQtSQLDatabase_h
+#endif // vtkQtSQLDatabase_h
 

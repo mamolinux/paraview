@@ -23,7 +23,7 @@
 
 /*========================================================================
  For general information about using VTK and Qt, see:
- http://www.trolltech.com/products/3rdparty/vtksupport.html
+ http://www.vtk.org/Wiki/VTK/Examples/Cxx#Qt
 =========================================================================*/
 
 #ifdef _MSC_VER
@@ -43,21 +43,18 @@
 #include "qpainter.h"
 #include "qsignalmapper.h"
 #include "qtimer.h"
-#include "vtkRenderingOpenGLModule.h"
+#include "vtkRenderingOpenGLConfigure.h"
 #if defined(Q_WS_X11)
 #include "qx11info_x11.h"
 #endif
 
-#if defined(Q_WS_WIN)
+#if defined(Q_OS_WIN)
 # include <windows.h>
 # include <QSysInfo>
 #endif
 
 #include "vtkInteractorStyleTrackballCamera.h"
 #include "vtkRenderWindow.h"
-#if defined(QVTK_USE_CARBON)
-#  include "vtkCarbonRenderWindow.h"
-#endif
 #include "vtkCommand.h"
 #include "vtkOStrStreamWrapper.h"
 #include "vtkObjectFactory.h"
@@ -104,11 +101,6 @@ QVTKWidget::QVTKWidget(QWidget* p, Qt::WindowFlags f)
   this->mCachedImage->SetOrigin(0,0,0);
   this->mCachedImage->SetSpacing(1,1,1);
 
-#if defined(QVTK_USE_CARBON)
-  this->DirtyRegionHandler = 0;
-  this->DirtyRegionHandlerUPP = 0;
-#endif
-
   mIrenAdapter = new QVTKInteractorAdapter(this);
 
 }
@@ -122,10 +114,7 @@ QVTKWidget::~QVTKWidget()
 
   this->mCachedImage->Delete();
 
-  if(mPaintEngine)
-    {
-    delete mPaintEngine;
-    }
+  delete mPaintEngine;
 }
 
 // ----------------------------------------------------------------------------
@@ -134,6 +123,7 @@ void QVTKWidget::SetUseTDx(bool useTDx)
   if(useTDx!=this->UseTDx)
     {
     this->UseTDx=useTDx;
+
     if(this->UseTDx)
       {
 #if defined(VTK_USE_TDX) && defined(Q_WS_X11)
@@ -270,27 +260,6 @@ void QVTKWidget::SetRenderWindow(vtkRenderWindow* w)
       this->mRenWin->AddObserver(vtkCommand::RenderEvent,
         this, &QVTKWidget::renderEventCallback);
     }
-
-#if defined(QVTK_USE_CARBON)
-  if(mRenWin && !this->DirtyRegionHandlerUPP)
-    {
-    this->DirtyRegionHandlerUPP = NewEventHandlerUPP(QVTKWidget::DirtyRegionProcessor);
-    static EventTypeSpec events[] = { {'cute', 20}, {'Cute', 20} };
-    // kEventClassQt, kEventQtRequestWindowChange from qt_mac_p.h
-    // Suggested by Sam Magnuson at Trolltech as best portabile hack
-    // around Apple's missing functionality in HI Toolbox.
-    InstallEventHandler(GetApplicationEventTarget(), this->DirtyRegionHandlerUPP,
-                        GetEventTypeCount(events), events,
-                        reinterpret_cast<void*>(this), &this->DirtyRegionHandler);
-    }
-  else if(!mRenWin && this->DirtyRegionHandlerUPP)
-    {
-    RemoveEventHandler(this->DirtyRegionHandler);
-    DisposeEventHandlerUPP(this->DirtyRegionHandlerUPP);
-    this->DirtyRegionHandler = 0;
-    this->DirtyRegionHandlerUPP = 0;
-    }
-#endif
 }
 
 
@@ -395,6 +364,19 @@ bool QVTKWidget::event(QEvent* e)
       if(isVisible())
         {
         this->mRenWin->Start();
+        }
+      }
+    }
+  else if(e->type() == QEvent::TouchBegin ||
+          e->type() == QEvent::TouchUpdate ||
+          e->type() == QEvent::TouchEnd)
+    {
+    if(this->mRenWin)
+      {
+      mIrenAdapter->ProcessEvent(e, this->mRenWin->GetInteractor());
+      if (e->isAccepted())
+        {
+        return true;
         }
       }
     }
@@ -812,7 +794,7 @@ void QVTKWidget::x11_setup_window()
 #endif
 }
 
-#if defined(Q_WS_WIN)
+#if defined(Q_OS_WIN)
 bool QVTKWidget::winEvent(MSG* msg, long*)
 {
   // Starting with Windows Vista, Microsoft introduced WDDM.
@@ -821,27 +803,22 @@ bool QVTKWidget::winEvent(MSG* msg, long*)
   if(msg->message == WM_PAINT &&
     QSysInfo::windowsVersion() >= QSysInfo::WV_VISTA)
     {
-    InvalidateRect(this->winId(), NULL, FALSE);
+    InvalidateRect((HWND)this->winId(), NULL, FALSE);
+    }
+  return false;
+}
+
+#if QT_VERSION >= 0x050000
+bool QVTKWidget::nativeEvent(const QByteArray& eventType, void* message, long* result)
+{
+  if (eventType == "windows_generic_MSG")
+    {
+    winEvent((MSG*)message, result);
     }
   return false;
 }
 #endif
-
-#if defined (QVTK_USE_CARBON)
-OSStatus QVTKWidget::DirtyRegionProcessor(EventHandlerCallRef, EventRef event, void* wid)
-{
-  QVTKWidget* widget = reinterpret_cast<QVTKWidget*>(wid);
-  UInt32 event_kind = GetEventKind(event);
-  UInt32 event_class = GetEventClass(event);
-  if((event_class == 'cute' || event_class == 'Cute') && event_kind == 20)
-    {
-    static_cast<vtkCarbonRenderWindow*>(widget->GetRenderWindow())->UpdateGLRegion();
-    }
-  return eventNotHandledErr;
-}
-
 #endif
-
 
 //-----------------------------------------------------------------------------
 bool QVTKWidget::paintCachedImage()

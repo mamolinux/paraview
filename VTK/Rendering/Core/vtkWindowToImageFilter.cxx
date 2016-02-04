@@ -133,6 +133,30 @@ void vtkWindowToImageFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "FixBoundary: " << this->FixBoundary << endl;
 }
 
+//----------------------------------------------------------------------------
+void vtkWindowToImageFilter::SetViewport(double a1, double a2, double a3, double a4)
+{
+#define CLAMP(_x, _min, _max) _x = _x < _min ? _min : (_x > _max ? _max : _x)
+  CLAMP(a1, 0., 1.);
+  CLAMP(a2, 0., 1.);
+  CLAMP(a3, 0., 1.);
+  CLAMP(a4, 0., 1.);
+  vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting Viewport to (" << a1 << "," << a2 << "," << a3 << "," << a4 << ")");
+  if ((this->Viewport[0] != a1) || (this->Viewport[1] != a2) || (this->Viewport[2] != a3) || (this->Viewport[3] != a4))
+    {
+    this->Viewport[0] = a1;
+    this->Viewport[1] = a2;
+    this->Viewport[2] = a3;
+    this->Viewport[3] = a4;
+    this->Modified();
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkWindowToImageFilter::SetViewport(double vp[4])
+{
+  this->SetViewport(vp[0], vp[1], vp[2], vp[3]);
+}
 
 //----------------------------------------------------------------------------
 // This method returns the largest region that can be generated.
@@ -147,11 +171,17 @@ void vtkWindowToImageFilter::RequestInformation (
     return;
     }
 
-  if(this->Magnification > 1 &&
+  int tileScale[2];
+  this->Input->GetTileScale(tileScale);
+  int magTileScale[2] = {tileScale[0] * this->Magnification,
+                         tileScale[1] * this->Magnification};
+
+  if((magTileScale[0] > 1 || magTileScale[1] > 1) &&
      (this->Viewport[0] != 0 || this->Viewport[1] != 0 ||
       this->Viewport[2] != 1 || this->Viewport[3] != 1))
     {
-    vtkWarningMacro(<<"Viewport extents are not used when Magnification > 1");
+    vtkWarningMacro(<<"Viewport extents are not used when Magnification > 1 "
+                    "or tiled displays are used.");
     this->Viewport[0] = 0;
     this->Viewport[1] = 0;
     this->Viewport[2] = 1;
@@ -236,10 +266,13 @@ void vtkWindowToImageFilter::RequestData(
     return;
     }
 
-  int outIncrY;
-  int size[2],winsize[2];
-  int idxY, rowSize;
-  int i;
+  vtkRenderWindow *renWin = vtkRenderWindow::SafeDownCast(this->Input);
+  if (!renWin)
+    {
+    vtkWarningMacro(
+      "The window passed to window to image should be a RenderWindow or one of its subclasses");
+    return;
+    }
 
   if (! ((out->GetScalarType() == VTK_UNSIGNED_CHAR &&
         (this->InputBufferType == VTK_RGB || this->InputBufferType == VTK_RGBA)) ||
@@ -249,27 +282,36 @@ void vtkWindowToImageFilter::RequestData(
     return;
     }
 
-  // get the size of the render window
-  winsize[0] = this->Input->GetSize()[0];
-  winsize[1] = this->Input->GetSize()[1];
+  int tileScale[2];
+  this->Input->GetTileScale(tileScale);
+  int magTileScale[2] = {this->Magnification * tileScale[0],
+                         this->Magnification * tileScale[1]};
 
-  size[0] = int(this->Viewport[2]* winsize[0] + 0.5)
-            - int(this->Viewport[0]* winsize[0]);
-  size[1] = int(this->Viewport[3]* winsize[1] + 0.5)
-            - int(this->Viewport[1]* winsize[1]);
+  int tileSize[2] = {this->Input->GetActualSize()[0],
+                     this->Input->GetActualSize()[1]};
 
-  rowSize = size[0]*out->GetNumberOfScalarComponents();
-  outIncrY = size[0]*this->Magnification*out->GetNumberOfScalarComponents();
+  // This is the size of the window with all tiles accounted for:
+  int winSize[2] = {this->Input->GetSize()[0], this->Input->GetSize()[1]};
 
-  float *viewAngles;
-  double *windowCenters;
-  vtkRenderWindow *renWin = vtkRenderWindow::SafeDownCast(this->Input);
-  if (!renWin)
+  int imageBounds[4] =
     {
-    vtkWarningMacro(
-      "The window passed to window to image should be a RenderWindow or one of its subclasses");
-    return;
-    }
+    int(this->Viewport[0] * tileSize[0]),
+    int(this->Viewport[1] * tileSize[1]),
+    int(this->Viewport[2] * tileSize[0] + 0.5) - 1,
+    int(this->Viewport[3] * tileSize[1] + 0.5) - 1
+    };
+
+  int vpSize[2] = {imageBounds[2] - imageBounds[0] + 1,
+                   imageBounds[3] - imageBounds[1] + 1};
+
+  int imageSize[2] = {vpSize[0] * magTileScale[0],
+                      vpSize[1] * magTileScale[1]};
+
+  int inIncrY = vpSize[0];
+  inIncrY *= (this->InputBufferType == VTK_RGB) ? 3 :
+    ((this->InputBufferType == VTK_RGBA) ? 4 : 1);
+
+  int outIncrY = imageSize[0] * out->GetNumberOfScalarComponents();
 
   vtkRendererCollection *rc = renWin->GetRenderers();
   vtkRenderer *aren;
@@ -278,12 +320,12 @@ void vtkWindowToImageFilter::RequestData(
 
   // for each renderer
   vtkCamera **cams = new vtkCamera *[numRenderers];
-  viewAngles = new float [numRenderers];
-  windowCenters = new double [numRenderers*2];
+  float* viewAngles = new float [numRenderers];
+  double* windowCenters = new double [numRenderers*2];
   double *parallelScale = new double [numRenderers];
   vtkCollectionSimpleIterator rsit;
   rc->InitTraversal(rsit);
-  for (i = 0; i < numRenderers; ++i)
+  for (int i = 0; i < numRenderers; ++i)
     {
     aren = rc->GetNextRenderer(rsit);
     cams[i] = aren->GetActiveCamera();
@@ -292,95 +334,79 @@ void vtkWindowToImageFilter::RequestData(
     viewAngles[i] = cams[i]->GetViewAngle();
     parallelScale[i] = cams[i]->GetParallelScale();
     cam = cams[i]->NewInstance();
-    cam->SetPosition(cams[i]->GetPosition());
-    cam->SetFocalPoint(cams[i]->GetFocalPoint());
-    cam->SetViewUp(cams[i]->GetViewUp());
-    cam->SetClippingRange(cams[i]->GetClippingRange());
-    cam->SetParallelProjection(cams[i]->GetParallelProjection());
-    cam->SetFocalDisk(cams[i]->GetFocalDisk());
-    cam->SetUserTransform(cams[i]->GetUserTransform());
-    cam->SetUseHorizontalViewAngle(cams[i]->GetUseHorizontalViewAngle());
-    cam->SetViewShear(cams[i]->GetViewShear());
-    cam->SetModelTransformMatrix(cams[i]->GetModelTransformMatrix());
-    cam->SetEyeTransformMatrix(cams[i]->GetEyeTransformMatrix());
-    cam->SetUseOffAxisProjection(cams[i]->GetUseOffAxisProjection());
-    cam->SetScreenBottomLeft(cams[i]->GetScreenBottomLeft());
-    cam->SetScreenBottomRight(cams[i]->GetScreenBottomRight());
-    cam->SetScreenTopRight(cams[i]->GetScreenTopRight());
-    cam->SetEyeSeparation(cams[i]->GetEyeSeparation());
-    double eyePos[3];
-    cams[i]->GetEyePosition(eyePos);
-    cam->SetEyePosition(eyePos);
+    cam->ShallowCopy(cams[i]);
     aren->SetActiveCamera(cam);
     }
 
   // render each of the tiles required to fill this request
-  this->Input->SetTileScale(this->Magnification);
+  this->Input->SetTileScale(magTileScale);
   this->Input->GetSize();
 
   //this->Rescale2DActors();
-  int x, y;
 
-  int num_iterations = this->Magnification;
+  int num_iterations[2] = {magTileScale[0], magTileScale[1]};
   bool overlap_viewports = false;
-  if (this->Magnification > 1 && this->FixBoundary &&
-    winsize[0] >= 50 && winsize[1] >= 50)
+  if (this->FixBoundary)
     {
-    num_iterations++;
-    overlap_viewports = true;
+    if ((magTileScale[0] > 1 || magTileScale[1] > 1) && winSize[0] >= 50)
+      {
+      ++num_iterations[0];
+      ++num_iterations[1];
+      overlap_viewports = true;
+      }
     }
 
-  // Precompute the tile viewport for each iteration.
-  double *viewports = new double[4*num_iterations*num_iterations];
-  for (y = 0; y < num_iterations; y++)
+  // Precompute the tile this->Viewport for each iteration.
+  double *viewports = new double[4 * num_iterations[0] * num_iterations[1]];
+  for (int y = 0; y < num_iterations[1]; y++)
     {
-    for (x = 0; x < num_iterations; x++)
+    for (int x = 0; x < num_iterations[0]; x++)
       {
-      double* cur_viewport = &viewports[ (num_iterations*y + x)*4 ];
-      cur_viewport[0] = static_cast<double>(x)/this->Magnification;
-      cur_viewport[1] = static_cast<double>(y)/this->Magnification;
-      cur_viewport[2] = (x+1.0)/this->Magnification;
-      cur_viewport[3] = (y+1.0)/this->Magnification;
+      double* cur_viewport = &viewports[(num_iterations[1] * y + x) * 4];
+      cur_viewport[0] = static_cast<double>(x) / magTileScale[0];
+      cur_viewport[1] = static_cast<double>(y) / magTileScale[1];
+      cur_viewport[2] = (x + 1.0) / magTileScale[0];
+      cur_viewport[3] = (y + 1.0) / magTileScale[1];
 
       if (overlap_viewports)
         {
-        if (x > 0 && x < num_iterations-1)
+        if (x > 0 && x < num_iterations[0] - 1)
           {
-          cur_viewport[0] -= x * (BORDER_PIXELS * 2.0)/winsize[0];
-          cur_viewport[2] -= x * (BORDER_PIXELS * 2.0)/winsize[0];
+          cur_viewport[0] -= x * (BORDER_PIXELS * 2.0) / tileSize[0];
+          cur_viewport[2] -= x * (BORDER_PIXELS * 2.0) / tileSize[0];
           }
-        if (x == num_iterations -1)
+        if (x == num_iterations[0] - 1)
           {
-          cur_viewport[0] = static_cast<double>(x-1)/this->Magnification;
-          cur_viewport[2] = static_cast<double>(x)/this->Magnification;
+          cur_viewport[0] = static_cast<double>(x - 1) / magTileScale[0];
+          cur_viewport[2] = static_cast<double>(x) / magTileScale[0];
 
           }
-        if (y > 0 && y < num_iterations-1)
+        if (y > 0 && y < num_iterations[1] - 1)
           {
-          cur_viewport[1] -= y * (BORDER_PIXELS * 2.0)/winsize[1];
-          cur_viewport[3] -= y * (BORDER_PIXELS * 2.0)/winsize[1];
+          cur_viewport[1] -= y * (BORDER_PIXELS * 2.0) / tileSize[1];
+          cur_viewport[3] -= y * (BORDER_PIXELS * 2.0) / tileSize[1];
           }
-        if (y == num_iterations-1)
+        if (y == num_iterations[1] - 1)
           {
-          cur_viewport[1] = static_cast<double>(y-1)/this->Magnification;
-          cur_viewport[3] = static_cast<double>(y)/this->Magnification;
+          cur_viewport[1] = static_cast<double>(y - 1) / magTileScale[1];
+          cur_viewport[3] = static_cast<double>(y) / magTileScale[1];
           }
         }
       }
     }
 
-  for (y = 0; y < num_iterations; y++)
+  for (int y = 0; y < num_iterations[1]; y++)
     {
-    for (x = 0; x < num_iterations; x++)
+    for (int x = 0; x < num_iterations[0]; x++)
       {
       // setup the Window ivars
-      double* cur_viewport = &viewports[ (num_iterations*y + x)*4 ];
+      double* cur_viewport = &viewports[(num_iterations[1] * y + x) * 4];
       this->Input->SetTileViewport(cur_viewport);
       double *tvp = this->Input->GetTileViewport();
 
       // for each renderer, setup camera
       rc->InitTraversal(rsit);
-      for (i = 0; i < numRenderers; ++i)
+      for (int i = 0; i < numRenderers; ++i)
         {
         aren = rc->GetNextRenderer(rsit);
         cam = aren->GetActiveCamera();
@@ -419,7 +445,8 @@ void vtkWindowToImageFilter::RequestData(
       // Shift 2d actors just before rendering
       //this->Shift2DActors(size[0]*x, size[1]*y);
       // now render the tile and get the data
-      if (this->ShouldRerender || num_iterations > 1)
+      if (this->ShouldRerender ||
+          num_iterations[0] > 1 || num_iterations[1] > 1)
         {
         // if interactor is present, trigger render through interactor. This
         // allows for custom applications that provide interactors that
@@ -436,7 +463,7 @@ void vtkWindowToImageFilter::RequestData(
       this->Input->MakeCurrent();
 
       int buffer = this->ReadFrontBuffer;
-      if(!this->Input->GetDoubleBuffer())
+      if (!this->Input->GetDoubleBuffer())
         {
         buffer = 1;
         }
@@ -445,29 +472,21 @@ void vtkWindowToImageFilter::RequestData(
         unsigned char *pixels, *pixels1, *outPtr;
         if (this->InputBufferType == VTK_RGB)
           {
-          pixels =
-            this->Input->GetPixelData(int(this->Viewport[0]* winsize[0]),
-                                      int(this->Viewport[1]* winsize[1]),
-                                      int(this->Viewport[2]* winsize[0] + 0.5) - 1,
-                                      int(this->Viewport[3]* winsize[1] + 0.5) - 1, buffer);
+          pixels = this->Input->GetPixelData(
+            imageBounds[0], imageBounds[1], imageBounds[2], imageBounds[3], buffer);
           }
         else
           {
-          pixels =
-            renWin->GetRGBACharPixelData(int(this->Viewport[0]* winsize[0]),
-                                         int(this->Viewport[1]* winsize[1]),
-                                         int(this->Viewport[2]* winsize[0] + 0.5) - 1,
-                                         int(this->Viewport[3]* winsize[1] + 0.5) - 1, buffer);
-
+          pixels = renWin->GetRGBACharPixelData(
+            imageBounds[0], imageBounds[1], imageBounds[2], imageBounds[3], buffer);
           }
-
         pixels1 = pixels;
 
         // now write the data to the output image
         if (overlap_viewports)
           {
-          int xpos = int(cur_viewport[0]*size[0]*this->Magnification + 0.5);
-          int ypos = int(cur_viewport[1]*size[1]*this->Magnification + 0.5);
+          int xpos = int(cur_viewport[0] * imageSize[0] + 0.5);
+          int ypos = int(cur_viewport[1] * imageSize[1] + 0.5);
 
           outPtr = static_cast<unsigned char *>(
             out->GetScalarPointer(xpos,ypos, 0));
@@ -475,32 +494,34 @@ void vtkWindowToImageFilter::RequestData(
           // We skip padding pixels around internal borders.
           int ncomp = out->GetNumberOfScalarComponents();
           int start_x_offset = (x != 0)? BORDER_PIXELS : 0;
-          int end_x_offset = (x != num_iterations-1 && x!=0)? BORDER_PIXELS : 0;
+          int end_x_offset = (x != num_iterations[0]-1 && x!=0) ? BORDER_PIXELS
+                                                                : 0;
           int start_y_offset = (y != 0)? BORDER_PIXELS : 0;
-          int end_y_offset = (y != num_iterations-1)? BORDER_PIXELS : 0;
+          int end_y_offset = (y != num_iterations[1]-1)? BORDER_PIXELS : 0;
           start_x_offset *= ncomp;
           end_x_offset *= ncomp;
-          for (idxY = 0; idxY < size[1]; idxY++)
+
+          for (int idxY = 0; idxY < tileSize[1]; idxY++)
             {
-            if (idxY >= start_y_offset && idxY < size[1] - end_y_offset)
+            if (idxY >= start_y_offset && idxY < tileSize[1] - end_y_offset)
               {
               memcpy(outPtr + start_x_offset, pixels1 + start_x_offset,
-                rowSize - (start_x_offset + end_x_offset));
+                inIncrY - (start_x_offset + end_x_offset));
               }
             outPtr += outIncrY;
-            pixels1 += rowSize;
+            pixels1 += inIncrY;
             }
           }
         else
           {
           outPtr = static_cast<unsigned char *>(
-            out->GetScalarPointer(x*size[0],y*size[1], 0));
+            out->GetScalarPointer(x * vpSize[0], y * vpSize[1], 0));
 
-          for (idxY = 0; idxY < size[1]; idxY++)
+          for (int idxY = 0; idxY < vpSize[1]; idxY++)
             {
-            memcpy(outPtr,pixels1,rowSize);
+            memcpy(outPtr, pixels1, inIncrY);
             outPtr += outIncrY;
-            pixels1 += rowSize;
+            pixels1 += inIncrY;
             }
 
           }
@@ -510,22 +531,19 @@ void vtkWindowToImageFilter::RequestData(
         }
       else
         { // VTK_ZBUFFER
-        float *pixels, *pixels1, *outPtr;
-        pixels = renWin->GetZbufferData(int(this->Viewport[0]* winsize[0]),
-                                        int(this->Viewport[1]* winsize[1]),
-                                        int(this->Viewport[2]* winsize[0] + 0.5) - 1,
-                                        int(this->Viewport[3]* winsize[1] + 0.5) - 1);
-
-        pixels1 = pixels;
+        float* pixels = renWin->GetZbufferData(
+          imageBounds[0], imageBounds[1], imageBounds[2], imageBounds[3]);
+        float* pixels1 = pixels;
 
         // now write the data to the output image
-        outPtr =
-          static_cast<float *>(out->GetScalarPointer(x*size[0],y*size[1], 0));
-        for (idxY = 0; idxY < size[1]; idxY++)
+        float* outPtr = static_cast<float *>(
+          out->GetScalarPointer(x * vpSize[0], y * vpSize[1], 0));
+
+        for (int idxY = 0; idxY < vpSize[1]; idxY++)
           {
-          memcpy(outPtr,pixels1,rowSize*sizeof(float));
+          memcpy(outPtr, pixels1, inIncrY * sizeof(float));
           outPtr += outIncrY;
-          pixels1 += rowSize;
+          pixels1 += inIncrY;
           }
 
         // free the memory
@@ -537,7 +555,7 @@ void vtkWindowToImageFilter::RequestData(
   // restore settings
   // for each renderer
   rc->InitTraversal(rsit);
-  for (i = 0; i < numRenderers; ++i)
+  for (int i = 0; i < numRenderers; ++i)
     {
     aren = rc->GetNextRenderer(rsit);
     // store the old view angle & set the new
@@ -553,7 +571,7 @@ void vtkWindowToImageFilter::RequestData(
   delete [] viewports;
 
   // render each of the tiles required to fill this request
-  this->Input->SetTileScale(1);
+  this->Input->SetTileScale(tileScale);
   this->Input->SetTileViewport(0.0,0.0,1.0,1.0);
   this->Input->GetSize();
   // restore every 2d actors

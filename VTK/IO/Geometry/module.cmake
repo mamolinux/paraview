@@ -8,13 +8,14 @@ vtk_module(vtkIOGeometry
     vtkIOCore
   PRIVATE_DEPENDS
     vtkzlib
-    vtkjsoncpp
     vtksys
   TEST_DEPENDS
     vtkIOAMR
     vtkIOLegacy
     vtkFiltersGeometry
-    vtkRenderingOpenGL
+    vtkRendering${VTK_RENDERING_BACKEND}
     vtkTestingRendering
     vtkInteractionStyle
+  KIT
+    vtkIO
   )

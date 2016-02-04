@@ -1,8 +1,8 @@
 /*****************************************************************************
 *
-* Copyright (c) 2000 - 2010, Lawrence Livermore National Security, LLC
+* Copyright (c) 2000 - 2013, Lawrence Livermore National Security, LLC
 * Produced at the Lawrence Livermore National Laboratory
-* LLNL-CODE-400124
+* LLNL-CODE-442911
 * All rights reserved.
 *
 * This file is  part of VisIt. For  details, see https://visit.llnl.gov/.  The
@@ -39,12 +39,17 @@
 #ifndef AVTEXCEPTION_EXPORTS_H
 #define AVTEXCEPTION_EXPORTS_H
 
-#if defined(WIN32) && defined(VISIT_BUILD_SHARED_LIBS)
-# if defined(AVTEXCEPTION_EXPORTS) || defined(visitcommon_EXPORTS)
+#if defined(WIN32)
+#if defined(VISIT_BUILD_SHARED_LIBS)
+# if defined(visitcommon_EXPORTS)
 #   define AVTEXCEPTION_API __declspec(dllexport)
 # else
 #   define AVTEXCEPTION_API __declspec(dllimport)
-# endif
+# endif // _EXPORTS
+#else
+#   define AVTEXCEPTION_API
+#endif  // _SHARED_LIBS
+
 # if defined(_MSC_VER)
 // Turn off warning about lack of DLL interface
 #   pragma warning(disable:4251)
@@ -53,7 +58,8 @@
 // Turn off warning about identifier truncation
 #   pragma warning(disable:4786)
 # endif
-#else
+
+#else //WIN32
 // Exceptions are a special case: they must always be public, for proper
 // typeinfo lookups!
 # if __GNUC__ >= 4

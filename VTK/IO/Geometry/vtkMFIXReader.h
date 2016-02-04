@@ -29,8 +29,8 @@
 // .SECTION See Also
 // vtkGAMBITReader
 
-#ifndef __vtkMFIXReader_h
-#define __vtkMFIXReader_h
+#ifndef vtkMFIXReader_h
+#define vtkMFIXReader_h
 
 #include "vtkIOGeometryModule.h" // For export macro
 #include "vtkUnstructuredGridAlgorithm.h"
@@ -106,11 +106,6 @@ public:
   // Turn on/off all cell arrays.
   void DisableAllCellArrays();
   void EnableAllCellArrays();
-
-  // Description:
-  // Get the range of cell data. The index parameter is ignored.
-  // @deprecated Replaced by GetCellDataRange as of VTK 6.0
-  VTK_LEGACY(void GetCellDataRange(int cellComp, int index, float *min, float *max));
 
   // Description:
   // Get the range of cell data.

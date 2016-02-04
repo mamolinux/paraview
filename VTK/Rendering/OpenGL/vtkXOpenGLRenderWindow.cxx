@@ -20,22 +20,29 @@
 #include "vtkOpenGLCamera.h"
 #include "vtkOpenGLLight.h"
 #include "vtkOpenGLActor.h"
-#include "vtkOpenGLPolyDataMapper.h"
 #include "vtkXRenderWindowInteractor.h"
 
 #include "vtkOpenGL.h"
 
-// define GLX_GLXEXT_LEGACY to prevent glx.h to include glxext.h provided by
-// the system
+// Define GLX_GLXEXT_LEGACY to prevent glx.h from including the glxext.h
+// provided by the system.
 //#define GLX_GLXEXT_LEGACY
+
+// New Workaround:
+// The GLX_GLXEXT_LEGACY definition was added to work around system glxext.h
+// files that used the GLintptr and GLsizeiptr types, but did not define them.
+// However, this broke multisampling (See PR#15433). Instead of using that
+// define, we're just defining the missing typedefs here.
+typedef ptrdiff_t GLintptr;
+typedef ptrdiff_t GLsizeiptr;
 #include "GL/glx.h"
 
 #include "vtkgl.h"
 
 #include "vtkToolkits.h"
 
-#ifdef VTK_OPENGL_HAS_OSMESA
-#include <GL/osmesa.h>
+#ifdef VTK_USE_OSMESA
+# include <GL/osmesa.h>
 #endif
 
 #include "vtkCommand.h"
@@ -46,7 +53,7 @@
 
 #include "vtksys/SystemTools.hxx"
 
-#include <vtksys/ios/sstream>
+#include <sstream>
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -79,7 +86,7 @@ private:
   int ScreenDoubleBuffer;
   int ScreenMapped;
 
-#if defined( VTK_OPENGL_HAS_OSMESA )
+#if defined( VTK_USE_OSMESA )
   // OffScreen stuff
   OSMesaContext OffScreenContextId;
   void *OffScreenWindow;
@@ -101,7 +108,7 @@ vtkXOpenGLRenderWindowInternal::vtkXOpenGLRenderWindowInternal(
   this->ScreenDoubleBuffer = rw->GetDoubleBuffer();
 
   // OpenGL specific
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
   this->OffScreenContextId = NULL;
   this->OffScreenWindow = NULL;
 #endif
@@ -111,7 +118,7 @@ vtkStandardNewMacro(vtkXOpenGLRenderWindow);
 
 #define MAX_LIGHTS 8
 
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
 // a couple of routines for offscreen rendering
 void vtkOSMesaDestroyWindow(void *Window)
 {
@@ -157,6 +164,7 @@ vtkglX::GLXFBConfig* vtkXOpenGLRenderWindowTryForFBConfig(Display *DisplayId,
   if (doublebuff)
     {
     attributes[index++] = GLX_DOUBLEBUFFER;
+    attributes[index++] = True;
     }
   if (stencil)
     {
@@ -167,6 +175,7 @@ vtkglX::GLXFBConfig* vtkXOpenGLRenderWindowTryForFBConfig(Display *DisplayId,
     {
     // also try for STEREO
     attributes[index++] = GLX_STEREO;
+    attributes[index++] = True;
     }
   if (multisamples)
     {
@@ -214,6 +223,7 @@ XVisualInfo *vtkXOpenGLRenderWindowTryForVisual(Display *DisplayId,
   if (doublebuff)
     {
     attributes[index++] = GLX_DOUBLEBUFFER;
+    attributes[index++] = True;
     }
   if (stencil)
     {
@@ -224,6 +234,7 @@ XVisualInfo *vtkXOpenGLRenderWindowTryForVisual(Display *DisplayId,
     {
     // also try for STEREO
     attributes[index++] = GLX_STEREO;
+    attributes[index++] = True;
     }
   if (multisamples)
     {
@@ -473,7 +484,7 @@ void vtkXOpenGLRenderWindow::SetStereoCapableWindow(int capable)
 {
   if (!this->Internal->ContextId && !this->Internal->PixmapContextId
       && !this->Internal->PbufferContextId
-#if defined( VTK_OPENGL_HAS_OSMESA )
+#if defined( VTK_USE_OSMESA )
       && !this->Internal->OffScreenContextId
 #endif
     )
@@ -787,11 +798,8 @@ void vtkXOpenGLRenderWindow::DestroyWindow()
     this->DisplayId = NULL;
     }
 
-  if (this->Capabilities)
-    {
-    delete[] this->Capabilities;
-    this->Capabilities = 0;
-    }
+  delete[] this->Capabilities;
+  this->Capabilities = 0;
 
   // make sure all other code knows we're not mapped anymore
   this->Mapped = 0;
@@ -806,7 +814,7 @@ void vtkXOpenGLRenderWindow::CreateOffScreenWindow(int width, int height)
   this->DoubleBuffer = 0;
 
   // always prefer OSMESA if we built with it
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
   if(1)
     {
     if (!this->Internal->OffScreenWindow)
@@ -955,7 +963,7 @@ void vtkXOpenGLRenderWindow::DestroyOffScreenWindow()
     }
 
 
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
   if (this->Internal->OffScreenContextId)
     {
     OSMesaDestroyContext(this->Internal->OffScreenContextId);
@@ -1000,7 +1008,7 @@ void vtkXOpenGLRenderWindow::ResizeOffScreenWindow(int width, int height)
 
   // Generally, we simply destroy and recreate the offscreen window/contexts.
   // However, that's totally unnecessary for OSMesa. So we avoid that.
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
   if (this->Internal->OffScreenContextId && this->Internal->OffScreenWindow)
     {
     vtkOSMesaDestroyWindow(this->Internal->OffScreenWindow);
@@ -1056,7 +1064,7 @@ void vtkXOpenGLRenderWindow::Initialize (void)
   else if(this->OffScreenRendering &&
           ! (this->Internal->PixmapContextId ||
              this->Internal->PbufferContextId
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
              || this->Internal->OffScreenContextId
 #endif
              || this->OffScreenUseFrameBuffer
@@ -1190,8 +1198,7 @@ void vtkXOpenGLRenderWindow::SetSize(int width,int height)
 {
   if ((this->Size[0] != width)||(this->Size[1] != height))
     {
-    this->Size[0] = width;
-    this->Size[1] = height;
+    this->Superclass::SetSize(width, height);
 
     if (this->Interactor)
       {
@@ -1278,7 +1285,7 @@ void vtkXOpenGLRenderWindow::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os,indent);
 
   os << indent << "ContextId: " << this->Internal->ContextId << "\n";
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
   os << indent << "OffScreenContextId: " << this->Internal->OffScreenContextId << "\n";
 #endif
   os << indent << "Color Map: " << this->ColorMap << "\n";
@@ -1306,7 +1313,7 @@ void vtkXOpenGLRenderWindow::MakeCurrent()
 //        XSynchronize(this->DisplayId,1);
 //      }
 //     XSetErrorHandler(vtkXError);
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
 
   // set the current window
   if (this->OffScreenRendering && this->Internal->OffScreenContextId)
@@ -1361,7 +1368,7 @@ void vtkXOpenGLRenderWindow::MakeCurrent()
 bool vtkXOpenGLRenderWindow::IsCurrent()
 {
   bool result=false;
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
   if(this->OffScreenRendering && this->Internal->OffScreenContextId)
     {
     result=this->Internal->OffScreenContextId==OSMesaGetCurrentContext();
@@ -1380,7 +1387,7 @@ bool vtkXOpenGLRenderWindow::IsCurrent()
           result=this->Internal->ContextId==glXGetCurrentContext();
           }
         }
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
     }
 #endif
   return result;
@@ -1413,7 +1420,7 @@ extern "C"
 
 void *vtkXOpenGLRenderWindow::GetGenericContext()
 {
-#if defined(MESA) && defined(VTK_OPENGL_HAS_OSMESA)
+#if defined(MESA) && defined(VTK_USE_OSMESA)
   if (this->OffScreenRendering && this->Internal->OffScreenContextId)
     {
     return (void *)this->Internal->OffScreenContextId;
@@ -1672,7 +1679,7 @@ const char* vtkXOpenGLRenderWindow::ReportCapabilities()
   const char *glVersion = reinterpret_cast<const char *>(glGetString(GL_VERSION));
   const char *glExtensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
 
-  vtksys_ios::ostringstream strm;
+  std::ostringstream strm;
   strm << "server glx vendor string:  " << serverVendor << endl;
   strm << "server glx version string:  " << serverVersion << endl;
   strm << "server glx extensions:  " << serverExtensions << endl;
@@ -1930,7 +1937,7 @@ void vtkXOpenGLRenderWindow::SetOffScreenRendering(int i)
 // This probably has been moved to superclass.
 void *vtkXOpenGLRenderWindow::GetGenericWindowId()
 {
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
   if (this->OffScreenRendering && this->Internal->OffScreenWindow)
     {
     return reinterpret_cast<void*>(this->Internal->OffScreenWindow);

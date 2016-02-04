@@ -20,12 +20,13 @@
 // items, ensures that they are rendered at the right times and passes on mouse
 // events.
 
-#ifndef __vtkContextScene_h
-#define __vtkContextScene_h
+#ifndef vtkContextScene_h
+#define vtkContextScene_h
 
 #include "vtkRenderingContext2DModule.h" // For export macro
 #include "vtkObject.h"
 #include "vtkWeakPointer.h" // Needed for weak pointer to the window.
+#include "vtkVector.h" // For vtkVector return type.
 
 class vtkContext2D;
 class vtkAbstractContextItem;
@@ -133,9 +134,17 @@ public:
   vtkBooleanMacro(ScaleTiles, bool);
 
   // Description:
+  // The tile scale of the target vtkRenderWindow. Hardcoded pixel offsets, etc
+  // should properly account for these <x, y> scale factors. This will simply
+  // return vtkVector2i(1, 1) if ScaleTiles is false or if this->Renderer is
+  // NULL.
+  vtkVector2i GetLogicalTileScale();
+
+  // Description:
   // This should not be necessary as the context view should take care of
   // rendering.
   virtual void SetRenderer(vtkRenderer *renderer);
+  virtual vtkRenderer* GetRenderer();
 
   // Description:
   // Inform the scene that something changed that requires a repaint of the
@@ -294,4 +303,4 @@ private:
 //ETX
 };
 
-#endif //__vtkContextScene_h
+#endif //vtkContextScene_h

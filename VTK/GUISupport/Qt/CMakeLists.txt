@@ -55,13 +55,16 @@ set(QVTKNonMocHeaders
   )
 
 if(VTK_QT_VERSION VERSION_GREATER "4")
-  find_package(Qt5Widgets REQUIRED QUIET)
+  find_package(Qt5 COMPONENTS Widgets REQUIRED QUIET)
   include_directories(${Qt5Widgets_INCLUDE_DIRS})
   add_definitions(${Qt5Widgets_DEFINITIONS})
 
   qt5_wrap_cpp(QVTKLibMocSrcs ${QVTKMocHeaders})
 
   set(QT_LIBRARIES ${Qt5Widgets_LIBRARIES})
+
+  # When this module is loaded by an app, load Qt too.
+  vtk_module_export_code_find_package(Qt5Widgets)
 else()
   # import Qt4 build settings
   set(QT_USE_QTNETWORK 1)
@@ -88,30 +91,33 @@ vtk_module_library(${vtk-module}
   ${QVTKNonMocHeaders} ${QVTKMocHeaders}
   )
 
-target_link_libraries(${vtk-module} LINK_PUBLIC ${QT_LIBRARIES})
+vtk_module_link_libraries(${vtk-module} LINK_PUBLIC ${QT_LIBRARIES})
 
 if(VTK_USE_X)
-  target_link_libraries(${vtk-module} LINK_PRIVATE ${X11_LIBRARIES})
-endif()
-
-if(APPLE)
-  if(VTK_USE_CARBON)
-    target_link_libraries(${vtk-module} LINK_PRIVATE "-framework Carbon" )
-  endif()
+  vtk_module_link_libraries(${vtk-module} LINK_PRIVATE ${X11_LIBRARIES})
 endif()
 
 # This build plugin logic should just get migrated into a module I think.
-if(BUILD_SHARED_LIBS)
+cmake_dependent_option(VTK_BUILD_QT_DESIGNER_PLUGIN
+  "Build the VTK Qt plugin for the Qt Designer." ON
+  BUILD_SHARED_LIBS OFF)
+mark_as_advanced(VTK_BUILD_QT_DESIGNER_PLUGIN)
+
+if(BUILD_SHARED_LIBS AND VTK_BUILD_QT_DESIGNER_PLUGIN)
   set(PluginLibSrcs Q4VTKWidgetPlugin.cxx)
 
   set(PluginMocHeaders Q4VTKWidgetPlugin.h)
 
   if(VTK_QT_VERSION VERSION_GREATER "4")
-    find_package(Qt5Designer REQUIRED QUIET)
-    add_definitions(${Qt5Designer_DEFINITIONS})
-    include_directories(${Qt5Designer_INCLUDE_DIRS})
-    qt5_wrap_cpp(PluginMocSrcs ${PluginMocHeaders})
-    set(QT_LIBRARIES ${Qt5Designer_LIBRARIES})
+    set(qt_component UiPlugin)
+    if (Qt5_VERSION VERSION_LESS "5.5.0")
+      set(qt_component Designer)
+    endif ()
+    find_package(Qt5 COMPONENTS ${qt_component} REQUIRED QUIET)
+    add_definitions(${Qt5${qt_component}_DEFINITIONS})
+    include_directories(${Qt5${qt_component}_INCLUDE_DIRS})
+    qt5_wrap_cpp(PluginMocSrcs ${PluginMocHeaders} TARGET QVTKWidgetPlugin)
+    set(QT_LIBRARIES Qt5::${qt_component})
   else()
     add_definitions(-DQT_PLUGIN)
     include_directories(${QT_QTDESIGNER_INCLUDE_DIR})
@@ -130,7 +136,7 @@ if(BUILD_SHARED_LIBS)
   set_target_properties(QVTKWidgetPlugin PROPERTIES COMPILE_DEFINITIONS QT_NO_DEBUG)
 
   # link with Qt libs
-  target_link_libraries(QVTKWidgetPlugin ${QT_LIBRARIES})
+  vtk_module_link_libraries(QVTKWidgetPlugin ${QT_LIBRARIES})
 
   # install rules
 

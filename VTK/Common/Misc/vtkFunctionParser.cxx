@@ -165,17 +165,13 @@ int vtkFunctionParser::Parse()
     return 0;
     }
 
-  result = this->BuildInternalFunctionStructure();
-  if (!result)
-    {
-    vtkErrorMacro("Parse: Error creating internal structure for parse string");
-    return 0;
-    }
+  this->BuildInternalFunctionStructure();
 
   // need to make sure that the ambiguous operators are correct
   // - scalar/vector +
   // - scalar/vector -
   // - scalar/vector unary minus
+  // - scalar/vector unary plus
   // - * (2 scalars) or scalar multiple (scalar, vector)
   result = this->DisambiguateOperators();
   if (!result)
@@ -234,6 +230,12 @@ int vtkFunctionParser::DisambiguateOperators()
           this->ByteCode[i] = VTK_PARSER_VECTOR_UNARY_MINUS;
           }
         break;
+      case VTK_PARSER_UNARY_PLUS:
+        if (tempStack[tempStackPtr] != 0)
+          {
+          this->ByteCode[i] = VTK_PARSER_VECTOR_UNARY_PLUS;
+          }
+        break;
       case VTK_PARSER_ADD:
         if (tempStack[tempStackPtr] != 0 && tempStack[tempStackPtr-1] != 0)
           {
@@ -244,6 +246,7 @@ int vtkFunctionParser::DisambiguateOperators()
                  (tempStack[tempStackPtr] != 0 &&
                   tempStack[tempStackPtr-1] == 0))
           {
+          delete [] tempStack;
           vtkErrorMacro("addition expects either 2 vectors or 2 scalars");
           return 0;
           }
@@ -259,7 +262,8 @@ int vtkFunctionParser::DisambiguateOperators()
                  (tempStack[tempStackPtr] != 0 &&
                   tempStack[tempStackPtr-1] == 0))
           {
-          vtkErrorMacro("addition expects either 2 vectors or 2 scalars");
+          delete [] tempStack;
+          vtkErrorMacro("subtraction expects either 2 vectors or 2 scalars");
           return 0;
           }
         tempStackPtr--;
@@ -278,7 +282,8 @@ int vtkFunctionParser::DisambiguateOperators()
           }
         else if (tempStack[tempStackPtr] == 1)
           {
-          vtkErrorMacro("expecting either 2 scalars or a scalar and"
+          delete [] tempStack;
+          vtkErrorMacro("multiply expecting either 2 scalars or a scalar and"
                         << " a vector");
           return 0;
           }
@@ -293,17 +298,21 @@ int vtkFunctionParser::DisambiguateOperators()
           }
         else if (tempStack[tempStackPtr] == 1 || tempStack[tempStackPtr-1] == 1)
           {
+          delete [] tempStack;
           vtkErrorMacro("can't divide vectors");
           return 0;
           }
         tempStackPtr--;
         break;
       case VTK_PARSER_POWER:
-        if (tempStack[tempStackPtr] == 1)
+        if (tempStack[tempStackPtr-1] == 1)
           {
+          delete [] tempStack;
           vtkErrorMacro("can't raise a vector to a power");
           return 0;
           }
+        tempStackPtr--;
+        break;
       case VTK_PARSER_LESS_THAN:
       case VTK_PARSER_GREATER_THAN:
       case VTK_PARSER_EQUAL_TO:
@@ -311,6 +320,7 @@ int vtkFunctionParser::DisambiguateOperators()
       case VTK_PARSER_OR:
         if (tempStack[tempStackPtr] == 1 || tempStack[tempStackPtr-1] == 1)
           {
+          delete [] tempStack;
           vtkErrorMacro("Vectors cannot be used in boolean expressions.");
           return 0;
           }
@@ -336,6 +346,7 @@ int vtkFunctionParser::DisambiguateOperators()
       case VTK_PARSER_SIGN:
         if (tempStack[tempStackPtr] == 1)
           {
+          delete [] tempStack;
           vtkErrorMacro("expecting a scalar, but got a vector");
           return 0;
           }
@@ -343,6 +354,7 @@ int vtkFunctionParser::DisambiguateOperators()
       case VTK_PARSER_MIN:
         if (tempStack[tempStackPtr] == 1 || tempStack[tempStackPtr-1] == 1)
           {
+          delete [] tempStack;
           vtkErrorMacro("can't apply min to vectors");
           return 0;
           }
@@ -351,6 +363,7 @@ int vtkFunctionParser::DisambiguateOperators()
       case VTK_PARSER_MAX:
         if (tempStack[tempStackPtr] == 1 || tempStack[tempStackPtr-1] == 1)
           {
+          delete [] tempStack;
           vtkErrorMacro("can't apply max to vectors");
           return 0;
           }
@@ -359,105 +372,26 @@ int vtkFunctionParser::DisambiguateOperators()
       case VTK_PARSER_CROSS:
         if (tempStack[tempStackPtr] == 0 || tempStack[tempStackPtr-1] == 0)
           {
+          delete [] tempStack;
           vtkErrorMacro("can't apply cross to scalars");
           return 0;
           }
         tempStackPtr--;
         break;
-      case VTK_PARSER_VECTOR_UNARY_MINUS:
-        if (tempStack[tempStackPtr] == 0)
-          {
-          this->ByteCode[i] = VTK_PARSER_UNARY_MINUS;
-          }
-        break;
       case VTK_PARSER_DOT_PRODUCT:
         if (tempStack[tempStackPtr] == 0 || tempStack[tempStackPtr-1] == 0)
           {
+          delete [] tempStack;
           vtkErrorMacro("dot product does not operate on scalars");
           return 0;
           }
         tempStack[tempStackPtr-1] = 0;
         tempStackPtr--;
         break;
-      case VTK_PARSER_VECTOR_ADD:
-        if (tempStack[tempStackPtr] != 1 && tempStack[tempStackPtr-1] != 1)
-          {
-          this->ByteCode[i] = VTK_PARSER_ADD;
-          }
-        else if ((tempStack[tempStackPtr] == 0 &&
-                  tempStack[tempStackPtr-1] != 0) ||
-                 (tempStack[tempStackPtr] != 0 &&
-                  tempStack[tempStackPtr-1] == 0))
-          {
-          vtkErrorMacro("addition expects either 2 vectors or 2 scalars");
-          return 0;
-          }
-        tempStackPtr--;
-        break;
-      case VTK_PARSER_VECTOR_SUBTRACT:
-        if (tempStack[tempStackPtr] != 1 && tempStack[tempStackPtr-1] != 1)
-          {
-          this->ByteCode[i] = VTK_PARSER_SUBTRACT;
-          }
-        else if ((tempStack[tempStackPtr] == 0 &&
-                  tempStack[tempStackPtr-1] != 0) ||
-                 (tempStack[tempStackPtr] != 0 &&
-                  tempStack[tempStackPtr-1] == 0))
-          {
-          vtkErrorMacro("subtraction expects either 2 vectors or 2 scalars");
-          return 0;
-          }
-        tempStackPtr--;
-        break;
-      case VTK_PARSER_SCALAR_TIMES_VECTOR:
-        if (tempStack[tempStackPtr] == 0 && tempStack[tempStackPtr-1] == 0)
-          {
-          this->ByteCode[i] = VTK_PARSER_MULTIPLY;
-          }
-        else if (tempStack[tempStackPtr-1] == 1 &&
-                 tempStack[tempStackPtr] == 0)
-          {
-          this->ByteCode[i] = VTK_PARSER_VECTOR_TIMES_SCALAR;
-          }
-        else
-          {
-          vtkErrorMacro("expecting a scalar followed by a vector");
-          return 0;
-          }
-        tempStackPtr--;
-        break;
-      case VTK_PARSER_VECTOR_TIMES_SCALAR:
-        if (tempStack[tempStackPtr] == 0 && tempStack[tempStackPtr-1] == 0)
-          {
-          this->ByteCode[i] = VTK_PARSER_MULTIPLY;
-          }
-        else if (tempStack[tempStackPtr-1] == 0 &&
-                 tempStack[tempStackPtr] == 1)
-          {
-          this->ByteCode[i] = VTK_PARSER_SCALAR_TIMES_VECTOR;
-          }
-        else
-          {
-          vtkErrorMacro("expecting a vector followed by a scalar");
-          return 0;
-          }
-        tempStackPtr--;
-        break;
-      case VTK_PARSER_VECTOR_OVER_SCALAR:
-        if (tempStack[tempStackPtr] == 0 && tempStack[tempStackPtr-1] == 0)
-          {
-          this->ByteCode[i] = VTK_PARSER_DIVIDE;
-          }
-        else if (tempStack[tempStackPtr-1] == 0 && tempStack[tempStackPtr] == 1)
-          {
-          vtkErrorMacro("expecting a vector followed by a scalar");
-          return 0;
-          }
-        tempStackPtr--;
-        break;
       case VTK_PARSER_MAGNITUDE:
         if (tempStack[tempStackPtr] == 0)
           {
+          delete [] tempStack;
           vtkErrorMacro("magnitude expects a vector, but got a scalar");
           return 0;
           }
@@ -466,6 +400,7 @@ int vtkFunctionParser::DisambiguateOperators()
       case VTK_PARSER_NORMALIZE:
         if (tempStack[tempStackPtr] == 0)
           {
+          delete [] tempStack;
           vtkErrorMacro("normalize expects a vector, but got a scalar");
           return 0;
           }
@@ -482,6 +417,7 @@ int vtkFunctionParser::DisambiguateOperators()
         // tempStack[0] is valfalse.
         if (tempStack[tempStackPtr] != 0)
           {
+          delete [] tempStack;
           vtkErrorMacro("first argument of if(bool,valtrue,valfalse) cannot be a vector");
           return 0;
           }
@@ -495,31 +431,7 @@ int vtkFunctionParser::DisambiguateOperators()
                  (tempStack[tempStackPtr-1] != 0 &&
                   tempStack[tempStackPtr-2] == 0))
           {
-          vtkErrorMacro("the if function expects the second and third arguments to be either 2 vectors or 2 scalars");
-          return 0;
-          }
-        tempStackPtr--;
-        tempStackPtr--;
-        break;
-      case VTK_PARSER_VECTOR_IF:
-        // tempStack[tempStackPtr] = tempStack[2] refers to the bool argument
-        // of if(bool,valtrue,valfalse). tempStack[1] is valtrue, and
-        // tempStack[0] is valfalse.
-        if (tempStack[tempStackPtr] != 0)
-          {
-          vtkErrorMacro("first argument of if(bool,valtrue,valfalse) cannot be a vector");
-          return 0;
-          }
-        else if (tempStack[tempStackPtr-1] != 1 &&
-                 tempStack[tempStackPtr-2] != 1)
-          {
-          this->ByteCode[i] = VTK_PARSER_IF;
-          }
-        else if ((tempStack[tempStackPtr-1] == 0 &&
-                  tempStack[tempStackPtr-2] != 0) ||
-                 (tempStack[tempStackPtr-1] != 0 &&
-                  tempStack[tempStackPtr-2] == 0))
-          {
+          delete [] tempStack;
           vtkErrorMacro("the if function expects the second and third arguments to be either 2 vectors or 2 scalars");
           return 0;
           }
@@ -582,6 +494,8 @@ bool vtkFunctionParser::Evaluate()
       case VTK_PARSER_UNARY_MINUS:
         this->Stack[stackPosition] = -(this->Stack[stackPosition]);
         break;
+      case VTK_PARSER_UNARY_PLUS:
+        break;
       case VTK_PARSER_ADD:
         this->Stack[stackPosition-1] += this->Stack[stackPosition];
         stackPosition--;
@@ -640,7 +554,7 @@ bool vtkFunctionParser::Evaluate()
             }
           else
             {
-            vtkErrorMacro("Trying to take a logarithm of a negative value");
+            vtkErrorMacro("Trying to take a log of a negative value");
             return false;
             }
           }
@@ -658,7 +572,7 @@ bool vtkFunctionParser::Evaluate()
             }
           else
             {
-            vtkErrorMacro("Trying to take a logarithm of a negative value");
+            vtkErrorMacro("Trying to take a natural logarithm of a negative value");
             return false;
             }
           }
@@ -676,14 +590,14 @@ bool vtkFunctionParser::Evaluate()
             }
           else
             {
-            vtkErrorMacro("Trying to take a logarithm of a negative value");
+            vtkErrorMacro("Trying to take a log10 of a negative value");
             return false;
             }
           }
         else
           {
           this->Stack[stackPosition] =
-            log(this->Stack[stackPosition])/log(static_cast<double>(10));
+            log10(this->Stack[stackPosition]);
           }
         break;
       case VTK_PARSER_SQUARE_ROOT:
@@ -722,7 +636,7 @@ bool vtkFunctionParser::Evaluate()
             }
           else
             {
-            vtkErrorMacro("Trying to take asin of a value < -1 or > 1");
+            vtkErrorMacro("Trying to take asin of a value < -1 or > 1. Arg is q" << this->Stack[stackPosition]);
             return false;
             }
           }
@@ -740,7 +654,7 @@ bool vtkFunctionParser::Evaluate()
             }
           else
             {
-            vtkErrorMacro("Trying to take acos of a value < -1 or > 1");
+            vtkErrorMacro("Trying to take acos of a value < -1 or > 1. Arg is q" << this->Stack[stackPosition]);
             return false;
             }
           }
@@ -777,11 +691,11 @@ bool vtkFunctionParser::Evaluate()
         break;
       case VTK_PARSER_CROSS:
         // Cross Product
-        #define Ux stackPosition-5
-        #define Uy stackPosition-4
-        #define Uz stackPosition-3
-        #define Vx stackPosition-2
-        #define Vy stackPosition-1
+        #define Ux (stackPosition-5)
+        #define Uy (stackPosition-4)
+        #define Uz (stackPosition-3)
+        #define Vx (stackPosition-2)
+        #define Vy (stackPosition-1)
         #define Vz stackPosition
         temp[0] = this->Stack[Uy]*this->Stack[Vz] -
                   this->Stack[Uz]*this->Stack[Vy];
@@ -818,6 +732,8 @@ bool vtkFunctionParser::Evaluate()
         this->Stack[stackPosition] = -this->Stack[stackPosition];
         this->Stack[stackPosition-1] = -this->Stack[stackPosition-1];
         this->Stack[stackPosition-2] = -this->Stack[stackPosition-2];
+        break;
+      case VTK_PARSER_VECTOR_UNARY_PLUS:
         break;
       case VTK_PARSER_DOT_PRODUCT:
         this->Stack[stackPosition-3] *= this->Stack[stackPosition];
@@ -923,7 +839,7 @@ bool vtkFunctionParser::Evaluate()
         int valTrue = stackPosition - 1;
         int boolArg = stackPosition;
 
-        if (this->Stack[boolArg])
+        if (this->Stack[boolArg] != 0.0)
           this->Stack[result] = this->Stack[valTrue];
         else
           this->Stack[result] = this->Stack[valFalse];
@@ -943,7 +859,7 @@ bool vtkFunctionParser::Evaluate()
         int zValTrue = stackPosition - 1;
         int boolArg = stackPosition;
 
-        if (this->Stack[boolArg])
+        if (this->Stack[boolArg] != 0.0)
           {
           this->Stack[xResult] = this->Stack[xValTrue];
           this->Stack[yResult] = this->Stack[yValTrue];
@@ -1176,7 +1092,7 @@ double vtkFunctionParser::GetScalarVariableValue(const char* inVariableName)
       return this->ScalarVariableValues[i];
       }
     }
-  vtkErrorMacro("GetScalarVariableValue: scalar variable " << variableName
+  vtkErrorMacro("GetScalarVariableValue: scalar variable name " << variableName
                 << " does not exist");
   delete [] variableName;
   return VTK_PARSER_ERROR_RESULT;
@@ -1187,7 +1103,7 @@ double vtkFunctionParser::GetScalarVariableValue(int i)
 {
   if (i < 0 || i >= this->NumberOfScalarVariables)
     {
-    vtkErrorMacro("GetScalarVariableValue: scalar variable " << i
+    vtkErrorMacro("GetScalarVariableValue: scalar variable number " << i
                   << " does not exist");
     return VTK_PARSER_ERROR_RESULT;
     }
@@ -1311,7 +1227,7 @@ double* vtkFunctionParser::GetVectorVariableValue(const char* inVariableName)
       return this->VectorVariableValues[i];
       }
     }
-  vtkErrorMacro("GetVectorVariableValue: vector variable " << variableName
+  vtkErrorMacro("GetVectorVariableValue: vector variable name " << variableName
                 << " does not exist");
   delete [] variableName;
   return vtkParserVectorErrorResult;
@@ -1322,7 +1238,7 @@ double* vtkFunctionParser::GetVectorVariableValue(int i)
 {
   if (i < 0 || i >= this->NumberOfVectorVariables)
     {
-    vtkErrorMacro("GetVectorVariableValue: vector variable " << i
+    vtkErrorMacro("GetVectorVariableValue: vector variable number " << i
                   << " does not exist");
     return vtkParserVectorErrorResult;
     }
@@ -1522,11 +1438,21 @@ void vtkFunctionParser::BuildInternalSubstringStructure(int beginIndex,
       this->AddInternalByte(VTK_PARSER_UNARY_MINUS);
       return;
       }
-    if (this->GetMathConstantNumber(beginIndex+1) > 0 &&
-        this->FindEndOfMathConstant(beginIndex+1) == endIndex)
+    }
+
+  if (this->Function[beginIndex] == '+')
+    {
+    if (this->IsSubstringCompletelyEnclosed(beginIndex+1, endIndex))
+      {
+      this->BuildInternalSubstringStructure(beginIndex+2, endIndex-1);
+      this->AddInternalByte(VTK_PARSER_UNARY_PLUS);
+      return;
+      }
+    if (this->GetMathFunctionNumber(beginIndex+1) > 0 &&
+        this->FindEndOfMathFunction(beginIndex+1) == endIndex)
       {
       this->BuildInternalSubstringStructure(beginIndex+1, endIndex);
-      this->AddInternalByte(VTK_PARSER_UNARY_MINUS);
+      this->AddInternalByte(VTK_PARSER_UNARY_PLUS);
       return;
       }
     }
@@ -1537,7 +1463,7 @@ void vtkFunctionParser::BuildInternalSubstringStructure(int beginIndex,
     if (mathFunctionNum > 0)
       {
       beginIndex2 = beginIndex;
-      while (this->Function[beginIndex2] != '(' && beginIndex2 <= endIndex)
+      while (beginIndex2 <= endIndex && this->Function[beginIndex2] != '(')
         {
         beginIndex2++;
         }
@@ -1634,10 +1560,11 @@ void vtkFunctionParser::BuildInternalSubstringStructure(int beginIndex,
       if (parenthesisCount == 0 &&
           // arithmetic or boolean
           this->Function[i] == elementaryMathOps[opNum] &&
-          !(this->Function[i] == '-' &&
+          !((this->Function[i] == '-' || this->Function[i] == '+') &&
             (this->IsElementaryOperator(this->Function[i-1]) ||
              this->Function[i-1] == '(' ||
-             (this->Function[i-1] == 'e' && i > 1 &&
+             ((this->Function[i-1] == 'e' || this->Function[i-1] == 'E') &&
+              i > 1 &&
               isdigit(this->Function[i-2])))) &&
           !(this->Function[i] == '.' &&
             (i+1 < this->FunctionLength) &&
@@ -1655,8 +1582,12 @@ void vtkFunctionParser::BuildInternalSubstringStructure(int beginIndex,
     } // end of   for (opNum = 0; opNum < numMathOps; opNum++)
 
   beginIndex2 = beginIndex;
-  if (this->Function[beginIndex] == '-')
+  bool unaryMinus = false;
+  if (this->Function[beginIndex] == '-' ||
+      this->Function[beginIndex] == '+')
     {
+    if (this->Function[beginIndex] == '-')
+      unaryMinus = true;
     beginIndex2++;
     }
 
@@ -1669,7 +1600,10 @@ void vtkFunctionParser::BuildInternalSubstringStructure(int beginIndex,
     }
   if (beginIndex2 > beginIndex)
     {
-    this->AddInternalByte(VTK_PARSER_UNARY_MINUS);
+    if (unaryMinus)
+      this->AddInternalByte(VTK_PARSER_UNARY_MINUS);
+    else
+      this->AddInternalByte(VTK_PARSER_UNARY_PLUS);
     }
 }
 
@@ -2196,6 +2130,8 @@ void vtkFunctionParser::RemoveVectorVariables()
     {
     delete [] this->VectorVariableNames[i];
     this->VectorVariableNames[i] = NULL;
+    delete [] this->VectorVariableValues[i];
+    this->VectorVariableValues[i] = NULL;
     }
   if (this->NumberOfVectorVariables > 0)
     {
@@ -2216,7 +2152,7 @@ void vtkFunctionParser::CheckExpression(int &pos, char **error)
 
     // Reset previous error cache.
     this->ParseErrorPositon = -1;
-    this->ParseError        = NULL;
+    this->SetParseError(0);
 
     this->CopyParseError(pos, error);
     }
@@ -2258,6 +2194,21 @@ void vtkFunctionParser::CheckExpression(int &pos, char **error)
         {
         this->ParseErrorPositon = this->FindPositionInOriginalFunction(index);
         this->SetParseError("Syntax error: unary minus with no operand");
+        this->CopyParseError(pos, error);
+        delete [] expectCommaOnParenthesisCount;
+        delete [] expectTwoCommasOnParenthesisCount;
+        return;
+        }
+      }
+
+    // Check for leading +
+    if (currentChar == '+')
+      {
+      currentChar = this->Function[++index];
+      if(index == this->FunctionLength)
+        {
+        this->ParseErrorPositon = this->FindPositionInOriginalFunction(index);
+        this->SetParseError("Syntax error: unary plus with no operand");
         this->CopyParseError(pos, error);
         delete [] expectCommaOnParenthesisCount;
         delete [] expectTwoCommasOnParenthesisCount;
@@ -2319,10 +2270,10 @@ void vtkFunctionParser::CheckExpression(int &pos, char **error)
       index += this->GetMathConstantStringLength(constantNumber);
       currentChar = this->Function[index];
       }
-    // End paraenthesis should indicate that the next character might be a
+    // End parenthesis should indicate that the next character might be a
     // comma. This is a hack because the while (currentChar == ') below checks
     // for an incorrect number of commas.
-    else if (currentChar == ')')
+    else if (currentChar == ')' && this->Function[index - 1] != '(')
       {
       ++index;
       currentChar = this->Function[index];
@@ -2499,6 +2450,34 @@ void vtkFunctionParser::RemoveAllVariables()
 }
 
 //-----------------------------------------------------------------------------
+unsigned long int vtkFunctionParser::GetMTime()
+{
+  unsigned long mTime = this->Superclass::GetMTime();
+
+  if (this->EvaluateMTime > mTime)
+    {
+    mTime = this->EvaluateMTime;
+    }
+  if (this->VariableMTime > mTime)
+    {
+    mTime = this->VariableMTime;
+    }
+  if (this->ParseMTime > mTime)
+    {
+    mTime = this->ParseMTime;
+    }
+  if (this->FunctionMTime > mTime)
+    {
+    mTime = this->FunctionMTime;
+    }
+  if (this->CheckMTime > mTime)
+    {
+    mTime = this->CheckMTime;
+    }
+
+  return mTime;
+}
+//-----------------------------------------------------------------------------
 void vtkFunctionParser::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os,indent);
@@ -2506,13 +2485,13 @@ void vtkFunctionParser::PrintSelf(ostream& os, vtkIndent indent)
   int i;
 
   os << indent << "Function: "
-     << (this->Function ? this->Function : "(none)") << endl;
+     << (this->GetFunction() ? this->GetFunction() : "(none)") << endl;
 
   os << indent << "FunctionWithSpaces: "
      << (this->FunctionWithSpaces ? this->FunctionWithSpaces : "(none)") << endl;
 
   os << indent << "NumberOfScalarVariables: "
-     << this->NumberOfScalarVariables << endl;
+     << this->GetNumberOfScalarVariables() << endl;
 
   for (i = 0; i < this->NumberOfScalarVariables; i++)
     {
@@ -2521,7 +2500,7 @@ void vtkFunctionParser::PrintSelf(ostream& os, vtkIndent indent)
     }
 
   os << indent << "NumberOfVectorVariables: "
-     << this->NumberOfVectorVariables << endl;
+     << this->GetNumberOfVectorVariables() << endl;
 
   for (i = 0; i < this->NumberOfVectorVariables; i++)
     {
@@ -2556,8 +2535,8 @@ void vtkFunctionParser::PrintSelf(ostream& os, vtkIndent indent)
     }
 
   os << indent << "Replace Invalid Values: "
-     << (this->ReplaceInvalidValues ? "On" : "Off") << endl;
-  os << indent << "Replacement Value: " << this->ReplacementValue << endl;
+     << (this->GetReplaceInvalidValues() ? "On" : "Off") << endl;
+  os << indent << "Replacement Value: " << this->GetReplacementValue() << endl;
 
   os << indent << "Parse Error Position: " << this->ParseErrorPositon << endl;
 

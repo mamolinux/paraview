@@ -27,8 +27,8 @@
 // to pass through the results of any one node instead of aggregating all of
 // them together.
 
-#ifndef __vtkReductionFilter_h
-#define __vtkReductionFilter_h
+#ifndef vtkReductionFilter_h
+#define vtkReductionFilter_h
 
 #include "vtkDataObjectAlgorithm.h"
 #include "vtkSmartPointer.h" // needed for vtkSmartPointer.
@@ -103,9 +103,19 @@ protected:
   void PostProcess(vtkDataObject* output,
     vtkSmartPointer<vtkDataObject> inputs[],
     unsigned int num_inputs);
-
-  void Send(int receiver, vtkDataObject*);
-  vtkDataObject* Receive(int receiver, int dataobjectType);
+  // Description:
+  // GatherV for vtkSelection
+  // sendData is a vtkSelection while receiveData is a vector of NumberOfProcesses
+  // vtkSelections. Selections are gathered on destProcessId
+  int GatherVSelection(
+    vtkDataObject* sendData, vtkSmartPointer<vtkDataObject>* receiveData,
+    int destProcessId);
+  // Description:
+  // Adds selection to the list of vtkDataObjects handled by 
+  // vtkCommunicator::GatherV
+  int GatherV(
+    vtkDataObject* sendData, vtkSmartPointer<vtkDataObject>* receiveData,
+    int destProcessId);
 
   vtkAlgorithm* PreGatherHelper;
   vtkAlgorithm* PostGatherHelper;

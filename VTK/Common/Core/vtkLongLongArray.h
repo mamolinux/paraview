@@ -17,12 +17,16 @@
 // vtkLongLongArray is an array of values of type long long.
 // It provides methods for insertion and retrieval of values and will
 // automatically resize itself to hold new data.
+//
+// This class should not be used directly, as it only exists on systems
+// where the long long type is defined.  If you need a 64 bit integer
+// data array, use vtkTypeInt64Array instead.
 
-#ifndef __vtkLongLongArray_h
-#define __vtkLongLongArray_h
+#ifndef vtkLongLongArray_h
+#define vtkLongLongArray_h
 
 // Tell the template header how to give our superclass a DLL interface.
-#if !defined(__vtkLongLongArray_cxx)
+#if !defined(vtkLongLongArray_cxx)
 # define VTK_DATA_ARRAY_TEMPLATE_TYPE long long
 #endif
 
@@ -35,19 +39,19 @@
 #define vtkDataArray vtkDataArrayTemplate<long long>
 #endif
 class VTKCOMMONCORE_EXPORT vtkLongLongArray : public vtkDataArray
+{
+public:
+  vtkTypeMacro(vtkLongLongArray, vtkDataArray)
 #ifndef __WRAP__
 #undef vtkDataArray
 #endif
-{
-public:
   static vtkLongLongArray* New();
-  vtkTypeMacro(vtkLongLongArray,vtkDataArray);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // This macro expands to the set of method declarations that
   // make up the interface of vtkDataArrayTemplate, which is ignored
   // by the wrappers.
-#ifdef __WRAP__
+#if defined(__WRAP__) || defined (__WRAP_GCCXML__)
   vtkCreateWrappedArrayInterface(long long);
 #endif
   // Description:

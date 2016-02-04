@@ -1,8 +1,8 @@
 /*****************************************************************************
 *
-* Copyright (c) 2000 - 2010, Lawrence Livermore National Security, LLC
+* Copyright (c) 2000 - 2013, Lawrence Livermore National Security, LLC
 * Produced at the Lawrence Livermore National Laboratory
-* LLNL-CODE-400124
+* LLNL-CODE-442911
 * All rights reserved.
 *
 * This file is  part of VisIt. For  details, see https://visit.llnl.gov/.  The
@@ -44,7 +44,6 @@
 #include "vtkHexahedron.h"
 #include "vtkLine.h"
 #include "vtkMath.h"
-#include "vtkStructuredVisibilityConstraint.h"
 #include "vtkQuad.h"
 #include "vtkVertex.h"
 
@@ -168,9 +167,7 @@ vtkVisItStructuredGrid::GetCell(vtkIdType cellId)
     }
     
     // see whether the cell is blanked
-    if ( (this->PointVisibility->IsConstrained() || 
-          this->CellVisibility->IsConstrained())
-        && !this->IsCellVisible(cellId) )
+    if ( !this->IsCellVisible(cellId) )
     {
         if (!this->EmptyCell)
             this->EmptyCell = vtkEmptyCell::New();

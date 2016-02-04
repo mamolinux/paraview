@@ -29,7 +29,7 @@
 // to length or time.
 //
 // This filter is typically used to create thick or dramatic lines. Another
-// common use is to combine this filter with vtkStreamLine to generate
+// common use is to combine this filter with vtkStreamTracer to generate
 // streamtubes.
 
 // .SECTION Caveats
@@ -42,13 +42,13 @@
 // criteria, then that line is not tubed.
 
 // .SECTION See Also
-// vtkRibbonFilter vtkStreamLine
+// vtkRibbonFilter vtkStreamTracer
 
 // .SECTION Thanks
 // Michael Finch for absolute scalar radius
 
-#ifndef __vtkTubeFilter_h
-#define __vtkTubeFilter_h
+#ifndef vtkTubeFilter_h
+#define vtkTubeFilter_h
 
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"

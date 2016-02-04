@@ -22,7 +22,7 @@
 #include "vtkUnsignedCharArray.h"
 #include "vtkX3D.h"
 
-#include <vtksys/ios/sstream>
+#include <sstream>
 #include <cassert>
 #include <vector>
 
@@ -97,11 +97,8 @@ private:
 //----------------------------------------------------------------------------
 vtkX3DExporterFIByteWriter::~vtkX3DExporterFIByteWriter()
 {
-  if(this->Stream != NULL)
-    {
-    delete this->Stream;
-    this->Stream = NULL;
-    }
+  delete this->Stream;
+  this->Stream = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -130,7 +127,7 @@ int vtkX3DExporterFIByteWriter::OpenStream()
   this->WriteToOutputString = 1;
   this->CurrentByte = 0;
   this->CurrentBytePos = 0;
-  this->Stream = new vtksys_ios::ostringstream();
+  this->Stream = new std::ostringstream();
   return 1;
 }
 
@@ -139,8 +136,8 @@ const char* vtkX3DExporterFIByteWriter::GetStringStream(int& size)
 {
   if (this->WriteToOutputString && this->Stream)
     {
-    vtksys_ios::ostringstream *ostr =
-      static_cast<vtksys_ios::ostringstream*>(this->Stream);
+    std::ostringstream *ostr =
+      static_cast<std::ostringstream*>(this->Stream);
 
     size = static_cast<int>(ostr->str().size());
     return ostr->str().c_str();
@@ -297,11 +294,7 @@ void vtkX3DExporterFIWriter::CloseFile()
     {
     if(this->WriteToOutputString)
       {
-      if(this->OutputString)
-        {
-        delete [] this->OutputString;
-        this->OutputString = NULL;
-        }
+      delete [] this->OutputString;
       const char* tmp = this->Writer->GetStringStream(this->OutputStringLength);
       this->OutputString = new char[this->OutputStringLength];
       memcpy(this->OutputString, tmp, this->OutputStringLength);
@@ -453,7 +446,7 @@ void vtkX3DExporterFIWriter::EndAttribute()
 //----------------------------------------------------------------------------
 void vtkX3DExporterFIWriter::SetField(int attributeID, int type, const double* d)
 {
-  vtksys_ios::ostringstream ss;
+  std::ostringstream ss;
 
   this->StartAttribute(attributeID, true, false);
 
@@ -511,7 +504,7 @@ void vtkX3DExporterFIWriter::SetField(int attributeID, int type, const double* d
 //----------------------------------------------------------------------------
 void vtkX3DExporterFIWriter::SetField(int attributeID, int type, vtkDataArray* a)
 {
-  vtksys_ios::ostringstream ss;
+  std::ostringstream ss;
   std::vector<double> values;
 
   this->StartAttribute(attributeID, true, false);
@@ -604,7 +597,7 @@ void vtkX3DExporterFIWriter::SetField(int attributeID,
 //----------------------------------------------------------------------------
 void vtkX3DExporterFIWriter::SetField(int attributeID, int type, vtkCellArray* a)
 {
-  vtksys_ios::ostringstream ss;
+  std::ostringstream ss;
   std::vector<int> values;
 
   vtkIdType npts = 0;
@@ -657,7 +650,7 @@ void vtkX3DExporterFIWriter::SetField(int attributeID, int type, vtkCellArray* a
 //----------------------------------------------------------------------------
 void vtkX3DExporterFIWriter::SetField(int attributeID, int value)
 {
-  vtksys_ios::ostringstream ss;
+  std::ostringstream ss;
   this->StartAttribute(attributeID, true, false);
 
   // Xj3D writes out single value fields in string encoding. Expected:
@@ -669,7 +662,7 @@ void vtkX3DExporterFIWriter::SetField(int attributeID, int value)
 //----------------------------------------------------------------------------
 void vtkX3DExporterFIWriter::SetField(int attributeID, float value)
 {
-  vtksys_ios::ostringstream ss;
+  std::ostringstream ss;
 
   this->StartAttribute(attributeID, true, false);
 

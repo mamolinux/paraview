@@ -63,8 +63,8 @@
 // </pre>
 //
 
-#ifndef __vtkCenteredSliderWidget_h
-#define __vtkCenteredSliderWidget_h
+#ifndef vtkCenteredSliderWidget_h
+#define vtkCenteredSliderWidget_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkAbstractWidget.h"
@@ -114,14 +114,13 @@ protected:
   static void MoveAction(vtkAbstractWidget*);
   static void TimerAction(vtkAbstractWidget*);
 
-//BTX - manage the state of the widget
+  // Manage the state of the widget
   int WidgetState;
   enum _WidgetState
   {
     Start=0,
     Sliding
   };
-//ETX
 
   int TimerId;
   int TimerDuration;

@@ -56,10 +56,7 @@ vtkOBBNode::vtkOBBNode()
 
 vtkOBBNode::~vtkOBBNode()
 {
-  if (this->Kids)
-    {
-    delete [] this->Kids;
-    }
+  delete [] this->Kids;
   if (this->Cells)
     {
     this->Cells->Delete();
@@ -1089,11 +1086,10 @@ void vtkOBBTree::BuildLocator()
   this->Tree = new vtkOBBNode;
   this->Level = 0;
   this->BuildTree(cellList,this->Tree,0);
-  this->Level = this->Level;
 
   vtkDebugMacro(<<"# Cells: " << numCells << ", Deepest tree level: " <<
                 this->Level <<", Created: " << this->OBBCount << " OBB nodes");
-  if ( this->GetDebug() > 1 )
+  if ( this->GetDebug() )
     { // print tree
     double volume = 0.0;
     int minCells = 65535, maxCells = 0;

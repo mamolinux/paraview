@@ -19,8 +19,8 @@
 // These options can be retrieved during run-time, set using configuration file
 // or using Command Line Arguments.
 
-#ifndef __vtkPVOptions_h
-#define __vtkPVOptions_h
+#ifndef vtkPVOptions_h
+#define vtkPVOptions_h
 
 #include "vtkPVClientServerCoreCoreModule.h" //needed for exports
 #include "vtkCommandOptions.h"
@@ -44,6 +44,7 @@ public:
 
   vtkGetMacro(ConnectID, int);
   vtkGetMacro(UseOffscreenRendering, int);
+  vtkGetMacro(EGLDeviceIndex, int);
   vtkGetMacro(UseStereoRendering, int);
   vtkGetStringMacro(StereoType);
 
@@ -145,6 +146,19 @@ public:
   vtkGetMacro(EnableStackTrace, int);
   vtkSetMacro(EnableStackTrace, int);
 
+  // Description:
+  // Flag for disabling loading of options and settings stored by the
+  // application. Often used for testing.
+  vtkGetMacro(DisableRegistry, int);
+
+  // Description:
+  // XDisplay test on server processes during initialization sometimes happens
+  // too early and may result in remote rendering prematurely disabled. When
+  // this flag is set, ParaView will skip such X-display tests. Note, if the
+  // display is truly inaccessible when ParaView tries to connect to the server,
+  // we will indeed get runtimes errors, including segfaults.
+  vtkGetMacro(DisableXDisplayTests, int);
+
   enum ProcessTypeEnum
     {
     PARAVIEW = 0x2,
@@ -199,6 +213,7 @@ protected:
   char* StateFileName;  // loading state file(Bug #5711)
   char* TestPlugin; // to load plugins from command line for tests
   char* TestPluginPath;
+  int DisableXDisplayTests;
 
   // inline setters
   vtkSetStringMacro(ServerURL);
@@ -209,6 +224,7 @@ protected:
 private:
   int ConnectID;
   int UseOffscreenRendering;
+  int EGLDeviceIndex;
   int UseStereoRendering;
   int ReverseConnection;
   int TileDimensions[2];
@@ -223,6 +239,7 @@ private:
   int SatelliteMessageIds;
   int PrintMonitors;
   int EnableStackTrace;
+  int DisableRegistry;
   int ForceMPIInitOnClient;
   int ForceNoMPIInitOnClient;
 

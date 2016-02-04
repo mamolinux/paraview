@@ -286,7 +286,9 @@ vtkIdType vtkTable::InsertNextRow(vtkVariantArray* values)
   vtkIdType ncol = this->GetNumberOfColumns();
   if (values->GetNumberOfTuples() != ncol)
     {
-    vtkErrorMacro(<< "Incorrect number of tuples in SetRow");
+    vtkErrorMacro(<< "Incorrect number of tuples in SetRow."
+                  << " Expected " << ncol
+                  << ", but got " << values->GetNumberOfTuples());
     }
   vtkIdType row = this->InsertNextBlankRow();
   for (vtkIdType i = 0; i < ncol; i++)
@@ -663,7 +665,6 @@ vtkFieldData* vtkTable::GetAttributesAsFieldData(int type)
     {
     case ROW:
       return this->GetRowData();
-      break;
     }
   return this->Superclass::GetAttributesAsFieldData(type);
 }
@@ -675,7 +676,6 @@ vtkIdType vtkTable::GetNumberOfElements(int type)
     {
     case ROW:
       return this->GetNumberOfRows();
-      break;
     }
   return this->Superclass::GetNumberOfElements(type);;
 }

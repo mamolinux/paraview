@@ -33,8 +33,8 @@
 // vtkLineWidget2 vtkLineWidget
 
 
-#ifndef __vtkLineRepresentation_h
-#define __vtkLineRepresentation_h
+#ifndef vtkLineRepresentation_h
+#define vtkLineRepresentation_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
@@ -158,9 +158,8 @@ public:
   virtual int RenderTranslucentPolygonalGeometry(vtkViewport*);
   virtual int HasTranslucentPolygonalGeometry();
 
-//BTX - manage the state of the widget
+  // Manage the state of the widget
   enum {Outside=0,OnP1,OnP2,TranslatingP1,TranslatingP2,OnLine,Scaling};
-//ETX
 
   // Description:
   // The interaction state may be set from a widget (e.g., vtkLineWidget2) or

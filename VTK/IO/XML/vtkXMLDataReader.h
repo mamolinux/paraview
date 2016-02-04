@@ -21,8 +21,8 @@
 // .SECTION See Also
 // vtkXMLPDataReader
 
-#ifndef __vtkXMLDataReader_h
-#define __vtkXMLDataReader_h
+#ifndef vtkXMLDataReader_h
+#define vtkXMLDataReader_h
 
 #include "vtkIOXMLModule.h" // For export macro
 #include "vtkXMLReader.h"
@@ -30,6 +30,14 @@
 class VTKIOXML_EXPORT vtkXMLDataReader : public vtkXMLReader
 {
 public:
+  enum FieldType
+  {
+    POINT_DATA,
+    CELL_DATA,
+    OTHER
+  };
+
+
   vtkTypeMacro(vtkXMLDataReader,vtkXMLReader);
   void PrintSelf(ostream& os, vtkIndent indent);
 
@@ -49,15 +57,10 @@ protected:
   vtkXMLDataReader();
   ~vtkXMLDataReader();
 
-  int SetUpdateExtentInfo(vtkXMLDataElement *eDSA,
-                          vtkInformationVector *infoVector,
-                          int piece, int numPieces);
-
   // Add functionality to methods from superclass.
   virtual void CreateXMLParser();
   virtual void DestroyXMLParser();
   virtual void SetupOutputInformation(vtkInformation *outInfo);
-  virtual void SetupUpdateExtentInformation(vtkInformation *outInfo);
 
   int ReadPrimaryElement(vtkXMLDataElement* ePrimary);
   void SetupOutputData();
@@ -86,8 +89,9 @@ protected:
   // This method assumes that the array is of correct size to
   // accommodate all numValues values. arrayIndex is the value index at which the read
   // values will be put in the array.
-  int ReadArrayValues(vtkXMLDataElement* da, vtkIdType arrayIndex, vtkAbstractArray* array,
-    vtkIdType startIndex, vtkIdType numValues);
+  int ReadArrayValues(
+    vtkXMLDataElement* da, vtkIdType arrayIndex, vtkAbstractArray* array,
+    vtkIdType startIndex, vtkIdType numValues, FieldType type = OTHER);
 
 
 
@@ -133,6 +137,11 @@ protected:
 private:
   vtkXMLDataReader(const vtkXMLDataReader&);  // Not implemented.
   void operator=(const vtkXMLDataReader&);  // Not implemented.
+
+  void ConvertGhostLevelsToGhostType(
+    FieldType type, vtkAbstractArray* data, vtkIdType startIndex,
+    vtkIdType numValues);
+
 };
 
 #endif

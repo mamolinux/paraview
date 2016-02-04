@@ -34,16 +34,15 @@ vtkStandardNewMacro(vtk3DSImporter);
 // This file just has too many of them.
 // This is due to the use of (vtk3DSList **)&root in VTK_LIST_* macros
 // defined in vtk3DS.h
-// pragma GCC diagnostic is available since gcc>=4.2
-#if defined(__GNUC__) && (__GNUC__>4) || (__GNUC__==4 && __GNUC_MINOR__>=2)
+#if defined(__GNUC__)
 #pragma GCC diagnostic ignored "-Wstrict-aliasing"
 #endif
 
-static vtk3DSColour Black = {0.0, 0.0, 0.0};
+static vtk3DSColour Black = {0.0f, 0.0f, 0.0f};
 static char   obj_name[80] = "";
-static vtk3DSColour fog_colour = {0.0, 0.0, 0.0};
-static vtk3DSColour col        = {0.0, 0.0, 0.0};
-static vtk3DSColour global_amb = {0.1, 0.1, 0.1};
+static vtk3DSColour fog_colour = {0.0f, 0.0f, 0.0f};
+static vtk3DSColour col        = {0.0f, 0.0f, 0.0f};
+static vtk3DSColour global_amb = {0.1f, 0.1f, 0.1f};
 static vtk3DSVector pos        = {0.0, 0.0, 0.0};
 static vtk3DSVector target     = {0.0, 0.0, 0.0};
 static float  hotspot = -1;
@@ -1298,10 +1297,7 @@ vtk3DSImporter::~vtk3DSImporter()
   // then delete the list structure
   VTK_LIST_KILL (this->MatPropList);
 
-  if (this->FileName)
-    {
-    delete [] this->FileName;
-    }
+  delete [] this->FileName;
 }
 
 void vtk3DSImporter::PrintSelf(ostream& os, vtkIndent indent)

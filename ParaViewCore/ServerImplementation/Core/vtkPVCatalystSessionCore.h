@@ -17,9 +17,10 @@
 // vtkPVCatalystSessionCore is used by vtkSMSession.
 // vtkPVCatalystSessionCore handle catalyst based proxy which don't contains any
 // real data and therefore are not allowed to execute the VTK pipeline.
+// @ingroup LiveInsitu
 
-#ifndef __vtkPVCatalystSessionCore_h
-#define __vtkPVCatalystSessionCore_h
+#ifndef vtkPVCatalystSessionCore_h
+#define vtkPVCatalystSessionCore_h
 
 #include "vtkPVServerImplementationCoreModule.h" //needed for exports
 #include "vtkPVSessionCore.h"

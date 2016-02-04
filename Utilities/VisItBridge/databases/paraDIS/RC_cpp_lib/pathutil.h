@@ -1,16 +1,28 @@
-#include <visit-config.h>
+#ifndef RDC_PATHUTIL_H
+#define RDC_PATHUTIL_H
 #include "stringutil.h"
-#ifdef HAVE_UNISTD_H
-#  include <unistd.h>
-#elif defined(WIN32)
-#  include <direct.h>
-#  define WINDOWS_LEAN_AND_MEAN
-#  include <windows.h>
-#  ifndef PATH_MAX
-#    define PATH_MAX MAX_PATH
-#  endif
-#endif
+
 #include <limits.h>
+#ifdef WIN32
+#include <direct.h> /* for _getcwd */
+#define getcwd _getcwd
+#else
+#include <unistd.h>
+#endif
+
+
+/* The maximum length of a file name.  */
+#if defined(PATH_MAX)
+# define PARADIS_PATH_MAX PATH_MAX
+#elif defined(MAXPATHLEN)
+# define PARADIS_PATH_MAX MAXPATHLEN
+#elif defined(MAX_PATH)
+# define PARADIS_PATH_MAX MAX_PATH
+#else
+# define PARADIS_PATH_MAX 16384
+#endif
+
+
 
 //===============================================================
 /*!
@@ -30,8 +42,8 @@ inline string Dirname(string filename) {
  
   if (dirname[0] != '/')  {
     // need to switch to absolute path
-    char wd[PATH_MAX]; // this is why I hate C programming -- there is no way to be sure about buffer overflows with this kind of crap lingering around
-    getcwd(wd, PATH_MAX);
+    char wd[PARADIS_PATH_MAX]; // this is why I hate C programming -- there is no way to be sure about buffer overflows with this kind of crap lingering around
+    getcwd(wd, PARADIS_PATH_MAX);
 
     string::size_type loc = dirname.find("/");
     if (loc == string::npos) {
@@ -57,5 +69,8 @@ inline string Basename(string filename) {
   if (loc == string::npos) {
     return filename; 
   } 
-  return filename.substr(loc); 
+  string filename2 = filename.substr(loc+1); 
+  
+  return filename2; 
 }
+#endif

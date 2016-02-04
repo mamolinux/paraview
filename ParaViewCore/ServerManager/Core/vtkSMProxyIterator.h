@@ -19,8 +19,8 @@
 // .SECTION See Also
 // vtkSMProxy vtkSMProxyManager
 
-#ifndef __vtkSMProxyIterator_h
-#define __vtkSMProxyIterator_h
+#ifndef vtkSMProxyIterator_h
+#define vtkSMProxyIterator_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMObject.h"
@@ -54,7 +54,7 @@ public:
   void Begin();
 
   // Description:
-  // Go to the beginning of one group.
+  // Go to the beginning of one group, and set mode to iterate over one group.
   void Begin(const char* groupName);
 
   // Description:

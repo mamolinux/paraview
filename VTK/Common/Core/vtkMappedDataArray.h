@@ -29,8 +29,8 @@
 // Subclasses that hold vtkIdType elements must also
 // reimplement `int GetDataType()` (see Caveat in vtkTypedDataArray).
 
-#ifndef __vtkMappedDataArray_h
-#define __vtkMappedDataArray_h
+#ifndef vtkMappedDataArray_h
+#define vtkMappedDataArray_h
 
 #include "vtkTypedDataArray.h"
 
@@ -91,9 +91,10 @@ public:
   void DataChanged();
 
   // Description:
-  // This method doesn't make sense for mapped data array. Prints an error and
+  // These methods don't make sense for mapped data array. Prints an error and
   // returns.
   void SetVoidArray(void *, vtkIdType, int);
+  void SetVoidArray(void *, vtkIdType, int, int);
 
   // Description:
   // Not implemented. Print error and return NULL.
@@ -153,6 +154,6 @@ private:
   vtkAbstractTypeMacroWithNewInstanceType(thisClass, superClass, vtkDataArray) \
   vtkMappedDataArrayNewInstanceMacro(thisClass)
 
-#endif //__vtkMappedDataArray_h
+#endif //vtkMappedDataArray_h
 
 // VTK-HeaderTest-Exclude: vtkMappedDataArray.h

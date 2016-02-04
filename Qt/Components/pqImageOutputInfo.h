@@ -29,16 +29,17 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqImageOutputInfo_h
-#define __pqImageOutputInfo_h
+#ifndef pqImageOutputInfo_h
+#define pqImageOutputInfo_h
 
 #include "pqComponentsModule.h"
 #include <QString>
 #include <QStringList>
 #include <QWidget>
-#include "ui_pqImageOutputInfo.h"
+#include <QScopedPointer>
 
 class pqView;
+namespace Ui { class ImageOutputInfo; }
 
 class PQCOMPONENTS_EXPORT pqImageOutputInfo : public QWidget
 {
@@ -47,63 +48,37 @@ class PQCOMPONENTS_EXPORT pqImageOutputInfo : public QWidget
 public:
   pqImageOutputInfo(
     QWidget *parentObject, Qt::WindowFlags parentFlags, pqView* view, QString& viewName);
+  ~pqImageOutputInfo();
 
   void setupScreenshotInfo();
 
-  pqView* getView()
-  {
-    return this->View;
-  }
+  pqView* getView();
+  QString getImageFileName();
+  void hideFrequencyInput();
+  void showFrequencyInput();
+  void hideFitToScreen();
+  void showFitToScreen();
+  int getWriteFrequency();
+  bool fitToScreen();
+  int getMagnification();
 
-  QString getImageFileName()
-  {
-    return this->Info.imageFileName->displayText();
-  }
+  void showCinema();
+  void hideCinema();
 
-  void hideFrequencyInput()
-  {
-    this->Info.imageWriteFrequency->hide();
-    this->Info.imageWriteFrequencyLabel->hide();
-  }
-
-  void showFrequencyInput()
-  {
-    this->Info.imageWriteFrequency->show();
-    this->Info.imageWriteFrequencyLabel->show();
-  }
-
-  void hideFitToScreen()
-  {
-    this->Info.fitToScreen->hide();
-  }
-
-  void showFitToScreen()
-  {
-    this->Info.fitToScreen->show();
-  }
-
-  int getWriteFrequency()
-  {
-    return this->Info.imageWriteFrequency->value();
-  }
-
-  bool fitToScreen()
-  {
-    return this->Info.fitToScreen->isChecked();
-  }
-
-  int getMagnification()
-  {
-    return this->Info.imageMagnification->value();
-  }
+  const QString getCameraType();
+  double getPhi();
+  double getTheta();
 
 public slots:
   void updateImageFileName();
   void updateImageFileNameExtension(const QString&);
+  void updateCinemaType(const QString&);
 
 private:
   Q_DISABLE_COPY(pqImageOutputInfo)
-  Ui::ImageOutputInfo Info;
+  QScopedPointer<Ui::ImageOutputInfo> Info;
   pqView* View;
+
+  void updateSpherical();
 };
 #endif

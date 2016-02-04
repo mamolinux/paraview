@@ -1,5 +1,5 @@
-#ifndef __vtkCTHDataArray_h
-#define __vtkCTHDataArray_h
+#ifndef vtkCTHDataArray_h
+#define vtkCTHDataArray_h
 
 // #include "vtksnlIOWin32Header.h"
 
@@ -141,6 +141,12 @@ public:
     this->BuildFallback();
     this->Fallback->InsertTuples(dstIds, srcIds, source);
   }
+  virtual void InsertTuples(vtkIdType dstStart, vtkIdType n, vtkIdType srcStart,
+                            vtkAbstractArray* source)
+  {
+    this->BuildFallback();
+    this->Fallback->InsertTuples(dstStart, n, srcStart, source);
+  }
 
   vtkIdType InsertNextTuple(vtkIdType i, vtkAbstractArray* aa)
   {
@@ -208,6 +214,11 @@ public:
     return this->DeepCopy( (vtkAbstractArray*) da);
   }
 
+  void SetVoidArray (void *p, vtkIdType id, int i, int j)
+  {
+    this->BuildFallback ();
+    return this->Fallback->SetVoidArray (p, id, i, j);
+  }
   void SetVoidArray (void *p, vtkIdType id, int i)
   {
     this->BuildFallback ();
@@ -273,4 +284,4 @@ private:
   void operator= (const vtkCTHDataArray&); // Not implemented
 };
 
-#endif /* __vtkCTHDataArray_h */
+#endif /* vtkCTHDataArray_h */

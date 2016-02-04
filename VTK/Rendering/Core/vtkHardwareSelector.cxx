@@ -20,7 +20,6 @@
 #include "vtkIdTypeArray.h"
 #include "vtkInformation.h"
 #include "vtkObjectFactory.h"
-#include "vtkPainterDeviceAdapter.h"
 #include "vtkProp.h"
 #include "vtkRenderer.h"
 #include "vtkRenderWindow.h"
@@ -30,10 +29,15 @@
 #include "vtkStructuredExtent.h"
 
 #include <algorithm>
-#include <set>
+#include <cassert>
 #include <map>
+#include <set>
 
 #define ID_OFFSET 1
+
+#ifndef VTK_OPENGL2
+#include "vtkPainterDeviceAdapter.h"
+#endif
 
 //----------------------------------------------------------------------------
 namespace
@@ -323,12 +327,7 @@ bool vtkHardwareSelector::PassRequired(int pass)
 //----------------------------------------------------------------------------
 void vtkHardwareSelector::SavePixelBuffer(int passNo)
 {
-  if (this->PixBuffer[passNo])
-    {
-    delete [] this->PixBuffer[passNo];
-    this->PixBuffer[passNo] = 0;
-    }
-
+  delete [] this->PixBuffer[passNo];
   this->PixBuffer[passNo] = this->Renderer->GetRenderWindow()->GetPixelData(
     this->Area[0], this->Area[1], this->Area[2], this->Area[3],
     (this->Renderer->GetRenderWindow()->GetSwapBuffers() == 1)? 1 : 0);
@@ -375,6 +374,7 @@ void vtkHardwareSelector::BeginRenderProp()
 
   //cout << "In BeginRenderProp" << endl;
   //glFinish();
+#ifndef VTK_OPENGL2
   if (this->CurrentPass == ACTOR_PASS)
     {
     int propid = this->PropID;
@@ -405,6 +405,7 @@ void vtkHardwareSelector::BeginRenderProp()
     renWin->GetPainterDeviceAdapter()->SendAttribute(
       vtkDataSetAttributes::SCALARS, 3, VTK_FLOAT, color);
     }
+#endif
 }
 
 //----------------------------------------------------------------------------
@@ -435,8 +436,10 @@ void vtkHardwareSelector::RenderCompositeIndex(unsigned int index)
     return;
     }
 
+#ifndef VTK_OPENGL2
   index += ID_OFFSET;
 
+  //glFinish();
   if (this->CurrentPass == COMPOSITE_INDEX_PASS)
     {
     float color[3];
@@ -444,6 +447,7 @@ void vtkHardwareSelector::RenderCompositeIndex(unsigned int index)
     this->Renderer->GetRenderWindow()->GetPainterDeviceAdapter()->SendAttribute(
       vtkDataSetAttributes::SCALARS, 3, VTK_FLOAT, color);
     }
+#endif
 }
 
 //----------------------------------------------------------------------------
@@ -452,7 +456,8 @@ void vtkHardwareSelector::RenderAttributeId(vtkIdType attribid)
 {
   if (attribid < 0)
     {
-    vtkErrorMacro("Invalid id: " << attribid);
+    // negative attribid is valid. It happens when rendering higher order
+    // elements where new points are added for rendering smooth surfaces.
     return;
     }
 
@@ -464,6 +469,7 @@ void vtkHardwareSelector::RenderAttributeId(vtkIdType attribid)
     return;
     }
 
+#ifndef VTK_OPENGL2
   // 0 is reserved.
   attribid += ID_OFFSET;
 
@@ -480,6 +486,7 @@ void vtkHardwareSelector::RenderAttributeId(vtkIdType attribid)
       break;
       }
     }
+#endif
 }
 
 //----------------------------------------------------------------------------
@@ -493,11 +500,13 @@ void vtkHardwareSelector::RenderProcessId(unsigned int processid)
       return;
       }
 
+#ifndef VTK_OPENGL2
     float color[3];
     vtkHardwareSelector::Convert(
       static_cast<int>(processid + 1), color);
     this->Renderer->GetRenderWindow()->GetPainterDeviceAdapter()->SendAttribute(
       vtkDataSetAttributes::SCALARS, 3, VTK_FLOAT, color);
+#endif
     }
 }
 
@@ -510,10 +519,6 @@ int vtkHardwareSelector::Render(vtkRenderer* renderer, vtkProp** propArray,
     vtkErrorMacro("Usage error.");
     return 0;
     }
-
-  // I have no idea what this comment means. Preserving from the original code.
-  //todo: save off and swap in other renderer/renderwindow settings that
-  //could affect colors
 
   int propsRenderered = 0;
   // loop through props and give them a chance to
@@ -576,12 +581,17 @@ bool vtkHardwareSelector::IsPropHit(int id)
 
 //----------------------------------------------------------------------------
 vtkHardwareSelector::PixelInformation vtkHardwareSelector::GetPixelInformation(
-  unsigned int in_display_position[2], int maxDistance)
+  const unsigned int in_display_position[2], int maxDistance,
+  unsigned int out_selected_position[2])
 {
+  assert(in_display_position != out_selected_position);
+
   // Base case
   unsigned int maxDist = (maxDistance < 0) ? 0 : static_cast<unsigned int>(maxDistance);
   if (maxDist == 0)
     {
+    out_selected_position[0] = in_display_position[0];
+    out_selected_position[1] = in_display_position[1];
     if (in_display_position[0] < this->Area[0] || in_display_position[0] > this->Area[2] ||
       in_display_position[1] < this->Area[1] || in_display_position[1] > this->Area[3])
       {
@@ -605,7 +615,7 @@ vtkHardwareSelector::PixelInformation vtkHardwareSelector::GetPixelInformation(
 
     actorid--;
     info.PropID = actorid;
-    info.Prop = this->Internals->Props[actorid];
+    info.Prop = this->GetPropFromID(actorid);
 
     int composite_id = this->Convert(display_position,
       this->PixBuffer[COMPOSITE_INDEX_PASS]);
@@ -637,7 +647,7 @@ vtkHardwareSelector::PixelInformation vtkHardwareSelector::GetPixelInformation(
   unsigned int disp_pos[2] = {in_display_position[0], in_display_position[1]};
   unsigned int cur_pos[2] = {0, 0};
   PixelInformation info;
-  info = this->GetPixelInformation(in_display_position, 0);
+  info = this->GetPixelInformation(in_display_position, 0, out_selected_position);
   if (info.Valid)
     {
     return info;
@@ -651,14 +661,14 @@ vtkHardwareSelector::PixelInformation vtkHardwareSelector::GetPixelInformation(
       if (disp_pos[0] >= dist)
         {
         cur_pos[0] = disp_pos[0] - dist;
-        info = this->GetPixelInformation(cur_pos, 0);
+        info = this->GetPixelInformation(cur_pos, 0, out_selected_position);
         if (info.Valid)
           {
           return info;
           }
         }
       cur_pos[0] = disp_pos[0] + dist;
-      info = this->GetPixelInformation(cur_pos, 0);
+      info = this->GetPixelInformation(cur_pos, 0, out_selected_position);
       if (info.Valid)
         {
         return info;
@@ -671,14 +681,14 @@ vtkHardwareSelector::PixelInformation vtkHardwareSelector::GetPixelInformation(
       if (disp_pos[1] >= dist)
         {
         cur_pos[1] = disp_pos[1] - dist;
-        info = this->GetPixelInformation(cur_pos, 0);
+        info = this->GetPixelInformation(cur_pos, 0, out_selected_position);
         if (info.Valid)
           {
           return info;
           }
         }
       cur_pos[1] = disp_pos[1] + dist;
-      info = this->GetPixelInformation(cur_pos, 0);
+      info = this->GetPixelInformation(cur_pos, 0, out_selected_position);
       if (info.Valid)
         {
         return info;
@@ -687,36 +697,10 @@ vtkHardwareSelector::PixelInformation vtkHardwareSelector::GetPixelInformation(
     }
 
   // nothing hit.
+  out_selected_position[0] = in_display_position[0];
+  out_selected_position[1] = in_display_position[1];
   return PixelInformation();
 }
-
-//----------------------------------------------------------------------------
-#ifndef VTK_LEGACY_REMOVE
-bool vtkHardwareSelector::GetPixelInformation(unsigned int display_position[2],
-  int& processid,
-  vtkIdType& attrId, vtkProp*& prop,
-  int maxDist)
-{
-  VTK_LEGACY_BODY(vtkHardwareSelector::GetPixelInformation, "VTK 6.0");
-  PixelInformation info = this->GetPixelInformation(display_position, maxDist);
-  processid = info.ProcessID;
-  attrId = info.AttributeID;
-  prop = info.Prop;
-  return info.Valid;
-}
-
-//----------------------------------------------------------------------------
-bool vtkHardwareSelector::GetPixelInformation(unsigned int display_position[2],
-  int& processid, vtkIdType& attrId, vtkProp*& prop)
-{
-  VTK_LEGACY_BODY(vtkHardwareSelector::GetPixelInformation, "VTK 6.0");
-  PixelInformation info = this->GetPixelInformation(display_position, 0);
-  processid = info.ProcessID;
-  attrId = info.AttributeID;
-  prop = info.Prop;
-  return info.Valid;
-}
-#endif
 
 //----------------------------------------------------------------------------
 vtkSelection* vtkHardwareSelector::GenerateSelection(

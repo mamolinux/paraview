@@ -33,12 +33,15 @@
 #include "vtkSmartPointer.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-#include <vtksys/stl/algorithm>
-#include <vtksys/stl/functional>
-#include <vtksys/stl/vector>
+#include <algorithm>
+#include <functional>
+#include <vector>
 
 #include <stdlib.h>
 #include <cassert>
+
+namespace
+{
 
 using std::pair;
 using std::vector;
@@ -313,7 +316,9 @@ void TestUndirectedGraph()
     }
 }
 
-int main(int argc, char** argv)
+}
+
+int TestPBGLAlgorithms(int argc, char* argv[])
 {
   MPI_Init(&argc, &argv);
   TestDirectedGraph();

@@ -26,10 +26,10 @@
 #include "vtkObjectFactory.h"
 #include "vtkStringArray.h"
 
-#include <vtksys/ios/sstream>
+#include <sstream>
 #include <vtksys/SystemTools.hxx>
 
-#include <vtkSmartPointer.h>
+#include "vtkSmartPointer.h"
 #define VTK_CREATE(classname, varname) vtkSmartPointer<classname> varname = vtkSmartPointer<classname>::New()
 
 #include <libpq-fe.h>
@@ -102,7 +102,7 @@ void vtkPostgreSQLDatabase::PrintSelf(ostream &os, vtkIndent indent)
 vtkStdString vtkPostgreSQLDatabase::GetColumnSpecification(
   vtkSQLDatabaseSchema* schema, int tblHandle, int colHandle )
 {
-  vtksys_ios::ostringstream queryStr;
+  std::ostringstream queryStr;
   queryStr << schema->GetColumnNameFromHandle( tblHandle, colHandle );
 
   // Figure out column type
@@ -255,7 +255,7 @@ bool vtkPostgreSQLDatabase::Open( const char* password )
   if ( this->ServerPort > 0 )
     {
     options += " port=";
-    vtksys_ios::ostringstream stream;
+    std::ostringstream stream;
     stream << this->ServerPort;
     options += stream.str();
     }
@@ -266,10 +266,7 @@ bool vtkPostgreSQLDatabase::Open( const char* password )
     }
   if ( password && this->Password != password )
     {
-    if ( this->Password )
-      {
-      delete [] this->Password;
-      }
+    delete [] this->Password;
     this->Password = password ? vtksys::SystemTools::DuplicateString( password ) : 0;
     }
   if ( this->Password && strlen( this->Password ) > 0 )

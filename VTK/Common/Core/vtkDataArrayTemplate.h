@@ -18,10 +18,11 @@
 // VTK.  This template is used to implement all the subclasses in the
 // same way while avoiding code duplication.
 
-#ifndef __vtkDataArrayTemplate_h
-#define __vtkDataArrayTemplate_h
+#ifndef vtkDataArrayTemplate_h
+#define vtkDataArrayTemplate_h
 
 #include "vtkCommonCoreModule.h" // For export macro
+#include "vtkAbstractArray.h" // For delete method enums
 #include "vtkTypedDataArray.h"
 #include "vtkTypeTemplate.h" // For templated vtkObject API
 #include <cassert> // for assert()
@@ -36,6 +37,8 @@ class VTKCOMMONCORE_EXPORT vtkDataArrayTemplate:
 public:
   typedef vtkTypedDataArray<T> Superclass;
   typedef typename Superclass::ValueType ValueType;
+  friend class vtkDataArrayTemplateHelper;
+
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
@@ -101,6 +104,13 @@ public:
   // Note that memory allocation is performed as necessary to hold the data.
   virtual void InsertTuples(vtkIdList *destIds, vtkIdList *srcIds,
                             vtkAbstractArray *source);
+
+  // Description:
+  // Copy n consecutive tuples starting at srcStart from the source array to
+  // this array, starting at the dstStart location.
+  // Note that memory allocation is performed as necessary to hold the data.
+  virtual void InsertTuples(vtkIdType dstStart, vtkIdType n, vtkIdType srcStart,
+                            vtkAbstractArray* source);
 
   // Description:
   // Insert the jth tuple in the source array, at the end in this array.
@@ -204,6 +214,10 @@ public:
   void SetVariantValue(vtkIdType id, vtkVariant value);
 
   // Description:
+  // Insert a value in the array from a vtkVariant.
+  void InsertVariantValue(vtkIdType id, vtkVariant value);
+
+  // Description:
   // Insert data at the end of the array. Return its location in the array.
   vtkIdType InsertNextValue(T f);
 
@@ -250,14 +264,6 @@ public:
   T* GetPointer(vtkIdType id) { return this->Array + id; }
   virtual void* GetVoidPointer(vtkIdType id) { return this->GetPointer(id); }
 
-//BTX
-  enum DeleteMethod
-  {
-    VTK_DATA_ARRAY_FREE,
-    VTK_DATA_ARRAY_DELETE
-  };
-//ETX
-
   // Description:
   // This method lets the user specify data to be held by the array.  The
   // array argument is a pointer to the data.  size is the size of the
@@ -270,12 +276,10 @@ public:
   // DELETE, delete[] will be used. The default is FREE.
   void SetArray(T* array, vtkIdType size, int save, int deleteMethod);
   void SetArray(T* array, vtkIdType size, int save)
-    { this->SetArray(array, size, save, VTK_DATA_ARRAY_FREE); }
+    { this->SetArray(array, size, save, vtkAbstractArray::VTK_DATA_ARRAY_FREE); }
   virtual void SetVoidArray(void* array, vtkIdType size, int save)
     { this->SetArray(static_cast<T*>(array), size, save); }
-  virtual void SetVoidArray(void* array,
-                            vtkIdType size,
-                            int save,
+  virtual void SetVoidArray(void* array, vtkIdType size, int save,
                             int deleteMethod)
     {
       this->SetArray(static_cast<T*>(array), size, save, deleteMethod);
@@ -342,8 +346,8 @@ protected:
   int SaveUserArray;
   int DeleteMethod;
 
-  virtual void ComputeScalarRange(double range[2], int comp);
-  virtual void ComputeVectorRange(double range[2]);
+  virtual bool ComputeScalarRange(double* ranges);
+  virtual bool ComputeVectorRange(double range[2]);
 private:
   vtkDataArrayTemplate(const vtkDataArrayTemplate&);  // Not implemented.
   void operator=(const vtkDataArrayTemplate&);  // Not implemented.
@@ -355,13 +359,8 @@ private:
   void DeleteArray();
 };
 
-#if !defined(VTK_NO_EXPLICIT_TEMPLATE_INSTANTIATION)
-# define VTK_DATA_ARRAY_TEMPLATE_INSTANTIATE(T) \
-   template class VTKCOMMONCORE_EXPORT vtkDataArrayTemplate< T >
-#else
-# include "vtkDataArrayTemplateImplicit.txx"
-# define VTK_DATA_ARRAY_TEMPLATE_INSTANTIATE(T)
-#endif
+#define VTK_DATA_ARRAY_TEMPLATE_INSTANTIATE(T) \
+  template class VTKCOMMONCORE_EXPORT vtkDataArrayTemplate< T >
 
 // This macro is used by the subclasses to create dummy
 // declarations for these functions such that the wrapper
@@ -392,7 +391,7 @@ private:
   void SetArray(T* array, vtkIdType size, int save); \
   void SetArray(T* array, vtkIdType size, int save, int deleteMethod) */
 
-#endif // !defined(__vtkDataArrayTemplate_h)
+#endif // !defined(vtkDataArrayTemplate_h)
 
 // This portion must be OUTSIDE the include blockers.  Each
 // vtkDataArray subclass uses this to give its instantiation of this

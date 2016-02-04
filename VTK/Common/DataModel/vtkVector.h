@@ -22,8 +22,8 @@
 // float[2] can be cast to a vtkVector2f and manipulated. Also a float[6] could
 // be cast and used as a vtkVector2f[3].
 
-#ifndef __vtkVector_h
-#define __vtkVector_h
+#ifndef vtkVector_h
+#define vtkVector_h
 
 #include "vtkTuple.h"
 #include "vtkObject.h" // for legacy macros
@@ -168,14 +168,6 @@ public:
   // Description:
   // Get the y component of the vector, i.e. element 1.
   const T& GetY() const { return this->Data[1]; }
-
-  // Description:
-  // Legacy method for getting the x component.
-  VTK_LEGACY(const T& X() const);
-
-  // Description:
-  // Legacy method for getting the y component.
-  VTK_LEGACY(const T& Y() const);
 };
 
 // .NAME vtkVector3 - templated base type for storage of 3D vectors.
@@ -246,65 +238,54 @@ public:
     res[2] = this->Data[0] * other.Data[1] - this->Data[1] * other.Data[0];
     return res;
   }
-
-  // Description:
-  // Legacy method for getting the x component.
-  VTK_LEGACY(const T& X() const);
-
-  // Description:
-  // Legacy method for getting the y component.
-  VTK_LEGACY(const T& Y() const);
-
-  // Description:
-  // Legacy method for getting the z component.
-  VTK_LEGACY(const T& Z() const);
 };
 
 // Description:
 // Some inline functions for the derived types.
 #define vtkVectorNormalized(vectorType, type, size) \
-vectorType Normalized() \
+vectorType Normalized() const \
 { \
   return vectorType(vtkVector<type, size>::Normalized().GetData()); \
 } \
 
 #define vtkVectorDerivedMacro(vectorType, type, size) \
 vtkVectorNormalized(vectorType, type, size) \
+explicit vectorType(type s) : Superclass(s) {} \
+explicit vectorType(const type *i) : Superclass(i) {} \
+explicit vectorType(const vtkTuple<type, size> &o) : Superclass(o.GetData()) {} \
+vectorType(const vtkVector<type, size> &o) : Superclass(o.GetData()) {} \
 
 // Description:
 // Some derived classes for the different vectors commonly used.
 class vtkVector2i : public vtkVector2<int>
 {
 public:
+  typedef vtkVector2<int> Superclass;
   vtkVector2i() {}
   vtkVector2i(int x, int y) : vtkVector2<int>(x, y) {}
-  explicit vtkVector2i(int scalar) : vtkVector2<int>(scalar) {}
-  explicit vtkVector2i(const int *init) : vtkVector2<int>(init) {}
   vtkVectorDerivedMacro(vtkVector2i, int, 2)
 };
 
 class vtkVector2f : public vtkVector2<float>
 {
 public:
+  typedef vtkVector2<float> Superclass;
   vtkVector2f() {}
   vtkVector2f(float x, float y) : vtkVector2<float>(x, y) {}
-  explicit vtkVector2f(float scalar) : vtkVector2<float>(scalar) {}
-  explicit vtkVector2f(const float* i) : vtkVector2<float>(i) {}
   vtkVectorDerivedMacro(vtkVector2f, float, 2)
 };
 
 class vtkVector2d : public vtkVector2<double>
 {
 public:
+  typedef vtkVector2<double> Superclass;
   vtkVector2d() {}
   vtkVector2d(double x, double y) : vtkVector2<double>(x, y) {}
-  explicit vtkVector2d(double scalar) : vtkVector2<double>(scalar) {}
-  explicit vtkVector2d(const double *init) : vtkVector2<double>(init) {}
   vtkVectorDerivedMacro(vtkVector2d, double, 2)
 };
 
 #define vtkVector3Cross(vectorType, type) \
-vectorType Cross(const vectorType& other) \
+vectorType Cross(const vectorType& other) const \
 { \
   return vectorType(vtkVector3<type>::Cross(other).GetData()); \
 } \
@@ -312,10 +293,9 @@ vectorType Cross(const vectorType& other) \
 class vtkVector3i : public vtkVector3<int>
 {
 public:
+  typedef vtkVector3<int> Superclass;
   vtkVector3i() {}
   vtkVector3i(int x, int y, int z) : vtkVector3<int>(x, y, z) {}
-  explicit vtkVector3i(int scalar) : vtkVector3<int>(scalar) {}
-  explicit vtkVector3i(const int *init) : vtkVector3<int>(init) {}
   vtkVectorDerivedMacro(vtkVector3i, int, 3)
   vtkVector3Cross(vtkVector3i, int)
 };
@@ -323,10 +303,9 @@ public:
 class vtkVector3f : public vtkVector3<float>
 {
 public:
+  typedef vtkVector3<float> Superclass;
   vtkVector3f() {}
   vtkVector3f(float x, float y, float z) : vtkVector3<float>(x, y, z) {}
-  explicit vtkVector3f(float scalar) : vtkVector3<float>(scalar) {}
-  explicit vtkVector3f(const float *init) : vtkVector3<float>(init) {}
   vtkVectorDerivedMacro(vtkVector3f, float, 3)
   vtkVector3Cross(vtkVector3f, float)
 };
@@ -334,50 +313,12 @@ public:
 class vtkVector3d : public vtkVector3<double>
 {
 public:
+  typedef vtkVector3<double> Superclass;
   vtkVector3d() {}
   vtkVector3d(double x, double y, double z) : vtkVector3<double>(x, y, z) {}
-  explicit vtkVector3d(double scalar) : vtkVector3<double>(scalar) {}
-  explicit vtkVector3d(const double *init) : vtkVector3<double>(init) {}
   vtkVectorDerivedMacro(vtkVector3d, double, 3)
   vtkVector3Cross(vtkVector3d, double)
 };
 
-#ifndef VTK_LEGACY_REMOVE
-template<typename T>
-const T& vtkVector2<T>::X() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkVector2::X, "VTK 6.0", vtkVector2::GetX);
-  return this->GetX();
-}
-
-template<typename T>
-const T& vtkVector2<T>::Y() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkVector2::Y, "VTK 6.0", vtkVector2::GetY);
-  return this->GetY();
-}
-
-template<typename T>
-const T& vtkVector3<T>::X() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkVector3::X, "VTK 6.0", vtkVector3::GetX);
-  return this->GetX();
-}
-
-template<typename T>
-const T& vtkVector3<T>::Y() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkVector3::Y, "VTK 6.0", vtkVector3::GetY);
-  return this->GetY();
-}
-
-template<typename T>
-const T& vtkVector3<T>::Z() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkVector3::Z, "VTK 6.0", vtkVector3::GetZ);
-  return this->GetZ();
-}
-#endif // VTK_LEGACY_REMOVE
-
-#endif // __vtkVector_h
+#endif // vtkVector_h
 // VTK-HeaderTest-Exclude: vtkVector.h

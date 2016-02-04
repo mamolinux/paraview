@@ -16,13 +16,13 @@
 // .SECTION Description
 // TODO
 
-#ifndef __vtkIntersectFragments_h
-#define __vtkIntersectFragments_h
+#ifndef vtkIntersectFragments_h
+#define vtkIntersectFragments_h
 
 #include "vtkPVVTKExtensionsDefaultModule.h" //needed for exports
 #include "vtkMultiBlockDataSetAlgorithm.h"
-#include "vector"//
-#include "string"//
+#include <vector>//
+#include <string>//
 
 class vtkPolyData;
 //class vtkMultiBlockDataSet;

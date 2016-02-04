@@ -7,10 +7,12 @@ vtk_module(vtkIOVisItBridge
   PRIVATE_DEPENDS
     VisItLib
     vtkhdf5
+    vtkIOImage
     vtknetcdf
+    vtkRendering${VTK_RENDERING_BACKEND}
+    vtksys
     vtkzlib
   TEST_DEPENDS
-  EXCLUDE_FROM_WRAP_HIERARCHY
 )
 
 # paraview-sepecfic extensions to a module to bring in proxy xmls.

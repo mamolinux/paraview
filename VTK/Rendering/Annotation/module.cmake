@@ -8,8 +8,12 @@ vtk_module(vtkRenderingAnnotation
     vtkFiltersSources
   TEST_DEPENDS
     vtkIOGeometry
-    vtkRenderingFreeTypeOpenGL
+    vtkIOParallel
+    vtkRendering${VTK_RENDERING_BACKEND}
     vtkTestingRendering
     vtkInteractionStyle
     vtkRenderingLOD
+    vtkImagingSources
+  KIT
+    vtkRendering
   )

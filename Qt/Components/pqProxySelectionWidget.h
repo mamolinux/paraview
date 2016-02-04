@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-#ifndef __pqProxySelectionWidget_h
-#define __pqProxySelectionWidget_h
+#ifndef pqProxySelectionWidget_h
+#define pqProxySelectionWidget_h
 
 #include <QWidget>
 #include <QVariant>
@@ -58,7 +58,11 @@ public:
 
   /// get the selected proxy
   pqSMProxy proxy() const;
-  
+
+  /// Set whether the pqProxyPanel (or pqProxyPanel for legacy panels) for the
+  /// selected Proxy should be shown or not.
+  void setSelectedProxyWidgetVisibility(bool visible);
+
 signals:
   /// signal the proxy changed (QVariant wrapped pqSMProxy)
   void proxyChanged(pqSMProxy);

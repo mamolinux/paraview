@@ -78,7 +78,7 @@ void MatrixMultArray(const T *A, T *B, vtkIdType length)
 }
 
 // Specialize for floats for greater precision.
-VTK_TEMPLATE_SPECIALIZE
+template<>
 void MatrixMultArray(const float *A, float *B, vtkIdType length)
 {
   double *tmpA = new double[length];
@@ -123,13 +123,13 @@ inline T myAbs(T x)
   return (x < 0) ? -x : x;
 }
 
-VTK_TEMPLATE_SPECIALIZE inline int AreEqual(float a, float b)
+template<> inline int AreEqual(float a, float b)
 {
   float tolerance = myAbs(0.01f*a);
   return (myAbs(a-b) <= tolerance);
 }
 
-VTK_TEMPLATE_SPECIALIZE inline int AreEqual(double a, double b)
+template<> inline int AreEqual(double a, double b)
 {
   double tolerance = myAbs(0.000001f*a);
   return (myAbs(a-b) <= tolerance);
@@ -767,10 +767,10 @@ void ExerciseType(vtkMultiProcessController *controller)
   tmpSource->SetNumberOfTuples(lengths[rank]);
   buffer->SetNumberOfTuples(offsets[numProc-1]+lengths[numProc-1]);
   result = 1;
+  controller->GatherV(tmpSource, buffer,
+                      &lengths[0], &offsets[0], destProcessId);
   if (rank == destProcessId)
     {
-    controller->GatherV(tmpSource, buffer,
-                        &lengths[0], &offsets[0], destProcessId);
     for (i = 0; i < numProc; i++)
       {
       for (int j = 0; j < lengths[i]; j++)
@@ -783,10 +783,6 @@ void ExerciseType(vtkMultiProcessController *controller)
           }
         }
       }
-    }
-  else
-    {
-    controller->GatherV(tmpSource, NULL, NULL, NULL, destProcessId);
     }
   CheckSuccess(controller, result);
 
@@ -1132,12 +1128,15 @@ int ExerciseMultiProcessController(vtkMultiProcessController *controller)
   if (args.retval) return args.retval;
 
   // Run the same tests, except this time on a subgroup of processes.
+  // We make sure that each subgroup has at least one process in it.
   VTK_CREATE(vtkProcessGroup, group1);
   VTK_CREATE(vtkProcessGroup, group2);
   group1->Initialize(controller);
+  group1->RemoveProcessId(controller->GetNumberOfProcesses()-1);
   group2->Initialize(controller);
   group2->RemoveAllProcessIds();
-  for (int i = controller->GetNumberOfProcesses() - 1; i >= 0; i--)
+  group2->AddProcessId(controller->GetNumberOfProcesses()-1);
+  for (int i = controller->GetNumberOfProcesses() - 2; i >= 1; i--)
     {
     if (vtkMath::Random() < 0.5)
       {

@@ -126,6 +126,8 @@ vtkStreamTracer::vtkStreamTracer()
                                vtkDataSetAttributes::VECTORS);
 
   this->HasMatchingPointAttributes = true;
+
+  this->SurfaceStreamlines = false;
 }
 
 vtkStreamTracer::~vtkStreamTracer()
@@ -514,12 +516,13 @@ int vtkStreamTracer::RequestData(
       const char *vecName = vectors->GetName();
       double propagation = 0;
       vtkIdType numSteps = 0;
+      double integrationTime = 0;
       this->Integrate(input0->GetPointData(), output,
                       seeds, seedIds,
                       integrationDirections,
                       lastPoint, func,
                       maxCellSize, vecType,vecName,
-                      propagation, numSteps);
+                      propagation, numSteps, integrationTime);
       }
     func->Delete();
     seeds->Delete();
@@ -664,12 +667,14 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
                                 int vecType,
                                 const char *vecName,
                                 double& inPropagation,
-                                vtkIdType& inNumSteps)
+                                vtkIdType& inNumSteps,
+                                double &inIntegrationTime)
 {
   int i;
   vtkIdType numLines = seedIds->GetNumberOfIds();
   double propagation = inPropagation;
   vtkIdType numSteps = inNumSteps;
+  double integrationTime = inIntegrationTime;
 
   // Useful pointers
   vtkDataSetAttributes* outputPD = output->GetPointData();
@@ -700,6 +705,24 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
     this->GetIntegrator()->NewInstance();
   integrator->SetFunctionSet(func);
 
+  // Check Surface option
+  vtkInterpolatedVelocityField* surfaceFunc = NULL;
+  if (this->SurfaceStreamlines == true)
+    {
+    surfaceFunc = vtkInterpolatedVelocityField::SafeDownCast(func);
+    if (surfaceFunc == NULL)
+      {
+        vtkWarningMacro(<< "Surface Streamlines works only with Point Locator "
+                           "Interpolated Velocity Field, setting it off");
+        this->SetSurfaceStreamlines(false);
+      }
+    else
+      {
+      surfaceFunc->SetForceSurfaceTangentVector(true);
+      surfaceFunc->SetSurfaceDataset(true);
+      }
+    }
+
   // Since we do not know what the total number of points
   // will be, we do not allocate any. This is important for
   // cases where a lot of streamers are used at once. If we
@@ -716,6 +739,9 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
   // This array explains why the integration stopped
   vtkIntArray* retVals = vtkIntArray::New();
   retVals->SetName("ReasonForTermination");
+
+  vtkIntArray* sids = vtkIntArray::New();
+  sids->SetName("SeedIds");
 
   vtkSmartPointer<vtkDoubleArray> velocityVectors;
   if(vecType != vtkDataObject::POINT)
@@ -809,7 +835,9 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
     numPts++;
     numPtsTotal++;
     vtkIdType nextPoint = outputPoints->InsertNextPoint(point1);
-    time->InsertNextValue(0.0);
+    double lastInsertedPoint[3];
+    outputPoints->GetPoint(nextPoint, lastInsertedPoint);
+    time->InsertNextValue(integrationTime);
 
     // We will always pass an arc-length step size to the integrator.
     // If the user specifies a step size in cell length unit, we will
@@ -820,7 +848,7 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
     IntervalInformation aStep; // always positive
     aStep.Unit = LENGTH_UNIT;
     double step, minStep=0, maxStep=0;
-    double stepTaken, accumTime=0;
+    double stepTaken;
     double speed;
     double cellLength;
     int retVal=OUT_OF_LENGTH, tmp;
@@ -882,6 +910,7 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
       }
 
     double error = 0;
+
     // Integrate until the maximum propagation length is reached,
     // maximum number of steps is reached or until a boundary is encountered.
     // Begin Integration
@@ -948,9 +977,21 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
         }
 
       // This is the next starting point
-      for(i=0; i<3; i++)
+      if (this->SurfaceStreamlines && surfaceFunc != NULL)
         {
-        point1[i] = point2[i];
+        if (surfaceFunc->SnapPointOnCell(point2, point1) != 1)
+          {
+          retVal = OUT_OF_DOMAIN;
+          memcpy(lastPoint, point2, 3 * sizeof(double));
+          break;
+          }
+        }
+      else
+        {
+        for (i = 0; i < 3; i++)
+          {
+          point1[i] = point2[i];
+          }
         }
 
       // Interpolate the velocity at the next point
@@ -970,7 +1011,7 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
         break;
         }
 
-      accumTime += stepTaken / speed;
+      integrationTime += stepTaken / speed;
       // Calculate propagation (using the same units as MaximumPropagation
       propagation += fabs( stepSize.Interval );
 
@@ -979,51 +1020,64 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
       inputPD = input->GetPointData();
       inVectors = input->GetAttributesAsFieldData(vecType)->GetArray(vecName);
 
-
-      // Point is valid. Insert it.
-      numPts++;
-      numPtsTotal++;
-      nextPoint = outputPoints->InsertNextPoint(point1);
-      time->InsertNextValue(accumTime);
-
       // Calculate cell length and speed to be used in unit conversions
       input->GetCell(func->GetLastCellId(), cell);
       cellLength = sqrt(static_cast<double>(cell->GetLength2()));
       speed = speed2;
-      // Interpolate all point attributes on current point
-      func->GetLastWeights(weights);
-      InterpolatePoint(outputPD, inputPD, nextPoint, cell->PointIds, weights, this->HasMatchingPointAttributes);
-      if(vecType != vtkDataObject::POINT)
+
+      // Check if conversion to float will produce a point in same place
+      float convertedPoint[3];
+      for (i = 0; i < 3; i++)
         {
-        velocityVectors->InsertNextTuple(velocity);
+        convertedPoint[i] = point1[i];
         }
-      // Compute vorticity if required
-      // This can be used later for streamribbon generation.
-      if (this->ComputeVorticity)
+      if (lastInsertedPoint[0] != convertedPoint[0] ||
+          lastInsertedPoint[1] != convertedPoint[1] ||
+          lastInsertedPoint[2] != convertedPoint[2])
         {
-        if(vecType == vtkDataObject::POINT)
+        // Point is valid. Insert it.
+        numPts++;
+        numPtsTotal++;
+        nextPoint = outputPoints->InsertNextPoint(point1);
+        outputPoints->GetPoint(nextPoint, lastInsertedPoint);
+        time->InsertNextValue(integrationTime);
+
+        // Interpolate all point attributes on current point
+        func->GetLastWeights(weights);
+        InterpolatePoint(outputPD, inputPD, nextPoint, cell->PointIds, weights, this->HasMatchingPointAttributes);
+
+        if(vecType != vtkDataObject::POINT)
           {
-          inVectors->GetTuples(cell->PointIds, cellVectors);
-          func->GetLastLocalCoordinates(pcoords);
-          vtkStreamTracer::CalculateVorticity(cell, pcoords, cellVectors, vort);
+          velocityVectors->InsertNextTuple(velocity);
           }
-        else
+        // Compute vorticity if required
+        // This can be used later for streamribbon generation.
+        if (this->ComputeVorticity)
           {
-          vort[0] = 0;
-          vort[1] = 0;
-          vort[2] = 0;
+          if(vecType == vtkDataObject::POINT)
+            {
+            inVectors->GetTuples(cell->PointIds, cellVectors);
+            func->GetLastLocalCoordinates(pcoords);
+            vtkStreamTracer::CalculateVorticity(cell, pcoords, cellVectors, vort);
+            }
+          else
+            {
+            vort[0] = 0;
+            vort[1] = 0;
+            vort[2] = 0;
+            }
+          vorticity->InsertNextTuple(vort);
+          // rotation
+          // angular velocity = vorticity . unit tangent ( i.e. velocity/speed )
+          // rotation = sum ( angular velocity * stepSize )
+          omega = vtkMath::Dot(vort, velocity);
+          omega /= speed;
+          omega *= this->RotationScale;
+          index = angularVel->InsertNextValue(omega);
+          rotation->InsertNextValue(rotation->GetValue(index-1) +
+                                    (angularVel->GetValue(index-1) + omega)/2 *
+                                    (integrationTime - time->GetValue(index-1)));
           }
-        vorticity->InsertNextTuple(vort);
-        // rotation
-        // angular velocity = vorticity . unit tangent ( i.e. velocity/speed )
-        // rotation = sum ( angular velocity * stepSize )
-        omega = vtkMath::Dot(vort, velocity);
-        omega /= speed;
-        omega *= this->RotationScale;
-        index = angularVel->InsertNextValue(omega);
-        rotation->InsertNextValue(rotation->GetValue(index-1) +
-                                  (angularVel->GetValue(index-1) + omega)/2 *
-                                  (accumTime - time->GetValue(index-1)));
         }
 
       // Never call conversion methods if speed == 0
@@ -1076,6 +1130,7 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
         outputLines->InsertCellPoint(i);
         }
       retVals->InsertNextValue(retVal);
+      sids->InsertNextValue(seedIds->GetId(currentLine));
       }
 
     // Initialize these to 0 before starting the next line.
@@ -1083,9 +1138,11 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
     // for the first line.
     inPropagation = propagation;
     inNumSteps = numSteps;
+    inIntegrationTime = integrationTime;
 
     propagation = 0;
     numSteps = 0;
+    integrationTime = 0;
     }
 
   if (!shouldAbort)
@@ -1115,6 +1172,7 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
         }
 
       outputCD->AddArray(retVals);
+      outputCD->AddArray(sids);
       }
     }
 
@@ -1130,6 +1188,7 @@ void vtkStreamTracer::Integrate(vtkPointData *input0Data,
     cellVectors->Delete();
     }
   retVals->Delete();
+  sids->Delete();
 
   outputPoints->Delete();
   outputLines->Delete();
@@ -1223,15 +1282,15 @@ void vtkStreamTracer::GenerateNormals(vtkPolyData* output, double* firstNormal,
 // This is used by sub-classes in certain situations. It
 // does a lot less (for example, does not compute attributes)
 // than Integrate.
-void vtkStreamTracer::SimpleIntegrate(double seed[3],
-                                      double lastPoint[3],
-                                      double stepSize,
-                                      vtkAbstractInterpolatedVelocityField* func)
+double vtkStreamTracer::SimpleIntegrate(double seed[3],
+                                        double lastPoint[3],
+                                        double stepSize,
+                                        vtkAbstractInterpolatedVelocityField* func)
 {
   vtkIdType numSteps = 0;
   vtkIdType maxSteps = 20;
   double error = 0;
-  double stepTaken;
+  double stepTaken = 0;
   double point1[3], point2[3];
   double velocity[3];
   double speed;
@@ -1257,8 +1316,10 @@ void vtkStreamTracer::SimpleIntegrate(double seed[3],
     // Calculate the next step using the integrator provided
     // Break if the next point is out of bounds.
     func->SetNormalizeVector( true );
+    double tmpStepTaken = 0;
     stepResult = integrator->ComputeNextStep( point1, point2, 0, stepSize,
-                                              stepTaken, 0, 0, 0, error );
+                                              tmpStepTaken, 0, 0, 0, error );
+    stepTaken += tmpStepTaken;
     func->SetNormalizeVector( false );
     if ( stepResult != 0 )
       {
@@ -1293,6 +1354,7 @@ void vtkStreamTracer::SimpleIntegrate(double seed[3],
     }
 
   integrator->Delete();
+  return stepTaken;
 }
 
 int vtkStreamTracer::FillInputPortInformation(int port, vtkInformation *info)

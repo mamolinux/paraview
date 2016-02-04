@@ -27,54 +27,97 @@ set(vtkCommonCore_EXPORT_OPTIONS
   )
 
 # Choose which multi-threaded parallelism library to use
-set(VTK_SMP_IMPLEMENTATION_TYPE "Sequential" CACHE STRING
-  "Which multi-threaded parallelism implementation to use. Options are Sequential, Simple, Kaapi or TBB"
-)
-set_property(CACHE VTK_SMP_IMPLEMENTATION_TYPE PROPERTY STRINGS Sequential Simple Kaapi TBB)
+set(VTK_SMP_IMPLEMENTATION_TYPE_DOC_STRING "Which multi-threaded parallelism implementation to use. Options are Sequential, Simple, Kaapi, OpenMP or TBB")
+
+set(VTK_SMP_IMPLEMENTATION_TYPE "Sequential" CACHE STRING ${VTK_SMP_IMPLEMENTATION_TYPE_DOC_STRING})
+
+set_property(CACHE VTK_SMP_IMPLEMENTATION_TYPE PROPERTY STRINGS Sequential Simple Kaapi OpenMP TBB)
 
 if( NOT ("${VTK_SMP_IMPLEMENTATION_TYPE}" STREQUAL "Kaapi" OR
+         "${VTK_SMP_IMPLEMENTATION_TYPE}" STREQUAL "OpenMP" OR
          "${VTK_SMP_IMPLEMENTATION_TYPE}" STREQUAL "TBB" OR
          "${VTK_SMP_IMPLEMENTATION_TYPE}" STREQUAL "Simple") )
-  set(VTK_SMP_IMPLEMENTATION_TYPE "Sequential")
+  set(VTK_SMP_IMPLEMENTATION_TYPE "Sequential" CACHE STRING ${VTK_SMP_IMPLEMENTATION_TYPE_DOC_STRING} FORCE)
 endif()
+
+set(VTK_SMP_SOURCES "")
+set(VTK_SMP_HEADERS "")
+set(VTK_SMP_USE_DEFAULT_ATOMICS ON)
 
 if ("${VTK_SMP_IMPLEMENTATION_TYPE}" STREQUAL "TBB")
   find_package(TBB REQUIRED)
-  set(VTK_SMP_IMPLEMENTATION_LIBRARIES ${TBB_LIBRARY})
-  set(VTK_SMP_ATOMIC_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/SMP/TBB")
+  set(VTK_SMP_IMPLEMENTATION_LIBRARIES ${TBB_LIBRARIES})
   include_directories(${TBB_INCLUDE_DIRS})
   # This needs to be here because all modules that include vtkAtomic.h
   # need to include tbb/atomic.h
   list(APPEND vtkCommonCore_SYSTEM_INCLUDE_DIRS ${TBB_INCLUDE_DIRS})
+
+  set(VTK_SMP_USE_DEFAULT_ATOMICS OFF)
+  set(VTK_SMP_IMPLEMENTATION_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SMP/TBB")
+  set(VTK_SMP_SOURCES ${VTK_SMP_IMPLEMENTATION_DIR}/vtkSMPTools.cxx)
+  set(VTK_SMP_HEADERS_TO_CONFIG
+    vtkAtomic.h vtkSMPToolsInternal.h vtkSMPThreadLocal.h)
+
+elseif ("${VTK_SMP_IMPLEMENTATION_TYPE}" STREQUAL "OpenMP")
+  find_package(OpenMP REQUIRED)
+  add_definitions(${OpenMP_CXX_FLAGS})
+  set(VTK_SMP_IMPLEMENTATION_LIBRARIES "${OpenMP_CXX_LIBRARIES}")
+
+  set(VTK_SMP_IMPLEMENTATION_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SMP/OpenMP")
+  set(VTK_SMP_SOURCES ${VTK_SMP_IMPLEMENTATION_DIR}/vtkSMPTools.cxx
+    ${VTK_SMP_IMPLEMENTATION_DIR}/vtkSMPThreadLocalImpl.cxx)
+  set(VTK_SMP_HEADERS_TO_CONFIG
+    vtkSMPToolsInternal.h vtkSMPThreadLocal.h vtkSMPThreadLocalImpl.h)
+
+  if (OpenMP_CXX_SPEC_DATE AND NOT ${OpenMP_CXX_SPEC_DATE} LESS 201107)
+    set(VTK_SMP_USE_DEFAULT_ATOMICS OFF)
+    list(APPEND VTK_SMP_SOURCES ${VTK_SMP_IMPLEMENTATION_DIR}/vtkAtomic.cxx)
+    list(APPEND VTK_SMP_HEADERS_TO_CONFIG vtkAtomic.h)
+  else()
+    message(WARNING "Required OpenMP version (3.1) for atomics not detected. Using default atomics implementation.")
+  endif()
+
 elseif ("${VTK_SMP_IMPLEMENTATION_TYPE}" STREQUAL "Kaapi")
   find_package(XKaapi REQUIRED)
   include_directories(${XKAAPI_INCLUDE_DIRS})
   set(VTK_SMP_IMPLEMENTATION_LIBRARIES ${XKAAPI_LIBRARIES})
-  set(VTK_SMP_ATOMIC_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/SMP/Sequential")
   list(APPEND vtkCommonCore_SYSTEM_INCLUDE_DIRS ${XKAAPI_INCLUDE_DIRS})
+
+  set(VTK_SMP_IMPLEMENTATION_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SMP/Kaapi")
+  set(VTK_SMP_SOURCES ${VTK_SMP_IMPLEMENTATION_DIR}/vtkSMPTools.cxx)
+  set(VTK_SMP_HEADERS_TO_CONFIG vtkSMPToolsInternal.h vtkSMPThreadLocal.h)
+
 elseif ("${VTK_SMP_IMPLEMENTATION_TYPE}" STREQUAL "Simple")
   set(VTK_SMP_IMPLEMENTATION_LIBRARIES)
-  set(VTK_SMP_ATOMIC_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/SMP/Sequential")
+
+  set(VTK_SMP_IMPLEMENTATION_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SMP/Simple")
+  set(VTK_SMP_SOURCES ${VTK_SMP_IMPLEMENTATION_DIR}/vtkSMPTools.cxx)
+  set(VTK_SMP_HEADERS_TO_CONFIG vtkSMPToolsInternal.h vtkSMPThreadLocal.h)
+
   message(WARNING "The Simple backend for SMP operations is an experimental backend that is mainly used for debugging currently. We recommend that you use either the TBB or the Kaapi backend for production work. Use the Sequential backend if you would like to turn off any SMP parallelism.")
+
 elseif ("${VTK_SMP_IMPLEMENTATION_TYPE}" STREQUAL "Sequential")
   set(VTK_SMP_IMPLEMENTATION_LIBRARIES)
-  set(VTK_SMP_ATOMIC_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/SMP/Sequential")
+  set(VTK_SMP_IMPLEMENTATION_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SMP/Sequential")
+  set(VTK_SMP_SOURCES ${VTK_SMP_IMPLEMENTATION_DIR}/vtkSMPTools.cxx)
+  set(VTK_SMP_HEADERS_TO_CONFIG vtkSMPToolsInternal.h vtkSMPThreadLocal.h)
 endif()
 
-if(EXISTS ${VTK_SMP_ATOMIC_DIRECTORY}/vtkAtomicInt.cxx)
-  set(VTK_ATOMIC_CXX_FILE ${VTK_SMP_ATOMIC_DIRECTORY}/vtkAtomicInt.cxx)
-else()
-  set(VTK_ATOMIC_CXX_FILE "")
+if (${VTK_SMP_USE_DEFAULT_ATOMICS})
+  set(VTK_ATOMICS_DEFAULT_IMPL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SMP/Sequential")
+  list(APPEND VTK_SMP_SOURCES ${VTK_ATOMICS_DEFAULT_IMPL_DIR}/vtkAtomic.cxx)
+  configure_file(${VTK_ATOMICS_DEFAULT_IMPL_DIR}/vtkAtomic.h.in
+    ${CMAKE_CURRENT_BINARY_DIR}/vtkAtomic.h COPYONLY)
+  list(APPEND VTK_SMP_HEADERS ${CMAKE_CURRENT_BINARY_DIR}/vtkAtomic.h)
 endif()
 
-configure_file(${VTK_SMP_ATOMIC_DIRECTORY}/vtkAtomicInt.h.in
-  ${CMAKE_CURRENT_BINARY_DIR}/vtkAtomicInt.h COPY_ONLY)
+foreach (HDR_FILE ${VTK_SMP_HEADERS_TO_CONFIG})
+  configure_file(${VTK_SMP_IMPLEMENTATION_DIR}/${HDR_FILE}.in
+    ${CMAKE_CURRENT_BINARY_DIR}/${HDR_FILE} COPYONLY)
+  list(APPEND VTK_SMP_HEADERS ${CMAKE_CURRENT_BINARY_DIR}/${HDR_FILE})
+endforeach()
 
-configure_file(SMP/${VTK_SMP_IMPLEMENTATION_TYPE}/vtkSMPThreadLocal.h.in
-  ${CMAKE_CURRENT_BINARY_DIR}/vtkSMPThreadLocal.h COPY_ONLY)
-
-configure_file(SMP/${VTK_SMP_IMPLEMENTATION_TYPE}/vtkSMPToolsInternal.h.in
-  ${CMAKE_CURRENT_BINARY_DIR}/vtkSMPToolsInternal.h COPY_ONLY)
+list(APPEND VTK_SMP_HEADERS vtkSMPTools.h vtkSMPThreadLocalObject.h)
 
 #-----------------------------------------------------------------------------
 
@@ -83,6 +126,7 @@ include_directories(${VTK_SOURCE_DIR}/ThirdParty/utf8/source)
 SET(Module_SRCS
   vtkAbstractArray.cxx
   vtkAnimationCue.cxx
+  vtkAngularPeriodicDataArray.txx
   vtkArrayCoordinates.cxx
   vtkArray.cxx
   vtkArrayExtents.cxx
@@ -147,9 +191,9 @@ SET(Module_SRCS
   vtkInformationVector.cxx
   vtkInstantiator.cxx
   vtkIntArray.cxx
-  vtkIOStream.cxx
   vtkLargeInteger.cxx
   vtkLongArray.cxx
+  vtkLongLongArray.cxx
   vtkLookupTable.cxx
   vtkMappedDataArray.txx
   vtkMath.cxx
@@ -166,6 +210,7 @@ SET(Module_SRCS
   vtkOutputWindow.cxx
   vtkOverrideInformationCollection.cxx
   vtkOverrideInformation.cxx
+  vtkPeriodicDataArray.txx
   vtkPoints2D.cxx
   vtkPoints.cxx
   vtkPriorityQueue.cxx
@@ -179,6 +224,7 @@ SET(Module_SRCS
   vtkSortDataArray.cxx
   vtkStdString.cxx
   vtkStringArray.cxx
+  vtkStringOutputWindow.cxx
   vtkTimePointUtility.cxx
   vtkTimeStamp.cxx
   vtkTypedDataArray.txx
@@ -187,6 +233,7 @@ SET(Module_SRCS
   vtkUnsignedCharArray.cxx
   vtkUnsignedIntArray.cxx
   vtkUnsignedLongArray.cxx
+  vtkUnsignedLongLongArray.cxx
   vtkUnsignedShortArray.cxx
   vtkVariantArray.cxx
   vtkVariant.cxx
@@ -196,19 +243,15 @@ SET(Module_SRCS
   vtkWindow.cxx
   vtkXMLFileOutputWindow.cxx
   vtkDataArrayTemplate.txx
+  vtkDataArrayTemplateHelper.cxx
   vtkDenseArray.txx
   vtkSparseArray.txx
   vtkTypedArray.txx
   vtkTypeTemplate.h
   vtkType.h
   vtkSystemIncludes.h
-  ${VTK_ATOMIC_CXX_FILE}
-  vtkSMPThreadLocalObject.h
-  vtkSMPTools.h
-  SMP/${VTK_SMP_IMPLEMENTATION_TYPE}/vtkSMPTools.cxx
-  ${CMAKE_CURRENT_BINARY_DIR}/vtkSMPToolsInternal.h
-  ${CMAKE_CURRENT_BINARY_DIR}/vtkSMPThreadLocal.h
-  ${CMAKE_CURRENT_BINARY_DIR}/vtkAtomicInt.h
+  ${VTK_SMP_SOURCES}
+  ${VTK_SMP_HEADERS}
   ${CMAKE_CURRENT_BINARY_DIR}/vtkConfigure.h
   ${CMAKE_CURRENT_BINARY_DIR}/vtkMathConfigure.h
   ${CMAKE_CURRENT_BINARY_DIR}/vtkVersionMacros.h
@@ -216,6 +259,7 @@ SET(Module_SRCS
 
 set(${vtk-module}_HDRS
   vtkABI.h
+  vtkAngularPeriodicDataArray.h
   vtkArrayInterpolate.h
   vtkArrayInterpolate.txx
   vtkArrayIteratorIncludes.h
@@ -224,14 +268,18 @@ set(${vtk-module}_HDRS
   vtkArrayIteratorTemplateImplicit.txx
   vtkArrayPrint.h
   vtkArrayPrint.txx
+  vtkAtomicTypeConcepts.h
+  vtkAtomicTypes.h
   vtkAutoInit.h
   vtkDataArrayIteratorMacro.h
   vtkDataArrayTemplateImplicit.txx
+  vtkIOStream.h
   vtkIOStreamFwd.h
   vtkInformationInternals.h
   vtkMappedDataArray.h
   vtkMathUtilities.h
   vtkNew.h
+  vtkPeriodicDataArray.h
   vtkSetGet.h
   vtkSmartPointer.h
   vtkTemplateAliasMacro.h
@@ -254,14 +302,6 @@ if(vtkCommonDataModel_ENABLED)
     PROPERTY COMPILE_DEFINITIONS vtkCommonDataModel_ENABLED)
 endif()
 
-# __int64 seems to be platform specific, turning on if
-if(HAVE_VTK_SIZEOF__INT64)
-  list(APPEND Module_SRCS
-    vtkUnsigned__Int64Array.cxx
-    vtk__Int64Array.cxx
-    )
-endif()
-
 if(WIN32)
   # TODO: VTK_USE_X was once tested here but is now in another module
   list(APPEND Module_SRCS
@@ -270,6 +310,12 @@ if(WIN32)
     vtkWin32ProcessOutputWindow.cxx
     )
   set_property(SOURCE vtkWin32OutputWindowProcessEncoded.c PROPERTY WRAP_EXCLUDE 1)
+endif()
+
+if(ANDROID)
+  list(APPEND Module_SRCS
+    vtkAndroidOutputWindow.cxx
+    )
 endif()
 
 # Generate data for folding Unicode strings
@@ -286,11 +332,6 @@ macro(VTK_PREPARE_CMAKEDEFINE not invar outvar)
 endmacro()
 
 vtk_prepare_cmakedefine("" CMAKE_WORDS_BIGENDIAN VTK_WORDS_BIGENDIAN)
-vtk_prepare_cmakedefine("" CMAKE_NO_ANSI_STRING_STREAM VTK_NO_ANSI_STRING_STREAM)
-vtk_prepare_cmakedefine(NOT VTK_EXPLICIT_TEMPLATES
-                  VTK_NO_EXPLICIT_TEMPLATE_INSTANTIATION)
-vtk_prepare_cmakedefine(NOT VTK_COMPILER_HAS_FULL_SPECIALIZATION
-                        VTK_NO_FULL_TEMPLATE_SPECIALIZATION)
 
 # Provide version macros through vtkConfigure.h for compatibility.
 if(VTK_LEGACY_REMOVE)
@@ -303,6 +344,16 @@ endif()
 include(CheckSymbolExists)
 if (WIN32)
   check_symbol_exists(InterlockedAdd "windows.h" VTK_HAS_INTERLOCKEDADD)
+endif()
+
+if (NOT CMAKE_VERSION VERSION_LESS "3.1")
+  option(VTK_USE_CXX11_FEATURES "Build VTK using C++11 features (if available)"
+         OFF)
+else()
+  set(VTK_USE_CXX11_FEATURES OFF)
+endif()
+if (VTK_USE_CXX11_FEATURES)
+  set(CMAKE_CXX_STANDARD_REQUIRED 11)
 endif()
 
 
@@ -322,54 +373,81 @@ set_source_files_properties(
   OBJECT_DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/vtkUnicodeCaseFoldData.h
   )
 
-if(VTK_TYPE_USE_LONG_LONG)
-  list(APPEND Module_SRCS
-    vtkLongLongArray.cxx
-    vtkUnsignedLongLongArray.cxx
-    )
-endif()
-
-if(VTK_TYPE_USE___INT64)
-  list(APPEND Module_SRCS vtk__Int64Array.cxx)
-  if(VTK_TYPE_CONVERT_UI64_TO_DOUBLE)
-    list(APPEND Module_SRCS vtkUnsigned__Int64Array.cxx)
-  endif()
-endif()
-
 # Configure data arrays for platform-independent fixed-size types.
 # Match the type selection here to that in vtkType.h.
-if(VTK_TYPE_CHAR_IS_SIGNED)
-  set(VTK_TYPE_NATIVE_Int8 Char)
-else()
-  set(VTK_TYPE_NATIVE_Int8 SignedChar)
-endif()
-set(VTK_TYPE_NATIVE_Int16 Short)
-set(VTK_TYPE_NATIVE_Int32 Int)
-set(VTK_TYPE_NATIVE_UInt8 UnsignedChar)
-set(VTK_TYPE_NATIVE_UInt16 UnsignedShort)
-set(VTK_TYPE_NATIVE_UInt32 UnsignedInt)
+set(VTK_TYPE_NATIVE_Int8 "
+#if VTK_TYPE_INT8 == VTK_CHAR
+# include \"vtkCharArray.h\"
+# define vtkTypeArrayBase vtkCharArray
+#else
+# include \"vtkSignedCharArray.h\"
+# define vtkTypeArrayBase vtkSignedCharArray
+#endif
+")
+set(VTK_TYPE_NATIVE_UInt8 "
+#if VTK_TYPE_UINT8 == VTK_UNSIGNED_CHAR
+# include \"vtkUnsignedCharArray.h\"
+# define vtkTypeArrayBase vtkUnsignedCharArray
+#endif
+")
+set(VTK_TYPE_NATIVE_Int16 "
+#if VTK_TYPE_INT16 == VTK_SHORT
+# include \"vtkShortArray.h\"
+# define vtkTypeArrayBase vtkShortArray
+#endif
+")
+set(VTK_TYPE_NATIVE_UInt16 "
+#if VTK_TYPE_UINT16 == VTK_UNSIGNED_SHORT
+# include \"vtkUnsignedShortArray.h\"
+# define vtkTypeArrayBase vtkUnsignedShortArray
+#endif
+")
+set(VTK_TYPE_NATIVE_Int32 "
+#if VTK_TYPE_INT32 == VTK_INT
+# include \"vtkIntArray.h\"
+# define vtkTypeArrayBase vtkIntArray
+#endif
+")
+set(VTK_TYPE_NATIVE_UInt32 "
+#if VTK_TYPE_UINT32 == VTK_UNSIGNED_INT
+# include \"vtkUnsignedIntArray.h\"
+# define vtkTypeArrayBase vtkUnsignedIntArray
+#endif
+")
+set(VTK_TYPE_NATIVE_Int64 "
+#if VTK_TYPE_INT64 == VTK_LONG
+# include \"vtkLongArray.h\"
+# define vtkTypeArrayBase vtkLongArray
+#elif VTK_TYPE_INT64 == VTK_LONG_LONG
+# include \"vtkLongLongArray.h\"
+# define vtkTypeArrayBase vtkLongLongArray
+#endif
+")
+set(VTK_TYPE_NATIVE_UInt64 "
+#if VTK_TYPE_UINT64 == VTK_UNSIGNED_LONG
+# include \"vtkUnsignedLongArray.h\"
+# define vtkTypeArrayBase vtkUnsignedLongArray
+#elif VTK_TYPE_UINT64 == VTK_UNSIGNED_LONG_LONG
+# include \"vtkUnsignedLongLongArray.h\"
+# define vtkTypeArrayBase vtkUnsignedLongLongArray
+#endif
+")
+set(VTK_TYPE_NATIVE_Float32 "
+#if VTK_TYPE_FLOAT32 == VTK_FLOAT
+# include \"vtkFloatArray.h\"
+# define vtkTypeArrayBase vtkFloatArray
+#endif
+")
+set(VTK_TYPE_NATIVE_Float64 "
+#if VTK_TYPE_FLOAT64 == VTK_DOUBLE
+# include \"vtkDoubleArray.h\"
+# define vtkTypeArrayBase vtkDoubleArray
+#endif
+")
 
-if(VTK_SIZEOF_LONG_LONG MATCHES "^8$")
-  set(VTK_TYPE_NATIVE_Int64 LongLong)
-  set(VTK_TYPE_NATIVE_UInt64 UnsignedLongLong)
-else()
-  if(VTK_SIZEOF_LONG MATCHES "^8$")
-    set(VTK_TYPE_NATIVE_Int64 Long)
-    set(VTK_TYPE_NATIVE_UInt64 UnsignedLong)
-  else()
-    if(VTK_SIZEOF___INT64 MATCHES "^8$")
-      set(VTK_TYPE_NATIVE_Int64 __Int64)
-      if(VTK_TYPE_CONVERT_UI64_TO_DOUBLE)
-        set(VTK_TYPE_NATIVE_UInt64 Unsigned__Int64)
-      endif()
-    endif()
-  endif()
-endif()
-set(VTK_TYPE_NATIVE_Float32 Float)
-set(VTK_TYPE_NATIVE_Float64 Double)
 foreach(t Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 UInt64 Float32 Float64)
   set(VTK_TYPE_NAME ${t})
-  set(VTK_TYPE_NATIVE ${VTK_TYPE_NATIVE_${t}})
+  set(VTK_TYPE_NATIVE "${VTK_TYPE_NATIVE_${t}}")
   if(VTK_TYPE_NATIVE)
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/vtkTypedArray.h.in
                    ${CMAKE_CURRENT_BINARY_DIR}/vtkType${t}Array.h
@@ -486,7 +564,6 @@ set_source_files_properties(
   vtkEventForwarderCommand.cxx
   vtkFloatingPointExceptions
   vtkGarbageCollectorManager.cxx
-  vtkIOStream.cxx
   vtkIndent.cxx
   vtkLargeInteger.cxx
   vtkOStrStreamWrapper.cxx
@@ -500,8 +577,10 @@ set_source_files_properties(
   vtkWeakPointerBase.cxx
   vtkUnicodeString.cxx
   vtkDataArrayTemplate.h
+  vtkDataArrayPrivate.txx
 
   vtkABI.h
+  vtkAngularPeriodicDataArray.txx
   vtkArrayInterpolate.h
   vtkArrayInterpolate.txx
   vtkArrayIteratorIncludes.h
@@ -510,15 +589,20 @@ set_source_files_properties(
   vtkArrayIteratorTemplateImplicit.txx
   vtkArrayPrint.h
   vtkArrayPrint.txx
+  vtkAtomicTypeConcepts.h
+  vtkAtomicTypes.h
   vtkAutoInit.h
   vtkDataArrayTemplate.txx
+  vtkDataArrayTemplateHelper.cxx
   vtkDataArrayTemplateImplicit.txx
   vtkDenseArray.txx
+  vtkIOStream.h
   vtkIOStreamFwd.h
   vtkInformationInternals.h
   vtkMathUtilities.h
   vtkMappedDataArray.txx
   vtkNew.h
+  vtkPeriodicDataArray.txx
   vtkSetGet.h
   vtkSmartPointer.h
   vtkSparseArray.txx
@@ -540,16 +624,37 @@ set_source_files_properties(
   vtkMathConfigure.h
   vtkVersionMacros.h
   vtkTypeTemplate.h
-  vtkSMPThreadLocalObject.h
-  vtkSMPTools.h
-  SMP/${VTK_SMP_IMPLEMENTATION_TYPE}/vtkSMPTools.cxx
-  ${CMAKE_CURRENT_BINARY_DIR}/vtkSMPToolsInternal.h
-  ${CMAKE_CURRENT_BINARY_DIR}/vtkSMPThreadLocal.h
-  ${CMAKE_CURRENT_BINARY_DIR}/vtkAtomicInt.h
-  ${VTK_ATOMIC_CXX_FILE}
+  ${VTK_SMP_SOURCES}
+  ${VTK_SMP_HEADERS}
 
   WRAP_EXCLUDE
   )
+
+# python uses WRAP_EXCLUDE_PYTHON and ignores WRAP_EXCLUDE
+set_source_files_properties(
+  vtkABI.h
+  vtkAtomic.h
+  vtkAutoInit.h
+  vtkDataArrayTemplate.txx
+  vtkDataArrayTemplateHelper.cxx
+  vtkDataArrayTemplateImplicit.txx
+  vtkIOStream.h
+  vtkIOStreamFwd.h
+  vtkLargeInteger.cxx
+  vtkOldStyleCallbackCommand.cxx
+  vtkOStreamWrapper.cxx
+  vtkOStrStreamWrapper.cxx
+  vtkNew.h
+  vtkSetGet.h
+  vtkSmartPointer.h
+  vtkSmartPointerBase.h
+  vtkStdString.cxx
+  vtkUnicodeString.cxx
+  vtkWeakPointer.h
+  vtkWeakPointerBase.cxx
+  vtkWin32Header.h
+  PROPERTIES WRAP_EXCLUDE_PYTHON 1
+)
 
 set_source_files_properties(
   vtkDataArrayTemplate.h
@@ -560,31 +665,6 @@ set_source_files_properties(
   HEADER_FILE_ONLY
   )
 
-set_source_files_properties(
-  vtkArrayCoordinates.cxx
-  vtkArrayExtents.cxx
-  vtkArrayExtentsList.cxx
-  vtkArrayRange.cxx
-  vtkArraySort.cxx
-  vtkArrayWeights.cxx
-  vtkTimeStamp.cxx
-  vtkVariant.cxx
-  vtkDenseArray.txx
-  vtkSparseArray.txx
-  vtkTypedArray.txx
-  vtkTypeTemplate.h
-  vtkSystemIncludes.h
-  vtkType.h
-  vtkConfigure.h
-  vtkMathConfigure.h
-  vtkVersionMacros.h
-  PROPERTIES WRAP_SPECIAL 1
-)
-
-# Activate code in "vtkVariant.cxx".  See the comment in the source.
-set_source_files_properties(vtkVariant.cxx PROPERTIES
-  COMPILE_FLAGS -DVTK_VARIANT_IMPL)
-
 # Need nsl to resolve gethostbyname on SunOS-5.8
 # and socket also
 if(CMAKE_SYSTEM MATCHES "SunOS.*")
@@ -593,4 +673,4 @@ endif()
 
 vtk_module_library(vtkCommonCore ${Module_SRCS})
 
-target_link_libraries(vtkCommonCore LINK_PRIVATE ${CMAKE_THREAD_LIBS_INIT} LINK_PUBLIC ${VTK_SMP_IMPLEMENTATION_LIBRARIES})
+vtk_module_link_libraries(vtkCommonCore LINK_PRIVATE ${CMAKE_THREAD_LIBS} LINK_PUBLIC ${VTK_SMP_IMPLEMENTATION_LIBRARIES})

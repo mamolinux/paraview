@@ -194,13 +194,15 @@
 //  - A int* being the number of the button
 // - vtkCommand::TDxButtonReleaseEvent
 //  - A int* being the number of the button
+// - vtkCommand::UpdateShaderEvent
+//  - A vtkOpenGLHelper* currently being used
 //
 // .SECTION See Also
 // vtkObject vtkCallbackCommand vtkOldStyleCallbackCommand
 // vtkInteractorObserver vtk3DWidget
 
-#ifndef __vtkCommand_h
-#define __vtkCommand_h
+#ifndef vtkCommand_h
+#define vtkCommand_h
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObjectBase.h"
@@ -309,6 +311,7 @@
     _vtk_add_event(WindowSupportsOpenGLEvent)\
     _vtk_add_event(WindowIsDirectEvent)\
     _vtk_add_event(UncheckedPropertyModifiedEvent)\
+    _vtk_add_event(UpdateShaderEvent)\
     _vtk_add_event(MessageEvent)
 
 #define vtkEventDeclarationMacro(_enum_name)\
@@ -404,6 +407,6 @@ protected:
 //ETX
 };
 
-#endif /* __vtkCommand_h */
+#endif /* vtkCommand_h */
 
 // VTK-HeaderTest-Exclude: vtkCommand.h

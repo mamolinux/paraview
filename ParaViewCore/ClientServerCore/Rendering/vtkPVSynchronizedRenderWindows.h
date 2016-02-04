@@ -26,8 +26,8 @@
 // If the application is managing calling of vtkRenderWindow::Render() on all
 // processes, then one should disable RenderEventPropagation flag.
 
-#ifndef __vtkPVSynchronizedRenderWindows_h
-#define __vtkPVSynchronizedRenderWindows_h
+#ifndef vtkPVSynchronizedRenderWindows_h
+#define vtkPVSynchronizedRenderWindows_h
 
 #include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
 #include "vtkObject.h"
@@ -69,6 +69,8 @@ public:
   // corresponding render window.
   virtual void AddRenderer(unsigned int id, vtkRenderer*);
   virtual void RemoveAllRenderers(unsigned int id);
+  virtual void AddRenderer(unsigned int id, vtkRenderer*, const double viewport[4]);
+  virtual bool UpdateRendererViewport(unsigned int id, vtkRenderer*, const double viewport[4]);
 
   // Description:
   // The views are not supposed to updated the render window position or size

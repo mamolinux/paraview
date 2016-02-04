@@ -28,8 +28,8 @@ PURPOSE.  See the above copyright notice for more information.
 // Thanks to the Universe for unfolding in a way that allowed this class
 // to be implemented, also Godzilla for not crushing my computer.
 
-#ifndef __vtkStreamingStatistics_h
-#define __vtkStreamingStatistics_h
+#ifndef vtkStreamingStatistics_h
+#define vtkStreamingStatistics_h
 
 #include "vtkFiltersStatisticsModule.h" // For export macro
 #include "vtkTableAlgorithm.h"
@@ -61,9 +61,6 @@ public:
     {
     OUTPUT_DATA  = 0,       //!< Output 0 mirrors the input data, plus optional assessment columns
     OUTPUT_MODEL = 1,       //!< Output 1 contains any generated model
-#ifndef VTK_LEGACY_REMOVE
-    ASSESSMENT   = 2,       //!< This is an old, deprecated name for OUTPUT_TEST.
-#endif
     OUTPUT_TEST  = 2        //!< Output 2 contains result of statistical test(s)
     };
 

@@ -516,8 +516,6 @@
     </node>
     <node id="vtkBiQuadraticQuadraticWedge">
     </node>
-    <node id="vtkExplicitCell">
-    </node>
     <node id="vtkQuadraticEdge">
     </node>
     <node id="vtkQuadraticHexahedron">
@@ -793,8 +791,6 @@
     <node id="vtkDSPFilterGroup">
     </node>
     <node id="vtkExodusIICache">
-    </node>
-    <node id="vtkExodusModel">
     </node>
     <node id="vtkRIBExporter">
     </node>
@@ -1931,14 +1927,6 @@
     <node id="vtkSplineFilter">
     </node>
     <node id="vtkStreamTracer">
-    </node>
-    <node id="vtkStreamer">
-    </node>
-    <node id="vtkStreamLine">
-    </node>
-    <node id="vtkDashedStreamLine">
-    </node>
-    <node id="vtkStreamPoints">
     </node>
     <node id="vtkStripper">
     </node>

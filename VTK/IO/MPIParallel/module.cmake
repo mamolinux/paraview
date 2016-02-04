@@ -1,15 +1,19 @@
 vtk_module(vtkIOMPIParallel
   IMPLEMENTS
     vtkIOGeometry
+    vtkIOParallel
   GROUPS
     MPI
   DEPENDS
     vtkIOGeometry
-    vtkParallelMPI
+    vtkIOParallel
   PRIVATE_DEPENDS
     vtksys
+    vtkParallelMPI
   TEST_DEPENDS
-    vtkRenderingOpenGL
+    vtkRendering${VTK_RENDERING_BACKEND}
     vtkTestingRendering
     vtkInteractionStyle
+  KIT
+    vtkParallel
   )

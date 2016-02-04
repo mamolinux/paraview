@@ -20,8 +20,8 @@
 // ContextDevice is a class used to paint 2D primitives onto a device, such as
 // an OpenGL context or a QGraphicsView.
 
-#ifndef __vtkContextDevice2D_h
-#define __vtkContextDevice2D_h
+#ifndef vtkContextDevice2D_h
+#define vtkContextDevice2D_h
 
 #include "vtkRenderingContext2DModule.h" // For export macro
 #include "vtkObject.h"
@@ -48,13 +48,24 @@ public:
   vtkTypeMacro(vtkContextDevice2D, vtkObject);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
+  static vtkContextDevice2D * New();
+
   // Description:
   // Draw a poly line using the points - fastest code path due to memory
   // layout of the coordinates. The line will be colored by
   // the colors array, which must be have nc_comps components (defining a single
   // color).
+  // \sa DrawLines()
   virtual void DrawPoly(float *points, int n,
                         unsigned char *colors = 0, int nc_comps = 0) = 0;
+
+  // Description:
+  // Draw lines using the points - memory layout is as follows:
+  // l1p1,l1p2,l2p1,l2p2... The lines will be colored by colors array
+  // which has nc_comps components (defining a single color).
+  // \sa DrawPoly()
+  virtual void DrawLines(float *f, int n, unsigned char *colors = 0,
+                         int nc_comps = 0) = 0;
 
   // Description:
   // Draw a series of points - fastest code path due to memory layout of the
@@ -299,11 +310,13 @@ public:
   {
     this->ViewportSize = size;
   }
+  vtkGetMacro(ViewportSize, vtkVector2i)
 
   virtual void SetViewportRect(const vtkRecti &rect)
   {
     this->ViewportRect = rect;
   }
+  vtkGetMacro(ViewportRect, vtkRecti)
 
 //BTX
 protected:
@@ -335,4 +348,4 @@ private:
 //ETX
 };
 
-#endif //__vtkContextDevice2D_h
+#endif //vtkContextDevice2D_h

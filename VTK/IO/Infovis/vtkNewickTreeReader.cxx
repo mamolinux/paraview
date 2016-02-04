@@ -98,8 +98,7 @@ int vtkNewickTreeReader::RequestUpdateExtent(
 int vtkNewickTreeReader:: ReadNewickTree(  const char *  buffer, vtkTree & tree)
 {
   // Read through the input file to count the number of nodes in the tree.
-  // We start at one to account for the root node
-  vtkIdType numNodes = 1;
+  vtkIdType numNodes = 0;
   this->CountNodes(buffer, &numNodes);
 
 
@@ -339,7 +338,6 @@ void vtkNewickTreeReader::CountNodes(const char *buffer, vtkIdType *numNodes)
     current++;
     if (*current == ':')
     {
-      start = current + 1;
       while (*current != '\0' && *current != ';')
       {
         current++;
@@ -509,7 +507,7 @@ vtkIdType vtkNewickTreeReader::BuildTree(char *buffer,
       // Find ':' to retrieve distance, if any.
       // At this time *current should equal to ')'
       start = current;
-      while (*current != ':')
+      while (*current != ':' && *current != ';')
       {
         current++;
       }
@@ -518,16 +516,19 @@ vtkIdType vtkNewickTreeReader::BuildTree(char *buffer,
       std::string name(start, strlen(start));
       names->SetValue(node, name);
       *current = temp;
-      current++;
-      start = current;
-      while (*current != '\0' && *current != ';')
+      if (*current != ';')
       {
         current++;
+        start = current;
+        while (*current != '\0' && *current != ';')
+          {
+          current++;
+          }
+        temp = *current;
+        *current = '\0';
+        weights->SetValue(g->GetEdgeId(parent, node), atof(start));
+        *current = temp;
       }
-      temp = *current;
-      *current = '\0';
-      weights->SetValue(g->GetEdgeId(parent, node), atof(start));
-      *current = temp;
     }
   }
 

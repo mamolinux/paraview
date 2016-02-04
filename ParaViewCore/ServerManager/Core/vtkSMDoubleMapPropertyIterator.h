@@ -13,8 +13,8 @@
 
 =========================================================================*/
 
-#ifndef __vtkSMDoubleMapPropertyIterator_h
-#define __vtkSMDoubleMapPropertyIterator_h
+#ifndef vtkSMDoubleMapPropertyIterator_h
+#define vtkSMDoubleMapPropertyIterator_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMObject.h"
@@ -27,6 +27,7 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMDoubleMapPropertyIterator : public vtkS
 public:
   static vtkSMDoubleMapPropertyIterator* New();
   vtkTypeMacro(vtkSMDoubleMapPropertyIterator, vtkSMObject);
+  void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
   // Set/get the property to iterate over.

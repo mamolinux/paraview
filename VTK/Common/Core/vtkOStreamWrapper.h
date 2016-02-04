@@ -21,8 +21,8 @@
 // time for compilation depending on the platform.  This wrapper is
 // used by the macros in vtkSetGet.h.
 
-#ifndef __vtkOStreamWrapper_h
-#define __vtkOStreamWrapper_h
+#ifndef vtkOStreamWrapper_h
+#define vtkOStreamWrapper_h
 
 #include "vtkCommonCoreModule.h"
 
@@ -43,6 +43,7 @@ class vtkStdString;
 
 class VTKCOMMONCORE_EXPORT vtkOStreamWrapper
 {
+  class std_string;
 public:
   // Description:
   // Construct class to reference a real ostream.  All methods and
@@ -71,20 +72,14 @@ public:
   vtkOStreamWrapper& operator << (short);
   vtkOStreamWrapper& operator << (int);
   vtkOStreamWrapper& operator << (long);
+  vtkOStreamWrapper& operator << (long long);
   vtkOStreamWrapper& operator << (unsigned char);
   vtkOStreamWrapper& operator << (unsigned short);
   vtkOStreamWrapper& operator << (unsigned int);
   vtkOStreamWrapper& operator << (unsigned long);
+  vtkOStreamWrapper& operator << (unsigned long long);
   vtkOStreamWrapper& operator << (float);
   vtkOStreamWrapper& operator << (double);
-#if defined(VTK_TYPE_USE_LONG_LONG)
-  vtkOStreamWrapper& operator << (long long);
-  vtkOStreamWrapper& operator << (unsigned long long);
-#endif
-#if defined(VTK_TYPE_USE___INT64)
-  vtkOStreamWrapper& operator << (__int64);
-  vtkOStreamWrapper& operator << (unsigned __int64);
-#endif
   vtkOStreamWrapper& operator << (bool);
 
   // Work-around for IBM Visual Age bug in overload resolution.
@@ -105,6 +100,14 @@ public:
   vtkOStreamWrapper& operator << (float* (*)(void*));
   vtkOStreamWrapper& operator << (const char* (*)(void*));
   vtkOStreamWrapper& operator << (void (*)(void*, int*));
+
+  // Accept std::string without a declaration.
+  template <template <typename, typename, typename> class S>
+  vtkOStreamWrapper& operator << (const
+    S< char, std::char_traits<char>, std::allocator<char> >& s)
+    {
+    return *this << reinterpret_cast<std_string const&>(s);
+    }
 
   // Description:
   // Forward the write method to the real stream.
@@ -137,6 +140,7 @@ protected:
   ostream& ostr;
 private:
   vtkOStreamWrapper& operator=(const vtkOStreamWrapper& r); // Not Implemented.
+  vtkOStreamWrapper& operator << (std_string const&);
 };
 
 #endif

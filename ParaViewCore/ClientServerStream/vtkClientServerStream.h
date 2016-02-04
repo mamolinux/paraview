@@ -21,8 +21,8 @@
 // used to represent both commands and results for
 // vtkClientServerInterpreter, but they may be used for any purpose.
 
-#ifndef __vtkClientServerStream_h
-#define __vtkClientServerStream_h
+#ifndef vtkClientServerStream_h
+#define vtkClientServerStream_h
 
 #include "vtkClientServerID.h"
 #include "vtkVariant.h"
@@ -156,6 +156,7 @@ public:
   int GetArgument(int message, int argument, const char** value) const;
   int GetArgument(int message, int argument, char** value) const;
   int GetArgument(int message, int argument, vtkStdString* value) const;
+  int GetArgument(int message, int argument, std::string* value) const;
   int GetArgument(int message, int argument, vtkClientServerStream* value) const;
   int GetArgument(int message, int argument, vtkClientServerID* value) const;
   int GetArgument(int message, int argument, vtkObjectBase** value) const;

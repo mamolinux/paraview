@@ -23,8 +23,8 @@
 // .SECTION See Also
 // vtkSMVectorProperty vtkSMDoubleVectorProperty vtkSMIntVectorProperty
 
-#ifndef __vtkSMStringVectorProperty_h
-#define __vtkSMStringVectorProperty_h
+#ifndef vtkSMStringVectorProperty_h
+#define vtkSMStringVectorProperty_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMVectorProperty.h"
@@ -128,6 +128,12 @@ public:
   virtual void ClearUncheckedElements();
 
   virtual bool IsValueDefault();
+
+  // Description:
+  // For properties that support specifying defaults in XML configuration, this
+  // method will reset the property value to the default values specified in the
+  // XML.
+  virtual void ResetToXMLDefaults();
 
 protected:
   vtkSMStringVectorProperty();

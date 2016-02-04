@@ -51,14 +51,15 @@
 // expects lines). Read the documentation for each filter carefully to
 // understand how each part of vtkPolyData is processed.
 
-#ifndef __vtkPolyData_h
-#define __vtkPolyData_h
+#ifndef vtkPolyData_h
+#define vtkPolyData_h
 
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkPointSet.h"
 
 #include "vtkCellTypes.h" // Needed for inline methods
 #include "vtkCellLinks.h" // Needed for inline methods
+#include "vtkCellArray.h" // Needed for inline methods
 
 class vtkVertex;
 class vtkPolyVertex;
@@ -199,7 +200,7 @@ public:
   // the PolyData::Allocate() function has been called first or that vertex,
   // line, polygon, and triangle strip arrays have been supplied.
   // Note: will also insert VTK_PIXEL, but converts it to VTK_QUAD.
-  int InsertNextCell(int type, int npts, vtkIdType *pts);
+  vtkIdType InsertNextCell(int type, int npts, vtkIdType *pts);
 
   // Description:
   // Insert a cell of type VTK_VERTEX, VTK_POLY_VERTEX, VTK_LINE, VTK_POLY_LINE,
@@ -207,7 +208,7 @@ public:
   // the PolyData::Allocate() function has been called first or that vertex,
   // line, polygon, and triangle strip arrays have been supplied.
   // Note: will also insert VTK_PIXEL, but converts it to VTK_QUAD.
-  int InsertNextCell(int type, vtkIdList *pts);
+  vtkIdType InsertNextCell(int type, vtkIdList *pts);
 
   // Description:
   // Begin inserting data all over again. Memory is not freed but otherwise
@@ -215,8 +216,16 @@ public:
   void Reset();
 
   // Description:
-  // Create data structure that allows random access of cells.
+  // Create data structure that allows random access of cells. BuildCells is
+  // expensive but necessary to make use of the faster  non-virtual implementations
+  // of GetCell/GetCellPoints. One may check if cells need to be built via
+  // NeedToBuilds before invoking. Cells always need to be built/re-built after
+  // low level direct modifications to verts, lines, polys or strips cell arrays.
   void BuildCells();
+
+  // Description:
+  // Check if BuildCells is needed.
+  bool NeedToBuildCells() { return this->Cells == 0; }
 
   // Description:
   // Create upward links from points to cells that use each point. Enables
@@ -248,9 +257,19 @@ public:
                             vtkIdList *cellIds);
 
   // Description:
-  // Return a pointer to a list of point ids defining cell. (More efficient.)
-  // Assumes that cells have been built (with BuildCells()).
-  void GetCellPoints(vtkIdType cellId, vtkIdType& npts, vtkIdType* &pts);
+  // Get a pointer to a list of point ids defining cell. More efficient
+  // because pointer points directly to cell array internals and this
+  // is not a virtual call. However, this requires that cells have been
+  // built (with BuildCells()). The cell type is returned.
+  unsigned char GetCellPoints(vtkIdType cellId,
+      vtkIdType& npts, vtkIdType* &pts);
+
+  // Description:
+  // Get a pointer to the cell, ie [npts pid1 .. pidn]. More efficient
+  // because pointer points directly to cell array internals and this
+  // is not a virtual call. However, this requires that cells have been
+  // built (with BuildCells()). The cell type is returned.
+  unsigned char GetCell(vtkIdType cellId, vtkIdType* &pts);
 
   // Description:
   // Given three vertices, determine whether it's a triangle. Make sure
@@ -305,14 +324,14 @@ public:
   // links to the cells.  (To use this method, make sure points are available
   // and BuildLinks() has been invoked.) Of the two methods below, one inserts
   // a point coordinate and the other just makes room for cell links.
-  int InsertNextLinkedPoint(int numLinks);
-  int InsertNextLinkedPoint(double x[3], int numLinks);
+  vtkIdType InsertNextLinkedPoint(int numLinks);
+  vtkIdType InsertNextLinkedPoint(double x[3], int numLinks);
 
   // Description:
   // Add a new cell to the cell data structure (after cell pointers have been
   // built). This method adds the cell and then updates the links from the
   // points to the cells. (Memory is allocated as necessary.)
-  int InsertNextLinkedCell(int type, int npts, vtkIdType *pts);
+  vtkIdType InsertNextLinkedCell(int type, int npts, vtkIdType *pts);
 
   // Description:
   // Replace one cell with another in cell structure. This operator updates the
@@ -370,7 +389,7 @@ public:
   virtual int GetGhostLevel();
 
   // Description:
-  // Return the actual size of the data in kilobytes. This number
+  // Return the actual size of the data in kibibytes (1024 bytes). This number
   // is valid only after the pipeline has updated. The memory size
   // returned is guaranteed to be greater than or equal to the
   // memory required to represent the data (e.g., extra space in
@@ -384,9 +403,10 @@ public:
   void DeepCopy(vtkDataObject *src);
 
   // Description:
-  // This method will remove any cell that has a ghost level array value
-  // greater or equal to level.  It does not remove unused points (yet).
-  void RemoveGhostCells(int level);
+  // This method will remove any cell that is marked as ghost
+  // (has the vtkDataSetAttributes::DUPLICATECELL bit set).
+  // It does not remove unused points.
+  void RemoveGhostCells();
 
   //BTX
   // Description:
@@ -581,6 +601,71 @@ inline void vtkPolyData::ReplaceCellPoint(vtkIdType cellId, vtkIdType oldPtId,
     }
 }
 
+inline unsigned char vtkPolyData::GetCellPoints(
+    vtkIdType cellId, vtkIdType& npts, vtkIdType* &pts)
+{
+  unsigned char type = this->Cells->GetCellType(cellId);
+  vtkCellArray *cells;
+  switch (type)
+    {
+    case VTK_VERTEX: case VTK_POLY_VERTEX:
+      cells = this->Verts;
+      break;
+
+    case VTK_LINE: case VTK_POLY_LINE:
+      cells = this->Lines;
+      break;
+
+    case VTK_TRIANGLE: case VTK_QUAD: case VTK_POLYGON:
+      cells = this->Polys;
+      break;
+
+    case VTK_TRIANGLE_STRIP:
+      cells = this->Strips;
+      break;
+
+    default:
+      cells = NULL;
+      npts = 0;
+      pts = NULL;
+      return 0;
+    }
+  int loc = this->Cells->GetCellLocation(cellId);
+  cells->GetCell(loc, npts, pts);
+  return type;
+}
+
+inline unsigned char vtkPolyData::GetCell(
+    vtkIdType cellId, vtkIdType* &cell)
+{
+  unsigned char type = this->Cells->GetCellType(cellId);
+  vtkCellArray *cells;
+  switch (type)
+    {
+    case VTK_VERTEX: case VTK_POLY_VERTEX:
+      cells = this->Verts;
+      break;
+
+    case VTK_LINE: case VTK_POLY_LINE:
+      cells = this->Lines;
+      break;
+
+    case VTK_TRIANGLE: case VTK_QUAD: case VTK_POLYGON:
+      cells = this->Polys;
+      break;
+
+    case VTK_TRIANGLE_STRIP:
+      cells = this->Strips;
+      break;
+
+    default:
+      cells = NULL;
+      cell = NULL;
+      return 0;
+    }
+  int loc = this->Cells->GetCellLocation(cellId);
+  cell = cells->GetData()->GetPointer(loc);
+  return type;
+}
+
 #endif
-
-

@@ -14,14 +14,14 @@
 =========================================================================*/
 
 // Standard library
-#include <vtksys/ios/sstream>
+#include <sstream>
 #include <string>
 #include <map>
 #include <set>
 #include <sys/stat.h>
 #include <assert.h>
 
-using vtksys_ios::ostringstream;
+using std::ostringstream;
 
 // Variable containers
 #include <vtkCharArray.h>
@@ -60,8 +60,8 @@ extern "C"
 #include <adios_error.h>
 }
 
-#ifndef __vtkAdiosInternals_v2_h
-#define __vtkAdiosInternals_v2_h
+#ifndef vtkAdiosInternals_v2_h
+#define vtkAdiosInternals_v2_h
 
 //*****************************************************************************
 class AdiosGlobal;   // Internal class used to handle adios initialization
@@ -109,6 +109,11 @@ public:
       if(mpiComm && mpiComm->GetMPIComm())
         {
         comm = mpiComm->GetMPIComm()->GetHandle();
+        }
+      if (!comm)
+        {
+        cerr << "Adios needs a valid MPI communicator." << endl;
+        return;
         }
 
       // Properly initialize Adios method

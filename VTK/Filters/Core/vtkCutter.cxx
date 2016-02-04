@@ -20,6 +20,7 @@
 #include "vtkContourValues.h"
 #include "vtkDataSet.h"
 #include "vtkDoubleArray.h"
+#include "vtkDataArrayIteratorMacro.h"
 #include "vtkFloatArray.h"
 #include "vtkGenericCell.h"
 #include "vtkGridSynchronizedTemplates3D.h"
@@ -71,9 +72,6 @@ vtkCutter::vtkCutter(vtkImplicitFunction *cf)
   this->SynchronizedTemplatesCutter3D = vtkSynchronizedTemplatesCutter3D::New();
   this->GridSynchronizedTemplates = vtkGridSynchronizedTemplates3D::New();
   this->RectilinearSynchronizedTemplates = vtkRectilinearSynchronizedTemplates::New();
-
-  this->GetInformation()->Set(vtkAlgorithm::PRESERVES_RANGES(), 1);
-  this->GetInformation()->Set(vtkAlgorithm::PRESERVES_BOUNDS(), 1);
 }
 
 //----------------------------------------------------------------------------
@@ -201,6 +199,21 @@ void vtkCutter::StructuredPointsCutter(vtkDataSet *dataSetInput,
   contourData->Delete();
 }
 
+namespace {
+template<typename Iterator>
+void ExecuteFunction(vtkImplicitFunction* CutFunction, Iterator begin, Iterator end, float *output)
+  {
+  for (Iterator input = begin; input < end; std::advance(input,3), std::advance(output,1))
+    {
+    double in[3];
+    in[0] = static_cast<double>(input[0]);
+    in[1] = static_cast<double>(input[1]);
+    in[2] = static_cast<double>(input[2]);
+    *output = static_cast<float>(CutFunction->FunctionValue(in));
+    }
+  }
+}
+
 //----------------------------------------------------------------------------
 void vtkCutter::StructuredGridCutter(vtkDataSet *dataSetInput,
                                      vtkPolyData *thisOutput)
@@ -215,7 +228,6 @@ void vtkCutter::StructuredGridCutter(vtkDataSet *dataSetInput,
     }
 
   vtkFloatArray *cutScalars = vtkFloatArray::New();
-  cutScalars->SetNumberOfTuples(numPts);
   cutScalars->SetName("cutScalars");
 
   vtkStructuredGrid *contourData = vtkStructuredGrid::New();
@@ -229,12 +241,11 @@ void vtkCutter::StructuredGridCutter(vtkDataSet *dataSetInput,
     contourData->GetPointData()->AddArray(cutScalars);
     }
 
-  int i;
-  double scalar;
-  for (i = 0; i < numPts; i++)
+  float* ptrCutScalars = cutScalars->WritePointer(0, numPts);
+  vtkDataArray* dataArrayInput = input->GetPoints()->GetData();
+  switch(dataArrayInput->GetDataType())
     {
-    scalar = this->CutFunction->FunctionValue(input->GetPoint(i));
-    cutScalars->SetComponent(i, 0, scalar);
+    vtkDataArrayIteratorMacro(dataArrayInput,ExecuteFunction(this->CutFunction,vtkDABegin,vtkDAEnd,ptrCutScalars););
     }
   int numContours = this->GetNumberOfContours();
 
@@ -245,7 +256,7 @@ void vtkCutter::StructuredGridCutter(vtkDataSet *dataSetInput,
   this->GridSynchronizedTemplates->
     SetInputArrayToProcess(0,0,0,vtkDataObject::FIELD_ASSOCIATION_POINTS,"cutScalars");
   this->GridSynchronizedTemplates->SetNumberOfContours(numContours);
-  for (i = 0; i < numContours; i++)
+  for (int i = 0; i < numContours; i++)
     {
     this->GridSynchronizedTemplates->SetValue(i, this->GetValue(i));
     }
@@ -322,6 +333,31 @@ void vtkCutter::RectilinearGridCutter(vtkDataSet *dataSetInput,
   contourData->Delete();
 }
 
+namespace{
+//----------------------------------------------------------------------------
+// Find the first visible cell in a vtkStructuredGrid.
+//
+vtkIdType GetFirstVisibleCell(vtkDataSet *DataSetInput)
+{
+  vtkStructuredGrid *input = vtkStructuredGrid::SafeDownCast(DataSetInput);
+  if(input)
+    {
+    if(input->HasAnyBlankCells())
+      {
+      vtkIdType size = input->GetNumberOfElements(vtkDataSet::CELL);
+      for(vtkIdType i = 0; i < size; ++i)
+        {
+        if(input->IsCellVisible(i) != 0)
+          {
+          return i;
+          }
+        }
+      }
+    }
+  return 0;
+}
+}
+
 //----------------------------------------------------------------------------
 // Cut through data generating surface.
 //
@@ -371,7 +407,7 @@ int vtkCutter::RequestData(
     }
   else if (input->GetDataObjectType() == VTK_STRUCTURED_GRID &&
            input->GetCell(0) &&
-           input->GetCell(0)->GetCellDimension() >= 3)
+           input->GetCell(GetFirstVisibleCell(input))->GetCellDimension() >= 3)
     {
     this->StructuredGridCutter(input, output);
     }
@@ -380,7 +416,8 @@ int vtkCutter::RequestData(
     {
     this->RectilinearGridCutter(input, output);
     }
-  else if (input->GetDataObjectType() == VTK_UNSTRUCTURED_GRID)
+  else if (input->GetDataObjectType() == VTK_UNSTRUCTURED_GRID_BASE ||
+           input->GetDataObjectType() == VTK_UNSTRUCTURED_GRID)
     {
     vtkDebugMacro(<< "Executing Unstructured Grid Cutter");
     this->UnstructuredGridCutter(input, output);
@@ -1046,131 +1083,4 @@ void vtkCutter::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Precision of the output points: "
      << this->OutputPointsPrecision << "\n";
-}
-
-//-----------------------------------------------------------------------
-
-int vtkCutter::ProcessRequest(vtkInformation* request,
-                              vtkInformationVector** inputVector,
-                              vtkInformationVector* outputVector)
-{
-  if(request->Has(vtkStreamingDemandDrivenPipeline::
-     REQUEST_UPDATE_EXTENT_INFORMATION()))
-    {
-    // compute the priority for this UpdateExtent
-    vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
-    if (!inInfo)
-      {
-      return 1;
-      }
-
-    double inPrior = 1;
-    if (inInfo->Has(vtkStreamingDemandDrivenPipeline::PRIORITY()))
-      {
-      inPrior = inInfo->Get(vtkStreamingDemandDrivenPipeline::
-                            PRIORITY());
-      }
-
-    // Get bounds and evaluate implicit function. If all bounds
-    // evaluate to a value smaller than input value, this piece
-    // has priority set to 0.
-
-    static double bounds[] = {-1.0,1.0, -1.0,1.0, -1.0,1.0};
-    double prior = 1;
-
-    // determine geometric bounds of this piece
-    double *wBBox =
-      inInfo->
-        Get(vtkStreamingDemandDrivenPipeline::PIECE_BOUNDING_BOX());
-
-    if (!wBBox)
-      {
-      wBBox =
-        inInfo->
-        Get(vtkStreamingDemandDrivenPipeline::WHOLE_BOUNDING_BOX());
-      }
-    if (wBBox)
-      {
-      bounds[0] = wBBox[0];
-      bounds[1] = wBBox[1];
-      bounds[2] = wBBox[2];
-      bounds[3] = wBBox[3];
-      bounds[4] = wBBox[4];
-      bounds[5] = wBBox[5];
-      }
-    else
-      {
-      //try to figure out geometric bounds
-      double *origin = inInfo->Get(vtkDataObject::ORIGIN());
-      double *spacing = inInfo->Get(vtkDataObject::SPACING());
-      int *subExtent = inInfo->Get(
-        vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT());
-      if (origin && spacing && subExtent)
-        {
-        bounds[0] = origin[0]+subExtent[0]*spacing[0];
-        bounds[1] = origin[0]+subExtent[1]*spacing[0];
-        bounds[2] = origin[1]+subExtent[2]*spacing[1];
-        bounds[3] = origin[1]+subExtent[3]*spacing[1];
-        bounds[4] = origin[2]+subExtent[4]*spacing[2];
-        bounds[5] = origin[2]+subExtent[5]*spacing[2];
-        }
-      else
-        {
-        //cerr << "Need geometric bounds meta information to evaluate priority" << endl;
-        outputVector->GetInformationObject(0)->
-          Set(vtkStreamingDemandDrivenPipeline::PRIORITY(),inPrior);
-        return 1;
-        }
-      }
-
-    vtkPlane* fPtr = vtkPlane::SafeDownCast(this->GetCutFunction());
-    if (!fPtr)
-      {
-      //cerr << "Can not evaluate priority for that clip type" << endl;
-      outputVector->GetInformationObject(0)->
-        Set(vtkStreamingDemandDrivenPipeline::PRIORITY(),inPrior);
-      return 1;
-      }
-
-    static double fVal[8];
-    fVal[0] = fPtr->EvaluateFunction(bounds[0],bounds[2],bounds[4]);
-    fVal[1] = fPtr->EvaluateFunction(bounds[0],bounds[2],bounds[5]);
-    fVal[2] = fPtr->EvaluateFunction(bounds[0],bounds[3],bounds[4]);
-    fVal[3] = fPtr->EvaluateFunction(bounds[0],bounds[3],bounds[5]);
-    fVal[4] = fPtr->EvaluateFunction(bounds[1],bounds[2],bounds[4]);
-    fVal[5] = fPtr->EvaluateFunction(bounds[1],bounds[2],bounds[5]);
-    fVal[6] = fPtr->EvaluateFunction(bounds[1],bounds[3],bounds[4]);
-    fVal[7] = fPtr->EvaluateFunction(bounds[1],bounds[3],bounds[5]);
-
-    prior = 0;
-    int numOffsets = this->ContourValues->GetNumberOfContours();
-    for (int c=0; c < numOffsets; c++)
-      {
-      double value = this->ContourValues->GetValue(c);
-      int i;
-      bool less = fVal[0]<value;
-      for (i=1; i<8;i++)
-        {
-        if ((fVal[i]<=value) != less)
-          {
-          //this corner is on different side than first, piece
-          //intersects and cannot be rejected
-          prior = inPrior;
-          c = numOffsets;
-          break;
-          }
-        }
-      }
-    if (prior != inPrior)
-      {
-      //cerr << "rejected something!" << endl;
-      }
-    outputVector->GetInformationObject(0)->
-      Set(vtkStreamingDemandDrivenPipeline::PRIORITY(),prior);
-    return 1;
-    }
-
-  //all other requests handled by superclass
-  return this->Superclass::ProcessRequest(request, inputVector,
-                                          outputVector);
 }

@@ -19,7 +19,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkOpenGLError.h"
 
-#include <vtksys/stl/map>
+#include <map>
 
 //-----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkUniformVariables);
@@ -73,10 +73,7 @@ public:
         {
         return;
         }
-      if(this->Name!=0)
-        {
-        delete[] this->Name;
-        }
+      delete[] this->Name;
       if(n!=0) // copy
         {
          size_t l=strlen(n)+1;
@@ -91,10 +88,7 @@ public:
 
   virtual ~vtkUniform()
     {
-      if(this->Name!=0)
-        {
-        delete[] Name;
-        }
+      delete[] Name;
     }
 
   virtual void Send(int location)=0;
@@ -672,8 +666,8 @@ protected:
   int Columns;
 };
 
-typedef vtksys_stl::map<const char *, vtkUniform *, ltstr> UniformMap;
-typedef vtksys_stl::map<const char *, vtkUniform *, ltstr>::iterator UniformMapIt;
+typedef std::map<const char *, vtkUniform *, ltstr> UniformMap;
+typedef std::map<const char *, vtkUniform *, ltstr>::iterator UniformMapIt;
 
 class vtkUniformVariablesMap
 {
@@ -688,10 +682,7 @@ public:
       while(i!=e)
         {
         vtkUniform *u=(*i).second;
-        if(u!=0)
-          {
-          delete u;
-          }
+        delete u;
         ++i;
         }
     }
@@ -761,7 +752,7 @@ void vtkUniformVariables::SetUniformi(const char *name,
     u=new vtkUniformVectorInt(numberOfComponents,value);
     u->SetName(name);
 
-    vtksys_stl::pair<const char *, vtkUniform *> p;
+    std::pair<const char *, vtkUniform *> p;
     p.first=u->GetName(); // cannot be `name' because
     // we don't manage this pointer.
     p.second=u;
@@ -823,7 +814,7 @@ void vtkUniformVariables::SetUniformf(const char *name,
     u=new vtkUniformVectorFloat(numberOfComponents,value);
     u->SetName(name);
 
-    vtksys_stl::pair<const char *, vtkUniform *> p;
+    std::pair<const char *, vtkUniform *> p;
     p.first=u->GetName(); // cannot be `name' because
     // we don't manage this pointer.
     p.second=u;
@@ -891,7 +882,7 @@ void vtkUniformVariables::SetUniformiv(const char *name,
     u=new vtkUniformArrayInt(numberOfComponents,numberOfElements,value);
     u->SetName(name);
 
-    vtksys_stl::pair<const char *, vtkUniform *> p;
+    std::pair<const char *, vtkUniform *> p;
     p.first=u->GetName(); // cannot be `name' because
     // we don't manage this pointer.
     p.second=u;
@@ -959,7 +950,7 @@ void vtkUniformVariables::SetUniformfv(const char *name,
     u=new vtkUniformArrayFloat(numberOfComponents,numberOfElements,value);
     u->SetName(name);
 
-    vtksys_stl::pair<const char *, vtkUniform *> p;
+    std::pair<const char *, vtkUniform *> p;
     p.first=u->GetName(); // cannot be `name' because
     // we don't manage this pointer.
     p.second=u;
@@ -1021,7 +1012,7 @@ void vtkUniformVariables::SetUniformMatrix(const char *name,
     {
     vtkUniform *u=new vtkUniformMatrix(rows,columns,value);
     u->SetName(name);
-    vtksys_stl::pair<const char *, vtkUniform *> p;
+    std::pair<const char *, vtkUniform *> p;
     p.first=u->GetName(); // cannot be `name' because
     // we don't manage this pointer.
     p.second=u;
@@ -1107,26 +1098,25 @@ void vtkUniformVariables::Next()
 // \pre not_self: other!=this
 void vtkUniformVariables::Merge(vtkUniformVariables *other)
 {
-  assert("pre: other_exists" && other!=0);
-  assert("pre: not_self" && other!=this);
+  assert("pre: other_exists" && other != 0);
+  assert("pre: not_self" && other != this);
 
   other->Start();
-  while(!other->IsAtEnd())
+  while (!other->IsAtEnd())
     {
-    const char *name=other->GetCurrentName();
-    UniformMapIt cur=other->Map->Map.find(name);
+    const char *name = other->GetCurrentName();
+    UniformMapIt prev = this->Map->Map.find(name);
+    if (prev != this->Map->Map.end())
+      {
+      delete prev->second;
+      this->Map->Map.erase(prev);
+      }
+    vtkUniform* clone = other->Map->It->second->Clone();
+    this->Map->Map[clone->GetName()] = clone;
 
-    vtkUniform *u1=(*cur).second;
-
-    vtkUniform *u2=u1->Clone();
-    vtksys_stl::pair<const char *, vtkUniform *> p;
-    p.first=u2->GetName();
-    p.second=u2;
-    this->Map->Map.erase(p.first);
-    this->Map->Map.insert(p);
     other->Next();
     }
-  if(other->Map->Map.size()>0)
+  if (other->Map->Map.size() > 0)
     {
     this->Modified();
     }

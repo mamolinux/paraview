@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqSpreadSheetViewWidget_h 
-#define __pqSpreadSheetViewWidget_h
+#ifndef pqSpreadSheetViewWidget_h
+#define pqSpreadSheetViewWidget_h
 
 #include <QTableView>
 #include "pqCoreModule.h"
@@ -73,10 +73,6 @@ protected slots:
   /// hidden.
   void onHeaderDataChanged();
 
-  /// Call that method when you want to use a present of column order
-  /// [ PointID/CellID, BlockNumber, Structured Coordinates/Points, etc...]
-  void sortColumns();
-
 protected:
   /// Overridden to tell the pqSpreadSheetViewModel about the active viewport.
   virtual void paintEvent(QPaintEvent* event);
@@ -89,5 +85,3 @@ private:
 };
 
 #endif
-
-

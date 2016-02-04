@@ -13,12 +13,17 @@ vtk_module(vtkInteractionWidgets
   TEST_DEPENDS
     vtkIOLegacy
     vtkIOXML
-    vtkRenderingVolumeOpenGL
-    vtkRenderingFreeTypeOpenGL
+    vtkIOParallel
+    vtkRenderingVolume${VTK_RENDERING_BACKEND}
     vtkTestingRendering
+    vtkInteractionImage
     vtkInteractionStyle
     vtkFiltersModeling
     vtkFiltersFlowPaths
+    vtkFiltersSelection
+    vtkFiltersProgrammable
     vtkRenderingLOD
     vtkImagingStencil
+  KIT
+    vtkInteraction
   )

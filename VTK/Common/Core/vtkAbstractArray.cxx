@@ -23,6 +23,7 @@
 #include "vtkInformation.h"
 #include "vtkIntArray.h"
 #include "vtkLongArray.h"
+#include "vtkLongLongArray.h"
 #include "vtkMath.h"
 #include "vtkMinimalStandardRandomSequence.h"
 #include "vtkShortArray.h"
@@ -32,6 +33,7 @@
 #include "vtkUnsignedCharArray.h"
 #include "vtkUnsignedIntArray.h"
 #include "vtkUnsignedLongArray.h"
+#include "vtkUnsignedLongLongArray.h"
 #include "vtkUnsignedShortArray.h"
 #include "vtkVariantArray.h"
 #include "vtkInformationVector.h"
@@ -41,18 +43,6 @@
 #include "vtkInformationVariantVectorKey.h"
 #include "vtkNew.h"
 #include "vtkUnicodeString.h" // for vtkSuperExtraExtendedTemplateMacro
-
-#if defined(VTK_TYPE_USE_LONG_LONG)
-# include "vtkLongLongArray.h"
-# include "vtkUnsignedLongLongArray.h"
-#endif
-
-#if defined(VTK_TYPE_USE___INT64)
-# include "vtk__Int64Array.h"
-# if defined(VTK_TYPE_CONVERT_UI64_TO_DOUBLE)
-#  include "vtkUnsigned__Int64Array.h"
-# endif
-#endif
 
 #include <algorithm>
 #include <iterator>
@@ -92,10 +82,7 @@ vtkAbstractArray::~vtkAbstractArray()
     {
     for ( unsigned int i=0; i < this->ComponentNames->size(); ++i)
       {
-      if ( this->ComponentNames->at(i) )
-        {
-        delete this->ComponentNames->at(i);
-        }
+      delete this->ComponentNames->at(i);
       }
     this->ComponentNames->clear();
     delete this->ComponentNames;
@@ -179,10 +166,7 @@ int vtkAbstractArray::CopyComponentNames( vtkAbstractArray *da )
     //copy the passed in components
     for ( unsigned int i=0; i < this->ComponentNames->size(); ++i)
       {
-      if ( this->ComponentNames->at(i) )
-        {
-        delete this->ComponentNames->at(i);
-        }
+      delete this->ComponentNames->at(i);
       }
     this->ComponentNames->clear();
     this->ComponentNames->reserve( da->ComponentNames->size() );
@@ -321,16 +305,9 @@ int vtkAbstractArray::GetDataTypeSize(int type)
       );
 
     case VTK_BIT:
-      return 0;
-      break;
-
     case VTK_STRING:
-      return 0;
-      break;
-
     case VTK_UNICODE_STRING:
       return 0;
-      break;
 
     default:
       vtkGenericWarningMacro(<<"Unsupported data type!");
@@ -374,25 +351,11 @@ vtkAbstractArray* vtkAbstractArray::CreateArray(int dataType)
     case VTK_UNSIGNED_LONG:
       return vtkUnsignedLongArray::New();
 
-#if defined(VTK_TYPE_USE_LONG_LONG)
     case VTK_LONG_LONG:
       return vtkLongLongArray::New();
 
     case VTK_UNSIGNED_LONG_LONG:
       return vtkUnsignedLongLongArray::New();
-#endif
-
-#if defined(VTK_TYPE_USE___INT64)
-    case VTK___INT64:
-      return vtk__Int64Array::New();
-      break;
-
-# if defined(VTK_TYPE_CONVERT_UI64_TO_DOUBLE)
-    case VTK_UNSIGNED___INT64:
-      return vtkUnsigned__Int64Array::New();
-      break;
-# endif
-#endif
 
     case VTK_FLOAT:
       return vtkFloatArray::New();
@@ -472,26 +435,6 @@ void vtkAbstractArray::PrintSelf(ostream& os, vtkIndent indent)
     {
     this->Information->PrintSelf( os, indent.GetNextIndent() );
     }
-}
-
-//--------------------------------------------------------------------------
-void vtkAbstractArray::InsertVariantValue(vtkIdType id, vtkVariant value)
-{
-  if ( id >= this->Size )
-    {
-    int status = this->Resize(id+1);
-    if (!status)
-      {
-      vtkErrorMacro(<<"FAILED to extend array to accommodate new ID "
-                    << id);
-      return;
-      }
-    }
-  if ( id > this->MaxId )
-    {
-    this->MaxId = id;
-    }
-  this->SetVariantValue(id, value);
 }
 
 //--------------------------------------------------------------------------
@@ -735,7 +678,7 @@ void vtkAbstractArray::UpdateDiscreteValueSet(
     }
   else
     {
-    numberOfSampleTuples = VTK_SAMPLE_FACTOR * logfac;
+    numberOfSampleTuples = static_cast<vtkIdType>(VTK_SAMPLE_FACTOR * logfac);
     }
   /*
   // Theoretically, we should discard values or tuples that recur fewer

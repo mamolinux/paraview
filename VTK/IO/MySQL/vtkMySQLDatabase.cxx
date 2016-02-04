@@ -27,7 +27,7 @@
 #include "vtkStringArray.h"
 
 #include <vtksys/SystemTools.hxx>
-#include <vtksys/ios/sstream>
+#include <sstream>
 
 #include <cassert>
 
@@ -171,10 +171,7 @@ bool vtkMySQLDatabase::Open( const char* password )
 
     if ( this->Password != password )
       {
-      if ( this->Password )
-        {
-        delete [] this->Password;
-        }
+      delete [] this->Password;
       this->Password = password ? vtksys::SystemTools::DuplicateString( password ) : 0;
       }
 
@@ -337,7 +334,7 @@ vtkStdString vtkMySQLDatabase::GetURL()
     this->GetServerPort() != VTK_MYSQL_DEFAULT_PORT
     )
     {
-    vtksys_ios::ostringstream stream;
+    std::ostringstream stream;
     stream << ":" << this->GetServerPort();
     url += stream.str();
     }
@@ -392,7 +389,7 @@ vtkStdString vtkMySQLDatabase::GetColumnSpecification( vtkSQLDatabaseSchema* sch
                                                        int colHandle )
 {
   // With MySQL, the column name must be enclosed between backquotes
-  vtksys_ios::ostringstream queryStr;
+  std::ostringstream queryStr;
   queryStr << "`" << schema->GetColumnNameFromHandle( tblHandle, colHandle ) << "` ";
 
   // Figure out column type

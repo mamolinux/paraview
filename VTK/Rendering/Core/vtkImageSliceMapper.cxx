@@ -176,8 +176,13 @@ int vtkImageSliceMapper::ProcessRequest(
       this->SliceNumber = extent[2*orientation + 1];
       }
 
-    extent[2*orientation] = this->SliceNumber;
-    extent[2*orientation + 1] = this->SliceNumber;
+    // the test is for an empty extent (0, -1, 0, -1, 0, -1) which
+    // otherwise would be changed into (0, -1, 0, -1, -1, -1)
+    if (extent[2*orientation] <= extent[2*orientation + 1])
+      {
+      extent[2*orientation] = this->SliceNumber;
+      extent[2*orientation + 1] = this->SliceNumber;
+      }
 
     this->DisplayExtent[0] = extent[0];
     this->DisplayExtent[1] = extent[1];
@@ -221,12 +226,23 @@ int vtkImageSliceMapper::ProcessRequest(
     return 1;
     }
 
-  // set update extent to display extent
+  // set update extent
   if(request->Has(vtkStreamingDemandDrivenPipeline::REQUEST_UPDATE_EXTENT()))
     {
     vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
-    inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(),
-      this->DisplayExtent, 6);
+
+    if (this->Streaming)
+      {
+      // only update the display extent if streaming is on
+      inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(),
+        this->DisplayExtent, 6);
+      }
+    else
+      {
+      int ext[6];
+      inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(), ext);
+      inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(), ext, 6);
+      }
 
     return 1;
     }

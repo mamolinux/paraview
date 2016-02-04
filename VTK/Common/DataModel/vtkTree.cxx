@@ -26,9 +26,7 @@
 #include "vtkOutEdgeIterator.h"
 #include "vtkSmartPointer.h"
 
-#include <vtksys/stl/vector>
-
-using vtksys_stl::vector;
+#include <vector>
 
 vtkStandardNewMacro(vtkTree);
 //----------------------------------------------------------------------------
@@ -118,11 +116,17 @@ vtkTree *vtkTree::GetData(vtkInformationVector *v, int i)
 //----------------------------------------------------------------------------
 bool vtkTree::IsStructureValid(vtkGraph *g)
 {
-  if (vtkTree::SafeDownCast(g))
+  if (!g)
+    {
+    return false;
+    }
+
+  vtkTree *tree = vtkTree::SafeDownCast(g);
+  if (tree)
     {
     // Since a tree has the additional root propery, we need
     // to set that here.
-    this->Root = (vtkTree::SafeDownCast(g))->Root;
+    this->Root = tree->Root;
     return true;
     }
 
@@ -166,8 +170,8 @@ bool vtkTree::IsStructureValid(vtkGraph *g)
     }
 
   // Make sure the tree is connected with no cycles.
-  vector<bool> visited(g->GetNumberOfVertices(), false);
-  vector<vtkIdType> stack;
+  std::vector<bool> visited(g->GetNumberOfVertices(), false);
+  std::vector<vtkIdType> stack;
   stack.push_back(root);
   vtkSmartPointer<vtkOutEdgeIterator> outIter =
     vtkSmartPointer<vtkOutEdgeIterator>::New();

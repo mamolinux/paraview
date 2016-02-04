@@ -24,8 +24,8 @@
 // minimal, we leave this as a sub-class of a Proxy with GlobalID=0 and
 // Session=NULL.
 
-#ifndef __vtkSMOutputPort_h
-#define __vtkSMOutputPort_h
+#ifndef vtkSMOutputPort_h
+#define vtkSMOutputPort_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMProxy.h"
@@ -78,15 +78,6 @@ public:
   // Provides access to the source proxy to which the output port belongs.
   vtkSMSourceProxy* GetSourceProxy();
 
-  // Description:
-  // Streaming plugin turns this on to prevent GUI from updating whole
-  // extent at one time.
-  static void SetUseStreaming(bool value);
-
-  // Description:
-  // Streaming plugin uses this to specify the prototypical piece to update
-  // the get information from.
-  static void SetDefaultPiece(int dp, int dnp, double dr);
 //BTX
 protected:
   vtkSMOutputPort();
@@ -131,11 +122,6 @@ protected:
 
   vtkPVTemporalDataInformation* TemporalDataInformation;
   bool TemporalDataInformationValid;
-
-  static bool UseStreaming;
-  static int DefaultPass;
-  static int DefaultNumPasses;
-  static double DefaultResolution;
 
 private:
   vtkSMOutputPort(const vtkSMOutputPort&); // Not implemented

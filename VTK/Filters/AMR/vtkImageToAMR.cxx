@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile$
+  Module:    vtkImageToAMR.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -23,7 +23,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkOverlappingAMR.h"
 #include "vtkSmartPointer.h"
-#include "vtkExtentTranslator.h"
 #include "vtkTuple.h"
 #include "vtkAMRBox.h"
 #include "vtkUniformGrid.h"
@@ -280,7 +279,7 @@ int vtkImageToAMR::RequestData(vtkInformation* vtkNotUsed(request),
         vtkWarningMacro("Zero dimension? Really?");
         }
       dims0[d] = 1;
-      spacing0[d] = 0;
+      spacing0[d] = 1.0;
       }
     else
       {
@@ -347,7 +346,7 @@ int vtkImageToAMR::RequestData(vtkInformation* vtkNotUsed(request),
       }
     }
 
-  vtkAMRUtilities::BlankCells(amr,NULL);
+  vtkAMRUtilities::BlankCells(amr);
   return 1;
 }
 

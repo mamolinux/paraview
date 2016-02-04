@@ -127,10 +127,11 @@ int vtkCompositeDataProbeFilter::RequestData(
       {
       this->InitializeForProbing(input, output);
       }
-    this->ProbeEmptyPoints(input, idx, sourceDS, output);
+    this->DoProbing(input, idx, sourceDS, output);
     idx++;
     }
 
+  this->PassAttributeData(input, sourceComposite, output);
   return 1;
 }
 //----------------------------------------------------------------------------

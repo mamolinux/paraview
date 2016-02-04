@@ -25,13 +25,13 @@
 // This will turn on profiling of how long each part of the filter takes
 //#define vtkMaterialInterfaceFilterPROFILE
 
-#ifndef __vtkMaterialInterfaceFilter_h
-#define __vtkMaterialInterfaceFilter_h
+#ifndef vtkMaterialInterfaceFilter_h
+#define vtkMaterialInterfaceFilter_h
 
 #include "vtkPVVTKExtensionsDefaultModule.h" //needed for exports
 #include "vtkMultiBlockDataSetAlgorithm.h"
-#include "vector" // needed for vector
-#include "string" // needed for string
+#include <vector> // needed for vector
+#include <string> // needed for string
 
 #include "vtkSmartPointer.h" // needed for smart pointer
 #include "vtkTimerLog.h" // needed for vtkTimerLog.

@@ -20,8 +20,8 @@
 // .SECTION See also
 // vtkImageData vtkImageProgressIterator
 
-#ifndef __vtkImageIterator_h
-#define __vtkImageIterator_h
+#ifndef vtkImageIterator_h
+#define vtkImageIterator_h
 
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkSystemIncludes.h"
@@ -79,10 +79,6 @@ protected:
   vtkIdType    Increments[3];
   vtkIdType    ContinuousIncrements[3];
 };
-
-#ifdef VTK_NO_EXPLICIT_TEMPLATE_INSTANTIATION
-#include "vtkImageIterator.txx"
-#endif
 
 #endif
 // VTK-HeaderTest-Exclude: vtkImageIterator.h

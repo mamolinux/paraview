@@ -39,9 +39,11 @@ Concrete implementation of pqWidgetEventPlayer that translates high-level ParaVi
 
 \sa pqEventPlayer
 */
-class pqAbstractMiscellaneousEventPlayer :
+class QTTESTING_EXPORT pqAbstractMiscellaneousEventPlayer :
   public pqWidgetEventPlayer
 {
+  Q_OBJECT
+
 public:
   pqAbstractMiscellaneousEventPlayer(QObject* p=0);
 

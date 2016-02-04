@@ -43,10 +43,7 @@ vtkImageBlend::vtkImageBlend()
 //----------------------------------------------------------------------------
 vtkImageBlend::~vtkImageBlend()
 {
-  if (this->Opacity)
-    {
-    delete [] this->Opacity;
-    }
+  delete [] this->Opacity;
   this->OpacityArrayLength = 0;
 }
 
@@ -145,10 +142,7 @@ void vtkImageBlend::SetOpacity(int idx, double opacity)
       {
       newArray[i] = 1.0;
       }
-    if (this->Opacity)
-      {
-      delete [] this->Opacity;
-      }
+    delete [] this->Opacity;
     this->Opacity = newArray;
     this->OpacityArrayLength = newLength;
     }
@@ -552,8 +546,9 @@ static void vtkImageBlendCopyData(vtkImageData *inData, vtkImageData *outData,
 {
   int idxY, idxZ, maxY, maxZ;
   vtkIdType inIncX, inIncY, inIncZ;
+  vtkIdType outIncX, outIncY, outIncZ;
   int rowLength;
-  unsigned char *inPtr, *inPtr1, *outPtr;
+  unsigned char *inPtr, *inPtr1, *outPtr,*outPtr1;
 
   inPtr = static_cast<unsigned char *>(inData->GetScalarPointerForExtent(ext));
   outPtr =
@@ -561,6 +556,7 @@ static void vtkImageBlendCopyData(vtkImageData *inData, vtkImageData *outData,
 
   // Get increments to march through inData
   inData->GetIncrements(inIncX, inIncY, inIncZ);
+  outData->GetIncrements(outIncX, outIncY, outIncZ);
 
   // find the region to loop over
   rowLength = (ext[1] - ext[0]+1)*inIncX*inData->GetScalarSize();
@@ -569,16 +565,18 @@ static void vtkImageBlendCopyData(vtkImageData *inData, vtkImageData *outData,
 
   inIncY *= inData->GetScalarSize();
   inIncZ *= inData->GetScalarSize();
-
+  outIncY *= outData->GetScalarSize();
+  outIncZ *= outData->GetScalarSize();
   // Loop through outData pixels
   for (idxZ = 0; idxZ <= maxZ; idxZ++)
     {
     inPtr1 = inPtr + idxZ*inIncZ;
+    outPtr1 = outPtr + idxZ*outIncZ;
     for (idxY = 0; idxY <= maxY; idxY++)
       {
-      memcpy(outPtr,inPtr1,rowLength);
+      memcpy(outPtr1,inPtr1,rowLength);
       inPtr1 += inIncY;
-      outPtr += rowLength;
+      outPtr1 += outIncY;
       }
     }
 }
@@ -886,6 +884,7 @@ void vtkImageBlend::ThreadedRequestData (
 
     default:
       vtkErrorMacro(<< "Execute: Unknown blending mode");
+      return;
     }
 
   // process each input
@@ -922,13 +921,13 @@ void vtkImageBlend::ThreadedRequestData (
         inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT());
       this->InternalComputeInputUpdateExtent(extent, outExt, inWextent);
 
-      int skip = 0;
+      bool skip = false;
       for (int i = 0; i < 3; i++)
         {
         if (outExt[2*i+1] < extent[2*i] || outExt[2*i] > extent[2*i+1])
           {
           // extents don't overlap, skip this input
-          skip = 1;
+          skip = true;
           }
         }
 

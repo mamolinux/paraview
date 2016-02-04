@@ -17,8 +17,8 @@
 // vtkCubeAxesRepresentation is a representation for the Cube-Axes that shows a
 // bounding box with labels around any input dataset.
 
-#ifndef __vtkCubeAxesRepresentation_h
-#define __vtkCubeAxesRepresentation_h
+#ifndef vtkCubeAxesRepresentation_h
+#define vtkCubeAxesRepresentation_h
 
 #include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
 #include "vtkPVDataRepresentation.h"
@@ -167,6 +167,15 @@ public:
   virtual void SetYLabelFormat(const char* format);
   virtual void SetZLabelFormat(const char* format);
 
+  virtual void SetStickyAxes(int val);
+  virtual void SetCenterStickyAxes(int val);
+
+  // Description:
+  // Set the renderer to use. Default is to use the
+  // vtkPVRenderView::DEFAULT_RENDERER.
+  vtkSetMacro(RendererType, int);
+  vtkGetMacro(RendererType, int);
+
 //BTX
 protected:
   vtkCubeAxesRepresentation();
@@ -197,7 +206,7 @@ protected:
   // Returns true if the removal succeeds.
   virtual bool RemoveFromView(vtkView* view);
 
-  vtkWeakPointer<vtkPVRenderView> View;
+  vtkWeakPointer<vtkPVRenderView> RenderView;
   vtkSmartPointer<vtkPolyData> OutlineGeometry;
   vtkCubeAxesActor* CubeAxesActor;
   double Position[3];
@@ -223,6 +232,8 @@ protected:
 private:
   vtkCubeAxesRepresentation(const vtkCubeAxesRepresentation&); // Not implemented
   void operator=(const vtkCubeAxesRepresentation&); // Not implemented
+
+  int RendererType;
 //ETX
 };
 

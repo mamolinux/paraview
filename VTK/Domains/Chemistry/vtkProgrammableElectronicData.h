@@ -15,8 +15,8 @@
 // .NAME vtkProgrammableElectronicData - Provides access to and storage of
 // user-generated vtkImageData that describes electrons.
 
-#ifndef __vtkProgrammableElectronicData_h
-#define __vtkProgrammableElectronicData_h
+#ifndef vtkProgrammableElectronicData_h
+#define vtkProgrammableElectronicData_h
 
 #include "vtkDomainsChemistryModule.h" // For export macro
 #include "vtkAbstractElectronicData.h"
@@ -79,9 +79,8 @@ protected:
   vtkImageData *ElectronDensity;
 
 private:
-  // Not implemented:
-  vtkProgrammableElectronicData(const vtkProgrammableElectronicData&);
-  void operator=(const vtkProgrammableElectronicData&);
+  vtkProgrammableElectronicData(const vtkProgrammableElectronicData&); // Not implemented
+  void operator=(const vtkProgrammableElectronicData&); // Not implemented
 };
 
 #endif

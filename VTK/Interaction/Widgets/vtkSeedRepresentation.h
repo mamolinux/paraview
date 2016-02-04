@@ -23,8 +23,8 @@
 // vtkSeedWidget vtkHandleRepresentation vtkSeedRepresentation
 
 
-#ifndef __vtkSeedRepresentation_h
-#define __vtkSeedRepresentation_h
+#ifndef vtkSeedRepresentation_h
+#define vtkSeedRepresentation_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
@@ -87,13 +87,12 @@ public:
   vtkSetClampMacro( Tolerance, int, 1, 100 );
   vtkGetMacro( Tolerance, int );
 
-//BTX -- used to communicate about the state of the representation
+  // Used to communicate about the state of the representation
   enum
     {
     Outside = 0,
     NearSeed
     };
-//ETX
 
   // Description:
   // These are methods specific to vtkSeedRepresentation and which are

@@ -1,8 +1,8 @@
 /*****************************************************************************
 *
-* Copyright (c) 2000 - 2010, Lawrence Livermore National Security, LLC
+* Copyright (c) 2000 - 2013, Lawrence Livermore National Security, LLC
 * Produced at the Lawrence Livermore National Laboratory
-* LLNL-CODE-400124
+* LLNL-CODE-442911
 * All rights reserved.
 *
 * This file is  part of VisIt. For  details, see https://visit.llnl.gov/.  The
@@ -39,12 +39,17 @@
 #ifndef DATABASE_EXPORTS_H
 #define DATABASE_EXPORTS_H
 
-#if defined(WIN32) && defined(VISIT_BUILD_SHARED_LIBS)
-#if defined(AVTDATABASE_EXPORTS) || defined(avtdatabase_ser_EXPORTS) || defined(avtdatabase_par_EXPORTS)
+#if defined(WIN32)
+#if defined(VISIT_BUILD_SHARED_LIBS)
+#if defined(avtdatabase_EXPORTS) || defined(avtdatabase_ser_EXPORTS) || defined(avtdatabase_par_EXPORTS)
 #define DATABASE_API __declspec(dllexport)
 #else
 #define DATABASE_API __declspec(dllimport)
-#endif
+#endif // _EXPORTS
+#else
+#define DATABASE_API
+#endif // VISIT_BUILD_SHARED_LIBS
+
 #if defined(_MSC_VER)
 // Turn off warning about possible loss of data
 #pragma warning(disable:4244)
@@ -59,7 +64,8 @@
 // Turn off warning about identifier truncation
 #pragma warning(disable:4786)
 #endif
-#else
+
+#else // WIN32
 # if __GNUC__ >= 4 && (defined(AVTDATABASE_EXPORTS) || defined(avtdatabase_ser_EXPORTS) || defined(avtdatabase_par_EXPORTS))
 #   define DATABASE_API __attribute__ ((visibility("default")))
 # else

@@ -126,14 +126,14 @@ vtkImageStencilData *vtkImageAccumulate::GetStencil()
 //----------------------------------------------------------------------------
 // This templated function executes the filter for any type of data.
 template <class T>
-void vtkImageAccumulateExecute(vtkImageAccumulate *self,
-                               vtkImageData *inData, T *,
-                               vtkImageData *outData, int *outPtr,
-                               double min[3], double max[3],
-                               double mean[3],
-                               double standardDeviation[3],
-                               vtkIdType *voxelCount,
-                               int* updateExtent)
+int vtkImageAccumulateExecute(vtkImageAccumulate *self,
+                              vtkImageData *inData, T *,
+                              vtkImageData *outData, vtkIdType *outPtr,
+                              double min[3], double max[3],
+                              double mean[3],
+                              double standardDeviation[3],
+                              vtkIdType *voxelCount,
+                              int* updateExtent)
 {
   // variables used to compute statistics (filter handles max 3 components)
   double sum[3];
@@ -147,6 +147,10 @@ void vtkImageAccumulateExecute(vtkImageAccumulate *self,
 
   // input's number of components is used as output dimensionality
   int numC = inData->GetNumberOfScalarComponents();
+  if (numC > 3)
+    {
+    return 0;
+    }
 
   // get information for output data
   int outExtent[6];
@@ -185,7 +189,7 @@ void vtkImageAccumulateExecute(vtkImageAccumulate *self,
         {
         // find the bin for this pixel.
         bool outOfBounds = false;
-        int *outPtrC = outPtr;
+        vtkIdType *outPtrC = outPtr;
         for (int idxC = 0; idxC < numC; ++idxC)
           {
           double v = static_cast<double>(*inPtr++);
@@ -255,6 +259,7 @@ void vtkImageAccumulateExecute(vtkImageAccumulate *self,
       }
     }
 
+  return 1;
 }
 
 
@@ -297,24 +302,25 @@ int vtkImageAccumulate::RequestData(
   if (inData->GetNumberOfScalarComponents() > 3)
     {
     vtkErrorMacro("This filter can handle up to 3 components");
-    return 1;
+    return 0;
     }
 
   // this filter expects that output is type int.
-  if (outData->GetScalarType() != VTK_INT)
+  if (outData->GetScalarType() != VTK_ID_TYPE)
     {
     vtkErrorMacro(<< "Execute: out ScalarType " << outData->GetScalarType()
-                  << " must be int\n");
-    return 1;
+                  << " must be vtkIdType\n");
+    return 0;
     }
 
+  int retVal = 0;
   switch (inData->GetScalarType())
     {
-    vtkTemplateMacro(vtkImageAccumulateExecute( this,
+    vtkTemplateMacro(retVal = vtkImageAccumulateExecute( this,
                                                 inData,
                                                 static_cast<VTK_TT *>(inPtr),
                                                 outData,
-                                                static_cast<int *>(outPtr),
+                                                static_cast<vtkIdType *>(outPtr),
                                                 this->Min, this->Max,
                                                 this->Mean,
                                                 this->StandardDeviation,
@@ -322,10 +328,10 @@ int vtkImageAccumulate::RequestData(
                                                 uExt ));
     default:
       vtkErrorMacro(<< "Execute: Unknown ScalarType");
-      return 1;
+      return 0;
     }
 
-  return 1;
+  return retVal;
 }
 
 
@@ -343,7 +349,7 @@ int vtkImageAccumulate::RequestInformation (
   outInfo->Set(vtkDataObject::ORIGIN(),this->ComponentOrigin,3);
   outInfo->Set(vtkDataObject::SPACING(),this->ComponentSpacing,3);
 
-  vtkDataObject::SetPointDataActiveScalarInfo(outInfo, VTK_INT, 1);
+  vtkDataObject::SetPointDataActiveScalarInfo(outInfo, VTK_ID_TYPE, 1);
   return 1;
 }
 

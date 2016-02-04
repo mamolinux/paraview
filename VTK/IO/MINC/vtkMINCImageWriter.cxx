@@ -80,9 +80,9 @@ POSSIBILITY OF SUCH DAMAGES.
 #include <unistd.h>
 #endif
 
-#include <stdlib.h>
+#include <cstdlib>
 #include <float.h>
-#include <time.h>
+#include <ctime>
 #include <string>
 #include <vector>
 #include <map>
@@ -218,7 +218,7 @@ int vtkMINCImageWriter::CloseNetCDFFile(int ncid)
 // this is a macro so the vtkErrorMacro will report a useful line number
 #define vtkMINCImageWriterFailAndClose(ncid, status) \
 { \
-  if (status != NC_NOERR) \
+  if ((status) != NC_NOERR) \
     { \
     vtkErrorMacro("There was an error with the MINC file \"" \
                   << this->GetFileName() << "\":\n" \

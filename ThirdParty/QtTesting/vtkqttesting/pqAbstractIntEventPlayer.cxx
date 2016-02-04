@@ -75,7 +75,7 @@ bool pqAbstractIntEventPlayer::playEvent(QObject* Object, const QString& Command
 
   if (Command == "spin")
     {
-    // let pqAbstractDoubleEventPlayer handle it if possible.
+    // let pqAbstractEventPlayer handle it if possible.
     return false;
     }
 

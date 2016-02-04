@@ -695,7 +695,7 @@ void vtkMultiThreshold::UpdateDependents(
               }
             }
           }
-        decision = cnt > 1 ? EXCLUDE : INCLUDE;
+        decision = cnt == 1 ? INCLUDE : EXCLUDE;
         }
       break;
     case WOR:
@@ -716,7 +716,7 @@ void vtkMultiThreshold::UpdateDependents(
               }
             }
           }
-        decision = cnt % 2 ? INCLUDE : EXCLUDE;
+        decision = (cnt % 2) ? INCLUDE : EXCLUDE;
         }
       break;
     case NAND:

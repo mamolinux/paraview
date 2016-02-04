@@ -783,47 +783,39 @@ void vtkKdTree::BuildLocator()
   this->FreeSearchStructure();
 
   // volume bounds - push out a little if flat
-
-  double setBounds[6], volBounds[6];
-  int first = 1;
-
   vtkCollectionSimpleIterator cookie;
   this->DataSets->InitTraversal(cookie);
-  for (vtkDataSet *iset = this->DataSets->GetNextDataSet(cookie);
-       iset != NULL; iset = this->DataSets->GetNextDataSet(cookie))
+  vtkDataSet *iset = this->DataSets->GetNextDataSet(cookie);
+  double volBounds[6];
+  iset->GetBounds(volBounds);
+
+  while ((iset = this->DataSets->GetNextDataSet(cookie)))
     {
-    if (first)
+    double setBounds[6];
+    iset->GetBounds(setBounds);
+    if (setBounds[0] < volBounds[0])
       {
-      iset->GetBounds(volBounds);
-      first = 0;
+      volBounds[0] = setBounds[0];
       }
-    else
+    if (setBounds[2] < volBounds[2])
       {
-      iset->GetBounds(setBounds);
-      if (setBounds[0] < volBounds[0])
-        {
-        volBounds[0] = setBounds[0];
-        }
-      if (setBounds[2] < volBounds[2])
-        {
-        volBounds[2] = setBounds[2];
-        }
-      if (setBounds[4] < volBounds[4])
-        {
-        volBounds[4] = setBounds[4];
-        }
-      if (setBounds[1] > volBounds[1])
-        {
-        volBounds[1] = setBounds[1];
-        }
-      if (setBounds[3] > volBounds[3])
-        {
-        volBounds[3] = setBounds[3];
-        }
-      if (setBounds[5] > volBounds[5])
-        {
-        volBounds[5] = setBounds[5];
-        }
+      volBounds[2] = setBounds[2];
+      }
+    if (setBounds[4] < volBounds[4])
+      {
+      volBounds[4] = setBounds[4];
+      }
+    if (setBounds[1] > volBounds[1])
+      {
+      volBounds[1] = setBounds[1];
+      }
+    if (setBounds[3] > volBounds[3])
+      {
+      volBounds[3] = setBounds[3];
+      }
+    if (setBounds[5] > volBounds[5])
+      {
+      volBounds[5] = setBounds[5];
       }
     }
 
@@ -1315,9 +1307,7 @@ void vtkKdTree::DoMedianFind(vtkKdNode *kd, float *c1, int *ids,
 
   int npoints = kd->GetNumberOfPoints();
 
-  int dims[3];
-
-  dims[0] = dim1; dims[1] = dim2; dims[2] = dim3;
+  int dims[3] = {dim1, dim2, dim3};
 
   for (dim = 0; dim < 3; dim++)
     {
@@ -1401,13 +1391,7 @@ void vtkKdTree::AddNewRegions(vtkKdNode *kd, float *c1, int midpt, int dim, doub
     }                               \
 }
 
-#define sign(x) ((x<0) ? (-1) : (1))
-#ifndef max
-#define max(x,y) ((x>y) ? (x) : (y))
-#endif
-#ifndef min
-#define min(x,y) ((x<y) ? (x) : (y))
-#endif
+#define sign(x) (((x)<0) ? (-1) : (1))
 
 //----------------------------------------------------------------------------
 int vtkKdTree::Select(int dim, float *c1, int *ids, int nvals, double &coord)
@@ -1507,8 +1491,8 @@ void vtkKdTree::_Select(int dim, float *X, int *ids,
       Z = static_cast<float>(log(static_cast<float>(N)));
       S = static_cast<int>(.5 * exp(2*Z/3));
       SD = static_cast<int>(.5 * sqrt(Z*S*static_cast<float>(N-S)/N) * sign(I - N/2));
-      LL = max(L, K - static_cast<int>(I*static_cast<float>(S)/N) + SD);
-      RR = min(R, K + static_cast<int>((N-I)*static_cast<float>(S)/N) + SD);
+      LL = vtkMath::Max(L, K - static_cast<int>(I*static_cast<float>(S)/N) + SD);
+      RR = vtkMath::Min(R, K + static_cast<int>((N-I)*static_cast<float>(S)/N) + SD);
       _Select(dim, X, ids, LL, RR, K);
       }
 
@@ -3044,13 +3028,13 @@ int vtkKdTree::NewGeometry(vtkDataSet **sets, int numSets)
           {
           newGeometry = 1;
           }
-        else if (ug->GetPointVisibilityArray()->GetMTime() >
-                 this->BuildTime)
+        else if (ug->GetPointGhostArray()
+                 && ug->GetPointGhostArray()->GetMTime() > this->BuildTime)
           {
           newGeometry = 1;
           }
-        else if (ug->GetCellVisibilityArray()->GetMTime() >
-                 this->BuildTime)
+        else if (ug->GetCellGhostArray()
+                 && ug->GetCellGhostArray()->GetMTime() > this->BuildTime)
           {
           newGeometry = 1;
           }
@@ -3182,10 +3166,11 @@ void vtkKdTree::GenerateRepresentationWholeSpace(int level, vtkPolyData *pd)
     level = this->Level;
     }
 
-  int npoints = 0;
-  int npolys  = 0;
+  // points and quads for level 0 bounding box
+  int npoints = 8;
+  int npolys  = 6;
 
-  for (i=0 ; i < level; i++)
+  for (i = 1; i < level; i++)
     {
     int levelPolys = 1 << (i-1);
     npoints += (4 * levelPolys);
@@ -3489,12 +3474,12 @@ void vtkKdTree::GenerateRepresentation(int *regions, int len, vtkPolyData *pd)
 //----------------------------------------------------------------------------
 //  Cell ID lists
 //
-#define SORTLIST(l, lsize) std::sort(l, l + lsize)
+#define SORTLIST(l, lsize) std::sort(l, (l) + (lsize))
 
 #define REMOVEDUPLICATES(l, lsize, newsize) \
 {                                     \
 int ii,jj;                            \
-for (ii=0, jj=0; ii<lsize; ii++)      \
+for (ii=0, jj=0; ii<(lsize); ii++)      \
   {                                   \
   if ((ii > 0) && (l[ii] == l[jj-1])) \
     {         \

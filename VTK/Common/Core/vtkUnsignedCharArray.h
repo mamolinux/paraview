@@ -18,11 +18,11 @@
 // It provides methods for insertion and retrieval of values and will
 // automatically resize itself to hold new data.
 
-#ifndef __vtkUnsignedCharArray_h
-#define __vtkUnsignedCharArray_h
+#ifndef vtkUnsignedCharArray_h
+#define vtkUnsignedCharArray_h
 
 // Tell the template header how to give our superclass a DLL interface.
-#if !defined(__vtkUnsignedCharArray_cxx)
+#if !defined(vtkUnsignedCharArray_cxx)
 # define VTK_DATA_ARRAY_TEMPLATE_TYPE unsigned char
 #endif
 
@@ -35,19 +35,19 @@
 #define vtkDataArray vtkDataArrayTemplate<unsigned char>
 #endif
 class VTKCOMMONCORE_EXPORT vtkUnsignedCharArray : public vtkDataArray
+{
+public:
+  vtkTypeMacro(vtkUnsignedCharArray, vtkDataArray)
 #ifndef __WRAP__
 #undef vtkDataArray
 #endif
-{
-public:
   static vtkUnsignedCharArray* New();
-  vtkTypeMacro(vtkUnsignedCharArray,vtkDataArray);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // This macro expands to the set of method declarations that
   // make up the interface of vtkDataArrayTemplate, which is ignored
   // by the wrappers.
-#ifdef __WRAP__
+#if defined(__WRAP__) || defined (__WRAP_GCCXML__)
   vtkCreateWrappedArrayInterface(unsigned char);
 #endif
 

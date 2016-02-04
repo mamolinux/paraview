@@ -32,8 +32,8 @@
 //
 
 
-#ifndef __vtkExodusIIReader_h
-#define __vtkExodusIIReader_h
+#ifndef vtkExodusIIReader_h
+#define vtkExodusIIReader_h
 
 #include "vtkIOExodusModule.h" // For export macro
 #include "vtkMultiBlockDataSetAlgorithm.h"
@@ -42,7 +42,6 @@ class vtkDataArray;
 class vtkDataSet;
 class vtkExodusIICache;
 class vtkExodusIIReaderPrivate;
-class vtkExodusModel;
 class vtkFloatArray;
 class vtkGraph;
 class vtkIntArray;
@@ -96,9 +95,17 @@ public:
     }
 
   // Description:
+  // Since ModeShapes are expected to run from [1,N] rather than [0, N-1],
+  // this method will return the TimeStepRange offset by 1. Note this method
+  // returns the potential mode shapes range irrespective of whether
+  // this->HasModeShapes is set to true.
+  vtkGetVector2Macro(ModeShapesRange, int);
+
+  // Description:
   // Returns the available range of valid integer time steps.
+  // Note this method returns the potential timesteps range irrespective of
+  // whether this->HasModeShapes is set to false.
   vtkGetVector2Macro(TimeStepRange,int);
-  vtkSetVector2Macro(TimeStepRange,int);
 
   // Description:
   // Extra cell data array that can be generated.  By default, this array
@@ -409,32 +416,6 @@ public:
   vtkGetMacro(DisplayType,int);
   virtual void SetDisplayType(int type);
 
-  // Description:
-  //   There is a great deal of model information lost when an Exodus II
-  //   file is read in to a vtkMultiBlockDataSet.  Turn this option ON
-  //   if you want this metadata to be read in to a vtkExodusModel object.
-  //   The default is OFF.
-
-  vtkBooleanMacro(ExodusModelMetadata, int);
-  vtkSetMacro(ExodusModelMetadata, int);
-  vtkGetMacro(ExodusModelMetadata, int);
-
-  // Description:
-  //   Returns the object which encapsulates the model metadata.
-  vtkGetObjectMacro(ExodusModel,vtkExodusModel);
-
-  // Description:
-  //  By default, the ExodusModel metadata (if requested with
-  //  ExodusModelMetadataOn()) is also encoded into field arrays
-  //  and attached to the output unstructured grid.  Set this OFF
-  //  if you don't want this to happen.  (The vtkExodusIIWriter and
-  //  the vtkEnSightWriter can unpack this metadata from the field
-  //  arrays and use it when writing out Exodus or EnSight files.)
-
-  vtkSetMacro(PackExodusModelOntoOutput, int);
-  vtkGetMacro(PackExodusModelOntoOutput, int);
-  vtkBooleanMacro(PackExodusModelOntoOutput, int);
-
   // Descriptions:
   // return boolean indicating whether the type,name is a valid variable
   int IsValidVariable( const char *type, const char *name );
@@ -655,31 +636,6 @@ public:
   void SetElementSetResultArrayStatus(const char* name, int flag)
     { this->SetObjectArrayStatus(ELEM_SET, name, flag); }
 
-  /**!\brief Fast path
-    *
-    * The following are set using the fast-path keys found in
-    * vtkPExodusIIReader's input information.
-    * Fast-path keys are meant to be used by an filter that
-    * works with temporal data. Rather than re-executing the pipeline
-    * for each timestep, since the exodus reader, as part of its API, contains
-    * a faster way to read temporal data, algorithms may use these
-    * keys to request temporal data.
-    * See also: vtkExtractArraysOverTime.
-    */
-  //@{
-  // Description:
-  // Set the fast-path keys. All three must be set for the fast-path
-  // option to work.
-  // Possible argument values: "POINT","CELL","EDGE","FACE"
-  void SetFastPathObjectType(const char *type);
-  // Description:
-  // Possible argument values: "INDEX","GLOBAL"
-  // "GLOBAL" means the id refers to a global id
-  // "INDEX" means the id refers to an index into the VTK array
-  void SetFastPathIdType(const char *type);
-  void SetFastPathObjectId(vtkIdType id);
-  //@}
-
   // Description:
   // Reset the user-specified parameters and flush internal arrays
   // so that the reader state is just as it was after the reader was
@@ -724,12 +680,6 @@ public:
   void SetSqueezePoints(bool sp);
   bool GetSqueezePoints();
 
-
-  // Description:
-  // Re-reads time information from the exodus file and updates
-  // TimeStepRange accordingly.
-  virtual void UpdateTimeInformation();
-
   virtual void Dump();
 
   // Description:
@@ -741,18 +691,9 @@ public:
   // Every time the SIL is updated a this will return a different value.
   vtkGetMacro(SILUpdateStamp, int);
 
-  // Description:
-  // HACK: Used by vtkPExodusIIReader to tell is the reader produced a valid
-  // fast path output.
-  vtkGetMacro(ProducedFastPathOutput, bool);
-
 protected:
   vtkExodusIIReader();
   ~vtkExodusIIReader();
-
-  // Description:
-  // Reset or create an ExodusModel and turn on arrays that must be present for the ExodusIIWriter
-  virtual void NewExodusModel();
 
   // helper for finding IDs
   static int GetIDHelper ( const char *arrayName, vtkDataSet *data, int localID, int searchType );
@@ -779,8 +720,6 @@ protected:
   // Populates the TIME_STEPS and TIME_RANGE keys based on file metadata.
   void AdvertiseTimeSteps( vtkInformation* outputInfo );
 
-  virtual void SetExodusModel( vtkExodusModel* em );
-
   int ProcessRequest( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
   int RequestInformation( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
   int RequestData( vtkInformation *, vtkInformationVector **, vtkInformationVector *);
@@ -804,17 +743,15 @@ protected:
   // Metadata containing a description of the currently open file.
   vtkExodusIIReaderPrivate* Metadata;
 
-  vtkExodusModel *ExodusModel;
-  int PackExodusModelOntoOutput;
-  int ExodusModelMetadata;
-
   int SILUpdateStamp;
-  bool ProducedFastPathOutput;
+
+  friend class vtkPExodusIIReader;
 private:
   vtkExodusIIReader(const vtkExodusIIReader&); // Not implemented
   void operator=(const vtkExodusIIReader&); // Not implemented
 
   void AddDisplacements(vtkUnstructuredGrid* output);
+  int ModeShapesRange[2];
 };
 
 #endif

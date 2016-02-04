@@ -20,13 +20,13 @@
 // by a window / level operation. The result is an image of type
 // VTK_UNSIGNED_CHAR. If the lookup table is not set, or is set to NULL, then
 // the input data will be passed through if it is already of type
-// UNSIGNED_CHAR.
+// VTK_UNSIGNED_CHAR.
 //
 // .SECTION See Also
 // vtkLookupTable vtkScalarsToColors
 
-#ifndef __vtkImageMapToWindowLevelColors_h
-#define __vtkImageMapToWindowLevelColors_h
+#ifndef vtkImageMapToWindowLevelColors_h
+#define vtkImageMapToWindowLevelColors_h
 
 
 #include "vtkImagingColorModule.h" // For export macro

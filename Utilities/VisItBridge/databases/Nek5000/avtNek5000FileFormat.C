@@ -1,8 +1,8 @@
 /*****************************************************************************
 *
-* Copyright (c) 2000 - 2010, Lawrence Livermore National Security, LLC
+* Copyright (c) 2000 - 2013, Lawrence Livermore National Security, LLC
 * Produced at the Lawrence Livermore National Laboratory
-* LLNL-CODE-400124
+* LLNL-CODE-442911
 * All rights reserved.
 *
 * This file is  part of VisIt. For  details, see https://visit.llnl.gov/.  The
@@ -48,17 +48,17 @@
 #endif
 #include <float.h>
 
-#include <string>
-#include <iostream>
-#include <fstream>
-#include <algorithm>
 
 #include <vtkCellArray.h>
+#include <vtkIntArray.h>
 #include <vtkFloatArray.h>
 #include <vtkIdTypeArray.h>
 #include <vtkRectilinearGrid.h>
 #include <vtkUnsignedCharArray.h>
 #include <vtkUnstructuredGrid.h>
+#include <vtkFieldData.h>
+
+#include <DBOptionsAttributes.h>
 
 #include <avtDatabaseMetaData.h>
 #include <avtDatabase.h>
@@ -88,7 +88,6 @@
 
 #define USE_SIMPLE_BLOCK_NUMBERING 1
 
-using     std::string;
 #ifndef STREQUAL
 #if defined(_WIN32)
 #  define STREQUAL(a,b)              stricmp(a,b)
@@ -98,6 +97,17 @@ using     std::string;
 #endif
 
 #include <boost/cstdint.hpp>
+
+#include <algorithm>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+
+using std::map;
+using std::string;
+using std::vector;
 
 // ****************************************************************************
 // Notes on the format of each Nek variant--binary/ascii, 3D/2D, serial/parallel
@@ -259,9 +269,19 @@ using     std::string;
 //    Eric Brugger, Thu Nov 12 17:20:03 PST 2009
 //    Removed the data member version since it is no longer used.
 //
+//    Hank Childs, Sun Oct 28 17:56:17 PDT 2012
+//    Add database options.
+//
+//    Hank Childs, Fri Jan  4 14:33:11 PST 2013
+//    Add support for time periodicity.
+//
+//    Hank Childs, Mon Mar  4 18:35:27 PST 2013
+//    Initialize duplicateData member.
+//
 // ****************************************************************************
 
-avtNek5000FileFormat::avtNek5000FileFormat(const char *filename)
+avtNek5000FileFormat::avtNek5000FileFormat(const char *filename,
+                                           DBOptionsAttributes *atts)
     : avtMTMDFileFormat(filename)
 {
     int t0 = visitTimer->StartTimer();
@@ -273,6 +293,12 @@ avtNek5000FileFormat::avtNek5000FileFormat(const char *filename)
     bBinary = false;
     iNumOutputDirs = 0;
     bParFormat = false;
+    curTimestep = 0;
+    numberOfTimePeriods = 1;
+    gapBetweenTimePeriods = 0.0;
+
+    readOptionToGetAllTimes = atts->GetBool("Read all times and cycles");
+    duplicateData = atts->GetBool("Duplicate data for particle advection (slower for all other techniques)");
 
     iNumBlocks = 0;
     iBlockSize[0] = 1;
@@ -338,6 +364,13 @@ avtNek5000FileFormat::avtNek5000FileFormat(const char *filename)
 //    1.0".  They are still recognized so that they will not produce an error
 //    if present.
 //
+//    Jean Favre (seconded and committed by Hank Childs), Mon Feb 14 09:24:00 PST 2011
+//    Fix problem with uninitialized variable in the case where the path is
+//    fully specified.
+//
+//    Hank Childs, Fri Jan  4 14:33:11 PST 2013
+//    Add support for time periodicity.
+//
 // ****************************************************************************
 
 void
@@ -345,7 +378,7 @@ avtNek5000FileFormat::ParseMetaDataFile(const char *filename)
 {
     string tag;
     char buf[2048];
-    ifstream  f(filename);
+    ifstream  f(filename, std::ios::binary);
     int ii;
 
     // Process a tag at a time until all lines have been read
@@ -431,6 +464,14 @@ avtNek5000FileFormat::ParseMetaDataFile(const char *filename)
             if (iNumOutputDirs > 1)
                 bParFormat = true;
         }
+        else if (STREQUAL("timeperiods:", tag.c_str())==0)
+        {
+            f >> numberOfTimePeriods;
+        }
+        else if (STREQUAL("gapBetweenTimePeriods:", tag.c_str())==0)
+        {
+            f >> gapBetweenTimePeriods;
+        }
         else if (STREQUAL("NEK3D", tag.c_str()) != 0)
         {
             //This is an obsolete tag, ignore it.
@@ -439,7 +480,7 @@ avtNek5000FileFormat::ParseMetaDataFile(const char *filename)
         {
             //This is an obsolete tag, ignore it, skipping the version number
             //as well.
-            std::string version;
+            string version;
             f >> version;
         }
         else
@@ -447,6 +488,17 @@ avtNek5000FileFormat::ParseMetaDataFile(const char *filename)
             SNPRINTF(buf, 2048, "Error parsing file.  Unknown tag %s", tag.c_str());
             EXCEPTION2(NonCompliantFileException, "Nek", buf);
         }
+    }
+
+    if (numberOfTimePeriods < 1)
+    {
+        EXCEPTION2(NonCompliantFileException, "Nek",
+            "The number of time periods must be 1 or more.");
+    }
+    if (numberOfTimePeriods > 1 && gapBetweenTimePeriods <= 0.0)
+    {
+        EXCEPTION2(NonCompliantFileException, "Nek",
+            "The gap between time periods must be non-zero.");
     }
 
     //Do a little consistency checking before moving on
@@ -461,7 +513,7 @@ avtNek5000FileFormat::ParseMetaDataFile(const char *filename)
     // into an absolute path
     if (fileTemplate[0] != '/')
     {
-        for (ii = strlen(filename)-1 ; ii >= 0 ; ii--)
+        for (ii = (int)strlen(filename)-1 ; ii >= 0 ; ii--)
         {
             if (filename[ii] == '/' || filename[ii] == '\\')
             {
@@ -469,16 +521,16 @@ avtNek5000FileFormat::ParseMetaDataFile(const char *filename)
                 break;
             }
         }
-    }
-    if (ii == -1)
-    {
+        if (ii == -1)
+        {
 #ifdef _WIN32
-        _getcwd(buf, 512);
+          _getcwd(buf, 512);
 #else
-        getcwd(buf, 512);
+          getcwd(buf, 512);
 #endif
-        strcat(buf, "/");
-        fileTemplate.insert(0, buf, strlen(buf));
+          strcat(buf, "/");
+          fileTemplate.insert(0, buf, strlen(buf));
+        }
     }
 
 #ifdef _WIN32
@@ -542,8 +594,8 @@ avtNek5000FileFormat::ParseNekFileHeader()
     //Now read the header out of one the files to get block and variable info
     char *blockfilename = new char[ fileTemplate.size() + 64 ];
 
-    GetFileName(0, 0, blockfilename, fileTemplate.size() + 64);
-    ifstream  f(blockfilename);
+    GetFileName(0, 0, blockfilename, (int)fileTemplate.size() + 64);
+    ifstream  f(blockfilename, std::ios::binary);
 
     if (!f.is_open())
     {
@@ -870,8 +922,8 @@ avtNek5000FileFormat::ReadBlockLocations()
     for (ii = iRank; ii < iNumOutputDirs; ii+=nProcs)
     {
         int t0 = visitTimer->StartTimer();
-        GetFileName(0, ii, blockfilename, fileTemplate.size() + 64);
-        f.open(blockfilename);
+        GetFileName(0, ii, blockfilename, (int)fileTemplate.size() + 64);
+        f.open(blockfilename, std::ios::binary);
         visitTimer->StopTimer(t0, "avtNek5000FileFormat constructor, time to open a file");
         if (!f.is_open())
         {
@@ -911,7 +963,7 @@ avtNek5000FileFormat::ReadBlockLocations()
     badFile = UnifyMinimumValue(badFile);
     if (badFile < iNumBlocks)
     {
-        GetFileName(0, badFile, blockfilename, fileTemplate.size() + 64);
+        GetFileName(0, badFile, blockfilename, (int)fileTemplate.size() + 64);
         char msg[1024];
         SNPRINTF(msg, 1024, "Could not open file \"%s\" to read block "
                             "locations.", blockfilename);
@@ -1005,13 +1057,13 @@ avtNek5000FileFormat::~avtNek5000FileFormat()
         aBlocksPerFile = NULL;
     }
 
-    std::map<PointerKey, float *, KeyCompare>::iterator it;
+    map<PointerKey, float *, KeyCompare>::iterator it;
     for (it = cachedData.begin() ; it != cachedData.end() ; it++)
         delete [] it->second;
-    std::map<int, avtIntervalTree *>::iterator it2;
+    map<int, avtIntervalTree *>::iterator it2;
     for (it2 = boundingBoxes.begin() ; it2 != boundingBoxes.end() ; it2++)
         delete it2->second;
-    std::map<PointerKey, avtIntervalTree *, KeyCompare>::iterator it3;
+    map<PointerKey, avtIntervalTree *, KeyCompare>::iterator it3;
     for (it3 = dataExtents.begin() ; it3 != dataExtents.end() ; it3++)
         delete it3->second;
 }
@@ -1026,11 +1078,19 @@ avtNek5000FileFormat::~avtNek5000FileFormat()
 //  Programmer: dbremer -- generated by xml2avt
 //  Creation:   Fri May 18 16:07:09 PST 2007
 //
+//  Modifications:
+//
+//    Hank Childs, Fri Jan  4 15:14:04 PST 2013
+//    Add support for time periodicity.
+//
 // ****************************************************************************
 
 int
 avtNek5000FileFormat::GetNTimesteps(void)
 {
+    if (numberOfTimePeriods > 1)
+        return iNumTimesteps*numberOfTimePeriods;
+
     return iNumTimesteps;
 }
 
@@ -1112,6 +1172,18 @@ avtNek5000FileFormat::FreeUpResources(void)
 //    Hank Childs, Tue Jan 20 15:45:02 CST 2009
 //    Add velocity_mag.
 //
+//    Hank Childs, Mon Feb 28 10:02:55 PST 2011
+//    Re-enable connectivity.
+//
+//    Hank Childs, Tue Apr 10 15:48:35 PDT 2012
+//    Read all times and cycles if that is part of the request.
+//
+//    Hank Childs, Sun Oct 28 18:32:18 PDT 2012
+//    Read times and cycles for mdserver.
+//
+//    Hank Childs, Mon Mar  4 18:35:27 PST 2013
+//    Add support for duplicating data.
+//
 // ****************************************************************************
 
 void
@@ -1120,7 +1192,8 @@ avtNek5000FileFormat::PopulateDatabaseMetaData(avtDatabaseMetaData *md, int /*ti
     string meshname = "mesh";
     double *extents = NULL;
     AddMeshToMetaData(md, meshname, AVT_CURVILINEAR_MESH, extents, 1, 1, iDim, iDim);
-    md->SetFormatCanDoDomainDecomposition(true);
+    if (! duplicateData)
+        md->SetFormatCanDoDomainDecomposition(true);
 
     if (bHasPressure)
         AddScalarVarToMetaData(md, "pressure", meshname, AVT_NODECENT);
@@ -1147,18 +1220,38 @@ avtNek5000FileFormat::PopulateDatabaseMetaData(avtDatabaseMetaData *md, int /*ti
         SNPRINTF(scalarVarName, 32, "s%d", ii+1);
         AddScalarVarToMetaData(md, scalarVarName, meshname, AVT_NODECENT);
     }
-/*
-    // HANK: need to find a solution for abutting elements.
     if (!avtDatabase::OnlyServeUpMetaData())
     {
         avtNekDomainBoundaries *db = new avtNekDomainBoundaries;
-        db->SetDomainInfo(iNumBlocks, iBlockSize);
+        bool multipleBlocks = true;
+        db->SetDomainInfo(iNumBlocks, iBlockSize, multipleBlocks);
 
         void_ref_ptr vr = void_ref_ptr(db, avtNekDomainBoundaries::Destruct);
         cache->CacheVoidRef("any_mesh",
                        AUXILIARY_DATA_DOMAIN_BOUNDARY_INFORMATION, -1, -1, vr);
     }
- */
+
+    bool doIt = false;
+    if (readAllCyclesAndTimes) // this is the control from the avtDatabase level
+                               // it is activated for pathlines
+        doIt = true;
+
+    // If we are on the metadata server and the read option is set, then read all
+    // times.
+    if (avtDatabase::OnlyServeUpMetaData())
+        if (readOptionToGetAllTimes)
+            doIt = true;
+
+    if (doIt)
+    {
+        int tmpstep = curTimestep;
+        for(int i = 0; i < iNumTimesteps; ++i)
+        {
+            curTimestep = i;
+            UpdateCyclesAndTimes();
+        }
+        curTimestep = tmpstep;
+    }
 }
 
 
@@ -1192,7 +1285,7 @@ avtNek5000FileFormat::GetMesh(int /* timestate */, int domain, const char * /*me
     int  i;
 
     int t1 = visitTimer->StartTimer();
-    const int num_elements = myElementList.size();
+    const int num_elements = (int)myElementList.size();
     vector<float *> ptlist(num_elements);
     vector<bool> shouldDelete(num_elements, false);
     for (i = 0 ; i < num_elements ; i++)
@@ -1205,7 +1298,7 @@ avtNek5000FileFormat::GetMesh(int /* timestate */, int domain, const char * /*me
         key.element = element;
         key.timestep = timestep;
 
-        std::map<PointerKey, float *, KeyCompare>::iterator it;
+        map<PointerKey, float *, KeyCompare>::iterator it;
         it = cachedData.find(key);
         float *pts = NULL;
         if (it == cachedData.end())
@@ -1226,6 +1319,7 @@ avtNek5000FileFormat::GetMesh(int /* timestate */, int domain, const char * /*me
     int t2 = visitTimer->StartTimer();
     vtkUnstructuredGrid *ugrid = vtkUnstructuredGrid::New();
     vtkPoints *pts = vtkPoints::New();
+
     int pts_per_element = iBlockSize[0]*iBlockSize[1];
     if (iDim == 3)
         pts_per_element *= iBlockSize[2];
@@ -1308,6 +1402,18 @@ avtNek5000FileFormat::GetMesh(int /* timestate */, int domain, const char * /*me
     cellTypes->Delete();
     cellLocations->Delete();
     cells->Delete();
+
+    // Save the block size for use in the avtIVPNek5000Field.
+    vtkIntArray *sem = vtkIntArray::New();
+    sem->SetNumberOfComponents( 1 );
+    sem->SetNumberOfTuples(3);
+    sem->SetTuple1(0, iBlockSize[0]);
+    sem->SetTuple1(1, iBlockSize[1]);
+    sem->SetTuple1(2, iBlockSize[2]);
+    sem->SetName("Nek_SpectralElementData");
+    ugrid->GetFieldData()->AddArray(sem);
+    sem->Delete();
+
     visitTimer->StopTimer(t2, "Building unstructured mesh");
     return ugrid;
 }
@@ -1394,7 +1500,7 @@ avtNek5000FileFormat::ReadPoints(int element, int timestep)
             iCurrMeshProc = aBlockLocs[element*2];
 
         GetFileName(timestepToUseForMesh, iCurrMeshProc,
-                    meshfilename, fileTemplate.size() + 64);
+                    meshfilename, (int)fileTemplate.size() + 64);
 
         if (curOpenMeshFile != meshfilename)
         {
@@ -1517,14 +1623,22 @@ avtNek5000FileFormat::ReadPoints(int element, int timestep)
 //    Hank Childs, Thu Jan  8 10:58:15 CST 2009
 //    Fix a memory leak of non-cachable elements.
 //
+//    Hank Childs, Fri Jan  4 15:34:47 PST 2013
+//    Add support for time periodicity.
+//
 // ****************************************************************************
 
 vtkDataArray *
 avtNek5000FileFormat::GetVar(int timestep, int domain, const char *varname)
 {
+    if (numberOfTimePeriods > 1)
+    {
+        timestep = timestep % iNumTimesteps;
+    }
+
     int t1 = visitTimer->StartTimer();
 
-    const int num_elements = myElementList.size();
+    const int num_elements = (int)myElementList.size();
     int pts_per_element = iBlockSize[0]*iBlockSize[1];
     if (iDim == 3)
         pts_per_element *= iBlockSize[2];
@@ -1544,7 +1658,7 @@ avtNek5000FileFormat::GetVar(int timestep, int domain, const char *varname)
         key.element = element;
         key.timestep = timestep;
 
-        std::map<PointerKey, float *, KeyCompare>::iterator it;
+        map<PointerKey, float *, KeyCompare>::iterator it;
         it = cachedData.find(key);
         float *v = NULL;
         bool shouldDelete = false;
@@ -1656,7 +1770,7 @@ avtNek5000FileFormat::ReadVar(int timestate, int element, const char *varname)
             iCurrVarProc = aBlockLocs[element*2];
 
         GetFileName(timestate, iCurrVarProc,
-                    filename, fileTemplate.size() + 64);
+                    filename, (int)fileTemplate.size() + 64);
 
         fdVar = fopen(filename, "rb");
         if (!fdVar)
@@ -1757,17 +1871,25 @@ avtNek5000FileFormat::ReadVar(int timestate, int element, const char *varname)
 //    Hank Childs, Tue Jan 13 17:58:15 CST 2009
 //    Fix serious problems with this routine (must have been untested before).
 //
+//    Hank Childs, Fri Jan  4 15:34:47 PST 2013
+//    Add support for time periodicity.
+//
 // ****************************************************************************
 
 vtkDataArray *
 avtNek5000FileFormat::GetVectorVar(int timestep, int domain, const char *varname)
 {
+    if (numberOfTimePeriods > 1)
+    {
+        timestep = timestep % iNumTimesteps;
+    }
+
     if (strcmp(varname, "velocity") != 0)
         EXCEPTION1(InvalidVariableException, varname);
 
     int t1 = visitTimer->StartTimer();
 
-    const int num_elements = myElementList.size();
+    const int num_elements = (int)myElementList.size();
     int pts_per_element = iBlockSize[0]*iBlockSize[1];
     if (iDim == 3)
         pts_per_element *= iBlockSize[2];
@@ -1787,7 +1909,7 @@ avtNek5000FileFormat::GetVectorVar(int timestep, int domain, const char *varname
         key.element = element;
         key.timestep = timestep;
 
-        std::map<PointerKey, float *, KeyCompare>::iterator it;
+        map<PointerKey, float *, KeyCompare>::iterator it;
         it = cachedData.find(key);
         float *v = NULL;
         bool shouldDelete = false;
@@ -1889,7 +2011,7 @@ avtNek5000FileFormat::ReadVelocity(int timestate, int element)
             iCurrVarProc = aBlockLocs[element*2];
 
         GetFileName(timestate, iCurrVarProc,
-                    filename, fileTemplate.size() + 64);
+                    filename, (int)fileTemplate.size() + 64);
 
         fdVar = fopen(filename, "rb");
         if (!fdVar)
@@ -2012,7 +2134,7 @@ avtNek5000FileFormat::ReadVelocity(int timestate, int element)
 // ****************************************************************************
 
 void
-avtNek5000FileFormat::GetCycles(std::vector<int> &outCycles)
+avtNek5000FileFormat::GetCycles(vector<int> &outCycles)
 {
     UpdateCyclesAndTimes();
     outCycles = aCycles;
@@ -2028,13 +2150,38 @@ avtNek5000FileFormat::GetCycles(std::vector<int> &outCycles)
 //  Programmer: Dave Bremer
 //  Creation:   May 21, 2007
 //
+//  Modifications:
+//
+//    Hank Childs, Fri Jan  4 15:29:57 PST 2013
+//    Add support for time periodicity.
+//
 // ****************************************************************************
 
 void
-avtNek5000FileFormat::GetTimes(std::vector<double> &outTimes)
+avtNek5000FileFormat::GetTimes(vector<double> &outTimes)
 {
     UpdateCyclesAndTimes();
-    outTimes = aTimes;
+    if (numberOfTimePeriods > 1)
+    {
+        int nTimes = aTimes.size();
+        outTimes.resize(nTimes*numberOfTimePeriods);
+        for (int i = 0 ; i < numberOfTimePeriods ; i++)
+            for (int j = 0 ; j < nTimes ; j++)
+            {
+                int index = i*nTimes+j;
+                if (i == 0)
+                    outTimes[index] = aTimes[j];
+                else
+                {
+                    if (j == 0)
+                        outTimes[index] = outTimes[index-1] + gapBetweenTimePeriods;
+                    else
+                        outTimes[index] = outTimes[index-1] + (aTimes[j]-aTimes[j-1]);
+                }
+            }
+    }
+    else
+        outTimes = aTimes;
 }
 
 
@@ -2144,6 +2291,17 @@ avtNek5000FileFormat::GetFileName(int rawTimestep, int pardir, char *outFileName
 //    Add workaround for bug reported by Stefan Kerkemeier, where timestep
 //    0 is not getting reported correctly.
 //
+//    Hank Childs, Wed May 12 10:53:33 PDT 2010
+//    Adapt time setting for Nek files that are part of .visit files.
+//
+//    Hank Childs, Mon Jan 17 12:03:57 PST 2011
+//    Add support for case where there is non-parallel, binary Nek files
+//    with a new mesh at every time slice, and a bug where time and cycle
+//    get combined.
+//
+//    Hank Childs, Tue Sep 27 16:48:10 PDT 2011
+//    Add support for the case where the metadata hasn't been initialized yet.
+//
 // ****************************************************************************
 
 void
@@ -2161,10 +2319,13 @@ avtNek5000FileFormat::UpdateCyclesAndTimes()
     if (readTimeInfoFor[curTimestep] == true)
     {
         // avtMTMDFileFormatInterface tramples on this.  Fight back.
-        metadata->SetTime(curTimestep, aTimes[curTimestep]);
-        metadata->SetTimeIsAccurate(true, curTimestep);
-        metadata->SetCycle(curTimestep, aCycles[curTimestep]);
-        metadata->SetCycleIsAccurate(true, curTimestep);
+        if (metadata != NULL)
+        {
+            metadata->SetTime(curTimestep+timeSliceOffset, aTimes[curTimestep]);
+            metadata->SetTimeIsAccurate(true, curTimestep+timeSliceOffset);
+            metadata->SetCycle(curTimestep+timeSliceOffset, aCycles[curTimestep]);
+            metadata->SetCycleIsAccurate(true, curTimestep+timeSliceOffset);
+        }
 
         return;
     }
@@ -2179,12 +2340,15 @@ avtNek5000FileFormat::UpdateCyclesAndTimes()
     t = 0.0;
     c = 0;
 
-    GetFileName(curTimestep, 0, meshfilename, fileTemplate.size() + 64);
-    f.open(meshfilename);
+    GetFileName(curTimestep, 0, meshfilename, (int)fileTemplate.size() + 64);
+    f.open(meshfilename, std::ios::binary);
 
     if (!bParFormat)
     {
-        f >> dummy >> dummy >> dummy >> dummy >> t >> c >> v;  //skip #blocks and block size
+        string tString, cString;
+        f >> dummy >> dummy >> dummy >> dummy >> tString >> cString >> v;  //skip #blocks and block size
+        t = atof(tString.c_str());
+        c = atoi(cString.c_str());
     }
     else
     {
@@ -2207,20 +2371,22 @@ avtNek5000FileFormat::UpdateCyclesAndTimes()
     f.close();
 
     aTimes[curTimestep] = t;
-    metadata->SetTime(curTimestep, t);
-    metadata->SetTimeIsAccurate(true, curTimestep);
     aCycles[curTimestep] = c;
-    metadata->SetCycle(curTimestep, c);
-    metadata->SetCycleIsAccurate(true, curTimestep);
+    if (metadata != NULL)
+    {
+        metadata->SetTime(curTimestep+timeSliceOffset, t);
+        metadata->SetTimeIsAccurate(true, curTimestep+timeSliceOffset);
+        metadata->SetCycle(curTimestep+timeSliceOffset, c);
+        metadata->SetCycleIsAccurate(true, curTimestep+timeSliceOffset);
+    }
 
     // If this file contains a mesh, the first variable codes after the
     // cycle number will be X Y
-    if (v.find("X") != std::string::npos)
+    if (v.find("X") != string::npos)
         iTimestepsWithMesh[curTimestep] = true;
 
-    // Nek has a bug where the time and cycle sometimes run together
-    // (e.g. 2.52000E+0110110 for time 25.2, cycle 10110).  If that happens,
-    // then v will be Y
+    // Nek has a bug where the time and cycle sometimes run together (e.g. 2.52000E+0110110 for
+    // time 25.2, cycle 10110).  If that happens, then v will be Y
     if (v.find("Y") != string::npos)
         iTimestepsWithMesh[curTimestep] = true;
 
@@ -2259,7 +2425,6 @@ avtNek5000FileFormat::GetDomainSizeAndVarOffset(int iTimestep, const char *var,
                                               int &outVarOffsetAscii,
                                               int &outTimestepHasMesh )
 {
-    int ii;
     outTimestepHasMesh = 0;
 
     UpdateCyclesAndTimes();   //Needs to call this to update iTimestepsWithMesh
@@ -2445,6 +2610,11 @@ avtNek5000FileFormat::FindAsciiDataStart(FILE *fd, int &outDataStart, int &outLi
 //  Programmer: Hank Childs
 //  Creation:   January 5, 2009
 //
+//  Modifications:
+//
+//    Hank Childs, Fri Jan  4 15:34:47 PST 2013
+//    Add support for time periodicity.
+//
 // ****************************************************************************
 
 void *
@@ -2452,6 +2622,11 @@ avtNek5000FileFormat::GetAuxiliaryData(const char *var, int timestep,
                                      int  /*domain*/, const char *type, void *,
                                      DestructorFunction &df)
 {
+    if (numberOfTimePeriods > 1)
+    {
+        timestep = timestep % iNumTimesteps;
+    }
+
     void *rv = NULL;
 
     if (strcmp(type, AUXILIARY_DATA_SPATIAL_EXTENTS) == 0)
@@ -2555,7 +2730,7 @@ avtIntervalTree *
 avtNek5000FileFormat::GetBoundingBoxIntervalTree(int timestep)
 {
     int t1 = visitTimer->StartTimer();
-    std::map<int,avtIntervalTree*>::const_iterator fit = boundingBoxes.find(timestep);
+    map<int,avtIntervalTree*>::const_iterator fit = boundingBoxes.find(timestep);
     if (fit != boundingBoxes.end())
         return fit->second;
 
@@ -2594,8 +2769,8 @@ avtNek5000FileFormat::GetBoundingBoxIntervalTree(int timestep)
         boost::int64_t iMDSize = (nFloatsPerDomain * 2 * sizeof(float) * aBlocksPerFile[ii]) /
                     (iBlockSize[0]*iBlockSize[1]*iBlockSize[2]);
 
-        GetFileName(timestep, ii, blockfilename, fileTemplate.size() + 64);
-        f.open(blockfilename);
+        GetFileName(timestep, ii, blockfilename, (int)fileTemplate.size() + 64);
+        f.open(blockfilename, std::ios::binary);
         if (!f.is_open())
         {
             errorReadingData = 1;
@@ -2653,7 +2828,10 @@ avtNek5000FileFormat::GetBoundingBoxIntervalTree(int timestep)
     errorReadingData = anyErrorReadingData;
 #endif
     if (errorReadingData)
+    {
+        delete[] bounds;
         return NULL;
+    }
 
 #ifdef PARALLEL
         float *mergedBounds = new float[iNumBlocks*6];
@@ -2735,7 +2913,7 @@ avtNek5000FileFormat::GetDataExtentsIntervalTree(int timestep, const char *var)
     key.var = var;
     key.element = -1;
     key.timestep = timestep;
-    std::map<PointerKey,avtIntervalTree*, KeyCompare>::const_iterator fit = dataExtents.find(key);
+    map<PointerKey,avtIntervalTree*, KeyCompare>::const_iterator fit = dataExtents.find(key);
     if (fit != dataExtents.end())
         return fit->second;
 
@@ -2831,8 +3009,8 @@ avtNek5000FileFormat::GetDataExtentsIntervalTree(int timestep, const char *var)
         boost::int64_t iDESize = 2 * sizeof(float) * aBlocksPerFile[ii] * numVars;
         boost::int64_t iMDSize = iBBSize + iDESize;
 
-        GetFileName(timestep, ii, blockfilename, fileTemplate.size() + 64);
-        f.open(blockfilename);
+        GetFileName(timestep, ii, blockfilename, (int)fileTemplate.size() + 64);
+        f.open(blockfilename, std::ios::binary);
         if (!f.is_open())
         {
             errorReadingData = 1;
@@ -2900,7 +3078,10 @@ avtNek5000FileFormat::GetDataExtentsIntervalTree(int timestep, const char *var)
     errorReadingData = anyErrorReadingData;
 #endif
     if (errorReadingData)
+    {
+        delete[] bounds;
         return NULL;
+    }
 
 #ifdef PARALLEL
     float *mergedBounds = new float[iNumBlocks*2];
@@ -2946,12 +3127,18 @@ avtNek5000FileFormat::GetDataExtentsIntervalTree(int timestep, const char *var)
 //    Add support for the case where we are streaming data in parallel and
 //    we can't rely on other processors to help out.
 //
+//    Hank Childs, Tue Oct 23 14:53:01 PDT 2012
+//    Mark selections as applied.
+//
+//    Hank Childs, Mon Mar  4 18:35:27 PST 2013
+//    Add support for duplicating data.
+//
 // ****************************************************************************
 
 void
 avtNek5000FileFormat::RegisterDataSelections(
-                               const std::vector<avtDataSelection_p> &selList,
-                               std::vector<bool> *selectionsApplied)
+                               const vector<avtDataSelection_p> &selList,
+                               vector<bool> *selectionsApplied)
 {
     vector<vector<int> > domainsToUse(selList.size());
 
@@ -2981,6 +3168,7 @@ avtNek5000FileFormat::RegisterDataSelections(
             itree->GetElementsListFromRange(mins, maxs, domainsToUse[i]);
             if (domainsToUse[i].size() == 0)
                 noMatches = true;
+            (*selectionsApplied)[i] = true;
         }
         if (string(selList[i]->GetType()) == "Plane Selection")
         {
@@ -2999,6 +3187,7 @@ avtNek5000FileFormat::RegisterDataSelections(
             itree->GetElementsList(normal, D, domainsToUse[i]);
             if (domainsToUse[i].size() == 0)
                 noMatches = true;
+            (*selectionsApplied)[i] = true;
         }
         if (string(selList[i]->GetType()) == "Point Selection")
         {
@@ -3013,13 +3202,14 @@ avtNek5000FileFormat::RegisterDataSelections(
             itree->GetElementsListFromRange(pt, pt, domainsToUse[i]);
             if (domainsToUse[i].size() == 0)
                 noMatches = true;
+            (*selectionsApplied)[i] = true;
         }
         if (string(selList[i]->GetType()) == "Isolevels Selection")
         {
             avtIsolevelsSelection *sel = (avtIsolevelsSelection*)*(selList[i]);
 
-            std::string var = sel->GetVariable();
-            std::vector<double> isolevels = sel->GetIsolevels();
+            string var = sel->GetVariable();
+            vector<double> isolevels = sel->GetIsolevels();
 
             avtIntervalTree *itree =
                               GetDataExtentsIntervalTree(curTimestep,
@@ -3028,7 +3218,7 @@ avtNek5000FileFormat::RegisterDataSelections(
                 continue;
 
             double eqn[1] = { 1. };
-            std::vector<std::vector<int> > elemsForLevelJ(isolevels.size());
+            vector<vector<int> > elemsForLevelJ(isolevels.size());
             for (int j = 0 ; j < isolevels.size() ; j++)
             {
                 itree->GetElementsList(eqn, isolevels[j], elemsForLevelJ[j]);
@@ -3036,6 +3226,7 @@ avtNek5000FileFormat::RegisterDataSelections(
             CombineElementLists(elemsForLevelJ, domainsToUse[i], true);
             if (domainsToUse[i].size() == 0)
                 noMatches = true;
+            (*selectionsApplied)[i] = true;
         }
     }
     visitTimer->StopTimer(t1, "Getting element lists for each selection");
@@ -3074,7 +3265,7 @@ avtNek5000FileFormat::RegisterDataSelections(
     int one_extra_until = nelements % nprocs;
 
     int my_num_elements, my_start, my_end;
-    if (resultMustBeProducedOnlyOnThisProcessor)
+    if (resultMustBeProducedOnlyOnThisProcessor || duplicateData)
     {
         my_num_elements = nelements;
         my_start = 0;
@@ -3114,8 +3305,8 @@ avtNek5000FileFormat::RegisterDataSelections(
 
 void
 avtNek5000FileFormat::CombineElementLists(
-                      const std::vector<std::vector<int> > &lists,
-                      std::vector<int> &outlist, bool doUnion)
+                      const vector<vector<int> > &lists,
+                      vector<int> &outlist, bool doUnion)
 {
     int t1 = visitTimer->StartTimer();
 
@@ -3129,7 +3320,7 @@ avtNek5000FileFormat::CombineElementLists(
 
     if (doUnion)
     {
-        std::vector<bool> useElements(iNumBlocks, false);
+        vector<bool> useElements(iNumBlocks, false);
         for (i = 0 ; i < lists.size() ; i++)
         {
             for (j = 0 ; j < lists[i].size() ; j++)
@@ -3150,7 +3341,7 @@ avtNek5000FileFormat::CombineElementLists(
     }
     else
     {
-        std::vector<int> numHits(iNumBlocks, 0);
+        vector<int> numHits(iNumBlocks, 0);
         int numSelections = 0;
         for (i = 0 ; i < lists.size() ; i++)
         {
@@ -3193,24 +3384,49 @@ avtNek5000FileFormat::CombineElementLists(
 //    Tom Fogal, Sat Feb  7 17:33:06 EST 2009
 //    Fix the iterator declaration.
 //
+//    Hank Childs, Tue Sep 27 16:32:55 PDT 2011
+//    Add support for meshes whose coordinates vary over time.
+//
+//    Hank Childs, Thu Mar  1 08:18:55 PST 2012
+//    Fix memory leak with time varying meshes.
+//
+//    Hank Childs, Fri Jan  4 15:34:47 PST 2013
+//    Add support for time periodicity.
+//
 // ****************************************************************************
 
 void
 avtNek5000FileFormat::ActivateTimestep(int ts)
 {
-    std::map<PointerKey, float *, KeyCompare>::iterator it;
-    std::map<PointerKey, float *, KeyCompare> new_cachedData;
+    if (numberOfTimePeriods > 1)
+    {
+        ts = ts % iNumTimesteps;
+    }
+
+    map<PointerKey, float *, KeyCompare>::iterator it;
+    map<PointerKey, float *, KeyCompare> new_cachedData;
     for (it = cachedData.begin() ; it != cachedData.end() ; it++)
     {
-        if (it->first.timestep != ts && it->first.var != "points")
+        bool deleteThis = false;
+        if (it->first.timestep != ts)
+        {
+            if (it->first.var == "points")
+                // The timestep for the mesh may come from another time slice
+                // (typically 0).  If that's the case, don't delete it.
+                deleteThis = (it->first.timestep != timestepToUseForMesh);
+            else
+                deleteThis = true;
+        }
+
+        if (deleteThis)
             delete [] it->second;
         else
             new_cachedData[it->first] = it->second;
     }
     cachedData = new_cachedData;
 
-    std::map<PointerKey, avtIntervalTree *, KeyCompare>::iterator it2;
-    std::map<PointerKey, avtIntervalTree *, KeyCompare> new_dataExtents;
+    map<PointerKey, avtIntervalTree *, KeyCompare>::iterator it2;
+    map<PointerKey, avtIntervalTree *, KeyCompare> new_dataExtents;
     for (it2 = dataExtents.begin() ; it2 != dataExtents.end() ; it2++)
     {
         if (it2->first.timestep != ts)
@@ -3221,7 +3437,13 @@ avtNek5000FileFormat::ActivateTimestep(int ts)
     dataExtents = new_dataExtents;
 
     curTimestep = ts;
-    timestepToUseForMesh = 0;
+    UpdateCyclesAndTimes();   //Needs to call this to update iTimestepsWithMesh
+    if (iTimestepsWithMesh[curTimestep] == true)
+    {
+        timestepToUseForMesh = curTimestep;
+    }
+    else
+        timestepToUseForMesh = 0;
 }
 
 

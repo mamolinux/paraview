@@ -78,10 +78,7 @@ vtkWin32VideoSource::~vtkWin32VideoSource()
 {
   this->vtkWin32VideoSource::ReleaseSystemResources();
 
-  if (this->Internal->BitMapPtr != NULL)
-    {
-    delete [] (char *)(this->Internal->BitMapPtr);
-    }
+  delete [] (char *)(this->Internal->BitMapPtr);
   this->Internal->BitMapPtr = NULL;
   this->BitMapSize = 0;
   delete this->Internal;
@@ -252,15 +249,25 @@ void vtkWin32VideoSource::Initialize()
     }
 
   // set up the parent window, but don't show it
+  RECT r;
+  r.left = 0;
+  r.top = 0;
+  r.right = this->FrameSize[0];
+  r.bottom = this->FrameSize[1];
+  BOOL result = AdjustWindowRect(&r, style, FALSE);
+  if (!result)
+    {
+    vtkWarningMacro("Initialize: AdjustWindowRect failed, error: "
+      << GetLastError());
+    }
+
   this->Internal->ParentWnd = CreateWindow(
                 this->WndClassName,
                 "VTK Video Window",
                 style,
                 0, 0,
-                this->FrameSize[0]+2*GetSystemMetrics(SM_CXFIXEDFRAME),
-                this->FrameSize[1]+2*GetSystemMetrics(SM_CYFIXEDFRAME)
-                                  +GetSystemMetrics(SM_CYBORDER)
-                                  +GetSystemMetrics(SM_CYSIZE),
+                r.right - r.left,
+                r.bottom - r.top,
                 NULL,
                 NULL,
                 hinstance,
@@ -339,7 +346,7 @@ void vtkWin32VideoSource::Initialize()
     }
 
   // set user data for callbacks
-  if (!capSetUserData(this->Internal->CapWnd,(long)this))
+  if (!capSetUserData(this->Internal->CapWnd,this))
     {
     vtkErrorMacro(<< "Initialize: couldn't set user data for callback"\
                     << " (" << GetLastError() << ")");
@@ -1031,10 +1038,7 @@ void vtkWin32VideoSource::DoVFWFormatCheck()
   int formatSize = capGetVideoFormatSize(this->Internal->CapWnd);
   if (formatSize > this->BitMapSize)
     {
-    if (this->Internal->BitMapPtr)
-      {
-      delete [] ((char *)this->Internal->BitMapPtr);
-      }
+    delete [] ((char *)this->Internal->BitMapPtr);
     this->Internal->BitMapPtr = (LPBITMAPINFO) new char[formatSize];
     this->BitMapSize = formatSize;
     }
@@ -1121,10 +1125,7 @@ void vtkWin32VideoSource::DoVFWFormatSetup()
   int formatSize = capGetVideoFormatSize(this->Internal->CapWnd);
   if (formatSize > this->BitMapSize)
     {
-    if (this->Internal->BitMapPtr)
-      {
-      delete [] ((char *)this->Internal->BitMapPtr);
-      }
+    delete [] ((char *)this->Internal->BitMapPtr);
     this->Internal->BitMapPtr = (LPBITMAPINFO) new char[formatSize];
     this->BitMapSize = formatSize;
     }
@@ -1137,7 +1138,7 @@ void vtkWin32VideoSource::DoVFWFormatSetup()
   this->Internal->BitMapPtr->bmiHeader.biClrUsed = 0;
   this->Internal->BitMapPtr->bmiHeader.biClrImportant = 0;
 
-  for (i = 0; i < 4; i++)
+  for (i = 0; i < 3; i++)
     { // try for a
     if (this->OutputFormat == VTK_RGBA || this->OutputFormat == VTK_RGB)
       {

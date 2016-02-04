@@ -43,11 +43,6 @@
 
 vtkStandardNewMacro(vtkClustering2DLayoutStrategy);
 
-#ifndef MIN
-#define MIN(x, y)       ((x) < (y) ? (x) : (y))
-#endif
-
-
 // Cool-down function.
 static inline float CoolDown(float t, float r)
 {
@@ -204,11 +199,7 @@ void vtkClustering2DLayoutStrategy::Initialize()
     }
 
   // Put the edge data into compact, fast access edge data structure
-  if (this->EdgeArray)
-    {
-    delete [] this->EdgeArray;
-    this->EdgeArray = NULL;
-    }
+  delete [] this->EdgeArray;
   this->EdgeArray =  new vtkLayoutEdge[numEdges];
 
 
@@ -467,7 +458,7 @@ void vtkClustering2DLayoutStrategy::Layout()
 
       // Avoid divide by zero
       float forceDiv = fabs(forceX) + fabs(forceY) + epsilon;
-      float pNormalize = MIN(1, 1.0/forceDiv);
+      float pNormalize = vtkMath::Min(1.0f, 1.0f/forceDiv);
       pNormalize *= this->Temp;
       forceX *= pNormalize;
       forceY *= pNormalize;

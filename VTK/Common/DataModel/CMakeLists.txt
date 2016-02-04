@@ -1,8 +1,10 @@
 set(Module_SRCS
+  vtkAbstractCellLinks.cxx
   vtkAbstractCellLocator.cxx
   vtkAbstractPointLocator.cxx
   vtkAdjacentVertexIterator.cxx
   vtkAMRBox.cxx
+  vtkAMRUtilities.cxx
   vtkAnimationScene.cxx
   vtkAnnotation.cxx
   vtkAnnotationLayers.cxx
@@ -44,7 +46,7 @@ set(Module_SRCS
   vtkEdgeListIterator.cxx
   vtkEdgeTable.cxx
   vtkEmptyCell.cxx
-  vtkExplicitCell.cxx
+  vtkExtractStructuredGridHelper.cxx
   vtkFieldData.cxx
   vtkGenericAdaptorCell.cxx
   vtkGenericAttributeCollection.cxx
@@ -115,6 +117,7 @@ set(Module_SRCS
   vtkPiecewiseFunction.cxx
   vtkPixel.cxx
   vtkPixelExtent.cxx
+  vtkPixelTransfer.cxx
   vtkPlaneCollection.cxx
   vtkPlane.cxx
   vtkPlanes.cxx
@@ -152,14 +155,17 @@ set(Module_SRCS
   vtkSelectionNode.cxx
   vtkSimpleCellTessellator.cxx
   vtkSmoothErrorMetric.cxx
+  vtkSortFieldData.cxx
   vtkSphere.cxx
   vtkSpline.cxx
+  vtkStaticCellLinks.cxx
+  vtkStaticCellLinksTemplate.txx
+  vtkStaticPointLocator.cxx
   vtkStructuredData.cxx
   vtkStructuredExtent.cxx
   vtkStructuredGrid.cxx
   vtkStructuredPointsCollection.cxx
   vtkStructuredPoints.cxx
-  vtkStructuredVisibilityConstraint.cxx
   vtkSuperquadric.cxx
   vtkTable.cxx
   vtkTensor.cxx
@@ -205,16 +211,17 @@ set(Module_SRCS
   vtkAMRDataInternals.cxx
   vtkUniformGridAMR.cxx
   vtkUniformGridAMRDataIterator.cxx
-  vtkExtentTranslator.cxx # needed by vtkDataSet
   )
 
 set(${vtk-module}_HDRS
   vtkCellType.h
   vtkMappedUnstructuredGrid.h
   vtkMappedUnstructuredGridCellIterator.h
+  vtkStaticCellLinksTemplate.h
   )
 
 set_source_files_properties(
+  vtkAbstractCellLinks
   vtkAbstractCellLocator
   vtkAbstractPointLocator
   vtkCell
@@ -227,7 +234,6 @@ set_source_files_properties(
   vtkDataSet
   vtkDataSetGhostGenerator
   vtkDistributedGraphHelper
-  vtkExplicitCell
   vtkGenericAttribute
   vtkGenericAdaptorCell
   vtkGenericCellIterator
@@ -270,6 +276,8 @@ set_source_files_properties(
   vtkImageIterator
   vtkImageProgressIterator
   vtkPixelExtent.cxx
+  vtkPixelTransfer.cxx
+  vtkStaticCellLinksTemplate.txx
   vtkVector
   vtkColor
   vtkRect
@@ -279,11 +287,8 @@ set_source_files_properties(
   )
 
 set_source_files_properties(
-  vtkCellType.h
-  vtkColor.h
-  vtkRect.h
-  vtkVector.h
-  PROPERTIES WRAP_SPECIAL 1
+  vtkDispatcher_Private
+  PROPERTIES WRAP_EXCLUDE_PYTHON 1
   )
 
 vtk_module_library(vtkCommonDataModel ${Module_SRCS})

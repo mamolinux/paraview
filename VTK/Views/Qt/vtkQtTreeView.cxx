@@ -22,9 +22,11 @@
 
 #include <QAbstractItemView>
 #include <QColumnView>
+#include "QFilterTreeProxyModel.h"
 #include <QHeaderView>
 #include <QItemSelection>
 #include <QItemSelectionModel>
+#include <QSortFilterProxyModel>
 #include <QTreeView>
 #include <QVBoxLayout>
 
@@ -123,26 +125,11 @@ vtkQtTreeView::vtkQtTreeView()
 //----------------------------------------------------------------------------
 vtkQtTreeView::~vtkQtTreeView()
 {
-  if(this->TreeView)
-    {
-    delete this->TreeView;
-    }
-  if(this->ColumnView)
-    {
-    delete this->ColumnView;
-    }
-  if(this->Layout)
-    {
-    delete this->Layout;
-    }
-  if(this->Widget)
-    {
-    delete this->Widget;
-    }
-  if(this->SelectionModel)
-    {
-    delete this->SelectionModel;
-    }
+  delete this->TreeView;
+  delete this->ColumnView;
+  delete this->Layout;
+  delete this->Widget;
+  delete this->SelectionModel;
   delete this->TreeAdapter;
   delete this->TreeFilter;
 }

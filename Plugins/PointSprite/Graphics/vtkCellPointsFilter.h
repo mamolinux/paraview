@@ -36,8 +36,8 @@
 // .SECTION See Also
 //
 
-#ifndef _vtkCellPointsFilter_h
-#define _vtkCellPointsFilter_h
+#ifndef vtkCellPointsFilter_h
+#define vtkCellPointsFilter_h
 
 #include "vtkPointSpriteGraphicsModule.h" //needed for exports
 #include "vtkPolyDataAlgorithm.h"
@@ -69,9 +69,6 @@ class VTKPOINTSPRITEGRAPHICS_EXPORT vtkCellPointsFilter : public vtkPolyDataAlgo
     ~vtkCellPointsFilter();
     //
     virtual int FillInputPortInformation(int port, vtkInformation* info);
-    virtual int RequestInformation(vtkInformation* request,
-                                   vtkInformationVector** inputVector,
-                                   vtkInformationVector* outputVector);
     virtual int RequestCompositeData(vtkInformation* request,
                                      vtkInformationVector** inputVector,
                                      vtkInformationVector* outputVector);

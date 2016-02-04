@@ -17,12 +17,16 @@
 // vtkUnsignedIntArray is an array of values of type unsigned int.  It
 // provides methods for insertion and retrieval of values and will
 // automatically resize itself to hold new data.
+//
+// The C++ standard does not define the exact size of the unsigned int type,
+// so use of this type directly is discouraged.  If an array of 32 bit unsigned
+// integers is needed, prefer vtkTypeUInt32Array to this class.
 
-#ifndef __vtkUnsignedIntArray_h
-#define __vtkUnsignedIntArray_h
+#ifndef vtkUnsignedIntArray_h
+#define vtkUnsignedIntArray_h
 
 // Tell the template header how to give our superclass a DLL interface.
-#if !defined(__vtkUnsignedIntArray_cxx)
+#if !defined(vtkUnsignedIntArray_cxx)
 # define VTK_DATA_ARRAY_TEMPLATE_TYPE unsigned int
 #endif
 
@@ -35,19 +39,19 @@
 #define vtkDataArray vtkDataArrayTemplate<unsigned int>
 #endif
 class VTKCOMMONCORE_EXPORT vtkUnsignedIntArray : public vtkDataArray
+{
+public:
+  vtkTypeMacro(vtkUnsignedIntArray, vtkDataArray)
 #ifndef __WRAP__
 #undef vtkDataArray
 #endif
-{
-public:
   static vtkUnsignedIntArray* New();
-  vtkTypeMacro(vtkUnsignedIntArray,vtkDataArray);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // This macro expands to the set of method declarations that
   // make up the interface of vtkDataArrayTemplate, which is ignored
   // by the wrappers.
-#ifdef __WRAP__
+#if defined(__WRAP__) || defined (__WRAP_GCCXML__)
   vtkCreateWrappedArrayInterface(unsigned int);
 #endif
 

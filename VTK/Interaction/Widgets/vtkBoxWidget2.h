@@ -84,8 +84,8 @@
 // .SECTION See Also
 // vtkBoxRepresentation vtkBoxWidget
 
-#ifndef __vtkBoxWidget2_h
-#define __vtkBoxWidget2_h
+#ifndef vtkBoxWidget2_h
+#define vtkBoxWidget2_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkAbstractWidget.h"
@@ -142,10 +142,9 @@ protected:
   vtkBoxWidget2();
   ~vtkBoxWidget2();
 
-//BTX - manage the state of the widget
+  // Manage the state of the widget
   int WidgetState;
   enum _WidgetState {Start=0,Active};
-//ETX
 
   // These methods handle events
   static void SelectAction(vtkAbstractWidget*);

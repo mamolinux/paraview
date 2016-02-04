@@ -19,7 +19,6 @@
 #include "vtkCommand.h"
 #include "vtkMath.h"
 #include "vtkNew.h"
-#include "vtkPainterDeviceAdapter.h"
 #include "vtkPropCollection.h"
 #include "vtkRenderWindowInteractor.h"
 #include "vtkRendererCollection.h"
@@ -29,6 +28,12 @@
 #include "vtkObjectFactory.h"
 
 #include <cmath>
+
+#ifdef VTK_OPENGL2
+class vtkPainterDeviceAdapter : public vtkObject {};
+#else
+#include "vtkPainterDeviceAdapter.h"
+#endif
 
 //----------------------------------------------------------------------------
 // Use the vtkAbstractObjectFactoryNewMacro to allow the object factory overrides.
@@ -79,16 +84,15 @@ vtkRenderWindow::vtkRenderWindow()
   this->AnaglyphColorSaturation = 0.65f;
   this->AnaglyphColorMask[0] = 4;  // red
   this->AnaglyphColorMask[1] = 3;  // cyan
-  this->PainterDeviceAdapter = vtkPainterDeviceAdapter::New();
-#ifndef VTK_LEGACY_REMOVE
-  this->ReportGraphicErrors = 0; // false
-#endif
+  this->PainterDeviceAdapter = NULL;
   this->AbortCheckTime = 0.0;
   this->CapturingGL2PSSpecialProps = 0;
+  this->MultiSamples = 0;
 
 #ifdef VTK_USE_OFFSCREEN
   this->OffScreenRendering = 1;
 #endif
+  this->DeviceIndex = 0;
 }
 
 //----------------------------------------------------------------------------
@@ -109,20 +113,26 @@ vtkRenderWindow::~vtkRenderWindow()
     this->ConstantFDOffsets[i] = NULL;
     }
 
-  vtkCollectionSimpleIterator rsit;
-  this->Renderers->InitTraversal(rsit);
-  vtkRenderer *aren;
-  while ( (aren = this->Renderers->GetNextRenderer(rsit)) )
+  if (this->Renderers)
     {
-    if (aren->GetRenderWindow() == this)
+    vtkCollectionSimpleIterator rsit;
+    this->Renderers->InitTraversal(rsit);
+    vtkRenderer *aren;
+    while ( (aren = this->Renderers->GetNextRenderer(rsit)) )
       {
-      vtkErrorMacro("Window destructed with renderer still associated with it!");
+      if (aren->GetRenderWindow() == this)
+        {
+        vtkErrorMacro("Window destructed with renderer still associated with it!");
+        }
       }
+
+    this->Renderers->Delete();
     }
 
-  this->Renderers->Delete();
-
-  this->PainterDeviceAdapter->Delete();
+  if (this->PainterDeviceAdapter)
+    {
+    this->PainterDeviceAdapter->Delete();
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -350,7 +360,7 @@ void vtkRenderWindow::Render()
       {
       p1 = this->AccumulationBuffer;
       unsigned char *p2;
-      unsigned char *p3;
+      unsigned char *p3 = NULL;
       if (this->ResultFrame)
         {
         p2 = this->ResultFrame;
@@ -358,8 +368,8 @@ void vtkRenderWindow::Render()
       else
         {
         p2 = this->GetPixelData(0,0,size[0]-1,size[1]-1,!this->DoubleBuffer);
+        p3 = p2;
         }
-      p3 = p2;
       for (y = 0; y < size[1]; y++)
         {
         for (x = 0; x < size[0]; x++)
@@ -369,7 +379,10 @@ void vtkRenderWindow::Render()
           *p1 += *p2; p1++; p2++;
           }
         }
-      delete [] p3;
+      if (p3)
+        {
+        delete [] p3;
+        }
       }
 
     // if this is the last sub frame then convert back into unsigned char
@@ -777,7 +790,10 @@ void vtkRenderWindow::DoStereoRender()
           {
           aren->ResetCamera();
           }
-        aren->GetActiveCamera()->SetLeftEye(0);
+        if (this->StereoType != VTK_STEREO_FAKE)
+          {
+          aren->GetActiveCamera()->SetLeftEye(0);
+          }
         }
       this->Renderers->Render();
       }
@@ -901,53 +917,7 @@ void vtkRenderWindow::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "MultiSamples: " << this->MultiSamples << "\n";
   os << indent << "StencilCapable: " <<
     (this->StencilCapable ? "True" : "False") << endl;
-#ifndef VTK_LEGACY_REMOVE
-  os << indent << "ReportGraphicErrors: "
-     << (this->ReportGraphicErrors ? "On" : "Off")<< "\n";
-#endif
 }
-
-#ifndef VTK_LEGACY_REMOVE
-//----------------------------------------------------------------------------
-void vtkRenderWindow::SetReportGraphicErrors(int val)
-{
-  VTK_LEGACY_BODY(vtkRenderWindow::SetReportGraphicsErrors, "VTK 6.1");
-  if (this->ReportGraphicErrors != val)
-    {
-    this->ReportGraphicErrors = val;
-    this->Modified();
-    }
-}
-
-//----------------------------------------------------------------------------
-void vtkRenderWindow::SetReportGraphicErrorsOn()
-{
-  VTK_LEGACY_BODY(vtkRenderWindow::SetReportGraphicsErrorsOn, "VTK 6.1");
-  if (this->ReportGraphicErrors == 0)
-    {
-    this->ReportGraphicErrors = 1;
-    this->Modified();
-    }
-}
-
-//----------------------------------------------------------------------------
-void vtkRenderWindow::SetReportGraphicErrorsOff()
-{
-  VTK_LEGACY_BODY(vtkRenderWindow::GetReportGraphicsErrorsOff, "VTK 6.1");
-  if (this->ReportGraphicErrors != 0)
-    {
-    this->ReportGraphicErrors = 0;
-    this->Modified();
-    }
-}
-
-//----------------------------------------------------------------------------
-int vtkRenderWindow::GetReportGraphicErrors()
-{
-  VTK_LEGACY_BODY(vtkRenderWindow::GetReportGraphicsErrors, "VTK 6.1");
-  return this->ReportGraphicErrors;
-}
-#endif
 
 //----------------------------------------------------------------------------
 // Update the system, if needed, due to stereo rendering. For some stereo
@@ -1460,6 +1430,12 @@ const char *vtkRenderWindow::GetRenderLibrary()
 }
 
 //----------------------------------------------------------------------------
+const char *vtkRenderWindow::GetRenderingBackend()
+{
+  return "Unknown";
+}
+
+//----------------------------------------------------------------------------
 void vtkRenderWindow::CaptureGL2PSSpecialProps(vtkCollection *result)
 {
   if (result == NULL)
@@ -1517,6 +1493,8 @@ const char *vtkRenderWindow::GetStereoTypeAsString()
       return "Checkerboard";
     case VTK_STEREO_SPLITVIEWPORT_HORIZONTAL:
       return "SplitViewportHorizontal";
+    case VTK_STEREO_FAKE:
+      return "Fake";
     default:
       return "";
   }

@@ -16,22 +16,23 @@
 // These internal classes are shared by vtkShadowMapBakerPass and
 // vtkShadowMapPass.
 
-#ifndef __vtkShadowMapPassInternal_h
-#define __vtkShadowMapPassInternal_h
+#ifndef vtkShadowMapPassInternal_h
+#define vtkShadowMapPassInternal_h
 
 #include "vtkCamera.h"
 #include "vtkTextureObject.h"
 
+#include <vector>
 class vtkShadowMapBakerPassTextures
 {
 public:
-  vtksys_stl::vector<vtkSmartPointer<vtkTextureObject> > Vector;
+  std::vector<vtkSmartPointer<vtkTextureObject> > Vector;
 };
 
 class vtkShadowMapBakerPassLightCameras
 {
 public:
-  vtksys_stl::vector<vtkSmartPointer<vtkCamera> > Vector;
+  std::vector<vtkSmartPointer<vtkCamera> > Vector;
 };
 
 #endif

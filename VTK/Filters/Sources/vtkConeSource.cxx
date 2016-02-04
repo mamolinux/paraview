@@ -187,6 +187,7 @@ int vtkConeSource::RequestData(
     x[2] = this->Radius;
     pts[2] = newPoints->InsertNextPoint(x);
     newPolys->InsertNextCell(3,pts);
+    VTK_FALLTHROUGH;
 
   case 1:
     x[0] = xbot;
@@ -307,8 +308,8 @@ int vtkConeSource::RequestInformation(
   vtkInformationVector *outputVector)
 {
   vtkInformation *outInfo = outputVector->GetInformationObject(0);
-  outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(),
-               -1);
+  outInfo->Set(CAN_HANDLE_PIECE_REQUEST(),
+               1);
   return 1;
 }
 

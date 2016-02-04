@@ -83,7 +83,7 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkTypeTraits.h"
 #include "vtkUnsignedCharArray.h"
 
-#include <vtksys/ios/sstream>
+#include <sstream>
 
 #include "vtkObjectFactory.h"
 
@@ -147,10 +147,7 @@ vtkPOVExporter::vtkPOVExporter()
 
 vtkPOVExporter::~vtkPOVExporter()
 {
-  if(this->FileName!=0)
-    {
-    delete[] this->FileName;
-    }
+  delete[] this->FileName;
   delete this->Internals;
 }
 

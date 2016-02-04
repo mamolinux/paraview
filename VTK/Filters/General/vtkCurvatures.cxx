@@ -15,6 +15,7 @@
 #include "vtkCurvatures.h"
 
 #include "vtkCellArray.h"
+#include "vtkCellData.h"
 #include "vtkDoubleArray.h"
 #include "vtkFieldData.h"
 #include "vtkFloatArray.h"
@@ -202,7 +203,7 @@ void vtkCurvatures::GetMeanCurvature(vtkPolyData *mesh)
     delete [] num_neighb;
 };
 //--------------------------------------------
-#define CLAMP_MACRO(v)    ((v)<(-1) ? (-1) : (v) > (1) ? (1) : v)
+#define CLAMP_MACRO(v)    ((v)<(-1) ? (-1) : (v) > (1) ? (1) : (v))
 void vtkCurvatures::GetGaussCurvature(vtkPolyData *output)
 {
     vtkDebugMacro("Start vtkCurvatures::GetGaussCurvature()");
@@ -412,6 +413,7 @@ int vtkCurvatures::RequestData(
 
   output->CopyStructure(input);
   output->GetPointData()->PassData(input->GetPointData());
+  output->GetCellData()->PassData(input->GetCellData());
   output->GetFieldData()->PassData(input->GetFieldData());
 
   //-------------------------------------------------------//

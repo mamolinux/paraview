@@ -1,4 +1,5 @@
 set(Module_SRCS
+  vtkAngularPeriodicFilter.cxx
   vtkCollectGraph.cxx
   vtkCollectPolyData.cxx
   vtkCollectTable.cxx
@@ -8,14 +9,12 @@ set(Module_SRCS
   vtkExtractPolyDataPiece.cxx
   vtkExtractUnstructuredGridPiece.cxx
   vtkExtractUserDefinedPiece.cxx
-  vtkPassThroughFilter.cxx
   vtkPCellDataToPointData.cxx
   vtkPExtractArraysOverTime.cxx
-  vtkPieceRequestFilter.cxx
-  vtkPieceScalars.cxx
-  vtkPipelineSize.cxx
+  vtkPeriodicFilter.cxx
   vtkPKdTree.cxx
   vtkPLinearExtrusionFilter.cxx
+  vtkPMaskPoints.cxx
   vtkPOutlineCornerFilter.cxx
   vtkPOutlineFilter.cxx
   vtkPOutlineFilterInternals.cxx
@@ -23,15 +22,20 @@ set(Module_SRCS
   vtkPProbeFilter.cxx
   vtkPProjectSphereFilter.cxx
   vtkPReflectionFilter.cxx
-  vtkProcessIdScalars.cxx
+  vtkPResampleFilter.cxx
   vtkPSphereSource.cxx
+  vtkPYoungsMaterialInterface.cxx
+  vtkPassThroughFilter.cxx
+  vtkPieceRequestFilter.cxx
+  vtkPieceScalars.cxx
+  vtkPipelineSize.cxx
+  vtkProcessIdScalars.cxx
   vtkRectilinearGridOutlineFilter.cxx
   vtkTransmitPolyDataPiece.cxx
+  vtkTransmitStructuredDataPiece.cxx
   vtkTransmitRectilinearGridPiece.cxx
   vtkTransmitStructuredGridPiece.cxx
   vtkTransmitUnstructuredGridPiece.cxx
-  vtkPYoungsMaterialInterface.cxx
-  vtkPMaskPoints.cxx
   )
 set_source_files_properties(
   vtkBlockDistribution.h
@@ -41,7 +45,9 @@ set_source_files_properties(
 set_source_files_properties(
   ${vtk-module}ObjectFactory.cxx
   vtkPOutlineFilterInternals.cxx
-  WRAP_EXCLUDE
+  PROPERTIES
+    WRAP_EXCLUDE 1
+    WRAP_EXCLUDE_PYTHON 1
   )
 
 vtk_module_library(vtkFiltersParallel ${Module_SRCS})

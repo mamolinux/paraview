@@ -12,8 +12,8 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-#ifndef __vtkConfigure_h
-#define __vtkConfigure_h
+#ifndef vtkConfigure_h
+#define vtkConfigure_h
 
 /* This header is configured by VTK's build process.  */
 
@@ -46,65 +46,7 @@
  #cmakedefine VTK_HAS_INTERLOCKEDADD
 #endif
 
-/* Size of fundamental data types.  */
-/* Mac OS X uses two data models, ILP32 (in which integers, long integers,
-   and pointers are 32-bit quantities) and LP64 (in which integers are 32-bit
-   quantities and long integers and pointers are 64-bit quantities). In order
-   to support Universal Binaries on Mac OS X, we rely on this knowledge
-   instead of testing the sizes of the building machine.
-   On other platforms we use the result of the TRY_RUN. */
-#if !defined(__APPLE__)
-# define VTK_SIZEOF_CHAR   @VTK_SIZEOF_CHAR@
-# define VTK_SIZEOF_SHORT  @VTK_SIZEOF_SHORT@
-# define VTK_SIZEOF_INT    @VTK_SIZEOF_INT@
-# define VTK_SIZEOF_LONG   @VTK_SIZEOF_LONG@
-# define VTK_SIZEOF_FLOAT  @VTK_SIZEOF_FLOAT@
-# define VTK_SIZEOF_DOUBLE @VTK_SIZEOF_DOUBLE@
-# define VTK_SIZEOF_VOID_P @VTK_SIZEOF_VOID_P@
-#else
-# define VTK_SIZEOF_CHAR   1
-# define VTK_SIZEOF_SHORT  2
-# define VTK_SIZEOF_INT    4
-# if defined(__LP64__) && __LP64__
-#  define VTK_SIZEOF_LONG  8
-#  define VTK_SIZEOF_VOID_P 8
-# else
-#  define VTK_SIZEOF_LONG  4
-#  define VTK_SIZEOF_VOID_P 4
-# endif
-# define VTK_SIZEOF_FLOAT  4
-# define VTK_SIZEOF_DOUBLE 8
-#endif
-
-/* Define size of long long and/or __int64 bit integer type only if the type
-   exists.  */
-#if !defined(__APPLE__)
- #cmakedefine VTK_SIZEOF_LONG_LONG @VTK_SIZEOF_LONG_LONG@
-#else
- #cmakedefine VTK_SIZEOF_LONG_LONG 8
-#endif
-#cmakedefine VTK_SIZEOF___INT64   @VTK_SIZEOF___INT64@
-
-/* Whether types "long long" and "__int64" are enabled.  If a type is
-   enabled then it is a unique fundamental type.  */
-#cmakedefine VTK_TYPE_USE_LONG_LONG
-#cmakedefine VTK_TYPE_USE___INT64
-
-/* Some properties of the available types.  */
-#cmakedefine VTK_TYPE_SAME_LONG_AND___INT64
-#cmakedefine VTK_TYPE_SAME_LONG_LONG_AND___INT64
-#cmakedefine VTK_TYPE_CONVERT_UI64_TO_DOUBLE
-
-/* Whether type "char" is signed (it may be signed or unsigned).  */
-#define VTK_TYPE_CHAR_IS_SIGNED @VTK_TYPE_CHAR_IS_SIGNED@
-
 /* Compiler features.  */
-#cmakedefine VTK_NO_EXPLICIT_TEMPLATE_INSTANTIATION
-#cmakedefine VTK_NO_FULL_TEMPLATE_SPECIALIZATION
-#cmakedefine VTK_NO_ANSI_STRING_STREAM
-#cmakedefine VTK_ISTREAM_SUPPORTS_LONG_LONG
-#cmakedefine VTK_OSTREAM_SUPPORTS_LONG_LONG
-#define VTK_STREAM_EOF_SEVERITY @VTK_STREAM_EOF_SEVERITY@
 #cmakedefine VTK_HAVE_GETSOCKNAME_WITH_SOCKLEN_T
 #cmakedefine VTK_HAVE_SO_REUSEADDR
 
@@ -164,34 +106,24 @@
 # endif
 #endif
 
-/* Define a macro to help define template specializations.  Skip if
-   compiling a windows resource file because the resource compiler
-   warns about truncating the long symbol.  */
-#if !defined(RC_INVOKED)
-# if defined(VTK_NO_FULL_TEMPLATE_SPECIALIZATION)
-#  define VTK_TEMPLATE_SPECIALIZE
-# else
-#  define VTK_TEMPLATE_SPECIALIZE template <>
-# endif
+/* The maximum length of a file name in bytes including the
+ * terminating null.
+ */
+#if defined(PATH_MAX) // Usually defined on Windows
+# define VTK_MAXPATH PATH_MAX
+#elif defined(MAXPATHLEN)  // Usually defined on linux
+# define VTK_MAXPATH MAXPATHLEN
+#else
+# define VTK_MAXPATH 32767 // Possible with Windows "extended paths"
 #endif
 
-/* Provide missing streaming operators.  */
-#if defined(VTK_SIZEOF_LONG_LONG)
-# if !defined(VTK_OSTREAM_SUPPORTS_LONG_LONG)
-#  define VTK_IOSTREAM_NEED_OPERATORS_LL
-# elif !defined(VTK_ISTREAM_SUPPORTS_LONG_LONG)
-#  define VTK_IOSTREAM_NEED_OPERATORS_LL
-# endif
-# if defined(VTK_IOSTREAM_NEED_OPERATORS_LL)
-   typedef long long vtkIOStreamSLL;
-   typedef unsigned long long vtkIOStreamULL;
-# endif
-#elif defined(VTK_SIZEOF___INT64)
-# if defined(_MSC_VER) && (_MSC_VER < 1300)
-#  define VTK_IOSTREAM_NEED_OPERATORS_LL
-   typedef __int64 vtkIOStreamSLL;
-   typedef unsigned __int64 vtkIOStreamULL;
-# endif
+#cmakedefine VTK_USE_CXX11_FEATURES
+#ifdef VTK_USE_CXX11_FEATURES
+# define VTK_OVERRIDE override
+# define VTK_FINAL final
+#else
+# define VTK_OVERRIDE
+# define VTK_FINAL
 #endif
 
 #endif

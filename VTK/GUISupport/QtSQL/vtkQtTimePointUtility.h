@@ -22,12 +22,12 @@
 // .SECTION Description
 // vtkQtTimePointUtility is provides methods to perform common time operations.
 
-#ifndef __vtkQtTimePointUtility_h
-#define __vtkQtTimePointUtility_h
+#ifndef vtkQtTimePointUtility_h
+#define vtkQtTimePointUtility_h
 
-#include "vtkGUISupportQtSQLModule.h"
+#include "vtkGUISupportQtSQLModule.h" // For export macro
 #include "vtkObject.h"
-#include <QDateTime>
+#include <QDateTime> // Needed for method return types
 
 class VTKGUISUPPORTQTSQL_EXPORT vtkQtTimePointUtility : public vtkObject
 {

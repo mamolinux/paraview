@@ -18,8 +18,8 @@
 // does not create any intermediate data for display. Instead, it simply
 // fetches data from the server.
 
-#ifndef __vtkPythonRepresentation_h
-#define __vtkPythonRepresentation_h
+#ifndef vtkPythonRepresentation_h
+#define vtkPythonRepresentation_h
 
 #include "vtkPVDataRepresentation.h"
 
@@ -78,8 +78,11 @@ public:
   int GetAttributeArrayStatus( int attributeType, const char* name);
 
   // Description:
-  // Disable all arrays. When called, no arrays will be transferred to the client
-  // until GetAttributeArrayStatus() is called.
+  // Enable all arrays. When called, all arrays will be marked as enabled.
+  void EnableAllAttributeArrays();
+
+  // Description:
+  // Disable all arrays. When called, all arrays will be marked as disabled.
   void DisableAllAttributeArrays();
 
 //BTX
@@ -147,4 +150,4 @@ private:
 //ETX
 };
 
-#endif // __vtkPythonRepresentation_h
+#endif // vtkPythonRepresentation_h

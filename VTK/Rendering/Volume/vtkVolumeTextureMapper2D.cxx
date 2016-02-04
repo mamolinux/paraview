@@ -14,6 +14,8 @@
 =========================================================================*/
 #include "vtkVolumeTextureMapper2D.h"
 
+#if !defined(VTK_LEGACY_REMOVE)
+
 #include "vtkCamera.h"
 #include "vtkDataArray.h"
 #include "vtkObjectFactory.h"
@@ -475,14 +477,13 @@ vtkVolumeTextureMapper2D::vtkVolumeTextureMapper2D()
   this->MaximumStorageSize    =   0;
   this->Texture               = NULL;
   this->TextureSize           = 0;
+
+  VTK_LEGACY_BODY(vtkVolumeTextureMapper2D::vtkVolumeTextureMapper2D,"VTK 7.0");
 }
 
 vtkVolumeTextureMapper2D::~vtkVolumeTextureMapper2D()
 {
-  if ( this->Texture )
-    {
-    delete [] this->Texture;
-    }
+  delete [] this->Texture;
 }
 
 void vtkVolumeTextureMapper2D::RenderSavedTexture()
@@ -750,11 +751,8 @@ void vtkVolumeTextureMapper2D::GenerateTexturesAndRenderQuads( vtkRenderer *ren,
 
   // Otherwise, we need to generate textures. We can throw away any
   // saved textures
-  if ( this->Texture )
-    {
-    delete [] this->Texture;
-        this->Texture = NULL;
-    }
+  delete [] this->Texture;
+  this->Texture = NULL;
   this->TextureSize = 0;
 
   // Will all the textures fit in the allotted storage?
@@ -1156,4 +1154,4 @@ void vtkVolumeTextureMapper2D::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os,indent);
 }
 
-
+#endif // VTK_LEGACY_REMOVE

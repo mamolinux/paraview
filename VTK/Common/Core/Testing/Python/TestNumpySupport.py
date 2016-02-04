@@ -14,8 +14,8 @@ from vtk.test import Testing
 try:
     import numpy
 except ImportError:
-    print "Numpy (http://numpy.scipy.org) not found.",
-    print "This test requires numpy!"
+    print("Numpy (http://numpy.scipy.org) not found.")
+    print("This test requires numpy!")
     sys.exit(0)
 
 from vtk.util.numpy_support import numpy_to_vtk, vtk_to_numpy
@@ -55,7 +55,7 @@ class TestNumpySupport(Testing.vtkTest):
         t_z.append(numpy.array([-2147483648, 0, 2147483647], numpy.int32))
         t_z.append(numpy.array([0, 255], numpy.uint8))
         t_z.append(numpy.array([0, 65535], numpy.uint16))
-        t_z.append(numpy.array([0, 4294967295L], numpy.uint32))
+        t_z.append(numpy.array([0, 4294967295], numpy.uint32))
         t_z.append(numpy.array([-1.0e38, 0, 1.0e38], 'f'))
         t_z.append(numpy.array([-1.0e299, 0, 1.0e299], 'd'))
 
@@ -93,6 +93,17 @@ class TestNumpySupport(Testing.vtkTest):
         # reflected in the VTK array.
         a[0] = [10.0, 20.0, 30.0]
         self.assertEqual(vtk_arr.GetTuple3(0), (10., 20., 30.))
+
+    def testNumpyConversion(self):
+        "Test that converting data copies data properly."
+        # ----------------------------------------
+        # Test if the array is copied or not.
+        a = numpy.array([[1, 2, 3],[4, 5, 6]], 'd')
+        vtk_arr = numpy_to_vtk(a, 0, vtk.VTK_INT)
+        # Change the numpy array and see if the changes are
+        # reflected in the VTK array.
+        a[0] = [10.0, 20.0, 30.0]
+        self.assertEqual(vtk_arr.GetTuple3(0), (1., 2., 3.))
 
     def testExceptions(self):
         "Test if the right assertion errors are raised."

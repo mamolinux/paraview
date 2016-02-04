@@ -14,8 +14,13 @@ set(Module_SRCS
   #vtkX3DExporterJavaHelper.cxx Needs JNI
   vtkX3DExporterWriter.cxx
   vtkX3DExporterXMLWriter.cxx
-  vtkGL2PSExporter.cxx
   )
+
+if(VTK_RENDERING_BACKEND STREQUAL "OpenGL")
+  list (APPEND Module_SRCS
+    vtkGL2PSExporter.cxx
+    )
+endif()
 
 set_source_files_properties(
   vtkX3D
@@ -31,3 +36,5 @@ set_source_files_properties(
   )
 
 vtk_module_library(vtkIOExport ${Module_SRCS})
+include(vtkOpenGL)
+vtk_opengl_link(vtkIOExport)

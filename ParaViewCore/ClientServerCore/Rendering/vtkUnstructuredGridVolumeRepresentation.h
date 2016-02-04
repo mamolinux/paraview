@@ -19,8 +19,8 @@
 // rendering vtkUnstructuredGrid datasets. It simply renders a translucent
 // surface for LOD i.e. interactive rendering.
 
-#ifndef __vtkUnstructuredGridVolumeRepresentation_h
-#define __vtkUnstructuredGridVolumeRepresentation_h
+#ifndef vtkUnstructuredGridVolumeRepresentation_h
+#define vtkUnstructuredGridVolumeRepresentation_h
 
 #include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
 #include "vtkPVDataRepresentation.h"
@@ -45,25 +45,6 @@ public:
   static vtkUnstructuredGridVolumeRepresentation* New();
   vtkTypeMacro(vtkUnstructuredGridVolumeRepresentation, vtkPVDataRepresentation);
   void PrintSelf(ostream& os, vtkIndent indent);
-
-  // This is same a vtkDataObject::FieldAssociation types so you can use those
-  // as well.
-  enum AttributeTypes
-    {
-    POINT_DATA=0,
-    CELL_DATA=1
-    };
-
-  // Description:
-  // Methods to control scalar coloring. ColorAttributeType defines the
-  // attribute type.
-  vtkSetMacro(ColorAttributeType, int);
-  vtkGetMacro(ColorAttributeType, int);
-
-  // Description:
-  // Pick the array to color with.
-  vtkSetStringMacro(ColorArrayName);
-  vtkGetStringMacro(ColorArrayName);
 
   // Description:
   // Register a volume mapper with the representation.
@@ -159,10 +140,6 @@ protected:
 
   vtkPVGeometryFilter* LODGeometryFilter;
   vtkPolyDataMapper* LODMapper;
-
-  int ColorAttributeType;
-  char* ColorArrayName;
-
   double DataBounds[6];
 
 private:

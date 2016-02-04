@@ -25,8 +25,8 @@
 // The addition of a transformation matrix was supported by CEA/DIF 
 // Commissariat a l'Energie Atomique, Centre DAM Ile-De-France, Arpajon, France.
 
-#ifndef __vtkDataLabelRepresentation_h
-#define __vtkDataLabelRepresentation_h
+#ifndef vtkDataLabelRepresentation_h
+#define vtkDataLabelRepresentation_h
 
 #include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
 #include "vtkSmartPointer.h" // needed for vtkSmartPointer.
@@ -34,6 +34,7 @@
 
 class vtkActor2D;
 class vtkCellCenters;
+class vtkCallbackCommand;
 class vtkCompositeDataToUnstructuredGridFilter;
 class vtkLabeledDataMapper;
 class vtkProp3D;
@@ -160,6 +161,11 @@ protected:
   vtkTransform* Transform;
 
   vtkSmartPointer<vtkDataObject> Dataset;
+
+  // Mutes label mapper warnings
+  vtkCallbackCommand *WarningObserver;
+  static void OnWarningEvent(
+    vtkObject* source, unsigned long, void* clientdata, void *);
 
   int PointLabelVisibility;
   int CellLabelVisibility;

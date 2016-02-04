@@ -38,8 +38,8 @@
 // .SECTION See Also
 // vtkDataArray vtkStringArray vtkCellArray
 
-#ifndef __vtkAbstractArray_h
-#define __vtkAbstractArray_h
+#ifndef vtkAbstractArray_h
+#define vtkAbstractArray_h
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObject.h"
@@ -59,6 +59,8 @@ class vtkVariantArray;
 class VTKCOMMONCORE_EXPORT vtkAbstractArray : public vtkObject
 {
 public:
+  friend class vtkDataArrayTemplateHelper;
+
   vtkTypeMacro(vtkAbstractArray,vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent);
 
@@ -148,6 +150,13 @@ public:
                             vtkAbstractArray* source) = 0;
 
   // Description:
+  // Copy n consecutive tuples starting at srcStart from the source array to
+  // this array, starting at the dstStart location.
+  // Note that memory allocation is performed as necessary to hold the data.
+  virtual void InsertTuples(vtkIdType dstStart, vtkIdType n, vtkIdType srcStart,
+                            vtkAbstractArray* source) = 0;
+
+  // Description:
   // Insert the jth tuple in the source array, at the end in this array.
   // Note that memory allocation is performed as necessary to hold the data.
   // Returns the location at which the data was inserted.
@@ -231,7 +240,10 @@ public:
   // Description:
   // Reset to an empty state, without freeing any memory.
   void Reset()
-    {this->MaxId = -1;}
+    {
+      this->MaxId = -1;
+      this->DataChanged();
+    }
 
   // Description:
   // Return the size of the data.
@@ -243,16 +255,30 @@ public:
   vtkIdType GetMaxId()
     {return this->MaxId;}
 
+//BTX
+  enum DeleteMethod
+  {
+    VTK_DATA_ARRAY_FREE,
+    VTK_DATA_ARRAY_DELETE
+  };
+//ETX
+
   // Description:
   // This method lets the user specify data to be held by the array.  The
-  // array argument is a pointer to the data.  size is the size of
-  // the array supplied by the user.  Set save to 1 to keep the class
-  // from deleting the array when it cleans up or reallocates memory.
-  // The class uses the actual array provided; it does not copy the data
-  // from the supplied array.
+  // array argument is a pointer to the data.  size is the size of the array
+  // supplied by the user.  Set save to 1 to keep the class from deleting the
+  // array when it cleans up or reallocates memory.  The class uses the
+  // actual array provided; it does not copy the data from the supplied
+  // array. If specified, the delete method determines how the data array
+  // will be deallocated. If the delete method is VTK_DATA_ARRAY_FREE, free()
+  // will be used. If the delete method is DELETE, delete[] will be used. The
+  // default is FREE. (Note not all subclasses can support deleteMethod.)
   virtual void SetVoidArray(void *vtkNotUsed(array),
                             vtkIdType vtkNotUsed(size),
                             int vtkNotUsed(save)) =0;
+  virtual void SetVoidArray(void *array, vtkIdType size, int save,
+                            int vtkNotUsed(deleteMethod))
+    {this->SetVoidArray(array,size,save);};
 
   // Description:
   // This method copies the array data to the void pointer specified
@@ -261,7 +287,7 @@ public:
   virtual void ExportToVoidPointer(void *vtkNotUsed(out_ptr)) {}
 
   // Description:
-  // Return the memory in kilobytes consumed by this data array. Used to
+  // Return the memory in kibibytes (1024 bytes) consumed by this data array. Used to
   // support streaming and reading/writing data. The value returned is
   // guaranteed to be greater than or equal to the memory required to
   // actually represent the data represented by this object. The
@@ -321,7 +347,7 @@ public:
   // Description:
   // Insert a value into the array from a variant.  This method does
   // bounds checking.
-  virtual void InsertVariantValue(vtkIdType idx, vtkVariant value);
+  virtual void InsertVariantValue(vtkIdType idx, vtkVariant value) = 0;
 
   // Description:
   // Set a value in the array from a variant.  This method does NOT do
@@ -372,7 +398,7 @@ public:
   // prominence P, we sample N values, with N = f(T; P, U).
   // We want f to be sublinear in T in order to interactively handle large
   // arrays; in practice, we can make f independent of T:
-  // \f$ N >= \frac{5}{P}\mathrm{ln}\left(\frac{1}{PU}) \f$,
+  // \f$ N >= \frac{5}{P}\mathrm{ln}\left(\frac{1}{PU}\right) \f$,
   // but note that small values of P are costly to achieve.
   // The default parameters will locate prominent values that occur at least
   // 1 out of every 1000 samples with a confidence of 0.999999 (= 1 - 1e6).

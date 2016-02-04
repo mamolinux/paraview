@@ -31,6 +31,7 @@
 #include "vtkPointData.h"
 #include "vtkPolygon.h"
 #include "vtkTriangle.h"
+#include "vtkUnsignedCharArray.h"
 #include "vtkUnstructuredGrid.h"
 
 
@@ -39,10 +40,29 @@ vtkStandardNewMacro(vtkIntegrateAttributes);
 class vtkIntegrateAttributes::vtkFieldList :
   public vtkDataSetAttributes::FieldList
 {
+  typedef vtkDataSetAttributes::FieldList Superclass;
 public:
   vtkFieldList(int numInputs) : vtkDataSetAttributes::FieldList(numInputs) { }
   void SetFieldIndex(int i, int index)
       { this->vtkDataSetAttributes::FieldList::SetFieldIndex(i, index); }
+  // This method is same as vtkFieldList::InitializeFieldList followed by logic
+  // to mark non-vtkDataArray fields are invalid. Thus, effectively skipping
+  // them.
+  void InitializeFieldListForDataArrays(vtkDataSetAttributes* dsa)
+    {
+    this->Superclass::InitializeFieldList(dsa);
+    for (int i = vtkDataSetAttributes::NUM_ATTRIBUTES; i < this->GetNumberOfFields(); i++)
+      {
+      if (this->GetFieldIndex(i) >= 0)
+        {
+        vtkAbstractArray* aa = dsa->GetAbstractArray(this->GetFieldName(i));
+        if (vtkDataArray::SafeDownCast(aa) == NULL)
+          {
+          this->SetFieldIndex(i, -1);
+          }
+        }
+      }
+    }
 };
 
 //-----------------------------------------------------------------------------
@@ -129,8 +149,7 @@ void vtkIntegrateAttributes::ExecuteBlock(
   vtkIntegrateAttributes::vtkFieldList& pdList,
   vtkIntegrateAttributes::vtkFieldList& cdList)
 {
-  vtkDataArray* ghostLevelArray =
-    input->GetCellData()->GetArray("vtkGhostLevels");
+  vtkUnsignedCharArray* ghostArray = input->GetCellGhostArray();
 
   // This is sort of a hack since it's incredibly painful to change all the
   // signatures to take the pdList, cdList and fieldset_index.
@@ -146,8 +165,11 @@ void vtkIntegrateAttributes::ExecuteBlock(
   for (cellId = 0; cellId < numCells; ++cellId)
     {
     cellType = input->GetCellType(cellId);
-    // Make sure we are not integrating ghost cells.
-    if (ghostLevelArray && ghostLevelArray->GetComponent(cellId,0) > 0.0)
+    // Make sure we are not integrating ghost/blanked cells.
+    if (ghostArray &&
+        (ghostArray->GetValue(cellId) &
+         (vtkDataSetAttributes::DUPLICATECELL |
+          vtkDataSetAttributes::HIDDENCELL)))
       {
       continue;
       }
@@ -374,8 +396,8 @@ int vtkIntegrateAttributes::RequestData(vtkInformation*,
           }
         if (index == 0)
           {
-          pdList.InitializeFieldList(ds->GetPointData());
-          cdList.InitializeFieldList(ds->GetCellData());
+          pdList.InitializeFieldListForDataArrays(ds->GetPointData());
+          cdList.InitializeFieldListForDataArrays(ds->GetCellData());
           }
         else
           {
@@ -421,8 +443,8 @@ int vtkIntegrateAttributes::RequestData(vtkInformation*,
     // Set all values to 0.  All output attributes are type double.
     vtkFieldList pdList(1);
     vtkFieldList cdList(1);
-    pdList.InitializeFieldList(dsInput->GetPointData());
-    cdList.InitializeFieldList(dsInput->GetCellData());
+    pdList.InitializeFieldListForDataArrays(dsInput->GetPointData());
+    cdList.InitializeFieldListForDataArrays(dsInput->GetCellData());
     this->AllocateAttributes(pdList, output->GetPointData());
     this->AllocateAttributes(cdList, output->GetCellData());
     this->ExecuteBlock(dsInput, output, 0, pdList, cdList);
@@ -530,15 +552,6 @@ int vtkIntegrateAttributes::RequestData(vtkInformation*,
       pt[2] = this->SumCenter[2];
       }
     output->GetPoints()->SetPoint(0, pt);
-
-    if (output->GetPointData()->GetArray("vtkGhostLevels"))
-      {
-      output->GetPointData()->RemoveArray("vtkGhostLevels");
-      }
-    if (output->GetCellData()->GetArray("vtkGhostLevels"))
-      {
-      output->GetCellData()->RemoveArray("vtkGhostLevels");
-      }
     }
 
   return 1;

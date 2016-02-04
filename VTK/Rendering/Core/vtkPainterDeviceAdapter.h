@@ -41,8 +41,8 @@
 // vtkPainter
 //
 
-#ifndef __vtkPainterDeviceAdapter_h
-#define __vtkPainterDeviceAdapter_h
+#ifndef vtkPainterDeviceAdapter_h
+#define vtkPainterDeviceAdapter_h
 
 #include "vtkRenderingCoreModule.h" // For export macro
 #include "vtkObject.h"
@@ -157,44 +157,6 @@ public:
   // Returns true if this device adapter is compatible with the given
   // vtkRenderer.
   virtual int Compatible(vtkRenderer *renderer) = 0;
-
-#ifndef VTK_LEGACY_REMOVE
-  // Description:
-  // @deprecated code that needs access directly to OpenGL state should
-  // manage it locally.
-  // Turns lighting on and off.
-  virtual void MakeLighting(int mode) = 0;
-
-  // Description:
-  // @deprecated code that needs access directly to OpenGL state should
-  // manage it locally.
-  // Returns current lighting setting.
-  virtual int QueryLighting() = 0;
-
-  // Description:
-  // @deprecated code that needs access directly to OpenGL state should
-  // manage it locally.
-  // Turns antialiasing on and off.
-  virtual void MakeMultisampling(int mode) = 0;
-
-  // Description:
-  // @deprecated code that needs access directly to OpenGL state should
-  // manage it locally.
-  // Returns current antialiasing setting.
-  virtual int QueryMultisampling() = 0;
-
-  // Description:
-  // @deprecated code that needs access directly to OpenGL state should
-  // manage it locally.
-  // Turns blending on and off.
-  virtual void MakeBlending(int mode) = 0;
-
-  // Description:
-  // @deprecated code that needs access directly to OpenGL state should
-  // manage it locally.
-  // Returns current blending setting.
-  virtual int QueryBlending() = 0;
-#endif
 
   // Description:
   // Turns emphasis of vertices on or off for vertex selection.

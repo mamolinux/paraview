@@ -19,6 +19,8 @@
 
 #include "vtkPBGLGraphSQLReader.h"
 
+#if !defined(VTK_LEGACY_REMOVE)
+
 #include "vtkDataSetAttributes.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
@@ -33,7 +35,7 @@
 #include "vtkTimerLog.h"
 #include "vtkVariantArray.h"
 
-#include <vtksys/ios/sstream>
+#include <sstream>
 
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
@@ -76,6 +78,8 @@ vtkPBGLGraphSQLReader::vtkPBGLGraphSQLReader()
   this->Database = 0;
   this->DistributionUserData[0] = 0;
   this->DistributionUserData[1] = 0;
+
+  VTK_LEGACY_BODY(vtkPBGLGraphSQLReader::vtkPBGLGraphSQLReader, "VTK 6.2");
 }
 
 
@@ -161,7 +165,7 @@ int vtkPBGLGraphSQLReaderRequestData(
   MutableGraph* builder = MutableGraph::New();
 
   // Set up vertex and edge queries
-  vtksys_ios::ostringstream oss;
+  std::ostringstream oss;
   oss << "select count(*) from " << self->GetVertexTable();
   vtkSmartPointer<vtkSQLQuery> vertex_count;
   vertex_count.TakeReference(self->GetDatabase()->GetQueryInstance());
@@ -370,3 +374,5 @@ void vtkPBGLGraphSQLReader::GetRange(int rank, int total,
   offset = size*rank/total;
   limit = size*(rank+1)/total - offset;
 }
+
+#endif //VTK_LEGACY_REMOVE

@@ -1,25 +1,27 @@
 /*=========================================================================
 
-Program:   Visualization Toolkit
-Module:    vtkPParticlePathFilter.cxx
+  Program:   Visualization Toolkit
+  Module:    vtkPParticlePathFilter.cxx
 
-Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
-All rights reserved.
-See Copyright.txt or http://www.kitware.com/Copyright.htm for details.
+  Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
+  All rights reserved.
+  See Copyright.txt or http://www.kitware.com/Copyright.htm for details.
 
-This software is distributed WITHOUT ANY WARRANTY; without even
-the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
-PURPOSE.  See the above copyright notice for more information.
+     This software is distributed WITHOUT ANY WARRANTY; without even
+     the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+     PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
 #include "vtkPParticlePathFilter.h"
-#include "vtkObjectFactory.h"
+
 #include "vtkPointData.h"
 #include "vtkCellArray.h"
-#include "vtkDataArray.h"
 #include "vtkCharArray.h"
+#include "vtkDataArray.h"
+#include "vtkDoubleArray.h"
 #include "vtkFloatArray.h"
 #include "vtkNew.h"
+#include "vtkObjectFactory.h"
 #include <cassert>
 
 vtkStandardNewMacro(vtkPParticlePathFilter);
@@ -27,6 +29,22 @@ vtkStandardNewMacro(vtkPParticlePathFilter);
 vtkPParticlePathFilter::vtkPParticlePathFilter()
 {
   this->It.Initialize(this);
+  this->SimulationTime = NULL;
+  this->SimulationTimeStep = NULL;
+}
+
+vtkPParticlePathFilter::~vtkPParticlePathFilter()
+{
+  if(this->SimulationTime)
+    {
+    this->SimulationTime->Delete();
+    this->SimulationTime = NULL;
+    }
+  if(this->SimulationTimeStep)
+    {
+    this->SimulationTimeStep->Delete();
+    this->SimulationTimeStep = NULL;
+    }
 }
 
 void vtkPParticlePathFilter::ResetCache()
@@ -71,6 +89,9 @@ int vtkPParticlePathFilter::OutputParticles(vtkPolyData* particles)
     this->GetErrorCodeArr(tailPD)->InsertValue(tempId, info.ErrorCode);
     this->GetParticleAge(tailPD)->InsertValue(tempId, info.age);
 
+    vtkDoubleArray::SafeDownCast(tailPD->GetArray("SimulationTime"))->InsertValue(tempId, info.SimulationTime);
+    vtkIntArray::SafeDownCast(tailPD->GetArray("SimulationTimeStep"))->InsertValue(tempId, info.InjectedStepId+info.TimeStepAge);
+
     if(this->GetComputeVorticity())
       {
 //      this->GetParticleVorticity(tailPD)->InsertNextTuple(info.vorticity); missing in implementation
@@ -80,7 +101,42 @@ int vtkPParticlePathFilter::OutputParticles(vtkPolyData* particles)
     }
 
   this->It.OutputParticles(tailPoly.GetPointer());
-  return this->It.OutputParticles(particles);
+
+  return this->It.OutputParticles(particles); // we've already cleared cache in the first call
+}
+
+void vtkPParticlePathFilter::InitializeExtraPointDataArrays(vtkPointData* outputPD)
+{
+  if(this->SimulationTime == NULL)
+    {
+    this->SimulationTime = vtkDoubleArray::New();
+    this->SimulationTime->SetName("SimulationTime");
+    }
+  if(outputPD->GetArray("SimulationTime"))
+    {
+    outputPD->RemoveArray("SimulationTime");
+    }
+  this->SimulationTime->SetNumberOfTuples(0);
+  outputPD->AddArray(this->SimulationTime);
+
+  if(this->SimulationTimeStep == NULL)
+    {
+    this->SimulationTimeStep = vtkIntArray::New();
+    this->SimulationTimeStep->SetName("SimulationTimeStep");
+    }
+  if(outputPD->GetArray("SimulationTimeStep"))
+    {
+    outputPD->RemoveArray("SimulationTimeStep");
+    }
+  this->SimulationTimeStep->SetNumberOfTuples(0);
+  outputPD->AddArray(this->SimulationTimeStep);
+}
+
+void vtkPParticlePathFilter::AppendToExtraPointDataArrays(
+  vtkParticleTracerBaseNamespace::ParticleInformation &info)
+{
+  this->SimulationTime->InsertNextValue(info.SimulationTime);
+  this->SimulationTimeStep->InsertNextValue(info.InjectedStepId+info.TimeStepAge);
 }
 
 void vtkPParticlePathFilter::Finalize()

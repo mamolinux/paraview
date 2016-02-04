@@ -18,14 +18,20 @@
 
 This file must be translated to C and modified to build everywhere.
 
-Run yacc like this:
+Run bison like this (use bison 3.0.2 or later)
 
-  yacc -b vtkParse vtkParse.y
+  bison --no-lines -b vtkParse vtkParse.y
 
 Modify vtkParse.tab.c:
   - convert TABs to spaces (eight per tab)
-  - remove spaces from ends of lines, s/ *$//g
-  - replace all instances of "static inline" with "static".
+  - replace all instances of "static inline" with "static"
+  - replace "#if ! defined lint || defined __GNUC__" with "#if 1"
+  - remove YY_ATTRIBUTE_UNUSED from yyfillin, yyfill, and yynormal
+  - remove the "break;" after "return yyreportAmbiguity"
+  - replace "(1-yyrhslen)" with "(1-(int)yyrhslen)"
+  - remove dead store "yynewStates = YY_NULLPTR;"
+  - replace "sizeof yynewStates[0] with "sizeof (yyGLRState*)"
+  - remove 'struct yy_trans_info', which is unneeded (despite the comment)
 */
 
 /*
@@ -104,7 +110,7 @@ to the more usual form y x; without parentheses.
 
 /* Borland and MSVC do not define __STDC__ properly. */
 #if !defined(__STDC__)
-# if (defined(_MSC_VER) && _MSC_VER >= 1200) || defined(__BORLANDC__)
+# if defined(_MSC_VER) || defined(__BORLANDC__)
 #  define __STDC__ 1
 # endif
 #endif
@@ -372,21 +378,74 @@ static const char *vtkstrcat7(const char *str1, const char *str2,
  * Comments
  */
 
+enum comment_enum
+{
+  ClosedComment = -2,
+  StickyComment = -1,
+  NoComment = 0,
+  NormalComment = 1,
+  NameComment = 2,
+  DescriptionComment = 3,
+  SeeAlsoComment = 4,
+  CaveatsComment = 5,
+  DoxygenComment = 6,
+  TrailingComment = 7
+};
+
 /* "private" variables */
 char          *commentText = NULL;
 size_t         commentLength = 0;
 size_t         commentAllocatedLength = 0;
 int            commentState = 0;
+int            commentMemberGroup = 0;
+int            commentGroupDepth = 0;
+parse_dox_t    commentType = DOX_COMMAND_OTHER;
+const char    *commentTarget = NULL;
 
-const char *getComment()
+/* Struct for recognizing certain doxygen commands */
+struct DoxygenCommandInfo
 {
-  if (commentState != 0)
-    {
-    return commentText;
-    }
-  return NULL;
-}
+  const char *name;
+  size_t length;
+  parse_dox_t type;
+};
 
+/* List of doxygen commands (@cond is not handled yet) */
+struct DoxygenCommandInfo doxygenCommands[] = {
+  { "def", 3, DOX_COMMAND_DEF },
+  { "category", 8, DOX_COMMAND_CATEGORY },
+  { "interface", 9, DOX_COMMAND_INTERFACE },
+  { "protocol", 8, DOX_COMMAND_PROTOCOL },
+  { "class", 5, DOX_COMMAND_CLASS },
+  { "enum", 4, DOX_COMMAND_ENUM },
+  { "struct", 6, DOX_COMMAND_STRUCT },
+  { "union", 5, DOX_COMMAND_UNION },
+  { "namespace", 9, DOX_COMMAND_NAMESPACE },
+  { "typedef", 7, DOX_COMMAND_TYPEDEF },
+  { "fn", 2, DOX_COMMAND_FN },
+  { "property", 8, DOX_COMMAND_PROPERTY },
+  { "var", 3, DOX_COMMAND_VAR },
+  { "name", 4, DOX_COMMAND_NAME },
+  { "defgroup", 8, DOX_COMMAND_DEFGROUP },
+  { "addtogroup", 10, DOX_COMMAND_ADDTOGROUP },
+  { "weakgroup", 9, DOX_COMMAND_WEAKGROUP },
+  { "example", 7, DOX_COMMAND_EXAMPLE },
+  { "file", 4, DOX_COMMAND_FILE },
+  { "dir", 3, DOX_COMMAND_DIR },
+  { "mainpage", 8, DOX_COMMAND_MAINPAGE },
+  { "page", 4, DOX_COMMAND_PAGE },
+  { "subpage", 7, DOX_COMMAND_SUBPAGE },
+  { "internal", 8, DOX_COMMAND_INTERNAL },
+  { "package", 7, DOX_COMMAND_PACKAGE },
+  { "privatesection", 14, DOX_COMMAND_PRIVATESECTION },
+  { "protectedsection", 16, DOX_COMMAND_PROTECTEDSECTION },
+  { "publicsection", 13, DOX_COMMAND_PUBLICSECTION },
+  { NULL, 0, DOX_COMMAND_OTHER }
+};
+
+void closeComment();
+
+/* Clear the comment buffer */
 void clearComment()
 {
   commentLength = 0;
@@ -395,73 +454,10 @@ void clearComment()
     commentText[commentLength] = '\0';
     }
   commentState = 0;
+  commentType = DOX_COMMAND_OTHER;
 }
 
-void addCommentLine(const char *line, size_t n)
-{
-  if (commentState <= 0)
-    {
-    clearComment();
-    return;
-    }
-
-  if (commentText == NULL)
-    {
-    commentAllocatedLength = n+80;
-    commentText = (char *)malloc(commentAllocatedLength);
-    commentLength = 0;
-    commentText[0] = '\0';
-    }
-  else if (commentLength + n + 2 > commentAllocatedLength)
-    {
-    commentAllocatedLength = commentAllocatedLength + commentLength + n + 2;
-    commentText = (char *)realloc(commentText, commentAllocatedLength);
-    }
-
-  if (n > 0)
-    {
-    memcpy(&commentText[commentLength], line, n);
-    }
-  commentLength += n;
-  commentText[commentLength++] = '\n';
-  commentText[commentLength] = '\0';
-}
-
-void closeComment()
-{
-  switch (commentState)
-    {
-    case 1:
-      /* Make comment persist until a new comment starts */
-      commentState = -1;
-      break;
-    case 2:
-      data->Description = vtkstrdup(getComment());
-      clearComment();
-      break;
-    case 3:
-      data->SeeAlso = vtkstrdup(getComment());
-      clearComment();
-      break;
-    case 4:
-      data->Caveats = vtkstrdup(getComment());
-      clearComment();
-      break;
-    }
-}
-
-void closeOrClearComment()
-{
-  if (commentState < 0)
-    {
-    clearComment();
-    }
-  else
-    {
-    closeComment();
-    }
-}
-
+/* This is called when entering or leaving a comment block */
 void setCommentState(int state)
 {
   switch (state)
@@ -478,6 +474,454 @@ void setCommentState(int state)
   commentState = state;
 }
 
+/* Get the text from the comment buffer */
+const char *getComment()
+{
+  const char *text = commentText;
+  const char *cp = commentText;
+  size_t l = commentLength;
+
+  if (commentText != NULL && commentState != 0)
+    {
+    /* strip trailing blank lines */
+    while (l > 0 && (cp[l-1] == ' ' || cp[l-1] == '\t' ||
+                     cp[l-1] == '\r' || cp[l-1] == '\n'))
+      {
+      if (cp[l-1] == '\n')
+        {
+        commentLength = l;
+        }
+      l--;
+      }
+    commentText[commentLength] = '\0';
+    /* strip leading blank lines */
+    while (*cp == ' ' || *cp == '\t' || *cp == '\r' || *cp == '\n')
+      {
+      if (*cp == '\n')
+        {
+        text = cp + 1;
+        }
+      cp++;
+      }
+    return text;
+    }
+
+  return NULL;
+}
+
+/* Check for doxygen commands that mark unwanted comments */
+parse_dox_t checkDoxygenCommand(const char *text, size_t n)
+{
+  struct DoxygenCommandInfo *info;
+  for (info = doxygenCommands; info->name; info++)
+    {
+    if (info->length == n && strncmp(text, info->name, n) == 0)
+      {
+      return info->type;
+      }
+    }
+  return DOX_COMMAND_OTHER;
+}
+
+/* This is called whenever a comment line is encountered */
+void addCommentLine(const char *line, size_t n, int type)
+{
+  size_t i, j;
+  parse_dox_t t = DOX_COMMAND_OTHER;
+
+  if (type == DoxygenComment || commentState == DoxygenComment)
+    {
+    if (type == DoxygenComment)
+      {
+      /* search for '@' and backslash */
+      for (i = 0; i+1 < n; i++)
+        {
+        if (line[i] == '@' || line[i] == '\\')
+          {
+          j = ++i;
+          while (i < n && line[i] >= 'a' && line[i] <= 'z')
+            {
+            i++;
+            }
+          if (line[i-1] == '@' && (line[i] == '{' || line[i] == '}'))
+            {
+            if (line[i] == '{')
+              {
+              commentGroupDepth++;
+              }
+            else
+              {
+              --commentGroupDepth;
+              }
+            closeComment();
+            return;
+            }
+          else
+            {
+            /* record the type of this comment */
+            t = checkDoxygenCommand(&line[j], i-j);
+            if (t != DOX_COMMAND_OTHER)
+              {
+              while (i < n && line[i] == ' ')
+                {
+                i++;
+                }
+              j = i;
+              while (i < n && vtkParse_CharType(line[i], CPRE_XID))
+                {
+                i++;
+                }
+              commentTarget = vtkstrndup(&line[j], i-j);
+              /* remove this line from the comment */
+              n = 0;
+              }
+            }
+          }
+        }
+      }
+    else if (commentState == DoxygenComment)
+      {
+      return;
+      }
+    if (commentState != type)
+      {
+      setCommentState(type);
+      }
+    if (t != DOX_COMMAND_OTHER)
+      {
+      commentType = t;
+      }
+    }
+  else if (type == TrailingComment)
+    {
+    if (commentState != type)
+      {
+      setCommentState(type);
+      }
+    }
+  else if (commentState == 0 ||
+           commentState == StickyComment ||
+           commentState == ClosedComment)
+    {
+    clearComment();
+    return;
+    }
+
+  if (commentText == NULL)
+    {
+    commentAllocatedLength = n+80;
+    commentText = (char *)malloc(commentAllocatedLength);
+    commentLength = 0;
+    commentText[0] = '\0';
+    }
+  else if (commentLength + n + 2 > commentAllocatedLength)
+    {
+    commentAllocatedLength = commentAllocatedLength + commentLength + n + 2;
+    commentText = (char *)realloc(commentText, commentAllocatedLength);
+    if (!commentText)
+      {
+      fprintf(stderr, "Wrapping: out of memory\n");
+      exit(1);
+      }
+    }
+
+  if (n > 0)
+    {
+    memcpy(&commentText[commentLength], line, n);
+    }
+  commentLength += n;
+  commentText[commentLength++] = '\n';
+  commentText[commentLength] = '\0';
+}
+
+/* Store a doxygen comment */
+void storeComment()
+{
+  CommentInfo *info = (CommentInfo *)malloc(sizeof(CommentInfo));
+  vtkParse_InitComment(info);
+  info->Type = commentType;
+  info->Name = commentTarget;
+  info->Comment = vtkstrdup(getComment());
+
+  if (commentType >= DOX_COMMAND_DEFGROUP)
+    {
+    /* comment has no scope, it is global to the project */
+    vtkParse_AddCommentToNamespace(data->Contents, info);
+    }
+  else
+    {
+    /* comment is scoped to current namespace */
+    if (currentClass)
+      {
+      vtkParse_AddCommentToClass(currentClass, info);
+      }
+    else
+      {
+      vtkParse_AddCommentToNamespace(currentNamespace, info);
+      }
+    }
+}
+
+/* Apply a doxygen trailing comment to the previous item */
+void applyComment(ClassInfo *cls)
+{
+  int i;
+  ItemInfo *item;
+  const char *comment = vtkstrdup(getComment());
+
+  i = cls->NumberOfItems;
+  if (i > 0)
+    {
+    item = &cls->Items[--i];
+    if (item->Type == VTK_NAMESPACE_INFO)
+      {
+      cls->Namespaces[item->Index]->Comment = comment;
+      }
+    else if (item->Type == VTK_CLASS_INFO ||
+             item->Type == VTK_STRUCT_INFO ||
+             item->Type == VTK_UNION_INFO)
+      {
+      cls->Classes[item->Index]->Comment = comment;
+      }
+    else if (item->Type == VTK_ENUM_INFO)
+      {
+      cls->Enums[item->Index]->Comment = comment;
+      }
+    else if (item->Type == VTK_FUNCTION_INFO)
+      {
+      cls->Functions[item->Index]->Comment = comment;
+      }
+    else if (item->Type == VTK_VARIABLE_INFO)
+      {
+      cls->Variables[item->Index]->Comment = comment;
+      }
+    else if (item->Type == VTK_CONSTANT_INFO)
+      {
+      cls->Constants[item->Index]->Comment = comment;
+      }
+    else if (item->Type == VTK_TYPEDEF_INFO)
+      {
+      cls->Typedefs[item->Index]->Comment = comment;
+      }
+    else if (item->Type == VTK_USING_INFO)
+      {
+      cls->Usings[item->Index]->Comment = comment;
+      }
+    }
+}
+
+/* This is called when a comment block ends */
+void closeComment()
+{
+  const char *cp;
+  size_t l;
+
+  switch (commentState)
+    {
+    case ClosedComment:
+      clearComment();
+      break;
+    case NormalComment:
+      /* Make comment persist until a new comment starts */
+      commentState = StickyComment;
+      break;
+    case NameComment:
+      /* For NameComment, strip the comment */
+      cp = getComment();
+      l = strlen(cp);
+      while (l > 0 &&
+             (cp[l-1] == '\n' || cp[l-1] == '\r' || cp[l-1] == ' '))
+        {
+        l--;
+        }
+      data->NameComment = vtkstrndup(cp, l);
+      clearComment();
+      break;
+    case DescriptionComment:
+      data->Description = vtkstrdup(getComment());
+      clearComment();
+      break;
+    case SeeAlsoComment:
+      data->SeeAlso = vtkstrdup(getComment());
+      clearComment();
+      break;
+    case CaveatsComment:
+      data->Caveats = vtkstrdup(getComment());
+      clearComment();
+      break;
+    case DoxygenComment:
+      if (commentType == DOX_COMMAND_OTHER)
+        {
+        /* Apply only to next item unless within a member group */
+        commentState = (commentMemberGroup ? StickyComment : ClosedComment);
+        }
+      else
+        {
+        /* Comment might not apply to next item, so store it */
+        storeComment();
+        clearComment();
+        }
+      break;
+    case TrailingComment:
+      if (currentClass)
+        {
+        applyComment(currentClass);
+        }
+      else
+        {
+        applyComment(currentNamespace);
+        }
+      clearComment();
+      break;
+    }
+}
+
+/* This is called when a blank line occurs in the header file */
+void commentBreak()
+{
+  if (!commentMemberGroup && commentState == StickyComment)
+    {
+    clearComment();
+    }
+  else if (commentState == DoxygenComment)
+    {
+    /* blank lines only end targeted doxygen comments */
+    if (commentType != DOX_COMMAND_OTHER)
+      {
+      closeComment();
+      }
+    }
+  else
+    {
+    /* blank lines end VTK comments */
+    closeComment();
+    }
+}
+
+/* This is called when doxygen @{ or @} are encountered */
+void setCommentMemberGroup(int g)
+{
+  commentMemberGroup = g;
+  clearComment();
+}
+
+/* Assign comments to the items that they apply to */
+void assignComments(ClassInfo *cls)
+{
+  int i, j;
+  int t;
+  const char *name;
+  const char *comment;
+
+  for (i = 0; i < cls->NumberOfComments; i++)
+    {
+    t = cls->Comments[i]->Type;
+    name = cls->Comments[i]->Name;
+    comment = cls->Comments[i]->Comment;
+    /* find the item the comment applies to */
+    if (t == DOX_COMMAND_CLASS ||
+        t == DOX_COMMAND_STRUCT ||
+        t == DOX_COMMAND_UNION)
+      {
+      for (j = 0; j < cls->NumberOfClasses; j++)
+        {
+        if (cls->Classes[j]->Name && name &&
+            strcmp(cls->Classes[j]->Name, name) == 0)
+          {
+          cls->Classes[j]->Comment = comment;
+          break;
+          }
+        }
+      }
+    else if (t == DOX_COMMAND_ENUM)
+      {
+      for (j = 0; j < cls->NumberOfEnums; j++)
+        {
+        if (cls->Enums[j]->Name && name &&
+            strcmp(cls->Enums[j]->Name, name) == 0)
+          {
+          cls->Enums[j]->Comment = comment;
+          break;
+          }
+        }
+      }
+    else if (t == DOX_COMMAND_TYPEDEF)
+      {
+      for (j = 0; j < cls->NumberOfTypedefs; j++)
+        {
+        if (cls->Typedefs[j]->Name && name &&
+            strcmp(cls->Typedefs[j]->Name, name) == 0)
+          {
+          cls->Typedefs[j]->Comment = comment;
+          break;
+          }
+        }
+      }
+    else if (t == DOX_COMMAND_FN)
+      {
+      for (j = 0; j < cls->NumberOfFunctions; j++)
+        {
+        if (cls->Functions[j]->Name && name &&
+            strcmp(cls->Functions[j]->Name, name) == 0)
+          {
+          cls->Functions[j]->Comment = comment;
+          break;
+          }
+        }
+      }
+    else if (t == DOX_COMMAND_VAR)
+      {
+      for (j = 0; j < cls->NumberOfVariables; j++)
+        {
+        if (cls->Variables[j]->Name && name &&
+            strcmp(cls->Variables[j]->Name, name) == 0)
+          {
+          cls->Variables[j]->Comment = comment;
+          break;
+          }
+        }
+      for (j = 0; j < cls->NumberOfConstants; j++)
+        {
+        if (cls->Constants[j]->Name && name &&
+            strcmp(cls->Constants[j]->Name, name) == 0)
+          {
+          cls->Constants[j]->Comment = comment;
+          break;
+          }
+        }
+      }
+    else if (t == DOX_COMMAND_NAMESPACE)
+      {
+      for (j = 0; j < cls->NumberOfNamespaces; j++)
+        {
+        if (cls->Namespaces[j]->Name && name &&
+            strcmp(cls->Namespaces[j]->Name, name) == 0)
+          {
+          cls->Namespaces[j]->Comment = comment;
+          break;
+          }
+        }
+      }
+    }
+
+  /* recurse into child classes */
+  for (i = 0; i < cls->NumberOfClasses; i++)
+    {
+    if (cls->Classes[i])
+      {
+      assignComments(cls->Classes[i]);
+      }
+    }
+
+  /* recurse into child namespaces */
+  for (i = 0; i < cls->NumberOfNamespaces; i++)
+    {
+    if (cls->Namespaces[i])
+      {
+      assignComments(cls->Namespaces[i]);
+      }
+    }
+}
 
 /*----------------------------------------------------------------
  * Macros
@@ -1164,7 +1608,7 @@ void prepend_scope(char *cp, const char *arg)
   n = strlen(arg);
   i = m;
   while (i > 0 &&
-         (vtkParse_CharType(cp[i-1], CPRE_IDGIT) ||
+         (vtkParse_CharType(cp[i-1], CPRE_XID) ||
           cp[i-1] == ':' || cp[i-1] == '>'))
     {
     i--;
@@ -1283,9 +1727,9 @@ unsigned int add_indirection_to_array(unsigned int type)
 /* Expect five shift-reduce conflicts from opt_final (final classes) */
 %expect 5
 
-/* Expect 120 reduce/reduce conflicts, these can be cleared by removing
+/* Expect 121 reduce/reduce conflicts, these can be cleared by removing
    either '<' or angle_brackets_sig from constant_expression_item. */
-%expect-rr 120
+%expect-rr 121
 
 /* The parser will shift/reduce values <str> or <integer>, where
    <str> is for IDs and <integer> is for types, modifiers, etc. */
@@ -1320,6 +1764,7 @@ unsigned int add_indirection_to_array(unsigned int type)
 %token <str> STRING_LITERAL
 %token <str> INT_LITERAL
 %token <str> HEX_LITERAL
+%token <str> BIN_LITERAL
 %token <str> OCT_LITERAL
 %token <str> FLOAT_LITERAL
 %token <str> CHAR_LITERAL
@@ -1503,6 +1948,7 @@ template_declaration:
   | template_head nested_variable_initialization
   | template_head template_declaration
   | template_head alias_declaration
+  | template_head variable_declaration
 
 explicit_instantiation:
     EXTERN TEMPLATE ignored_item_no_angle ignored_expression ';'
@@ -1641,6 +2087,7 @@ template_member_declaration:
   | template_head method_definition
   | template_head template_member_declaration
   | template_head alias_declaration
+  | template_head variable_declaration
 
 friend_declaration:
     FRIEND ignored_class
@@ -1736,8 +2183,8 @@ enumerator_list:
   | enumerator_list ',' enumerator_definition
 
 enumerator_definition:
-  | simple_id { add_enum($<str>1, NULL); }
-  | simple_id '=' { postSig("="); markSig(); }
+  | simple_id { closeComment(); add_enum($<str>1, NULL); }
+  | simple_id '=' { postSig("="); markSig(); closeComment(); }
     constant_expression { chopSig(); add_enum($<str>1, copySig()); }
 
 /*
@@ -1812,9 +2259,16 @@ typedef_declarator_id:
 
       handle_complex_type(item, getType(), $<integer>1, getSig());
 
+      if (currentTemplate)
+        {
+        item->Template = currentTemplate;
+        currentTemplate = NULL;
+        }
+
       if (getVarName())
         {
         item->Name = getVarName();
+        item->Comment = vtkstrdup(getComment());
         }
 
       if (item->Class == NULL)
@@ -1866,6 +2320,7 @@ alias_declaration:
       handle_complex_type(item, getType(), $<integer>6, copySig());
 
       item->Name = $<str>2;
+      item->Comment = vtkstrdup(getComment());
 
       if (currentTemplate)
         {
@@ -1921,13 +2376,13 @@ template_parameter:
     { add_template_parameter(0, $<integer>3, copySig()); }
     opt_template_parameter_initializer
   | { pushTemplate(); markSig(); }
-    template_head CLASS { postSig("class "); }
+    template_head class_or_typename
     direct_abstract_declarator
     {
       int i;
       TemplateInfo *newTemplate = currentTemplate;
       popTemplate();
-      add_template_parameter(0, $<integer>5, copySig());
+      add_template_parameter(0, $<integer>4, copySig());
       i = currentTemplate->NumberOfParameters-1;
       currentTemplate->Parameters[i]->Template = newTemplate;
     }
@@ -2226,7 +2681,14 @@ init_declarator_id:
 
       handle_complex_type(var, type, $<integer>1, getSig());
 
+      if (currentTemplate)
+        {
+        var->Template = currentTemplate;
+        currentTemplate = NULL;
+        }
+
       var->Name = getVarName();
+      var->Comment = vtkstrdup(getComment());
 
       if (getVarValue())
         {
@@ -2237,7 +2699,11 @@ init_declarator_id:
       if ((type & VTK_PARSE_TYPEDEF) != 0)
         {
         var->ItemType = VTK_TYPEDEF_INFO;
-        if (currentClass)
+        if (var->Class == NULL)
+          {
+          vtkParse_FreeValue(var);
+          }
+        else if (currentClass)
           {
           vtkParse_AddTypedefToClass(currentClass, var);
           }
@@ -2385,6 +2851,7 @@ bitfield_size:
     OCT_LITERAL
   | INT_LITERAL
   | HEX_LITERAL
+  | BIN_LITERAL
 
 opt_array_decorator_seq:
     { clearArray(); }
@@ -3126,6 +3593,7 @@ literal:
     OCT_LITERAL
   | INT_LITERAL
   | HEX_LITERAL
+  | BIN_LITERAL
   | FLOAT_LITERAL
   | CHAR_LITERAL
   | STRING_LITERAL
@@ -3173,7 +3641,7 @@ common_bracket_item_no_scope_operator:
           postSig(" ");
           }
         postSig($<str>1);
-        if (vtkParse_CharType(c1, (CPRE_IDGIT|CPRE_QUOTE)) ||
+        if (vtkParse_CharType(c1, (CPRE_XID|CPRE_QUOTE)) ||
             c1 == ')' || c1 == ']')
           {
           postSig(" ");
@@ -3198,7 +3666,7 @@ common_bracket_item_no_scope_operator:
       cp = getSig();
       l = getSigLength();
       if (l != 0) { c1 = cp[l-1]; }
-      while (vtkParse_CharType(c1, CPRE_IDGIT) && l != 0)
+      while (vtkParse_CharType(c1, CPRE_XID) && l != 0)
         {
         --l;
         c1 = cp[l-1];
@@ -3428,15 +3896,24 @@ void start_class(const char *classname, int is_struct_or_union)
     currentClass->ItemType = VTK_UNION_INFO;
     }
 
-  if (classname && classname[strlen(classname)-1] != '>')
+  if (classname && classname[0] != '\0')
     {
-    if (outerClass)
+    /* if name of class being defined contains "::" or "<..>", then skip it */
+    const char *cp = classname;
+    while (*cp != '\0' && *cp != ':' && *cp != '>')
       {
-      vtkParse_AddClassToClass(outerClass, currentClass);
+      cp++;
       }
-    else
+    if (*cp == '\0')
       {
-      vtkParse_AddClassToNamespace(currentNamespace, currentClass);
+      if (outerClass)
+        {
+        vtkParse_AddClassToClass(outerClass, currentClass);
+        }
+      else
+        {
+        vtkParse_AddClassToNamespace(currentNamespace, currentClass);
+        }
       }
     }
 
@@ -3538,6 +4015,7 @@ void start_enum(const char *name, int is_scoped,
     item = (EnumInfo *)malloc(sizeof(EnumInfo));
     vtkParse_InitEnum(item);
     item->Name = name;
+    item->Comment = vtkstrdup(getComment());
     item->Access = access_level;
 
     if (currentClass)
@@ -3781,13 +4259,7 @@ unsigned int guess_constant_type(const char *valstring)
           }
         else
           {
-#if defined(VTK_TYPE_USE_LONG_LONG)
           return VTK_PARSE_UNSIGNED_LONG_LONG;
-#elif defined(VTK_TYPE_USE___INT64)
-          return VTK_PARSE_UNSIGNED___INT64;
-#else
-          return VTK_PARSE_UNSIGNED_LONG;
-#endif
           }
         }
       else
@@ -3798,13 +4270,7 @@ unsigned int guess_constant_type(const char *valstring)
           }
         else
           {
-#if defined(VTK_TYPE_USE_LONG_LONG)
           return VTK_PARSE_LONG_LONG;
-#elif defined(VTK_TYPE_USE___INT64)
-          return VTK_PARSE___INT64;
-#else
-          return VTK_PARSE_LONG;
-#endif
           }
         }
       }
@@ -3821,6 +4287,7 @@ void add_constant(const char *name, const char *value,
   vtkParse_InitValue(con);
   con->ItemType = VTK_CONSTANT_INFO;
   con->Name = name;
+  con->Comment = vtkstrdup(getComment());
   con->Value = value;
   con->Type = type;
   con->Class = type_class(type, typeclass);
@@ -4649,6 +5116,9 @@ FileInfo *vtkParse_ParseFile(
     }
   free(main_class);
 
+  /* assign doxygen comments to their targets */
+  assignComments(data->Contents);
+
   vtkParsePreprocess_Free(preprocessor);
   preprocessor = NULL;
   macroName = NULL;
@@ -4781,8 +5251,8 @@ void vtkParse_DefineMacro(const char *name, const char *definition)
     definition = "";
     }
 
-  l = n + strlen(definition) + 3;
-  cp = (char *)malloc(l);
+  l = n + strlen(definition) + 2;
+  cp = (char *)malloc(l + 1);
   cp[0] = 'D';
   strncpy(&cp[1], name, n);
   cp[n+1] = '\0';

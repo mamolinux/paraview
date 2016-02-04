@@ -558,14 +558,15 @@ bool vtkExtractCTHPart::ExtractContourOnBlock(
 
   vtkPolyData* output =
     vtkPolyData::SafeDownCast(contourer->GetOutputDataObject(0));
-  if (!output && output->GetNumberOfPoints()== 0)
+  if (!output || output->GetNumberOfPoints()== 0)
     {
     return true;
     }
-  if (!this->RemoveGhostCells &&
-    output->GetCellData()->GetArray("vtkGhostLevels"))
+  if (!this->RemoveGhostCells)
     {
-    output->GetCellData()->GetArray("vtkGhostLevels")->SetName("OriginalGhostLevels");
+    // BUG #14291. Rather than renaming the array, we remove the GhostArray
+    // from the output since it may not be present on all ranks and will cause array count mismatch
+    output->GetCellData()->RemoveArray(vtkDataSetAttributes::GhostArrayName());
     }
 
   fragments.push_back(output);
@@ -591,7 +592,7 @@ void vtkExtractCTHPart::ExtractExteriorSurface(
   input->GetExtent(ext);
   input->GetExtent(originalExtents);
 
-//  vtkUnsignedCharArray *ghostArray=static_cast<vtkUnsignedCharArray *>(input->GetCellData()->GetArray("vtkGhostLevels"));
+//  vtkUnsignedCharArray *ghostArray=static_cast<vtkUnsignedCharArray *>(input->GetCellData()->GetArray(vtkDataSetAttributes::GhostArrayName()));
 
   // bounds without taking ghost cells into account
   double bounds[6];
