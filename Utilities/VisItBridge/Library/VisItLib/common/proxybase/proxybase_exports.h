@@ -1,8 +1,8 @@
 /*****************************************************************************
 *
-* Copyright (c) 2000 - 2010, Lawrence Livermore National Security, LLC
+* Copyright (c) 2000 - 2013, Lawrence Livermore National Security, LLC
 * Produced at the Lawrence Livermore National Laboratory
-* LLNL-CODE-400124
+* LLNL-CODE-442911
 * All rights reserved.
 *
 * This file is  part of VisIt. For  details, see https://visit.llnl.gov/.  The
@@ -39,12 +39,17 @@
 #ifndef PROXYBASE_EXPORTS_H
 #define PROXYBASE_EXPORTS_H
 
-#if defined(WIN32) && defined(VISIT_BUILD_SHARED_LIBS)
-# if defined(PROXYBASE_EXPORTS) || defined(visitcommon_EXPORTS)
+#if defined(WIN32)
+#if defined(VISIT_BUILD_SHARED_LIBS)
+# if defined(visitcommon_EXPORTS)
 #   define PROXYBASE_API __declspec(dllexport)
 # else
 #   define PROXYBASE_API __declspec(dllimport)
-# endif
+# endif // _EXPORTS
+#else
+#   define PROXYBASE_API
+#endif // SHARED_LIBS
+
 # if defined(_MSC_VER)
 // Turn off warning about lack of DLL interface
 #   pragma warning(disable:4251)
@@ -53,12 +58,13 @@
 // Turn off warning about identifier truncation
 #   pragma warning(disable:4786)
 # endif
-#else
+
+#else //WIN32
 # if __GNUC__ >= 4 && (defined(PROXYBASE_EXPORTS) || defined(visitcommon_EXPORTS))
 #   define PROXYBASE_API __attribute__ ((visibility("default")))
 # else
 #   define PROXYBASE_API /* hidden by default */
 # endif
-#endif
+#endif //WIN32
 
 #endif

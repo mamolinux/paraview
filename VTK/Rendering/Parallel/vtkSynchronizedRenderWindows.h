@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile$
+  Module:    vtkSynchronizedRenderWindows.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,8 +18,8 @@
 // vtkSynchronizedRenderWindows is used to synchronize render windows across
 // processes for parallel rendering.
 
-#ifndef __vtkSynchronizedRenderWindows_h
-#define __vtkSynchronizedRenderWindows_h
+#ifndef vtkSynchronizedRenderWindows_h
+#define vtkSynchronizedRenderWindows_h
 
 #include "vtkRenderingParallelModule.h" // For export macro
 #include "vtkObject.h"

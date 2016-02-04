@@ -61,6 +61,7 @@ set (Module_SRCS
   vtkPVPluginsInformation.cxx
   vtkPVPluginTracker.cxx
   vtkPVProgressHandler.cxx
+  vtkPVPythonInformation.cxx
   vtkPVPythonModule.cxx
   vtkPVPythonOptions.cxx
   vtkPVPythonPluginInterface.cxx
@@ -76,12 +77,20 @@ set (Module_SRCS
   vtkSession.cxx
   vtkSessionIterator.cxx
   vtkTCPNetworkAccessManager.cxx
+  vtkEnvironmentAnnotationFilter.cxx
 )
 
+set(PARAVIEW_PLUGIN_LOADER_PATHS ""
+  CACHE STRING "Extra paths to search for plugins")
+mark_as_advanced(PARAVIEW_PLUGIN_LOADER_PATHS)
+if (PARAVIEW_PLUGIN_LOADER_PATHS)
+  set_source_files_properties(vtkPVPluginLoader.cxx
+    PROPERTIES
+      COMPILE_DEFINITIONS PARAVIEW_PLUGIN_LOADER_PATHS=\"${PARAVIEW_PLUGIN_LOADER_PATHS}\")
+endif ()
 
 if (PARAVIEW_ENABLE_PYTHON)
   list(APPEND Module_SRCS
-    vtkPythonAnimationCue.cxx
     vtkPythonExtractSelection.cxx
     vtkPythonProgrammableFilter.cxx
     vtkPythonAnnotationFilter.cxx
@@ -112,10 +121,20 @@ set_source_files_properties(
   vtkSession
   ABSTRACT)
 
+if(VTK_USE_OFFSCREEN_EGL)
+  set_source_files_properties(
+    vtkPVOptions.cxx
+    PROPERTIES
+    COMPILE_DEFINITIONS VTK_USE_OFFSCREEN_EGL)
+endif()
+
+if(PARAVIEW_USE_MPI)
+  include(vtkMPI)
+endif()
+
 # Use a custom hints file for this module.
 set(${vtk-module}_WRAP_HINTS "${CMAKE_CURRENT_SOURCE_DIR}/hints")
 vtk_module_library(vtkPVClientServerCoreCore ${Module_SRCS})
 if(PARAVIEW_USE_MPI)
-  include(vtkMPI)
   vtk_mpi_link(${vtk-module})
 endif()

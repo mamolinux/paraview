@@ -40,8 +40,7 @@ vtkProbeFilter::vtkProbeFilter()
 {
   this->SpatialMatch = 0;
   this->ValidPoints = vtkIdTypeArray::New();
-  this->MaskPoints = vtkCharArray::New();
-  this->MaskPoints->SetNumberOfComponents(1);
+  this->MaskPoints = NULL;
   this->SetNumberOfInputPorts(2);
   this->ValidPointMaskArrayName = 0;
   this->SetValidPointMaskArrayName("vtkValidPointMask");
@@ -55,13 +54,19 @@ vtkProbeFilter::vtkProbeFilter()
 
   this->PassCellArrays = 0;
   this->PassPointArrays = 0;
+  this->PassFieldArrays = 1;
+  this->Tolerance = 1.0;
+  this->ComputeTolerance = 1;
 }
 
 //----------------------------------------------------------------------------
 vtkProbeFilter::~vtkProbeFilter()
 {
-  this->MaskPoints->Delete();
-  this->MaskPoints = 0;
+  if (this->MaskPoints)
+    {
+    this->MaskPoints->Delete();
+    this->MaskPoints = 0;
+    }
   this->ValidPoints->Delete();
   this->ValidPoints = NULL;
   this->SetValidPointMaskArrayName(0);
@@ -120,6 +125,14 @@ int vtkProbeFilter::RequestData(
 
   this->Probe(input, source, output);
 
+  this->PassAttributeData(input, source, output);
+  return 1;
+}
+
+//----------------------------------------------------------------------------
+void vtkProbeFilter::PassAttributeData(
+  vtkDataSet* input, vtkDataObject* vtkNotUsed(source), vtkDataSet* output)
+{
   // copy point data arrays
   if (this->PassPointArrays)
     {
@@ -140,7 +153,14 @@ int vtkProbeFilter::RequestData(
       }
     }
 
-  return 1;
+  if (this->PassFieldArrays)
+    {
+    // nothing to do, vtkDemandDrivenPipeline takes care of that.
+    }
+  else
+    {
+    output->GetFieldData()->Initialize();
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -174,6 +194,15 @@ void vtkProbeFilter::InitializeForProbing(vtkDataSet* input,
   // Initialize valid points/mask points arrays.
   this->NumberOfValidPoints = 0;
   this->ValidPoints->Allocate(numPts);
+  // if this is repeatedly called by the pipeline for a composite mesh,
+  // you need a new array for each block
+  // (that is you need to reinitialize the object)
+  if (this->MaskPoints)
+    {
+    this->MaskPoints->Delete();
+    }
+  this->MaskPoints = vtkCharArray::New();
+  this->MaskPoints->SetNumberOfComponents(1);
   this->MaskPoints->SetNumberOfTuples(numPts);
   this->MaskPoints->FillComponent(0, 0);
   this->MaskPoints->SetName(this->ValidPointMaskArrayName?
@@ -213,12 +242,28 @@ void vtkProbeFilter::InitializeForProbing(vtkDataSet* input,
 }
 
 //----------------------------------------------------------------------------
+void vtkProbeFilter::DoProbing(vtkDataSet *input, int srcIdx, vtkDataSet *source,
+                               vtkDataSet *output)
+{
+  if (vtkImageData::SafeDownCast(input))
+    {
+    vtkImageData *inImage = vtkImageData::SafeDownCast(input);
+    vtkImageData *outImage = vtkImageData::SafeDownCast(output);
+    this->ProbePointsImageData(inImage, srcIdx, source, outImage);
+    }
+  else
+    {
+    this->ProbeEmptyPoints(input, srcIdx, source, output);
+    }
+}
+
+//----------------------------------------------------------------------------
 void vtkProbeFilter::Probe(vtkDataSet *input, vtkDataSet *source,
                            vtkDataSet *output)
 {
   this->BuildFieldList(source);
   this->InitializeForProbing(input, output);
-  this->ProbeEmptyPoints(input, 0, source, output);
+  this->DoProbing(input, 0, source, output);
 }
 
 //----------------------------------------------------------------------------
@@ -256,30 +301,37 @@ void vtkProbeFilter::ProbeEmptyPoints(vtkDataSet *input,
 
   char* maskArray = this->MaskPoints->GetPointer(0);
 
-  // Use tolerance as a function of size of source data
-  //
-  tol2 = source->GetLength();
-  tol2 = tol2 ? tol2*tol2 / 1000.0 : 0.001;
-
-  // the actual sampling rate needs to be considered for a
-  // more appropriate / accurate selection of the tolerance.
-  // Otherwise the tolerance simply determined above might be
-  // so large as to cause incorrect cell location
-  double bounds[6];
-  source->GetBounds(bounds);
-  double minRes = 10000000000.0;
-  double axisRes[3];
-  for ( int  i = 0;  i < 3;  i ++ )
+  if (this->ComputeTolerance)
     {
-    axisRes[i] = ( bounds[i * 2 + 1] - bounds[i * 2] ) / numPts;
-    if ( (axisRes[i] > 0.0) && (axisRes[i] < minRes) )
-      minRes = axisRes[i];
-    }
-  double minRes2 = minRes * minRes;
-  tol2 = tol2 > minRes2 ? minRes2 : tol2;
+    // Use tolerance as a function of size of source data
+    //
+    tol2 = source->GetLength();
+    tol2 = (tol2 != 0.0) ? tol2*tol2 / 1000.0 : 0.001;
 
-  // Don't go below epsilon for a double
-  tol2 = (tol2 < VTK_DBL_EPSILON) ? VTK_DBL_EPSILON : tol2;
+    // the actual sampling rate needs to be considered for a
+    // more appropriate / accurate selection of the tolerance.
+    // Otherwise the tolerance simply determined above might be
+    // so large as to cause incorrect cell location
+    double bounds[6];
+    source->GetBounds(bounds);
+    double minRes = 10000000000.0;
+    double axisRes[3];
+    for ( int  i = 0;  i < 3;  i ++ )
+      {
+      axisRes[i] = ( bounds[i * 2 + 1] - bounds[i * 2] ) / numPts;
+      if ( (axisRes[i] > 0.0) && (axisRes[i] < minRes) )
+        minRes = axisRes[i];
+      }
+    double minRes2 = minRes * minRes;
+    tol2 = tol2 > minRes2 ? minRes2 : tol2;
+
+    // Don't go below epsilon for a double
+    tol2 = (tol2 < VTK_DBL_EPSILON) ? VTK_DBL_EPSILON : tol2;
+    }
+  else
+    {
+    tol2 = this->Tolerance * this->Tolerance;
+    }
 
   // Loop over all input points, interpolating source data
   //
@@ -363,6 +415,173 @@ void vtkProbeFilter::ProbeEmptyPoints(vtkDataSet *input,
     }
 }
 
+static void GetPointIdsInRange(double rangeMin, double rangeMax, double start,
+  double stepsize, int numSteps, int &minid, int &maxid)
+{
+  if (stepsize == 0)
+    {
+    minid = maxid = 0;
+    return;
+    }
+
+  minid = vtkMath::Ceil((rangeMin - start)/stepsize);
+  if (minid < 0)
+    {
+    minid = 0;
+    }
+
+  maxid = vtkMath::Floor((rangeMax - start)/stepsize);
+  if (maxid > numSteps-1)
+    {
+    maxid = numSteps-1;
+    }
+}
+
+//----------------------------------------------------------------------------
+void vtkProbeFilter::ProbePointsImageData(vtkImageData *input,
+  int srcIdx, vtkDataSet *source, vtkImageData *output)
+{
+  double pcoords[3], *weights;
+  double fastweights[256];
+  std::vector<double> dynamicweights;
+
+  // lets use a stack allocated array if possible for performance reasons
+  int mcs = source->GetMaxCellSize();
+  if (mcs<=256)
+    {
+    weights = fastweights;
+    }
+  else
+    {
+    dynamicweights.resize(mcs);
+    weights = &dynamicweights[0];
+    }
+
+  vtkPointData *pd = source->GetPointData();
+  vtkCellData *cd = source->GetCellData();
+
+  vtkIdType numPts = input->GetNumberOfPoints();
+  vtkPointData *outPD = output->GetPointData();
+
+  char* maskArray = this->MaskPoints->GetPointer(0);
+
+  //----------------------------------------
+  double spacing[3];
+  input->GetSpacing(spacing);
+  int extent[6];
+  input->GetExtent(extent);
+  int dim[3];
+  input->GetDimensions(dim);
+  double start[3];
+  input->GetOrigin(start);
+  start[0] += static_cast<double>(extent[0]) * spacing[0];
+  start[1] += static_cast<double>(extent[2]) * spacing[1];
+  start[2] += static_cast<double>(extent[4]) * spacing[2];
+
+  vtkIdType numSrcCells = source->GetNumberOfCells();
+  vtkIdType progressInterval = numSrcCells/20 + 1;
+
+  // Loop over all source cells
+  int abort = 0;
+  for (vtkIdType cellId = 0; cellId < numSrcCells && !abort; cellId++)
+  {
+    if ( !(cellId % progressInterval) )
+      {
+      this->UpdateProgress(static_cast<double>(cellId)/numSrcCells);
+      abort = GetAbortExecute();
+      }
+
+    vtkCell * cell = source->GetCell(cellId);
+
+    // get coordinates of sampling grids
+    double cellBounds[6];
+    cell->GetBounds(cellBounds);
+
+    int idxBounds[6];
+    GetPointIdsInRange(cellBounds[0], cellBounds[1], start[0], spacing[0],
+      dim[0], idxBounds[0], idxBounds[1]);
+    GetPointIdsInRange(cellBounds[2], cellBounds[3], start[1], spacing[1],
+      dim[1], idxBounds[2], idxBounds[3]);
+    GetPointIdsInRange(cellBounds[4], cellBounds[5], start[2], spacing[2],
+      dim[2], idxBounds[4], idxBounds[5]);
+
+    if ((idxBounds[1] - idxBounds[0]) < 0 ||
+        (idxBounds[3] - idxBounds[2]) < 0 ||
+        (idxBounds[5] - idxBounds[4]) < 0)
+      {
+      continue;
+      }
+
+    for (int iz=idxBounds[4]; iz<=idxBounds[5]; iz++)
+      {
+      double p[3];
+      p[2] = start[2] + iz*spacing[2];
+      for (int iy=idxBounds[2]; iy<=idxBounds[3]; iy++)
+        {
+        p[1] = start[1] + iy*spacing[1];
+        for (int ix=idxBounds[0]; ix<=idxBounds[1]; ix++)
+          {
+          // For each grid point within the cell bound, interpolate values
+          p[0] = start[0] + ix*spacing[0];
+
+          double closestPoint[3];
+          double dist2;
+          int subId;
+          int inside = cell->EvaluatePosition(p, closestPoint, subId, pcoords,
+            dist2, weights);
+
+          // Ensure the point really falls in the cell. Prevents extrapolation.
+          for (int k=0; k<cell->GetNumberOfPoints(); k++)
+            {
+            if (weights[k]<0)
+              {
+              inside=0;
+              break;
+              }
+            }
+
+          if (inside && (dist2==0)) // ensure it's inside the cell
+            {
+            vtkIdType ptId = ix + dim[0]*(iy + dim[1]*iz);
+
+            // Interpolate the point data
+            outPD->InterpolatePoint((*this->PointList), pd, srcIdx, ptId,
+              cell->PointIds, weights);
+
+            // Assign cell data
+            vtkVectorOfArrays::iterator iter;
+            for (iter = this->CellArrays->begin();
+               iter != this->CellArrays->end(); ++iter)
+              {
+              vtkDataArray* inArray = cd->GetArray((*iter)->GetName());
+              if (inArray)
+                {
+                outPD->CopyTuple(inArray, *iter, cellId, ptId);
+                }
+              }
+
+            maskArray[ptId] = static_cast<char>(1);
+            }
+          }
+        }
+      }
+    }
+
+  // populate ValidPoints
+  for (vtkIdType i = 0; i < numPts; ++i)
+    {
+    if (maskArray[i])
+      {
+      this->ValidPoints->InsertNextValue(i);
+      this->NumberOfValidPoints++;
+      }
+    else if (this->UseNullPoint)
+      {
+      outPD->NullPoint(i);
+      }
+    }
+}
+
 //----------------------------------------------------------------------------
 int vtkProbeFilter::RequestInformation(
   vtkInformation *vtkNotUsed(request),
@@ -382,49 +601,6 @@ int vtkProbeFilter::RequestInformation(
   outInfo->Set(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(),
                inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT()),
                6);
-  outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(),
-               inInfo->Get(
-                 vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES()));
-
-  // Special case for ParaView.
-  if (this->SpatialMatch == 2)
-    {
-    outInfo->Set(
-      vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(),
-      sourceInfo->Get(
-        vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES()));
-    }
-
-  if (this->SpatialMatch == 1)
-    {
-    int m1 =
-      inInfo->Get(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES());
-    int m2 =
-      sourceInfo->Get(
-        vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES());
-    if (m1 < 0 && m2 < 0)
-      {
-      outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(),
-                   -1);
-      }
-    else
-      {
-      if (m1 < -1)
-        {
-        m1 = VTK_INT_MAX;
-        }
-      if (m2 < -1)
-        {
-        m2 = VTK_INT_MAX;
-        }
-      if (m2 < m1)
-        {
-        m1 = m2;
-        }
-      outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(),
-                   m1);
-      }
-    }
 
   // A variation of the bug fix from John Biddiscombe.
   // Make sure that the scalar type and number of components
@@ -554,4 +730,6 @@ void vtkProbeFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "ValidPointMaskArrayName: " << (this->ValidPointMaskArrayName?
     this->ValidPointMaskArrayName : "vtkValidPointMask") << "\n";
   os << indent << "ValidPoints: " << this->ValidPoints << "\n";
+  os << indent << "PassFieldArrays: "
+     << (this->PassFieldArrays? "On" : " Off") << "\n";
 }

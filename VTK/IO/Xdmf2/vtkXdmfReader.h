@@ -3,8 +3,6 @@
   Program:   Visualization Toolkit
   Module:    vtkXdmfReader.h
   Language:  C++
-  Date:      $Date$
-  Version:   $Revision$
 
   Copyright (c) 1993-2002 Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -30,11 +28,12 @@
 // .SECTION See Also
 // vtkDataReader
 
-#ifndef __vtkXdmfReader_h
-#define __vtkXdmfReader_h
+#ifndef vtkXdmfReader_h
+#define vtkXdmfReader_h
 
 #include "vtkIOXdmf2Module.h" // For export macro
 #include "vtkDataReader.h"
+#include <map> // for caching
 
 class vtkXdmfArraySelection;
 class vtkXdmfDocument;
@@ -140,6 +139,21 @@ public:
   virtual vtkGraph* GetSIL();
 
 //BTX
+  class XdmfDataSetTopoGeoPath
+  {
+  public:
+    XdmfDataSetTopoGeoPath() : dataset(0), topologyPath(), geometryPath() {}
+    vtkDataSet* dataset;
+    std::string topologyPath;
+    std::string geometryPath;
+  };
+
+  typedef std::map<int, XdmfDataSetTopoGeoPath> XdmfReaderCachedData;
+
+  // Description
+  // Get the data set cache
+  XdmfReaderCachedData& GetDataSetCache();
+
 protected:
   vtkXdmfReader();
   ~vtkXdmfReader();
@@ -182,10 +196,15 @@ protected:
   vtkXdmfArraySelection* SetsCache;
 
   int SILUpdateStamp;
+
+  XdmfReaderCachedData DataSetCache;
+
 private:
   // Description:
   // Prepares the XdmfDocument.
   bool PrepareDocument();
+
+  void ClearDataSetCache();
 
   // Description:
   // Returns the time-step index requested using the UPDATE_TIME_STEPS from the

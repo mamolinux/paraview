@@ -38,8 +38,8 @@
 // vtkAngleWidget vtkHandleRepresentation vtkBiDimensionalRepresentation2D
 
 
-#ifndef __vtkBiDimensionalRepresentation_h
-#define __vtkBiDimensionalRepresentation_h
+#ifndef vtkBiDimensionalRepresentation_h
+#define vtkBiDimensionalRepresentation_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
@@ -135,9 +135,8 @@ public:
   vtkSetStringMacro(LabelFormat);
   vtkGetStringMacro(LabelFormat);
 
-//BTX -- used to communicate about the state of the representation
+  // Used to communicate about the state of the representation
   enum {Outside=0,NearP1,NearP2,NearP3,NearP4,OnL1Inner,OnL1Outer,OnL2Inner,OnL2Outer,OnCenter};
-//ETX
 
   // Description:
   // Toggle whether to display the label above or below the widget.

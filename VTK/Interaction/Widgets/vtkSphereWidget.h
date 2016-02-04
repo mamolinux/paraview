@@ -48,8 +48,8 @@
 // vtk3DWidget vtkLineWidget vtkBoxWidget vtkPlaneWidget
 
 
-#ifndef __vtkSphereWidget_h
-#define __vtkSphereWidget_h
+#ifndef vtkSphereWidget_h
+#define vtkSphereWidget_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtk3DWidget.h"
@@ -207,7 +207,7 @@ protected:
   vtkSphereWidget();
   ~vtkSphereWidget();
 
-//BTX - manage the state of the widget
+  // Manage the state of the widget
   int State;
   enum WidgetState
   {
@@ -217,7 +217,6 @@ protected:
     Positioning,
     Outside
   };
-//ETX
 
   //handles the events
   static void ProcessEvents(vtkObject* object,

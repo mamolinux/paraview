@@ -442,7 +442,7 @@ void vtkVideoSource::InternalGrab()
   while (--i >= 0)
     {
     randNum = 1664525*randNum + 1013904223;
-    *ptr1 = randNum;
+    *ptr1 = static_cast<unsigned char>(randNum);
     ptr1 += 16;
     }
   randsave = randNum;
@@ -845,15 +845,9 @@ void vtkVideoSource::SetFrameBufferSize(int bufsize)
       reinterpret_cast<vtkDataArray *>(this->FrameBuffer[i])->Delete();
       }
 
-    if (this->FrameBuffer)
-      {
-      delete [] this->FrameBuffer;
-      }
+    delete [] this->FrameBuffer;
     this->FrameBuffer = framebuffer;
-    if (this->FrameBufferTimeStamps)
-      {
-      delete [] this->FrameBufferTimeStamps;
-      }
+    delete [] this->FrameBufferTimeStamps;
     this->FrameBufferTimeStamps = timestamps;
 
     // make sure that frame buffer index is within the buffer

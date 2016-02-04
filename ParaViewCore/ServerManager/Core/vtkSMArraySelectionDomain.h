@@ -26,8 +26,8 @@
 // Supported Required-Property functions:
 // \li \c ArrayList : points a string-vector property that produces the
 // (array_name, status) tuples. This is typically an information-only property.
-#ifndef __vtkSMArraySelectionDomain_h
-#define __vtkSMArraySelectionDomain_h
+#ifndef vtkSMArraySelectionDomain_h
+#define vtkSMArraySelectionDomain_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMStringListDomain.h"
@@ -38,6 +38,12 @@ public:
   static vtkSMArraySelectionDomain* New();
   vtkTypeMacro(vtkSMArraySelectionDomain, vtkSMStringListDomain);
   void PrintSelf(ostream& os, vtkIndent indent);
+
+  // Description:
+  // Since this domain relies on an information only property to get the default
+  // status, we override this method to copy the values the info property as the
+  // default array selection.
+  virtual int SetDefaultValues(vtkSMProperty*, bool use_unchecked_values);
 
 protected:
   vtkSMArraySelectionDomain();

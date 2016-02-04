@@ -14,10 +14,12 @@
 =========================================================================*/
 #include "vtkStructuredGridReader.h"
 
+#include "vtkDataSetAttributes.h"
 #include "vtkFieldData.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
+#include "vtkPointData.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkStructuredGrid.h"
 #include "vtkUnsignedCharArray.h"
@@ -71,7 +73,6 @@ int vtkStructuredGridReader::RequestInformation(
 int vtkStructuredGridReader::ReadMetaData(vtkInformation *outInfo)
 {
   char line[256];
-  int done=0;
 
   if (!this->OpenVTKFile() || !this->ReadHeader())
     {
@@ -107,7 +108,7 @@ int vtkStructuredGridReader::ReadMetaData(vtkInformation *outInfo)
 
     // Read keyword and dimensions
     //
-    while (!done)
+    while (true)
       {
       if (!this->ReadString(line))
         {
@@ -162,7 +163,6 @@ int vtkStructuredGridReader::RequestData(
   int numPts=0, npts=0, numCells=0, ncells;
   char line[256];
   int dimsRead=0;
-  int done=0;
   vtkStructuredGrid *output = vtkStructuredGrid::SafeDownCast(
     outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
@@ -202,7 +202,7 @@ int vtkStructuredGridReader::RequestData(
 
     // Read keyword and number of points
     //
-    while (!done)
+    while (true)
       {
       if (!this->ReadString(line))
         {
@@ -233,7 +233,7 @@ int vtkStructuredGridReader::RequestData(
         dimsRead = 1;
         }
 
-      else if ( ! strncmp(line,"blanking",8) )
+      else if ( this->FileMajorVersion < 4 && ! strncmp(line,"blanking",8) )
         {
         if (!this->Read(&npts))
           {
@@ -254,7 +254,20 @@ int vtkStructuredGridReader::RequestData(
 
         if ( data != NULL )
           {
-          output->SetPointVisibilityArray(data);
+          vtkUnsignedCharArray *ghosts = vtkUnsignedCharArray::New();
+          ghosts->SetNumberOfValues(numPts);
+          ghosts->SetName(vtkDataSetAttributes::GhostArrayName());
+          for(vtkIdType ptId = 0; ptId < numPts; ++ptId)
+            {
+            unsigned char value = 0;
+            if(data->GetValue(ptId) == 0)
+              {
+              value |= vtkDataSetAttributes::HIDDENPOINT;
+              }
+            ghosts->SetValue(ptId, value);
+            }
+          output->GetPointData()->AddArray(ghosts);
+          ghosts->Delete();
           data->Delete();
           }
         }

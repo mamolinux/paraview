@@ -32,14 +32,14 @@
 // Any type that does not map to a font property that was set will
 // be set to the type 0's type property.
 
-#ifndef __vtkLabelSizeCalculator_h
-#define __vtkLabelSizeCalculator_h
+#ifndef vtkLabelSizeCalculator_h
+#define vtkLabelSizeCalculator_h
 
 #include "vtkRenderingLabelModule.h" // For export macro
 #include "vtkPassInputTypeAlgorithm.h"
 
 class vtkIntArray;
-class vtkFreeTypeUtilities;
+class vtkTextRenderer;
 class vtkStringArray;
 class vtkTextProperty;
 
@@ -64,6 +64,12 @@ public:
   vtkSetStringMacro(LabelSizeArrayName);
   vtkGetStringMacro(LabelSizeArrayName);
 
+  // Description:
+  // Get/Set the DPI at which the labels are to be rendered. Defaults to 72.
+  // @sa vtkWindow::GetDPI()
+  vtkSetMacro(DPI, int)
+  vtkGetMacro(DPI, int)
+
 protected:
   vtkLabelSizeCalculator();
   virtual ~vtkLabelSizeCalculator();
@@ -76,11 +82,13 @@ protected:
 
   virtual vtkIntArray* LabelSizesForArray( vtkAbstractArray* labels, vtkIntArray* types );
 
-  virtual void SetFontUtil( vtkFreeTypeUtilities* fontProp );
-  vtkGetObjectMacro(FontUtil,vtkFreeTypeUtilities);
+  virtual void SetFontUtil( vtkTextRenderer* fontProp );
+  vtkGetObjectMacro(FontUtil,vtkTextRenderer);
 
-  vtkFreeTypeUtilities* FontUtil;
+  vtkTextRenderer* FontUtil;
   char* LabelSizeArrayName;
+
+  int DPI;
 
   //BTX
   class Internals;
@@ -92,4 +100,4 @@ private:
   void operator = ( const vtkLabelSizeCalculator& ); // Not implemented.
 };
 
-#endif // __vtkLabelSizeCalculator_h
+#endif // vtkLabelSizeCalculator_h

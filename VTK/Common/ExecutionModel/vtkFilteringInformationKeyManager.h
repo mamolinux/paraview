@@ -19,8 +19,8 @@
 // It makes sure that the table of keys is created before and
 // destroyed after it is used.
 
-#ifndef __vtkFilteringInformationKeyManager_h
-#define __vtkFilteringInformationKeyManager_h
+#ifndef vtkFilteringInformationKeyManager_h
+#define vtkFilteringInformationKeyManager_h
 
 #include "vtkCommonExecutionModelModule.h" // For export macro
 #include "vtkSystemIncludes.h"
@@ -43,6 +43,11 @@ public:
   static void Register(vtkInformationKey* key);
 
 private:
+  // Unimplemented
+  vtkFilteringInformationKeyManager(const vtkFilteringInformationKeyManager&);
+  vtkFilteringInformationKeyManager& operator=(
+    const vtkFilteringInformationKeyManager&);
+
   static void ClassInitialize();
   static void ClassFinalize();
 };

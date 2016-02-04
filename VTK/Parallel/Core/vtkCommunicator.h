@@ -26,17 +26,19 @@
 // .SECTION see also
 // vtkMPICommunicator
 
-#ifndef __vtkCommunicator_h
-#define __vtkCommunicator_h
+#ifndef vtkCommunicator_h
+#define vtkCommunicator_h
 
 #include "vtkParallelCoreModule.h" // For export macro
 #include "vtkObject.h"
+#include "vtkSmartPointer.h"
 
 class vtkBoundingBox;
 class vtkCharArray;
 class vtkDataArray;
 class vtkDataObject;
 class vtkDataSet;
+class vtkIdTypeArray;
 class vtkImageData;
 class vtkMultiBlockDataSet;
 class vtkMultiProcessStream;
@@ -143,6 +145,16 @@ public:
   int Send(const unsigned int* data, vtkIdType length, int remoteHandle, int tag) {
     return this->SendVoidArray(data, length, VTK_INT, remoteHandle, tag);
   }
+  int Send(const short* data, vtkIdType length, int remoteHandle, int tag) {
+    return this->SendVoidArray(data, length, VTK_SHORT, remoteHandle, tag);
+  }
+  int Send(const unsigned short* data, vtkIdType length, int remoteHandle, int tag) {
+    return this->SendVoidArray(data, length, VTK_UNSIGNED_SHORT, remoteHandle, tag);
+  }
+  int Send(const long* data, vtkIdType length,
+           int remoteHandle, int tag) {
+    return this->SendVoidArray(data, length,VTK_LONG,remoteHandle,tag);
+  }
   int Send(const unsigned long* data, vtkIdType length,
            int remoteHandle, int tag) {
     return this->SendVoidArray(data, length,VTK_UNSIGNED_LONG,remoteHandle,tag);
@@ -154,6 +166,9 @@ public:
   int Send(const char* data, vtkIdType length, int remoteHandle, int tag) {
     return this->SendVoidArray(data, length, VTK_CHAR, remoteHandle, tag);
   }
+  int Send(const signed char* data, vtkIdType length, int remoteHandle, int tag) {
+    return this->SendVoidArray(data, length, VTK_SIGNED_CHAR, remoteHandle, tag);
+  }
   int Send(const float* data, vtkIdType length, int remoteHandle, int tag) {
     return this->SendVoidArray(data, length, VTK_FLOAT, remoteHandle, tag);
   }
@@ -164,7 +179,14 @@ public:
   int Send(const vtkIdType* data, vtkIdType length, int remoteHandle, int tag) {
     return this->SendVoidArray(data, length, VTK_ID_TYPE, remoteHandle, tag);
   }
+#else
+  int Send(const long long* data, vtkIdType length, int remoteHandle, int tag) {
+    return this->SendVoidArray(data, length, VTK_LONG_LONG, remoteHandle, tag);
+  }
 #endif
+  int Send(const unsigned long long* data, vtkIdType length, int remoteHandle, int tag) {
+    return this->SendVoidArray(data, length, VTK_UNSIGNED_LONG_LONG, remoteHandle, tag);
+  }
 //BTX
   int Send(const vtkMultiProcessStream& stream, int remoteId, int tag);
 //ETX
@@ -205,6 +227,15 @@ public:
   int Receive(unsigned int* data, vtkIdType maxlength, int remoteHandle, int tag) {
     return this->ReceiveVoidArray(data, maxlength, VTK_INT, remoteHandle, tag);
   }
+  int Receive(short* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_SHORT, remoteHandle, tag);
+  }
+  int Receive(unsigned short* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_UNSIGNED_SHORT, remoteHandle, tag);
+  }
+  int Receive(long* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_LONG, remoteHandle, tag);
+  }
   int Receive(unsigned long* data, vtkIdType maxlength, int remoteHandle, int tag){
     return this->ReceiveVoidArray(data, maxlength, VTK_UNSIGNED_LONG, remoteHandle,
                                   tag);
@@ -216,6 +247,9 @@ public:
   int Receive(char* data, vtkIdType maxlength, int remoteHandle, int tag) {
     return this->ReceiveVoidArray(data, maxlength, VTK_CHAR, remoteHandle, tag);
   }
+  int Receive(signed char* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_SIGNED_CHAR, remoteHandle, tag);
+  }
   int Receive(float* data, vtkIdType maxlength, int remoteHandle, int tag) {
     return this->ReceiveVoidArray(data, maxlength, VTK_FLOAT, remoteHandle, tag);
   }
@@ -226,7 +260,14 @@ public:
   int Receive(vtkIdType* data, vtkIdType maxlength, int remoteHandle, int tag) {
     return this->ReceiveVoidArray(data, maxlength, VTK_ID_TYPE, remoteHandle, tag);
   }
+#else
+  int Receive(long long* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_LONG_LONG, remoteHandle, tag);
+  }
 #endif
+  int Receive(unsigned long long* data, vtkIdType maxlength, int remoteHandle, int tag) {
+    return this->ReceiveVoidArray(data, maxlength, VTK_UNSIGNED_LONG_LONG, remoteHandle, tag);
+  }
 //BTX
   int Receive(vtkMultiProcessStream& stream, int remoteId, int tag);
 //ETX
@@ -257,6 +298,15 @@ public:
   int Broadcast(unsigned int *data, vtkIdType length, int srcProcessId) {
     return this->BroadcastVoidArray(data, length, VTK_UNSIGNED_INT, srcProcessId);
   }
+  int Broadcast(short *data, vtkIdType length, int srcProcessId) {
+    return this->BroadcastVoidArray(data, length, VTK_SHORT, srcProcessId);
+  }
+  int Broadcast(unsigned short *data, vtkIdType length, int srcProcessId) {
+    return this->BroadcastVoidArray(data, length, VTK_UNSIGNED_SHORT, srcProcessId);
+  }
+  int Broadcast(long *data, vtkIdType length, int srcProcessId) {
+    return this->BroadcastVoidArray(data, length, VTK_LONG, srcProcessId);
+  }
   int Broadcast(unsigned long *data, vtkIdType length, int srcProcessId) {
     return this->BroadcastVoidArray(data,length,VTK_UNSIGNED_LONG,srcProcessId);
   }
@@ -265,6 +315,9 @@ public:
   }
   int Broadcast(char *data, vtkIdType length, int srcProcessId) {
     return this->BroadcastVoidArray(data, length, VTK_CHAR, srcProcessId);
+  }
+  int Broadcast(signed char *data, vtkIdType length, int srcProcessId) {
+    return this->BroadcastVoidArray(data, length, VTK_SIGNED_CHAR, srcProcessId);
   }
   int Broadcast(float *data, vtkIdType length, int srcProcessId) {
     return this->BroadcastVoidArray(data, length, VTK_FLOAT, srcProcessId);
@@ -276,7 +329,14 @@ public:
   int Broadcast(vtkIdType *data, vtkIdType length, int srcProcessId) {
     return this->BroadcastVoidArray(data, length, VTK_ID_TYPE, srcProcessId);
   }
+#else
+  int Broadcast(long long *data, vtkIdType length, int srcProcessId) {
+    return this->BroadcastVoidArray(data, length, VTK_LONG_LONG, srcProcessId);
+  }
 #endif
+  int Broadcast(unsigned long long *data, vtkIdType length, int srcProcessId) {
+    return this->BroadcastVoidArray(data, length, VTK_UNSIGNED_LONG_LONG, srcProcessId);
+  }
   int Broadcast(vtkDataObject *data, int srcProcessId);
   int Broadcast(vtkDataArray *data, int srcProcessId);
 //BTX
@@ -296,6 +356,26 @@ public:
     return this->GatherVoidArray(sendBuffer, recvBuffer, length,
                                  VTK_INT, destProcessId);
   }
+  int Gather(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->GatherVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_UNSIGNED_INT, destProcessId);
+  }
+  int Gather(const short *sendBuffer, short *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->GatherVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_SHORT, destProcessId);
+  }
+  int Gather(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->GatherVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_UNSIGNED_SHORT, destProcessId);
+  }
+  int Gather(const long *sendBuffer, long *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->GatherVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_LONG, destProcessId);
+  }
   int Gather(const unsigned long *sendBuffer, unsigned long *recvBuffer,
              vtkIdType length, int destProcessId) {
     return this->GatherVoidArray(sendBuffer, recvBuffer, length,
@@ -310,6 +390,11 @@ public:
              vtkIdType length, int destProcessId) {
     return this->GatherVoidArray(sendBuffer, recvBuffer, length,
                                  VTK_CHAR, destProcessId);
+  }
+  int Gather(const signed char *sendBuffer, signed char *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->GatherVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_SIGNED_CHAR, destProcessId);
   }
   int Gather(const float *sendBuffer, float *recvBuffer,
              vtkIdType length, int destProcessId) {
@@ -327,7 +412,18 @@ public:
     return this->GatherVoidArray(sendBuffer, recvBuffer, length,
                                  VTK_ID_TYPE, destProcessId);
   }
+#else
+  int Gather(const long long *sendBuffer, long long *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->GatherVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_LONG_LONG, destProcessId);
+  }
 #endif
+  int Gather(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->GatherVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_UNSIGNED_LONG_LONG, destProcessId);
+  }
   int Gather(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
              int destProcessId);
 
@@ -347,6 +443,34 @@ public:
     return this->GatherVVoidArray(sendBuffer, recvBuffer,
                                   sendLength, recvLengths,
                                   offsets, VTK_INT, destProcessId);
+  }
+  int GatherV(const unsigned int* sendBuffer, unsigned int* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->GatherVVoidArray(sendBuffer, recvBuffer,
+                                  sendLength, recvLengths,
+                                  offsets, VTK_UNSIGNED_INT, destProcessId);
+  }
+  int GatherV(const short* sendBuffer, short* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->GatherVVoidArray(sendBuffer, recvBuffer,
+                                  sendLength, recvLengths,
+                                  offsets, VTK_SHORT, destProcessId);
+  }
+  int GatherV(const unsigned short* sendBuffer, unsigned short* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->GatherVVoidArray(sendBuffer, recvBuffer,
+                                  sendLength, recvLengths,
+                                  offsets, VTK_UNSIGNED_SHORT, destProcessId);
+  }
+  int GatherV(const long* sendBuffer, long* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->GatherVVoidArray(sendBuffer, recvBuffer,
+                                  sendLength, recvLengths,
+                                  offsets, VTK_LONG, destProcessId);
   }
   int GatherV(const unsigned long* sendBuffer, unsigned long* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
@@ -368,6 +492,13 @@ public:
     return this->GatherVVoidArray(sendBuffer, recvBuffer,
                                   sendLength, recvLengths,
                                   offsets, VTK_CHAR, destProcessId);
+  }
+  int GatherV(const signed char* sendBuffer, signed char* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->GatherVVoidArray(sendBuffer, recvBuffer,
+                                  sendLength, recvLengths,
+                                  offsets, VTK_SIGNED_CHAR, destProcessId);
   }
   int GatherV(const float* sendBuffer, float* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
@@ -391,10 +522,48 @@ public:
                                   sendLength, recvLengths,
                                   offsets, VTK_ID_TYPE, destProcessId);
   }
+#else
+  int GatherV(const long long* sendBuffer, long long* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->GatherVVoidArray(sendBuffer, recvBuffer,
+                                  sendLength, recvLengths,
+                                  offsets, VTK_LONG_LONG, destProcessId);
+  }
 #endif
+  int GatherV(const unsigned long long* sendBuffer, unsigned long long* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->GatherVVoidArray(sendBuffer, recvBuffer,
+                                  sendLength, recvLengths,
+                                  offsets, VTK_UNSIGNED_LONG_LONG, destProcessId);
+  }
+  // Description:
+  // For the first GatherV variant, \c recvLenghts and \c offsets known on
+  // \c destProcessId and are passed in as parameters
+  // For the second GatherV variant, \c recvLenghts and \c offsets are not known
+  // on \c destProcessId.  The \c recvLenghts is set using a gather operation
+  // and \c offsets is computed from \c recvLenghts. recvLengths has
+  // \c NumberOfProcesses elements and \offsets has NumberOfProcesses + 1 elements.
+  // The third variant is the same as the second variant but it does not expose
+  // \c recvLength and \c offsets
   int GatherV(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
-              vtkIdType *recvLengths, vtkIdType *offsets, int destProcessId);
+              vtkIdType *recvLengths, vtkIdType *offsets,
+              int destProcessId);
   int GatherV(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
+              vtkIdTypeArray* recvLengths,
+              vtkIdTypeArray* offsets,
+              int destProcessId);
+  int GatherV(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
+              int destProcessId);
+  // Description:
+  // Collects data objects in the process with id \c
+  // destProcessId.  Each process (including the destination) marshals
+  // and then sends the data object to the destination process.  The
+  // destination process unmarshals and then stores the data objects
+  // in rank order. The \c recvData (on the destination process) must
+  // be of length numProcesses.
+  int GatherV(vtkDataObject* sendData, vtkSmartPointer<vtkDataObject>* recvData,
               int destProcessId);
 
   // Description:
@@ -404,6 +573,26 @@ public:
   // receives the second \c length values, and so on.  Scatter is the inverse
   // operation of Gather.
   int Scatter(const int *sendBuffer, int *recvBuffer,
+             vtkIdType length, int srcProcessId) {
+    return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
+                                  VTK_INT, srcProcessId);
+  }
+  int Scatter(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+             vtkIdType length, int srcProcessId) {
+    return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
+                                  VTK_UNSIGNED_INT, srcProcessId);
+  }
+  int Scatter(const short *sendBuffer, short *recvBuffer,
+             vtkIdType length, int srcProcessId) {
+    return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
+                                  VTK_SHORT, srcProcessId);
+  }
+  int Scatter(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+             vtkIdType length, int srcProcessId) {
+    return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
+                                  VTK_UNSIGNED_SHORT, srcProcessId);
+  }
+  int Scatter(const long *sendBuffer, long *recvBuffer,
              vtkIdType length, int srcProcessId) {
     return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
                                   VTK_INT, srcProcessId);
@@ -423,6 +612,11 @@ public:
     return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
                                   VTK_CHAR, srcProcessId);
   }
+  int Scatter(const signed char *sendBuffer, signed char *recvBuffer,
+             vtkIdType length, int srcProcessId) {
+    return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
+                                  VTK_SIGNED_CHAR, srcProcessId);
+  }
   int Scatter(const float *sendBuffer, float *recvBuffer,
              vtkIdType length, int srcProcessId) {
     return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
@@ -439,7 +633,18 @@ public:
     return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
                                   VTK_ID_TYPE, srcProcessId);
   }
+#else
+  int Scatter(const long long *sendBuffer, long long *recvBuffer,
+             vtkIdType length, int srcProcessId) {
+    return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
+                                  VTK_LONG_LONG, srcProcessId);
+  }
 #endif
+  int Scatter(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+             vtkIdType length, int srcProcessId) {
+    return this->ScatterVoidArray(sendBuffer, recvBuffer, length,
+                                  VTK_UNSIGNED_LONG_LONG, srcProcessId);
+  }
   int Scatter(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
              int srcProcessId);
 
@@ -455,6 +660,34 @@ public:
     return this->ScatterVVoidArray(sendBuffer, recvBuffer,
                                    sendLengths, offsets, recvLength,
                                    VTK_INT, srcProcessId);
+  }
+  int ScatterV(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->ScatterVVoidArray(sendBuffer, recvBuffer,
+                                   sendLengths, offsets, recvLength,
+                                   VTK_UNSIGNED_INT, srcProcessId);
+  }
+  int ScatterV(const short *sendBuffer, short *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->ScatterVVoidArray(sendBuffer, recvBuffer,
+                                   sendLengths, offsets, recvLength,
+                                   VTK_SHORT, srcProcessId);
+  }
+  int ScatterV(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->ScatterVVoidArray(sendBuffer, recvBuffer,
+                                   sendLengths, offsets, recvLength,
+                                   VTK_UNSIGNED_SHORT, srcProcessId);
+  }
+  int ScatterV(const long *sendBuffer, long *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->ScatterVVoidArray(sendBuffer, recvBuffer,
+                                   sendLengths, offsets, recvLength,
+                                   VTK_LONG, srcProcessId);
   }
   int ScatterV(const unsigned long *sendBuffer, unsigned long *recvBuffer,
                vtkIdType *sendLengths, vtkIdType *offsets,
@@ -476,6 +709,13 @@ public:
     return this->ScatterVVoidArray(sendBuffer, recvBuffer,
                                    sendLengths, offsets, recvLength,
                                    VTK_CHAR, srcProcessId);
+  }
+  int ScatterV(const signed char *sendBuffer, signed char *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->ScatterVVoidArray(sendBuffer, recvBuffer,
+                                   sendLengths, offsets, recvLength,
+                                   VTK_SIGNED_CHAR, srcProcessId);
   }
   int ScatterV(const float *sendBuffer, float *recvBuffer,
                vtkIdType *sendLengths, vtkIdType *offsets,
@@ -499,12 +739,43 @@ public:
                                    sendLengths, offsets, recvLength,
                                    VTK_ID_TYPE, srcProcessId);
   }
+#else
+  int ScatterV(const long long *sendBuffer, long long *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->ScatterVVoidArray(sendBuffer, recvBuffer,
+                                   sendLengths, offsets, recvLength,
+                                   VTK_LONG_LONG, srcProcessId);
+  }
 #endif
+  int ScatterV(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->ScatterVVoidArray(sendBuffer, recvBuffer,
+                                   sendLengths, offsets, recvLength,
+                                   VTK_UNSIGNED_LONG_LONG, srcProcessId);
+  }
 
   // Description:
   // Same as gather except that the result ends up on all processes.
   int AllGather(const int *sendBuffer, int *recvBuffer, vtkIdType length) {
     return this->AllGatherVoidArray(sendBuffer, recvBuffer, length, VTK_INT);
+  }
+  int AllGather(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+                vtkIdType length) {
+    return this->AllGatherVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_UNSIGNED_INT);
+  }
+  int AllGather(const short *sendBuffer, short *recvBuffer, vtkIdType length) {
+    return this->AllGatherVoidArray(sendBuffer, recvBuffer, length, VTK_SHORT);
+  }
+  int AllGather(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+                vtkIdType length) {
+    return this->AllGatherVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_UNSIGNED_SHORT);
+  }
+  int AllGather(const long *sendBuffer, long *recvBuffer, vtkIdType length) {
+    return this->AllGatherVoidArray(sendBuffer, recvBuffer, length, VTK_LONG);
   }
   int AllGather(const unsigned long *sendBuffer,
                 unsigned long *recvBuffer, vtkIdType length) {
@@ -519,6 +790,11 @@ public:
   int AllGather(const char *sendBuffer, char *recvBuffer, vtkIdType length) {
     return this->AllGatherVoidArray(sendBuffer, recvBuffer, length, VTK_CHAR);
   }
+  int AllGather(const signed char *sendBuffer, signed char *recvBuffer,
+                vtkIdType length) {
+    return this->AllGatherVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_SIGNED_CHAR);
+  }
   int AllGather(const float *sendBuffer, float *recvBuffer, vtkIdType length) {
     return this->AllGatherVoidArray(sendBuffer, recvBuffer, length, VTK_FLOAT);
   }
@@ -532,7 +808,18 @@ public:
     return this->AllGatherVoidArray(sendBuffer, recvBuffer, length,
                                     VTK_ID_TYPE);
   }
+#else
+  int AllGather(const long long *sendBuffer, long long *recvBuffer,
+                vtkIdType length) {
+    return this->AllGatherVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_LONG_LONG);
+  }
 #endif
+  int AllGather(const unsigned long long *sendBuffer,
+                unsigned long long *recvBuffer, vtkIdType length) {
+    return this->AllGatherVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_UNSIGNED_LONG_LONG);
+  }
   int AllGather(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer);
 
   // Description:
@@ -543,6 +830,34 @@ public:
     return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
                                      sendLength, recvLengths,
                                      offsets, VTK_INT);
+  }
+  int AllGatherV(const unsigned int* sendBuffer, unsigned int* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
+                                     sendLength, recvLengths,
+                                     offsets, VTK_UNSIGNED_INT);
+  }
+  int AllGatherV(const short* sendBuffer, short* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
+                                     sendLength, recvLengths,
+                                     offsets, VTK_SHORT);
+  }
+  int AllGatherV(const unsigned short* sendBuffer, unsigned short* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
+                                     sendLength, recvLengths,
+                                     offsets, VTK_UNSIGNED_SHORT);
+  }
+  int AllGatherV(const long* sendBuffer, long* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
+                                     sendLength, recvLengths,
+                                     offsets, VTK_LONG);
   }
   int AllGatherV(const unsigned long* sendBuffer, unsigned long* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
@@ -564,6 +879,13 @@ public:
     return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
                                      sendLength, recvLengths,
                                      offsets, VTK_CHAR);
+  }
+  int AllGatherV(const signed char* sendBuffer, signed char* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
+                                     sendLength, recvLengths,
+                                     offsets, VTK_UNSIGNED_CHAR);
   }
   int AllGatherV(const float* sendBuffer, float* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
@@ -587,7 +909,22 @@ public:
                                      sendLength, recvLengths,
                                      offsets, VTK_ID_TYPE);
   }
+#else
+  int AllGatherV(const long long* sendBuffer, long long* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
+                                     sendLength, recvLengths,
+                                     offsets, VTK_LONG_LONG);
+  }
 #endif
+  int AllGatherV(const unsigned long long* sendBuffer, unsigned long long* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->AllGatherVVoidArray(sendBuffer, recvBuffer,
+                                     sendLength, recvLengths,
+                                     offsets, VTK_UNSIGNED_LONG_LONG);
+  }
   int AllGatherV(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
                  vtkIdType *recvLengths, vtkIdType *offsets);
   int AllGatherV(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer);
@@ -606,6 +943,21 @@ public:
     return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
                                  VTK_UNSIGNED_INT, operation, destProcessId);
   }
+  int Reduce(const short *sendBuffer, short *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_SHORT, operation, destProcessId);
+  }
+  int Reduce(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_UNSIGNED_SHORT, operation, destProcessId);
+  }
+  int Reduce(const long *sendBuffer, long *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_LONG, operation, destProcessId);
+  }
   int Reduce(const unsigned long *sendBuffer, unsigned long *recvBuffer,
              vtkIdType length, int operation, int destProcessId) {
     return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
@@ -620,6 +972,11 @@ public:
              vtkIdType length, int operation, int destProcessId) {
     return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
                                  VTK_CHAR, operation, destProcessId);
+  }
+  int Reduce(const signed char *sendBuffer, signed char *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_SIGNED_CHAR, operation, destProcessId);
   }
   int Reduce(const float *sendBuffer, float *recvBuffer,
              vtkIdType length, int operation, int destProcessId) {
@@ -637,7 +994,18 @@ public:
     return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
                                  VTK_ID_TYPE, operation, destProcessId);
   }
+#else
+  int Reduce(const long long *sendBuffer, long long *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_LONG_LONG, operation, destProcessId);
+  }
 #endif
+  int Reduce(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_UNSIGNED_LONG_LONG, operation, destProcessId);
+  }
   int Reduce(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
              int operation, int destProcessId);
 
@@ -649,6 +1017,26 @@ public:
     return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
                                  VTK_INT, operation, destProcessId);
   }
+  int Reduce(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+             vtkIdType length, Operation *operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_UNSIGNED_INT, operation, destProcessId);
+  }
+  int Reduce(const short *sendBuffer, short *recvBuffer,
+             vtkIdType length, Operation *operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_SHORT, operation, destProcessId);
+  }
+  int Reduce(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+             vtkIdType length, Operation *operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_UNSIGNED_SHORT, operation, destProcessId);
+  }
+  int Reduce(const long *sendBuffer, long *recvBuffer,
+             vtkIdType length, Operation *operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_LONG, operation, destProcessId);
+  }
   int Reduce(const unsigned long *sendBuffer, unsigned long *recvBuffer,
              vtkIdType length, Operation *operation, int destProcessId) {
     return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
@@ -663,6 +1051,11 @@ public:
              vtkIdType length, Operation *operation, int destProcessId) {
     return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
                                  VTK_CHAR, operation, destProcessId);
+  }
+  int Reduce(const signed char *sendBuffer, signed char *recvBuffer,
+             vtkIdType length, Operation *operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_SIGNED_CHAR, operation, destProcessId);
   }
   int Reduce(const float *sendBuffer, float *recvBuffer,
              vtkIdType length, Operation *operation, int destProcessId) {
@@ -680,7 +1073,18 @@ public:
     return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
                                  VTK_ID_TYPE, operation, destProcessId);
   }
+#else
+  int Reduce(const long long *sendBuffer, long long *recvBuffer,
+             vtkIdType length, Operation *operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_LONG_LONG, operation, destProcessId);
+  }
 #endif
+  int Reduce(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+             vtkIdType length, Operation *operation, int destProcessId) {
+    return this->ReduceVoidArray(sendBuffer, recvBuffer, length,
+                                 VTK_UNSIGNED_LONG_LONG, operation, destProcessId);
+  }
   int Reduce(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
              Operation *operation, int destProcessId);
 
@@ -691,6 +1095,26 @@ public:
     return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
                                     VTK_INT, operation);
   }
+  int AllReduce(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_UNSIGNED_INT, operation);
+  }
+  int AllReduce(const short *sendBuffer, short *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_SHORT, operation);
+  }
+  int AllReduce(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_UNSIGNED_SHORT, operation);
+  }
+  int AllReduce(const long *sendBuffer, long *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_LONG, operation);
+  }
   int AllReduce(const unsigned long *sendBuffer, unsigned long *recvBuffer,
                 vtkIdType length, int operation) {
     return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
@@ -705,6 +1129,11 @@ public:
                 vtkIdType length, int operation) {
     return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
                                     VTK_CHAR, operation);
+  }
+  int AllReduce(const signed char *sendBuffer, signed char *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_SIGNED_CHAR, operation);
   }
   int AllReduce(const float *sendBuffer, float *recvBuffer,
                 vtkIdType length, int operation) {
@@ -722,7 +1151,18 @@ public:
     return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
                                     VTK_ID_TYPE, operation);
   }
+#else
+  int AllReduce(const long long *sendBuffer, long long *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_LONG_LONG, operation);
+  }
 #endif
+  int AllReduce(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_UNSIGNED_LONG_LONG, operation);
+  }
   int AllReduce(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
                 int operation);
   int AllReduce(const int *sendBuffer, int *recvBuffer,
@@ -730,6 +1170,26 @@ public:
     return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
                                     VTK_INT, operation);
   }
+  int AllReduce(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+                vtkIdType length, Operation *operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_UNSIGNED_INT, operation);
+  }
+  int AllReduce(const short *sendBuffer, short *recvBuffer,
+                vtkIdType length, Operation *operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_SHORT, operation);
+  }
+  int AllReduce(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+                vtkIdType length, Operation *operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_UNSIGNED_SHORT, operation);
+  }
+  int AllReduce(const long *sendBuffer, long *recvBuffer,
+                vtkIdType length, Operation *operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_LONG, operation);
+  }
   int AllReduce(const unsigned long *sendBuffer, unsigned long *recvBuffer,
                 vtkIdType length, Operation *operation) {
     return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
@@ -744,6 +1204,11 @@ public:
                 vtkIdType length, Operation *operation) {
     return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
                                     VTK_CHAR, operation);
+  }
+  int AllReduce(const signed char *sendBuffer, signed char *recvBuffer,
+                vtkIdType length, Operation *operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_SIGNED_CHAR, operation);
   }
   int AllReduce(const float *sendBuffer, float *recvBuffer,
                 vtkIdType length, Operation *operation) {
@@ -761,7 +1226,18 @@ public:
     return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
                                     VTK_ID_TYPE, operation);
   }
+#else
+  int AllReduce(const long long *sendBuffer, long long *recvBuffer,
+                vtkIdType length, Operation *operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_LONG_LONG, operation);
+  }
 #endif
+  int AllReduce(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+                vtkIdType length, Operation *operation) {
+    return this->AllReduceVoidArray(sendBuffer, recvBuffer, length,
+                                    VTK_UNSIGNED_LONG_LONG, operation);
+  }
   int AllReduce(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
                 Operation *operation);
 
@@ -845,6 +1321,19 @@ protected:
 
   // Internal methods called by Send/Receive(vtkDataObject *... ) above.
   int SendElementalDataObject(vtkDataObject* data, int remoteHandle, int tag);
+  // Description:
+  // GatherV collects arrays in the process with id \c destProcessId.
+  // Each process (including the destination) sends its sendArray to
+  // the destination process.  The destination process receives the
+  // arrays and stores them in rank order in recvArrays.  The \c recvArays is an
+  // array containing  \c NumberOfProcesses elements. The \c recvArray allocates
+  // and manages memory for \c recvArrays.
+  int GatherV(vtkDataArray *sendArray, vtkDataArray* recvArray,
+              vtkSmartPointer<vtkDataArray>* recvArrays, int destProcessId);
+  int GatherVElementalDataObject(vtkDataObject* sendData,
+                                 vtkSmartPointer<vtkDataObject>* receiveData,
+                                 int destProcessId);
+
   int ReceiveDataObject(vtkDataObject* data,
                         int remoteHandle, int tag, int type=-1);
   int ReceiveElementalDataObject(vtkDataObject* data,
@@ -866,6 +1355,5 @@ private:
   void operator=(const vtkCommunicator&);  // Not implemented.
 };
 
-#endif // __vtkCommunicator_h
-
-
+#endif // vtkCommunicator_h
+// VTK-HeaderTest-Exclude: vtkCommunicator.h

@@ -24,6 +24,8 @@
  */
 #include "vtkPBGLCollectGraph.h"
 
+#if !defined(VTK_LEGACY_REMOVE)
+
 #include "vtkBoostGraphAdapter.h"
 #include "vtkDataArray.h"
 #include "vtkDataSetAttributes.h"
@@ -47,9 +49,9 @@
 #include <boost/mpi/collectives/all_reduce.hpp>
 #include <boost/serialization/vector.hpp>
 
-#include <vtksys/stl/utility> // for pair
-#include <vtksys/stl/numeric> // for accumulate, partial_sum
-#include <vtksys/stl/functional> // for plus
+#include <utility> // for pair
+#include <numeric> // for accumulate, partial_sum
+#include <functional> // for plus
 
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
@@ -71,6 +73,8 @@ vtkPBGLCollectGraph::vtkPBGLCollectGraph()
   this->OriginProcessArrayName = NULL;
   this->SetNumberOfInputPorts(1);
   this->SetNumberOfOutputPorts(1);
+
+  VTK_LEGACY_BODY(vtkPBGLCollectGraph::vtkPBGLCollectGraph, "VTK 6.2");
 }
 
 
@@ -637,3 +641,4 @@ void vtkPBGLCollectGraph::CopyStructureOfDataSetAttributes
     }
 }
 
+#endif //VTK_LEGACY_REMOVE

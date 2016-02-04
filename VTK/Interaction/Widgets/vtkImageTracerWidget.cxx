@@ -148,16 +148,11 @@ vtkImageTracerWidget::~vtkImageTracerWidget()
     this->HandleGeometry[i]->Delete();
     this->Handle[i]->Delete();
     }
-  if ( this->Handle )
-    {
-    delete [] this->Handle;
-    this->Handle = NULL;
-    }
-  if ( this->HandleGeometry )
-    {
-    delete [] this->HandleGeometry;
-    this->HandleGeometry = NULL;
-    }
+  delete [] this->Handle;
+  this->Handle = NULL;
+
+  delete [] this->HandleGeometry;
+  this->HandleGeometry = NULL;
 
   if ( this->HandleProperty )
     {
@@ -1163,16 +1158,11 @@ void vtkImageTracerWidget::ResetHandles(void)
 
   this->NumberOfHandles = 0;
 
-  if ( this->Handle )
-    {
-    delete [] this->Handle;
-    this->Handle = NULL;
-    }
-  if ( this->HandleGeometry )
-    {
-    delete [] this->HandleGeometry;
-    this->HandleGeometry = NULL;
-    }
+  delete [] this->Handle;
+  this->Handle = NULL;
+
+  delete [] this->HandleGeometry;
+  this->HandleGeometry = NULL;
 }
 
 void vtkImageTracerWidget::AllocateHandles(const int& nhandles)
@@ -1539,28 +1529,3 @@ void vtkImageTracerWidget::SizeHandles()
   // TODO...
   return;
 }
-
-//----------------------------------------------------------------------------
-#ifndef VTK_LEGACY_REMOVE
-# ifdef VTK_WORKAROUND_WINDOWS_MANGLE
-#  undef SetProp
-void vtkImageTracerWidget::SetPropA(vtkProp* prop)
-{
-  VTK_LEGACY_REPLACED_BODY(vtkImageTracerWidget::SetProp, "VTK 5.0",
-                           vtkImageTracerWidget::SetViewProp);
-  this->SetViewProp(prop);
-}
-void vtkImageTracerWidget::SetPropW(vtkProp* prop)
-{
-  VTK_LEGACY_REPLACED_BODY(vtkImageTracerWidget::SetProp, "VTK 5.0",
-                           vtkImageTracerWidget::SetViewProp);
-  this->SetViewProp(prop);
-}
-# endif
-void vtkImageTracerWidget::SetProp(vtkProp* prop)
-{
-  VTK_LEGACY_REPLACED_BODY(vtkImageTracerWidget::SetProp, "VTK 5.0",
-                           vtkImageTracerWidget::SetViewProp);
-  this->SetViewProp(prop);
-}
-#endif

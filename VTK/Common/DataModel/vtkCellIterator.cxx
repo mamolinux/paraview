@@ -53,7 +53,6 @@ void vtkCellIterator::PrintSelf(ostream &os, vtkIndent indent)
       if (this->CheckCache(FacesFlag))
         {
         os << (addSplit ? " | " : "") << "FacesFlag";
-        addSplit = true;
         }
       os << endl;
       }
@@ -98,15 +97,6 @@ vtkCellIterator::vtkCellIterator()
   this->Points = this->PointsContainer.GetPointer();
   this->PointIds = this->PointIdsContainer.GetPointer();
   this->Faces = this->FacesContainer.GetPointer();
-}
-
-//------------------------------------------------------------------------------
-void vtkCellIterator::ResetContainers()
-{
-  this->Points->Reset();
-  this->PointIds->Reset();
-  this->Faces->Reset();
-  this->CellType = VTK_EMPTY_CELL;
 }
 
 //------------------------------------------------------------------------------

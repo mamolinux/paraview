@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile$
+  Module:    vtkClientServerCompositePass.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,8 +18,8 @@
 // image delivery. This is designed to be used in configurations in
 // two-processes configurations.
 
-#ifndef __vtkClientServerCompositePass_h
-#define __vtkClientServerCompositePass_h
+#ifndef vtkClientServerCompositePass_h
+#define vtkClientServerCompositePass_h
 
 #include "vtkRenderingParallelModule.h" // For export macro
 #include "vtkRenderPass.h"

@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile$
+  Module:    TestParallelRendering.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -33,11 +33,13 @@
 #include "vtkProcess.h"
 #include "vtkObjectFactory.h"
 
+namespace
+{
+
 class MyProcess : public vtkProcess
 {
 public:
   static MyProcess *New();
-  vtkTypeMacro(MyProcess, vtkProcess);
 
   virtual void Execute();
 
@@ -150,8 +152,9 @@ void MyProcess::Execute()
   this->ReturnValue = retVal;
 }
 
+}
 
-int main(int argc, char **argv)
+int TestParallelRendering(int argc, char *argv[])
 {
   // This is here to avoid false leak messages from vtkDebugLeaks when
   // using mpich. It appears that the root process which spawns all the

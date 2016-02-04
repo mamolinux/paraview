@@ -15,11 +15,12 @@
 #include "vtkMedicalImageProperties.h"
 #include "vtkObjectFactory.h"
 
-#include <vtksys/stl/string>
-#include <vtksys/stl/map>
-#include <vtksys/stl/vector>
-#include <vtksys/stl/set>
-#include <time.h> // for strftime
+#include <string>
+#include <map>
+#include <vector>
+#include <set>
+
+#include <ctime> // for strftime
 #include <ctype.h> // for isdigit
 #include <cassert>
 
@@ -43,7 +44,7 @@ public:
   public:
     double Window;
     double Level;
-    vtksys_stl::string Comment;
+    std::string Comment;
   };
 
   class UserDefinedValue
@@ -187,11 +188,11 @@ public:
     for( WindowLevelPresetPoolIterator it = WindowLevelPresetPool.begin(); it != WindowLevelPresetPool.end(); ++it )
       {
       const WindowLevelPreset &wlp = *it;
-      os << indent << "Window:" << wlp.Window << endl;
-      os << indent << "Level:" << wlp.Level << endl;
-      os << indent << "Comment:" << wlp.Comment << endl;
+      os << indent.GetNextIndent() << "Window: " << wlp.Window << "\n";
+      os << indent.GetNextIndent() << "Level: " << wlp.Level << "\n";
+      os << indent.GetNextIndent() << "Comment: " << wlp.Comment << "\n";
       }
-    os << indent << "UID(s): ";
+    os << indent << "UID(s):\n";
     for( VolumeSliceUIDType::const_iterator it = UID.begin();
       it != UID.end();
       ++it)
@@ -200,21 +201,23 @@ public:
         it2 != it->end();
         ++it2)
         {
-        os << indent << it2->first <<  "  " << it2->second << "\n";
+        os << indent.GetNextIndent()
+           << it2->first <<  "  " << it2->second << "\n";
         }
       }
-    os << indent << "Orientation(s): ";
+    os << indent << "Orientation(s):\n";
     for( std::vector<unsigned int>::const_iterator it = Orientation.begin();
       it != Orientation.end(); ++it)
       {
-      os << indent << vtkMedicalImageProperties::GetStringFromOrientationType(*it) << endl;
+      os << indent.GetNextIndent()
+         << vtkMedicalImageProperties::GetStringFromOrientationType(*it) << "\n";
       }
-    os << endl;
     os << indent << "User Defined Values: (" << UserDefinedValuePool.size() << ")\n";
     UserDefinedValues::const_iterator it2 = UserDefinedValuePool.begin();
     for(; it2 != UserDefinedValuePool.end(); ++it2)
       {
-      os << indent << it2->Name << " -> " << it2->Value << "\n";
+      os << indent.GetNextIndent()
+         << it2->Name << " -> " << it2->Value << "\n";
       }
     }
   std::vector<unsigned int> Orientation;
@@ -290,11 +293,8 @@ vtkMedicalImageProperties::~vtkMedicalImageProperties()
 {
   this->Clear();
 
-  if (this->Internals)
-    {
-    delete this->Internals;
-    this->Internals = NULL;
-    }
+  delete this->Internals;
+  this->Internals = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -899,7 +899,7 @@ void vtkMedicalImageProperties::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 
-  os << "\n" << indent << "PatientName: ";
+  os << indent << "PatientName: ";
   if (this->PatientName)
     {
     os << this->PatientName;
@@ -1085,11 +1085,12 @@ void vtkMedicalImageProperties::PrintSelf(ostream& os, vtkIndent indent)
     os << this->Exposure;
     }
 
-  os << indent << "Direction Cosine: (" << this->DirectionCosine[0] << ", "
-     << this->DirectionCosine[1] << ", " << this->DirectionCosine[2] << "), ("
+  os << "\n" << indent << "DirectionCosine: ("
+     << this->DirectionCosine[0] << ", " << this->DirectionCosine[1]
+     << ", " << this->DirectionCosine[2] << "), ("
      << this->DirectionCosine[3] << ", " << this->DirectionCosine[4]
      << ", " << this->DirectionCosine[5] << ")\n";
 
-  this->Internals->Print(os << "\n", indent.GetNextIndent() );
+  this->Internals->Print(os, indent);
 }
 

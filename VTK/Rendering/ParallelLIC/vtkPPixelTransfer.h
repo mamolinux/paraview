@@ -24,8 +24,8 @@
 // .SECTION See also
 // vtkPixelExtent
 
-#ifndef __vtkPPixelTransfer_h
-#define __vtkPPixelTransfer_h
+#ifndef vtkPPixelTransfer_h
+#define vtkPPixelTransfer_h
 
 #include "vtkPixelTransfer.h"
 #include "vtkRenderingParallelLICModule.h" // for export
@@ -518,6 +518,7 @@ int vtkPPixelTransfer::Execute(
   return iErr;
 }
 
+VTKRENDERINGPARALLELLIC_EXPORT
 ostream &operator<<(std::ostream &os, const vtkPPixelTransfer &gt);
 
 #endif

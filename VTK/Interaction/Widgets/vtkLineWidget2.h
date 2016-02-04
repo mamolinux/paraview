@@ -73,8 +73,8 @@
 // vtkLineRepresentation vtkLineWidget vtk3DWidget vtkImplicitPlaneWidget
 // vtkImplicitPlaneWidget2
 
-#ifndef __vtkLineWidget2_h
-#define __vtkLineWidget2_h
+#ifndef vtkLineWidget2_h
+#define vtkLineWidget2_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkAbstractWidget.h"
@@ -125,10 +125,9 @@ protected:
   vtkLineWidget2();
   ~vtkLineWidget2();
 
-//BTX - manage the state of the widget
+  // Manage the state of the widget
   int WidgetState;
   enum _WidgetState {Start=0,Active};
-//ETX
   int CurrentHandle;
 
   // These methods handle events

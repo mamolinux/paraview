@@ -17,6 +17,8 @@
 #include "vtkDataArray.h"
 #include "vtkObjectFactory.h"
 #include "vtkImageData.h"
+#include "vtkInformation.h"
+#include "vtkInformationDoubleVectorKey.h"
 #include "vtkMapper.h"
 #include "vtkMath.h"
 #include "vtkMatrix4x4.h"
@@ -25,7 +27,9 @@
 #include "vtkProperty.h"
 #include "vtkRenderWindow.h"
 #include "vtkRenderer.h"
+#include "vtkScalarsToColors.h"
 #include "vtkTexture.h"
+#include "vtkTransform.h"
 
 #include <math.h>
 
@@ -47,6 +51,9 @@ vtkActor::vtkActor()
   this->Property = NULL;
   this->BackfaceProperty = NULL;
   this->Texture = NULL;
+
+  this->ForceOpaque = false;
+  this->ForceTranslucent = false;
 
   // The mapper bounds are cache to know when the bounds must be recomputed
   // from the mapper bounds.
@@ -103,6 +110,16 @@ void vtkActor::GetActors(vtkPropCollection *ac)
 // should be called from the render methods only
 int vtkActor::GetIsOpaque()
 {
+  if (this->ForceOpaque)
+    {
+    return 1;
+    }
+
+  if (this->ForceTranslucent)
+    {
+    return 0;
+    }
+
   // make sure we have a property
   if(!this->Property)
     {
@@ -115,18 +132,12 @@ int vtkActor::GetIsOpaque()
   is_opaque = is_opaque &&
     (this->Texture ==NULL || this->Texture->IsTranslucent() == 0);
 
-  // are we using an opaque LUT, if any?
-  is_opaque = is_opaque &&
-    (this->Mapper == NULL || this->Mapper->GetLookupTable() == NULL ||
-     this->Mapper->GetLookupTable()->IsOpaque() == 1);
-
   // are we using an opaque scalar array, if any?
   is_opaque = is_opaque &&
     (this->Mapper == NULL || this->Mapper->GetIsOpaque());
 
   return is_opaque? 1 : 0;
 }
-
 
 //----------------------------------------------------------------------------
 // This causes the actor to be rendered. It in turn will render the actor's
@@ -150,8 +161,10 @@ int vtkActor::RenderOpaqueGeometry(vtkViewport *vp)
     this->GetProperty();
     }
 
-  // is this actor opaque ?
-  if (this->GetIsOpaque())
+  // is this actor opaque
+  // Do this check only when not in selection mode
+  if (this->GetIsOpaque() ||
+    (ren->GetSelector() && this->Property->GetOpacity() > 0.0))
     {
     this->Property->Render(this, ren);
 
@@ -165,12 +178,30 @@ int vtkActor::RenderOpaqueGeometry(vtkViewport *vp)
     if (this->Texture)
       {
       this->Texture->Render(ren);
+      if (this->Texture->GetTransform())
+        {
+        vtkInformation *info = this->GetPropertyKeys();
+        if (!info)
+          {
+          info = vtkInformation::New();
+          this->SetPropertyKeys(info);
+          info->Delete();
+          }
+        info->Set(vtkProp::GeneralTextureTransform(),
+          &(this->Texture->GetTransform()->GetMatrix()->Element[0][0])
+          ,16);
+        }
       }
     this->Render(ren,this->Mapper);
     this->Property->PostRender(this, ren);
     if (this->Texture)
       {
       this->Texture->PostRender(ren);
+      if (this->Texture->GetTransform())
+        {
+        vtkInformation *info = this->GetPropertyKeys();
+        info->Remove(vtkProp::GeneralTextureTransform());
+        }
       }
     this->EstimatedRenderTime += this->Mapper->GetTimeToDraw();
     renderedSomething = 1;
@@ -212,9 +243,31 @@ int vtkActor::RenderTranslucentPolygonalGeometry(vtkViewport *vp)
     if (this->Texture)
       {
       this->Texture->Render(ren);
+      if (this->Texture->GetTransform())
+        {
+        vtkInformation *info = this->GetPropertyKeys();
+        if (!info)
+          {
+          info = vtkInformation::New();
+          this->SetPropertyKeys(info);
+          info->Delete();
+          }
+        info->Set(vtkProp::GeneralTextureTransform(),
+          &(this->Texture->GetTransform()->GetMatrix()->Element[0][0])
+          ,16);
+        }
       }
     this->Render(ren,this->Mapper);
     this->Property->PostRender(this, ren);
+    if (this->Texture)
+      {
+      this->Texture->PostRender(ren);
+      if (this->Texture->GetTransform())
+        {
+        vtkInformation *info = this->GetPropertyKeys();
+        info->Remove(vtkProp::GeneralTextureTransform());
+        }
+      }
     this->EstimatedRenderTime += this->Mapper->GetTimeToDraw();
 
     renderedSomething = 1;
@@ -471,6 +524,9 @@ void vtkActor::PrintSelf(ostream& os, vtkIndent indent)
     {
     os << indent << "Texture: (none)\n";
     }
+
+  os << indent << "ForceOpaque: " << (this->ForceOpaque ? "true" : "false") << "\n";
+  os << indent << "ForceTranslucent: " << (this->ForceTranslucent ? "true" : "false") << "\n";
 
 }
 

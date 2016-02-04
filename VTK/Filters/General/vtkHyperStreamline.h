@@ -40,10 +40,10 @@
 // value controls the initial radius of the tube.
 
 // .SECTION See Also
-// vtkTensorGlyph vtkStreamer
+// vtkTensorGlyph
 
-#ifndef __vtkHyperStreamline_h
-#define __vtkHyperStreamline_h
+#ifndef vtkHyperStreamline_h
+#define vtkHyperStreamline_h
 
 #include "vtkFiltersGeneralModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"

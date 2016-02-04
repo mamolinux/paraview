@@ -24,8 +24,8 @@
 // .SECTION See Also
 // vtkImplicitModeller
 
-#ifndef __vtkSampleFunction_h
-#define __vtkSampleFunction_h
+#ifndef vtkSampleFunction_h
+#define vtkSampleFunction_h
 
 #include "vtkImagingHybridModule.h" // For export macro
 #include "vtkImageAlgorithm.h"
@@ -73,12 +73,6 @@ public:
     {this->SetOutputScalarType(VTK_CHAR);}
   void SetOutputScalarTypeToUnsignedChar()
     {this->SetOutputScalarType(VTK_UNSIGNED_CHAR);}
-
-  // Description:
-  // Control the type of the scalars object by explicitly providing a scalar
-  // object.  THIS IS DEPRECATED, although it still works!!! Please use
-  // SetOutputScalarType instead.
-  VTK_LEGACY(virtual void SetScalars(vtkDataArray *da));
 
   // Description:
   // Specify the dimensions of the data on which to sample.

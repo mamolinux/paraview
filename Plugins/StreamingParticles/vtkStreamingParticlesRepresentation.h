@@ -18,8 +18,8 @@
 // vtkStreamingParticlesRepresentation is a simple representation for multiblock
 // datasets that with streaming capabilities.
 
-#ifndef __vtkStreamingParticlesRepresentation_h
-#define __vtkStreamingParticlesRepresentation_h
+#ifndef vtkStreamingParticlesRepresentation_h
+#define vtkStreamingParticlesRepresentation_h
 
 #include "vtkPVDataRepresentation.h"
 #include "vtkSmartPointer.h" // for smart pointer.
@@ -39,6 +39,29 @@ public:
   static vtkStreamingParticlesRepresentation* New();
   vtkTypeMacro(vtkStreamingParticlesRepresentation, vtkPVDataRepresentation);
   void PrintSelf(ostream& os, vtkIndent indent);
+
+  // Description:
+  // Set the input data arrays that this algorithm will process. Overridden to
+  // pass the array selection to the mapper.
+  virtual void SetInputArrayToProcess(int idx, int port, int connection,
+    int fieldAssociation, const char *name);
+  virtual void SetInputArrayToProcess(int idx, int port, int connection,
+    int fieldAssociation, int fieldAttributeType)
+    {
+    this->Superclass::SetInputArrayToProcess(
+      idx, port, connection, fieldAssociation, fieldAttributeType);
+    }
+  virtual void SetInputArrayToProcess(int idx, vtkInformation *info)
+    {
+    this->Superclass::SetInputArrayToProcess(idx, info);
+    }
+  virtual void SetInputArrayToProcess(int idx, int port, int connection,
+                              const char* fieldAssociation,
+                              const char* attributeTypeorName)
+    {
+    this->Superclass::SetInputArrayToProcess(idx, port, connection,
+      fieldAssociation, attributeTypeorName);
+    }
 
   // Description:
   // Overridden to handle various view passes.
@@ -64,12 +87,33 @@ public:
   // Set the opacity.
   void SetOpacity(double val);
 
+  // Description:
+  // Set to true to use a different method to determine which blocks are loaded.
+  // The default method assumes an octree of blocks, where the alternative assumes
+  // that the blocks correspond exactly between levels and are just more detailed.
+  // Defaults to false.
+  void SetUseBlockDetailInformation(bool newVal);
+  bool GetUseBlockDetailInformation() const;
+  vtkBooleanMacro(UseBlockDetailInformation,bool)
+
+  // Description:
+  // Should be true if any server process can load any block.  This is not true
+  // for all data formats.  Defaults to true.
+  void SetProcessesCanLoadAnyBlock(bool newVal);
+  bool GetProcessesCanLoadAnyBlock() const;
+  vtkBooleanMacro(ProcessesCanLoadAnyBlock,bool)
+
+  // Description:
+  // Used in conjunction with SetUseBlockDetailInformation.  This determines how
+  // far from the camera highly detailed blocks are loaded.  Units: 1 = block diagonal.
+  // Defaults to 2
+  void SetDetailLevelToLoad(double level);
+  double GetDetailLevelToLoad();
+
   //---------------------------------------------------------------------------
   // The following API is to simply provide the functionality similar to
   // vtkGeometryRepresentation.
   //---------------------------------------------------------------------------
-  void SetColorAttributeType(int type);
-  void SetColorArrayName(const char* arrayname);
   void SetLookupTable(vtkScalarsToColors*);
   void SetPointSize(double val);
     

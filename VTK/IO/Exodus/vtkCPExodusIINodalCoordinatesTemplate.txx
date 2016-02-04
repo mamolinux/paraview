@@ -322,6 +322,14 @@ template <class Scalar> void vtkCPExodusIINodalCoordinatesTemplate<Scalar>
 }
 
 //------------------------------------------------------------------------------
+template <class Scalar> void vtkCPExodusIINodalCoordinatesTemplate<Scalar>
+::InsertTuples(vtkIdType, vtkIdType, vtkIdType, vtkAbstractArray *)
+{
+  vtkErrorMacro("Read only container.")
+  return;
+}
+
+//------------------------------------------------------------------------------
 template <class Scalar> vtkIdType vtkCPExodusIINodalCoordinatesTemplate<Scalar>
 ::InsertNextTuple(vtkIdType, vtkAbstractArray *)
 {
@@ -382,6 +390,14 @@ template <class Scalar> void vtkCPExodusIINodalCoordinatesTemplate<Scalar>
 //------------------------------------------------------------------------------
 template <class Scalar> void vtkCPExodusIINodalCoordinatesTemplate<Scalar>
 ::SetVariantValue(vtkIdType, vtkVariant)
+{
+  vtkErrorMacro("Read only container.")
+  return;
+}
+
+//------------------------------------------------------------------------------
+template <class Scalar> void vtkCPExodusIINodalCoordinatesTemplate<Scalar>
+::InsertVariantValue(vtkIdType, vtkVariant)
 {
   vtkErrorMacro("Read only container.")
   return;

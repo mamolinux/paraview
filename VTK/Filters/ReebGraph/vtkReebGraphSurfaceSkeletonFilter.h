@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile$
+  Module:    vtkReebGraphSurfaceSkeletonFilter.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -37,8 +37,8 @@
 // intermediary samples, see Graphics/Testing/Cxx/TestReebGraph.cxx).
 //
 
-#ifndef __vtkReebGraphSurfaceSkeletonFilter_h
-#define __vtkReebGraphSurfaceSkeletonFilter_h
+#ifndef vtkReebGraphSurfaceSkeletonFilter_h
+#define vtkReebGraphSurfaceSkeletonFilter_h
 
 #include "vtkFiltersReebGraphModule.h" // For export macro
 #include  "vtkDataObjectAlgorithm.h"

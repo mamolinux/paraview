@@ -1,3 +1,5 @@
+include(vtkObjectFactory)
+
 set(Module_SRCS
   vtkMPIPixelTT.cxx
   vtkParallelTimer.cxx
@@ -5,7 +7,6 @@ set(Module_SRCS
   vtkPLineIntegralConvolution2D.cxx
   vtkPPainterCommunicator.cxx
   vtkPSurfaceLICComposite.cxx
-  vtkPSurfaceLICPainter.cxx
   ${CMAKE_CURRENT_BINARY_DIR}/vtkRenderingParallelLICObjectFactory.cxx
   )
 
@@ -16,6 +17,13 @@ set_source_files_properties(
   vtkPPainterCommunicator.cxx
   vtkPSurfaceLICComposite.cxx
   WRAP_EXCLUDE
+  )
+
+set_source_files_properties(
+  vtkMPIPixelTT.cxx
+  vtkPPixelTransfer.cxx
+  vtkPSurfaceLICComposite.cxx
+  PROPERTIES WRAP_EXCLUDE_PYTHON 1
   )
 
 option(
@@ -37,9 +45,23 @@ if (VTK_RENDERINGPARALLELLIC_LINEINTEGRALCONVLOLUTION2D_TIMER)
   add_definitions("-DvtkLineIntegralConvolution2DTIME")
 endif()
 
-set(shader_files
-  vtkPSurfaceLICComposite_Comp.glsl
-  )
+if(VTK_RENDERING_BACKEND STREQUAL "OpenGL2")
+  list(APPEND Module_SRCS
+    vtkPSurfaceLICMapper.cxx
+    )
+  vtk_add_override(vtkSurfaceLICMapper vtkPSurfaceLICMapper)
+  set(shader_files
+    vtkPSurfaceLICComposite_CompFS.glsl
+    )
+else()
+  list(APPEND Module_SRCS
+    vtkPSurfaceLICPainter.cxx
+    )
+  vtk_add_override(vtkSurfaceLICPainter vtkPSurfaceLICPainter)
+  set(shader_files
+    vtkPSurfaceLICComposite_Comp.glsl
+    )
+endif()
 
 unset(shader_h_files)
 foreach(file ${shader_files})
@@ -58,45 +80,21 @@ foreach(file ${shader_files})
     vtkRenderingParallelLICModule.h
     )
   list(APPEND Module_SRCS ${res})
-  set_source_files_properties(${file_we} WRAP_EXCLUDE)
+  set_source_files_properties(${file_we}
+    PROPERTIES
+      WRAP_EXCLUDE 1
+      WRAP_EXCLUDE_PYTHON 1
+    )
 endforeach()
 
-# Now we need to generate the object factory for this module. Create a list of
-# overrides, and then generate the class that overrides those classes.
-macro(vtk_add_override base override)
-  list(APPEND vtk_module_overrides ${base})
-  set(vtk_module_${base}_override ${override})
-endmacro()
 vtk_add_override(vtkLineIntegralConvolution2D vtkPLineIntegralConvolution2D)
 vtk_add_override(vtkSurfaceLICComposite vtkPSurfaceLICComposite)
-vtk_add_override(vtkSurfaceLICPainter vtkPSurfaceLICPainter)
-
-# Now we iterate and create that class file...
-foreach(_class ${vtk_module_overrides})
-  set(_override ${vtk_module_${_class}_override})
-  set(_vtk_override_includes "${_vtk_override_includes}
-#include \"${_override}.h\"")
-  set(_vtk_override_creates "${_vtk_override_creates}
-VTK_CREATE_CREATE_FUNCTION(${_override})")
-  set(_vtk_override_do "${_vtk_override_do}
-  this->RegisterOverride(\"${_class}\",
-                         \"${_override}\",
-                         \"Override for ${vtk-module} module\", 1,
-                         vtkObjectFactoryCreate${_override});")
-endforeach()
-
-# Now lets create the object factory classes
-string(TOUPPER ${vtk-module} VTK-MODULE)
-configure_file(
-  ${VTK_CMAKE_DIR}/vtkObjectFactory.h.in
-  ${CMAKE_CURRENT_BINARY_DIR}/${vtk-module}ObjectFactory.h
-  )
-configure_file(
-  ${VTK_CMAKE_DIR}/vtkObjectFactory.cxx.in
-  ${CMAKE_CURRENT_BINARY_DIR}/${vtk-module}ObjectFactory.cxx
-  )
+vtk_object_factory_configure("${vtk_module_overrides}")
 
 include(vtkMPI)
 
 vtk_module_library(${vtk-module} ${Module_SRCS})
+include(vtkOpenGL)
+vtk_opengl_link(${vtk-module})
+
 vtk_mpi_link(${vtk-module})

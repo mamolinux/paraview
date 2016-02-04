@@ -30,8 +30,8 @@
 // This algorithm works only with source that produce TIME_STEPS().
 // Continuous time range is not yet supported.
 
-#ifndef __vtkExtractArraysOverTime_h
-#define __vtkExtractArraysOverTime_h
+#ifndef vtkExtractArraysOverTime_h
+#define vtkExtractArraysOverTime_h
 
 #include "vtkFiltersExtractionModule.h" // For export macro
 #include "vtkMultiBlockDataSetAlgorithm.h"
@@ -105,6 +105,9 @@ protected:
                            vtkInformationVector** inputVector,
                            vtkInformationVector* outputVector);
 
+  // Add virtual method to be overwritten in the subclass. takes the
+  virtual vtkSelection* GetSelection(vtkInformation* info);
+
   // Description:
   // Determines the FieldType and ContentType for the selection. If the
   // selection is a vtkSelection::SELECTIONS selection, then this method ensures
@@ -113,18 +116,6 @@ protected:
   int DetermineSelectionType(vtkSelection*);
 
   virtual int FillInputPortInformation(int port, vtkInformation* info);
-
-  // Description:
-  // This method doesn't care about the content type of the selection,
-  // just grabs the value.
-  bool UpdateFastPathIDs(
-    vtkInformationVector** inputV, vtkInformation* outInfo);
-
-  // Description:
-  // This looks at the arrays in the vtkFieldData of input and copies those
-  // whose names are in the form "XXXOverTime" to the output point data.
-  void CopyFastPathDataToOutput(vtkDataSet *input, vtkTable *output);
-
 
   void ExecuteAtTimeStep(vtkInformationVector** inputV,
     vtkInformation* outInfo);
@@ -135,9 +126,7 @@ protected:
   int FieldType;
   int ContentType;
 
-  bool WaitingForFastPathData;
   bool IsExecuting;
-  bool UseFastPath;
 
   int ReportStatisticsOnly;
 

@@ -17,12 +17,16 @@
 // vtkUnsignedLongLongArray is an array of values of type unsigned long long.
 // It provides methods for insertion and retrieval of values and will
 // automatically resize itself to hold new data.
+//
+// This class should not be used directly, as it only exists on systems
+// where the unsigned long long type is defined.  If you need an unsigned
+// 64 bit integer data array, use vtkTypeUInt64Array instead.
 
-#ifndef __vtkUnsignedLongLongArray_h
-#define __vtkUnsignedLongLongArray_h
+#ifndef vtkUnsignedLongLongArray_h
+#define vtkUnsignedLongLongArray_h
 
 // Tell the template header how to give our superclass a DLL interface.
-#if !defined(__vtkUnsignedLongLongArray_cxx)
+#if !defined(vtkUnsignedLongLongArray_cxx)
 # define VTK_DATA_ARRAY_TEMPLATE_TYPE unsigned long long
 #endif
 
@@ -35,19 +39,19 @@
 #define vtkDataArray vtkDataArrayTemplate<unsigned long long>
 #endif
 class VTKCOMMONCORE_EXPORT vtkUnsignedLongLongArray : public vtkDataArray
+{
+public:
+  vtkTypeMacro(vtkUnsignedLongLongArray, vtkDataArray)
 #ifndef __WRAP__
 #undef vtkDataArray
 #endif
-{
-public:
   static vtkUnsignedLongLongArray* New();
-  vtkTypeMacro(vtkUnsignedLongLongArray,vtkDataArray);
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // This macro expands to the set of method declarations that
   // make up the interface of vtkDataArrayTemplate, which is ignored
   // by the wrappers.
-#ifdef __WRAP__
+#if defined(__WRAP__) || defined (__WRAP_GCCXML__)
   vtkCreateWrappedArrayInterface(unsigned long long);
 #endif
 

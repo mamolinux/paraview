@@ -14,48 +14,52 @@
 =========================================================================*/
 
 #include "vtkXdmfWriter.h"
-#include "vtkObjectFactory.h"
 
-#include "vtkDataObject.h"
-
+#include "vtkCellArray.h"
+#include "vtkCellData.h"
+#include "vtkCellType.h"
 #include "vtkCompositeDataPipeline.h"
 #include "vtkCompositeDataSet.h"
+#include "vtkDataObject.h"
 #include "vtkDataObjectTreeIterator.h"
+#include "vtkDataSet.h"
+#include "vtkDataSetAttributes.h"
+#include "vtkFieldData.h"
+#include "vtkGenericCell.h"
+#include "vtkIdList.h"
+#include "vtkImageData.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
-#include "vtkFieldData.h"
-#include "vtkDataSet.h"
-#include "vtkPointSet.h"
-#include "vtkPoints.h"
-#include "vtkImageData.h"
-#include "vtkRectilinearGrid.h"
-#include "vtkStructuredGrid.h"
-#include "vtkSmartPointer.h"
-#include "vtkCellType.h"
-#include "vtkIdList.h"
-#include "vtkUnstructuredGrid.h"
-#include "vtkPolyData.h"
-#include "vtkGenericCell.h"
-#include "vtkCellArray.h"
-#include "vtkDataSetAttributes.h"
+#include "vtkMultiBlockDataSet.h"
+#include "vtkObjectFactory.h"
 #include "vtkPointData.h"
-#include "vtkCellData.h"
+#include "vtkPoints.h"
+#include "vtkPointSet.h"
+#include "vtkPolyData.h"
+#include "vtkRectilinearGrid.h"
+#include "vtkSmartPointer.h"
+#include "vtkStructuredGrid.h"
 #include "vtkTypeTraits.h"
+#include "vtkUnstructuredGrid.h"
+#include "vtksys/SystemTools.hxx"
 
 #include "XdmfArray.h"
 #include "XdmfAttribute.h"
 #include "XdmfDataDesc.h"
-#include "XdmfDomain.h"
 #include "XdmfDOM.h"
+#include "XdmfDomain.h"
 #include "XdmfGeometry.h"
 #include "XdmfGrid.h"
 #include "XdmfRoot.h"
 #include "XdmfTime.h"
 #include "XdmfTopology.h"
-#include <vector>
-#include <map>
+
 #include <algorithm>
+#include <map>
 #include <stdio.h>
+#include <sstream>
+#include <vector>
+
 #include <libxml/tree.h> // always after std::blah stuff
 
 #if defined(_WIN32) && !defined(__CYGWIN__)
@@ -64,13 +68,15 @@
 # define SNPRINTF snprintf
 #endif
 
+using namespace xdmf2;
+
 struct  _xmlNode;
 typedef _xmlNode *XdmfXmlNode;
 struct vtkXW2NodeHelp {
-  XdmfDOM     *DOM;
+  xdmf2::XdmfDOM     *DOM;
   XdmfXmlNode  node;
   bool         staticFlag;
-  vtkXW2NodeHelp(XdmfDOM *d, XdmfXmlNode n, bool f) : DOM(d), node(n), staticFlag(f) {};
+  vtkXW2NodeHelp(xdmf2::XdmfDOM *d, XdmfXmlNode n, bool f) : DOM(d), node(n), staticFlag(f) {};
 };
 
 class vtkXdmfWriterDomainMemoryHandler
@@ -82,13 +88,13 @@ class vtkXdmfWriterDomainMemoryHandler
       }
     ~vtkXdmfWriterDomainMemoryHandler()
       {
-        for(std::vector<XdmfGrid*>::iterator iter = domainGrids.begin(); iter != domainGrids.end(); ++iter)
+        for(std::vector<xdmf2::XdmfGrid*>::iterator iter = domainGrids.begin(); iter != domainGrids.end(); ++iter)
         {
           delete *iter;
         }
         delete domain;
       }
-    void InsertGrid(XdmfGrid* grid)
+  void InsertGrid(xdmf2::XdmfGrid* grid)
       {
         domain->Insert(grid);
         domainGrids.push_back(grid);
@@ -99,7 +105,7 @@ class vtkXdmfWriterDomainMemoryHandler
       }
   private:
     XdmfDomain* domain;
-    std::vector<XdmfGrid*> domainGrids;
+  std::vector<xdmf2::XdmfGrid*> domainGrids;
 };
 
 //==============================================================================
@@ -181,6 +187,8 @@ vtkXdmfWriter::vtkXdmfWriter()
   this->CurrentTimeIndex = 0;
   this->TopTemporalGrid = NULL;
   this->DomainMemoryHandler = NULL;
+  this->SetNumberOfOutputPorts(0);
+  this->MeshStaticOverTime = false;
 }
 
 //----------------------------------------------------------------------------
@@ -189,21 +197,12 @@ vtkXdmfWriter::~vtkXdmfWriter()
   this->SetFileName(NULL);
   this->SetHeavyDataFileName(NULL);
   this->SetHeavyDataGroupName(NULL);
-  if (this->DOM)
-    {
-    delete this->DOM;
-    this->DOM = NULL;
-    }
-  if (this->DomainMemoryHandler)
-    {
-    delete this->DomainMemoryHandler;
-    }
-  if (this->TopTemporalGrid)
-    {
-    delete this->TopTemporalGrid;
-    this->TopTemporalGrid = NULL;
-    }
+  delete this->DOM;
+  this->DOM = NULL;
   delete this->DomainMemoryHandler;
+  this->DomainMemoryHandler = NULL;
+  delete this->TopTemporalGrid;
+  this->TopTemporalGrid = NULL;
 
   //TODO: Verify memory isn't leaking
 }
@@ -252,10 +251,14 @@ int vtkXdmfWriter::Write()
   // always write even if the data hasn't changed
   this->Modified();
 
+  this->TopologyAtT0.clear();
+  this->GeometryAtT0.clear();
+  this->UnlabelledDataArrayId = 0;
+
   //TODO: Specify name of heavy data companion file?
   if (!this->DOM)
     {
-    this->DOM = new XdmfDOM();
+    this->DOM = new xdmf2::XdmfDOM();
     }
   this->DOM->SetOutputFileName(this->FileName);
 
@@ -264,10 +267,7 @@ int vtkXdmfWriter::Write()
   root.SetVersion(2.2);
   root.Build();
 
-  if (this->DomainMemoryHandler)
-    {
-    delete this->DomainMemoryHandler;
-    }
+  delete this->DomainMemoryHandler;
   this->DomainMemoryHandler = new vtkXdmfWriterDomainMemoryHandler();
   this->DomainMemoryHandler->InsertIntoRoot(root);
 
@@ -338,6 +338,15 @@ int vtkXdmfWriter::RequestData(
     return 1;
     }
 
+  this->WorkingDirectory = vtksys::SystemTools::GetFilenamePath(this->FileName);
+  this->BaseFileName     = vtksys::SystemTools::GetFilenameWithoutLastExtension(this->FileName);
+
+  // If mesh is static we force heavy data to be exported in HDF
+  int lightDataLimit = this->LightDataLimit;
+  this->LightDataLimit = this->MeshStaticOverTime ? 1 : this->LightDataLimit;
+
+  this->CurrentBlockIndex = 0;
+
   if (this->CurrentTimeIndex == 0 &&
       this->WriteAllTimeSteps &&
       this->NumberOfTimeSteps > 1)
@@ -346,27 +355,24 @@ int vtkXdmfWriter::RequestData(
     request->Set(vtkStreamingDemandDrivenPipeline::CONTINUE_EXECUTING(), 1);
 
     // make a top level temporal grid just under domain
-    if (this->TopTemporalGrid)
-      {
-      delete this->TopTemporalGrid;
-      this->TopTemporalGrid = NULL;
-      }
+    delete this->TopTemporalGrid;
+    this->TopTemporalGrid = NULL;
 
-    XdmfGrid *tgrid = new XdmfGrid();
+    xdmf2::XdmfGrid *tgrid = new xdmf2::XdmfGrid();
     tgrid->SetDeleteOnGridDelete(true);
     tgrid->SetGridType(XDMF_GRID_COLLECTION);
     tgrid->SetCollectionType(XDMF_GRID_COLLECTION_TEMPORAL);
+    tgrid->SetName(this->BaseFileName.c_str());
     XdmfTopology *t = tgrid->GetTopology();
     t->SetTopologyType(XDMF_NOTOPOLOGY);
     XdmfGeometry *geo = tgrid->GetGeometry();
     geo->SetGeometryType(XDMF_GEOMETRY_NONE);
 
     this->DomainMemoryHandler->InsertGrid(tgrid);
-
     this->TopTemporalGrid = tgrid;
     }
 
-  XdmfGrid *grid = new XdmfGrid();
+  xdmf2::XdmfGrid *grid = new xdmf2::XdmfGrid();
   grid->SetDeleteOnGridDelete(true);
   if (this->TopTemporalGrid)
     {
@@ -377,19 +383,21 @@ int vtkXdmfWriter::RequestData(
     this->DomainMemoryHandler->InsertGrid(grid);
     }
 
+  this->CurrentTime = 0;
+
   vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
   vtkDataObject* input = inInfo->Get(vtkDataObject::DATA_OBJECT());
   vtkInformation *inDataInfo = input->GetInformation();
   if (inDataInfo->Has(vtkDataObject::DATA_TIME_STEP()))
     {
     //I am assuming we are not given a temporal data object and getting just one time.
-    double dataT = input->GetInformation()->Get(vtkDataObject::DATA_TIME_STEP());
-    //cerr << "Writing " << this->CurrentTimeIndex << " " << *dataT << endl;
+    this->CurrentTime = input->GetInformation()->Get(vtkDataObject::DATA_TIME_STEP());
+    //cerr << "Writing timestep" << this->CurrentTimeIndex << " (" << this->CurrentTime << ")" << endl;
 
     XdmfTime *xT = grid->GetTime();
     xT->SetDeleteOnGridDelete(true);
     xT->SetTimeType(XDMF_TIME_SINGLE);
-    xT->SetValue(dataT);
+    xT->SetValue(this->CurrentTime);
     grid->Insert(xT);
     }
 
@@ -407,37 +415,38 @@ int vtkXdmfWriter::RequestData(
     this->TopTemporalGrid = NULL;
     }
 
+  this->LightDataLimit = lightDataLimit;
   return 1;
 }
 
 //------------------------------------------------------------------------------
-void vtkXdmfWriter::WriteDataSet(vtkDataObject *dobj, XdmfGrid *grid)
+int vtkXdmfWriter::WriteDataSet(vtkDataObject *dobj, xdmf2::XdmfGrid *grid)
 {
   //TODO:
   // respect parallelism
   if (!dobj)
     {
-    //cerr << "Null DS, someone else will take care of it" << endl;
-    return;
+    //vtkWarningMacro(<< "Null DS, someone else will take care of it");
+    return 0;
     }
   if (!grid)
     {
-    cerr << "Something is wrong, grid should have already been created for " << dobj << endl;
-    return;
+    vtkWarningMacro(<< "Something is wrong, grid should have already been created for " << dobj);
+    return 0;
     }
 
   vtkCompositeDataSet *cdobj = vtkCompositeDataSet::SafeDownCast(dobj);
   if (cdobj)//!dobj->IsTypeOf("vtkCompositeDataSet")) //TODO: Why doesn't IsTypeOf work?
     {
     this->WriteCompositeDataSet(cdobj, grid);
-    return;
+    return 1;
     }
 
-  this->WriteAtomicDataSet(dobj, grid);
+  return this->WriteAtomicDataSet(dobj, grid);
 }
 
 //------------------------------------------------------------------------------
-void vtkXdmfWriter::WriteCompositeDataSet(vtkCompositeDataSet *dobj, XdmfGrid *grid)
+int vtkXdmfWriter::WriteCompositeDataSet(vtkCompositeDataSet *dobj, xdmf2::XdmfGrid *grid)
 {
   //cerr << "internal node " << dobj << " is a " << dobj->GetClassName() << endl;
   if (dobj->IsA("vtkMultiPieceDataSet"))
@@ -466,23 +475,47 @@ void vtkXdmfWriter::WriteCompositeDataSet(vtkCompositeDataSet *dobj, XdmfGrid *g
     treeIter->VisitOnlyLeavesOff();
     treeIter->TraverseSubTreeOff();
     }
+  vtkMultiBlockDataSet* mbds = vtkMultiBlockDataSet::SafeDownCast(dobj);
   iter->GoToFirstItem();
   while (!iter->IsDoneWithTraversal())
     {
-    XdmfGrid *childsGrid = new XdmfGrid();
+    xdmf2::XdmfGrid *childsGrid = new xdmf2::XdmfGrid();
     childsGrid->SetDeleteOnGridDelete(true);
     grid->Insert(childsGrid);
     vtkDataObject* ds = iter->GetCurrentDataObject();
+
+    if (mbds)
+      {
+      vtkInformation* info = mbds->GetMetaData(iter->GetCurrentFlatIndex() - 1);
+      if (info)
+        {
+        childsGrid->SetName(info->Get(vtkCompositeDataSet::NAME()));
+        }
+      }
+
     this->WriteDataSet(ds, childsGrid);
     //delete childsGrid; //parent deletes children in Xdmf
     iter->GoToNextItem();
     }
   iter->Delete();
 
-  return;
+  return 1;
 }
+
+//----------------------------------------------------------------------------
+void vtkXdmfWriter::SetupDataArrayXML(XdmfElement* e, XdmfArray* a) const
+{
+  std::stringstream ss;
+  ss << "<DataItem Dimensions = \"" << a->GetShapeAsString() <<
+    "\" NumberType = \"" << XdmfTypeToClassString(a->GetNumberType()) <<
+    "\" Precision = \"" << a->GetElementSize() <<
+    "\" Format = \"HDF\">" <<
+    a->GetHeavyDataSetName() << "</DataItem>";
+  e->SetDataXml(ss.str().c_str());
+}
+
 //------------------------------------------------------------------------------
-void vtkXdmfWriter::CreateTopology(vtkDataSet *ds, XdmfGrid *grid, vtkIdType PDims[3], vtkIdType CDims[3], vtkIdType &PRank, vtkIdType &CRank, void *staticdata)
+int vtkXdmfWriter::CreateTopology(vtkDataSet *ds, xdmf2::XdmfGrid *grid, vtkIdType PDims[3], vtkIdType CDims[3], vtkIdType &PRank, vtkIdType &CRank, void *staticdata)
 {
   //cerr << "Writing " << dobj << " a " << dobj->GetClassName() << endl;
 
@@ -493,14 +526,35 @@ void vtkXdmfWriter::CreateTopology(vtkDataSet *ds, XdmfGrid *grid, vtkIdType PDi
   if (this->HeavyDataFileName)
     {
     heavyDataSetName = std::string(this->HeavyDataFileName) + ":";
-    if (this->HeavyDataGroupName)
+    if (this->MeshStaticOverTime)
       {
-      heavyDataSetName = heavyDataSetName + HeavyDataGroupName + "/Topology";
+      std::stringstream hdf5group;
+      hdf5group << "/Topology_";
+      if (this->CurrentBlockIndex >= 0)
+        {
+        if (grid->GetName())
+          {
+          hdf5group << grid->GetName();
+          }
+        else
+          {
+          hdf5group << "Block_" << this->CurrentBlockIndex;
+          }
+        heavyDataSetName = heavyDataSetName + hdf5group.str();
+        }
+      }
+    else
+      {
+      if (this->HeavyDataGroupName)
+        {
+        heavyDataSetName = heavyDataSetName + HeavyDataGroupName + "/Topology";
+        }
       }
     heavyName = heavyDataSetName.c_str();
     }
 
   XdmfTopology *t = grid->GetTopology();
+  t->SetLightDataLimit(this->LightDataLimit);
 
   //
   // If the topology is unchanged from last grid written, we can reuse the XML
@@ -526,6 +580,28 @@ void vtkXdmfWriter::CreateTopology(vtkDataSet *ds, XdmfGrid *grid, vtkIdType PDi
       // @TODO : t->SetNodesPerElement(ppCell);
     }
   }
+
+  if (this->MeshStaticOverTime)
+    {
+    if (this->CurrentTimeIndex == 0)
+      {
+      // Save current topology node at t0 for next time steps
+      this->TopologyAtT0.push_back(t);
+      }
+    else if (static_cast<int>(this->TopologyAtT0.size()) > this->CurrentBlockIndex)
+      {
+      // Get topology node at t0
+      XdmfTopology* topo = this->TopologyAtT0[this->CurrentBlockIndex];
+      // Setup current topology node with t0 properties
+      t->SetTopologyTypeFromString(topo->GetTopologyTypeAsString());
+      t->SetNumberOfElements(topo->GetNumberOfElements());
+
+      // Setup connectivity data XML according t0 one
+      this->SetupDataArrayXML(t, topo->GetConnectivity());
+      reusing_topology = true;
+      // process continue as need to setup PDims parameters
+      }
+    }
 
   //Topology
   switch (ds->GetDataObjectType()) {
@@ -687,6 +763,7 @@ void vtkXdmfWriter::CreateTopology(vtkDataSet *ds, XdmfGrid *grid, vtkIdType PDi
         {
         di->SetNumberType(XDMF_INT32_TYPE);
         }
+
       XdmfInt64 hDim[2];
       hDim[0] = ds->GetNumberOfCells();
       hDim[1] = ppCell;
@@ -847,12 +924,14 @@ void vtkXdmfWriter::CreateTopology(vtkDataSet *ds, XdmfGrid *grid, vtkIdType PDi
     break;
   default:
     t->SetTopologyType(XDMF_NOTOPOLOGY);
-    cerr << "Unrecognized dataset type" << endl;
+    vtkWarningMacro(<< "Unrecognized dataset type");
   }
+
+  return 1;
 }
 
 //----------------------------------------------------------------------------
-void vtkXdmfWriter::CreateGeometry(vtkDataSet *ds, XdmfGrid *grid, void *staticdata)
+int vtkXdmfWriter::CreateGeometry(vtkDataSet *ds, xdmf2::XdmfGrid *grid, void *staticdata)
 {
   //Geometry
   XdmfGeometry *geo = grid->GetGeometry();
@@ -863,9 +942,29 @@ void vtkXdmfWriter::CreateGeometry(vtkDataSet *ds, XdmfGrid *grid, void *staticd
   if (this->HeavyDataFileName)
     {
     heavyDataSetName = std::string(this->HeavyDataFileName) + ":";
-    if (this->HeavyDataGroupName)
+    if (this->MeshStaticOverTime)
       {
-      heavyDataSetName = heavyDataSetName + HeavyDataGroupName + "/Geometry";
+      std::stringstream hdf5group;
+      hdf5group << "/Geometry_";
+      if (this->CurrentBlockIndex >= 0)
+        {
+        if (grid->GetName())
+          {
+          hdf5group << grid->GetName();
+          }
+        else
+          {
+          hdf5group << "Block_" << this->CurrentBlockIndex;
+          }
+        heavyDataSetName = heavyDataSetName + hdf5group.str();
+        }
+      }
+    else
+      {
+      if (this->HeavyDataGroupName)
+        {
+        heavyDataSetName = heavyDataSetName + HeavyDataGroupName + "/Geometry";
+        }
       }
     heavyName = heavyDataSetName.c_str();
     }
@@ -879,9 +978,28 @@ void vtkXdmfWriter::CreateGeometry(vtkDataSet *ds, XdmfGrid *grid, void *staticd
       XdmfXmlNode staticGeom = staticnode->DOM->FindElement("Geometry", 0, staticnode->node);
       XdmfConstString text = staticnode->DOM->Serialize(staticGeom->children);
       geo->SetDataXml(text);
-      return;
+      return 1;
     }
   }
+
+  if (this->MeshStaticOverTime)
+    {
+    if (this->CurrentTimeIndex == 0)
+      {
+      // Save current geometry node at t0 for next time steps
+      this->GeometryAtT0.push_back(geo);
+      }
+    else if (static_cast<int>(this->TopologyAtT0.size()) > this->CurrentBlockIndex)
+      {
+      // Get geometry node at t0
+      XdmfGeometry* geo0 = this->GeometryAtT0[this->CurrentBlockIndex];
+      // Setup current geometry node with t0 properties
+      geo->SetGeometryTypeFromString(geo0->GetGeometryTypeAsString());
+      // Setup points data XML according t0 one
+      this->SetupDataArrayXML(geo, geo0->GetPoints());
+      return 1;
+      }
+    }
 
   switch (ds->GetDataObjectType()) {
   case VTK_STRUCTURED_POINTS:
@@ -933,6 +1051,10 @@ void vtkXdmfWriter::CreateGeometry(vtkDataSet *ds, XdmfGrid *grid, void *staticd
     geo->SetGeometryType(XDMF_GEOMETRY_XYZ);
     vtkPointSet *pset = vtkPointSet::SafeDownCast(ds);
     vtkPoints *pts = pset->GetPoints();
+    if (!pts)
+      {
+      return 0;
+      }
     vtkDataArray *da = pts->GetData();
     XdmfArray *xda = geo->GetPoints();
     vtkIdType shape[2];
@@ -944,20 +1066,25 @@ void vtkXdmfWriter::CreateGeometry(vtkDataSet *ds, XdmfGrid *grid, void *staticd
   default:
     geo->SetGeometryType(XDMF_GEOMETRY_NONE);
     //TODO: Support non-canonical vtkDataSets (via a callout for extensibility)
-    cerr << "Unrecognized dataset type" << endl;
+    vtkWarningMacro(<< "Unrecognized dataset type");
   }
+
+  return 1;
 }
+
 //------------------------------------------------------------------------------
-void vtkXdmfWriter::WriteAtomicDataSet(vtkDataObject *dobj, XdmfGrid *grid)
+int vtkXdmfWriter::WriteAtomicDataSet(vtkDataObject *dobj, xdmf2::XdmfGrid *grid)
 {
-  cerr << "Writing " << dobj << " a " << dobj->GetClassName() << endl;
+  //cerr << "Writing " << dobj << " a " << dobj->GetClassName() << endl;
   vtkDataSet *ds = vtkDataSet::SafeDownCast(dobj);
   if (!ds)
     {
     //TODO: Fill in non Vis data types
-    cerr << "Can not convert " << dobj->GetClassName() << " to XDMF yet." << endl;
-    return;
+    vtkWarningMacro(<< "Can not convert " << dobj->GetClassName() << " to XDMF yet.");
+    return 0;
     }
+
+  this->DOM->SetWorkingDirectory(this->WorkingDirectory.c_str());
 
   //Attributes
   vtkIdType FRank = 1;
@@ -967,73 +1094,109 @@ void vtkXdmfWriter::WriteAtomicDataSet(vtkDataObject *dobj, XdmfGrid *grid)
   vtkIdType PRank = 3;
   vtkIdType PDims[3];
 
+  // We need to force a data and group name for supporting still mesh over time
+  // otherwise names are generated when the data is dumped in HDF5: too late
+  // because we need the name to reuse it when building the tree.
+  std::string hdf5name = this->BaseFileName + ".h5";
+  this->SetHeavyDataFileName(hdf5name.c_str());
+
+  std::stringstream hdf5group;
+  hdf5group << "/";
+  if (this->CurrentBlockIndex >= 0)
+    {
+    if (grid->GetName())
+      {
+      hdf5group << grid->GetName();
+      }
+    else
+      {
+      hdf5group << "Block_" << this->CurrentBlockIndex;
+      }
+    }
+  hdf5group << "_t" << setw(6) << setfill('0') << this->CurrentTime;
+  hdf5group << ends;
+  this->SetHeavyDataGroupName(hdf5group.str().c_str());
+
   this->CreateTopology(ds, grid, PDims, CDims, PRank, CRank, NULL);
-  this->CreateGeometry(ds, grid, NULL);
+  if (!this->CreateGeometry(ds, grid, NULL))
+    {
+    return 0;
+    }
 
   FDims[0] = ds->GetFieldData()->GetNumberOfTuples();
   this->WriteArrays(ds->GetFieldData(),grid,XDMF_ATTRIBUTE_CENTER_GRID, FRank, FDims, "Field");
   this->WriteArrays(ds->GetCellData(), grid,XDMF_ATTRIBUTE_CENTER_CELL, CRank, CDims, "Cell");
   this->WriteArrays(ds->GetPointData(),grid,XDMF_ATTRIBUTE_CENTER_NODE, PRank, PDims, "Node");
+
+  this->CurrentBlockIndex++;
+
+  return 1;
 }
 
 //----------------------------------------------------------------------------
-void vtkXdmfWriter::WriteArrays(vtkFieldData* fd, XdmfGrid *grid, int association,
-                                 vtkIdType rank, vtkIdType *dims, const char *name)
+int vtkXdmfWriter::WriteArrays(vtkFieldData* fd, xdmf2::XdmfGrid *grid, int association,
+                               vtkIdType rank, vtkIdType *dims, const char *name)
 {
-  if (fd)
+  if (!fd)
     {
-    vtkDataSetAttributes *dsa = vtkDataSetAttributes::SafeDownCast(fd);
+    return 0;
+    }
+  vtkDataSetAttributes *dsa = vtkDataSetAttributes::SafeDownCast(fd);
 
-    const char *heavyName = NULL;
-    std::string heavyDataSetName;
-    if (this->HeavyDataFileName)
+  const char *heavyName = NULL;
+  std::string heavyDataSetName;
+  if (this->HeavyDataFileName)
+    {
+    heavyDataSetName = std::string(this->HeavyDataFileName) + ":";
+    if (this->HeavyDataGroupName)
       {
-      heavyDataSetName = std::string(this->HeavyDataFileName) + ":";
-      if (this->HeavyDataGroupName)
-        {
-        heavyDataSetName = heavyDataSetName + std::string(HeavyDataGroupName) + "/" + name;
-        }
-      heavyName = heavyDataSetName.c_str();
+      heavyDataSetName = heavyDataSetName + std::string(HeavyDataGroupName) + "/" + name;
+      }
+    heavyName = heavyDataSetName.c_str();
+    }
+
+  //
+  // Sort alphabetically to avoid potential bad ordering problems
+  //
+  int nbOfArrays = fd->GetNumberOfArrays();
+  std::vector<std::pair<int, std::string> > attributeNames;
+  attributeNames.reserve(nbOfArrays);
+  for (int i = 0; i < nbOfArrays; i++)
+    {
+    vtkAbstractArray *scalars = fd->GetAbstractArray(i);
+    attributeNames.push_back(std::pair<int, std::string>(i, scalars->GetName()));
+    }
+  std::sort(attributeNames.begin(), attributeNames.end());
+
+  for (int i = 0; i < nbOfArrays; i++)
+    {
+    vtkDataArray *da = fd->GetArray(attributeNames[i].second.c_str());
+    if (!da)
+      {
+      //TODO: Dump non numeric arrays too
+      vtkWarningMacro(<< "xdmfwriter can not convert non-numeric arrays yet.");
+      continue;
       }
 
-    //
-    // Sort alphabetically to avoid potential bad ordering problems
-    //
-    std::vector<std::string> AttributeNames;
-    for (int i=0; i<fd->GetNumberOfArrays(); i++) {
-      vtkDataArray *scalars = fd->GetArray(i);
-      AttributeNames.push_back(scalars->GetName());
-    }
-    std::sort(AttributeNames.begin(), AttributeNames.end());
-
-    for (unsigned int i = 0; i < AttributeNames.size(); i++)
+    XdmfAttribute *attr = new XdmfAttribute;
+    attr->SetLightDataLimit(this->LightDataLimit);
+    attr->SetDeleteOnGridDelete(true);
+    if (da->GetName())
       {
-      vtkDataArray *da = fd->GetArray(AttributeNames[i].c_str());
-      if (!da)
-        {
-        //TODO: Dump non numeric arrays too
-        cerr << "xdmfwriter can not convert non-numeric arrays yet." << endl;
-        continue;
-        }
+      attr->SetName(da->GetName());
+      }
+    else
+      {
+      attr->SetName("ANONYMOUS");
+      }
+    attr->SetAttributeCenter(association);
 
-      XdmfAttribute *attr = new XdmfAttribute;
-      attr->SetLightDataLimit(this->LightDataLimit);
-      attr->SetDeleteOnGridDelete(true);
-      if (da->GetName())
+    int attributeType = 0;
+    if (dsa)
+      {
+      attributeType = dsa->IsArrayAnAttribute(attributeNames[i].first);
+      switch (attributeType)
         {
-        attr->SetName(da->GetName());
-        }
-      else
-        {
-        attr->SetName("ANONYMOUS");
-        }
-      attr->SetAttributeCenter(association);
-
-      int attributeType = 0;
-      if (dsa)
-        {
-        attributeType = dsa->IsArrayAnAttribute(i);
-        switch (attributeType) {
         case vtkDataSetAttributes::SCALARS:
           attributeType = XDMF_ATTRIBUTE_TYPE_SCALAR; //TODO: Is XDMF ok with 3 component(RGB) active scalars?
           break;
@@ -1048,39 +1211,40 @@ void vtkXdmfWriter::WriteArrays(vtkFieldData* fd, XdmfGrid *grid, int associatio
         case vtkDataSetAttributes::TCOORDS: //TODO: mark as vectors?
         case vtkDataSetAttributes::PEDIGREEIDS: //TODO: ? type is variable
         default:
-          attributeType = 0;
           break;
         }
-        }
-
-      if (attributeType != 0)
-        {
-        attr->SetActive(1);
-        attr->SetAttributeType(attributeType);
-        }
-      else
-        {
-        //vtk doesn't mark it as a special array, use width to tell xdmf what to call it
-        if ( da->GetNumberOfComponents() == 1 )
-          {
-          attr->SetAttributeType(XDMF_ATTRIBUTE_TYPE_SCALAR);
-          }
-        else if ( da->GetNumberOfComponents() == 3 )
-          {
-          attr->SetAttributeType(XDMF_ATTRIBUTE_TYPE_VECTOR);
-          }
-        else if ( da->GetNumberOfComponents() == 6 )
-          {
-          attr->SetAttributeType(XDMF_ATTRIBUTE_TYPE_TENSOR);
-          }
-        }
-
-      XdmfArray *xda = attr->GetValues();
-      this->ConvertVToXArray(da, xda, rank, dims, 0, heavyName);
-      attr->SetValues(xda);
-      grid->Insert(attr);
       }
+
+    if (attributeType != 0)
+      {
+      attr->SetActive(1);
+      attr->SetAttributeType(attributeType);
+      }
+    else
+      {
+      //vtk doesn't mark it as a special array, use width to tell xdmf what to call it
+      if (da->GetNumberOfComponents() == 1)
+        {
+        attr->SetAttributeType(XDMF_ATTRIBUTE_TYPE_SCALAR);
+        }
+      else if (da->GetNumberOfComponents() == 3)
+        {
+        attr->SetAttributeType(XDMF_ATTRIBUTE_TYPE_VECTOR);
+        }
+      else if (da->GetNumberOfComponents() == 6)
+        {
+        // TODO: convert VTK 9 components symetric tensors to 6 components
+        attr->SetAttributeType(XDMF_ATTRIBUTE_TYPE_TENSOR);
+        }
+      }
+
+    XdmfArray *xda = attr->GetValues();
+    this->ConvertVToXArray(da, xda, rank, dims, 0, heavyName);
+    attr->SetValues(xda);
+    grid->Insert(attr);
     }
+
+  return 1;
 }
 
 //------------------------------------------------------------------------------
@@ -1149,10 +1313,22 @@ void vtkXdmfWriter::ConvertVToXArray(vtkDataArray *vda,
       }
     }
 
-  if (heavyprefix) {
-    std::string dsname = std::string(heavyprefix) + "/" + std::string(vda->GetName());
+  if (heavyprefix)
+    {
+    std::string name;
+    if (vda->GetName())
+      {
+      name = vda->GetName();
+      }
+    else
+      {
+      std::stringstream ss;
+      ss << "DataArray" << this->UnlabelledDataArrayId++;
+      name = ss.str();
+      }
+    std::string dsname = std::string(heavyprefix) + "/" + name;
     xda->SetHeavyDataSetName(dsname.c_str());
-  }
+    }
 
   //TODO: if we can make xdmf write out immediately, then wouldn't have to keep around
   //arrays when working with temporal data

@@ -19,11 +19,12 @@
 // subclasses provide actual writer implementations calling upon this
 // functionality.
 
-#ifndef __vtkXMLWriter_h
-#define __vtkXMLWriter_h
+#ifndef vtkXMLWriter_h
+#define vtkXMLWriter_h
 
 #include "vtkIOXMLModule.h" // For export macro
 #include "vtkAlgorithm.h"
+#include <sstream> // For ostringstream ivar
 
 class vtkAbstractArray;
 class vtkArrayIterator;
@@ -110,6 +111,13 @@ public:
   // Get/Set the name of the output file.
   vtkSetStringMacro(FileName);
   vtkGetStringMacro(FileName);
+
+  // Description:
+  // Enable writing to an OutputString instead of the default, a file.
+  vtkSetMacro(WriteToOutputString,int);
+  vtkGetMacro(WriteToOutputString,int);
+  vtkBooleanMacro(WriteToOutputString,int);
+  std::string GetOutputString() { return this->OutputString; }
 
   // Description:
   // Get/Set the compressor used to compress binary and appended data
@@ -226,6 +234,13 @@ protected:
   // The output stream to which the XML is written.
   ostream* Stream;
 
+  // Whether this object is writing to a string or a file.
+  // Default is 0: write to file.
+  int WriteToOutputString;
+
+  // The output string.
+  std::string OutputString;
+
   // The output byte order.
   int ByteOrder;
 
@@ -300,9 +315,9 @@ protected:
 
   // Utility methods for subclasses.
   vtkDataSet* GetInputAsDataSet();
-  int StartFile();
+  virtual int StartFile();
   virtual void WriteFileAttributes();
-  int EndFile();
+  virtual int EndFile();
   void DeleteAFile();
   void DeleteAFile(const char* name);
 
@@ -351,10 +366,10 @@ protected:
 
   void WriteArrayHeader(vtkAbstractArray* a, vtkIndent indent,
     const char* alternateName, int writeNumTuples, int timestep);
-  void WriteArrayFooter(ostream &os, vtkIndent indent, vtkAbstractArray *a, int shortFormat);
-  void WriteArrayInline(vtkAbstractArray* a, vtkIndent indent,
+  virtual void WriteArrayFooter(ostream &os, vtkIndent indent, vtkAbstractArray *a, int shortFormat);
+  virtual void WriteArrayInline(vtkAbstractArray* a, vtkIndent indent,
     const char* alternateName=0, int writeNumTuples=0);
-  void WriteInlineData(vtkAbstractArray* a, vtkIndent indent);
+  virtual void WriteInlineData(vtkAbstractArray* a, vtkIndent indent);
 
   void WriteArrayAppended(vtkAbstractArray* a, vtkIndent indent,
     OffsetsManager &offs, const char* alternateName=0,  int writeNumTuples=0,
@@ -394,9 +409,6 @@ protected:
   void WriteCoordinatesAppendedData(vtkDataArray* xc, vtkDataArray* yc,
                                     vtkDataArray* zc, int timestep,
                                     OffsetsManagerGroup *coordManager);
-  virtual vtkAbstractArray* CreateArrayForPoints(vtkAbstractArray* inArray);
-  virtual vtkAbstractArray* CreateArrayForCells(vtkAbstractArray* inArray);
-  virtual vtkDataArray* CreateExactCoordinates(vtkDataArray* inArray, int xyz);
   void WritePPointData(vtkPointData* pd, vtkIndent indent);
   void WritePCellData(vtkCellData* cd, vtkIndent indent);
   void WritePPoints(vtkPoints* points, vtkIndent indent);
@@ -428,9 +440,14 @@ protected:
   float ProgressRange[2];
 
   ofstream* OutFile;
+  std::ostringstream* OutStringStream;
 
+  int OpenStream();
   int OpenFile();
+  int OpenString();
+  void CloseStream();
   void CloseFile();
+  void CloseString();
 
   // The timestep currently being written
   int TimeStep;
@@ -442,6 +459,14 @@ protected:
   // Dummy boolean var to start/stop the continue executing:
   // when using the Start/Stop/WriteNextTime API
   int UserContinueExecuting; //can only be -1 = invalid, 0 = stop, 1 = start
+
+  // This variable is used to ease transition to new versions of VTK XML files.
+  // If data that needs to be written satisfies certain conditions,
+  // the writer can use the previous file version version.
+  // For version change 0.1 -> 2.0 (UInt32 header) and 1.0 -> 2.0
+  // (UInt64 header), if data does not have a vtkGhostType array,
+  // the file is written with version: 0.1/1.0.
+  bool UsePreviousVersion;
 
   vtkTypeInt64 *NumberOfTimeValues; //one per piece / per timestep
   //BTX

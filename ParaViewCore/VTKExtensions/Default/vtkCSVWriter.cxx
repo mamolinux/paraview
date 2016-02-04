@@ -29,7 +29,7 @@
 #include "vtkSmartPointer.h"
 
 #include <vector>
-#include <vtksys/ios/sstream>
+#include <sstream>
 
 vtkStandardNewMacro(vtkCSVWriter);
 //-----------------------------------------------------------------------------
@@ -120,7 +120,7 @@ void vtkCSVWriterGetDataString(
 }
 
 //-----------------------------------------------------------------------------
-VTK_TEMPLATE_SPECIALIZE
+template<>
 void vtkCSVWriterGetDataString(
   vtkArrayIteratorTemplate<vtkStdString>* iter, vtkIdType tupleIndex,
   ofstream* stream, vtkCSVWriter* writer, bool* first)
@@ -150,7 +150,7 @@ void vtkCSVWriterGetDataString(
 }
 
 //-----------------------------------------------------------------------------
-VTK_TEMPLATE_SPECIALIZE
+template<>
 void vtkCSVWriterGetDataString(
   vtkArrayIteratorTemplate<char>* iter, vtkIdType tupleIndex,
   ofstream* stream, vtkCSVWriter* writer, bool* first)
@@ -180,7 +180,7 @@ void vtkCSVWriterGetDataString(
 }
 
 //-----------------------------------------------------------------------------
-VTK_TEMPLATE_SPECIALIZE
+template<>
 void vtkCSVWriterGetDataString(
   vtkArrayIteratorTemplate<unsigned char>* iter, vtkIdType tupleIndex,
   ofstream* stream, vtkCSVWriter* writer, bool* first)
@@ -263,7 +263,7 @@ void vtkCSVWriter::WriteTable(vtkTable* table)
         }
       first = false;
 
-      vtksys_ios::ostringstream array_name;
+      std::ostringstream array_name;
       array_name << array->GetName();
       if (array->GetNumberOfComponents() > 1)
         {

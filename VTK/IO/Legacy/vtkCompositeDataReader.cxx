@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile$
+  Module:    vtkCompositeDataReader.cxx
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -18,6 +18,7 @@
 #include "vtkAMRInformation.h"
 #include "vtkDataObjectTypes.h"
 #include "vtkDoubleArray.h"
+#include "vtkFieldData.h"
 #include "vtkGenericDataObjectReader.h"
 #include "vtkHierarchicalBoxDataSet.h"
 #include "vtkInformation.h"
@@ -33,7 +34,7 @@
 
 #include <vtksys/RegularExpression.hxx>
 #include <vtksys/SystemTools.hxx>
-#include <vtksys/ios/sstream>
+#include <sstream>
 
 #include <vector>
 
@@ -244,6 +245,7 @@ int vtkCompositeDataReader::RequestData(vtkInformation *, vtkInformationVector *
 bool vtkCompositeDataReader::ReadCompositeData(vtkMultiBlockDataSet* mb)
 {
   char line[256];
+
   if (!this->ReadString(line))
     {
     vtkErrorMacro("Failed to read block-count");
@@ -304,6 +306,12 @@ bool vtkCompositeDataReader::ReadCompositeData(vtkMultiBlockDataSet* mb)
       // eat up the ENDCHILD marker.
       this->ReadString(line);
       }
+    }
+
+  if (this->ReadString(line) && strncmp(this->LowerCase(line),"field",5) == 0)
+    {
+    vtkSmartPointer< vtkFieldData > fd = vtkSmartPointer< vtkFieldData >::Take(this->ReadFieldData());
+    mb->SetFieldData(fd);
     }
 
   return true;
@@ -577,7 +585,7 @@ vtkDataObject* vtkCompositeDataReader::ReadChild()
 
   unsigned int child_stack_depth = 1;
 
-  vtksys_ios::ostringstream child_data;
+  std::ostringstream child_data;
   char line[512];
   while (child_stack_depth > 0)
     // read until ENDCHILD (passing over any nested CHILD-ENDCHILD correctly).

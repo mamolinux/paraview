@@ -20,8 +20,8 @@
 // on the proxy A. Similary whenever proxy A->UpdateVTKObjects() is called,
 // B->UpdateVTKObjects() is also fired.
 
-#ifndef __vtkSMProxyLink_h
-#define __vtkSMProxyLink_h
+#ifndef vtkSMProxyLink_h
+#define vtkSMProxyLink_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMLink.h"
@@ -51,6 +51,7 @@ public:
 
   // Description:
   // Get the number of proxies that are involved in this link.
+  unsigned int GetNumberOfLinkedObjects();
   unsigned int GetNumberOfLinkedProxies();
 
   // Description:
@@ -60,6 +61,7 @@ public:
   // Description:
   // Get the direction of a proxy involved in this link
   // (see vtkSMLink::UpdateDirections)
+  int GetLinkedObjectDirection(int index);
   int GetLinkedProxyDirection(int index);
   
   // Description:

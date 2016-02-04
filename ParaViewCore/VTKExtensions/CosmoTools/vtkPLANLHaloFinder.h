@@ -64,10 +64,10 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // grid of all particles and assigns each particle a halo id.
 //
 
-#ifndef __vtkPLANLHaloFinder_h
-#define __vtkPLANLHaloFinder_h
+#ifndef vtkPLANLHaloFinder_h
+#define vtkPLANLHaloFinder_h
 
-#include "vtkUnstructuredGridAlgorithm.h" // Base class
+#include "vtkUnstructuredGridAlgorithm.h"
 #include "vtkPVVTKExtensionsCosmoToolsModule.h" // For export macro
 
 // Forward declarations
@@ -200,10 +200,6 @@ class VTKPVVTKEXTENSIONSCOSMOTOOLS_EXPORT vtkPLANLHaloFinder :
   vtkPLANLHaloFinder();
   ~vtkPLANLHaloFinder();
 
-  virtual int RequestInformation(vtkInformation*,
-                                 vtkInformationVector**,
-                                 vtkInformationVector*);
-
   virtual int RequestData(vtkInformation*,
                           vtkInformationVector**,
                           vtkInformationVector*);
@@ -293,4 +289,4 @@ class VTKPVVTKEXTENSIONSCOSMOTOOLS_EXPORT vtkPLANLHaloFinder :
 
 };
 
-#endif //  __vtkPLANLHaloFinder_h
+#endif //  vtkPLANLHaloFinder_h

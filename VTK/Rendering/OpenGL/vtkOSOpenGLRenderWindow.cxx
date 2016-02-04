@@ -19,11 +19,10 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkOpenGLCamera.h"
 #include "vtkOpenGLLight.h"
 #include "vtkOpenGLActor.h"
-#include "vtkOpenGLPolyDataMapper.h"
 #include <GL/gl.h>
 #include "vtkgl.h"
 
-#ifdef VTK_OPENGL_HAS_OSMESA
+#ifdef VTK_USE_OSMESA
 # include <GL/osmesa.h>
 #endif
 
@@ -34,7 +33,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkOpenGLExtensionManager.h"
 
 #include "vtksys/SystemTools.hxx"
-#include "vtksys/ios/sstream"
+#include <sstream>
 
 class vtkOSOpenGLRenderWindow;
 class vtkRenderWindow;
@@ -160,11 +159,8 @@ void vtkOSOpenGLRenderWindow::DestroyWindow()
     }
 
 
-  if (this->Capabilities)
-    {
-    delete[] this->Capabilities;
-    this->Capabilities = 0;
-    }
+  delete[] this->Capabilities;
+  this->Capabilities = 0;
 
   this->DestroyOffScreenWindow();
 
@@ -318,9 +314,8 @@ void vtkOSOpenGLRenderWindow::SetSize(int width,int height)
 {
   if ((this->Size[0] != width)||(this->Size[1] != height))
     {
-    this->Size[0] = width;
-    this->Size[1] = height;
-    this->ResizeOffScreenWindow(width,height);
+    this->Superclass::SetSize(width, height);
+    this->ResizeOffScreenWindow(width, height);
     this->Modified();
     }
 }
@@ -459,7 +454,7 @@ const char* vtkOSOpenGLRenderWindow::ReportCapabilities()
   const char *glVersion = (const char *) glGetString(GL_VERSION);
   const char *glExtensions = (const char *) glGetString(GL_EXTENSIONS);
 
-  vtksys_ios::ostringstream strm;
+  std::ostringstream strm;
   strm << "OpenGL vendor string:  " << glVendor << endl;
   strm << "OpenGL renderer string:  " << glRenderer << endl;
   strm << "OpenGL version string:  " << glVersion << endl;

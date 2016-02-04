@@ -24,8 +24,8 @@
 // similar to vtkSMArraySelectionDomain) with one notable exception. This
 // information property typically uses the vtkSMSILInformationHelper which is
 // used to access the SIL if requested by using GetSIL().
-#ifndef __vtkSMSILDomain_h
-#define __vtkSMSILDomain_h
+#ifndef vtkSMSILDomain_h
+#define vtkSMSILDomain_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMArraySelectionDomain.h"
@@ -54,7 +54,7 @@ public:
 
   // Description:
   // Overridden to leave defaults unchanged.
-  virtual int SetDefaultValues(vtkSMProperty*){ return 1; }
+  virtual int SetDefaultValues(vtkSMProperty*, bool){ return 1; }
 
 //BTX
 protected:

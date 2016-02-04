@@ -15,12 +15,11 @@
 #include "vtkCoordinate.h"
 #include "vtkViewport.h"
 #include "vtkObjectFactory.h"
+#include "vtkMath.h"
 
 vtkStandardNewMacro(vtkCoordinate);
 
 vtkCxxSetObjectMacro(vtkCoordinate,ReferenceCoordinate,vtkCoordinate);
-
-#define VTK_RINT(x) ((x > 0.0) ? static_cast<int>(x + 0.5) : static_cast<int>(x - 0.5))
 
 //----------------------------------------------------------------------------
 // Creates an Coordinate with the following defaults:
@@ -199,14 +198,19 @@ double *vtkCoordinate::GetComputedWorldValue(vtkViewport* viewport)
     {
     case VTK_DISPLAY:
       viewport->DisplayToNormalizedDisplay(val[0],val[1]);
+      VTK_FALLTHROUGH;
     case VTK_NORMALIZED_DISPLAY:
       viewport->NormalizedDisplayToViewport(val[0],val[1]);
+      VTK_FALLTHROUGH;
     case VTK_VIEWPORT:
       viewport->ViewportToNormalizedViewport(val[0],val[1]);
+      VTK_FALLTHROUGH;
     case VTK_NORMALIZED_VIEWPORT:
       viewport->NormalizedViewportToView(val[0],val[1],val[2]);
+      VTK_FALLTHROUGH;
     case VTK_VIEW:
       viewport->ViewToWorld(val[0],val[1],val[2]);
+      break;
     }
 
   if (this->ReferenceCoordinate && this->CoordinateSystem == VTK_WORLD)
@@ -262,8 +266,8 @@ int *vtkCoordinate::GetComputedViewportValue(vtkViewport* viewport)
 {
   double *f = this->GetComputedDoubleViewportValue(viewport);
 
-  this->ComputedViewportValue[0] = static_cast<int>(VTK_RINT(f[0]));
-  this->ComputedViewportValue[1] = static_cast<int>(VTK_RINT(f[1]));
+  this->ComputedViewportValue[0] = vtkMath::Round(f[0]);
+  this->ComputedViewportValue[1] = vtkMath::Round(f[1]);
 
   return this->ComputedViewportValue;
 }
@@ -291,8 +295,8 @@ int *vtkCoordinate::GetComputedLocalDisplayValue(vtkViewport* viewport)
 
   viewport->DisplayToLocalDisplay(a[0],a[1]);
 
-this->ComputedDisplayValue[0] = static_cast<int>(VTK_RINT(a[0]));
-this->ComputedDisplayValue[1] = static_cast<int>(VTK_RINT(a[1]));
+  this->ComputedDisplayValue[0] = vtkMath::Round(a[0]);
+  this->ComputedDisplayValue[1] = vtkMath::Round(a[1]);
 
   vtkDebugMacro("Returning LocalDisplayValue of : " <<
                 this->ComputedDisplayValue[0] << " , " <<
@@ -360,10 +364,13 @@ double *vtkCoordinate::GetComputedDoubleDisplayValue(vtkViewport* viewport)
         val[2] += refValue[2];
         }
       viewport->WorldToView(val[0],val[1],val[2]);
+      VTK_FALLTHROUGH;
     case VTK_VIEW:
       viewport->ViewToNormalizedViewport(val[0],val[1],val[2]);
+      VTK_FALLTHROUGH;
     case VTK_NORMALIZED_VIEWPORT:
       viewport->NormalizedViewportToViewport(val[0],val[1]);
+      VTK_FALLTHROUGH;
     case VTK_VIEWPORT:
       if ((this->CoordinateSystem == VTK_NORMALIZED_VIEWPORT ||
            this->CoordinateSystem == VTK_VIEWPORT) &&
@@ -374,9 +381,10 @@ double *vtkCoordinate::GetComputedDoubleDisplayValue(vtkViewport* viewport)
         val[1] += refValue[1];
         }
       viewport->ViewportToNormalizedDisplay(val[0],val[1]);
+      VTK_FALLTHROUGH;
     case VTK_NORMALIZED_DISPLAY:
       viewport->NormalizedDisplayToDisplay(val[0],val[1]);
-      break; // do not remove this break statement!
+      break;
     case VTK_USERDEFINED:
       this->GetComputedUserDefinedValue(viewport);
       val[0] = this->ComputedUserDefinedValue[0];

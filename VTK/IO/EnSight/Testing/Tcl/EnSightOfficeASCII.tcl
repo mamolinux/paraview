@@ -16,13 +16,6 @@ reader SetDefaultExecutivePrototype cdp
 reader SetCaseFileName "$VTK_DATA_ROOT/Data/EnSight/office_ascii.case"
 reader Update
 
-# to add coverage for vtkOnePieceExtentTranslator
-vtkOnePieceExtentTranslator translator
-vtkStreamingDemandDrivenPipeline sddp
-#[reader GetOutput] SetExtentTranslator translator
-set OutInfo [reader GetOutputInformation 0]
-sddp SetExtentTranslator $OutInfo translator
-
 vtkStructuredGridOutlineFilter outline
 #    outline SetInputConnection [reader GetOutputPort]
 outline SetInputData [[reader GetOutput] GetBlock 0]
@@ -33,12 +26,12 @@ vtkActor outlineActor
     [outlineActor GetProperty] SetColor 0 0 0
 
 # Create source for streamtubes
-vtkStreamPoints streamer
+vtkStreamTracer streamer
 #    streamer SetInputConnection [reader GetOutputPort]
 streamer SetInputData [[reader GetOutput] GetBlock 0]
     streamer SetStartPosition 0.1 2.1 0.5
-    streamer SetMaximumPropagationTime 500
-    streamer SetTimeIncrement 0.5
+    streamer SetMaximumPropagation 500
+    streamer SetInitialIntegrationStep 0.1
     streamer SetIntegrationDirectionToForward
 
 vtkConeSource cone
@@ -46,7 +39,8 @@ vtkConeSource cone
 vtkGlyph3D cones
     cones SetInputConnection [streamer GetOutputPort]
     cones SetSourceConnection [cone GetOutputPort]
-    cones SetScaleFactor 0.9
+    cones SetScaleFactor 3
+    cones SetInputArrayToProcess 1 0 0 0 "vectors"
     cones SetScaleModeToScaleByVector
 vtkPolyDataMapper mapCones
     mapCones SetInputConnection [cones GetOutputPort]

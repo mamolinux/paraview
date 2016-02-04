@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqProxyGroupMenuManager_h 
-#define __pqProxyGroupMenuManager_h
+#ifndef pqProxyGroupMenuManager_h
+#define pqProxyGroupMenuManager_h
 
 #include <QMenu>
 #include "pqApplicationComponentsModule.h"
@@ -87,13 +87,18 @@ public:
   /// Returns the list of actions in a category.
   QList<QAction*> actions(const QString& category);
 
+  /// Returns this list of actions that appear in toolbars
+  QList<QAction*> actionsInToolbars();
+
   /// Returns whether or not the category's toolbar should be hidden initially.
   bool hideForTests(const QString& category) const;
 
   /// Attach an observer to proxy manager to monitor any proxy definition update
-  /// The detected proxy have to own a hint
-  ///     <ShowInMenu category=""/>
-  /// where those attribute are fully optional
+  /// The detected proxy have to own a hint:
+  /// \code
+  ///     <ShowInMenu category="" icon=""/>
+  /// \endcode
+  /// where all the attribute are fully optional.
   void addProxyDefinitionUpdateListener(const QString& proxyGroupName);
   void removeProxyDefinitionUpdateListener(const QString& proxyGroupName);
 

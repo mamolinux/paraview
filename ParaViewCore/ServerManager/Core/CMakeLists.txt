@@ -59,10 +59,12 @@ set (Module_SRCS
   vtkSMExtentDomain.cxx
   vtkSMFieldDataDomain.cxx
   vtkSMFileListDomain.cxx
+  vtkSMInputFileNameDomain.cxx
   vtkSMFixedTypeDomain.cxx
   vtkSMGlobalPropertiesLinkUndoElement.cxx
-  vtkSMGlobalPropertiesManager.cxx
+  vtkSMGlobalPropertiesProxy.cxx
   vtkSMIdTypeVectorProperty.cxx
+  vtkSMIndexSelectionDomain.cxx
   vtkSMInputArrayDomain.cxx
   vtkSMInputProperty.cxx
   vtkSMInsituStateLoader.cxx
@@ -76,6 +78,7 @@ set (Module_SRCS
   vtkSMObject.cxx
   vtkSMOrderedPropertyIterator.cxx
   vtkSMOutputPort.cxx
+  vtkSMParaViewPipelineController.cxx
   vtkSMPWriterProxy.cxx
   vtkSMPipelineState.cxx
   vtkSMPluginLoaderProxy.cxx
@@ -84,6 +87,7 @@ set (Module_SRCS
   vtkSMPropertyGroup.cxx
   vtkSMPropertyHelper.cxx
   vtkSMPropertyIterator.cxx
+  vtkSMNullProxy.cxx
   vtkSMPropertyLink.cxx
   vtkSMProxy.cxx
   vtkSMProxyDefinitionManager.cxx
@@ -95,35 +99,36 @@ set (Module_SRCS
   vtkSMProxyManager.cxx
   vtkSMProxyProperty.cxx
   vtkSMProxySelectionModel.cxx
-  vtkSMPythonTraceObserver.cxx
   vtkSMRangeDomainTemplate.txx
   vtkSMReaderFactory.cxx
   vtkSMRemoteObject.cxx
   vtkSMRemoteObjectUpdateUndoElement.cxx
-  vtkSMServerStateLocator.cxx
-  vtkSMSessionClient.cxx
-  vtkSMSession.cxx
-  vtkSMSessionObject.cxx
-  vtkSMSessionProxyManager.cxx
   vtkSMSILDomain.cxx
   vtkSMSILModel.cxx
+  vtkSMSelectionLink.cxx
+  vtkSMServerStateLocator.cxx
+  vtkSMSession.cxx
+  vtkSMSessionClient.cxx
+  vtkSMSessionObject.cxx
+  vtkSMSessionProxyManager.cxx
+  vtkSMSettings.cxx
+  vtkSMSettingsProxy.cxx
   vtkSMSourceProxy.cxx
   vtkSMStateLoader.cxx
   vtkSMStateLocator.cxx
-  vtkSMStateVersionControllerBase.cxx
   vtkSMStateVersionController.cxx
   vtkSMStringListDomain.cxx
   vtkSMStringVectorProperty.cxx
+  vtkSMTimeKeeper.cxx
+  vtkSMTimeKeeperProxy.cxx
+  vtkSMTrace.cxx
   vtkSMUncheckedPropertyHelper.cxx
   vtkSMUndoElement.cxx
-  vtkSMUndoStackBuilder.cxx
   vtkSMUndoStack.cxx
+  vtkSMUndoStackBuilder.cxx
   vtkSMVectorProperty.cxx
   vtkSMWriterFactory.cxx
   vtkSMWriterProxy.cxx
-  vtkSMTimeKeeper.cxx
-  vtkSMTimeKeeperProxy.cxx
-  vtkSMNullProxy.cxx
 )
 
 SET_SOURCE_FILES_PROPERTIES(
@@ -136,7 +141,6 @@ SET_SOURCE_FILES_PROPERTIES(
   vtkSMRemoteObject
   vtkSMSession
   vtkSMSessionProxyManager # since New() is non-standard.
-  vtkSMStateVersionControllerBase
   vtkSMUncheckedPropertyHelper
   vtkSMUndoElement
   vtkSMVectorProperty

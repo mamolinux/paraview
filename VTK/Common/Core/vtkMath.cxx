@@ -27,9 +27,11 @@
 #include "vtkDataArray.h"
 #include <cassert>
 #include <cmath>
+#include <vector>
 
 #include "vtkBoxMuellerRandomSequence.h"
 #include "vtkMinimalStandardRandomSequence.h"
+#include "vtkTypeTraits.h"
 
 vtkStandardNewMacro(vtkMath);
 
@@ -40,6 +42,7 @@ public:
   ~vtkMathInternal();
   vtkMinimalStandardRandomSequence *Uniform;
   vtkBoxMuellerRandomSequence *Gaussian;
+  std::vector<vtkTypeInt64> MemoizeFactorial;
 };
 
 vtkMathInternal::vtkMathInternal()
@@ -51,6 +54,7 @@ vtkMathInternal::vtkMathInternal()
   this->Uniform=static_cast<vtkMinimalStandardRandomSequence *>(
     this->Gaussian->GetUniformSequence());
   this->Uniform->SetSeedOnly(1177); // One authors home address
+  this->MemoizeFactorial.resize(21, 0);
 }
 
 vtkMathInternal::~vtkMathInternal()
@@ -183,36 +187,40 @@ double vtkMath::Gaussian( double mean, double std )
 }
 
 //----------------------------------------------------------------------------
-// The number of combinations of n objects from a pool of m objects (m>n).
-//
-vtkTypeInt64 vtkMath::Binomial( int m, int n )
+vtkTypeInt64 vtkMath::Factorial( int N )
 {
-  if ( m < n )
+  if (N > 20)
     {
-    return -1;
+    vtkGenericWarningMacro("Factorial(" << N << ") would overflow.");
+    return vtkTypeTraits<vtkTypeInt64>::Max();
     }
-  else if ( m == n )
+
+  if (N == 0)
     {
     return 1;
     }
 
-  int n1 = n;
-  int n2 = m - n;
-  if ( n2 > n1 )
+  if (vtkMath::Internal.MemoizeFactorial[N] != 0)
     {
-    n1 = n2;
-    n2 = n;
+    return vtkMath::Internal.MemoizeFactorial[N];
     }
-  vtkTypeInt64 r = 1;
-  while ( m > n1 )
-    {
-    r *= m--;
-    }
-  while ( n2 > 1 )
-    {
-    r /= n2--;
-    }
+
+  vtkTypeInt64 r = vtkMath::Factorial(N - 1) * N;
+  vtkMath::Internal.MemoizeFactorial[N] = r;
   return r;
+}
+
+//----------------------------------------------------------------------------
+// The number of combinations of n objects from a pool of m objects (m>n).
+//
+vtkTypeInt64 vtkMath::Binomial( int m, int n )
+{
+  double r = 1;
+  for (int i = 1; i <= n; ++i)
+    {
+    r *= static_cast<double>(m - i + 1) / i;
+    }
+  return static_cast<vtkTypeInt64>(r);
 }
 
 //----------------------------------------------------------------------------
@@ -246,28 +254,21 @@ int* vtkMath::BeginCombination( int m, int n )
 //
 int vtkMath::NextCombination( int m, int n, int* r )
 {
-  int a = n - 1;
-  if ( r[a] == m - 1 ) {
-    int i = 1;
-    while ( (a >= 0) && (r[a] == m - i) )
+  int status = 0;
+  for (int i = n - 1; i >= 0; --i)
+    {
+    if (r[i] < m - n + i)
       {
-      --a;
-      ++i;
+      int j = r[i] + 1;
+      while (i < n)
+        {
+        r[i++] = j++;
+        }
+      status = 1;
+      break;
       }
-    if ( a < 0 )
-      {
-      // we're done
-      return 1;
-      }
-    r[a]++;
-    for ( i=a+1; i<=n-1; ++i )
-      {
-      r[i] = r[i-1] + 1;
-      }
-  } else {
-    r[a]++;
-  }
-  return 0;
+    }
+  return status;
 }
 
 //----------------------------------------------------------------------------
@@ -592,7 +593,7 @@ void vtkMath::LUSolveLinearSystem(double **A, int *index,
         sum -= A[i][j]*x[j];
         }
       }
-    else if (sum)
+    else if (sum != 0.0)
       {
       ii = i;
       }
@@ -1013,6 +1014,7 @@ int vtkMath::SolveLeastSquares(int numberOfSamples, double **xt, int xOrder,
   double **hmt = NULL;
   int homogRC = 0;
   int *homogenFlags = new int[yOrder];
+  int successFlag;
 
   // Ok, first init some flags check and see if all the systems are homogeneous
   if (checkHomogeneous)
@@ -1046,6 +1048,7 @@ int vtkMath::SolveLeastSquares(int numberOfSamples, double **xt, int xOrder,
     if (allHomogeneous && yOrder == 1)
       {
       vtkGenericWarningMacro("Detected homogeneous system (Y=0), calling SolveHomogeneousLeastSquares()");
+      delete [] homogenFlags;
       return vtkMath::SolveHomogeneousLeastSquares(numberOfSamples, xt, xOrder, mt);
       }
 
@@ -1136,21 +1139,20 @@ int vtkMath::SolveLeastSquares(int numberOfSamples, double **xt, int xOrder,
       }
     }
 
-  // next get the inverse of XXt
-  if (!(vtkMath::InvertMatrix(XXt, XXtI, xOrder)))
-    {
-    return 0;
-    }
+  successFlag = vtkMath::InvertMatrix(XXt, XXtI, xOrder);
 
-  // next get m
-  for (i = 0; i < xOrder; i++)
+  // next get the inverse of XXt
+  if (successFlag)
     {
-    for (j = 0; j < yOrder; j++)
+    for (i = 0; i < xOrder; i++)
       {
-      mt[i][j] = 0.0;
-      for (k = 0; k < xOrder; k++)
+      for (j = 0; j < yOrder; j++)
         {
-        mt[i][j] += XXtI[i][k] * XYt[k][j];
+        mt[i][j] = 0.0;
+        for (k = 0; k < xOrder; k++)
+          {
+          mt[i][j] += XXtI[i][k] * XYt[k][j];
+          }
         }
       }
     }
@@ -1195,11 +1197,11 @@ int vtkMath::SolveLeastSquares(int numberOfSamples, double **xt, int xOrder,
 
   if (someHomogeneous)
     {
-    return homogRC;
+    return homogRC && successFlag;
     }
   else
     {
-    return 1;
+    return successFlag;
     }
 }
 
@@ -1611,7 +1613,7 @@ void vtkMath::Multiply3x3(const double A[3][3],
 }
 
 //----------------------------------------------------------------------------
-void vtkMath::MultiplyMatrix(const double **A, const double **B,
+void vtkMath::MultiplyMatrix(double **A, double **B,
                              unsigned int rowA, unsigned int colA,
                              unsigned int rowB, unsigned int colB,
                              double **C)
@@ -2848,28 +2850,13 @@ int vtkMath::GetScalarTypeFittingRange(
         static_cast<double>(VTK_LONG_MAX) },
       { VTK_UNSIGNED_LONG,
         static_cast<double>(VTK_UNSIGNED_LONG_MIN),
-        static_cast<double>(VTK_UNSIGNED_LONG_MAX) }
-#if defined(VTK_TYPE_USE_LONG_LONG)
-      ,
+        static_cast<double>(VTK_UNSIGNED_LONG_MAX) },
       { VTK_LONG_LONG,
         static_cast<double>(VTK_LONG_LONG_MIN),
         static_cast<double>(VTK_LONG_LONG_MAX) },
       { VTK_UNSIGNED_LONG_LONG,
         static_cast<double>(VTK_UNSIGNED_LONG_LONG_MIN),
         static_cast<double>(VTK_UNSIGNED_LONG_LONG_MAX) }
-#endif
-#if defined(VTK_TYPE_USE___INT64)
-      ,
-      { VTK___INT64,
-        static_cast<double>(VTK___INT64_MIN),
-        static_cast<double>(VTK___INT64_MAX) }
-# if defined(VTK_TYPE_CONVERT_UI64_TO_DOUBLE)
-      ,
-      { VTK_UNSIGNED___INT64,
-        static_cast<double>(VTK_UNSIGNED___INT64_MIN),
-        static_cast<double>(VTK_UNSIGNED___INT64_MAX) }
-# endif
-#endif
     };
 
   // If the range, scale or shift are decimal number, just browse
@@ -3002,6 +2989,14 @@ int vtkMath::PointIsWithinBounds(double point[3], double bounds[6], double delta
     }
   return 1;
 
+}
+
+//-----------------------------------------------------------------------------
+double vtkMath::AngleBetweenVectors(const double v1[3], const double v2[3])
+{
+  double cross[3];
+  vtkMath::Cross(v1, v2, cross);
+  return atan2(vtkMath::Norm(cross), vtkMath::Dot(v1, v2));
 }
 
 //----------------------------------------------------------------------------
@@ -3158,22 +3153,4 @@ bool vtkMath::IsFinite(double x)
 {
   return !vtkMath::IsNan(x) && !vtkMath::IsInf(x);
 }
-#endif
-
-#ifndef VTK_LEGACY_REMOVE
-//-----------------------------------------------------------------------------
-double vtkMath::DoublePi()
-{
-  VTK_LEGACY_REPLACED_BODY(vtkMath::DoublePi, "VTK 6.0", vtkMath::Pi);
-  return vtkMath::Pi();
-}
-#endif
-
-#ifndef VTK_LEGACY_REMOVE
-//-----------------------------------------------------------------------------
-double vtkMath::DoubleTwoPi()
-{
-  VTK_LEGACY_BODY(vtkMath::DoubleTwoPi, "VTK 6.0");
-  return 2.0*vtkMath::Pi();
-};
 #endif

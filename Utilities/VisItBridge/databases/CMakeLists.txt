@@ -16,7 +16,6 @@ set(VISIT_DB_SOURCES "" CACHE INTERNAL "visit sources for readers" FORCE)
 set(VISIT_DB_INC_DIRS CACHE INTERNAL "include directories" FORCE)
 
 set(DEFAULT_BRIDGE_READERS
-  ANALYZE
   ANSYS
   AUXFile
   BOV
@@ -94,7 +93,7 @@ add_definitions("-DRC_CPP_VISIT_BUILD")
 #-----------------------------------------------------------------------------
 # GMV Reader needs OpenGLU library. So check if it exists before enabling the
 # GMV reader.
-find_package(OpenGL)
+include(vtkOpenGL)
 set (__gmv_default_status OFF)
 if (OPENGL_GLU_FOUND)
   # BUG #13489. There are cases in FindOpenGL.cmake when OPENGL_GLU_FOUND is not
@@ -174,29 +173,28 @@ set(Module_SRCS
 
 set_source_files_properties(
   ${VISIT_DB_SOURCES}
-  WRAP_EXCLUDE
-  )
+  PROPERTIES
+    WRAP_EXCLUDE 1
+    WRAP_EXCLUDE_PYTHON 1
+    SKIP_HEADER_INSTALL 1)
 
 set(vtkIOVisItBridge_INCLUDE_DIRS "${vtkIOVisItBridge_INCLUDE_DIRS};${CMAKE_CURRENT_SOURCE_DIR}/AvtAlgorithms")
 vtk_module_library(vtkIOVisItBridge ${Module_SRCS} ${VISIT_DB_SOURCES})
+
+# if you want to add vtk-module dependencies, simply add those in module.cmake,
+# rather than explicitly adding those by using target_link_libraries.
 
 if(VISIT_PARALLEL)
    target_link_libraries(vtkIOVisItBridge
         LINK_PRIVATE
           visitcommon avtdatabase_par avtpipeline_par avtivp
-          visit_vtk vtkIOImage vtkRenderingOpenGL)
+          visit_vtk)
 else(VISIT_PARALLEL)
   target_link_libraries(vtkIOVisItBridge
         LINK_PRIVATE
           visitcommon avtdatabase_ser avtpipeline_ser avtivp
-          visit_vtk vtkIOImage vtkRenderingOpenGL)
+          visit_vtk)
 endif(VISIT_PARALLEL)
-
-target_link_libraries(vtkIOVisItBridge LINK_PRIVATE vtkNetCDF)
-
-if(PARAVIEW_HDF5_LIBRARIES)
-  target_link_libraries(vtkIOVisItBridge LINK_PRIVATE ${PARAVIEW_HDF5_LIBRARIES})
-endif(PARAVIEW_HDF5_LIBRARIES)
 
 if(HAVE_LIBSILO AND VISIT_BUILD_READER_Silo)
   target_link_libraries(vtkIOVisItBridge LINK_PRIVATE ${SILO_LIBRARIES})
@@ -209,3 +207,7 @@ endif(HAVE_LIBCGNS AND VISIT_BUILD_READER_CGNS)
 if(HAVE_LIBMILI AND VISIT_BUILD_READER_Mili)
   target_link_libraries(vtkIOVisItBridge LINK_PRIVATE ${MILI_LIBRARIES})
 endif(HAVE_LIBMILI AND VISIT_BUILD_READER_Mili)
+
+if (VISIT_BUILD_READER_GMV)
+  vtk_opengl_link(vtkIOVisItBridge)
+endif()

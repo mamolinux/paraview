@@ -41,10 +41,10 @@
 // .SECTION See Also
 //  vtkCompositeInterpolatedVelocityField vtkInterpolatedVelocityField
 //  vtkGenericInterpolatedVelocityField vtkCachingInterpolatedVelocityField
-//  vtkTemporalInterpolatedVelocityField vtkFunctionSet vtkStreamer vtkStreamTracer
+//  vtkTemporalInterpolatedVelocityField vtkFunctionSet vtkStreamTracer
 
-#ifndef __vtkCellLocatorInterpolatedVelocityField_h
-#define __vtkCellLocatorInterpolatedVelocityField_h
+#ifndef vtkCellLocatorInterpolatedVelocityField_h
+#define vtkCellLocatorInterpolatedVelocityField_h
 
 #include "vtkFiltersFlowPathsModule.h" // For export macro
 #include "vtkCompositeInterpolatedVelocityField.h"

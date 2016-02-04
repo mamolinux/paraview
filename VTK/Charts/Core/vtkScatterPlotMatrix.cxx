@@ -153,6 +153,8 @@ public:
         axis->GetLabelProperties()->SetOpacity(prop->GetOpacity());
         axis->GetLabelProperties()->SetFontFamilyAsString(
           prop->GetFontFamilyAsString());
+        axis->GetLabelProperties()->SetBold(prop->GetBold());
+        axis->GetLabelProperties()->SetItalic(prop->GetItalic());
         }
       }
     }
@@ -383,6 +385,15 @@ bool vtkScatterPlotMatrix::Paint(vtkContext2D *painter)
 {
   this->Update();
   return Superclass::Paint(painter);
+}
+
+void vtkScatterPlotMatrix::SetScene(vtkContextScene *scene)
+{
+  // The internal axis shouldn't be a child as it isn't rendered with the
+  // chart, but it does need access to the scene.
+  this->Private->TestAxis->SetScene(scene);
+
+  this->Superclass::SetScene(scene);
 }
 
 bool vtkScatterPlotMatrix::SetActivePlot(const vtkVector2i &pos)
@@ -640,7 +651,7 @@ void vtkScatterPlotMatrix::AdvanceAnimation()
     int zColumn = 0;
 
     vtkRectf size = this->Private->BigChart->GetSize();
-    float zSize(size.GetWidth());
+    float zSize;
     this->Private->FinalAngle = 90.0;
     this->Private->IncAngle = this->Private->FinalAngle / this->NumberOfFrames;
 
@@ -770,18 +781,6 @@ void vtkScatterPlotMatrix::ProcessEvents(vtkObject *, unsigned long event,
       break;
     }
 }
-
-#ifndef VTK_LEGACY_REMOVE
-vtkAnnotationLink* vtkScatterPlotMatrix::GetActiveAnnotationLink()
-{
-  // Never made it into a release, deprecating for shorter, more consistent
-  // naming of the function.
-  VTK_LEGACY_REPLACED_BODY(vtkScatterPlotMatrix::GetActiveAnnotationLink,
-                           "VTK 5.8",
-                           vtkScatterPlotMatrix::GetAnnotationLink);
-  return this->GetAnnotationLink();
-}
-#endif
 
 vtkAnnotationLink* vtkScatterPlotMatrix::GetAnnotationLink()
 {
@@ -1126,6 +1125,12 @@ bool vtkScatterPlotMatrix::MouseButtonPressEvent(const vtkContextMouseEvent &)
 bool vtkScatterPlotMatrix::MouseButtonReleaseEvent(
     const vtkContextMouseEvent &mouse)
 {
+  // Check we are not currently already animating
+  if (this->Private->TimerCallbackInitialized)
+    {
+    return true;
+    }
+
   // Work out which scatter plot was clicked - make that one the active plot.
   vtkVector2i pos = this->GetChartIndex(mouse.GetPos());
 

@@ -37,13 +37,9 @@
 #include "vtkStringArray.h"
 #include "vtkVariant.h"
 
-#include <vtksys/stl/map>
-#include <vtksys/stl/utility>
-#include <vtksys/stl/vector>
-
-using vtksys_stl::map;
-using vtksys_stl::pair;
-using vtksys_stl::vector;
+#include <map>
+#include <utility>
+#include <vector>
 
 vtkStandardNewMacro(vtkCollectGraph);
 
@@ -71,20 +67,6 @@ vtkCollectGraph::~vtkCollectGraph()
 {
   this->SetController(0);
   this->SetSocketController(0);
-}
-
-//----------------------------------------------------------------------------
-int vtkCollectGraph::RequestInformation(
-  vtkInformation *vtkNotUsed(request),
-  vtkInformationVector **vtkNotUsed(inputVector),
-  vtkInformationVector *outputVector)
-{
-  // get the info object
-  vtkInformation *outInfo = outputVector->GetInformationObject(0);
-  outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(),
-               -1);
-
-  return 1;
 }
 
 //--------------------------------------------------------------------------
@@ -245,11 +227,11 @@ int vtkCollectGraph::RequestData(
     char *idFieldName = ids->GetName();
 
     // Map from global ids (owner, ownerId pairs) to wholeGraph ids.
-    map<int, vtkIdType> globalIdMapInt;
-    map<vtkStdString, vtkIdType> globalIdMapStr;
+    std::map<int, vtkIdType> globalIdMapInt;
+    std::map<vtkStdString, vtkIdType> globalIdMapStr;
 
     // Map from curGraph ids to wholeGraph ids.
-    vector<vtkIdType> localIdVec;
+    std::vector<vtkIdType> localIdVec;
 
     // Edge iterator.
     vtkSmartPointer<vtkEdgeListIterator> edges =
@@ -289,7 +271,7 @@ int vtkCollectGraph::RequestData(
       vtkIntArray *idArrInt = vtkIntArray::SafeDownCast(idArr);
 
       vtkIntArray *ghostLevelsArr = vtkIntArray::SafeDownCast(
-        wholePointData->GetAbstractArray("vtkGhostLevels"));
+        wholePointData->GetAbstractArray(vtkDataSetAttributes::GhostArrayName()));
 
       // Add new vertices
       localIdVec.clear();
@@ -359,7 +341,7 @@ int vtkCollectGraph::RequestData(
 
       // Add non-ghost edges
       vtkIntArray* edgeGhostLevelsArr = vtkIntArray::SafeDownCast(
-        curGraph->GetEdgeData()->GetAbstractArray("vtkGhostLevels"));
+        curGraph->GetEdgeData()->GetAbstractArray(vtkDataSetAttributes::GhostArrayName()));
       curGraph->GetEdges(edges);
       while (edges->HasNext())
         {

@@ -8,7 +8,7 @@ set(Module_SRCS
 
 set_source_files_properties(
   vtkErrorCode.cxx
-  vtkPolygonBuilder
+  vtkPolygonBuilder.cxx
   WRAP_EXCLUDE
   )
 

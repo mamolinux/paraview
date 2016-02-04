@@ -33,6 +33,12 @@ if (PARAVIEW_BUILD_QT_GUI)
   list (APPEND examples_dependencies pqApplicationComponents)
 endif()
 
+set(ENABLE_CATALYST OFF)
+if (PARAVIEW_ENABLE_PYTHON AND PARAVIEW_USE_MPI AND PARAVIEW_ENABLE_CATALYST AND NOT WIN32)
+  list (APPEND examples_dependencies vtkPVPythonCatalyst)
+  set (ENABLE_CATALYST ON)
+endif()
+
 add_custom_command(
   OUTPUT "${ParaView_BINARY_DIR}/ParaViewExamples.done"
   COMMAND ${CMAKE_CTEST_COMMAND}
@@ -46,6 +52,7 @@ add_custom_command(
        --build-generator ${CMAKE_GENERATOR}
        --build-makeprogram ${CMAKE_MAKE_PROGRAM}
        --build-options -DParaView_DIR:PATH=${ParaView_BINARY_DIR}
+                       -DPARAVIEW_QT_VERSION:STRING=${PARAVIEW_QT_VERSION}
                        -DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}
                        -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
                        -DCMAKE_C_FLAGS:STRING=${CMAKE_C_FLAGS}
@@ -53,7 +60,11 @@ add_custom_command(
                        -DCMAKE_CXX_FLAGS:STRING=${CMAKE_CXX_FLAGS}
                        -DCMAKE_LIBRARY_OUTPUT_DIRECTORY:PATH=${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
                        -DCMAKE_RUNTIME_OUTPUT_DIRECTORY:PATH=${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
+                       -DBUILD_TESTING:BOOL=${BUILD_TESTING}
+                       -DPARAVIEW_TEST_OUTPUT_DIR:PATH=${PARAVIEW_TEST_OUTPUT_DIR}
+                       -DENABLE_CATALYST:BOOL=${ENABLE_CATALYST}
                        ${extra_params}
+                       --no-warn-unused-cli
   COMMAND ${CMAKE_COMMAND} -E touch
           "${ParaView_BINARY_DIR}/ParaViewExamples.done"
   COMMENT "Build examples as a separate project"

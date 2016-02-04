@@ -15,8 +15,8 @@
 // .NAME vtkX3DExporterFIWriter -
 // .SECTION Description
 
-#ifndef __vtkX3DExporterFIWriter_h
-#define __vtkX3DExporterFIWriter_h
+#ifndef vtkX3DExporterFIWriter_h
+#define vtkX3DExporterFIWriter_h
 
 #include "vtkIOExportModule.h" // For export macro
 #include "vtkX3DExporterWriter.h"
@@ -68,8 +68,6 @@ public:
   // MFInt32
   void SetField(int attributeID, int type, vtkCellArray* a);
   void SetField(int attributeID, const int* values, size_t size, bool image = false);
-
-  int GetEncodingMethod();
 
   // Description:
   // Use fastest instead of best compression

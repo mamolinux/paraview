@@ -35,8 +35,8 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkVertexListIterator.h"
 
-#include <vtksys/stl/functional>
-#include <vtksys/stl/string>
+#include <functional>
+#include <string>
 
 #include <boost/mpi/collectives.hpp>
 #include <boost/mpi/communicator.hpp>
@@ -46,7 +46,7 @@
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
-int main(int argc, char* argv[])
+int TestPRMATGraphSource(int argc, char* argv[])
 {
   boost::mpi::environment env(argc, argv);
   boost::mpi::communicator world;

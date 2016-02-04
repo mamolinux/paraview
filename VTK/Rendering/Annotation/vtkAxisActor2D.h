@@ -51,8 +51,8 @@
 // vtkActor2D vtkTextMapper vtkPolyDataMapper2D vtkScalarBarActor
 // vtkCoordinate vtkTextProperty
 
-#ifndef __vtkAxisActor2D_h
-#define __vtkAxisActor2D_h
+#ifndef vtkAxisActor2D_h
+#define vtkAxisActor2D_h
 
 #include "vtkRenderingAnnotationModule.h" // For export macro
 #include "vtkActor2D.h"
@@ -61,8 +61,6 @@ class vtkPolyDataMapper2D;
 class vtkPolyData;
 class vtkTextMapper;
 class vtkTextProperty;
-
-#define VTK_MAX_LABELS 25
 
 class VTKRENDERINGANNOTATION_EXPORT vtkAxisActor2D : public vtkActor2D
 {
@@ -113,6 +111,11 @@ public:
   // This ivar only has effect when the RulerMode is on.
   vtkSetClampMacro(RulerDistance,double,0,VTK_FLOAT_MAX);
   vtkGetMacro(RulerDistance,double);
+
+  enum LabelMax
+  {
+    VTK_MAX_LABELS = 25
+  };
 
   // Description:
   // Set/Get the number of annotation labels to show. This also controls the

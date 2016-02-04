@@ -45,22 +45,10 @@ vtkBYUReader::vtkBYUReader()
 
 vtkBYUReader::~vtkBYUReader()
 {
-  if ( this->GeometryFileName )
-    {
-    delete [] this->GeometryFileName;
-    }
-  if ( this->DisplacementFileName )
-    {
-    delete [] this->DisplacementFileName;
-    }
-  if ( this->ScalarFileName )
-    {
-    delete [] this->ScalarFileName;
-    }
-  if ( this->TextureFileName )
-    {
-    delete [] this->TextureFileName;
-    }
+  delete [] this->GeometryFileName;
+  delete [] this->DisplacementFileName;
+  delete [] this->ScalarFileName;
+  delete [] this->TextureFileName;
 }
 
 int vtkBYUReader::CanReadFile(const char *filename)
@@ -314,6 +302,7 @@ void vtkBYUReader::ReadDisplacementFile(int numPts, vtkInformation *outInfo)
       vtkErrorMacro(
         <<"Error reading displacement file: " << this->DisplacementFileName
         << "Expected 3 floats, but got " << cnt);
+      fclose(dispFp);
       return;
       }
     newVectors->SetTuple(i,v);
@@ -361,6 +350,7 @@ void vtkBYUReader::ReadScalarFile(int numPts, vtkInformation *outInfo)
       vtkErrorMacro(
         <<"Error reading scalar file: " << this->ScalarFileName
         << "Expected 1 float, but got " << cnt);
+      fclose(scalarFp);
       return;
       }
 
@@ -410,6 +400,7 @@ void vtkBYUReader::ReadTextureFile(int numPts, vtkInformation *outInfo)
       vtkErrorMacro(
         <<"Error reading texture file: " << this->TextureFileName
         << "Expected 2 texture coordibates, but got " << cnt);
+      fclose(textureFp);
       return;
       }
     newTCoords->SetTuple(i,t);

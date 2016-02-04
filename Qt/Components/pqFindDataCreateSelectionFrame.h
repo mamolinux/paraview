@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqFindDataCreateSelectionFrame_h
-#define __pqFindDataCreateSelectionFrame_h
+#ifndef pqFindDataCreateSelectionFrame_h
+#define pqFindDataCreateSelectionFrame_h
 
 #include <QWidget>
 #include "pqComponentsModule.h"
@@ -70,6 +70,9 @@ signals:
   void helpRequested();
 
 private slots:
+  /// marks if the underlying data has changed
+  void dataChanged();
+
   /// refreshes the query widget.
   void refreshQuery();
 

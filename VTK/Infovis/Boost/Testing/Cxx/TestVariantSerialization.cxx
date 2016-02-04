@@ -22,7 +22,7 @@
 #include "vtkVariant.h"
 #include "vtkVariantArray.h"
 
-#include <vtksys/ios/sstream>
+#include <sstream>
 #include <string.h>
 
 #include <boost/archive/text_iarchive.hpp>
@@ -117,9 +117,4 @@ int TestVariantSerialization(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
 #undef VTK_VARIANT_ARRAY_DATA_CHECK
 
   return errors;
-}
-
-int main(int argc, char *argv[])
-{
-  return TestVariantSerialization(argc, argv);
 }

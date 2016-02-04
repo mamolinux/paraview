@@ -46,8 +46,8 @@
 #include "vtkUnicodeStringArray.h"
 #include "vtkViewport.h"
 
-#include <vtksys/ios/fstream>
-using vtksys_ios::ofstream;
+#include <fstream>
+using std::ofstream;
 
 #if defined(_WIN32) && !defined(__CYGWIN__)
 # define SNPRINTF _snprintf
@@ -89,21 +89,9 @@ vtkDynamic2DLabelMapper::vtkDynamic2DLabelMapper()
 //----------------------------------------------------------------------------
 vtkDynamic2DLabelMapper::~vtkDynamic2DLabelMapper()
 {
-  if (this->LabelWidth)
-    {
-    delete[] this->LabelWidth;
-    this->LabelWidth = NULL;
-    }
-  if (this->LabelHeight)
-    {
-    delete[] this->LabelHeight;
-    this->LabelHeight = NULL;
-    }
-  if (this->Cutoff)
-    {
-    delete[] this->Cutoff;
-    this->Cutoff = NULL;
-    }
+  delete[] this->LabelWidth;
+  delete[] this->LabelHeight;
+  delete[] this->Cutoff;
 }
 
 //----------------------------------------------------------------------------
@@ -315,19 +303,10 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
           case VTK_ID_TYPE:
             FormatString = vtkTypeTraits<vtkIdType>::ParseFormat(); break;
 
-#if defined(VTK_TYPE_USE_LONG_LONG)
           case VTK_LONG_LONG:
             FormatString = vtkTypeTraits<long long>::ParseFormat(); break;
           case VTK_UNSIGNED_LONG_LONG:
             FormatString = vtkTypeTraits<unsigned long long>::ParseFormat(); break;
-#endif
-
-#if defined(VTK_TYPE_USE___INT64)
-          case VTK___INT64:
-            FormatString = vtkTypeTraits<__int64>::ParseFormat(); break;
-          case VTK_UNSIGNED___INT64:
-            FormatString = vtkTypeTraits<unsigned __int64>::ParseFormat(); break;
-#endif
 
           case VTK_FLOAT:
             FormatString = vtkTypeTraits<float>::ParseFormat(); break;
@@ -489,10 +468,7 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
       }
 
     // Calculate label widths / heights
-    if (this->LabelWidth != NULL)
-      {
-      delete[] this->LabelWidth;
-      }
+    delete[] this->LabelWidth;
     this->LabelWidth = new float[this->NumberOfLabels];
     for (i = 0; i < this->NumberOfLabels; i++)
       {
@@ -500,10 +476,7 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
                             widthPadding;
       }
 
-    if (this->LabelHeight != NULL)
-      {
-      delete[] this->LabelHeight;
-      }
+    delete[] this->LabelHeight;
     this->LabelHeight = new float[this->NumberOfLabels];
     for (i = 0; i < this->NumberOfLabels; i++)
       {
@@ -512,10 +485,7 @@ void vtkDynamic2DLabelMapper::RenderOpaqueGeometry(vtkViewport *viewport,
       }
 
     // Determine cutoff scales of each point
-    if (this->Cutoff != NULL)
-      {
-      delete[] this->Cutoff;
-      }
+    delete[] this->Cutoff;
     this->Cutoff = new float[this->NumberOfLabels];
 
     vtkTimerLog* timer = vtkTimerLog::New();

@@ -21,8 +21,8 @@
 // to facilitate the low level calls to the context. Currently only an OpenGL
 // based device is provided, but this could be extended in the future.
 
-#ifndef __vtkContext2D_h
-#define __vtkContext2D_h
+#ifndef vtkContext2D_h
+#define vtkContext2D_h
 
 #include "vtkRenderingContext2DModule.h" // For export macro
 #include "vtkObject.h"
@@ -123,6 +123,16 @@ public:
   // Note: Fastest code path - points packed in x and y.
   void DrawPoly(float *points, int n,
                 unsigned char *colors, int nc_comps);
+
+  // Description:
+  // Draw multiple lines between the specified pairs of points.
+  // \sa DrawPoly()
+  void DrawLines(vtkPoints2D *points);
+
+  // Description:
+  // Draw multiple lines between the specified pairs of points
+  // \sa DrawPoly()
+  void DrawLines(float *points, int n);
 
   // Description:
   // Draw a point at the supplied x and y coordinate
@@ -299,12 +309,20 @@ public:
   // supplied bounds variable, the first two elements are the bottom corner of
   // the string, and the second two elements are the width and height of the
   // bounding box.
+  //
+  // NOTE:the text justification from the current text property is
+  // NOT considered when computing these bounds.
   void ComputeStringBounds(const vtkStdString &string, vtkPoints2D *bounds);
   void ComputeStringBounds(const vtkStdString &string, float bounds[4]);
   void ComputeStringBounds(const vtkUnicodeString &string, vtkPoints2D *bounds);
   void ComputeStringBounds(const vtkUnicodeString &string, float bounds[4]);
   void ComputeStringBounds(const char* string, vtkPoints2D *bounds);
   void ComputeStringBounds(const char* string, float bounds[4]);
+
+  // Description:
+  // Compute the bounds of the supplied string while considering the justification
+  // of the current text property.
+  void ComputeJustifiedStringBounds(const char* string, float bounds[4]);
 
   // Description:
   // Calculate the largest possible font size where the supplied string will fit
@@ -435,7 +453,17 @@ private:
 
   // Description:
   // Calculate position of text for rendering in a rectangle.
+  // The first point in rect is the bottom left corner of
+  // the text box, and the second point is the width and
+  // height of the rect.
   vtkVector2f CalculateTextPosition(vtkPoints2D* rect);
+
+  // Description:
+  // Calculate position of text for rendering in a rectangle.
+  // The first two elements of rect represent the lower left
+  // corner of the text box, and the 3rd and 4th elements
+  // represent width and height.
+  vtkVector2f CalculateTextPosition(float rect[4]);
 
 //ETX
 };
@@ -455,4 +483,4 @@ inline int vtkContext2D::FloatToInt(float x)
   return static_cast<int>(x + tol);
 }
 
-#endif //__vtkContext2D_h
+#endif //vtkContext2D_h

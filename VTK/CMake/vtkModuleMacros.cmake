@@ -26,6 +26,8 @@ endif()
 #  DESCRIPTION = Free text description of the module
 #  TCL_NAME = Alternative name for the TCL wrapping (cannot contain numbers)
 #  IMPLEMENTS = Modules that this module implements, using the auto init feature
+#  BACKEND = An implementation backend that this module belongs (valid with
+#            IMPLEMENTS only)
 #  GROUPS = Module groups this module should be included in
 #  TEST_LABELS = Add labels to the tests for the module
 #
@@ -48,55 +50,75 @@ macro(vtk_module _name)
   set(${vtk-module}_PRIVATE_DEPENDS "")
   set(${vtk-module-test}_DEPENDS "${vtk-module}")
   set(${vtk-module}_IMPLEMENTS "")
+  set(${vtk-module}_BACKEND "")
   set(${vtk-module}_DESCRIPTION "description")
   set(${vtk-module}_TCL_NAME "${vtk-module}")
   set(${vtk-module}_EXCLUDE_FROM_ALL 0)
   set(${vtk-module}_EXCLUDE_FROM_WRAPPING 0)
   set(${vtk-module}_EXCLUDE_FROM_WRAP_HIERARCHY 0)
   set(${vtk-module}_TEST_LABELS "")
+  set(${vtk-module}_KIT "")
   foreach(arg ${ARGN})
-    if("${arg}" MATCHES "^((|COMPILE_|PRIVATE_|TEST_|)DEPENDS|DESCRIPTION|TCL_NAME|IMPLEMENTS|DEFAULT|GROUPS|TEST_LABELS)$")
+    # XXX: Adding a new keyword? Update Utilities/Maintenance/WhatModulesVTK.py
+    # and Utilities/Maintenance/VisualizeModuleDependencies.py as well.
+    if("${arg}" MATCHES "^((|COMPILE_|PRIVATE_|TEST_|)DEPENDS|DESCRIPTION|TCL_NAME|IMPLEMENTS|BACKEND|DEFAULT|GROUPS|TEST_LABELS|KIT)$")
       set(_doing "${arg}")
-    elseif("${arg}" MATCHES "^EXCLUDE_FROM_ALL$")
+    elseif("${arg}" STREQUAL "EXCLUDE_FROM_ALL")
       set(_doing "")
       set(${vtk-module}_EXCLUDE_FROM_ALL 1)
-    elseif("${arg}" MATCHES "^EXCLUDE_FROM_WRAPPING$")
+    elseif("${arg}" STREQUAL "EXCLUDE_FROM_WRAPPING")
       set(_doing "")
       set(${vtk-module}_EXCLUDE_FROM_WRAPPING 1)
-    elseif("${arg}" MATCHES "^EXCLUDE_FROM_WRAP_HIERARCHY$")
+    elseif("${arg}" MATCHES "^EXCLUDE_FROM_\([A-Z]+\)_WRAPPING$")
+      set(_doing "")
+      set(${vtk-module}_EXCLUDE_FROM_${CMAKE_MATCH_1}_WRAPPING 1)
+    elseif("${arg}" STREQUAL "EXCLUDE_FROM_WRAP_HIERARCHY")
       set(_doing "")
       set(${vtk-module}_EXCLUDE_FROM_WRAP_HIERARCHY 1)
     elseif("${arg}" MATCHES "^[A-Z][A-Z][A-Z]$" AND
            NOT "${arg}" MATCHES "^(ON|OFF|MPI)$")
       set(_doing "")
       message(AUTHOR_WARNING "Unknown argument [${arg}]")
-    elseif("${_doing}" MATCHES "^DEPENDS$")
+    elseif("${_doing}" STREQUAL "DEPENDS")
       list(APPEND ${vtk-module}_DEPENDS "${arg}")
-    elseif("${_doing}" MATCHES "^TEST_LABELS$")
+    elseif("${_doing}" STREQUAL "TEST_LABELS")
       list(APPEND ${vtk-module}_TEST_LABELS "${arg}")
-    elseif("${_doing}" MATCHES "^TEST_DEPENDS$")
+    elseif("${_doing}" STREQUAL "TEST_DEPENDS")
       list(APPEND ${vtk-module-test}_DEPENDS "${arg}")
-    elseif("${_doing}" MATCHES "^COMPILE_DEPENDS$")
+    elseif("${_doing}" STREQUAL "COMPILE_DEPENDS")
       list(APPEND ${vtk-module}_COMPILE_DEPENDS "${arg}")
-    elseif("${_doing}" MATCHES "^PRIVATE_DEPENDS$")
+    elseif("${_doing}" STREQUAL "PRIVATE_DEPENDS")
       list(APPEND ${vtk-module}_PRIVATE_DEPENDS "${arg}")
-    elseif("${_doing}" MATCHES "^DESCRIPTION$")
+    elseif("${_doing}" STREQUAL "DESCRIPTION")
       set(_doing "")
       set(${vtk-module}_DESCRIPTION "${arg}")
-    elseif("${_doing}" MATCHES "^TCL_NAME")
+    elseif("${_doing}" STREQUAL "TCL_NAME")
       set(_doing "")
       set(${vtk-module}_TCL_NAME "${arg}")
-    elseif("${_doing}" MATCHES "^IMPLEMENTS$")
+    elseif("${_doing}" STREQUAL "IMPLEMENTS")
       list(APPEND ${vtk-module}_DEPENDS "${arg}")
       list(APPEND ${vtk-module}_IMPLEMENTS "${arg}")
+    elseif("${_doing}" STREQUAL "BACKEND")
+      # Backends control groups of implementation modules, a module may be in
+      # multiple groups, and it should be an implementation of an interface
+      # module. The current BACKENDS are OpenGL and OpenGL2 (new rendering).
+      if(NOT DEFINED VTK_BACKEND_${arg}_MODULES)
+        list(APPEND VTK_BACKENDS ${arg})
+      endif()
+      list(APPEND VTK_BACKEND_${arg}_MODULES ${vtk-module})
+      list(APPEND ${vtk-module}_BACKEND "${arg}")
+      # Being a backend implicitly excludes from all (mutual exclusivity).
+      set(${vtk-module}_EXCLUDE_FROM_ALL 1)
     elseif("${_doing}" MATCHES "^DEFAULT")
       message(FATAL_ERROR "Invalid argument [DEFAULT]")
-    elseif("${_doing}" MATCHES "^GROUPS")
+    elseif("${_doing}" STREQUAL "GROUPS")
       # Groups control larger groups of modules.
       if(NOT DEFINED VTK_GROUP_${arg}_MODULES)
         list(APPEND VTK_GROUPS ${arg})
       endif()
       list(APPEND VTK_GROUP_${arg}_MODULES ${vtk-module})
+    elseif("${_doing}" STREQUAL "KIT")
+      set(${vtk-module}_KIT "${arg}")
     else()
       set(_doing "")
       message(AUTHOR_WARNING "Unknown argument [${arg}]")
@@ -111,7 +133,8 @@ macro(vtk_module _name)
   list(SORT ${vtk-module}_DEPENDS) # Deterministic order.
   list(SORT ${vtk-module-test}_DEPENDS) # Deterministic order.
   list(SORT ${vtk-module}_IMPLEMENTS) # Deterministic order.
-  if(NOT ${vtk-module}_EXCLUDE_FROM_WRAPPING AND
+  if(NOT (${vtk-module}_EXCLUDE_FROM_WRAPPING OR
+          ${vtk-module}_EXCLUDE_FROM_TCL_WRAPPING) AND
       "${${vtk-module}_TCL_NAME}" MATCHES "[0-9]")
     message(AUTHOR_WARNING "Specify a TCL_NAME with no digits.")
   endif()
@@ -120,11 +143,11 @@ endmacro()
 # vtk_module_check_name(<name>)
 #
 # Check if the proposed module name is compliant.
-macro(vtk_module_check_name _name)
+function(vtk_module_check_name _name)
   if(NOT "${_name}" MATCHES "^[a-zA-Z][a-zA-Z0-9]*$")
     message(FATAL_ERROR "Invalid module name: ${_name}")
   endif()
-endmacro()
+endfunction()
 
 # vtk_module_impl()
 #
@@ -170,6 +193,42 @@ macro(vtk_module_impl)
 
   if(${vtk-module}_THIRD_PARTY)
     vtk_module_warnings_disable(C CXX)
+  endif()
+endmacro()
+
+# vtk_module_export_code_find_package(<name>)
+#
+# Add code that runs when the module is loaded in an application
+# to find the given package in the same place VTK found it.
+# This is useful for finding external dependencies that provide
+# imported targets linked by VTK libraries.
+#
+# The <name>_DIR variable must be set to the package location.
+# The VTK_INSTALL_FIND_PACKAGE_<name>_DIR variable may be set
+# to an alternative location for the install tree to reference,
+# or to a false value to remove any default location.
+macro(vtk_module_export_code_find_package _name)
+  if(${_name}_DIR)
+    if(DEFINED VTK_INSTALL_FIND_PACKAGE_${_name}_DIR)
+      set(_dir "${VTK_INSTALL_FIND_PACKAGE_${_name}_DIR}")
+    else()
+      set(_dir "${${_name}_DIR}")
+    endif()
+    if(_dir)
+      set(${vtk-module}_EXPORT_CODE_INSTALL "${${vtk-module}_EXPORT_CODE_INSTALL}
+if(NOT ${_name}_DIR)
+  set(${_name}_DIR \"${_dir}\")
+endif()")
+    endif()
+    set(${vtk-module}_EXPORT_CODE_INSTALL "${${vtk-module}_EXPORT_CODE_INSTALL}
+find_package(${_name} REQUIRED QUIET)
+")
+    set(${vtk-module}_EXPORT_CODE_BUILD "${${vtk-module}_EXPORT_CODE_BUILD}
+if(NOT ${_name}_DIR)
+  set(${_name}_DIR \"${${_name}_DIR}\")
+endif()
+find_package(${_name} REQUIRED QUIET)
+")
   endif()
 endmacro()
 
@@ -262,32 +321,32 @@ function(vtk_module_export sources)
     get_filename_component(src "${arg}" ABSOLUTE)
 
     string(REGEX REPLACE "\\.(cxx|txx|mm)$" ".h" hdr "${src}")
-    if("${hdr}" MATCHES "\\.h$")
+    get_source_file_property(_skip_install ${src} SKIP_HEADER_INSTALL)
+
+    if("${hdr}" MATCHES "\\.h$" AND NOT _skip_install)
       if(EXISTS "${hdr}")
         get_filename_component(_filename "${hdr}" NAME)
         string(REGEX REPLACE "\\.h$" "" _cls "${_filename}")
 
         get_source_file_property(_wrap_exclude ${src} WRAP_EXCLUDE)
+        get_source_file_property(_wrap_exclude_python ${src} WRAP_EXCLUDE_PYTHON)
         get_source_file_property(_abstract ${src} ABSTRACT)
-        get_source_file_property(_wrap_special ${src} WRAP_SPECIAL)
 
-        if(_wrap_special OR NOT _wrap_exclude)
-          list(APPEND vtk-module-HEADERS ${_cls})
+        list(APPEND vtk-module-HEADERS ${_cls})
 
-          if(_abstract)
-            set(vtk-module-ABSTRACT
-              "${vtk-module-ABSTRACT}set(${vtk-module}_HEADER_${_cls}_ABSTRACT 1)\n")
-          endif()
+        if(_abstract)
+          set(vtk-module-ABSTRACT
+            "${vtk-module-ABSTRACT}set(${vtk-module}_HEADER_${_cls}_ABSTRACT 1)\n")
+        endif()
 
-          if(_wrap_exclude)
-            set(vtk-module-WRAP_EXCLUDE
-              "${vtk-module-WRAP_EXCLUDE}set(${vtk-module}_HEADER_${_cls}_WRAP_EXCLUDE 1)\n")
-          endif()
+        if(_wrap_exclude)
+          set(vtk-module-WRAP_EXCLUDE
+            "${vtk-module-WRAP_EXCLUDE}set(${vtk-module}_HEADER_${_cls}_WRAP_EXCLUDE 1)\n")
+        endif()
 
-          if(_wrap_special)
-            set(vtk-module-WRAP_SPECIAL
-              "${vtk-module-WRAP_SPECIAL}set(${vtk-module}_HEADER_${_cls}_WRAP_SPECIAL 1)\n")
-          endif()
+        if(_wrap_exclude_python)
+          set(vtk-module-WRAP_EXCLUDE_PYTHON
+            "${vtk-module-WRAP_EXCLUDE_PYTHON}set(${vtk-module}_HEADER_${_cls}_WRAP_EXCLUDE_PYTHON 1)\n")
         endif()
       endif()
     endif()
@@ -311,34 +370,36 @@ macro(vtk_module_test)
   endif()
 endmacro()
 
-macro(vtk_module_warnings_disable)
-  foreach(lang ${ARGN})
+function(vtk_module_warnings_disable)
+  foreach(lang IN LISTS ARGN)
     if(MSVC)
       string(REGEX REPLACE "(^| )[/-]W[0-4]( |$)" " "
-        CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} -w")
+        CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS}")
+      set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} /W0")
     elseif(BORLAND)
       set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} -w-")
     else()
       set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} -w")
     endif()
+    set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS}" PARENT_SCOPE)
   endforeach()
-endmacro()
+endfunction()
 
-macro(vtk_target_label _target_name)
+function(vtk_target_label _target_name)
   if(vtk-module)
     set(_label ${vtk-module})
   else()
     set(_label ${_VTKModuleMacros_DEFAULT_LABEL})
   endif()
   set_property(TARGET ${_target_name} PROPERTY LABELS ${_label})
-endmacro()
+endfunction()
 
 # vtk_target_name(<name>)
 #
 # This macro does some basic checking for library naming, and also adds a suffix
 # to the output name with the VTK version by default. Setting the variable
 # VTK_CUSTOM_LIBRARY_SUFFIX will override the suffix.
-macro(vtk_target_name _name)
+function(vtk_target_name _name)
   get_property(_type TARGET ${_name} PROPERTY TYPE)
   if(NOT "${_type}" STREQUAL EXECUTABLE AND NOT VTK_JAVA_INSTALL)
     set_property(TARGET ${_name} PROPERTY VERSION 1)
@@ -358,30 +419,43 @@ macro(vtk_target_name _name)
     set(_lib_suffix "-${VTK_MAJOR_VERSION}.${VTK_MINOR_VERSION}")
   endif()
   set_property(TARGET ${_name} PROPERTY OUTPUT_NAME ${_vtk}${_name}${_lib_suffix})
-endmacro()
+endfunction()
 
-macro(vtk_target_export _name)
+function(vtk_target_export _name)
   set_property(GLOBAL APPEND PROPERTY VTK_TARGETS ${_name})
-endmacro()
+endfunction()
 
-macro(vtk_target_install _name)
+function(vtk_target_install _name)
   if(NOT VTK_INSTALL_NO_LIBRARIES)
     if(APPLE AND VTK_JAVA_INSTALL)
        set_target_properties(${_name} PROPERTIES SUFFIX ".jnilib")
-    endif(APPLE AND VTK_JAVA_INSTALL)
+    endif()
+    if(VTK_INSTALL_NO_DEVELOPMENT)
+      # Installation for deployment does not need static libraries.
+      get_property(_type TARGET ${_name} PROPERTY TYPE)
+      if(_type STREQUAL "STATIC_LIBRARY")
+        return()
+      endif()
+      set(_archive_destination "")
+    else()
+      # Installation for development needs static libraries.
+      set(_archive_destination
+        ARCHIVE DESTINATION ${VTK_INSTALL_ARCHIVE_DIR} COMPONENT Development
+        )
+    endif()
     install(TARGETS ${_name}
       EXPORT ${VTK_INSTALL_EXPORT_NAME}
       RUNTIME DESTINATION ${VTK_INSTALL_RUNTIME_DIR} COMPONENT RuntimeLibraries
       LIBRARY DESTINATION ${VTK_INSTALL_LIBRARY_DIR} COMPONENT RuntimeLibraries
-      ARCHIVE DESTINATION ${VTK_INSTALL_ARCHIVE_DIR} COMPONENT Development
+      ${_archive_destination}
       )
   endif()
-endmacro()
+endfunction()
 
-macro(vtk_target _name)
+function(vtk_target _name)
   set(_install 1)
-  foreach(arg ${ARGN})
-    if("${arg}" MATCHES "^(NO_INSTALL)$")
+  foreach(arg IN LISTS ARGN)
+    if(arg STREQUAL "NO_INSTALL")
       set(_install 0)
     else()
       message(FATAL_ERROR "Unknown argument [${arg}]")
@@ -393,17 +467,17 @@ macro(vtk_target _name)
   if(_install)
     vtk_target_install(${_name})
   endif()
-endmacro()
+endfunction()
 
 #------------------------------------------------------------------------------
 # Export a target for a tool that used during the compilation process.
 # This is called by vtk_compile_tools_target().
-macro(vtk_compile_tools_target_export _name)
+function(vtk_compile_tools_target_export _name)
   set_property(GLOBAL APPEND PROPERTY VTK_COMPILETOOLS_TARGETS ${_name})
-endmacro()
+endfunction()
 
 #------------------------------------------------------------------------------
-macro(vtk_compile_tools_target_install _name)
+function(vtk_compile_tools_target_install _name)
   if(NOT VTK_INSTALL_NO_DEVELOPMENT)
     install(TARGETS ${_name}
       EXPORT ${VTK_INSTALL_EXPORT_NAME}
@@ -412,7 +486,7 @@ macro(vtk_compile_tools_target_install _name)
       ARCHIVE DESTINATION ${VTK_INSTALL_ARCHIVE_DIR} COMPONENT Development
       )
   endif()
-endmacro()
+endfunction()
 
 #------------------------------------------------------------------------------
 # vtk_compile_tools_target() is used to declare a target that builds a tool that
@@ -420,16 +494,16 @@ endmacro()
 # added to VTK_COMPILETOOLS_TARGETS global property. This also adds install
 # rules for the target unless NO_INSTALL argument is specified or
 # VTK_INSTALL_NO_DEVELOPMENT variable is set.
-macro(vtk_compile_tools_target _name)
+function(vtk_compile_tools_target _name)
   if (CMAKE_CROSSCOMPILING)
     message(AUTHOR_WARNING
       "vtk_compile_tools_target is being called when CMAKE_CROSSCOMPILING is true. "
       "This generally signifies a script issue. compile-tools are not expected "
       "to built, but rather imported when CMAKE_CROSSCOMPILING is ON")
-  endif (CMAKE_CROSSCOMPILING)
- set(_install 1)
-  foreach(arg ${ARGN})
-    if("${arg}" MATCHES "^(NO_INSTALL)$")
+  endif ()
+  set(_install 1)
+  foreach(arg IN LISTS ARGN)
+    if(arg STREQUAL "NO_INSTALL")
       set(_install 0)
     else()
       message(FATAL_ERROR "Unknown argument [${arg}]")
@@ -441,12 +515,14 @@ macro(vtk_compile_tools_target _name)
   if(_install)
     vtk_compile_tools_target_install(${_name})
   endif()
-endmacro()
+endfunction()
 #------------------------------------------------------------------------------
 
 function(vtk_add_library name)
   add_library(${name} ${ARGN} ${headers})
-  vtk_target(${name})
+  if(NOT ARGV1 STREQUAL OBJECT)
+    vtk_target(${name})
+  endif()
 endfunction()
 
 function(vtk_add_executable name)
@@ -481,15 +557,15 @@ function(vtk_module_library name)
 
   set(vtk-module-HEADERS)
   set(vtk-module-ABSTRACT)
-  set(vtk-module-WRAP_SPECIAL)
 
   # Collect header files matching sources.
   set(_hdrs ${${vtk-module}_HDRS})
   foreach(arg ${ARGN})
     get_filename_component(src "${arg}" ABSOLUTE)
 
+    get_source_file_property(_skip_install ${src} SKIP_HEADER_INSTALL)
     string(REGEX REPLACE "\\.(cxx|mm)$" ".h" hdr "${src}")
-    if("${hdr}" MATCHES "\\.h$" AND EXISTS "${hdr}")
+    if("${hdr}" MATCHES "\\.h$" AND EXISTS "${hdr}" AND NOT _skip_install)
       list(APPEND _hdrs "${hdr}")
     elseif("${src}" MATCHES "\\.txx$" AND EXISTS "${src}")
       list(APPEND _hdrs "${src}")
@@ -516,7 +592,7 @@ function(vtk_module_library name)
   if(NOT ${vtk-module}_EXCLUDE_FROM_WRAPPING AND
       NOT ${vtk-module}_EXCLUDE_FROM_WRAP_HIERARCHY AND
       ( VTK_WRAP_PYTHON OR VTK_WRAP_TCL OR VTK_WRAP_JAVA ))
-    set(_hierarchy ${CMAKE_CURRENT_BINARY_DIR}/${vtk-module}Hierarchy.stamp)
+    set(_hierarchy ${CMAKE_CURRENT_BINARY_DIR}/${vtk-module}Hierarchy.stamp.txt)
   else()
     set(_hierarchy "")
   endif()
@@ -529,9 +605,41 @@ function(vtk_module_library name)
     set(_help_vs7 0)
   endif()
 
-  vtk_add_library(${vtk-module} ${ARGN} ${_hdrs} ${_instantiator_SRCS} ${_hierarchy})
+  set(target_suffix)
+  set(force_object)
+  set(export_symbol_object)
+  if(_vtk_build_as_kit)
+    # Hack up the target name to end with 'Objects' and make it an OBJECT
+    # library.
+    set(target_suffix Objects)
+    set(force_object ${target_suffix} OBJECT)
+    set(export_symbol_object ${target_suffix} BASE_NAME ${vtk-module})
+    # OBJECT libraries don't like this variable being set; clear it.
+    unset(${vtk-module}_LIB_DEPENDS CACHE)
+  endif()
+  vtk_add_library(${vtk-module}${force_object} ${ARGN} ${_hdrs} ${_instantiator_SRCS} ${_hierarchy})
+  if(_vtk_build_as_kit)
+    # Make an interface library to link with for libraries.
+    add_library(${vtk-module} INTERFACE)
+    vtk_target_export(${vtk-module})
+    vtk_target_install(${vtk-module})
+    set_target_properties(${vtk-module}
+      PROPERTIES
+        INTERFACE_LINK_LIBRARIES "${_vtk_build_as_kit}")
+    if(BUILD_SHARED_LIBS)
+      # Define a kit-wide export symbol for the objects in this module.
+      set_property(TARGET ${vtk-module}Objects APPEND
+        PROPERTY
+          COMPILE_DEFINITIONS ${${vtk-module}_KIT}_EXPORTS)
+      set_target_properties(${vtk-module}Objects
+        PROPERTIES
+          # Tell generate_export_header what kit-wide export symbol we use.
+          DEFINE_SYMBOL ${${vtk-module}_KIT}_EXPORTS
+          POSITION_INDEPENDENT_CODE TRUE)
+    endif()
+  endif()
   foreach(dep IN LISTS ${vtk-module}_LINK_DEPENDS)
-    target_link_libraries(${vtk-module} LINK_PUBLIC ${${dep}_LIBRARIES})
+    vtk_module_link_libraries(${vtk-module} LINK_PUBLIC ${${dep}_LIBRARIES})
     if(_help_vs7 AND ${dep}_LIBRARIES)
       add_dependencies(${vtk-module} ${${dep}_LIBRARIES})
     endif()
@@ -545,7 +653,7 @@ function(vtk_module_library name)
     if(${dep}_LIBRARY_DIRS)
       link_directories(${${dep}_LIBRARY_DIRS})
     endif()
-    target_link_libraries(${vtk-module} LINK_PRIVATE ${${dep}_LIBRARIES})
+    vtk_module_link_libraries(${vtk-module} LINK_PRIVATE ${${dep}_LIBRARIES})
     if(_help_vs7 AND ${dep}_LIBRARIES)
       add_dependencies(${vtk-module} ${${dep}_LIBRARIES})
     endif()
@@ -587,18 +695,22 @@ VTK_AUTOINIT(${vtk-module})
   endif()
 
   # Generate the export macro header for symbol visibility/Windows DLL declspec
-  generate_export_header(${vtk-module} EXPORT_FILE_NAME ${vtk-module}Module.h)
+  if(target_suffix)
+    set(${vtk-module}${target_suffix}_EXPORT_CODE
+      ${${vtk-module}_EXPORT_CODE})
+  endif()
+  generate_export_header(${vtk-module}${export_symbol_object} EXPORT_FILE_NAME ${vtk-module}Module.h)
   if (BUILD_SHARED_LIBS)
     # export flags are only added when building shared libs, they cause
     # mismatched visibility warnings when building statically since not all
     # libraries that VTK builds don't set visibility flags. Until we get a
-    # time to do that, we skip visibility flags for static builds.
+    # time to do that, we skip visibility flags for static libraries.
     add_compiler_export_flags(my_abi_flags)
-    set_property(TARGET ${vtk-module} APPEND
+    set_property(TARGET ${vtk-module}${target_suffix} APPEND
       PROPERTY COMPILE_FLAGS "${my_abi_flags}")
   endif()
 
-  if(BUILD_TESTING AND PYTHON_EXECUTABLE AND NOT ${vtk-module}_NO_HeaderTest)
+  if(BUILD_TESTING AND PYTHON_EXECUTABLE AND NOT ${vtk-module}_NO_HeaderTest AND VTK_SOURCE_DIR)
     string(TOUPPER "${vtk-module}" MOD)
     add_test(NAME ${vtk-module}-HeaderTest
       COMMAND ${PYTHON_EXECUTABLE} ${VTK_SOURCE_DIR}/Testing/Core/HeaderTesting.py
@@ -637,11 +749,28 @@ VTK_AUTOINIT(${vtk-module})
   vtk_module_export("${ARGN}")
 
   # Figure out which headers to install.
-  if(NOT VTK_INSTALL_NO_DEVELOPMENT AND _hdrs)
+  if(NOT VTK_INSTALL_NO_DEVELOPMENT AND NOT VTK_INSTALL_NO_HEADERS AND _hdrs)
     install(FILES ${_hdrs}
       DESTINATION ${VTK_INSTALL_INCLUDE_DIR}
       COMPONENT Development
       )
+  endif()
+endfunction()
+
+function(vtk_module_link_libraries module)
+  if(VTK_ENABLE_KITS AND ${module}_KIT)
+    set_property(GLOBAL APPEND
+      PROPERTY
+        ${${module}_KIT}_LIBS ${ARGN})
+    foreach(dep IN LISTS ARGN)
+      if(TARGET ${dep}Objects)
+        add_dependencies(${module}Objects ${dep}Objects)
+      elseif(TARGET ${dep})
+        add_dependencies(${module}Objects ${dep})
+      endif()
+    endforeach()
+  else()
+    target_link_libraries(${module} ${ARGN})
   endif()
 endfunction()
 
@@ -653,25 +782,33 @@ macro(vtk_module_third_party _pkg)
   set(_libs "")
   set(_nolibs 0)
   set(_subdir 1)
+  set(_version "")
   set(_components "")
   set(_optional_components "")
   set(_doing "")
   foreach(arg ${ARGN})
     if("${arg}" MATCHES "^(LIBRARIES|INCLUDE_DIRS|COMPONENTS|OPTIONAL_COMPONENTS)$")
       set(_doing "${arg}")
-    elseif("${arg}" MATCHES "^NO_ADD_SUBDIRECTORY$")
+    elseif("${arg}" STREQUAL "NO_ADD_SUBDIRECTORY")
       set(_doing "")
       set(_subdir 0)
-    elseif("${arg}" MATCHES "^NO_LIBRARIES$")
+    elseif("${arg}" STREQUAL "VERSION")
+      set(_doing "version")
+    elseif("${arg}" STREQUAL "NO_LIBRARIES")
       set(_doing "")
       set(_nolibs 1)
-    elseif("${_doing}" MATCHES "^LIBRARIES$")
+    elseif("${_doing}" STREQUAL "version")
+      if (_version)
+        message(AUTHOR_WARNING "Duplicate 'VERSION' keyword")
+      endif ()
+      set(_version "${arg}")
+    elseif("${_doing}" STREQUAL "LIBRARIES")
       list(APPEND _libs "${arg}")
-    elseif("${_doing}" MATCHES "^INCLUDE_DIRS$")
+    elseif("${_doing}" STREQUAL "INCLUDE_DIRS")
       list(APPEND _includes "${arg}")
-    elseif("${_doing}" MATCHES "^COMPONENTS$")
+    elseif("${_doing}" STREQUAL "COMPONENTS")
       list(APPEND _components "${arg}")
-    elseif("${_doing}" MATCHES "^OPTIONAL_COMPONENTS$")
+    elseif("${_doing}" STREQUAL "OPTIONAL_COMPONENTS")
       list(APPEND _optional_components "${arg}")
     else()
       set(_doing "")
@@ -682,7 +819,7 @@ macro(vtk_module_third_party _pkg)
     message(FATAL_ERROR "Cannot specify both LIBRARIES and NO_LIBRARIES")
   endif()
 
-  option(VTK_USE_SYSTEM_${_upper} "Use system-installed ${_pkg}" OFF)
+  option(VTK_USE_SYSTEM_${_upper} "Use system-installed ${_pkg}" ${VTK_USE_SYSTEM_LIBRARIES})
   mark_as_advanced(VTK_USE_SYSTEM_${_upper})
 
   if(VTK_USE_SYSTEM_${_upper})
@@ -699,7 +836,7 @@ macro(vtk_module_third_party _pkg)
         list(APPEND __extra_args ${_optional_components})
       endif()
     endif()
-    find_package(${_pkg} REQUIRED ${__extra_args})
+    find_package(${_pkg} ${_version} REQUIRED ${__extra_args})
     if(NOT ${_upper}_FOUND AND NOT ${_pkg}_FOUND)
       message(FATAL_ERROR "VTK_USE_SYSTEM_${_upper} is ON but ${_pkg} is not found!")
     endif()

@@ -20,28 +20,28 @@ OPTION (EXODUSII_DISABLE_COMPILER_WARNINGS "Disable compiler warnings" ON)
 MARK_AS_ADVANCED(EXODUSII_DISABLE_COMPILER_WARNINGS)
 
 IF (EXODUSII_DISABLE_COMPILER_WARNINGS)
-  # MSVC uses /w to suppress warnings.  It also complains if another
-  # warning level is given, so remove it.
+  # Visual Studio generators of CMake use /W0 to suppress warnings. 
+  # MSVC complains if another warning level is given, so remove it.
   IF (MSVC)
     SET (EXODUSII_WARNINGS_BLOCKED 1)
     STRING (REGEX REPLACE "(^| )([/-])W[0-9]( |$)" " "
         CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
-    SET (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} /w")
-  ENDIF (MSVC)
+    SET (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} /W0")
+  ENDIF ()
   IF(WIN32)
     ADD_DEFINITIONS (-D_CRT_SECURE_NO_WARNINGS)
-  ENDIF(WIN32)
+  ENDIF()
   # Borland uses -w- to suppress warnings.
   IF (BORLAND)
     SET (EXODUSII_WARNINGS_BLOCKED 1)
     SET (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -w-")
-  ENDIF (BORLAND)
+  ENDIF ()
 
   # Most compilers use -w to suppress warnings.
   IF (NOT EXODUSII_WARNINGS_BLOCKED)
     SET (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -w")
-  ENDIF (NOT EXODUSII_WARNINGS_BLOCKED)
-ENDIF (EXODUSII_DISABLE_COMPILER_WARNINGS)
+  ENDIF ()
+ENDIF ()
 
 CONFIGURE_FILE(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/exodusII_cfg.h.in
@@ -237,7 +237,7 @@ IF(APPLE)
     ex_utils.c
     PROPERTIES
     COMPILE_FLAGS -fno-common)
-ENDIF(APPLE)
+ENDIF()
 
 
 VTK_ADD_LIBRARY(vtkexoIIc ${cbind_SRCS})
@@ -249,5 +249,5 @@ TARGET_LINK_LIBRARIES(vtkexoIIc ${vtknetcdf_LIBRARIES})
 #IF (BUILD_TESTING)
 #  ENABLE_TESTING()
 #  ADD_SUBDIRECTORY(test)
-#ENDIF (BUILD_TESTING)
+#ENDIF ()
 

@@ -13,15 +13,14 @@
 
 =========================================================================*/
 
-#ifndef __vtkSMProxyManagerInternals_h
-#define __vtkSMProxyManagerInternals_h
+#ifndef vtkSMProxyManagerInternals_h
+#define vtkSMProxyManagerInternals_h
 
 #include "vtkCollection.h"
 #include "vtkCommand.h"
 #include "vtkNew.h"
 #include "vtkSmartPointer.h"
 #include "vtkSMCollaborationManager.h"
-#include "vtkSMGlobalPropertiesManager.h"
 #include "vtkSMLink.h"
 #include "vtkSMMessage.h"
 #include "vtkSMOutputPort.h"
@@ -38,7 +37,7 @@
 #include <map>
 #include <set>
 #include <vector>
-#include <vtksys/ios/sstream>
+#include <sstream>
 #include <vtksys/RegularExpression.hxx>
 
 // Sub-classed to avoid symbol length explosion.

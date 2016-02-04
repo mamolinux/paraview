@@ -52,7 +52,7 @@ void AddColor(vtkDataSet* grid)
   color->Delete();
 }
 
-int main( int argc, char *argv[] )
+int TestPWindBladeReader( int argc, char *argv[] )
 {
   vtkMPIController* controller = vtkMPIController::New();
   controller->Initialize(&argc, &argv, 0);
@@ -143,6 +143,7 @@ int main( int argc, char *argv[] )
   bounds[2] -= 150;
   ren->ResetCamera(bounds);
   camera->Elevation(-90);
+  camera->SetViewUp(0,0,1);
   camera->Zoom(1.2);
 
   ren->AddActor(fieldActor);

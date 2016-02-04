@@ -17,14 +17,17 @@
 #include "vtkClientServerStream.h"
 #include "vtkObjectFactory.h"
 #include "vtkPVXMLElement.h"
+#include "vtkSIProxy.h"
 #include "vtkSMMessage.h"
 
 #include <vector>
 #include <assert.h>
+#include <sstream>
 
 namespace
 {
   // ********* INT *************
+  vtkMaybeUnused("not used for non-int specializations")
   std::vector<int>&
     operator<< (std::vector<int>& values, const Variant& variant)
       {
@@ -37,6 +40,7 @@ namespace
       return values;
       }
 
+  vtkMaybeUnused("not used for non-int specializations")
   Variant& operator << (Variant& variant, const std::vector<int> &values)
     {
     variant.set_type(Variant::INT);
@@ -48,6 +52,7 @@ namespace
     return variant;
     }
 
+  vtkMaybeUnused("not used for non-int specializations")
   bool operator << (std::vector<int>& values, const vtkClientServerStream& stream)
     {
     size_t cur_size = values.size();
@@ -127,6 +132,7 @@ namespace
     }
 
   // ********* DOUBLE *************
+  vtkMaybeUnused("not used for non-double specializations")
   std::vector<double>&
     operator<< (std::vector<double>& values, const Variant& variant)
       {
@@ -139,6 +145,7 @@ namespace
       return values;
       }
 
+  vtkMaybeUnused("not used for non-double specializations")
   Variant& operator << (Variant& variant, const std::vector<double> &values)
     {
     variant.set_type(Variant::FLOAT64);
@@ -150,6 +157,7 @@ namespace
     return variant;
     }
 
+  vtkMaybeUnused("not used for non-double specializations")
   bool operator << (std::vector<double>& values, const vtkClientServerStream& stream)
     {
     size_t cur_size = values.size();
@@ -200,6 +208,7 @@ namespace
     }
 
   // ********* vtkIdType *************
+  vtkMaybeUnused("not used for non-vtkIdType specializations")
   void OperatorIdType(std::vector<vtkIdType>& values, const Variant& variant)
     {
     int num_elems = variant.idtype_size();
@@ -209,6 +218,7 @@ namespace
       values[cc] = variant.idtype(cc);
       }
     }
+  vtkMaybeUnused("not used for non-vtkIdType specializations")
   void OperatorIdType(Variant& variant, const std::vector<vtkIdType> &values)
     {
     variant.set_type(Variant::IDTYPE);
@@ -219,6 +229,7 @@ namespace
       }
     }
 
+  vtkMaybeUnused("not used for non-vtkIdType specializations")
   bool OperatorIdType(std::vector<vtkIdType>& values, const vtkClientServerStream& stream)
     {
     size_t cur_size = values.size();
@@ -257,6 +268,7 @@ namespace
     }
 
 #if VTK_SIZEOF_ID_TYPE != VTK_SIZEOF_INT
+  vtkMaybeUnused("not used for non-vtkIdType specializations")
   std::vector<vtkIdType>&
     operator<< (std::vector<vtkIdType>& values, const Variant& variant)
       {
@@ -264,12 +276,14 @@ namespace
       return values;
       }
 
+  vtkMaybeUnused("not used for non-vtkIdType specializations")
   Variant& operator << (Variant& variant, const std::vector<vtkIdType> &values)
     {
     OperatorIdType(variant, values);
     return variant;
     }
 
+  vtkMaybeUnused("not used for non-vtkIdType specializations")
   bool operator << (std::vector<vtkIdType>& values, const vtkClientServerStream& stream)
     {
     return OperatorIdType(values, stream);
@@ -391,24 +405,30 @@ bool vtkSIVectorPropertyTemplate<T, force_idtype>::Push(T* values, int number_of
 
   if (this->CleanCommand)
     {
-    stream << vtkClientServerStream::Invoke
-      << object << this->CleanCommand
-      << vtkClientServerStream::End;
+    stream << vtkClientServerStream::Invoke << object << this->CleanCommand;
+    if (this->InitialString)
+      {
+      stream << this->InitialString;
+      }
+    stream << vtkClientServerStream::End;
     }
 
   if (this->SetNumberCommand)
     {
     stream << vtkClientServerStream::Invoke
          << object
-         << this->SetNumberCommand
-         << number_of_elements / this->NumberOfElementsPerCommand
-         << vtkClientServerStream::End;
+         << this->SetNumberCommand;
+    if (this->InitialString)
+      {
+      stream << this->InitialString;
+      }
+    stream << number_of_elements / this->NumberOfElementsPerCommand
+           << vtkClientServerStream::End;
     }
 
   if (!this->Repeatable && number_of_elements > 0)
     {
     stream << vtkClientServerStream::Invoke << object << this->Command;
-
     if (this->InitialString)
       {
       stream << this->InitialString;
@@ -432,6 +452,10 @@ bool vtkSIVectorPropertyTemplate<T, force_idtype>::Push(T* values, int number_of
     for(int i=0; i<numCommands; i++)
       {
       stream << vtkClientServerStream::Invoke << object << this->Command;
+      if (this->InitialString)
+        {
+        stream << this->InitialString;
+        }
       if (this->UseIndex)
         {
         stream << i;

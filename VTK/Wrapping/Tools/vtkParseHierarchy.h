@@ -36,8 +36,8 @@
 
 */
 
-#ifndef VTK_PARSE_HIERARCHY_H
-#define VTK_PARSE_HIERARCHY_H
+#ifndef vtkParseHierarchy_h
+#define vtkParseHierarchy_h
 
 /* Need the ValueInfo struct for typedefs */
 #include "vtkParseData.h"
@@ -98,7 +98,7 @@ HierarchyEntry *vtkParseHierarchy_FindEntry(
  * Get properties for the class.  Returns NULL if the property
  * is not set, and returns either an empty string or a value string
  * if the property is set. The properties supported are as follows:
- * "WRAP_EXCLUDE", "WRAP_SPECIAL", and "ABSTRACT"
+ * "WRAP_EXCLUDE" and "ABSTRACT"
  */
 const char *vtkParseHierarchy_GetProperty(
   const HierarchyEntry *entry, const char *property);
@@ -151,6 +151,15 @@ int vtkParseHierarchy_ExpandTypedefsInValue(
  */
 const char *vtkParseHierarchy_ExpandTypedefsInName(
   const HierarchyInfo *info, const char *text, const char *scope);
+
+/**
+ * Check whether the named type is an enum type that appears either in
+ * the HierarchyInfo or within the ClassInfo.  If the enum type is found,
+ * its qualified name is returned, otherwise NULL is returned.
+ */
+const char *vtkParseHierarchy_QualifiedEnumName(
+  HierarchyInfo *hinfo, ClassInfo *data, StringCache *cache,
+  const char *name);
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -3,8 +3,6 @@
   Program:   Visualization Toolkit
   Module:    vtkEdgeSubdivisionCriterion.h
   Language:  C++
-  Date:      $Date$
-  Version:   $Revision$
 
   Copyright 2003 Sandia Corporation.
   Under the terms of Contract DE-AC04-94AL85000, there is a non-exclusive
@@ -14,8 +12,8 @@
   statement of authorship are reproduced on all copies.
 
 =========================================================================*/
-#ifndef __vtkEdgeSubdivisionCriterion_h
-#define __vtkEdgeSubdivisionCriterion_h
+#ifndef vtkEdgeSubdivisionCriterion_h
+#define vtkEdgeSubdivisionCriterion_h
 // .NAME vtkEdgeSubdivisionCriterion - how to decide whether a linear approximation to nonlinear geometry or field should be subdivided
 //
 // .SECTION Description
@@ -175,4 +173,4 @@ inline int vtkEdgeSubdivisionCriterion::GetNumberOfFields() const { return this-
 
 //ETX
 
-#endif // __vtkEdgeSubdivisionCriterion_h
+#endif // vtkEdgeSubdivisionCriterion_h

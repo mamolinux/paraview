@@ -17,8 +17,8 @@
 // vtkByteSwap is used by other classes to perform machine dependent byte
 // swapping. Byte swapping is often used when reading or writing binary
 // files.
-#ifndef __vtkByteSwap_h
-#define __vtkByteSwap_h
+#ifndef vtkByteSwap_h
+#define vtkByteSwap_h
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObject.h"
@@ -49,19 +49,13 @@ public:
   VTK_BYTE_SWAP_DECL(short);
   VTK_BYTE_SWAP_DECL(int);
   VTK_BYTE_SWAP_DECL(long);
+  VTK_BYTE_SWAP_DECL(long long);
   VTK_BYTE_SWAP_DECL(signed char);
   VTK_BYTE_SWAP_DECL(unsigned char);
   VTK_BYTE_SWAP_DECL(unsigned short);
   VTK_BYTE_SWAP_DECL(unsigned int);
   VTK_BYTE_SWAP_DECL(unsigned long);
-#if defined(VTK_DECL_USE_LONG_LONG)
-  VTK_BYTE_SWAP_DECL(long long);
   VTK_BYTE_SWAP_DECL(unsigned long long);
-#endif
-#if defined(VTK_DECL_USE___INT64)
-  VTK_BYTE_SWAP_DECL(__int64);
-  VTK_BYTE_SWAP_DECL(unsigned __int64);
-#endif
 #undef VTK_BYTE_SWAP_DECL
   //ETX
 

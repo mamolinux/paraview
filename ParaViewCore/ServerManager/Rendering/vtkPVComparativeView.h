@@ -18,8 +18,8 @@
 // vtkPVComparativeView is the view used to generate/view comparative
 // visualizations/film-strips. This is not a proxy
 
-#ifndef __vtkPVComparativeView_h
-#define __vtkPVComparativeView_h
+#ifndef vtkPVComparativeView_h
+#define vtkPVComparativeView_h
 
 #include "vtkPVServerManagerRenderingModule.h" //needed for exports
 #include "vtkObject.h"
@@ -141,8 +141,16 @@ public:
 
   // Description:
   // Get/Set the view time.
-  vtkSetMacro(ViewTime, double);
   vtkGetMacro(ViewTime, double);
+  void SetViewTime (double time)
+  {
+    if (this->ViewTime != time)
+      {
+      this->ViewTime = time;
+      this->Modified();
+      this->MarkOutdated();
+      }
+  }
 
   // Description:
   // Marks the view dirty i.e. on next Update() it needs to regenerate the

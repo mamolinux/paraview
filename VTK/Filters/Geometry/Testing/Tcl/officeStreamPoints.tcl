@@ -13,10 +13,6 @@ vtkStructuredGridReader reader
     reader SetFileName "$VTK_DATA_ROOT/Data/office.binary.vtk"
     reader Update;#force a read to occur
 
-# to add coverage for vtkOnePieceExtentTranslator
-vtkOnePieceExtentTranslator translator
-[reader GetExecutive] SetExtentTranslator 0 translator
-
 set length [[reader GetOutput] GetLength]
 
 set maxVelocity \
@@ -222,11 +218,11 @@ vtkActor outlineActor
     [outlineActor GetProperty] SetColor 0 0 0
 
 # Create source for streamtubes
-vtkStreamPoints streamer
+vtkStreamTracer streamer
     streamer SetInputConnection [reader GetOutputPort]
     streamer SetStartPosition 0.1 2.1 0.5
-    streamer SetMaximumPropagationTime 500
-    streamer SetTimeIncrement 0.5
+    streamer SetMaximumPropagation 500
+    streamer SetInitialIntegrationStep 0.2
     streamer SetIntegrationDirectionToForward
 
 vtkConeSource cone
@@ -235,6 +231,7 @@ vtkGlyph3D cones
     cones SetInputConnection [streamer GetOutputPort]
     cones SetSourceConnection [cone GetOutputPort]
     cones SetScaleFactor 0.5
+    cones SetInputArrayToProcess 1 0 0 0 "vectors"
     cones SetScaleModeToScaleByVector
 vtkPolyDataMapper mapCones
     mapCones SetInputConnection [cones GetOutputPort]

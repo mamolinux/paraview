@@ -22,8 +22,8 @@
 // For SelectionRepresentation, the client is expected to setup the input (look
 // at vtkSMPVRepresentationProxy).
 
-#ifndef __vtkPVCompositeRepresentation_h
-#define __vtkPVCompositeRepresentation_h
+#ifndef vtkPVCompositeRepresentation_h
+#define vtkPVCompositeRepresentation_h
 
 #include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
 #include "vtkCompositeRepresentation.h"
@@ -66,7 +66,7 @@ public:
 
   // Description:
   // Set the visibility for the cube-axis.
-  void SetCubeAxesVisibility(bool visible);
+  virtual void SetCubeAxesVisibility(bool visible);
 
   // Description:
   // Set the selection visibility.
@@ -75,8 +75,6 @@ public:
   // Description:
   // Passed on to internal representations as well.
   virtual void SetUpdateTime(double time);
-  virtual void SetUseCache(bool val);
-  virtual void SetCacheKey(double val);
   virtual void SetForceUseCache(bool val);
   virtual void SetForcedCacheKey(double val);
 

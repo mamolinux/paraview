@@ -1,15 +1,34 @@
 /*
-   ____    _ __           ____               __    ____
-  / __/___(_) /  ___ ____/ __ \__ _____ ___ / /_  /  _/__  ____
- _\ \/ __/ / _ \/ -_) __/ /_/ / // / -_|_-</ __/ _/ // _ \/ __/
-/___/\__/_/_.__/\__/_/  \___\_\_,_/\__/___/\__/ /___/_//_/\__(_)
-
-Copyright 2012 SciberQuest Inc.
-
-*/
+ * Copyright 2012 SciberQuest Inc.
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ *  * Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ *  * Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ *  * Neither name of SciberQuest Inc. nor the names of any contributors may be
+ *    used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 #include "vtkSQKernelConvolution.h"
-
-// #define SQTK_DEBUG
+//#define SQTK_DEBUG
 
 #include "vtkSQLog.h"
 #include "Numerics.hxx"
@@ -22,19 +41,20 @@ Copyright 2012 SciberQuest Inc.
 #include "postream.h"
 #include "SQMacros.h"
 
-#include "vtkObjectFactory.h"
-#include "vtkStreamingDemandDrivenPipeline.h"
 
-#include "vtkImageData.h"
-#include "vtkRectilinearGrid.h"
-#include "vtkInformation.h"
-#include "vtkInformationVector.h"
+#include "vtkCellData.h"
 #include "vtkDataArray.h"
 #include "vtkDataSet.h"
-#include "vtkFloatArray.h"
 #include "vtkDoubleArray.h"
+#include "vtkFloatArray.h"
+#include "vtkImageData.h"
+#include "vtkInformation.h"
+#include "vtkInformationVector.h"
+#include "vtkObjectFactory.h"
 #include "vtkPointData.h"
-#include "vtkCellData.h"
+#include "vtkRectilinearGrid.h"
+#include "vtkStreamingDemandDrivenPipeline.h"
+#include "vtkUnsignedCharArray.h"
 
 #ifdef WIN32
   #include <Winsock2.h>
@@ -973,15 +993,6 @@ int vtkSQKernelConvolution::RequestUpdateExtent(
         vtkSDDPipeline::UPDATE_EXTENT(),
         outputExt.GetData(),
         6);
-
-  int piece
-    = outInfo->Get(vtkSDDPipeline::UPDATE_PIECE_NUMBER());
-
-  int numPieces
-    = outInfo->Get(vtkSDDPipeline::UPDATE_NUMBER_OF_PIECES());
-
-  inInfo->Set(vtkSDDPipeline::UPDATE_PIECE_NUMBER(), piece);
-  inInfo->Set(vtkSDDPipeline::UPDATE_NUMBER_OF_PIECES(), numPieces);
   inInfo->Set(vtkSDDPipeline::EXACT_EXTENT(), 1);
 
   #ifdef SQTK_DEBUG
@@ -1014,10 +1025,10 @@ int vtkSQKernelConvolution::RequestData(
     }
 
   vtkInformation *inInfo=inInfoVec[0]->GetInformationObject(0);
-  vtkDataObject *inData=inInfo->Get(vtkDataObject::DATA_OBJECT());
+  vtkDataSet *inData=vtkDataSet::GetData(inInfo);
 
   vtkInformation *outInfo=outInfoVec->GetInformationObject(0);
-  vtkDataObject *outData=outInfo->Get(vtkDataObject::DATA_OBJECT());
+  vtkDataSet *outData=vtkDataSet::GetData(outInfo);
 
   // Guard against empty input.
   if (!inData || !outData)
@@ -1039,41 +1050,29 @@ int vtkSQKernelConvolution::RequestData(
 
   // Get the input and output extents.
   CartesianExtent inputExt;
-  inInfo->Get(
-        vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(),
-        inputExt.GetData());
+  inData->GetInformation()->Get(vtkDataObject::DATA_EXTENT(),
+                                inputExt.GetData());
 
   CartesianExtent inputDom;
-  inInfo->Get(
-        vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(),
-        inputDom.GetData());
-
-  CartesianExtent outputExt;
-  outInfo->Get(
-        vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(),
-        outputExt.GetData());
-
-  CartesianExtent domainExt;
-  outInfo->Get(
-        vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(),
-        domainExt.GetData());
+  inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(),
+              inputDom.GetData());
 
   // Check that we have the ghost cells that we need (more is OK).
   int nGhost = this->KernelWidth/2;
 
-  CartesianExtent inputBox(inputExt);
-  CartesianExtent outputBox
-    = CartesianExtent::Grow(outputExt, nGhost, this->Mode);
+  CartesianExtent outputExt = CartesianExtent::Grow(
+          inputExt,
+          -nGhost,
+          this->Mode);
 
-  if (!inputBox.Contains(outputBox))
+  if (outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_PIECES()) > 1)
     {
-    vtkErrorMacro(
-      << "This filter requires ghost cells to function correctly. "
-      << "The input must conatin the output plus " << nGhost
-      << " layers of ghosts. The input is " << inputBox
-      << ", but it must be at least "
-      << outputBox << ".");
-    return 1;
+    vtkDataArray* gl = inData->GetCellGhostArray();
+    if (! gl)
+      {
+      vtkErrorMacro("Did not receive ghost levels. Cannot execute.");
+      return 0;
+      }
     }
 
   // generate the requested kernel, if needed.

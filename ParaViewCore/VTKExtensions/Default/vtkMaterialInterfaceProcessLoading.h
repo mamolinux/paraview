@@ -17,15 +17,17 @@
 // Data type to represent a node in a multiprocess job
 // and its current loading state.
 
-#ifndef __vtkMaterialInterfaceProcessLoading_h
-#define __vtkMaterialInterfaceProcessLoading_h
+#ifndef vtkMaterialInterfaceProcessLoading_h
+#define vtkMaterialInterfaceProcessLoading_h
+
+#include "vtkPVVTKExtensionsDefaultModule.h" //needed for exports
 
 #include <cassert>
 #include "vtkType.h"
-#include "vtksys/ios/iostream"
-#include "vector"
+#include <iostream>
+#include <vector>
 
-class vtkMaterialInterfaceProcessLoading
+class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkMaterialInterfaceProcessLoading
 {
   public:
     enum {ID=0, LOADING=1, SIZE=2};
@@ -72,7 +74,7 @@ class vtkMaterialInterfaceProcessLoading
     }
     // Description:
     // Return the process id.
-    int GetId() const{ return this->Data[ID]; }
+    vtkIdType GetId() const{ return this->Data[ID]; }
     // Description:
     // Return the load factor.
     vtkIdType GetLoadFactor() const{ return this->Data[LOADING]; }
@@ -87,8 +89,10 @@ class vtkMaterialInterfaceProcessLoading
   private:
     vtkIdType Data[SIZE];
 };
-vtksys_ios::ostream &operator<<(vtksys_ios::ostream &sout, vtkMaterialInterfaceProcessLoading &fp);
-vtksys_ios::ostream &operator<<(vtksys_ios::ostream &sout, std::vector<vtkMaterialInterfaceProcessLoading> &vfp);
+VTKPVVTKEXTENSIONSDEFAULT_EXPORT
+std::ostream &operator<<(std::ostream &sout, const vtkMaterialInterfaceProcessLoading &fp);
+VTKPVVTKEXTENSIONSDEFAULT_EXPORT
+std::ostream &operator<<(std::ostream &sout, const std::vector<vtkMaterialInterfaceProcessLoading> &vfp);
 #endif
 
 

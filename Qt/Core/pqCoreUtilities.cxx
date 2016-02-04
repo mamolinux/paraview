@@ -31,16 +31,23 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ========================================================================*/
 #include "pqCoreUtilities.h"
 
-#include <QMainWindow>
+#include <QAbstractButton>
 #include <QApplication>
+#include <QDebug>
 #include <QDir>
-#include <QStringList>
-#include <QString>
 #include <QFile>
 #include <QFileInfo>
+#include <QMainWindow>
+#include <QMessageBox>
+#include <QString>
+#include <QStringList>
 
+#include "pqApplicationCore.h"
+#include "pqSettings.h"
 #include "vtkObject.h"
 #include "vtkWeakPointer.h"
+
+#include <cstdlib>
 
 QPointer<QWidget> pqCoreUtilities::MainWidget = 0;
 
@@ -71,18 +78,8 @@ QWidget* pqCoreUtilities::findMainWindow()
 //-----------------------------------------------------------------------------
 QString pqCoreUtilities::getParaViewUserDirectory()
   {
-  QString settingsRoot;
-#if defined(Q_OS_WIN)
-  settingsRoot = QString::fromLocal8Bit(getenv("APPDATA"));
-#else
-  settingsRoot = QString::fromLocal8Bit(getenv("HOME")) +
-                 QDir::separator() + QString::fromLocal8Bit(".config");
-#endif
-  QString settingsPath = QString("%2%1%3");
-  settingsPath = settingsPath.arg(QDir::separator());
-  settingsPath = settingsPath.arg(settingsRoot);
-  settingsPath = settingsPath.arg(QApplication::organizationName());
-  return settingsPath;
+  pqSettings* settings = pqApplicationCore::instance()->settings();
+  return QFileInfo(settings->fileName()).path();
   }
 
 //-----------------------------------------------------------------------------
@@ -170,8 +167,7 @@ public:
 
   ~pqInternal()
     {
-    if (this->EventInvoker && this->EventID > 0 &&
-      this->EventInvoker->HasObserver(this->EventID))
+    if (this->EventInvoker && this->EventID > 0)
       {
       this->EventInvoker->RemoveObserver(this->EventID);
       }
@@ -203,8 +199,13 @@ unsigned long pqCoreUtilities::connect(
   QObject* qobject, const char* signal_or_slot,
   Qt::ConnectionType type/* = Qt::AutoConnection*/)
 {
+  Q_ASSERT(vtk_object != NULL);
+  Q_ASSERT(qobject != NULL);
+  Q_ASSERT(signal_or_slot != NULL);
   if (vtk_object == NULL || qobject == NULL || signal_or_slot == NULL)
     {
+    // qCritical is Qt's 'print error message' stream
+    qCritical() << "Error: Cannot connect to or from NULL.";
     return 0;
     }
 
@@ -227,4 +228,57 @@ unsigned long pqCoreUtilities::connect(
   // the pqCoreUtilitiesEventHelper is deleted, but since the vtk_object is
   // already deleted, it doesnt' do anything special.
   return eventid;
+}
+
+//-----------------------------------------------------------------------------
+bool pqCoreUtilities::promptUser(
+  const QString& settingsKey,
+  QMessageBox::Icon icon,
+  const QString& title, const QString& message,
+  QMessageBox::StandardButtons buttons, QWidget* parentWdg)
+{
+  if (getenv("DASHBOARD_TEST_FROM_CTEST")!=NULL)
+    {
+    return true;
+    }
+  parentWdg = parentWdg? parentWdg : pqCoreUtilities::mainWidget();
+
+  pqSettings* settings = pqApplicationCore::instance()->settings();
+  if (settings->contains(settingsKey))
+    {
+    return true;
+    }
+
+  QMessageBox mbox(icon, title, message, buttons, parentWdg);
+  mbox.setObjectName("CoreUtilitiesPromptUser");
+
+  // Add a "Yes, and don't ask" button.
+  QAbstractButton* remember = mbox.button(QMessageBox::Save);
+  QAbstractButton* yesButton = mbox.button(QMessageBox::Yes);
+  QAbstractButton* okButton = mbox.button(QMessageBox::Ok);
+  if (yesButton)
+    {
+    remember->setText("Yes, and don't ask again");
+    remember->setObjectName("YesAndSave");
+    remember->setIcon(mbox.button(QMessageBox::Yes)->icon());
+    }
+  else if (okButton)
+    {
+    remember->setText("OK, and don't ask again");
+    remember->setObjectName("OkAndSave");
+    remember->setIcon(mbox.button(QMessageBox::Ok)->icon());
+    }
+  mbox.exec();
+
+  switch (mbox.standardButton(mbox.clickedButton()))
+    {
+  case QMessageBox::Save:
+    settings->setValue(settingsKey, true);
+    return true;
+  case QMessageBox::Yes:
+    return true;
+  case QMessageBox::No:
+  default:
+    return false;
+    }
 }

@@ -76,8 +76,8 @@
 // vtkImagePlaneWidget vtkImplicitPlaneWidget vtkPlaneWidget
 
 
-#ifndef __vtkSplineWidget_h
-#define __vtkSplineWidget_h
+#ifndef vtkSplineWidget_h
+#define vtkSplineWidget_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtk3DWidget.h"
@@ -248,7 +248,7 @@ protected:
   vtkSplineWidget();
   ~vtkSplineWidget();
 
-//BTX - manage the state of the widget
+  // Manage the state of the widget
   int State;
   enum WidgetState
   {
@@ -260,7 +260,6 @@ protected:
     Erasing,
     Outside
   };
-//ETX
 
   //handles the events
   static void ProcessEventsHandler(vtkObject* object,

@@ -1,14 +1,19 @@
-vtk_add_test_cxx(NO_DATA NO_VALID NO_OUTPUT
+vtk_add_test_cxx(${vtk-module}CxxTests tests
+  NO_DATA NO_VALID NO_OUTPUT
   TestColor.cxx
   TestVector.cxx
   TestVectorOperators.cxx
   TestAMRBox.cxx
+  TestBiQuadraticQuad.cxx
   TestCompositeDataSets.cxx
+  TestComputeBoundingSphere.cxx
   TestDataArrayDispatcher.cxx
   TestDataObject.cxx
   TestDispatchers.cxx
   TestGenericCell.cxx
   TestGraph.cxx
+  TestGraph2.cxx
+  TestGraphAttributes.cxx
   TestHigherOrderCell.cxx
   TestImageDataFindCell.cxx
   TestImageDataInterpolation.cxx
@@ -16,6 +21,7 @@ vtk_add_test_cxx(NO_DATA NO_VALID NO_OUTPUT
   TestInterpolationDerivs.cxx
   TestInterpolationFunctions.cxx
   TestPath.cxx
+  TestPentagonalPrism.cxx
   TestPixelExtent.cxx
   TestPointLocators.cxx
   TestPolyDataRemoveCell.cxx
@@ -23,7 +29,10 @@ vtk_add_test_cxx(NO_DATA NO_VALID NO_OUTPUT
   TestPolyhedron0.cxx
   TestPolyhedron1.cxx
   TestQuadraticPolygon.cxx
+  TestRect.cxx
   TestSelectionSubtract.cxx
+  TestSortFieldData.cxx
+  TestTable.cxx
   TestTreeBFSIterator.cxx
   TestTreeDFSIterator.cxx
   TestTriangle.cxx
@@ -40,16 +49,30 @@ vtk_add_test_cxx(NO_DATA NO_VALID NO_OUTPUT
   quadraticEvaluation.cxx
   TestBoundingBox.cxx
   TestPlane.cxx
+  TestStaticCellLinks.cxx
   TestStructuredData.cxx
   TestDataObjectTypes.cxx
+  TestPolyDataRemoveDeletedCells.cxx
+  UnitTestCells.cxx
+  UnitTestImplicitDataSet.cxx
+  UnitTestImplicitVolume.cxx
+  UnitTestPlanesIntersection.cxx
   )
-
-vtk_add_test_cxx(NO_VALID NO_OUTPUT
-  TestCellIterators.cxx
-  )
-
-vtk_add_test_cxx(
+vtk_add_test_cxx(${vtk-module}CxxTests data_tests
+  quadraticIntersection.cxx
+  TestCellIterators.cxx,NO_VALID,NO_OUTPUT
+  TestCellLocator.cxx,NO_DATA
+  TestMeanValueCoordinatesInterpolation1.cxx
+  TestMeanValueCoordinatesInterpolation2.cxx
+  TestSmoothErrorMetric.cxx
   TestQuadraticPolygonFilters.cxx
   )
-
-vtk_test_cxx_executable(${vtk-module}CxxTests)
+vtk_add_test_cxx(${vtk-module}CxxTests output_tests
+  TestKdTreeRepresentation.cxx,NO_DATA
+  )
+set(all_tests
+  ${tests}
+  ${data_tests}
+  ${output_tests}
+  )
+vtk_test_cxx_executable(${vtk-module}CxxTests all_tests)

@@ -25,12 +25,26 @@
 // The internal (RMI) communications are done using a second internal
 // communicator (called RMICommunicator).
 //
+// There are two modes for RMI communication: (1) Send/Receive mode and
+// (2) Broadcast (collective) mode. The Send/Receive mode arranges processes
+// in a binary tree using post-order traversal and propagates the RMI trigger
+// starting from the root (rank 0) to the children. It is commonly employed to
+// communicate between client/server over TCP. Although, the Send/Receive mode
+// can be employed transparently over TCP or MPI, it is not optimal for
+// triggering the RMIs on the satellite ranks. The Broadcast mode provides a
+// more desirable alternative, namely, it uses MPI_Broadcast for communication,
+// which is the nominal way of achieving this in an MPI context. The underlying
+// communication mode used for triggering RMIs is controlled by the
+// "BroadcastTriggerRMI" variable. Note, that mixing between the two modes
+// for RMI communication is not correct behavior. All processes within the
+// vtkMultiProcessController must use the same mode for triggering RMI.
+//
 // .SECTION see also
 // vtkMPIController
 // vtkCommunicator vtkMPICommunicator
 
-#ifndef __vtkMultiProcessController_h
-#define __vtkMultiProcessController_h
+#ifndef vtkMultiProcessController_h
+#define vtkMultiProcessController_h
 
 #include "vtkParallelCoreModule.h" // For export macro
 #include "vtkObject.h"
@@ -259,6 +273,7 @@ public:
     {
     this->TriggerRMIOnAllChildren(NULL, 0, tag);
     }
+  void BroadcastTriggerRMIOnAllChildren(void* arg, int argLength, int tag);
 
   // Description:
   // Calling this method gives control to the controller to start
@@ -272,6 +287,7 @@ public:
   // and exits.
   int ProcessRMIs(int reportErrors, int dont_loop = 0);
   int ProcessRMIs();
+  int BroadcastProcessRMIs(int reportErrors, int dont_loop=0);
 
   // Description:
   // Setting this flag to 1 will cause the ProcessRMIs loop to return.
@@ -279,6 +295,14 @@ public:
   // their WaitForUpdate loops.
   vtkSetMacro(BreakFlag, int);
   vtkGetMacro(BreakFlag, int);
+
+  // Description:
+  // Setting this flag to 1 will cause the TriggerRMIOnAllChildren to use
+  // a collective broadcast operation to communicate the RMI tag to the
+  // sattelites.
+  vtkSetMacro(BroadcastTriggerRMI,bool);
+  vtkGetMacro(BroadcastTriggerRMI,bool);
+  vtkBooleanMacro(BroadcastTriggerRMI,bool);
 
   // Description:
   // Returns the communicator associated with this controller.
@@ -331,16 +355,24 @@ public:
   // vtkMultiProcessController has reserved tags between 1 and 4.
   // vtkCommunicator has reserved tags between 10 and 16.
   int Send(const int* data, vtkIdType length, int remoteProcessId, int tag);
+  int Send(const short* data, vtkIdType length, int remoteProcessId, int tag);
+  int Send(const unsigned short* data, vtkIdType length, int remoteProcessId, int tag);
   int Send(const unsigned int* data, vtkIdType length, int remoteProcessId, int tag);
   int Send(const unsigned long* data, vtkIdType length, int remoteProcessId,
            int tag);
+  int Send(const long* data, vtkIdType length, int remoteProcessId,
+           int tag);
+  int Send(const signed char* data, vtkIdType length, int remoteProcessId, int tag);
   int Send(const char* data, vtkIdType length, int remoteProcessId, int tag);
   int Send(const unsigned char* data, vtkIdType length, int remoteProcessId, int tag);
   int Send(const float* data, vtkIdType length, int remoteProcessId, int tag);
   int Send(const double* data, vtkIdType length, int remoteProcessId, int tag);
 #ifdef VTK_USE_64BIT_IDS
   int Send(const vtkIdType* data, vtkIdType length, int remoteProcessId, int tag);
+#else
+  int Send(const long long* data, vtkIdType length, int remoteProcessId, int tag);
 #endif
+  int Send(const unsigned long long* data, vtkIdType length, int remoteProcessId, int tag);
   int Send(vtkDataObject *data, int remoteId, int tag);
   int Send(vtkDataArray *data, int remoteId, int tag);
 
@@ -364,15 +396,22 @@ public:
   // GetCount() method to determine the actual size of the data received.
   int Receive(int* data, vtkIdType maxlength, int remoteProcessId, int tag);
   int Receive(unsigned int* data, vtkIdType maxlength, int remoteProcessId, int tag);
+  int Receive(short* data, vtkIdType maxlength, int remoteProcessId, int tag);
+  int Receive(unsigned short* data, vtkIdType maxlength, int remoteProcessId, int tag);
+  int Receive(long* data, vtkIdType maxlength, int remoteProcessId, int tag);
   int Receive(unsigned long* data, vtkIdType maxlength, int remoteProcessId,
               int tag);
   int Receive(char* data, vtkIdType maxlength, int remoteProcessId, int tag);
   int Receive(unsigned char* data, vtkIdType maxlength, int remoteProcessId, int tag);
+  int Receive(signed char* data, vtkIdType maxlength, int remoteProcessId, int tag);
   int Receive(float* data, vtkIdType maxlength, int remoteProcessId, int tag);
   int Receive(double* data, vtkIdType maxlength, int remoteProcessId, int tag);
 #ifdef VTK_USE_64BIT_IDS
   int Receive(vtkIdType* data, vtkIdType maxlength, int remoteProcessId, int tag);
+#else
+  int Receive(long long* data, vtkIdType maxLength, int remoteProcessId, int tag);
 #endif
+  int Receive(unsigned long long* data, vtkIdType maxLength, int remoteProcessId, int tag);
   int Receive(vtkDataObject* data, int remoteId, int tag);
   int Receive(vtkDataArray* data, int remoteId, int tag);
 //BTX
@@ -404,6 +443,15 @@ public:
   int Broadcast(unsigned int *data, vtkIdType length, int srcProcessId) {
     return this->Communicator->Broadcast(data, length, srcProcessId);
   }
+  int Broadcast(short *data, vtkIdType length, int srcProcessId) {
+    return this->Communicator->Broadcast(data, length, srcProcessId);
+  }
+  int Broadcast(unsigned short *data, vtkIdType length, int srcProcessId) {
+    return this->Communicator->Broadcast(data, length, srcProcessId);
+  }
+  int Broadcast(long *data, vtkIdType length, int srcProcessId) {
+    return this->Communicator->Broadcast(data, length, srcProcessId);
+  }
   int Broadcast(unsigned long *data, vtkIdType length, int srcProcessId) {
     return this->Communicator->Broadcast(data, length, srcProcessId);
   }
@@ -411,6 +459,9 @@ public:
     return this->Communicator->Broadcast(data, length, srcProcessId);
   }
   int Broadcast(char *data, vtkIdType length, int srcProcessId) {
+    return this->Communicator->Broadcast(data, length, srcProcessId);
+  }
+  int Broadcast(signed char *data, vtkIdType length, int srcProcessId) {
     return this->Communicator->Broadcast(data, length, srcProcessId);
   }
   int Broadcast(float *data, vtkIdType length, int srcProcessId) {
@@ -423,7 +474,14 @@ public:
   int Broadcast(vtkIdType *data, vtkIdType length, int srcProcessId) {
     return this->Communicator->Broadcast(data, length, srcProcessId);
   }
+#else
+  int Broadcast(long long *data, vtkIdType length, int srcProcessId) {
+    return this->Communicator->Broadcast(data, length, srcProcessId);
+  }
 #endif
+  int Broadcast(unsigned long long *data, vtkIdType length, int srcProcessId) {
+    return this->Communicator->Broadcast(data, length, srcProcessId);
+  }
   int Broadcast(vtkDataObject *data, int srcProcessId) {
     return this->Communicator->Broadcast(data, srcProcessId);
   }
@@ -449,6 +507,26 @@ public:
     return this->Communicator->Gather(sendBuffer, recvBuffer, length,
                                       destProcessId);
   }
+  int Gather(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->Communicator->Gather(sendBuffer, recvBuffer, length,
+                                      destProcessId);
+  }
+  int Gather(const short *sendBuffer, short *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->Communicator->Gather(sendBuffer, recvBuffer, length,
+                                      destProcessId);
+  }
+  int Gather(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->Communicator->Gather(sendBuffer, recvBuffer, length,
+                                      destProcessId);
+  }
+  int Gather(const long *sendBuffer, long *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->Communicator->Gather(sendBuffer, recvBuffer, length,
+                                      destProcessId);
+  }
   int Gather(const unsigned long *sendBuffer, unsigned long *recvBuffer,
              vtkIdType length, int destProcessId) {
     return this->Communicator->Gather(sendBuffer, recvBuffer, length,
@@ -460,6 +538,11 @@ public:
                                       destProcessId);
   }
   int Gather(const char *sendBuffer, char *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->Communicator->Gather(sendBuffer, recvBuffer, length,
+                                      destProcessId);
+  }
+  int Gather(const signed char *sendBuffer, signed char *recvBuffer,
              vtkIdType length, int destProcessId) {
     return this->Communicator->Gather(sendBuffer, recvBuffer, length,
                                       destProcessId);
@@ -480,7 +563,18 @@ public:
     return this->Communicator->Gather(sendBuffer, recvBuffer, length,
                                       destProcessId);
   }
+#else
+  int Gather(const long long *sendBuffer, long long *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->Communicator->Gather(sendBuffer, recvBuffer, length,
+                                      destProcessId);
+  }
 #endif
+  int Gather(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+             vtkIdType length, int destProcessId) {
+    return this->Communicator->Gather(sendBuffer, recvBuffer, length,
+                                      destProcessId);
+  }
   int Gather(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
              int destProcessId) {
     return this->Communicator->Gather(sendBuffer, recvBuffer, destProcessId);
@@ -503,6 +597,34 @@ public:
                                        sendLength, recvLengths,
                                        offsets, destProcessId);
   }
+  int GatherV(const unsigned int* sendBuffer, unsigned int* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->Communicator->GatherV(sendBuffer, recvBuffer,
+                                       sendLength, recvLengths,
+                                       offsets, destProcessId);
+  }
+  int GatherV(const short* sendBuffer, short* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->Communicator->GatherV(sendBuffer, recvBuffer,
+                                       sendLength, recvLengths,
+                                       offsets, destProcessId);
+  }
+  int GatherV(const unsigned short* sendBuffer, unsigned short* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->Communicator->GatherV(sendBuffer, recvBuffer,
+                                       sendLength, recvLengths,
+                                       offsets, destProcessId);
+  }
+  int GatherV(const long* sendBuffer, long* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->Communicator->GatherV(sendBuffer, recvBuffer,
+                                       sendLength, recvLengths,
+                                       offsets, destProcessId);
+  }
   int GatherV(const unsigned long* sendBuffer, unsigned long* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
               int destProcessId) {
@@ -518,6 +640,13 @@ public:
                                        offsets, destProcessId);
   }
   int GatherV(const char* sendBuffer, char* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->Communicator->GatherV(sendBuffer, recvBuffer,
+                                       sendLength, recvLengths,
+                                       offsets, destProcessId);
+  }
+  int GatherV(const signed char* sendBuffer, signed char* recvBuffer,
               vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
               int destProcessId) {
     return this->Communicator->GatherV(sendBuffer, recvBuffer,
@@ -546,13 +675,38 @@ public:
                                        sendLength, recvLengths,
                                        offsets, destProcessId);
   }
+#else
+  int GatherV(const long long* sendBuffer, long long* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->Communicator->GatherV(sendBuffer, recvBuffer,
+                                       sendLength, recvLengths,
+                                       offsets, destProcessId);
+  }
 #endif
+  int GatherV(const unsigned long long* sendBuffer, unsigned long long* recvBuffer,
+              vtkIdType sendLength, vtkIdType* recvLengths, vtkIdType* offsets,
+              int destProcessId) {
+    return this->Communicator->GatherV(sendBuffer, recvBuffer,
+                                       sendLength, recvLengths,
+                                       offsets, destProcessId);
+  }
+
   int GatherV(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
               vtkIdType *recvLengths, vtkIdType *offsets, int destProcessId) {
     return this->Communicator->GatherV(sendBuffer, recvBuffer,
                                        recvLengths, offsets,
                                        destProcessId);
   }
+  int GatherV(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
+              vtkIdTypeArray* recvLengths,
+              vtkIdTypeArray* offsets,
+              int destProcessId)
+  {
+    return this->Communicator->GatherV(sendBuffer, recvBuffer,
+                                       recvLengths, offsets, destProcessId);
+  }
+
 
   // Description:
   // This special form of GatherV will automatically determine \c recvLengths
@@ -563,6 +717,11 @@ public:
               int destProcessId) {
     return this->Communicator->GatherV(sendBuffer, recvBuffer, destProcessId);
   }
+  int GatherV(vtkDataObject* sendData, vtkSmartPointer<vtkDataObject>* recvData,
+              int destProcessId)
+  {
+    return this->Communicator->GatherV(sendData, recvData, destProcessId);
+  }
 
   // Description:
   // Scatter takes an array in the process with id \c srcProcessId and
@@ -571,6 +730,26 @@ public:
   // receives the second \c length values, and so on.  Scatter is the inverse
   // operation of Gather.
   int Scatter(const int *sendBuffer, int *recvBuffer,
+              vtkIdType length, int srcProcessId) {
+    return this->Communicator->Scatter(sendBuffer, recvBuffer, length,
+                                       srcProcessId);
+  }
+  int Scatter(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+              vtkIdType length, int srcProcessId) {
+    return this->Communicator->Scatter(sendBuffer, recvBuffer, length,
+                                       srcProcessId);
+  }
+  int Scatter(const short *sendBuffer, short *recvBuffer,
+              vtkIdType length, int srcProcessId) {
+    return this->Communicator->Scatter(sendBuffer, recvBuffer, length,
+                                       srcProcessId);
+  }
+  int Scatter(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+              vtkIdType length, int srcProcessId) {
+    return this->Communicator->Scatter(sendBuffer, recvBuffer, length,
+                                       srcProcessId);
+  }
+  int Scatter(const long *sendBuffer, long *recvBuffer,
               vtkIdType length, int srcProcessId) {
     return this->Communicator->Scatter(sendBuffer, recvBuffer, length,
                                        srcProcessId);
@@ -586,6 +765,11 @@ public:
                                        srcProcessId);
   }
   int Scatter(const char *sendBuffer, char *recvBuffer,
+              vtkIdType length, int srcProcessId) {
+    return this->Communicator->Scatter(sendBuffer, recvBuffer, length,
+                                       srcProcessId);
+  }
+  int Scatter(const signed char *sendBuffer, signed char *recvBuffer,
               vtkIdType length, int srcProcessId) {
     return this->Communicator->Scatter(sendBuffer, recvBuffer, length,
                                        srcProcessId);
@@ -606,7 +790,18 @@ public:
     return this->Communicator->Scatter(sendBuffer, recvBuffer, length,
                                        srcProcessId);
   }
+#else
+  int Scatter(const long long *sendBuffer, long long *recvBuffer,
+              vtkIdType length, int srcProcessId) {
+    return this->Communicator->Scatter(sendBuffer, recvBuffer, length,
+                                       srcProcessId);
+  }
 #endif
+  int Scatter(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+              vtkIdType length, int srcProcessId) {
+    return this->Communicator->Scatter(sendBuffer, recvBuffer, length,
+                                       srcProcessId);
+  }
   int Scatter(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
               int srcProcessId) {
     return this->Communicator->Scatter(sendBuffer, recvBuffer, srcProcessId);
@@ -619,6 +814,34 @@ public:
   // distributes it.  Each process (including the source) receives a portion of
   // the send buffer defined by the \c sendLengths and \c offsets arrays.
   int ScatterV(const int *sendBuffer, int *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->Communicator->ScatterV(sendBuffer, recvBuffer,
+                                        sendLengths, offsets, recvLength,
+                                        srcProcessId);
+  }
+  int ScatterV(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->Communicator->ScatterV(sendBuffer, recvBuffer,
+                                        sendLengths, offsets, recvLength,
+                                        srcProcessId);
+  }
+  int ScatterV(const short *sendBuffer, short *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->Communicator->ScatterV(sendBuffer, recvBuffer,
+                                        sendLengths, offsets, recvLength,
+                                        srcProcessId);
+  }
+  int ScatterV(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->Communicator->ScatterV(sendBuffer, recvBuffer,
+                                        sendLengths, offsets, recvLength,
+                                        srcProcessId);
+  }
+  int ScatterV(const long *sendBuffer, long *recvBuffer,
                vtkIdType *sendLengths, vtkIdType *offsets,
                vtkIdType recvLength, int srcProcessId) {
     return this->Communicator->ScatterV(sendBuffer, recvBuffer,
@@ -640,6 +863,13 @@ public:
                                         srcProcessId);
   }
   int ScatterV(const char *sendBuffer, char *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->Communicator->ScatterV(sendBuffer, recvBuffer,
+                                        sendLengths, offsets, recvLength,
+                                        srcProcessId);
+  }
+  int ScatterV(const signed char *sendBuffer, signed char *recvBuffer,
                vtkIdType *sendLengths, vtkIdType *offsets,
                vtkIdType recvLength, int srcProcessId) {
     return this->Communicator->ScatterV(sendBuffer, recvBuffer,
@@ -668,11 +898,38 @@ public:
                                         sendLengths, offsets, recvLength,
                                         srcProcessId);
   }
+#else
+  int ScatterV(const long long *sendBuffer, long long *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->Communicator->ScatterV(sendBuffer, recvBuffer,
+                                        sendLengths, offsets, recvLength,
+                                        srcProcessId);
+  }
 #endif
+  int ScatterV(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+               vtkIdType *sendLengths, vtkIdType *offsets,
+               vtkIdType recvLength, int srcProcessId) {
+    return this->Communicator->ScatterV(sendBuffer, recvBuffer,
+                                        sendLengths, offsets, recvLength,
+                                        srcProcessId);
+  }
 
   // Description:
   // Same as gather except that the result ends up on all processes.
   int AllGather(const int *sendBuffer, int *recvBuffer, vtkIdType length) {
+    return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
+  }
+  int AllGather(const unsigned int *sendBuffer, unsigned int *recvBuffer, vtkIdType length) {
+    return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
+  }
+  int AllGather(const short *sendBuffer, short *recvBuffer, vtkIdType length) {
+    return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
+  }
+  int AllGather(const unsigned short *sendBuffer, unsigned short *recvBuffer, vtkIdType length) {
+    return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
+  }
+  int AllGather(const long *sendBuffer, long *recvBuffer, vtkIdType length) {
     return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
   }
   int AllGather(const unsigned long *sendBuffer,
@@ -684,6 +941,9 @@ public:
     return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
   }
   int AllGather(const char *sendBuffer, char *recvBuffer, vtkIdType length) {
+    return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
+  }
+  int AllGather(const signed char *sendBuffer, signed char *recvBuffer, vtkIdType length) {
     return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
   }
   int AllGather(const float *sendBuffer, float *recvBuffer, vtkIdType length) {
@@ -698,7 +958,14 @@ public:
                 vtkIdType length) {
     return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
   }
+#else
+  int AllGather(const long long *sendBuffer, long long *recvBuffer, vtkIdType length) {
+    return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
+  }
 #endif
+  int AllGather(const unsigned long long *sendBuffer, unsigned long long *recvBuffer, vtkIdType length) {
+    return this->Communicator->AllGather(sendBuffer, recvBuffer, length);
+  }
   int AllGather(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer) {
     return this->Communicator->AllGather(sendBuffer, recvBuffer);
   }
@@ -706,6 +973,34 @@ public:
   // Description:
   // Same as GatherV except that the result is placed in all processes.
   int AllGatherV(const int* sendBuffer, int* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->Communicator->AllGatherV(sendBuffer, recvBuffer,
+                                          sendLength, recvLengths,
+                                          offsets);
+  }
+  int AllGatherV(const unsigned int* sendBuffer, unsigned int* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->Communicator->AllGatherV(sendBuffer, recvBuffer,
+                                          sendLength, recvLengths,
+                                          offsets);
+  }
+  int AllGatherV(const short* sendBuffer, short* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->Communicator->AllGatherV(sendBuffer, recvBuffer,
+                                          sendLength, recvLengths,
+                                          offsets);
+  }
+  int AllGatherV(const unsigned short* sendBuffer, unsigned short* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->Communicator->AllGatherV(sendBuffer, recvBuffer,
+                                          sendLength, recvLengths,
+                                          offsets);
+  }
+  int AllGatherV(const long* sendBuffer, long* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
                  vtkIdType* offsets) {
     return this->Communicator->AllGatherV(sendBuffer, recvBuffer,
@@ -727,6 +1022,13 @@ public:
                                           offsets);
   }
   int AllGatherV(const char* sendBuffer, char* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->Communicator->AllGatherV(sendBuffer, recvBuffer,
+                                          sendLength, recvLengths,
+                                          offsets);
+  }
+  int AllGatherV(const signed char* sendBuffer, signed char* recvBuffer,
                  vtkIdType sendLength, vtkIdType* recvLengths,
                  vtkIdType* offsets) {
     return this->Communicator->AllGatherV(sendBuffer, recvBuffer,
@@ -755,7 +1057,22 @@ public:
                                           sendLength, recvLengths,
                                           offsets);
   }
+#else
+  int AllGatherV(const long long* sendBuffer, long long* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->Communicator->AllGatherV(sendBuffer, recvBuffer,
+                                          sendLength, recvLengths,
+                                          offsets);
+  }
 #endif
+  int AllGatherV(const unsigned long long* sendBuffer, unsigned long long* recvBuffer,
+                 vtkIdType sendLength, vtkIdType* recvLengths,
+                 vtkIdType* offsets) {
+    return this->Communicator->AllGatherV(sendBuffer, recvBuffer,
+                                          sendLength, recvLengths,
+                                          offsets);
+  }
   int AllGatherV(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
                  vtkIdType *recvLengths, vtkIdType *offsets) {
     return this->Communicator->AllGatherV(sendBuffer, recvBuffer,
@@ -785,6 +1102,21 @@ public:
     return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
                                       operation, destProcessId);
   }
+  int Reduce(const short *sendBuffer, short *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
+  int Reduce(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
+  int Reduce(const long *sendBuffer, long *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
   int Reduce(const unsigned long *sendBuffer, unsigned long *recvBuffer,
              vtkIdType length, int operation, int destProcessId) {
     return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
@@ -796,6 +1128,11 @@ public:
                                       operation, destProcessId);
   }
   int Reduce(const char *sendBuffer, char *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
+  int Reduce(const signed char *sendBuffer, signed char *recvBuffer,
              vtkIdType length, int operation, int destProcessId) {
     return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
                                       operation, destProcessId);
@@ -816,7 +1153,18 @@ public:
     return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
                                       operation, destProcessId);
   }
+#else
+  int Reduce(const long long *sendBuffer, long long *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
 #endif
+  int Reduce(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+             vtkIdType length, int operation, int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
   int Reduce(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
              int operation, int destProcessId) {
     return this->Communicator->Reduce(sendBuffer, recvBuffer,
@@ -833,6 +1181,30 @@ public:
     return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
                                       operation, destProcessId);
   }
+  int Reduce(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+             vtkIdType length, vtkCommunicator::Operation *operation,
+             int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
+  int Reduce(const short *sendBuffer, short *recvBuffer,
+             vtkIdType length, vtkCommunicator::Operation *operation,
+             int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
+  int Reduce(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+             vtkIdType length, vtkCommunicator::Operation *operation,
+             int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
+  int Reduce(const long *sendBuffer, long *recvBuffer,
+             vtkIdType length, vtkCommunicator::Operation *operation,
+             int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
   int Reduce(const unsigned long *sendBuffer, unsigned long *recvBuffer,
              vtkIdType length, vtkCommunicator::Operation *operation,
              int destProcessId) {
@@ -846,6 +1218,12 @@ public:
                                       operation, destProcessId);
   }
   int Reduce(const char *sendBuffer, char *recvBuffer,
+             vtkIdType length, vtkCommunicator::Operation *operation,
+             int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
+  int Reduce(const signed char *sendBuffer, signed char *recvBuffer,
              vtkIdType length, vtkCommunicator::Operation *operation,
              int destProcessId) {
     return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
@@ -870,7 +1248,20 @@ public:
     return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
                                       operation, destProcessId);
   }
+#else
+  int Reduce(const long long *sendBuffer, long long *recvBuffer,
+             vtkIdType length, vtkCommunicator::Operation *operation,
+             int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
 #endif
+  int Reduce(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+             vtkIdType length, vtkCommunicator::Operation *operation,
+             int destProcessId) {
+    return this->Communicator->Reduce(sendBuffer, recvBuffer, length,
+                                      operation, destProcessId);
+  }
   int Reduce(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
              vtkCommunicator::Operation *operation, int destProcessId) {
     return this->Communicator->Reduce(sendBuffer, recvBuffer,
@@ -885,6 +1276,26 @@ public:
     return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
                                          operation);
   }
+  int AllReduce(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
+  int AllReduce(const short *sendBuffer, short *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
+  int AllReduce(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
+  int AllReduce(const long *sendBuffer, long *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
   int AllReduce(const unsigned long *sendBuffer, unsigned long *recvBuffer,
                 vtkIdType length, int operation) {
     return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
@@ -896,6 +1307,11 @@ public:
                                          operation);
   }
   int AllReduce(const char *sendBuffer, char *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
+  int AllReduce(const signed char *sendBuffer, signed char *recvBuffer,
                 vtkIdType length, int operation) {
     return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
                                          operation);
@@ -916,7 +1332,18 @@ public:
     return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
                                          operation);
   }
+#else
+  int AllReduce(const long long *sendBuffer, long long *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
 #endif
+  int AllReduce(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+                vtkIdType length, int operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
   int AllReduce(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
                 int operation) {
     return this->Communicator->AllReduce(sendBuffer, recvBuffer, operation);
@@ -927,6 +1354,26 @@ public:
     return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
                                          operation);
   }
+  int AllReduce(const unsigned int *sendBuffer, unsigned int *recvBuffer,
+                vtkIdType length, vtkCommunicator::Operation *operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
+  int AllReduce(const short *sendBuffer, short *recvBuffer,
+                vtkIdType length, vtkCommunicator::Operation *operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
+  int AllReduce(const unsigned short *sendBuffer, unsigned short *recvBuffer,
+                vtkIdType length, vtkCommunicator::Operation *operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
+  int AllReduce(const long *sendBuffer, long *recvBuffer,
+                vtkIdType length, vtkCommunicator::Operation *operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
   int AllReduce(const unsigned long *sendBuffer, unsigned long *recvBuffer,
                 vtkIdType length, vtkCommunicator::Operation *operation) {
     return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
@@ -938,6 +1385,11 @@ public:
                                          operation);
   }
   int AllReduce(const char *sendBuffer, char *recvBuffer,
+                vtkIdType length, vtkCommunicator::Operation *operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
+  int AllReduce(const signed char *sendBuffer, signed char *recvBuffer,
                 vtkIdType length, vtkCommunicator::Operation *operation) {
     return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
                                          operation);
@@ -958,7 +1410,18 @@ public:
     return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
                                          operation);
   }
+#else
+  int AllReduce(const long long *sendBuffer, long long *recvBuffer,
+                vtkIdType length, vtkCommunicator::Operation *operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
 #endif
+  int AllReduce(const unsigned long long *sendBuffer, unsigned long long *recvBuffer,
+                vtkIdType length, vtkCommunicator::Operation *operation) {
+    return this->Communicator->AllReduce(sendBuffer, recvBuffer, length,
+                                         operation);
+  }
   int AllReduce(vtkDataArray *sendBuffer, vtkDataArray *recvBuffer,
                 vtkCommunicator::Operation *operation) {
     return this->Communicator->AllReduce(sendBuffer, recvBuffer, operation);
@@ -996,6 +1459,11 @@ protected:
 
   // This flag can force deep copies during send.
   int ForceDeepCopy;
+
+  // This flag can be used to indicate that an MPI Broadcast will be used
+  // when calling TriggerRMIOnAllChildren(), instead of the binary tree
+  // propagation of the data to the sattelite ranks from rank 0.
+  bool BroadcastTriggerRMI;
 
   vtkOutputWindow* OutputWindow;
 
@@ -1065,6 +1533,32 @@ inline int vtkMultiProcessController::Send(const int* data, vtkIdType length,
     }
 }
 
+inline int vtkMultiProcessController::Send(const short* data, vtkIdType length,
+                                           int remoteProcessId, int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Send(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
+
+inline int vtkMultiProcessController::Send(const unsigned short* data, vtkIdType length,
+                                           int remoteProcessId, int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Send(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
+
 inline int vtkMultiProcessController::Send(const unsigned int* data, vtkIdType length,
                                            int remoteProcessId, int tag)
 {
@@ -1082,6 +1576,34 @@ inline int vtkMultiProcessController::Send(const unsigned long* data,
                                            vtkIdType length,
                                            int remoteProcessId,
                                            int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Send(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
+
+inline int vtkMultiProcessController::Send(const long* data,
+                                           vtkIdType length,
+                                           int remoteProcessId,
+                                           int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Send(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
+
+inline int vtkMultiProcessController::Send(const signed char* data, vtkIdType length,
+                                           int remoteProcessId, int tag)
 {
   if (this->Communicator)
     {
@@ -1160,7 +1682,35 @@ inline int vtkMultiProcessController::Send(const vtkIdType* data,
     return 0;
     }
 }
+#else
+inline int vtkMultiProcessController::Send(const long long* data,
+                                           vtkIdType length,
+                                           int remoteProcessId, int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Send(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
 #endif
+
+inline int vtkMultiProcessController::Send(const unsigned long long* data,
+                                           vtkIdType length,
+                                           int remoteProcessId, int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Send(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
 
 inline int vtkMultiProcessController::Send(const vtkMultiProcessStream& stream,
   int remoteId, int tag)
@@ -1237,6 +1787,46 @@ inline int vtkMultiProcessController::Receive(unsigned int* data, vtkIdType leng
     }
 }
 
+inline int vtkMultiProcessController::Receive(short* data, vtkIdType length,
+                                              int remoteProcessId, int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Receive(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
+
+inline int vtkMultiProcessController::Receive(unsigned short* data, vtkIdType length,
+                                              int remoteProcessId, int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Receive(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
+
+inline int vtkMultiProcessController::Receive(long* data, vtkIdType length,
+                                              int remoteProcessId, int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Receive(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
+
+
 inline int vtkMultiProcessController::Receive(unsigned long* data,
                                               vtkIdType length,
                                               int remoteProcessId,
@@ -1279,6 +1869,20 @@ inline int vtkMultiProcessController::Receive(unsigned char* data,
     }
 }
 
+inline int vtkMultiProcessController::Receive(signed char* data, vtkIdType length,
+                                              int remoteProcessId, int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Receive(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
+
+
 inline int vtkMultiProcessController::Receive(float* data, vtkIdType length,
                                               int remoteProcessId, int tag)
 {
@@ -1319,8 +1923,33 @@ inline int vtkMultiProcessController::Receive(vtkIdType* data,
     return 0;
     }
 }
+#else
+inline int vtkMultiProcessController::Receive(long long* data, vtkIdType length,
+                                              int remoteProcessId, int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Receive(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
 #endif
 
+inline int vtkMultiProcessController::Receive(unsigned long long* data, vtkIdType length,
+                                              int remoteProcessId, int tag)
+{
+  if (this->Communicator)
+    {
+    return this->Communicator->Receive(data, length, remoteProcessId, tag);
+    }
+  else
+    {
+    return 0;
+    }
+}
 
 inline int vtkMultiProcessController::Receive(vtkMultiProcessStream& stream,
   int remoteId, int tag)

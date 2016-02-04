@@ -29,6 +29,9 @@
 #include "vtkTriangle.h"
 #include "vtkTransform.h"
 
+#include <set>
+#include <vector>
+
 vtkStandardNewMacro(vtkDelaunay2D);
 vtkCxxSetObjectMacro(vtkDelaunay2D,Transform,vtkAbstractTransform);
 
@@ -56,7 +59,6 @@ vtkDelaunay2D::~vtkDelaunay2D()
 }
 
 //----------------------------------------------------------------------------
-// Specify the input data or filter. Old style.
 void vtkDelaunay2D::SetSourceData(vtkPolyData *input)
 {
   this->Superclass::SetInputData(1, input);
@@ -132,7 +134,7 @@ vtkIdType vtkDelaunay2D::FindTriangle(double x[3], vtkIdType ptIds[3],
   srand(tri);
   ir = rand() % 3;
   // evaluate in/out of each edge
-  for (inside=1, minProj=0.0, ic=0; ic<3; ic++)
+  for (inside=1, minProj=VTK_DEL2D_TOLERANCE, ic=0; ic<3; ic++)
     {
     i  = (ir+ic) % 3;
     i2 = (i+1) % 3;
@@ -209,7 +211,7 @@ vtkIdType vtkDelaunay2D::FindTriangle(double x[3], vtkIdType ptIds[3],
 // question; x is the coordinates of the inserted point; tri is the current
 // triangle id.
 void vtkDelaunay2D::CheckEdge(vtkIdType ptId, double x[3], vtkIdType p1,
-                              vtkIdType p2, vtkIdType tri)
+                              vtkIdType p2, vtkIdType tri, bool recursive)
 {
   int i;
   vtkIdType *pts, npts, numNei, nei, p3;
@@ -257,10 +259,12 @@ void vtkDelaunay2D::CheckEdge(vtkIdType ptId, double x[3], vtkIdType p1,
       swapTri[0] = ptId; swapTri[1] = p1; swapTri[2] = p3;
       this->Mesh->ReplaceCell(nei,3,swapTri);
 
-      // two new edges become suspect
-      this->CheckEdge(ptId, x, p3, p2, tri);
-      this->CheckEdge(ptId, x, p1, p3, nei);
-
+      if (recursive)
+        {
+        // two new edges become suspect
+        this->CheckEdge(ptId, x, p3, p2, tri, true);
+        this->CheckEdge(ptId, x, p1, p3, nei, true);
+        }
       }//in circle
     }//interior edge
 
@@ -474,9 +478,9 @@ int vtkDelaunay2D::RequestData(
 
         // Check edge neighbors for Delaunay criterion. If not satisfied, flip
         // edge diagonal. (This is done recursively.)
-        this->CheckEdge(ptId, x, pts[0], pts[1], tri[0]);
-        this->CheckEdge(ptId, x, pts[1], pts[2], tri[1]);
-        this->CheckEdge(ptId, x, pts[2], pts[0], tri[2]);
+        this->CheckEdge(ptId, x, pts[0], pts[1], tri[0], true);
+        this->CheckEdge(ptId, x, pts[1], pts[2], tri[1], true);
+        this->CheckEdge(ptId, x, pts[2], pts[0], tri[2], true);
         }
 
       else // on triangle edge
@@ -520,7 +524,7 @@ int vtkDelaunay2D::RequestData(
         // Check edge neighbors for Delaunay criterion.
         for ( i=0; i<4; i++ )
           {
-          this->CheckEdge (ptId, x, nodes[i][1], nodes[i][2], tri[i]);
+          this->CheckEdge(ptId, x, nodes[i][1], nodes[i][2], tri[i], true);
           }
         }
       }//if triangle found
@@ -700,8 +704,8 @@ int vtkDelaunay2D::RequestData(
     //traverse all points, create vertices if none used
     for (ptId=0; ptId<(numPoints+8); ptId++)
       {
-      if ( !pointUse[ptId]
-           &&  (ptId < numPoints || this->BoundingTriangulation) )
+      if ( (ptId < numPoints || this->BoundingTriangulation)
+           && !pointUse[ptId] )
         {
         pts[0] = ptId;
         alphaVerts->InsertNextCell(1,pts);
@@ -973,6 +977,8 @@ int *vtkDelaunay2D::RecoverBoundary(vtkPolyData *source)
   vtkIdType i, p1, p2;
   int *triUse;
 
+  source->BuildLinks();
+
   // Recover the edges of the mesh
   for ( lines->InitTraversal(); lines->GetNextCell(npts,pts); )
     {
@@ -982,7 +988,7 @@ int *vtkDelaunay2D::RecoverBoundary(vtkPolyData *source)
       p2 = pts[i+1];
       if ( ! this->Mesh->IsEdge(p1,p2) )
         {
-        this->RecoverEdge(p1, p2);
+        this->RecoverEdge(source, p1, p2);
         }
       }
     }
@@ -996,7 +1002,7 @@ int *vtkDelaunay2D::RecoverBoundary(vtkPolyData *source)
       p2 = pts[(i+1)%npts];
       if ( ! this->Mesh->IsEdge(p1,p2) )
         {
-        this->RecoverEdge(p1, p2);
+        this->RecoverEdge(source, p1, p2);
         }
       }
     }
@@ -1022,7 +1028,7 @@ int *vtkDelaunay2D::RecoverBoundary(vtkPolyData *source)
 // What we do is identify a "submesh" of triangles that includes the edge to recover.
 // Then we split the submesh in two with the recovered edge, and triangulate each of
 // the two halves. If any part of this fails, we leave things alone.
-int vtkDelaunay2D::RecoverEdge(vtkIdType p1, vtkIdType p2)
+int vtkDelaunay2D::RecoverEdge(vtkPolyData* source, vtkIdType p1, vtkIdType p2)
 {
   vtkIdType cellId = 0;
   int i, j, k;
@@ -1030,7 +1036,7 @@ int vtkDelaunay2D::RecoverEdge(vtkIdType p1, vtkIdType p2)
   double x1[3], x2[3], sepNormal[3], v21[3];
   int ncells, v1=0, v2=0, signX1=0, signX2, signP1, signP2;
   vtkIdType *pts, *leftTris, *rightTris, npts, numRightTris, numLeftTris;
-  int success=0;
+  int success=0, nbPts;
 
   vtkIdList *cells=vtkIdList::New(); cells->Allocate(64);
   vtkIdList *tris=vtkIdList::New(); tris->Allocate(64);
@@ -1045,6 +1051,11 @@ int vtkDelaunay2D::RecoverEdge(vtkIdType p1, vtkIdType p2)
   vtkIdList *leftPtIds=vtkIdList::New(); leftPtIds->Allocate(64);
   vtkPoints *rightTriPts=vtkPoints::New(); rightTriPts->Allocate(64);
   vtkPoints *leftTriPts=vtkPoints::New(); leftTriPts->Allocate(64);
+
+  // Container for the edges (2 ids in a set, the order does not matter) we won't check
+  std::set<std::set<vtkIdType> > polysEdges;
+  // Container for the cells & point ids for the edge that need to be checked
+  std::vector<vtkIdType> newEdges;
 
   // Compute a split plane along (p1,p2) and parallel to the z-axis.
   //
@@ -1169,6 +1180,24 @@ int vtkDelaunay2D::RecoverEdge(vtkIdType p1, vtkIdType p2)
       }//for all points in triangle
     }//while walking
 
+  // Fetch the left & right polygons edges
+  nbPts = rightPoly->GetPointIds()->GetNumberOfIds();
+  for (i = 0; i < nbPts; i++)
+    {
+    std::set<vtkIdType> edge;
+    edge.insert(rightPoly->GetPointId(i));
+    edge.insert(rightPoly->GetPointId((i + 1) % nbPts));
+    polysEdges.insert(edge);
+    }
+  nbPts = leftPoly->GetPointIds()->GetNumberOfIds();
+  for (i = 0; i < nbPts; i++)
+    {
+    std::set<vtkIdType> edge;
+    edge.insert(leftPoly->GetPointId(i));
+    edge.insert(leftPoly->GetPointId((i + 1) % nbPts));
+    polysEdges.insert(edge);
+    }
+
   // Now that the to chains are formed, each chain forms a polygon (along with
   // the edge (p1,p2)) that requires triangulation. If we can successfully
   // triangulate the two polygons, we will delete the triangles contained within
@@ -1198,6 +1227,31 @@ int vtkDelaunay2D::RecoverEdge(vtkIdType p1, vtkIdType p2)
       this->Mesh->ResizeCellList(leftTris[k],1);
       }
     this->Mesh->ReplaceLinkedCell(cellId, 3, leftTris);
+
+    // Check if the added triangle contains edges which are not in the polygon edges set
+    for (int e = 0; e < 3; e++)
+      {
+      vtkIdType ep1 = leftTris[e];
+      vtkIdType ep2 = leftTris[(e + 1) % 3];
+      vtkIdType ep3 = leftTris[(e + 2) % 3];
+      // Make sure we won't alter a constrained edge
+      if (!source->IsEdge(ep1, ep2)
+        && !source->IsEdge(ep2, ep3)
+        && !source->IsEdge(ep3, ep1))
+        {
+        std::set<vtkIdType> edge;
+        edge.insert(ep1);
+        edge.insert(ep2);
+        if (polysEdges.find(edge) == polysEdges.end())
+          {
+          // Add this new edge and remember current triangle and third point ids too
+          newEdges.push_back(cellId);
+          newEdges.push_back(ep1);
+          newEdges.push_back(ep2);
+          newEdges.push_back(ep3);
+          }
+        }
+      }
     }
 
   rightTris = rightPtIds->GetPointer(0);
@@ -1210,14 +1264,49 @@ int vtkDelaunay2D::RecoverEdge(vtkIdType p1, vtkIdType p2)
       this->Mesh->ResizeCellList(rightTris[k],1);
       }
     this->Mesh->ReplaceLinkedCell(cellId, 3, rightTris);
+
+    // Check if the added triangle contains edges which are not in the polygon edges set
+    for (int e = 0; e < 3; e++)
+      {
+      vtkIdType ep1 = rightTris[e];
+      vtkIdType ep2 = rightTris[(e + 1) % 3];
+      vtkIdType ep3 = rightTris[(e + 2) % 3];
+      // Make sure we won't alter a constrained edge
+      if (!source->IsEdge(ep1, ep2)
+        && !source->IsEdge(ep2, ep3)
+        && !source->IsEdge(ep3, ep1))
+        {
+        std::set<vtkIdType> edge;
+        edge.insert(ep1);
+        edge.insert(ep2);
+        if (polysEdges.find(edge) == polysEdges.end())
+          {
+          // Add this new edge and remember current triangle and third point ids too
+          newEdges.push_back(cellId);
+          newEdges.push_back(ep1);
+          newEdges.push_back(ep2);
+          newEdges.push_back(ep3);
+          }
+        }
+      }
     }
 
-  FAILURE:
-    tris->Delete(); cells->Delete();
-    leftPoly->Delete(); rightPoly->Delete(); neis->Delete();
-    rightPtIds->Delete(); leftPtIds->Delete();
-    rightTriPts->Delete(); leftTriPts->Delete();
-    return success;
+  j = static_cast<int>(newEdges.size()) / 4;
+  // Now check the new suspicious edges
+  for (i = 0; i < j; i++)
+    {
+    vtkIdType *v = &newEdges[4*i];
+    double x[3];
+    this->GetPoint(v[3], x);
+    this->CheckEdge(v[3], x, v[1], v[2], v[0], false);
+    }
+
+FAILURE:
+  tris->Delete(); cells->Delete();
+  leftPoly->Delete(); rightPoly->Delete(); neis->Delete();
+  rightPtIds->Delete(); leftPtIds->Delete();
+  rightTriPts->Delete(); leftTriPts->Delete();
+  return success;
 }
 
 void vtkDelaunay2D::FillPolygons(vtkCellArray *polys, int *triUse)

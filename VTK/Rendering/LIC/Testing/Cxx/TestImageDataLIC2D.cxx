@@ -14,6 +14,7 @@
 =========================================================================*/
 #include "TestImageDataLIC2D.h"
 
+#include <vtkTestErrorObserver.h>
 #include "vtkGenericDataObjectReader.h"
 #include "vtkImageDataLIC2D.h"
 #include "vtkPixelExtent.h"
@@ -283,19 +284,25 @@ int ImageDataLIC2D(int argc, char* argv[])
   renWin->Render();
 
   // create and initialize the image lic'er
+  vtkSmartPointer<vtkTest::ErrorObserver> errorObserver =
+    vtkSmartPointer<vtkTest::ErrorObserver>::New();
   vtkSmartPointer<vtkImageDataLIC2D> filter
     = vtkSmartPointer<vtkImageDataLIC2D>::New();
-
+  filter->AddObserver(vtkCommand::ErrorEvent, errorObserver);
   if (filter->SetContext( renWin ) == 0)
     {
-    cerr << "WARNING: Required OpenGL not supported, test passes." << endl;
+    std::cout << "Required OpenGL extensions not supported."  << std::endl;
     return 0;
     }
+
   filter->SetSteps(num_steps);
   filter->SetStepSize(0.8/magnification);
   filter->SetMagnification(magnification);
   filter->SetInputConnection(0, probe->GetOutputPort(0));
-  if ( noise ) filter->SetInputData(1, noise);
+  if ( noise )
+    {
+    filter->SetInputData(1, noise);
+    }
   filter->UpdateInformation();
   noise = NULL;
 
@@ -356,7 +363,7 @@ int ImageDataLIC2D(int argc, char* argv[])
   size_t n = 3*licDataSize;
   for (size_t i=0; i<n; ++i)
     {
-    pPng[i] = pData[i]*255.0f;
+    pPng[i] = static_cast<unsigned char>(pData[i]*255.0f);
     }
   licData = NULL;
 

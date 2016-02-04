@@ -17,8 +17,8 @@
 // vtkSIProxy is the server-implementation for a vtkSMProxy that helps the
 // vtkSMProxy with managing/updating VTK objects.
 
-#ifndef __vtkSIProxy_h
-#define __vtkSIProxy_h
+#ifndef vtkSIProxy_h
+#define vtkSIProxy_h
 
 #include "vtkPVServerImplementationCoreModule.h" //needed for exports
 #include "vtkSIObject.h"
@@ -68,6 +68,18 @@ public:
   // Description:
   // Returns the VTKClassName.
   vtkGetStringMacro(VTKClassName);
+
+  // Description:
+  // Assigned by the XML parser. The name assigned in the XML
+  // configuration. Can be used to figure out the origin of the
+  // proxy.
+  vtkGetStringMacro(XMLName);
+
+  // Description:
+  // Assigned by the XML parser. The group in the XML configuration that
+  // this proxy belongs to. Can be used to figure out the origin of the
+  // proxy.
+  vtkGetStringMacro(XMLGroup);
 
   // Description:
   // Return true if that Proxy is supposed to have NO vtk class, which means

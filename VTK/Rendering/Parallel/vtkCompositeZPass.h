@@ -25,8 +25,8 @@
 // .SECTION See Also
 // vtkRenderPass
 
-#ifndef __vtkCompositeZPass_h
-#define __vtkCompositeZPass_h
+#ifndef vtkCompositeZPass_h
+#define vtkCompositeZPass_h
 
 #include "vtkRenderingParallelModule.h" // For export macro
 #include "vtkRenderPass.h"
@@ -35,8 +35,12 @@ class vtkMultiProcessController;
 
 class vtkPixelBufferObject;
 class vtkTextureObject;
-class vtkShaderProgram2;
 class vtkOpenGLRenderWindow;
+#ifdef VTK_OPENGL2
+class vtkOpenGLHelper;
+#else
+class vtkShaderProgram2;
+#endif
 
 class VTKRENDERINGPARALLEL_EXPORT vtkCompositeZPass : public vtkRenderPass
 {
@@ -87,7 +91,11 @@ public:
 
   vtkPixelBufferObject *PBO;
   vtkTextureObject *ZTexture;
+#ifdef VTK_OPENGL2
+  vtkOpenGLHelper *Program;
+#else
   vtkShaderProgram2 *Program;
+#endif
   float *RawZBuffer;
   size_t RawZBufferSize;
 

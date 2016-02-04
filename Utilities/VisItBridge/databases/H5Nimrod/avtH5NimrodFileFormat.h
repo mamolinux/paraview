@@ -1,6 +1,6 @@
 /*****************************************************************************
 *
-* Copyright (c) 2000 - 2006, The Regents of the University of California
+* Copyright (c) 2000 - 2013, Lawrence Livermore National Security, LLC
 * Produced at the Lawrence Berkeley National Laboratory
 * All rights reserved.
 *
@@ -50,7 +50,7 @@
 // version 1.8 and thereafter. When, and if, the HDF5 code in this file
 // is explicitly upgraded to the 1.8 API, this symbol should be removed.
 #define H5_USE_16_API
-#include <hdf5.h>
+#include <vtk_hdf5.h>
 #include "H5utils.h"
 
 #include <vector>
@@ -87,8 +87,8 @@ class avtH5NimrodFileFormat : public avtMTSDFileFormat
     // If you know the times and cycle numbers, overload this function.
     // Otherwise, VisIt will make up some reasonable ones for you.
     //
-    // virtual void        GetCycles(std::vector<int> &);
-    // virtual void        GetTimes(std::vector<double> &);
+    virtual void        GetCycles(std::vector<int> &c);
+    virtual void        GetTimes(std::vector<double> &t);
     //
 
     virtual int            GetNTimesteps(void);
@@ -105,6 +105,8 @@ class avtH5NimrodFileFormat : public avtMTSDFileFormat
     std::string                      fname;
     int                              nsteps;
     std::vector<std::string >        stepnames;
+    std::vector<int>                 cycles;
+    std::vector<double>              times;
     int                              structured;
     int                              ndims;
     hsize_t                          grid_dims[3];
@@ -117,8 +119,7 @@ class avtH5NimrodFileFormat : public avtMTSDFileFormat
     std::vector<std::string >        vectorvarnames;
     std::vector<int>                 vectorvardims;
 
-
-    virtual void           PopulateDatabaseMetaData(avtDatabaseMetaData *, int);
+    virtual void   PopulateDatabaseMetaData(avtDatabaseMetaData *, int);
 };
 
 

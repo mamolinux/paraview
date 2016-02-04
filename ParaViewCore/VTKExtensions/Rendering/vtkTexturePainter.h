@@ -20,8 +20,8 @@
 // uses the bounds of the slice to position the quad. Unlike other image data
 // algorithms, this painter provides API to choose the scalars to upload. If
 // cell data is used, then cell centers are used to position the slice.
-#ifndef __vtkTexturePainter_h
-#define __vtkTexturePainter_h
+#ifndef vtkTexturePainter_h
+#define vtkTexturePainter_h
 
 #include "vtkPainter.h"
 #include "vtkPVVTKExtensionsRenderingModule.h" // needed for export macro
@@ -76,7 +76,7 @@ public:
 
   // Description:
   // These three keys help identify the scalar array. If SCALAR_ARRAY_NAME is
-  // absent or NULL, SCALAR_ARRAY_INDEX is used. 
+  // absent or NULL, SCALAR_ARRAY_INDEX is used.
   // NOTE: We are deliberately not adding support to select a component to color
   // with. That is now a property of the lookup table and ideally must be set on
   // the lookup table.
@@ -124,7 +124,7 @@ public:
   vtkGetMacro(UseXYPlane, int);
 
   //BTX
-  enum 
+  enum
     {
     YZ_PLANE = 0,
     XZ_PLANE = 1,
@@ -149,11 +149,11 @@ protected:
   // Description:
   // Performs the actual rendering. Subclasses may override this method.
   // default implementation merely call a Render on the DelegatePainter,
-  // if any. When RenderInternal() is called, it is assured that the 
+  // if any. When RenderInternal() is called, it is assured that the
   // DelegatePainter is in sync with this painter i.e. UpdateDelegatePainter()
   // has been called.
   virtual void RenderInternal(vtkRenderer *renderer,
-                              vtkActor *actor, 
+                              vtkActor *actor,
                               unsigned long typeflags,
                               bool forceCompileOnly);
 

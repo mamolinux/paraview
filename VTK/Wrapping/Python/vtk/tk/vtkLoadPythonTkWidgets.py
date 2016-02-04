@@ -1,4 +1,4 @@
-import sys, os, string
+import sys, os
 import vtkCommonCorePython
 
 def vtkLoadPythonTkWidgets(interp):
@@ -12,11 +12,19 @@ def vtkLoadPythonTkWidgets(interp):
     Y = vtkCommonCorePython.vtkVersion.GetVTKMinorVersion()
     modname = 'vtkRenderingPythonTkWidgets'
     name = '%s-%d.%d' % (modname,X,Y)
-    pkgname = string.capitalize(string.lower(modname))
+    pkgname = modname.lower().capitalize()
 
-    # find out if the file is already loaded
-    loaded = interp.call('info', 'loaded')
-    if string.find(loaded, pkgname) >= 0:
+    # find out if the module is already loaded
+    loadedpkgs = interp.call('info', 'loaded')
+    found = False
+    try:
+        # check for result returned as a string
+        found = (loadedpkgs.find(pkgname) >= 0)
+    except AttributeError:
+        # check for result returned as nested tuples
+        for pkgtuple in loadedpkgs:
+            found |= (pkgname in pkgtuple)
+    if found:
         return
 
     # create the platform-dependent file name
@@ -32,7 +40,7 @@ def vtkLoadPythonTkWidgets(interp):
     pathlist = sys.path
     # add tcl paths, ensure that {} is handled properly
     try:
-        auto_paths = string.split(interp.getvar('auto_path'))
+        auto_paths = interp.getvar('auto_path').split()
     except AttributeError:
         auto_paths = interp.getvar('auto_path')
     for path in auto_paths:
@@ -50,13 +58,17 @@ def vtkLoadPythonTkWidgets(interp):
     if os.name == 'posix':
         pathlist.append('/usr/local/lib')
 
+    # if python 3, there is no separate "unicode" type
+    if sys.hexversion >= 0x03000000:
+        unicode = str
+
     # attempt to load
     for path in pathlist:
         try:
             # If the path object is not str, it means that it is a
             # Tkinter path object.
-            if type(path) != str:
-              path = path.string
+            if (not isinstance(path, str) and not isinstance(path, unicode)):
+                path = path.string
             # try block needed when one uses Gordon McMillan's Python
             # Installer.
             if len(path) > 0 and path[0] == '{' and path[-1] == '}':

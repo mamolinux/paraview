@@ -58,8 +58,8 @@
 // vtk3DWidget vtkBoxWidget vtkPlaneWidget vtkLineWidget vtkPointWidget
 // vtkSphereWidget vtkImagePlaneWidget
 
-#ifndef __vtkImplicitPlaneWidget_h
-#define __vtkImplicitPlaneWidget_h
+#ifndef vtkImplicitPlaneWidget_h
+#define vtkImplicitPlaneWidget_h
 
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkPolyDataSourceWidget.h"
@@ -229,7 +229,7 @@ protected:
   vtkImplicitPlaneWidget();
   ~vtkImplicitPlaneWidget();
 
-//BTX - manage the state of the widget
+  // Manage the state of the widget
   int State;
   enum WidgetState
   {
@@ -242,7 +242,6 @@ protected:
     Rotating,
     Outside
   };
-//ETX
 
   //handles the events
   static void ProcessEvents(vtkObject* object, unsigned long event,

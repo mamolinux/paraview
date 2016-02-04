@@ -48,7 +48,7 @@
 // it automatically registers its picker(s) and start being managed by
 // delegating all its pick calls to the picking manager.
 // It is possible to customize with the management in two ways:
-// * at the widget level, the “ManagesPicking” variable can be changed
+// * at the widget level, the "ManagesPicking" variable can be changed
 // from the widget/representation class to tell
 // whether to use the manager or not.
 // * Directly disable the picking manager itself  with the boolean variable
@@ -65,8 +65,8 @@
 // This has been done to allow adding multiple times the same picker to the manager
 // by not passing the referenced object to not force the supression of all pickers
 
-#ifndef __vtkPickingManager_h
-#define __vtkPickingManager_h
+#ifndef vtkPickingManager_h
+#define vtkPickingManager_h
 
 #include "vtkObject.h"
 #include "vtkRenderingCoreModule.h" // For export macro

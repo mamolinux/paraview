@@ -5,7 +5,7 @@
 ## This source code is released under the New BSD License.
 #
 
-CMAKE_MINIMUM_REQUIRED(VERSION 2.6)
+CMAKE_MINIMUM_REQUIRED(VERSION 2.8)
 
 # Turn off policy 0017, which makes modules packaged with CMake find
 # any module rather than just others packaged with CMake.  This is
@@ -18,9 +18,15 @@ PROJECT(ICET C)
 
 # Set the current IceT version.
 SET(ICET_MAJOR_VERSION 2)
-SET(ICET_MINOR_VERSION 1)
+SET(ICET_MINOR_VERSION 2)
 SET(ICET_PATCH_VERSION 0)
 SET(ICET_VERSION "${ICET_MAJOR_VERSION}.${ICET_MINOR_VERSION}.${ICET_PATCH_VERSION}")
+
+# CMake 2.8.12 and later supports an rpath mechanism on Mac OSX that allows
+# build and install targets to point to dependent libraries that are not
+# dependent on DYLD_LIBRARY_PATH. This variable turns that behavior on by
+# default and also suppresses CMake policy warning 0042.
+SET(CMAKE_MACOSX_RPATH ON)
 
 # Set output paths.
 SET(LIBRARY_OUTPUT_PATH ${ICET_BINARY_DIR}/lib CACHE PATH
@@ -42,6 +48,8 @@ SET(ICET_BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS})
 
 # Options controlling support libraries
 OPTION(ICET_USE_OPENGL "Build OpenGL support layer for IceT." ON)
+OPTION(ICET_USE_OSMESA "Use OffScreen Mesa" OFF)
+OPTION(ICET_USE_OFFSCREEN_EGL "Use OffScreen rendering through EGL" OFF)
 OPTION(ICET_USE_MPI "Build MPI communication layer for IceT." ON)
 
 # Option to set the preferred K value to use in the radix-k algorithm
@@ -90,19 +98,19 @@ ENDIF (UNIX)
 
 # Configure OpenGL support.
 IF (ICET_USE_OPENGL)
-  FIND_PACKAGE(OpenGL)
-  IF (OPENGL_FOUND)
+  IF (ICET_USE_OSMESA)
+    FIND_PACKAGE(OSMesa REQUIRED)
+    INCLUDE_DIRECTORIES(${OSMESA_INCLUDE_DIR})
+    SET(ICET_OPENGL_LIBRARIES ${OSMESA_LIBRARY})
+  ELSEIF (ICET_USE_OFFSCREEN_EGL)
+    FIND_PACKAGE(EGL REQUIRED)
+    INCLUDE_DIRECTORIES(${EGL_INCLUDE_DIR})
+    SET(ICET_OPENGL_LIBRARIES ${EGL_LIBRARIES})
+  ELSE()
+    FIND_PACKAGE(OpenGL REQUIRED)
     INCLUDE_DIRECTORIES(${OPENGL_INCLUDE_DIR})
     SET(ICET_OPENGL_LIBRARIES ${OPENGL_LIBRARIES})
-  ELSE (OPENGL_FOUND)
-    FIND_PACKAGE(OSMesa)
-    IF (OSMESA_INCLUDE_DIR AND OSMESA_LIBRARY)
-      INCLUDE_DIRECTORIES(${OSMESA_INCLUDE_DIR})
-      SET(ICET_OPENGL_LIBRARIES ${OSMESA_LIBRARY})
-    ELSE(OSMESA_INCLUDE_DIR AND OSMESA_LIBRARY)
-      MESSAGE(SEND_ERROR "Could not find OpenGL or OSMesa, which is required when ICET_USE_OPENGL is ON.")
-    ENDIF (OSMESA_INCLUDE_DIR AND OSMESA_LIBRARY)
-  ENDIF (OPENGL_FOUND)
+  ENDIF()
 ENDIF (ICET_USE_OPENGL)
 
 # Configure MPI support.
@@ -161,9 +169,13 @@ ENDIF (ICET_USE_MPI)
 
 # Add extra warnings when possible.  The IceT build should be clean.  I expect
 # no warnings when bulding this code.
-IF (CMAKE_COMPILER_IS_GNUCC)
-  SET(ICET_C_FLAGS_WARN "-ansi -Wall -Wno-long-long -Wcast-align -Wextra -Wformat-security -Wshadow -Wunused -Wreturn-type -Wpointer-arith -Wdeclaration-after-statement")
-ENDIF (CMAKE_COMPILER_IS_GNUCC)
+IF(CMAKE_C_COMPILER_ID STREQUAL "Clang")
+  SET(CMAKE_COMPILER_IS_CLANG 1)
+ENDIF()
+
+IF (CMAKE_COMPILER_IS_GNUCC OR CMAKE_COMPILER_IS_CLANG)
+  SET(ICET_C_FLAGS_WARN "-ansi -Wall -Wno-long-long -Wextra -Wformat-security -Wshadow -Wunused -Wreturn-type -Wpointer-arith -Wdeclaration-after-statement")
+ENDIF (CMAKE_COMPILER_IS_GNUCC OR CMAKE_COMPILER_IS_CLANG)
 
 # Configure testing support.
 IF (BUILD_TESTING)
@@ -248,8 +260,8 @@ MACRO(ICET_ADD_LIBRARY library_name)
       )
     IF (NOT ICET_INSTALL_NO_DEVELOPMENT)
       INSTALL(EXPORT ${ICET_INSTALL_EXPORT_NAME}
-	DESTINATION ${ICET_INSTALL_LIB_DIR}
-	)
+        DESTINATION ${ICET_INSTALL_LIB_DIR}
+        )
     ENDIF (NOT ICET_INSTALL_NO_DEVELOPMENT)
   ENDIF(NOT ICET_INSTALL_NO_LIBRARIES)
 ENDMACRO(ICET_ADD_LIBRARY)
@@ -321,7 +333,7 @@ IF (NOT ICET_INSTALL_NO_DEVELOPMENT)
 ENDIF (NOT ICET_INSTALL_NO_DEVELOPMENT)
 
 # Enable CPack packaging.
-SET(CPACK_PACKAGE_DESCRIPTION_FILE ${ICET_SOURCE_DIR}/README)
+SET(CPACK_PACKAGE_DESCRIPTION_FILE ${ICET_SOURCE_DIR}/README.md)
 SET(CPACK_PACKAGE_DESCRIPTION_SUMMARY "The Image Composition Engine for Tiles")
 SET(CPACK_PACKAGE_NAME "IceT")
 SET(CPACK_PACKAGE_VENDOR "Sandia National Laboratories")

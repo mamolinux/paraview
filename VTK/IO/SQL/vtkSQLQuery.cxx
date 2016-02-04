@@ -213,14 +213,8 @@ bool vtkSQLQuery::BindParameter(int index, vtkVariant data)
     VTK_VARIANT_BIND_PARAMETER(VTK_UNSIGNED_INT,ToUnsignedInt);
     VTK_VARIANT_BIND_PARAMETER(VTK_LONG,ToLong);
     VTK_VARIANT_BIND_PARAMETER(VTK_UNSIGNED_LONG,ToUnsignedLong);
-#if defined(VTK_TYPE_USE___INT64)
-    VTK_VARIANT_BIND_PARAMETER(VTK___INT64,To__Int64);
-    VTK_VARIANT_BIND_PARAMETER(VTK_UNSIGNED___INT64,ToUnsigned__Int64);
-#endif
-#if defined(VTK_TYPE_USE_LONG_LONG)
     VTK_VARIANT_BIND_PARAMETER(VTK_LONG_LONG,ToLongLong);
     VTK_VARIANT_BIND_PARAMETER(VTK_UNSIGNED_LONG_LONG,ToUnsignedLongLong);
-#endif
     case VTK_OBJECT:
       vtkErrorMacro(<<"Variants of type VTK_OBJECT cannot be inserted into a database.");
       return false;
@@ -249,10 +243,7 @@ bool vtkSQLQuery::SetQuery(const char *queryString)
     {
     return true; // query string isn't changing
     }
-  if (this->Query)
-    {
-    delete [] this->Query;
-    }
+  delete [] this->Query;
   if (queryString)
     {
     size_t n = strlen(queryString) + 1;

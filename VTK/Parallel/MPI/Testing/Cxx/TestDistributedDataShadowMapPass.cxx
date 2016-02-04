@@ -32,6 +32,7 @@
 
 #include "vtkTestUtilities.h"
 #include "vtkRegressionTestImage.h"
+#include "vtkNew.h"
 
 #include "vtkRenderWindowInteractor.h"
 #include "vtkRenderWindow.h"
@@ -81,6 +82,11 @@
 #include "vtkTreeCompositer.h"
 #include "vtkOpenGLRenderWindow.h"
 
+#include "vtkTestErrorObserver.h"
+
+namespace
+{
+
 // Defined in TestLightActor.cxx
 // For each spotlight, add a light frustum wireframe representation and a cone
 // wireframe representation, colored with the light color.
@@ -90,7 +96,6 @@ class MyProcess : public vtkProcess
 {
 public:
   static MyProcess *New();
-  vtkTypeMacro(MyProcess, vtkProcess);
 
   virtual void Execute();
 
@@ -175,21 +180,27 @@ void MyProcess::Execute()
   vtkCameraPass *opaqueCameraPass=vtkCameraPass::New();
   opaqueCameraPass->SetDelegatePass(opaqueSequence);
 
+  vtkNew<vtkTest::ErrorObserver> errorObserver2;
   vtkShadowMapBakerPass *shadowsBaker=vtkShadowMapBakerPass::New();
   shadowsBaker->SetOpaquePass(opaqueCameraPass);
   shadowsBaker->SetResolution(1024);
   // To cancel self-shadowing.
   shadowsBaker->SetPolygonOffsetFactor(3.1f);
   shadowsBaker->SetPolygonOffsetUnits(10.0f);
+  shadowsBaker->AddObserver(
+    vtkCommand::ErrorEvent, errorObserver2.GetPointer());
 
   vtkCompositeZPass *compositeZPass=vtkCompositeZPass::New();
   compositeZPass->SetController(this->Controller);
   shadowsBaker->SetCompositeZPass(compositeZPass);
   compositeZPass->Delete();
 
+  vtkNew<vtkTest::ErrorObserver> errorObserver3;
   vtkShadowMapPass *shadows=vtkShadowMapPass::New();
   shadows->SetShadowMapBakerPass(shadowsBaker);
   shadows->SetOpaquePass(opaqueSequence);
+  shadows->AddObserver(
+    vtkCommand::ErrorEvent, errorObserver2.GetPointer());
 
   vtkSequencePass *seq=vtkSequencePass::New();
   vtkRenderPassCollection *passes=vtkRenderPassCollection::New();
@@ -216,6 +227,8 @@ void MyProcess::Execute()
   rectangleSource->Delete();
   rectangleMapper->SetScalarVisibility(0);
 
+  vtkNew<vtkTest::ErrorObserver> errorObserver1;
+
   vtkActor *rectangleActor=vtkActor::New();
   vtkInformation *rectangleKeyProperties=vtkInformation::New();
   rectangleKeyProperties->Set(vtkShadowMapBakerPass::OCCLUDER(),0); // dummy val.
@@ -226,6 +239,8 @@ void MyProcess::Execute()
   rectangleMapper->Delete();
   rectangleActor->SetVisibility(1);
   rectangleActor->GetProperty()->SetColor(1.0,1.0,1.0);
+  rectangleActor->GetProperty()->AddObserver(
+    vtkCommand::ErrorEvent, errorObserver1.GetPointer());
 
   vtkCubeSource *boxSource=vtkCubeSource::New();
   boxSource->SetXLength(2.0);
@@ -254,6 +269,8 @@ void MyProcess::Execute()
   boxActor->SetVisibility(1);
   boxActor->SetPosition(-2.0,2.0,0.0);
   boxActor->GetProperty()->SetColor(1.0,0.0,0.0);
+  boxActor->GetProperty()->AddObserver(
+    vtkCommand::ErrorEvent, errorObserver1.GetPointer());
 
   vtkConeSource *coneSource=vtkConeSource::New();
   coneSource->SetResolution(24);
@@ -274,6 +291,8 @@ void MyProcess::Execute()
   coneActor->SetVisibility(1);
   coneActor->SetPosition(0.0,1.0,1.0);
   coneActor->GetProperty()->SetColor(0.0,0.0,1.0);
+  coneActor->GetProperty()->AddObserver(
+    vtkCommand::ErrorEvent, errorObserver1.GetPointer());
 //  coneActor->GetProperty()->SetLighting(false);
 
   vtkSphereSource *sphereSource=vtkSphereSource::New();
@@ -295,6 +314,8 @@ void MyProcess::Execute()
   sphereActor->SetVisibility(1);
   sphereActor->SetPosition(2.0,2.0,-1.0);
   sphereActor->GetProperty()->SetColor(1.0,1.0,0.0);
+  sphereActor->GetProperty()->AddObserver(
+    vtkCommand::ErrorEvent, errorObserver1.GetPointer());
 
   renderer->AddViewProp(rectangleActor);
   rectangleActor->Delete();
@@ -423,7 +444,36 @@ void MyProcess::Execute()
   this->ReturnValue=retVal;
 }
 
-int main(int argc, char **argv)
+// DUPLICATE for VTK/Rendering/Testing/Cxx/TestLightActor.cxx
+
+// For each spotlight, add a light frustum wireframe representation and a cone
+// wireframe representation, colored with the light color.
+void AddLightActors(vtkRenderer *r)
+{
+  assert("pre: r_exists" && r!=0);
+
+  vtkLightCollection *lights=r->GetLights();
+
+  lights->InitTraversal();
+  vtkLight *l=lights->GetNextItem();
+  while(l!=0)
+    {
+    double angle=l->GetConeAngle();
+    if(l->LightTypeIsSceneLight() && l->GetPositional()
+       && angle<180.0) // spotlight
+      {
+      vtkLightActor *la=vtkLightActor::New();
+      la->SetLight(l);
+      r->AddViewProp(la);
+      la->Delete();
+      }
+    l=lights->GetNextItem();
+    }
+}
+
+}
+
+int TestDistributedDataShadowMapPass(int argc, char *argv[])
 {
   // This is here to avoid false leak messages from vtkDebugLeaks when
   // using mpich. It appears that the root process which spawns all the
@@ -476,31 +526,4 @@ int main(int argc, char **argv)
   contr->Delete();
 
   return !retVal;
-}
-
-// DUPLICATE for VTK/Rendering/Testing/Cxx/TestLightActor.cxx
-
-// For each spotlight, add a light frustum wireframe representation and a cone
-// wireframe representation, colored with the light color.
-void AddLightActors(vtkRenderer *r)
-{
-  assert("pre: r_exists" && r!=0);
-
-  vtkLightCollection *lights=r->GetLights();
-
-  lights->InitTraversal();
-  vtkLight *l=lights->GetNextItem();
-  while(l!=0)
-    {
-    double angle=l->GetConeAngle();
-    if(l->LightTypeIsSceneLight() && l->GetPositional()
-       && angle<180.0) // spotlight
-      {
-      vtkLightActor *la=vtkLightActor::New();
-      la->SetLight(l);
-      r->AddViewProp(la);
-      la->Delete();
-      }
-    l=lights->GetNextItem();
-    }
 }

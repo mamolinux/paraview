@@ -27,8 +27,8 @@
 // .SECTION Thanks
 // Developed by Timothy M. Shead (tshead@sandia.gov) at Sandia National Laboratories.
 
-#ifndef __vtkVariantCreate_h
-#define __vtkVariantCreate_h
+#ifndef vtkVariantCreate_h
+#define vtkVariantCreate_h
 
 #include <typeinfo> // for warnings
 
@@ -91,25 +91,6 @@ inline vtkVariant vtkVariantCreate<unsigned long>(const unsigned long& value)
   return value;
 }
 
-#ifdef VTK_TYPE_USE___INT64
-
-template<>
-inline vtkVariant vtkVariantCreate<__int64>(const __int64& value)
-{
-  return value;
-}
-
-template<>
-inline vtkVariant vtkVariantCreate<unsigned __int64>(const unsigned __int64& value)
-{
-  return value;
-}
-
-#endif
-
-
-#ifdef VTK_TYPE_USE_LONG_LONG
-
 template<>
 inline vtkVariant vtkVariantCreate<long long>(const long long& value)
 {
@@ -121,8 +102,6 @@ inline vtkVariant vtkVariantCreate<unsigned long long>(const unsigned long long&
 {
   return value;
 }
-
-#endif
 
 template<>
 inline vtkVariant vtkVariantCreate<float>(const float& value)

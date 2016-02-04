@@ -8,8 +8,10 @@ vtk_module(vtkFiltersSources
     vtkTestingCore
     vtkTestingRendering
     vtkInteractionStyle
-    vtkRenderingOpenGL
-    vtkRenderingFreeTypeOpenGL
+    vtkRendering${VTK_RENDERING_BACKEND}
     vtkFiltersModeling
     vtkIOXML
+    vtkIOParallel
+  KIT
+    vtkFilters
   )

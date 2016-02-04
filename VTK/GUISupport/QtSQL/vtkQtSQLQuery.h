@@ -22,16 +22,15 @@
 // .SECTION Description
 // Implements vtkSQLQuery using an underlying QSQLQuery.
 
-#ifndef __vtkQtSQLQuery_h
-#define __vtkQtSQLQuery_h
+#ifndef vtkQtSQLQuery_h
+#define vtkQtSQLQuery_h
 
 // Check for Qt SQL module before defining this class.
-#include <qglobal.h>
+#include <qglobal.h> // Needed to check if SQL is available
 #if (QT_EDITION & QT_MODULE_SQL)
 
-#include "vtkGUISupportQtSQLModule.h"
+#include "vtkGUISupportQtSQLModule.h" // For export macro
 #include "vtkSQLQuery.h"
-#include "vtkType.h"
 
 class vtkVariant;
 class vtkQtSQLQueryInternals;
@@ -96,5 +95,5 @@ private:
 };
 
 #endif // (QT_EDITION & QT_MODULE_SQL)
-#endif // __vtkQtSQLQuery_h
+#endif // vtkQtSQLQuery_h
 

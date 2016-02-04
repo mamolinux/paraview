@@ -32,8 +32,8 @@
 // a line or curve can be used to probe data to produce x-y plots along
 // that line or curve.
 
-#ifndef __vtkProbeFilter_h
-#define __vtkProbeFilter_h
+#ifndef vtkProbeFilter_h
+#define vtkProbeFilter_h
 
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkDataSetAlgorithm.h"
@@ -42,6 +42,7 @@
 class vtkIdTypeArray;
 class vtkCharArray;
 class vtkMaskPoints;
+class vtkImageData;
 
 class VTKFILTERSCORE_EXPORT vtkProbeFilter : public vtkDataSetAlgorithm
 {
@@ -51,14 +52,18 @@ public:
   void PrintSelf(ostream& os, vtkIndent indent);
 
   // Description:
-  // Specify the point locations used to probe input. Any geometry
-  // can be used.
+  // Specify the data set that will be probed at the input points.
+  // The Input gives the geometry (the points and cells) for the output,
+  // while the Source is probed (interpolated) to generate the scalars,
+  // vectors, etc. for the output points based on the point locations.
   void SetSourceData(vtkDataObject *source);
   vtkDataObject *GetSource();
 
   // Description:
-  // Specify the point locations used to probe input. Any geometry
-  // can be used. New style. Equivalent to SetInputConnection(1, algOutput).
+  // Specify the data set that will be probed at the input points.
+  // The Input gives the geometry (the points and cells) for the output,
+  // while the Source is probed (interpolated) to generate the scalars,
+  // vectors, etc. for the output points based on the point locations.
   void SetSourceConnection(vtkAlgorithmOutput* algOutput);
 
   // Description:
@@ -87,12 +92,40 @@ public:
   vtkGetStringMacro(ValidPointMaskArrayName)
 
   // Description:
-  // Shallow copy the input arrays to the output.
+  // Shallow copy the input cell data arrays to the output.
+  // Off by default.
   vtkSetMacro(PassCellArrays, int);
+  vtkBooleanMacro(PassCellArrays, int);
   vtkGetMacro(PassCellArrays, int);
-  //
+  // Description:
+  // Shallow copy the input point data arrays to the output
+  // Off by default.
   vtkSetMacro(PassPointArrays, int);
+  vtkBooleanMacro(PassPointArrays, int);
   vtkGetMacro(PassPointArrays, int);
+
+
+  // Description:
+  // Set whether to pass the field-data arrays from the Input i.e. the input
+  // providing the geometry to the output. On by default.
+  vtkSetMacro(PassFieldArrays, int);
+  vtkBooleanMacro(PassFieldArrays, int);
+  vtkGetMacro(PassFieldArrays, int);
+
+  // Description:
+  // Set the tolerance used to compute whether a point in the
+  // source is in a cell of the input.  This value is only used
+  // if ComputeTolerance is off.
+  vtkSetMacro(Tolerance, double);
+  vtkGetMacro(Tolerance, double);
+
+  // Description:
+  // Set whether to use the Tolerance field or precompute the tolerance.
+  // When on, the tolerance will be computed and the field
+  // value is ignored. Off by default.
+  vtkSetMacro(ComputeTolerance, bool);
+  vtkBooleanMacro(ComputeTolerance, bool);
+  vtkGetMacro(ComputeTolerance, bool);
 
 //BTX
 protected:
@@ -101,8 +134,12 @@ protected:
 
   int PassCellArrays;
   int PassPointArrays;
+  int PassFieldArrays;
 
   int SpatialMatch;
+
+  double Tolerance;
+  bool ComputeTolerance;
 
   virtual int RequestData(vtkInformation *, vtkInformationVector **,
     vtkInformationVector *);
@@ -112,7 +149,13 @@ protected:
     vtkInformationVector *);
 
   // Description:
-  // Equivalent to calling InitializeForProbing(); ProbeEmptyPoints().
+  // Call at end of RequestData() to pass attribute data respecting the
+  // PassCellArrays, PassPointArrays, PassFieldArrays flags.
+  void PassAttributeData(
+    vtkDataSet* input, vtkDataObject* source, vtkDataSet* output);
+
+  // Description:
+  // Equivalent to calling BuildFieldList(); InitializeForProbing(); DoProbing().
   void Probe(vtkDataSet *input, vtkDataSet *source, vtkDataSet *output);
 
   // Description:
@@ -125,11 +168,10 @@ protected:
   virtual void InitializeForProbing(vtkDataSet *input, vtkDataSet *output);
 
   // Description:
-  // Probe only those points that are marked as not-probed by the MaskPoints
-  // array.
+  // Probe appropriate points
   // srcIdx is the index in the PointList for the given source.
-  void ProbeEmptyPoints(vtkDataSet *input, int srcIdx, vtkDataSet *source,
-    vtkDataSet *output);
+  void DoProbing(vtkDataSet *input, int srcIdx, vtkDataSet *source,
+                 vtkDataSet *output);
 
   char* ValidPointMaskArrayName;
   vtkIdTypeArray *ValidPoints;
@@ -147,6 +189,14 @@ protected:
 private:
   vtkProbeFilter(const vtkProbeFilter&);  // Not implemented.
   void operator=(const vtkProbeFilter&);  // Not implemented.
+
+  // Probe only those points that are marked as not-probed by the MaskPoints
+  // array.
+  void ProbeEmptyPoints(vtkDataSet *input, int srcIdx, vtkDataSet *source,
+    vtkDataSet *output);
+  // A faster implementation for vtkImageData input.
+  void ProbePointsImageData(vtkImageData *input, int srcIdx, vtkDataSet *source,
+    vtkImageData *output);
 
   class vtkVectorOfArrays;
   vtkVectorOfArrays* CellArrays;

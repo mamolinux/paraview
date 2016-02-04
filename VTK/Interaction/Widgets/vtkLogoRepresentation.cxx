@@ -20,7 +20,7 @@
 #include "vtkPolyData.h"
 #include "vtkPolyDataMapper2D.h"
 #include "vtkProperty2D.h"
-#include "vtkActor2D.h"
+#include "vtkTexturedActor2D.h"
 #include "vtkPolyData.h"
 #include "vtkTexture.h"
 #include "vtkPolyDataMapper2D.h"
@@ -69,8 +69,9 @@ vtkLogoRepresentation::vtkLogoRepresentation()
   tc->Delete();
   this->TextureMapper = vtkPolyDataMapper2D::New();
   this->TextureMapper->SetInputData(this->TexturePolyData);
-  this->TextureActor = vtkActor2D::New();
+  this->TextureActor = vtkTexturedActor2D::New();
   this->TextureActor->SetMapper(this->TextureMapper);
+  this->TextureActor->SetTexture(this->Texture);
   this->ImageProperty->SetOpacity(0.25);
   this->TextureActor->SetProperty(this->ImageProperty);
 
@@ -101,9 +102,9 @@ vtkLogoRepresentation::~vtkLogoRepresentation()
 }
 
 //----------------------------------------------------------------------
-inline void vtkLogoRepresentation::AdjustImageSize(double o[2],
-                                                   double borderSize[2],
-                                                   double imageSize[2])
+void vtkLogoRepresentation::AdjustImageSize(double o[2],
+                                            double borderSize[2],
+                                            double imageSize[2])
 {
   // Scale the image to fit with in the border.
   // Also update the origin so the image is centered.
@@ -171,6 +172,8 @@ void vtkLogoRepresentation::BuildRepresentation()
       this->TexturePoints->SetPoint(1, o[0]+imageSize[0],o[1],0.0);
       this->TexturePoints->SetPoint(2, o[0]+imageSize[0],o[1]+imageSize[1],0.0);
       this->TexturePoints->SetPoint(3, o[0],o[1]+imageSize[1],0.0);
+      // For GL backend 2 it is important to modify the point array
+      this->TexturePoints->Modified();
       }
     }
 
@@ -188,7 +191,6 @@ void vtkLogoRepresentation::GetActors2D(vtkPropCollection *pc)
 //-------------------------------------------------------------------------
 void vtkLogoRepresentation::ReleaseGraphicsResources(vtkWindow *w)
 {
-  this->Texture->ReleaseGraphicsResources(w);
   this->TextureActor->ReleaseGraphicsResources(w);
   this->Superclass::ReleaseGraphicsResources(w);
 }
@@ -196,13 +198,14 @@ void vtkLogoRepresentation::ReleaseGraphicsResources(vtkWindow *w)
 //-------------------------------------------------------------------------
 int vtkLogoRepresentation::RenderOverlay(vtkViewport *v)
 {
-  int count = this->Superclass::RenderOverlay(v);
+  int count = 0;
   vtkRenderer* ren = vtkRenderer::SafeDownCast(v);
   if (ren)
     {
-    this->Texture->Render(ren);
     count += this->TextureActor->RenderOverlay(v);
     }
+  // Display border on top of logo
+  count += this->Superclass::RenderOverlay(v);
   return count;
 }
 

@@ -30,16 +30,21 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#include "pqEventTranslator.h"
+// Qt includes
+#include <QDebug>
+#include <QFile>
+#include <QFileDialog>
+#include <QTextStream>
+#include <QTimer>
+#include <QPushButton>
+
+// QtTesting includes
+#include "pqEventComment.h"
+#include "pqEventRecorder.h"
 #include "pqRecordEventsDialog.h"
-#include "pqEventObserver.h"
+#include "pqTestUtility.h"
 
 #include "ui_pqRecordEventsDialog.h"
-
-#include <QPushButton>
-#include <QTimer>
-#include <QFile>
-#include <QTextStream>
 
 //////////////////////////////////////////////////////////////////////////////////
 // pqImplementation
@@ -47,87 +52,128 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 struct pqRecordEventsDialog::pqImplementation
 {
 public:
-  pqImplementation(pqEventTranslator& translator,
-                   pqEventObserver& observer) 
-    : Translator(translator), Observer(observer)
+  pqImplementation(pqEventRecorder* recorder,
+                   pqTestUtility* testUtility)
+    : Recorder(recorder), TestUtility(testUtility)
   {
   }
   
   ~pqImplementation()
   {
+    this->Recorder = 0;
+    this->TestUtility = 0;
   }
 
   Ui::pqRecordEventsDialog Ui;
 
-  pqEventTranslator& Translator;
-  pqEventObserver& Observer;
-  QFile File;
-  QTextStream Stream;
+  pqEventRecorder*    Recorder;
+  pqTestUtility*      TestUtility;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////
 // pqRecordEventsDialog
 
-pqRecordEventsDialog::pqRecordEventsDialog(pqEventTranslator& Translator, 
-                                           pqEventObserver& observer,
-                                           const QString& Path,
-                                           QWidget* Parent) 
+// ----------------------------------------------------------------------------
+pqRecordEventsDialog::pqRecordEventsDialog(pqEventRecorder* recorder,
+                                           pqTestUtility* testUtility,
+                                           QWidget* Parent)
   : QDialog(Parent),
-    Implementation(new pqImplementation(Translator, observer))
+    Implementation(new pqImplementation(recorder, testUtility))
 {
   this->Implementation->Ui.setupUi(this);
-  this->Implementation->Ui.label->setText(QString(tr("Recording User Input to %1")).arg(Path));
+  this->setWindowFlags(this->windowFlags() | Qt::WindowStaysOnTopHint);
 
-  this->Implementation->Translator.ignoreObject(this->Implementation->Ui.stopButton);
-  this->Implementation->Translator.ignoreObject(this);
-  
+  this->ignoreObject(this);
+
   this->setWindowTitle(tr("Recording User Input"));
   this->setObjectName("");
 
-  QObject::connect(
-    &this->Implementation->Translator,
-    SIGNAL(recordEvent(const QString&, const QString&, const QString&)),
-    &this->Implementation->Observer,
-    SLOT(onRecordEvent(const QString&, const QString&, const QString&)));
+  QObject::connect(this->Implementation->TestUtility->eventTranslator(),
+                   SIGNAL(recordEvent(QString,QString,QString)),
+                   this, SLOT(onEventRecorded(QString,QString,QString)));
 
-  this->Implementation->File.setFileName(Path);
-  this->Implementation->File.open(QIODevice::WriteOnly);
-  this->Implementation->Stream.setDevice(&this->Implementation->File);
-  this->Implementation->Observer.setStream(&this->Implementation->Stream);
-  
-  this->Implementation->Translator.start();
+  QObject::connect(this->Implementation->Ui.commentAddButton,
+                   SIGNAL(clicked()),
+                   this, SLOT(addComment()));
+
+  QObject::connect(this->Implementation->Ui.recordPauseButton,
+                   SIGNAL(toggled(bool)),
+                   this->Implementation->Recorder,
+                   SLOT(pause(bool)));
+
+  QObject::connect(this->Implementation->Recorder,
+                   SIGNAL(paused(bool)),
+                   this,
+                   SLOT(updateUi()));
+  QObject::connect(this->Implementation->Recorder,
+                   SIGNAL(started()),
+                   this,
+                   SLOT(updateUi()));
+  QObject::connect(this->Implementation->Recorder,
+                   SIGNAL(stopped()),
+                   this,
+                   SLOT(updateUi()));
 }
 
+// ----------------------------------------------------------------------------
 pqRecordEventsDialog::~pqRecordEventsDialog()
 {
-  this->Implementation->Translator.stop();
-  
-  QObject::disconnect(
-    &this->Implementation->Translator,
-    SIGNAL(recordEvent(const QString&, const QString&, const QString&)),
-    &this->Implementation->Observer,
-    SLOT(onRecordEvent(const QString&, const QString&, const QString&)));
-  
-  this->Implementation->Observer.setStream(NULL);
-  this->Implementation->Stream.flush();
-  this->Implementation->File.close();
-
   delete Implementation;
 }
 
-void pqRecordEventsDialog::accept()
+// ----------------------------------------------------------------------------
+void pqRecordEventsDialog::ignoreObject(QObject* object)
 {
-  QDialog::accept();
-  QTimer::singleShot(0, this, SLOT(onAutoDelete()));
+  this->Implementation->TestUtility->eventTranslator()->ignoreObject(object);
+  foreach(QObject* child, object->children())
+    {
+    this->ignoreObject(child);
+    }
 }
 
-void pqRecordEventsDialog::reject()
+// ----------------------------------------------------------------------------
+void pqRecordEventsDialog::done(int value)
 {
-  QDialog::reject();
-  QTimer::singleShot(0, this, SLOT(onAutoDelete()));
+  this->Implementation->TestUtility->stopRecords(value);
+  QDialog::done(value);
 }
 
-void pqRecordEventsDialog::onAutoDelete()
+// ----------------------------------------------------------------------------
+void pqRecordEventsDialog::onEventRecorded(const QString& widget,
+                                           const QString& command,
+                                           const QString& argument)
 {
-  delete this;
+  if (!this->Implementation->Recorder->isRecording())
+    {
+    return;
+    }
+
+  this->Implementation->Ui.eventWidgetEdit->setText(widget);
+  this->Implementation->Ui.eventCommandEdit->setText(command);
+  this->Implementation->Ui.eventArgumentEdit->setText(argument);
+  int newValue = this->Implementation->Ui.nbEvents->value() + 1;
+  this->Implementation->Ui.nbEvents->display(newValue);
+}
+
+// ----------------------------------------------------------------------------
+void pqRecordEventsDialog::addComment()
+{
+  if (this->Implementation->Ui.blockingCheckBox->isChecked())
+    {
+    this->Implementation->Recorder->translator()->eventComment()->recordCommentBlock(
+        this->Implementation->Ui.commentTextEdit->toPlainText());
+    }
+  else
+    {
+    this->Implementation->Recorder->translator()->eventComment()->recordComment(
+        this->Implementation->Ui.commentTextEdit->toPlainText());
+    }
+  this->Implementation->Ui.commentTextEdit->clear();
+}
+
+// ----------------------------------------------------------------------------
+void pqRecordEventsDialog::updateUi()
+{
+  this->Implementation->Ui.recordPauseButton->setChecked(
+      this->Implementation->Recorder->isRecording());
 }

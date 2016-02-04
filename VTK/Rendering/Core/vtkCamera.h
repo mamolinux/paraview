@@ -23,11 +23,12 @@
 // .SECTION See Also
 // vtkPerspectiveTransform
 
-#ifndef __vtkCamera_h
-#define __vtkCamera_h
+#ifndef vtkCamera_h
+#define vtkCamera_h
 
 #include "vtkRenderingCoreModule.h" // For export macro
 #include "vtkObject.h"
+#include "vtkRect.h" // for ivar
 
 class vtkHomogeneousTransform;
 class vtkMatrix4x4;
@@ -235,7 +236,7 @@ public:
 
   // Description:
   // Get the ViewPlaneNormal.  This vector will point opposite to
-  // the direction of projection, unless you have created an sheared output
+  // the direction of projection, unless you have created a sheared output
   // view using SetViewShear/SetObliqueAngles.
   vtkGetVector3Macro(ViewPlaneNormal, double);
 
@@ -401,6 +402,12 @@ public:
                                                               double nearz,
                                                               double farz);
 
+  // Description:
+  // Return the projection transform matrix, which converts from camera
+  // coordinates to viewport coordinates. This method computes
+  // the aspect, nearz and farz, then calls the more specific
+  // signature of GetCompositeProjectionTransformMatrix
+  virtual vtkMatrix4x4 *GetProjectionTransformMatrix(vtkRenderer *ren);
 
   // Description:
   // In addition to the instance variables such as position and orientation,
@@ -487,6 +494,16 @@ public:
   vtkSetMacro(FreezeFocalPoint, bool);
   vtkGetMacro(FreezeFocalPoint, bool);
 
+  // Description:
+  // Enable/Disable the scissor
+  vtkSetMacro(UseScissor, bool);
+  vtkGetMacro(UseScissor, bool);
+
+  // Description:
+  // Set/Get the vtkRect value of the scissor
+  void SetScissorRect(vtkRecti scissorRect);
+  void GetScissorRect(vtkRecti& scissorRect);
+
 protected:
   vtkCamera();
   ~vtkCamera();
@@ -494,13 +511,13 @@ protected:
   // Description:
   // These methods should only be used within vtkCamera.cxx.
   void ComputeDistance();
-  void ComputeViewTransform();
+  virtual void ComputeViewTransform();
 
   // Description:
   // These methods should only be used within vtkCamera.cxx.
-  void ComputeProjectionTransform(double aspect,
-                                  double nearz,
-                                  double farz);
+  virtual void ComputeProjectionTransform(double aspect,
+                                          double nearz,
+                                          double farz);
 
   // Description:
   // These methods should only be used within vtkCamera.cxx.
@@ -586,6 +603,10 @@ protected:
   // transformed to the camera's location and orientation.
   vtkTimeStamp ViewingRaysMTime;
   bool FreezeFocalPoint;
+  bool UseScissor;
+
+  vtkRecti ScissorRect;
+
 
 private:
   vtkCamera(const vtkCamera&);  // Not implemented.

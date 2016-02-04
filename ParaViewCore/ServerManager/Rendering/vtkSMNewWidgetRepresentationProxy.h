@@ -20,8 +20,8 @@
 // vtkPVGeometryFilter to convert non-polydata input to polydata that can be
 // rendered. It supports rendering the data as a surface, wireframe or points.
 
-#ifndef __vtkSMNewWidgetRepresentationProxy_h
-#define __vtkSMNewWidgetRepresentationProxy_h
+#ifndef vtkSMNewWidgetRepresentationProxy_h
+#define vtkSMNewWidgetRepresentationProxy_h
 
 #include "vtkPVServerManagerRenderingModule.h" //needed for exports
 #include "vtkSMProxy.h"
@@ -39,10 +39,6 @@ public:
   vtkTypeMacro(vtkSMNewWidgetRepresentationProxy, vtkSMProxy);
   void PrintSelf(ostream& os, vtkIndent indent);
  
-  // Description:
-  // Break reference loop that are due to links.
-  virtual void UnRegister(vtkObjectBase* o);
-
   // Description:
   // Get the widget for the representation.
   vtkGetObjectMacro(Widget, vtkAbstractWidget);

@@ -35,8 +35,8 @@
 // .SECTION see also
 // vtkRenderer vtkRenderWindowInteractor vtkWindowToImageFilter
 
-#ifndef __vtkRenderWindow_h
-#define __vtkRenderWindow_h
+#ifndef vtkRenderWindow_h
+#define vtkRenderWindow_h
 
 #include "vtkRenderingCoreModule.h" // For export macro
 #include "vtkWindow.h"
@@ -60,6 +60,7 @@ class vtkUnsignedCharArray;
 #define VTK_STEREO_ANAGLYPH     7
 #define VTK_STEREO_CHECKERBOARD 8
 #define VTK_STEREO_SPLITVIEWPORT_HORIZONTAL 9
+#define VTK_STEREO_FAKE 10
 
 #define VTK_CURSOR_DEFAULT   0
 #define VTK_CURSOR_ARROW     1
@@ -72,25 +73,6 @@ class vtkUnsignedCharArray;
 #define VTK_CURSOR_SIZEALL   8
 #define VTK_CURSOR_HAND      9
 #define VTK_CURSOR_CROSSHAIR 10
-
-#ifndef VTK_LEGACY_REMOVE
-// This macro should not be used, see vtkOpenGLError.h for
-// GL error handling functions and macros.
-#if defined NDEBUG
-# define vtkGraphicErrorMacro(renderWindow,message)   \
-  renderWindow->CheckGraphicError();
-#else
-# define vtkGraphicErrorMacro(renderWindow,message)   \
-  renderWindow->CheckGraphicError();                  \
-  if ( renderWindow->GetReportGraphicErrors()         \
-    && renderWindow->HasGraphicError() )              \
-    {                                                 \
-    vtkErrorMacro(                                    \
-      << message << " "                               \
-      << renderWindow->GetLastGraphicErrorString());  \
-    }
-# endif
-#endif
 
 class VTKRENDERINGCORE_EXPORT vtkRenderWindow : public vtkWindow
 {
@@ -119,6 +101,10 @@ public:
   // Description:
   // What rendering library has the user requested
   static const char *GetRenderLibrary();
+
+  // Description:
+  // What rendering backend has the user requested
+  virtual const char *GetRenderingBackend();
 
   // Description:
   // Return the collection of renderers in the render window.
@@ -251,7 +237,10 @@ public:
   // image where horizontal lines alternate between left and right
   // views.  StereoLeft and StereoRight modes choose one or the other
   // stereo view.  Dresden mode is yet another stereoscopic
-  // interleaving.
+  // interleaving. Fake simply causes the window to render twice without
+  // actually swapping the camera from left eye to right eye. This is useful in
+  // certain applications that want to emulate the rendering passes without
+  // actually rendering in stereo mode.
   vtkGetMacro(StereoType,int);
   vtkSetMacro(StereoType,int);
   void SetStereoTypeToCrystalEyes()
@@ -272,6 +261,8 @@ public:
     {this->SetStereoType(VTK_STEREO_CHECKERBOARD);}
   void SetStereoTypeToSplitViewportHorizontal()
     {this->SetStereoType(VTK_STEREO_SPLITVIEWPORT_HORIZONTAL);}
+  void SetStereoTypeToFake()
+    {this->SetStereoType(VTK_STEREO_FAKE);}
 
   const char *GetStereoTypeAsString();
 
@@ -551,7 +542,8 @@ public:
 
   // Description:
   // Get the vtkPainterDeviceAdapter which can be used to paint on
-  // this render window.
+  // this render window.  Note the old OpenGL backend requires this
+  // method.
   vtkGetObjectMacro(PainterDeviceAdapter, vtkPainterDeviceAdapter);
 
   // Description:
@@ -566,22 +558,29 @@ public:
   vtkBooleanMacro(StencilCapable, int);
 
   // Description:
-  // @deprecated Replaced by
-  // the CMakeLists variable VTK_REPORT_OPENGL_ERRORS
-  // error reporting is enabled/disabled at compile time
-  VTK_LEGACY(void SetReportGraphicErrors(int val));
-  VTK_LEGACY(void SetReportGraphicErrorsOn());
-  VTK_LEGACY(void SetReportGraphicErrorsOff());
-  VTK_LEGACY(int GetReportGraphicErrors());
-
-#ifndef VTK_LEGACY_REMOVE
+  // If there are several graphics card installed on a system,
+  // this index can be used to specify which card you want to render to.
+  // the default is 0. This may not work on all derived render window and
+  // it may need to be set before the first render.
+  vtkSetMacro(DeviceIndex,int);
+  vtkGetMacro(DeviceIndex,int);
   // Description:
-  // @deprecated Replaced by
-  // vtkOpenGLCheckErrorMacro
-  virtual void CheckGraphicError() = 0;
-  virtual int HasGraphicError() = 0;
-  virtual const char *GetLastGraphicErrorString() = 0;
-#endif
+  // Returns the number of devices (graphics cards) on a system.
+  // This may not work on all derived render windows.
+  virtual int GetNumberOfDevices()
+  {
+    return 0;
+  }
+
+  // Description:
+  // Create and bind offscreen rendering buffers without destroying the current
+  // OpenGL context. This allows to temporary switch to offscreen rendering
+  // (ie. to make a screenshot even if the window is hidden).
+  // Return if the creation was successful (1) or not (0).
+  // Note: This function requires that the device supports OpenGL framebuffer extension.
+  // The function has no effect if OffScreenRendering is ON.
+  virtual int SetUseOffScreenBuffers(bool) { return 0; }
+  virtual bool GetUseOffScreenBuffers() { return false; }
 
 protected:
   vtkRenderWindow();
@@ -629,14 +628,7 @@ protected:
   int MultiSamples;
   int StencilCapable;
   int CapturingGL2PSSpecialProps;
-
-#ifndef VTK_LEGACY_REMOVE
-  // Description:
-  // @deprecated Replaced by
-  // the CMakeLists variable VTK_REPORT_OPENGL_ERRORS
-  // error reporting is enabled/disabled at compile time
-  int ReportGraphicErrors;
-#endif
+  int DeviceIndex;
 
   // Description:
   // The universal time since the last abort check occurred.

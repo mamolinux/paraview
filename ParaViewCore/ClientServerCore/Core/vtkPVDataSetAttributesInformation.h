@@ -20,8 +20,8 @@
 // to vtkDataSetAttributes.  That would eliminate all of the "Information"
 // in ParaView.
 
-#ifndef __vtkPVDataSetAttributesInformation_h
-#define __vtkPVDataSetAttributesInformation_h
+#ifndef vtkPVDataSetAttributesInformation_h
+#define vtkPVDataSetAttributesInformation_h
 
 #include "vtkPVClientServerCoreCoreModule.h" //needed for exports
 #include "vtkPVInformation.h"
@@ -39,6 +39,14 @@ public:
   static vtkPVDataSetAttributesInformation* New();
   vtkTypeMacro(vtkPVDataSetAttributesInformation, vtkPVInformation);
   void PrintSelf(ostream& os, vtkIndent indent);
+
+  // Description:
+  // Returns the field association to which the instance corresponds to.
+  // Returned value can be vtkDataObject::POINT, vtkDataObject::CELL,
+  // vtkDataObject::FIELD, etc i.e. vtkDataObject::FieldAssociations or
+  // vtkDataObject::AttributeTypes.
+  vtkGetMacro(FieldAssociation, int);
+  vtkSetMacro(FieldAssociation, int);
 
   // Description:
   // Transfer information about a single vtk data object into
@@ -101,6 +109,7 @@ protected:
   vtkCollection* ArrayInformation;
   // Standard cell attributes.
   short          AttributeIndices[vtkDataSetAttributes::NUM_ATTRIBUTES];
+  int FieldAssociation;
 
 private:
   bool SortArrays;

@@ -18,8 +18,8 @@
 // vtkSMProxyLocator is used to locate proxies referred to in state xmls (and
 // otherwise) when loading state files. 
 
-#ifndef __vtkSMProxyLocator_h
-#define __vtkSMProxyLocator_h
+#ifndef vtkSMProxyLocator_h
+#define vtkSMProxyLocator_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMObject.h"
@@ -67,6 +67,13 @@ public:
 
   virtual void UseSessionToLocateProxy(bool useSessionToo)
     { this->LocateProxyWithSessionToo = useSessionToo; }
+
+  // Description:
+  // For custom applications managing custom state loading, one can use this
+  // method to register proxies with locator to use  when LocateProxy()
+  // before attempting the standard route i.e. using the deserializer or
+  // session.
+  virtual void AssignProxy(vtkTypeUInt32 id, vtkSMProxy* proxy);
 
 //BTX
 protected:

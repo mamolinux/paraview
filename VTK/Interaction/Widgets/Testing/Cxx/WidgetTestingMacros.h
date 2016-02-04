@@ -1,35 +1,27 @@
 #ifndef __WidgetTestingMacros_h
 #define __WidgetTestingMacros_h
 
+#include <vtkAbstractTransform.h>
+#include <vtkActor.h>
+#include <vtkAssemblyPath.h>
+#include "vtkCamera.h"
 #include "vtkDebugLeaks.h"
-#include "vtkSmartPointer.h"
+#include <vtkFollower.h>
+#include <vtkInformation.h>
+#include <vtkLineWidget2.h>
 #include "vtkMath.h"
-
+#include <vtkMatrix4x4.h>
+#include <vtkPointHandleRepresentation2D.h>
+#include <vtkPointPlacer.h>
+#include <vtkPolyData.h>
+#include <vtkPropCollection.h>
+#include <vtkProperty2D.h>
+#include <vtkProperty.h>
+#include <vtkProp.h>
 #include "vtkRenderWindow.h"
 #include "vtkRenderWindowInteractor.h"
 #include "vtkRenderer.h"
-#include "vtkCamera.h"
-
-#include <vtkAssemblyPath.h>
-#include <vtkPropCollection.h>
-#include <vtkInformation.h>
-#include <vtkMatrix4x4.h>
-#include <vtkProp.h>
-#include <vtkActor.h>
-#include <vtkPointPlacer.h>
-
-#include <vtkPolyData.h>
-#include <vtkProperty.h>
-#include <vtkProperty2D.h>
-
-#include <vtkAbstractTransform.h>
-#include <vtkFollower.h>
-
-// to instantiate some variables for testing
-#include <vtkPointHandleRepresentation2D.h>
-#include <vtkLineWidget2.h>
-
-
+#include "vtkSmartPointer.h"
 
 /// tests basic vtkObject methods
 #define EXERCISE_BASIC_OBJECT_METHODS( object ) \
@@ -42,7 +34,7 @@
     object->Print( std::cout );  \
     std::cout << "Name of Class = " << object->GetClassName() << std::endl; \
     std::cout << "Name of Superclass = " << object->Superclass::GetClassName() << std::endl; \
-    }
+}
 
 /// test object by calling Set on the variable with false, true, 0, 1, On, Off
 #define TEST_SET_GET_BOOLEAN( object, variable ) \
@@ -497,7 +489,6 @@
 
 /// test vtkWidgetRepresentation methods
 #define EXERCISE_BASIC_REPRESENTATION_METHODS(className, object)   \
-    EXERCISE_BASIC_PROP_METHODS(className, object);                     \
     std::cout << "Creating a renderer and a default widget..." << std::endl; \
     vtkSmartPointer< vtkCamera > cam1 =  vtkSmartPointer< vtkCamera >::New(); \
     vtkSmartPointer< vtkRenderer > ren1 = vtkSmartPointer< vtkRenderer >::New(); \
@@ -547,14 +538,12 @@
     std::cout << "Trying to get back to init state for further testing." << std::endl; \
     object->SetPlaceFactor(0.5);                                        \
     object->SetHandleSize(0.05);                                        \
-    std::cout << "Done basic rep methods" << std::endl;
-
+    std::cout << "Done basic rep methods" << std::endl;                 \
+    EXERCISE_BASIC_PROP_METHODS(className, object);
 
 /// test vtkAngleRepresentation methods
 #define EXERCISE_BASIC_ANGLE_REPRESENTATION_METHODS(className, object)  \
   {                                                                     \
-    EXERCISE_BASIC_REPRESENTATION_METHODS(className, object); \
-                                                                        \
     vtkSmartPointer<vtkPointHandleRepresentation2D> phandle0 = vtkSmartPointer<vtkPointHandleRepresentation2D>::New(); \
     object->SetHandleRepresentation(phandle0);                           \
     object->InstantiateHandleRepresentation();                          \
@@ -622,6 +611,7 @@
                                                                         \
     double e[2] = {5.0, 1.0};                                           \
     object->CenterWidgetInteraction(e);                                 \
+    EXERCISE_BASIC_REPRESENTATION_METHODS(className, object);           \
   }
 
 /// test vtkBorderRepresentation methods
@@ -785,37 +775,39 @@
   {                                                                     \
     EXERCISE_BASIC_REPRESENTATION_METHODS(className, object);          \
                                                                         \
-    double pos[3];                                                      \
-    pos[0] = 0.1;                                                       \
-    pos[1] = -1.0;                                                      \
-    pos[2] = 3.6;                                                       \
+    double dpos[3], wpos[3];                                     \
+    wpos[0] = 0.1;                                                       \
+    wpos[1] = -1.0;                                                      \
+    wpos[2] = 3.6;                                                       \
+    dpos[0] = 25;                                                       \
+    dpos[1] = 50;                                                      \
+    dpos[2] = 0.0;                                                       \
     double pos2[3];                                                     \
     double *pos3;                                                       \
                                                                         \
-                                                                        \
     std::cout << "Testing SetWorldPosition" << std::endl;          \
                                                                         \
-    object->SetWorldPosition(pos);                                      \
+    object->SetWorldPosition(wpos);                                      \
     std::cout << "Testing GetWorldPosition" << std::endl;          \
     object->GetWorldPosition(pos2);                                     \
-    if (pos2[0] != pos[0] ||                                            \
-        pos2[1] != pos[1] ||                                            \
-        pos2[2] != pos[2])                                              \
+    if (pos2[0] != wpos[0] ||                                            \
+        pos2[1] != wpos[1] ||                                            \
+        pos2[2] != wpos[2])                                              \
       {                                                                 \
-      std::cerr << "Failure in Get WorldPosition pos2, expected " << pos[0] << ", " << pos[1] << ", " << pos[2] << ", instead got " << pos2[0] << ", " << pos2[1] << ", " << pos2[2] << std::endl; \
+      std::cerr << "Failure in Get WorldPosition pos2, expected " << wpos[0] << ", " << wpos[1] << ", " << wpos[2] << ", instead got " << pos2[0] << ", " << pos2[1] << ", " << pos2[2] << std::endl; \
       return EXIT_FAILURE;                                              \
       }                                                                 \
     pos3 = object->GetWorldPosition();                                  \
     if (!pos3)                                                          \
       {                                                                 \
-      std::cerr << "Failure in double * GetWorldPosition , expected " << pos[0] << ", " << pos[1] <<  ", " << pos[2] << ", instead got a null pointer." << std::endl; \
+      std::cerr << "Failure in double * GetWorldPosition , expected " << wpos[0] << ", " << wpos[1] <<  ", " << wpos[2] << ", instead got a null pointer." << std::endl; \
       return EXIT_FAILURE;                                              \
       }                                                                 \
-    if (pos3[0] != pos[0] ||                                            \
-        pos3[1] != pos[1] ||                                            \
-        pos3[2] != pos[2])                                              \
+    if (pos3[0] != wpos[0] ||                                            \
+        pos3[1] != wpos[1] ||                                            \
+        pos3[2] != wpos[2])                                              \
       {                                                                 \
-      std::cerr << "Failure in double * GetWorldyPosition , expected " << pos[0] << ", " << pos[1] <<  ", " << pos[2] << ", instead got " << pos3[0] << ", " << pos3[1] << ", " << pos3[2] << std::endl; \
+      std::cerr << "Failure in double * GetWorldyPosition , expected " << wpos[0] << ", " << wpos[1] <<  ", " << wpos[2] << ", instead got " << pos3[0] << ", " << pos3[1] << ", " << pos3[2] << std::endl; \
       return EXIT_FAILURE;                                              \
       }                                                                 \
     std::cout << "Done testing world position." << std::endl;           \
@@ -825,26 +817,26 @@
                                                                         \
     object->GetDisplayPosition(pos2);                                   \
     std::cout << "After GetDisplayPosition." << std::endl;              \
-    object->SetDisplayPosition(pos);                                    \
+    object->SetDisplayPosition(dpos);                                    \
     std::cout << "After SetDisplayPosition" << std::endl;               \
     object->GetDisplayPosition(pos2);                                   \
     std::cout << "After GetDisplayPosition second time." << std::endl;  \
-    if (pos2[0] != pos[0] ||                                            \
-        pos2[1] != pos[1])                                              \
+    if (pos2[0] != 0 ||                                                 \
+        pos2[1] != 0 )                                                  \
       {                                                                 \
-      std::cerr << "Failure in Get DisplayPosition pos2, expected " << pos[0] << ", " << pos[1] << ", instead got " << pos2[0] << ", " << pos2[1] << std::endl; \
+      std::cerr << "Failure in GetDisplayPosition pos2, expected (0,0) instead got " << pos2[0] << ", " << pos2[1] << std::endl; \
       return EXIT_FAILURE;                                              \
       }                                                                 \
     pos3 = object->GetDisplayPosition();                                \
     if (!pos3)                                                          \
       {                                                                 \
-      std::cerr << "Failure in double * GetDisplayPosition , expected " << pos[0] << ", " << pos[1] << ", instead got a null pointer." << std::endl; \
+      std::cerr << "Failure in double * GetDisplayPosition, expected (0,0) instead got a null pointer." << std::endl; \
       return EXIT_FAILURE;                                              \
       }                                                                 \
-    if (pos3[0] != pos[0] ||                                            \
-        pos3[1] != pos[1])                                              \
+    if (pos3[0] != 0 ||                                            \
+        pos3[1] != 0)                                              \
       {                                                                 \
-      std::cerr << "Failure in double * GetDisplayPosition , expected " << pos[0] << ", " << pos[1] << ", instead got " << pos3[0] << ", " << pos3[1] << std::endl; \
+      std::cerr << "Failure in double * GetDisplayPosition , expected (0,0) instead got " << pos3[0] << ", " << pos3[1] << std::endl; \
       return EXIT_FAILURE;                                              \
       }                                                                 \
     TEST_SET_GET_INT_RANGE(object, Tolerance, 2, 99);                   \

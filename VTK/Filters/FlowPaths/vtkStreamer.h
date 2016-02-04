@@ -47,14 +47,16 @@
 // .SECTION See Also
 // vtkStreamLine vtkDashedStreamLine vtkStreamPoints
 
-#ifndef __vtkStreamer_h
-#define __vtkStreamer_h
+#ifndef vtkStreamer_h
+#define vtkStreamer_h
 
 #include "vtkFiltersFlowPathsModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
 class vtkInitialValueProblemSolver;
 class vtkMultiThreader;
+
+#ifndef VTK_LEGACY_REMOVE
 
 #define VTK_INTEGRATE_FORWARD 0
 #define VTK_INTEGRATE_BACKWARD 1
@@ -234,10 +236,7 @@ protected:
     StreamArray();
     ~StreamArray()
       {
-        if (this->Array)
-          {
-          delete [] this->Array;
-          }
+        delete [] this->Array;
       };
     vtkIdType GetNumberOfPoints() {return this->MaxId + 1;};
     StreamPoint *GetStreamPoint(vtkIdType i) {return this->Array + i;};
@@ -335,4 +334,5 @@ inline const char *vtkStreamer::GetIntegrationDirectionAsString()
     }
 }
 
+#endif // VTK_LEGACY_REMOVE
 #endif

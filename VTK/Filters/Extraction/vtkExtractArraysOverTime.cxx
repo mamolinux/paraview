@@ -30,7 +30,6 @@
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
 #include "vtkOrderStatistics.h"
-#include "vtkOnePieceExtentTranslator.h"
 #include "vtkPointData.h"
 #include "vtkTable.h"
 #include "vtkSelection.h"
@@ -44,7 +43,7 @@
 #include <cassert>
 #include <map>
 #include <string>
-#include <vtksys/ios/sstream>
+#include <sstream>
 #include <vector>
 
 class vtkExtractArraysOverTime::vtkInternal
@@ -133,12 +132,8 @@ private:
   vtkSmartPointer<vtkDoubleArray> TimeArray;
 public:
   // List of ids selected for fast path.
-  std::vector<vtkIdType> FastPathIDs;
-  std::vector<unsigned int> FastPathCompositeIDs;
-  unsigned int FastPathIDIndex;
   vtkInternal()
     {
-    this->FastPathIDIndex = 0;
     this->NumberOfTimeSteps = 0;
     this->FieldType = 0;
     this->CurrentTimeIndex = 0;
@@ -167,21 +162,6 @@ public:
   // Description:
   // Add the output of the extract selection filter.
   void AddTimeStep(double time, vtkDataObject* data);
-
-  // Description:
-  // Add fast path timeline.
-  void AddFastPathTimevalues(double *times, int numValues)
-    {
-    if (this->NumberOfTimeSteps == numValues)
-      {
-      for (int cc=0; cc < numValues; cc++)
-        {
-        this->TimeArray->SetValue(cc, times[cc]);
-        }
-      }
-    }
-
-  void AddFastPathTimeline(vtkDataObject* data);
 
   // Description:
   // Collect the gathered timesteps into the output.
@@ -239,55 +219,6 @@ public:
     this->OutputGrids.clear();
     }
 };
-
-//----------------------------------------------------------------------------
-void vtkExtractArraysOverTime::vtkInternal::AddFastPathTimeline(
-  vtkDataObject* input)
-{
-  vtkFieldData* ifd = input->GetFieldData();
-
-  vtkIdType gid = this->FastPathIDs[this->FastPathIDIndex];
-  vtkKey key(0, gid);
-
-  int numFieldArrays = ifd->GetNumberOfArrays();
-  vtkValue* value = this->GetOutput(key, NULL);
-
-  // Set up the label using the GID.
-  vtksys_ios::ostringstream stream;
-  stream << "GlobalID: " << gid;
-  value->Label = stream.str();
-
-  vtkDataSetAttributes* outputAttributes = value->Output->GetRowData();
-
-  for (int j=0; j<numFieldArrays; j++)
-    {
-    vtkAbstractArray* inFieldArray = ifd->GetAbstractArray(j);
-    if (inFieldArray && inFieldArray->GetName())
-      {
-      vtkStdString fieldName = inFieldArray->GetName();
-      vtkStdString::size_type idx = fieldName.find("OverTime",0);
-      if (idx != vtkStdString::npos)
-        {
-        vtkStdString actualName = fieldName.substr(0, idx);
-        vtkAbstractArray *outArray = inFieldArray->NewInstance();
-        outArray->DeepCopy(inFieldArray);
-        outArray->SetName(actualName.c_str());
-        outputAttributes->AddArray(outArray);
-        outArray->Delete();
-        }
-      }
-    }
-
-  if (outputAttributes->GetNumberOfArrays() > 0)
-    {
-    // Mark all pts as valid.
-    value->ValidMaskArray->FillComponent(0, 1);
-    }
-
-  // Fast-path does not provide us with the point coordinate information, so
-  // we cannot provide that to the output.
-  value->PointCoordinatesArray = 0;
-}
 
 //----------------------------------------------------------------------------
 void vtkExtractArraysOverTime::vtkInternal::AddTimeStep(
@@ -376,7 +307,7 @@ void vtkExtractArraysOverTime::vtkInternal::AddTimeStepInternalForLocations(
 
     if (value->Label.empty())
       {
-      vtksys_ios::ostringstream stream;
+      std::ostringstream stream;
       stream << "(" << point[0] << ", " << point[1] << ", " << point[2] << ")";
       value->Label = stream.str();
       }
@@ -439,6 +370,7 @@ static void vtkExtractArraysAddColumnValue(
   arr->SetNumberOfTuples(1);
   arr->SetVariantValue(0, val);
   statSummary->AddColumn(arr);
+  arr->FastDelete();
 }
 
 //------------------------------------------------------------------------------
@@ -600,7 +532,7 @@ void vtkExtractArraysOverTime::vtkInternal::AddTimeStepInternalForQuery(
   // Determine the label to use for this block if none exists.
   if (value->Label.empty())
     {
-    vtksys_ios::ostringstream stream;
+    std::ostringstream stream;
     if (value->Label.empty())
       {
       if (composite_index != 0)
@@ -712,7 +644,7 @@ void vtkExtractArraysOverTime::vtkInternal::AddTimeStepInternal(
     // assigned.
     if (value->Label.empty())
       {
-      vtksys_ios::ostringstream stream;
+      std::ostringstream stream;
       if (this->ContentType == vtkSelectionNode::GLOBALIDS)
         {
         vtkIdTypeArray* gidsArray = vtkIdTypeArray::SafeDownCast(
@@ -754,7 +686,6 @@ void vtkExtractArraysOverTime::vtkInternal::AddTimeStepInternal(
 vtkExtractArraysOverTime::vtkInternal::vtkValue*
 vtkExtractArraysOverTime::vtkInternal::GetOutput(
   const vtkKey& key, vtkDataSetAttributes* inDSA)
-// NOTE; inDSA may be NULL (happens in case of FastPath)
 {
   MapType::iterator iter = this->OutputGrids.find(key);
 
@@ -848,9 +779,7 @@ vtkExtractArraysOverTime::vtkExtractArraysOverTime()
 
   this->Internal = new vtkInternal;
 
-  this->WaitingForFastPathData = false;
   this->IsExecuting = false;
-  this->UseFastPath = false;
 }
 
 //----------------------------------------------------------------------------
@@ -904,17 +833,6 @@ int vtkExtractArraysOverTime::RequestInformation(
     this->NumberOfTimeSteps = 0;
     }
 
-  // Check whether there is a fast-path option and if so, set our internal flag
-  if ( inInfo->Has(
-        vtkStreamingDemandDrivenPipeline::FAST_PATH_FOR_TEMPORAL_DATA()) )
-    {
-    this->UseFastPath = true;
-    }
-  else
-    {
-    this->UseFastPath = false;
-    }
-
   // The output of this filter does not contain a specific time, rather
   // it contains a collection of time steps. Also, this filter does not
   // respond to time requests. Therefore, we remove all time information
@@ -929,11 +847,6 @@ int vtkExtractArraysOverTime::RequestInformation(
     outInfo->Remove(vtkStreamingDemandDrivenPipeline::TIME_RANGE());
     }
 
-  /*
-   * This filter is no longer producing rectilinear grid, instead it is
-   * producing a multiblock of rectilinear grids. That being the case, we do not
-   * need any specific extent translation
-   */
   return 1;
 }
 
@@ -954,36 +867,6 @@ int vtkExtractArraysOverTime::RequestUpdateExtent(
     inInfo1->Set(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEP(), timeReq);
     }
 
-  if (this->UseFastPath && this->Internal->FastPathIDs.size() > 0 &&
-    this->IsExecuting)
-    {
-    // Create a key for the selected id
-    inInfo1->Set(vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_ID(),
-                  this->Internal->FastPathIDs[this->Internal->FastPathIDIndex]);
-
-    // Create a key for the data type
-    if (this->FieldType == vtkSelectionNode::CELL)
-      {
-      inInfo1->Set(vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_TYPE(),
-                   "CELL");
-      }
-    else if(this->FieldType == vtkSelectionNode::POINT)
-      {
-      inInfo1->Set(vtkStreamingDemandDrivenPipeline::FAST_PATH_OBJECT_TYPE(),
-                   "POINT");
-      }
-
-    // Create a key for the type of id
-    assert(this->ContentType == vtkSelectionNode::GLOBALIDS);
-    inInfo1->Set(vtkStreamingDemandDrivenPipeline::FAST_PATH_ID_TYPE(),
-      "GLOBAL");
-    this->WaitingForFastPathData = true;
-    }
-
-  /* Again, extent related stuff is no longer relevant since we are not
-   * producing rectilinear grid as the output, instead it is multiblock.
-   */
-
   return 1;
 }
 
@@ -999,12 +882,6 @@ int vtkExtractArraysOverTime::RequestData(
     return 0;
     }
 
-  if (!inputVector[1]->GetInformationObject(0))
-    {
-    return 1;
-    }
-
-
   // get the output data object
   vtkInformation* outInfo = outputVector->GetInformationObject(0);
 
@@ -1012,22 +889,14 @@ int vtkExtractArraysOverTime::RequestData(
   if (!this->IsExecuting)
     {
     vtkInformation* inInfo2 = inputVector[1]->GetInformationObject(0);
-    vtkSelection* selection = vtkSelection::GetData(inInfo2);
+    vtkSelection* selection = this->GetSelection(inInfo2);
+    if (!selection)
+      {
+      return 1;
+      }
     if (!this->DetermineSelectionType(selection))
       {
       return 0;
-      }
-
-    // Only GLOBALIDS based selection support fast path.
-    if (this->ContentType != vtkSelectionNode::GLOBALIDS)
-      {
-      this->UseFastPath = false;
-      }
-    // Only point or cell data is supported for fast path.
-    if (this->FieldType != vtkSelectionNode::POINT &&
-      this->FieldType != vtkSelectionNode::CELL)
-      {
-      this->UseFastPath = false;
       }
 
     // Tell the pipeline to start looping.
@@ -1040,53 +909,6 @@ int vtkExtractArraysOverTime::RequestData(
     this->Error = vtkExtractArraysOverTime::NoError;
 
     this->IsExecuting = true;
-    this->Internal->FastPathIDIndex = 0;
-    }
-
-  if (this->UseFastPath)
-    {
-    // Have we already sent our fast-path information upstream and are waiting
-    // for the actual data?
-    if (this->WaitingForFastPathData)
-      {
-      this->Internal->AddFastPathTimeline(vtkDataObject::GetData(inputVector[0], 0));
-      this->Internal->FastPathIDIndex++;
-      if (this->Internal->FastPathIDIndex >= this->Internal->FastPathIDs.size())
-        {
-        // Done with fast path.
-        this->PostExecute(request, inputVector, outputVector);
-        this->WaitingForFastPathData = false;
-        }
-      return 1;
-      }
-    else
-      {
-      // For fast path, we need to explicitly tell initialize the timestep
-      // values. In the regular case, the time value for each step is gotten
-      // from the data.
-      double *inTimes = inputVector[0]->GetInformationObject(0)->Get(
-        vtkStreamingDemandDrivenPipeline::TIME_STEPS());
-      int size = inputVector[0]->GetInformationObject(0)->Length(
-        vtkStreamingDemandDrivenPipeline::TIME_STEPS());
-      if (inTimes)
-        {
-        this->Internal->AddFastPathTimevalues(inTimes, size);
-        }
-
-      // Grab the selected id (either an index, or global id)
-      // from the input selection.
-      if (!this->UpdateFastPathIDs(inputVector, outInfo))
-        {
-        vtkWarningMacro("Could not generate the fast path request correctly. "
-                        "Fast path option failed. Reverting to standard "
-                        "algorithm.");
-        this->UseFastPath = false;
-        }
-      else
-        {
-        return 1;
-        }
-      }
     }
 
   // If we get here, there is no fast-path option available.
@@ -1112,8 +934,6 @@ void vtkExtractArraysOverTime::PostExecute(
   request->Remove(vtkStreamingDemandDrivenPipeline::CONTINUE_EXECUTING());
   this->CurrentTimeIndex = 0;
   this->IsExecuting = false;
-  this->Internal->FastPathIDs.clear();
-  this->Internal->FastPathCompositeIDs.clear();
 
 //switch (this->Error)
 //  {
@@ -1139,13 +959,7 @@ void vtkExtractArraysOverTime::ExecuteAtTimeStep(
   vtkInformation *selInfo = inputVector[1]->GetInformationObject(0);
 
   vtkDataObject* input = vtkDataObject::GetData(inInfo);
-  vtkSelection* selInput = vtkSelection::GetData(selInfo);
-
-  vtkDataObject* inputClone = input->NewInstance();
-  inputClone->ShallowCopy(input);
-
-  vtkSelection* selInputClone = selInput->NewInstance();
-  selInputClone->ShallowCopy(selInput);
+  vtkSelection* selInput = this->GetSelection(selInfo);
 
   vtkExtractSelection* filter = this->SelectionExtractor;
   if (!filter)
@@ -1156,8 +970,8 @@ void vtkExtractArraysOverTime::ExecuteAtTimeStep(
     }
   filter->SetPreserveTopology(0);
   filter->SetUseProbeForLocations(1);
-  filter->SetInputData(0, inputClone);
-  filter->SetInputData(1, selInputClone);
+  filter->SetInputData(0, input);
+  filter->SetInputData(1, selInput);
 
   vtkDebugMacro(<< "Preparing subfilter to extract from dataset");
   //pass all required information to the helper filter
@@ -1191,194 +1005,9 @@ void vtkExtractArraysOverTime::ExecuteAtTimeStep(
   this->Internal->AddTimeStep(time_step, output);
 
   output->Delete();
-  inputClone->Delete();
-  selInputClone->Delete();
 
   this->UpdateProgress(
     static_cast<double>(this->CurrentTimeIndex)/this->NumberOfTimeSteps);
-}
-
-/*
-//----------------------------------------------------------------------------
-void vtkExtractArraysOverTime::CollectFastPathInput(vtkDataObject* input)
-{
-  vtkDataSetAttributes* inputAttributes = 0;
-  vtkDataSetAttributes* outputAttributes = 0;
-  vtkFieldData *ifd = input->GetFieldData();
-  int numFieldArrays = ifd->GetNumberOfArrays();
-  int numArrays = 0;
-
-  // Get the right attribute and number of elements
-  switch (this->FieldType)
-    {
-    case vtkSelectionNode::CELL:
-      inputAttributes = input->GetCellData();
-      break;
-
-    case vtkSelectionNode::POINT:
-      inputAttributes = input->GetPointData();
-      break;
-    default:
-      vtkErrorMacro("FieldType not supported.");
-      return;
-    }
-
-  if (numFieldArrays > 0)
-    {
-    }
-  else
-    {
-
-    }
-
-  vtkTable* output = vtkTable::New();
-
-  outputAttributes = output->GetPointData();
-
-  if(!inputAttributes || !outputAttributes)
-    {
-    vtkErrorMacro("Unsupported field type.");
-    return;
-    }
-
-  for (int j=0; j<numFieldArrays; j++)
-    {
-    vtkDataArray* inFieldArray = ifd->GetArray(j);
-    if (inFieldArray &&
-        inFieldArray->GetName() &&
-        !inFieldArray->IsA("vtkIdTypeArray"))
-      {
-      vtkStdString fieldName = inFieldArray->GetName();
-      vtkStdString::size_type idx = fieldName.find("OverTime",0);
-      if(idx != vtkStdString::npos)
-        {
-        vtkStdString actualName = fieldName.substr(0,idx);
-        vtkDataArray *outArray =
-              outputAttributes->GetArray(actualName.c_str());
-        outArray->SetNumberOfTuples(inFieldArray->GetNumberOfTuples());
-        numArrays++;
-        for(vtkIdType i=0; i<inFieldArray->GetNumberOfComponents(); i++)
-          {
-          outArray->CopyComponent(i,inFieldArray,i);
-          }
-        }
-      }
-    }
-
-  // Copy the time steps to the output
-  if (inputAttributes->GetArray("Time"))
-    {
-    for(int m=0; m<this->NumberOfTimeSteps; m++)
-      {
-      outputAttributes->GetArray("TimeData")->SetTuple1(m,m);
-      }
-    }
-  else
-    {
-    for(int m=0; m<this->NumberOfTimeSteps; m++)
-      {
-      outputAttributes->GetArray("Time")->SetTuple1(m,m);
-      }
-    }
-
-  vtkUnsignedCharArray* validPts =
-    vtkUnsignedCharArray::SafeDownCast(
-      output->GetPointData()->GetArray("vtkValidPointMask"));
-
-  // if no valid field arrays were found, which would happen if the reader
-  // did not have the requested data, set validity to 0, otherwise 1.
-  int validity = numArrays ? 1 : 0;
-  validPts->FillComponent(0,validity);
-}
-*/
-
-//----------------------------------------------------------------------------
-// Internal method that recursively builds the list of ids to extract for the
-// fast-path.
-static bool vtkUpdateFastPathIDsInternal(
-  vtkSelection* selection, int piece,
-  std::vector<vtkIdType>& ids,
-  std::vector<unsigned int>& cids)
-{
-  if (!selection)
-    {
-    return true;
-    }
-
-  for (unsigned int n = 0; n < selection->GetNumberOfNodes(); n++)
-    {
-    vtkSelectionNode* node = selection->GetNode(n);
-    vtkInformation* selProperties = node->GetProperties();
-
-    if (selProperties->Has(vtkSelectionNode::PROCESS_ID()) &&
-      piece != selProperties->Get(vtkSelectionNode::PROCESS_ID()) &&
-      selProperties->Get(vtkSelectionNode::PROCESS_ID()) != -1)
-      {
-      // Not the piece we are concerned with. Ignore.
-      continue;
-      }
-
-    unsigned int composite_index = 0;
-    if (selProperties->Has(vtkSelectionNode::COMPOSITE_INDEX()))
-      {
-      composite_index = static_cast<unsigned int>(
-        selProperties->Get(vtkSelectionNode::COMPOSITE_INDEX()));
-      }
-
-    vtkIdTypeArray* idArray = vtkIdTypeArray::SafeDownCast(
-      node->GetSelectionList());
-    if (!idArray || idArray->GetNumberOfTuples() == 0)
-      {
-      // "Empty selection";
-      continue;
-      }
-
-    vtkIdType numValues = idArray->GetNumberOfTuples();
-    for (vtkIdType cc=0; cc < numValues; cc++)
-      {
-      vtkIdType selectedId = idArray->GetValue(cc);
-      ids.push_back(selectedId);
-      cids.push_back(composite_index);
-      }
-    }
-
-  return true;
-}
-
-//----------------------------------------------------------------------------
-// Returns index or global id depending on the selection type.
-bool vtkExtractArraysOverTime::UpdateFastPathIDs(vtkInformationVector** inputV,
-  vtkInformation* outInfo)
-{
-  this->Internal->FastPathIDs.clear();
-  this->Internal->FastPathCompositeIDs.clear();
-
-  int piece = 0;
-  if (outInfo->Has(
-        vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER()))
-    {
-    piece = outInfo->Get(
-      vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER());
-    }
-
-  vtkInformation* inInfo2 = inputV[1]->GetInformationObject(0);
-  vtkSelection* selection = vtkSelection::GetData(inInfo2);
-
-  if ((this->ContentType == vtkSelectionNode::INDICES) ||
-    (this->ContentType == vtkSelectionNode::GLOBALIDS))
-    {
-    bool status = ::vtkUpdateFastPathIDsInternal(selection, piece,
-      this->Internal->FastPathIDs,
-      this->Internal->FastPathCompositeIDs);
-    if (this->ContentType == vtkSelectionNode::GLOBALIDS)
-      {
-      // composite ids are not needed for global ids.
-      this->Internal->FastPathCompositeIDs.clear();
-      }
-    return status;
-    }
-
-  return false;
 }
 
 //----------------------------------------------------------------------------
@@ -1408,4 +1037,9 @@ int vtkExtractArraysOverTime::DetermineSelectionType(vtkSelection* sel)
   this->ContentType = contentType;
   this->FieldType = fieldType;
   return 1;
+}
+//----------------------------------------------------------------------------
+vtkSelection* vtkExtractArraysOverTime::GetSelection(vtkInformation* info)
+{
+  return vtkSelection::GetData(info);
 }

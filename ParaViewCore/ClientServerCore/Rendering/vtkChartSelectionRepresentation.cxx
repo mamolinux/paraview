@@ -28,7 +28,7 @@
 #include "vtkSelectionSerializer.h"
 
 #include <assert.h>
-#include <vtksys/ios/sstream>
+#include <sstream>
 
 vtkStandardNewMacro(vtkChartSelectionRepresentation);
 //----------------------------------------------------------------------------
@@ -61,9 +61,9 @@ bool vtkChartSelectionRepresentation::AddToView(vtkView* view)
   vtkPVContextView* pvview = vtkPVContextView::SafeDownCast(view);
   if (pvview)
     {
-    this->View = pvview;
+    this->ContextView = pvview;
     this->EnableServerSideRendering = pvview->InTileDisplayMode();
-    return true;
+    return this->Superclass::AddToView(view);
     }
   return false;
 }
@@ -71,11 +71,11 @@ bool vtkChartSelectionRepresentation::AddToView(vtkView* view)
 //----------------------------------------------------------------------------
 bool vtkChartSelectionRepresentation::RemoveFromView(vtkView* view)
 {
-  if (view == this->View.GetPointer())
+  if (view == this->ContextView.GetPointer())
     {
-    this->View = NULL;
+    this->ContextView = NULL;
     this->EnableServerSideRendering = false;
-    return true;
+    return this->Superclass::RemoveFromView(view);
     }
   return false;
 }
@@ -105,8 +105,19 @@ int vtkChartSelectionRepresentation::RequestData(vtkInformation* request,
     vtkSelection* inputSelection = vtkSelection::GetData(inputVector[0], 0);
     assert(inputSelection);
 
+    vtkNew<vtkSelection> clone;
+    clone->ShallowCopy(inputSelection);
+
+    // map data-selection to view. We do this here so that the mapping logic is
+    // called on the processes that have the input data (which may come in
+    // handy at some point).
+    if (this->ChartRepresentation->MapSelectionToView(clone.GetPointer()) == false)
+      {
+      clone->Initialize();
+      }
+
     vtkNew<vtkSelectionDeliveryFilter> courier;
-    courier->SetInputDataObject(inputSelection);
+    courier->SetInputDataObject(clone.GetPointer());
     courier->Update();
     localSelection = vtkSelection::SafeDownCast(courier->GetOutputDataObject(0));
 
@@ -122,8 +133,8 @@ int vtkChartSelectionRepresentation::RequestData(vtkInformation* request,
         vtkMultiProcessController* controller = pm->GetGlobalController();
         if (myId == 0)
           {
-          vtksys_ios::ostringstream res;
-          vtkSelectionSerializer::PrintXML(res, vtkIndent(), 1, inputSelection);
+          std::ostringstream res;
+          vtkSelectionSerializer::PrintXML(res, vtkIndent(), 1, clone.GetPointer());
 
           // Send the size of the string.
           int size = static_cast<int>(res.str().size());
@@ -133,7 +144,7 @@ int vtkChartSelectionRepresentation::RequestData(vtkInformation* request,
           controller->Broadcast(
             const_cast<char*>(res.str().c_str()), size, 0);
 
-          localSelection = inputSelection;
+          localSelection = clone.GetPointer();
           }
         else
           {
@@ -162,9 +173,9 @@ int vtkChartSelectionRepresentation::RequestData(vtkInformation* request,
     localSelection = vtkSelection::SafeDownCast(courier->GetOutputDataObject(0));
     }
 
-  if (this->View)
+  if (this->ContextView)
     {
-    this->View->SetSelection(this->ChartRepresentation, localSelection);
+    this->ContextView->SetSelection(this->ChartRepresentation, localSelection);
     }
 
   return this->Superclass::RequestData(request, inputVector, outputVector);

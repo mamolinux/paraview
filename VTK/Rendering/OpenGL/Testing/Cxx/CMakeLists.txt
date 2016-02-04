@@ -1,255 +1,77 @@
-<<<<<<< HEAD
-SET(RenderingTests
-=======
-vtk_add_test_cxx(NO_DATA NO_VALID
->>>>>>> upstream/4.1.0+dfsg+1
-  otherCoordinate.cxx
-  TestPriorityStreaming.cxx
-  )
-
 INCLUDE_DIRECTORIES(
   ${CMAKE_CURRENT_BINARY_DIR}
   ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+include(vtkOpenGL)
+
 # For tests that actually use a vtkRenderWindow
-<<<<<<< HEAD
-SET(RenderingTestsWithArguments
-=======
-vtk_add_test_cxx(
->>>>>>> upstream/4.1.0+dfsg+1
+vtk_add_test_cxx(${vtk-module}CxxTests render_window_tests
   LoadOpenGLExtension.cxx
-  TestActorLightingFlag.cxx
-  TestAnimationScene.cxx
-  TestBackfaceCulling.cxx
-  TestBlurAndSobelPasses.cxx
-  TestDynamic2DLabelMapper.cxx
-<<<<<<< HEAD
-  TestFBO.cxx
-=======
   TestFBO.cxx,NO_VALID
->>>>>>> upstream/4.1.0+dfsg+1
-  TestFollowerPicking.cxx
-  TestGaussianBlurPass.cxx
-  TestGlyph3DMapper.cxx
-  TestGlyph3DMapperMasking.cxx
-  TestGlyph3DMapperOrientationArray.cxx
-  TestGlyph3DMapperPicking.cxx
-<<<<<<< HEAD
-  TestGPUInfo.cxx
-  TestGradientBackground.cxx
-  TestHomogeneousTransformOfActor.cxx
-  TestImageStack.cxx
-  TestInteractorStyleImageProperty.cxx
-  TestInteractorTimers.cxx
-=======
   TestGPUInfo.cxx,NO_VALID
-  TestGradientBackground.cxx
-  TestHomogeneousTransformOfActor.cxx
-  TestImageResliceMapperAlpha.cxx
-  TestImageResliceMapperBackground.cxx
-  TestImageResliceMapperInterpolation.cxx
-  TestImageResliceMapperOffAxis.cxx
-  TestImageResliceMapperOrient3D.cxx
-  TestImageResliceMapperSlab.cxx
-  TestImageSliceMapperAlpha.cxx
-  TestImageSliceMapperBackground.cxx
-  TestImageSliceMapperOrient2D.cxx
-  TestImageSliceMapperOrient3D.cxx
-  TestImageSliceMapperInterpolation.cxx
-  TestImageStack.cxx
-  TestInteractorStyleImageProperty.cxx,NO_VALID
-  TestInteractorTimers.cxx,NO_VALID
->>>>>>> upstream/4.1.0+dfsg+1
-  TestLabelPlacer.cxx
-  TestLabelPlacer2D.cxx
-  TestLabelPlacerCoincidentPoints.cxx
-  TestLabelPlacementMapper2D.cxx
-  TestLabelPlacementMapperCoincidentPoints.cxx
-  TestLightActor.cxx
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-  TestManyActors.cxx
-=======
-  TestLODActor.cxx,NO_VALID
-  TestManyActors.cxx,NO_VALID
   TestMonitors.cxx,NO_VALID
->>>>>>> upstream/4.1.0
-=======
-  TestManyActors.cxx
->>>>>>> 4.0b
-=======
-  TestLODActor.cxx,NO_VALID
-  TestManyActors.cxx,NO_VALID
-  TestMonitors.cxx,NO_VALID
->>>>>>> upstream/4.1.0+dfsg+1
-  TestOffAxisStereo.cxx
-  TestOrderedTriangulator.cxx
-  TestOpacity.cxx
-  TestOpenGLPolyDataMapper.cxx
-  TestOSConeCxx.cxx
-  TestPolygonSelection.cxx
-<<<<<<< HEAD
-  TestPOVExporter.cxx
-=======
   TestPOVExporter.cxx,NO_VALID
->>>>>>> upstream/4.1.0+dfsg+1
-  TestResetCameraVerticalAspectRatio.cxx
-  TestResetCameraVerticalAspectRatioParallel.cxx
+  TestScalarsToColorsPainter.cxx
   TestSetImageOrientation.cxx
-  TestSobelGradientMagnitudePass.cxx
-<<<<<<< HEAD
-  TestShadowMapPass.cxx
-=======
->>>>>>> upstream/4.1.0+dfsg+1
-  TestTextActorAlphaBlending.cxx
-  TestTextActorDepthPeeling.cxx
-  TestTextActor3DAlphaBlending.cxx
-  TestTextActor3DDepthPeeling.cxx
-  TestTexturedBackground.cxx
-<<<<<<< HEAD
-  TestTextureSize.cxx
-=======
-  TestTextureSize.cxx,NO_VALID
->>>>>>> upstream/4.1.0+dfsg+1
   TestTDx.cxx
-  TestTilingCxx.cxx
-  TestTransformCoordinateUseDouble.cxx
-  TestTranslucentLUTAlphaBlending.cxx
-  TestTranslucentLUTDepthPeeling.cxx
-  TestTranslucentLUTDepthPeelingPass.cxx
-  TestTranslucentLUTTextureAlphaBlending.cxx
-  TestTranslucentLUTTextureDepthPeeling.cxx
+  TestValuePainter.cxx,NO_VALID
+  TestValuePasses.cxx
+  TestRenderToImage.cxx
   )
-<<<<<<< HEAD
-
-if(APPLE)
-  list(REMOVE_ITEM RenderingTestsWithArguments TestShadowMapPass.cxx)
-endif()
-
-if(WIN32 AND NOT VTK_USE_X)
-  set(RenderingTestsWithArguments
-    ${RenderingTestsWithArguments}
-    TestWin32OpenGLRenderWindow.cxx
-    )
-=======
+vtk_add_test_cxx(${vtk-module}CxxTests render_window_tests
+  TestScalarsToColorsPainterFieldDataCells,TestScalarsToColorsPainterFieldData.cxx -1
+  )
+vtk_add_test_cxx(${vtk-module}CxxTests render_window_tests
+  TestScalarsToColorsPainterFieldDataTuple,TestScalarsToColorsPainterFieldData.cxx 50
+  )
+vtk_add_test_cxx(${vtk-module}CxxTests render_window_tests
+  TestBlurAndSobelPasses.cxx
+  #TestGaussianBlurPass.cxx # Missing symbol checking for Mesa bug
+  TestLightActor.cxx
+  TestSobelGradientMagnitudePass.cxx)
 if(NOT APPLE)
-  vtk_add_test_cxx(TestShadowMapPass.cxx)
+  vtk_add_test_cxx(${vtk-module}CxxTests render_window_tests
+    TestShadowMapPass.cxx)
 endif()
 
 if(WIN32 AND NOT VTK_USE_X)
-  vtk_add_test_cxx(TestWin32OpenGLRenderWindow.cxx NO_VALID)
->>>>>>> upstream/4.1.0+dfsg+1
+  vtk_add_test_cxx(${vtk-module}CxxTests render_window_tests
+    TestWin32OpenGLRenderWindow.cxx NO_VALID)
 endif()
 
-include_directories(${OPENGL_INCLUDE_DIR})
-
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 4.0b
-if(VTK_DATA_ROOT)
-  set(RenderingTestsWithArguments
-    ${RenderingTestsWithArguments}
-    TestAreaSelections.cxx
-    TestGlyph3DMapperArrow.cxx
-    TestLODActor.cxx
-    TestMultiblockDisplayProperties.cxx
-    TestMultiTexturing.cxx
-    TestMultiTexturingTransform.cxx
-    TestImageResliceMapperAlpha.cxx
-    TestImageResliceMapperBackground.cxx
-    TestImageResliceMapperBorder.cxx
-    TestImageResliceMapperInterpolation.cxx
-    TestImageResliceMapperOffAxis.cxx
-    TestImageResliceMapperOrient3D.cxx
-    TestImageResliceMapperSlab.cxx
-    TestImageSliceMapperAlpha.cxx
-    TestImageSliceMapperBackground.cxx
-    TestImageSliceMapperBorder.cxx
-    TestImageSliceMapperOrient2D.cxx
-    TestImageSliceMapperOrient3D.cxx
-    TestImageSliceMapperInterpolation.cxx
-    TestScalarBar.cxx
-    TestScenePicker.cxx
-    TestTextureRGBA.cxx
-    TestTextureRGBADepthPeeling.cxx
-    TestTranslucentImageActorAlphaBlending.cxx
-    TestTranslucentImageActorDepthPeeling.cxx
-    TestTStripsColorsTCoords.cxx
-    TestTStripsNormalsColorsTCoords.cxx
-    TestTStripsNormalsTCoords.cxx
-    TestTStripsTCoords.cxx
-    )
-endif()
-
-if(VTK_USE_DISPLAY AND VTK_DATA_ROOT)
-  set(RenderingTestsWithArguments
-    ${RenderingTestsWithArguments}
-    RenderNonFinite.cxx
-    SurfacePlusEdges.cxx
-    TestLabelPlacementMapper.cxx
-    )
-endif()
-<<<<<<< HEAD
-=======
-=======
->>>>>>> upstream/4.1.0+dfsg+1
-vtk_add_test_cxx(
-  TestAreaSelections.cxx
-  TestGlyph3DMapperArrow.cxx
+vtk_add_test_cxx(${vtk-module}CxxTests ogl_tests
+  TestScenePicker.cxx,NO_VALID
   TestMultiblockDisplayProperties.cxx
   TestMultiTexturing.cxx
-  TestMultiTexturingTransform.cxx
-  TestImageSliceMapperBorder.cxx
-  TestImageResliceMapperBorder.cxx
-  TestScalarBar.cxx
-  TestScenePicker.cxx,NO_VALID
-  TestTextureRGBA.cxx
-  TestTextureRGBADepthPeeling.cxx
-  TestTranslucentImageActorAlphaBlending.cxx
-  TestTranslucentImageActorDepthPeeling.cxx
-  TestTStripsColorsTCoords.cxx
-  TestTStripsNormalsColorsTCoords.cxx
-  TestTStripsNormalsTCoords.cxx
-  TestTStripsTCoords.cxx
-  RenderNonFinite.cxx
-  SurfacePlusEdges.cxx
-  TestLabelPlacementMapper.cxx
-  )
-<<<<<<< HEAD
->>>>>>> upstream/4.1.0
-=======
->>>>>>> 4.0b
-
-set(VTK_USE_GLSL_SHADERS TRUE)
-if(VTK_USE_GLSL_SHADERS)
-  # Tests testing GLSL Shaders.
-  set(RenderingTestsWithArguments
-    ${RenderingTestsWithArguments}
-=======
+  TestMultiTexturingTransform.cxx)
 
 set(VTK_USE_GLSL_SHADERS FALSE)
 if(VTK_USE_GLSL_SHADERS)
   # Tests testing GLSL Shaders.
-  vtk_add_test_cxx(
->>>>>>> upstream/4.1.0+dfsg+1
+  vtk_add_test_cxx(${vtk-module}CxxTests glsl_tests
     TestGenericVertexAttributesGLSLCxx.cxx
     TestGenericVertexAttributesGLSLAlphaBlending.cxx
     TestGenericVertexAttributesGLSLDepthPeelingPass.cxx
     )
+  list(APPEND ogl_tests
+    ${glsl_tests})
 endif()
 
-<<<<<<< HEAD
-create_test_sourcelist(Tests ${vtk-module}CxxTests.cxx
-  ${RenderingTests};${RenderingTestsWithArguments}
-  EXTRA_INCLUDE vtkTestDriver.h
-  )
-=======
-vtk_test_cxx_executable(${vtk-module}CxxTests)
->>>>>>> upstream/4.1.0+dfsg+1
+set(all_tests
+  ${render_window_tests}
+  ${ogl_tests})
+vtk_test_cxx_executable(${vtk-module}CxxTests all_tests)
+# LoadOpenGLExtension and TestGenericVertexAttributesGLSLDepthPeelingPass
+# requires OpenGL
+vtk_opengl_link(${vtk-module}CxxTests)
+
+if (WIN32 AND NOT VTK_USE_X)
+  # This test should not take more than 5 seconds.
+  set_tests_properties(${vtk-module}Cxx-TestWin32OpenGLRenderWindow
+    PROPERTIES
+      TIMEOUT 5)
+endif ()
 
 set(TEST_FBO_IMPLEMENTATION_EXE
   TestFBOImplementation)
@@ -266,59 +88,10 @@ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/TestFBOInclude.h.in
 # test.
 vtk_module_test_executable(TestFBOImplementation
   TestFBOImplementation.cxx)
-<<<<<<< HEAD
-target_link_libraries(TestFBOImplementation
-  vtkRenderingOpenGL ${OPENGL_gl_LIBRARY})
-
-if(VTK_OPENGL_HAS_OSMESA AND OSMESA_LIBRARY)
-  target_link_libraries(TestFBOImplementation ${OSMESA_LIBRARY})
-endif()
-
-vtk_module_test_executable(${vtk-module}CxxTests ${Tests})
-
-if(VTK_OPENGL_HAS_OSMESA AND OSMESA_LIBRARY)
-  target_link_libraries(${vtk-module}CxxTests ${OSMESA_LIBRARY})
-endif()
-
-set(TestsToRun ${Tests})
-list(REMOVE_ITEM TestsToRun ${vtk-module}CxxTests.cxx)
-
-# Add all the executables
-foreach(test ${RenderingTests})
-  get_filename_component(TName ${test} NAME_WE)
-  add_test(NAME ${vtk-module}Cxx-${TName}
-    COMMAND ${vtk-module}CxxTests ${TName}
-      -T ${VTK_TEST_OUTPUT_DIR}
-    )
-endforeach()
-
-foreach(test ${RenderingTestsWithArguments})
-  get_filename_component(TName ${test} NAME_WE)
-  if(VTK_DATA_ROOT)
-    add_test(NAME ${vtk-module}Cxx-${TName}
-      COMMAND ${vtk-module}CxxTests ${TName}
-        -D ${VTK_DATA_ROOT}
-        -T ${VTK_TEST_OUTPUT_DIR}
-        -V Baseline/Rendering/${TName}.png)
-  else()
-    add_test(NAME ${vtk-module}Cxx-${TName}
-      COMMAND ${vtk-module}CxxTests ${TName}
-        -T ${VTK_TEST_OUTPUT_DIR}
-      )
-  endif()
-endforeach()
-
-=======
+vtk_opengl_link(TestFBOImplementation)
 target_link_libraries(TestFBOImplementation LINK_PRIVATE
-  vtkRenderingOpenGL ${OPENGL_gl_LIBRARY})
+                      vtkRenderingOpenGL)
 
-if(VTK_OPENGL_HAS_OSMESA AND OSMESA_LIBRARY)
-  target_link_libraries(TestFBOImplementation LINK_PRIVATE ${OSMESA_LIBRARY})
-endif()
-
-if(VTK_OPENGL_HAS_OSMESA AND OSMESA_LIBRARY)
-  target_link_libraries(${vtk-module}CxxTests LINK_PRIVATE ${OSMESA_LIBRARY})
-endif()
 
 >>>>>>> upstream/4.1.0+dfsg+1
 # Add other odd tests or executables
@@ -328,23 +101,18 @@ foreach(exe
   VTKBenchMark
   )
   add_executable(${exe} ${exe}.cxx)
-  target_link_libraries(${exe}
+  vtk_opengl_link(${exe})
+  target_link_libraries(${exe} LINK_PRIVATE
     vtkRenderingOpenGL
-    vtkRenderingFreeTypeOpenGL
     vtkInteractionStyle
     vtkImagingSources
     vtkImagingGeneral
 <<<<<<< HEAD
 =======
     vtkFiltersSources
->>>>>>> upstream/4.1.0+dfsg+1
-    vtkIOCore
-    ${OPENGL_gl_LIBRARY})
-  if(APPLE)
-    target_link_libraries(${exe} "-framework GLUT")
-  endif()
-  if(VTK_OPENGL_HAS_OSMESA AND OSMESA_LIBRARY)
-    target_link_libraries(${exe} ${OSMESA_LIBRARY})
+    vtkIOCore)
+  if(APPLE AND NOT VTK_USE_OSMESA)
+    target_link_libraries(${exe} LINK_PRIVATE "-framework GLUT")
   endif()
 endforeach()
 
@@ -353,12 +121,3 @@ if(VTK_USE_GLSL_SHADERS)
     ${vtk-module}Cxx-TestGenericVertexAttributesGLSLDepthPeelingPass
     PROPERTIES FAIL_REGULAR_EXPRESSION "ERROR:.*vtkOpenGLProperty.*Couldn't build the shader program. At this point , it can be an error in a shader or a driver bug.")
 endif()
-
-set_tests_properties(${vtk-module}Cxx-TestOpacity
-  PROPERTIES TIMEOUT 70)
-set_tests_properties(${vtk-module}Cxx-TestTextureSize
-<<<<<<< HEAD
-  PROPERTIES TIMEOUT 90)
-=======
-  PROPERTIES TIMEOUT 300)
->>>>>>> upstream/4.1.0+dfsg+1

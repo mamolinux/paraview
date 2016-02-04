@@ -7,11 +7,11 @@
   All rights reserved.
   See Copyright.txt or http://www.kitware.com/Copyright.htm for details.
 
-  This software is distributed WITHOUT ANY WARRANTY; without even
-  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
-  PURPOSE.  See the above copyright notice for more information.
+     This software is distributed WITHOUT ANY WARRANTY; without even
+     the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+     PURPOSE.  See the above copyright notice for more information.
 
-  =========================================================================*/
+=========================================================================*/
 // .NAME vtkParticleTracerBase - A parallel particle tracer for vector fields
 // .SECTION Description
 // vtkPParticleTracerBase is the base class for parallel filters that advect particles
@@ -21,8 +21,8 @@
 // vtkRibbonFilter vtkRuledSurfaceFilter vtkInitialValueProblemSolver
 // vtkRungeKutta2 vtkRungeKutta4 vtkRungeKutta45 vtkStreamTracer
 
-#ifndef __vtkPParticleTracerBase_h
-#define __vtkPParticleTracerBase_h
+#ifndef vtkPParticleTracerBase_h
+#define vtkPParticleTracerBase_h
 
 #include "vtkSmartPointer.h" // For protected ivars.
 #include "vtkParticleTracerBase.h"
@@ -62,13 +62,6 @@ protected:
                                   vtkInformationVector** inputVector,
                                   vtkInformationVector* outputVector);
 
-  //
-  // Generate output
-  //
-  virtual int RequestData(vtkInformation* request,
-                          vtkInformationVector** inputVector,
-                          vtkInformationVector* outputVector);
-
 //
 //BTX
 
@@ -77,7 +70,8 @@ protected:
                                             vtkParticleTracerBaseNamespace::ParticleInformation & previous,
                                             vtkPointData*);
 
-  // Description : Before starting the particle trace, classify
+  // Description:
+  // Before starting the particle trace, classify
   // all the injection/seed points according to which processor
   // they belong to. This saves us retesting at every injection time
   // providing 1) The volumes are static, 2) the seed points are static
@@ -95,10 +89,11 @@ protected:
 
   // Description : Perform a GatherV operation on a vector of particles
   // this is used during classification of seed points and also between iterations
-  // of the main loop as particles leave each processor domain
-  virtual void SendReceiveParticles(RemoteParticleVector &outofdomain, RemoteParticleVector &received);
+  // of the main loop as particles leave each processor domain. Returns
+  // true if particles were migrated to any new process.
+  virtual bool SendReceiveParticles(RemoteParticleVector &outofdomain, RemoteParticleVector &received);
 
-  void UpdateParticleListFromOtherProcesses();
+  virtual bool UpdateParticleListFromOtherProcesses();
 
   // Description:
   // Method that checks that the input arrays are ordered the
@@ -118,10 +113,8 @@ protected:
   RemoteParticleVector MPISendList;
 
   RemoteParticleVector Tail; //this is to receive the "tails" of traces from other processes
- private:
+private:
   vtkPParticleTracerBase(const vtkPParticleTracerBase&);  // Not implemented.
   void operator=(const vtkPParticleTracerBase&);  // Not implemented.
-
 };
-
 #endif

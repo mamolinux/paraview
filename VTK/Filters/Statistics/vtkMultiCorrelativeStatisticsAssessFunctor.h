@@ -1,5 +1,5 @@
-#ifndef __vtkMultiCorrelativeStatisticsAssessFunctor_h
-#define __vtkMultiCorrelativeStatisticsAssessFunctor_h
+#ifndef vtkMultiCorrelativeStatisticsAssessFunctor_h
+#define vtkMultiCorrelativeStatisticsAssessFunctor_h
 
 #include "vtkStatisticsAlgorithm.h"
 
@@ -23,7 +23,7 @@ public:
   virtual ~vtkMultiCorrelativeAssessFunctor() { }
   virtual bool Initialize( vtkTable* inData, vtkTable* reqModel, bool cholesky = true );
 
-  virtual void operator () ( vtkVariantArray* result, vtkIdType row );
+  virtual void operator () ( vtkDoubleArray* result, vtkIdType row );
 
   vtkIdType GetNumberOfColumns() { return static_cast<vtkIdType>( this->Columns.size() ); }
   vtkDataArray* GetColumn( vtkIdType colIdx ) { return this->Columns[colIdx]; }
@@ -36,5 +36,5 @@ public:
   std::vector<double> EmptyTuple; // Used to quickly initialize Tuple for each datum
 };
 
-#endif // __vtkMultiCorrelativeStatisticsAssessFunctor_h
+#endif // vtkMultiCorrelativeStatisticsAssessFunctor_h
 // VTK-HeaderTest-Exclude: vtkMultiCorrelativeStatisticsAssessFunctor.h

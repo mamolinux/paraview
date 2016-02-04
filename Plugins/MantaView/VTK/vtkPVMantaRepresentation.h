@@ -64,8 +64,8 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // with the manta versions of those so that the object can be drawn
 // in a manta renderer within a PVMantaView
 
-#ifndef __vtkPVMantaRepresentation_h
-#define __vtkPVMantaRepresentation_h
+#ifndef vtkPVMantaRepresentation_h
+#define vtkPVMantaRepresentation_h
 
 #include "vtkGeometryRepresentationWithFaces.h"
 #include "vtkMantaModule.h"
@@ -77,6 +77,10 @@ public:
   static vtkPVMantaRepresentation* New();
   vtkTypeMacro(vtkPVMantaRepresentation, vtkGeometryRepresentationWithFaces);
   void PrintSelf(ostream& os, vtkIndent indent);
+
+  // Description:
+  // Overridden to participate in manta state maintenence
+  virtual void SetUpdateTime(double time);
 
   // Description:
   // control that ray traced rendering characteristics of this object
@@ -92,6 +96,8 @@ public:
   double GetN();
   void SetNt(double);
   double GetNt();
+  void SetAllowDataMaterial(bool);
+  bool GetAllowDataMaterial();
 
 //BTX
 protected:

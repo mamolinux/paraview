@@ -39,6 +39,7 @@
 
 #include <sys/stat.h>
 
+#include <sstream>
 #include <vtksys/SystemTools.hxx>
 
 vtkStandardNewMacro(vtkTesting);
@@ -63,7 +64,7 @@ static string vtkTestingGetArgOrEnvOrDefault(
   int argc = static_cast<int>(argv.size());
   for (int i = 0; i < argc; i++)
     {
-    if (argName == argv[i] && i < (argc - 1))
+    if ((i < (argc - 1)) && (argName == argv[i]))
       {
       argValue = argv[i + 1];
       }
@@ -164,6 +165,16 @@ void vtkTesting::AddArguments(int argc, const char **argv)
     this->Args.push_back(argv[i]);
     }
 }
+
+//-----------------------------------------------------------------------------
+void vtkTesting::AddArguments(int argc, char **argv)
+{
+  for (int i = 0; i < argc; ++i)
+    {
+    this->Args.push_back(argv[i]);
+    }
+}
+
 //-----------------------------------------------------------------------------
 char *vtkTesting::GetArgument(const char *argName)
 {
@@ -323,6 +334,14 @@ int vtkTesting::LookForFile(const char* newFileName)
     return 1;
     }
 }
+
+//-----------------------------------------------------------------------------
+void vtkTesting::SetFrontBuffer(int frontBuffer)
+{
+  vtkWarningMacro("SetFrontBuffer method is deprecated and has no effet anymore.");
+  this->FrontBuffer = frontBuffer;
+}
+
 //-----------------------------------------------------------------------------
 int vtkTesting::RegressionTest(vtkAlgorithm* imageSource, double thresh)
 {
@@ -338,17 +357,23 @@ int vtkTesting::RegressionTest(vtkAlgorithm* imageSource, double thresh)
   return result;
 }
 //-----------------------------------------------------------------------------
+int vtkTesting::RegressionTestAndCaptureOutput(double thresh, ostream &os)
+{
+  int result = this->RegressionTest(thresh, os);
+
+  os << "<DartMeasurement name=\"WallTime\" type=\"numeric/double\">";
+  os << vtkTimerLog::GetUniversalTime() - this->StartWallTime;
+  os << "</DartMeasurement>\n";
+  os << "<DartMeasurement name=\"CPUTime\" type=\"numeric/double\">";
+  os << vtkTimerLog::GetCPUTime() - this->StartCPUTime;
+  os << "</DartMeasurement>\n";
+
+  return result;
+}
+//-----------------------------------------------------------------------------
 int vtkTesting::RegressionTest(double thresh)
 {
-  int result = this->RegressionTest(thresh, cout);
-
-  cout << "<DartMeasurement name=\"WallTime\" type=\"numeric/double\">";
-  cout << vtkTimerLog::GetUniversalTime() - this->StartWallTime;
-  cout << "</DartMeasurement>\n";
-  cout << "<DartMeasurement name=\"CPUTime\" type=\"numeric/double\">";
-  cout << vtkTimerLog::GetCPUTime() - this->StartCPUTime;
-  cout << "</DartMeasurement>\n";
-
+  int result = this->RegressionTestAndCaptureOutput(thresh, cout);
   return result;
 }
 //-----------------------------------------------------------------------------
@@ -361,6 +386,7 @@ int vtkTesting::RegressionTest(double thresh, ostream &os)
     {
     if ("-FrontBuffer" == this->Args[i])
       {
+      vtkWarningMacro("-FrontBuffer option is deprecated and has no effet anymore.");
       this->FrontBufferOn();
       }
     else if ("-NoRerender" == this->Args[i])
@@ -369,21 +395,42 @@ int vtkTesting::RegressionTest(double thresh, ostream &os)
       }
     }
 
+  std::ostringstream out1;
   // perform and extra render to make sure it is displayed
-  if (!this->FrontBuffer)
+  this->RenderWindow->Render();
+  rtW2if->ReadFrontBufferOff();
+  rtW2if->Update();
+  int res = this->RegressionTest(rtW2if.Get(), thresh, out1);
+  if (res == FAILED)
     {
-    this->RenderWindow->Render();
-    // tell it to read the back buffer
-    rtW2if->ReadFrontBufferOff();
+      std::ostringstream out2;
+      // tell it to read front buffer
+      rtW2if->ReadFrontBufferOn();
+      rtW2if->Update();
+      res = this->RegressionTest(rtW2if.Get(), thresh, out2);
+      // If both tests fail, rerun the backbuffer tests to recreate the test
+      // image. Otherwise an incorrect image will be uploaded to CDash.
+      if (res == PASSED)
+        {
+        os << out2.str();
+        }
+      else
+        {
+        // we failed both back and front buffers so
+        // to help us debug, write out renderwindow capabilities
+        if (this->RenderWindow)
+          {
+          os << this->RenderWindow->ReportCapabilities();
+          }
+        rtW2if->ReadFrontBufferOff();
+        rtW2if->Update();
+        return this->RegressionTest(rtW2if.Get(), thresh, os);
+        }
     }
   else
     {
-    // read the front buffer
-    rtW2if->ReadFrontBufferOn();
+    os << out1.str();
     }
-
-  rtW2if->Update();
-  int res = this->RegressionTest(rtW2if.Get(), thresh, os);
   return res;
 }
 //-----------------------------------------------------------------------------
@@ -426,12 +473,25 @@ int vtkTesting::RegressionTest(vtkAlgorithm* imageSource,
   else // there was no valid image, so write one to the temp dir
     {
     string vImage = tmpDir + "/" + validName;
-    vtkNew<vtkPNGWriter> rtPngw;
-    rtPngw->SetFileName(vImage.c_str());
-    rtPngw->SetInputConnection(imageSource->GetOutputPort());
-    rtPngw->Write();
-    os << "<DartMeasurement name=\"ImageNotFound\" type=\"text/string\">"
-       << this->ValidImageFileName << "</DartMeasurement>" << endl;
+    rtFin = fopen(vImage.c_str(), "wb");
+    if (rtFin)
+      {
+      fclose(rtFin);
+      vtkNew<vtkPNGWriter> rtPngw;
+      rtPngw->SetFileName(vImage.c_str());
+      rtPngw->SetInputConnection(imageSource->GetOutputPort());
+      rtPngw->Write();
+      os << "<DartMeasurement name=\"ImageNotFound\" type=\"text/string\">"
+         << this->ValidImageFileName << "</DartMeasurement>" << endl;
+      // Write out the image upload tag for the test image.
+      os <<  "<DartMeasurementFile name=\"TestImage\" type=\"image/png\">";
+      os << vImage;
+      os << "</DartMeasurementFile>";
+      }
+    else
+      {
+      vtkErrorMacro("Could not open file '" << vImage << "' for writing.");
+      }
     return FAILED;
     }
 
@@ -583,6 +643,8 @@ int vtkTesting::RegressionTest(vtkAlgorithm* imageSource,
     delete[] newFileName;
     }
 
+  this->ImageDifference = minError;
+
   // output some information
   os << "<DartMeasurement name=\"ImageError\" type=\"numeric/double\">";
   os << minError;
@@ -603,7 +665,30 @@ int vtkTesting::RegressionTest(vtkAlgorithm* imageSource,
     return PASSED;
     }
 
-  os << "Failed Image Test : " << minError << endl;
+  // write out the image that was generated
+  string testImageFileName = tmpDir + "/" + validName;
+  FILE *testImageFile = fopen(testImageFileName.c_str(), "wb");
+  if (testImageFile)
+    {
+    fclose(testImageFile);
+    vtkNew<vtkPNGWriter> rtPngw;
+    rtPngw->SetFileName(testImageFileName.c_str());
+    rtPngw->SetInputConnection(imageSource->GetOutputPort());
+    rtPngw->Write();
+
+    // Write out the image upload tag for the test image.
+    os << "<DartMeasurementFile name=\"TestImage\" type=\"image/png\">";
+    os << testImageFileName;
+    os << "</DartMeasurementFile>\n";
+    }
+  else
+    {
+    vtkErrorMacro("Could not open file '" << testImageFileName << "' for "
+                  "writing.");
+    }
+
+
+  os << "Failed Image Test ( " << validName << " ) : " << minError << endl;
   if (errIndex >= 0)
     {
     newFileName = IncrementFileName(this->ValidImageFileName, errIndex);
@@ -620,10 +705,10 @@ int vtkTesting::RegressionTest(vtkAlgorithm* imageSource,
 
   // If no image differences produced an image, do not write a
   // difference image.
-  if (minError <= 0)
+  bool hasDiff = minError > 0;
+  if (!hasDiff)
     {
     os << "Image differencing failed to produce an image." << endl;
-    return FAILED;
     }
   if (!(
        (ext2[1] - ext2[0]) == (ext1[1] - ext1[0]) &&
@@ -642,45 +727,45 @@ int vtkTesting::RegressionTest(vtkAlgorithm* imageSource,
   rtId->Update();
 
   // test the directory for writing
-  string diffFilename = tmpDir + "/" + validName;
-  string::size_type dotPos = diffFilename.rfind(".");
-  if (dotPos != string::npos)
+  if (hasDiff)
     {
-    diffFilename = diffFilename.substr(0, dotPos);
+    string diffFilename = tmpDir + "/" + validName;
+    string::size_type dotPos = diffFilename.rfind(".");
+    if (dotPos != string::npos)
+      {
+      diffFilename = diffFilename.substr(0, dotPos);
+      }
+    diffFilename += ".diff.png";
+    FILE *rtDout = fopen(diffFilename.c_str(), "wb");
+    if (rtDout)
+      {
+      fclose(rtDout);
+
+      // write out the difference image gamma adjusted for the dashboard
+      vtkNew<vtkImageShiftScale> rtGamma;
+      rtGamma->SetInputConnection(rtId->GetOutputPort());
+      rtGamma->SetShift(0);
+      rtGamma->SetScale(10);
+
+      vtkNew<vtkPNGWriter> rtPngw;
+      rtPngw->SetFileName(diffFilename.c_str());
+      rtPngw->SetInputConnection(rtGamma->GetOutputPort());
+      rtPngw->Write();
+
+      os << "<DartMeasurementFile name=\"DifferenceImage\" type=\"image/png\">";
+      os << diffFilename;
+      os << "</DartMeasurementFile>";
+      }
+    else
+      {
+      vtkErrorMacro("Could not open file '" << diffFilename
+                    << "' for writing.");
+      }
     }
-  diffFilename += ".diff.png";
-  FILE *rtDout = fopen(diffFilename.c_str(), "wb");
-  if (rtDout)
-    {
-    fclose(rtDout);
 
-    // write out the difference image gamma adjusted for the dashboard
-    vtkNew<vtkImageShiftScale> rtGamma;
-    rtGamma->SetInputConnection(rtId->GetOutputPort());
-    rtGamma->SetShift(0);
-    rtGamma->SetScale(10);
-
-    vtkNew<vtkPNGWriter> rtPngw;
-    rtPngw->SetFileName(diffFilename.c_str());
-    rtPngw->SetInputConnection(rtGamma->GetOutputPort());
-    rtPngw->Write();
-
-    // write out the image that was generated
-    string vImage = tmpDir + "/" + validName;
-    rtPngw->SetFileName(vImage.c_str());
-    rtPngw->SetInputConnection(imageSource->GetOutputPort());
-    rtPngw->Write();
-
-    os <<  "<DartMeasurementFile name=\"TestImage\" type=\"image/png\">";
-    os << vImage;
-    os << "</DartMeasurementFile>";
-    os << "<DartMeasurementFile name=\"DifferenceImage\" type=\"image/png\">";
-    os << diffFilename;
-    os << "</DartMeasurementFile>";
-    os << "<DartMeasurementFile name=\"ValidImage\" type=\"image/png\">";
-    os << this->ValidImageFileName;
-    os <<  "</DartMeasurementFile>";
-    }
+  os << "<DartMeasurementFile name=\"ValidImage\" type=\"image/png\">";
+  os << this->ValidImageFileName;
+  os <<  "</DartMeasurementFile>";
 
   return FAILED;
 }
@@ -699,22 +784,13 @@ int vtkTesting::Test(int argc, char *argv[], vtkRenderWindow *rw,
     return DO_INTERACTOR;
     }
 
-  testing->FrontBufferOff();
-  for (int i = 0; i < argc; ++i)
-    {
-    if (strcmp("-FrontBuffer", argv[i]) == 0)
-      {
-      testing->FrontBufferOn();
-      }
-    }
-
   if (testing->IsValidImageSpecified())
     {
     testing->SetRenderWindow(rw);
-    int res = testing->RegressionTest(thresh);
-    return res;
-    }
 
+    std::ostringstream out1;
+    return testing->RegressionTestAndCaptureOutput(thresh, cout);
+    }
   return NOT_RUN;
 }
 //-----------------------------------------------------------------------------
@@ -779,7 +855,6 @@ int vtkTesting::CompareAverageOfL2Norm(vtkDataArray *daA,
         cout << "Skipping:" << daA->GetName() << endl;
         }
       return true;
-      break;
     }
   //
   if (N <= 0)
@@ -868,13 +943,23 @@ int vtkTesting::CompareAverageOfL2Norm(vtkDataSet *dsA, vtkDataSet *dsB,
 int vtkTesting::InteractorEventLoop(int argc,
                                     char *argv[],
                                     vtkRenderWindowInteractor *iren,
-                                    const char *playbackStream )
+                                    const char *playbackStream)
 {
-  bool disableReplay = false, record = false;
+  bool disableReplay = false, record = false, playbackFile = false;;
+  std::string playbackFileName;
   for (int i = 0; i < argc; i++)
     {
     disableReplay |= (strcmp("--DisableReplay", argv[i]) == 0);
     record        |= (strcmp("--Record", argv[i]) == 0);
+    playbackFile  |= (strcmp("--PlaybackFile", argv[i]) == 0);
+    if (playbackFile && playbackFileName.empty())
+      {
+      if (i + 1 < argc)
+        {
+        playbackFileName = std::string(argv[i + 1]);
+        ++i;
+        }
+      }
     }
 
   vtkNew<vtkInteractorEventRecorder> recorder;
@@ -895,6 +980,14 @@ int vtkTesting::InteractorEventLoop(int argc,
         {
         recorder->ReadFromInputStringOn();
         recorder->SetInputString(playbackStream);
+        recorder->Play();
+
+        // Without this, the "-I" option if specified will fail
+        recorder->Off();
+        }
+      else if (playbackFile)
+        {
+        recorder->SetFileName(playbackFileName.c_str());
         recorder->Play();
 
         // Without this, the "-I" option if specified will fail

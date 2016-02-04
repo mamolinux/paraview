@@ -54,8 +54,8 @@
 // This class is not wrapped, hence not available in any of the wrapped
 // languagues such as python.
 
-#ifndef __vtkSMPropertyHelper_h
-#define __vtkSMPropertyHelper_h
+#ifndef vtkSMPropertyHelper_h
+#define vtkSMPropertyHelper_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMObject.h"
@@ -208,6 +208,19 @@ public:
   // example) and the second value is it's status (as a string)
   void SetStatus(const char* key, const char* value);
   const char* GetStatus(const char* key, const char* default_value);
+
+  // Description:
+  // For vtkSMStringVectorProperty that is used to setting input array to
+  // process on algorithms, this provides a convenient API to get/set the
+  // values.
+  void SetInputArrayToProcess(int fieldAssociation, const char* arrayName);
+  int GetInputArrayAssociation();
+  const char* GetInputArrayNameToProcess();
+
+  // Description:
+  // Get/Set whether to use unchecked properties.
+  void SetUseUnchecked(bool val) { this->UseUnchecked = val; }
+  bool GetUseUnchecked() { return this->UseUnchecked; }
 
 protected:
   void setUseUnchecked(bool useUnchecked) { this->UseUnchecked = useUnchecked; }

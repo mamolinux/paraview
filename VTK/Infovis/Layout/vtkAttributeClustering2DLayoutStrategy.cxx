@@ -41,7 +41,7 @@
 #include "vtkSmartPointer.h"
 #include "vtkTree.h"
 
-#include <vtksys/stl/vector>
+#include <vector>
 
 class vtkAttributeClustering2DLayoutStrategy::Internals
 {
@@ -58,16 +58,11 @@ public:
                    // really happens in these days of magical compilers
   } vtkLayoutEdge;
 
-  vtksys_stl::vector<vtkLayoutEdge> Edges;
+  std::vector<vtkLayoutEdge> Edges;
 };
 
 
 vtkStandardNewMacro(vtkAttributeClustering2DLayoutStrategy);
-
-#ifndef MIN
-#define MIN(x, y)       ((x) < (y) ? (x) : (y))
-#endif
-
 
 // Cool-down function.
 static inline float CoolDown(float t, float r)
@@ -422,7 +417,7 @@ void vtkAttributeClustering2DLayoutStrategy::Layout()
 
     // Calculate the attractive forces
     float *rawAttractArray = this->AttractionArray->GetPointer(0);
-    vtksys_stl::vector<Internals::vtkLayoutEdge>::iterator iter;
+    std::vector<Internals::vtkLayoutEdge>::iterator iter;
     for (iter = this->Implementation->Edges.begin(); iter != this->Implementation->Edges.end(); ++iter)
       {
       // Check for dead edge
@@ -496,7 +491,7 @@ void vtkAttributeClustering2DLayoutStrategy::Layout()
 
       // Avoid divide by zero
       float forceDiv = fabs(forceX) + fabs(forceY) + epsilon;
-      float pNormalize = MIN(1, 1.0/forceDiv);
+      float pNormalize = vtkMath::Min(1.0f, 1.0f/forceDiv);
       pNormalize *= this->Temp;
       forceX *= pNormalize;
       forceY *= pNormalize;

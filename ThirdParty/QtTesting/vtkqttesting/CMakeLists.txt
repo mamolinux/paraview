@@ -2,9 +2,38 @@ CMAKE_MINIMUM_REQUIRED(VERSION 2.8)
 
 PROJECT(QtTesting)
 
-IF(NOT QT_FOUND)
-  FIND_PACKAGE(Qt4 REQUIRED)
-  INCLUDE( ${QT_USE_FILE} )
+IF(NOT DEFINED QtTesting_QT_VERSION)
+  SET(QtTesting_QT_VERSION "4" CACHE STRING "Expected Qt version")
+  MARK_AS_ADVANCED(QtTesting_QT_VERSION)
+  SET_PROPERTY(CACHE QtTesting_QT_VERSION PROPERTY STRINGS 4 5)
+ENDIF()
+IF(NOT (QtTesting_QT_VERSION VERSION_EQUAL "4" OR
+  QtTesting_QT_VERSION VERSION_EQUAL "5"))
+  message(FATAL_ERROR "Expected value for QtTesting_QT_VERSION is either '4' or '5'")
+ENDIF()
+
+IF(QtTesting_QT_VERSION VERSION_GREATER "4")
+  IF(NOT Qt5Test_FOUND)
+    FIND_PACKAGE(Qt5Widgets REQUIRED)
+    FIND_PACKAGE(Qt5Test REQUIRED)
+    ADD_DEFINITIONS(
+      ${Qt5Widgets_DEFINITIONS}
+      ${Qt5Test_DEFINITIONS}
+      )
+    INCLUDE_DIRECTORIES(
+      ${Qt5Widgets_INCLUDE_DIRS}
+      ${Qt5Test_INCLUDE_DIRS}
+      )
+    SET(QT_LIBRARIES
+      ${Qt5Widgets_LIBRARIES}
+      ${Qt5Test_LIBRARIES}
+      )
+  ENDIF()
+ELSE()
+  IF(NOT QT4_FOUND)
+    FIND_PACKAGE(Qt4 REQUIRED)
+    INCLUDE( ${QT_USE_FILE} )
+  ENDIF()
 ENDIF()
 
 IF(NOT DEFINED QT_TESTING_WITH_PYTHON)
@@ -24,7 +53,7 @@ IF(NOT DEFINED QtTesting_INSTALL_LIB_DIR)
 ENDIF()
 
 IF(NOT DEFINED QtTesting_INSTALL_CMAKE_DIR)
-  SET(QtTesting_INSTALL_CMAKE_DIR lib/CMake)
+  SET(QtTesting_INSTALL_CMAKE_DIR lib/cmake/qttesting)
 ENDIF()
 
 IF(NOT DEFINED QT_TESTING_EVENT_PLAYBACK_DELAY)
@@ -79,14 +108,25 @@ INCLUDE_DIRECTORIES(
 GET_DIRECTORY_PROPERTY(include_dirs_tmp INCLUDE_DIRECTORIES)
 SET_DIRECTORY_PROPERTIES(PROPERTIES INCLUDE_DIRECTORIES "${MOC_INCLUDE_DIRS}")
 
-QT4_WRAP_CPP(MOC_BUILT_SOURCES
+SET(MOC_SRCS
   pq3DViewEventTranslator.h
+  pq3DViewEventPlayer.h
+  pqAbstractActivateEventPlayer.h
   pqAbstractButtonEventTranslator.h
+  pqAbstractBooleanEventPlayer.h
+  pqAbstractDoubleEventPlayer.h
+  pqAbstractIntEventPlayer.h
+  pqAbstractItemViewEventPlayer.h
   pqAbstractItemViewEventTranslator.h
+  pqAbstractMiscellaneousEventPlayer.h
   pqAbstractSliderEventTranslator.h
+  pqAbstractStringEventPlayer.h
   pqBasicWidgetEventTranslator.h
+  pqBasicWidgetEventPlayer.h
   pqComboBoxEventTranslator.h
+  pqCommentEventPlayer.h
   pqDoubleSpinBoxEventTranslator.h
+  pqEventComment.h
   pqEventDispatcher.h
   pqEventObserver.h
   pqEventPlayer.h
@@ -96,9 +136,12 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqMenuEventTranslator.h
   pqNativeFileDialogEventPlayer.h
   pqNativeFileDialogEventTranslator.h
+  pqPlayBackEventsDialog.h
+  pqEventRecorder.h
   pqRecordEventsDialog.h
   pqSpinBoxEventTranslator.h
   pqStdoutEventObserver.h
+  pqTabBarEventPlayer.h
   pqTabBarEventTranslator.h
   pqTestUtility.h
   pqThreadedEventSource.h
@@ -106,14 +149,44 @@ QT4_WRAP_CPP(MOC_BUILT_SOURCES
   pqTreeViewEventPlayer.h
   pqTreeViewEventTranslator.h
   pqWidgetEventTranslator.h
-  ${PYTHON_MOCS}
+  pqWidgetEventPlayer.h
 )
+
+IF(QtTesting_QT_VERSION VERSION_GREATER "4")
+  QT5_WRAP_CPP(MOC_BUILT_SOURCES
+    ${MOC_SRCS}
+    ${PYTHON_MOCS}
+  )
+ELSE()
+  QT4_WRAP_CPP(MOC_BUILT_SOURCES
+    ${MOC_SRCS}
+    ${PYTHON_MOCS}
+  )
+ENDIF()
 
 SET_DIRECTORY_PROPERTIES(PROPERTIES INCLUDE_DIRECTORIES "${include_dirs_tmp}")
 
-QT4_WRAP_UI(UI_BUILT_SOURCES
-  pqRecordEventsDialog.ui
-)
+IF(QtTesting_QT_VERSION VERSION_GREATER "4")
+  QT5_WRAP_UI(UI_BUILT_SOURCES
+    pqPlayBackEventsDialog.ui
+    pqRecordEventsDialog.ui
+  )
+ELSE()
+  QT4_WRAP_UI(UI_BUILT_SOURCES
+    pqPlayBackEventsDialog.ui
+    pqRecordEventsDialog.ui
+  )
+ENDIF()
+
+IF(QtTesting_QT_VERSION VERSION_GREATER "4")
+  QT5_ADD_RESOURCES(QRC_BUILT_SOURCES
+    Resources/QtTesting.qrc
+  )
+ELSE()
+  QT4_ADD_RESOURCES(QRC_BUILT_SOURCES
+    Resources/QtTesting.qrc
+  )
+ENDIF()
 
 SET(QtTesting_SOURCES
   pq3DViewEventPlayer.cxx
@@ -131,7 +204,9 @@ SET(QtTesting_SOURCES
   pqBasicWidgetEventPlayer.cxx
   pqBasicWidgetEventTranslator.cxx
   pqComboBoxEventTranslator.cxx
+  pqCommentEventPlayer.cxx
   pqDoubleSpinBoxEventTranslator.cxx
+  pqEventComment.cxx
   pqEventDispatcher.cxx
   pqEventObserver.cxx
   pqEventPlayer.cxx
@@ -141,6 +216,8 @@ SET(QtTesting_SOURCES
   pqNativeFileDialogEventPlayer.cxx
   pqNativeFileDialogEventTranslator.cxx
   pqObjectNaming.cxx
+  pqPlayBackEventsDialog.cxx
+  pqEventRecorder.cxx
   pqRecordEventsDialog.cxx
   pqSpinBoxEventTranslator.cxx
   pqStdoutEventObserver.cxx
@@ -170,7 +247,9 @@ SET(QtTesting_DEVEL_HEADERS
   pqBasicWidgetEventPlayer.h
   pqBasicWidgetEventTranslator.h
   pqComboBoxEventTranslator.h
+  pqCommentEventPlayer.h
   pqDoubleSpinBoxEventTranslator.h
+  pqEventComment.h
   pqEventDispatcher.h
   pqEventObserver.h
   pqEventPlayer.h
@@ -181,6 +260,8 @@ SET(QtTesting_DEVEL_HEADERS
   pqNativeFileDialogEventPlayer.h
   pqNativeFileDialogEventTranslator.h
   pqObjectNaming.h
+  pqPlayBackEventsDialog.h
+  pqEventRecorder.h
   pqRecordEventsDialog.h
   pqSpinBoxEventTranslator.h
   pqStdoutEventObserver.h
@@ -201,6 +282,7 @@ ADD_LIBRARY(QtTesting
   ${QtTesting_SOURCES}
   ${MOC_BUILT_SOURCES}
   ${UI_BUILT_SOURCES}
+  ${QRC_BUILT_SOURCES}
   ${PYTHON_SRCS}
 )
 
@@ -230,10 +312,18 @@ INSTALL(TARGETS QtTesting
   LIBRARY DESTINATION ${QtTesting_INSTALL_LIB_DIR} COMPONENT Runtime
   ARCHIVE DESTINATION ${QtTesting_INSTALL_LIB_DIR} COMPONENT Development)
 
+
 add_subdirectory(Examples)
 
+include(CTest)
+IF(BUILD_TESTING)
+  add_subdirectory(Testing)
+ENDIF()
+
+export(TARGETS QtTesting FILE ${QtTesting_BINARY_DIR}/QtTestingExports.cmake)
+
 # Set up the build export configuration
-set( QtTesting_EXPORT_FILE "${QtTesting_BINARY_DIR}/QtTestingConfig.cmake" )
+set(QtTesting_EXPORT_FILE "${QtTesting_BINARY_DIR}/QtTestingConfig.cmake")
 configure_file(
   "${QtTesting_SOURCE_DIR}/QtTestingConfig.cmake.in"
   "${QtTesting_EXPORT_FILE}"
@@ -255,7 +345,7 @@ ELSE()
   get_filename_component(QtTesting_INSTALL_LIB_FULL_DIR "${QtTesting_INSTALL_LIB_FULL_DIR}" ABSOLUTE)
 ENDIF()
 
-set( QtTesting_EXPORT_INSTALL_FILE "${QtTesting_BINARY_DIR}/CMakeFiles/QtTestingConfig.cmake" )
+set(QtTesting_EXPORT_INSTALL_FILE "${QtTesting_BINARY_DIR}/CMakeFiles/QtTestingConfig.cmake")
 configure_file(
   "${QtTesting_SOURCE_DIR}/QtTestingConfig-install.cmake.in"
   "${QtTesting_EXPORT_INSTALL_FILE}"

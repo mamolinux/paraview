@@ -7,8 +7,8 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
-   
+   under the terms of the ParaView license version 1.2.
+
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
    Kitware Inc.
@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqBoxWidget_h 
-#define __pqBoxWidget_h
+#ifndef pqBoxWidget_h
+#define pqBoxWidget_h
 
 #include "pq3DWidget.h"
 
@@ -46,7 +46,7 @@ public:
   virtual ~pqBoxWidget();
 
   /// Resets the bounds of the 3D widget to the reference proxy bounds.
-  /// This typically calls PlaceWidget on the underlying 3D Widget 
+  /// This typically calls PlaceWidget on the underlying 3D Widget
   /// with reference proxy bounds.
   /// This should be explicitly called after the panel is created
   /// and the widget is initialized i.e. the reference proxy, controlled proxy
@@ -71,6 +71,11 @@ protected:
 private slots:
   /// Called when the user changes widget visibility
   void onWidgetVisibilityChanged(bool visible);
+
+  void onEnableTranslation(bool);
+  void onEnableScaling(bool);
+  void onEnableRotation(bool);
+  void onEnableMoveFaces(bool);
 
   void showHandles();
   void hideHandles();

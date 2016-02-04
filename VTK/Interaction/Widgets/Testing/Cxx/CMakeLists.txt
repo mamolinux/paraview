@@ -1,12 +1,9 @@
-<<<<<<< HEAD
-set(MyTests
-=======
+set(TestOrientedGlyphContour_ARGS "--PlaybackFile" "DATA{../Data/Input/TestOrientedGlyphContourEventLog.txt}")
 set(TerrainPolylineEditor_ARGS -ProjectionMode 2 -HeightOffset 100)
-vtk_add_test_cxx(
->>>>>>> upstream/4.1.0+dfsg+1
-  BoxWidget.cxx
+vtk_add_test_cxx(${vtk-module}CxxTests tests
   BoxWidget2.cxx
-  # ImagePlaneWidget.cxx # todo (unsatisfied deps)
+  BoxWidget.cxx
+  ImagePlaneWidget.cxx
   TerrainPolylineEditor.cxx
   TestAffineWidget.cxx
   TestAngleWidget2D.cxx
@@ -14,32 +11,35 @@ vtk_add_test_cxx(
   TestBalloonWidget.cxx
   TestBiDimensionalWidget.cxx
   TestBorderWidget.cxx
-  # TestBrokenLineWidget.cxx # todo (unsatisfied deps)
-  # TestButtonWidget.cxx # todo (unsatistfied deps)
+  TestBrokenLineWidget.cxx
   TestCameraWidget.cxx
+  TestCaptionWidget.cxx
   TestCellCentersPointPlacer.cxx
   TestCenteredSliderWidget2D.cxx
   TestCheckerboardWidget.cxx
   TestConstrainedHandleWidget.cxx
   TestContourWidget2.cxx
   TestDijkstraImageGeodesicPath.cxx
-  TestDistanceWidget.cxx
   TestDistanceWidget3D.cxx
+  TestDistanceWidget.cxx
   TestFixedSizeHandleRepresentation3D.cxx
   TestFocalPlaneContour.cxx
-  TestHandleWidget.cxx
   TestHandleWidget2D.cxx
-  # TestImageActorContourWidget.cxx # todo(unsatistfied deps)
+  TestHandleWidget.cxx
+  TestImageActorContourWidget.cxx
   TestImageTracerWidget.cxx
-  TestImplicitPlaneWidget.cxx
+  TestImplicitCylinderWidget.cxx
+  TestImplicitPlaneWidget2b.cxx
   TestImplicitPlaneWidget2.cxx
   TestImplicitPlaneWidget2LockNormalToCamera.cxx
-  TestImplicitPlaneWidget2b.cxx
-  TestLogoWidget.cxx
+  TestImplicitPlaneWidget.cxx
   TestLogoWidgetAlphaBlending.cxx
+  TestLogoWidget.cxx
   TestLogoWidgetDepthPeeling.cxx
+  TestMultipleViewports.cxx
   TestOrientationMarkerWidget.cxx
-  # TestOrthoPlanes.cxx # todo (unsatistfied deps)
+  TestOrientationMarkerWidget2.cxx
+  TestOrthoPlanes.cxx
   TestParallelopipedWidget.cxx
   TestPickingManagerSeedWidget.cxx
   TestPlaybackWidget.cxx
@@ -53,22 +53,22 @@ vtk_add_test_cxx(
 =======
   TestProp3DButtonRepresentation.cxx,NO_VALID
   TestRectilinearWipeWidget.cxx
-  # TestResliceCursorWidget2.cxx # todo (unsatistfied deps)
-  # TestResliceCursorWidget3.cxx # todo (unsatistfied deps)
+  TestResliceCursorWidget2.cxx
+  TestResliceCursorWidget3.cxx
   TestScalarBarWidget.cxx
->>>>>>> upstream/4.1.0+dfsg+1
-  TestSeedWidget.cxx
   TestSeedWidget2.cxx
+  TestSeedWidget.cxx
   TestSeedWidgetNonUniformRepresentations.cxx
-  TestSliderWidget.cxx
   TestSliderWidget2D.cxx
-  # TestSplineWidget.cxx # todo (unsatistfied deps)
+  TestSliderWidget.cxx
+  TestSplineWidget.cxx
+  TestSphereWidgetZoomInOut.cxx
   TestTextWidget.cxx
 <<<<<<< HEAD
 =======
   )
-vtk_add_test_cxx(NO_VALID
->>>>>>> upstream/4.1.0+dfsg+1
+vtk_add_test_cxx(${vtk-module}CxxTests no_valid_tests
+  NO_VALID
   vtkAngleRepresentation2DTest1.cxx
   vtkAngleRepresentation3DTest1.cxx
   vtkAngleWidgetTest1.cxx
@@ -83,8 +83,11 @@ vtk_add_test_cxx(NO_VALID
   vtkHoverWidgetTest1.cxx
   vtkLineRepresentationTest1.cxx
   vtkLineWidget2Test1.cxx
+  vtkPolyLineRepresentationTest1.cxx
+  vtkPolyLineWidgetTest1.cxx
   vtkSeedRepresentationTest1.cxx
   vtkSeedWidgetTest1.cxx
+  vtkSplineRepresentationTest1.cxx
   vtkSplineWidget2Test1.cxx
   vtkTextRepresentationTest1.cxx
   vtkTextWidgetTest1.cxx
@@ -120,17 +123,17 @@ endif()
   )
 
 # Tests with data
->>>>>>> upstream/4.1.0+dfsg+1
-vtk_add_test_cxx(
+vtk_add_test_cxx(${vtk-module}CxxTests data_tests
   TestDijkstraGraphGeodesicPath.cxx
-  TestLineWidget.cxx
   TestLineWidget2.cxx
+  TestLineWidget.cxx
+  TestOrientedGlyphContour.cxx
   TestPlaneWidget.cxx
   TestPointWidget.cxx
-  TestPolyPlane.cxx,NO_VALID
   TestPolygonalHandleRepresentations.cxx
   TestPolygonalRepresentationHandleWidget.cxx
   TestPolygonalSurfaceConstrainedDistanceWidget.cxx
+  TestPolyPlane.cxx,NO_VALID
   TestSphereHandleWidget.cxx
   TestSurfaceConstrainedHandleWidget.cxx
   TestTensorProbeWidget.cxx
@@ -186,16 +189,55 @@ endif()
 =======
 
 if(NOT VTK_OPENGL_HAS_OSMESA)
-  vtk_add_test_cxx(TestPickingManagerWidgets.cxx)
+  vtk_add_test_cxx(${vtk-module}CxxTests ogl_tests
+    TestPickingManagerWidgets.cxx
+    )
 endif()
 
-vtk_test_cxx_executable(${vtk-module}CxxTests RENDERING_FACTORY)
+# These tests depend on volume rendering classes not build for OpenGL2
+if(VTK_RENDERING_BACKEND STREQUAL "OpenGL")
+  vtk_add_test_cxx(${vtk-module}CxxTests tests
+    TestImageCroppingRegionsWidget.cxx
+    )
 
+  if(NOT VTK_LEGACY_REMOVE)
+    vtk_add_test_cxx(${vtk-module}CxxTests tests
+      TestButtonWidget.cxx
+      )
+  endif()
+endif()
+
+set(all_tests
+  ${tests}
+  ${no_valid_tests}
+  ${data_tests}
+  ${ogl_tests}
+  )
+vtk_test_cxx_executable(${vtk-module}CxxTests all_tests
+  RENDERING_FACTORY
+  )
+
+# Allow local customization of timeout for this test.
+if(NOT VTK_TEST_TIMEOUT_TerrainPolylineEditor)
+  set(VTK_TEST_TIMEOUT_TerrainPolylineEditor 90)
+endif()
 set_tests_properties(${vtk-module}Cxx-TerrainPolylineEditor
-  PROPERTIES TIMEOUT 90)
->>>>>>> upstream/4.1.0+dfsg+1
+  PROPERTIES TIMEOUT ${VTK_TEST_TIMEOUT_TerrainPolylineEditor})
 
 if(NOT VTK_OPENGL_HAS_OSMESA)
+  # Allow local customization of timeout for this test.
+  if(NOT VTK_TEST_TIMEOUT_TestPickingManagerSeedWidget)
+    set(VTK_TEST_TIMEOUT_TestPickingManagerSeedWidget 60)
+  endif()
   set_tests_properties(${vtk-module}Cxx-TestPickingManagerSeedWidget
-    PROPERTIES TIMEOUT 60)
+    PROPERTIES TIMEOUT ${VTK_TEST_TIMEOUT_TestPickingManagerSeedWidget})
 endif()
+
+# On some machines this test takes ~220 seconds to complete, allow for some
+# extra time
+if(NOT VTK_TEST_TIMEOUT_TestSphereHandleWidget)
+  set(VTK_TEST_TIMEOUT_TestSphereHandleWidget 300)
+endif()
+set_tests_properties(${vtk-module}Cxx-TestSphereHandleWidget
+    PROPERTIES TIMEOUT ${VTK_TEST_TIMEOUT_TestSphereHandleWidget}
+               RUN_SERIAL ON)

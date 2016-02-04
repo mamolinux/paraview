@@ -120,13 +120,13 @@ private:
   };
 
 public:
-                      avtLAMMPSDumpFileFormat(const char *);
-    virtual           ~avtLAMMPSDumpFileFormat(){}
-
     static bool        FileExtensionIdentify(const std::string&);
     static bool        FileContentsIdentify(const std::string&);
     static avtFileFormatInterface *CreateInterface(
                        const char *const *list, int nList, int nBlock);
+  public:
+                       avtLAMMPSDumpFileFormat(const char *);
+    virtual           ~avtLAMMPSDumpFileFormat() {;};
 
     virtual int            GetNTimesteps(void);
 

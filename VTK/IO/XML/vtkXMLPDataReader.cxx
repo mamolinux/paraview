@@ -26,7 +26,7 @@
 #include "vtkInformation.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-#include <vtksys/ios/sstream>
+#include <sstream>
 
 
 //----------------------------------------------------------------------------
@@ -56,10 +56,7 @@ vtkXMLPDataReader::~vtkXMLPDataReader()
     {
     this->DestroyPieces();
     }
-  if(this->PathName)
-    {
-    delete [] this->PathName;
-    }
+  delete [] this->PathName;
   this->PieceProgressObserver->Delete();
 }
 
@@ -436,7 +433,7 @@ int vtkXMLPDataReader::CanReadPiece(int index)
 //----------------------------------------------------------------------------
 char* vtkXMLPDataReader::CreatePieceFileName(const char* fileName)
 {
-  vtksys_ios::ostringstream fn_with_warning_C4701;
+  std::ostringstream fn_with_warning_C4701;
 
   // only prepend the path if the given file name is not
   // absolute (i.e. doesn't start with '/')
@@ -477,11 +474,8 @@ void vtkXMLPDataReader::SplitFileName()
 #endif
 
   // Extract the path name up to the last '/'.
-  if(this->PathName)
-    {
-    delete [] this->PathName;
-    this->PathName = 0;
-    }
+  delete [] this->PathName;
+  this->PathName = 0;
   char* rbegin = end-1;
   char* rend = begin-1;
   for(s=rbegin;s != rend;--s)

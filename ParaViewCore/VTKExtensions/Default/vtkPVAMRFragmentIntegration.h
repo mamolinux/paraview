@@ -20,8 +20,8 @@
 // .SEE vtkAMRFragmentIntegration
 //
 
-#ifndef __vtkPVAMRFragmentIntegration_h
-#define __vtkPVAMRFragmentIntegration_h
+#ifndef vtkPVAMRFragmentIntegration_h
+#define vtkPVAMRFragmentIntegration_h
 
 #include "vtkPVVTKExtensionsDefaultModule.h" //needed for exports
 #include "vtkAMRFragmentIntegration.h"
@@ -49,6 +49,16 @@ public:
   void AddInputMassArrayToProcess(const char* name);
   void ClearInputMassArrayToProcess();
 
+  // Description:
+  // Add to list of volume weighted arrays 
+  void AddInputVolumeWeightedArrayToProcess(const char* name);
+  void ClearInputVolumeWeightedArrayToProcess();
+
+  // Description:
+  // Add to list of mass weighted arrays 
+  void AddInputMassWeightedArrayToProcess(const char* name);
+  void ClearInputMassWeightedArrayToProcess();
+
   void SetContourConnection (vtkAlgorithmOutput*);
 
   //BTX
@@ -66,4 +76,4 @@ protected:
   vtkPVAMRFragmentIntegrationInternal* Implementation;
 };
 
-#endif // __vtkPVAMRFragmentIntegration_h
+#endif // vtkPVAMRFragmentIntegration_h

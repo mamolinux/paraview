@@ -25,9 +25,8 @@
 #include "vtkObjectFactory.h"
 #include "vtkStringArray.h"
 #include "vtkNew.h"
-#include "vtksys/ios/sstream"
+#include <sstream>
 
-vtkCxxSetObjectMacro(vtkPlot, Selection, vtkIdTypeArray);
 vtkCxxSetObjectMacro(vtkPlot, XAxis, vtkAxis);
 vtkCxxSetObjectMacro(vtkPlot, YAxis, vtkAxis);
 
@@ -37,9 +36,17 @@ vtkPlot::vtkPlot() : ShiftScale(0.0, 0.0, 1.0, 1.0)
   this->Pen = vtkSmartPointer<vtkPen>::New();
   this->Pen->SetWidth(2.0);
   this->Brush = vtkSmartPointer<vtkBrush>::New();
+
+  this->SelectionPen = vtkSmartPointer<vtkPen>::New();
+  this->SelectionPen->SetColor(255, 50, 0, 150);
+  this->SelectionPen->SetWidth(4.0);
+  this->SelectionBrush = vtkSmartPointer<vtkBrush>::New();
+  this->SelectionBrush->SetColor(255, 50, 0, 150);
+
   this->Labels = NULL;
   this->UseIndexForXSeries = false;
   this->Data = vtkSmartPointer<vtkContextMapper2D>::New();
+  this->Selectable = true;
   this->Selection = NULL;
   this->XAxis = NULL;
   this->YAxis = NULL;
@@ -47,6 +54,8 @@ vtkPlot::vtkPlot() : ShiftScale(0.0, 0.0, 1.0, 1.0)
   this->TooltipDefaultLabelFormat = "%l: %x,  %y";
   this->TooltipNotation = vtkAxis::STANDARD_NOTATION;
   this->TooltipPrecision = 6;
+
+  this->LegendVisibility = true;
 }
 
 //-----------------------------------------------------------------------------
@@ -135,7 +144,7 @@ vtkStdString vtkPlot::GetTooltipLabel(const vtkVector2d &plotPos,
 vtkStdString vtkPlot::GetNumber(double position, vtkAxis *axis)
 {
   // Determine and format the X and Y position in the chart
-  vtksys_ios::ostringstream ostr;
+  std::ostringstream ostr;
   ostr.imbue(std::locale::classic());
   ostr.precision(this->GetTooltipPrecision());
 
@@ -252,6 +261,38 @@ void vtkPlot::SetBrush(vtkBrush *brush)
 vtkBrush* vtkPlot::GetBrush()
 {
   return this->Brush.GetPointer();
+}
+
+//-----------------------------------------------------------------------------
+void vtkPlot::SetSelectionPen(vtkPen *pen)
+{
+  if (this->SelectionPen != pen)
+    {
+    this->SelectionPen = pen;
+    this->Modified();
+    }
+}
+
+//-----------------------------------------------------------------------------
+vtkPen* vtkPlot::GetSelectionPen()
+{
+  return this->SelectionPen.GetPointer();
+}
+
+//-----------------------------------------------------------------------------
+void vtkPlot::SetSelectionBrush(vtkBrush *brush)
+{
+  if (this->SelectionBrush != brush)
+    {
+    this->SelectionBrush = brush;
+    this->Modified();
+    }
+}
+
+//-----------------------------------------------------------------------------
+vtkBrush* vtkPlot::GetSelectionBrush()
+{
+  return this->SelectionBrush.GetPointer();
 }
 
 //-----------------------------------------------------------------------------
@@ -457,6 +498,16 @@ void vtkPlot::SetInputArray(int index, const vtkStdString &name)
 }
 
 //-----------------------------------------------------------------------------
+void vtkPlot::SetSelection(vtkIdTypeArray *id)
+{
+  if (!this->GetSelectable())
+    {
+    return;
+    }
+  vtkSetObjectBodyMacro(Selection,vtkIdTypeArray,id);
+}
+
+//-----------------------------------------------------------------------------
 void vtkPlot::SetShiftScale(const vtkRectd &shiftScale)
 {
   if (shiftScale != this->ShiftScale)
@@ -487,4 +538,5 @@ vtkVariant vtkPlot::GetProperty(const vtkStdString&)
 void vtkPlot::PrintSelf(ostream &os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
+  os << indent << "LegendVisibility: " << this->LegendVisibility << endl;
 }

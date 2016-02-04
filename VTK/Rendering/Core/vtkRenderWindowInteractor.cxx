@@ -55,10 +55,6 @@ typedef std::map<int,vtkTimerStruct>::iterator vtkTimerIdMapIterator;
 static int vtkTimerId = 1;
 
 //----------------------------------------------------------------------------
-// Needed when we don't use the vtkStandardNewMacro.
-vtkInstantiatorNewMacro(vtkRenderWindowInteractor);
-//----------------------------------------------------------------------------
-
 vtkCxxSetObjectMacro(vtkRenderWindowInteractor,Picker,vtkAbstractPicker);
 
 //----------------------------------------------------------------------
@@ -94,6 +90,13 @@ vtkRenderWindowInteractor::vtkRenderWindowInteractor()
   this->EventPosition[0] = this->LastEventPosition[0] = 0;
   this->EventPosition[1] = this->LastEventPosition[1] = 0;
 
+  for (int i = 0; i < VTKI_MAX_POINTERS; ++i)
+    {
+    this->EventPositions[i][0] = this->LastEventPositions[i][0] = 0;
+    this->EventPositions[i][1] = this->LastEventPositions[i][1] = 0;
+    }
+  this->PointerIndex = 0;
+
   this->EventSize[0] = 0;
   this->EventSize[1] = 0;
 
@@ -120,6 +123,12 @@ vtkRenderWindowInteractor::vtkRenderWindowInteractor()
   this->HandleEventLoop = false;
 
   this->UseTDx=false; // 3DConnexion device.
+
+  for (int i=0; i < VTKI_MAX_POINTERS; i++)
+    {
+    this->PointerIndexLookup[i] = 0;
+    }
+
 }
 
 //----------------------------------------------------------------------
@@ -191,6 +200,32 @@ void vtkRenderWindowInteractor::UnRegister(vtkObjectBase *o)
 }
 
 //----------------------------------------------------------------------
+void vtkRenderWindowInteractor::Start()
+{
+  // Let the compositing handle the event loop if it wants to.
+  if (this->HasObserver(vtkCommand::StartEvent) && !this->HandleEventLoop)
+    {
+    this->InvokeEvent(vtkCommand::StartEvent,NULL);
+    return;
+    }
+
+  // As a convenience, initialize if we aren't initialized yet.
+  if (!this->Initialized)
+    {
+    this->Initialize();
+
+    if (!this->Initialized)
+      {
+      return;
+      }
+    }
+
+  // Pass execution to the subclass which will run the event loop,
+  // this will not return until TerminateApp is called.
+  this->StartEventLoop();
+}
+
+//----------------------------------------------------------------------
 void vtkRenderWindowInteractor::SetRenderWindow(vtkRenderWindow *aren)
 {
   if (this->RenderWindow != aren)
@@ -247,6 +282,76 @@ void vtkRenderWindowInteractor::UpdateSize(int x,int y)
     this->Size[1] = this->EventSize[1] = y;
     this->RenderWindow->SetSize(x,y);
     }
+}
+
+// This function is used to return an index given an ID
+// and allocate one if needed
+int vtkRenderWindowInteractor::GetPointerIndexForContact(size_t dwID)
+{
+  for (int i=0; i < VTKI_MAX_POINTERS; i++)
+    {
+    if (this->PointerIndexLookup[i] == dwID+1)
+      {
+      return i;
+      }
+    }
+
+  for (int i=0; i < VTKI_MAX_POINTERS; i++)
+    {
+    if (this->PointerIndexLookup[i] == 0)
+      {
+      this->PointerIndexLookup[i] = dwID+1;
+      return i;
+      }
+    }
+
+  // Out of contacts
+  return -1;
+}
+
+// This function is used to return an index given an ID
+int vtkRenderWindowInteractor::GetPointerIndexForExistingContact(size_t dwID)
+{
+  for (int i=0; i < VTKI_MAX_POINTERS; i++)
+    {
+    if (this->PointerIndexLookup[i] == dwID+1)
+      {
+      return i;
+      }
+    }
+
+  // Not found
+  return -1;
+}
+
+void vtkRenderWindowInteractor::ClearContact(size_t dwID)
+{
+  for (int i=0; i < VTKI_MAX_POINTERS; i++)
+    {
+    if (this->PointerIndexLookup[i] == dwID+1)
+      {
+      this->PointerIndexLookup[i] = 0;
+      return;
+      }
+    }
+}
+
+void vtkRenderWindowInteractor::ClearPointerIndex(int i)
+{
+  if (i < VTKI_MAX_POINTERS)
+    {
+    this->PointerIndexLookup[i] = 0;
+    }
+}
+
+// This function is used to return an index given an ID
+bool vtkRenderWindowInteractor::IsPointerIndexSet(int i)
+{
+  if (i < VTKI_MAX_POINTERS)
+    {
+    return (this->PointerIndexLookup[i] != 0);
+    }
+  return false;
 }
 
 //----------------------------------------------------------------------

@@ -3,8 +3,6 @@
   Program:   Visualization Toolkit
   Module:    vtkCubeAxesActor.h
   Language:  C++
-  Date:      $Date$
-  Version:   $Revision$
   Thanks:    Kathleen Bonnell, B Division, Lawrence Livermore Nat'l Laboratory
 
 Copyright (c) 1993-2001 Ken Martin, Will Schroeder, Bill Lorensen
@@ -53,24 +51,8 @@ All rights reserve
 // .section See Also
 // vtkActor vtkAxisActor vtkCubeAxesActor2D
 
-#ifndef __vtkCubeAxesActor_h
-#define __vtkCubeAxesActor_h
-
-#define VTK_FLY_OUTER_EDGES     0
-#define VTK_FLY_CLOSEST_TRIAD   1
-#define VTK_FLY_FURTHEST_TRIAD  2
-#define VTK_FLY_STATIC_TRIAD    3
-#define VTK_FLY_STATIC_EDGES    4
-
-#define VTK_TICKS_INSIDE        0
-#define VTK_TICKS_OUTSIDE       1
-#define VTK_TICKS_BOTH          2
-
-#define VTK_GRID_LINES_ALL      0
-#define VTK_GRID_LINES_CLOSEST  1
-#define VTK_GRID_LINES_FURTHEST 2
-
-#define NUMBER_OF_ALIGNED_AXIS 4
+#ifndef vtkCubeAxesActor_h
+#define vtkCubeAxesActor_h
 
 #include "vtkRenderingAnnotationModule.h" // For export macro
 #include "vtkActor.h"
@@ -162,6 +144,15 @@ public:
   // vtkCubeAxesActor.
   virtual void SetCamera(vtkCamera*);
   vtkGetObjectMacro(Camera,vtkCamera);
+
+  enum FlyMode
+  {
+    VTK_FLY_OUTER_EDGES = 0,
+    VTK_FLY_CLOSEST_TRIAD = 1,
+    VTK_FLY_FURTHEST_TRIAD = 2,
+    VTK_FLY_STATIC_TRIAD = 3,
+    VTK_FLY_STATIC_EDGES = 4
+  };
 
   // Description:
   // Specify a mode to control how the axes are drawn: either static,
@@ -380,6 +371,13 @@ public:
   void SetZAxesGridpolysProperty(vtkProperty *);
   vtkProperty* GetZAxesGridpolysProperty();
 
+  enum TickLocation
+  {
+    VTK_TICKS_INSIDE = 0,
+    VTK_TICKS_OUTSIDE = 1,
+    VTK_TICKS_BOTH = 2
+  };
+
   // Description:
   // Set/Get the location of ticks marks.
   vtkSetClampMacro(TickLocation, int, VTK_TICKS_INSIDE, VTK_TICKS_BOTH);
@@ -452,9 +450,57 @@ public:
   vtkSetMacro(GridLineLocation,int);
   vtkGetMacro(GridLineLocation,int);
 
+  // Description:
+  // Enable/Disable axis stickiness. When on, the axes will be adjusted to always
+  // be visible in the viewport unless the original bounds of the axes are entirely
+  // outside the viewport. Defaults to off.
+  vtkSetMacro(StickyAxes,int);
+  vtkGetMacro(StickyAxes,int);
+  vtkBooleanMacro(StickyAxes,int);
+
+  // Description:
+  // Enable/Disable centering of axes when the Sticky option is
+  // on. If on, the axes bounds will be centered in the
+  // viewport. Otherwise, the axes can move about the longer of the
+  // horizontal or verical directions of the viewport to follow the
+  // data. Defaults to on.
+  vtkSetMacro(CenterStickyAxes,int);
+  vtkGetMacro(CenterStickyAxes,int);
+  vtkBooleanMacro(CenterStickyAxes,int);
+
+  enum GridVisibility
+  {
+    VTK_GRID_LINES_ALL = 0,
+    VTK_GRID_LINES_CLOSEST = 1,
+    VTK_GRID_LINES_FURTHEST =  2
+  };
+
 protected:
   vtkCubeAxesActor();
   ~vtkCubeAxesActor();
+
+  // Description:
+  // Computes a bounding sphere used to determine the sticky bounding box.
+  // Sphere center and sphere radius are return parameters and can remain uninitialized
+  // prior to calling this method.
+  void ComputeStickyAxesBoundingSphere(vtkViewport* viewport, const double bounds[6],
+                                       double sphereCenter[3], double & sphereRadius);
+
+  // Description:
+  // Get bounds such that the axes are entirely within a viewport
+  void GetViewportLimitedBounds(vtkViewport* viewport, double bounds[6]);
+
+  // Description:
+  // Get the bits for a bounds point. 0 means the lower side for a
+  // coordinate, 1 means the higher side.
+  static void GetBoundsPointBits(unsigned int pointIndex,
+                                 unsigned int & xBit,
+                                 unsigned int & yBit,
+                                 unsigned int & zBit);
+
+  // Description:
+  // Get a point on the bounding box by point index
+  static void GetBoundsPoint(unsigned int pointIndex, const double bounds[6], double point[3]);
 
   int LabelExponent(double min, double max);
 
@@ -498,6 +544,14 @@ protected:
   int GridLineLocation;
 
   // Description:
+  // Flag for axes stickiness
+  int StickyAxes;
+
+  // Description:
+  // Flag for centering sticky axes
+  int CenterStickyAxes;
+
+  // Description:
   // If enabled the actor will not be visible at a certain distance from the camera.
   // Default is true
   int EnableDistanceLOD;
@@ -516,6 +570,11 @@ protected:
   // This determines at what view angle to geometry will make the geometry not visibile.
   // Default is 0.3.
   double ViewAngleLODThreshold;
+
+  enum NumberOfAlignedAxis
+  {
+    NUMBER_OF_ALIGNED_AXIS = 4
+  };
 
   // Description:
   // Control variables for all axes

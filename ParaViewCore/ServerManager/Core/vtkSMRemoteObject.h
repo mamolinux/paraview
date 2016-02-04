@@ -18,8 +18,8 @@
 // Abstract class involved in ServerManager class hierarchy that has a
 // corresponding SIObject which can be local or remote.
 
-#ifndef __vtkSMRemoteObject_h
-#define __vtkSMRemoteObject_h
+#ifndef vtkSMRemoteObject_h
+#define vtkSMRemoteObject_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMSessionObject.h"
@@ -164,19 +164,19 @@ private:
 //ETX
 };
 
-// This defines a manipulator for the vtkClientServerStream that can be used on
-// the to indicate to the interpreter that the placeholder is to be replaced by
-// the vtkSIProxy instance for the given vtkSMProxy instance.
-// e.g.
-// <code>
-// vtkClientServerStream stream;
-// stream << vtkClientServerStream::Invoke
-//        << SIOBJECT(proxyA)
-//        << "MethodName"
-//        << vtkClientServerStream::End;
-// </code>
-// Will result in calling the vtkSIProxy::MethodName() when the stream in
-// interpreted.
+/// This defines a manipulator for the vtkClientServerStream that can be used
+/// to indicate to the interpreter that the placeholder is to be replaced by
+/// the vtkSIProxy instance for the given vtkSMProxy instance.
+/// e.g.
+/// \code
+/// vtkClientServerStream stream;
+/// stream << vtkClientServerStream::Invoke
+///        << SIOBJECT(proxyA)
+///        << "MethodName"
+///        << vtkClientServerStream::End;
+/// \endcode
+/// Will result in calling the vtkSIProxy::MethodName() when the stream in
+/// interpreted.
 class VTKPVSERVERMANAGERCORE_EXPORT SIOBJECT
 {
   vtkSMRemoteObject* Reference;
@@ -189,4 +189,4 @@ public:
 VTKPVSERVERMANAGERCORE_EXPORT vtkClientServerStream& operator<< (vtkClientServerStream& stream,
   const SIOBJECT& manipulator);
 
-#endif // #ifndef __vtkSMRemoteObject_h
+#endif // #ifndef vtkSMRemoteObject_h

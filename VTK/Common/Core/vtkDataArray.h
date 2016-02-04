@@ -31,8 +31,8 @@
 // vtkUnsignedShortArray vtkIntArray vtkUnsignedIntArray vtkLongArray
 // vtkUnsignedLongArray vtkDoubleArray vtkDoubleArray
 
-#ifndef __vtkDataArray_h
-#define __vtkDataArray_h
+#ifndef vtkDataArray_h
+#define vtkDataArray_h
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkAbstractArray.h"
@@ -41,6 +41,7 @@ class vtkDoubleArray;
 class vtkIdList;
 class vtkInformationDoubleVectorKey;
 class vtkLookupTable;
+class vtkPoints;
 
 class VTKCOMMONCORE_EXPORT vtkDataArray : public vtkAbstractArray
 {
@@ -145,6 +146,7 @@ public:
   double* GetTuple2(vtkIdType i);
   double* GetTuple3(vtkIdType i);
   double* GetTuple4(vtkIdType i);
+  double* GetTuple6(vtkIdType i);
   double* GetTuple9(vtkIdType i);
 
   // Description:
@@ -163,6 +165,8 @@ public:
   void SetTuple3(vtkIdType i, double val0, double val1, double val2);
   void SetTuple4(vtkIdType i, double val0, double val1, double val2,
                  double val3);
+  void SetTuple6(vtkIdType i, double val0, double val1, double val2,
+                 double val3, double val4, double val5);
   void SetTuple9(vtkIdType i, double val0, double val1, double val2,
                  double val3, double val4, double val5, double val6,
                  double val7, double val8);
@@ -182,6 +186,8 @@ public:
   void InsertTuple3(vtkIdType i, double val0, double val1, double val2);
   void InsertTuple4(vtkIdType i, double val0, double val1, double val2,
                     double val3);
+  void InsertTuple6(vtkIdType i, double val0, double val1, double val2,
+                    double val3, double val4, double val5);
   void InsertTuple9(vtkIdType i, double val0, double val1, double val2,
                     double val3, double val4, double val5, double val6,
                     double val7, double val8);
@@ -202,6 +208,8 @@ public:
   void InsertNextTuple3(double val0, double val1, double val2);
   void InsertNextTuple4(double val0, double val1, double val2,
                         double val3);
+  void InsertNextTuple6(double val0, double val1, double val2,
+                        double val3, double val4, double val5);
   void InsertNextTuple9(double val0, double val1, double val2,
                         double val3, double val4, double val5, double val6,
                         double val7, double val8);
@@ -267,12 +275,12 @@ public:
 
   // Description:
   // Get the address of a particular data index. Make sure data is allocated
-  // for the number of items requested. Set MaxId according to the number of
-  // data values requested.
+  // for the number of items requested. If needed, increase MaxId to mark any
+  // new value ranges as in-use.
   virtual void* WriteVoidPointer(vtkIdType id, vtkIdType number) = 0;
 
   // Description:
-  // Return the memory in kilobytes consumed by this data array. Used to
+  // Return the memory in kibibytes (1024 bytes) consumed by this data array. Used to
   // support streaming and reading/writing data. The value returned is
   // guaranteed to be greater than or equal to the memory required to
   // actually represent the data represented by this object. The
@@ -291,21 +299,24 @@ public:
   vtkGetObjectMacro(LookupTable,vtkLookupTable);
 
   // Description:
-  // Return the range of the array values for the given component.
-  // If comp is equal to -1, it returns the range of the magnitude
-  // (if the number of components is equal to 1 it still returns the range of
-  // component 0).
+  // The range of the data array values for the given component will be
+  // returned in the provided range array argument. If comp is -1, the range
+  // of the magnitude (L2 norm) over all components will be provided. The
+  // range is computed and then cached, and will not be re-computed on
+  // subsequent calls to GetRange() unless the array is modified or the
+  // requested component changes.
+  // THIS METHOD IS NOT THREAD SAFE.
   void GetRange(double range[2], int comp)
     {
     this->ComputeRange(range, comp);
     }
 
   // Description:
-  // Return the range of the array values for the given component.
-  // Range is copied into the array provided.
-  // If comp is equal to -1, it returns the range of the magnitude
-  // (if the number of components is equal to 1 it still returns the range of
-  // component 0).
+  // Return the range of the data array values for the given component. If
+  // comp is -1, return the range of the magnitude (L2 norm) over all
+  // components.The range is computed and then cached, and will not be
+  // re-computed on subsequent calls to GetRange() unless the array is
+  // modified or the requested component changes.
   // THIS METHOD IS NOT THREAD SAFE.
   double* GetRange(int comp)
     {
@@ -314,7 +325,10 @@ public:
     }
 
   // Description:
-  // Return the range of the array values for the 0th component.
+  // Return the range of the data array. If the array has multiple components,
+  // then this will return the range of only the first component (component
+  // zero). The range is computed and then cached, and will not be re-computed
+  // on subsequent calls to GetRange() unless the array is modified.
   // THIS METHOD IS NOT THREAD SAFE.
   double* GetRange()
     {
@@ -322,12 +336,17 @@ public:
     }
 
   // Description:
-  // Return the range of the array values for the 0th component.
-  // Range is copied into the array provided.
+  // The the range of the data array values will be returned in the provided
+  // range array argument. If the data array has multiple components, then
+  // this will return the range of only the first component (component zero).
+  // The range is computend and then cached, and will not be re-computed on
+  // subsequent calls to GetRange() unless the array is modified.
+  // THIS METHOD IS NOT THREAD SAFE.
   void GetRange(double range[2])
     {
     this->GetRange(range,0);
     }
+
   // Description:
   // These methods return the Min and Max possible range of the native
   // data type. For example if a vtkScalars consists of unsigned char
@@ -381,16 +400,27 @@ public:
   virtual int GetArrayType() { return DataArray; }
 
 protected:
+
+  friend class vtkPoints;
+
   // Description:
   // Compute the range for a specific component. If comp is set -1
   // then L2 norm is computed on all components. Call ClearRange
   // to force a recomputation if it is needed. The range is copied
   // to the range argument.
+  // THIS METHOD IS NOT THREAD SAFE.
   virtual void ComputeRange(double range[2], int comp);
+
   // Description:
-  // Slow range computation methods. Reimplement.
-  virtual void ComputeScalarRange(double range[2], int comp);
-  virtual void ComputeVectorRange(double range[2]);
+  // Computes the range for each component of an array, the length
+  // of \a ranges must be two times the number of components.
+  // Returns true if the range was computed. Will return false
+  // if you try to compute the range of an array of length zero.
+  virtual bool ComputeScalarRange(double* ranges);
+
+  // Returns true if the range was computed. Will return false
+  // if you try to compute the range of an array of length zero.
+  virtual bool ComputeVectorRange(double range[2]);
 
   // Construct object with default tuple dimension (number of components) of 1.
   vtkDataArray();

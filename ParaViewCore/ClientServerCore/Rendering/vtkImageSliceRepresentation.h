@@ -19,14 +19,16 @@
 // image dataset. Currently, it does not support composite datasets, however, we
 // should be able to add such a support in future.
 
-#ifndef __vtkImageSliceRepresentation_h
-#define __vtkImageSliceRepresentation_h
+#ifndef vtkImageSliceRepresentation_h
+#define vtkImageSliceRepresentation_h
 
 #include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
 #include "vtkPVDataRepresentation.h"
 #include "vtkStructuredData.h" // for VTK_*_PLANE
+#include "vtkNew.h" // for vtkNew.
 
 class vtkImageData;
+class vtkPExtentTranslator;
 class vtkPVCacheKeeper;
 class vtkPVImageSliceMapper;
 class vtkPVLODActor;
@@ -39,22 +41,28 @@ public:
   vtkTypeMacro(vtkImageSliceRepresentation, vtkPVDataRepresentation);
   void PrintSelf(ostream& os, vtkIndent indent);
 
-  // This is same a vtkDataObject::FieldAssociation types so you can use those
-  // as well.
-  enum AttributeTypes
+  // Description:
+  // Set the input data arrays that this algorithm will process. Overridden to
+  // pass the array selection to the mapper.
+  virtual void SetInputArrayToProcess(int idx, int port, int connection,
+    int fieldAssociation, const char *name);
+  virtual void SetInputArrayToProcess(int idx, int port, int connection,
+    int fieldAssociation, int fieldAttributeType)
     {
-    POINT_DATA=0,
-    CELL_DATA=1
-    };
-
-  // Description:
-  // Methods to control scalar coloring. ColorAttributeType defines the
-  // attribute type.
-  void SetColorAttributeType(int type);
-
-  // Description:
-  // Pick the array to color with.
-  void SetColorArrayName(const char* name);
+    this->Superclass::SetInputArrayToProcess(
+      idx, port, connection, fieldAssociation, fieldAttributeType);
+    }
+  virtual void SetInputArrayToProcess(int idx, vtkInformation *info)
+    {
+    this->Superclass::SetInputArrayToProcess(idx, info);
+    }
+  virtual void SetInputArrayToProcess(int idx, int port, int connection,
+                              const char* fieldAssociation,
+                              const char* attributeTypeorName)
+    {
+    this->Superclass::SetInputArrayToProcess(idx, port, connection,
+      fieldAssociation, attributeTypeorName);
+    }
 
   // Description:
   // vtkAlgorithm::ProcessRequest() equivalent for rendering passes. This is
@@ -162,12 +170,15 @@ protected:
   int SliceMode;
   unsigned int Slice;
 
-  int WholeExtent[6];
   vtkPVCacheKeeper* CacheKeeper;
-
   vtkPVImageSliceMapper* SliceMapper;
   vtkPVLODActor* Actor;
   vtkImageData* SliceData;
+
+  // meta-data about the input image to pass on to render view for hints
+  // when redistributing data.
+  vtkNew<vtkPExtentTranslator> PExtentTranslator;
+  int WholeExtent[6];
 private:
   vtkImageSliceRepresentation(const vtkImageSliceRepresentation&); // Not implemented
   void operator=(const vtkImageSliceRepresentation&); // Not implemented

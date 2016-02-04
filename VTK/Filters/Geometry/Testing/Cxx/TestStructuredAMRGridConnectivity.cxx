@@ -21,7 +21,6 @@
 #include "vtkAMRInformation.h"
 #include "vtkCell.h"
 #include "vtkDoubleArray.h"
-#include "vtkGhostArray.h"
 #include "vtkIntArray.h"
 #include "vtkOverlappingAMR.h"
 #include "vtkStructuredAMRGridConnectivity.h"
@@ -41,7 +40,7 @@
 #include <string>
 #include <vector>
 
-#define ENABLE_IO
+//#define ENABLE_IO
 
 #define IMIN(ext) ext[0]
 #define IMAX(ext) ext[1]
@@ -49,6 +48,9 @@
 #define JMAX(ext) ext[3]
 #define KMIN(ext) ext[4]
 #define KMAX(ext) ext[5]
+
+namespace
+{
 
 //------------------------------------------------------------------------------
 //  GLOBAL DATA
@@ -80,6 +82,7 @@ const double h0 = 1.0;
 // Global origin
 const double origin[3] = {0.0,0.0,0.0};
 
+#ifdef ENABLE_IO
 //------------------------------------------------------------------------------
 void WriteGrid(vtkUniformGrid *grid, std::string prefix)
 {
@@ -91,11 +94,10 @@ void WriteGrid(vtkUniformGrid *grid, std::string prefix)
   oss << prefix << "." << writer->GetDefaultFileExtension();
   writer->SetFileName( oss.str().c_str() );
   writer->SetInputData( grid );
-#ifdef ENABLE_IO
   writer->Write();
-#endif
   writer->Delete();
 }
+#endif
 
 //------------------------------------------------------------------------------
 void GetPoint(
@@ -167,74 +169,6 @@ void WriteAMR(vtkOverlappingAMR *amr, std::string prefix)
   static_cast<void>(amr);
   static_cast<void>(prefix);
 #endif
-}
-
-//------------------------------------------------------------------------------
-void AttachCellBlanking(vtkOverlappingAMR *amr)
-{
-  assert("pre: input amr dataset is NULL" && (amr != NULL) );
-
-  unsigned int levelIdx = 0;
-  for( ;levelIdx < amr->GetNumberOfLevels(); ++levelIdx )
-    {
-    unsigned int dataIdx = 0;
-    for( ;dataIdx < amr->GetNumberOfDataSets(levelIdx); ++dataIdx)
-      {
-      vtkUniformGrid *grid = amr->GetDataSet(levelIdx,dataIdx);
-      if( grid != NULL )
-        {
-        vtkIdType numCells = grid->GetNumberOfCells();
-
-        vtkUnsignedCharArray *ghostArray = grid->GetCellVisibilityArray();
-        assert("pre: cell visibility is NULL" && (ghostArray != NULL) );
-        unsigned char *ghostptr = ghostArray->GetPointer(0);
-        assert("pre: ghostptr is NULL!" && (ghostptr != NULL) );
-
-        vtkIntArray *blanking = vtkIntArray::New();
-        blanking->SetName( "BLANKING" );
-        blanking->SetNumberOfComponents(1);
-        blanking->SetNumberOfTuples(numCells);
-
-        int *iblank = blanking->GetPointer(0);
-        assert("pre: iblank array pointer is NULL" && (iblank != NULL) );
-
-        for(vtkIdType cellIdx=0; cellIdx < numCells; ++cellIdx)
-          {
-          if(vtkGhostArray::IsPropertySet(
-              ghostptr[cellIdx],vtkGhostArray::BLANK))
-            {
-            iblank[cellIdx] = 0;
-            }
-          else
-            {
-            iblank[cellIdx] = 1;
-            }
-          } // END for all cells
-
-        grid->GetCellData()->AddArray( blanking );
-        blanking->Delete();
-        } // END if grid != NULL
-      } // END for all data
-    } // END for all levels
-
-}
-
-//------------------------------------------------------------------------------
-void ComputeCellCenter(
-    vtkUniformGrid *grid, vtkIdType cellIdx,double center[3])
-{
-  assert("pre: input grid is NULL" && (grid != NULL) );
-  assert("pre: cell index is out-of-bounds" &&
-         (cellIdx < grid->GetNumberOfCells() ) );
-
-  vtkCell *myCell = grid->GetCell( cellIdx );
-  assert( "ERROR: Cell is NULL" && (myCell != NULL) );
-
-  double pcenter[3];
-  double *weights = new double[ myCell->GetNumberOfPoints() ];
-  int subId = myCell->GetParametricCenter( pcenter );
-  myCell->EvaluateLocation( subId, pcenter, center, weights );
-  delete [] weights;
 }
 
 //------------------------------------------------------------------------------
@@ -496,8 +430,8 @@ void RegisterGrids(
         GetGridExtent(idx,dim,ratio,ext);
         gridConnectivity->RegisterGrid(
             idx,levelIdx,ext,
-            grid->GetPointVisibilityArray(),
-            grid->GetCellVisibilityArray(),
+            grid->GetPointGhostArray(),
+            grid->GetCellGhostArray(),
             grid->GetPointData(),
             grid->GetCellData(),
             NULL);
@@ -591,11 +525,7 @@ int Test2DAMR(const int ratio)
   amrGridConnectivity->ComputeNeighbors();
   amrGridConnectivity->Print( std::cout );
 
-  // STEP 3: Attach blank cell arrays
-  AttachCellBlanking(amr);
-  WriteAMR(amr,"AMR2D-BLANKED");
-
-  // STEP 4: Create ghost-layers
+  // STEP 3: Create ghost-layers
   std::cout << "Ghosting...\n";
   std::cout.flush();
   amrGridConnectivity->CreateGhostLayers( 1 );
@@ -603,12 +533,12 @@ int Test2DAMR(const int ratio)
   std::cout << "[DONE]\n";
   std::cout.flush();
 
-  // STEP 5: Get & Write ghosted grids
+  // STEP 4: Get & Write ghosted grids
   vtkOverlappingAMR *ghostedAMR = vtkOverlappingAMR::New();
   GetGhostedAMRData(amr,amrGridConnectivity,ghostedAMR);
   WriteAMR(ghostedAMR,"AMR2D-GHOSTED");
 
-  // STEP 6: De-allocate
+  // STEP 5: De-allocate
   amrGridConnectivity->Delete();
   amr->Delete();
   ghostedAMR->Delete();
@@ -640,11 +570,7 @@ int Test3DAMR(const int ratio)
   amrGridConnectivity->ComputeNeighbors();
   amrGridConnectivity->Print( std::cout );
 
-  // STEP 3: Attach blank cell arrays
-  AttachCellBlanking(amr);
-  WriteAMR(amr,"AMR3D-BLANKED");
-
-  // STEP 4: Create ghost-layers
+  // STEP 3: Create ghost-layers
   std::cout << "Ghosting...\n";
   std::cout.flush();
   amrGridConnectivity->CreateGhostLayers( 1 );
@@ -652,12 +578,12 @@ int Test3DAMR(const int ratio)
   std::cout << "[DONE]\n";
   std::cout.flush();
 
-  // STEP 5: Get & Write ghosted grids
+  // STEP 4: Get & Write ghosted grids
   vtkOverlappingAMR *ghostedAMR = vtkOverlappingAMR::New();
   GetGhostedAMRData(amr,amrGridConnectivity,ghostedAMR);
   WriteAMR(ghostedAMR,"AMR3D-GHOSTED");
 
-  // STEP 6: De-allocate
+  // STEP 5: De-allocate
   amrGridConnectivity->Delete();
   amr->Delete();
   ghostedAMR->Delete();
@@ -665,7 +591,7 @@ int Test3DAMR(const int ratio)
 }
 
 //------------------------------------------------------------------------------
-int TestStructuredAMRGridConnectivity(int argc, char *argv[])
+int TestStructuredAMRGridConnectivity_internal(int argc, char *argv[])
 {
   // STEP 0: Silence some compiler warnings here
   static_cast<void>(argc);
@@ -706,8 +632,11 @@ int TestSimpleAMRGridConnectivity(int vtkNotUsed(argc), char *argv[])
     }
   return( rc );
 }
+
+}
+
 //------------------------------------------------------------------------------
-int main(int argc, char **argv)
+int TestStructuredAMRGridConnectivity(int argc, char *argv[])
 {
   int rc = 0;
   if( argc > 1 )
@@ -716,7 +645,7 @@ int main(int argc, char **argv)
     }
   else
     {
-    rc += TestStructuredAMRGridConnectivity(argc, argv);
+    rc += TestStructuredAMRGridConnectivity_internal(argc, argv);
     }
 
   return( rc );

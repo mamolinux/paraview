@@ -15,7 +15,7 @@ set(Module_SRCS
   vtkImageRenderManager.cxx
   )
 
-set(shader_files vtkCompositeZPassShader_fs.glsl)
+set(shader_files vtkCompositeZPassShader_fs.glsl vtkCompositeZPassFS.glsl)
 
 unset(shader_h_files)
 foreach(file ${shader_files})
@@ -32,7 +32,11 @@ foreach(file ${shader_files})
       --build-header VTKRENDERINGPARALLEL_EXPORT vtkRenderingParallelModule.h
     )
   list(APPEND Module_SRCS ${res})
-  set_source_files_properties(${file_we} WRAP_EXCLUDE)
+  set_source_files_properties(${file_we}
+    PROPERTIES
+      WRAP_EXCLUDE 1
+      WRAP_EXCLUDE_PYTHON 1
+    )
 endforeach()
 
 set_source_files_properties(
@@ -46,4 +50,10 @@ set_source_files_properties(
   WRAP_EXCLUDE
   )
 
+if("${VTK_RENDERING_BACKEND}" STREQUAL "OpenGL2")
+  add_definitions(-DVTK_OPENGL2)
+endif()
+
 vtk_module_library(vtkRenderingParallel ${Module_SRCS})
+include(vtkOpenGL)
+vtk_opengl_link(vtkRenderingParallel)

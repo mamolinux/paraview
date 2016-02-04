@@ -19,8 +19,8 @@
 // This class is a templated data type for storing and manipulating fixed size
 // colors. It derives from the vtkVector templated data structure.
 
-#ifndef __vtkColor_h
-#define __vtkColor_h
+#ifndef vtkColor_h
+#define vtkColor_h
 
 #include "vtkTuple.h"
 #include "vtkObject.h" // for legacy macros
@@ -82,18 +82,6 @@ public:
   // Description:
   // Get the blue component of the color, i.e. element 2.
   const T& GetBlue() const { return this->Data[2]; }
-
-  // Description:
-  // Legacy method for getting the red component.
-  VTK_LEGACY(const T& Red() const);
-
-  // Description:
-  // Legacy method for getting the green component.
-  VTK_LEGACY(const T& Green() const);
-
-  // Description:
-  // Legacy method for getting the blue component.
-  VTK_LEGACY(const T& Blue() const);
 };
 
 // .NAME vtkColor4 - templated base type for storage of 4 component colors.
@@ -172,22 +160,6 @@ public:
   // Description:
   // Get the alpha component of the color, i.e. element 3.
   const T& GetAlpha() const { return this->Data[3]; }
-
-  // Description:
-  // Legacy method for getting the red component.
-  VTK_LEGACY(const T& Red() const);
-
-  // Description:
-  // Legacy method for getting the green component.
-  VTK_LEGACY(const T& Green() const);
-
-  // Description:
-  // Legacy method for getting the blue component.
-  VTK_LEGACY(const T& Blue() const);
-
-  // Description:
-  // Legacy method for getting the alpha component.
-  VTK_LEGACY(const T& Alpha() const);
 };
 
 // Description:
@@ -286,56 +258,5 @@ public:
     : vtkColor4<double>(r, g, b, a) {}
 };
 
-#ifndef VTK_LEGACY_REMOVE
-template<typename T>
-const T& vtkColor3<T>::Red() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkColor3::Red, "VTK 6.0", vtkColor3::GetRed);
-  return this->GetRed();
-}
-
-template<typename T>
-const T& vtkColor3<T>::Green() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkColor3::Green, "VTK 6.0", vtkColor3::GetGreen);
-  return this->GetGreen();
-}
-
-template<typename T>
-const T& vtkColor3<T>::Blue() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkColor3::Blue, "VTK 6.0", vtkColor3::GetBlue);
-  return this->GetBlue();
-}
-
-template<typename T>
-const T& vtkColor4<T>::Red() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkColor4::Red, "VTK 6.0", vtkColor4::GetRed);
-  return this->GetRed();
-}
-
-template<typename T>
-const T& vtkColor4<T>::Green() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkColor4::Green, "VTK 6.0", vtkColor4::GetGreen);
-  return this->GetGreen();
-}
-
-template<typename T>
-const T& vtkColor4<T>::Blue() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkColor4::Blue, "VTK 6.0", vtkColor4::GetBlue);
-  return this->GetBlue();
-}
-
-template<typename T>
-const T& vtkColor4<T>::Alpha() const
-{
-  VTK_LEGACY_REPLACED_BODY(vtkColor4::Alpha, "VTK 6.0", vtkColor4::GetAlpha);
-  return this->GetAlpha();
-}
-#endif // VTK_LEGACY_REMOVE
-
-#endif // __vtkColor_h
+#endif // vtkColor_h
 // VTK-HeaderTest-Exclude: vtkColor.h

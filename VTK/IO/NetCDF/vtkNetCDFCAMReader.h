@@ -23,8 +23,8 @@
 // Currently this reader ignores time that may exist in the points
 // file.
 
-#ifndef __vtkNetCDFCAMReader_h
-#define __vtkNetCDFCAMReader_h
+#ifndef vtkNetCDFCAMReader_h
+#define vtkNetCDFCAMReader_h
 
 #include "vtkIONetCDFModule.h" // For export macro
 #include "vtkUnstructuredGridAlgorithm.h"
@@ -67,8 +67,10 @@ public:
   // Specify which "side" of the domain to add the connecting
   // cells at.  0 indicates left side and 1 indicates right side.
   // The default is the right side.
-  vtkSetMacro(CellLayerRight, int);
-  vtkGetMacro(CellLayerRight, int);
+  // @deprecated This method is no longer supported. The reader automatically
+  // decides which side to pad cells on. Using this method has no effect.
+  VTK_LEGACY(void SetCellLayerRight(int));
+  VTK_LEGACY(int GetCellLayerRight());
 
 protected:
   vtkNetCDFCAMReader();
@@ -109,8 +111,6 @@ private:
   vtkSetStringMacro(CurrentConnectivityFileName);
 
   int SingleLevel;
-
-  int CellLayerRight;
 
   double * TimeSteps;
 

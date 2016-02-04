@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqOutputPort_h 
-#define __pqOutputPort_h
+#ifndef pqOutputPort_h
+#define pqOutputPort_h
 
 #include "pqServerManagerModelItem.h"
 #include "pqCoreModule.h"
@@ -66,6 +66,10 @@ public:
   /// Returns the pqPipelineSource whose output port this is.
   pqPipelineSource* getSource() const
     { return this->Source; }
+
+  /// Return the vtkSMSourceProxy for the source.
+  vtkSMSourceProxy* getSourceProxy() const;
+
 
   /// Returns the server connection on which this output port exists.
   pqServer* getServer() const;

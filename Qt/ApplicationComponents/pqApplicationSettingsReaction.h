@@ -29,17 +29,17 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqApplicationSettingsReaction_h 
-#define __pqApplicationSettingsReaction_h
+#ifndef pqApplicationSettingsReaction_h
+#define pqApplicationSettingsReaction_h
 
 #include "pqReaction.h"
 #include <QPointer>
 
-class pqApplicationOptionsDialog;
+class pqSettingsDialog;
 
 /// @ingroup Reactions
 /// pqApplicationSettingsReaction is a reaction to popup the application
-/// settings dialog. It creates pqApplicationOptionsDialog when required.
+/// settings dialog. It creates pqSettingsDialog when required.
 class PQAPPLICATIONCOMPONENTS_EXPORT pqApplicationSettingsReaction : public pqReaction
 {
   Q_OBJECT
@@ -50,7 +50,7 @@ public:
   virtual ~pqApplicationSettingsReaction();
 
   /// Show the application settings dialog.
-  static void showApplicationSettingsDialog();
+  static void showApplicationSettingsDialog(const QString& tabName="");
 
 protected:
   /// Called when the action is triggered.
@@ -60,7 +60,7 @@ protected:
 private:
   Q_DISABLE_COPY(pqApplicationSettingsReaction)
 
-  static QPointer<pqApplicationOptionsDialog> Dialog;
+  static QPointer<pqSettingsDialog> Dialog;
 };
 
 #endif

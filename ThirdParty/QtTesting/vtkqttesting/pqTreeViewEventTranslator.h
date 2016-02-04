@@ -53,18 +53,22 @@ public:
   virtual bool translateEvent(QObject* Object, QEvent* Event, bool& Error);
  
 private slots:
-  void onItemChanged(const QModelIndex&);
+  void onClicked(const QModelIndex&);
+  void onActivated(const QModelIndex&);
+  void onDoubleClicked(const QModelIndex&);
   void onExpanded(const QModelIndex&);
   void onCollapsed(const QModelIndex&);
   void onCurrentChanged(const QModelIndex&);
 
-private:
-  QString getIndexAsString(const QModelIndex&);
-
+protected:
   QPointer<QTreeView> TreeView;
+  bool                Editing;
+
 private:
   pqTreeViewEventTranslator(const pqTreeViewEventTranslator&); // Not implemented.
   void operator=(const pqTreeViewEventTranslator&); // Not implemented.
+
+  QString getIndexAsString(const QModelIndex&);
 };
 
 #endif

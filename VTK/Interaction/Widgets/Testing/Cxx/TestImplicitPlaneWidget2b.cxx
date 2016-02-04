@@ -34,7 +34,7 @@
 #include "vtkRenderer.h"
 #include "vtkSphereSource.h"
 
-double TestImplicitPlaneWidget2bPlaneOrigins[3][3] =
+static double TestImplicitPlaneWidget2bPlaneOrigins[3][3] =
 { { 0, 10, 0 }, { 10, 0 , 0 }, { 0, 0, 0 } };
 
 class vtkTimerCallback : public vtkCommand
@@ -197,6 +197,7 @@ int TestImplicitPlaneWidget2b( int, char *[] )
 
   // render the image
   //
+  renWin->SetMultiSamples(0);
   iren->Initialize();
   renWin->Render();
   planeWidget->SetEnabled(1);

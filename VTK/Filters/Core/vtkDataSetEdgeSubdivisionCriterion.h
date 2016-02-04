@@ -3,8 +3,6 @@
   Program:   Visualization Toolkit
   Module:    vtkDataSetEdgeSubdivisionCriterion.h
   Language:  C++
-  Date:      $Date$
-  Version:   $Revision$
 
   Copyright 2003 Sandia Corporation.
   Under the terms of Contract DE-AC04-94AL85000, there is a non-exclusive
@@ -14,8 +12,8 @@
   statement of authorship are reproduced on all copies.
 
 =========================================================================*/
-#ifndef __vtkDataSetEdgeSubdivisionCriterion_h
-#define __vtkDataSetEdgeSubdivisionCriterion_h
+#ifndef vtkDataSetEdgeSubdivisionCriterion_h
+#define vtkDataSetEdgeSubdivisionCriterion_h
 // .NAME vtkDataSetEdgeSubdivisionCriterion - a subclass of vtkEdgeSubdivisionCriterion for vtkDataSet objects.
 //
 // .SECTION Description
@@ -171,4 +169,4 @@ inline const vtkCell* vtkDataSetEdgeSubdivisionCriterion::GetCell() const { retu
 
 //ETX
 
-#endif // __vtkDataSetEdgeSubdivisionCriterion_h
+#endif // vtkDataSetEdgeSubdivisionCriterion_h

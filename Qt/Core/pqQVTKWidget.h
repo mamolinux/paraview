@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqQVTKWidget_h
-#define __pqQVTKWidget_h
+#ifndef pqQVTKWidget_h
+#define pqQVTKWidget_h
 
 #include "QVTKWidget.h"
 #include "pqCoreModule.h"
@@ -54,7 +54,7 @@ class PQCORE_EXPORT pqQVTKWidget : public QVTKWidget
   Q_OBJECT
   typedef QVTKWidget Superclass;
 public:
-  pqQVTKWidget(QWidget* parent = NULL, Qt::WFlags f = 0);
+  pqQVTKWidget(QWidget* parent = NULL, Qt::WindowFlags f = 0);
   virtual ~pqQVTKWidget();
 
   /// Set the view proxy.

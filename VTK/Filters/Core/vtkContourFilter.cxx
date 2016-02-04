@@ -35,7 +35,7 @@
 #include "vtkPolyDataNormals.h"
 #include "vtkRectilinearGrid.h"
 #include "vtkRectilinearSynchronizedTemplates.h"
-#include "vtkSimpleScalarTree.h"
+#include "vtkSpanSpace.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkStructuredGrid.h"
 #include "vtkSynchronizedTemplates2D.h"
@@ -50,6 +50,7 @@
 vtkStandardNewMacro(vtkContourFilter);
 vtkCxxSetObjectMacro(vtkContourFilter,ScalarTree,vtkScalarTree);
 
+//-----------------------------------------------------------------------------
 // Construct object with initial range (0,1) and single contour value
 // of 0.0.
 vtkContourFilter::vtkContourFilter()
@@ -94,11 +95,9 @@ vtkContourFilter::vtkContourFilter()
   // by default process active point scalars
   this->SetInputArrayToProcess(0,0,0,vtkDataObject::FIELD_ASSOCIATION_POINTS,
                                vtkDataSetAttributes::SCALARS);
-
-  this->GetInformation()->Set(vtkAlgorithm::PRESERVES_RANGES(), 1);
-  this->GetInformation()->Set(vtkAlgorithm::PRESERVES_BOUNDS(), 1);
 }
 
+//-----------------------------------------------------------------------------
 vtkContourFilter::~vtkContourFilter()
 {
   this->ContourValues->Delete();
@@ -110,7 +109,7 @@ vtkContourFilter::~vtkContourFilter()
   if ( this->ScalarTree )
     {
     this->ScalarTree->Delete();
-    this->ScalarTree = 0;
+    this->ScalarTree = NULL;
     }
   this->SynchronizedTemplates2D->Delete();
   this->SynchronizedTemplates3D->Delete();
@@ -119,6 +118,7 @@ vtkContourFilter::~vtkContourFilter()
   this->InternalProgressCallbackCommand->Delete();
 }
 
+//-----------------------------------------------------------------------------
 // Overload standard modified time function. If contour values are modified,
 // then this object is modified as well.
 unsigned long vtkContourFilter::GetMTime()
@@ -140,6 +140,7 @@ unsigned long vtkContourFilter::GetMTime()
   return mTime;
 }
 
+//-----------------------------------------------------------------------------
 int vtkContourFilter::RequestUpdateExtent(vtkInformation* request,
                                           vtkInformationVector** inputVector,
                                           vtkInformationVector* outputVector)
@@ -244,6 +245,7 @@ int vtkContourFilter::RequestUpdateExtent(vtkInformation* request,
       this->GridSynchronizedTemplates->SetComputeNormals(this->ComputeNormals);
       this->GridSynchronizedTemplates->SetComputeGradients(this->ComputeGradients);
       this->GridSynchronizedTemplates->SetComputeScalars(this->ComputeScalars);
+      this->GridSynchronizedTemplates->SetOutputPointsPrecision(this->OutputPointsPrecision);
       this->GridSynchronizedTemplates->SetGenerateTriangles(this->GenerateTriangles);
       return this->GridSynchronizedTemplates->
         ProcessRequest(request,inputVector,outputVector);
@@ -254,6 +256,7 @@ int vtkContourFilter::RequestUpdateExtent(vtkInformation* request,
   return 1;
 }
 
+//-----------------------------------------------------------------------------
 // General contouring filter.  Handles arbitrary input.
 //
 int vtkContourFilter::RequestData(
@@ -271,17 +274,18 @@ int vtkContourFilter::RequestData(
     }
 
   // get the contours
-  int numContours=this->ContourValues->GetNumberOfContours();
-  double *values=this->ContourValues->GetValues();
+  int numContours = this->ContourValues->GetNumberOfContours();
+  double *values = this->ContourValues->GetValues();
   int i;
 
   // is there data to process?
-  if (!this->GetInputArrayToProcess(0, inputVector))
+  vtkDataArray *inScalars = this->GetInputArrayToProcess(0, inputVector);
+  if (!inScalars)
     {
     return 1;
     }
 
-  int sType = this->GetInputArrayToProcess(0, inputVector)->GetDataType();
+  int sType = inScalars->GetDataType();
 
   // handle 2D images
   if (vtkImageData::SafeDownCast(input) && sType != VTK_BIT &&
@@ -370,6 +374,7 @@ int vtkContourFilter::RequestData(
       this->GridSynchronizedTemplates->SetComputeNormals(this->ComputeNormals);
       this->GridSynchronizedTemplates->SetComputeGradients(this->ComputeGradients);
       this->GridSynchronizedTemplates->SetComputeScalars(this->ComputeScalars);
+      this->GridSynchronizedTemplates->SetOutputPointsPrecision(this->OutputPointsPrecision);
       this->GridSynchronizedTemplates->SetGenerateTriangles(this->GenerateTriangles);
       this->GridSynchronizedTemplates->
         SetInputArrayToProcess(0,this->GetInputArrayInformation(0));
@@ -381,7 +386,6 @@ int vtkContourFilter::RequestData(
   vtkIdType cellId;
   int abortExecute=0;
   vtkIdList *cellPts;
-  vtkDataArray *inScalars;
   vtkCellArray *newVerts, *newLines, *newPolys;
   vtkPoints *newPts;
   vtkIdType numCells, estimatedSize;
@@ -392,12 +396,32 @@ int vtkContourFilter::RequestData(
     info->Get(vtkDataObject::DATA_OBJECT()));
   if (!output) {return 0;}
 
+  vtkPointData *inPdOriginal = input->GetPointData();
 
-  vtkPointData *inPd=input->GetPointData(), *outPd=output->GetPointData();
-  vtkCellData *inCd=input->GetCellData(), *outCd=output->GetCellData();
+  // We don't want to change the active scalars in the input, but we
+  // need to set the active scalars to match the input array to
+  // process so that the point data copying works as expected. Create
+  // a shallow copy of point data so that we can do this without
+  // changing the input.
+  vtkSmartPointer<vtkPointData> inPd = vtkSmartPointer<vtkPointData>::New();
+  inPd->ShallowCopy(inPdOriginal);
+
+  // Keep track of the old active scalars because when we set the new
+  // scalars, the old scalars are removed from the point data entirely
+  // and we have to add them back.
+  vtkAbstractArray* oldScalars = inPd->GetScalars();
+  inPd->SetScalars(inScalars);
+  if (oldScalars)
+    {
+    inPd->AddArray(oldScalars);
+    }
+  vtkPointData *outPd = output->GetPointData();
+
+  vtkCellData *inCd = input->GetCellData();
+  vtkCellData *outCd = output->GetCellData();
 
   vtkDebugMacro(<< "Executing contour filter");
-  if (input->GetDataObjectType() == VTK_UNSTRUCTURED_GRID)
+  if (input->IsA("vtkUnstructuredGridBase"))
     {
     vtkDebugMacro(<< "Processing unstructured grid");
     vtkContourGrid *cgrid;
@@ -410,6 +434,16 @@ int vtkContourFilter::RequestData(
     cgrid->SetComputeScalars(this->ComputeScalars);
     cgrid->SetOutputPointsPrecision(this->OutputPointsPrecision);
     cgrid->SetGenerateTriangles(this->GenerateTriangles);
+    cgrid->SetUseScalarTree(this->UseScalarTree);
+    if ( this->UseScalarTree ) //special treatment to reuse it
+      {
+      if ( this->ScalarTree == NULL )
+        {
+        this->ScalarTree = vtkSpanSpace::New();
+        }
+      this->ScalarTree->SetDataSet(input);
+      cgrid->SetScalarTree(this->ScalarTree);
+      }
     if ( this->Locator )
       {
       cgrid->SetLocator( this->Locator );
@@ -502,7 +536,7 @@ int vtkContourFilter::RequestData(
     outPd->InterpolateAllocate(inPd,estimatedSize,estimatedSize);
     outCd->CopyAllocate(inCd,estimatedSize,estimatedSize);
 
-    vtkContourHelper helper(this->Locator, newVerts, newLines, newPolys,inPd, inCd, outPd,outCd, estimatedSize, this->GenerateTriangles!=0);
+    vtkContourHelper helper(this->Locator, newVerts, newLines, newPolys, inPd, inCd, outPd,outCd, estimatedSize, this->GenerateTriangles!=0);
     // If enabled, build a scalar tree to accelerate search
     //
     if ( !this->UseScalarTree )
@@ -572,11 +606,6 @@ int vtkContourFilter::RequestData(
     else
       {
       vtkCell *cell;
-      if ( this->ScalarTree == NULL )
-        {
-        this->ScalarTree = vtkSimpleScalarTree::New();
-        }
-      this->ScalarTree->SetDataSet(input);
       // Note: This will have problems when input contains 2D and 3D cells.
       // CellData will get scrabled because of the implicit ordering of
       // verts, lines and polys in vtkPolyData.  The solution
@@ -654,6 +683,7 @@ int vtkContourFilter::RequestData(
   return 1;
 }
 
+//-----------------------------------------------------------------------------
 // Specify a spatial locator for merging points. By default,
 // an instance of vtkMergePoints is used.
 void vtkContourFilter::SetLocator(vtkIncrementalPointLocator *locator)
@@ -675,6 +705,7 @@ void vtkContourFilter::SetLocator(vtkIncrementalPointLocator *locator)
   this->Modified();
 }
 
+//-----------------------------------------------------------------------------
 void vtkContourFilter::CreateDefaultLocator()
 {
   if ( this->Locator == NULL )
@@ -685,6 +716,7 @@ void vtkContourFilter::CreateDefaultLocator()
     }
 }
 
+//-----------------------------------------------------------------------------
 void vtkContourFilter::SetArrayComponent( int comp )
 {
   this->SynchronizedTemplates2D->SetArrayComponent( comp );
@@ -692,113 +724,26 @@ void vtkContourFilter::SetArrayComponent( int comp )
   this->RectilinearSynchronizedTemplates->SetArrayComponent( comp );
 }
 
+//-----------------------------------------------------------------------------
 int vtkContourFilter::GetArrayComponent()
 {
   return( this->SynchronizedTemplates2D->GetArrayComponent() );
 }
 
+//-----------------------------------------------------------------------------
 void vtkContourFilter::SetOutputPointsPrecision(int precision)
 {
   this->OutputPointsPrecision = precision;
   this->Modified();
 }
 
+//-----------------------------------------------------------------------------
 int vtkContourFilter::GetOutputPointsPrecision() const
 {
   return this->OutputPointsPrecision;
 }
 
-//----------------------------------------------------------------------------
-int vtkContourFilter::ProcessRequest(vtkInformation* request,
-                                     vtkInformationVector** inputVector,
-                                     vtkInformationVector* outputVector)
-{
-  // generate the data
-  if(request->Has(vtkStreamingDemandDrivenPipeline::REQUEST_UPDATE_EXTENT_INFORMATION()))
-    {
-    // compute the priority for this UE
-    vtkInformation *inInfo = inputVector[0]->GetInformationObject(0);
-    vtkInformation *outInfo = outputVector->GetInformationObject(0);
-
-    // get the range of the input if available
-    vtkInformation *fInfo = NULL;
-    vtkDataArray *inscalars = this->GetInputArrayToProcess(0, inputVector);
-    if (inscalars)
-      {
-      vtkInformationVector *miv = inInfo->Get(vtkDataObject::POINT_DATA_VECTOR());
-      for (int index = 0; index < miv->GetNumberOfInformationObjects(); index++)
-        {
-        vtkInformation *mInfo = miv->GetInformationObject(index);
-        const char *minfo_arrayname =
-          mInfo->Get(vtkDataObject::FIELD_ARRAY_NAME());
-        if (minfo_arrayname && !strcmp(minfo_arrayname, inscalars->GetName()))
-          {
-          fInfo = mInfo;
-          break;
-          }
-        }
-      }
-    else
-      {
-      fInfo = vtkDataObject::GetActiveFieldInformation
-        (inInfo, vtkDataObject::FIELD_ASSOCIATION_POINTS,
-         vtkDataSetAttributes::SCALARS);
-      }
-
-    if (!fInfo)
-      {
-      return 1;
-      }
-
-    double *range = fInfo->Get(vtkDataObject::PIECE_FIELD_RANGE());
-    int numContours = this->ContourValues->GetNumberOfContours();
-    if (range && numContours)
-      {
-      // compute the priority
-      // get the incoming priority if any
-      double inPriority = 1;
-      if (inInfo->Has(vtkStreamingDemandDrivenPipeline::PRIORITY()))
-        {
-        inPriority = inInfo->Get(vtkStreamingDemandDrivenPipeline::PRIORITY());
-        }
-      outInfo->Set(vtkStreamingDemandDrivenPipeline::PRIORITY(),inPriority);
-      if (!inPriority)
-        {
-        return 1;
-        }
-
-      // do any contours intersect the range?
-      double *values=this->ContourValues->GetValues();
-      int i;
-      for (i=0; i < numContours; i++)
-        {
-        if (values[i] >= range[0] && values[i] <= range[1])
-          {
-          return 1;
-          }
-        }
-
-      double inRes = 1.0;
-      if (inInfo->Has(vtkStreamingDemandDrivenPipeline::UPDATE_RESOLUTION()))
-        {
-        inRes = inInfo->Get
-          (vtkStreamingDemandDrivenPipeline::UPDATE_RESOLUTION());
-        }
-      if (inRes >= 0.99)
-        {
-        outInfo->Set(vtkStreamingDemandDrivenPipeline::PRIORITY(),0.0);
-        }
-      else
-        {
-        outInfo->Set
-          (vtkStreamingDemandDrivenPipeline::PRIORITY(),inPriority*0.1);
-        }
-      }
-    return 1;
-    }
-  return this->Superclass::ProcessRequest(request, inputVector, outputVector);
-}
-
+//-----------------------------------------------------------------------------
 int vtkContourFilter::FillInputPortInformation(int, vtkInformation *info)
 {
   info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");

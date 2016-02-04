@@ -14,6 +14,8 @@
 =========================================================================*/
 #include "vtkStreamer.h"
 
+#ifndef VTK_LEGACY_REMOVE
+
 #include "vtkCell.h"
 #include "vtkDataSet.h"
 #include "vtkDoubleArray.h"
@@ -106,14 +108,13 @@ vtkStreamer::vtkStreamer()
   this->SavePointInterval = 0.00001;
 
   this->SetNumberOfInputPorts(2);
+
+  VTK_LEGACY_BODY(vtkStreamer::vtkStreamer, "VTK 6.3");
 }
 
 vtkStreamer::~vtkStreamer()
 {
-  if( this->Streamers )
-    {
-    delete [] this->Streamers;
-    }
+  delete [] this->Streamers;
 
   if (this->Threader)
     {
@@ -490,10 +491,7 @@ void vtkStreamer::Integrate(vtkDataSet *input, vtkDataSet *source)
   this->NumberOfStreamers = 0;
 
   // reexecuting - delete old stuff
-  if( this->Streamers )
-    {
-    delete [] this->Streamers;
-    }
+  delete [] this->Streamers;
   this->Streamers = NULL;
 
   if ( ! (inVectors=pd->GetVectors()) )
@@ -771,3 +769,5 @@ void vtkStreamer::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Number Of Threads: " << this->NumberOfThreads << "\n";
   os << indent << "Epsilon: " << this->Epsilon << "\n";
 }
+
+#endif // VTK_LEGACY_REMOVE

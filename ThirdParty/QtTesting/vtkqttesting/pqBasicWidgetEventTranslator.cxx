@@ -32,8 +32,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqBasicWidgetEventTranslator.h"
 
+#include <QDialog>
 #include <QEvent>
 #include <QKeyEvent>
+#include <QScrollBar>
 #include <QWidget>
 
 pqBasicWidgetEventTranslator::pqBasicWidgetEventTranslator(QObject* p)
@@ -58,6 +60,15 @@ bool pqBasicWidgetEventTranslator::translateEvent(QObject* Object,
     case QEvent::ContextMenu:
       {
       emit recordEvent(Object, "contextMenu", "");
+      }
+      break;
+    case QEvent::KeyPress:
+      {
+      QKeyEvent* keyEvent = static_cast<QKeyEvent*>(Event);
+      if(qobject_cast<QDialog*>(Object))
+        {
+        emit recordEvent(object, "key", QString::number(keyEvent->key()));
+        }
       }
       break;
     case QEvent::MouseButtonPress:
@@ -92,6 +103,26 @@ bool pqBasicWidgetEventTranslator::translateEvent(QObject* Object,
           emit recordEvent(object, "mouseMove", info);
           }
         emit recordEvent(object, "mouseRelease", info);
+        }
+      }
+      break;
+    case QEvent::Wheel:
+      {
+      if(qobject_cast<QScrollBar*>(Object))
+        {
+        QWheelEvent* wheelEvent = dynamic_cast<QWheelEvent*>(Event);
+        if(wheelEvent)
+          {
+          int buttons = wheelEvent->buttons();
+          int modifiers = wheelEvent->modifiers();
+          int numStep = wheelEvent->delta();
+          emit emit recordEvent(Object, "mouseWheel", QString("%1,%2,%3,%4,%5")
+                                .arg(numStep)
+                                .arg(buttons)
+                                .arg(modifiers)
+                                .arg(wheelEvent->x())
+                                .arg(wheelEvent->y()));
+          }
         }
       }
       break;

@@ -46,11 +46,10 @@
 // BEFORE the representation is added to a view or strange things
 // may happen, including segfaults.
 
-#ifndef __vtkQtTableRepresentation_h
-#define __vtkQtTableRepresentation_h
+#ifndef vtkQtTableRepresentation_h
+#define vtkQtTableRepresentation_h
 
 #include "vtkViewsQtModule.h" // For export macro
-#include "QVTKWin32Header.h"
 #include "vtkDataRepresentation.h"
 
 class vtkDoubleArray;
@@ -123,8 +122,8 @@ public:
   virtual void SetModelType() { };
 
 private:
-  vtkQtTableRepresentation(const vtkQtTableRepresentation &);
-  void operator=(const vtkQtTableRepresentation &);
+  vtkQtTableRepresentation(const vtkQtTableRepresentation &); // Not implemented
+  void operator=(const vtkQtTableRepresentation &); // Not implemented
 
 };
 

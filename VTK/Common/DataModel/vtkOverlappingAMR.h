@@ -22,8 +22,8 @@
 // .SECTION See Also
 // vtkAMRInformation
 
-#ifndef __vtkOverlappingAmr_h
-#define __vtkOverlappingAmr_h
+#ifndef vtkOverlappingAMR_h
+#define vtkOverlappingAMR_h
 
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkUniformGridAMR.h"

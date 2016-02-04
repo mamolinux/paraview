@@ -16,6 +16,7 @@
 
 #include "vtkAMRBox.h"
 #include "vtkAMRInformation.h"
+#include "vtkAMRUtilities.h"
 #include "vtkCompositeDataPipeline.h"
 #include "vtkDataObjectTypes.h"
 #include "vtkInformation.h"
@@ -217,8 +218,7 @@ int vtkXMLUniformGridAMRReader::ReadPrimaryElement(vtkXMLDataElement* ePrimary)
     return 0;
     }
 
-  if (this->GetFileMajorVersion() != 1 ||
-    this->GetFileMinorVersion() != 1)
+  if (this->GetFileMajorVersion() == -1 && this->GetFileMinorVersion() == -1)
     {
     // for old files, we don't support providing meta-data for
     // RequestInformation() pass.
@@ -294,6 +294,8 @@ int vtkXMLUniformGridAMRReader::ReadPrimaryElement(vtkXMLDataElement* ePrimary)
         }
       }
     }
+
+  this->Metadata->GenerateParentChildInformation();
   return 1;
 }
 
@@ -359,8 +361,7 @@ void vtkXMLUniformGridAMRReader::ReadComposite(vtkXMLDataElement* element,
     return;
     }
 
-  if (this->GetFileMajorVersion() != 1 ||
-    this->GetFileMinorVersion() != 1)
+  if (this->GetFileMajorVersion() == -1 && this->GetFileMinorVersion() == -1)
     {
     vtkErrorMacro(
       "Version not supported. Use vtkXMLHierarchicalBoxDataReader instead.");
@@ -369,7 +370,7 @@ void vtkXMLUniformGridAMRReader::ReadComposite(vtkXMLDataElement* element,
 
   vtkInformation* outinfo = this->GetCurrentOutputInformation();
   bool has_block_requests =
-    outinfo->Has(vtkCompositeDataPipeline::UPDATE_COMPOSITE_INDICES()) != 0;
+    outinfo->Has(vtkCompositeDataPipeline::LOAD_REQUESTED_BLOCKS()) != 0;
 
   vtkOverlappingAMR* oamr = vtkOverlappingAMR::SafeDownCast(amr);
   vtkNonOverlappingAMR* noamr = vtkNonOverlappingAMR::SafeDownCast(amr);
@@ -457,8 +458,10 @@ void vtkXMLUniformGridAMRReader::ReadComposite(vtkXMLDataElement* element,
       }
     }
 
-  //Blanking is not done right now.
-  //This information should be in the file.vtkAMRUtilities::BlankCells(hbox,NULL);
+  if( (oamr != NULL) && !has_block_requests )
+    {
+    vtkAMRUtilities::BlankCells(oamr);
+    }
 }
 
 //----------------------------------------------------------------------------

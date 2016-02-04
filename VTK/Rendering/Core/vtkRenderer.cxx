@@ -29,7 +29,6 @@
 #include "vtkMath.h"
 #include "vtkMatrix4x4.h"
 #include "vtkOutputWindow.h"
-#include "vtkPainterPolyDataMapper.h"
 #include "vtkPicker.h"
 #include "vtkProp3DCollection.h"
 #include "vtkPropCollection.h"
@@ -88,6 +87,7 @@ vtkRenderer::vtkRenderer()
   this->PathArrayCount = 0;
 
   this->Layer                    = 0;
+  this->PreserveColorBuffer = 0;
   this->PreserveDepthBuffer = 0;
 
   this->ComputedVisiblePropBounds[0] = VTK_DOUBLE_MAX;
@@ -110,6 +110,8 @@ vtkRenderer::vtkRenderer()
   this->Draw = 1;
 
   this->GL2PSSpecialPropCollection = NULL;
+
+  this->UseShadows = 0;
 
   this->UseDepthPeeling=0;
   this->OcclusionRatio=0.0;
@@ -158,6 +160,23 @@ vtkRenderer::~vtkRenderer()
   if(this->BackgroundTexture != NULL)
     {
     this->BackgroundTexture->Delete();
+    }
+}
+
+void vtkRenderer::ReleaseGraphicsResources(vtkWindow *renWin)
+{
+  if(this->BackgroundTexture != 0)
+    {
+    this->BackgroundTexture->ReleaseGraphicsResources(renWin);
+    }
+  vtkProp *aProp;
+  vtkCollectionSimpleIterator pit;
+  this->Props->InitTraversal(pit);
+  for ( aProp = this->Props->GetNextProp(pit);
+        aProp != NULL;
+        aProp = this->Props->GetNextProp(pit) )
+    {
+    aProp->ReleaseGraphicsResources(renWin);
     }
 }
 
@@ -618,6 +637,19 @@ int vtkRenderer::UpdateTranslucentPolygonalGeometry()
 vtkWindow *vtkRenderer::GetVTKWindow()
 {
   return this->RenderWindow;
+}
+
+// ----------------------------------------------------------------------------
+void vtkRenderer::SetLayer(int layer)
+{
+  vtkDebugMacro(<< this->GetClassName() << " (" << this
+                << "): setting Layer to " << layer);
+  if (this->Layer != layer)
+    {
+    this->Layer = layer;
+    this->Modified();
+    }
+  this->SetPreserveColorBuffer(layer == 0 ? 0 : 1);
 }
 
 // Specify the camera to use for this renderer.
@@ -1247,6 +1279,13 @@ void vtkRenderer::ViewToWorld(double &x, double &y, double &z)
   double mat[16];
   double result[4];
 
+  if (this->ActiveCamera == NULL)
+    {
+    vtkErrorMacro("ViewToWorld: no active camera, cannot compute view to world, returning 0,0,0");
+    x = y = z = 0.0;
+    return;
+    }
+
   // get the perspective transformation from the active camera
   vtkMatrix4x4 *matrix = this->ActiveCamera->
                 GetCompositeProjectionTransformMatrix(
@@ -1345,6 +1384,8 @@ void vtkRenderer::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Layer = " << this->Layer << "\n";
   os << indent << "PreserveDepthBuffer: " <<
     (this->PreserveDepthBuffer? "On" : "Off") << "\n";
+  os << indent << "PreserveColorBuffer: " <<
+    (this->PreserveColorBuffer? "On" : "Off") << "\n";
   os << indent << "Interactive = " << (this->Interactive ? "On" : "Off")
      << "\n";
 
@@ -1670,7 +1711,7 @@ void vtkRenderer::PickRender(vtkPropCollection *props)
 
 void vtkRenderer::PickGeometry()
 {
-  int        i;
+  int i;
 
   this->NumberOfPropsRendered = 0;
 
@@ -1679,11 +1720,9 @@ void vtkRenderer::PickGeometry()
     return ;
     }
 
-  // We can render everything because if it was
-  // not visible it would not have been put in the
-  // list in the first place, and if it was allocated
-  // no time (culled) it would have been removed from
-  // the list
+  // We have to take care about prop's visible & pickable parameters
+  // because in the case of Assembly, the previous culling pass
+  // add all the paths even if some are not visible.
 
   // loop through props and give them a change to
   // render themselves as opaque geometry
@@ -1693,10 +1732,13 @@ void vtkRenderer::PickGeometry()
     {
     this->UpdatePickId();
     prop = this->PathArray[i]->GetLastNode()->GetViewProp();
-    matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
-    prop->PokeMatrix(matrix);
-    this->NumberOfPropsRendered += prop->RenderOpaqueGeometry(this);
-    prop->PokeMatrix(NULL);
+    if (prop->GetVisibility() && prop->GetPickable())
+      {
+      matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
+      prop->PokeMatrix(matrix);
+      this->NumberOfPropsRendered += prop->RenderOpaqueGeometry(this);
+      prop->PokeMatrix(NULL);
+      }
     }
 
   // loop through props and give them a chance to
@@ -1705,35 +1747,44 @@ void vtkRenderer::PickGeometry()
     {
     this->UpdatePickId();
     prop = this->PathArray[i]->GetLastNode()->GetViewProp();
-    matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
-    prop->PokeMatrix(matrix);
-    this->NumberOfPropsRendered +=
-      prop->RenderTranslucentPolygonalGeometry(this);
-    prop->PokeMatrix(NULL);
+    if (prop->GetVisibility() && prop->GetPickable())
+      {
+      matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
+      prop->PokeMatrix(matrix);
+      this->NumberOfPropsRendered +=
+        prop->RenderTranslucentPolygonalGeometry(this);
+      prop->PokeMatrix(NULL);
+      }
     }
 
-   // loop through props and give them a chance to
+  // loop through props and give them a chance to
   // render themselves as volumetric geometry
   for ( i = 0; i < this->PathArrayCount; i++ )
     {
     this->UpdatePickId();
     prop = this->PathArray[i]->GetLastNode()->GetViewProp();
-    matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
-    prop->PokeMatrix(matrix);
-    this->NumberOfPropsRendered +=
-      prop->RenderVolumetricGeometry(this);
-    prop->PokeMatrix(NULL);
+    if (prop->GetVisibility() && prop->GetPickable())
+      {
+      matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
+      prop->PokeMatrix(matrix);
+      this->NumberOfPropsRendered +=
+        prop->RenderVolumetricGeometry(this);
+      prop->PokeMatrix(NULL);
+      }
     }
 
   for ( i = 0; i < this->PathArrayCount; i++ )
     {
     this->UpdatePickId();
     prop = this->PathArray[i]->GetLastNode()->GetViewProp();
-    matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
-    prop->PokeMatrix(matrix);
-    this->NumberOfPropsRendered +=
-      prop->RenderOverlay(this);
-    prop->PokeMatrix(NULL);
+    if (prop->GetVisibility() && prop->GetPickable())
+      {
+      matrix = this->PathArray[i]->GetLastNode()->GetMatrix();
+      prop->PokeMatrix(matrix);
+      this->NumberOfPropsRendered +=
+        prop->RenderOverlay(this);
+      prop->PokeMatrix(NULL);
+      }
     }
 
   vtkDebugMacro( << "Pick Rendered " <<
@@ -1803,8 +1854,7 @@ void vtkRenderer::ExpandBounds(double bounds[6], vtkMatrix4x4 *matrix)
 
 int  vtkRenderer::Transparent()
 {
-  // If our layer is the 0th layer, then we are not transparent, else we are.
-  return (this->Layer == 0 ? 0 : 1);
+  return this->PreserveColorBuffer;
 }
 
 double vtkRenderer::GetTiledAspectRatio()

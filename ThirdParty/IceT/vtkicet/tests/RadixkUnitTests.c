@@ -10,13 +10,13 @@
 
 #include <IceT.h>
 #include "test_codes.h"
-#include "test-util.h"
+#include "test_util.h"
 
 #include <stdlib.h>
 
 extern ICET_EXPORT IceTBoolean icetRadixkPartitionLookupUnitTest(void);
 
-extern ICET_EXPORT IceTBoolean icetRadixTelescopeSendReceiveTest(void);
+extern ICET_EXPORT IceTBoolean icetRadixkTelescopeSendReceiveTest(void);
 
 static int RadixkUnitTestsRun(void)
 {
@@ -31,7 +31,7 @@ static int RadixkUnitTestsRun(void)
         return TEST_FAILED;
     }
 
-    if (!icetRadixTelescopeSendReceiveTest()) {
+    if (!icetRadixkTelescopeSendReceiveTest()) {
         return TEST_FAILED;
     }
 

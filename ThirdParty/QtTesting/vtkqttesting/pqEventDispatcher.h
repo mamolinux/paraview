@@ -99,17 +99,23 @@ public:
   /// event dispatch.
   static void registerTimer(QTimer* timer);
 
-  /// Disables the behavior where more events may be dispatched if Qt starts
-  /// waiting in an event loop. Warning: Setting this to true will prevent
-  /// modal dialogs from functioning correctly.
-  static void setIgnoreBlocking(bool enable);
+  /// Disables the behavior where more test events may be dispatched
+  /// if Qt starts waiting in an event loop. Warning: Setting this to
+  /// true will prevent modal dialogs from functioning correctly.
+  static void deferEventsIfBlocked(bool defer);
+
+  /// Return if the Dispatcher is not playing events
+  bool isPaused() const;
+
+  /// Return Dispatcher's status
+  bool status() const;
 
 signals:
-  /// signal when playback starts
-  void started();
 
-  /// signal when playback stops
-  void stopped();
+  /// signal when playback starts
+  void restarted();
+  /// signal when playback pauses
+  void paused();
 
 protected slots:
   /// Plays a single event. this->PlayBackFinished and this->PlayBackStatus are
@@ -123,11 +129,27 @@ protected slots:
   /// Called when the mainThread wakes up.
   void awake();
 
+public slots:
+  /// Change the TimeStep
+  void setTimeStep(int value);
+  /// Method to be able to stop/pause/play the current playback script
+  void run(bool value);
+  void stop();
+  void oneStep();
+
 protected:
+  bool PlayingBlockingEvent;
   bool PlayBackFinished;
+  bool PlayBackPaused;
   bool PlayBackStatus;
+  bool PlayBackOneStep;
+  bool PlayBackStoped;
   static bool DeferMenuTimeouts;
-  static bool IgnoreBlocking;
+  /// This variable says that we should not continue to process test events
+  /// when the application is blocked in a Qt event loop - it is either blocked
+  /// in a modal dialog or is in a long wait while also processing events
+  /// (such as when waiting from Insitu server @see pqLiveInsituManager).
+  static bool DeferEventsIfBlocked;
 
   pqEventSource* ActiveSource;
   pqEventPlayer* ActivePlayer;

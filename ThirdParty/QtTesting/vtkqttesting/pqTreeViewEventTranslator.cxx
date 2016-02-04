@@ -31,13 +31,17 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ========================================================================*/
 #include "pqTreeViewEventTranslator.h"
 
-#include <QTreeView>
+#include <QDebug>
 #include <QEvent>
+#include <QKeyEvent>
+#include <QTreeView>
+#include <QVariant>
 
 //-----------------------------------------------------------------------------
 pqTreeViewEventTranslator::pqTreeViewEventTranslator(QObject* parentObject)
   : Superclass(parentObject)
 {
+  this->Editing = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -60,32 +64,70 @@ bool pqTreeViewEventTranslator::translateEvent(
     return false;
     }
 
-  if (tr_event->type() == QEvent::FocusIn)
+  if (tr_event->type() == QEvent::KeyRelease)
     {
-    if(this->TreeView)
+    QKeyEvent* ke = static_cast<QKeyEvent*>(tr_event);
+    QModelIndex index = treeWidget->currentIndex();
+    QString str_index = this->getIndexAsString(index);
+    if (this->Editing)
       {
-      QObject::disconnect(this->TreeView, 0, this, 0);
-      QObject::disconnect(this->TreeView->selectionModel(), 0, this, 0);
+      if (ke->key() == Qt::Key_Enter || ke->key() == Qt::Key_Return)
+        {
+        QVariant value = treeWidget->model()->data(index);
+        this->Editing = false;
+        emit this->recordEvent(treeWidget, "editAccepted",
+                               QString("%1,%2").arg(str_index, value.toString()));
+        }
+      if (ke->key() == Qt::Key_Escape)
+        {
+        this->Editing = false;
+        emit this->recordEvent(treeWidget, "editCancel", str_index);
+        }
       }
-
-    QObject::connect(treeWidget, SIGNAL(clicked(const QModelIndex&)),
-      this, SLOT(onItemChanged(const QModelIndex&)));
-    QObject::connect(treeWidget, SIGNAL(expanded(const QModelIndex&)),
-      this, SLOT(onExpanded(const QModelIndex&)));
-    QObject::connect(treeWidget, SIGNAL(collapsed(const QModelIndex&)),
-      this, SLOT(onCollapsed(const QModelIndex&)));
-    QObject::connect(treeWidget->selectionModel(),
-      SIGNAL(currentChanged(const QModelIndex &, const QModelIndex &)),
-      this, SLOT(onCurrentChanged(const QModelIndex&)));
-    this->TreeView = treeWidget;
+    if (ke->key() == Qt::Key_F2)
+      {
+      this->Editing = true;
+      emit this->recordEvent(treeWidget, "edit", str_index);
+      }
     }
+
+  if (tr_event->type() == QEvent::Enter && treeWidget == object)
+    {
+    qDebug() << "Focus IN";
+    if (this->TreeView != object)
+      {
+      if(this->TreeView)
+        {
+        qDebug() << "disconnected";
+        QObject::disconnect(this->TreeView, 0, this, 0);
+        QObject::disconnect(this->TreeView->selectionModel(), 0, this, 0);
+        }
+      qDebug() << "connect";
+      QObject::connect(treeWidget, SIGNAL(clicked(const QModelIndex&)),
+        this, SLOT(onClicked(const QModelIndex&)));
+      QObject::connect(treeWidget, SIGNAL(activated(const QModelIndex&)),
+        this, SLOT(onActivated(const QModelIndex&)));
+      QObject::connect(treeWidget, SIGNAL(doubleClicked(const QModelIndex&)),
+        this, SLOT(onDoubleClicked(const QModelIndex&)));
+      QObject::connect(treeWidget, SIGNAL(expanded(const QModelIndex&)),
+        this, SLOT(onExpanded(const QModelIndex&)));
+      QObject::connect(treeWidget, SIGNAL(collapsed(const QModelIndex&)),
+        this, SLOT(onCollapsed(const QModelIndex&)));
+      QObject::connect(treeWidget->selectionModel(),
+        SIGNAL(currentChanged(const QModelIndex &, const QModelIndex &)),
+        this, SLOT(onCurrentChanged(const QModelIndex&)));
+      this->TreeView = treeWidget;
+      }
+    }
+
   return true;
 }
 
 //-----------------------------------------------------------------------------
-void pqTreeViewEventTranslator::onItemChanged(
+void pqTreeViewEventTranslator::onClicked(
   const QModelIndex& index)
 {
+  static QModelIndex oldIndex;
   QTreeView* treeWidget = qobject_cast<QTreeView*>(this->sender());
   QString str_index = this->getIndexAsString(index);
   if ( (index.model()->flags(index) & Qt::ItemIsUserCheckable) != 0)
@@ -94,6 +136,36 @@ void pqTreeViewEventTranslator::onItemChanged(
     emit this->recordEvent( treeWidget, "setCheckState",
       QString("%1,%3").arg(str_index).arg(
         index.model()->data(index,Qt::CheckStateRole).toInt()));
+    }
+  if ((treeWidget->editTriggers() & QAbstractItemView::SelectedClicked)
+        == QAbstractItemView::SelectedClicked &&
+      index == oldIndex)
+    {
+    this->Editing = true;
+    emit this->recordEvent(treeWidget, "edit", str_index);
+    }
+  oldIndex = index;
+}
+
+//-----------------------------------------------------------------------------
+void pqTreeViewEventTranslator::onActivated(const QModelIndex & index)
+{
+  QTreeView* treeWidget = qobject_cast<QTreeView*>(this->sender());
+  QString str_index = this->getIndexAsString(index);
+  emit this->recordEvent(treeWidget, "activate", str_index);
+}
+
+//-----------------------------------------------------------------------------
+void pqTreeViewEventTranslator::onDoubleClicked(const QModelIndex& index)
+{
+  QTreeView* treeWidget = qobject_cast<QTreeView*>(this->sender());
+  QString str_index = this->getIndexAsString(index);
+  // record the check state change if the item is user-checkable.
+  if ((treeWidget->editTriggers() & QAbstractItemView::DoubleClicked)
+      == QAbstractItemView::DoubleClicked)
+    {
+    this->Editing = true;
+    emit this->recordEvent(treeWidget, "edit", str_index);
     }
 }
 

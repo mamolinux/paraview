@@ -9,10 +9,14 @@ vtk_module(vtkIOParallel
     vtkIOImage
   PRIVATE_DEPENDS
     vtkexodusII
+    vtkjsoncpp
     vtknetcdf
+    vtksys
   TEST_DEPENDS
     vtkParallelMPI
     vtkRenderingParallel
     vtkTestingCore
     vtkTestingRendering
+  KIT
+    vtkParallel
   )

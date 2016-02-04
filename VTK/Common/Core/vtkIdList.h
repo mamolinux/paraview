@@ -18,8 +18,8 @@
 // objects. vtkIdList may represent any type of integer id, but
 // usually represents point and cell ids.
 
-#ifndef __vtkIdList_h
-#define __vtkIdList_h
+#ifndef vtkIdList_h
+#define vtkIdList_h
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObject.h"
@@ -82,6 +82,12 @@ public:
   // for the number of items requested. Set MaxId according to the number of
   // data values requested.
   vtkIdType *WritePointer(const vtkIdType i, const vtkIdType number);
+
+  // Description:
+  // Specify an array of vtkIdType to use as the id list. This replaces the
+  // underlying array. This instance of vtkIdList takes ownership of the
+  // array, meaning that it deletes it on destruction (using delete[]).
+  void SetArray(vtkIdType *array, vtkIdType size);
 
   // Description:
   // Reset to an empty state.
@@ -152,7 +158,10 @@ inline vtkIdType vtkIdList::InsertNextId(const vtkIdType vtkid)
 {
   if ( this->NumberOfIds >= this->Size )
     {
-    this->Resize(this->NumberOfIds+1);
+    if (!this->Resize(this->NumberOfIds+1))
+      {
+      return this->NumberOfIds-1;
+      }
     }
   this->Ids[this->NumberOfIds++] = vtkid;
   return this->NumberOfIds-1;

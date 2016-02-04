@@ -26,8 +26,8 @@
 // correctly and don't suffer from uncanny side effects when that's done
 // repeatedly.
 
-#ifndef __vtkCompositeRepresentation_h
-#define __vtkCompositeRepresentation_h
+#ifndef vtkCompositeRepresentation_h
+#define vtkCompositeRepresentation_h
 
 #include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
 #include "vtkPVDataRepresentation.h"
@@ -93,8 +93,6 @@ public:
   // Description:
   // Passed on to internal representations as well.
   virtual void SetUpdateTime(double time);
-  virtual void SetUseCache(bool val);
-  virtual void SetCacheKey(double val);
   virtual void SetForceUseCache(bool val);
   virtual void SetForcedCacheKey(double val);
 

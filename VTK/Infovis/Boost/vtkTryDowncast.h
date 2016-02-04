@@ -19,9 +19,12 @@
 
 =========================================================================*/
 
-#include <vtkDenseArray.h>
-#include <vtkSmartPointer.h>
-#include <vtkSparseArray.h>
+#ifndef vtkTryDowncast_h
+#define vtkTryDowncast_h
+
+#include "vtkDenseArray.h"
+#include "vtkSmartPointer.h"
+#include "vtkSparseArray.h"
 
 #include <boost/mpl/for_each.hpp>
 #include <boost/mpl/joint_view.hpp>
@@ -180,4 +183,5 @@ bool vtkTryDowncast(vtkObject* source1, vtkObject* source2, vtkObject* source3, 
   return succeeded;
 }
 
+#endif
 // VTK-HeaderTest-Exclude: vtkTryDowncast.h

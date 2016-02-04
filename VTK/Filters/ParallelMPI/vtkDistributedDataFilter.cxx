@@ -75,6 +75,23 @@ public:
   std::multimap<int, int> IntMultiMap;
 };
 
+namespace
+{
+void convertGhostLevelsToBitFields(vtkDataSetAttributes* dsa, unsigned int bit)
+{
+  vtkDataArray *da = dsa->GetArray(vtkDataSetAttributes::GhostArrayName());
+  vtkUnsignedCharArray *uca = vtkUnsignedCharArray::SafeDownCast(da);
+  unsigned char *ghosts = uca->GetPointer(0);
+  for (vtkIdType i=0; i < da->GetNumberOfTuples(); ++i)
+    {
+    if (ghosts[i] > 0)
+      {
+      ghosts[i] = bit;
+      }
+    }
+}
+};
+
 class vtkDistributedDataFilter::vtkInternals
 {
 public:
@@ -120,23 +137,14 @@ vtkDistributedDataFilter::~vtkDistributedDataFilter()
 
   this->SetController(NULL);
 
-  if (this->Target)
-    {
-    delete [] this->Target;
-    this->Target= NULL;
-    }
+  delete [] this->Target;
+  this->Target= NULL;
 
-  if (this->Source)
-    {
-    delete [] this->Source;
-    this->Source= NULL;
-    }
+  delete [] this->Source;
+  this->Source= NULL;
 
-  if (this->ConvexSubRegionBounds)
-    {
-    delete [] this->ConvexSubRegionBounds;
-    this->ConvexSubRegionBounds = NULL;
-    }
+  delete [] this->ConvexSubRegionBounds;
+  this->ConvexSubRegionBounds = NULL;
 
   if (this->UserCuts)
     {
@@ -411,9 +419,6 @@ int vtkDistributedDataFilter::RequestInformation(
   outInfo->Set(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(),
                inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT()),
                6);
-  outInfo->Set(vtkStreamingDemandDrivenPipeline::EXTENT_TRANSLATOR(),
-               inInfo->Get(vtkStreamingDemandDrivenPipeline::EXTENT_TRANSLATOR()));
-  outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(), -1);
 
   return 1;
 }
@@ -888,6 +893,11 @@ vtkUnstructuredGrid *
       this->AddGhostCellsUniqueCellAssignment(grid, &globalToLocalMap);
     }
 
+  convertGhostLevelsToBitFields(
+    expandedGrid->GetCellData(), vtkDataSetAttributes::DUPLICATECELL);
+  convertGhostLevelsToBitFields(
+    expandedGrid->GetPointData(), vtkDataSetAttributes::DUPLICATEPOINT);
+
   return expandedGrid;
 }
 
@@ -937,24 +947,21 @@ void vtkDistributedDataFilter::SingleProcessExecute(vtkDataSet *input,
 
   if (this->GhostLevel > 0)
     {
-    // Add the vtkGhostLevels arrays.  We have the whole
+    // Add the vtkGhostType arrays.  We have the whole
     // data set, so all cells are level 0.
 
     vtkDistributedDataFilter::AddConstantUnsignedCharPointArray(
-                              output, "vtkGhostLevels", 0);
+                              output, vtkDataSetAttributes::GhostArrayName(), 0);
     vtkDistributedDataFilter::AddConstantUnsignedCharCellArray(
-                              output, "vtkGhostLevels", 0);
+                              output, vtkDataSetAttributes::GhostArrayName(), 0);
     }
 }
 
 //----------------------------------------------------------------------------
 void vtkDistributedDataFilter::ComputeMyRegionBounds()
 {
-  if (this->ConvexSubRegionBounds)
-    {
-    delete [] this->ConvexSubRegionBounds;
-    this->ConvexSubRegionBounds = NULL;
-    }
+  delete [] this->ConvexSubRegionBounds;
+  this->ConvexSubRegionBounds = NULL;
 
   vtkIntArray *myRegions = vtkIntArray::New();
 
@@ -1080,6 +1087,17 @@ vtkDataSet *vtkDistributedDataFilter::TestFixTooFewInputFiles(vtkDataSet *input)
       {
       nodeType[proc] = Producer;
       }
+    }
+
+  if (numTotalCells == 0)
+    {
+    // Nothing to do.
+    // Based on the comments in RequestData() where this method is called, if
+    // this method returns NULL, it indicates that there's no distribution to be
+    // done. That's indeed the case for empty datasets. Hence we'll return NULL.
+    delete[] nodeType;
+    inputSize->Delete();
+    return NULL;
     }
 
   if (numConsumers == 0)
@@ -1316,17 +1334,11 @@ void vtkDistributedDataFilter::SetUpPairWiseExchange()
   int iam = this->MyId;
   int nprocs = this->NumProcesses;
 
-  if (this->Target)
-    {
-    delete [] this->Target;
-    this->Target = NULL;
-    }
+  delete [] this->Target;
+  this->Target = NULL;
 
-  if (this->Source)
-    {
-    delete [] this->Source;
-    this->Source = NULL;
-    }
+  delete [] this->Source;
+  this->Source = NULL;
 
   if (nprocs == 1)
     {
@@ -1607,6 +1619,7 @@ vtkFloatArray **
         {
         vtkErrorMacro(<<
           "vtkDistributedDataFilter::ExchangeIdArrays memory allocation");
+        delete [] recvSize;
         delete [] recvArrays;
         return NULL;
         }
@@ -1728,6 +1741,9 @@ vtkIdTypeArray **
         {
         vtkErrorMacro(<<
           "vtkDistributedDataFilter::ExchangeIdArrays memory allocation");
+        delete [] sendSize;
+        delete [] recvSize;
+        delete [] recvArrays;
         return NULL;
         }
       mpiContr->NoBlockReceive(recvArrays[source], recvSize[source], source, tag, req);
@@ -1871,15 +1887,13 @@ vtkUnstructuredGrid *
 
     if (packedGridRecvSize > recvBufSize)
       {
-      if (packedGridRecv)
-        {
-        delete [] packedGridRecv;
-        }
+      delete [] packedGridRecv;
       packedGridRecv = new char [packedGridRecvSize];
       if (!packedGridRecv)
         {
         vtkErrorMacro(<<
           "vtkDistributedDataFilter::ExchangeMergeSubGrids memory allocation");
+        delete [] grids;
         return NULL;
         }
       recvBufSize = packedGridRecvSize;
@@ -1951,55 +1965,19 @@ vtkUnstructuredGrid *
 }
 
 // ----------------------- Fast versions ----------------------------//
-vtkIdTypeArray *vtkDistributedDataFilter::ExchangeCountsFast(vtkIdType myCount, int tag)
+vtkIdTypeArray *vtkDistributedDataFilter::ExchangeCountsFast(
+  vtkIdType myCount, int vtkNotUsed(tag))
 {
   vtkIdTypeArray *countArray = NULL;
 
-  vtkIdType i;
   int nprocs = this->NumProcesses;
-  int me = this->MyId;
-
-  vtkMPICommunicator::Request *req = new vtkMPICommunicator::Request [nprocs];
-  vtkMPIController *mpiContr = vtkMPIController::SafeDownCast(this->Controller);
 
   vtkIdType *counts = new vtkIdType [nprocs];
-  counts[me] = myCount;
-
-  for (i = 0; i < nprocs; i++)
-    {
-    if (i  == me)
-      {
-      continue;
-      }
-    mpiContr->NoBlockReceive(counts + i, 1, i, tag, req[i]);
-    }
-
-  mpiContr->Barrier();
-
-  for (i = 0; i < nprocs; i++)
-    {
-    if (i  == me)
-      {
-      continue;
-      }
-    mpiContr->Send(&myCount, 1, i, tag);
-    }
+  this->Controller->AllGather(&myCount, counts, 1);
 
   countArray = vtkIdTypeArray::New();
   countArray->SetArray(counts, nprocs, 0,
     vtkIdTypeArray::VTK_DATA_ARRAY_DELETE);
-
-  for (i = 0; i < nprocs; i++)
-    {
-    if (i  == me)
-      {
-      continue;
-      }
-    req[i].Wait();
-    }
-
-  delete [] req;
-
   return countArray;
 }
 
@@ -2583,9 +2561,9 @@ vtkUnstructuredGrid *vtkDistributedDataFilter::MPIRedistribute(vtkDataSet *in,
   if (myNewGrid && (this->GhostLevel > 0))
     {
     vtkDistributedDataFilter::AddConstantUnsignedCharCellArray(
-                            myNewGrid, "vtkGhostLevels", 0);
+                            myNewGrid, vtkDataSetAttributes::GhostArrayName(), 0);
     vtkDistributedDataFilter::AddConstantUnsignedCharPointArray(
-                            myNewGrid, "vtkGhostLevels", 0);
+                            myNewGrid, vtkDataSetAttributes::GhostArrayName(), 0);
     }
   return myNewGrid;
 }
@@ -2841,6 +2819,7 @@ void vtkDistributedDataFilter::AddConstantUnsignedCharCellArray(
   Array->Delete();
 }
 
+#if 0
 //-------------------------------------------------------------------------
 // this is here temporarily, until vtkBoxClipDataSet is fixed to
 // be able to generate the clipped output
@@ -2884,6 +2863,7 @@ void vtkDistributedDataFilter::ClipWithVtkClipDataSet(
 
   clipped->Delete();
 }
+#endif
 
 //-------------------------------------------------------------------------
 // In general, vtkBoxClipDataSet is much faster and makes fewer errors.
@@ -3600,8 +3580,7 @@ vtkIdTypeArray **vtkDistributedDataFilter::GetGhostPointIds(
   vtkIdType *gidsCell = this->GetGlobalElementIds(grid);
 
 
-  vtkDataArray *da = grid->GetPointData()->GetArray("vtkGhostLevels");
-  vtkUnsignedCharArray *uca = vtkUnsignedCharArray::SafeDownCast(da);
+  vtkUnsignedCharArray *uca = grid->GetPointGhostArray();
   unsigned char *levels = uca->GetPointer(0);
 
   unsigned char level = (unsigned char)(ghostLevel - 1);
@@ -4002,7 +3981,7 @@ vtkDistributedDataFilter::AddGhostCellsUniqueCellAssignment(
     this->UpdateProgress(this->NextProgressStep++ * this->ProgressIncrement);
 
     gl++;
-  }
+    }
 
   delete insidePointMap;
 
@@ -4405,11 +4384,9 @@ vtkUnstructuredGrid *vtkDistributedDataFilter::SetMergeGhostGrid(
   // grid, and we need to use the global ID map to determine if the
   // point ghost levels should be set to 0.
 
-  vtkDataArray *da = incomingGhostCells->GetCellData()->GetArray("vtkGhostLevels");
-  vtkUnsignedCharArray *cellGL = vtkUnsignedCharArray::SafeDownCast(da);
+  vtkUnsignedCharArray *cellGL = incomingGhostCells->GetCellGhostArray();
+  vtkUnsignedCharArray *ptGL  = incomingGhostCells->GetPointGhostArray();
 
-  da  = incomingGhostCells->GetPointData()->GetArray("vtkGhostLevels");
-  vtkUnsignedCharArray *ptGL = vtkUnsignedCharArray::SafeDownCast(da);
 
   unsigned char *ia = cellGL->GetPointer(0);
 
@@ -4446,8 +4423,7 @@ vtkUnstructuredGrid *vtkDistributedDataFilter::SetMergeGhostGrid(
 
   if (ghostLevel == 1)
     {
-    da = mergedGrid->GetPointData()->GetArray("vtkGhostLevels");
-    ptGL = vtkUnsignedCharArray::SafeDownCast(da);
+    ptGL = mergedGrid->GetPointGhostArray();
 
     vtkIdType *gidPoints = this->GetGlobalNodeIds(mergedGrid);
     int npoints = mergedGrid->GetNumberOfPoints();

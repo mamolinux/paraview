@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqServerConfiguration_h 
-#define __pqServerConfiguration_h
+#ifndef pqServerConfiguration_h
+#define pqServerConfiguration_h
 
 #include <QObject>
 #include "pqCoreModule.h"
@@ -57,6 +57,11 @@ public:
   /// Get/Set the name for the configuration.
   void setName(const QString& name);
   QString name() const;
+
+  /// Returns true if the name for this configuration is the default one i.e.
+  /// the one that gets set when none is specified. Useful to determine "empty"
+  /// configurations.
+  bool isNameDefault() const;
 
   /// Get/Set the URI that describes the server scheme, hostname(s) and port(s).
   pqServerResource resource() const;
@@ -95,6 +100,12 @@ public:
 
   /// returns the <Options> element, if any.
   vtkPVXMLElement* optionsXML() const;
+
+  /// returns the <Hints> element, if any.
+  vtkPVXMLElement* hintsXML() const;
+
+protected:
+  vtkPVXMLElement* startupXML() const;  
 
 private:
   void constructor(vtkPVXMLElement*);

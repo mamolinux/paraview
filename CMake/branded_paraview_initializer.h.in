@@ -33,8 +33,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef __pq@BPC_NAME@Initializer
-#define __pq@BPC_NAME@Initializer
+#ifndef pq@BPC_NAME@Initializer_h
+#define pq@BPC_NAME@Initializer_h
 
 class QMainWindow;
 class pqPVApplicationCore;
@@ -43,11 +43,18 @@ class QSplashScreen;
 class pq@BPC_NAME@Initializer
 {
 public:
+  enum Status
+    {
+    ExitSuccess,
+    ExitFailure,
+    RunApplication
+    };
+
   pq@BPC_NAME@Initializer();
   ~pq@BPC_NAME@Initializer();
 
   /// Initialize ParaView. It returns false if the initialization failed.
-  bool Initialize(int argc, char* argv[]);
+  Status Initialize(int argc, char* argv[]);
 private:
   pqPVApplicationCore* PVApp;
   QMainWindow* MainWindow;

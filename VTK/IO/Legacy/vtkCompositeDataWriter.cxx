@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   ParaView
-  Module:    $RCSfile$
+  Module:    vtkCompositeDataWriter.cxx
 
   Copyright (c) Kitware, Inc.
   All rights reserved.
@@ -173,6 +173,7 @@ bool vtkCompositeDataWriter::WriteCompositeData(ostream* fp,
     *fp << "ENDCHILD\n";
     }
 
+  this->WriteFieldData(fp, mb->GetFieldData());
   return true;
 }
 

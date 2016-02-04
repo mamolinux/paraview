@@ -30,27 +30,41 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#include "pqTestUtility.h"
-
-#include <QFileInfo>
+// Qt includes
 #include <QApplication>
+#include <QDebug>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QTemporaryFile>
+#include <QVariant>
 
-#include "pqEventSource.h"
+// QtTesting includes
+#include "pqEventComment.h"
 #include "pqEventObserver.h"
-#include "pqRecordEventsDialog.h"
-#include "QtTestingConfigure.h"
-
+#include "pqEventSource.h"
+#include "pqEventTranslator.h"
+#include "pqPlayBackEventsDialog.h"
 #ifdef QT_TESTING_WITH_PYTHON
 #include "pqPythonEventSource.h"
 #include "pqPythonEventObserver.h"
 #endif
+#include "pqRecordEventsDialog.h"
+#include "pqTestUtility.h"
+
+#include "QtTestingConfigure.h"
+
 
 //-----------------------------------------------------------------------------
-pqTestUtility::pqTestUtility(QObject* p) :
-  QObject(p)
+pqTestUtility::pqTestUtility(QObject* p)
+  : QObject(p)
 {
   this->PlayingTest = false;
+
+  this->File = 0;
+  this->FileSuffix = QString();
+
   this->Translator.addDefaultWidgetEventTranslators(this);
+  this->Translator.addDefaultEventManagers(this);
   this->Player.addDefaultWidgetEventPlayers(this);
 
 #ifdef QT_TESTING_WITH_PYTHON
@@ -63,12 +77,19 @@ pqTestUtility::pqTestUtility(QObject* p) :
 //-----------------------------------------------------------------------------
 pqTestUtility::~pqTestUtility()
 {
+  this->File = 0;
 }
   
 //-----------------------------------------------------------------------------
 pqEventDispatcher* pqTestUtility::dispatcher()
 {
   return &this->Dispatcher;
+}
+
+//-----------------------------------------------------------------------------
+pqEventRecorder* pqTestUtility::recorder()
+{
+  return &this->Recorder;
 }
 
 //-----------------------------------------------------------------------------
@@ -84,12 +105,23 @@ pqEventTranslator* pqTestUtility::eventTranslator()
 }
 
 //-----------------------------------------------------------------------------
-void pqTestUtility::addEventSource(const QString& fileExtension, pqEventSource* source)
+void pqTestUtility::addEventSource(const QString& fileExtension,
+                                   pqEventSource* source)
 {
+  if (!source)
+    {
+    return;
+    }
+
   QMap<QString, pqEventSource*>::iterator iter;
   iter = this->EventSources.find(fileExtension);
+
   if(iter != this->EventSources.end())
     {
+    if (iter.value() == source)
+      {
+      return;
+      }
     pqEventSource* src = iter.value();
     this->EventSources.erase(iter);
     delete src;
@@ -99,25 +131,100 @@ void pqTestUtility::addEventSource(const QString& fileExtension, pqEventSource* 
 }
 
 //-----------------------------------------------------------------------------
+QMap<QString, pqEventSource*> pqTestUtility::eventSources() const
+{
+  return this->EventSources;
+}
+
+//-----------------------------------------------------------------------------
 void pqTestUtility::addEventObserver(const QString& fileExtension,
                                      pqEventObserver* observer)
 {
+  if (!observer)
+    {
+    return;
+    }
+
   QMap<QString, pqEventObserver*>::iterator iter;
   iter = this->EventObservers.find(fileExtension);
-  if(iter != this->EventObservers.end() && iter.value() != observer)
+  if(iter != this->EventObservers.end())
     {
+    if (iter.value() == observer)
+      {
+      return;
+      }
+
     pqEventObserver* src = iter.value();
     this->EventObservers.erase(iter);
     delete src;
     }
-  if(iter != this->EventObservers.end() && iter.value() == observer)
-    {
-    return;
-    }
   this->EventObservers.insert(fileExtension, observer);
   observer->setParent(this);
-  
+}
 
+//-----------------------------------------------------------------------------
+QMap<QString, pqEventObserver*> pqTestUtility::eventObservers() const
+{
+  return this->EventObservers;
+}
+
+//-----------------------------------------------------------------------------
+void pqTestUtility::openPlayerDialog()
+{
+  pqPlayBackEventsDialog* dialog =
+      new pqPlayBackEventsDialog(this->Player,
+                                this->Dispatcher,
+                                this,
+                                QApplication::activeWindow());
+  dialog->show();
+}
+
+//-----------------------------------------------------------------------------
+void pqTestUtility::stopTests()
+{
+  this->PlayingTest = false;
+  this->Dispatcher.stop();
+}
+
+//-----------------------------------------------------------------------------
+void pqTestUtility::stopRecords(int value)
+{
+  this->Recorder.stop(value);
+}
+
+//-----------------------------------------------------------------------------
+void pqTestUtility::onRecordStopped()
+{
+  QTemporaryFile* file = qobject_cast<QTemporaryFile*>(this->File);
+  if(file)
+    {
+    QFileDialog* dialog = new QFileDialog(0, tr("Macro File Name"),
+                                QString("macro"), tr("XML Files (*.xml)"));
+    dialog->setAcceptMode(QFileDialog::AcceptSave);
+    dialog->setDefaultSuffix("xml");
+    if (dialog->exec() == QDialog::Rejected)
+      {
+      return;
+      }
+
+    QStringList newFilename = dialog->selectedFiles();
+    if (newFilename[0].isEmpty())
+      {
+      return;
+      }
+    if (!newFilename[0].endsWith(QString(".%1").arg(this->FileSuffix)))
+      {
+      newFilename[0] += QString(".%1").arg(this->FileSuffix);
+      }
+    // QFile::copy doesn't overwrite if the file already exist, and return false
+    if(QFile::exists(newFilename[0]))
+      {
+      QFile::remove(newFilename[0]);
+      }
+    QFile::copy(file->fileName(), newFilename[0]);
+    delete dialog;
+    }
+  this->File->close();
 }
 
 //-----------------------------------------------------------------------------
@@ -138,32 +245,49 @@ bool pqTestUtility::playTests(const QStringList& filenames)
     }
 
   this->PlayingTest = true;
+  emit this->playbackStarted();
 
   bool success = true;
   foreach (QString filename, filenames)
     {
+    if(!this->playingTest())
+      {
+      break;
+      }
     QFileInfo info(filename);
+    emit this->playbackStarted(filename);
     QString suffix = info.completeSuffix();
     QMap<QString, pqEventSource*>::iterator iter;
     iter = this->EventSources.find(suffix);
     if(info.isReadable() && iter != this->EventSources.end())
       {
       iter.value()->setContent(filename);
+
+//      QEventLoop loop;
+//      QTimer::singleShot(100, &loop, SLOT(quit()));
+//      loop.exec();
+      QApplication::processEvents();
       if (!this->Dispatcher.playEvents(*iter.value(), this->Player))
         {
         // dispatcher returned failure, don't continue with rest of the tests
         // and flag error.
         success = false;
+        emit this->playbackStopped(info.fileName(), success);
         break;
         }
+      emit this->playbackStopped(info.fileName(), success);
+      qDebug() << "Test " << info.fileName() << "is finished. Success = " << success;
       }
     }
+
   this->PlayingTest = false;
+  emit this->playbackStopped();
+
   return success;
 }
 
 //-----------------------------------------------------------------------------
-void pqTestUtility::recordTests(const QString& filename)
+void pqTestUtility::recordTests()
 {
 #if defined(Q_WS_MAC)
   // check for native or non-native menu bar.
@@ -177,58 +301,179 @@ void pqTestUtility::recordTests(const QString& filename)
     }
 #endif
 
-  QMap<QString, pqEventObserver*>::iterator iter;
-
-  QFileInfo info(filename);
-  QString suffix = info.completeSuffix();
-  pqEventObserver* observer = NULL;
-  iter = this->EventObservers.find(suffix);
-  if(iter != this->EventObservers.end())
-    {
-    observer = iter.value();
-    }
-
+  pqEventObserver* observer = this->EventObservers.value(this->FileSuffix);
   if(!observer)
     {
-    // cannot find observer for type of file
     return;
     }
 
-  pqRecordEventsDialog* dialog = new pqRecordEventsDialog(this->Translator,
-                                          *observer,
-                                          filename,
+  if(!this->File->open(QIODevice::WriteOnly))
+    {
+    qCritical() << "File cannot be opened";
+    return;
+    }
+
+  QObject::connect(&this->Recorder, SIGNAL(stopped()),
+                   this, SLOT(onRecordStopped()), Qt::UniqueConnection);
+
+  if (QApplication::activeWindow())
+    {
+    pqRecordEventsDialog* dialog = new pqRecordEventsDialog(&this->Recorder,
+                                          this,
                                           QApplication::activeWindow());
-  dialog->setAttribute(Qt::WA_QuitOnClose, false);
-  dialog->show();
+    dialog->setAttribute(Qt::WA_QuitOnClose, false);
+
+    QRect rectApp = QApplication::activeWindow()->geometry();
+    QRect rectDialog(QPoint(rectApp.left(),
+                            rectApp.bottom() - dialog->sizeHint().height()),
+                     QSize(dialog->geometry().width(), dialog->sizeHint().height()));
+
+    dialog->setGeometry(rectDialog);
+    dialog->show();
+    }
+  else
+    {
+    qWarning() << "No acive windows has been found";
+    }
+
+  this->Recorder.recordEvents(&this->Translator, observer, this->File, true);
+}
+
+//-----------------------------------------------------------------------------
+void pqTestUtility::recordTests(const QString& filename)
+{
+  this->File = new QFile(filename);
+  QFileInfo info(filename);
+  this->FileSuffix = info.completeSuffix();
+  this->recordTests();
+}
+
+//-----------------------------------------------------------------------------
+void pqTestUtility::recordTestsBySuffix(const QString& suffix)
+{
+  QString tempFilename(QString("%1/macro.%2").arg(QDir::tempPath(), suffix));
+  this->File = new QTemporaryFile(tempFilename);
+  this->FileSuffix = suffix;
+  this->recordTests();
+}
+
+// ----------------------------------------------------------------------------
+void pqTestUtility::addObjectStateProperty(QObject* object, const QString& property)
+{
+  if (!object)
+    {
+    return;
+    }
+  if (property.isEmpty() ||
+      !object->property(property.toLatin1()).isValid())
+    {
+    return;
+    }
+  if(this->objectStatePropertyAlreadyAdded(object, property))
+    {
+    return;
+    }
+
+  this->ObjectStateProperty[object].append(property);
+}
+
+// ----------------------------------------------------------------------------
+bool pqTestUtility::objectStatePropertyAlreadyAdded(QObject* object,
+                                                    const QString& property)
+{
+  // Check if this property already exist for this object
+  QMap<QObject*, QStringList>::iterator iter =
+      this->ObjectStateProperty.find(object);
+  if (iter != this->ObjectStateProperty.end())
+    {
+    return this->ObjectStateProperty[object].contains(property);
+    }
+
+  return false;
+}
+
+// ----------------------------------------------------------------------------
+QMap<QObject*, QStringList> pqTestUtility::objectStateProperty() const
+{
+  return this->ObjectStateProperty;
 }
 
 //-----------------------------------------------------------------------------
 void pqTestUtility::addDataDirectory(const QString& label, const QDir& path)
 {
+  // To simplify, we allow only absolute path for the moment.
+  if (label.isEmpty())
+    {
+    return;
+    }
+  // Find better way to check if the path seams to be valid.
+  // But as long as we would like to label some path, to allow a cross
+  // platform use of QtTesting, a simple path.exist() seams not good.
+  // not working !
+  if (!path.isAbsolute())
+    {
+    return;
+    }
+
   this->DataDirectories[label] = path;
 }
 
 //-----------------------------------------------------------------------------
-void pqTestUtility::removeDataDirectory(const QString& label)
+bool pqTestUtility::removeDataDirectory(const QString& label)
 {
-  this->DataDirectories.remove(label);
+  return this->DataDirectories.remove(label);
+}
+
+//-----------------------------------------------------------------------------
+QMap<QString, QDir> pqTestUtility::dataDirectory() const
+{
+  return this->DataDirectories;
+}
+
+//-----------------------------------------------------------------------------
+QMap<QString, QDir>::iterator pqTestUtility::findBestIterator(const QString& file,
+                                               QMap<QString, QDir>::iterator startIter)
+{
+  QMap<QString, QDir>::iterator currentIter;
+  QMap<QString, QDir>::iterator iter;
+  int size = file.size();
+  bool find = false;
+
+  for(iter = startIter; iter != this->DataDirectories.end() ; ++ iter)
+    {
+    if (file.startsWith(iter.value().path()))
+      {
+      QString relativePos = iter.value().relativeFilePath(file);
+      if (relativePos.size() < size)
+        {
+        find = true;
+        size = relativePos.size();
+        currentIter = iter;
+        }
+      }
+    }
+
+  if (!find)
+    {
+    return this->DataDirectories.end();
+    }
+  return currentIter;
 }
 
 //-----------------------------------------------------------------------------
 QString pqTestUtility::convertToDataDirectory(const QString& file)
 {
-  QString normalized_file = file;
-  QMap<QString, QDir>::iterator iter;
-  for(iter = this->DataDirectories.begin(); iter != this->DataDirectories.end(); ++iter)
+  QMap<QString, QDir>::iterator iter =
+      this->findBestIterator(file, this->DataDirectories.begin());
+
+  // If iterator at the end, we didn't find a match.
+  if (iter == this->DataDirectories.end())
     {
-    QString rel_file = iter.value().relativeFilePath(file);
-    if(!rel_file.contains(".."))
-      {
-      normalized_file = QString("${%1}/%2").arg(iter.key()).arg(rel_file);
-      break;
-      }
+    return file;
     }
-  return normalized_file;
+
+  QString rel_file = iter.value().relativeFilePath(file);
+  return QString("${%1}/%2").arg(iter.key()).arg(rel_file);
 }
 
 //-----------------------------------------------------------------------------

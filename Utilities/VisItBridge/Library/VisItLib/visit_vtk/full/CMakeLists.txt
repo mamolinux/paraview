@@ -50,9 +50,9 @@ vtkCSGCell.C
 vtkCSGGrid.C
 vtkConnectedTubeFilter.C
 vtkDataSetRemoveGhostCells.C
-vtkDisjointCubesFacelistFilter.C
 vtkLineoutFilter.C
 vtkLinesFromOriginalCells.C
+vtkMultiSplitter.C
 vtkOBJWriter.C
 vtkOnionPeelFilter.C
 vtkPPMWriter.C
@@ -85,12 +85,13 @@ vtkVisItRectilinearGrid.C
 vtkVisItSTLWriter.C
 vtkVisItScalarTree.C
 vtkVisItSplitter.C
-vtkVisItStreamLine.C
 vtkVisItStructuredGrid.C
 vtkVisItStructuredGridNormals.C
-vtkVisItTIFFWriter.C
+#vtkVisItTIFFWriter.C
 vtkVisItTensorGlyph.C
+vtkVisItTubeFilter.C
 vtkVolumeFromVolume.C
+vtkVolumeFromCSGVolume.C
 )
 
 INCLUDE_DIRECTORIES(
@@ -104,10 +105,6 @@ ${BOOST_INCLUDE_DIR}
 if(HAVE_BILIB)
   add_definitions(-D __USE_ISOC99)
 endif(HAVE_BILIB)
-
-
-# Add link directories needed to use our libraries and VTK.
-LINK_DIRECTORIES(${LIBRARY_OUTPUT_DIRECTORY} ${VTK_LIBRARY_DIRS})
 
 #fix the include directories to have the parser first no matter what
 get_directory_property(tmp_include_dirs INCLUDE_DIRECTORIES)
@@ -129,8 +126,7 @@ target_link_libraries(visit_vtk
     vtkImagingHybrid
     vtkInteractionStyle
     vtkIOLegacy
-    vtkRenderingOpenGL
-    vtktiff
+    vtkRendering${VTK_RENDERING_BACKEND}
   )
 
 VISIT_INSTALL_TARGETS(visit_vtk)

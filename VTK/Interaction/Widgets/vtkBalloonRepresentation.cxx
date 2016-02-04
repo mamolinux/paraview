@@ -28,7 +28,7 @@
 #include "vtkTexture.h"
 #include "vtkPolyData.h"
 #include "vtkPolyDataMapper2D.h"
-#include "vtkActor2D.h"
+#include "vtkTexturedActor2D.h"
 #include "vtkFloatArray.h"
 #include "vtkPointData.h"
 #include "vtkWindow.h"
@@ -84,8 +84,9 @@ vtkBalloonRepresentation::vtkBalloonRepresentation()
   tc->Delete();
   this->TextureMapper = vtkPolyDataMapper2D::New();
   this->TextureMapper->SetInputData(this->TexturePolyData);
-  this->TextureActor = vtkActor2D::New();
+  this->TextureActor = vtkTexturedActor2D::New();
   this->TextureActor->SetMapper(this->TextureMapper);
+  this->TextureActor->SetTexture(this->Texture);
   this->ImageProperty = vtkProperty2D::New();
   this->ImageProperty->SetOpacity(1.0);
   this->TextureActor->SetProperty(this->ImageProperty);
@@ -131,10 +132,8 @@ vtkBalloonRepresentation::vtkBalloonRepresentation()
 //----------------------------------------------------------------------
 vtkBalloonRepresentation::~vtkBalloonRepresentation()
 {
-  if ( this->BalloonText )
-    {
-    delete [] this->BalloonText;
-    }
+  delete [] this->BalloonText;
+
   if ( this->BalloonImage )
     {
     this->BalloonImage->Delete();
@@ -361,6 +360,7 @@ void vtkBalloonRepresentation::BuildRepresentation()
         this->FramePoints->SetPoint(1, e[0]+fo[0]+frameSize[0],e[1]+fo[1],0.0);
         this->FramePoints->SetPoint(2, e[0]+fo[0]+frameSize[0],e[1]+fo[1]+frameSize[1],0.0);
         this->FramePoints->SetPoint(3, e[0]+fo[0],e[1]+fo[1]+frameSize[1],0.0);
+        this->FramePoints->Modified();
 
         this->TextActor->SetPosition(e[0]+so[0], e[1]+so[1]);
         }
@@ -373,6 +373,7 @@ void vtkBalloonRepresentation::BuildRepresentation()
         this->TexturePoints->SetPoint(1, e[0]+io[0]+imageSize[0],e[1]+io[1],0.0);
         this->TexturePoints->SetPoint(2, e[0]+io[0]+imageSize[0],e[1]+io[1]+imageSize[1],0.0);
         this->TexturePoints->SetPoint(3, e[0]+io[0],e[1]+io[1]+imageSize[1],0.0);
+        this->TexturePoints->Modified();
         }
       }//if something visible
 
@@ -412,7 +413,6 @@ int vtkBalloonRepresentation::RenderOverlay(vtkViewport *v)
     vtkRenderer* ren = vtkRenderer::SafeDownCast(v);
     if (ren)
       {
-      this->Texture->Render(ren);
       count += this->TextureActor->RenderOverlay(v);
       }
     }

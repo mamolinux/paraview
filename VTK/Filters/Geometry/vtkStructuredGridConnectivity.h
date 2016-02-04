@@ -24,8 +24,8 @@
 // .SECTION See Also
 //  vtkGhostArray vtkPStructuredGridConnectivity
 
-#ifndef vtkStructuredGridConnectivity_H_
-#define vtkStructuredGridConnectivity_H_
+#ifndef vtkStructuredGridConnectivity_h
+#define vtkStructuredGridConnectivity_h
 
 #define VTK_NO_OVERLAP      0
 #define VTK_NODE_OVERLAP    1
@@ -643,6 +643,8 @@ inline void vtkStructuredGridConnectivity::GetGhostedGridExtent(
 
   if( this->GhostedExtents.size() == 0 )
     {
+    ext[0] = ext[2] = ext[4] = -1;
+    ext[1] = ext[3] = ext[5] = 0;
     vtkErrorMacro( "No ghosted extents found for registered grid extends!!!" );
     return;
     }
@@ -971,6 +973,12 @@ inline int vtkStructuredGridConnectivity::GetNumberOfConnectingBlockFaces(
 inline void vtkStructuredGridConnectivity::SetNumberOfGrids(
     const unsigned int N )
 {
+  if (N == 0)
+    {
+    vtkErrorMacro("Number of grids cannot be 0.");
+    return;
+    }
+
   this->NumberOfGrids = N;
   this->AllocateUserRegisterDataStructures();
 
@@ -978,4 +986,4 @@ inline void vtkStructuredGridConnectivity::SetNumberOfGrids(
   this->Neighbors.resize( N );
   this->BlockTopology.resize( N );
 }
-#endif /* vtkStructuredGridConnectivity_H_ */
+#endif /* vtkStructuredGridConnectivity_h */

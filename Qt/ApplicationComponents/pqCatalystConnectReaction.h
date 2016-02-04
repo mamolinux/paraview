@@ -29,17 +29,18 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqCatalystConnectReaction_h 
-#define __pqCatalystConnectReaction_h
+#ifndef pqCatalystConnectReaction_h
+#define pqCatalystConnectReaction_h
 
 #include "pqReaction.h"
 #include <QPointer>
 
 class pqLiveInsituVisualizationManager;
 
-/// @ingroup Reactions
 /// Reaction for connecting to Catalyst CoProcessing Engine for Live-Data
 /// Visualization.
+/// @ingroup Reactions
+/// @ingroup LiveInsitu
 class PQAPPLICATIONCOMPONENTS_EXPORT pqCatalystConnectReaction : public pqReaction
 {
   Q_OBJECT
@@ -50,10 +51,6 @@ public:
 
   /// Connect to Catalyst 
   bool connect();
-
-protected slots:
-  /// called when Catalyst disconnects. We clean up the Catalyst connection.
-  void onCatalystDisconnected();
 
 protected:
   /// Called when the action is triggered.
@@ -66,9 +63,6 @@ protected:
 
 private:
   Q_DISABLE_COPY(pqCatalystConnectReaction)
-
-  typedef QMap<void*, QPointer<pqLiveInsituVisualizationManager> > ManagersType;
-  ManagersType Managers;
 };
 
 #endif

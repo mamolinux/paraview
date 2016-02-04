@@ -12,13 +12,14 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-#ifndef __vtkDataArrayTemplate_txx
-#define __vtkDataArrayTemplate_txx
+#ifndef vtkDataArrayTemplate_txx
+#define vtkDataArrayTemplate_txx
 
 #include "vtkDataArrayTemplate.h"
+#include "vtkDataArrayPrivate.txx"
 
 #include "vtkArrayIteratorTemplate.h"
-#include "vtkTypedDataArrayIterator.h"
+#include "vtkDataArrayTemplateHelper.h"
 #include "vtkIdList.h"
 #include "vtkInformation.h"
 #include "vtkInformationDoubleVectorKey.h"
@@ -79,7 +80,7 @@ vtkDataArrayTemplate<T>::vtkDataArrayTemplate()
   this->TupleSize = 0;
   this->Tuple = 0;
   this->SaveUserArray = 0;
-  this->DeleteMethod = VTK_DATA_ARRAY_FREE;
+  this->DeleteMethod = vtkAbstractArray::VTK_DATA_ARRAY_FREE;
   this->Lookup = 0;
   this->RebuildLookup = true;
 }
@@ -89,14 +90,8 @@ template <class T>
 vtkDataArrayTemplate<T>::~vtkDataArrayTemplate()
 {
   this->DeleteArray();
-  if(this->Tuple)
-    {
-    free(this->Tuple);
-    }
-  if(this->Lookup)
-    {
-    delete this->Lookup;
-    }
+  free(this->Tuple);
+  delete this->Lookup;
 }
 
 //----------------------------------------------------------------------------
@@ -195,15 +190,14 @@ void vtkDataArrayTemplate<T>::PrintSelf(ostream& os, vtkIndent indent)
 template <typename T> vtkDataArrayTemplate<T> *
 vtkDataArrayTemplate<T>::FastDownCast(vtkAbstractArray *src)
 {
-  switch (src->GetArrayType())
+  if ((src->GetArrayType() == vtkAbstractArray::DataArrayTemplate) &&
+      (src->GetDataType() == vtkTypeTraits<ValueType>::VTK_TYPE_ID))
     {
-    case vtkAbstractArray::DataArrayTemplate:
-      if (src->GetDataType() == vtkTypeTraits<ValueType>::VTK_TYPE_ID)
-        {
-        return static_cast<vtkDataArrayTemplate<ValueType>*>(src);
-        }
-    default:
-      return NULL;
+    return static_cast<vtkDataArrayTemplate<ValueType>*>(src);
+    }
+  else
+    {
+    return NULL;
     }
 }
 
@@ -213,7 +207,7 @@ void vtkDataArrayTemplate<T>::DeleteArray()
 {
   if ((this->Array) && (!this->SaveUserArray))
     {
-    if (this->DeleteMethod == VTK_DATA_ARRAY_FREE)
+    if (this->DeleteMethod == vtkAbstractArray::VTK_DATA_ARRAY_FREE)
       {
       free(this->Array);
       }
@@ -223,7 +217,7 @@ void vtkDataArrayTemplate<T>::DeleteArray()
       }
     }
   this->SaveUserArray = 0;
-  this->DeleteMethod = VTK_DATA_ARRAY_FREE;
+  this->DeleteMethod = vtkAbstractArray::VTK_DATA_ARRAY_FREE;
   this->Array = 0;
 }
 
@@ -273,7 +267,7 @@ T* vtkDataArrayTemplate<T>::ResizeAndExtend(vtkIdType sz)
   if (this->Array
       &&
       (this->SaveUserArray
-       || this->DeleteMethod==VTK_DATA_ARRAY_DELETE
+       || this->DeleteMethod==vtkAbstractArray::VTK_DATA_ARRAY_DELETE
        || dontUseRealloc ))
     {
     newArray = static_cast<T*>(malloc(static_cast<size_t>(newSize)*sizeof(T)));
@@ -369,7 +363,7 @@ template <class T>
 void vtkDataArrayTemplate<T>::SetTuple(vtkIdType i, vtkIdType j,
   vtkAbstractArray* source)
 {
-  if (source->GetDataType() != this->GetDataType())
+  if (!vtkDataTypesCompare(source->GetDataType(), this->GetDataType()))
     {
     vtkWarningMacro("Input and output array data types do not match.");
     return;
@@ -399,7 +393,7 @@ template<class T>
 void vtkDataArrayTemplate<T>::InsertTuple(vtkIdType i, vtkIdType j,
   vtkAbstractArray* source)
 {
-  if (source->GetDataType() != this->GetDataType())
+  if (!vtkDataTypesCompare(source->GetDataType(), this->GetDataType()))
     {
     vtkWarningMacro("Input and output array data types do not match.");
     return;
@@ -452,7 +446,7 @@ template<class T>
 void vtkDataArrayTemplate<T>::InsertTuples(vtkIdList *dstIds, vtkIdList *srcIds,
                                         vtkAbstractArray *source)
 {
-  if (source->GetDataType() != this->GetDataType())
+  if (!vtkDataTypesCompare(source->GetDataType(), this->GetDataType()))
     {
     vtkWarningMacro("Input and output array data types do not match.");
     return;
@@ -523,6 +517,32 @@ void vtkDataArrayTemplate<T>::InsertTuples(vtkIdList *dstIds, vtkIdList *srcIds,
   this->DataChanged();
 }
 
+//------------------------------------------------------------------------------
+template<class T>
+void vtkDataArrayTemplate<T>::InsertTuples(vtkIdType dstStart, vtkIdType n,
+                                           vtkIdType srcStart,
+                                           vtkAbstractArray *source)
+{
+  if (n == 0)
+    {
+    return;
+    }
+
+  if (!vtkDataTypesCompare(source->GetDataType(), this->GetDataType()))
+    {
+    vtkWarningMacro("Input and output array data types do not match.");
+    return;
+    }
+
+  if (this->NumberOfComponents != source->GetNumberOfComponents())
+    {
+    vtkWarningMacro("Input and output component sizes do not match.");
+    return;
+    }
+
+  vtkDataArrayTemplateHelper::InsertTuples(this, dstStart, n, srcStart, source);
+}
+
 //----------------------------------------------------------------------------
 // Insert the jth tuple in the source array, at the end in this array.
 // Note that memory allocation is performed as necessary to hold the data.
@@ -531,7 +551,7 @@ template<class T>
 vtkIdType vtkDataArrayTemplate<T>::InsertNextTuple(vtkIdType j,
   vtkAbstractArray* source)
 {
-  if (source->GetDataType() != this->GetDataType())
+  if (!vtkDataTypesCompare(source->GetDataType(), this->GetDataType()))
     {
     vtkWarningMacro("Input and output array data types do not match.");
     return -1;
@@ -961,6 +981,22 @@ void vtkDataArrayTemplate<T>::SetVariantValue(vtkIdType id, vtkVariant value)
 
 //----------------------------------------------------------------------------
 template <class T>
+void vtkDataArrayTemplate<T>::InsertVariantValue(vtkIdType id, vtkVariant value)
+{
+  bool valid;
+  T toInsert = vtkVariantCast<T>(value, &valid);
+  if (valid)
+    {
+    this->InsertValue(id, toInsert);
+    }
+  else
+    {
+    vtkErrorMacro("unable to set value of type " << value.GetType());
+    }
+}
+
+//----------------------------------------------------------------------------
+template <class T>
 vtkIdType vtkDataArrayTemplate<T>::InsertNextValue(T f)
 {
   this->InsertValue (++this->MaxId,f);
@@ -969,75 +1005,26 @@ vtkIdType vtkDataArrayTemplate<T>::InsertNextValue(T f)
 
 //----------------------------------------------------------------------------
 template <class T>
-void vtkDataArrayTemplate<T>::ComputeScalarRange(double range[2], int comp)
+bool vtkDataArrayTemplate<T>::ComputeScalarRange(double* ranges)
 {
-  // Compute range only if there are data.
-  T* begin = this->Array+comp;
-  T* end = this->Array+comp+this->MaxId+1;
-  if(begin == end)
-    {
-    return;
-    }
+  const T* begin = this->Array;
+  const T* end = this->Array+this->MaxId+1;
+  const int numComp = this->NumberOfComponents;
 
-  // Compute the range of scalar values.
-  int numComp = this->NumberOfComponents;
-  T tempRange[2] = {vtkTypeTraits<T>::Max(), vtkTypeTraits<T>::Min()};
-  for(T* i = begin; i != end; i += numComp)
-    {
-    T s = *i;
-    if(s < tempRange[0])
-      {
-      tempRange[0] = s;
-      }
-    if(s > tempRange[1])
-      {
-      tempRange[1] = s;
-      }
-    }
-
-  range[0] = static_cast<double>(tempRange[0]);
-  range[1] = static_cast<double>(tempRange[1]);
+  return vtkDataArrayPrivate::DoComputeScalarRange<T>(begin,end,
+                                                      numComp,ranges);
 }
 
 //----------------------------------------------------------------------------
 template <class T>
-void vtkDataArrayTemplate<T>::ComputeVectorRange(double range[2])
+bool vtkDataArrayTemplate<T>::ComputeVectorRange(double range[2])
 {
-  // Compute range only if there are data.
-  T* begin = this->Array;
-  T* end = this->Array+this->MaxId+1;
-  if(begin == end)
-    {
-    return;
-    }
+  const T* begin = this->Array;
+  const T* end = this->Array+this->MaxId+1;
+  const int numComp = this->NumberOfComponents;
 
-  // Compute the range of vector magnitude squared.
-  int numComp = this->NumberOfComponents;
-  range[0] = VTK_DOUBLE_MAX;
-  range[1] = VTK_DOUBLE_MIN;
-  for(T* i = begin; i != end; i += numComp)
-    {
-    double s = 0.0;
-    for(int j=0; j < numComp; ++j)
-      {
-      double t = static_cast<double>(i[j]);
-      s += t*t;
-      }
-    if(s < range[0])
-      {
-      range[0] = s;
-      }
-    // this cannot be an elseif because there may be only one vector in which
-    // case the range[1] would be left at a bad value
-    if(s > range[1])
-      {
-      range[1] = s;
-      }
-    }
-
-  // Store the range of vector magnitude.
-  range[0] = sqrt(range[0]);
-  range[1] = sqrt(range[1]);
+  return vtkDataArrayPrivate::DoComputeVectorRange<T>(begin,end,
+                                                      numComp,range);
 }
 
 //----------------------------------------------------------------------------
@@ -1284,11 +1271,8 @@ void vtkDataArrayTemplate<T>::DataElementChanged(vtkIdType id)
 template <class T>
 void vtkDataArrayTemplate<T>::ClearLookup()
 {
-  if (this->Lookup)
-    {
-    delete this->Lookup;
-    this->Lookup = NULL;
-    }
+  delete this->Lookup;
+  this->Lookup = NULL;
 }
 
 #endif

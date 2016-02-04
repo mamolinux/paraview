@@ -43,11 +43,6 @@
 
 vtkStandardNewMacro(vtkFast2DLayoutStrategy);
 
-#ifndef MIN
-#define MIN(x, y)       ((x) < (y) ? (x) : (y))
-#endif
-
-
 // Cool-down function.
 static inline float CoolDown(float t, float r)
 {
@@ -83,10 +78,7 @@ vtkFast2DLayoutStrategy::vtkFast2DLayoutStrategy()
 vtkFast2DLayoutStrategy::~vtkFast2DLayoutStrategy()
 {
   this->SetEdgeWeightField(0);
-  if(this->EdgeArray!=0)
-    {
-    delete[] this->EdgeArray;
-    }
+  delete[] this->EdgeArray;
 }
 
 
@@ -207,12 +199,8 @@ void vtkFast2DLayoutStrategy::Initialize()
     }
 
   // Put the edge data into compact, fast access edge data structure
-  if (this->EdgeArray)
-    {
-    delete [] this->EdgeArray;
-    this->EdgeArray = NULL;
-    }
-  this->EdgeArray =  new vtkLayoutEdge[numEdges];
+  delete [] this->EdgeArray;
+  this->EdgeArray = new vtkLayoutEdge[numEdges];
 
   // Jitter x and y, skip z
   for (vtkIdType i=0; i<numVertices*3; i+=3)
@@ -427,7 +415,7 @@ void vtkFast2DLayoutStrategy::Layout()
 
       // Avoid divide by zero
       float forceDiv = fabs(forceX) + fabs(forceY) + epsilon;
-      float pNormalize = MIN(1, 1.0/forceDiv);
+      float pNormalize = vtkMath::Min(1.0f, 1.0f/forceDiv);
       pNormalize *= this->Temp;
       forceX *= pNormalize;
       forceY *= pNormalize;

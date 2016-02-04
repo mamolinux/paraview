@@ -26,9 +26,8 @@
   </action>
   <action name="actionPBDelete">
    <property name="icon">
-    <iconset>
-     <normaloff/>
-    </iconset>
+    <iconset resource="../../../Widgets/Resources/QtWidgets.qrc">
+     <normaloff>:/QtWidgets/Icons/pqDelete24.png</normaloff>:/QtWidgets/Icons/pqDelete24.png</iconset>
    </property>
    <property name="text">
     <string>&amp;Delete</string>
@@ -39,9 +38,8 @@
   </action>
   <action name="actionPBCopy">
    <property name="icon">
-    <iconset>
-     <normaloff/>
-    </iconset>
+    <iconset resource="../../../Components/Resources/pqComponents.qrc">
+     <normaloff>:/pqWidgets/Icons/pqCopy22.png</normaloff>:/pqWidgets/Icons/pqCopy22.png</iconset>
    </property>
    <property name="text">
     <string>&amp;Copy</string>
@@ -52,9 +50,8 @@
   </action>
   <action name="actionPBPaste">
    <property name="icon">
-    <iconset>
-     <normaloff/>
-    </iconset>
+    <iconset resource="../../../Components/Resources/pqComponents.qrc">
+     <normaloff>:/pqWidgets/Icons/pqPaste22.png</normaloff>:/pqWidgets/Icons/pqPaste22.png</iconset>
    </property>
    <property name="text">
     <string>&amp;Paste</string>
@@ -78,6 +75,20 @@
    </property>
    <property name="whatsThis">
     <string>Disregard this source/filter's time from animations</string>
+   </property>
+  </action>
+  <action name="actionPBLinkSelection">
+   <property name="text">
+    <string>Link with selection</string>
+   </property>
+   <property name="iconText">
+    <string>Link with selection</string>
+   </property>
+   <property name="toolTip">
+    <string>Link this source and current selected source as a selection link</string>
+   </property>
+   <property name="statusTip">
+    <string>Link this source and current selected source as a selection link</string>
    </property>
   </action>
   <action name="actionPBOpen">
@@ -108,12 +119,13 @@
   <addaction name="actionPBPaste"/>
   <addaction name="actionPBCreateCustomFilter"/>
   <addaction name="actionPBChangeInput"/>
+  <addaction name="actionPBLinkSelection"/>
   <addaction name="actionPBIgnoreTime"/>
   <addaction name="actionPBDelete"/>
  </widget>
  <resources>
   <include location="../../../Components/Resources/pqComponents.qrc"/>
-  <include location="../../../Components/Resources/pqComponents.qrc"/>
+  <include location="../../../Widgets/Resources/QtWidgets.qrc"/>
  </resources>
  <connections/>
 </ui>

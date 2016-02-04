@@ -22,11 +22,13 @@
 // .SECTION See Also
 // vtkStreamer vtkStreamLine vtkDashedStreamLine
 
-#ifndef __vtkStreamPoints_h
-#define __vtkStreamPoints_h
+#ifndef vtkStreamPoints_h
+#define vtkStreamPoints_h
 
 #include "vtkFiltersFlowPathsModule.h" // For export macro
 #include "vtkStreamer.h"
+
+#ifndef VTK_LEGACY_REMOVE
 
 class VTKFILTERSFLOWPATHS_EXPORT vtkStreamPoints : public vtkStreamer
 {
@@ -58,4 +60,5 @@ private:
   void operator=(const vtkStreamPoints&);  // Not implemented.
 };
 
+#endif // VTK_LEGACY_REMOVE
 #endif

@@ -20,8 +20,8 @@
 // This class can be used to transform all child items of this class. The
 // default transform is the identity.
 
-#ifndef __vtkContextTransform_h
-#define __vtkContextTransform_h
+#ifndef vtkContextTransform_h
+#define vtkContextTransform_h
 
 #include "vtkRenderingContext2DModule.h" // For export macro
 #include "vtkAbstractContextItem.h"
@@ -49,6 +49,10 @@ public:
   // Description:
   // Paint event for the item, called whenever the item needs to be drawn.
   virtual bool Paint(vtkContext2D *painter);
+
+  // Description:
+  // Reset the transform to the identity transformation.
+  virtual void Identity();
 
   // Description:
   // Translate the item by the specified amounts dx and dy in the x and y
@@ -181,4 +185,4 @@ private:
 //ETX
 };
 
-#endif //__vtkContextTransform_h
+#endif //vtkContextTransform_h

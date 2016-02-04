@@ -18,24 +18,15 @@ set(Module_SRCS
   vtkXMLMultiBlockDataWriter.cxx
   vtkXMLMultiGroupDataReader.cxx
   vtkXMLPDataReader.cxx
-  vtkXMLPDataSetWriter.cxx
-  vtkXMLPDataWriter.cxx
   vtkXMLPImageDataReader.cxx
-  vtkXMLPImageDataWriter.cxx
   vtkXMLPolyDataReader.cxx
   vtkXMLPolyDataWriter.cxx
   vtkXMLPPolyDataReader.cxx
-  vtkXMLPPolyDataWriter.cxx
   vtkXMLPRectilinearGridReader.cxx
-  vtkXMLPRectilinearGridWriter.cxx
   vtkXMLPStructuredDataReader.cxx
-  vtkXMLPStructuredDataWriter.cxx
   vtkXMLPStructuredGridReader.cxx
-  vtkXMLPStructuredGridWriter.cxx
   vtkXMLPUnstructuredDataReader.cxx
-  vtkXMLPUnstructuredDataWriter.cxx
   vtkXMLPUnstructuredGridReader.cxx
-  vtkXMLPUnstructuredGridWriter.cxx
   vtkXMLReader.cxx
   vtkXMLRectilinearGridReader.cxx
   vtkXMLRectilinearGridWriter.cxx
@@ -58,11 +49,8 @@ set_source_files_properties(
   vtkXMLCompositeDataWriter
   vtkXMLDataReader
   vtkXMLPDataReader
-  vtkXMLPDataWriter
   vtkXMLPStructuredDataReader
-  vtkXMLPStructuredDataWriter
   vtkXMLPUnstructuredDataReader
-  vtkXMLPUnstructuredDataWriter
   vtkXMLReader
   vtkXMLStructuredDataReader
   vtkXMLStructuredDataWriter
@@ -74,7 +62,9 @@ set_source_files_properties(
 
 set_source_files_properties(
   vtkXMLWriterC
-  WRAP_EXCLUDE
+  PROPERTIES
+    WRAP_EXCLUDE 1
+    WRAP_EXCLUDE_PYTHON 1
   )
 
 vtk_module_library(vtkIOXML ${Module_SRCS})

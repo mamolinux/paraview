@@ -23,10 +23,10 @@
 #include "vtkObjectFactory.h"
 #include "vtkPLY.h"
 #include "vtkPolyData.h"
-#include <vtkSmartPointer.h>
+#include "vtkSmartPointer.h"
 
 #include <ctype.h>
-#include <stddef.h>
+#include <cstddef>
 
 vtkStandardNewMacro(vtkPLYReader);
 
@@ -124,7 +124,6 @@ int vtkPLYReader::RequestData(
     vtkWarningMacro(<<"Could not open PLY file");
     return 0;
     }
-  std::cout << "PLY file type = " << fileType << std::endl;
 
   // Check to make sure that we can read geometry
   PlyElement *elem;
@@ -143,16 +142,15 @@ int vtkPLYReader::RequestData(
   // Check for optional attribute data. We can handle intensity; and the
   // triplet red, green, blue.
   bool intensityAvailable = false;
-  vtkUnsignedCharArray *intensity = NULL;
+  vtkSmartPointer<vtkUnsignedCharArray> intensity = NULL;
   if ( (elem = vtkPLY::find_element (ply, "face")) != NULL &&
        vtkPLY::find_property (elem, "intensity", &index) != NULL )
     {
-    intensity = vtkUnsignedCharArray::New();
+    intensity = vtkSmartPointer<vtkUnsignedCharArray>::New();
     intensity->SetName("intensity");
     intensityAvailable = true;
     output->GetCellData()->AddArray(intensity);
     output->GetCellData()->SetActiveScalars("intensity");
-    intensity->Delete();
     }
 
   bool RGBCellsAvailable = false;
@@ -176,7 +174,7 @@ int vtkPLYReader::RequestData(
        vtkPLY::find_property (elem, "green", &index) != NULL &&
        vtkPLY::find_property (elem, "blue", &index) != NULL )
     {
-    RGBPoints = vtkUnsignedCharArray::New();
+    RGBPoints = vtkSmartPointer<vtkUnsignedCharArray>::New();
     RGBPointsAvailable = true;
     RGBPoints->SetName("RGB");
     RGBPoints->SetNumberOfComponents(3);
@@ -199,15 +197,28 @@ int vtkPLYReader::RequestData(
 
   bool TexCoordsPointsAvailable = false;
   vtkSmartPointer<vtkFloatArray> TexCoordsPoints = NULL;
-  if ( (elem = vtkPLY::find_element (ply, "vertex")) != NULL &&
-        vtkPLY::find_property (elem, "u", &index) != NULL &&
-        vtkPLY::find_property (elem, "v", &index) != NULL)
+  if ( (elem = vtkPLY::find_element(ply, "vertex")) != NULL )
     {
-    TexCoordsPoints = vtkSmartPointer<vtkFloatArray>::New();
-    TexCoordsPointsAvailable = true;
-    TexCoordsPoints->SetName("TCoords");
-    TexCoordsPoints->SetNumberOfComponents(2);
-    output->GetPointData()->SetTCoords(TexCoordsPoints);
+    if ( vtkPLY::find_property(elem, "u", &index) != NULL &&
+         vtkPLY::find_property(elem, "v", &index) != NULL )
+      {
+      TexCoordsPointsAvailable = true;
+      }
+    else if ( vtkPLY::find_property(elem, "texture_u", &index) != NULL &&
+              vtkPLY::find_property(elem, "texture_v", &index) != NULL )
+      {
+      TexCoordsPointsAvailable = true;
+      vertProps[3].name = "texture_u";
+      vertProps[4].name = "texture_v";
+      }
+
+    if ( TexCoordsPointsAvailable )
+      {
+      TexCoordsPoints = vtkSmartPointer<vtkFloatArray>::New();
+      TexCoordsPoints->SetName("TCoords");
+      TexCoordsPoints->SetNumberOfComponents(2);
+      output->GetPointData()->SetTCoords(TexCoordsPoints);
+      }
     }
 
   // Okay, now we can grab the data
@@ -281,7 +292,7 @@ int vtkPLYReader::RequestData(
       {
       // Create a polygonal array
       numPolys = numElems;
-      vtkCellArray *polys = vtkCellArray::New();
+      vtkSmartPointer<vtkCellArray> polys = vtkSmartPointer<vtkCellArray>::New();
       polys->Allocate(polys->EstimateSize(numPolys,3),numPolys/2);
       plyFace face;
       vtkIdType vtkVerts[256];
@@ -327,7 +338,6 @@ int vtkPLYReader::RequestData(
           }
         }
       output->SetPolys(polys);
-      polys->Delete();
       }//if face
 
     free(elist[i]); //allocated by ply_open_for_reading

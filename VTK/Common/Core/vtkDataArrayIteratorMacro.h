@@ -73,13 +73,13 @@
 // .SECTION See Also
 // vtkTemplateMacro vtkTypedDataArrayIterator
 
-#ifndef __vtkDataArrayIteratorMacro_h
-#define __vtkDataArrayIteratorMacro_h
+#ifndef vtkDataArrayIteratorMacro_h
+#define vtkDataArrayIteratorMacro_h
 
 #include "vtkDataArrayTemplate.h" // For all classes referred to in the macro
 #include "vtkSetGet.h" // For vtkTemplateMacro
 
-// Silence 'unused typedef' warnings on newer GCC.
+// Silence 'unused typedef' warnings on GCC.
 // use of the typedef in question depends on the macro
 // argument _call and thus should not be removed.
 #if defined(__GNUC__)
@@ -131,6 +131,6 @@
       }                                                                    \
     )
 
-#endif //__vtkDataArrayIteratorMacro_h
+#endif //vtkDataArrayIteratorMacro_h
 
 // VTK-HeaderTest-Exclude: vtkDataArrayIteratorMacro.h

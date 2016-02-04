@@ -21,8 +21,8 @@
 // .SECTION see also
 // vtkImageStencilSource vtkImageStencil
 
-#ifndef __vtkImageStencilData_h
-#define __vtkImageStencilData_h
+#ifndef vtkImageStencilData_h
+#define vtkImageStencilData_h
 
 
 #include "vtkImagingCoreModule.h" // For export macro
@@ -61,11 +61,11 @@ public:
                     int yIdx, int zIdx, int &iter);
 
   // Description:
-  // Checks if an index is inside the stencil.
-  // This can be faster than GetNextExtent if called on a voxel. If calling
-  // sequentially, along a scan line, the preferred way is to use
-  // GetNextExtent and then loop over the returned [r1,r2] extents.
-  int IsInside( int xIdx, int yIdx, int zIdx );
+  // Checks if an image index is inside the stencil.
+  // Even though GetNextExtent and the vtkImageStencilIterator are faster
+  // if every voxel in the volume has to be checked, IsInside provides an
+  // efficient alternative for if just a single voxel has to be checked.
+  int IsInside(int xIdx, int yIdx, int zIdx);
 
   // Description:
   // This method is used by vtkImageStencilDataSource to add an x
@@ -124,7 +124,8 @@ public:
   // Description:
   // Override these to handle origin, spacing, scalar type, and scalar
   // number of components.  See vtkDataObject for details.
-  virtual void CopyInformationFromPipeline(vtkInformation* meta_data);
+  virtual void CopyInformationFromPipeline(vtkInformation *info);
+  virtual void CopyInformationToPipeline(vtkInformation *info);
 
   //BTX
   // Description:
@@ -135,38 +136,48 @@ public:
 
   // Description:
   // Add merges the stencil supplied as argument into Self.
-  virtual void Add     ( vtkImageStencilData * );
+  virtual void Add(vtkImageStencilData *);
 
   // Description:
   // Subtract removes the portion of the stencil, supplied as argument,
   // that lies within Self from Self.
-  virtual void Subtract( vtkImageStencilData * );
+  virtual void Subtract(vtkImageStencilData *);
 
   // Description:
   // Replaces the portion of the stencil, supplied as argument,
   // that lies within Self from Self.
-  virtual void Replace( vtkImageStencilData * );
+  virtual void Replace(vtkImageStencilData *);
 
   // Description:
   // Clip the stencil with the supplied extents. In other words, discard data
   // outside the specified extents. Return 1 if something changed.
-  virtual int Clip( int extent[6] );
+  virtual int Clip(int extent[6]);
 
 protected:
   vtkImageStencilData();
   ~vtkImageStencilData();
 
+  enum Operation { Merge, Erase };
+
+  // Description:
+  // Apply the given operation over the given (r1, r2) extent.
+  void LogicalOperationExtent(
+    int r1, int r2, int yIdx, int zIdx, Operation operation);
+
+  // Description:
+  // Combine with the given stencil, using the given operation.
+  void LogicalOperationInPlace(
+    vtkImageStencilData *stencil, Operation operation);
+
+  // Description:
+  // Change the extent while preserving the data.
+  // This can be used to either expand or clip the extent.  The new extent
+  // does not have to overlap the current extent.
+  void ChangeExtent(const int extent[6]);
+
   // Description:
   // Get important info from pipeline.
-  void CopyOriginAndSpacingFromPipeline(vtkInformation* meta_data);
-
-  // Description:
-  // Merges portions of the stencil that are within Self's extents into
-  // itself.
-  virtual void InternalAdd( vtkImageStencilData * );
-
-  void CollapseAdditionalIntersections(int r2, int idx, int *clist,
-    int &clistlen);
+  void CopyOriginAndSpacingFromPipeline(vtkInformation *info);
 
   // Description:
   // The Spacing and Origin of the data.
@@ -213,10 +224,8 @@ public:
 
   // Description:
   // Insert a line into the raster, given the two end points.
-  // The "inflect1" and "inflect2" should be set if you want
-  // to add a small vertical tolerance to either endpoints.
-  void InsertLine(const double p1[2], const double p2[2],
-                  bool inflect1, bool inflect2);
+  void InsertLine(const double p1[2], const double p2[2]);
+  VTK_LEGACY(void InsertLine(const double[2], const double[2], bool, bool));
 
   // Description:
   // Fill the specified extent of a vtkImageStencilData with the raster,
@@ -236,9 +245,10 @@ protected:
   void PrepareExtent(int ymin, int ymax);
 
   // Description:
-  // Insert an x point into the raster.  If the y value is larger
-  // than the y extent, the extent will grow automatically.
-  void InsertPoint(int y, double x);
+  // Insert an x point into the raster.  If the y value is larger than
+  // the y extent, the extent will grow automatically.  The parameter i
+  // indicates which of the two internal rasters is to be used.
+  void InsertPoint(int y, double x, int i);
 
   int Extent[2];
   int UsedExtent[2];

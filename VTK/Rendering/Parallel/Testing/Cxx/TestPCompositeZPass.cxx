@@ -29,8 +29,10 @@
 #include "vtkMPICommunicator.h"
 #include "vtkMPIController.h"
 #include "vtkCompositeRenderManager.h"
+#include "vtkNew.h"
 
 #include "vtkTestUtilities.h"
+#include "vtkTestErrorObserver.h"
 #include "vtkRegressionTestImage.h"
 
 #include "vtkRenderWindowInteractor.h"
@@ -85,6 +87,8 @@
 #define VTK_CREATE(type, name) \
   vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
+namespace
+{
 
 // Defined in TestLightActor.cxx
 // For each spotlight, add a light frustum wireframe representation and a cone
@@ -95,7 +99,6 @@ class MyProcess : public vtkProcess
 {
 public:
   static MyProcess *New();
-  vtkTypeMacro(MyProcess, vtkProcess);
 
   virtual void Execute();
 
@@ -156,8 +159,11 @@ void MyProcess::Execute()
 
   vtkLightsPass *lights=vtkLightsPass::New();
 
+  vtkNew<vtkTest::ErrorObserver> errorObserver;
+
   vtkCompositeZPass *compositeZPass=vtkCompositeZPass::New();
   compositeZPass->SetController(this->Controller);
+  compositeZPass->AddObserver(vtkCommand::ErrorEvent, errorObserver.GetPointer());
 
   vtkSequencePass *seq=vtkSequencePass::New();
   vtkRenderPassCollection *passes=vtkRenderPassCollection::New();
@@ -403,6 +409,7 @@ void MyProcess::Execute()
           }
         else
           {
+          std::cout << "FBOs are not supported by the context. Cannot perform z-compositing" << std::endl;
           retVal=vtkTesting::PASSED; // not supported.
           }
         }
@@ -438,7 +445,36 @@ void MyProcess::Execute()
   this->ReturnValue=retVal;
 }
 
-int main(int argc, char **argv)
+// DUPLICATE for VTK/Rendering/Testing/Cxx/TestLightActor.cxx
+
+// For each spotlight, add a light frustum wireframe representation and a cone
+// wireframe representation, colored with the light color.
+void AddLightActors(vtkRenderer *r)
+{
+  assert("pre: r_exists" && r!=0);
+
+  vtkLightCollection *lights=r->GetLights();
+
+  lights->InitTraversal();
+  vtkLight *l=lights->GetNextItem();
+  while(l!=0)
+    {
+    double angle=l->GetConeAngle();
+    if(l->LightTypeIsSceneLight() && l->GetPositional()
+       && angle<180.0) // spotlight
+      {
+      vtkLightActor *la=vtkLightActor::New();
+      la->SetLight(l);
+      r->AddViewProp(la);
+      la->Delete();
+      }
+    l=lights->GetNextItem();
+    }
+}
+
+}
+
+int TestPCompositeZPass(int argc, char *argv[])
 {
   // This is here to avoid false leak messages from vtkDebugLeaks when
   // using mpich. It appears that the root process which spawns all the
@@ -491,31 +527,4 @@ int main(int argc, char **argv)
   contr->Delete();
 
   return !retVal;
-}
-
-// DUPLICATE for VTK/Rendering/Testing/Cxx/TestLightActor.cxx
-
-// For each spotlight, add a light frustum wireframe representation and a cone
-// wireframe representation, colored with the light color.
-void AddLightActors(vtkRenderer *r)
-{
-  assert("pre: r_exists" && r!=0);
-
-  vtkLightCollection *lights=r->GetLights();
-
-  lights->InitTraversal();
-  vtkLight *l=lights->GetNextItem();
-  while(l!=0)
-    {
-    double angle=l->GetConeAngle();
-    if(l->LightTypeIsSceneLight() && l->GetPositional()
-       && angle<180.0) // spotlight
-      {
-      vtkLightActor *la=vtkLightActor::New();
-      la->SetLight(l);
-      r->AddViewProp(la);
-      la->Delete();
-      }
-    l=lights->GetNextItem();
-    }
 }

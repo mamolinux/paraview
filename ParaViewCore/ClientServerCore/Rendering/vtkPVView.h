@@ -20,8 +20,8 @@
 // parallel rendering, tile-displays and client-server. Even if the view is
 // client-only view, it needs to address these other configuration gracefully.
 
-#ifndef __vtkPVView_h
-#define __vtkPVView_h
+#ifndef vtkPVView_h
+#define vtkPVView_h
 
 #include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
 #include "vtkView.h"
@@ -151,12 +151,37 @@ public:
   // Returns true if the application is currently in tile display mode.
   bool InTileDisplayMode();
 
+  // Description:
+  // Returns true if the application is currently in cave/immersive display
+  // mode.
+  bool InCaveDisplayMode();
+
+  // Description:
+  // Returns true if the local process can support interaction. This will return
+  // true only on the client node e.g. Qt client (or pvpython)
+  // when connected to builtin or remote server. On server nodes this will return false.
+  // CAVEAT: Currently this returns true on root node on batch and false on all
+  // other nodes. In reality batch processes should not support interaction. Due
+  // to a bug in vtkPVAxesWidget, if there's no interactor, the batch mode ends
+  // up missing the orientation widget and hence rendering differently than
+  // pvpython. To avoid that, this method curretly returns true on the root
+  // node in batch mode. This will however change in the future once
+  // vtkPVAxesWidget has been cleaned up.
+  bool GetLocalProcessSupportsInteraction();
+
 //BTX
   vtkGetMacro(Identifier, unsigned int);
 
 protected:
   vtkPVView();
   ~vtkPVView();
+
+  // Description:
+  // Overridden to check that the representation has View setup properly. Older
+  // implementations of vtkPVDataRepresentations::AddToView() subclasses didn't
+  // call the superclass implementations. We check that that's not the case and
+  // warn.
+  virtual void AddRepresentationInternal(vtkDataRepresentation* rep);
 
   // vtkPVSynchronizedRenderWindows is used to ensure that this view participates
   // in tile-display configurations. Even if your view subclass a simple

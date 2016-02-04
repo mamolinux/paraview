@@ -22,6 +22,7 @@
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkLine.h"
+#include "vtkNew.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkPointLocator.h"
@@ -55,32 +56,16 @@ struct vtkPolyDataDummyContainter
 
 vtkPolyDataDummyContainter vtkPolyData::DummyContainer;
 
-vtkPolyData::vtkPolyData ()
+vtkPolyData::vtkPolyData () :
+  Vertex(NULL), PolyVertex(NULL), Line(NULL), PolyLine(NULL),
+  Triangle(NULL), Quad(NULL), Polygon(NULL), TriangleStrip(NULL),
+  EmptyCell(NULL), Verts(NULL), Lines(NULL), Polys(NULL),
+  Strips(NULL), Cells(NULL), Links(NULL)
 {
-  // Create these guys only when needed. This saves a huge amount
-  // of memory and time spent in memory allocation.
-  this->Vertex = NULL;
-  this->PolyVertex = NULL;
-  this->Line = NULL;
-  this->PolyLine = NULL;
-  this->Triangle = NULL;
-  this->Quad = NULL;
-  this->Polygon = NULL;
-  this->TriangleStrip = NULL;
-  this->EmptyCell = NULL;
-
-  this->Verts = NULL;
-  this->Lines = NULL;
-  this->Polys = NULL;
-  this->Strips = NULL;
-
   this->Information->Set(vtkDataObject::DATA_EXTENT_TYPE(), VTK_PIECES_EXTENT);
   this->Information->Set(vtkDataObject::DATA_PIECE_NUMBER(), -1);
   this->Information->Set(vtkDataObject::DATA_NUMBER_OF_PIECES(), 1);
   this->Information->Set(vtkDataObject::DATA_NUMBER_OF_GHOST_LEVELS(), 0);
-
-  this->Cells = NULL;
-  this->Links = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -338,7 +323,6 @@ vtkCell *vtkPolyData::GetCell(vtkIdType cellId)
         this->EmptyCell = vtkEmptyCell::New();
         }
       cell = this->EmptyCell;
-      numPts = 0;
       return cell;
     }
 
@@ -431,6 +415,7 @@ void vtkPolyData::GetCell(vtkIdType cellId, vtkGenericCell *cell)
     }
 }
 
+//----------------------------------------------------------------------------
 void vtkPolyData::CopyCells(vtkPolyData *pd, vtkIdList *idList,
                             vtkPointLocator *locator)
 {
@@ -937,80 +922,116 @@ void vtkPolyData::DeleteCells()
 // Create data structure that allows random access of cells.
 void vtkPolyData::BuildCells()
 {
-  vtkIdType numCells;
-  vtkCellArray *inVerts=this->GetVerts();
-  vtkCellArray *inLines=this->GetLines();
-  vtkCellArray *inPolys=this->GetPolys();
-  vtkCellArray *inStrips=this->GetStrips();
-  vtkIdType npts=0;
-  vtkIdType *pts=0;
-  vtkCellTypes *cells;
-
-  vtkDebugMacro (<< "Building PolyData cells.");
-
-  if ( (numCells = this->GetNumberOfCells()) < 1 )
-    {
-    numCells = 1000; //may be allocating empty list to begin with
-    }
-
   if (this->Cells)
     {
     this->DeleteCells();
     }
 
-  this->Cells = cells = vtkCellTypes::New();
-  this->Cells->Allocate(numCells,3*numCells);
+  vtkCellArray *vertCells = this->GetVerts();
+  vtkCellArray *lineCells = this->GetLines();
+  vtkCellArray *polyCells = this->GetPolys();
+  vtkCellArray *stripCells = this->GetStrips();
+
+  // here are the number of cells we have
+  vtkIdType nVerts = vertCells->GetNumberOfCells();
+  vtkIdType nLines = lineCells->GetNumberOfCells();
+  vtkIdType nPolys = polyCells->GetNumberOfCells();
+  vtkIdType nStrips = stripCells->GetNumberOfCells();
+
+  // pre-allocate the space we need
+  vtkIdType nCells = nVerts + nLines + nPolys + nStrips;
+
+  vtkUnsignedCharArray *types = vtkUnsignedCharArray::New();
+  unsigned char *pTypes = types->WritePointer(0, nCells);
+
+  vtkIntArray *locs = vtkIntArray::New();
+  int *pLocs = locs->WritePointer(0, nCells);
+
+  // record locations and type of each cell.
+  // verts
+  vtkIdType numCellPts;
+  vtkIdType nextCellPts;
+  if (nVerts)
+    {
+    vtkIdType *pVerts = vertCells->GetData()->GetPointer(0);
+    numCellPts = pVerts[0];
+    nextCellPts = numCellPts + 1;
+    pLocs[0] = 0;
+    pTypes[0] = numCellPts > 1 ? VTK_POLY_VERTEX : VTK_VERTEX;
+    for (vtkIdType i = 1; i < nVerts; ++i)
+      {
+      numCellPts = pVerts[nextCellPts];
+      pLocs[i] = nextCellPts;
+      pTypes[i] = numCellPts > 1 ? VTK_POLY_VERTEX : VTK_VERTEX;
+      nextCellPts += numCellPts + 1;
+      }
+    pLocs += nVerts;
+    pTypes += nVerts;
+    }
+
+  // lines
+  if (nLines)
+    {
+    vtkIdType *pLines = lineCells->GetData()->GetPointer(0);
+    numCellPts = pLines[0];
+    pLocs[0] = 0;
+    pTypes[0] = numCellPts > 2 ? VTK_POLY_LINE : VTK_LINE;
+    nextCellPts = numCellPts + 1;
+    for (vtkIdType i = 1; i < nLines; ++i)
+      {
+      numCellPts = pLines[nextCellPts];
+      pLocs[i] = nextCellPts;
+      pTypes[i] = numCellPts > 2 ? VTK_POLY_LINE : VTK_LINE;
+      nextCellPts += numCellPts + 1;
+      }
+    pLocs += nLines;
+    pTypes += nLines;
+    }
+
+  // polys
+  if (nPolys)
+    {
+    vtkIdType *pPolys = polyCells->GetData()->GetPointer(0);
+    numCellPts = pPolys[0];
+    pLocs[0] = 0;
+    pTypes[0] = numCellPts == 3 ? VTK_TRIANGLE :
+      numCellPts == 4 ? VTK_QUAD : VTK_POLYGON;
+    nextCellPts = numCellPts + 1;
+    for (vtkIdType i = 1; i < nPolys; ++i)
+      {
+      numCellPts = pPolys[nextCellPts];
+      pLocs[i] = nextCellPts;
+      pTypes[i] = numCellPts == 3 ? VTK_TRIANGLE :
+        numCellPts == 4 ? VTK_QUAD : VTK_POLYGON;
+      nextCellPts += numCellPts + 1;
+      }
+    pLocs += nPolys;
+    pTypes += nPolys;
+    }
+
+  // strips
+  if (nStrips)
+    {
+    std::fill_n(pTypes, nStrips, VTK_TRIANGLE_STRIP);
+    vtkIdType *pStrips = stripCells->GetData()->GetPointer(0);
+    numCellPts = pStrips[0];
+    pLocs[0] = 0;
+    nextCellPts = numCellPts + 1;
+    for (vtkIdType i = 1; i < nStrips; ++i)
+      {
+      numCellPts = pStrips[nextCellPts];
+      pLocs[i] = nextCellPts;
+      nextCellPts += numCellPts + 1;
+      }
+    }
+
+  // set up the cell types data structure
+  this->Cells = vtkCellTypes::New();
+  this->Cells->SetCellTypes(nCells, types, locs);
   this->Cells->Register(this);
-  cells->Delete();
-  //
-  // Traverse various lists to create cell array
-  //
-  for (inVerts->InitTraversal(); inVerts->GetNextCell(npts,pts); )
-    {
-    if ( npts > 1 )
-      {
-      cells->InsertNextCell(VTK_POLY_VERTEX,
-                            inVerts->GetTraversalLocation(npts));
-      }
-    else
-      {
-      cells->InsertNextCell(VTK_VERTEX,inVerts->GetTraversalLocation(npts));
-      }
-    }
-
-  for (inLines->InitTraversal(); inLines->GetNextCell(npts,pts); )
-    {
-    if ( npts > 2 )
-      {
-      cells->InsertNextCell(VTK_POLY_LINE,inLines->GetTraversalLocation(npts));
-      }
-    else
-      {
-      cells->InsertNextCell(VTK_LINE,inLines->GetTraversalLocation(npts));
-      }
-    }
-
-  for (inPolys->InitTraversal(); inPolys->GetNextCell(npts,pts); )
-    {
-    if ( npts == 3 )
-      {
-      cells->InsertNextCell(VTK_TRIANGLE,inPolys->GetTraversalLocation(npts));
-      }
-    else if ( npts == 4 )
-      {
-      cells->InsertNextCell(VTK_QUAD,inPolys->GetTraversalLocation(npts));
-      }
-    else
-      {
-      cells->InsertNextCell(VTK_POLYGON,inPolys->GetTraversalLocation(npts));
-      }
-    }
-
-  for (inStrips->InitTraversal(); inStrips->GetNextCell(npts,pts); )
-    {
-    cells->InsertNextCell(VTK_TRIANGLE_STRIP,
-                          inStrips->GetTraversalLocation(npts));
-    }
+  this->Cells->Delete();
+  types->Delete();
+  locs->Delete();
 }
 
 //----------------------------------------------------------------------------
@@ -1071,42 +1092,6 @@ void vtkPolyData::GetCellPoints(vtkIdType cellId, vtkIdList *ptIds)
   for (i=0; i<npts-1; i++)
     {
     ptIds->SetId(i,pts[i]);
-    }
-}
-
-//----------------------------------------------------------------------------
-// Return a pointer to a list of point ids defining cell. (More efficient.)
-// Assumes that cells have been built (with BuildCells()).
-void vtkPolyData::GetCellPoints(vtkIdType cellId, vtkIdType& npts,
-                                vtkIdType* &pts)
-{
-  int loc;
-  unsigned char type;
-
-  type = this->Cells->GetCellType(cellId);
-  loc = this->Cells->GetCellLocation(cellId);
-
-  switch (type)
-    {
-    case VTK_VERTEX: case VTK_POLY_VERTEX:
-      this->Verts->GetCell(loc,npts,pts);
-      break;
-
-    case VTK_LINE: case VTK_POLY_LINE:
-      this->Lines->GetCell(loc,npts,pts);
-      break;
-
-    case VTK_TRIANGLE: case VTK_QUAD: case VTK_POLYGON:
-      this->Polys->GetCell(loc,npts,pts);
-      break;
-
-    case VTK_TRIANGLE_STRIP:
-      this->Strips->GetCell(loc,npts,pts);
-      break;
-
-    default:
-      npts = 0;
-      pts = NULL;
     }
 }
 
@@ -1235,7 +1220,7 @@ void vtkPolyData::Allocate(vtkPolyData *inPolyData, vtkIdType numCells,
 // the PolyData::Allocate() function has been called first or that vertex,
 // line, polygon, and triangle strip arrays have been supplied.
 // Note: will also insert VTK_PIXEL, but converts it to VTK_QUAD.
-int vtkPolyData::InsertNextCell(int type, int npts, vtkIdType *pts)
+vtkIdType vtkPolyData::InsertNextCell(int type, int npts, vtkIdType *pts)
 {
   int id;
 
@@ -1299,10 +1284,10 @@ int vtkPolyData::InsertNextCell(int type, int npts, vtkIdType *pts)
 // the PolyData::Allocate() function has been called first or that vertex,
 // line, polygon, and triangle strip arrays have been supplied.
 // Note: will also insert VTK_PIXEL, but converts it to VTK_QUAD.
-int vtkPolyData::InsertNextCell(int type, vtkIdList *pts)
+vtkIdType vtkPolyData::InsertNextCell(int type, vtkIdList *pts)
 {
-  int id;
-  int npts=pts->GetNumberOfIds();
+  vtkIdType id;
+  vtkIdType npts = pts->GetNumberOfIds();
 
   if ( !this->Cells )
     {
@@ -1447,7 +1432,7 @@ void vtkPolyData::ReverseCell(vtkIdType cellId)
 // Add a point to the cell data structure (after cell pointers have been
 // built). This method allocates memory for the links to the cells.  (To
 // use this method, make sure points are available and BuildLinks() has been invoked.)
-int vtkPolyData::InsertNextLinkedPoint(int numLinks)
+vtkIdType vtkPolyData::InsertNextLinkedPoint(int numLinks)
 {
   return this->Links->InsertNextPoint(numLinks);
 }
@@ -1457,7 +1442,7 @@ int vtkPolyData::InsertNextLinkedPoint(int numLinks)
 // built). This method adds the point and then allocates memory for the
 // links to the cells.  (To use this method, make sure points are available
 // and BuildLinks() has been invoked.)
-int vtkPolyData::InsertNextLinkedPoint(double x[3], int numLinks)
+vtkIdType vtkPolyData::InsertNextLinkedPoint(double x[3], int numLinks)
 {
   this->Links->InsertNextPoint(numLinks);
   return this->Points->InsertNextPoint(x);
@@ -1467,9 +1452,9 @@ int vtkPolyData::InsertNextLinkedPoint(double x[3], int numLinks)
 // Add a new cell to the cell data structure (after cell pointers have been
 // built). This method adds the cell and then updates the links from the points
 // to the cells. (Memory is allocated as necessary.)
-int vtkPolyData::InsertNextLinkedCell(int type, int npts, vtkIdType *pts)
+vtkIdType vtkPolyData::InsertNextLinkedCell(int type, int npts, vtkIdType *pts)
 {
-  int i, id;
+  vtkIdType i, id;
 
   id = this->InsertNextCell(type,npts,pts);
 
@@ -1680,6 +1665,12 @@ int vtkPolyData::IsEdge(vtkIdType p1, vtkIdType p2)
   vtkIdType i, j;
   vtkIdType *cells, *pts;
 
+  vtkIdType nbPoints = this->GetNumberOfPoints();
+  if (p1 >= nbPoints || p2 >= nbPoints)
+    {
+    return 0;
+    }
+
   this->GetPointCells(p1,ncells,cells);
   for (i=0; i<ncells; i++)
     {
@@ -1867,225 +1858,192 @@ void vtkPolyData::DeepCopy(vtkDataObject *dataObject)
     }
 }
 
-void vtkPolyData::RemoveGhostCells(int level)
+void vtkPolyData::RemoveGhostCells()
 {
-  vtkCellData *newCellData;
-  vtkCellArray *newVerts;
-  vtkCellArray *newLines;
-  vtkCellArray *newPolys;
-  vtkCellArray *newStrips;
-  vtkIdType inCellId, outCellId;
-  vtkIdType npts=0;
-  vtkIdType *pts=0;
-
   // Get a pointer to the cell ghost level array.
-  vtkDataArray* temp = this->CellData->GetArray("vtkGhostLevels");
+  vtkUnsignedCharArray* temp = this->GetCellGhostArray();
   if (temp == NULL)
     {
-    vtkDebugMacro("Could not find cell ghost level array.");
+    vtkDebugMacro("Could not find cell ghost array.");
     return;
     }
-  if ( (temp->GetDataType() != VTK_UNSIGNED_CHAR)
-       || (temp->GetNumberOfComponents() != 1)
-       || (temp->GetNumberOfTuples() < this->GetNumberOfCells()))
+  if (temp->GetNumberOfComponents() != 1 ||
+      temp->GetNumberOfTuples() < this->GetNumberOfCells())
     {
-    vtkErrorMacro("Poorly formed ghost level array.");
+    vtkErrorMacro("Poorly formed ghost array.");
     return;
     }
-  unsigned char* cellGhostLevels =
-    static_cast<vtkUnsignedCharArray*>(temp)->GetPointer(0);
+  unsigned char* cellGhosts = temp->GetPointer(0);
 
-  // We may be able to get away wil just creating a CellData object.
-  newCellData = vtkCellData::New();
-  newCellData->CopyAllocate(this->CellData, this->GetNumberOfCells());
+  vtkIdType numCells = this->GetNumberOfCells();
 
-  inCellId = outCellId = 0;
-  if (this->Verts)
+  vtkIntArray *types = vtkIntArray::New();
+  types->SetNumberOfValues(numCells);
+
+  for (vtkIdType i = 0; i < numCells; i++)
     {
-    newVerts = vtkCellArray::New();
-    newVerts->Allocate(this->Verts->GetSize());
-    for (this->Verts->InitTraversal(); this->Verts->GetNextCell(npts, pts); )
-      {
-      if (int(cellGhostLevels[inCellId]) < level)
-        { // Keep the cell.
-        newVerts->InsertNextCell(npts, pts);
-        newCellData->CopyData(this->CellData, inCellId, outCellId);
-        ++outCellId;
-        } // Keep this cell.
-      ++inCellId;
-      } // for all cells
-    this->SetVerts(newVerts);
-    newVerts->Delete();
-    newVerts = NULL;
+    types->SetValue(i, this->GetCellType(i));
     }
 
-  if (this->Lines)
+  this->DeleteCells();
+
+  // we have to make new copies of Verts, Lines, Polys
+  // and Strips since they may be shared with other polydata
+  vtkSmartPointer<vtkCellArray> verts;
+  if(this->Verts)
     {
-    newLines = vtkCellArray::New();
-    newLines->Allocate(this->Lines->GetSize());
-    for (this->Lines->InitTraversal(); this->Lines->GetNextCell(npts, pts); )
-      {
-      if (int(cellGhostLevels[inCellId]) < level)
-        { // Keep the cell.
-        newLines->InsertNextCell(npts, pts);
-        newCellData->CopyData(this->CellData, inCellId, outCellId);
-        ++outCellId;
-        } // Keep this cell.
-      ++inCellId;
-      } // for all cells
-    this->SetLines(newLines);
-    newLines->Delete();
-    newLines = NULL;
+    verts = this->Verts;
+    verts->InitTraversal();
+    this->Verts->UnRegister(this);
+    this->Verts = vtkCellArray::New();
     }
 
-  if (this->Polys)
+  vtkSmartPointer<vtkCellArray> lines;
+  if(this->Lines)
     {
-    newPolys = vtkCellArray::New();
-    newPolys->Allocate(this->Polys->GetSize());
-    for (this->Polys->InitTraversal(); this->Polys->GetNextCell(npts, pts); )
-      {
-      if (int(cellGhostLevels[inCellId]) < level)
-        { // Keep the cell.
-        newPolys->InsertNextCell(npts, pts);
-        newCellData->CopyData(this->CellData, inCellId, outCellId);
-        ++outCellId;
-        } // Keep this cell.
-      ++inCellId;
-      } // for all cells
-   this->SetPolys(newPolys);
-   newPolys->Delete();
-   newPolys = NULL;
-   }
-
-  if (this->Strips)
-    {
-    newStrips = vtkCellArray::New();
-    newStrips->Allocate(this->Strips->GetSize());
-    for (this->Strips->InitTraversal(); this->Strips->GetNextCell(npts, pts); )
-      {
-      if (int(cellGhostLevels[inCellId]) < level)
-        { // Keep the cell.
-        newStrips->InsertNextCell(npts, pts);
-        newCellData->CopyData(this->CellData, inCellId, outCellId);
-        ++outCellId;
-        } // Keep this cell.
-      ++inCellId;
-      } // for all cells
-    this->SetStrips(newStrips);
-    newStrips->Delete();
-    newStrips = NULL;
+    lines = this->Lines;
+    lines->InitTraversal();
+    this->Lines->UnRegister(this);
+    this->Lines = vtkCellArray::New();
     }
 
-  // Save the results.
+  vtkSmartPointer<vtkCellArray> polys;
+  if(this->Polys)
+    {
+    polys = this->Polys;
+    polys->InitTraversal();
+    this->Polys->UnRegister(this);
+    this->Polys = vtkCellArray::New();
+    }
+
+  vtkSmartPointer<vtkCellArray> strips;
+  if(this->Strips)
+    {
+    strips = this->Strips;
+    strips->InitTraversal();
+    this->Strips->UnRegister(this);
+    this->Strips = vtkCellArray::New();
+    }
+
+  vtkCellData *newCellData = vtkCellData::New();
+  newCellData->CopyAllocate(this->CellData, numCells);
+
+  vtkIdType *pts, n;
+
+  int cellId;
+
+  for (vtkIdType i = 0; i < numCells; i++)
+    {
+    int type = types->GetValue(i);
+
+    if (type == VTK_VERTEX || type == VTK_POLY_VERTEX)
+      {
+      verts->GetNextCell(n, pts);
+
+      if (! (cellGhosts[i] & vtkDataSetAttributes::DUPLICATECELL))
+        {
+        cellId = this->InsertNextCell(type, n, pts);
+        newCellData->CopyData(this->CellData, i, cellId);
+        }
+      }
+    else if (type == VTK_LINE || type == VTK_POLY_LINE)
+      {
+      lines->GetNextCell(n, pts);
+
+      if (! (cellGhosts[i] & vtkDataSetAttributes::DUPLICATECELL))
+        {
+        cellId = this->InsertNextCell(type, n, pts);
+        newCellData->CopyData(this->CellData, i, cellId);
+        }
+      }
+    else if (type == VTK_POLYGON || type == VTK_TRIANGLE || type == VTK_QUAD)
+      {
+      polys->GetNextCell(n, pts);
+
+      if (! (cellGhosts[i] & vtkDataSetAttributes::DUPLICATECELL))
+        {
+        cellId = this->InsertNextCell(type, n, pts);
+        newCellData->CopyData(this->CellData, i, cellId);
+        }
+      }
+    else if (type == VTK_TRIANGLE_STRIP)
+      {
+      strips->GetNextCell(n, pts);
+
+      if (! (cellGhosts[i] & vtkDataSetAttributes::DUPLICATECELL))
+        {
+        cellId = this->InsertNextCell(type, n, pts);
+        newCellData->CopyData(this->CellData, i, cellId);
+        }
+      }
+    }
+
+  newCellData->Squeeze();
+
   this->CellData->ShallowCopy(newCellData);
   newCellData->Delete();
 
+  types->Delete();
+
   // If there are no more ghost levels, then remove all arrays.
-  if (level <= 1)
-    {
-    this->CellData->RemoveArray("vtkGhostLevels");
-    this->PointData->RemoveArray("vtkGhostLevels");
-    }
+  this->CellData->RemoveArray(vtkDataSetAttributes::GhostArrayName());
 
   this->Squeeze();
 }
 //----------------------------------------------------------------------------
-void  vtkPolyData::RemoveDeletedCells()
+void vtkPolyData::RemoveDeletedCells()
 {
-  if (!this->Cells )
+  if (!this->Cells)
     {
       return;
     }
 
-  vtkCellData *newCellData;
-  newCellData = vtkCellData::New();
-  newCellData->CopyAllocate(this->CellData, this->GetNumberOfCells());
-  vtkIdType inCellId=0, outCellId=0;
-  vtkIdType npts=0;
-  vtkIdType *pts=0;
-  vtkIdType c = 0;
+  vtkNew<vtkPolyData> oldData;
+  oldData->ShallowCopy(this);
+  this->DeleteCells();
 
-  if (this->Verts)
+  if(this->Verts)
     {
-    vtkCellArray* newVerts = vtkCellArray::New();
-    newVerts->Allocate(this->Verts->GetSize());
-    for (this->Verts->InitTraversal(); this->Verts->GetNextCell(npts, pts); c++)
-      {
-      if (this->Cells->GetCellType(c)!=VTK_EMPTY_CELL)
-        { // Keep the cell.
-        newVerts->InsertNextCell(npts, pts);
-        newCellData->CopyData(this->CellData, inCellId, outCellId);
-        ++outCellId;
-        } // Keep this cell.
-      ++inCellId;
-      } // for all cells
-    this->SetVerts(newVerts);
-    newVerts->Delete();
+    this->Verts->UnRegister(this);
+    this->Verts = vtkCellArray::New();
     }
-
-  if (this->Lines)
+  if(this->Lines)
     {
-    vtkCellArray* newLines = vtkCellArray::New();
-    newLines->Allocate(this->Lines->GetSize());
-    for (this->Lines->InitTraversal(); this->Lines->GetNextCell(npts, pts); c++)
-      {
-      if (this->Cells->GetCellType(c)!=VTK_EMPTY_CELL)
-        { // Keep the cell.
-        newLines->InsertNextCell(npts, pts);
-        newCellData->CopyData(this->CellData, inCellId, outCellId);
-        ++outCellId;
-        } // Keep this cell.
-      ++inCellId;
-      } // for all cells
-    this->SetLines(newLines);
-    newLines->Delete();
+    this->Lines->UnRegister(this);
+    this->Lines = vtkCellArray::New();
     }
-
-  if (this->Polys)
+  if(this->Polys)
     {
-    vtkCellArray *newPolys;
-    newPolys = vtkCellArray::New();
-    newPolys->Allocate(this->Polys->GetSize());
-    for (this->Polys->InitTraversal(); this->Polys->GetNextCell(npts, pts); c++)
-      {
-      if (this->Cells->GetCellType(c)!=VTK_EMPTY_CELL)
-        { // Keep the cell.
-        newPolys->InsertNextCell(npts, pts);
-        newCellData->CopyData(this->CellData, inCellId, outCellId);
-        ++outCellId;
-        } // Keep this cell.
-      ++inCellId;
-      } // for all cells
-    this->SetPolys(newPolys);
-    newPolys->Delete();
+    this->Polys->UnRegister(this);
+    this->Polys = vtkCellArray::New();
     }
-
-  if (this->Strips)
+  if(this->Strips)
     {
-    vtkCellArray* newStrips = vtkCellArray::New();
-    newStrips->Allocate(this->Strips->GetSize());
-    for (this->Strips->InitTraversal(); this->Strips->GetNextCell(npts, pts); c++)
+    this->Strips->UnRegister(this);
+    this->Strips = vtkCellArray::New();
+    }
+
+  this->CellData->CopyAllocate(oldData->GetCellData());
+
+  const vtkIdType numCells = oldData->GetNumberOfCells();
+  vtkCell *cell;
+  vtkIdType cellId;
+  vtkIdList *pointIds;
+  int type;
+  for (vtkIdType i = 0; i < numCells; i++)
+    {
+    type = oldData->GetCellType(i);
+
+    if (type != VTK_EMPTY_CELL)
       {
-      if (this->Cells->GetCellType(c)!=VTK_EMPTY_CELL)
-        { // Keep the cell.
-        newStrips->InsertNextCell(npts, pts);
-        newCellData->CopyData(this->CellData, inCellId, outCellId);
-        ++outCellId;
-        } // Keep this cell.
-      ++inCellId;
-      } // for all cells
-    this->SetStrips(newStrips);
-    newStrips->Delete();
+      cell = oldData->GetCell(i);
+      pointIds = cell->GetPointIds();
+      cellId = this->InsertNextCell(type, pointIds);
+      this->CellData->CopyData(oldData->GetCellData(), i, cellId);
+      }
     }
 
-
-  // Save the results.
-  if(inCellId != outCellId)
-    { // we have deleted cells so need to update this->Cells
-    this->BuildCells();
-    }
-  this->CellData->ShallowCopy(newCellData);
-  newCellData->Delete();
+  this->CellData->Squeeze();
 }
 //----------------------------------------------------------------------------
 vtkPolyData* vtkPolyData::GetData(vtkInformation* info)

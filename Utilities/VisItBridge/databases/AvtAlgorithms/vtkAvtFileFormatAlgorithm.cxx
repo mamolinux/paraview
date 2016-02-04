@@ -155,14 +155,17 @@ int vtkAvtFileFormatAlgorithm::ProcessRequest(vtkInformation* request,
                                          vtkInformationVector** inputVector,
                                          vtkInformationVector* outputVector)
 {
-  // generate the needed data for each time step
-  // to handle domain level piece loading
-  if(request->Has(
-  vtkStreamingDemandDrivenPipeline::REQUEST_UPDATE_EXTENT_INFORMATION()))
-    {
-    vtkInformation *outInfo = outputVector->GetInformationObject(0);
-    this->SetupBlockBoundsInformation(outInfo);
-    }
+  // TODO (berk)
+  // This should be either in RequestInformation or RequestTemporalInformation
+
+  // // generate the needed data for each time step
+  // // to handle domain level piece loading
+  // if(request->Has(
+  // vtkStreamingDemandDrivenPipeline::REQUEST_UPDATE_EXTENT_INFORMATION()))
+  //   {
+  //   vtkInformation *outInfo = outputVector->GetInformationObject(0);
+  //   this->SetupBlockBoundsInformation(outInfo);
+  //   }
 
   return this->Superclass::ProcessRequest(request, inputVector, outputVector);
 }
@@ -184,8 +187,8 @@ int vtkAvtFileFormatAlgorithm::RequestInformation(vtkInformation *request,
       -1:1;
     //only MD classes have blocks inside a mesh, and therefore
     //we can use that to determine if we support reading on each processor
-    outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(),
-      maxPieces);
+    //outInfo->Set(vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(),
+    //maxPieces);
     }
 
   //Set up ghost levels
@@ -466,6 +469,7 @@ void vtkAvtFileFormatAlgorithm::AssignMaterials( vtkDataSet *data,
 }
 
 //-----------------------------------------------------------------------------
+/*
 void vtkAvtFileFormatAlgorithm::SetupBlockBoundsInformation(
   vtkInformation *outInfo)
 {
@@ -505,7 +509,7 @@ void vtkAvtFileFormatAlgorithm::SetupBlockBoundsInformation(
       if ( valid )
         {
         piece_metadata->Set(
-        vtkStreamingDemandDrivenPipeline::PIECE_BOUNDING_BOX(),bounds,6);
+        vtkStreamingDemandDrivenPipeline::BOUNDS(),bounds,6);
         }
       ++index;
       }
@@ -514,6 +518,7 @@ void vtkAvtFileFormatAlgorithm::SetupBlockBoundsInformation(
   outInfo->Set(vtkCompositeDataPipeline::COMPOSITE_DATA_META_DATA(),
             metadata);
 }
+*/
 
 //-----------------------------------------------------------------------------
 bool vtkAvtFileFormatAlgorithm::GetDataSpatialExtents(const char* meshName,
@@ -556,10 +561,9 @@ void vtkAvtFileFormatAlgorithm::CreateAVTDataSelections()
 
   std::vector<avtDataSelection_p> selections;
   selections.push_back(selectWholeMesh);
+  this->SelectionResults.resize (selections.size ());
 
-  std::vector<bool> selectionResults(selections.size());
-
-  this->AvtFile->RegisterDataSelections(selections,&selectionResults);
+  this->AvtFile->RegisterDataSelections(selections,&this->SelectionResults);
 }
 
 //-----------------------------------------------------------------------------
@@ -956,5 +960,3 @@ void vtkAvtFileFormatAlgorithm::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
    os << indent << "Output Type: " << this->OutputType << "\n";
 }
-
-

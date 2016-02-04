@@ -49,7 +49,10 @@ PURPOSE.  See the above copyright notice for more information.
 
 #include "vtksys/CommandLineArguments.hxx"
 
-#include <vtksys/ios/sstream>
+#include <sstream>
+
+namespace
+{
 
 struct RandomSampleStatisticsArgs
 {
@@ -390,7 +393,7 @@ void RandomSampleStatistics( vtkMultiProcessController* controller, void* arg )
     for ( int c = 0; c < nNormal; ++ c )
       {
       // Use assessed values (relative deviations) to check distribution
-      vtksys_ios::ostringstream relDevName;
+      std::ostringstream relDevName;
       relDevName << "d(Standard Normal "
                  << c
                  << ")";
@@ -856,8 +859,10 @@ void RandomSampleStatistics( vtkMultiProcessController* controller, void* arg )
   timer->Delete();
 }
 
+}
+
 //----------------------------------------------------------------------------
-int main( int argc, char** argv )
+int TestRandomPMomentStatisticsMPI( int argc, char* argv[] )
 {
   // **************************** MPI Initialization ***************************
   vtkMPIController* controller = vtkMPIController::New();

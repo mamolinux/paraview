@@ -1,4 +1,3 @@
-/* -*- Mode: C++; -*- */
 /*=========================================================================
 
   Program:   Visualization Toolkit
@@ -31,15 +30,15 @@
 // You should never have to deal with this class outside of
 // vtkPostgreSQLDatabase and vtkPostgreSQLQuery.
 
-#ifndef __vtkPostgreSQLDatabasePrivate_h
-#define __vtkPostgreSQLDatabasePrivate_h
+#ifndef vtkPostgreSQLDatabasePrivate_h
+#define vtkPostgreSQLDatabasePrivate_h
 
 #include "vtkStdString.h"
 #include "vtkType.h"
 #include "vtkTimeStamp.h"
 
 #include <libpq-fe.h>
-#include <vtksys/stl/map>
+#include <map>
 
 class vtkPostgreSQLDatabasePrivate
 {
@@ -62,7 +61,7 @@ class vtkPostgreSQLDatabasePrivate
     // Given a Postgres column type OID, return a VTK array type (see vtkType.h).
     int GetVTKTypeFromOID( Oid pgtype )
     {
-      vtksys_stl::map<Oid,int>::const_iterator it = this->DataTypeMap.find( pgtype );
+      std::map<Oid,int>::const_iterator it = this->DataTypeMap.find( pgtype );
       if ( it == this->DataTypeMap.end() )
         {
         return VTK_STRING;
@@ -78,8 +77,8 @@ class vtkPostgreSQLDatabasePrivate
   PGconn  *Connection;
 
   // Map Postgres column types to VTK types.
-  vtksys_stl::map<Oid,int> DataTypeMap;
+  std::map<Oid,int> DataTypeMap;
 };
 
-#endif // __vtkPostgreSQLDatabasePrivate_h
+#endif // vtkPostgreSQLDatabasePrivate_h
 // VTK-HeaderTest-Exclude: vtkPostgreSQLDatabasePrivate.h

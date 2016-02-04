@@ -21,8 +21,8 @@
 // The addition of a transformation matrix was supported by CEA/DIF 
 // Commissariat a l'Energie Atomique, Centre DAM Ile-De-France, Arpajon, France.
 
-#ifndef __vtkSelectionRepresentation_h
-#define __vtkSelectionRepresentation_h
+#ifndef vtkSelectionRepresentation_h
+#define vtkSelectionRepresentation_h
 
 #include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
 #include "vtkPVDataRepresentation.h"
@@ -63,8 +63,6 @@ public:
   // Description:
   // Passed on to internal representations as well.
   virtual void SetUpdateTime(double time);
-  virtual void SetUseCache(bool val);
-  virtual void SetCacheKey(double val);
   virtual void SetForceUseCache(bool val);
   virtual void SetForcedCacheKey(double val);
 

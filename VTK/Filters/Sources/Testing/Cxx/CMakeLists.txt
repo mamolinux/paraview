@@ -1,47 +1,4 @@
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 4.0b
-set(testswithdata)
-if (VTK_DATA_ROOT)
-  set(testswithdata
-    TestMultiBlock.cxx
-  )
-endif()
-
-create_test_sourcelist(Tests ${vtk-module}CxxTests.cxx
-  TestLineSource.cxx
-  TestTessellatedBoxSource.cxx
-  ${testswithdata}
-
-  EXTRA_INCLUDE vtkTestDriver.h
-)
-
-vtk_module_test_executable(${vtk-module}CxxTests ${Tests})
-
-set(TestsToRun ${Tests})
-list(REMOVE_ITEM TestsToRun ${vtk-module}CxxTests.cxx)
-
-# Add all the executables
-foreach(test ${TestsToRun})
-  get_filename_component(TName ${test} NAME_WE)
-  if(VTK_DATA_ROOT)
-    add_test(NAME ${vtk-module}Cxx-${TName}
-      COMMAND ${vtk-module}CxxTests ${TName}
-        -D ${VTK_DATA_ROOT}
-        -T ${VTK_TEST_OUTPUT_DIR}
-        -V Baseline/Graphics/${TName}.png)
-  else()
-    add_test(NAME ${vtk-module}Cxx-${TName}
-      COMMAND ${vtk-module}CxxTests ${TName})
-  endif()
-endforeach()
-<<<<<<< HEAD
-=======
-=======
->>>>>>> upstream/4.1.0+dfsg+1
-vtk_add_test_cxx(
+vtk_add_test_cxx(${vtk-module}CxxTests tests
   TestArcSource.cxx,NO_VALID
   TestConeSource.cxx,NO_VALID
   TestCubeSource.cxx,NO_VALID
@@ -58,6 +15,7 @@ vtk_add_test_cxx(
   TestPlaneSource.cxx,NO_VALID
   TestPlatonicSolidSource.cxx,NO_VALID
   TestPointSource.cxx,NO_VALID
+  TestPolyLineSource.cxx,NO_VALID
   TestRectangularButtonSource.cxx,NO_VALID
   TestRegularPolygonSource.cxx,NO_VALID
   TestSphereSource.cxx,NO_VALID
@@ -65,11 +23,6 @@ vtk_add_test_cxx(
   TestTessellatedBoxSource.cxx,NO_VALID
   TestTextSource.cxx,NO_VALID
   TestTexturedSphereSource.cxx,NO_VALID
+  TestGlyphSource2DResolution.cxx,
   )
-vtk_test_cxx_executable(${vtk-module}CxxTests)
-<<<<<<< HEAD
->>>>>>> upstream/4.1.0
-=======
->>>>>>> 4.0b
-=======
->>>>>>> upstream/4.1.0+dfsg+1
+vtk_test_cxx_executable(${vtk-module}CxxTests tests)

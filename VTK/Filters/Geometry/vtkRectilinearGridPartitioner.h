@@ -22,8 +22,8 @@
 //
 // .SECTION See Also
 //  vtkUniformGridPartitioner vtkStructuredGridPartitioner
-#ifndef VTKRECTILINEARGRIDPARTITIONER_H_
-#define VTKRECTILINEARGRIDPARTITIONER_H_
+#ifndef vtkRectilinearGridPartitioner_h
+#define vtkRectilinearGridPartitioner_h
 
 #include "vtkFiltersGeometryModule.h" // For export macro
 #include "vtkMultiBlockDataSetAlgorithm.h"
@@ -52,6 +52,11 @@ public:
   vtkGetMacro(NumberOfGhostLayers,int);
   vtkSetMacro(NumberOfGhostLayers,int);
 
+  // Description:
+  vtkGetMacro(DuplicateNodes,int);
+  vtkSetMacro(DuplicateNodes,int);
+  vtkBooleanMacro(DuplicateNodes,int);
+
 protected:
   vtkRectilinearGridPartitioner();
   virtual ~vtkRectilinearGridPartitioner();
@@ -72,10 +77,11 @@ protected:
 
   int NumberOfPartitions;
   int NumberOfGhostLayers;
+  int DuplicateNodes;
 
 private:
   vtkRectilinearGridPartitioner(const vtkRectilinearGridPartitioner &); // Not implemented
   void operator=(const vtkRectilinearGridPartitioner &); // Not implemented
 };
 
-#endif /* VTKRECTILINEARGRIDPARTITIONER_H_ */
+#endif /* vtkRectilinearGridPartitioner_h */

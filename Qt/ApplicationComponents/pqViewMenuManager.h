@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef __pqViewMenuManager_h 
-#define __pqViewMenuManager_h
+#ifndef pqViewMenuManager_h
+#define pqViewMenuManager_h
 
 #include <QObject>
 #include "pqApplicationComponentsModule.h"
@@ -47,13 +47,15 @@ class PQAPPLICATIONCOMPONENTS_EXPORT pqViewMenuManager : public QObject
 public:
   pqViewMenuManager(QMainWindow* mainWindow, QMenu* menu);
 
-private slots:
-  void buildMenu();
+protected slots:
+  virtual void buildMenu();
+
+protected:
+  QMenu* Menu;
 
 private:
   Q_DISABLE_COPY(pqViewMenuManager)
   QMainWindow* Window;
-  QMenu* Menu;
 };
 
 #endif

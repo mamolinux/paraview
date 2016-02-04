@@ -1,6 +1,9 @@
-vtk_module_test_executable(XdmfTestVTKIO XdmfTestVTKIO.cxx)
+ExternalData_Expand_Arguments(VTKData _
+  "DATA{${VTK_TEST_INPUT_DIR}/XDMF/,REGEX:.*}"
+  )
 
-add_test(NAME XdmfTestVTKIO
-  COMMAND XdmfTestVTKIO
-  -T {VTK_TEST_OUTPUT_DIR}
-)
+vtk_add_test_cxx(${vtk-module}CxxTests tests
+  TestTemporalXdmfReaderWriter.cxx,NO_VALID
+  XdmfTestVTKIO.cxx,NO_VALID
+  )
+vtk_test_cxx_executable(${vtk-module}CxxTests tests)

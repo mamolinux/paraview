@@ -21,8 +21,8 @@
 // expires. However, the mechanism for supporting this compression is available
 // for those with a valid license or to whom the patent does not apply.)
 
-#ifndef __vtkTIFFWriter_h
-#define __vtkTIFFWriter_h
+#ifndef vtkTIFFWriter_h
+#define vtkTIFFWriter_h
 
 #include "vtkIOImageModule.h" // For export macro
 #include "vtkImageWriter.h"
@@ -33,6 +33,10 @@ public:
   static vtkTIFFWriter *New();
   vtkTypeMacro(vtkTIFFWriter,vtkImageWriter);
   virtual void PrintSelf(ostream& os, vtkIndent indent);
+
+  // Description:
+  // The main interface which triggers the writer to start.
+  virtual void Write();
 
 //BTX
   enum { // Compression types
@@ -65,10 +69,17 @@ protected:
 
   void* TIFFPtr;
   int Compression;
+  int Width;
+  int Height;
+  int Pages;
+  double XResolution;
+  double YResolution;
 
 private:
   vtkTIFFWriter(const vtkTIFFWriter&);  // Not implemented.
   void operator=(const vtkTIFFWriter&);  // Not implemented.
+
+  template<typename T> void WriteVolume(T *buffer);
 };
 
 #endif

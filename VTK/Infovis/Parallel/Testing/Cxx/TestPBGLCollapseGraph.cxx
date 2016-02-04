@@ -38,9 +38,12 @@
 #include "vtkVariant.h"
 #include "vtkVariantArray.h"
 
-#include <vtksys/ios/sstream>
+#include <sstream>
 #include <boost/graph/use_mpi.hpp>
 #include <boost/graph/distributed/mpi_process_group.hpp>
+
+namespace
+{
 
 #define myassert(Cond)                                  \
   if (!(Cond))                                          \
@@ -53,7 +56,7 @@
 
 void TestPSQLGraphReader()
 {
-  vtksys_ios::ostringstream oss;
+  std::ostringstream oss;
   // Make a database containing a cycle.
   int vertices = 11;
   vtkSmartPointer<vtkSQLiteDatabase> db =
@@ -148,8 +151,10 @@ void TestPSQLGraphReader()
     }
 }
 
+}
+
 //----------------------------------------------------------------------------
-int main(int argc, char** argv)
+int TestPBGLCollapseGraph(int argc, char* argv[])
 {
   MPI_Init(&argc, &argv);
   TestPSQLGraphReader();

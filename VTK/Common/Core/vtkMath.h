@@ -33,8 +33,8 @@
 // vtkMinimalStandardRandomSequence, vtkBoxMuellerRandomSequence,
 // vtkQuaternion
 
-#ifndef __vtkMath_h
-#define __vtkMath_h
+#ifndef vtkMath_h
+#define vtkMath_h
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObject.h"
@@ -81,14 +81,6 @@ public:
   static double Pi() { return 3.141592653589793; };
 
   // Description:
-  // Deprecated.  Use vtkMath::Pi() instead.
-  VTK_LEGACY(static double DoublePi());
-
-  // Description:
-  // Deprecated.  Use 2.0 * vtkMath::Pi() instead.
-  VTK_LEGACY(static double DoubleTwoPi());
-
-  // Description:
   // Convert degrees into radians
   static float RadiansFromDegrees( float degrees);
   static double RadiansFromDegrees( double degrees);
@@ -101,9 +93,9 @@ public:
   // Description:
   // Rounds a float to the nearest integer.
   static int Round(float f) {
-    return static_cast<int>( f + ( f >= 0 ? 0.5 : -0.5 ) ); }
+    return static_cast<int>( f + ( f >= 0.0 ? 0.5 : -0.5 ) ); }
   static int Round(double f) {
-    return static_cast<int>( f + ( f >= 0 ? 0.5 : -0.5 ) ); }
+    return static_cast<int>( f + ( f >= 0.0 ? 0.5 : -0.5 ) ); }
 
   // Description:
   // Rounds a double to the nearest integer not greater than itself.
@@ -122,6 +114,16 @@ public:
   // Or in mathspeak, return the smallest "i" for which 2^i >= x.
   // If x is zero, then the return value will be zero.
   static int CeilLog2(vtkTypeUInt64 x);
+
+  // Description:
+  // Returns the minimum of the two arguments provided.
+  template<class T>
+  static T Min(const T & a, const T & b);
+
+  // Description:
+  // Returns the maximum of the two arugments provided.
+  template<class T>
+  static T Max(const T & a, const T & b);
 
   // Description:
   // Returns true if integer is a power of two.
@@ -404,6 +406,10 @@ public:
   static double Distance2BetweenPoints(const double x[3], const double y[3]);
 
   // Description:
+  // Compute angle in radians between two vectors.
+  static double AngleBetweenVectors(const double v1[3], const double v2[3]);
+
+  // Description:
   // Compute the amplitude of a Gaussian function with mean=0 and specified variance.
   // That is, 1./(sqrt(2 Pi * variance)) * exp(-distanceFromMean^2/(2.*variance)).
   static double GaussianAmplitude(const double variance, const double distanceFromMean);
@@ -530,7 +536,7 @@ public:
   // General matrix multiplication.  You must allocate output storage.
   // colA == rowB
   // and matrix C is rowA x colB
-  static void MultiplyMatrix(const double **A, const double **B,
+  static void MultiplyMatrix(double **A, double **B,
                              unsigned int rowA, unsigned int colA,
                              unsigned int rowB, unsigned int colB,
                              double **C);
@@ -665,15 +671,12 @@ public:
   // The output is provided by overwriting the input A with a matrix of the same size as
   // A containing all of the information about L and U. If the output matrix is
   // \f$ A* = \left( \begin{array}{cc}
-  // a & b \\ %
-  // c & d \end{array} \right)\f$
+  // a & b \\ c & d \end{array} \right)\f$
   // then L and U can be obtained as:
   // \f$ L = \left( \begin{array}{cc}
-  // 1 & 0 \\ %
-  // c & 1 \end{array} \right)\f$
+  // 1 & 0 \\ c & 1 \end{array} \right)\f$
   // \f$ U = \left( \begin{array}{cc}
-  // a & b \\ %
-  // 0 & d \end{array} \right)\f$
+  // a & b \\ 0 & d \end{array} \right)\f$
   //
   // That is, the diagonal of the resulting A* is the diagonal of U. The upper right
   // triangle of A is the upper right triangle of U. The lower left triangle of A is
@@ -713,6 +716,7 @@ public:
   // real symmetric matrix. Square 3x3 matrix a; output eigenvalues in w;
   // and output eigenvectors in v. Resulting eigenvalues/vectors are sorted
   // in decreasing order; eigenvectors are normalized.
+  // NOTE: the input matirx a is modified during the solution
   static int Jacobi(float **a, float *w, float **v);
   static int Jacobi(double **a, double *w, double **v);
 
@@ -722,6 +726,7 @@ public:
   // eigenvalues in w; and output eigenvectors in v. Resulting
   // eigenvalues/vectors are sorted in decreasing order; eigenvectors are
   // normalized.  w and v need to be allocated previously
+  // NOTE: the input matirx a is modified during the solution
   static int JacobiN(float **a, int n, float *w, float **v);
   static int JacobiN(double **a, int n, double *w, double **v);
 
@@ -926,7 +931,7 @@ public:
   // three non-collinear points P1, P2, and P3. Using Cartesian coordinates
   // to represent these points as spatial vectors, it is possible to use the
   // dot product and cross product to calculate the radius and center of the
-  // circle. See: http://en.wikipedia.org/wiki/Circumcircle and more
+  // circle. See: http://en.wikipedia.org/wiki/Circumscribed_circle and more
   // specifically the section Barycentric coordinates from cross- and
   // dot-products
   static double Solve3PointCircle(const double p1[3], const double p2[3], const double p3[3], double center[3]);
@@ -990,17 +995,6 @@ inline double vtkMath::DegreesFromRadians( double x )
 }
 
 //----------------------------------------------------------------------------
-inline vtkTypeInt64 vtkMath::Factorial( int N )
-{
-  vtkTypeInt64 r = 1;
-  while ( N > 1 )
-    {
-    r *= N--;
-    }
-  return r;
-}
-
-//----------------------------------------------------------------------------
 inline bool vtkMath::IsPowerOfTwo(vtkTypeUInt64 x)
 {
   return ((x != 0) & ((x & (x - 1)) == 0));
@@ -1038,10 +1032,24 @@ inline int vtkMath::Ceil(double x)
 }
 
 //----------------------------------------------------------------------------
+template<class T>
+inline T vtkMath::Min(const T & a, const T & b)
+{
+  return (a < b ? a : b);
+}
+
+//----------------------------------------------------------------------------
+template<class T>
+inline T vtkMath::Max(const T & a, const T & b)
+{
+  return (a > b ? a : b);
+}
+
+//----------------------------------------------------------------------------
 inline float vtkMath::Normalize(float x[3])
 {
-  float den;
-  if ( ( den = vtkMath::Norm( x ) ) != 0.0 )
+  float den = vtkMath::Norm( x );
+  if ( den != 0.0 )
     {
     for (int i=0; i < 3; i++)
       {
@@ -1054,8 +1062,8 @@ inline float vtkMath::Normalize(float x[3])
 //----------------------------------------------------------------------------
 inline double vtkMath::Normalize(double x[3])
 {
-  double den;
-  if ( ( den = vtkMath::Norm( x ) ) != 0.0 )
+  double den = vtkMath::Norm( x );
+  if ( den != 0.0 )
     {
     for (int i=0; i < 3; i++)
       {
@@ -1068,8 +1076,8 @@ inline double vtkMath::Normalize(double x[3])
 //----------------------------------------------------------------------------
 inline float vtkMath::Normalize2D(float x[3])
 {
-  float den;
-  if ( ( den = vtkMath::Norm2D( x ) ) != 0.0 )
+  float den = vtkMath::Norm2D( x );
+  if ( den != 0.0 )
     {
     for (int i=0; i < 2; i++)
       {
@@ -1082,8 +1090,8 @@ inline float vtkMath::Normalize2D(float x[3])
 //----------------------------------------------------------------------------
 inline double vtkMath::Normalize2D(double x[3])
 {
-  double den;
-  if ( ( den = vtkMath::Norm2D( x ) ) != 0.0 )
+  double den = vtkMath::Norm2D( x );
+  if ( den != 0.0 )
     {
     for (int i=0; i < 2; i++)
       {

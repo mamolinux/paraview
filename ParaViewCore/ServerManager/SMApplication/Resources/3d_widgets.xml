@@ -199,6 +199,12 @@
         <Proxy name="Widget"
                proxygroup="3d_widgets"
                proxyname="BoxWidget2"></Proxy>
+        <ExposedProperties>
+          <Property name="TranslationEnabled" />
+          <Property name="ScalingEnabled" />
+          <Property name="RotationEnabled" />
+          <Property name="MoveFacesEnabled" />
+        </ExposedProperties>
       </SubProxy>
       <!-- End of BoxWidgetRepresentation -->
     </NewWidgetRepresentationProxy>
@@ -241,6 +247,46 @@
     </NewWidgetRepresentationProxy>
     <!-- ================================================================== -->
     <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
+                                  name="ImplicitCylinderWidgetRepresentation">
+      <Documentation>Representation proxy for the the sphere widget. This
+      includes the widget/representation proxies for the sphere 3D
+      widget.</Documentation>
+      <IntVectorProperty command="SetEnabled"
+                         default_values="0"
+                         name="Enabled"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Enable/Disable widget interaction.</Documentation>
+      </IntVectorProperty>
+      <SubProxy>
+        <Proxy name="Prop"
+               proxygroup="3d_widget_representations"
+               proxyname="ImplicitCylinderRepresentation"></Proxy>
+        <ExposedProperties>
+          <Property name="Visibility" />
+          <Property name="PlaceWidget" />
+          <Property name="Center" />
+          <Property name="CenterInfo" />
+          <Property name="Axis" />
+          <Property name="AxisInfo" />
+          <Property name="Radius" />
+          <Property name="RadiusInfo" />
+          <Property name="DrawCylinder" />
+          <Property name="Tubing" />
+          <Property name="OutlineTranslation" />
+          <Property name="OutsideBounds" />
+          <Property name="ScaleEnabled" />
+        </ExposedProperties>
+      </SubProxy>
+      <SubProxy>
+        <Proxy name="Widget"
+               proxygroup="3d_widgets"
+               proxyname="ImplicitCylinderWidget"></Proxy>
+      </SubProxy>
+      <!-- End of SphereWidgetRepresentation -->
+    </NewWidgetRepresentationProxy>
+    <!-- ================================================================== -->
+    <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
                                   name="SliderWidgetRepresentation">
       <IntVectorProperty command="SetEnabled"
                          default_values="0"
@@ -269,6 +315,39 @@
                proxyname="SliderWidget"></Proxy>
       </SubProxy>
       <!--- End of SliderWidgetRepresentaion -->
+    </NewWidgetRepresentationProxy>
+    <!-- ================================================================== -->
+    <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
+                                  name="PolyLineWidgetRepresentation">
+      <Documentation>Representation proxy for the the poly line widget. This
+      includes the widget/representation proxies for the sphere 3D
+      widget.</Documentation>
+      <IntVectorProperty command="SetEnabled"
+                         default_values="0"
+                         name="Enabled"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Enable/Disable widget interaction.</Documentation>
+      </IntVectorProperty>
+      <SubProxy>
+        <Proxy name="Prop"
+               proxygroup="3d_widget_representations"
+               proxyname="PolyLineRepresentation"></Proxy>
+        <ExposedProperties>
+          <Property name="PlaceWidget" />
+          <Property name="Visibility" />
+          <Property name="HandlePositions" />
+          <Property name="HandlePositionsInfo" />
+          <Property name="Closed" />
+          <Property name="LineColor" />
+        </ExposedProperties>
+      </SubProxy>
+      <SubProxy>
+        <Proxy name="Widget"
+               proxygroup="3d_widgets"
+               proxyname="PolyLineWidget"></Proxy>
+      </SubProxy>
+      <!-- End of PolyLineWidgetRepresentation -->
     </NewWidgetRepresentationProxy>
     <!-- ================================================================== -->
     <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
@@ -356,7 +435,7 @@
       scalar bar including a widget to control the position and orientation of
       the scalar bar.</Documentation>
       <IntVectorProperty command="SetEnabled"
-                         default_values="0"
+                         default_values="1"
                          name="Enabled"
                          number_of_elements="1"
                          panel_visibility="never" >
@@ -368,6 +447,16 @@
                          name="UseNonCompositedRenderer"
                          number_of_elements="1"
                          panel_visibility="never"></IntVectorProperty>
+      <IntVectorProperty default_values="0"
+                         name="LockPosition"
+                         number_of_elements="1"
+                         panel_visibility="never">
+        <BooleanDomain name="bool" />
+        <Documentation>
+          Set this to 1 if you don't want the application to change the scalar bar position
+          when placing automatically.
+        </Documentation>
+      </IntVectorProperty>
       <SubProxy>
         <Proxy name="Prop2D"
                proxygroup="3d_widget_representations"
@@ -376,10 +465,14 @@
           <Property name="Visibility" panel_visibility="never"/>
           <Property name="Position" panel_visibility="never"/>
           <Property name="Position2" panel_visibility="never"/>
-          <Property name="Orientation" panel_visibility="never" />
+          <Property name="AutoOrientInfo" />
           <Property name="PositionInfo" />
           <Property name="Position2Info" />
           <Property name="OrientationInfo" />
+          <PropertyGroup label="Layout">
+            <Property name="AutoOrient" />
+            <Property name="Orientation" />
+          </PropertyGroup>
         </ExposedProperties>
       </SubProxy>
       <SubProxy>
@@ -391,6 +484,7 @@
           <PropertyGroup label="Title Texts">
             <Property name="Title" />
             <Property name="ComponentTitle" />
+            <Property name="TitleJustification" />
           </PropertyGroup>
 
           <!-- properties for Title -->
@@ -402,7 +496,8 @@
             <Property name="TitleBold" function="Bold" />
             <Property name="TitleItalic" function="Italics"/>
             <Property name="TitleShadow" function="Shadow" />
-            <Property name="TitleFontSize" function="Size" />
+            <Property name="TitleFontSize" function="Size"
+                      number_of_elements="1" default_values="7" />
           </PropertyGroup>
 
           <!-- properties for Label -->
@@ -414,20 +509,31 @@
             <Property name="LabelBold" function="Bold" />
             <Property name="LabelItalic" function="Italics" />
             <Property name="LabelShadow" function="Shadow" />
-            <Property name="LabelFontSize" function="Size" />
+            <Property name="LabelFontSize" function="Size"
+                      number_of_elements="1" default_values="7"/>
+          </PropertyGroup>
+
+          <PropertyGroup label="Labels">
+            <Property name="AutomaticLabelFormat" />
+            <Property name="LabelFormat" />
+            <Property name="NumberOfLabels" />
+            <Property name="DrawTickMarks" />
+            <Property name="DrawSubTickMarks" />
+            <Property name="DrawTickLabels" />
+            <Property name="AddRangeLabels" />
+            <Property name="RangeLabelFormat" />
           </PropertyGroup>
 
           <PropertyGroup label="Annotations">
             <Property name="DrawAnnotations" />
+            <Property name="AddRangeAnnotations" />
+            <Property name="AutomaticAnnotations" />
             <Property name="DrawNanAnnotation" />
             <Property name="NanAnnotation" />
-            <Property name="TextPosition" panel_visibility="never" />
+            <Property name="TextPosition" />
           </PropertyGroup>
 
           <PropertyGroup label="Miscellaneous">
-            <Property name="AutomaticLabelFormat" />
-            <Property name="LabelFormat" />
-            <Property name="NumberOfLabels" />
             <Property name="AspectRatio" />
           </PropertyGroup>
         </ExposedProperties>
@@ -663,6 +769,60 @@
       <!-- End of SplineRepresentation -->
     </Proxy>
     <!-- ================================================================== -->
+    <Proxy class="vtkPolyLineRepresentation"
+           name="PolyLineRepresentation">
+      <Documentation>Representation for poly line source.</Documentation>
+      <IntVectorProperty animateable="1"
+                         command="SetVisibility"
+                         default_values="1"
+                         name="Visibility"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+      <DoubleVectorProperty argument_is_array="1"
+                            command="PlaceWidget"
+                            default_values="none"
+                            name="PlaceWidget"
+                            number_of_elements="6">
+        <DoubleRangeDomain name="range" />
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="SetPlaceFactor"
+                            default_values="1.0"
+                            name="PlaceFactor"
+                            number_of_elements="1">
+        <DoubleRangeDomain min="0.01"
+                           name="range" />
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="SetHandlePosition"
+                            default_values="0 0 0 1 0 0"
+                            information_property="HandlePositionsInfo"
+                            name="HandlePositions"
+                            number_of_elements="6"
+                            number_of_elements_per_command="3"
+                            repeat_command="1"
+                            set_number_command="SetNumberOfHandles"
+                            use_index="1"></DoubleVectorProperty>
+      <DoubleVectorProperty command="GetHandlePositions"
+                            information_only="1"
+                            name="HandlePositionsInfo">
+        <DoubleArrayInformationHelper />
+      </DoubleVectorProperty>
+      <IntVectorProperty command="SetClosed"
+                         default_values="0"
+                         name="Closed"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+      <DoubleVectorProperty command="SetLineColor"
+                            default_values="1.0 1.0 0.0"
+                            name="LineColor"
+                            number_of_elements="3">
+        <DoubleRangeDomain max="1 1 1"
+                           min="0 0 0"
+                           name="range" />
+      </DoubleVectorProperty>
+    </Proxy>
+    <!-- ================================================================== -->
     <Proxy class="vtkSliderRepresentation3D"
            name="SliderRepresentation3D">
       <IntVectorProperty animateable="1"
@@ -864,6 +1024,134 @@
       </SubProxy>
       <!-- End of BoxRepresentation -->
     </BoxRepresentationProxy>
+    <!-- ================================================================== -->
+    <Proxy class="vtkImplicitCylinderRepresentation"
+           name="ImplicitCylinderRepresentation">
+      <Documentation>Proxy for vtkImplicitCylinderWidget. Don't confuse this with
+      the vtkSMRepresentation proxy for the cylinder widget (which is the
+      ImplicitCylinderWidget).</Documentation>
+      <IntVectorProperty animateable="1"
+                         command="SetVisibility"
+                         default_values="1"
+                         name="Visibility"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+      <DoubleVectorProperty argument_is_array="1"
+                            command="PlaceWidget"
+                            default_values="none"
+                            name="PlaceWidget"
+                            number_of_elements="6">
+        <DoubleRangeDomain name="range" />
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="SetPlaceFactor"
+                            default_values="1.0"
+                            name="PlaceFactor"
+                            number_of_elements="1">
+        <DoubleRangeDomain min="0.01"
+                           name="range" />
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="SetCenter"
+                            default_values="0.0 0.0 0.0"
+                            information_property="CenterInfo"
+                            name="Center"
+                            number_of_elements="3">
+        <DoubleRangeDomain name="range" />
+        <Documentation>The center of the cylinder. The center is located along the
+        cylinder axis.</Documentation>
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="GetCenter"
+                            information_only="1"
+                            name="CenterInfo">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="SetAxis"
+                            default_values="0.0 0.0 1.0"
+                            information_property="AxisInfo"
+                            name="Axis"
+                            number_of_elements="3">
+        <DoubleRangeDomain name="range" />
+        <Documentation>The axis of rotation for the cylinder. If the axis is not
+        specified as a unit vector, it will be normalized.</Documentation>
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="GetAxis"
+                            information_only="1"
+                            name="AxisInfo">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="SetRadius"
+                            default_values="0.5"
+                            information_property="RadiusInfo"
+                            name="Radius"
+                            number_of_elements="1">
+        <DoubleRangeDomain min="0.0"
+                           name="range" />
+        <Documentation>The radius of the cylinder. Note that if the radius is
+        too big the cylinder will be outside of the bounding box.</Documentation>
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="GetRadius"
+                            information_only="1"
+                            name="RadiusInfo">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+      <IntVectorProperty command="SetDrawCylinder"
+                         default_values="1"
+                         name="DrawCylinder"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Enable/disable the drawing of the cylinder. In some cases
+        the cylinder interferes with the object that it is operating on (e.g.,
+        the cylinder interferes with the cut surface it produces resulting in
+        z-buffer artifacts.) By default it is on.</Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetResolution"
+                         default_values="128"
+                         name="Resolution"
+                         number_of_elements="1">
+        <IntRangeDomain min="8"
+                        max="2048"
+                        name="range" />
+        <Documentation>This is the number of polygonal facets used to approximate
+        the curved cylindrical surface (for rendering purposes). An vtkCylinder
+        is used under the hood to provide an exact surface representation.
+        </Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetTubing"
+                         default_values="1"
+                         name="Tubing"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Enable/disable tubing of the wire outline of the cylinder
+        intersecton (against the bounding box). The tube thickens the
+        line by wrapping with a vtkTubeFilter..</Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetOutlineTranslation"
+                         default_values="1"
+                         name="OutlineTranslation"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Enable/disable the ability to translate the bounding box by
+        moving it with the mouse.</Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetOutsideBounds"
+                         default_values="1"
+                         name="OutsideBounds"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Enable/disable the ability to move the widget outside of
+        the bounds specified in the initial PlaceWidget() invocation.
+        </Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetScaleEnabled"
+                            default_values="1"
+                            name="ScaleEnabled"
+                            number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Enable/disable the ability to scale the widget with the
+        mouse.</Documentation>
+      </IntVectorProperty>
+      <!-- End of SphereRepresentation -->
+    </Proxy>
     <!-- ================================================================== -->
     <Proxy class="vtkDistanceRepresentation2D"
            name="DistanceRepresentation2D"
@@ -1083,7 +1371,7 @@
         <BooleanDomain name="bool" />
       </IntVectorProperty>
       <DoubleVectorProperty command="SetPosition"
-                            default_values="0.87 0.25"
+                            default_values="0.85 0.05"
                             information_property="PositionInfo"
                             name="Position"
                             number_of_elements="2">
@@ -1097,7 +1385,7 @@
         <SimpleDoubleInformationHelper />
       </DoubleVectorProperty>
       <DoubleVectorProperty command="SetPosition2"
-                            default_values="0.13 0.5"
+                            default_values="0.12 0.43"
                             information_property="Position2Info"
                             name="Position2"
                             number_of_elements="2">
@@ -1110,49 +1398,31 @@
                             name="Position2Info">
         <SimpleDoubleInformationHelper />
       </DoubleVectorProperty>
-      <IntVectorProperty command="SetShowVerticalBorder"
-                         default_values="0"
-                         information_property="ShowVerticalBorderInfo"
-                         name="ShowVerticalBorder"
+      <IntVectorProperty command="SetAutoOrient"
+                         default_values="1"
+                         name="AutoOrient"
                          number_of_elements="1">
-        <EnumerationDomain name="enum">
-          <Entry text="BORDER_OFF"
-                 value="0" />
-          <Entry text="BORDER_ON"
-                 value="1" />
-          <Entry text="BORDER_ACTIVE"
-                 value="2" />
-        </EnumerationDomain>
+        <BooleanDomain name="bool" />
+        <Hints>
+          <NoDefault />
+        </Hints>
       </IntVectorProperty>
-      <IntVectorProperty command="GetShowVerticalBorder"
+      <IntVectorProperty command="GetAutoOrient"
                          information_only="1"
-                         name="ShowVerticalBorderInfo">
-        <SimpleIntInformationHelper />
-      </IntVectorProperty>
-      <IntVectorProperty command="SetShowHorizontalBorder"
-                         default_values="2"
-                         information_property="ShowHorizontalBorderInfo"
-                         name="ShowHorizontalBorder"
-                         number_of_elements="1">
-        <EnumerationDomain name="enum">
-          <Entry text="BORDER_OFF"
-                 value="0" />
-          <Entry text="BORDER_ON"
-                 value="1" />
-          <Entry text="BORDER_ACTIVE"
-                 value="2" />
-        </EnumerationDomain>
-      </IntVectorProperty>
-      <IntVectorProperty command="GetShowHorizontalBorder"
-                         information_only="1"
-                         name="ShowHorizontalBorderInfo">
-        <SimpleIntInformationHelper />
+                         name="AutoOrientInfo">
+        <BooleanDomain name="bool" />
       </IntVectorProperty>
       <IntVectorProperty command="SetOrientation"
                          default_values="1"
                          information_property="OrientationInfo"
                          name="Orientation"
                          number_of_elements="1">
+        <Hints>
+          <PropertyWidgetDecorator type="EnableWidgetDecorator">
+            <Property name="AutoOrient" function="boolean_invert" index="0" />
+          </PropertyWidgetDecorator>
+          <NoDefault />
+        </Hints>
         <EnumerationDomain name="enum">
           <Entry text="Horizontal"
                  value="0" />
@@ -1303,6 +1573,10 @@
            name="SplineWidget2"></Proxy>
     <Proxy base_proxygroup="3d_widgets"
            base_proxyname="WidgetBase"
+           class="vtkPolyLineWidget"
+           name="PolyLineWidget"></Proxy>
+    <Proxy base_proxygroup="3d_widgets"
+           base_proxyname="WidgetBase"
            class="vtkContourWidget"
            name="ContourWidget">
       <Property command="CloseLoop"
@@ -1386,12 +1660,50 @@
            class="vtkBoxWidget2"
            name="BoxWidget2">
       <Documentation>Proxy for vtkBoxWidget2.</Documentation>
+      <IntVectorProperty command="SetTranslationEnabled"
+                         default_values="1"
+                         name="TranslationEnabled"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Set whether to allow this 3D widget to be interactively
+        translated.</Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetScalingEnabled"
+                         default_values="1"
+                         name="ScalingEnabled"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Set whether to allow this 3D widget to be interactively
+        sclaed.</Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetRotationEnabled"
+                         default_values="1"
+                         name="RotationEnabled"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Set whether to allow this 3D widget to be interactively
+        rotated.</Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetMoveFacesEnabled"
+                         default_values="1"
+                         name="MoveFacesEnabled"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Set whether to allow interactive face movement to be
+          performed on this 3D widget.</Documentation>
+      </IntVectorProperty>
     </Proxy>
     <Proxy base_proxygroup="3d_widgets"
            base_proxyname="WidgetBase"
            class="vtkSphereWidget2"
            name="SphereWidget2">
       <Documentation>Proxy for vtkSphereWidget2.</Documentation>
+    </Proxy>
+    <Proxy base_proxygroup="3d_widgets"
+           base_proxyname="WidgetBase"
+           class="vtkImplicitCylinderWidget"
+           name="ImplicitCylinderWidget">
+      <Documentation>Proxy for vtkImplicitCylinderWidget.</Documentation>
     </Proxy>
     <Proxy class="vtkPVAxesWidget"
            name="AxesWidget"

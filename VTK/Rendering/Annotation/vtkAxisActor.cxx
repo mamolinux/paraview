@@ -33,6 +33,9 @@
 #include "vtkTextProperty.h"
 #include "vtkVectorText.h"
 #include "vtkViewport.h"
+#include "vtkWindow.h"
+
+#define VTK_MAX_TICKS     1000
 
 vtkStandardNewMacro(vtkAxisActor);
 vtkCxxSetObjectMacro(vtkAxisActor, Camera, vtkCamera);
@@ -75,7 +78,7 @@ vtkAxisActor::vtkAxisActor()
   this->TitleTextProperty = vtkTextProperty::New();
   this->TitleTextProperty->SetColor(0.,0.,0.);
   this->TitleTextProperty->SetFontFamilyToArial();
-  this->TitleTextProperty->SetFontSize(18.);
+  this->TitleTextProperty->SetFontSize(18);
   this->TitleTextProperty->SetVerticalJustificationToCentered();
   this->TitleTextProperty->SetJustificationToCentered();
 
@@ -105,7 +108,7 @@ vtkAxisActor::vtkAxisActor()
   this->LabelTextProperty = vtkTextProperty::New();
   this->LabelTextProperty->SetColor(0.,0.,0.);
   this->LabelTextProperty->SetFontFamilyToArial();
-  this->LabelTextProperty->SetFontSize(14.);
+  this->LabelTextProperty->SetFontSize(14);
   this->LabelTextProperty->SetVerticalJustificationToBottom();
   this->LabelTextProperty->SetJustificationToLeft();
 
@@ -679,7 +682,7 @@ int vtkAxisActor::HasTranslucentPolygonalGeometry()
       }
 
     if (this->DrawGridpolys &&
-        this-GridpolysActor->HasTranslucentPolygonalGeometry())
+        this->GridpolysActor->HasTranslucentPolygonalGeometry())
       {
       return 1;
       }
@@ -986,6 +989,13 @@ vtkAxisActor::SetLabelPositions2D(vtkViewport *viewport, bool force)
     return;
     }
 
+  vtkWindow *win = viewport->GetVTKWindow();
+  if (!win)
+    {
+    vtkErrorMacro(<<"No render window available: cannot determine DPI.");
+    return;
+    }
+
   for (int i = 0; i < this->NumberOfLabelsBuilt; i++)
     {
     ptIdx = 4*i + 1;
@@ -1002,7 +1012,8 @@ vtkAxisActor::SetLabelPositions2D(vtkViewport *viewport, bool force)
 
     int bbox[4];
     if (!tren->GetBoundingBox(this->LabelActors2D[i]->GetTextProperty(),
-                              this->LabelActors2D[i]->GetInput(), bbox))
+                              this->LabelActors2D[i]->GetInput(), bbox,
+                              win->GetDPI()))
       {
       vtkErrorMacro(<< "Unable to calculate bounding box for label "
                     << this->LabelActors2D[i]->GetInput());
@@ -1379,6 +1390,11 @@ void vtkAxisActor::SetLabels(vtkStringArray *labels)
   // amount of memory.
   //
   int i, numLabels = labels->GetNumberOfValues();
+  if (numLabels < 0)
+    {
+    vtkErrorMacro(<< "Number of labels " << numLabels << " is invalid");
+    return;
+    }
   if (this->NumberOfLabelsBuilt != numLabels)
     {
     if (this->LabelMappers != NULL)

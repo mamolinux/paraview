@@ -19,8 +19,8 @@
 // for insertion and retrieval of bits, and will automatically resize
 // itself to hold new data.
 
-#ifndef __vtkBitArray_h
-#define __vtkBitArray_h
+#ifndef vtkBitArray_h
+#define vtkBitArray_h
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkDataArray.h"
@@ -69,6 +69,13 @@ public:
   // Note that memory allocation is performed as necessary to hold the data.
   virtual void InsertTuples(vtkIdList *dstIds, vtkIdList *srcIds,
                             vtkAbstractArray *source);
+
+  // Description:
+  // Copy n consecutive tuples starting at srcStart from the source array to
+  // this array, starting at the dstStart location.
+  // Note that memory allocation is performed as necessary to hold the data.
+  virtual void InsertTuples(vtkIdType dstStart, vtkIdType n, vtkIdType srcStart,
+                            vtkAbstractArray* source);
 
   // Description:
   // Insert the jth tuple in the source array, at the end in this array.
@@ -142,12 +149,16 @@ public:
   void SetValue(vtkIdType id, int value);
 
   // Description:
-  // Insets values and checks to make sure there is enough memory
+  // Inserts values and checks to make sure there is enough memory
   void InsertValue(vtkIdType id, int i);
 
   // Description:
   // Set a value in the array from a variant.
   void SetVariantValue(vtkIdType idx, vtkVariant value);
+
+  // Description:
+  // Inserts values from a variant and checks to ensure there is enough memory
+  void InsertVariantValue(vtkIdType idx, vtkVariant value);
 
   vtkIdType InsertNextValue(int i);
 
@@ -190,6 +201,11 @@ public:
   void SetArray(unsigned char* array, vtkIdType size, int save);
 #endif
   void SetVoidArray(void *array, vtkIdType size, int save)
+    {
+      this->SetArray(static_cast<unsigned char *>(array), size, save);
+    }
+  void SetVoidArray(void *array, vtkIdType size, int save,
+                    int vtkNotUsed(deleteMethod))
     {
       this->SetArray(static_cast<unsigned char *>(array), size, save);
     }
@@ -273,7 +289,10 @@ inline void vtkBitArray::InsertValue(vtkIdType id, int i)
 {
   if ( id >= this->Size )
     {
-    this->ResizeAndExtend(id+1);
+    if (!this->ResizeAndExtend(id+1))
+      {
+      return;
+      }
     }
   if (i)
     {
@@ -297,6 +316,11 @@ inline void vtkBitArray::SetVariantValue(vtkIdType id, vtkVariant value)
   this->SetValue(id, value.ToInt());
 }
 
+inline void vtkBitArray::InsertVariantValue(vtkIdType id, vtkVariant value)
+{
+  this->InsertValue(id, value.ToInt());
+}
+
 inline vtkIdType vtkBitArray::InsertNextValue(int i)
 {
   this->InsertValue (++this->MaxId,i);
@@ -307,4 +331,3 @@ inline vtkIdType vtkBitArray::InsertNextValue(int i)
 inline void vtkBitArray::Squeeze() {this->ResizeAndExtend (this->MaxId+1);}
 
 #endif
-

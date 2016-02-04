@@ -1,11 +1,32 @@
 /*
-   ____    _ __           ____               __    ____
-  / __/___(_) /  ___ ____/ __ \__ _____ ___ / /_  /  _/__  ____
- _\ \/ __/ / _ \/ -_) __/ /_/ / // / -_|_-</ __/ _/ // _ \/ __/
-/___/\__/_/_.__/\__/_/  \___\_\_,_/\__/___/\__/ /___/_//_/\__(_)
-
-Copyright 2012 SciberQuest Inc.
-*/
+ * Copyright 2012 SciberQuest Inc.
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ *  * Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ *  * Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ *  * Neither name of SciberQuest Inc. nor the names of any contributors may be
+ *    used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 #include "vtkSQBOVReaderBase.h"
 
 #include "vtkObjectFactory.h"
@@ -484,10 +505,11 @@ int vtkSQBOVReaderBase::GetNumberOfTimeSteps()
 void vtkSQBOVReaderBase::GetTimeSteps(double *times)
 {
   size_t n=this->Reader->GetMetaData()->GetNumberOfTimeSteps();
+  double dt=this->Reader->GetMetaData()->GetDt();
 
   for (size_t i=0; i<n; ++i)
     {
-    times[i]=this->Reader->GetMetaData()->GetTimeStep(i);
+    times[i]=dt*this->Reader->GetMetaData()->GetTimeStep(i);
     }
 }
 
@@ -602,10 +624,11 @@ int vtkSQBOVReaderBase::RequestInformation(
   // Determine which time steps are available.
   size_t nSteps=this->Reader->GetMetaData()->GetNumberOfTimeSteps();
   const int *steps=this->Reader->GetMetaData()->GetTimeSteps();
+  double dt=this->Reader->GetMetaData()->GetDt();
   std::vector<double> times(nSteps,0.0);
   for (size_t i=0; i<nSteps; ++i)
     {
-    times[i]=(double)steps[i]; // use the index rather than the actual.
+    times[i]=dt*static_cast<double>(steps[i]);
     }
 
   #if defined SQTK_DEBUG

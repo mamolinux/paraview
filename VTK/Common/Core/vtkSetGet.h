@@ -22,12 +22,22 @@
 // vector arrays of built-in types size 2,3,4; for setting objects; and
 // debug, warning, and error printout information.
 
-#ifndef __vtkSetGet_h
-#define __vtkSetGet_h
+#ifndef vtkSetGet_h
+#define vtkSetGet_h
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkSystemIncludes.h"
 #include <math.h>
+
+//----------------------------------------------------------------------------
+// Check for unsupported old compilers.
+#if defined(_MSC_VER) && _MSC_VER <= 1400
+# error VTK requires MSVC++ 9.0 aka Visual Studio 2008 or newer
+#endif
+
+#if defined(__GNUC__) && (__GNUC__ < 4 || (__GNUC__ == 4 && __GNUC_MINOR__ < 2))
+# error VTK requires GCC 4.2 or newer
+#endif
 
 // Convert a macro representing a value to a string.
 //
@@ -250,7 +260,7 @@ virtual void Set##name (type _arg1, type _arg2) \
     this->name[1] = _arg2; \
     this->Modified(); \
     } \
-  }; \
+  } \
 void Set##name (type _arg[2]) \
   { \
   this->Set##name (_arg[0], _arg[1]); \
@@ -267,7 +277,7 @@ virtual void Get##name (type &_arg1, type &_arg2) \
     _arg1 = this->name[0]; \
     _arg2 = this->name[1]; \
   vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " = (" << _arg1 << "," << _arg2 << ")"); \
-  }; \
+  } \
 virtual void Get##name (type _arg[2]) \
   { \
   this->Get##name (_arg[0], _arg[1]);\
@@ -284,7 +294,7 @@ virtual void Set##name (type _arg1, type _arg2, type _arg3) \
     this->name[2] = _arg3; \
     this->Modified(); \
     } \
-  }; \
+  } \
 virtual void Set##name (type _arg[3]) \
   { \
   this->Set##name (_arg[0], _arg[1], _arg[2]);\
@@ -302,7 +312,7 @@ virtual void Get##name (type &_arg1, type &_arg2, type &_arg3) \
     _arg2 = this->name[1]; \
     _arg3 = this->name[2]; \
   vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " = (" << _arg1 << "," << _arg2 << "," << _arg3 << ")"); \
-  }; \
+  } \
 virtual void Get##name (type _arg[3]) \
   { \
   this->Get##name (_arg[0], _arg[1], _arg[2]);\
@@ -320,7 +330,7 @@ virtual void Set##name (type _arg1, type _arg2, type _arg3, type _arg4) \
     this->name[3] = _arg4; \
     this->Modified(); \
     } \
-  }; \
+  } \
 virtual void Set##name (type _arg[4]) \
   { \
   this->Set##name (_arg[0], _arg[1], _arg[2], _arg[3]);\
@@ -340,7 +350,7 @@ virtual void Get##name (type &_arg1, type &_arg2, type &_arg3, type &_arg4) \
     _arg3 = this->name[2]; \
     _arg4 = this->name[3]; \
   vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " = (" << _arg1 << "," << _arg2 << "," << _arg3 << "," << _arg4 << ")"); \
-  }; \
+  } \
 virtual void Get##name (type _arg[4]) \
   { \
   this->Get##name (_arg[0], _arg[1], _arg[2], _arg[3]);\
@@ -360,7 +370,7 @@ virtual void Set##name (type _arg1, type _arg2, type _arg3, type _arg4, type _ar
     this->name[5] = _arg6; \
     this->Modified(); \
     } \
-  }; \
+  } \
 virtual void Set##name (type _arg[6]) \
   { \
   this->Set##name (_arg[0], _arg[1], _arg[2], _arg[3], _arg[4], _arg[5]);\
@@ -381,7 +391,7 @@ virtual void Get##name (type &_arg1, type &_arg2, type &_arg3, type &_arg4, type
     _arg5 = this->name[4]; \
     _arg6 = this->name[5]; \
   vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " = (" << _arg1 << "," << _arg2 << "," << _arg3 << "," << _arg4 << "," << _arg5 <<"," << _arg6 << ")"); \
-  }; \
+  } \
 virtual void Get##name (type _arg[6]) \
   { \
   this->Get##name (_arg[0], _arg[1], _arg[2], _arg[3], _arg[4], _arg[5]);\
@@ -545,13 +555,26 @@ extern VTKCOMMONCORE_EXPORT void vtkOutputWindowDisplayDebugText(const char*);
 //
 #define vtkNotUsed(x)
 
+//
+// This macro is used for functions which may not be used in a translation unit
+// due to different paths taken based on template types. Please give a reason
+// why the function may be considered unused (within a translation unit). For
+// example, a template specialization might not be used in compiles of sources
+// which use different template types.
+//
+#ifdef __GNUC__
+#define vtkMaybeUnused(reason) __attribute__((unused))
+#else
+#define vtkMaybeUnused(reason)
+#endif
+
 #define vtkWorldCoordinateMacro(name) \
 virtual vtkCoordinate *Get##name##Coordinate () \
 { \
     vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " #name "Coordinate address " << this->name##Coordinate ); \
     return this->name##Coordinate; \
 } \
-virtual void Set##name(double x[3]) {this->Set##name(x[0],x[1],x[2]);}; \
+virtual void Set##name(double x[3]) {this->Set##name(x[0],x[1],x[2]);} \
 virtual void Set##name(double x, double y, double z) \
 { \
     this->name##Coordinate->SetValue(x,y,z); \
@@ -567,7 +590,7 @@ virtual vtkCoordinate *Get##name##Coordinate () \
     vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " #name "Coordinate address " << this->name##Coordinate ); \
     return this->name##Coordinate; \
 } \
-virtual void Set##name(double x[2]) {this->Set##name(x[0],x[1]);}; \
+virtual void Set##name(double x[2]) {this->Set##name(x[0],x[1]);} \
 virtual void Set##name(double x, double y) \
 { \
     this->name##Coordinate->SetValue(x,y); \
@@ -624,15 +647,6 @@ virtual double *Get##name() \
   } \
   public:
 
-// Legacy versions of vtkTypeMacro and helpers.
-#if !defined(VTK_LEGACY_REMOVE)
-# define vtkExportedTypeRevisionMacro(thisClass,superclass,dllExport) \
-  vtkTypeMacro(thisClass,superclass)
-# define vtkTypeRevisionMacro(thisClass,superclass) \
-  vtkTypeMacro(thisClass,superclass)
-# define vtkCxxRevisionMacro(thisClass, revision)
-#endif
-
 // Macro to implement the instantiator's wrapper around the New()
 // method.  Use this macro if and only if vtkStandardNewMacro or
 // vtkObjectFactoryNewMacro is not used by the class.
@@ -658,10 +672,8 @@ virtual double *Get##name() \
 #define vtkTemplateMacro(call)                                              \
   vtkTemplateMacroCase(VTK_DOUBLE, double, call);                           \
   vtkTemplateMacroCase(VTK_FLOAT, float, call);                             \
-  vtkTemplateMacroCase_ll(VTK_LONG_LONG, long long, call)                   \
-  vtkTemplateMacroCase_ll(VTK_UNSIGNED_LONG_LONG, unsigned long long, call) \
-  vtkTemplateMacroCase_si64(VTK___INT64, __int64, call)                     \
-  vtkTemplateMacroCase_ui64(VTK_UNSIGNED___INT64, unsigned __int64, call)   \
+  vtkTemplateMacroCase(VTK_LONG_LONG, long long, call);                     \
+  vtkTemplateMacroCase(VTK_UNSIGNED_LONG_LONG, unsigned long long, call);   \
   vtkTemplateMacroCase(VTK_ID_TYPE, vtkIdType, call);                       \
   vtkTemplateMacroCase(VTK_LONG, long, call);                               \
   vtkTemplateMacroCase(VTK_UNSIGNED_LONG, unsigned long, call);             \
@@ -677,6 +689,57 @@ virtual double *Get##name() \
 #define vtkExtendedTemplateMacro(call)                                 \
   vtkTemplateMacro(call);                                                   \
   vtkTemplateMacroCase(VTK_STRING, vtkStdString, call)
+
+// The vtkTemplate2Macro is used to dispatch like vtkTemplateMacro but
+// over two template arguments instead of one.
+//
+// Example usage:
+// switch(vtkTemplate2PackMacro(array1->GetDataType(),
+//                              array2->GetDataType()))
+//   {
+//   vtkTemplateMacro(myFunc(static_cast<VTK_T1*>(data1),
+//                           static_cast<VTK_T2*>(data2),
+//                           otherArg));
+//   }
+#define vtkTemplate2Macro(call) \
+  vtkTemplate2MacroCase1(VTK_DOUBLE, double, call);                           \
+  vtkTemplate2MacroCase1(VTK_FLOAT, float, call);                             \
+  vtkTemplate2MacroCase1(VTK_LONG_LONG, long long, call);                     \
+  vtkTemplate2MacroCase1(VTK_UNSIGNED_LONG_LONG, unsigned long long, call);   \
+  vtkTemplate2MacroCase1(VTK_ID_TYPE, vtkIdType, call);                       \
+  vtkTemplate2MacroCase1(VTK_LONG, long, call);                               \
+  vtkTemplate2MacroCase1(VTK_UNSIGNED_LONG, unsigned long, call);             \
+  vtkTemplate2MacroCase1(VTK_INT, int, call);                                 \
+  vtkTemplate2MacroCase1(VTK_UNSIGNED_INT, unsigned int, call);               \
+  vtkTemplate2MacroCase1(VTK_SHORT, short, call);                             \
+  vtkTemplate2MacroCase1(VTK_UNSIGNED_SHORT, unsigned short, call);           \
+  vtkTemplate2MacroCase1(VTK_CHAR, char, call);                               \
+  vtkTemplate2MacroCase1(VTK_SIGNED_CHAR, signed char, call);                 \
+  vtkTemplate2MacroCase1(VTK_UNSIGNED_CHAR, unsigned char, call)
+#define vtkTemplate2MacroCase1(type1N, type1, call) \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_DOUBLE, double, call);                 \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_FLOAT, float, call);                   \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_LONG_LONG, long long, call);                  \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_UNSIGNED_LONG_LONG, unsigned long long, call); \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_ID_TYPE, vtkIdType, call);             \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_LONG, long, call);                     \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_UNSIGNED_LONG, unsigned long, call);   \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_INT, int, call);                       \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_UNSIGNED_INT, unsigned int, call);     \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_SHORT, short, call);                   \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_UNSIGNED_SHORT, unsigned short, call); \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_CHAR, char, call);                     \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_SIGNED_CHAR, signed char, call);       \
+  vtkTemplate2MacroCase2(type1N, type1, VTK_UNSIGNED_CHAR, unsigned char, call)
+#define vtkTemplate2MacroCase2(type1N, type1, type2N, type2, call) \
+  case vtkTemplate2PackMacro(type1N, type2N): { \
+    typedef type1 VTK_T1; \
+    typedef type2 VTK_T2; \
+    call; \
+  }; break
+#define vtkTemplate2PackMacro(type1N, type2N) \
+  ((((type1N) & 0xFF) << 8) | \
+    ((type2N) & 0xFF))
 
 // The vtkArrayIteratorTemplateMacro is used to centralize the set of types
 // supported by Execute methods.  It also avoids duplication of long
@@ -703,10 +766,8 @@ virtual double *Get##name() \
 #define vtkArrayIteratorTemplateMacro(call)                                 \
   vtkArrayIteratorTemplateMacroCase(VTK_DOUBLE, double, call);              \
   vtkArrayIteratorTemplateMacroCase(VTK_FLOAT, float, call);                             \
-  vtkArrayIteratorTemplateMacroCase_ll(VTK_LONG_LONG, long long, call);                  \
-  vtkArrayIteratorTemplateMacroCase_ll(VTK_UNSIGNED_LONG_LONG, unsigned long long, call);\
-  vtkArrayIteratorTemplateMacroCase_si64(VTK___INT64, __int64, call);                    \
-  vtkArrayIteratorTemplateMacroCase_ui64(VTK_UNSIGNED___INT64, unsigned __int64, call);  \
+  vtkArrayIteratorTemplateMacroCase(VTK_LONG_LONG, long long, call);                     \
+  vtkArrayIteratorTemplateMacroCase(VTK_UNSIGNED_LONG_LONG, unsigned long long, call);   \
   vtkArrayIteratorTemplateMacroCase(VTK_ID_TYPE, vtkIdType, call);                       \
   vtkArrayIteratorTemplateMacroCase(VTK_LONG, long, call);                               \
   vtkArrayIteratorTemplateMacroCase(VTK_UNSIGNED_LONG, unsigned long, call);             \
@@ -719,40 +780,6 @@ virtual double *Get##name() \
   vtkArrayIteratorTemplateMacroCase(VTK_UNSIGNED_CHAR, unsigned char, call);             \
   vtkArrayIteratorTemplateMacroCase(VTK_STRING, vtkStdString, call);                     \
   vtkTemplateMacroCase(VTK_BIT, vtkBitArrayIterator, call);
-
-// Add "long long" to the template macro if it is enabled.
-#if defined(VTK_TYPE_USE_LONG_LONG)
-# define vtkTemplateMacroCase_ll(typeN, type, call) \
-            vtkTemplateMacroCase(typeN, type, call);
-# define vtkArrayIteratorTemplateMacroCase_ll(typeN, type, call) \
-            vtkArrayIteratorTemplateMacroCase(typeN, type, call)
-#else
-# define vtkTemplateMacroCase_ll(typeN, type, call)
-# define vtkArrayIteratorTemplateMacroCase_ll(typeN, type, call)
-#endif
-
-// Add "__int64" to the template macro if it is enabled.
-#if defined(VTK_TYPE_USE___INT64)
-# define vtkTemplateMacroCase_si64(typeN, type, call) \
-             vtkTemplateMacroCase(typeN, type, call);
-# define vtkArrayIteratorTemplateMacroCase_si64(typeN, type, call) \
-             vtkArrayIteratorTemplateMacroCase(typeN, type, call)
-#else
-# define vtkTemplateMacroCase_si64(typeN, type, call)
-# define vtkArrayIteratorTemplateMacroCase_si64(typeN, type, call)
-#endif
-
-// Add "unsigned __int64" to the template macro if it is enabled and
-// can be converted to double.
-#if defined(VTK_TYPE_USE___INT64) && defined(VTK_TYPE_CONVERT_UI64_TO_DOUBLE)
-# define vtkTemplateMacroCase_ui64(typeN, type, call) \
-             vtkTemplateMacroCase(typeN, type, call);
-# define vtkArrayIteratorTemplateMacroCase_ui64(typeN, type, call) \
-             vtkArrayIteratorTemplateMacroCase(typeN, type, call);
-#else
-# define vtkTemplateMacroCase_ui64(typeN, type, call)
-# define vtkArrayIteratorTemplateMacroCase_ui64(typeN, type, call)
-#endif
 
 //----------------------------------------------------------------------------
 // Setup legacy code policy.
@@ -778,7 +805,7 @@ virtual double *Get##name() \
 #else
   // Setup compile-time warnings for uses of deprecated methods if
   // possible on this compiler.
-# if defined(__GNUC__) && !defined(__INTEL_COMPILER) && (__GNUC__ > 3 || (__GNUC__ == 3 && __GNUC_MINOR__ >= 1))
+# if defined(__GNUC__) && !defined(__INTEL_COMPILER)
 #  define VTK_LEGACY(method) method __attribute__((deprecated))
 # elif defined(_MSC_VER)
 #  define VTK_LEGACY(method) __declspec(deprecated) method
@@ -817,6 +844,21 @@ virtual double *Get##name() \
 // Qualifiers used for function arguments and return types indicating that the
 // class is wrapped externally.
 #define VTK_WRAP_EXTERN
+
+//----------------------------------------------------------------------------
+// Switch case fall-through policy.
+
+// Use "VTK_FALLTHROUGH;" to annotate deliberate fall-through in switches,
+// use it analogously to "break;".  The trailing semi-colon is required.
+#if __cplusplus >= 201103L && defined(__has_warning)
+# if __has_feature(cxx_attributes) && __has_warning("-Wimplicit-fallthrough")
+#  define VTK_FALLTHROUGH [[clang::fallthrough]]
+# endif
+#endif
+
+#ifndef VTK_FALLTHROUGH
+# define VTK_FALLTHROUGH ((void)0)
+#endif
 
 #endif
 // VTK-HeaderTest-Exclude: vtkSetGet.h

@@ -22,8 +22,8 @@
 //
 // This is private API, and should not be used outside of the vtkContext3D.
 
-#ifndef __vtkContextDevice3D_h
-#define __vtkContextDevice3D_h
+#ifndef vtkContextDevice3D_h
+#define vtkContextDevice3D_h
 
 #include "vtkRenderingContext2DModule.h" // For export macro
 #include "vtkObject.h"
@@ -41,10 +41,19 @@ public:
   vtkTypeMacro(vtkContextDevice3D, vtkObject);
   virtual void PrintSelf(ostream &os, vtkIndent indent);
 
+  static vtkContextDevice3D * New();
+
   // Description:
   // Draw a polyline between the specified points.
+  // \sa DrawLines()
   virtual void DrawPoly(const float *verts, int n,
                         const unsigned char *colors = 0, int nc = 0) = 0;
+
+  // Description:
+  // Draw lines defined by specified pair of points.
+  // \sa DrawPoly()
+  virtual void DrawLines(const float *verts, int n,
+                         const unsigned char *colors = 0, int nc = 0) = 0;
 
   // Description:
   // Draw points at the vertex positions specified.

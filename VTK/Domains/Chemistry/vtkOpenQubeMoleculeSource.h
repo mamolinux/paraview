@@ -17,8 +17,8 @@
 //
 // .SECTION Description
 
-#ifndef __vtkOpenQubeMoleculeSource_h
-#define __vtkOpenQubeMoleculeSource_h
+#ifndef vtkOpenQubeMoleculeSource_h
+#define vtkOpenQubeMoleculeSource_h
 
 #include "vtkDomainsChemistryModule.h" // For export macro
 #include "vtkDataReader.h"
@@ -87,9 +87,8 @@ protected:
                                    vtkMolecule *mol);
 
 private:
-  // Not implemented:
-  vtkOpenQubeMoleculeSource(const vtkOpenQubeMoleculeSource&);
-  void operator=(const vtkOpenQubeMoleculeSource&);
+  vtkOpenQubeMoleculeSource(const vtkOpenQubeMoleculeSource&); // Not implemented
+  void operator=(const vtkOpenQubeMoleculeSource&); // Not implemented
 };
 
 #endif

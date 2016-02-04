@@ -1,148 +1,120 @@
-<<<<<<< HEAD
-set(MyTests
-=======
-vtk_add_test_cxx(
->>>>>>> upstream/4.1.0+dfsg+1
+# These tests are built under all conditions
+set (GenericVolumeCxxTests
+  #  TestGPURayCastCompositeShadeMask.cxx
+  ProjectedTetrahedraZoomIn.cxx,NO_VALID
+  TestFinalColorWindowLevel.cxx
+  TestFixedPointRayCastLightComponents.cxx
+  TestGPURayCastAdditive.cxx
+  TestGPURayCastCompositeBinaryMask.cxx
+  TestGPURayCastCompositeMaskBlend.cxx
+  TestGPURayCastCompositeMask.cxx
+  TestGPURayCastCompositeToMIP.cxx
+  TestGPURayCastCropping.cxx
+  TestGPURayCastDataTypesMinIP.cxx
+  TestGPURayCastDataTypesMIP.cxx
+  TestGPURayCastFourComponentsComposite.cxx
+  TestGPURayCastFourComponentsCompositeStreaming.cxx
+  TestGPURayCastFourComponentsMinIP.cxx
+  TestGPURayCastFourComponentsMIP.cxx
+  TestGPURayCastMapperBenchmark.cxx
+  TestGPURayCastMapperSampleDistance.cxx
+  TestGPURayCastMIPBinaryMask.cxx
+  TestGPURayCastMIPToComposite.cxx
+  TestGPURayCastNearestDataTypesMIP.cxx
+  TestGPURayCastPerspectiveParallel.cxx
+  TestGPURayCastVolumeUpdate.cxx
+  TestGPUVolumeRayCastMapper.cxx
+  TestMinIntensityRendering.cxx
+  TestProjectedTetrahedra.cxx
+  TestSmartVolumeMapper.cxx
+  TestSmartVolumeMapperWindowLevel.cxx
+  )
+
+# These tests are built for the OpenGL backend
+set (VolumeOpenGLCxxTests
   HomogeneousRayIntegration.cxx
   LinearRayIntegration.cxx
   PartialPreIntegration.cxx
   PreIntegrationIncremental.cxx
   PreIntegrationNonIncremental.cxx
-<<<<<<< HEAD
-  TestGPURayCastCompositeBinaryMask.cxx
-  TestGPURayCastMIPBinaryMask.cxx
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 4.0b
-)
-
-# Tests with data
-if(VTK_DATA_ROOT)
-  set(MyTests
-    ${MyTests}
-    ProjectedTetrahedraZoomIn.cxx
-    TestFinalColorWindowLevel.cxx
-    TestGPURayCastAdditive.cxx
-    TestGPURayCastCompositeMask.cxx
-    TestGPURayCastCompositeMaskBlend.cxx
-    TestGPURayCastCompositeShadeMask.cxx
-    TestGPURayCastCompositeToMIP.cxx
-    TestGPURayCastCropping.cxx
-    TestGPURayCastDataTypesMIP.cxx
-    TestGPURayCastDataTypesMinIP.cxx
-    TestGPURayCastFourComponentsComposite.cxx
-    TestGPURayCastFourComponentsCompositeStreaming.cxx
-    TestGPURayCastFourComponentsMIP.cxx
-    TestGPURayCastFourComponentsMinIP.cxx
-    TestGPURayCastMIPToComposite.cxx
-    TestGPURayCastNearestDataTypesMIP.cxx
-    TestGPURayCastPerspectiveParallel.cxx
-    TestHAVSVolumeMapper.cxx
-    TestMinIntensityRendering.cxx
-    TestProjectedTetrahedra.cxx
-    TestProp3DFollower.cxx
-    TestFixedPointRayCastLightComponents.cxx
-    TestSmartVolumeMapper.cxx
-    TestSmartVolumeMapperWindowLevel.cxx
-    TestTM3DLightComponents.cxx
-    ZsweepConcavities.cxx
-    volProt.cxx
-    )
-endif()
-
-<<<<<<< HEAD
-=======
-  TestFixedPointRayCastLightComponents.cxx
-  TestGPURayCastAdditive.cxx
-  TestGPURayCastCompositeBinaryMask.cxx
-  TestGPURayCastCompositeMask.cxx
-  TestGPURayCastCompositeMaskBlend.cxx
-  TestGPURayCastCompositeShadeMask.cxx
-  TestGPURayCastCompositeToMIP.cxx
-  TestGPURayCastCropping.cxx
-  TestGPURayCastDataTypesMIP.cxx
-  TestGPURayCastFourComponentsComposite.cxx
-  TestGPURayCastFourComponentsCompositeStreaming.cxx
-  TestGPURayCastFourComponentsMIP.cxx
-  TestGPURayCastFourComponentsMinIP.cxx
-  TestGPURayCastMIPBinaryMask.cxx
-  TestGPURayCastMIPToComposite.cxx
-  TestGPURayCastPerspectiveParallel.cxx
+  TestGPURayCastCompositeShadeMask.cxx # This test depends on vtkOpenGLExtensionManager
+  TestHAVSVolumeMapper.cxx
   TestProjectedHexahedra.cxx
-  TestSmartVolumeMapper.cxx
-  TestSmartVolumeMapperWindowLevel.cxx
-  TestTM3DLightComponents.cxx
   ZsweepConcavities.cxx
   )
 
->>>>>>> upstream/4.1.0+dfsg+1
-# Tests with data
-vtk_add_test_cxx(
-  ProjectedTetrahedraZoomIn.cxx,NO_VALID
-  TestFinalColorWindowLevel.cxx
-  TestGPURayCastNearestDataTypesMIP.cxx
-  TestGPURayCastDataTypesMinIP.cxx
-  TestHAVSVolumeMapper.cxx
-  TestMinIntensityRendering.cxx
-  TestProjectedTetrahedra.cxx
-  TestProp3DFollower.cxx
-  volProt.cxx
+if (NOT VTK_LEGACY_REMOVE)
+  list (APPEND VolumeOpenGLCxxTests
+    TestProp3DFollower.cxx
+    TestTM3DLightComponents.cxx
+    volProt.cxx)
+endif()
+
+# These tests are only built for the OpenGL2 backend
+set (VolumeOpenGL2CxxTests
+  TestGPURayCastCameraInside.cxx
+  TestGPURayCastCameraInsideSmallSpacing.cxx
+  TestGPURayCastClipping.cxx
+  TestGPURayCastGradientOpacity.cxx
+  TestGPURayCastPositionalLights.cxx
+  TestGPURayCastReleaseResources.cxx
+  TestGPURayCastRenderDepthToImage.cxx
+  TestGPURayCastRenderDepthToImage2.cxx
+  TestGPURayCastRenderToTexture.cxx
+  TestGPURayCastThreeComponentsIndependent.cxx
+  TestGPURayCastTwoComponentsDependent.cxx
+  TestGPURayCastTwoComponentsGradient.cxx
+  TestGPURayCastTwoComponentsIndependent.cxx
+  TestGPURayCastVolumeLightKit.cxx
+  TestGPURayCastVolumePolyData.cxx
+  TestGPURayCastVolumeRotation.cxx
+  TestGPURayCastVolumeScale.cxx
+  )
+
+# everyone gets these tests
+vtk_add_test_cxx(${vtk-module}CxxTests tests
+  ${GenericVolumeCxxTests}
+  )
+
+# If OpenGL2 backend, add all VolumeOpenGL2CxxTests
+if ("${VTK_RENDERING_BACKEND}" STREQUAL "OpenGL2")
+  vtk_add_test_cxx(${vtk-module}CxxTests tests
+    ${VolumeOpenGL2CxxTests}
+    )
+endif ()
+
+if ("${VTK_RENDERING_BACKEND}" STREQUAL "OpenGL2")
+  vtk_test_cxx_executable(${vtk-module}CxxTests tests
+    RENDERING_FACTORY
+    )
+  return()
+endif ()
+
+vtk_add_test_cxx(${vtk-module}CxxTests tests
+  ${VolumeOpenGLCxxTests}
   )
 <<<<<<< HEAD
 >>>>>>> upstream/4.1.0
 =======
 >>>>>>> upstream/4.1.0+dfsg+1
 
-vtk_test_cxx_executable(${vtk-module}CxxTests RENDERING_FACTORY
+vtk_test_cxx_executable(${vtk-module}CxxTests tests
+  RENDERING_FACTORY
   ExerciseUnstructuredGridRayCastMapper.cxx)
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-# Use the testing object factory, to reduce boilerplate code in tests.
-include(vtkTestingObjectFactory)
-
->>>>>>> 4.0b
-vtk_module_test_executable(${vtk-module}CxxTests ${Tests}
-  ExerciseUnstructuredGridRayCastMapper.cxx )
-
-set(TestsToRun ${Tests})
-list(REMOVE_ITEM TestsToRun CxxTests.cxx)
-
-# Add all the executables
-foreach(test ${TestsToRun})
-  get_filename_component(TName ${test} NAME_WE)
-  if(VTK_DATA_ROOT)
-    add_test(NAME ${vtk-module}Cxx-${TName}
-      COMMAND ${vtk-module}CxxTests ${TName}
-        -D ${VTK_DATA_ROOT}
-        -T ${VTK_TEST_OUTPUT_DIR}
-        -V Baseline/VolumeRendering/${TName}.png)
-  else()
-    add_test(NAME ${vtk-module}Cxx-${TName}
-      COMMAND ${vtk-module}CxxTests ${TName})
+if (NOT VTK_LEGACY_REMOVE)
+  if(NOT VTK_TEST_TIMEOUT_TestProp3DFollower)
+    set(VTK_TEST_TIMEOUT_TestProp3DFollower 100)
   endif()
-endforeach()
-
-if (VTK_DATA_ROOT)
   set_tests_properties(${vtk-module}Cxx-TestProp3DFollower
-    PROPERTIES TIMEOUT 100)
-  set_tests_properties(${vtk-module}Cxx-TestTM3DLightComponents
-    PROPERTIES TIMEOUT 120)
+    PROPERTIES TIMEOUT ${VTK_TEST_TIMEOUT_TestProp3DFollower})
 endif()
-<<<<<<< HEAD
-=======
-=======
->>>>>>> upstream/4.1.0+dfsg+1
-set_tests_properties(${vtk-module}Cxx-TestProp3DFollower
-  PROPERTIES TIMEOUT 100)
 
-set_tests_properties(${vtk-module}Cxx-TestTM3DLightComponents
-  PROPERTIES TIMEOUT 120)
-<<<<<<< HEAD
->>>>>>> upstream/4.1.0
-=======
->>>>>>> 4.0b
-=======
->>>>>>> upstream/4.1.0+dfsg+1
+if (NOT VTK_LEGACY_REMOVE)
+  # Allow local customization of timeout for this test.
+  if(NOT VTK_TEST_TIMEOUT_TestTM3DLightComponents)
+    set(VTK_TEST_TIMEOUT_TestTM3DLightComponents 120)
+  endif()
+  set_tests_properties(${vtk-module}Cxx-TestTM3DLightComponents
+    PROPERTIES TIMEOUT ${VTK_TEST_TIMEOUT_TestTM3DLightComponents})
+endif()

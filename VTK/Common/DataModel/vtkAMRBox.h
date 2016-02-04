@@ -20,8 +20,8 @@
 // .SECTION See Also
 // vtkAMRInformation
 
-#ifndef __vtkAMRBox_h
-#define __vtkAMRBox_h
+#ifndef vtkAMRBox_h
+#define vtkAMRBox_h
 
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkObject.h"
@@ -43,12 +43,6 @@ class VTKCOMMONDATAMODEL_EXPORT vtkAMRBox
   vtkAMRBox(
       int ilo,int jlo,int klo,
       int ihi,int jhi,int khi);
-
-  // Description:
-  // Construct a specific 2D box in the XY plane.
-  vtkAMRBox(
-      int ilo,int jlo,
-      int ihi,int jhi);
 
   // Description
   // Construct an AMR box from the description a vtkUniformGrid

@@ -1,59 +1,46 @@
-# FIXME: This should probably be fixed, vtkgl generation needs some refinement
-# to allow for things to split up properly.
-
-set(VTK_USE_X_DEFAULT OFF)
-
-if(APPLE)
-  option(VTK_USE_COCOA "Use Cocoa for VTK render windows" ON)
-  option(VTK_USE_CARBON "Use Carbon for VTK render windows (deprecated)" OFF)
-  mark_as_advanced(VTK_USE_COCOA VTK_USE_CARBON)
-  if(VTK_USE_COCOA AND VTK_USE_CARBON)
-    message(FATAL_ERROR "You can't enable Carbon and Cocoa - you must choose one.")
-  endif()
-elseif(UNIX)
-  set(VTK_USE_X_DEFAULT ON)
-endif()
-
-option(VTK_USE_X "Use X for VTK render windows" ${VTK_USE_X_DEFAULT})
-mark_as_advanced(VTK_USE_X)
-
-# OSMesa logic for offscreen mesa rendering.
-option(VTK_OPENGL_HAS_OSMESA
-  "The OpenGL library being used supports off screen Mesa calls" OFF)
-option(VTK_USE_OFFSCREEN "Use off screen calls by default" OFF)
-unset(VTK_CAN_DO_OFFSCREEN)
-if(VTK_OPENGL_HAS_OSMESA OR WIN32)
-  set(VTK_CAN_DO_OFFSCREEN 1)
-endif()
-mark_as_advanced(VTK_OPENGL_HAS_OSMESA VTK_USE_OFFSCREEN)
-if(VTK_USE_X OR VTK_USE_CARBON OR VTK_USE_COCOA OR WIN32)
-  set(VTK_USE_OSMESA FALSE)
-else()
-  set(VTK_USE_OSMESA TRUE)
+# This module cannot be built at the same time as vtkRenderingOpenGL2
+if(TARGET vtkRenderingOpenGL2)
+  message(FATAL_ERROR "vtkRenderingOpenGL cannot be built with vtkRenderingOpenGL2, please disable one of them.")
 endif()
 
 # FIXME: The TDx support needs some refactoring before we can build it in a
 # modular fashion, for now it must remain an option on vtkRenderingOpenGL.
 option(VTK_USE_TDX "Use TDx interaction devices" OFF)
 mark_as_advanced(VTK_USE_TDX)
+if (TDX_INCLUDE_DIR)
+  include_directories(${TDX_INCLUDE_DIR})
+endif()
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/vtkTDxConfigure.h.in
   ${CMAKE_CURRENT_BINARY_DIR}/vtkTDxConfigure.h)
 
+include(vtkObjectFactory)
+
 set(Module_SRCS
   vtkCameraPass.cxx
+  vtkChooserPainter.cxx
+  vtkClearRGBPass.cxx
   vtkClearZPass.cxx
+  vtkClipPlanesPainter.cxx
+  vtkCoincidentTopologyResolutionPainter.cxx
   vtkColorMaterialHelper.cxx
+  vtkCompositePainter.cxx
+  vtkCompositePolyDataMapper2.cxx
   vtkDataTransferHelper.cxx
+  vtkDefaultPainter.cxx
   vtkDefaultPass.cxx
   vtkDepthPeelingPass.cxx
+  vtkDisplayListPainter.cxx
   vtkFrameBufferObject.cxx
   vtkFrameBufferObject2.cxx
   vtkGLSLShaderDeviceAdapter2.cxx
   vtkGaussianBlurPass.cxx
   vtkGenericOpenGLRenderWindow.cxx
+  vtkHardwareSelectionPolyDataPainter.cxx # Needed by vtkPainterPolyDataMapper
   vtkImageProcessingPass.cxx
   vtkLightingHelper.cxx
+  vtkLightingPainter.cxx
   vtkLightsPass.cxx
+  vtkLinesPainter.cxx
   vtkOpaquePass.cxx
   vtkOpenGLActor.cxx
   vtkOpenGLCamera.cxx
@@ -68,12 +55,12 @@ set(Module_SRCS
   vtkOpenGLHardwareSupport.cxx
   vtkOpenGLImageMapper.cxx
   vtkOpenGLImageSliceMapper.cxx
+  vtkOpenGLLabeledContourMapper.cxx
   vtkOpenGLLight.cxx
   vtkOpenGLLightMonitor.cxx
   vtkOpenGLLightingPainter.cxx
   vtkOpenGLModelViewProjectionMonitor.cxx
   vtkOpenGLPainterDeviceAdapter.cxx
-  vtkOpenGLPolyDataMapper.cxx
   vtkOpenGLPolyDataMapper2D.cxx
   vtkOpenGLProperty.cxx
   vtkOpenGLRenderWindow.cxx
@@ -83,12 +70,19 @@ set(Module_SRCS
   vtkOpenGLState.cxx
   vtkOpenGLTexture.cxx
   vtkOverlayPass.cxx
+  vtkPainter.cxx
+  vtkPainterPolyDataMapper.cxx
   vtkPixelBufferObject.cxx
+  vtkPointsPainter.cxx
+  vtkPolyDataPainter.cxx
+  vtkPolygonsPainter.cxx
+  vtkPrimitivePainter.cxx
   vtkRenderPass.cxx
   vtkRenderPassCollection.cxx
   vtkRenderState.cxx
   vtkRenderbuffer.cxx
-  vtkRenderbuffer.cxx
+  vtkRepresentationPainter.cxx
+  vtkScalarsToColorsPainter.cxx
   vtkSequencePass.cxx
   vtkShader2.cxx
   vtkShader2Collection.cxx
@@ -96,19 +90,45 @@ set(Module_SRCS
   vtkShadowMapBakerPass.cxx
   vtkShadowMapPass.cxx
   vtkSobelGradientMagnitudePass.cxx
+  vtkStandardPolyDataPainter.cxx
+  vtkTStripsPainter.cxx
   vtkTextureObject.cxx
   vtkTextureUnitManager.cxx
   vtkTranslucentPass.cxx
   vtkUniformVariables.cxx
+  vtkValuePainter.cxx
+  vtkValuePass.cxx
+  vtkValuePasses.cxx
   vtkVolumetricPass.cxx
   ${CMAKE_CURRENT_BINARY_DIR}/vtkgl.cxx
   ${CMAKE_CURRENT_BINARY_DIR}/vtkRenderingOpenGLObjectFactory.cxx
   )
+if (NOT VTK_LEGACY_REMOVE)
+  # vtkOpenGLPolyDataMapper is only added if not removing legacy code.
+  list(APPEND Module_SRCS
+    vtkOpenGLPolyDataMapper.cxx)
+endif()
+
+if(VTK_USE_TDX)
+  list(APPEND Module_SRCS
+    vtkTDxDevice.cxx
+    vtkTDxInteractorStyleGeo.cxx)
+
+  if(WIN32)
+   list(APPEND Module_SRCS vtkTDxWinDevice.cxx)
+  endif()
+  if(UNIX)
+    list(APPEND Module_SRCS vtkTDxUnixDevice.cxx)
+  endif()
+  if(APPLE)
+    list(APPEND Module_SRCS vtkTDxMacDevice.cxx)
+  endif()
+endif()
+
 
 set(${vtk-module}_HDRS
   vtkgluPickMatrix.h
   vtkOpenGL.h
-  vtkOpenGLProjectedPolyDataRayBounder.h
   ${CMAKE_CURRENT_BINARY_DIR}/vtkTDxConfigure.h
   ${CMAKE_CURRENT_BINARY_DIR}/vtkRenderingOpenGLConfigure.h
   ${CMAKE_CURRENT_BINARY_DIR}/vtkgl.h
@@ -120,6 +140,9 @@ set_source_files_properties(
   vtkOpenGLRenderWindow
   vtkRenderPass
   vtkRenderState
+  vtkPainter
+  vtkPolyDataPainter
+  vtkPrimitivePainter
   ABSTRACT
   )
 
@@ -137,11 +160,16 @@ set_source_files_properties(
   WRAP_EXCLUDE
   )
 
-if(VTK_USE_OSMESA)
-  find_package(OpenGL)
-else()
-  find_package(OpenGL REQUIRED)
-endif()
+set_source_files_properties(
+  vtkgl
+  vtkLightingHelper
+  vtkOpenGLState
+  vtkOpenGLGL2PSHelper
+  vtkRenderingOpenGLObjectFactory
+  PROPERTIES WRAP_EXCLUDE_PYTHON 1
+  )
+
+include(vtkOpenGL)
 
 # Configuration for vtkOpenGLExtensionManager
 if(WIN32)
@@ -152,12 +180,7 @@ if(WIN32)
   endif()
 elseif(APPLE)
   set(VTK_USE_APPLE_LOADER 1)
-  find_package(ApplicationServices)
-  find_package(IOKit)
-  mark_as_advanced(ApplicationServices IOKit)
-  if(ApplicationServices_FOUND AND IOKit_FOUND)
-    set(VTK_USE_CORE_GRAPHICS 1)
-  endif()
+  set(VTK_USE_CORE_GRAPHICS 1)
 else()
   include(CheckFunctionExists)
   set(VTK_SAVE_CMAKE_REQUIRED_LIBRARIES "${CMAKE_REQUIRED_LIBRARIES}")
@@ -227,8 +250,6 @@ add_custom_command(
   DEPENDS ${VTK_GLEXT_FILE} ${VTK_GLXEXT_FILE} ${VTK_WGLEXT_FILE}
   )
 
-include_directories(${OPENGL_INCLUDE_DIR})
-
 set(shader_files
   vtkColorMaterialHelper_vs.glsl
   vtkDepthPeeling_fs.glsl
@@ -260,15 +281,12 @@ foreach(file ${shader_files})
     ARGS ${res} ${src} ${file_we} --build-header VTKRENDERINGOPENGL_EXPORT vtkRenderingOpenGLModule.h
     )
   list(APPEND Module_SRCS ${res})
-  set_source_files_properties(${file_we} WRAP_EXCLUDE)
+  set_source_files_properties(${file_we}
+    PROPERTIES
+      WRAP_EXCLUDE 1
+      WRAP_EXCLUDE_PYTHON 1
+    )
 endforeach()
-
-# Now we need to generate the object factory for this module. Create a list of
-# overrides, and then generate the class that overrides those classes.
-macro(vtk_add_override base override)
-  list(APPEND vtk_module_overrides ${base})
-  set(vtk_module_${base}_override ${override})
-endmacro()
 
 set(opengl_overrides
   Actor
@@ -280,6 +298,7 @@ set(opengl_overrides
   Glyph3DMapper
   HardwareSelector
   ImageSliceMapper
+  LabeledContourMapper
   Light
   LightingPainter
   PainterDeviceAdapter
@@ -314,12 +333,6 @@ if(VTK_USE_X)
     vtkXOpenGLRenderWindow.cxx
     )
 elseif(VTK_USE_OSMESA)
-  message("VTK will be built with OSMesa support!")
-  find_package(OSMesa REQUIRED)
-  if(NOT OSMESA_FOUND)
-    message(FATAL_ERROR "The OSMesa library could not be found. REQUIRED for off screen rendering")
-  endif()
-  include_directories(${OSMESA_INCLUDE_DIR})
   list(APPEND vtk_module_overrides "vtkRenderWindow")
   set(vtk_module_vtkRenderWindow_override "vtkOSOpenGLRenderWindow")
   list(APPEND Module_SRCS vtkOSOpenGLRenderWindow.cxx)
@@ -353,17 +366,12 @@ elseif(VTK_USE_COCOA)
                                 vtkCocoaRenderWindow.mm
                                 vtkCocoaGLView.mm
                                 PROPERTIES COMPILE_FLAGS "${VTK_REQUIRED_OBJCXX_FLAGS}")
-  endif(VTK_REQUIRED_OBJCXX_FLAGS)
-  set_source_files_properties(vtkCocoaGLView WRAP_EXCLUDE)
-elseif(VTK_USE_CARBON)
-  # Add some custom overrides
-  list(APPEND vtk_module_overrides "vtkRenderWindowInteractor")
-  set(vtk_module_vtkRenderWindowInteractor_override "vtkCarbonRenderWindowInteractor")
-  list(APPEND vtk_module_overrides "vtkRenderWindow")
-  set(vtk_module_vtkRenderWindow_override "vtkCarbonRenderWindow")
-  list(APPEND Module_SRCS
-    vtkCarbonRenderWindowInteractor.cxx
-    vtkCarbonRenderWindow.cxx
+  endif()
+  set_source_files_properties(
+    vtkCocoaGLView
+    PROPERTIES
+      WRAP_EXCLUDE 1
+      WRAP_EXCLUDE_PYTHON 1
     )
 endif()
 
@@ -376,8 +384,7 @@ if(VTK_USE_NVCONTROL)
   set(vtk_module_vtkGPUInfoList_override "vtkXGPUInfoList")
 elseif(VTK_USE_CORE_GRAPHICS)
   list(APPEND Module_SRCS "vtkCoreGraphicsGPUInfoList.cxx")
-  set(extra_libs ${ApplicationServices_LIBRARY} ${IOKit_LIBRARY})
-  include_directories(${ApplicationServices_INCLUDE_DIR} ${IOKit_INCLUDE_DIR})
+  set(extra_libs)
   set(vtk_module_vtkGPUInfoList_override "vtkCoreGraphicsGPUInfoList")
 elseif(VTK_USE_DIRECTX)
   list(APPEND Module_SRCS "vtkDirectXGPUInfoList.cxx")
@@ -394,26 +401,8 @@ foreach(_override ${opengl_overrides})
   vtk_add_override(vtk${_override} vtkOpenGL${_override})
 endforeach()
 
-# Now we iterate and create that class file...
-foreach(_class ${vtk_module_overrides})
-  set(_override ${vtk_module_${_class}_override})
-  set(_vtk_override_includes "${_vtk_override_includes}
-#include \"${_override}.h\"")
-  set(_vtk_override_creates "${_vtk_override_creates}
-VTK_CREATE_CREATE_FUNCTION(${_override})")
-  set(_vtk_override_do "${_vtk_override_do}
-  this->RegisterOverride(\"${_class}\",
-                         \"${_override}\",
-                         \"Override for ${vtk-module} module\", 1,
-                         vtkObjectFactoryCreate${_override});")
-endforeach()
-
 # Now lets create the object factory classes
-string(TOUPPER ${vtk-module} VTK-MODULE)
-configure_file(${VTK_CMAKE_DIR}/vtkObjectFactory.h.in
-  ${CMAKE_CURRENT_BINARY_DIR}/${vtk-module}ObjectFactory.h)
-configure_file(${VTK_CMAKE_DIR}/vtkObjectFactory.cxx.in
-  ${CMAKE_CURRENT_BINARY_DIR}/${vtk-module}ObjectFactory.cxx)
+vtk_object_factory_configure("${vtk_module_overrides}")
 
 # Configure the module specific settings into a module configured header.
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/vtkRenderingOpenGLConfigure.h.in
@@ -425,12 +414,21 @@ set(${vtk-module}_EXPORT_CODE "#include \"vtkRenderingOpenGLConfigure.h\"")
 # Since several headers in this module include vtkOpenGL.h which needed GL.h,
 # need to ensure that any dependent modules inherit the include directory
 # automatically.
-set(${vtk-module}_INCLUDE_DIRS "${OPENGL_INCLUDE_DIR}")
+if(VTK_USE_OSMESA)
+  set(${vtk-module}_SYSTEM_INCLUDE_DIRS
+    ${OSMESA_INCLUDE_DIR})
+else()
+  set(${vtk-module}_SYSTEM_INCLUDE_DIRS
+    ${OPENGL_INCLUDE_DIR})
+endif()
 
 # Detect and clear OpenGL errors. If not then other classes/user code
 # may detect VTK's OpenGL errors and vice-versa.
 set(VTK_REPORT_OPENGL_ERRORS ON CACHE BOOL "Enable OpenGL error check and report")
-mark_as_advanced(VTK_REPORT_OPENGL_ERRORS)
+cmake_dependent_option(VTK_REPORT_OPENGL_ERRORS_IN_RELEASE_BUILDS
+  "Enable OpenGL error check and reporting in non-debug builds." OFF
+  VTK_REPORT_OPENGL_ERRORS OFF)
+mark_as_advanced(VTK_REPORT_OPENGL_ERRORS VTK_REPORT_OPENGL_ERRORS_IN_RELEASE_BUILDS)
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/vtkOpenGLError.h.in
     ${CMAKE_CURRENT_BINARY_DIR}/vtkOpenGLError.h)
@@ -449,17 +447,12 @@ if (VTK_IGNORE_GLDRIVER_BUGS)
 endif()
 
 vtk_module_library(vtkRenderingOpenGL ${Module_SRCS})
-target_link_libraries(vtkRenderingOpenGL
-  LINK_PUBLIC ${OPENGL_LIBRARIES} ${extra_libs})
+vtk_opengl_link(vtkRenderingOpenGL)
+vtk_module_link_libraries(vtkRenderingOpenGL
+  LINK_PUBLIC ${extra_libs})
 if(VTK_USE_X)
-  target_link_libraries(vtkRenderingOpenGL
+  vtk_module_link_libraries(vtkRenderingOpenGL
     LINK_PUBLIC ${X11_LIBRARIES} ${X11_Xt_LIB})
 elseif(VTK_USE_COCOA)
-  target_link_libraries(vtkRenderingOpenGL LINK_PUBLIC "-framework Cocoa")
-elseif(VTK_USE_CARBON)
-  target_link_libraries(vtkRenderingOpenGL LINK_PUBLIC "-framework Carbon")
-endif()
-
-if(VTK_OPENGL_HAS_OSMESA)
-  target_link_libraries(vtkRenderingOpenGL LINK_PUBLIC ${OSMESA_LIBRARY})
+  vtk_module_link_libraries(vtkRenderingOpenGL LINK_PUBLIC "-framework Cocoa")
 endif()

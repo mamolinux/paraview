@@ -75,10 +75,7 @@ vtkSelectionSource::vtkSelectionSource()
 vtkSelectionSource::~vtkSelectionSource()
 {
   delete this->Internal;
-  if (this->ArrayName)
-    {
-    delete[] this->ArrayName;
-    }
+  delete[] this->ArrayName;
   delete[] this->QueryString;
 }
 
@@ -264,10 +261,8 @@ int vtkSelectionSource::RequestInformation(
   vtkInformationVector** vtkNotUsed(inputVector),
   vtkInformationVector* outputVector)
 {
-  // We can handle multiple piece request.
-  vtkInformation* info = outputVector->GetInformationObject(0);
-  info->Set(
-    vtkStreamingDemandDrivenPipeline::MAXIMUM_NUMBER_OF_PIECES(), -1);
+  vtkInformation* outInfo = outputVector->GetInformationObject(0);
+  outInfo->Set(CAN_HANDLE_PIECE_REQUEST(), 1);
 
   return 1;
 }
@@ -351,7 +346,7 @@ int vtkSelectionSource::RequestData(
         vtkSelectionSourceInternals::StringIDSetType& selSet =
           this->Internal->StringIDs[idx];
 
-        if (selSet.size() > 0)
+        if (!selSet.empty())
           {
           // Create the selection list
           selectionList->SetNumberOfTuples(selSet.size());
@@ -413,7 +408,7 @@ int vtkSelectionSource::RequestData(
         vtkSelectionSourceInternals::IDSetType& selSet =
           this->Internal->IDs[idx];
 
-        if (selSet.size() > 0)
+        if (!selSet.empty())
           {
           // Create the selection list
           selectionList->SetNumberOfTuples(selSet.size());

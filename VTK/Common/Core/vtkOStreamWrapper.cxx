@@ -21,6 +21,8 @@
 #include "vtkObjectBase.h"
 #include "vtkSmartPointerBase.h"
 
+#include <string>
+
 #define VTKOSTREAM_OPERATOR(type) \
   vtkOStreamWrapper& vtkOStreamWrapper::operator << (type a) \
     { this->ostr << a; return *this; }
@@ -63,21 +65,15 @@ VTKOSTREAM_OPERATOR(char);
 VTKOSTREAM_OPERATOR(short);
 VTKOSTREAM_OPERATOR(int);
 VTKOSTREAM_OPERATOR(long);
+VTKOSTREAM_OPERATOR(long long);
 VTKOSTREAM_OPERATOR(unsigned char);
 VTKOSTREAM_OPERATOR(unsigned short);
 VTKOSTREAM_OPERATOR(unsigned int);
 VTKOSTREAM_OPERATOR(unsigned long);
+VTKOSTREAM_OPERATOR(unsigned long long);
 VTKOSTREAM_OPERATOR(float);
 VTKOSTREAM_OPERATOR(double);
 VTKOSTREAM_OPERATOR(bool);
-#if defined(VTK_TYPE_USE_LONG_LONG)
-VTKOSTREAM_OPERATOR(long long);
-VTKOSTREAM_OPERATOR(unsigned long long);
-#endif
-#if defined(VTK_TYPE_USE___INT64)
-VTKOSTREAM_OPERATOR(__int64);
-VTKOSTREAM_OPERATOR(unsigned __int64);
-#endif
 VTKOSTREAM_OPERATOR_FUNC(void (*a)(void*));
 VTKOSTREAM_OPERATOR_FUNC(void* (*a)(void*));
 VTKOSTREAM_OPERATOR_FUNC(int (*a)(void*));
@@ -85,6 +81,13 @@ VTKOSTREAM_OPERATOR_FUNC(int* (*a)(void*));
 VTKOSTREAM_OPERATOR_FUNC(float* (*a)(void*));
 VTKOSTREAM_OPERATOR_FUNC(const char* (*a)(void*));
 VTKOSTREAM_OPERATOR_FUNC(void (*a)(void*, int*));
+
+//----------------------------------------------------------------------------
+vtkOStreamWrapper& vtkOStreamWrapper::operator << (std_string const& s)
+{
+  this->ostr << reinterpret_cast<std::string const&>(s);
+  return *this;
+}
 
 //----------------------------------------------------------------------------
 #if defined(__IBMCPP__)

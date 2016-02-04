@@ -23,8 +23,8 @@
 // .SECTION See Also
 // vtkFieldData vtkPointData vtkCellData vtkMultiProcessStream
 
-#ifndef VTKFIELDDATASERIALIZER_H_
-#define VTKFIELDDATASERIALIZER_H_
+#ifndef vtkFieldDataSerializer_h
+#define vtkFieldDataSerializer_h
 
 #include "vtkParallelCoreModule.h" // For export macro
 #include "vtkObject.h"
@@ -88,6 +88,14 @@ class VTKPARALLELCORE_EXPORT vtkFieldDataSerializer : public vtkObject
         vtkMultiProcessStream& bytestream);
 
     // Description:
+    // Deserializes the field data from a bytestream to a the given sub-extent.
+    // The field data can be either cell-centered or node-centered depending
+    // on what subext and gridExtent actually represent.
+    static void DeSerializeToSubExtent(
+        int subext[6], int gridExtent[6], vtkFieldData *fieldData,
+        vtkMultiProcessStream& bytestream);
+
+    // Description:
     // Deserializes the field data from a bytestream.
     static void Deserialize(
         vtkMultiProcessStream& bytestream, vtkFieldData *fieldData );
@@ -124,4 +132,4 @@ class VTKPARALLELCORE_EXPORT vtkFieldDataSerializer : public vtkObject
     void operator=(const vtkFieldDataSerializer&); // Not implemented
 };
 
-#endif /* VTKFIELDDATASERIALIZER_H_ */
+#endif /* vtkFieldDataSerializer_h */

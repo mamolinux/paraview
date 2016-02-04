@@ -1,11 +1,32 @@
 /*
-   ____    _ __           ____               __    ____
-  / __/___(_) /  ___ ____/ __ \__ _____ ___ / /_  /  _/__  ____
- _\ \/ __/ / _ \/ -_) __/ /_/ / // / -_|_-</ __/ _/ // _ \/ __/
-/___/\__/_/_.__/\__/_/  \___\_\_,_/\__/___/\__/ /___/_//_/\__(_)
-
-Copyright 2012 SciberQuest Inc.
-*/
+ * Copyright 2012 SciberQuest Inc.
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ *  * Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ *  * Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ *  * Neither name of SciberQuest Inc. nor the names of any contributors may be
+ *    used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 #ifndef BOVMetaData_h
 #define BOVMetaData_h
 
@@ -67,7 +88,8 @@ public:
   Return the file extension used by the format for brick files.
   The BOV reader will make use of this in its pattern matching logic.
   */
-  virtual const char *GetBrickFileExtension() const =0;
+  void SetBrickFileExtension(std::string &ext){ this->BrickFileExtension=ext; }
+  virtual const char *GetBrickFileExtension() const { return this->BrickFileExtension.c_str(); }
 
   /**
   Return the file extension used by metadata files.
@@ -121,9 +143,9 @@ public:
   void SetSubset(const CartesianExtent &subset);
   void SetDecomp(const CartesianExtent &decomp);
 
-  CartesianExtent GetDomain() const { return this->Domain; }
-  CartesianExtent GetSubset() const { return this->Subset; }
-  CartesianExtent GetDecomp() const { return this->Decomp; }
+  const CartesianExtent& GetDomain() const { return this->Domain; }
+  const CartesianExtent& GetSubset() const { return this->Subset; }
+  const CartesianExtent& GetDecomp() const { return this->Decomp; }
 
   /**
   Return a string naming the vtk dataset that is to be used to
@@ -154,6 +176,12 @@ public:
   void GetSpacing(double *spacing) const;
   double *GetSpacing(){ return this->Spacing; }
   const double *GetSpacing() const { return this->Spacing; }
+
+  /**
+  Set/Get the time step
+  */
+  void SetDt(double dt) { this->Dt=dt; }
+  double GetDt() const { return this->Dt; }
 
   /**
   Set/Get the qth domain coordinate array. Used only for vtkRectininearGrid.
@@ -307,12 +335,14 @@ protected:
   int IsOpen;
   std::string FileName;               // path and file name of metadata file.
   std::string PathToBricks;           // path to the brick files.
+  std::string BrickFileExtension;     // extension used for brick files
   CartesianExtent Domain;             // Dataset domain on disk.
   CartesianExtent Subset;             // Subset of interst to read.
   CartesianExtent Decomp;             // Part of the subset this process will read.
   std::map<std::string,int> Arrays;   // map of array names to a status flag.
   std::vector<int> TimeSteps;         // Time values.
   std::string DataSetType;            // vtk data set type string
+  double Dt;                          // time step value
   double Origin[3];                   // dataset origin for image
   double Spacing[3];                  // grid spacing for image
   SharedArray<float> *Coordinates[3]; // x,y,z coordinate arrays for rectilinear

@@ -55,8 +55,8 @@
 // .SECTION See Also
 // vtkIdentColoredPainter
 
-#ifndef __vtkHardwareSelector_h
-#define __vtkHardwareSelector_h
+#ifndef vtkHardwareSelector_h
+#define vtkHardwareSelector_h
 
 #include "vtkRenderingCoreModule.h" // For export macro
 #include "vtkObject.h"
@@ -134,40 +134,34 @@ public:
   // about pixel locations suing GetPixelInformation(). Use ClearBuffers() to
   // clear buffers after one's done with the scene.
   // The optional final parameter maxDist will look for a cell within the specified
-  // number of pixels from display_position.
+  // number of pixels from display_position. When using the overload with the
+  // optional \c selected_position argument, selected_position is filled with
+  // the position for which the PixelInformation is being returned. This is
+  // useful when maxDist > 0 to determine which position's pixel information is
+  // was returned.
   virtual bool CaptureBuffers();
-  PixelInformation GetPixelInformation(unsigned int display_position[2])
+  PixelInformation GetPixelInformation(const unsigned int display_position[2])
     { return this->GetPixelInformation(display_position, 0); }
-  PixelInformation GetPixelInformation(unsigned int display_position[2],
-    int maxDist);
+  PixelInformation GetPixelInformation(const unsigned int display_position[2], int maxDist)
+    { unsigned int temp[2]; return this->GetPixelInformation(display_position, maxDist, temp); }
+  PixelInformation GetPixelInformation(const unsigned int display_position[2],
+    int maxDist, unsigned int selected_position[2]);
   void ClearBuffers()
     { this->ReleasePixBuffers(); }
 
   // Description:
-  // @deprecated Replaced by
-  // PixelInformation* GetPixelInformation(unsigned int position[2]);
-  VTK_LEGACY(bool GetPixelInformation(unsigned int display_position[2],
-    int& processId, vtkIdType& attrId, vtkProp*& prop));
-
-  // Description:
-  // @deprecated Replaced by
-  // PixelInformation* GetPixelInformation(unsigned int position[2], int maxDist);
-  VTK_LEGACY(bool GetPixelInformation(unsigned int display_position[2],
-    int& processId, vtkIdType& attrId, vtkProp*& prop, int maxDist));
-
-  // Description:
   // Called by any vtkMapper or vtkProp subclass to render a composite-index.
   // Currently indices >= 0xffffff are not supported.
-  void RenderCompositeIndex(unsigned int index);
+  virtual void RenderCompositeIndex(unsigned int index);
 
   // Description:
   // Called by any vtkMapper or vtkProp subclass to render an attribute's id.
-  void RenderAttributeId(vtkIdType attribid);
+  virtual void RenderAttributeId(vtkIdType attribid);
 
   // Description:
   // Called by any vtkMapper or subclass to render process id. This has any
   // effect when this->UseProcessIdFromData is true.
-  void RenderProcessId(unsigned int processid);
+  virtual void RenderProcessId(unsigned int processid);
 
   // Description:
   // Called by vtkRenderer to render the selection pass.
@@ -185,6 +179,11 @@ public:
   // PROCESS_PASS is not rendered.
   vtkSetMacro(ProcessID, int);
   vtkGetMacro(ProcessID, int);
+
+  // Description:
+  // Get/Set the color to be used by the prop when drawing
+  vtkGetVector3Macro(PropColorValue,float);
+  vtkSetVector3Macro(PropColorValue,float);
 
   // Description:
   // Get the current pass number.
@@ -230,6 +229,14 @@ public:
     MAX_KNOWN_PASS = ID_HIGH16,
     MIN_KNOWN_PASS = PROCESS_PASS
     };
+
+  static void Convert(int id, float tcoord[3])
+    {
+    tcoord[0] = static_cast<float>((id & 0xff)/255.0);
+    tcoord[1] = static_cast<float>(((id & 0xff00) >> 8)/255.0);
+    tcoord[2] = static_cast<float>(((id & 0xff0000) >> 16)/255.0);
+    }
+
 protected:
   vtkHardwareSelector();
   ~vtkHardwareSelector();
@@ -238,13 +245,6 @@ protected:
   // for device specific configuration/preparation etc.
   virtual void BeginRenderProp(vtkRenderWindow *) = 0;
   virtual void EndRenderProp(vtkRenderWindow *) = 0;
-
-  static void Convert(int id, float tcoord[3])
-    {
-    tcoord[0] = static_cast<float>((id & 0xff)/255.0);
-    tcoord[1] = static_cast<float>(((id & 0xff00) >> 8)/255.0);
-    tcoord[2] = static_cast<float>(((id & 0xff0000) >> 16)/255.0);
-    }
 
   int Convert(unsigned long offset, unsigned char* pb)
     {
@@ -319,7 +319,7 @@ protected:
   virtual void BeginSelection();
   virtual void EndSelection();
 
-  void SavePixelBuffer(int passNo);
+  virtual void SavePixelBuffer(int passNo);
   void BuildPropHitList(unsigned char* rgbData);
 
   // Description:
@@ -336,11 +336,13 @@ protected:
   int ProcessID;
   int CurrentPass;
   int InPropRender;
+  int PropID;
+  float PropColorValue[3];
+
 private:
   vtkHardwareSelector(const vtkHardwareSelector&); // Not implemented.
   void operator=(const vtkHardwareSelector&); // Not implemented.
 
-  int PropID;
   class vtkInternals;
   vtkInternals* Internals;
 //ETX

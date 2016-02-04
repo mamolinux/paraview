@@ -37,11 +37,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QClipboard>
 #include <QCompleter>
 #include <QKeyEvent>
+#include <QMimeData>
 #include <QPointer>
+#include <QScrollBar>
 #include <QTextCursor>
 #include <QTextEdit>
 #include <QVBoxLayout>
-#include <QScrollBar>
 
 /////////////////////////////////////////////////////////////////////////
 // pqConsoleWidget::pqImplementation
@@ -82,10 +83,10 @@ public:
     // The following keys are forwarded by the completer to the widget
     switch (e->key())
       {
+      case Qt::Key_Tab:
       case Qt::Key_Enter:
       case Qt::Key_Return:
       case Qt::Key_Escape:
-      case Qt::Key_Tab:
       case Qt::Key_Backtab:
         e->ignore();
         return; // let the completer do default behavior
@@ -204,10 +205,26 @@ public:
         break;
 
       case Qt::Key_Tab:
+        {
         e->accept();
-        this->updateCompleter();
-        this->selectCompletion();
+        int anchor = text_cursor.anchor();
+        int position = text_cursor.position();
+        text_cursor.movePosition(QTextCursor::StartOfLine,QTextCursor::MoveAnchor);
+        text_cursor.setPosition(position,QTextCursor::KeepAnchor);
+        QString text = text_cursor.selectedText().trimmed();
+        text_cursor.setPosition(anchor,QTextCursor::MoveAnchor);
+        text_cursor.setPosition(position,QTextCursor::KeepAnchor);
+        if(text == ">>>" || text == "...")
+          {
+          text_cursor.insertText("    ");
+          }
+        else
+          {
+          this->updateCompleter();
+          this->selectCompletion();
+          }
         break;
+        }
         
 
       case Qt::Key_Home:
@@ -218,6 +235,7 @@ public:
         
       case Qt::Key_Return:
       case Qt::Key_Enter:
+        checkForPastedText();
         e->accept();
         
         text_cursor.setPosition(this->documentEnd());
@@ -250,6 +268,34 @@ public:
     // For some reason the QCompleter tries to set the focus policy to
     // NoFocus, set let's make sure we set it back to the default WheelFocus.
     this->setFocusPolicy(Qt::WheelFocus);
+  }
+
+  /// overridden to handle middle-button click pasting in *nix
+  void mouseReleaseEvent(QMouseEvent* e)
+  {
+    if (e->button() == Qt::MidButton)
+      {
+      QTextEdit::mouseReleaseEvent(e);
+      checkForPastedText();
+      }
+  }
+
+  // checkForPastedText looks at the text buffer to see if there is any un-registered
+  // data. This is necessary because pasting into the buffer can alter the buffer
+  // without causing an event. This function is called after the return key is
+  // pressed to guarantee that the entire buffer is used.
+  void checkForPastedText()
+  {
+    QString pastedCommand = this->toPlainText().mid(this->InteractivePosition);
+    if (this->CommandHistory.size() > 0)
+      {
+      this->commandBuffer() = pastedCommand;
+      }
+    else
+      {
+      this->CommandHistory.push_back(pastedCommand);
+      }
+    this->CommandPosition = this->CommandHistory.size() - 1;
   }
 
   void updateCompleterIfVisible()
@@ -377,7 +423,9 @@ public:
   int InteractivePosition;
   /// Stores command-history, plus the current command buffer
   QStringList CommandHistory;
-  /// Stores the current position in the command-history
+  /// Stores the current position in the command-history. This is an
+  /// index into the history of commands, not an index into the
+  /// command buffer.
   int CommandPosition;
 };
 

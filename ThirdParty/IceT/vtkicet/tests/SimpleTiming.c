@@ -11,8 +11,9 @@
 
 #include <IceTDevCommunication.h>
 #include <IceTDevContext.h>
+#include <IceTDevImage.h>
 #include <IceTDevMatrix.h>
-#include "test-util.h"
+#include "test_util.h"
 #include "test_codes.h"
 
 #include <stdlib.h>
@@ -36,18 +37,37 @@ struct region_divide_struct {
 
 typedef struct region_divide_struct *region_divide;
 
+#define NAME_SIZE 32
 typedef struct {
+    IceTInt num_proc;
+    char strategy_name[NAME_SIZE];
+    char si_strategy_name[NAME_SIZE];
+    IceTInt num_tiles_x;
+    IceTInt num_tiles_y;
+    IceTInt screen_width;
+    IceTInt screen_height;
+    IceTFloat zoom;
+    IceTBoolean transparent;
+    IceTBoolean no_interlace;
+    IceTBoolean no_collect;
+    IceTBoolean dense_images;
+    IceTInt max_image_split;
+    IceTInt frame_number;
     IceTDouble render_time;
     IceTDouble buffer_read_time;
     IceTDouble buffer_write_time;
     IceTDouble compress_time;
+    IceTDouble interlace_time;
     IceTDouble blend_time;
     IceTDouble draw_time;
     IceTDouble composite_time;
     IceTDouble collect_time;
-    IceTInt bytes_sent;
+    IceTInt64 bytes_sent;
     IceTDouble frame_time;
 } timings_type;
+
+static timings_type *g_timing_log;
+static IceTSizeType g_timing_log_size;
 
 /* Array for quick opacity lookups. */
 #define OPACITY_LOOKUP_SIZE 4096
@@ -80,10 +100,13 @@ static IceTInt g_num_tiles_x;
 static IceTInt g_num_tiles_y;
 static IceTInt g_num_frames;
 static IceTInt g_seed;
+static IceTFloat g_zoom;
 static IceTBoolean g_transparent;
 static IceTBoolean g_colored_background;
 static IceTBoolean g_no_interlace;
 static IceTBoolean g_no_collect;
+static IceTBoolean g_use_callback;
+static IceTBoolean g_dense_images;
 static IceTBoolean g_sync_render;
 static IceTBoolean g_write_image;
 static IceTEnum g_strategy;
@@ -92,6 +115,9 @@ static IceTBoolean g_do_magic_k_study;
 static IceTInt g_max_magic_k;
 static IceTBoolean g_do_image_split_study;
 static IceTInt g_min_image_split;
+static IceTBoolean g_do_scaling_study_factor_2;
+static IceTBoolean g_do_scaling_study_factor_2_3;
+static IceTInt g_num_scaling_study_random;
 
 static float g_color[4];
 
@@ -101,25 +127,40 @@ static void usage(char *argv[])
     printstat("\nWhere  testargs are:\n");
     printstat("  -tilesx <num> Sets the number of tiles horizontal (default 1).\n");
     printstat("  -tilesy <num> Sets the number of tiles vertical (default 1).\n");
-    printstat("  -frames       Sets the number of frames to render (default 2).\n");
+    printstat("  -frames <num> Sets the number of frames to render (default 2).\n");
     printstat("  -seed <num>   Use the given number as the random seed.\n");
+    printstat("  -zoom <num>   Set the zoom factor for the camera (larger = more zoom).\n");
     printstat("  -transparent  Render transparent images.  (Uses 4 floats for colors.)\n");
     printstat("  -colored-background Use a color for the background and correct as necessary.\n");
     printstat("  -no-interlace Turn off the image interlacing optimization.\n");
     printstat("  -no-collect   Turn off image collection.\n");
+    printstat("  -use-callback Do the drawing in an IceT callback.\n");
     printstat("  -sync-render  Synchronize rendering by adding a barrier to the draw callback.\n");
+    printstat("  -dense-images Composite dense images by classifying no pixels as background.\n");
     printstat("  -write-image  Write an image on the first frame.\n");
     printstat("  -reduce       Use the reduce strategy (default).\n");
     printstat("  -vtree        Use the virtual trees strategy.\n");
     printstat("  -sequential   Use the sequential strategy.\n");
     printstat("  -bswap        Use the binary-swap single-image strategy.\n");
+    printstat("  -bswapfold    Use the binary-swap with folding single-image strategy.\n");
     printstat("  -radixk       Use the radix-k single-image strategy.\n");
+    printstat("  -radixkr      Use the radix-kr single-image strategy.\n");
     printstat("  -tree         Use the tree single-image strategy.\n");
     printstat("  -magic-k-study <num> Use the radix-k single-image strategy and repeat for\n"
-           "                multiple values of k, up to <num>, doubling each time.\n");
+           "                   multiple values of k, up to <num>, doubling each time.\n");
     printstat("  -max-image-split-study <num> Repeat the test for multiple maximum image\n"
-           "                splits starting at <num> and doubling each time.\n");
-    printstat("  -h, -help      Print this help message.\n");
+           "                   splits starting at <num> and doubling each time.\n");
+    printstat("  -scaling-study-factor-2 Perform a scaling study for all process counts\n"
+              "                that are a factor of 2.\n");
+    printstat("  -scaling-study-factor-2-3 Perform a scaling study that includes all\n"
+              "                process counts that are a factor of 2 plus all process\n"
+              "                counts that are a factor of 3 plus most process counts\n"
+              "                that have factors of 2 and 3.\n");
+    printstat("  -scaling-study-random <num> Picks a random number to bifurcate the\n"
+              "                processes and runs the compositing on each of them. This\n"
+              "                experiment is run <num> times. Run enough times this test\n"
+              "                should give performance over scales at odd process counts.\n");
+    printstat("  -h, -help     Print this help message.\n");
     printstat("\nFor general testing options, try -h or -help before test name.\n");
 }
 
@@ -131,11 +172,14 @@ static void parse_arguments(int argc, char *argv[])
     g_num_tiles_y = 1;
     g_num_frames = 2;
     g_seed = (IceTInt)time(NULL);
+    g_zoom = (IceTFloat)1.0;
     g_transparent = ICET_FALSE;
     g_colored_background = ICET_FALSE;
-    g_sync_render = ICET_FALSE;
     g_no_interlace = ICET_FALSE;
     g_no_collect = ICET_FALSE;
+    g_use_callback = ICET_FALSE;
+    g_dense_images = ICET_FALSE;
+    g_sync_render = ICET_FALSE;
     g_write_image = ICET_FALSE;
     g_strategy = ICET_STRATEGY_REDUCE;
     g_single_image_strategy = ICET_SINGLE_IMAGE_STRATEGY_AUTOMATIC;
@@ -143,6 +187,9 @@ static void parse_arguments(int argc, char *argv[])
     g_max_magic_k = 0;
     g_do_image_split_study = ICET_FALSE;
     g_min_image_split = 0;
+    g_do_scaling_study_factor_2 = ICET_FALSE;
+    g_do_scaling_study_factor_2_3 = ICET_FALSE;
+    g_num_scaling_study_random = 0;
 
     for (arg = 1; arg < argc; arg++) {
         if (strcmp(argv[arg], "-tilesx") == 0) {
@@ -157,6 +204,9 @@ static void parse_arguments(int argc, char *argv[])
         } else if (strcmp(argv[arg], "-seed") == 0) {
             arg++;
             g_seed = atoi(argv[arg]);
+        } else if (strcmp(argv[arg], "-zoom") == 0) {
+            arg++;
+            g_zoom = (IceTFloat)atof(argv[arg]);
         } else if (strcmp(argv[arg], "-transparent") == 0) {
             g_transparent = ICET_TRUE;
         } else if (strcmp(argv[arg], "-colored-background") == 0) {
@@ -165,6 +215,12 @@ static void parse_arguments(int argc, char *argv[])
             g_no_interlace = ICET_TRUE;
         } else if (strcmp(argv[arg], "-no-collect") == 0) {
             g_no_collect = ICET_TRUE;
+        } else if (strcmp(argv[arg], "-use-callback") == 0) {
+            g_use_callback = ICET_TRUE;
+        } else if (strcmp(argv[arg], "-dense-images") == 0) {
+            g_dense_images = ICET_TRUE;
+            /* Turn of interlacing. It won't help here. */
+            g_no_interlace = ICET_TRUE;
         } else if (strcmp(argv[arg], "-sync-render") == 0) {
             g_sync_render = ICET_TRUE;
         } else if (strcmp(argv[arg], "-write-image") == 0) {
@@ -177,20 +233,31 @@ static void parse_arguments(int argc, char *argv[])
             g_strategy = ICET_STRATEGY_SEQUENTIAL;
         } else if (strcmp(argv[arg], "-bswap") == 0) {
             g_single_image_strategy = ICET_SINGLE_IMAGE_STRATEGY_BSWAP;
+        } else if (strcmp(argv[arg], "-bswapfold") == 0) {
+            g_single_image_strategy = ICET_SINGLE_IMAGE_STRATEGY_BSWAP_FOLDING;
         } else if (strcmp(argv[arg], "-radixk") == 0) {
             g_single_image_strategy = ICET_SINGLE_IMAGE_STRATEGY_RADIXK;
+        } else if (strcmp(argv[arg], "-radixkr") == 0) {
+            g_single_image_strategy = ICET_SINGLE_IMAGE_STRATEGY_RADIXKR;
         } else if (strcmp(argv[arg], "-tree") == 0) {
             g_single_image_strategy = ICET_SINGLE_IMAGE_STRATEGY_TREE;
         } else if (strcmp(argv[arg], "-magic-k-study") == 0) {
             g_do_magic_k_study = ICET_TRUE;
-            g_single_image_strategy = ICET_SINGLE_IMAGE_STRATEGY_RADIXK;
+            g_single_image_strategy = ICET_SINGLE_IMAGE_STRATEGY_RADIXKR;
             arg++;
             g_max_magic_k = atoi(argv[arg]);
         } else if (strcmp(argv[arg], "-max-image-split-study") == 0) {
             g_do_image_split_study = ICET_TRUE;
-            g_single_image_strategy = ICET_SINGLE_IMAGE_STRATEGY_RADIXK;
+            g_single_image_strategy = ICET_SINGLE_IMAGE_STRATEGY_RADIXKR;
             arg++;
             g_min_image_split = atoi(argv[arg]);
+        } else if (strcmp(argv[arg], "-scaling-study-factor-2") == 0) {
+            g_do_scaling_study_factor_2 = ICET_TRUE;
+        } else if (strcmp(argv[arg], "-scaling-study-factor-2-3") == 0) {
+            g_do_scaling_study_factor_2_3 = ICET_TRUE;
+        } else if (strcmp(argv[arg], "-scaling-study-random") == 0) {
+            arg++;
+            g_num_scaling_study_random = atoi(argv[arg]);
         } else if (   (strcmp(argv[arg], "-h") == 0)
                    || (strcmp(argv[arg], "-help")) ) {
             usage(argv);
@@ -302,8 +369,8 @@ static void draw(const IceTDouble *projection_matrix,
     IceTBoolean success;
     int planeIdx;
     struct hexahedron transformed_box;
-    IceTInt screen_width;
-    IceTInt screen_height;
+    IceTInt width;
+    IceTInt height;
     IceTFloat *colors_float = NULL;
     IceTUByte *colors_byte = NULL;
     IceTFloat *depths = NULL;
@@ -311,11 +378,14 @@ static void draw(const IceTDouble *projection_matrix,
     IceTInt pixel_y;
     IceTDouble ray_origin[3];
     IceTDouble ray_direction[3];
+    IceTFloat background_depth;
+    IceTFloat background_alpha;
 
     icetMatrixMultiply(transform, projection_matrix, modelview_matrix);
 
     success = icetMatrixInverseTranspose((const IceTDouble *)transform,
                                          inverse_transpose_transform);
+
     if (!success) {
         printrank("ERROR: Inverse failed.\n");
     }
@@ -329,8 +399,8 @@ static void draw(const IceTDouble *projection_matrix,
                                  original_plane);
     }
 
-    icetGetIntegerv(ICET_PHYSICAL_RENDER_WIDTH, &screen_width);
-    icetGetIntegerv(ICET_PHYSICAL_RENDER_HEIGHT, &screen_height);
+    width = icetImageGetWidth(result);
+    height = icetImageGetHeight(result);
 
     if (g_transparent) {
         colors_float = icetImageGetColorf(result);
@@ -339,13 +409,46 @@ static void draw(const IceTDouble *projection_matrix,
         depths = icetImageGetDepthf(result);
     }
 
+    if (!g_dense_images) {
+        background_depth = 1.0f;
+        background_alpha = background_color[3];
+    } else {
+        IceTSizeType pixel_index;
+
+        /* To fake dense images, use a depth and alpha for the background that
+         * IceT will not recognize as background. */
+        background_depth = 0.999f;
+        background_alpha
+                = (background_color[3] == 0) ? 0.001 : background_color[3];
+
+        /* Clear out the the images to background so that pixels outside of
+         * the contained viewport have valid values. */
+        for (pixel_index = 0; pixel_index < width*height; pixel_index++) {
+            if (g_transparent) {
+                IceTFloat *color_dest = colors_float + 4*pixel_index;
+                color_dest[0] = background_color[0];
+                color_dest[1] = background_color[1];
+                color_dest[2] = background_color[2];
+                color_dest[3] = background_alpha;
+            } else {
+                IceTUByte *color_dest = colors_byte + 4*pixel_index;
+                IceTFloat *depth_dest = depths + pixel_index;
+                color_dest[0] = (IceTUByte)(background_color[0]*255);
+                color_dest[1] = (IceTUByte)(background_color[1]*255);
+                color_dest[2] = (IceTUByte)(background_color[2]*255);
+                color_dest[3] = (IceTUByte)(background_alpha*255);
+                depth_dest[0] = background_depth;
+            }
+        }
+    }
+
     ray_direction[0] = ray_direction[1] = 0.0;
     ray_direction[2] = 1.0;
     ray_origin[2] = -1.0;
     for (pixel_y = readback_viewport[1];
          pixel_y < readback_viewport[1] + readback_viewport[3];
          pixel_y++) {
-        ray_origin[1] = (2.0*pixel_y)/screen_height - 1.0;
+        ray_origin[1] = (2.0*pixel_y)/height - 1.0;
         for (pixel_x = readback_viewport[0];
              pixel_x < readback_viewport[0] + readback_viewport[2];
              pixel_x++) {
@@ -356,7 +459,7 @@ static void draw(const IceTDouble *projection_matrix,
             IceTFloat color[4];
             IceTFloat depth;
 
-            ray_origin[0] = (2.0*pixel_x)/screen_width - 1.0;
+            ray_origin[0] = (2.0*pixel_x)/width - 1.0;
 
             intersect_ray_hexahedron(ray_origin,
                                      ray_direction,
@@ -382,6 +485,7 @@ static void draw(const IceTDouble *projection_matrix,
                     /* Modify color by an opacity determined by thickness. */
                     IceTDouble thickness = far_distance - near_distance;
                     IceTDouble opacity = QUICK_OPACITY(4.0*thickness);
+                    if (opacity < 0.001) { opacity = 0.001; }
                     color[0] *= (IceTFloat)opacity;
                     color[1] *= (IceTFloat)opacity;
                     color[2] *= (IceTFloat)opacity;
@@ -391,22 +495,22 @@ static void draw(const IceTDouble *projection_matrix,
                 color[0] = background_color[0];
                 color[1] = background_color[1];
                 color[2] = background_color[2];
-                color[3] = background_color[3];
-                depth = 1.0f;
+                color[3] = background_alpha;
+                depth = background_depth;
             }
 
             if (g_transparent) {
                 IceTFloat *color_dest
-                    = colors_float + 4*(pixel_y*screen_width + pixel_x);
+                    = colors_float + 4*(pixel_y*width + pixel_x);
                 color_dest[0] = color[0];
                 color_dest[1] = color[1];
                 color_dest[2] = color[2];
                 color_dest[3] = color[3];
             } else {
                 IceTUByte *color_dest
-                    = colors_byte + 4*(pixel_y*screen_width + pixel_x);
+                    = colors_byte + 4*(pixel_y*width + pixel_x);
                 IceTFloat *depth_dest
-                    = depths + pixel_y*screen_width + pixel_x;
+                    = depths + pixel_y*width + pixel_x;
                 color_dest[0] = (IceTUByte)(color[0]*255);
                 color_dest[1] = (IceTUByte)(color[1]*255);
                 color_dest[2] = (IceTUByte)(color[2]*255);
@@ -593,10 +697,264 @@ static void find_composite_order(const IceTDouble *projection,
     free(process_ranks);
 }
 
+/* Finds the viewport of the bounds of the locally rendered geometry. */
+/* This code is stolen from drawFindContainedViewport in draw.c. */
+static void find_contained_viewport(IceTInt contained_viewport[4],
+                                    const IceTDouble projection_matrix[16],
+                                    const IceTDouble modelview_matrix[16])
+{
+    IceTDouble total_transform[16];
+    IceTDouble left, right, bottom, top;
+    IceTDouble *transformed_verts;
+    IceTInt global_viewport[4];
+    IceTInt num_bounding_verts;
+    int i;
+
+    icetGetIntegerv(ICET_GLOBAL_VIEWPORT, global_viewport);
+
+    {
+        IceTDouble viewport_matrix[16];
+        IceTDouble tmp_matrix[16];
+
+        /* Strange projection matrix that transforms the x and y of normalized
+           screen coordinates into viewport coordinates that may be cast to
+           integers. */
+        viewport_matrix[ 0] = global_viewport[2];
+        viewport_matrix[ 1] = 0.0;
+        viewport_matrix[ 2] = 0.0;
+        viewport_matrix[ 3] = 0.0;
+
+        viewport_matrix[ 4] = 0.0;
+        viewport_matrix[ 5] = global_viewport[3];
+        viewport_matrix[ 6] = 0.0;
+        viewport_matrix[ 7] = 0.0;
+
+        viewport_matrix[ 8] = 0.0;
+        viewport_matrix[ 9] = 0.0;
+        viewport_matrix[10] = 2.0;
+        viewport_matrix[11] = 0.0;
+
+        viewport_matrix[12] = global_viewport[2] + global_viewport[0]*2.0;
+        viewport_matrix[13] = global_viewport[3] + global_viewport[1]*2.0;
+        viewport_matrix[14] = 0.0;
+        viewport_matrix[15] = 2.0;
+
+        icetMatrixMultiply(tmp_matrix,
+                           (const IceTDouble *)projection_matrix,
+                           (const IceTDouble *)modelview_matrix);
+        icetMatrixMultiply(total_transform,
+                           (const IceTDouble *)viewport_matrix,
+                           (const IceTDouble *)tmp_matrix);
+    }
+
+    icetGetIntegerv(ICET_NUM_BOUNDING_VERTS, &num_bounding_verts);
+    transformed_verts = icetGetStateBuffer(
+                                       ICET_TRANSFORMED_BOUNDS,
+                                       sizeof(IceTDouble)*num_bounding_verts*4);
+
+    /* Transform each vertex to find where it lies in the global viewport and
+       normalized z.  Leave the results in homogeneous coordinates for now. */
+    {
+        const IceTDouble *bound_vert
+            = icetUnsafeStateGetDouble(ICET_GEOMETRY_BOUNDS);
+        for (i = 0; i < num_bounding_verts; i++) {
+            IceTDouble bound_vert_4vec[4];
+            bound_vert_4vec[0] = bound_vert[3*i+0];
+            bound_vert_4vec[1] = bound_vert[3*i+1];
+            bound_vert_4vec[2] = bound_vert[3*i+2];
+            bound_vert_4vec[3] = 1.0;
+            icetMatrixVectorMultiply(transformed_verts + 4*i,
+                                     (const IceTDouble *)total_transform,
+                                     (const IceTDouble *)bound_vert_4vec);
+        }
+    }
+
+    /* Set absolute mins and maxes. */
+    left   = global_viewport[0] + global_viewport[2];
+    right  = global_viewport[0];
+    bottom = global_viewport[1] + global_viewport[3];
+    top    = global_viewport[1];
+
+    /* Now iterate over all the transformed verts and adjust the absolute mins
+       and maxs to include them all. */
+    for (i = 0; i < num_bounding_verts; i++)
+    {
+        IceTDouble *vert = transformed_verts + 4*i;
+
+        /* Check to see if the vertex is in front of the near cut plane.  This
+           is true when z/w >= -1 or z + w >= 0.  The second form is better just
+           in case w is 0. */
+        if (vert[2] + vert[3] >= 0.0) {
+          /* Normalize homogeneous coordinates. */
+            IceTDouble invw = 1.0/vert[3];
+            IceTDouble x = vert[0]*invw;
+            IceTDouble y = vert[1]*invw;
+
+          /* Update contained region. */
+            if (left   > x) left   = x;
+            if (right  < x) right  = x;
+            if (bottom > y) bottom = y;
+            if (top    < y) top    = y;
+        } else {
+          /* The vertex is being clipped by the near plane.  In perspective
+             mode, vertices behind the near clipping plane can sometimes give
+             misleading projections.  Instead, find all the other vertices on
+             the other side of the near plane, compute the intersection of the
+             segment between the two points and the near plane (in homogeneous
+             coordinates) and use that as the projection. */
+            int j;
+            for (j = 0; j < num_bounding_verts; j++) {
+                IceTDouble *vert2 = transformed_verts + 4*j;
+                double t;
+                IceTDouble x, y, invw;
+                if (vert2[2] + vert2[3] < 0.0) {
+                  /* Ignore other points behind near plane. */
+                    continue;
+                }
+              /* Let the two points in question be v_i and v_j.  Define the
+                 segment between them with the parametric equation
+                 p(t) = (vert - vert2)t + vert2.  First, find t where the z and
+                 w coordinates of p(t) sum to zero. */
+                t = (vert2[2]+vert2[3])/(vert2[2]-vert[2] + vert2[3]-vert[3]);
+              /* Use t to find the intersection point.  While we are at it,
+                 normalize the resulting coordinates.  We don't need z because
+                 we know it is going to be -1. */
+                invw = 1.0/((vert[3] - vert2[3])*t + vert2[3] );
+                x = ((vert[0] - vert2[0])*t + vert2[0] ) * invw;
+                y = ((vert[1] - vert2[1])*t + vert2[1] ) * invw;
+
+              /* Update contained region. */
+                if (left   > x) left   = x;
+                if (right  < x) right  = x;
+                if (bottom > y) bottom = y;
+                if (top    < y) top    = y;
+            }
+        }
+    }
+
+    left = floor(left);
+    right = ceil(right);
+    bottom = floor(bottom);
+    top = ceil(top);
+
+  /* Clip bounds to global viewport. */
+    if (left   < global_viewport[0]) left = global_viewport[0];
+    if (right  > global_viewport[0] + global_viewport[2])
+        right  = global_viewport[0] + global_viewport[2];
+    if (bottom < global_viewport[1]) bottom = global_viewport[1];
+    if (top    > global_viewport[1] + global_viewport[3])
+        top    = global_viewport[1] + global_viewport[3];
+
+  /* Use this information to build a containing viewport. */
+    contained_viewport[0] = (IceTInt)left;
+    contained_viewport[1] = (IceTInt)bottom;
+    contained_viewport[2] = (IceTInt)(right - left);
+    contained_viewport[3] = (IceTInt)(top - bottom);
+}
+
+static void SimpleTimingCollectAndPrintLog()
+{
+    IceTInt rank;
+    IceTInt num_proc;
+    IceTInt *log_sizes;
+
+    icetGetIntegerv(ICET_RANK, &rank);
+    icetGetIntegerv(ICET_NUM_PROCESSES, &num_proc);
+
+    /* Collect the number of log entries each process has. */
+    log_sizes = malloc(num_proc*sizeof(IceTInt));
+    icetCommGather(&g_timing_log_size, 1, ICET_SIZE_TYPE, log_sizes, 0);
+
+    if (rank == 0) {
+        timings_type *all_logs;
+        IceTSizeType *data_sizes;
+        IceTSizeType *offsets;
+        IceTInt total_logs;
+        IceTInt proc_index;
+        IceTInt log_index;
+
+        data_sizes = malloc(num_proc*sizeof(IceTSizeType));
+        offsets = malloc(num_proc*sizeof(IceTSizeType));
+
+        total_logs = 0;
+        for (proc_index = 0; proc_index < num_proc; proc_index++) {
+            data_sizes[proc_index] = log_sizes[proc_index]*sizeof(timings_type);
+            offsets[proc_index] = total_logs*sizeof(timings_type);
+            total_logs += log_sizes[proc_index];
+        }
+
+        all_logs = malloc(total_logs*sizeof(timings_type));
+        icetCommGatherv(g_timing_log,
+                        g_timing_log_size*sizeof(timings_type),
+                        ICET_BYTE,
+                        all_logs,
+                        data_sizes,
+                        offsets,
+                        0);
+
+        for (log_index = 0; log_index < total_logs; log_index++) {
+            timings_type *timing = all_logs + log_index;
+            printf("LOG,%d,%s,%s,%d,%d,%d,%d,%0.1f,%s,%s,%s,%s,%d,%d,%lg,%lg,%lg,%lg,%lg,%lg,%lg,%lg,%lg,%ld,%lg\n",
+                   timing->num_proc,
+                   timing->strategy_name,
+                   timing->si_strategy_name,
+                   timing->num_tiles_x,
+                   timing->num_tiles_y,
+                   timing->screen_width,
+                   timing->screen_height,
+                   timing->zoom,
+                   timing->transparent ? "yes" : "no",
+                   timing->no_interlace ? "no" : "yes",
+                   timing->no_collect ? "no" : "yes",
+                   timing->dense_images ? "yes" : "no",
+                   timing->max_image_split,
+                   timing->frame_number,
+                   timing->render_time,
+                   timing->buffer_read_time,
+                   timing->buffer_write_time,
+                   timing->compress_time,
+                   timing->interlace_time,
+                   timing->blend_time,
+                   timing->draw_time,
+                   timing->composite_time,
+                   timing->collect_time,
+                   (long int)timing->bytes_sent,
+                   timing->frame_time);
+        }
+
+        free(data_sizes);
+        free(offsets);
+        free(all_logs);
+    } else /* rank != 0 */ {
+        icetCommGatherv(g_timing_log,
+                        g_timing_log_size*sizeof(timings_type),
+                        ICET_BYTE,
+                        NULL,
+                        NULL,
+                        NULL,
+                        0);
+    }
+
+    free(log_sizes);
+
+    if (g_timing_log_size > 0) {
+        free(g_timing_log);
+        g_timing_log = NULL;
+        g_timing_log_size = 0;
+    }
+
+    /* This is to prevent a non-root from printing while the root is writing
+       the log. */
+    icetCommBarrier();
+}
+
 static int SimpleTimingDoRender()
 {
     IceTInt rank;
     IceTInt num_proc;
+    const char *strategy_name;
+    const char *si_strategy_name;
+    IceTInt max_image_split;
 
     float aspect = (  (float)(g_num_tiles_x*SCREEN_WIDTH)
                     / (float)(g_num_tiles_y*SCREEN_HEIGHT) );
@@ -608,12 +966,15 @@ static int SimpleTimingDoRender()
     IceTDouble projection_matrix[16];
     IceTFloat background_color[4];
 
+    IceTImage pre_rendered_image = icetImageNull();
+    void *pre_rendered_image_buffer = NULL;
+
     timings_type *timing_array;
 
     /* Normally, the first thing that you do is set up your communication and
      * then create at least one IceT context.  This has already been done in the
-     * calling function (i.e. icetTests_mpi.c).  See the init_mpi_comm in
-     * mpi_comm.h for an example.
+     * calling function (i.e. icetTests_mpi.c).  See the init_mpi in
+     * test_mpi.h for an example.
      */
 
     init_opacity_lookup();
@@ -663,9 +1024,9 @@ static int SimpleTimingDoRender()
         icetEnable(ICET_COLLECT_IMAGES);
     }
 
-    /* Give IceT the bounds of the polygons that will be drawn.  Note that IceT
-     * will take care of any transformation that gets passed to
-     * icetDrawFrame. */
+    /* Give IceT the bounds of the polygons that will be drawn.  Note that
+         * IceT will take care of any transformation that gets passed to
+         * icetDrawFrame. */
     icetBoundingBoxd(-0.5f, 0.5f, -0.5, 0.5, -0.5, 0.5);
 
     /* Determine the region we want the local geometry to be in.  This will be
@@ -695,11 +1056,27 @@ static int SimpleTimingDoRender()
         return TEST_FAILED;
     }
 
+    if (!g_use_callback) {
+        IceTInt global_viewport[4];
+        IceTInt width, height;
+        IceTInt buffer_size;
+
+        icetGetIntegerv(ICET_GLOBAL_VIEWPORT, global_viewport);
+        width = global_viewport[2]; height = global_viewport[3];
+
+        buffer_size = icetImageBufferSize(width, height);
+        pre_rendered_image_buffer = malloc(buffer_size);
+        pre_rendered_image =
+                icetImageAssignBuffer(pre_rendered_image_buffer, width, height);
+    }
+
     icetStrategy(g_strategy);
     icetSingleImageStrategy(g_single_image_strategy);
 
     /* Set up the projection matrix. */
-    icetMatrixFrustum(-0.65*aspect, 0.65*aspect, -0.65, 0.65, 3.0, 5.0,
+    icetMatrixFrustum(-0.65*aspect/g_zoom, 0.65*aspect/g_zoom,
+                      -0.65/g_zoom, 0.65/g_zoom,
+                      3.0, 5.0,
                       projection_matrix);
 
     if (rank%10 < 7) {
@@ -729,15 +1106,31 @@ static int SimpleTimingDoRender()
 
     timing_array = malloc(g_num_frames * sizeof(timings_type));
 
+    strategy_name = icetGetStrategyName();
+    if (g_single_image_strategy == ICET_SINGLE_IMAGE_STRATEGY_RADIXK) {
+        static char name_buffer[256];
+        IceTInt magic_k;
+
+        icetGetIntegerv(ICET_MAGIC_K, &magic_k);
+        sprintf(name_buffer, "radix-k %d", (int)magic_k);
+        si_strategy_name = name_buffer;
+    } else if (g_single_image_strategy == ICET_SINGLE_IMAGE_STRATEGY_RADIXKR) {
+            static char name_buffer[256];
+            IceTInt magic_k;
+
+            icetGetIntegerv(ICET_MAGIC_K, &magic_k);
+            sprintf(name_buffer, "radix-kr %d", (int)magic_k);
+            si_strategy_name = name_buffer;
+    } else {
+        si_strategy_name = icetGetSingleImageStrategyName();
+    }
+
+    icetGetIntegerv(ICET_MAX_IMAGE_SPLIT, &max_image_split);
+
     for (frame = 0; frame < g_num_frames; frame++) {
         IceTDouble elapsed_time;
         IceTDouble modelview_matrix[16];
         IceTImage image;
-
-        /* Get everyone to start at the same time. */
-        icetCommBarrier();
-
-        elapsed_time = icetWallTime();
 
         /* We can set up a modelview matrix here and IceT will factor this in
          * determining the screen projection of the geometry. */
@@ -774,20 +1167,79 @@ static int SimpleTimingDoRender()
                                 bounds_max[2] - bounds_min[2]);
         icetMatrixMultiplyTranslate(modelview_matrix, 0.5, 0.5, 0.5);
 
-      /* Instead of calling draw() directly, call it indirectly through
-       * icetDrawFrame().  IceT will automatically handle image
-       * compositing. */
-        g_first_render = ICET_TRUE;
-        image = icetDrawFrame(projection_matrix,
-                              modelview_matrix,
-                              background_color);
+        if (!g_use_callback) {
+            /* Draw the image for the frame. */
+            IceTInt contained_viewport[4];
+            find_contained_viewport(contained_viewport,
+                                    projection_matrix,
+                                    modelview_matrix);
+            if (g_transparent) {
+                IceTFloat black[4] = { 0.0, 0.0, 0.0, 0.0 };
+                draw(projection_matrix,
+                     modelview_matrix,
+                     black,
+                     contained_viewport,
+                     pre_rendered_image);
+            } else {
+                draw(projection_matrix,
+                     modelview_matrix,
+                     background_color,
+                     contained_viewport,
+                     pre_rendered_image);
+            }
+        }
+
+        if (g_dense_images) {
+            /* With dense images, we want IceT to load in all pixels, so clear
+             * out the bounding box/vertices. */
+            icetBoundingVertices(0, ICET_VOID, 0, 0, NULL);
+        }
+
+        /* Get everyone to start at the same time. */
+        icetCommBarrier();
+
+        elapsed_time = icetWallTime();
+
+        if (g_use_callback) {
+            /* Instead of calling draw() directly, call it indirectly through
+             * icetDrawFrame().  IceT will automatically handle image
+             * compositing. */
+            g_first_render = ICET_TRUE;
+            image = icetDrawFrame(projection_matrix,
+                                  modelview_matrix,
+                                  background_color);
+        } else {
+            image = icetCompositeImage(
+                        icetImageGetColorConstVoid(pre_rendered_image,NULL),
+                        g_transparent ? NULL : icetImageGetDepthConstVoid(pre_rendered_image,NULL),
+                        NULL,
+                        projection_matrix,
+                        modelview_matrix,
+                        background_color);
+        }
 
         /* Let everyone catch up before finishing the frame. */
         icetCommBarrier();
 
         elapsed_time = icetWallTime() - elapsed_time;
 
-        /* Print timings to logging. */
+        /* Record timings to logging. */
+        timing_array[frame].num_proc = num_proc;
+        strncpy(timing_array[frame].strategy_name, strategy_name, NAME_SIZE);
+        timing_array[frame].strategy_name[NAME_SIZE-1] = '\0';
+        strncpy(timing_array[frame].si_strategy_name, si_strategy_name, NAME_SIZE);
+        timing_array[frame].si_strategy_name[NAME_SIZE-1] = '\0';
+        timing_array[frame].num_tiles_x = g_num_tiles_x;
+        timing_array[frame].num_tiles_y = g_num_tiles_y;
+        timing_array[frame].screen_width = SCREEN_WIDTH;
+        timing_array[frame].screen_height = SCREEN_HEIGHT;
+        timing_array[frame].zoom = g_zoom;
+        timing_array[frame].transparent = g_transparent;
+        timing_array[frame].no_interlace = g_no_interlace;
+        timing_array[frame].no_collect = g_no_collect;
+        timing_array[frame].dense_images = g_dense_images;
+        timing_array[frame].max_image_split = max_image_split;
+        timing_array[frame].frame_number = frame;
         icetGetDoublev(ICET_RENDER_TIME,
                        &timing_array[frame].render_time);
         icetGetDoublev(ICET_BUFFER_READ_TIME,
@@ -796,6 +1248,8 @@ static int SimpleTimingDoRender()
                        &timing_array[frame].buffer_write_time);
         icetGetDoublev(ICET_COMPRESS_TIME,
                        &timing_array[frame].compress_time);
+        icetGetDoublev(ICET_INTERLACE_TIME,
+                       &timing_array[frame].interlace_time);
         icetGetDoublev(ICET_BLEND_TIME,
                        &timing_array[frame].blend_time);
         icetGetDoublev(ICET_TOTAL_DRAW_TIME,
@@ -804,8 +1258,8 @@ static int SimpleTimingDoRender()
                        &timing_array[frame].composite_time);
         icetGetDoublev(ICET_COLLECT_TIME,
                        &timing_array[frame].collect_time);
-        icetGetIntegerv(ICET_BYTES_SENT,
-                        &timing_array[frame].bytes_sent);
+        timing_array[frame].bytes_sent
+                = icetUnsafeStateGetInteger(ICET_BYTES_SENT)[0];
         timing_array[frame].frame_time = elapsed_time;
 
         /* Write out image to verify rendering occurred correctly. */
@@ -822,26 +1276,19 @@ static int SimpleTimingDoRender()
         }
     }
 
-    /* Print logging header. */
+    /* Collect max times and log. */
     {
         timings_type *timing_collection = malloc(num_proc*sizeof(timings_type));
-        const char *strategy_name;
-        const char *si_strategy_name;
-        IceTInt max_image_split;
 
-        strategy_name = icetGetStrategyName();
-        if (g_single_image_strategy == ICET_SINGLE_IMAGE_STRATEGY_RADIXK) {
-            static char name_buffer[256];
-            IceTInt magic_k;
-
-            icetGetIntegerv(ICET_MAGIC_K, &magic_k);
-            sprintf(name_buffer, "radix-k %d", (int)magic_k);
-            si_strategy_name = name_buffer;
-        } else {
-            si_strategy_name = icetGetSingleImageStrategyName();
+        if (rank == 0) {
+            if (g_timing_log_size == 0) {
+                g_timing_log = malloc(g_num_frames*sizeof(timings_type));
+            } else {
+                g_timing_log = realloc(g_timing_log,
+                                       (g_timing_log_size+g_num_frames)
+                                        *sizeof(timings_type));
+            }
         }
-
-        icetGetIntegerv(ICET_MAX_IMAGE_SPLIT, &max_image_split);
 
         for (frame = 0; frame < g_num_frames; frame++) {
             timings_type *timing = &timing_array[frame];
@@ -862,38 +1309,18 @@ static int SimpleTimingDoRender()
                     UPDATE_MAX(buffer_read_time);
                     UPDATE_MAX(buffer_write_time);
                     UPDATE_MAX(compress_time);
+                    UPDATE_MAX(interlace_time);
                     UPDATE_MAX(blend_time);
                     UPDATE_MAX(draw_time);
                     UPDATE_MAX(composite_time);
                     UPDATE_MAX(collect_time);
-                    UPDATE_MAX(bytes_sent);
                     UPDATE_MAX(frame_time);
                     total_bytes_sent += timing_collection[p].bytes_sent;
                 }
+                timing->bytes_sent = total_bytes_sent;
 
-                printf("LOG,%d,%s,%s,%d,%d,%d,%d,%s,%s,%s,%d,%d,%lg,%lg,%lg,%lg,%lg,%lg,%lg,%lg,%ld,%lg\n",
-                       num_proc,
-                       strategy_name,
-                       si_strategy_name,
-                       g_num_tiles_x,
-                       g_num_tiles_y,
-                       SCREEN_WIDTH,
-                       SCREEN_HEIGHT,
-                       g_transparent ? "yes" : "no",
-                       g_no_interlace ? "no" : "yes",
-                       g_no_collect ? "no" : "yes",
-                       max_image_split,
-                       frame,
-                       timing->render_time,
-                       timing->buffer_read_time,
-                       timing->buffer_write_time,
-                       timing->compress_time,
-                       timing->blend_time,
-                       timing->draw_time,
-                       timing->composite_time,
-                       timing->collect_time,
-                       (long int)total_bytes_sent,
-                       timing->frame_time);
+                g_timing_log[g_timing_log_size] = *timing;
+                g_timing_log_size++;
             }
         }
 
@@ -903,45 +1330,16 @@ static int SimpleTimingDoRender()
     free_region_divide(region_divisions);
     free(timing_array);
 
-    /* This is to prevent a non-root from printing while the root is writing
-       the log. */
-    icetCommBarrier();
+    pre_rendered_image = icetImageNull();
+    if (pre_rendered_image_buffer != NULL) {
+        free(pre_rendered_image_buffer);
+    }
 
     return TEST_PASSED;
 }
 
-int SimpleTimingRun()
+static int SimpleTimingDoParameterStudies()
 {
-    IceTInt rank;
-
-    icetGetIntegerv(ICET_RANK, &rank);
-
-    if (rank == 0) {
-        printf("HEADER,"
-               "num processes,"
-               "multi-tile strategy,"
-               "single-image strategy,"
-               "tiles x,"
-               "tiles y,"
-               "width,"
-               "height,"
-               "transparent,"
-               "interlacing,"
-               "collection,"
-               "max image split,"
-               "frame,"
-               "render time,"
-               "buffer read time,"
-               "buffer write time,"
-               "compress time,"
-               "blend time,"
-               "draw time,"
-               "composite time,"
-               "collect time,"
-               "bytes sent,"
-               "frame time\n");
-    }
-
     if (g_do_magic_k_study) {
         IceTContext original_context = icetGetContext();
         IceTInt magic_k;
@@ -986,8 +1384,8 @@ int SimpleTimingRun()
         icetGetIntegerv(ICET_MAGIC_K, &magic_k);
 
         for (image_split = g_min_image_split;
-             image_split/magic_k < num_proc;
-             image_split *= magic_k) {
+             image_split <= num_proc;
+             image_split *= 2) {
             char image_split_string[64];
             int retval;
 
@@ -1021,6 +1419,349 @@ int SimpleTimingRun()
     } else {
         return SimpleTimingDoRender();
     }
+}
+
+static IceTCommunicator MakeCommSubset(IceTInt size, IceTInt offset)
+{
+    IceTInt32 *ranks;
+    IceTInt rank_index;
+    IceTCommunicator old_comm;
+    IceTCommunicator new_comm;
+
+    ranks = malloc(size*sizeof(IceTInt32));
+    for (rank_index = 0; rank_index < size; rank_index++) {
+        ranks[rank_index] = rank_index + offset;
+    }
+
+    old_comm = icetGetCommunicator();
+
+    new_comm = old_comm->Subset(old_comm, size, ranks);
+
+    free(ranks);
+
+    return new_comm;
+}
+
+static int SimpleTimingDoScalingStudyFactor2()
+{
+    IceTInt size;
+    IceTInt rank;
+    IceTInt max_power_2;
+    IceTInt min_size = g_num_tiles_x*g_num_tiles_y;
+    IceTContext original_context = icetGetContext();
+    int worst_result = TEST_PASSED;
+
+    {
+        int result = SimpleTimingDoParameterStudies();
+        if (result != TEST_PASSED) { return result; }
+    }
+    SimpleTimingCollectAndPrintLog();
+
+    icetGetIntegerv(ICET_NUM_PROCESSES, &size);
+    icetGetIntegerv(ICET_RANK, &rank);
+    max_power_2 = 1;
+    while (max_power_2 <= size) { max_power_2 *= 2; }
+    max_power_2 /= 2;
+
+    if ((max_power_2 < size) && (max_power_2 >= min_size)) {
+        IceTCommunicator new_communicator = MakeCommSubset(max_power_2, 0);
+        if (rank < max_power_2) {
+            IceTContext new_context = icetCreateContext(new_communicator);
+            int result = SimpleTimingDoParameterStudies();
+            if (result != TEST_PASSED) { worst_result = result; }
+            icetSetContext(original_context);
+            icetDestroyContext(new_context);
+            new_communicator->Destroy(new_communicator);
+        }
+    }
+
+    {
+        IceTInt power_2 = max_power_2/2;
+        IceTInt offset = 0;
+        IceTBoolean has_group = ICET_FALSE;
+        IceTCommunicator new_comm;
+        while (power_2 >= min_size) {
+            IceTCommunicator try_comm = MakeCommSubset(power_2, offset);
+            if ((rank >= offset) && (rank < offset+power_2)) {
+                has_group = ICET_TRUE;
+                new_comm = try_comm;
+            }
+            offset += power_2;
+            power_2 /= 2;
+        }
+        if (has_group) {
+            IceTContext new_context;
+            int result;
+            new_context = icetCreateContext(new_comm);
+            new_comm->Destroy(new_comm);
+
+            result = SimpleTimingDoParameterStudies();
+            if (result != TEST_PASSED) { worst_result = result; }
+
+            icetSetContext(original_context);
+            icetDestroyContext(new_context);
+        }
+    }
+
+    return worst_result;
+}
+
+static int SimpleTimingDoScalingStudyFactor2_3()
+{
+    IceTInt size;
+    IceTInt rank;
+    IceTInt max_power_3;
+    IceTInt min_size = g_num_tiles_x*g_num_tiles_y;
+    IceTContext original_context = icetGetContext();
+    int worst_result = TEST_PASSED;
+
+    worst_result = SimpleTimingDoScalingStudyFactor2();
+    SimpleTimingCollectAndPrintLog();
+
+    icetGetIntegerv(ICET_NUM_PROCESSES, &size);
+    icetGetIntegerv(ICET_RANK, &rank);
+    max_power_3 = 1;
+    while (max_power_3 <= size) { max_power_3 *= 3; }
+    max_power_3 /= 3;
+
+    if ((max_power_3*2 < size) && (max_power_3*2 >= min_size)) {
+        IceTCommunicator new_communicator = MakeCommSubset(max_power_3*2, 0);
+        if (rank < max_power_3*2) {
+            IceTContext new_context = icetCreateContext(new_communicator);
+            int result = SimpleTimingDoParameterStudies();
+            if (result != TEST_PASSED) { worst_result = result; }
+            icetSetContext(original_context);
+            icetDestroyContext(new_context);
+            new_communicator->Destroy(new_communicator);
+        }
+        SimpleTimingCollectAndPrintLog();
+    }
+
+    {
+        // Start with a context with a power of three processes.
+        IceTCommunicator new_comm = MakeCommSubset(max_power_3, 0);
+        if (new_comm == ICET_COMM_NULL) {
+            // This rank is not participating in the rest of the tests.
+            return worst_result;
+        }
+        icetCreateContext(new_comm);
+        new_comm->Destroy(new_comm);
+    }
+
+    if (max_power_3 < 3) {
+        // Corner case where we are running with to few processes to make
+        // any factors. The code below can break, so just bail.
+        icetDestroyContext(icetGetContext());
+        icetSetContext(original_context);
+        return worst_result;
+    }
+
+    if ((max_power_3 < size) && (max_power_3 >= min_size)) {
+        if (rank < max_power_3) {
+            int result = SimpleTimingDoParameterStudies();
+            if (result != TEST_PASSED) { worst_result = result; }
+        }
+        SimpleTimingCollectAndPrintLog();
+    }
+
+    // This loop will run in log_3 iterations selecting any factors of 2 and 3
+    // it finds. Let us say max_power_3 = 3^N. The iterations of the loop
+    // break up the processors is partitions of 1/3 and 2/3 as follows.
+    // (Iteration 0 was just done above.)
+    //
+    // Iteration 0: |---------------------------3^N--------------------------|
+    // Iteration 1: |------3^(N-1)-----|--------------2*3^(N-1)--------------|
+    // Iteration 2: |3^(N-2)|2*3^(N-2)-|-(removed)-|--------4*3^(N-2)--------|
+    // ...
+    //
+    // Note that some of the partitions are removed because they are repeates.
+    // In the example above, the removed partition is of size 2*3^(N-2), which
+    // is the same size of another partition in the tree. In general, when we
+    // break up a partition that is not a power of 3, we only generate the
+    // partition that is 2/3 because the 1/3 partition is created elsewhere.
+    // A partition that is exactly a power of 3 (no factors of 2) has both
+    // subpartitions created.
+    //
+
+    while (ICET_TRUE) {
+        IceTInt last_size;
+        IceTInt last_rank;
+        IceTInt this_size;
+        IceTCommunicator comm_third;
+        IceTCommunicator comm_two_thirds;
+        IceTContext old_context = icetGetContext();
+        int result;
+
+        icetGetIntegerv(ICET_NUM_PROCESSES, &last_size);
+        icetGetIntegerv(ICET_RANK, &last_rank);
+        this_size = last_size/3;
+
+        if (this_size%3 != 0) {
+            // Next smallest comms have no factors of 3. Must be only
+            // factors of two, and we have done that.
+            break;
+        }
+
+        // By simple factoring, we can split the last communicator into one
+        // piece a third of its size and another peice 2/3 the size, and
+        // those combined will use all the processes.
+        comm_third = MakeCommSubset(this_size, 0);
+        comm_two_thirds = MakeCommSubset(2*this_size, this_size);
+
+        icetDestroyContext(old_context);
+        if (last_rank < this_size) {
+            icetCreateContext(comm_third);
+            comm_third->Destroy(comm_third);
+            if (this_size%2 == 0) {
+                // If this size already has a factor of two, we can drop it.
+                // See the description above.
+                break;
+            }
+        } else {
+            icetCreateContext(comm_two_thirds);
+            comm_two_thirds->Destroy(comm_two_thirds);
+            this_size *= 2;
+        }
+
+        if (this_size < min_size) {
+            // Group has gotten too small to handle these tiles.
+            break;
+        }
+
+        result = SimpleTimingDoParameterStudies();
+        if (result != TEST_PASSED) { worst_result = result; }
+    }
+
+    icetDestroyContext(icetGetContext());
+    icetSetContext(original_context);
+
+    return worst_result;
+}
+
+static int SimpleTimingDoScalingStudyRandom()
+{
+    IceTInt size;
+    IceTInt rank;
+    IceTInt min_size = g_num_tiles_x*g_num_tiles_y;
+    IceTContext original_context = icetGetContext();
+    int worst_result = TEST_PASSED;
+    IceTInt trial;
+    IceTInt *pivots;
+
+    icetGetIntegerv(ICET_NUM_PROCESSES, &size);
+    icetGetIntegerv(ICET_RANK, &rank);
+
+    /* Choose pivot points to bifurcate processes. Do them all at once here
+     * so the psudorandom numbers do not interfear with those choosen during
+     * the rendering. */
+    pivots = malloc(sizeof(IceTInt)*g_num_scaling_study_random);
+    srand(g_seed);
+    for (trial = 0; trial < g_num_scaling_study_random; trial++) {
+        pivots[trial] = rand()%size;
+    }
+
+    for (trial = 0; trial < g_num_scaling_study_random; trial++) {
+        IceTCommunicator left_comm;
+        IceTCommunicator right_comm;
+        IceTInt left_size;
+        IceTInt right_size;
+        IceTInt local_size;
+        int result;
+
+        /* Print out results from last run. */
+        SimpleTimingCollectAndPrintLog();
+
+        left_size = pivots[trial];
+        right_size = size-left_size;
+
+        left_comm = MakeCommSubset(left_size, 0);
+        right_comm = MakeCommSubset(right_size, left_size);
+
+        if (rank < left_size) {
+            icetCreateContext(left_comm);
+            left_comm->Destroy(left_comm);
+            local_size = left_size;
+        } else {
+            icetCreateContext(right_comm);
+            right_comm->Destroy(right_comm);
+            local_size = right_size;
+        }
+
+        if (local_size > min_size) {
+            result = SimpleTimingDoParameterStudies();
+            if (result != TEST_PASSED) { worst_result = result; }
+        }
+
+        icetDestroyContext(icetGetContext());
+        icetSetContext(original_context);
+    }
+
+    free(pivots);
+
+    return worst_result;
+}
+
+static int SimpleTimingDoScalingStudies()
+{
+    int result;
+    if (g_do_scaling_study_factor_2_3) {
+        result = SimpleTimingDoScalingStudyFactor2_3();
+    } else if (g_do_scaling_study_factor_2) {
+        result = SimpleTimingDoScalingStudyFactor2();
+    } else {
+        result = SimpleTimingDoParameterStudies();
+    }
+
+    if (g_num_scaling_study_random > 0) {
+        int new_result = SimpleTimingDoScalingStudyRandom();
+        if (new_result != TEST_PASSED) {
+            result = new_result;
+        }
+    }
+
+    SimpleTimingCollectAndPrintLog();
+    return result;
+}
+
+int SimpleTimingRun()
+{
+    IceTInt rank;
+
+    icetGetIntegerv(ICET_RANK, &rank);
+
+    if (rank == 0) {
+        printf("HEADER,"
+               "num processes,"
+               "multi-tile strategy,"
+               "single-image strategy,"
+               "tiles x,"
+               "tiles y,"
+               "width,"
+               "height,"
+               "zoom,"
+               "transparent,"
+               "interlacing,"
+               "collection,"
+               "dense images,"
+               "max image split,"
+               "frame,"
+               "render time,"
+               "buffer read time,"
+               "buffer write time,"
+               "compress time,"
+               "interlace time,"
+               "blend time,"
+               "draw time,"
+               "composite time,"
+               "collect time,"
+               "bytes sent,"
+               "frame time\n");
+    }
+
+    g_timing_log = NULL;
+    g_timing_log_size = 0;
+
+    return SimpleTimingDoScalingStudies();
 }
 
 int SimpleTiming(int argc, char * argv[])

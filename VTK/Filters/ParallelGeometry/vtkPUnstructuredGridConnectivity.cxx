@@ -14,6 +14,8 @@
  =========================================================================*/
 #include "vtkPUnstructuredGridConnectivity.h"
 
+#if !defined(VTK_LEGACY_REMOVE)
+
 // VTK includes
 #include "vtkBoundingBox.h"
 #include "vtkCell.h"
@@ -93,11 +95,8 @@ struct CommunicationLinks {
       int rank = *rankIter;
       if( this->RcvBuffers.find(rank) != this->RcvBuffers.end() )
         {
-        if(this->RcvBuffers[rank] != NULL)
-          {
-          delete [] this->RcvBuffers[rank];
-          this->RcvBuffers[rank] = NULL;
-          } // END if buffer not null
+        delete [] this->RcvBuffers[rank];
+        this->RcvBuffers[rank] = NULL;
         } // END if buffer entry for rank exists
       } // END for all neighboring ranks
 
@@ -586,6 +585,10 @@ vtkStandardNewMacro(vtkPUnstructuredGridConnectivity);
 //------------------------------------------------------------------------------
 vtkPUnstructuredGridConnectivity::vtkPUnstructuredGridConnectivity()
 {
+  VTK_LEGACY_BODY(
+    vtkPUnstructuredGridConnectivity::vtkPUnstructuredGridConnectivity,
+    "VTK 7.0");
+
  this->InputGrid         = NULL;
  this->GhostedGrid       = NULL;
  this->Controller        = NULL;
@@ -605,21 +608,10 @@ vtkPUnstructuredGridConnectivity::~vtkPUnstructuredGridConnectivity()
     this->GhostedGrid->Delete();
     }
 
-  if( this->AuxiliaryData != NULL )
-    {
-    delete this->AuxiliaryData;
-    }
-
-  if( this->CommLists != NULL )
-    {
-    delete this->CommLists;
-    }
-
-  if( this->GlobalIDFieldName != NULL )
-    {
-    delete [] this->GlobalIDFieldName;
-    this->GlobalIDFieldName = NULL;
-    }
+  delete this->AuxiliaryData;
+  delete this->CommLists;
+  delete [] this->GlobalIDFieldName;
+  this->GlobalIDFieldName = NULL;
 }
 
 //------------------------------------------------------------------------------
@@ -1132,6 +1124,10 @@ void vtkPUnstructuredGridConnectivity::SynchLocalData()
       assert("pre: ncomp must be at lease 1" && (ncomp >= 1) );
 
       vtkIdType ntuples = this->GhostedGrid->GetNumberOfPoints();
+      // ghosted may have more points than input so we can
+      // only safely copy the number of input point values
+      vtkIdType intuples = this->InputGrid->GetNumberOfPoints();
+
       vtkDataArray* ghostedField = NULL;
       if( !targetPD->HasArray(field->GetName()))
         {
@@ -1145,7 +1141,7 @@ void vtkPUnstructuredGridConnectivity::SynchLocalData()
       ghostedField = targetPD->GetArray(field->GetName());
       assert("pre: ghosted field is NULL!" && (ghostedField != NULL) );
       memcpy(ghostedField->GetVoidPointer(0),field->GetVoidPointer(0),
-             ntuples*ncomp*field->GetDataTypeSize());
+             intuples*ncomp*field->GetDataTypeSize());
       } // END if the array is not a global ID field
     } // END for all point data arrays
 
@@ -1156,6 +1152,9 @@ void vtkPUnstructuredGridConnectivity::SynchLocalData()
     int ncomp         = field->GetNumberOfComponents();
     assert("pre: ncomp must be at lease 1" && (ncomp >= 1) );
     vtkIdType ntuples = this->GhostedGrid->GetNumberOfCells();
+    // ghosted may have more points than input so we can
+    // only safely copy the number of input point values
+    vtkIdType intuples = this->InputGrid->GetNumberOfCells();
 
     vtkDataArray* ghostedField = NULL;
     if(!targetCD->HasArray(field->GetName()))
@@ -1171,7 +1170,7 @@ void vtkPUnstructuredGridConnectivity::SynchLocalData()
     ghostedField = targetCD->GetArray(field->GetName());
     assert("pre: ghosted field is NULL!" && (ghostedField != NULL) );
     memcpy(ghostedField->GetVoidPointer(0),field->GetVoidPointer(0),
-           ntuples*ncomp*field->GetDataTypeSize());
+           intuples*ncomp*field->GetDataTypeSize());
     } // END for all cell data arrays
 
   // STEP 4: Finally, mark ghost cells. The ghost cells are marked only
@@ -2057,3 +2056,5 @@ void vtkPUnstructuredGridConnectivity::WriteUnstructuredGrid(
   writer->Update();
   writer->Delete();
 }
+
+#endif //VTK_LEGACY_REMOVE

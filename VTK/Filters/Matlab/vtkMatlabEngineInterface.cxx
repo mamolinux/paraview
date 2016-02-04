@@ -26,9 +26,9 @@
 #include "vtkArray.h"
 #include "engine.h"
 
-#include <stdlib.h>
+#include <cstdlib>
 #include <string>
-#include <vtksys/ios/sstream>
+#include <sstream>
 #include <sys/stat.h>
 #include <string>
 

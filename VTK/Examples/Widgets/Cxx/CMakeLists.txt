@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
+if(POLICY CMP0025)
+  cmake_policy(SET CMP0025 NEW) # CMake 3.0
+endif()
+if(POLICY CMP0053)
+  cmake_policy(SET CMP0053 NEW) # CMake 3.1
+endif()
 
 <<<<<<< HEAD
 PROJECT (Widgets)
@@ -24,7 +30,7 @@ find_package(VTK COMPONENTS
   vtkCommonCore
   vtkFiltersSources
   vtkInteractionWidgets
-  vtkRenderingOpenGL
+  vtkRendering${VTK_RENDERING_BACKEND}
   vtkTestingRendering
 )
 include(${VTK_USE_FILE})
@@ -64,17 +70,13 @@ if(BUILD_TESTING)
 =======
 >>>>>>> upstream/4.1.0+dfsg+1
     set(vtk-example WidgetsExamples)
-    vtk_add_test_cxx(
+    vtk_add_test_cxx(${vtk-example}CxxTests tests
       TestSlider.cxx
       TestSlider2D.cxx
       TestBalloonWidget.cxx
       )
-    vtk_test_cxx_executable(${vtk-example}CxxTests RENDERING_FACTORY)
-<<<<<<< HEAD
->>>>>>> upstream/4.1.0
-=======
->>>>>>> 4.0b
-=======
->>>>>>> upstream/4.1.0+dfsg+1
+    vtk_test_cxx_executable(${vtk-example}CxxTests tests
+      RENDERING_FACTORY
+      )
   endif()
 endif()

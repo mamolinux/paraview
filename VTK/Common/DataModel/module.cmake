@@ -11,10 +11,13 @@ vtk_module(vtkCommonDataModel
     vtkTestingRendering
     vtkInteractionStyle
     vtkCommonExecutionModel
+    vtkFiltersGeneric
     vtkFiltersModeling
     vtkIOGeometry
     vtkIOLegacy
     vtkIOXML
-    vtkRenderingCore
-    vtkRenderingOpenGL
+    vtkTestingGenericBridge
+    vtkRendering${VTK_RENDERING_BACKEND}
+  KIT
+    vtkCommon
   )

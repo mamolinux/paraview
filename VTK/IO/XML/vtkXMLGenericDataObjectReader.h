@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    $RCSfile$
+  Module:    vtkXMLGenericDataObjectReader.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -20,8 +20,8 @@
 // .SECTION See Also
 // vtkGenericDataObjectReader
 
-#ifndef __vtkXMLGenericDataObjectReader_h
-#define __vtkXMLGenericDataObjectReader_h
+#ifndef vtkXMLGenericDataObjectReader_h
+#define vtkXMLGenericDataObjectReader_h
 
 #include "vtkIOXMLModule.h" // For export macro
 #include "vtkXMLDataReader.h"

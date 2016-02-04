@@ -22,8 +22,8 @@
 // is possible because vtkSMProxy keeps track of the order in which properties
 // were added or exposed in a PropertyNamesInOrder vector.
 
-#ifndef __vtkSMOrderedPropertyIterator_h
-#define __vtkSMOrderedPropertyIterator_h
+#ifndef vtkSMOrderedPropertyIterator_h
+#define vtkSMOrderedPropertyIterator_h
 
 #include "vtkPVServerManagerCoreModule.h" //needed for exports
 #include "vtkSMObject.h"
@@ -65,6 +65,11 @@ public:
   // Description:
   // Returns the property at the current iterator position.
   vtkSMProperty* GetProperty();
+
+  // Description:
+  // Returns the XMLLabel for self properties and the exposed name for
+  // sub-proxy properties.
+  const char* GetPropertyLabel();
 
 protected:
   vtkSMOrderedPropertyIterator();
