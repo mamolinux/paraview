@@ -1,3 +1,20 @@
+paraview (5.0.0+dfsg1-1) unstable; urgency=medium
+
+  * [e3b6c88] Imported Upstream version 5.0.0+dfsg1
+  * [97c9d00] Exclude some more files from the source.
+  * [476cd3b] Disable MobileRemoteControl plugin
+  * [40ef100] Add lebxdmf-dev to build-depends.
+  * [f511d89] Update patches, remove applied by upstream.
+  * [b6eeb8e] Update patch description.
+  * [89b2ca9] Update install-files.
+  * [d85222d] Tiny changes in d/rules.
+  * [a6252e2] Use packaged version of some libs instead of embedded.
+  * [bda2d81] Remove doc-base file
+  * [9decaa5] Use DEP3 for utf8-patch.
+  * [d059f30] Update d/copyright.
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 04 Feb 2016 22:51:08 +0100
+
 paraview (4.1.0+dfsg+1-3) unstable; urgency=medium
 
   [ Andreas Cadhalpun ]
