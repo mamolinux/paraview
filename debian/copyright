@@ -25,9 +25,7 @@ Files-Excluded: Web VTK/Examples/GUI/Win32
   VTK/ThirdParty/SixPython
   VTK/ThirdParty/ZopeInterface
   VTK/ThirdParty/mpi4py
-  VTK/ThirdParty/Twisted 
-
-
+  VTK/ThirdParty/Twisted
 
 Files: *
 Copyright: 2000-2005 Kitware Inc. 28 Corporate Drive, Suite 204,
