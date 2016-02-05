@@ -49,7 +49,12 @@ Build-Depends: debhelper (>= 9),
                libjsoncpp-dev,
                libglew-dev,
                libxdmf-dev,
-               libutfcpp-dev
+               libutfcpp-dev,
+               python-autobahn,
+               python-matplotlib,
+               python-mpi4py,
+               python-six,
+               python-twisted
 Standards-Version: 3.9.6
 Vcs-Browser: https://anonscm.debian.org/cgit/debian-science/packages/paraview.git
 Vcs-Git: git://anonscm.debian.org/debian-science/packages/paraview.git
@@ -60,7 +65,11 @@ Architecture: any
 Depends: tcl8.5 | tclsh,
          ${shlibs:Depends},
          ${misc:Depends},
-         python-matplotlib
+         python-matplotlib,
+         python-autobahn,
+         python-mpi4py,
+         python-six,
+         python-twisted
 Recommends: mpi-default-bin,
             paraview-python,
             paraview-doc
