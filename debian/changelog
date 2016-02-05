@@ -1,3 +1,9 @@
+paraview (5.0.0+dfsg1-2) unstable; urgency=medium
+
+  * [5c5f581] Add some more python-deps.
+
+ -- Anton Gladky <gladk@debian.org>  Fri, 05 Feb 2016 09:54:29 +0100
+
 paraview (5.0.0+dfsg1-1) unstable; urgency=medium
 
   * [e3b6c88] Imported Upstream version 5.0.0+dfsg1
