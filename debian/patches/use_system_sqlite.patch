@@ -3,10 +3,10 @@ Author: Anton Gladky <gladk@debian.org>
 Bug-Debian: http://bugs.debian.org/750183
 Last-Update: 2014-06-03
 
-Index: ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteDatabase.cxx
+Index: ParaView-v5.0.1-source/VTK/IO/SQL/vtkSQLiteDatabase.cxx
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/IO/SQL/vtkSQLiteDatabase.cxx
-+++ ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteDatabase.cxx
+--- ParaView-v5.0.1-source.orig/VTK/IO/SQL/vtkSQLiteDatabase.cxx
++++ ParaView-v5.0.1-source/VTK/IO/SQL/vtkSQLiteDatabase.cxx
 @@ -29,7 +29,7 @@
  #include <fstream>
  #include <sstream>
@@ -78,10 +78,10 @@ Index: ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteDatabase.cxx
 -  return vtk_sqlite3_errmsg(this->SQLiteInstance);
 +  return sqlite3_errmsg(this->SQLiteInstance);
  }
-Index: ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteQuery.cxx
+Index: ParaView-v5.0.1-source/VTK/IO/SQL/vtkSQLiteQuery.cxx
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/IO/SQL/vtkSQLiteQuery.cxx
-+++ ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteQuery.cxx
+--- ParaView-v5.0.1-source.orig/VTK/IO/SQL/vtkSQLiteQuery.cxx
++++ ParaView-v5.0.1-source/VTK/IO/SQL/vtkSQLiteQuery.cxx
 @@ -25,7 +25,7 @@
  #include "vtkVariant.h"
  #include "vtkVariantArray.h"
@@ -422,10 +422,10 @@ Index: ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteQuery.cxx
      {
      std::ostringstream errormessage;
      errormessage << "sqlite_clear_bindings returned error: " << status;
-Index: ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteQuery.h
+Index: ParaView-v5.0.1-source/VTK/IO/SQL/vtkSQLiteQuery.h
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/IO/SQL/vtkSQLiteQuery.h
-+++ ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteQuery.h
+--- ParaView-v5.0.1-source.orig/VTK/IO/SQL/vtkSQLiteQuery.h
++++ ParaView-v5.0.1-source/VTK/IO/SQL/vtkSQLiteQuery.h
 @@ -47,7 +47,7 @@
  class vtkSQLiteDatabase;
  class vtkVariant;
@@ -444,20 +444,20 @@ Index: ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteQuery.h
    bool InitialFetch;
    int InitialFetchResult;
    char *LastErrorText;
-Index: ParaView-v5.0.0-source/VTK/ThirdParty/sqlite/CMakeLists.txt
+Index: ParaView-v5.0.1-source/VTK/ThirdParty/sqlite/CMakeLists.txt
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/ThirdParty/sqlite/CMakeLists.txt
-+++ ParaView-v5.0.0-source/VTK/ThirdParty/sqlite/CMakeLists.txt
+--- ParaView-v5.0.1-source.orig/VTK/ThirdParty/sqlite/CMakeLists.txt
++++ ParaView-v5.0.1-source/VTK/ThirdParty/sqlite/CMakeLists.txt
 @@ -1,4 +1,3 @@
  set(vtksqlite_THIRD_PARTY 1)
 -set(vtksqlite_LIBRARIES vtksqlite)
 +set(vtksqlite_LIBRARIES sqlite3)
  vtk_module_export_info()
 -add_subdirectory(vtksqlite)
-Index: ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteDatabase.h
+Index: ParaView-v5.0.1-source/VTK/IO/SQL/vtkSQLiteDatabase.h
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/IO/SQL/vtkSQLiteDatabase.h
-+++ ParaView-v5.0.0-source/VTK/IO/SQL/vtkSQLiteDatabase.h
+--- ParaView-v5.0.1-source.orig/VTK/IO/SQL/vtkSQLiteDatabase.h
++++ ParaView-v5.0.1-source/VTK/IO/SQL/vtkSQLiteDatabase.h
 @@ -49,7 +49,7 @@
  class vtkSQLQuery;
  class vtkSQLiteQuery;

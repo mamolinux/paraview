@@ -2,10 +2,10 @@ Description: Fix python path
 Author: Anton Gladky <gladk@debian.org> 
 Last-Update: 2016-02-03
 
-Index: ParaView-v5.0.0-source/Wrapping/Python/paraview/__init__.py
+Index: ParaView-v5.0.1-source/Wrapping/Python/paraview/__init__.py
 ===================================================================
---- ParaView-v5.0.0-source.orig/Wrapping/Python/paraview/__init__.py
-+++ ParaView-v5.0.0-source/Wrapping/Python/paraview/__init__.py
+--- ParaView-v5.0.1-source.orig/Wrapping/Python/paraview/__init__.py
++++ ParaView-v5.0.1-source/Wrapping/Python/paraview/__init__.py
 @@ -17,6 +17,10 @@ ParaView modules to force backwards comp
    from paraview.simple import *
  """

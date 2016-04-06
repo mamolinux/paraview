@@ -3,10 +3,10 @@ Author: Anton Gladky <gladk@debian.org>
 Bug-Debian: http://bugs.debian.org/750182
 Last-Update: 2014-06-02
 
-Index: ParaView-v5.0.0-source/VTK/ThirdParty/xdmf2/CMakeLists.txt
+Index: ParaView-v5.0.1-source/VTK/ThirdParty/xdmf2/CMakeLists.txt
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/ThirdParty/xdmf2/CMakeLists.txt
-+++ ParaView-v5.0.0-source/VTK/ThirdParty/xdmf2/CMakeLists.txt
+--- ParaView-v5.0.1-source.orig/VTK/ThirdParty/xdmf2/CMakeLists.txt
++++ ParaView-v5.0.1-source/VTK/ThirdParty/xdmf2/CMakeLists.txt
 @@ -1,44 +1,7 @@
  vtk_module_third_party(xdmf2
 -  LIBRARIES vtkxdmf2
@@ -53,10 +53,10 @@ Index: ParaView-v5.0.0-source/VTK/ThirdParty/xdmf2/CMakeLists.txt
 -add_subdirectory(vtkxdmf2)
 -
 -vtk_target(vtkxdmf2 NO_INSTALL)
-Index: ParaView-v5.0.0-source/VTK/ThirdParty/xdmf2/vtk_xdmf2.h.in
+Index: ParaView-v5.0.1-source/VTK/ThirdParty/xdmf2/vtk_xdmf2.h.in
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/ThirdParty/xdmf2/vtk_xdmf2.h.in
-+++ ParaView-v5.0.0-source/VTK/ThirdParty/xdmf2/vtk_xdmf2.h.in
+--- ParaView-v5.0.1-source.orig/VTK/ThirdParty/xdmf2/vtk_xdmf2.h.in
++++ ParaView-v5.0.1-source/VTK/ThirdParty/xdmf2/vtk_xdmf2.h.in
 @@ -15,5 +15,6 @@
  #ifndef vtk_xdmf2_h
  #define vtk_xdmf2_h
@@ -64,10 +64,10 @@ Index: ParaView-v5.0.0-source/VTK/ThirdParty/xdmf2/vtk_xdmf2.h.in
 +# include <Xdmf.h>
  
  #endif
-Index: ParaView-v5.0.0-source/VTK/IO/Xdmf2/CMakeLists.txt
+Index: ParaView-v5.0.1-source/VTK/IO/Xdmf2/CMakeLists.txt
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/IO/Xdmf2/CMakeLists.txt
-+++ ParaView-v5.0.0-source/VTK/IO/Xdmf2/CMakeLists.txt
+--- ParaView-v5.0.1-source.orig/VTK/IO/Xdmf2/CMakeLists.txt
++++ ParaView-v5.0.1-source/VTK/IO/Xdmf2/CMakeLists.txt
 @@ -19,6 +19,3 @@ set_source_files_properties(
    vtkXdmfReaderInternal
      PROPERTIES WRAP_EXCLUDE_PYTHON 1
@@ -75,10 +75,10 @@ Index: ParaView-v5.0.0-source/VTK/IO/Xdmf2/CMakeLists.txt
 -
 -#set(${vtk-module}_NO_HeaderTest 1) # TODO: helper classes and reenable
 -vtk_module_library(vtkIOXdmf2 ${Module_SRCS})
-Index: ParaView-v5.0.0-source/VTK/IO/Xdmf3/CMakeLists.txt
+Index: ParaView-v5.0.1-source/VTK/IO/Xdmf3/CMakeLists.txt
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/IO/Xdmf3/CMakeLists.txt
-+++ ParaView-v5.0.0-source/VTK/IO/Xdmf3/CMakeLists.txt
+--- ParaView-v5.0.1-source.orig/VTK/IO/Xdmf3/CMakeLists.txt
++++ ParaView-v5.0.1-source/VTK/IO/Xdmf3/CMakeLists.txt
 @@ -18,6 +18,3 @@ set_source_files_properties(
    vtkXdmf3SILBuilder
    WRAP_EXCLUDE
@@ -86,11 +86,11 @@ Index: ParaView-v5.0.0-source/VTK/IO/Xdmf3/CMakeLists.txt
 -
 -include_directories(${XdmfCore_INCLUDE_DIRS} ${XdmfDSM_INCLUDE_DIRS})
 -vtk_module_library(vtkIOXdmf3 ${Module_SRCS})
-Index: ParaView-v5.0.0-source/CMake/VTKModules.cmake
+Index: ParaView-v5.0.1-source/CMake/VTKModules.cmake
 ===================================================================
---- ParaView-v5.0.0-source.orig/CMake/VTKModules.cmake
-+++ ParaView-v5.0.0-source/CMake/VTKModules.cmake
-@@ -324,9 +324,6 @@ set(_vtk_modules
+--- ParaView-v5.0.1-source.orig/CMake/VTKModules.cmake
++++ ParaView-v5.0.1-source/CMake/VTKModules.cmake
+@@ -319,9 +319,6 @@ set(_vtk_modules
    #  vtkXMLMultiBlockDataWriter
    #  vtkXMLHierarchicalBoxDataWriter
  

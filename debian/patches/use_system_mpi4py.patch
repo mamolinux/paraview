@@ -2,10 +2,10 @@ Description: use system mpi4py
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2015-03-24
 
-Index: paraview-5.0.0+dfsg1/VTK/Parallel/MPI4Py/CMakeLists.txt
+Index: ParaView-v5.0.1-source/VTK/Parallel/MPI4Py/CMakeLists.txt
 ===================================================================
---- paraview-5.0.0+dfsg1.orig/VTK/Parallel/MPI4Py/CMakeLists.txt
-+++ paraview-5.0.0+dfsg1/VTK/Parallel/MPI4Py/CMakeLists.txt
+--- ParaView-v5.0.1-source.orig/VTK/Parallel/MPI4Py/CMakeLists.txt
++++ ParaView-v5.0.1-source/VTK/Parallel/MPI4Py/CMakeLists.txt
 @@ -18,7 +18,7 @@ if(VTK_USE_SYSTEM_MPI4PY)
      mark_as_advanced(MPI4PY_INCLUDE_DIR)
    endif()
@@ -15,10 +15,10 @@ Index: paraview-5.0.0+dfsg1/VTK/Parallel/MPI4Py/CMakeLists.txt
  endif()
  include_directories("${MPI4PY_INCLUDE_DIR}")
  
-Index: paraview-5.0.0+dfsg1/VTK/Parallel/MPI4Py/module.cmake
+Index: ParaView-v5.0.1-source/VTK/Parallel/MPI4Py/module.cmake
 ===================================================================
---- paraview-5.0.0+dfsg1.orig/VTK/Parallel/MPI4Py/module.cmake
-+++ paraview-5.0.0+dfsg1/VTK/Parallel/MPI4Py/module.cmake
+--- ParaView-v5.0.1-source.orig/VTK/Parallel/MPI4Py/module.cmake
++++ ParaView-v5.0.1-source/VTK/Parallel/MPI4Py/module.cmake
 @@ -5,8 +5,6 @@ if (VTK_WRAP_PYTHON)
      DEPENDS
        vtkParallelMPI
@@ -28,10 +28,10 @@ Index: paraview-5.0.0+dfsg1/VTK/Parallel/MPI4Py/module.cmake
      EXCLUDE_FROM_TCL_WRAPPING
      EXCLUDE_FROM_JAVA_WRAPPING
      KIT
-Index: paraview-5.0.0+dfsg1/ParaViewCore/ClientServerCore/Core/module.cmake
+Index: ParaView-v5.0.1-source/ParaViewCore/ClientServerCore/Core/module.cmake
 ===================================================================
---- paraview-5.0.0+dfsg1.orig/ParaViewCore/ClientServerCore/Core/module.cmake
-+++ paraview-5.0.0+dfsg1/ParaViewCore/ClientServerCore/Core/module.cmake
+--- ParaView-v5.0.1-source.orig/ParaViewCore/ClientServerCore/Core/module.cmake
++++ ParaView-v5.0.1-source/ParaViewCore/ClientServerCore/Core/module.cmake
 @@ -11,9 +11,6 @@ if (PARAVIEW_ENABLE_PYTHON)
  endif ()
  

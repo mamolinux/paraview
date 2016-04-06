@@ -2,10 +2,10 @@ Description: Use system utf8
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2016-02-04
 
-Index: ParaView-v5.0.0-source/VTK/Common/Core/vtkUnicodeString.cxx
+Index: ParaView-v5.0.1-source/VTK/Common/Core/vtkUnicodeString.cxx
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/Common/Core/vtkUnicodeString.cxx
-+++ ParaView-v5.0.0-source/VTK/Common/Core/vtkUnicodeString.cxx
+--- ParaView-v5.0.1-source.orig/VTK/Common/Core/vtkUnicodeString.cxx
++++ ParaView-v5.0.1-source/VTK/Common/Core/vtkUnicodeString.cxx
 @@ -41,7 +41,7 @@ vtkUnicodeString::const_iterator::const_
  
  vtkUnicodeString::value_type vtkUnicodeString::const_iterator::operator*() const
@@ -185,10 +185,10 @@ Index: ParaView-v5.0.0-source/VTK/Common/Core/vtkUnicodeString.cxx
  
    return vtkUnicodeString(from, to);
  }
-Index: ParaView-v5.0.0-source/VTK/IO/Core/vtkUTF8TextCodec.cxx
+Index: ParaView-v5.0.1-source/VTK/IO/Core/vtkUTF8TextCodec.cxx
 ===================================================================
---- ParaView-v5.0.0-source.orig/VTK/IO/Core/vtkUTF8TextCodec.cxx
-+++ ParaView-v5.0.0-source/VTK/IO/Core/vtkUTF8TextCodec.cxx
+--- ParaView-v5.0.1-source.orig/VTK/IO/Core/vtkUTF8TextCodec.cxx
++++ ParaView-v5.0.1-source/VTK/IO/Core/vtkUTF8TextCodec.cxx
 @@ -124,7 +124,7 @@ vtkUnicodeString::value_type vtkUTF8Text
      throw(std::string("End of Input"));
      }
