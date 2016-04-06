@@ -59,8 +59,8 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_BUILD_PLUGIN_AdiosReader:BOOL=ON \
 	-DPARAVIEW_BUILD_PLUGIN_EyeDomeLighting:BOOL=ON \
 	-DPARAVIEW_BUILD_PLUGIN_MobileRemoteControl=OFF \
-	-DEigen_DIR=/usr/include/eigen3
-	
+	-DEigen_DIR=/usr/include/eigen3 \
+	-DPARAVIEW_QT_VERSION=5
   
 override_dh_auto_configure:
 	dh_auto_configure -- $(extra_flags)
