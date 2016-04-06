@@ -95,10 +95,10 @@ include(CMakeDependentOption)
 # Determine ParaView Source Version
 set (PARAVIEW_VERSION_MAJOR 5)
 set (PARAVIEW_VERSION_MINOR 0)
-set (PARAVIEW_VERSION_PATCH 0)
+set (PARAVIEW_VERSION_PATCH 1)
 set (PARAVIEW_VERSION_PATCH_EXTRA)
 set (PARAVIEW_VERSION "5.0")
-set (PARAVIEW_VERSION_FULL "5.0.0")
+set (PARAVIEW_VERSION_FULL "5.0.1")
 
 determine_version(${ParaView_SOURCE_DIR} ${GIT_EXECUTABLE} "PARAVIEW")
 
@@ -218,6 +218,9 @@ option(PARAVIEW_USE_VISITBRIDGE "Build ParaView with VisIt readers." OFF)
 # Xdmf3 is not ON by default since it depends on Boost.
 option(PARAVIEW_ENABLE_XDMF3 "Enable Xdmf3 support (requires Boost)." OFF)
 
+# Enable CGNS support
+option(PARAVIEW_ENABLE_CGNS "Enable the CGNS file reader" OFF)
+
 if (UNIX)
   option(PARAVIEW_ENABLE_FFMPEG "Enable FFMPEG Support." OFF)
 endif()
@@ -277,12 +280,6 @@ if (UNIX)
     "Build ParaView with CosmoTools VTK Extensions" OFF
     "PARAVIEW_USE_MPI" OFF)
   mark_as_advanced(PARAVIEW_ENABLE_COSMOTOOLS)
-
-  cmake_dependent_option(PARAVIEW_ENABLE_CGNS
-  "Enable the CGNS file reader" OFF
-  "PARAVIEW_USE_MPI" OFF)
-  mark_as_advanced(PARAVIEW_ENABLE_CGNS)
-
 endif()
 
 # Is this a 32 bit or 64bit build. Display this in about dialog.

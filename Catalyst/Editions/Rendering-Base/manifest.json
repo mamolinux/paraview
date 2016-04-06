@@ -114,6 +114,7 @@
         { "class": "vtkImageCompressor" },
         { "class": "vtkKdTreeGenerator" },
         { "class": "vtkKdTreeManager" },
+        { "class": "vtkLZ4Compressor" },
         { "class": "vtkMarkSelectedRows" },
         { "class": "vtkMPICompositeManager" },
         { "class": "vtkMultiSliceContextItem" },
@@ -122,6 +123,7 @@
         { "class": "vtkPVAxesWidget" },
         { "class": "vtkPVCenterAxesActor" },
         { "class": "vtkPVDefaultPass" },
+        { "class": "vtkPVDiscretizableColorTransferFunction" },
         { "class": "vtkPVGeometryFilter" },
         { "class": "vtkPVGL2PSExporter" },
         { "class": "vtkPVInteractorStyle" },
@@ -911,6 +913,9 @@
     },
     { "name": "vtkgl2ps",
       "path": "VTK/ThirdParty/gl2ps"
+    },
+    { "name": "vtklz4",
+      "path": "ThirdParty/lz4"
     }
   ],
   "proxies":[
