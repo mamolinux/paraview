@@ -6712,7 +6712,7 @@ array.
       </IntVectorProperty>
       <IntVectorProperty animateable="0"
                          command="SetOutputPointsPrecision"
-                         default_values="0"
+                         default_values="2"
                          name="OutputPointsPrecision"
                          number_of_elements="1"
                          panel_visibility="advanced" >
@@ -8283,8 +8283,7 @@ source.</Documentation>
                         name="input_type">
           <DataType value="vtkDataSet" />
         </DataTypeDomain>
-        <InputArrayDomain attribute_type="any"
-                          name="input_array"
+        <InputArrayDomain name="input_array"
                           number_of_components="3" />
         <Documentation>This property specifies the input to the Stream Tracer
         filter.</Documentation>
