@@ -16,7 +16,7 @@ Files-Excluded: Web VTK/Examples/GUI/Win32
   VTK/ThirdParty/gl2ps/vtkgl2ps
   VTK/ThirdParty/hdf5/vtkhdf5
   VTK/ThirdParty/jpeg/vtkjpeg
-  VKT/ThirdParty/jsoncpp/vtkjsoncpp
+  VTK/ThirdParty/jsoncpp/vtkjsoncpp
   VTK/ThirdParty/libxml2/vtklibxml2
   VTK/ThirdParty/netcdf/vtknetcdf
   VTK/ThirdParty/oggtheora/vtkoggtheora
