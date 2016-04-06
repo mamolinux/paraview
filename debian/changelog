@@ -1,3 +1,14 @@
+paraview (5.0.1+dfsg1-1) unstable; urgency=medium
+
+  * [b3f3619] Use dpkg-buildflags. Should fix reproducibility.
+  * [839465d] Fix typo in d/copyright.
+  * [55f10bf] Imported Upstream version 5.0.1+dfsg1
+  * [8c95453] Refresh patches.
+  * [5d50cf5] Switch to Qt5. (Closes: #784505)
+  * [18c7f23] Apply cme fix dpkg.
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 06 Apr 2016 20:20:29 +0200
+
 paraview (5.0.0+dfsg1-2) unstable; urgency=medium
 
   * [5c5f581] Add some more python-deps.
