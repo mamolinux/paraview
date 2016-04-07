@@ -1,3 +1,9 @@
+paraview (5.0.1+dfsg1-2) unstable; urgency=medium
+
+  * [2a1316c] Add missing build-dependency libqt5sql5-sqlite.
+
+ -- Anton Gladky <gladk@debian.org>  Thu, 07 Apr 2016 19:49:59 +0200
+
 paraview (5.0.1+dfsg1-1) unstable; urgency=medium
 
   * [b3f3619] Use dpkg-buildflags. Should fix reproducibility.
