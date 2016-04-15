@@ -61,6 +61,7 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_BUILD_PLUGIN_EyeDomeLighting:BOOL=ON \
 	-DPARAVIEW_BUILD_PLUGIN_MobileRemoteControl=OFF \
 	-DEigen_DIR=/usr/include/eigen3 \
+	-DPARAVIEW_BUILD_WEB_DOCUMENTATION=ON \
 	-DPARAVIEW_QT_VERSION=4
   
 override_dh_auto_configure:
