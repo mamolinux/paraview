@@ -8,7 +8,7 @@ UPSTREAM_VERSION = $(shell dpkg-parsechangelog | awk '/^Version:/ { sub("-[^-]*$
 	dh $@ --with python2 --parallel
 
 export LD_LIBRARY_PATH+=:$(CURDIR)/debian/paraview/usr/lib/paraview
-export QT_SELECT=qt5
+export QT_SELECT=qt4
 
 CPPFLAGS:=$(shell dpkg-buildflags --get CPPFLAGS)
 CFLAGS:=$(shell dpkg-buildflags --get CFLAGS) $(CPPFLAGS) -Wall -pedantic
@@ -61,7 +61,7 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_BUILD_PLUGIN_EyeDomeLighting:BOOL=ON \
 	-DPARAVIEW_BUILD_PLUGIN_MobileRemoteControl=OFF \
 	-DEigen_DIR=/usr/include/eigen3 \
-	-DPARAVIEW_QT_VERSION=5
+	-DPARAVIEW_QT_VERSION=4
   
 override_dh_auto_configure:
 	dh_auto_configure -- $(extra_flags)

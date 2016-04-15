@@ -7,10 +7,8 @@ Testsuite: autopkgtest
 Priority: extra
 Build-Depends: debhelper (>= 9),
                cmake,
-               qtbase5-dev-tools,
-               qttools5-dev-tools,
-               qttools5-dev,
-               qtbase5-dev,
+               libqt4-dev,
+               qt4-dev-tools,
                libsqlite3-dev,
                libboost-all-dev,
                libavformat-dev,
@@ -45,7 +43,7 @@ Build-Depends: debhelper (>= 9),
                libhdf5-dev,
                hdf5-tools,
                libgl2ps-dev,
-               libqt5webkit5-dev,
+               libqtwebkit-dev,
                libeigen3-dev,
                libnetcdf-dev,
                libnetcdf-cxx-legacy-dev,
@@ -98,7 +96,7 @@ Description: Parallel Visualization Application
 Package: paraview-dev
 Architecture: any
 Section: libdevel
-Depends: qtbase5-dev-tools,
+Depends: qt4-dev-tools,
          ${shlibs:Depends},
          ${misc:Depends},
          paraview (= ${binary:Version}),
