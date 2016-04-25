@@ -1,0 +1,18 @@
+Description: Fix FTBFS on kfreeBSD and hurd
+ also include the linux headers for this arch
+Author: Tobias Frost <tobi@debian.org>
+Bug-Debian: https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=822266
+Last-Update: 2014-04-24
+---
+This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
+--- a/Plugins/CDIReader/cdilib.c
++++ b/Plugins/CDIReader/cdilib.c
+@@ -47,7 +47,7 @@
+ #define _XOPEN_SOURCE 600
+ #endif
+ 
+-#ifdef __linux__ 
++#if defined (__linux__) || defined (__FreeBSD_kernel__) || defined (__GNU__)
+   #include <unistd.h>
+   #include <stdbool.h>
+   #include <sys/types.h>
