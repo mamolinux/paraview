@@ -1,9 +1,8 @@
 Description: fix compilation with gcc-4.9
-Author: Anton Gladky <gladk@debian.org>
-Bug-Debian: http://bugs.debian.org/#746896
+Bug-Debian: https://bugs.debian.org/#746896
 Forwarded: https://github.com/Kitware/VTK/pull/7
+Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2014-05-30
-
 Index: ParaView-v5.1.0/VTK/Filters/ParallelMPI/vtkDistributedDataFilter.cxx
 ===================================================================
 --- ParaView-v5.1.0.orig/VTK/Filters/ParallelMPI/vtkDistributedDataFilter.cxx

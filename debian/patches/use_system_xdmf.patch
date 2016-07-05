@@ -1,8 +1,7 @@
 Description: Use system xdmf
+Bug-Debian: https://bugs.debian.org/750182
 Author: Anton Gladky <gladk@debian.org>
-Bug-Debian: http://bugs.debian.org/750182
 Last-Update: 2014-06-02
-
 Index: ParaView-v5.1.0/VTK/ThirdParty/xdmf2/CMakeLists.txt
 ===================================================================
 --- ParaView-v5.1.0.orig/VTK/ThirdParty/xdmf2/CMakeLists.txt

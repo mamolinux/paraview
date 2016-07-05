@@ -1,8 +1,7 @@
 Description: Use system sqlite
+Bug-Debian: https://bugs.debian.org/750183
 Author: Anton Gladky <gladk@debian.org>
-Bug-Debian: http://bugs.debian.org/750183
 Last-Update: 2014-06-03
-
 Index: ParaView-v5.1.0/VTK/IO/SQL/vtkSQLiteDatabase.cxx
 ===================================================================
 --- ParaView-v5.1.0.orig/VTK/IO/SQL/vtkSQLiteDatabase.cxx
