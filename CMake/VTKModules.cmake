@@ -35,6 +35,12 @@ if (UNIX AND PARAVIEW_ENABLE_COSMOTOOLS)
     )
 endif()
 
+if (NOT WIN32)
+  list(APPEND _vtk_mpi_modules
+    vtkFiltersParallelDIY2
+    )
+endif()
+
 set(_vtk_modules
   # VTK modules which ParaView has a explicity compile
   # time dependency on
@@ -343,6 +349,9 @@ set(_vtk_modules
 
   vtkPVAnimation
   # Needed for animation support.
+
+  vtkPVVTKExtensionsPoints
+  # Needed for SPH filters.
   )
 
 if("${VTK_RENDERING_BACKEND}" STREQUAL "OpenGL")
@@ -350,6 +359,7 @@ if("${VTK_RENDERING_BACKEND}" STREQUAL "OpenGL")
   list(APPEND _vtk_mpi_modules vtkRenderingParallelLIC)
 else()
   list(APPEND _vtk_modules vtkRenderingLICOpenGL2)
+  list(APPEND _vtk_modules vtkDomainsChemistryOpenGL2)
   list(APPEND _vtk_mpi_modules vtkRenderingParallelLIC)
 endif()
 

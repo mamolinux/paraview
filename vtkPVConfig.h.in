@@ -94,5 +94,8 @@
 #cmakedefine PARAVIEW_ENABLE_FFMPEG
 
 #cmakedefine PARAVIEW_USE_PISTON
+#cmakedefine PARAVIEW_USE_OSPRAY
+
+#cmakedefine PARAVIEW_ENABLE_EMBEDDED_DOCUMENTATION
 
 #endif

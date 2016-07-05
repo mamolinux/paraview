@@ -59,7 +59,9 @@ pqTestUtility::pqTestUtility(QObject* p)
   : QObject(p)
 {
   this->PlayingTest = false;
+  this->RecordWithDialog = true;
 
+  this->Filename = "";
   this->File = 0;
   this->FileSuffix = QString();
 
@@ -193,6 +195,12 @@ void pqTestUtility::stopRecords(int value)
 }
 
 //-----------------------------------------------------------------------------
+void pqTestUtility::pauseRecords(bool value)
+{
+  this->Recorder.pause(value);
+}
+
+//-----------------------------------------------------------------------------
 void pqTestUtility::onRecordStopped()
 {
   QTemporaryFile* file = qobject_cast<QTemporaryFile*>(this->File);
@@ -250,6 +258,7 @@ bool pqTestUtility::playTests(const QStringList& filenames)
   bool success = true;
   foreach (QString filename, filenames)
     {
+    this->Filename = filename;
     if(!this->playingTest())
       {
       break;
@@ -280,6 +289,7 @@ bool pqTestUtility::playTests(const QStringList& filenames)
       }
     }
 
+  this->Filename = "";
   this->PlayingTest = false;
   emit this->playbackStopped();
 
@@ -316,25 +326,28 @@ void pqTestUtility::recordTests()
   QObject::connect(&this->Recorder, SIGNAL(stopped()),
                    this, SLOT(onRecordStopped()), Qt::UniqueConnection);
 
-  if (QApplication::activeWindow())
-    {
-    pqRecordEventsDialog* dialog = new pqRecordEventsDialog(&this->Recorder,
-                                          this,
-                                          QApplication::activeWindow());
-    dialog->setAttribute(Qt::WA_QuitOnClose, false);
+  if (this->RecordWithDialog)
+  {
+    if (QApplication::activeWindow())
+      {
+      pqRecordEventsDialog* dialog = new pqRecordEventsDialog(&this->Recorder,
+                                            this,
+                                            QApplication::activeWindow());
+      dialog->setAttribute(Qt::WA_QuitOnClose, false);
 
-    QRect rectApp = QApplication::activeWindow()->geometry();
-    QRect rectDialog(QPoint(rectApp.left(),
-                            rectApp.bottom() - dialog->sizeHint().height()),
-                     QSize(dialog->geometry().width(), dialog->sizeHint().height()));
+      QRect rectApp = QApplication::activeWindow()->geometry();
+      QRect rectDialog(QPoint(rectApp.left(),
+                              rectApp.bottom() - dialog->sizeHint().height()),
+                       QSize(dialog->geometry().width(), dialog->sizeHint().height()));
 
-    dialog->setGeometry(rectDialog);
-    dialog->show();
-    }
-  else
-    {
-    qWarning() << "No acive windows has been found";
-    }
+      dialog->setGeometry(rectDialog);
+      dialog->show();
+      }
+    else
+      {
+      qWarning() << "No active windows has been found";
+      }
+  }
 
   this->Recorder.recordEvents(&this->Translator, observer, this->File, true);
 }
@@ -342,6 +355,7 @@ void pqTestUtility::recordTests()
 //-----------------------------------------------------------------------------
 void pqTestUtility::recordTests(const QString& filename)
 {
+  this->Filename = filename;
   this->File = new QFile(filename);
   QFileInfo info(filename);
   this->FileSuffix = info.completeSuffix();
@@ -491,4 +505,16 @@ QString pqTestUtility::convertFromDataDirectory(const QString& file)
       }
     }
   return filename;
+}
+
+//-----------------------------------------------------------------------------
+bool pqTestUtility::recordWithDialog() const
+{
+  return this->RecordWithDialog;
+}
+
+//-----------------------------------------------------------------------------
+void pqTestUtility::setRecordWithDialog(bool withDialog)
+{
+  this->RecordWithDialog = withDialog;
 }

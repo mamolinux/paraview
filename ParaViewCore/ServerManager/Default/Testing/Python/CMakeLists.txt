@@ -29,6 +29,7 @@ set(PY_TESTS
   PythonPVSimpleSphere.py
   PythonSMTraceTest1.py
   PythonSMTraceTest2.py,NO_VALID
+  PythonTestBenchmark.py,NO_VALID
   PythonAnimationTrack.py
   GhostCellsInMergeBlocks.py
   CellIntegrator.py,NO_VALID
@@ -138,6 +139,7 @@ if (PARAVIEW_USE_MPI AND VTK_MPIRUN_EXE AND NOT WIN32)
     --symmetric)
   paraview_add_test_pvbatch_mpi(
     NO_DATA NO_OUTPUT NO_VALID
+    TestCleanArrays.py
     TestMPI4PY.py
     ParallelPythonImport.py
     )

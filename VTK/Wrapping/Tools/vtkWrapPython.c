@@ -299,6 +299,9 @@ int main(int argc, char *argv[])
   size_t k, m;
   int is_vtkobject;
 
+  /* pre-define a macro to identify the language */
+  vtkParse_DefineMacro("__VTK_WRAP_PYTHON__", 0);
+
   /* get command-line args and parse the header file */
   file_info = vtkParse_Main(argc, argv);
 
@@ -315,9 +318,10 @@ int main(int argc, char *argv[])
     }
 
   /* get the hierarchy info for accurate typing */
-  if (options->HierarchyFileName)
+  if (options->HierarchyFileNames)
     {
-    hinfo = vtkParseHierarchy_ReadFile(options->HierarchyFileName);
+    hinfo = vtkParseHierarchy_ReadFiles(
+      options->NumberOfHierarchyFileNames, options->HierarchyFileNames);
     }
 
   /* get the filename without the extension */

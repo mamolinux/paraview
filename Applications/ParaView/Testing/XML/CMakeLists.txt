@@ -49,6 +49,7 @@ paraview_test_load_data(""
   NE2_ps_bath.png
   non_convex_polygon.vtu
   office.binary.vtk
+  porphyrin.cml
   PropertyLink.pvsm
   quadraticTetra01.vtu
   RectGrid2.vtk
@@ -67,6 +68,7 @@ paraview_test_load_data(""
 
 SET (TESTS_WITHOUT_BASELINES
   ${CMAKE_CURRENT_SOURCE_DIR}/AboutDialog.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/DelimitedTextReader.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/FindWidget.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/OpenHelp.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/ServerConnectDialog.xml
@@ -91,6 +93,7 @@ SET (TESTS_WITH_INLINE_COMPARES
   ${CMAKE_CURRENT_SOURCE_DIR}/LoadStateMultiView.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/LogColorMap.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/MemoryInspectorPanel.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/Molecule.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/NonlinearSubdivisionDisplay.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/QuartilePlot.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/RemoteRendering.xml
@@ -117,6 +120,11 @@ if(PARAVIEW_USE_VISITBRIDGE)
     ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgePFLOTRAN.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgePixie.xml
     ${CMAKE_CURRENT_SOURCE_DIR}/VisItBridgeSamrai.xml)
+endif()
+
+if(PARAVIEW_USE_OSPRAY)
+  list(APPEND TESTS_WITH_BASELINES
+    ${CMAKE_CURRENT_SOURCE_DIR}/OSPRay.xml)
 endif()
 
 # Catalyst-Live tests
@@ -198,6 +206,7 @@ list(APPEND TESTS_WITH_BASELINES
   ${CMAKE_CURRENT_SOURCE_DIR}/AddActiveValuesFromVisibleObjects.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/AnimatePipelineTime.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/AngularPeriodicFilter.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/BagPlots.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/3DWidgetInCustomFilter.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/CalcParens.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Calculator.xml
@@ -234,15 +243,20 @@ list(APPEND TESTS_WITH_BASELINES
   ${CMAKE_CURRENT_SOURCE_DIR}/FieldDataBlocks.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Flow.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Flow2.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/ForceTime.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/Fractal2D.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/FunctionalBagPlots.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/GlyphUseCellCenters.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/ImageVolumeRendering.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/InteractiveSelection.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/InteractiveViewLinkOffscreen.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/InteractiveViewLinkOnscreen.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/InteractiveViewLinkState.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/LoadPartiallyUpdatedStateFiles.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/LoadSaveStateAnimation.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/LoadState.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/MultiBlockAttributes1.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/MultiBlockSingleBlock.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/MultiSliceMultiBlock.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/MultiSliceWavelet.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/NormalGlyphs.xml
@@ -254,9 +268,11 @@ list(APPEND TESTS_WITH_BASELINES
   ${CMAKE_CURRENT_SOURCE_DIR}/Plot3DReader.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PlotEdges2.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PlotEdges.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/PlotMatrixViewArraySelection.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PlotOverTimeAutoApply.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PolygonCellSelection.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PolygonPointSelection.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/PointInterpolator.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/ProbePicking.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PropertyConversion.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/PropertyConversion1.xml
@@ -266,6 +282,7 @@ list(APPEND TESTS_WITH_BASELINES
   ${CMAKE_CURRENT_SOURCE_DIR}/ReadXMLPolyDataFileSeries.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/RectilinearFractal.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/RepresentationSelector.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/RotateCamera90.xml
 #  ${CMAKE_CURRENT_SOURCE_DIR}/SaveAnimationGeometry.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/SaveColorMap.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/SaveCSV.xml
@@ -278,8 +295,11 @@ list(APPEND TESTS_WITH_BASELINES
   ${CMAKE_CURRENT_SOURCE_DIR}/SliceAlongPolyline.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/SliceAlongSpline.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/SolidColorSource.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/SphereSlice.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/SpherePointSource.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/SpreadSheet1.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/SpreadSheet2.xml
+  ${CMAKE_CURRENT_SOURCE_DIR}/SpreadSheet3.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/SPTimeseries.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/SpyPlotHistoryReader.xml
   ${CMAKE_CURRENT_SOURCE_DIR}/SelectionLinkBasic.xml
@@ -321,6 +341,7 @@ if(VTK_USE_LARGE_DATA)
   )
   list(APPEND TESTS_WITH_BASELINES
     ${CMAKE_CURRENT_SOURCE_DIR}/CheckSelectedBlocks.xml
+    ${CMAKE_CURRENT_SOURCE_DIR}/RestoreBlockColorDefaultTransferFunction.xml
     )
 endif()
 
@@ -382,6 +403,10 @@ if (PARAVIEW_USE_MPI)
     )
     set(CGNSReader-5blocks_cgns_DISABLE_CRS TRUE)
   endif()
+
+  # PointInterpolator only works in non-distributed modes.
+  set(PointInterpolator_DISABLE_CRS TRUE)
+  set(PointInterpolator_DISABLE_CS TRUE)
 endif()
 if(PARAVIEW_ENABLE_PYTHON)
   list(APPEND TESTS_WITH_BASELINES
@@ -407,6 +432,7 @@ if(PARAVIEW_ENABLE_PYTHON)
   if (numpy_found)
     list(APPEND TESTS_WITH_BASELINES
       ${CMAKE_CURRENT_SOURCE_DIR}/ExodusModeShapes.xml
+      ${CMAKE_CURRENT_SOURCE_DIR}/ForceTimeDiamond.xml
       ${CMAKE_CURRENT_SOURCE_DIR}/StructuredGridCellBlanking.xml
       ${CMAKE_CURRENT_SOURCE_DIR}/TestFindDataMax.xml)
     list(APPEND TESTS_WITH_INLINE_COMPARES
@@ -574,6 +600,12 @@ IF (PARAVIEW_USE_MPI)
   SET (SpreadSheet1_DISABLE_CS TRUE)
   SET (SpreadSheet1_DISABLE_CRS TRUE)
 
+  # Disabled since the 1 column in spreadsheet view ends up being "Process ID"
+  # which messes up the sorting in this test. Need to extend the testing framework
+  # or fix spreadsheet view for these to work properly.
+  SET (SpreadSheet3_DISABLE_CS TRUE)
+  SET (SpreadSheet3_DISABLE_CRS TRUE)
+
   # The hierchical fractal source is a temporary testing source and it does not
   # create the dataset correctly in parallel. Since it's a testing source, I am
   # just going to disable the test in parallel. We can fix the source when
@@ -588,6 +620,8 @@ IF (PARAVIEW_USE_MPI)
 
   # Selections end up highlighting different set of ID based points in parallel.
   # Hence disable them.
+  set (BagPlots_DISABLE_CS TRUE)
+  set (BagPlots_DISABLE_CRS TRUE)
   set (FunctionalBagPlots_DISABLE_CS TRUE)
   set (FunctionalBagPlots_DISABLE_CRS TRUE)
 
@@ -670,6 +704,10 @@ set (LoadStateMultiView_THRESHOLD 20)
 
 # Selection not supported in CRS and is needed for this test.
 set (ResetToVisibleRange_DISABLE_CRS TRUE)
+
+# Molecules are not supported in client-serve modes, currently.
+set (Molecule_DISABLE_CS TRUE)
+set (Molecule_DISABLE_CRS TRUE)
 
 ##########################################################
 # List of known incompatible tests for Collaboration

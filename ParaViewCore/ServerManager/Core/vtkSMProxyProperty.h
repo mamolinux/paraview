@@ -114,6 +114,7 @@ public:
   // Description:
   // Removes all unchecked proxies.
   virtual void RemoveAllUncheckedProxies();
+  virtual void ClearUncheckedElements() { this->RemoveAllUncheckedProxies(); }
 
   // Description:
   // Returns the number of proxies.
@@ -157,7 +158,6 @@ public:
   // Simply clears the property.
   virtual void ResetToXMLDefaults();
 
-//BTX
 protected:
   vtkSMProxyProperty();
   ~vtkSMProxyProperty();
@@ -212,7 +212,7 @@ protected:
 private:
   vtkSMProxyProperty(const vtkSMProxyProperty&); // Not implemented
   void operator=(const vtkSMProxyProperty&); // Not implemented
-//ETX
+
 };
 
 #endif

@@ -31,9 +31,11 @@
 #include "vtkOpenGLRenderer.h"
 #include "vtkOpenGLShaderCache.h"
 #include "vtkOpenGLVertexArrayObject.h"
+#include "vtkOutputWindow.h"
 #include "vtkRendererCollection.h"
 #include "vtkShaderProgram.h"
 #include "vtkStdString.h"
+#include "vtkStringOutputWindow.h"
 #include "vtkTextureObject.h"
 #include "vtkTextureUnitManager.h"
 #include "vtkUnsignedCharArray.h"
@@ -134,6 +136,9 @@ vtkOpenGLRenderWindow::vtkOpenGLRenderWindow()
   this->OpenGLSupportTested = false;
   this->OpenGLSupportResult = 0;
   this->OpenGLSupportMessage = "Not tested yet";
+
+  this->NumberOfFrameBuffers = 0;
+  this->DepthRenderBufferObject = 0;
 }
 
 // free up memory & close the window
@@ -560,6 +565,23 @@ void vtkOpenGLRenderWindow::InitializeTextureInternalFormats()
     }
 }
 
+void vtkOpenGLRenderWindow::GetOpenGLVersion(int &major, int &minor)
+{
+  int glMajorVersion = 2;
+  int glMinorVersion = 0;
+
+  if (this->Initialized)
+    {
+#if GL_ES_VERSION_2_0 != 1 || GL_ES_VERSION_3_0 == 1
+    glGetIntegerv(GL_MAJOR_VERSION, & glMajorVersion);
+    glGetIntegerv(GL_MINOR_VERSION, & glMinorVersion);
+#endif
+    }
+
+  major = glMajorVersion;
+  minor = glMinorVersion;
+}
+
 void vtkOpenGLRenderWindow::OpenGLInitContext()
 {
   this->ContextCreationTime.Modified();
@@ -576,9 +598,9 @@ void vtkOpenGLRenderWindow::OpenGLInitContext()
       return;
       }
 
-    if (!GLEW_VERSION_3_2)
+    if (!GLEW_VERSION_3_2 && !GLEW_VERSION_3_1)
       {
-      if (!GLEW_VERSION_2_1 || !GLEW_EXT_gpu_shader4)
+      if (!GLEW_EXT_gpu_shader4)
         {
         vtkErrorMacro("GL version 2.1 with the gpu_shader4 extension is not "
         "supported by your graphics driver but is required for the new "
@@ -590,8 +612,8 @@ void vtkOpenGLRenderWindow::OpenGLInitContext()
       vtkWarningMacro(
         "VTK is designed to work with OpenGL version 3.2 but it appears "
         "it has been given a context that does not support 3.2. VTK will "
-        "run in a compatibility mode designed to work with OpenGL 2.1 but "
-        "some features may not work.");
+        "run in a compatibility mode designed to work with earlier versions "
+        "of OpenGL but some features may not work.");
       }
     else
       {
@@ -967,9 +989,6 @@ void vtkOpenGLRenderWindow::DrawPixels(
   this->DrawPixelsTextureObject->Create2DFromRaw(srcWidth, srcHeight,
         numComponents, dataType, data);
   this->DrawPixelsTextureObject->CopyToFrameBuffer(NULL, NULL);
-
-  // This seems to be necessary for the image to show up
-  glFlush();
 }
 
 // very generic call to draw pixel data to a region of the window
@@ -996,9 +1015,6 @@ void vtkOpenGLRenderWindow::DrawPixels(
       dstXmin, dstYmin, dstXmax, dstYmax,
       this->GetSize()[0], this->GetSize()[1],
       NULL, NULL);
-
-  // This seems to be necessary for the image to show up
-  glFlush();
 }
 
 // less generic verison, old API
@@ -1583,9 +1599,6 @@ int vtkOpenGLRenderWindow::SetRGBACharPixelData(int x1, int y1, int x2,
   glDepthMask(GL_TRUE);
   glEnable(GL_DEPTH_TEST);
 
-  // This seems to be necessary for the image to show up
-  glFlush();
-
   glDrawBuffer(buffer);
 
   if (glGetError() != GL_NO_ERROR)
@@ -1817,7 +1830,6 @@ int vtkOpenGLRenderWindow::CreateHardwareOffScreenWindow(int width, int height)
   assert("pre: not_initialized" && !this->OffScreenUseFrameBuffer);
 
   this->CreateAWindow();
-
   this->MakeCurrent();
   this->OpenGLInit();
 
@@ -1882,9 +1894,6 @@ int vtkOpenGLRenderWindow::CreateHardwareOffScreenBuffers(int width, int height,
   int glMajorVersion = 2;
 #if GL_ES_VERSION_2_0 != 1
   glGetIntegerv(GL_MAJOR_VERSION, & glMajorVersion);
-#endif
-  // test for FBO support
-#if GL_ES_VERSION_2_0 != 1
   if (glMajorVersion < 3 &&
     !glewIsSupported("GL_EXT_framebuffer_object") &&
     !glewIsSupported("GL_ARB_framebuffer_object"))
@@ -2238,4 +2247,78 @@ int vtkOpenGLRenderWindow::SetUseOffScreenBuffers(bool offScreen)
 bool vtkOpenGLRenderWindow::GetUseOffScreenBuffers()
 {
   return this->HardwareOffScreenBuffersBind || this->OffScreenRendering;
+}
+
+// ----------------------------------------------------------------------------
+int vtkOpenGLRenderWindow::SupportsOpenGL()
+{
+  if (this->OpenGLSupportTested)
+    {
+    return this->OpenGLSupportResult;
+    }
+
+  vtkOutputWindow *oldOW = vtkOutputWindow::GetInstance();
+  oldOW->Register(this);
+  vtkNew<vtkStringOutputWindow> sow;
+  vtkOutputWindow::SetInstance(sow.Get());
+
+  vtkOpenGLRenderWindow *rw = this->NewInstance();
+  rw->SetDisplayId(this->GetGenericDisplayId());
+  rw->SetOffScreenRendering(1);
+  rw->Initialize();
+  if (rw->GetContextSupportsOpenGL32())
+    {
+    this->OpenGLSupportResult = 1;
+    this->OpenGLSupportMessage =
+      "The system appears to support OpenGL 3.2";
+    }
+
+#ifdef GLEW_OK
+
+  else if (GLEW_VERSION_3_2 || GLEW_VERSION_3_1 || GLEW_EXT_gpu_shader4)
+    {
+    this->OpenGLSupportResult = 1;
+    this->OpenGLSupportMessage =
+      "The system appears to support OpenGL 3.2/3.1 or has 2.1 with the required extension";
+    }
+
+#endif
+
+  if (this->OpenGLSupportResult)
+    {
+    // even if glew thinks we have support we should actually try linking a
+    // shader program to make sure
+    vtkShaderProgram *newShader =
+      rw->GetShaderCache()->ReadyShaderProgram(
+        // simple vert shader
+        "//VTK::System::Dec\n"
+        "attribute vec4 vertexMC;\n"
+        "void main() { gl_Position = vertexMC; }\n",
+        // frag shader that used gl_PrimitiveId
+        "//VTK::System::Dec\n"
+        "//VTK::Output::Dec\n"
+        "void main(void) {\n"
+        "  gl_FragData[0] = vec4(float(gl_PrimitiveID)/100.0,1.0,1.0,1.0);\n"
+        "}\n",
+        // no geom shader
+        "");
+    if (newShader == NULL)
+      {
+      this->OpenGLSupportResult = 0;
+      this->OpenGLSupportMessage =
+        "The system appeared to have OpenGL Support but a test shader program failed to compile and link";
+      }
+    }
+
+  rw->Delete();
+
+  this->OpenGLSupportMessage +=
+    "vtkOutputWindow Text Folows:\n\n" +
+    sow->GetOutput();
+  vtkOutputWindow::SetInstance(oldOW);
+  oldOW->Delete();
+
+  this->OpenGLSupportTested = true;
+
+  return this->OpenGLSupportResult;
 }

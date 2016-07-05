@@ -23,6 +23,7 @@ vtk_tests(BASELINEDIR GenericFiltering DATADIR ${VTK_DATA_ROOT}
 =======
 >>>>>>> upstream/4.1.0+dfsg+1
   otherCreation.cxx,NO_VALID
+  UnitTestGenericGeometryFilter.cxx,NO_VALID,NO_DATA
   )
 
 vtk_test_cxx_executable(${vtk-module}CxxTests tests)

@@ -22,6 +22,7 @@ vtk_add_test_cxx(${vtk-module}CxxTests tests
   TestDijkstraImageGeodesicPath.cxx
   TestDistanceWidget3D.cxx
   TestDistanceWidget.cxx
+  TestFinitePlaneWidget.cxx
   TestFixedSizeHandleRepresentation3D.cxx
   TestFocalPlaneContour.cxx
   TestHandleWidget2D.cxx
@@ -29,8 +30,10 @@ vtk_add_test_cxx(${vtk-module}CxxTests tests
   TestImageActorContourWidget.cxx
   TestImageTracerWidget.cxx
   TestImplicitCylinderWidget.cxx
+  TestImplicitCylinderWidget2.cxx
   TestImplicitPlaneWidget2b.cxx
   TestImplicitPlaneWidget2.cxx
+  TestImplicitPlaneWidget3.cxx
   TestImplicitPlaneWidget2LockNormalToCamera.cxx
   TestImplicitPlaneWidget.cxx
   TestLogoWidgetAlphaBlending.cxx
@@ -63,6 +66,7 @@ vtk_add_test_cxx(${vtk-module}CxxTests tests
   TestSliderWidget.cxx
   TestSplineWidget.cxx
   TestSphereWidgetZoomInOut.cxx
+  TestSphereWidget2CenterCursor.cxx
   TestTextWidget.cxx
 <<<<<<< HEAD
 =======
