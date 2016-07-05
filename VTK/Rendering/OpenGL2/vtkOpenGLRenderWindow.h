@@ -140,10 +140,16 @@ public:
   // Initialize VTK for rendering in a new OpenGL context
   virtual void OpenGLInitContext();
 
-  // Description::
+  // Description:
   // Get if the context includes opengl core profile 3.2 support
   static bool GetContextSupportsOpenGL32();
   void SetContextSupportsOpenGL32(bool val);
+
+  // Description:
+  // Get the major and minor version numbers of the OpenGL context we are using
+  // ala 3.2, 3.3, 4.0, etc... returns 0,0 if opengl has not been initialized
+  // yet
+  void GetOpenGLVersion(int &major, int &minor);
 
   // Description:
   // Return the OpenGL name of the back left buffer.
@@ -271,6 +277,17 @@ public:
   virtual int SetUseOffScreenBuffers(bool offScreen);
   virtual bool GetUseOffScreenBuffers();
 
+  // Description:
+  // Does this render window support OpenGL? 0-false, 1-true
+  virtual int SupportsOpenGL();
+
+  // Description:
+  // Initialize the rendering window.  This will setup all system-specific
+  // resources.  This method and Finalize() must be symmetric and it
+  // should be possible to call them multiple times, even changing WindowId
+  // in-between.  This is what WindowRemap does.
+  virtual void Initialize(void) {};
+
 protected:
   vtkOpenGLRenderWindow();
   ~vtkOpenGLRenderWindow();
@@ -285,8 +302,6 @@ protected:
 
   int TextureInternalFormats[VTK_UNICODE_STRING][3][5];
   void InitializeTextureInternalFormats();
-
-  long OldMonitorSetting;
 
   std::map<const vtkTextureObject *, int> TextureResourceIds;
 

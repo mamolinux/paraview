@@ -31,7 +31,11 @@ public:
   vtkTypeMacro(vtkThickenLayeredCells, vtkUnstructuredGridAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent);
 
-//BTX
+  // Description:
+  // Enable/disable thickening.
+  vtkSetMacro(EnableThickening, bool);
+  vtkGetMacro(EnableThickening, bool);
+
 protected:
   vtkThickenLayeredCells();
   ~vtkThickenLayeredCells();
@@ -40,10 +44,11 @@ protected:
     vtkInformationVector** inputVector,
     vtkInformationVector* outputVector);
 
+  bool EnableThickening;
 private:
   vtkThickenLayeredCells(const vtkThickenLayeredCells&); // Not implemented.
   void operator=(const vtkThickenLayeredCells&); // Not implemented.
-//ETX
+
 };
 
 #endif

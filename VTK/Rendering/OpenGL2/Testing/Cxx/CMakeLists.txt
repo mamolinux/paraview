@@ -1,10 +1,12 @@
 vtk_add_test_cxx(${vtk-module}CxxTests tests
   TestAppleBug.cxx
   TestDepthOfFieldPass.cxx
+  TestDepthPeelingPass.cxx
   TestLightingMapLuminancePass.cxx
   TestLightingMapNormalsPass.cxx
   TestPointGaussianMapper.cxx
   TestPointGaussianMapperOpacity.cxx
+  TestPointFillPass.cxx
   TestSetZBuffer.cxx
   TestUserShader.cxx
   TestUserShader2.cxx

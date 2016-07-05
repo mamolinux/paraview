@@ -17,6 +17,7 @@
 #include "vtkCommand.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
+#include "vtkPVInstantiator.h"
 #include "vtkPVProxyDefinitionIterator.h"
 #include "vtkPVXMLElement.h"
 #include "vtkSmartPointer.h"
@@ -26,6 +27,7 @@
 #include "vtkSMPropertyIterator.h"
 #include "vtkSMPropertyLink.h"
 #include "vtkSMProxyDefinitionManager.h"
+#include "vtkSMProxyInitializationHelper.h"
 #include "vtkSMProxyIterator.h"
 #include "vtkSMProxyListDomain.h"
 #include "vtkSMProxyProperty.h"
@@ -223,10 +225,6 @@ void vtkSMParaViewPipelineController::RegisterProxiesForProxyListDomains(
     for (unsigned int cc=0, max=pld->GetNumberOfProxies(); cc < max; cc++)
       {
       vtkSMProxy* plproxy = pld->GetProxy(cc);
-
-      // Handle proxy-list hints.
-      this->ProcessProxyListProxyHints(proxy, plproxy);
-
       this->PostInitializeProxy(plproxy);
       pxm->RegisterProxy(groupname.c_str(), iter->GetKey(), plproxy);
       }
@@ -305,76 +303,6 @@ bool vtkSMParaViewPipelineController::SetupGlobalPropertiesLinks(vtkSMProxy* pro
       }
     }
   return true;
-}
-
-namespace vtkSMParaViewPipelineControllerNS
-{
-  //---------------------------------------------------------------------------
-  class vtkSMLinkObserver : public vtkCommand
-  {
-public:
-  vtkWeakPointer<vtkSMProperty> Output;
-  typedef vtkCommand Superclass;
-  virtual const char* GetClassNameInternal() const
-    { return "vtkSMLinkObserver"; }
-  static vtkSMLinkObserver* New()
-    {
-    return new vtkSMLinkObserver();
-    }
-  virtual void Execute(vtkObject* caller, unsigned long event, void* calldata)
-    {
-    (void)event;
-    (void)calldata;
-    vtkSMProperty* input = vtkSMProperty::SafeDownCast(caller);
-    if (input && this->Output)
-      {
-      // this will copy both checked and unchecked property values.
-      this->Output->Copy(input);
-      }
-    }
-
-  static void LinkProperty(vtkSMProperty* input,
-    vtkSMProperty* output)
-    {
-    if (input && output)
-      {
-      vtkSMLinkObserver* observer = vtkSMLinkObserver::New();
-      observer->Output = output;
-      input->AddObserver(vtkCommand::PropertyModifiedEvent, observer);
-      input->AddObserver(vtkCommand::UncheckedPropertyModifiedEvent, observer);
-      observer->FastDelete();
-      output->Copy(input);
-      }
-    }
-  };
-
-}
-
-//----------------------------------------------------------------------------
-void vtkSMParaViewPipelineController::ProcessProxyListProxyHints(
-  vtkSMProxy* parent, vtkSMProxy* plproxy)
-{
-  vtkPVXMLElement* proxyListElement = plproxy->GetHints()?
-    plproxy->GetHints()->FindNestedElementByName("ProxyList") : NULL;
-  if (!proxyListElement)
-    {
-    return;
-    }
-  for (unsigned int cc=0, max = proxyListElement->GetNumberOfNestedElements();
-    cc < max; ++cc)
-    {
-    vtkPVXMLElement* child = proxyListElement->GetNestedElement(cc);
-    if (child && child->GetName() && strcmp(child->GetName(), "Link") == 0)
-      {
-      const char* name = child->GetAttribute("name");
-      const char* linked_with = child->GetAttribute("with_property");
-      if (name && linked_with)
-        {
-        vtkSMParaViewPipelineControllerNS::vtkSMLinkObserver::LinkProperty(
-          parent->GetProperty(linked_with), plproxy->GetProperty(name));
-        }
-      }
-    }
 }
 
 //----------------------------------------------------------------------------
@@ -1076,6 +1004,10 @@ bool vtkSMParaViewPipelineController::PostInitializeProxy(vtkSMProxy* proxy)
   // ensure everything is up-to-date.
   proxy->UpdateVTKObjects();
 
+  // If InitializationHelper is specified for the proxy. Use it
+  // for extra initialization.
+  this->ProcessInitializationHelper(proxy, ts);
+
   // FIXME: need to figure out how we should really deal with this.
   // We don't reset properties on custom filter.
   if (!proxy->IsA("vtkSMCompoundSourceProxy"))
@@ -1340,6 +1272,29 @@ void vtkSMParaViewPipelineController::HandleLZ4Issue(vtkSMProxy* renderViewSetti
     "Remote rendering that uses translucent surfaces or volumes will have artifacts "
     "with SQUIRT. Switch to zlib or no compression to avoid those, if needed.");
   renderViewSettings->UpdateVTKObjects();
+}
+
+//----------------------------------------------------------------------------
+void vtkSMParaViewPipelineController::ProcessInitializationHelper(
+  vtkSMProxy* proxy, unsigned long initializationTimeStamp)
+{
+  vtkPVXMLElement* hints = proxy->GetHints();
+  for (unsigned int cc=0, max=(hints?hints->GetNumberOfNestedElements():0); cc < max; ++cc)
+    {
+    vtkPVXMLElement* child = hints->GetNestedElement(cc);
+    if (child &&
+        strcmp(child->GetName(), "InitializationHelper") == 0 &&
+        child->GetAttribute("class") != NULL)
+      {
+      const char* className = child->GetAttribute("class");
+      vtkSmartPointer<vtkObject> obj;
+      obj.TakeReference(vtkPVInstantiator::CreateInstance(className));
+      if (vtkSMProxyInitializationHelper* helper = vtkSMProxyInitializationHelper::SafeDownCast(obj))
+        {
+        helper->PostInitializeProxy(proxy, child, initializationTimeStamp);
+        }
+      }
+    }
 }
 
 //----------------------------------------------------------------------------

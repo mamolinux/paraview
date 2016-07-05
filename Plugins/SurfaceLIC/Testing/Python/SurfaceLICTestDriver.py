@@ -14,7 +14,7 @@ rw = vtk.vtkRenderWindow()
 rw.Render()
 
 if opengl2:
-    mapper = vtk.vtkSurfaceLICMapper()
+    mapper = vtk.vtkCompositeSurfaceLICMapper()
     ok = mapper.IsSupported(rw)
     print
     print 'SurfaceLIC %s Supported by the OpenGL drivers\n'%\
@@ -22,7 +22,7 @@ if opengl2:
     del mapper
 else:
     em = rw.GetExtensionManager()
-    painter = vtk.vtkRenderingLIC.vtkSurfaceLICPainter()
+    painter = vtk.vtkSurfaceLICPainter()
     ok = painter.IsSupported(rw)
     print
     print 'SurfaceLIC %s Supported by:\n  %s\n  %s\n  %s\n'%(

@@ -52,7 +52,12 @@ public:
   // Each loaded vtkObjectFactory will be asked in the order
   // the factory was in the VTK_AUTOLOAD_PATH.  After the
   // first factory returns the object no other factories are asked.
-  static vtkObject* CreateInstance(const char* vtkclassname);
+  // If the requested class is abstract, set isAbstract to true. Otherwise
+  // it is assumed that an instance of 'vtkclassname' will be instantiated
+  // by the caller when no override is found.
+  VTK_NEWINSTANCE
+  static vtkObject* CreateInstance(const char* vtkclassname,
+                                   bool isAbstract = false);
 
   // Description:
   // Call vtkDebugLeaks::ConstructClass if necessary. Does not attempt
@@ -176,11 +181,9 @@ public:
   // This returns the path to a dynamically loaded factory.
   vtkGetStringMacro(LibraryPath);
 
-  //BTX
   typedef vtkObject* (*CreateFunction)();
-  //ETX
+
 protected:
-  //BTX
 
   // Description:
   // Register object creation information with the factory.
@@ -190,9 +193,6 @@ protected:
                         int enableFlag,
                         CreateFunction createFunction);
 
-  //ETX
-
-
   // Description:
   // This method is provided by sub-classes of vtkObjectFactory.
   // It should create the named vtk object or return 0 if that object
@@ -201,7 +201,7 @@ protected:
 
   vtkObjectFactory();
   ~vtkObjectFactory();
-  //BTX
+
   struct OverrideInformation
   {
     char* Description;
@@ -209,7 +209,7 @@ protected:
     int EnabledFlag;
     CreateFunction CreateCallback;
   };
-  //ETX
+
   OverrideInformation* OverrideArray;
   char** OverrideClassNames;
   int SizeOverrideArray;
@@ -284,7 +284,7 @@ vtkObjectFactory* vtkLoad()                     \
 
 // Macro to implement the body of the object factory form of the New() method.
 #define VTK_OBJECT_FACTORY_NEW_BODY(thisClass) \
-  vtkObject* ret = vtkObjectFactory::CreateInstance(#thisClass); \
+  vtkObject* ret = vtkObjectFactory::CreateInstance(#thisClass, false); \
   if(ret) \
     { \
     return static_cast<thisClass*>(ret); \
@@ -295,7 +295,7 @@ vtkObjectFactory* vtkLoad()                     \
 // method, i.e. an abstract base class that can only be instantiated if the
 // object factory overrides it.
 #define VTK_ABSTRACT_OBJECT_FACTORY_NEW_BODY(thisClass) \
-  vtkObject* ret = vtkObjectFactory::CreateInstance(#thisClass); \
+  vtkObject* ret = vtkObjectFactory::CreateInstance(#thisClass, true); \
   if(ret) \
     { \
     return static_cast<thisClass*>(ret); \

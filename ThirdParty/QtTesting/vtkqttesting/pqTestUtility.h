@@ -57,7 +57,10 @@ class pqEventSource;
 class QTTESTING_EXPORT pqTestUtility : public QObject
 {
   Q_OBJECT
-
+  /// This property controls whether the RecordEventsDialog is opened when
+  /// recording events.
+  /// True by default.
+  Q_PROPERTY(bool recordWithDialog READ recordWithDialog WRITE setRecordWithDialog)
 public:
   pqTestUtility(QObject* parent = 0);
   ~pqTestUtility();
@@ -126,12 +129,20 @@ public:
   /// give a filename convert from one of the data directories
   QString convertFromDataDirectory(const QString& file);
 
+  // Get current test filname if any
+  const QString& filename() const {return this->Filename;};
+
+  /// True if a dialog is opened when recording, false otherwise
+  bool recordWithDialog() const;
+  /// Set whether a dialog is opened when recording.
+  void setRecordWithDialog(bool withDialog);
 public slots:
   bool playTests(const QString& filename);
   void openPlayerDialog();
 
   void stopTests();
   void stopRecords(int value);
+  void pauseRecords(bool value);
 
   void onRecordStopped();
 
@@ -152,7 +163,9 @@ protected:
   pqEventPlayer       Player;
   pqEventTranslator   Translator;
   bool                PlayingTest;
+  bool                RecordWithDialog;
 
+  QString             Filename;
   QIODevice*          File;
   QString             FileSuffix;
 

@@ -28,19 +28,7 @@
 #  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 #==========================================================================
-cmake_minimum_required(VERSION 2.8.8 FATAL_ERROR)
-
-# Link to Qt5's WinMain automatically (in executables).
-if (POLICY CMP0020)
-  cmake_policy(SET CMP0020 NEW)
-endif ()
-
-# Set a consistent MACOSX_RPATH default across all CMake versions.
-# When CMake 2.8.12 is required, change this default to 1.
-# When CMake 3.0.0 is required, remove this block (see CMP0042).
-if(NOT DEFINED CMAKE_MACOSX_RPATH)
-  set(CMAKE_MACOSX_RPATH 0)
-endif()
+cmake_minimum_required(VERSION 3.5)
 
 project(ParaView)
 
@@ -93,13 +81,10 @@ include(CMakeDependentOption)
 # Setup ParaView Environment
 #------------------------------------------------------------------------------
 # Determine ParaView Source Version
-set (PARAVIEW_VERSION_MAJOR 5)
-set (PARAVIEW_VERSION_MINOR 0)
-set (PARAVIEW_VERSION_PATCH 1)
-set (PARAVIEW_VERSION_PATCH_EXTRA)
-set (PARAVIEW_VERSION "5.0")
-set (PARAVIEW_VERSION_FULL "5.0.1")
-
+# Hardcoded version variables are readin from a separate file. This makes it
+# easier to have a script to update version numbers automatically.
+file(STRINGS version.txt version_txt)
+extract_version_components("${version_txt}" "PARAVIEW")
 determine_version(${ParaView_SOURCE_DIR} ${GIT_EXECUTABLE} "PARAVIEW")
 
 # Setup some cross compiling related things.
@@ -213,6 +198,7 @@ option(PARAVIEW_BUILD_QT_GUI "Enable ParaView Qt-based client" ON)
 option(PARAVIEW_USE_DAX "Build ParaView with Dax many-core filters" OFF)
 option(PARAVIEW_USE_MPI "Enable MPI support for parallel computing" OFF)
 option(PARAVIEW_USE_PISTON "Build ParaView with Piston GPGPU filters" OFF)
+option(PARAVIEW_USE_OSPRAY "Build ParaView with OSPRay Ray Traced rendering" OFF)
 option(PARAVIEW_USE_VISITBRIDGE "Build ParaView with VisIt readers." OFF)
 
 # Xdmf3 is not ON by default since it depends on Boost.
@@ -257,6 +243,14 @@ cmake_dependent_option(PARAVIEW_USE_QTWEBKIT
   "Use Qt WebKit components as needed." OFF
   "PARAVIEW_ENABLE_QT_SUPPORT" OFF)
 mark_as_advanced(PARAVIEW_USE_QTWEBKIT)
+
+# This option controls the behavior of the build_help_project function.  If it is
+# on then the .qch file will be generated, if not then the function does nothing.
+cmake_dependent_option(PARAVIEW_ENABLE_EMBEDDED_DOCUMENTATION 
+       "Build the ParaView help menu documentation for ParaView and its plugins" ON
+       "PARAVIEW_BUILD_QT_GUI" ON)
+mark_as_advanced(PARAVIEW_ENABLE_EMBEDDED_DOCUMENTATION)
+
 
 # If PARAVIEW_BUILD_QT_GUI is OFF, provide an option to the user to turn other command line
 # executables ON/OFF.
@@ -329,9 +323,7 @@ if (APPLE AND PARAVIEW_DO_UNIX_STYLE_INSTALLS)
     # same place as ParaView's binaries.
     set(CMAKE_INSTALL_NAME_DIR "${PARAVIEW_CUSTOM_INSTALL_NAME_DIR}/${VTK_INSTALL_LIBRARY_DIR}")
   else ()
-    # Set CMAKE_INSTALL_NAME_DIR to point to the libraries directory relative
-    # to the executable.
-    set(CMAKE_INSTALL_NAME_DIR "@executable_path/../${VTK_INSTALL_LIBRARY_DIR}")
+    set(CMAKE_INSTALL_NAME_DIR "@rpath/")
   endif ()
 
   # ensure that we don't build forwarding executables on apple.
@@ -471,10 +463,8 @@ if (PARAVIEW_ENABLE_QT_SUPPORT)
     set (Qt5_FIND_COMPONENTS
       Help
       Network
-      Test
       UiTools
-      Widgets
-      Xml)
+      Widgets)
     if(PARAVIEW_USE_QTWEBKIT)
       list(APPEND Qt5_FIND_COMPONENTS WebKitWidgets)
     endif()
@@ -627,6 +617,10 @@ include(vtkModuleMacros)
 include(ParaViewMacros)
 
 #----------------------------------------------------------------------------------
+# Use consistent compiler flags in ParaView and VTK.
+include(vtkDetermineCompilerFlags)
+
+#----------------------------------------------------------------------------------
 list (APPEND PARAVIEW_MODULE_ROOTS
              ThirdParty
              Utilities
@@ -739,7 +733,9 @@ if (PARAVIEW_ENABLE_PYTHON AND PARAVIEW_ENABLE_CATALYST)
 
   list(APPEND VTK_PYTHON_MODULES ${vtk-module})
   set(vtkPVPythonCatalyst_HEADERS vtkCPPythonScriptPipeline)
-  vtk_add_python_wrapping(${vtk-module})
+  vtk_add_python_wrapping(${vtk-module} pv_wrapping_sources)
+  vtk_add_python_wrapping_library(${vtk-module} pv_wrapping_sources ${vtk-module})
+
   if (BUILD_TESTING)
     set (_test_module_name "${vtk-module}-Test-Cxx")
     add_subdirectory(

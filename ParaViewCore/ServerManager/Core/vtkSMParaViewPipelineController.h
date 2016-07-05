@@ -210,7 +210,6 @@ public:
   // For a given proxy returns the name of the group used for helper proxies.
   static vtkStdString GetHelperProxyGroupName(vtkSMProxy*);
 
-//BTX
 protected:
   vtkSMParaViewPipelineController();
   ~vtkSMParaViewPipelineController();
@@ -242,15 +241,15 @@ protected:
   virtual bool UnRegisterDependencies(vtkSMProxy* proxy);
 
   // Description:
-  // Proxies in proxy-list domains can have hints that are used to setup
-  // property-links to ensure that those proxies get appropriate domains.
-  virtual void ProcessProxyListProxyHints(vtkSMProxy* parent, vtkSMProxy* proxyFromDomain);
-
-  // Description:
   // Returns the initialization timestamp for the proxy, if available. Useful
   // for subclasses to determine which properties were modified since
   // initialization.
   unsigned long GetInitializationTime(vtkSMProxy*);
+
+  // Description:
+  // Proxies can specify custom initialization using XML hints. This method
+  // calls those initialization helpers, if any.
+  void ProcessInitializationHelper(vtkSMProxy*, unsigned long initializationTimeStamp);
 private:
   vtkSMParaViewPipelineController(const vtkSMParaViewPipelineController&); // Not implemented
   void operator=(const vtkSMParaViewPipelineController&); // Not implemented
@@ -266,7 +265,7 @@ private:
 
   class vtkInternals;
   vtkInternals* Internals;
-//ETX
+
 };
 
 #endif

@@ -66,6 +66,9 @@ private Q_SLOTS:
 
   void testRecordComplexClick();
 
+  void testRecordCheckMouseClick();
+  void testRecordCheckMouseClick_data();
+
 private:
   QDoubleSpinBox*     DoubleSpinBox;
 
@@ -230,19 +233,24 @@ void pqDoubleSpinBoxEventTranslatorTester::testRecordKeyBoardClick_data()
   QTest::addColumn<QString>("recordEmitted");
 
   QTest::newRow("33.5") << QString::number(33.5)
-                        << QString("%1#%2#%3#")
+                        << QString("%1#%2#%3#%4#%5#%6#%7#")
                            .arg(QString("doubleSpinBoxTest, set_double, 3"),
+                                QString("doubleSpinBoxTest, set_double, 3"),
                                 QString("doubleSpinBoxTest, set_double, 33"),
+                                QString("doubleSpinBoxTest, set_double, 33"),
+                                QString("doubleSpinBoxTest, key, 46"),
+                                QString("doubleSpinBoxTest, set_double, 33.5"),
                                 QString("doubleSpinBoxTest, set_double, 33.5"));
   QTest::newRow("-5.23") << QString::number(-5.23)
-                     << QString("%1#%2#%3#")
-                        .arg(QString("doubleSpinBoxTest, set_double, -5"),
+                     << QString("%1#%2#%3#%4#%5#%6#%7#%8#")
+                        .arg(QString("doubleSpinBoxTest, key, 45"),
+                             QString("doubleSpinBoxTest, set_double, -5"),
+                             QString("doubleSpinBoxTest, set_double, -5"),
+                             QString("doubleSpinBoxTest, key, 46"),
                              QString("doubleSpinBoxTest, set_double, -5.2"),
+                             QString("doubleSpinBoxTest, set_double, -5.2"),
+                             QString("doubleSpinBoxTest, set_double, -5.23"),
                              QString("doubleSpinBoxTest, set_double, -5.23"));
-  QTest::newRow("aa") << QString("aa")
-                      << QString();
-  QTest::newRow("2.aa") << QString("2.aa")
-                        << QString("doubleSpinBoxTest, set_double, 2#");
 }
 
 // ----------------------------------------------------------------------------
@@ -256,8 +264,13 @@ void pqDoubleSpinBoxEventTranslatorTester::testRecordComplexClick()
 
   this->DoubleSpinBox->clear();
   QTest::keyClicks(this->DoubleSpinBox, QString::number(-5.25));
+  recordExpected.append(QString("doubleSpinBoxTest, key, 45#"));
   recordExpected.append(QString("doubleSpinBoxTest, set_double, -5#"));
+  recordExpected.append(QString("doubleSpinBoxTest, set_double, -5#"));
+  recordExpected.append(QString("doubleSpinBoxTest, key, 46#"));
   recordExpected.append(QString("doubleSpinBoxTest, set_double, -5.2#"));
+  recordExpected.append(QString("doubleSpinBoxTest, set_double, -5.2#"));
+  recordExpected.append(QString("doubleSpinBoxTest, set_double, -5.25#"));
   recordExpected.append(QString("doubleSpinBoxTest, set_double, -5.25#"));
 
   QTest::mouseClick(this->DoubleSpinBox, Qt::LeftButton, Qt::NoModifier,
@@ -290,8 +303,34 @@ void pqDoubleSpinBoxEventTranslatorTester::testRecordComplexClick()
 
   QTest::keyClicks(this->DoubleSpinBox, QString::number(0));
   recordExpected.append(QString("doubleSpinBoxTest, set_double, 0#"));
+  recordExpected.append(QString("doubleSpinBoxTest, set_double, 0#"));
 
   QCOMPARE(this->EventObserver->Text, recordExpected);
+  this->EventObserver->Text = QString();
+}
+
+// ----------------------------------------------------------------------------
+void pqDoubleSpinBoxEventTranslatorTester::testRecordCheckMouseClick()
+{
+  this->EventObserver->Text = QString();
+  this->DoubleSpinBox->clear();
+  this->DoubleSpinBox->setValue(17.17);
+  this->TestUtility->recorder()->check(true);
+
+  QFETCH(QString, recordEmitted);
+  QTest::mouseClick(this->DoubleSpinBox, Qt::LeftButton);
+  QCOMPARE(this->EventObserver->Text, recordEmitted);
+  this->EventObserver->Text = QString();
+}
+
+// ----------------------------------------------------------------------------
+void pqDoubleSpinBoxEventTranslatorTester::testRecordCheckMouseClick_data()
+{
+  QTest::addColumn<QString>("recordEmitted");
+
+  QTest::newRow("Click") << QString("%1#%2#")
+                           .arg(QString("doubleSpinBoxTest, set_double, 17.17"),
+                                QString("Check, doubleSpinBoxTest, value, 17.17"));
 }
 
 // ----------------------------------------------------------------------------

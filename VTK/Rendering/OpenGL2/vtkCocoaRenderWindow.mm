@@ -468,30 +468,6 @@ const char* vtkCocoaRenderWindow::ReportCapabilities()
 }
 
 //----------------------------------------------------------------------------
-int vtkCocoaRenderWindow::SupportsOpenGL()
-{
-#ifdef GLEW_OK
-  this->CreateGLContext();
-  this->MakeCurrent();
-
-  GLenum result = glewInit();
-  bool m_valid = (result == GLEW_OK);
-  if (!m_valid)
-    {
-    return 0;
-    }
-
-  if (GLEW_VERSION_3_2 || (GLEW_VERSION_2_1 && GLEW_EXT_gpu_shader4))
-    {
-    return 1;
-    }
-
-#endif
-
-  return 0;
-}
-
-//----------------------------------------------------------------------------
 int vtkCocoaRenderWindow::IsDirect()
 {
   this->MakeCurrent();
@@ -613,10 +589,6 @@ void vtkCocoaRenderWindow::Frame()
     {
     [(NSOpenGLContext*)this->GetContextId() flushBuffer];
     }
-   else
-    {
-    glFlush();
-    }
 }
 
 //----------------------------------------------------------------------------
@@ -733,7 +705,6 @@ void vtkCocoaRenderWindow::CreateAWindow()
 
     NSWindow* theWindow = nil;
 
-#if MAC_OS_X_VERSION_MIN_REQUIRED >= 1060
     NSScreen *screen = [NSScreen mainScreen];
     if (this->FullScreen && screen)
       {
@@ -753,7 +724,6 @@ void vtkCocoaRenderWindow::CreateAWindow()
       //[theWindow setLevel:NSFloatingWindowLevel];
       }
     else
-#endif
       {
       if ((this->Size[0]+this->Size[1]) == 0)
         {
@@ -901,11 +871,11 @@ void vtkCocoaRenderWindow::CreateGLContext()
     int i = 0;
     NSOpenGLPixelFormatAttribute attribs[20];
 
-#if MAC_OS_X_VERSION_MAX_ALLOWED >= 1070
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 1070
     attribs[i++] = NSOpenGLPFAOpenGLProfile;
     attribs[i++] = NSOpenGLProfileVersion3_2Core;
 #endif
-  //  OSX always preferrs an accelerated context
+  //  OS X always prefers an accelerated context
   //    attribs[i++] = NSOpenGLPFAAccelerated;
     attribs[i++] = NSOpenGLPFADepthSize;
     attribs[i++] = (NSOpenGLPixelFormatAttribute)32;
@@ -956,7 +926,7 @@ void vtkCocoaRenderWindow::CreateGLContext()
       }
     else
       {
-#if defined(MAC_OS_X_VERSION_MIN_REQUIRED) && MAC_OS_X_VERSION_MIN_REQUIRED > MAC_OS_X_VERSION_10_6
+#if MAC_OS_X_VERSION_MIN_REQUIRED >= 1070
       this->SetContextSupportsOpenGL32(true);
 #else
       this->SetContextSupportsOpenGL32(false);

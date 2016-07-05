@@ -1563,7 +1563,7 @@ vtkCell *vtkPolyhedron::GetEdge(int edgeId)
 
   // Return the requested edge
   vtkIdType edge[2];
-  this->Edges->GetTupleValue(edgeId,edge);
+  this->Edges->GetTypedTuple(edgeId,edge);
 
   // Recall that edge tuples are stored in canonical numbering
   for (int i=0; i<2; i++)
@@ -1607,7 +1607,7 @@ int vtkPolyhedron::GenerateEdges()
       if ( this->EdgeTable->IsEdge(edge[0],edge[1]) == (-1) )
         {
         this->EdgeTable->InsertEdge(edge[0],edge[1]);
-        this->Edges->InsertNextTupleValue(edge);
+        this->Edges->InsertNextTypedTuple(edge);
         }
       }
     face += face[0] + 1;
@@ -1998,7 +1998,9 @@ int vtkPolyhedron::CellBoundary(int vtkNotUsed(subId), double pcoords[3],
     {
     if (faceIter.CurrentPolygonSize < 3)
       {
-      continue;
+      vtkErrorMacro("Find a face with " << faceIter.CurrentPolygonSize <<
+        " vertices. Cannot return CellBoundary due to this degenerate case.");
+      break;
       }
 
     vtkPolygon::ComputeNormal(this->Points, faceIter.CurrentPolygonSize,
@@ -2846,7 +2848,6 @@ void vtkPolyhedron::Contour(double value,
   this->ConstructPolyData();
   this->ComputeBounds();
 
-  vtkIdVectorType pointLabelVector;
   if (this->IntersectWithContour(value, 0, pointScalars))
     {
     return;
@@ -2912,9 +2913,6 @@ void vtkPolyhedron::Clip(double value,
 
   // vector to store cell connectivity
   vtkIdVectorType cellVector;
-
-  // vector to store which side of the clip function the polyhedron vertices are
-  vtkIdVectorType pointLabelVector;
 
   // check if polyhedron is all in
   if (this->IntersectWithContour(value, insideOut, pointScalars) == 1)
