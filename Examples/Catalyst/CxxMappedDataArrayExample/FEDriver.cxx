@@ -10,10 +10,10 @@
 // grid. We treat the grid as an unstructured
 // grid even though in the example provided it
 // would be best described as a vtkImageData.
-// Also, the points are stored in an inconsistent
-// manner with respect to the velocity vector.
+// Also, the points and velocity vector are
+// stored in a structure-of-arrays format.
 // This is purposefully done to demonstrate
-// the different approaches for getting data
+// the zero-copy API for getting data
 // into Catalyst. Note that through configuration
 // that the driver can be run without linking
 // to Catalyst.
