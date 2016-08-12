@@ -2,8 +2,10 @@ Description: Use system eigen3 instead of embedded one
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2016-07-05
 
---- paraview-5.1.0+dfsg1.orig/Plugins/SciberQuestToolKit/SciberQuest/EigenConfig.cmake
-+++ paraview-5.1.0+dfsg1/Plugins/SciberQuestToolKit/SciberQuest/EigenConfig.cmake
+Index: ParaView-v5.1.2/Plugins/SciberQuestToolKit/SciberQuest/EigenConfig.cmake
+===================================================================
+--- ParaView-v5.1.2.orig/Plugins/SciberQuestToolKit/SciberQuest/EigenConfig.cmake
++++ ParaView-v5.1.2/Plugins/SciberQuestToolKit/SciberQuest/EigenConfig.cmake
 @@ -6,7 +6,7 @@
  # Copyright 2012 SciberQuest Inc.
  #
