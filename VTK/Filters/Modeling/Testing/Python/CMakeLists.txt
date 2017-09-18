@@ -3,9 +3,14 @@ vtk_add_test_python(
   HyperScalarBar.py
   KlineBottle.py
   TenEllip.py
+  TestAdaptiveSubdivisionFilter.py
   TestBandedContourFilter.py
   TestBandedContourFilter2.py
   TestBoxFunction.py
+  TestContourLoopExtraction.py
+  TestCookieCutter.py
+  TestCookieCutter2.py
+  TestCookieCutter3.py
   TestImageMarchingCubes.py
   TestRibbonAndTube.py
   TestRuledSurface.py

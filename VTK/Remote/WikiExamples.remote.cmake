@@ -6,8 +6,8 @@
 
 # If the environement var WikiExamplesTag exists, use it
 if (NOT DEFINED ENV{WikiExamplesTag})
-  # April 19, 2016
-  set(GIT_TAG 533e7047fc8bbec29cfe82686cd66eec9b94ba0c)
+  # April 5, 2017
+  set(GIT_TAG 82917c9afd5982cfa15e4be561dd708feed28394)
 else()
   set(GIT_TAG $ENV{WikiExamplesTag})
 endif()

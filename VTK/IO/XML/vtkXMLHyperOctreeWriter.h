@@ -12,16 +12,19 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXMLHyperOctreeWriter - Write VTK XML HyperOctree files.
-// .SECTION Description
-// vtkXMLHyperOctreeWriter writes the VTK XML HyperOctree file
-// format.  One HyperOctree input can be written into one file in
-// any number of streamed pieces.  The standard extension for this
-// writer's file format is "vto".  This writer is also used to write a
-// single piece of the parallel file format.
-
-// .SECTION See Also
-// vtkXMLPHyperOctreeWriter
+/**
+ * @class   vtkXMLHyperOctreeWriter
+ * @brief   Write VTK XML HyperOctree files.
+ *
+ * vtkXMLHyperOctreeWriter writes the VTK XML HyperOctree file
+ * format.  One HyperOctree input can be written into one file in
+ * any number of streamed pieces.  The standard extension for this
+ * writer's file format is "vto".  This writer is also used to write a
+ * single piece of the parallel file format.
+ *
+ * @sa
+ * vtkXMLPHyperOctreeWriter
+*/
 
 #ifndef vtkXMLHyperOctreeWriter_h
 #define vtkXMLHyperOctreeWriter_h
@@ -37,34 +40,36 @@ class VTKIOXML_EXPORT vtkXMLHyperOctreeWriter : public vtkXMLWriter
 {
 public:
   vtkTypeMacro(vtkXMLHyperOctreeWriter,vtkXMLWriter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
   static vtkXMLHyperOctreeWriter* New();
 
-  // Description:
-  // Get/Set the writer's input.
+  /**
+   * Get/Set the writer's input.
+   */
   vtkHyperOctree* GetInput();
 
-  // Description:
-  // Get the default file extension for files written by this writer.
-  const char* GetDefaultFileExtension();
+  /**
+   * Get the default file extension for files written by this writer.
+   */
+  const char* GetDefaultFileExtension() VTK_OVERRIDE;
 
 protected:
   vtkXMLHyperOctreeWriter();
-  ~vtkXMLHyperOctreeWriter();
+  ~vtkXMLHyperOctreeWriter() VTK_OVERRIDE;
 
-  const char* GetDataSetName();
+  const char* GetDataSetName() VTK_OVERRIDE;
 
   // specify that we require HyperOctree input
-  virtual int FillInputPortInformation(int port, vtkInformation* info);
+  int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
 
   // The most important method, make the XML file for my input.
-  int WriteData();
+  int WriteData() VTK_OVERRIDE;
 
   // <HyperOctree ...
   int StartPrimElement(vtkIndent);
 
   // ... dim, size, origin>
-  void WritePrimaryElementAttributes(ostream &, vtkIndent);
+  void WritePrimaryElementAttributes(ostream &, vtkIndent) VTK_OVERRIDE;
 
   // Tree Structure
   int WriteTopology(vtkIndent);
@@ -86,8 +91,8 @@ protected:
   OffsetsManagerGroup * CellDataOM;
 
 private:
-  vtkXMLHyperOctreeWriter(const vtkXMLHyperOctreeWriter&);  // Not implemented.
-  void operator=(const vtkXMLHyperOctreeWriter&);  // Not implemented.
+  vtkXMLHyperOctreeWriter(const vtkXMLHyperOctreeWriter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXMLHyperOctreeWriter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

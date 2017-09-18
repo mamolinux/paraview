@@ -12,10 +12,12 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPVCameraAnimationCue
-// .SECTION Description
-// vtkPVCameraAnimationCue is a specialization of the vtkPVKeyFrameAnimationCue suitable
-// for animating cameras from a vtkPVRenderView.
+/**
+ * @class   vtkPVCameraAnimationCue
+ *
+ * vtkPVCameraAnimationCue is a specialization of the vtkPVKeyFrameAnimationCue suitable
+ * for animating cameras from a vtkPVRenderView.
+*/
 
 #ifndef vtkPVCameraAnimationCue_h
 #define vtkPVCameraAnimationCue_h
@@ -33,26 +35,39 @@ class VTKPVANIMATION_EXPORT vtkPVCameraAnimationCue : public vtkPVKeyFrameAnimat
 public:
   static vtkPVCameraAnimationCue* New();
   vtkTypeMacro(vtkPVCameraAnimationCue, vtkPVKeyFrameAnimationCue);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get/Set the render view.
+  //@{
+  /**
+   * Get/Set the render view.
+   */
   void SetView(vtkPVRenderView*);
   vtkGetObjectMacro(View, vtkPVRenderView);
+  //@}
 
-  // Description:
-  // Returns the animated camera, if any.
+  /**
+   * Returns the animated camera, if any.
+   */
   vtkCamera* GetCamera();
 
-  // Description:
-  // Forwarded to vtkPVCameraCueManipulator.
+  /**
+   * Forwarded to vtkPVCameraCueManipulator.
+   */
   void SetMode(int mode);
 
-  virtual void BeginUpdateAnimationValues() {}
-  virtual void SetAnimationValue(int, double){}
-  virtual void EndUpdateAnimationValues();
+  //@{
+  /**
+   * Get/Set the animation timekeeper
+   */
+  vtkGetObjectMacro(TimeKeeper, vtkSMProxy);
+  void SetTimeKeeper(vtkSMProxy*);
+  //@}
 
-  void SetDataSourceProxy(vtkSMProxy *dataSourceProxy);
+  virtual void BeginUpdateAnimationValues() VTK_OVERRIDE {}
+  virtual void SetAnimationValue(int, double) VTK_OVERRIDE {}
+  virtual void EndUpdateAnimationValues() VTK_OVERRIDE;
+
+  void SetDataSourceProxy(vtkSMProxy* dataSourceProxy);
 
 protected:
   vtkPVCameraAnimationCue();
@@ -60,10 +75,11 @@ protected:
 
   vtkPVRenderView* View;
   vtkSMProxy* DataSourceProxy;
-private:
-  vtkPVCameraAnimationCue(const vtkPVCameraAnimationCue&); // Not implemented
-  void operator=(const vtkPVCameraAnimationCue&); // Not implemented
+  vtkSMProxy* TimeKeeper;
 
+private:
+  vtkPVCameraAnimationCue(const vtkPVCameraAnimationCue&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPVCameraAnimationCue&) VTK_DELETE_FUNCTION;
 };
 
 #endif

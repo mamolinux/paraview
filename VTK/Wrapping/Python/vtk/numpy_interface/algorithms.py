@@ -28,6 +28,8 @@ except ImportError:
 
 if sys.hexversion < 0x03000000:
     izip = itertools.izip
+    def next(itr):
+        return itr.next()
 else:
     izip = zip
 
@@ -144,7 +146,11 @@ def _lookup_mpi_type(ntype):
         typecode = 'b'
     else:
         typecode = numpy.dtype(ntype).char
-    return MPI.__TypeDict__[typecode]
+    try:
+        return MPI.__TypeDict__[typecode]
+    except AttributeError:
+        # handle mpi4py 2.0.0
+        return MPI._typedict[typecode]
 
 def _reduce_dims(array, comm):
     from mpi4py import MPI
@@ -211,6 +217,66 @@ def _global_func(impl, array, axis, controller):
             res = res_recv
 
     return res
+
+def bitwise_or(array1, array2):
+    """Implements element by element or (bitwise, | in C/C++) operation.
+    If one of the arrays is a NoneArray, this will return the array
+    that is not NoneArray, treating NoneArray as 0 in the or operation."""
+    if type(array1) == dsa.VTKCompositeDataArray and type(array2) == dsa.VTKCompositeDataArray:
+        res = []
+        for a1, a2 in izip(array1.Arrays, array2.Arrays):
+            l = dsa.reshape_append_ones(a1, a2)
+            res.append(bitwise_or(l[0], l[1]))
+        return dsa.VTKCompositeDataArray(res, dataset = array1.DataSet)
+    elif type(array1) == dsa.VTKCompositeDataArray:
+        res = []
+        for a in array1.Arrays :
+            l = dsa.reshape_append_ones(a, array2)
+            res.append(bitwise_or(l[0], l[1]))
+        return dsa.VTKCompositeDataArray(res, dataset = array1.DataSet)
+    elif array1 is dsa.NoneArray:
+        return array2
+    elif array2 is dsa.NoneArray:
+        return array1
+    else:
+        l = dsa.reshape_append_ones(array1, array2)
+        return numpy.bitwise_or(l[0], l[1])
+
+def make_point_mask_from_NaNs(dataset, array):
+    """This method will create a ghost array corresponding to an
+    input with NaN values. For each NaN value, the output array will
+    have a corresponding value of vtk.vtkDataSetAttributes.HIDDENPOINT.
+    These values are also combined with any ghost values that the
+    dataset may have."""
+    from vtk import vtkDataSetAttributes
+    ghosts = dataset.PointData[vtkDataSetAttributes.GhostArrayName()]
+    return make_mask_from_NaNs(array, ghosts)
+
+def make_cell_mask_from_NaNs(dataset, array):
+    """This method will create a ghost array corresponding to an
+    input with NaN values. For each NaN value, the output array will
+    have a corresponding value of vtk.vtkDataSetAttributes.HIDDENCELL.
+    These values are also combined with any ghost values that the
+    dataset may have."""
+    from vtk import vtkDataSetAttributes
+    ghosts = dataset.CellData[vtkDataSetAttributes.GhostArrayName()]
+    return make_mask_from_NaNs(array, ghosts, True)
+
+def make_mask_from_NaNs(array, ghost_array=dsa.NoneArray, is_cell=False):
+    """This method will create a ghost array corresponding to an
+    input with NaN values. For each NaN value, the output array will
+    have a corresponding value of vtk.vtkDataSetAttributes.HIDDENPOINT or
+    HIDDENCELL is the is_cell argument is true. If an input ghost_array
+    is passed, the array is bitwise_or'ed with it, simply adding
+    the new ghost values to it."""
+    from vtk import vtkDataSetAttributes
+    if is_cell:
+        mask_value = vtkDataSetAttributes.HIDDENCELL
+    else:
+        mask_value = vtkDataSetAttributes.HIDDENPOINT
+
+    return bitwise_or(isnan(array).astype(numpy.uint8) * mask_value,
+        ghost_array)
 
 def sum(array, axis=None, controller=None):
     """Returns the sum of all values along a particular axis (dimension).
@@ -330,7 +396,7 @@ def min(array, axis=None, controller=None):
     return _global_func(MinImpl(), array, axis, controller)
 
 def _global_per_block(impl, array, axis=None, controller=None):
-    if axis > 0:
+    if axis is not None and axis > 0:
         return impl.op()(array, axis=axis, controller=controller)
 
     try:
@@ -399,7 +465,7 @@ def _global_per_block(impl, array, axis=None, controller=None):
         # Now that we know which blocks are shared by more than
         # 1 rank. The ones that have a count of 2 or more.
         reduce_ids = []
-        for _id in xrange(len(id_count)):
+        for _id in range(len(id_count)):
             if id_count[_id] > 1:
                 reduce_ids.append(_id)
 
@@ -446,7 +512,7 @@ def _global_per_block(impl, array, axis=None, controller=None):
             return dsa.NoneArray
 
         # Fill in the reduced values.
-        for i in xrange(to_reduce):
+        for i in range(to_reduce):
             _id = reduce_ids[i]
             success = True
             try:
@@ -504,7 +570,7 @@ def count_per_block(array, axis=None, controller=None):
     - if axis is 0, the number of tuples is returned.
     """
 
-    if axis > 0:
+    if axis is not None and axis > 0:
         raise ValueError("Only axis=None and axis=0 are supported for count")
 
     class CountPerBlockImpl:
@@ -877,7 +943,7 @@ def unstructured_from_composite_arrays(points, arrays, controller=None):
             itr = cpts.__iter__()
             while not it.IsDoneWithTraversal():
                 _id = it.GetCurrentFlatIndex()
-                if itr.next() is not dsa.NoneArray:
+                if next(itr) is not dsa.NoneArray:
                     lownership[_id] = rank
                 it.GoToNextItem()
         mpitype = _lookup_mpi_type(numpy.int32)
@@ -916,6 +982,9 @@ def unstructured_from_composite_arrays(points, arrays, controller=None):
                 da.SetName(name)
                 ugrid.GetPointData().AddArray(da)
     return ugrid
+
+isnan = _make_ufunc(numpy.isnan)
+isnan.__doc__ = "Returns a bool array, true if values is nan."
 
 sqrt = _make_ufunc(numpy.sqrt)
 sqrt.__doc__ = "Computes square root."

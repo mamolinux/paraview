@@ -77,11 +77,7 @@ set(TEST_FBO_IMPLEMENTATION_EXE
   TestFBOImplementation)
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/TestFBOInclude.h.in
   ${CMAKE_CURRENT_BINARY_DIR}/TestFBOInclude.h
-<<<<<<< HEAD
-  @ONLY IMMEDIATE ESCAPE_QUOTES)
-=======
   @ONLY ESCAPE_QUOTES)
->>>>>>> upstream/4.1.0+dfsg+1
 
 # This is used by TestFBO. Using a separate processes makes is possible to
 # avoid issues to OpenGL implementations segfaulting etc. from affecting the
@@ -93,7 +89,6 @@ target_link_libraries(TestFBOImplementation LINK_PRIVATE
                       vtkRenderingOpenGL)
 
 
->>>>>>> upstream/4.1.0+dfsg+1
 # Add other odd tests or executables
 foreach(exe
   TimeRenderer
@@ -103,14 +98,7 @@ foreach(exe
   add_executable(${exe} ${exe}.cxx)
   vtk_opengl_link(${exe})
   target_link_libraries(${exe} LINK_PRIVATE
-    vtkRenderingOpenGL
-    vtkInteractionStyle
-    vtkImagingSources
-    vtkImagingGeneral
-<<<<<<< HEAD
-=======
-    vtkFiltersSources
-    vtkIOCore)
+    ${${vtk-module-test}-Cxx_LIBRARIES})
   if(APPLE AND NOT VTK_USE_OSMESA)
     target_link_libraries(${exe} LINK_PRIVATE "-framework GLUT")
   endif()

@@ -12,15 +12,18 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPieceScalars - Sets all cell scalars from the update piece.
-//
-// .SECTION Description
-// vtkPieceScalars is meant to display which piece is being requested
-// as scalar values.  It is useful for visualizing the partitioning for
-// streaming or distributed pipelines.
-//
-// .SECTION See Also
-// vtkPolyDataStreamer
+/**
+ * @class   vtkPieceScalars
+ * @brief   Sets all cell scalars from the update piece.
+ *
+ *
+ * vtkPieceScalars is meant to display which piece is being requested
+ * as scalar values.  It is useful for visualizing the partitioning for
+ * streaming or distributed pipelines.
+ *
+ * @sa
+ * vtkPolyDataStreamer
+*/
 
 #ifndef vtkPieceScalars_h
 #define vtkPieceScalars_h
@@ -37,10 +40,11 @@ public:
   static vtkPieceScalars *New();
 
   vtkTypeMacro(vtkPieceScalars,vtkDataSetAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Option to centerate cell scalars of points scalars.  Default is point scalars.
+  /**
+   * Option to centerate cell scalars of points scalars.  Default is point scalars.
+   */
   void SetScalarModeToCellData() {this->SetCellScalarsFlag(1);}
   void SetScalarModeToPointData() {this->SetCellScalarsFlag(0);}
   int GetScalarMode() {return this->CellScalarsFlag;}
@@ -54,10 +58,10 @@ public:
 
 protected:
   vtkPieceScalars();
-  ~vtkPieceScalars();
+  ~vtkPieceScalars() VTK_OVERRIDE;
 
   // Append the pieces.
-  int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
+  int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *) VTK_OVERRIDE;
 
   vtkIntArray *MakePieceScalars(int piece, vtkIdType numScalars);
   vtkFloatArray *MakeRandomScalars(int piece, vtkIdType numScalars);
@@ -66,8 +70,8 @@ protected:
   int CellScalarsFlag;
   int RandomMode;
 private:
-  vtkPieceScalars(const vtkPieceScalars&);  // Not implemented.
-  void operator=(const vtkPieceScalars&);  // Not implemented.
+  vtkPieceScalars(const vtkPieceScalars&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPieceScalars&) VTK_DELETE_FUNCTION;
 };
 
 #endif

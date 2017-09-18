@@ -1,8 +1,8 @@
 #ifndef VTKCPPVSMPIPELINE_H
 #define VTKCPPVSMPIPELINE_H
 
-#include <vtkCPPipeline.h>
 #include <string>
+#include <vtkCPPipeline.h>
 
 class vtkCPDataDescription;
 class vtkCPPythonHelper;
@@ -11,7 +11,7 @@ class vtkCPPVSMPipeline : public vtkCPPipeline
 {
 public:
   static vtkCPPVSMPipeline* New();
-  vtkTypeMacro(vtkCPPVSMPipeline,vtkCPPipeline);
+  vtkTypeMacro(vtkCPPVSMPipeline, vtkCPPipeline);
   virtual void PrintSelf(ostream& os, vtkIndent indent);
 
   virtual void Initialize(int outputFrequency, std::string& fileName);
@@ -25,8 +25,8 @@ protected:
   virtual ~vtkCPPVSMPipeline();
 
 private:
-  vtkCPPVSMPipeline(const vtkCPPVSMPipeline&); // Not implemented
-  void operator=(const vtkCPPVSMPipeline&); // Not implemented
+  vtkCPPVSMPipeline(const vtkCPPVSMPipeline&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkCPPVSMPipeline&) VTK_DELETE_FUNCTION;
 
   int OutputFrequency;
   std::string FileName;

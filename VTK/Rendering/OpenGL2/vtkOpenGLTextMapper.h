@@ -13,7 +13,10 @@
 
 =========================================================================*/
 
-// .NAME vtkOpenGLTextMapper - vtkTextMapper override for OpenGL2.
+/**
+ * @class   vtkOpenGLTextMapper
+ * @brief   vtkTextMapper override for OpenGL2.
+*/
 
 #ifndef vtkOpenGLTextMapper_h
 #define vtkOpenGLTextMapper_h
@@ -28,20 +31,20 @@ class VTKRENDERINGOPENGL2_EXPORT vtkOpenGLTextMapper: public vtkTextMapper
 public:
   static vtkOpenGLTextMapper* New();
   vtkTypeMacro(vtkOpenGLTextMapper, vtkTextMapper)
-  virtual void PrintSelf(ostream &os, vtkIndent indent);
+  void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
-  void RenderOverlay(vtkViewport *vp, vtkActor2D *act);
+  void RenderOverlay(vtkViewport *vp, vtkActor2D *act) VTK_OVERRIDE;
 
 protected:
   vtkOpenGLTextMapper();
-  ~vtkOpenGLTextMapper();
+  ~vtkOpenGLTextMapper() VTK_OVERRIDE;
 
   void RenderGL2PS(vtkViewport *vp, vtkActor2D *act,
                    vtkOpenGLGL2PSHelper *gl2ps);
 
 private:
-  vtkOpenGLTextMapper(const vtkOpenGLTextMapper&); // Not implemented
-  void operator=(const vtkOpenGLTextMapper&); // Not implemented
+  vtkOpenGLTextMapper(const vtkOpenGLTextMapper&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLTextMapper&) VTK_DELETE_FUNCTION;
 };
 
 #endif // vtkOpenGLTextMapper_h

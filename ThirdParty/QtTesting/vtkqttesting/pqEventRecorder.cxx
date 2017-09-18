@@ -48,6 +48,7 @@ pqEventRecorder::pqEventRecorder(QObject *parent)
   this->ActiveTranslator = 0;
   this->File = 0;
   this->ContinuousFlush = false;
+  this->RecordInteractionTimings = false;
 }
 
 // ----------------------------------------------------------------------------
@@ -68,13 +69,13 @@ void pqEventRecorder::setContinuousFlush(bool value)
   if (value)
     {
     QObject::connect(this->ActiveObserver,
-                     SIGNAL(eventRecorded(QString,QString,QString)),
+                     SIGNAL(eventRecorded(QString,QString,QString, int)),
                      this, SLOT(flush()));
     }
   else
     {
     QObject::disconnect(this->ActiveObserver,
-                        SIGNAL(eventRecorded(QString,QString,QString)),
+                        SIGNAL(eventRecorded(QString,QString,QString, int)),
                         this, SLOT(flush()));
     }
   this->ContinuousFlush = value;
@@ -84,6 +85,22 @@ void pqEventRecorder::setContinuousFlush(bool value)
 bool pqEventRecorder::continuousFlush() const
 {
   return this->ContinuousFlush;
+}
+
+// ----------------------------------------------------------------------------
+void pqEventRecorder::setRecordInteractionTimings(bool value)
+{
+  this->RecordInteractionTimings = value;
+  if (this->ActiveTranslator)
+  {
+    this->ActiveTranslator->recordInteractionTimings(value);
+  }
+}
+
+// ----------------------------------------------------------------------------
+bool pqEventRecorder::recordInteractionTimings() const
+{
+  return this->RecordInteractionTimings;
 }
 
 // ----------------------------------------------------------------------------
@@ -120,6 +137,7 @@ pqEventObserver* pqEventRecorder::observer() const
 void pqEventRecorder::setTranslator(pqEventTranslator* translator)
 {
   this->ActiveTranslator = translator;
+  this->ActiveTranslator->recordInteractionTimings(this->RecordInteractionTimings);
 }
 
 // ----------------------------------------------------------------------------

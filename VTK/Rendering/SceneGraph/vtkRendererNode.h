@@ -12,9 +12,12 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkRendererNode - vtkViewNode specialized for vtkRenderers
-// .SECTION Description
-// State storage and graph traversal for vtkRenderer
+/**
+ * @class   vtkRendererNode
+ * @brief   vtkViewNode specialized for vtkRenderers
+ *
+ * State storage and graph traversal for vtkRenderer
+*/
 
 #ifndef vtkRendererNode_h
 #define vtkRendererNode_h
@@ -30,15 +33,17 @@ class VTKRENDERINGSCENEGRAPH_EXPORT vtkRendererNode :
 public:
   static vtkRendererNode* New();
   vtkTypeMacro(vtkRendererNode, vtkViewNode);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  //Description:
-  //Build containers for our child nodes.
-  virtual void Build(bool prepass);
+  /**
+   * Build containers for our child nodes.
+   */
+  virtual void Build(bool prepass) VTK_OVERRIDE;
 
-  //Description:
-  //Synchronize our state
-  virtual void Synchronize(bool prepass);
+  /**
+   * Synchronize our state
+   */
+  virtual void Synchronize(bool prepass) VTK_OVERRIDE;
 
 protected:
   vtkRendererNode();
@@ -47,8 +52,8 @@ protected:
   int Size[2];
 
 private:
-  vtkRendererNode(const vtkRendererNode&); // Not implemented.
-  void operator=(const vtkRendererNode&); // Not implemented.
+  vtkRendererNode(const vtkRendererNode&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkRendererNode&) VTK_DELETE_FUNCTION;
 };
 
 #endif

@@ -78,7 +78,11 @@ class ProducerAccessor(smtrace.RealProxyAccessor):
         trace.append("%s = coprocessor.CreateProducer(datadescription, '%s')" % \
             (self, self.SimulationInputName))
 
-        # TODO, review whether this Accessor should also export arrays.
+        if self.varname in cpstate_globals.cinema_arrays:
+            arrays = cpstate_globals.cinema_arrays[self.varname]
+            trace.append_separated(["# define target arrays of filters."])
+            trace.append(["coprocessor.AddArraysToCinemaTrack(%s, 'arraySelection', %s)" % (self, arrays)])
+            trace.append_separator()
         return trace.raw_data()
 
 # -----------------------------------------------------------------------------
@@ -211,9 +215,10 @@ class ViewAccessor(smtrace.RealProxyAccessor):
 # -----------------------------------------------------------------------------
 class WriterFilter(smtrace.PipelineProxyFilter):
     def should_never_trace(self, prop):
-        """overridden to never trace 'WriteFrequency' and 'FileName' properties
-           on writers."""
-        if prop.get_property_name() in ["WriteFrequency", "FileName"]: return True
+        """overridden to never trace 'WriteFrequency', 'FileName' and
+           'PaddingAmount' properties on writers."""
+        if prop.get_property_name() in ["WriteFrequency", "FileName", "PaddingAmount"]:
+            return True
         return super(WriterFilter, self).should_never_trace(prop)
 
 # -----------------------------------------------------------------------------
@@ -243,9 +248,9 @@ class WriterAccessor(smtrace.RealProxyAccessor):
             # writer that's not available in this build but is available
             # with the build used by the simulation code (probably through a plugin)
             # this stub must have the proper name in the coprocessing hints
-            print "WARNING: Could not find", xmlname, "writer in", xmlgroup, \
-                "XML group. This is not a problem as long as the writer is available with " \
-                "the ParaView build used by the simulation code."
+            print ("WARNING: Could not find", xmlname, "writer in", xmlgroup, \
+                   "XML group. This is not a problem as long as the writer is available with " \
+                   "the ParaView build used by the simulation code.")
             ctor = servermanager._make_name_valid(xmlname)
         else:
             ctor = servermanager._make_name_valid(prototype.GetXMLLabel())
@@ -260,6 +265,7 @@ class WriterAccessor(smtrace.RealProxyAccessor):
         xmlname = xmlElement.GetAttribute("name")
         write_frequency = self.get_object().GetProperty("WriteFrequency").GetElement(0)
         filename = self.get_object().GetProperty("FileName").GetElement(0)
+        padding_amount = self.get_object().GetProperty("PaddingAmount").GetElement(0)
         ctor = self.get_proxy_label(xmlgroup, xmlname)
         original_trace = smtrace.RealProxyAccessor.trace_ctor(\
             self, ctor, WriterFilter(), ctor_args, skip_assignment)
@@ -268,8 +274,9 @@ class WriterAccessor(smtrace.RealProxyAccessor):
         trace.append_separated(["# register the writer with coprocessor",
           "# and provide it with information such as the filename to use,",
           "# how frequently to write the data, etc."])
-        trace.append("coprocessor.RegisterWriter(%s, filename='%s', freq=%s)" % \
-            (self, filename, write_frequency))
+        trace.append("coprocessor.RegisterWriter(%s, filename='%s', freq=%s, paddingamount=%s)" % \
+                     (self, filename, write_frequency, padding_amount))
+
         trace.append_separator()
         return trace.raw_data()
 
@@ -350,7 +357,7 @@ def DumpPipeline(export_rendering, simulation_input_map, screenshot_info,
     # iterate over all views that were saved in state and update write requencies
     if export_rendering:
         pxm = servermanager.ProxyManager()
-        for key, vtuple in screenshot_info.iteritems():
+        for key, vtuple in screenshot_info.items():
             view = pxm.GetProxy("views", key)
             if not view: continue
             image_write_frequency = int(vtuple[1])
@@ -419,9 +426,9 @@ def run(filename=None):
         f.write(script)
         f.close()
     else:
-        print "# *** Generated Script Begin ***"
-        print script
-        print "# *** Generated Script End ***"
+        print ("# *** Generated Script Begin ***")
+        print (script)
+        print ("# *** Generated Script End ***")
 
 if __name__ == "__main__":
     run()

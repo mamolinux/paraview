@@ -13,11 +13,14 @@
 
 =========================================================================*/
 
-// .NAME vtkImageItem - a vtkContextItem that draws a supplied image in the
-// scene.
-//
-// .SECTION Description
-// This vtkContextItem draws the supplied image in the scene.
+/**
+ * @class   vtkImageItem
+ * @brief   a vtkContextItem that draws a supplied image in the
+ * scene.
+ *
+ *
+ * This vtkContextItem draws the supplied image in the scene.
+*/
 
 #ifndef vtkImageItem_h
 #define vtkImageItem_h
@@ -32,41 +35,52 @@ class VTKRENDERINGCONTEXT2D_EXPORT vtkImageItem : public vtkContextItem
 {
 public:
   vtkTypeMacro(vtkImageItem, vtkContextItem);
-  virtual void PrintSelf(ostream &os, vtkIndent indent);
+  void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
   static vtkImageItem *New();
 
-  // Description:
-  // Paint event for the item.
-  virtual bool Paint(vtkContext2D *painter);
+  /**
+   * Paint event for the item.
+   */
+  bool Paint(vtkContext2D *painter) VTK_OVERRIDE;
 
-  // Description:
-  // Set the image of the item.
+  /**
+   * Set the image of the item.
+   */
   void SetImage(vtkImageData *image);
 
-  // Description:
-  // Get the image of the item.
+  //@{
+  /**
+   * Get the image of the item.
+   */
   vtkGetObjectMacro(Image, vtkImageData);
+  //@}
 
-  // Description:
-  // Set the position of the bottom corner of the image.
+  //@{
+  /**
+   * Set the position of the bottom corner of the image.
+   */
   vtkSetVector2Macro(Position, float);
+  //@}
 
-  // Description:
-  // Get the position of the bottom corner of the image.
+  //@{
+  /**
+   * Get the position of the bottom corner of the image.
+   */
   vtkGetVector2Macro(Position, float);
+  //@}
 
 protected:
   vtkImageItem();
-  ~vtkImageItem();
+  ~vtkImageItem() VTK_OVERRIDE;
 
   float Position[2];
 
   vtkImageData *Image;
 
 private:
-  vtkImageItem(const vtkImageItem &); // Not implemented.
-  void operator=(const vtkImageItem &);   // Not implemented.
+  vtkImageItem(const vtkImageItem &) VTK_DELETE_FUNCTION;
+  void operator=(const vtkImageItem &) VTK_DELETE_FUNCTION;
 
 };
 

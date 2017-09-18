@@ -12,30 +12,32 @@ the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkCocoaRenderWindow - Cocoa OpenGL rendering window
-//
-// .SECTION Description
-// vtkCocoaRenderWindow is a concrete implementation of the abstract
-// class vtkOpenGLRenderWindow. It is only available on Mac OS X 10.6
-// and later.
-// To use this class, build VTK with VTK_USE_COCOA turned ON (this is
-// the default).
-// This class can be used by 32 and 64 bit processes, and either in
-// garbage collected or reference counted modes. ARC is not yet supported.
-// vtkCocoaRenderWindow uses Objective-C++, and the OpenGL and
-// Cocoa APIs. This class's default behaviour is to create an NSWindow and
-// a vtkCocoaGLView which are used together to draw all VTK content.
-// If you already have an NSWindow and vtkCocoaGLView and you want this
-// class to use them you must call both SetRootWindow() and SetWindowId(),
-// respectively, early on (before WindowInitialize() is executed).
-//
-// .SECTION See Also
-// vtkOpenGLRenderWindow vtkCocoaGLView
-
-// .SECTION Warning
-// This header must be in C++ only because it is included by .cxx files.
-// That means no Objective-C may be used. That's why some instance variables
-// are void* instead of what they really should be.
+/**
+ * @class   vtkCocoaRenderWindow
+ * @brief   Cocoa OpenGL rendering window
+ *
+ *
+ * vtkCocoaRenderWindow is a concrete implementation of the abstract
+ * class vtkOpenGLRenderWindow. It is only available on Mac OS X.
+ * To use this class, build VTK with VTK_USE_COCOA turned ON (this is
+ * the default).
+ * This class can be used by 32 and 64 bit processes, and either in
+ * garbage collected or reference counted modes. ARC is not yet supported.
+ * vtkCocoaRenderWindow uses Objective-C++, and the OpenGL and
+ * Cocoa APIs. This class's default behaviour is to create an NSWindow and
+ * a vtkCocoaGLView which are used together to draw all VTK content.
+ * If you already have an NSWindow and vtkCocoaGLView and you want this
+ * class to use them you must call both SetRootWindow() and SetWindowId(),
+ * respectively, early on (before WindowInitialize() is executed).
+ *
+ * @sa
+ * vtkOpenGLRenderWindow vtkCocoaGLView
+ *
+ * @warning
+ * This header must be in C++ only because it is included by .cxx files.
+ * That means no Objective-C may be used. That's why some instance variables
+ * are void* instead of what they really should be.
+*/
 
 #ifndef vtkCocoaRenderWindow_h
 #define vtkCocoaRenderWindow_h
@@ -48,283 +50,353 @@ class VTKRENDERINGOPENGL_EXPORT vtkCocoaRenderWindow : public vtkOpenGLRenderWin
 public:
   static vtkCocoaRenderWindow *New();
   vtkTypeMacro(vtkCocoaRenderWindow,vtkOpenGLRenderWindow);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Begin the rendering process.
-  virtual void Start();
+  /**
+   * Begin the rendering process.
+   */
+  void Start() VTK_OVERRIDE;
 
-  // Description:
-  // Finish the rendering process.
-  virtual void Frame();
+  /**
+   * Finish the rendering process.
+   */
+  void Frame() VTK_OVERRIDE;
 
-  // Description:
-  // Specify various window parameters.
+  /**
+   * Specify various window parameters.
+   */
   virtual void WindowConfigure();
 
-  // Description:
-  // Initialize the window for rendering.
-  //  virtual void WindowInitialize();
+  /**
+   * Initialize the window for rendering.
+   * virtual void WindowInitialize();
+   */
 
-  // Description:
-  // Initialize the rendering window.
+  /**
+   * Initialize the rendering window.
+   */
   virtual void Initialize();
 
-  // Description:
-  // Change the window to fill the entire screen.  This is only partially
-  // implemented for the vtkCocoaRenderWindow.  It can only be called
-  // before the window has been created, and it might not work on all
-  // versions of OS X.
-  virtual void SetFullScreen(int);
+  /**
+   * Change the window to fill the entire screen.  This is only partially
+   * implemented for the vtkCocoaRenderWindow.  It can only be called
+   * before the window has been created, and it might not work on all
+   * versions of OS X.
+   */
+  void SetFullScreen(int) VTK_OVERRIDE;
 
-  // Description:
-  // Remap the window.  This is not implemented for the vtkCocoaRenderWindow.
-  virtual void WindowRemap();
+  /**
+   * Remap the window.  This is not implemented for the vtkCocoaRenderWindow.
+   */
+  void WindowRemap() VTK_OVERRIDE;
 
-  // Description:
-  // Set the preferred window size to full screen.  This is not implemented
-  // for the vtkCocoaRenderWindow.
+  /**
+   * Set the preferred window size to full screen.  This is not implemented
+   * for the vtkCocoaRenderWindow.
+   */
   virtual void PrefFullScreen();
 
-  // Description:
-  // Set the size of the window in pixels.
-  virtual void SetSize(int a[2]);
-  virtual void SetSize(int,int);
+  //@{
+  /**
+   * Set the size of the window in pixels.
+   */
+  void SetSize(int a[2]) VTK_OVERRIDE;
+  void SetSize(int,int) VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // Get the current size of the window in pixels.
-  virtual int *GetSize();
+  /**
+   * Get the current size of the window in pixels.
+   */
+  int *GetSize() VTK_OVERRIDE;
 
-  // Description:
-  // Set the position of the window.
-  virtual void SetPosition(int a[2]);
-  virtual void SetPosition(int,int);
+  //@{
+  /**
+   * Set the position of the window.
+   */
+  void SetPosition(int a[2]) VTK_OVERRIDE;
+  void SetPosition(int,int) VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // Get the current size of the screen in pixels.
-  virtual int *GetScreenSize();
+  /**
+   * Get the current size of the screen in pixels.
+   */
+  int *GetScreenSize() VTK_OVERRIDE;
 
-  // Description:
-  // Get the position in screen coordinates of the window.
-  virtual int *GetPosition();
+  /**
+   * Get the position in screen coordinates of the window.
+   */
+  int *GetPosition() VTK_OVERRIDE;
 
-  // Description:
-  // Set the name of the window. This appears at the top of the window
-  // normally.
-  virtual void SetWindowName(const char *);
+  /**
+   * Set the name of the window. This appears at the top of the window
+   * normally.
+   */
+  void SetWindowName(const char *) VTK_OVERRIDE;
 
-  void SetNextWindowInfo(char *)
-    {
+  void SetNextWindowInfo(char *) VTK_OVERRIDE
+  {
       vtkWarningMacro("SetNextWindowInfo not implemented (WindowRemap not implemented).");
-    }
-  virtual void* GetGenericDrawable()
-    {
+  }
+  void* GetGenericDrawable() VTK_OVERRIDE
+  {
       vtkWarningMacro("Method not implemented.");
       return 0;
-    }
-  virtual void SetDisplayId(void*)
-    {
+  }
+  void SetDisplayId(void*) VTK_OVERRIDE
+  {
       vtkWarningMacro("Method not implemented.");
-    }
-  virtual void *GetGenericDisplayId()
-    {
+  }
+  void *GetGenericDisplayId() VTK_OVERRIDE
+  {
       vtkWarningMacro("Method not implemented.");
       return 0;
-    }
+  }
 
-  // Description:
-  // Set this RenderWindow's window id to a pre-existing window.
-  // The paramater is an ASCII string of a decimal number representing
-  // a pointer to the window.
-  virtual void SetWindowInfo(char*);
+  /**
+   * Set this RenderWindow's window id to a pre-existing window.
+   * The paramater is an ASCII string of a decimal number representing
+   * a pointer to the window.
+   */
+  void SetWindowInfo(char*) VTK_OVERRIDE;
 
-  // Description:
-  // See the documenation for SetParentId().  This method allows the ParentId
-  // to be set as an ASCII string of a decimal number that is the memory
-  // address of the parent NSView.
-  virtual void SetParentInfo(char*);
+  /**
+   * See the documenation for SetParentId().  This method allows the ParentId
+   * to be set as an ASCII string of a decimal number that is the memory
+   * address of the parent NSView.
+   */
+  void SetParentInfo(char*) VTK_OVERRIDE;
 
-  void SetNextWindowId(void*)
-    {
+  void SetNextWindowId(void*) VTK_OVERRIDE
+  {
       vtkWarningMacro("SetNextWindowId not implemented (WindowRemap not implemented).");
-    }
+  }
 
-  // Description:
-  // Initialize the render window from the information associated
-  // with the currently activated OpenGL context.
-  virtual bool InitializeFromCurrentContext();
+  /**
+   * Initialize the render window from the information associated
+   * with the currently activated OpenGL context.
+   */
+  bool InitializeFromCurrentContext() VTK_OVERRIDE;
 
-  // Description:
-  // Update system if needed due to stereo rendering.
-  virtual void StereoUpdate();
+  /**
+   * Update system if needed due to stereo rendering.
+   */
+  void StereoUpdate() VTK_OVERRIDE;
 
-  // Description:
-  // Prescribe that the window be created in a stereo-capable mode. This
-  // method must be called before the window is realized. This method
-  // overrrides the superclass method since this class can actually check
-  // whether the window has been realized yet.
-  virtual void SetStereoCapableWindow(int capable);
+  /**
+   * Prescribe that the window be created in a stereo-capable mode. This
+   * method must be called before the window is realized. This method
+   * overrrides the superclass method since this class can actually check
+   * whether the window has been realized yet.
+   */
+  void SetStereoCapableWindow(int capable) VTK_OVERRIDE;
 
-  // Description:
-  // Make this windows OpenGL context the current context.
-  virtual void MakeCurrent();
+  /**
+   * Make this windows OpenGL context the current context.
+   */
+  void MakeCurrent() VTK_OVERRIDE;
 
-  // Description:
-  // Tells if this window is the current OpenGL context for the calling thread.
-  virtual bool IsCurrent();
+  /**
+   * Tells if this window is the current OpenGL context for the calling thread.
+   */
+  bool IsCurrent() VTK_OVERRIDE;
 
-  // Description:
-  // Test if the window has a valid drawable. This is
-  // currently only an issue on Mac OS X Cocoa where rendering
-  // to an invalid drawable results in all OpenGL calls to fail
-  // with "invalid framebuffer operation".
-  virtual bool IsDrawable();
+  /**
+   * Test if the window has a valid drawable. This is
+   * currently only an issue on Mac OS X Cocoa where rendering
+   * to an invalid drawable results in all OpenGL calls to fail
+   * with "invalid framebuffer operation".
+   */
+  bool IsDrawable() VTK_OVERRIDE;
 
-  // Description:
-  // Update this window's OpenGL context, e.g. when the window is resized.
+  /**
+   * Update this window's OpenGL context, e.g. when the window is resized.
+   */
   void UpdateContext();
 
-  // Description:
-  // Get report of capabilities for the render window
-  const char *ReportCapabilities();
+  /**
+   * Get report of capabilities for the render window
+   */
+  const char *ReportCapabilities() VTK_OVERRIDE;
 
-  // Description:
-  // Does this render window support OpenGL? 0-false, 1-true
-  int SupportsOpenGL();
+  /**
+   * Does this render window support OpenGL? 0-false, 1-true
+   */
+  int SupportsOpenGL() VTK_OVERRIDE;
 
-  // Description:
-  // Is this render window using hardware acceleration? 0-false, 1-true
-  int IsDirect();
+  /**
+   * Is this render window using hardware acceleration? 0-false, 1-true
+   */
+  int IsDirect() VTK_OVERRIDE;
 
-  // Description:
-  // If called, allow MakeCurrent() to skip cache-check when called.
-  // MakeCurrent() reverts to original behavior of cache-checking
-  // on the next render.
-  virtual void SetForceMakeCurrent();
+  /**
+   * If called, allow MakeCurrent() to skip cache-check when called.
+   * MakeCurrent() reverts to original behavior of cache-checking
+   * on the next render.
+   */
+  void SetForceMakeCurrent() VTK_OVERRIDE;
 
-  // Description:
-  // Check to see if an event is pending for this window.
-  // This is a useful check to abort a long render.
-  virtual  int GetEventPending();
+  /**
+   * Check to see if an event is pending for this window.
+   * This is a useful check to abort a long render.
+   */
+   int GetEventPending() VTK_OVERRIDE;
 
-  // Description:
-  // Initialize OpenGL for this window.
+  //@{
+  /**
+   * Initialize OpenGL for this window.
+   */
   virtual void SetupPalette(void *hDC);
   virtual void SetupPixelFormat(void *hDC, void *dwFlags, int debug,
                                 int bpp=16, int zbpp=16);
+  //@}
 
-  // Description:
-  // Clean up device contexts, rendering contexts, etc.
-  void Finalize();
+  /**
+   * Clean up device contexts, rendering contexts, etc.
+   */
+  void Finalize() VTK_OVERRIDE;
 
-  // Description:
-  // Get the size of the depth buffer.
-  int GetDepthBufferSize();
+  /**
+   * Get the size of the depth buffer.
+   */
+  int GetDepthBufferSize() VTK_OVERRIDE;
 
-  // Description:
-  // Hide or Show the mouse cursor, it is nice to be able to hide the
-  // default cursor if you want VTK to display a 3D cursor instead.
-  // Set cursor position in window (note that (0,0) is the lower left
-  // corner).
-  virtual void HideCursor();
-  virtual void ShowCursor();
-  virtual void SetCursorPosition(int x, int y);
+  //@{
+  /**
+   * Hide or Show the mouse cursor, it is nice to be able to hide the
+   * default cursor if you want VTK to display a 3D cursor instead.
+   * Set cursor position in window (note that (0,0) is the lower left
+   * corner).
+   */
+  void HideCursor() VTK_OVERRIDE;
+  void ShowCursor() VTK_OVERRIDE;
+  void SetCursorPosition(int x, int y) VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // Change the shape of the cursor.
-  virtual void SetCurrentCursor(int);
+  /**
+   * Change the shape of the cursor.
+   */
+  void SetCurrentCursor(int) VTK_OVERRIDE;
 
-  // Description:
-  // Get the ViewCreated flag. It is 1 if this object created an instance
-  // of NSView, 0 otherwise.
+  /**
+   * Get the ViewCreated flag. It is 1 if this object created an instance
+   * of NSView, 0 otherwise.
+   */
   virtual int GetViewCreated();
 
-  // Description:
-  // Get the WindowCreated flag. It is 1 if this object created an instance
-  // of NSWindow, 0 otherwise.
+  /**
+   * Get the WindowCreated flag. It is 1 if this object created an instance
+   * of NSWindow, 0 otherwise.
+   */
   virtual int GetWindowCreated();
 
-  // Description:
-  // Accessors for the OpenGL context (Really an NSOpenGLContext*).
+  //@{
+  /**
+   * Accessors for the OpenGL context (Really an NSOpenGLContext*).
+   */
   void SetContextId(void *);
   void *GetContextId();
-  virtual void *GetGenericContext()   {return this->GetContextId();}
+  void *GetGenericContext() VTK_OVERRIDE   {return this->GetContextId();}
+  //@}
 
-  // Description:
-  // Sets the NSWindow* associated with this vtkRenderWindow.
-  // This class' default behaviour, that is, if you never call
-  // SetWindowId()/SetRootWindow() is to create an NSWindow and a
-  // vtkCocoaGLView (NSView subclass) which are used together to draw
-  // all vtk stuff into. If you already have an NSWindow and NSView and
-  // you want this class to use them you must call both SetRootWindow()
-  // and SetWindowId(), respectively, early on (before WindowInitialize()
-  // is executed). In the case of Java, you should call only SetWindowId().
+  /**
+   * Sets the NSWindow* associated with this vtkRenderWindow.
+   * This class' default behaviour, that is, if you never call
+   * SetWindowId()/SetRootWindow() is to create an NSWindow and a
+   * vtkCocoaGLView (NSView subclass) which are used together to draw
+   * all vtk stuff into. If you already have an NSWindow and NSView and
+   * you want this class to use them you must call both SetRootWindow()
+   * and SetWindowId(), respectively, early on (before WindowInitialize()
+   * is executed). In the case of Java, you should call only SetWindowId().
+   */
   virtual void SetRootWindow(void *);
 
-  // Description:
-  // Returns the NSWindow* associated with this vtkRenderWindow.
+  /**
+   * Returns the NSWindow* associated with this vtkRenderWindow.
+   */
   virtual void *GetRootWindow();
 
-  // Description:
-  // Sets the NSView* associated with this vtkRenderWindow.
-  // This class' default behaviour, that is, if you never call this
-  // SetWindowId()/SetRootWindow() is to create an NSWindow and a
-  // vtkCocoaGLView (NSView subclass) which are used together to draw all
-  // vtk stuff into. If you already have an NSWindow and NSView and you
-  // want this class to use them you must call both SetRootWindow()
-  // and SetWindowId(), respectively, early on (before WindowInitialize()
-  // is executed). In the case of Java, you should call only SetWindowId().
-  virtual void SetWindowId(void *);
+  /**
+   * Sets the NSView* associated with this vtkRenderWindow.
+   * This class' default behaviour, that is, if you never call this
+   * SetWindowId()/SetRootWindow() is to create an NSWindow and a
+   * vtkCocoaGLView (NSView subclass) which are used together to draw all
+   * vtk stuff into. If you already have an NSWindow and NSView and you
+   * want this class to use them you must call both SetRootWindow()
+   * and SetWindowId(), respectively, early on (before WindowInitialize()
+   * is executed). In the case of Java, you should call only SetWindowId().
+   */
+  void SetWindowId(void *) VTK_OVERRIDE;
 
-  // Description:
-  // Returns the NSView* associated with this vtkRenderWindow.
+  /**
+   * Returns the NSView* associated with this vtkRenderWindow.
+   */
   virtual void *GetWindowId();
-  virtual void *GetGenericWindowId() {return this->GetWindowId();}
+  void *GetGenericWindowId() VTK_OVERRIDE {return this->GetWindowId();}
 
-  // Description:
-  // Set the NSView* for the vtkRenderWindow to be parented within.  The
-  // Position and Size of the RenderWindow will set the rectangle of the
-  // NSView that the vtkRenderWindow will create within this parent.
-  // If you set the WindowId, then this ParentId will be ignored.
-  virtual void SetParentId(void *nsview);
+  /**
+   * Set the NSView* for the vtkRenderWindow to be parented within.  The
+   * Position and Size of the RenderWindow will set the rectangle of the
+   * NSView that the vtkRenderWindow will create within this parent.
+   * If you set the WindowId, then this ParentId will be ignored.
+   */
+  void SetParentId(void *nsview) VTK_OVERRIDE;
 
-  // Description:
-  // Get the parent NSView* for this vtkRenderWindow.  This method will
-  // return "NULL" if the parent was not set with SetParentId() or
-  // SetParentInfo().
+  /**
+   * Get the parent NSView* for this vtkRenderWindow.  This method will
+   * return "NULL" if the parent was not set with SetParentId() or
+   * SetParentInfo().
+   */
   virtual void *GetParentId();
-  virtual void *GetGenericParentId() { return this->GetParentId(); }
+  void *GetGenericParentId() VTK_OVERRIDE { return this->GetParentId(); }
 
-  // Description:
-  // Accessors for the pixel format object (Really an NSOpenGLPixelFormat*).
+  /**
+   * Whenever an NSView is created, this value will be passed to
+   * setWantsBestResolutionOpenGLSurface:. The default is true.
+   * On non-retina displays, this setting has no effect. On retina displays,
+   * when true, the full resolution is used, resulting in crisper images
+   * at the cost of more memory and processing. When false, the images are
+   * magnified instead. setWantsBestResolutionOpenGLSurface: is never invoked
+   * on NSViews not created by VTK itself (but merely given to it).
+   */
+  void SetWantsBestResolution(bool wantsBest);
+  bool GetWantsBestResolution();
+
+  //@{
+  /**
+   * Accessors for the pixel format object (Really an NSOpenGLPixelFormat*).
+   */
   void SetPixelFormat(void *pixelFormat);
   void *GetPixelFormat();
+  //@}
 
 protected:
   vtkCocoaRenderWindow();
-  ~vtkCocoaRenderWindow();
+  ~vtkCocoaRenderWindow() VTK_OVERRIDE;
 
   void CreateGLContext();
 
-  void CreateAWindow();
-  void DestroyWindow();
+  void CreateAWindow() VTK_OVERRIDE;
+  void DestroyWindow() VTK_OVERRIDE;
   void DestroyOffScreenWindow();
 
   int OffScreenInitialized;
   int OnScreenInitialized;
 
-  // Description:
-  // Accessors for the cocoa manager (Really an NSMutableDictionary*).
-  // It manages all Cocoa objects in this C++ class.
+  //@{
+  /**
+   * Accessors for the cocoa manager (Really an NSMutableDictionary*).
+   * It manages all Cocoa objects in this C++ class.
+   */
   void SetCocoaManager(void *manager);
   void *GetCocoaManager();
+  //@}
 
   void SetCocoaServer(void *server);            // Really a vtkCocoaServer*
   void *GetCocoaServer();
 
 private:
-  vtkCocoaRenderWindow(const vtkCocoaRenderWindow&);  // Not implemented.
-  void operator=(const vtkCocoaRenderWindow&);  // Not implemented.
+  vtkCocoaRenderWindow(const vtkCocoaRenderWindow&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkCocoaRenderWindow&) VTK_DELETE_FUNCTION;
 
 private:
   // Important: this class cannot contain Objective-C instance
@@ -341,6 +413,8 @@ private:
 
   int      ForceMakeCurrent;
   char     *Capabilities;
+
+  bool     WantsBestResolution;
 };
 
 #endif

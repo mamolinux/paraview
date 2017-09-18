@@ -11,10 +11,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOpenGLPointGaussianMapper - draw PointGaussians using imposters
-// .SECTION Description
-// An OpenGL mapper that uses imposters to draw PointGaussians. Supports
-// transparency and picking as well.
+/**
+ * @class   vtkOpenGLPointGaussianMapper
+ * @brief   draw PointGaussians using imposters
+ *
+ * An OpenGL mapper that uses imposters to draw PointGaussians. Supports
+ * transparency and picking as well.
+*/
 
 #ifndef vtkOpenGLPointGaussianMapper_h
 #define vtkOpenGLPointGaussianMapper_h
@@ -29,30 +32,32 @@ class VTKRENDERINGOPENGL2_EXPORT vtkOpenGLPointGaussianMapper : public vtkPointG
 public:
   static vtkOpenGLPointGaussianMapper* New();
   vtkTypeMacro(vtkOpenGLPointGaussianMapper, vtkPointGaussianMapper)
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Release any graphics resources that are being consumed by this mapper.
-  // The parameter window could be used to determine which graphic
-  // resources to release.
-  void ReleaseGraphicsResources(vtkWindow *);
+  /**
+   * Release any graphics resources that are being consumed by this mapper.
+   * The parameter window could be used to determine which graphic
+   * resources to release.
+   */
+  void ReleaseGraphicsResources(vtkWindow *) VTK_OVERRIDE;
 
-  // Description:
-  // Is this mapper opqaue? currently always false.
-  virtual bool GetIsOpaque();
+  /**
+   * Is this mapper opqaue? currently always false.
+   */
+  bool GetIsOpaque() VTK_OVERRIDE;
 
 protected:
   vtkOpenGLPointGaussianMapper();
-  ~vtkOpenGLPointGaussianMapper();
+  ~vtkOpenGLPointGaussianMapper() VTK_OVERRIDE;
 
-  virtual void RenderPiece(vtkRenderer *ren, vtkActor *act);
+  void RenderPiece(vtkRenderer *ren, vtkActor *act) VTK_OVERRIDE;
 
   vtkOpenGLPointGaussianMapperHelper *Helper;
   vtkTimeStamp HelperUpdateTime;
 
 private:
-  vtkOpenGLPointGaussianMapper(const vtkOpenGLPointGaussianMapper&); // Not implemented.
-  void operator=(const vtkOpenGLPointGaussianMapper&); // Not implemented.
+  vtkOpenGLPointGaussianMapper(const vtkOpenGLPointGaussianMapper&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLPointGaussianMapper&) VTK_DELETE_FUNCTION;
 };
 
 #endif

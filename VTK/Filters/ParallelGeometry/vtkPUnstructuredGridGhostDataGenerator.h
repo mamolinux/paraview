@@ -12,27 +12,29 @@
  PURPOSE.  See the above copyright notice for more information.
 
  =========================================================================*/
-// .NAME vtkPUnstructuredGridGhostDataGenerator -- Builds ghost zones for a
-//  distributed unstructured grid dataset.
-//
-// .SECTION Description
-//  This filter uses internally the vtkPUnstructuredGridConnectivity helper
-//  class to construct ghost zones for a distributed unstructured grid.
-// @deprecated Not maintained as of VTK 7.0 and will be removed eventually.
-// Use vtkPUnstructuredGridGhostCellsGenerator instead.
-//
-// .SECTION Caveats
-//  <ul>
-//    <li> The code currently assumes one grid per rank. </li>
-//    <li> GlobalID information must be provided as a PointData array
-//         with the name, "GlobalID" </li>
-//    <li> The grid must be globally conforming, i.e., no hanging nodes. </li>
-//    <li> Only topologically face-adjacent ghost cells are considered. </li>
-//    <li> PointData and CellData must match across partitions/processes. </li>
-//  </ul>
-//
-// .SECTION See Also
-//  vtkPUnstructuredGridConnectivity vtkPUnstructuredGridGhostCellsGenerator
+/**
+ * @class   vtkPUnstructuredGridGhostDataGenerator
+ *  distributed unstructured grid dataset.
+ *
+ *
+ *  This filter uses internally the vtkPUnstructuredGridConnectivity helper
+ *  class to construct ghost zones for a distributed unstructured grid.
+ * @deprecated Not maintained as of VTK 7.0 and will be removed eventually.
+ * Use vtkPUnstructuredGridGhostCellsGenerator instead.
+ *
+ * @warning
+ *  <ul>
+ *    <li> The code currently assumes one grid per rank. </li>
+ *    <li> GlobalID information must be provided as a PointData array
+ *         with the name, "GlobalID" </li>
+ *    <li> The grid must be globally conforming, i.e., no hanging nodes. </li>
+ *    <li> Only topologically face-adjacent ghost cells are considered. </li>
+ *    <li> PointData and CellData must match across partitions/processes. </li>
+ *  </ul>
+ *
+ * @sa
+ *  vtkPUnstructuredGridConnectivity vtkPUnstructuredGridGhostCellsGenerator
+*/
 
 #ifndef vtkPUnstructuredGridGhostDataGenerator_h
 #define vtkPUnstructuredGridGhostDataGenerator_h
@@ -56,24 +58,24 @@ class VTKFILTERSPARALLELGEOMETRY_EXPORT vtkPUnstructuredGridGhostDataGenerator:
 public:
   static vtkPUnstructuredGridGhostDataGenerator* New();
   vtkTypeMacro(vtkPUnstructuredGridGhostDataGenerator,vtkUnstructuredGridAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkPUnstructuredGridGhostDataGenerator();
   virtual ~vtkPUnstructuredGridGhostDataGenerator();
 
   // Standard VTK pipeline routines
-  virtual int FillInputPortInformation(int port,vtkInformation *info);
-  virtual int FillOutputPortInformation(int port, vtkInformation *info);
+  virtual int FillInputPortInformation(int port,vtkInformation *info) VTK_OVERRIDE;
+  virtual int FillOutputPortInformation(int port, vtkInformation *info) VTK_OVERRIDE;
   virtual int RequestData(
       vtkInformation *rqst, vtkInformationVector **inputVector,
-      vtkInformationVector* outputVector );
+      vtkInformationVector* outputVector ) VTK_OVERRIDE;
 
   vtkPUnstructuredGridConnectivity* GhostZoneBuilder;
   vtkMultiProcessController* Controller;
 private:
-  vtkPUnstructuredGridGhostDataGenerator(const vtkPUnstructuredGridGhostDataGenerator&); // Not implemented
-  void operator=(const vtkPUnstructuredGridGhostDataGenerator&); // Not implemented
+  vtkPUnstructuredGridGhostDataGenerator(const vtkPUnstructuredGridGhostDataGenerator&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPUnstructuredGridGhostDataGenerator&) VTK_DELETE_FUNCTION;
 };
 
 #endif //VTK_LEGACY_REMOVE

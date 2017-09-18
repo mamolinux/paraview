@@ -17,8 +17,8 @@
 #   # This is the organization name.
 #   ORGANIZATION "Kitware Inc."
 #
-#   # PNG Image to be used for the Splash screen. If none is provided, default
-#   # ParaView splash screen will be shown.
+#   # PNG Image to be used for the Splash screen. If none is provided,
+#   # splash screen is not shown/used.
 #   SPLASH_IMAGE "${CMAKE_CURRENT_SOURCE_DIR}/Splash.png"
 #
 #   # Provide version information for the client.
@@ -156,34 +156,28 @@ FUNCTION(build_paraview_client BPC_NAME)
         ${BPC_BUNDLE_ICON}
         PROPERTIES
         MACOSX_PACKAGE_LOCATION Resources
-      )
+        )
+    ENDIF ()
+    IF (IS_DIRECTORY "${QT_QTGUI_LIBRARY_RELEASE}")
+      GET_FILENAME_COMPONENT(qt_menu_nib
+        "${QT_QTGUI_LIBRARY_RELEASE}/Resources/qt_menu.nib"
+        REALPATH)
+    ELSE ()
+      GET_FILENAME_COMPONENT(qt_menu_nib
+        "${QT_LIBRARY_DIR}/Resources/qt_menu.nib"
+        REALPATH)
     ENDIF ()
 
-    IF(QT_MAC_USE_COCOA)
-      IF (IS_DIRECTORY "${QT_QTGUI_LIBRARY_RELEASE}")
-            GET_FILENAME_COMPONENT(qt_menu_nib
-              "${QT_QTGUI_LIBRARY_RELEASE}/Resources/qt_menu.nib"
-              REALPATH)
-      ELSE ()
-        GET_FILENAME_COMPONENT(qt_menu_nib
-          "${QT_LIBRARY_DIR}/Resources/qt_menu.nib"
-          REALPATH)
-      ENDIF ()
-
-      set(qt_menu_nib_sources
-        "${qt_menu_nib}/classes.nib"
-        "${qt_menu_nib}/info.nib"
-        "${qt_menu_nib}/keyedobjects.nib"
-        )
-      SET_SOURCE_FILES_PROPERTIES(
-        ${qt_menu_nib_sources}
-        PROPERTIES
-        MACOSX_PACKAGE_LOCATION Resources/qt_menu.nib
+    set(qt_menu_nib_sources
+      "${qt_menu_nib}/classes.nib"
+      "${qt_menu_nib}/info.nib"
+      "${qt_menu_nib}/keyedobjects.nib"
       )
-    ELSE()
-      set(qt_menu_nib_sources)
-    ENDIF()
-
+    SET_SOURCE_FILES_PROPERTIES(
+      ${qt_menu_nib_sources}
+      PROPERTIES
+      MACOSX_PACKAGE_LOCATION Resources/qt_menu.nib
+      )
     SET(executable_flags MACOSX_BUNDLE)
   ENDIF ()
 
@@ -191,14 +185,6 @@ FUNCTION(build_paraview_client BPC_NAME)
     LINK_DIRECTORIES(${QT_LIBRARY_DIR})
     set (executable_flags WIN32)
   ENDIF()
-
-  # If splash image is not specified, use the standard ParaView splash image.
-  pv_set_if_not_set(BPC_SPLASH_IMAGE "${branding_source_dir}/branded_splash.png")
-  CONFIGURE_FILE("${BPC_SPLASH_IMAGE}"
-                  ${CMAKE_CURRENT_BINARY_DIR}/SplashImage.img COPYONLY)
-  SET (BPC_SPLASH_IMAGE ${CMAKE_CURRENT_BINARY_DIR}/SplashImage.img)
-  GET_FILENAME_COMPONENT(BPC_SPLASH_RESOURCE ${BPC_SPLASH_IMAGE} NAME)
-  SET (BPC_SPLASH_RESOURCE ":/${BPC_NAME}/${BPC_SPLASH_RESOURCE}")
 
   pv_set_if_not_set(BPC_PVMAIN_WINDOW "QMainWindow")
   pv_set_if_not_set(BPC_PVMAIN_WINDOW_INCLUDE "QMainWindow")
@@ -208,23 +194,31 @@ FUNCTION(build_paraview_client BPC_NAME)
     SET (BPC_HAS_GUI_CONFIGURATION_XMLS 1)
   ENDIF ()
 
-  # Generate a resource file out of the splash image.
-  GENERATE_QT_RESOURCE_FROM_FILES(
-    "${CMAKE_CURRENT_BINARY_DIR}/${BPC_NAME}_generated.qrc"
-    "/${BPC_NAME}" ${BPC_SPLASH_IMAGE})
+  set (ui_resources)
+  set (ui_resource_init "")
 
-  GENERATE_QT_RESOURCE_FROM_FILES(
-    "${CMAKE_CURRENT_BINARY_DIR}/${BPC_NAME}_configuration.qrc"
-    "/${BPC_NAME}/Configuration"
-    "${BPC_GUI_CONFIGURATION_XMLS}")
+  # If a splash image is specified, put that in a Qt resource file
+  # and pass the name along to branded_paraview_initializer.cxx.
+  if(DEFINED BPC_SPLASH_IMAGE)
+    get_filename_component(splash_image_name "${BPC_SPLASH_IMAGE}" NAME)
+    set(BPC_SPLASH_RESOURCE ":/${BPC_NAME}/${splash_image_name}")
+    # Generate a resource file for the splash image.
+    set(splash_qrc "${CMAKE_CURRENT_BINARY_DIR}/${BPC_NAME}_splash.qrc")
+    generate_qt_resource_from_files("${splash_qrc}" "/${BPC_NAME}" ${BPC_SPLASH_IMAGE})
+    list(APPEND ui_resources "${splash_qrc}")
+    set(ui_resource_init
+      "${ui_resource_init}  Q_INIT_RESOURCE(${BPC_NAME}_splash);\n")
+  endif()
 
-  SET (ui_resources
-    "${CMAKE_CURRENT_BINARY_DIR}/${BPC_NAME}_generated.qrc"
-    "${CMAKE_CURRENT_BINARY_DIR}/${BPC_NAME}_configuration.qrc"
-    )
-  set (ui_resource_init
-    "  Q_INIT_RESOURCE(${BPC_NAME}_generated);\n  Q_INIT_RESOURCE(${BPC_NAME}_configuration);\n")
-
+  if (BPC_GUI_CONFIGURATION_XMLS)
+    set (outfile "${CMAKE_CURRENT_BINARY_DIR}/${BPC_NAME}_configuration.qrc")
+    GENERATE_QT_RESOURCE_FROM_FILES("${outfile}"
+      "/${BPC_NAME}/Configuration"
+      "${BPC_GUI_CONFIGURATION_XMLS}")
+    list(APPEND ui_resources "${outfile}")
+    set(ui_resource_init
+      "${ui_resource_init}  Q_INIT_RESOURCE(${BPC_NAME}_configuration);\n")
+  endif ()
 
   IF (BPC_COMPRESSED_HELP_FILE)
     # If a help collection file is specified, create a resource from it so that
@@ -241,25 +235,19 @@ FUNCTION(build_paraview_client BPC_NAME)
       "${ui_resource_init}  Q_INIT_RESOURCE(${BPC_NAME}_help);\n")
   ENDIF ()
 
-  IF (PARAVIEW_QT_VERSION VERSION_GREATER "4")
-    QT5_ADD_RESOURCES(rcs_sources
-      ${ui_resources}
-      )
-  ELSE ()
-    QT4_ADD_RESOURCES(rcs_sources
-      ${ui_resources}
-      )
-  ENDIF ()
+  INCLUDE(ParaViewQt)
+  pv_find_package_qt(qt_targets REQUIRED QUIET
+    QT4_COMPONENTS QtGui
+    QT5_COMPONENTS Widgets)
+  pv_qt_add_resources(rcs_sources ${ui_resources})
 
   SOURCE_GROUP("Resources" FILES
     ${ui_resources}
     ${exe_icon}
     )
-
   SOURCE_GROUP("Generated" FILES
     ${rcs_sources}
     )
-
   CONFIGURE_FILE(${branding_source_dir}/branded_paraview_main.cxx.in
                  ${CMAKE_CURRENT_BINARY_DIR}/${BPC_NAME}_main.cxx @ONLY)
   CONFIGURE_FILE(${branding_source_dir}/branded_paraview_initializer.cxx.in
@@ -283,8 +271,8 @@ FUNCTION(build_paraview_client BPC_NAME)
       LINK_PRIVATE
         pqApplicationComponents
         vtkPVServerManagerApplication
-        ${QT_QTMAIN_LIBRARY}
         ${BPC_EXTRA_DEPENDENCIES}
+        ${qt_targets}
       )
 
     IF (PV_INSTALL_LIB_DIR)
@@ -313,7 +301,7 @@ FUNCTION(build_paraview_client BPC_NAME)
         pqApplicationComponents
         vtkPVServerManagerApplication
         vtksys
-        ${QT_QTMAIN_LIBRARY}
+        ${qt_targets}
         ${BPC_EXTRA_DEPENDENCIES}
     )
 
@@ -322,6 +310,11 @@ FUNCTION(build_paraview_client BPC_NAME)
       LINK_PRIVATE
         pq${BPC_NAME}Initializer)
   ENDIF ()
+
+  if (MINGW)
+    # needed for dupenv_s
+    target_link_libraries (${BPC_NAME} LINK_PRIVATE msvcr90)
+  endif ()
 
   if (pv_exe_suffix)
     install(TARGETS ${BPC_NAME}
@@ -342,14 +335,14 @@ FUNCTION(build_paraview_client BPC_NAME)
     ENDIF ()
     SET_TARGET_PROPERTIES(${BPC_NAME} PROPERTIES
       MACOSX_BUNDLE_BUNDLE_NAME "${BPC_APPLICATION_NAME}")
+    string(TOLOWER ${BPC_ORGANIZATION} BPC_ORGANIZATION_LOWER)
+    SET_TARGET_PROPERTIES(${BPC_NAME} PROPERTIES
+      MACOSX_BUNDLE_GUI_IDENTIFIER "org.${BPC_ORGANIZATION_LOWER}.${BPC_APPLICATION_NAME}")
+    SET_TARGET_PROPERTIES(${BPC_NAME} PROPERTIES
+      MACOSX_BUNDLE_SHORT_VERSION_STRING "${BPC_VERSION_MAJOR}.${BPC_VERSION_MINOR}.${BPC_VERSION_PATCH}")
     if (NOT PARAVIEW_DO_UNIX_STYLE_INSTALLS)
       set_target_properties("${BPC_NAME}" PROPERTIES
         INSTALL_RPATH "@executable_path/../Libraries;@executable_path/../Plugins")
     endif ()
-  ENDIF ()
-
-  IF (PARAVIEW_QT_VERSION VERSION_GREATER "4")
-    SET_TARGET_PROPERTIES(${BPC_NAME} PROPERTIES
-      COMPILE_FLAGS "${Qt5Widgets_EXECUTABLE_COMPILE_FLAGS}")
   ENDIF ()
 ENDFUNCTION()

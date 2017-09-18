@@ -44,27 +44,33 @@ vtkContextArea::vtkContextArea()
   this->Axes[vtkAxis::LEFT] = this->LeftAxis.GetPointer();
   this->Axes[vtkAxis::RIGHT] = this->RightAxis.GetPointer();
 
+  this->Grid->SetXAxis(this->BottomAxis.GetPointer());
+  this->Grid->SetYAxis(this->LeftAxis.GetPointer());
+
   this->Axes[vtkAxis::TOP]->SetPosition(vtkAxis::TOP);
   this->Axes[vtkAxis::BOTTOM]->SetPosition(vtkAxis::BOTTOM);
   this->Axes[vtkAxis::LEFT]->SetPosition(vtkAxis::LEFT);
   this->Axes[vtkAxis::RIGHT]->SetPosition(vtkAxis::RIGHT);
 
-  for (int i = 0; i < 4; ++i)
-    {
-    this->AddItem(this->Axes[i]);
-    }
-
-  this->AddItem(this->Clip.GetPointer());
-  this->Clip->AddItem(this->Transform.GetPointer());
-
-  this->Grid->SetXAxis(this->BottomAxis.GetPointer());
-  this->Grid->SetYAxis(this->LeftAxis.GetPointer());
-  this->Clip->AddItem(this->Grid.GetPointer());
+  this->InitializeDrawArea();
 }
 
 //------------------------------------------------------------------------------
 vtkContextArea::~vtkContextArea()
 {
+}
+
+//------------------------------------------------------------------------------
+void vtkContextArea::InitializeDrawArea()
+{
+  for (int i = 0; i < 4; ++i)
+  {
+    this->AddItem(this->Axes[i]);
+  }
+
+  this->Clip->AddItem(this->Transform.GetPointer());
+  this->Clip->AddItem(this->Grid.GetPointer());
+  this->AddItem(this->Clip.GetPointer());
 }
 
 //------------------------------------------------------------------------------
@@ -74,12 +80,7 @@ void vtkContextArea::LayoutAxes(vtkContext2D *painter)
   vtkRectd &data = this->DrawAreaBounds;
   vtkRecti &draw = this->DrawAreaGeometry;
 
-  // Set the data bounds:
-  this->TopAxis->SetRange(data.GetLeft(), data.GetRight());
-  this->BottomAxis->SetRange(data.GetLeft(), data.GetRight());
-  this->LeftAxis->SetRange(data.GetBottom(), data.GetTop());
-  this->RightAxis->SetRange(data.GetBottom(), data.GetTop());
-
+  this->SetAxisRange(data);
   draw = this->ComputeDrawAreaGeometry(painter);
 
   // Set axes locations to the most recent draw rect:
@@ -94,16 +95,26 @@ void vtkContextArea::LayoutAxes(vtkContext2D *painter)
 
   // Regenerate ticks, labels, etc:
   for (int i = 0; i < 4; ++i)
-    {
+  {
     this->Axes[i]->Update();
-    }
+  }
+}
+
+//------------------------------------------------------------------------------
+void vtkContextArea::SetAxisRange(vtkRectd const& data)
+{
+  // Set the data bounds
+  this->TopAxis->SetRange(data.GetLeft(), data.GetRight());
+  this->BottomAxis->SetRange(data.GetLeft(), data.GetRight());
+  this->LeftAxis->SetRange(data.GetBottom(), data.GetTop());
+  this->RightAxis->SetRange(data.GetBottom(), data.GetTop());
 }
 
 //------------------------------------------------------------------------------
 vtkRecti vtkContextArea::ComputeDrawAreaGeometry(vtkContext2D *p)
 {
   switch (this->DrawAreaResizeBehavior)
-    {
+  {
     case vtkContextArea::DARB_Expand:
       return this->ComputeExpandedDrawAreaGeometry(p);
     case vtkContextArea::DARB_FixedAspect:
@@ -116,7 +127,7 @@ vtkRecti vtkContextArea::ComputeDrawAreaGeometry(vtkContext2D *p)
       vtkErrorMacro("Invalid resize behavior enum value: "
                     << this->DrawAreaResizeBehavior);
       break;
-    }
+  }
 
   return vtkRecti();
 }
@@ -127,11 +138,11 @@ vtkRecti vtkContextArea::ComputeExpandedDrawAreaGeometry(vtkContext2D *painter)
   // Shorter names for compact readability:
   vtkRecti &geo = this->Geometry;
 
-  // Set the axes positions. We iterate upto 3 times to converge on the margins.
+  // Set the axes positions. We iterate up to 3 times to converge on the margins.
   vtkRecti draw(this->DrawAreaGeometry); // Start with last attempt
   vtkRecti lastDraw;
   for (int pass = 0; pass < 3; ++pass)
-    {
+  {
     // Set axes locations to the current draw rect:
     this->TopAxis->SetPoint1(draw.GetTopLeft().Cast<float>());
     this->TopAxis->SetPoint2(draw.GetTopRight().Cast<float>());
@@ -146,11 +157,11 @@ vtkRecti vtkContextArea::ComputeExpandedDrawAreaGeometry(vtkContext2D *painter)
     vtkVector2i bottomLeft = draw.GetBottomLeft();
     vtkVector2i topRight = draw.GetTopRight();
     for (int i = 0; i < 4; ++i)
-      {
+    {
       this->Axes[i]->Update();
       vtkRectf bounds = this->Axes[i]->GetBoundingRect(painter);
       switch (static_cast<vtkAxis::Location>(i))
-        {
+      {
         case vtkAxis::LEFT:
           bottomLeft.SetX(geo.GetLeft() +
                           static_cast<int>(bounds.GetWidth()));
@@ -169,8 +180,8 @@ vtkRecti vtkContextArea::ComputeExpandedDrawAreaGeometry(vtkContext2D *painter)
           break;
         default:
           abort(); // Shouldn't happen unless vtkAxis::Location is changed.
-        }
       }
+    }
 
     // Update draw geometry:
     lastDraw = draw;
@@ -178,10 +189,10 @@ vtkRecti vtkContextArea::ComputeExpandedDrawAreaGeometry(vtkContext2D *painter)
              topRight.GetX() - bottomLeft.GetX(),
              topRight.GetY() - bottomLeft.GetY());
     if (draw == lastDraw)
-      {
+    {
       break; // converged
-      }
     }
+  }
 
   return draw;
 }
@@ -193,21 +204,21 @@ vtkRecti vtkContextArea::ComputeFixedAspectDrawAreaGeometry(vtkContext2D *p)
   float aspect = draw.GetWidth() / static_cast<float>(draw.GetHeight());
 
   if (aspect > this->FixedAspect) // Too wide:
-    {
+  {
     int targetWidth = vtkContext2D::FloatToInt(
           this->FixedAspect * draw.GetHeight());
     int delta = draw.GetWidth() - targetWidth;
     draw.SetX(draw.GetX() + (delta/2));
     draw.SetWidth(targetWidth);
-    }
+  }
   else if (aspect < this->FixedAspect) // Too tall:
-    {
+  {
     int targetHeight = vtkContext2D::FloatToInt(
           draw.GetWidth() / this->FixedAspect);
     int delta = draw.GetHeight() - targetHeight;
     draw.SetY(draw.GetY() + (delta/2));
     draw.SetHeight(targetHeight);
-    }
+  }
 
   return draw;
 }
@@ -232,7 +243,6 @@ vtkRecti vtkContextArea::ComputeFixedMarginsDrawAreaGeometry(vtkContext2D *)
 void vtkContextArea::UpdateDrawArea()
 {
   // Shorter names for compact readability:
-  vtkRectd &data = this->DrawAreaBounds;
   vtkRecti &draw = this->DrawAreaGeometry;
 
   // Setup clipping:
@@ -241,7 +251,15 @@ void vtkContextArea::UpdateDrawArea()
                       static_cast<float>(draw.GetWidth()),
                       static_cast<float>(draw.GetHeight()));
 
-  // Configure transform:
+  this->ComputeViewTransform();
+}
+
+//------------------------------------------------------------------------------
+void vtkContextArea::ComputeViewTransform()
+{
+  vtkRectd const& data = this->DrawAreaBounds;
+  vtkRecti const& draw = this->DrawAreaGeometry;
+
   this->Transform->Identity();
   this->Transform->Translate(draw.GetX(), draw.GetY());
   this->Transform->Scale(draw.GetWidth() / data.GetWidth(),
@@ -271,7 +289,7 @@ void vtkContextArea::PrintSelf(std::ostream &os, vtkIndent indent)
   vtkContextAreaPrintMemberPOD(DrawAreaGeometry);
   os << indent << "DrawAreaResizeBehavior: ";
   switch (this->DrawAreaResizeBehavior)
-    {
+  {
     case vtkContextArea::DARB_Expand:
       os << "DARB_Expand\n";
       break;
@@ -287,7 +305,7 @@ void vtkContextArea::PrintSelf(std::ostream &os, vtkIndent indent)
     default:
       os << "(Invalid enum value: " << this->DrawAreaResizeBehavior << ")\n";
       break;
-    }
+  }
   vtkContextAreaPrintMemberPOD(FixedAspect);
   vtkContextAreaPrintMemberPOD(FixedRect);
   vtkContextAreaPrintMemberPOD(FixedMargins);
@@ -313,10 +331,10 @@ vtkAbstractContextItem *vtkContextArea::GetDrawAreaItem()
 bool vtkContextArea::Paint(vtkContext2D *painter)
 {
   if (this->FillViewport)
-    {
+  {
     vtkVector2i vpSize = painter->GetDevice()->GetViewportSize();
     this->SetGeometry(vtkRecti(0, 0, vpSize[0], vpSize[1]));
-    }
+  }
 
   this->LayoutAxes(painter);
   this->UpdateDrawArea();
@@ -328,10 +346,10 @@ void vtkContextArea::SetFixedAspect(float aspect)
 {
   this->SetDrawAreaResizeBehavior(DARB_FixedAspect);
   if (this->FixedAspect != aspect)
-    {
+  {
     this->FixedAspect = aspect;
     this->Modified();
-    }
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -339,10 +357,10 @@ void vtkContextArea::SetFixedRect(vtkRecti rect)
 {
   this->SetDrawAreaResizeBehavior(DARB_FixedRect);
   if (this->FixedRect != rect)
-    {
+  {
     this->FixedRect = rect;
     this->Modified();
-    }
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -369,10 +387,10 @@ void vtkContextArea::SetFixedMargins(vtkContextArea::Margins margins)
 {
   this->SetDrawAreaResizeBehavior(DARB_FixedMargins);
   if (margins != this->FixedMargins)
-    {
+  {
     this->FixedMargins = margins;
     this->Modified();
-    }
+  }
 }
 
 //------------------------------------------------------------------------------

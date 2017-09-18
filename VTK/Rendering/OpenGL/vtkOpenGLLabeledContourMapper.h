@@ -12,10 +12,12 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOpenGLLabeledContourMapper
-// .SECTION Description
-// vtkOpenGLLabeledContourMapper is an override for vtkLabeledContourMapper
-// that implements stenciling using the OpenGL API.
+/**
+ * @class   vtkOpenGLLabeledContourMapper
+ *
+ * vtkOpenGLLabeledContourMapper is an override for vtkLabeledContourMapper
+ * that implements stenciling using the OpenGL API.
+*/
 
 #ifndef vtkOpenGLLabeledContourMapper_h
 #define vtkOpenGLLabeledContourMapper_h
@@ -32,14 +34,14 @@ public:
 
 protected:
   vtkOpenGLLabeledContourMapper();
-  ~vtkOpenGLLabeledContourMapper();
+  ~vtkOpenGLLabeledContourMapper() VTK_OVERRIDE;
 
-  bool ApplyStencil(vtkRenderer *ren, vtkActor *act);
-  bool RemoveStencil();
+  bool ApplyStencil(vtkRenderer *ren, vtkActor *act) VTK_OVERRIDE;
+  bool RemoveStencil() VTK_OVERRIDE;
 
 private:
-  vtkOpenGLLabeledContourMapper(const vtkOpenGLLabeledContourMapper&);  // Not implemented.
-  void operator=(const vtkOpenGLLabeledContourMapper&);  // Not implemented.
+  vtkOpenGLLabeledContourMapper(const vtkOpenGLLabeledContourMapper&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLLabeledContourMapper&) VTK_DELETE_FUNCTION;
 };
 
 #endif

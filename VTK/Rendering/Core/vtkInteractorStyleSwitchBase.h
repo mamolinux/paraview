@@ -12,15 +12,18 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkInteractorStyleSwitchBase - dummy interface class.
-// .SECTION Description
-// The class vtkInteractorStyleSwitchBase is here to allow the
-// vtkRenderWindowInteractor to instantiate a default interactor style and
-// preserve backward compatible behavior when the object factory is overridden
-// and vtkInteractorStyleSwitch is returned.
-//
-// .SECTION See Also
-// vtkInteractorStyleSwitchBase vtkRenderWindowInteractor
+/**
+ * @class   vtkInteractorStyleSwitchBase
+ * @brief   dummy interface class.
+ *
+ * The class vtkInteractorStyleSwitchBase is here to allow the
+ * vtkRenderWindowInteractor to instantiate a default interactor style and
+ * preserve backward compatible behavior when the object factory is overridden
+ * and vtkInteractorStyleSwitch is returned.
+ *
+ * @sa
+ * vtkInteractorStyleSwitchBase vtkRenderWindowInteractor
+*/
 
 #ifndef vtkInteractorStyleSwitchBase_h
 #define vtkInteractorStyleSwitchBase_h
@@ -34,17 +37,17 @@ class VTKRENDERINGCORE_EXPORT vtkInteractorStyleSwitchBase
 public:
   static vtkInteractorStyleSwitchBase *New();
   vtkTypeMacro(vtkInteractorStyleSwitchBase, vtkInteractorStyle);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  vtkRenderWindowInteractor* GetInteractor();
+  vtkRenderWindowInteractor* GetInteractor() VTK_OVERRIDE;
 
 protected:
   vtkInteractorStyleSwitchBase();
-  ~vtkInteractorStyleSwitchBase();
+  ~vtkInteractorStyleSwitchBase() VTK_OVERRIDE;
 
 private:
-  vtkInteractorStyleSwitchBase(const vtkInteractorStyleSwitchBase&); // Not implemented.
-  void operator=(const vtkInteractorStyleSwitchBase&); // Not implemented.
+  vtkInteractorStyleSwitchBase(const vtkInteractorStyleSwitchBase&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkInteractorStyleSwitchBase&) VTK_DELETE_FUNCTION;
 };
 
 #endif

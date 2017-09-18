@@ -12,8 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPythonStdStreamCaptureHelper
-// .SECTION Description
+/**
+ * @class   vtkPythonStdStreamCaptureHelper
+ *
+*/
+
 #ifndef vtkPythonStdStreamCaptureHelper_h
 #define vtkPythonStdStreamCaptureHelper_h
 
@@ -221,6 +224,7 @@ static PyObject* vtkClose(PyObject* self, PyObject* args)
 
 static vtkPythonStdStreamCaptureHelper* NewPythonStdStreamCaptureHelper(bool for_stderr=false)
 {
+  vtkPythonScopeGilEnsurer gilEnsurer;
   if(PyType_Ready(&vtkPythonStdStreamCaptureHelperType) < 0)
     {
     return 0;

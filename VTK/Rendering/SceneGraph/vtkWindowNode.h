@@ -12,9 +12,12 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkWindowNode - vtkViewNode specialized for vtkRenderWindows
-// .SECTION Description
-// State storage and graph traversal for vtkRenderWindow
+/**
+ * @class   vtkWindowNode
+ * @brief   vtkViewNode specialized for vtkRenderWindows
+ *
+ * State storage and graph traversal for vtkRenderWindow
+*/
 
 #ifndef vtkWindowNode_h
 #define vtkWindowNode_h
@@ -31,28 +34,33 @@ class VTKRENDERINGSCENEGRAPH_EXPORT vtkWindowNode :
 public:
   static vtkWindowNode* New();
   vtkTypeMacro(vtkWindowNode, vtkViewNode);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  //Description:
-  //Build containers for our child nodes.
-  virtual void Build(bool prepass);
+  /**
+   * Build containers for our child nodes.
+   */
+  virtual void Build(bool prepass) VTK_OVERRIDE;
 
-  //Description:
-  //Get state of my renderable.
-  virtual void Synchronize(bool prepass);
+  /**
+   * Get state of my renderable.
+   */
+  virtual void Synchronize(bool prepass) VTK_OVERRIDE;
 
-  // Description:
-  // Return the size of the last rendered image
+  /**
+   * Return the size of the last rendered image
+   */
   virtual int *GetSize() {
     return this->Size; }
 
-  // Description:
-  // Get the most recent color buffer RGBA
+  /**
+   * Get the most recent color buffer RGBA
+   */
   virtual vtkUnsignedCharArray *GetColorBuffer()
     { return this->ColorBuffer; }
 
-  // Description:
-  // Get the most recent zbufer buffer
+  /**
+   * Get the most recent zbufer buffer
+   */
   virtual vtkFloatArray *GetZBuffer()
     { return this->ZBuffer; }
 
@@ -69,8 +77,8 @@ protected:
   vtkFloatArray *ZBuffer;
 
 private:
-  vtkWindowNode(const vtkWindowNode&); // Not implemented.
-  void operator=(const vtkWindowNode&); // Not implemented.
+  vtkWindowNode(const vtkWindowNode&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkWindowNode&) VTK_DELETE_FUNCTION;
 };
 
 #endif

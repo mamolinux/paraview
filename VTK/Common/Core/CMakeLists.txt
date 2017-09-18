@@ -3,6 +3,9 @@ if("${CMAKE_SIZEOF_VOID_P}" GREATER 4)
  set(VTK_USE_64BIT_IDS_DEFAULT ON)
 else()
  set(VTK_USE_64BIT_IDS_DEFAULT OFF)
+ set(VTK_USE_64BIT_TIMESTAMPS_DEFAULT OFF)
+ option(VTK_USE_64BIT_TIMESTAMPS "Build VTK with 64 bit timestamps"
+  ${VTK_USE_64BIT_TIMESTAMPS_DEFAULT})
 endif()
 
 option(VTK_USE_64BIT_IDS "Build VTK with 64 bit ids"
@@ -18,12 +21,13 @@ option(VTK_DEBUG_LEAKS "Build leak checking support into VTK." OFF)
 option(VTK_ALL_NEW_OBJECT_FACTORY
   "Build all vtkObject derived classes with object factory new methods." OFF)
 
-mark_as_advanced(VTK_DEBUG_LEAKS VTK_USE_64BIT_IDS VTK_ALL_NEW_OBJECT_FACTORY)
+mark_as_advanced(VTK_DEBUG_LEAKS VTK_USE_64BIT_IDS VTK_ALL_NEW_OBJECT_FACTORY VTK_USE_64BIT_TIMESTAMPS)
 
 set(vtkCommonCore_EXPORT_OPTIONS
   VTK_DEBUG_LEAKS
   VTK_USE_64BIT_IDS
   VTK_ALL_NEW_OBJECT_FACTORY
+  VTK_USE_64BIT_TIMESTAMPS
   )
 
 # Choose which multi-threaded parallelism library to use
@@ -155,6 +159,8 @@ SET(Module_SRCS
   vtkArrayExtents.cxx
   vtkArrayExtentsList.cxx
   vtkArrayIterator.cxx
+  vtkArrayIteratorTemplate.txx
+  vtkArrayIteratorTemplateInstantiate.cxx
   vtkArrayRange.cxx
   vtkArraySort.cxx
   vtkArrayWeights.cxx
@@ -202,6 +208,7 @@ SET(Module_SRCS
   vtkInformationIntegerVectorKey.cxx
   vtkInformationIterator.cxx
   vtkInformationKey.cxx
+  vtkInformationKeyLookup.cxx
   vtkInformationKeyVectorKey.cxx
   vtkInformationObjectBaseKey.cxx
   vtkInformationObjectBaseVectorKey.cxx
@@ -220,6 +227,7 @@ SET(Module_SRCS
   vtkLookupTable.cxx
   vtkMappedDataArray.txx
   vtkMath.cxx
+  vtkMersenneTwister.cxx
   vtkMinimalStandardRandomSequence.cxx
   vtkMultiThreader.cxx
   vtkMutexLock.cxx
@@ -265,6 +273,7 @@ SET(Module_SRCS
   vtkVersion.cxx
   vtkVoidArray.cxx
   vtkWeakPointerBase.cxx
+  vtkWeakReference.cxx
   vtkWindow.cxx
   vtkXMLFileOutputWindow.cxx
   vtkDenseArray.txx
@@ -289,9 +298,7 @@ set(${vtk-module}_HDRS
   vtkArrayInterpolate.h
   vtkArrayInterpolate.txx
   vtkArrayIteratorIncludes.h
-  vtkArrayIteratorTemplate.h
   vtkArrayIteratorTemplateImplicit.txx
-  vtkArrayIteratorTemplate.txx
   vtkArrayPrint.h
   vtkArrayPrint.txx
   vtkAssume.h
@@ -310,6 +317,7 @@ set(${vtk-module}_HDRS
   vtkInformationInternals.h
   vtkMappedDataArray.h
   vtkMathUtilities.h
+  vtkMersenneTwister.h
   vtkNew.h
   vtkPeriodicDataArray.h
   vtkSetGet.h
@@ -328,6 +336,7 @@ set(${vtk-module}_HDRS
   vtkVariantExtract.h
   vtkVariantInlineOperators.h
   vtkWeakPointer.h
+  vtkWeakReference.h
   vtkWin32Header.h
   vtkWindows.h
   ${CMAKE_CURRENT_BINARY_DIR}/vtkArrayDispatchArrayList.h
@@ -539,7 +548,6 @@ set_source_files_properties(
   vtkAbstractArray
   vtkArray
   vtkArrayIterator
-  vtkArrayIteratorTemplate
   vtkCallbackCommand
   vtkCommand
   vtkCommonInformationKeyManager
@@ -583,6 +591,7 @@ set_source_files_properties(
   vtkArrayExtents.cxx
   vtkArrayExtentsList.cxx
   vtkArrayIteratorTemplate.txx
+  vtkArrayIteratorTemplateInstantiate.cxx
   vtkArrayRange.cxx
   vtkArraySort.cxx
   vtkArrayWeights.cxx
@@ -597,6 +606,7 @@ set_source_files_properties(
   vtkGarbageCollectorManager.cxx
   vtkIndent.cxx
   vtkLargeInteger.cxx
+  vtkMersenneTwister_Private.cxx
   vtkOStrStreamWrapper.cxx
   vtkOStreamWrapper.cxx
   vtkOldStyleCallbackCommand.cxx
@@ -619,7 +629,6 @@ set_source_files_properties(
   vtkArrayIteratorIncludes.h
   vtkArrayIteratorTemplate.h
   vtkArrayIteratorTemplateImplicit.txx
-  vtkArrayIteratorTemplate.txx
   vtkArrayPrint.h
   vtkArrayPrint.txx
   vtkAtomicTypeConcepts.h
@@ -668,6 +677,7 @@ set_source_files_properties(
 set_source_files_properties(
   vtkABI.h
   vtkAOSDataArrayTemplate.txx
+  vtkArrayIteratorTemplateInstantiate.cxx
   vtkAtomic.h
   vtkAutoInit.h
   vtkIOStream.cxx
@@ -702,6 +712,7 @@ set_source_files_properties(
   )
 
 set_source_files_properties(
+  vtkArrayIteratorTemplateInstantiate.cxx # Has no header
   vtkSOADataArrayTemplateInstantiate.cxx # Has no header
   PROPERTIES SKIP_HEADER_INSTALL 1
 )
@@ -715,3 +726,7 @@ endif()
 vtk_module_library(vtkCommonCore ${Module_SRCS})
 
 vtk_module_link_libraries(vtkCommonCore LINK_PRIVATE ${CMAKE_THREAD_LIBS} LINK_PUBLIC ${VTK_SMP_IMPLEMENTATION_LIBRARIES})
+
+if(ANDROID)
+  target_link_libraries(vtkCommonCore LINK_PRIVATE log)
+endif()

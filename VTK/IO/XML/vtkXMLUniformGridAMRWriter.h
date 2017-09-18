@@ -12,11 +12,14 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXMLUniformGridAMRWriter - writer for vtkUniformGridAMR.
-// .SECTION Description
-// vtkXMLUniformGridAMRWriter is a vtkXMLCompositeDataWriter subclass to
-// handle vtkUniformGridAMR datasets (including vtkNonOverlappingAMR and
-// vtkOverlappingAMR).
+/**
+ * @class   vtkXMLUniformGridAMRWriter
+ * @brief   writer for vtkUniformGridAMR.
+ *
+ * vtkXMLUniformGridAMRWriter is a vtkXMLCompositeDataWriter subclass to
+ * handle vtkUniformGridAMR datasets (including vtkNonOverlappingAMR and
+ * vtkOverlappingAMR).
+*/
 
 #ifndef vtkXMLUniformGridAMRWriter_h
 #define vtkXMLUniformGridAMRWriter_h
@@ -29,34 +32,36 @@ class VTKIOXML_EXPORT vtkXMLUniformGridAMRWriter : public vtkXMLCompositeDataWri
 public:
   static vtkXMLUniformGridAMRWriter* New();
   vtkTypeMacro(vtkXMLUniformGridAMRWriter, vtkXMLCompositeDataWriter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get the default file extension for files written by this writer.
-  virtual const char* GetDefaultFileExtension()
+  /**
+   * Get the default file extension for files written by this writer.
+   */
+  const char* GetDefaultFileExtension() VTK_OVERRIDE
     { return "vth"; }
 
 protected:
   vtkXMLUniformGridAMRWriter();
-  ~vtkXMLUniformGridAMRWriter();
+  ~vtkXMLUniformGridAMRWriter() VTK_OVERRIDE;
 
-  // Description:
-  // Methods to define the file's major and minor version numbers.
-  // VTH/VTHB version number 1.1 is used for overlapping/non-overlapping AMR
-  // datasets.
-  virtual int GetDataSetMajorVersion() { return 1; }
-  virtual int GetDataSetMinorVersion() { return 1; }
+  /**
+   * Methods to define the file's major and minor version numbers.
+   * VTH/VTHB version number 1.1 is used for overlapping/non-overlapping AMR
+   * datasets.
+   */
+  int GetDataSetMajorVersion() VTK_OVERRIDE { return 1; }
+  int GetDataSetMinorVersion() VTK_OVERRIDE { return 1; }
 
-  virtual int FillInputPortInformation(int port, vtkInformation* info);
+  int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
 
   // Internal method called recursively to create the xml tree for the children
   // of compositeData.
-  virtual int WriteComposite(vtkCompositeDataSet* compositeData,
-    vtkXMLDataElement* parent, int &writerIdx);
+  int WriteComposite(vtkCompositeDataSet* compositeData,
+    vtkXMLDataElement* parent, int &writerIdx) VTK_OVERRIDE;
 
 private:
-  vtkXMLUniformGridAMRWriter(const vtkXMLUniformGridAMRWriter&); // Not implemented.
-  void operator=(const vtkXMLUniformGridAMRWriter&); // Not implemented.
+  vtkXMLUniformGridAMRWriter(const vtkXMLUniformGridAMRWriter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXMLUniformGridAMRWriter&) VTK_DELETE_FUNCTION;
 
 };
 

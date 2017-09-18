@@ -21,21 +21,24 @@
  * statement of authorship are reproduced on all copies.
  */
 
-// .NAME vtkOpenGLPainterDeviceAdapter - An adapter between a vtkPainter and a rendering device.
-//
-// .SECTION Description
-//
-// An adapter between vtkPainter and the OpenGL rendering system.  Only a
-// handful of attributes with special meaning are supported.  The OpenGL
-// attribute used for each attribute is given below.
-//
-// \verbatim
-// vtkDataSetAttributes::NORMALS          glNormal
-// vtkDataSetAttributes:::SCALARS         glColor
-// vtkDataSetAttributes::TCOORDS          glTexCoord
-// vtkDataSetAttributes::NUM_ATTRIBUTES   glVertex
-// \endverbatim
-//
+/**
+ * @class   vtkOpenGLPainterDeviceAdapter
+ * @brief   An adapter between a vtkPainter and a rendering device.
+ *
+ *
+ *
+ * An adapter between vtkPainter and the OpenGL rendering system.  Only a
+ * handful of attributes with special meaning are supported.  The OpenGL
+ * attribute used for each attribute is given below.
+ *
+ * \verbatim
+ * vtkDataSetAttributes::NORMALS          glNormal
+ * vtkDataSetAttributes:::SCALARS         glColor
+ * vtkDataSetAttributes::TCOORDS          glTexCoord
+ * vtkDataSetAttributes::NUM_ATTRIBUTES   glVertex
+ * \endverbatim
+ *
+*/
 
 #ifndef vtkOpenGLPainterDeviceAdapter_h
 #define vtkOpenGLPainterDeviceAdapter_h
@@ -56,69 +59,85 @@ class VTKRENDERINGOPENGL_EXPORT vtkOpenGLPainterDeviceAdapter :
 public:
   vtkTypeMacro(vtkOpenGLPainterDeviceAdapter, vtkPainterDeviceAdapter);
   static vtkOpenGLPainterDeviceAdapter *New();
-  virtual void PrintSelf(ostream &os, vtkIndent indent);
+  void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Converts mode from VTK_* to GL_* and calls glBegin.
-  virtual void BeginPrimitive(int mode);
+  /**
+   * Converts mode from VTK_* to GL_* and calls glBegin.
+   */
+  void BeginPrimitive(int mode) VTK_OVERRIDE;
 
-  // Description:
-  // Calls glEnd.
-  virtual void EndPrimitive();
+  /**
+   * Calls glEnd.
+   */
+  void EndPrimitive() VTK_OVERRIDE;
 
-  // Description:
-  // Returns if the given attribute type is supported by the device.
-  // Returns 1 is supported, 0 otherwise.
-  virtual int IsAttributesSupported(int attribute);
+  /**
+   * Returns if the given attribute type is supported by the device.
+   * Returns 1 is supported, 0 otherwise.
+   */
+  int IsAttributesSupported(int attribute) VTK_OVERRIDE;
 
-  // Description:
-  // Calls one of glVertex*, glNormal*, glColor*, or glTexCoord*.
-  virtual void SendAttribute(int index, int components, int type,
-                             const void *attribute, vtkIdType offset=0);
+  /**
+   * Calls one of glVertex*, glNormal*, glColor*, or glTexCoord*.
+   */
+  void SendAttribute(int index, int components, int type,
+                             const void *attribute, vtkIdType offset=0) VTK_OVERRIDE;
 
-  // Description:
-  // Calls glMultiTex
-  virtual void SendMultiTextureCoords(int numcomp, int type, const void *attribute,
-                                      int idx, vtkIdType offset);
+  /**
+   * Calls glMultiTex
+   */
+  void SendMultiTextureCoords(int numcomp, int type, const void *attribute,
+                                      int idx, vtkIdType offset) VTK_OVERRIDE;
 
-  // Description:
-  // Calls one of glVertexPointer, glNormalPointer, glColorPointer, or
-  // glTexCoordPointer.
-  virtual void SetAttributePointer(int index, int numcomponents, int type,
-                                   int stride, const void *pointer);
+  /**
+   * Calls one of glVertexPointer, glNormalPointer, glColorPointer, or
+   * glTexCoordPointer.
+   */
+  void SetAttributePointer(int index, int numcomponents, int type,
+                                   int stride, const void *pointer) VTK_OVERRIDE;
 
-  // Description:
-  // Calls glEnableClientState or glDisableClientState.
-  virtual void EnableAttributeArray(int index);
-  virtual void DisableAttributeArray(int index);
+  //@{
+  /**
+   * Calls glEnableClientState or glDisableClientState.
+   */
+  void EnableAttributeArray(int index) VTK_OVERRIDE;
+  void DisableAttributeArray(int index) VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // Calls glDrawArrays.  Mode is converted from VTK_* to GL_*.
-  virtual void DrawArrays(int mode, vtkIdType first, vtkIdType count);
+  /**
+   * Calls glDrawArrays.  Mode is converted from VTK_* to GL_*.
+   */
+  void DrawArrays(int mode, vtkIdType first, vtkIdType count) VTK_OVERRIDE;
 
-  // Description:
-  // Calls glDrawElements.  Mode and type are converted from VTK_* to GL_*.
-  virtual void DrawElements(int mode, vtkIdType count, int type, void *indices);
+  /**
+   * Calls glDrawElements.  Mode and type are converted from VTK_* to GL_*.
+   */
+  void DrawElements(int mode, vtkIdType count, int type, void *indices) VTK_OVERRIDE;
 
-  // Description:
-  // Returns true if renderer is a vtkOpenGLRenderer.
-  virtual int Compatible(vtkRenderer *renderer);
+  /**
+   * Returns true if renderer is a vtkOpenGLRenderer.
+   */
+  int Compatible(vtkRenderer *renderer) VTK_OVERRIDE;
 
-  // Description:
-  // Turns emphasis of vertices on or off for vertex selection.
-  // When emphasized verts are drawn nearer to the camera and are drawn
-  // larger than normal to make selection of them more reliable.
-  virtual void MakeVertexEmphasis(bool mode);
+  /**
+   * Turns emphasis of vertices on or off for vertex selection.
+   * When emphasized verts are drawn nearer to the camera and are drawn
+   * larger than normal to make selection of them more reliable.
+   */
+  void MakeVertexEmphasis(bool mode) VTK_OVERRIDE;
 
-  // Description:
-  // Control use of the stencil buffer (for vertex selection).
-  virtual void Stencil(int on);
-  virtual void WriteStencil(vtkIdType value);
-  virtual void TestStencil(vtkIdType value);
+  //@{
+  /**
+   * Control use of the stencil buffer (for vertex selection).
+   */
+  void Stencil(int on) VTK_OVERRIDE;
+  void WriteStencil(vtkIdType value) VTK_OVERRIDE;
+  void TestStencil(vtkIdType value) VTK_OVERRIDE;
+  //@}
 
 protected:
   vtkOpenGLPainterDeviceAdapter();
-  ~vtkOpenGLPainterDeviceAdapter();
+  ~vtkOpenGLPainterDeviceAdapter() VTK_OVERRIDE;
 
   double PointSize;
   double RangeNear;
@@ -126,8 +145,8 @@ protected:
   int MaxStencil;
   bool Initialized;
 private:
-  vtkOpenGLPainterDeviceAdapter(const vtkOpenGLPainterDeviceAdapter &);  // Not implemented.
-  void operator=(const vtkOpenGLPainterDeviceAdapter &);  // Not implemented.
+  vtkOpenGLPainterDeviceAdapter(const vtkOpenGLPainterDeviceAdapter &) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLPainterDeviceAdapter &) VTK_DELETE_FUNCTION;
 };
 
 #if defined(_MSC_VER)

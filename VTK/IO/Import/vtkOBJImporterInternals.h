@@ -63,7 +63,7 @@ class vtkOBJPolyDataProcessor : public vtkPolyDataAlgorithm
 public:
   static vtkOBJPolyDataProcessor *New();
   vtkTypeMacro(vtkOBJPolyDataProcessor,vtkPolyDataAlgorithm)
-  virtual void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   // Description:
   // Specify file name of Wavefront .obj file.
@@ -116,6 +116,7 @@ public:
 
   double VertexScale; // scale vertices by this during import
 
+  std::vector<vtkOBJImportedMaterial*>  parsedMTLs;
   std::map<std::string,vtkOBJImportedMaterial*>  mtlName_to_mtlData;
 
   // our internal parsing/storage
@@ -123,8 +124,6 @@ public:
 
   // what gets returned to client code via GetOutput()
   std::vector<vtkSmartPointer<vtkPolyData> >  outVector_of_vtkPolyData;
-
-  std::vector<std::string> outVector_of_textureFilnames;
 
   std::vector<vtkSmartPointer<vtkActor> >  actor_list;
   /////////////////////
@@ -134,9 +133,9 @@ public:
   void ReadVertices(bool gotFirstUseMaterialTag, char *pLine, float xyz, int lineNr, const double v_scale, bool everything_ok, vtkPoints* points, const bool use_scale);
 protected:
   vtkOBJPolyDataProcessor();
-  ~vtkOBJPolyDataProcessor();
+  ~vtkOBJPolyDataProcessor() VTK_OVERRIDE;
   int RequestData(vtkInformation *,
-                  vtkInformationVector **, vtkInformationVector *) /*override*/;
+                  vtkInformationVector **, vtkInformationVector *) VTK_OVERRIDE /*override*/;
 
   vtkSetMacro(SuccessParsingFiles,int)
 
@@ -146,8 +145,8 @@ protected:
   int         SuccessParsingFiles;
 
 private:
-  vtkOBJPolyDataProcessor(const vtkOBJPolyDataProcessor&);  // Not implemented.
-  void operator=(const vtkOBJPolyDataProcessor&);  // Not implemented.
+  vtkOBJPolyDataProcessor(const vtkOBJPolyDataProcessor&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOBJPolyDataProcessor&) VTK_DELETE_FUNCTION;
 };
 
 class vtkRenderWindow;

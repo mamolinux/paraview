@@ -13,10 +13,13 @@
 
 =========================================================================*/
 
-// .NAME vtkChartParallelCoordinates - Factory class for drawing 2D charts
-//
-// .SECTION Description
-// This defines the interface for a parallel coordinates chart.
+/**
+ * @class   vtkChartParallelCoordinates
+ * @brief   Factory class for drawing 2D charts
+ *
+ *
+ * This defines the interface for a parallel coordinates chart.
+*/
 
 #ifndef vtkChartParallelCoordinates_h
 #define vtkChartParallelCoordinates_h
@@ -33,114 +36,142 @@ class VTKCHARTSCORE_EXPORT vtkChartParallelCoordinates : public vtkChart
 {
 public:
   vtkTypeMacro(vtkChartParallelCoordinates, vtkChart);
-  virtual void PrintSelf(ostream &os, vtkIndent indent);
+  void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Creates a parallel coordinates chart
+  /**
+   * Creates a parallel coordinates chart
+   */
   static vtkChartParallelCoordinates* New();
 
-  // Description:
-  // Perform any updates to the item that may be necessary before rendering.
-  // The scene should take care of calling this on all items before their
-  // Paint function is invoked.
-  virtual void Update();
+  /**
+   * Perform any updates to the item that may be necessary before rendering.
+   * The scene should take care of calling this on all items before their
+   * Paint function is invoked.
+   */
+  void Update() VTK_OVERRIDE;
 
-  // Description:
-  // Paint event for the chart, called whenever the chart needs to be drawn
-  virtual bool Paint(vtkContext2D *painter);
+  /**
+   * Paint event for the chart, called whenever the chart needs to be drawn
+   */
+  bool Paint(vtkContext2D *painter) VTK_OVERRIDE;
 
-  // Description:
-  // Set the visibility of the specified column.
+  /**
+   * Set the visibility of the specified column.
+   */
   void SetColumnVisibility(const vtkStdString& name, bool visible);
 
-  // Description:
-  // Set the visibility of all columns (true will make them all visible, false
-  // will remove all visible columns).
+  /**
+   * Set the visibility of all columns (true will make them all visible, false
+   * will remove all visible columns).
+   */
   void SetColumnVisibilityAll(bool visible);
 
-  // Description:
-  // Get the visibility of the specified column.
+  /**
+   * Get the visibility of the specified column.
+   */
   bool GetColumnVisibility(const vtkStdString& name);
 
-  // Description:
-  // Get a list of the columns, and the order in which they are displayed.
+  //@{
+  /**
+   * Get a list of the columns, and the order in which they are displayed.
+   */
   vtkGetObjectMacro(VisibleColumns, vtkStringArray);
+  //@}
 
-  // Description:
-  // Get the plot at the specified index, returns null if the index is invalid.
-  virtual vtkPlot* GetPlot(vtkIdType index);
+  /**
+   * Get the plot at the specified index, returns null if the index is invalid.
+   */
+  vtkPlot* GetPlot(vtkIdType index) VTK_OVERRIDE;
 
-  // Description:
-  // Get the number of plots the chart contains.
-  virtual vtkIdType GetNumberOfPlots();
+  /**
+   * Get the number of plots the chart contains.
+   */
+  vtkIdType GetNumberOfPlots() VTK_OVERRIDE;
 
-  // Description:
-  // Get the axis specified by axisIndex.
-  virtual vtkAxis* GetAxis(int axisIndex);
+  /**
+   * Get the axis specified by axisIndex.
+   */
+  vtkAxis* GetAxis(int axisIndex) VTK_OVERRIDE;
 
-  // Description:
-  // Get the number of axes in the current chart.
-  virtual vtkIdType GetNumberOfAxes();
+  /**
+   * Get the number of axes in the current chart.
+   */
+  vtkIdType GetNumberOfAxes() VTK_OVERRIDE;
 
-  // Description:
-  // Request that the chart recalculates the range of its axes. Especially
-  // useful in applications after the parameters of plots have been modified.
-  virtual void RecalculateBounds();
+  /**
+   * Request that the chart recalculates the range of its axes. Especially
+   * useful in applications after the parameters of plots have been modified.
+   */
+  void RecalculateBounds() VTK_OVERRIDE;
 
-  // Description
-  // Set plot to use for the chart. Since this type of chart can
-  // only contain one plot, this will replace the previous plot.
+  /**
+   * Set plot to use for the chart. Since this type of chart can
+   * only contain one plot, this will replace the previous plot.
+   */
   virtual void SetPlot(vtkPlotParallelCoordinates *plot);
 
-  // Description:
-  // Return true if the supplied x, y coordinate is inside the item.
-  virtual bool Hit(const vtkContextMouseEvent &mouse);
+  /**
+   * Return true if the supplied x, y coordinate is inside the item.
+   */
+  bool Hit(const vtkContextMouseEvent &mouse) VTK_OVERRIDE;
 
-  // Description:
-  // Mouse enter event.
-  virtual bool MouseEnterEvent(const vtkContextMouseEvent &mouse);
+  /**
+   * Mouse enter event.
+   */
+  bool MouseEnterEvent(const vtkContextMouseEvent &mouse) VTK_OVERRIDE;
 
-  // Description:
-  // Mouse move event.
-  virtual bool MouseMoveEvent(const vtkContextMouseEvent &mouse);
+  /**
+   * Mouse move event.
+   */
+  bool MouseMoveEvent(const vtkContextMouseEvent &mouse) VTK_OVERRIDE;
 
-  // Description:
-  // Mouse leave event.
-  virtual bool MouseLeaveEvent(const vtkContextMouseEvent &mouse);
+  /**
+   * Mouse leave event.
+   */
+  bool MouseLeaveEvent(const vtkContextMouseEvent &mouse) VTK_OVERRIDE;
 
-  // Description:
-  // Mouse button down event
-  virtual bool MouseButtonPressEvent(const vtkContextMouseEvent &mouse);
+  /**
+   * Mouse button down event
+   */
+  bool MouseButtonPressEvent(const vtkContextMouseEvent &mouse) VTK_OVERRIDE;
 
-  // Description:
-  // Mouse button release event.
-  virtual bool MouseButtonReleaseEvent(const vtkContextMouseEvent &mouse);
+  /**
+   * Mouse button release event.
+   */
+  bool MouseButtonReleaseEvent(const vtkContextMouseEvent &mouse) VTK_OVERRIDE;
 
-  // Description:
-  // Mouse wheel event, positive delta indicates forward movement of the wheel.
-  virtual bool MouseWheelEvent(const vtkContextMouseEvent &mouse, int delta);
+  /**
+   * Mouse wheel event, positive delta indicates forward movement of the wheel.
+   */
+  bool MouseWheelEvent(const vtkContextMouseEvent &mouse, int delta) VTK_OVERRIDE;
 
 protected:
   vtkChartParallelCoordinates();
-  ~vtkChartParallelCoordinates();
+  ~vtkChartParallelCoordinates() VTK_OVERRIDE;
 
-  // Description:
-  // Private storage object - where we hide all of our STL objects...
+  //@{
+  /**
+   * Private storage object - where we hide all of our STL objects...
+   */
   class Private;
   Private *Storage;
+  //@}
 
   bool GeometryValid;
 
-  // Description:
-  // Selected indices for the table the plot is rendering
+  /**
+   * Selected indices for the table the plot is rendering
+   */
   vtkIdTypeArray *Selection;
 
-  // Description:
-  // A list of the visible columns in the chart.
+  /**
+   * A list of the visible columns in the chart.
+   */
   vtkStringArray *VisibleColumns;
 
-  // Description:
-  // The point cache is marked dirty until it has been initialized.
+  /**
+   * The point cache is marked dirty until it has been initialized.
+   */
   vtkTimeStamp BuildTime;
 
   void ResetSelection();
@@ -149,8 +180,8 @@ protected:
   void SwapAxes(int a1, int a2);
 
 private:
-  vtkChartParallelCoordinates(const vtkChartParallelCoordinates &); // Not implemented.
-  void operator=(const vtkChartParallelCoordinates &);   // Not implemented.
+  vtkChartParallelCoordinates(const vtkChartParallelCoordinates &) VTK_DELETE_FUNCTION;
+  void operator=(const vtkChartParallelCoordinates &) VTK_DELETE_FUNCTION;
 
 };
 

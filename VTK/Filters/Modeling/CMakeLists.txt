@@ -1,6 +1,9 @@
 set(Module_SRCS
+  vtkAdaptiveSubdivisionFilter.cxx
   vtkBandedPolyDataContourFilter.cxx
   vtkButterflySubdivisionFilter.cxx
+  vtkContourLoopExtraction.cxx
+  vtkCookieCutter.cxx
   vtkDijkstraGraphGeodesicPath.cxx
   vtkDijkstraImageGeodesicPath.cxx
   vtkFillHolesFilter.cxx
@@ -22,6 +25,7 @@ set(Module_SRCS
   vtkSubdivideTetra.cxx
   vtkOutlineFilter.cxx
   vtkSectorSource.cxx
+  vtkVolumeOfRevolutionFilter.cxx
   )
 
 set_source_files_properties(

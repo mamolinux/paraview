@@ -457,7 +457,7 @@
      </Hints>
     </SourceProxy>
 
-    <SourceProxy name="VisItPLOT2DReaderCore" class="vtkVisItPLOT2DReader"
+    <SourceProxy name="VisItPLOT2DReaderCore" class="vtkVisItPLOT3DReader"
       base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
       <Documentation
         long_help="Reads structured simulation data from Plot2D.">
@@ -711,6 +711,23 @@
     </SourceProxy>
 #endif
 
+
+#ifdef VISIT_BUILD_READER_Boxlib3D
+    <SourceProxy name="VisItBoxlib3DReaderCore" class="vtkVisItBoxlib3DReader"
+      base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
+      <Documentation
+        long_help="Reads Boxlib3D files">
+        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
+        The default file has extension is .boxlib3d or name Header.
+      </Documentation>
+     <Hints>
+       <ReaderFactory extensions="boxlib3d"
+                      file_description="Boxlib3D Files" />
+     </Hints>
+    </SourceProxy>
+#endif
+
+
   </ProxyGroup>
 
     <!-- ================================================================= -->
@@ -718,21 +735,6 @@
     <!-- ================================================================= -->
 
   <ProxyGroup name="sources">
-
-#ifdef VISIT_BUILD_READER_CGNS
-    <SourceProxy name="VisItCGNSReader" class="vtkVisItCGNSReader"
-      base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
-      <Documentation
-       long_help="Reads CFD General Notation System Files">
-       Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
-       The default file extension is .cgns.
-     </Documentation>
-     <Hints>
-       <ReaderFactory extensions="cgns"
-                      file_description="CGNS Files" />
-     </Hints>
-    </SourceProxy>
-#endif
 
 #ifndef WIN32
     <SourceProxy name="VisItClawReader" class="vtkVisItClawReader"
@@ -1053,7 +1055,7 @@
      </Hints>
     </SourceProxy>
 
-    <SourceProxy name="VisItPLOT2DReader" class="vtkVisItPLOT2DReader"
+    <SourceProxy name="VisItPLOT2DReader" class="vtkVisItPLOT3DReader"
       base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
       <Documentation
         long_help="Reads structured simulation data from Plot2D.">
@@ -1144,21 +1146,6 @@
                       file_description="XYZ Files" />
      </Hints>
     </SourceProxy>
-
-#ifdef VISIT_BUILD_READER_GMV
-    <SourceProxy name="VisItGMVReader" class="vtkVisItGMVReader"
-      base_proxygroup="internal_readers" base_proxyname="VisItReaderBase">
-     <Documentation
-       long_help="Reads GMV files">
-       Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
-       The default file extensions is .gmv
-    </Documentation>
-     <Hints>
-       <ReaderFactory extensions="gmv"
-                      file_description="GMV Files" />
-     </Hints>
-     </SourceProxy>
-#endif
 
     <!-- ================================================================= -->
     <!-- ===================     File Series Readers     ================= -->
@@ -2579,6 +2566,41 @@
   </SubProxy>
 </SourceProxy>
 #endif
+
+#ifdef VISIT_BUILD_READER_Boxlib3D
+<SourceProxy name="VisItBoxlib3DReader"
+             base_proxygroup="internal_readers"
+             base_proxyname="VisItSeriesReaderBase"
+             class="vtkFileSeriesReader"
+             file_name_method="SetFileName"
+             si_class="vtkSIMetaReaderProxy">
+
+  <Documentation
+        long_help="Reads Boxlib3D files.">
+        Note this reader is automatically generated from wrapping a third party reader. For more information on the reader see https://wci.llnl.gov/codes/visit
+        The default file extension is .boxlib3d and the default file is Header.
+  </Documentation>
+  <Hints>
+       <ReaderFactory extensions="boxlib3d"
+                      file_description="Boxlib3D Files" />
+  </Hints>
+
+  <SubProxy>
+    <Proxy proxyname="VisItBoxlib3DReaderCore" name="Reader" proxygroup="internal_readers"/>
+    <ExposedProperties>
+      <Property name="MeshInfo" />
+      <Property name="MeshStatus" />
+      <Property name="MaterialInfo" />
+      <Property name="MaterialStatus" />
+      <Property name="CellArrayInfo" />
+      <Property name="CellArrayStatus" />
+      <Property name="PointArrayInfo" />
+      <Property name="PointArrayStatus" />
+    </ExposedProperties>
+  </SubProxy>
+</SourceProxy>
+#endif
+
 
   </ProxyGroup>
 </ServerManagerConfiguration>

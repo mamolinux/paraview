@@ -36,6 +36,7 @@ set(Module_SRCS
   vtkCameraManipulatorGUIHelper.cxx
   vtkCleanArrays.cxx
   vtkCompositeDataToUnstructuredGridFilter.cxx
+  vtkContext2DScalarBarActor.cxx
   vtkCSVExporter.cxx
   vtkImageCompressor.cxx
   vtkKdTreeGenerator.cxx
@@ -44,10 +45,13 @@ set(Module_SRCS
   vtkMarkSelectedRows.cxx
   vtkMultiSliceContextItem.cxx
   vtkOrderedCompositeDistributor.cxx
-  vtkPVArrowSource.cxx
+  vtkPartitionOrdering.cxx
+  vtkPartitionOrderingInterface.cxx
   vtkPVAxesActor.cxx
   vtkPVAxesWidget.cxx
+  vtkPVCameraCollection.cxx
   vtkPVCenterAxesActor.cxx
+  vtkBoundingRectContextDevice2D.cxx
   vtkPVDefaultPass.cxx
   vtkPVDiscretizableColorTransferFunction.cxx
   vtkPVGeometryFilter.cxx
@@ -64,6 +68,7 @@ set(Module_SRCS
   vtkPVPlotTime.cxx
   vtkPVRecoverGeometryWireframe.cxx
   vtkPVScalarBarActor.cxx
+  vtkPVScalarBarRepresentation.cxx
   vtkPVTrackballMoveActor.cxx
   vtkPVTrackballMultiRotate.cxx
   vtkPVTrackballPan.cxx
@@ -72,10 +77,8 @@ set(Module_SRCS
   vtkPVTrackballZoom.cxx
   vtkPVTrackballZoomToMouse.cxx
   vtkPVUpdateSuppressor.cxx
-  vtkReductionFilter.cxx
   vtkResampledAMRImageSource.cxx
   vtkSelectionConverter.cxx
-  vtkSelectionSerializer.cxx
   vtkSortedTableStreamer.cxx
   vtkSquirtCompressor.cxx
   vtkTileDisplayHelper.cxx

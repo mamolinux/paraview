@@ -12,10 +12,19 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkViewLayout - used by vtkSMViewLayoutProxy.
-// .SECTION Description
-// vtkViewLayout is the server-side object corresponding to
-// vtkSMViewLayoutProxy.
+/**
+ * @class   vtkViewLayout
+ * @brief   used by vtkSMViewLayoutProxy.
+ *
+ * vtkViewLayout is the server-side object corresponding to
+ * vtkSMViewLayoutProxy. vtkSMViewLayoutProxy corresponds to a single layout
+ * of views. In ParaView UI, this corresponds to a single tab. In tile-display
+ * mode, the server-side only has "1 tab", in a manner of speaking. Thus, we
+ * need to ensure that the server shows the views laid out in the active tab.
+ * This class helps vtkSMViewLayoutProxy do that.
+ * `vtkSMViewLayoutProxy:ShowViewsOnTileDisplay` calls methods on this object on
+ * the server side to activate it.
+*/
 
 #ifndef vtkViewLayout_h
 #define vtkViewLayout_h
@@ -28,7 +37,7 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkViewLayout : public vtkObject
 public:
   static vtkViewLayout* New();
   vtkTypeMacro(vtkViewLayout, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   void ResetTileDisplay();
   void ShowOnTileDisplay(unsigned int);
@@ -38,9 +47,8 @@ protected:
   ~vtkViewLayout();
 
 private:
-  vtkViewLayout(const vtkViewLayout&); // Not implemented
-  void operator=(const vtkViewLayout&); // Not implemented
-
+  vtkViewLayout(const vtkViewLayout&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkViewLayout&) VTK_DELETE_FUNCTION;
 };
 
 #endif

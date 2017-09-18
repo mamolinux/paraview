@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 2.8.8)
+cmake_minimum_required(VERSION 3.3)
 project(CatalystCxxFullExample)
 
 set(USE_CATALYST ON CACHE BOOL "Link the simulator with Catalyst")
@@ -35,6 +35,4 @@ if (BUILD_TESTING)
   include(CTest)
   add_test(NAME CxxFullExampleTest COMMAND CxxFullExample ${CMAKE_CURRENT_SOURCE_DIR}/SampleScripts/feslicescript.py)
   set_tests_properties(CxxFullExampleTest PROPERTIES LABELS "PARAVIEW;CATALYST")
-  add_test(NAME CxxFullExampleCinemaTest COMMAND CxxFullExample ${CMAKE_CURRENT_SOURCE_DIR}/SampleScripts/feslicecinema.py)
-  set_tests_properties(CxxFullExampleCinemaTest PROPERTIES LABELS "PARAVIEW;CATALYST")
 endif()

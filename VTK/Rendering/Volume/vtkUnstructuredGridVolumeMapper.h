@@ -12,15 +12,18 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkUnstructuredGridVolumeMapper - Abstract class for a unstructured grid volume mapper
-
-// .SECTION Description
-// vtkUnstructuredGridVolumeMapper is the abstract definition of a volume mapper for
-// unstructured data (vtkUnstructuredGrid).  Several  basic types of volume mappers
-// are supported as subclasses
-
-// .SECTION see also
-// vtkUnstructuredGridVolumeRayCastMapper
+/**
+ * @class   vtkUnstructuredGridVolumeMapper
+ * @brief   Abstract class for a unstructured grid volume mapper
+ *
+ *
+ * vtkUnstructuredGridVolumeMapper is the abstract definition of a volume mapper for
+ * unstructured data (vtkUnstructuredGrid).  Several  basic types of volume mappers
+ * are supported as subclasses
+ *
+ * @sa
+ * vtkUnstructuredGridVolumeRayCastMapper
+*/
 
 #ifndef vtkUnstructuredGridVolumeMapper_h
 #define vtkUnstructuredGridVolumeMapper_h
@@ -38,13 +41,16 @@ class VTKRENDERINGVOLUME_EXPORT vtkUnstructuredGridVolumeMapper : public vtkAbst
 {
 public:
   vtkTypeMacro(vtkUnstructuredGridVolumeMapper,vtkAbstractVolumeMapper);
-  void PrintSelf( ostream& os, vtkIndent indent );
+  void PrintSelf( ostream& os, vtkIndent indent ) VTK_OVERRIDE;
 
-  // Description:
-  // Set/Get the input data
+  //@{
+  /**
+   * Set/Get the input data
+   */
   virtual void SetInputData( vtkUnstructuredGridBase * );
   virtual void SetInputData( vtkDataSet * );
   vtkUnstructuredGridBase *GetInput();
+  //@}
 
   vtkSetMacro( BlendMode, int );
   void SetBlendModeToComposite()
@@ -53,18 +59,20 @@ public:
     { this->SetBlendMode( vtkUnstructuredGridVolumeMapper::MAXIMUM_INTENSITY_BLEND ); }
   vtkGetMacro( BlendMode, int );
 
-  // Description:
-  // WARNING: INTERNAL METHOD - NOT INTENDED FOR GENERAL USE
-  // DO NOT USE THIS METHOD OUTSIDE OF THE RENDERING PROCESS
-  // Render the volume
-  virtual void Render(vtkRenderer *ren, vtkVolume *vol)=0;
+  /**
+   * WARNING: INTERNAL METHOD - NOT INTENDED FOR GENERAL USE
+   * DO NOT USE THIS METHOD OUTSIDE OF THE RENDERING PROCESS
+   * Render the volume
+   */
+  void Render(vtkRenderer *ren, vtkVolume *vol) VTK_OVERRIDE =0;
 
-  // Description:
-  // WARNING: INTERNAL METHOD - NOT INTENDED FOR GENERAL USE
-  // Release any graphics resources that are being consumed by this mapper.
-  // The parameter window could be used to determine which graphic
-  // resources to release.
-  virtual void ReleaseGraphicsResources(vtkWindow *) {}
+  /**
+   * WARNING: INTERNAL METHOD - NOT INTENDED FOR GENERAL USE
+   * Release any graphics resources that are being consumed by this mapper.
+   * The parameter window could be used to determine which graphic
+   * resources to release.
+   */
+  void ReleaseGraphicsResources(vtkWindow *) VTK_OVERRIDE {}
 
   enum
   {
@@ -74,15 +82,15 @@ public:
 
 protected:
   vtkUnstructuredGridVolumeMapper();
-  ~vtkUnstructuredGridVolumeMapper();
+  ~vtkUnstructuredGridVolumeMapper() VTK_OVERRIDE;
 
   int   BlendMode;
 
-  virtual int FillInputPortInformation(int, vtkInformation*);
+  int FillInputPortInformation(int, vtkInformation*) VTK_OVERRIDE;
 
 private:
-  vtkUnstructuredGridVolumeMapper(const vtkUnstructuredGridVolumeMapper&);  // Not implemented.
-  void operator=(const vtkUnstructuredGridVolumeMapper&);  // Not implemented.
+  vtkUnstructuredGridVolumeMapper(const vtkUnstructuredGridVolumeMapper&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkUnstructuredGridVolumeMapper&) VTK_DELETE_FUNCTION;
 };
 
 

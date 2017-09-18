@@ -9,19 +9,23 @@
      the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
      PURPOSE.  See the above copyright notice for more information.
 =========================================================================*/
-// .NAME vtkOBJImporter - import from .obj wavefront files
-// .SECTION Description - suports import of polydata, textures, and actors
-//                        from Wavefront .obj & associated .mtl files.
-// .SECTION Thanks - Peter Karasev (Georgia Tech / Keysight Technologies Inc),
-//                   Allen Tannenbaum (SUNY Stonybrook), Patricio Vela (Georgia Tech)
-// .SECTION See Also
-//  vtkImporter
+/**
+ * @class   vtkOBJImporter
+ * @brief   import from .obj wavefront files
+ *
+ *                        from Wavefront .obj & associated .mtl files.
+ * @par Thanks - Peter Karasev (Georgia Tech / Keysight Technologies Inc),:
+ *                   Allen Tannenbaum (SUNY Stonybrook), Patricio Vela (Georgia Tech)
+ * @sa
+ *  vtkImporter
+*/
 
 #ifndef vtkOBJImporter_h
 #define vtkOBJImporter_h
 
 #include "vtkIOImportModule.h" // For export macro
-#include "vtkSmartPointer.h"
+#include <string> // for string
+#include "vtkSmartPointer.h" // for ivars
 #include "vtkImporter.h"
 
 class vtkRenderWindow;
@@ -58,30 +62,38 @@ public:
   static vtkOBJImporter *New();
 
   vtkTypeMacro(vtkOBJImporter,vtkImporter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Specify the name of the file to read.
+  //@{
+  /**
+   * Specify the name of the file to read.
+   */
   void SetFileName(const char* arg);
   void SetFileNameMTL(const char* arg);
   void SetTexturePath(const char* path);
   const char* GetFileName() const;
   const char* GetFileNameMTL() const;
   const char* GetTexturePath() const;
+  //@}
+
+  /**
+   * Get a string describing an output
+   */
+  std::string GetOutputDescription(int idx);
 
 protected:
   vtkOBJImporter();
-  ~vtkOBJImporter();
+  ~vtkOBJImporter() VTK_OVERRIDE;
 
-  virtual int  ImportBegin() /*override*/;
-  virtual void ImportEnd () /*override*/;
-  virtual void ReadData() /* override */;
+  int  ImportBegin() VTK_OVERRIDE /*override*/;
+  void ImportEnd () VTK_OVERRIDE /*override*/;
+  void ReadData() VTK_OVERRIDE /* override */;
 
   vtkSmartPointer<vtkOBJPolyDataProcessor>   Impl;
 
 private:
-  vtkOBJImporter(const vtkOBJImporter&);  // Not implemented.
-  void operator=(const vtkOBJImporter&);  // Not implemented.
+  vtkOBJImporter(const vtkOBJImporter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOBJImporter&) VTK_DELETE_FUNCTION;
 };
 
 

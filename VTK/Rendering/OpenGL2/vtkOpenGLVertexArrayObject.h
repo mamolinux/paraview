@@ -20,6 +20,7 @@
 
 class vtkShaderProgram;
 class vtkOpenGLBufferObject;
+class vtkOpenGLVertexBufferObject;
 
 /**
  * @brief The VertexArrayObject class uses, or emulates, vertex array objects.
@@ -37,7 +38,7 @@ class VTKRENDERINGOPENGL2_EXPORT vtkOpenGLVertexArrayObject : public vtkObject
 public:
   static vtkOpenGLVertexArrayObject* New();
   vtkTypeMacro(vtkOpenGLVertexArrayObject, vtkObject)
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   void Bind();
 
@@ -51,10 +52,14 @@ public:
                          vtkOpenGLBufferObject *buffer,
                          const std::string &name, int offset, size_t stride,
                          int elementType, int elementTupleSize, bool normalize)
-    {
+  {
     return this->AddAttributeArrayWithDivisor(program, buffer, name,
       offset,stride,elementType, elementTupleSize, normalize, 0, false);
-    }
+  }
+
+  bool AddAttributeArray(vtkShaderProgram *program,
+                         vtkOpenGLVertexBufferObject *buffer,
+                         const std::string &name, int offset, bool normalize);
 
   bool AddAttributeArrayWithDivisor(vtkShaderProgram *program,
                          vtkOpenGLBufferObject *buffer,
@@ -77,12 +82,12 @@ public:
 
 protected:
   vtkOpenGLVertexArrayObject();
-  ~vtkOpenGLVertexArrayObject();
+  ~vtkOpenGLVertexArrayObject() VTK_OVERRIDE;
 
 private:
   vtkOpenGLVertexArrayObject(
-    const vtkOpenGLVertexArrayObject&); // Not implemented
-  void operator=(const vtkOpenGLVertexArrayObject&); // Not implemented
+    const vtkOpenGLVertexArrayObject&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLVertexArrayObject&) VTK_DELETE_FUNCTION;
   class Private;
   Private *Internal;
 };

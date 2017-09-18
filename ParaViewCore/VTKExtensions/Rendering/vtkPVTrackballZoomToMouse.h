@@ -12,10 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPVTrackballZoomToMouse - Zooms camera with vertical mouse movement to mouse position.
-// .SECTION Description
-// vtkPVTrackballZoomToMouse is a redifinition of a vtkPVTrackballZoom
-// allowing the user to zoom at the point projected under the mouse position.
+/**
+ * @class   vtkPVTrackballZoomToMouse
+ * @brief   Zooms camera with vertical mouse movement to mouse position.
+ *
+ * vtkPVTrackballZoomToMouse is a redifinition of a vtkPVTrackballZoom
+ * allowing the user to zoom at the point projected under the mouse position.
+*/
 
 #ifndef vtkPVTrackballZoomToMouse_h
 #define vtkPVTrackballZoomToMouse_h
@@ -26,17 +29,20 @@
 class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkPVTrackballZoomToMouse : public vtkPVTrackballZoom
 {
 public:
-  static vtkPVTrackballZoomToMouse *New();
+  static vtkPVTrackballZoomToMouse* New();
   vtkTypeMacro(vtkPVTrackballZoomToMouse, vtkPVTrackballZoom);
-  void PrintSelf(ostream& os, vtkIndent indent);
-  
-  // Description:
-  // Event bindings controlling the effects of pressing mouse buttons
-  // or moving the mouse.
-  virtual void OnMouseMove(int x, int y, vtkRenderer *ren,
-                           vtkRenderWindowInteractor *rwi);
-  virtual void OnButtonDown(int x, int y, vtkRenderer *ren,
-                            vtkRenderWindowInteractor *rwi);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+
+  //@{
+  /**
+   * Event bindings controlling the effects of pressing mouse buttons
+   * or moving the mouse.
+   */
+  virtual void OnMouseMove(
+    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) VTK_OVERRIDE;
+  virtual void OnButtonDown(
+    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) VTK_OVERRIDE;
+  //@}
 
 protected:
   vtkPVTrackballZoomToMouse();
@@ -44,8 +50,8 @@ protected:
 
   int ZoomPosition[2];
 
-  vtkPVTrackballZoomToMouse(const vtkPVTrackballZoomToMouse&); // Not implemented
-  void operator=(const vtkPVTrackballZoomToMouse&); // Not implemented
+  vtkPVTrackballZoomToMouse(const vtkPVTrackballZoomToMouse&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPVTrackballZoomToMouse&) VTK_DELETE_FUNCTION;
 };
 
 #endif

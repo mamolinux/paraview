@@ -1,14 +1,16 @@
 vtk_module(vtkGUISupportQt
   GROUPS
     Qt
-  DEPENDS
-    vtkCommonExecutionModel
-    vtkRendering${VTK_RENDERING_BACKEND}
-    vtkInteractionStyle
-    vtkImagingCore
-  PRIVATE_DEPENDS
-    vtkFiltersExtraction
   TEST_DEPENDS
     vtkTestingCore
+    vtkTestingRendering
   EXCLUDE_FROM_WRAPPING
+  DEPENDS
+    vtkCommonCore
+    vtkRendering${VTK_RENDERING_BACKEND}
+    vtkRenderingCore
+  PRIVATE_DEPENDS
+    vtkCommonDataModel
+    vtkFiltersExtraction
+    vtkInteractionStyle
   )

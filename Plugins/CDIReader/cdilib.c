@@ -1,16 +1,16 @@
 /*=========================================================================
- * 
+ *
  *  Program:   Visualization Toolkit
  *  Module:    cdilib.c
- *  
+ *
  *  Copyright (c) 2015 Uwe Schulzweida, MPI-M Hamburg
  *  All rights reserved.
  *  See Copyright.txt or http://www.kitware.com/Copyright.htm for details.
- * 
+ *
  *     This software is distributed WITHOUT ANY WARRANTY; without even
  *     the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
  *     PURPOSE.  See the above copyright notice for more information.
- * 
+ *
  *  =========================================================================*/
 // .NAME vtkCDIReader - reads ICON/CDI netCDF data sets
 // .SECTION Description
@@ -30,10 +30,10 @@
 // and/or contact Niklas Roeber at roeber@dkrz.de
 //
 // .SECTION Thanks
-// Thanks to Uwe Schulzweida for the CDI code (uwe.schulzweida@mpimet.mpg.de) 
+// Thanks to Uwe Schulzweida for the CDI code (uwe.schulzweida@mpimet.mpg.de)
 // Thanks to Moritz Hanke for the sorting code (hanke@dkrz.de)
 
-#define HAVE_LIBNETCDF 
+#define HAVE_LIBNETCDF
 
 #ifdef _ARCH_PWR6
 #pragma options nostrict
@@ -47,7 +47,7 @@
 #define _XOPEN_SOURCE 600
 #endif
 
-#if defined(__linux__) || defined(__APPLE__) 
+#if defined(__linux__) || defined(__APPLE__)
   #include <unistd.h>
   #include <stdbool.h>
   #include <sys/types.h>
@@ -65,7 +65,7 @@
   #define false 0
   #define true 1
 #endif
-  
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -95,13 +95,13 @@
 static void tableDefault(void) {}
 
 #ifndef _ERROR_H
-#define _ERROR_H 
+#define _ERROR_H
 
 #include <stdarg.h>
 #include <stdlib.h>
 
 #ifndef WITH_CALLER_NAME
-#define WITH_CALLER_NAME 
+#define WITH_CALLER_NAME
 #endif
 
 #define _FATAL 1
@@ -137,7 +137,7 @@ void Message_(const char *caller, const char *fmt, ...);
 
 
 #ifndef __GNUC__
-#define __attribute__(x) 
+#define __attribute__(x)
 #endif
 
 void cdiAbortC(const char *caller, const char *filename,
@@ -162,7 +162,7 @@ cdiAbortC_serial(const char *caller, const char *filename,
 #endif
 
 #ifndef CDI_H_
-#define CDI_H_ 
+#define CDI_H_
 
 #include <stdio.h>
 #include <sys/types.h>
@@ -1333,7 +1333,7 @@ void gribapiLibraryVersion(int *major_version, int *minor_version, int *revision
 
 #endif
 #ifndef _BASETIME_H
-#define _BASETIME_H 
+#define _BASETIME_H
 
 
 #define MAX_TIMECACHE_SIZE 1024
@@ -1381,7 +1381,7 @@ void basetimeInit(basetime_t *basetime)
   basetime->timevar_cache = NULL;
 }
 #ifndef _CALENDAR_H
-#define _CALENDAR_H 
+#define _CALENDAR_H
 
 void encode_caldaysec(int calendar, int year, int month, int day, int hour, int minute, int second,
                       int *julday, int *secofday);
@@ -1395,7 +1395,7 @@ int days_per_month(int calendar, int year, int month);
 
 #endif
 #ifndef _TIMEBASE_H
-#define _TIMEBASE_H 
+#define _TIMEBASE_H
 
 #include <inttypes.h>
 
@@ -1580,7 +1580,7 @@ void decode_caldaysec(int calendar, int julday, int secofday,
 }
 
 #ifndef _CDF_H
-#define _CDF_H 
+#define _CDF_H
 
 void cdfDebug(int debug);
 
@@ -1596,7 +1596,7 @@ void cdfClose(int fileID);
 
 #endif
 #ifndef RESOURCE_HANDLE_H
-#define RESOURCE_HANDLE_H 
+#define RESOURCE_HANDLE_H
 
 #ifdef HAVE_CONFIG_H
 #endif
@@ -1690,7 +1690,7 @@ void reshListPrint(FILE *fp);
 
 #endif
 #ifndef _TAXIS_H
-#define _TAXIS_H 
+#define _TAXIS_H
 
 #ifndef RESOURCE_HANDLE_H
 #endif
@@ -1745,7 +1745,7 @@ taxisUnpack(char *unpackBuffer, int unpackBufferSize, int *unpackBufferPos,
 
 #endif
 #ifndef _CDI_LIMITS_H
-#define _CDI_LIMITS_H 
+#define _CDI_LIMITS_H
 
 #define MAX_GRIDS_PS 128
 #define MAX_ZAXES_PS 128
@@ -1754,7 +1754,7 @@ taxisUnpack(char *unpackBuffer, int unpackBufferSize, int *unpackBufferPos,
 
 #endif
 #ifndef _SERVICE_H
-#define _SERVICE_H 
+#define _SERVICE_H
 
 
 typedef struct {
@@ -1794,7 +1794,7 @@ int srvDefDataDP(void *srv, const double *data);
 #endif
 
 #ifndef _EXTRA_H
-#define _EXTRA_H 
+#define _EXTRA_H
 
 #define EXT_REAL 1
 #define EXT_COMP 2
@@ -1836,7 +1836,7 @@ int extDefDataDP(void *ext, const double *data);
 #endif
 
 #ifndef _IEG_H
-#define _IEG_H 
+#define _IEG_H
 
 
 #define IEG_LTYPE_SURFACE 1
@@ -1929,7 +1929,7 @@ int iegDefDataDP(void *ieg, const double *data);
 
 #endif
 #ifndef _CDI_INT_H
-#define _CDI_INT_H 
+#define _CDI_INT_H
 
 #if defined (HAVE_CONFIG_H)
 #endif
@@ -2356,7 +2356,7 @@ void cdiDefTableID(int tableID);
 
 #endif
 #ifndef _CDF_INT_H
-#define _CDF_INT_H 
+#define _CDF_INT_H
 
 #if defined (HAVE_LIBNETCDF)
 
@@ -2678,7 +2678,7 @@ void cdfClose(int fileID)
   cdfCloseFile(fileID);
 }
 #ifndef NAMESPACE_H
-#define NAMESPACE_H 
+#define NAMESPACE_H
 
 #ifdef HAVE_CONFIG_H
 #endif
@@ -3478,7 +3478,7 @@ void cdf_inq_attid(int ncid, int varid, const char *name, int *attnump)
 
 #endif
 #ifndef CDI_CKSUM_H_
-#define CDI_CKSUM_H_ 
+#define CDI_CKSUM_H_
 
 #include <inttypes.h>
 
@@ -3507,7 +3507,7 @@ memcrc(const unsigned char *b, size_t n);
 #endif
 
 #ifndef SERIALIZE_H
-#define SERIALIZE_H 
+#define SERIALIZE_H
 
 #include <string.h>
 
@@ -3646,15 +3646,15 @@ const char *cdiStringError(int cdiErrno)
   return UnknownError;
 }
 #ifndef _DMEMORY_H
-#define _DMEMORY_H 
+#define _DMEMORY_H
 
 #include <stdio.h>
 
 
-#define DEBUG_MEMORY 
+#define DEBUG_MEMORY
 
 #ifndef WITH_FUNCTION_NAME
-#define WITH_FUNCTION_NAME 
+#define WITH_FUNCTION_NAME
 #endif
 
 extern size_t memTotal(void);
@@ -3684,7 +3684,7 @@ extern void memFree (void *ptr, const char *file, const char *functionname, int 
 
 #endif
 #ifndef _FILE_H
-#define _FILE_H 
+#define _FILE_H
 
 #include <stdio.h>
 #include <sys/types.h>
@@ -3735,7 +3735,7 @@ size_t fileWrite(int fileID, const void *restrict ptr, size_t size);
 
 #endif
 #ifndef _STREAM_CDF_H
-#define _STREAM_CDF_H 
+#define _STREAM_CDF_H
 
 void cdfDefVars(stream_t *streamptr);
 void cdfDefTimestep(stream_t *streamptr, int tsID);
@@ -4472,7 +4472,7 @@ memcrc_finish(uint32_t *state, off_t total_size)
 #include <errno.h>
 
 #if !defined(HAVE_CONFIG_H) && !defined(HAVE_MALLOC_H) && defined(SX)
-#define HAVE_MALLOC_H 
+#define HAVE_MALLOC_H
 #endif
 
 #if defined(HAVE_MALLOC_H)
@@ -4533,7 +4533,7 @@ void memDebug(int debug)
 
 
 #if ! defined __GNUC__ && ! defined __attribute__
-#define __attribute__(x) 
+#define __attribute__(x)
 #endif
 
 static
@@ -5024,7 +5024,7 @@ int _Debug = 0;
 
 
 #if ! defined __GNUC__ && ! defined __attribute__
-#define __attribute__(x) 
+#define __attribute__(x)
 #endif
 
 void SysError_(const char *caller, const char *fmt, ...)
@@ -5198,8 +5198,8 @@ static pthread_mutex_t _file_mutex;
 
 #else
 
-#define FILE_LOCK() 
-#define FILE_UNLOCK() 
+#define FILE_LOCK()
+#define FILE_UNLOCK()
 #define FILE_INIT() \
    if ( _file_init == FALSE ) file_initialize()
 
@@ -6544,7 +6544,7 @@ size_t fileWrite(int fileID, const void *restrict ptr, size_t size)
   return (nwrite);
 }
 #ifndef _GAUSSGRID_H
-#define _GAUSSGRID_H 
+#define _GAUSSGRID_H
 
 void gaussaw(double *restrict pa, double *restrict pw, size_t nlat);
 
@@ -6848,7 +6848,7 @@ void gaussaw(double *restrict pa, double *restrict pw, size_t nlat)
   gauaw(nlat, pa, pw);
 }
 #ifndef _GRID_H
-#define _GRID_H 
+#define _GRID_H
 
 
 typedef unsigned char mask_t;
@@ -6955,7 +6955,7 @@ void gridGenYvals(int gridtype, int ysize, double yfirst, double ylast,
 
 #endif
 #ifndef RESOURCE_UNPACK_H
-#define RESOURCE_UNPACK_H 
+#define RESOURCE_UNPACK_H
 
 #ifdef HAVE_CONFIG_H
 #endif
@@ -6978,7 +6978,7 @@ int reshUnpackResources(char * unpackBuffer, int unpackBufferSize,
 
 #endif
 #ifndef _VLIST_H
-#define _VLIST_H 
+#define _VLIST_H
 
 #ifdef HAVE_CONFIG_H
 #endif
@@ -10686,7 +10686,7 @@ int varDefGrid(int vlistID, const grid_t *grid, int mode)
   return (gridID);
 }
 #ifndef INSTITUTION_H
-#define INSTITUTION_H 
+#define INSTITUTION_H
 
 int
 instituteUnpack(void *buf, int size, int *position, int originNamespace,
@@ -11034,7 +11034,7 @@ int instituteUnpack(void *buf, int size, int *position, int originNamespace,
   return instituteID;
 }
 #ifndef MODEL_H
-#define MODEL_H 
+#define MODEL_H
 
 int
 modelUnpack(void *buf, int size, int *position,
@@ -11406,7 +11406,7 @@ static int activeNamespace = 0;
   { .func = (void (*)()) cdfDefVars }
 
 #else
-#define CDI_NETCDF_SWITCHES 
+#define CDI_NETCDF_SWITCHES
 #endif
 
 #define defaultSwitches { \
@@ -11479,8 +11479,8 @@ namespaceInitialize(void)
 #else
 
 #define NAMESPACE_INIT() do { } while (0)
-#define NAMESPACE_LOCK() 
-#define NAMESPACE_UNLOCK() 
+#define NAMESPACE_LOCK()
+#define NAMESPACE_UNLOCK()
 
 #endif
 
@@ -11675,7 +11675,7 @@ void cdiReset(void)
   NAMESPACE_UNLOCK();
 }
 #ifndef INCLUDE_GUARD_CDI_REFERENCE_COUNTING
-#define INCLUDE_GUARD_CDI_REFERENCE_COUNTING 
+#define INCLUDE_GUARD_CDI_REFERENCE_COUNTING
 
 
 #include <sys/types.h>
@@ -11810,8 +11810,8 @@ static pthread_mutex_t listMutex;
 
 static int listInit = 0;
 
-#define LIST_LOCK() 
-#define LIST_UNLOCK() 
+#define LIST_LOCK()
+#define LIST_UNLOCK()
 #define LIST_INIT(init0) do { \
   if ( !listInit ) \
     { \
@@ -12615,7 +12615,7 @@ void serializeUnpackInCore(const void *buf, int buf_size, int *position,
   *position = pos;
 }
 #ifndef _DTYPES_H
-#define _DTYPES_H 
+#define _DTYPES_H
 
 #include <stdio.h>
 #include <limits.h>
@@ -12663,7 +12663,7 @@ void serializeUnpackInCore(const void *buf, int buf_size, int *position,
 
 #endif
 #ifndef _BINARY_H
-#define _BINARY_H 
+#define _BINARY_H
 
 #ifdef HAVE_CONFIG_H
 #endif
@@ -12707,7 +12707,7 @@ int binWriteFlt64(int fileID, int byteswap, size_t size, FLT64 *ptr);
 
 #endif
 #ifndef _STREAM_GRB_H
-#define _STREAM_GRB_H 
+#define _STREAM_GRB_H
 
 int grbBitsPerValue(int datatype);
 
@@ -12734,7 +12734,7 @@ int zaxisTypeToGrib2ltype(int zaxistype);
 
 #endif
 #ifndef _STREAM_SRV_H
-#define _STREAM_SRV_H 
+#define _STREAM_SRV_H
 
 #ifndef _SERVICE_H
 #endif
@@ -12756,7 +12756,7 @@ void srvWriteVarSliceDP(stream_t *streamptr, int varID, int levelID, const doubl
 
 #endif
 #ifndef _STREAM_EXT_H
-#define _STREAM_EXT_H 
+#define _STREAM_EXT_H
 
 #ifndef _EXTRA_H
 #endif
@@ -12778,7 +12778,7 @@ void extWriteVarSliceDP(stream_t *streamptr, int varID, int levelID, const doubl
 
 #endif
 #ifndef _STREAM_IEG_H
-#define _STREAM_IEG_H 
+#define _STREAM_IEG_H
 
 #ifndef _IEG_H
 #endif
@@ -12857,7 +12857,9 @@ int cdiGetFiletype(const char *filename, int *byteorder)
   int filetype = CDI_EUFTYPE;
   int swap = 0;
   int version;
+#if defined (HAVE_LIBCGRIBEX)
   long recpos;
+#endif
   char buffer[8];
 
   int fileID = fileOpen(filename, "r");
@@ -14847,7 +14849,7 @@ void streamReadRecordF(int streamID, float *data, int *nmiss)
   stream_read_record(streamID, MEMTYPE_FLOAT, (void *) data, nmiss);
 }
 #ifndef _VARSCAN_H
-#define _VARSCAN_H 
+#define _VARSCAN_H
 
 #ifndef _GRID_H
 #endif
@@ -22162,7 +22164,9 @@ int cdfDefVar(stream_t *streamptr, int varID)
   size_t iax = 0;
   char axis[5];
   int ensID, ensCount, forecast_type;
+#if defined (HAVE_NETCDF4)
   int retval;
+#endif
 
   int fileID = streamptr->fileID;
 
@@ -22637,25 +22641,6 @@ void cdfEndDef(stream_t *streamptr)
 
       streamptr->accessmode = 1;
     }
-}
-
-static
-void cdfWriteGridTraj(stream_t *streamptr, int gridID)
-{
-  int vlistID = streamptr->vlistID;
-  int fileID = streamptr->fileID;
-
-  int gridindex = vlistGridIndex(vlistID, gridID);
-  int lonID = streamptr->xdimID[gridindex];
-  int latID = streamptr->ydimID[gridindex];
-
-  double xlon = gridInqXval(gridID, 0);
-  double xlat = gridInqYval(gridID, 0);
-  int tsID = streamptr->curTsID;
-  size_t index = (size_t)tsID;
-
-  cdf_put_var1_double(fileID, lonID, &index, &xlon);
-  cdf_put_var1_double(fileID, latID, &index, &xlat);
 }
 
 #endif
@@ -23354,7 +23339,7 @@ void cdf_read_record(stream_t *streamptr, int memtype, void *data, int *nmiss)
 
 #endif
 #ifndef _SUBTYPE_H
-#define _SUBTYPE_H 
+#define _SUBTYPE_H
 
 
 enum {
@@ -23486,7 +23471,7 @@ static const resOps subtypeOps = {
 };
 
 enum {
-  differ = 1,
+  atts_differ = 1,
 };
 static int attribute_to_index(const char *key)
 {
@@ -23569,19 +23554,19 @@ static int subtypeAttsCompare(struct subtype_attr_t *a1, struct subtype_attr_t *
     return 0;
   else if ((a1 == NULL) && (a2 != NULL))
     {
-      return differ;
+      return atts_differ;
     }
   else if ((a1 != NULL) && (a2 == NULL))
     {
-      return differ;
+      return atts_differ;
     }
 
   if (a1->key != a2->key)
     {
-      return differ;
+      return atts_differ;
     }
   if (a1->val != a2->val)
-    return differ;
+    return atts_differ;
 
   return subtypeAttsCompare(a1->next, a2->next);
 }
@@ -23723,18 +23708,18 @@ static void subtypePrintKernel(subtype_t *subtype_ptr, FILE *fp)
 static int subtypeCompareP(subtype_t *s1, subtype_t *s2)
 {
   xassert(s1 && s2);
-  if (s1->subtype != s2->subtype) return differ;
-  if (subtypeEntryCompare(&s1->globals, &s2->globals) != 0) return differ;
+  if (s1->subtype != s2->subtype) return atts_differ;
+  if (subtypeEntryCompare(&s1->globals, &s2->globals) != 0) return atts_differ;
 
   struct subtype_entry_t *entry1 = s1->entries;
   struct subtype_entry_t *entry2 = s2->entries;
   while ((entry1 != NULL) && (entry2 != NULL)) {
-    if (subtypeEntryCompare(entry1, entry2) != 0) return differ;
+    if (subtypeEntryCompare(entry1, entry2) != 0) return atts_differ;
     entry1 = entry1->next;
     entry2 = entry2->next;
   }
 
-  if ((entry1 != NULL) || (entry2 != NULL)) return differ;
+  if ((entry1 != NULL) || (entry2 != NULL)) return atts_differ;
   return 0;
 }
 
@@ -23944,13 +23929,13 @@ void tilesetInsertP(subtype_t *s1, subtype_t *s2)
 
 
 
-  if (subtypeAttsCompare(s1->globals.atts, s2->globals.atts) != differ)
+  if (subtypeAttsCompare(s1->globals.atts, s2->globals.atts) != atts_differ)
     {
       while (entry1 != NULL) {
         int found = 1;
         entry2 = s2->entries;
         while (entry2 != NULL) {
-          found &= (subtypeAttsCompare(entry1->atts, entry2->atts) != differ);
+          found &= (subtypeAttsCompare(entry1->atts, entry2->atts) != atts_differ);
           entry2 = entry2->next;
         }
         if (found)
@@ -24145,7 +24130,7 @@ static void subtypePack( void * subtype_ptr, void * buffer, int size, int *pos, 
 static int subtypeTxCode( void )
 { Error("Not yet implemented for subtypes!"); return 0; }
 #ifndef _TABLEPAR_H
-#define _TABLEPAR_H 
+#define _TABLEPAR_H
 
 enum {
   TABLE_DUP_NAME = 1 << 0,
@@ -24164,7 +24149,6 @@ typedef struct
 PAR;
 
 
-static void tableLink(int tableID, const PAR *pars, int npars);
 int tableDef(int modelID, int tablegribID, const char *tablename);
 
 #endif
@@ -24237,22 +24221,6 @@ void tableDefEntry(int tableID, int id, const char *name,
       parTable[tableID].pars[item].units = strdupx(units);
       parTable[tableID].pars[item].dupflags |= TABLE_DUP_UNITS;
     }
-}
-
-static void tableLink(int tableID, const PAR *pars, int npars)
-{
-  int item;
-
-  for ( item = 0; item < npars; item++ )
-    {
-      parTable[tableID].pars[item].id = pars[item].id;
-      parTable[tableID].pars[item].dupflags = 0;
-      parTable[tableID].pars[item].name = pars[item].name;
-      parTable[tableID].pars[item].longname = pars[item].longname;
-      parTable[tableID].pars[item].units = pars[item].units;
-    }
-
-  parTable[tableID].npars = npars;
 }
 
 static void parTableInitEntry(int tableID)
@@ -26777,7 +26745,7 @@ void cdiCreateTimesteps(stream_t *streamptr)
     }
 }
 #ifndef CREATE_UUID_H
-#define CREATE_UUID_H 
+#define CREATE_UUID_H
 
 #if defined (HAVE_CONFIG_H)
 #endif
@@ -27009,7 +26977,7 @@ create_uuid(unsigned char *uuid)
 }
 #endif
 #ifndef _ZAXIS_H
-#define _ZAXIS_H 
+#define _ZAXIS_H
 
 void zaxisGetTypeDescription(int zaxisType, int* outPositive, const char** outName, const char** outLongName, const char** outStdName, const char** outUnit);
 
@@ -28145,7 +28113,7 @@ void varDefProductDefinitionTemplate(int varID, int productDefinitionTemplate)
   vartable[varID].productDefinitionTemplate = productDefinitionTemplate;
 }
 #ifndef VLIST_VAR_H
-#define VLIST_VAR_H 
+#define VLIST_VAR_H
 
 #ifdef HAVE_CONFIG_H
 #endif
@@ -28166,7 +28134,7 @@ void cdiVlistCreateVarLevInfo(vlist_t *vlistptr, int varID);
 
 #endif
 #ifndef VLIST_ATT_H
-#define VLIST_ATT_H 
+#define VLIST_ATT_H
 
 #ifdef HAVE_CONFIG_H
 #endif
@@ -28213,8 +28181,8 @@ vlist_compare(vlist_t *a, vlist_t *b)
     | (a->nzaxis != b->nzaxis) | (a->instID != b->instID)
     | (a->modelID != b->modelID) | (a->tableID != b->tableID)
     | (a->ntsteps != b->ntsteps) | (a->atts.nelems != b->atts.nelems);
-  int nvars = a->nvars;
-  for (int varID = 0; varID < nvars; ++varID)
+  int local_nvars = a->nvars;
+  for (int varID = 0; varID < local_nvars; ++varID)
     diff |= vlistVarCompare(a, varID, b, varID);
   size_t natts = a->atts.nelems;
   for (size_t attID = 0; attID < natts; ++attID)
@@ -28365,10 +28333,10 @@ vlist_delete(vlist_t *vlistptr)
 
   vlistDelAtts(vlistID, CDI_GLOBAL);
 
-  int nvars = vlistptr->nvars;
+  int local_nvars = vlistptr->nvars;
   var_t *vars = vlistptr->vars;
 
-  for ( int varID = 0; varID < nvars; varID++ )
+  for ( int varID = 0; varID < local_nvars; varID++ )
     {
       if ( vars[varID].levinfo ) Free(vars[varID].levinfo);
       if ( vars[varID].name ) Free(vars[varID].name);
@@ -28456,7 +28424,7 @@ void vlistCopy(int vlistID2, int vlistID1)
 
   if ( vars1 )
     {
-      int nvars = vlistptr1->nvars;
+      int local_nvars = vlistptr1->nvars;
 
 
       size_t n = (size_t)vlistptr2->varsAllocated;
@@ -28464,7 +28432,7 @@ void vlistCopy(int vlistID2, int vlistID1)
       memcpy(vars2, vars1, n*sizeof(var_t));
       vlistptr2->vars = vars2;
 
-      for ( int varID = 0; varID < nvars; varID++ )
+      for ( int varID = 0; varID < local_nvars; varID++ )
         {
           var_copy_entries(&vars2[varID], &vars1[varID]);
 
@@ -28516,90 +28484,6 @@ struct vgzSearchState
   int lbounds;
   const double *levels;
 };
-
-static enum cdiApplyRet
-vgzZAxisSearch(int id, void *res, void *data)
-{
-  struct vgzSearchState *state = (struct vgzSearchState *)data;
-  (void)res;
-  if (zaxisCompare(id, state->zaxistype, state->nlevels, state->lbounds,
-                   state->levels, NULL, NULL, 0)
-      == 0)
-    {
-      state->resIDValue = id;
-      return CDI_APPLY_STOP;
-    }
-  else
-    return CDI_APPLY_GO_ON;
-}
-
-
-static
-int vlist_generate_zaxis(int vlistID, int zaxistype, int nlevels, const double *levels,
-                         const double *lbounds, const double *ubounds, int vctsize, const double *vct)
-{
-  int zaxisID = CDI_UNDEFID;
-  int zaxisglobdefined = 0;
-  int has_bounds = FALSE;
-  vlist_t *vlistptr = vlist_to_pointer(vlistID);
-  int zaxisdefined = 0;
-  int nzaxis = vlistptr->nzaxis;
-
-  if ( lbounds && ubounds ) has_bounds = TRUE;
-
-  for ( int index = 0; index < nzaxis; ++index )
-    {
-      zaxisID = vlistptr->zaxisIDs[index];
-
-      if ( zaxisCompare(zaxisID, zaxistype, nlevels, has_bounds, levels, NULL, NULL, 0) == 0 )
-        {
-          zaxisdefined = 1;
-          break;
-        }
-    }
-
-  if ( ! zaxisdefined )
-    {
-      struct vgzSearchState query;
-      query.zaxistype = zaxistype;
-      query.nlevels = nlevels;
-      query.levels = levels;
-      query.lbounds = has_bounds;
-
-      if ((zaxisglobdefined
-           = (cdiResHFilterApply(getZaxisOps(), vgzZAxisSearch, &query)
-              == CDI_APPLY_STOP)))
-        zaxisID = query.resIDValue;
-    }
-
-  if ( ! zaxisdefined )
-    {
-      if ( ! zaxisglobdefined )
-        {
-          zaxisID = zaxisCreate(zaxistype, nlevels);
-          zaxisDefLevels(zaxisID, levels);
-          if ( has_bounds )
-            {
-              zaxisDefLbounds(zaxisID, lbounds);
-              zaxisDefUbounds(zaxisID, ubounds);
-            }
-
-          if ( zaxistype == ZAXIS_HYBRID )
-            {
-              if ( vctsize > 0 )
-                zaxisDefVct(zaxisID, vctsize, vct);
-              else
-                Warning("VCT missing");
-            }
-        }
-
-      nzaxis = vlistptr->nzaxis;
-      vlistptr->zaxisIDs[nzaxis] = zaxisID;
-      vlistptr->nzaxis++;
-    }
-
-  return (zaxisID);
-}
 
 int vlistNvars(int vlistID)
 {
@@ -28698,7 +28582,7 @@ void vlistPrintKernel(vlist_t *vlistptr, FILE *fp)
 
   fprintf ( fp, "#\n# vlistID %d\n#\n", vlistptr->self);
 
-  int nvars = vlistptr->nvars;
+  int local_nvars = vlistptr->nvars;
 
   fprintf(fp, "nvars    : %d\n"
           "ngrids   : %d\n"
@@ -28708,14 +28592,14 @@ void vlistPrintKernel(vlist_t *vlistptr, FILE *fp)
           "instID   : %d\n"
           "modelID  : %d\n"
           "tableID  : %d\n",
-          nvars, vlistptr->ngrids, vlistptr->nzaxis, vlistptr->nsubtypes, vlistptr->taxisID,
+          local_nvars, vlistptr->ngrids, vlistptr->nzaxis, vlistptr->nsubtypes, vlistptr->taxisID,
           vlistptr->instID, vlistptr->modelID, vlistptr->tableID);
 
-  if ( nvars > 0 )
+  if ( local_nvars > 0 )
     {
       fprintf(fp, " varID param    gridID zaxisID stypeID tsteptype flag iorank"
               " name     longname         units\n");
-      for ( int varID = 0; varID < nvars; varID++ )
+      for ( int varID = 0; varID < local_nvars; varID++ )
         {
           int param = vlistptr->vars[varID].param;
           int gridID = vlistptr->vars[varID].gridID;
@@ -28736,7 +28620,7 @@ void vlistPrintKernel(vlist_t *vlistptr, FILE *fp)
 
       fputs("\n"
             " varID  levID fvarID flevID mvarID mlevID  index  dtype  flag  level\n", fp);
-      for ( int varID = 0; varID < nvars; varID++ )
+      for ( int varID = 0; varID < local_nvars; varID++ )
         {
           int zaxisID = vlistptr->vars[varID].zaxisID;
           int nlevs = zaxisInqSize(zaxisID);
@@ -28764,7 +28648,7 @@ void vlistPrintKernel(vlist_t *vlistptr, FILE *fp)
 
       fputs("\n"
             " varID  size iorank\n", fp);
-      for ( int varID = 0; varID < nvars; varID++ )
+      for ( int varID = 0; varID < local_nvars; varID++ )
         fprintf(fp, "%3d %8d %6d\n", varID,
                 zaxisInqSize(vlistptr->vars[varID].zaxisID)
                 * gridInqSize(vlistptr->vars[varID].gridID),
@@ -28940,8 +28824,8 @@ void vlistChangeGridIndex(int vlistID, int index, int gridID)
     {
       vlistptr->gridIDs[index] = gridID;
 
-      int nvars = vlistptr->nvars;
-      for ( int varID = 0; varID < nvars; varID++ )
+      int local_nvars = vlistptr->nvars;
+      for ( int varID = 0; varID < local_nvars; varID++ )
         if ( vlistptr->vars[varID].gridID == gridIDold )
           vlistptr->vars[varID].gridID = gridID;
       reshSetStatus(vlistID, &vlistOps, RESH_DESYNC_IN_USE);
@@ -28964,8 +28848,8 @@ void vlistChangeGrid(int vlistID, int gridID1, int gridID2)
               break;
             }
         }
-      int nvars = vlistptr->nvars;
-      for ( int varID = 0; varID < nvars; varID++ )
+      int local_nvars = vlistptr->nvars;
+      for ( int varID = 0; varID < local_nvars; varID++ )
         if ( vlistptr->vars[varID].gridID == gridID1 )
           vlistptr->vars[varID].gridID = gridID2;
       reshSetStatus(vlistID, &vlistOps, RESH_DESYNC_IN_USE);
@@ -29010,8 +28894,8 @@ void vlistChangeZaxisIndex(int vlistID, int index, int zaxisID)
 
       int nlevs = zaxisInqSize(zaxisID),
         nlevsOld = zaxisInqSize(zaxisIDold);
-      int nvars = vlistptr->nvars;
-      for ( int varID = 0; varID < nvars; varID++ )
+      int local_nvars = vlistptr->nvars;
+      for ( int varID = 0; varID < local_nvars; varID++ )
         if ( vlistptr->vars[varID].zaxisID == zaxisIDold )
           {
             vlistptr->vars[varID].zaxisID = zaxisID;
@@ -29043,8 +28927,8 @@ void vlistChangeZaxis(int vlistID, int zaxisID1, int zaxisID2)
         }
     }
 
-  int nvars = vlistptr->nvars;
-  for ( int varID = 0; varID < nvars; varID++ )
+  int local_nvars = vlistptr->nvars;
+  for ( int varID = 0; varID < local_nvars; varID++ )
     if ( vlistptr->vars[varID].zaxisID == zaxisID1 )
       {
         vlistptr->vars[varID].zaxisID = zaxisID2;
@@ -29156,7 +29040,7 @@ void vlistUnpack(char * buf, int size, int *position, int originNamespace,
 {
   int tempbuf[vlist_nints];
   serializeUnpack(buf, size, position, tempbuf, vlist_nints, DATATYPE_INT, context);
-  int nvars = tempbuf[1];
+  int local_nvars = tempbuf[1];
   int targetID = namespaceAdaptKey(tempbuf[0], originNamespace);
   vlist_t *p = vlist_new_entry(force_id?targetID:CDI_UNDEFID);
   xassert(!force_id || p->self == targetID);
@@ -29168,7 +29052,7 @@ void vlistUnpack(char * buf, int size, int *position, int originNamespace,
   p->modelID = namespaceAdaptKey(tempbuf[5], originNamespace);
   serializeUnpack(buf, size, position, &p->ntsteps, 1, DATATYPE_LONG, context);
   vlistAttsUnpack(targetID, CDI_GLOBAL, buf, size, position, context);
-  for (int varID = 0; varID < nvars; varID++ )
+  for (int varID = 0; varID < local_nvars; varID++ )
     vlistVarUnpack(targetID, buf, size, position, originNamespace, context);
   reshSetStatus(targetID, &vlistOps,
                 reshGetStatus(targetID, &vlistOps) & ~RESH_SYNC_BIT);
@@ -30746,12 +30630,12 @@ void vlistChangeVarZaxis(int vlistID, int varID, int zaxisID)
 
   if ( nlevs1 != nlevs2 ) Error("Number of levels must not change!");
 
-  int nvars = vlistptr->nvars;
+  int local_nvars = vlistptr->nvars;
   int found = 0;
   int oldZaxisID = vlistptr->vars[varID].zaxisID;
   for ( int i = 0; i < varID; ++i)
     found |= (vlistptr->vars[i].zaxisID == oldZaxisID);
-  for ( int i = varID + 1; i < nvars; ++i)
+  for ( int i = varID + 1; i < local_nvars; ++i)
     found |= (vlistptr->vars[i].zaxisID == oldZaxisID);
 
   if (found)
@@ -30775,13 +30659,13 @@ void vlistChangeVarGrid(int vlistID, int varID, int gridID)
 
   vlistCheckVarID(__func__, vlistID, varID);
 
-  int nvars = vlistptr->nvars;
+  int local_nvars = vlistptr->nvars;
   int index;
-  for ( index = 0; index < nvars; index++ )
+  for ( index = 0; index < local_nvars; index++ )
     if ( index != varID )
       if ( vlistptr->vars[index].gridID == vlistptr->vars[varID].gridID ) break;
 
-  if ( index == nvars )
+  if ( index == local_nvars )
     {
       for ( index = 0; index < vlistptr->ngrids; index++ )
         if ( vlistptr->gridIDs[index] == vlistptr->vars[varID].gridID )

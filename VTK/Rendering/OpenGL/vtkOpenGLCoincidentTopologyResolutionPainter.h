@@ -12,9 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOpenGLCoincidentTopologyResolutionPainter
-// .SECTION Description
-// Implementation for vtkCoincidentTopologyResolutionPainter using OpenGL.
+/**
+ * @class   vtkOpenGLCoincidentTopologyResolutionPainter
+ *
+ * Implementation for vtkCoincidentTopologyResolutionPainter using OpenGL.
+*/
 
 #ifndef vtkOpenGLCoincidentTopologyResolutionPainter_h
 #define vtkOpenGLCoincidentTopologyResolutionPainter_h
@@ -29,20 +31,21 @@ public:
   static vtkOpenGLCoincidentTopologyResolutionPainter* New();
   vtkTypeMacro(vtkOpenGLCoincidentTopologyResolutionPainter,
     vtkCoincidentTopologyResolutionPainter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkOpenGLCoincidentTopologyResolutionPainter();
-  ~vtkOpenGLCoincidentTopologyResolutionPainter();
+  ~vtkOpenGLCoincidentTopologyResolutionPainter() VTK_OVERRIDE;
 
-  // Description:
-  // Performs the actual rendering. Subclasses may override this method.
-  // default implementation merely call a Render on the DelegatePainter,
-  // if any. When RenderInternal() is called, it is assured that the
-  // DelegatePainter is in sync with this painter i.e. UpdatePainter()
-  // has been called.
-  virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor,
-                              unsigned long typeflags, bool forceCompileOnly);
+  /**
+   * Performs the actual rendering. Subclasses may override this method.
+   * default implementation merely call a Render on the DelegatePainter,
+   * if any. When RenderInternal() is called, it is assured that the
+   * DelegatePainter is in sync with this painter i.e. UpdatePainter()
+   * has been called.
+   */
+  void RenderInternal(vtkRenderer* renderer, vtkActor* actor,
+                              unsigned long typeflags, bool forceCompileOnly) VTK_OVERRIDE;
 
   void RenderPolygonOffset(vtkRenderer *renderer, vtkActor *actor,
     unsigned long typeflags, bool forceCompileOnly);
@@ -51,8 +54,8 @@ protected:
 
 private:
   vtkOpenGLCoincidentTopologyResolutionPainter(
-    const vtkOpenGLCoincidentTopologyResolutionPainter&); // Not implemented.
-  void operator=(const vtkOpenGLCoincidentTopologyResolutionPainter&); // Not implemented.
+    const vtkOpenGLCoincidentTopologyResolutionPainter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLCoincidentTopologyResolutionPainter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

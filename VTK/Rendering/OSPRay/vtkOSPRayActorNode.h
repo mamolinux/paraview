@@ -12,15 +12,20 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOSPRayActorNode - links vtkActor and vtkMapper to OSPRay
-// .SECTION Description
-// Translates vtkActor/Mapper state into OSPRay rendering calls
+/**
+ * @class   vtkOSPRayActorNode
+ * @brief   links vtkActor and vtkMapper to OSPRay
+ *
+ * Translates vtkActor/Mapper state into OSPRay rendering calls
+*/
 
 #ifndef vtkOSPRayActorNode_h
 #define vtkOSPRayActorNode_h
 
 #include "vtkRenderingOSPRayModule.h" // For export macro
 #include "vtkActorNode.h"
+#include "vtkTimeStamp.h" //for mapper changed time
+#include "vtkWeakPointer.h" //also for mapper changed time
 
 class vtkActor;
 class vtkCompositeDataDisplayAttributes;
@@ -28,8 +33,11 @@ class vtkDataArray;
 class vtkInformationIntegerKey;
 class vtkInformationObjectBaseKey;
 class vtkInformationStringKey;
+class vtkMapper;
 class vtkPiecewiseFunction;
 class vtkPolyData;
+class vtkTimeStamp;
+
 
 class VTKRENDERINGOSPRAY_EXPORT vtkOSPRayActorNode :
   public vtkActorNode
@@ -37,41 +45,50 @@ class VTKRENDERINGOSPRAY_EXPORT vtkOSPRayActorNode :
 public:
   static vtkOSPRayActorNode* New();
   vtkTypeMacro(vtkOSPRayActorNode, vtkActorNode);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Overridden to take into account my renderables time, including
-  // mapper and data into mapper inclusive of composite input
-  virtual unsigned long GetMTime();
+  /**
+   * Overridden to take into account my renderables time, including
+   * mapper and data into mapper inclusive of composite input
+   */
+  virtual vtkMTimeType GetMTime() VTK_OVERRIDE;
 
-  // Description:
-  // When added to the mapper, enables scale array and scale function.
+  /**
+   * When added to the mapper, enables scale array and scale function.
+   */
   static vtkInformationIntegerKey* ENABLE_SCALING();
 
-  // Description:
-  // Convenience method to set enabled scaling on my renderable.
+  //@{
+  /**
+   * Convenience method to set enabled scaling on my renderable.
+   */
   static void SetEnableScaling(int value, vtkActor *);
   static int GetEnableScaling(vtkActor *);
+  //@}
 
-  // Description:
-  // Name of a point aligned, single component wide, double valued array that,
-  // when added to the mapper, will be used to scale each element in the
-  // sphere and cylinder representations individually.
-  // When not supplied the radius is constant across all elements and
-  // is a function of the Mapper's PointSize and LineWidth.
+  /**
+   * Name of a point aligned, single component wide, double valued array that,
+   * when added to the mapper, will be used to scale each element in the
+   * sphere and cylinder representations individually.
+   * When not supplied the radius is constant across all elements and
+   * is a function of the Mapper's PointSize and LineWidth.
+   */
   static vtkInformationStringKey* SCALE_ARRAY_NAME();
 
-  // Description:
-  // Convenience method to set a scale array on my renderable.
+  /**
+   * Convenience method to set a scale array on my renderable.
+   */
   static void SetScaleArrayName(const char *scaleArrayName, vtkActor *);
 
-  // Description:
-  // A piecewise function for values from the scale array that alters the resulting
-  // radii arbitrarily
+  /**
+   * A piecewise function for values from the scale array that alters the resulting
+   * radii arbitrarily
+   */
   static vtkInformationObjectBaseKey* SCALE_FUNCTION();
 
-  // Description:
-  // Convenience method to set a scale function on my renderable.
+  /**
+   * Convenience method to set a scale function on my renderable.
+   */
   static void SetScaleFunction(vtkPiecewiseFunction *scaleFunction, vtkActor *);
 
 protected:
@@ -79,7 +96,10 @@ protected:
   ~vtkOSPRayActorNode();
 
 private:
-  vtkOSPRayActorNode(const vtkOSPRayActorNode&); // Not implemented.
-  void operator=(const vtkOSPRayActorNode&); // Not implemented.
+  vtkOSPRayActorNode(const vtkOSPRayActorNode&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOSPRayActorNode&) VTK_DELETE_FUNCTION;
+
+  vtkWeakPointer<vtkMapper> LastMapper;
+  vtkTimeStamp MapperChangedTime;
 };
 #endif

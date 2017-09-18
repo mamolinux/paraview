@@ -12,9 +12,12 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSIDataArrayProperty - InformationOnly property
-// .SECTION Description
-// SIProperty that deals with vtkDataArray object type
+/**
+ * @class   vtkSIDataArrayProperty
+ * @brief   InformationOnly property
+ *
+ * SIProperty that deals with vtkDataArray object type
+*/
 
 #ifndef vtkSIDataArrayProperty_h
 #define vtkSIDataArrayProperty_h
@@ -27,7 +30,7 @@ class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSIDataArrayProperty : public vtkSI
 public:
   static vtkSIDataArrayProperty* New();
   vtkTypeMacro(vtkSIDataArrayProperty, vtkSIProperty);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkSIDataArrayProperty();
@@ -35,14 +38,14 @@ protected:
 
   friend class vtkSIProxy;
 
-  // Description:
-  // Pull the current state of the underneath implementation
-  virtual bool Pull(vtkSMMessage*);
+  /**
+   * Pull the current state of the underneath implementation
+   */
+  virtual bool Pull(vtkSMMessage*) VTK_OVERRIDE;
 
 private:
-  vtkSIDataArrayProperty(const vtkSIDataArrayProperty&); // Not implemented
-  void operator=(const vtkSIDataArrayProperty&); // Not implemented
-
+  vtkSIDataArrayProperty(const vtkSIDataArrayProperty&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkSIDataArrayProperty&) VTK_DELETE_FUNCTION;
 };
 
 #endif

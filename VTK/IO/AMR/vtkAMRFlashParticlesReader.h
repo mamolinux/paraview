@@ -12,11 +12,14 @@
  PURPOSE.  See the above copyright notice for more information.
 
  =========================================================================*/
-// .NAME vtkAMRFlashParticlesReader.cxx -- Reads Flash particles dataset
-//
-// .SECTION Description
-//  A concrete instance of vtkAMRBaseParticlesReader that implements
-//  functionality for reading flash particle datasets.
+/**
+ * @class   vtkAMRFlashParticlesReader
+ *
+ *
+ *  A concrete instance of vtkAMRBaseParticlesReader that implements
+ *  functionality for reading flash particle datasets.
+*/
+
 #ifndef vtkAMRFlashParticlesReader_h
 #define vtkAMRFlashParticlesReader_h
 
@@ -35,37 +38,42 @@ class VTKIOAMR_EXPORT vtkAMRFlashParticlesReader :
 public:
   static vtkAMRFlashParticlesReader* New();
   vtkTypeMacro( vtkAMRFlashParticlesReader, vtkAMRBaseParticlesReader );
-  void PrintSelf(ostream &os, vtkIndent indent );
+  void PrintSelf(ostream &os, vtkIndent indent ) VTK_OVERRIDE;
 
-  // Description:
-  // See vtkAMRBaseParticlesReader::GetTotalNumberOfParticles.
-  int GetTotalNumberOfParticles();
+  /**
+   * See vtkAMRBaseParticlesReader::GetTotalNumberOfParticles.
+   */
+  int GetTotalNumberOfParticles() VTK_OVERRIDE;
 
 protected:
   vtkAMRFlashParticlesReader();
-  virtual ~vtkAMRFlashParticlesReader();
+  ~vtkAMRFlashParticlesReader() VTK_OVERRIDE;
 
-  // Description:
-  // See vtkAMRBaseParticlesReader::ReadMetaData
-  void ReadMetaData();
+  /**
+   * See vtkAMRBaseParticlesReader::ReadMetaData
+   */
+  void ReadMetaData() VTK_OVERRIDE;
 
-  // Description:
-  // See vtkAMRBaseParticlesReader::SetupParticlesDataSelections
-  void SetupParticleDataSelections();
+  /**
+   * See vtkAMRBaseParticlesReader::SetupParticlesDataSelections
+   */
+  void SetupParticleDataSelections() VTK_OVERRIDE;
 
-  // Description:
-  // See vtkAMRBaseParticlesReader::ReadParticles
-  vtkPolyData* ReadParticles( const int blkidx );
+  /**
+   * See vtkAMRBaseParticlesReader::ReadParticles
+   */
+  vtkPolyData* ReadParticles( const int blkidx ) VTK_OVERRIDE;
 
-  // Description:
-  // Reads the particlles of the given block from the given file.
+  /**
+   * Reads the particlles of the given block from the given file.
+   */
   vtkPolyData* GetParticles( const char* file, const int blkidx );
 
   vtkFlashReaderInternal *Internal;
 
 private:
-  vtkAMRFlashParticlesReader( const vtkAMRFlashParticlesReader& ); // Not implemented
-  void operator=(const vtkAMRFlashParticlesReader& ); // Not implemented
+  vtkAMRFlashParticlesReader( const vtkAMRFlashParticlesReader& ) VTK_DELETE_FUNCTION;
+  void operator=(const vtkAMRFlashParticlesReader& ) VTK_DELETE_FUNCTION;
 };
 
 #endif /* vtkAMRFlashParticlesReader_h */

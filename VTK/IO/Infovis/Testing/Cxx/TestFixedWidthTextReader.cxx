@@ -28,24 +28,6 @@
 #include <vtkTestErrorObserver.h>
 #include <vtkIOStream.h>
 
-#define CHECK_ERROR_MSG(observer, msg)   \
-  { \
-  std::string expectedMsg(msg); \
-  if (!observer->GetError()) \
-    { \
-    std::cout << "ERROR: Failed to catch any error. Expected the error message to contain \"" << expectedMsg << std::endl; \
-    } \
-  else \
-    { \
-    std::string gotMsg(observer->GetErrorMessage()); \
-    if (gotMsg.find(expectedMsg) == std::string::npos) \
-      { \
-      std::cout << "ERROR: Error message does not contain \"" << expectedMsg << "\" got \n\"" << gotMsg << std::endl; \
-      } \
-    } \
-  } \
-  observer->Clear()
-
 int TestFixedWidthTextReader(int argc, char *argv[])
 {
   std::cout << "### Pass 1: No headers, field width 10, do not strip whitespace" << std::endl;
@@ -65,8 +47,7 @@ int TestFixedWidthTextReader(int argc, char *argv[])
   reader->SetFileName(filename);
   reader->SetTableErrorObserver(errorObserver1.GetPointer());
   reader->Update();
-  CHECK_ERROR_MSG(errorObserver1,
-                  "Incorrect number of tuples in SetRow. Expected 4, but got 6");
+  int status = errorObserver1->CheckErrorMessage("Incorrect number of tuples in SetRow. Expected 4, but got 6");
   std::cout << "Printing reader info..." << std::endl;
   reader->Print(std::cout);
 
@@ -79,33 +60,33 @@ int TestFixedWidthTextReader(int argc, char *argv[])
   std::cout << "Column names: " << std::endl;
 
   for (i = 0; i < table->GetNumberOfColumns(); ++i)
-    {
+  {
     std::cout << "\tColumn " << i << ": "
               << table->GetColumn(i)->GetName() << std::endl;
-    }
+  }
 
   std::cout << "Table contents:" << std::endl;
 
   for (i = 0; i < table->GetNumberOfRows(); ++i)
-    {
+  {
     vtkVariantArray *row = table->GetRow(i);
 
     for (j = 0; j < row->GetNumberOfTuples(); ++j)
-      {
+    {
       std::cout << "Row " << i << " column " << j << ": ";
 
       vtkVariant value = row->GetValue(j);
       if (! value.IsValid())
-        {
+      {
         std::cout << "invalid value" << std::endl;
-        }
+      }
       else
-        {
+      {
         std::cout << "type " << value.GetTypeAsString() << " value "
              << value.ToString() << std::endl;
-        }
       }
     }
+  }
 
   reader->Delete();
   delete [] filename;
@@ -120,9 +101,7 @@ int TestFixedWidthTextReader(int argc, char *argv[])
   reader->SetFileName(filename);
   reader->SetTableErrorObserver(errorObserver1.GetPointer());
   reader->Update();
-  CHECK_ERROR_MSG(errorObserver1,
-                  "Incorrect number of tuples in SetRow. Expected 4, but got 6");
-
+  status += errorObserver1->CheckErrorMessage("Incorrect number of tuples in SetRow. Expected 4, but got 6");
   table = reader->GetOutput();
 
 
@@ -137,32 +116,32 @@ int TestFixedWidthTextReader(int argc, char *argv[])
        << " columns" << std::endl;
   std::cout << "Column names: " << std::endl;
   for (i = 0; i < table->GetNumberOfColumns(); ++i)
-    {
+  {
     std::cout << "\tColumn " << i << ": " << table->GetColumn(i)->GetName() << std::endl;
-    }
+  }
 
   std::cout << "Table contents:" << std::endl;
 
   for (i = 0; i < table->GetNumberOfRows(); ++i)
-    {
+  {
     vtkVariantArray *row = table->GetRow(i);
 
     for (j = 0; j < row->GetNumberOfTuples(); ++j)
-      {
+    {
       std::cout << "Row " << i << " column " << j << ": ";
 
       vtkVariant value = row->GetValue(j);
       if (! value.IsValid())
-        {
+      {
         std::cout << "invalid value" << std::endl;
-        }
+      }
       else
-        {
+      {
         std::cout << "type " << value.GetTypeAsString() << " value "
              << value.ToString() << std::endl;
-        }
       }
     }
+  }
 
   reader->Delete();
   delete [] filename;

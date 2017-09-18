@@ -12,16 +12,19 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXMLHyperOctreeReader - Read VTK XML HyperOctree files.
-// .SECTION Description
-// vtkXMLHyperOctreeReader reads the VTK XML HyperOctree file
-// format.  One rectilinear grid file can be read to produce one
-// output.  Streaming is supported.  The standard extension for this
-// reader's file format is "vto".  This reader is also used to read a
-// single piece of the parallel file format.
-
-// .SECTION See Also
-// vtkXMLPHyperOctreeReader
+/**
+ * @class   vtkXMLHyperOctreeReader
+ * @brief   Read VTK XML HyperOctree files.
+ *
+ * vtkXMLHyperOctreeReader reads the VTK XML HyperOctree file
+ * format.  One rectilinear grid file can be read to produce one
+ * output.  Streaming is supported.  The standard extension for this
+ * reader's file format is "vto".  This reader is also used to read a
+ * single piece of the parallel file format.
+ *
+ * @sa
+ * vtkXMLPHyperOctreeReader
+*/
 
 #ifndef vtkXMLHyperOctreeReader_h
 #define vtkXMLHyperOctreeReader_h
@@ -37,41 +40,44 @@ class VTKIOXML_EXPORT vtkXMLHyperOctreeReader : public vtkXMLDataReader
 {
 public:
   vtkTypeMacro(vtkXMLHyperOctreeReader,vtkXMLDataReader);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
   static vtkXMLHyperOctreeReader *New();
 
-  // Description:
-  // Get the reader's output.
+  //@{
+  /**
+   * Get the reader's output.
+   */
   vtkHyperOctree *GetOutput();
   vtkHyperOctree *GetOutput(int idx);
+  //@}
 
 protected:
   vtkXMLHyperOctreeReader();
-  ~vtkXMLHyperOctreeReader();
+  ~vtkXMLHyperOctreeReader() VTK_OVERRIDE;
 
-  const char* GetDataSetName();
+  const char* GetDataSetName() VTK_OVERRIDE;
 
   // Setup the output with no data available.  Used in error cases.
-  void SetupEmptyOutput();
+  void SetupEmptyOutput() VTK_OVERRIDE;
 
   // Declare that this reader produces HyperOctrees
-  virtual int FillOutputPortInformation(int, vtkInformation*);
+  int FillOutputPortInformation(int, vtkInformation*) VTK_OVERRIDE;
 
   //These defer to the HyperOctree output.
-  vtkIdType GetNumberOfPoints();
-  vtkIdType GetNumberOfCells();
+  vtkIdType GetNumberOfPoints() VTK_OVERRIDE;
+  vtkIdType GetNumberOfCells() VTK_OVERRIDE;
 
-  // Overriden here to do allocation.
-  virtual int ReadArrayForPoints(vtkXMLDataElement* da,
-                                 vtkAbstractArray* outArray);
-  virtual int ReadArrayForCells(vtkXMLDataElement* da,
-                                vtkAbstractArray* outArray);
+  // Overridden here to do allocation.
+  int ReadArrayForPoints(vtkXMLDataElement* da,
+                                 vtkAbstractArray* outArray) VTK_OVERRIDE;
+  int ReadArrayForCells(vtkXMLDataElement* da,
+                                vtkAbstractArray* outArray) VTK_OVERRIDE;
 
 
 
   // The most important stuff is here.
   // Read the rest of the file and create the HyperOctree.
-  void ReadXMLData();
+  void ReadXMLData() VTK_OVERRIDE;
 
   // Recover the structure of the HyperOctree, used by ReadXMLData.
   void ReadTopology(vtkXMLDataElement *elem);
@@ -83,8 +89,8 @@ protected:
   int ArrayIndex;
 
 private:
-  vtkXMLHyperOctreeReader(const vtkXMLHyperOctreeReader&);  // Not implemented.
-  void operator=(const vtkXMLHyperOctreeReader&);  // Not implemented.
+  vtkXMLHyperOctreeReader(const vtkXMLHyperOctreeReader&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXMLHyperOctreeReader&) VTK_DELETE_FUNCTION;
 };
 
 #endif

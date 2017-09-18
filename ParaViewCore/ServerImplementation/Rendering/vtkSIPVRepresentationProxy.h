@@ -12,9 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSIPVRepresentationProxy
-// .SECTION Description
-// vtkSIPVRepresentationProxy is the helper for vtkSMPVRepresentationProxy.
+/**
+ * @class   vtkSIPVRepresentationProxy
+ *
+ * vtkSIPVRepresentationProxy is the helper for vtkSMPVRepresentationProxy.
+*/
 
 #ifndef vtkSIPVRepresentationProxy_h
 #define vtkSIPVRepresentationProxy_h
@@ -27,28 +29,28 @@ class VTKPVSERVERIMPLEMENTATIONRENDERING_EXPORT vtkSIPVRepresentationProxy : pub
 public:
   static vtkSIPVRepresentationProxy* New();
   vtkTypeMacro(vtkSIPVRepresentationProxy, vtkSIProxy);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  virtual void AboutToDelete();
+  virtual void AboutToDelete() VTK_OVERRIDE;
 
 protected:
   vtkSIPVRepresentationProxy();
   ~vtkSIPVRepresentationProxy();
 
-  // Description:
-  // Parses the XML to create property/subproxy helpers.
-  // Overridden to parse all the "RepresentationType" elements.
-  virtual bool ReadXMLAttributes(vtkPVXMLElement* element);
+  /**
+   * Parses the XML to create property/subproxy helpers.
+   * Overridden to parse all the "RepresentationType" elements.
+   */
+  virtual bool ReadXMLAttributes(vtkPVXMLElement* element) VTK_OVERRIDE;
 
 private:
-  vtkSIPVRepresentationProxy(const vtkSIPVRepresentationProxy&); // Not implemented
-  void operator=(const vtkSIPVRepresentationProxy&); // Not implemented
+  vtkSIPVRepresentationProxy(const vtkSIPVRepresentationProxy&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkSIPVRepresentationProxy&) VTK_DELETE_FUNCTION;
 
   void OnVTKObjectModified();
 
   class vtkInternals;
   vtkInternals* Internals;
-
 };
 
 #endif

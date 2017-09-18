@@ -24,7 +24,7 @@ class VTKRENDERINGCORE_EXPORT vtkAbstractRenderDevice : public vtkObject
 {
 public:
   vtkTypeMacro(vtkAbstractRenderDevice, vtkObject)
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   /**
    * @brief Make a new device, this class is abstract and one of its derived
@@ -58,14 +58,14 @@ public:
 
 protected:
   vtkAbstractRenderDevice();
-  ~vtkAbstractRenderDevice();
+  ~vtkAbstractRenderDevice() VTK_OVERRIDE;
 
   int GLMajor;
   int GLMinor;
 
 private:
-  vtkAbstractRenderDevice(const vtkAbstractRenderDevice&);  // Not implemented.
-  void operator=(const vtkAbstractRenderDevice&);  // Not implemented.
+  vtkAbstractRenderDevice(const vtkAbstractRenderDevice&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkAbstractRenderDevice&) VTK_DELETE_FUNCTION;
 };
 
 #endif

@@ -37,18 +37,25 @@
 #include <vtkDataArray.h>
 #include <vtkDensifyPolyData.h>
 #include <vtkFloatArray.h>
-#include <vtkFrameBufferObject2.h>
+#include <vtkOpenGLFramebufferObject.h>
 #include <vtkImageData.h>
+#include "vtkInformation.h"
 #include <vtkLightCollection.h>
 #include <vtkLight.h>
 #include <vtkMath.h>
 #include <vtkMatrix4x4.h>
 #include <vtkNew.h>
 #include <vtkObjectFactory.h>
+#include "vtkOpenGLActor.h"
 #include <vtkOpenGLError.h>
+#include <vtkOpenGLBufferObject.h>
 #include <vtkOpenGLCamera.h>
+#include <vtkOpenGLRenderPass.h>
+#include <vtkOpenGLRenderUtilities.h>
 #include <vtkOpenGLRenderWindow.h>
+#include "vtkOpenGLResourceFreeCallback.h"
 #include <vtkOpenGLShaderCache.h>
+#include <vtkOpenGLVertexArrayObject.h>
 #include <vtkPerlinNoise.h>
 #include <vtkPixelBufferObject.h>
 #include <vtkPixelExtent.h>
@@ -71,6 +78,7 @@
 #include <vtkUnsignedIntArray.h>
 #include <vtkVolumeMask.h>
 #include <vtkVolumeProperty.h>
+#include <vtkVolumeTexture.h>
 #include <vtkWeakPointer.h>
 #include <vtkHardwareSelector.h>
 
@@ -92,7 +100,7 @@ public:
   // Constructor
   //--------------------------------------------------------------------------
   vtkInternal(vtkOpenGLGPUVolumeRayCastMapper* parent)
-    {
+  {
     this->Parent = parent;
     this->ValidTransferFunction = false;
     this->LoadDepthTextureExtensionsSucceeded = false;
@@ -100,9 +108,7 @@ public:
     this->CubeVBOId = 0;
     this->CubeVAOId = 0;
     this->CubeIndicesId = 0;
-    this->InterpolationType = vtkTextureObject::Linear;
-    this->VolumeTextureObject = 0;
-    this->NoiseTextureObject = 0;
+    this->NoiseTextureObject = NULL;
     this->DepthTextureObject = 0;
     this->TextureWidth = 1024;
     this->ActualSampleDistance = 1.0;
@@ -119,14 +125,10 @@ public:
     this->LastDepthPassWindowSize[0] = this->LastDepthPassWindowSize[1] = 0;
     this->LastRenderToImageWindowSize[0] = 0;
     this->LastRenderToImageWindowSize[1] = 0;
-    this->ScalarsRange[0][0] = this->ScalarsRange[0][1] = 0.0;
-    this->ScalarsRange[1][0] = this->ScalarsRange[1][1] = 0.0;
-    this->ScalarsRange[2][0] = this->ScalarsRange[2][1] = 0.0;
-    this->ScalarsRange[3][0] = this->ScalarsRange[3][1] = 0.0;
     this->CurrentSelectionPass = vtkHardwareSelector::MIN_KNOWN_PASS - 1;
 
     this->CellScale[0] = this->CellScale[1] = this->CellScale[2] = 0.0;
-    this->NoiseTextureData = 0;
+    this->NoiseTextureData = NULL;
 
     this->NumberOfLights = 0;
     this->LightComplexity = 0;
@@ -137,6 +139,12 @@ public:
     this->Extents[3] = VTK_INT_MIN;
     this->Extents[4] = VTK_INT_MAX;
     this->Extents[5] = VTK_INT_MIN;
+
+    this->CellToPointMatrix->Identity();
+    this->AdjustedTexMin[0] = this->AdjustedTexMin[1] = this->AdjustedTexMin[2] = 0.0f;
+    this->AdjustedTexMin[3] = 1.0f;
+    this->AdjustedTexMax[0] = this->AdjustedTexMax[1] = this->AdjustedTexMax[2] = 1.0f;
+    this->AdjustedTexMax[3] = 1.0f;
 
     this->MaskTextures = new vtkMapMaskTextureId;
 
@@ -155,57 +163,91 @@ public:
     this->DPFBO = 0;
     this->DPDepthBufferTextureObject = 0;
     this->DPColorTextureObject = 0;
-    }
+    this->PreserveViewport = false;
+    this->PreserveGLState = false;
+
+    this->ImageSampleFBO = NULL;
+    this->ImageSampleTexture = NULL;
+    this->ImageSampleProg = NULL;
+    this->ImageSampleVAO = NULL;
+    this->ImageSampleVBO = NULL;
+  }
 
   // Destructor
   //--------------------------------------------------------------------------
   ~vtkInternal()
-    {
+  {
     delete [] this->NoiseTextureData;
 
     if (this->NoiseTextureObject)
-      {
+    {
       this->NoiseTextureObject->Delete();
-      this->NoiseTextureObject = 0;
-      }
+      this->NoiseTextureObject = NULL;
+    }
 
     if (this->DepthTextureObject)
-      {
+    {
       this->DepthTextureObject->Delete();
-      this->DepthTextureObject = 0;
-      }
+      this->DepthTextureObject = NULL;
+    }
 
     if (this->FBO)
-      {
+    {
       this->FBO->Delete();
-      this->FBO = 0;
-      }
+      this->FBO = NULL;
+    }
 
     if (this->RTTDepthBufferTextureObject)
-      {
+    {
       this->RTTDepthBufferTextureObject->Delete();
-      this->RTTDepthBufferTextureObject = 0;
-      }
+      this->RTTDepthBufferTextureObject = NULL;
+    }
 
     if (this->RTTDepthTextureObject)
-      {
+    {
       this->RTTDepthTextureObject->Delete();
-      this->RTTDepthTextureObject = 0;
-      }
+      this->RTTDepthTextureObject = NULL;
+    }
 
     if (this->RTTColorTextureObject)
-      {
+    {
       this->RTTColorTextureObject->Delete();
-      this->RTTColorTextureObject = 0;
-      }
+      this->RTTColorTextureObject = NULL;
+    }
 
+    if (this->ImageSampleFBO)
+    {
+      this->ImageSampleFBO->Delete();
+      this->ImageSampleFBO = NULL;
+    }
+
+    if (this->ImageSampleTexture)
+    {
+      this->ImageSampleTexture->Delete();
+      this->ImageSampleTexture = NULL;
+    }
+
+    if (this->ImageSampleVBO)
+    {
+      this->ImageSampleVBO->Delete();
+      this->ImageSampleVBO = NULL;
+    }
+
+    if (this->ImageSampleVAO)
+    {
+      this->ImageSampleVAO->Delete();
+      this->ImageSampleVAO = NULL;
+    }
     this->DeleteTransferFunctions();
 
     delete this->MaskTextures;
 
     this->Scale.clear();
     this->Bias.clear();
-    }
+
+    // Do not delete the shader programs - Let the cache clean them up.
+    this->ImageSampleProg = NULL;
+  }
 
   // Helper methods
   //--------------------------------------------------------------------------
@@ -228,23 +270,19 @@ public:
   void Initialize(vtkRenderer* ren, vtkVolume* vol,
                   int noOfComponents, int independentComponents);
 
-  bool LoadVolume(vtkRenderer* ren, vtkImageData* imageData,
-                  vtkVolumeProperty* volumeProperty,
-                  vtkDataArray* scalars, int independentComponents);
-
   bool LoadMask(vtkRenderer* ren, vtkImageData* input,
                 vtkImageData* maskInput, int textureExtent[6],
                 vtkVolume* volume);
+
+  bool LoadData(vtkRenderer* ren, vtkVolume* vol, vtkVolumeProperty* volProp,
+    vtkImageData* input, vtkDataArray* scalars);
 
   void DeleteTransferFunctions();
 
   void ComputeBounds(vtkImageData* input);
 
   // Update OpenGL volume information
-  int UpdateVolume(vtkVolumeProperty* volumeProperty);
-
-  // Update interpolation to be used for 3D volume
-  int UpdateInterpolationType(vtkVolumeProperty* volumeProperty);
+  void UpdateVolume(vtkVolumeProperty* volumeProperty);
 
   // Update transfer color function based on the incoming inputs
   // and number of scalar components.
@@ -272,6 +310,24 @@ public:
   // Test if camera is inside the volume geometry
   bool IsCameraInside(vtkRenderer* ren, vtkVolume* vol);
 
+  // Compute transformation from cell texture-coordinates to point texture-coords
+  // (CTP). Cell data maps correctly to OpenGL cells, point data does not (VTK
+  // defines points at the cell corners). To set the point data in the center of the
+  // OpenGL texels, a translation of 0.5 texels is applied, and the range is rescaled
+  // to the point range.
+  //
+  // delta = TextureExtentsMax - TextureExtentsMin;
+  // min   = vec3(0.5) / delta;
+  // max   = (delta - vec3(0.5)) / delta;
+  // range = max - min
+  //
+  // CTP = translation * Scale
+  // CTP = range.x,        0,        0,  min.x
+  //             0,  range.y,        0,  min.y
+  //             0,        0,  range.z,  min.z
+  //             0,        0,        0,    1.0
+  void ComputeCellToPointMatrix();
+
   // Update parameters for lighting that will be used in the shader.
   void SetLightingParameters(vtkRenderer* ren,
                                 vtkShaderProgram* prog,
@@ -280,8 +336,7 @@ public:
   // Update the volume geometry
   void RenderVolumeGeometry(vtkRenderer* ren,
                             vtkShaderProgram* prog,
-                            vtkVolume* vol,
-                            vtkImageData* input);
+                            vtkVolume* vol);
 
   // Update cropping params to shader
   void SetCroppingRegions(vtkRenderer* ren, vtkShaderProgram* prog,
@@ -297,6 +352,11 @@ public:
 
   // Check if the mapper should enter picking mode.
   void CheckPickingState(vtkRenderer* ren);
+
+  // Look for property keys used to control the mapper's state.
+  // This is necessary for some render passes which need to ensure
+  // a specific OpenGL state when rendering through this mapper.
+  void CheckPropertyKeys(vtkVolume* vol);
 
   // Configure the vtkHardwareSelector to begin a picking pass.
   void BeginPicking(vtkRenderer* ren);
@@ -328,8 +388,13 @@ public:
   void SetupDepthPass(vtkRenderer* ren);
   void ExitDepthPass(vtkRenderer* ren);
 
-  void ReleaseRenderToTextureGraphicsResources(vtkWindow* win);
+  // Image XY Sampling
+  void BeginImageSample(vtkRenderer* ren);
+  bool InitializeImageSampleFBO(vtkRenderer* ren);
+  void EndImageSample(vtkRenderer* ren);
 
+  void ReleaseRenderToTextureGraphicsResources(vtkWindow* win);
+  void ReleaseImageSampleGraphicsResources(vtkWindow* win);
   void ReleaseDepthPassGraphicsResources(vtkWindow* win);
 
   // Private member variables
@@ -339,15 +404,11 @@ public:
   bool ValidTransferFunction;
   bool LoadDepthTextureExtensionsSucceeded;
   bool CameraWasInsideInLastUpdate;
-  bool HandleLargeDataTypes;
 
   GLuint CubeVBOId;
   GLuint CubeVAOId;
   GLuint CubeIndicesId;
 
-  int InterpolationType;
-
-  vtkTextureObject* VolumeTextureObject;
   vtkTextureObject* NoiseTextureObject;
   vtkTextureObject* DepthTextureObject;
 
@@ -357,7 +418,6 @@ public:
   std::vector<double> Bias;
 
   float* NoiseTextureData;
-  GLint NoiseTextureSize;
 
   float ActualSampleDistance;
 
@@ -369,7 +429,6 @@ public:
   int LastDepthPassWindowSize[2];
   int LastRenderToImageWindowSize[2];
 
-  double ScalarsRange[4][2];
   double LoadedBounds[6];
   int Extents[6];
   double DatasetStepSize[3];
@@ -405,7 +464,10 @@ public:
   vtkNew<vtkMatrix4x4> TextureToEyeTransposeInverse;
 
   vtkNew<vtkMatrix4x4> TempMatrix1;
-  vtkNew<vtkMatrix4x4> TempMatrix2;
+
+  vtkNew<vtkMatrix4x4> CellToPointMatrix;
+  float AdjustedTexMin[4];
+  float AdjustedTexMax[4];
 
   vtkSmartPointer<vtkPolyData> BBoxPolyData;
 
@@ -415,6 +477,7 @@ public:
   vtkTimeStamp InitializationTime;
   vtkTimeStamp InputUpdateTime;
   vtkTimeStamp VolumeUpdateTime;
+  vtkTimeStamp MaskUpdateTime;
   vtkTimeStamp ReleaseResourcesTime;
   vtkTimeStamp DepthPassTime;
   vtkTimeStamp DepthPassSetupTime;
@@ -423,19 +486,27 @@ public:
   bool IsPicking;
 
   bool NeedToInitializeResources;
+  bool PreserveViewport;
+  bool PreserveGLState;
 
   vtkShaderProgram* ShaderProgram;
   vtkOpenGLShaderCache* ShaderCache;
 
-  vtkFrameBufferObject2* FBO;
+  vtkOpenGLFramebufferObject* FBO;
   vtkTextureObject* RTTDepthBufferTextureObject;
   vtkTextureObject* RTTDepthTextureObject;
   vtkTextureObject* RTTColorTextureObject;
   int RTTDepthTextureType;
 
-  vtkFrameBufferObject2* DPFBO;
+  vtkOpenGLFramebufferObject* DPFBO;
   vtkTextureObject* DPDepthBufferTextureObject;
   vtkTextureObject* DPColorTextureObject;
+
+  vtkOpenGLFramebufferObject* ImageSampleFBO;
+  vtkTextureObject* ImageSampleTexture;
+  vtkShaderProgram* ImageSampleProg;
+  vtkOpenGLVertexArrayObject* ImageSampleVAO;
+  vtkOpenGLBufferObject* ImageSampleVBO;
 
   vtkNew<vtkContourFilter>  ContourFilter;
   vtkNew<vtkPolyDataMapper> ContourMapper;
@@ -466,9 +537,9 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::ToFloat(
   T* in, float* out, int noOfComponents)
 {
   for (int i = 0; i < noOfComponents; ++i)
-    {
+  {
     out[i] = static_cast<float>(in[i]);
-    }
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -522,51 +593,51 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::Initialize(
 
   // Create RGB lookup table
   if (noOfComponents > 1 && independentComponents)
-    {
+  {
     this->RGBTables = new vtkOpenGLVolumeRGBTables(noOfComponents);
-    }
+  }
   else
-    {
+  {
     this->RGBTables = new vtkOpenGLVolumeRGBTables(1);
-    }
+  }
 
   if (this->Parent->MaskInput != 0 &&
       this->Parent->MaskType == LabelMapMaskType)
+  {
+    if(this->Mask1RGBTable == NULL)
     {
-    if(this->Mask1RGBTable == 0)
-      {
-      this->Mask1RGBTable = new vtkOpenGLVolumeRGBTable();
-      }
-    if(this->Mask2RGBTable == 0)
-      {
-      this->Mask2RGBTable = new vtkOpenGLVolumeRGBTable();
-      }
+      this->Mask1RGBTable = vtkOpenGLVolumeRGBTable::New();
     }
-
-  // We support upto four components
-  if (noOfComponents > 1 && independentComponents)
+    if(this->Mask2RGBTable == NULL)
     {
+      this->Mask2RGBTable = vtkOpenGLVolumeRGBTable::New();
+    }
+  }
+
+  // We support up to four components
+  if (noOfComponents > 1 && independentComponents)
+  {
     this->OpacityTables = new vtkOpenGLVolumeOpacityTables(noOfComponents);
-    }
+  }
   else
-    {
+  {
     this->OpacityTables = new vtkOpenGLVolumeOpacityTables(1);
-    }
+  }
 
   if (noOfComponents > 1 && independentComponents)
-    {
+  {
     // Assuming that all four components has gradient opacity for now
     this->GradientOpacityTables =
       new vtkOpenGLVolumeGradientOpacityTables(noOfComponents);
-    }
+  }
   else
-    {
+  {
     if (vol->GetProperty()->HasGradientOpacity())
-      {
+    {
       this->GradientOpacityTables =
         new vtkOpenGLVolumeGradientOpacityTables(1);
-      }
     }
+  }
 
   this->OpacityTablesMap.clear();
   this->RGBTablesMap.clear();
@@ -574,340 +645,28 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::Initialize(
 
   std::ostringstream numeric;
   for (int i = 0; i < noOfComponents; ++i)
-    {
+  {
     numeric << i;
     if (i > 0)
-      {
+    {
       this->OpacityTablesMap[i] = std::string("in_opacityTransferFunc") +
                                   numeric.str();
       this->RGBTablesMap[i] = std::string("in_colorTransferFunc") +
                               numeric.str();
       this->GradientOpacityTablesMap[i] = std::string("in_gradientTransferFunc") +
                                           numeric.str();
-      }
+    }
     else
-      {
+    {
       this->OpacityTablesMap[i] = std::string("in_opacityTransferFunc");
       this->RGBTablesMap[i] = std::string("in_colorTransferFunc");
       this->GradientOpacityTablesMap[i] = std::string("in_gradientTransferFunc");
-      }
+    }
     numeric.str("");
     numeric.clear();
-    }
-
-  this->InitializationTime.Modified();
-}
-
-//----------------------------------------------------------------------------
-bool vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::LoadVolume(
-  vtkRenderer* ren,
-  vtkImageData* imageData,
-  vtkVolumeProperty* volumeProperty,
-  vtkDataArray* scalars,
-  int vtkNotUsed(independentComponents))
-{
-  // Allocate data with internal format and foramt as (GL_RED)
-  GLint internalFormat = 0;
-  GLenum format = 0;
-  GLenum type = 0;
-
-  this->HandleLargeDataTypes = false;
-  int noOfComponents = scalars->GetNumberOfComponents();
-
-  if (!this->VolumeTextureObject)
-    {
-    this->VolumeTextureObject = vtkTextureObject::New();
-    }
-
-  this->VolumeTextureObject->SetContext(vtkOpenGLRenderWindow::SafeDownCast(
-                                         ren->GetRenderWindow()));
-
-  int scalarType = scalars->GetDataType();
-
-  // Get the default choices for format from the texture
-  format = this->VolumeTextureObject->GetDefaultFormat(
-    scalarType, noOfComponents,false);
-  internalFormat = this->VolumeTextureObject->GetDefaultInternalFormat(
-    scalarType, noOfComponents,false);
-  type = this->VolumeTextureObject->GetDefaultDataType(scalarType);
-
-  bool supportsFloat = false;
-#if GL_ES_VERSION_2_0 != 1
-  if (glewIsSupported("GL_ARB_texture_float") ||
-      vtkOpenGLRenderWindow::GetContextSupportsOpenGL32())
-    {
-    supportsFloat = true;
-    }
-#elif GL_ES_VERSION_3_0 == 1
-  supportsFloat = true;
-#endif
-
-  // scale and bias
-  // NP = P*scale + bias
-  // given two point matcvhes a,b to c,d the fomula
-  // is scale = (d-c)/(b-a) and
-  // bias = c - a*scale
-  // for unsigned/float types c is zero
-  std::vector<double> bias(noOfComponents, 0.0);
-  std::vector<double> scale(noOfComponents, 1.0);
-  double oglScale = 1.0;
-  double oglBias = 0.0;
-
-  switch(scalarType)
-    {
-    case VTK_FLOAT:
-      if (supportsFloat)
-        {
-        switch(noOfComponents)
-          {
-          case 1:
-            internalFormat = GL_R16F;
-            format = GL_RED;
-            break;
-          case 2:
-            internalFormat = GL_RG16F;
-            format = GL_RG;
-            break;
-          case 3:
-            internalFormat = GL_RGB16F;
-            format = GL_RGB;
-            break;
-          case 4:
-            internalFormat = GL_RGBA16F;
-            format = GL_RGBA;
-            break;
-          }
-        }
-      else
-        {
-        switch(noOfComponents)
-          {
-          case 1:
-            internalFormat = GL_RED;
-            format = GL_RED;
-            break;
-          case 2:
-            internalFormat = GL_RG;
-            format = GL_RG;
-            break;
-          case 3:
-            internalFormat = GL_RGB;
-            format = GL_RGB;
-            break;
-          case 4:
-            internalFormat = GL_RGBA;
-            format = GL_RGBA;
-            break;
-          }
-        }
-      break;
-    case VTK_UNSIGNED_CHAR:
-      oglScale = 1.0/VTK_UNSIGNED_CHAR_MAX;
-      oglBias = 0.0;
-      break;
-    case VTK_SIGNED_CHAR:
-      oglScale = 2.0/(VTK_SIGNED_CHAR_MAX - VTK_SIGNED_CHAR_MIN);
-      oglBias = -1.0 - VTK_SIGNED_CHAR_MIN*oglScale;
-      break;
-    case VTK_CHAR:
-      // not supported
-      assert("check: impossible case" && 0);
-      break;
-    case VTK_BIT:
-      // not supported
-      assert("check: impossible case" && 0);
-      break;
-    case VTK_ID_TYPE:
-      // not supported
-      assert("check: impossible case" && 0);
-      break;
-    case VTK_INT:
-    case VTK_DOUBLE:
-    case VTK___INT64:
-    case VTK_LONG:
-    case VTK_LONG_LONG:
-    case VTK_UNSIGNED_INT:
-    case VTK_UNSIGNED___INT64:
-    case VTK_UNSIGNED_LONG:
-    case VTK_UNSIGNED_LONG_LONG:
-      this->HandleLargeDataTypes = true;
-      type = GL_FLOAT;
-      switch(noOfComponents)
-        {
-        case 1:
-          if (supportsFloat)
-            {
-            internalFormat = GL_R16F;
-            }
-          else
-            {
-            internalFormat = GL_RED;
-            }
-          format = GL_RED;
-          break;
-        case 2:
-          internalFormat = GL_RG;
-          format = GL_RG;
-          break;
-        case 3:
-          internalFormat = GL_RGB;
-          format = GL_RGB;
-          break;
-        case 4:
-          internalFormat = GL_RGBA;
-          format = GL_RGBA;
-          break;
-        }
-      break;
-    case VTK_SHORT:
-      oglScale = 2.0/(VTK_SHORT_MAX - VTK_SHORT_MIN);
-      oglBias = -1.0 - VTK_SHORT_MIN*oglScale;
-      break;
-    case VTK_STRING:
-      // not supported
-      assert("check: impossible case" && 0);
-      break;
-    case VTK_UNSIGNED_SHORT:
-      oglScale = 1.0/VTK_UNSIGNED_SHORT_MAX;
-      oglBias = 0.0;
-      break;
-    default:
-      assert("check: impossible case" && 0);
-      break;
   }
 
-  for (int n = 0; n < noOfComponents; ++n)
-    {
-    double oglA = this->ScalarsRange[n][0] * oglScale + oglBias;
-    double oglB = this->ScalarsRange[n][1] * oglScale + oglBias;
-    scale[n] = 1.0/ (oglB - oglA);
-    bias[n] = 0.0 - oglA*scale[n];
-    }
-
-  // Update scale and bias
-  this->Scale = scale;
-  this->Bias = bias;
-
-  // Update texture size
-  imageData->GetExtent(this->Extents);
-
-  if (this->Parent->CellFlag)
-    {
-    int i = 1;
-    while (i < 6)
-      {
-      this->Extents[i]--;
-      i += 2;
-      }
-    }
-
-  int i = 0;
-  while(i < 3)
-    {
-    this->TextureSize[i] = this->Extents[2*i+1] - this->Extents[2*i] + 1;
-    ++i;
-    }
-
-  this->VolumeTextureObject->SetDataType(type);
-  this->VolumeTextureObject->SetFormat(format);
-  this->VolumeTextureObject->SetInternalFormat(internalFormat);
-
-  this->UpdateInterpolationType(volumeProperty);
-
-  if (!this->HandleLargeDataTypes)
-    {
-    void* dataPtr = scalars->GetVoidPointer(0);
-
-    this->VolumeTextureObject->Create3DFromRaw(
-      this->TextureSize[0],
-      this->TextureSize[1],
-      this->TextureSize[2],
-      noOfComponents,
-      scalarType,
-      dataPtr);
-    this->VolumeTextureObject->Activate();
-    this->VolumeTextureObject->SetWrapS(vtkTextureObject::ClampToEdge);
-    this->VolumeTextureObject->SetWrapT(vtkTextureObject::ClampToEdge);
-    this->VolumeTextureObject->SetWrapR(vtkTextureObject::ClampToEdge);
-    this->VolumeTextureObject->SetMagnificationFilter(this->InterpolationType);
-    this->VolumeTextureObject->SetMinificationFilter(this->InterpolationType);
-    this->VolumeTextureObject->SetBorderColor(0.0f, 0.0f, 0.0f, 0.0f);
-    }
-  else
-    {
-    // Convert and send to the GPU, z-slice by z-slice so that we won't allocate
-    // memory at once.Allocate memory on the GPU (NULL data pointer with the
-    // right dimensions). Here we are assuming that
-    // GL_ARB_texture_non_power_of_two is available
-    this->VolumeTextureObject->Create3DFromRaw(
-      this->TextureSize[0],
-      this->TextureSize[1],
-      this->TextureSize[2],
-      noOfComponents,
-      scalarType,
-      0);
-    this->VolumeTextureObject->Activate();
-    this->VolumeTextureObject->SetWrapS(vtkTextureObject::ClampToEdge);
-    this->VolumeTextureObject->SetWrapT(vtkTextureObject::ClampToEdge);
-    this->VolumeTextureObject->SetWrapR(vtkTextureObject::ClampToEdge);
-    this->VolumeTextureObject->SetMagnificationFilter(this->InterpolationType);
-    this->VolumeTextureObject->SetMinificationFilter(this->InterpolationType);
-    this->VolumeTextureObject->SetBorderColor(0.0f, 0.0f, 0.0f, 0.0f);
-
-    // Send the slices one by one to the GPU. We are not sending all of them
-    // together so as to avoid allocating big data on the GPU which may not
-    // work if the original dataset is big as well.
-    vtkFloatArray* sliceArray = vtkFloatArray::New();
-    sliceArray->SetNumberOfComponents(noOfComponents);
-    sliceArray->SetNumberOfTuples(this->TextureSize[0] * this->TextureSize[1]);
-    void* slicePtr = sliceArray->GetVoidPointer(0);
-    int k = 0;
-    int kInc = (this->Dimensions[0] - this->Parent->CellFlag) *
-               (this->Dimensions[1] - this->Parent->CellFlag);
-    int kOffset = (this->Extents[4] *
-                  (this->Dimensions[1] - this->Parent->CellFlag) +
-                   this->Extents[2]) *
-                  (this->Dimensions[0] - this->Parent->CellFlag) +
-                   this->Extents[0];
-    float *tupPtr = new float [noOfComponents];
-    while(k < this->TextureSize[2])
-      {
-      int j = 0;
-      int jOffset = 0;
-      int jDestOffset = 0;
-      while(j < this->TextureSize[1])
-        {
-        i = 0;
-        while(i < this->TextureSize[0])
-          {
-          double * scalarPtr = scalars->GetTuple(kOffset + jOffset + i);
-          for (int n = 0; n < noOfComponents; ++n)
-            {
-            tupPtr[n] = scalarPtr[n]*scale[n] + bias[n];
-            }
-          sliceArray->SetTuple(jDestOffset + i, tupPtr);
-          ++i;
-          }
-        ++j;
-        jOffset += this->Dimensions[0] - this->Parent->CellFlag;
-        jDestOffset += this->TextureSize[0];
-        }
-
-      // Here we are assuming that GL_ARB_texture_non_power_of_two is
-      // available
-      glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, k,
-                      this->TextureSize[0], this->TextureSize[1], 1,
-                      format, type, slicePtr);
-      ++k;
-      kOffset += kInc;
-      }
-    delete [] tupPtr;
-    sliceArray->Delete();
-    }
-  // do not tie up the texture unit unless we are activly using it
-  // textures can exist without being active
-  this->VolumeTextureObject->Deactivate();
-  return 1;
+  this->InitializationTime.Modified();
 }
 
 //-----------------------------------------------------------------------------
@@ -916,24 +675,23 @@ bool vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::LoadMask(vtkRenderer* ren,
   int textureExtent[6], vtkVolume* vtkNotUsed(volume))
 {
   bool result = true;
-
-  // Mask
-  if(maskInput != 0)
-    {
+  if (maskInput &&
+    (maskInput->GetMTime() > this->MaskUpdateTime))
+  {
     // Find the texture.
     std::map<vtkImageData *,vtkVolumeMask*>::iterator it2 =
       this->MaskTextures->Map.find(maskInput);
 
     vtkVolumeMask* mask = 0;
     if(it2 == this->MaskTextures->Map.end())
-      {
+    {
       mask = new vtkVolumeMask();
       this->MaskTextures->Map[maskInput] = mask;
-      }
+    }
     else
-      {
+    {
       mask = (*it2).second;
-      }
+    }
 
     mask->Update(ren,
                  maskInput,
@@ -949,44 +707,54 @@ bool vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::LoadMask(vtkRenderer* ren,
 
     result = result && mask->IsLoaded();
     this->CurrentMask = mask;
-    }
+    this->MaskUpdateTime.Modified();
+  }
 
   return result;
+}
+
+//----------------------------------------------------------------------------
+bool vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::LoadData(vtkRenderer* ren,
+  vtkVolume* vol, vtkVolumeProperty* volProp, vtkImageData* input,
+  vtkDataArray* scalars)
+{
+    // Update bounds, data, and geometry
+    input->GetDimensions(this->Dimensions);
+    bool success = this->Parent->VolumeTexture->LoadVolume(ren, input, scalars,
+      volProp->GetInterpolationType());
+
+    this->ComputeBounds(input);
+    this->ComputeCellToPointMatrix();
+    this->LoadMask(ren, input, this->Parent->MaskInput,
+                         this->Extents, vol);
+    this->InputUpdateTime.Modified();
+
+    return success;
 }
 
 //----------------------------------------------------------------------------
 void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::DeleteTransferFunctions()
 {
   delete this->RGBTables;
-  this->RGBTables = 0;
+  this->RGBTables = NULL;
 
-  delete this->Mask1RGBTable;
-  this->Mask1RGBTable=0;
+  if (this->Mask1RGBTable)
+  {
+    this->Mask1RGBTable->Delete();
+    this->Mask1RGBTable = NULL;
+  }
 
-  delete this->Mask2RGBTable;
-  this->Mask2RGBTable=0;
+  if (this->Mask2RGBTable)
+  {
+    this->Mask2RGBTable->Delete();
+    this->Mask2RGBTable = NULL;
+  }
 
   delete this->OpacityTables;
-  this->OpacityTables = 0;
+  this->OpacityTables = NULL;
 
   delete this->GradientOpacityTables;
-  this->GradientOpacityTables = 0;
-
-  if (this->MaskTextures != 0)
-    {
-    if (!this->MaskTextures->Map.empty())
-      {
-      std::map<vtkImageData*,vtkVolumeMask*>::iterator it =
-        this->MaskTextures->Map.begin();
-      while(it != this->MaskTextures->Map.end())
-        {
-        vtkVolumeMask* texture = (*it).second;
-        delete texture;
-        ++it;
-        }
-      this->MaskTextures->Map.clear();
-      }
-    }
+  this->GradientOpacityTables = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -999,17 +767,6 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::ComputeBounds(
   input->GetOrigin(origin);
   input->GetExtent(this->Extents);
 
-
-  if (this->Parent->CellFlag)
-    {
-    int i = 1;
-    while (i < 6)
-      {
-      this->Extents[i]--;
-      i += 2;
-      }
-    }
-
   int swapBounds[3];
   swapBounds[0] = (this->CellSpacing[0] < 0);
   swapBounds[1] = (this->CellSpacing[1] < 0);
@@ -1017,7 +774,7 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::ComputeBounds(
 
   // Loaded data represents points
   if (!this->Parent->CellFlag)
-    {
+  {
     // If spacing is negative, we may have to rethink the equation
     // between real point and texture coordinate...
     this->LoadedBounds[0] = origin[0] +
@@ -1038,110 +795,38 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::ComputeBounds(
     this->LoadedBounds[5] = origin[2] +
       static_cast<double>(this->Extents[5 - swapBounds[2]]) *
       this->CellSpacing[2];
-    }
+  }
   // Loaded extents represent cells
   else
-    {
-    int wholeTextureExtent[6];
-    input->GetExtent(wholeTextureExtent);
-    int i = 1;
-    while (i < 6)
-      {
-      wholeTextureExtent[i]--;
-      i += 2;
-      }
-
-    i = 0;
+  {
+    int i = 0;
     while (i < 3)
-      {
-      if(this->Extents[2 * i] == wholeTextureExtent[2 * i])
-        {
-        this->LoadedBounds[2 * i + swapBounds[i]] = origin[i];
-        }
-      else
-        {
-        this->LoadedBounds[2 * i + swapBounds[i]] = origin[i] +
-          (static_cast<double>(this->Extents[2 * i]) + 0.5) *
-          this->CellSpacing[i];
-        }
+    {
+      this->LoadedBounds[2 * i + swapBounds[i]] = origin[i] +
+        (static_cast<double>(this->Extents[2 * i])) *
+        this->CellSpacing[i];
 
-      if(this->Extents[2 * i + 1] == wholeTextureExtent[2 * i + 1])
-        {
-        this->LoadedBounds[2 * i + 1 - swapBounds[i]] = origin[i] +
-          (static_cast<double>(this->Extents[2 * i + 1]) + 1.0) *
-          this->CellSpacing[i];
-        }
-      else
-        {
-        this->LoadedBounds[2 * i + 1-swapBounds[i]] = origin[i] +
-          (static_cast<double>(this->Extents[2 * i + 1]) + 0.5) *
-          this->CellSpacing[i];
-        }
-      ++i;
-      }
+      this->LoadedBounds[2 * i + 1 - swapBounds[i]] = origin[i] +
+        (static_cast<double>(this->Extents[2 * i + 1]) + 1.0) *
+        this->CellSpacing[i];
+
+      i++;
     }
+  }
 }
 
 //----------------------------------------------------------------------------
-int vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::UpdateVolume(
+void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::UpdateVolume(
   vtkVolumeProperty* volumeProperty)
 {
   if (volumeProperty->GetMTime() > this->VolumeUpdateTime.GetMTime())
     {
-    int interpolationType = this->InterpolationType;
-
-    this->UpdateInterpolationType(volumeProperty);
-
-    if (interpolationType != this->InterpolationType)
-      {
-      this->VolumeTextureObject->Activate();
-      this->VolumeTextureObject->SetMagnificationFilter(this->InterpolationType);
-      this->VolumeTextureObject->SetMinificationFilter(this->InterpolationType);
-      }
+    int const newInterp = volumeProperty->GetInterpolationType();
+    this->Parent->VolumeTexture->UpdateInterpolationType(newInterp);
     }
+
   this->VolumeUpdateTime.Modified();
-
-  return 0;
 }
-
-//----------------------------------------------------------------------------
-int vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::UpdateInterpolationType(
-  vtkVolumeProperty* volumeProperty)
-{
-    if (volumeProperty != NULL)
-      {
-      if (volumeProperty->GetInterpolationType() ==
-          VTK_LINEAR_INTERPOLATION &&
-          this->InterpolationType != vtkTextureObject::Linear)
-        {
-        this->InterpolationType = vtkTextureObject::Linear;
-        return 0;
-        }
-      else if(volumeProperty->GetInterpolationType() ==
-              VTK_NEAREST_INTERPOLATION &&
-              this->InterpolationType != vtkTextureObject::Nearest)
-        {
-        this->InterpolationType = vtkTextureObject::Nearest;
-        return 0;
-        }
-      else if (volumeProperty->GetInterpolationType() !=
-               VTK_LINEAR_INTERPOLATION &&
-               volumeProperty->GetInterpolationType() !=
-               VTK_NEAREST_INTERPOLATION)
-        {
-        std::cerr << "Invalid interpolation type for volume texture"
-                  << std::endl;
-        return 1;
-        }
-      else
-        {
-        // Do nothing
-        return 0;
-        }
-      }
-
-    return 0;
-  }
 
 //----------------------------------------------------------------------------
 int vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
@@ -1157,29 +842,27 @@ int vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
   vtkColorTransferFunction* colorTransferFunction =
     volumeProperty->GetRGBTransferFunction(component);
 
+  double componentRange[2];
+  for (int i = 0; i < 2; ++i)
+  {
+    componentRange[i] = this->Parent->VolumeTexture->ScalarRange[component][i];
+  }
+
   // Add points only if its not being added before
   if (colorTransferFunction->GetSize() < 1)
-    {
-    colorTransferFunction->AddRGBPoint(this->ScalarsRange[component][0],
-                                       0.0, 0.0, 0.0);
-    colorTransferFunction->AddRGBPoint(this->ScalarsRange[component][1],
-                                       1.0, 1.0, 1.0);
-    }
+  {
+    colorTransferFunction->AddRGBPoint(componentRange[0], 0.0, 0.0, 0.0);
+    colorTransferFunction->AddRGBPoint(componentRange[1], 1.0, 1.0, 1.0);
+  }
 
   int filterVal =
     volumeProperty->GetInterpolationType() == VTK_LINEAR_INTERPOLATION ?
       vtkTextureObject::Linear : vtkTextureObject::Nearest;
 
-  double scalarRange[2];
-  for (int i = 0; i < 2; ++i)
-    {
-    scalarRange[i] = this->ScalarsRange[component][i];
-    }
-
   this->RGBTables->GetTable(component)->Update(
     volumeProperty->GetRGBTransferFunction(component),
-    scalarRange,
-#if GL_ES_VERSION_2_0 != 1
+    componentRange,
+#if GL_ES_VERSION_3_0 != 1
     filterVal,
 #else
     vtkTextureObject::Nearest,
@@ -1188,20 +871,20 @@ int vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
 
   if (this->Parent->MaskInput != 0 &&
       this->Parent->MaskType == LabelMapMaskType)
-    {
+  {
     vtkColorTransferFunction* colorTransferFunc =
       volumeProperty->GetRGBTransferFunction(1);
-    this->Mask1RGBTable->Update(colorTransferFunc, scalarRange,
+    this->Mask1RGBTable->Update(colorTransferFunc, componentRange,
                                 vtkTextureObject::Nearest,
                                 vtkOpenGLRenderWindow::SafeDownCast(
                                   ren->GetRenderWindow()));
 
     colorTransferFunc = volumeProperty->GetRGBTransferFunction(2);
-    this->Mask2RGBTable->Update(colorTransferFunc, scalarRange,
+    this->Mask2RGBTable->Update(colorTransferFunc, componentRange,
                                 vtkTextureObject::Nearest,
                                 vtkOpenGLRenderWindow::SafeDownCast(
                                   ren->GetRenderWindow()));
-    }
+  }
 
   return 0;
 }
@@ -1212,9 +895,9 @@ int vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
                                 unsigned int component)
 {
   if (!vol)
-    {
+  {
     return 1;
-    }
+  }
 
   vtkVolumeProperty* volumeProperty = vol->GetProperty();
 
@@ -1225,28 +908,28 @@ int vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
   vtkPiecewiseFunction* scalarOpacity =
     volumeProperty->GetScalarOpacity(lookupTableIndex);
 
+  double componentRange[2];
+  for (int i = 0; i < 2; ++i)
+  {
+    componentRange[i] = this->Parent->VolumeTexture->ScalarRange[component][i];
+  }
+
   if (scalarOpacity->GetSize() < 1)
-    {
-    scalarOpacity->AddPoint(this->ScalarsRange[component][0], 0.0);
-    scalarOpacity->AddPoint(this->ScalarsRange[component][1], 0.5);
-    }
+  {
+    scalarOpacity->AddPoint(componentRange[0], 0.0);
+    scalarOpacity->AddPoint(componentRange[1], 0.5);
+  }
 
   int filterVal =
     volumeProperty->GetInterpolationType() == VTK_LINEAR_INTERPOLATION ?
       vtkTextureObject::Linear : vtkTextureObject::Nearest;
 
-  double scalarRange[2];
-  for (int i = 0; i < 2; ++i)
-    {
-    scalarRange[i] = this->ScalarsRange[component][i];
-    }
-
   this->OpacityTables->GetTable(lookupTableIndex)->Update(
     scalarOpacity,this->Parent->BlendMode,
     this->ActualSampleDistance,
-    scalarRange,
+    componentRange,
     volumeProperty->GetScalarOpacityUnitDistance(component),
-#if GL_ES_VERSION_2_0 != 1
+#if GL_ES_VERSION_3_0 != 1
     filterVal,
 #else
     vtkTextureObject::Nearest,
@@ -1262,9 +945,9 @@ int vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
                                         unsigned int component)
 {
   if (!vol)
-    {
+  {
     return 1;
-    }
+  }
 
   vtkVolumeProperty* volumeProperty = vol->GetProperty();
 
@@ -1277,35 +960,35 @@ int vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
   // opacity was not enabled then it is not used later.
   if (!volumeProperty->HasGradientOpacity(lookupTableIndex) ||
       !this->GradientOpacityTables)
-    {
+  {
     return 1;
-    }
+  }
 
   vtkPiecewiseFunction* gradientOpacity =
     volumeProperty->GetGradientOpacity(lookupTableIndex);
 
+  double componentRange[2];
+  for (int i = 0; i < 2; ++i)
+  {
+    componentRange[i] = this->Parent->VolumeTexture->ScalarRange[component][i];
+  }
+
   if (gradientOpacity->GetSize() < 1)
-    {
-    gradientOpacity->AddPoint(this->ScalarsRange[component][0], 0.0);
-    gradientOpacity->AddPoint(this->ScalarsRange[component][1], 0.5);
-    }
+  {
+    gradientOpacity->AddPoint(componentRange[0], 0.0);
+    gradientOpacity->AddPoint(componentRange[1], 0.5);
+  }
 
   int filterVal =
     volumeProperty->GetInterpolationType() == VTK_LINEAR_INTERPOLATION ?
       vtkTextureObject::Linear : vtkTextureObject::Nearest;
 
-  double scalarRange[2];
-  for (int i = 0; i < 2; ++i)
-    {
-    scalarRange[i] = this->ScalarsRange[component][i];
-    }
-
   this->GradientOpacityTables->GetTable(lookupTableIndex)->Update(
     gradientOpacity,
     this->ActualSampleDistance,
-    scalarRange,
+    componentRange,
     volumeProperty->GetScalarOpacityUnitDistance(component),
-#if GL_ES_VERSION_2_0 != 1
+#if GL_ES_VERSION_3_0 != 1
     filterVal,
 #else
     vtkTextureObject::Nearest,
@@ -1319,65 +1002,83 @@ int vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
 void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::CreateNoiseTexture(
   vtkRenderer* ren)
 {
+  vtkOpenGLRenderWindow* glWindow = vtkOpenGLRenderWindow::SafeDownCast(
+    ren->GetRenderWindow());
+
   if (!this->NoiseTextureObject)
-    {
+  {
     this->NoiseTextureObject = vtkTextureObject::New();
+  }
+  this->NoiseTextureObject->SetContext(glWindow);
+
+  bool updateSize = false;
+  bool useUserSize = this->Parent->NoiseTextureSize[0] > 0 &&
+    this->Parent->NoiseTextureSize[1] > 0;
+  if (useUserSize)
+  {
+    int const twidth = this->NoiseTextureObject->GetWidth();
+    int const theight = this->NoiseTextureObject->GetHeight();
+    updateSize = this->Parent->NoiseTextureSize[0] != twidth ||
+      this->Parent->NoiseTextureSize[1] != theight;
+  }
+
+  if (!this->NoiseTextureObject->GetHandle() || updateSize ||
+    this->NoiseTextureObject->GetMTime() < this->Parent->NoiseGenerator->GetMTime())
+  {
+    int* winSize = ren->GetRenderWindow()->GetSize();
+    int sizeX = useUserSize ? this->Parent->NoiseTextureSize[0] : winSize[0];
+    int sizeY = useUserSize ? this->Parent->NoiseTextureSize[1] : winSize[1];
+
+    int const maxSize = vtkTextureObject::GetMaximumTextureSize(glWindow);
+    if (sizeX > maxSize || sizeY > maxSize)
+    {
+      sizeX = vtkMath::Max(sizeX, maxSize);
+      sizeY = vtkMath::Max(sizeY, maxSize);
     }
 
-  this->NoiseTextureObject->SetContext(vtkOpenGLRenderWindow::SafeDownCast(
-                                         ren->GetRenderWindow()));
-
-  if (!this->NoiseTextureObject->GetHandle())
+    // Allocate buffer. After controlling for the maximum supported size sizeX/Y
+    // might have changed, so an additional check is needed.
+    int const twidth = this->NoiseTextureObject->GetWidth();
+    int const theight = this->NoiseTextureObject->GetHeight();
+    bool sizeChanged = sizeX != twidth || sizeY != theight;
+    if (sizeChanged || !this->NoiseTextureData)
     {
-    GLsizei size = 128;
-    GLint maxSize;
-
-    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
-    if (size > maxSize)
-      {
-      size = maxSize;
-      }
-
-    if (this->NoiseTextureSize != size)
-      {
       delete[] this->NoiseTextureData;
-      this->NoiseTextureData = 0;
-      }
+      this->NoiseTextureData = NULL;
+      this->NoiseTextureData = new float[sizeX * sizeY];
+    }
 
-    if (this->NoiseTextureData == 0)
-      {
-      this->NoiseTextureData = new float[size * size];
-      this->NoiseTextureSize = size;
-      vtkNew<vtkPerlinNoise> noiseGenerator;
-      noiseGenerator->SetFrequency(size, 1.0, 1.0);
-      noiseGenerator->SetPhase(0.0, 0.0, 0.0);
-      // -0.5 and 0.5 range
-      noiseGenerator->SetAmplitude(0.1);
-      int j = 0;
-      while(j < size)
-        {
-        int i = 0;
-        while(i < size)
-          {
-          this->NoiseTextureData[j * size + i] =
-            static_cast<float>(noiseGenerator->EvaluateFunction(i, j, 0.0) + 0.1);
-          ++i;
-          }
-        ++j;
-        }
-      }
+    // Generate jitter noise
+    if (!this->Parent->NoiseGenerator)
+    {
+      // Use default settings
+      vtkPerlinNoise* perlinNoise = vtkPerlinNoise::New();
+      perlinNoise->SetPhase(0.0, 0.0, 0.0);
+      perlinNoise->SetFrequency(sizeX, sizeY, 1.0);
+      perlinNoise->SetAmplitude(0.5); /* [-n, n] */
+      this->Parent->NoiseGenerator = perlinNoise;
+    }
 
-    this->NoiseTextureObject->Create2DFromRaw(size,
-                                              size,
-                                              1,
-                                              VTK_FLOAT,
-                                              this->NoiseTextureData);
+    int const bufferSize = sizeX * sizeY;
+    for (int i = 0; i < bufferSize; i++)
+    {
+      int const x = i % sizeX;
+      int const y = i / sizeY;
+      this->NoiseTextureData[i] = static_cast<float>(
+        this->Parent->NoiseGenerator->EvaluateFunction(x, y, 0.0) + 0.1);
+    }
+
+    // Prepare texture
+    this->NoiseTextureObject->Create2DFromRaw(sizeX, sizeY, 1, VTK_FLOAT,
+      this->NoiseTextureData);
+
     this->NoiseTextureObject->SetWrapS(vtkTextureObject::Repeat);
     this->NoiseTextureObject->SetWrapT(vtkTextureObject::Repeat);
     this->NoiseTextureObject->SetMagnificationFilter(vtkTextureObject::Nearest);
     this->NoiseTextureObject->SetMinificationFilter(vtkTextureObject::Nearest);
     this->NoiseTextureObject->SetBorderColor(0.0f, 0.0f, 0.0f, 0.0f);
-    }
+    this->NoiseTextureObject->Modified();
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -1389,27 +1090,27 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::CaptureDepthTexture(
 
   // Load required extensions for grabbing depth sampler buffer
   if (!this->LoadDepthTextureExtensionsSucceeded)
-    {
+  {
     this->LoadRequireDepthTextureExtensions(ren->GetRenderWindow());
-    }
+  }
 
   // If we can't load the necessary extensions, provide
   // feedback on why it failed.
   if(!this->LoadDepthTextureExtensionsSucceeded)
-    {
+  {
     std::cerr << this->ExtensionsStringStream.str() << std::endl;
     return;
-    }
+  }
 
   if (!this->DepthTextureObject)
-    {
+  {
     this->DepthTextureObject = vtkTextureObject::New();
-    }
+  }
 
   this->DepthTextureObject->SetContext(vtkOpenGLRenderWindow::SafeDownCast(
                                         ren->GetRenderWindow()));
   if (!this->DepthTextureObject->GetHandle())
-    {
+  {
     // First set the parameters
     this->DepthTextureObject->SetWrapS(vtkTextureObject::ClampToEdge);
     this->DepthTextureObject->SetWrapT(vtkTextureObject::ClampToEdge);
@@ -1418,9 +1119,9 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::CaptureDepthTexture(
     this->DepthTextureObject->AllocateDepth(this->WindowSize[0],
                                             this->WindowSize[1],
                                             4);
-    }
+  }
 
-#if GL_ES_VERSION_2_0 != 1
+#if GL_ES_VERSION_3_0 != 1
   // currently broken on ES
   this->DepthTextureObject->CopyFromFrameBuffer(this->WindowLowerLeft[0],
                                                 this->WindowLowerLeft[1],
@@ -1435,14 +1136,14 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetLightingParameters(
   vtkRenderer* ren, vtkShaderProgram* prog, vtkVolume* vol)
 {
   if (!ren || !prog || !vol)
-    {
+  {
     return;
-    }
+  }
 
   if (vol && !vol->GetProperty()->GetShade())
-    {
+  {
     return;
-    }
+  }
 
   prog->SetUniformi("in_twoSidedLighting", ren->GetTwoSidedLighting());
 
@@ -1462,10 +1163,10 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetLightingParameters(
   float lightDirection[6][3];
   for(lc->InitTraversal(sit);
       (light = lc->GetNextLight(sit)); )
-    {
+  {
     float status = light->GetSwitch();
     if (status > 0.0)
-      {
+    {
       double* aColor = light->GetAmbientColor();
       double* dColor = light->GetDiffuseColor();
       double* sColor = light->GetDiffuseColor();
@@ -1490,8 +1191,8 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetLightingParameters(
       lightDirection[numberOfLights][1] = tDir[1];
       lightDirection[numberOfLights][2] = tDir[2];
       numberOfLights++;
-      }
     }
+  }
 
   prog->SetUniform3fv("in_lightAmbientColor",
                                      numberOfLights, lightAmbientColor);
@@ -1506,9 +1207,9 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetLightingParameters(
 
   // we are done unless we have positional lights
   if (this->LightComplexity < 3)
-    {
+  {
     return;
-    }
+  }
 
   // if positional lights pass down more parameters
   float lightAttenuation[6][3];
@@ -1519,10 +1220,10 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetLightingParameters(
   numberOfLights = 0;
   for(lc->InitTraversal(sit);
       (light = lc->GetNextLight(sit)); )
-    {
+  {
     float status = light->GetSwitch();
     if (status > 0.0)
-      {
+    {
       double* attn = light->GetAttenuationValues();
       lightAttenuation[numberOfLights][0] = attn[0];
       lightAttenuation[numberOfLights][1] = attn[1];
@@ -1536,13 +1237,54 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetLightingParameters(
       lightPosition[numberOfLights][2] = tlp[2];
       lightPositional[numberOfLights] = light->GetPositional();
       numberOfLights++;
-      }
     }
+  }
   prog->SetUniform3fv("in_lightAttenuation", numberOfLights, lightAttenuation);
   prog->SetUniform1iv("in_lightPositional", numberOfLights, lightPositional);
   prog->SetUniform3fv("in_lightPosition", numberOfLights, lightPosition);
   prog->SetUniform1fv("in_lightExponent", numberOfLights, lightExponent);
   prog->SetUniform1fv("in_lightConeAngle", numberOfLights, lightConeAngle);
+}
+
+//-----------------------------------------------------------------------------
+void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::ComputeCellToPointMatrix()
+{
+  this->CellToPointMatrix->Identity();
+  this->AdjustedTexMin[0] = this->AdjustedTexMin[1] = this->AdjustedTexMin[2] = 0.0f;
+  this->AdjustedTexMin[3] = 1.0f;
+  this->AdjustedTexMax[0] = this->AdjustedTexMax[1] = this->AdjustedTexMax[2] = 1.0f;
+  this->AdjustedTexMax[3] = 1.0f;
+
+  if (!this->Parent->CellFlag) // point data
+  {
+    float delta[3];
+    delta[0] = this->Extents[1] - this->Extents[0];
+    delta[1] = this->Extents[3] - this->Extents[2];
+    delta[2] = this->Extents[5] - this->Extents[4];
+
+    float min[3];
+    min[0] = 0.5f / delta[0];
+    min[1] = 0.5f / delta[1];
+    min[2] = 0.5f / delta[2];
+
+    float range[3]; // max - min
+    range[0] = (delta[0] - 0.5f) / delta[0] - min[0];
+    range[1] = (delta[1] - 0.5f) / delta[1] - min[1];
+    range[2] = (delta[2] - 0.5f) / delta[2] - min[2];
+
+    this->CellToPointMatrix->SetElement(0, 0, range[0]); // Scale diag
+    this->CellToPointMatrix->SetElement(1, 1, range[1]);
+    this->CellToPointMatrix->SetElement(2, 2, range[2]);
+    this->CellToPointMatrix->SetElement(0, 3, min[0]);   // t vector
+    this->CellToPointMatrix->SetElement(1, 3, min[1]);
+    this->CellToPointMatrix->SetElement(2, 3, min[2]);
+
+    // Adjust limit coordinates for texture access.
+    float const zeros[4] = {0.0f, 0.0f, 0.0f, 1.0f}; // GL tex min
+    float const ones[4]  = {1.0f, 1.0f, 1.0f, 1.0f}; // GL tex max
+    this->CellToPointMatrix->MultiplyPoint(zeros, this->AdjustedTexMin);
+    this->CellToPointMatrix->MultiplyPoint(ones, this->AdjustedTexMax);
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -1551,8 +1293,6 @@ bool vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::IsCameraInside(
 {
   this->TempMatrix1->DeepCopy(vol->GetMatrix());
   this->TempMatrix1->Invert();
-  this->TempMatrix2->DeepCopy(this->TempMatrix1.GetPointer());
-  this->TempMatrix2->Transpose();
 
   vtkCamera* cam = ren->GetActiveCamera();
   double camWorldRange[2];
@@ -1565,25 +1305,19 @@ bool vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::IsCameraInside(
   cam->GetPosition(camWorldPos);
   camWorldPos[3] = 1.0;
   this->TempMatrix1->MultiplyPoint( camWorldPos, camPos );
-  if ( camPos[3] )
-    {
-    camPos[0] /= camPos[3];
-    camPos[1] /= camPos[3];
-    camPos[2] /= camPos[3];
-    }
 
   cam->GetFocalPoint(camFocalWorldPoint);
-  camFocalWorldPoint[3]=1.0;
+  camFocalWorldPoint[3] = 1.0;
 
   // The range (near/far) must also be transformed
   // into the local coordinate system.
   camWorldDirection[0] = camFocalWorldPoint[0] - camWorldPos[0];
   camWorldDirection[1] = camFocalWorldPoint[1] - camWorldPos[1];
   camWorldDirection[2] = camFocalWorldPoint[2] - camWorldPos[2];
-  camWorldDirection[3] = 1.0;
+  camWorldDirection[3] = 0.0;
 
   // Compute the normalized near plane normal
-  this->TempMatrix2->MultiplyPoint( camWorldDirection, camPlaneNormal );
+  this->TempMatrix1->MultiplyPoint(camWorldDirection, camPlaneNormal);
 
   vtkMath::Normalize(camWorldDirection);
   vtkMath::Normalize(camPlaneNormal);
@@ -1592,39 +1326,34 @@ bool vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::IsCameraInside(
   double camNearPoint[4];
 
   cam->GetClippingRange(camWorldRange);
-  camNearWorldPoint[0] = camWorldPos[0] + camWorldRange[0]*camWorldDirection[0];
-  camNearWorldPoint[1] = camWorldPos[1] + camWorldRange[0]*camWorldDirection[1];
-  camNearWorldPoint[2] = camWorldPos[2] + camWorldRange[0]*camWorldDirection[2];
+  camNearWorldPoint[0] = camWorldPos[0] + camWorldRange[0] * camWorldDirection[0];
+  camNearWorldPoint[1] = camWorldPos[1] + camWorldRange[0] * camWorldDirection[1];
+  camNearWorldPoint[2] = camWorldPos[2] + camWorldRange[0] * camWorldDirection[2];
   camNearWorldPoint[3] = 1.;
 
-  this->TempMatrix1->Transpose();
-  this->TempMatrix1->MultiplyPoint( camNearWorldPoint, camNearPoint );
-  if (camNearPoint[3]!=0.0)
-    {
-    camNearPoint[0] /= camNearPoint[3];
-    camNearPoint[1] /= camNearPoint[3];
-    camNearPoint[2] /= camNearPoint[3];
-    }
+  this->TempMatrix1->MultiplyPoint(camNearWorldPoint, camNearPoint);
 
-  double tolerance[3] = { 1e-12, 1e-12, 1e-12 };
-  if (vtkMath::PointIsWithinBounds(camNearPoint, this->LoadedBounds, tolerance))
-    {
+  int const result = vtkMath::PlaneIntersectsAABB(this->LoadedBounds,
+    camPlaneNormal, camNearPoint);
+
+  if (result == 0)
+  {
     return true;
-    }
+  }
 
   return false;
 }
 
 //----------------------------------------------------------------------------
 void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::RenderVolumeGeometry(
-  vtkRenderer* ren, vtkShaderProgram* prog,
-  vtkVolume* vol, vtkImageData* input)
+  vtkRenderer* ren, vtkShaderProgram* prog, vtkVolume* vol)
 {
   if (this->NeedToInitializeResources ||
-      input->GetMTime() > this->InputUpdateTime.GetMTime() ||
+      !this->BBoxPolyData ||
+      this->Parent->VolumeTexture->UploadTime > this->BBoxPolyData->GetMTime() ||
       this->IsCameraInside(ren, vol) ||
       this->CameraWasInsideInLastUpdate)
-    {
+  {
     vtkNew<vtkTessellatedBoxSource> boxSource;
     boxSource->SetBounds(this->LoadedBounds);
     boxSource->QuadsOn();
@@ -1632,15 +1361,12 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::RenderVolumeGeometry(
 
     vtkNew<vtkDensifyPolyData> densityPolyData;
 
-    if (input->GetMTime() <= this->InputUpdateTime.GetMTime() &&
-        this->IsCameraInside(ren, vol))
-      {
+    if (this->IsCameraInside(ren, vol))
+    {
       // Normals should be transformed using the transpose of inverse
       // InverseVolumeMat
       this->TempMatrix1->DeepCopy(vol->GetMatrix());
       this->TempMatrix1->Invert();
-      this->TempMatrix2->DeepCopy(this->TempMatrix1.GetPointer());
-      this->TempMatrix2->Transpose();
 
       vtkCamera* cam = ren->GetActiveCamera();
       double camWorldRange[2];
@@ -1652,13 +1378,7 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::RenderVolumeGeometry(
 
       cam->GetPosition(camWorldPos);
       camWorldPos[3] = 1.0;
-      this->TempMatrix1->MultiplyPoint( camWorldPos, camPos );
-      if ( camPos[3] )
-        {
-        camPos[0] /= camPos[3];
-        camPos[1] /= camPos[3];
-        camPos[2] /= camPos[3];
-        }
+      this->TempMatrix1->MultiplyPoint(camWorldPos, camPos);
 
       cam->GetFocalPoint(camFocalWorldPoint);
       camFocalWorldPoint[3]=1.0;
@@ -1668,10 +1388,10 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::RenderVolumeGeometry(
       camWorldDirection[0] = camFocalWorldPoint[0] - camWorldPos[0];
       camWorldDirection[1] = camFocalWorldPoint[1] - camWorldPos[1];
       camWorldDirection[2] = camFocalWorldPoint[2] - camWorldPos[2];
-      camWorldDirection[3] = 1.0;
+      camWorldDirection[3] = 0.0;
 
       // Compute the normalized near plane normal
-      this->TempMatrix2->MultiplyPoint( camWorldDirection, camPlaneNormal );
+      this->TempMatrix1->MultiplyPoint(camWorldDirection, camPlaneNormal);
 
       vtkMath::Normalize(camWorldDirection);
       vtkMath::Normalize(camPlaneNormal);
@@ -1692,21 +1412,8 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::RenderVolumeGeometry(
       camFarWorldPoint[2] = camWorldPos[2] + camWorldRange[1]*camWorldDirection[2];
       camFarWorldPoint[3] = 1.;
 
-      this->TempMatrix1->MultiplyPoint( camNearWorldPoint, camNearPoint );
-      if (camNearPoint[3]!=0.0)
-        {
-        camNearPoint[0] /= camNearPoint[3];
-        camNearPoint[1] /= camNearPoint[3];
-        camNearPoint[2] /= camNearPoint[3];
-        }
-
-      this->TempMatrix1->MultiplyPoint( camFarWorldPoint, camFarPoint );
-      if (camFarPoint[3]!=0.0)
-        {
-        camFarPoint[0] /= camFarPoint[3];
-        camFarPoint[1] /= camFarPoint[3];
-        camFarPoint[2] /= camFarPoint[3];
-        }
+      this->TempMatrix1->MultiplyPoint(camNearWorldPoint, camNearPoint);
+      this->TempMatrix1->MultiplyPoint(camFarWorldPoint, camFarPoint);
 
       vtkNew<vtkPlane> nearPlane;
 
@@ -1745,12 +1452,12 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::RenderVolumeGeometry(
       densityPolyData->SetInputConnection(clip->GetOutputPort());
 
       this->CameraWasInsideInLastUpdate = true;
-      }
+    }
     else
-      {
+    {
       densityPolyData->SetInputConnection(boxSource->GetOutputPort());
       this->CameraWasInsideInLastUpdate = false;
-      }
+    }
 
     densityPolyData->SetNumberOfSubdivisions(2);
     densityPolyData->Update();
@@ -1765,10 +1472,25 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::RenderVolumeGeometry(
     vtkIdType npts;
     vtkIdType *pts;
 
+    // See if the volume transform is orientation-preserving
+    // and orient polygons accordingly
+    vtkMatrix4x4* volMat = vol->GetMatrix();
+    double det = vtkMath::Determinant3x3(
+      volMat->GetElement(0, 0), volMat->GetElement(0, 1), volMat->GetElement(0, 2),
+      volMat->GetElement(1, 0), volMat->GetElement(1, 1), volMat->GetElement(1, 2),
+      volMat->GetElement(2, 0), volMat->GetElement(2, 1), volMat->GetElement(2, 2));
+    bool preservesOrientation = det > 0.0;
+
+    const vtkIdType indexMap[3] = {
+      preservesOrientation ? 0 : 2,
+      1,
+      preservesOrientation ? 2 : 0
+    };
+
     while(cells->GetNextCell(npts, pts))
-      {
-      polys->InsertNextTuple3(pts[0], pts[1], pts[2]);
-      }
+    {
+      polys->InsertNextTuple3(pts[indexMap[0]], pts[indexMap[1]], pts[indexMap[2]]);
+    }
 
     // Dispose any previously created buffers
     this->DeleteBufferObjects();
@@ -1776,14 +1498,14 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::RenderVolumeGeometry(
     // Now create new ones
     this->CreateBufferObjects();
 
-    // TODO: should realy use the built in VAO class
+    // TODO: should really use the built in VAO class
     // which handles these apple issues internally
 #ifdef __APPLE__
     if (vtkOpenGLRenderWindow::GetContextSupportsOpenGL32())
 #endif
-      {
+    {
       glBindVertexArray(this->CubeVAOId);
-      }
+    }
 
     // Pass cube vertices to buffer object memory
     glBindBuffer (GL_ARRAY_BUFFER, this->CubeVBOId);
@@ -1799,42 +1521,44 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::RenderVolumeGeometry(
     glBufferData (GL_ELEMENT_ARRAY_BUFFER, polys->GetDataSize() *
                   polys->GetDataTypeSize(), polys->GetVoidPointer(0),
                   GL_STATIC_DRAW);
-    }
+  }
   else
-    {
+  {
 #ifdef __APPLE__
     if (!vtkOpenGLRenderWindow::GetContextSupportsOpenGL32())
-      {
+    {
       glBindBuffer (GL_ARRAY_BUFFER, this->CubeVBOId);
       prog->EnableAttributeArray("in_vertexPos");
       prog->UseAttributeArray("in_vertexPos", 0, 0, VTK_FLOAT,
                                              3, vtkShaderProgram::NoNormalize);
       glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, this->CubeIndicesId);
-      }
+    }
     else
 #endif
-      {
+    {
       glBindVertexArray(this->CubeVAOId);
-      }
     }
+  }
 
     glDrawElements(GL_TRIANGLES,
                    this->BBoxPolyData->GetNumberOfCells() * 3,
                    GL_UNSIGNED_INT, 0);
 
+    vtkOpenGLStaticCheckErrorMacro("Error after glDrawElements in"
+      " RenderVolumeGeometry!");
 #ifdef __APPLE__
     if (!vtkOpenGLRenderWindow::GetContextSupportsOpenGL32())
-      {
+    {
       glBindBuffer (GL_ARRAY_BUFFER, 0);
       glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, 0);
-      }
+    }
     else
 #endif
-      {
+    {
       glBindVertexArray(0);
       glBindBuffer (GL_ARRAY_BUFFER, 0);
       glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, 0);
-      }
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -1843,7 +1567,7 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetCroppingRegions(
   vtkVolume* vtkNotUsed(vol))
 {
   if (this->Parent->GetCropping())
-    {
+  {
     int cropFlags = this->Parent->GetCroppingRegionFlags();
     double croppingRegionPlanes[6];
     this->Parent->GetCroppingRegionPlanes(croppingRegionPlanes);
@@ -1889,18 +1613,18 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetCroppingRegions(
     cropFlagsArray[0] = 0;
     int i = 1;
     while(cropFlags && i < 32)
-      {
+    {
       cropFlagsArray[i] = cropFlags & 1;
       cropFlags = cropFlags >> 1;
       ++i;
-      }
+    }
     for (; i < 32; ++i)
-      {
+    {
       cropFlagsArray[i] = 0;
-      }
+    }
 
     prog->SetUniform1iv("in_croppingFlags", numberOfRegions, cropFlagsArray);
-    }
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -1909,7 +1633,7 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetClippingPlanes(
   vtkVolume* vtkNotUsed(vol))
 {
   if (this->Parent->GetClippingPlanes())
-    {
+  {
     std::vector<float> clippingPlanes;
     // Currently we don't have any clipping plane
     clippingPlanes.push_back(0);
@@ -1917,7 +1641,7 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetClippingPlanes(
     this->Parent->ClippingPlanes->InitTraversal();
     vtkPlane* plane;
     while ((plane = this->Parent->ClippingPlanes->GetNextItem()))
-      {
+    {
       // Planes are in world coordinates
       double planeOrigin[3], planeNormal[3];
       plane->GetOrigin(planeOrigin);
@@ -1929,7 +1653,7 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetClippingPlanes(
       clippingPlanes.push_back(planeNormal[0]);
       clippingPlanes.push_back(planeNormal[1]);
       clippingPlanes.push_back(planeNormal[2]);
-      }
+    }
 
     clippingPlanes[0] = clippingPlanes.size() > 1 ?
                           static_cast<int>(clippingPlanes.size() - 1): 0;
@@ -1937,7 +1661,37 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetClippingPlanes(
     prog->SetUniform1fv("in_clippingPlanes",
                         static_cast<int>(clippingPlanes.size()),
                         &clippingPlanes[0]);
+  }
+}
+
+// -----------------------------------------------------------------------------
+void
+vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::CheckPropertyKeys(vtkVolume* vol)
+{
+  // Check the property keys to see if we should modify the blend/etc state:
+  // Otherwise this breaks volume/translucent geo depth peeling.
+  vtkInformation *volumeKeys = vol->GetPropertyKeys();
+  this->PreserveGLState = false;
+  if (volumeKeys && volumeKeys->Has(vtkOpenGLActor::GLDepthMaskOverride()))
+  {
+    int override = volumeKeys->Get(vtkOpenGLActor::GLDepthMaskOverride());
+    if (override != 0 && override != 1)
+    {
+      this->PreserveGLState = true;
     }
+  }
+
+  // Some render passes (e.g. DualDepthPeeling) adjust the viewport for
+  // intermediate passes so it is necessary to preserve it. This is a
+  // temporary fix for vtkDualDepthPeelingPass to work when various viewports
+  // are defined.  The correct way of fixing this would be to avoid setting the
+  // viewport within the mapper.  It is enough for now to check for the
+  // RenderPasses() vtkInfo given that vtkDualDepthPeelingPass is the only pass
+  // currently supported by this mapper, the viewport will have to be adjusted
+  // externally before adding support for other passes.
+  vtkInformation *info = vol->GetPropertyKeys();
+  this->PreserveViewport = info && info->Has(
+    vtkOpenGLRenderPass::RenderPasses());
 }
 
 // -----------------------------------------------------------------------------
@@ -1946,24 +1700,24 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::CheckPickingState(vtkRenderer
   vtkHardwareSelector* selector = ren->GetSelector();
   bool selectorPicking = selector != NULL;
   if (selector)
-    {
+  {
     // this mapper currently only supports cell picking
     selectorPicking &= selector->GetFieldAssociation() == vtkDataObject::FIELD_ASSOCIATION_CELLS;
-    }
+  }
 
   this->IsPicking = selectorPicking || ren->GetRenderWindow()->GetIsPicking();
   if (this->IsPicking)
-    {
+  {
     // rebuild the shader on every pass
     this->SelectionStateTime.Modified();
     this->CurrentSelectionPass = selector ? selector->GetCurrentPass() : vtkHardwareSelector::ACTOR_PASS;
-    }
+  }
   else if (this->CurrentSelectionPass != vtkHardwareSelector::MIN_KNOWN_PASS - 1)
-    {
+  {
     // return to the regular rendering state
     this->SelectionStateTime.Modified();
     this->CurrentSelectionPass = vtkHardwareSelector::MIN_KNOWN_PASS - 1;
-    }
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -1971,14 +1725,14 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::BeginPicking(vtkRenderer* ren
 {
   vtkHardwareSelector* selector = ren->GetSelector();
   if (selector && this->IsPicking)
-    {
+  {
     selector->BeginRenderProp();
 
     if (this->CurrentSelectionPass >= vtkHardwareSelector::ID_LOW24)
-      {
+    {
       selector->RenderAttributeId(0);
-      }
     }
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -1989,15 +1743,15 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetPickingId
   vtkHardwareSelector* selector = ren->GetSelector();
 
   if (selector && this->IsPicking)
-    {
+  {
     // query the selector for the appropriate id
     selector->GetPropColorValue(propIdColor);
-    }
+  }
   else // RenderWindow is picking
-    {
+  {
     unsigned int const idx = ren->GetCurrentPickId();
     vtkHardwareSelector::Convert(idx, propIdColor);
-    }
+  }
 
   this->ShaderProgram->SetUniform3f("in_propId", propIdColor);
 }
@@ -2007,16 +1761,16 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::EndPicking(vtkRenderer* ren)
 {
   vtkHardwareSelector* selector = ren->GetSelector();
   if(selector && this->IsPicking)
-    {
+  {
     if (this->CurrentSelectionPass >= vtkHardwareSelector::ID_LOW24)
-      {
+    {
       // tell the selector the maximum number of cells that the mapper could render
       unsigned int const numVoxels = (this->Extents[1] - this->Extents[0]) *
         (this->Extents[3] - this->Extents[2]) * (this->Extents[5] - this->Extents[4]);
       selector->RenderAttributeId(numVoxels);
-      }
-    selector->EndRenderProp();
     }
+    selector->EndRenderProp();
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -2024,18 +1778,32 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::UpdateSamplingDistance(
   vtkImageData* input, vtkRenderer* vtkNotUsed(ren), vtkVolume* vol)
 {
   if (!this->Parent->AutoAdjustSampleDistances)
+  {
+    if (this->Parent->LockSampleDistanceToInputSpacing)
     {
-    this->ActualSampleDistance = this->Parent->SampleDistance;
-    }
-  else
-    {
-    input->GetSpacing(this->CellSpacing);
+      float const d = static_cast<float>(this->Parent->SpacingAdjustedSampleDistance(
+        this->CellSpacing, this->Extents));
+      float const sample = this->Parent->SampleDistance;
 
+      // ActualSampleDistance will grow proportionally to numVoxels^(1/3) (see
+      // vtkVolumeMapper.cxx). Until it reaches 1/2 average voxel size when number of
+      // voxels is 1E6.
+      this->ActualSampleDistance = (sample / d < 0.999f || sample / d > 1.001f) ?
+        d : this->Parent->SampleDistance;
+
+      return;
+    }
+
+    this->ActualSampleDistance = this->Parent->SampleDistance;
+  }
+  else
+  {
+    input->GetSpacing(this->CellSpacing);
     vtkMatrix4x4* worldToDataset = vol->GetMatrix();
     double minWorldSpacing = VTK_DOUBLE_MAX;
     int i = 0;
     while (i < 3)
-      {
+    {
       double tmp = worldToDataset->GetElement(0,i);
       double tmp2 = tmp * tmp;
       tmp = worldToDataset->GetElement(1,i);
@@ -2046,11 +1814,11 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::UpdateSamplingDistance(
       // We use fabs() in case the spacing is negative.
       double worldSpacing = fabs(this->CellSpacing[i] * sqrt(tmp2));
       if(worldSpacing < minWorldSpacing)
-        {
+      {
         minWorldSpacing = worldSpacing;
-        }
-      ++i;
       }
+      ++i;
+    }
 
     // minWorldSpacing is the optimal sample distance in world space.
     // To go faster (reduceFactor<1.0), we multiply this distance
@@ -2059,11 +1827,11 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::UpdateSamplingDistance(
 
     if (this->Parent->ReductionFactor < 1.0 &&
         this->Parent->ReductionFactor != 0.0)
-      {
+    {
       this->ActualSampleDistance /=
         static_cast<GLfloat>(this->Parent->ReductionFactor);
-      }
     }
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -2072,28 +1840,23 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
 {
   // Reset the message stream for extensions
   if (vtkOpenGLRenderWindow::GetContextSupportsOpenGL32())
-    {
+  {
     this->LoadDepthTextureExtensionsSucceeded = true;
     return;
-    }
+  }
 
   this->ExtensionsStringStream.str("");
   this->ExtensionsStringStream.clear();
 
-#if GL_ES_VERSION_2_0 != 1
+#if GL_ES_VERSION_3_0 != 1
   // Check for float texture support. This extension became core
   // in 3.0
   if (!glewIsSupported("GL_ARB_texture_float"))
-    {
+  {
     this->ExtensionsStringStream << "Required extension "
       << " GL_ARB_texture_float is not supported";
     return;
-    }
-#else
-#if GL_ES_VERSION_3_0 != 1
-  this->ExtensionsStringStream << "Requires ES version 3.0 or later";
-  return;
-#endif
+  }
 #endif
 
   // NOTE: Support for depth sampler texture made into the core since version
@@ -2107,9 +1870,9 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::CreateBufferObjects()
 #ifdef __APPLE__
   if (vtkOpenGLRenderWindow::GetContextSupportsOpenGL32())
 #endif
-    {
+  {
     glGenVertexArrays(1, &this->CubeVAOId);
-    }
+  }
   glGenBuffers(1, &this->CubeVBOId);
   glGenBuffers(1, &this->CubeIndicesId);
 }
@@ -2118,29 +1881,29 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::CreateBufferObjects()
 void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::DeleteBufferObjects()
 {
   if (this->CubeVBOId)
-    {
+  {
     glBindBuffer (GL_ARRAY_BUFFER, this->CubeVBOId);
     glDeleteBuffers(1, &this->CubeVBOId);
     this->CubeVBOId = 0;
-    }
+  }
 
   if (this->CubeIndicesId)
-   {
+  {
    glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, this->CubeIndicesId);
    glDeleteBuffers(1, &this->CubeIndicesId);
     this->CubeIndicesId = 0;
-   }
+  }
 
   if (this->CubeVAOId)
-    {
+  {
 #ifdef __APPLE__
   if (vtkOpenGLRenderWindow::GetContextSupportsOpenGL32())
 #endif
-      {
+  {
       glDeleteVertexArrays(1, &this->CubeVAOId);
-      }
+  }
     this->CubeVAOId = 0;
-    }
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -2148,9 +1911,9 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
   ConvertTextureToImageData(vtkTextureObject* texture, vtkImageData* output)
 {
   if (!texture)
-    {
+  {
     return;
-    }
+  }
   unsigned int tw = texture->GetWidth();
   unsigned int th = texture->GetHeight();
   unsigned int tnc = texture->GetComponents();
@@ -2186,11 +1949,169 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::
   pbo->Delete();
 
   if (!output)
-    {
+  {
     output = vtkImageData::New();
-    }
+  }
   output->DeepCopy(id);
   id->Delete();
+}
+
+//----------------------------------------------------------------------------
+void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::BeginImageSample(
+  vtkRenderer* ren)
+{
+  float const xySampleDist = this->Parent->ImageSampleDistance;
+  if (xySampleDist != 1.f && this->InitializeImageSampleFBO(ren))
+  {
+    this->ImageSampleFBO->SaveCurrentBindingsAndBuffers(GL_DRAW_FRAMEBUFFER);
+    this->ImageSampleFBO->Bind(GL_DRAW_FRAMEBUFFER);
+    this->ImageSampleFBO->ActivateDrawBuffer(0);
+
+    glClearColor(0.0, 0.0, 0.0, 0.0);
+    glClear(GL_COLOR_BUFFER_BIT);
+  }
+}
+
+//----------------------------------------------------------------------------
+bool vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::InitializeImageSampleFBO(
+  vtkRenderer* ren)
+{
+  // Set the FBO viewport size. These are used in the shader to normalize the
+  // fragment coordinate, the normalized coordinate is used to fetch the depth
+  // buffer.
+  this->WindowSize[0] /= this->Parent->ImageSampleDistance;
+  this->WindowSize[1] /= this->Parent->ImageSampleDistance;
+  this->WindowLowerLeft[0] = 0;
+  this->WindowLowerLeft[1] = 0;
+
+  // Set FBO viewport
+  glViewport(this->WindowLowerLeft[0], this->WindowLowerLeft[1],
+    this->WindowSize[0], this->WindowSize[1]);
+
+  if (!this->ImageSampleFBO)
+  {
+    vtkOpenGLRenderWindow* win = vtkOpenGLRenderWindow::SafeDownCast(
+      ren->GetRenderWindow());
+
+    this->ImageSampleTexture = vtkTextureObject::New();
+    this->ImageSampleTexture->SetContext(win);
+    this->ImageSampleTexture->Create2D(this->WindowSize[0], this->WindowSize[1],
+      4, VTK_UNSIGNED_CHAR, false);
+    this->ImageSampleTexture->Activate();
+    this->ImageSampleTexture->SetMinificationFilter(vtkTextureObject::Linear);
+    this->ImageSampleTexture->SetMagnificationFilter(vtkTextureObject::Linear);
+    this->ImageSampleTexture->SetWrapS(vtkTextureObject::ClampToEdge);
+    this->ImageSampleTexture->SetWrapT(vtkTextureObject::ClampToEdge);
+
+    this->ImageSampleFBO = vtkOpenGLFramebufferObject::New();
+    this->ImageSampleFBO->SetContext(win);
+    this->ImageSampleFBO->SaveCurrentBindingsAndBuffers(GL_FRAMEBUFFER);
+    this->ImageSampleFBO->Bind(GL_FRAMEBUFFER);
+    this->ImageSampleFBO->InitializeViewport(this->WindowSize[0],
+      this->WindowSize[1]);
+
+    this->ImageSampleFBO->AddColorAttachment(GL_FRAMEBUFFER, 0,
+      this->ImageSampleTexture);
+
+    // Verify completeness
+    if(!this->ImageSampleFBO->CheckFrameBufferStatus(GL_FRAMEBUFFER))
+    {
+      vtkGenericWarningMacro(<< "Failed to attach ImageSampleFBO!");
+      this->ImageSampleTexture->Deactivate();
+      this->ImageSampleFBO->RestorePreviousBindingsAndBuffers(GL_FRAMEBUFFER);
+      this->ReleaseImageSampleGraphicsResources(win);
+      return false;
+    }
+
+    this->ImageSampleTexture->Deactivate();
+    this->ImageSampleFBO->RestorePreviousBindingsAndBuffers(GL_FRAMEBUFFER);
+    return true;
+  }
+
+  // Resize if necessary
+  int lastSize[2];
+  this->ImageSampleFBO->GetLastSize(lastSize);
+  if (lastSize[0] != this->WindowSize[0] || lastSize[1] != this->WindowSize[1])
+  {
+    this->ImageSampleFBO->Resize(this->WindowSize[0], this->WindowSize[1]);
+  }
+
+  return true;
+}
+
+//----------------------------------------------------------------------------
+void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::EndImageSample(
+  vtkRenderer* ren)
+{
+  if (this->Parent->ImageSampleDistance != 1.f)
+  {
+    this->ImageSampleFBO->RestorePreviousBindingsAndBuffers(GL_DRAW_FRAMEBUFFER);
+
+    // Render the contents of ImageSampleFBO as a quad to intermix with the
+    // rest of the scene.
+    typedef vtkOpenGLRenderUtilities GLUtil;
+    vtkOpenGLRenderWindow* win = static_cast<vtkOpenGLRenderWindow*>(
+      ren->GetRenderWindow());
+    if (!this->ImageSampleProg)
+    {
+      std::string frag = GLUtil::GetFullScreenQuadFragmentShaderTemplate();
+
+      vtkShaderProgram::Substitute(frag, "//VTK::FSQ::Decl",
+        "uniform sampler2D renderedImage;\n");
+      vtkShaderProgram::Substitute(frag, "//VTK::FSQ::Impl",
+        "  vec4 pixelColor = texture2D(renderedImage, texCoord);\n"
+        "  if (pixelColor.a == 0.0)\n"
+        "  {\n"
+        "    discard;\n"
+        "  }\n"
+        "  \n"
+        "  gl_FragData[0] = pixelColor;\n");
+
+      this->ImageSampleProg = win->GetShaderCache()->ReadyShaderProgram(
+        GLUtil::GetFullScreenQuadVertexShader().c_str(), frag.c_str(),
+        GLUtil::GetFullScreenQuadGeometryShader().c_str());
+    }
+    else
+    {
+      win->GetShaderCache()->ReadyShaderProgram(this->ImageSampleProg);
+    }
+
+    if (!this->ImageSampleProg)
+    {
+      vtkGenericWarningMacro(<< "Failed to initialize ImageSampleProgram!");
+      return;
+    }
+
+    if (!this->ImageSampleVAO)
+    {
+      this->ImageSampleVBO = vtkOpenGLBufferObject::New();
+      this->ImageSampleVAO = vtkOpenGLVertexArrayObject::New();
+      GLUtil::PrepFullScreenVAO(this->ImageSampleVBO, this->ImageSampleVAO,
+        this->ImageSampleProg);
+    }
+
+    // Adjust the GL viewport to VTK's defined viewport
+    ren->GetTiledSizeAndOrigin(this->WindowSize, this->WindowSize + 1,
+      this->WindowLowerLeft, this->WindowLowerLeft + 1);
+    glViewport(this->WindowLowerLeft[0], this->WindowLowerLeft[1],
+      this->WindowSize[0], this->WindowSize[1]);
+
+    // Bind objects and draw
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glDisable(GL_DEPTH_TEST);
+
+    this->ImageSampleTexture->Activate();
+    this->ImageSampleProg->SetUniformi("renderedImage",
+      this->ImageSampleTexture->GetTextureUnit());
+
+    this->ImageSampleVAO->Bind();
+    GLUtil::DrawFullScreenQuad();
+    this->ImageSampleVAO->Release();
+    vtkOpenGLStaticCheckErrorMacro("Error after DrawFullScreenQuad()!");
+
+    this->ImageSampleTexture->Deactivate();
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -2198,23 +2119,30 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetupRenderToTexture(
   vtkRenderer* ren)
 {
   if (this->Parent->RenderToImage && this->Parent->CurrentPass == RenderPass)
+  {
+    if (this->Parent->ImageSampleDistance != 1.f)
     {
+      this->WindowSize[0] /= this->Parent->ImageSampleDistance;
+      this->WindowSize[1] /= this->Parent->ImageSampleDistance;
+    }
+
     if ( (this->LastRenderToImageWindowSize[0] != this->WindowSize[0]) ||
          (this->LastRenderToImageWindowSize[1] != this->WindowSize[1]) )
-      {
+    {
       this->LastRenderToImageWindowSize[0] = this->WindowSize[0];
       this->LastRenderToImageWindowSize[1] = this->WindowSize[1];
       this->ReleaseRenderToTextureGraphicsResources(ren->GetRenderWindow());
-      }
+    }
 
     if (!this->FBO)
-      {
-      this->FBO = vtkFrameBufferObject2::New();
-      }
+    {
+      this->FBO = vtkOpenGLFramebufferObject::New();
+    }
 
     this->FBO->SetContext(vtkOpenGLRenderWindow::SafeDownCast(
                           ren->GetRenderWindow()));
 
+    this->FBO->SaveCurrentBindingsAndBuffers();
     this->FBO->Bind(GL_FRAMEBUFFER);
     this->FBO->InitializeViewport(this->WindowSize[0], this->WindowSize[1]);
 
@@ -2224,17 +2152,17 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetupRenderToTexture(
     // changed from the last frame
     if (this->RTTDepthTextureObject &&
         this->RTTDepthTextureType == depthImageScalarType)
-      {
+    {
       initDepthTexture = false;
-      }
+    }
 
     if (initDepthTexture)
-      {
+    {
       if (this->RTTDepthTextureObject)
-        {
+      {
         this->RTTDepthTextureObject->Delete();
         this->RTTDepthTextureObject = 0;
-        }
+      }
       this->RTTDepthTextureObject = vtkTextureObject::New();
       this->RTTDepthTextureObject->SetContext(
         vtkOpenGLRenderWindow::SafeDownCast(
@@ -2251,10 +2179,10 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetupRenderToTexture(
 
       // Cache the value of the scalar type
       this->RTTDepthTextureType = depthImageScalarType;
-      }
+    }
 
     if (!this->RTTColorTextureObject)
-      {
+    {
       this->RTTColorTextureObject = vtkTextureObject::New();
 
       this->RTTColorTextureObject->SetContext(
@@ -2269,10 +2197,10 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetupRenderToTexture(
       this->RTTColorTextureObject->SetMagnificationFilter(
         vtkTextureObject::Nearest);
       this->RTTColorTextureObject->SetAutoParameters(0);
-      }
+    }
 
     if (!this->RTTDepthBufferTextureObject)
-      {
+    {
       this->RTTDepthBufferTextureObject = vtkTextureObject::New();
       this->RTTDepthBufferTextureObject->SetContext(
         vtkOpenGLRenderWindow::SafeDownCast(ren->GetRenderWindow()));
@@ -2284,18 +2212,18 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetupRenderToTexture(
       this->RTTDepthBufferTextureObject->SetMagnificationFilter(
         vtkTextureObject::Nearest);
       this->RTTDepthBufferTextureObject->SetAutoParameters(0);
-      }
+    }
 
     this->FBO->Bind(GL_FRAMEBUFFER);
-    this->FBO->AddTexDepthAttachment(
-      GL_DRAW_FRAMEBUFFER,
-      this->RTTDepthBufferTextureObject->GetHandle());
-    this->FBO->AddTexColorAttachment(
-      GL_DRAW_FRAMEBUFFER, 0U,
-      this->RTTColorTextureObject->GetHandle());
-    this->FBO->AddTexColorAttachment(
-      GL_DRAW_FRAMEBUFFER, 1U,
-      this->RTTDepthTextureObject->GetHandle());
+    this->FBO->AddDepthAttachment(
+      GL_FRAMEBUFFER,
+      this->RTTDepthBufferTextureObject);
+    this->FBO->AddColorAttachment(
+      GL_FRAMEBUFFER, 0U,
+      this->RTTColorTextureObject);
+    this->FBO->AddColorAttachment(
+      GL_FRAMEBUFFER, 1U,
+      this->RTTDepthTextureObject);
     this->FBO->ActivateDrawBuffers(2);
 
     this->FBO->CheckFrameBufferStatus(GL_FRAMEBUFFER);
@@ -2310,45 +2238,52 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::ExitRenderToTexture(
   vtkRenderer* vtkNotUsed(ren))
 {
   if (this->Parent->RenderToImage && this->Parent->CurrentPass == RenderPass)
-    {
-    this->FBO->RemoveTexDepthAttachment(GL_DRAW_FRAMEBUFFER);
-    this->FBO->RemoveTexColorAttachment(GL_DRAW_FRAMEBUFFER, 0U);
-    this->FBO->RemoveTexColorAttachment(GL_DRAW_FRAMEBUFFER, 1U);
+  {
+    this->FBO->RemoveTexDepthAttachment(GL_FRAMEBUFFER);
+    this->FBO->RemoveTexColorAttachment(GL_FRAMEBUFFER, 0U);
+    this->FBO->RemoveTexColorAttachment(GL_FRAMEBUFFER, 1U);
     this->FBO->DeactivateDrawBuffers();
-    this->FBO->UnBind(GL_FRAMEBUFFER);
+    this->FBO->RestorePreviousBindingsAndBuffers();
 
     this->RTTDepthBufferTextureObject->Deactivate();
     this->RTTColorTextureObject->Deactivate();
     this->RTTDepthTextureObject->Deactivate();
-    }
+  }
 }
 
 //----------------------------------------------------------------------------
 void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetupDepthPass(
   vtkRenderer* ren)
 {
+  if (this->Parent->ImageSampleDistance != 1.f)
+  {
+    this->WindowSize[0] /= this->Parent->ImageSampleDistance;
+    this->WindowSize[1] /= this->Parent->ImageSampleDistance;
+  }
+
   if ( (this->LastDepthPassWindowSize[0] != this->WindowSize[0]) ||
        (this->LastDepthPassWindowSize[1] != this->WindowSize[1]) )
-    {
+  {
     this->LastDepthPassWindowSize[0] = this->WindowSize[0];
     this->LastDepthPassWindowSize[1] = this->WindowSize[1];
     this->ReleaseDepthPassGraphicsResources(ren->GetRenderWindow());
-    }
+  }
 
   if (!this->DPFBO)
-    {
-    this->DPFBO = vtkFrameBufferObject2::New();
-    }
+  {
+    this->DPFBO = vtkOpenGLFramebufferObject::New();
+  }
 
   this->DPFBO->SetContext(vtkOpenGLRenderWindow::SafeDownCast(
                         ren->GetRenderWindow()));
 
+  this->DPFBO->SaveCurrentBindingsAndBuffers();
   this->DPFBO->Bind(GL_FRAMEBUFFER);
   this->DPFBO->InitializeViewport(this->WindowSize[0], this->WindowSize[1]);
 
   if (!this->DPDepthBufferTextureObject ||
       !this->DPColorTextureObject)
-    {
+  {
     this->DPDepthBufferTextureObject = vtkTextureObject::New();
     this->DPDepthBufferTextureObject->SetContext(
       vtkOpenGLRenderWindow::SafeDownCast(ren->GetRenderWindow()));
@@ -2378,14 +2313,14 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::SetupDepthPass(
       vtkTextureObject::Nearest);
     this->DPColorTextureObject->SetAutoParameters(0);
 
-    this->DPFBO->AddTexDepthAttachment(
-      GL_DRAW_FRAMEBUFFER,
-      this->DPDepthBufferTextureObject->GetHandle());
+    this->DPFBO->AddDepthAttachment(
+      GL_FRAMEBUFFER,
+      this->DPDepthBufferTextureObject);
 
-    this->DPFBO->AddTexColorAttachment(
-      GL_DRAW_FRAMEBUFFER, 0U,
-      this->DPColorTextureObject->GetHandle());
-    }
+    this->DPFBO->AddColorAttachment(
+      GL_FRAMEBUFFER, 0U,
+      this->DPColorTextureObject);
+  }
 
 
   this->DPFBO->ActivateDrawBuffers(1);
@@ -2405,7 +2340,7 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::ExitDepthPass(
   vtkRenderer* vtkNotUsed(ren))
 {
   this->DPFBO->DeactivateDrawBuffers();
-  this->DPFBO->UnBind(GL_FRAMEBUFFER);
+  this->DPFBO->RestorePreviousBindingsAndBuffers();
 
   this->DPDepthBufferTextureObject->Deactivate();
   this->DPColorTextureObject->Deactivate();
@@ -2420,34 +2355,34 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal
    vtkOpenGLRenderWindow::SafeDownCast(win);
 
   if (rwin)
-    {
+  {
     if (this->FBO)
-      {
+    {
       this->FBO->Delete();
       this->FBO = 0;
-      }
+    }
 
     if (this->RTTDepthBufferTextureObject)
-      {
+    {
       this->RTTDepthBufferTextureObject->ReleaseGraphicsResources(win);
       this->RTTDepthBufferTextureObject->Delete();
       this->RTTDepthBufferTextureObject = 0;
-      }
+    }
 
     if (this->RTTDepthTextureObject)
-      {
+    {
       this->RTTDepthTextureObject->ReleaseGraphicsResources(win);
       this->RTTDepthTextureObject->Delete();
       this->RTTDepthTextureObject = 0;
-      }
+    }
 
     if (this->RTTColorTextureObject)
-      {
+    {
       this->RTTColorTextureObject->ReleaseGraphicsResources(win);
       this->RTTColorTextureObject->Delete();
       this->RTTColorTextureObject = 0;
-      }
     }
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -2458,29 +2393,68 @@ void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal
    vtkOpenGLRenderWindow::SafeDownCast(win);
 
   if (rwin)
-    {
+  {
     if (this->DPFBO)
-      {
+    {
       this->DPFBO->Delete();
       this->DPFBO = 0;
-      }
+    }
 
     if (this->DPDepthBufferTextureObject)
-      {
+    {
       this->DPDepthBufferTextureObject->ReleaseGraphicsResources(win);
       this->DPDepthBufferTextureObject->Delete();
       this->DPDepthBufferTextureObject = 0;
-      }
+    }
 
     if (this->DPColorTextureObject)
-      {
+    {
       this->DPColorTextureObject->ReleaseGraphicsResources(win);
       this->DPColorTextureObject->Delete();
       this->DPColorTextureObject = 0;
-      }
+    }
 
     this->ContourMapper->ReleaseGraphicsResources(win);
+  }
+}
+
+//----------------------------------------------------------------------------
+void vtkOpenGLGPUVolumeRayCastMapper::vtkInternal
+  ::ReleaseImageSampleGraphicsResources(vtkWindow* win)
+{
+  vtkOpenGLRenderWindow *rwin =
+   vtkOpenGLRenderWindow::SafeDownCast(win);
+
+  if (rwin)
+  {
+    if (this->ImageSampleFBO)
+    {
+      this->ImageSampleFBO->Delete();
+      this->ImageSampleFBO = NULL;
     }
+
+    if (this->ImageSampleTexture)
+    {
+      this->ImageSampleTexture->ReleaseGraphicsResources(win);
+      this->ImageSampleTexture->Delete();
+      this->ImageSampleTexture = NULL;
+    }
+
+    if (this->ImageSampleVBO)
+    {
+      this->ImageSampleVBO->Delete();
+      this->ImageSampleVBO = NULL;
+    }
+
+    if (this->ImageSampleVAO)
+    {
+      this->ImageSampleVAO->Delete();
+      this->ImageSampleVAO = NULL;
+    }
+
+    // Do not delete the shader program - Let the cache clean it up.
+    this->ImageSampleProg = NULL;
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -2490,13 +2464,37 @@ vtkOpenGLGPUVolumeRayCastMapper::vtkOpenGLGPUVolumeRayCastMapper() :
   this->Impl = new vtkInternal(this);
   this->ReductionFactor = 1.0;
   this->CurrentPass = RenderPass;
+  this->NoiseTextureSize[0] = this->NoiseTextureSize[1] = -1;
+  this->NoiseGenerator = NULL;
+
+  this->ResourceCallback = new vtkOpenGLResourceFreeCallback<vtkOpenGLGPUVolumeRayCastMapper>(this,
+    &vtkOpenGLGPUVolumeRayCastMapper::ReleaseGraphicsResources);
+
+  this->VolumeTexture = vtkVolumeTexture::New();
+  this->VolumeTexture->SetMapper(this);
 }
 
 //----------------------------------------------------------------------------
 vtkOpenGLGPUVolumeRayCastMapper::~vtkOpenGLGPUVolumeRayCastMapper()
 {
+  if (this->ResourceCallback)
+  {
+    this->ResourceCallback->Release();
+    delete this->ResourceCallback;
+    this->ResourceCallback = NULL;
+  }
+
+  if (this->NoiseGenerator)
+  {
+    this->NoiseGenerator->Delete();
+    this->NoiseGenerator = NULL;
+  }
+
   delete this->Impl;
-  this->Impl = 0;
+  this->Impl = NULL;
+
+  this->VolumeTexture->Delete();
+  this->VolumeTexture = NULL;
 }
 
 //----------------------------------------------------------------------------
@@ -2538,83 +2536,88 @@ void vtkOpenGLGPUVolumeRayCastMapper::GetColorImage(vtkImageData* output)
 void vtkOpenGLGPUVolumeRayCastMapper::ReleaseGraphicsResources(
   vtkWindow *window)
 {
+  if (!this->ResourceCallback->IsReleasing())
+  {
+    this->ResourceCallback->Release();
+    return;
+  }
+
   this->Impl->DeleteBufferObjects();
 
-  if (this->Impl->VolumeTextureObject)
-    {
-    this->Impl->VolumeTextureObject->ReleaseGraphicsResources(window);
-    this->Impl->VolumeTextureObject->Delete();
-    this->Impl->VolumeTextureObject = 0;
-    }
+  if (this->VolumeTexture)
+  {
+    this->VolumeTexture->ReleaseGraphicsResources(window);
+  }
 
   if (this->Impl->NoiseTextureObject)
-    {
+  {
     this->Impl->NoiseTextureObject->ReleaseGraphicsResources(window);
     this->Impl->NoiseTextureObject->Delete();
-    this->Impl->NoiseTextureObject = 0;
-    }
+    this->Impl->NoiseTextureObject = NULL;
+  }
 
   if (this->Impl->DepthTextureObject)
-    {
+  {
     this->Impl->DepthTextureObject->ReleaseGraphicsResources(window);
     this->Impl->DepthTextureObject->Delete();
-    this->Impl->DepthTextureObject = 0;
-    }
+    this->Impl->DepthTextureObject = NULL;
+  }
 
   this->Impl->ReleaseRenderToTextureGraphicsResources(window);
   this->Impl->ReleaseDepthPassGraphicsResources(window);
+  this->Impl->ReleaseImageSampleGraphicsResources(window);
 
-  if(this->Impl->MaskTextures != 0)
-    {
+  if(this->Impl->MaskTextures != NULL)
+  {
     if(!this->Impl->MaskTextures->Map.empty())
-      {
+    {
       std::map<vtkImageData*, vtkVolumeMask*>::iterator it =
         this->Impl->MaskTextures->Map.begin();
       while(it != this->Impl->MaskTextures->Map.end())
-        {
+      {
         vtkVolumeMask* texture = (*it).second;
         texture->ReleaseGraphicsResources(window);
         delete texture;
         ++it;
-        }
-      this->Impl->MaskTextures->Map.clear();
       }
+      this->Impl->MaskTextures->Map.clear();
     }
+  }
 
   if(this->Impl->RGBTables)
-    {
+  {
     this->Impl->RGBTables->ReleaseGraphicsResources(window);
     delete this->Impl->RGBTables;
-    this->Impl->RGBTables = 0;
-    }
+    this->Impl->RGBTables = NULL;
+  }
 
   if(this->Impl->Mask1RGBTable)
-    {
+  {
     this->Impl->Mask1RGBTable->ReleaseGraphicsResources(window);
-    delete this->Impl->Mask1RGBTable;
-    this->Impl->Mask1RGBTable = 0;
-    }
+    this->Impl->Mask1RGBTable->Delete();
+    this->Impl->Mask1RGBTable = NULL;
+  }
 
   if(this->Impl->Mask2RGBTable)
-    {
+  {
     this->Impl->Mask2RGBTable->ReleaseGraphicsResources(window);
-    delete this->Impl->Mask2RGBTable;
-    this->Impl->Mask2RGBTable = 0;
-    }
+    this->Impl->Mask2RGBTable->Delete();
+    this->Impl->Mask2RGBTable = NULL;
+  }
 
   if(this->Impl->OpacityTables)
-    {
+  {
     this->Impl->OpacityTables->ReleaseGraphicsResources(window);
     delete this->Impl->OpacityTables;
-    this->Impl->OpacityTables = 0;
-    }
+    this->Impl->OpacityTables = NULL;
+  }
 
   if (this->Impl->GradientOpacityTables)
-    {
+  {
     this->Impl->GradientOpacityTables->ReleaseGraphicsResources(window);
     delete this->Impl->GradientOpacityTables;
-    this->Impl->GradientOpacityTables = 0;
-    }
+    this->Impl->GradientOpacityTables = NULL;
+  }
 
   this->Impl->ReleaseResourcesTime.Modified();
 }
@@ -2627,12 +2630,14 @@ void vtkOpenGLGPUVolumeRayCastMapper::BuildShader(vtkRenderer* ren,
   std::string vertexShader (raycastervs);
   std::string fragmentShader (raycasterfs);
 
+  this->ReplaceShaderRenderPass(vertexShader, fragmentShader, vol, true);
+
   // Every volume should have a property (cannot be NULL);
   vtkVolumeProperty* volumeProperty = vol->GetProperty();
   int independentComponents = volumeProperty->GetIndependentComponents();
 
   if (volumeProperty->GetShade())
-    {
+  {
     vtkLightCollection* lc = ren->GetLights();
     vtkLight* light;
     this->Impl->NumberOfLights = 0;
@@ -2640,33 +2645,33 @@ void vtkOpenGLGPUVolumeRayCastMapper::BuildShader(vtkRenderer* ren,
     // Compute light complexity.
     vtkCollectionSimpleIterator sit;
     for (lc->InitTraversal(sit); (light = lc->GetNextLight(sit)); )
-      {
+    {
       float status = light->GetSwitch();
       if (status > 0.0)
-        {
+      {
         this->Impl->NumberOfLights++;
         if (this->Impl->LightComplexity == 0)
-          {
+        {
           this->Impl->LightComplexity = 1;
-          }
         }
+      }
 
       if (this->Impl->LightComplexity == 1
           && (this->Impl->NumberOfLights > 1
             || light->GetIntensity() != 1.0
             || light->GetLightType() != VTK_LIGHT_TYPE_HEADLIGHT))
-        {
+      {
         this->Impl->LightComplexity = 2;
-        }
+      }
 
       if (this->Impl->LightComplexity < 3
           && (light->GetPositional()))
-        {
+      {
         this->Impl->LightComplexity = 3;
         break;
-        }
       }
     }
+  }
 
   // Base methods replacements
   //--------------------------------------------------------------------------
@@ -2687,6 +2692,9 @@ void vtkOpenGLGPUVolumeRayCastMapper::BuildShader(vtkRenderer* ren,
     "//VTK::Base::Dec",
     vtkvolume::BaseDeclarationVertex(ren, this, vol),
     true);
+
+  fragmentShader = vtkvolume::replace(fragmentShader, "//VTK::CallWorker::Impl",
+    vtkvolume::WorkerImplementation(ren, this, vol), true);
 
   fragmentShader = vtkvolume::replace(
     fragmentShader,
@@ -2927,31 +2935,37 @@ void vtkOpenGLGPUVolumeRayCastMapper::BuildShader(vtkRenderer* ren,
   // Picking replacements
   //--------------------------------------------------------------------------
   if (this->Impl->CurrentSelectionPass != (vtkHardwareSelector::MIN_KNOWN_PASS - 1))
-    {
+  {
     switch(this->Impl->CurrentSelectionPass)
     {
-    case vtkHardwareSelector::ID_LOW24:
-      fragmentShader = vtkvolume::replace(fragmentShader, "//VTK::Picking::Exit",
-        vtkvolume::PickingIdLow24PassExit(ren, this, vol), true);
-      break;
-    case vtkHardwareSelector::ID_MID24:
-      fragmentShader = vtkvolume::replace(fragmentShader, "//VTK::Picking::Exit",
-        vtkvolume::PickingIdMid24PassExit(ren, this, vol), true);
-      break;
-    default: // ACTOR_PASS, PROCESS_PASS
-      fragmentShader = vtkvolume::replace(fragmentShader, "//VTK::Picking::Dec",
-        vtkvolume::PickingActorPassDeclaration(ren, this, vol), true);
+      case vtkHardwareSelector::ID_LOW24:
+        fragmentShader = vtkvolume::replace(fragmentShader, "//VTK::Picking::Exit",
+          vtkvolume::PickingIdLow24PassExit(ren, this, vol), true);
+        break;
+      case vtkHardwareSelector::ID_MID24:
+        fragmentShader = vtkvolume::replace(fragmentShader, "//VTK::Picking::Exit",
+          vtkvolume::PickingIdMid24PassExit(ren, this, vol), true);
+        break;
+      default: // ACTOR_PASS, PROCESS_PASS
+        fragmentShader = vtkvolume::replace(fragmentShader, "//VTK::Picking::Dec",
+          vtkvolume::PickingActorPassDeclaration(ren, this, vol), true);
 
-      fragmentShader = vtkvolume::replace(fragmentShader, "//VTK::Picking::Exit",
-        vtkvolume::PickingActorPassExit(ren, this, vol), true);
-      break;
+        fragmentShader = vtkvolume::replace(fragmentShader, "//VTK::Picking::Exit",
+          vtkvolume::PickingActorPassExit(ren, this, vol), true);
+        break;
     }
-    }
+  }
 
   // Render to texture
   //--------------------------------------------------------------------------
   if (this->RenderToImage)
-    {
+  {
+    fragmentShader = vtkvolume::replace(
+      fragmentShader,
+      "//VTK::RenderToImage::Dec",
+      vtkvolume::RenderToImageDeclarationFragment(
+        ren, this, vol), true);
+
     fragmentShader = vtkvolume::replace(
       fragmentShader,
       "//VTK::RenderToImage::Init",
@@ -2969,16 +2983,18 @@ void vtkOpenGLGPUVolumeRayCastMapper::BuildShader(vtkRenderer* ren,
       "//VTK::RenderToImage::Exit",
       vtkvolume::RenderToImageExit(
         ren, this, vol), true);
-    }
+  }
+
+  this->ReplaceShaderRenderPass(vertexShader, fragmentShader, vol, false);
 
   // Now compile the shader
   //--------------------------------------------------------------------------
   this->Impl->ShaderProgram = this->Impl->ShaderCache->ReadyShaderProgram(
     vertexShader.c_str(), fragmentShader.c_str(), "");
   if (!this->Impl->ShaderProgram || !this->Impl->ShaderProgram->GetCompiled())
-    {
+  {
     vtkErrorMacro("Shader failed to compile");
-    }
+  }
 
   this->Impl->ShaderBuildTime.Modified();
 }
@@ -2997,36 +3013,36 @@ void vtkOpenGLGPUVolumeRayCastMapper::ComputeReductionFactor(
   double allocatedTime)
 {
   if ( !this->AutoAdjustSampleDistances )
-    {
+  {
     this->ReductionFactor = 1.0 / this->ImageSampleDistance;
     return;
-    }
+  }
 
   if ( this->TimeToDraw )
-    {
+  {
     double oldFactor = this->ReductionFactor;
 
     double timeToDraw;
     if (allocatedTime < 1.0)
-      {
+    {
       timeToDraw = this->SmallTimeToDraw;
       if ( timeToDraw == 0.0 )
-        {
-        timeToDraw = this->BigTimeToDraw/3.0;
-        }
-      }
-    else
       {
-      timeToDraw = this->BigTimeToDraw;
+        timeToDraw = this->BigTimeToDraw/3.0;
       }
+    }
+    else
+    {
+      timeToDraw = this->BigTimeToDraw;
+    }
 
     // This should be the case when rendering the volume very first time
     // 10.0 is an arbitrary value chosen which happen to a large number
     // in this context
     if ( timeToDraw == 0.0 )
-      {
+    {
       timeToDraw = 10.0;
-      }
+    }
 
     double fullTime = timeToDraw / this->ReductionFactor;
     double newFactor = allocatedTime / fullTime;
@@ -3040,28 +3056,46 @@ void vtkOpenGLGPUVolumeRayCastMapper::ComputeReductionFactor(
                               (this->ReductionFactor);
 
     if (this->ReductionFactor < 0.20)
-      {
+    {
       this->ReductionFactor = 0.10;
-      }
+    }
     else if (this->ReductionFactor < 0.50)
-      {
+    {
       this->ReductionFactor = 0.20;
-      }
+    }
     else if (this->ReductionFactor < 1.0)
-      {
+    {
       this->ReductionFactor = 0.50;
-      }
+    }
 
     // Clamp it
     if ( 1.0/this->ReductionFactor > this->MaximumImageSampleDistance )
-      {
+    {
       this->ReductionFactor = 1.0 / this->MaximumImageSampleDistance;
-      }
-    if ( 1.0/this->ReductionFactor < this->MinimumImageSampleDistance )
-      {
-      this->ReductionFactor = 1.0 / this->MinimumImageSampleDistance;
-      }
     }
+    if ( 1.0/this->ReductionFactor < this->MinimumImageSampleDistance )
+    {
+      this->ReductionFactor = 1.0 / this->MinimumImageSampleDistance;
+    }
+  }
+}
+
+//----------------------------------------------------------------------------
+bool vtkOpenGLGPUVolumeRayCastMapper::PreLoadData(vtkRenderer* ren,
+  vtkVolume* vol)
+{
+  if (!this->ValidateRender(ren, vol))
+  {
+    return false;
+  }
+
+  vtkImageData* input = this->GetTransformedInput();
+  vtkVolumeProperty* volProp = vol->GetProperty();
+
+  vtkDataArray* arr = this->GetScalars(input, this->ScalarMode,
+    this->ArrayAccessMode, this->ArrayId, this->ArrayName, this->CellFlag);
+
+  return this->Impl->LoadData(ren, vol, volProp, input, arr);
 }
 
 //----------------------------------------------------------------------------
@@ -3069,6 +3103,9 @@ void vtkOpenGLGPUVolumeRayCastMapper::GPURender(vtkRenderer* ren,
                                                 vtkVolume* vol)
 {
   vtkOpenGLClearErrorMacro();
+
+  this->ResourceCallback->RegisterGraphicsResources(
+    static_cast<vtkOpenGLRenderWindow *>(ren->GetRenderWindow()));
 
   this->Impl->TempMatrix1->Identity();
 
@@ -3096,10 +3133,24 @@ void vtkOpenGLGPUVolumeRayCastMapper::GPURender(vtkRenderer* ren,
   // Check whether we have independent components or not
   int independentComponents = volumeProperty->GetIndependentComponents();
 
+  this->Impl->CheckPropertyKeys(vol);
+
   // Get window size and corners
-  ren->GetTiledSizeAndOrigin(
-    this->Impl->WindowSize, this->Impl->WindowSize + 1,
-    this->Impl->WindowLowerLeft, this->Impl->WindowLowerLeft + 1);
+  if (!this->Impl->PreserveViewport)
+  {
+    ren->GetTiledSizeAndOrigin(
+      this->Impl->WindowSize, this->Impl->WindowSize + 1,
+      this->Impl->WindowLowerLeft, this->Impl->WindowLowerLeft + 1);
+  }
+  else
+  {
+      int vp[4];
+      glGetIntegerv(GL_VIEWPORT, vp);
+      this->Impl->WindowLowerLeft[0] = vp[0];
+      this->Impl->WindowLowerLeft[1] = vp[1];
+      this->Impl->WindowSize[0] = vp[2];
+      this->Impl->WindowSize[1] = vp[3];
+  }
 
   vtkDataArray* scalars = this->GetScalars(input,
                           this->ScalarMode,
@@ -3114,65 +3165,47 @@ void vtkOpenGLGPUVolumeRayCastMapper::GPURender(vtkRenderer* ren,
   // Allocate important variables
   this->Impl->Bias.resize(noOfComponents, 0.0);
 
-
   if (this->Impl->NeedToInitializeResources ||
       (volumeProperty->GetMTime() >
        this->Impl->InitializationTime.GetMTime()))
-    {
+  {
     this->Impl->Initialize(ren, vol, noOfComponents,
                            independentComponents);
-    }
+  }
 
   // Three dependent components are not supported
   if ((noOfComponents == 3) && !independentComponents)
-    {
+  {
     vtkErrorMacro("Three dependent components are not supported");
-    }
-
-  for (int n = 0; n < noOfComponents; ++n)
-    {
-    double* range = scalars->GetRange(n);
-    for (int i = 0; i < 2; ++i)
-      {
-      this->Impl->ScalarsRange[n][i] = range[i];
-      }
-    }
+  }
 
   // Update the volume if needed
-  bool volumeModified = false;
   if (this->Impl->NeedToInitializeResources ||
       (input->GetMTime() > this->Impl->InputUpdateTime.GetMTime()))
-    {
-    volumeModified = true;
-    input->GetDimensions(this->Impl->Dimensions);
-
-    // Update bounds, data, and geometry
-    this->Impl->ComputeBounds(input);
-    this->Impl->LoadVolume(ren, input, volumeProperty,
-                           scalars, independentComponents);
-    this->Impl->LoadMask(ren, input, this->MaskInput,
-                         this->Impl->Extents, vol);
-    }
+  {
+    this->Impl->LoadData(ren, vol, volumeProperty, input, scalars);
+  }
   else
-    {
+  {
+    this->Impl->LoadMask(ren, input, this->MaskInput, this->Impl->Extents, vol);
     this->Impl->UpdateVolume(volumeProperty);
-    }
+  }
 
   // Mask
   vtkVolumeMask* mask = 0;
   if(this->MaskInput != 0)
-    {
+  {
     std::map<vtkImageData *,vtkVolumeMask*>::iterator it2 =
       this->Impl->MaskTextures->Map.find(this->MaskInput);
     if(it2 == this->Impl->MaskTextures->Map.end())
-      {
+    {
       mask=0;
-      }
-    else
-      {
-      mask=(*it2).second;
-      }
     }
+    else
+    {
+      mask=(*it2).second;
+    }
+  }
   this->Impl->CurrentMask = mask;
 
   this->ComputeReductionFactor(vol->GetAllocatedRenderTime());
@@ -3180,42 +3213,234 @@ void vtkOpenGLGPUVolumeRayCastMapper::GPURender(vtkRenderer* ren,
 
   // Update the transfer functions
   if (independentComponents)
-    {
+  {
     for (int i = 0; i < noOfComponents; ++i)
-      {
+    {
       this->Impl->UpdateOpacityTransferFunction(ren, vol, i);
       this->Impl->UpdateGradientOpacityTransferFunction(ren, vol, i);
       this->Impl->UpdateColorTransferFunction(ren, vol, i);
-      }
     }
+  }
   else
-    {
+  {
     if (noOfComponents == 2 || noOfComponents == 4)
-      {
+    {
       this->Impl->UpdateOpacityTransferFunction(ren, vol, noOfComponents - 1);
       this->Impl->UpdateGradientOpacityTransferFunction(ren, vol,
                                                         noOfComponents - 1);
       this->Impl->UpdateColorTransferFunction(ren, vol, 0);
-      }
     }
+  }
 
   // Update noise sampler texture
-  this->Impl->CreateNoiseTexture(ren);
+  if (this->UseJittering)
+  {
+    this->Impl->CreateNoiseTexture(ren);
+  }
 
   // Grab depth sampler buffer (to handle cases when we are rendering geometry
   // and in_volume together
   this->Impl->CaptureDepthTexture(ren, vol);
 
+  this->Impl->ShaderCache = vtkOpenGLRenderWindow::SafeDownCast(
+    ren->GetRenderWindow())->GetShaderCache();
 
-  // Update sampling distance
-  int* loadedExtent = input->GetExtent();
+  this->Impl->CheckPickingState(ren);
 
+  vtkMTimeType renderPassTime = this->GetRenderPassStageMTime(vol);
+
+  if (this->UseDepthPass && this->GetBlendMode() ==
+      vtkVolumeMapper::COMPOSITE_BLEND)
+  {
+    this->CurrentPass = DepthPass;
+
+    if (this->Impl->NeedToInitializeResources ||
+        volumeProperty->GetMTime() > this->Impl->DepthPassSetupTime.GetMTime() ||
+        this->GetMTime() > this->Impl->DepthPassSetupTime.GetMTime() ||
+        cam->GetParallelProjection() != this->Impl->LastProjectionParallel ||
+        this->Impl->SelectionStateTime.GetMTime() > this->Impl->ShaderBuildTime.GetMTime() ||
+        renderPassTime > this->Impl->ShaderBuildTime)
+    {
+      this->Impl->LastProjectionParallel =
+        cam->GetParallelProjection();
+
+      this->Impl->ContourFilter->SetInputData(input);
+      for (int i = 0; i < this->GetDepthPassContourValues()->GetNumberOfContours(); ++i)
+      {
+        this->Impl->ContourFilter->SetValue(i,
+          this->DepthPassContourValues->GetValue(i));
+      }
+
+      vtkNew<vtkMatrix4x4> newMatrix;
+      newMatrix->DeepCopy(vol->GetMatrix());
+
+      this->Impl->SetupDepthPass(ren);
+
+      this->Impl->ContourActor->Render(ren,
+                                       this->Impl->ContourMapper.GetPointer());
+
+      this->Impl->ExitDepthPass(ren);
+
+      this->Impl->DepthPassSetupTime.Modified();
+      this->Impl->DepthPassTime.Modified();
+
+      this->CurrentPass = RenderPass;
+      this->BuildShader(ren, vol, noOfComponents);
+    }
+    else if (cam->GetMTime() > this->Impl->DepthPassTime.GetMTime())
+    {
+      this->Impl->SetupDepthPass(ren);
+
+      this->Impl->ContourActor->Render(ren,
+                                       this->Impl->ContourMapper.GetPointer());
+
+      this->Impl->ExitDepthPass(ren);
+      this->Impl->DepthPassTime.Modified();
+
+      this->CurrentPass = RenderPass;
+    }
+
+    // Configure picking begin (changes blending, so needs to be called before
+    // vtkVolumeStateRAII)
+    if (this->Impl->IsPicking)
+    {
+      this->Impl->BeginPicking(ren);
+    }
+
+    // Set OpenGL states
+    vtkVolumeStateRAII glState(this->Impl->PreserveGLState);
+
+    if (this->RenderToImage)
+    {
+      this->Impl->SetupRenderToTexture(ren);
+    }
+
+    if (!this->Impl->PreserveViewport)
+    {
+      // NOTE: This is a must call or else, multiple viewport
+      // rendering would not work. We need this primarily because
+      // FBO set it otherwise.
+      // TODO The viewport should not be set within the mapper,
+      // causes issues when vtkOpenGLRenderPass instances modify it too.
+      glViewport(this->Impl->WindowLowerLeft[0],
+                 this->Impl->WindowLowerLeft[1],
+                 this->Impl->WindowSize[0],
+                 this->Impl->WindowSize[1]);
+    }
+
+    renWin->GetShaderCache()->ReadyShaderProgram(this->Impl->ShaderProgram);
+
+    this->Impl->DPDepthBufferTextureObject->Activate();
+    this->Impl->ShaderProgram->SetUniformi("in_depthPassSampler",
+      this->Impl->DPDepthBufferTextureObject->GetTextureUnit());
+
+    this->DoGPURender(ren, vol, cam, this->Impl->ShaderProgram,
+                      noOfComponents, independentComponents);
+
+    this->Impl->DPDepthBufferTextureObject->Deactivate();
+  }
+  else
+  {
+    // Configure picking begin (changes blending, so needs to be called before
+    // vtkVolumeStateRAII)
+    if (this->Impl->IsPicking)
+    {
+      this->Impl->BeginPicking(ren);
+    }
+    // Set OpenGL states
+    vtkVolumeStateRAII glState(this->Impl->PreserveGLState);
+
+    // Build shader now
+    // First get the shader cache from the render window. This is important
+    // to make sure that shader cache knows the state of various shader programs
+    // in use.
+    if (this->Impl->NeedToInitializeResources ||
+        volumeProperty->GetMTime() > this->Impl->ShaderBuildTime.GetMTime() ||
+        this->GetMTime() > this->Impl->ShaderBuildTime.GetMTime() ||
+        cam->GetParallelProjection() != this->Impl->LastProjectionParallel ||
+        this->Impl->SelectionStateTime.GetMTime() > this->Impl->ShaderBuildTime.GetMTime() ||
+        renderPassTime > this->Impl->ShaderBuildTime)
+    {
+      this->Impl->LastProjectionParallel =
+        cam->GetParallelProjection();
+      this->BuildShader(ren, vol, noOfComponents);
+    }
+    else
+    {
+      // Bind the shader
+      this->Impl->ShaderCache->ReadyShaderProgram(
+        this->Impl->ShaderProgram);
+    }
+
+    if (this->RenderToImage)
+    {
+      this->Impl->SetupRenderToTexture(ren);
+
+
+      this->DoGPURender(ren, vol, cam, this->Impl->ShaderProgram,
+                         noOfComponents, independentComponents);
+
+      this->Impl->ExitRenderToTexture(ren);
+    }
+    else
+    {
+      this->Impl->BeginImageSample(ren);
+      this->DoGPURender(ren, vol, cam, this->Impl->ShaderProgram,
+                           noOfComponents, independentComponents);
+      this->Impl->EndImageSample(ren);
+    }
+  }
+
+  // Configure picking end
+  if (this->Impl->IsPicking)
+  {
+    this->Impl->EndPicking(ren);
+  }
+
+  glFinish();
+}
+
+//----------------------------------------------------------------------------
+void vtkOpenGLGPUVolumeRayCastMapper::DoGPURender(vtkRenderer* ren,
+                                                  vtkVolume* vol,
+                                                  vtkOpenGLCamera* cam,
+                                                  vtkShaderProgram* prog,
+                                                  int noOfComponents,
+                                                  int independentComponents)
+{
+  // if the shader didn't compile return
+  if (!prog)
+  {
+    return;
+  }
+
+  // Cell spacing is required to be computed globally (full volume extents)
+  // given that gradients are computed globally (not per block).
+  float fvalue3[3]; /* temporary value container */
+  vtkInternal::ToFloat(this->Impl->CellSpacing, fvalue3);
+  prog->SetUniform3fv("in_cellSpacing", 1, &fvalue3);
+
+  this->SetShaderParametersRenderPass(vol);
+
+  // Sort blocks in case the viewpoint changed, it immediately returns if there
+  // is a single block.
+  this->VolumeTexture->SortBlocksBackToFront(ren, vol->GetMatrix());
+
+  vtkVolumeTexture::VolumeBlock* block = this->VolumeTexture->GetNextBlock();
+
+  while(block != NULL)
+  {
+  this->Impl->ComputeBounds(block->ImageData);
+
+  // Cell step/scale are adjusted per block.
+  // Step should be dependent on the bounds and not on the texture size
+  // since we can have a non-uniform voxel size / spacing / aspect ratio.
   this->Impl->CellStep[0] =
-    (1.0/static_cast<double>(loadedExtent[1] - loadedExtent[0]));
+    (1.0/static_cast<double>(this->Impl->Extents[1] - this->Impl->Extents[0]));
   this->Impl->CellStep[1] =
-    (1.0/static_cast<double>(loadedExtent[3] - loadedExtent[2]));
+    (1.0/static_cast<double>(this->Impl->Extents[3] - this->Impl->Extents[2]));
   this->Impl->CellStep[2] =
-    (1.0/static_cast<double>(loadedExtent[5] -loadedExtent[4]));
+    (1.0/static_cast<double>(this->Impl->Extents[5] - this->Impl->Extents[4]));
 
   this->Impl->CellScale[0] = (this->Impl->LoadedBounds[1] -
                               this->Impl->LoadedBounds[0]) * 0.5;
@@ -3224,6 +3449,12 @@ void vtkOpenGLGPUVolumeRayCastMapper::GPURender(vtkRenderer* ren,
   this->Impl->CellScale[2] = (this->Impl->LoadedBounds[5] -
                               this->Impl->LoadedBounds[4]) * 0.5;
 
+  vtkInternal::ToFloat(this->Impl->CellStep, fvalue3);
+  prog->SetUniform3fv("in_cellStep", 1, &fvalue3);
+  vtkInternal::ToFloat(this->Impl->CellScale, fvalue3);
+  prog->SetUniform3fv("in_cellScale", 1, &fvalue3);
+
+  // Update sampling distance
   this->Impl->DatasetStepSize[0] = 1.0 / (this->Impl->LoadedBounds[1] -
                                           this->Impl->LoadedBounds[0]);
   this->Impl->DatasetStepSize[1] = 1.0 / (this->Impl->LoadedBounds[3] -
@@ -3248,233 +3479,75 @@ void vtkOpenGLGPUVolumeRayCastMapper::GPURender(vtkRenderer* ren,
   this->Impl->TextureToDataSetMat->SetElement(2, 3,
     this->Impl->LoadedBounds[4]);
 
-  this->Impl->ShaderCache = vtkOpenGLRenderWindow::SafeDownCast(
-    ren->GetRenderWindow())->GetShaderCache();
+  // Activate/bind DepthTextureObject to a texture unit first as it was already
+  // activated in CaptureDepthTexture. Certain APPLE implementations seem to be
+  // sensitive to swaping the activation order (causing GL_INVALID_OPERATION after
+  // the glDraw call).
+#if GL_ES_VERSION_3_0 != 1
+  // currently broken on ES
+  this->Impl->DepthTextureObject->Activate();
+  prog->SetUniformi("in_depthSampler",
+    this->Impl->DepthTextureObject->GetTextureUnit());
+#endif
 
-  this->Impl->CheckPickingState(ren);
+  // Bind current volume texture
+  block->TextureObject->Activate();
+  prog->SetUniformi("in_volume", block->TextureObject->GetTextureUnit());
 
-  if (this->UseDepthPass && this->GetBlendMode() ==
-      vtkVolumeMapper::COMPOSITE_BLEND)
-    {
-    this->CurrentPass = DepthPass;
-
-    if (this->Impl->NeedToInitializeResources ||
-        volumeProperty->GetMTime() > this->Impl->DepthPassSetupTime.GetMTime() ||
-        this->GetMTime() > this->Impl->DepthPassSetupTime.GetMTime() ||
-        cam->GetParallelProjection() != this->Impl->LastProjectionParallel ||
-        this->Impl->SelectionStateTime.GetMTime() > this->Impl->ShaderBuildTime.GetMTime())
-      {
-      this->Impl->LastProjectionParallel =
-        cam->GetParallelProjection();
-
-      this->Impl->ContourFilter->SetInputData(input);
-      for (int i = 0; i < this->GetDepthPassContourValues()->GetNumberOfContours(); ++i)
-        {
-        this->Impl->ContourFilter->SetValue(i,
-          this->DepthPassContourValues->GetValue(i));
-        }
-
-      vtkNew<vtkMatrix4x4> newMatrix;
-      newMatrix->DeepCopy(vol->GetMatrix());
-
-      this->Impl->SetupDepthPass(ren);
-
-      this->Impl->ContourActor->Render(ren,
-                                       this->Impl->ContourMapper.GetPointer());
-
-      this->Impl->ExitDepthPass(ren);
-
-      this->Impl->DepthPassSetupTime.Modified();
-      this->Impl->DepthPassTime.Modified();
-
-      this->CurrentPass = RenderPass;
-      this->BuildShader(ren, vol, noOfComponents);
-      }
-    else if (cam->GetMTime() > this->Impl->DepthPassTime.GetMTime())
-      {
-      this->Impl->SetupDepthPass(ren);
-
-      this->Impl->ContourActor->Render(ren,
-                                       this->Impl->ContourMapper.GetPointer());
-
-      this->Impl->ExitDepthPass(ren);
-      this->Impl->DepthPassTime.Modified();
-
-      this->CurrentPass = RenderPass;
-      }
-
-    // Configure picking begin (changes blending, so needs to be called before
-    // vtkVolumeStateRAII)
-    if (this->Impl->IsPicking)
-      {
-      this->Impl->BeginPicking(ren);
-      }
-    // Set OpenGL states
-    vtkVolumeStateRAII glState;
-
-    if (this->RenderToImage)
-      {
-      this->Impl->SetupRenderToTexture(ren);
-      }
-
-    // NOTE: This is a must call or else, multiple viewport
-    // rendering would not work. We need this primarily because
-    // FBO set it otherwise.
-    glViewport(this->Impl->WindowLowerLeft[0],
-               this->Impl->WindowLowerLeft[1],
-               this->Impl->WindowSize[0],
-               this->Impl->WindowSize[1]);
-
-    renWin->GetShaderCache()->ReadyShaderProgram(this->Impl->ShaderProgram);
-
-    this->Impl->DPDepthBufferTextureObject->Activate();
-    this->Impl->ShaderProgram->SetUniformi("in_depthPassSampler",
-      this->Impl->DPDepthBufferTextureObject->GetTextureUnit());
-
-    this->DoGPURender(ren, vol, input,
-                      cam, this->Impl->ShaderProgram,
-                      noOfComponents, independentComponents);
-
-    this->Impl->DPDepthBufferTextureObject->Deactivate();
-    }
-  else
-    {
-    // Configure picking begin (changes blending, so needs to be called before
-    // vtkVolumeStateRAII)
-    if (this->Impl->IsPicking)
-      {
-      this->Impl->BeginPicking(ren);
-      }
-    // Set OpenGL states
-    vtkVolumeStateRAII glState;
-
-    // Build shader now
-    // First get the shader cache from the render window. This is important
-    // to make sure that shader cache knows the state of various shader programs
-    // in use.
-    if (this->Impl->NeedToInitializeResources ||
-        volumeProperty->GetMTime() >
-        this->Impl->ShaderBuildTime.GetMTime() ||
-        this->GetMTime() > this->Impl->ShaderBuildTime.GetMTime() ||
-        cam->GetParallelProjection() != this->Impl->LastProjectionParallel ||
-        this->Impl->SelectionStateTime.GetMTime() > this->Impl->ShaderBuildTime.GetMTime())
-      {
-      this->Impl->LastProjectionParallel =
-        cam->GetParallelProjection();
-      this->BuildShader(ren, vol, noOfComponents);
-      }
-    else
-      {
-      // Bind the shader
-      this->Impl->ShaderCache->ReadyShaderProgram(
-        this->Impl->ShaderProgram);
-      }
-
-    if (this->RenderToImage)
-      {
-      this->Impl->SetupRenderToTexture(ren);
-
-
-      this->DoGPURender(ren, vol, input,
-                         cam, this->Impl->ShaderProgram,
-                         noOfComponents, independentComponents);
-
-      this->Impl->ExitRenderToTexture(ren);
-      }
-    else
-      {
-      this->DoGPURender(ren, vol, input,
-                         cam, this->Impl->ShaderProgram,
-                         noOfComponents, independentComponents);
-      }
-    }
-
-  // Configure picking end
-  if (this->Impl->IsPicking)
-    {
-    this->Impl->EndPicking(ren);
-    }
-
-  if (volumeModified)
-    {
-    this->Impl->InputUpdateTime.Modified();
-    }
-
-  glFinish();
-}
-
-//----------------------------------------------------------------------------
-void vtkOpenGLGPUVolumeRayCastMapper::DoGPURender(vtkRenderer* ren,
-                                                  vtkVolume* vol,
-                                                  vtkImageData* input,
-                                                  vtkOpenGLCamera* cam,
-                                                  vtkShaderProgram* prog,
-                                                  int noOfComponents,
-                                                  int independentComponents)
-{
   // Temporary variables
   float fvalue2[2];
-  float fvalue3[3];
   float fvalue4[4];
 
   vtkVolumeProperty* volumeProperty = vol->GetProperty();
 
   // Bind textures
   //--------------------------------------------------------------------------
-  this->Impl->VolumeTextureObject->Activate();
-  prog->SetUniformi("in_volume",
-                    this->Impl->VolumeTextureObject->GetTextureUnit());
-
   // Opacity, color, and gradient opacity samplers / textures
   int numberOfSamplers = (independentComponents ? noOfComponents : 1);
 
   for (int i = 0; i < numberOfSamplers; ++i)
-    {
+  {
     this->Impl->OpacityTables->GetTable(i)->Activate();
     prog->SetUniformi(
       this->Impl->OpacityTablesMap[i].c_str(),
       this->Impl->OpacityTables->GetTable(i)->GetTextureUnit());
 
     if (this->BlendMode != vtkGPUVolumeRayCastMapper::ADDITIVE_BLEND)
-      {
+    {
       this->Impl->RGBTables->GetTable(i)->Activate();
       prog->SetUniformi(
         this->Impl->RGBTablesMap[i].c_str(),
         this->Impl->RGBTables->GetTable(i)->GetTextureUnit());
-      }
+    }
 
     if (this->Impl->GradientOpacityTables)
-      {
+    {
       this->Impl->GradientOpacityTables->GetTable(i)->Activate();
       prog->SetUniformi(
         this->Impl->GradientOpacityTablesMap[i].c_str(),
         this->Impl->GradientOpacityTables->GetTable(i)->GetTextureUnit());
-      }
     }
+  }
 
-  this->Impl->NoiseTextureObject->Activate();
-  prog->SetUniformi("in_noiseSampler",
-    this->Impl->NoiseTextureObject->GetTextureUnit());
-
-// currently broken on ES
-#if GL_ES_VERSION_2_0 != 1
-  this->Impl->DepthTextureObject->Activate();
-  prog->SetUniformi("in_depthSampler",
-    this->Impl->DepthTextureObject->GetTextureUnit());
-#endif
+  if (this->Impl->NoiseTextureObject)
+  {
+    this->Impl->NoiseTextureObject->Activate();
+    prog->SetUniformi("in_noiseSampler",
+      this->Impl->NoiseTextureObject->GetTextureUnit());
+  }
 
   if (this->Impl->CurrentMask)
-    {
+  {
     this->Impl->CurrentMask->Activate();
     prog->SetUniformi(
       "in_mask", this->Impl->CurrentMask->GetTextureUnit());
-    }
+  }
 
   if(noOfComponents == 1 &&
      this->BlendMode != vtkGPUVolumeRayCastMapper::ADDITIVE_BLEND)
-    {
+  {
     if (this->MaskInput != 0 && this->MaskType == LabelMapMaskType)
-      {
+    {
       this->Impl->Mask1RGBTable->Activate();
       prog->SetUniformi("in_mask1",
         this->Impl->Mask1RGBTable->GetTextureUnit());
@@ -3482,35 +3555,41 @@ void vtkOpenGLGPUVolumeRayCastMapper::DoGPURender(vtkRenderer* ren,
       this->Impl->Mask2RGBTable->Activate();
       prog->SetUniformi("in_mask2", this->Impl->Mask2RGBTable->GetTextureUnit());
       prog->SetUniformf("in_maskBlendFactor", this->MaskBlendFactor);
-      }
     }
+  }
 
   // Bind light and material properties
   //--------------------------------------------------------------------------
   this->Impl->SetLightingParameters(ren, prog, vol);
 
-  fvalue3[0] = fvalue3[1] = fvalue3[2] = volumeProperty->GetAmbient();
-  prog->SetUniform3f("in_ambient", fvalue3);
+  float ambient[4][3];
+  float diffuse[4][3];
+  float specular[4][3];
+  float specularPower[4];
 
-  fvalue3[0] = fvalue3[1] = fvalue3[2] = volumeProperty->GetDiffuse();
-  prog->SetUniform3f("in_diffuse", fvalue3);
+  for (int i = 0; i < numberOfSamplers; ++i)
+  {
+    ambient[i][0] = ambient[i][1] = ambient[i][2] =
+      volumeProperty->GetAmbient(i);
+    diffuse[i][0] = diffuse[i][1] = diffuse[i][2] =
+      volumeProperty->GetDiffuse(i);
+    specular[i][0] = specular[i][1] = specular[i][2] =
+      volumeProperty->GetSpecular(i);
+    specularPower[i] = volumeProperty->GetSpecularPower(i);
+  }
 
-  fvalue3[0] = fvalue3[1] = fvalue3[2] = volumeProperty->GetSpecular();
-  prog->SetUniform3f("in_specular", fvalue3);
-
-  fvalue3[0] = volumeProperty->GetSpecularPower();
-  prog->SetUniformf("in_shininess", fvalue3[0]);
-
-  double clippingRange[2];
-  cam->GetClippingRange(clippingRange);
+  prog->SetUniform3fv("in_ambient", numberOfSamplers, ambient);
+  prog->SetUniform3fv("in_diffuse", numberOfSamplers, diffuse);
+  prog->SetUniform3fv("in_specular", numberOfSamplers, specular);
+  prog->SetUniform1fv("in_shininess", numberOfSamplers, specularPower);
 
   // Bind matrices
   //--------------------------------------------------------------------------
   vtkMatrix4x4* glTransformMatrix;
-  vtkMatrix4x4* modelviewMatrix;
+  vtkMatrix4x4* modelViewMatrix;
   vtkMatrix3x3* normalMatrix;
   vtkMatrix4x4* projectionMatrix;
-  cam->GetKeyMatrices(ren, modelviewMatrix, normalMatrix,
+  cam->GetKeyMatrices(ren, modelViewMatrix, normalMatrix,
                       projectionMatrix, glTransformMatrix);
 
   this->Impl->InverseProjectionMat->DeepCopy(projectionMatrix);
@@ -3519,9 +3598,9 @@ void vtkOpenGLGPUVolumeRayCastMapper::DoGPURender(vtkRenderer* ren,
   prog->SetUniformMatrix("in_inverseProjectionMatrix",
                          this->Impl->InverseProjectionMat.GetPointer());
 
-  this->Impl->InverseModelViewMat->DeepCopy(modelviewMatrix);
+  this->Impl->InverseModelViewMat->DeepCopy(modelViewMatrix);
   this->Impl->InverseModelViewMat->Invert();
-  prog->SetUniformMatrix("in_modelViewMatrix", modelviewMatrix);
+  prog->SetUniformMatrix("in_modelViewMatrix", modelViewMatrix);
   prog->SetUniformMatrix("in_inverseModelViewMatrix",
                          this->Impl->InverseModelViewMat.GetPointer());
 
@@ -3535,74 +3614,61 @@ void vtkOpenGLGPUVolumeRayCastMapper::DoGPURender(vtkRenderer* ren,
                          this->Impl->InverseVolumeMat.GetPointer());
 
   this->Impl->TempMatrix1->DeepCopy(this->Impl->TextureToDataSetMat.GetPointer());
+
+  vtkMatrix4x4::Multiply4x4(vol->GetMatrix(),
+                            this->Impl->TempMatrix1.GetPointer(),
+                            this->Impl->TextureToEyeTransposeInverse.GetPointer());
+
+  vtkMatrix4x4::Multiply4x4(modelViewMatrix,
+                            this->Impl->TextureToEyeTransposeInverse.GetPointer(),
+                            this->Impl->TextureToEyeTransposeInverse.GetPointer());
+
   this->Impl->TempMatrix1->Transpose();
   this->Impl->InverseTextureToDataSetMat->DeepCopy(
     this->Impl->TempMatrix1.GetPointer());
   this->Impl->InverseTextureToDataSetMat->Invert();
+
   prog->SetUniformMatrix("in_textureDatasetMatrix",
                          this->Impl->TempMatrix1.GetPointer());
   prog->SetUniformMatrix("in_inverseTextureDatasetMatrix",
                          this->Impl->InverseTextureToDataSetMat.GetPointer());
-
-
-  vtkMatrix4x4::Multiply4x4(this->Impl->TempMatrix1.GetPointer(),
-                            modelviewMatrix,
-                            this->Impl->TextureToEyeTransposeInverse.GetPointer());
-
-  vtkMatrix4x4::Multiply4x4(this->Impl->TextureToDataSetMat.GetPointer(),
-                            this->Impl->TextureToEyeTransposeInverse.GetPointer(),
-                            this->Impl->TextureToEyeTransposeInverse.GetPointer());
-
-
-  this->Impl->TextureToEyeTransposeInverse->Invert();
-  prog->SetUniformMatrix(
-    "in_texureToEyeIt", this->Impl->TextureToEyeTransposeInverse.GetPointer());
+  prog->SetUniformMatrix("in_textureToEye",
+                         this->Impl->TextureToEyeTransposeInverse.GetPointer());
 
   // Bind other misc parameters
   //--------------------------------------------------------------------------
   if (cam->GetParallelProjection())
-    {
+  {
     double dir[4];
     cam->GetDirectionOfProjection(dir);
     vtkInternal::ToFloat(dir[0], dir[1], dir[2], fvalue3);
     prog->SetUniform3fv(
       "in_projectionDirection", 1, &fvalue3);
-    }
+  }
 
   // Pass constant uniforms at initialization
   prog->SetUniformi("in_noOfComponents", noOfComponents);
   prog->SetUniformi("in_independentComponents", independentComponents);
 
+  // LargeDataTypes have been already biased and scaled so in those cases 0s
+  // and 1s are passed respectively.
   float tscale[4] = {1.0, 1.0, 1.0, 1.0};
   float tbias[4] = {0.0, 0.0, 0.0, 0.0};
-  if (!this->Impl->HandleLargeDataTypes && (noOfComponents == 1 ||
-      noOfComponents == 2 || independentComponents))
+  float (*scalePtr) [4] = &tscale;
+  float (*biasPtr) [4] = &tbias;
+  if (!this->VolumeTexture->HandleLargeDataTypes &&
+    (noOfComponents == 1 || noOfComponents == 2 || independentComponents))
     {
-    for (int i = 0; i < noOfComponents; i++)
-      {
-      tscale[i] = this->Impl->Scale[i];
-      tbias[i] = this->Impl->Bias[i];
-      }
+    scalePtr = &this->VolumeTexture->Scale;
+    biasPtr = &this->VolumeTexture->Bias;
     }
-
-  prog->SetUniform4f("in_volume_scale", tscale);
-  prog->SetUniform4f("in_volume_bias", tbias);
-
-  // Step should be dependant on the bounds and not on the texture size
-  // since we can have non uniform voxel size / spacing / aspect ratio
-  vtkInternal::ToFloat(this->Impl->CellStep, fvalue3);
-  prog->SetUniform3fv("in_cellStep", 1, &fvalue3);
-
-  vtkInternal::ToFloat(this->Impl->CellScale, fvalue3);
-  prog->SetUniform3fv("in_cellScale", 1, &fvalue3);
-
-  vtkInternal::ToFloat(this->Impl->CellSpacing, fvalue3);
-  prog->SetUniform3fv("in_cellSpacing", 1, &fvalue3);
+  prog->SetUniform4fv("in_volume_scale", 1, scalePtr);
+  prog->SetUniform4fv("in_volume_bias", 1, biasPtr);
 
   prog->SetUniformf("in_sampleDistance", this->Impl->ActualSampleDistance);
 
   float scalarsRange[4][2];
-  vtkInternal::ToFloat(this->Impl->ScalarsRange, scalarsRange);
+  vtkInternal::ToFloat(this->VolumeTexture->ScalarRange, scalarsRange);
   prog->SetUniform2fv("in_scalarsRange", 4, scalarsRange);
 
   vtkInternal::ToFloat(cam->GetPosition(), fvalue3, 3);
@@ -3641,7 +3707,21 @@ void vtkOpenGLGPUVolumeRayCastMapper::DoGPURender(vtkRenderer* ren,
   prog->SetUniform2fv("in_inverseWindowSize", 1, &fvalue2);
 
   prog->SetUniformi("in_useJittering", this->GetUseJittering());
+
   prog->SetUniformi("in_cellFlag", this->CellFlag);
+  vtkInternal::ToFloat(this->Impl->AdjustedTexMin[0],
+                       this->Impl->AdjustedTexMin[1],
+                       this->Impl->AdjustedTexMin[2], fvalue3);
+  prog->SetUniform3fv("in_texMin", 1, &fvalue3);
+
+  vtkInternal::ToFloat(this->Impl->AdjustedTexMax[0],
+                       this->Impl->AdjustedTexMax[1],
+                       this->Impl->AdjustedTexMax[2], fvalue3);
+  prog->SetUniform3fv("in_texMax", 1, &fvalue3);
+
+  this->Impl->TempMatrix1->DeepCopy(this->Impl->CellToPointMatrix.GetPointer());
+  this->Impl->TempMatrix1->Transpose();
+  prog->SetUniformMatrix("in_cellToPoint", this->Impl->TempMatrix1.GetPointer());
 
   prog->SetUniformi("in_clampDepthToBackface", this->GetClampDepthToBackface());
 
@@ -3656,9 +3736,22 @@ void vtkOpenGLGPUVolumeRayCastMapper::DoGPURender(vtkRenderer* ren,
   // Bind the prop Id
   //--------------------------------------------------------------------------
   if (this->Impl->CurrentSelectionPass < vtkHardwareSelector::ID_LOW24)
-    {
+  {
     this->Impl->SetPickingId(ren);
-    }
+  }
+
+  // Set the scalar range to be considered for average ip blend
+  //--------------------------------------------------------------------------
+  double avgRange[2];
+  this->GetAverageIPScalarRange(avgRange);
+  if (avgRange[1] < avgRange[0])
+  {
+    double tmp = avgRange[1];
+    avgRange[1] = avgRange[0];
+    avgRange[0] = tmp;
+  }
+  vtkInternal::ToFloat(avgRange[0], avgRange[1], fvalue2);
+  prog->SetUniform2fv("in_averageIPRange", 1, &fvalue2);
 
   // Finally set the scale and bias for color correction
   //--------------------------------------------------------------------------
@@ -3667,52 +3760,195 @@ void vtkOpenGLGPUVolumeRayCastMapper::DoGPURender(vtkRenderer* ren,
     (0.5 - (this->FinalColorLevel/this->FinalColorWindow)));
 
   if (noOfComponents > 1 && independentComponents)
-    {
+  {
     for (int i = 0; i < noOfComponents; ++i)
-      {
+    {
       fvalue4[i] = static_cast<float>(volumeProperty->GetComponentWeight(i));
-      }
-    prog->SetUniform4fv("in_componentWeight", 1, &fvalue4);
     }
+    prog->SetUniform4fv("in_componentWeight", 1, &fvalue4);
+  }
 
   // Render volume geometry to trigger render
   //--------------------------------------------------------------------------
-  this->Impl->RenderVolumeGeometry(ren, prog, vol, input);
-
+  this->Impl->RenderVolumeGeometry(ren, prog, vol);
 
   // Undo binds and de-activate buffers
   //--------------------------------------------------------------------------
-  this->Impl->VolumeTextureObject->Deactivate();
-  this->Impl->NoiseTextureObject->Deactivate();
-  this->Impl->DepthTextureObject->Deactivate();
+  block->TextureObject->Deactivate();
+  if (this->Impl->NoiseTextureObject)
+  {
+    this->Impl->NoiseTextureObject->Deactivate();
+  }
+#if GL_ES_VERSION_3_0 != 1
+  if (this->Impl->DepthTextureObject)
+  {
+    this->Impl->DepthTextureObject->Deactivate();
+  }
+#endif
 
   for (int i = 0; i < numberOfSamplers; ++i)
-    {
+  {
     this->Impl->OpacityTables->GetTable(i)->Deactivate();
     if (this->BlendMode != vtkGPUVolumeRayCastMapper::ADDITIVE_BLEND)
-      {
+    {
       this->Impl->RGBTables->GetTable(i)->Deactivate();
-      }
-    if (this->Impl->GradientOpacityTables)
-      {
-      this->Impl->GradientOpacityTables->GetTable(i)->Deactivate();
-      }
     }
+    if (this->Impl->GradientOpacityTables)
+    {
+      this->Impl->GradientOpacityTables->GetTable(i)->Deactivate();
+    }
+  }
 
   if (this->Impl->CurrentMask)
-    {
+  {
     this->Impl->CurrentMask->Deactivate();
-    }
+  }
 
   if(noOfComponents == 1 &&
      this->BlendMode != vtkGPUVolumeRayCastMapper::ADDITIVE_BLEND)
-    {
+  {
     if (this->MaskInput != 0 && this->MaskType == LabelMapMaskType)
-      {
+    {
       this->Impl->Mask1RGBTable->Deactivate();
       this->Impl->Mask2RGBTable->Deactivate();
-      }
     }
+  }
 
   vtkOpenGLCheckErrorMacro("failed after Render");
+
+  // Update next block to render
+  //---------------------------------------------------------------------------
+  block = this->VolumeTexture->GetNextBlock();
+  }
+}
+
+//----------------------------------------------------------------------------
+vtkCxxSetObjectMacro(vtkOpenGLGPUVolumeRayCastMapper, NoiseGenerator,
+  vtkImplicitFunction);
+
+//-----------------------------------------------------------------------------
+void vtkOpenGLGPUVolumeRayCastMapper::SetPartitions(unsigned short x,
+  unsigned short y, unsigned short z)
+{
+  this->VolumeTexture->SetPartitions(x, y, z);
+}
+
+//-----------------------------------------------------------------------------
+vtkMTimeType vtkOpenGLGPUVolumeRayCastMapper::GetRenderPassStageMTime(vtkVolume* vol)
+{
+  vtkInformation *info = vol->GetPropertyKeys();
+  vtkMTimeType renderPassMTime = 0;
+
+  int curRenderPasses = 0;
+  if (info && info->Has(vtkOpenGLRenderPass::RenderPasses()))
+  {
+    curRenderPasses = info->Length(vtkOpenGLRenderPass::RenderPasses());
+  }
+
+  int lastRenderPasses = 0;
+  if (this->LastRenderPassInfo->Has(vtkOpenGLRenderPass::RenderPasses()))
+  {
+    lastRenderPasses =
+        this->LastRenderPassInfo->Length(vtkOpenGLRenderPass::RenderPasses());
+  }
+
+  // Determine the last time a render pass changed stages:
+  if (curRenderPasses != lastRenderPasses)
+  {
+    // Number of passes changed, definitely need to update.
+    // Fake the time to force an update:
+    renderPassMTime = VTK_MTIME_MAX;
+  }
+  else
+  {
+    // Compare the current to the previous render passes:
+    for (int i = 0; i < curRenderPasses; ++i)
+    {
+      vtkObjectBase *curRP = info->Get(vtkOpenGLRenderPass::RenderPasses(), i);
+      vtkObjectBase *lastRP =
+          this->LastRenderPassInfo->Get(vtkOpenGLRenderPass::RenderPasses(), i);
+
+      if (curRP != lastRP)
+      {
+        // Render passes have changed. Force update:
+        renderPassMTime = VTK_MTIME_MAX;
+        break;
+      }
+      else
+      {
+        // Render passes have not changed -- check MTime.
+        vtkOpenGLRenderPass *rp = static_cast<vtkOpenGLRenderPass*>(curRP);
+        renderPassMTime = std::max(renderPassMTime, rp->GetShaderStageMTime());
+      }
+    }
+  }
+
+  // Cache the current set of render passes for next time:
+  if (info)
+  {
+    this->LastRenderPassInfo->CopyEntry(info,
+                                        vtkOpenGLRenderPass::RenderPasses());
+  }
+  else
+  {
+    this->LastRenderPassInfo->Clear();
+  }
+
+  return renderPassMTime;
+}
+
+//------------------------------------------------------------------------------
+void vtkOpenGLGPUVolumeRayCastMapper::ReplaceShaderRenderPass(std::string& vertShader,
+  std::string& fragShader, vtkVolume* vol, bool prePass)
+{
+  std::string geomShader; // Currently unused
+  vtkInformation* info = vol->GetPropertyKeys();
+  if (info && info->Has(vtkOpenGLRenderPass::RenderPasses()))
+  {
+    int numRenderPasses = info->Length(vtkOpenGLRenderPass::RenderPasses());
+    for (int i = 0; i < numRenderPasses; ++i)
+    {
+      vtkObjectBase *rpBase = info->Get(vtkOpenGLRenderPass::RenderPasses(), i);
+      vtkOpenGLRenderPass *rp = static_cast<vtkOpenGLRenderPass*>(rpBase);
+      if (prePass)
+      {
+        if (!rp->PreReplaceShaderValues(vertShader, geomShader, fragShader,
+          this, vol))
+        {
+          vtkErrorMacro("vtkOpenGLRenderPass::PreReplaceShaderValues failed for "
+            << rp->GetClassName());
+        }
+      }
+      else
+      {
+        if (!rp->PostReplaceShaderValues(vertShader, geomShader, fragShader,
+          this, vol))
+        {
+          vtkErrorMacro("vtkOpenGLRenderPass::PostReplaceShaderValues failed for "
+            << rp->GetClassName());
+        }
+      }
+    }
+  }
+}
+
+//------------------------------------------------------------------------------
+void vtkOpenGLGPUVolumeRayCastMapper::SetShaderParametersRenderPass(
+  vtkVolume* vol)
+{
+  vtkInformation *info = vol->GetPropertyKeys();
+  if (info && info->Has(vtkOpenGLRenderPass::RenderPasses()))
+  {
+    int numRenderPasses = info->Length(vtkOpenGLRenderPass::RenderPasses());
+    for (int i = 0; i < numRenderPasses; ++i)
+    {
+      vtkObjectBase *rpBase = info->Get(vtkOpenGLRenderPass::RenderPasses(), i);
+      vtkOpenGLRenderPass *rp = static_cast<vtkOpenGLRenderPass*>(rpBase);
+      if (!rp->SetShaderParameters(this->Impl->ShaderProgram, this, vol))
+      {
+        vtkErrorMacro("RenderPass::SetShaderParameters failed for renderpass: "
+                      << rp->GetClassName());
+      }
+    }
+  }
 }

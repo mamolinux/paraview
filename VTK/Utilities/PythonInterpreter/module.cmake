@@ -1,8 +1,9 @@
 vtk_module(vtkPythonInterpreter
+  KIT
+    vtkWrapping
   DEPENDS
     vtkCommonCore
     vtkPython
     vtksys
-  KIT
-    vtkWrapping
+  OPTIONAL_PYTHON_LINK
 )

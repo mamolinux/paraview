@@ -12,10 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkImageDotProduct - Dot product of two vector images.
-// .SECTION Description
-// vtkImageDotProduct interprets the scalar components of two images
-// as vectors and takes the dot product vector by vector (pixel by pixel).
+/**
+ * @class   vtkImageDotProduct
+ * @brief   Dot product of two vector images.
+ *
+ * vtkImageDotProduct interprets the scalar components of two images
+ * as vectors and takes the dot product vector by vector (pixel by pixel).
+*/
 
 #ifndef vtkImageDotProduct_h
 #define vtkImageDotProduct_h
@@ -31,29 +34,30 @@ public:
   static vtkImageDotProduct *New();
   vtkTypeMacro(vtkImageDotProduct,vtkThreadedImageAlgorithm);
 
-  // Description:
-  // Set the two inputs to this filter
+  /**
+   * Set the two inputs to this filter
+   */
   virtual void SetInput1Data(vtkDataObject *in) { this->SetInputData(0,in); }
   virtual void SetInput2Data(vtkDataObject *in) { this->SetInputData(1,in); }
 
 protected:
   vtkImageDotProduct();
-  ~vtkImageDotProduct() {}
+  ~vtkImageDotProduct() VTK_OVERRIDE {}
 
-  virtual int RequestInformation (vtkInformation *,
+  int RequestInformation (vtkInformation *,
                                   vtkInformationVector **,
-                                  vtkInformationVector *);
+                                  vtkInformationVector *) VTK_OVERRIDE;
 
-  virtual void ThreadedRequestData(vtkInformation *request,
+  void ThreadedRequestData(vtkInformation *request,
                                    vtkInformationVector **inputVector,
                                    vtkInformationVector *outputVector,
                                    vtkImageData ***inData,
                                    vtkImageData **outData,
-                                   int extent[6], int threadId);
+                                   int extent[6], int threadId) VTK_OVERRIDE;
 
 private:
-  vtkImageDotProduct(const vtkImageDotProduct&);  // Not implemented.
-  void operator=(const vtkImageDotProduct&);  // Not implemented.
+  vtkImageDotProduct(const vtkImageDotProduct&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkImageDotProduct&) VTK_DELETE_FUNCTION;
 };
 
 #endif

@@ -27,24 +27,6 @@
 #include <iostream>
 #include <stdexcept>
 
-#define CHECK_ERROR_MSG(observer, msg)   \
-  { \
-  std::string expectedMsg(msg); \
-  if (!observer->GetError()) \
-    { \
-    std::cout << "ERROR: Failed to catch any error. Expected the error message to contain \"" << expectedMsg << std::endl; \
-    } \
-  else \
-    { \
-    std::string gotMsg(observer->GetErrorMessage()); \
-    if (gotMsg.find(expectedMsg) == std::string::npos) \
-      { \
-      std::cout << "ERROR: Error message does not contain \"" << expectedMsg << "\" got \n\"" << gotMsg << std::endl; \
-      } \
-    } \
-  } \
-  observer->Clear()
-
 #define test_expression(expression) \
 { \
   if(!(expression)) \
@@ -54,7 +36,7 @@
 int TestSparseArrayValidation(int vtkNotUsed(argc), char *vtkNotUsed(argv)[])
 {
   try
-    {
+  {
     // Create an array ...
     vtkSmartPointer<vtkSparseArray<double> > array = vtkSmartPointer<vtkSparseArray<double> >::New();
     test_expression(array->Validate());
@@ -76,8 +58,8 @@ int TestSparseArrayValidation(int vtkNotUsed(argc), char *vtkNotUsed(argv)[])
     array->AddValue(1, 2, 2);
     array->AddValue(0, 0, 4);
     test_expression(!array->Validate());
-    CHECK_ERROR_MSG(errorObserver,
-                    "Array contains 1 duplicate coordinates");
+    int status = 0;
+    status += errorObserver->CheckErrorMessage("Array contains 1 duplicate coordinates");
 
     array->Clear();
     array->AddValue(0, 0, 1);
@@ -85,10 +67,10 @@ int TestSparseArrayValidation(int vtkNotUsed(argc), char *vtkNotUsed(argv)[])
     test_expression(!array->Validate());
 
     return 0;
-    }
+  }
   catch(std::exception& e)
-    {
+  {
     cerr << e.what() << endl;
     return 1;
-    }
+  }
 }

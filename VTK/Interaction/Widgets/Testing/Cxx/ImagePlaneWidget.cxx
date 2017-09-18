@@ -338,7 +338,7 @@ public:
   { return new vtkWidgetWindowLevelCallback; }
 
   void Execute( vtkObject *caller, unsigned long vtkNotUsed( event ),
-                void *callData )
+                void *callData ) VTK_OVERRIDE
   {
     vtkImagePlaneWidget* self =
       reinterpret_cast< vtkImagePlaneWidget* >( caller );
@@ -347,20 +347,20 @@ public:
     double* wl = static_cast<double*>( callData );
 
     if ( self == this->WidgetX )
-      {
+    {
       this->WidgetY->SetWindowLevel(wl[0],wl[1],1);
       this->WidgetZ->SetWindowLevel(wl[0],wl[1],1);
-      }
+    }
     else if( self == this->WidgetY )
-      {
+    {
       this->WidgetX->SetWindowLevel(wl[0],wl[1],1);
       this->WidgetZ->SetWindowLevel(wl[0],wl[1],1);
-      }
+    }
     else if (self == this->WidgetZ)
-      {
+    {
       this->WidgetX->SetWindowLevel(wl[0],wl[1],1);
       this->WidgetY->SetWindowLevel(wl[0],wl[1],1);
-      }
+    }
   }
 
   vtkWidgetWindowLevelCallback():WidgetX( 0 ), WidgetY( 0 ), WidgetZ ( 0 ) {}
@@ -512,7 +512,7 @@ int ImagePlaneWidget( int argc, char *argv[] )
   ren1->SetViewport(0,0,0.58333,1);
   ren2->SetViewport(0.58333,0,1,1);
 
-  // Set the actors' postions
+  // Set the actors' positions
   //
   renWin->Render();
   iren->SetEventPosition( 175,175);

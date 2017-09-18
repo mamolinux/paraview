@@ -67,11 +67,15 @@
 #define VTK_LONG_LONG          16
 #define VTK_UNSIGNED_LONG_LONG 17
 
+#if !defined(VTK_LEGACY_REMOVE)
+
 /* Legacy.  This type is never enabled.  */
 #define VTK___INT64            18
 
 /* Legacy.  This type is never enabled.  */
 #define VTK_UNSIGNED___INT64   19
+
+#endif
 
 /* These types are required by vtkVariant and vtkVariantArray */
 #define VTK_VARIANT 20
@@ -175,10 +179,16 @@
 typedef unsigned char vtkTypeUInt8;
 typedef signed char   vtkTypeInt8;
 # define VTK_TYPE_UINT8 VTK_UNSIGNED_CHAR
+# define VTK_TYPE_UINT8_MIN VTK_UNSIGNED_CHAR_MIN
+# define VTK_TYPE_UINT8_MAX VTK_UNSIGNED_CHAR_MAX
 # if VTK_TYPE_CHAR_IS_SIGNED
 #  define VTK_TYPE_INT8 VTK_CHAR
+#  define VTK_TYPE_INT8_MIN VTK_CHAR_MIN
+#  define VTK_TYPE_INT8_MAX VTK_CHAR_MAX
 # else
 #  define VTK_TYPE_INT8 VTK_SIGNED_CHAR
+#  define VTK_TYPE_INT8_MIN VTK_SIGNED_CHAR_MIN
+#  define VTK_TYPE_INT8_MAX VTK_SIGNED_CHAR_MAX
 # endif
 #else
 # error "No native data type can represent an 8-bit integer."
@@ -189,12 +199,20 @@ typedef signed char   vtkTypeInt8;
 typedef unsigned short vtkTypeUInt16;
 typedef signed short   vtkTypeInt16;
 # define VTK_TYPE_UINT16 VTK_UNSIGNED_SHORT
+# define VTK_TYPE_UINT16_MIN VTK_UNSIGNED_SHORT_MIN
+# define VTK_TYPE_UINT16_MAX VTK_UNSIGNED_SHORT_MAX
 # define VTK_TYPE_INT16 VTK_SHORT
+# define VTK_TYPE_INT16_MIN VTK_SHORT_MIN
+# define VTK_TYPE_INT16_MAX VTK_SHORT_MAX
 #elif VTK_SIZEOF_INT == 2
 typedef unsigned int vtkTypeUInt16;
 typedef signed int   vtkTypeInt16;
 # define VTK_TYPE_UINT16 VTK_UNSIGNED_INT
+# define VTK_TYPE_UINT16_MIN VTK_UNSIGNED_INT_MIN
+# define VTK_TYPE_UINT16_MAX VTK_UNSIGNED_INT_MAX
 # define VTK_TYPE_INT16 VTK_INT
+# define VTK_TYPE_INT16_MIN VTK_INT_MIN
+# define VTK_TYPE_INT16_MAX VTK_INT_MAX
 #else
 # error "No native data type can represent a 16-bit integer."
 #endif
@@ -204,12 +222,20 @@ typedef signed int   vtkTypeInt16;
 typedef unsigned int vtkTypeUInt32;
 typedef signed int   vtkTypeInt32;
 # define VTK_TYPE_UINT32 VTK_UNSIGNED_INT
+# define VTK_TYPE_UINT32_MIN VTK_UNSIGNED_INT_MIN
+# define VTK_TYPE_UINT32_MAX VTK_UNSIGNED_INT_MAX
 # define VTK_TYPE_INT32 VTK_INT
+# define VTK_TYPE_INT32_MIN VTK_INT_MIN
+# define VTK_TYPE_INT32_MAX VTK_INT_MAX
 #elif VTK_SIZEOF_LONG == 4
 typedef unsigned long vtkTypeUInt32;
 typedef signed long   vtkTypeInt32;
 # define VTK_TYPE_UINT32 VTK_UNSIGNED_LONG
+# define VTK_TYPE_UINT32_MIN VTK_UNSIGNED_LONG_MIN
+# define VTK_TYPE_UINT32_MAX VTK_UNSIGNED_LONG_MAX
 # define VTK_TYPE_INT32 VTK_LONG
+# define VTK_TYPE_INT32_MIN VTK_LONG_MIN
+# define VTK_TYPE_INT32_MAX VTK_LONG_MAX
 #else
 # error "No native data type can represent a 32-bit integer."
 #endif
@@ -219,14 +245,63 @@ typedef signed long   vtkTypeInt32;
 typedef unsigned long long vtkTypeUInt64;
 typedef signed long long   vtkTypeInt64;
 # define VTK_TYPE_UINT64 VTK_UNSIGNED_LONG_LONG
+# define VTK_TYPE_UINT64_MIN VTK_UNSIGNED_LONG_LONG_MIN
+# define VTK_TYPE_UINT64_MAX VTK_UNSIGNED_LONG_LONG_MAX
 # define VTK_TYPE_INT64 VTK_LONG_LONG
+# define VTK_TYPE_INT64_MIN VTK_LONG_LONG_MIN
+# define VTK_TYPE_INT64_MAX VTK_LONG_LONG_MAX
 #elif VTK_SIZEOF_LONG == 8
 typedef unsigned long vtkTypeUInt64;
 typedef signed long   vtkTypeInt64;
 # define VTK_TYPE_UINT64 VTK_UNSIGNED_LONG
+# define VTK_TYPE_UINT64_MIN VTK_UNSIGNED_LONG_MIN
+# define VTK_TYPE_UINT64_MAX VTK_UNSIGNED_LONG_MAX
 # define VTK_TYPE_INT64 VTK_LONG
+# define VTK_TYPE_INT64_MIN VTK_LONG_MIN
+# define VTK_TYPE_INT64_MAX VTK_LONG_MAX
 #else
 # error "No native data type can represent a 64-bit integer."
+#endif
+
+// Provide this define to facilitate apps that need to support older
+// versions that do not have vtkMTimeType
+// #ifndef VTK_HAS_MTIME_TYPE
+// #if VTK_SIZEOF_LONG == 8
+// typedef unsigned long vtkMTimeType;
+// #else
+// typedef vtkTypeUInt64 vtkMTimeType;
+// #endif
+// #endif
+#define VTK_HAS_MTIME_TYPE
+
+// If this is a 64-bit platform, or the user has indicated that 64-bit
+// timestamps should be used, select an unsigned 64-bit integer type
+// for use in MTime values. If possible, use 'unsigned long' as we have
+// historically.
+#if defined(VTK_USE_64BIT_TIMESTAMPS) || VTK_SIZEOF_VOID_P == 8
+# if VTK_SIZEOF_LONG == 8
+typedef unsigned long vtkMTimeType;
+#  define VTK_MTIME_TYPE_IMPL VTK_UNSIGNED_LONG
+#  define VTK_MTIME_MIN VTK_UNSIGNED_LONG_MIN
+#  define VTK_MTIME_MAX VTK_UNSIGNED_LONG_MAX
+# else
+typedef vtkTypeUInt64 vtkMTimeType;
+#  define VTK_MTIME_TYPE_IMPL VTK_TYPE_UINT64
+#  define VTK_MTIME_MIN VTK_TYPE_UINT64_MIN
+#  define VTK_MTIME_MAX VTK_TYPE_UINT64_MAX
+# endif
+#else
+# if VTK_SIZEOF_LONG == 4
+typedef unsigned long vtkMTimeType;
+#  define VTK_MTIME_TYPE_IMPL VTK_UNSIGNED_LONG
+#  define VTK_MTIME_MIN VTK_UNSIGNED_LONG_MIN
+#  define VTK_MTIME_MAX VTK_UNSIGNED_LONG_MAX
+# else
+typedef vtkTypeUInt32 vtkMTimeType;
+#  define VTK_MTIME_TYPE_IMPL VTK_TYPE_UINT32
+#  define VTK_MTIME_MIN VTK_TYPE_UINT32_MIN
+#  define VTK_MTIME_MAX VTK_TYPE_UINT32_MAX
+# endif
 #endif
 
 /* Select a 32-bit floating point type.  */
@@ -255,12 +330,14 @@ typedef long long vtkIdType;
 #  define VTK_SIZEOF_ID_TYPE VTK_SIZEOF_LONG_LONG
 #  define VTK_ID_MIN VTK_LONG_LONG_MIN
 #  define VTK_ID_MAX VTK_LONG_LONG_MAX
+#  define VTK_ID_TYPE_PRId "lld"
 # elif VTK_SIZEOF_LONG == 8
 typedef long vtkIdType;
 #  define VTK_ID_TYPE_IMPL VTK_LONG
 #  define VTK_SIZEOF_ID_TYPE VTK_SIZEOF_LONG
 #  define VTK_ID_MIN VTK_LONG_MIN
 #  define VTK_ID_MAX VTK_LONG_MAX
+#  define VTK_ID_TYPE_PRId "ld"
 # else
 #  error "VTK_USE_64BIT_IDS is ON but no 64-bit integer type is available."
 # endif
@@ -270,7 +347,30 @@ typedef int vtkIdType;
 # define VTK_SIZEOF_ID_TYPE VTK_SIZEOF_INT
 # define VTK_ID_MIN VTK_INT_MIN
 # define VTK_ID_MAX VTK_INT_MAX
+# define VTK_ID_TYPE_PRId "d"
 #endif
+
+#ifndef __cplusplus
+  // Make sure that when VTK headers are used by the C compiler we make
+  // sure to define the bool type. This is possible when using IO features
+  // like vtkXMLWriterC.h
+  #include "stdbool.h"
+#endif
+
+/*--------------------------------------------------------------------------*/
+/* If not already defined, define vtkTypeBool. When VTK was started, some   */
+/* compilers did not yet support the bool type, and so VTK often used int   */
+/* where it should have used bool. Eventually vtkTypeBool will switch to    */
+/* real bool. */
+#ifndef VTK_TYPE_BOOL_TYPEDEFED
+# define VTK_TYPE_BOOL_TYPEDEFED
+# if 1
+   typedef int vtkTypeBool;
+# else
+   typedef bool vtkTypeBool;
+# endif
+#endif
+
 
 #if defined(__cplusplus)
 /* Description:
@@ -278,12 +378,37 @@ typedef int vtkIdType;
  * is intended to handle vtkIdType, which does not have the same tag as its
  * underlying data type.
  * @note This method is only available when included from a C++ source file. */
-inline int vtkDataTypesCompare(int a, int b)
+inline vtkTypeBool vtkDataTypesCompare(int a, int b)
 {
   return (a == b ||
           ((a == VTK_ID_TYPE || a == VTK_ID_TYPE_IMPL) &&
            (b == VTK_ID_TYPE || b == VTK_ID_TYPE_IMPL)));
 }
+#endif
+
+/*--------------------------------------------------------------------------*/
+/** A macro to instantiate a template over all numerical types */
+#define vtkInstantiateTemplateMacro(decl) \
+  decl<float>; \
+  decl<double>; \
+  decl<char>; \
+  decl<signed char>; \
+  decl<unsigned char>; \
+  decl<short>; \
+  decl<unsigned short>; \
+  decl<int>; \
+  decl<unsigned int>; \
+  decl<long>; \
+  decl<unsigned long>; \
+  decl<long long>; \
+  decl<unsigned long long>;
+
+/** A macro to declare extern templates for all numerical types */
+#ifdef VTK_USE_EXTERN_TEMPLATE
+#define vtkExternTemplateMacro(decl) \
+  vtkInstantiateTemplateMacro(decl)
+#else
+#define vtkExternTemplateMacro(decl)
 #endif
 
 #endif

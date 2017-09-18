@@ -12,12 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkCoreGraphicsGPUInfoList - Get GPUs VRAM information using CoreGraphics.
-// .SECTION Description
-// vtkCoreGraphicsGPUInfoList implements the Probe() method of vtkGPUInfoList
-// using Mac OS X APIs.
-// .SECTION See Also
-// vtkGPUInfo vtkGPUInfoList
+/**
+ * @class   vtkCoreGraphicsGPUInfoList
+ * @brief   Get GPUs VRAM information using CoreGraphics.
+ *
+ * vtkCoreGraphicsGPUInfoList implements the Probe() method of vtkGPUInfoList
+ * using Mac OS X APIs.
+ * @sa
+ * vtkGPUInfo vtkGPUInfoList
+*/
 
 #ifndef vtkCoreGraphicsGPUInfoList_h
 #define vtkCoreGraphicsGPUInfoList_h
@@ -30,22 +33,26 @@ class VTKRENDERINGOPENGL_EXPORT vtkCoreGraphicsGPUInfoList : public vtkGPUInfoLi
 public:
   static vtkCoreGraphicsGPUInfoList* New();
   vtkTypeMacro(vtkCoreGraphicsGPUInfoList, vtkGPUInfoList);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Build the list of vtkInfoGPU if not done yet.
-  // \post probed: IsProbed()
-  virtual void Probe();
+  /**
+   * Build the list of vtkInfoGPU if not done yet.
+   * \post probed: IsProbed()
+   */
+  void Probe() VTK_OVERRIDE;
 
 protected:
-  // Description:
-  // Default constructor.
+  //@{
+  /**
+   * Default constructor.
+   */
   vtkCoreGraphicsGPUInfoList();
-  virtual ~vtkCoreGraphicsGPUInfoList();
+  ~vtkCoreGraphicsGPUInfoList() VTK_OVERRIDE;
+  //@}
 
 private:
-  vtkCoreGraphicsGPUInfoList(const vtkCoreGraphicsGPUInfoList&); // Not implemented.
-  void operator=(const vtkCoreGraphicsGPUInfoList&); // Not implemented.
+  vtkCoreGraphicsGPUInfoList(const vtkCoreGraphicsGPUInfoList&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkCoreGraphicsGPUInfoList&) VTK_DELETE_FUNCTION;
 };
 
 #endif

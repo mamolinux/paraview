@@ -13,10 +13,13 @@
 
 =========================================================================*/
 
-// .NAME vtkOpenGLGL2PSExporter - OpenGL2 implementation of GL2PS exporter.
-//
-// .SECTION Description
-// Implementation of vtkGL2PSExporter for the OpenGL2 backend.
+/**
+ * @class   vtkOpenGLGL2PSExporter
+ * @brief   OpenGL2 implementation of GL2PS exporter.
+ *
+ *
+ * Implementation of vtkGL2PSExporter for the OpenGL2 backend.
+*/
 
 #ifndef vtkOpenGLGL2PSExporter_h
 #define vtkOpenGLGL2PSExporter_h
@@ -31,20 +34,20 @@ class VTKIOEXPORTOPENGL2_EXPORT vtkOpenGLGL2PSExporter: public vtkGL2PSExporter
 public:
   static vtkOpenGLGL2PSExporter *New();
   vtkTypeMacro(vtkOpenGLGL2PSExporter, vtkGL2PSExporter)
-  virtual void PrintSelf(ostream &os, vtkIndent indent);
+  void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkOpenGLGL2PSExporter();
-  ~vtkOpenGLGL2PSExporter();
+  ~vtkOpenGLGL2PSExporter() VTK_OVERRIDE;
 
-  void WriteData();
+  void WriteData() VTK_OVERRIDE;
 
   bool RasterizeBackground(vtkImageData *image);
   bool CaptureVectorProps();
 
 private:
-  vtkOpenGLGL2PSExporter(const vtkOpenGLGL2PSExporter &); // Not implemented.
-  void operator=(const vtkOpenGLGL2PSExporter &);   // Not implemented.
+  vtkOpenGLGL2PSExporter(const vtkOpenGLGL2PSExporter &) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLGL2PSExporter &) VTK_DELETE_FUNCTION;
 };
 
 #endif // vtkOpenGLGL2PSExporter_h

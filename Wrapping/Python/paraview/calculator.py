@@ -6,14 +6,17 @@ derived quantities.
 try:
   import numpy as np
 except ImportError:
-  raise RuntimeError, "'numpy' module is not found. numpy is needed for "\
-    "this functionality to work. Please install numpy and try again."
+  raise RuntimeError ("'numpy' module is not found. numpy is needed for "\
+    "this functionality to work. Please install numpy and try again.")
 
 import paraview
 from paraview import vtk
 import vtk.numpy_interface.dataset_adapter as dsa
 from vtk.numpy_interface.algorithms import *
     # -- this will import vtkMultiProcessController and vtkMPI4PyCommunicator
+import sys
+if sys.version_info >= (3,):
+    xrange = range
 
 def get_arrays(attribs, controller=None):
     """Returns a 'dict' referring to arrays in dsa.DataSetAttributes or
@@ -26,8 +29,8 @@ def get_arrays(attribs, controller=None):
     """
     if not isinstance(attribs, dsa.DataSetAttributes) and \
         not isinstance(attribs, dsa.CompositeDataSetAttributes):
-            raise ValueError, \
-                "Argument must be DataSetAttributes or CompositeDataSetAttributes."
+            raise ValueError (
+                "Argument must be DataSetAttributes or CompositeDataSetAttributes.")
     arrays = dict()
     for key in attribs.keys():
         varname = paraview.make_name_valid(key)
@@ -46,19 +49,19 @@ def get_arrays(attribs, controller=None):
 
         # reduce the array names across processes to ensure arrays missing on
         # certain ranks are handled correctly.
-        arraynames = arrays.keys()
+        arraynames = list(arrays)  # get keys from the arrays as a list.
         # gather to root and then broadcast
         # I couldn't get Allgather/Allreduce to work properly with strings.
         gathered_names = comm.gather(arraynames, root=0)
           # gathered_names is a list of lists.
         if rank == 0:
             result = set()
-            for list in gathered_names:
-                for val in list: result.add(val)
+            for alist in gathered_names:
+                for val in alist: result.add(val)
             gathered_names = [x for x in result]
         arraynames = comm.bcast(gathered_names, root=0)
         for name in arraynames:
-            if not arrays.has_key(name):
+            if name not in arrays:
                 arrays[name] = dsa.NoneArray
     return arrays
 
@@ -84,7 +87,7 @@ def get_data_time(self, do, ininfo):
     key = vtk.vtkStreamingDemandDrivenPipeline.TIME_STEPS()
     t_index = None
     if ininfo.Has(key):
-        tsteps = [ininfo.Get(key, x) for x in xrange(ininfo.Length(key))]
+        tsteps = [ininfo.Get(key, x) for x in range(ininfo.Length(key))]
         try:
             t_index = tsteps.index(t)
         except ValueError:
@@ -126,5 +129,11 @@ def execute(self, expression):
                        "t_index": inputs[0].t_index })
     retVal = compute(inputs, expression, ns=variables)
     if retVal is not None:
-        output.GetAttributes(self.GetArrayAssociation()).append(\
-            retVal, self.GetArrayName())
+        if hasattr(retVal, "Association"):
+            output.GetAttributes(retVal.Association).append(\
+              retVal, self.GetArrayName())
+        else:
+            # if somehow the association was removed we
+            # fall back to the input array association
+            output.GetAttributes(self.GetArrayAssociation()).append(\
+              retVal, self.GetArrayName())

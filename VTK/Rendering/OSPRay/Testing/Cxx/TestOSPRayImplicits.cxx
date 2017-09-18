@@ -57,12 +57,12 @@ int TestOSPRayImplicits(int argc, char* argv[])
 {
   bool useGL = false;
   for (int i = 0; i < argc; i++)
-    {
+  {
     if (!strcmp(argv[i], "-GL"))
-      {
+    {
       useGL = true;
-      }
     }
+  }
 
   vtkSmartPointer<vtkRenderWindowInteractor> iren =
     vtkSmartPointer<vtkRenderWindowInteractor>::New();
@@ -77,9 +77,9 @@ int TestOSPRayImplicits(int argc, char* argv[])
 
   vtkSmartPointer<vtkOSPRayPass> ospray = vtkSmartPointer<vtkOSPRayPass>::New();
   if (!useGL)
-    {
+  {
     renderer->SetPass(ospray);
-    }
+  }
 
   vtkSmartPointer<vtkRTAnalyticSource> wavelet = vtkSmartPointer<vtkRTAnalyticSource>::New();
   wavelet->SetWholeExtent(-10,10,-10,10,-10,10);
@@ -93,9 +93,9 @@ int TestOSPRayImplicits(int argc, char* argv[])
   ds->GetPointData()->AddArray(da);
   int np = ds->GetNumberOfPoints();
   for (int i = 0; i < np; i++)
-    {
+  {
     da->InsertNextValue((double)i/(double)np);
-    }
+  }
 
   vtkSmartPointer<vtkDataSetSurfaceFilter> surfacer = vtkSmartPointer<vtkDataSetSurfaceFilter>::New();
   surfacer->SetInputData(ds);
@@ -105,7 +105,7 @@ int TestOSPRayImplicits(int argc, char* argv[])
 
   //measure it for placements
   shrinker->Update();
-  double *bds = vtkDataSet::SafeDownCast(shrinker->GetOutputDataObject(0))->GetBounds();
+  const double *bds = vtkDataSet::SafeDownCast(shrinker->GetOutputDataObject(0))->GetBounds();
   double x0 = bds[0];
   double y0 = bds[2];
   double z0 = bds[4];
@@ -152,7 +152,6 @@ int TestOSPRayImplicits(int argc, char* argv[])
   renderer->AddActor(actor);
   actor->SetPosition(x0+dx*2, y0+dy*0, z0+dz*0);
   vtkInformation *mapInfo = mapper->GetInformation();
-  mapInfo = mapper->GetInformation();
   mapInfo->Set(vtkOSPRayActorNode::ENABLE_SCALING(), 1);
   mapInfo->Set(vtkOSPRayActorNode::SCALE_ARRAY_NAME(),"testarray1");
   vtkOSPRayTestInteractor::AddName("Points SCALE_ARRAY");

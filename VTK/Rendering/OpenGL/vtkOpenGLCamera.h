@@ -12,10 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOpenGLCamera - OpenGL camera
-// .SECTION Description
-// vtkOpenGLCamera is a concrete implementation of the abstract class
-// vtkCamera.  vtkOpenGLCamera interfaces to the OpenGL rendering library.
+/**
+ * @class   vtkOpenGLCamera
+ * @brief   OpenGL camera
+ *
+ * vtkOpenGLCamera is a concrete implementation of the abstract class
+ * vtkCamera.  vtkOpenGLCamera interfaces to the OpenGL rendering library.
+*/
 
 #ifndef vtkOpenGLCamera_h
 #define vtkOpenGLCamera_h
@@ -30,20 +33,21 @@ class VTKRENDERINGOPENGL_EXPORT vtkOpenGLCamera : public vtkCamera
 public:
   static vtkOpenGLCamera *New();
   vtkTypeMacro(vtkOpenGLCamera, vtkCamera);
-  virtual void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Implement base class method.
-  void Render(vtkRenderer *ren);
+  /**
+   * Implement base class method.
+   */
+  void Render(vtkRenderer *ren) VTK_OVERRIDE;
 
-  void UpdateViewport(vtkRenderer *ren);
+  void UpdateViewport(vtkRenderer *ren) VTK_OVERRIDE;
 
 protected:
   vtkOpenGLCamera() {}
-  ~vtkOpenGLCamera() {}
+  ~vtkOpenGLCamera() VTK_OVERRIDE {}
 private:
-  vtkOpenGLCamera(const vtkOpenGLCamera&);  // Not implemented.
-  void operator=(const vtkOpenGLCamera&);  // Not implemented.
+  vtkOpenGLCamera(const vtkOpenGLCamera&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLCamera&) VTK_DELETE_FUNCTION;
 };
 
 #endif

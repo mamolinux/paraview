@@ -12,39 +12,31 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-
-#include "vtkOpenGL2ContextDevice2D.h"
-
-#include "vtkVector.h"
-#include "vtkRect.h"
-#include "vtkPen.h"
 #include "vtkBrush.h"
-#include "vtkTextProperty.h"
-#include "vtkPoints2D.h"
-#include "vtkMatrix3x3.h"
 #include "vtkFloatArray.h"
-#include "vtkSmartPointer.h"
-
+#include "vtkgl.h"
+#include "vtkImageData.h"
 #include "vtkMath.h"
+#include "vtkMatrix3x3.h"
 #include "vtkObjectFactory.h"
-
+#include "vtkOpenGLContextDevice2DPrivate.h"
+#include "vtkOpenGL2ContextDevice2D.h"
+#include "vtkOpenGLError.h"
+#include "vtkOpenGLExtensionManager.h"
+#include "vtkOpenGLRenderer.h"
+#include "vtkOpenGLRenderWindow.h"
+#include "vtkPen.h"
+#include "vtkPoints2D.h"
+#include "vtkRect.h"
+#include "vtkRenderer.h"
+#include "vtkSetGet.h"
+#include "vtkShaderProgram2.h"
+#include "vtkSmartPointer.h"
+#include "vtkTextProperty.h"
+#include "vtkVector.h"
 #include "vtkViewport.h"
 #include "vtkWindow.h"
 
-#include "vtkTexture.h"
-#include "vtkImageData.h"
-
-#include "vtkRenderer.h"
-#include "vtkOpenGLRenderer.h"
-#include "vtkOpenGLRenderWindow.h"
-#include "vtkOpenGLExtensionManager.h"
-#include "vtkShaderProgram2.h"
-#include "vtkgl.h"
-#include "vtkOpenGLError.h"
-
-#include "vtkObjectFactory.h"
-
-#include "vtkOpenGLContextDevice2DPrivate.h"
 
 //-----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkOpenGL2ContextDevice2D);
@@ -55,7 +47,7 @@ bool vtkOpenGL2ContextDevice2D::IsSupported(vtkViewport *viewport)
   bool supported = false;
   vtkOpenGLRenderer *gl = vtkOpenGLRenderer::SafeDownCast(viewport);
   if (gl)
-    {
+  {
     vtkOpenGLRenderWindow *context =
       vtkOpenGLRenderWindow::SafeDownCast(gl->GetRenderWindow());
 
@@ -73,10 +65,10 @@ bool vtkOpenGL2ContextDevice2D::IsSupported(vtkViewport *viewport)
       && extensions->DriverVersionAtLeast(8)));
 
     if ( ogl_support && driver_support )
-      {
+    {
       supported = true;
-      }
     }
+  }
 
   return supported;
 }
@@ -99,20 +91,20 @@ void vtkOpenGL2ContextDevice2D::DrawPointSprites(vtkImageData *sprite,
 {
   vtkOpenGLClearErrorMacro();
   if (points && n > 0)
-    {
+  {
     this->SetPointSize(this->Pen->GetWidth());
     if (sprite)
-      {
+    {
       if (!this->Storage->SpriteTexture)
-        {
+      {
         this->Storage->SpriteTexture = vtkTexture::New();
-        }
+      }
       int properties = this->Brush->GetTextureProperties();
       this->Storage->SpriteTexture->SetInputData(sprite);
       this->Storage->SpriteTexture->SetRepeat(properties & vtkContextDevice2D::Repeat);
       this->Storage->SpriteTexture->SetInterpolate(properties & vtkContextDevice2D::Linear);
       this->Storage->SpriteTexture->Render(this->Renderer);
-      }
+    }
 
     // We can actually use point sprites here
     glEnable(vtkgl::POINT_SPRITE);
@@ -125,15 +117,15 @@ void vtkOpenGL2ContextDevice2D::DrawPointSprites(vtkImageData *sprite,
     glDisable(vtkgl::POINT_SPRITE);
 
     if (sprite)
-      {
+    {
       this->Storage->SpriteTexture->PostRender(this->Renderer);
       glDisable(GL_TEXTURE_2D);
-      }
     }
+  }
   else
-    {
+  {
     vtkWarningMacro(<< "Points supplied without a valid image or pointer.");
-    }
+  }
   vtkOpenGLCheckErrorMacro("failed after DrawPointSprites");
 }
 
@@ -212,16 +204,16 @@ void vtkOpenGL2ContextDevice2D::ReleaseGraphicsResources(vtkWindow *window)
 bool vtkOpenGL2ContextDevice2D::LoadExtensions(vtkOpenGLExtensionManager *m)
 {
   if(m->ExtensionSupported("GL_VERSION_2_0"))
-    {
+  {
     m->LoadExtension("GL_VERSION_1_4");
     m->LoadExtension("GL_VERSION_2_0");
     this->Storage->OpenGL20 = true;
     this->Storage->PowerOfTwoTextures = false;
-    }
+  }
   else
-    {
+  {
     this->Storage->OpenGL20 = false;
-    }
+  }
 
   this->Storage->GLExtensionsLoaded = true;
 
@@ -232,4 +224,13 @@ bool vtkOpenGL2ContextDevice2D::LoadExtensions(vtkOpenGLExtensionManager *m)
 void vtkOpenGL2ContextDevice2D::PrintSelf(ostream &os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
+}
+
+//-----------------------------------------------------------------------------
+void vtkOpenGL2ContextDevice2D::DrawPolyData(float vtkNotUsed(p)[2],
+  float vtkNotUsed(scale), vtkPolyData* vtkNotUsed(polyData),
+  vtkUnsignedCharArray* vtkNotUsed(colors), int vtkNotUsed(scalarMode))
+{
+  vtkWarningMacro("This functionality is not supported with the legacy OpenGL "
+    "backend!");
 }

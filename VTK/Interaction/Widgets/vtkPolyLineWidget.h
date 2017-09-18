@@ -12,13 +12,16 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPolyLineWidget - widget for vtkPolyLineRepresentation.
-// .SECTION Description
-// vtkPolyLineWidget is the vtkAbstractWidget subclass for
-// vtkPolyLineRepresentation which manages the interactions with
-// vtkPolyLineRepresentation. This is based on vtkPolyLineWidget.
-// .SECTION See Also
-// vtkPolyLineRepresentation, vtkPolyLineWidget
+/**
+ * @class   vtkPolyLineWidget
+ * @brief   widget for vtkPolyLineRepresentation.
+ *
+ * vtkPolyLineWidget is the vtkAbstractWidget subclass for
+ * vtkPolyLineRepresentation which manages the interactions with
+ * vtkPolyLineRepresentation. This is based on vtkPolyLineWidget.
+ * @sa
+ * vtkPolyLineRepresentation, vtkPolyLineWidget
+*/
 
 #ifndef vtkPolyLineWidget_h
 #define vtkPolyLineWidget_h
@@ -33,26 +36,28 @@ class VTKINTERACTIONWIDGETS_EXPORT vtkPolyLineWidget : public vtkAbstractWidget
 public:
   static vtkPolyLineWidget* New();
   vtkTypeMacro(vtkPolyLineWidget, vtkAbstractWidget);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Specify an instance of vtkWidgetRepresentation used to represent this
-  // widget in the scene. Note that the representation is a subclass of
-  // vtkProp so it can be added to the renderer independent of the widget.
+  /**
+   * Specify an instance of vtkWidgetRepresentation used to represent this
+   * widget in the scene. Note that the representation is a subclass of
+   * vtkProp so it can be added to the renderer independent of the widget.
+   */
   void SetRepresentation(vtkPolyLineRepresentation *r)
-    {
+  {
     this->Superclass::SetWidgetRepresentation(
       reinterpret_cast<vtkWidgetRepresentation*>(r));
-    }
+  }
 
-  // Description:
-  // Create the default widget representation if one is not set. By default,
-  // this is an instance of the vtkPolyLineRepresentation class.
-  void CreateDefaultRepresentation();
+  /**
+   * Create the default widget representation if one is not set. By default,
+   * this is an instance of the vtkPolyLineRepresentation class.
+   */
+  void CreateDefaultRepresentation() VTK_OVERRIDE;
 
 protected:
   vtkPolyLineWidget();
-  ~vtkPolyLineWidget();
+  ~vtkPolyLineWidget() VTK_OVERRIDE;
 
   int WidgetState;
   enum _WidgetState {Start=0,Active};
@@ -65,8 +70,8 @@ protected:
   static void MoveAction(vtkAbstractWidget*);
 
 private:
-  vtkPolyLineWidget(const vtkPolyLineWidget&); // Not implemented.
-  void operator=(const vtkPolyLineWidget&); // Not implemented.
+  vtkPolyLineWidget(const vtkPolyLineWidget&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPolyLineWidget&) VTK_DELETE_FUNCTION;
 
 };
 

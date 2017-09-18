@@ -11,9 +11,12 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOpenGLGlyph3DHelper - PolyDataMapper using OpenGL to render.
-// .SECTION Description
-// PolyDataMapper that uses a OpenGL to do the actual rendering.
+/**
+ * @class   vtkOpenGLGlyph3DHelper
+ * @brief   PolyDataMapper using OpenGL to render.
+ *
+ * PolyDataMapper that uses a OpenGL to do the actual rendering.
+*/
 
 #ifndef vtkOpenGLGlyph3DHelper_h
 #define vtkOpenGLGlyph3DHelper_h
@@ -28,109 +31,80 @@ class VTKRENDERINGOPENGL2_EXPORT vtkOpenGLGlyph3DHelper : public vtkOpenGLPolyDa
 public:
   static vtkOpenGLGlyph3DHelper* New();
   vtkTypeMacro(vtkOpenGLGlyph3DHelper, vtkOpenGLPolyDataMapper)
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  void SetModelTransform(float *matrix)
-  {
-    this->ModelTransformMatrix = matrix;
-  }
-
-  void SetModelNormalTransform(float *matrix)
-  {
-    this->ModelNormalMatrix = matrix;
-  }
-
-  void SetModelColor(unsigned char *color)
-  {
-    this->ModelColor = color;
-  }
-
-  void SetUseFastPath(bool fastpath)
-  {
-    this->UseFastPath = fastpath;
-    this->UsingInstancing = false;
-  }
-
-  // Description
-  // Fast path for rendering glyphs comprised of only one type of primative
+  /**
+   * Fast path for rendering glyphs comprised of only one type of primitive
+   * Must set this->CurrentInput explicitly before calling.
+   */
   void GlyphRender(vtkRenderer* ren, vtkActor* actor, vtkIdType numPts,
       std::vector<unsigned char> &colors, std::vector<float> &matrices,
       std::vector<float> &normalMatrices, std::vector<vtkIdType> &pickIds,
-      unsigned long pointMTime);
+      vtkMTimeType pointMTime);
 
-  // Description:
-  // Release any graphics resources that are being consumed by this mapper.
-  // The parameter window could be used to determine which graphic
-  // resources to release.
-  virtual void ReleaseGraphicsResources(vtkWindow *window);
+  /**
+   * Release any graphics resources that are being consumed by this mapper.
+   * The parameter window could be used to determine which graphic
+   * resources to release.
+   */
+  void ReleaseGraphicsResources(vtkWindow *window) VTK_OVERRIDE;
 
 protected:
   vtkOpenGLGlyph3DHelper();
-  ~vtkOpenGLGlyph3DHelper();
+  ~vtkOpenGLGlyph3DHelper() VTK_OVERRIDE;
 
   // special opengl 32 version that uses instances
-#if GL_ES_VERSION_2_0 != 1 || GL_ES_VERSION_3_0 == 1
   void GlyphRenderInstances(vtkRenderer* ren, vtkActor* actor, vtkIdType numPts,
       std::vector<unsigned char> &colors, std::vector<float> &matrices,
       std::vector<float> &normalMatrices,
-      unsigned long pointMTime);
-#endif
+      vtkMTimeType pointMTime);
 
-  // Description:
-  // Create the basic shaders before replacement
-  virtual void GetShaderTemplate(
+  /**
+   * Create the basic shaders before replacement
+   */
+  void GetShaderTemplate(
     std::map<vtkShader::Type, vtkShader *> shaders,
-    vtkRenderer *ren, vtkActor *act);
+    vtkRenderer *ren, vtkActor *act) VTK_OVERRIDE;
 
-  // Description:
-  // Perform string replacments on the shader templates
-  virtual void ReplaceShaderPicking(
+  //@{
+  /**
+   * Perform string replacments on the shader templates
+   */
+  void ReplaceShaderPicking(
     std::map<vtkShader::Type, vtkShader *> shaders,
-    vtkRenderer *ren, vtkActor *act);
-  virtual void ReplaceShaderColor(
+    vtkRenderer *ren, vtkActor *act) VTK_OVERRIDE;
+  void ReplaceShaderColor(
     std::map<vtkShader::Type, vtkShader *> shaders,
-    vtkRenderer *ren, vtkActor *act);
-  virtual void ReplaceShaderNormal(
+    vtkRenderer *ren, vtkActor *act) VTK_OVERRIDE;
+  void ReplaceShaderNormal(
     std::map<vtkShader::Type, vtkShader *> shaders,
-    vtkRenderer *ren, vtkActor *act);
-  virtual void ReplaceShaderClip(
+    vtkRenderer *ren, vtkActor *act) VTK_OVERRIDE;
+  void ReplaceShaderClip(
     std::map<vtkShader::Type, vtkShader *> shaders,
-    vtkRenderer *ren, vtkActor *act);
-  virtual void ReplaceShaderPositionVC(
+    vtkRenderer *ren, vtkActor *act) VTK_OVERRIDE;
+  void ReplaceShaderPositionVC(
     std::map<vtkShader::Type, vtkShader *> shaders,
-    vtkRenderer *ren, vtkActor *act);
+    vtkRenderer *ren, vtkActor *act) VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // Set the shader parameteres related to the Camera
-  virtual void SetCameraShaderParameters(
-    vtkOpenGLHelper &cellBO, vtkRenderer *ren, vtkActor *act);
+  /**
+   * Set the shader parameteres related to the actor/mapper
+   */
+  void SetMapperShaderParameters(
+    vtkOpenGLHelper &cellBO, vtkRenderer *ren, vtkActor *act) VTK_OVERRIDE;
 
-  // Description:
-  // Set the shader parameteres related to the property
-  virtual void SetPropertyShaderParameters(
-    vtkOpenGLHelper &cellBO, vtkRenderer *ren, vtkActor *act);
-
-  // Description:
-  // Set the shader parameteres related to the actor/mapper
-  virtual void SetMapperShaderParameters(
-    vtkOpenGLHelper &cellBO, vtkRenderer *ren, vtkActor *act);
-
-  bool UseFastPath;
   bool UsingInstancing;
-
-  float* ModelTransformMatrix;
-  float* ModelNormalMatrix;
-  unsigned char* ModelColor;
 
   vtkOpenGLBufferObject *NormalMatrixBuffer;
   vtkOpenGLBufferObject *MatrixBuffer;
   vtkOpenGLBufferObject *ColorBuffer;
+  vtkTimeStamp InstanceBuffersBuildTime;
   vtkTimeStamp InstanceBuffersLoadTime;
 
 
 private:
-  vtkOpenGLGlyph3DHelper(const vtkOpenGLGlyph3DHelper&); // Not implemented.
-  void operator=(const vtkOpenGLGlyph3DHelper&); // Not implemented.
+  vtkOpenGLGlyph3DHelper(const vtkOpenGLGlyph3DHelper&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLGlyph3DHelper&) VTK_DELETE_FUNCTION;
 };
 
 #endif

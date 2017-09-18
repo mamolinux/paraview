@@ -30,7 +30,7 @@ class VTKPVCATALYST_EXPORT vtkCPInputDataDescription : public vtkObject
 public:
   static vtkCPInputDataDescription* New();
   vtkTypeMacro(vtkCPInputDataDescription, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   // Description:
   // Reset the names of the fields that are needed.
@@ -122,13 +122,12 @@ protected:
   vtkDataObject* Grid;
 
 private:
-  vtkCPInputDataDescription(const vtkCPInputDataDescription&); // Not implemented.
-  void operator=(const vtkCPInputDataDescription&); // Not implemented.
+  vtkCPInputDataDescription(const vtkCPInputDataDescription&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkCPInputDataDescription&) VTK_DELETE_FUNCTION;
 
   class vtkInternals;
   vtkInternals* Internals;
   int WholeExtent[6];
-
 };
 
 #endif

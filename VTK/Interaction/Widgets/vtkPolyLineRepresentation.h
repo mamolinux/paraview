@@ -12,16 +12,19 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPolyLineRepresentation - vtkWidgetRepresentation for a poly line.
-// .SECTION Description
-// vtkPolyLineRepresentation is a vtkCurveRepresentation for a poly
-// line. This 3D widget defines a poly line that can be interactively
-// placed in a scene. The poly line has handles, the number of which
-// can be changed, plus the widget can be picked on the poly line
-// itself to translate or rotate it in the scene.
-// Based on vtkCurveRepresentation
-// .SECTION See Also
-// vtkSplineRepresentation
+/**
+ * @class   vtkPolyLineRepresentation
+ * @brief   vtkWidgetRepresentation for a poly line.
+ *
+ * vtkPolyLineRepresentation is a vtkCurveRepresentation for a poly
+ * line. This 3D widget defines a poly line that can be interactively
+ * placed in a scene. The poly line has handles, the number of which
+ * can be changed, plus the widget can be picked on the poly line
+ * itself to translate or rotate it in the scene.
+ * Based on vtkCurveRepresentation
+ * @sa
+ * vtkSplineRepresentation
+*/
 
 #ifndef vtkPolyLineRepresentation_h
 #define vtkPolyLineRepresentation_h
@@ -38,54 +41,60 @@ class VTKINTERACTIONWIDGETS_EXPORT vtkPolyLineRepresentation : public vtkCurveRe
 public:
   static vtkPolyLineRepresentation* New();
   vtkTypeMacro(vtkPolyLineRepresentation, vtkCurveRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Grab the polydata (including points) that defines the poly line.
-  // polydata consists of points and line segments between consecutive
-  // points. Points are guaranteed to be up-to-date when either the
-  // InteractionEvent or EndInteraction events are invoked. The user
-  // provides the vtkPolyData and the points and polyline are added to
-  // it.
-  void GetPolyData(vtkPolyData *pd);
+  /**
+   * Grab the polydata (including points) that defines the poly line.
+   * polydata consists of points and line segments between consecutive
+   * points. Points are guaranteed to be up-to-date when either the
+   * InteractionEvent or EndInteraction events are invoked. The user
+   * provides the vtkPolyData and the points and polyline are added to
+   * it.
+   */
+  void GetPolyData(vtkPolyData *pd) VTK_OVERRIDE;
 
-  // Description:
-  // Set the number of handles for this widget.
-  virtual void SetNumberOfHandles(int npts);
+  /**
+   * Set the number of handles for this widget.
+   */
+  void SetNumberOfHandles(int npts) VTK_OVERRIDE;
 
-  // Description:
-  // Get the positions of the handles.
-  virtual vtkDoubleArray* GetHandlePositions();
+  /**
+   * Get the positions of the handles.
+   */
+  vtkDoubleArray* GetHandlePositions() VTK_OVERRIDE;
 
-  // Description:
-  // Get the true length of the poly line. Calculated as the summed
-  // lengths of the individual straight line segments.
-  double GetSummedLength();
+  /**
+   * Get the true length of the poly line. Calculated as the summed
+   * lengths of the individual straight line segments.
+   */
+  double GetSummedLength() VTK_OVERRIDE;
 
-  // Description:
-  // Convenience method to allocate and set the handles from a
-  // vtkPoints instance.  If the first and last points are the same,
-  // the poly line sets Closed to on and disregards the last point,
-  // otherwise Closed remains unchanged.
-  virtual void InitializeHandles(vtkPoints* points);
+  /**
+   * Convenience method to allocate and set the handles from a
+   * vtkPoints instance.  If the first and last points are the same,
+   * the poly line sets Closed to on and disregards the last point,
+   * otherwise Closed remains unchanged.
+   */
+  void InitializeHandles(vtkPoints* points) VTK_OVERRIDE;
 
-  // Description:
-  // Build the representation for the poly line.
-  virtual void BuildRepresentation();
+  /**
+   * Build the representation for the poly line.
+   */
+  void BuildRepresentation() VTK_OVERRIDE;
 
 protected:
   vtkPolyLineRepresentation();
-  ~vtkPolyLineRepresentation();
+  ~vtkPolyLineRepresentation() VTK_OVERRIDE;
 
   // The poly line source
   vtkPolyLineSource *PolyLineSource;
 
   // Specialized method to insert a handle on the poly line.
-  virtual void InsertHandleOnLine(double* pos);
+  void InsertHandleOnLine(double* pos) VTK_OVERRIDE;
 
 private:
-  vtkPolyLineRepresentation(const vtkPolyLineRepresentation&); // Not implemented.
-  void operator=(const vtkPolyLineRepresentation&); // Not implemented.
+  vtkPolyLineRepresentation(const vtkPolyLineRepresentation&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPolyLineRepresentation&) VTK_DELETE_FUNCTION;
 
 };
 

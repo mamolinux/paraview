@@ -4,6 +4,154 @@ Major API Changes             {#MajorAPIChanges}
 This page documents major API/design changes between different versions since we
 started tracking these (starting after version 4.2).
 
+Changes in 5.4
+--------------
+
+### Moved vtkAppendArcLength to VTK and exposed this filter in the UI.
+
+As a result of this change, `vtkAppendArcLength` was moved from
+the `internal_filters` to the `filters` group.
+
+###Changes to Save Screenshot / Save Animation###
+
+`pqSaveSnapshotDialog` is removed. This class was used by
+`pqSaveScreenshotReaction` to present user with options to control the saved
+image. This is now done using `pqProxyWidgetDialog` for the **(misc,
+SaveScreenshot)** proxy. See `pqSaveScreenshotReaction` for details.
+
+`pqStereoModeHelper` has been removed. It was to help save/restore stereo mode
+for views for saving screenshots and animations. All of that logic is now
+encapsulated in `vtkSMSaveScreenshotProxy`.
+
+`pqMultiViewWidget::captureImage`, `pqMultiViewWidget::writeImage`,
+`pqTabbedMultiViewWidget::captureImage`, `pqTabbedMultiViewWidget::writeImage`,
+`pqView::captureImage`, `pqView::writeImage` have been deprecated and will be removed in
+future releases. Saving and capturing images now goes through pqSaveScreenshotReaction
+(or **vtkSMScreenshotOptions** proxy).
+
+Changes in 5.3
+--------------
+
+###Removed pqRescaleCustomScalarRangeReaction, pqRescaleVisibleScalarRangeReaction###
+
+`pqRescaleCustomScalarRangeReaction` and `pqRescaleVisibleScalarRangeReaction`
+have been removed and replaced by the more
+generic `pqResetScalarRangeReaction`. Set mode
+to`pqResetScalarRangeReaction::CUSTOM` when instantiating
+`pqResetScalarRangeReaction` to make it behave as
+`pqRescaleCustomScalarRangeReaction`. The mode can be set to
+`pqResetScalarRangeReaction::VISIBLE`, for
+`pqRescaleVisibleScalarRangeReaction`.
+
+###Dropped support for pqProxyPanel and subclasses (Legacy Panels)###
+
+`pqProxyPanel` and its subclasses that formed the default mechanism for providing
+custom panels for filters, displays, views, etc. before ParaView 3.98 has now
+been removed. Refer to the
+[wiki](http://www.paraview.org/Wiki/ParaView/Properties_Panel) for getting
+oriented with the currently supported way for customizing the properties panel.
+This also removes plugin macros `ADD_PARAVIEW_OBJECT_PANEL()`, and
+`ADD_PARAVIEW_DISPLAY_PANEL()`.
+
+###Qt 5 Support (replacing QVTKWidget)###
+
+ParaView has switched over to using Qt 5 by default. While for most cases the
+application code should be unaffected, if your app was directly creating (or
+using) `QVTKWidget` however, you will need to change it. When
+building with Qt 5, you are expected to use `QVTKOpenGLWidget` instead of
+`QVTKWidget` (which is still needed when building with Qt 4).
+Since ParaView supports building with Qt 4 and 5 for this release, to make it
+easier, we have the following solution.
+
+A new header **pqQVTKWidgetBase.h** defines a new typedef `pqQVTKWidgetBase`.
+Include this header in your code and replace `QVTKWidget` with `pqQVTKWidgetBase`.
+`pqQVTKWidgetBase` gets typedef'ed to `QVTKWidget` for Qt 4 builds and to
+`QVTKOpenGLWidget` for Qt 5 builds.
+
+If your existing code was creating and setting up a new instance of
+`QVTKWidget`, you need to change it further. QVTKOpenGLWidget cannot work with
+any `vtkRenderWindow` (as was the case with QVTKWidget),
+it instead needs a `vtkGenericRenderWindow` (see the documentation
+for `QVTKOpenGLWidget` for details). To make that easier, **pqQVTKWidgetBase.h**
+defines another typedef `pqQVTKWidgetBaseRenderWindowType`. The code to create
+and setup QVTKWidget can then be changed as follows:
+
+    vtkNew<pqQVTKWidgetBaseRenderWindowType> renWindow;
+    pqQVTKWidgetBase* widget = new pqQVTKWidgetBase(...);
+    widget->SetRenderWindow(renWindow.Get());
+
+If you are using a `vtkView` to create the viewport. You can set that up as
+follows:
+
+    vtkNew<pqQVTKWidgetBaseRenderWindowType> renWindow;
+    pqQVTKWidgetBase* widget = new pqQVTKWidgetBase(...);
+    widget->SetRenderWindow(renWindow.Get());
+
+    vtkNew<vtkContextView> view;
+    view->SetRenderWindow(renWindow.Get());
+
+If your application supports Qt 5 alone, when you should directly use
+`QVTKOpenGLWidget`. `pqQVTKWidgetBase` is a temporary solution to support
+building with Qt 5 and Qt 4. Qt 4 support will be deprecated and remove in
+future releases.
+
+###Removed ctkRangeSlider and ctkDoubleRangeSlider###
+
+These classes were not used by ParaView. Use pqDoubleRangeSliderPropertyWidget
+instead.
+
+Changes in 5.2
+--------------
+
+###Removed pqStandardArrayColorMapsBehavior###
+
+Setting the default colormaps from a Qt Behavior was causing inconsistent results
+between the ParaView UI and pvpython/pvbatch.  Adding these default settings was
+moved into the server manager.  To override these defaults, use
+vtkSMSettings::AddCollectionFromX with a priority greater than 0.  The settings
+affected are the default colormap for arrays with names vtkBlockColors and
+AtomicNumbers.  With these settings moved, the Qt behavior
+pqStandardArrayColorMapsBehavior no longer does anything and so it has been removed.
+
+###Qt dependencies###
+
+Starting with 5.2, ParaView natively supports Qt 4 and Qt 5. To simplify writing
+code with either dependency, we now have a new CMake file `ParaViewQt.cmake`
+that gets included by `PARAVIEW_USE_FILE`. This provides new macros that be used
+to find qt (`pv_find_package_qt`), wrap cpp (`pv_qt_wrap_cpp`), ui
+(`pv_qt_wrap_ui`), or add resources (`pv_qt_add_resources`) instead of using
+`qt4_` or `qt4_` specific versions based on whether the app is being built with
+Qt4 or Qt5. `pv_find_package_qt` accepts optional `QT5_COMPONENTS` and
+`QT4_COMPONENTS` which can be used to list the Qt component dependencies for
+each of the versions. e.g.
+
+    include(ParaViewQt) # generally not needed, since auto-included
+    pv_find_package_qt(qt_targets
+      QT4_COMPONENTS QtGui
+      QT5_COMPONENTS Widgets)
+
+    pv_qt_wrap_cpp(moc_files ${headers})
+    pv_qt_wrap_ui(ui_files ${uis})
+
+    ...
+    target_link_libraries(${target} LINK_PRIVATE ${qt_targets})
+
+###Multiple input ports with vtkPythonProgrammableFilter###
+
+vtkPythonProgrammableFilter can now accept multiple input ports if the number
+of input ports is defined in the XML plugin file with the *input_ports* attribute.
+The different input ports are then defined with InputProperty having each a
+different *port_index*:
+
+    <SourceProxy name="Name" class="vtkPythonProgrammableFilter" label="label" input_ports="2">
+       <InputProperty name="Source" command="SetInputConnection" port_index="0">
+         [...]
+       </InputProperty>
+       <InputProperty name="Target" command="SetInputConnection" port_index="1">
+         [...]
+       </InputProperty>
+    </SourceProxy>
+
 Changes in 5.1
 --------------
 

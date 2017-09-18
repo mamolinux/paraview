@@ -12,8 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkClipPlanesPainter - abstract class defining interface for
-// painter that manages clipping.
+/**
+ * @class   vtkClipPlanesPainter
+ * @brief   abstract class defining interface for
+ * painter that manages clipping.
+*/
 
 #ifndef vtkClipPlanesPainter_h
 #define vtkClipPlanesPainter_h
@@ -29,26 +32,28 @@ class VTKRENDERINGOPENGL_EXPORT vtkClipPlanesPainter : public vtkPainter
 public:
   static vtkClipPlanesPainter* New();
   vtkTypeMacro(vtkClipPlanesPainter, vtkPainter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get/Set the vtkPlaneCollection which specifies the clipping planes.
+  /**
+   * Get/Set the vtkPlaneCollection which specifies the clipping planes.
+   */
   static vtkInformationObjectBaseKey* CLIPPING_PLANES();
 
 protected:
   vtkClipPlanesPainter();
-  ~vtkClipPlanesPainter();
+  ~vtkClipPlanesPainter() VTK_OVERRIDE;
 
-  // Description:
-  // Called before RenderInternal() if the Information has been changed
-  // since the last time this method was called.
-  virtual void ProcessInformation(vtkInformation*);
+  /**
+   * Called before RenderInternal() if the Information has been changed
+   * since the last time this method was called.
+   */
+  void ProcessInformation(vtkInformation*) VTK_OVERRIDE;
 
   void SetClippingPlanes(vtkPlaneCollection*);
   vtkPlaneCollection* ClippingPlanes;
 private:
-  vtkClipPlanesPainter(const vtkClipPlanesPainter&); // Not implemented.
-  void operator=(const vtkClipPlanesPainter&); // Not implemented.
+  vtkClipPlanesPainter(const vtkClipPlanesPainter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkClipPlanesPainter&) VTK_DELETE_FUNCTION;
 
 };
 

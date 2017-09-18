@@ -12,17 +12,20 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPVPLYWriter - provides a ParaView friendly API for vtkPLYWriter.
-// .SECTION Description
-// This is a facade for vtkPLYWriter that provides an API more amiable to the
-// GUI shown in the ParaView application.
+/**
+ * @class   vtkPVPLYWriter
+ * @brief   provides a ParaView friendly API for vtkPLYWriter.
+ *
+ * This is a facade for vtkPLYWriter that provides an API more amiable to the
+ * GUI shown in the ParaView application.
+*/
 
 #ifndef vtkPVPLYWriter_h
 #define vtkPVPLYWriter_h
 
+#include "vtkNew.h"                          // needed for vtkNew
 #include "vtkPVVTKExtensionsDefaultModule.h" //needed for exports
-#include "vtkNew.h" // needed for vtkNew
-#include "vtkSmartPointer.h" // needed for vtkSmartPointer
+#include "vtkSmartPointer.h"                 // needed for vtkSmartPointer
 #include "vtkWriter.h"
 
 class vtkPLYWriter;
@@ -33,45 +36,52 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPVPLYWriter : public vtkWriter
 public:
   static vtkPVPLYWriter* New();
   vtkTypeMacro(vtkPVPLYWriter, vtkWriter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Enable coloring.
+  //@{
+  /**
+   * Enable coloring.
+   */
   vtkSetMacro(EnableColoring, bool);
   vtkGetMacro(EnableColoring, bool);
+  //@}
 
-  // Description:
-  // If the file type is binary, then the user can specify which
-  // byte order to use (little versus big endian).
+  /**
+   * If the file type is binary, then the user can specify which
+   * byte order to use (little versus big endian).
+   */
   void SetDataByteOrder(int dbo);
 
-  // Description:
-  // Specify file type (ASCII or BINARY) for vtk data file.
+  /**
+   * Specify file type (ASCII or BINARY) for vtk data file.
+   */
   void SetFileType(int ftype);
 
-  // Description:
-  // Specify file name of vtk polygon data file to write.
+  /**
+   * Specify file name of vtk polygon data file to write.
+   */
   void SetFileName(const char* fname);
 
-  // Description:
-  // A lookup table can be specified in order to convert data arrays to
-  // RGBA colors.
+  /**
+   * A lookup table can be specified in order to convert data arrays to
+   * RGBA colors.
+   */
   void SetLookupTable(vtkScalarsToColors* lut);
 
 protected:
   vtkPVPLYWriter();
   ~vtkPVPLYWriter();
 
-  virtual int FillInputPortInformation(int port, vtkInformation *info);
-  virtual void WriteData();
+  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  virtual void WriteData() VTK_OVERRIDE;
 
   bool EnableColoring;
   vtkNew<vtkPLYWriter> Writer;
   vtkSmartPointer<vtkScalarsToColors> LookupTable;
-private:
-  vtkPVPLYWriter(const vtkPVPLYWriter&); // Not implemented
-  void operator=(const vtkPVPLYWriter&); // Not implemented
 
+private:
+  vtkPVPLYWriter(const vtkPVPLYWriter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPVPLYWriter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

@@ -12,8 +12,10 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSMTextWidgetRepresentationProxy 
-// .SECTION Description
+/**
+ * @class   vtkSMTextWidgetRepresentationProxy
+ *
+*/
 
 #ifndef vtkSMTextWidgetRepresentationProxy_h
 #define vtkSMTextWidgetRepresentationProxy_h
@@ -23,19 +25,19 @@
 
 class vtkSMViewProxy;
 
-class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMTextWidgetRepresentationProxy : public vtkSMNewWidgetRepresentationProxy
+class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMTextWidgetRepresentationProxy
+  : public vtkSMNewWidgetRepresentationProxy
 {
 public:
   static vtkSMTextWidgetRepresentationProxy* New();
   vtkTypeMacro(vtkSMTextWidgetRepresentationProxy, vtkSMNewWidgetRepresentationProxy);
-  void PrintSelf(ostream& os, vtkIndent indent);
-  
-protected:
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
+protected:
   vtkSMTextWidgetRepresentationProxy();
   ~vtkSMTextWidgetRepresentationProxy();
-  
-  virtual void CreateVTKObjects();
+
+  virtual void CreateVTKObjects() VTK_OVERRIDE;
 
   vtkSMProxy* TextActorProxy;
   vtkSMProxy* TextPropertyProxy;
@@ -43,10 +45,8 @@ protected:
   friend class vtkSMTextSourceRepresentationProxy;
 
 private:
-  vtkSMTextWidgetRepresentationProxy(const vtkSMTextWidgetRepresentationProxy&); // Not implemented
-  void operator=(const vtkSMTextWidgetRepresentationProxy&); // Not implemented
-
+  vtkSMTextWidgetRepresentationProxy(const vtkSMTextWidgetRepresentationProxy&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkSMTextWidgetRepresentationProxy&) VTK_DELETE_FUNCTION;
 };
 
 #endif
-

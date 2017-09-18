@@ -39,6 +39,7 @@ vtk_add_test_cxx(${vtk-module}CxxTests tests
   TestLogoWidgetAlphaBlending.cxx
   TestLogoWidget.cxx
   TestLogoWidgetDepthPeeling.cxx
+  TestMeasurementCubeHandleRepresentation3D.cxx
   TestMultipleViewports.cxx
   TestOrientationMarkerWidget.cxx
   TestOrientationMarkerWidget2.cxx
@@ -48,12 +49,7 @@ vtk_add_test_cxx(${vtk-module}CxxTests tests
   TestPlaybackWidget.cxx
   TestPointHandleRepresentation3D.cxx
   TestProgrammaticPlacement.cxx
-<<<<<<< HEAD
-  TestProp3DButtonRepresentation.cxx
-  TestRectilinearWipeWidget.cxx
-  # TestResliceCursorWidget2.cxx # todo (unsatistfied deps)
-  # TestResliceCursorWidget3.cxx # todo (unsatistfied deps)
-=======
+  TestProgressBarWidget.cxx
   TestProp3DButtonRepresentation.cxx,NO_VALID
   TestRectilinearWipeWidget.cxx
   TestResliceCursorWidget2.cxx
@@ -68,8 +64,6 @@ vtk_add_test_cxx(${vtk-module}CxxTests tests
   TestSphereWidgetZoomInOut.cxx
   TestSphereWidget2CenterCursor.cxx
   TestTextWidget.cxx
-<<<<<<< HEAD
-=======
   )
 vtk_add_test_cxx(${vtk-module}CxxTests no_valid_tests
   NO_VALID
@@ -95,35 +89,6 @@ vtk_add_test_cxx(${vtk-module}CxxTests no_valid_tests
   vtkSplineWidget2Test1.cxx
   vtkTextRepresentationTest1.cxx
   vtkTextWidgetTest1.cxx
-<<<<<<< HEAD
-)
-
-# Tests with data
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 4.0b
-if(VTK_DATA_ROOT)
-  set(MyTests
-    ${MyTests}
-    TestDijkstraGraphGeodesicPath.cxx
-    TestLineWidget.cxx
-    TestLineWidget2.cxx
-    TestPlaneWidget.cxx
-    TestPointWidget.cxx
-    TestPolyPlane.cxx
-    TestPolygonalHandleRepresentations.cxx
-    TestPolygonalRepresentationHandleWidget.cxx
-    TestPolygonalSurfaceConstrainedDistanceWidget.cxx
-    TestScalarBarWidget.cxx
-    TestSphereHandleWidget.cxx
-    TestSurfaceConstrainedHandleWidget.cxx
-    TestTensorProbeWidget.cxx
-    )
-endif()
-<<<<<<< HEAD
-=======
-=======
   )
 
 # Tests with data
@@ -142,55 +107,6 @@ vtk_add_test_cxx(${vtk-module}CxxTests data_tests
   TestSurfaceConstrainedHandleWidget.cxx
   TestTensorProbeWidget.cxx
   )
-<<<<<<< HEAD
->>>>>>> upstream/4.1.0
-=======
->>>>>>> 4.0b
-
-if(NOT VTK_OPENGL_HAS_OSMESA)
-  set(MyTests
-    ${MyTests} TestPickingManagerWidgets.cxx)
-endif()
-
-
-# Use the testing object factory, to reduce boilerplate code in tests.
-include(vtkTestingObjectFactory)
-
-vtk_module_test_executable(${vtk-module}CxxTests ${Tests})
-
-set(TestsToRun ${Tests})
-list(REMOVE_ITEM TestsToRun CxxTests.cxx)
-list(REMOVE_ITEM TestsToRun TerrainPolylineEditor.cxx)
-
-if(VTK_DATA_ROOT)
-  add_test(NAME ${vtk-module}Cxx-TerrainPolylineEditor
-    COMMAND ${vtk-module}CxxTests TerrainPolylineEditor
-      -ProjectionMode 2
-      -HeightOffset 100
-      -D ${VTK_DATA_ROOT}
-      -T ${VTK_TEST_OUTPUT_DIR}
-      -V Baseline/Widgets/TerrainPolylineEditor.png)
-endif()
-
-# Add all the executables
-foreach(test ${TestsToRun})
-  get_filename_component(TName ${test} NAME_WE)
-  if(VTK_DATA_ROOT)
-    add_test(NAME ${vtk-module}Cxx-${TName}
-      COMMAND ${vtk-module}CxxTests ${TName}
-        -D ${VTK_DATA_ROOT}
-        -T ${VTK_TEST_OUTPUT_DIR}
-        -V Baseline/Widgets/${TName}.png)
-  else()
-    add_test(NAME ${vtk-module}Cxx-${TName} COMMAND ${vtk-module}CxxTests ${TName})
-  endif()
-endforeach()
-
-if (VTK_DATA_ROOT)
-  set_tests_properties(${vtk-module}Cxx-TerrainPolylineEditor
-    PROPERTIES TIMEOUT 90)
-endif()
-=======
 
 if(NOT VTK_OPENGL_HAS_OSMESA)
   vtk_add_test_cxx(${vtk-module}CxxTests ogl_tests

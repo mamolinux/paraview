@@ -33,15 +33,22 @@
 
 #include "vtkOpenGLRenderWindow.h"
 
+
 //----------------------------------------------------------------------------
 int TestVBOPLYMapper(int argc, char *argv[])
 {
+  bool timeit = false;
+  if (argc > 1 && argv[1] && !strcmp(argv[1], "-timeit"))
+  {
+    timeit = true;
+  }
+
   vtkNew<vtkActor> actor;
   vtkNew<vtkRenderer> renderer;
   vtkNew<vtkPolyDataMapper> mapper;
   renderer->SetBackground(0.0, 0.0, 0.0);
   vtkNew<vtkRenderWindow> renderWindow;
-  renderWindow->SetSize(300, 300);
+  renderWindow->SetSize(timeit ? 800 : 300, timeit ? 800 : 300);
   renderWindow->AddRenderer(renderer.Get());
   renderer->AddActor(actor.Get());
   vtkNew<vtkRenderWindowInteractor>  iren;
@@ -50,12 +57,12 @@ int TestVBOPLYMapper(int argc, char *argv[])
   lightKit->AddLightsToRenderer(renderer.Get());
 
   if (!renderWindow->SupportsOpenGL())
-    {
+  {
     cerr << "The platform does not support OpenGL as required\n";
     cerr << vtkOpenGLRenderWindow::SafeDownCast(renderWindow.Get())->GetOpenGLSupportMessage();
     cerr << renderWindow->ReportCapabilities();
     return 1;
-    }
+  }
 
   const char* fileName = vtkTestUtilities::ExpandDataFileName(argc, argv,
                                                                "Data/dragon.ply");
@@ -93,13 +100,13 @@ int TestVBOPLYMapper(int argc, char *argv[])
   cerr << "opengl version " << major << "." << minor << "\n";
 
   timer->StartTimer();
-  int numRenders = 8;
+  int numRenders = timeit ? 600 : 8;
   for (int i = 0; i < numRenders; ++i)
-    {
-    renderer->GetActiveCamera()->Azimuth(10);
-    renderer->GetActiveCamera()->Elevation(10);
+  {
+    renderer->GetActiveCamera()->Azimuth(80.0/numRenders);
+    renderer->GetActiveCamera()->Elevation(80.0/numRenders);
     renderWindow->Render();
-    }
+  }
   timer->StopTimer();
   double elapsed = timer->GetElapsedTime();
   cerr << "interactive render time: " << elapsed / numRenders << endl;
@@ -117,9 +124,9 @@ int TestVBOPLYMapper(int argc, char *argv[])
 
   int retVal = vtkRegressionTestImage( renderWindow.Get() );
   if ( retVal == vtkRegressionTester::DO_INTERACTOR)
-    {
+  {
     iren->Start();
-    }
+  }
 
   return !retVal;
 }

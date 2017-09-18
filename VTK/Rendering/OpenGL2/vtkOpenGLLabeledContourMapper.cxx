@@ -60,19 +60,19 @@ vtkOpenGLLabeledContourMapper::~vtkOpenGLLabeledContourMapper()
 bool vtkOpenGLLabeledContourMapper::CreateLabels(vtkActor *actor)
 {
   if (!this->Superclass::CreateLabels(actor))
-    {
+  {
     return false;
-    }
+  }
 
   if (vtkMatrix4x4 *actorMatrix = actor->GetMatrix())
-    {
+  {
     for (vtkIdType i = 0; i < this->NumberOfUsedTextActors; ++i)
-      {
+    {
       vtkMatrix4x4 *labelMatrix = this->TextActors[i]->GetUserMatrix();
       vtkMatrix4x4::Multiply4x4(actorMatrix, labelMatrix, labelMatrix);
       this->TextActors[i]->SetUserMatrix(labelMatrix);
-      }
     }
+  }
 
   return true;
 }
@@ -88,6 +88,37 @@ void vtkOpenGLLabeledContourMapper::ReleaseGraphicsResources(vtkWindow *win)
 bool vtkOpenGLLabeledContourMapper::ApplyStencil(vtkRenderer *ren,
                                                  vtkActor *act)
 {
+  // Draw stencil quads into stencil buffer:
+  // compile and bind it if needed
+  vtkOpenGLRenderWindow *renWin =
+    vtkOpenGLRenderWindow::SafeDownCast(ren->GetVTKWindow());
+
+  if (!this->StencilBO->Program)
+  {
+    this->StencilBO->Program  =
+        renWin->GetShaderCache()->ReadyShaderProgram(
+        // vertex shader
+        "//VTK::System::Dec\n"
+        "attribute vec4 vertexMC;\n"
+        "uniform mat4 MCDCMatrix;\n"
+        "void main() { gl_Position = MCDCMatrix*vertexMC; }\n",
+        // fragment shader
+        "//VTK::System::Dec\n"
+        "//VTK::Output::Dec\n"
+        "void main() { gl_FragData[0] = vec4(1.0,1.0,1.0,1.0); }",
+        // geometry shader
+        "");
+  }
+  else
+  {
+    renWin->GetShaderCache()->ReadyShaderProgram(this->StencilBO->Program);
+  }
+
+  if (!this->StencilBO->Program)
+  {
+    return false;
+  }
+
   // Save some state:
   GLboolean colorMask[4];
   glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
@@ -104,32 +135,6 @@ bool vtkOpenGLLabeledContourMapper::ApplyStencil(vtkRenderer *ren,
   glStencilFunc(GL_ALWAYS, 1, 0xFF);
   glStencilOp(GL_REPLACE, GL_REPLACE, GL_REPLACE);
 
-  // Draw stencil quads into stencil buffer:
-  // compile and bind it if needed
-  vtkOpenGLRenderWindow *renWin =
-    vtkOpenGLRenderWindow::SafeDownCast(ren->GetVTKWindow());
-
-  if (!this->StencilBO->Program)
-    {
-    this->StencilBO->Program  =
-        renWin->GetShaderCache()->ReadyShaderProgram(
-        // vertex shader
-        "//VTK::System::Dec\n"
-        "attribute vec4 vertexMC;\n"
-        "uniform mat4 MCDCMatrix;\n"
-        "void main() { gl_Position = MCDCMatrix*vertexMC; }\n",
-        // fragment shader
-        "//VTK::System::Dec\n"
-        "//VTK::Output::Dec\n"
-        "void main() { gl_FragData[0] = vec4(1.0,1.0,1.0,1.0); }",
-        // geometry shader
-        "");
-    }
-  else
-    {
-    renWin->GetShaderCache()->ReadyShaderProgram(this->StencilBO->Program);
-    }
-
   vtkOpenGLCamera *cam = (vtkOpenGLCamera *)(ren->GetActiveCamera());
   vtkMatrix4x4 *wcdc;
   vtkMatrix4x4 *wcvc;
@@ -137,17 +142,17 @@ bool vtkOpenGLLabeledContourMapper::ApplyStencil(vtkRenderer *ren,
   vtkMatrix4x4 *vcdc;
   cam->GetKeyMatrices(ren,wcvc,norms,vcdc,wcdc);
   if (!act->GetIsIdentity())
-    {
+  {
     vtkMatrix4x4 *mcwc;
     vtkMatrix3x3 *anorms;
     ((vtkOpenGLActor *)act)->GetKeyMatrices(mcwc,anorms);
     vtkMatrix4x4::Multiply4x4(mcwc, wcdc, this->TempMatrix4);
     this->StencilBO->Program->SetUniformMatrix("MCDCMatrix", this->TempMatrix4);
-    }
+  }
   else
-    {
+  {
     this->StencilBO->Program->SetUniformMatrix("MCDCMatrix", wcdc);
-    }
+  }
 
   vtkOpenGLRenderUtilities::RenderTriangles(
     this->StencilQuads,

@@ -12,10 +12,12 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkCompositedSynchronizedRenderers
-// .SECTION Description
-// vtkCompositedSynchronizedRenderers is vtkSynchronizedRenderers that uses
-// vtkCompositer to composite the images on  the root node.
+/**
+ * @class   vtkCompositedSynchronizedRenderers
+ *
+ * vtkCompositedSynchronizedRenderers is vtkSynchronizedRenderers that uses
+ * vtkCompositer to composite the images on  the root node.
+*/
 
 #ifndef vtkCompositedSynchronizedRenderers_h
 #define vtkCompositedSynchronizedRenderers_h
@@ -31,25 +33,28 @@ class VTKRENDERINGPARALLEL_EXPORT vtkCompositedSynchronizedRenderers : public vt
 public:
   static vtkCompositedSynchronizedRenderers* New();
   vtkTypeMacro(vtkCompositedSynchronizedRenderers, vtkSynchronizedRenderers);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get/Set the composite. vtkTreeCompositer is used by default.
+  //@{
+  /**
+   * Get/Set the composite. vtkTreeCompositer is used by default.
+   */
   void SetCompositer(vtkCompositer*);
   vtkGetObjectMacro(Compositer, vtkCompositer);
+  //@}
 
 protected:
   vtkCompositedSynchronizedRenderers();
   ~vtkCompositedSynchronizedRenderers();
 
-  virtual void MasterEndRender();
-  virtual void SlaveEndRender();
+  virtual void MasterEndRender() VTK_OVERRIDE;
+  virtual void SlaveEndRender() VTK_OVERRIDE;
   void CaptureRenderedDepthBuffer(vtkFloatArray* depth_buffer);
 
   vtkCompositer* Compositer;
 private:
-  vtkCompositedSynchronizedRenderers(const vtkCompositedSynchronizedRenderers&); // Not implemented
-  void operator=(const vtkCompositedSynchronizedRenderers&); // Not implemented
+  vtkCompositedSynchronizedRenderers(const vtkCompositedSynchronizedRenderers&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkCompositedSynchronizedRenderers&) VTK_DELETE_FUNCTION;
 
 };
 

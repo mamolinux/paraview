@@ -12,16 +12,19 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkHyperOctreeToUniformGridFilter - Flat the octree into a uniform
-// grid
-// .SECTION Description
-// vtkHyperOctreeToUniformGridFilter creates a uniform grid with a resolution
-// based on the number of levels of the hyperoctree. Then, it copies celldata
-// in each cell of the uniform grid that belongs to an actual leaf of the
-// hyperoctree.
-//
-// .SECTION See Also
-// vtkGeometryFilter vtkStructuredGridGeometryFilter.
+/**
+ * @class   vtkHyperOctreeToUniformGridFilter
+ * @brief   Flat the octree into a uniform
+ * grid
+ *
+ * vtkHyperOctreeToUniformGridFilter creates a uniform grid with a resolution
+ * based on the number of levels of the hyperoctree. Then, it copies celldata
+ * in each cell of the uniform grid that belongs to an actual leaf of the
+ * hyperoctree.
+ *
+ * @sa
+ * vtkGeometryFilter vtkStructuredGridGeometryFilter.
+*/
 
 #ifndef vtkHyperOctreeToUniformGridFilter_h
 #define vtkHyperOctreeToUniformGridFilter_h
@@ -38,18 +41,18 @@ class VTKFILTERSHYPERTREE_EXPORT vtkHyperOctreeToUniformGridFilter : public vtkI
 public:
   static vtkHyperOctreeToUniformGridFilter *New();
   vtkTypeMacro(vtkHyperOctreeToUniformGridFilter,vtkImageAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkHyperOctreeToUniformGridFilter();
-  ~vtkHyperOctreeToUniformGridFilter();
+  ~vtkHyperOctreeToUniformGridFilter() VTK_OVERRIDE;
 
   int RequestInformation (vtkInformation * vtkNotUsed(request),
                           vtkInformationVector **inputVector,
-                          vtkInformationVector *outputVector);
+                          vtkInformationVector *outputVector) VTK_OVERRIDE;
 
-  virtual int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
-  virtual int FillInputPortInformation(int port, vtkInformation *info);
+  int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation *info) VTK_OVERRIDE;
 
   void CopyCellData(int cellExtent[6]);
 
@@ -63,8 +66,8 @@ protected:
   vtkImageData *Output;
 
 private:
-  vtkHyperOctreeToUniformGridFilter(const vtkHyperOctreeToUniformGridFilter&);  // Not implemented.
-  void operator=(const vtkHyperOctreeToUniformGridFilter&);  // Not implemented.
+  vtkHyperOctreeToUniformGridFilter(const vtkHyperOctreeToUniformGridFilter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkHyperOctreeToUniformGridFilter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

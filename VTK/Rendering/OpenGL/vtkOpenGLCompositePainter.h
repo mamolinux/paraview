@@ -12,8 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOpenGLCompositePainter - composite painter for OpenGL.
-// .SECTION Description
+/**
+ * @class   vtkOpenGLCompositePainter
+ * @brief   composite painter for OpenGL.
+ *
+*/
 
 #ifndef vtkOpenGLCompositePainter_h
 #define vtkOpenGLCompositePainter_h
@@ -26,20 +29,21 @@ class VTKRENDERINGOPENGL_EXPORT vtkOpenGLCompositePainter : public vtkCompositeP
 public:
   static vtkOpenGLCompositePainter* New();
   vtkTypeMacro(vtkOpenGLCompositePainter, vtkCompositePainter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkOpenGLCompositePainter();
-  ~vtkOpenGLCompositePainter();
+  ~vtkOpenGLCompositePainter() VTK_OVERRIDE;
 
-  // Description:
-  // Overridden in vtkOpenGLCompositePainter to pass attributes to OpenGL.
-  virtual void UpdateRenderingState(
-    vtkRenderWindow* window, vtkProperty* property, RenderBlockState& state);
+  /**
+   * Overridden in vtkOpenGLCompositePainter to pass attributes to OpenGL.
+   */
+  void UpdateRenderingState(
+    vtkRenderWindow* window, vtkProperty* property, RenderBlockState& state) VTK_OVERRIDE;
 
 private:
-  vtkOpenGLCompositePainter(const vtkOpenGLCompositePainter&); // Not implemented.
-  void operator=(const vtkOpenGLCompositePainter&); // Not implemented.
+  vtkOpenGLCompositePainter(const vtkOpenGLCompositePainter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLCompositePainter&) VTK_DELETE_FUNCTION;
 
   bool PushedOpenGLAttribs;
 };

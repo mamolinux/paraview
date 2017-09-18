@@ -33,7 +33,7 @@ public:
   // Description:
   // Initialize the view with an identifier. Unless noted otherwise, this method
   // must be called before calling any other methods on this class.
-  // @CallOnAllProcessess
+  // \note CallOnAllProcesses
   virtual void Initialize(unsigned int id);
 
 protected:
@@ -41,9 +41,8 @@ protected:
   ~vtkPVRenderViewWithSobel();
 
 private:
-  vtkPVRenderViewWithSobel(const vtkPVRenderViewWithSobel&); // Not implemented
-  void operator=(const vtkPVRenderViewWithSobel&); // Not implemented
-
+  vtkPVRenderViewWithSobel(const vtkPVRenderViewWithSobel&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPVRenderViewWithSobel&) VTK_DELETE_FUNCTION;
 };
 
 #endif

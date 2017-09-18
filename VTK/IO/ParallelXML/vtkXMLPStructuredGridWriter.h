@@ -12,17 +12,20 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXMLPStructuredGridWriter - Write PVTK XML StructuredGrid files.
-// .SECTION Description
-// vtkXMLPStructuredGridWriter writes the PVTK XML StructuredGrid
-// file format.  One structured grid input can be written into a
-// parallel file format with any number of pieces spread across files.
-// The standard extension for this writer's file format is "pvts".
-// This writer uses vtkXMLStructuredGridWriter to write the individual
-// piece files.
-
-// .SECTION See Also
-// vtkXMLStructuredGridWriter
+/**
+ * @class   vtkXMLPStructuredGridWriter
+ * @brief   Write PVTK XML StructuredGrid files.
+ *
+ * vtkXMLPStructuredGridWriter writes the PVTK XML StructuredGrid
+ * file format.  One structured grid input can be written into a
+ * parallel file format with any number of pieces spread across files.
+ * The standard extension for this writer's file format is "pvts".
+ * This writer uses vtkXMLStructuredGridWriter to write the individual
+ * piece files.
+ *
+ * @sa
+ * vtkXMLStructuredGridWriter
+*/
 
 #ifndef vtkXMLPStructuredGridWriter_h
 #define vtkXMLPStructuredGridWriter_h
@@ -37,30 +40,32 @@ class VTKIOPARALLELXML_EXPORT vtkXMLPStructuredGridWriter : public vtkXMLPStruct
 public:
   static vtkXMLPStructuredGridWriter* New();
   vtkTypeMacro(vtkXMLPStructuredGridWriter,vtkXMLPStructuredDataWriter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get/Set the writer's input.
+  /**
+   * Get/Set the writer's input.
+   */
   vtkStructuredGrid* GetInput();
 
-  // Description:
-  // Get the default file extension for files written by this writer.
-  const char* GetDefaultFileExtension();
+  /**
+   * Get the default file extension for files written by this writer.
+   */
+  const char* GetDefaultFileExtension() VTK_OVERRIDE;
 
 protected:
   vtkXMLPStructuredGridWriter();
-  ~vtkXMLPStructuredGridWriter();
+  ~vtkXMLPStructuredGridWriter() VTK_OVERRIDE;
 
   // see algorithm for more info
-  virtual int FillInputPortInformation(int port, vtkInformation* info);
+  int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
 
-  const char* GetDataSetName();
-  vtkXMLStructuredDataWriter* CreateStructuredPieceWriter();
-  void WritePData(vtkIndent indent);
+  const char* GetDataSetName() VTK_OVERRIDE;
+  vtkXMLStructuredDataWriter* CreateStructuredPieceWriter() VTK_OVERRIDE;
+  void WritePData(vtkIndent indent) VTK_OVERRIDE;
 
 private:
-  vtkXMLPStructuredGridWriter(const vtkXMLPStructuredGridWriter&);  // Not implemented.
-  void operator=(const vtkXMLPStructuredGridWriter&);  // Not implemented.
+  vtkXMLPStructuredGridWriter(const vtkXMLPStructuredGridWriter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXMLPStructuredGridWriter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

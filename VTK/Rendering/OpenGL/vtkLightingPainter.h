@@ -12,8 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkLightingPainter - abstract class defining interface for painter
-// that can handle lightin.
+/**
+ * @class   vtkLightingPainter
+ * @brief   abstract class defining interface for painter
+ * that can handle lightin.
+*/
 
 #ifndef vtkLightingPainter_h
 #define vtkLightingPainter_h
@@ -26,15 +29,15 @@ class VTKRENDERINGOPENGL_EXPORT vtkLightingPainter : public vtkPolyDataPainter
 public:
   static vtkLightingPainter* New();
   vtkTypeMacro(vtkLightingPainter, vtkPolyDataPainter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkLightingPainter();
-  ~vtkLightingPainter();
+  ~vtkLightingPainter() VTK_OVERRIDE;
 
 private:
-  vtkLightingPainter(const vtkLightingPainter&); // Not implemented.
-  void operator=(const vtkLightingPainter&); // Not implemented.
+  vtkLightingPainter(const vtkLightingPainter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkLightingPainter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

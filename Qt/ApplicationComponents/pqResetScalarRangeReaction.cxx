@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -30,46 +30,71 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
 #include "pqResetScalarRangeReaction.h"
+#include "ui_pqResetScalarRangeToDataOverTime.h"
 
 #include "pqActiveObjects.h"
 #include "pqCoreUtilities.h"
 #include "pqPipelineRepresentation.h"
+#include "pqPropertyLinks.h"
 #include "pqRescaleRange.h"
+#include "pqServerManagerModel.h"
+#include "pqTimeKeeper.h"
 #include "pqUndoStack.h"
-#include "vtkDiscretizableColorTransferFunction.h"
-#include "vtkSMPropertyHelper.h"
+#include "vtkPVDataInformation.h"
 #include "vtkSMPVRepresentationProxy.h"
+#include "vtkSMPropertyHelper.h"
+#include "vtkSMTimeKeeperProxy.h"
 #include "vtkSMTransferFunctionProxy.h"
 
 #include <QDebug>
-#include <QMessageBox>
+#include <QSignalMapper>
 
 namespace
 {
-  vtkSMProxy* lutProxy(pqPipelineRepresentation* repr)
-    {
-    vtkSMProxy* reprProxy = repr? repr->getProxy() : NULL;
-    if (vtkSMPVRepresentationProxy::GetUsingScalarColoring(reprProxy))
-      {
-      return vtkSMPropertyHelper(reprProxy, "LookupTable", true).GetAsProxy();
-      }
-    return NULL;
-    }
+vtkSMProxy* lutProxy(pqPipelineRepresentation* repr)
+{
+  vtkSMProxy* reprProxy = repr ? repr->getProxy() : NULL;
+  if (vtkSMPVRepresentationProxy::GetUsingScalarColoring(reprProxy))
+  {
+    return vtkSMPropertyHelper(reprProxy, "LookupTable", true).GetAsProxy();
+  }
+  return NULL;
+}
 }
 
 //-----------------------------------------------------------------------------
 pqResetScalarRangeReaction::pqResetScalarRangeReaction(
   QAction* parentObject, bool track_active_objects, pqResetScalarRangeReaction::Modes mode)
-  : Superclass(parentObject),
-  Mode(mode)
+  : Superclass(parentObject)
+  , Mode(mode)
+  , Connection(NULL)
 {
   if (track_active_objects)
-    {
+  {
     QObject::connect(&pqActiveObjects::instance(),
-      SIGNAL(representationChanged(pqDataRepresentation*)),
-      this, SLOT(setRepresentation(pqDataRepresentation*)));
+      SIGNAL(representationChanged(pqDataRepresentation*)), this,
+      SLOT(setRepresentation(pqDataRepresentation*)));
     this->setRepresentation(pqActiveObjects::instance().activeRepresentation());
+
+    if (this->Mode == TEMPORAL)
+    {
+      // Get ready to connect timekeepers with the reaction enabled state
+      this->Connection = vtkSmartPointer<vtkEventQtSlotConnect>::New();
+      pqServerManagerModel* model = pqApplicationCore::instance()->getServerManagerModel();
+      this->connect(model, SIGNAL(serverAdded(pqServer*)), SLOT(onServerAdded(pqServer*)));
+      this->connect(
+        model, SIGNAL(aboutToRemoveServer(pqServer*)), SLOT(onAboutToRemoveServer(pqServer*)));
     }
+  }
+}
+
+//-----------------------------------------------------------------------------
+pqResetScalarRangeReaction::~pqResetScalarRangeReaction()
+{
+  if (this->Connection)
+  {
+    this->Connection->Disconnect();
+  }
 }
 
 //-----------------------------------------------------------------------------
@@ -82,45 +107,64 @@ void pqResetScalarRangeReaction::setRepresentation(pqDataRepresentation* repr)
 //-----------------------------------------------------------------------------
 void pqResetScalarRangeReaction::updateEnableState()
 {
-  this->parentAction()->setEnabled(this->Representation != NULL);
+  bool enabled = this->Representation != NULL;
+  if (enabled && this->Mode == TEMPORAL)
+  {
+    pqPipelineSource* source = this->Representation->getInput();
+    pqTimeKeeper* timeKeeper = source->getServer()->getTimeKeeper();
+    enabled =
+      (this->Representation->getOutputPortFromInput()->getDataInformation()->GetHasTime() != 0) &&
+      vtkSMTimeKeeperProxy::IsTimeSourceTracked(timeKeeper->getProxy(), source->getProxy());
+  }
+  this->parentAction()->setEnabled(enabled);
 }
 
 //-----------------------------------------------------------------------------
 void pqResetScalarRangeReaction::onTriggered()
 {
   switch (this->Mode)
-    {
-  case DATA:
-    pqResetScalarRangeReaction::resetScalarRangeToData(this->Representation);
-    break;
+  {
+    case DATA:
+      pqResetScalarRangeReaction::resetScalarRangeToData(this->Representation);
+      break;
 
-  case CUSTOM:
-    pqResetScalarRangeReaction::resetScalarRangeToCustom(this->Representation);
-    break;
+    case CUSTOM:
+      pqResetScalarRangeReaction::resetScalarRangeToCustom(this->Representation);
+      break;
 
-  case TEMPORAL:
-    pqResetScalarRangeReaction::resetScalarRangeToDataOverTime(this->Representation);
-    break;
-    }
+    case TEMPORAL:
+      pqResetScalarRangeReaction::resetScalarRangeToDataOverTime(this->Representation);
+      break;
+
+    case VISIBLE:
+      pqResetScalarRangeReaction::resetScalarRangeToVisible(this->Representation);
+      break;
+  }
 }
 
 //-----------------------------------------------------------------------------
 bool pqResetScalarRangeReaction::resetScalarRangeToData(pqPipelineRepresentation* repr)
 {
   if (repr == NULL)
-    {
-    repr = qobject_cast<pqPipelineRepresentation*>(
-      pqActiveObjects::instance().activeRepresentation());
+  {
+    repr =
+      qobject_cast<pqPipelineRepresentation*>(pqActiveObjects::instance().activeRepresentation());
     if (!repr)
-      {
+    {
       qCritical() << "No representation provided.";
       return false;
-      }
     }
+  }
 
   BEGIN_UNDO_SET("Reset transfer function ranges using data range");
   repr->resetLookupTableScalarRange();
   repr->renderViewEventually();
+  if (vtkSMProxy* lut = lutProxy(repr))
+  {
+    // See BUG #17144. We unset LockScalarRange when resetting to data range.
+    vtkSMPropertyHelper(lut, "LockScalarRange").Set(0);
+    lut->UpdateVTKObjects();
+  }
   END_UNDO_SET();
   return true;
 }
@@ -129,47 +173,62 @@ bool pqResetScalarRangeReaction::resetScalarRangeToData(pqPipelineRepresentation
 bool pqResetScalarRangeReaction::resetScalarRangeToCustom(pqPipelineRepresentation* repr)
 {
   if (repr == NULL)
-    {
-    repr = qobject_cast<pqPipelineRepresentation*>(
-      pqActiveObjects::instance().activeRepresentation());
+  {
+    repr =
+      qobject_cast<pqPipelineRepresentation*>(pqActiveObjects::instance().activeRepresentation());
     if (!repr)
-      {
+    {
       qCritical() << "No representation provided.";
       return false;
-      }
     }
+  }
 
   vtkSMProxy* lut = lutProxy(repr);
-  if (!lut)
-    {
-    return false;
-    }
+  if (pqResetScalarRangeReaction::resetScalarRangeToCustom(lut))
+  {
+    repr->renderViewEventually();
+    return true;
+  }
+  return false;
+}
 
-  vtkDiscretizableColorTransferFunction* stc =
-    vtkDiscretizableColorTransferFunction::SafeDownCast(lut->GetClientSideObject());
+//-----------------------------------------------------------------------------
+bool pqResetScalarRangeReaction::resetScalarRangeToCustom(vtkSMProxy* lut)
+{
+  vtkSMTransferFunctionProxy* tfProxy = vtkSMTransferFunctionProxy::SafeDownCast(lut);
+  if (!tfProxy)
+  {
+    return false;
+  }
+
   double range[2];
-  stc->GetRange(range);
+  if (!tfProxy->GetRange(range))
+  {
+    range[0] = 0;
+    range[1] = 1.0;
+  }
 
   pqRescaleRange dialog(pqCoreUtilities::mainWidget());
   dialog.setRange(range[0], range[1]);
   if (dialog.exec() == QDialog::Accepted)
-    {
+  {
     BEGIN_UNDO_SET("Reset transfer function ranges");
-    vtkSMTransferFunctionProxy::RescaleTransferFunction(
-      lut, dialog.getMinimum(), dialog.getMaximum());
+    tfProxy->RescaleTransferFunction(dialog.minimum(), dialog.maximum());
     if (vtkSMProxy* sofProxy = vtkSMPropertyHelper(lut, "ScalarOpacityFunction", true).GetAsProxy())
-      {
+    {
       vtkSMTransferFunctionProxy::RescaleTransferFunction(
-        sofProxy, dialog.getMinimum(), dialog.getMaximum());
-      }
+        sofProxy, dialog.minimum(), dialog.maximum());
+    }
     // disable auto-rescale of transfer function since the user has set on
     // explicitly (BUG #14371).
-    vtkSMPropertyHelper(lut, "LockScalarRange").Set(1);
-    lut->UpdateVTKObjects();
-    repr->renderViewEventually();
+    if (dialog.lock())
+    {
+      vtkSMPropertyHelper(lut, "LockScalarRange").Set(1);
+      lut->UpdateVTKObjects();
+    }
     END_UNDO_SET();
     return true;
-    }
+  }
   return false;
 }
 
@@ -177,35 +236,103 @@ bool pqResetScalarRangeReaction::resetScalarRangeToCustom(pqPipelineRepresentati
 bool pqResetScalarRangeReaction::resetScalarRangeToDataOverTime(pqPipelineRepresentation* repr)
 {
   if (repr == NULL)
-    {
-    repr = qobject_cast<pqPipelineRepresentation*>(
-      pqActiveObjects::instance().activeRepresentation());
+  {
+    repr =
+      qobject_cast<pqPipelineRepresentation*>(pqActiveObjects::instance().activeRepresentation());
     if (!repr)
-      {
+    {
       qCritical() << "No representation provided.";
       return false;
-      }
     }
+  }
 
-  if (QMessageBox::warning(pqCoreUtilities::mainWidget(),
-      "Potentially slow operation",
-      "This can potentially take a long time to complete. \n"
-      "Are you sure you want to continue?",
-      QMessageBox::Yes |QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
-    {
+  QDialog dialog(pqCoreUtilities::mainWidget());
+  Ui::ResetScalarRangeToDataOverTime ui;
+  ui.setupUi(&dialog);
+
+  QSignalMapper smapper;
+  smapper.setMapping(ui.RescaleButton, QDialog::Accepted);
+  smapper.connect(ui.RescaleButton, SIGNAL(clicked()), SLOT(map()));
+
+  smapper.setMapping(ui.RescaleAndLockButton, static_cast<int>(QDialog::Accepted) + 1);
+  smapper.connect(ui.RescaleAndLockButton, SIGNAL(clicked()), SLOT(map()));
+
+  smapper.setMapping(ui.CancelButton, QDialog::Rejected);
+  smapper.connect(ui.CancelButton, SIGNAL(clicked()), SLOT(map()));
+
+  dialog.connect(&smapper, SIGNAL(mapped(int)), SLOT(done(int)));
+  int retcode = dialog.exec();
+  if (retcode != QDialog::Rejected)
+  {
     BEGIN_UNDO_SET("Reset transfer function ranges using temporal data range");
     vtkSMPVRepresentationProxy::RescaleTransferFunctionToDataRangeOverTime(repr->getProxy());
 
     // disable auto-rescale of transfer function since the user has set on
     // explicitly (BUG #14371).
-    if (vtkSMProxy* lut = lutProxy(repr))
+    if (retcode == static_cast<int>(QDialog::Accepted) + 1)
+    {
+      if (vtkSMProxy* lut = lutProxy(repr))
       {
-      vtkSMPropertyHelper(lut, "LockScalarRange").Set(1);
-      lut->UpdateVTKObjects();
+        vtkSMPropertyHelper(lut, "LockScalarRange").Set(1);
+        lut->UpdateVTKObjects();
       }
+    }
     repr->renderViewEventually();
     END_UNDO_SET();
     return true;
-    }
+  }
   return false;
+}
+
+//-----------------------------------------------------------------------------
+bool pqResetScalarRangeReaction::resetScalarRangeToVisible(pqPipelineRepresentation* repr)
+{
+  if (repr == NULL)
+  {
+    repr =
+      qobject_cast<pqPipelineRepresentation*>(pqActiveObjects::instance().activeRepresentation());
+    if (!repr)
+    {
+      qCritical() << "No representation provided.";
+      return false;
+    }
+  }
+
+  pqView* view = repr->getView();
+  if (!view)
+  {
+    qCritical() << "No view found.";
+    return false;
+  }
+
+  BEGIN_UNDO_SET("Reset transfer function ranges to visible data range");
+  vtkSMPVRepresentationProxy::RescaleTransferFunctionToVisibleRange(
+    repr->getProxy(), view->getProxy());
+  repr->renderViewEventually();
+  END_UNDO_SET();
+  return true;
+}
+
+//-----------------------------------------------------------------------------
+void pqResetScalarRangeReaction::onServerAdded(pqServer* server)
+{
+  if (server)
+  {
+    // Connect new server timekeeper with the reaction enable state
+    vtkSMProxy* timeKeeper = server->getTimeKeeper()->getProxy();
+    this->Connection->Connect(timeKeeper->GetProperty("SuppressedTimeSources"),
+      vtkCommand::ModifiedEvent, this, SLOT(updateEnableState()));
+  }
+}
+
+//-----------------------------------------------------------------------------
+void pqResetScalarRangeReaction::onAboutToRemoveServer(pqServer* server)
+{
+  if (server)
+  {
+    // Disconnect previously connected timekeeper
+    vtkSMProxy* timeKeeper = server->getTimeKeeper()->getProxy();
+    this->Connection->Disconnect(timeKeeper->GetProperty("SuppressedTimeSources"),
+      vtkCommand::ModifiedEvent, this, SLOT(updateEnableState()));
+  }
 }

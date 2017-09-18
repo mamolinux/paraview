@@ -12,12 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSMPLYWriterProxyInitializationHelper - initialization helper for
-// (writers, PPLYWriter) proxy.
-// .SECTION Description
-// vtkSMPLYWriterProxyInitializationHelper is an initialization helper for
-// the PPLYWriter proxy that sets up the "ColorArrayName" and "LookupTable"
-// using the coloring state in the active view.
+/**
+ * @class   vtkSMPLYWriterProxyInitializationHelper
+ * @brief   initialization helper for
+ * (writers, PPLYWriter) proxy.
+ *
+ * vtkSMPLYWriterProxyInitializationHelper is an initialization helper for
+ * the PPLYWriter proxy that sets up the "ColorArrayName" and "LookupTable"
+ * using the coloring state in the active view.
+*/
 
 #ifndef vtkSMPLYWriterProxyInitializationHelper_h
 #define vtkSMPLYWriterProxyInitializationHelper_h
@@ -25,22 +28,24 @@
 #include "vtkPVServerManagerDefaultModule.h" //needed for exports
 #include "vtkSMProxyInitializationHelper.h"
 
-class VTKPVSERVERMANAGERDEFAULT_EXPORT vtkSMPLYWriterProxyInitializationHelper : public vtkSMProxyInitializationHelper
+class VTKPVSERVERMANAGERDEFAULT_EXPORT vtkSMPLYWriterProxyInitializationHelper
+  : public vtkSMProxyInitializationHelper
 {
 public:
   static vtkSMPLYWriterProxyInitializationHelper* New();
   vtkTypeMacro(vtkSMPLYWriterProxyInitializationHelper, vtkSMProxyInitializationHelper);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  virtual void PostInitializeProxy(vtkSMProxy*, vtkPVXMLElement*, unsigned long);
+  virtual void PostInitializeProxy(vtkSMProxy*, vtkPVXMLElement*, vtkMTimeType) VTK_OVERRIDE;
 
 protected:
   vtkSMPLYWriterProxyInitializationHelper();
   ~vtkSMPLYWriterProxyInitializationHelper();
 
 private:
-  vtkSMPLYWriterProxyInitializationHelper(const vtkSMPLYWriterProxyInitializationHelper&); // Not implemented
-  void operator=(const vtkSMPLYWriterProxyInitializationHelper&); // Not implemented
+  vtkSMPLYWriterProxyInitializationHelper(
+    const vtkSMPLYWriterProxyInitializationHelper&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkSMPLYWriterProxyInitializationHelper&) VTK_DELETE_FUNCTION;
 };
 
 #endif

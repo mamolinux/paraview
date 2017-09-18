@@ -12,14 +12,16 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPParticlePathFilter - A Parallel Particle tracer for unsteady vector fields
-// .SECTION Description
-// vtkPParticlePathFilter is a filter that integrates a vector field to generate
-// path lines.
-//
-// .SECTION See Also
-// vtkPParticlePathFilterBase has the details of the algorithms
-
+/**
+ * @class   vtkPParticlePathFilter
+ * @brief   A Parallel Particle tracer for unsteady vector fields
+ *
+ * vtkPParticlePathFilter is a filter that integrates a vector field to generate
+ * path lines.
+ *
+ * @sa
+ * vtkPParticlePathFilterBase has the details of the algorithms
+*/
 
 #ifndef vtkPParticlePathFilter_h
 #define vtkPParticlePathFilter_h
@@ -32,7 +34,7 @@ class  VTKFILTERSPARALLELFLOWPATHS_EXPORT vtkPParticlePathFilter: public vtkPPar
 {
 public:
   vtkTypeMacro(vtkPParticlePathFilter,vtkPParticleTracerBase)
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   static vtkPParticlePathFilter *New();
 
@@ -40,18 +42,18 @@ protected:
   vtkPParticlePathFilter();
   ~vtkPParticlePathFilter();
 
-  virtual void ResetCache();
-  virtual int OutputParticles(vtkPolyData* poly);
-  virtual void InitializeExtraPointDataArrays(vtkPointData* outputPD);
-  virtual void AppendToExtraPointDataArrays(vtkParticleTracerBaseNamespace::ParticleInformation &);
-  void Finalize();
+  virtual void ResetCache() VTK_OVERRIDE;
+  virtual int OutputParticles(vtkPolyData* poly) VTK_OVERRIDE;
+  virtual void InitializeExtraPointDataArrays(vtkPointData* outputPD) VTK_OVERRIDE;
+  virtual void AppendToExtraPointDataArrays(vtkParticleTracerBaseNamespace::ParticleInformation &) VTK_OVERRIDE;
+  void Finalize() VTK_OVERRIDE;
 
   ParticlePathFilterInternal It;
   vtkDoubleArray* SimulationTime;
   vtkIntArray* SimulationTimeStep;
 
 private:
-  vtkPParticlePathFilter(const vtkPParticlePathFilter&);  // Not implemented.
-  void operator=(const vtkPParticlePathFilter&); // Not implemented
+  vtkPParticlePathFilter(const vtkPParticlePathFilter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPParticlePathFilter&) VTK_DELETE_FUNCTION;
 };
 #endif

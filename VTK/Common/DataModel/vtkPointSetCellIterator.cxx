@@ -35,6 +35,10 @@ void vtkPointSetCellIterator::SetPointSet(vtkPointSet *ds)
   this->PointSet = ds;
   this->PointSetPoints = ds ? ds->GetPoints() : NULL;
   this->CellId = 0;
+  if (this->PointSetPoints)
+  {
+    this->Points->SetDataType(this->PointSetPoints->GetDataType());
+  }
 }
 
 //------------------------------------------------------------------------------

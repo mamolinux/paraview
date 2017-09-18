@@ -1,30 +1,9 @@
-cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
-if(POLICY CMP0025)
-  cmake_policy(SET CMP0025 NEW) # CMake 3.0
-endif()
-if(POLICY CMP0053)
-  cmake_policy(SET CMP0053 NEW) # CMake 3.1
-endif()
+cmake_minimum_required(VERSION 3.3 FATAL_ERROR)
+
 
 PROJECT (Modelling)
-
-<<<<<<< HEAD
-if(NOT VTK_BINARY_DIR)
-  find_package(VTK COMPONENTS
-    vtkCommonCore
-    vtkCommonDataModel
-    vtkFiltersCore
-    vtkFiltersGeneral
-    vtkIOXML
-    vtkImagingHybrid
-    vtkRenderingCore
-    vtkRenderingOpenGL
-    vtkInteractionStyle
-)
-  include(${VTK_USE_FILE})
-endif()
-=======
-find_package(VTK COMPONENTS
+find_package(VTK REQUIRED)
+vtk_module_config(VTK
   vtkCommonCore
   vtkCommonDataModel
   vtkFiltersGeneral
@@ -35,7 +14,6 @@ find_package(VTK COMPONENTS
   vtkTestingRendering
 )
 include(${VTK_USE_FILE})
->>>>>>> upstream/4.1.0+dfsg+1
 
 add_executable(finance MACOSX_BUNDLE finance.cxx)
 target_link_libraries(finance ${VTK_LIBRARIES})
@@ -49,35 +27,6 @@ target_link_libraries(Delaunay3DAlpha ${VTK_LIBRARIES})
 if(BUILD_TESTING)
   if(vtkTestingRendering_LOADED)
     ######## Regression Testing ########
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 4.0b
-    set(KIT ModellingExamples)
-    set(MyTests TestFinance.cxx TestDelaunay3D.cxx TestDelaunay3DAlpha.cxx)
-
-    include(vtkTestingObjectFactory)
-
-    add_executable(${KIT}CxxTests ${KIT}CxxTests.cxx ${MyTests})
-    target_link_LIBRARIES(${KIT}CxxTests ${VTK_LIBRARIES})
-
-    if (VTK_DATA_ROOT)
-      add_test(NAME ${KIT}-Finance COMMAND ${KIT}CxxTests
-               TestFinance ${VTK_DATA_ROOT}/Data/financial.txt)
-      add_test(NAME ${KIT}-Delaunay3D COMMAND ${KIT}CxxTests
-               TestDelaunay3D
-               ${VTK_DATA_ROOT}/Data/cow.vtp
-               ${VTK_TEST_OUTPUT_DIR}/Delaunay3D.vtu)
-      add_test(NAME ${KIT}-Delaunay3DAlpa COMMAND ${KIT}CxxTests
-               TestDelaunay3DAlpha
-               .5 ${VTK_DATA_ROOT}/Data/cow.vtp
-               ${VTK_TEST_OUTPUT_DIR}/Delaunay3DAlpha.vtu)
-    endif()
-<<<<<<< HEAD
-=======
-=======
->>>>>>> upstream/4.1.0+dfsg+1
     set(vtk-example ModellingExamples)
     set(TestFinance_ARGS "DATA{${VTK_TEST_INPUT_DIR}/financial.txt}")
     set(TestDelaunay3D_ARGS

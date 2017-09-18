@@ -1,36 +1,8 @@
-cmake_minimum_required(VERSION 2.8.5 FATAL_ERROR)
-if(POLICY CMP0025)
-  cmake_policy(SET CMP0025 NEW) # CMake 3.0
-endif()
-if(POLICY CMP0053)
-  cmake_policy(SET CMP0053 NEW) # CMake 3.1
-endif()
+cmake_minimum_required(VERSION 3.3 FATAL_ERROR)
+
 
 PROJECT (Medical)
 
-<<<<<<< HEAD
-if(NOT VTK_BINARY_DIR)
-  find_package(VTK COMPONENTS
-    vtkCommonCore
-    vtkCommonDataModel
-    vtkCommonTransforms
-    vtkFiltersCore
-    vtkFiltersGeneral
-    vtkFiltersGeometry
-    vtkFiltersModeling
-    vtkIOImage
-    vtkIOXML
-    vtkImagingCore
-    vtkImagingStatistics
-    vtkRenderingCore
-    vtkRenderingOpenGL
-    vtkRenderingVolume
-    vtkRenderingVolumeOpenGL
-    vtkInteractionStyle
-  )
-  include(${VTK_USE_FILE})
-endif()
-=======
 find_package(VTK COMPONENTS
   vtkFiltersGeometry
   vtkFiltersModeling
@@ -43,7 +15,6 @@ find_package(VTK COMPONENTS
   vtksys
 )
 include(${VTK_USE_FILE})
->>>>>>> upstream/4.1.0+dfsg+1
 
 add_executable(Medical1 MACOSX_BUNDLE Medical1.cxx)
 add_executable(Medical2 MACOSX_BUNDLE Medical2.cxx)
@@ -63,33 +34,6 @@ target_link_libraries(GenerateCubesFromLabels ${VTK_LIBRARIES})
 if(BUILD_TESTING)
   if(vtkTestingRendering_LOADED)
     ######## Regression Testing ########
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 4.0b
-    set(KIT MedicalExamples)
-    set(MyTests TestMedical1.cxx TestMedical2.cxx TestMedical3.cxx TestMedical4.cxx)
-
-    include(vtkTestingObjectFactory)
-
-    add_executable(${KIT}CxxTests ${KIT}CxxTests.cxx ${MyTests})
-    target_link_libraries(${KIT}CxxTests ${VTK_LIBRARIES})
-
-      if (VTK_DATA_ROOT)
-        add_test(NAME ${KIT}-Medical1 COMMAND ${KIT}CxxTests
-          TestMedical1 ${VTK_DATA_ROOT}/Data/headsq/quarter)
-        add_test(NAME ${KIT}-Medical2 COMMAND ${KIT}CxxTests
-          TestMedical2 ${VTK_DATA_ROOT}/Data/headsq/quarter)
-        add_test(NAME ${KIT}-Medical3 COMMAND ${KIT}CxxTests
-          TestMedical3 ${VTK_DATA_ROOT}/Data/headsq/quarter)
-        add_test(NAME ${KIT}-Medical4 COMMAND ${KIT}CxxTests
-          TestMedical4 ${VTK_DATA_ROOT}/Data/headsq/quarter)
-      endif()
-<<<<<<< HEAD
-=======
-=======
->>>>>>> upstream/4.1.0+dfsg+1
     set(vtk-example MedicalExamples)
     set(TestMedical1_ARGS ${VTK_TEST_DATA_DIR}/Data/headsq/quarter)
     set(TestMedical2_ARGS ${VTK_TEST_DATA_DIR}/Data/headsq/quarter)

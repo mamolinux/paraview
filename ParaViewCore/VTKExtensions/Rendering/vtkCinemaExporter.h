@@ -12,28 +12,30 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkCinemaExporter - Exports a view as a Cinema database.
-//
-// .SECTION Description
-// Specifies and runs a Python script which uses pv_introspect.py to generate
-// images from a set of parameters of the different elements in a pipeline for
-// later visualization. Takes different options from pqCinemaTrackSelection and
-// pqExportViewSelection as strings to be included in the script.
+/**
+ * @class   vtkCinemaExporter
+ * @brief   Exports a view as a Cinema database.
+ *
+ *
+ * Specifies and runs a Python script which uses pv_introspect.py to generate
+ * images from a set of parameters of the different elements in a pipeline for
+ * later visualization. Takes different options from pqCinemaTrackSelection and
+ * pqExportViewSelection as strings to be included in the script.
+*/
+
 #ifndef vtkCinemaExporter_h
 #define vtkCinemaExporter_h
-
 
 #include "vtkExporter.h"
 #include "vtkPVVTKExtensionsRenderingModule.h" // needed for export macro
 
-
-class  VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkCinemaExporter : public vtkExporter
+class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkCinemaExporter : public vtkExporter
 {
 public:
   static vtkCinemaExporter* New();
-  vtkTypeMacro(vtkCinemaExporter,vtkExporter);
+  vtkTypeMacro(vtkCinemaExporter, vtkExporter);
 
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   vtkSetStringMacro(FileName);
   vtkGetStringMacro(FileName);
@@ -51,7 +53,7 @@ protected:
   vtkCinemaExporter();
   ~vtkCinemaExporter();
 
-  void WriteData();
+  void WriteData() VTK_OVERRIDE;
 
   /////////////////////////////////////////////////////////////////////////////
 
@@ -71,11 +73,8 @@ private:
   /// initializes it if required.
   bool checkInterpreterInitialization();
 
-  /// @{
-  /// @brief Not implemented
-  vtkCinemaExporter(const vtkCinemaExporter&); // Not implemented
-  void operator=(const vtkCinemaExporter&); // Not implemented
-  /// @}
+  vtkCinemaExporter(const vtkCinemaExporter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkCinemaExporter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

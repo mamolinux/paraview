@@ -17,17 +17,18 @@ set (GenericVolumeCxxTests
   TestGPURayCastFourComponentsMinIP.cxx
   TestGPURayCastFourComponentsMIP.cxx
   TestGPURayCastMapperBenchmark.cxx
-  TestGPURayCastMapperSampleDistance.cxx
   TestGPURayCastMIPBinaryMask.cxx
   TestGPURayCastMIPToComposite.cxx
   TestGPURayCastNearestDataTypesMIP.cxx
   TestGPURayCastPerspectiveParallel.cxx
+  TestGPURayCastVolumeOrientation.cxx
   TestGPURayCastVolumeUpdate.cxx
   TestGPUVolumeRayCastMapper.cxx
   TestMinIntensityRendering.cxx
   TestProjectedTetrahedra.cxx
   TestSmartVolumeMapper.cxx
   TestSmartVolumeMapperWindowLevel.cxx
+  TestGPURayCastCompositeBinaryMask1.cxx
   )
 
 # These tests are built for the OpenGL backend
@@ -52,20 +53,40 @@ endif()
 
 # These tests are only built for the OpenGL2 backend
 set (VolumeOpenGL2CxxTests
+  TestGPURayCastAverageIP.cxx
+  TestGPURayCastBlendModes.cxx
   TestGPURayCastCameraInside.cxx
+  TestGPURayCastCameraInsideClipping.cxx
   TestGPURayCastCameraInsideSmallSpacing.cxx
+  TestGPURayCastCameraInsideTransformation.cxx
   TestGPURayCastCellData.cxx
   TestGPURayCastClipping.cxx
-  TestGPURayCastClippingUserTransform.cxx
   TestGPURayCastClippingPolyData.cxx
+  TestGPURayCastClippingUserTransform.cxx
+  TestGPURayCastDependentComponentsLightParameters.cxx
+  TestGPURayCastDepthPeeling.cxx
+  TestGPURayCastDepthPeelingBlendModes.cxx
+  TestGPURayCastDepthPeelingOpaque.cxx
+  TestGPURayCastDepthPeelingTransVol.cxx
+  TestGPURayCastFourComponentsAdditive.cxx
+  TestGPURayCastFourComponentsAverage.cxx
   TestGPURayCastFourComponentsDependentGradient.cxx
   TestGPURayCastGradientOpacity.cxx
   TestGPURayCastGradientOpacityLight.cxx
+  TestGPURayCastImageSampleXY.cxx
+  TestGPURayCastIndependentComponentsLightParameters.cxx
+  TestGPURayCastIndependentVectorMode.cxx
+  TestGPURayCastJittering.cxx
+  TestGPURayCastJitteringCustom.cxx
+  TestGPURayCastLargeColorTransferFunction.cxx
+  TestGPURayCastMapperSampleDistance.cxx
   TestGPURayCastPositionalLights.cxx
   TestGPURayCastReleaseResources.cxx
   TestGPURayCastRenderDepthToImage.cxx
   TestGPURayCastRenderDepthToImage2.cxx
   TestGPURayCastRenderToTexture.cxx
+  TestGPURayCastTextureStreaming.cxx
+  TestGPURayCastThreeComponentsAdditive.cxx
   TestGPURayCastThreeComponentsIndependent.cxx
   TestGPURayCastTwoComponentsDependent.cxx
   TestGPURayCastTwoComponentsDependentGradient.cxx
@@ -73,11 +94,14 @@ set (VolumeOpenGL2CxxTests
   TestGPURayCastTwoComponentsIndependent.cxx
   TestGPURayCastVolumeDepthPass.cxx
   TestGPURayCastVolumeLightKit.cxx
+  TestGPURayCastVolumePicking.cxx
   TestGPURayCastVolumePolyData.cxx
   TestGPURayCastVolumeRotation.cxx
   TestGPURayCastVolumeScale.cxx
+  TestMultiBlockMapper.cxx
+  TestProjectedTetrahedraOffscreen.cxx
   TestProjectedTetrahedraTransform.cxx
-  TestGPURayCastVolumePicking.cxx
+  TestRemoveVolumeNonCurrentContext.cxx
   )
 
 # everyone gets these tests
@@ -102,10 +126,6 @@ endif ()
 vtk_add_test_cxx(${vtk-module}CxxTests tests
   ${VolumeOpenGLCxxTests}
   )
-<<<<<<< HEAD
->>>>>>> upstream/4.1.0
-=======
->>>>>>> upstream/4.1.0+dfsg+1
 
 vtk_test_cxx_executable(${vtk-module}CxxTests tests
   RENDERING_FACTORY
