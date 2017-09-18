@@ -38,27 +38,26 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <vtkSmartPointer.h>
 #include <vtksys/SystemTools.hxx>
 
-#include <vtkSMProxy.h>
-#include <vtkSMProperty.h>
-#include <vtkSMDoubleRangeDomain.h>
 #include <pqPipelineFilter.h>
 #include <pqScalarValueListPropertyWidget.h>
+#include <vtkSMDoubleRangeDomain.h>
+#include <vtkSMProperty.h>
+#include <vtkSMProxy.h>
 
 #include "ui_pqCinemaTrack.h"
 
-//widget and state for a cinema property track
+// widget and state for a cinema property track
 
 //-----------------------------------------------------------------------------
 pqCinemaTrack::pqCinemaTrack(
-  QWidget *parentObject, Qt::WindowFlags parentFlags,
-  pqPipelineFilter* filter)
-: QWidget(parentObject, parentFlags)
-, Track(new Ui::CinemaTrack())
-, valsWidget(NULL)
+  QWidget* parentObject, Qt::WindowFlags parentFlags, pqPipelineFilter* filter)
+  : QWidget(parentObject, parentFlags)
+  , Track(new Ui::CinemaTrack())
+  , valsWidget(NULL)
 {
   this->Track->setupUi(this);
 
-  vtkSMProxy *prox = filter->getProxy();
+  vtkSMProxy* prox = filter->getProxy();
   std::string vtkClassName = prox->GetVTKClassName();
 
   // only the following are currently supported by cinema
@@ -82,17 +81,14 @@ pqCinemaTrack::pqCinemaTrack(
   vtkSMProperty* prop = prox->GetProperty(tags.first.c_str());
   if (prop)
   {
-    vtkSMDoubleRangeDomain* dom = vtkSMDoubleRangeDomain::SafeDownCast(prop->GetDomain(tags.second.c_str()));
+    vtkSMDoubleRangeDomain* dom =
+      vtkSMDoubleRangeDomain::SafeDownCast(prop->GetDomain(tags.second.c_str()));
 
     if (dom)
-      {
+    {
       this->Track->label->setText(filter->getSMName());
-      this->Track->chbIncludeTrack->setEnabled(true);
-      this->Track->chbIncludeTrack->setChecked(false);
-      QObject::connect(this->Track->chbIncludeTrack, SIGNAL(toggled(bool)),
-                       this, SLOT(toggleTrack(bool)));
 
-      pqScalarValueListPropertyWidget *vals = new pqScalarValueListPropertyWidget(prop, prox, this);
+      pqScalarValueListPropertyWidget* vals = new pqScalarValueListPropertyWidget(prop, prox, this);
       vals->setRangeDomain(dom);
       vals->setEnabled(false);
       vals->setMinimumHeight(100);
@@ -100,8 +96,9 @@ pqCinemaTrack::pqCinemaTrack(
       vals->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
       this->layout()->addWidget(vals);
       this->valsWidget = vals;
-      }
+      this->valsWidget->setEnabled(true);
     }
+  }
 };
 
 //-----------------------------------------------------------------------------
@@ -110,17 +107,9 @@ pqCinemaTrack::~pqCinemaTrack()
 }
 
 //-----------------------------------------------------------------------------
-void pqCinemaTrack::toggleTrack(bool checked)
-{
-  this->valsWidget->setEnabled(checked);
-}
-
-//-----------------------------------------------------------------------------
 bool pqCinemaTrack::explore() const
 {
-  return (this->Track->chbIncludeTrack->isChecked() &&
-          this->valsWidget &&
-          !this->valsWidget->scalars().isEmpty());
+  return (this->valsWidget && !this->valsWidget->scalars().isEmpty());
 }
 
 //-----------------------------------------------------------------------------
@@ -136,7 +125,7 @@ QString pqCinemaTrack::filterName() const
 }
 
 //-----------------------------------------------------------------------------
-void pqCinemaTrack::setFilterName(QString const & name)
+void pqCinemaTrack::setFilterName(QString const& name)
 {
   this->Track->label->setText(name);
 }

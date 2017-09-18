@@ -63,8 +63,8 @@ public:
   explicit pqEventRecorder(QObject *parent = 0);
   ~pqEventRecorder();
 
-  void setContinuousFlush(bool value);
   bool continuousFlush() const;
+  bool recordInteractionTimings() const;
 
   void setFile(QIODevice* file);
   QIODevice* file() const;
@@ -105,12 +105,31 @@ public slots:
   // Connection signal into the correct slots
   void check(bool value);
 
+  // Set the continuous flush value
+  // and connect/disconnect the current observer with
+  // this recorder
+  // If true, events are written on file as soon
+  // as they are recorded.
+  // False by default
+  void setContinuousFlush(bool value);
+
+  // Set the record interaction timings value
+  // and pass it to current active translator
+  // if any.
+  // When set to true user's pause between interaction events
+  // are recorded and thus will be reproduced during playback.
+  // When enabled, timing starts to be recorded only after the
+  // next recorded event.
+  // False by default
+  void setRecordInteractionTimings(bool value);
+
 protected:
   pqEventObserver*    ActiveObserver;
   pqEventTranslator*  ActiveTranslator;
   QIODevice*          File;
 
   bool                ContinuousFlush;
+  bool                RecordInteractionTimings;
   QTextStream         Stream;
 };
 

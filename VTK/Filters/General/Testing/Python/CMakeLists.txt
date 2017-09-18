@@ -7,10 +7,14 @@ vtk_add_test_python(
   TestCurvatures.py
   TestDeformPointSet.py
   TestDiscreteMarchingCubes.py
+  TestDiscreteMarchingCubesAdjacentScalars.py
   TestGraphLayoutFilter.py
   TestMultiBlockStreamer.py
+  TestMultiBlockFromTimeSeries.py
+  TestPointConnectivityFilter.py
   TestRectilinearGridToTetrahedra.py
   TestSplineFilter.py
+  TestSynchronizeTimeFilter.py,NO_OUTPUT,NO_VALID
   WarpToImage.py
   blankGrid.py
   clipComb.py

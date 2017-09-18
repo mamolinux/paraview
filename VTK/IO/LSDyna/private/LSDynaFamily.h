@@ -75,15 +75,15 @@ public:
   ~LSDynaFamily();
 
   struct LSDynaFamilySectionMark
-    {
+  {
     vtkIdType FileNumber;
     vtkIdType Offset;
-    };
+  };
 
-  void SetDatabaseDirectory( std::string dd );
+  void SetDatabaseDirectory( const std::string& dd );
   std::string GetDatabaseDirectory();
 
-  void SetDatabaseBaseName( std::string bn );
+  void SetDatabaseBaseName( const std::string& bn );
   std::string GetDatabaseBaseName();
 
   int ScanDatabaseDirectory();
@@ -122,15 +122,15 @@ public:
     LSDynaFamilySectionMark Marks[NumberOfSectionTypes];
 
     LSDynaFamilyAdaptLevel()
-      {
+    {
       LSDynaFamilySectionMark mark;
       mark.FileNumber = 0;
       mark.Offset = 0;
       for ( int i=0; i<LSDynaFamily::NumberOfSectionTypes; ++i )
-        {
+      {
         this->Marks[i] = mark;
-        }
       }
+    }
   };
 
   static const char* SectionTypeNames[];
@@ -153,7 +153,7 @@ public:
   //Description:
   //Setup reading of a number of words to be split across multiple
   //bufferChunk. This is used to read really large buffer sections
-  //in more reasonable sizes. The paramters are used to specify the total buffer
+  //in more reasonable sizes. The parameters are used to specify the total buffer
   //size. The buffer size will always be evenly divisable by numComps and total
   //word size of all buffers will be numTuples*numComps
   vtkIdType InitPartialChunkBuffering(const vtkIdType& numTuples, const vtkIdType& numComps );
@@ -263,57 +263,57 @@ protected:
 
 //-----------------------------------------------------------------------------
 inline char* LSDynaFamily::GetNextWordAsChars()
-  {
+{
   if ( this->ChunkWord >= this->ChunkValid ) fprintf( stderr, "Read char past end of buffer\n" );
   return (char*) (&this->Chunk[ (this->ChunkWord++)*this->WordSize ]);
-  }
+}
 
 //-----------------------------------------------------------------------------
 inline double LSDynaFamily::GetNextWordAsFloat()
-  {
+{
   if ( this->ChunkWord >= this->ChunkValid ) fprintf( stderr, "Read float past end of buffer\n" );
   switch (this->WordSize)
-    {
+  {
   case 4:
-    {
+  {
     vtkTypeFloat32 value;
     memcpy(&value, &this->Chunk[ this->ChunkWord++ << 2 ], sizeof(value));
     return value;
-    }
+  }
   case 8:
   default:
-    {
+  {
     vtkTypeFloat64 value;
     memcpy(&value, &this->Chunk[ this->ChunkWord++ << 3 ], sizeof(value));
     return value;
-    }
-    }
   }
+  }
+}
 
 //-----------------------------------------------------------------------------
 inline vtkIdType LSDynaFamily::GetNextWordAsInt()
-  {
+{
   if ( this->ChunkWord >= this->ChunkValid )
-    {
+  {
     fprintf( stderr, "Read int past end of buffer\n" );
-    }
+  }
   switch (this->WordSize)
-    {
+  {
   case 4:
-    {
+  {
     vtkTypeInt32 value;
     memcpy(&value, &this->Chunk[ this->ChunkWord++ << 2 ], sizeof(value));
     return value;
-    }
+  }
   case 8:
   default:
-    {
+  {
     vtkIdType value;
     memcpy(&value, &this->Chunk[ this->ChunkWord++ << 3 ], sizeof(value));
     return value;
-    }
-    }
   }
+  }
+}
 
 //-----------------------------------------------------------------------------
 template<typename T>

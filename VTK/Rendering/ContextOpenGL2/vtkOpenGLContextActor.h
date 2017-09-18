@@ -12,11 +12,14 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOpenGLContextActor - provides a vtkProp derived object.
-// .SECTION Description
-// This object provides the entry point for the vtkContextScene to be rendered
-// in a vtkRenderer. Uses the RenderOverlay pass to render the 2D
-// vtkContextScene.
+/**
+ * @class   vtkOpenGLContextActor
+ * @brief   provides a vtkProp derived object.
+ *
+ * This object provides the entry point for the vtkContextScene to be rendered
+ * in a vtkRenderer. Uses the RenderOverlay pass to render the 2D
+ * vtkContextScene.
+*/
 
 #ifndef vtkOpenGLContextActor_h
 #define vtkOpenGLContextActor_h
@@ -27,32 +30,35 @@
 class VTKRENDERINGCONTEXTOPENGL2_EXPORT vtkOpenGLContextActor : public vtkContextActor
 {
 public:
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
   vtkTypeMacro(vtkOpenGLContextActor, vtkContextActor);
 
   static vtkOpenGLContextActor* New();
 
-  // Description:
-  // Release any graphics resources that are being consumed by this actor.
-  // The parameter window could be used to determine which graphic
-  // resources to release.
-  virtual void ReleaseGraphicsResources(vtkWindow *window);
+  /**
+   * Release any graphics resources that are being consumed by this actor.
+   * The parameter window could be used to determine which graphic
+   * resources to release.
+   */
+  void ReleaseGraphicsResources(vtkWindow *window) VTK_OVERRIDE;
 
-  // Description:
-  // We only render in the overlay for the context scene.
-  virtual int RenderOverlay(vtkViewport *viewport);
+  /**
+   * We only render in the overlay for the context scene.
+   */
+  int RenderOverlay(vtkViewport *viewport) VTK_OVERRIDE;
 
 protected:
   vtkOpenGLContextActor();
-  ~vtkOpenGLContextActor();
+  ~vtkOpenGLContextActor() VTK_OVERRIDE;
 
-  // Description:
-  // Initialize the actor - right now we just decide which device to initialize.
-  void Initialize(vtkViewport* viewport);
+  /**
+   * Initialize the actor - right now we just decide which device to initialize.
+   */
+  void Initialize(vtkViewport* viewport) VTK_OVERRIDE;
 
 private:
-  vtkOpenGLContextActor(const vtkOpenGLContextActor&);  // Not implemented.
-  void operator=(const vtkOpenGLContextActor&);  // Not implemented.
+  vtkOpenGLContextActor(const vtkOpenGLContextActor&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLContextActor&) VTK_DELETE_FUNCTION;
 };
 
 #endif

@@ -12,12 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPLinearExtrusionFilter - Subclass that handles piece invariance.
-// .SECTION Description
-// vtkPLinearExtrusionFilter is a parallel version of vtkLinearExtrusionFilter.
-
-// .SECTION See Also
-// vtkLinearExtrusionFilter
+/**
+ * @class   vtkPLinearExtrusionFilter
+ * @brief   Subclass that handles piece invariance.
+ *
+ * vtkPLinearExtrusionFilter is a parallel version of vtkLinearExtrusionFilter.
+ *
+ * @sa
+ * vtkLinearExtrusionFilter
+*/
 
 #ifndef vtkPLinearExtrusionFilter_h
 #define vtkPLinearExtrusionFilter_h
@@ -29,10 +32,11 @@ class VTKFILTERSPARALLEL_EXPORT vtkPLinearExtrusionFilter : public vtkLinearExtr
 {
 public:
   vtkTypeMacro(vtkPLinearExtrusionFilter,vtkLinearExtrusionFilter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Create an object with PieceInvariant off.
+  /**
+   * Create an object with PieceInvariant off.
+   */
   static vtkPLinearExtrusionFilter *New();
 
   // To get piece invariance, this filter has to request an
@@ -47,15 +51,15 @@ public:
 
 protected:
   vtkPLinearExtrusionFilter();
-  ~vtkPLinearExtrusionFilter() {}
+  ~vtkPLinearExtrusionFilter() VTK_OVERRIDE {}
 
-  virtual int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
-  virtual int RequestUpdateExtent(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
+  int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *) VTK_OVERRIDE;
+  int RequestUpdateExtent(vtkInformation *, vtkInformationVector **, vtkInformationVector *) VTK_OVERRIDE;
 
   int PieceInvariant;
 private:
-  vtkPLinearExtrusionFilter(const vtkPLinearExtrusionFilter&);  // Not implemented.
-  void operator=(const vtkPLinearExtrusionFilter&);  // Not implemented.
+  vtkPLinearExtrusionFilter(const vtkPLinearExtrusionFilter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPLinearExtrusionFilter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

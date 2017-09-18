@@ -12,13 +12,16 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXMLGenericDataObjectReader - Read any type of vtk data object
-// .SECTION Description
-// vtkXMLGenericDataObjectReader reads any type of vtk data object encoded
-// in XML format.
-
-// .SECTION See Also
-// vtkGenericDataObjectReader
+/**
+ * @class   vtkXMLGenericDataObjectReader
+ * @brief   Read any type of vtk data object
+ *
+ * vtkXMLGenericDataObjectReader reads any type of vtk data object encoded
+ * in XML format.
+ *
+ * @sa
+ * vtkGenericDataObjectReader
+*/
 
 #ifndef vtkXMLGenericDataObjectReader_h
 #define vtkXMLGenericDataObjectReader_h
@@ -39,20 +42,25 @@ class VTKIOXML_EXPORT vtkXMLGenericDataObjectReader : public vtkXMLDataReader
 {
 public:
   vtkTypeMacro(vtkXMLGenericDataObjectReader,vtkXMLDataReader);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
   static vtkXMLGenericDataObjectReader *New();
 
-  // Description:
-  // Get the reader's output.
+  //@{
+  /**
+   * Get the reader's output.
+   */
   vtkDataObject *GetOutput();
   vtkDataObject *GetOutput(int idx);
+  //@}
 
-  // Description:
-  // Get the output as various concrete types. This method is typically used
-  // when you know exactly what type of data is being read.  Otherwise, use
-  // the general GetOutput() method. If the wrong type is used NULL is
-  // returned.  (You must also set the filename of the object prior to
-  // getting the output.)
+  //@{
+  /**
+   * Get the output as various concrete types. This method is typically used
+   * when you know exactly what type of data is being read.  Otherwise, use
+   * the general GetOutput() method. If the wrong type is used NULL is
+   * returned.  (You must also set the filename of the object prior to
+   * getting the output.)
+   */
   vtkHierarchicalBoxDataSet *GetHierarchicalBoxDataSetOutput();
   vtkHyperOctree *GetHyperOctreeOutput();
   vtkImageData *GetImageDataOutput();
@@ -61,50 +69,56 @@ public:
   vtkRectilinearGrid *GetRectilinearGridOutput();
   vtkStructuredGrid *GetStructuredGridOutput();
   vtkUnstructuredGrid *GetUnstructuredGridOutput();
+  //@}
 
-  // Description:
-  // Overridden method.
-  vtkIdType GetNumberOfPoints();
+  /**
+   * Overridden method.
+   */
+  vtkIdType GetNumberOfPoints() VTK_OVERRIDE;
 
-  // Description:
-  // Overridden method.
-  vtkIdType GetNumberOfCells();
+  /**
+   * Overridden method.
+   */
+  vtkIdType GetNumberOfCells() VTK_OVERRIDE;
 
-  // Description:
-  // Overridden method. Not Used. Delegated.
-  void SetupEmptyOutput();
+  /**
+   * Overridden method. Not Used. Delegated.
+   */
+  void SetupEmptyOutput() VTK_OVERRIDE;
 
-  // Description:
-  // This method can be used to find out the type of output expected without
-  // needing to read the whole file.
+  /**
+   * This method can be used to find out the type of output expected without
+   * needing to read the whole file.
+   */
   virtual int ReadOutputType(const char *name, bool &parallel);
 
 protected:
   vtkXMLGenericDataObjectReader();
-  ~vtkXMLGenericDataObjectReader();
+  ~vtkXMLGenericDataObjectReader() VTK_OVERRIDE;
 
-  // Description:
-  // Overridden method. Not used. Return "vtkDataObject".
-  const char* GetDataSetName();
+  /**
+   * Overridden method. Not used. Return "vtkDataObject".
+   */
+  const char* GetDataSetName() VTK_OVERRIDE;
 
 
-  virtual int RequestDataObject(vtkInformation *, vtkInformationVector **,
-                                vtkInformationVector *);
-  virtual int RequestInformation(vtkInformation *, vtkInformationVector **,
-                                 vtkInformationVector *);
+  int RequestDataObject(vtkInformation *, vtkInformationVector **,
+                                vtkInformationVector *) VTK_OVERRIDE;
+  int RequestInformation(vtkInformation *, vtkInformationVector **,
+                                 vtkInformationVector *) VTK_OVERRIDE;
   virtual int RequestUpdateExtent(vtkInformation *request,
                                   vtkInformationVector **inputVector,
                                   vtkInformationVector *outputVector);
 
-  virtual int RequestData(vtkInformation *, vtkInformationVector **,
-                          vtkInformationVector *);
-  virtual int FillOutputPortInformation(int, vtkInformation *);
+  int RequestData(vtkInformation *, vtkInformationVector **,
+                          vtkInformationVector *) VTK_OVERRIDE;
+  int FillOutputPortInformation(int, vtkInformation *) VTK_OVERRIDE;
 
   vtkXMLReader *Reader; // actual reader
 
 private:
-  vtkXMLGenericDataObjectReader(const vtkXMLGenericDataObjectReader&);  // Not implemented.
-  void operator=(const vtkXMLGenericDataObjectReader&);  // Not implemented.
+  vtkXMLGenericDataObjectReader(const vtkXMLGenericDataObjectReader&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXMLGenericDataObjectReader&) VTK_DELETE_FUNCTION;
 };
 
 #endif

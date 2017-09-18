@@ -33,14 +33,16 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define pqImageOutputInfo_h
 
 #include "pqComponentsModule.h"
+#include <QScopedPointer>
 #include <QString>
 #include <QStringList>
 #include <QWidget>
-#include <QScopedPointer>
-
 
 class pqView;
-namespace Ui { class ImageOutputInfo; }
+namespace Ui
+{
+class ImageOutputInfo;
+}
 
 class PQCOMPONENTS_EXPORT pqImageOutputInfo : public QWidget
 {
@@ -48,8 +50,8 @@ class PQCOMPONENTS_EXPORT pqImageOutputInfo : public QWidget
 
 public:
   pqImageOutputInfo(QWidget* parent_ = NULL);
-  pqImageOutputInfo(QWidget* parentObject, Qt::WindowFlags parentFlags,
-    pqView* view, QString& viewName);
+  pqImageOutputInfo(
+    QWidget* parentObject, Qt::WindowFlags parentFlags, pqView* view, QString& viewName);
 
   ~pqImageOutputInfo();
 
@@ -61,27 +63,40 @@ public:
   void showFrequencyInput();
   void hideFitToScreen();
   void showFitToScreen();
+  void hideMagnification();
+  void showMagnification();
+  void hideFilenameDetails();
+  void showFilenameDetails();
   int getWriteFrequency();
   bool fitToScreen();
   int getMagnification();
+  bool getComposite();
+  bool getUseFloatValues();
+  bool getNoValues();
 
-  /// Remove or add options depending on whether cinema is visible
-  /// and specA should be supported.
-  void setCinemaVisible(bool status, bool specASupport = true);
+  /**
+  * Remove or add options depending on whether cinema is visible.
+  */
+  void setCinemaVisible(bool status);
   const QString getCameraType();
   double getPhi();
   double getTheta();
+  double getRoll();
+  QString getTrackObjectName();
   void setView(pqView* const view);
+
+signals:
+  void compositeChanged(bool checked);
 
 public slots:
   void updateImageFileName();
   void updateImageFileNameExtension(const QString&);
   void updateCinemaType(const QString&);
+  void updateComposite(int);
+  void endisAbleDirectFloat(int);
 
 private:
-
-  void initialize(Qt::WindowFlags parentFlags, pqView* view,
-    QString const & viewName);
+  void initialize(Qt::WindowFlags parentFlags, pqView* view, QString const& viewName);
 
   void updateSpherical();
 

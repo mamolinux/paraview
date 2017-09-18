@@ -12,11 +12,14 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPVPlane - extends vtkPlane to add Offset parameter.
-// .SECTION Description
-// vtkPVPlane adds an offset setting to vtkPlane.
-// This offset is used together with normal and origin when
-// setting parameters on the represented object.
+/**
+ * @class   vtkPVPlane
+ * @brief   extends vtkPlane to add Offset parameter.
+ *
+ * vtkPVPlane adds an offset setting to vtkPlane.
+ * This offset is used together with normal and origin when
+ * setting parameters on the represented object.
+*/
 
 #ifndef vtkPVPlane_h
 #define vtkPVPlane_h
@@ -29,36 +32,43 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPVPlane : public vtkPlane
 public:
   static vtkPVPlane* New();
   vtkTypeMacro(vtkPVPlane, vtkPlane);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // The origin is shifted in the direction of the normal
-  // by the offset.
+  //@{
+  /**
+   * The origin is shifted in the direction of the normal
+   * by the offset.
+   */
   vtkSetMacro(Offset, double);
   vtkGetMacro(Offset, double);
+  //@}
 
-  // Description:
-  // Set/Get a transformation to apply to input points before
-  // executing the implicit function.
-  virtual void SetTransform(vtkAbstractTransform*);
-  virtual void SetTransform(const double elements[16])
-    {  this->Superclass::SetTransform(elements); }
+  /**
+   * Set/Get a transformation to apply to input points before
+   * executing the implicit function.
+   */
+  virtual void SetTransform(vtkAbstractTransform*) VTK_OVERRIDE;
+  virtual void SetTransform(const double elements[16]) VTK_OVERRIDE
+  {
+    this->Superclass::SetTransform(elements);
+  }
 
-  // Description:
-  // Evaluate function at position x-y-z and return value.  You should
-  // generally not call this method directly, you should use
-  // FunctionValue() instead.  This method must be implemented by
-  // any derived class.
-  virtual double EvaluateFunction(double x[3]);
-  double EvaluateFunction(double x, double y, double z)
-    { return this->Superclass::EvaluateFunction(x, y, z); }
+  /**
+   * Evaluate function at position x-y-z and return value.  You should
+   * generally not call this method directly, you should use
+   * FunctionValue() instead.  This method must be implemented by
+   * any derived class.
+   */
+  using Superclass::EvaluateFunction;
+  virtual double EvaluateFunction(double x[3]) VTK_OVERRIDE;
 
-  // Description:
-  // Evaluate function gradient at position x-y-z and pass back vector.
-  // You should generally not call this method directly, you should use
-  // FunctionGradient() instead.  This method must be implemented by
-  // any derived class.
-  virtual void EvaluateGradient(double x[3], double g[3]);
+  /**
+   * Evaluate function gradient at position x-y-z and pass back vector.
+   * You should generally not call this method directly, you should use
+   * FunctionGradient() instead.  This method must be implemented by
+   * any derived class.
+   */
+  virtual void EvaluateGradient(double x[3], double g[3]) VTK_OVERRIDE;
 
 protected:
   vtkPVPlane();
@@ -68,9 +78,8 @@ protected:
   vtkPlane* Plane;
 
 private:
-  vtkPVPlane(const vtkPVPlane&); // Not implemented
-  void operator=(const vtkPVPlane&); // Not implemented
-
+  vtkPVPlane(const vtkPVPlane&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPVPlane&) VTK_DELETE_FUNCTION;
 };
 
 #endif

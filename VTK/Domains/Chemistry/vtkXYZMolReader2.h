@@ -12,13 +12,16 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXYZMolReader2 - read Molecular Data files
-// .SECTION Description
-// vtkXYZMolReader2 is a source object that reads Molecule files
-// The reader will detect multiple timesteps in an XYZ molecule file.
-//
-// .SECTION Thanks
-// Dr. Jean M. Favre who developed and contributed this class
+/**
+ * @class   vtkXYZMolReader2
+ * @brief   read Molecular Data files
+ *
+ * vtkXYZMolReader2 is a source object that reads Molecule files
+ * The reader will detect multiple timesteps in an XYZ molecule file.
+ *
+ * @par Thanks:
+ * Dr. Jean M. Favre who developed and contributed this class
+*/
 
 #ifndef vtkXYZMolReader2_h
 #define vtkXYZMolReader2_h
@@ -37,37 +40,43 @@ class VTKDOMAINSCHEMISTRY_EXPORT vtkXYZMolReader2 : public vtkMoleculeAlgorithm
 public:
   static vtkXYZMolReader2 *New();
   vtkTypeMacro(vtkXYZMolReader2,vtkMoleculeAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get/Set the output (vtkMolecule) that the reader will fill
+  //@{
+  /**
+   * Get/Set the output (vtkMolecule) that the reader will fill
+   */
   vtkMolecule *GetOutput();
-  void SetOutput(vtkMolecule *);
+  void SetOutput(vtkMolecule *) VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // Get/Set the name of the XYZ Molecule file
+  //@{
+  /**
+   * Get/Set the name of the XYZ Molecule file
+   */
   vtkSetStringMacro(FileName);
   vtkGetStringMacro(FileName);
+  //@}
 
 protected:
   vtkXYZMolReader2();
-  ~vtkXYZMolReader2();
+  ~vtkXYZMolReader2() VTK_OVERRIDE;
 
   int RequestData(vtkInformation *, vtkInformationVector **,
-                  vtkInformationVector *);
+                  vtkInformationVector *) VTK_OVERRIDE;
   int RequestInformation(vtkInformation *, vtkInformationVector **,
-                  vtkInformationVector *);
+                  vtkInformationVector *) VTK_OVERRIDE;
 
   char *FileName;
-  std::vector<istream::pos_type> file_positions; // to store begining of each tstep
+  std::vector<istream::pos_type> file_positions; // to store beginning of each tstep
   std::vector<double> TimeSteps;
 
   int NumberOfTimeSteps;
   int NumberOfAtoms;
 
 private:
-  vtkXYZMolReader2(const vtkXYZMolReader2&);  // Not implemented.
-  void operator=(const vtkXYZMolReader2&);  // Not implemented.
+  vtkXYZMolReader2(const vtkXYZMolReader2&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXYZMolReader2&) VTK_DELETE_FUNCTION;
 };
 
 #endif

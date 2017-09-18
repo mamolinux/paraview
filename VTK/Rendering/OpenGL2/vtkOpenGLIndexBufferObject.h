@@ -31,18 +31,18 @@ class VTKRENDERINGOPENGL2_EXPORT vtkOpenGLIndexBufferObject :
 public:
   static vtkOpenGLIndexBufferObject *New();
   vtkTypeMacro(vtkOpenGLIndexBufferObject, vtkOpenGLBufferObject);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   // Sizes/offsets are all in bytes as OpenGL API expects them.
   size_t IndexCount; // Number of indices in the VBO
 
   // Description:
-  // used to create an IBO for triangle primatives
+  // used to create an IBO for triangle primitives
   size_t CreateTriangleIndexBuffer(vtkCellArray *cells,
      vtkPoints *points);
 
   // Description:
-  // used to create an IBO for triangle primatives
+  // used to create an IBO for triangle primitives
   static void AppendTriangleIndexBuffer(
     std::vector<unsigned int> &indexArray,
     vtkCellArray *cells,
@@ -54,7 +54,7 @@ public:
   size_t CreateTriangleLineIndexBuffer(vtkCellArray *cells);
 
   // Description:
-  // used to create an IBO for line primatives
+  // used to create an IBO for line primitives
   static void AppendLineIndexBuffer(
     std::vector<unsigned int> &indexArray,
     vtkCellArray *cells,
@@ -72,11 +72,11 @@ public:
     vtkIdType vertexOffset);
 
   // Description:
-  // used to create an IBO for primatives as points
+  // used to create an IBO for primitives as points
   size_t CreatePointIndexBuffer(vtkCellArray *cells);
 
   // Description:
-  // used to create an IBO for primatives as points
+  // used to create an IBO for primitives as points
   static void AppendPointIndexBuffer(
     std::vector<unsigned int> &indexArray,
     vtkCellArray *cells,
@@ -87,8 +87,18 @@ public:
   size_t CreateStripIndexBuffer(
     vtkCellArray *cells, bool wireframeTriStrips);
 
+  static void AppendStripIndexBuffer(
+    std::vector<unsigned int> &indexArray,
+    vtkCellArray *cells,
+    vtkIdType vertexOffset,  bool wireframeTriStrips);
+
   // Description:
   // special index buffer for polys wireframe with edge visibilityflags
+  static void AppendEdgeFlagIndexBuffer(
+    std::vector<unsigned int> &indexArray,
+    vtkCellArray *cells,
+    vtkIdType vertexOffset,  vtkDataArray *edgeflags);
+
   size_t CreateEdgeFlagIndexBuffer(
     vtkCellArray *cells, vtkDataArray *edgeflags);
 
@@ -102,16 +112,28 @@ public:
   //
   static void CreateCellSupportArrays(
     vtkCellArray *[4],
-    std::vector<unsigned int> &cellCellMap,
-    int representation);
+    std::vector<vtkIdType> &cellCellMap,
+    int representation,
+    vtkPoints *points);
+
+  // Description:
+  // used to create an IBO for cell Vertices as points
+  size_t CreateVertexIndexBuffer(vtkCellArray **cells);
+
+  // Description:
+  // used to create an IBO for primitives as points
+  static void AppendVertexIndexBuffer(
+    std::vector<unsigned int> &indexArray,
+    vtkCellArray **cells,
+    vtkIdType vertexOffset);
 
 protected:
   vtkOpenGLIndexBufferObject();
-  ~vtkOpenGLIndexBufferObject();
+  ~vtkOpenGLIndexBufferObject() VTK_OVERRIDE;
 
 private:
-  vtkOpenGLIndexBufferObject(const vtkOpenGLIndexBufferObject&); // Not implemented
-  void operator=(const vtkOpenGLIndexBufferObject&); // Not implemented
+  vtkOpenGLIndexBufferObject(const vtkOpenGLIndexBufferObject&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLIndexBufferObject&) VTK_DELETE_FUNCTION;
 };
 
 #endif

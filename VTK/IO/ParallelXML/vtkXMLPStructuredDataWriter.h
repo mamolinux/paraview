@@ -12,10 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXMLPStructuredDataWriter - Superclass for PVTK XML structured data writers.
-// .SECTION Description
-// vtkXMLPStructuredDataWriter provides PVTK XML writing functionality
-// that is common among all the parallel structured data formats.
+/**
+ * @class   vtkXMLPStructuredDataWriter
+ * @brief   Superclass for PVTK XML structured data writers.
+ *
+ * vtkXMLPStructuredDataWriter provides PVTK XML writing functionality
+ * that is common among all the parallel structured data formats.
+*/
 
 #ifndef vtkXMLPStructuredDataWriter_h
 #define vtkXMLPStructuredDataWriter_h
@@ -32,25 +35,25 @@ class VTKIOPARALLELXML_EXPORT vtkXMLPStructuredDataWriter : public vtkXMLPDataWr
 {
 public:
   vtkTypeMacro(vtkXMLPStructuredDataWriter,vtkXMLPDataWriter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkXMLPStructuredDataWriter();
-  ~vtkXMLPStructuredDataWriter();
+  ~vtkXMLPStructuredDataWriter() VTK_OVERRIDE;
 
   virtual vtkXMLStructuredDataWriter* CreateStructuredPieceWriter()=0;
-  void WritePrimaryElementAttributes(ostream &os, vtkIndent indent);
-  void WritePPieceAttributes(int index);
-  vtkXMLWriter* CreatePieceWriter(int index);
+  void WritePrimaryElementAttributes(ostream &os, vtkIndent indent) VTK_OVERRIDE;
+  void WritePPieceAttributes(int index) VTK_OVERRIDE;
+  vtkXMLWriter* CreatePieceWriter(int index) VTK_OVERRIDE;
 
-  virtual int WriteInternal();
+  int WriteInternal() VTK_OVERRIDE;
 
-  virtual void PrepareSummaryFile();
-  virtual int WritePiece(int index);
+  void PrepareSummaryFile() VTK_OVERRIDE;
+  int WritePiece(int index) VTK_OVERRIDE;
 
 private:
-  vtkXMLPStructuredDataWriter(const vtkXMLPStructuredDataWriter&);  // Not implemented.
-  void operator=(const vtkXMLPStructuredDataWriter&);  // Not implemented.
+  vtkXMLPStructuredDataWriter(const vtkXMLPStructuredDataWriter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXMLPStructuredDataWriter&) VTK_DELETE_FUNCTION;
 
   typedef std::map<int, std::vector<int> > ExtentsType;
   ExtentsType Extents;

@@ -34,14 +34,14 @@ class VTKRENDERINGOPENGL2_EXPORT vtkOpenGLBufferObject : public vtkObject
 public:
   static vtkOpenGLBufferObject *New();
   vtkTypeMacro(vtkOpenGLBufferObject, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   enum ObjectType
-    {
+  {
     ArrayBuffer,
     ElementArrayBuffer,
     TextureBuffer
-    };
+  };
 
   /** Get the type of the buffer object. */
   ObjectType GetType() const;
@@ -98,15 +98,15 @@ public:
 
 protected:
   vtkOpenGLBufferObject();
-  ~vtkOpenGLBufferObject();
+  ~vtkOpenGLBufferObject() VTK_OVERRIDE;
   bool  Dirty;
   std::string Error;
 
   bool UploadInternal(const void *buffer, size_t size, ObjectType objectType);
 
 private:
-  vtkOpenGLBufferObject(const vtkOpenGLBufferObject&); // Not implemented
-  void operator=(const vtkOpenGLBufferObject&); // Not implemented
+  vtkOpenGLBufferObject(const vtkOpenGLBufferObject&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLBufferObject&) VTK_DELETE_FUNCTION;
   struct Private;
   Private *Internal;
 };
@@ -117,10 +117,10 @@ inline bool vtkOpenGLBufferObject::Upload(
   vtkOpenGLBufferObject::ObjectType objectType)
 {
   if (array.empty())
-    {
+  {
     this->Error = "Refusing to upload empty array.";
     return false;
-    }
+  }
 
   return this->UploadInternal(&array[0],
             array.size() * sizeof(typename T::value_type),
@@ -133,10 +133,10 @@ inline bool vtkOpenGLBufferObject::Upload(
   vtkOpenGLBufferObject::ObjectType objectType)
 {
   if (!array)
-    {
+  {
     this->Error = "Refusing to upload empty array.";
     return false;
-    }
+  }
   return this->UploadInternal(array,
                               numElements * sizeof(T),
                               objectType);

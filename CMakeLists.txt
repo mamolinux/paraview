@@ -63,8 +63,16 @@ if (NOT BUILD_SHARED_LIBS)
 endif ()
 
 #-------------------------------------------------------------------------------
+set (ParaView_CMAKE_BINARY_DIR "${ParaView_BINARY_DIR}/CMake")
 set (ParaView_CMAKE_DIR "${ParaView_SOURCE_DIR}/CMake")
-set (CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${ParaView_CMAKE_DIR})
+
+#-------------------------------------------------------------------------------
+# Set up CMAKE_MODULE_PATH
+set (CMAKE_MODULE_PATH
+  ${CMAKE_MODULE_PATH}
+  ${ParaView_CMAKE_BINARY_DIR}
+  ${ParaView_CMAKE_DIR}
+)
 
 # Use the new version of the variable names for output of build process.
 # Make sure these are consistent with what VTK sets.
@@ -186,26 +194,20 @@ endif()
 #------------------------------------------------------------------------------
 # Define ParaView specific options.
 #------------------------------------------------------------------------------
-set(default_testing ON)
-if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.ExternalData/README.rst")
-  # Source tarball without the data, so turn off testing.
-  set(default_testing OFF)
-endif ()
-option(BUILD_TESTING "Build ParaView Testing" ${default_testing})
+option(BUILD_TESTING "Build ParaView Testing" OFF)
 option(BUILD_EXAMPLES "Build ParaView examples" OFF)
 option(BUILD_SHARED_LIBS "Build ParaView using shared libraries" ON)
 option(PARAVIEW_BUILD_QT_GUI "Enable ParaView Qt-based client" ON)
-option(PARAVIEW_USE_DAX "Build ParaView with Dax many-core filters" OFF)
+option(PARAVIEW_USE_VTKM "Build ParaView with VTKm many-core filters" OFF)
 option(PARAVIEW_USE_MPI "Enable MPI support for parallel computing" OFF)
-option(PARAVIEW_USE_PISTON "Build ParaView with Piston GPGPU filters" OFF)
 option(PARAVIEW_USE_OSPRAY "Build ParaView with OSPRay Ray Traced rendering" OFF)
+option(PARAVIEW_USE_OPENVR "Build ParaView with OpenVR rendering" OFF)
+set(VTK_OPENVR_OBJECT_FACTORY OFF
+    CACHE INTERNAL "ParaView requires the OpenVR factory be disabled" FORCE)
 option(PARAVIEW_USE_VISITBRIDGE "Build ParaView with VisIt readers." OFF)
 
 # Xdmf3 is not ON by default since it depends on Boost.
 option(PARAVIEW_ENABLE_XDMF3 "Enable Xdmf3 support (requires Boost)." OFF)
-
-# Enable CGNS support
-option(PARAVIEW_ENABLE_CGNS "Enable the CGNS file reader" OFF)
 
 if (UNIX)
   option(PARAVIEW_ENABLE_FFMPEG "Enable FFMPEG Support." OFF)
@@ -244,9 +246,16 @@ cmake_dependent_option(PARAVIEW_USE_QTWEBKIT
   "PARAVIEW_ENABLE_QT_SUPPORT" OFF)
 mark_as_advanced(PARAVIEW_USE_QTWEBKIT)
 
+# Add an option to enable using Qt Help, as needed.
+# Default is ON to enable integrated help/documentation.
+cmake_dependent_option(PARAVIEW_USE_QTHELP
+  "Use Qt Help infrastructure as needed." ON
+  "PARAVIEW_ENABLE_QT_SUPPORT" OFF)
+mark_as_advanced(PARAVIEW_USE_QTHELP)
+
 # This option controls the behavior of the build_help_project function.  If it is
 # on then the .qch file will be generated, if not then the function does nothing.
-cmake_dependent_option(PARAVIEW_ENABLE_EMBEDDED_DOCUMENTATION 
+cmake_dependent_option(PARAVIEW_ENABLE_EMBEDDED_DOCUMENTATION
        "Build the ParaView help menu documentation for ParaView and its plugins" ON
        "PARAVIEW_BUILD_QT_GUI" ON)
 mark_as_advanced(PARAVIEW_ENABLE_EMBEDDED_DOCUMENTATION)
@@ -382,27 +391,23 @@ if (UNIX AND NOT APPLE)
   set(VTK_BUILD_FORWARDING_EXECUTABLES TRUE)
 endif()
 
-# ParaViewWeb on Windows needs win32api which is not provided by default
-# For now the default behavior would be to disable it on Windows build
+set(paraview_web_default ON)
 if (WIN32)
-  set(PARAVIEW_ENABLE_WEB OFF CACHE BOOL "" FORCE)
-else()
-  cmake_dependent_option(PARAVIEW_ENABLE_WEB "Enable/Disable web support" ON
-    "PARAVIEW_ENABLE_PYTHON" OFF)
-endif()
+  include(VTK/CMake/FindPythonModules.cmake)
+  find_python_module(win32api have_pywin32)
+  set(paraview_web_default "${have_pywin32}")
+endif ()
+cmake_dependent_option(PARAVIEW_ENABLE_WEB "Enable/Disable web support" "${paraview_web_default}"
+  "PARAVIEW_ENABLE_PYTHON" OFF)
 mark_as_advanced(PARAVIEW_ENABLE_WEB)
 
 if (PARAVIEW_ENABLE_WEB)
+  configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/package.json.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/package.json"
+    @ONLY)
   # Request vtkParaViewWeb module
   list(APPEND vtkParaViewWeb_REQUEST_BY "Option PARAVIEW_ENABLE_WEB")
-endif()
-
-option(PARAVIEW_BUILD_WEB_DOCUMENTATION "Enable/Disable web documentation" OFF)
-mark_as_advanced(PARAVIEW_BUILD_WEB_DOCUMENTATION)
-
-if (PARAVIEW_BUILD_WEB_DOCUMENTATION)
-  # Request vtkParaViewWebDocumentation module.
-  list(APPEND vtkParaViewWebDocumentation_REQUEST_BY "Option PARAVIEW_BUILD_WEB_DOCUMENTATION")
 endif()
 
 option(PARAVIEW_ENABLE_CATALYST "Enable Catalyst CoProcessing modules" ON)
@@ -451,53 +456,15 @@ if (NOT PARAVIEW_INSTALL_DEVELOPMENT_FILES)
   set (VTK_INSTALL_NO_DEVELOPMENT TRUE)
 endif()
 
-# Setup Qt state
-if (PARAVIEW_ENABLE_QT_SUPPORT)
-  # need to set up Qt stuff here because there are Qt dependencies before
-  # ParaView requires this minimum version of Qt, and let's do it here before
-  # our first call to FindQt4.cmake
-  set (QT_REQUIRED TRUE)
-
-  include (ParaViewQtVersion)
-  if (PARAVIEW_QT_VERSION VERSION_GREATER "4")
-    set (Qt5_FIND_COMPONENTS
-      Help
-      Network
-      UiTools
-      Widgets)
-    if(PARAVIEW_USE_QTWEBKIT)
-      list(APPEND Qt5_FIND_COMPONENTS WebKitWidgets)
-    endif()
-    include (ParaViewQt5)
-    if (NOT QT5_FOUND)
-      message( SEND_ERROR "Qt ${QT_MIN_VERSION} or greater not found. "
-        "Please set the Qt5Core_DIR variable." )
-    endif ()
-  else ()
-    find_package (Qt4)
-    if (NOT QT4_FOUND)
-      message (SEND_ERROR "Qt ${QT_MIN_VERSION} or greater not found. "
-        "Please set the QT_QMAKE_EXECUTABLE variable.")
-    else ()
-      # check is Qtversion  is 4.8.*. If so, we are good. Otherwise we will post a
-      # warning of versions (>= 4.7 && < 4.8). However we report errors for any
-      # version less than 4.7
-      string(REGEX MATCH "^4\\.[8]\\.[0-9]+" qt_version_match "${QTVERSION}")
-      if (NOT qt_version_match)
-        string(REGEX MATCH "^4\\.[0-6]+\\.[0-9]+" qt_version46_x_tmp "${QTVERSION}")
-        if (qt_version46_x_tmp)
-          message(SEND_ERROR "Qt ${QTVERSION} not supported. "
-            "Please use ${QT_OFFICIAL_VERSION} (you may need to clean your dirtied cache)."
-            "Minium required version is ${QT_MIN_VERSION}.")
-        else ()
-          message(WARNING "Warning: You are using Qt ${QTVERSION}. "
-            "Officially supported version is Qt ${QT_OFFICIAL_VERSION}")
-        endif ()
-      endif ()
-    endif ()
-  endif ()
-endif ()
-SET(PARAVIEW_QT_QMAKE_EXECUTABLE ${QT_QMAKE_EXECUTABLE})
+# Setup Qt state. We just do a quick top level check for Qt's exisiting here.
+# We let individual modules find_package(Qt..) as needed.
+if(PARAVIEW_ENABLE_QT_SUPPORT)
+  set(PARAVIEW_QT_VERSION "5" CACHE STRING  "Select Qt version to use 4 or 5")
+  set_property(CACHE PARAVIEW_QT_VERSION PROPERTY STRINGS 4 5)
+  # Force VTK to use the same Qt version as ParaView.
+  set(VTK_QT_VERSION "${PARAVIEW_QT_VERSION}" CACHE INTERNAL "")
+  set(VTK_BUILD_QT_DESIGNER_PLUGIN OFF CACHE INTERNAL "")
+endif()
 
 # Setup testing.
 if (BUILD_TESTING)
@@ -520,6 +487,21 @@ endif()
 if (PARAVIEW_BUILD_QT_GUI)
   # Request the pqApplicationComponents module.
   list (APPEND pqApplicationComponents_REQUEST_BY "Option PARAVIEW_BUILD_QT_GUI")
+
+  if (APPLE)
+    # Enable high resolution when using Qt5, disable it when using Qt4
+    if (${PARAVIEW_QT_VERSION} EQUAL 5)
+      set(MAC_HIGH_RESOLUTION_CAPABLE "true")
+    else()
+      set(MAC_HIGH_RESOLUTION_CAPABLE "false")
+    endif()
+    file(MAKE_DIRECTORY ${ParaView_CMAKE_BINARY_DIR})
+    configure_file(
+      "${ParaView_CMAKE_DIR}/MacOSXBundleInfo.plist.in.in"
+      "${ParaView_CMAKE_BINARY_DIR}/MacOSXBundleInfo.plist.in"
+      @ONLY
+    )
+  endif()
 endif()
 
 #------------------------------------------------------------------------------
@@ -605,7 +587,7 @@ else()
   set(VTK_Group_Rendering OFF CACHE BOOL "" FORCE)
 
   # set the default backend for PV to be OpenGL
-  set(VTK_RENDERING_BACKEND_DEFAULT "OpenGL")
+  set(VTK_RENDERING_BACKEND_DEFAULT "OpenGL2")
 
 endif()
 
@@ -633,23 +615,23 @@ add_custom_target(ParaViewDoc)
 
 if (PARAVIEW_ENABLE_WEB)
   list (APPEND PARAVIEW_MODULE_ROOTS Web)
-
-  set (vtkWeb_WWW_DEST ${PARAVIEW_WWW_DIR})
-
-  if (PARAVIEW_BUILD_WEB_DOCUMENTATION)
-    list (APPEND ParaViewModulesDirs Web/Documentation)
-  endif()
-
-  # Setup install rules for Web Applications
-  install(
-     DIRECTORY "${PARAVIEW_WWW_DIR}"
-     DESTINATION "${VTK_INSTALL_DATA_DIR}"
-     USE_SOURCE_PERMISSIONS
-     COMPONENT Runtime
-  )
 endif()
 
+# Paths to external module roots.
+set(PARAVIEW_EXTERNAL_MODULE_ROOTS "" CACHE STRING
+  "Semicolon separated absolute paths to external directories containing extra VTK/ParaView modules.")
+mark_as_advanced(PARAVIEW_EXTERNAL_MODULE_ROOTS)
 include(ParaViewModuleTop)
+
+#----------------------------------------------------------------------------------
+# Sanity check: OpenGL2 backend is required for Qt 5.
+if(PARAVIEW_BUILD_QT_GUI
+    AND PARAVIEW_QT_VERSION VERSION_GREATER "4"
+    AND VTK_RENDERING_BACKEND STREQUAL "OpenGL")
+  message(SEND_ERROR
+    "ParaView requires 'OpenGL2' rendering backend when building with Qt 5. "
+    "Please set VTK_RENDERING_BACKEND to 'OpenGL2' (recommended) or build with Qt 4.")
+endif()
 
 #----------------------------------------------------------------------------------
 # keep VTK cmake variables from polluting the non-advanced space.

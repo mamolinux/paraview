@@ -12,20 +12,22 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkResliceCursorLineRepresentation - represent the vtkResliceCursorWidget
-// .SECTION Description
-// This class provides a representation for the reslice cursor widget. It
-// consists of two cross sectional hairs, with an optional thickness. The
-// hairs may have a hole in the center. These may be translated or rotated
-// independent of each other in the view. The result is used to reslice
-// the data along these cross sections. This allows the user to perform
-// multi-planar thin or thick reformat of the data on an image view, rather
-// than a 3D view.
-// .SECTION See Also
-// vtkResliceCursorWidget vtkResliceCursor vtkResliceCursorPolyDataAlgorithm
-// vtkResliceCursorRepresentation vtkResliceCursorThickLineRepresentation
-// vtkResliceCursorActor vtkImagePlaneWidget
-
+/**
+ * @class   vtkResliceCursorLineRepresentation
+ * @brief   represent the vtkResliceCursorWidget
+ *
+ * This class provides a representation for the reslice cursor widget. It
+ * consists of two cross sectional hairs, with an optional thickness. The
+ * hairs may have a hole in the center. These may be translated or rotated
+ * independent of each other in the view. The result is used to reslice
+ * the data along these cross sections. This allows the user to perform
+ * multi-planar thin or thick reformat of the data on an image view, rather
+ * than a 3D view.
+ * @sa
+ * vtkResliceCursorWidget vtkResliceCursor vtkResliceCursorPolyDataAlgorithm
+ * vtkResliceCursorRepresentation vtkResliceCursorThickLineRepresentation
+ * vtkResliceCursorActor vtkImagePlaneWidget
+*/
 
 #ifndef vtkResliceCursorLineRepresentation_h
 #define vtkResliceCursorLineRepresentation_h
@@ -43,54 +45,70 @@ class vtkResliceCursor;
 class VTKINTERACTIONWIDGETS_EXPORT vtkResliceCursorLineRepresentation : public vtkResliceCursorRepresentation
 {
 public:
-  // Description:
-  // Instantiate the class.
+  /**
+   * Instantiate the class.
+   */
   static vtkResliceCursorLineRepresentation *New();
 
-  // Description:
-  // Standard VTK methods.
+  //@{
+  /**
+   * Standard VTK methods.
+   */
   vtkTypeMacro(vtkResliceCursorLineRepresentation,vtkResliceCursorRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // These are methods that satisfy vtkWidgetRepresentation's API.
-  virtual void BuildRepresentation();
-  virtual int  ComputeInteractionState(int X, int Y, int modify=0);
-  virtual void StartWidgetInteraction(double startEventPos[2]);
-  virtual void WidgetInteraction(double e[2]);
-  virtual void Highlight(int highlightOn);
+  //@{
+  /**
+   * These are methods that satisfy vtkWidgetRepresentation's API.
+   */
+  void BuildRepresentation() VTK_OVERRIDE;
+  int  ComputeInteractionState(int X, int Y, int modify=0) VTK_OVERRIDE;
+  void StartWidgetInteraction(double startEventPos[2]) VTK_OVERRIDE;
+  void WidgetInteraction(double e[2]) VTK_OVERRIDE;
+  void Highlight(int highlightOn) VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // Methods required by vtkProp superclass.
-  virtual void ReleaseGraphicsResources(vtkWindow *w);
-  virtual int RenderOverlay(vtkViewport *viewport);
-  virtual int RenderOpaqueGeometry(vtkViewport *viewport);
-  virtual int RenderTranslucentPolygonalGeometry(vtkViewport *viewport);
-  virtual int HasTranslucentPolygonalGeometry();
+  //@{
+  /**
+   * Methods required by vtkProp superclass.
+   */
+  void ReleaseGraphicsResources(vtkWindow *w) VTK_OVERRIDE;
+  int RenderOverlay(vtkViewport *viewport) VTK_OVERRIDE;
+  int RenderOpaqueGeometry(vtkViewport *viewport) VTK_OVERRIDE;
+  int RenderTranslucentPolygonalGeometry(vtkViewport *viewport) VTK_OVERRIDE;
+  int HasTranslucentPolygonalGeometry() VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // Get the bounds of this prop. This simply returns the bounds of the
-  // reslice cursor object.
-  virtual double * GetBounds();
+  /**
+   * Get the bounds of this prop. This simply returns the bounds of the
+   * reslice cursor object.
+   */
+  double * GetBounds() VTK_OVERRIDE;
 
-  // Description:
-  // Get the reslice cursor actor. You must set the reslice cursor on this
-  // class
+  //@{
+  /**
+   * Get the reslice cursor actor. You must set the reslice cursor on this
+   * class
+   */
   vtkGetObjectMacro( ResliceCursorActor, vtkResliceCursorActor );
+  //@}
 
-  // Description:
-  // Get the reslice cursor.
-  virtual vtkResliceCursor * GetResliceCursor();
+  /**
+   * Get the reslice cursor.
+   */
+  vtkResliceCursor * GetResliceCursor() VTK_OVERRIDE;
 
-  // Description:
-  // Set the user matrix on all the internal actors.
+  /**
+   * Set the user matrix on all the internal actors.
+   */
   virtual void SetUserMatrix( vtkMatrix4x4 *matrix);
 
 protected:
   vtkResliceCursorLineRepresentation();
-  ~vtkResliceCursorLineRepresentation();
+  ~vtkResliceCursorLineRepresentation() VTK_OVERRIDE;
 
-  virtual vtkResliceCursorPolyDataAlgorithm * GetCursorAlgorithm();
+  vtkResliceCursorPolyDataAlgorithm * GetCursorAlgorithm() VTK_OVERRIDE;
 
   double RotateAxis( double evenPos[2], int axis );
 
@@ -117,8 +135,8 @@ protected:
   vtkMatrix4x4           * MatrixReslicedView;
 
 private:
-  vtkResliceCursorLineRepresentation(const vtkResliceCursorLineRepresentation&);  //Not implemented
-  void operator=(const vtkResliceCursorLineRepresentation&);  //Not implemented
+  vtkResliceCursorLineRepresentation(const vtkResliceCursorLineRepresentation&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkResliceCursorLineRepresentation&) VTK_DELETE_FUNCTION;
 };
 
 #endif

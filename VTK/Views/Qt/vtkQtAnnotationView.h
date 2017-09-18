@@ -17,13 +17,15 @@
   Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
   the U.S. Government retains certain rights in this software.
 -------------------------------------------------------------------------*/
-// .NAME vtkQtAnnotationView - A VTK view that displays the annotations
-//    on its annotation link.
-//
-// .SECTION Description
-// vtkQtAnnotationView is a VTK view using an underlying QTableView.
-//
-// .SECTION Thanks
+/**
+ * @class   vtkQtAnnotationView
+ * @brief   A VTK view that displays the annotations
+ *    on its annotation link.
+ *
+ *
+ * vtkQtAnnotationView is a VTK view using an underlying QTableView.
+ *
+*/
 
 #ifndef vtkQtAnnotationView_h
 #define vtkQtAnnotationView_h
@@ -46,34 +48,36 @@ Q_OBJECT
 public:
   static vtkQtAnnotationView *New();
   vtkTypeMacro(vtkQtAnnotationView, vtkQtView);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get the main container of this view (a  QWidget).
-  // The application typically places the view with a call
-  // to GetWidget(): something like this
-  // this->ui->box->layout()->addWidget(this->View->GetWidget());
-  virtual QWidget* GetWidget();
+  /**
+   * Get the main container of this view (a  QWidget).
+   * The application typically places the view with a call
+   * to GetWidget(): something like this
+   * this->ui->box->layout()->addWidget(this->View->GetWidget());
+   */
+  QWidget* GetWidget() VTK_OVERRIDE;
 
-  // Description:
-  // Updates the view.
-  virtual void Update();
+  /**
+   * Updates the view.
+   */
+  void Update() VTK_OVERRIDE;
 
 protected:
   vtkQtAnnotationView();
-  ~vtkQtAnnotationView();
+  ~vtkQtAnnotationView() VTK_OVERRIDE;
 
 private slots:
   void slotQtSelectionChanged(const QItemSelection&,const QItemSelection&);
 
 private:
-  unsigned long LastInputMTime;
+  vtkMTimeType LastInputMTime;
 
   QPointer<QTableView> View;
   vtkQtAnnotationLayersModelAdapter* Adapter;
 
-  vtkQtAnnotationView(const vtkQtAnnotationView&);  // Not implemented.
-  void operator=(const vtkQtAnnotationView&);  // Not implemented.
+  vtkQtAnnotationView(const vtkQtAnnotationView&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkQtAnnotationView&) VTK_DELETE_FUNCTION;
 
 };
 

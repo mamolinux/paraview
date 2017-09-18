@@ -9,6 +9,7 @@ set(Module_SRCS
   vtkActor.cxx
   vtkAssembly.cxx
   vtkBackgroundColorMonitor.cxx
+  vtkBillboardTextActor3D.cxx
   vtkCameraActor.cxx
   vtkCamera.cxx
   vtkCameraInterpolator.cxx
@@ -25,6 +26,7 @@ set(Module_SRCS
   vtkFollower.cxx
   vtkFrameBufferObjectBase.cxx
   vtkFrustumCoverageCuller.cxx
+  vtkFXAAOptions.cxx
   vtkGenericRenderWindowInteractor.cxx
   vtkGenericVertexAttributeMapping.cxx
   vtkGlyph3DMapper.cxx
@@ -62,6 +64,7 @@ set(Module_SRCS
   vtkProp3DFollower.cxx
   vtkPropAssembly.cxx
   vtkPropCollection.cxx
+  vtkPropPicker3D.cxx
   vtkProp.cxx
   vtkProperty2D.cxx
   vtkProperty.cxx
@@ -71,9 +74,11 @@ set(Module_SRCS
   vtkRendererSource.cxx
   vtkRenderPass.cxx
   vtkRenderState.cxx
+  vtkRenderTimerLog.cxx
   vtkRenderWindowCollection.cxx
   vtkRenderWindow.cxx
   vtkRenderWindowInteractor.cxx
+  vtkRenderWindowInteractor3D.cxx
   vtkSelectVisiblePoints.cxx
   vtkShaderDeviceAdapter2.cxx
   vtkTextActor.cxx
@@ -113,6 +118,7 @@ set(Module_SRCS
   # Needed by vtkRenderWindowInteractor, for the default interactor.
   vtkInteractorStyle.cxx
   vtkInteractorStyleSwitchBase.cxx
+  vtkInteractorStyle3D.cxx
   # vtkTDx stuff dragged in by vtkInteractorStyle
   vtkTDxInteractorStyle.cxx
   vtkTDxInteractorStyleCamera.cxx
@@ -208,3 +214,7 @@ if(APPLE)
 endif()
 
 vtk_module_library(vtkRenderingCore ${Module_SRCS})
+
+if (VTK_USE_OFFSCREEN)
+  target_compile_definitions(vtkRenderingCore PRIVATE -DVTK_USE_OFFSCREEN)
+endif()

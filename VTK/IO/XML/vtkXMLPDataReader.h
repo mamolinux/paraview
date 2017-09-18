@@ -12,14 +12,17 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXMLPDataReader - Superclass for PVTK XML file readers.
-// .SECTION Description
-// vtkXMLPDataReader provides functionality common to all PVTK XML
-// file readers.  Concrete subclasses call upon this functionality
-// when needed.
-
-// .SECTION See Also
-// vtkXMLDataReader
+/**
+ * @class   vtkXMLPDataReader
+ * @brief   Superclass for PVTK XML file readers.
+ *
+ * vtkXMLPDataReader provides functionality common to all PVTK XML
+ * file readers.  Concrete subclasses call upon this functionality
+ * when needed.
+ *
+ * @sa
+ * vtkXMLDataReader
+*/
 
 #ifndef vtkXMLPDataReader_h
 #define vtkXMLPDataReader_h
@@ -35,28 +38,31 @@ class VTKIOXML_EXPORT vtkXMLPDataReader : public vtkXMLReader
 {
 public:
   vtkTypeMacro(vtkXMLPDataReader,vtkXMLReader);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get the number of pieces from the summary file being read.
+  //@{
+  /**
+   * Get the number of pieces from the summary file being read.
+   */
   vtkGetMacro(NumberOfPieces, int);
+  //@}
 
   // For the specified port, copy the information this reader sets up in
   // SetupOutputInformation to outInfo
-  virtual void CopyOutputInformation(vtkInformation *outInfo, int port);
+  void CopyOutputInformation(vtkInformation *outInfo, int port) VTK_OVERRIDE;
 
 protected:
   vtkXMLPDataReader();
-  ~vtkXMLPDataReader();
+  ~vtkXMLPDataReader() VTK_OVERRIDE;
 
   // Pipeline execute information driver.  Called by vtkXMLReader.
-  int ReadXMLInformation();
-  virtual void SetupOutputInformation(vtkInformation *outInfo);
+  int ReadXMLInformation() VTK_OVERRIDE;
+  void SetupOutputInformation(vtkInformation *outInfo) VTK_OVERRIDE;
 
-  int ReadPrimaryElement(vtkXMLDataElement* ePrimary);
+  int ReadPrimaryElement(vtkXMLDataElement* ePrimary) VTK_OVERRIDE;
 
   vtkDataSet* GetPieceInputAsDataSet(int piece);
-  void SetupOutputData();
+  void SetupOutputData() VTK_OVERRIDE;
 
   virtual vtkXMLDataReader* CreatePieceReader()=0;
   virtual vtkIdType GetNumberOfPoints()=0;
@@ -108,8 +114,8 @@ protected:
   vtkCallbackCommand* PieceProgressObserver;
 
 private:
-  vtkXMLPDataReader(const vtkXMLPDataReader&);  // Not implemented.
-  void operator=(const vtkXMLPDataReader&);  // Not implemented.
+  vtkXMLPDataReader(const vtkXMLPDataReader&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXMLPDataReader&) VTK_DELETE_FUNCTION;
 };
 
 #endif

@@ -37,7 +37,7 @@ class VTKIOXDMF2_EXPORT vtkXdmfDataArray : public vtkObject
 public:
   static vtkXdmfDataArray *New();
   vtkTypeMacro(vtkXdmfDataArray,vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   vtkDataArray *FromArray( void );
 
@@ -62,8 +62,8 @@ protected:
 private:
   vtkDataArray  *vtkArray;
   xdmf2::XdmfArray  *Array;
-  vtkXdmfDataArray(const vtkXdmfDataArray&); // Not implemented
-  void operator=(const vtkXdmfDataArray&); // Not implemented
+  vtkXdmfDataArray(const vtkXdmfDataArray&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXdmfDataArray&) VTK_DELETE_FUNCTION;
 };
 
 #endif /* vtkXdmfDataArray_h */

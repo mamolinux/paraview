@@ -30,39 +30,37 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
 #include "pqImageOutputInfo.h"
+#include "ui_pqImageOutputInfo.h"
 
 #include <pqView.h>
-
 #include <vtkImageData.h>
 #include <vtkNew.h>
 #include <vtkPNGWriter.h>
+#include <vtkSMSaveScreenshotProxy.h>
 #include <vtkSmartPointer.h>
 #include <vtkUnsignedCharArray.h>
 #include <vtksys/SystemTools.hxx>
 
-#include "ui_pqImageOutputInfo.h"
-
-
 //-----------------------------------------------------------------------------
 pqImageOutputInfo::pqImageOutputInfo(QWidget* parent_)
-: QWidget(parent_)
-, Ui(new Ui::ImageOutputInfo())
+  : QWidget(parent_)
+  , Ui(new Ui::ImageOutputInfo())
 {
   this->initialize(0, NULL, "");
 }
 //-----------------------------------------------------------------------------
-pqImageOutputInfo::pqImageOutputInfo(QWidget *parentObject, Qt::WindowFlags
-  parentFlags, pqView* view, QString& viewName)
-: QWidget(parentObject, parentFlags)
-, Ui(new Ui::ImageOutputInfo())
-, View(view)
+pqImageOutputInfo::pqImageOutputInfo(
+  QWidget* parentObject, Qt::WindowFlags parentFlags, pqView* view, QString& viewName)
+  : QWidget(parentObject, parentFlags)
+  , Ui(new Ui::ImageOutputInfo())
+  , View(view)
 {
   this->initialize(parentFlags, view, viewName);
 };
 
 //-----------------------------------------------------------------------------
-void pqImageOutputInfo::initialize(Qt::WindowFlags parentFlags, pqView* view,
-  QString const & viewName)
+void pqImageOutputInfo::initialize(
+  Qt::WindowFlags parentFlags, pqView* view, QString const& viewName)
 {
   this->View = view;
   QWidget::setWindowFlags(parentFlags);
@@ -70,16 +68,19 @@ void pqImageOutputInfo::initialize(Qt::WindowFlags parentFlags, pqView* view,
   this->Ui->imageFileName->setText(viewName);
 
   QObject::connect(
-    this->Ui->imageFileName, SIGNAL(editingFinished()),
-    this, SLOT(updateImageFileName()));
+    this->Ui->imageFileName, SIGNAL(editingFinished()), this, SLOT(updateImageFileName()));
+
+  QObject::connect(this->Ui->imageType, SIGNAL(currentIndexChanged(const QString&)), this,
+    SLOT(updateImageFileNameExtension(const QString&)));
+
+  QObject::connect(this->Ui->cinemaExport, SIGNAL(currentIndexChanged(const QString&)), this,
+    SLOT(updateCinemaType(const QString&)));
 
   QObject::connect(
-    this->Ui->imageType, SIGNAL(currentIndexChanged(const QString&)),
-    this, SLOT(updateImageFileNameExtension(const QString&)));
+    this->Ui->composite, SIGNAL(stateChanged(int)), this, SLOT(updateComposite(int)));
 
   QObject::connect(
-    this->Ui->cinemaExport, SIGNAL(currentIndexChanged(const QString&)),
-    this, SLOT(updateCinemaType(const QString&)));
+    this->Ui->cbNoValues, SIGNAL(stateChanged(int)), this, SLOT(endisAbleDirectFloat(int)));
 
   this->setCinemaVisible(false);
 
@@ -89,7 +90,6 @@ void pqImageOutputInfo::initialize(Qt::WindowFlags parentFlags, pqView* view,
 //-----------------------------------------------------------------------------
 pqImageOutputInfo::~pqImageOutputInfo()
 {
-
 }
 
 //-----------------------------------------------------------------------------
@@ -109,6 +109,7 @@ QString pqImageOutputInfo::getImageFileName()
 {
   return this->Ui->imageFileName->displayText();
 }
+
 //-----------------------------------------------------------------------------
 void pqImageOutputInfo::hideFrequencyInput()
 {
@@ -120,19 +121,53 @@ void pqImageOutputInfo::hideFrequencyInput()
 void pqImageOutputInfo::showFrequencyInput()
 {
   this->Ui->imageWriteFrequency->show();
-    this->Ui->imageWriteFrequencyLabel->show();
+  this->Ui->imageWriteFrequencyLabel->show();
 }
+
 //-----------------------------------------------------------------------------
 void pqImageOutputInfo::hideFitToScreen()
 {
   this->Ui->fitToScreen->hide();
+  this->Ui->fitToScreenLabel->hide();
 }
 
 //-----------------------------------------------------------------------------
 void pqImageOutputInfo::showFitToScreen()
 {
   this->Ui->fitToScreen->show();
+  this->Ui->fitToScreenLabel->show();
 }
+
+//-----------------------------------------------------------------------------
+void pqImageOutputInfo::hideMagnification()
+{
+  this->Ui->imageMagnification->hide();
+  this->Ui->imageMagnificationLabel->hide();
+}
+
+//-----------------------------------------------------------------------------
+void pqImageOutputInfo::showMagnification()
+{
+  this->Ui->imageMagnification->show();
+  this->Ui->imageMagnificationLabel->show();
+}
+
+//-----------------------------------------------------------------------------
+void pqImageOutputInfo::hideFilenameDetails()
+{
+  this->Ui->imageFileName->hide();
+  this->Ui->imageFileNameLabel->hide();
+  this->Ui->imageTypeLabel->setText(QString("RGB file type"));
+}
+
+//-----------------------------------------------------------------------------
+void pqImageOutputInfo::showFilenameDetails()
+{
+  this->Ui->imageFileName->show();
+  this->Ui->imageFileNameLabel->show();
+  this->Ui->imageTypeLabel->setText(QString("Image Type"));
+}
+
 //-----------------------------------------------------------------------------
 int pqImageOutputInfo::getWriteFrequency()
 {
@@ -152,43 +187,60 @@ int pqImageOutputInfo::getMagnification()
 }
 
 //-----------------------------------------------------------------------------
+bool pqImageOutputInfo::getComposite()
+{
+  return this->Ui->composite->isChecked();
+}
+
+//-----------------------------------------------------------------------------
+bool pqImageOutputInfo::getUseFloatValues()
+{
+  return this->Ui->cbUseFloatValues->isChecked();
+}
+
+//-----------------------------------------------------------------------------
+bool pqImageOutputInfo::getNoValues()
+{
+  return this->Ui->cbNoValues->isChecked();
+}
+
+//-----------------------------------------------------------------------------
 void pqImageOutputInfo::updateImageFileName()
 {
   QString fileName = this->Ui->imageFileName->displayText();
-  if(fileName.isNull() || fileName.isEmpty())
-    {
+  if (fileName.isNull() || fileName.isEmpty())
+  {
     fileName = "image";
-    }
+  }
   QRegExp regExp("\\.(png|bmp|ppm|tif|tiff|jpg|jpeg)$");
-  if(fileName.contains(regExp) == 0)
-    {
+  if (fileName.contains(regExp) == 0)
+  {
     fileName.append(".");
     fileName.append(this->Ui->imageType->currentText());
-    }
+  }
   else
-    {  // update imageType if it is different
+  { // update imageType if it is different
     int extensionIndex = fileName.lastIndexOf(".");
-    QString anExtension = fileName.right(fileName.size()-extensionIndex-1);
+    QString anExtension = fileName.right(fileName.size() - extensionIndex - 1);
     int index = this->Ui->imageType->findText(anExtension);
     this->Ui->imageType->setCurrentIndex(index);
     fileName = this->Ui->imageFileName->displayText();
-    }
+  }
 
-  if(fileName.contains("%t") == 0)
-    {
+  if (fileName.contains("%t") == 0)
+  {
     fileName.insert(fileName.lastIndexOf("."), "_%t");
-    }
+  }
 
   this->Ui->imageFileName->setText(fileName);
 }
 
 //-----------------------------------------------------------------------------
-void pqImageOutputInfo::updateImageFileNameExtension(
-  const QString& fileExtension)
+void pqImageOutputInfo::updateImageFileNameExtension(const QString& fileExtension)
 {
   QString displayText = this->Ui->imageFileName->text();
-  std::string newFileName = vtksys::SystemTools::GetFilenameWithoutExtension(
-    displayText.toLocal8Bit().constData());
+  std::string newFileName =
+    vtksys::SystemTools::GetFilenameWithoutExtension(displayText.toLocal8Bit().constData());
 
   newFileName.append(".");
   newFileName.append(fileExtension.toLocal8Bit().constData());
@@ -199,96 +251,131 @@ void pqImageOutputInfo::updateImageFileNameExtension(
 void pqImageOutputInfo::setupScreenshotInfo()
 {
   this->Ui->thumbnailLabel->setVisible(true);
-  if(!this->View)
-    {
+  if (!this->View)
+  {
     cerr << "No view has been set!" << '\n';
     return;
-    }
+  }
 
   QSize viewSize = this->View->getSize();
-  QSize thumbnailSize;
-  if(viewSize.width() > viewSize.height())
-    {
-    thumbnailSize.setWidth(100);
-    thumbnailSize.setHeight(100*viewSize.height()/viewSize.width());
-    }
+  vtkVector2i thumbnailSize;
+  if (viewSize.width() > viewSize.height())
+  {
+    thumbnailSize[0] = 100;
+    thumbnailSize[1] = 100 * viewSize.height() / viewSize.width();
+  }
   else
+  {
+    thumbnailSize[0] = 100 * viewSize.width() / viewSize.height();
+    thumbnailSize[1] = 100;
+  }
+  if (this->View->widget()->isVisible())
+  {
+    vtkSmartPointer<vtkImageData> image =
+      vtkSMSaveScreenshotProxy::CaptureImage(this->View->getViewProxy(), thumbnailSize);
+    if (image)
     {
-    thumbnailSize.setHeight(100);
-    thumbnailSize.setWidth(100*viewSize.width()/viewSize.height());
+      vtkNew<vtkPNGWriter> pngWriter;
+      pngWriter->SetInputData(image);
+      pngWriter->WriteToMemoryOn();
+      pngWriter->Update();
+      pngWriter->Write();
+      vtkUnsignedCharArray* result = pngWriter->GetResult();
+      QPixmap thumbnail;
+      thumbnail.loadFromData(result->GetPointer(0),
+        result->GetNumberOfTuples() * result->GetNumberOfComponents(), "PNG");
+      this->Ui->thumbnailLabel->setPixmap(thumbnail);
     }
-  if(this->View->widget()->isVisible())
-    {
-    vtkSmartPointer<vtkImageData> image;
-    image.TakeReference(this->View->captureImage(thumbnailSize));
-    vtkNew<vtkPNGWriter> pngWriter;
-    pngWriter->SetInputData(image);
-    pngWriter->WriteToMemoryOn();
-    pngWriter->Update();
-    pngWriter->Write();
-    vtkUnsignedCharArray* result = pngWriter->GetResult();
-    QPixmap thumbnail;
-    thumbnail.loadFromData(
-      result->GetPointer(0),
-      result->GetNumberOfTuples()*result->GetNumberOfComponents(), "PNG");
-
-    this->Ui->thumbnailLabel->setPixmap(thumbnail);
-    }
+  }
 }
 
 //-----------------------------------------------------------------------------
-void pqImageOutputInfo::setCinemaVisible(bool status, bool specASupport)
+void pqImageOutputInfo::setCinemaVisible(bool status)
 {
   if (status)
-    {
-    this->Ui->gbCinemaOptions->show();
+  {
     this->updateSpherical();
-    }
+    this->Ui->gbCinemaOptions->show();
+    this->Ui->laComposite->show();
+    this->Ui->composite->show();
+    this->Ui->laFloatValue->show();
+    this->Ui->cbUseFloatValues->show();
+  }
   else
+  {
     this->Ui->gbCinemaOptions->hide();
-
-  // Remove/ add options depending on what is supported
-  if (!specASupport)
-    {
-    this->Ui->cinemaExport->clear();
-    QStringList items;
-    items << "None" << "Spherical";
-    this->Ui->cinemaExport->addItems(items);
-    }
-  else
-    {
-      if (this->Ui->cinemaExport->count() < 3)
-        {
-        this->Ui->cinemaExport->clear();
-        QStringList items;
-        items << "None" << "Static" << "Spherical";
-        this->Ui->cinemaExport->addItems(items);
-        }
-    }
+    this->Ui->laComposite->hide();
+    this->Ui->composite->hide();
+    this->Ui->laFloatValue->hide();
+    this->Ui->cbUseFloatValues->hide();
+  }
 }
 
 //-----------------------------------------------------------------------------
-void pqImageOutputInfo::updateCinemaType(
-  const QString&)
+void pqImageOutputInfo::updateCinemaType(const QString&)
 {
   this->updateSpherical();
+}
+
+//-----------------------------------------------------------------------------
+void pqImageOutputInfo::updateComposite(int choseComposite)
+{
+  int index = this->Ui->cinemaExport->currentIndex();
+  this->Ui->cinemaExport->clear();
+  this->Ui->cbNoValues->setEnabled(choseComposite);
+  this->Ui->cbUseFloatValues->setEnabled(choseComposite);
+  if (choseComposite)
+  {
+    this->Ui->cinemaExport->addItem("none");
+    this->Ui->cinemaExport->addItem("static");
+    this->Ui->cinemaExport->addItem("phi-theta");
+    this->Ui->cinemaExport->addItem("azimuth-elevation-roll");
+    this->Ui->cinemaExport->addItem("yaw-pitch-roll");
+    this->Ui->cinemaExport->setCurrentIndex(index);
+    emit compositeChanged(true);
+  }
+  else
+  {
+    this->Ui->cinemaExport->addItem("none");
+    this->Ui->cinemaExport->addItem("static");
+    this->Ui->cinemaExport->addItem("phi-theta");
+    this->Ui->cinemaExport->setCurrentIndex(index > 2 ? 2 : index);
+    emit compositeChanged(false);
+  }
+}
+
+//-----------------------------------------------------------------------------
+void pqImageOutputInfo::endisAbleDirectFloat(int choseDisable)
+{
+  this->Ui->cbUseFloatValues->setEnabled(choseDisable == 0);
 }
 
 //------------------------------------------------------------------------------
 void pqImageOutputInfo::updateSpherical()
 {
-  const QString& exportChoice =
-    this->Ui->cinemaExport->currentText();
-  if (exportChoice == "Spherical")
-    {
-    //this->Ui->wCameraOptions->show();
+  const QString& exportChoice = this->Ui->cinemaExport->currentText();
+  if (exportChoice != "none" && exportChoice != "static")
+  {
     this->Ui->wCameraOptions->setEnabled(true);
-    }
+  }
   else
-    {
-    //this->Ui->wCameraOptions->hide();
+  {
     this->Ui->wCameraOptions->setEnabled(false);
-    }
+  }
+  if (exportChoice == "none" || exportChoice == "static" || exportChoice == "phi-theta")
+  {
+    this->Ui->rollLabel->setEnabled(false);
+    this->Ui->rollResolution->setEnabled(false);
+    this->Ui->trackObjectLabel->setEnabled(false);
+    this->Ui->trackObjectName->setEnabled(false);
+  }
+  else
+  {
+    this->Ui->rollLabel->setEnabled(true);
+    this->Ui->rollResolution->setEnabled(true);
+    this->Ui->trackObjectLabel->setEnabled(true);
+    this->Ui->trackObjectName->setEnabled(true);
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -307,4 +394,16 @@ double pqImageOutputInfo::getPhi()
 double pqImageOutputInfo::getTheta()
 {
   return this->Ui->thetaResolution->value();
+}
+
+//------------------------------------------------------------------------------
+double pqImageOutputInfo::getRoll()
+{
+  return this->Ui->rollResolution->value();
+}
+
+//-----------------------------------------------------------------------------
+QString pqImageOutputInfo::getTrackObjectName()
+{
+  return this->Ui->trackObjectName->displayText();
 }

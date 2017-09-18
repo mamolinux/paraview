@@ -11,9 +11,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkShader - encapsulate a glsl shader
-// .SECTION Description
-// vtkShader represents a shader, vertex, fragment, geometry etc
+/**
+ * @class   vtkShader
+ * @brief   encapsulate a glsl shader
+ *
+ * vtkShader represents a shader, vertex, fragment, geometry etc
+*/
+
 #ifndef vtkShader_h
 #define vtkShader_h
 
@@ -35,7 +39,7 @@ class VTKRENDERINGOPENGL2_EXPORT vtkShader : public vtkObject
 public:
   static vtkShader *New();
   vtkTypeMacro(vtkShader, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 
   /** Available shader types. */
@@ -77,7 +81,7 @@ public:
 
 protected:
   vtkShader();
-  ~vtkShader();
+  ~vtkShader() VTK_OVERRIDE;
 
   Type ShaderType;
   int  Handle;
@@ -87,8 +91,8 @@ protected:
   std::string Error;
 
 private:
-  vtkShader(const vtkShader&);  // Not implemented.
-  void operator=(const vtkShader&);  // Not implemented.
+  vtkShader(const vtkShader&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkShader&) VTK_DELETE_FUNCTION;
 };
 
 

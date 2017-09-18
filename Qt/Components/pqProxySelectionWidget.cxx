@@ -7,7 +7,7 @@
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -35,9 +35,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqComboBoxDomain.h"
 #include "pqPropertiesPanel.h"
 #include "pqProxyWidget.h"
-#include "vtkSmartPointer.h"
+#include "vtkPVXMLElement.h"
 #include "vtkSMProperty.h"
 #include "vtkSMProxyListDomain.h"
+#include "vtkSmartPointer.h"
 #include "vtkWeakPointer.h"
 
 #include <QPointer>
@@ -51,55 +52,85 @@ public:
   Ui::ProxySelectionWidget Ui;
   QPointer<pqProxyWidget> ProxyWidget;
   bool ShowingAdvancedProperties;
-  pqInternal(pqProxySelectionWidget* self) : ShowingAdvancedProperties(false)
-    {
+  bool HideProxyWidgetsInDefaultView;
+  bool HideProxyWidgets;
+  pqInternal(pqProxySelectionWidget* self)
+    : ShowingAdvancedProperties(false)
+    , HideProxyWidgetsInDefaultView(false)
+  {
     this->Ui.setupUi(self);
     this->Ui.verticalLayout->setSpacing(pqPropertiesPanel::suggestedVerticalSpacing());
     this->Ui.verticalLayout->setMargin(pqPropertiesPanel::suggestedMargin());
     this->Ui.horizontalLayout->setSpacing(pqPropertiesPanel::suggestedHorizontalSpacing());
     this->Ui.horizontalLayout->setMargin(pqPropertiesPanel::suggestedMargin());
     this->Ui.frameLayout->setSpacing(pqPropertiesPanel::suggestedVerticalSpacing());
-    }
+  }
 
   void setChosenProxy(vtkSMProxy* proxy, pqProxySelectionWidget* self)
-    {
+  {
     delete this->ProxyWidget;
     this->ChosenProxy = proxy;
     if (proxy)
-      {
+    {
       this->ProxyWidget = new pqProxyWidget(proxy, this->Ui.frame);
       this->ProxyWidget->setObjectName("ChosenProxyWidget");
       this->ProxyWidget->setApplyChangesImmediately(false);
       this->Ui.frameLayout->insertWidget(0, this->ProxyWidget);
-      this->ProxyWidget->filterWidgets(this->ShowingAdvancedProperties);
+      this->updateWidget(this->ShowingAdvancedProperties);
       this->ProxyWidget->setView(self->view());
 
       // Propagate signals from the internal ProxyWidget out from `self`.
       self->connect(this->ProxyWidget, SIGNAL(changeAvailable()), SIGNAL(changeAvailable()));
       self->connect(this->ProxyWidget, SIGNAL(changeFinished()), SIGNAL(changeFinished()));
+    }
+  }
+
+  void updateWidget(bool showing_advanced_properties)
+  {
+    this->ShowingAdvancedProperties = showing_advanced_properties;
+    if (this->ProxyWidget)
+    {
+      if (this->HideProxyWidgets ||
+        (!showing_advanced_properties && this->HideProxyWidgetsInDefaultView))
+      {
+        this->ProxyWidget->hide();
+      }
+      else
+      {
+        this->ProxyWidget->show();
+        this->ProxyWidget->filterWidgets(showing_advanced_properties);
       }
     }
+  }
 };
 
 //-----------------------------------------------------------------------------
 pqProxySelectionWidget::pqProxySelectionWidget(
-  vtkSMProperty *smproperty, vtkSMProxy *smproxy, QWidget *parentObject)
-  : Superclass(smproxy, parentObject),
-  Internal(new pqProxySelectionWidget::pqInternal(this))
+  vtkSMProperty* smproperty, vtkSMProxy* smproxy, QWidget* parentObject)
+  : Superclass(smproxy, parentObject)
+  , Internal(new pqProxySelectionWidget::pqInternal(this))
 {
   this->Internal->Ui.label->setText(smproperty->GetXMLLabel());
-  this->Internal->Domain = vtkSMProxyListDomain::SafeDownCast(
-    smproperty->FindDomain("vtkSMProxyListDomain"));
+  this->Internal->Domain =
+    vtkSMProxyListDomain::SafeDownCast(smproperty->FindDomain("vtkSMProxyListDomain"));
 
   // This widget is intended to be used for properties with ProxyListDomains
   // alone.
   Q_ASSERT(this->Internal->Domain);
-  this->connect(this->Internal->Ui.comboBox, SIGNAL(currentIndexChanged(int)),
-    SLOT(currentIndexChanged(int)));
+  this->connect(
+    this->Internal->Ui.comboBox, SIGNAL(currentIndexChanged(int)), SLOT(currentIndexChanged(int)));
   new pqComboBoxDomain(this->Internal->Ui.comboBox, smproperty, "proxy_list");
-  this->addPropertyLink(
-    this, "chosenProxy", SIGNAL(chosenProxyChanged()),
-    smproperty);
+  this->addPropertyLink(this, "chosenProxy", SIGNAL(chosenProxyChanged()), smproperty);
+
+  // If selected_proxy_panel_visibility="advanced" hint is specified, we
+  // only show the widgets for the selected proxy in advanced mode.
+  vtkPVXMLElement* hints = smproperty->GetHints()
+    ? smproperty->GetHints()->FindNestedElementByName("ProxyPropertyWidget")
+    : NULL;
+  this->Internal->HideProxyWidgetsInDefaultView = (hints &&
+    strcmp(hints->GetAttributeOrDefault("selected_proxy_panel_visibility", ""), "advanced") == 0);
+  this->Internal->HideProxyWidgets = (hints &&
+    strcmp(hints->GetAttributeOrDefault("selected_proxy_panel_visibility", ""), "never") == 0);
 }
 
 //-----------------------------------------------------------------------------
@@ -117,19 +148,19 @@ vtkSMProxy* pqProxySelectionWidget::chosenProxy() const
 void pqProxySelectionWidget::setChosenProxy(vtkSMProxy* cproxy)
 {
   if (this->Internal->ChosenProxy != cproxy)
-    {
+  {
     this->Internal->setChosenProxy(cproxy, this);
 
     // Update the QComboBox.
-    for (unsigned int cc=0; cc < this->Internal->Domain->GetNumberOfProxies(); ++cc)
-      {
+    for (unsigned int cc = 0; cc < this->Internal->Domain->GetNumberOfProxies(); ++cc)
+    {
       if (this->Internal->Domain->GetProxy(cc) == cproxy)
-        {
+      {
         this->Internal->Ui.comboBox->setCurrentIndex(cc);
-        }
       }
-    emit this->chosenProxyChanged();
     }
+    emit this->chosenProxyChanged();
+  }
 }
 
 //-----------------------------------------------------------------------------
@@ -142,9 +173,9 @@ void pqProxySelectionWidget::currentIndexChanged(int idx)
 void pqProxySelectionWidget::apply()
 {
   if (this->Internal->ProxyWidget)
-    {
+  {
     this->Internal->ProxyWidget->apply();
-    }
+  }
   this->Superclass::apply();
 }
 
@@ -152,9 +183,9 @@ void pqProxySelectionWidget::apply()
 void pqProxySelectionWidget::reset()
 {
   if (this->Internal->ProxyWidget)
-    {
+  {
     this->Internal->ProxyWidget->reset();
-    }
+  }
   this->Superclass::reset();
 }
 
@@ -173,11 +204,7 @@ void pqProxySelectionWidget::deselect()
 //-----------------------------------------------------------------------------
 void pqProxySelectionWidget::updateWidget(bool showing_advanced_properties)
 {
-  this->Internal->ShowingAdvancedProperties = showing_advanced_properties;
-  if (this->Internal->ProxyWidget)
-    {
-    this->Internal->ProxyWidget->filterWidgets(showing_advanced_properties);
-    }
+  this->Internal->updateWidget(showing_advanced_properties);
   this->Superclass::updateWidget(showing_advanced_properties);
 }
 
@@ -191,8 +218,8 @@ void pqProxySelectionWidget::setPanelVisibility(const char* vis)
 void pqProxySelectionWidget::setView(pqView* aview)
 {
   if (this->Internal->ProxyWidget)
-    {
+  {
     this->Internal->ProxyWidget->setView(aview);
-    }
+  }
   this->Superclass::setView(aview);
 }

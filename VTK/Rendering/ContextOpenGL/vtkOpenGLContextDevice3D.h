@@ -13,11 +13,14 @@
 
 =========================================================================*/
 
-// .NAME vtkOpenGLContextDevice3D - OpenGL class drawing 3D primitives.
-//
-// .SECTION Description
-// This defines the implementation of a 3D context device for drawing simple
-// primitives.
+/**
+ * @class   vtkOpenGLContextDevice3D
+ * @brief   OpenGL class drawing 3D primitives.
+ *
+ *
+ * This defines the implementation of a 3D context device for drawing simple
+ * primitives.
+*/
 
 #ifndef vtkOpenGLContextDevice3D_h
 #define vtkOpenGLContextDevice3D_h
@@ -33,100 +36,121 @@ class VTKRENDERINGCONTEXTOPENGL_EXPORT vtkOpenGLContextDevice3D : public vtkCont
 {
 public:
   vtkTypeMacro(vtkOpenGLContextDevice3D, vtkContextDevice3D);
-  void PrintSelf(ostream &os, vtkIndent indent);
+  void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
   static vtkOpenGLContextDevice3D * New();
 
-  // Description:
-  // Draw a polyline between the specified points.
-  // \sa DrawLines()
-  void DrawPoly(const float *verts, int n, const unsigned char *colors, int nc);
+  /**
+   * Draw a polyline between the specified points.
+   * \sa DrawLines()
+   */
+  void DrawPoly(const float *verts, int n, const unsigned char *colors, int nc) VTK_OVERRIDE;
 
-  // Description:
-  // Draw lines defined by specified pair of points.
-  // \sa DrawPoly()
-  void DrawLines(const float *verts, int n, const unsigned char *colors, int nc);
+  /**
+   * Draw lines defined by specified pair of points.
+   * \sa DrawPoly()
+   */
+  void DrawLines(const float *verts, int n, const unsigned char *colors, int nc) VTK_OVERRIDE;
 
-  // Description:
-  // Draw points at the vertex positions specified.
+  /**
+   * Draw points at the vertex positions specified.
+   */
   void DrawPoints(const float *verts, int n,
-                  const unsigned char *colors, int nc);
+                  const unsigned char *colors, int nc) VTK_OVERRIDE;
 
-  // Description:
-  // Draw triangles to generate the specified mesh.
+  /**
+   * Draw triangles to generate the specified mesh.
+   */
   void DrawTriangleMesh(const float *mesh, int n,
-                        const unsigned char *colors, int nc);
+                        const unsigned char *colors, int nc) VTK_OVERRIDE;
 
-  // Description:
-  // Apply the supplied pen which controls the outlines of shapes, as well as
-  // lines, points and related primitives. This makes a deep copy of the vtkPen
-  // object in the vtkContext2D, it does not hold a pointer to the supplied object.
-  void ApplyPen(vtkPen *pen);
+  /**
+   * Apply the supplied pen which controls the outlines of shapes, as well as
+   * lines, points and related primitives. This makes a deep copy of the vtkPen
+   * object in the vtkContext2D, it does not hold a pointer to the supplied object.
+   */
+  void ApplyPen(vtkPen *pen) VTK_OVERRIDE;
 
-  // Description:
-  // Apply the supplied brush which controls the outlines of shapes, as well as
-  // lines, points and related primitives. This makes a deep copy of the vtkBrush
-  // object in the vtkContext2D, it does not hold a pointer to the supplied object.
-  void ApplyBrush(vtkBrush *brush);
+  /**
+   * Apply the supplied brush which controls the outlines of shapes, as well as
+   * lines, points and related primitives. This makes a deep copy of the vtkBrush
+   * object in the vtkContext2D, it does not hold a pointer to the supplied object.
+   */
+  void ApplyBrush(vtkBrush *brush) VTK_OVERRIDE;
 
-  // Description:
-  // Set the model view matrix for the display
-  void SetMatrix(vtkMatrix4x4 *m);
+  /**
+   * Set the model view matrix for the display
+   */
+  void SetMatrix(vtkMatrix4x4 *m) VTK_OVERRIDE;
 
-  // Description:
-  // Set the model view matrix for the display
-  void GetMatrix(vtkMatrix4x4 *m);
+  /**
+   * Set the model view matrix for the display
+   */
+  void GetMatrix(vtkMatrix4x4 *m) VTK_OVERRIDE;
 
-  // Description:
-  // Multiply the current model view matrix by the supplied one
-  void MultiplyMatrix(vtkMatrix4x4 *m);
+  /**
+   * Multiply the current model view matrix by the supplied one
+   */
+  void MultiplyMatrix(vtkMatrix4x4 *m) VTK_OVERRIDE;
 
-  // Description:
-  // Push the current matrix onto the stack.
-  void PushMatrix();
+  /**
+   * Push the current matrix onto the stack.
+   */
+  void PushMatrix() VTK_OVERRIDE;
 
-  // Description:
-  // Pop the current matrix off of the stack.
-  void PopMatrix();
+  /**
+   * Pop the current matrix off of the stack.
+   */
+  void PopMatrix() VTK_OVERRIDE;
 
-  // Description:
-  // Supply a float array of length 4 with x1, y1, width, height specifying
-  // clipping region for the device in pixels.
-  void SetClipping(const vtkRecti &rect);
+  /**
+   * Supply a float array of length 4 with x1, y1, width, height specifying
+   * clipping region for the device in pixels.
+   */
+  void SetClipping(const vtkRecti &rect) VTK_OVERRIDE;
 
-  // Description:
-  // Enable or disable the clipping of the scene.
-  void EnableClipping(bool enable);
+  /**
+   * Enable or disable the clipping of the scene.
+   */
+  void EnableClipping(bool enable) VTK_OVERRIDE;
 
-  // Description:
-  // Enable/Disable the specified clipping plane.
-  // i is the index of the clipping plane being enabled or disabled (0 - 5).
-  // planeEquation points to the four coefficients of the equation for the
-  // clipping plane: Ax + By + Cz + D = 0.  This is the equation format
-  // expected by glClipPlane.
-  void EnableClippingPlane(int i, double *planeEquation);
-  void DisableClippingPlane(int i);
+  //@{
+  /**
+   * Enable/Disable the specified clipping plane.
+   * i is the index of the clipping plane being enabled or disabled (0 - 5).
+   * planeEquation points to the four coefficients of the equation for the
+   * clipping plane: Ax + By + Cz + D = 0.  This is the equation format
+   * expected by glClipPlane.
+   */
+  void EnableClippingPlane(int i, double *planeEquation) VTK_OVERRIDE;
+  void DisableClippingPlane(int i) VTK_OVERRIDE;
+  //@}
 
 protected:
   vtkOpenGLContextDevice3D();
-  ~vtkOpenGLContextDevice3D();
+  ~vtkOpenGLContextDevice3D() VTK_OVERRIDE;
 
-  // Description:
-  // Begin drawing, turn on the depth buffer.
+  /**
+   * Begin drawing, turn on the depth buffer.
+   */
   virtual void EnableDepthBuffer();
 
-  // Description:
-  // End drawing, turn off the depth buffer.
+  /**
+   * End drawing, turn off the depth buffer.
+   */
   virtual void DisableDepthBuffer();
 
 private:
-  vtkOpenGLContextDevice3D(const vtkOpenGLContextDevice3D &); // Not implemented.
-  void operator=(const vtkOpenGLContextDevice3D &);   // Not implemented.
+  vtkOpenGLContextDevice3D(const vtkOpenGLContextDevice3D &) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLContextDevice3D &) VTK_DELETE_FUNCTION;
 
-  // Description:
-  // Private data pointer of the class
+  //@{
+  /**
+   * Private data pointer of the class
+   */
   class Private;
   Private *Storage;
+  //@}
 
   vtkNew<vtkBrush> Brush;
   vtkNew<vtkPen>   Pen;

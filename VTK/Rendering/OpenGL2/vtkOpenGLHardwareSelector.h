@@ -12,14 +12,17 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOpenGLHardwareSelector - implements the device specific code of
-//  vtkOpenGLHardwareSelector.
-//
-// .SECTION Description
-// Implements the device specific code of vtkOpenGLHardwareSelector.
-//
-// .SECTION See Also
-// vtkHardwareSelector
+/**
+ * @class   vtkOpenGLHardwareSelector
+ * @brief   implements the device specific code of
+ *  vtkOpenGLHardwareSelector.
+ *
+ *
+ * Implements the device specific code of vtkOpenGLHardwareSelector.
+ *
+ * @sa
+ * vtkHardwareSelector
+*/
 
 #ifndef vtkOpenGLHardwareSelector_h
 #define vtkOpenGLHardwareSelector_h
@@ -32,47 +35,57 @@ class VTKRENDERINGOPENGL2_EXPORT vtkOpenGLHardwareSelector : public vtkHardwareS
 public:
   static vtkOpenGLHardwareSelector* New();
   vtkTypeMacro(vtkOpenGLHardwareSelector, vtkHardwareSelector);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Called by the mapper before and after
-  // rendering each prop.
-  virtual void BeginRenderProp();
-  virtual void EndRenderProp()
+  /**
+   * Called by the mapper before and after
+   * rendering each prop.
+   */
+  void BeginRenderProp() VTK_OVERRIDE;
+  void EndRenderProp() VTK_OVERRIDE
     { this->vtkHardwareSelector::EndRenderProp(); }
 
-  // Description:
-  // Called by any vtkMapper or vtkProp subclass to render a composite-index.
-  // Currently indices >= 0xffffff are not supported.
-  virtual void RenderCompositeIndex(unsigned int index);
+  /**
+   * Called by any vtkMapper or vtkProp subclass to render a composite-index.
+   * Currently indices >= 0xffffff are not supported.
+   */
+  void RenderCompositeIndex(unsigned int index) VTK_OVERRIDE;
 
-  // Description:
-  // Called by any vtkMapper or vtkProp subclass to render an attribute's id.
-  virtual void RenderAttributeId(vtkIdType attribid);
+  /**
+   * Called by any vtkMapper or vtkProp subclass to render an attribute's id.
+   */
+  void RenderAttributeId(vtkIdType attribid) VTK_OVERRIDE;
 
-  // Description:
-  // Called by any vtkMapper or subclass to render process id. This has any
-  // effect when this->UseProcessIdFromData is true.
-  virtual void RenderProcessId(unsigned int processid);
+  /**
+   * Called by any vtkMapper or subclass to render process id. This has any
+   * effect when this->UseProcessIdFromData is true.
+   */
+  void RenderProcessId(unsigned int processid) VTK_OVERRIDE;
+
+  // we need to initialze the depth buffer
+  void BeginSelection() VTK_OVERRIDE;
 
 protected:
   vtkOpenGLHardwareSelector();
-  virtual ~vtkOpenGLHardwareSelector();
+  ~vtkOpenGLHardwareSelector() VTK_OVERRIDE;
+
+  void PreCapturePass(int pass) VTK_OVERRIDE;
+  void PostCapturePass(int pass) VTK_OVERRIDE;
 
   // Called internally before and after each prop is rendered
   // for device specific configuration/preparation etc.
-  virtual void BeginRenderProp(vtkRenderWindow *);
-  virtual void EndRenderProp(vtkRenderWindow *);
+  void BeginRenderProp(vtkRenderWindow *) VTK_OVERRIDE;
+  void EndRenderProp(vtkRenderWindow *) VTK_OVERRIDE;
 
-  virtual void SavePixelBuffer(int passNo);
+  void SavePixelBuffer(int passNo) VTK_OVERRIDE;
 
   // for internal state
   class vtkInternals;
   vtkInternals* Internals;
 
 private:
-  vtkOpenGLHardwareSelector(const vtkOpenGLHardwareSelector&); // Not implemented.
-  void operator=(const vtkOpenGLHardwareSelector&); // Not implemented.
+  vtkOpenGLHardwareSelector(const vtkOpenGLHardwareSelector&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLHardwareSelector&) VTK_DELETE_FUNCTION;
 };
 
 #endif

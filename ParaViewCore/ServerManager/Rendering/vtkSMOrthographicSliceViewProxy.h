@@ -12,9 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSMOrthographicSliceViewProxy
-// .SECTION Description
-//
+/**
+ * @class   vtkSMOrthographicSliceViewProxy
+ *
+ *
+*/
 
 #ifndef vtkSMOrthographicSliceViewProxy_h
 #define vtkSMOrthographicSliceViewProxy_h
@@ -22,41 +24,42 @@
 #include "vtkSMRenderViewProxy.h"
 class vtkSMRepresentationProxy;
 
-class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMOrthographicSliceViewProxy : public vtkSMRenderViewProxy
+class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMOrthographicSliceViewProxy
+  : public vtkSMRenderViewProxy
 {
 public:
   static vtkSMOrthographicSliceViewProxy* New();
   vtkTypeMacro(vtkSMOrthographicSliceViewProxy, vtkSMRenderViewProxy);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Overridden to forward the call to the internal root view proxy.
+  /**
+   * Overridden to forward the call to the internal root view proxy.
+   */
   virtual const char* GetRepresentationType(
-    vtkSMSourceProxy* producer, int outputPort);
+    vtkSMSourceProxy* producer, int outputPort) VTK_OVERRIDE;
 
-  // Description:
-  // Overridden to set initial default slices when a representation is created.
-  // Not sure that's the best way to do this, but leaving the logic unchanged in
-  // this pass.
+  /**
+   * Overridden to set initial default slices when a representation is created.
+   * Not sure that's the best way to do this, but leaving the logic unchanged in
+   * this pass.
+   */
   virtual vtkSMRepresentationProxy* CreateDefaultRepresentation(
-    vtkSMProxy* proxy, int outputPort);
+    vtkSMProxy* proxy, int outputPort) VTK_OVERRIDE;
 
 protected:
   vtkSMOrthographicSliceViewProxy();
   ~vtkSMOrthographicSliceViewProxy();
 
-  // Description:
-  void InitDefaultSlices(vtkSMSourceProxy* source, int opport,
-    vtkSMRepresentationProxy* repr);
+  void InitDefaultSlices(vtkSMSourceProxy* source, int opport, vtkSMRepresentationProxy* repr);
 
-  virtual void CreateVTKObjects();
+  virtual void CreateVTKObjects() VTK_OVERRIDE;
   void OnMouseWheelBackwardEvent(vtkObject*, unsigned long, void* calldata);
   void OnMouseWheelForwardEvent(vtkObject*, unsigned long, void* calldata);
   void OnPlacePointEvent(vtkObject*, unsigned long, void* calldata);
-private:
-  vtkSMOrthographicSliceViewProxy(const vtkSMOrthographicSliceViewProxy&); // Not implemented
-  void operator=(const vtkSMOrthographicSliceViewProxy&); // Not implemented
 
+private:
+  vtkSMOrthographicSliceViewProxy(const vtkSMOrthographicSliceViewProxy&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkSMOrthographicSliceViewProxy&) VTK_DELETE_FUNCTION;
 };
 
 #endif

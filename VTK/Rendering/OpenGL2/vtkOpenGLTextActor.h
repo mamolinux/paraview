@@ -13,7 +13,10 @@
 
 =========================================================================*/
 
-// .NAME vtkOpenGLTextActor - vtkTextActor override.
+/**
+ * @class   vtkOpenGLTextActor
+ * @brief   vtkTextActor override.
+*/
 
 #ifndef vtkOpenGLTextActor_h
 #define vtkOpenGLTextActor_h
@@ -28,19 +31,19 @@ class VTKRENDERINGOPENGL2_EXPORT vtkOpenGLTextActor: public vtkTextActor
 public:
   static vtkOpenGLTextActor* New();
   vtkTypeMacro(vtkOpenGLTextActor, vtkTextActor)
-  virtual void PrintSelf(ostream &os, vtkIndent indent);
+  void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
-  virtual int RenderOverlay(vtkViewport* viewport);
+  int RenderOverlay(vtkViewport* viewport) VTK_OVERRIDE;
 
 protected:
   vtkOpenGLTextActor();
-  ~vtkOpenGLTextActor();
+  ~vtkOpenGLTextActor() VTK_OVERRIDE;
 
   int RenderGL2PS(vtkViewport *viewport, vtkOpenGLGL2PSHelper *gl2ps);
 
 private:
-  vtkOpenGLTextActor(const vtkOpenGLTextActor&); // Not implemented
-  void operator=(const vtkOpenGLTextActor&); // Not implemented
+  vtkOpenGLTextActor(const vtkOpenGLTextActor&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLTextActor&) VTK_DELETE_FUNCTION;
 };
 
 #endif // vtkOpenGLTextActor_h

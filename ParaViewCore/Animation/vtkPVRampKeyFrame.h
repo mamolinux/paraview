@@ -12,9 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPVRampKeyFrame
-// .SECTION Description
-// Interplates lineraly between consequtive key frames.
+/**
+ * @class   vtkPVRampKeyFrame
+ *
+ * Interplates lineraly between consequtive key frames.
+*/
 
 #ifndef vtkPVRampKeyFrame_h
 #define vtkPVRampKeyFrame_h
@@ -26,23 +28,23 @@ class VTKPVANIMATION_EXPORT vtkPVRampKeyFrame : public vtkPVKeyFrame
 public:
   static vtkPVRampKeyFrame* New();
   vtkTypeMacro(vtkPVRampKeyFrame, vtkPVKeyFrame);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // This method will do the actual interpolation.
-  // currenttime is normalized to the time range between
-  // this key frame and the next key frame.
-  virtual void UpdateValue(double currenttime,
-                           vtkPVAnimationCue* cue, vtkPVKeyFrame* next);
+  /**
+   * This method will do the actual interpolation.
+   * currenttime is normalized to the time range between
+   * this key frame and the next key frame.
+   */
+  virtual void UpdateValue(
+    double currenttime, vtkPVAnimationCue* cue, vtkPVKeyFrame* next) VTK_OVERRIDE;
 
 protected:
   vtkPVRampKeyFrame();
   ~vtkPVRampKeyFrame();
 
 private:
-  vtkPVRampKeyFrame(const vtkPVRampKeyFrame&); // Not implemented.
-  void operator=(const vtkPVRampKeyFrame&); // Not implemented.
-
+  vtkPVRampKeyFrame(const vtkPVRampKeyFrame&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPVRampKeyFrame&) VTK_DELETE_FUNCTION;
 };
 
 #endif

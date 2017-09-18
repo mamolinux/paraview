@@ -50,6 +50,7 @@ set (Module_SRCS
   vtkPVEnableStackTraceSignalHandler.cxx
   vtkPVExtractSelection.cxx
   vtkPVExtractArraysOverTime.cxx
+  vtkPVFileInformationHelper.cxx
   vtkPVGenericAttributeInformation.cxx
   vtkPVInformation.cxx
   vtkPVMemoryUseInformation.cxx
@@ -87,6 +88,20 @@ if (PARAVIEW_PLUGIN_LOADER_PATHS)
   set_source_files_properties(vtkPVPluginLoader.cxx
     PROPERTIES
       COMPILE_DEFINITIONS PARAVIEW_PLUGIN_LOADER_PATHS=\"${PARAVIEW_PLUGIN_LOADER_PATHS}\")
+endif ()
+
+if (PARAVIEW_WITH_SUPERBUILD_MESA)
+  set(pv_options_definitions
+    PARAVIEW_WITH_SUPERBUILD_MESA)
+
+  if (PARAVIEW_WITH_SUPERBUILD_MESA_SWR)
+    list(APPEND pv_options_definitions
+      PARAVIEW_WITH_SUPERBUILD_MESA_SWR)
+  endif ()
+
+  set_source_files_properties(vtkPVOptions.cxx
+    PROPERTIES
+      COMPILE_DEFINITIONS "${pv_options_definitions}")
 endif ()
 
 if (PARAVIEW_ENABLE_PYTHON)

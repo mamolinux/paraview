@@ -398,9 +398,9 @@ int TestLODActor( int argc, char* argv[])
 
   int retVal = vtkRegressionTestImage( renWin );
   if ( retVal == vtkRegressionTester::DO_INTERACTOR)
-    {
+  {
     iren->Start();
-    }
+  }
 
   model->Delete();
   backP->Delete();
@@ -413,5 +413,5 @@ int TestLODActor( int argc, char* argv[])
   points->Delete();
   iren->Delete();
 
-  return EXIT_SUCCESS;
+  return !retVal;
 }

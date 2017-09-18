@@ -12,22 +12,25 @@
      PURPOSE.  See the above copyright notice for more information.
 
 ==============================================================================*/
-// .NAME vtkMappedDataArray - Map non-contiguous data structures into the
-// vtkDataArray API.
-//
-// .SECTION Description
-// vtkMappedDataArray is a superclass for vtkDataArrays that do not use
-// the standard memory layout, and allows VTK to interface with
-// simulation codes for in-situ analysis without repacking simulation data.
-//
-// vtkMappedDataArrayNewInstanceMacro is used by subclasses to implement
-// NewInstanceInternal such that a non-mapped vtkDataArray is returned by
-// NewInstance(). This prevents the mapped array type from propogating
-// through the pipeline.
-//
-// .SECTION Notes
-// Subclasses that hold vtkIdType elements must also
-// reimplement `int GetDataType()` (see Caveat in vtkTypedDataArray).
+/**
+ * @class   vtkMappedDataArray
+ * @brief   Map non-contiguous data structures into the
+ * vtkDataArray API.
+ *
+ *
+ * vtkMappedDataArray is a superclass for vtkDataArrays that do not use
+ * the standard memory layout, and allows VTK to interface with
+ * simulation codes for in-situ analysis without repacking simulation data.
+ *
+ * vtkMappedDataArrayNewInstanceMacro is used by subclasses to implement
+ * NewInstanceInternal such that a non-mapped vtkDataArray is returned by
+ * NewInstance(). This prevents the mapped array type from propogating
+ * through the pipeline.
+ *
+ * @attention
+ * Subclasses that hold vtkIdType elements must also
+ * reimplement `int GetDataType()` (see Caveat in vtkTypedDataArray).
+*/
 
 #ifndef vtkMappedDataArray_h
 #define vtkMappedDataArray_h
@@ -41,91 +44,105 @@ public:
   vtkTemplateTypeMacro(vtkMappedDataArray<Scalar>, vtkTypedDataArray<Scalar>)
   typedef typename Superclass::ValueType ValueType;
 
-  // Description:
-  // Perform a fast, safe cast from a vtkAbstractArray to a vtkMappedDataArray.
-  // This method checks if:
-  // - source->GetArrayType() is appropriate, and
-  // - source->GetDataType() matches the Scalar template argument
-  // if these conditions are met, the method performs a static_cast to return
-  // source as a vtkMappedDataArray pointer. Otherwise, NULL is returned.
+  /**
+   * Perform a fast, safe cast from a vtkAbstractArray to a vtkMappedDataArray.
+   * This method checks if:
+   * - source->GetArrayType() is appropriate, and
+   * - source->GetDataType() matches the Scalar template argument
+   * if these conditions are met, the method performs a static_cast to return
+   * source as a vtkMappedDataArray pointer. Otherwise, NULL is returned.
+   */
   static vtkMappedDataArray<Scalar>* FastDownCast(vtkAbstractArray *source);
 
-  void PrintSelf(ostream &os, vtkIndent indent);
+  void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
   // vtkAbstractArray virtual method that must be reimplemented.
-  void DeepCopy(vtkAbstractArray *aa) = 0;
-  vtkVariant GetVariantValue(vtkIdType idx) = 0;
-  void SetVariantValue(vtkIdType idx, vtkVariant value) = 0;
-  void GetTuples(vtkIdList *ptIds, vtkAbstractArray *output) = 0;
-  void GetTuples(vtkIdType p1, vtkIdType p2, vtkAbstractArray *output) = 0;
+  void DeepCopy(vtkAbstractArray *aa) VTK_OVERRIDE = 0;
+  vtkVariant GetVariantValue(vtkIdType idx) VTK_OVERRIDE = 0;
+  void SetVariantValue(vtkIdType idx, vtkVariant value) VTK_OVERRIDE = 0;
+  void GetTuples(vtkIdList *ptIds, vtkAbstractArray *output) VTK_OVERRIDE = 0;
+  void GetTuples(vtkIdType p1, vtkIdType p2, vtkAbstractArray *output) VTK_OVERRIDE = 0;
   void InterpolateTuple(vtkIdType i, vtkIdList *ptIndices,
-                        vtkAbstractArray *source, double *weights) = 0;
+                        vtkAbstractArray *source, double *weights) VTK_OVERRIDE = 0;
   void InterpolateTuple(vtkIdType i, vtkIdType id1,
                         vtkAbstractArray* source1, vtkIdType id2,
-                        vtkAbstractArray* source2, double t) = 0;
+                        vtkAbstractArray* source2, double t) VTK_OVERRIDE = 0;
 
   // vtkDataArray virtual method that must be reimplemented.
-  void DeepCopy(vtkDataArray *da) = 0;
+  void DeepCopy(vtkDataArray *da) VTK_OVERRIDE = 0;
 
-  // Description:
-  // Print an error and create an internal, long-lived temporary array. This
-  // method should not be used on vtkMappedDataArray subclasses. See
-  // vtkArrayDispatch for a better way.
-  void * GetVoidPointer(vtkIdType id);
+  /**
+   * Print an error and create an internal, long-lived temporary array. This
+   * method should not be used on vtkMappedDataArray subclasses. See
+   * vtkArrayDispatch for a better way.
+   */
+  void * GetVoidPointer(vtkIdType id) VTK_OVERRIDE;
 
-  // Description:
-  // Copy the internal data to the void pointer. The pointer is cast to this
-  // array's Scalar type and vtkTypedDataArrayIterator is used to populate
-  // the input array.
-  void ExportToVoidPointer(void *ptr);
+  /**
+   * Copy the internal data to the void pointer. The pointer is cast to this
+   * array's Scalar type and vtkTypedDataArrayIterator is used to populate
+   * the input array.
+   */
+  void ExportToVoidPointer(void *ptr) VTK_OVERRIDE;
 
-  // Description:
-  // Read the data from the internal temporary array (created by GetVoidPointer)
-  // back into the mapped array. If GetVoidPointer has not been called (and the
-  // internal array therefore does not exist), print an error and return. The
-  // default implementation uses vtkTypedDataArrayIterator to extract the mapped
-  // data.
-  void DataChanged();
+  /**
+   * Read the data from the internal temporary array (created by GetVoidPointer)
+   * back into the mapped array. If GetVoidPointer has not been called (and the
+   * internal array therefore does not exist), print an error and return. The
+   * default implementation uses vtkTypedDataArrayIterator to extract the mapped
+   * data.
+   */
+  void DataChanged() VTK_OVERRIDE;
 
-  // Description:
-  // These methods don't make sense for mapped data array. Prints an error and
-  // returns.
-  void SetVoidArray(void *, vtkIdType, int);
-  void SetVoidArray(void *, vtkIdType, int, int);
+  //@{
+  /**
+   * These methods don't make sense for mapped data array. Prints an error and
+   * returns.
+   */
+  void SetVoidArray(void *, vtkIdType, int) VTK_OVERRIDE;
+  void SetVoidArray(void *, vtkIdType, int, int) VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // Not implemented. Print error and return NULL.
-  void * WriteVoidPointer(vtkIdType /*id*/, vtkIdType /*number*/)
+  //@{
+  /**
+   * Not implemented. Print error and return NULL.
+   */
+  void * WriteVoidPointer(vtkIdType /*id*/, vtkIdType /*number*/) VTK_OVERRIDE
   {
     vtkErrorMacro(<<"WriteVoidPointer: Method not implemented.");
     return NULL;
   }
+  //@}
 
-  // Description:
-  // Invalidate the internal temporary array and call superclass method.
-  void Modified();
+  /**
+   * Invalidate the internal temporary array and call superclass method.
+   */
+  void Modified() VTK_OVERRIDE;
 
   // vtkAbstractArray override:
-  bool HasStandardMemoryLayout() { return false; }
+  bool HasStandardMemoryLayout() VTK_OVERRIDE { return false; }
 
 protected:
   vtkMappedDataArray();
-  ~vtkMappedDataArray();
+  ~vtkMappedDataArray() VTK_OVERRIDE;
 
-  virtual int GetArrayType()
+  int GetArrayType() VTK_OVERRIDE
   {
     return vtkAbstractArray::MappedDataArray;
   }
 
 private:
-  vtkMappedDataArray(const vtkMappedDataArray &); // Not implemented.
-  void operator=(const vtkMappedDataArray &);   // Not implemented.
+  vtkMappedDataArray(const vtkMappedDataArray &) VTK_DELETE_FUNCTION;
+  void operator=(const vtkMappedDataArray &) VTK_DELETE_FUNCTION;
 
-  // Description: Temporary internal array used as fall back storage for
-  // GetVoidPointer.
+  //@{
+  /**
+   * GetVoidPointer.
+   */
   ValueType *TemporaryScalarPointer;
   size_t TemporaryScalarPointerSize;
 };
+  //@}
 
 // Declare vtkArrayDownCast implementations for mapped containers:
 vtkArrayDownCast_TemplateFastCastMacro(vtkMappedDataArray)
@@ -138,13 +155,13 @@ vtkArrayDownCast_TemplateFastCastMacro(vtkMappedDataArray)
 // Otherwise, use vtkMappedDataArrayTypeMacro.
 #define vtkMappedDataArrayNewInstanceMacro(thisClass) \
   protected: \
-  vtkObjectBase *NewInstanceInternal() const \
+  vtkObjectBase *NewInstanceInternal() const VTK_OVERRIDE  \
   { \
     if (vtkDataArray *da = \
         vtkDataArray::CreateDataArray(thisClass::VTK_DATA_TYPE)) \
-      { \
+    { \
       return da; \
-      } \
+    } \
     return thisClass::New(); \
   } \
   public:

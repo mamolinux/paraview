@@ -44,15 +44,16 @@ class pqSurfaceRepresentationBehavior : public QObject
 {
   Q_OBJECT
   typedef QObject Superclass;
+
 public:
-  pqSurfaceRepresentationBehavior(QObject* parent=0);
+  pqSurfaceRepresentationBehavior(QObject* parent = 0);
 
 protected slots:
   void onRepresentationAdded(pqRepresentation*);
   void onViewAdded(pqView*);
 
 private:
-  Q_DISABLE_COPY(pqSurfaceRepresentationBehavior);
+  Q_DISABLE_COPY(pqSurfaceRepresentationBehavior)
 };
 
 #endif

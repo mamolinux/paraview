@@ -6,9 +6,11 @@ vtk_module(vtkIOVisItBridge
     vtkParallelCore
   PRIVATE_DEPENDS
     VisItLib
+    vtkCommonSystem
     vtkhdf5
     vtkIOImage
     vtknetcdf
+    vtknetcdfcpp
     vtkRendering${VTK_RENDERING_BACKEND}
     vtksys
     vtkzlib

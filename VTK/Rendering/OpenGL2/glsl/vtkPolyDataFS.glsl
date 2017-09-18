@@ -51,6 +51,9 @@ uniform int PrimitiveIDOffset;
 // handle coincident offsets
 //VTK::Coincident::Dec
 
+// Value raster
+//VTK::ValuePass::Dec
+
 void main()
 {
   // VC position of this fragment. This should not branch/return/discard.
@@ -59,6 +62,9 @@ void main()
   // Place any calls that require uniform flow (e.g. dFdx) here.
   //VTK::UniformFlow::Impl
 
+  // Set gl_FragDepth here (gl_FragCoord.z by default)
+  //VTK::Depth::Impl
+
   // Early depth peeling abort:
   //VTK::DepthPeeling::PreColor
 
@@ -66,6 +72,8 @@ void main()
   //VTK::PrimID::Impl
 
   //VTK::Clip::Impl
+
+  //VTK::ValuePass::Impl
 
   //VTK::Color::Impl
 

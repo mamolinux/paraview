@@ -12,12 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkGaussianCubeReader2 - Read a Gaussian Cube file and output a
-// vtkMolecule object and a vtkImageData
-// .SECTION Description
-//
-// .SECTION Thanks
-// Dr. Jean M. Favre who developed and contributed this class.
+/**
+ * @class   vtkGaussianCubeReader2
+ * @brief   Read a Gaussian Cube file and output a
+ * vtkMolecule object and a vtkImageData
+ *
+ *
+ * @par Thanks:
+ * Dr. Jean M. Favre who developed and contributed this class.
+*/
 
 #ifndef vtkGaussianCubeReader2_h
 #define vtkGaussianCubeReader2_h
@@ -33,36 +36,43 @@ class VTKDOMAINSCHEMISTRY_EXPORT vtkGaussianCubeReader2 : public vtkMoleculeAlgo
 public:
   static vtkGaussianCubeReader2 *New();
   vtkTypeMacro(vtkGaussianCubeReader2,vtkMoleculeAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get/Set the output (vtkMolecule) that the reader will fill
+  //@{
+  /**
+   * Get/Set the output (vtkMolecule) that the reader will fill
+   */
   vtkMolecule *GetOutput();
-  void SetOutput(vtkMolecule *);
+  void SetOutput(vtkMolecule *) VTK_OVERRIDE;
+  //@}
 
-  // Description:
-  // Get/Set the output (vtkImageData) that the reader will fill
+  /**
+   * Get/Set the output (vtkImageData) that the reader will fill
+   */
   vtkImageData *GetGridOutput();
 
-  // Description:
-  // Get/Set the name of the CML file
+  //@{
+  /**
+   * Get/Set the name of the CML file
+   */
   vtkSetStringMacro(FileName);
   vtkGetStringMacro(FileName);
+  //@}
 
 protected:
   vtkGaussianCubeReader2();
-  ~vtkGaussianCubeReader2();
+  ~vtkGaussianCubeReader2() VTK_OVERRIDE;
 
   int RequestData(vtkInformation *, vtkInformationVector **,
-                  vtkInformationVector *);
+                  vtkInformationVector *) VTK_OVERRIDE;
   int RequestInformation(vtkInformation *, vtkInformationVector **,
-                  vtkInformationVector *);
-  int FillOutputPortInformation(int, vtkInformation*);
+                  vtkInformationVector *) VTK_OVERRIDE;
+  int FillOutputPortInformation(int, vtkInformation*) VTK_OVERRIDE;
 
   char *FileName;
 private:
-  vtkGaussianCubeReader2(const vtkGaussianCubeReader2&);  // Not implemented.
-  void operator=(const vtkGaussianCubeReader2&);  // Not implemented.
+  vtkGaussianCubeReader2(const vtkGaussianCubeReader2&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkGaussianCubeReader2&) VTK_DELETE_FUNCTION;
 };
 
 #endif

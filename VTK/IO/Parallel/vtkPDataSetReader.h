@@ -12,11 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPDataSetReader - Manages reading pieces of a data set.
-// .SECTION Description
-// vtkPDataSetReader will read a piece of a file, it takes as input
-// a metadata file that lists all of the files in a data set.
-
+/**
+ * @class   vtkPDataSetReader
+ * @brief   Manages reading pieces of a data set.
+ *
+ * vtkPDataSetReader will read a piece of a file, it takes as input
+ * a metadata file that lists all of the files in a data set.
+*/
 
 #ifndef vtkPDataSetReader_h
 #define vtkPDataSetReader_h
@@ -29,31 +31,38 @@ class vtkDataSet;
 class VTKIOPARALLEL_EXPORT vtkPDataSetReader : public vtkDataSetAlgorithm
 {
 public:
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
   vtkTypeMacro(vtkPDataSetReader,vtkDataSetAlgorithm);
   static vtkPDataSetReader *New();
 
-  // Description:
-  // This file to open and read.
+  //@{
+  /**
+   * This file to open and read.
+   */
   vtkSetStringMacro(FileName);
   vtkGetStringMacro(FileName);
+  //@}
 
-  // Description:
-  // This is set when UpdateInformation is called.
-  // It shows the type of the output.
+  //@{
+  /**
+   * This is set when UpdateInformation is called.
+   * It shows the type of the output.
+   */
   vtkGetMacro(DataType, int);
+  //@}
 
-  // Description:
-  // Called to determine if the file can be read by the reader.
+  /**
+   * Called to determine if the file can be read by the reader.
+   */
   int CanReadFile(const char* filename);
 
 protected:
   vtkPDataSetReader();
-  ~vtkPDataSetReader();
+  ~vtkPDataSetReader() VTK_OVERRIDE;
 
-  virtual int RequestDataObject(vtkInformation* request,
+  int RequestDataObject(vtkInformation* request,
                                 vtkInformationVector** inputVector,
-                                vtkInformationVector* outputVector);
+                                vtkInformationVector* outputVector) VTK_OVERRIDE;
   void ReadPVTKFileInformation(ifstream *fp,
                                vtkInformation* request,
                                vtkInformationVector** inputVector,
@@ -63,13 +72,13 @@ protected:
                                vtkInformationVector** inputVector,
                                vtkInformationVector* outputVector);
 
-  virtual int RequestInformation(vtkInformation*,
+  int RequestInformation(vtkInformation*,
                                  vtkInformationVector**,
-                                 vtkInformationVector*);
+                                 vtkInformationVector*) VTK_OVERRIDE;
 
-  virtual int RequestData(vtkInformation*,
+  int RequestData(vtkInformation*,
                           vtkInformationVector**,
-                          vtkInformationVector*);
+                          vtkInformationVector*) VTK_OVERRIDE;
   int PolyDataExecute(vtkInformation*,
                       vtkInformationVector**,
                       vtkInformationVector*);
@@ -102,8 +111,8 @@ protected:
   int **PieceExtents;
 
 private:
-  vtkPDataSetReader(const vtkPDataSetReader&); // Not implemented
-  void operator=(const vtkPDataSetReader&); // Not implemented
+  vtkPDataSetReader(const vtkPDataSetReader&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPDataSetReader&) VTK_DELETE_FUNCTION;
 };
 
 #endif

@@ -106,7 +106,7 @@ set (Module_SRCS
   vtkSMRemoteObjectUpdateUndoElement.cxx
   vtkSMSILDomain.cxx
   vtkSMSILModel.cxx
-  vtkSMSelectionLink.cxx
+  vtkSMSelfGeneratingSourceProxy.cxx
   vtkSMServerStateLocator.cxx
   vtkSMSession.cxx
   vtkSMSessionClient.cxx
@@ -122,6 +122,7 @@ set (Module_SRCS
   vtkSMStringVectorProperty.cxx
   vtkSMTimeKeeper.cxx
   vtkSMTimeKeeperProxy.cxx
+  vtkSMTimeStepIndexDomain.cxx
   vtkSMTrace.cxx
   vtkSMUncheckedPropertyHelper.cxx
   vtkSMUndoElement.cxx

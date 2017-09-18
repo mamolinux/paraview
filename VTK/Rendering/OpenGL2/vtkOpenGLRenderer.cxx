@@ -18,14 +18,17 @@ PURPOSE.  See the above copyright notice for more information.
 
 #include "vtkCellArray.h"
 #include "vtkDepthPeelingPass.h"
+#include "vtkDualDepthPeelingPass.h"
 #include "vtkFloatArray.h"
 #include "vtkHardwareSelector.h"
+#include "vtkHiddenLineRemovalPass.h"
 #include "vtkLight.h"
 #include "vtkLightCollection.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
 #include "vtkOpenGLCamera.h"
 #include "vtkOpenGLError.h"
+#include "vtkOpenGLFXAAFilter.h"
 #include "vtkOpenGLRenderWindow.h"
 #include "vtkPointData.h"
 #include "vtkPoints.h"
@@ -33,6 +36,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkPolyDataMapper2D.h"
 #include "vtkRenderPass.h"
 #include "vtkRenderState.h"
+#include "vtkRenderTimerLog.h"
 #include "vtkShadowMapBakerPass.h"
 #include "vtkShadowMapPass.h"
 #include "vtkTexture.h"
@@ -42,11 +46,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkTranslucentPass.h"
 #include "vtkTrivialProducer.h"
 #include "vtkUnsignedCharArray.h"
-
-// Dual depth peeling requires GL_MAX blending, which is unavailable on ES2.
-#if GL_ES_VERSION_2_0 != 1
-#include "vtkDualDepthPeelingPass.h"
-#endif
+#include "vtkVolumetricPass.h"
 
 #include <cmath>
 #include <cassert>
@@ -72,6 +72,7 @@ vtkOpenGLRenderer::vtkOpenGLRenderer()
   this->PickInfo->NumPicked = 0;
   this->PickedZ = 0;
 
+  this->FXAAFilter = 0;
   this->DepthPeelingPass = 0;
   this->ShadowMapPass = 0;
   this->DepthPeelingHigherLayer=0;
@@ -86,6 +87,9 @@ int vtkOpenGLRenderer::UpdateLights ()
 {
   vtkOpenGLClearErrorMacro();
 
+  VTK_SCOPED_RENDER_EVENT("vtkOpenGLRenderer::UpdateLights",
+                          this->GetRenderWindow()->GetRenderTimer());
+
   vtkLight *light;
   float status;
   int count = 0;
@@ -93,31 +97,31 @@ int vtkOpenGLRenderer::UpdateLights ()
   vtkCollectionSimpleIterator sit;
   for(this->Lights->InitTraversal(sit);
       (light = this->Lights->GetNextLight(sit)); )
-    {
+  {
     status = light->GetSwitch();
     if (status > 0.0)
-      {
+    {
       count++;
-      }
     }
+  }
 
   if( !count )
-    {
+  {
     vtkDebugMacro(<<"No lights are on, creating one.");
     this->CreateLight();
-    }
+  }
 
   for(this->Lights->InitTraversal(sit);
       (light = this->Lights->GetNextLight(sit)); )
-    {
+  {
     status = light->GetSwitch();
 
     // if the light is on then define it and bind it.
     if (status > 0.0)
-      {
+    {
       light->Render(this,0);
-      }
     }
+  }
 
   vtkOpenGLCheckErrorMacro("failed after UpdateLights");
 
@@ -142,14 +146,14 @@ void vtkOpenGLRenderer::DeviceRender(void)
   vtkTimerLog::MarkStartEvent("OpenGL Dev Render");
 
   if(this->Pass!=0)
-    {
+  {
     vtkRenderState s(this);
     s.SetPropArrayAndCount(this->PropArray, this->PropArrayCount);
     s.SetFrameBuffer(0);
     this->Pass->Render(&s);
-    }
+  }
   else
-    {
+  {
     // Do not remove this MakeCurrent! Due to Start / End methods on
     // some objects which get executed during a pipeline update,
     // other windows might get rendered since the last time
@@ -163,7 +167,7 @@ void vtkOpenGLRenderer::DeviceRender(void)
     this->UpdateGeometry();
 
     vtkOpenGLCheckErrorMacro("failed after DeviceRender");
-    }
+  }
 
   vtkTimerLog::MarkEndEvent("OpenGL Dev Render");
 }
@@ -172,17 +176,22 @@ void vtkOpenGLRenderer::DeviceRender(void)
 // visualization network to update.
 int vtkOpenGLRenderer::UpdateGeometry()
 {
+  vtkRenderTimerLog *timer = this->GetRenderWindow()->GetRenderTimer();
+  VTK_SCOPED_RENDER_EVENT("vtkOpenGLRenderer::UpdateGeometry", timer);
+
   int        i;
 
   this->NumberOfPropsRendered = 0;
 
   if ( this->PropArrayCount == 0 )
-    {
+  {
     return 0;
-    }
+  }
 
   if (this->Selector)
-    {
+  {
+    VTK_SCOPED_RENDER_EVENT2("Selection", timer, selectionEvent);
+
     // When selector is present, we are performing a selection,
     // so do the selection rendering pass instead of the normal passes.
     // Delegate the rendering of the props to the selector itself.
@@ -191,62 +200,88 @@ int vtkOpenGLRenderer::UpdateGeometry()
     this->RenderTime.Modified();
     vtkDebugMacro("Rendered " << this->NumberOfPropsRendered << " actors" );
     return this->NumberOfPropsRendered;
-    }
+  }
 
   // if we are suing shadows then let the renderpasses handle it
   // for opaque and translucent
+  int hasTranslucentPolygonalGeometry = 0;
   if (this->UseShadows)
-    {
+  {
+    VTK_SCOPED_RENDER_EVENT2("Shadows", timer, shadowsEvent);
+
     if (!this->ShadowMapPass)
-      {
+    {
       this->ShadowMapPass = vtkShadowMapPass::New();
-      }
+    }
     vtkRenderState s(this);
     s.SetPropArrayAndCount(this->PropArray, this->PropArrayCount);
     //s.SetFrameBuffer(0);
     this->ShadowMapPass->GetShadowMapBakerPass()->Render(&s);
     this->ShadowMapPass->Render(&s);
-    }
+  }
   else
-    {
-    // loop through props and give them a chance to
-    // render themselves as opaque geometry
-    for ( i = 0; i < this->PropArrayCount; i++ )
-      {
-      this->NumberOfPropsRendered +=
-        this->PropArray[i]->RenderOpaqueGeometry(this);
-      }
+  {
+    // Opaque geometry first:
+    timer->MarkStartEvent("Opaque Geometry");
+    this->DeviceRenderOpaqueGeometry();
+    timer->MarkEndEvent();
 
     // do the render library specific stuff about translucent polygonal geometry.
     // As it can be expensive, do a quick check if we can skip this step
-    int hasTranslucentPolygonalGeometry=0;
     for ( i = 0; !hasTranslucentPolygonalGeometry && i < this->PropArrayCount;
           i++ )
-      {
+    {
       hasTranslucentPolygonalGeometry=
         this->PropArray[i]->HasTranslucentPolygonalGeometry();
-      }
-    if(hasTranslucentPolygonalGeometry)
-      {
-      this->DeviceRenderTranslucentPolygonalGeometry();
-      }
     }
+    if(hasTranslucentPolygonalGeometry)
+    {
+      timer->MarkStartEvent("Translucent Geometry");
+      this->DeviceRenderTranslucentPolygonalGeometry();
+      timer->MarkEndEvent();
+    }
+  }
+
+  // Apply FXAA before volumes and overlays. Volumes don't need AA, and overlays
+  // are usually things like text, which are already antialiased.
+  if (this->UseFXAA)
+  {
+    timer->MarkStartEvent("FXAA");
+    if (!this->FXAAFilter)
+    {
+      this->FXAAFilter = vtkOpenGLFXAAFilter::New();
+    }
+    if (this->FXAAOptions)
+    {
+      this->FXAAFilter->UpdateConfiguration(this->FXAAOptions);
+    }
+
+    this->FXAAFilter->Execute(this);
+    timer->MarkEndEvent();
+  }
 
   // loop through props and give them a chance to
   // render themselves as volumetric geometry.
-  for ( i = 0; i < this->PropArrayCount; i++ )
+  if (hasTranslucentPolygonalGeometry == 0 || !this->UseDepthPeelingForVolumes)
+  {
+    timer->MarkStartEvent("Volumes");
+    for ( i = 0; i < this->PropArrayCount; i++ )
     {
-    this->NumberOfPropsRendered +=
-      this->PropArray[i]->RenderVolumetricGeometry(this);
+      this->NumberOfPropsRendered +=
+        this->PropArray[i]->RenderVolumetricGeometry(this);
     }
+    timer->MarkEndEvent();
+  }
 
   // loop through props and give them a chance to
   // render themselves as an overlay (or underlay)
+  timer->MarkStartEvent("Overlay");
   for ( i = 0; i < this->PropArrayCount; i++ )
-    {
+  {
     this->NumberOfPropsRendered +=
       this->PropArray[i]->RenderOverlay(this);
-    }
+  }
+  timer->MarkEndEvent();
 
   this->RenderTime.Modified();
 
@@ -254,6 +289,30 @@ int vtkOpenGLRenderer::UpdateGeometry()
                     this->NumberOfPropsRendered << " actors" );
 
   return  this->NumberOfPropsRendered;
+}
+
+// ----------------------------------------------------------------------------
+void vtkOpenGLRenderer::DeviceRenderOpaqueGeometry()
+{
+  // Do we need hidden line removal?
+  bool useHLR =
+      this->UseHiddenLineRemoval &&
+      vtkHiddenLineRemovalPass::WireframePropsExist(this->PropArray,
+                                                    this->PropArrayCount);
+
+  if (useHLR)
+  {
+    vtkNew<vtkHiddenLineRemovalPass> hlrPass;
+    vtkRenderState s(this);
+    s.SetPropArrayAndCount(this->PropArray, this->PropArrayCount);
+    s.SetFrameBuffer(0);
+    hlrPass->Render(&s);
+    this->NumberOfPropsRendered += hlrPass->GetNumberOfRenderedProps();
+  }
+  else
+  {
+    this->Superclass::DeviceRenderOpaqueGeometry();
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -270,86 +329,64 @@ void vtkOpenGLRenderer::DeviceRenderTranslucentPolygonalGeometry()
     = vtkOpenGLRenderWindow::SafeDownCast(this->RenderWindow);
 
   if(this->UseDepthPeeling && !context)
-    {
+  {
     vtkErrorMacro("OpenGL render window is required.")
     return;
-    }
+  }
 
   if(!this->UseDepthPeeling)
-    {
+  {
     // just alpha blending
     this->UpdateTranslucentPolygonalGeometry();
-    }
+  }
   else   // depth peeling.
-    {
+  {
     if (!this->DepthPeelingPass)
+    {
+      if (this->IsDualDepthPeelingSupported())
       {
-      // Dual depth peeling requires:
-      // - float textures (ARB_texture_float)
-      // - RG textures (ARB_texture_rg)
-      // - MAX blending (not available in ES2, but added in ES3).
-      bool dualDepthPeelingSupported = false;
-#if GL_ES_VERSION_2_0 != 1
-      dualDepthPeelingSupported = context->GetContextSupportsOpenGL32() ||
-          (GLEW_ARB_texture_float && GLEW_ARB_texture_rg);
-#elif GL_ES_VERSION_3_0 == 1
-      // ES3 is supported:
-      dualDepthPeelingSupported = true;
-#endif
-
-      // There's a bug on current mesa master that prevents dual depth peeling
-      // from functioning properly, something in the texture sampler is causing
-      // all lookups to return NaN. See discussion on
-      // https://bugs.freedesktop.org/show_bug.cgi?id=94955
-      // We'll always fallback to regular depth peeling until this is fixed.
-      // Only disable for mesa + llvmpipe/SWR, since those are the drivers that
-      // seem to be affected by this.
-      std::string glVersion =
-          reinterpret_cast<const char *>(glGetString(GL_VERSION));
-      if (glVersion.find("Mesa") != std::string::npos)
-        {
-        std::string glRenderer =
-            reinterpret_cast<const char *>(glGetString(GL_RENDERER));
-        if (glRenderer.find("llvmpipe") != std::string::npos ||
-            glRenderer.find("SWR") != std::string::npos)
-          {
-          vtkDebugMacro("Disabling dual depth peeling -- mesa bug detected. "
-                        "GL_VERSION = '" << glVersion << "'; "
-                        "GL_RENDERER = '" << glRenderer << "'.");
-          dualDepthPeelingSupported = false;
-          }
-        }
-
-      // The old implemention can be force by defining the environment var
-      // "VTK_USE_LEGACY_DEPTH_PEELING":
-      if (dualDepthPeelingSupported)
-        {
-        const char *forceLegacy = getenv("VTK_USE_LEGACY_DEPTH_PEELING");
-        if (forceLegacy)
-          {
-          vtkDebugMacro("Disabling dual depth peeling -- "
-                        "VTK_USE_LEGACY_DEPTH_PEELING defined in environment.");
-          dualDepthPeelingSupported = false;
-          }
-        }
-
-      if (dualDepthPeelingSupported)
-        {
-#if GL_ES_VERSION_2_0 != 1 // vtkDualDepthPeelingPass is not built on ES2
         vtkDebugMacro("Using dual depth peeling.");
-        this->DepthPeelingPass = vtkDualDepthPeelingPass::New();
-#endif
-        }
+        vtkDualDepthPeelingPass *ddpp = vtkDualDepthPeelingPass::New();
+        this->DepthPeelingPass = ddpp;
+      }
       else
-        {
+      {
         vtkDebugMacro("Using standard depth peeling (dual depth peeling not "
                       "supported by the graphics card/driver).");
         this->DepthPeelingPass = vtkDepthPeelingPass::New();
-        }
+      }
       vtkTranslucentPass *tp = vtkTranslucentPass::New();
       this->DepthPeelingPass->SetTranslucentPass(tp);
       tp->Delete();
+    }
+
+    if (this->UseDepthPeelingForVolumes)
+    {
+      vtkDualDepthPeelingPass *ddpp = vtkDualDepthPeelingPass::SafeDownCast(
+            this->DepthPeelingPass);
+      if (!ddpp)
+      {
+        vtkWarningMacro("UseDepthPeelingForVolumes requested, but unsupported "
+                        "since DualDepthPeeling is not available.");
+        this->UseDepthPeelingForVolumes = false;
       }
+      else if (!ddpp->GetVolumetricPass())
+      {
+        vtkVolumetricPass *vp = vtkVolumetricPass::New();
+        ddpp->SetVolumetricPass(vp);
+        vp->Delete();
+      }
+    }
+    else
+    {
+      vtkDualDepthPeelingPass *ddpp = vtkDualDepthPeelingPass::SafeDownCast(
+            this->DepthPeelingPass);
+      if (ddpp)
+      {
+        ddpp->SetVolumetricPass(NULL);
+      }
+    }
+
     this->DepthPeelingPass->SetMaximumNumberOfPeels(this->MaximumNumberOfPeels);
     this->DepthPeelingPass->SetOcclusionRatio(this->OcclusionRatio);
     vtkRenderState s(this);
@@ -357,7 +394,8 @@ void vtkOpenGLRenderer::DeviceRenderTranslucentPolygonalGeometry()
     s.SetFrameBuffer(0);
     this->LastRenderingUsedDepthPeeling=1;
     this->DepthPeelingPass->Render(&s);
-    }
+    this->NumberOfPropsRendered += this->DepthPeelingPass->GetNumberOfRenderedProps();
+  }
 
   vtkOpenGLCheckErrorMacro("failed after DeviceRenderTranslucentPolygonalGeometry");
 }
@@ -381,31 +419,30 @@ void vtkOpenGLRenderer::Clear(void)
   GLbitfield  clear_mask = 0;
 
   if (! this->Transparent())
-    {
+  {
     if (this->IsPicking)
-      {
+    {
       glClearColor(0.0,0.0,0.0,0.0);
-      }
-    else
-      {
-      glClearColor( static_cast<GLclampf>(this->Background[0]),
-                    static_cast<GLclampf>(this->Background[1]),
-                    static_cast<GLclampf>(this->Background[2]),
-                    static_cast<GLclampf>(0.0));
-      }
-    clear_mask |= GL_COLOR_BUFFER_BIT;
     }
+    else
+    {
+      glClearColor(static_cast<GLclampf>(this->Background[0]),
+        static_cast<GLclampf>(this->Background[1]), static_cast<GLclampf>(this->Background[2]),
+        static_cast<GLclampf>(this->BackgroundAlpha));
+    }
+    clear_mask |= GL_COLOR_BUFFER_BIT;
+  }
 
   if (!this->GetPreserveDepthBuffer())
-    {
-#if GL_ES_VERSION_2_0 == 1
+  {
+#if GL_ES_VERSION_3_0 == 1
     glClearDepthf(static_cast<GLclampf>(1.0));
 #else
     glClearDepth(static_cast<GLclampf>(1.0));
 #endif
     clear_mask |= GL_DEPTH_BUFFER_BIT;
     glDepthMask(GL_TRUE);
-    }
+  }
 
   vtkDebugMacro(<< "glClear\n");
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
@@ -414,7 +451,7 @@ void vtkOpenGLRenderer::Clear(void)
   // If gradient background is turned on, draw it now.
   if (!this->IsPicking && !this->Transparent() &&
       (this->GradientBackground || this->TexturedBackground))
-    {
+  {
     int size[2];
     size[0] = this->GetSize()[0];
     size[1] = this->GetSize()[1];
@@ -452,7 +489,7 @@ void vtkOpenGLRenderer::Clear(void)
     actor->SetMapper(mapper.Get());
 
     if(this->TexturedBackground && this->BackgroundTexture)
-      {
+    {
       this->BackgroundTexture->InterpolateOn();
       actor->SetTexture(this->BackgroundTexture);
 
@@ -470,9 +507,9 @@ void vtkOpenGLRenderer::Clear(void)
       tmp[0] = 0.0;
       tcoords->SetTuple(3,tmp);
       polydata->GetPointData()->SetTCoords(tcoords.Get());
-      }
+    }
     else // gradient
-      {
+    {
       vtkNew<vtkUnsignedCharArray> colors;
       float tmp[4];
       tmp[0] = this->Background[0]*255;
@@ -489,11 +526,11 @@ void vtkOpenGLRenderer::Clear(void)
       colors->SetTuple(2,tmp);
       colors->SetTuple(3,tmp);
       polydata->GetPointData()->SetScalars(colors.Get());
-      }
+    }
 
     glDisable(GL_DEPTH_TEST);
     actor->RenderOverlay(this);
-    }
+  }
 
   glEnable(GL_DEPTH_TEST);
 
@@ -564,17 +601,21 @@ void vtkOpenGLRenderer::StartPick(unsigned int vtkNotUsed(pickFromSize))
 void vtkOpenGLRenderer::ReleaseGraphicsResources(vtkWindow *w)
 {
   if (w && this->Pass)
-    {
+  {
     this->Pass->ReleaseGraphicsResources(w);
-    }
+  }
+  if (this->FXAAFilter)
+  {
+    this->FXAAFilter->ReleaseGraphicsResources();
+  }
   if (w && this->DepthPeelingPass)
-    {
+  {
     this->DepthPeelingPass->ReleaseGraphicsResources(w);
-    }
+  }
   if (w && this->ShadowMapPass)
-    {
+  {
     this->ShadowMapPass->ReleaseGraphicsResources(w);
-    }
+  }
   this->Superclass::ReleaseGraphicsResources(w);
 }
 
@@ -593,6 +634,15 @@ void vtkOpenGLRenderer::DevicePickRender()
   this->RenderWindow->MakeCurrent();
   vtkOpenGLClearErrorMacro();
 
+#if GL_ES_VERSION_3_0 != 1
+  bool msaaWasEnabled = false;
+  if (this->RenderWindow->GetMultiSamples() > 0 && glIsEnabled(GL_MULTISAMPLE))
+  {
+    glDisable(GL_MULTISAMPLE);
+    msaaWasEnabled = true;
+  }
+#endif
+
   this->UpdateCamera();
   this->UpdateLightGeometry();
   this->UpdateLights();
@@ -601,6 +651,13 @@ void vtkOpenGLRenderer::DevicePickRender()
 
   this->PickInfo->PerformedHardwarePick = true;
 
+#if GL_ES_VERSION_3_0 != 1
+  if (msaaWasEnabled)
+  {
+    glEnable(GL_MULTISAMPLE);
+  }
+#endif
+
   vtkOpenGLCheckErrorMacro("failed after DevicePickRender");
 }
 
@@ -608,7 +665,7 @@ void vtkOpenGLRenderer::DevicePickRender()
 void vtkOpenGLRenderer::DonePick()
 {
   if (this->PickInfo->PerformedHardwarePick)
-    {
+  {
     unsigned char *pixBuffer = this->GetRenderWindow()->GetPixelData(
       this->PickX1, this->PickY1, this->PickX2, this->PickY2, 0);
   //    (this->GetRenderWindow()->GetSwapBuffers() == 1) ? 0 : 1);
@@ -628,9 +685,9 @@ void vtkOpenGLRenderer::DonePick()
     unsigned char *pb = pixBuffer;
     float *dbPtr = depthBuffer;
     for (int y = this->PickY1; y <= this->PickY2; y++)
-      {
+    {
       for (int x = this->PickX1; x <= this->PickX2; x++)
-        {
+      {
         unsigned char rgb[3];
         rgb[0] = *pb++;
         rgb[1] = *pb++;
@@ -642,15 +699,15 @@ void vtkOpenGLRenderer::DonePick()
         val = val << 8;
         val |= rgb[0];
         if (val > 0)
-          {
+        {
           if (this->PickInfo->PickValues.find(val) == this->PickInfo->PickValues.end())
-            {
+          {
             this->PickInfo->PickValues.insert(std::pair<unsigned int,float>(val,*dbPtr));
-            }
           }
-        dbPtr++;
         }
+        dbPtr++;
       }
+    }
 
     this->PickInfo->NumPicked = (unsigned int)this->PickInfo->PickValues.size();
 
@@ -658,15 +715,15 @@ void vtkOpenGLRenderer::DonePick()
     std::map<unsigned int,float>::const_iterator dvItr =
       this->PickInfo->PickValues.begin();
     this->PickedZ = 1.0;
-    for ( ; dvItr != this->PickInfo->PickValues.end(); dvItr++)
-      {
+    for ( ; dvItr != this->PickInfo->PickValues.end(); ++dvItr)
+    {
       if(dvItr->second < this->PickedZ)
-        {
+      {
         this->PickedZ = dvItr->second;
         this->PickInfo->PickedId = dvItr->first - 1;
-        }
       }
     }
+  }
 
   // Restore the default framebuffer
   //glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -690,30 +747,36 @@ vtkOpenGLRenderer::~vtkOpenGLRenderer()
   delete this->PickInfo;
 
   if(this->Pass != NULL)
-    {
+  {
     this->Pass->UnRegister(this);
     this->Pass = NULL;
-    }
+  }
+
+  if (this->FXAAFilter)
+  {
+    this->FXAAFilter->Delete();
+    this->FXAAFilter = 0;
+  }
 
   if (this->ShadowMapPass)
-    {
+  {
     this->ShadowMapPass->Delete();
     this->ShadowMapPass = 0;
-    }
+  }
 
   if (this->DepthPeelingPass)
-    {
+  {
     this->DepthPeelingPass->Delete();
     this->DepthPeelingPass = 0;
-    }
+  }
 }
 
 bool vtkOpenGLRenderer::HaveApplePrimitiveIdBug()
 {
   if (this->HaveApplePrimitiveIdBugChecked)
-    {
+  {
     return this->HaveApplePrimitiveIdBugValue;
-    }
+  }
 
 #ifdef __APPLE__
   // Known working Apple+AMD systems:
@@ -744,7 +807,7 @@ bool vtkOpenGLRenderer::HaveApplePrimitiveIdBug()
   if (vendor.find("ATI") != std::string::npos ||
       vendor.find("AMD") != std::string::npos ||
       vendor.find("amd") != std::string::npos)
-    {
+  {
     // assume we have the bug
     this->HaveApplePrimitiveIdBugValue = true;
 
@@ -755,14 +818,14 @@ bool vtkOpenGLRenderer::HaveApplePrimitiveIdBug()
     int patchVersion = 0;
     // try to extract some minor version numbers
     if (version.find("4.1 ATI-1.") == 0)
-      {
+    {
       std::string minorVer = version.substr(strlen("4.1 ATI-1."),std::string::npos);
       if (minorVer.find(".") == 2)
-        {
+      {
         minorVersion = atoi(minorVer.substr(0,2).c_str());
         patchVersion = atoi(minorVer.substr(3,std::string::npos).c_str());
-        }
       }
+    }
     if (
         ((version.find("4.1 ATI-1.38.3") != std::string::npos ||
           version.find("4.1 ATI-1.40.15") != std::string::npos) &&
@@ -771,16 +834,79 @@ bool vtkOpenGLRenderer::HaveApplePrimitiveIdBug()
           minorVersion > 40 ||
           (minorVersion == 40 && patchVersion >= 16)
          )
-      {
+    {
       this->HaveApplePrimitiveIdBugValue = false;
-      }
     }
+  }
 #else
   this->HaveApplePrimitiveIdBugValue = false;
 #endif
 
   this->HaveApplePrimitiveIdBugChecked = true;
   return this->HaveApplePrimitiveIdBugValue;
+}
+
+//------------------------------------------------------------------------------
+bool vtkOpenGLRenderer::IsDualDepthPeelingSupported()
+{
+  vtkOpenGLRenderWindow *context
+    = vtkOpenGLRenderWindow::SafeDownCast(this->RenderWindow);
+  if (!context)
+  {
+    vtkDebugMacro("Cannot determine if dual depth peeling is support -- no "
+                  "vtkRenderWindow set.");
+    return false;
+  }
+
+  // Dual depth peeling requires:
+  // - float textures (ARB_texture_float)
+  // - RG textures (ARB_texture_rg)
+  // - MAX blending (not available in ES2, but added in ES3).
+#if GL_ES_VERSION_3_0 == 1
+  // ES3 is supported:
+  bool dualDepthPeelingSupported = true;
+#else
+  bool dualDepthPeelingSupported = context->GetContextSupportsOpenGL32() ||
+      (GLEW_ARB_texture_float && GLEW_ARB_texture_rg);
+#endif
+
+  // There's a bug on current mesa master that prevents dual depth peeling
+  // from functioning properly, something in the texture sampler is causing
+  // all lookups to return NaN. See discussion on
+  // https://bugs.freedesktop.org/show_bug.cgi?id=94955
+  // We'll always fallback to regular depth peeling until this is fixed.
+  // Only disable for mesa + llvmpipe/SWR, since those are the drivers that
+  // seem to be affected by this.
+  std::string glVersion =
+      reinterpret_cast<const char *>(glGetString(GL_VERSION));
+  if (glVersion.find("Mesa") != std::string::npos)
+  {
+    std::string glRenderer =
+        reinterpret_cast<const char *>(glGetString(GL_RENDERER));
+    if (glRenderer.find("llvmpipe") != std::string::npos ||
+        glRenderer.find("SWR") != std::string::npos)
+    {
+      vtkDebugMacro("Disabling dual depth peeling -- mesa bug detected. "
+                    "GL_VERSION = '" << glVersion << "'; "
+                    "GL_RENDERER = '" << glRenderer << "'.");
+      dualDepthPeelingSupported = false;
+    }
+  }
+
+  // The old implemention can be forced by defining the environment var
+  // "VTK_USE_LEGACY_DEPTH_PEELING":
+  if (dualDepthPeelingSupported)
+  {
+    const char *forceLegacy = getenv("VTK_USE_LEGACY_DEPTH_PEELING");
+    if (forceLegacy)
+    {
+      vtkDebugMacro("Disabling dual depth peeling -- "
+                    "VTK_USE_LEGACY_DEPTH_PEELING defined in environment.");
+      dualDepthPeelingSupported = false;
+    }
+  }
+
+  return dualDepthPeelingSupported;
 }
 
 unsigned int vtkOpenGLRenderer::GetNumPickedIds()
@@ -792,9 +918,9 @@ int vtkOpenGLRenderer::GetPickedIds(unsigned int atMost,
                                     unsigned int *callerBuffer)
 {
   if (this->PickInfo->PickValues.empty())
-    {
+  {
     return 0;
-    }
+  }
 
   unsigned int max = (atMost < this->PickInfo->NumPicked) ? atMost : this->PickInfo->NumPicked;
 
@@ -803,10 +929,10 @@ int vtkOpenGLRenderer::GetPickedIds(unsigned int atMost,
   std::map<unsigned int,float>::const_iterator dvItr =
     this->PickInfo->PickValues.begin();
   this->PickedZ = 1.0;
-  for ( ; dvItr != this->PickInfo->PickValues.end() && k < max; dvItr++)
-    {
+  for ( ; dvItr != this->PickInfo->PickValues.end() && k < max; ++dvItr)
+  {
     *optr = static_cast<unsigned int>(dvItr->first);
     optr++;
-    }
+  }
   return k;
 }

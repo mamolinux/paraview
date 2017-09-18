@@ -13,17 +13,20 @@
 
 =========================================================================*/
 
-// .NAME vtkMathTextFreeTypeTextRenderer - Default implementation of
-// vtkTextRenderer.
-//
-// .SECTION Description
-// Default implementation of vtkTextRenderer using vtkFreeTypeTools and
-// vtkMathTextUtilities.
-//
-// .SECTION CAVEATS
-// The MathText backend does not currently support UTF16 strings, thus
-// UTF16 strings passed to the MathText renderer will be converted to
-// UTF8.
+/**
+ * @class   vtkMathTextFreeTypeTextRenderer
+ * @brief   Default implementation of
+ * vtkTextRenderer.
+ *
+ *
+ * Default implementation of vtkTextRenderer using vtkFreeTypeTools and
+ * vtkMathTextUtilities.
+ *
+ * @warning
+ * The MathText backend does not currently support UTF16 strings, thus
+ * UTF16 strings passed to the MathText renderer will be converted to
+ * UTF8.
+*/
 
 #ifndef vtkMathTextFreeTypeTextRenderer_h
 #define vtkMathTextFreeTypeTextRenderer_h
@@ -39,53 +42,59 @@ class VTKRENDERINGFREETYPE_EXPORT vtkMathTextFreeTypeTextRenderer :
 {
 public:
   vtkTypeMacro(vtkMathTextFreeTypeTextRenderer, vtkTextRenderer)
-  void PrintSelf(ostream &os, vtkIndent indent);
+  void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
   static vtkMathTextFreeTypeTextRenderer *New();
 
-  // Description:
-  // Test for availability of various backends
-  virtual bool FreeTypeIsSupported();
-  virtual bool MathTextIsSupported();
+  //@{
+  /**
+   * Test for availability of various backends
+   */
+  bool FreeTypeIsSupported() VTK_OVERRIDE;
+  bool MathTextIsSupported() VTK_OVERRIDE;
+  //@}
 
 protected:
   vtkMathTextFreeTypeTextRenderer();
-  ~vtkMathTextFreeTypeTextRenderer();
+  ~vtkMathTextFreeTypeTextRenderer() VTK_OVERRIDE;
 
-  // Description:
-  // Reimplemented from vtkTextRenderer.
+  //@{
+  /**
+   * Reimplemented from vtkTextRenderer.
+   */
   bool GetBoundingBoxInternal(vtkTextProperty *tprop, const vtkStdString &str,
-                              int bbox[4], int dpi, int backend);
+                              int bbox[4], int dpi, int backend) VTK_OVERRIDE;
   bool GetBoundingBoxInternal(vtkTextProperty *tprop,
                               const vtkUnicodeString &str,
-                              int bbox[4], int dpi, int backend);
+                              int bbox[4], int dpi, int backend) VTK_OVERRIDE;
   bool GetMetricsInternal(vtkTextProperty *tprop, const vtkStdString &str,
-                          Metrics &metrics, int dpi, int backend);
+                          Metrics &metrics, int dpi, int backend) VTK_OVERRIDE;
   bool GetMetricsInternal(vtkTextProperty *tprop, const vtkUnicodeString &str,
-                          Metrics &metrics, int dpi, int backend);
+                          Metrics &metrics, int dpi, int backend) VTK_OVERRIDE;
   bool RenderStringInternal(vtkTextProperty *tprop, const vtkStdString &str,
                             vtkImageData *data, int textDims[2], int dpi,
-                            int backend);
+                            int backend) VTK_OVERRIDE;
   bool RenderStringInternal(vtkTextProperty *tprop, const vtkUnicodeString &str,
                             vtkImageData *data, int textDims[2], int dpi,
-                            int backend);
+                            int backend) VTK_OVERRIDE;
   int GetConstrainedFontSizeInternal(const vtkStdString &str,
                                      vtkTextProperty *tprop,
                                      int targetWidth, int targetHeight, int dpi,
-                                     int backend);
+                                     int backend) VTK_OVERRIDE;
   int GetConstrainedFontSizeInternal(const vtkUnicodeString &str,
                                      vtkTextProperty *tprop,
                                      int targetWidth, int targetHeight, int dpi,
-                                     int backend);
+                                     int backend) VTK_OVERRIDE;
   bool StringToPathInternal(vtkTextProperty *tprop, const vtkStdString &str,
-                            vtkPath *path, int dpi, int backend);
+                            vtkPath *path, int dpi, int backend) VTK_OVERRIDE;
   bool StringToPathInternal(vtkTextProperty *tprop, const vtkUnicodeString &str,
-                            vtkPath *path, int dpi, int backend);
-  void SetScaleToPowerOfTwoInternal(bool scale);
+                            vtkPath *path, int dpi, int backend) VTK_OVERRIDE;
+  void SetScaleToPowerOfTwoInternal(bool scale) VTK_OVERRIDE;
+  //@}
 
 private:
-  vtkMathTextFreeTypeTextRenderer(const vtkMathTextFreeTypeTextRenderer &); // Not implemented.
-  void operator=(const vtkMathTextFreeTypeTextRenderer &); // Not implemented.
+  vtkMathTextFreeTypeTextRenderer(const vtkMathTextFreeTypeTextRenderer &) VTK_DELETE_FUNCTION;
+  void operator=(const vtkMathTextFreeTypeTextRenderer &) VTK_DELETE_FUNCTION;
 
   vtkFreeTypeTools *FreeTypeTools;
   vtkMathTextUtilities *MathTextUtilities;

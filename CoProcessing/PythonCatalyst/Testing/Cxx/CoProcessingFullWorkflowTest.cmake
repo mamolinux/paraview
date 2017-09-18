@@ -61,10 +61,10 @@ endif()
 
 if("${TEST_NAME}" STREQUAL "CoProcessingFullWorkflowCinema")
   if(NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/image/info.json" OR
-     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/image/0.000000e+00/-180/-180.png" OR
-     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/image/0.000000e+00/-180/60.png" OR
-     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/image/0.000000e+00/60/-180.png" OR
-     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/image/0.000000e+00/60/60.png")
+     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/image/0.000000e+00/-180/-90.png" OR
+     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/image/0.000000e+00/-180/30.png" OR
+     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/image/0.000000e+00/60/-90.png" OR
+     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/image/0.000000e+00/60/30.png")
     message(FATAL_ERROR "Catalyst did not generate a cinema store")
   endif()
   return()
@@ -72,10 +72,20 @@ endif()
 
 if("${TEST_NAME}" STREQUAL "CoProcessingFullWorkflowCinemaComposite")
   if(NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_image/info.json" OR
-     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_image/phi=0/theta=0/time=0/vis=0/colorinput=0.im" OR
-     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_image/phi=0/theta=0/time=0/vis=0/colorinput=1.png" OR
-     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_image/phi=0/theta=0/time=0/vis=0/colorinput=2.png")
+     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_image/phi=0/theta=0/time=0/vis=0/Slice1=0/colorSlice1=0.Z" OR
+     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_image/phi=0/theta=0/time=0/vis=0/Slice1=0/colorSlice1=1.png" OR
+     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_image/phi=0/theta=0/time=0/vis=0/Slice1=0/colorSlice1=2.Z")
     message(FATAL_ERROR "Catalyst did not generate a composite cinema store!")
+  endif()
+  return()
+endif()
+
+if("${TEST_NAME}" STREQUAL "CoProcessingFullWorkflowCinemaCompositeFloat")
+  if(NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_fl_image/info.json" OR
+     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_fl_image/phi=0/theta=0/time=0/vis=0/Slice1=0/colorSlice1=0.Z" OR
+     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_fl_image/phi=0/theta=0/time=0/vis=0/Slice1=0/colorSlice1=1.png" OR
+     NOT EXISTS "${COPROCESSING_TEST_DIR}/cinema/composite_fl_image/phi=0/theta=0/time=0/vis=0/Slice1=0/colorSlice1=2.Z")
+    message(FATAL_ERROR "Catalyst did not generate a composite cinema store (float value images)!")
   endif()
   return()
 endif()
@@ -103,7 +113,7 @@ if("${TEST_NAME}" STREQUAL "CoProcessingFullWorkflow")
   if(rv)
     message(FATAL_ERROR "vtkpython return value was = '${rv}' ")
   endif()
-endif("${TEST_NAME}" STREQUAL "CoProcessingFullWorkflow")
+endif()
 
 if("${TEST_NAME}" STREQUAL "CoProcessingFullWorkflowWithPlots")
   message("${COPROCESSING_IMAGE_TESTER} ${COPROCESSING_TEST_DIR}/image_0_0.png -V
@@ -125,4 +135,16 @@ if("${TEST_NAME}" STREQUAL "CoProcessingFullWorkflowWithPlots")
   if(rv)
     message(FATAL_ERROR "CoProcessingCompareImageTester second image return value was = '${rv}' ")
   endif()
-endif("${TEST_NAME}" STREQUAL "CoProcessingFullWorkflowWithPlots")
+endif()
+
+if("${TEST_NAME}" STREQUAL "CoProcessingFullWorkflowWithOnlyPlots")
+  message("${COPROCESSING_IMAGE_TESTER} ${COPROCESSING_TEST_DIR}/image_0.png -V
+  ${COPROCESSING_DATA_DIR}/CPFullWorkflowPlot2.png -T
+  ${COPROCESSING_TEST_DIR}")
+  execute_process_with_echo(COMMAND
+    ${COPROCESSING_IMAGE_TESTER} ${COPROCESSING_TEST_DIR}/image_0.png 40 -V ${COPROCESSING_DATA_DIR}/CPFullWorkflowPlot2.png -T ${COPROCESSING_TEST_DIR}
+    RESULT_VARIABLE rv)
+  if(rv)
+    message(FATAL_ERROR "CoProcessingCompareImageTester second image return value was = '${rv}' ")
+  endif()
+endif()

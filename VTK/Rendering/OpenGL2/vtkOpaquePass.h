@@ -12,18 +12,21 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOpaquePass - Render the opaque geometry with property key
-// filtering.
-// .SECTION Description
-// vtkOpaquePass renders the opaque geometry of all the props that have the
-// keys contained in vtkRenderState.
-//
-// This pass expects an initialized depth buffer and color buffer.
-// Initialized buffers means they have been cleared with farest z-value and
-// background color/gradient/transparent color.
-//
-// .SECTION See Also
-// vtkRenderPass vtkDefaultPass
+/**
+ * @class   vtkOpaquePass
+ * @brief   Render the opaque geometry with property key
+ * filtering.
+ *
+ * vtkOpaquePass renders the opaque geometry of all the props that have the
+ * keys contained in vtkRenderState.
+ *
+ * This pass expects an initialized depth buffer and color buffer.
+ * Initialized buffers means they have been cleared with farest z-value and
+ * background color/gradient/transparent color.
+ *
+ * @sa
+ * vtkRenderPass vtkDefaultPass
+*/
 
 #ifndef vtkOpaquePass_h
 #define vtkOpaquePass_h
@@ -36,25 +39,28 @@ class VTKRENDERINGOPENGL2_EXPORT vtkOpaquePass : public vtkDefaultPass
 public:
   static vtkOpaquePass *New();
   vtkTypeMacro(vtkOpaquePass,vtkDefaultPass);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Perform rendering according to a render state \p s.
-  // \pre s_exists: s!=0
-  virtual void Render(const vtkRenderState *s);
+  /**
+   * Perform rendering according to a render state \p s.
+   * \pre s_exists: s!=0
+   */
+  void Render(const vtkRenderState *s) VTK_OVERRIDE;
 
  protected:
-  // Description:
-  // Default constructor.
+  /**
+   * Default constructor.
+   */
   vtkOpaquePass();
 
-  // Description:
-  // Destructor.
-  virtual ~vtkOpaquePass();
+  /**
+   * Destructor.
+   */
+  ~vtkOpaquePass() VTK_OVERRIDE;
 
  private:
-  vtkOpaquePass(const vtkOpaquePass&);  // Not implemented.
-  void operator=(const vtkOpaquePass&);  // Not implemented.
+  vtkOpaquePass(const vtkOpaquePass&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpaquePass&) VTK_DELETE_FUNCTION;
 };
 
 #endif

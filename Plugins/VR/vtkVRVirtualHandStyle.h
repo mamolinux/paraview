@@ -32,8 +32,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef vtkVRVirtualHandStyle_h
 #define vtkVRVirtualHandStyle_h
 
-#include "vtkVRTrackStyle.h"
 #include "vtkNew.h"
+#include "vtkVRTrackStyle.h"
 
 class vtkCamera;
 class vtkMatrix4x4;
@@ -43,18 +43,18 @@ class vtkSMIntVectorProperty;
 struct vtkVREventData;
 
 class vtkVRVirtualHandStyle : public vtkVRTrackStyle
-{  
+{
 public:
-  static vtkVRVirtualHandStyle *New();
-  vtkTypeMacro(vtkVRVirtualHandStyle, vtkVRTrackStyle)
-  void PrintSelf(ostream &os, vtkIndent indent);
+  static vtkVRVirtualHandStyle* New();
+  vtkTypeMacro(vtkVRVirtualHandStyle, vtkVRTrackStyle);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkVRVirtualHandStyle();
   ~vtkVRVirtualHandStyle();
 
-  virtual void HandleButton( const vtkVREventData& data );
-  virtual void HandleTracker( const vtkVREventData& data );
+  virtual void HandleButton(const vtkVREventData& data);
+  virtual void HandleTracker(const vtkVREventData& data);
 
   bool CurrentButton;
   bool PrevButton;
@@ -68,9 +68,8 @@ protected:
   vtkNew<vtkMatrix4x4> NewModelMatrix;
 
 private:
-  vtkVRVirtualHandStyle(const vtkVRVirtualHandStyle&); // Not implemented.
-  void operator=(const vtkVRVirtualHandStyle&); // Not implemented.
-
+  vtkVRVirtualHandStyle(const vtkVRVirtualHandStyle&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkVRVirtualHandStyle&) VTK_DELETE_FUNCTION;
 };
 
-#endif //vtkVRVirtualHandStyle.h
+#endif // vtkVRVirtualHandStyle.h

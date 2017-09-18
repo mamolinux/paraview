@@ -17,13 +17,16 @@
   Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
   the U.S. Government retains certain rights in this software.
 -------------------------------------------------------------------------*/
-// .NAME vtkNetworkHierarchy - Filter that takes a graph and makes a
-// tree out of the network ip addresses in that graph.
-//
-// .SECTION Description
-// Use SetInputArrayToProcess(0, ...) to set the array to that has
-// the network ip addresses.
-// Currently this array must be a vtkStringArray.
+/**
+ * @class   vtkNetworkHierarchy
+ * @brief   Filter that takes a graph and makes a
+ * tree out of the network ip addresses in that graph.
+ *
+ *
+ * Use SetInputArrayToProcess(0, ...) to set the array to that has
+ * the network ip addresses.
+ * Currently this array must be a vtkStringArray.
+*/
 
 #ifndef vtkNetworkHierarchy_h
 #define vtkNetworkHierarchy_h
@@ -39,30 +42,33 @@ public:
   static vtkNetworkHierarchy* New();
   vtkTypeMacro(vtkNetworkHierarchy,vtkTreeAlgorithm);
 
-  // Description:
-  // Used to store the ip array name
+  //@{
+  /**
+   * Used to store the ip array name
+   */
   vtkGetStringMacro(IPArrayName);
   vtkSetStringMacro(IPArrayName);
+  //@}
 
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkNetworkHierarchy();
-  ~vtkNetworkHierarchy();
+  ~vtkNetworkHierarchy() VTK_OVERRIDE;
 
   int RequestData(
     vtkInformation*,
     vtkInformationVector**,
-    vtkInformationVector*);
+    vtkInformationVector*) VTK_OVERRIDE;
 
   int FillOutputPortInformation(
-    int vtkNotUsed(port), vtkInformation* info);
+    int vtkNotUsed(port), vtkInformation* info) VTK_OVERRIDE;
   int FillInputPortInformation(
-    int vtkNotUsed(port), vtkInformation* info);
+    int vtkNotUsed(port), vtkInformation* info) VTK_OVERRIDE;
 
 private:
-  vtkNetworkHierarchy(const vtkNetworkHierarchy&); // Not implemented
-  void operator=(const vtkNetworkHierarchy&);   // Not implemented
+  vtkNetworkHierarchy(const vtkNetworkHierarchy&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkNetworkHierarchy&) VTK_DELETE_FUNCTION;
 
   // Internal helper functions
   unsigned int ITON(vtkStdString ip);

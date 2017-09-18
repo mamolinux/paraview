@@ -13,12 +13,15 @@
 
 =========================================================================*/
 
-// .NAME vtkPropItem - Embed a vtkProp in a vtkContextScene.
-//
-// .SECTION Description
-// This class allows vtkProp objects to be drawn inside a vtkContextScene.
-// This is especially useful for constructing layered scenes that need to ignore
-// depth testing.
+/**
+ * @class   vtkPropItem
+ * @brief   Embed a vtkProp in a vtkContextScene.
+ *
+ *
+ * This class allows vtkProp objects to be drawn inside a vtkContextScene.
+ * This is especially useful for constructing layered scenes that need to ignore
+ * depth testing.
+*/
 
 #ifndef vtkPropItem_h
 #define vtkPropItem_h
@@ -33,19 +36,20 @@ class VTKRENDERINGCONTEXT2D_EXPORT vtkPropItem: public vtkAbstractContextItem
 public:
   static vtkPropItem *New();
   vtkTypeMacro(vtkPropItem, vtkAbstractContextItem)
-  virtual void PrintSelf(ostream &os, vtkIndent indent);
+  void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
-  virtual bool Paint(vtkContext2D *painter);
-  virtual void ReleaseGraphicsResources();
+  bool Paint(vtkContext2D *painter) VTK_OVERRIDE;
+  void ReleaseGraphicsResources() VTK_OVERRIDE;
 
-  // Description:
-  // The actor to render.
+  /**
+   * The actor to render.
+   */
   virtual void SetPropObject(vtkProp *PropObject);
   vtkGetObjectMacro(PropObject, vtkProp)
 
 protected:
   vtkPropItem();
-  ~vtkPropItem();
+  ~vtkPropItem() VTK_OVERRIDE;
 
   // Sync the active vtkCamera with the GL state set by the painter.
   virtual void UpdateTransforms();
@@ -56,8 +60,8 @@ protected:
 private:
   vtkProp *PropObject;
 
-  vtkPropItem(const vtkPropItem &); // Not implemented.
-  void operator=(const vtkPropItem &); // Not implemented.
+  vtkPropItem(const vtkPropItem &) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPropItem &) VTK_DELETE_FUNCTION;
 };
 
 #endif //vtkPropItem_h

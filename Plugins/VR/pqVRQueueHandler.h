@@ -47,8 +47,9 @@ class pqVRQueueHandler : public QObject
 {
   Q_OBJECT
   typedef QObject Superclass;
+
 public:
-  pqVRQueueHandler(vtkVRQueue* queue, QObject* parent=0);
+  pqVRQueueHandler(vtkVRQueue* queue, QObject* parent = 0);
   virtual ~pqVRQueueHandler();
 
   /// Add/remove interactor style.
@@ -80,7 +81,7 @@ protected slots:
   void processEvents();
 
 private:
-  Q_DISABLE_COPY(pqVRQueueHandler);
+  Q_DISABLE_COPY(pqVRQueueHandler)
   void render();
   class pqInternals;
   pqInternals* Internals;

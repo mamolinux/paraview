@@ -12,10 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkZLibDataCompressor - Data compression using zlib.
-// .SECTION Description
-// vtkZLibDataCompressor provides a concrete vtkDataCompressor class
-// using zlib for compressing and uncompressing data.
+/**
+ * @class   vtkZLibDataCompressor
+ * @brief   Data compression using zlib.
+ *
+ * vtkZLibDataCompressor provides a concrete vtkDataCompressor class
+ * using zlib for compressing and uncompressing data.
+*/
 
 #ifndef vtkZLibDataCompressor_h
 #define vtkZLibDataCompressor_h
@@ -27,24 +30,28 @@ class VTKIOCORE_EXPORT vtkZLibDataCompressor : public vtkDataCompressor
 {
 public:
   vtkTypeMacro(vtkZLibDataCompressor,vtkDataCompressor);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
   static vtkZLibDataCompressor* New();
 
-  // Description:
-  // Get the maximum space that may be needed to store data of the
-  // given uncompressed size after compression.  This is the minimum
-  // size of the output buffer that can be passed to the four-argument
-  // Compress method.
-  size_t GetMaximumCompressionSpace(size_t size);
+  /**
+   * Get the maximum space that may be needed to store data of the
+   * given uncompressed size after compression.  This is the minimum
+   * size of the output buffer that can be passed to the four-argument
+   * Compress method.
+   */
+  size_t GetMaximumCompressionSpace(size_t size) VTK_OVERRIDE;
 
-  // Description:
-  // Get/Set the compression level.
+  //@{
+  /**
+   * Get/Set the compression level.
+   */
   vtkSetClampMacro(CompressionLevel, int, 0, 9);
   vtkGetMacro(CompressionLevel, int);
+  //@}
 
 protected:
   vtkZLibDataCompressor();
-  ~vtkZLibDataCompressor();
+  ~vtkZLibDataCompressor() VTK_OVERRIDE;
 
   int CompressionLevel;
 
@@ -52,15 +59,15 @@ protected:
   size_t CompressBuffer(unsigned char const* uncompressedData,
                         size_t uncompressedSize,
                         unsigned char* compressedData,
-                        size_t compressionSpace);
+                        size_t compressionSpace) VTK_OVERRIDE;
   // Decompression method required by vtkDataCompressor.
   size_t UncompressBuffer(unsigned char const* compressedData,
                           size_t compressedSize,
                           unsigned char* uncompressedData,
-                          size_t uncompressedSize);
+                          size_t uncompressedSize) VTK_OVERRIDE;
 private:
-  vtkZLibDataCompressor(const vtkZLibDataCompressor&);  // Not implemented.
-  void operator=(const vtkZLibDataCompressor&);  // Not implemented.
+  vtkZLibDataCompressor(const vtkZLibDataCompressor&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkZLibDataCompressor&) VTK_DELETE_FUNCTION;
 };
 
 #endif

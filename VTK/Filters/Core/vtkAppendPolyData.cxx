@@ -52,11 +52,11 @@ vtkAppendPolyData::~vtkAppendPolyData()
 void vtkAppendPolyData::AddInputData(vtkPolyData *ds)
 {
   if (this->UserManagedInputs)
-    {
+  {
     vtkErrorMacro(<<
       "AddInput is not supported if UserManagedInputs is true");
     return;
-    }
+  }
   this->Superclass::AddInputData(ds);
 }
 
@@ -65,25 +65,25 @@ void vtkAppendPolyData::AddInputData(vtkPolyData *ds)
 void vtkAppendPolyData::RemoveInputData(vtkPolyData *ds)
 {
   if (this->UserManagedInputs)
-    {
+  {
     vtkErrorMacro(<<
       "RemoveInput is not supported if UserManagedInputs is true");
     return;
-    }
+  }
 
   if (!ds)
-    {
+  {
     return;
-    }
+  }
   int numCons = this->GetNumberOfInputConnections(0);
   for(int i=0; i<numCons; i++)
-    {
+  {
     if (this->GetInput(i) == ds)
-      {
+    {
       this->RemoveInputConnection(0,
         this->GetInputConnection(0, i));
-      }
     }
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -92,11 +92,11 @@ void vtkAppendPolyData::RemoveInputData(vtkPolyData *ds)
 void vtkAppendPolyData::SetNumberOfInputs(int num)
 {
   if (!this->UserManagedInputs)
-    {
+  {
     vtkErrorMacro(<<
       "SetNumberOfInputs is not supported if UserManagedInputs is false");
     return;
-    }
+  }
 
   // Ask the superclass to set the number of connections.
   this->SetNumberOfInputConnections(0, num);
@@ -117,11 +117,11 @@ void vtkAppendPolyData::SetInputConnectionByNumber(int num,
                                                    vtkAlgorithmOutput *input)
 {
   if (!this->UserManagedInputs)
-    {
+  {
     vtkErrorMacro(<<
       "SetInputConnectionByNumber is not supported if UserManagedInputs is false");
     return;
-    }
+  }
 
   // Ask the superclass to connect the input.
   this->SetNthInputConnection(0, num, input);
@@ -150,11 +150,7 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
   vtkDataArray *newPtNormals = NULL;
   vtkDataArray *newPtTCoords = NULL;
   vtkDataArray *newPtTensors = NULL;
-  int i;
-  vtkIdType *pts = 0;
-  vtkIdType *pPolys;
-  vtkIdType npts = 0;
-  vtkIdType ptId, cellId;
+  vtkIdType *pStrips, *pLines, *pPolys,*pVerts;
 
   vtkDebugMacro(<<"Appending polydata");
 
@@ -167,24 +163,25 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
   int countCD=0;
 
   vtkIdType numVerts = 0, numLines = 0, numStrips = 0;
+  vtkIdType sizeLines = 0, sizeStrips = 0, sizeVerts = 0;
 
   // These Field lists are very picky.  Count the number of non empty inputs
   // so we can initialize them properly.
   for (idx = 0; idx < numInputs; ++idx)
-    {
+  {
     ds = inputs[idx];
     if (ds != NULL)
-      {
+    {
       if (ds->GetNumberOfPoints() > 0)
-        {
+      {
         ++countPD;
-        }
+      }
       if (ds->GetNumberOfCells() > 0)
-        {
+      {
         ++countCD;
-        } // for a data set that has cells
-      } // for a non NULL input
-    } // for each input
+      } // for a data set that has cells
+    } // for a non NULL input
+  } // for each input
 
   // These are used to determine which fields are available for appending
   vtkDataSetAttributes::FieldList ptList(countPD);
@@ -192,35 +189,48 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
 
   countPD = countCD = 0;
   for (idx = 0; idx < numInputs; ++idx)
-    {
+  {
     ds = inputs[idx];
     if (ds != NULL)
-      {
+    {
       // Skip points and cells if there are no points.  Empty inputs may have no arrays.
       if (ds->GetNumberOfPoints() > 0)
-        {
+      {
         numPts += ds->GetNumberOfPoints();
         // Take intersection of available point data fields.
         inPD = ds->GetPointData();
         if (countPD == 0)
-          {
+        {
           ptList.InitializeFieldList(inPD);
-          }
+        }
         else
-          {
+        {
           ptList.IntersectFieldList(inPD);
-          }
+        }
         ++countPD;
-        } // for a data set that has points
+      } // for a data set that has points
 
       // Although we cannot have cells without points ... let's not nest.
       if (ds->GetNumberOfCells() > 0)
+      {
+        if (ds->GetVerts())
         {
+          sizeVerts += ds->GetVerts()->GetNumberOfConnectivityEntries();
+        }
+        if (ds->GetLines())
+        {
+          sizeLines += ds->GetLines()->GetNumberOfConnectivityEntries();
+        }
         // keep track of the size of the poly cell array
         if (ds->GetPolys())
-          {
+        {
           sizePolys += ds->GetPolys()->GetNumberOfConnectivityEntries();
-          }
+        }
+        if (ds->GetStrips())
+        {
+          sizeStrips += ds->GetStrips()->GetNumberOfConnectivityEntries();
+        }
+
         numCells += ds->GetNumberOfCells();
         // Count the cells of each type.
         // This is used to ensure that cell data is copied at the correct
@@ -232,23 +242,23 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
 
         inCD = ds->GetCellData();
         if ( countCD == 0 )
-          {
+        {
           cellList.InitializeFieldList(inCD);
-          }
+        }
         else
-          {
+        {
           cellList.IntersectFieldList(inCD);
-          }
+        }
         ++countCD;
-        } // for a data set that has cells
-      } // for a non NULL input
-    } // for each input
+      } // for a data set that has cells
+    } // for a non NULL input
+  } // for each input
 
-  if (numPts < 1 || numCells < 1)
-    {
+  if (numPts < 1 && numCells < 1)
+  {
     vtkDebugMacro(<<"No data to append!");
     return 1;
-    }
+  }
   this->UpdateProgress(0.10);
 
   // Examine the points and check if they're the same type. If not,
@@ -259,62 +269,80 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
 
   // Keep track of types for fast point append
   for (idx = 0; idx < numInputs; ++idx)
-    {
+  {
     ds = inputs[idx];
     if (ds != NULL && ds->GetNumberOfPoints()>0)
-      {
+    {
       if ( firstType )
-        {
+      {
         firstType = 0;
         pointtype = ds->GetPoints()->GetData()->GetDataType();
-        }
+      }
       ttype = ds->GetPoints()->GetData()->GetDataType();
       pointtype = pointtype > ttype ? pointtype : ttype;
-      }
     }
+  }
 
   // Allocate geometry/topology
   newPts = vtkPoints::New();
 
   // Set the desired precision for the points in the output.
   if(this->OutputPointsPrecision == vtkAlgorithm::DEFAULT_PRECISION)
-    {
+  {
     newPts->SetDataType(pointtype);
-    }
+  }
   else if(this->OutputPointsPrecision == vtkAlgorithm::SINGLE_PRECISION)
-    {
+  {
     newPts->SetDataType(VTK_FLOAT);
-    }
+  }
   else if(this->OutputPointsPrecision == vtkAlgorithm::DOUBLE_PRECISION)
-    {
+  {
     newPts->SetDataType(VTK_DOUBLE);
-    }
+  }
 
   newPts->SetNumberOfPoints(numPts);
 
   newVerts = vtkCellArray::New();
-  newVerts->Allocate(numCells*4);
+  pVerts = newVerts->WritePointer(numVerts, sizeVerts);
+
+  if (sizeVerts > 0 && !pVerts)
+  {
+    vtkErrorMacro(<<"Memory allocation failed in append filter");
+    return 0;
+  }
 
   newLines = vtkCellArray::New();
-  newLines->Allocate(numCells*4);
+  pLines = newLines->WritePointer(numLines, sizeLines);
 
-  newStrips = vtkCellArray::New();
-  newStrips->Allocate(numCells*4);
+  if (sizeLines > 0 && !pLines)
+  {
+    vtkErrorMacro(<<"Memory allocation failed in append filter");
+    return 0;
+  }
 
   newPolys = vtkCellArray::New();
   pPolys = newPolys->WritePointer(numPolys, sizePolys);
 
-  if (!pPolys && sizePolys > 0)
-    {
+  if (sizePolys > 0 && !pPolys)
+  {
     vtkErrorMacro(<<"Memory allocation failed in append filter");
     return 0;
-    }
+  }
+
+  newStrips = vtkCellArray::New();
+  pStrips = newStrips->WritePointer(numStrips, sizeStrips);
+
+  if (sizeStrips > 0 && !pStrips)
+  {
+    vtkErrorMacro(<<"Memory allocation failed in append filter");
+    return 0;
+  }
 
   // These are created manually for faster execution
   // Uses the properties of the last input
   vtkDataArray *inDA=0;
   if ( ptList.IsAttributePresent(vtkDataSetAttributes::SCALARS) > -1 )
-    {
+  {
     inDA=inPD->GetScalars();
     outputPD->CopyScalarsOff();
     newPtScalars = inDA->NewInstance();
@@ -323,12 +351,12 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
     newPtScalars->SetName(inDA->GetName());
     newPtScalars->SetNumberOfTuples(numPts);
     if (inDA->HasInformation())
-      {
-      newPtScalars->CopyInformation(inDA->GetInformation(),/*deep=*/1);
-      }
-    }
-  if ( ptList.IsAttributePresent(vtkDataSetAttributes::VECTORS) > -1 )
     {
+      newPtScalars->CopyInformation(inDA->GetInformation(),/*deep=*/1);
+    }
+  }
+  if ( ptList.IsAttributePresent(vtkDataSetAttributes::VECTORS) > -1 )
+  {
     inDA=inPD->GetVectors();
     outputPD->CopyVectorsOff();
     newPtVectors = inDA->NewInstance();
@@ -337,12 +365,12 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
     newPtVectors->SetName(inDA->GetName());
     newPtVectors->SetNumberOfTuples(numPts);
     if (inDA->HasInformation())
-      {
-      newPtVectors->CopyInformation(inDA->GetInformation(),/*deep=*/1);
-      }
-    }
-  if ( ptList.IsAttributePresent(vtkDataSetAttributes::TENSORS) > -1 )
     {
+      newPtVectors->CopyInformation(inDA->GetInformation(),/*deep=*/1);
+    }
+  }
+  if ( ptList.IsAttributePresent(vtkDataSetAttributes::TENSORS) > -1 )
+  {
     inDA=inPD->GetTensors();
     outputPD->CopyTensorsOff();
     newPtTensors = inDA->NewInstance();
@@ -351,12 +379,12 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
     newPtTensors->SetName(inDA->GetName());
     newPtTensors->SetNumberOfTuples(numPts);
     if (inDA->HasInformation())
-      {
-      newPtTensors->CopyInformation(inDA->GetInformation(),/*deep=*/1);
-      }
-    }
-  if ( ptList.IsAttributePresent(vtkDataSetAttributes::NORMALS) > -1 )
     {
+      newPtTensors->CopyInformation(inDA->GetInformation(),/*deep=*/1);
+    }
+  }
+  if ( ptList.IsAttributePresent(vtkDataSetAttributes::NORMALS) > -1 )
+  {
     inDA=inPD->GetNormals();
     outputPD->CopyNormalsOff();
     newPtNormals = inDA->NewInstance();
@@ -365,12 +393,12 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
     newPtNormals->SetName(inDA->GetName());
     newPtNormals->SetNumberOfTuples(numPts);
     if (inDA->HasInformation())
-      {
-      newPtNormals->CopyInformation(inDA->GetInformation(),/*deep=*/1);
-      }
-    }
-  if ( ptList.IsAttributePresent(vtkDataSetAttributes::TCOORDS) > -1 )
     {
+      newPtNormals->CopyInformation(inDA->GetInformation(),/*deep=*/1);
+    }
+  }
+  if ( ptList.IsAttributePresent(vtkDataSetAttributes::TCOORDS) > -1 )
+  {
     inDA=inPD->GetTCoords();
     outputPD->CopyTCoordsOff();
     newPtTCoords = inDA->NewInstance();
@@ -379,10 +407,10 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
     newPtTCoords->SetName(inDA->GetName());
     newPtTCoords->SetNumberOfTuples(numPts);
     if (inDA->HasInformation())
-      {
+    {
       newPtTCoords->CopyInformation(inDA->GetInformation(),/*deep=*/1);
-      }
     }
+  }
 
   // Allocate the point and cell data
   outputPD->CopyAllocate(ptList,numPts);
@@ -391,23 +419,23 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
   // loop over all input sets
   vtkIdType ptOffset = 0;
   vtkIdType vertOffset = 0;
-  vtkIdType linesOffset = 0;
-  vtkIdType polysOffset = 0;
-  vtkIdType stripsOffset = 0;
+  vtkIdType linesOffset = numVerts;
+  vtkIdType polysOffset = numVerts+numLines;
+  vtkIdType stripsOffset = numVerts+numLines+numPolys;
   countPD = countCD = 0;
   for (idx = 0; idx < numInputs; ++idx)
-    {
+  {
     this->UpdateProgress(0.2 + 0.8*idx/numInputs);
     ds = inputs[idx];
     // this check is not necessary, but I'll put it in anyway
     if (ds != NULL)
-      {
+    {
       numPts = ds->GetNumberOfPoints();
       numCells = ds->GetNumberOfCells();
       if ( numPts <= 0 && numCells <= 0 )
-        {
+      {
         continue; //no input, just skip
-        }
+      }
 
       inPD = ds->GetPointData();
       inCD = ds->GetCellData();
@@ -419,122 +447,69 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
       inStrips = ds->GetStrips();
 
       if (ds->GetNumberOfPoints() > 0)
-        {
+      {
         // copy points directly
         this->AppendData(newPts->GetData(),
                          inPts->GetData(), ptOffset);
 
         // copy scalars directly
         if (newPtScalars)
-          {
-          this->AppendData(newPtScalars,inPD->GetScalars(), ptOffset);
-          }
+        {
+          this->AppendData(newPtScalars, inPD->GetScalars(), ptOffset);
+        }
         // copy normals directly
         if (newPtNormals)
-          {
+        {
           this->AppendData(newPtNormals, inPD->GetNormals(), ptOffset);
-          }
+        }
         // copy vectors directly
         if (newPtVectors)
-          {
+        {
           this->AppendData(newPtVectors, inPD->GetVectors(), ptOffset);
-          }
+        }
         // copy tcoords directly
         if (newPtTCoords)
-          {
+        {
           this->AppendData(newPtTCoords, inPD->GetTCoords() , ptOffset);
-          }
+        }
         // copy tensors directly
         if (newPtTensors)
-          {
+        {
           this->AppendData(newPtTensors, inPD->GetTensors(), ptOffset);
-          }
-        // append the remainder of the field data
-        for (ptId=0; ptId < numPts; ptId++)
-          {
-          outputPD->CopyData(ptList,inPD,countPD,ptId,ptId+ptOffset);
-          }
-        ++countPD;
         }
-
+        // append the remainder of the field data
+        outputPD->CopyData(ptList, inPD, countPD, ptOffset, numPts, 0);
+        ++countPD;
+      }
 
       if (ds->GetNumberOfCells() > 0)
-        {
+      {
         // These are the cellIDs at which each of the cell types start.
+        vtkIdType vertsIndex = 0;
         vtkIdType linesIndex = ds->GetNumberOfVerts();
         vtkIdType polysIndex = linesIndex + ds->GetNumberOfLines();
         vtkIdType stripsIndex = polysIndex + ds->GetNumberOfPolys();
 
-        // cell data could be made efficient like the point data,
-        // but I will wait on that.
-        // copy cell data
-        for (cellId=0; cellId < numCells; cellId++)
-          {
-          vtkIdType outCellId = 0;
-          if (cellId < linesIndex)
-            {
-            outCellId = vertOffset;
-            vertOffset++;
-            }
-          else if (cellId < polysIndex)
-            {
-            // outCellId = number of lines we already added + total number of
-            // verts expected in the output.
-            outCellId = linesOffset + numVerts;
-            linesOffset++;
-            }
-          else if (cellId < stripsIndex)
-            {
-            // outCellId = number of polys we already added + total number of
-            // verts and lines expected in the output.
-            outCellId = polysOffset + numLines + numVerts;
-            polysOffset++;
-            }
-          else
-            {
-            // outCellId = number of tstrips we already added + total number of
-            // polys, verts and lines expected in the output.
-            outCellId = stripsOffset + numPolys + numLines + numVerts;
-            stripsOffset++;
-            }
-          outputCD->CopyData(cellList,inCD,countCD,cellId,outCellId);
-          }
-        ++countCD;
-
         // copy the cells
+        pVerts = this->AppendCells(pVerts, inVerts, ptOffset);
+        pLines = this->AppendCells(pLines, inLines, ptOffset);
         pPolys = this->AppendCells(pPolys, inPolys, ptOffset);
+        pStrips = this->AppendCells(pStrips, inStrips, ptOffset);
 
-        // These other cell arrays could be made efficient like polys ...
-        for (inVerts->InitTraversal(); inVerts->GetNextCell(npts,pts); )
-          {
-          newVerts->InsertNextCell(npts);
-          for (i=0; i < npts; i++)
-            {
-            newVerts->InsertCellPoint(pts[i]+ptOffset);
-            }
-          }
-
-        for (inLines->InitTraversal(); inLines->GetNextCell(npts,pts); )
-          {
-          newLines->InsertNextCell(npts);
-          for (i=0; i < npts; i++)
-            {
-            newLines->InsertCellPoint(pts[i]+ptOffset);
-            }
-          }
-
-        for (inStrips->InitTraversal(); inStrips->GetNextCell(npts,pts); )
-          {
-          newStrips->InsertNextCell(npts);
-          for (i=0; i < npts; i++)
-            {
-            newStrips->InsertCellPoint(pts[i]+ptOffset);
-            }
-          }
-        }
-      ptOffset += numPts;
+        // copy cell data
+        outputCD->CopyData(cellList, inCD, countCD, vertOffset, ds->GetNumberOfVerts(), vertsIndex);
+        vertOffset += ds->GetNumberOfVerts();
+        outputCD->CopyData(cellList, inCD, countCD, linesOffset, ds->GetNumberOfLines(), linesIndex);
+        linesOffset += ds->GetNumberOfLines();
+        outputCD->CopyData(cellList, inCD, countCD, polysOffset, ds->GetNumberOfPolys(), polysIndex);
+        polysOffset += ds->GetNumberOfPolys();
+        outputCD->CopyData(cellList, inCD, countCD, stripsOffset, ds->GetNumberOfStrips(), stripsIndex);
+        stripsOffset += ds->GetNumberOfStrips();
+        ++countCD;
       }
+      ptOffset += numPts;
     }
+  }
 
   // Update ourselves and release memory
   //
@@ -542,53 +517,53 @@ int vtkAppendPolyData::ExecuteAppend(vtkPolyData* output,
   newPts->Delete();
 
   if (newPtScalars)
-    {
+  {
     output->GetPointData()->SetScalars(newPtScalars);
     newPtScalars->Delete();
-    }
+  }
   if (newPtNormals)
-    {
+  {
     output->GetPointData()->SetNormals(newPtNormals);
     newPtNormals->Delete();
-    }
+  }
   if (newPtVectors)
-    {
+  {
     output->GetPointData()->SetVectors(newPtVectors);
     newPtVectors->Delete();
-    }
+  }
   if (newPtTCoords)
-    {
+  {
     output->GetPointData()->SetTCoords(newPtTCoords);
     newPtTCoords->Delete();
-    }
+  }
   if (newPtTensors)
-    {
+  {
     output->GetPointData()->SetTensors(newPtTensors);
     newPtTensors->Delete();
-    }
+  }
 
   if ( newVerts->GetNumberOfCells() > 0 )
-    {
+  {
     output->SetVerts(newVerts);
-    }
+  }
   newVerts->Delete();
 
   if ( newLines->GetNumberOfCells() > 0 )
-    {
+  {
     output->SetLines(newLines);
-    }
+  }
   newLines->Delete();
 
   if ( newPolys->GetNumberOfCells() > 0 )
-    {
+  {
     output->SetPolys(newPolys);
-    }
+  }
   newPolys->Delete();
 
   if ( newStrips->GetNumberOfCells() > 0 )
-    {
+  {
     output->SetStrips(newStrips);
-    }
+  }
   newStrips->Delete();
 
   // When all optimizations are complete, this squeeze will be unnecessary.
@@ -611,16 +586,16 @@ int vtkAppendPolyData::RequestData(vtkInformation *vtkNotUsed(request),
 
   int numInputs = inputVector[0]->GetNumberOfInformationObjects();
   if (numInputs == 1)
-    {
+  {
     output->ShallowCopy(vtkPolyData::GetData(inputVector[0], 0));
     return 1;
-    }
+  }
 
   vtkPolyData** inputs = new vtkPolyData*[numInputs];
   for (int idx = 0; idx < numInputs; ++idx)
-    {
+  {
     inputs[idx] = vtkPolyData::GetData(inputVector[0], idx);
-    }
+  }
   int retVal = this->ExecuteAppend(output, inputs, numInputs);
   delete [] inputs;
   return retVal;
@@ -643,56 +618,56 @@ int vtkAppendPolyData::RequestUpdateExtent(vtkInformation *vtkNotUsed(request),
 
   // make sure piece is valid
   if (piece < 0 || piece >= numPieces)
-    {
+  {
     return 0;
-    }
+  }
 
   int numInputs = this->GetNumberOfInputConnections(0);
   if (this->ParallelStreaming)
-    {
+  {
     piece = piece * numInputs;
     numPieces = numPieces * numInputs;
-    }
+  }
 
   vtkInformation *inInfo;
   // just copy the Update extent as default behavior.
   for (idx = 0; idx < numInputs; ++idx)
-    {
+  {
     inInfo = inputVector[0]->GetInformationObject(idx);
     if (inInfo)
-      {
+    {
       if (this->ParallelStreaming)
-        {
+      {
         inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER(),
                     piece + idx);
         inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_PIECES(),
                     numPieces);
         inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_GHOST_LEVELS(),
                     ghostLevel);
-        }
+      }
       else
-        {
+      {
         inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER(),
                     piece);
         inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_PIECES(),
                     numPieces);
         inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_GHOST_LEVELS(),
                     ghostLevel);
-        }
       }
     }
+  }
   // Let downstream request a subset of connection 0, for connections >= 1
   // send their WHOLE_EXTENT as UPDATE_EXTENT.
   for (idx = 1; idx < numInputs; ++idx)
-    {
+  {
     vtkInformation * inputInfo = inputVector[0]->GetInformationObject(idx);
     if (inputInfo->Has(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT()))
-      {
+    {
       int ext[6];
       inputInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT(), ext);
       inputInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(), ext, 6);
-      }
     }
+  }
 
   return 1;
 }
@@ -734,12 +709,12 @@ struct AppendDataWorker
     const int numComps = src->GetNumberOfComponents();
 
     for (vtkIdType t = 0; t < numTuples; ++t)
-      {
+    {
       for (int c = 0; c < numComps; ++c)
-        {
+      {
         d.Set(t + this->Offset, c, s.Get(t, c));
-        }
       }
+    }
   }
 };
 } // end anon namespace
@@ -755,10 +730,10 @@ void vtkAppendPolyData::AppendData(vtkDataArray *dest, vtkDataArray *src,
 
   AppendDataWorker worker(offset);
   if (!vtkArrayDispatch::Dispatch2SameValueType::Execute(dest, src, worker))
-    {
+  {
     // Use vtkDataArray API when fast-path dispatch fails.
     worker(dest, src);
-    }
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -769,29 +744,29 @@ vtkIdType *vtkAppendPolyData::AppendCells(vtkIdType *pDest, vtkCellArray *src,
   vtkIdType *pSrc, *end, *pNum;
 
   if (src == NULL)
-    {
+  {
     return pDest;
-    }
+  }
 
   pSrc = src->GetPointer();
   end = pSrc + src->GetNumberOfConnectivityEntries();
   pNum = pSrc;
 
   while (pSrc < end)
-    {
+  {
     if (pSrc == pNum)
-      {
+    {
       // move cell pointer to next cell
       pNum += 1+*pSrc;
       // copy the number of cells
       *pDest++ = *pSrc++;
-      }
+    }
     else
-      {
+    {
       // offset the point index
       *pDest++ = offset + *pSrc++;
-      }
     }
+  }
 
   return pDest;
 }
@@ -800,9 +775,9 @@ vtkIdType *vtkAppendPolyData::AppendCells(vtkIdType *pDest, vtkCellArray *src,
 int vtkAppendPolyData::FillInputPortInformation(int port, vtkInformation *info)
 {
   if (!this->Superclass::FillInputPortInformation(port, info))
-    {
+  {
     return 0;
-    }
+  }
   info->Set(vtkAlgorithm::INPUT_IS_REPEATABLE(), 1);
   return 1;
 }

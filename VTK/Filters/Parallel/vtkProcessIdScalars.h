@@ -12,15 +12,18 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkProcessIdScalars - Sets cell or point scalars to the processor rank.
-//
-// .SECTION Description
-// vtkProcessIdScalars is meant to display which processor owns which cells
-// and points.  It is useful for visualizing the partitioning for
-// streaming or distributed pipelines.
-//
-// .SECTION See Also
-// vtkPolyDataStreamer
+/**
+ * @class   vtkProcessIdScalars
+ * @brief   Sets cell or point scalars to the processor rank.
+ *
+ *
+ * vtkProcessIdScalars is meant to display which processor owns which cells
+ * and points.  It is useful for visualizing the partitioning for
+ * streaming or distributed pipelines.
+ *
+ * @sa
+ * vtkPolyDataStreamer
+*/
 
 #ifndef vtkProcessIdScalars_h
 #define vtkProcessIdScalars_h
@@ -38,11 +41,12 @@ public:
   static vtkProcessIdScalars *New();
 
   vtkTypeMacro(vtkProcessIdScalars,vtkDataSetAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Option to centerate cell scalars of points scalars.  Default is point
-  // scalars.
+  /**
+   * Option to centerate cell scalars of points scalars.  Default is point
+   * scalars.
+   */
   void SetScalarModeToCellData() {this->SetCellScalarsFlag(1);}
   void SetScalarModeToPointData() {this->SetCellScalarsFlag(0);}
   int GetScalarMode() {return this->CellScalarsFlag;}
@@ -55,20 +59,23 @@ public:
   vtkGetMacro(RandomMode, int);
   vtkBooleanMacro(RandomMode, int);
 
-  // Description:
-  // By defualt this filter uses the global controller,
-  // but this method can be used to set another instead.
+  //@{
+  /**
+   * By defualt this filter uses the global controller,
+   * but this method can be used to set another instead.
+   */
   virtual void SetController(vtkMultiProcessController*);
   vtkGetObjectMacro(Controller, vtkMultiProcessController);
+  //@}
 
 
 protected:
   vtkProcessIdScalars();
-  ~vtkProcessIdScalars();
+  ~vtkProcessIdScalars() VTK_OVERRIDE;
 
   // Append the pieces.
   int RequestData(
-    vtkInformation *, vtkInformationVector **, vtkInformationVector *);
+    vtkInformation *, vtkInformationVector **, vtkInformationVector *) VTK_OVERRIDE;
 
   vtkIntArray *MakeProcessIdScalars(int piece, vtkIdType numScalars);
   vtkFloatArray *MakeRandomScalars(int piece, vtkIdType numScalars);
@@ -80,8 +87,8 @@ protected:
   vtkMultiProcessController* Controller;
 
 private:
-  vtkProcessIdScalars(const vtkProcessIdScalars&);  // Not implemented.
-  void operator=(const vtkProcessIdScalars&);  // Not implemented.
+  vtkProcessIdScalars(const vtkProcessIdScalars&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkProcessIdScalars&) VTK_DELETE_FUNCTION;
 };
 
 #endif

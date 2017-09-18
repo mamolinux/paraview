@@ -110,19 +110,16 @@ int TestShadowMapBakerPass(int argc, char *argv[])
   renderer->AddActor(actor2.Get());
   glrenderer->SetPass(NULL);
 
-  renderer->GetActiveCamera()->SetPosition(0,0,1);
-  renderer->GetActiveCamera()->SetFocalPoint(0,0,0);
-  renderer->GetActiveCamera()->SetViewUp(0,1,0);
   renderer->ResetCamera();
   renderer->GetActiveCamera()->Zoom(2.0);
   renderWindow->Render();
 
   int retVal = vtkRegressionTestImage( renderWindow.Get() );
   if ( retVal == vtkRegressionTester::DO_INTERACTOR)
-    {
+  {
     iren->Start();
-    }
+  }
 
   bakerPass->ReleaseGraphicsResources(renderWindow.Get());
-  return EXIT_SUCCESS;
+  return !retVal;
 }

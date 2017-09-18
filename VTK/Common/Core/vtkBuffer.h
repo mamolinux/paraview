@@ -12,12 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkBuffer - internal storage class used by vtkSOADataArrayTemplate,
-// vtkAOSDataArrayTemplate, and others.
-// .SECTION Description
-// vtkBuffer makes it easier to keep data pointers in vtkDataArray subclasses.
-// This is an internal class and not intended for direct use expect when writing
-// new types of vtkDataArray subclasses.
+/**
+ * @class   vtkBuffer
+ * @brief   internal storage class used by vtkSOADataArrayTemplate,
+ * vtkAOSDataArrayTemplate, and others.
+ *
+ * vtkBuffer makes it easier to keep data pointers in vtkDataArray subclasses.
+ * This is an internal class and not intended for direct use expect when writing
+ * new types of vtkDataArray subclasses.
+*/
 
 #ifndef vtkBuffer_h
 #define vtkBuffer_h
@@ -29,41 +32,41 @@ template <class ScalarTypeT>
 class vtkBuffer : public vtkObject
 {
 public:
-  vtkTypeMacro(vtkBuffer, vtkObject)
+  vtkTemplateTypeMacro(vtkBuffer<ScalarTypeT>, vtkObject)
   typedef ScalarTypeT ScalarType;
-  enum
-    {
-    VTK_DATA_ARRAY_FREE,
-    VTK_DATA_ARRAY_DELETE
-    };
 
   static vtkBuffer<ScalarTypeT>* New();
 
-  // Description:
-  // Access the buffer as a scalar pointer.
+  /**
+   * Access the buffer as a scalar pointer.
+   */
   inline ScalarType* GetBuffer() { return this->Pointer; }
   inline const ScalarType* GetBuffer() const { return this->Pointer; }
 
-  // Description:
-  // Set the memory buffer that this vtkBuffer object will manage. @a array
-  // is a pointer to the buffer data and @a size is the size of the bufffer (in
-  // number of elements). If @a save is true, the buffer will not be freed when
-  // this vtkBuffer object is deleted or resize -- otherwise, @a deleteMethod
-  // specifies how the buffer will be freed.
+  /**
+   * Set the memory buffer that this vtkBuffer object will manage. @a array
+   * is a pointer to the buffer data and @a size is the size of the bufffer (in
+   * number of elements). If @a save is true, the buffer will not be freed when
+   * this vtkBuffer object is deleted or resize -- otherwise, @a deleteMethod
+   * is a function that will be called to free the buffer
+   */
   void SetBuffer(ScalarType* array, vtkIdType size, bool save=false,
-                 int deleteMethod=VTK_DATA_ARRAY_FREE);
+                 void (*deleteFunction)(void*)=free);
 
-  // Description:
-  // Return the number of elements the current buffer can hold.
+  /**
+   * Return the number of elements the current buffer can hold.
+   */
   inline vtkIdType GetSize() const { return this->Size; }
 
-  // Description:
-  // Allocate a new buffer that holds @a size elements. Old data is not saved.
+  /**
+   * Allocate a new buffer that holds @a size elements. Old data is not saved.
+   */
   bool Allocate(vtkIdType size);
 
-  // Description:
-  // Allocate a new buffer that holds @a newsize elements. Old data is
-  // preserved.
+  /**
+   * Allocate a new buffer that holds @a newsize elements. Old data is
+   * preserved.
+   */
   bool Reallocate(vtkIdType newsize);
 
 protected:
@@ -71,11 +74,11 @@ protected:
     : Pointer(NULL),
       Size(0),
       Save(false),
-      DeleteMethod(VTK_DATA_ARRAY_FREE)
+      DeleteFunction(free)
   {
   }
 
-  ~vtkBuffer()
+  ~vtkBuffer() VTK_OVERRIDE
   {
     this->SetBuffer(NULL, 0);
   }
@@ -83,11 +86,11 @@ protected:
   ScalarType *Pointer;
   vtkIdType Size;
   bool Save;
-  int DeleteMethod;
+  void (*DeleteFunction)(void*);
 
 private:
-  vtkBuffer(const vtkBuffer&);  // Not implemented.
-  void operator=(const vtkBuffer&);  // Not implemented.
+  vtkBuffer(const vtkBuffer&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkBuffer&) VTK_DELETE_FUNCTION;
 };
 
 template <class ScalarT>
@@ -100,26 +103,19 @@ inline vtkBuffer<ScalarT> *vtkBuffer<ScalarT>::New()
 template <typename ScalarT>
 void vtkBuffer<ScalarT>::SetBuffer(
     typename vtkBuffer<ScalarT>::ScalarType *array,
-    vtkIdType size, bool save, int deleteMethod)
+    vtkIdType size, bool save, void (*deleteFunction)(void*))
 {
   if (this->Pointer != array)
-    {
+  {
     if (!this->Save)
-      {
-      if (this->DeleteMethod == VTK_DATA_ARRAY_FREE)
-        {
-        free(this->Pointer);
-        }
-      else
-        {
-        delete [] this->Pointer;
-        }
-      }
-    this->Pointer = array;
+    {
+      this->DeleteFunction(this->Pointer);
     }
+    this->Pointer = array;
+  }
   this->Size = size;
   this->Save = save;
-  this->DeleteMethod = deleteMethod;
+  this->DeleteFunction = deleteFunction;
 }
 
 //------------------------------------------------------------------------------
@@ -129,16 +125,16 @@ bool vtkBuffer<ScalarT>::Allocate(vtkIdType size)
   // release old memory.
   this->SetBuffer(NULL, 0);
   if (size > 0)
-    {
+  {
     ScalarType* newArray =
         static_cast<ScalarType*>(malloc(size * sizeof(ScalarType)));
     if (newArray)
-      {
-      this->SetBuffer(newArray, size, false, VTK_DATA_ARRAY_FREE);
+    {
+      this->SetBuffer(newArray, size, false, free);
       return true;
-      }
-    return false;
     }
+    return false;
+  }
   return true; // size == 0
 }
 
@@ -149,32 +145,32 @@ bool vtkBuffer<ScalarT>::Reallocate(vtkIdType newsize)
   if (newsize == 0) { return this->Allocate(0); }
 
   if (this->Pointer &&
-      (this->Save || this->DeleteMethod == VTK_DATA_ARRAY_DELETE))
-    {
+      (this->Save || this->DeleteFunction != free))
+  {
     ScalarType* newArray =
         static_cast<ScalarType*>(malloc(newsize * sizeof(ScalarType)));
     if (!newArray)
-      {
+    {
       return false;
-      }
+    }
     std::copy(this->Pointer, this->Pointer + std::min(this->Size, newsize),
               newArray);
     // now save the new array and release the old one too.
-    this->SetBuffer(newArray, newsize, false, VTK_DATA_ARRAY_FREE);
-    }
+    this->SetBuffer(newArray, newsize, false, free);
+  }
   else
-    {
+  {
     // Try to reallocate with minimal memory usage and possibly avoid
     // copying.
     ScalarType* newArray = static_cast<ScalarType*>(
           realloc(this->Pointer, newsize * sizeof(ScalarType)));
     if (!newArray)
-      {
+    {
       return false;
-      }
+    }
     this->Pointer = newArray;
     this->Size = newsize;
-    }
+  }
   return true;
 }
 

@@ -12,15 +12,18 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkEllipsoidTensorProbeRepresentation - A concrete implementation of vtkTensorProbeRepresentation that renders tensors as ellipoids.
-// .SECTION Description
-// vtkEllipsoidTensorProbeRepresentation is a concrete implementation of
-// vtkTensorProbeRepresentation. It renders tensors as ellipsoids. Locations
-// between two points when probed have the tensors linearly interpolated
-// from the neighboring locations on the polyline.
-//
-// .SECTION See Also
-// vtkTensorProbeWidget
+/**
+ * @class   vtkEllipsoidTensorProbeRepresentation
+ * @brief   A concrete implementation of vtkTensorProbeRepresentation that renders tensors as ellipoids.
+ *
+ * vtkEllipsoidTensorProbeRepresentation is a concrete implementation of
+ * vtkTensorProbeRepresentation. It renders tensors as ellipsoids. Locations
+ * between two points when probed have the tensors linearly interpolated
+ * from the neighboring locations on the polyline.
+ *
+ * @sa
+ * vtkTensorProbeWidget
+*/
 
 #ifndef vtkEllipsoidTensorProbeRepresentation_h
 #define vtkEllipsoidTensorProbeRepresentation_h
@@ -38,33 +41,40 @@ class VTKINTERACTIONWIDGETS_EXPORT vtkEllipsoidTensorProbeRepresentation :
 public:
   static vtkEllipsoidTensorProbeRepresentation *New();
 
-  // Description:
-  // Standard methods for instances of this class.
+  //@{
+  /**
+   * Standard methods for instances of this class.
+   */
   vtkTypeMacro(vtkEllipsoidTensorProbeRepresentation,
                                 vtkTensorProbeRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  //@}
 
-  virtual void BuildRepresentation();
-  virtual int RenderOpaqueGeometry(vtkViewport *);
+  void BuildRepresentation() VTK_OVERRIDE;
+  int RenderOpaqueGeometry(vtkViewport *) VTK_OVERRIDE;
 
-  // Description:
-  // Can we pick the tensor glyph at the current cursor pos
-  virtual int SelectProbe( int pos[2] );
+  /**
+   * Can we pick the tensor glyph at the current cursor pos
+   */
+  int SelectProbe( int pos[2] ) VTK_OVERRIDE;
 
-  // Description:
-  // See vtkProp for details.
-  virtual void GetActors(vtkPropCollection *);
-  virtual void ReleaseGraphicsResources(vtkWindow *);
+  //@{
+  /**
+   * See vtkProp for details.
+   */
+  void GetActors(vtkPropCollection *) VTK_OVERRIDE;
+  void ReleaseGraphicsResources(vtkWindow *) VTK_OVERRIDE;
+  //@}
 
 protected:
   vtkEllipsoidTensorProbeRepresentation();
-  ~vtkEllipsoidTensorProbeRepresentation();
+  ~vtkEllipsoidTensorProbeRepresentation() VTK_OVERRIDE;
 
   // Get the interpolated tensor at the current position
   void EvaluateTensor( double t[9] );
 
   // Register internal Pickers within PickingManager
-  virtual void RegisterPickers();
+  void RegisterPickers() VTK_OVERRIDE;
 
   vtkActor           * EllipsoidActor;
   vtkPolyDataMapper  * EllipsoidMapper;
@@ -75,9 +85,9 @@ protected:
 
 private:
   vtkEllipsoidTensorProbeRepresentation(const
-      vtkEllipsoidTensorProbeRepresentation&);  //Not implemented
+      vtkEllipsoidTensorProbeRepresentation&) VTK_DELETE_FUNCTION;
   void operator=(const
-      vtkEllipsoidTensorProbeRepresentation&);  //Not implemented
+      vtkEllipsoidTensorProbeRepresentation&) VTK_DELETE_FUNCTION;
 
 };
 

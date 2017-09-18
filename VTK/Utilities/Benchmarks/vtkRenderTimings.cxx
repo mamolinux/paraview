@@ -111,6 +111,9 @@ void vtkRTTestSequence::Run()
 {
   this->SequenceCount = this->RenderTimings->GetSequenceStart();
   int sequenceEnd = this->RenderTimings->GetSequenceEnd();
+  this->Test->SetRenderSize(
+    this->RenderTimings->GetRenderWidth(),
+    this->RenderTimings->GetRenderHeight());
 
   vtkNew<vtkContextView> chartView;
   vtkNew<vtkChartXY> chart;
@@ -185,7 +188,7 @@ void vtkRTTestSequence::ReportSummaryResults(ostream &ost)
   vtkRTTestResult *bestTestResult = NULL;
   bool initialized = false;
   std::vector<vtkRTTestResult>::iterator trItr;
-  for (trItr = this->TestResults.begin(); trItr != this->TestResults.end(); trItr++)
+  for (trItr = this->TestResults.begin(); trItr != this->TestResults.end(); ++trItr)
     {
     if (!initialized)
       {
@@ -222,7 +225,7 @@ void vtkRTTestSequence::ReportSummaryResults(ostream &ost)
 void vtkRTTestSequence::ReportDetailedResults(ostream &ost)
 {
   std::vector<vtkRTTestResult>::iterator trItr;
-  for (trItr = this->TestResults.begin(); trItr != this->TestResults.end(); trItr++)
+  for (trItr = this->TestResults.begin(); trItr != this->TestResults.end(); ++trItr)
     {
     ost << this->RenderTimings->GetSystemName() << ", ";
     trItr->ReportResults(this->Test, ost);
@@ -242,6 +245,8 @@ vtkRenderTimings::vtkRenderTimings()
   this->SequenceEnd = 0;
   this->SequenceStepTimeLimit = 15.0; // seconds
   this->DetailedResultsFileName = "results.csv";
+  this->RenderWidth = 600;
+  this->RenderHeight = 600;
 }
 
 int vtkRenderTimings::RunTests()
@@ -260,7 +265,7 @@ int vtkRenderTimings::RunTests()
   if (useRegex)
     {
     testCount = 0;
-    for (testItr = this->TestsToRun.begin(); testItr != this->TestsToRun.end(); testItr++)
+    for (testItr = this->TestsToRun.begin(); testItr != this->TestsToRun.end(); ++testItr)
       {
       if (re.find((*testItr)->GetName()))
         {
@@ -268,7 +273,7 @@ int vtkRenderTimings::RunTests()
         }
       }
     }
-  for (testItr = this->TestsToRun.begin(); testItr != this->TestsToRun.end(); testItr++)
+  for (testItr = this->TestsToRun.begin(); testItr != this->TestsToRun.end(); ++testItr)
     {
     if (!useRegex || re.find((*testItr)->GetName()))
       {
@@ -289,7 +294,7 @@ void vtkRenderTimings::ReportResults()
   // report the summary results to cout
   cout << "Summary results: (detailed results written to " << this->DetailedResultsFileName << ")" << endl;
   std::vector<vtkRTTestSequence *>::iterator tsItr;
-  for (tsItr = this->TestSequences.begin(); tsItr != this->TestSequences.end(); tsItr++)
+  for (tsItr = this->TestSequences.begin(); tsItr != this->TestSequences.end(); ++tsItr)
     {
     (*tsItr)->ReportSummaryResults(cout);
     }
@@ -297,7 +302,7 @@ void vtkRenderTimings::ReportResults()
   // then the detailed to a csv file
   ofstream rfile;
   rfile.open (this->DetailedResultsFileName.c_str());
-  for (tsItr = this->TestSequences.begin(); tsItr != this->TestSequences.end(); tsItr++)
+  for (tsItr = this->TestSequences.begin(); tsItr != this->TestSequences.end(); ++tsItr)
     {
     (*tsItr)->ReportDetailedResults(rfile);
     }
@@ -342,6 +347,10 @@ int vtkRenderTimings::ParseCommandLineArguments( int argc, char *argv[] )
     "Provide a listing of available tests.");
   this->Arguments.AddBooleanArgument("-nochart", &this->NoChartResults,
     "Suppress realtime charting of test performance.");
+  this->Arguments.AddArgument("-width", argT::SPACE_ARGUMENT, &this->RenderWidth,
+    "Width of benchmark rendering window.");
+  this->Arguments.AddArgument("-height", argT::SPACE_ARGUMENT, &this->RenderHeight,
+    "Height of benchmark rendering window.");
 
   if ( !this->Arguments.Parse() )
     {
@@ -366,7 +375,7 @@ int vtkRenderTimings::ParseCommandLineArguments( int argc, char *argv[] )
       re.compile(this->Regex);
       }
     std::vector<vtkRTTest *>::iterator testItr;
-    for (testItr = this->TestsToRun.begin(); testItr != this->TestsToRun.end(); testItr++)
+    for (testItr = this->TestsToRun.begin(); testItr != this->TestsToRun.end(); ++testItr)
       {
       if (!useRegex || re.find((*testItr)->GetName()))
         {

@@ -12,11 +12,14 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOpenGLClipPlanesPainter - painter that manages clipping
-// .SECTION Description
-// This painter is an openGL specific painter which handles clipplanes.
-// This painter must typically be placed before the painter that
-// do the primitive rendering.
+/**
+ * @class   vtkOpenGLClipPlanesPainter
+ * @brief   painter that manages clipping
+ *
+ * This painter is an openGL specific painter which handles clipplanes.
+ * This painter must typically be placed before the painter that
+ * do the primitive rendering.
+*/
 
 #ifndef vtkOpenGLClipPlanesPainter_h
 #define vtkOpenGLClipPlanesPainter_h
@@ -31,21 +34,23 @@ class VTKRENDERINGOPENGL_EXPORT vtkOpenGLClipPlanesPainter : public vtkClipPlane
 public:
   static vtkOpenGLClipPlanesPainter* New();
   vtkTypeMacro(vtkOpenGLClipPlanesPainter, vtkClipPlanesPainter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkOpenGLClipPlanesPainter();
-  ~vtkOpenGLClipPlanesPainter();
+  ~vtkOpenGLClipPlanesPainter() VTK_OVERRIDE;
 
-  // Description:
-  // Generates rendering primitives of appropriate type(s).
-  // Uses the clipping planes to set up clipping regions.
-  // typeflags are ignored by this painter.
-  virtual void RenderInternal(vtkRenderer* renderer, vtkActor* actor,
-                              unsigned long typeflags, bool forceCompileOnly);
+  /**
+   * Generates rendering primitives of appropriate type(s).
+   * Uses the clipping planes to set up clipping regions.
+   * typeflags are ignored by this painter.
+   */
+  void RenderInternal(vtkRenderer* renderer, vtkActor* actor,
+                              unsigned long typeflags, bool forceCompileOnly) VTK_OVERRIDE;
+
 private:
-  vtkOpenGLClipPlanesPainter(const vtkOpenGLClipPlanesPainter&); // Not implemented.
-  void operator=(const vtkOpenGLClipPlanesPainter&); // Not implemented.
+  vtkOpenGLClipPlanesPainter(const vtkOpenGLClipPlanesPainter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOpenGLClipPlanesPainter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

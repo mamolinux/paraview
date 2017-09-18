@@ -12,18 +12,21 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkUnstructuredGridReader - read vtk unstructured grid data file
-// .SECTION Description
-// vtkUnstructuredGridReader is a source object that reads ASCII or binary
-// unstructured grid data files in vtk format. (see text for format details).
-// The output of this reader is a single vtkUnstructuredGrid data object.
-// The superclass of this class, vtkDataReader, provides many methods for
-// controlling the reading of the data file, see vtkDataReader for more
-// information.
-// .SECTION Caveats
-// Binary files written on one system may not be readable on other systems.
-// .SECTION See Also
-// vtkUnstructuredGrid vtkDataReader
+/**
+ * @class   vtkUnstructuredGridReader
+ * @brief   read vtk unstructured grid data file
+ *
+ * vtkUnstructuredGridReader is a source object that reads ASCII or binary
+ * unstructured grid data files in vtk format. (see text for format details).
+ * The output of this reader is a single vtkUnstructuredGrid data object.
+ * The superclass of this class, vtkDataReader, provides many methods for
+ * controlling the reading of the data file, see vtkDataReader for more
+ * information.
+ * @warning
+ * Binary files written on one system may not be readable on other systems.
+ * @sa
+ * vtkUnstructuredGrid vtkDataReader
+*/
 
 #ifndef vtkUnstructuredGridReader_h
 #define vtkUnstructuredGridReader_h
@@ -38,31 +41,34 @@ class VTKIOLEGACY_EXPORT vtkUnstructuredGridReader : public vtkDataReader
 public:
   static vtkUnstructuredGridReader *New();
   vtkTypeMacro(vtkUnstructuredGridReader,vtkDataReader);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get the output of this reader.
+  //@{
+  /**
+   * Get the output of this reader.
+   */
   vtkUnstructuredGrid *GetOutput();
   vtkUnstructuredGrid *GetOutput(int idx);
   void SetOutput(vtkUnstructuredGrid *output);
+  //@}
 
 protected:
   vtkUnstructuredGridReader();
-  ~vtkUnstructuredGridReader();
+  ~vtkUnstructuredGridReader() VTK_OVERRIDE;
 
-  virtual int RequestData(vtkInformation *, vtkInformationVector **,
-                          vtkInformationVector *);
+  int RequestData(vtkInformation *, vtkInformationVector **,
+                          vtkInformationVector *) VTK_OVERRIDE;
 
   // Since the Outputs[0] has the same UpdateExtent format
   // as the generic DataObject we can copy the UpdateExtent
   // as a default behavior.
-  virtual int RequestUpdateExtent(vtkInformation *, vtkInformationVector **,
-                                  vtkInformationVector *);
+  int RequestUpdateExtent(vtkInformation *, vtkInformationVector **,
+                                  vtkInformationVector *) VTK_OVERRIDE;
 
-  virtual int FillOutputPortInformation(int, vtkInformation*);
+  int FillOutputPortInformation(int, vtkInformation*) VTK_OVERRIDE;
 private:
-  vtkUnstructuredGridReader(const vtkUnstructuredGridReader&);  // Not implemented.
-  void operator=(const vtkUnstructuredGridReader&);  // Not implemented.
+  vtkUnstructuredGridReader(const vtkUnstructuredGridReader&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkUnstructuredGridReader&) VTK_DELETE_FUNCTION;
 };
 
 #endif

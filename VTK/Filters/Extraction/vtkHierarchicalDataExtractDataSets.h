@@ -12,12 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkHierarchicalDataExtractDataSets - extract a number of datasets
-// .SECTION Description
-// Legacy class. Use vtkExtractDataSets instead.
-//
-// .SECTION See Also
-// vtkExtractDataSets
+/**
+ * @class   vtkHierarchicalDataExtractDataSets
+ * @brief   extract a number of datasets
+ *
+ * Legacy class. Use vtkExtractDataSets instead.
+ *
+ * @sa
+ * vtkExtractDataSets
+*/
 
 #ifndef vtkHierarchicalDataExtractDataSets_h
 #define vtkHierarchicalDataExtractDataSets_h
@@ -32,16 +35,16 @@ class VTKFILTERSEXTRACTION_EXPORT vtkHierarchicalDataExtractDataSets :
 {
 public:
   vtkTypeMacro(vtkHierarchicalDataExtractDataSets,vtkExtractDataSets);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
   static vtkHierarchicalDataExtractDataSets *New();
 
 protected:
   vtkHierarchicalDataExtractDataSets();
-  ~vtkHierarchicalDataExtractDataSets();
+  ~vtkHierarchicalDataExtractDataSets() VTK_OVERRIDE;
 
 private:
-  vtkHierarchicalDataExtractDataSets(const vtkHierarchicalDataExtractDataSets&);  // Not implemented.
-  void operator=(const vtkHierarchicalDataExtractDataSets&);  // Not implemented.
+  vtkHierarchicalDataExtractDataSets(const vtkHierarchicalDataExtractDataSets&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkHierarchicalDataExtractDataSets&) VTK_DELETE_FUNCTION;
 };
 
 #endif

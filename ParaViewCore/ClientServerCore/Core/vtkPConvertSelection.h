@@ -12,15 +12,18 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPConvertSelection - parallel aware vtkConvertSelection subclass.
-// .SECTION Description
-// vtkPConvertSelection is a parallel aware vtkConvertSelection subclass.
+/**
+ * @class   vtkPConvertSelection
+ * @brief   parallel aware vtkConvertSelection subclass.
+ *
+ * vtkPConvertSelection is a parallel aware vtkConvertSelection subclass.
+*/
 
 #ifndef vtkPConvertSelection_h
 #define vtkPConvertSelection_h
 
-#include "vtkPVClientServerCoreCoreModule.h" //needed for exports
 #include "vtkConvertSelection.h"
+#include "vtkPVClientServerCoreCoreModule.h" //needed for exports
 
 class vtkMultiProcessController;
 
@@ -29,27 +32,28 @@ class VTKPVCLIENTSERVERCORECORE_EXPORT vtkPConvertSelection : public vtkConvertS
 public:
   static vtkPConvertSelection* New();
   vtkTypeMacro(vtkPConvertSelection, vtkConvertSelection);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get/Set the parallel controller.
+  //@{
+  /**
+   * Get/Set the parallel controller.
+   */
   void SetController(vtkMultiProcessController*);
   vtkGetObjectMacro(Controller, vtkMultiProcessController);
+  //@}
 
 protected:
   vtkPConvertSelection();
   ~vtkPConvertSelection();
 
   virtual int RequestData(
-    vtkInformation *,
-    vtkInformationVector **,
-    vtkInformationVector *);
+    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
 
   vtkMultiProcessController* Controller;
-private:
-  vtkPConvertSelection(const vtkPConvertSelection&); // Not implemented
-  void operator=(const vtkPConvertSelection&); // Not implemented
 
+private:
+  vtkPConvertSelection(const vtkPConvertSelection&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPConvertSelection&) VTK_DELETE_FUNCTION;
 };
 
 #endif // vtkPConvertSelection_h

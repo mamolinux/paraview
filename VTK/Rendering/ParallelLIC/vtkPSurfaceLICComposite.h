@@ -12,13 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPSurfaceLICComposite -- To move data during parallel surface LIC
-// .SECTION Description
-// This class decomposes the image space and shuffles image space
-// data onto the new decomposition with the necessary guard cells
-// to prevent artifacts at the decomposition boundaries. After the
-// image LIC is computed on the new decomposition this class will
-// un-shuffle the computed LIC back onto the original decomposition.
+/**
+ * @class   vtkPSurfaceLICComposite
+ *
+ * This class decomposes the image space and shuffles image space
+ * data onto the new decomposition with the necessary guard cells
+ * to prevent artifacts at the decomposition boundaries. After the
+ * image LIC is computed on the new decomposition this class will
+ * un-shuffle the computed LIC back onto the original decomposition.
+*/
 
 #ifndef vtkPSurfaceLICComposite_h
 #define vtkPSurfaceLICComposite_h
@@ -35,7 +37,6 @@
 
 class vtkFloatArray;
 class vtkRenderWindow;
-class vtkFrameBufferObject2;
 class vtkTextureObject;
 class vtkPainterCommunicator;
 class vtkPPainterCommunicator;
@@ -43,8 +44,10 @@ class vtkPPixelExtentOps;
 
 #ifdef VTK_OPENGL2
 class vtkOpenGLHelper;
+class vtkOpenGLFramebufferObject;
 #else
 class vtkShaderProgram2;
+class vtkFrameBufferObject2;
 #endif
 
 class VTKRENDERINGPARALLELLIC_EXPORT vtkPSurfaceLICComposite : public vtkSurfaceLICComposite
@@ -52,94 +55,106 @@ class VTKRENDERINGPARALLELLIC_EXPORT vtkPSurfaceLICComposite : public vtkSurface
 public:
   static vtkPSurfaceLICComposite *New();
   vtkTypeMacro(vtkPSurfaceLICComposite, vtkSurfaceLICComposite);
-  virtual void PrintSelf(ostream &os, vtkIndent indent);
+  virtual void PrintSelf(ostream &os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Set the rendering context. Must set prior to use. Reference is not
-  // held, so caller must ensure the renderer is not destroyed durring
-  // use.
-  virtual void SetContext(vtkOpenGLRenderWindow *rwin);
-  virtual vtkOpenGLRenderWindow *GetContext(){ return this->Context; }
+  /**
+   * Set the rendering context. Must set prior to use. Reference is not
+   * held, so caller must ensure the renderer is not destroyed during
+   * use.
+   */
+  virtual void SetContext(vtkOpenGLRenderWindow *rwin) VTK_OVERRIDE;
+  virtual vtkOpenGLRenderWindow *GetContext() VTK_OVERRIDE { return this->Context; }
 
-  // Description:
-  // Set the communicator for parallel communication. The Default is
-  // COMM_NULL.
-   virtual void SetCommunicator(vtkPainterCommunicator *comm);
+  /**
+   * Set the communicator for parallel communication. The Default is
+   * COMM_NULL.
+   */
+   virtual void SetCommunicator(vtkPainterCommunicator *comm) VTK_OVERRIDE;
 
-  // Description:
-  // Build programs to move data to the new decomp
-  // THIS IS A COLLECTIVE OPERATION
-  virtual int BuildProgram(float *vectors);
+  /**
+   * Build programs to move data to the new decomp
+   * THIS IS A COLLECTIVE OPERATION
+   */
+  virtual int BuildProgram(float *vectors) VTK_OVERRIDE;
 
-  // Description:
-  // Move a single buffer from the geometry decomp to the LIC decomp.
-  // THIS IS A COLLECTIVE OPERATION
+  /**
+   * Move a single buffer from the geometry decomp to the LIC decomp.
+   * THIS IS A COLLECTIVE OPERATION
+   */
   virtual int Gather(
         void *pSendPBO,
         int dataType,
         int nComps,
-        vtkTextureObject *&newImage);
+        vtkTextureObject *&newImage) VTK_OVERRIDE;
 
-  // Description:
-  // Move a single buffer from the LIC decomp to the geometry decomp
-  // THIS IS A COLLECTIVE OPERATION
+  /**
+   * Move a single buffer from the LIC decomp to the geometry decomp
+   * THIS IS A COLLECTIVE OPERATION
+   */
   virtual int Scatter(
         void *pSendPBO,
         int dataType,
         int nComps,
-        vtkTextureObject *&newImage);
+        vtkTextureObject *&newImage) VTK_OVERRIDE;
 
 protected:
   vtkPSurfaceLICComposite();
   ~vtkPSurfaceLICComposite();
 
 private:
-  // Description:
-  // Load, compile, and link the shader.
+  /**
+   * Load, compile, and link the shader.
+   */
   int InitializeCompositeShader(vtkOpenGLRenderWindow *context);
 
-  // Description:
-  // Composite incoming data.
+  /**
+   * Composite incoming data.
+   */
   int ExecuteShader(const vtkPixelExtent &ext, vtkTextureObject *tex);
 
-  // Description:
-  // The communication cost to move from one decomposition to another
-  // is given by the ratio of pixels to send off rank to the total
-  // number of source pixels.
+  /**
+   * The communication cost to move from one decomposition to another
+   * is given by the ratio of pixels to send off rank to the total
+   * number of source pixels.
+   */
   double EstimateCommunicationCost(
         const std::deque<std::deque<vtkPixelExtent> > &srcExts,
         const std::deque<std::deque<vtkPixelExtent> > &destExts);
 
-  // Description:
-  // The efficiency of a decomposition is the ratio of useful pixels
-  // to guard pixels. If this factor shrinks bellow 1 there may be
-  // an issue.
+  /**
+   * The efficiency of a decomposition is the ratio of useful pixels
+   * to guard pixels. If this factor shrinks bellow 1 there may be
+   * an issue.
+   */
   double EstimateDecompEfficiency(
         const std::deque< std::deque<vtkPixelExtent> > &exts,
         const std::deque< std::deque<vtkPixelExtent> > &guardExts);
 
-  // Description:
-  // Given a window extent, decompose into the requested number of
-  // pieces.
+  /**
+   * Given a window extent, decompose into the requested number of
+   * pieces.
+   */
   int DecomposeScreenExtent(
         std::deque< std::deque<vtkPixelExtent> >&newExts,
         float *vectors);
 
-  // Description:
-  // Given an extent, decompose into the requested number of
-  // pieces.
+  /**
+   * Given an extent, decompose into the requested number of
+   * pieces.
+   */
   int DecomposeExtent(
       vtkPixelExtent &in,
       int nPieces,
       std::list<vtkPixelExtent> &out);
 
-  // Description:
-  // For parallel run. Make a decomposition disjoint. Sorts extents
-  // and processes largest to smallest , repeatedly subtracting smaller
-  // remaining blocks from the largest remaining.  Each extent in the
-  // new disjoint set is shrunk to tightly bound the vector data,
-  // extents with empty vectors are removed. This is a global operation
-  // as the vector field is distributed and has not been composited yet.
+  /**
+   * For parallel run. Make a decomposition disjoint. Sorts extents
+   * and processes largest to smallest , repeatedly subtracting smaller
+   * remaining blocks from the largest remaining.  Each extent in the
+   * new disjoint set is shrunk to tightly bound the vector data,
+   * extents with empty vectors are removed. This is a global operation
+   * as the vector field is distributed and has not been composited yet.
+   */
   int MakeDecompDisjoint(
         const std::deque< std::deque< vtkPixelExtent> > &in,
         std::deque< std::deque< vtkPixelExtent> > &out,
@@ -153,25 +168,28 @@ private:
 
   using vtkSurfaceLICComposite::MakeDecompDisjoint;
 
-  // Description:
-  // All gather geometry domain decomposition. The extent of local
-  // blocks are passed in, the collection of all blocks is returned
-  // along with the dataset extent.
+  /**
+   * All gather geometry domain decomposition. The extent of local
+   * blocks are passed in, the collection of all blocks is returned
+   * along with the dataset extent.
+   */
   int AllGatherExtents(
         const std::deque<vtkPixelExtent> &localExts,
         std::deque<std::deque<vtkPixelExtent> > &remoteExts,
         vtkPixelExtent &dataSetExt);
 
-  // Description:
-  // All reduce max(|V|) on the new decomposition.
+  /**
+   * All reduce max(|V|) on the new decomposition.
+   */
   int AllReduceVectorMax(
         const std::deque<vtkPixelExtent> &originalExts,
         const std::deque<std::deque<vtkPixelExtent> > &newExts,
         float *vectors,
         std::vector<std::vector<float> > &vectorMax);
 
-  // Description:
-  // Add guard pixels (Parallel run)
+  /**
+   * Add guard pixels (Parallel run)
+   */
   int AddGuardPixels(
       const std::deque<std::deque<vtkPixelExtent> > &exts,
       std::deque<std::deque<vtkPixelExtent> > &guardExts,
@@ -185,11 +203,12 @@ private:
   int CommSize;
 
   vtkWeakPointer<vtkOpenGLRenderWindow> Context; // rendering context
-  vtkFrameBufferObject2 *FBO;                    // buffer object
 
 #ifdef VTK_OPENGL2
+  vtkOpenGLFramebufferObject *FBO;               // Framebuffer object
   vtkOpenGLHelper *CompositeShader;
 #else
+  vtkFrameBufferObject2 *FBO;                    // buffer object
   vtkShaderProgram2 *CompositeShader;            // shader program for compositing
 #endif
 
@@ -199,8 +218,8 @@ private:
   friend VTKRENDERINGPARALLELLIC_EXPORT
   ostream &operator<<(ostream &os, vtkPSurfaceLICComposite &ss);
 
-  vtkPSurfaceLICComposite(const vtkPSurfaceLICComposite&); // Not implemented
-  void operator=(const vtkPSurfaceLICComposite&); // Not implemented
+  vtkPSurfaceLICComposite(const vtkPSurfaceLICComposite&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPSurfaceLICComposite&) VTK_DELETE_FUNCTION;
 };
 
 VTKRENDERINGPARALLELLIC_EXPORT

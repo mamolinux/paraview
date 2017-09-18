@@ -12,12 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkCompositeDataReader - read vtkCompositeDataSet data file.
-// .SECTION Description
-// .SECTION CAVEATS
-// This is an experimental format. Use XML-based formats for writing composite
-// datasets. Saving composite dataset in legacy VTK format is expected to change
-// in future including changes to the file layout.
+/**
+ * @class   vtkCompositeDataReader
+ * @brief   read vtkCompositeDataSet data file.
+ *
+ * @warning
+ * This is an experimental format. Use XML-based formats for writing composite
+ * datasets. Saving composite dataset in legacy VTK format is expected to change
+ * in future including changes to the file layout.
+*/
 
 #ifndef vtkCompositeDataReader_h
 #define vtkCompositeDataReader_h
@@ -37,39 +40,43 @@ class VTKIOLEGACY_EXPORT vtkCompositeDataReader : public vtkDataReader
 public:
   static vtkCompositeDataReader* New();
   vtkTypeMacro(vtkCompositeDataReader, vtkDataReader);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get the output of this reader.
+  //@{
+  /**
+   * Get the output of this reader.
+   */
   vtkCompositeDataSet *GetOutput();
   vtkCompositeDataSet *GetOutput(int idx);
   void SetOutput(vtkCompositeDataSet *output);
+  //@}
 
 protected:
   vtkCompositeDataReader();
-  ~vtkCompositeDataReader();
+  ~vtkCompositeDataReader() VTK_OVERRIDE;
 
-  virtual int RequestData(vtkInformation *, vtkInformationVector **,
-                          vtkInformationVector *);
+  int RequestData(vtkInformation *, vtkInformationVector **,
+                          vtkInformationVector *) VTK_OVERRIDE;
 
   // Override ProcessRequest to handle request data object event
-  virtual int ProcessRequest(vtkInformation *, vtkInformationVector **,
-                             vtkInformationVector *);
+  int ProcessRequest(vtkInformation *, vtkInformationVector **,
+                             vtkInformationVector *) VTK_OVERRIDE;
 
   // Since the Outputs[0] has the same UpdateExtent format
   // as the generic DataObject we can copy the UpdateExtent
   // as a default behavior.
-  virtual int RequestUpdateExtent(vtkInformation *, vtkInformationVector **,
-                                  vtkInformationVector *);
+  int RequestUpdateExtent(vtkInformation *, vtkInformationVector **,
+                                  vtkInformationVector *) VTK_OVERRIDE;
 
   // Create output (a directed or undirected graph).
   virtual int RequestDataObject(vtkInformation *, vtkInformationVector **,
                                 vtkInformationVector *);
 
-  virtual int FillOutputPortInformation(int, vtkInformation*);
+  int FillOutputPortInformation(int, vtkInformation*) VTK_OVERRIDE;
 
-  // Description:
-  // Read the output type information.
+  /**
+   * Read the output type information.
+   */
   int ReadOutputType();
 
   bool ReadCompositeData(vtkMultiPieceDataSet*);
@@ -80,8 +87,8 @@ protected:
   vtkDataObject* ReadChild();
 
 private:
-  vtkCompositeDataReader(const vtkCompositeDataReader&); // Not implemented.
-  void operator=(const vtkCompositeDataReader&); // Not implemented.
+  vtkCompositeDataReader(const vtkCompositeDataReader&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkCompositeDataReader&) VTK_DELETE_FUNCTION;
 
 };
 

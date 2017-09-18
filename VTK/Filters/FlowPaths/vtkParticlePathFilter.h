@@ -12,14 +12,16 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkParticlePathFilter - A Parallel Particle tracer for unsteady vector fields
-// .SECTION Description
-// vtkParticlePathFilter is a filter that integrates a vector field to generate particle paths
-//
-//
-// .SECTION See Also
-// vtkParticlePathFilterBase has the details of the algorithms
-
+/**
+ * @class   vtkParticlePathFilter
+ * @brief   A Parallel Particle tracer for unsteady vector fields
+ *
+ * vtkParticlePathFilter is a filter that integrates a vector field to generate particle paths
+ *
+ *
+ * @sa
+ * vtkParticlePathFilterBase has the details of the algorithms
+*/
 
 #ifndef vtkParticlePathFilter_h
 #define vtkParticlePathFilter_h
@@ -59,22 +61,22 @@ class VTKFILTERSFLOWPATHS_EXPORT vtkParticlePathFilter: public vtkParticleTracer
 {
 public:
   vtkTypeMacro(vtkParticlePathFilter,vtkParticleTracerBase)
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   static vtkParticlePathFilter *New();
 
 protected:
   vtkParticlePathFilter();
-  ~vtkParticlePathFilter();
-  vtkParticlePathFilter(const vtkParticlePathFilter&);  // Not implemented.
-  void operator=(const vtkParticlePathFilter&);  // Not implemented.
+  ~vtkParticlePathFilter() VTK_OVERRIDE;
+  vtkParticlePathFilter(const vtkParticlePathFilter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkParticlePathFilter&) VTK_DELETE_FUNCTION;
 
-  virtual void ResetCache();
-  virtual int OutputParticles(vtkPolyData* poly);
-  virtual void InitializeExtraPointDataArrays(vtkPointData* outputPD);
-  virtual void AppendToExtraPointDataArrays(vtkParticleTracerBaseNamespace::ParticleInformation &);
+  void ResetCache() VTK_OVERRIDE;
+  int OutputParticles(vtkPolyData* poly) VTK_OVERRIDE;
+  void InitializeExtraPointDataArrays(vtkPointData* outputPD) VTK_OVERRIDE;
+  void AppendToExtraPointDataArrays(vtkParticleTracerBaseNamespace::ParticleInformation &) VTK_OVERRIDE;
 
-  void Finalize();
+  void Finalize() VTK_OVERRIDE;
 
   ParticlePathFilterInternal It;
 

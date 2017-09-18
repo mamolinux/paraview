@@ -74,6 +74,7 @@ set(Module_SRCS
   vtkLineWidget.cxx
   vtkLogoRepresentation.cxx
   vtkLogoWidget.cxx
+  vtkMeasurementCubeHandleRepresentation3D.cxx
   vtkOrientationMarkerWidget.cxx
   vtkOrientedGlyphContourRepresentation.cxx
   vtkOrientedGlyphFocalPlaneContourRepresentation.cxx
@@ -95,6 +96,8 @@ set(Module_SRCS
   vtkPolygonalHandleRepresentation3D.cxx
   vtkPolygonalSurfaceContourLineInterpolator.cxx
   vtkPolygonalSurfacePointPlacer.cxx
+  vtkProgressBarRepresentation.cxx
+  vtkProgressBarWidget.cxx
   vtkProp3DButtonRepresentation.cxx
   vtkRectilinearWipeRepresentation.cxx
   vtkRectilinearWipeWidget.cxx

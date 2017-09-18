@@ -12,18 +12,21 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPExtractGrid - Extract VOI and/or sub-sample a distributed
-//  structured dataset.
-//
-// .SECTION Description
-//  vtkPExtractGrid inherits from vtkExtractGrid and provides additional
-//  functionality when dealing with a distributed dataset. Specifically, when
-//  sub-sampling a dataset, a gap may be introduced between partitions. This
-//  filter handles such cases correctly by growing the grid to the right to
-//  close the gap.
-//
-// .SECTION See Also
-//  vtkExtractGrid
+/**
+ * @class   vtkPExtractGrid
+ * @brief   Extract VOI and/or sub-sample a distributed
+ *  structured dataset.
+ *
+ *
+ *  vtkPExtractGrid inherits from vtkExtractGrid and provides additional
+ *  functionality when dealing with a distributed dataset. Specifically, when
+ *  sub-sampling a dataset, a gap may be introduced between partitions. This
+ *  filter handles such cases correctly by growing the grid to the right to
+ *  close the gap.
+ *
+ * @sa
+ *  vtkExtractGrid
+*/
 
 #ifndef vtkPExtractGrid_h
 #define vtkPExtractGrid_h
@@ -39,7 +42,7 @@ class VTKFILTERSPARALLELMPI_EXPORT vtkPExtractGrid: public vtkExtractGrid
 public:
     static vtkPExtractGrid* New();
     vtkTypeMacro(vtkPExtractGrid,vtkExtractGrid);
-    void PrintSelf(ostream& os, vtkIndent indent);
+    void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
     vtkPExtractGrid();
@@ -47,17 +50,17 @@ protected:
 
     // Standard VTK Pipeline methods
     virtual int RequestData(
-        vtkInformation*, vtkInformationVector**,vtkInformationVector*);
+        vtkInformation*, vtkInformationVector**,vtkInformationVector*) VTK_OVERRIDE;
     virtual int RequestInformation(
-        vtkInformation*, vtkInformationVector**, vtkInformationVector*);
+        vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
     virtual int RequestUpdateExtent(
-        vtkInformation*, vtkInformationVector**, vtkInformationVector*);
+        vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
 
     vtkMPIController* Controller;
 
 private:
-    vtkPExtractGrid(const vtkPExtractGrid&); // Not implemented.
-    void operator=(const vtkPExtractGrid&);  // Not implemented.
+    vtkPExtractGrid(const vtkPExtractGrid&) VTK_DELETE_FUNCTION;
+    void operator=(const vtkPExtractGrid&) VTK_DELETE_FUNCTION;
 };
 
 #endif

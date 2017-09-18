@@ -12,10 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPolygonsPainter - this painter paints polygons.
-// .SECTION Description
-// This painter renders Polys in vtkPolyData. It can render the polys
-// in any representation (VTK_POINTS, VTK_WIREFRAME, VTK_SURFACE).
+/**
+ * @class   vtkPolygonsPainter
+ * @brief   this painter paints polygons.
+ *
+ * This painter renders Polys in vtkPolyData. It can render the polys
+ * in any representation (VTK_POINTS, VTK_WIREFRAME, VTK_SURFACE).
+*/
 
 #ifndef vtkPolygonsPainter_h
 #define vtkPolygonsPainter_h
@@ -28,21 +31,22 @@ class VTKRENDERINGOPENGL_EXPORT vtkPolygonsPainter : public vtkPrimitivePainter
 public:
   static vtkPolygonsPainter* New();
   vtkTypeMacro(vtkPolygonsPainter, vtkPrimitivePainter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkPolygonsPainter();
-  ~vtkPolygonsPainter();
+  ~vtkPolygonsPainter() VTK_OVERRIDE;
 
-  // Description:
-  // The actual rendering happens here. This method is called only when
-  // SupportedPrimitive is present in typeflags when Render() is invoked.
-  virtual int RenderPrimitive(unsigned long flags, vtkDataArray* n,
-    vtkUnsignedCharArray* c, vtkDataArray* t, vtkRenderer* ren);
+  /**
+   * The actual rendering happens here. This method is called only when
+   * SupportedPrimitive is present in typeflags when Render() is invoked.
+   */
+  int RenderPrimitive(unsigned long flags, vtkDataArray* n,
+    vtkUnsignedCharArray* c, vtkDataArray* t, vtkRenderer* ren) VTK_OVERRIDE;
 
 private:
-  vtkPolygonsPainter(const vtkPolygonsPainter&); // Not implemented.
-  void operator=(const vtkPolygonsPainter&); // Not implemented.
+  vtkPolygonsPainter(const vtkPolygonsPainter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPolygonsPainter&) VTK_DELETE_FUNCTION;
 
 };
 

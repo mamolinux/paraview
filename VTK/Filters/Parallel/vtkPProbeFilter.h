@@ -12,11 +12,14 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkPProbeFilter - probe dataset in parallel
-// .SECTION Description
-// This filter works correctly only if the whole geometry dataset
-// (that specify the point locations used to probe input) is available on all
-// nodes.
+/**
+ * @class   vtkPProbeFilter
+ * @brief   probe dataset in parallel
+ *
+ * This filter works correctly only if the whole geometry dataset
+ * (that specify the point locations used to probe input) is available on all
+ * nodes.
+*/
 
 #ifndef vtkPProbeFilter_h
 #define vtkPProbeFilter_h
@@ -30,34 +33,37 @@ class VTKFILTERSPARALLEL_EXPORT vtkPProbeFilter : public vtkCompositeDataProbeFi
 {
 public:
   vtkTypeMacro(vtkPProbeFilter,vtkCompositeDataProbeFilter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   static vtkPProbeFilter *New();
 
-  // Description:
-  // Set and get the controller.
+  //@{
+  /**
+   * Set and get the controller.
+   */
   virtual void SetController(vtkMultiProcessController*);
   vtkGetObjectMacro(Controller, vtkMultiProcessController);
+  //@}
 
 protected:
   vtkPProbeFilter();
-  ~vtkPProbeFilter();
+  ~vtkPProbeFilter() VTK_OVERRIDE;
 
   enum
-    {
+  {
     PROBE_COMMUNICATION_TAG=1970
-    };
+  };
 
   // Usual data generation method
-  virtual int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
-  virtual int RequestUpdateExtent(vtkInformation *, vtkInformationVector **, vtkInformationVector *);
-  virtual int FillInputPortInformation(int port, vtkInformation *info);
+  int RequestData(vtkInformation *, vtkInformationVector **, vtkInformationVector *) VTK_OVERRIDE;
+  int RequestUpdateExtent(vtkInformation *, vtkInformationVector **, vtkInformationVector *) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation *info) VTK_OVERRIDE;
 
   vtkMultiProcessController* Controller;
 
 private:
-  vtkPProbeFilter(const vtkPProbeFilter&);  // Not implemented.
-  void operator=(const vtkPProbeFilter&);  // Not implemented.
+  vtkPProbeFilter(const vtkPProbeFilter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPProbeFilter&) VTK_DELETE_FUNCTION;
 
 };
 

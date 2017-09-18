@@ -58,8 +58,8 @@ class VTKPVCATALYST_EXPORT vtkCPProcessor : public vtkObject
 {
 public:
   static vtkCPProcessor* New();
-  vtkTypeMacro(vtkCPProcessor,vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  vtkTypeMacro(vtkCPProcessor, vtkObject);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   /// Add in a pipeline that is externally configured. Returns 1 if
   /// successful and 0 otherwise.
@@ -93,8 +93,7 @@ public:
   /// it fills in the FieldNames array that the coprocessor requires
   /// in order to fulfill all the coprocessing requests for this
   /// TimeStep/Time combination.
-  virtual int RequestDataDescription(
-    vtkCPDataDescription* dataDescription);
+  virtual int RequestDataDescription(vtkCPDataDescription* dataDescription);
 
   /// Processing Step:
   /// Provides the grid and the field data for the co-procesor to process.
@@ -113,8 +112,8 @@ protected:
   virtual vtkObject* NewInitializationHelper();
 
 private:
-  vtkCPProcessor(const vtkCPProcessor&); // Not implemented
-  void operator=(const vtkCPProcessor&); // Not implemented
+  vtkCPProcessor(const vtkCPProcessor&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkCPProcessor&) VTK_DELETE_FUNCTION;
 
   vtkCPProcessorInternals* Internal;
   vtkObject* InitializationHelper;

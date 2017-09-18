@@ -12,11 +12,14 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkBridgePointIteratorOnCell - Implementation of vtkGenericPointIterator.
-// .SECTION Description
-// It iterates over the corner points of a cell.
-// .SECTION See Also
-// vtkGenericPointIterator, vtkBridgeDataSet
+/**
+ * @class   vtkBridgePointIteratorOnCell
+ * @brief   Implementation of vtkGenericPointIterator.
+ *
+ * It iterates over the corner points of a cell.
+ * @sa
+ * vtkGenericPointIterator, vtkBridgeDataSet
+*/
 
 #ifndef vtkBridgePointIteratorOnCell_h
 #define vtkBridgePointIteratorOnCell_h
@@ -33,51 +36,60 @@ class VTKTESTINGGENERICBRIDGE_EXPORT vtkBridgePointIteratorOnCell : public vtkGe
 public:
   static vtkBridgePointIteratorOnCell *New();
   vtkTypeMacro(vtkBridgePointIteratorOnCell,vtkGenericPointIterator);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Move iterator to first position if any (loop initialization).
-  void Begin();
+  /**
+   * Move iterator to first position if any (loop initialization).
+   */
+  void Begin() VTK_OVERRIDE;
 
-  // Description:
-  // Is there no point at iterator position? (exit condition).
-  int IsAtEnd();
+  /**
+   * Is there no point at iterator position? (exit condition).
+   */
+  int IsAtEnd() VTK_OVERRIDE;
 
-  // Description:
-  // Move iterator to next position. (loop progression).
-  // \pre not_off: !IsAtEnd()
-  void Next();
+  /**
+   * Move iterator to next position. (loop progression).
+   * \pre not_off: !IsAtEnd()
+   */
+  void Next() VTK_OVERRIDE;
 
-  // Description:
-  // Point at iterator position.
-  // \pre not_off: !IsAtEnd()
-  // \post result_exists: result!=0
-  double *GetPosition();
+  /**
+   * Point at iterator position.
+   * \pre not_off: !IsAtEnd()
+   * \post result_exists: result!=0
+   */
+  double *GetPosition() VTK_OVERRIDE;
 
-  // Description:
-  // Point at iterator position.
-  // \pre not_off: !IsAtEnd()
-  // \pre x_exists: x!=0
-  void GetPosition(double x[3]);
+  /**
+   * Point at iterator position.
+   * \pre not_off: !IsAtEnd()
+   * \pre x_exists: x!=0
+   */
+  void GetPosition(double x[3]) VTK_OVERRIDE;
 
-  // Description:
-  // Unique identifier for the point, could be non-contiguous
-  // \pre not_off: !IsAtEnd()
-  vtkIdType GetId();
+  /**
+   * Unique identifier for the point, could be non-contiguous
+   * \pre not_off: !IsAtEnd()
+   */
+  vtkIdType GetId() VTK_OVERRIDE;
 
-  // Description:
-  // The iterator will iterate over the point of a cell
-  // \pre cell_exists: cell!=0
+  /**
+   * The iterator will iterate over the point of a cell
+   * \pre cell_exists: cell!=0
+   */
   void InitWithCell(vtkBridgeCell *cell);
 
 protected:
-  // Description:
-  // Default constructor.
+  /**
+   * Default constructor.
+   */
   vtkBridgePointIteratorOnCell();
 
-  // Description:
-  // Destructor.
-  virtual ~vtkBridgePointIteratorOnCell();
+  /**
+   * Destructor.
+   */
+  ~vtkBridgePointIteratorOnCell() VTK_OVERRIDE;
 
   vtkBridgeDataSet *DataSet; // the structure on which the objet iterates.
   vtkIdType Cursor; // current position
@@ -85,8 +97,8 @@ protected:
   vtkIdList *PtIds; // list of points of the cell
 
 private:
-  vtkBridgePointIteratorOnCell(const vtkBridgePointIteratorOnCell&); // Not implemented
-  void operator=(const vtkBridgePointIteratorOnCell&); // Not implemented
+  vtkBridgePointIteratorOnCell(const vtkBridgePointIteratorOnCell&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkBridgePointIteratorOnCell&) VTK_DELETE_FUNCTION;
 };
 
 #endif

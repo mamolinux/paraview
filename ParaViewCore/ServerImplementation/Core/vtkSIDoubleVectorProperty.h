@@ -12,10 +12,12 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSIDoubleVectorProperty
-// .SECTION Description
-// Vector property that manage double value to be set through a method
-// on a vtkObject.
+/**
+ * @class   vtkSIDoubleVectorProperty
+ *
+ * Vector property that manage double value to be set through a method
+ * on a vtkObject.
+*/
 
 #ifndef vtkSIDoubleVectorProperty_h
 #define vtkSIDoubleVectorProperty_h
@@ -35,16 +37,15 @@ class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSIDoubleVectorProperty : public vt
 public:
   static vtkSIDoubleVectorProperty* New();
   vtkTypeMacro(vtkSIDoubleVectorProperty, vtkSIVectorProperty);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkSIDoubleVectorProperty();
   ~vtkSIDoubleVectorProperty();
 
 private:
-  vtkSIDoubleVectorProperty(const vtkSIDoubleVectorProperty&); // Not implemented
-  void operator=(const vtkSIDoubleVectorProperty&); // Not implemented
-
+  vtkSIDoubleVectorProperty(const vtkSIDoubleVectorProperty&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkSIDoubleVectorProperty&) VTK_DELETE_FUNCTION;
 };
 
 #endif

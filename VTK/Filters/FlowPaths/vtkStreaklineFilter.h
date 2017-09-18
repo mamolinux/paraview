@@ -12,14 +12,16 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkStreaklineFilter - A Parallel Particle tracer for unsteady vector fields
-// .SECTION Description
-// vtkStreaklineFilter is a filter that integrates a vector field to generate streak lines
-//
-//
-// .SECTION See Also
-// vtkParticleTracerBase has the details of the algorithms
-
+/**
+ * @class   vtkStreaklineFilter
+ * @brief   A Parallel Particle tracer for unsteady vector fields
+ *
+ * vtkStreaklineFilter is a filter that integrates a vector field to generate streak lines
+ *
+ *
+ * @sa
+ * vtkParticleTracerBase has the details of the algorithms
+*/
 
 #ifndef vtkStreaklineFilter_h
 #define vtkStreaklineFilter_h
@@ -47,17 +49,17 @@ class VTKFILTERSFLOWPATHS_EXPORT vtkStreaklineFilter: public vtkParticleTracerBa
 {
  public:
   vtkTypeMacro(vtkStreaklineFilter,vtkParticleTracerBase)
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   static vtkStreaklineFilter *New();
 
  protected:
   vtkStreaklineFilter();
-  ~vtkStreaklineFilter(){}
-  vtkStreaklineFilter(const vtkStreaklineFilter&);  // Not implemented.
-  void operator=(const vtkStreaklineFilter&);  // Not implemented.
-  virtual int OutputParticles(vtkPolyData* poly);
-  virtual void Finalize();
+  ~vtkStreaklineFilter() VTK_OVERRIDE{}
+  vtkStreaklineFilter(const vtkStreaklineFilter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkStreaklineFilter&) VTK_DELETE_FUNCTION;
+  int OutputParticles(vtkPolyData* poly) VTK_OVERRIDE;
+  void Finalize() VTK_OVERRIDE;
 
   StreaklineFilterInternal It;
 };

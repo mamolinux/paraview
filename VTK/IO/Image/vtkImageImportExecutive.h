@@ -12,9 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkImageImportExecutive -
-// .SECTION Description
-// vtkImageImportExecutive
+/**
+ * @class   vtkImageImportExecutive
+ *
+ * vtkImageImportExecutive
+*/
 
 #ifndef vtkImageImportExecutive_h
 #define vtkImageImportExecutive_h
@@ -30,19 +32,20 @@ public:
   vtkTypeMacro(vtkImageImportExecutive,
                        vtkStreamingDemandDrivenPipeline);
 
-  // Description:
-  // Override to implement some requests with callbacks.
-  virtual int ProcessRequest(vtkInformation* request,
+  /**
+   * Override to implement some requests with callbacks.
+   */
+  int ProcessRequest(vtkInformation* request,
                              vtkInformationVector** inInfo,
-                             vtkInformationVector* outInfo);
+                             vtkInformationVector* outInfo) VTK_OVERRIDE;
 
 protected:
   vtkImageImportExecutive() {}
-  ~vtkImageImportExecutive() {}
+  ~vtkImageImportExecutive() VTK_OVERRIDE {}
 
 private:
-  vtkImageImportExecutive(const vtkImageImportExecutive&);  // Not implemented.
-  void operator=(const vtkImageImportExecutive&);  // Not implemented.
+  vtkImageImportExecutive(const vtkImageImportExecutive&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkImageImportExecutive&) VTK_DELETE_FUNCTION;
 };
 
 #endif

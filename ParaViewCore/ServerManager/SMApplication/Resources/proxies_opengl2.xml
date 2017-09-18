@@ -158,8 +158,24 @@
           <String value="Projected tetra" />
           <String value="Z sweep" />
           <String value="Bunyk ray cast" />
+          <String value="Resample To Image" />
         </StringListDomain>
       </StringVectorProperty>
+      <IntVectorProperty command="SetSamplingDimensions"
+                         default_values="128 128 128"
+                         name="SamplingDimensions"
+                         number_of_elements="3">
+        <IntRangeDomain name="range" min="1 1 1"/>
+        <Documentation>
+        How many linear samples we want along each axis
+        </Documentation>
+        <Hints>
+          <PropertyWidgetDecorator type="GenericDecorator"
+                                   mode="visibility"
+                                   property="SelectMapper"
+                                   value="Resample To Image" />
+        </Hints>
+      </IntVectorProperty>
       <DoubleVectorProperty command="SetScalarOpacityUnitDistance"
                             default_values="1"
                             name="ScalarOpacityUnitDistance"
@@ -172,6 +188,14 @@
           </RequiredProperties>
         </BoundsDomain>
       </DoubleVectorProperty>
+      <IntVectorProperty command="SetUseDataPartitions"
+                         default_values="0"
+                         name="UseDataPartitions"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Specify whether or not to redistribute the data when actor is translucent.
+        Default is false.</Documentation>
+      </IntVectorProperty>
       <SubProxy>
         <Proxy name="VolumeDummyMapper"
                proxygroup="mappers"
@@ -197,6 +221,14 @@
                proxygroup="mappers"
                proxyname="ProjectedTetrahedraMapper"></Proxy>
         <ShareProperties subproxy="VolumeDummyMapper"></ShareProperties>
+        <ExposedProperties>
+          <Property name="UseFloatingPointFrameBuffer" />
+        </ExposedProperties>
+      </SubProxy>
+      <SubProxy>
+        <Proxy name="VolumeResampleToImageMapper"
+               proxygroup="mappers"
+               proxyname="UnstructuredGridResampleToImageMapper"></Proxy>
       </SubProxy>
       <!-- end of UnstructuredGridVolumeRepresentation -->
     </RepresentationProxy>
@@ -363,7 +395,11 @@
                             name="GaussianRadius"
                             label="Gaussian Radius"
                             number_of_elements="1">
-        <DoubleRangeDomain min="0" name="range" />
+        <BoundsDomain name="range" mode="scaled_extent" scale_factor="0.05">
+          <RequiredProperties>
+            <Property function="Input" name="Input" />
+          </RequiredProperties>
+        </BoundsDomain>
         <Documentation>
           The radius of the gaussian blur for each point.
         </Documentation>
@@ -548,6 +584,12 @@
             <Property name="OpacityArray" />
             <Property name="OpacityTransferFunction" />
             <Property name="CustomShader" />
+            <Hints>
+              <PropertyWidgetDecorator type="GenericDecorator"
+                                       mode="visibility"
+                                       property="Representation"
+                                       value="Point Gaussian" />
+            </Hints>
           </PropertyGroup>
         </ExposedProperties>
       </SubProxy>
@@ -582,6 +624,12 @@
             <Property name="OpacityArray" />
             <Property name="OpacityTransferFunction" />
             <Property name="CustomShader" />
+            <Hints>
+              <PropertyWidgetDecorator type="GenericDecorator"
+                                       mode="visibility"
+                                       property="Representation"
+                                       value="Point Gaussian" />
+            </Hints>
           </PropertyGroup>
         </ExposedProperties>
       </SubProxy>

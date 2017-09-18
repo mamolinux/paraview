@@ -17,6 +17,8 @@ set(Module_SRCS
   vtkClipVolume.cxx
   vtkCoincidentPoints.cxx
   vtkContourTriangulator.cxx
+  vtkCountFaces.cxx
+  vtkCountVertices.cxx
   vtkCursor2D.cxx
   vtkCursor3D.cxx
   vtkCurvatures.cxx
@@ -43,11 +45,13 @@ set(Module_SRCS
   vtkLinkEdgels.cxx
   vtkMergeCells.cxx
   vtkMultiBlockDataGroupFilter.cxx
+  vtkMultiBlockFromTimeSeriesFilter.cxx
   vtkMultiBlockMergeFilter.cxx
   vtkMultiThreshold.cxx
   vtkOBBDicer.cxx
   vtkOBBTree.cxx
   vtkPassThrough.cxx
+  vtkPointConnectivityFilter.cxx
   vtkPolyDataStreamer.cxx
   vtkPolyDataToReebGraphFilter.cxx
   vtkProbePolyhedron.cxx
@@ -66,9 +70,12 @@ set(Module_SRCS
   vtkShrinkPolyData.cxx
   vtkSpatialRepresentationFilter.cxx
   vtkSplineFilter.cxx
+  vtkSplitByCellScalarFilter.cxx
   vtkSplitField.cxx
   vtkStructuredGridClip.cxx
+  vtkSubdivisionFilter.cxx
   vtkSubPixelPositionEdgels.cxx
+  vtkSynchronizeTimeFilter.cxx
   vtkTableBasedClipDataSet.cxx
   vtkTableToPolyData.cxx
   vtkTableToStructuredGrid.cxx
@@ -116,6 +123,7 @@ set_source_files_properties(
   vtkDicer
   vtkGraphWeightFilter
   vtkInterpolatingSubdivisionFilter
+  vtkSubdivisionFilter
   ABSTRACT
   )
 

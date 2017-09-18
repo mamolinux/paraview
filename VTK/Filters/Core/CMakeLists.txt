@@ -1,10 +1,12 @@
 set(Module_SRCS
+  vtkAppendArcLength.cxx
   vtkAppendFilter.cxx
   vtkAppendPolyData.cxx
   vtkAppendSelection.cxx
   vtkArrayCalculator.cxx
   vtkAssignAttribute.cxx
   vtkAttributeDataToFieldDataFilter.cxx
+  vtkBinCellDataFilter.cxx
   vtkCellDataToPointData.cxx
   vtkCleanPolyData.cxx
   vtkClipPolyData.cxx
@@ -42,6 +44,7 @@ set(Module_SRCS
   vtkMergeDataObjectFilter.cxx
   vtkMergeFields.cxx
   vtkMergeFilter.cxx
+  vtkPlaneCutter.cxx
   vtkPointDataToCellData.cxx
   vtkPolyDataConnectivityFilter.cxx
   vtkPolyDataNormals.cxx
@@ -50,9 +53,11 @@ set(Module_SRCS
   vtkQuadricDecimation.cxx
   vtkRearrangeFields.cxx
   vtkResampleToImage.cxx
+  vtkResampleWithDataSet.cxx
   vtkReverseSense.cxx
   vtkSimpleElevationFilter.cxx
   vtkSmoothPolyDataFilter.cxx
+  vtkSphereTreeFilter.cxx
   vtkStripper.cxx
   vtkStructuredGridOutlineFilter.cxx
   vtkSynchronizedTemplates2D.cxx
@@ -63,7 +68,9 @@ set(Module_SRCS
   vtkThresholdPoints.cxx
   vtkTransposeTable.cxx
   vtkTriangleFilter.cxx
+  vtkTriangleMeshPointNormals.cxx
   vtkTubeFilter.cxx
+  vtkUnstructuredGridQuadricDecimation.cxx
   vtkVectorDot.cxx
   vtkVectorNorm.cxx
   vtkWindowedSincPolyDataFilter.cxx

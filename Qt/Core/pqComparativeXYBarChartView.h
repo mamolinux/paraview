@@ -34,7 +34,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqComparativeContextView.h"
 
-/// The comparative bar chart subclass.
+/**
+* The comparative bar chart subclass.
+*/
 class PQCORE_EXPORT pqComparativeXYBarChartView : public pqComparativeContextView
 {
   Q_OBJECT
@@ -42,15 +44,14 @@ class PQCORE_EXPORT pqComparativeXYBarChartView : public pqComparativeContextVie
 
 public:
   pqComparativeXYBarChartView(const QString& group, const QString& name,
-    vtkSMComparativeViewProxy* view, pqServer* server, QObject* parent=NULL);
+    vtkSMComparativeViewProxy* view, pqServer* server, QObject* parent = NULL);
   ~pqComparativeXYBarChartView();
 
   static QString chartViewType() { return "ComparativeXYBarChartView"; }
   static QString chartViewTypeName() { return "Bar Chart View (Comparative)"; }
 
 private:
-  pqComparativeXYBarChartView(const pqComparativeXYBarChartView&); // Not implemented.
-  void operator=(const pqComparativeXYBarChartView&); // Not implemented.
+  Q_DISABLE_COPY(pqComparativeXYBarChartView)
 };
 
 #endif

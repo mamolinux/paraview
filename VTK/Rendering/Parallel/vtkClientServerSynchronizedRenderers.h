@@ -12,10 +12,12 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkClientServerSynchronizedRenderers
-// .SECTION Description
-// vtkClientServerSynchronizedRenderers is a vtkSynchronizedRenderers subclass
-// designed to be used in 2 processes, client-server mode.
+/**
+ * @class   vtkClientServerSynchronizedRenderers
+ *
+ * vtkClientServerSynchronizedRenderers is a vtkSynchronizedRenderers subclass
+ * designed to be used in 2 processes, client-server mode.
+*/
 
 #ifndef vtkClientServerSynchronizedRenderers_h
 #define vtkClientServerSynchronizedRenderers_h
@@ -29,18 +31,18 @@ class VTKRENDERINGPARALLEL_EXPORT vtkClientServerSynchronizedRenderers :
 public:
   static vtkClientServerSynchronizedRenderers* New();
   vtkTypeMacro(vtkClientServerSynchronizedRenderers, vtkSynchronizedRenderers);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkClientServerSynchronizedRenderers();
   ~vtkClientServerSynchronizedRenderers();
 
-  virtual void MasterEndRender();
-  virtual void SlaveEndRender();
+  virtual void MasterEndRender() VTK_OVERRIDE;
+  virtual void SlaveEndRender() VTK_OVERRIDE;
 
 private:
-  vtkClientServerSynchronizedRenderers(const vtkClientServerSynchronizedRenderers&); // Not implemented.
-  void operator=(const vtkClientServerSynchronizedRenderers&); // Not implemented.
+  vtkClientServerSynchronizedRenderers(const vtkClientServerSynchronizedRenderers&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkClientServerSynchronizedRenderers&) VTK_DELETE_FUNCTION;
 
 };
 

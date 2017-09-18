@@ -12,11 +12,13 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkTableToDatabaseWriter
-// in a SQL database.
-// .SECTION Description
-// vtkTableToDatabaseWriter abstract parent class that reads a vtkTable and
-// inserts it into an SQL database.
+/**
+ * @class   vtkTableToDatabaseWriter
+ * in a SQL database.
+ *
+ * vtkTableToDatabaseWriter abstract parent class that reads a vtkTable and
+ * inserts it into an SQL database.
+*/
 
 #ifndef vtkTableToDatabaseWriter_h
 #define vtkTableToDatabaseWriter_h
@@ -33,34 +35,40 @@ class VTKIOSQL_EXPORT vtkTableToDatabaseWriter : public vtkWriter
 {
 public:
   vtkTypeMacro(vtkTableToDatabaseWriter, vtkWriter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Set the database.  Must already be open.
+  /**
+   * Set the database.  Must already be open.
+   */
   bool SetDatabase(vtkSQLDatabase *db);
 
-  // Description:
-  // Set the name of the new SQL table that you'd this writer to create.
-  // Returns false if the specified table already exists in the database.
+  /**
+   * Set the name of the new SQL table that you'd this writer to create.
+   * Returns false if the specified table already exists in the database.
+   */
   bool SetTableName(const char *name);
 
-  // Description:
-  // Check if the currently specified table name exists in the database.
+  /**
+   * Check if the currently specified table name exists in the database.
+   */
   bool TableNameIsNew();
 
   vtkSQLDatabase *GetDatabase() { return this->Database; }
 
-  // Description:
-  // Get the input to this writer.
+  //@{
+  /**
+   * Get the input to this writer.
+   */
   vtkTable* GetInput();
   vtkTable* GetInput(int port);
+  //@}
 
 protected:
    vtkTableToDatabaseWriter();
-  ~vtkTableToDatabaseWriter();
-  virtual void WriteData() = 0;
+  ~vtkTableToDatabaseWriter() VTK_OVERRIDE;
+  void WriteData() VTK_OVERRIDE = 0;
 
-  virtual int FillInputPortInformation(int port, vtkInformation *info);
+  int FillInputPortInformation(int port, vtkInformation *info) VTK_OVERRIDE;
 
 
   vtkSQLDatabase *Database;
@@ -69,8 +77,8 @@ protected:
   std::string TableName;
 
 private:
-  vtkTableToDatabaseWriter(const vtkTableToDatabaseWriter&);  // Not implemented.
-  void operator=(const vtkTableToDatabaseWriter&);  // Not implemented.
+  vtkTableToDatabaseWriter(const vtkTableToDatabaseWriter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkTableToDatabaseWriter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

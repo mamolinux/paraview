@@ -15,8 +15,8 @@
 #ifndef vtkPVMacFileInformationHelper_h
 #define vtkPVMacFileInformationHelper_h
 
-#include "vtkPVClientServerCoreDefaultModule.h" //needed for exports
 #include "vtkObject.h"
+#include "vtkPVClientServerCoreDefaultModule.h" //needed for exports
 
 #include <string> // needed for string
 #include <vector> // needed for vector of strings
@@ -24,11 +24,12 @@
 // Helper class for obtaining information about Mac OS X directories and
 // volumes. This is a simply utility class used only by vtkPVFileInformation
 // and so does not need to be wrapped.
-class VTKPVCLIENTSERVERCOREDEFAULT_EXPORT vtkPVMacFileInformationHelper : public vtkObject {
+class VTKPVCLIENTSERVERCOREDEFAULT_EXPORT vtkPVMacFileInformationHelper : public vtkObject
+{
 public:
   static vtkPVMacFileInformationHelper* New();
   vtkTypeMacro(vtkPVMacFileInformationHelper, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   // Description:
   // Get the home directory for the user.
@@ -37,8 +38,8 @@ public:
   // Description:
   // Get the list of mounted volumes on the Mac.
   // Returns a list of name/path pairs.
-  typedef std::pair< std::string, std::string > NamePath;
-  std::vector< NamePath > GetMountedVolumes();
+  typedef std::pair<std::string, std::string> NamePath;
+  std::vector<NamePath> GetMountedVolumes();
 
   // Description:
   // Get the location of the application bundle.
@@ -56,7 +57,7 @@ public:
 
   // Description:
   // Get the location of the current user's Downloads directory.
- // Empty return string means the directory does not exist.
+  // Empty return string means the directory does not exist.
   std::string GetDownloadsDirectory();
 
 protected:
@@ -64,8 +65,8 @@ protected:
   virtual ~vtkPVMacFileInformationHelper();
 
 private:
-  vtkPVMacFileInformationHelper(const vtkPVMacFileInformationHelper&); // Not implemented.
-  void operator=(const vtkPVMacFileInformationHelper&); // Not implemented.
+  vtkPVMacFileInformationHelper(const vtkPVMacFileInformationHelper&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkPVMacFileInformationHelper&) VTK_DELETE_FUNCTION;
 };
 
 #endif

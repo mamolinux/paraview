@@ -12,9 +12,11 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSITimeRangeProperty
-// .SECTION Description
-// SIProperty that deals with TimeRange on Algorithm object type
+/**
+ * @class   vtkSITimeRangeProperty
+ *
+ * SIProperty that deals with TimeRange on Algorithm object type
+*/
 
 #ifndef vtkSITimeStepsProperty_h
 #define vtkSITimeStepsProperty_h
@@ -27,7 +29,7 @@ class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSITimeStepsProperty : public vtkSI
 public:
   static vtkSITimeStepsProperty* New();
   vtkTypeMacro(vtkSITimeStepsProperty, vtkSIProperty);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
 protected:
   vtkSITimeStepsProperty();
@@ -35,14 +37,14 @@ protected:
 
   friend class vtkSIProxy;
 
-  // Description:
-  // Pull the current state of the underneath implementation
-  virtual bool Pull(vtkSMMessage*);
+  /**
+   * Pull the current state of the underneath implementation
+   */
+  virtual bool Pull(vtkSMMessage*) VTK_OVERRIDE;
 
 private:
-  vtkSITimeStepsProperty(const vtkSITimeStepsProperty&); // Not implemented
-  void operator=(const vtkSITimeStepsProperty&); // Not implemented
-
+  vtkSITimeStepsProperty(const vtkSITimeStepsProperty&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkSITimeStepsProperty&) VTK_DELETE_FUNCTION;
 };
 
 #endif

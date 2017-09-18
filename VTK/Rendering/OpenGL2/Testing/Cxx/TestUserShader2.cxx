@@ -19,7 +19,6 @@
 #include "vtkNew.h"
 #include "vtkOpenGLPolyDataMapper.h"
 #include "vtkPLYReader.h"
-#include "vtkPolyDataNormals.h"
 #include "vtkProperty.h"
 #include "vtkRegressionTestImage.h"
 #include "vtkRenderWindow.h"
@@ -28,6 +27,7 @@
 #include "vtkShaderProgram.h"
 #include "vtkTestUtilities.h"
 #include "vtkTimerLog.h"
+#include "vtkTriangleMeshPointNormals.h"
 
 
 #define VTK_CREATE(type, name) \
@@ -42,8 +42,8 @@ public:
   static vtkShaderCallback *New()
     { return new vtkShaderCallback; }
   vtkRenderer *Renderer;
-  virtual void Execute(vtkObject *, unsigned long, void*cbo)
-    {
+  void Execute(vtkObject *, unsigned long, void*cbo) VTK_OVERRIDE
+  {
     vtkOpenGLHelper *cellBO = reinterpret_cast<vtkOpenGLHelper*>(cbo);
 
     float diffuseColor[3];
@@ -60,7 +60,7 @@ public:
     cellBO->Program->SetUniform3f("diffuseColorUniform", diffuseColor);
 
     if (this->Renderer)
-      {
+    {
       inputHSV[0] = sin(twopi*fmod(theTime,5.0)/5.0)/4.0 + 0.75;
       inputHSV[1] = sin(twopi*fmod(theTime,7.0)/7.0)/2.0 + 0.5;
       inputHSV[2] = 0.5*(sin(twopi*fmod(theTime,17.0)/17.0)/2.0 + 0.5);
@@ -72,14 +72,14 @@ public:
       inputHSV[2] = 0.5*(sin(twopi*fmod(theTime,17.0)/17.0)/2.0 + 0.5);
       vtkMath::HSVToRGB(inputHSV,diffuseColor);
       this->Renderer->SetBackground2(diffuseColor[0], diffuseColor[1], diffuseColor[2]);
-      }
+    }
 #else
     diffuseColor[0] = 0.4;
     diffuseColor[1] = 0.7;
     diffuseColor[2] = 0.6;
     cellBO->Program->SetUniform3f("diffuseColorUniform", diffuseColor);
 #endif
-    }
+  }
 
   vtkShaderCallback() { this->Renderer = 0; }
 };
@@ -105,7 +105,7 @@ int TestUserShader2(int argc, char *argv[])
   reader->SetFileName(fileName);
   reader->Update();
 
-  vtkNew<vtkPolyDataNormals> norms;
+  vtkNew<vtkTriangleMeshPointNormals> norms;
   norms->SetInputConnection(reader->GetOutputPort());
   norms->Update();
 
@@ -172,9 +172,9 @@ int TestUserShader2(int argc, char *argv[])
 
   int retVal = vtkRegressionTestImage( renderWindow.Get() );
   if ( retVal == vtkRegressionTester::DO_INTERACTOR)
-    {
+  {
     iren->Start();
-    }
+  }
 
-  return EXIT_SUCCESS;
+  return !retVal;
 }

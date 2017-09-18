@@ -12,9 +12,12 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkOSPRayWindowNode - links vtkRendererWindows to OSPRay
-// .SECTION Description
-// Translates vtkRenderWindow state into OSPRay rendering calls
+/**
+ * @class   vtkOSPRayWindowNode
+ * @brief   links vtkRendererWindows to OSPRay
+ *
+ * Translates vtkRenderWindow state into OSPRay rendering calls
+*/
 
 #ifndef vtkOSPRayWindowNode_h
 #define vtkOSPRayWindowNode_h
@@ -28,19 +31,20 @@ class VTKRENDERINGOSPRAY_EXPORT vtkOSPRayWindowNode :
 public:
   static vtkOSPRayWindowNode* New();
   vtkTypeMacro(vtkOSPRayWindowNode, vtkWindowNode);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  //Description:
-  //Make ospray calls to render me.
-  virtual void Render(bool prepass);
+  /**
+   * Make ospray calls to render me.
+   */
+  virtual void Render(bool prepass) VTK_OVERRIDE;
 
 protected:
   vtkOSPRayWindowNode();
   ~vtkOSPRayWindowNode();
 
 private:
-  vtkOSPRayWindowNode(const vtkOSPRayWindowNode&); // Not implemented.
-  void operator=(const vtkOSPRayWindowNode&); // Not implemented.
+  vtkOSPRayWindowNode(const vtkOSPRayWindowNode&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkOSPRayWindowNode&) VTK_DELETE_FUNCTION;
 };
 
 #endif

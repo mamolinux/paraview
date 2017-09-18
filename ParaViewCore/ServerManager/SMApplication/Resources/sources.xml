@@ -195,7 +195,7 @@
       <!-- End 3DText -->
     </SourceProxy>
     <!-- ==================================================================== -->
-    <SourceProxy class="vtkPVArrowSource"
+    <SourceProxy class="vtkArrowSource"
                  label="Arrow"
                  name="ArrowSource">
       <Documentation long_help="3D arrow with a long cylindrical shaft and a cone for the tip"
@@ -751,7 +751,95 @@
       <!-- End Line -->
     </SourceProxy>
     <!-- ==================================================================== -->
-    <SourceProxy class="vtkPVNullSource"
+    <SourceProxy class="vtkCellTypeSource"
+                 label="Unstructured Cell Types"
+                 name="UnstructuredCellTypes">
+      <Documentation long_help="Generates cells of the specified type."
+                     short_help="Generate cells of the specified type">
+        Generate cells of the specified type. If a 1D cell type is chosen then
+        only the first value of BlocksDimension is used. If a 2D cell type is chosen
+        then only the first and second value of BlocksDimension is used. A cell block
+        may be divided into multiple cells (e.g. 6 pyramids will be in a cell block).
+      </Documentation>
+      <IntVectorProperty command="SetCellType"
+                         default_values="12"
+                         name="CellType"
+                         number_of_elements="1">
+        <Documentation>This property specifies the type of cells to generate.
+        </Documentation>
+        <EnumerationDomain name="enum">
+          <Entry text="Line"
+                 value="3" />
+          <Entry text="Quadratic Line"
+                 value="21" />
+          <Entry text="Cubic Line"
+                 value="35" />
+          <Entry text="Triangle"
+                 value="5" />
+          <Entry text="Quad"
+                 value="9" />
+          <Entry text="Quadratic Triangle"
+                 value="22" />
+          <Entry text="Quadratic Quad"
+                 value="23" />
+          <Entry text="Tet"
+                 value="10" />
+          <Entry text="Hex"
+                 value="12" />
+          <Entry text="Wedge"
+                 value="13" />
+          <Entry text="Pyramid"
+                 value="14" />
+          <Entry text="Quadratic Tet"
+                 value="24" />
+          <Entry text="Quadratic Hex"
+                 value="25" />
+          <Entry text="Quadratic Wedge"
+                 value="26" />
+          <Entry text="Quadratic Pyramid"
+                 value="27" />
+        </EnumerationDomain>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetOutputPrecision"
+                         default_values="0"
+                         name="OutputPrecision"
+                         number_of_elements="1"
+                         panel_visibility="advanced">
+        <Documentation>This property specifies the precision of point locations and fields.
+        </Documentation>
+        <EnumerationDomain name="enum">
+          <Entry text="Single"
+                 value="0" />
+          <Entry text="Double"
+                 value="1" />
+        </EnumerationDomain>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetPolynomialFieldOrder"
+                         default_values="1"
+                         name="PolynomialFieldOrder"
+                         number_of_elements="1">
+        <Documentation>This property specifies the order for the "Polynomial" point data field.
+        </Documentation>
+        <IntRangeDomain min="0"
+                        name="range" />
+      </IntVectorProperty>
+      <IntVectorProperty command="SetBlocksDimensions"
+                         default_values="10 10 10"
+                         name="BlocksDimensions"
+                         number_of_elements="3">
+        <IntRangeDomain min="1 1 1"
+                        name="range" />
+        <Documentation>Sets the number of blocks of cells in each direction.
+        A cell block may be divided into multiple cells (e.g. there will be
+        6 pyramid cells in a cell block). If a 1D cell type is chosen only
+        the first blocks dimension will be used. If a 2D cell type is chosen the
+        first and second blocks dimensinos will be used.
+        </Documentation>
+      </IntVectorProperty>
+      <!-- End of CellTypeSource -->
+    </SourceProxy>
+    <!-- ==================================================================== -->
+    <SourceProxy class="vtkLineSource"
                  label="Ruler"
                  name="Ruler">
       <Documentation long_help="This is a line source that can be used to measure distance between two points"
@@ -763,14 +851,16 @@
                      key shortcut.</Documentation>
       <DoubleVectorProperty default_values="-0.5 0.0 0.0"
                             name="Point1"
-                            number_of_elements="3">
+                            number_of_elements="3"
+                            command="SetPoint1">
         <DoubleRangeDomain name="range" />
         <Documentation>This property controls the coordinates of the first
         endpoint of the line.</Documentation>
       </DoubleVectorProperty>
       <DoubleVectorProperty default_values="0.5 0.0 0.0"
                             name="Point2"
-                            number_of_elements="3" >
+                            number_of_elements="3"
+                            command="SetPoint2">
         <DoubleRangeDomain name="range" />
         <Documentation>This property controls the coordinates of the second
         endpoint of the line.</Documentation>
@@ -779,7 +869,9 @@
         <Property function="Point1WorldPosition" name="Point1" />
         <Property function="Point2WorldPosition" name="Point2" />
       </PropertyGroup>
-      <!-- End Line -->
+      <Hints>
+        <Representation view="RenderView" type="RulerSourceRepresentation" />
+      </Hints>
     </SourceProxy>
     <!-- ==================================================================== -->
     <SourceProxy class="vtkImageMandelbrotSource"

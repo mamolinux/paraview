@@ -18,8 +18,12 @@
   the U.S. Government retains certain rights in this software.
 -------------------------------------------------------------------------*/
 
-// .NAME vtkDelimitedTextWriter - Delimited text writer for vtkTable
-// Writes a vtkTable as a delimited text file (such as CSV).
+/**
+ * @class   vtkDelimitedTextWriter
+ * @brief   Delimited text writer for vtkTable
+ * Writes a vtkTable as a delimited text file (such as CSV).
+*/
+
 #ifndef vtkDelimitedTextWriter_h
 #define vtkDelimitedTextWriter_h
 
@@ -34,60 +38,78 @@ class VTKIOCORE_EXPORT vtkDelimitedTextWriter : public vtkWriter
 public:
   static vtkDelimitedTextWriter* New();
   vtkTypeMacro(vtkDelimitedTextWriter, vtkWriter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Get/Set the delimiter use to separate fields ("," by default.)
+  //@{
+  /**
+   * Get/Set the delimiter use to separate fields ("," by default.)
+   */
   vtkSetStringMacro(FieldDelimiter);
   vtkGetStringMacro(FieldDelimiter);
+  //@}
 
-  // Description:
-  // Get/Set the delimiter used for string data, if any
-  // eg. double quotes(").
+  //@{
+  /**
+   * Get/Set the delimiter used for string data, if any
+   * eg. double quotes(").
+   */
   vtkSetStringMacro(StringDelimiter);
   vtkGetStringMacro(StringDelimiter);
+  //@}
 
-  // Description:
-  // Get/Set the filename for the file.
+  //@{
+  /**
+   * Get/Set the filename for the file.
+   */
   vtkSetStringMacro(FileName);
   vtkGetStringMacro(FileName);
+  //@}
 
-  // Description:
-  // Get/Set if StringDelimiter must be used for string data.
-  // True by default.
+  //@{
+  /**
+   * Get/Set if StringDelimiter must be used for string data.
+   * True by default.
+   */
   vtkSetMacro(UseStringDelimiter, bool);
   vtkGetMacro(UseStringDelimiter, bool);
+  //@}
 
-  // Description:
-  // Enable writing to an OutputString instead of the default, a file.
+  //@{
+  /**
+   * Enable writing to an OutputString instead of the default, a file.
+   */
   vtkSetMacro(WriteToOutputString,bool);
   vtkGetMacro(WriteToOutputString,bool);
   vtkBooleanMacro(WriteToOutputString,bool);
+  //@}
 
-  // Description:
-  // This convenience method returns the string, sets the IVAR to NULL,
-  // so that the user is responsible for deleting the string.
+  /**
+   * This convenience method returns the string, sets the IVAR to NULL,
+   * so that the user is responsible for deleting the string.
+   */
   char *RegisterAndGetOutputString();
 
-  // Description:
-  // Internal method: Returns the "string" with the "StringDelimiter" if
-  // UseStringDelimiter is true.
+  /**
+   * Internal method: Returns the "string" with the "StringDelimiter" if
+   * UseStringDelimiter is true.
+   */
   vtkStdString GetString(vtkStdString string);
+
 protected:
   vtkDelimitedTextWriter();
-  ~vtkDelimitedTextWriter();
+  ~vtkDelimitedTextWriter() VTK_OVERRIDE;
 
   bool WriteToOutputString;
   char* OutputString;
 
   bool OpenStream();
 
-  virtual void WriteData();
+  void WriteData() VTK_OVERRIDE;
   virtual void WriteTable(vtkTable* rectilinearGrid);
 
   // see algorithm for more info.
   // This writer takes in vtkTable.
-  virtual int FillInputPortInformation(int port, vtkInformation* info);
+  int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
 
   char* FileName;
   char* FieldDelimiter;
@@ -97,8 +119,8 @@ protected:
   ostream* Stream;
 
 private:
-  vtkDelimitedTextWriter(const vtkDelimitedTextWriter&); // Not implemented.
-  void operator=(const vtkDelimitedTextWriter&); // Not implemented.
+  vtkDelimitedTextWriter(const vtkDelimitedTextWriter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkDelimitedTextWriter&) VTK_DELETE_FUNCTION;
 };
 
 

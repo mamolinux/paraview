@@ -12,16 +12,19 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXMLDataSetWriter - Write any type of VTK XML file.
-// .SECTION Description
-// vtkXMLDataSetWriter is a wrapper around the VTK XML file format
-// writers.  Given an input vtkDataSet, the correct writer is
-// automatically selected based on the type of input.
-
-// .SECTION See Also
-// vtkXMLImageDataWriter vtkXMLStructuredGridWriter
-// vtkXMLRectilinearGridWriter vtkXMLPolyDataWriter
-// vtkXMLUnstructuredGridWriter
+/**
+ * @class   vtkXMLDataSetWriter
+ * @brief   Write any type of VTK XML file.
+ *
+ * vtkXMLDataSetWriter is a wrapper around the VTK XML file format
+ * writers.  Given an input vtkDataSet, the correct writer is
+ * automatically selected based on the type of input.
+ *
+ * @sa
+ * vtkXMLImageDataWriter vtkXMLStructuredGridWriter
+ * vtkXMLRectilinearGridWriter vtkXMLPolyDataWriter
+ * vtkXMLUnstructuredGridWriter
+*/
 
 #ifndef vtkXMLDataSetWriter_h
 #define vtkXMLDataSetWriter_h
@@ -35,33 +38,35 @@ class VTKIOXML_EXPORT vtkXMLDataSetWriter : public vtkXMLWriter
 {
 public:
   vtkTypeMacro(vtkXMLDataSetWriter,vtkXMLWriter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
   static vtkXMLDataSetWriter* New();
 
-  // Description:
-  // Get/Set the writer's input.
+  /**
+   * Get/Set the writer's input.
+   */
   vtkDataSet* GetInput();
 
-  // Description:
-  // Creates a writer for the given dataset type. May return NULL for
-  // unsupported/unrecognized dataset types. Returns a new instance. The caller
-  // is responsible of calling vtkObject::Delete() or vtkObject::UnRegister() on
-  // it when done.
+  /**
+   * Creates a writer for the given dataset type. May return NULL for
+   * unsupported/unrecognized dataset types. Returns a new instance. The caller
+   * is responsible of calling vtkObject::Delete() or vtkObject::UnRegister() on
+   * it when done.
+   */
   static vtkXMLWriter* NewWriter(int dataset_type);
 
 protected:
   vtkXMLDataSetWriter();
-  ~vtkXMLDataSetWriter();
+  ~vtkXMLDataSetWriter() VTK_OVERRIDE;
 
   // see algorithm for more info
-  virtual int FillInputPortInformation(int port, vtkInformation* info);
+  int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
 
   // Override writing method from superclass.
-  virtual int WriteInternal();
+  int WriteInternal() VTK_OVERRIDE;
 
   // Dummies to satisfy pure virtuals from superclass.
-  const char* GetDataSetName();
-  const char* GetDefaultFileExtension();
+  const char* GetDataSetName() VTK_OVERRIDE;
+  const char* GetDefaultFileExtension() VTK_OVERRIDE;
 
   // Callback registered with the ProgressObserver.
   static void ProgressCallbackFunction(vtkObject*, unsigned long, void*,
@@ -74,8 +79,8 @@ protected:
 
 
 private:
-  vtkXMLDataSetWriter(const vtkXMLDataSetWriter&);  // Not implemented.
-  void operator=(const vtkXMLDataSetWriter&);  // Not implemented.
+  vtkXMLDataSetWriter(const vtkXMLDataSetWriter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXMLDataSetWriter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

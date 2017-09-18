@@ -12,12 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkInteractorStyleRubberBandZoom - zoom in by amount indicated by rubber band box
-// .SECTION Description
-// This interactor style allows the user to draw a rectangle in the render
-// window using the left mouse button.  When the mouse button is released,
-// the current camera zooms by an amount determined from the shorter side of
-// the drawn rectangle.
+/**
+ * @class   vtkInteractorStyleRubberBandZoom
+ * @brief   zoom in by amount indicated by rubber band box
+ *
+ * This interactor style allows the user to draw a rectangle in the render
+ * window using the left mouse button.  When the mouse button is released,
+ * the current camera zooms by an amount determined from the shorter side of
+ * the drawn rectangle.
+*/
 
 #ifndef vtkInteractorStyleRubberBandZoom_h
 #define vtkInteractorStyleRubberBandZoom_h
@@ -32,19 +35,22 @@ class VTKINTERACTIONSTYLE_EXPORT vtkInteractorStyleRubberBandZoom : public vtkIn
 public:
   static vtkInteractorStyleRubberBandZoom *New();
   vtkTypeMacro(vtkInteractorStyleRubberBandZoom, vtkInteractorStyle);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Event bindings
-  virtual void OnMouseMove();
-  virtual void OnLeftButtonDown();
-  virtual void OnLeftButtonUp();
+  //@{
+  /**
+   * Event bindings
+   */
+  void OnMouseMove() VTK_OVERRIDE;
+  void OnLeftButtonDown() VTK_OVERRIDE;
+  void OnLeftButtonUp() VTK_OVERRIDE;
+  //@}
 
 protected:
   vtkInteractorStyleRubberBandZoom();
-  ~vtkInteractorStyleRubberBandZoom();
+  ~vtkInteractorStyleRubberBandZoom() VTK_OVERRIDE;
 
-  virtual void Zoom();
+  void Zoom() VTK_OVERRIDE;
 
   int StartPosition[2];
   int EndPosition[2];
@@ -54,8 +60,8 @@ protected:
   vtkUnsignedCharArray *PixelArray;
 
 private:
-  vtkInteractorStyleRubberBandZoom(const vtkInteractorStyleRubberBandZoom&);  // Not implemented
-  void operator=(const vtkInteractorStyleRubberBandZoom&);  // Not implemented
+  vtkInteractorStyleRubberBandZoom(const vtkInteractorStyleRubberBandZoom&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkInteractorStyleRubberBandZoom&) VTK_DELETE_FUNCTION;
 };
 
 #endif

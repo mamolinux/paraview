@@ -17,15 +17,18 @@
   Under the terms of Contract DE-AC04-94AL85000 with Sandia Corporation,
   the U.S. Government retains certain rights in this software.
 -------------------------------------------------------------------------*/
-// .NAME vtkGeoInteractorStyle - Interaction for a globe
-//
-// .SECTION Description
-// vtkGeoInteractorStyle contains interaction capabilities for a geographic
-// view including orbit, zoom, and tilt. It also includes a compass widget
-// for changing view parameters.
-//
-// .SECTION See Also
-// vtkCompassWidget vtkInteractorStyle
+/**
+ * @class   vtkGeoInteractorStyle
+ * @brief   Interaction for a globe
+ *
+ *
+ * vtkGeoInteractorStyle contains interaction capabilities for a geographic
+ * view including orbit, zoom, and tilt. It also includes a compass widget
+ * for changing view parameters.
+ *
+ * @sa
+ * vtkCompassWidget vtkInteractorStyle
+*/
 
 #ifndef vtkGeoInteractorStyle_h
 #define vtkGeoInteractorStyle_h
@@ -47,45 +50,50 @@ public:
   static vtkGeoInteractorStyle *New();
   vtkTypeMacro(vtkGeoInteractorStyle,
                        vtkInteractorStyleTrackballCamera);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
-  // Description:
-  // Event bindings
-  virtual void OnEnter();
-  virtual void OnLeave();
-  virtual void OnMouseMove();
-  virtual void OnLeftButtonUp();
-  virtual void OnMiddleButtonUp();
-  virtual void OnRightButtonUp();
-  virtual void OnLeftButtonDown();
-  virtual void OnMiddleButtonDown();
-  virtual void OnRightButtonDown();
-  virtual void OnChar();
+  //@{
+  /**
+   * Event bindings
+   */
+  void OnEnter() VTK_OVERRIDE;
+  void OnLeave() VTK_OVERRIDE;
+  void OnMouseMove() VTK_OVERRIDE;
+  void OnLeftButtonUp() VTK_OVERRIDE;
+  void OnMiddleButtonUp() VTK_OVERRIDE;
+  void OnRightButtonUp() VTK_OVERRIDE;
+  void OnLeftButtonDown() VTK_OVERRIDE;
+  void OnMiddleButtonDown() VTK_OVERRIDE;
+  void OnRightButtonDown() VTK_OVERRIDE;
+  void OnChar() VTK_OVERRIDE;
+  //@}
 
   virtual void RubberBandZoom();
-  virtual void Pan();
-  virtual void Dolly();
+  void Pan() VTK_OVERRIDE;
+  void Dolly() VTK_OVERRIDE;
 
   // Public for render callback.
   void RedrawRectangle();
 
   // See cxx for description of why we need this method.
-  void StartState(int newstate);
+  void StartState(int newstate) VTK_OVERRIDE;
 
   // Used for updating the terrain.
   vtkGeoCamera* GetGeoCamera();
 
-  // Description:
-  // This can be used to set the camera to the standard view of the earth.
+  /**
+   * This can be used to set the camera to the standard view of the earth.
+   */
   void ResetCamera();
 
   //! Called when the sub widgets have an interaction
   void WidgetInteraction(vtkObject *caller);
 
-  // Description:
-  // Set/Get the Interactor wrapper being controlled by this object.
-  // (Satisfy superclass API.)
-  virtual void SetInteractor(vtkRenderWindowInteractor *interactor);
+  /**
+   * Set/Get the Interactor wrapper being controlled by this object.
+   * (Satisfy superclass API.)
+   */
+  void SetInteractor(vtkRenderWindowInteractor *interactor) VTK_OVERRIDE;
 
   int ViewportToWorld(double x, double y,
                       double &wx, double &wy, double &wz);
@@ -97,29 +105,34 @@ public:
                          double direction[3],
                          double intersection[3]);
 
-  // Description:
-  // Override to make the renderer use this camera subclass
-  virtual void SetCurrentRenderer(vtkRenderer*);
+  /**
+   * Override to make the renderer use this camera subclass
+   */
+  void SetCurrentRenderer(vtkRenderer*) VTK_OVERRIDE;
 
-  // Description:
-  // Whether to lock the heading a particular value during pan.
+  //@{
+  /**
+   * Whether to lock the heading a particular value during pan.
+   */
   vtkGetMacro(LockHeading, bool);
   vtkSetMacro(LockHeading, bool);
   vtkBooleanMacro(LockHeading, bool);
+  //@}
 
-  // Description:
-  // Called after camera properties are modified
+  /**
+   * Called after camera properties are modified
+   */
   void ResetCameraClippingRange();
 
 protected:
   vtkGeoInteractorStyle();
-  ~vtkGeoInteractorStyle();
+  ~vtkGeoInteractorStyle() VTK_OVERRIDE;
 
   // To avoid a warning.
   // We should really inherit directy from vtkInteractorStyle
-  virtual void Dolly(double);
+  void Dolly(double) VTK_OVERRIDE;
 
-  void OnTimer();
+  void OnTimer() VTK_OVERRIDE;
   // Used to get a constant speed regardless of frame rate.
   double LastTime;
 
@@ -151,8 +164,8 @@ protected:
   vtkSmartPointer<vtkCommand> EventCommand;
 
 private:
-  vtkGeoInteractorStyle(const vtkGeoInteractorStyle&);  // Not implemented.
-  void operator=(const vtkGeoInteractorStyle&);  // Not implemented.
+  vtkGeoInteractorStyle(const vtkGeoInteractorStyle&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkGeoInteractorStyle&) VTK_DELETE_FUNCTION;
 };
 
 #endif

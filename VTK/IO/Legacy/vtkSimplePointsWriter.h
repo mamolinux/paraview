@@ -12,12 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkSimplePointsWriter - write a file of xyz coordinates
-// .SECTION Description
-// vtkSimplePointsWriter writes a simple file of xyz coordinates
-
-// .SECTION See Also
-// vtkSimplePointsReader
+/**
+ * @class   vtkSimplePointsWriter
+ * @brief   write a file of xyz coordinates
+ *
+ * vtkSimplePointsWriter writes a simple file of xyz coordinates
+ *
+ * @sa
+ * vtkSimplePointsReader
+*/
 
 #ifndef vtkSimplePointsWriter_h
 #define vtkSimplePointsWriter_h
@@ -30,22 +33,22 @@ class VTKIOLEGACY_EXPORT vtkSimplePointsWriter : public vtkDataSetWriter
 public:
   static vtkSimplePointsWriter *New();
   vtkTypeMacro(vtkSimplePointsWriter,vtkDataSetWriter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   vtkGetMacro(DecimalPrecision, int);
   vtkSetMacro(DecimalPrecision, int);
 
 protected:
   vtkSimplePointsWriter();
-  ~vtkSimplePointsWriter(){}
+  ~vtkSimplePointsWriter() VTK_OVERRIDE{}
 
-  void WriteData();
+  void WriteData() VTK_OVERRIDE;
 
   int DecimalPrecision;
 
 private:
-  vtkSimplePointsWriter(const vtkSimplePointsWriter&);  // Not implemented.
-  void operator=(const vtkSimplePointsWriter&);  // Not implemented.
+  vtkSimplePointsWriter(const vtkSimplePointsWriter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkSimplePointsWriter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

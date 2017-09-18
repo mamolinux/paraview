@@ -1,5 +1,5 @@
-#include <algorithm>
 #include "FEDataStructures.h"
+#include <algorithm>
 #include <iostream>
 #include <mpi.h>
 #include <vector>
@@ -25,25 +25,26 @@ int main(int argc, char* argv[])
 {
   MPI_Init(&argc, &argv);
   Grid grid;
-  unsigned int numPoints[3] = {70, 60, 44};
-  double spacing[3] = {1, 1.1, 1.3};
+  unsigned int numPoints[3] = { 70, 60, 44 };
+  double spacing[3] = { 1, 1.1, 1.3 };
   grid.Initialize(numPoints, spacing);
   Attributes attributes;
   attributes.Initialize(&grid);
 
 #ifdef USE_CATALYST
-  FEAdaptor::Initialize(argc, argv);
+  // The first argument is the program name
+  FEAdaptor::Initialize(argc - 1, argv + 1);
 #endif
   unsigned int numberOfTimeSteps = 100;
-  for(unsigned int timeStep=0;timeStep<numberOfTimeSteps;timeStep++)
-    {
+  for (unsigned int timeStep = 0; timeStep < numberOfTimeSteps; timeStep++)
+  {
     // use a time step length of 0.1
     double time = timeStep * 0.1;
     attributes.UpdateFields(time);
 #ifdef USE_CATALYST
-    FEAdaptor::CoProcess(grid, attributes, time, timeStep, timeStep == numberOfTimeSteps-1);
+    FEAdaptor::CoProcess(grid, attributes, time, timeStep, timeStep == numberOfTimeSteps - 1);
 #endif
-    }
+  }
 
 #ifdef USE_CATALYST
   FEAdaptor::Finalize();

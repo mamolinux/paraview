@@ -29,7 +29,7 @@ class vtkThickenLayeredCells : public vtkUnstructuredGridAlgorithm
 public:
   static vtkThickenLayeredCells* New();
   vtkTypeMacro(vtkThickenLayeredCells, vtkUnstructuredGridAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
 
   // Description:
   // Enable/disable thickening.
@@ -40,15 +40,14 @@ protected:
   vtkThickenLayeredCells();
   ~vtkThickenLayeredCells();
 
-  virtual int RequestData(vtkInformation* request,
-    vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector);
+  virtual int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) VTK_OVERRIDE;
 
   bool EnableThickening;
-private:
-  vtkThickenLayeredCells(const vtkThickenLayeredCells&); // Not implemented.
-  void operator=(const vtkThickenLayeredCells&); // Not implemented.
 
+private:
+  vtkThickenLayeredCells(const vtkThickenLayeredCells&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkThickenLayeredCells&) VTK_DELETE_FUNCTION;
 };
 
 #endif

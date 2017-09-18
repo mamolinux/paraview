@@ -12,17 +12,20 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-// .NAME vtkXMLUnstructuredGridWriter - Write VTK XML UnstructuredGrid files.
-// .SECTION Description
-// vtkXMLUnstructuredGridWriter writes the VTK XML UnstructuredGrid
-// file format.  One unstructured grid input can be written into one
-// file in any number of streamed pieces (if supported by the rest of
-// the pipeline).  The standard extension for this writer's file
-// format is "vtu".  This writer is also used to write a single piece
-// of the parallel file format.
-
-// .SECTION See Also
-// vtkXMLPUnstructuredGridWriter
+/**
+ * @class   vtkXMLUnstructuredGridWriter
+ * @brief   Write VTK XML UnstructuredGrid files.
+ *
+ * vtkXMLUnstructuredGridWriter writes the VTK XML UnstructuredGrid
+ * file format.  One unstructured grid input can be written into one
+ * file in any number of streamed pieces (if supported by the rest of
+ * the pipeline).  The standard extension for this writer's file
+ * format is "vtu".  This writer is also used to write a single piece
+ * of the parallel file format.
+ *
+ * @sa
+ * vtkXMLPUnstructuredGridWriter
+*/
 
 #ifndef vtkXMLUnstructuredGridWriter_h
 #define vtkXMLUnstructuredGridWriter_h
@@ -37,37 +40,39 @@ class VTKIOXML_EXPORT vtkXMLUnstructuredGridWriter : public vtkXMLUnstructuredDa
 {
 public:
   vtkTypeMacro(vtkXMLUnstructuredGridWriter,vtkXMLUnstructuredDataWriter);
-  void PrintSelf(ostream& os, vtkIndent indent);
+  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
   static vtkXMLUnstructuredGridWriter* New();
 
-  // Description:
-  // Get/Set the writer's input.
+  /**
+   * Get/Set the writer's input.
+   */
   vtkUnstructuredGridBase* GetInput();
 
-  // Description:
-  // Get the default file extension for files written by this writer.
-  const char* GetDefaultFileExtension();
+  /**
+   * Get the default file extension for files written by this writer.
+   */
+  const char* GetDefaultFileExtension() VTK_OVERRIDE;
 
 protected:
   vtkXMLUnstructuredGridWriter();
-  ~vtkXMLUnstructuredGridWriter();
+  ~vtkXMLUnstructuredGridWriter() VTK_OVERRIDE;
 
   // see algorithm for more info
-  virtual int FillInputPortInformation(int port, vtkInformation* info);
+  int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
 
-  virtual void AllocatePositionArrays();
-  virtual void DeletePositionArrays();
+  void AllocatePositionArrays() VTK_OVERRIDE;
+  void DeletePositionArrays() VTK_OVERRIDE;
 
-  const char* GetDataSetName();
+  const char* GetDataSetName() VTK_OVERRIDE;
 
-  void WriteInlinePieceAttributes();
-  void WriteInlinePiece(vtkIndent indent);
+  void WriteInlinePieceAttributes() VTK_OVERRIDE;
+  void WriteInlinePiece(vtkIndent indent) VTK_OVERRIDE;
 
-  void WriteAppendedPieceAttributes(int index);
-  void WriteAppendedPiece(int index, vtkIndent indent);
-  void WriteAppendedPieceData(int index);
+  void WriteAppendedPieceAttributes(int index) VTK_OVERRIDE;
+  void WriteAppendedPiece(int index, vtkIndent indent) VTK_OVERRIDE;
+  void WriteAppendedPieceData(int index) VTK_OVERRIDE;
 
-  virtual vtkIdType GetNumberOfInputCells();
+  vtkIdType GetNumberOfInputCells() VTK_OVERRIDE;
   void CalculateSuperclassFraction(float* fractions);
 
   // Positions of attributes for each piece.
@@ -75,8 +80,8 @@ protected:
   OffsetsManagerArray *CellsOM; //one per piece
 
 private:
-  vtkXMLUnstructuredGridWriter(const vtkXMLUnstructuredGridWriter&);  // Not implemented.
-  void operator=(const vtkXMLUnstructuredGridWriter&);  // Not implemented.
+  vtkXMLUnstructuredGridWriter(const vtkXMLUnstructuredGridWriter&) VTK_DELETE_FUNCTION;
+  void operator=(const vtkXMLUnstructuredGridWriter&) VTK_DELETE_FUNCTION;
 };
 
 #endif

@@ -39,27 +39,28 @@ class ParaViewMainWindow : public QMainWindow
 {
   Q_OBJECT
   typedef QMainWindow Superclass;
+
 public:
   ParaViewMainWindow();
   ~ParaViewMainWindow();
 
 protected:
-  void dragEnterEvent(QDragEnterEvent *evt);
-  void dropEvent(QDropEvent *evt);
-  void showEvent(QShowEvent * evt);
+  void dragEnterEvent(QDragEnterEvent* evt);
+  void dropEvent(QDropEvent* evt);
+  void showEvent(QShowEvent* evt);
+  void closeEvent(QCloseEvent* evt);
 
 protected slots:
-  void showHelpForProxy(const QString& proxyname, const QString& groupname);
+  void showHelpForProxy(const QString& groupname, const QString& proxyname);
   void showWelcomeDialog();
+  void handleMessage(const QString&, int);
+  void updateFontSize();
 
 private:
-  ParaViewMainWindow(const ParaViewMainWindow&); // Not implemented.
-  void operator=(const ParaViewMainWindow&); // Not implemented.
+  Q_DISABLE_COPY(ParaViewMainWindow)
 
   class pqInternals;
   pqInternals* Internals;
 };
 
 #endif
-
-
