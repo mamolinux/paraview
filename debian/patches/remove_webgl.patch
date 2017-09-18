@@ -2,10 +2,10 @@ Description: Disable WebGL support (requires separate packaging)
 Author: Anton Gladky <gladk@debian.org>
 Last-Update: 2016-02-03
 
-Index: ParaView-v5.1.2/ParaViewCore/ClientServerCore/Rendering/module.cmake
+Index: ParaView-v5.4.1/ParaViewCore/ClientServerCore/Rendering/module.cmake
 ===================================================================
---- ParaView-v5.1.2.orig/ParaViewCore/ClientServerCore/Rendering/module.cmake
-+++ ParaView-v5.1.2/ParaViewCore/ClientServerCore/Rendering/module.cmake
+--- ParaView-v5.4.1.orig/ParaViewCore/ClientServerCore/Rendering/module.cmake
++++ ParaView-v5.4.1/ParaViewCore/ClientServerCore/Rendering/module.cmake
 @@ -3,7 +3,7 @@ if(PARAVIEW_USE_PISTON)
    list(APPEND __dependencies vtkAcceleratorsPiston)
  endif()
@@ -13,5 +13,5 @@ Index: ParaView-v5.1.2/ParaViewCore/ClientServerCore/Rendering/module.cmake
 -  list(APPEND __dependencies vtkWebGLExporter vtkRenderingVolumeAMR)
 +  list(APPEND __dependencies vtkRenderingVolumeAMR)
  endif()
- if(PARAVIEW_USE_OSPRAY)
-   list(APPEND __dependencies vtkRenderingOSPRay)
+ if (PARAVIEW_USE_OPENVR)
+   list(APPEND __dependencies vtkRenderingOpenVR)
