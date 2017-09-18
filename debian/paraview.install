@@ -12,6 +12,4 @@ usr/bin/pvserver
 usr/lib/paraview/pvserver
 usr/lib/paraview/*.so.*
 usr/lib/paraview/*.so
-usr/lib/cmake/paraview/*.png
-usr/lib/cmake/paraview/branded_splash.png usr/share/doc/paraview/images/CMake/
 usr/lib/paraview/.plugins
