@@ -1,7 +1,6 @@
 Source: paraview
 Maintainer: Debian Science Team <debian-science-maintainers@lists.alioth.debian.org>
-Uploaders: Christophe Prud'homme <prudhomm@debian.org>,
-           Anton Gladky <gladk@debian.org>
+Uploaders: Anton Gladky <gladk@debian.org>
 Section: science
 Testsuite: autopkgtest
 Priority: extra
