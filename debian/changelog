@@ -1,3 +1,10 @@
+paraview (5.4.1+dfsg2-1) unstable; urgency=medium
+
+  * [db00362] New upstream version 5.4.1+dfsg2
+  * [14b8c44] Drop embedded version of cgns
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 20 Sep 2017 18:25:02 +0200
+
 paraview (5.4.1+dfsg1-1) unstable; urgency=medium
 
   * [663aeb8] New upstream version 5.4.1+dfsg1
