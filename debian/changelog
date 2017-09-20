@@ -1,3 +1,14 @@
+paraview (5.4.1+dfsg1-1) unstable; urgency=medium
+
+  * [663aeb8] New upstream version 5.4.1+dfsg1
+  * [df8c7f2] Refresh patches
+  * [6c0e2d3] Some minor changes in d/rules and install files
+  * [2dd50c2] Remove libqtwebkit-dev from build-depends. (Closes: #784505)
+  * [546b2fd] Remove Christophe from uploaders. (Closes: #835002)
+  * [e3a8012] Update d/copyright
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 20 Sep 2017 08:51:19 +0200
+
 paraview (5.1.2+dfsg1-2) unstable; urgency=medium
 
   * [685eed3] Replace libmysqlclient-dev by default-libmysqlclient-dev.
