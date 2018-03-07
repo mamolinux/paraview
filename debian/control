@@ -2,7 +2,6 @@ Source: paraview
 Maintainer: Debian Science Team <debian-science-maintainers@lists.alioth.debian.org>
 Uploaders: Anton Gladky <gladk@debian.org>
 Section: science
-Testsuite: autopkgtest
 Priority: extra
 Build-Depends: debhelper (>= 9),
                cmake,
