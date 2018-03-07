@@ -1,6 +1,5 @@
 Source: paraview
 Maintainer: Debian Science Team <debian-science-maintainers@lists.alioth.debian.org>
-Uploaders: Anton Gladky <gladk@debian.org>
 Section: science
 Priority: optional
 Build-Depends: debhelper (>= 11),
