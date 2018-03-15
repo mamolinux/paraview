@@ -1,0 +1,10 @@
+# Team maintained
+paraview source: no-human-maintainers
+
+# There is a bunch of specialized BSD like licenses that 
+# all would need a unique but useless name
+paraview source: dep5-copyright-license-name-not-unique *
+
+
+#There is a paragraph, don't know why linitian complains
+paraview source: missing-license-paragraph-in-dep5-copyright *
