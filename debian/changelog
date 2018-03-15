@@ -1,3 +1,16 @@
+paraview (5.4.1+dfsg4-1) unstable; urgency=medium
+
+  * Team upload.
+  * [a7b9430] New upstream version 5.4.1+dfsg4
+  * [117a771] Use backend OpenGL2
+  * [c5d2240] d/p/fix_gl2ps Update OpenGL2 backend
+  * [145a06f] d/rules: Switch to qt5
+  * [a7aaa49] d/control: Switch to qt5
+  * [fa81501] d/copyright: remove duplicate BSD-3-clause section
+  * [033db76] d/source: Add some overrides for the package
+
+ -- Gert Wollny <gewo@debian.org>  Thu, 15 Mar 2018 19:02:28 +0100
+
 paraview (5.4.1+dfsg3-2) unstable; urgency=medium
 
   * Team upload.
