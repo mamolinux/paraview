@@ -1,3 +1,11 @@
+paraview (5.4.1+dfsg4-2) UNRELEASED; urgency=medium
+
+  [ Gert Wollny ]
+  * [bd12fc4] d/p/fix_opengl_arm: use Extra OpenGL functions 
+    Closes: #893735
+
+ -- Gert Wollny <gewo@debian.org>  Fri, 23 Mar 2018 22:47:21 +0000
+
 paraview (5.4.1+dfsg4-1) unstable; urgency=medium
 
   * Team upload.
