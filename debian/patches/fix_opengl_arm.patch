@@ -4,28 +4,37 @@ Description: Use QOpenGLExtraFunctions instead of *3_2, because the
 Debian-Bug: https://bugs.debian.org/893735
 --- a/VTK/GUISupport/Qt/QVTKOpenGLWidget.cxx
 +++ b/VTK/GUISupport/Qt/QVTKOpenGLWidget.cxx
-@@ -19,7 +19,6 @@
+@@ -19,7 +19,7 @@
  #include <QOpenGLDebugLogger>
  #include <QOpenGLFramebufferObject>
  #include <QOpenGLFunctions>
 -#include <QOpenGLFunctions_3_2_Core>
++#include <QOpenGLExtraFunctions>
  #include <QOpenGLTexture>
  #include <QPointer>
  #include <QScopedValueRollback>
-@@ -455,8 +454,8 @@
+@@ -455,17 +455,21 @@
  
    // blit from this->FBO to QOpenGLWidget's FBO.
    vtkQVTKOpenGLWidgetDebugMacro("paintGL::blit-to-defaultFBO");
 -  QOpenGLFunctions_3_2_Core* f =
 -    QOpenGLContext::currentContext()->versionFunctions<QOpenGLFunctions_3_2_Core>();
+-  if (f)
++
++  QOpenGLFunctions *f = QOpenGLContext::currentContext()->functions();
 +  QOpenGLExtraFunctions *fx = QOpenGLContext::currentContext()->extraFunctions();
 +  
-   if (f)
++  if (f && fx)
    {
      f->glBindFramebuffer(GL_DRAW_FRAMEBUFFER, this->defaultFramebufferObject());
-@@ -465,7 +464,7 @@
+-    f->glDrawBuffer(GL_COLOR_ATTACHMENT0);
++    
++    GLenum buffers[] = {GL_COLOR_ATTACHMENT0}; 
++    fx->glDrawBuffers(1, buffers);
+ 
      f->glBindFramebuffer(GL_READ_FRAMEBUFFER, this->FBO->handle());
-     f->glReadBuffer(GL_COLOR_ATTACHMENT0);
+-    f->glReadBuffer(GL_COLOR_ATTACHMENT0);
++    fx->glReadBuffer(GL_COLOR_ATTACHMENT0);
      f->glDisable(GL_SCISSOR_TEST); // Scissor affects glBindFramebuffer.
 -    f->glBlitFramebuffer(0, 0, this->RenderWindow->GetSize()[0], this->RenderWindow->GetSize()[1],
 +    fx->glBlitFramebuffer(0, 0, this->RenderWindow->GetSize()[0], this->RenderWindow->GetSize()[1],
