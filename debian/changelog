@@ -1,3 +1,11 @@
+paraview (5.4.1+dfsg4-3) unstable; urgency=medium
+
+  * Team upload
+  * d/p/disable-local-FindMPI: fix FTBS with latest openmpi
+  * d/ruled: Remove forced MPI include path, it is no longer valid
+
+ -- Gert Wollny <gewo@debian.org>  Sun, 22 Apr 2018 12:35:56 +0200
+
 paraview (5.4.1+dfsg4-2) unstable; urgency=medium
 
   * Team upload.
