@@ -1,3 +1,12 @@
+paraview (5.4.1+dfsg4-3.1) unstable; urgency=medium
+
+  * Non-maintainer upload.
+  * Backport upstream FTBFS fixes, thanks to Juhani Numminen.
+    (Closes: #906714)
+  * Remove tcl8.5 as first dependency alternative. (Closes: #905980)
+
+ -- Adrian Bunk <bunk@debian.org>  Mon, 17 Sep 2018 19:59:09 +0300
+
 paraview (5.4.1+dfsg4-3) unstable; urgency=medium
 
   * Team upload

@@ -68,7 +68,7 @@ Homepage: http://www.paraview.org/
 
 Package: paraview
 Architecture: any
-Depends: tcl8.5 | tclsh,
+Depends: tclsh,
          ${shlibs:Depends},
          ${misc:Depends},
          python-matplotlib,

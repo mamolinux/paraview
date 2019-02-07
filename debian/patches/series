@@ -7,3 +7,5 @@ remove_webgl.patch
 fix_gl2ps_new.patch
 fix_opengl_arm.patch
 disable-local-FindMPI.patch
+0001-ENH-Changes-needed-to-support-Qt-5.11.patch
+0001-Fix-StreamLinesRepresentation-plugin-documentation-i.patch
