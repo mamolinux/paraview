@@ -69,7 +69,7 @@ extra_flags += -Wno-dev \
 	-DVTK_RENDERING_BACKEND:STRING=OpenGL2 \
 	-DPARAVIEW_QT_VERSION=5 \
 	-DVTK_INSTALL_NO_DOCUMENTATION=ON
-  
+
 override_dh_auto_configure:
 	dh_auto_configure -- $(extra_flags)
 
