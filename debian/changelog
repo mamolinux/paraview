@@ -1,3 +1,13 @@
+paraview (5.4.1+dfsg4-4) unstable; urgency=medium
+
+  * Team upload.
+  * [64c0c0d] Trim trailing whitespace.
+  * [bcf3d00] Use secure URI in Homepage field.
+  * [c5cb7ab] Add Alastair as an uploader.
+  * [5119941] Fix indents.
+
+ -- Anton Gladky <gladk@debian.org>  Sat, 10 Aug 2019 10:24:34 +0200
+
 paraview (5.4.1+dfsg4-3.1) unstable; urgency=medium
 
   * Non-maintainer upload.
