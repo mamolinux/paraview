@@ -32,6 +32,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqHelpWindow.h"
 #include "ui_pqHelpWindow.h"
 
+#include <cassert>
+
 #include <QDebug>
 #include <QDesktopServices>
 #include <QHelpContentWidget>
@@ -70,11 +72,11 @@ public:
   void setUrl(const QUrl& url) override { this->Widget->setUrl(url); }
 };
 
-#ifdef PARAVIEW_USE_QTWEBKIT
-#include "pqHelpWindowWebKit.h"
+#ifdef PARAVIEW_USE_QTWEBENGINE
+#include "pqHelpWindowWebEngine.h"
 typedef pqBrowserTemplate<pqWebView> PQBROWSER_TYPE;
 #else
-#include "pqHelpWindowNoWebKit.h"
+#include "pqHelpWindowNoWebEngine.h"
 typedef pqBrowserTemplate<pqTextBrowser> PQBROWSER_TYPE;
 #endif
 
@@ -88,7 +90,7 @@ pqHelpWindow::pqHelpWindow(QHelpEngine* engine, QWidget* parentObject, Qt::Windo
   , HelpEngine(engine)
   , Browser(new PQBROWSER_TYPE(this->HelpEngine, this))
 {
-  Q_ASSERT(engine != NULL);
+  assert(engine != NULL);
 
   Ui::pqHelpWindow ui;
   ui.setupUi(this);

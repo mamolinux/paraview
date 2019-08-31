@@ -22,6 +22,7 @@
 #include "vtkCompositeDataDisplayAttributes.h"
 #include "vtkCompositeDataIterator.h"
 #include "vtkCompositePolyDataMapper2.h"
+#include "vtkHyperTreeGrid.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkMath.h"
@@ -42,18 +43,27 @@
 #include "vtkProcessModule.h"
 #include "vtkProperty.h"
 #include "vtkRenderer.h"
+#include "vtkScalarsToColors.h"
 #include "vtkSelection.h"
 #include "vtkSelectionConverter.h"
 #include "vtkSelectionNode.h"
+#include "vtkShaderProperty.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
+#include "vtkTexture.h"
 #include "vtkTransform.h"
 #include "vtkUnstructuredGrid.h"
 
-#ifdef PARAVIEW_USE_OSPRAY
+#if VTK_MODULE_ENABLE_VTK_RenderingRayTracing
 #include "vtkOSPRayActorNode.h"
 #endif
 
+#include <vtk_jsoncpp.h>
 #include <vtksys/SystemTools.hxx>
+
+#include <memory>
+#include <numeric>
+#include <tuple>
+#include <vector>
 
 //*****************************************************************************
 // This is used to convert a vtkPolyData to a vtkMultiBlockDataSet. If input is
@@ -68,7 +78,7 @@ public:
 
 protected:
   int RequestData(vtkInformation*, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE
+    vtkInformationVector* outputVector) override
   {
     vtkMultiBlockDataSet* inputMB = vtkMultiBlockDataSet::GetData(inputVector[0], 0);
     vtkMultiBlockDataSet* outputMB = vtkMultiBlockDataSet::GetData(outputVector, 0);
@@ -86,7 +96,7 @@ protected:
     return 1;
   }
 
-  int FillInputPortInformation(int, vtkInformation* info) VTK_OVERRIDE
+  int FillInputPortInformation(int, vtkInformation* info) override
   {
     info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkPolyData");
     info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkMultiBlockDataSet");
@@ -185,8 +195,6 @@ vtkGeometryRepresentation::vtkGeometryRepresentation()
   this->Representation = SURFACE;
 
   this->SuppressLOD = false;
-  this->DebugString = 0;
-  this->SetDebugString(this->GetClassName());
 
   vtkMath::UninitializeBounds(this->VisibleDataBounds);
 
@@ -195,12 +203,14 @@ vtkGeometryRepresentation::vtkGeometryRepresentation()
   this->PWF = NULL;
 
   this->UseDataPartitions = false;
+
+  this->UseShaderReplacements = false;
+  this->ShaderReplacementsString = "";
 }
 
 //----------------------------------------------------------------------------
 vtkGeometryRepresentation::~vtkGeometryRepresentation()
 {
-  this->SetDebugString(0);
   this->CacheKeeper->Delete();
   this->GeometryFilter->Delete();
   this->MultiBlockMaker->Delete();
@@ -272,6 +282,7 @@ int vtkGeometryRepresentation::FillInputPortInformation(int vtkNotUsed(port), vt
 {
   info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");
   info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkCompositeDataSet");
+  info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkHyperTreeGrid");
 
   // Saying INPUT_IS_OPTIONAL() is essential, since representations don't have
   // any inputs on client-side (in client-server, client-render-server mode) and
@@ -306,16 +317,12 @@ int vtkGeometryRepresentation::ProcessViewRequest(
     // redistribute data as and when needed.
     vtkPVRenderView::MarkAsRedistributable(inInfo, this);
 
-    this->ComputeVisibleDataBounds();
-
     // Tell the view if this representation needs ordered compositing. We need
     // ordered compositing when rendering translucent geometry.
-    if (this->Actor->HasTranslucentPolygonalGeometry())
+    if (this->NeedsOrderedCompositing())
     {
-      // We need to extend this condition to consider translucent LUTs once we
-      // start supporting them,
-
       outInfo->Set(vtkPVRenderView::NEED_ORDERED_COMPOSITING(), 1);
+
       // Pass partitioning information to the render view.
       if (this->UseDataPartitions == true)
       {
@@ -327,6 +334,8 @@ int vtkGeometryRepresentation::ProcessViewRequest(
     // information for resetting camera and clip planes. Since this
     // representation allows users to transform the geometry, we need to ensure
     // that the bounds we report include the transformation as well.
+    this->ComputeVisibleDataBounds();
+
     vtkNew<vtkMatrix4x4> matrix;
     this->Actor->GetMatrix(matrix.GetPointer());
     vtkPVRenderView::SetGeometryBounds(inInfo, this->VisibleDataBounds, matrix.GetPointer());
@@ -406,14 +415,6 @@ int vtkGeometryRepresentation::ProcessViewRequest(
 
   return 1;
 }
-
-//----------------------------------------------------------------------------
-#if !defined(VTK_LEGACY_REMOVE)
-bool vtkGeometryRepresentation::DoRequestGhostCells(vtkInformation* info)
-{
-  return (vtkProcessModule::GetNumberOfGhostLevelsToRequest(info) > 0);
-}
-#endif
 
 //----------------------------------------------------------------------------
 int vtkGeometryRepresentation::RequestUpdateExtent(
@@ -500,6 +501,11 @@ bool vtkGeometryRepresentation::GetBounds(
     ds->GetBounds(bounds);
     return (vtkMath::AreBoundsInitialized(bounds) == 1);
   }
+  else if (vtkHyperTreeGrid* htg = vtkHyperTreeGrid::SafeDownCast(dataObject))
+  {
+    htg->GetBounds(bounds);
+    return (vtkMath::AreBoundsInitialized(bounds) == 1);
+  }
   return false;
 }
 
@@ -512,7 +518,6 @@ bool vtkGeometryRepresentation::IsCached(double cache_key)
 //----------------------------------------------------------------------------
 vtkDataObject* vtkGeometryRepresentation::GetRenderedDataObject(int port)
 {
-  // cout << this << ":" << this->DebugString << ":GetRenderedDataObject" << endl;
   (void)port;
   if (this->GeometryFilter->GetNumberOfInputConnections(0) > 0)
   {
@@ -524,7 +529,6 @@ vtkDataObject* vtkGeometryRepresentation::GetRenderedDataObject(int port)
 //----------------------------------------------------------------------------
 void vtkGeometryRepresentation::MarkModified()
 {
-  // cout << this << ":" << this->DebugString << ":MarkModified" << endl;
   if (!this->GetUseCache())
   {
     // Cleanup caches when not using cache.
@@ -696,6 +700,75 @@ void vtkGeometryRepresentation::SetVisibility(bool val)
 }
 
 //----------------------------------------------------------------------------
+bool vtkGeometryRepresentation::NeedsOrderedCompositing()
+{
+  // One would think simply calling `vtkActor::HasTranslucentPolygonalGeometry`
+  // should do the trick, however that method relies on the mapper's input
+  // having up-to-date data. vtkGeometryRepresentation needs to determine
+  // whether the representation needs ordered compositing in `REQUEST_UPDATE`
+  // pass i.e. before the mapper's input is updated. Hence we explicitly
+  // determine if the mapper may choose to render translucent geometry.
+  if (this->Actor->GetForceOpaque())
+  {
+    return false;
+  }
+
+  if (this->Actor->GetForceTranslucent())
+  {
+    return true;
+  }
+
+  if (auto prop = this->Actor->GetProperty())
+  {
+    auto opacity = prop->GetOpacity();
+    if (opacity > 0.0 && opacity < 1.0)
+    {
+      return true;
+    }
+  }
+
+  if (auto texture = this->Actor->GetTexture())
+  {
+    if (texture->IsTranslucent())
+    {
+      return true;
+    }
+  }
+
+  // Check is BlockOpacities has any value not 0 or 1.
+  if (std::accumulate(this->BlockOpacities.begin(), this->BlockOpacities.end(), false,
+        [](bool result, const std::pair<unsigned int, double>& apair) {
+          return result || (apair.second > 0.0 && apair.second < 1.0);
+        }))
+  {
+    // a translucent block may be present.
+    return true;
+  }
+
+  auto colorarrayname = this->GetColorArrayName();
+  if (colorarrayname && colorarrayname[0])
+  {
+    if (this->Mapper->GetColorMode() == VTK_COLOR_MODE_DIRECT_SCALARS)
+    {
+      // when mapping scalars directly, assume the scalars have an alpha
+      // component since we cannot check if that is indeed the case consistently
+      // on all ranks without a bit of work.
+      return true;
+    }
+
+    if (auto lut = this->Mapper->GetLookupTable())
+    {
+      if (lut->IsOpaque() == 0)
+      {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+//----------------------------------------------------------------------------
 void vtkGeometryRepresentation::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
@@ -760,7 +833,7 @@ void vtkGeometryRepresentation::SetOpacity(double val)
 //----------------------------------------------------------------------------
 void vtkGeometryRepresentation::SetLuminosity(double val)
 {
-#ifdef PARAVIEW_USE_OSPRAY
+#if VTK_MODULE_ENABLE_VTK_RenderingRayTracing
   vtkOSPRayActorNode::SetLuminosity(val, this->Property);
 #else
   (void)val;
@@ -897,6 +970,19 @@ void vtkGeometryRepresentation::SetNonlinearSubdivisionLevel(int val)
   if (vtkPVGeometryFilter::SafeDownCast(this->GeometryFilter))
   {
     vtkPVGeometryFilter::SafeDownCast(this->GeometryFilter)->SetNonlinearSubdivisionLevel(val);
+  }
+
+  // since geometry filter needs to execute, we need to mark the representation
+  // modified.
+  this->MarkModified();
+}
+
+//----------------------------------------------------------------------------
+void vtkGeometryRepresentation::SetGenerateFeatureEdges(bool val)
+{
+  if (vtkPVGeometryFilter::SafeDownCast(this->GeometryFilter))
+  {
+    vtkPVGeometryFilter::SafeDownCast(this->GeometryFilter)->SetGenerateFeatureEdges(val);
   }
 
   // since geometry filter needs to execute, we need to mark the representation
@@ -1068,7 +1154,7 @@ void vtkGeometryRepresentation::UpdateBlockAttributes(vtkMapper* mapper)
 //----------------------------------------------------------------------------
 void vtkGeometryRepresentation::SetEnableScaling(int val)
 {
-#ifdef PARAVIEW_USE_OSPRAY
+#if VTK_MODULE_ENABLE_VTK_RenderingRayTracing
   this->Actor->SetEnableScaling(val);
 #else
   (void)val;
@@ -1078,7 +1164,7 @@ void vtkGeometryRepresentation::SetEnableScaling(int val)
 //----------------------------------------------------------------------------
 void vtkGeometryRepresentation::SetScalingArrayName(const char* val)
 {
-#ifdef PARAVIEW_USE_OSPRAY
+#if VTK_MODULE_ENABLE_VTK_RenderingRayTracing
   this->Actor->SetScalingArrayName(val);
 #else
   (void)val;
@@ -1088,7 +1174,7 @@ void vtkGeometryRepresentation::SetScalingArrayName(const char* val)
 //----------------------------------------------------------------------------
 void vtkGeometryRepresentation::SetScalingFunction(vtkPiecewiseFunction* pwf)
 {
-#ifdef PARAVIEW_USE_OSPRAY
+#if VTK_MODULE_ENABLE_VTK_RenderingRayTracing
   this->Actor->SetScalingFunction(pwf);
 #else
   (void)pwf;
@@ -1098,7 +1184,7 @@ void vtkGeometryRepresentation::SetScalingFunction(vtkPiecewiseFunction* pwf)
 //----------------------------------------------------------------------------
 void vtkGeometryRepresentation::SetMaterial(const char* val)
 {
-#ifdef PARAVIEW_USE_OSPRAY
+#if VTK_MODULE_ENABLE_VTK_RenderingRayTracing
   if (!strcmp(val, "None"))
   {
     this->Property->SetMaterialName(nullptr);
@@ -1140,5 +1226,123 @@ void vtkGeometryRepresentation::ComputeVisibleDataBounds()
     }
     this->GetBounds(dataObject, this->VisibleDataBounds, cdAttributes);
     this->VisibleDataBoundsTime.Modified();
+  }
+}
+
+//----------------------------------------------------------------------------
+void vtkGeometryRepresentation::SetUseShaderReplacements(bool useShaderRepl)
+{
+  if (this->UseShaderReplacements != useShaderRepl)
+  {
+    this->UseShaderReplacements = useShaderRepl;
+    this->Modified();
+    this->UpdateShaderReplacements();
+  }
+}
+
+//----------------------------------------------------------------------------
+void vtkGeometryRepresentation::SetShaderReplacements(const char* replacementsString)
+{
+  if (strcmp(replacementsString, this->ShaderReplacementsString.c_str()))
+  {
+    this->ShaderReplacementsString = std::string(replacementsString);
+    this->Modified();
+    this->UpdateShaderReplacements();
+  }
+}
+
+//----------------------------------------------------------------------------
+void vtkGeometryRepresentation::UpdateShaderReplacements()
+{
+  vtkShaderProperty* props = this->Actor->GetShaderProperty();
+
+  if (!props)
+  {
+    return;
+  }
+
+  props->ClearAllShaderReplacements();
+
+  if (!this->UseShaderReplacements || this->ShaderReplacementsString == "")
+  {
+    return;
+  }
+
+  Json::CharReaderBuilder builder;
+  builder["collectComments"] = false;
+  Json::Value root;
+  std::unique_ptr<Json::CharReader> reader(builder.newCharReader());
+  bool success = reader->parse(this->ShaderReplacementsString.c_str(),
+    this->ShaderReplacementsString.c_str() + this->ShaderReplacementsString.length(), &root,
+    nullptr);
+  if (!success)
+  {
+    vtkGenericWarningMacro("Unable to parse the replacement Json string!");
+    return;
+  }
+  bool isArray = root.isArray();
+  size_t nbReplacements = isArray ? root.size() : 1;
+
+  std::vector<std::tuple<vtkShader::Type, std::string, std::string> > replacements;
+  for (size_t index = 0; index < nbReplacements; ++index)
+  {
+    const Json::Value& repl = isArray ? root[(int)index] : root;
+    if (!repl.isMember("type"))
+    {
+      vtkErrorMacro("Syntax error in shader replacements: a type is required.");
+      return;
+    }
+    std::string type = repl["type"].asString();
+    vtkShader::Type shaderType = vtkShader::Unknown;
+    if (type == "fragment")
+    {
+      shaderType = vtkShader::Fragment;
+    }
+    else if (type == "vertex")
+    {
+      shaderType = vtkShader::Vertex;
+    }
+    else if (type == "geometry")
+    {
+      shaderType = vtkShader::Geometry;
+    }
+    if (shaderType == vtkShader::Unknown)
+    {
+      vtkErrorMacro("Unknown shader type for replacement:" << type);
+      return;
+    }
+
+    if (!repl.isMember("original"))
+    {
+      vtkErrorMacro("Syntax error in shader replacements: an original pattern is required.");
+      return;
+    }
+    std::string original = repl["original"].asString();
+    if (!repl.isMember("replacement"))
+    {
+      vtkErrorMacro("Syntax error in shader replacements: a replacement pattern is required.");
+      return;
+    }
+    std::string replacement = repl["replacement"].asString();
+    replacements.push_back(std::make_tuple(shaderType, original, replacement));
+  }
+
+  for (const auto& r : replacements)
+  {
+    switch (std::get<0>(r))
+    {
+      case vtkShader::Fragment:
+        props->AddFragmentShaderReplacement(std::get<1>(r), true, std::get<2>(r), true);
+        break;
+      case vtkShader::Vertex:
+        props->AddVertexShaderReplacement(std::get<1>(r), true, std::get<2>(r), true);
+        break;
+      case vtkShader::Geometry:
+        props->AddGeometryShaderReplacement(std::get<1>(r), true, std::get<2>(r), true);
+        break;
+      default:
+        assert(false && "unknown shader replacement type");
+        break;
+    }
   }
 }

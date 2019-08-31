@@ -381,8 +381,7 @@ void vtkSMRenderViewProxy::CreateVTKObjects()
   {
     vtkSMPropertyHelper(this, "StereoCapableWindow").Set(1);
     vtkSMPropertyHelper(this, "StereoRender").Set(1);
-    vtkSMEnumerationDomain* domain =
-      vtkSMEnumerationDomain::SafeDownCast(this->GetProperty("StereoType")->GetDomain("enum"));
+    auto domain = this->GetProperty("StereoType")->FindDomain<vtkSMEnumerationDomain>();
     if (domain && domain->HasEntryText(pvoptions->GetStereoType()))
     {
       vtkSMPropertyHelper(this, "StereoType")
@@ -458,6 +457,38 @@ const char* vtkSMRenderViewProxy::GetRepresentationType(vtkSMSourceProxy* produc
     return reprName;
   }
 
+  if (vtkPVXMLElement* hints = producer->GetHints())
+  {
+    // If the source has an hint as follows, then it's a text producer and must
+    // be display-able.
+    //  <Hints>
+    //    <OutputPort name="..." index="..." type="text" />
+    //  </Hints>
+    for (unsigned int cc = 0, max = hints->GetNumberOfNestedElements(); cc < max; cc++)
+    {
+      int index;
+      vtkPVXMLElement* child = hints->GetNestedElement(cc);
+      const char* childName = child->GetName();
+      const char* childType = child->GetAttribute("type");
+      if (childName && strcmp(childName, "OutputPort") == 0 &&
+        child->GetScalarAttribute("index", &index) && index == outputPort && childType)
+      {
+        if (strcmp(childType, "text") == 0)
+        {
+          return "TextSourceRepresentation";
+        }
+        else if (strcmp(childType, "progress") == 0)
+        {
+          return "ProgressBarSourceRepresentation";
+        }
+        else if (strcmp(childType, "logo") == 0)
+        {
+          return "LogoSourceRepresentation";
+        }
+      }
+    }
+  }
+
   vtkSMSessionProxyManager* pxm = this->GetSessionProxyManager();
   const char* representationsToTry[] = { "UnstructuredGridRepresentation",
     "StructuredGridRepresentation", "UniformGridRepresentation", "AMRRepresentation",
@@ -499,35 +530,6 @@ const char* vtkSMRenderViewProxy::GetRepresentationType(vtkSMSourceProxy* produc
       }
     }
   }
-
-  if (vtkPVXMLElement* hints = producer->GetHints())
-  {
-    // If the source has an hint as follows, then it's a text producer and must
-    // be display-able.
-    //  <Hints>
-    //    <OutputPort name="..." index="..." type="text" />
-    //  </Hints>
-    for (unsigned int cc = 0, max = hints->GetNumberOfNestedElements(); cc < max; cc++)
-    {
-      int index;
-      vtkPVXMLElement* child = hints->GetNestedElement(cc);
-      const char* childName = child->GetName();
-      if (childName && strcmp(childName, "OutputPort") == 0 &&
-        child->GetScalarAttribute("index", &index) && index == outputPort &&
-        child->GetAttribute("type"))
-      {
-        if (strcmp(child->GetAttribute("type"), "text") == 0)
-        {
-          return "TextSourceRepresentation";
-        }
-        else if (strcmp(child->GetAttribute("type"), "progress") == 0)
-        {
-          return "ProgressBarSourceRepresentation";
-        }
-      }
-    }
-  }
-
   return NULL;
 }
 
@@ -876,7 +878,7 @@ static void vtkShrinkSelection(vtkSelection* sel)
 {
   std::map<void*, int> pixelCounts;
   unsigned int numNodes = sel->GetNumberOfNodes();
-  void* choosen = NULL;
+  void* chosen = NULL;
   int maxPixels = -1;
   for (unsigned int cc = 0; cc < numNodes; cc++)
   {
@@ -891,29 +893,29 @@ static void vtkShrinkSelection(vtkSelection* sel)
       if (pixelCounts[source] > maxPixels)
       {
         maxPixels = numPixels;
-        choosen = source;
+        chosen = source;
       }
     }
   }
 
-  std::vector<vtkSmartPointer<vtkSelectionNode> > choosenNodes;
-  if (choosen != NULL)
+  std::vector<vtkSmartPointer<vtkSelectionNode> > chosenNodes;
+  if (chosen != NULL)
   {
     for (unsigned int cc = 0; cc < numNodes; cc++)
     {
       vtkSelectionNode* node = sel->GetNode(cc);
       vtkInformation* properties = node->GetProperties();
       if (properties->Has(vtkSelectionNode::SOURCE()) &&
-        properties->Get(vtkSelectionNode::SOURCE()) == choosen)
+        properties->Get(vtkSelectionNode::SOURCE()) == chosen)
       {
-        choosenNodes.push_back(node);
+        chosenNodes.push_back(node);
       }
     }
   }
   sel->RemoveAllNodes();
-  for (unsigned int cc = 0; cc < choosenNodes.size(); cc++)
+  for (unsigned int cc = 0; cc < chosenNodes.size(); cc++)
   {
-    sel->AddNode(choosenNodes[cc]);
+    sel->AddNode(chosenNodes[cc]);
   }
 }
 }
@@ -1240,17 +1242,6 @@ int vtkSMRenderViewProxy::GetValueRenderingMode()
 void vtkSMRenderViewProxy::SetValueRenderingMode(int mode)
 {
   vtkSMPropertyHelper(this, "ValueRenderingMode").Set(mode);
-}
-
-//----------------------------------------------------------------------------
-double vtkSMRenderViewProxy::GetZBufferValue(int x, int y)
-{
-  this->Session->Activate();
-  vtkPVRenderView* rv = vtkPVRenderView::SafeDownCast(this->GetClientSideObject());
-  double result = rv ? rv->GetZbufferDataAtPoint(x, y) : 1.0;
-  this->Session->DeActivate();
-
-  return result;
 }
 
 //----------------------------------------------------------------------------

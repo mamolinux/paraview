@@ -15,6 +15,9 @@
  * @class   vtkPVOpenVRHelper
  * @brief   support for connecting PV and OpenVR
  *
+ * This class handles most of the non GUI related methods
+ * for adding OpenVR support to ParaView. It is instantiated
+ * by the pqOpenVRDockPanel.
 */
 
 #ifndef vtkPVOpenVRHelper_h
@@ -22,44 +25,63 @@
 
 #include "vtkNew.h" // for ivars
 #include "vtkObject.h"
-#include <map> // for ivar
-#include <set> // for ivar
+#include <array>  // for method sig
+#include <map>    // for ivar
+#include <set>    // for ivar
+#include <vector> // for ivar
 
+class pqOpenVRControls;
+class vtkBoxWidget2;
 class vtkCallbackCommand;
+class vtkDataSet;
 class vtkDistanceWidget;
 class vtkImplicitPlaneWidget2;
+class vtkOpenVRCameraPose;
 class vtkOpenVRInteractorStyle;
-class vtkOpenVRMenuWidget;
-class vtkOpenVRMenuRepresentation;
 class vtkOpenVRPanelWidget;
 class vtkOpenVRPanelRepresentation;
 class vtkOpenVRRenderWindowInteractor;
 class vtkOpenVRRenderer;
 class vtkOpenVRRenderWindow;
 class vtkPropCollection;
+class vtkPVOpenVRCollaborationClient;
+class vtkPVDataRepresentation;
 class vtkPVRenderView;
+class vtkPVXMLElement;
+class vtkQWidgetWidget;
 class vtkSMProxy;
+class vtkSMProxyLocator;
 class vtkSMViewProxy;
+class vtkTransform;
+
+// helper class to store information per location
+class vtkPVOpenVRHelperLocation
+{
+public:
+  vtkPVOpenVRHelperLocation();
+  ~vtkPVOpenVRHelperLocation();
+  int NavigationPanelVisibility;
+  std::vector<std::pair<std::array<double, 3>, std::array<double, 3> > > CropPlaneStates;
+  std::vector<std::array<double, 16> > ThickCropStates;
+  std::map<vtkSMProxy*, bool> Visibility;
+  vtkOpenVRCameraPose* Pose;
+};
 
 class vtkPVOpenVRHelper : public vtkObject
 {
 public:
   static vtkPVOpenVRHelper* New();
   vtkTypeMacro(vtkPVOpenVRHelper, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Re-initializes the priority queue using the amr structure given to the most
    * recent call to Initialize().
    */
-  void SendToOpenVR(vtkSMViewProxy* view);
+  virtual void SendToOpenVR(vtkSMViewProxy* view);
 
   // called when a view is removed from PV
   void ViewRemoved(vtkSMViewProxy* view);
-
-  std::string GetNextXML() { return this->NextXML; }
-
-  void SetNextXML(std::string& pos) { this->NextXML = pos; }
 
   // if in VR close out the event loop
   void Quit();
@@ -68,39 +90,114 @@ public:
   // on the View
   void UpdateProps();
 
+  // use multisampling
+  vtkSetMacro(MultiSample, bool);
+  vtkGetMacro(MultiSample, bool);
+
+  // set the initial thickness in world coordinates for
+  // thick crop planes. 0 indicates automatic
+  // setting. It defaults to 0
+  vtkSetMacro(DefaultCropThickness, double);
+  vtkGetMacro(DefaultCropThickness, double);
+
+  // Save/Load the state for VR
+  void LoadState(vtkPVXMLElement*, vtkSMProxyLocator*);
+  void SaveState(vtkPVXMLElement*);
+
+  // export the data for each saved location
+  // as a skybox
+  void ExportLocationsAsSkyboxes(vtkSMViewProxy* view);
+
+  // export the data for each saved location
+  // in a form mineview can load. Bacially
+  // as imple XML format with the surface geometry
+  // stored as vtp files.
+  void ExportLocationsAsView(vtkSMViewProxy* view);
+
+  // support for collaboration. The collaboration client
+  // will always be set even when collaboration is not
+  // enabled.
+  vtkPVOpenVRCollaborationClient* GetCollaborationClient() { return this->CollaborationClient; }
+  bool CollaborationConnect();
+  bool CollaborationDisconnect();
+  void GoToSavedLocation(int, double*, double*);
+
+  // are we currently in VR
+  bool InVR() { return this->Interactor != nullptr; }
+
+  //@{
+  /**
+   * Add/remove crop planes and thick crops
+   */
+  void AddACropPlane(double* origin, double* normal);
+  void RemoveAllCropPlanes();
+  void AddAThickCrop(vtkTransform* t);
+  void SetNumberOfCropPlanes(int);
+  void UpdateCropPlane(int count, double* origin, double* normal);
+  void SetCropSnapping(int val);
+  //@}
+
+  // show the billboard with the provided text
+  void ShowBillboard(std::string const& text);
+
+  // add a point to the currently selected source in PV
+  // if it accepts points
+  void AddPointToSource(double const* pnt);
+
+  //@{
+  // set/show the pqOpenVRControls GUI elements
+  void SetOpenVRControls(pqOpenVRControls* val) { this->OpenVRControls = val; }
+  void ToggleShowControls();
+  //@}
+
+  // additional widgets in VR
+  void SetDrawControls(bool);
+  void SetShowNavigationPanel(bool);
+  void TakeMeasurement();
+  void RemoveMeasurement();
+
+  vtkGetObjectMacro(Style, vtkOpenVRInteractorStyle);
+
+  // set what the right trigger will do when pressed
+  void SetRightTriggerMode(std::string const& mode);
+
 protected:
   vtkPVOpenVRHelper();
   ~vtkPVOpenVRHelper();
 
-  std::string NextXML;
+  vtkPVOpenVRCollaborationClient* CollaborationClient;
 
-  void GetScalars();
-  void BuildScalarMenu();
-  void SelectScalar(std::string name);
+  vtkQWidgetWidget* QWidgetWidget;
+  pqOpenVRControls* OpenVRControls;
+
+  // state settings that the helper loads
+  bool CropSnapping;
+  bool MultiSample;
+  double DefaultCropThickness;
+
+  std::string RightTriggerMode;
+
+  void ApplyState();
+  void RecordState();
+
+  vtkDataSet* LastPickedDataSet;
+  vtkIdType LastPickedCellId;
+  vtkPVDataRepresentation* LastPickedRepresentation;
+  vtkDataSet* PreviousPickedDataSet;
+  vtkIdType PreviousPickedCellId;
+  vtkPVDataRepresentation* PreviousPickedRepresentation;
+  std::vector<vtkIdType> SelectedCells;
 
   vtkNew<vtkOpenVRPanelWidget> NavWidget;
   vtkNew<vtkOpenVRPanelRepresentation> NavRepresentation;
-  void ToggleNavigationPanel();
-  unsigned long NavigationTag;
 
-  void AddACropPlane();
-  void RemoveAllCropPlanes();
   std::set<vtkImplicitPlaneWidget2*> CropPlanes;
+  std::set<vtkBoxWidget2*> ThickCrops;
 
   vtkOpenVRInteractorStyle* Style;
   vtkOpenVRRenderWindowInteractor* Interactor;
-
-  std::map<std::string, int> ScalarMap;
-  vtkNew<vtkOpenVRMenuWidget> ScalarMenu;
-  vtkNew<vtkOpenVRMenuRepresentation> ScalarMenuRepresentation;
-  vtkCallbackCommand* EventCommand;
-  static void EventCallback(
-    vtkObject* object, unsigned long event, void* clientdata, void* calldata);
-
-  void HandleMenuEvent(vtkOpenVRMenuWidget* menu, vtkObject* object, unsigned long event,
-    void* clientdata, void* calldata);
-  void HandleInteractorEvent(vtkOpenVRRenderWindowInteractor* iren, vtkObject* object,
-    unsigned long event, void* clientdata, void* calldata);
+  bool InteractorEventCallback(vtkObject* object, unsigned long event, void* calldata);
+  bool EventCallback(vtkObject* object, unsigned long event, void* calldata);
 
   vtkDistanceWidget* DistanceWidget;
   vtkPVRenderView* View;
@@ -109,6 +206,14 @@ protected:
   vtkOpenVRRenderWindow* RenderWindow;
   vtkPropCollection* AddedProps;
   vtkTimeStamp PropUpdateTime;
+
+  bool NeedStillRender;
+
+  void SaveLocationState(int slot);
+  void LoadLocationState();
+  int LoadLocationValue;
+
+  std::map<int, vtkPVOpenVRHelperLocation> Locations;
 
 private:
   vtkPVOpenVRHelper(const vtkPVOpenVRHelper&) = delete;

@@ -712,6 +712,8 @@ int vtkClientServerInterpreter::NewInstance(vtkObjectBase* obj, vtkClientServerI
 }
 
 //----------------------------------------------------------------------------
+namespace
+{
 class vtkClientServerInterpreterCommand : public vtkCommand
 {
 public:
@@ -731,6 +733,7 @@ private:
   vtkClientServerInterpreterCommand(const vtkClientServerInterpreterCommand&);
   void operator=(const vtkClientServerInterpreterCommand&);
 };
+}
 
 int vtkClientServerInterpreter::NewObserver(
   vtkObject* obj, const char* event, const vtkClientServerStream& css)
@@ -975,8 +978,8 @@ int vtkClientServerInterpreter::LoadInternal(const char* moduleName, const char*
   // Get the init function.
   std::string initFuncName = moduleName;
   initFuncName += "_Initialize";
-  void* pfunc = vtkDynamicLoader::GetSymbolAddress(lib, initFuncName.c_str());
-  InitFunction func = *reinterpret_cast<InitFunction*>(&pfunc);
+  auto func =
+    reinterpret_cast<InitFunction>(vtkDynamicLoader::GetSymbolAddress(lib, initFuncName.c_str()));
   if (!func)
   {
     vtkErrorMacro(

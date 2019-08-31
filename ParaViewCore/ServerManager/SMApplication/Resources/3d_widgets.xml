@@ -149,7 +149,7 @@
     <!-- ================================================================== -->
     <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
                                   name="BoxWidgetRepresentation">
-      <Documentation>Representation proxy for the the box widget. This includes
+      <Documentation>Representation proxy for the box widget. This includes
       the widget/representation proxies for the box 3D widget.</Documentation>
       <IntVectorProperty command="SetEnabled"
                          default_values="0"
@@ -158,13 +158,36 @@
         <BooleanDomain name="bool" />
         <Documentation>Enable/Disable widget interaction.</Documentation>
       </IntVectorProperty>
+
+      <DoubleVectorProperty argument_is_array="1"
+                            command="PlaceWidget"
+                            default_values="none"
+                            name="PlaceWidget"
+                            number_of_elements="6">
+        <DoubleRangeDomain name="range" />
+      </DoubleVectorProperty>
+
+      <DoubleVectorProperty argument_is_array="1"
+                            command="SetReferenceBounds"
+                            default_values="none"
+                            name="ReferenceBounds"
+                            number_of_elements="6">
+        <DoubleRangeDomain name="range" />
+      </DoubleVectorProperty>
+
+      <IntVectorProperty name="UseReferenceBounds"
+                         command="SetUseReferenceBounds"
+                         number_of_elements="1"
+                         default_values="0">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+
       <SubProxy>
         <Proxy name="Prop"
                proxygroup="3d_widget_representations"
                proxyname="BoxRepresentation"></Proxy>
         <ExposedProperties>
           <Property name="PlaceFactor" />
-          <Property name="PlaceWidget" />
           <Property name="Visibility" />
           <Property name="Position" />
           <Property name="PositionInfo" />
@@ -190,7 +213,7 @@
     <!-- ================================================================== -->
     <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
                                   name="SphereWidgetRepresentation">
-      <Documentation>Representation proxy for the the sphere widget. This
+      <Documentation>Representation proxy for the sphere widget. This
       includes the widget/representation proxies for the sphere 3D
       widget.</Documentation>
       <IntVectorProperty command="SetEnabled"
@@ -228,7 +251,7 @@
     <!-- ================================================================== -->
     <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
                                   name="ImplicitCylinderWidgetRepresentation">
-      <Documentation>Representation proxy for the the sphere widget. This
+      <Documentation>Representation proxy for the sphere widget. This
       includes the widget/representation proxies for the sphere 3D
       widget.</Documentation>
       <IntVectorProperty command="SetEnabled"
@@ -296,12 +319,12 @@
                proxygroup="3d_widgets"
                proxyname="SliderWidget"></Proxy>
       </SubProxy>
-      <!--- End of SliderWidgetRepresentaion -->
+      <!--- End of SliderWidgetRepresentation -->
     </NewWidgetRepresentationProxy>
     <!-- ================================================================== -->
     <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
                                   name="PolyLineWidgetRepresentation">
-      <Documentation>Representation proxy for the the poly line widget. This
+      <Documentation>Representation proxy for the poly line widget. This
       includes the widget/representation proxies for the sphere 3D
       widget.</Documentation>
       <IntVectorProperty command="SetEnabled"
@@ -334,7 +357,7 @@
     <!-- ================================================================== -->
     <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
                                   name="SplineWidgetRepresentation">
-      <Documentation>Representation proxy for the the spline widget. This
+      <Documentation>Representation proxy for the spline widget. This
       includes the widget/representation proxies for the sphere 3D
       widget.</Documentation>
       <IntVectorProperty command="SetEnabled"
@@ -367,7 +390,7 @@
     <!-- ================================================================== -->
     <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
                                   name="ContourWidgetRepresentation">
-      <Documentation>Representation proxy for the the Contour widget. This
+      <Documentation>Representation proxy for the Contour widget. This
       includes the widget/representation proxies for the sphere 3D
       widget.</Documentation>
       <IntVectorProperty command="SetEnabled"
@@ -519,6 +542,7 @@
             <Property name="DrawNanAnnotation" panel_visibility="advanced" />
             <Property name="NanAnnotation" panel_visibility="advanced" />
             <Property name="TextPosition" />
+            <Property name="ReverseLegend" />
             <Property name="ScalarBarThickness" />
             <Property name="ScalarBarLength" />
           </PropertyGroup>
@@ -649,6 +673,46 @@
         </ExposedProperties>
       </SubProxy>
       <!-- End of ProgressBarWidgetRepresentation -->
+    </NewWidgetRepresentationProxy>
+    <!-- ================================================================== -->
+    <NewWidgetRepresentationProxy class="vtk3DWidgetRepresentation"
+                                   name="LogoWidgetRepresentation">
+      <Documentation>LogoWidgetRepresentation is a representation for a logo widget
+      </Documentation>
+      <IntVectorProperty command="SetEnabled"
+                         default_values="1"
+                         name="Enabled"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+        <Documentation>Enable/Disable widget interaction.</Documentation>
+      </IntVectorProperty>
+      <IntVectorProperty command="SetUseNonCompositedRenderer"
+                         default_values="1"
+                         name="UseNonCompositedRenderer"
+                         number_of_elements="1"></IntVectorProperty>
+      <SubProxy>
+        <Proxy name="Prop2D"
+               proxygroup="3d_widget_representations"
+               proxyname="LogoRepresentation"></Proxy>
+        <ExposedProperties>
+          <Property name="Visibility" />
+          <Property name="Position" />
+          <Property name="Position2" />
+          <Property name="PositionInfo" />
+          <Property name="Position2Info" />
+        </ExposedProperties>
+      </SubProxy>
+      <SubProxy>
+        <Proxy name="Widget"
+               proxygroup="3d_widgets"
+               proxyname="LogoWidget"></Proxy>
+        <ExposedProperties>
+          <Property name="ProcessEvents" />
+          <Property name="Selectable" />
+          <Property name="Resizable" />
+        </ExposedProperties>
+      </SubProxy>
+      <!-- End of LogoWidgetRepresentation -->
     </NewWidgetRepresentationProxy>
   </ProxyGroup>
   <!-- ****************************************************************** -->
@@ -1035,13 +1099,6 @@
                          number_of_elements="1">
         <BooleanDomain name="bool" />
       </IntVectorProperty>
-      <DoubleVectorProperty argument_is_array="1"
-                            command="PlaceWidget"
-                            default_values="none"
-                            name="PlaceWidget"
-                            number_of_elements="6">
-        <DoubleRangeDomain name="range" />
-      </DoubleVectorProperty>
       <DoubleVectorProperty command="SetPlaceFactor"
                             default_values="1.0"
                             name="PlaceFactor"
@@ -1641,6 +1698,46 @@
         <BooleanDomain name="bool" />
       </IntVectorProperty>
     </Proxy>
+    <!-- ================================================================== -->
+    <Proxy class="vtkLogoRepresentation"
+           name="LogoRepresentation">
+      <IntVectorProperty animateable="1"
+                         command="SetVisibility"
+                         default_values="1"
+                         name="Visibility"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+      <DoubleVectorProperty command="SetPosition"
+                            default_values="0.02 0.02"
+                            information_property="PositionInfo"
+                            name="Position"
+                            number_of_elements="2">
+        <DoubleRangeDomain max="1 1"
+                           min="0 0"
+                           name="range" />
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="GetPosition"
+                            information_only="1"
+                            name="PositionInfo">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="SetPosition2"
+                            default_values="0.08 0.08"
+                            information_property="Position2Info"
+                            name="Position2"
+                            number_of_elements="2">
+        <DoubleRangeDomain max="1 1"
+                           min="0 0"
+                           name="range" />
+      </DoubleVectorProperty>
+      <DoubleVectorProperty command="GetPosition2"
+                            information_only="1"
+                            name="Position2Info">
+        <SimpleDoubleInformationHelper />
+      </DoubleVectorProperty>
+    </Proxy>
+
   </ProxyGroup>
   <!-- ****************************************************************** -->
   <ProxyGroup name="3d_widgets">
@@ -1807,6 +1904,31 @@
         <BooleanDomain name="bool" />
       </IntVectorProperty>
       <!-- End of ProgressBarWidget -->
+    </Proxy>
+    <Proxy base_proxygroup="3d_widgets"
+           base_proxyname="WidgetBase"
+           class="vtkLogoWidget"
+           name="LogoWidget">
+      <IntVectorProperty command="SetSelectable"
+                         default_values="0"
+                         name="Selectable"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+      <IntVectorProperty animateable="0"
+                         command="SetResizable"
+                         default_values="1"
+                         name="Resizable"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+      <IntVectorProperty command="SetProcessEvents"
+                         default_values="1"
+                         name="ProcessEvents"
+                         number_of_elements="1">
+        <BooleanDomain name="bool" />
+      </IntVectorProperty>
+      <!-- End of LogoWidget -->
     </Proxy>
     <Proxy base_proxygroup="3d_widgets"
            base_proxyname="WidgetBase"
