@@ -28,7 +28,6 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkMath.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
-#include "vtkPVConfig.h"
 #include "vtkPointData.h"
 #include "vtkPoints.h"
 #include "vtkSmartPointer.h"
@@ -36,15 +35,13 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkUnsignedCharArray.h"
 #include "vtkUnstructuredGrid.h"
 
-// PARAVIEW_USE_MPI defined in vtkPVConfig.h
-#ifdef PARAVIEW_USE_MPI
+#if VTK_MODULE_ENABLE_VTK_ParallelMPI
 #include "vtkMPIController.h"
 #else
 #include "vtkMultiProcessController.h"
 #endif
 
 #include "vtk_netcdf.h"
-#include "vtk_netcdfcpp.h"
 #include "vtksys/SystemTools.hxx"
 
 #include <algorithm>
@@ -429,7 +426,7 @@ int vtkUnstructuredPOPReader::RequestData(vtkInformation* request,
   vtkNew<vtkCleanUnstructuredGrid> cleanToGrid;
   cleanToGrid->SetInputData(tempGrid.GetPointer());
   cleanToGrid->Update();
-  // we use the follwing to get the output grid instead of this->GetOutput() since the
+  // we use the following to get the output grid instead of this->GetOutput() since the
   // vtkInformation object passed in here may be different than the vtkInformation
   // object used in GetOutput() to get the grid pointer.
   vtkUnstructuredGrid* outputGrid =
@@ -645,7 +642,7 @@ int vtkUnstructuredPOPReader::ProcessGrid(
     nc_close(netCDFFD);
   }
 
-  // transfrom from logical tripolar coordinates to a sphere.  also transforms
+  // transform from logical tripolar coordinates to a sphere.  also transforms
   // any vector quantities
   this->Transform(grid, start, count, wholeExtent, subExtent, numberOfGhostLevels, wrapped, piece,
     numberOfPieces);
@@ -972,7 +969,7 @@ public:
     return true;
   }
   // Given a pair of horizontal indices, set the current column
-  // iterator location. Returns true if successfull.
+  // iterator location. Returns true if successful.
   bool SetColumn(int iIndex, int jIndex)
   {
     if (iIndex < this->SubExtent[0] || iIndex > this->SubExtent[1] || jIndex < this->SubExtent[2] ||
@@ -1283,7 +1280,7 @@ void vtkUnstructuredPOPReader::ComputeVerticalVelocity(vtkUnstructuredGrid* grid
   grid->GetPointData()->RemoveArray("Gradients");
 }
 
-#ifdef PARAVIEW_USE_MPI
+#if VTK_MODULE_ENABLE_VTK_ParallelMPI
 //-----------------------------------------------------------------------------
 void vtkUnstructuredPOPReader::CommunicateParallelVerticalVelocity(int* wholeExtent, int* subExtent,
   int numberOfGhostLevels, VTKPointIterator& pointIterator, double* w)
@@ -1392,7 +1389,7 @@ void vtkUnstructuredPOPReader::CommunicateParallelVerticalVelocity(int* wholeExt
     }
   }
 }
-#else // #ifdef PARAVIEW_USE_MPI
+#else
 //-----------------------------------------------------------------------------
 void vtkUnstructuredPOPReader::CommunicateParallelVerticalVelocity(int* vtkNotUsed(wholeExtent),
   int* vtkNotUsed(subExtent), int vtkNotUsed(numberOfGhostLevels),

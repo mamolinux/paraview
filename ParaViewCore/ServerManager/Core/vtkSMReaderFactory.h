@@ -48,7 +48,7 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMReaderFactory : public vtkSMObject
 public:
   static vtkSMReaderFactory* New();
   vtkTypeMacro(vtkSMReaderFactory, vtkSMObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Cleanup all registered prototypes.
@@ -128,7 +128,7 @@ public:
    * "Supported Files (*.vtk *.pvd);;PVD Files (*.pvd);;VTK Files (*.vtk)"
    * \endverbatim
    */
-  const char* GetSupportedFileTypes(vtkSMSession* session);
+  virtual const char* GetSupportedFileTypes(vtkSMSession* session);
 
   //@{
   /**
@@ -151,7 +151,7 @@ public:
    * Every time a new proxy definition is added we check to see if it is
    * a reader and then we add it to the list of available readers.
    */
-  void UpdateAvailableReaders();
+  virtual void UpdateAvailableReaders();
 
   //@{
   /**
@@ -169,18 +169,23 @@ public:
    * any readers are specified by passing their group name and reader name to
    * this function, then only those readers will be available in any reader
    * factories created by the application.  This is intended to be called at
-   * the begining of the application's execution before any sessions are
+   * the beginning of the application's execution before any sessions are
    * created.
    */
   static void AddReaderToWhitelist(const char* readerxmlgroup, const char* readerxmlname);
 
 protected:
   vtkSMReaderFactory();
-  ~vtkSMReaderFactory();
+  ~vtkSMReaderFactory() override;
 
   // To support legacy configuration files.
   void RegisterPrototype(
     const char* xmlgroup, const char* xmlname, const char* extensions, const char* description);
+
+  /**
+   * Returns true if the fname refers to a directory or a link to a directory.
+   */
+  static bool GetFilenameIsDirectory(const char* fname, vtkSMSession* session);
 
   vtkSetStringMacro(ReaderName);
   vtkSetStringMacro(ReaderGroup);
@@ -190,8 +195,8 @@ protected:
   vtkStringList* Readers;
 
 private:
-  vtkSMReaderFactory(const vtkSMReaderFactory&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMReaderFactory&) VTK_DELETE_FUNCTION;
+  vtkSMReaderFactory(const vtkSMReaderFactory&) = delete;
+  void operator=(const vtkSMReaderFactory&) = delete;
 
   class vtkInternals;
   vtkInternals* Internals;

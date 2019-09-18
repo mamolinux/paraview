@@ -49,6 +49,7 @@ vtkImageSliceRepresentation::vtkImageSliceRepresentation()
   this->SliceMapper = vtkPVImageSliceMapper::New();
   this->Actor = vtkPVLODActor::New();
   this->Actor->SetMapper(this->SliceMapper);
+  this->Actor->GetProperty()->LightingOff();
 }
 
 //----------------------------------------------------------------------------
@@ -160,6 +161,7 @@ int vtkImageSliceRepresentation::ProcessViewRequest(
     if (producerPort)
     {
       this->SliceMapper->SetInputConnection(producerPort);
+      this->Actor->GetProperty()->ShadingOff();
     }
   }
   return 1;
@@ -369,41 +371,11 @@ void vtkImageSliceRepresentation::SetLookupTable(vtkScalarsToColors* val)
 //----------------------------------------------------------------------------
 void vtkImageSliceRepresentation::SetMapScalars(int val)
 {
-  this->SliceMapper->SetColorMode(val);
+  this->SliceMapper->SetColorMode(val ? VTK_COLOR_MODE_MAP_SCALARS : VTK_COLOR_MODE_DIRECT_SCALARS);
 }
 
 //----------------------------------------------------------------------------
 void vtkImageSliceRepresentation::SetUseXYPlane(int val)
 {
   this->SliceMapper->SetUseXYPlane(val);
-}
-
-//----------------------------------------------------------------------------
-void vtkImageSliceRepresentation::SetAmbient(double ambient)
-{
-  this->Actor->GetProperty()->SetAmbient(ambient);
-}
-
-//----------------------------------------------------------------------------
-void vtkImageSliceRepresentation::SetDiffuse(double diffuse)
-{
-  this->Actor->GetProperty()->SetDiffuse(diffuse);
-}
-
-//----------------------------------------------------------------------------
-void vtkImageSliceRepresentation::SetSpecular(double specular)
-{
-  this->Actor->GetProperty()->SetSpecular(specular);
-}
-
-//----------------------------------------------------------------------------
-void vtkImageSliceRepresentation::SetSpecularPower(double val)
-{
-  this->Actor->GetProperty()->SetSpecularPower(val);
-}
-
-//----------------------------------------------------------------------------
-void vtkImageSliceRepresentation::SetSpecularColor(double r, double g, double b)
-{
-  this->Actor->GetProperty()->SetSpecularColor(r, g, b);
 }

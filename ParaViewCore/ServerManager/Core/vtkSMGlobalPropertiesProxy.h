@@ -57,7 +57,7 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMGlobalPropertiesProxy : public vtkSMPro
 public:
   static vtkSMGlobalPropertiesProxy* New();
   vtkTypeMacro(vtkSMGlobalPropertiesProxy, vtkSMProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Set up a property link with the given property on the proxy with the
@@ -87,24 +87,23 @@ public:
   /**
    * Overridden to save link state.
    */
-  virtual vtkPVXMLElement* SaveXMLState(
-    vtkPVXMLElement* root, vtkSMPropertyIterator* iter) VTK_OVERRIDE;
+  vtkPVXMLElement* SaveXMLState(vtkPVXMLElement* root, vtkSMPropertyIterator* iter) override;
   using Superclass::SaveXMLState;
   //@}
 
   /**
    * Overridden to load links state.
    */
-  virtual int LoadXMLState(vtkPVXMLElement* element, vtkSMProxyLocator* locator) VTK_OVERRIDE;
+  int LoadXMLState(vtkPVXMLElement* element, vtkSMProxyLocator* locator) override;
 
 protected:
   vtkSMGlobalPropertiesProxy();
-  ~vtkSMGlobalPropertiesProxy();
+  ~vtkSMGlobalPropertiesProxy() override;
 
   /**
    * Overridden to propagate the modification to the linked properties.
    */
-  virtual void SetPropertyModifiedFlag(const char* name, int flag) VTK_OVERRIDE;
+  void SetPropertyModifiedFlag(const char* name, int flag) override;
 
   /**
    * Called when a target properties is modified.
@@ -112,8 +111,8 @@ protected:
   void TargetPropertyModified(vtkObject*, unsigned long, void*);
 
 private:
-  vtkSMGlobalPropertiesProxy(const vtkSMGlobalPropertiesProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMGlobalPropertiesProxy&) VTK_DELETE_FUNCTION;
+  vtkSMGlobalPropertiesProxy(const vtkSMGlobalPropertiesProxy&) = delete;
+  void operator=(const vtkSMGlobalPropertiesProxy&) = delete;
 
   class vtkInternals;
   vtkInternals* Internals;

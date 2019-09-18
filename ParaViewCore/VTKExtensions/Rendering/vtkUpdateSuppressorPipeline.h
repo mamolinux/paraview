@@ -32,14 +32,14 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkUpdateSuppressorPipeline
 public:
   static vtkUpdateSuppressorPipeline* New();
   vtkTypeMacro(vtkUpdateSuppressorPipeline, vtkCompositeDataPipeline);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
-   * Generalized interface for asking the executive to fullfill update
+   * Generalized interface for asking the executive to fulfill update
    * requests.
    */
-  virtual int ProcessRequest(vtkInformation* request, vtkInformationVector** inInfo,
-    vtkInformationVector* outInfo) VTK_OVERRIDE;
+  int ProcessRequest(
+    vtkInformation* request, vtkInformationVector** inInfo, vtkInformationVector* outInfo) override;
 
   //@{
   /**
@@ -51,14 +51,14 @@ public:
 
 protected:
   vtkUpdateSuppressorPipeline();
-  ~vtkUpdateSuppressorPipeline();
+  ~vtkUpdateSuppressorPipeline() override;
   //@}
 
   bool Enabled;
 
 private:
-  vtkUpdateSuppressorPipeline(const vtkUpdateSuppressorPipeline&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkUpdateSuppressorPipeline&) VTK_DELETE_FUNCTION;
+  vtkUpdateSuppressorPipeline(const vtkUpdateSuppressorPipeline&) = delete;
+  void operator=(const vtkUpdateSuppressorPipeline&) = delete;
 };
 
 #endif

@@ -22,7 +22,8 @@
 #include <vtksys/String.hxx>
 #include <vtksys/SystemTools.hxx>
 
-#include <assert.h>
+#include <algorithm>
+#include <cassert>
 
 #include <sstream>
 #if !defined(_WIN32) || defined(__CYGWIN__)
@@ -68,13 +69,12 @@ vtkSMTestDriver::vtkSMTestDriver()
 {
   this->AllowErrorInOutput = 0;
   this->ScriptIgnoreOutputErrors = 0;
-  this->TimeOut = 300;
+  this->TimeOut = -1; // no timeout
   this->ServerExitTimeOut = 60;
   this->ScriptExitTimeOut = 0;
   this->TestRenderServer = 0;
   this->TestServer = 0;
   this->TestScript = 0;
-  this->TestTiledDisplay = 0;
   this->ReverseConnection = 0;
   this->TestRemoteRendering = 0;
   this->TestMultiClient = 0;
@@ -118,46 +118,37 @@ void vtkSMTestDriver::SeparateArguments(const char* str, std::vector<std::string
 
 void vtkSMTestDriver::CollectConfiguredOptions()
 {
-  // try to make sure that this timesout before dart so it can kill all the processes
-  this->TimeOut = 0;
-  if (this->TimeOut < 0)
-  {
-    this->TimeOut = 1500;
-  }
+// try to make sure that this timesout before dart so it can kill all the processes
 
 // now find all the mpi information if mpi run is set
 #ifdef PARAVIEW_USE_MPI
-#ifdef VTK_MPIRUN_EXE
-  this->MPIRun = VTK_MPIRUN_EXE;
+#ifdef PARAVIEW_MPIEXEC_EXECUTABLE
+  this->MPIRun = PARAVIEW_MPIEXEC_EXECUTABLE;
 #else
-  cerr << "Error: VTK_MPIRUN_EXE must be set when PARAVIEW_USE_MPI is on.\n";
-  return;
+#error "Error: PARAVIEW_MPIEXEC_EXECUTABLE must be set when PARAVIEW_USE_MPI is on."
 #endif
   int serverNumProc = 1;
   int renderNumProc = 1;
-
-#ifdef VTK_MPI_MAX_NUMPROCS
-  serverNumProc = VTK_MPI_MAX_NUMPROCS;
-  renderNumProc = serverNumProc - 1;
-  if (renderNumProc <= 0)
+#ifdef PARAVIEW_MPI_MAX_NUMPROCS
+  serverNumProc = PARAVIEW_MPI_MAX_NUMPROCS;
+#endif
+  if (vtksys::SystemTools::HasEnv("SMTESTDRIVER_MPI_NUMPROCS"))
   {
-    renderNumProc = 1;
+    serverNumProc = std::atoi(vtksys::SystemTools::GetEnv("SMTESTDRIVER_MPI_NUMPROCS"));
   }
-#endif
-#ifdef VTK_MPI_NUMPROC_FLAG
-  this->MPINumProcessFlag = VTK_MPI_NUMPROC_FLAG;
+  serverNumProc = std::max(1, serverNumProc);
+  renderNumProc = std::max(1, serverNumProc - 1);
+
+#ifdef PARAVIEW_MPI_NUMPROC_FLAG
+  this->MPINumProcessFlag = PARAVIEW_MPI_NUMPROC_FLAG;
 #else
-  cerr << "Error VTK_MPI_NUMPROC_FLAG must be defined to run test if MPI is on.\n";
-  return;
+#error "Error PARAVIEW_MPI_NUMPROC_FLAG must be defined to run test if MPI is on."
 #endif
-#ifdef VTK_MPI_PRENUMPROC_FLAGS
-  this->SeparateArguments(VTK_MPI_PRENUMPROC_FLAGS, this->MPIPreNumProcFlags);
+#ifdef PARAVIEW_MPI_PREFLAGS
+  this->SeparateArguments(PARAVIEW_MPI_PREFLAGS, this->MPIPreFlags);
 #endif
-#ifdef VTK_MPI_PREFLAGS
-  this->SeparateArguments(VTK_MPI_PREFLAGS, this->MPIPreFlags);
-#endif
-#ifdef VTK_MPI_POSTFLAGS
-  this->SeparateArguments(VTK_MPI_POSTFLAGS, this->MPIPostFlags);
+#ifdef PARAVIEW_MPI_POSTFLAGS
+  this->SeparateArguments(PARAVIEW_MPI_POSTFLAGS, this->MPIPostFlags);
 #endif
   char buf[1024];
   sprintf(buf, "%d", serverNumProc);
@@ -166,19 +157,6 @@ void vtkSMTestDriver::CollectConfiguredOptions()
   sprintf(buf, "%d", renderNumProc);
   this->MPIRenderServerNumProcessFlag = buf;
 
-#endif // PARAVIEW_USE_MPI
-
-#ifdef VTK_MPI_SERVER_PREFLAGS
-  this->SeparateArguments(VTK_MPI_SERVER_PREFLAGS, this->MPIServerPreFlags);
-#endif
-#ifdef VTK_MPI_SERVER_POSTFLAGS
-  this->SeparateArguments(VTK_MPI_SERVER_POSTFLAGS, this->MPIServerPostFlags);
-#endif
-#ifdef VTK_MPI_SERVER_TD_PREFLAGS
-  this->SeparateArguments(VTK_MPI_SERVER_TD_PREFLAGS, this->TDServerPreFlags);
-#endif
-#ifdef VTK_MPI_SERVER_TD_POSTFLAGS
-  this->SeparateArguments(VTK_MPI_SERVER_TD_POSTFLAGS, this->TDServerPostFlags);
 #endif
 
 // For remote testing (via ssh)
@@ -259,16 +237,6 @@ int vtkSMTestDriver::ProcessCommandLine(int argc, char* argv[])
       this->ScriptExecutable.ArgEnd = FindLastExecutableArg(i + 2, argc, argv);
       fprintf(stderr, "Test Script.\n");
     }
-    if (strcmp(argv[i], "--test-tiled") == 0)
-    {
-      this->TestServer = 1;
-      this->TestTiledDisplay = 1;
-      this->TestTiledDisplayTDX = "-tdx=";
-      this->TestTiledDisplayTDX += argv[i + 1];
-      this->TestTiledDisplayTDY = "-tdy=";
-      this->TestTiledDisplayTDY += argv[i + 2];
-      fprintf(stderr, "Test Tiled Display.\n");
-    }
     if (strcmp(argv[i], "--test-multi-clients") == 0)
     {
       this->TestMultiClient = 1;
@@ -294,11 +262,6 @@ int vtkSMTestDriver::ProcessCommandLine(int argc, char* argv[])
       this->ReverseConnection = 1;
       fprintf(stderr, "Test reverse connection.\n");
     }
-    if (strcmp(argv[i], "--timeout") == 0)
-    {
-      this->TimeOut = atoi(argv[i + 1]);
-      fprintf(stderr, "The timeout was set to %f.\n", this->TimeOut);
-    }
     if (strncmp(argv[i], "--server-exit-timeout", strlen("--server-exit-timeout")) == 0)
     {
       this->ServerExitTimeOut = atoi(argv[i + 1]);
@@ -306,8 +269,7 @@ int vtkSMTestDriver::ProcessCommandLine(int argc, char* argv[])
     }
     if (strncmp(argv[i], "--server-preflags", 17) == 0)
     {
-      this->SeparateArguments(argv[i + 1], this->MPIServerPreFlags);
-      fprintf(stderr, "Extras server preflags were specified: %s\n", argv[i + 1]);
+      fprintf(stderr, "Server preflags are no longer supported.\n");
     }
     if (strncmp(argv[i], "--allow-errors", strlen("--allow-errors")) == 0)
     {
@@ -337,40 +299,11 @@ void vtkSMTestDriver::CreateCommandLine(std::vector<const char*>& commandLine, c
   if (this->MPIRun.size() && type != CLIENT)
   {
     commandLine.push_back(this->MPIRun.c_str());
-    if (!this->TestTiledDisplay)
-    {
-      for (unsigned int i = 0; i < this->MPIPreNumProcFlags.size(); ++i)
-      {
-        commandLine.push_back(this->MPIPreNumProcFlags[i].c_str());
-      }
-    }
     commandLine.push_back(this->MPINumProcessFlag.c_str());
     commandLine.push_back(numProc);
-    if (!this->TestTiledDisplay)
+    for (unsigned int i = 0; i < this->MPIPreFlags.size(); ++i)
     {
-      for (unsigned int i = 0; i < this->MPIPreFlags.size(); ++i)
-      {
-        commandLine.push_back(this->MPIPreFlags[i].c_str());
-      }
-      // If there is specific flags for the server to pass to mpirun, add them
-      if (type == SERVER || type == DATA_SERVER)
-      {
-        for (unsigned int i = 0; i < this->MPIServerPreFlags.size(); ++i)
-        {
-          commandLine.push_back(this->MPIServerPreFlags[i].c_str());
-        }
-      }
-    }
-    else ///  When tile display is enabled.
-    {
-      // If there is specific flags for the server to pass to mpirun, add them
-      if (type == SERVER || type == DATA_SERVER)
-      {
-        for (unsigned int i = 0; i < this->TDServerPreFlags.size(); ++i)
-        {
-          commandLine.push_back(this->TDServerPreFlags[i].c_str());
-        }
-      }
+      commandLine.push_back(this->MPIPreFlags[i].c_str());
     }
   }
 
@@ -382,7 +315,7 @@ void vtkSMTestDriver::CreateCommandLine(std::vector<const char*>& commandLine, c
       {
         commandLine.push_back(this->PVSSHFlags[i].c_str());
       }
-      // then the paraview intialization:
+      // then the paraview initialization:
       if (this->PVSetupScript.size())
       {
         commandLine.push_back(this->PVSetupScript.c_str());
@@ -392,13 +325,6 @@ void vtkSMTestDriver::CreateCommandLine(std::vector<const char*>& commandLine, c
   else
   {
     commandLine.push_back(paraView);
-    if (type == CLIENT)
-    {
-      for (unsigned int i = 0; i < this->ClientPostFlags.size(); ++i)
-      {
-        commandLine.push_back(this->ClientPostFlags[i].c_str());
-      }
-    }
 
     if (this->ReverseConnection && type != CLIENT)
     {
@@ -408,39 +334,9 @@ void vtkSMTestDriver::CreateCommandLine(std::vector<const char*>& commandLine, c
 #endif
     }
 
-    if (!this->TestTiledDisplay)
+    for (unsigned int i = 0; i < this->MPIPostFlags.size(); ++i)
     {
-      for (unsigned int i = 0; i < this->MPIPostFlags.size(); ++i)
-      {
-        commandLine.push_back(MPIPostFlags[i].c_str());
-      }
-      // If there is specific flags for the server to pass to mpirun, add them
-      if (type == SERVER || type == DATA_SERVER)
-      {
-        for (unsigned int i = 0; i < this->MPIServerPostFlags.size(); ++i)
-        {
-          commandLine.push_back(this->MPIServerPostFlags[i].c_str());
-        }
-      }
-    }
-    else
-    {
-      // If there is specific flags for the server to pass to mpirun, add them
-      if (type == SERVER || type == DATA_SERVER)
-      {
-        if (this->TDServerPreFlags.size() == 0)
-        {
-          commandLine.push_back(this->TestTiledDisplayTDX.c_str());
-          commandLine.push_back(this->TestTiledDisplayTDY.c_str());
-        }
-        else
-        {
-          for (unsigned int i = 0; i < this->TDServerPostFlags.size(); ++i)
-          {
-            commandLine.push_back(this->TDServerPostFlags[i].c_str());
-          }
-        }
-      }
+      commandLine.push_back(MPIPostFlags[i].c_str());
     }
 
     // remaining flags for the test
@@ -515,7 +411,7 @@ int vtkSMTestDriver::StartProcessAndWait(vtksysProcess* server, const char* name
   }
   if (foundWaiting)
   {
-    cerr << "vtkSMTestDriver: " << name << " sucessfully started.\n";
+    cerr << "vtkSMTestDriver: " << name << " successfully started.\n";
     return 1;
   }
   else
@@ -537,7 +433,7 @@ int vtkSMTestDriver::StartProcess(vtksysProcess* client, const char* name)
   vtksysProcess_Execute(client);
   if (vtksysProcess_GetState(client) == vtksysProcess_State_Executing)
   {
-    cerr << "vtkSMTestDriver: " << name << " sucessfully started.\n";
+    cerr << "vtkSMTestDriver: " << name << " successfully started.\n";
     return 1;
   }
   else
@@ -937,7 +833,7 @@ int vtkSMTestDriver::Main(int argc, char* argv[])
     {
       mpiError = 1;
     }
-    // If client has died, we wait for output from the server processess
+    // If client has died, we wait for output from the server processes
     // for this->ServerExitTimeOut, then we'll kill the servers, if needed.
     double timeout = (clientPipe) ? 0.1 : this->ServerExitTimeOut;
 
@@ -1068,7 +964,7 @@ int vtkSMTestDriver::Main(int argc, char* argv[])
   }
   if (mpiError)
   {
-    cerr << "vtkSMTestDriver: Error string found in ouput, vtkSMTestDriver returning " << mpiError
+    cerr << "vtkSMTestDriver: Error string found in output, vtkSMTestDriver returning " << mpiError
          << "\n";
     return mpiError;
   }

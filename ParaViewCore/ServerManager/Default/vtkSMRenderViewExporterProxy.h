@@ -32,26 +32,26 @@ class VTKPVSERVERMANAGERDEFAULT_EXPORT vtkSMRenderViewExporterProxy : public vtk
 public:
   static vtkSMRenderViewExporterProxy* New();
   vtkTypeMacro(vtkSMRenderViewExporterProxy, vtkSMExporterProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Exports the view.
    */
-  virtual void Write() VTK_OVERRIDE;
+  void Write() override;
 
   /**
    * Returns if the view can be exported.
    * Default implementation return true if the view is a render view.
    */
-  virtual bool CanExport(vtkSMProxy*) VTK_OVERRIDE;
+  bool CanExport(vtkSMProxy*) override;
 
 protected:
   vtkSMRenderViewExporterProxy();
-  ~vtkSMRenderViewExporterProxy();
+  ~vtkSMRenderViewExporterProxy() override;
 
 private:
-  vtkSMRenderViewExporterProxy(const vtkSMRenderViewExporterProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMRenderViewExporterProxy&) VTK_DELETE_FUNCTION;
+  vtkSMRenderViewExporterProxy(const vtkSMRenderViewExporterProxy&) = delete;
+  void operator=(const vtkSMRenderViewExporterProxy&) = delete;
 };
 
 #endif

@@ -32,18 +32,18 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkTimeStepProgressFilter : public vtkTab
 public:
   static vtkTimeStepProgressFilter* New();
   vtkTypeMacro(vtkTimeStepProgressFilter, vtkTableAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
 protected:
   vtkTimeStepProgressFilter();
-  ~vtkTimeStepProgressFilter();
+  ~vtkTimeStepProgressFilter() override;
 
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
-  virtual int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
+  int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
-  virtual int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   double TimeRange[2];
   double* TimeSteps;
@@ -51,8 +51,8 @@ protected:
   bool UseTimeRange;
 
 private:
-  vtkTimeStepProgressFilter(const vtkTimeStepProgressFilter&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkTimeStepProgressFilter&) VTK_DELETE_FUNCTION;
+  vtkTimeStepProgressFilter(const vtkTimeStepProgressFilter&) = delete;
+  void operator=(const vtkTimeStepProgressFilter&) = delete;
 };
 
 #endif

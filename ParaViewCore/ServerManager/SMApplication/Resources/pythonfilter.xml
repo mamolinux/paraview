@@ -15,9 +15,12 @@
                      to write expressions by defining certain variables. The
                      filter tries to assign each array to a variable of the
                      same name. If the name of the array is not a valid Python
-                     variable, it has to be accessed through a dictionary
-                     called arrays (i.e. arrays['array_name']). The points can
-                     be accessed using the points variable.</Documentation>
+                     variable, it may be accessed through a variable with a
+                     sanitized version of that array name consisting of only
+                     '_' and the alphanumeric characters in the name joined
+                     together with no spaces. Point coordinates from datasets
+                     that explicitly define them can be accessed using the variable
+                     named 'points'.</Documentation>
       <InputProperty clean_command="RemoveAllInputs"
                      command="AddInputConnection"
                      multiple_input="1"
@@ -41,12 +44,12 @@
                          default_values="0"
                          name="ArrayAssociation"
                          number_of_elements="1">
-        <EnumerationDomain name="enum">
-          <Entry text="Point Data"
-                 value="0" />
-          <Entry text="Cell Data"
-                 value="1" />
-        </EnumerationDomain>
+        <FieldDataDomain name="enum">
+          <RequiredProperties>
+            <Property function="Input"
+                      name="Input" />
+          </RequiredProperties>
+        </FieldDataDomain>
         <Documentation>This property controls the association of the output
         array as well as which arrays are defined as variables.</Documentation>
       </IntVectorProperty>
@@ -106,15 +109,15 @@ timestep.
                       name="Input" />
           </RequiredProperties>
         </ArrayListDomain>
-        <Documentation>Choose arrays that is going to be
-        displayed</Documentation>
+        <Documentation>Choose array that is going to be
+        displayed.</Documentation>
       </StringVectorProperty>
       <StringVectorProperty command="SetPrefix"
                             default_values="Value is: "
                             name="Prefix"
                             number_of_elements="1">
         <Documentation>Text that is used as a prefix to the field
-        value</Documentation>
+        value.</Documentation>
       </StringVectorProperty>
       <StringVectorProperty command="SetFormat"
                             default_values="%7.5g"
@@ -129,7 +132,7 @@ timestep.
                             name="Suffix"
                             number_of_elements="1">
         <Documentation>Text that is used as a suffix to the field
-        value</Documentation>
+        value.</Documentation>
       </StringVectorProperty>
       <Hints>
         <Visibility replace_input="0" />
@@ -142,7 +145,7 @@ timestep.
     <SourceProxy class="vtkAnnotateAttributeDataFilter"
                  label="Annotate Attribute Data"
                  name="AnnotateAttributeData">
-      <Documentation short_help="Adds a text annotation to a Rander View">
+      <Documentation short_help="Adds a text annotation to a Render View">
 This filter can be used to add a text annotation to a Render View (or
 similar) using a tuple from any attribute array (point/cell/field/row
 etc.) from a specific rank (when running in parallel). Use **ArrayName**
@@ -165,36 +168,27 @@ annotation text.
           <DataType value="vtkTable" />
         </DataTypeDomain>
         <InputArrayDomain attribute_type="any"
-                          name="input_array"
-                          number_of_components="1" />
+                          name="input_array" />
            <Documentation>
              Set the input of the filter. To avoid the complications/confusion when identifying
              elements in a composite dataset, this filter doesn't support composite datasets
              currently.
            </Documentation>
       </InputProperty>
-      <IntVectorProperty command="SetArrayAssociation"
-                         default_values="2"
-                         name="ArrayAssociation"
-                         number_of_elements="1">
-        <Documentation>Select the attribute to use to popular array names from.</Documentation>
-        <EnumerationDomain name="enum">
-          <Entry text="Point Data" value="0" />
-          <Entry text="Cell Data" value="1" />
-          <Entry text="Field Data" value="2" />
-          <Entry text="Row Data" value="6" />
-        </EnumerationDomain>
-      </IntVectorProperty>
-      <StringVectorProperty command="SetArrayName"
-                            name="ArrayName"
-                            number_of_elements="1">
-        <ArrayListDomain name="array_list">
+      <StringVectorProperty animateable="0"
+                            command="SetInputArrayToProcess"
+                            element_types="0 0 0 0 2"
+                            name="SelectInputArray"
+                            number_of_elements="5">
+        <ArrayListDomain attribute_type="Scalars"
+                         name="array_list">
           <RequiredProperties>
             <Property function="Input"
                       name="Input" />
           </RequiredProperties>
         </ArrayListDomain>
-        <Documentation>Choose arrays that is going to be displayed</Documentation>
+        <Documentation>This property indicates the name of the array from which
+        to obtain the annotation value.</Documentation>
       </StringVectorProperty>
       <IntVectorProperty name="ElementId"
                          command="SetElementId"
@@ -232,7 +226,8 @@ annotation text.
                  name="PythonAnnotation">
       <Documentation long_help="This filter evaluates a Python expression for a text annotation"
                      short_help="Evaluates a Python expression for a text annotation">
-                     This filter uses Python to calculate an expression. It
+                     This filter uses Python to calculate an expression and display
+                     the result as an annotation in the render view. It
                      depends heavily on the numpy and paraview.vtk modules. To
                      use the parallel functions, mpi4py is also necessary. The
                      expression is evaluated and the resulting scalar value or
@@ -242,11 +237,15 @@ annotation text.
                      to write expressions by defining certain variables. The
                      filter tries to assign each array to a variable of the
                      same name. If the name of the array is not a valid Python
-                     variable, it has to be accessed through a dictionary
-                     called arrays (i.e. arrays['array_name']).</Documentation>
+                     variable, it may be accessed through a variable with a
+                     sanitized version of that array name consisting of only
+                     '_' and the alphanumeric characters in the name joined
+                     together with no spaces. Point coordinates from datasets
+                     that explicitly define them can be accessed using the variable
+                     named 'points'.</Documentation>
       <InputProperty clean_command="RemoveAllInputs"
                      command="AddInputConnection"
-                     multiple_input="1"
+                     multiple_input="0"
                      name="Input">
         <ProxyGroupDomain name="groups">
           <Group name="sources" />
@@ -261,19 +260,20 @@ annotation text.
                          default_values="2"
                          name="ArrayAssociation"
                          number_of_elements="1">
-        <Documentation>Select the attribute to use to popular array names from.</Documentation>
-        <EnumerationDomain name="enum">
-          <Entry text="Point Data" value="0" />
-          <Entry text="Cell Data" value="1" />
-          <Entry text="Field Data" value="2" />
-          <Entry text="Row Data" value="6" />
-        </EnumerationDomain>
+        <Documentation>Select the attribute to use to populate array names.</Documentation>
+        <FieldDataDomain enable_field_data="1"
+                         name="enum">
+          <RequiredProperties>
+            <Property function="Input"
+                      name="Input" />
+          </RequiredProperties>
+        </FieldDataDomain>
       </IntVectorProperty>
       <StringVectorProperty command="SetExpression"
                             name="Expression"
                             number_of_elements="1">
         <Documentation>The Python expression evaluated during execution.
-        FieldData arrays are direclty available through their name. Set of
+        FieldData arrays are directly available through their name. Set of
         provided variables [input, t_value, t_steps, t_range, t_index,
         FieldData, PointData, CellData] (i.e.: "Momentum: (%f, %f, %f)" %
         (XMOM[t_index,0], YMOM[t_index,0], ZMOM[t_index,0]) )</Documentation>
@@ -355,6 +355,8 @@ annotation text.
                  value="19" />
           <!-- <Entry value="20" text="vtkGraph"/> -->
           <!-- <Entry value="21" text="vtkTree"/> -->
+          <Entry text="vtkMolecule"
+                 value="33" />
         </EnumerationDomain>
         <Documentation>The value of this property determines the dataset type
         for the output of the programmable filter.</Documentation>
@@ -480,6 +482,8 @@ annotation text.
                  value="19" />
           <!-- <Entry value="20" text="vtkGraph"/> -->
           <!-- <Entry value="21" text="vtkTree"/> -->
+          <Entry text="vtkMolecule"
+                 value="33" />
         </EnumerationDomain>
         <Documentation>The value of this property determines the dataset type
         for the output of the programmable source.</Documentation>
@@ -530,6 +534,38 @@ annotation text.
       </DoubleVectorProperty>
       <!-- End ProgrammableSource -->
     </SourceProxy>
+
+    <SourceProxy class="vtkPythonProgrammableFilter"
+                 label="Live Programmable Source"
+                 name="LiveProgrammableSource"
+                 base_proxygroup="sources"
+                 base_proxyname="ProgrammableSource">
+      <Documentation>
+        A programmable source that can produce new data autonomously.
+      </Documentation>
+      <StringVectorProperty command="SetCheckNeedsUpdateScript"
+                            label="Script (CheckNeedsUpdate)"
+                            name="CheckNeedsUpdateScript"
+                            number_of_elements="1">
+        <Hints>
+          <Widget type="multi_line" syntax="python" />
+        </Hints>
+        <Documentation>
+          Specify the script to use to check if the filter/source has new data.
+          This is only needed for "live" sources, that can cause data to be available
+          outside of ParaView.
+        </Documentation>
+      </StringVectorProperty>
+
+      <Property name="PauseLiveSource" panel_widget="pause_livesource">
+        <Documentation>
+          Pause live source.
+        </Documentation>
+      </Property>
+      <Hints>
+        <LiveSource />
+      </Hints>
+   </SourceProxy>
   </ProxyGroup>
   <!-- =================================================================== -->
   <ProxyGroup name="animation">

@@ -41,6 +41,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqItemViewSearchWidget.h"
 #include "pqLoadDataReaction.h"
 #include "pqOptions.h"
+#include "pqPresetGroupsManager.h"
 #include "pqPropertiesPanel.h"
 #include "pqQuickLaunchDialog.h"
 #include "pqSelectionManager.h"
@@ -48,7 +49,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqSpreadSheetViewModel.h"
 #include "vtkProcessModule.h"
 
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_ParaView_pqPython
 #include "pqPythonManager.h"
 #endif
 
@@ -59,10 +60,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QFileOpenEvent>
 #include <QList>
 #include <QShortcut>
-
-#if !defined(VTK_LEGACY_REMOVE)
-#include "pqSaveAnimationReaction.h"
-#endif
 
 //-----------------------------------------------------------------------------
 pqPVApplicationCore::pqPVApplicationCore(int& argc, char** argv, pqOptions* options)
@@ -76,8 +73,25 @@ pqPVApplicationCore::pqPVApplicationCore(int& argc, char** argv, pqOptions* opti
 
   pqApplicationCore::instance()->registerManager("SELECTION_MANAGER", this->SelectionManager);
 
+  pqPresetGroupsManager* presetGroupManager = new pqPresetGroupsManager(this);
+  QString groupString;
+  QFile groupsFile(":pqWidgets/pqPresetGroups.json");
+
+  if (!groupsFile.open(QIODevice::ReadOnly))
+  {
+    qWarning() << "Could not load preset group list.";
+  }
+  else
+  {
+    groupString = groupsFile.readAll();
+  }
+  groupsFile.close();
+
+  presetGroupManager->loadGroups(groupString);
+  pqApplicationCore::instance()->registerManager("PRESET_GROUP_MANAGER", presetGroupManager);
+
   this->PythonManager = 0;
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_ParaView_pqPython
   this->PythonManager = new pqPythonManager(this);
 
 // Ensure that whenever Python is initialized, we tell paraview.servermanager
@@ -86,9 +100,6 @@ pqPVApplicationCore::pqPVApplicationCore(int& argc, char** argv, pqOptions* opti
 
   QObject::connect(&pqActiveObjects::instance(), SIGNAL(serverChanged(pqServer*)),
     this->AnimationManager, SLOT(onActiveServerChanged(pqServer*)));
-
-  this->connect(this->AnimationManager, SIGNAL(deprecatedSaveAnimationCalled()),
-    SLOT(deprecatedSaveAnimationCalled()));
 }
 
 //-----------------------------------------------------------------------------
@@ -96,7 +107,7 @@ pqPVApplicationCore::~pqPVApplicationCore()
 {
   delete this->AnimationManager;
   delete this->SelectionManager;
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_ParaView_pqPython
   delete this->PythonManager;
 #endif
 }
@@ -184,7 +195,7 @@ pqAnimationManager* pqPVApplicationCore::animationManager() const
 //-----------------------------------------------------------------------------
 pqPythonManager* pqPVApplicationCore::pythonManager() const
 {
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_ParaView_pqPython
   return this->PythonManager;
 #else
   return 0;
@@ -212,13 +223,16 @@ bool pqPVApplicationCore::eventFilter(QObject* obj, QEvent* event_)
       QList<QString> files;
       files.append(fileEvent->file());
 
-      // By default we always update the options
-      this->Options->SetParaViewDataName(files[0].toLocal8Bit().data());
-
       // If the application is already started just load the data
       if (vtkProcessModule::GetProcessModule()->GetSession())
       {
         pqLoadDataReaction::loadData(files);
+      }
+      else
+      {
+        // If the application has not yet started, treat it as a --data argument
+        // to be processed after the application starts.
+        this->Options->SetParaViewDataName(files[0].toLocal8Bit().data());
       }
     }
     return false;
@@ -233,7 +247,7 @@ bool pqPVApplicationCore::eventFilter(QObject* obj, QEvent* event_)
 //-----------------------------------------------------------------------------
 void pqPVApplicationCore::loadStateFromPythonFile(const QString& filename, pqServer* server)
 {
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_ParaView_pqPython
   pqPythonManager* pythonMgr = this->pythonManager();
   this->clearViewsForLoadingState(server);
   // comment in pqApplicationCore says this->LoadingState is unreliable, but it is still
@@ -246,13 +260,5 @@ void pqPVApplicationCore::loadStateFromPythonFile(const QString& filename, pqSer
   (void)filename;
   (void)server;
   qCritical() << "Cannot load a python state file since ParaView was not built with Python.";
-#endif
-}
-
-//-----------------------------------------------------------------------------
-void pqPVApplicationCore::deprecatedSaveAnimationCalled()
-{
-#if !defined(VTK_LEGACY_REMOVE)
-  pqSaveAnimationReaction::saveAnimation();
 #endif
 }

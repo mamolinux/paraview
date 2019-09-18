@@ -33,7 +33,7 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkPVUpdateSuppressor : public vtkDataO
 {
 public:
   vtkTypeMacro(vtkPVUpdateSuppressor, vtkDataObjectAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Construct with user-specified implicit function.
@@ -48,7 +48,7 @@ public:
   //@{
   /**
    * Get/Set if the update suppressor is enabled. If the update suppressor
-   * is not enabled, it won't supress any updates. Enabled by default.
+   * is not enabled, it won't suppress any updates. Enabled by default.
    */
   void SetEnabled(bool);
   vtkGetMacro(Enabled, bool);
@@ -64,23 +64,23 @@ public:
 
 protected:
   vtkPVUpdateSuppressor();
-  ~vtkPVUpdateSuppressor();
+  ~vtkPVUpdateSuppressor() override;
 
   int RequestDataObject(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+    vtkInformationVector* outputVector) override;
   int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+    vtkInformationVector* outputVector) override;
 
   vtkTimeStamp ForcedUpdateTimeStamp;
 
   bool Enabled;
 
   // Create a default executive.
-  virtual vtkExecutive* CreateDefaultExecutive() VTK_OVERRIDE;
+  vtkExecutive* CreateDefaultExecutive() override;
 
 private:
-  vtkPVUpdateSuppressor(const vtkPVUpdateSuppressor&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVUpdateSuppressor&) VTK_DELETE_FUNCTION;
+  vtkPVUpdateSuppressor(const vtkPVUpdateSuppressor&) = delete;
+  void operator=(const vtkPVUpdateSuppressor&) = delete;
 };
 
 #endif

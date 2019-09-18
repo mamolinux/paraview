@@ -38,8 +38,7 @@ void vtkSMViewResolutionDomain::Update(vtkSMProperty*)
   vtkSMProperty* viewProperty = this->GetRequiredProperty("View");
 
   int resolution[2] = { 0, 0 };
-
-  if (useLayoutProperty != NULL && vtkSMUncheckedPropertyHelper(useLayoutProperty).GetAsInt() != 0)
+  if (useLayoutProperty && vtkSMUncheckedPropertyHelper(useLayoutProperty).GetAsInt() != 0)
   {
     this->GetLayoutResolution(vtkSMViewLayoutProxy::SafeDownCast(
                                 vtkSMUncheckedPropertyHelper(layoutProperty).GetAsProxy(0)),
@@ -66,10 +65,14 @@ void vtkSMViewResolutionDomain::GetLayoutResolution(vtkSMViewLayoutProxy* layout
 {
   if (layout)
   {
-    int extents[4];
-    layout->GetLayoutExtent(extents);
-    resolution[0] = extents[1] - extents[0] + 1;
-    resolution[1] = extents[3] - extents[2] + 1;
+    // for layout size, prefer preview mode size, if non-empty.
+    vtkSMUncheckedPropertyHelper(layout, "PreviewMode").Get(resolution, 2);
+    if (resolution[0] == 0 || resolution[1] == 0)
+    {
+      auto size = layout->GetSize();
+      resolution[0] = size[0];
+      resolution[1] = size[1];
+    }
   }
 }
 

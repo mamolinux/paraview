@@ -47,7 +47,8 @@
     { "name":"vtkPVClientServerCoreCore",
       "path":"ParaViewCore/ClientServerCore/Core",
       "include":[
-        { "class":"vtkPVExtractSelection" }
+        { "class":"vtkPVExtractSelection" },
+        { "class":"vtkPythonSelector" }
       ],
       "patches":[
         { "path": "ClientServerCore-restore-extraction.patch",
@@ -57,10 +58,21 @@
       "cswrap":true,
       "pythonwrap":true
     },
+    { "name":"vtkFiltersCore",
+      "path":"VTK/Filters/Core",
+      "include":[
+        { "class":"vtkIdFilter" },
+        { "class":"vtkTriangleFilter" }
+      ],
+      "cswrap":true,
+      "pythonwrap":true
+    },
     { "name":"vtkFiltersExtraction",
       "path":"VTK/Filters/Extraction",
       "include":[
+        { "class":"vtkBlockSelector" },
         { "class":"vtkConvertSelection" },
+        { "class":"vtkExtractBlock" },
         { "class":"vtkExtractCells" },
         { "class":"vtkExtractSelectedBlock" },
         { "class":"vtkExtractSelectedIds" },
@@ -68,7 +80,11 @@
         { "class":"vtkExtractSelectedThresholds" },
         { "class":"vtkExtractSelectedRows" },
         { "class":"vtkExtractSelection" },
-        { "class":"vtkProbeSelectedLocations" }
+        { "class":"vtkFrustumSelector" },
+        { "class":"vtkLocationSelector" },
+        { "class":"vtkProbeSelectedLocations" },
+        { "class":"vtkSelector" },
+        { "class":"vtkValueSelector" }
       ],
       "cswrap":true,
       "pythonwrap":true
@@ -79,6 +95,7 @@
         { "path":"module.cmake" },
         { "class":"vtkDataSetSurfaceFilter" },
         { "class":"vtkStructuredGridGeometryFilter" },
+        { "class":"vtkRectilinearGridGeometryFilter" },
         { "class":"vtkUnstructuredGridGeometryFilter" }
       ],
       "replace":[
@@ -90,7 +107,9 @@
     { "name": "vtkFiltersParallel",
       "path": "VTK/Filters/Parallel",
       "include": [
-        { "class": "vtkAggregateDataSetFilter" }
+        { "class": "vtkAggregateDataSetFilter" },
+        { "class": "vtkIntegrateAttributes" },
+        { "class": "vtkPCellDataToPointData" }
       ],
       "replace": [
         { "path": "VTK/Filters/Parallel/module.cmake" },
@@ -120,13 +139,27 @@
     { "name":"vtkFiltersGeneral",
       "path":"VTK/Filters/General",
       "include":[
+        { "class":"vtkDataSetTriangleFilter" },
         { "class":"vtkExtractSelectedFrustum" },
         { "class":"vtkExtractSelectionBase" },
+        { "class":"vtkGradientFilter" },
         { "class":"vtkImageDataToPointSet" },
         { "class":"vtkRectilinearGridToPointSet" },
         { "class":"vtkTransformFilter" },
         { "class":"vtkWarpScalar" },
         { "class":"vtkWarpVector" }
+      ],
+      "cswrap":true,
+      "pythonwrap":true
+    },
+    { "name":"vtkPVVTKExtensionsDefault",
+      "path":"ParaViewCore/VTKExtensions/Default",
+      "include":[
+        { "class":"vtkPVGlyphFilter" },
+        { "class":"vtkPVGlyphFilterLegacy" }
+      ],
+      "replace":[
+        { "path":"ParaViewCore/VTKExtensions/Default/module.cmake" }
       ],
       "cswrap":true,
       "pythonwrap":true
@@ -137,7 +170,6 @@
         { "class":"vtkAttributeDataReductionFilter" },
         { "class":"vtkExtractHistogram" },
         { "class":"vtkFileSeriesWriter" },
-        { "class":"vtkIntegrateAttributes" },
         { "class":"vtkParallelSerialWriter" },
         { "class":"vtkPExtractHistogram" },
         { "class":"vtkPVNullSource" },
@@ -201,14 +233,15 @@
         { "path": "vtkXMLOffsetsManager.h" },
         { "path": "vtkXMLReaderVersion.h" },
         { "class": "vtkXMLCompositeDataWriter" },
-        { "class": "vtkXMLDataSetWriter" },
-        { "class": "vtkXMLHyperOctreeWriter" },
+        { "class": "vtkXMLDataObjectWriter" },
+        { "class": "vtkXMLHyperTreeGridWriter" },
         { "class": "vtkXMLImageDataWriter" },
         { "class": "vtkXMLMultiBlockDataWriter" },
         { "class": "vtkXMLPolyDataWriter" },
         { "class": "vtkXMLRectilinearGridWriter" },
         { "class": "vtkXMLStructuredDataWriter" },
         { "class": "vtkXMLStructuredGridWriter" },
+        { "class": "vtkXMLTableWriter" },
         { "class": "vtkXMLUnstructuredDataWriter" },
         { "class": "vtkXMLUnstructuredGridWriter" },
         { "class": "vtkXMLWriter" }
@@ -225,6 +258,7 @@
       "include": [
         { "path": "module.cmake" },
         { "class": "vtkXMLPDataWriter" },
+        { "class": "vtkXMLPDataObjectWriter" },
         { "class": "vtkXMLPImageDataWriter" },
         { "class": "vtkXMLPMultiBlockDataWriter" },
         { "class": "vtkXMLPPolyDataWriter" },
@@ -244,13 +278,21 @@
   "proxies":[
     { "path":"ParaViewCore/ServerManager/SMApplication/Resources/filters.xml",
       "proxies":[
-        "PVExtractSelection",
+        "AggregateDataSet",
+        "AppendReductionFilter",
+        "CellDataToPointData",
+        "DataSetSurfaceFilter",
+        "ExtractBlock",
         "ExtractHistogram",
         "Glyph",
-        "WarpScalar",
-        "WarpVector",
+        "GlyphLegacy",
+        "ImageDataToPointSet",
         "IntegrateAttributes",
-        "DataSetSurfaceFilter"
+        "PVExtractSelection",
+        "RectilinearGridToPointSet",
+        "TransformFilter",
+        "WarpScalar",
+        "WarpVector"
       ]
     },
     { "path":"ParaViewCore/ServerManager/SMApplication/Resources/utilities.xml",
@@ -278,7 +320,7 @@
     },
     { "path":"ParaViewCore/ServerManager/SMApplication/Resources/writers.xml",
       "proxies":[
-        "XMLDataSetWriter",
+        "XMLDataObjectWriter",
         "XMLMultiBlockDataWriter",
         "XMLPImageDataWriter",
         "XMLPPolyDataWriter",
@@ -291,7 +333,7 @@
       "proxies":[
         "FileSeriesWriter",
         "ParallelFileSeriesWriter",
-        "XMLDataSetWriterCore",
+        "XMLDataObjectWriterCore",
         "XMLPDataSetWriterCore",
         "XMLPImageDataWriterCore",
         "XMLPMultiBlockDataWriterCore",

@@ -49,13 +49,13 @@ public:
   static bool TestInternalClasses();
   static vtkSortedTableStreamer* New();
   vtkTypeMacro(vtkSortedTableStreamer, vtkTableAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
   //@}
 
   /**
    * Only one input which is the table to sort
    */
-  int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
 
   //@{
   /**
@@ -75,7 +75,7 @@ public:
 
   //@{
   /**
-   * Choose on which colum the sort operation should occurs
+   * Choose on which column the sort operation should occur
    */
   vtkGetMacro(SelectedComponent, int);
   vtkSetMacro(SelectedComponent, int);
@@ -90,7 +90,7 @@ public:
   //@}
 
   /**
-   * Choose on which colum the sort operation should occurs
+   * Choose on which column the sort operation should occur
    */
   const char* GetColumnNameToSort();
 
@@ -103,16 +103,16 @@ public:
 
 protected:
   vtkSortedTableStreamer();
-  ~vtkSortedTableStreamer();
+  ~vtkSortedTableStreamer() override;
 
-  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   void CreateInternalIfNeeded(vtkTable* input, vtkDataArray* data);
   vtkDataArray* GetDataArrayToProcess(vtkTable* input);
 
   //@{
   /**
-   * Choose on which colum the sort operation should occurs
+   * Choose on which column the sort operation should occur
    */
   vtkGetStringMacro(ColumnToSort);
   vtkSetStringMacro(ColumnToSort);
@@ -127,8 +127,8 @@ protected:
   int InvertOrder;
 
 private:
-  vtkSortedTableStreamer(const vtkSortedTableStreamer&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSortedTableStreamer&) VTK_DELETE_FUNCTION;
+  vtkSortedTableStreamer(const vtkSortedTableStreamer&) = delete;
+  void operator=(const vtkSortedTableStreamer&) = delete;
 };
 
 #endif

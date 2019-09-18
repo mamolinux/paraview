@@ -29,12 +29,11 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#include "vtkPVConfig.h"
 #ifdef PARAVIEW_ENABLE_PYTHON
-extern "C" {
-void vtkPVInitializePythonModules();
-}
+#include "pvpythonmodules.h"
 #endif
+
+#include "vtkPVConfig.h"
 
 #include "ParaViewMainWindow.h"
 #include "ui_ParaViewMainWindow.h"
@@ -43,7 +42,7 @@ void vtkPVInitializePythonModules();
 #include "pqApplicationCore.h"
 #include "pqCoreUtilities.h"
 #include "pqDeleteReaction.h"
-#include "pqLoadDataReaction.h"
+#include "pqMainWindowEventManager.h"
 #include "pqOptions.h"
 #include "pqParaViewBehaviors.h"
 #include "pqParaViewMenuBuilders.h"
@@ -56,10 +55,7 @@ void vtkPVInitializePythonModules();
 #include "vtkPVPlugin.h"
 #include "vtkProcessModule.h"
 #include "vtkSMSettings.h"
-
-#ifndef BUILD_SHARED_LIBS
-#include "pvStaticPluginsInit.h"
-#endif
+#include "vtksys/SystemTools.hxx"
 
 #ifdef PARAVIEW_USE_QTHELP
 #include "pqHelpReaction.h"
@@ -68,16 +64,17 @@ void vtkPVInitializePythonModules();
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QMessageBox>
-#include <QMimeData>
 #include <QTextCodec>
-#include <QUrl>
+#include <QtDebug>
 
 #ifdef PARAVIEW_ENABLE_EMBEDDED_DOCUMENTATION
 #include "ParaViewDocumentationInitializer.h"
 #endif
 
 #ifdef PARAVIEW_ENABLE_PYTHON
+#include "pqExportInspector.h"
 #include "pqPythonDebugLeaksView.h"
+#include "pqPythonShell.h"
 typedef pqPythonDebugLeaksView DebugLeaksViewType;
 #else
 #include "vtkQtDebugLeaksView.h"
@@ -89,6 +86,7 @@ class ParaViewMainWindow::pqInternals : public Ui::pqClientMainWindow
 public:
   bool FirstShow;
   int CurrentGUIFontSize;
+  QFont DefaultApplicationFont; // will be initialized to default app font in constructor.
   pqTimer UpdateFontSizeTimer;
   pqInternals()
     : FirstShow(true)
@@ -102,33 +100,47 @@ public:
 //-----------------------------------------------------------------------------
 ParaViewMainWindow::ParaViewMainWindow()
 {
-#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-  // force the use of UTF-8 text codec (Latin1 is default with Qt 4.8)
-  // this is important for support of accentuated paths.
-  QTextCodec::setCodecForCStrings(QTextCodec::codecForName("UTF-8"));
-#endif
-
   // the debug leaks view should be constructed as early as possible
   // so that it can monitor vtk objects created at application startup.
-  if (getenv("PV_DEBUG_LEAKS_VIEW"))
+  DebugLeaksViewType* leaksView = nullptr;
+  if (vtksys::SystemTools::GetEnv("PV_DEBUG_LEAKS_VIEW"))
   {
-    vtkQtDebugLeaksView* leaksView = new DebugLeaksViewType(this);
+    leaksView = new DebugLeaksViewType(this);
     leaksView->setWindowFlags(Qt::Window);
     leaksView->show();
   }
 
 #ifdef PARAVIEW_ENABLE_PYTHON
-  vtkPVInitializePythonModules();
+  pvpythonmodules_load();
 #endif
 
 #ifdef PARAVIEW_ENABLE_EMBEDDED_DOCUMENTATION
   // init the ParaView embedded documentation.
-  PARAVIEW_DOCUMENTATION_INIT();
+  paraview_documentation_initialize();
 #endif
 
   this->Internals = new pqInternals();
   this->Internals->setupUi(this);
   this->Internals->outputWidgetDock->hide();
+  this->Internals->pythonShellDock->hide();
+#ifdef PARAVIEW_ENABLE_PYTHON
+  pqPythonShell* shell = new pqPythonShell(this);
+  shell->setObjectName("pythonShell");
+  this->Internals->pythonShellDock->setWidget(shell);
+  if (leaksView)
+  {
+    leaksView->setShell(shell);
+  }
+#endif
+
+#ifdef PARAVIEW_ENABLE_PYTHON
+  pqExportInspector* catalystInspector = new pqExportInspector(this);
+  this->Internals->catalystInspectorDock->setWidget(catalystInspector);
+  this->Internals->catalystInspectorDock->hide();
+#else
+  delete this->Internals->catalystInspectorDock;
+  this->Internals->catalystInspectorDock = nullptr;
+#endif
 
   // show output widget if we received an error message.
   this->connect(this->Internals->outputWidget, SIGNAL(messageDisplayed(const QString&, int)),
@@ -147,6 +159,7 @@ ParaViewMainWindow::ParaViewMainWindow()
     this->Internals->colorMapEditorDock, this->Internals->comparativePanelDock);
   this->tabifyDockWidget(
     this->Internals->colorMapEditorDock, this->Internals->collaborationPanelDock);
+  this->tabifyDockWidget(this->Internals->colorMapEditorDock, this->Internals->lightInspectorDock);
 
   this->Internals->selectionDisplayDock->hide();
   this->Internals->animationViewDock->hide();
@@ -157,9 +170,11 @@ ParaViewMainWindow::ParaViewMainWindow()
   this->Internals->multiBlockInspectorDock->hide();
   this->Internals->colorMapEditorDock->hide();
   this->Internals->timeInspectorDock->hide();
+  this->Internals->lightInspectorDock->hide();
 
   this->tabifyDockWidget(this->Internals->animationViewDock, this->Internals->statisticsDock);
   this->tabifyDockWidget(this->Internals->animationViewDock, this->Internals->outputWidgetDock);
+  this->tabifyDockWidget(this->Internals->animationViewDock, this->Internals->pythonShellDock);
 
   // setup properties dock
   this->tabifyDockWidget(this->Internals->propertiesDock, this->Internals->viewPropertiesDock);
@@ -238,7 +253,8 @@ ParaViewMainWindow::ParaViewMainWindow()
 
   // Populate application menus with actions.
   pqParaViewMenuBuilders::buildFileMenu(*this->Internals->menu_File);
-  pqParaViewMenuBuilders::buildEditMenu(*this->Internals->menu_Edit);
+  pqParaViewMenuBuilders::buildEditMenu(
+    *this->Internals->menu_Edit, this->Internals->propertiesPanel);
 
   // Populate sources menu.
   pqParaViewMenuBuilders::buildSourcesMenu(*this->Internals->menuSources, this);
@@ -250,10 +266,12 @@ ParaViewMainWindow::ParaViewMainWindow()
   pqParaViewMenuBuilders::buildToolsMenu(*this->Internals->menuTools);
 
   // Populate Catalyst menu.
-  pqParaViewMenuBuilders::buildCatalystMenu(*this->Internals->menu_Catalyst);
+  pqParaViewMenuBuilders::buildCatalystMenu(
+    *this->Internals->menu_Catalyst, this->Internals->catalystInspectorDock);
 
   // setup the context menu for the pipeline browser.
-  pqParaViewMenuBuilders::buildPipelineBrowserContextMenu(*this->Internals->pipelineBrowser);
+  pqParaViewMenuBuilders::buildPipelineBrowserContextMenu(
+    *this->Internals->pipelineBrowser->contextMenu());
 
   pqParaViewMenuBuilders::buildToolbars(*this);
 
@@ -289,40 +307,20 @@ void ParaViewMainWindow::showHelpForProxy(const QString& groupname, const QStrin
 //-----------------------------------------------------------------------------
 void ParaViewMainWindow::dragEnterEvent(QDragEnterEvent* evt)
 {
-  evt->acceptProposedAction();
+  pqApplicationCore::instance()->getMainWindowEventManager()->dragEnterEvent(evt);
 }
 
 //-----------------------------------------------------------------------------
 void ParaViewMainWindow::dropEvent(QDropEvent* evt)
 {
-  QList<QUrl> urls = evt->mimeData()->urls();
-  if (urls.isEmpty())
-  {
-    return;
-  }
-
-  QList<QString> files;
-
-  foreach (QUrl url, urls)
-  {
-    if (!url.toLocalFile().isEmpty())
-    {
-      files.append(url.toLocalFile());
-    }
-  }
-
-  // If we have no file we return
-  if (files.empty() || files.first().isEmpty())
-  {
-    return;
-  }
-  pqLoadDataReaction::loadData(files);
+  pqApplicationCore::instance()->getMainWindowEventManager()->dropEvent(evt);
 }
 
 //-----------------------------------------------------------------------------
 void ParaViewMainWindow::showEvent(QShowEvent* evt)
 {
   this->Superclass::showEvent(evt);
+
   if (this->Internals->FirstShow)
   {
     this->Internals->FirstShow = false;
@@ -337,22 +335,14 @@ void ParaViewMainWindow::showEvent(QShowEvent* evt)
       this->updateFontSize();
     }
   }
+
+  pqApplicationCore::instance()->getMainWindowEventManager()->showEvent(evt);
 }
 
 //-----------------------------------------------------------------------------
 void ParaViewMainWindow::closeEvent(QCloseEvent* evt)
 {
-  pqApplicationCore* core = pqApplicationCore::instance();
-  if (core->settings()->value("GeneralSettings.ShowSaveStateOnExit", false).toBool())
-  {
-    if (QMessageBox::question(this, "Exit ParaView?",
-          "Do you want to save the state before exiting ParaView?",
-          QMessageBox::Save | QMessageBox::Discard) == QMessageBox::Save)
-    {
-      pqSaveStateReaction::saveState();
-    }
-  }
-  evt->accept();
+  pqApplicationCore::instance()->getMainWindowEventManager()->closeEvent(evt);
 }
 
 //-----------------------------------------------------------------------------
@@ -365,28 +355,42 @@ void ParaViewMainWindow::showWelcomeDialog()
 //-----------------------------------------------------------------------------
 void ParaViewMainWindow::updateFontSize()
 {
+  auto& internals = *this->Internals;
   vtkPVGeneralSettings* gsSettings = vtkPVGeneralSettings::GetInstance();
-  bool overrideFontSize = gsSettings->GetGUIOverrideFont();
-  int fontSize = overrideFontSize ? gsSettings->GetGUIFontSize() : 0;
-  if (this->Internals->CurrentGUIFontSize != fontSize)
+  int fontSize = internals.DefaultApplicationFont.pointSize();
+  if (gsSettings->GetGUIOverrideFont() && gsSettings->GetGUIFontSize() > 0)
   {
-    if (fontSize > 0) // note vtkPVGeneralSettings clamps it to [8, INT_MAX)
-    {
-      this->setStyleSheet(QString("* { font-size: %1pt }").arg(fontSize));
-    }
-    else
-    {
-      this->setStyleSheet(QString());
-    }
+    fontSize = gsSettings->GetGUIFontSize();
+  }
+  if (fontSize <= 0)
+  {
+    qDebug() << "Ignoring invalid font size: " << fontSize;
+    return;
+  }
+
+  if (internals.CurrentGUIFontSize != fontSize)
+  {
+    QFont newFont = this->font();
+    newFont.setPointSize(fontSize);
+    this->setFont(newFont);
     this->Internals->CurrentGUIFontSize = fontSize;
   }
+
+// Console font size
+#ifdef PARAVIEW_ENABLE_PYTHON
+  pqPythonShell* shell = qobject_cast<pqPythonShell*>(this->Internals->pythonShellDock->widget());
+  shell->setFontSize(fontSize);
+#endif
+  pqOutputWidget* outputWidget =
+    qobject_cast<pqOutputWidget*>(this->Internals->outputWidgetDock->widget());
+  outputWidget->setFontSize(fontSize);
 }
 
 //-----------------------------------------------------------------------------
 void ParaViewMainWindow::handleMessage(const QString&, int type)
 {
   QDockWidget* dock = this->Internals->outputWidgetDock;
-  if (!dock->isVisible() && (type == pqOutputWidget::ERROR || type == pqOutputWidget::WARNING))
+  if (!dock->isVisible() && (type == QtCriticalMsg || type == QtFatalMsg || type == QtWarningMsg))
   {
     // if dock is not visible, we always pop it up as a floating dialog. This
     // avoids causing re-renders which may cause more errors and more confusion.

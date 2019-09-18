@@ -14,12 +14,6 @@ PURPOSE.  See the above copyright notice for more information.
 =========================================================================*/
 #include "vtkPVConfig.h"
 
-#ifdef PARAVIEW_ENABLE_PYTHON
-extern "C" {
-void vtkPVInitializePythonModules();
-}
-#endif
-
 #include "vtkInitializationHelper.h"
 #include "vtkMultiProcessController.h"
 #include "vtkNetworkAccessManager.h"
@@ -27,9 +21,11 @@ void vtkPVInitializePythonModules();
 #include "vtkPVSessionServer.h"
 #include "vtkProcessModule.h"
 
-#ifndef BUILD_SHARED_LIBS
-#include "pvStaticPluginsInit.h"
+#ifdef PARAVIEW_ENABLE_PYTHON
+#include "pvpythonmodules.h"
 #endif
+
+#include "paraview_plugins.h"
 
 static bool RealMain(int argc, char* argv[], vtkProcessModule::ProcessTypes type)
 {
@@ -51,19 +47,19 @@ static bool RealMain(int argc, char* argv[], vtkProcessModule::ProcessTypes type
 #ifdef PARAVIEW_ENABLE_PYTHON
   // register callback to initialize modules statically. The callback is
   // empty when BUILD_SHARED_LIBS is ON.
-  vtkPVInitializePythonModules();
+  pvpythonmodules_load();
 #endif
 
-#ifndef BUILD_SHARED_LIBS
   // load static plugins
-  paraview_static_plugins_init();
-#endif
+  paraview_plugins_initialize();
 
   vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
   vtkMultiProcessController* controller = pm->GetGlobalController();
 
   vtkPVSessionServer* session = vtkPVSessionServer::New();
   session->SetMultipleConnection(options->GetMultiClientMode() != 0);
+  session->SetDisableFurtherConnections(options->GetDisableFurtherConnections() != 0);
+
   int process_id = controller->GetLocalProcessId();
   if (process_id == 0)
   {

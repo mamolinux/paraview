@@ -18,6 +18,7 @@
 #include "vtkCellData.h"
 #include "vtkColorTransferFunction.h"
 #include "vtkCommand.h"
+#include "vtkContourValues.h"
 #include "vtkExtentTranslator.h"
 #include "vtkImageData.h"
 #include "vtkInformation.h"
@@ -129,6 +130,9 @@ vtkImageVolumeRepresentation::vtkImageVolumeRepresentation()
   this->Spacing[0] = this->Spacing[1] = this->Spacing[2] = 0;
   this->WholeExtent[0] = this->WholeExtent[2] = this->WholeExtent[4] = 0;
   this->WholeExtent[1] = this->WholeExtent[3] = this->WholeExtent[5] = -1;
+
+  this->MapScalars = true;
+  this->MultiComponentsMapping = false;
 }
 
 //----------------------------------------------------------------------------
@@ -194,19 +198,6 @@ int vtkImageVolumeRepresentation::ProcessViewRequest(
   }
   return 1;
 }
-
-//----------------------------------------------------------------------------
-#ifndef VTK_LEGACY_REMOVE
-void vtkImageVolumeRepresentation::PassOrderedCompositingInformation(
-  vtkPVDataRepresentation* vtkNotUsed(self), vtkInformation* vtkNotUsed(inInfo))
-{
-  vtkGenericWarningMacro(
-    "vtkImageVolumeRepresentation::PassOrderedCompositingInformation was deprecated in "
-    "ParaView 5.0 and will be removed in a future version. Change your representation "
-    "to cache information about image and then pass to "
-    "vtkPVRenderView::SetOrderedCompositingInformation() directly.");
-}
-#endif
 
 //----------------------------------------------------------------------------
 int vtkImageVolumeRepresentation::RequestData(
@@ -352,19 +343,39 @@ void vtkImageVolumeRepresentation::UpdateMapperParameters()
   // this is necessary since volume mappers don't like empty arrays.
   this->Actor->SetVisibility(colorArrayName != NULL && colorArrayName[0] != 0);
 
-#ifdef VTKGL2
   if (this->Property)
   {
+    if (this->MapScalars)
+    {
+      if (this->MultiComponentsMapping)
+      {
+        this->Property->SetIndependentComponents(false);
+      }
+      else
+      {
+        this->Property->SetIndependentComponents(true);
+      }
+    }
+    else
+    {
+      this->Property->SetIndependentComponents(false);
+    }
+
     // Update the mapper's vector mode
     vtkColorTransferFunction* ctf = this->Property->GetRGBTransferFunction(0);
 
-    int const mode = ctf->GetVectorMode();
-    int const comp = ctf->GetVectorComponent();
+    // When vtkScalarsToColors::MAGNITUDE mode is active, vtkSmartVolumeMapper
+    // uses an internally generated (single-component) dataset.  However,
+    // unchecking MapScalars (e.g. IndependentComponents == 0) requires 2C or 4C
+    // data. In that case, vtkScalarsToColors::COMPONENT is forced in order to
+    // make vtkSmartVolumeMapper use the original multiple-component dataset.
+    int const indep = this->Property->GetIndependentComponents();
+    int const mode = indep ? ctf->GetVectorMode() : vtkScalarsToColors::COMPONENT;
+    int const comp = indep ? ctf->GetVectorComponent() : 0;
 
     this->VolumeMapper->SetVectorMode(mode);
     this->VolumeMapper->SetVectorComponent(comp);
   }
-#endif
 }
 
 //----------------------------------------------------------------------------
@@ -468,13 +479,44 @@ void vtkImageVolumeRepresentation::SetShade(bool val)
 }
 
 //----------------------------------------------------------------------------
-void vtkImageVolumeRepresentation::SetIndependantComponents(bool val)
+void vtkImageVolumeRepresentation::SetMapScalars(bool val)
 {
-  this->Property->SetIndependentComponents(val);
+  this->MapScalars = val;
+  // the value is passed on to the vtkVolumeProperty in UpdateMapperParameters
+  // since SetMapScalars and SetMultiComponentsMapping both control the same
+  // vtkVolumeProperty ivar i.e. IndependentComponents.
+}
+
+//----------------------------------------------------------------------------
+void vtkImageVolumeRepresentation::SetMultiComponentsMapping(bool val)
+{
+  this->MultiComponentsMapping = val;
+  // the value is passed on to the vtkVolumeProperty in UpdateMapperParameters
+  // since SetMapScalars and SetMultiComponentsMapping both control the same
+  // vtkVolumeProperty ivar i.e. IndependentComponents.
 }
 
 //----------------------------------------------------------------------------
 void vtkImageVolumeRepresentation::SetRequestedRenderMode(int mode)
 {
   this->VolumeMapper->SetRequestedRenderMode(mode);
+}
+
+//----------------------------------------------------------------------------
+void vtkImageVolumeRepresentation::SetShowIsosurfaces(int show)
+{
+  this->VolumeMapper->SetBlendMode(
+    show ? vtkVolumeMapper::ISOSURFACE_BLEND : vtkVolumeMapper::COMPOSITE_BLEND);
+}
+
+//----------------------------------------------------------------------------
+void vtkImageVolumeRepresentation::SetIsosurfaceValue(int i, double value)
+{
+  this->Property->GetIsoSurfaceValues()->SetValue(i, value);
+}
+
+//----------------------------------------------------------------------------
+void vtkImageVolumeRepresentation::SetNumberOfIsosurfaces(int number)
+{
+  this->Property->GetIsoSurfaceValues()->SetNumberOfContours(number);
 }

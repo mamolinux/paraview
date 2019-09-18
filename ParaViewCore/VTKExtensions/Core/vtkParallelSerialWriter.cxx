@@ -20,6 +20,7 @@
 #include "vtkCompositeDataIterator.h"
 #include "vtkCompositeDataSet.h"
 #include "vtkDataSet.h"
+#include "vtkFileSeriesWriter.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkMultiProcessController.h"
@@ -28,6 +29,8 @@
 #include "vtkSmartPointer.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
+#include <algorithm>
+#include <cassert>
 #include <sstream>
 #include <string>
 #include <vtksys/SystemTools.hxx>
@@ -51,40 +54,49 @@ vtkStandardNewMacro(vtkParallelSerialWriter);
 vtkCxxSetObjectMacro(vtkParallelSerialWriter, Writer, vtkAlgorithm);
 vtkCxxSetObjectMacro(vtkParallelSerialWriter, PreGatherHelper, vtkAlgorithm);
 vtkCxxSetObjectMacro(vtkParallelSerialWriter, PostGatherHelper, vtkAlgorithm);
+vtkCxxSetObjectMacro(vtkParallelSerialWriter, Controller, vtkMultiProcessController);
 //-----------------------------------------------------------------------------
 vtkParallelSerialWriter::vtkParallelSerialWriter()
+  : NumberOfIORanks(1)
+  , RankAssignmentMode(vtkParallelSerialWriter::ASSIGNMENT_MODE_CONTIGUOUS)
+  , Controller(nullptr)
+  , SubController(nullptr)
 {
   this->SetNumberOfOutputPorts(0);
 
-  this->Writer = 0;
+  this->Writer = nullptr;
 
-  this->FileNameMethod = 0;
-  this->FileName = 0;
+  this->FileNameMethod = nullptr;
+  this->FileName = nullptr;
+  this->FileNameSuffix = nullptr;
 
   this->Piece = 0;
   this->NumberOfPieces = 1;
   this->GhostLevel = 0;
 
-  this->PreGatherHelper = 0;
-  this->PostGatherHelper = 0;
+  this->PreGatherHelper = nullptr;
+  this->PostGatherHelper = nullptr;
 
   this->WriteAllTimeSteps = 0;
   this->NumberOfTimeSteps = 0;
   this->CurrentTimeIndex = 0;
 
-  this->Interpreter = 0;
+  this->Interpreter = nullptr;
   this->SetInterpreter(vtkClientServerInterpreterInitializer::GetGlobalInterpreter());
+  this->SetController(vtkMultiProcessController::GetGlobalController());
 }
 
 //-----------------------------------------------------------------------------
 vtkParallelSerialWriter::~vtkParallelSerialWriter()
 {
-  this->SetWriter(0);
-  this->SetFileNameMethod(0);
-  this->SetFileName(0);
-  this->SetPreGatherHelper(0);
-  this->SetPostGatherHelper(0);
-  this->SetInterpreter(0);
+  this->SetWriter(nullptr);
+  this->SetFileNameMethod(nullptr);
+  this->SetFileName(nullptr);
+  this->SetFileNameSuffix(nullptr);
+  this->SetPreGatherHelper(nullptr);
+  this->SetPostGatherHelper(nullptr);
+  this->SetInterpreter(nullptr);
+  this->SetController(nullptr);
 }
 
 //----------------------------------------------------------------------------
@@ -151,8 +163,19 @@ int vtkParallelSerialWriter::RequestData(vtkInformation* request,
     return 0;
   }
 
-  bool write_all = (this->WriteAllTimeSteps != 0 && this->NumberOfTimeSteps > 0);
+  if (!this->Controller)
+  {
+    vtkErrorMacro("No controller specified!");
+    return 0;
+  }
 
+  if (!this->FileName || this->FileName[0] == '\0')
+  {
+    vtkErrorMacro("Invalid filename specified!");
+    return 0;
+  }
+
+  bool write_all = (this->WriteAllTimeSteps != 0 && this->NumberOfTimeSteps > 0);
   if (write_all)
   {
     if (this->CurrentTimeIndex == 0)
@@ -165,6 +188,40 @@ int vtkParallelSerialWriter::RequestData(vtkInformation* request,
   {
     request->Remove(vtkStreamingDemandDrivenPipeline::CONTINUE_EXECUTING());
     this->CurrentTimeIndex = 0;
+  }
+
+  const int num_ranks = this->Controller->GetNumberOfProcesses();
+  int num_io_ranks = std::min(this->NumberOfIORanks, num_ranks);
+  num_io_ranks = num_io_ranks <= 0 ? num_ranks : num_io_ranks;
+  if (num_io_ranks == 1)
+  {
+    this->SubController = nullptr;
+    this->SubControllerColor = -1;
+  }
+  else
+  {
+    const int myid = this->Controller->GetLocalProcessId();
+    if (this->RankAssignmentMode == ASSIGNMENT_MODE_CONTIGUOUS)
+    {
+      const int div = num_ranks / num_io_ranks;
+      const int mod = num_ranks % num_io_ranks;
+      const int r = myid / (div + 1);
+      if (r < mod)
+      {
+        this->SubControllerColor = r;
+      }
+      else
+      {
+        this->SubControllerColor = mod + (myid - (div + 1) * mod) / div;
+      }
+    }
+    else
+    {
+      this->SubControllerColor = myid % num_io_ranks;
+    }
+    assert(this->SubControllerColor >= 0 && this->SubControllerColor < num_io_ranks);
+    this->SubController.TakeReference(
+      this->Controller->PartitionController(this->SubControllerColor, myid));
   }
 
   vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
@@ -182,6 +239,7 @@ int vtkParallelSerialWriter::RequestData(vtkInformation* request,
     }
   }
 
+  this->SubController = nullptr;
   return 1;
 }
 
@@ -203,7 +261,7 @@ void vtkParallelSerialWriter::WriteATimestep(vtkDataObject* input)
       std::string ext = vtksys::SystemTools::GetFilenameLastExtension(this->FileName);
       std::ostringstream fname;
       fname << path << "/" << fnamenoext << idx << ext;
-      this->WriteAFile(fname.str().c_str(), curObj);
+      this->WriteAFile(fname.str(), curObj);
     }
   }
   else if (input)
@@ -216,9 +274,11 @@ void vtkParallelSerialWriter::WriteATimestep(vtkDataObject* input)
 }
 
 //----------------------------------------------------------------------------
-void vtkParallelSerialWriter::WriteAFile(const char* filename, vtkDataObject* input)
+void vtkParallelSerialWriter::WriteAFile(const std::string& filename_arg, vtkDataObject* input)
 {
-  vtkMultiProcessController* controller = vtkMultiProcessController::GetGlobalController();
+  auto controller = this->SubController ? this->SubController.GetPointer() : this->Controller;
+
+  const auto filename = this->GetPartitionFileName(filename_arg);
 
   vtkSmartPointer<vtkReductionFilter> reductionFilter = vtkSmartPointer<vtkReductionFilter>::New();
   reductionFilter->SetController(controller);
@@ -243,7 +303,17 @@ void vtkParallelSerialWriter::WriteAFile(const char* filename, vtkDataObject* in
         std::string path = vtksys::SystemTools::GetFilenamePath(filename);
         std::string fnamenoext = vtksys::SystemTools::GetFilenameWithoutLastExtension(filename);
         std::string ext = vtksys::SystemTools::GetFilenameLastExtension(filename);
-        fname << path << "/" << fnamenoext << "." << this->CurrentTimeIndex << ext;
+        if (this->FileNameSuffix && vtkFileSeriesWriter::SuffixValidation(this->FileNameSuffix))
+        {
+          // Print this->CurrentTimeIndex to a string using this->FileNameSuffix as format
+          char suffix[100];
+          snprintf(suffix, 100, this->FileNameSuffix, this->CurrentTimeIndex);
+          fname << path << "/" << fnamenoext << suffix << ext;
+        }
+        else
+        {
+          fname << path << "/" << fnamenoext << "." << this->CurrentTimeIndex << ext;
+        }
       }
       else
       {
@@ -285,6 +355,19 @@ void vtkParallelSerialWriter::WriteInternal()
            << vtkClientServerStream::End;
     this->Interpreter->ProcessStream(stream);
   }
+}
+
+//-----------------------------------------------------------------------------
+std::string vtkParallelSerialWriter::GetPartitionFileName(const std::string& fname)
+{
+  if (this->SubController != nullptr && this->SubControllerColor >= 0)
+  {
+    std::string path = vtksys::SystemTools::GetFilenamePath(fname);
+    std::string fnamenoext = vtksys::SystemTools::GetFilenameWithoutLastExtension(fname);
+    std::string ext = vtksys::SystemTools::GetFilenameLastExtension(fname);
+    return path + "/" + fnamenoext + "-" + std::to_string(this->SubControllerColor) + ext;
+  }
+  return fname;
 }
 
 //-----------------------------------------------------------------------------

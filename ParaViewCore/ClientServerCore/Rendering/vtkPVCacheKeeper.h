@@ -39,7 +39,7 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPVCacheKeeper : public vtkDataObj
 public:
   static vtkPVCacheKeeper* New();
   vtkTypeMacro(vtkPVCacheKeeper, vtkDataObjectAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Methods for saving, clearing and updating flip books.
@@ -81,11 +81,12 @@ public:
   static int GetCacheHits();
   static int GetCacheMisses();
   static int GetCacheSkips();
+  static int GetCacheClears();
   //@}
 
 protected:
   vtkPVCacheKeeper();
-  ~vtkPVCacheKeeper();
+  ~vtkPVCacheKeeper() override;
 
   //@{
   /**
@@ -97,10 +98,10 @@ protected:
   //@}
 
   int RequestDataObject(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+    vtkInformationVector* outputVector) override;
   int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
-  virtual vtkExecutive* CreateDefaultExecutive() VTK_OVERRIDE;
+    vtkInformationVector* outputVector) override;
+  vtkExecutive* CreateDefaultExecutive() override;
 
   /**
    * Called to save the data in cache. Returns true if data is saved otherwise
@@ -113,8 +114,8 @@ protected:
   vtkCacheSizeKeeper* CacheSizeKeeper;
 
 private:
-  vtkPVCacheKeeper(const vtkPVCacheKeeper&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVCacheKeeper&) VTK_DELETE_FUNCTION;
+  vtkPVCacheKeeper(const vtkPVCacheKeeper&) = delete;
+  void operator=(const vtkPVCacheKeeper&) = delete;
 
   class vtkCacheMap;
   vtkCacheMap* Cache;
@@ -122,6 +123,7 @@ private:
   static int CacheHit;
   static int CacheMiss;
   static int CacheSkips;
+  static int CacheClears;
 };
 
 #endif

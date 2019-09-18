@@ -40,7 +40,7 @@ class VTKPVCLIENTSERVERCORECORE_EXPORT vtkPVDataSetAttributesInformation : publi
 public:
   static vtkPVDataSetAttributesInformation* New();
   vtkTypeMacro(vtkPVDataSetAttributesInformation, vtkPVInformation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -75,7 +75,7 @@ public:
    * (same name and number of components)to be in final.
    */
   void AddInformation(vtkPVDataSetAttributesInformation* info);
-  virtual void AddInformation(vtkPVInformation* info) VTK_OVERRIDE;
+  void AddInformation(vtkPVInformation* info) override;
   //@}
 
   /**
@@ -100,7 +100,7 @@ public:
   vtkPVArrayInformation* GetAttributeInformation(int attributeType);
 
   /**
-   * Mimicks data set attribute call.  Returns -1 if array (of index) is
+   * Mimics data set attribute call.  Returns -1 if array (of index) is
    * not a standard attribute.  Returns attribute type otherwise.
    */
   int IsArrayAnAttribute(int arrayIndex);
@@ -109,20 +109,20 @@ public:
   /**
    * Manage a serialized version of the information.
    */
-  virtual void CopyToStream(vtkClientServerStream*) VTK_OVERRIDE;
-  virtual void CopyFromStream(const vtkClientServerStream*) VTK_OVERRIDE;
+  void CopyToStream(vtkClientServerStream*) override;
+  void CopyFromStream(const vtkClientServerStream*) override;
   //@}
 
 protected:
   vtkPVDataSetAttributesInformation();
-  ~vtkPVDataSetAttributesInformation();
+  ~vtkPVDataSetAttributesInformation() override;
 
   // Standard cell attributes.
   int FieldAssociation;
 
 private:
-  vtkPVDataSetAttributesInformation(const vtkPVDataSetAttributesInformation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVDataSetAttributesInformation&) VTK_DELETE_FUNCTION;
+  vtkPVDataSetAttributesInformation(const vtkPVDataSetAttributesInformation&) = delete;
+  void operator=(const vtkPVDataSetAttributesInformation&) = delete;
 
   class vtkInternals;
   vtkInternals* Internals;

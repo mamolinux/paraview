@@ -44,25 +44,25 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMDimensionsDomain : public vtkSMIntRange
 public:
   static vtkSMDimensionsDomain* New();
   vtkTypeMacro(vtkSMDimensionsDomain, vtkSMIntRangeDomain);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Update the domain using the "unchecked" values (if available) for all
    * required properties.
    */
-  virtual void Update(vtkSMProperty*) VTK_OVERRIDE;
+  void Update(vtkSMProperty*) override;
 
 protected:
   vtkSMDimensionsDomain();
-  ~vtkSMDimensionsDomain();
+  ~vtkSMDimensionsDomain() override;
 
   void Update(vtkSMProxyProperty* pp, vtkSMIntVectorProperty* ivp);
   int GetDirection(vtkSMIntVectorProperty* ivp);
   void GetExtent(vtkSMProxyProperty* pp, int extent[6]);
 
 private:
-  vtkSMDimensionsDomain(const vtkSMDimensionsDomain&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMDimensionsDomain&) VTK_DELETE_FUNCTION;
+  vtkSMDimensionsDomain(const vtkSMDimensionsDomain&) = delete;
+  void operator=(const vtkSMDimensionsDomain&) = delete;
 };
 
 #endif

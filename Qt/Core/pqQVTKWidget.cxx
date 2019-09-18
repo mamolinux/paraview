@@ -31,68 +31,43 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ========================================================================*/
 #include "pqQVTKWidget.h"
 
-#include <QImage>
-#include <QMoveEvent>
-#include <QPainter>
-#include <QPixmap>
-#include <QPoint>
-#include <QPointer>
 #include <QResizeEvent>
 
+#include "pqApplicationCore.h"
+#include "pqEventDispatcher.h"
+#include "pqOptions.h"
 #include "pqUndoStack.h"
+#include "vtkPVLogger.h"
 #include "vtkRenderWindow.h"
-#include "vtkSMProperty.h"
 #include "vtkSMPropertyHelper.h"
-#include "vtkSMProxy.h"
 #include "vtkSMSession.h"
+#include "vtkSMViewProxy.h"
+#include "vtksys/SystemTools.hxx"
 
-#include "QVTKInteractorAdapter.h"
+#include <chrono>
+#include <numeric>
 
-/**
- * Note on Qt 4 resizing:
- *
- * With Qt 4, if one directly changed the size of a View proxy using the "ViewSize" property
- * it has no effect on OsX (and may be other platforms too). With new screenshot saving mechanism,
- * we rely on changing the ViewSize property during saving of images. If it won't get respected,
- * we have a problem!
- *
- * We handle that by observing modified events from "ViewSize" property. When the property
- * is modified outsize the pqQVTKWidget code itself, we explicitly call `pqQVTKWidget::resize`
- * with the requested size. Thus request Qt to resize the widget to the requested size.
- *
- * This is not needed for Qt 5 and hence this entire commit should be reverted once we drop
- * Qt 4 support.
- */
 //----------------------------------------------------------------------------
 pqQVTKWidget::pqQVTKWidget(QWidget* parentObject, Qt::WindowFlags f)
   : Superclass(parentObject, f)
   , SizePropertyName("ViewSize")
-  , SkipHandleViewSizeForModifiedQt4(false)
 {
-#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-  // caching only support for QVTKWidget (Qt 4), and not for QVTKOpenGLWidget (Qt 5).
-  this->setAutomaticImageCacheEnabled(getenv("DASHBOARD_TEST_FROM_CTEST") == NULL);
-#endif
-
-  // Tmp objects
-  QPixmap mousePixmap(":/pqCore/Icons/pqMousePick15.png");
-  int w = mousePixmap.width();
-  int h = mousePixmap.height();
-  QImage image(w, h, QImage::Format_ARGB32);
-  QPainter painter(&image);
-  painter.drawPixmap(0, 0, mousePixmap);
-  painter.end();
-  image = image.rgbSwapped();
-
-  // Save the loaded image
-  this->MousePointerToDraw = image.mirrored();
-
-#if QT_VERSION >= QT_VERSION_CHECK(5, 0, 0)
-  this->connect(this, SIGNAL(resized()), SLOT(updateSizeProperties()));
-
   // disable HiDPI if we are running tests
-  this->setEnableHiDPI(getenv("DASHBOARD_TEST_FROM_CTEST") ? false : true);
+  this->setEnableHiDPI(vtksys::SystemTools::GetEnv("DASHBOARD_TEST_FROM_CTEST") ? false : true);
+
+  // if active stereo requested, then we need to request appropriate context.
+  auto options = pqApplicationCore::instance()->getOptions();
+  if (options->GetStereoType() && strcmp(options->GetStereoType(), "Crystal Eyes") == 0)
+  {
+#if PARAVIEW_USING_QVTKOPENGLWIDGET
+    auto fmt = this->defaultFormat(/*supports_stereo =*/true);
+    this->setFormat(fmt);
+    vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "requesting stereo-capable context.");
+#else
+    vtkLogF(WARNING,
+      "we do not support stereo capable context on this platform; stereo request ignored.");
 #endif
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -101,74 +76,18 @@ pqQVTKWidget::~pqQVTKWidget()
 }
 
 //----------------------------------------------------------------------------
-void pqQVTKWidget::resizeEvent(QResizeEvent* e)
-{
-  this->Superclass::resizeEvent(e);
-#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-  this->updateSizeProperties();
-#endif
-}
-
-//----------------------------------------------------------------------------
-void pqQVTKWidget::updateSizeProperties()
-{
-  if (this->ViewProxy)
-  {
-    // see comment at the top on Qt 4 resizing
-    bool prev = this->SkipHandleViewSizeForModifiedQt4;
-    this->SkipHandleViewSizeForModifiedQt4 = true;
-    BEGIN_UNDO_EXCLUDE();
-    int view_size[2];
-#if QT_VERSION >= QT_VERSION_CHECK(5, 0, 0)
-    view_size[0] = this->size().width() * this->InteractorAdaptor->GetDevicePixelRatio();
-    view_size[1] = this->size().height() * this->InteractorAdaptor->GetDevicePixelRatio();
-#else
-    view_size[0] = this->size().width();
-    view_size[1] = this->size().height();
-#endif
-    vtkSMPropertyHelper(this->ViewProxy, this->SizePropertyName.toLocal8Bit().data())
-      .Set(view_size, 2);
-    this->ViewProxy->UpdateProperty(this->SizePropertyName.toLocal8Bit().data());
-    END_UNDO_EXCLUDE();
-    this->SkipHandleViewSizeForModifiedQt4 = prev;
-  }
-
-#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-  // all of this is not needed for Qt 5 since updateSizeProperties() is called
-  // after resize but before `paintGL`.
-  this->markCachedImageAsDirty();
-
-  // need to request a render after the "resizing" is done.
-  this->update();
-#endif
-}
-
-//----------------------------------------------------------------------------
-void pqQVTKWidget::handleViewSizeForModifiedQt4()
-{
-#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-  // see comment at the top on Qt 4 resizing
-  if (!this->SkipHandleViewSizeForModifiedQt4)
-  {
-    vtkSMPropertyHelper h(this->ViewProxy, this->SizePropertyName.toLocal8Bit().data());
-    this->resize(QSize(h.GetAsInt(0), h.GetAsInt(1)));
-  }
-#endif
-}
-//----------------------------------------------------------------------------
 void pqQVTKWidget::setViewProxy(vtkSMProxy* view)
 {
-  this->ViewProxy = view;
-#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-  // see comment at the top on Qt 4 resizing
-  this->VTKConnect->Disconnect();
-  if (vtkSMProperty* prop =
-        (view ? view->GetProperty(this->SizePropertyName.toLocal8Bit().data()) : nullptr))
+  if (view != this->ViewProxy)
   {
-    this->VTKConnect->Connect(
-      prop, vtkCommand::ModifiedEvent, this, SLOT(handleViewSizeForModifiedQt4()));
+    this->VTKConnect->Disconnect();
+    this->ViewProxy = view;
+    if (view)
+    {
+      this->VTKConnect->Connect(
+        view, vtkSMViewProxy::PrepareContextForRendering, this, SLOT(prepareContextForRendering()));
+    }
   }
-#endif
 }
 
 //----------------------------------------------------------------------------
@@ -178,24 +97,9 @@ void pqQVTKWidget::setSession(vtkSMSession* session)
 }
 
 //----------------------------------------------------------------------------
-void pqQVTKWidget::doDeferredRender()
-{
-#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-  if (this->canRender())
-  {
-    this->Superclass::doDeferredRender();
-  }
-#endif
-}
-
-//----------------------------------------------------------------------------
 bool pqQVTKWidget::renderVTK()
 {
-#if QT_VERSION >= QT_VERSION_CHECK(5, 0, 0)
-  return this->canRender() ? this->Superclass::renderVTK() : false;
-#else
   return false;
-#endif
 }
 
 //----------------------------------------------------------------------------
@@ -230,21 +134,60 @@ vtkTypeUInt32 pqQVTKWidget::getProxyId()
 }
 
 //----------------------------------------------------------------------------
+#if PARAVIEW_USING_QVTKOPENGLWIDGET
+void pqQVTKWidget::resizeEvent(QResizeEvent* evt)
+{
+  this->Superclass::resizeEvent(evt);
+
+  if (this->ViewProxy)
+  {
+    BEGIN_UNDO_EXCLUDE();
+    // this is necessary only because resizeEvent are not propagated immediately
+    // from the QWidget to an embedded QOpenGLWindow and hence the vtkRenderWindow
+    // will not see updated size until Qt's event processing catches up. This can
+    // cause issues with test playback since the RenderWIndow size may not be
+    // correct just yet. So we manually update the render window size.
+    const QSize newsize = evt->size() * this->devicePixelRatioF();
+    const int inewsize[2] = { newsize.width(), newsize.height() };
+    vtkSMPropertyHelper(this->ViewProxy, "ViewSize").Set(inewsize, 2);
+    this->ViewProxy->UpdateVTKObjects();
+    END_UNDO_EXCLUDE();
+  }
+}
+#endif
+
+//----------------------------------------------------------------------------
+void pqQVTKWidget::prepareContextForRendering()
+{
+  if (!this->isVisible())
+  {
+    // if not visible, waiting for a bit isn't going to help with the context
+    // creation at all.
+    return;
+  }
+
+  auto start = std::chrono::system_clock::now();
+  while (!this->isValid())
+  {
+    pqEventDispatcher::processEventsAndWait(10);
+    auto end = std::chrono::system_clock::now();
+    const std::chrono::duration<double> diff = end - start;
+    if (diff.count() >= 5)
+    {
+      break;
+    }
+  }
+
+  if (!this->isValid())
+  {
+    qCritical("Failed to create a valid OpenGL context for 5 seconds....giving up!");
+  }
+}
+
+//----------------------------------------------------------------------------
 void pqQVTKWidget::paintMousePointer(int xLocation, int yLocation)
 {
-#if QT_VERSION >= QT_VERSION_CHECK(5, 0, 0)
   Q_UNUSED(xLocation);
   Q_UNUSED(yLocation);
-#else
-  // Local repaint
-  QVTKWidget::paintEvent(NULL);
-
-  // Paint mouse pointer image on top of it
-  int imagePointingDelta = 10;
-  this->GetRenderWindow()->SetRGBACharPixelData(xLocation - imagePointingDelta,
-    this->height() - yLocation + imagePointingDelta,
-    this->MousePointerToDraw.width() + xLocation - 1 - imagePointingDelta,
-    this->height() - (this->MousePointerToDraw.height() + yLocation + 1) + imagePointingDelta,
-    this->MousePointerToDraw.bits(), 1, 1);
-#endif
+  // TODO: need to add support to paint collaboration mouse pointer in Qt 5.
 }

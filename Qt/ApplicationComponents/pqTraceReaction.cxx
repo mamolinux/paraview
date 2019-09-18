@@ -45,10 +45,22 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMTrace.h"
 #include "vtkSmartPointer.h"
 
+#include <cassert>
+
 #include "vtkPVConfig.h"
-#ifdef PARAVIEW_ENABLE_PYTHON
-#include "pqPythonManager.h"
+#if VTK_MODULE_ENABLE_ParaView_pqPython
+#include "pqPythonScriptEditor.h"
+#else
+class pqPythonScriptEditor : public QObject
+{
+private:
+  Q_DISABLE_COPY(pqPythonScriptEditor);
+};
 #endif
+
+#include <QMainWindow>
+#include <QStatusBar>
+
 //-----------------------------------------------------------------------------
 pqTraceReaction::pqTraceReaction(
   QAction* parentObject, const char* start_trace_label, const char* stop_trace_label)
@@ -56,7 +68,7 @@ pqTraceReaction::pqTraceReaction(
   , StartTraceLabel(start_trace_label)
   , StopTraceLabel(stop_trace_label)
 {
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_ParaView_pqPython
   this->parentAction()->setEnabled(true);
   this->parentAction()->setText(
     vtkSMTrace::GetActiveTracer() == NULL ? this->StartTraceLabel : this->StopTraceLabel);
@@ -115,7 +127,11 @@ void pqTraceReaction::start()
     }
   }
   vtkSMTrace* trace = vtkSMTrace::StartTrace();
-  if (proxy)
+  if (QMainWindow* mainWindow = qobject_cast<QMainWindow*>(pqCoreUtilities::mainWidget()))
+  {
+    mainWindow->statusBar()->showMessage("Recording python trace...");
+  }
+  if (proxy && trace)
   {
     trace->SetPropertiesToTraceOnCreate(
       vtkSMPropertyHelper(proxy, "PropertiesToTraceOnCreate").GetAsInt());
@@ -131,18 +147,47 @@ void pqTraceReaction::start()
 //-----------------------------------------------------------------------------
 void pqTraceReaction::stop()
 {
+  if (QMainWindow* mainWindow = qobject_cast<QMainWindow*>(pqCoreUtilities::mainWidget()))
+  {
+    mainWindow->statusBar()->clearMessage();
+  }
   QString tracetxt(vtkSMTrace::StopTrace().c_str());
-#ifdef PARAVIEW_ENABLE_PYTHON
-  pqPythonManager* pythonManager = pqPVApplicationCore::instance()->pythonManager();
-  pythonManager->editTrace(tracetxt);
-#endif
+  this->editTrace(tracetxt, false);
 }
 
 //-----------------------------------------------------------------------------
 void pqTraceReaction::updateTrace()
 {
-#ifdef PARAVIEW_ENABLE_PYTHON
-  pqPythonManager* pythonManager = pqPVApplicationCore::instance()->pythonManager();
-  pythonManager->editTrace(QString(), true);
+  this->editTrace(vtkSMTrace::GetActiveTracer()->GetCurrentTrace().c_str(), true);
+}
+
+//-----------------------------------------------------------------------------
+void pqTraceReaction::editTrace(const QString& trace, bool incremental)
+{
+#if VTK_MODULE_ENABLE_ParaView_pqPython
+  bool new_editor = false;
+  if (this->Editor == nullptr)
+  {
+    this->Editor = new pqPythonScriptEditor(pqCoreUtilities::mainWidget());
+    this->Editor->setPythonManager(pqPVApplicationCore::instance()->pythonManager());
+    new_editor = true;
+  }
+
+  assert(this->Editor);
+  this->Editor->setText(trace);
+  this->Editor->show();
+
+  // Scroll to bottom of the editor when addding content in an incremental trace
+  if (!new_editor && incremental)
+  {
+    this->Editor->scrollToBottom();
+  }
+
+  if (new_editor ||
+    incremental == false) // don't raise the window if we are just updating the trace.
+  {
+    this->Editor->raise();
+    this->Editor->activateWindow();
+  }
 #endif
 }

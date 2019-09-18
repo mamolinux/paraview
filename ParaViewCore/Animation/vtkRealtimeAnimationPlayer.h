@@ -30,7 +30,7 @@ class VTKPVANIMATION_EXPORT vtkRealtimeAnimationPlayer : public vtkAnimationPlay
 public:
   static vtkRealtimeAnimationPlayer* New();
   vtkTypeMacro(vtkRealtimeAnimationPlayer, vtkAnimationPlayer);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -42,18 +42,18 @@ public:
 
 protected:
   vtkRealtimeAnimationPlayer();
-  ~vtkRealtimeAnimationPlayer();
+  ~vtkRealtimeAnimationPlayer() override;
 
-  virtual void StartLoop(double, double, double*) VTK_OVERRIDE;
-  virtual void EndLoop() VTK_OVERRIDE {}
+  void StartLoop(double, double, double, double*) override;
+  void EndLoop() override {}
 
   /**
    * Return the next time given the current time.
    */
-  virtual double GetNextTime(double currentime) VTK_OVERRIDE;
+  double GetNextTime(double currentime) override;
 
-  virtual double GoToNext(double start, double end, double currenttime) VTK_OVERRIDE;
-  virtual double GoToPrevious(double start, double end, double currenttime) VTK_OVERRIDE;
+  double GoToNext(double start, double end, double currenttime) override;
+  double GoToPrevious(double start, double end, double currenttime) override;
 
   unsigned long Duration;
   double StartTime;
@@ -63,8 +63,8 @@ protected:
   vtkTimerLog* Timer;
 
 private:
-  vtkRealtimeAnimationPlayer(const vtkRealtimeAnimationPlayer&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkRealtimeAnimationPlayer&) VTK_DELETE_FUNCTION;
+  vtkRealtimeAnimationPlayer(const vtkRealtimeAnimationPlayer&) = delete;
+  void operator=(const vtkRealtimeAnimationPlayer&) = delete;
 };
 
 #endif

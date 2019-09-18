@@ -49,7 +49,7 @@ class PQAPPLICATIONCOMPONENTS_EXPORT pqBoolPropertyWidgetDecorator
 
 public:
   pqBoolPropertyWidgetDecorator(vtkPVXMLElement* config, pqPropertyWidget* parent);
-  virtual ~pqBoolPropertyWidgetDecorator();
+  ~pqBoolPropertyWidgetDecorator() override;
 
   bool isBoolProperty() const { return this->BoolProperty; }
 
@@ -62,6 +62,7 @@ protected:
   int Index;
   unsigned long ObserverId;
   bool BoolProperty;
+  QString Value;
 
 private:
   Q_DISABLE_COPY(pqBoolPropertyWidgetDecorator)

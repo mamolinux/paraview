@@ -52,10 +52,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqCoreInit.h"
 #include "pqCoreTestUtility.h"
 #include "pqCoreUtilities.h"
-#include "pqDisplayPolicy.h"
+#include "pqDoubleLineEdit.h"
 #include "pqEventDispatcher.h"
 #include "pqInterfaceTracker.h"
 #include "pqLinksModel.h"
+#include "pqMainWindowEventManager.h"
 #include "pqObjectBuilder.h"
 #include "pqOptions.h"
 #include "pqPipelineFilter.h"
@@ -72,9 +73,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqStandardServerManagerModelInterface.h"
 #include "pqUndoStack.h"
 #include "pqXMLUtil.h"
+#include "vtkCommand.h"
 #include "vtkInitializationHelper.h"
+#include "vtkPVGeneralSettings.h"
+#include "vtkPVLogger.h"
 #include "vtkPVPluginTracker.h"
-#include "vtkPVSynchronizedRenderWindows.h"
+#include "vtkPVView.h"
 #include "vtkPVXMLElement.h"
 #include "vtkPVXMLParser.h"
 #include "vtkProcessModule.h"
@@ -90,18 +94,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMWriterFactory.h"
 #include "vtkSmartPointer.h"
 
-#if !defined(VTK_LEGACY_REMOVE)
-#include "pqOutputWindow.h"
-#include "pqOutputWindowAdapter.h"
-#endif
-
-// Do this after all above includes. On a VS2015 with Qt 5,
-// these includes cause build errors with pqOutputWindow, pqRenderView etc.
-// due to some leaked through #define's (is my guess).
-#if QT_VERSION >= 0x050000
-#include "QVTKOpenGLWidget.h"
-#include <QSurfaceFormat>
-#endif
+#include <cassert>
 
 //-----------------------------------------------------------------------------
 class pqApplicationCore::pqInternals
@@ -124,16 +117,7 @@ pqApplicationCore::pqApplicationCore(
   int& argc, char** argv, pqOptions* options, QObject* parentObject)
   : QObject(parentObject)
 {
-#if QT_VERSION >= 0x050000
-  vtkPVSynchronizedRenderWindows::SetUseGenericOpenGLRenderWindow(true);
-
-  // Setup the default format.
-  QSurfaceFormat fmt = QVTKOpenGLWidget::defaultFormat();
-
-  // ParaView does not support multisamples.
-  fmt.setSamples(0);
-  QSurfaceFormat::setDefaultFormat(fmt);
-#endif
+  vtkPVView::SetUseGenericOpenGLRenderWindow(true);
 
   vtkSmartPointer<pqOptions> defaultOptions;
   if (!options)
@@ -143,27 +127,17 @@ pqApplicationCore::pqApplicationCore(
   }
   this->Options = options;
 
-// Create output window before initializing server manager.
-#if !defined(VTK_LEGACY_REMOVE)
-  this->createOutputWindow();
-#endif
-
   vtkInitializationHelper::SetOrganizationName(QApplication::organizationName().toStdString());
   vtkInitializationHelper::SetApplicationName(QApplication::applicationName().toStdString());
   vtkInitializationHelper::Initialize(argc, argv, vtkProcessModule::PROCESS_CLIENT, options);
   this->constructor();
-
-#if !defined(VTK_LEGACY_REMOVE)
-  QObject::connect(this->ProgressManager, SIGNAL(progressStartEvent()), this->OutputWindow,
-    SLOT(onProgressStartEvent()));
-#endif
 }
 
 //-----------------------------------------------------------------------------
 void pqApplicationCore::constructor()
 {
   // Only 1 pqApplicationCore instance can be created.
-  Q_ASSERT(pqApplicationCore::Instance == NULL);
+  assert(pqApplicationCore::Instance == NULL);
   pqApplicationCore::Instance = this;
 
   this->UndoStack = NULL;
@@ -193,8 +167,6 @@ void pqApplicationCore::constructor()
   this->PluginManager = new pqPluginManager(this);
 
   // * Create various factories.
-  this->DisplayPolicy = new pqDisplayPolicy(this);
-
   this->ProgressManager = new pqProgressManager(this);
 
   // add standard server manager model interface
@@ -219,6 +191,17 @@ void pqApplicationCore::constructor()
   // tracker.
   this->InterfaceTracker->initialize();
   this->PluginManager->loadPluginsFromSettings();
+
+  if (auto pvsettings = vtkPVGeneralSettings::GetInstance())
+  {
+    // pqDoubleLineEdit's global precision is linked to parameters in
+    // vtkPVGeneralSettings. Let's set that up here.
+    pqCoreUtilities::connect(
+      pvsettings, vtkCommand::ModifiedEvent, this, SLOT(generalSettingsChanged()));
+  }
+
+  // * Set up the manager for converting main window events to signals.
+  this->MainWindowEventManager = new pqMainWindowEventManager(this);
 }
 
 //-----------------------------------------------------------------------------
@@ -237,6 +220,9 @@ pqApplicationCore::~pqApplicationCore()
 
   delete this->LinksModel;
   this->LinksModel = 0;
+
+  delete this->MainWindowEventManager;
+  this->MainWindowEventManager = 0;
 
   delete this->ObjectBuilder;
   this->ObjectBuilder = 0;
@@ -269,7 +255,6 @@ pqApplicationCore::~pqApplicationCore()
   // We don't call delete on these since we have already setup parent on these
   // correctly so they will be deleted. It's possible that the user calls delete
   // on these explicitly in which case we end up with segfaults.
-  this->DisplayPolicy = 0;
   this->UndoStack = 0;
 
   // Delete all children, which clears up all managers etc. before the server
@@ -284,42 +269,7 @@ pqApplicationCore::~pqApplicationCore()
   }
 
   vtkInitializationHelper::Finalize();
-#if !defined(VTK_LEGACY_REMOVE)
-  if (vtkOutputWindow::GetInstance() == this->OutputWindowAdapter)
-  {
-    vtkOutputWindow::SetInstance(NULL);
-  }
-  delete this->OutputWindow;
-  this->OutputWindow = NULL;
-  this->OutputWindowAdapter->Delete();
-  this->OutputWindowAdapter = 0;
-#endif
 }
-
-//-----------------------------------------------------------------------------
-#if !defined(VTK_LEGACY_REMOVE)
-void pqApplicationCore::createOutputWindow()
-{
-  // Set up error window.
-  pqOutputWindowAdapter* owAdapter = pqOutputWindowAdapter::New();
-  this->OutputWindow = new pqOutputWindow(0);
-  this->OutputWindow->setAttribute(Qt::WA_QuitOnClose, false);
-  this->OutputWindow->connect(
-    owAdapter, SIGNAL(displayText(const QString&)), SLOT(onDisplayText(const QString&)));
-  this->OutputWindow->connect(
-    owAdapter, SIGNAL(displayErrorText(const QString&)), SLOT(onDisplayErrorText(const QString&)));
-  this->OutputWindow->connect(owAdapter, SIGNAL(displayWarningText(const QString&)),
-    SLOT(onDisplayWarningText(const QString&)));
-  this->OutputWindow->connect(owAdapter, SIGNAL(displayGenericWarningText(const QString&)),
-    SLOT(onDisplayGenericWarningText(const QString&)));
-  this->OutputWindow->connect(owAdapter, SIGNAL(displayTextInWindow(const QString&)),
-    SLOT(onDisplayTextInWindow(const QString&)));
-  this->OutputWindow->connect(owAdapter, SIGNAL(displayErrorTextInWindow(const QString&)),
-    SLOT(onDisplayErrorTextInWindow(const QString&)));
-  vtkOutputWindow::SetInstance(owAdapter);
-  this->OutputWindowAdapter = owAdapter;
-}
-#endif
 
 //-----------------------------------------------------------------------------
 void pqApplicationCore::setUndoStack(pqUndoStack* stack)
@@ -332,17 +282,6 @@ void pqApplicationCore::setUndoStack(pqUndoStack* stack)
       stack->setParent(this);
     }
     emit this->undoStackChanged(stack);
-  }
-}
-
-//-----------------------------------------------------------------------------
-void pqApplicationCore::setDisplayPolicy(pqDisplayPolicy* policy)
-{
-  delete this->DisplayPolicy;
-  this->DisplayPolicy = policy;
-  if (policy)
-  {
-    policy->setParent(this);
   }
 }
 
@@ -559,20 +498,31 @@ pqSettings* pqApplicationCore::settings()
 {
   if (!this->Settings)
   {
-    pqOptions* options =
-      pqOptions::SafeDownCast(vtkProcessModule::GetProcessModule()->GetOptions());
-    if (options && options->GetDisableRegistry())
+    auto options = pqOptions::SafeDownCast(vtkProcessModule::GetProcessModule()->GetOptions());
+    bool disable_settings = (options && options->GetDisableRegistry());
+
+    const QString settingsOrg = QApplication::organizationName();
+    const QString settingsApp =
+      QApplication::applicationName() + QApplication::applicationVersion();
+
+    // for the app name, we use a "-dr" suffix is disable_settings is true.
+    const QString suffix(disable_settings ? "-dr" : "");
+
+    auto settings = new pqSettings(
+      QSettings::IniFormat, QSettings::UserScope, settingsOrg, settingsApp + suffix, this);
+    if (disable_settings || settings->value("pqApplicationCore.DisableSettings", false).toBool())
     {
-      QTemporaryFile tFile;
-      tFile.open();
-      this->Settings = new pqSettings(tFile.fileName() + ".ini", true, this);
-      this->Settings->clear();
+      vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "loading of Qt settings skipped (disabled).");
+      settings->clear();
     }
     else
     {
-      this->Settings = new pqSettings(QApplication::organizationName(),
-        QApplication::applicationName() + QApplication::applicationVersion(), this);
+      vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "loading Qt settings from '%s'",
+        settings->fileName().toLocal8Bit().data());
     }
+    // now settings are ready!
+
+    this->Settings = settings;
 
     vtkProcessModuleAutoMPI::SetEnableAutoMPI(
       this->Settings->value("GeneralSettings.EnableAutoMPI").toBool());
@@ -580,6 +530,16 @@ pqSettings* pqApplicationCore::settings()
       this->Settings->value("GeneralSettings.AutoMPILimit").toInt());
   }
   return this->Settings;
+}
+
+//-----------------------------------------------------------------------------
+void pqApplicationCore::clearSettings()
+{
+  auto settings = this->settings();
+  settings->clear();
+
+  // this will ensure that the settings won't get restored.
+  settings->setValue("pqApplicationCore.DisableSettings", true);
 }
 
 //-----------------------------------------------------------------------------
@@ -623,17 +583,6 @@ void pqApplicationCore::quit()
 {
   this->prepareForQuit();
   QCoreApplication::instance()->quit();
-}
-
-//-----------------------------------------------------------------------------
-void pqApplicationCore::showOutputWindow()
-{
-#if !defined(VTK_LEGACY_REMOVE)
-  VTK_LEGACY_BODY(pqApplicationCore::showOutputWindow, "ParaView 5.4");
-  this->OutputWindow->show();
-  this->OutputWindow->raise();
-  this->OutputWindow->activateWindow();
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -768,4 +717,16 @@ void pqApplicationCore::registerDocumentation(const QString& filename)
 //-----------------------------------------------------------------------------
 void pqApplicationCore::loadDistributedPlugins(const char* vtkNotUsed(filename))
 {
+}
+
+//-----------------------------------------------------------------------------
+void pqApplicationCore::generalSettingsChanged()
+{
+  if (auto pvsettings = vtkPVGeneralSettings::GetInstance())
+  {
+    pqDoubleLineEdit::setGlobalPrecisionAndNotation(
+      pvsettings->GetRealNumberDisplayedPrecision(),
+      static_cast<pqDoubleLineEdit::RealNumberNotation>(
+        pvsettings->GetRealNumberDisplayedNotation()));
+  }
 }

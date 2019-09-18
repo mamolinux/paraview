@@ -35,22 +35,22 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMSettingsProxy : public vtkSMProxy
 public:
   static vtkSMSettingsProxy* New();
   vtkTypeMacro(vtkSMSettingsProxy, vtkSMProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Overridden to link information properties with their corresponding
    * "setter" properties.
    */
-  int ReadXMLAttributes(vtkSMSessionProxyManager* pm, vtkPVXMLElement* element) VTK_OVERRIDE;
+  int ReadXMLAttributes(vtkSMSessionProxyManager* pm, vtkPVXMLElement* element) override;
 
 protected:
   vtkSMSettingsProxy();
-  ~vtkSMSettingsProxy();
+  ~vtkSMSettingsProxy() override;
 
   /**
    * Overridden from vtkSMProxy to install an observer on the VTK object
    */
-  virtual void CreateVTKObjects() VTK_OVERRIDE;
+  void CreateVTKObjects() override;
 
   friend class vtkSMSettingsObserver;
 
@@ -62,8 +62,8 @@ protected:
   vtkSMSettingsObserver* Observer;
 
 private:
-  vtkSMSettingsProxy(const vtkSMSettingsProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMSettingsProxy&) VTK_DELETE_FUNCTION;
+  vtkSMSettingsProxy(const vtkSMSettingsProxy&) = delete;
+  void operator=(const vtkSMSettingsProxy&) = delete;
 };
 
 #endif

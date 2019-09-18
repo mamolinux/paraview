@@ -33,13 +33,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define pqApplicationCore_h
 
 #include "pqCoreModule.h"
-#include "vtkSetGet.h" // for VTK_LEGACY
+#include "vtkPVConfig.h" // for PARAVIEW_USE_QTHELP
 #include <QObject>
 #include <QPointer>
 
-class pqDisplayPolicy;
 class pqInterfaceTracker;
 class pqLinksModel;
+class pqMainWindowEventManager;
 class pqObjectBuilder;
 class pqOptions;
 class pqPipelineSource;
@@ -63,11 +63,6 @@ class vtkPVXMLElement;
 class vtkSMProxyLocator;
 class vtkSMStateLoader;
 
-#if !defined(VTK_LEGACY_REMOVE)
-class pqOutputWindow;
-class pqOutputWindowAdapter;
-#endif
-
 /**
 * This class is the crux of the ParaView application. It creates
 * and manages various managers which are necessary for the ParaView-based
@@ -84,7 +79,7 @@ class PQCORE_EXPORT pqApplicationCore : public QObject
   typedef QObject Superclass;
 
 public:
-  // Get the global instace for the pqApplicationCore.
+  // Get the global instance for the pqApplicationCore.
   static pqApplicationCore* instance();
 
   /**
@@ -186,6 +181,14 @@ public:
   pqLinksModel* getLinksModel() const { return this->LinksModel; }
 
   /**
+  * pqMainWindowManager manages signals called for main window events.
+  */
+  pqMainWindowEventManager* getMainWindowEventManager() const
+  {
+    return this->MainWindowEventManager;
+  }
+
+  /**
   * pqPluginManager manages all functionality associated with loading plugins.
   */
   pqPluginManager* getPluginManager() const { return this->PluginManager; }
@@ -194,27 +197,6 @@ public:
   * ProgressManager is the manager that streamlines progress.
   */
   pqProgressManager* getProgressManager() const { return this->ProgressManager; }
-
-  /**
-  * Returns the display policy instance used by the application.
-  * pqDisplayPolicy defines the policy for creating representations
-  * for sources.
-  */
-  pqDisplayPolicy* getDisplayPolicy() const { return this->DisplayPolicy; }
-
-  /**
-  * Returns the output window.
-  * @deprecated as of ParaView 5.4. See `pqOutputWidget`.
-  */
-  VTK_LEGACY(inline pqOutputWindowAdapter* outputWindowAdapter());
-  VTK_LEGACY(inline pqOutputWindow* outputWindow());
-
-  /**
-  * It is possible to change the display policy used by
-  * the application. Used to change the active display
-  * policy. The pqApplicationCore takes over the ownership of the display policy.
-  */
-  void setDisplayPolicy(pqDisplayPolicy* dp);
 
   /**
   * Provides access to the test utility.
@@ -237,6 +219,16 @@ public:
   * Get the application settings.
   */
   pqSettings* settings();
+
+  /**
+   * Clears the settings. Since various UI components that only
+   * read settings at creation time may get out of sync, it's best
+   * to warn the user to restart the application.
+   *
+   * Any changes made to pqSettings after calling this method will be lost and
+   * will not get restored. If that's not desired, see `QSettings::clear`.
+   */
+  void clearSettings();
 
   /**
   * Save the ServerManager state.
@@ -301,7 +293,7 @@ public:
   /**
   * Destructor.
   */
-  virtual ~pqApplicationCore();
+  ~pqApplicationCore() override;
 public slots:
 
   /**
@@ -314,12 +306,6 @@ public slots:
   * Calls QCoreApplication::quit().
   */
   void quit();
-
-  /**
-  * Causes the output window to be shown.
-  * @deprecated as of ParaView 5.4. See `pqOutputWidget`.
-  */
-  void showOutputWindow();
 
   /**
   * Load configuration xml. This results in firing of the loadXML() signal
@@ -383,19 +369,22 @@ protected slots:
   void onStateSaved(vtkPVXMLElement* root);
   void onHelpEngineWarning(const QString&);
 
+private slots:
+  /**
+   * called when vtkPVGeneralSettings::GetInstance() fired
+   * `vtkCommand::ModifiedEvent`. We update pqDoubleLineEdit's global precision
+   * settings.
+   */
+  void generalSettingsChanged();
+
 protected:
   bool LoadingState;
 
-#if !defined(VTK_LEGACY_REMOVE)
-  pqOutputWindow* OutputWindow;
-  pqOutputWindowAdapter* OutputWindowAdapter;
-#endif
   pqOptions* Options;
-
-  pqDisplayPolicy* DisplayPolicy;
   pqLinksModel* LinksModel;
   pqObjectBuilder* ObjectBuilder;
   pqInterfaceTracker* InterfaceTracker;
+  pqMainWindowEventManager* MainWindowEventManager;
   pqPluginManager* PluginManager;
   pqProgressManager* ProgressManager;
   pqServerManagerModel* ServerManagerModel;
@@ -416,22 +405,6 @@ private:
   pqInternals* Internal;
   static pqApplicationCore* Instance;
   void constructor();
-
-#if !defined(VTK_LEGACY_REMOVE)
-  void createOutputWindow();
-#endif
 };
-
-#if !defined(VTK_LEGACY_REMOVE)
-pqOutputWindowAdapter* pqApplicationCore::outputWindowAdapter()
-{
-  return this->OutputWindowAdapter;
-}
-
-pqOutputWindow* pqApplicationCore::outputWindow()
-{
-  return this->OutputWindow;
-}
-#endif
 
 #endif

@@ -49,6 +49,9 @@ class vtkActor2D;
 class vtkCamera;
 class vtkCinemaDatabase;
 class vtkCinemaLayerMapper;
+class vtkImageMapper;
+class vtkImageData;
+class vtkImageReslice;
 class vtkPVCacheKeeper;
 class vtkPVCameraCollection;
 class vtkScalarsToColors;
@@ -58,12 +61,12 @@ class VTKPVCINEMAREADER_EXPORT vtkCinemaLayerRepresentation : public vtkPVDataRe
 public:
   static vtkCinemaLayerRepresentation* New();
   vtkTypeMacro(vtkCinemaLayerRepresentation, vtkPVDataRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  void SetVisibility(bool) VTK_OVERRIDE;
-  void MarkModified() VTK_OVERRIDE;
+  void SetVisibility(bool) override;
+  void MarkModified() override;
   int ProcessViewRequest(vtkInformationRequestKey* request_type, vtkInformation* inInfo,
-    vtkInformation* outInfo) VTK_OVERRIDE;
+    vtkInformation* outInfo) override;
 
   /**
    * Forwarded to the mapper
@@ -73,28 +76,37 @@ public:
 
 protected:
   vtkCinemaLayerRepresentation();
-  ~vtkCinemaLayerRepresentation();
+  ~vtkCinemaLayerRepresentation() override;
 
-  int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
-  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
-  bool AddToView(vtkView* view) VTK_OVERRIDE;
-  bool RemoveFromView(vtkView* view) VTK_OVERRIDE;
-  bool IsCached(double cache_key) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  bool AddToView(vtkView* view) override;
+  bool RemoveFromView(vtkView* view) override;
+  bool IsCached(double cache_key) override;
 
   /**
-   * Called in vtkPVView::REQUEST_RENDER() pass to update the base query with
-   * color array selection, if any
+   * Updates the Mapper. First, it creates a cinema query. Then, it sets
+   * the returned layers to the mapper.
+   * When using Spec A, the manipulated data is a screenshot,
+   * so view up may be wrong and we have to rotate.
+   * Called in vtkPVView::REQUEST_RENDER()
    */
   void UpdateMapper();
 
+  std::string GetSpecAQuery(int cameraIndex);
+  std::string GetSpecCQuery(int cameraIndex);
+
 private:
-  vtkCinemaLayerRepresentation(const vtkCinemaLayerRepresentation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkCinemaLayerRepresentation&) VTK_DELETE_FUNCTION;
+  vtkCinemaLayerRepresentation(const vtkCinemaLayerRepresentation&) = delete;
+  void operator=(const vtkCinemaLayerRepresentation&) = delete;
 
   vtkNew<vtkCinemaDatabase> CinemaDatabase;
   vtkNew<vtkPVCacheKeeper> CacheKeeper;
-  vtkNew<vtkCinemaLayerMapper> Mapper;
+  vtkNew<vtkImageMapper> MapperA;
+  vtkNew<vtkCinemaLayerMapper> MapperC;
   vtkNew<vtkActor2D> Actor;
+  vtkNew<vtkImageData> CachedImage;
+  vtkNew<vtkImageReslice> Reslice;
 
   vtkNew<vtkPVCameraCollection> Cameras;
 
@@ -106,6 +118,8 @@ private:
   std::string DefaultFieldName;
 
   std::string PreviousQueryJSON;
+
+  bool RenderLayerAsImage;
 };
 
 #endif

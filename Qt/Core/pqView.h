@@ -33,8 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define pqView_h
 
 #include "pqProxy.h"
-#include "vtkSetGet.h" // needed for VTK_LEGACY.
-#include <QSize>       // needed for QSize.
+#include <QSize> // needed for QSize.
 
 class pqOutputPort;
 class pqPipelineSource;
@@ -43,7 +42,6 @@ class pqServer;
 class pqUndoStack;
 class pqViewInternal;
 class QWidget;
-class vtkImageData;
 class vtkSMSourceProxy;
 class vtkSMViewProxy;
 class vtkView;
@@ -67,7 +65,7 @@ public:
     PV_SELECTION_TOGGLE
   };
 
-  virtual ~pqView();
+  ~pqView() override;
 
   /**
   * Returns the internal render Module proxy associated with this object.
@@ -99,6 +97,13 @@ public:
   * all undo related signals defined by this class.
   */
   virtual bool supportsUndo() const { return false; }
+
+  /**
+  * Returns if this view module can support
+  * image capture. Returns false by default. Subclassess must override
+  * if that's not the case.
+  */
+  virtual bool supportsCapture() const { return false; }
 
   /**
   * Returns the type of this view module.
@@ -153,7 +158,7 @@ public:
 
   /**
   * Returns the current size of the rendering context.
-  * Default implementation returns the client size ofthe widget. Subclasses
+  * Default implementation returns the client size of the widget. Subclasses
   * may override to change this behavior.
   */
   virtual QSize getSize();
@@ -184,7 +189,7 @@ public:
   QList<pqRepresentation*> getRepresentations() const;
 
   /**
-  * This method returns is any pqPipelineSource can be dislayed in this
+  * This method returns is any pqPipelineSource can be displayed in this
   * view. NOTE: This is no longer virtual. Simply forwards to
   * vtkSMViewProxy::CanDisplayData().
   */
@@ -195,17 +200,6 @@ public:
   * argument.
   */
   virtual void emitSelectionSignals(bool frustum);
-
-  //@{
-  /**
-   * @deprecated in ParaView 5.4. `vtkSMSaveScreenshotProxy` now encapsulates
-   * all logic to capture images. See `pqSaveScreenshotReaction` for details on
-   * using it.
-   */
-  VTK_LEGACY(virtual vtkImageData* captureImage(int magnification) final);
-  VTK_LEGACY(virtual vtkImageData* captureImage(const QSize& size) final);
-  VTK_LEGACY(bool writeImage(const QString& filename, const QSize&, int quality = -1));
-  //@}
 
 signals:
   /**
@@ -356,7 +350,7 @@ protected:
   * after the object has been created.
   * Overridden to update the list of representations currently available.
   */
-  virtual void initialize();
+  void initialize() override;
 
   /**
   * Subclasses must override this method to create a widget for the view.

@@ -8,10 +8,6 @@
       { "name":"PARAVIEW_ENABLE_PYTHON",
         "type":"BOOL",
         "value":"ON"
-      },
-      { "name":"PARAVIEW_USE_UNIFIED_BINDINGS",
-        "type":"BOOL",
-        "value":"ON"
       }
     ]
   },
@@ -35,9 +31,6 @@
         { "path":"Testing" }
       ],
       "pythonwrap":true
-    },
-    { "name":"vtkmpi4py",
-      "path":"VTK/ThirdParty/mpi4py"
     },
     { "path":"VTK/Utilities/PythonInterpreter" },
     { "path":"VTK/Utilities/Python" },

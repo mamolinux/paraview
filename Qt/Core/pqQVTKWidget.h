@@ -59,7 +59,7 @@ class PQCORE_EXPORT pqQVTKWidget : public pqQVTKWidgetBase
 
 public:
   pqQVTKWidget(QWidget* parent = NULL, Qt::WindowFlags f = 0);
-  virtual ~pqQVTKWidget();
+  ~pqQVTKWidget() override;
 
   /**
   * Set the view proxy.
@@ -73,7 +73,7 @@ public:
   void setSession(vtkSMSession*);
 
   /**
-  * Retrun the Proxy ID if any, otherwise return 0
+  * Return the Proxy ID if any, otherwise return 0
   */
   vtkTypeUInt32 getProxyId();
 
@@ -87,33 +87,23 @@ public:
 public slots:
   void paintMousePointer(int x, int y);
 
-protected:
-  /**
-  * overloaded resize handler
-  */
-  virtual void resizeEvent(QResizeEvent* event);
-
-  //@{
-  /**
-   * methods that manage skipping of rendering if ParaView is not ready for it.
-   */
-  virtual void doDeferredRender();
-  virtual bool renderVTK();
-  bool canRender();
-  //@}
 private slots:
-  void updateSizeProperties();
-  void handleViewSizeForModifiedQt4();
+  void prepareContextForRendering();
+
+protected:
+  bool renderVTK();
+  bool canRender();
+
+#if PARAVIEW_USING_QVTKOPENGLWIDGET
+  void resizeEvent(QResizeEvent* evt) override;
+#endif
 
 private:
   Q_DISABLE_COPY(pqQVTKWidget)
   vtkSmartPointer<vtkSMProxy> ViewProxy;
   vtkWeakPointer<vtkSMSession> Session;
-  QImage MousePointerToDraw;
   QString SizePropertyName;
-
   vtkNew<vtkEventQtSlotConnect> VTKConnect;
-  bool SkipHandleViewSizeForModifiedQt4;
 };
 
 #endif

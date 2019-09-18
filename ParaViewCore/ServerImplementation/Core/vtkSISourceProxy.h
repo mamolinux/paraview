@@ -30,13 +30,14 @@
 
 class vtkAlgorithm;
 class vtkAlgorithmOutput;
+class vtkInformation;
 
 class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSISourceProxy : public vtkSIProxy
 {
 public:
   static vtkSISourceProxy* New();
   vtkTypeMacro(vtkSISourceProxy, vtkSIProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Returns the vtkAlgorithmOutput for an output port, if valid.
@@ -46,7 +47,7 @@ public:
   /**
    * Triggers UpdateInformation() on vtkObject if possible.
    */
-  virtual void UpdatePipelineInformation() VTK_OVERRIDE;
+  void UpdatePipelineInformation() override;
 
   /**
    * Triggers UpdatePipeline().
@@ -60,7 +61,7 @@ public:
   virtual void SetupSelectionProxy(int port, vtkSIProxy* extractSelection);
 
   /**
-   * Allow to shut down pipeline execution. This is particulary useful for
+   * Allow to shut down pipeline execution. This is particularly useful for
    * a Catalyst session that does not contains any real data.
    */
   virtual void SetDisablePipelineExecution(bool value) { this->DisablePipelineExecution = value; }
@@ -68,21 +69,29 @@ public:
   /**
    * Overridden to update the output ports.
    */
-  void RecreateVTKObjects() VTK_OVERRIDE;
+  void RecreateVTKObjects() override;
 
 protected:
   vtkSISourceProxy();
-  ~vtkSISourceProxy();
+  ~vtkSISourceProxy() override;
 
   /**
    * Overridden to setup the output ports and pipelines for the output ports.
    */
-  bool CreateVTKObjects() VTK_OVERRIDE;
+  bool CreateVTKObjects() override;
 
   /**
    * Read xml-attributes.
    */
-  virtual bool ReadXMLAttributes(vtkPVXMLElement* element) VTK_OVERRIDE;
+  bool ReadXMLAttributes(vtkPVXMLElement* element) override;
+
+  /**
+   * Called after CreateVTKObjects(). The main difference for subclasses when
+   * overriding CreateVTKObjects() or OnCreateVTKObjects() is that
+   * CreateVTKObjects() is called before ReadXMLAttributes() is called, while
+   * OnCreateVTKObjects() is called after ReadXMLAttributes().
+   */
+  void OnCreateVTKObjects() override;
 
   /**
    * Create the output ports and add post filters for each output port.
@@ -106,12 +115,13 @@ protected:
   friend class vtkSICompoundSourceProxy;
 
 private:
-  vtkSISourceProxy(const vtkSISourceProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSISourceProxy&) VTK_DELETE_FUNCTION;
+  vtkSISourceProxy(const vtkSISourceProxy&) = delete;
+  void operator=(const vtkSISourceProxy&) = delete;
 
   class vtkInternals;
   vtkInternals* Internals;
   bool PortsCreated;
+  int StartEventCounter;
 };
 
 #endif

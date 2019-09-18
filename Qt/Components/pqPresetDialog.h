@@ -68,7 +68,12 @@ public:
   };
 
   pqPresetDialog(QWidget* parent = 0, Modes mode = SHOW_ALL);
-  virtual ~pqPresetDialog();
+  ~pqPresetDialog() override;
+
+  /**
+  * Set the current mode (which type of presets are displayed)
+  */
+  void setMode(Modes mode);
 
   /**
   * Set the current preset using its name.
@@ -135,6 +140,15 @@ protected slots:
   void removePreset(const QModelIndex& idx = QModelIndex());
   void importPresets();
   void exportPresets();
+
+  void setPresetIsAdvanced(int newState);
+
+protected:
+  void showEvent(QShowEvent* e) override;
+  void closeEvent(QCloseEvent* e) override;
+
+private slots:
+  void updateGroups();
 
 private:
   Q_DISABLE_COPY(pqPresetDialog)

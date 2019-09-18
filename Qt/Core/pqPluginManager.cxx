@@ -30,14 +30,18 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
 #include "pqPluginManager.h"
+#include "ui_pqPluginEULADialog.h"
 
 #include "pqApplicationCore.h"
-#include "pqDebug.h"
+#include "pqCoreUtilities.h"
 #include "pqObjectBuilder.h"
 #include "pqServer.h"
 #include "pqServerConfiguration.h"
 #include "pqServerManagerModel.h"
 #include "pqSettings.h"
+#include "vtkPVLogger.h"
+#include "vtkPVPlugin.h"
+#include "vtkPVPluginLoader.h"
 #include "vtkPVPluginsInformation.h"
 #include "vtkSMPluginLoaderProxy.h"
 #include "vtkSMPluginManager.h"
@@ -49,9 +53,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <QCoreApplication>
 #include <QPointer>
+#include <QPushButton>
 #include <QSet>
+#include <QTextStream>
 
+#include <cassert>
 #include <sstream>
+
 class pqPluginManager::pqInternals
 {
 public:
@@ -85,7 +93,7 @@ public:
 //=============================================================================
 static QString pqPluginManagerSettingsKeyForRemote(pqServer* server)
 {
-  Q_ASSERT(server && server->isRemote());
+  assert(server && server->isRemote());
   // locate the xml-config from settings associated with this server and ask
   // the server to parse it.
   const pqServerResource& resource = server->getResource();
@@ -105,6 +113,10 @@ static QString pqPluginManagerSettingsKeyForLocal()
 pqPluginManager::pqPluginManager(QObject* parentObject)
   : Superclass(parentObject)
 {
+  // setup EULA confirmation callback. Note that is still too late for auto-load
+  // plugins. For auto-load plugins, the EULA is always auto-accepted.
+  vtkPVPlugin::SetEULAConfirmationCallback(pqPluginManager::confirmEULA);
+
   this->Internals = new pqInternals();
 
   pqServerManagerModel* smmodel = pqApplicationCore::instance()->getServerManagerModel();
@@ -149,7 +161,8 @@ void pqPluginManager::loadPluginsFromSettings()
   QString local_plugin_config = settings->value(key).toString();
   if (!local_plugin_config.isEmpty())
   {
-    pqDebug("PV_PLUGIN_DEBUG") << "Loading local Plugin configuration using settings key: " << key;
+    vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+      "Loading local Plugin configuration using settings key: %s", key.toLocal8Bit().data());
     vtkSMProxyManager::GetProxyManager()->GetPluginManager()->LoadPluginConfigurationXMLFromString(
       local_plugin_config.toUtf8().data(), NULL, false);
   }
@@ -170,8 +183,8 @@ void pqPluginManager::loadPluginsFromSettings(pqServer* server)
     // processes.
     if (!remote_plugin_config.isEmpty())
     {
-      pqDebug("PV_PLUGIN_DEBUG") << "Loading remote Plugin configuration using settings key: "
-                                 << key;
+      vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+        "Loading remote Plugin configuration using settings key: %s", key.toLocal8Bit().data());
       vtkSMProxyManager::GetProxyManager()
         ->GetPluginManager()
         ->LoadPluginConfigurationXMLFromString(
@@ -205,14 +218,15 @@ void pqPluginManager::onServerDisconnected(pqServer* server)
     // the server to parse it.
     settings->setValue(
       remoteKey, this->Internals->getXML(this->loadedExtensions(server, true), true));
-    pqDebug("PV_PLUGIN_DEBUG") << "Saving remote Plugin configuration using settings key: "
-                               << remoteKey;
+    vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+      "Saving remote Plugin configuration using settings key: %s", remoteKey.toLocal8Bit().data());
   }
 
   // just save the local plugin info to be on the safer side.
   QString key = pqPluginManagerSettingsKeyForLocal();
   settings->setValue(key, this->Internals->getXML(this->loadedExtensions(server, false), false));
-  pqDebug("PV_PLUGIN_DEBUG") << "Saving local Plugin configuration using settings key: " << key;
+  vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+    "Saving local Plugin configuration using settings key: %s", key.toLocal8Bit().data());
 
   this->Internals->Servers.removeAll(server);
 }
@@ -294,4 +308,40 @@ bool pqPluginManager::verifyPlugins(pqServer* activeServer)
   vtkPVPluginsInformation* local_info = this->loadedExtensions(activeServer, false);
   vtkPVPluginsInformation* remote_info = this->loadedExtensions(activeServer, true);
   return vtkPVPluginsInformation::PluginRequirementsSatisfied(local_info, remote_info);
+}
+
+//-----------------------------------------------------------------------------
+bool pqPluginManager::confirmEULA(vtkPVPlugin* plugin)
+{
+  assert(plugin->GetEULA() != nullptr);
+
+  pqSettings* settings = pqApplicationCore::instance()->settings();
+
+  QString pluginKey;
+  QTextStream(&pluginKey) << "EULAConfirmation-" << plugin->GetPluginName() << "-"
+                          << plugin->GetPluginVersionString() << "-Confirmed";
+  if (settings->value(pluginKey, false).toBool() == true)
+  {
+    // previously accepted.
+    return true;
+  }
+
+  QDialog dialog(pqCoreUtilities::mainWidget());
+  Ui::PluginEULADialog ui;
+  ui.setupUi(&dialog);
+  ui.buttonBox->button(QDialogButtonBox::Yes)->setText("Accept");
+  ui.buttonBox->button(QDialogButtonBox::No)->setText("Decline");
+  ui.buttonBox->button(QDialogButtonBox::No)->setDefault(true);
+
+  dialog.setWindowTitle(
+    QString("End User License Agreement for '%1'").arg(plugin->GetPluginName()));
+  ui.textEdit->setText(plugin->GetEULA());
+
+  if (dialog.exec() == QDialog::Accepted)
+  {
+    settings->setValue(pluginKey, true);
+    return true;
+  }
+
+  return false;
 }

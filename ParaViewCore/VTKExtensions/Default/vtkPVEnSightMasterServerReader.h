@@ -33,7 +33,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPVEnSightMasterServerReader
 public:
   static vtkPVEnSightMasterServerReader* New();
   vtkTypeMacro(vtkPVEnSightMasterServerReader, vtkGenericEnSightReader);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -52,7 +52,7 @@ public:
   /**
    * Return whether we can read the file given.
    */
-  virtual int CanReadFile(const char*);
+  int CanReadFile(const char*) override;
 
   //@{
   /**
@@ -64,12 +64,10 @@ public:
 
 protected:
   vtkPVEnSightMasterServerReader();
-  ~vtkPVEnSightMasterServerReader();
+  ~vtkPVEnSightMasterServerReader() override;
 
-  virtual int RequestInformation(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestInformation(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
   int ParseMasterServerFile();
 
   void SuperclassExecuteInformation(vtkInformation*, vtkInformationVector**, vtkInformationVector*);
@@ -93,8 +91,8 @@ protected:
   int InformationError;
 
 private:
-  vtkPVEnSightMasterServerReader(const vtkPVEnSightMasterServerReader&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVEnSightMasterServerReader&) VTK_DELETE_FUNCTION;
+  vtkPVEnSightMasterServerReader(const vtkPVEnSightMasterServerReader&) = delete;
+  void operator=(const vtkPVEnSightMasterServerReader&) = delete;
 };
 
 #endif

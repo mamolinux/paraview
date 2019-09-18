@@ -3,12 +3,16 @@
 
 #include "pqActiveObjects.h"
 #include "pqApplicationCore.h"
-#include "pqCoreUtilities.h"
 #include "pqEventDispatcher.h"
+#include "pqLoadStateReaction.h"
 #include "vtkPVConfig.h"
+#include "vtkPVFileInformation.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QMessageBox>
+
+#include <cassert>
 
 //-----------------------------------------------------------------------------
 pqExampleVisualizationsDialog::pqExampleVisualizationsDialog(QWidget* parentObject)
@@ -23,6 +27,8 @@ pqExampleVisualizationsDialog::pqExampleVisualizationsDialog(QWidget* parentObje
     this->ui->DiskOutRefExampleButton, SIGNAL(clicked(bool)), this, SLOT(onButtonPressed()));
   QObject::connect(
     this->ui->WaveletExampleButton, SIGNAL(clicked(bool)), this, SLOT(onButtonPressed()));
+  QObject::connect(
+    this->ui->HotGasAnalysisExampleButton, SIGNAL(clicked(bool)), this, SLOT(onButtonPressed()));
 }
 
 //-----------------------------------------------------------------------------
@@ -34,16 +40,7 @@ pqExampleVisualizationsDialog::~pqExampleVisualizationsDialog()
 //-----------------------------------------------------------------------------
 void pqExampleVisualizationsDialog::onButtonPressed()
 {
-#if defined(_WIN32) || defined(__APPLE__)
-  QString dataPath = QCoreApplication::applicationDirPath() + "/../data";
-#else
-  QString appdir = QCoreApplication::applicationDirPath();
-  QString dataPath = QFileInfo(appdir).fileName() == "bin"
-    ?
-    /* w/o shared forwarding */ appdir + "/../share/paraview-" PARAVIEW_VERSION "/data"
-    :
-    /* w/ shared forwarding  */ appdir + "/../../share/paraview-" PARAVIEW_VERSION "/data";
-#endif
+  QString dataPath(vtkPVFileInformation::GetParaViewExampleFilesDirectory().c_str());
   QPushButton* button = qobject_cast<QPushButton*>(sender());
   if (button)
   {
@@ -63,6 +60,11 @@ void pqExampleVisualizationsDialog::onButtonPressed()
     {
       stateFile = ":/pqApplicationComponents/ExampleVisualizations/WaveletExample.pvsm";
       needsData = false;
+    }
+    else if (button == this->ui->HotGasAnalysisExampleButton)
+    {
+      stateFile = ":/pqApplicationComponents/ExampleVisualizations/HotGasAnalysisExample.pvsm";
+      needsData = true;
     }
     else
     {
@@ -88,7 +90,7 @@ void pqExampleVisualizationsDialog::onButtonPressed()
     }
 
     this->hide();
-    Q_ASSERT(stateFile != NULL);
+    assert(stateFile != NULL);
 
     QFile qfile(stateFile);
     if (qfile.open(QIODevice::ReadOnly | QIODevice::Text))
@@ -105,6 +107,9 @@ void pqExampleVisualizationsDialog::onButtonPressed()
       xmldata.replace("$PARAVIEW_EXAMPLES_DATA", dataPath);
       pqApplicationCore::instance()->loadStateFromString(
         xmldata.toUtf8().data(), pqActiveObjects::instance().activeServer());
+
+      // This is needed since XML state currently does not save active view.
+      pqLoadStateReaction::activateView();
     }
     else
     {

@@ -59,7 +59,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPEnSightReader : public vtkPGenericEnS
 {
 public:
   vtkTypeMacro(vtkPEnSightReader, vtkPGenericEnSightReader);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //----------------------------------------------------------------------------
   // PointIds and CellIds must be stored in a different way:
@@ -587,12 +587,10 @@ public:
 
 protected:
   vtkPEnSightReader();
-  ~vtkPEnSightReader();
+  ~vtkPEnSightReader() override;
 
-  virtual int RequestInformation(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestInformation(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   /*int RequestUpdateExtent(
     vtkInformation *vtkNotUsed(request),
@@ -881,8 +879,8 @@ protected:
   std::map<std::string, std::map<int, long> > FileOffsets;
 
 private:
-  vtkPEnSightReader(const vtkPEnSightReader&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPEnSightReader&) VTK_DELETE_FUNCTION;
+  vtkPEnSightReader(const vtkPEnSightReader&) = delete;
+  void operator=(const vtkPEnSightReader&) = delete;
 };
 
 #endif

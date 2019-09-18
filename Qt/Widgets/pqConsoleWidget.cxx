@@ -67,14 +67,14 @@ public:
 
     QTextCharFormat format;
     format.setFont(f);
-    format.setForeground(QColor(0, 0, 0));
+    format.setForeground(QApplication::palette().windowText().color());
     this->setCurrentCharFormat(format);
 
     this->CommandHistory.append("");
     this->CommandPosition = 0;
   }
 
-  void keyPressEvent(QKeyEvent* e)
+  void keyPressEvent(QKeyEvent* e) override
   {
 
     if (this->Completer && this->Completer->popup()->isVisible())
@@ -257,7 +257,7 @@ public:
     return c.position();
   }
 
-  void focusOutEvent(QFocusEvent* e)
+  void focusOutEvent(QFocusEvent* e) override
   {
     QTextEdit::focusOutEvent(e);
 
@@ -266,8 +266,14 @@ public:
     this->setFocusPolicy(Qt::WheelFocus);
   }
 
+  void focusInEvent(QFocusEvent* e) override
+  {
+    QTextEdit::focusInEvent(e);
+    emit this->Parent.consoleFocusInEvent();
+  }
+
   /// overridden to handle middle-button click pasting in *nix
-  void mouseReleaseEvent(QMouseEvent* e)
+  void mouseReleaseEvent(QMouseEvent* e) override
   {
     if (e->button() == Qt::MidButton)
     {
@@ -427,6 +433,7 @@ public:
 pqConsoleWidget::pqConsoleWidget(QWidget* Parent)
   : QWidget(Parent)
   , Implementation(new pqImplementation(*this))
+  , FontSize(12)
 {
   QVBoxLayout* const l = new QVBoxLayout(this);
   l->setMargin(0);
@@ -446,9 +453,12 @@ QTextCharFormat pqConsoleWidget::getFormat()
 }
 
 //-----------------------------------------------------------------------------
-void pqConsoleWidget::setFormat(const QTextCharFormat& Format)
+void pqConsoleWidget::setFormat(const QTextCharFormat& format)
 {
-  this->Implementation->setCurrentCharFormat(Format);
+  // Override font size.
+  QTextCharFormat formatCopy(format);
+  formatCopy.setFontPointSize(this->FontSize);
+  this->Implementation->setCurrentCharFormat(formatCopy);
 }
 
 //-----------------------------------------------------------------------------
@@ -457,6 +467,18 @@ QPoint pqConsoleWidget::getCursorPosition()
   QTextCursor tc = this->Implementation->textCursor();
 
   return this->Implementation->cursorRect(tc).topLeft();
+}
+
+//-----------------------------------------------------------------------------
+void pqConsoleWidget::setFontSize(int size)
+{
+  // Cache for later use.
+  this->FontSize = size;
+
+  QTextCursor cursor = this->Implementation->textCursor();
+  this->Implementation->selectAll();
+  this->Implementation->setFontPointSize(size);
+  this->Implementation->setTextCursor(cursor);
 }
 
 //-----------------------------------------------------------------------------
@@ -553,4 +575,9 @@ void pqConsoleWidget::internalExecuteCommand(const QString& Command)
   emit this->executeCommand(Command);
 }
 
+//-----------------------------------------------------------------------------
+void pqConsoleWidget::takeFocus()
+{
+  this->Implementation->setFocus(Qt::OtherFocusReason);
+}
 //-----------------------------------------------------------------------------

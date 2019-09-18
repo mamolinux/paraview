@@ -40,7 +40,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkFileSequenceParser : public vtkObject
 public:
   static vtkFileSequenceParser* New();
   vtkTypeMacro(vtkFileSequenceParser, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Extract base file name sequence from the file.
@@ -54,23 +54,24 @@ public:
 
 protected:
   vtkFileSequenceParser();
-  ~vtkFileSequenceParser();
+  ~vtkFileSequenceParser() override;
 
   vtksys::RegularExpression* reg_ex;
   vtksys::RegularExpression* reg_ex2;
   vtksys::RegularExpression* reg_ex3;
   vtksys::RegularExpression* reg_ex4;
   vtksys::RegularExpression* reg_ex5;
+  vtksys::RegularExpression* reg_ex_last;
 
-  // Used internall so char * allocations are done automatically.
+  // Used internal so char * allocations are done automatically.
   vtkSetStringMacro(SequenceName);
 
   int SequenceIndex;
   char* SequenceName;
 
 private:
-  vtkFileSequenceParser(const vtkFileSequenceParser&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkFileSequenceParser&) VTK_DELETE_FUNCTION;
+  vtkFileSequenceParser(const vtkFileSequenceParser&) = delete;
+  void operator=(const vtkFileSequenceParser&) = delete;
 };
 
 #endif

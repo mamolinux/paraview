@@ -21,17 +21,19 @@
  * The header file also defines few import macros that are required for
  * exporting/importing plugins.
  *
- * When debugging issues with plugins try setting the PV_PLUGIN_DEBUG
- * environment variable on all the processes where you are trying to load the
- * plugin. That will print extra information as the plugin is being loaded.
-*/
+ * When debugging issues with plugins try setting the
+ * `PARAVIEW_LOG_PLUGIN_VERBOSITY=<level>`  environment variable on all the processes
+ * where you are trying to load the plugin. That will print extra information as
+ * the plugin is being loaded. See `vtkPVLogger::SetPluginVerbosity` for
+ * details.
+ */
 
 #ifndef vtkPVPlugin_h
 #define vtkPVPlugin_h
 
 #include "vtkObject.h"
 #include "vtkPVClientServerCoreCoreModule.h" //needed for exports
-#include "vtkPVConfig.h" // needed for PARAVIEW_VERSION and CMAKE_CXX_COMPILER_ID
+#include "vtkPVConfig.h"                     // needed for PARAVIEW_VERSION
 #include <string>
 #include <vector>
 
@@ -49,10 +51,6 @@
 
 class VTKPVCLIENTSERVERCORECORE_EXPORT vtkPVPlugin
 {
-  char* FileName;
-  void SetFileName(const char* filename);
-  friend class vtkPVPluginLoader;
-
 public:
   vtkPVPlugin();
   virtual ~vtkPVPlugin();
@@ -85,6 +83,16 @@ public:
   virtual const char* GetRequiredPlugins() = 0;
 
   /**
+   * Returns a description of this plugin.
+   */
+  virtual const char* GetDescription() = 0;
+
+  /**
+   * Returns EULA for the plugin, if any. If none, this will return nullptr.
+   */
+  virtual const char* GetEULA() = 0;
+
+  /**
    * Provides access to binary resources compiled into the plugin.
    * This is primarily used to compile in icons and compressed help project
    * (qch) files into plugins.
@@ -97,18 +105,62 @@ public:
    * This must only be called after the application has initialized, more
    * specifically, all plugin managers have been created and they have
    * registered their callbacks.
+   *
+   * Note, if the plugin has EULA and the user declines the EULA, the import
+   * request will be ignored, and the plugin won't be imported. This does not
+   * mean, however, that the plugin won't have any side effects as the plugin
+   * library can have singletons that get initialized on library load.
+   *
+   * @returns true if the plugin was successfully imported.
    */
-  static void ImportPlugin(vtkPVPlugin* plugin);
+  static bool ImportPlugin(vtkPVPlugin* plugin);
+
+  /**
+   * Type for EULAConfirmationCallback
+   */
+  typedef bool (*EULAConfirmationCallback)(vtkPVPlugin*);
+
+  //@{
+  /**
+   * Get/Set the static callback to call to confirm EULA
+   */
+  static void SetEULAConfirmationCallback(EULAConfirmationCallback callback);
+  static EULAConfirmationCallback GetEULAConfirmationCallback();
+  //@}
+
+protected:
+  /**
+   * Set the filename the plugin is loaded from, if any. If it's nullptr, then
+   * its assumed that the plugin is "linked-in" i.e. not loaded from an external
+   * file.
+   */
+  void SetFileName(const char* filename);
+
+private:
+  /**
+   * Called to confirm EULA in `ImportPlugin` if the plugin has a non-empty EULA.
+   * Based on whether EULAConfirmationCallback is specified, this will
+   * accept the EULA and print a message on the terminal or prompt the user via
+   * the callback to accept the EULA.
+   */
+  static bool ConfirmEULA(vtkPVPlugin* plugin);
+
+  char* FileName;
+
+  static EULAConfirmationCallback EULAConfirmationCallbackPtr;
+  friend class vtkPVPluginLoader;
+
+private:
+  vtkPVPlugin(const vtkPVPlugin&) = delete;
+  void operator=(const vtkPVPlugin&) = delete;
 };
 //@}
 
 #ifndef __WRAP__
-typedef const char*(C_DECL* pv_plugin_query_verification_data_fptr)();
 typedef vtkPVPlugin*(C_DECL* pv_plugin_query_instance_fptr)();
 #endif
 
-/// TODO: add compiler version.
-#define _PV_PLUGIN_VERIFICATION_STRING "paraviewplugin|" CMAKE_CXX_COMPILER_ID "|" PARAVIEW_VERSION
+#ifdef PARAVIEW_BUILDING_PLUGIN
 
 // vtkPVPluginLoader checks for existence of this function
 // to determine if the shared-library is a paraview-server-manager plugin or
@@ -116,18 +168,14 @@ typedef vtkPVPlugin*(C_DECL* pv_plugin_query_instance_fptr)();
 // etc. These global functions are added only for shared builds. In static
 // builds, plugins cannot be loaded at runtime (only at compile time) so
 // verification is not necessary.
-#ifdef BUILD_SHARED_LIBS
+#if PARAVIEW_PLUGIN_BUILT_SHARED
 #define _PV_PLUGIN_GLOBAL_FUNCTIONS(PLUGIN)                                                        \
-  C_EXPORT const char* C_DECL pv_plugin_query_verification_data()                                  \
-  {                                                                                                \
-    return _PV_PLUGIN_VERIFICATION_STRING;                                                         \
-  }                                                                                                \
   C_EXPORT vtkPVPlugin* C_DECL pv_plugin_instance() { return pv_plugin_instance_##PLUGIN(); }
-#else // BUILD_SHARED_LIBS
+#else
 // define empty export. When building static, we don't want to define the global
 // functions.
 #define _PV_PLUGIN_GLOBAL_FUNCTIONS(PLUGIN)
-#endif // BUILD_SHARED_LIBS
+#endif
 
 // vtkPVPluginLoader uses this function to obtain the vtkPVPlugin instance  for
 // this plugin. In a plugin, there can only be one call to this macro. When
@@ -151,6 +199,8 @@ typedef vtkPVPlugin*(C_DECL* pv_plugin_query_instance_fptr)();
 #define PV_PLUGIN_IMPORT_INIT(PLUGIN) extern "C" vtkPVPlugin* pv_plugin_instance_##PLUGIN();
 
 #define PV_PLUGIN_IMPORT(PLUGIN) vtkPVPlugin::ImportPlugin(pv_plugin_instance_##PLUGIN());
+
+#endif
 
 #endif // vtkPVPlugin_h
 // VTK-HeaderTest-Exclude: vtkPVPlugin.h

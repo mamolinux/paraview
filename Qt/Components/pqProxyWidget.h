@@ -48,7 +48,7 @@ class vtkSMProxy;
 * source/filter and the display/representation sections of the panel.
 *
 * pqProxyWidget doesn't show any widgets in the panel by default (after
-* contructor). Use filterWidgets() or updatePanel() to show widgets matching
+* constructor). Use filterWidgets() or updatePanel() to show widgets matching
 * criteria.
 *
 * Note: This class replaces pqProxyPanel (and subclasses). pqProxyPanel is
@@ -63,7 +63,7 @@ public:
   pqProxyWidget(vtkSMProxy* proxy, QWidget* parent = 0, Qt::WindowFlags flags = 0);
   pqProxyWidget(vtkSMProxy* proxy, const QStringList& properties, QWidget* parent = 0,
     Qt::WindowFlags flags = 0);
-  virtual ~pqProxyWidget();
+  ~pqProxyWidget() override;
 
   /**
   * Returns the proxy this panel shows.
@@ -189,8 +189,8 @@ public slots:
   void saveAsDefaults();
 
 protected:
-  void showEvent(QShowEvent* event);
-  void hideEvent(QHideEvent* event);
+  void showEvent(QShowEvent* event) override;
+  void hideEvent(QHideEvent* event) override;
 
 private slots:
   /**

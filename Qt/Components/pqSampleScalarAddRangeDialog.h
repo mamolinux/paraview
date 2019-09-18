@@ -29,9 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-
-#ifndef _pqSampleScalarAddRangeDialog_h
-#define _pqSampleScalarAddRangeDialog_h
+#ifndef pqSampleScalarAddRangeDialog_h
+#define pqSampleScalarAddRangeDialog_h
 
 #include "pqComponentsModule.h"
 
@@ -51,7 +50,7 @@ class PQCOMPONENTS_EXPORT pqSampleScalarAddRangeDialog : public QDialog
 public:
   pqSampleScalarAddRangeDialog(
     double from, double to, unsigned long steps, bool logarithmic, QWidget* parent = 0);
-  ~pqSampleScalarAddRangeDialog();
+  ~pqSampleScalarAddRangeDialog() override;
 
   double from() const;
   void setFrom(double value);

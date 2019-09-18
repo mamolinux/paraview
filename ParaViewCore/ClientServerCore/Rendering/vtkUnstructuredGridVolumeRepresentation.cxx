@@ -330,7 +330,15 @@ void vtkUnstructuredGridVolumeRepresentation::UpdateMapperParameters()
     info->Has(vtkDataObject::FIELD_NAME()))
   {
     colorArrayName = info->Get(vtkDataObject::FIELD_NAME());
-    fieldAssociation = info->Get(vtkDataObject::FIELD_ASSOCIATION());
+    // The Resample To Image filter transforms cell data to point data.
+    if (this->Internals->ActiveVolumeMapper == "Resample To Image")
+    {
+      fieldAssociation = vtkDataObject::FIELD_ASSOCIATION_POINTS;
+    }
+    else
+    {
+      fieldAssociation = info->Get(vtkDataObject::FIELD_ASSOCIATION());
+    }
   }
 
   activeMapper->SelectScalarArray(colorArrayName);
@@ -379,7 +387,11 @@ void vtkUnstructuredGridVolumeRepresentation::PrintSelf(ostream& os, vtkIndent i
 //----------------------------------------------------------------------------
 void vtkUnstructuredGridVolumeRepresentation::SetExtractedBlockIndex(unsigned int index)
 {
-  this->Preprocessor->SetExtractedBlockIndex(index);
+  if (this->Preprocessor->GetExtractedBlockIndex() != index)
+  {
+    this->Preprocessor->SetExtractedBlockIndex(index);
+    this->MarkModified();
+  }
 }
 
 //***************************************************************************

@@ -30,7 +30,7 @@ class VTKPVCLIENTSERVERCORECORE_EXPORT vtkPVTimerInformation : public vtkPVInfor
 public:
   static vtkPVTimerInformation* New();
   vtkTypeMacro(vtkPVTimerInformation, vtkPVInformation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -54,21 +54,21 @@ public:
    * Transfer information about a single object into
    * this object.
    */
-  virtual void CopyFromObject(vtkObject* data) VTK_OVERRIDE;
+  void CopyFromObject(vtkObject* data) override;
   virtual void CopyFromMessage(unsigned char* msg);
   //@}
 
   /**
    * Merge another information object.
    */
-  virtual void AddInformation(vtkPVInformation* info) VTK_OVERRIDE;
+  void AddInformation(vtkPVInformation* info) override;
 
   //@{
   /**
    * Serialize objects to/from a stream object.
    */
-  virtual void CopyToStream(vtkClientServerStream*) VTK_OVERRIDE;
-  virtual void CopyFromStream(const vtkClientServerStream* css) VTK_OVERRIDE;
+  void CopyToStream(vtkClientServerStream*) override;
+  void CopyFromStream(const vtkClientServerStream* css) override;
   //@}
 
   //@{
@@ -77,12 +77,12 @@ public:
    * gathered. This are different from the ivars that constitute the gathered
    * information itself.
    */
-  virtual void CopyParametersToStream(vtkMultiProcessStream&) VTK_OVERRIDE;
-  virtual void CopyParametersFromStream(vtkMultiProcessStream&) VTK_OVERRIDE;
+  void CopyParametersToStream(vtkMultiProcessStream&) override;
+  void CopyParametersFromStream(vtkMultiProcessStream&) override;
 
 protected:
   vtkPVTimerInformation();
-  ~vtkPVTimerInformation();
+  ~vtkPVTimerInformation() override;
   //@}
 
   void Reallocate(int num);
@@ -92,8 +92,8 @@ protected:
   int NumberOfLogs;
   char** Logs;
 
-  vtkPVTimerInformation(const vtkPVTimerInformation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVTimerInformation&) VTK_DELETE_FUNCTION;
+  vtkPVTimerInformation(const vtkPVTimerInformation&) = delete;
+  void operator=(const vtkPVTimerInformation&) = delete;
 };
 
 #endif

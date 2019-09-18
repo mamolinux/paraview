@@ -38,29 +38,31 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMOutputPort.h"
 #include "vtkSMProxySelectionModel.h"
 
+#include <cassert>
+
 //-----------------------------------------------------------------------------
-bool pqProxySelection::copyFrom(vtkSMProxySelectionModel* other)
+bool pqProxySelectionUtilities::copy(vtkSMProxySelectionModel* source, pqProxySelection& dest)
 {
-  Q_ASSERT(other != NULL);
+  assert(source != NULL);
 
   pqServerManagerModel* smmodel = pqApplicationCore::instance()->getServerManagerModel();
 
   pqProxySelection new_selection;
   vtkSMProxySelectionModel::SelectionType::const_iterator iter;
-  const vtkSMProxySelectionModel::SelectionType& selection = other->GetSelection();
+  const vtkSMProxySelectionModel::SelectionType& selection = source->GetSelection();
   for (iter = selection.begin(); iter != selection.end(); ++iter)
   {
     vtkSMProxy* proxy = iter->GetPointer();
     pqServerManagerModelItem* item = smmodel->findItem<pqServerManagerModelItem*>(proxy);
     if (item)
     {
-      new_selection.insert(item);
+      new_selection.push_back(item);
     }
   }
 
-  if (*this != new_selection)
+  if (dest != new_selection)
   {
-    *this = new_selection;
+    dest = new_selection;
     return true;
   }
 
@@ -68,27 +70,27 @@ bool pqProxySelection::copyFrom(vtkSMProxySelectionModel* other)
 }
 
 //-----------------------------------------------------------------------------
-bool pqProxySelection::copyTo(vtkSMProxySelectionModel* other) const
+bool pqProxySelectionUtilities::copy(const pqProxySelection& source, vtkSMProxySelectionModel* dest)
 {
-  Q_ASSERT(other != NULL);
+  assert(dest != NULL);
 
   vtkSMProxySelectionModel::SelectionType selection;
-  foreach (pqServerManagerModelItem* item, *this)
+  foreach (pqServerManagerModelItem* item, source)
   {
     pqProxy* proxy = qobject_cast<pqProxy*>(item);
     pqOutputPort* port = qobject_cast<pqOutputPort*>(item);
     if (port)
     {
-      selection.insert(port->getOutputPortProxy());
+      selection.push_back(port->getOutputPortProxy());
     }
     else if (proxy)
     {
-      selection.insert(proxy->getProxy());
+      selection.push_back(proxy->getProxy());
     }
   }
-  if (other->GetSelection() != selection)
+  if (dest->GetSelection() != selection)
   {
-    other->Select(selection, vtkSMProxySelectionModel::CLEAR_AND_SELECT);
+    dest->Select(selection, vtkSMProxySelectionModel::CLEAR_AND_SELECT);
     return true;
   }
   return false;

@@ -36,15 +36,52 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 class pqCameraDialogInternal;
 class pqView;
+class pqSettings;
+class vtkSMRenderViewProxy;
 
 class PQCOMPONENTS_EXPORT pqCameraDialog : public pqDialog
 {
   Q_OBJECT
 public:
   pqCameraDialog(QWidget* parent = NULL, Qt::WindowFlags f = 0);
-  virtual ~pqCameraDialog();
+  ~pqCameraDialog() override;
 
   void SetCameraGroupsEnabled(bool enabled);
+
+  /**
+   * Open the CustomViewpointDialog to configure customViewpoints
+   */
+  static bool configureCustomViewpoints(QWidget* parentWidget, vtkSMRenderViewProxy* viewProxy);
+
+  /**
+   * Add the current viewpoint to the custom viewpoints
+   */
+  static bool addCurrentViewpointToCustomViewpoints(vtkSMRenderViewProxy* viewProxy);
+
+  /**
+   * Change cemara positing to an indexed custom viewpoints
+   */
+  static bool applyCustomViewpoint(int CustomViewpointIndex, vtkSMRenderViewProxy* viewProxy);
+
+  /**
+   * Delete an indexed custom viewpoint
+   */
+  static bool deleteCustomViewpoint(int CustomViewpointIndex, vtkSMRenderViewProxy* viewProxy);
+
+  /**
+   * Set an indexed custom viewpoint to the current viewpoint
+   */
+  static bool setToCurrentViewpoint(int CustomViewpointIndex, vtkSMRenderViewProxy* viewProxy);
+
+  /**
+   * Return the list of custom viewpoints tooltups
+   */
+  static QStringList CustomViewpointToolTips();
+
+  /**
+   * Return the list of custom viewpoint configurations
+   */
+  static QStringList CustomViewpointConfigurations();
 
 public slots:
   void setRenderModule(pqView*);
@@ -58,12 +95,10 @@ private slots:
   // Description:
   // Assign/restore the current camera properties to
   // a custom view button.
-  void configureCustomViews();
-  void applyCustomView(int buttonId);
-  void applyCustomView0() { this->applyCustomView(0); }
-  void applyCustomView1() { this->applyCustomView(1); }
-  void applyCustomView2() { this->applyCustomView(2); }
-  void applyCustomView3() { this->applyCustomView(3); }
+  void configureCustomViewpoints();
+  void applyCustomViewpoint();
+  void addCurrentViewpointToCustomViewpoints();
+  void updateCustomViewpointButtons();
 
   void resetViewDirectionPosX();
   void resetViewDirectionNegX();
@@ -78,6 +113,8 @@ private slots:
   void applyCameraRoll();
   void applyCameraElevation();
   void applyCameraAzimuth();
+  void applyCameraZoomIn();
+  void applyCameraZoomOut();
 
   void resetRotationCenterWithCamera();
 
@@ -95,9 +132,10 @@ private:
   {
     Roll = 0,
     Elevation,
-    Azimuth
+    Azimuth,
+    Zoom
   };
-  void adjustCamera(CameraAdjustmentType enType, double angle);
+  void adjustCamera(CameraAdjustmentType enType, double value);
 };
 
 #endif

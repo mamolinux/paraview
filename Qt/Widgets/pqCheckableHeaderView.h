@@ -49,6 +49,12 @@ class pqCheckableHeaderViewInternal;
 * user checkable.  The checkbox is painted per section with one of the
 * three states (checked, partially checked, unchecked) depending on
 * the check state of individual items. Currently used in pqTreeView.
+*
+* pqCheckableHeaderView is flagged to be investigated for deprecation.
+* pqHeaderView provides a much simpler and more model-view friendly
+* implementation that relies on the QAbstractItemModel simply respecting
+* Qt::CheckStateRole for the header. It is recommended that you update your code
+* to use pqHeaderView instead.
 */
 class PQWIDGETS_EXPORT pqCheckableHeaderView : public QHeaderView
 {
@@ -62,7 +68,7 @@ public:
   * @param[in] parent The parent object
   */
   pqCheckableHeaderView(Qt::Orientation orientation, QWidget* parent = 0);
-  virtual ~pqCheckableHeaderView();
+  ~pqCheckableHeaderView() override;
 
   /**
   * \brief
@@ -93,7 +99,7 @@ protected:
   *   Reimplemented form QHeaderView::paintSection()
   * \sa QHeaderView::paintSection
   */
-  virtual void paintSection(QPainter* painter, const QRect& rect, int logicalIndex) const;
+  void paintSection(QPainter* painter, const QRect& rect, int logicalIndex) const override;
 
   /**
   * \brief
@@ -103,7 +109,7 @@ protected:
   *   Reimplemented from QWidget::mousePressEvent()
   * \sa QHeaderView::mousePressEvent
   */
-  void mousePressEvent(QMouseEvent* event);
+  void mousePressEvent(QMouseEvent* event) override;
 
   /**
   * \brief

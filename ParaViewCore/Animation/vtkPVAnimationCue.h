@@ -39,7 +39,7 @@ class VTKPVANIMATION_EXPORT vtkPVAnimationCue : public vtkAnimationCue
 {
 public:
   vtkTypeMacro(vtkPVAnimationCue, vtkAnimationCue);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -96,19 +96,19 @@ public:
   /**
    * Overridden to ignore the calls when this->Enabled == false.
    */
-  virtual void Initialize() VTK_OVERRIDE;
-  virtual void Tick(double currenttime, double deltatime, double clocktime) VTK_OVERRIDE;
-  virtual void Finalize() VTK_OVERRIDE;
+  void Initialize() override;
+  void Tick(double currenttime, double deltatime, double clocktime) override;
+  void Finalize() override;
   //@}
 
 protected:
   vtkPVAnimationCue();
-  ~vtkPVAnimationCue();
+  ~vtkPVAnimationCue() override;
 
   //@{
-  virtual void StartCueInternal() VTK_OVERRIDE;
-  virtual void TickInternal(double currenttime, double deltatime, double clocktime) VTK_OVERRIDE;
-  virtual void EndCueInternal() VTK_OVERRIDE;
+  void StartCueInternal() override;
+  void TickInternal(double currenttime, double deltatime, double clocktime) override;
+  void EndCueInternal() override;
   //@}
 
   friend class vtkSMAnimationSceneProxy;
@@ -122,8 +122,8 @@ protected:
   vtkPVCueManipulator* Manipulator;
 
 private:
-  vtkPVAnimationCue(const vtkPVAnimationCue&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVAnimationCue&) VTK_DELETE_FUNCTION;
+  vtkPVAnimationCue(const vtkPVAnimationCue&) = delete;
+  void operator=(const vtkPVAnimationCue&) = delete;
 };
 
 #endif

@@ -39,7 +39,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkFlashContour : public vtkMultiBlockDat
 public:
   static vtkFlashContour* New();
   vtkTypeMacro(vtkFlashContour, vtkMultiBlockDataSetAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   vtkSetMacro(IsoValue, double);
   vtkGetMacro(IsoValue, double);
@@ -49,7 +49,7 @@ public:
 
 protected:
   vtkFlashContour();
-  ~vtkFlashContour();
+  ~vtkFlashContour() override;
 
   double IsoValue;
   char* PassAttribute;
@@ -74,10 +74,9 @@ protected:
   char* CellArrayNameToProcess;
   vtkSetStringMacro(CellArrayNameToProcess);
 
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
-  virtual int FillOutputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
+  int FillOutputPortInformation(int port, vtkInformation* info) override;
   void PropogateNeighbors(int neighbors[3][3][3], int x, int y, int z);
 
   // Save some ivars to reduce arguments to recursive methods.
@@ -101,8 +100,8 @@ protected:
     const double passValues[8]);
 
 private:
-  vtkFlashContour(const vtkFlashContour&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkFlashContour&) VTK_DELETE_FUNCTION;
+  vtkFlashContour(const vtkFlashContour&) = delete;
+  void operator=(const vtkFlashContour&) = delete;
 };
 
 #endif

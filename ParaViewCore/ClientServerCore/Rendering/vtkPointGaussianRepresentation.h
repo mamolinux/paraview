@@ -25,12 +25,14 @@
 #include "vtkPVClientServerCoreRenderingModule.h" // needed for exports
 #include "vtkPVDataRepresentation.h"
 #include "vtkSmartPointer.h" // needed for smart pointer
+#include <string>            // for std::string
+#include <vector>            // for std::vector
 
 class vtkActor;
+class vtkDataObject;
+class vtkPiecewiseFunction;
 class vtkPointGaussianMapper;
 class vtkScalarsToColors;
-class vtkPolyData;
-class vtkPiecewiseFunction;
 
 class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPointGaussianRepresentation
   : public vtkPVDataRepresentation
@@ -38,10 +40,10 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPointGaussianRepresentation
 public:
   vtkTypeMacro(vtkPointGaussianRepresentation,
     vtkPVDataRepresentation) static vtkPointGaussianRepresentation* New();
-  virtual void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  virtual int ProcessViewRequest(vtkInformationRequestKey* request_type, vtkInformation* inInfo,
-    vtkInformation* outInfo) VTK_OVERRIDE;
+  int ProcessViewRequest(vtkInformationRequestKey* request_type, vtkInformation* inInfo,
+    vtkInformation* outInfo) override;
 
   /**
    * Use to set the color map for the data in this representation
@@ -51,7 +53,7 @@ public:
   /**
    * Use to set whether the data in this representation is visible or not
    */
-  virtual void SetVisibility(bool val) VTK_OVERRIDE;
+  void SetVisibility(bool val) override;
 
   /**
    * Use to set whether the splat emits light
@@ -75,7 +77,6 @@ public:
   //***************************************************************************
   // Forwarded to Actor->GetProperty()
   virtual void SetAmbientColor(double r, double g, double b);
-  virtual void SetColor(double r, double g, double b);
   virtual void SetDiffuseColor(double r, double g, double b);
   virtual void SetEdgeColor(double r, double g, double b);
   virtual void SetInterpolation(int val);
@@ -102,6 +103,7 @@ public:
     PLAIN_CIRCLE,       // Same as above, but without the black edge
     TRIANGLE,           // Camera facing, flat triangle
     SQUARE_OUTLINE,     // Camera facing, flat square, with empty center
+    CUSTOM,             // Custom shader
     NUMBER_OF_PRESETS   // !!! THIS MUST ALWAYS BE THE LAST PRESET ENUM !!!
   };
 
@@ -116,11 +118,26 @@ public:
   void SetCustomShader(const char* shaderString);
 
   /**
+   * Sets the scale of the triangle geometry drawn for the custom shader
+   */
+  void SetCustomTriangleScale(double scale);
+
+  /**
    * Sets the point array to scale the guassians by.  The array should be a
    * float array.  The first four parameters are unused and only needed for
    * the ParaView GUI's signature recognition.
    */
   void SelectScaleArray(int, int, int, int, const char* name);
+
+  /**
+   * Sets the point array component to scale the gaussians by.
+   */
+  void SelectScaleArrayComponent(int component);
+
+  /**
+   * Use scale transfer function. If false, no mapping is done.
+   */
+  void SetUseScaleFunction(bool enable);
 
   /**
    * Sets a vtkPiecewiseFunction to use in mapping array values to sprite
@@ -143,6 +160,11 @@ public:
    * signature recognition.
    */
   void SelectOpacityArray(int, int, int, int, const char* name);
+
+  /**
+   * Sets the point array component to opacify the gaussians with.
+   */
+  void SelectOpacityArrayComponent(int component);
 
   //@{
   /**
@@ -167,34 +189,43 @@ public:
 
 protected:
   vtkPointGaussianRepresentation();
-  virtual ~vtkPointGaussianRepresentation();
+  ~vtkPointGaussianRepresentation() override;
 
-  virtual bool AddToView(vtkView* view) VTK_OVERRIDE;
-  virtual bool RemoveFromView(vtkView* view) VTK_OVERRIDE;
+  bool AddToView(vtkView* view) override;
+  bool RemoveFromView(vtkView* view) override;
 
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+
+  void UpdateColoringParameters();
+  vtkSetStringMacro(LastScaleArray);
+  vtkSetStringMacro(LastOpacityArray);
+  void InitializeShaderPresets();
+  void UpdateMapperScaleFunction();
 
   vtkSmartPointer<vtkActor> Actor;
   vtkSmartPointer<vtkPointGaussianMapper> Mapper;
-  vtkSmartPointer<vtkPolyData> ProcessedData;
+  vtkSmartPointer<vtkDataObject> ProcessedData;
+  vtkSmartPointer<vtkPiecewiseFunction> ScaleFunction;
 
-  void UpdateColoringParameters();
+  int SelectedPreset;
 
   bool ScaleByArray;
   char* LastScaleArray;
-
-  vtkSetStringMacro(LastScaleArray);
+  int LastScaleArrayComponent;
 
   bool OpacityByArray;
   char* LastOpacityArray;
+  int LastOpacityArrayComponent;
 
-  vtkSetStringMacro(LastOpacityArray);
+  bool UseScaleFunction;
+
+  std::vector<std::string> PresetShaderStrings;
+  std::vector<float> PresetShaderScales;
 
 private:
-  vtkPointGaussianRepresentation(const vtkPointGaussianRepresentation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPointGaussianRepresentation&) VTK_DELETE_FUNCTION;
+  vtkPointGaussianRepresentation(const vtkPointGaussianRepresentation&) = delete;
+  void operator=(const vtkPointGaussianRepresentation&) = delete;
 };
 
 #endif // vtkPointGaussianRepresentation_h

@@ -17,7 +17,7 @@
  * @brief   Data writer for ParaView
  *
  * vtkXMLPVAnimationWriter is used to save all parts of a current
- * source to a file with pieces spread across ther server processes.
+ * source to a file with pieces spread across other server processes.
 */
 
 #ifndef vtkXMLPVAnimationWriter_h
@@ -33,7 +33,7 @@ class VTKPVANIMATION_EXPORT vtkXMLPVAnimationWriter : public vtkXMLPVDWriter
 public:
   static vtkXMLPVAnimationWriter* New();
   vtkTypeMacro(vtkXMLPVAnimationWriter, vtkXMLPVDWriter);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -60,10 +60,10 @@ public:
 
 protected:
   vtkXMLPVAnimationWriter();
-  ~vtkXMLPVAnimationWriter();
+  ~vtkXMLPVAnimationWriter() override;
 
   // Replace vtkXMLWriter's writing driver method.
-  virtual int WriteInternal() VTK_OVERRIDE;
+  int WriteInternal() override;
 
   // Status safety check for method call ordering.
   int StartCalled;
@@ -81,8 +81,8 @@ protected:
   void AddInputInternal(const char* group);
 
 private:
-  vtkXMLPVAnimationWriter(const vtkXMLPVAnimationWriter&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkXMLPVAnimationWriter&) VTK_DELETE_FUNCTION;
+  vtkXMLPVAnimationWriter(const vtkXMLPVAnimationWriter&) = delete;
+  void operator=(const vtkXMLPVAnimationWriter&) = delete;
 };
 
 #endif

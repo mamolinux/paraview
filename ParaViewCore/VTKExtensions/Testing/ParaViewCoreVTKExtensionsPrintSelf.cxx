@@ -108,7 +108,6 @@
 #include "vtkPVJoystickFlyOut.h"
 #include "vtkPVLODActor.h"
 #include "vtkPVLODVolume.h"
-#include "vtkPVLegacyGlyphFilter.h"
 #include "vtkPVLinearExtrusionFilter.h"
 #include "vtkPVMergeTables.h"
 #include "vtkPVNullSource.h"
@@ -136,8 +135,6 @@
 #include "vtkQuerySelectionSource.h"
 #include "vtkRectilinearGridConnectivity.h"
 #include "vtkReductionFilter.h"
-#include "vtkScatterPlotMapper.h"
-#include "vtkScatterPlotPainter.h"
 #include "vtkSciVizStatistics.h"
 #include "vtkSelectionConverter.h"
 #include "vtkSelectionSerializer.h"
@@ -151,8 +148,6 @@
 #include "vtkSpyPlotUniReader.h"
 #include "vtkSquirtCompressor.h"
 #include "vtkSurfaceVectors.h"
-#include "vtkTexturePainter.h"
-#include "vtkTileDisplayHelper.h"
 #include "vtkTilesHelper.h"
 #include "vtkTimeToTextConvertor.h"
 #include "vtkTrackballPan.h"
@@ -177,14 +172,14 @@
 #include "vtkXMLPVDWriter.h"
 #include "vtkZlibImageCompressor.h"
 
-#ifdef PARAVIEW_USE_MPI
+#if VTK_MODULE_ENABLE_VTK_ParallelMPI
 #include "vtkAllToNRedistributeCompositePolyData.h"
 #include "vtkAllToNRedistributePolyData.h"
 #include "vtkBalancedRedistributePolyData.h"
 #include "vtkMPICompositeManager.h"
 #include "vtkRedistributePolyData.h"
 #include "vtkWeightedRedistributePolyData.h"
-#ifdef PARAVIEW_USE_ICE_T
+#if VTK_MODULE_ENABLE_ParaView_icet
 #include "vtkIceTCompositePass.h"
 #include "vtkIceTContext.h"
 #endif
@@ -291,7 +286,6 @@ int ParaViewCoreVTKExtensionsPrintSelf(int, char* [])
   PRINT_SELF(vtkPVExtractVOI);
   PRINT_SELF(vtkPVFrustumActor);
   PRINT_SELF(vtkPVGeometryFilter);
-  PRINT_SELF(vtkPVLegacyGlyphFilter);
   PRINT_SELF(vtkPVInteractorStyle);
   PRINT_SELF(vtkPVJoystickFly);
   PRINT_SELF(vtkPVJoystickFlyIn);
@@ -320,8 +314,6 @@ int ParaViewCoreVTKExtensionsPrintSelf(int, char* [])
   PRINT_SELF(vtkQuerySelectionSource);
   PRINT_SELF(vtkRectilinearGridConnectivity);
   PRINT_SELF(vtkReductionFilter);
-  PRINT_SELF(vtkScatterPlotMapper);
-  PRINT_SELF(vtkScatterPlotPainter);
   PRINT_SELF(vtkSciVizStatistics);
   PRINT_SELF(vtkSelectionConverter);
   PRINT_SELF(vtkSelectionSerializer);
@@ -335,9 +327,7 @@ int ParaViewCoreVTKExtensionsPrintSelf(int, char* [])
   PRINT_SELF(vtkSpyPlotUniReader);
   PRINT_SELF(vtkSquirtCompressor);
   PRINT_SELF(vtkSurfaceVectors);
-  PRINT_SELF(vtkTexturePainter);
   // PRINT_SELF(vtkTilesHelper);
-  // PRINT_SELF(vtkTileDisplayHelper);
   PRINT_SELF(vtkTimeToTextConvertor);
   PRINT_SELF(vtkTrackballPan);
   PRINT_SELF(vtkTransferFunctionEditorRepresentation);

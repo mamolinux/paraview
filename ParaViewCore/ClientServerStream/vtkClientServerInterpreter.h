@@ -29,7 +29,6 @@
 #include "vtkClientServerID.h" // Needed for vtkClientServerID.
 
 class vtkClientServerInterpreter;
-class vtkClientServerInterpreterCommand;
 class vtkClientServerInterpreterInternals;
 class vtkClientServerStream;
 
@@ -66,7 +65,7 @@ class VTKCLIENTSERVER_EXPORT vtkClientServerInterpreter : public vtkObject
 public:
   static vtkClientServerInterpreter* New();
   vtkTypeMacro(vtkClientServerInterpreter, vtkObject);
-  void PrintSelf(ostream&, vtkIndent) VTK_OVERRIDE;
+  void PrintSelf(ostream&, vtkIndent) override;
 
   //@{
   /**
@@ -193,7 +192,7 @@ public:
 protected:
   // constructor and destructor
   vtkClientServerInterpreter();
-  ~vtkClientServerInterpreter();
+  ~vtkClientServerInterpreter() override;
 
   // A stream to which a log is written.
   ostream* LogStream;
@@ -222,11 +221,9 @@ private:
   // Internal implementation details.
   vtkClientServerInterpreterInternals* Internal;
 
-  friend class vtkClientServerInterpreterCommand;
-
 private:
-  vtkClientServerInterpreter(const vtkClientServerInterpreter&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkClientServerInterpreter&) VTK_DELETE_FUNCTION;
+  vtkClientServerInterpreter(const vtkClientServerInterpreter&) = delete;
+  void operator=(const vtkClientServerInterpreter&) = delete;
   int NextAvailableId;
 };
 

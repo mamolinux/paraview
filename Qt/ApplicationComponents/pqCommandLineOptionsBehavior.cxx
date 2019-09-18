@@ -38,13 +38,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqDeleteReaction.h"
 #include "pqEventDispatcher.h"
 #include "pqFileDialog.h"
+#include "pqLiveInsituManager.h"
 #include "pqLoadDataReaction.h"
 #include "pqLoadStateReaction.h"
 #include "pqObjectBuilder.h"
 #include "pqOptions.h"
 #include "pqPVApplicationCore.h"
 #include "pqPersistentMainWindowStateBehavior.h"
-#include "pqPythonShellReaction.h"
 #include "pqRenderView.h"
 #include "pqScalarsToColors.h"
 #include "pqServer.h"
@@ -52,6 +52,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqServerManagerModel.h"
 #include "pqTabbedMultiViewWidget.h"
 #include "pqTimeKeeper.h"
+#include "pqTimer.h"
 #include "pqUndoStack.h"
 #include "vtkPVConfig.h"
 #include "vtkProcessModule.h"
@@ -62,16 +63,22 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <QApplication>
 #include <QDebug>
+#include <QFile>
 #include <QMainWindow>
 #include <QString>
 #include <QStringList>
-#include <QTimer>
+
+#include <cassert>
+
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter
+#include "vtkPythonInterpreter.h"
+#endif
 
 //-----------------------------------------------------------------------------
 pqCommandLineOptionsBehavior::pqCommandLineOptionsBehavior(QObject* parentObject)
   : Superclass(parentObject)
 {
-  QTimer::singleShot(100, this, SLOT(processCommandLineOptions()));
+  pqTimer::singleShot(100, this, SLOT(processCommandLineOptions()));
 }
 
 //-----------------------------------------------------------------------------
@@ -120,46 +127,45 @@ void pqCommandLineOptionsBehavior::processCommandLineOptions()
   // Now we are assured that some default server connection has been made
   // (either the one requested by the user on the command line or simply the
   // default one).
-  Q_ASSERT(pqActiveObjects::instance().activeServer() != 0);
-
-  // For tile display testing lets enable the dump of images
-  if (options->GetTileImagePath())
-  {
-    vtkSMProxy* proxy =
-      vtkSMProxyManager::GetProxyManager()->NewProxy("tile_helper", "TileDisplayHelper");
-    vtkSMStringVectorProperty* pathProperty =
-      vtkSMStringVectorProperty::SafeDownCast(proxy->GetProperty("DumpImagePath"));
-    pathProperty->SetElement(0, options->GetTileImagePath());
-    proxy->UpdateVTKObjects();
-    proxy->Delete();
-  }
+  assert(pqActiveObjects::instance().activeServer() != 0);
 
   // check for --data option.
   if (options->GetParaViewDataName())
   {
-    // We don't directly set the data file name instead use the dialog. This
-    // makes it possible to select a file group.
-    pqFileDialog dialog(pqActiveObjects::instance().activeServer(), pqCoreUtilities::mainWidget(),
-      tr("Internal Open File"), QString(), QString());
-    dialog.setFileMode(pqFileDialog::ExistingFiles);
-    if (!dialog.selectFile(QString::fromLocal8Bit(options->GetParaViewDataName())))
+    QString path = QString::fromLocal8Bit(options->GetParaViewDataName());
+    // Check if dataname has a state file extension.
+    // This allows to pass a state file as last argument without --state option.
+    if (path.endsWith(".pvsm", Qt::CaseInsensitive))
     {
-      qCritical() << "Cannot open data file \"" << options->GetParaViewDataName() << "\"";
+      // Load state file without fix-filenames dialog.
+      pqLoadStateReaction::loadState(path, true);
     }
-    QList<QStringList> files = dialog.getAllSelectedFiles();
-    QStringList file;
-    foreach (file, files)
+    else
     {
-      if (pqLoadDataReaction::loadData(file) == NULL)
+      // We don't directly set the data file name instead use the dialog. This
+      // makes it possible to select a file group.
+      pqFileDialog dialog(pqActiveObjects::instance().activeServer(), pqCoreUtilities::mainWidget(),
+        tr("Internal Open File"), QString(), QString());
+      dialog.setFileMode(pqFileDialog::ExistingFiles);
+      if (!dialog.selectFile(QString::fromLocal8Bit(options->GetParaViewDataName())))
       {
-        qCritical() << "Failed to load data file: " << options->GetParaViewDataName();
+        qCritical() << "Cannot open data file \"" << options->GetParaViewDataName() << "\"";
+      }
+      QList<QStringList> files = dialog.getAllSelectedFiles();
+      QStringList file;
+      foreach (file, files)
+      {
+        if (pqLoadDataReaction::loadData(file) == NULL)
+        {
+          qCritical() << "Failed to load data file: " << options->GetParaViewDataName();
+        }
       }
     }
   }
   else if (options->GetStateFileName())
   {
     // check for --state option. (Bug #5711)
-    // NOTE: --data and --state cannnot be specifed at the same time.
+    // NOTE: --data and --state cannot be specified at the same time.
 
     // Load state file without fix-filenames dialog.
     pqLoadStateReaction::loadState(options->GetStateFileName(), true);
@@ -167,11 +173,29 @@ void pqCommandLineOptionsBehavior::processCommandLineOptions()
 
   if (options->GetPythonScript())
   {
-#ifdef PARAVIEW_ENABLE_PYTHON
-    pqPythonShellReaction::executeScript(options->GetPythonScript());
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter
+    QFile file(options->GetPythonScript());
+    if (file.open(QIODevice::ReadOnly))
+    {
+      QByteArray code = file.readAll();
+      vtkPythonInterpreter::RunSimpleString(code.data());
+    }
+    else
+    {
+      qCritical() << "Cannot open Python script specified: '" << options->GetPythonScript() << "'";
+    }
 #else
     qCritical() << "Python support not enabled. Cannot run python scripts.";
 #endif
+  }
+
+  // check if a Catalyst Live port was passed in that we should automatically attempt
+  // to establish a connection to.
+  if (options->GetCatalystLivePort() != -1)
+  {
+    pqLiveInsituManager* insituManager = pqLiveInsituManager::instance();
+    insituManager->connect(
+      pqActiveObjects::instance().activeServer(), options->GetCatalystLivePort());
   }
 
   if (options->GetDisableRegistry())
@@ -210,7 +234,7 @@ void pqCommandLineOptionsBehavior::playTests()
       }
       else if (options->GetTestSlave())
       {
-        pqCollaborationEventPlayer::waitForMaster();
+        pqCollaborationEventPlayer::waitForMaster(5000);
       }
     }
 

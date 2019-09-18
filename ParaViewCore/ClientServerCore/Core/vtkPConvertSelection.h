@@ -32,7 +32,7 @@ class VTKPVCLIENTSERVERCORECORE_EXPORT vtkPConvertSelection : public vtkConvertS
 public:
   static vtkPConvertSelection* New();
   vtkTypeMacro(vtkPConvertSelection, vtkConvertSelection);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -44,16 +44,15 @@ public:
 
 protected:
   vtkPConvertSelection();
-  ~vtkPConvertSelection();
+  ~vtkPConvertSelection() override;
 
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   vtkMultiProcessController* Controller;
 
 private:
-  vtkPConvertSelection(const vtkPConvertSelection&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPConvertSelection&) VTK_DELETE_FUNCTION;
+  vtkPConvertSelection(const vtkPConvertSelection&) = delete;
+  void operator=(const vtkPConvertSelection&) = delete;
 };
 
 #endif // vtkPConvertSelection_h

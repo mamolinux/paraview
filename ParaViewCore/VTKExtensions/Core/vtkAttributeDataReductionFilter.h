@@ -22,7 +22,7 @@
  * all cells/points. Data arrays not available in all inputs
  * are discarded. The attribute to reduce can be set to point or cell or field
  * or all. Only selected attributes will be reduced according to the
- * type choosen, all other attributes are those at the first input.
+ * type chosen, all other attributes are those at the first input.
 */
 
 #ifndef vtkAttributeDataReductionFilter_h
@@ -36,7 +36,7 @@ class VTKPVVTKEXTENSIONSCORE_EXPORT vtkAttributeDataReductionFilter : public vtk
 public:
   static vtkAttributeDataReductionFilter* New();
   vtkTypeMacro(vtkAttributeDataReductionFilter, vtkDataObjectAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   enum ReductionTypes
   {
@@ -53,8 +53,8 @@ public:
     ROW_DATA = 0x08
   };
 
-  // Set the attributes to reduce. Only the choosen type of attributes will be
-  // reduced by this filter. The not-choosen attributes are passed through
+  // Set the attributes to reduce. Only the chosen type of attributes will be
+  // reduced by this filter. The not-chosen attributes are passed through
   // from the first input unchanged. Default is (POINT_DATA|CELL_DATA)
   // i.e. point data and cell data will be reduced.
   // FIXME: Field data not supported yet.
@@ -83,25 +83,24 @@ public:
   void SetReductionTypeToMin() { this->SetReductionType(vtkAttributeDataReductionFilter::MIN); }
 protected:
   vtkAttributeDataReductionFilter();
-  ~vtkAttributeDataReductionFilter();
+  ~vtkAttributeDataReductionFilter() override;
 
-  virtual int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   /**
    * This is called by the superclass.
    * This is the method you should override.
    */
-  virtual int RequestDataObject(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestDataObject(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
   int ReductionType;
   int AttributeType;
 
 private:
-  vtkAttributeDataReductionFilter(const vtkAttributeDataReductionFilter&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkAttributeDataReductionFilter&) VTK_DELETE_FUNCTION;
+  vtkAttributeDataReductionFilter(const vtkAttributeDataReductionFilter&) = delete;
+  void operator=(const vtkAttributeDataReductionFilter&) = delete;
 };
 
 #endif

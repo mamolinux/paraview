@@ -40,9 +40,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqServerManagerObserver.h"
 #include "pqUndoStack.h"
 #include "pqView.h"
+#include "vtkCommand.h"
 #include "vtkErrorCode.h"
 #include "vtkImageData.h"
+#include "vtkSMProperty.h"
+#include "vtkSMPropertyHelper.h"
 #include "vtkSMProxyManager.h"
+#include "vtkSMSaveScreenshotProxy.h"
 #include "vtkSMSaveScreenshotProxy.h"
 #include "vtkSMSessionProxyManager.h"
 #include "vtkSMTrace.h"
@@ -50,6 +54,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMViewLayoutProxy.h"
 
 #include <QEvent>
+#include <QGridLayout>
 #include <QInputDialog>
 #include <QLabel>
 #include <QMenu>
@@ -60,15 +65,18 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QStyle>
 #include <QTabBar>
 #include <QTabWidget>
-#include <QVBoxLayout>
 #include <QtDebug>
 
+#include <cassert>
+
+static const int PQTABBED_WIDGET_PIXMAP_SIZE = 16;
 //-----------------------------------------------------------------------------
 // ******************** pqTabWidget **********************
 //-----------------------------------------------------------------------------
 pqTabbedMultiViewWidget::pqTabWidget::pqTabWidget(QWidget* parentObject)
   : Superclass(parentObject)
   , ReadOnly(false)
+  , TabBarVisibility(true)
 {
 }
 
@@ -118,19 +126,23 @@ int pqTabbedMultiViewWidget::pqTabWidget::addAsTab(
   this->connect(item, SIGNAL(nameChanged(pqServerManagerModelItem*)), self,
     SLOT(onLayoutNameChanged(pqServerManagerModelItem*)));
 
-  QLabel* label = new QLabel(this);
+  QLabel* label = new QLabel();
   label->setObjectName("popout");
   label->setToolTip(pqTabWidget::popoutLabelText(false));
   label->setStatusTip(pqTabWidget::popoutLabelText(false));
-  label->setPixmap(this->style()->standardPixmap(pqTabWidget::popoutLabelPixmap(false)));
+  label->setPixmap(label->style()
+                     ->standardIcon(pqTabWidget::popoutLabelPixmap(false))
+                     .pixmap(PQTABBED_WIDGET_PIXMAP_SIZE, PQTABBED_WIDGET_PIXMAP_SIZE));
   this->setTabButton(tab_index, QTabBar::LeftSide, label);
   label->installEventFilter(self);
 
-  label = new QLabel(this);
+  label = new QLabel();
   label->setObjectName("close");
   label->setToolTip("Close layout");
   label->setStatusTip("Close layout");
-  label->setPixmap(this->style()->standardPixmap(QStyle::SP_TitleBarCloseButton));
+  label->setPixmap(label->style()
+                     ->standardIcon(QStyle::SP_TitleBarCloseButton)
+                     .pixmap(PQTABBED_WIDGET_PIXMAP_SIZE, PQTABBED_WIDGET_PIXMAP_SIZE));
   this->setTabButton(tab_index, QTabBar::RightSide, label);
   label->installEventFilter(self);
   label->setVisible(!this->ReadOnly);
@@ -167,31 +179,36 @@ void pqTabbedMultiViewWidget::pqTabWidget::setReadOnly(bool val)
 }
 
 //-----------------------------------------------------------------------------
+void pqTabbedMultiViewWidget::pqTabWidget::setTabBarVisibility(bool val)
+{
+  this->TabBarVisibility = val;
+  this->tabBar()->setVisible(val);
+}
+
+//-----------------------------------------------------------------------------
+QSize pqTabbedMultiViewWidget::pqTabWidget::preview(const QSize& nsize)
+{
+  // NOTE: do for all widgets? Currently, we'll only do this for the current
+  // widget.
+  if (pqMultiViewWidget* widget = qobject_cast<pqMultiViewWidget*>(this->currentWidget()))
+  {
+    return widget->preview(nsize);
+  }
+  return QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+}
+
+//-----------------------------------------------------------------------------
 // ****************     pqTabbedMultiViewWidget   **********************
 //-----------------------------------------------------------------------------
 class pqTabbedMultiViewWidget::pqInternals
 {
+  bool DecorationsVisibility = true;
+
 public:
   QPointer<pqTabWidget> TabWidget;
   QMultiMap<pqServer*, QPointer<pqMultiViewWidget> > TabWidgets;
   QPointer<QWidget> FullScreenWindow;
   QPointer<QWidget> NewTabWidget;
-
-  /// returns a frame that can be used to assign the view proxy. May return NULL
-  /// if no suitable frame is found.
-  pqMultiViewWidget* assignableFrame(pqProxy* view)
-  {
-    pqMultiViewWidget* current = qobject_cast<pqMultiViewWidget*>(this->TabWidget->currentWidget());
-    if (current && this->TabWidgets.contains(view->getServer(), current))
-    {
-      return current;
-    }
-    if (this->TabWidgets.count(view->getServer()) > 0)
-    {
-      return this->TabWidgets.value(view->getServer());
-    }
-    return NULL;
-  }
 
   void addNewTabWidget()
   {
@@ -209,6 +226,66 @@ public:
       delete this->NewTabWidget;
     }
   }
+
+  void setDecorationsVisibility(bool val)
+  {
+    this->TabWidget->setTabBarVisibility(val);
+    this->DecorationsVisibility = val;
+    for (int cc = 0, max = this->TabWidget->count(); cc < max; ++cc)
+    {
+      if (auto mvwidget = qobject_cast<pqMultiViewWidget*>(this->TabWidget->widget(cc)))
+      {
+        mvwidget->setDecorationsVisibility(val);
+      }
+    }
+  }
+
+  bool decorationsVisibility() const { return this->DecorationsVisibility; }
+
+  /// adds a vtkSMViewLayoutProxy to a new tab.
+  int addTab(vtkSMViewLayoutProxy* vlayout, pqTabbedMultiViewWidget* self)
+  {
+    const int count = this->TabWidget->count();
+    auto widget = new pqMultiViewWidget();
+    widget->setObjectName(QString("MultiViewWidget%1").arg(count));
+    widget->setLayoutManager(vlayout);
+    widget->setDecorationsVisibility(this->decorationsVisibility());
+
+    // ensure that the tab current when the pqMultiViewWidget becomes
+    // active.
+    QObject::connect(widget, &pqMultiViewWidget::frameActivated,
+      [this, widget]() { this->TabWidget->setCurrentWidget(widget); });
+
+    int tab_index = this->TabWidget->addAsTab(widget, self);
+    auto server =
+      pqApplicationCore::instance()->getServerManagerModel()->findServer(vlayout->GetSession());
+    this->TabWidgets.insert(server, widget);
+    return tab_index;
+  }
+
+  int tabIndex(vtkSMProxy* vlayout)
+  {
+    const int count = this->TabWidget->count();
+    for (int cc = 0; cc < count; ++cc)
+    {
+      if (auto mvwidget = qobject_cast<pqMultiViewWidget*>(this->TabWidget->widget(cc)))
+      {
+        if (mvwidget->layoutManager() == vlayout)
+        {
+          return cc;
+        }
+      }
+    }
+    return -1;
+  }
+
+  void setCurrentTab(int index)
+  {
+    if (index >= 0 && index < this->TabWidget->count())
+    {
+      this->TabWidget->setCurrentIndex(index);
+    }
+  }
 };
 
 //-----------------------------------------------------------------------------
@@ -223,11 +300,10 @@ pqTabbedMultiViewWidget::pqTabbedMultiViewWidget(QWidget* parentObject)
   connect(this->Internals->TabWidget->tabBar(), SIGNAL(customContextMenuRequested(const QPoint&)),
     this, SLOT(contextMenuRequested(const QPoint&)));
 
-  QVBoxLayout* vbox = new QVBoxLayout();
-  this->setLayout(vbox);
-  vbox->setMargin(0);
-  vbox->setSpacing(0);
-  vbox->addWidget(this->Internals->TabWidget);
+  QGridLayout* glayout = new QGridLayout(this);
+  glayout->setMargin(0);
+  glayout->setSpacing(0);
+  glayout->addWidget(this->Internals->TabWidget, 0, 0);
 
   pqApplicationCore* core = pqApplicationCore::instance();
 
@@ -248,9 +324,6 @@ pqTabbedMultiViewWidget::pqTabbedMultiViewWidget(QWidget* parentObject)
   // some layout correctly.
   QObject::connect(
     core, SIGNAL(stateLoaded(vtkPVXMLElement*, vtkSMProxyLocator*)), this, SLOT(onStateLoaded()));
-
-  QObject::connect(core->getObjectBuilder(), SIGNAL(aboutToCreateView(pqServer*)), this,
-    SLOT(aboutToCreateView(pqServer*)));
 }
 
 //-----------------------------------------------------------------------------
@@ -285,36 +358,36 @@ bool pqTabbedMultiViewWidget::readOnly() const
 //-----------------------------------------------------------------------------
 void pqTabbedMultiViewWidget::setTabVisibility(bool visible)
 {
-  this->Internals->TabWidget->tabBar()->setVisible(visible);
+  this->Internals->TabWidget->setTabBarVisibility(visible);
 }
 
 //-----------------------------------------------------------------------------
 bool pqTabbedMultiViewWidget::tabVisibility() const
 {
-  return this->Internals->TabWidget->tabBar()->isVisible();
+  return this->Internals->TabWidget->tabBarVisibility();
 }
 
 //-----------------------------------------------------------------------------
 void pqTabbedMultiViewWidget::toggleFullScreen()
 {
+  auto& internals = (*this->Internals);
   if (this->Internals->FullScreenWindow)
   {
-    this->Internals->FullScreenWindow->layout()->removeWidget(this->Internals->TabWidget);
-    this->layout()->addWidget(this->Internals->TabWidget);
-    delete this->Internals->FullScreenWindow;
+    internals.FullScreenWindow->layout()->removeWidget(this->Internals->TabWidget);
+    this->layout()->addWidget(internals.TabWidget);
+    delete internals.FullScreenWindow;
   }
   else
   {
     QWidget* fullScreenWindow = new QWidget(this, Qt::Window);
-    this->Internals->FullScreenWindow = fullScreenWindow;
+    internals.FullScreenWindow = fullScreenWindow;
     fullScreenWindow->setObjectName("FullScreenWindow");
-    this->layout()->removeWidget(this->Internals->TabWidget);
+    this->layout()->removeWidget(internals.TabWidget);
 
-    QVBoxLayout* vbox = new QVBoxLayout(fullScreenWindow);
-    vbox->setSpacing(0);
-    vbox->setMargin(0);
-
-    vbox->addWidget(this->Internals->TabWidget);
+    QGridLayout* glayout = new QGridLayout(fullScreenWindow);
+    glayout->setSpacing(0);
+    glayout->setMargin(0);
+    glayout->addWidget(internals.TabWidget, 0, 0);
     fullScreenWindow->showFullScreen();
     fullScreenWindow->show();
 
@@ -323,6 +396,9 @@ void pqTabbedMultiViewWidget::toggleFullScreen()
     QShortcut* f11 = new QShortcut(Qt::Key_F11, fullScreenWindow);
     QObject::connect(f11, SIGNAL(activated()), this, SLOT(toggleFullScreen()));
   }
+
+  // when we enter full screen, let's hide decorations by default.
+  internals.setDecorationsVisibility(internals.FullScreenWindow == nullptr);
 }
 
 //-----------------------------------------------------------------------------
@@ -330,44 +406,8 @@ void pqTabbedMultiViewWidget::proxyAdded(pqProxy* proxy)
 {
   if (proxy->getSMGroup() == "layouts" && proxy->getProxy()->IsA("vtkSMViewLayoutProxy"))
   {
-    this->createTab(vtkSMViewLayoutProxy::SafeDownCast(proxy->getProxy()));
-  }
-  else if (qobject_cast<pqView*>(proxy))
-  {
-    pqView* view = qobject_cast<pqView*>(proxy);
-    if (pqApplicationCore::instance()->isLoadingState() || view == NULL)
-    {
-      return;
-    }
-    // also check with the proxy manager, since the pqApplicationCore's state
-    // loading flag won't get set if state was being loaded from Python Shell.
-    vtkSMSessionProxyManager* pxm = proxy->getServer()->proxyManager();
-    if (pxm && pxm->GetInLoadXMLState())
-    {
-      return;
-    }
-
-    // check if this proxy has been assigned a frame already. This typically can
-    // happen when loading states (for collaboration or otherwise).
-    QList<QPointer<pqMultiViewWidget> > widgets = this->Internals->TabWidgets.values();
-
-    foreach (pqMultiViewWidget* widget, widgets)
-    {
-      if (widget && widget->isViewAssigned(view))
-      {
-        return;
-      }
-    }
-
-    if (!(proxy->getProxy()->HasAnnotation("ParaView::DetachedFromLayout") &&
-          strcmp(proxy->getProxy()->GetAnnotation("ParaView::DetachedFromLayout"), "true") == 0))
-    {
-      // FIXME: we may want to give server-manager the opportunity to place the
-      // view after creation, if it wants. The GUI should try to find a place for
-      // it, only if the server-manager (through undo-redo, or loading state or
-      // Python or collaborative-client).
-      this->assignToFrame(view, true);
-    }
+    auto vlayout = vtkSMViewLayoutProxy::SafeDownCast(proxy->getProxy());
+    this->createTab(vlayout);
   }
 }
 
@@ -394,43 +434,6 @@ void pqTabbedMultiViewWidget::proxyRemoved(pqProxy* proxy)
         break;
       }
     }
-  }
-}
-
-//-----------------------------------------------------------------------------
-void pqTabbedMultiViewWidget::assignToFrame(pqView* view, bool warnIfTabCreated)
-{
-  pqMultiViewWidget* frame = this->Internals->assignableFrame(view);
-
-  if (!frame)
-  {
-    if (warnIfTabCreated)
-    {
-      qWarning() << "This code may not work in multi-clients mode";
-    }
-
-    // implies no vtkSMViewLayoutProxy was registered for this session.
-    this->createTab(view->getServer());
-    frame = qobject_cast<pqMultiViewWidget*>(this->Internals->TabWidget->currentWidget());
-  }
-
-  if (frame)
-  {
-    frame->assignToFrame(view);
-  }
-  else
-  {
-    qCritical() << "A new view was added, but pqTabbedMultiViewWidget has no "
-                   "idea where to put this view.";
-  }
-}
-
-//-----------------------------------------------------------------------------
-void pqTabbedMultiViewWidget::aboutToCreateView(pqServer* server)
-{
-  if (!this->Internals->TabWidgets.contains(server))
-  {
-    this->createTab(server);
   }
 }
 
@@ -465,7 +468,7 @@ void pqTabbedMultiViewWidget::currentTabChanged(int /* index*/)
   {
     // count() > 1 check keeps this widget from creating new tabs as the tabs are
     // being removed.
-    this->createTab();
+    this->Internals->setCurrentTab(this->createTab());
   }
 }
 
@@ -492,49 +495,39 @@ void pqTabbedMultiViewWidget::closeTab(int index)
 
   if (this->Internals->TabWidget->count() == 1)
   {
-    this->createTab();
+    this->Internals->setCurrentTab(this->createTab());
   }
 }
 
 //-----------------------------------------------------------------------------
-void pqTabbedMultiViewWidget::createTab()
+int pqTabbedMultiViewWidget::createTab()
 {
   pqServer* server = pqActiveObjects::instance().activeServer();
-  if (server)
-  {
-    this->createTab(server);
-  }
+  return server ? this->createTab(server) : -1;
 }
 
 //-----------------------------------------------------------------------------
-void pqTabbedMultiViewWidget::createTab(pqServer* server)
+int pqTabbedMultiViewWidget::createTab(pqServer* server)
 {
   if (server)
   {
     BEGIN_UNDO_SET("Add View Tab");
     vtkSMProxy* vlayout = pqApplicationCore::instance()->getObjectBuilder()->createProxy(
       "misc", "ViewLayout", server, "layouts");
-    Q_ASSERT(vlayout != NULL);
-    (void)vlayout;
+    assert(vlayout != NULL);
     END_UNDO_SET();
+
+    auto& internals = (*this->Internals);
+    return internals.tabIndex(vlayout);
   }
+  return -1;
 }
 
 //-----------------------------------------------------------------------------
-void pqTabbedMultiViewWidget::createTab(vtkSMViewLayoutProxy* vlayout)
+int pqTabbedMultiViewWidget::createTab(vtkSMViewLayoutProxy* vlayout)
 {
-  pqMultiViewWidget* widget = new pqMultiViewWidget(this);
-  QObject::connect(widget, SIGNAL(frameActivated()), this, SLOT(frameActivated()));
-
-  int count = this->Internals->TabWidget->count();
-  widget->setObjectName(QString("MultiViewWidget%1").arg(count));
-  widget->setLayoutManager(vlayout);
-
-  int tab_index = this->Internals->TabWidget->addAsTab(widget, this);
-  this->Internals->TabWidget->setCurrentIndex(tab_index);
-  pqServer* server =
-    pqApplicationCore::instance()->getServerManagerModel()->findServer(vlayout->GetSession());
-  this->Internals->TabWidgets.insert(server, widget);
+  auto& internals = (*this->Internals);
+  return internals.addTab(vlayout, this);
 }
 
 //-----------------------------------------------------------------------------
@@ -569,8 +562,9 @@ bool pqTabbedMultiViewWidget::eventFilter(QObject* obj, QEvent* evt)
         {
           QLabel* label = qobject_cast<QLabel*>(obj);
           bool popped_out = tabPage->togglePopout();
-          label->setPixmap(
-            this->style()->standardPixmap(pqTabWidget::popoutLabelPixmap(popped_out)));
+          label->setPixmap(label->style()
+                             ->standardIcon(pqTabWidget::popoutLabelPixmap(popped_out))
+                             .pixmap(PQTABBED_WIDGET_PIXMAP_SIZE, PQTABBED_WIDGET_PIXMAP_SIZE));
           label->setToolTip(pqTabWidget::popoutLabelText(popped_out));
           label->setStatusTip(pqTabWidget::popoutLabelText(popped_out));
         }
@@ -585,12 +579,22 @@ bool pqTabbedMultiViewWidget::eventFilter(QObject* obj, QEvent* evt)
 //-----------------------------------------------------------------------------
 void pqTabbedMultiViewWidget::toggleWidgetDecoration()
 {
-  pqMultiViewWidget* widget =
-    qobject_cast<pqMultiViewWidget*>(this->Internals->TabWidget->currentWidget());
-  if (widget)
-  {
-    widget->setDecorationsVisible(!widget->isDecorationsVisible());
-  }
+  auto& internals = (*this->Internals);
+  this->setDecorationsVisibility(!internals.decorationsVisibility());
+}
+
+//-----------------------------------------------------------------------------
+void pqTabbedMultiViewWidget::setDecorationsVisibility(bool val)
+{
+  auto& internals = (*this->Internals);
+  internals.setDecorationsVisibility(val);
+}
+
+//-----------------------------------------------------------------------------
+bool pqTabbedMultiViewWidget::decorationsVisibility() const
+{
+  auto& internals = (*this->Internals);
+  return internals.decorationsVisibility();
 }
 
 //-----------------------------------------------------------------------------
@@ -620,6 +624,12 @@ void pqTabbedMultiViewWidget::lockViewSize(const QSize& viewSize)
 }
 
 //-----------------------------------------------------------------------------
+QSize pqTabbedMultiViewWidget::preview(const QSize& nsize)
+{
+  return this->Internals->TabWidget->preview(nsize);
+}
+
+//-----------------------------------------------------------------------------
 void pqTabbedMultiViewWidget::reset()
 {
   for (int cc = this->Internals->TabWidget->count() - 1; cc > 1; --cc)
@@ -636,18 +646,11 @@ void pqTabbedMultiViewWidget::reset()
 }
 
 //-----------------------------------------------------------------------------
-void pqTabbedMultiViewWidget::frameActivated()
-{
-  pqMultiViewWidget* widget = qobject_cast<pqMultiViewWidget*>(this->sender());
-  if (widget)
-  {
-    this->Internals->TabWidget->setCurrentWidget(widget);
-  }
-}
-
-//-----------------------------------------------------------------------------
 void pqTabbedMultiViewWidget::onStateLoaded()
 {
+// FIXME: remove
+// maybe warn there are views in state file not assigned to layout
+#if 0
   QSet<vtkSMViewProxy*> proxies;
   foreach (pqMultiViewWidget* wdg, this->Internals->TabWidgets.values())
   {
@@ -668,6 +671,7 @@ void pqTabbedMultiViewWidget::onStateLoaded()
       this->assignToFrame(view, false);
     }
   }
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -731,64 +735,29 @@ void pqTabbedMultiViewWidget::onLayoutNameChanged(pqServerManagerModelItem* item
   }
 }
 
-//=================================================================================
-// LEGACY METHODS
-//=================================================================================
-#if !defined(VTK_LEGACY_REMOVE)
 //-----------------------------------------------------------------------------
-vtkImageData* pqTabbedMultiViewWidget::captureImage(int dx, int dy)
+vtkSMViewLayoutProxy* pqTabbedMultiViewWidget::layoutProxy() const
 {
-  VTK_LEGACY_BODY(pqTabbedMultiViewWidget::captureImage, "ParaView 5.4");
-
-  pqMultiViewWidget* widget =
-    qobject_cast<pqMultiViewWidget*>(this->Internals->TabWidget->currentWidget());
-  if (widget)
+  if (auto widget = qobject_cast<pqMultiViewWidget*>(this->Internals->TabWidget->currentWidget()))
   {
-    vtkSmartPointer<vtkImageData> img =
-      vtkSMSaveScreenshotProxy::CaptureImage(widget->layoutManager(), vtkVector2i(dx, dy));
-    if (img)
-    {
-      img->Register(nullptr);
-      return img.GetPointer();
-    }
-    return nullptr;
+    return widget->layoutManager();
   }
   return nullptr;
 }
 
 //-----------------------------------------------------------------------------
-int pqTabbedMultiViewWidget::prepareForCapture(int, int)
+pqMultiViewWidget* pqTabbedMultiViewWidget::findTab(vtkSMViewLayoutProxy* layoutManager) const
 {
-  VTK_LEGACY_BODY(pqTabbedMultiViewWidget::prepareForCapture, "ParaView 5.4");
-  return 0;
-}
-
-//-----------------------------------------------------------------------------
-void pqTabbedMultiViewWidget::cleanupAfterCapture()
-{
-  VTK_LEGACY_BODY(pqTabbedMultiViewWidget::cleanupAfterCapture, "ParaView 5.4");
-}
-
-//-----------------------------------------------------------------------------
-bool pqTabbedMultiViewWidget::writeImage(const QString& filename, int dx, int dy, int quality)
-{
-  VTK_LEGACY_BODY(pqTabbedMultiViewWidget::writeImage, "ParaView 5.4");
-
-  pqMultiViewWidget* widget =
-    qobject_cast<pqMultiViewWidget*>(this->Internals->TabWidget->currentWidget());
-  if (widget)
+  auto tabWidget = this->Internals->TabWidget;
+  for (int cc = 0, max = tabWidget->count(); cc < max; ++cc)
   {
-    vtkSmartPointer<vtkImageData> img =
-      vtkSMSaveScreenshotProxy::CaptureImage(widget->layoutManager(), vtkVector2i(dx, dy));
-    if (img)
+    if (auto mvwidget = qobject_cast<pqMultiViewWidget*>(tabWidget->widget(cc)))
     {
-      return vtkSMUtilities::SaveImage(img.GetPointer(), filename.toLocal8Bit().data(), quality) ==
-        vtkErrorCode::NoError;
+      if (mvwidget->layoutManager() == layoutManager)
+      {
+        return mvwidget;
+      }
     }
   }
-
-  return true;
+  return nullptr;
 }
-
-#endif // !defined(VTK_LEGACY_REMOVE)
-//=================================================================================

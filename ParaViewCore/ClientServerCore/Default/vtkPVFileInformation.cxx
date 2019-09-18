@@ -23,7 +23,9 @@
 #include "vtkObjectFactory.h"
 #include "vtkPVFileInformationHelper.h"
 #include "vtkProcessModule.h"
+#include "vtkResourceFileLocator.h"
 #include "vtkSmartPointer.h"
+#include "vtkVersion.h"
 
 #if defined(_WIN32)
 #define _WIN32_IE 0x0400    // special folder support
@@ -157,7 +159,7 @@ static bool getNetworkSubdirs(const std::string& path, std::vector<std::string>&
 
   static const int MaxTokens = 4;
 
-  std::vector<vtksys::String> pathtokens;
+  std::vector<std::string> pathtokens;
   pathtokens = vtksys::SystemTools::SplitString(path.c_str() + 1, '\\');
 
   static DWORD DisplayType[MaxTokens] = { RESOURCEDISPLAYTYPE_NETWORK, RESOURCEDISPLAYTYPE_DOMAIN,
@@ -229,7 +231,7 @@ static int vtkPVFileInformationGetType(const char* path)
     // this code doesn't give out anything with
     // "Windows Network\..." unless its a directory.
     // that may change
-    std::vector<vtksys::String> pathtokens;
+    std::vector<std::string> pathtokens;
     pathtokens = vtksys::SystemTools::SplitString(realpath.c_str(), '\\');
     if (pathtokens.size() == 1)
     {
@@ -252,7 +254,7 @@ static int vtkPVFileInformationGetType(const char* path)
   // is it the root of a shared folder?
   if (IsUncPath(realpath))
   {
-    std::vector<vtksys::String> parts =
+    std::vector<std::string> parts =
       vtksys::SystemTools::SplitString(realpath.c_str() + 2, '\\', true);
     if (parts.empty())
     {
@@ -477,30 +479,14 @@ void vtkPVFileInformation::CopyFromObject(vtkObject* object)
 //-----------------------------------------------------------------------------
 void vtkPVFileInformation::GetSpecialDirectories()
 {
-  // FIXME: Use vtkPVLibraryInfo (see paraview/paraview!798) once it's available
-  // to get such paths. Hardcoding it for now.
-  if (vtkProcessModule* pm = vtkProcessModule::GetProcessModule())
+  std::string examplesPath = vtkPVFileInformation::GetParaViewExampleFilesDirectory();
+  if (vtksys::SystemTools::FileIsDirectory(examplesPath))
   {
-#if defined(_WIN32) || defined(__APPLE__)
-    std::string dataPath = pm->GetSelfDir() + "/../data";
-#else
-    std::string appdir = pm->GetSelfDir();
-    ;
-    std::string dataPath = vtksys::SystemTools::GetFilenameName(appdir) == "bin"
-      ?
-      /* w/o shared forwarding */ appdir + "/../share/paraview-" PARAVIEW_VERSION "/data"
-      :
-      /* w/ shared forwarding  */ appdir + "/../../share/paraview-" PARAVIEW_VERSION "/data";
-#endif
-    dataPath = vtksys::SystemTools::CollapseFullPath(dataPath);
-    if (vtksys::SystemTools::FileIsDirectory(dataPath))
-    {
-      vtkNew<vtkPVFileInformation> info;
-      info->SetFullPath(dataPath.c_str());
-      info->SetName("Examples");
-      info->Type = DIRECTORY;
-      this->Contents->AddItem(info.Get());
-    }
+    vtkNew<vtkPVFileInformation> info;
+    info->SetFullPath(examplesPath.c_str());
+    info->SetName("Examples");
+    info->Type = DIRECTORY;
+    this->Contents->AddItem(info.Get());
   }
 
 #if defined(_WIN32)
@@ -684,7 +670,7 @@ void vtkPVFileInformation::GetWindowsDirectoryListing()
   if (IsUncPath(lfullPath))
   {
     bool didListing = false;
-    std::vector<vtksys::String> parts =
+    std::vector<std::string> parts =
       vtksys::SystemTools::SplitString(this->FullPath + 2, '\\', true);
 
     if (parts.size() == 1)
@@ -775,25 +761,31 @@ void vtkPVFileInformation::GetWindowsDirectoryListing()
       infoD->SetFullPath(vtkPVFileInformationHelper::LocalToUtf8Win32(fullpath).c_str());
       infoD->Type = type;
       infoD->FastFileTypeDetection = this->FastFileTypeDetection;
-      infoD->SetHiddenFlag(); // needs full path set first
+      infoD->Hidden = (data.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0;
 
-      // Recover status info
-      struct _stat64 status;
-      int res = _stat64(fullpath.c_str(), &status);
-      if (res != -1)
+      if (isfile)
       {
-        if (isfile)
+        std::string::size_type pos = filename.rfind('.');
+        if (pos != std::string::npos)
         {
-          std::string::size_type pos = filename.rfind('.');
-          if (pos != std::string::npos)
-          {
-            std::string ext = filename.substr(pos + 1);
-            infoD->SetExtension(ext.c_str());
-          }
+          std::string ext = filename.substr(pos + 1);
+          infoD->SetExtension(ext.c_str());
         }
-        infoD->Size = status.st_size;
-        infoD->ModificationTime = status.st_mtime;
       }
+
+      // Convert from Windows file size to *nix file size
+      LARGE_INTEGER fileSize;
+      fileSize.HighPart = data.nFileSizeHigh;
+      fileSize.LowPart = data.nFileSizeLow;
+      infoD->Size = fileSize.QuadPart;
+
+      // Convert from FILETIME to time_t
+      // FILETIME: # of 100-nanosecond intervals since January 1, 1601.
+      // time_t: # of seconds since January 1, 1970.
+      ULARGE_INTEGER modTime;
+      modTime.LowPart = data.ftLastWriteTime.dwLowDateTime;
+      modTime.HighPart = data.ftLastWriteTime.dwHighDateTime;
+      infoD->ModificationTime = (modTime.QuadPart / 10000000ULL - 11644473600ULL);
 
       info_set.insert(infoD);
       infoD->Delete();
@@ -1029,43 +1021,46 @@ void vtkPVFileInformation::OrganizeCollection(vtkPVFileInformationSet& info_set)
 
   for (vtkPVFileInformationSet::iterator iter = info_set.begin(); iter != info_set.end();)
   {
-    vtkPVFileInformation* obj = *iter;
-
-    if (obj->Type != FILE_GROUP && !IsDirectory(obj->Type))
+    vtkSmartPointer<vtkPVFileInformation> obj = *iter;
+    // we're going to skip non-groupable file types. Note, we may get INVALID
+    // here since when this->FastFileTypeDetection is true, the grouping
+    // happens before the file types are detected.
+    if (obj->Type != FILE_GROUP && obj->Type != DRIVE && obj->Type != NETWORK_ROOT &&
+      obj->Type != NETWORK_DOMAIN && obj->Type != NETWORK_SERVER && obj->Type != NETWORK_SHARE &&
+      obj->Type != DIRECTORY_GROUP)
     {
-      bool match = false;
-
-      match = this->SequenceParser->ParseFileSequence(obj->GetName());
-
-      if (match)
+      if (this->SequenceParser->ParseFileSequence(obj->GetName()))
       {
-        std::string groupName = this->SequenceParser->GetSequenceName();
-        int groupIndex = this->SequenceParser->GetSequenceIndex();
+        const std::string groupName = this->SequenceParser->GetSequenceName();
+        const int groupIndex = this->SequenceParser->GetSequenceIndex();
 
-        MapOfStringToInfo::iterator iter2 = fileGroups.find(groupName);
-        vtkPVFileInformation* group = 0;
+        // since I want to keep file groups and directory groups separate, for
+        // the key, I'm creating a new key by prefixing it with the group
+        // type.
+        const std::string key_prefix(vtkPVFileInformation::IsDirectory(obj->Type) ? "d." : "f.");
+        const std::string key(key_prefix + groupName);
+
+        MapOfStringToInfo::iterator iter2 = fileGroups.find(key);
         if (iter2 == fileGroups.end())
         {
-          group = vtkPVFileInformation::New();
+          vtkNew<vtkPVFileInformation> group;
+          ;
           group->SetName(groupName.c_str());
           group->SetFullPath((prefix + groupName).c_str());
-          group->Type = FILE_GROUP;
+          group->Type = vtkPVFileInformation::IsDirectory(obj->Type) ? DIRECTORY_GROUP : FILE_GROUP;
           // the group inherits the hidden flag of the first item in the group
           group->Hidden = obj->Hidden;
           group->FastFileTypeDetection = this->FastFileTypeDetection;
-          // fileGroups[groupName] = group;
-          vtkInfo info;
-          info.Group = group;
-          fileGroups[groupName] = info;
-          group->Delete();
 
-          iter2 = fileGroups.find(groupName);
+          vtkInfo info;
+          info.Group = group.GetPointer();
+          iter2 = fileGroups.insert(std::pair<std::string, vtkInfo>(key, info)).first;
         }
 
         iter2->second.Children[groupIndex] = obj;
-        vtkPVFileInformationSet::iterator prev_iter = iter++;
-        info_set.erase(prev_iter);
-        continue;
+
+        iter = info_set.erase(iter);
+        continue; // needed to skip the ++iter, since we already incremented.
       }
     }
     ++iter;
@@ -1201,6 +1196,44 @@ void vtkPVFileInformation::Initialize()
 #else
   this->ModificationTime = time(NULL);
 #endif
+}
+
+//-----------------------------------------------------------------------------
+std::string vtkPVFileInformation::GetParaViewSharedResourcesDirectory()
+{
+  // Look for where the function "GetVTKVersion." lives.
+  auto vtk_libs = vtkGetLibraryPathForSymbol(GetVTKVersion);
+
+  // Where docs might be in relation to the executable
+  std::vector<std::string> prefixes = {
+#if defined(_WIN32) || defined(__APPLE__)
+    ".."
+#else
+    "share/paraview-" PARAVIEW_VERSION
+#endif
+  };
+
+  // Search for the docs directory
+  vtkNew<vtkResourceFileLocator> locator;
+  auto resource_dir = locator->Locate(vtk_libs, prefixes, "doc");
+  if (!resource_dir.empty())
+  {
+    resource_dir = vtksys::SystemTools::CollapseFullPath(resource_dir);
+  }
+
+  return resource_dir;
+}
+
+//-----------------------------------------------------------------------------
+std::string vtkPVFileInformation::GetParaViewExampleFilesDirectory()
+{
+  return vtkPVFileInformation::GetParaViewSharedResourcesDirectory() + "/examples";
+}
+
+//-----------------------------------------------------------------------------
+std::string vtkPVFileInformation::GetParaViewDocDirectory()
+{
+  return vtkPVFileInformation::GetParaViewSharedResourcesDirectory() + "/doc";
 }
 
 //-----------------------------------------------------------------------------

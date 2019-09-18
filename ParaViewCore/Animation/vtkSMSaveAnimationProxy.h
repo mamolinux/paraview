@@ -21,10 +21,6 @@
  * configure when saving animations. Once those properties are setup, one
  * calls vtkSMSaveAnimationProxy::WriteAnimation` to save out the animation.
  *
- * vtkSMSaveAnimationProxy provides static methods such as
- * `SupportsDisconnectAndSave`, `SupportsAVI`, and `SupportsOGV` that
- * applications can use to determine support for specific functionality in the
- * current session/application.
  */
 
 #ifndef vtkSMSaveAnimationProxy_h
@@ -34,7 +30,7 @@
 #include "vtkSMSaveScreenshotProxy.h"
 namespace vtkSMSaveAnimationProxyNS
 {
-class SceneImageWriter;
+class SceneGrabber;
 }
 
 class vtkPVXMLElement;
@@ -44,7 +40,7 @@ class VTKPVANIMATION_EXPORT vtkSMSaveAnimationProxy : public vtkSMSaveScreenshot
 public:
   static vtkSMSaveAnimationProxy* New();
   vtkTypeMacro(vtkSMSaveAnimationProxy, vtkSMSaveScreenshotProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Save animation as images/video. The properties on this proxy provide all
@@ -53,24 +49,13 @@ public:
   virtual bool WriteAnimation(const char* filename);
 
   /**
-   * Returns true if the session can support disconnecting and saving
-   * animations.
+   * Overridden to update visibility state of "FrameRate" property.
    */
-  static bool SupportsDisconnectAndSave(vtkSMSession* session);
-
-  /**
-   * Returns true if the session supports AVI file writing.
-   */
-  static bool SupportsAVI(vtkSMSession* session, bool remote = false);
-
-  /**
-   * Returns true if the session supports OGV file writing.
-   */
-  static bool SupportsOGV(vtkSMSession* session, bool remote = false);
+  void UpdateDefaultsAndVisibilities(const char* filename) override;
 
 protected:
   vtkSMSaveAnimationProxy();
-  ~vtkSMSaveAnimationProxy();
+  ~vtkSMSaveAnimationProxy() override;
 
   /**
    * Write animation on local process.
@@ -78,19 +63,14 @@ protected:
   virtual bool WriteAnimationLocally(const char* filename);
 
   /**
-   * Write animation on server after disconnecting from it.
-   */
-  virtual bool DisconnectAndWriteAnimation(const char* filename);
-
-  /**
    * Prepares for saving animation.
    */
-  bool Prepare() VTK_OVERRIDE;
+  bool Prepare() override;
 
   /**
    * This restores the state after saving the animation.
    */
-  bool Cleanup() VTK_OVERRIDE;
+  bool Cleanup() override;
 
   /**
    * Change "ImageResolution" property as needed for the file format requested.
@@ -104,10 +84,10 @@ protected:
   vtkSMProxy* GetAnimationScene();
 
 private:
-  vtkSMSaveAnimationProxy(const vtkSMSaveAnimationProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMSaveAnimationProxy&) VTK_DELETE_FUNCTION;
+  vtkSMSaveAnimationProxy(const vtkSMSaveAnimationProxy&) = delete;
+  void operator=(const vtkSMSaveAnimationProxy&) = delete;
 
-  friend class vtkSMSaveAnimationProxyNS::SceneImageWriter;
+  friend class vtkSMSaveAnimationProxyNS::SceneGrabber;
 
   vtkSmartPointer<vtkPVXMLElement> SceneState;
 };

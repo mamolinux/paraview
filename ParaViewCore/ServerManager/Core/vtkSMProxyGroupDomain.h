@@ -17,13 +17,13 @@
  * @brief   union of proxy groups
  *
  * The proxy group domain consists of all proxies in a list of groups.
- * This domain is commonly used together with vtkSMProxyPropery
+ * This domain is commonly used together with vtkSMProxyproperty
  * Valid XML elements are:
  * @verbatim
  * * <Group name=""> where name is the groupname used by the proxy
  * manager to refer to a group of proxies.
  * @endverbatim// .SECTION See Also
- * vtkSMDomain vtkSMProxyPropery
+ * vtkSMDomain vtkSMProxyproperty
 */
 
 #ifndef vtkSMProxyGroupDomain_h
@@ -42,7 +42,7 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMProxyGroupDomain : public vtkSMDomain
 public:
   static vtkSMProxyGroupDomain* New();
   vtkTypeMacro(vtkSMProxyGroupDomain, vtkSMDomain);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Add a group to the domain. The domain is the union of
@@ -51,11 +51,11 @@ public:
   void AddGroup(const char* group);
 
   /**
-   * Returns true if the value of the propery is in the domain.
-   * The propery has to be a vtkSMProxyPropery or a sub-class. All
+   * Returns true if the value of the property is in the domain.
+   * The property has to be a vtkSMProxyproperty or a sub-class. All
    * proxies pointed by the property have to be in the domain.
    */
-  virtual int IsInDomain(vtkSMProperty* property) VTK_OVERRIDE;
+  int IsInDomain(vtkSMProperty* property) override;
 
   /**
    * Returns true if the proxy is in the domain.
@@ -88,25 +88,30 @@ public:
   const char* GetProxyName(unsigned int idx);
 
   /**
+   * Given an index, returns a proxy.
+   */
+  vtkSMProxy* GetProxy(unsigned int idx);
+
+  /**
    * Returns the name (in the group) of a proxy.
    */
   const char* GetProxyName(vtkSMProxy* proxy);
 
 protected:
   vtkSMProxyGroupDomain();
-  ~vtkSMProxyGroupDomain();
+  ~vtkSMProxyGroupDomain() override;
 
   /**
    * Set the appropriate ivars from the xml element. Should
    * be overwritten by subclass if adding ivars.
    */
-  virtual int ReadXMLAttributes(vtkSMProperty* prop, vtkPVXMLElement* element) VTK_OVERRIDE;
+  int ReadXMLAttributes(vtkSMProperty* prop, vtkPVXMLElement* element) override;
 
   vtkSMProxyGroupDomainInternals* PGInternals;
 
 private:
-  vtkSMProxyGroupDomain(const vtkSMProxyGroupDomain&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMProxyGroupDomain&) VTK_DELETE_FUNCTION;
+  vtkSMProxyGroupDomain(const vtkSMProxyGroupDomain&) = delete;
+  void operator=(const vtkSMProxyGroupDomain&) = delete;
 };
 
 #endif

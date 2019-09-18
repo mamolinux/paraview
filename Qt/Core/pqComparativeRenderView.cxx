@@ -71,14 +71,16 @@ class pqComparativeWidget : public QWidget
 {
 public:
   vtkWeakPointer<vtkSMProxy> ViewProxy;
-  void resizeEvent(QResizeEvent* evt)
+  void resizeEvent(QResizeEvent* evt) override
   {
     this->QWidget::resizeEvent(evt);
 
-    BEGIN_UNDO_EXCLUDE();
+    QSize asize = this->size() * this->devicePixelRatio();
     int view_size[2];
-    view_size[0] = this->size().width();
-    view_size[1] = this->size().height();
+    view_size[0] = asize.width();
+    view_size[1] = asize.height();
+
+    BEGIN_UNDO_EXCLUDE();
     vtkSMPropertyHelper(this->ViewProxy, "ViewSize").Set(view_size, 2);
     this->ViewProxy->UpdateProperty("ViewSize");
     END_UNDO_EXCLUDE();
@@ -164,8 +166,8 @@ void pqComparativeRenderView::updateViewWidgets(QWidget* container /*=NULL*/)
     renView->UpdateVTKObjects();
 
     pqQVTKWidget* wdg = new pqQVTKWidget();
-    wdg->SetRenderWindow(renView->GetRenderWindow());
-    renView->SetupInteractor(wdg->GetInteractor());
+    wdg->setRenderWindow(renView->GetRenderWindow());
+    renView->SetupInteractor(wdg->interactor());
     wdg->setSession(compView->GetSession());
     wdg->installEventFilter(this);
     wdg->setContextMenuPolicy(Qt::NoContextMenu);

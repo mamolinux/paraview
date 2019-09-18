@@ -36,6 +36,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqPropertyWidget.h"
 
 class vtkSMTransferFunctionProxy;
+class vtkEventQtSlotConnect;
+class vtkSMRangedTransferFunctionDomain;
+class pqTransferFunctionWidgetPropertyDialog;
 
 /**
 * A property widget for editing a transfer function.
@@ -51,19 +54,29 @@ class PQAPPLICATIONCOMPONENTS_EXPORT pqTransferFunctionWidgetPropertyWidget
 public:
   explicit pqTransferFunctionWidgetPropertyWidget(
     vtkSMProxy* proxy, vtkSMProperty* property, QWidget* parent = 0);
-  ~pqTransferFunctionWidgetPropertyWidget();
+  ~pqTransferFunctionWidgetPropertyWidget() override;
 
-private slots:
+  friend pqTransferFunctionWidgetPropertyDialog;
+
+signals:
+  void domainChanged();
+
+protected:
+  void UpdateProperty();
+
+  void getRange(double range[2]);
+  void setRange(const double& min, const double& max);
+
+protected slots:
   void buttonClicked();
-  void minXChanged(double newMinX);
-  void maxXChanged(double newMaxX);
+  void propagateProxyPointsProperty();
+  void resetRangeToDomainDefault();
 
 private:
-  vtkSMProperty* Property;
-  double xRange[2];
-
-  void propagateProxyPointsProperty(vtkSMTransferFunctionProxy* tfp);
-  void updateTransferFunctionRanges(vtkSMTransferFunctionProxy* tfp);
+  vtkEventQtSlotConnect* Connection;
+  vtkSMTransferFunctionProxy* TFProxy;
+  QDialog* Dialog;
+  vtkSMRangedTransferFunctionDomain* Domain;
 };
 
 #endif // _pqTransferFunctionWidgetPropertyWidget_h

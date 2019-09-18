@@ -34,9 +34,18 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqReaction.h"
 
+#include <vtkImageData.h>
+#include <vtkSmartPointer.h>
+
+class vtkSMSaveScreenshotProxy;
+
 /**
 * @ingroup Reactions
-* Reaction to save a screen shot.
+* @class pqSaveScreenshotReaction
+* @brief Reaction to save a screenshot.
+*
+* pqSaveScreenshotReaction can be connected to a QAction to prompt user and save
+* screenshots or captures from views using the `("misc", "SaveScreenshot")` proxy.
 */
 class PQAPPLICATIONCOMPONENTS_EXPORT pqSaveScreenshotReaction : public pqReaction
 {
@@ -47,37 +56,57 @@ public:
   /**
   * Constructor. Parent cannot be NULL.
   */
-  pqSaveScreenshotReaction(QAction* parent);
+  pqSaveScreenshotReaction(QAction* parent, bool clipboardMode = false);
 
   /**
   * Saves the screenshot.
   * Note that this method is static. Applications can simply use this without
   * having to create a reaction instance.
+  * If clipboardMode is true, no advanced options are requested and the
+  * screenshot is copied to the clipboard
   */
-  static void saveScreenshot();
+  static void saveScreenshot(bool clipboardMode = false);
 
   /**
-   * Save a screenshot given the filename and image properties.
-   */
+  * Save a screenshot given the filename and image properties.
+  * This method is provided only for convenience. This doesn't expose any of the
+  * advanced options available to users when saving screenshots.
+  */
   static bool saveScreenshot(
     const QString& filename, const QSize& size, int quality, bool all_views = false);
+
+  /**
+  * Copy a screenshot to the clipboard.
+  */
+  static bool copyScreenshotToClipboard(const QSize& size, bool all_views = false);
+
+  /**
+  * Take a screenshot of the active view or all the views at the given size
+  * and return it as a vtkImageData.
+  */
+  static vtkSmartPointer<vtkImageData> takeScreenshot(const QSize& size, bool all_views = false);
+
+  /**
+  * Prompt user for filename using the various format proxies listed for the
+  * given proxy.
+  */
+  static QString promptFileName(
+    vtkSMSaveScreenshotProxy* saveProxy, const QString& defaultExtension);
 
 public slots:
   /**
   * Updates the enabled state. Applications need not explicitly call
   * this.
   */
-  void updateEnableState();
+  void updateEnableState() override;
 
 protected:
   /**
   * Called when the action is triggered.
   */
-  virtual void onTriggered() { pqSaveScreenshotReaction::saveScreenshot(); }
+  void onTriggered() override { pqSaveScreenshotReaction::saveScreenshot(this->ClipboardMode); }
 
-  /// Prompt for a filename. Will return empty string if user cancelled the
-  /// operation.
-  static QString promptFileName();
+  bool ClipboardMode;
 
 private:
   Q_DISABLE_COPY(pqSaveScreenshotReaction)

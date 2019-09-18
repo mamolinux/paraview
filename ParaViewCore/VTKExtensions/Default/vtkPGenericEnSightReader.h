@@ -36,14 +36,13 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPGenericEnSightReader : public vtkGene
 public:
   static vtkPGenericEnSightReader* New();
   vtkTypeMacro(vtkPGenericEnSightReader, vtkGenericEnSightReader);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
 protected:
   vtkPGenericEnSightReader();
-  ~vtkPGenericEnSightReader();
+  ~vtkPGenericEnSightReader() override;
 
-  virtual int RequestInformation(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestInformation(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   /**
    * Multi Process cache. Will be read a lot of times.
@@ -58,8 +57,8 @@ protected:
   int MultiProcessNumberOfProcesses;
 
 private:
-  vtkPGenericEnSightReader(const vtkPGenericEnSightReader&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPGenericEnSightReader&) VTK_DELETE_FUNCTION;
+  vtkPGenericEnSightReader(const vtkPGenericEnSightReader&) = delete;
+  void operator=(const vtkPGenericEnSightReader&) = delete;
 };
 
 #endif

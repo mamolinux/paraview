@@ -33,6 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqLockPanelsReaction.h"
 #include "pqPVApplicationCore.h"
+#include "pqPreviewMenuManager.h"
 #include "pqSetName.h"
 #include "pqTabbedMultiViewWidget.h"
 
@@ -41,20 +42,22 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QMenu>
 #include <QToolBar>
 
+#include <cassert>
+
 //-----------------------------------------------------------------------------
 pqViewMenuManager::pqViewMenuManager(QMainWindow* mainWindow, QMenu* menu)
   : Superclass(mainWindow)
 {
-  Q_ASSERT(mainWindow != NULL);
-  Q_ASSERT(menu != NULL);
+  assert(mainWindow != NULL);
+  assert(menu != NULL);
 
   this->Menu = menu;
   this->Window = mainWindow;
 
-  // essential to ensure that the full screen shortcut is setup correctly.
   this->buildMenu();
 
-  QObject::connect(menu, SIGNAL(aboutToShow()), this, SLOT(buildMenu()));
+  // update variants in the menu before each show.
+  this->connect(menu, SIGNAL(aboutToShow()), SLOT(updateMenu()));
 }
 
 namespace
@@ -69,17 +72,57 @@ bool dockWidgetLessThan(const QDockWidget* tb1, const QDockWidget* tb2)
   return tb1->toggleViewAction()->text() < tb2->toggleViewAction()->text();
 }
 }
+
 //-----------------------------------------------------------------------------
 void pqViewMenuManager::buildMenu()
 {
+  // this is done to keep consistent with previous behavior.
   this->Menu->clear();
-  QList<QMenu*> child_menus = this->Menu->findChildren<QMenu*>();
-  foreach (QMenu* menu, child_menus)
+
+  // Add invariant items to the menu.
+  this->ToolbarsMenu = this->Menu->addMenu("Toolbars") << pqSetName("Toolbars");
+  this->DockPanelSeparators[0] = this->Menu->addSeparator();
+  this->DockPanelSeparators[1] = this->Menu->addSeparator();
+
+  // Add dynamic menu items. We add them here too to ensure that test playback
+  // doesn't have to rely on showing the menu before it can activate dynamic
+  // actions.
+  this->updateMenu();
+
+  pqTabbedMultiViewWidget* viewManager = qobject_cast<pqTabbedMultiViewWidget*>(
+    pqApplicationCore::instance()->manager("MULTIVIEW_WIDGET"));
+  if (viewManager)
   {
-    delete menu;
+    new pqPreviewMenuManager((this->Menu->addMenu("Preview") << pqSetName("Preview")));
+
+    QAction* fullscreen = this->Menu->addAction("Full Screen");
+    fullscreen->setObjectName("actionFullScreen");
+    fullscreen->setShortcut(QKeySequence("F11"));
+    QObject::connect(
+      fullscreen, &QAction::triggered, viewManager, &pqTabbedMultiViewWidget::toggleFullScreen);
+
+    auto showDecorations = this->Menu->addAction("Show Frame Decorations");
+    showDecorations->setCheckable(true);
+    showDecorations->setChecked(viewManager->decorationsVisibility());
+    QObject::connect(showDecorations, &QAction::triggered, viewManager,
+      &pqTabbedMultiViewWidget::setDecorationsVisibility);
+    this->ShowFrameDecorationsAction = showDecorations;
   }
 
-  QMenu* toolbars = this->Menu->addMenu("Toolbars") << pqSetName("Toolbars");
+  QAction* lockDockWidgetsAction = this->Menu->addAction("Toggle Lock Panels");
+  lockDockWidgetsAction->setObjectName("actionLockDockWidgets");
+  lockDockWidgetsAction->setToolTip("Toggle locking of dockable panels so they\
+    cannot be moved");
+  new pqLockPanelsReaction(lockDockWidgetsAction);
+}
+
+//-----------------------------------------------------------------------------
+void pqViewMenuManager::updateMenu()
+{
+  // update invariants only.
+  assert(this->ToolbarsMenu);
+
+  this->ToolbarsMenu->clear();
   QList<QToolBar*> all_toolbars = this->Window->findChildren<QToolBar*>();
   qSort(all_toolbars.begin(), all_toolbars.end(), toolbarLessThan);
 
@@ -89,40 +132,33 @@ void pqViewMenuManager::buildMenu()
     // such as those on the view frame or other widgets.
     if (toolbar->parentWidget() == this->Window)
     {
-      toolbars->addAction(toolbar->toggleViewAction());
+      this->ToolbarsMenu->addAction(toolbar->toggleViewAction());
     }
   }
-  this->Menu->addSeparator();
+
+  assert(this->DockPanelSeparators[0] && this->DockPanelSeparators[1]);
+  // remove all dock panel actions and add them back in.
+  QList<QAction*> acts = this->Menu->actions();
+  int start = acts.indexOf(this->DockPanelSeparators[0]);
+  int end = acts.indexOf(this->DockPanelSeparators[1]);
+  assert(start != -1 && end != -1);
+  for (int cc = start + 1; cc < end; ++cc)
+  {
+    this->Menu->removeAction(acts[cc]);
+  }
 
   QList<QDockWidget*> all_docks = this->Window->findChildren<QDockWidget*>();
   qSort(all_docks.begin(), all_docks.end(), dockWidgetLessThan);
   foreach (QDockWidget* dock_widget, all_docks)
   {
-    this->Menu->addAction(dock_widget->toggleViewAction());
+    this->Menu->insertAction(
+      /*before*/ this->DockPanelSeparators[1], dock_widget->toggleViewAction());
   }
-  this->Menu->addSeparator();
 
   pqTabbedMultiViewWidget* viewManager = qobject_cast<pqTabbedMultiViewWidget*>(
     pqApplicationCore::instance()->manager("MULTIVIEW_WIDGET"));
-  if (viewManager)
+  if (viewManager && this->ShowFrameDecorationsAction)
   {
-    QAction* toggleDecoration = this->Menu->addAction("Toggle Borders");
-    toggleDecoration->setObjectName("actionToggleWindowBorders");
-    toggleDecoration->setShortcut(QKeySequence("Ctrl+D"));
-    toggleDecoration->setToolTip("Hide window borders/decoration\
-      to stage the scene for a screenshot");
-    QObject::connect(
-      toggleDecoration, SIGNAL(triggered()), viewManager, SLOT(toggleWidgetDecoration()));
-    QAction* fullscreen = this->Menu->addAction("Full Screen");
-    fullscreen->setObjectName("actionFullScreen");
-    fullscreen->setShortcut(QKeySequence("F11"));
-    QObject::connect(fullscreen, SIGNAL(triggered()), viewManager, SLOT(toggleFullScreen()));
+    this->ShowFrameDecorationsAction->setChecked(viewManager->decorationsVisibility());
   }
-
-  QAction* lockDockWidgetsAction = this->Menu->addAction("Toggle Lock Panels");
-  lockDockWidgetsAction->setObjectName("actionLockDockWidgets");
-  lockDockWidgetsAction->setToolTip("Toggle locking of dockable panels so they\
-    cannot be moved");
-
-  new pqLockPanelsReaction(lockDockWidgetsAction);
 }

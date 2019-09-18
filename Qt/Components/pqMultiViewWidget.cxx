@@ -30,10 +30,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
 #include "pqMultiViewWidget.h"
+#include "ui_pqPopoutPlaceholder.h"
 
 #include "pqActiveObjects.h"
 #include "pqApplicationCore.h"
 #include "pqEventDispatcher.h"
+#include "pqHierarchicalGridLayout.h"
+#include "pqHierarchicalGridWidget.h"
 #include "pqInterfaceTracker.h"
 #include "pqObjectBuilder.h"
 #include "pqPropertyLinks.h"
@@ -48,8 +51,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkNew.h"
 #include "vtkSMParaViewPipelineControllerWithRendering.h"
 #include "vtkSMProperty.h"
+#include "vtkSMPropertyHelper.h"
 #include "vtkSMSaveScreenshotProxy.h"
+#include "vtkSMSession.h"
 #include "vtkSMSessionProxyManager.h"
+#include "vtkSMTrace.h"
 #include "vtkSMUtilities.h"
 #include "vtkSMViewLayoutProxy.h"
 #include "vtkSMViewProxy.h"
@@ -58,48 +64,86 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QApplication>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QMap>
-#include <QPointer>
-#include <QSplitter>
+#include <QPushButton>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <QVector>
+#include <cassert>
+#include <functional>
+
+namespace
+{
+static const int PARAVIEW_DEFAULT_LAYOUT_SPACING = 4;
+}
 
 class pqMultiViewWidget::pqInternals
 {
 public:
-  QVector<QPointer<QWidget> > Widgets;
+  QVector<QPointer<pqViewFrame> > Frames;
 
   // This map is used to avoid reassigning frames. Once a view is assigned a
   // frame, we preserve that frame as long as possible.
   QMap<vtkSMViewProxy*, QPointer<pqViewFrame> > ViewFrames;
 
-  unsigned long ObserverId;
+  // This is a collection for empty frames.
+  QVector<QPointer<pqViewFrame> > EmptyFrames;
+
+  std::vector<unsigned long> ObserverIds;
   vtkWeakPointer<vtkSMViewLayoutProxy> LayoutManager;
   QPointer<pqViewFrame> ActiveFrame;
 
   // Set to true to place views in a separate popout widget.
   bool Popout;
-  QWidget PopoutFrame;
+  QScopedPointer<QWidget> PopoutWindow;
+  QPointer<pqHierarchicalGridWidget> Container;
+
+  QScopedPointer<QWidget> PopoutPlaceholder;
 
   pqPropertyLinks Links;
 
-  pqInternals(QWidget* self)
-    : ObserverId(0)
-    , Popout(false)
-    , PopoutFrame(self)
+  pqInternals(pqMultiViewWidget* self)
+    : Popout(false)
     , SavedButtons(pqViewFrame::NoButton)
   {
-    this->PopoutFrame.setWindowFlags(Qt::Window | Qt::CustomizeWindowHint | Qt::WindowTitleHint |
-      Qt::WindowMaximizeButtonHint | Qt::WindowCloseButtonHint);
+    this->Container = new pqHierarchicalGridWidget(self);
+    this->Container->setObjectName("Container");
+    this->Container->setAutoFillBackground(true);
+    auto hlayout = new pqHierarchicalGridLayout(this->Container);
+    hlayout->setSpacing(PARAVIEW_DEFAULT_LAYOUT_SPACING);
+
+    QObject::connect(this->Container.data(), &pqHierarchicalGridWidget::splitterMoved,
+      [self](int location, double fraction) {
+        if (auto vlayout = self->layoutManager())
+        {
+          BEGIN_UNDO_SET("Resize Frame");
+          vlayout->SetSplitFraction(location, fraction);
+          END_UNDO_SET();
+        }
+      });
+
+    QVBoxLayout* slayout = new QVBoxLayout(self);
+    slayout->setMargin(0);
+    slayout->addWidget(this->Container);
+
+    this->PopoutPlaceholder.reset(new QWidget());
+    Ui::PopoutPlaceholder ui;
+    ui.setupUi(this->PopoutPlaceholder.data());
+    QObject::connect(
+      ui.restoreButton, &QPushButton::clicked, [self](bool) { self->togglePopout(); });
   }
 
   ~pqInternals()
   {
-    if (this->LayoutManager && this->ObserverId)
+    if (this->LayoutManager)
     {
-      this->LayoutManager->RemoveObserver(this->ObserverId);
+      for (auto id : this->ObserverIds)
+      {
+        this->LayoutManager->RemoveObserver(id);
+      }
     }
+    delete this->Container;
   }
 
   void setMaximizedWidget(QWidget* wdg)
@@ -118,12 +162,113 @@ public:
     this->MaximizedWidget = frame;
   }
 
+  void createViewFrames(const std::vector<vtkSMViewProxy*>& viewProxies, pqMultiViewWidget* self)
+  {
+    for (auto proxy : viewProxies)
+    {
+      if (!this->ViewFrames.contains(proxy))
+      {
+        this->ViewFrames.insert(proxy, self->newFrame(proxy));
+      }
+    }
+  }
+
+  void setPreviewSpacing(int spacing)
+  {
+    this->PreviewSpacing = spacing;
+    if (!this->PreviewSize.isEmpty())
+    {
+      this->Container->layout()->setSpacing(spacing);
+    }
+  }
+
+  void setPreviewSeparatorColor(const QColor& color)
+  {
+    this->PreviewColor = color;
+    if (!this->PreviewSize.isEmpty())
+    {
+      auto palette = this->Container->palette();
+      palette.setColor(QPalette::Window, color);
+      this->Container->setPalette(palette);
+    }
+  }
+
+  void preview(const QSize& size)
+  {
+    this->PreviewSize = size;
+    if (size.isEmpty())
+    {
+      this->Container->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+      this->Container->layout()->setSpacing(PARAVIEW_DEFAULT_LAYOUT_SPACING);
+
+      auto palette = this->Container->parentWidget()->palette();
+      this->Container->setPalette(palette);
+    }
+    else
+    {
+      this->Container->layout()->setSpacing(this->PreviewSpacing);
+      auto palette = this->Container->palette();
+      palette.setColor(QPalette::Window, this->PreviewColor);
+      this->Container->setPalette(palette);
+
+      // ensure that the max size we set on the dialog is less that what we have
+      // available.
+      vtkVector2i tsize(size.width(), size.height());
+      const QRect crect = this->Container->parentWidget()->contentsRect();
+      vtkVector2i csize(crect.width(), crect.height());
+      vtkSMSaveScreenshotProxy::ComputeMagnification(tsize, csize);
+      this->Container->setMaximumSize(csize[0], csize[1]);
+    }
+    this->updateDecorations();
+  }
+
+  void setDecorationsVisibility(bool val)
+  {
+    this->DecorationsVisibility = val;
+    this->updateDecorations();
+  }
+
+  bool decorationsVisibility() const { return this->DecorationsVisibility; }
+
+  void updateDecorations()
+  {
+    // we show decorations if explicitly requested *and* we're not in preview mode.
+    const bool showDecorations = this->DecorationsVisibility && this->PreviewSize.isEmpty();
+    for (auto iter = this->ViewFrames.begin(); iter != this->ViewFrames.end(); ++iter)
+    {
+      if (iter.value() != nullptr)
+      {
+        iter.value()->setDecorationsVisibility(showDecorations);
+      }
+    }
+  }
+
+  void lockViewSize(const QSize& size)
+  {
+    this->LockedSize = size.isEmpty() ? QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX) : size;
+    for (pqViewFrame* frame : this->Frames)
+    {
+      if (auto centralWidget = frame ? frame->centralWidget() : nullptr)
+      {
+        centralWidget->setMaximumSize(this->LockedSize);
+      }
+    }
+  }
+  const QSize& lockedSize() const { return this->LockedSize; }
+
 private:
   QPointer<pqViewFrame> MaximizedWidget;
   pqViewFrame::StandardButtons SavedButtons;
+
+  int PreviewSpacing = 1;
+  QColor PreviewColor;
+  QSize PreviewSize;
+  bool DecorationsVisibility = true;
+
+  QSize LockedSize;
 };
 
-//-----------------------------------------------------------------------------
+//=============================================================================
 namespace
 {
 pqView* getPQView(vtkSMProxy* view)
@@ -138,10 +283,10 @@ pqView* getPQView(vtkSMProxy* view)
 
 void ConnectFrameToView(pqViewFrame* frame, pqView* pqview)
 {
-  Q_ASSERT(frame);
+  assert(frame);
   // if pqview == NULL, then the frame is either being assigned to a empty
   // view, or pqview for a view-proxy just isn't present yet.
-  // it's possible that pqview is NULL, if the view proxy hasnt been registered
+  // it's possible that pqview is NULL, if the view proxy hasn't been registered
   // yet. This happens often when initialization state is being loaded in
   // collaborative sessions.
   if (pqview != NULL)
@@ -150,59 +295,12 @@ void ConnectFrameToView(pqViewFrame* frame, pqView* pqview)
     frame->setCentralWidget(viewWidget, pqview);
   }
 }
-
-/// A simple subclass of QBoxLayout mimicking the layout style of a QSplitter
-/// with just 2 widgets.
-class pqSplitterLayout : public QBoxLayout
-{
-  double SplitFraction;
-
-public:
-  pqSplitterLayout(QBoxLayout::Direction dir, QWidget* parentWdg)
-    : QBoxLayout(dir, parentWdg)
-    , SplitFraction(0.5)
-  {
-    this->setContentsMargins(0, 0, 0, 0);
-    this->setSpacing(0);
-  };
-
-  virtual ~pqSplitterLayout() {}
-
-  void setSplitFraction(double val) { this->SplitFraction = val; }
-
-  virtual void setGeometry(const QRect& rect)
-  {
-    this->QLayout::setGeometry(rect);
-
-    Q_ASSERT(this->count() <= 2);
-
-    int offset = 0;
-    double fractions[2] = { this->SplitFraction, 1.0 - this->SplitFraction };
-    for (int cc = 0; cc < this->count(); cc++)
-    {
-      QLayoutItem* item = this->itemAt(cc);
-      if (this->direction() == LeftToRight)
-      {
-        item->setGeometry(QRect(offset + rect.x(), rect.y(),
-          static_cast<int>(fractions[cc] * rect.width()), rect.height()));
-        offset += static_cast<int>(fractions[cc] * rect.width());
-      }
-      else if (this->direction() == TopToBottom)
-      {
-        item->setGeometry(QRect(rect.x(), offset + rect.y(), rect.width(),
-          static_cast<int>(fractions[cc] * rect.height())));
-        offset += static_cast<int>(fractions[cc] * rect.height());
-      }
-    }
-  }
-};
 }
 
-//-----------------------------------------------------------------------------
+//=============================================================================
 pqMultiViewWidget::pqMultiViewWidget(QWidget* parentObject, Qt::WindowFlags f)
   : Superclass(parentObject, f)
   , Internals(new pqInternals(this))
-  , DecorationsVisible(true)
 {
   qApp->installEventFilter(this);
 
@@ -257,24 +355,30 @@ void pqMultiViewWidget::setLayoutManager(vtkSMViewLayoutProxy* vlayout)
   {
     if (internals.LayoutManager)
     {
-      internals.LayoutManager->RemoveObserver(this->Internals->ObserverId);
+      for (auto id : this->Internals->ObserverIds)
+      {
+        internals.LayoutManager->RemoveObserver(id);
+      }
     }
     internals.Links.clear();
-    internals.ObserverId = 0;
+    internals.ObserverIds.clear();
     if (vlayout)
     {
-      internals.ObserverId =
-        vlayout->AddObserver(vtkCommand::ConfigureEvent, this, &pqMultiViewWidget::reload);
-      internals.Links.addPropertyLink(this, "decorationsVisibility",
-        SIGNAL(decorationsVisibilityChanged(bool)), vlayout,
-        vlayout->GetProperty("ShowWindowDecorations"));
+      internals.ObserverIds.push_back(
+        vlayout->AddObserver(vtkCommand::ConfigureEvent, this, &pqMultiViewWidget::reload));
+      internals.ObserverIds.push_back(vlayout->AddObserver(
+        vtkCommand::PropertyModifiedEvent, this, &pqMultiViewWidget::layoutPropertyModified));
+      this->layoutPropertyModified(
+        vlayout, vtkCommand::PropertyModifiedEvent, const_cast<char*>("SeparatorWidth"));
+      this->layoutPropertyModified(
+        vlayout, vtkCommand::PropertyModifiedEvent, const_cast<char*>("SeparatorColor"));
     }
-    // we delay the setting of the LayoutManager to avoid the duplicate `reload`
-    // call when `addPropertyLink` is called if the window decorations
-    // visibility changed.
-    internals.LayoutManager = vlayout;
-    this->reload();
   }
+  // we delay the setting of the LayoutManager to avoid the duplicate `reload`
+  // call when `addPropertyLink` is called if the window decorations
+  // visibility changed.
+  internals.LayoutManager = vlayout;
+  this->reload();
 }
 
 //-----------------------------------------------------------------------------
@@ -284,19 +388,49 @@ vtkSMViewLayoutProxy* pqMultiViewWidget::layoutManager() const
 }
 
 //-----------------------------------------------------------------------------
+void pqMultiViewWidget::layoutPropertyModified(
+  vtkObject* sender, unsigned long eventid, void* vdata)
+{
+  assert(eventid == vtkCommand::PropertyModifiedEvent);
+  Q_UNUSED(eventid);
+
+  auto& internals = (*this->Internals);
+  auto vlayout = vtkSMViewLayoutProxy::SafeDownCast(sender);
+  assert(vlayout);
+  if (const char* pname = reinterpret_cast<const char*>(vdata))
+  {
+    if (strcmp(pname, "SeparatorWidth") == 0)
+    {
+      internals.setPreviewSpacing(vtkSMPropertyHelper(vlayout, "SeparatorWidth").GetAsInt());
+    }
+    else if (strcmp(pname, "SeparatorColor") == 0)
+    {
+      double color[3];
+      vtkSMPropertyHelper(vlayout, "SeparatorColor").Get(color, 3);
+      internals.setPreviewSeparatorColor(QColor::fromRgbF(color[0], color[1], color[2]));
+    }
+    else if (strcmp(pname, "PreviewMode") == 0)
+    {
+      int size[2];
+      vtkSMPropertyHelper(vlayout, "PreviewMode").Get(size, 2);
+      internals.preview(QSize(size[0], size[1]));
+    }
+  }
+}
+
+//-----------------------------------------------------------------------------
 bool pqMultiViewWidget::eventFilter(QObject* caller, QEvent* evt)
 {
   if (evt->type() == QEvent::MouseButtonPress)
   {
     QWidget* wdg = qobject_cast<QWidget*>(caller);
     if (wdg && ((!this->Internals->Popout && this->isAncestorOf(wdg)) ||
-                 (this->Internals->Popout && this->Internals->PopoutFrame.isAncestorOf(wdg))))
+                 (this->Internals->Popout && this->Internals->PopoutWindow->isAncestorOf(wdg))))
     {
       // If the new widget that is getting the focus is a child widget of any of the
       // frames, then the frame should be made active.
-      foreach (QPointer<QWidget> frame_or_splitter, this->Internals->Widgets)
+      for (pqViewFrame* frame : this->Internals->Frames)
       {
-        pqViewFrame* frame = qobject_cast<pqViewFrame*>(frame_or_splitter.data());
         if (frame && frame->isAncestorOf(wdg))
         {
           this->makeActive(frame);
@@ -304,7 +438,7 @@ bool pqMultiViewWidget::eventFilter(QObject* caller, QEvent* evt)
       }
     }
   }
-  else if (evt->type() == QEvent::Close && caller == &this->Internals->PopoutFrame)
+  else if (evt->type() == QEvent::Close && caller == this->Internals->PopoutWindow.data())
   {
     // the popout-frame is being closed. We interpret that as "un-popping" the
     // frame.
@@ -325,21 +459,6 @@ void pqMultiViewWidget::proxyRemoved(pqProxy* proxy)
 }
 
 //-----------------------------------------------------------------------------
-void pqMultiViewWidget::assignToFrame(pqView* view)
-{
-  if (this->layoutManager() && view)
-  {
-    int active_index = 0;
-    if (this->Internals->ActiveFrame)
-    {
-      active_index = this->Internals->ActiveFrame->property("FRAME_INDEX").toInt();
-    }
-    this->layoutManager()->AssignViewToAnyCell(view->getViewProxy(), active_index);
-  }
-  pqActiveObjects::instance().setActiveView(view);
-}
-
-//-----------------------------------------------------------------------------
 void pqMultiViewWidget::makeFrameActive()
 {
   /// note pqMultiViewWidget::markActive(pqViewFrame*) fires a signal that
@@ -347,9 +466,8 @@ void pqMultiViewWidget::makeFrameActive()
   /// do anything silly here that could cause infinite recursion.
   if (!this->Internals->ActiveFrame)
   {
-    foreach (QWidget* wdg, this->Internals->Widgets)
+    for (auto frame : this->Internals->Frames)
     {
-      pqViewFrame* frame = qobject_cast<pqViewFrame*>(wdg);
       if (frame)
       {
         this->makeActive(frame);
@@ -417,24 +535,21 @@ void pqMultiViewWidget::makeActive(pqViewFrame* frame)
 //-----------------------------------------------------------------------------
 void pqMultiViewWidget::lockViewSize(const QSize& viewSize)
 {
-  if (this->LockViewSize != viewSize)
-  {
-    this->LockViewSize = viewSize;
-    this->reload();
-  }
+  pqInternals& internals = (*this->Internals);
+  internals.lockViewSize(viewSize);
 }
 
 //-----------------------------------------------------------------------------
 pqViewFrame* pqMultiViewWidget::newFrame(vtkSMProxy* view)
 {
-  pqViewFrame* frame = new pqViewFrame(this);
+  pqViewFrame* frame = new pqViewFrame();
   QObject::connect(frame, SIGNAL(buttonPressed(int)), this, SLOT(standardButtonPressed(int)));
   QObject::connect(frame, SIGNAL(swapPositions(const QString&)), this,
     SLOT(swapPositions(const QString&)), Qt::QueuedConnection);
 
   pqServerManagerModel* smmodel = pqApplicationCore::instance()->getServerManagerModel();
   pqView* pqview = smmodel->findItem<pqView*>(view);
-  // it's possible that pqview is NULL, if the view proxy hasnt been registered
+  // it's possible that pqview is NULL, if the view proxy hasn't been registered
   // yet. This happens often when initialization state is being loaded in
   // collaborative sessions.
   ConnectFrameToView(frame, pqview);
@@ -450,136 +565,6 @@ pqViewFrame* pqMultiViewWidget::newFrame(vtkSMProxy* view)
 }
 
 //-----------------------------------------------------------------------------
-QWidget* pqMultiViewWidget::createWidget(
-  int index, vtkSMViewLayoutProxy* vlayout, QWidget* parentWdg, int& max_index)
-{
-  if (this->Internals->Widgets.size() <= static_cast<int>(index))
-  {
-    this->Internals->Widgets.resize(index + 1);
-  }
-
-  vtkSMViewLayoutProxy::Direction direction = vlayout->GetSplitDirection(index);
-  switch (direction)
-  {
-    case vtkSMViewLayoutProxy::NONE:
-    {
-      vtkSMViewProxy* view = vlayout->GetView(index);
-      pqViewFrame* frame = view ? this->Internals->ViewFrames[view] : NULL;
-      if (!frame)
-      {
-        frame = this->newFrame(view);
-        if (view)
-        {
-          this->Internals->ViewFrames[view] = frame;
-        }
-      }
-      Q_ASSERT(frame != NULL);
-
-      frame->setParent(parentWdg);
-      this->Internals->Widgets[index] = frame;
-      frame->setObjectName(QString("Frame.%1").arg(index));
-      frame->setProperty("FRAME_INDEX", QVariant(index));
-      frame->setDecorationsVisibility(this->DecorationsVisible);
-      QWidget* centralWidget = frame->centralWidget();
-      if (centralWidget)
-      {
-        if (this->LockViewSize.isEmpty())
-        {
-          centralWidget->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
-        }
-        else
-        {
-          centralWidget->setMaximumSize(this->LockViewSize);
-        }
-      }
-      if (max_index < index)
-      {
-        max_index = index;
-      }
-      return frame;
-    }
-
-    case vtkSMViewLayoutProxy::VERTICAL:
-    case vtkSMViewLayoutProxy::HORIZONTAL:
-      if (this->DecorationsVisible)
-      {
-        QSplitter* splitter = qobject_cast<QSplitter*>(this->Internals->Widgets[index]);
-        if (!splitter)
-        {
-          splitter = new QSplitter(parentWdg);
-        }
-        Q_ASSERT(splitter);
-
-        this->Internals->Widgets[index] = splitter;
-        splitter->setParent(parentWdg);
-        splitter->setHandleWidth(this->DecorationsVisible ? 3 : 1);
-        splitter->setObjectName(QString("Splitter.%1").arg(index));
-        splitter->setProperty("FRAME_INDEX", QVariant(index));
-        splitter->setOpaqueResize(false);
-        splitter->setOrientation(
-          direction == vtkSMViewLayoutProxy::VERTICAL ? Qt::Vertical : Qt::Horizontal);
-        splitter->insertWidget(
-          0, this->createWidget(vlayout->GetFirstChild(index), vlayout, splitter, max_index));
-        splitter->insertWidget(
-          1, this->createWidget(vlayout->GetSecondChild(index), vlayout, splitter, max_index));
-
-        // set the sizes are percentage. QSplitter uses the initially specified
-        // sizes as reference.
-        QList<int> sizes;
-        sizes << static_cast<int>(vlayout->GetSplitFraction(index) * 10000);
-        sizes << static_cast<int>((1.0 - vlayout->GetSplitFraction(index)) * 10000);
-        splitter->setSizes(sizes);
-
-        // FIXME: Don't like this as this QueuedConnection may cause multiple
-        // renders.
-        QObject::disconnect(splitter, SIGNAL(splitterMoved(int, int)), this, SLOT(splitterMoved()));
-        QObject::connect(splitter, SIGNAL(splitterMoved(int, int)), this, SLOT(splitterMoved()),
-          Qt::QueuedConnection);
-        if (max_index < index)
-        {
-          max_index = index;
-        }
-        return splitter;
-      }
-      else
-      {
-        QWidget* container = this->Internals->Widgets[index];
-        // since old widget may be a splitter, which is a QWidget too, we
-        // compare with className rather than using a `qobject_cast`.
-        if (strcmp(container->metaObject()->className(), "QWidget") != 0)
-        {
-          container = new QWidget(parentWdg);
-          new pqSplitterLayout(direction == vtkSMViewLayoutProxy::VERTICAL
-              ? pqSplitterLayout::TopToBottom
-              : pqSplitterLayout::LeftToRight,
-            container);
-        }
-        Q_ASSERT(container);
-        container->setObjectName(QString("Container.%1").arg(index));
-        this->Internals->Widgets[index] = container;
-
-        pqSplitterLayout* slayout = dynamic_cast<pqSplitterLayout*>(container->layout());
-        Q_ASSERT(slayout);
-        slayout->setDirection(direction == vtkSMViewLayoutProxy::VERTICAL
-            ? pqSplitterLayout::TopToBottom
-            : pqSplitterLayout::LeftToRight);
-        slayout->setSplitFraction(vlayout->GetSplitFraction(index));
-        slayout->addWidget(
-          this->createWidget(vlayout->GetFirstChild(index), vlayout, container, max_index));
-        slayout->addWidget(
-          this->createWidget(vlayout->GetSecondChild(index), vlayout, container, max_index));
-        if (max_index < index)
-        {
-          max_index = index;
-        }
-        return container;
-      }
-      break;
-  }
-  return NULL;
-}
-
-//-----------------------------------------------------------------------------
 void pqMultiViewWidget::reload()
 {
   vtkSMViewLayoutProxy* vlayout = this->layoutManager();
@@ -588,125 +573,125 @@ void pqMultiViewWidget::reload()
     return;
   }
 
-  this->setUpdatesEnabled(false);
+  auto& internals = (*this->Internals);
+  auto hlayout = qobject_cast<pqHierarchicalGridLayout*>(internals.Container->layout());
+  assert(hlayout != nullptr);
 
-  QList<QPointer<QWidget> > oldWidgets;
-  foreach (QWidget* widget, this->Internals->Widgets)
-  {
-    if (widget)
+  internals.Frames.clear();
+
+  // for all non-null views known to vlayout, let's make sure we have created pqViewFrame
+  // for each of them. No need to delete any obsolete view frames just yet, they'll get cleaned
+  // up following `pqHierarchicalGridLayout::rearrange()`
+  internals.createViewFrames(vlayout->GetViews(), this);
+
+  // Make sure the `hlayout` matches `vlayout`.
+  QVector<pqHierarchicalGridLayout::Item> hitems;
+
+  QVector<QPointer<pqViewFrame> > empty_frames;
+  empty_frames = std::move(internals.EmptyFrames);
+
+  auto& all_frames = internals.Frames;
+
+  std::function<void(int)> builder = [&](int location) {
+    const auto vdirection = vlayout->GetSplitDirection(location);
+    if (hitems.size() <= location)
     {
-      oldWidgets.push_back(widget);
+      hitems.resize(location + 1);
     }
+    if (all_frames.size() <= location)
+    {
+      all_frames.resize(location + 1);
+    }
+
+    if (vdirection != vtkSMViewLayoutProxy::NONE)
+    {
+      hitems[location] = pqHierarchicalGridLayout::Item(
+        vdirection == vtkSMViewLayoutProxy::VERTICAL ? Qt::Vertical : Qt::Horizontal,
+        vlayout->GetSplitFraction(location));
+      builder(vtkSMViewLayoutProxy::GetFirstChild(location));
+      builder(vtkSMViewLayoutProxy::GetSecondChild(location));
+    }
+    else
+    {
+      auto viewProxy = vlayout->GetView(location); // may be nullptr.
+      auto frame = internals.ViewFrames.value(viewProxy, nullptr);
+      assert(viewProxy == nullptr || frame != nullptr);
+      if (viewProxy == nullptr && frame == nullptr)
+      {
+        if (empty_frames.size() > 0)
+        {
+          frame = empty_frames.takeLast();
+        }
+        else
+        {
+          frame = this->newFrame(nullptr);
+        }
+        internals.EmptyFrames.push_back(frame);
+      }
+      frame->setObjectName(QString("Frame.%1").arg(location));
+      frame->setProperty("FRAME_INDEX", QVariant(location));
+      frame->setDecorationsVisibility(internals.decorationsVisibility());
+      hitems[location] = pqHierarchicalGridLayout::Item(frame);
+      all_frames[location] = frame;
+    }
+  };
+  builder(0);
+
+  auto obsoleteWidgets = hlayout->rearrange(hitems);
+
+  // delete frames no longer in the layout.
+  for (auto wdg : obsoleteWidgets)
+  {
+    delete wdg;
   }
 
-  // if popout is true, we add the widgets to the PopoutFrame, rather that
-  // ourselves.
-  QWidget* parentWdg = this->Internals->Popout ? &this->Internals->PopoutFrame : this;
-
-  int max_index = 0;
-  QWidget* child = this->createWidget(0, vlayout, parentWdg, max_index);
-
-  // resize Widgets to remove any obsolete indices. These indices weren't
-  // touched at all during the last call to createWidget().
-  this->Internals->Widgets.resize(max_index + 1);
-
-  // now destroy any old widgets no longer being used.
-  QSet<QWidget*> newWidgets;
-  foreach (QWidget* widget, this->Internals->Widgets)
+  // delete empty frames no longer needed.
+  for (auto eframe : empty_frames)
   {
-    if (widget)
+    delete eframe;
+  }
+
+  // cleanup ViewFrames map to remove empty frames
+  for (auto iter = internals.ViewFrames.begin(); iter != internals.ViewFrames.end();)
+  {
+    if (iter.value() == nullptr)
     {
-      newWidgets.insert(widget);
+      iter = internals.ViewFrames.erase(iter);
+    }
+    else
+    {
+      ++iter;
     }
   }
-  foreach (QWidget* aWidget, oldWidgets)
+  assert(internals.ViewFrames.size() == static_cast<int>(vlayout->GetViews().size()));
+
+  // handle maximization state.
+  const int maximized_cell = vlayout->GetMaximizedCell();
+  if (maximized_cell >= 0 && internals.Frames.value(maximized_cell, nullptr))
   {
-    if (aWidget && !newWidgets.contains(aWidget))
-    {
-      aWidget->setParent(NULL);
-      delete aWidget;
-    }
-  }
-  oldWidgets.clear();
-  newWidgets.clear();
-
-  delete parentWdg->layout();
-  QVBoxLayout* vbox = new QVBoxLayout(parentWdg);
-  vbox->setContentsMargins(0, 0, 0, 0);
-  vbox->addWidget(child);
-
-  if (this->Internals->Popout)
-  {
-    // if the PopoutFrame is being shown for the first time, we resize it to
-    // match this widgets size so that it doesn't end up too small.
-    if (!this->Internals->PopoutFrame.property("pqMultiViewWidget::SizeInitialized").isValid())
-    {
-      this->Internals->PopoutFrame.setProperty("pqMultiViewWidget::SizeInitialized", true);
-      this->Internals->PopoutFrame.resize(this->size());
-    }
-    this->Internals->PopoutFrame.show();
-
-    QString layoutName = vlayout->GetSessionProxyManager()->GetProxyName("layouts", vlayout);
-    this->Internals->PopoutFrame.setWindowTitle(layoutName);
+    internals.setMaximizedWidget(internals.Frames.value(maximized_cell));
+    hlayout->maximize(maximized_cell);
   }
   else
   {
-    this->Internals->PopoutFrame.hide();
+    internals.setMaximizedWidget(nullptr);
+    hlayout->maximize(0);
   }
 
-  int maximized_cell = vlayout->GetMaximizedCell();
-  this->Internals->setMaximizedWidget(NULL);
-  for (int cc = 0; cc < this->Internals->Widgets.size(); cc++)
-  {
-    pqViewFrame* frame = qobject_cast<pqViewFrame*>(this->Internals->Widgets[cc]);
-    if (frame)
-    {
-      bool visibility = true;
-      if (cc == maximized_cell)
-      {
-        this->Internals->setMaximizedWidget(frame);
-      }
-      else if (maximized_cell != -1)
-      {
-        visibility = false;
-      }
-      frame->setVisible(visibility);
-    }
-  }
+  // let's make sure maximum size on all `pqViewFrame`s is set correctly.
+  internals.lockViewSize(internals.lockedSize());
 
-  // ensure the active view is marked appropriately.
+  // post reload, the active frames may have changed.
+  // so we ensure we mark the right one active.
   this->markActive(pqActiveObjects::instance().activeView());
-
-  // Cleanup deleted objects. "cleaner" helps us avoid any dangling widgets and
-  // deletes them whwn delete cleaner is called. Now we prune internal
-  // datastructures to get rid of these NULL ptrs.
-
-  // remove any deleted view frames.
-  QMutableMapIterator<vtkSMViewProxy*, QPointer<pqViewFrame> > iter(this->Internals->ViewFrames);
-  while (iter.hasNext())
-  {
-    iter.next();
-    if (iter.value() == NULL)
-    {
-      // since we are in the process of destroying the view, cancel any pending
-      // render requests. This addresses a Windows issue where the view would
-      // occassionally popout and render when undoing the creation of the view
-      // or closing it.
-      pqView* view = getPQView(iter.key());
-      if (view)
-      {
-        view->cancelPendingRenders();
-      }
-      iter.remove();
-    }
-  }
-
-  this->setUpdatesEnabled(true);
 
   // we let the GUI updated immediately. This is needed since when a new view is
   // created (for example), it may depend on the size of the view during its
   // initialization to ensure camera is reset correctly.
-  QCoreApplication::sendPostedEvents();
+  // We have gone back and forth between whether we should let the qt app
+  // process events on just process posted events. Calling `processEvents` was
+  // finally chosen to address issues like paraview/paraview#18963.
+  pqEventDispatcher::processEvents();
 }
 
 //-----------------------------------------------------------------------------
@@ -729,7 +714,7 @@ void pqMultiViewWidget::standardButtonPressed(int button)
         (button == pqViewFrame::SplitVertical ? vtkSMViewLayoutProxy::VERTICAL
                                               : vtkSMViewLayoutProxy::HORIZONTAL),
         0.5);
-      this->makeActive(qobject_cast<pqViewFrame*>(this->Internals->Widgets[new_index + 1]));
+      this->makeActive(this->Internals->Frames[new_index + 1]);
       END_UNDO_SET();
     }
     break;
@@ -749,27 +734,24 @@ void pqMultiViewWidget::standardButtonPressed(int button)
     case pqViewFrame::Close:
     {
       BEGIN_UNDO_SET("Close View");
-      vtkSMViewProxy* viewProxy = this->layoutManager()->GetView(index.toInt());
+      vtkSmartPointer<vtkSMViewProxy> viewProxy = this->layoutManager()->GetView(index.toInt());
       if (viewProxy)
       {
+        auto session = viewProxy->GetSession();
+        // trigger progress request here delays render requests that happen as
+        // the UI is being updated to remove the view. That fixes #18077.
+        session->PrepareProgress();
         this->layoutManager()->RemoveView(viewProxy);
         pqObjectBuilder* builder = pqApplicationCore::instance()->getObjectBuilder();
         builder->destroy(getPQView(viewProxy));
+        session->CleanupPendingProgress();
       }
       if (index.toInt() != 0)
       {
         int location = index.toInt();
         int parent_idx = vtkSMViewLayoutProxy::GetParent(location);
         this->layoutManager()->Collapse(location);
-        QWidget* widgetToActivate = this->Internals->Widgets[parent_idx];
-        pqViewFrame* frameToActivate = qobject_cast<pqViewFrame*>(widgetToActivate);
-        if (!frameToActivate)
-        {
-          QSplitter* splitter = qobject_cast<QSplitter*>(widgetToActivate);
-          frameToActivate = splitter && splitter->count() > 0
-            ? qobject_cast<pqViewFrame*>(splitter->widget(0))
-            : NULL;
-        }
+        pqViewFrame* frameToActivate = this->Internals->Frames[parent_idx];
         this->makeActive(frameToActivate);
       }
       END_UNDO_SET();
@@ -795,34 +777,38 @@ void pqMultiViewWidget::destroyAllViews()
 }
 
 //-----------------------------------------------------------------------------
-void pqMultiViewWidget::splitterMoved()
+#if !defined(VTK_LEGACY_REMOVE)
+void pqMultiViewWidget::setDecorationsVisible(bool val)
 {
-  QSplitter* splitter = qobject_cast<QSplitter*>(this->sender());
-  QVariant index = splitter ? splitter->property("FRAME_INDEX") : QVariant();
-  if (index.isValid() && this->layoutManager())
-  {
-    QList<int> sizes = splitter->sizes();
-    if (sizes.size() == 2)
-    {
-      BEGIN_UNDO_SET("Resize Frame");
-      double fraction = sizes[0] * 1.0 / (sizes[0] + sizes[1]);
-      this->layoutManager()->SetSplitFraction(index.toInt(), fraction);
-      END_UNDO_SET();
-    }
-  }
+  VTK_LEGACY_REPLACED_BODY(pqMultiViewWidget::setDecorationsVisible, "ParaView 5.7",
+    pqMultiViewWidget::setDecorationsVisibility);
+  this->setDecorationsVisibility(val);
+}
+#endif
+
+//-----------------------------------------------------------------------------
+void pqMultiViewWidget::setDecorationsVisibility(bool val)
+{
+  auto& internals = (*this->Internals);
+  internals.setDecorationsVisibility(val);
+  emit this->decorationsVisibilityChanged(val);
 }
 
 //-----------------------------------------------------------------------------
-void pqMultiViewWidget::setDecorationsVisible(bool val)
+#if !defined(VTK_LEGACY_REMOVE)
+bool pqMultiViewWidget::isDecorationsVisible() const
 {
-  if (this->DecorationsVisible == val)
-  {
-    return;
-  }
+  VTK_LEGACY_REPLACED_BODY(pqMultiViewWidget::isDecorationsVisible, "ParaView 5.7",
+    pqMultiViewWidget::decorationsVisibility);
+  return this->decorationsVisibility();
+}
+#endif
 
-  this->DecorationsVisible = val;
-  this->reload();
-  emit this->decorationsVisibilityChanged(val);
+//-----------------------------------------------------------------------------
+bool pqMultiViewWidget::decorationsVisibility() const
+{
+  auto& internals = (*this->Internals);
+  return internals.decorationsVisibility();
 }
 
 //-----------------------------------------------------------------------------
@@ -838,9 +824,8 @@ void pqMultiViewWidget::swapPositions(const QString& uid_str)
   }
 
   pqViewFrame* swapWith = NULL;
-  foreach (QWidget* wdg, this->Internals->Widgets)
+  for (pqViewFrame* frame : this->Internals->Frames)
   {
-    pqViewFrame* frame = qobject_cast<pqViewFrame*>(wdg);
     if (frame && frame->uniqueID() == other)
     {
       swapWith = frame;
@@ -884,52 +869,79 @@ QList<vtkSMViewProxy*> pqMultiViewWidget::viewProxies() const
 //-----------------------------------------------------------------------------
 bool pqMultiViewWidget::togglePopout()
 {
-  this->Internals->Popout = this->Internals->Popout ? false : true;
-  this->reload();
-  return this->Internals->Popout;
-}
-
-//=================================================================================
-// LEGACY METHODS
-//=================================================================================
-#if !defined(VTK_LEGACY_REMOVE)
-vtkImageData* pqMultiViewWidget::captureImage(int width, int height)
-{
-  VTK_LEGACY_BODY(pqMultiViewWidget::captureImage, "ParaView 5.4");
-  vtkSmartPointer<vtkImageData> img =
-    vtkSMSaveScreenshotProxy::CaptureImage(this->layoutManager(), vtkVector2i(width, height));
-  if (img)
+  auto& internals = (*this->Internals);
+  internals.Popout = !internals.Popout;
+  if (internals.Popout)
   {
-    img->Register(nullptr);
-    return img.GetPointer();
+    if (internals.PopoutWindow == nullptr)
+    {
+      internals.PopoutWindow.reset(new QWidget(this, Qt::Window | Qt::CustomizeWindowHint |
+          Qt::WindowTitleHint | Qt::WindowMaximizeButtonHint | Qt::WindowCloseButtonHint));
+      internals.PopoutWindow->setObjectName("PopoutWindow");
+      auto l = new QVBoxLayout(internals.PopoutWindow.data());
+      l->setMargin(0);
+      internals.PopoutWindow->resize(this->size());
+    }
+
+    if (vtkSMViewLayoutProxy* vlayout = this->layoutManager())
+    {
+      QString layoutName = vlayout->GetSessionProxyManager()->GetProxyName("layouts", vlayout);
+      internals.PopoutWindow->setWindowTitle(layoutName);
+    }
+
+    this->layout()->removeWidget(internals.Container);
+    this->layout()->addWidget(internals.PopoutPlaceholder.data());
+    internals.PopoutPlaceholder->show();
+
+    internals.PopoutWindow->layout()->addWidget(internals.Container);
+    internals.PopoutWindow->show();
   }
-  return nullptr;
-}
-
-int pqMultiViewWidget::prepareForCapture(int, int)
-{
-  VTK_LEGACY_BODY(pqMultiViewWidget::prepareForCapture, "ParaView 5.4");
-  return 0;
-}
-
-void pqMultiViewWidget::cleanupAfterCapture()
-{
-  VTK_LEGACY_BODY(pqMultiViewWidget::cleanupAfterCapture, "ParaView 5.4");
-}
-
-bool pqMultiViewWidget::writeImage(
-  const QString& filename, int width, int height, int quality /*=-1*/)
-{
-  VTK_LEGACY_BODY(pqMultiViewWidget::writeImage, "ParaView 5.4");
-  vtkSmartPointer<vtkImageData> img =
-    vtkSMSaveScreenshotProxy::CaptureImage(this->layoutManager(), vtkVector2i(width, height));
-  if (img)
+  else
   {
-    return vtkSMUtilities::SaveImage(img.GetPointer(), filename.toLocal8Bit().data(), quality) ==
-      vtkErrorCode::NoError;
+    assert(internals.PopoutWindow != nullptr);
+    internals.PopoutWindow->hide();
+    internals.PopoutWindow->layout()->removeWidget(internals.Container);
+
+    internals.PopoutPlaceholder->hide();
+    this->layout()->removeWidget(internals.PopoutPlaceholder.data());
+    this->layout()->addWidget(internals.Container);
   }
-  return false;
+  return internals.Popout;
 }
 
-#endif // !defined(VTK_LEGACY_REMOVE)
-//=================================================================================
+//-----------------------------------------------------------------------------
+QSize pqMultiViewWidget::preview(const QSize& nsize)
+{
+  if (vtkSMViewLayoutProxy* vlayout = this->layoutManager())
+  {
+    int resolution[2];
+    if (nsize.isEmpty())
+    {
+      resolution[0] = 0;
+      resolution[1] = 0;
+    }
+    else
+    {
+      resolution[0] = nsize.width();
+      resolution[1] = nsize.height();
+    }
+    SM_SCOPED_TRACE(PropertiesModified)
+      .arg("proxy", vlayout)
+      .arg("comment", nsize.isEmpty() ? "Exit preview mode" : "Enter preview mode");
+
+    vtkSMPropertyHelper(vlayout, "PreviewMode").Set(resolution, 2);
+    //< results in a call to "layoutPropertyModified" if changed.
+    vlayout->UpdateVTKObjects();
+  }
+  return this->Internals->Container->maximumSize();
+}
+
+//-----------------------------------------------------------------------------
+int pqMultiViewWidget::activeFrameLocation() const
+{
+  if (auto frame = this->Internals->ActiveFrame)
+  {
+    return frame->property("FRAME_INDEX").toInt();
+  }
+  return -1;
+}

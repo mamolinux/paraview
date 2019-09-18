@@ -35,28 +35,35 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPVDataRepresentationPipeline
 public:
   static vtkPVDataRepresentationPipeline* New();
   vtkTypeMacro(vtkPVDataRepresentationPipeline, vtkCompositeDataPipeline);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
+
+  /**
+   * Expose `DataTime` timestamp. This gets changed anytime the `RequestData` is
+   * called on the algorithm. This is more robust mechanism to determine if the
+   * algorithm reexecuted.
+   */
+  vtkGetMacro(DataTime, vtkMTimeType);
 
 protected:
   vtkPVDataRepresentationPipeline();
-  ~vtkPVDataRepresentationPipeline();
+  ~vtkPVDataRepresentationPipeline() override;
 
-  virtual int ForwardUpstream(int i, int j, vtkInformation* request) VTK_OVERRIDE;
-  virtual int ForwardUpstream(vtkInformation* request) VTK_OVERRIDE;
+  int ForwardUpstream(int i, int j, vtkInformation* request) override;
+  int ForwardUpstream(vtkInformation* request) override;
 
-  virtual void ExecuteDataEnd(vtkInformation* request, vtkInformationVector** inInfoVec,
-    vtkInformationVector* outInfoVec) VTK_OVERRIDE;
+  void ExecuteDataEnd(vtkInformation* request, vtkInformationVector** inInfoVec,
+    vtkInformationVector* outInfoVec) override;
 
   // Override this check to account for update extent.
-  virtual int NeedToExecuteData(int outputPort, vtkInformationVector** inInfoVec,
-    vtkInformationVector* outInfoVec) VTK_OVERRIDE;
+  int NeedToExecuteData(
+    int outputPort, vtkInformationVector** inInfoVec, vtkInformationVector* outInfoVec) override;
 
-  virtual int ProcessRequest(vtkInformation* request, vtkInformationVector** inInfoVec,
-    vtkInformationVector* outInfoVec) VTK_OVERRIDE;
+  int ProcessRequest(vtkInformation* request, vtkInformationVector** inInfoVec,
+    vtkInformationVector* outInfoVec) override;
 
 private:
-  vtkPVDataRepresentationPipeline(const vtkPVDataRepresentationPipeline&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVDataRepresentationPipeline&) VTK_DELETE_FUNCTION;
+  vtkPVDataRepresentationPipeline(const vtkPVDataRepresentationPipeline&) = delete;
+  void operator=(const vtkPVDataRepresentationPipeline&) = delete;
 };
 
 #endif

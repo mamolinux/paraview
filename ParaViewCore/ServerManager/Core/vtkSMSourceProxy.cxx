@@ -155,7 +155,7 @@ vtkSMOutputPort* vtkSMSourceProxy::GetOutputPort(const char* portname)
 unsigned int vtkSMSourceProxy::GetOutputPortIndex(const char* portname)
 {
   // Since there are not really going to be hundreds of output ports, the is not
-  // going to be any noticable difference in accessing output ports by index or
+  // going to be any noticeable difference in accessing output ports by index or
   // by name.
   vtkSMSourceProxyInternals::VectorOfPorts::iterator it = this->PInternals->OutputPorts.begin();
   for (unsigned int idx = 0; it != this->PInternals->OutputPorts.end(); it++, idx++)
@@ -224,6 +224,11 @@ int vtkSMSourceProxy::ReadXMLAttributes(vtkSMSessionProxyManager* pm, vtkPVXMLEl
   }
   if (const char* mp = element->GetAttribute("multiprocess_support"))
   {
+    // For ParaView we don't mark any sources as multiple_processes only
+    // since for things like tracing or Catalyst script generation we
+    // want to make them always available. Other tools that are built on
+    // top of ParaView though may want to be able to set multiple_processes
+    // only.
     if (strcmp(mp, "multiple_processes") == 0)
     {
       this->ProcessSupport = vtkSMSourceProxy::MULTIPLE_PROCESSES;
@@ -565,6 +570,10 @@ void vtkSMSourceProxy::CreateSelectionProxies()
       esProxy->SetGlobalID(this->GetGlobalID() + j + 1);
       esProxy->UpdateVTKObjects();
 
+      std::ostringstream sstream;
+      sstream << this->GetLogNameOrDefault() << "(ExtractSelection:" << j << ")";
+      esProxy->SetLogName(sstream.str().c_str());
+
       this->PInternals->SelectionProxies[j] = esProxy;
 
       // We don't use input property since that leads to reference loop cycles
@@ -659,6 +668,24 @@ vtkSMSourceProxy* vtkSMSourceProxy::GetSelectionOutput(unsigned int portIndex)
   }
 
   return 0;
+}
+
+//---------------------------------------------------------------------------
+void vtkSMSourceProxy::SetLogNameInternal(
+  const char* name, bool propagate_to_subproxies, bool propagate_to_proxylistdomains)
+{
+  this->Superclass::SetLogNameInternal(
+    name, propagate_to_subproxies, propagate_to_proxylistdomains);
+  auto& internals = *this->PInternals;
+  for (size_t port = 0, max = internals.SelectionProxies.size(); port < max; ++port)
+  {
+    if (auto esProxy = internals.SelectionProxies[port])
+    {
+      std::ostringstream stream;
+      stream << name << "(ExtractSelection:" << port << ")";
+      esProxy->SetLogName(stream.str().c_str());
+    }
+  }
 }
 
 //---------------------------------------------------------------------------

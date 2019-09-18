@@ -42,7 +42,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPVExtractVOI : public vtkDataSetAlgori
 public:
   static vtkPVExtractVOI* New();
   vtkTypeMacro(vtkPVExtractVOI, vtkDataSetAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -93,14 +93,11 @@ public:
 
 protected:
   vtkPVExtractVOI();
-  ~vtkPVExtractVOI();
+  ~vtkPVExtractVOI() override;
 
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
-  virtual int RequestInformation(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
-  virtual int RequestUpdateExtent(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int RequestInformation(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int RequestUpdateExtent(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   int VOI[6];
   int SampleRate[3];
@@ -110,11 +107,11 @@ protected:
   vtkExtractGrid* ExtractGrid;
   vtkExtractRectilinearGrid* ExtractRG;
 
-  virtual void ReportReferences(vtkGarbageCollector*) VTK_OVERRIDE;
+  void ReportReferences(vtkGarbageCollector*) override;
 
 private:
-  vtkPVExtractVOI(const vtkPVExtractVOI&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVExtractVOI&) VTK_DELETE_FUNCTION;
+  vtkPVExtractVOI(const vtkPVExtractVOI&) = delete;
+  void operator=(const vtkPVExtractVOI&) = delete;
 };
 
 #endif

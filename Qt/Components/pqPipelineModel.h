@@ -29,31 +29,6 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-#ifndef pqPipelineModel_h
-#define pqPipelineModel_h
-
-#include "pqComponentsModule.h"
-
-#include "pqView.h"
-#include "vtkSmartPointer.h"
-#include <QAbstractItemModel>
-#include <QPointer>
-
-class pqDataRepresentation;
-class pqPipelineModelFilter;
-class pqPipelineModelInternal;
-class pqPipelineModelItem;
-class pqPipelineModelOutput;
-class pqPipelineModelSource;
-class pqPipelineSource;
-class pqView;
-class pqServer;
-class pqServerManagerModel;
-class pqServerManagerModelItem;
-class QFont;
-class QPixmap;
-class ModifiedLiveInsituLink;
-
 /**
 * \class pqPipelineModel
 * \brief
@@ -73,13 +48,26 @@ class ModifiedLiveInsituLink;
 * pipeline object.
 */
 
-class pqPipelineModelInternal;
-class pqServerManagerModelItem;
-class pqPipelineSource;
-class pqServer;
+#ifndef pqPipelineModel_h
+#define pqPipelineModel_h
+
+#include "pqComponentsModule.h" // For export macro
+#include "pqView.h"             // For View
+
+#include <QAbstractItemModel>
+#include <QMap>     // For PixmapMap
+#include <QPointer> // For View
+
+class ModifiedLiveInsituLink;
+class QFont;
 class QPixmap;
 class QString;
 class pqPipelineModelDataItem;
+class pqPipelineModelInternal;
+class pqPipelineSource;
+class pqServer;
+class pqServerManagerModel;
+class pqServerManagerModelItem;
 class vtkSession;
 
 /**
@@ -130,7 +118,7 @@ public:
   */
   pqPipelineModel(const pqServerManagerModel& other, QObject* parent = 0);
 
-  virtual ~pqPipelineModel();
+  ~pqPipelineModel() override;
 
   /**
   * \name QAbstractItemModel Methods
@@ -143,7 +131,7 @@ public:
   * \return
   *   The number of rows for the given index.
   */
-  virtual int rowCount(const QModelIndex& parent = QModelIndex()) const;
+  int rowCount(const QModelIndex& parent = QModelIndex()) const override;
 
   /**
   * \brief
@@ -152,7 +140,7 @@ public:
   * \return
   *   The number of columns for the given index.
   */
-  virtual int columnCount(const QModelIndex& parent = QModelIndex()) const;
+  int columnCount(const QModelIndex& parent = QModelIndex()) const override;
 
   /**
   * \brief
@@ -161,7 +149,7 @@ public:
   * \return
   *   True if the given index has child items.
   */
-  virtual bool hasChildren(const QModelIndex& parent = QModelIndex()) const;
+  bool hasChildren(const QModelIndex& parent = QModelIndex()) const override;
 
   /**
   * \brief
@@ -172,7 +160,7 @@ public:
   * \return
   *   A model index for the given location.
   */
-  virtual QModelIndex index(int row, int column, const QModelIndex& parent = QModelIndex()) const;
+  QModelIndex index(int row, int column, const QModelIndex& parent = QModelIndex()) const override;
 
   /**
   * \brief
@@ -181,7 +169,7 @@ public:
   * \return
   *   A model index for the parent of the given index.
   */
-  virtual QModelIndex parent(const QModelIndex& index) const;
+  QModelIndex parent(const QModelIndex& index) const override;
 
   /**
   * \brief
@@ -191,14 +179,14 @@ public:
   * \return
   *   The data for the given model index.
   */
-  virtual QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const;
+  QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 
   /**
   * \brief
   *  Sets the role data for the item at index to value. Returns
   *  true if successful; otherwise returns false.
   */
-  bool setData(const QModelIndex& index, const QVariant& value, int role = Qt::EditRole);
+  bool setData(const QModelIndex& index, const QVariant& value, int role = Qt::EditRole) override;
 
   /**
   * \brief
@@ -210,7 +198,7 @@ public:
   * \return
   *   The flags for the given model index.
   */
-  virtual Qt::ItemFlags flags(const QModelIndex& index) const;
+  Qt::ItemFlags flags(const QModelIndex& index) const override;
   //@}
 
   /**
@@ -351,7 +339,7 @@ public slots:
   void addSource(pqPipelineSource* source);
 
   /**
-  * Called when a new source/filter/bundle is unregistred.
+  * Called when a new source/filter/bundle is unregistered.
   */
   void removeSource(pqPipelineSource* source);
 
@@ -430,9 +418,18 @@ private:
 
   QModelIndex getIndex(pqPipelineModelDataItem* item) const;
 
+  /**
+   * Check the PixmapMap contains a pixmap associated to the provided iconType.
+   * Return true if yes.
+   * If not it will try to load a new pixmap interpreting iconType as a Qt resource name
+   * and add it to the map.
+   * Return true if sucessful, false otherwise.
+   */
+  bool checkAndLoadPipelinePixmap(const QString& iconType);
+
 private:
   pqPipelineModelInternal* Internal; ///< Stores the pipeline representation.
-  QPixmap* PixmapList;               ///< Stores the item icons.
+  QMap<QString, QPixmap> PixmapMap;  ///< Stores the item icons.
   QPointer<pqView> View;
   bool Editable;
   QString FilterRoleAnnotationKey;

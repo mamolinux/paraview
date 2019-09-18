@@ -44,19 +44,18 @@ public:
 
   vtkTypeMacro(vtkCleanUnstructuredGridCells, vtkUnstructuredGridAlgorithm);
 
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
 protected:
   vtkCleanUnstructuredGridCells();
-  ~vtkCleanUnstructuredGridCells();
+  ~vtkCleanUnstructuredGridCells() override;
 
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
 
 private:
-  vtkCleanUnstructuredGridCells(const vtkCleanUnstructuredGridCells&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkCleanUnstructuredGridCells&) VTK_DELETE_FUNCTION;
+  vtkCleanUnstructuredGridCells(const vtkCleanUnstructuredGridCells&) = delete;
+  void operator=(const vtkCleanUnstructuredGridCells&) = delete;
 };
 
 #endif

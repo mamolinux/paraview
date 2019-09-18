@@ -34,25 +34,24 @@ class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMComparativeAnimationCueUndoElement
 public:
   static vtkSMComparativeAnimationCueUndoElement* New();
   vtkTypeMacro(vtkSMComparativeAnimationCueUndoElement, vtkSMUndoElement);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  virtual int Undo() VTK_OVERRIDE;
-  virtual int Redo() VTK_OVERRIDE;
+  int Undo() override;
+  int Redo() override;
 
   void SetXMLStates(vtkTypeUInt32 id, vtkPVXMLElement* before, vtkPVXMLElement* after);
 
 protected:
   vtkSMComparativeAnimationCueUndoElement();
-  ~vtkSMComparativeAnimationCueUndoElement();
+  ~vtkSMComparativeAnimationCueUndoElement() override;
 
   vtkSmartPointer<vtkPVXMLElement> BeforeState;
   vtkSmartPointer<vtkPVXMLElement> AfterState;
   vtkTypeUInt32 ComparativeAnimationCueID;
 
 private:
-  vtkSMComparativeAnimationCueUndoElement(
-    const vtkSMComparativeAnimationCueUndoElement&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMComparativeAnimationCueUndoElement&) VTK_DELETE_FUNCTION;
+  vtkSMComparativeAnimationCueUndoElement(const vtkSMComparativeAnimationCueUndoElement&) = delete;
+  void operator=(const vtkSMComparativeAnimationCueUndoElement&) = delete;
 };
 
 #endif

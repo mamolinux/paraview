@@ -24,22 +24,21 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkAMRFileSeriesReader : public vtkFileSe
 public:
   static vtkAMRFileSeriesReader* New();
   vtkTypeMacro(vtkAMRFileSeriesReader, vtkFileSeriesReader);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
 protected:
-  virtual int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
-  virtual int RequestUpdateTime(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestUpdateTime(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
-  virtual int RequestUpdateTimeDependentInformation(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestUpdateTimeDependentInformation(
+    vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
 private:
   vtkAMRFileSeriesReader();
-  vtkAMRFileSeriesReader(const vtkAMRFileSeriesReader&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkAMRFileSeriesReader&) VTK_DELETE_FUNCTION;
+  vtkAMRFileSeriesReader(const vtkAMRFileSeriesReader&) = delete;
+  void operator=(const vtkAMRFileSeriesReader&) = delete;
 };
 
 #endif

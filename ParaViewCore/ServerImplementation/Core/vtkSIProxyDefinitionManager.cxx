@@ -31,28 +31,24 @@
 #include "vtkReservedRemoteObjectIds.h"
 #include "vtkSMMessage.h"
 #include "vtkSmartPointer.h"
-#include "vtkStdString.h"
 #include "vtkStringList.h"
 #include "vtkTimerLog.h"
 
+#include <cassert>
 #include <map>
 #include <set>
 #include <sstream>
 #include <string>
 #include <vector>
+
 #include <vtksys/RegularExpression.hxx>
-
-#include <assert.h>
-
-// this file must be included after vtkPVConfig etc. are included.
-// #include "vtkSMGeneratedModules.h"
 
 //****************************************************************************/
 //                    Internal Classes and typedefs
 //****************************************************************************/
 typedef vtkSmartPointer<vtkPVXMLElement> XMLElement;
-typedef std::map<vtkStdString, XMLElement> StrToXmlMap;
-typedef std::map<vtkStdString, StrToXmlMap> StrToStrToXmlMap;
+typedef std::map<std::string, XMLElement> StrToXmlMap;
+typedef std::map<std::string, StrToXmlMap> StrToStrToXmlMap;
 
 class vtkSIProxyDefinitionManager::vtkInternals
 {
@@ -143,10 +139,14 @@ public:
     std::map<std::string, vtkSmartPointer<vtkPVXMLElement> >& propertyMap)
   {
     std::set<std::string> propertyTypeName;
+    propertyTypeName.insert("DoubleMapProperty");
     propertyTypeName.insert("DoubleVectorProperty");
+    propertyTypeName.insert("IdTypeVectorProperty");
+    propertyTypeName.insert("InputProperty");
     propertyTypeName.insert("IntVectorProperty");
-    propertyTypeName.insert("ProxyProperty");
     propertyTypeName.insert("Property");
+    propertyTypeName.insert("ProxyProperty");
+    propertyTypeName.insert("StringVectorProperty");
 
     unsigned int numChildren = proxy->GetNumberOfNestedElements();
     unsigned int cc;
@@ -199,9 +199,9 @@ public:
   vtkTypeMacro(vtkInternalDefinitionIterator, vtkPVProxyDefinitionIterator);
 
   //-------------------------------------------------------------------------
-  void GoToFirstItem() VTK_OVERRIDE { this->Reset(); }
+  void GoToFirstItem() override { this->Reset(); }
   //-------------------------------------------------------------------------
-  void GoToNextItem() VTK_OVERRIDE
+  void GoToNextItem() override
   {
     if (!this->IsDoneWithCoreTraversal())
     {
@@ -221,7 +221,7 @@ public:
     }
   }
   //-------------------------------------------------------------------------
-  bool IsDoneWithTraversal() VTK_OVERRIDE
+  bool IsDoneWithTraversal() override
   {
     if (!this->Initialized)
     {
@@ -242,9 +242,9 @@ public:
     return false;
   }
   //-------------------------------------------------------------------------
-  virtual const char* GetGroupName() VTK_OVERRIDE { return this->CurrentGroupName.c_str(); }
+  const char* GetGroupName() override { return this->CurrentGroupName.c_str(); }
   //-------------------------------------------------------------------------
-  virtual const char* GetProxyName() VTK_OVERRIDE
+  const char* GetProxyName() override
   {
     if (this->IsCustom())
     {
@@ -256,9 +256,9 @@ public:
     }
   }
   //-------------------------------------------------------------------------
-  virtual bool IsCustom() VTK_OVERRIDE { return this->IsDoneWithCoreTraversal(); }
+  bool IsCustom() override { return this->IsDoneWithCoreTraversal(); }
   //-------------------------------------------------------------------------
-  virtual vtkPVXMLElement* GetProxyDefinition() VTK_OVERRIDE
+  vtkPVXMLElement* GetProxyDefinition() override
   {
     if (this->IsCustom())
     {
@@ -270,7 +270,7 @@ public:
     }
   }
   //-------------------------------------------------------------------------
-  virtual vtkPVXMLElement* GetProxyHints() VTK_OVERRIDE
+  vtkPVXMLElement* GetProxyHints() override
   {
     vtkPVXMLElement* definition = this->GetProxyDefinition();
     if (definition)
@@ -280,9 +280,9 @@ public:
     return NULL;
   }
   //-------------------------------------------------------------------------
-  void AddTraversalGroupName(const char* groupName) VTK_OVERRIDE
+  void AddTraversalGroupName(const char* groupName) override
   {
-    this->GroupNames.insert(vtkStdString(groupName));
+    this->GroupNames.insert(std::string(groupName));
   }
   //-------------------------------------------------------------------------
   void RegisterCoreDefinitionMap(StrToStrToXmlMap* map)
@@ -298,7 +298,7 @@ public:
   }
 
   //-------------------------------------------------------------------------
-  void GoToNextGroup() VTK_OVERRIDE { this->NextGroup(); }
+  void GoToNextGroup() override { this->NextGroup(); }
 
 protected:
   vtkInternalDefinitionIterator()
@@ -309,7 +309,7 @@ protected:
     this->InvalidCoreIterator = true;
     this->InvalidCustomIterator = true;
   }
-  ~vtkInternalDefinitionIterator() {}
+  ~vtkInternalDefinitionIterator() override {}
 
   //-------------------------------------------------------------------------
   void Reset()
@@ -401,15 +401,15 @@ protected:
 
 private:
   bool Initialized;
-  vtkStdString CurrentGroupName;
+  std::string CurrentGroupName;
   StrToXmlMap::iterator CoreProxyIterator;
   StrToXmlMap::iterator CoreProxyIteratorEnd;
   StrToXmlMap::iterator CustomProxyIterator;
   StrToXmlMap::iterator CustomProxyIteratorEnd;
   StrToStrToXmlMap* CoreDefinitionMap;
   StrToStrToXmlMap* CustomDefinitionMap;
-  std::set<vtkStdString> GroupNames;
-  std::set<vtkStdString>::iterator GroupNameIterator;
+  std::set<std::string> GroupNames;
+  std::set<std::string>::iterator GroupNameIterator;
   bool InvalidCoreIterator;
   bool InvalidCustomIterator;
 };
@@ -1000,9 +1000,13 @@ void vtkSIProxyDefinitionManager::MergeProxyDefinition(
         return;
       }
       else
-      { // Remove the given subProxy of the Element to Fill
+      {
+        // Replace the overriden sub proxy definition by the new one
         vtkPVXMLElement* subProxyDefToRemove = subProxyToFill[name].GetPointer();
-        subProxyDefToRemove->GetParent()->RemoveNestedElement(subProxyDefToRemove);
+        vtkPVXMLElement* overridingProxyDef = subProxySrc[name].GetPointer();
+        subProxyDefToRemove->GetParent()->ReplaceNestedElement(
+          subProxyDefToRemove, overridingProxyDef);
+        overridingProxyDef->GetParent()->RemoveNestedElement(overridingProxyDef);
       }
     }
     // Move to next
@@ -1027,23 +1031,25 @@ void vtkSIProxyDefinitionManager::MergeProxyDefinition(
         return;
       }
       else
-      { // Remove the given property of the Element to Fill
+      { // Replace the overriden property by the new one
         vtkPVXMLElement* subPropDefToRemove = propertiesToFill[name].GetPointer();
-        subPropDefToRemove->GetParent()->RemoveNestedElement(subPropDefToRemove);
+        vtkPVXMLElement* overridingProp = propertiesSrc[name].GetPointer();
+        subPropDefToRemove->GetParent()->ReplaceNestedElement(subPropDefToRemove, overridingProp);
+        overridingProp->GetParent()->RemoveNestedElement(overridingProp);
       }
     }
     // Move to next
     mapIter++;
   }
 
-  // By default alway overide the documentation
+  // By default always override the documentation
   if (element->FindNestedElementByName("Documentation") &&
     elementToFill->FindNestedElementByName("Documentation"))
   {
     elementToFill->RemoveNestedElement(elementToFill->FindNestedElementByName("Documentation"));
   }
 
-  // Fill the output with all the input elements
+  // Fill the output with all the remaining input elements
   unsigned int numChildren = element->GetNumberOfNestedElements();
   unsigned int cc;
   for (cc = 0; cc < numChildren; cc++)
@@ -1088,7 +1094,7 @@ void vtkSIProxyDefinitionManager::Pull(vtkSMMessage* msg)
   }
   iter->Delete();
 
-  // Custome Definition
+  // Custom Definition
   iter = this->NewIterator(vtkSIProxyDefinitionManager::CUSTOM_DEFINITIONS);
   iter->GoToFirstItem();
   while (!iter->IsDoneWithTraversal())
@@ -1109,6 +1115,13 @@ void vtkSIProxyDefinitionManager::Pull(vtkSMMessage* msg)
 //---------------------------------------------------------------------------
 void vtkSIProxyDefinitionManager::Push(vtkSMMessage* msg)
 {
+  // this is hack that preserves animation_writers and screenshot_writers
+  // proxy definitions on the client side when a server's definitions are
+  // loaded. Ideally, we save all proxies that are "client" only. We will do
+  // that when we convert this class to use pugixml.
+  const auto animationWriters = this->Internals->CoreDefinitions["animation_writers"];
+  const auto screenshotWriters = this->Internals->CoreDefinitions["screenshot_writers"];
+
   vtkTimerLog::MarkStartEvent("vtkSIProxyDefinitionManager Load Definitions");
   // Init and local vars
   this->Internals->Clear();
@@ -1121,8 +1134,23 @@ void vtkSIProxyDefinitionManager::Push(vtkSMMessage* msg)
   for (int i = 0; i < size; i++)
   {
     xmlDef = &msg->GetExtension(ProxyDefinitionState::xml_definition_proxy, i);
+    if (xmlDef->group() == "animation_writers" || xmlDef->group() == "screenshot_writers")
+    {
+      continue;
+    }
     parser->Parse(xmlDef->xml().c_str());
     this->AddElement(xmlDef->group().c_str(), xmlDef->name().c_str(), parser->GetRootElement());
+  }
+
+  // restore animation and screenshot writers.
+  for (auto pair : animationWriters)
+  {
+    this->AddElement("animation_writers", pair.first.c_str(), pair.second);
+  }
+
+  for (auto pair : screenshotWriters)
+  {
+    this->AddElement("screenshot_writers", pair.first.c_str(), pair.second);
   }
 
   // Manage custom ones

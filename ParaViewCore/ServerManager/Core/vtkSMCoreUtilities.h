@@ -33,7 +33,7 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMCoreUtilities : public vtkObject
 public:
   static vtkSMCoreUtilities* New();
   vtkTypeMacro(vtkSMCoreUtilities, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Given a proxy (or proxy prototype), returns the name of the property that
@@ -119,11 +119,11 @@ public:
 
 protected:
   vtkSMCoreUtilities();
-  ~vtkSMCoreUtilities();
+  ~vtkSMCoreUtilities() override;
 
 private:
-  vtkSMCoreUtilities(const vtkSMCoreUtilities&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMCoreUtilities&) VTK_DELETE_FUNCTION;
+  vtkSMCoreUtilities(const vtkSMCoreUtilities&) = delete;
+  void operator=(const vtkSMCoreUtilities&) = delete;
 };
 
 #endif

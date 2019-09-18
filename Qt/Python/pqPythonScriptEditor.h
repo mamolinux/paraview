@@ -53,6 +53,11 @@ public:
   void setSaveDialogDefaultDirectory(const QString& dir);
   void setPythonManager(pqPythonManager* manager);
 
+  /*
+   * Scroll the editor to the bottom of the scroll area
+   */
+  void scrollToBottom();
+
 public slots:
 
   void open(const QString& filename);
@@ -67,7 +72,7 @@ signals:
   void fileSaved();
 
 protected:
-  void closeEvent(QCloseEvent* event);
+  void closeEvent(QCloseEvent* event) override;
 
 private slots:
   void open();

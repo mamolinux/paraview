@@ -32,15 +32,15 @@ class VTKPVVTKEXTENSIONSCORE_EXPORT vtkPVNullSource : public vtkLineSource
 public:
   static vtkPVNullSource* New();
   vtkTypeMacro(vtkPVNullSource, vtkLineSource);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
 protected:
   vtkPVNullSource();
-  ~vtkPVNullSource();
+  ~vtkPVNullSource() override;
 
 private:
-  vtkPVNullSource(const vtkPVNullSource&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVNullSource&) VTK_DELETE_FUNCTION;
+  vtkPVNullSource(const vtkPVNullSource&) = delete;
+  void operator=(const vtkPVNullSource&) = delete;
 };
 
 #endif

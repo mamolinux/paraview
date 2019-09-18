@@ -161,7 +161,7 @@ void pqCalculatorWidget::buttonPressed(const QString& buttonText)
 //-----------------------------------------------------------------------------
 void pqCalculatorWidget::updateVariableNames()
 {
-  vtkSMUncheckedPropertyHelper attributeType(this->proxy(), "AttributeMode");
+  vtkSMUncheckedPropertyHelper attributeType(this->proxy(), "AttributeType");
   this->updateVariables(attributeType.GetAsString(0));
 }
 
@@ -194,6 +194,14 @@ void pqCalculatorWidget::updateVariables(const QString& mode)
   else if (mode == "Cell Data")
   {
     fdi = input->GetDataInformation(0)->GetCellDataInformation();
+  }
+  else if (mode == "Vertex Data")
+  {
+    fdi = input->GetDataInformation(0)->GetVertexDataInformation();
+  }
+  else if (mode == "Edge Data")
+  {
+    fdi = input->GetDataInformation(0)->GetEdgeDataInformation();
   }
 
   if (!fdi)

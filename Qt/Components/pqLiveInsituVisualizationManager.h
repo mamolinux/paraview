@@ -43,7 +43,7 @@ class vtkSMLiveInsituLinkProxy;
 
 /**
 * Manages the live-coprocessing link. When
-* pqLiveInsituVisualizationManager in instantiated, it creates a new
+* pqLiveInsituVisualizationManager is instantiated, it creates a new
 * dummy session that represents the catalyst pipeline. The proxy
 * manager in this session reflects the state of the proxies on the
 * coprocessing side.  Next, it creates the (coprocessing,
@@ -58,7 +58,7 @@ class PQCOMPONENTS_EXPORT pqLiveInsituVisualizationManager : public QObject
 
 public:
   pqLiveInsituVisualizationManager(int connection_port, pqServer* server);
-  virtual ~pqLiveInsituVisualizationManager();
+  ~pqLiveInsituVisualizationManager() override;
 
   /**
   * returns true of the port is extracted over to the visualization server.

@@ -33,7 +33,7 @@ public:
     this->KeyFrameAnimationCueManipulatorProxy = proxy;
   }
 
-  virtual void Execute(vtkObject* obj, unsigned long event, void* calldata)
+  void Execute(vtkObject* obj, unsigned long event, void* calldata) override
   {
     if (this->KeyFrameAnimationCueManipulatorProxy)
     {
@@ -370,8 +370,7 @@ void vtkPVKeyFrameCueManipulator::UpdateKeyTimeDomains()
       vtkWarningMacro("KeyFrameProxy should have a KeyTime property.");
       continue;
     }
-    vtkSMDoubleRangeDomain* dr =
-      vtkSMDoubleRangeDomain::SafeDownCast(keyTimeProp->GetDomain("range"));
+    auto dr = keyTimeProp->FindDomain<vtkSMDoubleRangeDomain>();
     if (dr)
     {
       int exists;

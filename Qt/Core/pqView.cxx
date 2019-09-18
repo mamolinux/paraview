@@ -34,19 +34,17 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // ParaView Server Manager includes.
 #include "vtkErrorCode.h"
 #include "vtkEventQtSlotConnect.h"
-#include "vtkImageData.h"
 #include "vtkMath.h"
 #include "vtkNew.h"
 #include "vtkPVXMLElement.h"
 #include "vtkProcessModule.h"
 #include "vtkSMParaViewPipelineControllerWithRendering.h"
 #include "vtkSMProxyProperty.h"
-#include "vtkSMSaveScreenshotProxy.h"
 #include "vtkSMSession.h"
 #include "vtkSMSourceProxy.h"
-#include "vtkSMUtilities.h"
 #include "vtkSMViewProxy.h"
 #include "vtkSmartPointer.h"
+#include "vtkView.h"
 
 // Qt includes.
 #include <QList>
@@ -60,6 +58,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqOutputPort.h"
 #include "pqPipelineSource.h"
 #include "pqProgressManager.h"
+#include "pqQVTKWidgetBase.h"
 #include "pqServer.h"
 #include "pqServerManagerModel.h"
 #include "pqTimeKeeper.h"
@@ -157,7 +156,8 @@ vtkSMViewProxy* pqView::getViewProxy() const
 //-----------------------------------------------------------------------------
 vtkView* pqView::getClientSideView() const
 {
-  return 0;
+  auto vproxy = this->getViewProxy();
+  return vproxy ? vtkView::SafeDownCast(vproxy->GetClientSideObject()) : nullptr;
 }
 
 //-----------------------------------------------------------------------------
@@ -227,6 +227,15 @@ void pqView::tryRender()
 //-----------------------------------------------------------------------------
 void pqView::forceRender()
 {
+  // avoid calling render if the widget isn't valid, i.e. if the context isn't
+  // ready yet. This is due to asynchronous initialization of the context by
+  // the pqQVTKWidgetBase class.
+  pqQVTKWidgetBase* qwdg = qobject_cast<pqQVTKWidgetBase*>(this->widget());
+  if (qwdg != nullptr && !qwdg->isValid())
+  {
+    return;
+  }
+
   // cancel any pending renders, if this method is called directly.
   this->cancelPendingRenders();
   vtkSMViewProxy* view = this->getViewProxy();
@@ -422,50 +431,3 @@ void pqView::onEndRender()
   emit this->endRender();
   END_UNDO_EXCLUDE();
 }
-
-//=================================================================================
-// LEGACY METHODS
-//=================================================================================
-#if !defined(VTK_LEGACY_REMOVE)
-vtkImageData* pqView::captureImage(int magnification)
-{
-  VTK_LEGACY_BODY(pqView::captureImage, "ParaView 5.4");
-
-  QSize mysize = this->getSize();
-  vtkSmartPointer<vtkImageData> img = vtkSMSaveScreenshotProxy::CaptureImage(this->getViewProxy(),
-    vtkVector2i(mysize.width() * magnification, mysize.height() * magnification));
-  if (img)
-  {
-    img->Register(nullptr);
-    return img;
-  }
-  return nullptr;
-}
-vtkImageData* pqView::captureImage(const QSize& asize)
-{
-  VTK_LEGACY_BODY(pqView::captureImage, "ParaView 5.4");
-  vtkSmartPointer<vtkImageData> img = vtkSMSaveScreenshotProxy::CaptureImage(
-    this->getViewProxy(), vtkVector2i(asize.width(), asize.height()));
-  if (img)
-  {
-    img->Register(nullptr);
-    return img;
-  }
-  return nullptr;
-}
-
-bool pqView::writeImage(const QString& filename, const QSize& asize, int quality)
-{
-  VTK_LEGACY_BODY(pqView::writeImage, "ParaView 5.4");
-  vtkSmartPointer<vtkImageData> img = vtkSMSaveScreenshotProxy::CaptureImage(
-    this->getViewProxy(), vtkVector2i(asize.width(), asize.height()));
-  if (img)
-  {
-    return vtkSMUtilities::SaveImage(img.GetPointer(), filename.toLocal8Bit().data(), quality) ==
-      vtkErrorCode::NoError;
-  }
-  return false;
-}
-
-#endif // !defined(VTK_LEGACY_REMOVE)
-//=================================================================================

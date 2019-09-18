@@ -42,7 +42,7 @@ PURPOSE.  See the above copyright notice for more information.
  *
  * @par Implementation Details:
  * - All processors read the first binary file listed in the case file to get
- * informations about the fields.
+ * information about the fields.
  * - Each block of data is already surrounded by ghost cells in the file,
  * even on part of the block that don't have actual neighbor cells. The
  * reader removes those wrong ghost cells.
@@ -76,7 +76,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkSpyPlotReader : public vtkCompositeDat
 public:
   static vtkSpyPlotReader* New();
   vtkTypeMacro(vtkSpyPlotReader, vtkCompositeDataSetAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
   void PrintBlockList(vtkNonOverlappingAMR* hbds, int myProcId);
 
   //@{
@@ -224,13 +224,13 @@ public:
   void SetGlobalController(vtkMultiProcessController* controller);
 
   /**
-   * Determine if the file can be readed with this reader.
+   * Determine if the file can be read with this reader.
    */
   virtual int CanReadFile(const char* fname);
 
 protected:
   vtkSpyPlotReader();
-  ~vtkSpyPlotReader();
+  ~vtkSpyPlotReader() override;
 
   // Determine the bounds of just this reader
   void GetLocalBounds(vtkSpyPlotBlockIterator* biter, int nBlocks, int progressInterval);
@@ -284,22 +284,22 @@ protected:
   // The array selections.
   vtkDataArraySelection* CellDataArraySelection;
 
-  virtual int FillOutputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int FillOutputPortInformation(int port, vtkInformation* info) override;
 
   // Create either vtkNonOverlappingAMR or vtkMultiBlockDataSet based on
   // whether the dataset is AMR.
-  virtual int RequestDataObject(
-    vtkInformation* req, vtkInformationVector** inV, vtkInformationVector* outV) VTK_OVERRIDE;
+  int RequestDataObject(
+    vtkInformation* req, vtkInformationVector** inV, vtkInformationVector* outV) override;
 
   // Read the case file and the first binary file do get meta
-  // informations (number of files, number of fields, number of timestep).
-  virtual int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  // information (number of files, number of fields, number of timestep).
+  int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   // Read the data: get the number of pieces (=processors) and get
   // my piece id (=my processor id).
-  virtual int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   /**
    * This does the updating of meta data of the dataset from the
@@ -343,8 +343,8 @@ protected:
   /**
    * Overwritten to avoid hiding.
    */
-  virtual int UpdateTimeStep(double time, int piece = -1, int numPieces = 1, int ghostLevels = 0,
-    const int extents[6] = 0) VTK_OVERRIDE
+  int UpdateTimeStep(double time, int piece = -1, int numPieces = 1, int ghostLevels = 0,
+    const int extents[6] = 0) override
   {
     return this->Superclass::UpdateTimeStep(time, piece, numPieces, ghostLevels, extents);
   }
@@ -395,8 +395,8 @@ protected:
   bool FileNameChanged;
 
 private:
-  vtkSpyPlotReader(const vtkSpyPlotReader&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSpyPlotReader&) VTK_DELETE_FUNCTION;
+  vtkSpyPlotReader(const vtkSpyPlotReader&) = delete;
+  void operator=(const vtkSpyPlotReader&) = delete;
 
   class VectorOfDoubles;
 

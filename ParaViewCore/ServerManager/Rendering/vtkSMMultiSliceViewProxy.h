@@ -32,27 +32,25 @@ class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMMultiSliceViewProxy : public vtkSM
 public:
   static vtkSMMultiSliceViewProxy* New();
   vtkTypeMacro(vtkSMMultiSliceViewProxy, vtkSMRenderViewProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Similar to IsSelectionAvailable(), however, on failure returns the
    * error message otherwise 0.
    */
-  virtual const char* IsSelectVisiblePointsAvailable() VTK_OVERRIDE;
+  const char* IsSelectVisiblePointsAvailable() override;
 
   /**
    * Overridden to set initial default slices when a representation is created.
    * Not sure that's the best way to do this, but leaving the logic unchanged in
    * this pass.
    */
-  virtual vtkSMRepresentationProxy* CreateDefaultRepresentation(
-    vtkSMProxy* proxy, int outputPort) VTK_OVERRIDE;
+  vtkSMRepresentationProxy* CreateDefaultRepresentation(vtkSMProxy* proxy, int outputPort) override;
 
   /**
    * Overridden to forward the call to the internal root view proxy.
    */
-  virtual const char* GetRepresentationType(
-    vtkSMSourceProxy* producer, int outputPort) VTK_OVERRIDE;
+  const char* GetRepresentationType(vtkSMSourceProxy* producer, int outputPort) override;
 
   /**
    * Fetchs data bounds from the client-side object. We simply fetch the
@@ -74,7 +72,7 @@ public:
 
 protected:
   vtkSMMultiSliceViewProxy();
-  ~vtkSMMultiSliceViewProxy();
+  ~vtkSMMultiSliceViewProxy() override;
 
   /**
    * Use the center of the source to initialize the view with three orthogonal
@@ -83,8 +81,8 @@ protected:
   void InitDefaultSlices(vtkSMSourceProxy* source, int opport, vtkSMRepresentationProxy* repr);
 
 private:
-  vtkSMMultiSliceViewProxy(const vtkSMMultiSliceViewProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMMultiSliceViewProxy&) VTK_DELETE_FUNCTION;
+  vtkSMMultiSliceViewProxy(const vtkSMMultiSliceViewProxy&) = delete;
+  void operator=(const vtkSMMultiSliceViewProxy&) = delete;
 
   class vtkInternals;
   vtkInternals* Internals;

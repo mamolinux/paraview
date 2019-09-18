@@ -88,7 +88,7 @@ public:
   *                 manager.
   */
   pqServerManagerModel(pqServerManagerObserver* observer, QObject* parent = 0);
-  ~pqServerManagerModel();
+  ~pqServerManagerModel() override;
 
   /**
   * Given a session Id, returns the pqServer instance for that session,
@@ -134,7 +134,7 @@ public:
   }
 
   /**
-  * Given the gloabal id for a proxy,
+  * Given the global id for a proxy,
   * locates a pqServerManagerModelItem subclass for the proxy.
   */
   template <class T>

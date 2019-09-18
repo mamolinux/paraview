@@ -55,7 +55,7 @@ pqIntegrationModelSeedHelperWidget::pqIntegrationModelSeedHelperWidget(
   vtkSMProxy* smproxy, vtkSMProperty* smproperty, QWidget* parentObject)
   : Superclass(smproxy, smproperty, parentObject)
 {
-  // Connect to input property, so the widget is reseted is the input is changed
+  // Connect to input property, so the widget is reset is the input is changed
   this->FlowInputProperty = vtkSMInputProperty::SafeDownCast(this->proxy()->GetProperty("Input"));
   this->VTKConnector->Connect(this->FlowInputProperty, vtkCommand::UncheckedPropertyModifiedEvent,
     this, SLOT(forceResetSeedWidget()));
@@ -65,11 +65,6 @@ pqIntegrationModelSeedHelperWidget::pqIntegrationModelSeedHelperWidget(
 
   // Add a property link between the properry shown in the widget to the QProperty arrayToGenerate
   this->addPropertyLink(this, "arrayToGenerate", SIGNAL(arrayToGenerateChanged()), smproperty);
-}
-
-//-----------------------------------------------------------------------------
-pqIntegrationModelSeedHelperWidget::~pqIntegrationModelSeedHelperWidget()
-{
 }
 
 //-----------------------------------------------------------------------------
@@ -87,7 +82,7 @@ void pqIntegrationModelSeedHelperWidget::forceResetSeedWidget()
 //-----------------------------------------------------------------------------
 void pqIntegrationModelSeedHelperWidget::resetSeedWidget(bool force)
 {
-  // Avoid reseting when it is not necessary
+  // Avoid resetting when it is not necessary
   if (force || this->ModelProperty->GetUncheckedProxy(0) != this->ModelPropertyValue)
   {
     // Recover the current unchecked value, ie the value selected by the user but not yet applied
@@ -97,7 +92,7 @@ void pqIntegrationModelSeedHelperWidget::resetSeedWidget(bool force)
     qDeleteAll(this->children());
 
     // Recover model array names and components
-    if (this->ModelPropertyValue != NULL)
+    if (this->ModelPropertyValue)
     {
       this->ModelPropertyValue->UpdatePropertyInformation();
       vtkSMStringVectorProperty* namesProp = vtkSMStringVectorProperty::SafeDownCast(
@@ -300,7 +295,7 @@ void pqIntegrationModelSeedHelperWidget::setArrayToGenerate(const QList<QVariant
     // Recover array name
     QString arrayName = i->toString();
     int type = (i + 1)->toInt();
-    gb = NULL;
+    gb = nullptr;
     foreach (gb, gbs)
     {
       // Identify correct combo box
@@ -309,7 +304,7 @@ void pqIntegrationModelSeedHelperWidget::setArrayToGenerate(const QList<QVariant
         break;
       }
     }
-    if (gb == NULL)
+    if (!gb)
     {
       qCritical() << "Could not find group box with name" << arrayName;
       continue;

@@ -54,7 +54,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPSciVizPCAStats : public vtkSciVizStat
 public:
   static vtkPSciVizPCAStats* New();
   vtkTypeMacro(vtkPSciVizPCAStats, vtkSciVizStatistics);
-  virtual void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   vtkSetMacro(NormalizationScheme, int);
   vtkGetMacro(NormalizationScheme, int);
@@ -74,11 +74,11 @@ public:
 
 protected:
   vtkPSciVizPCAStats();
-  virtual ~vtkPSciVizPCAStats();
+  ~vtkPSciVizPCAStats() override;
 
-  virtual int LearnAndDerive(vtkMultiBlockDataSet* model, vtkTable* inData) VTK_OVERRIDE;
-  virtual int AssessData(
-    vtkTable* observations, vtkDataObject* dataset, vtkMultiBlockDataSet* model) VTK_OVERRIDE;
+  int LearnAndDerive(vtkMultiBlockDataSet* model, vtkTable* inData) override;
+  int AssessData(
+    vtkTable* observations, vtkDataObject* dataset, vtkMultiBlockDataSet* model) override;
 
   int NormalizationScheme;
   int BasisScheme;
@@ -87,8 +87,8 @@ protected:
   bool RobustPCA;
 
 private:
-  vtkPSciVizPCAStats(const vtkPSciVizPCAStats&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPSciVizPCAStats&) VTK_DELETE_FUNCTION;
+  vtkPSciVizPCAStats(const vtkPSciVizPCAStats&) = delete;
+  void operator=(const vtkPSciVizPCAStats&) = delete;
 };
 
 #endif // vtkPSciVizPCAStats_h

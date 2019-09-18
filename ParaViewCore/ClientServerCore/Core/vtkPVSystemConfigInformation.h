@@ -15,7 +15,7 @@
 /**
  * @class   vtkPVSystemConfigInformation
  *
- * A vtkClientServerStream serializable conatiner of information describing
+ * A vtkClientServerStream serializable container of information describing
  * memory configuration of the host of a single process.
 */
 
@@ -71,24 +71,24 @@ public:
 public:
   static vtkPVSystemConfigInformation* New();
   vtkTypeMacro(vtkPVSystemConfigInformation, vtkPVInformation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Transfer information about a single object into this object.
    */
-  virtual void CopyFromObject(vtkObject* obj) VTK_OVERRIDE;
+  void CopyFromObject(vtkObject* obj) override;
 
   /**
    * Merge another information object.
    */
-  virtual void AddInformation(vtkPVInformation* info) VTK_OVERRIDE;
+  void AddInformation(vtkPVInformation* info) override;
 
   //@{
   /**
    * Manage a serialized version of the information.
    */
-  virtual void CopyToStream(vtkClientServerStream* css) VTK_OVERRIDE;
-  virtual void CopyFromStream(const vtkClientServerStream* css) VTK_OVERRIDE;
+  void CopyToStream(vtkClientServerStream* css) override;
+  void CopyFromStream(const vtkClientServerStream* css) override;
   //@}
 
   /**
@@ -115,14 +115,14 @@ public:
 
 protected:
   vtkPVSystemConfigInformation();
-  ~vtkPVSystemConfigInformation();
+  ~vtkPVSystemConfigInformation() override;
 
 private:
   vector<ConfigInfo> Configs;
 
 private:
-  vtkPVSystemConfigInformation(const vtkPVSystemConfigInformation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVSystemConfigInformation&) VTK_DELETE_FUNCTION;
+  vtkPVSystemConfigInformation(const vtkPVSystemConfigInformation&) = delete;
+  void operator=(const vtkPVSystemConfigInformation&) = delete;
 };
 
 #endif

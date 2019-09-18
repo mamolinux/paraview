@@ -52,7 +52,7 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkDataLabelRepresentation
 public:
   static vtkDataLabelRepresentation* New();
   vtkTypeMacro(vtkDataLabelRepresentation, vtkPVDataRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * This needs to be called on all instances of vtkGeometryRepresentation when
@@ -60,15 +60,15 @@ public:
    * have any real-input on the client side which messes with the Update
    * requests.
    */
-  virtual void MarkModified() VTK_OVERRIDE;
+  void MarkModified() override;
 
   //@{
   /**
    * Get/Set the visibility for this representation. When the visibility of
    * representation of false, all view passes are ignored.
    */
-  virtual void SetVisibility(bool val) VTK_OVERRIDE;
-  virtual bool GetVisibility() VTK_OVERRIDE;
+  void SetVisibility(bool val) override;
+  bool GetVisibility() override;
   //@}
 
   //@{
@@ -88,6 +88,7 @@ public:
   void SetPointLabelColor(double r, double g, double b);
   void SetPointLabelOpacity(double);
   void SetPointLabelFontFamily(int);
+  void SetPointLabelFontFile(char*);
   void SetPointLabelBold(int);
   void SetPointLabelItalic(int);
   void SetPointLabelShadow(int);
@@ -101,6 +102,7 @@ public:
   void SetCellLabelColor(double r, double g, double b);
   void SetCellLabelOpacity(double);
   void SetCellLabelFontFamily(int);
+  void SetCellLabelFontFile(char*);
   void SetCellLabelBold(int);
   void SetCellLabelItalic(int);
   void SetCellLabelShadow(int);
@@ -126,30 +128,30 @@ public:
    * PrepareForRendering.
    */
   int ProcessViewRequest(vtkInformationRequestKey* request_type, vtkInformation* inInfo,
-    vtkInformation* outInfo) VTK_OVERRIDE;
+    vtkInformation* outInfo) override;
 
 protected:
   vtkDataLabelRepresentation();
-  ~vtkDataLabelRepresentation();
+  ~vtkDataLabelRepresentation() override;
 
   /**
    * Adds the representation to the view.  This is called from
    * vtkView::AddRepresentation().  Subclasses should override this method.
    * Returns true if the addition succeeds.
    */
-  virtual bool AddToView(vtkView* view) VTK_OVERRIDE;
+  bool AddToView(vtkView* view) override;
 
   /**
    * Removes the representation to the view.  This is called from
    * vtkView::RemoveRepresentation().  Subclasses should override this method.
    * Returns true if the removal succeeds.
    */
-  virtual bool RemoveFromView(vtkView* view) VTK_OVERRIDE;
+  bool RemoveFromView(vtkView* view) override;
 
   /**
    * Fill input port information
    */
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
 
   /**
    * Subclasses should override this to connect inputs to the internal pipeline
@@ -161,13 +163,12 @@ protected:
    * GetInternalSelectionOutputPort should be used to obtain a selection or
    * annotation port whose selections are localized for a particular input data object.
    */
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   /**
    * Overridden to check with the vtkPVCacheKeeper to see if the key is cached.
    */
-  virtual bool IsCached(double cache_key) VTK_OVERRIDE;
+  bool IsCached(double cache_key) override;
 
   void UpdateTransform();
 
@@ -199,8 +200,8 @@ protected:
   int MaximumNumberOfLabels;
 
 private:
-  vtkDataLabelRepresentation(const vtkDataLabelRepresentation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkDataLabelRepresentation&) VTK_DELETE_FUNCTION;
+  vtkDataLabelRepresentation(const vtkDataLabelRepresentation&) = delete;
+  void operator=(const vtkDataLabelRepresentation&) = delete;
 };
 
 #endif

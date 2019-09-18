@@ -32,7 +32,7 @@ vtkVolumeRepresentationPreprocessor::vtkVolumeRepresentationPreprocessor()
   this->DataSetTriangleFilter = vtkDataSetTriangleFilter::New();
   this->ExtractBlockFilter = vtkExtractBlock::New();
   this->ExtractBlockFilter->SetPruneOutput(1);
-  this->ExtractedBlockIndex = -1;
+  this->ExtractedBlockIndex = VTK_UNSIGNED_INT_MAX;
   this->SetExtractedBlockIndex(0);
   this->SetTetrahedraOnly(0);
 }
@@ -52,7 +52,7 @@ int vtkVolumeRepresentationPreprocessor::RequestData(vtkInformation* vtkNotUsed(
   vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation* outInfo = outputVector->GetInformationObject(0);
 
-  // get the input and ouptut
+  // get the input and output
   vtkDataObject* input = vtkDataObject::SafeDownCast(inInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkUnstructuredGrid* output =
     vtkUnstructuredGrid::SafeDownCast(outInfo->Get(vtkDataObject::DATA_OBJECT()));
@@ -144,7 +144,7 @@ vtkDataSet* vtkVolumeRepresentationPreprocessor::MultiBlockToDataSet(vtkMultiBlo
 
 //----------------------------------------------------------------------------
 /// Choose which block to volume render.  Ignored if input is not multiblock.
-void vtkVolumeRepresentationPreprocessor::SetExtractedBlockIndex(int index)
+void vtkVolumeRepresentationPreprocessor::SetExtractedBlockIndex(unsigned int index)
 {
   if (this->ExtractedBlockIndex != index)
   {

@@ -39,7 +39,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMDomain.h"
 #include "vtkSMDomainIterator.h"
 #include "vtkSMInputProperty.h"
-#include "vtkSMParaViewPipelineController.h"
+#include "vtkSMParaViewPipelineControllerWithRendering.h"
 #include "vtkSMPropertyHelper.h"
 #include "vtkSMPropertyIterator.h"
 #include "vtkSMRenderViewProxy.h"
@@ -50,6 +50,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMSourceProxy.h"
 #include "vtkSMStringVectorProperty.h"
 #include "vtkSMTransferFunctionManager.h"
+#include "vtkSMViewLayoutProxy.h"
 #include "vtkSmartPointer.h"
 
 #include <QApplication>
@@ -78,10 +79,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <windows.h>
 #endif
 
+#include <cassert>
+#include <chrono>
+
 namespace pqObjectBuilderNS
 {
-vtkNew<vtkSMParaViewPipelineController> Controller;
-
 static bool ContinueWaiting = true;
 static bool processEvents()
 {
@@ -90,24 +92,24 @@ static bool processEvents()
 }
 
 //-----------------------------------------------------------------------------
-bool preCreatePipelineProxy(vtkSMProxy* proxy)
+bool preCreatePipelineProxy(vtkSMParaViewPipelineController* controller, vtkSMProxy* proxy)
 {
-  return Controller->PreInitializeProxy(proxy);
+  return controller->PreInitializeProxy(proxy);
 }
 
 //-----------------------------------------------------------------------------
-pqPipelineSource* postCreatePipelineProxy(
+pqPipelineSource* postCreatePipelineProxy(vtkSMParaViewPipelineController* controller,
   vtkSMProxy* proxy, pqServer* server, const QString& regName = QString())
 {
   // since there are no properties to set, nothing to do here.
-  Controller->PostInitializeProxy(proxy);
+  controller->PostInitializeProxy(proxy);
   if (regName.isEmpty())
   {
-    Controller->RegisterPipelineProxy(proxy);
+    controller->RegisterPipelineProxy(proxy);
   }
   else
   {
-    Controller->RegisterPipelineProxy(proxy, regName.toUtf8().data());
+    controller->RegisterPipelineProxy(proxy, regName.toUtf8().data());
   }
 
   pqPipelineSource* source =
@@ -126,7 +128,7 @@ pqPipelineSource* postCreatePipelineProxy(
 
   // Update animation scene.
   vtkSMAnimationSceneProxy::UpdateAnimationUsingDataTimeSteps(
-    Controller->GetAnimationScene(server->session()));
+    controller->GetAnimationScene(server->session()));
 
   return source;
 }
@@ -135,6 +137,7 @@ pqPipelineSource* postCreatePipelineProxy(
 //-----------------------------------------------------------------------------
 pqObjectBuilder::pqObjectBuilder(QObject* _parent /*=0*/)
   : QObject(_parent)
+  , ForceWaitingForConnection(false)
   , WaitingForConnection(false)
 {
 }
@@ -148,15 +151,16 @@ pqObjectBuilder::~pqObjectBuilder()
 pqPipelineSource* pqObjectBuilder::createSource(
   const QString& sm_group, const QString& sm_name, pqServer* server)
 {
+  vtkNew<vtkSMParaViewPipelineController> controller;
   vtkSMSessionProxyManager* pxm = server->proxyManager();
   vtkSmartPointer<vtkSMProxy> proxy;
   proxy.TakeReference(pxm->NewProxy(sm_group.toLocal8Bit().data(), sm_name.toLocal8Bit().data()));
-  if (!pqObjectBuilderNS::preCreatePipelineProxy(proxy))
+  if (!pqObjectBuilderNS::preCreatePipelineProxy(controller, proxy))
   {
     return NULL;
   }
 
-  pqPipelineSource* source = pqObjectBuilderNS::postCreatePipelineProxy(proxy, server);
+  pqPipelineSource* source = pqObjectBuilderNS::postCreatePipelineProxy(controller, proxy, server);
   emit this->sourceCreated(source);
   emit this->proxyCreated(source);
   return source;
@@ -166,10 +170,11 @@ pqPipelineSource* pqObjectBuilder::createSource(
 pqPipelineSource* pqObjectBuilder::createFilter(const QString& sm_group, const QString& sm_name,
   QMap<QString, QList<pqOutputPort*> > namedInputs, pqServer* server)
 {
+  vtkNew<vtkSMParaViewPipelineController> controller;
   vtkSMSessionProxyManager* pxm = server->proxyManager();
   vtkSmartPointer<vtkSMProxy> proxy;
   proxy.TakeReference(pxm->NewProxy(sm_group.toLocal8Bit().data(), sm_name.toLocal8Bit().data()));
-  if (!pqObjectBuilderNS::preCreatePipelineProxy(proxy))
+  if (!pqObjectBuilderNS::preCreatePipelineProxy(controller, proxy))
   {
     return NULL;
   }
@@ -195,7 +200,7 @@ pqPipelineSource* pqObjectBuilder::createFilter(const QString& sm_group, const Q
     }
   }
 
-  pqPipelineSource* filter = pqObjectBuilderNS::postCreatePipelineProxy(proxy, server);
+  pqPipelineSource* filter = pqObjectBuilderNS::postCreatePipelineProxy(controller, proxy, server);
   emit this->filterCreated(filter);
   emit this->proxyCreated(filter);
   return filter;
@@ -257,10 +262,11 @@ pqPipelineSource* pqObjectBuilder::createReader(
     reg_name += '*';
   }
 
+  vtkNew<vtkSMParaViewPipelineController> controller;
   vtkSMSessionProxyManager* pxm = server->proxyManager();
   vtkSmartPointer<vtkSMProxy> proxy;
   proxy.TakeReference(pxm->NewProxy(sm_group.toUtf8().data(), sm_name.toUtf8().data()));
-  if (!pqObjectBuilderNS::preCreatePipelineProxy(proxy))
+  if (!pqObjectBuilderNS::preCreatePipelineProxy(controller, proxy))
   {
     return NULL;
   }
@@ -299,7 +305,8 @@ pqPipelineSource* pqObjectBuilder::createReader(
     proxy->UpdateVTKObjects();
   }
 
-  pqPipelineSource* reader = pqObjectBuilderNS::postCreatePipelineProxy(proxy, server, reg_name);
+  pqPipelineSource* reader =
+    pqObjectBuilderNS::postCreatePipelineProxy(controller, proxy, server, reg_name);
   emit this->readerCreated(reader, files[0]);
   emit this->readerCreated(reader, files);
   emit this->sourceCreated(reader);
@@ -322,11 +329,13 @@ void pqObjectBuilder::destroy(pqPipelineSource* source)
   }
 
   emit this->destroying(source);
-  pqObjectBuilderNS::Controller->UnRegisterProxy(source->getProxy());
+
+  vtkNew<vtkSMParaViewPipelineController> controller;
+  controller->UnRegisterProxy(source->getProxy());
 }
 
 //-----------------------------------------------------------------------------
-pqView* pqObjectBuilder::createView(const QString& type, pqServer* server, bool detachedFromLayout)
+pqView* pqObjectBuilder::createView(const QString& type, pqServer* server)
 {
   if (!server)
   {
@@ -342,18 +351,15 @@ pqView* pqObjectBuilder::createView(const QString& type, pqServer* server, bool 
     qDebug() << "Failed to create a proxy for the requested view type:" << type;
     return NULL;
   }
-  if (detachedFromLayout)
-  {
-    proxy->SetAnnotation("ParaView::DetachedFromLayout", "true");
-  }
 
   // notify the world that we may create a new view. applications may handle
   // this by setting up layouts, etc.
   emit this->aboutToCreateView(server);
 
-  pqObjectBuilderNS::Controller->PreInitializeProxy(proxy);
-  pqObjectBuilderNS::Controller->PostInitializeProxy(proxy);
-  pqObjectBuilderNS::Controller->RegisterViewProxy(proxy);
+  vtkNew<vtkSMParaViewPipelineController> controller;
+  controller->PreInitializeProxy(proxy);
+  controller->PostInitializeProxy(proxy);
+  controller->RegisterViewProxy(proxy);
 
   pqServerManagerModel* model = pqApplicationCore::instance()->getServerManagerModel();
   pqView* view = model->findItem<pqView*>(proxy);
@@ -370,6 +376,14 @@ pqView* pqObjectBuilder::createView(const QString& type, pqServer* server, bool 
 }
 
 //-----------------------------------------------------------------------------
+#if !defined(VTK_LEGACY_REMOVE)
+pqView* pqObjectBuilder::createView(const QString& type, pqServer* server, bool)
+{
+  return this->createView(type, server);
+}
+#endif
+
+//-----------------------------------------------------------------------------
 void pqObjectBuilder::destroy(pqView* view)
 {
   if (!view)
@@ -378,7 +392,19 @@ void pqObjectBuilder::destroy(pqView* view)
   }
 
   emit this->destroying(view);
-  pqObjectBuilderNS::Controller->UnRegisterProxy(view->getProxy());
+  vtkNew<vtkSMParaViewPipelineController> controller;
+  controller->UnRegisterProxy(view->getProxy());
+}
+
+//-----------------------------------------------------------------------------
+void pqObjectBuilder::addToLayout(pqView* view, pqProxy* layout)
+{
+  if (view)
+  {
+    vtkNew<vtkSMParaViewPipelineControllerWithRendering> controller;
+    controller->AssignViewToLayout(view->getViewProxy(),
+      vtkSMViewLayoutProxy::SafeDownCast(layout ? layout->getProxy() : nullptr));
+  }
 }
 
 //-----------------------------------------------------------------------------
@@ -421,13 +447,14 @@ pqDataRepresentation* pqObjectBuilder::createDataRepresentation(
     return NULL;
   }
 
-  pqObjectBuilderNS::Controller->PreInitializeProxy(reprProxy);
+  vtkNew<vtkSMParaViewPipelineController> controller;
+  controller->PreInitializeProxy(reprProxy);
 
   // Set the reprProxy's input.
   pqSMAdaptor::setInputProperty(
     reprProxy->GetProperty("Input"), source->getProxy(), opPort->getPortNumber());
-  pqObjectBuilderNS::Controller->PostInitializeProxy(reprProxy);
-  pqObjectBuilderNS::Controller->RegisterRepresentationProxy(reprProxy);
+  controller->PostInitializeProxy(reprProxy);
+  controller->RegisterRepresentationProxy(reprProxy);
 
   // Add the reprProxy to render module.
   vtkSMProxy* viewModuleProxy = view->getProxy();
@@ -470,7 +497,7 @@ vtkSMProxy* pqObjectBuilder::createProxy(
   }
   else if (reg_group.contains("prototypes"))
   {
-    // Mark as prototype to prevent them from behing saved in undo stack and
+    // Mark as prototype to prevent them from being saved in undo stack and
     // managed through the state
     proxy->SetPrototype(true);
   }
@@ -605,13 +632,20 @@ QString pqObjectBuilder::getFileNamePropertyName(vtkSMProxy* proxy)
 }
 
 //-----------------------------------------------------------------------------
+bool pqObjectBuilder::forceWaitingForConnection(bool force)
+{
+  std::swap(force, this->ForceWaitingForConnection);
+  return force;
+}
+
+//-----------------------------------------------------------------------------
 void pqObjectBuilder::abortPendingConnections()
 {
   pqObjectBuilderNS::ContinueWaiting = false;
 }
 
 //-----------------------------------------------------------------------------
-pqServer* pqObjectBuilder::createServer(const pqServerResource& resource)
+pqServer* pqObjectBuilder::createServer(const pqServerResource& resource, int connectionTimeout)
 {
   if (this->WaitingForConnection)
   {
@@ -653,11 +687,12 @@ pqServer* pqObjectBuilder::createServer(const pqServerResource& resource)
   vtkIdType id = 0;
   if (server_resource.scheme() == "builtin")
   {
-    id = vtkSMSession::ConnectToSelf();
+    id = vtkSMSession::ConnectToSelf(connectionTimeout);
   }
   else if (server_resource.scheme() == "cs")
   {
-    id = vtkSMSession::ConnectToRemote(resource.host().toLocal8Bit().data(), resource.port(11111));
+    id = vtkSMSession::ConnectToRemote(
+      resource.host().toLocal8Bit().data(), resource.port(11111), connectionTimeout);
   }
   else if (server_resource.scheme() == "csrc")
   {
@@ -670,7 +705,7 @@ pqServer* pqObjectBuilder::createServer(const pqServerResource& resource)
     id = vtkSMSession::ConnectToRemote(server_resource.dataServerHost().toLocal8Bit().data(),
       server_resource.dataServerPort(11111),
       server_resource.renderServerHost().toLocal8Bit().data(),
-      server_resource.renderServerPort(22221));
+      server_resource.renderServerPort(22221), connectionTimeout);
   }
   else if (server_resource.scheme() == "cdsrsrc")
   {
@@ -716,7 +751,12 @@ void pqObjectBuilder::removeServer(pqServer* server)
 //-----------------------------------------------------------------------------
 pqServer* pqObjectBuilder::resetServer(pqServer* server)
 {
-  Q_ASSERT(server);
+  assert(server);
+
+  // save the current remaining lifetime to restore it
+  // when we recreate the server following reset.
+  const int remainingLifetime = server->getRemainingLifeTime();
+  auto startTime = std::chrono::system_clock::now();
 
   pqServerResource resource = server->getResource();
   vtkSmartPointer<vtkSMSession> session = server->session();
@@ -747,6 +787,11 @@ pqServer* pqObjectBuilder::resetServer(pqServer* server)
   if (id != 0)
   {
     newServer = smModel->findServer(id);
+
+    auto endTime = std::chrono::system_clock::now();
+    auto deltaMinutes = std::chrono::duration_cast<std::chrono::minutes>(endTime - startTime);
+    newServer->setRemainingLifeTime(
+      remainingLifetime > 0 ? (remainingLifetime - deltaMinutes.count()) : remainingLifetime);
     emit this->finishedAddingServer(newServer);
   }
   return newServer;

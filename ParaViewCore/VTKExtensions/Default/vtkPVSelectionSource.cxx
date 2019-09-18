@@ -183,7 +183,7 @@ vtkPVSelectionSource::~vtkPVSelectionSource()
 }
 
 //----------------------------------------------------------------------------
-void vtkPVSelectionSource::SetFrustum(double vertices[32])
+void vtkPVSelectionSource::AddFrustum(double vertices[32])
 {
   memcpy(this->Frustum, vertices, sizeof(double) * 32);
   this->Mode = FRUSTUM;
@@ -637,6 +637,7 @@ int vtkPVSelectionSource::RequestData(vtkInformation* vtkNotUsed(request),
       source->UpdatePiece(piece, npieces, 0);
       output->ShallowCopy(source->GetOutput());
     }
+    break;
 
     case ID:
     default:

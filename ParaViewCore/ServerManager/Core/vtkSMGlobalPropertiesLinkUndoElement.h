@@ -19,7 +19,7 @@
  * to a property of an arbitrary Proxy.
  * This class is automatically build inside the vtkSMProxyManager when
  * GlobalPropertyLinks are changed.
- * FIXME: This class is currrently non-functional. I need to re-energize this
+ * FIXME: This class is currently non-functional. I need to re-energize this
  * class. It's falling down the priority chain for now.
 */
 
@@ -36,27 +36,27 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMGlobalPropertiesLinkUndoElement : publi
 public:
   static vtkSMGlobalPropertiesLinkUndoElement* New();
   vtkTypeMacro(vtkSMGlobalPropertiesLinkUndoElement, vtkSMUndoElement);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Undo the operation encapsulated by this element.
    */
-  virtual int Undo() VTK_OVERRIDE;
+  int Undo() override;
 
   /**
    * Redo the operation encaspsulated by this element.
    */
-  virtual int Redo() VTK_OVERRIDE;
+  int Redo() override;
 
   /**
-   * Provide the informations needed to restore the previous state
+   * Provide the information needed to restore the previous state
    */
   void SetLinkState(const char* mgrname, const char* globalpropname, vtkSMProxy* proxy,
     const char* propname, bool isAddAction);
 
 protected:
   vtkSMGlobalPropertiesLinkUndoElement();
-  ~vtkSMGlobalPropertiesLinkUndoElement();
+  ~vtkSMGlobalPropertiesLinkUndoElement() override;
 
   // State ivars
   char* GlobalPropertyManagerName;
@@ -73,9 +73,8 @@ protected:
   int UndoRedoInternal(bool undo);
 
 private:
-  vtkSMGlobalPropertiesLinkUndoElement(
-    const vtkSMGlobalPropertiesLinkUndoElement&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMGlobalPropertiesLinkUndoElement&) VTK_DELETE_FUNCTION;
+  vtkSMGlobalPropertiesLinkUndoElement(const vtkSMGlobalPropertiesLinkUndoElement&) = delete;
+  void operator=(const vtkSMGlobalPropertiesLinkUndoElement&) = delete;
 };
 
 #endif

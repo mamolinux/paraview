@@ -1,7 +1,7 @@
 
 import os, sys
 from paraview import simple
-from vtk.vtkPVServerManagerRendering import *
+from paraview.modules.vtkPVServerManagerRendering import *
 from vtk import *
 from paraview import smtesting
 
@@ -85,6 +85,8 @@ if (dist > 9.0) {
   discard;
 }
 '''
+rep.CustomTriangleScale = 3
+rep.ShaderPreset = "Custom"
 
 # Now render, configure the view, and re-render
 renderView = simple.Render()

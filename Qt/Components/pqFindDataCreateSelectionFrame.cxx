@@ -32,6 +32,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqFindDataCreateSelectionFrame.h"
 #include "ui_pqFindDataCreateSelectionFrame.h"
 
+#include "pqActiveObjects.h"
 #include "pqApplicationCore.h"
 #include "pqOutputPort.h"
 #include "pqPipelineSource.h"
@@ -46,6 +47,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSmartPointer.h"
 
 #include <QPointer>
+
+#include <cassert>
 
 namespace
 {
@@ -95,7 +98,6 @@ public:
     self->connect(
       this->Ui.source, SIGNAL(currentIndexChanged(pqOutputPort*)), SLOT(setPort(pqOutputPort*)));
     self->connect(this->Ui.selectionType, SIGNAL(currentIndexChanged(int)), SLOT(refreshQuery()));
-    self->connect(this->Ui.queryClauseWidget, SIGNAL(helpRequested()), SIGNAL(helpRequested()));
     self->connect(this->Ui.runQuery, SIGNAL(clicked()), SLOT(runQuery()));
 
     // when the selection manager reports a new selection, we reset the query
@@ -169,6 +171,18 @@ pqFindDataCreateSelectionFrame::pqFindDataCreateSelectionFrame(
 {
   // fill the source combo with existing sources, if any.
   this->Internals->Ui.source->fillExistingPorts();
+
+  // BUG #18135. If we have something selected, show that, others, show the
+  // current source.
+  auto selectionManager = this->Internals->SelectionManager;
+  if (selectionManager && selectionManager->hasActiveSelection())
+  {
+    this->setPort(selectionManager->getSelectedPort());
+  }
+  else if (auto* aport = pqActiveObjects::instance().activePort())
+  {
+    this->setPort(aport);
+  }
 }
 
 //-----------------------------------------------------------------------------
@@ -221,7 +235,7 @@ void pqFindDataCreateSelectionFrame::refreshQuery()
 void pqFindDataCreateSelectionFrame::runQuery()
 {
   Ui::FindDataCreateSelectionFrame& ui = this->Internals->Ui;
-  Q_ASSERT(ui.source->currentPort() == ui.queryClauseWidget->producer() &&
+  assert(ui.source->currentPort() == ui.queryClauseWidget->producer() &&
     ui.source->currentPort() != NULL);
 
   pqOutputPort* port = ui.source->currentPort();

@@ -14,7 +14,7 @@
 =========================================================================*/
 /**
  * @class   vtkPVMultiClientsInformation
- * @brief   Gets Multi-clients informations from the server.
+ * @brief   Gets Multi-clients information from the server.
  *
  * This objects is used by the client to get the number of multi-clients server
  * as well as their ids.
@@ -33,26 +33,26 @@ class VTKPVCLIENTSERVERCORECORE_EXPORT vtkPVMultiClientsInformation : public vtk
 public:
   static vtkPVMultiClientsInformation* New();
   vtkTypeMacro(vtkPVMultiClientsInformation, vtkPVInformation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   void DeepCopy(vtkPVMultiClientsInformation* info);
 
   /**
    * Transfer information about a single object into this object.
    */
-  virtual void CopyFromObject(vtkObject*) VTK_OVERRIDE;
+  void CopyFromObject(vtkObject*) override;
 
   /**
    * Merge another information object.
    */
-  virtual void AddInformation(vtkPVInformation*) VTK_OVERRIDE;
+  void AddInformation(vtkPVInformation*) override;
 
   //@{
   /**
    * Manage a serialized version of the information.
    */
-  virtual void CopyToStream(vtkClientServerStream*) VTK_OVERRIDE;
-  virtual void CopyFromStream(const vtkClientServerStream*) VTK_OVERRIDE;
+  void CopyToStream(vtkClientServerStream*) override;
+  void CopyFromStream(const vtkClientServerStream*) override;
   //@}
 
   //@{
@@ -91,7 +91,7 @@ public:
 
 protected:
   vtkPVMultiClientsInformation();
-  ~vtkPVMultiClientsInformation();
+  ~vtkPVMultiClientsInformation() override;
 
   int ClientId;
   int* ClientIds;
@@ -99,8 +99,8 @@ protected:
   int MultiClientEnable;
   int MasterId;
 
-  vtkPVMultiClientsInformation(const vtkPVMultiClientsInformation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVMultiClientsInformation&) VTK_DELETE_FUNCTION;
+  vtkPVMultiClientsInformation(const vtkPVMultiClientsInformation&) = delete;
+  void operator=(const vtkPVMultiClientsInformation&) = delete;
 };
 
 #endif

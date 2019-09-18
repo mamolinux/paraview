@@ -37,6 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QPointer>         // needed for QPointer
 
 class pqDataRepresentation;
+class pqPresetDialog;
 class vtkSMProxy;
 
 /**
@@ -60,7 +61,7 @@ class vtkSMProxy;
 * monitor this representation and allow user to load preset of its transfer functions.
 *
 * \li Control a specific color transfer function: To use this mode, pass the \c track_active_objects
-* parameter to the constructor as `false` and then set the transfer function proxy explictly
+* parameter to the constructor as `false` and then set the transfer function proxy explicitly
 * using pqChooseColorPresetReaction::setTransferFunction() method.
 *
 * In all modes, the reaction will fire the presetApplied() signal to indicate a new preset has been
@@ -73,7 +74,7 @@ class PQAPPLICATIONCOMPONENTS_EXPORT pqChooseColorPresetReaction : public pqReac
 
 public:
   pqChooseColorPresetReaction(QAction* parent, bool track_active_objects = true);
-  virtual ~pqChooseColorPresetReaction();
+  ~pqChooseColorPresetReaction() override;
 
 public slots:
   /**
@@ -99,7 +100,7 @@ public slots:
   * Updates the enabled state. Applications need not explicitly call
   * this.
   */
-  void updateEnableState();
+  void updateEnableState() override;
 
 signals:
   /**
@@ -120,12 +121,13 @@ protected:
   /**
   * Called when the action is triggered.
   */
-  virtual void onTriggered();
+  void onTriggered() override;
 
 private:
   Q_DISABLE_COPY(pqChooseColorPresetReaction)
   QPointer<pqDataRepresentation> Representation;
   vtkWeakPointer<vtkSMProxy> TransferFunctionProxy;
+  static QPointer<pqPresetDialog> PresetDialog;
 };
 
 #endif

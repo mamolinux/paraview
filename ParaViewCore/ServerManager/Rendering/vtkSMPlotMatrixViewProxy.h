@@ -31,29 +31,29 @@ class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMPlotMatrixViewProxy : public vtkSM
 public:
   static vtkSMPlotMatrixViewProxy* New();
   vtkTypeMacro(vtkSMPlotMatrixViewProxy, vtkSMContextViewProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Provides access to the vtk plot matrix.
    */
-  virtual vtkAbstractContextItem* GetContextItem() VTK_OVERRIDE;
+  vtkAbstractContextItem* GetContextItem() override;
 
 protected:
-  virtual void CreateVTKObjects() VTK_OVERRIDE;
+  void CreateVTKObjects() override;
   void ActivePlotChanged();
 
-  void PostRender(bool) VTK_OVERRIDE;
+  void PostRender(bool) override;
 
   bool ActiveChanged;
 
   vtkSMPlotMatrixViewProxy();
-  ~vtkSMPlotMatrixViewProxy();
+  ~vtkSMPlotMatrixViewProxy() override;
   void SendAnimationPath();
   void AnimationTickEvent();
 
 private:
-  vtkSMPlotMatrixViewProxy(const vtkSMPlotMatrixViewProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMPlotMatrixViewProxy&) VTK_DELETE_FUNCTION;
+  vtkSMPlotMatrixViewProxy(const vtkSMPlotMatrixViewProxy&) = delete;
+  void operator=(const vtkSMPlotMatrixViewProxy&) = delete;
 };
 
 #endif

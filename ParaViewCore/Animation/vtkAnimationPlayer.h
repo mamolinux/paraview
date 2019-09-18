@@ -30,7 +30,7 @@ class VTKPVANIMATION_EXPORT vtkAnimationPlayer : public vtkObject
 {
 public:
   vtkTypeMacro(vtkAnimationPlayer, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -88,11 +88,12 @@ public:
 
 protected:
   vtkAnimationPlayer();
-  ~vtkAnimationPlayer();
+  ~vtkAnimationPlayer() override;
 
   friend class vtkCompositeAnimationPlayer;
 
-  virtual void StartLoop(double starttime, double endtime, double* playbackWindow) = 0;
+  virtual void StartLoop(
+    double starttime, double endtime, double curtime, double* playbackWindow) = 0;
   virtual void EndLoop() = 0;
 
   /**
@@ -104,8 +105,8 @@ protected:
   virtual double GoToPrevious(double start, double end, double currenttime) = 0;
 
 private:
-  vtkAnimationPlayer(const vtkAnimationPlayer&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkAnimationPlayer&) VTK_DELETE_FUNCTION;
+  vtkAnimationPlayer(const vtkAnimationPlayer&) = delete;
+  void operator=(const vtkAnimationPlayer&) = delete;
 
   vtkWeakPointer<vtkSMAnimationScene> AnimationScene;
   bool InPlay;

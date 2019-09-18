@@ -38,15 +38,15 @@ class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMComparativeViewProxy : public vtkS
 public:
   static vtkSMComparativeViewProxy* New();
   vtkTypeMacro(vtkSMComparativeViewProxy, vtkSMViewProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Updates the data pipelines for all visible representations.
    */
-  virtual void Update() VTK_OVERRIDE;
+  void Update() override;
 
   /**
-   * Get all the internal views. The views should only be used to be layed out
+   * Get all the internal views. The views should only be used to be laid out
    * by the GUI. It's not recommended to directly change the properties of the
    * views.
    */
@@ -61,22 +61,21 @@ public:
    * Dirty means this algorithm will execute during next update.
    * This all marks all consumers as dirty.
    */
-  virtual void MarkDirty(vtkSMProxy* modifiedProxy) VTK_OVERRIDE;
+  void MarkDirty(vtkSMProxy* modifiedProxy) override;
 
   /**
    * Overridden to forward the call to the internal root view proxy.
    */
-  virtual const char* GetRepresentationType(
-    vtkSMSourceProxy* producer, int outputPort) VTK_OVERRIDE;
+  const char* GetRepresentationType(vtkSMSourceProxy* producer, int outputPort) override;
 
   /**
    * Returns the render-window used by the root view, if any.
    */
-  virtual vtkRenderWindow* GetRenderWindow() VTK_OVERRIDE
+  vtkRenderWindow* GetRenderWindow() override
   {
     return this->GetRootView() ? this->GetRootView()->GetRenderWindow() : NULL;
   }
-  virtual vtkRenderWindowInteractor* GetInteractor() VTK_OVERRIDE
+  vtkRenderWindowInteractor* GetInteractor() override
   {
     return this->GetRootView() ? this->GetRootView()->GetInteractor() : NULL;
   }
@@ -86,31 +85,31 @@ public:
    * raise an error. Client code should set up interactor for each of the
    * internal views explicitly.
    */
-  virtual void SetupInteractor(vtkRenderWindowInteractor* iren) VTK_OVERRIDE;
+  void SetupInteractor(vtkRenderWindowInteractor* iren) override;
 
   /**
    * Overridden to call MakeRenderWindowInteractor() on each of the internal
    * views.
    */
-  virtual bool MakeRenderWindowInteractor(bool quiet = false) VTK_OVERRIDE;
+  bool MakeRenderWindowInteractor(bool quiet = false) override;
 
 protected:
   vtkSMComparativeViewProxy();
-  ~vtkSMComparativeViewProxy();
+  ~vtkSMComparativeViewProxy() override;
 
   /**
    * Overridden to do the capturing of images from each of the internal views
    * and then stitching them together.
    */
-  virtual vtkImageData* CaptureWindowInternal(int magnification) VTK_OVERRIDE;
+  vtkImageData* CaptureWindowInternal(int magX, int magY) override;
 
   void InvokeConfigureEvent();
 
-  virtual void CreateVTKObjects() VTK_OVERRIDE;
+  void CreateVTKObjects() override;
 
 private:
-  vtkSMComparativeViewProxy(const vtkSMComparativeViewProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMComparativeViewProxy&) VTK_DELETE_FUNCTION;
+  vtkSMComparativeViewProxy(const vtkSMComparativeViewProxy&) = delete;
+  void operator=(const vtkSMComparativeViewProxy&) = delete;
 };
 
 #endif

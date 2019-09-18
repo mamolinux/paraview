@@ -32,7 +32,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPVExtractComponent : public vtkDataSet
 public:
   static vtkPVExtractComponent* New();
   vtkTypeMacro(vtkPVExtractComponent, vtkDataSetAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   vtkSetMacro(InputArrayComponent, int);
   vtkGetMacro(InputArrayComponent, int);
@@ -42,19 +42,18 @@ public:
 
 protected:
   vtkPVExtractComponent();
-  ~vtkPVExtractComponent();
+  ~vtkPVExtractComponent() override;
 
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
 
   int InputArrayComponent;
   char* OutputArrayName;
 
 private:
-  vtkPVExtractComponent(const vtkPVExtractComponent&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVExtractComponent&) VTK_DELETE_FUNCTION;
+  vtkPVExtractComponent(const vtkPVExtractComponent&) = delete;
+  void operator=(const vtkPVExtractComponent&) = delete;
 };
 
 #endif

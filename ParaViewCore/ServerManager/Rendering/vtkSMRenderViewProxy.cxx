@@ -4,6 +4,7 @@
   Module:    $RCSfile$
 
   Copyright (c) Kitware, Inc.
+  Copyright (c) 2017, NVIDIA CORPORATION.
   All rights reserved.
   See Copyright.txt or http://www.paraview.org/HTML/Copyright.html for details.
 
@@ -29,12 +30,13 @@
 #include "vtkMultiProcessController.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
+#include "vtkPVArrayInformation.h"
 #include "vtkPVCompositeDataInformation.h"
 #include "vtkPVDataInformation.h"
-#include "vtkPVDisplayInformation.h"
 #include "vtkPVLastSelectionInformation.h"
 #include "vtkPVOptions.h"
 #include "vtkPVRenderView.h"
+#include "vtkPVRenderingCapabilitiesInformation.h"
 #include "vtkPVServerInformation.h"
 #include "vtkPVXMLElement.h"
 #include "vtkPointData.h"
@@ -46,6 +48,8 @@
 #include "vtkSMDataDeliveryManager.h"
 #include "vtkSMEnumerationDomain.h"
 #include "vtkSMInputProperty.h"
+#include "vtkSMMaterialLibraryProxy.h"
+#include "vtkSMOutputPort.h"
 #include "vtkSMPVRepresentationProxy.h"
 #include "vtkSMProperty.h"
 #include "vtkSMPropertyHelper.h"
@@ -192,7 +196,7 @@ void vtkSMRenderViewProxy::UpdateLOD()
 bool vtkSMRenderViewProxy::GetNeedsUpdate()
 {
   vtkPVRenderView* view = vtkPVRenderView::SafeDownCast(this->GetClientSideObject());
-  if (view->GetUseInteractiveRenderingForScreenshots())
+  if (view->GetUseInteractiveRenderingForScreenshots() && view->GetUseLODForInteractiveRender())
   {
     return this->NeedsUpdateLOD;
   }
@@ -377,8 +381,7 @@ void vtkSMRenderViewProxy::CreateVTKObjects()
   {
     vtkSMPropertyHelper(this, "StereoCapableWindow").Set(1);
     vtkSMPropertyHelper(this, "StereoRender").Set(1);
-    vtkSMEnumerationDomain* domain =
-      vtkSMEnumerationDomain::SafeDownCast(this->GetProperty("StereoType")->GetDomain("enum"));
+    auto domain = this->GetProperty("StereoType")->FindDomain<vtkSMEnumerationDomain>();
     if (domain && domain->HasEntryText(pvoptions->GetStereoType()))
     {
       vtkSMPropertyHelper(this, "StereoType")
@@ -398,13 +401,12 @@ void vtkSMRenderViewProxy::CreateVTKObjects()
   {
     // Update whether render servers can open display i.e. remote rendering is
     // possible on all processes.
-    vtkPVDisplayInformation* info = vtkPVDisplayInformation::New();
-    this->GetSession()->GatherInformation(vtkPVSession::RENDER_SERVER, info, 0);
-    if (info->GetCanOpenDisplay() == 0 || info->GetSupportsOpenGL() == 0)
+    vtkNew<vtkPVRenderingCapabilitiesInformation> info;
+    this->GetSession()->GatherInformation(vtkPVSession::RENDER_SERVER, info.Get(), 0);
+    if (!info->Supports(vtkPVRenderingCapabilitiesInformation::OPENGL))
     {
       remote_rendering_available = false;
     }
-    info->Delete();
   }
 
   // Disable remote rendering on all processes, if not available.
@@ -414,6 +416,22 @@ void vtkSMRenderViewProxy::CreateVTKObjects()
     stream << vtkClientServerStream::Invoke << VTKOBJECT(this) << "RemoteRenderingAvailableOff"
            << vtkClientServerStream::End;
     this->ExecuteStream(stream);
+  }
+
+  const bool enable_nvpipe = this->GetSession()->GetServerInformation()->GetNVPipeSupport();
+  {
+    vtkClientServerStream strm;
+    strm << vtkClientServerStream::Invoke << VTKOBJECT(this);
+    if (enable_nvpipe)
+    {
+      strm << "NVPipeAvailableOn";
+    }
+    else
+    {
+      strm << "NVPipeAvailableOff";
+    }
+    strm << vtkClientServerStream::End;
+    this->ExecuteStream(strm);
   }
 
   // Attach to the collaborative session a callback to clear the selection cache
@@ -439,6 +457,38 @@ const char* vtkSMRenderViewProxy::GetRepresentationType(vtkSMSourceProxy* produc
     return reprName;
   }
 
+  if (vtkPVXMLElement* hints = producer->GetHints())
+  {
+    // If the source has an hint as follows, then it's a text producer and must
+    // be display-able.
+    //  <Hints>
+    //    <OutputPort name="..." index="..." type="text" />
+    //  </Hints>
+    for (unsigned int cc = 0, max = hints->GetNumberOfNestedElements(); cc < max; cc++)
+    {
+      int index;
+      vtkPVXMLElement* child = hints->GetNestedElement(cc);
+      const char* childName = child->GetName();
+      const char* childType = child->GetAttribute("type");
+      if (childName && strcmp(childName, "OutputPort") == 0 &&
+        child->GetScalarAttribute("index", &index) && index == outputPort && childType)
+      {
+        if (strcmp(childType, "text") == 0)
+        {
+          return "TextSourceRepresentation";
+        }
+        else if (strcmp(childType, "progress") == 0)
+        {
+          return "ProgressBarSourceRepresentation";
+        }
+        else if (strcmp(childType, "logo") == 0)
+        {
+          return "LogoSourceRepresentation";
+        }
+      }
+    }
+  }
+
   vtkSMSessionProxyManager* pxm = this->GetSessionProxyManager();
   const char* representationsToTry[] = { "UnstructuredGridRepresentation",
     "StructuredGridRepresentation", "UniformGridRepresentation", "AMRRepresentation",
@@ -460,34 +510,26 @@ const char* vtkSMRenderViewProxy::GetRepresentationType(vtkSMSourceProxy* produc
     }
   }
 
-  if (vtkPVXMLElement* hints = producer->GetHints())
+  // check if the data type is a vtkTable with a single row and column with
+  // a vtkStringArray named "Text". If it is, we render this in a render view
+  // with the value shown in the view.
+  if (vtkSMOutputPort* port = producer->GetOutputPort(outputPort))
   {
-    // If the source has an hint as follows, then it's a text producer and must
-    // be display-able.
-    //  <Hints>
-    //    <OutputPort name="..." index="..." type="text" />
-    //  </Hints>
-    for (unsigned int cc = 0, max = hints->GetNumberOfNestedElements(); cc < max; cc++)
+    if (vtkPVDataInformation* dataInformation = port->GetDataInformation())
     {
-      int index;
-      vtkPVXMLElement* child = hints->GetNestedElement(cc);
-      const char* childName = child->GetName();
-      if (childName && strcmp(childName, "OutputPort") == 0 &&
-        child->GetScalarAttribute("index", &index) && index == outputPort &&
-        child->GetAttribute("type"))
+      if (dataInformation->GetDataSetType() == VTK_TABLE)
       {
-        if (strcmp(child->GetAttribute("type"), "text") == 0)
+        if (vtkPVArrayInformation* ai =
+              dataInformation->GetArrayInformation("Text", vtkDataObject::ROW))
         {
-          return "TextSourceRepresentation";
-        }
-        else if (strcmp(child->GetAttribute("type"), "progress") == 0)
-        {
-          return "ProgressBarSourceRepresentation";
+          if (ai->GetNumberOfComponents() == 1 && ai->GetNumberOfTuples() == 1)
+          {
+            return "TextSourceRepresentation";
+          }
         }
       }
     }
   }
-
   return NULL;
 }
 
@@ -793,6 +835,8 @@ bool vtkSMRenderViewProxy::SelectInternal(const vtkClientServerStream& csstream,
     return false;
   }
 
+  vtkScopedMonitorProgress monitorProgress(this);
+
   this->IsSelectionCached = true;
 
   // Call PreRender since Select making will cause multiple renders on the
@@ -834,7 +878,7 @@ static void vtkShrinkSelection(vtkSelection* sel)
 {
   std::map<void*, int> pixelCounts;
   unsigned int numNodes = sel->GetNumberOfNodes();
-  void* choosen = NULL;
+  void* chosen = NULL;
   int maxPixels = -1;
   for (unsigned int cc = 0; cc < numNodes; cc++)
   {
@@ -849,29 +893,29 @@ static void vtkShrinkSelection(vtkSelection* sel)
       if (pixelCounts[source] > maxPixels)
       {
         maxPixels = numPixels;
-        choosen = source;
+        chosen = source;
       }
     }
   }
 
-  std::vector<vtkSmartPointer<vtkSelectionNode> > choosenNodes;
-  if (choosen != NULL)
+  std::vector<vtkSmartPointer<vtkSelectionNode> > chosenNodes;
+  if (chosen != NULL)
   {
     for (unsigned int cc = 0; cc < numNodes; cc++)
     {
       vtkSelectionNode* node = sel->GetNode(cc);
       vtkInformation* properties = node->GetProperties();
       if (properties->Has(vtkSelectionNode::SOURCE()) &&
-        properties->Get(vtkSelectionNode::SOURCE()) == choosen)
+        properties->Get(vtkSelectionNode::SOURCE()) == chosen)
       {
-        choosenNodes.push_back(node);
+        chosenNodes.push_back(node);
       }
     }
   }
   sel->RemoveAllNodes();
-  for (unsigned int cc = 0; cc < choosenNodes.size(); cc++)
+  for (unsigned int cc = 0; cc < chosenNodes.size(); cc++)
   {
-    sel->AddNode(choosenNodes[cc]);
+    sel->AddNode(chosenNodes[cc]);
   }
 }
 }
@@ -915,6 +959,9 @@ bool vtkSMRenderViewProxy::ComputeVisibleScalarRange(
                   "unsupported.");
     return false;
   }
+
+  vtkScopedMonitorProgress monitorProgress(this);
+
   bool multiple_selections = true;
 
   range[0] = VTK_DOUBLE_MAX;
@@ -1004,6 +1051,8 @@ bool vtkSMRenderViewProxy::SelectFrustumInternal(const int region[4],
   vtkCollection* selectedRepresentations, vtkCollection* selectionSources, bool multiple_selections,
   int fieldAssociation)
 {
+  vtkScopedMonitorProgress monitorProgress(this);
+
   // Simply stealing old code for now. This code have many coding style
   // violations and seems too long for what it does. At some point we'll check
   // it out.
@@ -1193,17 +1242,6 @@ int vtkSMRenderViewProxy::GetValueRenderingMode()
 void vtkSMRenderViewProxy::SetValueRenderingMode(int mode)
 {
   vtkSMPropertyHelper(this, "ValueRenderingMode").Set(mode);
-}
-
-//----------------------------------------------------------------------------
-double vtkSMRenderViewProxy::GetZBufferValue(int x, int y)
-{
-  this->Session->Activate();
-  vtkPVRenderView* rv = vtkPVRenderView::SafeDownCast(this->GetClientSideObject());
-  double result = rv ? rv->GetZbufferDataAtPoint(x, y) : 1.0;
-  this->Session->DeActivate();
-
-  return result;
 }
 
 //----------------------------------------------------------------------------

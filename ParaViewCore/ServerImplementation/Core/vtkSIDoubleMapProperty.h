@@ -30,22 +30,22 @@ class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSIDoubleMapProperty : public vtkSI
 public:
   static vtkSIDoubleMapProperty* New();
   vtkTypeMacro(vtkSIDoubleMapProperty, vtkSIProperty);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   vtkGetStringMacro(CleanCommand) vtkSetStringMacro(CleanCommand)
 
     protected : vtkSIDoubleMapProperty();
-  ~vtkSIDoubleMapProperty();
+  ~vtkSIDoubleMapProperty() override;
 
-  virtual bool Push(vtkSMMessage*, int) VTK_OVERRIDE;
-  virtual bool ReadXMLAttributes(vtkSIProxy* parent, vtkPVXMLElement* element) VTK_OVERRIDE;
+  bool Push(vtkSMMessage*, int) override;
+  bool ReadXMLAttributes(vtkSIProxy* parent, vtkPVXMLElement* element) override;
 
   unsigned int NumberOfComponents;
   char* CleanCommand;
 
 private:
-  vtkSIDoubleMapProperty(const vtkSIDoubleMapProperty&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSIDoubleMapProperty&) VTK_DELETE_FUNCTION;
+  vtkSIDoubleMapProperty(const vtkSIDoubleMapProperty&) = delete;
+  void operator=(const vtkSIDoubleMapProperty&) = delete;
 };
 
 #endif

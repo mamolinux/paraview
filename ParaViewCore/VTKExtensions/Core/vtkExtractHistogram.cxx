@@ -62,6 +62,7 @@ vtkExtractHistogram::vtkExtractHistogram()
     0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS_THEN_CELLS, vtkDataSetAttributes::SCALARS);
   this->Internal = new vtkEHInternals;
   this->CalculateAverages = 0;
+  this->CenterBinsAroundMinAndMax = false;
   this->UseCustomBinRanges = false;
   this->CustomBinRanges[0] = 0;
   this->CustomBinRanges[1] = 100;
@@ -80,7 +81,8 @@ void vtkExtractHistogram::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Component: " << this->Component << "\n";
   os << indent << "BinCount: " << this->BinCount << "\n";
-  os << indent << "UseCustomBinRanges: " << this->UseCustomBinRanges << endl;
+  os << indent << "CenterBinsAroundMinAndMax: " << this->CenterBinsAroundMinAndMax << "\n";
+  os << indent << "UseCustomBinRanges: " << this->UseCustomBinRanges << "\n";
   os << indent << "CustomBinRanges: " << this->CustomBinRanges[0] << ", "
      << this->CustomBinRanges[1] << endl;
 }
@@ -158,11 +160,19 @@ bool vtkExtractHistogram::GetInputArrayRange(vtkInformationVector** inputVector,
       vtkDataObject* dObj = cdit->GetCurrentDataObject();
       vtkDataArray* data_array = this->GetInputArrayToProcess(0, dObj);
       if (data_array && this->Component >= 0 &&
-        this->Component < data_array->GetNumberOfComponents())
+        this->Component <= data_array->GetNumberOfComponents())
       {
         foundone = true;
         double tRange[2];
-        data_array->GetRange(tRange, this->Component);
+        if (this->Component == data_array->GetNumberOfComponents())
+        {
+          // magnitude
+          data_array->GetRange(tRange, -1);
+        }
+        else
+        {
+          data_array->GetRange(tRange, this->Component);
+        }
         range[0] = (tRange[0] < range[0]) ? tRange[0] : range[0];
         range[1] = (tRange[1] > range[1]) ? tRange[1] : range[1];
       }
@@ -184,12 +194,20 @@ bool vtkExtractHistogram::GetInputArrayRange(vtkInformationVector** inputVector,
     }
     // If the requested component is out-of-range for the input, we return an
     // empty dataset
-    if (this->Component < 0 && this->Component >= data_array->GetNumberOfComponents())
+    if (this->Component < 0 && this->Component > data_array->GetNumberOfComponents())
     {
       vtkWarningMacro("Requested component " << this->Component << " is not available.");
       return false;
     }
-    data_array->GetRange(range, this->Component);
+    if (this->Component == data_array->GetNumberOfComponents())
+    {
+      // magnitude
+      data_array->GetRange(range, -1);
+    }
+    else
+    {
+      data_array->GetRange(range, this->Component);
+    }
   }
 
   return true;
@@ -248,11 +266,13 @@ void vtkExtractHistogram::FillBinExtents(vtkDoubleArray* bin_extents, double min
 
   bin_extents->SetNumberOfComponents(1);
   bin_extents->SetNumberOfTuples(this->BinCount);
-  double bin_delta = (max - min) / this->BinCount;
+  double bin_delta =
+    (max - min) / (this->CenterBinsAroundMinAndMax ? (this->BinCount - 1) : this->BinCount);
   double half_delta = bin_delta / 2.0;
   for (int i = 0; i < this->BinCount; ++i)
   {
-    bin_extents->SetValue(i, min + (i * bin_delta) + half_delta);
+    bin_extents->SetValue(
+      i, min + (i * bin_delta) + (this->CenterBinsAroundMinAndMax ? 0. : half_delta));
   }
 }
 
@@ -270,21 +290,42 @@ void vtkExtractHistogram::BinAnArray(
   // If the requested component is out-of-range for the input,
   // the bin_values will be 0, so no need to do any actual counting.
   if (data_array == NULL || this->Component < 0 ||
-    this->Component >= data_array->GetNumberOfComponents())
+    this->Component > data_array->GetNumberOfComponents())
   {
     return;
   }
 
   int num_of_tuples = data_array->GetNumberOfTuples();
-  double bin_delta = (max - min) / this->BinCount;
+  double bin_delta =
+    (max - min) / (this->CenterBinsAroundMinAndMax ? (this->BinCount - 1) : this->BinCount);
+  double half_delta = bin_delta / 2.0;
+
   for (int i = 0; i != num_of_tuples; ++i)
   {
     if (i % 1000 == 0)
     {
       this->UpdateProgress(0.10 + 0.90 * i / num_of_tuples);
     }
-    const double value = data_array->GetComponent(i, this->Component);
-    int index = static_cast<int>((value - min) / bin_delta);
+    double value;
+    // if component is equal to the number of components, then the magnitude was requested.
+    if (this->Component == data_array->GetNumberOfComponents())
+    {
+      value = 0;
+      double comp;
+      for (int j = 0; j < data_array->GetNumberOfComponents(); ++j)
+      {
+        comp = data_array->GetComponent(i, j);
+        value += comp * comp;
+      }
+      value = sqrt(value);
+    }
+    else
+    {
+      value = data_array->GetComponent(i, this->Component);
+    }
+    int index = static_cast<int>(
+      (value - min + (this->CenterBinsAroundMinAndMax ? half_delta : 0.)) / bin_delta);
+
     // If the value is equal to max, include it in the last bin.
     index = ::vtkExtractHistogramClamp(index, 0, this->BinCount - 1);
     bin_values->SetValue(index, bin_values->GetValue(index) + 1);

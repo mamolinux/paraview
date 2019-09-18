@@ -2,14 +2,17 @@
 
 #include "vtkActor.h"
 #include "vtkAlgorithmOutput.h"
+#include "vtkCompositeDataIterator.h"
 #include "vtkCompositeDataSet.h"
-#include "vtkCompositeDataToUnstructuredGridFilter.h"
 #include "vtkDataSet.h"
 #include "vtkFloatArray.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
+#include "vtkLogger.h"
 #include "vtkMaskPoints.h"
+#include "vtkMath.h"
 #include "vtkMatrix4x4.h"
+#include "vtkMultiBlockDataSet.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
 #include "vtkPVRenderView.h"
@@ -18,65 +21,22 @@
 #include "vtkPointGaussianMapper.h"
 #include "vtkProperty.h"
 #include "vtkRenderer.h"
-#include "vtkUnstructuredGrid.h"
 
 vtkStandardNewMacro(vtkPointGaussianRepresentation)
 
-  namespace
-{
-  std::vector<std::string> presetShaderStrings;
-
-  void InitializeShaderPresets()
-  {
-    presetShaderStrings.resize(vtkPointGaussianRepresentation::NUMBER_OF_PRESETS);
-    presetShaderStrings[vtkPointGaussianRepresentation::GAUSSIAN_BLUR] = "";
-    presetShaderStrings[vtkPointGaussianRepresentation::SPHERE] =
-      "//VTK::Color::Impl\n"
-      "float dist = dot(offsetVCVSOutput.xy,offsetVCVSOutput.xy);\n"
-      "if (dist > 1.0) {\n"
-      "  discard;\n"
-      "} else {\n"
-      "  float scale = (1.0 - dist);\n"
-      "  ambientColor *= scale;\n"
-      "  diffuseColor *= scale;\n"
-      "}\n";
-    presetShaderStrings[vtkPointGaussianRepresentation::BLACK_EDGED_CIRCLE] =
-      "//VTK::Color::Impl\n"
-      "float dist = dot(offsetVCVSOutput.xy,offsetVCVSOutput.xy);\n"
-      "if (dist > 1.0) {\n"
-      "  discard;\n"
-      "} else if (dist > 0.8) {\n"
-      "  ambientColor = vec3(0.0, 0.0, 0.0);\n"
-      "  diffuseColor = vec3(0.0, 0.0, 0.0);\n"
-      "}\n";
-    presetShaderStrings[vtkPointGaussianRepresentation::PLAIN_CIRCLE] =
-      "//VTK::Color::Impl\n"
-      "float dist = dot(offsetVCVSOutput.xy,offsetVCVSOutput.xy);\n"
-      "if (dist > 1.0) {\n"
-      "  discard;\n"
-      "};\n";
-    presetShaderStrings[vtkPointGaussianRepresentation::TRIANGLE] = "//VTK::Color::Impl\n";
-    presetShaderStrings[vtkPointGaussianRepresentation::SQUARE_OUTLINE] =
-      "//VTK::Color::Impl\n"
-      "if (abs(offsetVCVSOutput.x) > 2.2 || abs(offsetVCVSOutput.y) > 2.2) {\n"
-      "  discard;\n"
-      "}\n"
-      "if (abs(offsetVCVSOutput.x) < 1.5 && abs(offsetVCVSOutput.y) < 1.5) {\n"
-      "  discard;\n"
-      "}\n";
-  }
-}
-
-//----------------------------------------------------------------------------
-vtkPointGaussianRepresentation::vtkPointGaussianRepresentation()
+  //----------------------------------------------------------------------------
+  vtkPointGaussianRepresentation::vtkPointGaussianRepresentation()
 {
   this->Mapper = vtkSmartPointer<vtkPointGaussianMapper>::New();
   this->Actor = vtkSmartPointer<vtkActor>::New();
   this->Actor->SetMapper(this->Mapper);
   this->ScaleByArray = false;
   this->LastScaleArray = NULL;
+  this->LastScaleArrayComponent = 0;
   this->OpacityByArray = false;
   this->LastOpacityArray = NULL;
+  this->UseScaleFunction = true;
+  this->SelectedPreset = vtkPointGaussianRepresentation::GAUSSIAN_BLUR;
   InitializeShaderPresets();
 }
 
@@ -85,6 +45,72 @@ vtkPointGaussianRepresentation::~vtkPointGaussianRepresentation()
 {
   this->SetLastScaleArray(NULL);
   this->SetLastOpacityArray(NULL);
+}
+
+//----------------------------------------------------------------------------
+void vtkPointGaussianRepresentation::InitializeShaderPresets()
+{
+  this->PresetShaderStrings.resize(vtkPointGaussianRepresentation::NUMBER_OF_PRESETS);
+  this->PresetShaderScales.resize(vtkPointGaussianRepresentation::NUMBER_OF_PRESETS);
+
+  this->PresetShaderStrings[vtkPointGaussianRepresentation::GAUSSIAN_BLUR] = "";
+  this->PresetShaderScales[vtkPointGaussianRepresentation::GAUSSIAN_BLUR] = 3.0;
+
+  this->PresetShaderStrings[vtkPointGaussianRepresentation::SPHERE] =
+    "//VTK::Color::Impl\n"
+    "float dist = dot(offsetVCVSOutput.xy,offsetVCVSOutput.xy);\n"
+    "if (dist > 1.0) {\n"
+    "  discard;\n"
+    "} else {\n"
+    "  float scale = (1.0 - dist);\n"
+    "  ambientColor *= scale;\n"
+    "  diffuseColor *= scale;\n"
+    "}\n";
+  this->PresetShaderScales[vtkPointGaussianRepresentation::SPHERE] = 1.0;
+
+  this->PresetShaderStrings[vtkPointGaussianRepresentation::BLACK_EDGED_CIRCLE] =
+    "//VTK::Color::Impl\n"
+    "float dist = dot(offsetVCVSOutput.xy,offsetVCVSOutput.xy);\n"
+    "if (dist > 1.0) {\n"
+    "  discard;\n"
+    "} else if (dist > 0.8) {\n"
+    "  ambientColor = vec3(0.0, 0.0, 0.0);\n"
+    "  diffuseColor = vec3(0.0, 0.0, 0.0);\n"
+    "}\n";
+  this->PresetShaderScales[vtkPointGaussianRepresentation::BLACK_EDGED_CIRCLE] = 1.0;
+
+  this->PresetShaderStrings[vtkPointGaussianRepresentation::PLAIN_CIRCLE] =
+    "//VTK::Color::Impl\n"
+    "float dist = dot(offsetVCVSOutput.xy,offsetVCVSOutput.xy);\n"
+    "if (dist > 1.0) {\n"
+    "  discard;\n"
+    "};\n";
+  this->PresetShaderScales[vtkPointGaussianRepresentation::PLAIN_CIRCLE] = 1.0;
+
+  this->PresetShaderStrings[vtkPointGaussianRepresentation::TRIANGLE] = "//VTK::Color::Impl\n";
+  this->PresetShaderScales[vtkPointGaussianRepresentation::TRIANGLE] = 1.0;
+
+  this->PresetShaderStrings[vtkPointGaussianRepresentation::SQUARE_OUTLINE] =
+    "//VTK::Color::Impl\n"
+    "if (abs(offsetVCVSOutput.x) > 2.2 || abs(offsetVCVSOutput.y) > 2.2) {\n"
+    "  discard;\n"
+    "}\n"
+    "if (abs(offsetVCVSOutput.x) < 1.5 && abs(offsetVCVSOutput.y) < 1.5) {\n"
+    "  discard;\n"
+    "}\n";
+  this->PresetShaderScales[vtkPointGaussianRepresentation::SQUARE_OUTLINE] = 3.0;
+
+  this->PresetShaderStrings[vtkPointGaussianRepresentation::CUSTOM] =
+    "//VTK::Color::Impl\n"
+    "float dist2 = dot(offsetVCVSOutput.xy,offsetVCVSOutput.xy);\n"
+    "if (dist2 > 9.0) {\n"
+    "  discard;\n"
+    "}\n"
+    "float gaussian = exp(-0.5*dist2);\n"
+    "opacity = opacity*gaussian;\n";
+
+  this->PresetShaderStrings[vtkPointGaussianRepresentation::CUSTOM] = "//VTK::Color::Impl\n";
+  this->PresetShaderScales[vtkPointGaussianRepresentation::CUSTOM] = 1.0;
 }
 
 //----------------------------------------------------------------------------
@@ -102,6 +128,7 @@ bool vtkPointGaussianRepresentation::AddToView(vtkView* view)
   if (rview)
   {
     rview->GetRenderer()->AddActor(this->Actor);
+    rview->RegisterPropForHardwareSelection(this, this->Actor);
     return this->Superclass::AddToView(view);
   }
   return false;
@@ -165,38 +192,63 @@ int vtkPointGaussianRepresentation::RequestData(
   vtkInformation* request, vtkInformationVector** inputVector, vtkInformationVector* outputVector)
 {
   vtkSmartPointer<vtkDataSet> input = vtkDataSet::GetData(inputVector[0]);
-  vtkPolyData* inputPolyData = vtkPolyData::SafeDownCast(input);
   vtkCompositeDataSet* compositeInput = vtkCompositeDataSet::GetData(inputVector[0], 0);
   this->ProcessedData = NULL;
-  if (inputPolyData)
+  if (input)
   {
-    this->ProcessedData = inputPolyData;
-  }
-  else if (compositeInput)
-  {
-    vtkNew<vtkCompositeDataToUnstructuredGridFilter> merge;
-    merge->SetInputData(compositeInput);
-    merge->Update();
-    input = merge->GetOutput();
-  }
-
-  // The mapper underneath expect only PolyData
-  // Apply conversion - We do not need vertex list as we
-  // use all the points in that use case
-  if (this->ProcessedData == NULL && input != NULL)
-  {
+    // The mapper underneath expects only vtkPolyData or vtkCompositeDataSet,
+    // so convert to a vtkCompositeDataSet consisting of one vtkPolyData child.
+    // Turn off GenerateVertices to ensure all points are drawn.
     vtkNew<vtkMaskPoints> unstructuredToPolyData;
     unstructuredToPolyData->SetInputData(input);
     unstructuredToPolyData->SetMaximumNumberOfPoints(input->GetNumberOfPoints());
     unstructuredToPolyData->GenerateVerticesOff();
     unstructuredToPolyData->SetOnRatio(1);
     unstructuredToPolyData->Update();
-    this->ProcessedData = unstructuredToPolyData->GetOutput();
+
+    vtkNew<vtkPolyData> clone;
+    clone->ShallowCopy(unstructuredToPolyData->GetOutput());
+
+    auto outputMB = vtkSmartPointer<vtkMultiBlockDataSet>::New();
+    outputMB->SetBlock(0, clone);
+    this->ProcessedData = outputMB;
+  }
+  else if (compositeInput)
+  {
+    // make sure all block of the composite dataset are polydata
+    vtkCompositeDataSet* compositeData = compositeInput->NewInstance();
+    this->ProcessedData.TakeReference(compositeData);
+    compositeData->CopyStructure(compositeInput);
+    vtkSmartPointer<vtkCompositeDataIterator> iter;
+    iter.TakeReference(compositeInput->NewIterator());
+    for (iter->InitTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextItem())
+    {
+      vtkDataSet* ds = vtkDataSet::SafeDownCast(iter->GetCurrentDataObject());
+      vtkPolyData* pd = vtkPolyData::SafeDownCast(ds);
+      if (pd)
+      {
+        compositeData->SetDataSet(iter, pd);
+      }
+      else if (ds && ds->GetNumberOfPoints() > 0)
+      {
+        // The mapper underneath expects only vtkPolyData or vtkCompositeDataSet,
+        // so convert to a vtkCompositeDataSet consisting of one vtkPolyData child.
+        // Turn off GenerateVertices to ensure all points are drawn.
+        vtkNew<vtkMaskPoints> unstructuredToPolyData;
+        unstructuredToPolyData->SetInputData(ds);
+        unstructuredToPolyData->SetMaximumNumberOfPoints(ds->GetNumberOfPoints());
+        unstructuredToPolyData->GenerateVerticesOff();
+        unstructuredToPolyData->SetOnRatio(1);
+        unstructuredToPolyData->Update();
+        compositeData->SetDataSet(iter, unstructuredToPolyData->GetOutput());
+      }
+    }
   }
 
+  // Create a vtkMultiBlockDataSet on the client to match what is delivered by the server
   if (this->ProcessedData == NULL)
   {
-    this->ProcessedData = vtkSmartPointer<vtkPolyData>::New();
+    this->ProcessedData = vtkSmartPointer<vtkMultiBlockDataSet>::New();
   }
 
   return this->Superclass::RequestData(request, inputVector, outputVector);
@@ -217,12 +269,22 @@ int vtkPointGaussianRepresentation::ProcessViewRequest(
   if (request_type == vtkPVView::REQUEST_UPDATE())
   {
     double bounds[6] = { 0, 0, 0, 0, 0, 0 };
+
     // Standard representation stuff, first.
     // 1. Provide the data being rendered.
     if (this->ProcessedData)
     {
+      vtkCompositeDataSet* cd = vtkCompositeDataSet::SafeDownCast(this->ProcessedData);
+      if (cd)
+      {
+        cd->GetBounds(bounds);
+      }
+      else
+      {
+        vtkMath::UninitializeBounds(bounds);
+      }
+
       vtkPVRenderView::SetPiece(inInfo, this, this->ProcessedData);
-      this->ProcessedData->GetBounds(bounds);
     }
 
     // 2. Provide the bounds.
@@ -286,13 +348,32 @@ void vtkPointGaussianRepresentation::SetLookupTable(vtkScalarsToColors* lut)
 //----------------------------------------------------------------------------
 void vtkPointGaussianRepresentation::SetCustomShader(const char* shaderString)
 {
-  this->Mapper->SetSplatShaderCode(shaderString);
+  this->PresetShaderStrings[vtkPointGaussianRepresentation::CUSTOM] = shaderString;
+  if (this->SelectedPreset == vtkPointGaussianRepresentation::CUSTOM)
+  {
+    this->Mapper->SetSplatShaderCode(this->PresetShaderStrings[this->SelectedPreset].c_str());
+  }
+}
+
+//----------------------------------------------------------------------------
+void vtkPointGaussianRepresentation::SetCustomTriangleScale(double scale)
+{
+  this->PresetShaderScales[vtkPointGaussianRepresentation::CUSTOM] = scale;
+  if (this->SelectedPreset == vtkPointGaussianRepresentation::CUSTOM)
+  {
+    this->Mapper->SetTriangleScale(this->PresetShaderScales[this->SelectedPreset]);
+  }
 }
 
 //----------------------------------------------------------------------------
 void vtkPointGaussianRepresentation::SelectShaderPreset(int preset)
 {
-  this->SetCustomShader(presetShaderStrings[preset].c_str());
+  if (preset != this->SelectedPreset)
+  {
+    this->SelectedPreset = preset;
+    this->Mapper->SetSplatShaderCode(this->PresetShaderStrings[preset].c_str());
+    this->Mapper->SetTriangleScale(this->PresetShaderScales[preset]);
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -309,13 +390,36 @@ void vtkPointGaussianRepresentation::SetScaleByArray(bool newVal)
     this->ScaleByArray = newVal;
     this->Modified();
     this->Mapper->SetScaleArray(this->ScaleByArray ? this->LastScaleArray : NULL);
+    this->Mapper->SetScaleArrayComponent(this->ScaleByArray ? this->LastScaleArrayComponent : 0);
+  }
+}
+
+//----------------------------------------------------------------------------
+void vtkPointGaussianRepresentation::SetUseScaleFunction(bool enable)
+{
+  if (this->UseScaleFunction != enable)
+  {
+    this->UseScaleFunction = enable;
+    this->Modified();
+    this->UpdateMapperScaleFunction();
   }
 }
 
 //----------------------------------------------------------------------------
 void vtkPointGaussianRepresentation::SetScaleTransferFunction(vtkPiecewiseFunction* pwf)
 {
-  this->Mapper->SetScaleFunction(pwf);
+  if (this->ScaleFunction.Get() != pwf)
+  {
+    this->ScaleFunction = pwf;
+    this->Modified();
+    this->UpdateMapperScaleFunction();
+  }
+}
+
+//----------------------------------------------------------------------------
+void vtkPointGaussianRepresentation::UpdateMapperScaleFunction()
+{
+  this->Mapper->SetScaleFunction(this->UseScaleFunction ? this->ScaleFunction : nullptr);
 }
 
 //----------------------------------------------------------------------------
@@ -326,6 +430,13 @@ void vtkPointGaussianRepresentation::SelectScaleArray(int, int, int, int, const 
 }
 
 //----------------------------------------------------------------------------
+void vtkPointGaussianRepresentation::SelectScaleArrayComponent(int component)
+{
+  this->LastScaleArrayComponent = component;
+  this->Mapper->SetScaleArrayComponent(this->ScaleByArray ? component : 0);
+}
+
+//----------------------------------------------------------------------------
 void vtkPointGaussianRepresentation::SetOpacityByArray(bool newVal)
 {
   if (this->OpacityByArray != newVal)
@@ -333,6 +444,8 @@ void vtkPointGaussianRepresentation::SetOpacityByArray(bool newVal)
     this->OpacityByArray = newVal;
     this->Modified();
     this->Mapper->SetOpacityArray(this->OpacityByArray ? this->LastOpacityArray : NULL);
+    this->Mapper->SetOpacityArrayComponent(
+      this->OpacityByArray ? this->LastOpacityArrayComponent : 0);
   }
 }
 
@@ -347,6 +460,13 @@ void vtkPointGaussianRepresentation::SelectOpacityArray(int, int, int, int, cons
 {
   this->SetLastOpacityArray(name);
   this->Mapper->SetOpacityArray(this->OpacityByArray ? name : NULL);
+}
+
+//----------------------------------------------------------------------------
+void vtkPointGaussianRepresentation::SelectOpacityArrayComponent(int component)
+{
+  this->LastOpacityArrayComponent = component;
+  this->Mapper->SetOpacityArrayComponent(this->OpacityByArray ? component : 0);
 }
 
 //----------------------------------------------------------------------------
@@ -375,7 +495,6 @@ vtkForwardActorCallMacro3Args(SetScale, double);
 
 vtkForwardActorCallMacro(SetPickable, value, int);
 
-vtkForwardPropertyCallMacro3Args(SetColor, double);
 vtkForwardPropertyCallMacro3Args(SetAmbientColor, double);
 vtkForwardPropertyCallMacro3Args(SetDiffuseColor, double);
 vtkForwardPropertyCallMacro3Args(SetSpecularColor, double);

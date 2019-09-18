@@ -33,7 +33,7 @@ class VTKPVCLIENTSERVERCORECORE_EXPORT vtkNetworkAccessManager : public vtkObjec
 {
 public:
   vtkTypeMacro(vtkNetworkAccessManager, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Creates a new connection given the url.
@@ -86,13 +86,23 @@ public:
    */
   virtual bool GetPendingConnectionsPresent() = 0;
 
+  /**
+   * Enable/disable further connections for given port.
+   */
+  virtual void DisableFurtherConnections(int port, bool disable) = 0;
+
+  /**
+   * Returns true if the last check of connect ids was wrong.
+   */
+  virtual bool GetWrongConnectID() = 0;
+
 protected:
   vtkNetworkAccessManager();
-  ~vtkNetworkAccessManager();
+  ~vtkNetworkAccessManager() override;
 
 private:
-  vtkNetworkAccessManager(const vtkNetworkAccessManager&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkNetworkAccessManager&) VTK_DELETE_FUNCTION;
+  vtkNetworkAccessManager(const vtkNetworkAccessManager&) = delete;
+  void operator=(const vtkNetworkAccessManager&) = delete;
 };
 
 #endif

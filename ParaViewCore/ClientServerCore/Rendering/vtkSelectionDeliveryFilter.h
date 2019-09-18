@@ -36,22 +36,22 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkSelectionDeliveryFilter
 public:
   static vtkSelectionDeliveryFilter* New();
   vtkTypeMacro(vtkSelectionDeliveryFilter, vtkSelectionAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
 protected:
   vtkSelectionDeliveryFilter();
-  ~vtkSelectionDeliveryFilter();
+  ~vtkSelectionDeliveryFilter() override;
 
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
-  virtual int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
+  int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   vtkReductionFilter* ReductionFilter;
   vtkClientServerMoveData* DeliveryFilter;
 
 private:
-  vtkSelectionDeliveryFilter(const vtkSelectionDeliveryFilter&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSelectionDeliveryFilter&) VTK_DELETE_FUNCTION;
+  vtkSelectionDeliveryFilter(const vtkSelectionDeliveryFilter&) = delete;
+  void operator=(const vtkSelectionDeliveryFilter&) = delete;
 };
 
 #endif

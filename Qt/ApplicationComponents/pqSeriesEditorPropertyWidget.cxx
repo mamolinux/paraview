@@ -57,6 +57,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QSortFilterProxyModel>
 #include <QVector>
 
+#include <cassert>
+
 //=============================================================================
 // QAbstractTableModel for showing the series properties. Since series
 // properties are specified on several different vtkSMProperty instances on the
@@ -109,7 +111,7 @@ public:
     this->Visibilities.push_back(QPair<QString, bool>("Alpha", true));
     this->Visibilities.push_back(QPair<QString, bool>("Beta", false));
   }
-  virtual ~pqSeriesParametersModel() {}
+  ~pqSeriesParametersModel() override {}
   void setWidget(QWidget* wdg) { this->Widget = wdg; }
   void setVisibilityDomain(vtkSMChartSeriesSelectionDomain* domain) { this->Domain = domain; }
   void domainChanged()
@@ -128,7 +130,7 @@ public:
 
   /// Drag/drop of rows is enabled for cases were the series ordering is
   /// relevant e.g. parallel coordinates/scatter plot matrix.
-  virtual Qt::ItemFlags flags(const QModelIndex& idx) const
+  Qt::ItemFlags flags(const QModelIndex& idx) const override
   {
     Qt::ItemFlags value = this->Superclass::flags(idx);
     if (this->SupportsReorder)
@@ -152,20 +154,20 @@ public:
     return value;
   }
 
-  virtual int rowCount(const QModelIndex& idx = QModelIndex()) const
+  int rowCount(const QModelIndex& idx = QModelIndex()) const override
   {
     return idx.isValid() ? 0 : this->Visibilities.size();
   }
 
-  virtual int columnCount(const QModelIndex& idx = QModelIndex()) const
+  int columnCount(const QModelIndex& idx = QModelIndex()) const override
   {
     Q_UNUSED(idx);
     return 3;
   }
 
-  virtual QVariant data(const QModelIndex& idx, int role = Qt::DisplayRole) const
+  QVariant data(const QModelIndex& idx, int role = Qt::DisplayRole) const override
   {
-    Q_ASSERT(idx.row() < this->Visibilities.size());
+    assert(idx.row() < this->Visibilities.size());
 #ifndef __APPLE__
     // On OSX, the default row-size ends up being reasonable. Hence, don't override it on OsX.
     if (role == Qt::SizeHintRole)
@@ -235,19 +237,19 @@ public:
     return QVariant();
   }
 
-  virtual bool setData(const QModelIndex& idx, const QVariant& value, int role = Qt::EditRole)
+  bool setData(const QModelIndex& idx, const QVariant& value, int role = Qt::EditRole) override
   {
     if (idx.column() == VISIBILITY && role == Qt::CheckStateRole)
     {
       bool checkState = (value.toInt() == Qt::Checked);
-      Q_ASSERT(idx.row() < this->Visibilities.size());
+      assert(idx.row() < this->Visibilities.size());
       this->Visibilities[idx.row()].second = checkState;
       emit this->dataChanged(idx, idx);
       return true;
     }
     else if (idx.column() == COLOR && role == Qt::EditRole)
     {
-      Q_ASSERT(idx.row() < this->Visibilities.size());
+      assert(idx.row() < this->Visibilities.size());
       if (value.canConvert(QVariant::Color))
       {
         this->Colors[this->Visibilities[idx.row()].first] = value.value<QColor>();
@@ -257,7 +259,7 @@ public:
     }
     else if (idx.column() == LABEL && role == Qt::EditRole)
     {
-      Q_ASSERT(idx.row() < this->Visibilities.size());
+      assert(idx.row() < this->Visibilities.size());
       this->Labels[this->Visibilities[idx.row()].first] = value.toString();
       emit this->dataChanged(idx, idx);
       return true;
@@ -265,7 +267,7 @@ public:
     return false;
   }
 
-  QVariant headerData(int section, Qt::Orientation orientation, int role) const
+  QVariant headerData(int section, Qt::Orientation orientation, int role) const override
   {
     if (orientation == Qt::Horizontal && (role == Qt::DisplayRole || role == Qt::ToolTipRole))
     {
@@ -365,13 +367,13 @@ public:
   }
 
   //--------- Drag-N-Drop support when enabled --------
-  Qt::DropActions supportedDropActions() const
+  Qt::DropActions supportedDropActions() const override
   {
     return this->SupportsReorder ? (Qt::CopyAction | Qt::MoveAction)
                                  : this->Superclass::supportedDropActions();
   }
 
-  QStringList mimeTypes() const
+  QStringList mimeTypes() const override
   {
     if (this->SupportsReorder)
     {
@@ -383,7 +385,7 @@ public:
     return this->Superclass::mimeTypes();
   }
 
-  QMimeData* mimeData(const QModelIndexList& indexes) const
+  QMimeData* mimeData(const QModelIndexList& indexes) const override
   {
     if (!this->SupportsReorder)
     {
@@ -411,7 +413,7 @@ public:
   }
 
   bool dropMimeData(const QMimeData* mime_data, Qt::DropAction action, int row, int column,
-    const QModelIndex& parentIdx)
+    const QModelIndex& parentIdx) override
   {
     if (!this->SupportsReorder)
     {
@@ -609,8 +611,9 @@ pqSeriesEditorPropertyWidget::pqSeriesEditorPropertyWidget(
 
   this->addPropertyLink(this, "seriesVisibility", SIGNAL(seriesVisibilityChanged()),
     smgroup->GetProperty("SeriesVisibility"));
-  this->Internals->Model.setVisibilityDomain(vtkSMChartSeriesSelectionDomain::SafeDownCast(
-    smgroup->GetProperty("SeriesVisibility")->FindDomain("vtkSMChartSeriesSelectionDomain")));
+  this->Internals->Model.setVisibilityDomain(
+    smgroup->GetProperty("SeriesVisibility")->FindDomain<vtkSMChartSeriesSelectionDomain>());
+  this->Internals->Ui.SeriesTable->sortByColumn(0, Qt::AscendingOrder);
 
   this->Internals->VTKConnector->Connect(smgroup->GetProperty("SeriesVisibility"),
     vtkCommand::DomainModifiedEvent, this, SLOT(domainModified(vtkObject*)));
@@ -957,7 +960,7 @@ void pqSeriesEditorPropertyWidget::savePropertiesWidgets()
   pqSeriesParametersModel& model = this->Internals->Model;
 
   QWidget* senderWidget = qobject_cast<QWidget*>(this->sender());
-  Q_ASSERT(senderWidget);
+  assert(senderWidget);
 
   QModelIndexList selectedIndexes = ui.SeriesTable->selectionModel()->selectedIndexes();
   foreach (QModelIndex selIdx, selectedIndexes)
@@ -1002,4 +1005,7 @@ void pqSeriesEditorPropertyWidget::domainModified(vtkObject*)
   // Trigger dataChanged() signals on the model so that the list refreshes to
   // hide series that are no longer in domain.
   this->Internals->Model.domainChanged();
+
+  // Sort the table
+  this->Internals->Ui.SeriesTable->sortByColumn(0, Qt::AscendingOrder);
 }

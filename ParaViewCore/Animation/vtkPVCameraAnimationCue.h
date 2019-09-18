@@ -35,7 +35,7 @@ class VTKPVANIMATION_EXPORT vtkPVCameraAnimationCue : public vtkPVKeyFrameAnimat
 public:
   static vtkPVCameraAnimationCue* New();
   vtkTypeMacro(vtkPVCameraAnimationCue, vtkPVKeyFrameAnimationCue);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -63,23 +63,23 @@ public:
   void SetTimeKeeper(vtkSMProxy*);
   //@}
 
-  virtual void BeginUpdateAnimationValues() VTK_OVERRIDE {}
-  virtual void SetAnimationValue(int, double) VTK_OVERRIDE {}
-  virtual void EndUpdateAnimationValues() VTK_OVERRIDE;
+  void BeginUpdateAnimationValues() override {}
+  void SetAnimationValue(int, double) override {}
+  void EndUpdateAnimationValues() override;
 
   void SetDataSourceProxy(vtkSMProxy* dataSourceProxy);
 
 protected:
   vtkPVCameraAnimationCue();
-  ~vtkPVCameraAnimationCue();
+  ~vtkPVCameraAnimationCue() override;
 
   vtkPVRenderView* View;
   vtkSMProxy* DataSourceProxy;
   vtkSMProxy* TimeKeeper;
 
 private:
-  vtkPVCameraAnimationCue(const vtkPVCameraAnimationCue&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVCameraAnimationCue&) VTK_DELETE_FUNCTION;
+  vtkPVCameraAnimationCue(const vtkPVCameraAnimationCue&) = delete;
+  void operator=(const vtkPVCameraAnimationCue&) = delete;
 };
 
 #endif

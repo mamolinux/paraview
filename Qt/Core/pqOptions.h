@@ -47,12 +47,19 @@ class PQCORE_EXPORT pqOptions : public vtkPVOptions
 public:
   static pqOptions* New();
   vtkTypeMacro(pqOptions, vtkPVOptions);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  vtkGetStringMacro(TileImagePath);
   vtkGetStringMacro(BaselineDirectory);
   vtkGetStringMacro(TestDirectory);
   vtkGetStringMacro(DataDirectory);
+
+  //@{
+  /**
+   * State file to load on startup.
+   */
+  // See Bug #5711
+  vtkGetStringMacro(StateFileName);
+  //@}
 
   vtkGetMacro(ExitAppWhenTestsDone, int);
 
@@ -65,7 +72,6 @@ public:
   */
   vtkGetStringMacro(ServerResourceName);
 
-  vtkSetStringMacro(TileImagePath);
   vtkSetStringMacro(BaselineDirectory);
   vtkSetStringMacro(TestDirectory);
   vtkSetStringMacro(DataDirectory);
@@ -101,16 +107,16 @@ public:
 
 protected:
   pqOptions();
-  virtual ~pqOptions();
+  ~pqOptions() override;
 
-  virtual void Initialize() VTK_OVERRIDE;
-  virtual int PostProcess(int argc, const char* const* argv) VTK_OVERRIDE;
+  void Initialize() override;
+  int PostProcess(int argc, const char* const* argv) override;
 
   char* BaselineDirectory;
   char* TestDirectory;
   char* DataDirectory;
   char* ServerResourceName;
-  char* TileImagePath;
+  char* StateFileName; // loading state file(Bug #5711)
 
   int ExitAppWhenTestsDone;
   int DisableRegistry;
@@ -121,6 +127,7 @@ protected:
 
   vtkSetStringMacro(PythonScript);
   vtkSetStringMacro(ServerResourceName);
+  vtkSetStringMacro(StateFileName);
 
   struct TestInfo
   {
@@ -138,7 +145,7 @@ protected:
   // Description:
   // This method is called when wrong argument is found. If it returns 0, then
   // the parsing will fail.
-  virtual int WrongArgument(const char* argument) VTK_OVERRIDE;
+  int WrongArgument(const char* argument) override;
 
 private:
   pqOptions(const pqOptions&);

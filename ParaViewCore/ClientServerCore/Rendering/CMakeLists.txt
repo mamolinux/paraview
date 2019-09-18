@@ -28,122 +28,101 @@
 #  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 #==========================================================================
-set (Module_SRCS
-  vtk3DWidgetRepresentation.cxx
-  vtkAMROutlineRepresentation.cxx
-  vtkAMRStreamingPriorityQueue.cxx
-  vtkAMRStreamingVolumeRepresentation.cxx
-  vtkCacheSizeKeeper.cxx
-  vtkCaveSynchronizedRenderers.cxx
-  vtkChartRepresentation.cxx
-  vtkChartSelectionRepresentation.cxx
-  vtkChartWarning.cxx
-  vtkClientServerMoveData.cxx
-  vtkCompositeRepresentation.cxx
-  vtkDataLabelRepresentation.cxx
-  vtkGeometryRepresentation.cxx
-  vtkGeometryRepresentationWithFaces.cxx
-  vtkGeometrySliceRepresentation.cxx
-  vtkGlyph3DRepresentation.cxx
-  vtkImageSliceRepresentation.cxx
-  vtkImageVolumeRepresentation.cxx
-  vtkMoleculeRepresentation.cxx
-  vtkMPIMoveData.cxx
-  vtkOutlineRepresentation.cxx
-  vtkPExtentTranslator.cxx
-  vtkPolarAxesRepresentation.cxx
-  vtkProgressBarSourceRepresentation.cxx
-  vtkPVBagChartRepresentation.cxx
-  vtkPVBoxChartRepresentation.cxx
-  vtkPVCacheKeeper.cxx
-  vtkPVCacheKeeperPipeline.cxx
-  vtkPVCacheSizeInformation.cxx
-  vtkPVClientServerSynchronizedRenderers.cxx
-  vtkPVCompositeOrthographicSliceRepresentation.cxx
-  vtkPVCompositeRepresentation.cxx
-  vtkPVContextInteractorStyle.cxx
-  vtkPVContextView.cxx
-  vtkPVDataDeliveryManager.cxx
-  vtkPVDataRepresentation.cxx
-  vtkPVDataRepresentationPipeline.cxx
-  vtkPVDisplayInformation.cxx
-  vtkPVGridAxes3DRepresentation.cxx
-  vtkPVHardwareSelector.cxx
-  vtkPVHistogramChartRepresentation.cxx
-  vtkPVImageSliceMapper.cxx
-  vtkPVImplicitPlaneRepresentation.cxx
-  vtkPVImplicitCylinderRepresentation.cxx
-  vtkPVLastSelectionInformation.cxx
-  vtkPVMultiSliceView.cxx
-  vtkPVOpenGLInformation.cxx
-  vtkPVOpenGLExtensionsInformation.cxx
-  vtkPVOrthographicSliceView.cxx
-  vtkPVParallelCoordinatesRepresentation.cxx
-  vtkPVPlotMatrixRepresentation.cxx
-  vtkPVPlotMatrixView.cxx
-  vtkPVProminentValuesInformation.cxx
-  vtkPVRayCastPickingHelper.cxx
-  vtkPVRenderView.cxx
-  vtkPVRenderViewSettings.cxx
-  vtkPVRepresentedDataInformation.cxx
-  vtkPVSelectionInformation.cxx
-  vtkPVStreamingPiecesInformation.cxx
-  vtkPVSynchronizedRenderer.cxx
-  vtkPVSynchronizedRenderWindows.cxx
-  vtkPVView.cxx
-  vtkPVXYChartView.cxx
-  vtkQuartileChartRepresentation.cxx
-  vtkRulerSourceRepresentation.cxx
-  vtkSelectionDeliveryFilter.cxx
-  vtkSelectionRepresentation.cxx
-  vtkSpreadSheetRepresentation.cxx
-  vtkSpreadSheetView.cxx
-  vtkStructuredGridVolumeRepresentation.cxx
-  vtkTableExtentTranslator.cxx
-  vtkTextSourceRepresentation.cxx
-  vtkThreeSliceFilter.cxx
-  vtkUnstructuredGridVolumeRepresentation.cxx
-  vtkXYChartRepresentation.cxx
-)
-
-if("${VTK_RENDERING_BACKEND}" STREQUAL "OpenGL2")
-  add_definitions(-DVTKGL2)
-  list(APPEND Module_SRCS
-    vtkPointGaussianRepresentation.cxx)
-endif()
-
-if (PARAVIEW_ENABLE_PYTHON)
-  list(APPEND Module_SRCS
-    vtkPythonRepresentation.cxx
-    vtkPythonView.cxx)
-endif()
-
-
-if (PARAVIEW_USE_ICE_T)
-  list(APPEND Module_SRCS
-    vtkIceTSynchronizedRenderers.cxx)
-endif()
-
-set_source_files_properties(
+set(classes
+  vtk3DWidgetRepresentation
+  vtkAMROutlineRepresentation
+  vtkAMRStreamingPriorityQueue
+  vtkAMRStreamingVolumeRepresentation
   vtkCacheSizeKeeper
-
-  # No need to wrap vtkPExtentTranslator, its an internal class.
+  vtkCaveSynchronizedRenderers
+  vtkChartRepresentation
+  vtkChartSelectionRepresentation
+  vtkChartWarning
+  vtkClientServerMoveData
+  vtkCompositeRepresentation
+  vtkDataLabelRepresentation
+  vtkFeatureEdgesRepresentation
+  vtkGeometryRepresentation
+  vtkGeometryRepresentationWithFaces
+  vtkGeometrySliceRepresentation
+  vtkGlyph3DRepresentation
+  vtkImageSliceRepresentation
+  vtkImageVolumeRepresentation
+  vtkLogoSourceRepresentation
+  vtkMoleculeRepresentation
+  vtkMPIMoveData
+  vtkOutlineRepresentation
   vtkPExtentTranslator
-  WRAP_EXCLUDE
-)
-
-set_source_files_properties(
-  vtkCacheSizeKeeper
+  vtkPointGaussianRepresentation
+  vtkPolarAxesRepresentation
+  vtkProgressBarSourceRepresentation
+  vtkPVBoxChartRepresentation
+  vtkPVCacheKeeper
+  vtkPVCacheKeeperPipeline
+  vtkPVCacheSizeInformation
+  vtkPVClientServerSynchronizedRenderers
+  vtkPVCompositeOrthographicSliceRepresentation
+  vtkPVCompositeRepresentation
+  vtkPVContextInteractorStyle
   vtkPVContextView
+  vtkPVDataDeliveryManager
   vtkPVDataRepresentation
-  vtkPVSynchronizedRenderWindows
+  vtkPVDataRepresentationPipeline
+  vtkPVGridAxes3DRepresentation
+  vtkPVHardwareSelector
+  vtkPVHistogramChartRepresentation
+  vtkPVImageSliceMapper
+  vtkPVImplicitCylinderRepresentation
+  vtkPVImplicitPlaneRepresentation
+  vtkPVLastSelectionInformation
+  vtkPVLight
+  vtkPVMaterialLibrary
+  vtkPVMultiSliceView
+  vtkPVOpenGLInformation
+  vtkPVOrthographicSliceView
+  vtkPVParallelCoordinatesRepresentation
+  vtkPVPlotMatrixRepresentation
+  vtkPVPlotMatrixView
+  vtkPVProcessWindow
+  vtkPVProminentValuesInformation
+  vtkPVRayCastPickingHelper
+  vtkPVRenderingCapabilitiesInformation
+  vtkPVRenderView
+  vtkPVRenderViewSettings
+  vtkPVRepresentedDataInformation
+  vtkPVSelectionInformation
+  vtkPVStreamingPiecesInformation
+  vtkPVSynchronizedRenderer
   vtkPVView
-  ABSTRACT)
+  vtkPVXYChartView
+  vtkQuartileChartRepresentation
+  vtkRulerSourceRepresentation
+  vtkSelectionDeliveryFilter
+  vtkSelectionRepresentation
+  vtkSpreadSheetRepresentation
+  vtkSpreadSheetView
+  vtkStructuredGridVolumeRepresentation
+  vtkTableExtentTranslator
+  vtkTextSourceRepresentation
+  vtkThreeSliceFilter
+  vtkUnstructuredGridVolumeRepresentation
+  vtkViewLayout
+  vtkXYChartRepresentation)
 
-set (${vtk-module}_HDRS vtkStreamingPriorityQueue.h)
+if (TARGET VTK::ParallelMPI AND TARGET ParaView::icet)
+  # TODO: Split these into a separate module so that there isn't a public
+  # optional dependency.
+  list(APPEND classes
+    vtkIceTSynchronizedRenderers)
+endif ()
 
-# Use a custom hints file for this module.
-set(${vtk-module}_WRAP_HINTS "${CMAKE_CURRENT_SOURCE_DIR}/hints")
-vtk_module_library(vtkPVClientServerCoreRendering ${Module_SRCS})
-include(vtkOpenGL)
-vtk_opengl_link(vtkPVClientServerCoreRendering)
+set(headers
+  vtkStreamingPriorityQueue.h)
+
+set(private_headers
+  vtkGeometryRepresentationInternal.h)
+
+vtk_module_add_module(ParaView::ClientServerCoreRendering
+  CLASSES ${classes}
+  HEADERS ${headers}
+  PRIVATE_HEADERS ${private_headers})

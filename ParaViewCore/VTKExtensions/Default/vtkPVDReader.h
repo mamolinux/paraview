@@ -31,7 +31,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPVDReader : public vtkXMLCollectionRea
 public:
   static vtkPVDReader* New();
   vtkTypeMacro(vtkPVDReader, vtkXMLCollectionReader);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -40,25 +40,25 @@ public:
    * value will be read.  An out-of-range index will remove the
    * restriction.
    */
-  void SetTimeStep(int index) VTK_OVERRIDE;
-  int GetTimeStep() VTK_OVERRIDE;
+  void SetTimeStep(int index) override;
+  int GetTimeStep() override;
   //@}
 
 protected:
   vtkPVDReader();
-  ~vtkPVDReader();
+  ~vtkPVDReader() override;
 
-  void ReadXMLData() VTK_OVERRIDE;
+  void ReadXMLData() override;
 
-  virtual int RequestDataObject(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestDataObject(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   // Set TimeStepRange
-  virtual void SetupOutputInformation(vtkInformation* outInfo) VTK_OVERRIDE;
+  void SetupOutputInformation(vtkInformation* outInfo) override;
 
 private:
-  vtkPVDReader(const vtkPVDReader&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVDReader&) VTK_DELETE_FUNCTION;
+  vtkPVDReader(const vtkPVDReader&) = delete;
+  void operator=(const vtkPVDReader&) = delete;
 };
 
 #endif

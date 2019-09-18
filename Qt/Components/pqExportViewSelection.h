@@ -57,7 +57,7 @@ class PQCOMPONENTS_EXPORT pqExportViewSelection : public QWidget
 
 public:
   pqExportViewSelection(QWidget* parent_ = NULL);
-  ~pqExportViewSelection();
+  ~pqExportViewSelection() override;
 
   void populateViews(
     QList<pqRenderViewBase*> const& renderViews, QList<pqContextView*> const& contextViews);
@@ -91,7 +91,7 @@ public:
   *            'ViewName2' : [...],
   *            ... (for N views)
   */
-  QString getSelectionAsString(QString const& scriptFromat);
+  QString getSelectionAsString(QString const& scriptFormat);
 
 signals:
   void arraySelectionEnabledChanged(bool enabled);

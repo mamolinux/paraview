@@ -72,6 +72,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqSettings.h"
 #include "pqTimer.h"
 
+#include <cassert>
 #include <string>
 
 class pqRenderViewBase::pqInternal
@@ -185,7 +186,7 @@ void pqRenderViewBase::initializeAfterObjectsCreated()
   if (renderViewProxy != NULL)
   {
     vtkSMViewProxyInteractorHelper* helper = renderViewProxy->GetInteractorHelper();
-    Q_ASSERT(helper);
+    assert(helper);
     vtkEventQtSlotConnect* cntor = this->getConnector();
     cntor->Connect(helper, vtkCommand::CreateTimerEvent, this, SLOT(beginDelayInteractiveRender()));
     cntor->Connect(helper, vtkCommand::DestroyTimerEvent, this, SLOT(endDelayInteractiveRender()));
@@ -195,15 +196,6 @@ void pqRenderViewBase::initializeAfterObjectsCreated()
     QObject::connect(
       this->InteractiveDelayUpdateTimer, SIGNAL(timeout()), this, SLOT(updateStatusMessage()));
   }
-
-  // when PV_NO_OFFSCREEN_SCREENSHOTS is set, by default, we disable offscreen
-  // screenshots.
-  vtkSMProxy* proxy = this->getProxy();
-  if (getenv("PV_NO_OFFSCREEN_SCREENSHOTS"))
-  {
-    vtkSMPropertyHelper(proxy, "UseOffscreenRenderingForScreenshots", /*quiet*/ true).Set(0);
-  }
-  proxy->UpdateVTKObjects();
 }
 
 //-----------------------------------------------------------------------------

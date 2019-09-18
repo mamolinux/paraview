@@ -42,7 +42,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPSciVizKMeans : public vtkSciVizStatis
 public:
   static vtkPSciVizKMeans* New();
   vtkTypeMacro(vtkPSciVizKMeans, vtkSciVizStatistics);
-  virtual void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -75,19 +75,19 @@ public:
 
 protected:
   vtkPSciVizKMeans();
-  virtual ~vtkPSciVizKMeans();
+  ~vtkPSciVizKMeans() override;
 
-  virtual int LearnAndDerive(vtkMultiBlockDataSet* model, vtkTable* inData) VTK_OVERRIDE;
-  virtual int AssessData(
-    vtkTable* observations, vtkDataObject* dataset, vtkMultiBlockDataSet* model) VTK_OVERRIDE;
+  int LearnAndDerive(vtkMultiBlockDataSet* model, vtkTable* inData) override;
+  int AssessData(
+    vtkTable* observations, vtkDataObject* dataset, vtkMultiBlockDataSet* model) override;
 
   int K;
   int MaxNumIterations;
   double Tolerance;
 
 private:
-  vtkPSciVizKMeans(const vtkPSciVizKMeans&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPSciVizKMeans&) VTK_DELETE_FUNCTION;
+  vtkPSciVizKMeans(const vtkPSciVizKMeans&) = delete;
+  void operator=(const vtkPSciVizKMeans&) = delete;
 };
 
 #endif // vtkPSciVizKMeans_h

@@ -40,7 +40,7 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkPVDiscretizableColorTransferFunction
 public:
   static vtkPVDiscretizableColorTransferFunction* New();
   vtkTypeMacro(vtkPVDiscretizableColorTransferFunction, vtkDiscretizableColorTransferFunction);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -63,6 +63,11 @@ public:
   void SetIndexedColorInFullSet(unsigned int index, double r, double g, double b);
   void GetIndexedColorInFullSet(unsigned int index, double rgb[3]);
 
+  void SetNumberOfIndexedOpacitiesInFullSet(int n);
+  int GetNumberOfIndexedOpacitiesInFullSet();
+  void SetIndexedOpacityInFullSet(unsigned int index, double alpha);
+  void GetIndexedOpacityInFullSet(unsigned int index, double* alpha);
+
   //@{
   /**
    * Set whether to use restrict annotations to only the values
@@ -76,16 +81,15 @@ public:
   /**
    * Override to set only the active annotations
    */
-  virtual void Build() VTK_OVERRIDE;
+  void Build() override;
 
 protected:
   vtkPVDiscretizableColorTransferFunction();
-  ~vtkPVDiscretizableColorTransferFunction();
+  ~vtkPVDiscretizableColorTransferFunction() override;
 
 private:
-  vtkPVDiscretizableColorTransferFunction(
-    const vtkPVDiscretizableColorTransferFunction&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVDiscretizableColorTransferFunction&) VTK_DELETE_FUNCTION;
+  vtkPVDiscretizableColorTransferFunction(const vtkPVDiscretizableColorTransferFunction&) = delete;
+  void operator=(const vtkPVDiscretizableColorTransferFunction&) = delete;
 
   //@{
   /**
@@ -96,6 +100,7 @@ private:
   //@}
 
   vtkDoubleArray* IndexedColorsInFullSet;
+  vtkDoubleArray* IndexedOpacitiesInFullSet;
 
   /**
    * Set of active annotations.

@@ -52,7 +52,7 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkContext2DScalarBarActor : public vtk
 {
 public:
   vtkTypeMacro(vtkContext2DScalarBarActor, vtkScalarBarActor);
-  virtual void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
   static vtkContext2DScalarBarActor* New();
 
   //@{
@@ -64,10 +64,26 @@ public:
   vtkSetClampMacro(TitleJustification, int, VTK_TEXT_LEFT, VTK_TEXT_RIGHT);
   //@}
 
+  //@{
+  /**
+   * If this flag is on, the title will be drawn horizontally above the
+   * scalar bar. Off by default.
+   */
+  vtkSetMacro(ForceHorizontalTitle, bool);
+  vtkGetMacro(ForceHorizontalTitle, bool);
+  vtkBooleanMacro(ForceHorizontalTitle, bool);
+  //@}
+
   enum
   {
     PrecedeScalarBar = 0,
     SucceedScalarBar
+  };
+
+  enum OutOfRangeType
+  {
+    BELOW_RANGE = 0,
+    ABOVE_RANGE = 1,
   };
 
   //@{
@@ -92,6 +108,16 @@ public:
    */
   vtkSetClampMacro(ScalarBarLength, double, 0, 1);
   vtkGetMacro(ScalarBarLength, double);
+  //@}
+
+  //@{
+  /**
+   * Set whether the scalar bar is reversed ie from high
+   * to low instead of from low to high. Default is false;
+   */
+  vtkSetMacro(ReverseLegend, bool);
+  vtkGetMacro(ReverseLegend, bool);
+  vtkBooleanMacro(ReverseLegend, bool);
   //@}
 
   //@{
@@ -174,19 +200,19 @@ public:
   /**
    * We only render in the overlay for the context scene.
    */
-  virtual int RenderOverlay(vtkViewport* viewport) VTK_OVERRIDE;
+  int RenderOverlay(vtkViewport* viewport) override;
 
   /**
    * Draw the scalar bar and annotation text to the screen.
    */
-  int RenderOpaqueGeometry(vtkViewport* viewport) VTK_OVERRIDE;
+  int RenderOpaqueGeometry(vtkViewport* viewport) override;
 
   /**
    * Release any graphics resources that are being consumed by this actor.
    * The parameter window could be used to determine which graphic
    * resources to release.
    */
-  virtual void ReleaseGraphicsResources(vtkWindow* window) VTK_OVERRIDE;
+  void ReleaseGraphicsResources(vtkWindow* window) override;
 
   /**
    * Responsible for actually drawing the scalar bar.
@@ -199,17 +225,31 @@ public:
    */
   vtkRectf GetBoundingRect();
 
+  /**
+   * Get an estimated number of annotations emulating loosely the
+   * algorithm generating the annotations. The actual number of annotations
+   * can be slightly lower than the return of this method when using
+   * automatic annotations.
+   */
+  int GetEstimatedNumberOfAnnotations();
+
 protected:
   vtkContext2DScalarBarActor();
-  virtual ~vtkContext2DScalarBarActor();
+  ~vtkContext2DScalarBarActor() override;
 
 private:
-  vtkContext2DScalarBarActor(const vtkContext2DScalarBarActor&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkContext2DScalarBarActor&) VTK_DELETE_FUNCTION;
+  vtkContext2DScalarBarActor(const vtkContext2DScalarBarActor&) = delete;
+  void operator=(const vtkContext2DScalarBarActor&) = delete;
 
   vtkContextActor* ActorDelegate;
 
   int TitleJustification;
+
+  /**
+   * Force the title orientation to horizontal when the scalar bar is in
+   * vertical orientation.
+   */
+  bool ForceHorizontalTitle;
 
   /**
    * Thickness of the color bar.
@@ -245,6 +285,11 @@ private:
   bool DrawTickMarks;
 
   bool UseCustomLabels;
+
+  /**
+   * Flag that controls if the whole color legend should be reversed
+   */
+  bool ReverseLegend;
 
   /**
    * Custom label values.
@@ -303,6 +348,9 @@ private:
    * Get the rect for the below-range color swatch.
    */
   vtkRectf GetBelowRangeColorRect(double size[2]);
+
+  vtkRectf GetOutOfRangeColorRectInternal(
+    vtkContext2DScalarBarActor::OutOfRangeType type, double size[2]);
 
   /**
    * Get the rect for the NaN color swatch.

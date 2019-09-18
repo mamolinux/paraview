@@ -32,13 +32,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqStringVectorPropertyWidget.h"
 
+#include "vtkPVLogger.h"
 #include "vtkPVXMLElement.h"
 #include "vtkSMArrayListDomain.h"
 #include "vtkSMArraySelectionDomain.h"
 #include "vtkSMDomain.h"
 #include "vtkSMDomainIterator.h"
 #include "vtkSMEnumerationDomain.h"
-#include "vtkSMFieldDataDomain.h"
 #include "vtkSMFileListDomain.h"
 #include "vtkSMProperty.h"
 #include "vtkSMPropertyHelper.h"
@@ -46,25 +46,30 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMSILDomain.h"
 #include "vtkSMStringListDomain.h"
 #include "vtkSMStringVectorProperty.h"
+#include "vtkSMSubsetInclusionLatticeDomain.h"
 
 #include "pqApplicationCore.h"
 #include "pqArrayListDomain.h"
+#include "pqArraySelectionWidget.h"
+#include "pqArraySelectorPropertyWidget.h"
 #include "pqComboBoxDomain.h"
 #include "pqDialog.h"
-#include "pqExodusIIVariableSelectionWidget.h"
-#include "pqFieldSelectionAdaptor.h"
 #include "pqFileChooserWidget.h"
 #include "pqLineEdit.h"
 #include "pqPopOutWidget.h"
 #include "pqProxySILModel.h"
 #include "pqSILModel.h"
 #include "pqSILWidget.h"
+#include "pqSMAdaptor.h"
 #include "pqScalarValueListPropertyWidget.h"
 #include "pqServerManagerModel.h"
 #include "pqSignalAdaptors.h"
+#include "pqSubsetInclusionLatticeTreeModel.h"
+#include "pqSubsetInclusionLatticeWidget.h"
 #include "pqTextEdit.h"
+#include "pqTreeView.h"
+#include "pqTreeViewSelectionHelper.h"
 #include "pqTreeWidget.h"
-#include "pqTreeWidgetSelectionHelper.h"
 #include "vtkPVConfig.h"
 
 #include <QComboBox>
@@ -77,7 +82,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
-#ifdef PARAVIEW_ENABLE_PYTHON
+#include <cassert>
+
+#if VTK_MODULE_ENABLE_ParaView_pqPython
 #include "pqPythonSyntaxHighlighter.h"
 #endif
 
@@ -122,44 +129,26 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
   vtkSMEnumerationDomain* enumerationDomain = 0;
   vtkSMFileListDomain* fileListDomain = 0;
   vtkSMArrayListDomain* arrayListDomain = 0;
-  vtkSMFieldDataDomain* fieldDataDomain = 0;
   vtkSMStringListDomain* stringListDomain = 0;
   vtkSMSILDomain* silDomain = 0;
   vtkSMArraySelectionDomain* arraySelectionDomain = 0;
+  vtkSMSubsetInclusionLatticeDomain* silDomain2 = nullptr;
 
   vtkSMDomainIterator* domainIter = svp->NewDomainIterator();
   for (domainIter->Begin(); !domainIter->IsAtEnd(); domainIter->Next())
   {
     vtkSMDomain* domain = domainIter->GetDomain();
-
-    if (!enumerationDomain)
-    {
-      enumerationDomain = vtkSMEnumerationDomain::SafeDownCast(domain);
-    }
-    if (!fileListDomain)
-    {
-      fileListDomain = vtkSMFileListDomain::SafeDownCast(domain);
-    }
-    if (!arrayListDomain)
-    {
-      arrayListDomain = vtkSMArrayListDomain::SafeDownCast(domain);
-    }
-    if (!silDomain)
-    {
-      silDomain = vtkSMSILDomain::SafeDownCast(domain);
-    }
-    if (!arraySelectionDomain)
-    {
-      arraySelectionDomain = vtkSMArraySelectionDomain::SafeDownCast(domain);
-    }
-    if (!stringListDomain)
-    {
-      stringListDomain = vtkSMStringListDomain::SafeDownCast(domain);
-    }
-    if (!fieldDataDomain)
-    {
-      fieldDataDomain = vtkSMFieldDataDomain::SafeDownCast(domain);
-    }
+    enumerationDomain =
+      enumerationDomain ? enumerationDomain : vtkSMEnumerationDomain::SafeDownCast(domain);
+    fileListDomain = fileListDomain ? fileListDomain : vtkSMFileListDomain::SafeDownCast(domain);
+    arrayListDomain =
+      arrayListDomain ? arrayListDomain : vtkSMArrayListDomain::SafeDownCast(domain);
+    silDomain = silDomain ? silDomain : vtkSMSILDomain::SafeDownCast(domain);
+    silDomain2 = silDomain2 ? silDomain2 : vtkSMSubsetInclusionLatticeDomain::SafeDownCast(domain);
+    arraySelectionDomain =
+      arraySelectionDomain ? arraySelectionDomain : vtkSMArraySelectionDomain::SafeDownCast(domain);
+    stringListDomain =
+      stringListDomain ? stringListDomain : vtkSMStringListDomain::SafeDownCast(domain);
   }
   domainIter->Delete();
 
@@ -169,6 +158,7 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
 
   if (fileListDomain)
   {
+    vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "use `pqFileChooserWidget`.");
     pqFileChooserWidget* chooser = new pqFileChooserWidget(this);
     chooser->setObjectName("FileChooser");
 
@@ -218,7 +208,7 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
         const char* file_description = childXML->GetAttribute("file_description");
         if (!extensions || !file_description)
         {
-          PV_DEBUG_PANELS() << "Incomplete 'FileChooser' hints specified. Skipping them.";
+          vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "incomplete `FileChooser` hint skipped.");
         }
         else
         {
@@ -231,7 +221,8 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
     }
     if (supportedExtensions.size() > 0)
     {
-      PV_DEBUG_PANELS() << "Using extensions specified using FileChooser hints.";
+      vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "using extensions `%s`",
+        supportedExtensions.join(", ").toLocal8Bit().data());
       chooser->setExtension(supportedExtensions.join(";;"));
     }
 
@@ -239,83 +230,44 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
     chooser->setServer(smm->findServer(smProxy->GetSession()));
 
     vbox->addWidget(chooser);
-
-    PV_DEBUG_PANELS() << "pqFileChooserWidget for a StringVectorProperty with "
-                      << "a FileListDomain";
   }
   else if (arrayListDomain)
   {
-    if (smProperty->GetRepeatable())
-    {
-      // repeatable array list domains get a tree widget
-      // listing each array name with a check box
-      pqExodusIIVariableSelectionWidget* selectorWidget =
-        new pqExodusIIVariableSelectionWidget(this);
-      selectorWidget->setObjectName("ArraySelectionWidget");
-      selectorWidget->setRootIsDecorated(false);
-      selectorWidget->setHeaderLabel(smProperty->GetXMLLabel());
-      selectorWidget->setMaximumRowCountBeforeScrolling(smProperty);
+    assert(smProperty->GetRepeatable());
 
-      // hide widget label
-      this->setShowLabel(false);
+    vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "use `pqArraySelectionWidget`.");
 
-      vbox->addWidget(selectorWidget);
+    // repeatable array list domains get a the pqArraySelectionWidget
+    // that lists each array name with a check box
+    auto selectorWidget = new pqArraySelectionWidget(this);
+    selectorWidget->setObjectName("ArraySelectionWidget");
+    selectorWidget->setHeaderLabel(smProperty->GetXMLLabel());
+    selectorWidget->setMaximumRowCountBeforeScrolling(
+      pqPropertyWidget::hintsWidgetHeightNumberOfRows(smProperty->GetHints()));
 
-      PV_DEBUG_PANELS() << "pqExodusIIVariableSelectionWidget for a "
-                        << "StringVectorProperty with a repeatable "
-                        << "ArrayListDomain (" << arrayListDomain->GetXMLName() << ")";
+    // add context menu and custom indicator for sorting and filtering.
+    new pqTreeViewSelectionHelper(selectorWidget);
 
-      // unlike vtkSMArraySelectionDomain which is doesn't tend to change based
-      // on values of other properties, typically, vtkSMArrayListDomain changes
-      // on other property values e.g. when one switches from point-data to
-      // cell-data, the available arrays change. Hence we "reset" the widget
-      // every time the domain changes.
-      new pqArrayListDomain(
-        selectorWidget, smProxy->GetPropertyName(smProperty), smProxy, smProperty, arrayListDomain);
+    // hide widget label
+    this->setShowLabel(false);
 
-      PV_DEBUG_PANELS() << " Also creating pqArrayListDomain to keep the list updated.";
+    vbox->addWidget(selectorWidget);
 
-      this->addPropertyLink(
-        selectorWidget, smProxy->GetPropertyName(smProperty), SIGNAL(widgetModified()), smProperty);
-      this->setChangeAvailableAsChangeFinished(true);
-    }
-    else if (fieldDataDomain)
-    {
-      QComboBox* comboBox = new QComboBox(this);
-      comboBox->setObjectName("ComboBox");
+    // unlike vtkSMArraySelectionDomain which is doesn't tend to change based
+    // on values of other properties, typically, vtkSMArrayListDomain changes
+    // on other property values e.g. when one switches from point-data to
+    // cell-data, the available arrays change. Hence we "reset" the widget
+    // every time the domain changes.
+    new pqArrayListDomain(
+      selectorWidget, smProxy->GetPropertyName(smProperty), smProxy, smProperty, arrayListDomain);
 
-      pqFieldSelectionAdaptor* adaptor = new pqFieldSelectionAdaptor(comboBox, smProperty);
-
-      this->addPropertyLink(adaptor, "selection", SIGNAL(selectionChanged()), svp);
-      this->setChangeAvailableAsChangeFinished(true);
-
-      vbox->addWidget(comboBox);
-
-      PV_DEBUG_PANELS() << "QComboBox for a StringVectorProperty with a "
-                        << "ArrayListDomain (" << arrayListDomain->GetXMLName() << ")"
-                        << "and a FieldDataDomain (" << fieldDataDomain->GetXMLName() << ")";
-    }
-    else
-    {
-      // non-repeatable array list domains get a combo box
-      // listing each array name
-      QComboBox* comboBox = new QComboBox(this);
-      comboBox->setObjectName("ComboBox");
-
-      pqSignalAdaptorComboBox* adaptor = new pqSignalAdaptorComboBox(comboBox);
-      new pqComboBoxDomain(comboBox, smProperty, "array_list");
-
-      this->addPropertyLink(adaptor, "currentText", SIGNAL(currentTextChanged(QString)), svp);
-      this->setChangeAvailableAsChangeFinished(true);
-
-      vbox->addWidget(comboBox);
-
-      PV_DEBUG_PANELS() << "QComboBox for a StringVectorProperty with a "
-                        << "ArrayListDomain (" << arrayListDomain->GetXMLName() << ")";
-    }
+    this->addPropertyLink(
+      selectorWidget, smProxy->GetPropertyName(smProperty), SIGNAL(widgetModified()), smProperty);
+    this->setChangeAvailableAsChangeFinished(true);
   }
   else if (silDomain)
   {
+    vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "use `pqSILWidget`.");
     pqSILWidget* tree = new pqSILWidget(silDomain->GetSubTree(), this);
     tree->setObjectName("BlockSelectionWidget");
 
@@ -323,7 +275,8 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
 
     // FIXME: This needs to be automated, we want the model to automatically
     // fetch the SIL when the domain is updated.
-    silModel->update(silDomain->GetSIL());
+    silModel->setSILDomain(silDomain);
+    silModel->update();
     tree->setModel(silModel);
 
     this->addPropertyLink(tree->activeModel(), "values", SIGNAL(valuesChanged()), smProperty);
@@ -333,17 +286,31 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
     setShowLabel(false);
 
     vbox->addWidget(tree);
+  }
+  else if (silDomain2)
+  {
+    this->setShowLabel(false);
 
-    PV_DEBUG_PANELS() << "pqSILWidget for a StringVectorProperty with a "
-                      << "SILDomain (" << silDomain->GetXMLName() << ")";
+    vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "use `pqSubsetInclusionLatticeWidget`.");
+    auto model = new pqSubsetInclusionLatticeTreeModel(this);
+
+    model->setSubsetInclusionLattice(silDomain2->GetSIL());
+    pqSubsetInclusionLatticeWidget* silWidget = new pqSubsetInclusionLatticeWidget(model, this);
+    vbox->addWidget(silWidget);
+    this->addPropertyLink(model, "selection", SIGNAL(selectionModified()), smProperty);
+    this->setChangeAvailableAsChangeFinished(true);
   }
   else if (arraySelectionDomain)
   {
-    pqExodusIIVariableSelectionWidget* selectorWidget = new pqExodusIIVariableSelectionWidget(this);
+    vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "use `pqArraySelectionWidget`.");
+    auto selectorWidget = new pqArraySelectionWidget(this);
     selectorWidget->setObjectName("ArraySelectionWidget");
-    selectorWidget->setRootIsDecorated(false);
     selectorWidget->setHeaderLabel(smProperty->GetXMLLabel());
-    selectorWidget->setMaximumRowCountBeforeScrolling(smProperty);
+    selectorWidget->setMaximumRowCountBeforeScrolling(
+      pqPropertyWidget::hintsWidgetHeightNumberOfRows(smProperty->GetHints()));
+
+    // add context menu and custom indicator for sorting and filtering.
+    new pqTreeViewSelectionHelper(selectorWidget);
 
     this->addPropertyLink(
       selectorWidget, smProxy->GetPropertyName(smProperty), SIGNAL(widgetModified()), smProperty);
@@ -356,15 +323,10 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
 
     new pqArrayListDomain(selectorWidget, smProxy->GetPropertyName(smProperty), smProxy, smProperty,
       arraySelectionDomain);
-
-    PV_DEBUG_PANELS() << " Also creating pqArrayListDomain to keep the list updated.";
-
-    PV_DEBUG_PANELS() << "pqExodusIIVariableSelectionWidget for a StringVectorProperty "
-                      << "with a ArraySelectionDomain (" << arraySelectionDomain->GetXMLName()
-                      << ")";
   }
   else if (stringListDomain)
   {
+    vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "use `QComboBox`.");
     QComboBox* comboBox = new QComboBox(this);
     comboBox->setObjectName("ComboBox");
 
@@ -374,12 +336,11 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
     this->setChangeAvailableAsChangeFinished(true);
 
     vbox->addWidget(comboBox);
-
-    PV_DEBUG_PANELS() << "QComboBox for a StringVectorProperty with a "
-                      << "StringListDomain (" << stringListDomain->GetXMLName() << ")";
   }
   else if (multiline_text)
   {
+    vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "use `pqTextEdit`.");
+
     QWidget* w = new QWidget(this);
     QHBoxLayout* hbox = new QHBoxLayout(this);
     hbox->setMargin(0);
@@ -406,11 +367,12 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
     vbox->addWidget(w);
     if (python)
     {
-#ifdef PARAVIEW_ENABLE_PYTHON
-      PV_DEBUG_PANELS() << "Python text edit:";
+#if VTK_MODULE_ENABLE_ParaView_pqPython
+      vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "supports Python syntax highlighter.");
       new pqPythonSyntaxHighlighter(textEdit, textEdit);
 #else
-      PV_DEBUG_PANELS() << "Python text edit when python not enabled:";
+      vtkVLogF(
+        PARAVIEW_LOG_APPLICATION_VERBOSITY(), "Python not enabled, no syntax highlighter support.");
 #endif
       pqPopOutWidget* popOut = new pqPopOutWidget(textEdit,
         QString("%1 - %2").arg(smProperty->GetParent()->GetXMLLabel(), smProperty->GetXMLLabel()),
@@ -425,11 +387,10 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
       vbox->addWidget(textEdit);
     }
     this->setShowLabel(false);
-
-    PV_DEBUG_PANELS() << "QTextEdit for a StringVectorProperty with multi line text";
   }
   else if (enumerationDomain)
   {
+    vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "use `pqComboBoxDomain`.");
     QComboBox* comboBox = new QComboBox(this);
     comboBox->setObjectName("ComboBox");
 
@@ -444,14 +405,12 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
     }
 
     vbox->addWidget(comboBox);
-
-    PV_DEBUG_PANELS() << "QComboBox for a StringVectorProperty with an "
-                      << "EnumerationDomain (" << enumerationDomain->GetXMLName() << ")";
   }
   else
   {
     if (smProperty->GetRepeatable())
     {
+      vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "use `pqScalarValueListPropertyWidget`.");
       pqScalarValueListPropertyWidget* widget =
         new pqScalarValueListPropertyWidget(smProperty, smProxy, this);
       widget->setObjectName("ScalarValueList");
@@ -462,6 +421,7 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
     }
     else
     {
+      vtkVLogF(PARAVIEW_LOG_APPLICATION_VERBOSITY(), "use `pqLineEdit`.");
       // add a single line edit.
       QLineEdit* lineEdit = new pqLineEdit(this);
       lineEdit->setObjectName(smProxy->GetPropertyName(smProperty));
@@ -476,9 +436,23 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
       }
 
       vbox->addWidget(lineEdit);
-
-      PV_DEBUG_PANELS() << "QLineEdit for a StringVectorProperty with no domain";
     }
   }
   this->setLayout(vbox);
+}
+
+//-----------------------------------------------------------------------------
+pqStringVectorPropertyWidget::~pqStringVectorPropertyWidget()
+{
+}
+
+//-----------------------------------------------------------------------------
+pqPropertyWidget* pqStringVectorPropertyWidget::createWidget(
+  vtkSMStringVectorProperty* svp, vtkSMProxy* smproxy, QWidget* parent)
+{
+  if (svp && svp->FindDomain<vtkSMArrayListDomain>() && !svp->GetRepeatable())
+  {
+    return new pqArraySelectorPropertyWidget(svp, smproxy, parent);
+  }
+  return new pqStringVectorPropertyWidget(svp, smproxy, parent);
 }

@@ -77,7 +77,7 @@ class PQAPPLICATIONCOMPONENTS_EXPORT pqTimeInspectorWidget : public QWidget
 
 public:
   pqTimeInspectorWidget(QWidget* parent = 0);
-  virtual ~pqTimeInspectorWidget();
+  ~pqTimeInspectorWidget() override;
 
   /**
   * access the server being reflected on the widget.
@@ -163,6 +163,8 @@ private slots:
   * toggle changing of proxies being suppressed from the animation.
   */
   void toggleTrackSuppression(pqAnimationTrack*);
+
+  void generalSettingsChanged();
 
 signals:
   void dummySignal();

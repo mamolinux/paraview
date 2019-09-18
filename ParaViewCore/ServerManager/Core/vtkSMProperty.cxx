@@ -70,9 +70,6 @@ vtkSMProperty::vtkSMProperty()
   this->BlockModifiedEvents = false;
   this->PendingModifiedEvents = false;
 
-  // by default, properties are set to show only in advanced mode
-  this->SetPanelVisibility("default");
-
   this->Proxy = 0;
 
   // Whenever the property fires UncheckedPropertyModifiedEvent, we update any
@@ -280,13 +277,6 @@ void vtkSMProperty::RemoveAllDependents()
 }
 
 //---------------------------------------------------------------------------
-#if !defined(VTK_LEGACY_REMOVE)
-void vtkSMProperty::UpdateDependentDomains()
-{
-}
-#endif
-
-//---------------------------------------------------------------------------
 void vtkSMProperty::UpdateDomains()
 {
   // I genuinely doubt when a property changes, its domain should change!!
@@ -328,7 +318,7 @@ void vtkSMProperty::CreateAndSetPrettyLabel(const char* xmlname)
 const char* vtkSMProperty::CreateNewPrettyLabel(const char* xmlname)
 {
 
-  // Add space before every capital letter not preceeded by a capital letter
+  // Add space before every capital letter not preceded by a capital letter
   // or space hence:
   // "MySpace" ==> "My Space"
   // "MySPACE" ==> "My SPACE"
@@ -460,6 +450,10 @@ int vtkSMProperty::ReadXMLAttributes(vtkSMProxy* proxy, vtkPVXMLElement* element
   if (panel_visibility)
   {
     this->SetPanelVisibility(panel_visibility);
+  }
+  else
+  {
+    this->SetPanelVisibility(this->GetInformationOnly() ? "never" : "default");
   }
 
   const char* panel_visibility_default_for_representation =
@@ -664,7 +658,7 @@ void vtkSMProperty::SaveState(
 //---------------------------------------------------------------------------
 void vtkSMProperty::SaveStateValues(vtkPVXMLElement* /*propertyElement*/)
 {
-  // Concreate class should overide it !!!
+  // Concreate class should override it !!!
 }
 //---------------------------------------------------------------------------
 void vtkSMProperty::SaveDomainState(vtkPVXMLElement* propertyElement, const char* uid)

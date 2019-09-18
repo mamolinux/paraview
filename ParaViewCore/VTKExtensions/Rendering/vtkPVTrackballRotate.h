@@ -31,19 +31,16 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkPVTrackballRotate : public vtkCamera
 public:
   static vtkPVTrackballRotate* New();
   vtkTypeMacro(vtkPVTrackballRotate, vtkCameraManipulator);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
    * Event bindings controlling the effects of pressing mouse buttons
    * or moving the mouse.
    */
-  virtual void OnMouseMove(
-    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) VTK_OVERRIDE;
-  virtual void OnButtonDown(
-    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) VTK_OVERRIDE;
-  virtual void OnButtonUp(
-    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) VTK_OVERRIDE;
+  void OnMouseMove(int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) override;
+  void OnButtonDown(int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) override;
+  void OnButtonUp(int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) override;
   //@}
 
   //@{
@@ -53,8 +50,8 @@ public:
    * perform any interactions.
    * Overridden to capture if the x,y,z key is pressed.
    */
-  virtual void OnKeyUp(vtkRenderWindowInteractor* iren) VTK_OVERRIDE;
-  virtual void OnKeyDown(vtkRenderWindowInteractor* iren) VTK_OVERRIDE;
+  void OnKeyUp(vtkRenderWindowInteractor* iren) override;
+  void OnKeyDown(vtkRenderWindowInteractor* iren) override;
   //@}
 
   /**
@@ -64,11 +61,11 @@ public:
 
 protected:
   vtkPVTrackballRotate();
-  ~vtkPVTrackballRotate();
+  ~vtkPVTrackballRotate() override;
 
   char KeyCode;
-  vtkPVTrackballRotate(const vtkPVTrackballRotate&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVTrackballRotate&) VTK_DELETE_FUNCTION;
+  vtkPVTrackballRotate(const vtkPVTrackballRotate&) = delete;
+  void operator=(const vtkPVTrackballRotate&) = delete;
 };
 
 #endif

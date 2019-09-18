@@ -32,19 +32,16 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkPVJoystickFly : public vtkCameraMani
 {
 public:
   vtkTypeMacro(vtkPVJoystickFly, vtkCameraManipulator);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
    * Event bindings controlling the effects of pressing mouse buttons
    * or moving the mouse.
    */
-  virtual void OnMouseMove(
-    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) VTK_OVERRIDE;
-  virtual void OnButtonDown(
-    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) VTK_OVERRIDE;
-  virtual void OnButtonUp(
-    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) VTK_OVERRIDE;
+  void OnMouseMove(int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) override;
+  void OnButtonDown(int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) override;
+  void OnButtonUp(int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* rwi) override;
   //@}
 
   //@{
@@ -57,7 +54,7 @@ public:
 
 protected:
   vtkPVJoystickFly();
-  ~vtkPVJoystickFly();
+  ~vtkPVJoystickFly() override;
 
   int In;
   int FlyFlag;
@@ -72,8 +69,8 @@ protected:
   void Fly(vtkRenderer* ren, vtkRenderWindowInteractor* rwi, double scale, double speed);
   void ComputeCameraAxes(vtkRenderer*);
 
-  vtkPVJoystickFly(const vtkPVJoystickFly&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVJoystickFly&) VTK_DELETE_FUNCTION;
+  vtkPVJoystickFly(const vtkPVJoystickFly&) = delete;
+  void operator=(const vtkPVJoystickFly&) = delete;
 };
 
 #endif

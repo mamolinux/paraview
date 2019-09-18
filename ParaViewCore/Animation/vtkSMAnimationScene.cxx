@@ -13,7 +13,6 @@
 
 =========================================================================*/
 #include "vtkSMAnimationScene.h"
-#include "vtkPVConfig.h" // needed for PARAVIEW_ENABLE_PYTHON
 
 #include "vtkCompositeAnimationPlayer.h"
 #include "vtkEventForwarderCommand.h"
@@ -28,7 +27,7 @@
 #include "vtkSmartPointer.h"
 #include "vtkVector.h"
 
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter
 #include "vtkPythonAnimationCue.h"
 #endif
 
@@ -71,25 +70,8 @@ public:
       iter->GetPointer()->Update();
     }
 
-    // To ensure that LUTs are reset using proper ranges, we need to update all
-    // views first, then reset/grow the LUTs and subsequently render all the views.
-    switch (vtkPVGeneralSettings::GetInstance()->GetTransferFunctionResetMode())
-    {
-      case vtkPVGeneralSettings::GROW_ON_APPLY_AND_TIMESTEP:
-        this->TransferFunctionManager->ResetAllTransferFunctionRangesUsingCurrentData(pxm, true);
-        break;
-
-      case vtkPVGeneralSettings::RESET_ON_APPLY_AND_TIMESTEP:
-        this->TransferFunctionManager->ResetAllTransferFunctionRangesUsingCurrentData(pxm, false);
-        // FIXME: Maybe we should warn the user if animation caching is ON and
-        // RESET_ON_APPLY_AND_TIMESTEP is enabled since the ranges will definitely
-        // be wrong if caching gets used.
-        break;
-
-      default:
-        // nothing to do.
-        break;
-    }
+    this->TransferFunctionManager->ResetAllTransferFunctionRangesUsingCurrentData(
+      pxm, true /*animating*/);
   }
 
   void StillRenderAllViews()
@@ -138,7 +120,7 @@ protected:
   virtual bool IsAcceptable(vtkAnimationCue* cue) const
   {
     return (cue &&
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter
       (vtkPythonAnimationCue::SafeDownCast(cue) == NULL) &&
 #endif
       (vtkPVCameraAnimationCue::SafeDownCast(cue) == NULL));
@@ -180,7 +162,7 @@ public:
 class vtkTickOnCameraCue : public vtkTickOnGenericCue
 {
 protected:
-  virtual bool IsAcceptable(vtkAnimationCue* cue) const
+  bool IsAcceptable(vtkAnimationCue* cue) const override
   {
     return (vtkPVCameraAnimationCue::SafeDownCast(cue) != NULL);
   }
@@ -195,7 +177,7 @@ public:
   {
   }
 
-  virtual void operator()(vtkAnimationCue* cue) const
+  void operator()(vtkAnimationCue* cue) const override
   {
     vtkPVCameraAnimationCue* cameraCue = vtkPVCameraAnimationCue::SafeDownCast(cue);
     if (cameraCue)
@@ -213,11 +195,11 @@ public:
 class vtkTickOnPythonCue : public vtkTickOnGenericCue
 {
 protected:
-  virtual bool IsAcceptable(vtkAnimationCue* cue) const
+  bool IsAcceptable(vtkAnimationCue* cue) const override
   {
     (void)cue;
     return (false
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter
       || (vtkPythonAnimationCue::SafeDownCast(cue) != NULL)
 #endif
         );

@@ -44,7 +44,7 @@ class PQAPPLICATIONCOMPONENTS_EXPORT pqBackgroundEditorWidget : public pqPropert
 public:
   pqBackgroundEditorWidget(
     vtkSMProxy* smproxy, vtkSMPropertyGroup* smgroup, QWidget* parentObject = 0);
-  ~pqBackgroundEditorWidget();
+  ~pqBackgroundEditorWidget() override;
 
   bool gradientBackground() const;
   void setGradientBackground(bool gradientBackground);
@@ -54,9 +54,6 @@ public:
 signals:
   void gradientBackgroundChanged();
   void imageBackgroundChanged();
-
-public slots:
-  void setView(pqView* newView);
 
 protected slots:
   void currentIndexChangedBackgroundType(int type);

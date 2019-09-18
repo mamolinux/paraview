@@ -55,12 +55,12 @@ class PQCORE_EXPORT pqSpreadSheetViewWidget : public QTableView
 
 public:
   pqSpreadSheetViewWidget(QWidget* parent = 0);
-  virtual ~pqSpreadSheetViewWidget();
+  ~pqSpreadSheetViewWidget() override;
 
   /**
   * Overridden to ensure that the model is a pqSpreadSheetViewModel.
   */
-  virtual void setModel(QAbstractItemModel* model);
+  void setModel(QAbstractItemModel* model) override;
 
   /**
   * Returns the spread sheetview model for this view.
@@ -68,12 +68,6 @@ public:
   pqSpreadSheetViewModel* spreadSheetViewModel() const;
 
 protected slots:
-  /**
-  * called when a header section is double-clicked. It results in that column
-  * being stretched over the full view for better viewing.
-  */
-  void onSectionDoubleClicked(int);
-
   /**
   * called when a header section is clicked in order to be sorted.
   * It results in that column being sorted if possible.
@@ -90,14 +84,15 @@ protected:
   /**
   * Overridden to tell the pqSpreadSheetViewModel about the active viewport.
   */
-  virtual void paintEvent(QPaintEvent* event);
-
-  bool SingleColumnMode;
+  void paintEvent(QPaintEvent* event) override;
 
 private:
   Q_DISABLE_COPY(pqSpreadSheetViewWidget)
 
   class pqDelegate;
+
+  bool SingleColumnMode;
+  int OldColumnCount;
 };
 
 #endif

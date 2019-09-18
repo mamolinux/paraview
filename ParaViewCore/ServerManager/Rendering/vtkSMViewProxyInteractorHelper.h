@@ -60,7 +60,7 @@ class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMViewProxyInteractorHelper : public
 public:
   static vtkSMViewProxyInteractorHelper* New();
   vtkTypeMacro(vtkSMViewProxyInteractorHelper, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -85,7 +85,7 @@ public:
 
 protected:
   vtkSMViewProxyInteractorHelper();
-  ~vtkSMViewProxyInteractorHelper();
+  ~vtkSMViewProxyInteractorHelper() override;
 
   //@{
   /**
@@ -94,6 +94,7 @@ protected:
   void Execute(vtkObject* caller, unsigned long event, void* calldata);
   void Render();
   void CleanupTimer();
+  void Resize();
   //@}
 
   vtkCommand* Observer;
@@ -104,8 +105,8 @@ protected:
   bool Interacted;
 
 private:
-  vtkSMViewProxyInteractorHelper(const vtkSMViewProxyInteractorHelper&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMViewProxyInteractorHelper&) VTK_DELETE_FUNCTION;
+  vtkSMViewProxyInteractorHelper(const vtkSMViewProxyInteractorHelper&) = delete;
+  void operator=(const vtkSMViewProxyInteractorHelper&) = delete;
 };
 
 #endif

@@ -7,7 +7,7 @@
   </property>
   <widget class="QMenu" name="menuRecentFiles">
    <property name="title">
-    <string>Recent Files</string>
+    <string>&amp;Recent Files</string>
    </property>
   </widget>
   <action name="actionServerConnect">
@@ -139,26 +139,35 @@
     <string>Export Scene...</string>
    </property>
   </action>
-  <action name="actionFileSaveWindowLayout">
+  <action name="actionFileSaveWindowArrangement">
    <property name="text">
-    <string>Save Window Layout...</string>
+    <string>Save Window Arrangement...</string>
    </property>
    <property name="toolTip">
-    <string>Save window layout to a file</string>
+    <string>Save window arrangement to a file</string>
    </property>
    <property name="statusTip">
-    <string>Save window layout to a file</string>
+    <string>Save window arrangement to a file</string>
    </property>
   </action>
-  <action name="actionFileLoadWindowLayout">
+  <action name="actionFileLoadWindowArrangement">
    <property name="text">
-    <string>Load Window Layout...</string>
+    <string>Load Window Arrangement...</string>
    </property>
    <property name="toolTip">
-    <string>Load window layout from a file</string>
+    <string>Load window arrangement from a file</string>
    </property>
    <property name="statusTip">
-    <string>Load window layout from a file</string>
+    <string>Load window arrangement from a file</string>
+   </property>
+  </action>
+  <action name="actionExportImmediate">
+   <property name="icon">
+    <iconset resource="../../../Components/Resources/pqComponents.qrc">
+     <normaloff>:/pqWidgets/Icons/cinemascience_mark.png</normaloff>:/pqWidgets/Icons/cinemascience_mark.png</iconset>
+   </property>
+   <property name="text">
+    <string>Export Now</string>
    </property>
   </action>
   <action name="actionFileImportCinemaDatabase">
@@ -167,13 +176,24 @@
      <normaloff>:/pqWidgets/Icons/cinemascience_mark.png</normaloff>:/pqWidgets/Icons/cinemascience_mark.png</iconset>
    </property>
    <property name="text">
-    <string>Import Cinema Database...</string>
+    <string>Import Cinema Image Database...</string>
    </property>
    <property name="toolTip">
-    <string>Import a Cinema Database file</string>
+    <string>Import a Cinema Image Database file</string>
    </property>
    <property name="statusTip">
-    <string>Import a Cinema Database file</string>
+    <string>Import a Cinema Image Database file</string>
+   </property>
+  </action>
+  <action name="actionFileLoadMaterials">
+   <property name="text">
+    <string>Load Path Tracer Materials...</string>
+   </property>
+   <property name="toolTip">
+    <string>Load a Materials file that contains appearance settings for use in high quality rendering modes.</string>
+   </property>
+   <property name="statusTip">
+    <string>Load an Appearance Materials file</string>
    </property>
   </action>
   <addaction name="actionFileOpen"/>
@@ -190,10 +210,13 @@
   <addaction name="actionFileSaveAnimation"/>
   <addaction name="actionFileSaveGeometry"/>
   <addaction name="separator"/>
+  <addaction name="actionExportImmediate"/>
   <addaction name="actionFileImportCinemaDatabase"/>
   <addaction name="separator"/>
-  <addaction name="actionFileLoadWindowLayout"/>
-  <addaction name="actionFileSaveWindowLayout"/>
+  <addaction name="actionFileLoadMaterials"/>
+  <addaction name="separator"/>
+  <addaction name="actionFileLoadWindowArrangement"/>
+  <addaction name="actionFileSaveWindowArrangement"/>
   <addaction name="separator"/>
   <addaction name="actionServerConnect"/>
   <addaction name="actionServerDisconnect"/>

@@ -25,15 +25,17 @@
 #define vtkPVDataRepresentation_h
 
 #include "vtkDataRepresentation.h"
-#include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
+#include "vtkPVClientServerCoreRenderingModule.h" // needed for exports
 #include "vtkWeakPointer.h"                       // needed for vtkWeakPointer
+#include <string>                                 // needed for string
+
 class vtkInformationRequestKey;
 
 class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPVDataRepresentation : public vtkDataRepresentation
 {
 public:
   vtkTypeMacro(vtkPVDataRepresentation, vtkDataRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * vtkAlgorithm::ProcessRequest() equivalent for rendering passes. This is
@@ -118,15 +120,6 @@ public:
   vtkGetMacro(UpdateTimeValid, bool);
   //@}
 
-  //@{
-  /**
-   * @deprecated No longer needed. Simply remove these methods from your
-   * subclass implementation.
-   */
-  VTK_LEGACY(virtual void SetUseCache(bool));
-  VTK_LEGACY(virtual void SetCacheKey(double val));
-  //@}
-
   /**
    * Typically a representation decides whether to use cache based on the view's
    * values for UseCache and CacheKey.
@@ -162,8 +155,8 @@ public:
    * Making these methods public. When constructing composite representations,
    * we need to call these methods directly on internal representations.
    */
-  virtual bool AddToView(vtkView* view) VTK_OVERRIDE;
-  virtual bool RemoveFromView(vtkView* view) VTK_OVERRIDE;
+  bool AddToView(vtkView* view) override;
+  bool RemoveFromView(vtkView* view) override;
   //@}
 
   /**
@@ -172,24 +165,36 @@ public:
    * internal pipeline.
    * Overridden to use vtkPVTrivialProducer instead of vtkTrivialProducer
    */
-  virtual vtkAlgorithmOutput* GetInternalOutputPort() VTK_OVERRIDE
-  {
-    return this->GetInternalOutputPort(0);
-  }
-  virtual vtkAlgorithmOutput* GetInternalOutputPort(int port) VTK_OVERRIDE
+  vtkAlgorithmOutput* GetInternalOutputPort() override { return this->GetInternalOutputPort(0); }
+  vtkAlgorithmOutput* GetInternalOutputPort(int port) override
   {
     return this->GetInternalOutputPort(port, 0);
   }
-  virtual vtkAlgorithmOutput* GetInternalOutputPort(int port, int conn) VTK_OVERRIDE;
+  vtkAlgorithmOutput* GetInternalOutputPort(int port, int conn) override;
 
   /**
    * Provides access to the view.
    */
   vtkView* GetView() const;
 
+  /**
+   * Returns the timestamp when `RequestData` was executed on the
+   * representation.
+   */
+  vtkMTimeType GetPipelineDataTime();
+
+  //@{
+  /**
+   * This is solely intended to simplify debugging and use for any other purpose
+   * is vehemently discouraged.
+   */
+  virtual void SetLogName(const std::string& name) { this->LogName = name; }
+  const std::string& GetLogName() const { return this->LogName; }
+  //@}
+
 protected:
   vtkPVDataRepresentation();
-  ~vtkPVDataRepresentation();
+  ~vtkPVDataRepresentation() override;
 
   /**
    * Subclasses should override this method when they support caching to
@@ -204,27 +209,25 @@ protected:
   /**
    * Create a default executive.
    */
-  virtual vtkExecutive* CreateDefaultExecutive() VTK_OVERRIDE;
+  vtkExecutive* CreateDefaultExecutive() override;
 
   /**
    * Overridden to invoke vtkCommand::UpdateDataEvent.
    */
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
-  virtual int RequestUpdateExtent(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestUpdateExtent(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
-  virtual int RequestUpdateTime(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestUpdateTime(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   double UpdateTime;
   bool UpdateTimeValid;
   unsigned int UniqueIdentifier;
 
 private:
-  vtkPVDataRepresentation(const vtkPVDataRepresentation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVDataRepresentation&) VTK_DELETE_FUNCTION;
+  vtkPVDataRepresentation(const vtkPVDataRepresentation&) = delete;
+  void operator=(const vtkPVDataRepresentation&) = delete;
 
   bool Visibility;
   bool ForceUseCache;
@@ -234,6 +237,7 @@ private:
   class Internals;
   Internals* Implementation;
   vtkWeakPointer<vtkView> View;
+  std::string LogName;
 };
 
 #endif

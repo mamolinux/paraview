@@ -113,15 +113,18 @@
 #ifndef vtkSMSessionProxyManager_h
 #define vtkSMSessionProxyManager_h
 
-#include "vtkPVServerManagerCoreModule.h" //needed for exports
+#include "vtkPVServerManagerCoreModule.h" // needed for exports
 #include "vtkSMMessageMinimal.h"          // needed for vtkSMMessage.
 #include "vtkSMSessionObject.h"
+
+#include <string> // needed for std::string
 
 class vtkCollection;
 class vtkEventForwarderCommand;
 class vtkPVXMLElement;
 class vtkSMCompoundSourceProxy;
 class vtkSMDocumentation;
+class vtkSMExportProxyDepot;
 class vtkSMLink;
 class vtkSMProperty;
 class vtkSMProxy;
@@ -150,7 +153,7 @@ public:
    */
   static vtkSMSessionProxyManager* New(vtkSMSession* session);
   vtkTypeMacro(vtkSMSessionProxyManager, vtkSMSessionObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
   //@}
 
   /**
@@ -207,7 +210,7 @@ public:
    * This overload register the proxy using an unique name returned by
    * GetUniqueProxyName() and returns the name used.
    */
-  vtkStdString RegisterProxy(const char* groupname, vtkSMProxy* proxy);
+  std::string RegisterProxy(const char* groupname, vtkSMProxy* proxy);
 
   //@{
   /**
@@ -231,6 +234,10 @@ public:
   /**
    * Returns the prototype proxy for the given type. This method may create
    * a new prototype proxy, if one does not already exist.
+   *
+   * @note After loading a plugin, all existing prototypes are discarded. This
+   * is done because plugins can potentially alter definitions for existing
+   * proxies.
    */
   vtkSMProxy* GetPrototypeProxy(const char* groupname, const char* name);
 
@@ -264,8 +271,11 @@ public:
   /**
    * Given a group, returns a name not already used for proxies registered in
    * the given group. The prefix is used to come up with a new name.
+   * if alwaysAppend is true, then a suffix will always be appended, if not,
+   * the prefix may be used directly if possible.
    */
-  vtkStdString GetUniqueProxyName(const char* groupname, const char* prefix);
+  std::string GetUniqueProxyName(
+    const char* groupname, const char* prefix, bool alwaysAppend = true);
 
   /**
    * If the proxy is in the given group, return its name, otherwise
@@ -298,7 +308,7 @@ public:
   /**
    * Calls UpdateVTKObjects() on all managed proxies.
    * If modified_only flag is set, then UpdateVTKObjects will be called
-   * only those proxies that have any properties that were modifed i.e.
+   * only those proxies that have any properties that were modified i.e.
    * not pushed to the VTK objects.
    */
   void UpdateRegisteredProxies(const char* groupname, int modified_only = 1);
@@ -426,7 +436,7 @@ public:
   /**
    * Saves the state of the server manager as XML, and returns the
    * vtkPVXMLElement for the root of the state.
-   * Note this this method allocates a new vtkPVXMLElement object,
+   * Note this method allocates a new vtkPVXMLElement object,
    * it's the caller's responsibility to free it by calling Delete().
    */
   vtkPVXMLElement* SaveXMLState();
@@ -447,6 +457,11 @@ public:
    * Creates protytpes for all known proxy types.
    */
   void InstantiatePrototypes();
+
+  /**
+   * Converse on `InstantiatePrototypes`, clear all prototypes.
+   */
+  void ClearPrototypes();
 
   /**
    * Return true if the XML Definition was found by vtkSMProxyDefinitionManager
@@ -549,7 +564,7 @@ public:
    * This method returns the full object state that can be used to create that
    * object from scratch.
    * This method will be used to fill the undo stack.
-   * If not overriden this will return NULL.
+   * If not overridden this will return NULL.
    */
   virtual const vtkSMMessage* GetFullState();
 
@@ -564,9 +579,14 @@ public:
    */
   vtkSMProxy* FindProxy(const char* reggroup, const char* xmlgroup, const char* xmltype);
 
+  /**
+   * Get access the the export depot.
+   */
+  vtkGetObjectMacro(ExportDepot, vtkSMExportProxyDepot);
+
 protected:
   vtkSMSessionProxyManager(vtkSMSession*);
-  ~vtkSMSessionProxyManager();
+  ~vtkSMSessionProxyManager() override;
 
   friend class vtkSMProxy;
   friend class vtkPVProxyDefinitionIterator;
@@ -629,13 +649,15 @@ private:
   vtkSMProxyManagerObserver* Observer;
   bool InLoadXMLState;
 
+  vtkSMExportProxyDepot* ExportDepot;
+
 #ifndef __WRAP__
   static vtkSMSessionProxyManager* New() { return NULL; }
 #endif
 
 private:
-  vtkSMSessionProxyManager(const vtkSMSessionProxyManager&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMSessionProxyManager&) VTK_DELETE_FUNCTION;
+  vtkSMSessionProxyManager(const vtkSMSessionProxyManager&) = delete;
+  void operator=(const vtkSMSessionProxyManager&) = delete;
 };
 
 #endif

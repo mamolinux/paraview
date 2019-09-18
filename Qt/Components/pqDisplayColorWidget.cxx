@@ -58,6 +58,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QIcon>
 #include <QtDebug>
 
+#include <cassert>
+
 namespace
 {
 
@@ -98,7 +100,7 @@ public:
         use_unchecked_modified_event, parentObject)
   {
   }
-  virtual ~PropertyLinksConnection() {}
+  ~PropertyLinksConnection() override {}
 
   // Methods to convert between ValueType and QVariant. Since QVariant doesn't
   // support == operations of non-default Qt types, we are forced to convert the
@@ -109,9 +111,9 @@ public:
     {
       return ValueType();
     }
-    Q_ASSERT(value.canConvert<QStringList>());
+    assert(value.canConvert<QStringList>());
     QStringList strList = value.toStringList();
-    Q_ASSERT(strList.size() == 2);
+    assert(strList.size() == 2);
     return ValueType(strList[0].toInt(), strList[1]);
   }
   static QVariant convert(const ValueType& value)
@@ -128,9 +130,9 @@ public:
 
 protected:
   /// Called to update the ServerManager Property due to UI change.
-  virtual void setServerManagerValue(bool use_unchecked, const QVariant& value)
+  void setServerManagerValue(bool use_unchecked, const QVariant& value) override
   {
-    Q_ASSERT(use_unchecked == false);
+    assert(use_unchecked == false);
     Q_UNUSED(use_unchecked);
 
     ValueType val = this->convert(value);
@@ -184,9 +186,9 @@ protected:
   }
 
   /// called to get the current value for the ServerManager Property.
-  virtual QVariant currentServerManagerValue(bool use_unchecked) const
+  QVariant currentServerManagerValue(bool use_unchecked) const override
   {
-    Q_ASSERT(use_unchecked == false);
+    assert(use_unchecked == false);
     Q_UNUSED(use_unchecked);
     ValueType val;
     vtkSMProxy* reprProxy = this->proxySM();
@@ -200,14 +202,14 @@ protected:
   }
 
   /// called to set the UI due to a ServerManager Property change.
-  virtual void setQtValue(const QVariant& value)
+  void setQtValue(const QVariant& value) override
   {
     ValueType val = this->convert(value);
     qobject_cast<pqDisplayColorWidget*>(this->objectQt())->setArraySelection(val);
   }
 
   /// called to get the UI value.
-  virtual QVariant currentQtValue() const
+  QVariant currentQtValue() const override
   {
     ValueType curVal = qobject_cast<pqDisplayColorWidget*>(this->objectQt())->arraySelection();
     return this->convert(curVal);
@@ -339,8 +341,7 @@ void pqDisplayColorWidget::setRepresentation(pqDataRepresentation* repr)
   }
 
   vtkSMProperty* prop = proxy->GetProperty("ColorArrayName");
-  vtkSMArrayListDomain* domain =
-    vtkSMArrayListDomain::SafeDownCast(prop->FindDomain("vtkSMArrayListDomain"));
+  auto domain = prop->FindDomain<vtkSMArrayListDomain>();
   if (!domain)
   {
     qCritical("Representation has ColorArrayName property without "
@@ -400,7 +401,7 @@ void pqDisplayColorWidget::setArraySelection(const QPair<int, QString>& value)
     index = this->addOutOfDomainEntry(association, arrayName);
     this->Variables->blockSignals(prev);
   }
-  Q_ASSERT(index != -1);
+  assert(index != -1);
   this->Variables->setCurrentIndex(index);
   this->refreshComponents();
 }
@@ -449,7 +450,7 @@ void pqDisplayColorWidget::refreshColorArrayNames()
   this->Variables->addItem(*this->SolidColorIcon, "Solid Color", QVariant());
 
   vtkSMArrayListDomain* domain = this->Internals->Domain;
-  Q_ASSERT(domain);
+  assert(domain);
 
   QSet<QString> uniquifier; // we sometimes end up with duplicate entries.
   // overcome that for now. We need a proper fix in
@@ -476,7 +477,7 @@ void pqDisplayColorWidget::refreshColorArrayNames()
       uniquifier.insert(key);
     }
   }
-  // doing this here, instead of in the construtor ensures that the
+  // doing this here, instead of in the constructor ensures that the
   // popup menu shows resonably on OsX.
   this->Variables->setMaxVisibleItems(this->Variables->count() + 1);
 
@@ -534,7 +535,7 @@ void pqDisplayColorWidget::setComponentNumber(int val)
       qDebug() << "Component " << val << " is not currently known. "
                                          "Will add a new entry for it.";
     }
-    Q_ASSERT(index != -1);
+    assert(index != -1);
     this->Components->blockSignals(true);
     this->Components->setCurrentIndex(index);
     this->Components->blockSignals(false);

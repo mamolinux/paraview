@@ -37,11 +37,14 @@ static int class_is_wrapped(const char* classname)
     if (entry)
     {
       /* only allow non-excluded vtkObjects as args */
-      if (vtkParseHierarchy_GetProperty(entry, "WRAP_EXCLUDE") ||
+      if (vtkParseHierarchy_GetProperty(entry, "WRAPEXCLUDE") ||
         !vtkParseHierarchy_IsTypeOf(hierarchyInfo, entry, "vtkObjectBase"))
       {
         return 0;
       }
+
+      /* the primary class is the one the header is named after */
+      return vtkParseHierarchy_IsPrimary(entry);
     }
   }
 
@@ -165,7 +168,7 @@ void output_temp(FILE* fp, int i, unsigned int argType, const char* Id, int coun
     return;
   }
 
-  /* handle array arguements */
+  /* handle array arguments */
   if (count > 1)
   {
     fprintf(fp, "temp%i[%i];\n", i, count);
@@ -572,7 +575,7 @@ typedef struct _NewClassInfo
 int notWrappable(FunctionInfo* curFunction)
 {
   return (curFunction->IsOperator || curFunction->ArrayFailure || !curFunction->IsPublic ||
-    !curFunction->Name);
+    !curFunction->Name || curFunction->Template || curFunction->IsExcluded);
 }
 
 //--------------------------------------------------------------------------nix
@@ -753,7 +756,7 @@ int managableArguments(FunctionInfo* curFunction)
     args_ok = 0;
   }
 
-  /* watch out for functions that dont have enough info */
+  /* watch out for functions that don't have enough info */
   if ((returnType & VTK_PARSE_INDIRECT) == VTK_PARSE_POINTER)
   {
     switch (returnType & VTK_PARSE_BASE_TYPE)
@@ -1107,6 +1110,30 @@ int extractOtherClassesUsed(NewClassInfo* data, const char* classes[])
  * @param fp file to write into
  * @param data data which will be used to write into file
  */
+void output_DummyInitFunction(FILE* fp, const char* filename)
+{
+  char* basename = strrchr(filename, '/');
+  char* basename_dup = strdup(basename + 1);
+  *strchr(basename_dup, '.') = '\0';
+  fprintf(fp, "#include \"vtkSystemIncludes.h\"\n"
+              "#include \"vtkClientServerInterpreter.h\"\n"
+              "void VTK_EXPORT %s_Init(vtkClientServerInterpreter* /*csi*/)\n"
+              "{\n"
+              "}\n",
+    basename_dup);
+  free(basename_dup);
+}
+
+//--------------------------------------------------------------------------nix
+/*
+ * outputs the "Object"_Init(vtkClientServerInterpreter*csi) file. This is
+ * used to register and initialize the classes and their dependent objects
+ * to the ClientServerInterpreter. Dependent objects include superclasses
+ * Objects passed as parameters and object types returned.
+ *
+ * @param fp file to write into
+ * @param data data which will be used to write into file
+ */
 void output_InitFunction(FILE* fp, NewClassInfo* data)
 {
   fprintf(fp, "\n");
@@ -1172,13 +1199,23 @@ int main(int argc, char* argv[])
   size_t nspos;
   FILE* fp;
   NewClassInfo* classData;
-  int i;
+  int i, j;
+
+  /* pre-define a macro to identify the language */
+  vtkParse_DefineMacro("__VTK_WRAP_CLIENTSERVER__", 0);
 
   /* get command-line args and parse the header file */
   fileInfo = vtkParse_Main(argc, argv);
 
   /* get the command-line options */
   options = vtkParse_GetCommandLineOptions();
+
+  /* get the hierarchy info for accurate typing */
+  if (options->HierarchyFileNames)
+  {
+    hierarchyInfo =
+      vtkParseHierarchy_ReadFiles(options->NumberOfHierarchyFileNames, options->HierarchyFileNames);
+  }
 
   /* get the output file */
   fp = fopen(options->OutputFileName, "w");
@@ -1245,21 +1282,52 @@ int main(int argc, char* argv[])
 
   if (!data)
   {
+    output_DummyInitFunction(fp, fileInfo->FileName);
     fclose(fp);
-    exit(1);
+    exit(0);
   }
 
-  /* get the hierarchy info for accurate typing */
-  if (options->HierarchyFileName)
+  if (data->Template)
   {
-    hierarchyInfo = vtkParseHierarchy_ReadFile(options->HierarchyFileName);
-    if (hierarchyInfo)
-    {
-      /* resolve using declarations within the header files */
-      vtkWrap_ApplyUsingDeclarations(data, fileInfo, hierarchyInfo);
+    output_DummyInitFunction(fp, fileInfo->FileName);
+    fclose(fp);
+    exit(0);
+  }
 
-      /* expand typedefs */
-      vtkWrap_ExpandTypedefs(data, fileInfo, hierarchyInfo);
+  for (i = 0; i < data->NumberOfSuperClasses; ++i)
+  {
+    if (strncmp(data->SuperClasses[i], "vtk", 3) == 0 && strchr(data->SuperClasses[i], '<'))
+    {
+      fprintf(fp, "// This automatically generated file contains only a stub,\n");
+      fprintf(fp, "// bacause the class %s is based on a templated VTK class.\n", data->Name);
+      fprintf(fp, "// Wrapping such classes is not currently supported.\n");
+      fprintf(fp, "// Here follows the list of detected superclasses "
+                  "(first offending one marked by !):\n");
+
+      for (j = 0; j < data->NumberOfSuperClasses; ++j)
+      {
+        fprintf(fp, "// %c %s\n", i == j ? '!' : ' ', data->SuperClasses[j]);
+      }
+
+      output_DummyInitFunction(fp, fileInfo->FileName);
+      fclose(fp);
+      exit(0);
+    }
+  }
+
+  if (hierarchyInfo)
+  {
+    /* resolve using declarations within the header files */
+    vtkWrap_ApplyUsingDeclarations(data, fileInfo, hierarchyInfo);
+
+    /* expand typedefs */
+    vtkWrap_ExpandTypedefs(data, fileInfo, hierarchyInfo);
+
+    if (!vtkWrap_IsTypeOf(hierarchyInfo, data->Name, "vtkObjectBase"))
+    {
+      output_DummyInitFunction(fp, fileInfo->FileName);
+      fclose(fp);
+      exit(0);
     }
   }
 

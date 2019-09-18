@@ -52,7 +52,7 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMParaViewPipelineController : public vtk
 public:
   static vtkSMParaViewPipelineController* New();
   vtkTypeMacro(vtkSMParaViewPipelineController, vtkSMObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Call this method to setup a branch new session with state considered
@@ -64,6 +64,11 @@ public:
    * Returns the TimeKeeper proxy associated with the session.
    */
   virtual vtkSMProxy* FindTimeKeeper(vtkSMSession* session);
+
+  /**
+   * Returns the MaterialLibrary proxy associated with the session.
+   */
+  virtual vtkSMProxy* FindMaterialLibrary(vtkSMSession* session);
 
   //---------------------------------------------------------------------------
   /**
@@ -193,6 +198,17 @@ public:
     return this->RegisterOpacityTransferFunction(proxy, NULL);
   }
 
+  /**
+   * Use this method after PreInitializeProxy() and PostInitializeProxy() to
+   * register a light proxy with the proxy manager. This will also perform
+   * needed python tracing.
+   */
+  virtual bool RegisterLightProxy(vtkSMProxy* proxy, vtkSMProxy* view, const char* proxyname);
+  virtual bool RegisterLightProxy(vtkSMProxy* proxy, vtkSMProxy* view)
+  {
+    return this->RegisterLightProxy(proxy, view, NULL);
+  }
+
   //---------------------------------------------------------------------------
   // *******  Methods for Animation   *********
 
@@ -263,7 +279,7 @@ public:
 
 protected:
   vtkSMParaViewPipelineController();
-  ~vtkSMParaViewPipelineController();
+  ~vtkSMParaViewPipelineController() override;
 
   /**
    * Find proxy of the group type (xmlgroup, xmltype) registered under a
@@ -312,9 +328,14 @@ protected:
    */
   void ProcessInitializationHelper(vtkSMProxy*, vtkMTimeType initializationTimeStamp);
 
+  /**
+   * An entry point to load a catalog of OSPRay rendering materials.
+   */
+  virtual void DoMaterialSetup(vtkSMProxy* proxy);
+
 private:
-  vtkSMParaViewPipelineController(const vtkSMParaViewPipelineController&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMParaViewPipelineController&) VTK_DELETE_FUNCTION;
+  vtkSMParaViewPipelineController(const vtkSMParaViewPipelineController&) = delete;
+  void operator=(const vtkSMParaViewPipelineController&) = delete;
   //@}
 
   class vtkInternals;

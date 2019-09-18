@@ -29,7 +29,6 @@ vtkSelectionRepresentation::vtkSelectionRepresentation()
 {
   this->GeometryRepresentation = vtkGeometryRepresentation::New();
   this->GeometryRepresentation->SetPickable(0);
-  this->GeometryRepresentation->SetDebugString("vtkSelectionRepresentation");
   this->GeometryRepresentation->RequestGhostCellsIfNeededOff();
 
   this->LabelRepresentation = vtkDataLabelRepresentation::New();
@@ -154,7 +153,7 @@ void vtkSelectionRepresentation::TriggerUpdateDataEvent()
   // we need to mark the geometry as always needing to be moved. The reason
   // is that in client server mode and the first interaction with the renderer
   // is a selection the geometryrepr is properly marked for modification.
-  // this shouldn't degrade preformance as the geometryRepr in most other
+  // this shouldn't degrade performance as the geometryRepr in most other
   // cases is already dirty ( Bug #11587)
   this->GeometryRepresentation->MarkModified();
 
@@ -210,6 +209,18 @@ void vtkSelectionRepresentation::SetUseOutline(int val)
 }
 
 //----------------------------------------------------------------------------
+void vtkSelectionRepresentation::SetRenderPointsAsSpheres(bool val)
+{
+  this->GeometryRepresentation->SetRenderPointsAsSpheres(val);
+}
+
+//----------------------------------------------------------------------------
+void vtkSelectionRepresentation::SetRenderLinesAsTubes(bool val)
+{
+  this->GeometryRepresentation->SetRenderLinesAsTubes(val);
+}
+
+//----------------------------------------------------------------------------
 void vtkSelectionRepresentation::SetRepresentation(int val)
 {
   this->GeometryRepresentation->SetRepresentation(val);
@@ -261,6 +272,16 @@ void vtkSelectionRepresentation::SetCellFieldDataArrayName(const char* val)
 {
   this->LabelRepresentation->SetCellFieldDataArrayName(val);
 }
+
+//----------------------------------------------------------------------------
+void vtkSelectionRepresentation::SetLogName(const std::string& name)
+{
+  this->Superclass::SetLogName(name);
+
+  // we need to label GeometryRepresentation since it's not set via public API.
+  this->GeometryRepresentation->SetLogName(this->GetLogName() + "/Geometry");
+}
+
 //----------------------------------------------------------------------------
 unsigned int vtkSelectionRepresentation::Initialize(
   unsigned int minIdAvailable, unsigned int maxIdAvailable)

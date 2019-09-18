@@ -42,8 +42,9 @@
 #include <string> // for std::string
 #include <vector> // for std::vector
 
-class vtkFileSeriesHelper;
 class vtkCGNSReader;
+class vtkCGNSSubsetInclusionLattice;
+class vtkFileSeriesHelper;
 class vtkMultiProcessController;
 
 class VTKPVVTKEXTENSIONSCGNSREADER_EXPORT vtkCGNSFileSeriesReader
@@ -52,7 +53,7 @@ class VTKPVVTKEXTENSIONSCGNSREADER_EXPORT vtkCGNSFileSeriesReader
 public:
   static vtkCGNSFileSeriesReader* New();
   vtkTypeMacro(vtkCGNSFileSeriesReader, vtkMultiBlockDataSetAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -104,16 +105,25 @@ public:
   /**
    * Overridden to setup the `Reader` and then forward the pass to the reader.
    */
-  int ProcessRequest(vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int ProcessRequest(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+
+  //@{
+  /**
+   * API for support SIL and SIL based selections.
+   */
+  vtkIdType GetSILUpdateStamp() const;
+  void SetBlockStatus(const char* nodepath, bool enabled);
+  void ClearBlockStatus();
+  //@}
 
 protected:
   vtkCGNSFileSeriesReader();
-  ~vtkCGNSFileSeriesReader();
+  ~vtkCGNSFileSeriesReader() override;
 
   /**
    * Handles the RequestData pass.
    */
-  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   /**
    * Update `this->ActiveFiles`, a collection of files to be read to satisfy the
@@ -134,14 +144,16 @@ protected:
   bool IgnoreReaderTime;
 
 private:
-  vtkCGNSFileSeriesReader(const vtkCGNSFileSeriesReader&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkCGNSFileSeriesReader&) VTK_DELETE_FUNCTION;
+  vtkCGNSFileSeriesReader(const vtkCGNSFileSeriesReader&) = delete;
+  void operator=(const vtkCGNSFileSeriesReader&) = delete;
   void OnReaderModifiedEvent();
 
   vtkMultiProcessController* Controller;
   unsigned long ReaderObserverId;
   bool InProcessRequest;
   std::vector<std::string> ActiveFiles;
+
+  vtkNew<vtkCGNSSubsetInclusionLattice> SIL;
 };
 
 #endif

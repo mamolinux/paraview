@@ -49,16 +49,13 @@
  * empty i.e. it contains no proxies, the command is called on the VTK object
  * with NULL argument useful when there's no clean_command that can be called on
  * the VTK object to unset the property e.g. SetLookupTable(NULL).
- * li skip_dependency : if set to 1, this property does not result in adding a
- * dependency between the proxies set as values of this property and the proxy
- * to which the property belongs (which is the default behaviour). Use this with
- * care as it would mean that ParaView would no realize any updates are needed
- * to the pipeline if any proxy set on the property changes. This is necessary
- * in some cases, e.g. if LUT proxy on a representation changes, we don't want
- * to representation to treat it same as if the input pipeline changed!
+ * \li skip_dependency: obsolete and no longer supported. This was intended for
+ * vtkSMRepresentationProxy to distinguish between proxy connections that
+ * invalidate representation pipeline (e.g. input) and those that don't (e.g.
+ * LookupTable). vtkSMRepresentationProxy now handles this automatically.
  * @sa
  * vtkSMProperty
-*/
+ */
 
 #ifndef vtkSMProxyProperty_h
 #define vtkSMProxyProperty_h
@@ -86,7 +83,7 @@ public:
 
   static vtkSMProxyProperty* New();
   vtkTypeMacro(vtkSMProxyProperty, vtkSMProperty);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -129,7 +126,7 @@ public:
    * Removes all unchecked proxies.
    */
   virtual void RemoveAllUncheckedProxies();
-  virtual void ClearUncheckedElements() VTK_OVERRIDE { this->RemoveAllUncheckedProxies(); }
+  void ClearUncheckedElements() override { this->RemoveAllUncheckedProxies(); }
 
   /**
    * Returns the number of proxies.
@@ -167,21 +164,14 @@ public:
    * `Copy` request, will find an equivalent proxy on the target's domain and
    * set that as the value of the target property.
    */
-  virtual void Copy(vtkSMProperty* src) VTK_OVERRIDE;
-
-  //@{
-  /**
-   * Returns whether the "skip_dependency" attribute is set.
-   */
-  vtkGetMacro(SkipDependency, bool);
-  //@}
+  void Copy(vtkSMProperty* src) override;
 
   /**
    * Update all proxies referred by this property (if any).
    */
-  virtual void UpdateAllInputs() VTK_OVERRIDE;
+  void UpdateAllInputs() override;
 
-  virtual bool IsValueDefault() VTK_OVERRIDE;
+  bool IsValueDefault() override;
 
   /**
    * For properties that support specifying defaults in XML configuration, this
@@ -189,21 +179,21 @@ public:
    * XML.
    * Simply clears the property.
    */
-  virtual void ResetToXMLDefaults() VTK_OVERRIDE;
+  void ResetToXMLDefaults() override;
 
 protected:
   vtkSMProxyProperty();
-  ~vtkSMProxyProperty();
+  ~vtkSMProxyProperty() override;
 
   /**
    * Let the property write its content into the stream
    */
-  virtual void WriteTo(vtkSMMessage* msg) VTK_OVERRIDE;
+  void WriteTo(vtkSMMessage* msg) override;
 
   /**
    * Let the property read and set its content from the stream
    */
-  virtual void ReadFrom(const vtkSMMessage* msg, int msg_offset, vtkSMProxyLocator*) VTK_OVERRIDE;
+  void ReadFrom(const vtkSMMessage* msg, int msg_offset, vtkSMProxyLocator*) override;
 
   friend class vtkSMProxy;
 
@@ -211,12 +201,12 @@ protected:
    * Set the appropriate ivars from the xml element. Should
    * be overwritten by subclass if adding ivars.
    */
-  virtual int ReadXMLAttributes(vtkSMProxy* parent, vtkPVXMLElement* element) VTK_OVERRIDE;
+  int ReadXMLAttributes(vtkSMProxy* parent, vtkPVXMLElement* element) override;
 
   /**
    * Generic method used to generate XML state
    */
-  virtual void SaveStateValues(vtkPVXMLElement* propertyElement) VTK_OVERRIDE;
+  void SaveStateValues(vtkPVXMLElement* propertyElement) override;
 
   /**
    * Fill state property/proxy XML element with proxy info.
@@ -228,7 +218,7 @@ protected:
   /**
    * Updates state from an XML element. Returns 0 on failure.
    */
-  virtual int LoadState(vtkPVXMLElement* element, vtkSMProxyLocator* loader) VTK_OVERRIDE;
+  int LoadState(vtkPVXMLElement* element, vtkSMProxyLocator* loader) override;
 
   /**
    * Called when a producer fires the vtkCommand::UpdateDataEvent. We update all
@@ -240,15 +230,13 @@ protected:
   // or if the session should be used to find only the existing ones
   static bool CreateProxyAllowed;
 
-  bool SkipDependency;
-
   class vtkPPInternals;
   friend class vtkPPInternals;
   vtkPPInternals* PPInternals;
 
 private:
-  vtkSMProxyProperty(const vtkSMProxyProperty&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMProxyProperty&) VTK_DELETE_FUNCTION;
+  vtkSMProxyProperty(const vtkSMProxyProperty&) = delete;
+  void operator=(const vtkSMProxyProperty&) = delete;
 };
 
 #endif

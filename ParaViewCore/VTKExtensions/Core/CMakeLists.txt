@@ -28,48 +28,36 @@
 #  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 #==========================================================================
-set(Module_SRCS
-  vtkAttributeDataReductionFilter.cxx
-  vtkCommunicationErrorCatcher.cxx
-  vtkCompositeMultiProcessController.cxx
-  vtkDistributedTrivialProducer.cxx
-  vtkExtractHistogram.cxx
-  vtkFileSeriesReader.cxx
-  vtkFileSeriesWriter.cxx
-  vtkImageFileSeriesReader.cxx
-  vtkIntegrateAttributes.cxx
-  vtkMetaReader.cxx
-  vtkMultiProcessControllerHelper.cxx
-  vtkParallelSerialWriter.cxx
-  vtkPExtractHistogram.cxx
-  vtkPVCompositeDataPipeline.cxx
-  vtkPVNullSource.cxx
-  vtkPVPostFilter.cxx
-  vtkPVPostFilterExecutive.cxx
-  vtkPVInformationKeys.cxx
-  vtkPVPostFilter.cxx
-  vtkPVPostFilterExecutive.cxx
-  vtkPVTransform.cxx
-  vtkPVTrivialProducer.cxx
-  vtkReductionFilter.cxx
-  vtkSelectionSerializer.cxx
-  vtkUndoElement.cxx
-  vtkUndoSet.cxx
-  vtkUndoStack.cxx
-  vtkMemberFunctionCommand.h
-)
-
-set_source_files_properties(
+set(classes
+  vtkAttributeDataReductionFilter
   vtkCommunicationErrorCatcher
+  vtkCompositeMultiProcessController
+  vtkDistributedTrivialProducer
+  vtkExtractHistogram
+  vtkFileSeriesReader
+  vtkFileSeriesWriter
+  vtkImageFileSeriesReader
+  vtkMetaReader
   vtkMultiProcessControllerHelper
+  vtkPExtractHistogram
+  vtkPResourceFileLocator
+  vtkPVCompositeDataPipeline
   vtkPVInformationKeys
-  vtkMemberFunctionCommand
-  WRAP_EXCLUDE
-  )
-
-set_source_files_properties(
-  vtkCommunicationErrorCatcher
+  vtkPVNullSource
+  vtkPVPostFilter
+  vtkPVPostFilterExecutive
+  vtkPVTransform
+  vtkPVTrivialProducer
+  vtkParallelSerialWriter
+  vtkRawImageFileSeriesReader
+  vtkReductionFilter
+  vtkSelectionSerializer
   vtkUndoElement
-  ABSTRACT)
+  vtkUndoSet
+  vtkUndoStack)
+set(headers
+  vtkMemberFunctionCommand.h)
 
-vtk_module_library(vtkPVVTKExtensionsCore ${Module_SRCS})
+vtk_module_add_module(ParaView::VTKExtensionsCore
+  CLASSES ${classes}
+  HEADERS ${headers})

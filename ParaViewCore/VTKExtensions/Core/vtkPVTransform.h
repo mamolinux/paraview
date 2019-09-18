@@ -33,7 +33,7 @@ class VTKPVVTKEXTENSIONSCORE_EXPORT vtkPVTransform : public vtkTransform
 public:
   static vtkPVTransform* New();
   vtkTypeMacro(vtkPVTransform, vtkTransform);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -64,7 +64,7 @@ public:
 
 protected:
   vtkPVTransform();
-  ~vtkPVTransform();
+  ~vtkPVTransform() override;
 
   void UpdateMatrix();
 
@@ -74,8 +74,8 @@ protected:
   vtkTransform* AbsoluteTransform;
 
 private:
-  vtkPVTransform(const vtkPVTransform&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVTransform&) VTK_DELETE_FUNCTION;
+  vtkPVTransform(const vtkPVTransform&) = delete;
+  void operator=(const vtkPVTransform&) = delete;
 };
 
 #endif

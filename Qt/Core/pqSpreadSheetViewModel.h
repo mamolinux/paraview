@@ -60,7 +60,7 @@ class PQCORE_EXPORT pqSpreadSheetViewModel : public QAbstractTableModel
 
 public:
   pqSpreadSheetViewModel(vtkSMProxy* viewProxy, QObject* parent = NULL);
-  ~pqSpreadSheetViewModel();
+  ~pqSpreadSheetViewModel() override;
 
   class vtkIndex
   {
@@ -90,24 +90,34 @@ public:
   /**
   * Returns the number of rows.
   */
-  int rowCount(const QModelIndex& parent = QModelIndex()) const;
+  int rowCount(const QModelIndex& parent = QModelIndex()) const override;
 
   /**
   * Returns the number of columns.
   */
-  int columnCount(const QModelIndex& parent = QModelIndex()) const;
+  int columnCount(const QModelIndex& parent = QModelIndex()) const override;
 
   /**
   * Returns the data storeed under the given role for the item referred by the
   * index.
   */
-  QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const;
+  QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 
   /**
-  * Returns the data for the given role and section in the header with the
-  * specified orientation.
-  */
-  QVariant headerData(int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const;
+   * Returns the data for the given role and section in the header with the
+   * specified orientation.
+   *
+   * When orientation is Qt::Horizontal, pqSpreadSheetViewModel adds support for
+   * two new roles: `pqSpreadSheetViewModel::SectionVisible`, and
+   * `pqSpreadSheetViewModel::SectionInternal`. `SectionVisible` can be used to
+   * determine if the column (or horizontal section) is visible or hidden.
+   * `SectionInternal` is used to determine if the section is internal. An
+   * internal section is also hidden.
+   * When data associated with these two roles changes, the model will fire
+   * `headerDataChanged` signal.
+   */
+  QVariant headerData(
+    int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const override;
 
   /**
   * Make a server request to sort based on a given column with a given order
@@ -118,21 +128,6 @@ public:
   * Return true only if the given column is sortable.
   */
   bool isSortable(int section);
-
-  /**
-  * Return true only if the given column is visible
-  */
-  bool isVisible(int section);
-
-  /**
-  * Set the visibility of a given column
-  */
-  void setVisible(int section, bool visible);
-
-  /**
-  * Clear visibility list, all column considered visible
-  */
-  void clearVisible();
 
   /**
   * Returns the field type for the data currently shown by this model.
@@ -154,6 +149,12 @@ public:
   void setDecimalPrecision(int);
   int getDecimalPrecision();
 
+  /** Set/Get whether the decimal representation is fixed or
+  * scientific.  True is fixed and False is scientific
+  */
+  void setFixedRepresentation(bool);
+  bool getFixedRepresentation();
+
   /**
   * set the region (in row indices) that is currently being shown in the view.
   * the model will provide data-values only for the active-region. For any
@@ -172,8 +173,15 @@ public:
   /**
   * Method needed for copy/past cell editor
   */
-  virtual Qt::ItemFlags flags(const QModelIndex& index) const;
-  virtual bool setData(const QModelIndex& index, const QVariant& value, int role = Qt::EditRole);
+  Qt::ItemFlags flags(const QModelIndex& index) const override;
+  bool setData(const QModelIndex& index, const QVariant& value, int role = Qt::EditRole) override;
+
+  enum
+  {
+    SectionInternal = Qt::UserRole + 1,
+    SectionVisible,
+  };
+
 public slots:
   /**
   * resets the model.
@@ -208,10 +216,15 @@ private slots:
   void triggerSelectionChanged();
 
   /**
-  * Caleld when the vtkSpreadSheetView fetches a new block, we fire
-  * dataChanged signal.
-  */
+   * Called when the vtkSpreadSheetView fetches a new block, we fire
+   * dataChanged signal.
+   */
   void onDataFetched(vtkObject*, unsigned long, void*, void* call_data);
+
+  /**
+   * Called when "HiddenColumnLabels" property is modified.
+   */
+  void hiddenColumnsChanged();
 
 protected:
   /**

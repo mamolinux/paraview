@@ -29,22 +29,22 @@ class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSITimeRangeProperty : public vtkSI
 public:
   static vtkSITimeRangeProperty* New();
   vtkTypeMacro(vtkSITimeRangeProperty, vtkSIProperty);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
 protected:
   vtkSITimeRangeProperty();
-  ~vtkSITimeRangeProperty();
+  ~vtkSITimeRangeProperty() override;
 
   friend class vtkSIProxy;
 
   /**
    * Pull the current state of the underneath implementation
    */
-  virtual bool Pull(vtkSMMessage*) VTK_OVERRIDE;
+  bool Pull(vtkSMMessage*) override;
 
 private:
-  vtkSITimeRangeProperty(const vtkSITimeRangeProperty&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSITimeRangeProperty&) VTK_DELETE_FUNCTION;
+  vtkSITimeRangeProperty(const vtkSITimeRangeProperty&) = delete;
+  void operator=(const vtkSITimeRangeProperty&) = delete;
 };
 
 #endif

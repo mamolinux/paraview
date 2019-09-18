@@ -34,10 +34,6 @@
 #include <string>
 #include <vtksys/SystemTools.hxx>
 
-//----------------------------------------------------------------------------
-// Needed when we don't use the vtkStandardNewMacro.
-vtkInstantiatorNewMacro(vtkCPCxxHelper);
-
 vtkWeakPointer<vtkCPCxxHelper> vtkCPCxxHelper::Instance;
 
 //----------------------------------------------------------------------------
@@ -68,6 +64,8 @@ vtkCPCxxHelper* vtkCPCxxHelper::New()
     if (!instance)
     {
       instance = new vtkCPCxxHelper;
+      // for compliance with vtkDebugLeaks, initialize the object base
+      instance->InitializeObjectBase();
     }
 
     vtkCPCxxHelper::Instance = instance;
@@ -82,8 +80,9 @@ vtkCPCxxHelper* vtkCPCxxHelper::New()
 #endif
 
     int argc = 1;
-    char** argv = new char*[1];
+    char** argv = new char*[2];
     argv[0] = vtksys::SystemTools::DuplicateString(programname.c_str());
+    argv[1] = nullptr;
 
     vtkCPCxxHelper::Instance->Options = vtkPVOptions::New();
     vtkCPCxxHelper::Instance->Options->SetSymmetricMPIMode(1);

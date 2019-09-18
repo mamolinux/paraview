@@ -29,7 +29,7 @@ class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSIVectorProperty : public vtkSIPro
 {
 public:
   vtkTypeMacro(vtkSIVectorProperty, vtkSIProperty);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -84,7 +84,7 @@ public:
 
 protected:
   vtkSIVectorProperty();
-  ~vtkSIVectorProperty();
+  ~vtkSIVectorProperty() override;
   vtkSetStringMacro(CleanCommand);
   vtkSetStringMacro(SetNumberCommand);
   vtkSetStringMacro(InitialString);
@@ -98,11 +98,11 @@ protected:
   /**
    * Set the appropriate ivars from the xml element.
    */
-  virtual bool ReadXMLAttributes(vtkSIProxy* proxyhelper, vtkPVXMLElement* element) VTK_OVERRIDE;
+  bool ReadXMLAttributes(vtkSIProxy* proxyhelper, vtkPVXMLElement* element) override;
 
 private:
-  vtkSIVectorProperty(const vtkSIVectorProperty&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSIVectorProperty&) VTK_DELETE_FUNCTION;
+  vtkSIVectorProperty(const vtkSIVectorProperty&) = delete;
+  void operator=(const vtkSIVectorProperty&) = delete;
 };
 
 #endif

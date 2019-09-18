@@ -3,13 +3,13 @@
 /*=========================================================================
 
    Program: ParaView
-   Module:    pqViewFrameActionGroupImplementation.h.in
+   Module:  @_paraview_view_frame_action_group_CLASS_NAME@Implementation.h
 
    Copyright (c) 2005-2008 Sandia Corporation, Kitware Inc.
    All rights reserved.
 
    ParaView is a free software; you can redistribute it and/or modify it
-   under the terms of the ParaView license version 1.2. 
+   under the terms of the ParaView license version 1.2.
 
    See License_v1.2.txt for the full ParaView license.
    A copy of this license can be obtained by contacting
@@ -32,32 +32,31 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef _@ARG_CLASS_NAME@Implementation_h
-#define _@ARG_CLASS_NAME@Implementation_h
+#ifndef @_paraview_view_frame_action_group_CLASS_NAME@Implementation_h
+#define @_paraview_view_frame_action_group_CLASS_NAME@Implementation_h
 
 #include "pqViewFrameActionGroupInterface.h"
 #include <QObject>
 
 /// interface class for plugins that create QActionGroups
 /// for adding actions to view frames
-class @ARG_CLASS_NAME@Implementation : public QObject, public pqViewFrameActionGroupInterface
+class @_paraview_view_frame_action_group_CLASS_NAME@Implementation : public QObject, public pqViewFrameActionGroupInterface
 {
   Q_OBJECT
   Q_INTERFACES(pqViewFrameActionGroupInterface)
 public:
-  @ARG_CLASS_NAME@Implementation(QObject* p);
-  ~@ARG_CLASS_NAME@Implementation();
+  @_paraview_view_frame_action_group_CLASS_NAME@Implementation(QObject* p);
+  ~@_paraview_view_frame_action_group_CLASS_NAME@Implementation() override;
 
-  /// Add/remove plugin's actions to/from the frame 
+  /// Add/remove plugin's actions to/from the frame
   /// depending on the view type. Returns true if it did.
-  virtual bool connect(pqMultiViewFrame*, pqView*);
-  virtual bool disconnect(pqMultiViewFrame*, pqView*);
+  bool connect(pqMultiViewFrame*, pqView*) override;
+  bool disconnect(pqMultiViewFrame*, pqView*) override;
 
   /// the instance of the QActionGroup that defines the actions
-  virtual pqViewFrameActionGroup* actionGroup();
+  pqViewFrameActionGroup* actionGroup() override;
 protected:
   pqViewFrameActionGroup* ActionGroup;
 };
 
 #endif
-

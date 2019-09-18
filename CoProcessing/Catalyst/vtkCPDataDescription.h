@@ -29,7 +29,7 @@ class VTKPVCATALYST_EXPORT vtkCPDataDescription : public vtkObject
 public:
   static vtkCPDataDescription* New();
   vtkTypeMacro(vtkCPDataDescription, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /// Set the time step and current simulation time.
   void SetTimeData(double time, vtkIdType timeStep);
@@ -96,13 +96,17 @@ public:
   /// adaptor to the coprocessing pipelines.
   vtkGetObjectMacro(UserData, vtkFieldData);
 
+  /// Copy of dataDescription. Does a deep copy of the data members
+  /// but a shallow copy of the vtkDataObjects.
+  void Copy(vtkCPDataDescription*);
+
 protected:
   vtkCPDataDescription();
   virtual ~vtkCPDataDescription();
 
 private:
-  vtkCPDataDescription(const vtkCPDataDescription&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkCPDataDescription&) VTK_DELETE_FUNCTION;
+  vtkCPDataDescription(const vtkCPDataDescription&) = delete;
+  void operator=(const vtkCPDataDescription&) = delete;
 
   /// The current simulation time.  This should be set in the adaptor.
   double Time;

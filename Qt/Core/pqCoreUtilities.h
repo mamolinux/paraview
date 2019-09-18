@@ -58,7 +58,7 @@ class PQCORE_EXPORT pqCoreUtilitiesEventHelper : public QObject
 
 public:
   pqCoreUtilitiesEventHelper(QObject* parent);
-  ~pqCoreUtilitiesEventHelper();
+  ~pqCoreUtilitiesEventHelper() override;
 
 signals:
   void eventInvoked(vtkObject*, unsigned long, void*);
@@ -154,6 +154,13 @@ public:
   */
   static bool promptUser(const QString& settingsKey, QMessageBox::Icon icon, const QString& title,
     const QString& message, QMessageBox::StandardButtons buttons, QWidget* parentWdg = NULL);
+
+  /**
+   * Converts a double value to a full precision QString.
+   * Internally uses `vtkNumberToString` for lossless conversion from double to
+   * string.
+   */
+  static QString number(double value);
 
 private:
   static QWidget* findMainWindow();

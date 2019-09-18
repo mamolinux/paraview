@@ -38,7 +38,7 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkProgressBarSourceRepresentation
 public:
   static vtkProgressBarSourceRepresentation* New();
   vtkTypeMacro(vtkProgressBarSourceRepresentation, vtkPVDataRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -48,12 +48,12 @@ public:
   vtkGetObjectMacro(ProgressBarWidgetRepresentation, vtk3DWidgetRepresentation);
   //@}
 
-  virtual void MarkModified() VTK_OVERRIDE;
+  void MarkModified() override;
 
   /**
    * Set the visibility.
    */
-  virtual void SetVisibility(bool) VTK_OVERRIDE;
+  void SetVisibility(bool) override;
 
   /**
    * Set the interactivity.
@@ -67,51 +67,48 @@ public:
    * PrepareForRendering.
    */
   int ProcessViewRequest(vtkInformationRequestKey* request_type, vtkInformation* inInfo,
-    vtkInformation* outInfo) VTK_OVERRIDE;
+    vtkInformation* outInfo) override;
 
-  // BTX
 protected:
   vtkProgressBarSourceRepresentation();
-  ~vtkProgressBarSourceRepresentation();
+  ~vtkProgressBarSourceRepresentation() override;
 
   /**
    * Fill input port information.
    */
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
 
   /**
    * Overridden to invoke vtkCommand::UpdateDataEvent.
    */
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   /**
    * Adds the representation to the view.  This is called from
    * vtkView::AddRepresentation().  Subclasses should override this method.
    * Returns true if the addition succeeds.
    */
-  virtual bool AddToView(vtkView* view) VTK_OVERRIDE;
+  bool AddToView(vtkView* view) override;
 
   /**
    * Removes the representation to the view.  This is called from
    * vtkView::RemoveRepresentation().  Subclasses should override this method.
    * Returns true if the removal succeeds.
    */
-  virtual bool RemoveFromView(vtkView* view) VTK_OVERRIDE;
+  bool RemoveFromView(vtkView* view) override;
 
   /**
    * Overridden to check with the vtkPVCacheKeeper to see if the key is cached.
    */
-  virtual bool IsCached(double cache_key) VTK_OVERRIDE;
+  bool IsCached(double cache_key) override;
 
   vtkPVCacheKeeper* CacheKeeper;
   vtkSmartPointer<vtkPolyData> DummyPolyData;
   vtk3DWidgetRepresentation* ProgressBarWidgetRepresentation;
 
 private:
-  vtkProgressBarSourceRepresentation(const vtkProgressBarSourceRepresentation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkProgressBarSourceRepresentation&) VTK_DELETE_FUNCTION;
-  // ETX
+  vtkProgressBarSourceRepresentation(const vtkProgressBarSourceRepresentation&) = delete;
+  void operator=(const vtkProgressBarSourceRepresentation&) = delete;
 };
 
 #endif

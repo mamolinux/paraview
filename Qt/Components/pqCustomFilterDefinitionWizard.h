@@ -92,7 +92,7 @@ public:
   * \param parent The parent widget for the wizard.
   */
   pqCustomFilterDefinitionWizard(pqCustomFilterDefinitionModel* model, QWidget* parent = 0);
-  virtual ~pqCustomFilterDefinitionWizard();
+  ~pqCustomFilterDefinitionWizard() override;
 
   /**
   * \brief
@@ -183,7 +183,7 @@ private slots:
 
   /**
   * \brief
-  *   Clears the custom filter overwite flag.
+  *   Clears the custom filter overwrite flag.
   * \param text The changed name text.
   */
   void clearNameOverwrite(const QString& text);

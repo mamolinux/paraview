@@ -13,15 +13,16 @@
 =========================================================================*/
 #include "vtkPVOptions.h"
 
+#include "vtkLogger.h"
 #include "vtkObjectFactory.h"
-#include "vtkPVConfig.h" //For PARAVIEW_ALWAYS_SECURE_CONNECTION option
 #include "vtkPVOptionsXMLParser.h"
 #include "vtkProcessModule.h"
-// #include "vtkPVView.h"
 
 #include <vtksys/CommandLineArguments.hxx>
 #include <vtksys/SystemInformation.hxx>
 #include <vtksys/SystemTools.hxx>
+
+#include <algorithm>
 
 //----------------------------------------------------------------------------
 vtkStandardNewMacro(vtkPVOptions);
@@ -42,7 +43,6 @@ vtkPVOptions::vtkPVOptions()
   this->UseRenderingGroup = 0;
   this->ParaViewDataName = 0;
   this->ServersFileName = 0;
-  this->StateFileName = 0;
   this->TestPlugin = 0;
   this->TestPluginPath = 0;
   this->SetTestPlugin("");
@@ -54,6 +54,7 @@ vtkPVOptions::vtkPVOptions()
   this->ClientMode = 0;
   this->ServerMode = 0;
   this->MultiClientMode = 0;
+  this->DisableFurtherConnections = 0;
   this->MultiClientModeWithErrorMacro = 0;
   this->MultiServerMode = 0;
   this->RenderServerMode = 0;
@@ -66,7 +67,7 @@ vtkPVOptions::vtkPVOptions()
   this->ReverseConnection = 0;
   this->UseStereoRendering = 0;
   this->UseOffscreenRendering = 0;
-  this->EGLDeviceIndex = 0;
+  this->EGLDeviceIndex = -1;
   this->ConnectID = 0;
   this->LogFileName = 0;
   this->StereoType = 0;
@@ -77,6 +78,10 @@ vtkPVOptions::vtkPVOptions()
   this->ForceMPIInitOnClient = 0;
   this->ForceNoMPIInitOnClient = 0;
   this->DisableXDisplayTests = 0;
+  this->ForceOffscreenRendering = 0;
+  this->ForceOnscreenRendering = 0;
+  this->CatalystLivePort = -1;
+  this->LogStdErrVerbosity = vtkLogger::VERBOSITY_INVALID;
 
   if (this->XMLParser)
   {
@@ -92,7 +97,6 @@ vtkPVOptions::~vtkPVOptions()
 {
   this->SetHostName(0);
   this->SetServersFileName(0);
-  this->SetStateFileName(0);
   this->SetLogFileName(0);
   this->SetStereoType(0);
   this->SetParaViewDataName(0);
@@ -130,6 +134,19 @@ void vtkPVOptions::Initialize()
       break;
   }
 
+  this->AddCallback("--verbosity", "-v", &vtkPVOptions::VerbosityArgumentHandler, this,
+    "Log verbosity on stderr as an integer in range [-9, 9] "
+    "or INFO, WARNING, ERROR, or OFF. Defaults to INFO(0).",
+    vtkPVOptions::PVCLIENT | vtkPVOptions::PVSERVER | vtkPVOptions::PVDATA_SERVER |
+      vtkPVOptions::PVRENDER_SERVER);
+
+  this->AddCallback("--log", "-l", &vtkPVOptions::LogArgumentHandler, this,
+    "Addition log files to generate. Can be specified multiple times. "
+    "By default, log verbosity is set to INFO(0) and may be "
+    "overridden per file by adding suffix `,verbosity` where verbosity values "
+    "are same as those accepted for `--verbosity` argument.",
+    vtkPVOptions::ALLPROCESS);
+
   // On occasion, one would want to force the hostname used by a particular
   // process (overriding the default detected by making System calls). This
   // option makes it possible).
@@ -150,6 +167,11 @@ void vtkPVOptions::Initialize()
     "Allow server to keep listening for several clients to"
     "connect to it and share the same visualization session."
     "While keeping the error macro on the server session for debug.",
+    vtkPVOptions::PVDATA_SERVER | vtkPVOptions::PVSERVER);
+
+  this->AddBooleanArgument("--disable-further-connections", 0, &this->DisableFurtherConnections,
+    "Disable further connections after the first client connects."
+    "Does nothing without --multi-clients enabled.",
     vtkPVOptions::PVDATA_SERVER | vtkPVOptions::PVSERVER);
 
   this->AddBooleanArgument("--multi-servers", 0, &this->MultiServerMode,
@@ -176,21 +198,23 @@ void vtkPVOptions::Initialize()
     "Render offscreen on the satellite processes."
     " This option only works with software rendering or mangled Mesa on Unix.",
     vtkPVOptions::PVRENDER_SERVER | vtkPVOptions::PVSERVER | vtkPVOptions::PVBATCH);
-#ifdef VTK_USE_OFFSCREEN_EGL
+#ifdef VTK_OPENGL_HAS_EGL
   this->AddArgument("--egl-device-index", NULL, &this->EGLDeviceIndex,
     "Render offscreen through the Native Platform Interface (EGL) on the graphics card "
-    "specificed by the device index.",
+    "specified by the device index.",
     vtkPVOptions::PVRENDER_SERVER | vtkPVOptions::PVSERVER | vtkPVOptions::PVBATCH);
 #endif
   this->AddBooleanArgument("--stereo", 0, &this->UseStereoRendering,
     "Tell the application to enable stereo rendering",
-    vtkPVOptions::PVCLIENT | vtkPVOptions::PARAVIEW);
+    vtkPVOptions::PVCLIENT | vtkPVOptions::PARAVIEW | vtkPVOptions::PVRENDER_SERVER |
+      vtkPVOptions::PVSERVER | vtkPVOptions::PVBATCH);
   this->AddArgument("--stereo-type", 0, &this->StereoType,
     "Specify the stereo type. This valid only when "
     "--stereo is specified. Possible values are "
     "\"Crystal Eyes\", \"Red-Blue\", \"Interlaced\", "
     "\"Dresden\", \"Anaglyph\", \"Checkerboard\",\"SplitViewportHorizontal\"",
-    vtkPVOptions::PVCLIENT | vtkPVOptions::PARAVIEW);
+    vtkPVOptions::PVCLIENT | vtkPVOptions::PARAVIEW | vtkPVOptions::PVRENDER_SERVER |
+      vtkPVOptions::PVSERVER | vtkPVOptions::PVBATCH);
 
   this->AddBooleanArgument("--reverse-connection", "-rc", &this->ReverseConnection,
     "Have the server connect to the client.",
@@ -221,10 +245,6 @@ void vtkPVOptions::Initialize()
   this->AddArgument("--servers-file", 0, &this->ServersFileName,
     "Load the specified configuration servers file (.pvsc). This option replaces "
     "the default user's configuration servers file.",
-    vtkPVOptions::PVCLIENT | vtkPVOptions::PARAVIEW);
-
-  // add new Command Option for loading StateFile (Bug #5711)
-  this->AddArgument("--state", 0, &this->StateFileName, "Load the specified statefile (.pvsm).",
     vtkPVOptions::PVCLIENT | vtkPVOptions::PARAVIEW);
 
   this->AddBooleanArgument("--symmetric", "-sym", &this->SymmetricMPIMode,
@@ -264,7 +284,7 @@ void vtkPVOptions::Initialize()
     "the X environment is set up properly and your OpenGL support is adequate (experimental).",
     vtkPVOptions::PVSERVER | vtkPVOptions::PVRENDER_SERVER | vtkPVOptions::PVBATCH);
 
-#if defined(PARAVIEW_USE_MPI)
+#if VTK_MODULE_ENABLE_VTK_ParallelMPI
   // We add these here so that "--help" on the process can print these variables
   // out. Note the code in vtkProcessModule::Initialize() doesn't really rely on
   // the vtkPVOptions parsing these arguments since vtkPVOptions is called on to
@@ -277,29 +297,135 @@ void vtkPVOptions::Initialize()
     "Cannot be used with --mpi.");
 #endif
 
-#if defined(PARAVIEW_WITH_SUPERBUILD_MESA)
-  // We add these here so that "--help" on the process can print these variables
-  // out. The options are actually only available when built against a suitable
-  // mesa and ParaView is told that they exist. They are parsed in the forward
-  // executable infrastructure.
-  this->AddBooleanArgument(
-    "--native", 0, &this->DummyMesaFlag, "Use the system-provided OpenGL implementation.");
-  this->AddBooleanArgument("--mesa", 0, &this->DummyMesaFlag,
-    "Use the provided Mesa build and its default rendering "
-    "backend.");
-  this->AddBooleanArgument("--mesa-llvm", 0, &this->DummyMesaFlag,
-    "Use the provided Mesa build and the software renderer "
-    "(softpipe).");
-#if defined(PARAVIEW_WITH_SUPERBUILD_MESA_SWR)
-  this->AddBooleanArgument(
-    "--mesa-swr", 0, &this->DummyMesaFlag, "Use the provided Mesa build and the SWR renderer.");
-#endif
-#endif
+  this->AddBooleanArgument("--force-offscreen-rendering", nullptr, &this->ForceOffscreenRendering,
+    "If supported by the build and platform, create headless (offscreen) render windows "
+    "for rendering results.",
+    vtkPVOptions::PVSERVER | vtkPVOptions::PVBATCH | vtkPVOptions::PVCLIENT |
+      vtkPVOptions::PVRENDER_SERVER);
+
+  this->AddBooleanArgument("--force-onscreen-rendering", nullptr, &this->ForceOnscreenRendering,
+    "If supported by the build and platform, create on-screen render windows "
+    "for rendering results.",
+    vtkPVOptions::PVSERVER | vtkPVOptions::PVBATCH | vtkPVOptions::PVCLIENT |
+      vtkPVOptions::PVRENDER_SERVER);
 }
 
 //----------------------------------------------------------------------------
-int vtkPVOptions::PostProcess(int, const char* const*)
+int vtkPVOptions::LogArgumentHandler(
+  const char* vtkNotUsed(argument), const char* cvalue, void* call_data)
 {
+  if (cvalue == nullptr)
+  {
+    return 0;
+  }
+
+  std::string value(cvalue);
+  auto verbosity = vtkLogger::VERBOSITY_INFO;
+  auto separator = value.find_last_of(',');
+  if (separator != std::string::npos)
+  {
+    verbosity = vtkLogger::ConvertToVerbosity(value.substr(separator + 1).c_str());
+    if (verbosity == vtkLogger::VERBOSITY_INVALID)
+    {
+      // invalid verbosity specified.
+      return 0;
+    }
+    // remove the ",..." part from filename.
+    value = value.substr(0, separator);
+  }
+
+  auto pm = vtkProcessModule::GetProcessModule();
+  if (pm->GetNumberOfLocalPartitions() > 1)
+  {
+    value += "." + std::to_string(pm->GetPartitionId());
+  }
+
+  auto self = reinterpret_cast<vtkPVOptions*>(call_data);
+  self->LogFiles.push_back(std::make_pair(value, verbosity));
+  return 1;
+}
+
+//----------------------------------------------------------------------------
+int vtkPVOptions::VerbosityArgumentHandler(
+  const char* vtkNotUsed(argument), const char* value, void* call_data)
+{
+  if (value != nullptr)
+  {
+    auto self = reinterpret_cast<vtkPVOptions*>(call_data);
+    self->LogStdErrVerbosity = vtkLogger::ConvertToVerbosity(value);
+    return (self->LogStdErrVerbosity != vtkLogger::VERBOSITY_INVALID);
+  }
+  return 0;
+}
+
+namespace
+{
+static void OnAtExit()
+{
+  vtkLogger::SetStderrVerbosity(vtkLogger::VERBOSITY_WARNING);
+}
+
+static void UpdateThreadName()
+{
+  // set thread name based on application.
+  auto pm = vtkProcessModule::GetProcessModule();
+  std::string tname_suffix;
+  if (pm->GetNumberOfLocalPartitions() > 1)
+  {
+    tname_suffix = "." + std::to_string(pm->GetPartitionId());
+  }
+  switch (vtkProcessModule::GetProcessType())
+  {
+    case vtkProcessModule::PROCESS_CLIENT:
+      vtkLogger::SetThreadName("paraview" + tname_suffix);
+      break;
+    case vtkProcessModule::PROCESS_SERVER:
+      vtkLogger::SetThreadName("pvserver" + tname_suffix);
+      break;
+    case vtkProcessModule::PROCESS_DATA_SERVER:
+      vtkLogger::SetThreadName("pvdatserver" + tname_suffix);
+      break;
+    case vtkProcessModule::PROCESS_RENDER_SERVER:
+      vtkLogger::SetThreadName("pvrenderserver" + tname_suffix);
+      break;
+    case vtkProcessModule::PROCESS_BATCH:
+      vtkLogger::SetThreadName("pvbatch" + tname_suffix);
+      break;
+    default:
+      break;
+  }
+}
+}
+
+//----------------------------------------------------------------------------
+int vtkPVOptions::PostProcess(int argc, const char* const* argv)
+{
+  if (this->LogStdErrVerbosity == vtkLogger::VERBOSITY_INVALID)
+  {
+    // to avoid posting preamble in init, we do this trick.
+    vtkLogger::SetStderrVerbosity(vtkLogger::VERBOSITY_WARNING);
+    vtkLogger::Init(argc, const_cast<char**>(argv), nullptr);
+    vtkLogger::SetStderrVerbosity(vtkLogger::VERBOSITY_INFO);
+
+    // this helps use avoid showing the "atexit" INFO message generated by
+    // loguru when exiting the app unless verbosity was explicitly specified on
+    // the command line.
+    atexit(OnAtExit);
+  }
+  else
+  {
+    vtkLogger::SetStderrVerbosity(static_cast<vtkLogger::Verbosity>(this->LogStdErrVerbosity));
+    vtkLogger::Init(argc, const_cast<char**>(argv), nullptr);
+  }
+
+  for (const auto& log_pair : this->LogFiles)
+  {
+    vtkLogger::LogToFile(log_pair.first.c_str(), vtkLogger::TRUNCATE,
+      static_cast<vtkLogger::Verbosity>(log_pair.second));
+  }
+
+  UpdateThreadName();
+
   switch (this->GetProcessType())
   {
     case vtkPVOptions::PVCLIENT:
@@ -309,6 +435,7 @@ int vtkPVOptions::PostProcess(int, const char* const*)
       break;
     case vtkPVOptions::PVRENDER_SERVER:
       this->RenderServerMode = 1;
+      VTK_FALLTHROUGH;
     case vtkPVOptions::PVDATA_SERVER:
     case vtkPVOptions::PVSERVER:
       this->ServerMode = 1;
@@ -320,14 +447,8 @@ int vtkPVOptions::PostProcess(int, const char* const*)
 
   if (this->TileDimensions[0] > 0 || this->TileDimensions[1] > 0)
   {
-    if (this->TileDimensions[0] <= 0)
-    {
-      this->TileDimensions[0] = 1;
-    }
-    if (this->TileDimensions[1] <= 0)
-    {
-      this->TileDimensions[1] = 1;
-    }
+    this->TileDimensions[0] = std::max(1, this->TileDimensions[0]);
+    this->TileDimensions[1] = std::max(1, this->TileDimensions[1]);
   }
 
 #ifdef PARAVIEW_ALWAYS_SECURE_CONNECTION
@@ -336,7 +457,7 @@ int vtkPVOptions::PostProcess(int, const char* const*)
     this->SetErrorMessage("You need to specify a connect ID (--connect-id).");
     return 0;
   }
-#endif // PARAVIEW_ALWAYS_SECURE_CONNECTION
+#endif
 
   // do this here for simplicity since it's
   // a universal option. The current kwsys implementation
@@ -349,19 +470,44 @@ int vtkPVOptions::PostProcess(int, const char* const*)
     vtksys::SystemInformation::SetStackTraceOnError(1);
   }
 
+  if (this->ForceOffscreenRendering && this->ForceOnscreenRendering)
+  {
+    vtkWarningMacro(
+      "`--force-offscreen-rendering` and `--force-onscreen-rendering` cannot be specified "
+      "at the same time. `--force-offscreen-rendering` will be used.");
+    this->ForceOnscreenRendering = 0;
+  }
+
+  if (this->UseOffscreenRendering)
+  {
+    vtkWarningMacro("`--use-offscreen-rendering` is deprecated. Use `--force-offscreen-rendering` "
+                    "to force offscreen if needed.");
+    this->ForceOffscreenRendering = 1;
+    this->ForceOnscreenRendering = 0; // just in case.
+  }
+
+  // This is just till we update all views and client code to handle the
+  // "UseOffscreenRendering" properly.
+  this->UseOffscreenRendering = this->ForceOffscreenRendering;
+
+  // if we want to debug rendering visually, we need to see the windows.
+  if (vtksys::SystemTools::GetEnv("PV_DEBUG_REMOTE_RENDERING"))
+  {
+    if (this->ForceOffscreenRendering)
+    {
+      vtkWarningMacro("Since `PV_DEBUG_REMOTE_RENDERING` is set in the environment "
+                      "`--force-offscreen-rendering` is ignored.");
+    }
+    this->ForceOffscreenRendering = 0;
+    this->ForceOnscreenRendering = 1;
+  }
+
   return 1;
 }
 
 //----------------------------------------------------------------------------
 int vtkPVOptions::WrongArgument(const char* argument)
 {
-  if (vtksys::SystemTools::GetFilenameLastExtension(argument) == ".pvb")
-  {
-    this->SetErrorMessage(
-      "Batch file argument to ParaView executable is deprecated. Please use \"pvbatch\".");
-    return 0;
-  }
-
   if (this->Superclass::WrongArgument(argument))
   {
     return 1;
@@ -384,6 +530,18 @@ int vtkPVOptions::WrongArgument(const char* argument)
 int vtkPVOptions::DeprecatedArgument(const char* argument)
 {
   return this->Superclass::DeprecatedArgument(argument);
+}
+
+//----------------------------------------------------------------------------
+bool vtkPVOptions::GetIsInTileDisplay() const
+{
+  return (this->TileDimensions[0] > 0 && this->TileDimensions[1] > 0);
+}
+
+//----------------------------------------------------------------------------
+bool vtkPVOptions::GetIsInCave() const
+{
+  return false;
 }
 
 //----------------------------------------------------------------------------
@@ -414,6 +572,12 @@ void vtkPVOptions::PrintSelf(ostream& os, vtkIndent indent)
   {
     os << indent << "Allow several clients to connect to a server.\n";
   }
+
+  if (this->DisableFurtherConnections)
+  {
+    os << indent << "Disable further connections after the first client connects to a server..\n";
+  }
+
   if (this->MultiServerMode)
   {
     os << indent << "Allow a client to connect to multiple servers at the same time.\n";
@@ -434,8 +598,8 @@ void vtkPVOptions::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Stereo Rendering: " << (this->UseStereoRendering ? "Enabled" : "Disabled")
      << endl;
 
-  os << indent << "Offscreen Rendering: " << (this->UseOffscreenRendering ? "Enabled" : "Disabled")
-     << endl;
+  os << indent << "ForceOnscreenRendering: " << this->ForceOnscreenRendering << endl;
+  os << indent << "ForceOffscreenRendering: " << this->ForceOffscreenRendering << endl;
   os << indent << "EGL Device Index: " << this->EGLDeviceIndex << endl;
 
   os << indent << "Tiled Display: " << (this->TileDimensions[0] ? "Enabled" : "Disabled") << endl;
@@ -457,8 +621,6 @@ void vtkPVOptions::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "ServersFileName: " << (this->ServersFileName ? this->ServersFileName : "(none)")
      << endl;
-  os << indent << "StateFileName: " << (this->StateFileName ? this->StateFileName : "(none)")
-     << endl;
   os << indent << "LogFileName: " << (this->LogFileName ? this->LogFileName : "(none)") << endl;
   os << indent << "SymmetricMPIMode: " << this->SymmetricMPIMode << endl;
   os << indent << "ServerURL: " << (this->ServerURL ? this->ServerURL : "(none)") << endl;
@@ -469,4 +631,7 @@ void vtkPVOptions::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "SatelliteMessageIds " << this->SatelliteMessageIds << std::endl;
   os << indent << "PrintMonitors: " << this->PrintMonitors << std::endl;
   os << indent << "DisableXDisplayTests: " << this->DisableXDisplayTests << endl;
+  os << indent << "ForceNoMPIInitOnClient: " << this->ForceNoMPIInitOnClient << endl;
+  os << indent << "ForceMPIInitOnClient: " << this->ForceMPIInitOnClient << endl;
+  os << indent << "CatalystLivePort: " << this->CatalystLivePort << endl;
 }

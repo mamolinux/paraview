@@ -230,7 +230,7 @@ int vtkPEnSightReader::RequestData(vtkInformation* vtkNotUsed(request),
   // This overrides the ivar.
   if (outInfo->Has(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEP()) && tsLength > 0)
   {
-    // Get the requested time step. We only supprt requests of a single time
+    // Get the requested time step. We only support requests of a single time
     // step in this reader right now
     double requestedTimeStep = outInfo->Get(vtkStreamingDemandDrivenPipeline::UPDATE_TIME_STEP());
 
@@ -837,7 +837,7 @@ int vtkPEnSightReader::ReadCaseFileVariable(char* line)
       }
       else
       {
-        vtkErrorMacro("Unknow type, faulty line was:" << line);
+        vtkErrorMacro("Unknown type, faulty line was:" << line);
       }
       this->AddVariableFileName(subLine);
       this->NumberOfVariables++;
@@ -1228,7 +1228,7 @@ int vtkPEnSightReader::ReadCaseFileTime(char* line)
     this->TimeSets->AddItem(timeValues);
     timeValues->Delete();
 
-    // The follwing line MUST *NOT* be modified as it enables the loop
+    // The following line MUST *NOT* be modified as it enables the loop
     // "while ( lineReadResult != 0 && strncmp(line, "FILE", 4) != 0 )".
     // It also enables the check of redundant time-step values.
     lineRead = this->ReadNextDataLine(line);

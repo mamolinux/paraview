@@ -48,7 +48,7 @@ public:
   {
     return new vtkSMNewWidgetRepresentationObserver;
   }
-  virtual void Execute(vtkObject* caller, unsigned long event, void*)
+  void Execute(vtkObject* caller, unsigned long event, void*) override
   {
     if (this->Proxy)
     {
@@ -259,7 +259,7 @@ bool vtkSMNewWidgetRepresentationProxy::LinkProperties(
 {
   if (this->Internal->ControlledProxy != NULL)
   {
-    vtkErrorMacro("Cannot `LinkProperties` with muliple proxies.");
+    vtkErrorMacro("Cannot `LinkProperties` with multiple proxies.");
     return false;
   }
 

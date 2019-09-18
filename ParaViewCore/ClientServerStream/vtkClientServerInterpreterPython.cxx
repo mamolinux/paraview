@@ -85,13 +85,6 @@ PyObject* PythonConvert(unsigned int const& value)
 
 //----------------------------------------------------------------------------
 template <>
-PyObject* PythonConvert(unsigned long const& value)
-{
-  Py_RETURN_CHECKED(PyLong_FromUnsignedLong(value));
-}
-
-//----------------------------------------------------------------------------
-template <>
 PyObject* PythonConvert(long long const& value)
 {
   Py_RETURN_CHECKED(PyLong_FromLongLong(value));
@@ -124,11 +117,11 @@ PyObject* PythonConvert(bool const& value)
 {
   if (value)
   {
-    Py_RETURN_TRUE;
+    return PyBool_FromLong(1);
   }
   else
   {
-    Py_RETURN_FALSE;
+    return PyBool_FromLong(0);
   }
 }
 
@@ -200,7 +193,7 @@ static void ReturnResult(PyObject* result, vtkClientServerStream& resultStream)
   }
   else if (PyString_Check(result))
   {
-    char* str = PyString_AsString(result);
+    const char* str = PyString_AsString(result);
     resultStream << vtkClientServerStream::Reply << str << vtkClientServerStream::End;
   }
   else if (PyBool_Check(result))

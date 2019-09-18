@@ -15,17 +15,19 @@
 
 // Include vtkPython.h first to avoid warnings:
 #include "vtkPVConfig.h"
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter && VTK_MODULE_ENABLE_VTK_WrappingPythonCore
 #include "vtkPython.h"
+
+#include "vtkNew.h"
 #include "vtkPythonInterpreter.h"
 #include "vtkSmartPyObject.h"
-#endif // PARAVIEW_ENABLE_PYTHON
-
-#include "vtkPVPythonInformation.h"
+#include "vtkStringOutputWindow.h"
+#endif
 
 #include "vtkClientServerStream.h"
 #include "vtkMultiProcessController.h"
 #include "vtkObjectFactory.h"
+#include "vtkPVPythonInformation.h"
 
 #include <sstream>
 
@@ -94,15 +96,24 @@ void vtkPVPythonInformation::DeepCopy(vtkPVPythonInformation* info)
 #undef COPY_IVAR_SETGET
 }
 
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter && VTK_MODULE_ENABLE_VTK_WrappingPythonCore
 namespace
 {
+
+void flushAndClearErrors()
+{
+  if (PyErr_Occurred())
+  {
+    PyErr_Print(); // print implies PyErr_Clear().
+  }
+}
+
 bool hasModule(const char* module)
 {
   vtkPythonScopeGilEnsurer gilEnsurer;
   vtkSmartPyObject mod(PyImport_ImportModule(module));
-  bool result = mod;
-  return result;
+  flushAndClearErrors();
+  return mod;
 }
 
 // Returns empty string on error.
@@ -110,6 +121,7 @@ std::string getModuleAttrAsString(const char* module, const char* attribute)
 {
   vtkPythonScopeGilEnsurer gilEnsurer;
   vtkSmartPyObject mod(PyImport_ImportModule(module));
+  flushAndClearErrors();
   if (!mod)
   {
     std::ostringstream result;
@@ -118,6 +130,7 @@ std::string getModuleAttrAsString(const char* module, const char* attribute)
   }
 
   vtkSmartPyObject attr(PyObject_GetAttrString(mod, attribute));
+  flushAndClearErrors();
   if (!attr)
   {
     std::ostringstream result;
@@ -144,12 +157,12 @@ std::string chopFilename(const std::string& path)
   return path;
 }
 }
-#endif // PARAVIEW_ENABLE_PYTHON
+#endif
 
 //----------------------------------------------------------------------------
 void vtkPVPythonInformation::CopyFromObject(vtkObject* vtkNotUsed(obj))
 {
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter && VTK_MODULE_ENABLE_VTK_WrappingPythonCore
   this->SetPythonSupport(true);
 
   vtkPythonInterpreter::Initialize();
@@ -158,6 +171,12 @@ void vtkPVPythonInformation::CopyFromObject(vtkObject* vtkNotUsed(obj))
   // sys.executable and such all return paraview/pvserver/etc/etc.
   this->SetPythonPath(chopFilename(getModuleAttrAsString("os", "__file__")));
   this->SetPythonVersion(getModuleAttrAsString("sys", "version"));
+
+  // while testing for modules, we don't want the error messages to be reported
+  // on to the terminal, so capture them.
+  vtkNew<vtkStringOutputWindow> captureErrors;
+  vtkSmartPointer<vtkOutputWindow> oldWindow = vtkOutputWindow::GetInstance();
+  vtkOutputWindow::SetInstance(captureErrors);
 
   this->SetNumpySupport(hasModule("numpy"));
   if (this->NumpySupport)
@@ -172,6 +191,8 @@ void vtkPVPythonInformation::CopyFromObject(vtkObject* vtkNotUsed(obj))
     this->SetMatplotlibPath(chopFilename(getModuleAttrAsString("matplotlib", "__file__")));
     this->SetMatplotlibVersion(getModuleAttrAsString("matplotlib", "__version__"));
   }
+
+  vtkOutputWindow::SetInstance(oldWindow);
 #else
   this->PythonSupportOff();
   this->SetPythonPath("");
@@ -184,7 +205,7 @@ void vtkPVPythonInformation::CopyFromObject(vtkObject* vtkNotUsed(obj))
   this->MatplotlibSupportOff();
   this->SetMatplotlibPath("");
   this->SetMatplotlibVersion("");
-#endif // PARAVIEW_ENABLE_PYTHON
+#endif
 }
 
 //----------------------------------------------------------------------------

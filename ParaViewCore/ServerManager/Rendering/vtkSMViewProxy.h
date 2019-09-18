@@ -32,6 +32,7 @@
 #ifndef vtkSMViewProxy_h
 #define vtkSMViewProxy_h
 
+#include "vtkCommand.h"                        // needed for vtkCommand.
 #include "vtkPVServerManagerRenderingModule.h" //needed for exports
 #include "vtkSMProxy.h"
 
@@ -46,6 +47,7 @@ class vtkView;
 namespace vtkSMViewProxyNS
 {
 class WindowToImageFilter;
+class CaptureHelper;
 }
 
 class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMViewProxy : public vtkSMProxy
@@ -53,7 +55,7 @@ class VTKPVSERVERMANAGERRENDERING_EXPORT vtkSMViewProxy : public vtkSMProxy
 public:
   static vtkSMViewProxy* New();
   vtkTypeMacro(vtkSMViewProxy, vtkSMProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -113,13 +115,18 @@ public:
    */
   virtual vtkSMRepresentationProxy* FindRepresentation(vtkSMSourceProxy* producer, int outputPort);
 
+  //@{
   /**
    * Captures a image from this view. Default implementation returns NULL.
    * Subclasses should override CaptureWindowInternal() to do the actual image
    * capture.
    */
-  vtkImageData* CaptureWindow(int magnification);
-
+  vtkImageData* CaptureWindow(int magnification)
+  {
+    return this->CaptureWindow(magnification, magnification);
+  }
+  vtkImageData* CaptureWindow(int magnificationX, int magnificationY);
+  //@}
   /**
    * Returns the client-side vtkView, if any.
    */
@@ -130,9 +137,11 @@ public:
    * the vtkImageWriter subclass to use.
    */
   int WriteImage(const char* filename, const char* writerName, int magnification = 1);
+  int WriteImage(
+    const char* filename, const char* writerName, int magnificationX, int magnificationY);
 
   /**
-   * Return true any internal representation is dirty. This can be usefull to
+   * Return true any internal representation is dirty. This can be useful to
    * know if the internal geometry has changed.
    * DEPRECATED: Use GetNeedsUpdate() instead.
    */
@@ -209,20 +218,60 @@ public:
   }
   //@}
 
+  //@{
+  /**
+   * Certain views maintain properties (or other state) that should be updated
+   * when visibility of representations is changed e.g. SpreadSheetView needs to
+   * update the value of the "FieldAssociation" when a new data representation
+   * is being shown in the view. Subclasses can override this method to perform
+   * such updates to View properties. This is called explicitly by the
+   * `vtkSMParaViewPipelineControllerWithRendering` after changing
+   * representation visibility. Changes to representation visibility outside of
+   * `vtkSMParaViewPipelineControllerWithRendering` will require calling this
+   * method explicitly.
+   *
+   * Default implementation does not do anything.
+   */
+  virtual void RepresentationVisibilityChanged(vtkSMProxy* repr, bool new_visibility);
+  static void RepresentationVisibilityChanged(
+    vtkSMViewProxy* self, vtkSMProxy* repr, bool new_visibility)
+  {
+    if (self)
+    {
+      self->RepresentationVisibilityChanged(repr, new_visibility);
+    }
+  }
+  //@}
+
+  /**
+   * Helper method to locate a view to which the representation has been added.
+   */
+  static vtkSMViewProxy* FindView(vtkSMProxy* repr, const char* reggroup = "views");
+
+  enum
+  {
+    /**
+     * Fired in `IsContextReadyForRendering` if the context is not already ready
+     * for rendering.
+     */
+    PrepareContextForRendering = vtkCommand::UserEvent + 1,
+  };
+
 protected:
   vtkSMViewProxy();
-  ~vtkSMViewProxy();
+  ~vtkSMViewProxy() override;
 
   /**
    * Capture an image from the view's render window. Default implementation
    * simply captures the image from the render window for the view. Subclasses
    * may override this for cases where that's not sufficient.
    *
-   * @param[in] magnification The magnification factor to use for generating the image.
+   * @param[in] magnificationX The X magnification factor to use for generating the image.
+   * @param[in] magnificationY The Y magnification factor to use for generating the image.
    * @returns A new vtkImageData instance or nullptr. Caller is responsible for
    *          calling `vtkImageData::Delete()` on the returned non-null value.
    */
-  virtual vtkImageData* CaptureWindowInternal(int magnification);
+  virtual vtkImageData* CaptureWindowInternal(int magnificationX, int magnificationY);
 
   /**
    * This method is called whenever the view wants to render to during image
@@ -230,7 +279,18 @@ protected:
    */
   virtual void RenderForImageCapture() { this->StillRender(); }
 
+  /**
+   * This method is called before executing code that could cause a render on
+   * the underlying vtkPVView. This is the method where subclasses can ensure
+   * that the data for rendering is made available ranks that will be doing the
+   * rendering and then return the location where the rendering will happen.
+   *
+   * Thus vtkSMViewProxy can send the render request to only those processes
+   * that will be doing rendering avoiding unnecessary communication to
+   * non-participating ranks.
+   */
   virtual vtkTypeUInt32 PreRender(bool vtkNotUsed(interactive)) { return this->GetLocation(); }
+
   virtual void PostRender(bool vtkNotUsed(interactive)) {}
 
   /**
@@ -247,13 +307,12 @@ protected:
   /**
    * Called at the end of CreateVTKObjects().
    */
-  virtual void CreateVTKObjects() VTK_OVERRIDE;
+  void CreateVTKObjects() override;
 
   /**
    * Read attributes from an XML element.
    */
-  virtual int ReadXMLAttributes(
-    vtkSMSessionProxyManager* pm, vtkPVXMLElement* element) VTK_OVERRIDE;
+  int ReadXMLAttributes(vtkSMSessionProxyManager* pm, vtkPVXMLElement* element) override;
 
   /**
    * Convenience method to call
@@ -267,8 +326,8 @@ protected:
   bool Enable;
 
 private:
-  vtkSMViewProxy(const vtkSMViewProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMViewProxy&) VTK_DELETE_FUNCTION;
+  vtkSMViewProxy(const vtkSMViewProxy&) = delete;
+  void operator=(const vtkSMViewProxy&) = delete;
 
   static bool TransparentBackground;
 
@@ -278,12 +337,10 @@ private:
   void ViewTimeChanged();
 
   // Actual logic for taking a screenshot.
-  vtkImageData* CaptureWindowSingle(int magnification);
-  class vtkRendererSaveInfo;
-  vtkRendererSaveInfo* PrepareRendererBackground(vtkRenderer*, double, double, double, bool);
-  void RestoreRendererBackground(vtkRenderer*, vtkRendererSaveInfo*);
+  vtkImageData* CaptureWindowSingle(int magnificationX, int magnificationY);
 
   friend class vtkSMViewProxyNS::WindowToImageFilter;
+  friend class vtkSMViewProxyNS::CaptureHelper;
 };
 
 #endif

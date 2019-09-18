@@ -34,18 +34,17 @@ class VTKPVSERVERMANAGERDEFAULT_EXPORT vtkSMPLYWriterProxyInitializationHelper
 public:
   static vtkSMPLYWriterProxyInitializationHelper* New();
   vtkTypeMacro(vtkSMPLYWriterProxyInitializationHelper, vtkSMProxyInitializationHelper);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  virtual void PostInitializeProxy(vtkSMProxy*, vtkPVXMLElement*, vtkMTimeType) VTK_OVERRIDE;
+  void PostInitializeProxy(vtkSMProxy*, vtkPVXMLElement*, vtkMTimeType) override;
 
 protected:
   vtkSMPLYWriterProxyInitializationHelper();
-  ~vtkSMPLYWriterProxyInitializationHelper();
+  ~vtkSMPLYWriterProxyInitializationHelper() override;
 
 private:
-  vtkSMPLYWriterProxyInitializationHelper(
-    const vtkSMPLYWriterProxyInitializationHelper&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMPLYWriterProxyInitializationHelper&) VTK_DELETE_FUNCTION;
+  vtkSMPLYWriterProxyInitializationHelper(const vtkSMPLYWriterProxyInitializationHelper&) = delete;
+  void operator=(const vtkSMPLYWriterProxyInitializationHelper&) = delete;
 };
 
 #endif

@@ -35,23 +35,23 @@ class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSIDirectoryProxy : public vtkSIPro
 public:
   static vtkSIDirectoryProxy* New();
   vtkTypeMacro(vtkSIDirectoryProxy, vtkSIProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Pull the current state of the underneath implementation
    */
-  virtual void Pull(vtkSMMessage* msg) VTK_OVERRIDE;
+  void Pull(vtkSMMessage* msg) override;
 
 protected:
   vtkSIDirectoryProxy();
-  ~vtkSIDirectoryProxy();
+  ~vtkSIDirectoryProxy() override;
 
   // We override it to skip the fake properties (DirectoryList, FileList)
-  virtual bool ReadXMLProperty(vtkPVXMLElement* property_element) VTK_OVERRIDE;
+  bool ReadXMLProperty(vtkPVXMLElement* property_element) override;
 
 private:
-  vtkSIDirectoryProxy(const vtkSIDirectoryProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSIDirectoryProxy&) VTK_DELETE_FUNCTION;
+  vtkSIDirectoryProxy(const vtkSIDirectoryProxy&) = delete;
+  void operator=(const vtkSIDirectoryProxy&) = delete;
 };
 
 #endif

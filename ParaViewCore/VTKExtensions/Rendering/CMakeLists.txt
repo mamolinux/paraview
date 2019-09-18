@@ -28,145 +28,110 @@
 #  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 #==========================================================================
-set(Module_SRCS
-  vtkAttributeDataToTableFilter.cxx
-  vtkBlockDeliveryPreprocessor.cxx
-  vtkCameraInterpolator2.cxx
-  vtkCameraManipulator.cxx
-  vtkCameraManipulatorGUIHelper.cxx
-  vtkCleanArrays.cxx
-  vtkCompositeDataToUnstructuredGridFilter.cxx
-  vtkContext2DScalarBarActor.cxx
-  vtkCSVExporter.cxx
-  vtkImageCompressor.cxx
-  vtkKdTreeGenerator.cxx
-  vtkKdTreeManager.cxx
-  vtkLZ4Compressor.cxx
-  vtkMarkSelectedRows.cxx
-  vtkMultiSliceContextItem.cxx
-  vtkOrderedCompositeDistributor.cxx
-  vtkPartitionOrdering.cxx
-  vtkPartitionOrderingInterface.cxx
-  vtkPVAxesActor.cxx
-  vtkPVAxesWidget.cxx
-  vtkPVCameraCollection.cxx
-  vtkPVCenterAxesActor.cxx
-  vtkBoundingRectContextDevice2D.cxx
-  vtkPVDefaultPass.cxx
-  vtkPVDiscretizableColorTransferFunction.cxx
-  vtkPVGeometryFilter.cxx
-  vtkPVGL2PSExporter.cxx
-  vtkPVInteractiveViewLinkRepresentation.cxx
-  vtkPVInteractorStyle.cxx
-  vtkPVJoystickFly.cxx
-  vtkPVJoystickFlyIn.cxx
-  vtkPVJoystickFlyOut.cxx
-  vtkPVLODActor.cxx
-  vtkPVLODVolume.cxx
-  vtkPVMergeTables.cxx
-  vtkPVMergeTablesMultiBlock.cxx
-  vtkPVPlotTime.cxx
-  vtkPVRecoverGeometryWireframe.cxx
-  vtkPVScalarBarActor.cxx
-  vtkPVScalarBarRepresentation.cxx
-  vtkPVTrackballMoveActor.cxx
-  vtkPVTrackballMultiRotate.cxx
-  vtkPVTrackballPan.cxx
-  vtkPVTrackballRoll.cxx
-  vtkPVTrackballRotate.cxx
-  vtkPVTrackballZoom.cxx
-  vtkPVTrackballZoomToMouse.cxx
-  vtkPVUpdateSuppressor.cxx
-  vtkResampledAMRImageSource.cxx
-  vtkSelectionConverter.cxx
-  vtkSortedTableStreamer.cxx
-  vtkSquirtCompressor.cxx
-  vtkTileDisplayHelper.cxx
-  vtkTilesHelper.cxx
-  vtkTrackballPan.cxx
-  vtkUpdateSuppressorPipeline.cxx
-  vtkViewLayout.cxx
-  vtkVolumeRepresentationPreprocessor.cxx
-  vtkZlibImageCompressor.cxx
-  vtkCinemaExporter.cxx
-)
+set(classes
+  vtkAttributeDataToTableFilter
+  vtkBlockDeliveryPreprocessor
+  vtkBoundingRectContextDevice2D
+  vtkCSVExporter
+  vtkCameraInterpolator2
+  vtkCameraManipulator
+  vtkCameraManipulatorGUIHelper
+  vtkCleanArrays
+  vtkCompositeDataToUnstructuredGridFilter
+  vtkContext2DScalarBarActor
+  vtkDataObjectTreeToPointSetFilter
+  vtkImageCompressor
+  vtkImageTransparencyFilter
+  vtkKdTreeGenerator
+  vtkKdTreeManager
+  vtkLZ4Compressor
+  vtkMarkSelectedRows
+  vtkMultiSliceContextItem
+  vtkOrderedCompositeDistributor
+  vtkPVAxesActor
+  vtkPVAxesWidget
+  vtkPVCameraCollection
+  vtkPVCenterAxesActor
+  vtkPVDefaultPass
+  vtkPVDiscretizableColorTransferFunction
+  vtkPVGL2PSExporter
+  vtkPVGeometryFilter
+  vtkPVInteractiveViewLinkRepresentation
+  vtkPVInteractorStyle
+  vtkPVJoystickFly
+  vtkPVJoystickFlyIn
+  vtkPVJoystickFlyOut
+  vtkPVLODActor
+  vtkPVLODVolume
+  vtkPVMergeTables
+  vtkPVMergeTablesMultiBlock
+  vtkPVPlotTime
+  vtkPVRecoverGeometryWireframe
+  vtkPVScalarBarActor
+  vtkPVScalarBarRepresentation
+  vtkPVTrackballMoveActor
+  vtkPVTrackballMultiRotate
+  vtkPVTrackballPan
+  vtkPVTrackballRoll
+  vtkPVTrackballRotate
+  vtkPVTrackballZoom
+  vtkPVTrackballZoomToMouse
+  vtkPVUpdateSuppressor
+  vtkPartitionOrdering
+  vtkPartitionOrderingInterface
+  vtkResampledAMRImageSource
+  vtkSelectionConverter
+  vtkSortedTableStreamer
+  vtkSquirtCompressor
+  vtkTilesHelper
+  vtkTrackballPan
+  vtkUpdateSuppressorPipeline
+  vtkVolumeRepresentationPreprocessor
+  vtkZlibImageCompressor)
 
-# Disabled unless using the OpenGL backend.
-if ("${VTK_RENDERING_BACKEND}" STREQUAL "OpenGL")
-  list(APPEND Module_SRCS
-    vtkTexturePainter.cxx
-    )
-endif()
+if (TARGET VTK::ParallelMPI)
+  # TODO: Split these into a separate module so that there isn't a public
+  # optional dependency.
+  list(APPEND classes
+    vtkAllToNRedistributeCompositePolyData
+    vtkAllToNRedistributePolyData
+    vtkBalancedRedistributePolyData
+    vtkMPICompositeManager # deprecate?
+    vtkRedistributePolyData
+    vtkWeightedRedistributePolyData)
 
-if("${VTK_RENDERING_BACKEND}" STREQUAL "OpenGL2")
-  set_source_files_properties(
-    vtkPVDefaultPass.cxx
-    vtkPVGeometryFilter.cxx
-    PROPERTIES COMPILE_FLAGS -DVTKGL2)
-endif()
-
-if (PARAVIEW_USE_MPI)
-  list(APPEND Module_SRCS
-    vtkAllToNRedistributeCompositePolyData.cxx
-    vtkAllToNRedistributePolyData.cxx
-    vtkBalancedRedistributePolyData.cxx
-    vtkRedistributePolyData.cxx
-    vtkWeightedRedistributePolyData.cxx
-    vtkMPICompositeManager.cxx # deprecate?
-    )
-
-  if (PARAVIEW_USE_ICE_T)
-    list(APPEND Module_SRCS
-      vtkIceTCompositePass.cxx
-      vtkIceTContext.cxx)
-    if("${VTK_RENDERING_BACKEND}" STREQUAL "OpenGL2")
-      set_source_files_properties(vtkIceTCompositePass.cxx
-        PROPERTIES COMPILE_FLAGS -DVTKGL2)
-    endif()
-  endif()
-endif()
-
-#set_source_files_properties(
-#  WRAP_EXCLUDE
-#  )
-if (PARAVIEW_QT_VERSION VERSION_GREATER "4")
-  include_directories(${Qt5Core_INCLUDE_DIRS})
-else ()
-  include_directories(${QT_INCLUDE_DIR})
+  if (TARGET ParaView::icet)
+    # TODO: Split these into a separate module so that there isn't a public
+    # optional dependency.
+    list(APPEND classes
+      vtkIceTCompositePass
+      vtkIceTContext)
+  endif ()
 endif ()
 
-set_source_files_properties(
-  vtkCameraManipulatorGUIHelper
-  vtkImageCompressor
-  vtkPVJoystickFly
-  ABSTRACT)
+if (PARAVIEW_ENABLE_NVPIPE)
+  list(APPEND classes
+    vtkNvPipeCompressor)
+endif ()
 
+set(sources)
+set(private_headers)
 #---------------------------------------------------------
 # Encode glsl files.
 foreach (file vtkIceTCompositeZPassShader_fs.glsl)
   get_filename_component(file_we ${file} NAME_WE)
-  set(src  ${CMAKE_CURRENT_SOURCE_DIR}/${file})
-  set(res  ${CMAKE_CURRENT_BINARY_DIR}/${file_we}.cxx)
-  set(resh ${CMAKE_CURRENT_BINARY_DIR}/${file_we}.h)
-  list(APPEND shader_h_files ${resh})
-  add_custom_command(
-    OUTPUT ${res} ${resh}
-    DEPENDS ${src} vtkEncodeString
-    COMMAND vtkEncodeString
-    ARGS ${res} ${src} ${file_we} --build-header
-      VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkPVVTKExtensionsRenderingModule.h
-    )
-  list(APPEND Module_SRCS ${res})
-  set_source_files_properties(${file_we} WRAP_EXCLUDE)
-endforeach()
-#---------------------------------------------------------
+  vtk_encode_string(
+    INPUT         "${file}"
+    NAME          "${file_we}"
+    EXPORT_SYMBOL "VTKPVVTKEXTENSIONSRENDERING_EXPORT"
+    EXPORT_HEADER "vtkPVVTKExtensionsRenderingModule.h"
+    HEADER_OUTPUT header
+    SOURCE_OUTPUT source)
+  list(APPEND sources ${source})
+  list(APPEND private_headers ${header})
+endforeach ()
 
-if(PARAVIEW_USE_MPI)
-  include(vtkMPI)
-endif()
-vtk_module_library(vtkPVVTKExtensionsRendering ${Module_SRCS})
-if(PARAVIEW_USE_MPI)
-  vtk_mpi_link(${vtk-module})
-endif()
-include(vtkOpenGL)
-vtk_opengl_link(vtkPVVTKExtensionsRendering)
+vtk_module_add_module(ParaView::VTKExtensionsRendering
+  CLASSES ${classes}
+  SOURCES ${sources}
+  PRIVATE_HEADERS ${private_headers})

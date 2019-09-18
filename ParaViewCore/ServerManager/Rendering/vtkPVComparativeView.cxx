@@ -1,3 +1,4 @@
+
 /*=========================================================================
 
   Program:   ParaView
@@ -222,9 +223,7 @@ public:
       for (auto iter = this->PLDLinks.begin(); iter != this->PLDLinks.end(); ++iter)
       {
         vtkSMProperty* prop = clone->GetProperty(iter->first.c_str());
-        vtkSMProxyListDomain* pld = prop
-          ? vtkSMProxyListDomain::SafeDownCast(prop->FindDomain("vtkSMProxyListDomain"))
-          : nullptr;
+        auto pld = prop ? prop->FindDomain<vtkSMProxyListDomain>() : nullptr;
         if (pld)
         {
           for (int cc = 0, max = pld->GetNumberOfProxies(); cc < max; ++cc)
@@ -262,9 +261,7 @@ public:
     for (auto iter = this->PLDLinks.begin(); iter != this->PLDLinks.end(); ++iter)
     {
       vtkSMProperty* prop = back->GetProperty(iter->first.c_str());
-      vtkSMProxyListDomain* pld = prop
-        ? vtkSMProxyListDomain::SafeDownCast(prop->FindDomain("vtkSMProxyListDomain"))
-        : nullptr;
+      auto pld = prop ? prop->FindDomain<vtkSMProxyListDomain>() : nullptr;
       if (pld)
       {
         for (int cc = 0, max = pld->GetNumberOfProxies(); cc < max; ++cc)
@@ -283,7 +280,7 @@ public:
 
 protected:
   vtkCloningVector() {}
-  virtual ~vtkCloningVector() {}
+  ~vtkCloningVector() override {}
 
   /**
    * This must be called to initialize the vector with the "root".
@@ -311,9 +308,7 @@ protected:
     for (iter->Begin(); !iter->IsAtEnd(); iter->Next())
     {
       vtkSMProperty* prop = iter->GetProperty();
-      vtkSMProxyListDomain* pld = prop
-        ? vtkSMProxyListDomain::SafeDownCast(prop->FindDomain("vtkSMProxyListDomain"))
-        : nullptr;
+      auto pld = prop ? prop->FindDomain<vtkSMProxyListDomain>() : nullptr;
       if (!pld)
       {
         continue;
@@ -331,8 +326,8 @@ protected:
   }
 
 private:
-  vtkCloningVector(const vtkCloningVector&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkCloningVector&) VTK_DELETE_FUNCTION;
+  vtkCloningVector(const vtkCloningVector&) = delete;
+  void operator=(const vtkCloningVector&) = delete;
 
   /**
    * Copy all properties from source to clone, excluding the ones in
@@ -410,7 +405,7 @@ public:
       helper.Set(0);
       reprToClear->UpdateProperty("ForceUseCache");
       reprToClear->ClearMarkedModified(); // HACK.
-      reprToClear->MarkDirty(NULL);
+      reprToClear->MarkDirtyFromProducer(nullptr, nullptr, nullptr);
       helper.Set(1);
       reprToClear->UpdateProperty("ForceUseCache");
     }
@@ -427,11 +422,11 @@ public:
 
 protected:
   vtkCloningVectorOfRepresentations() {}
-  ~vtkCloningVectorOfRepresentations() {}
+  ~vtkCloningVectorOfRepresentations() override {}
 
 private:
-  vtkCloningVectorOfRepresentations(const vtkCloningVectorOfRepresentations&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkCloningVectorOfRepresentations&) VTK_DELETE_FUNCTION;
+  vtkCloningVectorOfRepresentations(const vtkCloningVectorOfRepresentations&) = delete;
+  void operator=(const vtkCloningVectorOfRepresentations&) = delete;
 };
 
 //----------------------------------------------------------------------------
@@ -475,7 +470,8 @@ public:
       "ViewSize", "ViewTime", "CacheKey", "UseCache", "ViewPosition",
       // Camera is linked via CameraLink.
       "CameraPositionInfo", "CameraPosition", "CameraFocalPointInfo", "CameraFocalPoint",
-      "CameraViewUpInfo", "CameraViewUp", "CameraViewAngleInfo", "CameraViewAngle"
+      "CameraViewUpInfo", "CameraViewUp", "CameraViewAngleInfo", "CameraViewAngle",
+      "CameraFocalDiskInfo", "CameraFocalDisk", "CameraFocalDistanceInfo", "CameraFocalDistance"
     };
 
     this->Setup(root, exceptions);
@@ -488,14 +484,14 @@ public:
    * Overridden to create/delete representations as views are added/removed.
    * Also handle this->OverlayViews == true.
    */
-  bool Resize(size_t num_comparisons) VTK_OVERRIDE
+  bool Resize(size_t num_comparisons) override
   {
     this->NumberOfComparisons = num_comparisons;
     if (this->OverlayViews)
     {
       // We'll create 1 view, but multiple sets of representations for each comparison.
       vtkSMProxy* rootView = this->GetRoot();
-      bool changed = this->Resize(1);
+      bool changed = this->Superclass::Resize(1);
       for (auto iter = this->Representations.begin(); iter != this->Representations.end(); ++iter)
       {
         size_t old_size = (*iter)->GetNumberOfItems();
@@ -583,13 +579,13 @@ protected:
     this->CameraLink->SynchronizeInteractiveRendersOff();
   }
 
-  ~vtkCloningVectorOfViews() {}
+  ~vtkCloningVectorOfViews() override {}
 
   /**
    * A new view is being created, we need to create clones of representations too
    * and add them to the new view.
    */
-  vtkSMProxy* PushBack() VTK_OVERRIDE
+  vtkSMProxy* PushBack() override
   {
     if (vtkSMProxy* clone = this->Superclass::PushBack())
     {
@@ -617,7 +613,7 @@ protected:
   /**
    * A view is being removed; we need to remove clones of representations for that view too.
    */
-  void PopBack() VTK_OVERRIDE
+  void PopBack() override
   {
     vtkSMProxy* back = this->GetBack();
     if (back == this->GetRoot())
@@ -638,8 +634,8 @@ protected:
   }
 
 private:
-  vtkCloningVectorOfViews(const vtkCloningVectorOfViews&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkCloningVectorOfViews&) VTK_DELETE_FUNCTION;
+  vtkCloningVectorOfViews(const vtkCloningVectorOfViews&) = delete;
+  void operator=(const vtkCloningVectorOfViews&) = delete;
 
   vtkNew<vtkSMCameraLink> CameraLink;
   bool OverlayViews;
@@ -939,14 +935,14 @@ void vtkPVComparativeView::GetViews(vtkCollection* collection)
 }
 
 //----------------------------------------------------------------------------
-vtkImageData* vtkPVComparativeView::CaptureWindow(int magnification)
+vtkImageData* vtkPVComparativeView::CaptureWindow(int magX, int magY)
 {
   std::vector<vtkSmartPointer<vtkImageData> > images;
 
   vtkPVComparativeViewNS::vtkCloningVectorOfViews* views = this->Internal->Views.Get();
   for (size_t cc = 0, max = views->GetNumberOfItems(); cc < max; ++cc)
   {
-    vtkImageData* image = views->GetView(cc)->CaptureWindow(magnification);
+    vtkImageData* image = views->GetView(cc)->CaptureWindow(magX, magY);
     if (image)
     {
       images.push_back(image);
@@ -970,6 +966,20 @@ vtkImageData* vtkPVComparativeView::CaptureWindow(int magnification)
     img->Register(this);
   }
   return img.GetPointer();
+}
+
+//----------------------------------------------------------------------------
+void vtkPVComparativeView::SetTileScale(int, int)
+{
+  // we don't do anything here since `CaptureWindow` will handle scaling of each
+  // view separately.
+}
+
+//----------------------------------------------------------------------------
+void vtkPVComparativeView::SetTileViewport(double, double, double, double)
+{
+  // we don't do anything here since `CaptureWindow` will handle scaling of each
+  // view separately.
 }
 
 //----------------------------------------------------------------------------

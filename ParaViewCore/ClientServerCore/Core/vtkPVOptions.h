@@ -28,6 +28,10 @@
 #include "vtkCommandOptions.h"
 #include "vtkPVClientServerCoreCoreModule.h" //needed for exports
 
+#include <string>  // used for ivar
+#include <utility> // needed for pair
+#include <vector>  // needed for vector
+
 class vtkPVOptionsInternal;
 
 class VTKPVCLIENTSERVERCORECORE_EXPORT vtkPVOptions : public vtkCommandOptions
@@ -38,7 +42,7 @@ protected:
 public:
   static vtkPVOptions* New();
   vtkTypeMacro(vtkPVOptions, vtkCommandOptions);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -48,8 +52,6 @@ public:
   //@}
 
   vtkGetMacro(ConnectID, int);
-  vtkGetMacro(UseOffscreenRendering, int);
-  vtkGetMacro(EGLDeviceIndex, int);
   vtkGetMacro(UseStereoRendering, int);
   vtkGetStringMacro(StereoType);
 
@@ -58,6 +60,21 @@ public:
   vtkGetVector2Macro(TileDimensions, int);
   vtkGetVector2Macro(TileMullions, int);
 
+  /**
+   * Returns true if the tile display configuration is requested.
+   */
+  virtual bool GetIsInTileDisplay() const;
+
+  /**
+   * Returns true of CAVE configuration is requested.
+   */
+  virtual bool GetIsInCave() const;
+
+  /**
+   * Returns the egl device index. -1 indicates that no value was specified.
+   */
+  vtkGetMacro(EGLDeviceIndex, int);
+
   //@{
   /**
    * This is the argument specified by --data on the command line. Additionally,
@@ -65,14 +82,6 @@ public:
    * line if the argument is unknown.
    */
   vtkGetStringMacro(ParaViewDataName);
-  //@}
-
-  //@{
-  /**
-   * State file to load on startup.
-   */
-  // See Bug #5711
-  vtkGetStringMacro(StateFileName);
   //@}
 
   //@{
@@ -107,15 +116,6 @@ public:
   vtkGetStringMacro(LogFileName);
   //@}
 
-  //@{
-  /**
-   * vtkPVProcessModule needs to set this.
-   */
-  vtkSetVector2Macro(TileDimensions, int);
-  vtkSetVector2Macro(TileMullions, int);
-  vtkSetMacro(UseOffscreenRendering, int);
-  //@}
-
   /**
    * Is this server was started for collaboration meaning that it allow
    * several clients to connect to the same server and share the same
@@ -126,6 +126,13 @@ public:
     return (this->MultiClientMode || this->MultiClientModeWithErrorMacro) ? 1 : 0;
   }
   virtual int IsMultiClientModeDebug() { return this->MultiClientModeWithErrorMacro; }
+
+  //@{
+  /**
+   * Returns if this server does not allow connection after the first client.
+   */
+  vtkGetMacro(DisableFurtherConnections, int);
+  //@}
 
   //@{
   /**
@@ -155,6 +162,10 @@ public:
 
   /// Provides access to server-url if specified on the command line.
   vtkGetStringMacro(ServerURL);
+
+  /// Provides access to the Catalyst Live port if specified on the command line.
+  /// A value of -1 indicates that no value was set.
+  vtkGetMacro(CatalystLivePort, int);
 
   //@{
   /**
@@ -222,6 +233,43 @@ public:
   vtkGetMacro(DisableXDisplayTests, int);
   //@}
 
+  /**
+   * When set to true, ParaView will create headless only render windows on the
+   * current process.
+   */
+  vtkGetMacro(ForceOffscreenRendering, int);
+
+  /**
+   * When set to true, ParaView will create on-screen render windows.
+   */
+  vtkGetMacro(ForceOnscreenRendering, int);
+
+  //@{
+  /**
+   * Get/Set the ForceNoMPIInitOnClient flag.
+   */
+  vtkGetMacro(ForceNoMPIInitOnClient, int);
+  vtkSetMacro(ForceNoMPIInitOnClient, int);
+  vtkBooleanMacro(ForceNoMPIInitOnClient, int);
+  //@}
+
+  //@{
+  /**
+   * Get/Set the ForceMPIInitOnClient flag.
+   */
+  vtkGetMacro(ForceMPIInitOnClient, int);
+  vtkSetMacro(ForceMPIInitOnClient, int);
+  vtkBooleanMacro(ForceMPIInitOnClient, int);
+  //@}
+
+  //@{
+  /**
+   * Returns the verbosity level for stderr output chosen.
+   * Is set to vtkLogger::VERBOSITY_INVALID if not specified.
+   */
+  vtkGetMacro(LogStdErrVerbosity, int);
+  //@}
+
   enum ProcessTypeEnum
   {
     PARAVIEW = 0x2,
@@ -242,29 +290,29 @@ protected:
   /**
    * Destructor.
    */
-  virtual ~vtkPVOptions();
+  ~vtkPVOptions() override;
 
   /**
    * Initialize arguments.
    */
-  virtual void Initialize() VTK_OVERRIDE;
+  void Initialize() override;
 
   /**
    * After parsing, process extra option dependencies.
    */
-  virtual int PostProcess(int argc, const char* const* argv) VTK_OVERRIDE;
+  int PostProcess(int argc, const char* const* argv) override;
 
   /**
    * This method is called when wrong argument is found. If it returns 0, then
    * the parsing will fail.
    */
-  virtual int WrongArgument(const char* argument) VTK_OVERRIDE;
+  int WrongArgument(const char* argument) override;
 
   /**
    * This method is called when a deprecated argument is found. If it returns 0, then
    * the parsing will fail.
    */
-  virtual int DeprecatedArgument(const char* argument) VTK_OVERRIDE;
+  int DeprecatedArgument(const char* argument) override;
 
   //@{
   /**
@@ -276,20 +324,21 @@ protected:
   int ClientMode;
   int RenderServerMode;
   int MultiClientMode;
+  int DisableFurtherConnections;
   int MultiClientModeWithErrorMacro;
   int MultiServerMode;
   int SymmetricMPIMode;
   char* ServersFileName;
-  char* StateFileName; // loading state file(Bug #5711)
-  char* TestPlugin;    // to load plugins from command line for tests
+  char* TestPlugin; // to load plugins from command line for tests
   char* TestPluginPath;
   int DisableXDisplayTests;
+  int
+    CatalystLivePort; // currently only set through the GUI but may eventually be set in any client
   //@}
 
   // inline setters
   vtkSetStringMacro(ServerURL);
   vtkSetStringMacro(ServersFileName);
-  vtkSetStringMacro(StateFileName);
   vtkSetStringMacro(TestPlugin);
   vtkSetStringMacro(TestPluginPath);
 
@@ -314,16 +363,24 @@ private:
   int ForceMPIInitOnClient;
   int ForceNoMPIInitOnClient;
   int DummyMesaFlag;
+  int ForceOffscreenRendering;
+  int ForceOnscreenRendering;
 
   // inline setters
   vtkSetStringMacro(StereoType);
 
 private:
-  vtkPVOptions(const vtkPVOptions&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVOptions&) VTK_DELETE_FUNCTION;
+  vtkPVOptions(const vtkPVOptions&) = delete;
+  void operator=(const vtkPVOptions&) = delete;
 
   vtkSetStringMacro(HostName);
   char* HostName;
+  int LogStdErrVerbosity;
+
+  std::vector<std::pair<std::string, int> > LogFiles;
+
+  static int VerbosityArgumentHandler(const char* argument, const char* value, void* call_data);
+  static int LogArgumentHandler(const char* argument, const char* value, void* call_data);
 };
 
 #endif

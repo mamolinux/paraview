@@ -40,7 +40,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMPropertyHelper.h"
 #include "vtkSMRenderViewProxy.h"
 
-#include <QDoubleValidator>
+#include <cassert>
 
 namespace
 {
@@ -72,20 +72,17 @@ pqCylinderPropertyWidget::pqCylinderPropertyWidget(
   Ui::CylinderPropertyWidget ui;
   ui.setupUi(this);
 
-  new QDoubleValidator(ui.centerX);
-  new QDoubleValidator(ui.centerY);
-  new QDoubleValidator(ui.centerZ);
-  new QDoubleValidator(ui.axisX);
-  new QDoubleValidator(ui.axisY);
-  new QDoubleValidator(ui.axisZ);
-  new QDoubleValidator(ui.radius);
-
   if (vtkSMProperty* center = smgroup->GetProperty("Center"))
   {
     this->addPropertyLink(ui.centerX, "text2", SIGNAL(textChangedAndEditingFinished()), center, 0);
     this->addPropertyLink(ui.centerY, "text2", SIGNAL(textChangedAndEditingFinished()), center, 1);
     this->addPropertyLink(ui.centerZ, "text2", SIGNAL(textChangedAndEditingFinished()), center, 2);
     ui.centerLabel->setText(center->GetXMLLabel());
+    QString tooltip = this->getTooltip(center);
+    ui.centerX->setToolTip(tooltip);
+    ui.centerY->setToolTip(tooltip);
+    ui.centerZ->setToolTip(tooltip);
+    ui.centerLabel->setToolTip(tooltip);
   }
   else
   {
@@ -98,6 +95,11 @@ pqCylinderPropertyWidget::pqCylinderPropertyWidget(
     this->addPropertyLink(ui.axisY, "text2", SIGNAL(textChangedAndEditingFinished()), axis, 1);
     this->addPropertyLink(ui.axisZ, "text2", SIGNAL(textChangedAndEditingFinished()), axis, 2);
     ui.axisLabel->setText(axis->GetXMLLabel());
+    QString tooltip = this->getTooltip(axis);
+    ui.axisX->setToolTip(tooltip);
+    ui.axisY->setToolTip(tooltip);
+    ui.axisZ->setToolTip(tooltip);
+    ui.axisLabel->setToolTip(tooltip);
   }
   else
   {
@@ -108,6 +110,9 @@ pqCylinderPropertyWidget::pqCylinderPropertyWidget(
   {
     this->addPropertyLink(ui.radius, "text2", SIGNAL(textChangedAndEditingFinished()), radius);
     ui.radiusLabel->setText(radius->GetXMLLabel());
+    QString tooltip = this->getTooltip(radius);
+    ui.radius->setToolTip(tooltip);
+    ui.radiusLabel->setToolTip(tooltip);
   }
   else
   {
@@ -166,7 +171,7 @@ void pqCylinderPropertyWidget::placeWidget()
   }
 
   vtkSMNewWidgetRepresentationProxy* wdgProxy = this->widgetProxy();
-  Q_ASSERT(wdgProxy);
+  assert(wdgProxy);
 
   double scaleFactor = vtkSMPropertyHelper(wdgProxy, "PlaceFactor").GetAsDouble();
   pqAdjustBounds(bbox, scaleFactor);
@@ -180,7 +185,7 @@ void pqCylinderPropertyWidget::placeWidget()
 void pqCylinderPropertyWidget::resetBounds()
 {
   vtkSMNewWidgetRepresentationProxy* wdgProxy = this->widgetProxy();
-  Q_ASSERT(wdgProxy);
+  assert(wdgProxy);
 
   vtkBoundingBox bbox = this->dataBounds();
   if (!bbox.IsValid())

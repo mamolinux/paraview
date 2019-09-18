@@ -35,7 +35,6 @@
 #include "vtkPVDataRepresentationPipeline.h"
 #include "vtkPVDataSetAttributesInformation.h"
 #include "vtkPVDataSizeInformation.h"
-#include "vtkPVDisplayInformation.h"
 #include "vtkPVEnvironmentInformation.h"
 #include "vtkPVEnvironmentInformationHelper.h"
 #include "vtkPVExtractSelection.h"
@@ -56,6 +55,7 @@
 #include "vtkPVPythonModule.h"
 #include "vtkPVPythonPluginInterface.h"
 #include "vtkPVRenderView.h"
+#include "vtkPVRenderingCapabilitiesInformation.h"
 #include "vtkPVRepresentedDataInformation.h"
 #include "vtkPVSILInformation.h"
 #include "vtkPVSelectionInformation.h"
@@ -63,7 +63,6 @@
 #include "vtkPVServerManagerPluginInterface.h"
 #include "vtkPVServerOptions.h"
 #include "vtkPVSession.h"
-#include "vtkPVSynchronizedRenderWindows.h"
 #include "vtkPVSynchronizedRenderer.h"
 #include "vtkPVTemporalDataInformation.h"
 #include "vtkPVTimerInformation.h"
@@ -81,15 +80,8 @@
 #include "vtkUnstructuredGridVolumeRepresentation.h"
 #include "vtkXYChartRepresentation.h"
 
-#ifdef PARAVIEW_USE_MPI
-#ifdef PARAVIEW_USE_ICE_T
+#if VTK_MODULE_ENABLE_ParaView_icet
 #include "vtkIceTSynchronizedRenderers.h"
-#endif
-#endif
-
-#ifdef PARAVIEW_ENABLE_PYTHON
-#include "vtkPythonCalculator.h"
-#include "vtkPythonProgrammableFilter.h"
 #endif
 
 #define PRINT_SELF(classname)                                                                      \
@@ -137,7 +129,7 @@ int ParaViewCoreClientServerCorePrintSelf(int, char* [])
   PRINT_SELF(vtkPVDataRepresentationPipeline);
   PRINT_SELF(vtkPVDataSetAttributesInformation);
   PRINT_SELF(vtkPVDataSizeInformation);
-  PRINT_SELF(vtkPVDisplayInformation);
+  PRINT_SELF(vtkPVRenderingCapabilitiesInformation);
   PRINT_SELF(vtkPVEnvironmentInformation);
   PRINT_SELF(vtkPVEnvironmentInformationHelper);
   PRINT_SELF(vtkPVExtractSelection);
@@ -165,7 +157,6 @@ int ParaViewCoreClientServerCorePrintSelf(int, char* [])
   // PRINT_SELF(vtkPVServerManagerPluginInterface);
   PRINT_SELF(vtkPVServerOptions);
   PRINT_SELF(vtkPVSession);
-  // PRINT_SELF(vtkPVSynchronizedRenderWindows);
   // PRINT_SELF(vtkPVSynchronizedRenderer);
   PRINT_SELF(vtkPVTemporalDataInformation);
   PRINT_SELF(vtkPVTimerInformation);
@@ -184,15 +175,8 @@ int ParaViewCoreClientServerCorePrintSelf(int, char* [])
   PRINT_SELF(vtkUnstructuredGridVolumeRepresentation);
   PRINT_SELF(vtkXYChartRepresentation);
 
-#ifdef PARAVIEW_USE_MPI
-#ifdef PARAVIEW_USE_ICE_T
+#if VTK_MODULE_ENABLE_ParaView_icet
   PRINT_SELF(vtkIceTSynchronizedRenderers);
-#endif
-#endif
-
-#ifdef PARAVIEW_ENABLE_PYTHON
-  PRINT_SELF(vtkPythonCalculator);
-  PRINT_SELF(vtkPythonProgrammableFilter);
 #endif
 
   return 0;

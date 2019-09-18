@@ -21,7 +21,6 @@
 
 vtkSmartPointer<vtkPVRenderViewSettings> vtkPVRenderViewSettings::Instance;
 
-vtkInstantiatorNewMacro(vtkPVRenderViewSettings);
 //----------------------------------------------------------------------------
 vtkPVRenderViewSettings* vtkPVRenderViewSettings::New()
 {
@@ -45,7 +44,8 @@ vtkPVRenderViewSettings* vtkPVRenderViewSettings::GetInstance()
 
 //----------------------------------------------------------------------------
 vtkPVRenderViewSettings::vtkPVRenderViewSettings()
-  : OutlineThreshold(250)
+  : DefaultInteractionMode(0)
+  , OutlineThreshold(250)
   , PointPickingRadius(0)
   , DisableIceT(false)
 {
@@ -54,14 +54,6 @@ vtkPVRenderViewSettings::vtkPVRenderViewSettings()
 //----------------------------------------------------------------------------
 vtkPVRenderViewSettings::~vtkPVRenderViewSettings()
 {
-}
-
-//----------------------------------------------------------------------------
-void vtkPVRenderViewSettings::SetUseDisplayLists(bool val)
-{
-  // note: this is inverted.
-  vtkMapper::SetGlobalImmediateModeRendering(val ? 0 : 1);
-  this->Modified();
 }
 
 //----------------------------------------------------------------------------
@@ -95,6 +87,20 @@ void vtkPVRenderViewSettings::SetResolveCoincidentTopology(int mode)
 void vtkPVRenderViewSettings::SetPolygonOffsetParameters(double factor, double units)
 {
   vtkMapper::SetResolveCoincidentTopologyPolygonOffsetParameters(factor, units);
+  this->Modified();
+}
+
+//----------------------------------------------------------------------------
+void vtkPVRenderViewSettings::SetLineOffsetParameters(double factor, double units)
+{
+  vtkMapper::SetResolveCoincidentTopologyLineOffsetParameters(factor, units);
+  this->Modified();
+}
+
+//----------------------------------------------------------------------------
+void vtkPVRenderViewSettings::SetPointOffsetParameter(double units)
+{
+  vtkMapper::SetResolveCoincidentTopologyPointOffsetParameter(units);
   this->Modified();
 }
 

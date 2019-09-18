@@ -35,18 +35,18 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMIntVectorProperty : public vtkSMVectorP
 public:
   static vtkSMIntVectorProperty* New();
   vtkTypeMacro(vtkSMIntVectorProperty, vtkSMVectorProperty);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Returns the size of the vector.
    */
-  virtual unsigned int GetNumberOfElements() VTK_OVERRIDE;
+  unsigned int GetNumberOfElements() override;
 
   /**
    * Sets the size of the vector. If num is larger than the current
    * number of elements, this may cause reallocation and copying.
    */
-  virtual void SetNumberOfElements(unsigned int num) VTK_OVERRIDE;
+  void SetNumberOfElements(unsigned int num) override;
 
   /**
    * Set the value of 1 element. The vector is resized as necessary.
@@ -126,7 +126,7 @@ public:
    * the same as the number of elements but can be different
    * before a domain check is performed.
    */
-  virtual unsigned int GetNumberOfUncheckedElements() VTK_OVERRIDE;
+  unsigned int GetNumberOfUncheckedElements() override;
 
   //@{
   /**
@@ -149,40 +149,40 @@ public:
   /**
    * Copy all property values.
    */
-  virtual void Copy(vtkSMProperty* src) VTK_OVERRIDE;
+  void Copy(vtkSMProperty* src) override;
 
   /**
    * Returns the default value, if any, specified in the XML.
    */
   int GetDefaultValue(int idx);
 
-  virtual void ClearUncheckedElements() VTK_OVERRIDE;
+  void ClearUncheckedElements() override;
 
-  virtual bool IsValueDefault() VTK_OVERRIDE;
+  bool IsValueDefault() override;
 
   /**
    * For properties that support specifying defaults in XML configuration, this
    * method will reset the property value to the default values specified in the
    * XML.
    */
-  virtual void ResetToXMLDefaults() VTK_OVERRIDE;
+  void ResetToXMLDefaults() override;
 
 protected:
   vtkSMIntVectorProperty();
-  ~vtkSMIntVectorProperty();
+  ~vtkSMIntVectorProperty() override;
 
   /**
    * Let the property write its content into the stream
    */
-  virtual void WriteTo(vtkSMMessage*) VTK_OVERRIDE;
+  void WriteTo(vtkSMMessage*) override;
 
   /**
    * Let the property read and set its content from the stream
    */
-  virtual void ReadFrom(const vtkSMMessage*, int msg_offset, vtkSMProxyLocator*) VTK_OVERRIDE;
+  void ReadFrom(const vtkSMMessage*, int msg_offset, vtkSMProxyLocator*) override;
 
   // Handle XML with int type for default values.
-  virtual int ReadXMLAttributes(vtkSMProxy* parent, vtkPVXMLElement* element) VTK_OVERRIDE;
+  int ReadXMLAttributes(vtkSMProxy* parent, vtkPVXMLElement* element) override;
 
   class vtkInternals;
   vtkInternals* Internals;
@@ -194,19 +194,19 @@ protected:
    * the same as the number of elements but can be different
    * before a domain check is performed.
    */
-  virtual void SetNumberOfUncheckedElements(unsigned int num) VTK_OVERRIDE;
+  void SetNumberOfUncheckedElements(unsigned int num) override;
 
   /**
    * Load the XML state.
    */
-  virtual int LoadState(vtkPVXMLElement* element, vtkSMProxyLocator* loader) VTK_OVERRIDE;
+  int LoadState(vtkPVXMLElement* element, vtkSMProxyLocator* loader) override;
 
   // Save concrete property values into the XML state property declaration
-  virtual void SaveStateValues(vtkPVXMLElement* propElement) VTK_OVERRIDE;
+  void SaveStateValues(vtkPVXMLElement* propElement) override;
 
 private:
-  vtkSMIntVectorProperty(const vtkSMIntVectorProperty&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMIntVectorProperty&) VTK_DELETE_FUNCTION;
+  vtkSMIntVectorProperty(const vtkSMIntVectorProperty&) = delete;
+  void operator=(const vtkSMIntVectorProperty&) = delete;
 };
 
 #endif

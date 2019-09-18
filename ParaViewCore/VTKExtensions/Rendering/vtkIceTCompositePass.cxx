@@ -15,8 +15,10 @@
 #include "vtkIceTCompositePass.h"
 
 #include "vtkBoundingBox.h"
+#include "vtkCameraPass.h"
 #include "vtkFloatArray.h"
 #include "vtkFrameBufferObjectBase.h"
+#include "vtkHardwareSelector.h"
 #include "vtkIceTContext.h"
 #include "vtkIntArray.h"
 #include "vtkMatrix3x3.h"
@@ -25,7 +27,10 @@
 #include "vtkObjectFactory.h"
 #include "vtkOpenGLCamera.h"
 #include "vtkOpenGLError.h"
+#include "vtkOpenGLRenderUtilities.h"
 #include "vtkOpenGLRenderWindow.h"
+#include "vtkOpenGLState.h"
+#include "vtkPVLogger.h"
 #include "vtkPartitionOrderingInterface.h"
 #include "vtkPixelBufferObject.h"
 #include "vtkRenderState.h"
@@ -35,52 +40,50 @@
 #include "vtkTextureObject.h"
 #include "vtkTilesHelper.h"
 #include "vtkTimerLog.h"
+#include "vtkVector.h"
+#include "vtkVectorOperators.h"
 
-#include "vtk_icet.h"
+#include <IceT.h>
+#include <IceTGL.h>
 #include <assert.h>
 
-#ifdef VTKGL2
 #include "vtkCompositeZPassFS.h"
 #include "vtkOpenGLHelper.h"
 #include "vtkOpenGLShaderCache.h"
 #include "vtkShaderProgram.h"
 #include "vtkTextureObjectVS.h"
 #include "vtkValuePass.h"
-#else
-#include "vtkCamera.h"
-#include "vtkShader2.h"
-#include "vtkShader2Collection.h"
-#include "vtkShaderProgram2.h"
-#include "vtkTextureUnitManager.h"
-#include "vtkUniformVariables.h"
-#include "vtkgl.h"
-extern const char* vtkIceTCompositeZPassShader_fs;
-#endif
+
+// this helps use avoid passing ice-t types in the public API of
+// vtkIceTCompositePass, thus avoiding a public dependency on IceT.
+struct vtkIceTCompositePass::IceTDrawParams
+{
+  const IceTDouble* ProjectionMatrix;
+  const IceTDouble* ModelViewMatrix;
+  const IceTFloat* BackgroundColor;
+  const IceTInt* ReadbackViewport;
+  IceTImage Result;
+};
 
 namespace
 {
-static vtkIceTCompositePass* IceTDrawCallbackHandle = NULL;
-static const vtkRenderState* IceTDrawCallbackState = NULL;
+static vtkIceTCompositePass* IceTDrawCallbackHandle = nullptr;
+static const vtkRenderState* IceTDrawCallbackState = nullptr;
 
-#ifdef VTKGL2
 void IceTDrawCallback(const IceTDouble* projection_matrix, const IceTDouble* modelview_matrix,
   const IceTFloat* background_color, const IceTInt* readback_viewport, IceTImage result)
 {
   if (IceTDrawCallbackState && IceTDrawCallbackHandle)
   {
-    IceTDrawCallbackHandle->Draw(IceTDrawCallbackState, projection_matrix, modelview_matrix,
-      background_color, readback_viewport, result);
+    vtkIceTCompositePass::IceTDrawParams params;
+    params.ProjectionMatrix = projection_matrix;
+    params.ModelViewMatrix = modelview_matrix;
+    params.BackgroundColor = background_color;
+    params.ReadbackViewport = readback_viewport;
+    params.Result = result;
+    IceTDrawCallbackHandle->Draw(IceTDrawCallbackState, params);
   }
 }
-#else
-void IceTGLDrawCallback()
-{
-  if (IceTDrawCallbackState && IceTDrawCallbackHandle)
-  {
-    IceTDrawCallbackHandle->GLDraw(IceTDrawCallbackState);
-  }
-}
-#endif
 
 void MergeCubeAxesBounds(double bounds[6], const vtkRenderState* rState)
 {
@@ -130,28 +133,20 @@ vtkIceTCompositePass::vtkIceTCompositePass()
   this->TileDimensions[0] = 1;
   this->TileDimensions[1] = 1;
 
-  this->LastTileDimensions[0] = this->LastTileDimensions[1] = -1;
-  this->LastTileMullions[0] = this->LastTileMullions[1] = -1;
-  this->LastTileViewport[0] = this->LastTileViewport[1] = this->LastTileViewport[2] =
-    this->LastTileViewport[3] = 0;
-
   this->DataReplicatedOnAllProcesses = false;
   this->ImageReductionFactor = 1;
 
   this->RenderEmptyImages = false;
   this->UseOrderedCompositing = false;
-  this->DepthOnly = false;
 
-  this->LastRenderedEyes[0] = new vtkSynchronizedRenderers::vtkRawImage();
-  this->LastRenderedEyes[1] = new vtkSynchronizedRenderers::vtkRawImage();
-  this->LastRenderedRGBAColors = this->LastRenderedEyes[0];
+  this->LastRenderedRGBAColors.reset(new vtkSynchronizedRenderers::vtkRawImage());
 
   this->PBO = 0;
   this->ZTexture = 0;
   this->Program = 0;
-  this->FixBackground = false;
-  this->BackgroundTexture = 0;
-  this->IceTTexture = 0;
+
+  this->DisplayRGBAResults = false;
+  this->DisplayDepthResults = false;
 }
 
 //----------------------------------------------------------------------------
@@ -167,11 +162,7 @@ vtkIceTCompositePass::~vtkIceTCompositePass()
   }
   if (this->Program != 0)
   {
-#ifdef VTKGL2
     delete this->Program;
-#else
-    this->Program->Delete();
-#endif
     this->Program = 0;
   }
 
@@ -180,21 +171,7 @@ vtkIceTCompositePass::~vtkIceTCompositePass()
   this->SetController(0);
   this->IceTContext->Delete();
   this->IceTContext = 0;
-
-  delete this->LastRenderedEyes[0];
-  delete this->LastRenderedEyes[1];
-  this->LastRenderedEyes[0] = NULL;
-  this->LastRenderedEyes[1] = NULL;
-  this->LastRenderedRGBAColors = NULL;
-
-  if (this->BackgroundTexture != 0)
-  {
-    vtkErrorMacro(<< "BackgroundTexture should have been deleted in ReleaseGraphicsResources().");
-  }
-  if (this->IceTTexture != 0)
-  {
-    vtkErrorMacro(<< "IceTTexture should have been deleted in ReleaseGraphicsResources().");
-  }
+  this->LastRenderedRGBAColors.reset();
 }
 
 //----------------------------------------------------------------------------
@@ -217,21 +194,7 @@ void vtkIceTCompositePass::ReleaseGraphicsResources(vtkWindow* window)
   }
   if (this->Program != 0)
   {
-#ifdef VTKGL2
     this->Program->ReleaseGraphicsResources(window);
-#else
-    this->Program->ReleaseGraphicsResources();
-#endif
-  }
-  if (this->BackgroundTexture != 0)
-  {
-    this->BackgroundTexture->Delete();
-    this->BackgroundTexture = 0;
-  }
-  if (this->IceTTexture != 0)
-  {
-    this->IceTTexture->Delete();
-    this->IceTTexture = 0;
   }
 }
 
@@ -239,6 +202,10 @@ void vtkIceTCompositePass::ReleaseGraphicsResources(vtkWindow* window)
 void vtkIceTCompositePass::SetupContext(const vtkRenderState* render_state)
 {
   vtkOpenGLClearErrorMacro();
+
+  vtkOpenGLRenderWindow* context =
+    static_cast<vtkOpenGLRenderWindow*>(render_state->GetRenderer()->GetRenderWindow());
+  vtkOpenGLState* ostate = context->GetState();
 
   // icetDiagnostics(ICET_DIAG_DEBUG | ICET_DIAG_ALL_NODES);
 
@@ -256,53 +223,39 @@ void vtkIceTCompositePass::SetupContext(const vtkRenderState* render_state)
     icetStrategy(ICET_STRATEGY_REDUCE);
   }
 
-  bool use_ordered_compositing =
-    (this->PartitionOrdering && this->UseOrderedCompositing && !this->DepthOnly &&
-      this->PartitionOrdering->GetNumberOfRegions() >=
-        this->IceTContext->GetController()->GetNumberOfProcesses());
+  bool use_ordered_compositing = (this->PartitionOrdering && this->UseOrderedCompositing &&
+    this->PartitionOrdering->GetNumberOfRegions() >=
+      this->IceTContext->GetController()->GetNumberOfProcesses());
 
-  if (this->DepthOnly)
+  // First ensure the context supports floating point textures
+  if (this->EnableFloatValuePass)
   {
-    icetSetColorFormat(ICET_IMAGE_COLOR_NONE);
-    icetSetDepthFormat(ICET_IMAGE_DEPTH_FLOAT);
-    icetCompositeMode(ICET_COMPOSITE_MODE_Z_BUFFER);
+    vtkValuePass* valuePass = vtkValuePass::SafeDownCast(this->RenderPass);
+    bool supported = valuePass->IsFloatingPointModeSupported();
+    if (!supported)
+    {
+      vtkWarningMacro("Disabling FloatValuePass!");
+      this->EnableFloatValuePass = supported;
+    }
+  }
+
+  IceTEnum const format =
+    this->EnableFloatValuePass ? ICET_IMAGE_COLOR_RGBA_FLOAT : ICET_IMAGE_COLOR_RGBA_UBYTE;
+
+  // If translucent geometry is present, then we should not include
+  // ICET_DEPTH_BUFFER_BIT in  the input-buffer argument.
+  if (use_ordered_compositing)
+  {
+    icetSetColorFormat(format);
+    icetSetDepthFormat(ICET_IMAGE_DEPTH_NONE);
+    icetCompositeMode(ICET_COMPOSITE_MODE_BLEND);
   }
   else
   {
-#ifdef VTKGL2
-    // First ensure the context supports floating point textures
-    if (this->EnableFloatValuePass)
-    {
-      vtkValuePass* valuePass = vtkValuePass::SafeDownCast(this->RenderPass);
-      bool supported = valuePass->IsFloatingPointModeSupported();
-      if (!supported)
-      {
-        vtkWarningMacro("Disabling FloatValuePass!");
-        this->EnableFloatValuePass = supported;
-      }
-    }
-
-    IceTEnum const format =
-      this->EnableFloatValuePass ? ICET_IMAGE_COLOR_RGBA_FLOAT : ICET_IMAGE_COLOR_RGBA_UBYTE;
-#else
-    IceTEnum const format = ICET_IMAGE_COLOR_RGBA_UBYTE;
-#endif
-
-    // If translucent geometry is present, then we should not include
-    // ICET_DEPTH_BUFFER_BIT in  the input-buffer argument.
-    if (use_ordered_compositing)
-    {
-      icetSetColorFormat(format);
-      icetSetDepthFormat(ICET_IMAGE_DEPTH_NONE);
-      icetCompositeMode(ICET_COMPOSITE_MODE_BLEND);
-    }
-    else
-    {
-      icetSetColorFormat(format);
-      icetSetDepthFormat(ICET_IMAGE_DEPTH_FLOAT);
-      icetDisable(ICET_COMPOSITE_ONE_BUFFER);
-      icetCompositeMode(ICET_COMPOSITE_MODE_Z_BUFFER);
-    }
+    icetSetColorFormat(format);
+    icetSetDepthFormat(ICET_IMAGE_DEPTH_FLOAT);
+    icetDisable(ICET_COMPOSITE_ONE_BUFFER);
+    icetCompositeMode(ICET_COMPOSITE_MODE_Z_BUFFER);
   }
 
   icetEnable(ICET_FLOATING_VIEWPORT);
@@ -375,20 +328,6 @@ void vtkIceTCompositePass::SetupContext(const vtkRenderState* render_state)
       allBounds[0], allBounds[1], allBounds[2], allBounds[3], allBounds[4], allBounds[5]);
   }
 
-  // Let IceT do the pasting composited image to screen when it can do so
-  // correctly.
-  if (!this->FixBackground && !this->DepthOnly)
-  {
-    icetEnable(ICET_GL_DISPLAY);
-    icetEnable(ICET_GL_DISPLAY_INFLATE);
-  }
-  else
-  {
-    // we'll push the icet composited-buffer to screen at the end.
-    icetDisable(ICET_GL_DISPLAY);
-    icetDisable(ICET_GL_DISPLAY_INFLATE);
-  }
-
   if (this->DataReplicatedOnAllProcesses)
   {
     icetDataReplicationGroupColor(1);
@@ -398,55 +337,18 @@ void vtkIceTCompositePass::SetupContext(const vtkRenderState* render_state)
     icetDataReplicationGroupColor(static_cast<IceTInt>(this->Controller->GetLocalProcessId()));
   }
 
-  // capture color buffer
-  if (this->FixBackground)
-  {
-    // This can  be optimized. This is currently capturing the whole render
-    // window, we only need to capture the part covered by this renderer.
-    int tile_size[2];
-    if (render_state->GetFrameBuffer())
-    {
-      render_state->GetFrameBuffer()->GetLastSize(tile_size);
-    }
-    else
-    {
-      vtkWindow* window = render_state->GetRenderer()->GetVTKWindow();
-      // NOTE: GetActualSize() does not include the TileScale.
-      tile_size[0] = window->GetActualSize()[0];
-      tile_size[1] = window->GetActualSize()[1];
-    }
-
-    vtkOpenGLRenderWindow* context =
-      static_cast<vtkOpenGLRenderWindow*>(render_state->GetRenderer()->GetRenderWindow());
-
-    if (this->BackgroundTexture == 0)
-    {
-      this->BackgroundTexture = vtkTextureObject::New();
-      this->BackgroundTexture->SetContext(context);
-    }
-    // only get RGB, this is the background so we ignore A.
-    this->BackgroundTexture->Allocate2D(tile_size[0], tile_size[1], 3, VTK_UNSIGNED_CHAR);
-    this->BackgroundTexture->CopyFromFrameBuffer(0, 0, 0, 0, tile_size[0], tile_size[1]);
-  }
-
-  // IceT will use the full render window.  We'll move images back where they
-  // belong later.
-  // int *size = render_state->GetRenderer()->GetVTKWindow()->GetActualSize();
-  // glViewport(0, 0, size[0], size[1]);
-  // glDisable(GL_SCISSOR_TEST);
   GLbitfield clear_mask = 0;
   if (!render_state->GetRenderer()->Transparent())
   {
-    glClearColor((GLclampf)(0.0), (GLclampf)(0.0), (GLclampf)(0.0), (GLclampf)(0.0));
+    ostate->vtkglClearColor((GLclampf)(0.0), (GLclampf)(0.0), (GLclampf)(0.0), (GLclampf)(0.0));
     clear_mask |= GL_COLOR_BUFFER_BIT;
   }
   if (!render_state->GetRenderer()->GetPreserveDepthBuffer())
   {
-    glClearDepth(static_cast<GLclampf>(1.0));
+    ostate->vtkglClearDepth(static_cast<GLclampf>(1.0));
     clear_mask |= GL_DEPTH_BUFFER_BIT;
   }
-  glClear(clear_mask);
-  // icetEnable(ICET_CORRECT_COLORED_BACKGROUND);
+  ostate->vtkglClear(clear_mask);
 
   // when a painter needs to use MPI global collective
   // communications the empty images option ensures
@@ -472,6 +374,8 @@ void vtkIceTCompositePass::CleanupContext(const vtkRenderState*)
 //----------------------------------------------------------------------------
 void vtkIceTCompositePass::Render(const vtkRenderState* render_state)
 {
+  vtkVLogScopeF(PARAVIEW_LOG_RENDERING_VERBOSITY(), "%s: Render", vtkLogIdentifier(this));
+  vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass::Render Start");
   this->IceTContext->SetController(this->Controller);
   if (!this->IceTContext->IsValid())
   {
@@ -479,60 +383,57 @@ void vtkIceTCompositePass::Render(const vtkRenderState* render_state)
     return;
   }
 
+  vtkOpenGLRenderWindow* context =
+    static_cast<vtkOpenGLRenderWindow*>(render_state->GetRenderer()->GetRenderWindow());
+  vtkOpenGLState* ostate = context->GetState();
+
   this->IceTContext->MakeCurrent();
   this->SetupContext(render_state);
 
-#ifdef VTKGL2
+  vtkOpenGLState::ScopedglViewport vsaver(ostate);
+  vtkOpenGLState::ScopedglScissor ssaver(ostate);
+
+  ostate->vtkglViewport(0, 0, context->GetActualSize()[0], context->GetActualSize()[1]);
+  ostate->vtkglScissor(0, 0, context->GetActualSize()[0], context->GetActualSize()[1]);
+
+  GLint physical_viewport[4];
+  ostate->vtkglGetIntegerv(GL_VIEWPORT, physical_viewport);
+  icetPhysicalRenderSize(physical_viewport[2], physical_viewport[3]);
+
   icetDrawCallback(IceTDrawCallback);
   IceTDrawCallbackHandle = this;
   IceTDrawCallbackState = render_state;
-  vtkOpenGLCamera* cam =
-    vtkOpenGLCamera::SafeDownCast(render_state->GetRenderer()->GetActiveCamera());
-  vtkMatrix4x4* wcvc;
-  vtkMatrix3x3* norms;
-  vtkMatrix4x4* vcdc;
-  vtkMatrix4x4* unused;
-  cam->GetKeyMatrices(render_state->GetRenderer(), wcvc, norms, vcdc, unused);
+
+  // To compute the projection matrix, we use the global aspect ratio rather
+  // than the local tile's aspect which is what `vtkCamera::GetKeyMatrices`
+  // does. Hence we call `this->UpdateMatrices` instead with a custom aspect
+  // that fixes paraview/paraview#17611.
+  IceTInt global_viewport[4];
+  icetGetIntegerv(ICET_GLOBAL_VIEWPORT, global_viewport);
+  this->UpdateMatrices(render_state, static_cast<double>(global_viewport[2]) / global_viewport[3]);
+
   float background[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-  GLint physical_viewport[4];
-  glGetIntegerv(GL_VIEWPORT, physical_viewport);
-  icetPhysicalRenderSize(physical_viewport[2], physical_viewport[3]);
+  // here is where the actual drawing occurs
+  vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass: icetDrawFrame Start");
+  IceTImage renderedImage =
+    icetDrawFrame(this->Projection->Element[0], this->ModelView->Element[0], background);
+  vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass: icetDrawFrame End");
 
-  IceTImage renderedImage = icetDrawFrame(vcdc->Element[0], wcvc->Element[0], background);
-  IceTDrawCallbackHandle = NULL;
-  IceTDrawCallbackState = NULL;
-#else
-  icetGLDrawCallback(IceTGLDrawCallback);
-  IceTDrawCallbackHandle = this;
-  IceTDrawCallbackState = render_state;
-  IceTImage renderedImage = icetGLDrawFrame();
-  IceTDrawCallbackHandle = NULL;
-  IceTDrawCallbackState = NULL;
-#endif
+  IceTDrawCallbackHandle = nullptr;
+  IceTDrawCallbackState = nullptr;
 
   // isolate vtk from IceT OpenGL errors
   vtkOpenGLClearErrorMacro();
 
-  if (render_state->GetRenderer()->GetRenderWindow()->GetStereoRender() == 1)
-  {
-    // if we are doing a stereo render we need to know
-    // which stereo eye we are currently rendering. If we don't do this
-    // we will overwrite the left eye with the right eye image
-    int eyeIndex = render_state->GetRenderer()->GetActiveCamera()->GetLeftEye() == 1 ? 0 : 1;
-    this->LastRenderedRGBAColors = this->LastRenderedEyes[eyeIndex];
-  }
-#ifdef VTKGL2
   IceTEnum const format =
     this->EnableFloatValuePass ? ICET_IMAGE_COLOR_RGBA_FLOAT : ICET_IMAGE_COLOR_RGBA_UBYTE;
-#else
-  IceTEnum const format = ICET_IMAGE_COLOR_RGBA_UBYTE;
-#endif
 
   // Capture image.
   vtkIdType numPixels = icetImageGetNumPixels(renderedImage);
   if (icetImageGetColorFormat(renderedImage) != ICET_IMAGE_COLOR_NONE)
   {
+    vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass: RGBA Grab Start");
     switch (format)
     {
       case ICET_IMAGE_COLOR_RGBA_FLOAT:
@@ -555,34 +456,29 @@ void vtkIceTCompositePass::Render(const vtkRenderState* render_state)
         this->LastRenderedRGBA32F->SetNumberOfTuples(0);
         break;
     }
+    vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass: RGBA Grab End");
   }
   else
   {
     this->LastRenderedRGBAColors->MarkInValid();
     this->LastRenderedRGBA32F->SetNumberOfTuples(0);
   }
+
   if (icetImageGetDepthFormat(renderedImage) != ICET_IMAGE_DEPTH_NONE)
   {
+    vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass: Depth Grab Start");
     this->LastRenderedDepths->SetNumberOfComponents(1);
     this->LastRenderedDepths->SetNumberOfTuples(numPixels);
     icetImageCopyDepthf(
       renderedImage, this->LastRenderedDepths->GetPointer(0), ICET_IMAGE_DEPTH_FLOAT);
+    vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass: Depth Grab End");
   }
   else
   {
     this->LastRenderedDepths->SetNumberOfTuples(0);
   }
 
-  if (this->DepthOnly)
-  {
-    this->PushIceTDepthBufferToScreen(render_state);
-  }
-  else if (this->FixBackground)
-  {
-    if (format == ICET_IMAGE_COLOR_RGBA_UBYTE)
-      this->PushIceTColorBufferToScreen(render_state);
-  }
-
+  this->DisplayResultsIfNeeded(render_state);
   this->CleanupContext(render_state);
 
   double val = 0.;
@@ -600,168 +496,139 @@ void vtkIceTCompositePass::Render(const vtkRenderState* render_state)
   vtkTimerLog::InsertTimedEvent("ICET_BUFFER_READ_TIME", val, 0);
   icetGetDoublev(ICET_BUFFER_WRITE_TIME, &val);
   vtkTimerLog::InsertTimedEvent("ICET_BUFFER_WRITE_TIME", val, 0);
+
+  vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass::Render End");
 }
 
 // ----------------------------------------------------------------------------
-void vtkIceTCompositePass::CreateProgram(vtkOpenGLRenderWindow* context)
+void vtkIceTCompositePass::ReadyProgram(vtkOpenGLRenderWindow* context)
 {
   assert("pre: context_exists" && context != 0);
-  assert("pre: Program_void" && this->Program == 0);
 
-#ifdef VTKGL2
-  this->Program = new vtkOpenGLHelper;
-  this->Program->Program =
-    context->GetShaderCache()->ReadyShaderProgram(vtkTextureObjectVS, vtkCompositeZPassFS, "");
+  if (!this->Program)
+  {
+    this->Program = new vtkOpenGLHelper;
+  }
+  if (!this->Program->Program)
+  {
+    this->Program->Program =
+      context->GetShaderCache()->ReadyShaderProgram(vtkTextureObjectVS, vtkCompositeZPassFS, "");
+  }
+  else
+  {
+    context->GetShaderCache()->ReadyShaderProgram(this->Program->Program);
+  }
   if (!this->Program->Program)
   {
     vtkErrorMacro("Shader program failed to build.");
   }
-#else
-  this->Program = vtkShaderProgram2::New();
-  this->Program->SetContext(context);
-
-  vtkShader2* shader = vtkShader2::New();
-  shader->SetContext(context);
-
-  this->Program->GetShaders()->AddItem(shader);
-  shader->Delete();
-  shader->SetType(VTK_SHADER_TYPE_FRAGMENT);
-  shader->SetSourceCode(vtkIceTCompositeZPassShader_fs);
-  this->Program->Build();
-  if (this->Program->GetLastBuildStatus() != VTK_SHADER_PROGRAM2_LINK_SUCCEEDED)
-  {
-    vtkErrorMacro("prog build failed");
-  }
-#endif
 
   assert("post: Program_exists" && this->Program != 0);
 }
 
 //----------------------------------------------------------------------------
-// for the old OpenGL
-void vtkIceTCompositePass::GLDraw(const vtkRenderState* render_state)
+void vtkIceTCompositePass::Draw(
+  const vtkRenderState* render_state, const vtkIceTCompositePass::IceTDrawParams& params)
 {
   vtkOpenGLClearErrorMacro();
 
-  GLbitfield clear_mask = 0;
-  if (!this->DepthOnly)
-  {
-    if (!render_state->GetRenderer()->Transparent())
-    {
-      clear_mask |= GL_COLOR_BUFFER_BIT;
-    }
-    if (!render_state->GetRenderer()->GetPreserveDepthBuffer())
-    {
-      clear_mask |= GL_DEPTH_BUFFER_BIT;
-    }
-  }
-  else
-  {
-    if (!render_state->GetRenderer()->GetPreserveDepthBuffer())
-    {
-      clear_mask |= GL_DEPTH_BUFFER_BIT;
-    }
-    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-  }
-  glClear(clear_mask);
-  if (this->RenderPass)
-  {
-    this->RenderPass->Render(render_state);
-  }
-  if (this->DepthOnly)
-  {
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-  }
-
-  vtkOpenGLCheckErrorMacro("failed after Draw");
-}
-
-//----------------------------------------------------------------------------
-// for OpenGL 2+
-#ifdef VTKGL2
-void vtkIceTCompositePass::Draw(const vtkRenderState* render_state, const IceTDouble* proj_matrix,
-  const IceTDouble* mv_matrix, const IceTFloat* vtkNotUsed(background_color),
-  const IceTInt* vtkNotUsed(readback_viewport), IceTImage result)
-{
-  vtkOpenGLClearErrorMacro();
+  vtkRenderer* ren = render_state->GetRenderer();
+  vtkOpenGLRenderWindow* context = static_cast<vtkOpenGLRenderWindow*>(ren->GetRenderWindow());
+  vtkOpenGLState* ostate = context->GetState();
+  vtkCamera* cam = ren->GetActiveCamera();
 
   GLbitfield clear_mask = 0;
-  glClearColor((GLclampf)(0.0), (GLclampf)(0.0), (GLclampf)(0.0), (GLclampf)(0.0));
-  if (!this->DepthOnly)
+  ostate->vtkglClearColor((GLclampf)(0.0), (GLclampf)(0.0), (GLclampf)(0.0), (GLclampf)(0.0));
+
+  if (!ren->Transparent())
   {
-    if (!render_state->GetRenderer()->Transparent())
-    {
-      clear_mask |= GL_COLOR_BUFFER_BIT;
-    }
-    if (!render_state->GetRenderer()->GetPreserveDepthBuffer())
-    {
-      clear_mask |= GL_DEPTH_BUFFER_BIT;
-    }
+    clear_mask |= GL_COLOR_BUFFER_BIT;
   }
-  else
+  if (!ren->GetPreserveDepthBuffer())
   {
-    if (!render_state->GetRenderer()->GetPreserveDepthBuffer())
-    {
-      clear_mask |= GL_DEPTH_BUFFER_BIT;
-    }
-    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    clear_mask |= GL_DEPTH_BUFFER_BIT;
   }
 
-  glClear(clear_mask);
+  double bg[3];
+  ren->GetBackground(bg);
+  if (clear_mask & GL_COLOR_BUFFER_BIT)
+  {
+    // let OSPRay know that we need black background too
+    ren->SetBackground(0, 0, 0);
+  }
+
+  ostate->vtkglClear(clear_mask);
   if (this->RenderPass)
   {
-    vtkOpenGLCamera* cam =
-      vtkOpenGLCamera::SafeDownCast(render_state->GetRenderer()->GetActiveCamera());
-    vtkMatrix4x4* wcvc;
-    vtkMatrix3x3* norms;
-    vtkMatrix4x4* vcdc;
-    vtkMatrix4x4* wcdc;
-    cam->GetKeyMatrices(render_state->GetRenderer(), wcvc, norms, vcdc, wcdc);
-    for (int i = 0; i < 16; i++)
-    {
-      *(vcdc->Element[0] + i) = proj_matrix[i];
-      *(wcvc->Element[0] + i) = mv_matrix[i];
-    }
-    vtkMatrix4x4::Multiply4x4(wcvc, vcdc, wcdc);
-
     // Swap out the projection matrix for the (possibly modified) one from
     // iceT. This lets vtkCoordinate and vtkRenderer coordinate conversion
     // methods to work properly.
-    vtkMatrix4x4* oldExplicitProj = cam->GetExplicitProjectionTransformMatrix();
-    vtkNew<vtkMatrix4x4> tmpProjMat;
-    tmpProjMat->DeepCopy(vcdc);
-    tmpProjMat->Transpose();
+    vtkSmartPointer<vtkMatrix4x4> oldExplicitProj = cam->GetExplicitProjectionTransformMatrix();
     bool oldUseExplicitProj = cam->GetUseExplicitProjectionTransformMatrix();
-    cam->SetExplicitProjectionTransformMatrix(tmpProjMat.Get());
+
+    std::copy(
+      params.ProjectionMatrix, params.ProjectionMatrix + 16, &this->IceTProjection->Element[0][0]);
+    this->IceTProjection->Transpose();
+    cam->SetExplicitProjectionTransformMatrix(this->IceTProjection);
     cam->UseExplicitProjectionTransformMatrixOn();
 
+    // since icetPhysicalRenderSize is set to full window implying that we are
+    // rendering to the full window, we need to update flags on the renderer
+    // here so that depth peeling etc. uses correct viewport.
+    // see paraview/paraview#18978
+    double viewport[4];
+    ren->GetViewport(viewport);
+    ren->SetViewport(0, 0, 1, 1);
     this->RenderPass->Render(render_state);
+
+    // reset viewport
+    ren->SetViewport(viewport);
 
     // Reset the projection matrix:
     cam->SetExplicitProjectionTransformMatrix(oldExplicitProj);
     cam->SetUseExplicitProjectionTransformMatrix(oldUseExplicitProj);
 
-    cam->Modified();
-
     // copy the results
     if (!this->EnableFloatValuePass)
     {
       // Copy image from default buffer.
-      if (icetImageGetColorFormat(result) != ICET_IMAGE_COLOR_NONE)
+      if (icetImageGetColorFormat(params.Result) != ICET_IMAGE_COLOR_NONE)
       {
-        glReadPixels(0, 0, icetImageGetWidth(result), icetImageGetHeight(result), GL_RGBA,
-          GL_UNSIGNED_BYTE, icetImageGetColorub(result));
+        // read in the pixels
+        unsigned char* destdata = icetImageGetColorub(params.Result);
+        glReadPixels(0, 0, icetImageGetWidth(params.Result), icetImageGetHeight(params.Result),
+          GL_RGBA, GL_UNSIGNED_BYTE, destdata);
+
+        // for selections we need the adjusted buffer
+        // so we overwrite the RGB with the selection buffer
+        vtkHardwareSelector* sel = ren->GetSelector();
+        if (sel)
+        {
+          // copy the processed selection buffers into icet
+          unsigned char* passdata = sel->GetPixelBuffer(sel->GetCurrentPass());
+          if (passdata)
+          {
+            unsigned int* area = sel->GetArea();
+            unsigned int passwidth = area[2] - area[0] + 1;
+            for (int y = 0; y < icetImageGetHeight(params.Result); ++y)
+            {
+              for (int x = 0; x < icetImageGetWidth(params.Result); ++x)
+              {
+                unsigned char* pdptr = passdata + (y * passwidth + x) * 3;
+                destdata[0] = pdptr[0];
+                destdata[1] = pdptr[1];
+                destdata[2] = pdptr[2];
+                destdata += 4;
+              }
+            }
+          }
+        }
       }
 
-      if (icetImageGetDepthFormat(result) != ICET_IMAGE_DEPTH_NONE)
+      if (icetImageGetDepthFormat(params.Result) != ICET_IMAGE_DEPTH_NONE)
       {
-        glReadPixels(0, 0, icetImageGetWidth(result), icetImageGetHeight(result),
-          GL_DEPTH_COMPONENT, GL_FLOAT, icetImageGetDepthf(result));
-      }
-
-      if (this->DepthOnly)
-      {
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glReadPixels(0, 0, icetImageGetWidth(params.Result), icetImageGetHeight(params.Result),
+          GL_DEPTH_COMPONENT, GL_FLOAT, icetImageGetDepthf(params.Result));
       }
     }
     else
@@ -773,166 +640,56 @@ void vtkIceTCompositePass::Draw(const vtkRenderState* render_state, const IceTDo
         // Internal color attachment
         // IceT requires the image format to be RGBA for float rendering
         // (R32F not supported), so the entire attachment is read.
-        valuePass->GetFloatImageData(GL_RGBA, icetImageGetWidth(result), icetImageGetHeight(result),
-          icetImageGetColorf(result));
+        valuePass->GetFloatImageData(GL_RGBA, icetImageGetWidth(params.Result),
+          icetImageGetHeight(params.Result), icetImageGetColorf(params.Result));
 
         // Internal depth attachment
-        valuePass->GetFloatImageData(GL_DEPTH_COMPONENT, icetImageGetWidth(result),
-          icetImageGetHeight(result), icetImageGetDepthf(result));
+        valuePass->GetFloatImageData(GL_DEPTH_COMPONENT, icetImageGetWidth(params.Result),
+          icetImageGetHeight(params.Result), icetImageGetDepthf(params.Result));
       }
     }
   }
+  ren->SetBackground(bg[0], bg[1], bg[2]);
   vtkOpenGLCheckErrorMacro("failed after Draw");
 }
-#else
-void vtkIceTCompositePass::Draw(const vtkRenderState* vtkNotUsed(render_state),
-  const IceTDouble* vtkNotUsed(proj_matrix), const IceTDouble* vtkNotUsed(mv_matrix),
-  const IceTFloat* vtkNotUsed(background_color), const IceTInt* vtkNotUsed(readback_viewport),
-  IceTImage vtkNotUsed(result))
-{
-}
-#endif
 
 //----------------------------------------------------------------------------
 void vtkIceTCompositePass::UpdateTileInformation(const vtkRenderState* render_state)
 {
-  double image_reduction_factor = this->ImageReductionFactor > 0 ? this->ImageReductionFactor : 1.0;
+  vtkVLogScopeF(
+    PARAVIEW_LOG_RENDERING_VERBOSITY(), "%s: UpdateTileInformation", vtkLogIdentifier(this));
 
-  int actual_size[2];
-  int tile_size[2];
-  int tile_mullions[2];
-  this->GetTileMullions(tile_mullions);
+  const int image_reduction_factor = std::max(1, this->ImageReductionFactor);
+  const int numranks = this->Controller ? this->Controller->GetNumberOfProcesses() : 1;
 
-  // NOTE: GetActualSize() does not include the TileScale.
-  vtkWindow* window = render_state->GetRenderer()->GetVTKWindow();
-  actual_size[0] = window->GetActualSize()[0];
-  actual_size[1] = window->GetActualSize()[1];
+  auto renderer = render_state->GetRenderer();
+  auto window = vtkRenderWindow::SafeDownCast(renderer->GetVTKWindow());
+  assert(renderer != nullptr && window != nullptr);
 
-  double viewport[4] = { 0, 0, 1, 1 };
-  if (render_state->GetFrameBuffer())
-  {
-    // When  frame buffer is present, we assume that this pass is used as a
-    // delegate to some image-processing like pass. In which case the processing
-    // pass maybe needing some extra padding of pixels. We compute an estimate
-    // of those extra pixels by comparing with the actual window size.
-    render_state->GetFrameBuffer()->GetLastSize(tile_size);
-    tile_mullions[0] -= (tile_size[0] - actual_size[0]);
-    tile_mullions[1] -= (tile_size[1] - actual_size[1]);
-  }
-  else
-  {
-    tile_size[0] = actual_size[0];
-    tile_size[1] = actual_size[1];
-    render_state->GetRenderer()->GetViewport(viewport);
-  }
+  vtkVector2i tileWindowSize =
+    vtkVector2i(window->GetActualSize()) / vtkVector2i(image_reduction_factor);
 
-  vtkSmartPointer<vtkTilesHelper> tilesHelper = vtkSmartPointer<vtkTilesHelper>::New();
-  tilesHelper->SetTileDimensions(this->TileDimensions);
-  tilesHelper->SetTileMullions(tile_mullions);
-  tilesHelper->SetTileWindowSize(tile_size);
+  vtkNew<vtkTilesHelper> helper;
+  helper->SetTileDimensions(this->TileDimensions);
+  helper->SetTileMullions(this->TileMullions);
+  helper->SetTileWindowSize(tileWindowSize.GetData());
 
-  int rank = this->Controller->GetLocalProcessId();
-  int my_tile_viewport[4];
-  if (tilesHelper->GetTileViewport(viewport, rank, my_tile_viewport))
-  {
-    // LastTileViewport is the icet viewport for the current renderer (treating
-    // all tiles as one large display).
-    this->LastTileViewport[0] = static_cast<int>(my_tile_viewport[0] / image_reduction_factor);
-    this->LastTileViewport[1] = static_cast<int>(my_tile_viewport[1] / image_reduction_factor);
-    this->LastTileViewport[2] = static_cast<int>(my_tile_viewport[2] / image_reduction_factor);
-    this->LastTileViewport[3] = static_cast<int>(my_tile_viewport[3] / image_reduction_factor);
-
-    // PhysicalViewport is the viewport in the current render-window where the
-    // renderer maps.
-    if (render_state->GetFrameBuffer())
-    {
-      double physical_viewport[4];
-      render_state->GetRenderer()->GetViewport(physical_viewport);
-      tilesHelper->SetTileMullions(this->TileMullions);
-      tilesHelper->SetTileWindowSize(actual_size);
-      tilesHelper->GetPhysicalViewport(physical_viewport, rank, this->PhysicalViewport);
-      tilesHelper->SetTileMullions(tile_mullions);
-      tilesHelper->SetTileWindowSize(tile_size);
-    }
-    else
-    {
-      tilesHelper->GetPhysicalViewport(viewport, rank, this->PhysicalViewport);
-    }
-  }
-  else
-  {
-    this->LastTileViewport[0] = this->LastTileViewport[1] = 0;
-    this->LastTileViewport[2] = this->LastTileViewport[3] = -1;
-    this->PhysicalViewport[0] = this->PhysicalViewport[1] = this->PhysicalViewport[2] =
-      this->PhysicalViewport[3] = 0.0;
-  }
-  vtkDebugMacro(
-    "Physical Viewport: " << this->PhysicalViewport[0] << ", " << this->PhysicalViewport[1] << ", "
-                          << this->PhysicalViewport[2] << ", " << this->PhysicalViewport[3]);
-
-  if (this->LastTileMullions[0] == tile_mullions[0] &&
-    this->LastTileMullions[1] == tile_mullions[1] &&
-    this->LastTileDimensions[0] == this->TileDimensions[0] &&
-    this->LastTileDimensions[1] == this->TileDimensions[1])
-  {
-    // No need to update the tile parameters.
-    // return;
-  }
-
-  // cout << "icetResetTiles" << endl;
   icetResetTiles();
-  for (int x = 0; x < this->TileDimensions[0]; x++)
+  for (int rank = 0; rank < numranks; ++rank)
   {
-    for (int y = 0; y < this->TileDimensions[1]; y++)
+    int tileX, tileY;
+    if (!helper->GetTileIndex(rank, &tileX, &tileY))
     {
-      int cur_rank = y * this->TileDimensions[0] + x;
-      int tile_viewport[4];
-      if (!tilesHelper->GetTileViewport(viewport, cur_rank, tile_viewport))
-      {
-        continue;
-      }
-
-      vtkDebugMacro(<< this << "=" << cur_rank << " : " << tile_viewport[0] / image_reduction_factor
-                    << ", " << tile_viewport[1] / image_reduction_factor << ", "
-                    << tile_viewport[2] / image_reduction_factor << ", "
-                    << tile_viewport[3] / image_reduction_factor);
-
-      // SYNTAX:
-      // icetAddTile(x, y, width, height, display_rank);
-      icetAddTile(static_cast<IceTInt>(tile_viewport[0] / image_reduction_factor),
-        static_cast<IceTInt>(tile_viewport[1] / image_reduction_factor),
-        static_cast<IceTSizeType>(
-                    (tile_viewport[2] - tile_viewport[0]) / image_reduction_factor + 1),
-        static_cast<IceTSizeType>(
-                    (tile_viewport[3] - tile_viewport[1]) / image_reduction_factor + 1),
-        cur_rank);
-      /// cout << "icetAddTile: " <<
-      ///  static_cast<IceTInt>(tile_viewport[0]/image_reduction_factor) << ", " <<
-      ///  static_cast<IceTInt>(tile_viewport[1]/image_reduction_factor) << ", " <<
-      ///  static_cast<IceTSizeType>(
-      ///    (tile_viewport[2] - tile_viewport[0])/image_reduction_factor + 1) << ", " <<
-      ///  static_cast<IceTSizeType>(
-      ///    (tile_viewport[3] - tile_viewport[1])/image_reduction_factor + 1) << ", " <<
-      ///  cur_rank << endl;
-
-      // setting this should be needed so that the 2d actors work correctly.
-      // However that messes up the tile-displays with tdy > 0
-      // if (cur_rank == rank)
-      //   {
-      //   render_state->GetRenderer()->GetVTKWindow()->SetTileScale(this->TileDimensions);
-      //   render_state->GetRenderer()->GetVTKWindow()->SetTileViewport(
-      //     tile_viewport[0]/(double) (tile_size[0]*this->TileDimensions[0]),
-      //     tile_viewport[1]/(double) (tile_size[1]*this->TileDimensions[1]),
-      //     tile_viewport[2]/(double) (tile_size[0]*this->TileDimensions[0]),
-      //     tile_viewport[3]/(double) (tile_size[1]*this->TileDimensions[1]));
-      //   }
+      continue;
+    }
+    vtkVector2i size, origin;
+    if (helper->GetTiledSizeAndOrigin(rank, size, origin, vtkVector4d(renderer->GetViewport())))
+    {
+      icetAddTile(origin[0], origin[1], size[0], size[1], rank);
+      vtkVLogF(PARAVIEW_LOG_RENDERING_VERBOSITY(), "icetAddTile(x=%d, y=%d, w=%d, h=%d, rank=%d)",
+        origin[0], origin[1], size[0], size[1], rank);
     }
   }
-
-  this->LastTileMullions[0] = tile_mullions[0];
-  this->LastTileMullions[1] = tile_mullions[1];
-  this->LastTileDimensions[0] = this->TileDimensions[0];
-  this->LastTileDimensions[1] = this->TileDimensions[1];
 }
 
 //----------------------------------------------------------------------------
@@ -952,20 +709,53 @@ void vtkIceTCompositePass::GetLastRenderedTile(vtkSynchronizedRenderers::vtkRawI
 vtkFloatArray* vtkIceTCompositePass::GetLastRenderedDepths()
 {
   return this->LastRenderedDepths->GetNumberOfTuples() > 0 ? this->LastRenderedDepths.GetPointer()
-                                                           : NULL;
+                                                           : nullptr;
 }
 
 //----------------------------------------------------------------------------
 vtkFloatArray* vtkIceTCompositePass::GetLastRenderedRGBA32F()
 {
   return this->LastRenderedRGBA32F->GetNumberOfTuples() > 0 ? this->LastRenderedRGBA32F.GetPointer()
-                                                            : NULL;
+                                                            : nullptr;
+}
+
+//----------------------------------------------------------------------------
+void vtkIceTCompositePass::DisplayResultsIfNeeded(const vtkRenderState* render_state)
+{
+  if (this->DisplayRGBAResults)
+  {
+    vtkSynchronizedRenderers::vtkRawImage tile;
+    this->GetLastRenderedTile(tile);
+    if (!tile.IsValid())
+    {
+      return;
+    }
+    vtkVLogF(PARAVIEW_LOG_RENDERING_VERBOSITY(), "displaying rgba results");
+
+    auto renderer = render_state->GetRenderer();
+    vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass: display RGBA results begin");
+    tile.PushToViewport(renderer);
+    vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass: display RGBA results end");
+    vtkOpenGLCheckErrorMacro("failed after push rgba buffer");
+  }
+  // tile.SaveAsPNG(std::string("/tmp/" + vtkPVLogger::GetThreadName() + ".png").c_str());
+
+  if (this->DisplayDepthResults)
+  {
+    vtkVLogF(PARAVIEW_LOG_RENDERING_VERBOSITY(), "displaying depth results");
+    vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass: display depth results begin");
+    this->PushIceTDepthBufferToScreen(render_state);
+    vtkOpenGLRenderUtilities::MarkDebugEvent("vtkIceTCompositePass: display depth results end");
+    vtkOpenGLCheckErrorMacro("failed after push depth buffer");
+  }
 }
 
 //----------------------------------------------------------------------------
 void vtkIceTCompositePass::PushIceTDepthBufferToScreen(const vtkRenderState* render_state)
 {
   vtkOpenGLClearErrorMacro();
+  vtkOpenGLRenderUtilities::MarkDebugEvent(
+    "Start vtkIceTCompositePass::PushIceTDepthBufferToScreen");
 
   // OpenGL code to copy it back
   // merly the code from vtkCompositeZPass
@@ -1014,6 +804,7 @@ void vtkIceTCompositePass::PushIceTDepthBufferToScreen(const vtkRenderState* ren
 
   vtkOpenGLRenderWindow* context =
     vtkOpenGLRenderWindow::SafeDownCast(render_state->GetRenderer()->GetRenderWindow());
+  vtkOpenGLState* ostate = context->GetState();
 
   if (this->PBO == 0)
   {
@@ -1033,178 +824,69 @@ void vtkIceTCompositePass::PushIceTDepthBufferToScreen(const vtkRenderState* ren
   this->ZTexture->CreateDepth(dims[0], dims[1], vtkTextureObject::Native, this->PBO);
 
   // TO to FB: apply TO on quad with special zcomposite fragment shader.
-  glPushAttrib(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
-  glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-  glEnable(GL_DEPTH_TEST);
-  glDepthMask(GL_TRUE);
-  glDepthFunc(GL_ALWAYS);
+  GLboolean prevColorMask[4];
+  ostate->vtkglGetBooleanv(GL_COLOR_WRITEMASK, prevColorMask);
+  ostate->vtkglColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
 
-  if (this->Program == 0)
-  {
-    this->CreateProgram(context);
-  }
+  GLboolean prevDepthTest = ostate->GetEnumState(GL_DEPTH_TEST);
+  ostate->vtkglEnable(GL_DEPTH_TEST);
 
-#ifdef VTKGL2
-  context->GetShaderCache()->ReadyShaderProgram(this->Program->Program);
+  GLboolean prevDepthMask;
+  ostate->vtkglGetBooleanv(GL_DEPTH_WRITEMASK, &prevDepthMask);
+  ostate->vtkglDepthMask(GL_TRUE);
+
+  GLint prevDepthFunc;
+  ostate->vtkglGetIntegerv(GL_DEPTH_FUNC, &prevDepthFunc);
+  ostate->vtkglDepthFunc(GL_ALWAYS);
+
+  this->ReadyProgram(context);
+
+  int target_size[2], target_origin[2];
+  render_state->GetRenderer()->GetTiledSizeAndOrigin(
+    &target_size[0], &target_size[1], &target_origin[0], &target_origin[1]);
+
   this->ZTexture->Activate();
   this->Program->Program->SetUniformi("depth", this->ZTexture->GetTextureUnit());
-  this->ZTexture->CopyToFrameBuffer(
-    0, 0, w - 1, h - 1, 0, 0, w, h, this->Program->Program, this->Program->VAO);
+  this->ZTexture->CopyToFrameBuffer(0, 0, w - 1, h - 1, target_origin[0], target_origin[1],
+    target_origin[0] + target_size[0] - 1, target_origin[1] + target_size[1] - 1, target_size[0],
+    target_size[1], this->Program->Program, this->Program->VAO);
   this->ZTexture->Deactivate();
-#else
-  vtkTextureUnitManager* tu = context->GetTextureUnitManager();
-  int sourceId = tu->Allocate();
-  this->Program->GetUniformVariables()->SetUniformi("depth", 1, &sourceId);
-  vtkgl::ActiveTexture(vtkgl::TEXTURE0 + static_cast<GLenum>(sourceId));
-  this->Program->Use();
-  this->ZTexture->Bind();
-  this->ZTexture->CopyToFrameBuffer(0, 0, w - 1, h - 1, 0, 0, w, h);
-  this->ZTexture->UnBind();
-  this->Program->Restore();
 
-  tu->Free(sourceId);
-  vtkgl::ActiveTexture(vtkgl::TEXTURE0);
-#endif
+  if (prevDepthTest)
+  {
+    ostate->vtkglEnable(GL_DEPTH_TEST);
+  }
+  else
+  {
+    ostate->vtkglDisable(GL_DEPTH_TEST);
+  }
 
-  glPopAttrib();
+  ostate->vtkglDepthMask(prevDepthMask);
+  ostate->vtkglDepthFunc(prevDepthFunc);
+  ostate->vtkglColorMask(prevColorMask[0], prevColorMask[1], prevColorMask[2], prevColorMask[3]);
 
   vtkOpenGLCheckErrorMacro("failed after PushIceTDepthBufferToScreen");
+  vtkOpenGLRenderUtilities::MarkDebugEvent("End vtkIceTCompositePass::PushIceTDepthBufferToScreen");
 }
 
 //----------------------------------------------------------------------------
-void vtkIceTCompositePass::PushIceTColorBufferToScreen(const vtkRenderState* render_state)
+void vtkIceTCompositePass::UpdateMatrices(const vtkRenderState* render_state, double aspect)
 {
-  vtkOpenGLClearErrorMacro();
+  auto renderer = render_state->GetRenderer();
+  auto camera = renderer->GetActiveCamera();
+  assert(renderer != nullptr && camera != nullptr);
 
-  // get the dimension of the buffer
-  IceTInt id;
-  icetGetIntegerv(ICET_TILE_DISPLAYED, &id);
-  if (id < 0)
+  if (camera->GetMTime() > this->Projection->GetMTime() ||
+    renderer->GetMTime() > this->Projection->GetMTime())
   {
-    // current processes is not displaying any tile.
-    return;
+    this->ModelView->DeepCopy(camera->GetModelViewTransformMatrix());
+    this->ModelView->Transpose();
+    this->ModelView->Modified();
+
+    this->Projection->DeepCopy(camera->GetProjectionTransformMatrix(aspect, -1, 1));
+    this->Projection->Transpose();
+    this->Projection->Modified();
   }
-
-  IceTInt ids;
-  icetGetIntegerv(ICET_NUM_TILES, &ids);
-
-  IceTInt* vp = new GLint[4 * ids];
-
-  icetGetIntegerv(ICET_TILE_VIEWPORTS, vp);
-
-  // IceTInt x=vp[4*id];
-  // IceTInt y=vp[4*id+1];
-  IceTInt w = vp[4 * id + 2];
-  IceTInt h = vp[4 * id + 3];
-  delete[] vp;
-
-  // pbo arguments.
-  unsigned int dims[2];
-  vtkIdType continuousInc[3];
-
-  dims[0] = static_cast<unsigned int>(w);
-  dims[1] = static_cast<unsigned int>(h);
-  continuousInc[0] = 0;
-  continuousInc[1] = 0;
-  continuousInc[2] = 0;
-
-  // merly the code from vtkCompositeRGBAPass
-
-  glPushAttrib(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT | GL_LIGHTING);
-  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-
-  // per-fragment operations
-  glDisable(GL_STENCIL_TEST);
-  glDisable(GL_DEPTH_TEST);
-  glDisable(GL_BLEND);
-  glDisable(GL_INDEX_LOGIC_OP);
-  glDisable(GL_COLOR_LOGIC_OP);
-
-  glPixelStorei(GL_UNPACK_ALIGNMENT, 1); // client to server
-
-  vtkOpenGLRenderWindow* context =
-    vtkOpenGLRenderWindow::SafeDownCast(render_state->GetRenderer()->GetRenderWindow());
-
-#ifdef VTKGL2
-  GLint blendSrcA = GL_ONE;
-  GLint blendDstA = GL_ONE_MINUS_SRC_ALPHA;
-  GLint blendSrcC = GL_SRC_ALPHA;
-  GLint blendDstC = GL_ONE_MINUS_SRC_ALPHA;
-  glGetIntegerv(GL_BLEND_SRC_ALPHA, &blendSrcA);
-  glGetIntegerv(GL_BLEND_DST_ALPHA, &blendDstA);
-  glGetIntegerv(GL_BLEND_SRC_RGB, &blendSrcC);
-  glGetIntegerv(GL_BLEND_DST_RGB, &blendDstC);
-  // framebuffers have their color premultiplied by alpha.
-  glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  this->BackgroundTexture->CopyToFrameBuffer(0, 0, w - 1, h - 1, 0, 0, w, h, NULL, NULL);
-#else
-  glDisable(GL_ALPHA_TEST);
-  glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
-
-  // framebuffers have their color premultiplied by alpha.
-  vtkgl::BlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-
-  // fixed vertex shader
-  glDisable(GL_LIGHTING);
-
-  // fixed fragment shader
-  glEnable(GL_TEXTURE_2D);
-  glDisable(GL_FOG);
-
-  // Copy background to colorbuffer
-  vtkgl::ActiveTexture(vtkgl::TEXTURE0);
-  // fixed-pipeline for vertex and fragment shaders.
-  this->BackgroundTexture->Bind();
-  this->BackgroundTexture->CopyToFrameBuffer(0, 0, w - 1, h - 1, 0, 0, w, h);
-  this->BackgroundTexture->UnBind();
-#endif
-
-  // Apply (with blending) IceT color buffer on top of background
-
-  if (this->PBO == 0)
-  {
-    this->PBO = vtkPixelBufferObject::New();
-    this->PBO->SetContext(context);
-  }
-  if (this->IceTTexture == 0)
-  {
-    this->IceTTexture = vtkTextureObject::New();
-    this->IceTTexture->SetContext(context);
-  }
-
-  if (this->LastRenderedRGBAColors->GetRawPtr()->GetNumberOfTuples() != w * h)
-  {
-    vtkErrorMacro(<< "Tile viewport size (" << w << "x" << h << ") does not"
-                  << " match captured color image ("
-                  << this->LastRenderedRGBAColors->GetRawPtr()->GetNumberOfTuples() << ")");
-    return;
-  }
-
-  unsigned char* rgbaBuffer = this->LastRenderedRGBAColors->GetRawPtr()->GetPointer(0);
-
-  // client to PBO
-  this->PBO->Upload2D(VTK_UNSIGNED_CHAR, rgbaBuffer, dims, 4, continuousInc);
-
-  // PBO to TO
-  this->IceTTexture->Create2D(dims[0], dims[1], 4, this->PBO, false);
-
-  glEnable(GL_BLEND);
-
-#ifdef VTKGL2
-  this->IceTTexture->CopyToFrameBuffer(0, 0, w - 1, h - 1, 0, 0, w, h, NULL, NULL);
-  // restore the blend state
-  glBlendFuncSeparate(blendSrcC, blendDstC, blendSrcA, blendDstA);
-#else
-  vtkgl::ActiveTexture(vtkgl::TEXTURE0);
-  // fixed-pipeline for vertex and fragment shaders.
-  this->IceTTexture->Bind();
-  this->IceTTexture->CopyToFrameBuffer(0, 0, w - 1, h - 1, 0, 0, w, h);
-  this->IceTTexture->UnBind();
-#endif
-
-  glPopAttrib();
-
-  vtkOpenGLCheckErrorMacro("failed after PushIceTColorBufferToScreen");
 }
 
 //----------------------------------------------------------------------------
@@ -1222,9 +904,6 @@ void vtkIceTCompositePass::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "ImageReductionFactor: " << this->ImageReductionFactor << endl;
   os << indent << "PartitionOrdering: " << this->PartitionOrdering << endl;
   os << indent << "UseOrderedCompositing: " << this->UseOrderedCompositing << endl;
-  os << indent << "DepthOnly: " << this->DepthOnly << endl;
-  os << indent << "FixBackground: " << this->FixBackground << endl;
-  os << indent << "PhysicalViewport: " << this->PhysicalViewport[0] << ", "
-     << this->PhysicalViewport[1] << this->PhysicalViewport[2] << ", " << this->PhysicalViewport[3]
-     << endl;
+  os << indent << "DisplayRGBAResults: " << this->DisplayRGBAResults << endl;
+  os << indent << "DisplayDepthResults: " << this->DisplayDepthResults << endl;
 }

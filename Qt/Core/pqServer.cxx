@@ -77,7 +77,10 @@ public:
   // inactivity timeouts.
   QTimer HeartbeatTimer;
 
-  int IdleServerMessageCounter;
+  QTimer ServerLifeTimeTimer;
+
+  // remaining time in minutes
+  int RemainingLifeTime{ -1 };
 
   vtkNew<vtkEventQtSlotConnect> VTKConnect;
   vtkWeakPointer<vtkSMCollaborationManager> CollaborationCommunicator;
@@ -96,19 +99,14 @@ pqServer::pqServer(vtkIdType connectionID, vtkPVOptions* options, QObject* _pare
   this->Session =
     vtkSMSession::SafeDownCast(vtkProcessModule::GetProcessModule()->GetSession(connectionID));
 
-  vtkPVServerInformation* serverInfo = this->getServerInformation();
-  if (this->isRemote() && serverInfo && serverInfo->GetTimeout() > 0)
-  {
-    int timeout = serverInfo->GetTimeout();
-    if (timeout > 5)
-    {
-      // 5 minute warning is shown only if timeout > 5.
-      QTimer::singleShot((timeout - 5) * 60 * 1000, this, SIGNAL(fiveMinuteTimeoutWarning()));
-    }
+  QObject::connect(&this->Internals->ServerLifeTimeTimer, &QTimer::timeout, this,
+    &pqServer::updateRemainingLifeTime);
 
-    // 1 minute warning.
-    QTimer::singleShot((timeout - 1) * 60 * 1000, this, SIGNAL(finalTimeoutWarning()));
-  }
+  vtkPVServerInformation* serverInfo = this->getServerInformation();
+  const int timeout = (this->isRemote() && serverInfo && serverInfo->GetTimeout() > 0)
+    ? serverInfo->GetTimeout()
+    : -1;
+  this->setRemainingLifeTime(timeout);
 
   QObject::connect(&this->Internals->HeartbeatTimer, SIGNAL(timeout()), this, SLOT(heartBeat()));
 
@@ -173,6 +171,33 @@ void pqServer::setMonitorServerNotifications(bool val)
   {
     this->IdleCollaborationTimer.stop();
   }
+}
+
+//-----------------------------------------------------------------------------
+void pqServer::setRemainingLifeTime(int value)
+{
+  auto& internals = (*this->Internals);
+  if (internals.RemainingLifeTime != value)
+  {
+    internals.RemainingLifeTime = value;
+    if (value > 0 && internals.ServerLifeTimeTimer.isActive() == false)
+    {
+      internals.ServerLifeTimeTimer.start(60000); // trigger signal every minute
+    }
+    else if (value <= 0)
+    {
+      internals.ServerLifeTimeTimer.stop();
+    }
+    // since RemainingLifeTime is used it labelling the server, fire nameChanged
+    // so pipeline browser can accurately indicate it.
+    emit this->nameChanged(this);
+  }
+}
+
+//-----------------------------------------------------------------------------
+int pqServer::getRemainingLifeTime() const
+{
+  return this->Internals->RemainingLifeTime;
 }
 
 //-----------------------------------------------------------------------------
@@ -312,6 +337,25 @@ void pqServer::heartBeat()
     vtkClientServerStream stream;
     stream << vtkClientServerStream::Invoke << "HeartBeat" << vtkClientServerStream::End;
     this->Session->ExecuteStream(vtkPVSession::SERVERS, stream, true);
+  }
+}
+
+//-----------------------------------------------------------------------------
+void pqServer::updateRemainingLifeTime()
+{
+  if (this->isRemote() && this->Internals->RemainingLifeTime > 0)
+  {
+    this->Internals->RemainingLifeTime--;
+    if (this->Internals->RemainingLifeTime == 5)
+    {
+      emit fiveMinuteTimeoutWarning();
+    }
+    else if (this->Internals->RemainingLifeTime == 1)
+    {
+      emit finalTimeoutWarning();
+    }
+
+    emit this->nameChanged(this);
   }
 }
 

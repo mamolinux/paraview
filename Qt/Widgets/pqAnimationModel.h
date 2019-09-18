@@ -61,7 +61,7 @@ public:
   * Real, Sequence or Custom mode
   * Real mode shows no tick marks for timesteps
   * Sequence mode shows evenly spaced ticks for teach timestep
-  *  where the number of ticks can be controled by the ticks property
+  *  where the number of ticks can be controlled by the ticks property
   * Custom shows tick marks at the location indicated by the setTickMarks().
   */
   enum ModeType
@@ -72,7 +72,7 @@ public:
   };
 
   pqAnimationModel(QGraphicsView* p = 0);
-  ~pqAnimationModel();
+  ~pqAnimationModel() override;
 
   /**
   * the number of tracks
@@ -168,6 +168,17 @@ public slots:
   * This also results in a call to setTicks().
   */
   void setTickMarks(int num, double* tick_marks);
+  /**
+   * Set the precision for time printing.
+   * Default is 6.
+   */
+  void setTimePrecision(int precision);
+
+  /**
+   * Set the notation to use for time printing.
+   * Should be one of the following: e,E,f,g or G. Default is g.
+   */
+  void setTimeNotation(const QChar& notation);
 
 signals:
   // emitted when a track is double clicked on
@@ -189,17 +200,17 @@ protected:
   double timeFromPosition(double pos);
   double timeFromTick(int tick);
   int tickFromTime(double pos);
-  void drawForeground(QPainter* painter, const QRectF& rect);
+  void drawForeground(QPainter* painter, const QRectF& rect) override;
   bool hitTestCurrentTimePoly(const QPointF& pos);
   pqAnimationTrack* hitTestTracks(const QPointF& pos);
   pqAnimationKeyFrame* hitTestKeyFrame(pqAnimationTrack* t, const QPointF& pos);
 
-  bool eventFilter(QObject* w, QEvent* e);
+  bool eventFilter(QObject* w, QEvent* e) override;
 
-  void mouseDoubleClickEvent(QGraphicsSceneMouseEvent* mouseEvent);
-  void mousePressEvent(QGraphicsSceneMouseEvent* mouseEvent);
-  void mouseMoveEvent(QGraphicsSceneMouseEvent* mouseEvent);
-  void mouseReleaseEvent(QGraphicsSceneMouseEvent* mouseEvent);
+  void mouseDoubleClickEvent(QGraphicsSceneMouseEvent* mouseEvent) override;
+  void mousePressEvent(QGraphicsSceneMouseEvent* mouseEvent) override;
+  void mouseMoveEvent(QGraphicsSceneMouseEvent* mouseEvent) override;
+  void mouseReleaseEvent(QGraphicsSceneMouseEvent* mouseEvent) override;
 
   double timeToNormalizedTime(double) const;
   double normalizedTimeToTime(double) const;
@@ -241,6 +252,9 @@ private:
   pqCheckBoxPixMaps* CheckBoxPixMaps;
 
   QString EnabledHeaderToolTip;
+
+  int TimePrecision;
+  QChar TimeNotation;
 };
 
 #endif // pqAnimationModel_h

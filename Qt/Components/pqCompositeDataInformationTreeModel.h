@@ -159,7 +159,7 @@ class PQCOMPONENTS_EXPORT pqCompositeDataInformationTreeModel : public QAbstract
 
 public:
   pqCompositeDataInformationTreeModel(QObject* parent = 0);
-  virtual ~pqCompositeDataInformationTreeModel();
+  ~pqCompositeDataInformationTreeModel() override;
 
   //@{
   /**
@@ -185,6 +185,16 @@ public:
    */
   void setUserCheckable(bool val) { this->UserCheckable = val; }
   bool userCheckable() const { return this->UserCheckable; }
+  //@}
+
+  //@{
+  /**
+   * When `UserCheckable` is true, this limits use-checkability to leaf nodes
+   * only. Note that this has no effect if `userCheckable` is false.
+   * Also please call reset() after changing this.
+   */
+  void setOnlyLeavesAreUserCheckable(bool val) { this->OnlyLeavesAreUserCheckable = val; }
+  bool onlyLeavesAreUserCheckable() const { return this->OnlyLeavesAreUserCheckable; }
   //@}
 
   //@{
@@ -358,6 +368,7 @@ private:
   QScopedPointer<pqInternals> Internals;
   QString HeaderLabel;
   bool UserCheckable;
+  bool OnlyLeavesAreUserCheckable;
   bool ExpandMultiPiece;
   bool Exclusivity;
   bool DefaultCheckState;

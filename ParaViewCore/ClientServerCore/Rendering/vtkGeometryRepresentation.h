@@ -27,8 +27,10 @@
 
 #ifndef vtkGeometryRepresentation_h
 #define vtkGeometryRepresentation_h
+#include <array>         // needed for array
+#include <unordered_map> // needed for unordered_map
 
-#include "vtkPVClientServerCoreRenderingModule.h" //needed for exports
+#include "vtkPVClientServerCoreRenderingModule.h" // needed for exports
 #include "vtkPVDataRepresentation.h"
 #include "vtkProperty.h" // needed for VTK_POINTS etc.
 
@@ -40,17 +42,24 @@ class vtkPiecewiseFunction;
 class vtkPVCacheKeeper;
 class vtkPVGeometryFilter;
 class vtkPVLODActor;
-class vtkQuadricClustering;
 class vtkScalarsToColors;
 class vtkTexture;
+
+namespace vtkGeometryRepresentation_detail
+{
+// This is defined to either vtkQuadricClustering or vtkmLevelOfDetail in the
+// implementation file:
+class DecimationFilterType;
+}
 
 class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkGeometryRepresentation
   : public vtkPVDataRepresentation
 {
+
 public:
   static vtkGeometryRepresentation* New();
   vtkTypeMacro(vtkGeometryRepresentation, vtkPVDataRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * vtkAlgorithm::ProcessRequest() equivalent for rendering passes. This is
@@ -58,8 +67,8 @@ public:
    * representations or ask them to perform certain tasks e.g.
    * PrepareForRendering.
    */
-  virtual int ProcessViewRequest(vtkInformationRequestKey* request_type, vtkInformation* inInfo,
-    vtkInformation* outInfo) VTK_OVERRIDE;
+  int ProcessViewRequest(vtkInformationRequestKey* request_type, vtkInformation* inInfo,
+    vtkInformation* outInfo) override;
 
   /**
    * This needs to be called on all instances of vtkGeometryRepresentation when
@@ -67,13 +76,13 @@ public:
    * have any real-input on the client side which messes with the Update
    * requests.
    */
-  virtual void MarkModified() VTK_OVERRIDE;
+  void MarkModified() override;
 
   /**
    * Get/Set the visibility for this representation. When the visibility of
    * representation of false, all view passes are ignored.
    */
-  virtual void SetVisibility(bool val) VTK_OVERRIDE;
+  void SetVisibility(bool val) override;
 
   //@{
   /**
@@ -131,13 +140,7 @@ public:
   /**
    * Returns the data object that is rendered from the given input port.
    */
-  virtual vtkDataObject* GetRenderedDataObject(int port) VTK_OVERRIDE;
-
-  /**
-   * Returns true if this class would like to get ghost-cells if available for
-   * the connection whose information object is passed as the argument.
-   */
-  static bool DoRequestGhostCells(vtkInformation* information);
+  vtkDataObject* GetRenderedDataObject(int port) override;
 
   //@{
   /**
@@ -155,6 +158,7 @@ public:
   virtual void SetUseOutline(int);
   void SetTriangulate(int);
   void SetNonlinearSubdivisionLevel(int);
+  virtual void SetGenerateFeatureEdges(bool);
 
   //***************************************************************************
   // Forwarded to vtkProperty.
@@ -168,6 +172,9 @@ public:
   virtual void SetPointSize(double val);
   virtual void SetSpecularColor(double r, double g, double b);
   virtual void SetSpecularPower(double val);
+  virtual void SetLuminosity(double val);
+  virtual void SetRenderPointsAsSpheres(bool);
+  virtual void SetRenderLinesAsTubes(bool);
 
   //***************************************************************************
   // Forwarded to Actor.
@@ -257,6 +264,11 @@ public:
   virtual void SetScalingFunction(vtkPiecewiseFunction* pwf);
   //@}
 
+  /**
+   * For OSPRay, choose from among available materials.
+   */
+  virtual void SetMaterial(const char*);
+
   //@{
   /**
    * Specify whether or not to redistribute the data. The default is false
@@ -268,9 +280,24 @@ public:
   vtkGetMacro(UseDataPartitions, bool);
   //@}
 
+  //@{
+  /**
+   * Specify whether or not to shader replacements string must be used.
+   */
+  virtual void SetUseShaderReplacements(bool);
+  vtkGetMacro(UseShaderReplacements, bool);
+  //@}
+
+  /**
+   * Specify shader replacements using a Json string.
+   * Please refer to the XML definition of the property for details about
+   * the expected Json string format.
+   */
+  virtual void SetShaderReplacements(const char*);
+
 protected:
   vtkGeometryRepresentation();
-  ~vtkGeometryRepresentation();
+  ~vtkGeometryRepresentation() override;
 
   /**
    * This method is called in the constructor. If the subclasses override any of
@@ -283,7 +310,7 @@ protected:
   /**
    * Fill input port information.
    */
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
 
   /**
    * Subclasses should override this to connect inputs to the internal pipeline
@@ -295,33 +322,27 @@ protected:
    * GetInternalSelectionOutputPort should be used to obtain a selection or
    * annotation port whose selections are localized for a particular input data object.
    */
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   /**
    * Overridden to request correct ghost-level to avoid internal surfaces.
    */
-  virtual int RequestUpdateExtent(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
-
-  /**
-   * Produce meta-data about this representation that the view may find useful.
-   */
-  VTK_LEGACY(virtual bool GenerateMetaData(vtkInformation*, vtkInformation*));
+  int RequestUpdateExtent(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   /**
    * Adds the representation to the view.  This is called from
    * vtkView::AddRepresentation().  Subclasses should override this method.
    * Returns true if the addition succeeds.
    */
-  virtual bool AddToView(vtkView* view) VTK_OVERRIDE;
+  bool AddToView(vtkView* view) override;
 
   /**
    * Removes the representation to the view.  This is called from
    * vtkView::RemoveRepresentation().  Subclasses should override this method.
    * Returns true if the removal succeeds.
    */
-  virtual bool RemoveFromView(vtkView* view) VTK_OVERRIDE;
+  bool RemoveFromView(vtkView* view) override;
 
   /**
    * Passes on parameters to vtkProperty and vtkMapper
@@ -336,15 +357,43 @@ protected:
   /**
    * Overridden to check with the vtkPVCacheKeeper to see if the key is cached.
    */
-  virtual bool IsCached(double cache_key) VTK_OVERRIDE;
+  bool IsCached(double cache_key) override;
 
   // Progress Callback
   void HandleGeometryRepresentationProgress(vtkObject* caller, unsigned long, void*);
 
+  /**
+   * Block attributes in a mapper are referenced to each block through DataObject
+   * pointers. Since DataObjects may change after updating the pipeline, this class
+   * maintains an additional map using the flat-index as a key.  This method updates
+   * the mapper's attributes with those cached in this representation; This is done
+   * after the data has updated (multi-block nodes change after an update).
+   */
+  void UpdateBlockAttributes(vtkMapper* mapper);
+
+  /**
+   * Computes the bounds of the visible data based on the block visibilities in the
+   * composite data attributes of the mapper.
+   */
+  void ComputeVisibleDataBounds();
+
+  /**
+   * Update the mapper with the shader replacement strings if feature is enabled.
+   */
+  void UpdateShaderReplacements();
+
+  /**
+   * Returns true if this representation has translucent geometry. Unlike
+   * `vtkActor::HasTranslucentPolygonalGeometry` which cannot be called in
+   * `Update`, this method can be called in `Update` i.e. before the mapper has
+   * all the data to decide if it is doing translucent rendering.
+   */
+  virtual bool NeedsOrderedCompositing();
+
   vtkAlgorithm* GeometryFilter;
   vtkAlgorithm* MultiBlockMaker;
   vtkPVCacheKeeper* CacheKeeper;
-  vtkQuadricClustering* Decimator;
+  vtkGeometryRepresentation_detail::DecimationFilterType* Decimator;
   vtkPVGeometryFilter* LODOutlineFilter;
 
   vtkMapper* Mapper;
@@ -358,19 +407,27 @@ protected:
   int Representation;
   bool SuppressLOD;
   bool RequestGhostCellsIfNeeded;
-  double DataBounds[6];
+  double VisibleDataBounds[6];
+
+  vtkTimeStamp VisibleDataBoundsTime;
 
   vtkPiecewiseFunction* PWF;
 
   bool UseDataPartitions;
 
-private:
-  vtkGeometryRepresentation(const vtkGeometryRepresentation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkGeometryRepresentation&) VTK_DELETE_FUNCTION;
+  bool UseShaderReplacements;
+  std::string ShaderReplacementsString;
 
-  friend class vtkSelectionRepresentation;
-  char* DebugString;
-  vtkSetStringMacro(DebugString);
+  bool BlockAttrChanged = false;
+  vtkTimeStamp BlockAttributeTime;
+  bool UpdateBlockAttrLOD = false;
+  std::unordered_map<unsigned int, bool> BlockVisibilities;
+  std::unordered_map<unsigned int, double> BlockOpacities;
+  std::unordered_map<unsigned int, std::array<double, 3> > BlockColors;
+
+private:
+  vtkGeometryRepresentation(const vtkGeometryRepresentation&) = delete;
+  void operator=(const vtkGeometryRepresentation&) = delete;
 };
 
 #endif

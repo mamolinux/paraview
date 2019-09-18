@@ -31,31 +31,31 @@ class VTKPVCLIENTSERVERCORECORE_EXPORT vtkPVEnableStackTraceSignalHandler : publ
 public:
   static vtkPVEnableStackTraceSignalHandler* New();
   vtkTypeMacro(vtkPVEnableStackTraceSignalHandler, vtkPVInformation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Transfer information about a single object into this object.
    */
-  virtual void CopyFromObject(vtkObject*) VTK_OVERRIDE;
+  void CopyFromObject(vtkObject*) override;
 
   /**
    * Merge another information object.
    */
-  virtual void AddInformation(vtkPVInformation*) VTK_OVERRIDE {}
+  void AddInformation(vtkPVInformation*) override {}
 
   /**
    * Manage a serialized version of the information.
    */
-  virtual void CopyToStream(vtkClientServerStream*) VTK_OVERRIDE {}
-  virtual void CopyFromStream(const vtkClientServerStream*) VTK_OVERRIDE {}
+  void CopyToStream(vtkClientServerStream*) override {}
+  void CopyFromStream(const vtkClientServerStream*) override {}
 
 protected:
   vtkPVEnableStackTraceSignalHandler() {}
-  ~vtkPVEnableStackTraceSignalHandler() {}
+  ~vtkPVEnableStackTraceSignalHandler() override {}
 
 private:
-  vtkPVEnableStackTraceSignalHandler(const vtkPVEnableStackTraceSignalHandler&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVEnableStackTraceSignalHandler&) VTK_DELETE_FUNCTION;
+  vtkPVEnableStackTraceSignalHandler(const vtkPVEnableStackTraceSignalHandler&) = delete;
+  void operator=(const vtkPVEnableStackTraceSignalHandler&) = delete;
 };
 
 #endif

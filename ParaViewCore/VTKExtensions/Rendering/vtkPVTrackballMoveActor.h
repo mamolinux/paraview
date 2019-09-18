@@ -34,27 +34,24 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkPVTrackballMoveActor : public vtkCam
 public:
   static vtkPVTrackballMoveActor* New();
   vtkTypeMacro(vtkPVTrackballMoveActor, vtkCameraManipulator);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
    * Event bindings controlling the effects of pressing mouse buttons
    * or moving the mouse.
    */
-  virtual void OnMouseMove(
-    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* iren) VTK_OVERRIDE;
-  virtual void OnButtonDown(
-    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* iren) VTK_OVERRIDE;
-  virtual void OnButtonUp(
-    int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* iren) VTK_OVERRIDE;
+  void OnMouseMove(int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* iren) override;
+  void OnButtonDown(int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* iren) override;
+  void OnButtonUp(int x, int y, vtkRenderer* ren, vtkRenderWindowInteractor* iren) override;
   //@}
 
 protected:
   vtkPVTrackballMoveActor();
-  ~vtkPVTrackballMoveActor();
+  ~vtkPVTrackballMoveActor() override;
 
-  vtkPVTrackballMoveActor(const vtkPVTrackballMoveActor&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVTrackballMoveActor&) VTK_DELETE_FUNCTION;
+  vtkPVTrackballMoveActor(const vtkPVTrackballMoveActor&) = delete;
+  void operator=(const vtkPVTrackballMoveActor&) = delete;
 };
 
 #endif

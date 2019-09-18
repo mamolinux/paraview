@@ -16,10 +16,11 @@
 
 #include "vtkClientServerInterpreterInitializer.h"
 #include "vtkCommand.h"
-#include "vtkMultiProcessController.h"
 #include "vtkObjectFactory.h"
+#include "vtkPResourceFileLocator.h"
 #include "vtkPSystemTools.h"
 #include "vtkPVConfig.h"
+#include "vtkPVLogger.h"
 #include "vtkPVOptions.h"
 #include "vtkPVPlugin.h"
 #include "vtkPVPluginLoader.h"
@@ -29,6 +30,7 @@
 #include "vtkPVXMLElement.h"
 #include "vtkPVXMLParser.h"
 #include "vtkProcessModule.h"
+#include "vtkVersion.h"
 
 #include <assert.h>
 #include <sstream>
@@ -45,18 +47,9 @@
 #define VTKSTRNCASECMP strncasecmp
 #endif
 
-#define vtkPVPluginTrackerDebugMacro(x)                                                            \
-  {                                                                                                \
-    if (debug_plugin)                                                                              \
-    {                                                                                              \
-      std::ostringstream vtkerror;                                                                 \
-      vtkerror << x << endl;                                                                       \
-      vtkOutputWindowDisplayText(vtkerror.str().c_str());                                          \
-    }                                                                                              \
-  }
-
 namespace
 {
+
 class vtkItem
 {
 public:
@@ -71,92 +64,130 @@ public:
   }
 };
 
-std::string vtkLocatePluginSerial(
-  const char* plugin, bool add_extensions, vtkPluginSearchFunction searchFunction)
+/**
+ * Convert a plugin name to its library name i.e. add platform specific
+ * library prefix and suffix.
+ */
+std::string vtkGetPluginFileNameFromName(const std::string& pluginname)
 {
+#if defined(_WIN32) && !defined(__CYGWIN__)
+  return pluginname + ".dll";
+#else
+  // starting with ParaView 5.7, we are building .so's even on macOS
+  // since they are built as "add_library(.. MODULE)" which by default generates
+  // `.so`s which seems to be the convention.
+  return pluginname + ".so";
+#endif
+}
+
+/**
+ * Locate a plugin library or a config file anchored at standard locations
+ * for locating plugins.
+ */
+std::string vtkLocatePluginOrConfigFile(
+  const char* plugin, bool isPlugin, vtkPluginSearchFunction searchFunction)
+{
+  vtkVLogScopeF(PARAVIEW_LOG_PLUGIN_VERBOSITY(), "looking for plugin '%s'", plugin);
+
   (void)searchFunction;
+  auto pm = vtkProcessModule::GetProcessModule();
   // Make sure we can get the options before going further
-  if (vtkProcessModule::GetProcessModule() == NULL)
+  if (pm == NULL)
   {
+    vtkLogF(ERROR, "vtkProcessModule does not exist!");
     return std::string();
   }
 
+#if !BUILD_SHARED_LIBS
   bool debug_plugin = vtksys::SystemTools::GetEnv("PV_PLUGIN_DEBUG") != NULL;
-#ifndef BUILD_SHARED_LIBS
-  vtkPVPluginTrackerDebugMacro("Looking for static plugin \'" << plugin << "\'");
-  if (searchFunction && searchFunction(plugin))
+  if (isPlugin)
   {
-    vtkPVPluginTrackerDebugMacro("Found static plugin \'" << plugin << "\'");
-    return plugin;
-  }
-#endif
-  vtkPVOptions* options = vtkProcessModule::GetProcessModule()->GetOptions();
-  std::string app_dir = options->GetApplicationPath();
-  app_dir = vtksys::SystemTools::GetProgramPath(app_dir.c_str());
-
-  std::vector<std::string> paths_to_search;
-  paths_to_search.push_back(app_dir);
-  paths_to_search.push_back(app_dir + "/../lib/");
-  paths_to_search.push_back(app_dir + "/plugins/" + plugin);
-#if defined(__APPLE__)
-  // paths for app
-  paths_to_search.push_back(app_dir + "/../Plugins");
-  paths_to_search.push_back(app_dir + "/../../..");
-  paths_to_search.push_back(app_dir + "/../../../../lib");
-#endif
-  // paths when doing an unix style install on OsX and static builds on Linux.
-  paths_to_search.push_back(app_dir + "/../lib/paraview-" PARAVIEW_VERSION);
-
-  // On windows configuration files are in the parent directory
-  paths_to_search.push_back(app_dir + "/../");
-
-  // Add test plugin path into the search path.
-  std::string test_plugin_dir(options->GetTestPluginPath());
-  if (!test_plugin_dir.empty())
-  {
-    paths_to_search.push_back(test_plugin_dir);
-  }
-
-  std::string name = plugin;
-  std::string filename = name;
-  if (add_extensions)
-  {
-#if defined(_WIN32) && !defined(__CYGWIN__)
-    filename = name + ".dll";
-#elif defined(__APPLE__)
-    filename = "lib" + name + ".dylib";
-#else
-    filename = "lib" + name + ".so";
-#endif
-  }
-  for (size_t cc = 0; cc < paths_to_search.size(); cc++)
-  {
-    std::string path = paths_to_search[cc];
-    if (vtksys::SystemTools::FileExists((path + "/" + filename).c_str(), true))
+    if (searchFunction && searchFunction(plugin))
     {
-      return (path + "/" + filename);
+      vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+        "looking for static plugin since `BUILD_SHARED_LIBS` is OFF -- success!");
+      return plugin;
     }
-    vtkPVPluginTrackerDebugMacro((path + "/" + filename).c_str() << "-- not found");
+    else
+    {
+      vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+        "looking for static plugin since `BUILD_SHARED_LIBS` is OFF -- failed!");
+    }
   }
+#endif
+
+  const std::string exe_dir = pm->GetSelfDir();
+  const std::string vtklib = vtkGetLibraryPathForSymbol(GetVTKVersion);
+  vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(), "VTK libraries location is '%s'", vtklib.c_str());
+
+  std::vector<std::string> prefixes = {
+#if BUILD_SHARED_LIBS
+    std::string("paraview-" PARAVIEW_VERSION "/plugins/") + plugin,
+    std::string("paraview-" PARAVIEW_VERSION "/plugins/"),
+#else
+    // for static builds, we need to add "lib"
+    std::string("lib/paraview-" PARAVIEW_VERSION "/plugins/") + plugin,
+    std::string("lib/paraview-" PARAVIEW_VERSION "/plugins/"),
+#endif
+
+#if defined(__APPLE__)
+    // needed for Apps
+    std::string("Plugins/") + plugin,
+    std::string("Plugins/"),
+#elif defined(_WIN32)
+    std::string("plugins/") + plugin,
+    std::string("plugins/"),
+#endif
+    std::string()
+  };
+
+  const std::string landmark = isPlugin ? vtkGetPluginFileNameFromName(plugin) : plugin;
+
+  vtkNew<vtkPResourceFileLocator> locator;
+  locator->SetLogVerbosity(PARAVIEW_LOG_PLUGIN_VERBOSITY());
+
+  // First try the test plugin path, if it exists.
+  vtkPVOptions* options = pm->GetOptions();
+  if (options && options->GetTestPluginPath() && strlen(options->GetTestPluginPath()) > 0)
+  {
+    vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(), "check `test-plugin-path` first.");
+    auto path = locator->Locate(options->GetTestPluginPath(), landmark);
+    if (!path.empty())
+    {
+      return path + "/" + landmark;
+    }
+  }
+
+  // Now, try the prefixes we so carefully put together.
+  if (!vtklib.empty())
+  {
+    vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(), "check various prefixes relative to VTK libraries");
+    auto pluginpath =
+      locator->Locate(vtksys::SystemTools::GetFilenamePath(vtklib), prefixes, landmark);
+    if (!pluginpath.empty())
+    {
+      return pluginpath + "/" + landmark;
+    }
+  }
+  if (!exe_dir.empty())
+  {
+    vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+      "check various prefixes relative to executable location: `%s`", exe_dir.c_str());
+    auto pluginpath = locator->Locate(exe_dir, prefixes, landmark);
+    if (!pluginpath.empty())
+    {
+      return pluginpath + "/" + landmark;
+    }
+  }
+
+  vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(), "failed!!!");
   return std::string();
 }
 
-std::string vtkLocatePlugin(
-  const char* plugin, bool add_extensions, vtkPluginSearchFunction searchFunction)
-{
-  if (vtkMultiProcessController* controller = vtkMultiProcessController::GetGlobalController())
-  {
-    std::string pluginLocation;
-    if (controller->GetLocalProcessId() == 0)
-    {
-      pluginLocation = vtkLocatePluginSerial(plugin, add_extensions, searchFunction);
-    }
-    vtkPSystemTools::BroadcastString(pluginLocation, 0);
-    return pluginLocation;
-  }
-  return vtkLocatePluginSerial(plugin, add_extensions, searchFunction);
-}
-
+/**
+ * Converts a filename for a plugin to it's name i.e. removes the library
+ * prefix and suffix, if any.
+ */
 std::string vtkGetPluginNameFromFileName(const std::string& filename)
 {
   std::string defaultname = vtksys::SystemTools::GetFilenameWithoutExtension(filename);
@@ -203,6 +234,12 @@ vtkStandardNewMacro(vtkPVPluginTracker);
 vtkPVPluginTracker::vtkPVPluginTracker()
 {
   this->PluginsList = new vtkPluginsList();
+  if (vtksys::SystemTools::GetEnv("PV_PLUGIN_DEBUG") != nullptr)
+  {
+    vtkWarningMacro("`PV_PLUGIN_DEBUG` environment variable has been deprecated. "
+                    "Please use `PARAVIEW_LOG_PIPELINE_VERBOSITY=INFO` instead.");
+    vtkPVLogger::SetPluginVerbosity(vtkLogger::VERBOSITY_INFO);
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -222,23 +259,24 @@ vtkPVPluginTracker* vtkPVPluginTracker::GetInstance()
     Instance = mgr;
     mgr->FastDelete();
 
-    bool debug_plugin = vtksys::SystemTools::GetEnv("PV_PLUGIN_DEBUG") != NULL;
-    vtkPVPluginTrackerDebugMacro("Locate and load distributed plugin list.");
+    vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+      "Locate and load distributed plugin list when creating vtkPVPluginTracker.");
 
     // Locate ".plugins" file and process it.
     // This will setup the distributed-list of plugins. Also it will load any
     // auto-load plugins.
-    std::string _plugins = vtkLocatePlugin(".plugins", false, StaticPluginSearchFunction);
+    std::string _plugins =
+      vtkLocatePluginOrConfigFile(".plugins", false, StaticPluginSearchFunction);
     if (!_plugins.empty())
     {
       mgr->LoadPluginConfigurationXML(_plugins.c_str());
     }
     else
     {
-      vtkPVPluginTrackerDebugMacro("Could not find .plugins file for distributed plugins");
+      vtkVLogF(
+        PARAVIEW_LOG_PLUGIN_VERBOSITY(), "Could not find `.plugins` file for distributed plugins.");
     }
   }
-
   return Instance;
 }
 
@@ -251,13 +289,10 @@ void vtkPVPluginTracker::PrintSelf(ostream& os, vtkIndent indent)
 //----------------------------------------------------------------------------
 void vtkPVPluginTracker::LoadPluginConfigurationXML(const char* filename, bool forceLoad)
 {
-  bool debug_plugin = vtksys::SystemTools::GetEnv("PV_PLUGIN_DEBUG") != NULL;
-  vtkPVPluginTrackerDebugMacro("Loading plugin configuration xml: " << filename);
   if (!vtkPSystemTools::FileExists(filename, true))
   {
-    vtkPVPluginTrackerDebugMacro(
-      "Failed to located configuration xml. "
-      "Could not populate the list of plugins distributed with application.");
+    vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+      "Loading plugin configuration xml `%s` -- failed, not found!", filename);
     return;
   }
 
@@ -266,10 +301,12 @@ void vtkPVPluginTracker::LoadPluginConfigurationXML(const char* filename, bool f
   parser->SuppressErrorMessagesOn();
   if (!parser->Parse())
   {
-    vtkPVPluginTrackerDebugMacro("Configuration file not a valid xml.");
+    vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+      "Loading plugin configuration xml `%s` -- failed, invalid XML!", filename);
     return;
   }
 
+  vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(), "Loading plugin configuration xml `%s`.", filename);
   this->LoadPluginConfigurationXML(parser->GetRootElement(), forceLoad);
 }
 
@@ -277,12 +314,11 @@ void vtkPVPluginTracker::LoadPluginConfigurationXML(const char* filename, bool f
 void vtkPVPluginTracker::LoadPluginConfigurationXMLFromString(
   const char* xmlcontents, bool forceLoad)
 {
-  bool debug_plugin = vtksys::SystemTools::GetEnv("PV_PLUGIN_DEBUG") != NULL;
   vtkSmartPointer<vtkPVXMLParser> parser = vtkSmartPointer<vtkPVXMLParser>::New();
   parser->SuppressErrorMessagesOn();
   if (!parser->Parse(xmlcontents))
   {
-    vtkPVPluginTrackerDebugMacro("Configuration file not a valid xml.");
+    vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(), "string not a valid xml -- failed!");
     return;
   }
 
@@ -297,12 +333,10 @@ void vtkPVPluginTracker::LoadPluginConfigurationXML(vtkPVXMLElement* root, bool 
     return;
   }
 
-  bool debug_plugin = vtksys::SystemTools::GetEnv("PV_PLUGIN_DEBUG") != NULL;
   if (strcmp(root->GetName(), "Plugins") != 0)
   {
-    vtkPVPluginTrackerDebugMacro("Root element in the xml must be <Plugins/>. "
-                                 "Got "
-      << root->GetName());
+    vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(),
+      "Root element in the xml must be `<Plugins/>`, got `%s` -- failed!", root->GetName());
     return;
   }
 
@@ -316,10 +350,12 @@ void vtkPVPluginTracker::LoadPluginConfigurationXML(vtkPVXMLElement* root, bool 
       child->GetScalarAttribute("auto_load", &auto_load);
       if (name.empty())
       {
-        vtkPVPluginTrackerDebugMacro("Missing required attribute name. Skipping element.");
+        vtkVLogF(
+          PARAVIEW_LOG_PLUGIN_VERBOSITY(), "Missing required attribute name. Skipping element.");
         continue;
       }
-      vtkPVPluginTrackerDebugMacro("Trying to locate plugin with name: " << name.c_str());
+      vtkVLogF(
+        PARAVIEW_LOG_PLUGIN_VERBOSITY(), "Trying to locate plugin with name `%s`", name.c_str());
       std::string plugin_filename;
       if (child->GetAttribute("filename") &&
         vtkPSystemTools::FileExists(child->GetAttribute("filename"), true))
@@ -328,7 +364,8 @@ void vtkPVPluginTracker::LoadPluginConfigurationXML(vtkPVXMLElement* root, bool 
       }
       else
       {
-        plugin_filename = vtkLocatePlugin(name.c_str(), true, StaticPluginSearchFunction);
+        plugin_filename =
+          vtkLocatePluginOrConfigFile(name.c_str(), true, StaticPluginSearchFunction);
       }
       if (plugin_filename.empty())
       {
@@ -337,13 +374,13 @@ void vtkPVPluginTracker::LoadPluginConfigurationXML(vtkPVXMLElement* root, bool 
         if (required)
         {
           vtkErrorMacro("Failed to locate required plugin: "
-            << name.c_str() << "\n"
-                               "Application may not work exactly as expected.");
+            << name << "\nApplication may not work exactly as expected.");
         }
-        vtkPVPluginTrackerDebugMacro("Failed to locate file plugin: " << name.c_str());
+        vtkVLogF(
+          PARAVIEW_LOG_PLUGIN_VERBOSITY(), "Failed to locate file plugin `%s`", name.c_str());
         continue;
       }
-      vtkPVPluginTrackerDebugMacro("--- Found " << plugin_filename);
+      vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(), "found `%s`", plugin_filename.c_str());
       unsigned int index = this->RegisterAvailablePlugin(plugin_filename.c_str());
       if ((auto_load || forceLoad) && !this->GetPluginLoaded(index))
       {

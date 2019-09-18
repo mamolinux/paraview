@@ -4,10 +4,159 @@ Major API Changes             {#MajorAPIChanges}
 This page documents major API/design changes between different versions since we
 started tracking these (starting after version 4.2).
 
+Changes in 5.7
+--------------
+
+###vtkSMFieldDataDomain in array selection properties###
+
+Previously, `vtkSMFieldDataDomain` was added to `vtkSMStringVectorProperty`
+instances that allowed user to choose the array to process. This is no longer needed
+or supported. Simply remove the `vtkSMFieldDataDomain` from the XML for such properties.
+Typically such properties have `vtkSMArrayListDomain` and that domain alone is
+sufficient to enable selection of array name and its association.
+
+###Changes to vtkSMFieldDataDomain###
+
+vtkSMFieldDataDomain no longer updates the domain based on the type of the
+input. The domain will always list the attribute types known to VTK/ParaView. As
+a result, XML attributes `force_point_cell_data` and
+`disable_update_domain_entries` for the XML definition of vtkSMFieldDataDomain
+have been deprecated and should simply be removed from the XML as they are no
+longer relevant.
+
+##pqDoubleLineEdit API changes##
+
+`pqDoubleLineEdit` now is simply a `pqLineEdit` with no signficant API differences
+as far as setting and getting text values is concerned. This implies, however, that
+tests that were updated in ParaView 5.6 to use `set_full_precision_text` instead of
+`set_string` must now be reverted back to use `set_string`.
+
+The following command was adequate for ParaView test changes:
+`git grep -l set_full_ | xargs sed -i 's/set_full_precision_text/set_string/g'`.
+
+##Views and Layouts##
+
+Previously, when a new view is created ParaView automatically associated it with
+a layout. This is no longer the case. Associating a view with a layout is now an
+explicit action.
+`vtkSMParaViewPipelineControllerWithRendering::AssignViewToLayout` may be used
+to help assign a view to an available layout (or create a new one, if none
+exists). This was essential for addressing several layout related issues such
+as paraview/paraview#18964, and paraview/paraview#18963.
+
+
+Changes in 5.6
+--------------
+
+###vtkPVDataInformation and vtkTable###
+
+Previously, `vtkPVDataInformation` would accumulate row and column counts when
+gathering information from a vtkTable in the `vtkPVDataInformation::NumberOfCells`
+variable. This was incorrect and PraView 5.6 fixes this. For `vtkTable`,
+`vtkPVDataInformation::GetNumberOfCells` will now return 0.
+
+Changes in 5.5
+--------------
+
+
+###Replace pqLineEdit with pqDoubleLineEdit for viewing and editing double properties###
+
+Tests recorded prior to this version need to be updated to:
+
+* reference `DoubleLineEdit` instead of `LineEdit`
+* use `set_full_precision_text` command instead of `set_string`
+
+Note that the changes must only be applied to properties of type double. This means
+that systematic search and replace can not be directly used.
+
+See #17966
+
+###Changes to Python shell###
+
+`pqPythonShell` now is a fairly self contained class. One no longer has to go
+through `pqPythonManager` or `pqPythonDialog` to create it. `pqPythonDialog` has
+been deprecated. `pqPythonManager` has been relegated to a helper class to
+support macros (together with `pqPythonMacroSupervisor`). The Python macro
+infrastructure may be revamped in future, but is left unchanged for now.
+
+If you want a Python shell in your application, simply create an instance of
+`pqPythonShell` and add it where ever you choose. Multiple instances are also
+supported.
+
+###Changes to offscreen rendering options###
+
+ParaView executables now automatically choose to create on-screen or off-screen
+render windows for rendering based on the executable type and current
+configuration. As a result **"UseOffscreenRendering"** property on views has
+been removed to avoid conflicting with the new approach. Executables have new
+command line arguments: `--force-offscreen-rendering` and
+`--force-onscreen-rendering` that can be used to override the default behavior
+for the process.
+
+###Changes to vtkArrayCalculator
+`vtkArrayCalculator::SetAttributeMode` is deprecated in favor of `vtkArrayCalculator::SetAttributeType`
+which takes vtkDataObject attribute modes instead of custom constants as its parameter value.
+The ParaView calculator filter's AttributeMode property's values changed as a result of this.
+
+###Changes to vtkSMViewProxy::CaptureWindowInternal###
+
+`vtkSMViewProxy::CaptureWindowInternal` now takes a 2-component magnification
+factor rather than a single component. That allows for more accurate target image
+resolution than before (see #17567).
+
+###Replaced LockScalarRange property in PVLookupTable with AutomaticRescaleRangeMode###
+
+The `LockScalarRange` property in the `PVLookupTable` proxy has been removed. It
+has been replaced by the `AutomaticRescaleRangeMode` property. When
+`AutomaticRescaleRangeMode` is set to `vtkSMTransferFunctionManager::Never`,
+the transfer function minimum and maximum value is never updated, no matter what
+event occurs. This corresponds to when `LockScalarRange` was set to "on" in
+previous versions of ParaView. When `AutomaticRescaleRangeMode` is set to a
+different option, that option governs how and when the transfer function is
+reset. This option overrides whichever option is set in the `GeneralSettings`
+property `TransferFunctionResetMode`.
+
+The `TransferFunctionResetMode` property still exists, but it has been slightly
+repurposed. No longer does it control the range reset mode for ALL transfer
+functions. Instead, it serves the following functions:
+
+* determining the `AutomaticRescaleRangeMode` when a lookup table is created, and
+
+* determining what the `AutomaticRescaleRangeMode` should be when the data array
+  range is updated to the data range of the selected representation
+
+As part of this change, the enum values
+
+    GROW_ON_APPLY
+    GROW_ON_APPLY_AND_TIMESTEP
+    RESET_ON_APPLY
+    RESET_ON_APPLY_AND_TIMESTEP
+
+have been moved from `vtkPVGeneralSettings.h` to `vtkSMTransferFunctionManager.h`.
+
+###Deprecated pqDisplayPolicy###
+
+`pqDisplayPolicy`, a class that has been unofficially deprecated since
+`vtkSMParaViewPipelineControllerWithRendering` was introduced is now officially
+deprecated and will be removed in future. Use
+`vtkSMParaViewPipelineControllerWithRendering` to show/hide data in views
+instead of `pqDisplayPolicy`.
+
+###Changes to pqParaViewMenuBuilders###
+
+The signature of `pqParaViewMenuBuilders::buildPipelineBrowserContextMenu(QWidget&)`
+has changed to `pqParaViewMenuBuilders::buildPipelineBrowserContextMenu(QMenu&)` and
+now requires a `QMenu` to populate rather than populating the implicitly created context
+menu in a widget.
+
+Note that the `contextMenuPolicy` set in the widget providing the context menu must be
+set to `Qt::DefaultContextMenu` for the context menu to appear. in `pqPipelineBrowserWidget`,
+this used to be set to `Qt::ActionsContextMenu`.
+
 Changes in 5.4
 --------------
 
-### Moved vtkAppendArcLength to VTK and exposed this filter in the UI.
+###Moved vtkAppendArcLength to VTK and exposed this filter in the UI.
 
 As a result of this change, `vtkAppendArcLength` was moved from
 the `internal_filters` to the `filters` group.

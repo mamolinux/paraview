@@ -13,8 +13,8 @@
 
 =========================================================================*/
 /**
- * @class   vtkPVOrthographicSliceView
- * View.
+ * @class vtkPVOrthographicSliceView
+ * @brief view with 3 orthographic slice views and 1 3D view.
  *
  * vtkPVOrthographicSliceView extends vtkPVMultiSliceView to support showing a
  * quad-view with orthographic views along with the 3D view. Work with
@@ -29,7 +29,7 @@
  * plane (in which case the \c SliceIncrements are used to update the slice
  * position). Additionally, users can double click in any of the orthographic
  * views to move the slice position to that location.
-*/
+ */
 
 #ifndef vtkPVOrthographicSliceView_h
 #define vtkPVOrthographicSliceView_h
@@ -43,20 +43,13 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPVOrthographicSliceView : public 
 public:
   static vtkPVOrthographicSliceView* New();
   vtkTypeMacro(vtkPVOrthographicSliceView, vtkPVMultiSliceView);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
-
-  /**
-   * Initialize the view with an identifier. Unless noted otherwise, this method
-   * must be called before calling any other methods on this class.
-   * \note CallOnAllProcesses
-   */
-  virtual void Initialize(unsigned int id) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Overridden to ensure that the SlicePositionAxes3D doesn't get used when
    * determine view bounds.
    */
-  virtual void Update() VTK_OVERRIDE;
+  void Update() override;
 
   enum
   {
@@ -68,13 +61,12 @@ public:
   /**
    * Overridden to add support for new types of renderers.
    */
-  virtual vtkRenderer* GetRenderer(
-    int rendererType = vtkPVRenderView::DEFAULT_RENDERER) VTK_OVERRIDE;
+  vtkRenderer* GetRenderer(int rendererType = vtkPVRenderView::DEFAULT_RENDERER) override;
 
   virtual void ResetCamera();
   virtual void ResetCamera(double bounds[6]);
-  virtual void SetInteractionMode(int mode) VTK_OVERRIDE;
-  virtual void SetupInteractor(vtkRenderWindowInteractor*) VTK_OVERRIDE;
+  void SetInteractionMode(int mode) override;
+  void SetupInteractor(vtkRenderWindowInteractor*) override;
 
   //@{
   /**
@@ -102,31 +94,36 @@ public:
   /**
    * To avoid confusion, we don't show the center axes at all in this view.
    */
-  virtual void SetCenterAxesVisibility(bool) VTK_OVERRIDE {}
+  void SetCenterAxesVisibility(bool) override {}
 
   //*****************************************************************
-  virtual void SetBackground(double r, double g, double b) VTK_OVERRIDE;
-  virtual void SetBackground2(double r, double g, double b) VTK_OVERRIDE;
-  virtual void SetBackgroundTexture(vtkTexture* val) VTK_OVERRIDE;
-  virtual void SetGradientBackground(int val) VTK_OVERRIDE;
-  virtual void SetTexturedBackground(int val) VTK_OVERRIDE;
+  void SetBackground(double r, double g, double b) override;
+  void SetBackground2(double r, double g, double b) override;
+  void SetBackgroundTexture(vtkTexture* val) override;
+  void SetGradientBackground(int val) override;
+  void SetTexturedBackground(int val) override;
+
+  /**
+   * Overridden to scale the projection viewports appropriately.
+   */
+  void ScaleRendererViewports(const double viewport[4]) override;
 
 protected:
   vtkPVOrthographicSliceView();
-  ~vtkPVOrthographicSliceView();
+  ~vtkPVOrthographicSliceView() override;
 
-  virtual void AboutToRenderOnLocalProcess(bool interactive) VTK_OVERRIDE;
-  virtual void UpdateCenterAxes() VTK_OVERRIDE;
+  void AboutToRenderOnLocalProcess(bool interactive) override;
+  void UpdateCenterAxes() override;
 
   //*****************************************************************
   // Forward to vtkPVOrthographicSliceView instances.
-  virtual void SetCenterOfRotation(double x, double y, double z) VTK_OVERRIDE;
-  virtual void SetRotationFactor(double factor) VTK_OVERRIDE;
+  void SetCenterOfRotation(double x, double y, double z) override;
+  void SetRotationFactor(double factor) override;
 
   /**
    * Set the vtkPVGridAxes3DActor to use for the view.
    */
-  virtual void SetGridAxes3DActor(vtkPVGridAxes3DActor*) VTK_OVERRIDE;
+  void SetGridAxes3DActor(vtkPVGridAxes3DActor*) override;
 
   enum
   {
@@ -157,8 +154,8 @@ protected:
   bool SliceAnnotationsVisibility;
 
 private:
-  vtkPVOrthographicSliceView(const vtkPVOrthographicSliceView&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVOrthographicSliceView&) VTK_DELETE_FUNCTION;
+  vtkPVOrthographicSliceView(const vtkPVOrthographicSliceView&) = delete;
+  void operator=(const vtkPVOrthographicSliceView&) = delete;
 
   void OnMouseWheelForwardEvent();
   void OnMouseWheelBackwardEvent();

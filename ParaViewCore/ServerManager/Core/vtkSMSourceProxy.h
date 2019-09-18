@@ -51,12 +51,12 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMSourceProxy : public vtkSMProxy
 public:
   static vtkSMSourceProxy* New();
   vtkTypeMacro(vtkSMSourceProxy, vtkSMProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Calls UpdateInformation() on all sources.
    */
-  virtual void UpdatePipelineInformation() VTK_OVERRIDE;
+  void UpdatePipelineInformation() override;
 
   /**
    * Calls Update() on all sources. It also creates output ports if
@@ -116,7 +116,7 @@ public:
   //@{
   /**
    * It is possible to provide some documentation for each output port in the
-   * configuraton xml. These methods provide access to the port specific
+   * configuration xml. These methods provide access to the port specific
    * documentation, if any. If no documentation is present, these methods will
    * return 0.
    */
@@ -210,7 +210,7 @@ public:
   /**
    * Overridden to reserve additional IDs for use by "ExtractSelection" proxies.
    */
-  virtual vtkTypeUInt32 GetGlobalID() VTK_OVERRIDE;
+  vtkTypeUInt32 GetGlobalID() override;
 
   enum ProcessSupportType
   {
@@ -222,11 +222,11 @@ public:
   /**
    * Marks the selection proxies dirty as well as chain to superclass.
    */
-  virtual void MarkDirty(vtkSMProxy* modifiedProxy) VTK_OVERRIDE;
+  void MarkDirty(vtkSMProxy* modifiedProxy) override;
 
 protected:
   vtkSMSourceProxy();
-  ~vtkSMSourceProxy();
+  ~vtkSMSourceProxy() override;
 
   friend class vtkSMInputProperty;
   friend class vtkSMOutputPort;
@@ -245,7 +245,7 @@ protected:
    * Call superclass' and then assigns a new executive
    * (vtkCompositeDataPipeline)
    */
-  virtual void CreateVTKObjects() VTK_OVERRIDE;
+  void CreateVTKObjects() override;
 
   char* ExecutiveName;
   vtkSetStringMacro(ExecutiveName);
@@ -253,13 +253,7 @@ protected:
   /**
    * Read attributes from an XML element.
    */
-  virtual int ReadXMLAttributes(
-    vtkSMSessionProxyManager* pm, vtkPVXMLElement* element) VTK_OVERRIDE;
-
-  /**
-   * Internal method which creates the output port proxies using the proxy specified.
-   */
-  void CreateOutputPortsInternal(vtkSMProxy* op);
+  int ReadXMLAttributes(vtkSMSessionProxyManager* pm, vtkPVXMLElement* element) override;
 
   //@{
   /**
@@ -277,7 +271,13 @@ protected:
   /**
    * Overwritten from superclass to invoke
    */
-  virtual void PostUpdateData() VTK_OVERRIDE;
+  void PostUpdateData() override;
+
+  /**
+   * Overridden to pass the logname to the internal ExtractSelection proxies.
+   */
+  void SetLogNameInternal(
+    const char* name, bool propagate_to_subproxies, bool propagate_to_proxylistdomains) override;
 
   // flag used to avoid creation of extract selection proxies for this source
   // proxy.
@@ -292,8 +292,8 @@ private:
   unsigned int NumberOfAlgorithmOutputPorts;
   unsigned int NumberOfAlgorithmRequiredInputPorts;
 
-  vtkSMSourceProxy(const vtkSMSourceProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMSourceProxy&) VTK_DELETE_FUNCTION;
+  vtkSMSourceProxy(const vtkSMSourceProxy&) = delete;
+  void operator=(const vtkSMSourceProxy&) = delete;
 };
 
 #endif

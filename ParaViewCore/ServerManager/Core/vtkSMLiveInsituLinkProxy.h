@@ -39,7 +39,7 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMLiveInsituLinkProxy : public vtkSMProxy
 public:
   static vtkSMLiveInsituLinkProxy* New();
   vtkTypeMacro(vtkSMLiveInsituLinkProxy, vtkSMProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -58,7 +58,7 @@ public:
   //@}
   //@{
   /**
-   * Wakes up Insitu side if simulation is paused. Handles corectly
+   * Wakes up Insitu side if simulation is paused. Handles correctly
    * several calls on the LIVE side.
    */
   void LiveChanged();
@@ -68,7 +68,7 @@ public:
   /**
    * Overridden to handle server-notification messages.
    */
-  virtual void LoadState(const vtkSMMessage* msg, vtkSMProxyLocator* locator) VTK_OVERRIDE;
+  void LoadState(const vtkSMMessage* msg, vtkSMProxyLocator* locator) override;
 
   /**
    * Push updated states from the client to the server in aggregate (originally,
@@ -79,11 +79,11 @@ public:
 
 protected:
   vtkSMLiveInsituLinkProxy();
-  ~vtkSMLiveInsituLinkProxy();
+  ~vtkSMLiveInsituLinkProxy() override;
 
   // overridden to ensure that we communicate the globalid for this proxy so
   // that the server-side can send messages to this proxy.
-  virtual void CreateVTKObjects() VTK_OVERRIDE;
+  void CreateVTKObjects() override;
 
   void MarkStateDirty();
 
@@ -102,8 +102,8 @@ protected:
   vtkIdType TimeStep;
 
 private:
-  vtkSMLiveInsituLinkProxy(const vtkSMLiveInsituLinkProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMLiveInsituLinkProxy&) VTK_DELETE_FUNCTION;
+  vtkSMLiveInsituLinkProxy(const vtkSMLiveInsituLinkProxy&) = delete;
+  void operator=(const vtkSMLiveInsituLinkProxy&) = delete;
 
   class vtkInternals;
   vtkInternals* Internals;

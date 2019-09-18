@@ -28,9 +28,10 @@
 class vtkCallbackCommand;
 class vtkDataSet;
 class vtkDataSetSurfaceFilter;
+class vtkExplicitStructuredGrid;
+class vtkFeatureEdges;
 class vtkGenericDataSet;
 class vtkGenericGeometryFilter;
-class vtkHyperOctree;
 class vtkHyperTreeGrid;
 class vtkImageData;
 class vtkUniformGrid;
@@ -52,7 +53,7 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkPVGeometryFilter : public vtkDataObj
 public:
   static vtkPVGeometryFilter* New();
   vtkTypeMacro(vtkPVGeometryFilter, vtkDataObjectAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -68,6 +69,15 @@ public:
    */
   vtkSetMacro(UseOutline, int);
   vtkGetMacro(UseOutline, int);
+  //@}
+
+  //@{
+  /**
+   * Set/get whether to produce feature edges (vs. surface).
+   * If both this and UseOutline are true, then an outline will be produced.
+   */
+  vtkSetMacro(GenerateFeatureEdges, bool);
+  vtkGetMacro(GenerateFeatureEdges, bool);
   //@}
 
   //@{
@@ -89,7 +99,7 @@ public:
   vtkBooleanMacro(UseStrips, int);
   //@}
 
-  // Desctiption:
+  // Description:
   // Makes set use strips call modified after it changes the setting.
   void SetForceUseStrips(int);
   vtkGetMacro(ForceUseStrips, int);
@@ -207,25 +217,24 @@ public:
 
 protected:
   vtkPVGeometryFilter();
-  ~vtkPVGeometryFilter();
+  ~vtkPVGeometryFilter() override;
 
   //@{
   /**
    * Overridden to create vtkMultiBlockDataSet when input is a
    * composite-dataset and vtkPolyData when input is a vtkDataSet.
    */
-  virtual int RequestDataObject(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestDataObject(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
   virtual int RequestAMRData(vtkInformation* request, vtkInformationVector** inputVector,
     vtkInformationVector* outputVector);
-  virtual int RequestCompositeData(vtkInformation* request, vtkInformationVector** inputVector,
+  virtual int RequestDataObjectTree(vtkInformation* request, vtkInformationVector** inputVector,
     vtkInformationVector* outputVector);
-  virtual int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
   //@}
 
   // Create a default executive.
-  virtual vtkExecutive* CreateDefaultExecutive() VTK_OVERRIDE;
+  vtkExecutive* CreateDefaultExecutive() override;
 
   /**
    * Produce geometry for a block in the dataset.
@@ -260,9 +269,10 @@ protected:
 
   void PolyDataExecute(vtkPolyData* input, vtkPolyData* output, int doCommunicate);
 
-  void OctreeExecute(vtkHyperOctree* input, vtkPolyData* output, int doCommunicate);
-
   void HyperTreeGridExecute(vtkHyperTreeGrid* input, vtkPolyData* output, int doCommunicate);
+
+  void ExplicitStructuredGridExecute(
+    vtkExplicitStructuredGrid* input, vtkPolyData* out, int doCommunicate, const int* wholeExtent);
 
   /**
    * Cleans up the output polydata. If doCommunicate is true the method is free
@@ -288,6 +298,7 @@ protected:
   vtkGenericGeometryFilter* GenericGeometryFilter;
   vtkUnstructuredGridGeometryFilter* UnstructuredGridGeometryFilter;
   vtkPVRecoverGeometryWireframe* RecoverWireframeFilter;
+  vtkFeatureEdges* FeatureEdgesFilter;
 
   /**
    * Call CheckAttributes on the \c input which ensures that all attribute
@@ -298,16 +309,15 @@ protected:
   // Callback for recording progress of internal filters.
   void HandleGeometryFilterProgress(vtkObject* caller, unsigned long, void*);
 
-  virtual int FillInputPortInformation(int, vtkInformation*) VTK_OVERRIDE;
+  int FillInputPortInformation(int, vtkInformation*) override;
 
-  virtual void ReportReferences(vtkGarbageCollector*) VTK_OVERRIDE;
+  void ReportReferences(vtkGarbageCollector*) override;
 
   /**
    * Overridden to request ghost-cells for vtkUnstructuredGrid inputs so that we
    * don't generate internal surfaces.
    */
-  virtual int RequestUpdateExtent(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestUpdateExtent(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   // Convenience method to purge ghost cells.
   void RemoveGhostCells(vtkPolyData*);
@@ -320,10 +330,11 @@ protected:
   int StripModFirstPass;
   bool HideInternalAMRFaces;
   bool UseNonOverlappingAMRMetaDataForOutlines;
+  bool GenerateFeatureEdges;
 
 private:
-  vtkPVGeometryFilter(const vtkPVGeometryFilter&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVGeometryFilter&) VTK_DELETE_FUNCTION;
+  vtkPVGeometryFilter(const vtkPVGeometryFilter&) = delete;
+  void operator=(const vtkPVGeometryFilter&) = delete;
 
   void AddCompositeIndex(vtkPolyData* pd, unsigned int index);
   //@{
@@ -333,7 +344,7 @@ private:
    * dataset. The array has one value set to
    * (blockIndex % BlockColorsDistinctValues)
    */
-  void AddBlockColors(vtkPolyData* pd, unsigned int index);
+  void AddBlockColors(vtkDataObject* pd, unsigned int index);
   void AddHierarchicalIndex(vtkPolyData* pd, unsigned int level, unsigned int index);
   class BoundsReductionOperation;
   //@}

@@ -32,6 +32,7 @@ PURPOSE.  See the above copyright notice for more information.
 
 #include <sstream>
 #include <string>
+#include <vector>
 #include <vtksys/SystemTools.hxx>
 
 // Windows-only helper functionality:
@@ -144,16 +145,31 @@ void vtkInitializationHelper::Initialize(const char* executable, int type, vtkPV
   }
 
   // Pass the program name to make option parser happier
-  char* argv = new char[strlen(executable) + 1];
-  strcpy(argv, executable);
-
   vtkSmartPointer<vtkPVOptions> newoptions = options;
   if (!options)
   {
     newoptions = vtkSmartPointer<vtkPVOptions>::New();
   }
-  vtkInitializationHelper::Initialize(1, &argv, type, newoptions);
-  delete[] argv;
+
+  std::vector<char*> argv;
+  argv.push_back(vtksys::SystemTools::DuplicateString(executable));
+  if (newoptions->GetForceNoMPIInitOnClient())
+  {
+    argv.push_back(vtksys::SystemTools::DuplicateString("--no-mpi"));
+  }
+  if (newoptions->GetForceMPIInitOnClient())
+  {
+    argv.push_back(vtksys::SystemTools::DuplicateString("--mpi"));
+  }
+
+  argv.push_back(nullptr);
+  vtkInitializationHelper::Initialize(
+    static_cast<int>(argv.size()) - 1, &argv[0], type, newoptions);
+
+  for (auto tofree : argv)
+  {
+    delete[] tofree;
+  }
 }
 
 //----------------------------------------------------------------------------
@@ -182,7 +198,8 @@ void vtkInitializationHelper::Initialize(int argc, char** argv, int type, vtkPVO
   {
     if (options->GetUnknownArgument())
     {
-      sscerr << "Got unknown argument: " << options->GetUnknownArgument() << endl;
+      sscerr << "Got unknown argument: " << options->GetUnknownArgument()
+             << ". Could you have misspelled your Python file path or name?" << endl;
     }
     if (options->GetErrorMessage())
     {
@@ -216,7 +233,7 @@ void vtkInitializationHelper::Initialize(int argc, char** argv, int type, vtkPVO
 
   // this has to happen after process module is initialized and options have
   // been set.
-  PARAVIEW_INITIALIZE();
+  paraview_initialize();
 
   // Set multi-server flag to vtkProcessModule
   vtkProcessModule::GetProcessModule()->SetMultipleSessionsSupport(
@@ -315,7 +332,8 @@ void vtkInitializationHelper::LoadSettings()
 
   // Load site-level settings
   vtkPVOptions* options = vtkProcessModule::GetProcessModule()->GetOptions();
-  std::string app_dir = options->GetApplicationPath();
+  const char* app_dir_p = options->GetApplicationPath();
+  std::string app_dir = app_dir_p ? app_dir_p : "";
   app_dir = vtksys::SystemTools::GetProgramPath(app_dir.c_str());
 
   // If the application path ends with lib/paraview-X.X, shared
@@ -367,7 +385,7 @@ std::string vtkInitializationHelper::GetUserSettingsDirectory()
   std::string organizationName(vtkInitializationHelper::GetOrganizationName());
   std::string applicationName(vtkInitializationHelper::GetApplicationName());
 #if defined(_WIN32)
-  const char* appData = getenv("APPDATA");
+  const char* appData = vtksys::SystemTools::GetEnv("APPDATA");
   if (!appData)
   {
     return std::string();

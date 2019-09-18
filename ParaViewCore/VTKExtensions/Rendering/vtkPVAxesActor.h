@@ -46,35 +46,35 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkPVAxesActor : public vtkProp3D
 public:
   static vtkPVAxesActor* New();
   vtkTypeMacro(vtkPVAxesActor, vtkProp3D);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * For some exporters and other other operations we must be
    * able to collect all the actors or volumes. These methods
    * are used in that process.
    */
-  virtual void GetActors(vtkPropCollection*) VTK_OVERRIDE;
+  void GetActors(vtkPropCollection*) override;
 
   //@{
   /**
    * Support the standard render methods.
    */
-  virtual int RenderOpaqueGeometry(vtkViewport* viewport) VTK_OVERRIDE;
-  virtual int RenderTranslucentPolygonalGeometry(vtkViewport* viewport) VTK_OVERRIDE;
-  virtual int HasTranslucentPolygonalGeometry() VTK_OVERRIDE;
+  int RenderOpaqueGeometry(vtkViewport* viewport) override;
+  int RenderTranslucentPolygonalGeometry(vtkViewport* viewport) override;
+  int HasTranslucentPolygonalGeometry() override;
   //@}
 
   /**
    * Shallow copy of an axes actor. Overloads the virtual vtkProp method.
    */
-  void ShallowCopy(vtkProp* prop) VTK_OVERRIDE;
+  void ShallowCopy(vtkProp* prop) override;
 
   /**
    * Release any graphics resources that are being consumed by this actor.
    * The parameter window could be used to determine which graphic
    * resources to release.
    */
-  void ReleaseGraphicsResources(vtkWindow*) VTK_OVERRIDE;
+  void ReleaseGraphicsResources(vtkWindow*) override;
 
   //@{
   /**
@@ -82,13 +82,13 @@ public:
    * method GetBounds(double bounds[6]) is available from the superclass.)
    */
   void GetBounds(double bounds[6]);
-  double* GetBounds() VTK_OVERRIDE;
+  double* GetBounds() override;
   //@}
 
   /**
    * Get the actors mtime plus consider its properties and texture if set.
    */
-  vtkMTimeType GetMTime() VTK_OVERRIDE;
+  vtkMTimeType GetMTime() override;
 
   /**
    * Return the mtime of anything that would cause the rendered image to
@@ -96,7 +96,7 @@ public:
    * prop plus anything else it depends on such as properties, textures
    * etc.
    */
-  virtual vtkMTimeType GetRedrawMTime() VTK_OVERRIDE;
+  vtkMTimeType GetRedrawMTime() override;
 
   //@{
   /**
@@ -246,7 +246,7 @@ public:
 
 protected:
   vtkPVAxesActor();
-  ~vtkPVAxesActor();
+  ~vtkPVAxesActor() override;
 
   vtkCylinderSource* CylinderSource;
   vtkLineSource* LineSource;
@@ -298,8 +298,8 @@ protected:
   float ZAxisLabelPosition;
 
 private:
-  vtkPVAxesActor(const vtkPVAxesActor&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVAxesActor&) VTK_DELETE_FUNCTION;
+  vtkPVAxesActor(const vtkPVAxesActor&) = delete;
+  void operator=(const vtkPVAxesActor&) = delete;
 };
 
 #endif

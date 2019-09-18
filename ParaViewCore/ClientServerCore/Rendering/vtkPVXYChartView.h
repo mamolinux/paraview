@@ -67,13 +67,14 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPVXYChartView : public vtkPVConte
 public:
   static vtkPVXYChartView* New();
   vtkTypeMacro(vtkPVXYChartView, vtkPVContextView);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Set the chart type, defaults to line chart
    */
   void SetChartType(const char* type);
   void SetChartTypeToLine() { this->SetChartType("Line"); }
+  void SetChartTypeToPoint() { this->SetChartType("Point"); }
   void SetChartTypeToBar() { this->SetChartType("Bar"); }
   void SetChartTypeToBag() { this->SetChartType("Bag"); }
   void SetChartTypeToBox() { this->SetChartType("Box"); }
@@ -81,43 +82,46 @@ public:
   void SetChartTypeToFunctionalBag() { this->SetChartType("FunctionalBag"); }
   void SetChartTypeToParallelCoordinates() { this->SetChartType("ParallelCoordinates"); }
 
+  //@{
   /**
-   * Set the title of the chart.
+   * Set the font of the title.
    * These methods should not be called directly. They are made public only so
    * that the client-server-stream-interpreter can invoke them. Use the
    * corresponding properties to change these values.
    */
-  void SetTitle(const char* title);
+  void SetTitleFont(const char* family, int pointSize, bool bold, bool italic) override;
+  void SetTitleFontFamily(const char* family) override;
+  void SetTitleFontSize(int pointSize) override;
+  void SetTitleBold(bool bold) override;
+  void SetTitleItalic(bool italic) override;
+  void SetTitleFontFile(const char* file) override;
+  const char* GetTitleFontFamily() override;
+  int GetTitleFontSize() override;
+  int GetTitleFontBold() override;
+  int GetTitleFontItalic() override;
+  //@}
 
   //@{
   /**
-   * Set the chart title's font.
+   * Set the color of the title.
    * These methods should not be called directly. They are made public only so
    * that the client-server-stream-interpreter can invoke them. Use the
    * corresponding properties to change these values.
    */
-  void SetTitleFont(const char* family, int pointSize, bool bold, bool italic);
-  void SetTitleFontFamily(const char* family);
-  void SetTitleFontSize(int pointSize);
-  void SetTitleBold(bool bold);
-  void SetTitleItalic(bool bold);
+  void SetTitleColor(double red, double green, double blue) override;
+  double* GetTitleColor() override;
   //@}
 
+  //@{
   /**
-   * Set the chart title's color.
+   * Set the alignement of the title.
    * These methods should not be called directly. They are made public only so
    * that the client-server-stream-interpreter can invoke them. Use the
    * corresponding properties to change these values.
    */
-  void SetTitleColor(double red, double green, double blue);
-
-  /**
-   * Set the chart title's alignment.
-   * These methods should not be called directly. They are made public only so
-   * that the client-server-stream-interpreter can invoke them. Use the
-   * corresponding properties to change these values.
-   */
-  void SetTitleAlignment(int alignment);
+  void SetTitleAlignment(int alignment) override;
+  int GetTitleAlignment() override;
+  //@}
 
   /**
    * Set the legend visibility.
@@ -144,6 +148,11 @@ public:
    * Set the legend font family.
    */
   void SetLegendFontFamily(const char* family);
+
+  /**
+   * Set the legend font file.
+   */
+  void SetLegendFontFile(const char* file);
 
   /**
    * Set the legend font size.
@@ -218,6 +227,14 @@ public:
    */
   void SetAxisLabelFontFamily(int index, const char* family);
   GENERATE_AXIS_FUNCTIONS(AxisLabelFontFamily, const char*);
+  //@}
+
+  //@{
+  /**
+   * Set the axis label font file for the given axis.
+   */
+  void SetAxisLabelFontFile(int index, const char* file);
+  GENERATE_AXIS_FUNCTIONS(AxisLabelFontFile, const char*);
   //@}
 
   //@{
@@ -343,6 +360,17 @@ public:
 
   //@{
   /**
+   * Set the chart axis title's font file for the given index.
+   * These methods should not be called directly. They are made public only so
+   * that the client-server-stream-interpreter can invoke them. Use the
+   * corresponding properties to change these values.
+   */
+  void SetAxisTitleFontFile(int index, const char* file);
+  GENERATE_AXIS_FUNCTIONS(AxisTitleFontFile, const char*);
+  //@}
+
+  //@{
+  /**
    * Set the chart axis title's font size for the given index.
    * These methods should not be called directly. They are made public only so
    * that the client-server-stream-interpreter can invoke them. Use the
@@ -433,6 +461,19 @@ public:
   //@}
 
   /**
+   * When plotting data with nonpositive values, ignore the standard warning
+  * and draw only the data with positive values.
+  */
+  static void SetIgnoreNegativeLogAxisWarning(bool val)
+  {
+    vtkPVXYChartView::IgnoreNegativeLogAxisWarning = val;
+  }
+  static bool GetIgnoreNegativeLogAxisWarning()
+  {
+    return vtkPVXYChartView::IgnoreNegativeLogAxisWarning;
+  }
+
+  /**
    * Provides access to the chart view.
    */
   virtual vtkChart* GetChart();
@@ -440,7 +481,7 @@ public:
   /**
    * Get the context item.
    */
-  virtual vtkAbstractContextItem* GetContextItem() VTK_OVERRIDE;
+  vtkAbstractContextItem* GetContextItem() override;
 
   /**
    * Representations can use this method to set the selection for a particular
@@ -449,16 +490,16 @@ public:
    * the local process alone. The view does not manage data movement for the
    * selection.
    */
-  virtual void SetSelection(vtkChartRepresentation* repr, vtkSelection* selection) VTK_OVERRIDE;
+  void SetSelection(vtkChartRepresentation* repr, vtkSelection* selection) override;
 
   /**
    * Overridden to rescale axes range on every update.
    */
-  virtual void Update() VTK_OVERRIDE;
+  void Update() override;
 
 protected:
   vtkPVXYChartView();
-  ~vtkPVXYChartView();
+  ~vtkPVXYChartView() override;
 
   void SetAxisRangeMinimum(int index, double min);
   void SetAxisRangeMaximum(int index, double max);
@@ -466,19 +507,7 @@ protected:
   /**
    * Actual rendering implementation.
    */
-  virtual void Render(bool interactive) VTK_OVERRIDE;
-
-  //@{
-  /**
-   * Set the internal title, for managing time replacement in the chart title.
-   */
-  vtkSetStringMacro(InternalTitle);
-  //@}
-
-  /**
-   * Store the unreplaced chart title in the case where ${TIME} is used...
-   */
-  char* InternalTitle;
+  void Render(bool interactive) override;
 
   //@{
   /**
@@ -494,9 +523,11 @@ protected:
   bool HideTimeMarker;
   bool SortByXAxis;
 
+  static bool IgnoreNegativeLogAxisWarning;
+
 private:
-  vtkPVXYChartView(const vtkPVXYChartView&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVXYChartView&) VTK_DELETE_FUNCTION;
+  vtkPVXYChartView(const vtkPVXYChartView&) = delete;
+  void operator=(const vtkPVXYChartView&) = delete;
 
   class vtkInternals;
   vtkInternals* Internals;

@@ -45,7 +45,7 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMProxyInitializationHelper : public vtkS
 {
 public:
   vtkTypeMacro(vtkSMProxyInitializationHelper, vtkSMObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Called during vtkSMParaViewPipelineController::PostInitializeProxy() to
@@ -65,11 +65,11 @@ public:
 
 protected:
   vtkSMProxyInitializationHelper();
-  ~vtkSMProxyInitializationHelper();
+  ~vtkSMProxyInitializationHelper() override;
 
 private:
-  vtkSMProxyInitializationHelper(const vtkSMProxyInitializationHelper&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMProxyInitializationHelper&) VTK_DELETE_FUNCTION;
+  vtkSMProxyInitializationHelper(const vtkSMProxyInitializationHelper&) = delete;
+  void operator=(const vtkSMProxyInitializationHelper&) = delete;
 };
 
 #endif

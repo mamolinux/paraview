@@ -62,12 +62,12 @@ class PQAPPLICATIONCOMPONENTS_EXPORT pqLinePropertyWidget : public pqInteractive
 
 public:
   pqLinePropertyWidget(vtkSMProxy* proxy, vtkSMPropertyGroup* smgroup, QWidget* parent = 0);
-  virtual ~pqLinePropertyWidget();
+  ~pqLinePropertyWidget() override;
 
 public slots:
-  void useXAxis();
-  void useYAxis();
-  void useZAxis();
+  void useXAxis() { this->useAxis(0); }
+  void useYAxis() { this->useAxis(1); }
+  void useZAxis() { this->useAxis(2); }
   void centerOnBounds();
 
   /**
@@ -79,7 +79,7 @@ protected slots:
   /**
   * Places the interactive widget using current data source information.
   */
-  virtual void placeWidget();
+  void placeWidget() override;
 
   /**
   * Called when user picks a point using the pick shortcut keys.
@@ -98,6 +98,8 @@ private:
   class pqInternals;
   QScopedPointer<pqInternals> Internals;
   vtkBoundingBox referenceBounds() const;
+
+  void useAxis(int axis);
 };
 
 #endif

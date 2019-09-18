@@ -19,25 +19,31 @@
 #include "vtkErrorCode.h"
 #include "vtkGenericRenderWindowInteractor.h"
 #include "vtkImageData.h"
+#include "vtkImageTransparencyFilter.h"
 #include "vtkMath.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
 #include "vtkPVOptions.h"
 #include "vtkPVView.h"
 #include "vtkPVXMLElement.h"
+#include "vtkPointData.h"
 #include "vtkProcessModule.h"
 #include "vtkRenderWindow.h"
 #include "vtkRenderer.h"
 #include "vtkRendererCollection.h"
 #include "vtkSMParaViewPipelineControllerWithRendering.h"
 #include "vtkSMProperty.h"
+#include "vtkSMProxyIterator.h"
 #include "vtkSMProxyManager.h"
+#include "vtkSMProxyProperty.h"
 #include "vtkSMRepresentationProxy.h"
 #include "vtkSMSession.h"
 #include "vtkSMSessionProxyManager.h"
 #include "vtkSMUncheckedPropertyHelper.h"
 #include "vtkSMUtilities.h"
 #include "vtkSmartPointer.h"
+#include "vtkStereoCompositor.h"
+#include "vtkUnsignedCharArray.h"
 #include "vtkWindowToImageFilter.h"
 
 #include <assert.h>
@@ -102,9 +108,9 @@ public:
 
 protected:
   WindowToImageFilter() {}
-  ~WindowToImageFilter() {}
+  ~WindowToImageFilter() override {}
 
-  void Render() VTK_OVERRIDE
+  void Render() override
   {
     if (this->Parent)
     {
@@ -115,11 +121,208 @@ protected:
   vtkWeakPointer<vtkSMViewProxy> Parent;
 
 private:
-  WindowToImageFilter(const WindowToImageFilter&) VTK_DELETE_FUNCTION;
-  void operator=(const WindowToImageFilter&) VTK_DELETE_FUNCTION;
+  WindowToImageFilter(const WindowToImageFilter&) = delete;
+  void operator=(const WindowToImageFilter&) = delete;
 };
 vtkStandardNewMacro(WindowToImageFilter);
+
+/**
+ * Helper to help with image capture to handle all sorts of configurations
+ * including transparent background and stereo.
+ */
+
+class CaptureHelper
+{
+  vtkSMViewProxy* Self = nullptr;
+
+public:
+  CaptureHelper(vtkSMViewProxy* self)
+    : Self(self)
+  {
+  }
+  ~CaptureHelper() = default;
+
+  vtkSmartPointer<vtkImageData> StereoCapture(int magX, int magY)
+  {
+    auto self = this->Self;
+    vtkRenderWindow* window = self->GetRenderWindow();
+    if (!window)
+    {
+      return this->TranslucentCapture(magX, magY);
+    }
+
+    const bool stereo_render = vtkSMPropertyHelper(self, "StereoRender", true).GetAsInt() == 1;
+    const int stereo_type = vtkSMPropertyHelper(self, "StereoType", true).GetAsInt();
+
+    // determine if we're capture a stereo image that needs two passes.
+    const bool two_pass_stereo =
+      stereo_render &&
+      (stereo_type == VTK_STEREO_RED_BLUE || stereo_type == VTK_STEREO_ANAGLYPH ||
+        stereo_type == VTK_STEREO_INTERLACED || stereo_type == VTK_STEREO_DRESDEN ||
+        stereo_type == VTK_STEREO_CHECKERBOARD ||
+        stereo_type == VTK_STEREO_SPLITVIEWPORT_HORIZONTAL);
+
+    const bool one_pass_stereo =
+      stereo_render && (stereo_type == VTK_STEREO_LEFT || stereo_type == VTK_STEREO_RIGHT);
+
+    if (!one_pass_stereo && !two_pass_stereo && stereo_render)
+    {
+      // The render window is using crystal eyes, fake or emulate modes.
+      // All of these modes don't impact on how images are saved. So disable stereo.
+      vtkSMPropertyHelper(self, "StereoRender").Set(0);
+    }
+
+    vtkSmartPointer<vtkImageData> img;
+    if (two_pass_stereo)
+    {
+      // two_pass_stereo doesn't support transparent background since
+      // `vtkStereoCompositor` currently only works with RGB images.
+      vtkSmartPointer<vtkImageData> images[2];
+      vtkSMPropertyHelper(self, "StereoType").Set(VTK_STEREO_LEFT);
+      self->UpdateVTKObjects();
+      images[0] = this->Capture(magX, magY);
+
+      vtkSMPropertyHelper(self, "StereoType").Set(VTK_STEREO_RIGHT);
+      self->UpdateVTKObjects();
+      images[1] = this->Capture(magX, magY);
+
+      this->StereoCompose(stereo_type, images[0], images[1]);
+      img = images[0];
+    }
+    else
+    {
+      img = this->TranslucentCapture(magX, magY);
+    }
+
+    vtkSMPropertyHelper(self, "StereoRender", true).Set(stereo_render ? 1 : 0);
+    vtkSMPropertyHelper(self, "StereoType", true).Set(stereo_type);
+    self->UpdateVTKObjects();
+    return img;
+  }
+
+private:
+  vtkSmartPointer<vtkImageData> TranslucentCapture(int magX, int magY)
+  {
+    auto self = this->Self;
+    vtkRenderWindow* window = self->GetRenderWindow();
+    if (window && vtkSMViewProxy::GetTransparentBackground())
+    {
+      if (auto renderer = this->FindBackgroundRenderer(window))
+      {
+        std::unique_ptr<RendererSaverRAII> rsaver(new RendererSaverRAII(renderer));
+        renderer->SetGradientBackground(false);
+        renderer->SetTexturedBackground(false);
+        renderer->SetBackground(1.0, 1.0, 1.0);
+        auto whiteImage = this->Capture(magX, magY);
+        renderer->SetBackground(0, 0, 0);
+        auto blackImage = this->Capture(magX, magY);
+        rsaver.reset();
+
+        vtkNew<vtkImageTransparencyFilter> tfilter;
+        tfilter->AddInputData(whiteImage);
+        tfilter->AddInputData(blackImage);
+        tfilter->Update();
+
+        vtkSmartPointer<vtkImageData> result;
+        result = tfilter->GetOutput();
+        return result;
+      }
+    }
+
+    return this->Capture(magX, magY);
+  }
+
+  vtkSmartPointer<vtkImageData> Capture(int magX, int magY)
+  {
+    return vtkSmartPointer<vtkImageData>::Take(this->Self->CaptureWindowSingle(magX, magY));
+  }
+
+  vtkRenderer* FindBackgroundRenderer(vtkRenderWindow* window) const
+  {
+    vtkCollectionSimpleIterator cookie;
+    auto renderers = window->GetRenderers();
+    renderers->InitTraversal(cookie);
+    while (auto renderer = renderers->GetNextRenderer(cookie))
+    {
+      if (renderer->GetErase())
+      {
+        // Found a background-writing renderer.
+        return renderer;
+      }
+    }
+
+    return nullptr;
+  }
+
+  class RendererSaverRAII
+  {
+    vtkRenderer* Renderer;
+    const bool Gradient;
+    const bool Textured;
+    const double Background[3];
+
+  public:
+    RendererSaverRAII(vtkRenderer* ren)
+      : Renderer(ren)
+      , Gradient(ren->GetGradientBackground())
+      , Textured(ren->GetTexturedBackground())
+      , Background{ ren->GetBackground()[0], ren->GetBackground()[1], ren->GetBackground()[2] }
+    {
+    }
+
+    ~RendererSaverRAII()
+    {
+      this->Renderer->SetGradientBackground(this->Gradient);
+      this->Renderer->SetTexturedBackground(this->Textured);
+      this->Renderer->SetBackground(const_cast<double*>(this->Background));
+    }
+  };
+
+  bool StereoCompose(int type, vtkImageData* leftNResult, vtkImageData* right)
+  {
+    vtkRenderWindow* renWin = this->Self->GetRenderWindow();
+    assert(renWin);
+
+    auto lbuffer = vtkUnsignedCharArray::SafeDownCast(leftNResult->GetPointData()->GetScalars());
+    auto rbuffer = vtkUnsignedCharArray::SafeDownCast(right->GetPointData()->GetScalars());
+    if (lbuffer == nullptr || rbuffer == nullptr)
+    {
+      return false;
+    }
+
+    const int size[2] = { leftNResult->GetDimensions()[0], leftNResult->GetDimensions()[1] };
+    vtkNew<vtkStereoCompositor> compositor;
+    switch (type)
+    {
+      case VTK_STEREO_RED_BLUE:
+        return compositor->RedBlue(lbuffer, rbuffer);
+
+      case VTK_STEREO_ANAGLYPH:
+        return compositor->Anaglyph(
+          lbuffer, rbuffer, renWin->GetAnaglyphColorSaturation(), renWin->GetAnaglyphColorMask());
+
+      case VTK_STEREO_INTERLACED:
+        return compositor->Interlaced(lbuffer, rbuffer, size);
+
+      case VTK_STEREO_DRESDEN:
+        return compositor->Dresden(lbuffer, rbuffer, size);
+
+      case VTK_STEREO_CHECKERBOARD:
+        return compositor->Checkerboard(lbuffer, rbuffer, size);
+
+      case VTK_STEREO_SPLITVIEWPORT_HORIZONTAL:
+        return compositor->SplitViewportHorizontal(lbuffer, rbuffer, size);
+    }
+
+    return false;
+  }
+
+private:
+  CaptureHelper(const CaptureHelper&) = delete;
+  void operator=(const CaptureHelper&) = delete;
 };
+
+} // end of vtkSMViewProxyNS
 
 bool vtkSMViewProxy::TransparentBackground = false;
 
@@ -164,18 +367,10 @@ void vtkSMViewProxy::CreateVTKObjects()
     return;
   }
 
-  if (!this->ObjectsCreated)
+  if (auto object = vtkObject::SafeDownCast(this->GetClientSideObject()))
   {
-    return;
+    object->AddObserver(vtkPVView::ViewTimeChangedEvent, this, &vtkSMViewProxy::ViewTimeChanged);
   }
-
-  vtkClientServerStream stream;
-  stream << vtkClientServerStream::Invoke << VTKOBJECT(this) << "Initialize"
-         << static_cast<int>(this->GetGlobalID()) << vtkClientServerStream::End;
-  this->ExecuteStream(stream);
-
-  vtkObject::SafeDownCast(this->GetClientSideObject())
-    ->AddObserver(vtkPVView::ViewTimeChangedEvent, this, &vtkSMViewProxy::ViewTimeChanged);
 }
 
 //----------------------------------------------------------------------------
@@ -227,7 +422,21 @@ void vtkSMViewProxy::StillRender()
 
   if (this->ObjectsCreated)
   {
+    auto window = this->GetRenderWindow();
     vtkClientServerStream stream;
+    if (window)
+    {
+      int tileScale[2];
+      window->GetTileScale(tileScale);
+      stream << vtkClientServerStream::Invoke << VTKOBJECT(this) << "SetTileScale" << tileScale[0]
+             << tileScale[1] << vtkClientServerStream::End;
+
+      double tileViewport[4];
+      window->GetTileViewport(tileViewport);
+      stream << vtkClientServerStream::Invoke << VTKOBJECT(this) << "SetTileViewport"
+             << tileViewport[0] << tileViewport[1] << tileViewport[2] << tileViewport[3]
+             << vtkClientServerStream::End;
+    }
     stream << vtkClientServerStream::Invoke << VTKOBJECT(this) << "StillRender"
            << vtkClientServerStream::End;
     this->ExecuteStream(stream, false, render_location);
@@ -442,181 +651,20 @@ int vtkSMViewProxy::ReadXMLAttributes(vtkSMSessionProxyManager* pm, vtkPVXMLElem
   return 1;
 }
 
-class vtkSMViewProxy::vtkRendererSaveInfo
-{
-public:
-  vtkRendererSaveInfo(vtkRenderer* renderer)
-    : Gradient(renderer->GetGradientBackground())
-    , Textured(renderer->GetTexturedBackground())
-    , Red(renderer->GetBackground()[0])
-    , Green(renderer->GetBackground()[1])
-    , Blue(renderer->GetBackground()[2])
-  {
-  }
-
-  const bool Gradient;
-  const bool Textured;
-  const double Red;
-  const double Green;
-  const double Blue;
-
-private:
-  vtkRendererSaveInfo(const vtkRendererSaveInfo&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkRendererSaveInfo&) VTK_DELETE_FUNCTION;
-};
-
 //----------------------------------------------------------------------------
-vtkImageData* vtkSMViewProxy::CaptureWindow(int magnification)
+vtkImageData* vtkSMViewProxy::CaptureWindow(int magX, int magY)
 {
-  vtkRenderWindow* window = this->GetRenderWindow();
-
-  if (window && this->TransparentBackground)
+  vtkSMViewProxyNS::CaptureHelper helper(this);
+  if (auto img = helper.StereoCapture(magX, magY))
   {
-    vtkRendererCollection* renderers = window->GetRenderers();
-    vtkRenderer* renderer = renderers->GetFirstRenderer();
-    while (renderer)
-    {
-      if (renderer->GetErase())
-      {
-        // Found a background-writing renderer.
-        break;
-      }
-
-      renderer = renderers->GetNextItem();
-    }
-
-    if (!renderer)
-    {
-      // No renderer?
-      return NULL;
-    }
-
-    vtkRendererSaveInfo* info = this->PrepareRendererBackground(renderer, 255, 255, 255, true);
-    vtkImageData* captureWhite = this->CaptureWindowSingle(magnification);
-
-    this->PrepareRendererBackground(renderer, 0, 0, 0, false);
-    vtkImageData* captureBlack = this->CaptureWindowSingle(magnification);
-
-    vtkImageData* capture = vtkImageData::New();
-    capture->CopyStructure(captureWhite);
-    capture->AllocateScalars(VTK_UNSIGNED_CHAR, 4);
-
-    const unsigned char* white;
-    const unsigned char* black;
-    unsigned char* out;
-    vtkIdType whiteStep[3];
-    vtkIdType blackStep[3];
-    vtkIdType outStep[3];
-
-    white = static_cast<const unsigned char*>(
-      captureWhite->GetScalarPointerForExtent(captureWhite->GetExtent()));
-    black = static_cast<const unsigned char*>(
-      captureBlack->GetScalarPointerForExtent(captureBlack->GetExtent()));
-    out = static_cast<unsigned char*>(capture->GetScalarPointerForExtent(capture->GetExtent()));
-
-    captureWhite->GetIncrements(whiteStep[0], whiteStep[1], whiteStep[2]);
-    captureBlack->GetIncrements(blackStep[0], blackStep[1], blackStep[2]);
-    capture->GetIncrements(outStep[0], outStep[1], outStep[2]);
-
-    int* extent = capture->GetExtent();
-
-    for (int i = extent[4]; i <= extent[5]; ++i)
-    {
-      const unsigned char* whiteRow = white;
-      const unsigned char* blackRow = black;
-      unsigned char* outRow = out;
-
-      for (int j = extent[2]; j <= extent[3]; ++j)
-      {
-        const unsigned char* whitePx = whiteRow;
-        const unsigned char* blackPx = blackRow;
-        unsigned char* outPx = outRow;
-
-        for (int k = extent[0]; k <= extent[1]; ++k)
-        {
-          if (whitePx[0] == blackPx[0] && whitePx[1] == blackPx[1] && whitePx[2] == blackPx[2])
-          {
-            outPx[0] = whitePx[0];
-            outPx[1] = whitePx[1];
-            outPx[2] = whitePx[2];
-            outPx[3] = 255;
-          }
-          else
-          {
-            // Some kind of translucency; use values from the black capture.
-            // The opacity is the derived from the V difference of the HSV
-            // colors.
-            double whiteHSV[3];
-            double blackHSV[3];
-
-            vtkMath::RGBToHSV(whitePx[0] / 255., whitePx[1] / 255., whitePx[2] / 255., whiteHSV + 0,
-              whiteHSV + 1, whiteHSV + 2);
-            vtkMath::RGBToHSV(blackPx[0] / 255., blackPx[1] / 255., blackPx[2] / 255., blackHSV + 0,
-              blackHSV + 1, blackHSV + 2);
-            double alpha = 1. - (whiteHSV[2] - blackHSV[2]);
-
-            outPx[0] = static_cast<unsigned char>(blackPx[0] / alpha);
-            outPx[1] = static_cast<unsigned char>(blackPx[1] / alpha);
-            outPx[2] = static_cast<unsigned char>(blackPx[2] / alpha);
-            outPx[3] = static_cast<unsigned char>(255 * alpha);
-          }
-
-          whitePx += whiteStep[0];
-          blackPx += blackStep[0];
-          outPx += outStep[0];
-        }
-
-        whiteRow += whiteStep[1];
-        blackRow += blackStep[1];
-        outRow += outStep[1];
-      }
-
-      white += whiteStep[2];
-      black += blackStep[2];
-      out += outStep[2];
-    }
-
-    this->RestoreRendererBackground(renderer, info);
-
-    captureWhite->Delete();
-    captureBlack->Delete();
-    return capture;
+    img->Register(this);
+    return img.GetPointer();
   }
-
-  // Fall back to using no transparency.
-  return this->CaptureWindowSingle(magnification);
+  return nullptr;
 }
 
 //----------------------------------------------------------------------------
-vtkSMViewProxy::vtkRendererSaveInfo* vtkSMViewProxy::PrepareRendererBackground(
-  vtkRenderer* renderer, double r, double g, double b, bool save)
-{
-  vtkRendererSaveInfo* info = NULL;
-
-  if (save)
-  {
-    info = new vtkRendererSaveInfo(renderer);
-  }
-
-  renderer->SetGradientBackground(false);
-  renderer->SetTexturedBackground(false);
-  renderer->SetBackground(r, g, b);
-
-  return info;
-}
-
-//----------------------------------------------------------------------------
-void vtkSMViewProxy::RestoreRendererBackground(vtkRenderer* renderer, vtkRendererSaveInfo* info)
-{
-  renderer->SetGradientBackground(info->Gradient);
-  renderer->SetTexturedBackground(info->Textured);
-  renderer->SetBackground(info->Red, info->Green, info->Blue);
-
-  delete info;
-}
-
-//----------------------------------------------------------------------------
-vtkImageData* vtkSMViewProxy::CaptureWindowSingle(int magnification)
+vtkImageData* vtkSMViewProxy::CaptureWindowSingle(int magX, int magY)
 {
   if (this->ObjectsCreated)
   {
@@ -626,7 +674,7 @@ vtkImageData* vtkSMViewProxy::CaptureWindowSingle(int magnification)
     this->ExecuteStream(stream);
   }
 
-  vtkImageData* capture = this->CaptureWindowInternal(magnification);
+  vtkImageData* capture = this->CaptureWindowInternal(magX, magY);
 
   if (this->ObjectsCreated)
   {
@@ -644,17 +692,17 @@ vtkImageData* vtkSMViewProxy::CaptureWindowSingle(int magnification)
     // Update image extents based on ViewPosition
     int extents[6];
     capture->GetExtent(extents);
-    for (int cc = 0; cc < 4; cc++)
-    {
-      extents[cc] += position[cc / 2] * magnification;
-    }
+    extents[0] += position[0] * magX;
+    extents[1] += position[0] * magX;
+    extents[2] += position[1] * magY;
+    extents[3] += position[1] * magY;
     capture->SetExtent(extents);
   }
   return capture;
 }
 
 //-----------------------------------------------------------------------------
-vtkImageData* vtkSMViewProxy::CaptureWindowInternal(int magnification)
+vtkImageData* vtkSMViewProxy::CaptureWindowInternal(int magX, int magY)
 {
   vtkRenderWindow* renWin = this->GetRenderWindow();
   if (!renWin)
@@ -672,7 +720,7 @@ vtkImageData* vtkSMViewProxy::CaptureWindowInternal(int magnification)
   vtkNew<vtkSMViewProxyNS::WindowToImageFilter> w2i;
   w2i->SetInput(renWin);
   w2i->SetParent(this);
-  w2i->SetMagnification(magnification);
+  w2i->SetScale(magX, magY);
   w2i->ReadFrontBufferOff();
   w2i->ShouldRerenderOff(); // WindowToImageFilter can re-render as needed too,
                             // we just don't require the first render.
@@ -692,13 +740,19 @@ vtkImageData* vtkSMViewProxy::CaptureWindowInternal(int magnification)
 //-----------------------------------------------------------------------------
 int vtkSMViewProxy::WriteImage(const char* filename, const char* writerName, int magnification)
 {
+  return this->WriteImage(filename, writerName, magnification, magnification);
+}
+
+//-----------------------------------------------------------------------------
+int vtkSMViewProxy::WriteImage(const char* filename, const char* writerName, int magX, int magY)
+{
   if (!filename || !writerName)
   {
     return vtkErrorCode::UnknownError;
   }
 
   vtkSmartPointer<vtkImageData> shot;
-  shot.TakeReference(this->CaptureWindow(magnification));
+  shot.TakeReference(this->CaptureWindow(magX, magY));
 
   if (vtkProcessModule::GetProcessModule()->GetOptions()->GetSymmetricMPIMode())
   {
@@ -730,6 +784,15 @@ bool vtkSMViewProxy::IsContextReadyForRendering()
 {
   if (vtkRenderWindow* window = this->GetRenderWindow())
   {
+    if (window->IsDrawable())
+    {
+      return true;
+    }
+
+    // If window is not drawable, we fire an event to notify the application
+    // that we really need the OpenGL context. The application may use delays
+    // etc to try to provide the context, if possible (see paraview/paraview#18945).
+    this->InvokeEvent(vtkSMViewProxy::PrepareContextForRendering);
     return window->IsDrawable();
   }
   return true;
@@ -744,6 +807,15 @@ bool vtkSMViewProxy::HideOtherRepresentationsIfNeeded(vtkSMProxy* repr)
     return false;
   }
 
+  vtkPVXMLElement* oneRepr =
+    this->GetHints()->FindNestedElementByName("ShowOneRepresentationAtATime");
+  const char* reprType = oneRepr->GetAttribute("type");
+
+  if (reprType && strcmp(repr->GetXMLName(), reprType))
+  {
+    return false;
+  }
+
   vtkNew<vtkSMParaViewPipelineControllerWithRendering> controller;
 
   bool modified = false;
@@ -753,7 +825,8 @@ bool vtkSMViewProxy::HideOtherRepresentationsIfNeeded(vtkSMProxy* repr)
     vtkSMRepresentationProxy* arepr = vtkSMRepresentationProxy::SafeDownCast(helper.GetAsProxy(cc));
     if (arepr && arepr != repr)
     {
-      if (vtkSMPropertyHelper(arepr, "Visibility", /*quiet*/ true).GetAsInt() == 1)
+      if (vtkSMPropertyHelper(arepr, "Visibility", /*quiet*/ true).GetAsInt() == 1 &&
+        (!reprType || (reprType && !strcmp(arepr->GetXMLName(), reprType))))
       {
         controller->Hide(arepr, this);
         modified = true;
@@ -761,6 +834,11 @@ bool vtkSMViewProxy::HideOtherRepresentationsIfNeeded(vtkSMProxy* repr)
     }
   }
   return modified;
+}
+
+//----------------------------------------------------------------------------
+void vtkSMViewProxy::RepresentationVisibilityChanged(vtkSMProxy*, bool)
+{
 }
 
 //----------------------------------------------------------------------------
@@ -820,4 +898,32 @@ bool vtkSMViewProxy::MakeRenderWindowInteractor(bool quiet)
   }
   this->SetupInteractor(iren);
   return this->GetInteractor() != NULL;
+}
+
+//----------------------------------------------------------------------------
+vtkSMViewProxy* vtkSMViewProxy::FindView(vtkSMProxy* repr, const char* reggroup /*=views*/)
+{
+  if (!repr)
+  {
+    return nullptr;
+  }
+
+  vtkSMSessionProxyManager* pxm = repr->GetSessionProxyManager();
+  vtkNew<vtkSMProxyIterator> iter;
+  iter->SetSessionProxyManager(pxm);
+  iter->SetModeToOneGroup();
+  for (iter->Begin(reggroup); !iter->IsAtEnd(); iter->Next())
+  {
+    if (vtkSMViewProxy* view = vtkSMViewProxy::SafeDownCast(iter->GetProxy()))
+    {
+      auto reprs = vtkSMProxyProperty::SafeDownCast(view->GetProperty("Representations"));
+      auto hreprs = vtkSMProxyProperty::SafeDownCast(view->GetProperty("HiddenRepresentations"));
+      if ((reprs != nullptr && reprs->IsProxyAdded(repr)) ||
+        (hreprs != nullptr && hreprs->IsProxyAdded(repr)))
+      {
+        return view;
+      }
+    }
+  }
+  return nullptr;
 }

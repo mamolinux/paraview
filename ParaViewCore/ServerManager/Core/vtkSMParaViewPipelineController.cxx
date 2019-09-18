@@ -17,6 +17,7 @@
 #include "vtkCommand.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
+#include "vtkPVConfig.h"
 #include "vtkPVInstantiator.h"
 #include "vtkPVProxyDefinitionIterator.h"
 #include "vtkPVXMLElement.h"
@@ -179,9 +180,8 @@ bool vtkSMParaViewPipelineController::CreateProxiesForProxyListDomains(vtkSMProx
   iter.TakeReference(proxy->NewPropertyIterator());
   for (iter->Begin(); !iter->IsAtEnd(); iter->Next())
   {
-    vtkSMProxyListDomain* pld = iter->GetProperty()
-      ? vtkSMProxyListDomain::SafeDownCast(iter->GetProperty()->FindDomain("vtkSMProxyListDomain"))
-      : NULL;
+    auto pld =
+      iter->GetProperty() ? iter->GetProperty()->FindDomain<vtkSMProxyListDomain>() : nullptr;
     if (pld)
     {
       pld->CreateProxies(proxy->GetSessionProxyManager());
@@ -220,9 +220,8 @@ void vtkSMParaViewPipelineController::RegisterProxiesForProxyListDomains(vtkSMPr
   iter.TakeReference(proxy->NewPropertyIterator());
   for (iter->Begin(); !iter->IsAtEnd(); iter->Next())
   {
-    vtkSMProxyListDomain* pld = iter->GetProperty()
-      ? vtkSMProxyListDomain::SafeDownCast(iter->GetProperty()->FindDomain("vtkSMProxyListDomain"))
-      : NULL;
+    auto pld =
+      iter->GetProperty() ? iter->GetProperty()->FindDomain<vtkSMProxyListDomain>() : nullptr;
     if (!pld)
     {
       continue;
@@ -341,6 +340,12 @@ bool vtkSMParaViewPipelineController::CreateAnimationHelpers(vtkSMProxy* proxy)
 }
 
 //----------------------------------------------------------------------------
+void vtkSMParaViewPipelineController::DoMaterialSetup(vtkSMProxy* vtkNotUsed(proxy))
+{
+  // expected to be overridden by rendering capable subclass
+}
+
+//----------------------------------------------------------------------------
 bool vtkSMParaViewPipelineController::InitializeSession(vtkSMSession* session)
 {
   assert(session != NULL);
@@ -390,6 +395,23 @@ bool vtkSMParaViewPipelineController::InitializeSession(vtkSMSession* session)
   }
 
   //---------------------------------------------------------------------------
+  // Create the materiallibrary
+  vtkSmartPointer<vtkSMProxy> materialLib = this->FindMaterialLibrary(session);
+  if (!materialLib)
+  {
+#if VTK_MODULE_ENABLE_VTK_RenderingRayTracing
+    materialLib.TakeReference(vtkSafeNewProxy(pxm, "materials", "MaterialLibrary"));
+    if (materialLib)
+    {
+      this->InitializeProxy(materialLib);
+      materialLib->UpdateVTKObjects();
+      this->DoMaterialSetup(materialLib.Get());
+      pxm->RegisterProxy("materiallibrary", materialLib);
+    }
+#endif
+  }
+
+  //---------------------------------------------------------------------------
   // Create the animation-scene (optional)
   vtkSMProxy* animationScene = this->GetAnimationScene(session);
   if (animationScene)
@@ -428,6 +450,17 @@ vtkSMProxy* vtkSMParaViewPipelineController::FindTimeKeeper(vtkSMSession* sessio
   assert(pxm);
 
   return this->FindProxy(pxm, "timekeeper", "misc", "TimeKeeper");
+}
+
+//----------------------------------------------------------------------------
+vtkSMProxy* vtkSMParaViewPipelineController::FindMaterialLibrary(vtkSMSession* session)
+{
+  assert(session != NULL);
+
+  vtkSMSessionProxyManager* pxm = session->GetSessionProxyManager();
+  assert(pxm);
+
+  return this->FindProxy(pxm, "materiallibrary", "materials", "MaterialLibrary");
 }
 
 //----------------------------------------------------------------------------
@@ -550,12 +583,28 @@ bool vtkSMParaViewPipelineController::RegisterPipelineProxy(
 
   SM_SCOPED_TRACE(RegisterPipelineProxy).arg("proxy", proxy);
 
+  // Register proxies created for proxy list domains.
+  this->RegisterProxiesForProxyListDomains(proxy);
+
   // Create animation helpers for this proxy.
   this->CreateAnimationHelpers(proxy);
 
   // Now register the proxy itself.
-  // If proxyname is NULL, the proxy manager makes up a name.
-  proxy->GetSessionProxyManager()->RegisterProxy("sources", proxyname, proxy);
+  // If proxyname is nullptr, the proxy manager makes up a name.
+  if (proxyname == nullptr)
+  {
+    auto pname = proxy->GetSessionProxyManager()->RegisterProxy("sources", proxy);
+
+    // assign a name for logging
+    proxy->SetLogName(pname.c_str());
+  }
+  else
+  {
+    proxy->GetSessionProxyManager()->RegisterProxy("sources", proxyname, proxy);
+
+    // assign a name for logging
+    proxy->SetLogName(proxyname);
+  }
 
   // Register proxy with TimeKeeper.
   vtkSMProxy* timeKeeper = this->FindTimeKeeper(proxy->GetSession());
@@ -623,8 +672,24 @@ bool vtkSMParaViewPipelineController::RegisterViewProxy(vtkSMProxy* proxy, const
 
   SM_SCOPED_TRACE(RegisterViewProxy).arg("proxy", proxy);
 
+  // Register proxies created for proxy list domains.
+  this->RegisterProxiesForProxyListDomains(proxy);
+
   // Now register the proxy itself.
-  proxy->GetSessionProxyManager()->RegisterProxy("views", proxyname, proxy);
+  if (proxyname == nullptr)
+  {
+    auto pname = proxy->GetSessionProxyManager()->RegisterProxy("views", proxy);
+
+    // assign a name for logging
+    proxy->SetLogName(pname.c_str());
+  }
+  else
+  {
+    proxy->GetSessionProxyManager()->RegisterProxy("views", proxyname, proxy);
+
+    // assign a name for logging
+    proxy->SetLogName(proxyname);
+  }
 
   // Register proxy with TimeKeeper.
   vtkSMProxy* timeKeeper = this->FindTimeKeeper(proxy->GetSession());
@@ -637,6 +702,14 @@ bool vtkSMParaViewPipelineController::RegisterViewProxy(vtkSMProxy* proxy, const
   {
     vtkSMPropertyHelper(scene, "ViewModules").Add(proxy);
     scene->UpdateVTKObjects();
+  }
+
+  vtkSmartPointer<vtkSMProxy> materialLib = this->FindMaterialLibrary(proxy->GetSession());
+  if (materialLib)
+  {
+    // session has one, try and add it to the view
+    // third argument 'true' stops complaints on incompatible view types
+    vtkSMPropertyHelper(proxy, "OSPRayMaterialLibrary", true).Add(materialLib);
   }
 
   // Make the proxy active.
@@ -684,10 +757,11 @@ bool vtkSMParaViewPipelineController::UnRegisterViewProxy(
   vtkSMPropertyHelper(timeKeeper, "Views").Remove(proxy);
   timeKeeper->UpdateVTKObjects();
 
-  // remove all representation proxies.
-  const char* pnames[] = { "Representations", "HiddenRepresentations", "Props", "HiddenProps",
-    NULL };
-  for (int index = 0; unregister_representations && (pnames[index] != NULL); ++index)
+  // remove all representation proxies. Always unregister lights.
+  const char* pnames[] = { "AdditionalLights", "Representations", "HiddenRepresentations", "Props",
+    "HiddenProps", NULL };
+  for (int index = 0; index == 0 || (unregister_representations && (pnames[index] != NULL));
+       ++index)
   {
     vtkSMProperty* prop = proxy->GetProperty(pnames[index]);
     if (prop == NULL)
@@ -730,6 +804,9 @@ bool vtkSMParaViewPipelineController::RegisterRepresentationProxy(vtkSMProxy* pr
   {
     return false;
   }
+
+  // Register proxies created for proxy list domains.
+  this->RegisterProxiesForProxyListDomains(proxy);
 
   // Register the proxy itself.
   proxy->GetSessionProxyManager()->RegisterProxy("representations", proxy);
@@ -798,6 +875,9 @@ bool vtkSMParaViewPipelineController::RegisterColorTransferFunctionProxy(
     return false;
   }
 
+  // Register proxies created for proxy list domains.
+  this->RegisterProxiesForProxyListDomains(proxy);
+
   proxy->GetSessionProxyManager()->RegisterProxy("lookup_tables", proxyname, proxy);
   return true;
 }
@@ -811,6 +891,9 @@ bool vtkSMParaViewPipelineController::RegisterOpacityTransferFunction(
     return false;
   }
 
+  // Register proxies created for proxy list domains.
+  this->RegisterProxiesForProxyListDomains(proxy);
+
   proxy->GetSessionProxyManager()->RegisterProxy("piecewise_functions", proxyname, proxy);
   return true;
 }
@@ -822,6 +905,9 @@ bool vtkSMParaViewPipelineController::RegisterAnimationProxy(vtkSMProxy* proxy)
   {
     return false;
   }
+
+  // Register proxies created for proxy list domains.
+  this->RegisterProxiesForProxyListDomains(proxy);
 
   proxy->GetSessionProxyManager()->RegisterProxy("animation", proxy);
   return true;
@@ -897,6 +983,29 @@ bool vtkSMParaViewPipelineController::UnRegisterAnimationProxy(vtkSMProxy* proxy
       this->UnRegisterProxy(iter->GetPointer());
     }
   }
+  return true;
+}
+
+//----------------------------------------------------------------------------
+bool vtkSMParaViewPipelineController::RegisterLightProxy(
+  vtkSMProxy* proxy, vtkSMProxy* view, const char* proxyname)
+{
+  if (!proxy)
+  {
+    return false;
+  }
+
+  SM_SCOPED_TRACE(RegisterLightProxy).arg("proxy", proxy).arg("view", view);
+
+  // Register proxies created for proxy list domains.
+  this->RegisterProxiesForProxyListDomains(proxy);
+
+  // we would like the light to be a child of the view, but lights need to be created
+  // and registered independently, before the view is created in python state files.
+  // pxm->RegisterProxy(controller->GetHelperProxyGroupName(view), "lights", proxy);
+
+  // Register the proxy itself.
+  proxy->GetSessionProxyManager()->RegisterProxy("additional_lights", proxyname, proxy);
   return true;
 }
 
@@ -1054,10 +1163,6 @@ bool vtkSMParaViewPipelineController::PostInitializeProxy(vtkSMProxy* proxy)
     }
     proxy->UpdateVTKObjects();
   }
-
-  // Register proxies created for proxy list domains.
-  this->RegisterProxiesForProxyListDomains(proxy);
-
   return true;
 }
 
@@ -1192,7 +1297,8 @@ bool vtkSMParaViewPipelineController::UnRegisterProxy(vtkSMProxy* proxy)
   {
     PREPARE_FOR_UNREGISTERING(proxy);
 
-    const char* known_groups[] = { "lookup_tables", "piecewise_functions", "layouts", NULL };
+    const char* known_groups[] = { "lookup_tables", "piecewise_functions", "layouts",
+      "additional_lights", NULL };
     for (int cc = 0; known_groups[cc] != NULL; ++cc)
     {
       if (const char* pname = pxm->GetProxyName(known_groups[cc], proxy))

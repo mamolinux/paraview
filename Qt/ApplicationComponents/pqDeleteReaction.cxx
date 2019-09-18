@@ -34,6 +34,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqActiveObjects.h"
 #include "pqAnimationManager.h"
 #include "pqAnimationScene.h"
+#include "pqCoreUtilities.h"
 #include "pqObjectBuilder.h"
 #include "pqOutputPort.h"
 #include "pqPVApplicationCore.h"
@@ -49,10 +50,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkSMPVRepresentationProxy.h"
 #include "vtkSMParaViewPipelineControllerWithRendering.h"
 #include "vtkSMProxySelectionModel.h"
+#include "vtkSMTrace.h"
 #include "vtkSMTransferFunctionManager.h"
 #include "vtkSMViewProxy.h"
 
 #include <QDebug>
+#include <QMessageBox>
 #include <QSet>
 
 //-----------------------------------------------------------------------------
@@ -155,6 +158,7 @@ bool pqDeleteReaction::canDeleteSelected()
 //-----------------------------------------------------------------------------
 void pqDeleteReaction::deleteAll()
 {
+  SM_SCOPED_TRACE(CallFunction).arg("ResetSession");
   BEGIN_UNDO_EXCLUDE();
   if (pqServer* server = pqActiveObjects::instance().activeServer())
   {
@@ -170,7 +174,6 @@ void pqDeleteReaction::deleteSelected()
 {
   if (!pqDeleteReaction::canDeleteSelected())
   {
-    qCritical() << "Cannot delete selected ";
     return;
   }
 
@@ -314,4 +317,24 @@ void pqDeleteReaction::aboutToDelete(pqPipelineSource* source)
     }
   }
   //---------------------------------------------------------------------------
+}
+
+//-----------------------------------------------------------------------------
+void pqDeleteReaction::onTriggered()
+{
+  if (this->DeleteAll)
+  {
+    if (pqCoreUtilities::promptUser("pqDeleteReaction::onTriggered", QMessageBox::Question,
+          "Delete All?", tr("The current visualization will be reset \n"
+                            "and the state will be discarded.\n\n"
+                            "Are you sure you want to continue?"),
+          QMessageBox::Yes | QMessageBox::No))
+    {
+      pqDeleteReaction::deleteAll();
+    }
+  }
+  else
+  {
+    pqDeleteReaction::deleteSelected();
+  }
 }

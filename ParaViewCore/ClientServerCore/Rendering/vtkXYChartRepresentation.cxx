@@ -44,11 +44,11 @@ protected:
     : ArrayToSortBy(NULL)
   {
   }
-  ~SortTableFilter() {}
+  ~SortTableFilter() override {}
 public:
   static SortTableFilter* New();
   int RequestData(
-    vtkInformation*, vtkInformationVector** inVector, vtkInformationVector* outVector) VTK_OVERRIDE
+    vtkInformation*, vtkInformationVector** inVector, vtkInformationVector* outVector) override
   {
     vtkTable* in = vtkTable::GetData(inVector[0], 0);
     vtkTable* out = vtkTable::GetData(outVector, 0);
@@ -162,6 +162,7 @@ void vtkXYChartRepresentation::SetSeriesVisibility(const char* seriesname, bool 
 {
   assert(seriesname != NULL);
   this->Internals->SeriesVisibilities[seriesname] = visible;
+  this->Internals->SeriesOrder[seriesname] = static_cast<int>(this->Internals->SeriesOrder.size());
   this->Modified();
 }
 
@@ -242,6 +243,7 @@ const char* vtkXYChartRepresentation::GetLabel(const char* seriesname) const
 void vtkXYChartRepresentation::ClearSeriesVisibilities()
 {
   this->Internals->SeriesVisibilities.clear();
+  this->Internals->SeriesOrder.clear();
   this->Modified();
 }
 
@@ -360,11 +362,6 @@ void vtkXYChartRepresentation::PrepareForRendering()
   }
 
   this->PlotDataHasChanged = false;
-
-  if (this->GetChartType() == vtkChart::FUNCTIONALBAG)
-  {
-    chartXY->SetSelectionMethod(vtkChart::SELECTION_COLUMNS);
-  }
   chartXY->SetSelectionMethod(this->GetChartType() == vtkChart::FUNCTIONALBAG
       ? vtkChart::SELECTION_COLUMNS
       : vtkChart::SELECTION_ROWS);

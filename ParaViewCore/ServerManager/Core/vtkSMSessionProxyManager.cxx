@@ -30,6 +30,7 @@
 #include "vtkSMCoreUtilities.h"
 #include "vtkSMDeserializerProtobuf.h"
 #include "vtkSMDocumentation.h"
+#include "vtkSMExportProxyDepot.h"
 #include "vtkSMGlobalPropertiesLinkUndoElement.h"
 #include "vtkSMPipelineState.h"
 #include "vtkSMPropertyIterator.h"
@@ -46,7 +47,6 @@
 #include "vtkSMUndoStack.h"
 #include "vtkSMUndoStackBuilder.h"
 #include "vtkSmartPointer.h"
-#include "vtkStdString.h"
 #include "vtkStringList.h"
 #include "vtkVersion.h"
 
@@ -88,7 +88,7 @@ public:
 
   void SetTarget(vtkSMSessionProxyManager* t) { this->Target = t; }
 
-  virtual void Execute(vtkObject* obj, unsigned long event, void* data)
+  void Execute(vtkObject* obj, unsigned long event, void* data) override
   {
     if (this->Target)
     {
@@ -106,7 +106,7 @@ class vtkSMProxyManagerForwarder : public vtkCommand
 public:
   static vtkSMProxyManagerForwarder* New() { return new vtkSMProxyManagerForwarder(); }
 
-  virtual void Execute(vtkObject*, unsigned long event, void* data)
+  void Execute(vtkObject*, unsigned long event, void* data) override
   {
     if (vtkSMProxyManager::IsInitialized())
     {
@@ -158,6 +158,9 @@ vtkSMSessionProxyManager::vtkSMSessionProxyManager(vtkSMSession* session)
   this->PipelineState = vtkSMPipelineState::New();
   this->PipelineState->SetSession(this->Session);
 
+  this->ExportDepot = vtkSMExportProxyDepot::New();
+  this->ExportDepot->Session = this;
+
   // setup event forwarder so that it forwards all events fired by this class via
   // the global proxy manager.
   vtkNew<vtkSMProxyManagerForwarder> forwarder;
@@ -181,6 +184,9 @@ vtkSMSessionProxyManager::~vtkSMSessionProxyManager()
 
   this->PipelineState->Delete();
   this->PipelineState = NULL;
+
+  this->ExportDepot->Delete();
+  this->ExportDepot = nullptr;
 }
 
 //----------------------------------------------------------------------------
@@ -237,6 +243,42 @@ void vtkSMSessionProxyManager::InstantiatePrototypes()
   for (iter->InitTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextGroup())
   {
     this->InstantiateGroupPrototypes(iter->GetGroupName());
+  }
+}
+
+//----------------------------------------------------------------------------
+void vtkSMSessionProxyManager::ClearPrototypes()
+{
+  vtksys::RegularExpression prototypesRe("_prototypes$");
+
+  // clear items from RegisteredProxyMap.
+  for (auto group_iter = this->Internals->RegisteredProxyMap.begin();
+       group_iter != this->Internals->RegisteredProxyMap.end();)
+  {
+    const bool isPrototypeGroup = prototypesRe.find(group_iter->first);
+    if (isPrototypeGroup)
+    {
+      group_iter = this->Internals->RegisteredProxyMap.erase(group_iter);
+    }
+    else
+    {
+      ++group_iter;
+    }
+  }
+
+  // now, also clear item from RegisteredProxyTuple.
+  for (auto tuple_iter = this->Internals->RegisteredProxyTuple.begin();
+       tuple_iter != this->Internals->RegisteredProxyTuple.end();)
+  {
+    const bool isPrototypeGroup = prototypesRe.find(tuple_iter->Group);
+    if (isPrototypeGroup)
+    {
+      tuple_iter = this->Internals->RegisteredProxyTuple.erase(tuple_iter);
+    }
+    else
+    {
+      ++tuple_iter;
+    }
   }
 }
 
@@ -525,31 +567,36 @@ void vtkSMSessionProxyManager::GetProxyNames(
 }
 
 //---------------------------------------------------------------------------
-vtkStdString vtkSMSessionProxyManager::RegisterProxy(const char* groupname, vtkSMProxy* proxy)
+std::string vtkSMSessionProxyManager::RegisterProxy(const char* groupname, vtkSMProxy* proxy)
 {
   assert(proxy != NULL);
 
-  vtkStdString label = vtkSMCoreUtilities::SanitizeName(proxy->GetXMLLabel());
-  vtkStdString name = this->GetUniqueProxyName(groupname, label.c_str());
+  std::string label = vtkSMCoreUtilities::SanitizeName(proxy->GetXMLLabel());
+  std::string name = this->GetUniqueProxyName(groupname, label.c_str());
   this->RegisterProxy(groupname, name.c_str(), proxy);
   return name;
 }
 
 //---------------------------------------------------------------------------
-vtkStdString vtkSMSessionProxyManager::GetUniqueProxyName(const char* groupname, const char* prefix)
+std::string vtkSMSessionProxyManager::GetUniqueProxyName(
+  const char* groupname, const char* prefix, bool alwaysAppend)
 {
   if (!groupname || !prefix)
   {
-    return vtkStdString();
+    return std::string();
   }
 
   vtkSMSessionProxyManagerInternals::ProxyGroupType::iterator it =
     this->Internals->RegisteredProxyMap.find(groupname);
   if (it == this->Internals->RegisteredProxyMap.end())
   {
-    int suffix = 1;
     std::ostringstream name_stream;
-    name_stream << prefix << suffix;
+    name_stream << prefix;
+    if (alwaysAppend)
+    {
+      int suffix = 1;
+      name_stream << suffix;
+    }
     return name_stream.str();
   }
 
@@ -559,6 +606,14 @@ vtkStdString vtkSMSessionProxyManager::GetUniqueProxyName(const char* groupname,
        it2++)
   {
     existingNames.insert(it2->first);
+  }
+
+  if (!alwaysAppend)
+  {
+    if (existingNames.find(prefix) == existingNames.end())
+    {
+      return prefix;
+    }
   }
 
   for (int suffix = 1; suffix < VTK_INT_MAX; ++suffix)
@@ -617,11 +672,14 @@ const char* vtkSMSessionProxyManager::GetProxyName(const char* groupname, unsign
     vtkSMProxyManagerProxyMapType::iterator it2 = it->second.begin();
     for (; it2 != it->second.end(); it2++)
     {
-      if (counter == idx)
+      if (idx < counter + it2->second.size())
       {
+        // idx is between counter and the size of the next vector of
+        // proxies, so return the current proxy map key
         return it2->first.c_str();
       }
-      counter++;
+
+      counter += static_cast<unsigned int>(it2->second.size());
     }
   }
 
@@ -754,7 +812,7 @@ void vtkSMSessionProxyManager::UnRegisterProxy(const char* name)
     iter++;
   }
 
-  // Push new state only if changed occured
+  // Push new state only if changed occurred
   if (entriesToRemove.size() > 0)
   {
     this->TriggerStateUpdate();
@@ -776,7 +834,7 @@ void vtkSMSessionProxyManager::UnRegisterProxy(vtkSMProxy* proxy)
     iter++;
   }
 
-  // Push new state only if changed occured
+  // Push new state only if changed occurred
   if (tuplesToRemove.size() > 0)
   {
     this->TriggerStateUpdate();
@@ -1075,6 +1133,12 @@ void vtkSMSessionProxyManager::ExecuteEvent(vtkObject* obj, unsigned long event,
         this->RemovePrototype(defInfo->GroupName, defInfo->ProxyName);
         break;
 
+      case vtkSIProxyDefinitionManager::ProxyDefinitionsUpdated:
+        // if any definitions updated, we clear all prototypes.
+        this->ClearPrototypes();
+        this->InvokeEvent(event, data);
+        break;
+
       default:
         this->InvokeEvent(event, data);
         break;
@@ -1341,12 +1405,17 @@ vtkPVXMLElement* vtkSMSessionProxyManager::AddInternalState(vtkPVXMLElement* par
         vtkSMProxyManagerProxyListType::iterator it3 = it2->second.begin();
         for (; it3 != it2->second.end(); ++it3)
         {
-          if (visited_proxies.find(it3->GetPointer()->Proxy.GetPointer()) != visited_proxies.end())
+          auto curproxy = it3->GetPointer()->Proxy.GetPointer();
+          if (visited_proxies.find(curproxy) != visited_proxies.end())
           {
             vtkPVXMLElement* itemElement = vtkPVXMLElement::New();
             itemElement->SetName("Item");
-            itemElement->AddAttribute("id", it3->GetPointer()->Proxy->GetGlobalID());
+            itemElement->AddAttribute("id", curproxy->GetGlobalID());
             itemElement->AddAttribute("name", it2->first.c_str());
+            if (curproxy->GetLogName() != nullptr)
+            {
+              itemElement->AddAttribute("logname", curproxy->GetLogName());
+            }
             collectionElement->AddNestedElement(itemElement);
             itemElement->Delete();
             some_proxy_added = true;
@@ -1639,7 +1708,7 @@ void vtkSMSessionProxyManager::LoadState(const vtkSMMessage* msg, vtkSMProxyLoca
       object->Delete();
     }
   }
-  // Remove Link that have disapeared...
+  // Remove Link that have disappeared...
   for (int i = 0; i < this->GetNumberOfLinks(); i++)
   {
     const char* currentLinkName = this->GetLinkName(i);

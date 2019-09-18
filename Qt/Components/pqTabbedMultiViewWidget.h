@@ -33,11 +33,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define pqTabbedMultiViewWidget_h
 
 #include "pqComponentsModule.h"
-#include "vtkSetGet.h" // needed for VTK_LEGACY
-#include "vtkType.h"   // needed for vtkIdType
-#include <QStyle>      // needed for QStyle:StandardPixmap
-#include <QTabBar>     // needed for QTabBar::ButtonPosition
-#include <QTabWidget>  // needed for QTabWidget.
+#include "vtkType.h"  // needed for vtkIdType
+#include <QStyle>     // needed for QStyle:StandardPixmap
+#include <QTabBar>    // needed for QTabBar::ButtonPosition
+#include <QTabWidget> // needed for QTabWidget.
 
 class pqMultiViewWidget;
 class pqProxy;
@@ -60,7 +59,7 @@ class PQCOMPONENTS_EXPORT pqTabbedMultiViewWidget : public QWidget
   Q_PROPERTY(bool readOnly READ readOnly WRITE setReadOnly)
 public:
   pqTabbedMultiViewWidget(QWidget* parent = 0);
-  virtual ~pqTabbedMultiViewWidget();
+  ~pqTabbedMultiViewWidget() override;
 
   /**
   * Returns the size for the tabs in the widget.
@@ -81,17 +80,21 @@ public:
   void setTabVisibility(bool visible);
   bool tabVisibility() const;
 
-  //@{
   /**
-   * @deprecated in ParaView 5.4. `vtkSMSaveScreenshotProxy` now encapsulates
-   * all logic to capture images. See `pqSaveScreenshotReaction` for details on
-   * using it.
+  * Return the layout proxy for the current tab.
+  */
+  vtkSMViewLayoutProxy* layoutProxy() const;
+
+  /**
+   * Returns whether frame decorations are shown.
    */
-  VTK_LEGACY(vtkImageData* captureImage(int width, int height));
-  VTK_LEGACY(int prepareForCapture(int width, int height));
-  VTK_LEGACY(void cleanupAfterCapture());
-  VTK_LEGACY(bool writeImage(const QString& filename, int width, int height, int quality = -1));
-  //@}
+  bool decorationsVisibility() const;
+
+  /**
+   * Locate the pqMultiViewWidget associated with the vtkSMViewLayoutProxy held
+   * by this pqTabbedMultiViewWidget instance, if any.
+   */
+  pqMultiViewWidget* findTab(vtkSMViewLayoutProxy*) const;
 
 signals:
   /**
@@ -100,10 +103,20 @@ signals:
   void viewSizeLocked(bool);
 
 public slots:
-  virtual void createTab();
-  virtual void createTab(pqServer*);
-  virtual void createTab(vtkSMViewLayoutProxy*);
+  virtual int createTab();
+  virtual int createTab(pqServer*);
+  virtual int createTab(vtkSMViewLayoutProxy*);
   virtual void closeTab(int);
+
+  //@{
+  /**
+   * When set to false, all decorations including title frames, separators,
+   * tab-bars are hidden.
+   */
+  void setDecorationsVisibility(bool);
+  void showDecorations() { this->setDecorationsVisibility(true); }
+  void hideDecorations() { this->setDecorationsVisibility(false); }
+  //@}
 
   /**
   * toggles fullscreen state.
@@ -126,6 +139,26 @@ public slots:
   */
   virtual void reset();
 
+  /**
+   * Enter (or exit) preview mode.
+   *
+   * Preview mode is a mode were various widget's decorations
+   * are hidden and the widget is locked to the specified size. If the widget's
+   * current size is less than the size specified, then the widget is locked to
+   * a size with similar aspect ratio as requested. Pass in invalid (or empty)
+   * size to exit preview mode.
+   *
+   * Preview mode is preferred over `toggleWidgetDecoration` and `lockViewSize`
+   * and is mutually exclusive with either. Mixing them can have unintended
+   * consequences.
+   *
+   * @returns the size to which the widget was locked. When unlocked, this will
+   * be QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX). When entering preview mode this
+   * will same as requested `previewSize` or a smaller size preserving aspect
+   * ratio as much as possible.
+   */
+  QSize preview(const QSize& previewSize = QSize());
+
 protected slots:
   /**
   * slots connects to corresponding signals on pqServerManagerObserver.
@@ -141,24 +174,10 @@ protected slots:
   virtual void currentTabChanged(int);
 
   /**
-  * called when a frame in pqMultiViewWidget is activated. Ensures that that
-  * widget is visible.
-  */
-  virtual void frameActivated();
-
-  /**
   * verifies that all views loaded from state are indeed assigned to some view
   * layout, or we just assign them to one.
   */
   virtual void onStateLoaded();
-
-  /**
-  * called when pqObjectBuilder is about to create a new view. We ensure that
-  * a layout exists to accept that view. This is essential for collaborative
-  * mode to work correctly without ending up multiple layouts on the two
-  * processes.
-  */
-  virtual void aboutToCreateView(pqServer*);
 
   /**
   * called when context menu need to be created on the tab title.
@@ -168,12 +187,7 @@ protected slots:
   void onLayoutNameChanged(pqServerManagerModelItem*);
 
 protected:
-  virtual bool eventFilter(QObject* obj, QEvent* event);
-
-  /**
-  * assigns a frame to the view.
-  */
-  virtual void assignToFrame(pqView*, bool warnIfTabCreated);
+  bool eventFilter(QObject* obj, QEvent* event) override;
 
   /**
   * Internal class used as the TabWidget.
@@ -184,7 +198,7 @@ protected:
 
   public:
     pqTabWidget(QWidget* parentWdg = NULL);
-    virtual ~pqTabWidget();
+    ~pqTabWidget() override;
 
     /**
     * Set a button to use on the tab bar.
@@ -223,9 +237,24 @@ protected:
     void setReadOnly(bool val);
     bool readOnly() const { return this->ReadOnly; }
 
+    /**
+     * Enter/exit preview mode
+     */
+    QSize preview(const QSize&);
+
+    //@{
+    /**
+     * Get/Set tab bar visibility. Use this instead of directly calling
+     * `this->tabBar()->setVisible()` as that avoid interactions with preview
+     * mode.
+     */
+    void setTabBarVisibility(bool);
+    bool tabBarVisibility() const { return this->TabBarVisibility; }
+    //@}
   private:
     Q_DISABLE_COPY(pqTabWidget)
     bool ReadOnly;
+    bool TabBarVisibility;
     friend class pqTabbedMultiViewWidget;
   };
 

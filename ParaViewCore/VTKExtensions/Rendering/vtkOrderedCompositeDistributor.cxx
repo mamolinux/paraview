@@ -23,7 +23,6 @@
  */
 
 #include "vtkOrderedCompositeDistributor.h"
-#include "vtkPVConfig.h" // needed for PARAVIEW_USE_MPI
 
 #include "vtkBSPCuts.h"
 #include "vtkCallbackCommand.h"
@@ -39,12 +38,12 @@
 #include "vtkPolyData.h"
 #include "vtkUnstructuredGrid.h"
 
-#ifdef PARAVIEW_USE_MPI
+#if VTK_MODULE_ENABLE_VTK_FiltersParallelMPI
 #include "vtkDistributedDataFilter.h"
 #endif
 
 //-----------------------------------------------------------------------------
-#ifdef PARAVIEW_USE_MPI
+#if VTK_MODULE_ENABLE_VTK_FiltersParallelMPI
 static void D3UpdateProgress(vtkObject* _D3, unsigned long, void* _distributor, void*)
 {
   vtkDistributedDataFilter* D3 = reinterpret_cast<vtkDistributedDataFilter*>(_D3);
@@ -63,6 +62,7 @@ vtkCxxSetObjectMacro(vtkOrderedCompositeDistributor, Controller, vtkMultiProcess
 //-----------------------------------------------------------------------------
 vtkOrderedCompositeDistributor::vtkOrderedCompositeDistributor()
 {
+  this->BoundaryMode = SPLIT_BOUNDARY_CELLS;
   this->PKdTree = NULL;
   this->Controller = NULL;
   this->PassThrough = false;
@@ -82,6 +82,7 @@ vtkOrderedCompositeDistributor::~vtkOrderedCompositeDistributor()
 void vtkOrderedCompositeDistributor::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
+  os << indent << "BoundaryMode: " << this->BoundaryMode << endl;
   os << indent << "PKdTree: " << this->PKdTree << endl;
   os << indent << "Controller: " << this->Controller << endl;
   os << indent << "PassThrough: " << this->PassThrough << endl;
@@ -164,7 +165,7 @@ int vtkOrderedCompositeDistributor::RequestData(vtkInformation* vtkNotUsed(reque
     return 1;
   }
 
-#ifdef PARAVIEW_USE_MPI
+#if VTK_MODULE_ENABLE_VTK_FiltersParallelMPI
   if (!this->PKdTree)
   {
     vtkWarningMacro("No PKdTree set. vtkOrderedCompositeDistributor requires that"
@@ -200,8 +201,18 @@ int vtkOrderedCompositeDistributor::RequestData(vtkInformation* vtkNotUsed(reque
   cbc->SetClientData(this);
   cbc->SetCallback(D3UpdateProgress);
   d3->AddObserver(vtkCommand::ProgressEvent, cbc.GetPointer());
-
-  d3->SetBoundaryModeToSplitBoundaryCells();
+  switch (this->BoundaryMode)
+  {
+    case SPLIT_BOUNDARY_CELLS:
+      d3->SetBoundaryModeToSplitBoundaryCells();
+      break;
+    case ASSIGN_TO_ONE_REGION:
+      d3->SetBoundaryModeToAssignToOneRegion();
+      break;
+    case ASSIGN_TO_ALL_INTERSECTING_REGIONS:
+      d3->SetBoundaryModeToAssignToAllIntersectingRegions();
+      break;
+  }
   d3->SetInputData(input);
   d3->SetCuts(cuts);
 

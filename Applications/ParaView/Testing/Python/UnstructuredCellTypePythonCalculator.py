@@ -22,7 +22,7 @@ if arrayRange[0] < .999 or arrayRange[0] > 1.001 or \
 # create a new 'ExodusIIReader'
 for i, arg in enumerate(sys.argv):
     if arg == "-D" and i+1 < len(sys.argv):
-        dataFile = sys.argv[i+1] + '/can.ex2'
+        dataFile = sys.argv[i+1] + '/Testing/Data/can.ex2'
 
 canex2 = ExodusIIReader(FileName=[dataFile])
 canex2.ElementVariables = []
@@ -50,6 +50,4 @@ if arrayRange[0] < .0098 or arrayRange[0] > .0099 or \
    arrayRange[1] < .13 or arrayRange[1] > .14:
     print("ERROR: incorrect volume computed for can.ex2")
     sys.exit(1)
-
 print("success")
-sys.exit(0)

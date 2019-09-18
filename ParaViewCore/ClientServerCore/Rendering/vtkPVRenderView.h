@@ -59,6 +59,7 @@ class vtkPVDataRepresentation;
 class vtkPVGridAxes3DActor;
 class vtkPVHardwareSelector;
 class vtkPVInteractorStyle;
+class vtkPVMaterialLibrary;
 class vtkPVSynchronizedRenderer;
 class vtkRenderer;
 class vtkRenderViewBase;
@@ -75,7 +76,7 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPVRenderView : public vtkPVView
 public:
   static vtkPVRenderView* New();
   vtkTypeMacro(vtkPVRenderView, vtkPVView);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   enum InteractionModes
   {
@@ -103,20 +104,13 @@ public:
   vtkGetMacro(InteractionMode, int);
   //@}
 
-  /**
-   * Initialize the view with an identifier. Unless noted otherwise, this method
-   * must be called before calling any other methods on this class.
-   * \note CallOnAllProcesses
-   */
-  virtual void Initialize(unsigned int id) VTK_OVERRIDE;
-
   //@{
   /**
    * Overridden to call InvalidateCachedSelection() whenever the render window
    * parameters change.
    */
-  virtual void SetSize(int, int) VTK_OVERRIDE;
-  virtual void SetPosition(int, int) VTK_OVERRIDE;
+  void SetSize(int, int) override;
+  void SetPosition(int, int) override;
   //@}
 
   //@{
@@ -154,11 +148,6 @@ public:
   //@}
 
   /**
-   * Returns the render window.
-   */
-  vtkRenderWindow* GetRenderWindow();
-
-  /**
    * Returns the interactor.
    */
   vtkRenderWindowInteractor* GetInteractor();
@@ -191,7 +180,7 @@ public:
    * \note Can be called on processes involved in rendering i.e those returned
    * by `this->GetStillRenderProcesses()`.
    */
-  virtual void StillRender() VTK_OVERRIDE;
+  void StillRender() override;
 
   /**
    * Triggers a interactive render. Based on the settings on the view, this may
@@ -199,7 +188,21 @@ public:
    * \note Can be called on processes involved in rendering i.e those returned
    * by `this->GetInteractiveRenderProcesses()`.
    */
-  virtual void InteractiveRender() VTK_OVERRIDE;
+  void InteractiveRender() override;
+
+  //@{
+  /**
+   * SuppressRendering can be used to suppress the render within a StillRender
+   * or InteractiveRender. This is useful in cases where you want the
+   * representations mappers to be setup for rendering and have their data ready
+   * but not actually do the render. For example if you want to export the scene
+   * but not render it you must turn on SuppressRendering and then call
+   * StillRender
+   */
+  vtkSetMacro(SuppressRendering, bool);
+  vtkGetMacro(SuppressRendering, bool);
+  vtkBooleanMacro(SuppressRendering, bool);
+  //@}
 
   //@{
   /**
@@ -403,44 +406,18 @@ public:
 
   //@{
   /**
-   * Set or get whether offscreen rendering should be used during
-   * CaptureWindow calls. On Apple machines, this flag has no effect.
-   */
-  vtkSetMacro(UseOffscreenRenderingForScreenshots, bool);
-  vtkBooleanMacro(UseOffscreenRenderingForScreenshots, bool);
-  vtkGetMacro(UseOffscreenRenderingForScreenshots, bool);
-  //@}
-
-  //@{
-  /**
-   * Get/Set whether to use offscreen rendering for all rendering. This is
-   * merely a suggestion. If --use-offscreen-rendering command line option is
-   * specified, then setting this flag to 0 on that process has no effect.
-   * Setting it to true, however, will ensure that even is
-   * --use-offscreen-rendering is not specified, it will use offscreen
-   * rendering.
-   */
-  virtual void SetUseOffscreenRendering(bool);
-  vtkBooleanMacro(UseOffscreenRendering, bool);
-  vtkGetMacro(UseOffscreenRendering, bool);
-  //@}
-
-  //@{
-  /**
-   * Get/Set the EGL device index (graphics card) used for rendering. This needs to
-   * be set before rendering. The graphics card needs to have the right extensions
-   * for this to work.
-   */
-  virtual void SetEGLDeviceIndex(int);
-  vtkGetMacro(EGLDeviceIndex, int);
-  //@}
-
-  //@{
-  /**
    * Returns if remote-rendering is possible on the current group of processes.
    */
   vtkGetMacro(RemoteRenderingAvailable, bool);
   void RemoteRenderingAvailableOff() { this->RemoteRenderingAvailable = false; }
+  //@}
+
+  //@{
+  /**
+   * Determine if NVPipe is an available compressor option.
+   */
+  void NVPipeAvailableOn();
+  void NVPipeAvailableOff();
   //@}
 
   //@{
@@ -456,12 +433,6 @@ public:
    * \note CallOnAllProcesses
    */
   void InvalidateCachedSelection();
-
-  /**
-   * Returns the z-buffer value at the given location.
-   * \note CallOnClientOnly
-   */
-  double GetZbufferDataAtPoint(int x, int y);
 
   //@{
   /**
@@ -479,6 +450,12 @@ public:
     vtkInformation* info, vtkPVDataRepresentation* repr, int port = 0);
   static void MarkAsRedistributable(
     vtkInformation* info, vtkPVDataRepresentation* repr, bool value = true, int port = 0);
+  static void SetRedistributionMode(
+    vtkInformation* info, vtkPVDataRepresentation* repr, int mode, int port = 0);
+  static void SetRedistributionModeToSplitBoundaryCells(
+    vtkInformation* info, vtkPVDataRepresentation* repr, int port = 0);
+  static void SetRedistributionModeToDuplicateBoundaryCells(
+    vtkInformation* info, vtkPVDataRepresentation* repr, int port = 0);
   static void SetGeometryBounds(
     vtkInformation* info, double bounds[6], vtkMatrix4x4* transform = NULL);
   static void SetStreamable(vtkInformation* info, vtkPVDataRepresentation* repr, bool streamable);
@@ -533,7 +510,6 @@ public:
     vtkExtentTranslator* translator, const int whole_extents[6], const double origin[3],
     const double spacing[3]);
   static void SetOrderedCompositingInformation(vtkInformation* info, const double bounds[6]);
-  void ClearOrderedCompositingInformation();
   //@}
 
   //@{
@@ -554,6 +530,7 @@ public:
   }
   //@}
 
+  //@{
   /**
    * This is an temporary/experimental option and may be removed without notice.
    * This is intended to be used within some experimental representations that
@@ -567,6 +544,9 @@ public:
    * ordered compositing will also be disabled.
    */
   static void SetForceDataDistributionMode(vtkInformation* info, int flag);
+  bool IsForceDataDistributionModeSet() const { return this->ForceDataDistributionMode != -1; }
+  int GetForceDataDistributionMode() const { return this->ForceDataDistributionMode; }
+  //@}
 
   //@{
   /**
@@ -576,15 +556,6 @@ public:
    */
   void RegisterPropForHardwareSelection(vtkPVDataRepresentation* repr, vtkProp* prop);
   void UnRegisterPropForHardwareSelection(vtkPVDataRepresentation* repr, vtkProp* prop);
-  //@}
-
-  //@{
-  /**
-   * Turn on/off the default light in the 3D renderer.
-   */
-  void SetLightSwitch(bool enable);
-  bool GetLightSwitch();
-  vtkBooleanMacro(LightSwitch, bool);
   //@}
 
   //@{
@@ -644,6 +615,7 @@ public:
   //*****************************************************************
   // Forward to 3D renderer.
   vtkSetMacro(UseHiddenLineRemoval, bool) virtual void SetUseDepthPeeling(int val);
+  virtual void SetUseDepthPeelingForVolumes(bool val);
   virtual void SetMaximumNumberOfPeels(int val);
   virtual void SetBackground(double r, double g, double b);
   virtual void SetBackground2(double r, double g, double b);
@@ -652,12 +624,9 @@ public:
   virtual void SetTexturedBackground(int val);
 
   //*****************************************************************
-  // Forward to vtkLight.
-  void SetAmbientColor(double r, double g, double b);
-  void SetSpecularColor(double r, double g, double b);
-  void SetDiffuseColor(double r, double g, double b);
-  void SetIntensity(double val);
-  void SetLightType(int val);
+  // Entry point for dynamic lights
+  void AddLight(vtkLight*);
+  void RemoveLight(vtkLight*);
 
   //*****************************************************************
   // Forward to vtkRenderWindow.
@@ -688,7 +657,7 @@ public:
    * their inputs. Hence it's okay to do some extra inter-process communication
    * here.
    */
-  virtual void Update() VTK_OVERRIDE;
+  void Update() override;
 
   /**
    * Asks representations to update their LOD geometries.
@@ -707,19 +676,19 @@ public:
   //@{
   /**
    * Returns whether the view will use distributed rendering for the next
-   * StillRender() call based on the geometry sizes determined by the most
-   * recent call to Update().
+   * full-resolution render. This uses the full resolution geometry sizes as
+   * determined by the most recent call to `Update`.
    */
-  vtkGetMacro(UseDistributedRenderingForStillRender, bool);
+  vtkGetMacro(UseDistributedRenderingForRender, bool);
   //@}
 
   //@{
   /**
    * Returns whether the view will use distributed rendering for the next
-   * InteractiveRender() call based on the geometry sizes determined by the most
-   * recent calls to Update() and UpdateLOD().
+   * low-resolution render. This uses the low-resolution (or LOD) geometry sizes
+   * as determined by the most recent call to `UpdateLOD`.
    */
-  vtkGetMacro(UseDistributedRenderingForInteractiveRender, bool);
+  vtkGetMacro(UseDistributedRenderingForLODRender, bool);
   //@}
 
   //@{
@@ -866,13 +835,6 @@ public:
   vtkFloatArray* GetCapturedZBuffer();
   //@}
 
-  /**
-   * Sends the current renderer to OpenVR Virtual Reality.
-   * Control will return to paraview once the user is done
-   * in VR.
-   */
-  void SendToOpenVR();
-
   //@{
   /**
    * Switches between rasterization and ray tracing.
@@ -914,10 +876,42 @@ public:
   bool GetOSPRayContinueStreaming();
   //@{
   /**
+   * Controls whether to use image denoising to improve appearance.
+   */
+  void SetDenoise(bool);
+  bool GetDenoise();
+  //@}
+
+  //@{
+  /**
    * Dimish or Amplify all lights in the scene.
    */
   void SetLightScale(double);
   double GetLightScale();
+  //@}
+  /**
+   * Set the OSPRay renderer to use.
+   * May be either scivis (default) or pathtracer.
+   */
+  void SetOSPRayRendererType(std::string);
+  //@{
+  /**
+   * Control of background orientation for OSPRay.
+   */
+  void SetBackgroundNorth(double x, double y, double z);
+  void SetBackgroundEast(double x, double y, double z);
+  //@}
+  /**
+   * For OSPRay, set the library of materials.
+   */
+  virtual void SetMaterialLibrary(vtkPVMaterialLibrary*);
+  void SetViewTime(double value) override;
+  //@{
+  /**
+   * Set the size of OSPRay's temporal cache.
+   */
+  void SetTimeCacheSize(int);
+  int GetTimeCacheSize();
   //@}
 
   //@{
@@ -950,9 +944,24 @@ public:
   static void SetDiscreteCameras(
     vtkInformation* info, vtkPVDataRepresentation* repr, vtkPVCameraCollection* style);
   //@}
+
+  // Get the RenderViewBase used by this
+  vtkGetObjectMacro(RenderView, vtkRenderViewBase);
+
+  /**
+   * Overridden to scale the OrientationWidget appropriately.
+   */
+  void ScaleRendererViewports(const double viewport[4]) override;
+
+  /**
+   * This is used by vtkPVHardwareSelector to synchronize element ids between
+   * all ranks involved in selection.
+   */
+  void SynchronizeMaximumIds(vtkIdType* maxPointId, vtkIdType* maxCellId);
+
 protected:
   vtkPVRenderView();
-  ~vtkPVRenderView();
+  ~vtkPVRenderView() override;
 
   //@{
   /**
@@ -963,8 +972,8 @@ protected:
    * does any data-delivery, we don't assign IDs for these, nor affect the ID
    * uniquifier when a vtk3DWidgetRepresentation is added.
    */
-  virtual void AddRepresentationInternal(vtkDataRepresentation* rep) VTK_OVERRIDE;
-  virtual void RemoveRepresentationInternal(vtkDataRepresentation* rep) VTK_OVERRIDE;
+  void AddRepresentationInternal(vtkDataRepresentation* rep) override;
+  void RemoveRepresentationInternal(vtkDataRepresentation* rep) override;
   //@}
 
   /**
@@ -1064,7 +1073,6 @@ protected:
    */
   void PostSelect(vtkSelection* sel);
 
-  vtkLight* Light;
   vtkLightKit* LightKit;
   vtkRenderViewBase* RenderView;
   vtkRenderer* NonCompositedRenderer;
@@ -1085,6 +1093,15 @@ protected:
   bool ShowAnnotation;
   bool UpdateAnnotation;
 
+  // this ivar can be used to suppress the render within
+  // a StillRender or InteractiveRender. This is useful
+  // in cases where you want the representations mappers
+  // to be setup for rendering and have their data ready
+  // but not actually do the render. For example if you
+  // want to export the scene but not render it you must
+  // turn on SuppressRendering and then call StillRender
+  bool SuppressRendering;
+
   // 2D and 3D interactor style
   vtkPVInteractorStyle* TwoDInteractorStyle;
   vtkPVInteractorStyle* ThreeDInteractorStyle;
@@ -1103,9 +1120,6 @@ protected:
   double LODRenderingThreshold;
   vtkBoundingBox GeometryBounds;
 
-  bool UseOffscreenRendering;
-  int EGLDeviceIndex;
-  bool UseOffscreenRenderingForScreenshots;
   bool UseInteractiveRenderingForScreenshots;
   bool NeedsOrderedCompositing;
   bool RenderEmptyImages;
@@ -1119,8 +1133,8 @@ protected:
   bool UsedLODForLastRender;
   bool UseLODForInteractiveRender;
   bool UseOutlineForLODRendering;
-  bool UseDistributedRenderingForStillRender;
-  bool UseDistributedRenderingForInteractiveRender;
+  bool UseDistributedRenderingForRender;
+  bool UseDistributedRenderingForLODRender;
 
   vtkTypeUInt32 StillRenderProcesses;
   vtkTypeUInt32 InteractiveRenderProcesses;
@@ -1139,8 +1153,8 @@ protected:
   bool LockBounds;
 
 private:
-  vtkPVRenderView(const vtkPVRenderView&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVRenderView&) VTK_DELETE_FUNCTION;
+  vtkPVRenderView(const vtkPVRenderView&) = delete;
+  void operator=(const vtkPVRenderView&) = delete;
 
   bool MakingSelection;
   int PreviousSwapBuffers;

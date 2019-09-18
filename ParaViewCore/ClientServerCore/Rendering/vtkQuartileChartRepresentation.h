@@ -32,14 +32,14 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkQuartileChartRepresentation
 public:
   static vtkQuartileChartRepresentation* New();
   vtkTypeMacro(vtkQuartileChartRepresentation, vtkXYChartRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Overridden to format the series name to remove the operation applied e.g.
    * a columnName of "min(EQPS)" and "max(EQPS)" both will return "EQPS".
    */
-  virtual vtkStdString GetDefaultSeriesLabel(
-    const vtkStdString& tableName, const vtkStdString& columnName) VTK_OVERRIDE;
+  vtkStdString GetDefaultSeriesLabel(
+    const vtkStdString& tableName, const vtkStdString& columnName) override;
 
   //@{
   /**
@@ -73,22 +73,39 @@ public:
   vtkGetMacro(MedianVisibility, bool);
   //@}
 
+  //@{
+  /**
+   * When set to true, the min curve is rendered.
+   */
+  vtkSetMacro(MinVisibility, bool);
+  vtkGetMacro(MinVisibility, bool);
+  //@}
+
+  //@{
+  /**
+   * When set to true, the max curve is rendered.
+   */
+  vtkSetMacro(MaxVisibility, bool);
+  vtkGetMacro(MaxVisibility, bool);
+  //@}
+
 protected:
   vtkQuartileChartRepresentation();
-  ~vtkQuartileChartRepresentation();
+  ~vtkQuartileChartRepresentation() override;
 
+  bool AverageVisibility;
+  bool HasOnlyOnePoint;
+  bool MaxVisibility;
+  bool MedianVisibility;
+  bool MinVisibility;
   bool QuartileVisibility;
   bool RangeVisibility;
-  bool AverageVisibility;
-  bool MedianVisibility;
 
-  bool HasOnlyOnePoint;
-
-  void PrepareForRendering() VTK_OVERRIDE;
+  void PrepareForRendering() override;
 
 private:
-  vtkQuartileChartRepresentation(const vtkQuartileChartRepresentation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkQuartileChartRepresentation&) VTK_DELETE_FUNCTION;
+  vtkQuartileChartRepresentation(const vtkQuartileChartRepresentation&) = delete;
+  void operator=(const vtkQuartileChartRepresentation&) = delete;
 
   class vtkQCRInternals;
   friend class vtkQCRInternals;

@@ -36,30 +36,28 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkIntegrateFlowThroughSurface
 {
 public:
   vtkTypeMacro(vtkIntegrateFlowThroughSurface, vtkUnstructuredGridAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
   static vtkIntegrateFlowThroughSurface* New();
 
 protected:
   vtkIntegrateFlowThroughSurface();
-  ~vtkIntegrateFlowThroughSurface();
+  ~vtkIntegrateFlowThroughSurface() override;
 
   // Usual data generation method
   // Usual data generation method
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
-  virtual int RequestUpdateExtent(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int RequestUpdateExtent(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
 
   // Create a default executive.
-  virtual vtkExecutive* CreateDefaultExecutive() VTK_OVERRIDE;
+  vtkExecutive* CreateDefaultExecutive() override;
 
   vtkDataSet* GenerateSurfaceVectors(vtkDataSet* input);
 
 private:
-  vtkIntegrateFlowThroughSurface(const vtkIntegrateFlowThroughSurface&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkIntegrateFlowThroughSurface&) VTK_DELETE_FUNCTION;
+  vtkIntegrateFlowThroughSurface(const vtkIntegrateFlowThroughSurface&) = delete;
+  void operator=(const vtkIntegrateFlowThroughSurface&) = delete;
 };
 
 #endif

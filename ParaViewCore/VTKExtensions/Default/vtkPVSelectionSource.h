@@ -33,12 +33,12 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkPVSelectionSource : public vtkSelectio
 public:
   static vtkPVSelectionSource* New();
   vtkTypeMacro(vtkPVSelectionSource, vtkSelectionAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Set a frustum to choose within.
    */
-  void SetFrustum(double vertices[32]);
+  void AddFrustum(double vertices[32]);
 
   //@{
   /**
@@ -159,12 +159,12 @@ public:
 
 protected:
   vtkPVSelectionSource();
-  ~vtkPVSelectionSource();
+  ~vtkPVSelectionSource() override;
 
-  virtual int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
-  virtual int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
+  int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   enum Modes
   {
@@ -189,8 +189,8 @@ protected:
   char* QueryString;
 
 private:
-  vtkPVSelectionSource(const vtkPVSelectionSource&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVSelectionSource&) VTK_DELETE_FUNCTION;
+  vtkPVSelectionSource(const vtkPVSelectionSource&) = delete;
+  void operator=(const vtkPVSelectionSource&) = delete;
 
   class vtkInternal;
   vtkInternal* Internal;

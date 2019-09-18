@@ -49,7 +49,7 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkPVScalarBarActor : public vtkScalarB
 {
 public:
   vtkTypeMacro(vtkPVScalarBarActor, vtkScalarBarActor);
-  virtual void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
   static vtkPVScalarBarActor* New();
 
   //@{
@@ -147,34 +147,34 @@ public:
    * The parameter window could be used to determine which graphic
    * resources to release.
    */
-  virtual void ReleaseGraphicsResources(vtkWindow*) VTK_OVERRIDE;
+  void ReleaseGraphicsResources(vtkWindow*) override;
 
   /**
    * Overridden to sync internal variables with renderer state.
    */
-  int RenderOpaqueGeometry(vtkViewport* viewport) VTK_OVERRIDE;
+  int RenderOpaqueGeometry(vtkViewport* viewport) override;
 
   /**
    * Draw the scalar bar and annotation text to the screen.
    */
-  virtual int RenderOverlay(vtkViewport* viewport) VTK_OVERRIDE;
+  int RenderOverlay(vtkViewport* viewport) override;
 
 protected:
   vtkPVScalarBarActor();
-  ~vtkPVScalarBarActor();
+  ~vtkPVScalarBarActor() override;
 
   //@{
   /**
    * These methods override the subclass implementation.
    */
-  virtual void PrepareTitleText() VTK_OVERRIDE;
-  virtual void ComputeScalarBarThickness() VTK_OVERRIDE;
-  virtual void LayoutTitle() VTK_OVERRIDE;
-  virtual void ComputeScalarBarLength() VTK_OVERRIDE;
-  virtual void LayoutTicks() VTK_OVERRIDE;
-  virtual void ConfigureAnnotations() VTK_OVERRIDE;
-  virtual void ConfigureTitle() VTK_OVERRIDE;
-  virtual void ConfigureTicks() VTK_OVERRIDE;
+  void PrepareTitleText() override;
+  void ComputeScalarBarThickness() override;
+  void LayoutTitle() override;
+  void ComputeScalarBarLength() override;
+  void LayoutTicks() override;
+  void ConfigureAnnotations() override;
+  void ConfigureTitle() override;
+  void ConfigureTicks() override;
   //@}
 
   /**
@@ -182,7 +182,7 @@ protected:
 
    * This overrides the subclass implementation.
    */
-  virtual void EditAnnotations() VTK_OVERRIDE;
+  void EditAnnotations() override;
 
   /**
    * Set up the ScalarBar, ScalarBarMapper, and ScalarBarActor based on the
@@ -246,8 +246,8 @@ protected:
   int AddRangeAnnotations;
 
 private:
-  vtkPVScalarBarActor(const vtkPVScalarBarActor&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVScalarBarActor&) VTK_DELETE_FUNCTION;
+  vtkPVScalarBarActor(const vtkPVScalarBarActor&) = delete;
+  void operator=(const vtkPVScalarBarActor&) = delete;
 };
 
 #endif // vtkPVScalarBarActor_h

@@ -33,7 +33,7 @@ class VTKPVSERVERMANAGERDEFAULT_EXPORT vtkPVMultiServerDataSource : public vtkDa
 public:
   static vtkPVMultiServerDataSource* New();
   vtkTypeMacro(vtkPVMultiServerDataSource, vtkDataObjectAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Bind vtk object with a given external proxy
@@ -47,27 +47,26 @@ public:
 
 protected:
   vtkPVMultiServerDataSource();
-  ~vtkPVMultiServerDataSource();
+  ~vtkPVMultiServerDataSource() override;
 
   // call 1
-  virtual int RequestDataObject(vtkInformation*, vtkInformationVector** vtkNotUsed(inputVector),
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestDataObject(vtkInformation*, vtkInformationVector** vtkNotUsed(inputVector),
+    vtkInformationVector* outputVector) override;
 
   // call 2
-  virtual int RequestInformation(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestInformation(
+    vtkInformation*, vtkInformationVector**, vtkInformationVector* outputVector) override;
 
   // call 3
-  virtual int RequestUpdateExtent(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestUpdateExtent(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   // call 4
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestData(
+    vtkInformation*, vtkInformationVector**, vtkInformationVector* outputVector) override;
 
 private:
-  vtkPVMultiServerDataSource(const vtkPVMultiServerDataSource&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVMultiServerDataSource&) VTK_DELETE_FUNCTION;
+  vtkPVMultiServerDataSource(const vtkPVMultiServerDataSource&) = delete;
+  void operator=(const vtkPVMultiServerDataSource&) = delete;
 
   struct vtkInternal;
   vtkInternal* Internal;

@@ -38,7 +38,7 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPVHistogramChartRepresentation
 public:
   static vtkPVHistogramChartRepresentation* New();
   vtkTypeMacro(vtkPVHistogramChartRepresentation, vtkXYChartRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -55,6 +55,16 @@ public:
    */
   void SetBinCount(int);
   int GetBinCount();
+  //@}
+
+  //@{
+  /**
+   * Get/Set if first and last bins must be centered around the min and max
+   * data. This is only used when UseCustomBinRanges is set to false.
+   * Default is false.
+   */
+  void SetCenterBinsAroundMinAndMax(bool);
+  bool GetCenterBinsAroundMinAndMax();
   //@}
 
   //@{
@@ -96,17 +106,17 @@ public:
   void SetHistogramLineStyle(int style);
 
   /**
-   * Method to be overrided to transform input data to a vtkTable.
+   * Method to be overridden to transform input data to a vtkTable.
    */
-  virtual vtkDataObject* TransformInputData(
-    vtkInformationVector** inputVector, vtkDataObject* data) VTK_OVERRIDE;
+  vtkDataObject* TransformInputData(
+    vtkInformationVector** inputVector, vtkDataObject* data) override;
 
   //@{
   /**
    * Overload the vtkAlgorithm method to update after the change
    */
-  virtual void SetInputArrayToProcess(
-    int idx, int port, int connection, int fieldAssociation, const char* name) VTK_OVERRIDE;
+  void SetInputArrayToProcess(
+    int idx, int port, int connection, int fieldAssociation, const char* name) override;
   using Superclass::SetInputArrayToProcess;
   //@}
 
@@ -114,24 +124,24 @@ public:
    * Overridden to transform id-based selection produced by the histogram view
    * to a threshold-based selection.
    */
-  virtual bool MapSelectionToInput(vtkSelection*) VTK_OVERRIDE;
+  bool MapSelectionToInput(vtkSelection*) override;
 
   /**
    * Inverse of MapSelectionToInput().
    */
-  virtual bool MapSelectionToView(vtkSelection* sel) VTK_OVERRIDE;
+  bool MapSelectionToView(vtkSelection* sel) override;
 
 protected:
   vtkPVHistogramChartRepresentation();
-  ~vtkPVHistogramChartRepresentation();
+  ~vtkPVHistogramChartRepresentation() override;
 
-  virtual void PrepareForRendering() VTK_OVERRIDE;
+  void PrepareForRendering() override;
 
   vtkPExtractHistogram* ExtractHistogram;
 
 private:
-  vtkPVHistogramChartRepresentation(const vtkPVHistogramChartRepresentation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVHistogramChartRepresentation&) VTK_DELETE_FUNCTION;
+  vtkPVHistogramChartRepresentation(const vtkPVHistogramChartRepresentation&) = delete;
+  void operator=(const vtkPVHistogramChartRepresentation&) = delete;
 
   std::string ArrayName;
   int AttributeType;

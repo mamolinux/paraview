@@ -3,6 +3,7 @@
 #include "BasicApp.h"
 
 #include <QApplication>
+#include <QSurfaceFormat>
 #include <QTimer>
 
 #include "pqApplicationCore.h"
@@ -13,6 +14,8 @@
 #include "pqRenderView.h"
 #include "pqServer.h"
 #include "pqServerManagerModel.h"
+
+#include "QVTKRenderWindowAdapter.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
 #include "vtkProcessModule.h"
@@ -22,6 +25,8 @@
 #include "vtkSMSourceProxy.h"
 #include "vtkSMViewProxy.h"
 #include "vtkSmartPointer.h"
+
+#include <cassert>
 
 MainWindow::MainWindow()
 {
@@ -37,13 +42,13 @@ MainWindow::MainWindow()
   // create a graphics window and put it in our main window
   vtkSmartPointer<vtkSMProxy> viewProxy;
   viewProxy.TakeReference(pxm->NewProxy("views", "RenderView"));
-  Q_ASSERT(viewProxy);
+  assert(viewProxy);
 
   controller->InitializeProxy(viewProxy);
   controller->RegisterViewProxy(viewProxy);
 
   this->RenderView = smmodel->findItem<pqRenderView*>(viewProxy);
-  Q_ASSERT(this->RenderView);
+  assert(this->RenderView);
   this->setCentralWidget(this->RenderView->widget());
 
   // create source and elevation filter
@@ -79,6 +84,14 @@ void MainWindow::processTest()
 {
   if (pqOptions* const options = pqApplicationCore::instance()->getOptions())
   {
+    // make sure the widget had enough time to become valid
+    pqQVTKWidgetBase* qwdg = qobject_cast<pqQVTKWidgetBase*>(this->RenderView->widget());
+    if (qwdg != nullptr && !qwdg->isValid())
+    {
+      QTimer::singleShot(100, this, SLOT(processTest()));
+      return;
+    }
+
     bool comparison_succeeded = true;
     if ((options->GetNumberOfTestScripts() > 0) && (options->GetTestBaseline(0) != NULL))
     {
@@ -96,36 +109,23 @@ bool MainWindow::compareView(
   const QString& referenceImage, double threshold, ostream& output, const QString& tempDirectory)
 {
   pqRenderView* renModule = this->RenderView;
-
   if (!renModule)
   {
     output << "ERROR: Could not locate the render module." << endl;
     return false;
   }
 
-  pqQVTKWidget* const widget = qobject_cast<pqQVTKWidget*>(renModule->widget());
-  if (!widget)
-  {
-    output << "ERROR: Not a pqQVTKWidget." << endl;
-    return false;
-  }
-
-  vtkRenderWindow* const render_window = widget->GetRenderWindow();
-
-  if (!render_window)
-  {
-    output << "ERROR: Could not locate the Render Window." << endl;
-    return false;
-  }
-
-  bool ret = pqCoreTestUtility::CompareImage(
-    render_window, referenceImage, threshold, output, tempDirectory);
+  bool ret = pqCoreTestUtility::CompareView(
+    renModule, referenceImage, threshold, tempDirectory, QSize(200, 150));
   renModule->render();
   return ret;
 }
 
 int main(int argc, char** argv)
 {
+  QSurfaceFormat::setDefaultFormat(
+    QVTKRenderWindowAdapter::defaultFormat(/*supports_stereo=*/false));
+
   QApplication app(argc, argv);
   pqApplicationCore appCore(argc, argv);
   MainWindow window;

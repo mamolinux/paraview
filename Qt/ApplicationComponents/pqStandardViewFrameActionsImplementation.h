@@ -40,6 +40,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 class pqContextView;
 class pqRenderView;
 class pqSpreadSheetView;
+class pqView;
 class QAction;
 class QActionGroup;
 class QShortcut;
@@ -94,14 +95,14 @@ class PQAPPLICATIONCOMPONENTS_EXPORT pqStandardViewFrameActionsImplementation
 
 public:
   pqStandardViewFrameActionsImplementation(QObject* parent = 0);
-  virtual ~pqStandardViewFrameActionsImplementation();
+  ~pqStandardViewFrameActionsImplementation() override;
 
   /**
   * This method is called after a frame is assigned to a view. The view may be
   * NULL, indicating the frame has been assigned to an empty view. Frames are
   * never reused (except a frame assigned to an empty view).
   */
-  virtual void frameConnected(pqViewFrame* frame, pqView* view);
+  void frameConnected(pqViewFrame* frame, pqView* view) override;
 
 protected slots:
   /**
@@ -109,12 +110,6 @@ protected slots:
   * actions for available view types.
   */
   void aboutToShowConvertMenu();
-
-  /**
-  * This slot is called either from an action in the "Convert To" menu, or from
-  * the buttons on an empty frame.
-  */
-  void invoked();
 
   /**
   * slots for various shortcuts.
@@ -142,6 +137,11 @@ protected slots:
   * A slot called when an interactive selection is toggled
   */
   void interactiveSelectionToggled(bool checked);
+
+  /**
+  * This slot is called when a capture view action is triggered.
+  */
+  void captureViewTriggered();
 
 protected:
   /**
@@ -207,7 +207,13 @@ protected:
   * Called when user clicks "Convert To" or create a view from the empty
   * frame.
   */
-  virtual void handleCreateView(const ViewType& viewType);
+  virtual pqView* handleCreateView(const ViewType& viewType);
+
+  /**
+  * This is called either from an action in the "Convert To" menu, or from
+  * the buttons on an empty frame.
+  */
+  void invoked(pqViewFrame*, const ViewType& type, const QString& command);
 
 private:
   Q_DISABLE_COPY(pqStandardViewFrameActionsImplementation)

@@ -29,25 +29,25 @@ class VTKPVANIMATION_EXPORT vtkSequenceAnimationPlayer : public vtkAnimationPlay
 public:
   static vtkSequenceAnimationPlayer* New();
   vtkTypeMacro(vtkSequenceAnimationPlayer, vtkAnimationPlayer);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   vtkSetClampMacro(NumberOfFrames, int, 2, VTK_INT_MAX);
   vtkGetMacro(NumberOfFrames, int);
 
 protected:
   vtkSequenceAnimationPlayer();
-  ~vtkSequenceAnimationPlayer();
+  ~vtkSequenceAnimationPlayer() override;
 
-  virtual void StartLoop(double, double, double*) VTK_OVERRIDE;
-  virtual void EndLoop() VTK_OVERRIDE{};
+  void StartLoop(double, double, double, double*) override;
+  void EndLoop() override{};
 
   /**
    * Return the next time given the current time.
    */
-  virtual double GetNextTime(double currentime) VTK_OVERRIDE;
+  double GetNextTime(double currentime) override;
 
-  virtual double GoToNext(double start, double end, double currenttime) VTK_OVERRIDE;
-  virtual double GoToPrevious(double start, double end, double currenttime) VTK_OVERRIDE;
+  double GoToNext(double start, double end, double currenttime) override;
+  double GoToPrevious(double start, double end, double currenttime) override;
 
   int NumberOfFrames;
   int MaxFrameWindow;
@@ -56,8 +56,8 @@ protected:
   int FrameNo;
 
 private:
-  vtkSequenceAnimationPlayer(const vtkSequenceAnimationPlayer&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSequenceAnimationPlayer&) VTK_DELETE_FUNCTION;
+  vtkSequenceAnimationPlayer(const vtkSequenceAnimationPlayer&) = delete;
+  void operator=(const vtkSequenceAnimationPlayer&) = delete;
 };
 
 #endif

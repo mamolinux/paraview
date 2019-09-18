@@ -65,7 +65,7 @@ public:
     vtkSMProxy* smproxy, vtkSMProperty* smproperty, int smindex, bool use_unchecked_modified_event,
     QObject* parentObject = 0);
 
-  virtual ~pqPropertyLinksConnection();
+  ~pqPropertyLinksConnection() override;
 
   void setUseUncheckedProperties(bool useUnchecked);
 
@@ -87,6 +87,12 @@ public:
   vtkSMProxy* proxySM() const { return this->ProxySM; }
   vtkSMProperty* propertySM() const { return this->PropertySM; }
   int indexSM() const { return this->IndexSM; }
+
+  /**
+   * Provide access to whether changes sent from Qt to the server manager are traceable.
+   */
+  void setTraceChanges(bool trace) { this->TraceChanges = trace; }
+  bool traceChanges() const { return this->TraceChanges; }
 
 public slots:
   /**
@@ -135,6 +141,7 @@ private:
   vtkWeakPointer<vtkSMProxy> ProxySM;
   vtkWeakPointer<vtkSMProperty> PropertySM;
   int IndexSM;
+  bool TraceChanges;
 };
 
 #endif

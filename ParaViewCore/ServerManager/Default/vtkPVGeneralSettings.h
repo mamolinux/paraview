@@ -35,7 +35,7 @@ class VTKPVSERVERMANAGERDEFAULT_EXPORT vtkPVGeneralSettings : public vtkObject
 public:
   static vtkPVGeneralSettings* New();
   vtkTypeMacro(vtkPVGeneralSettings, vtkObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Access the singleton.
@@ -114,17 +114,6 @@ public:
     DEFAULT_TIME_STEP_LAST
   };
 
-  /**
-   * Enum for TransferFunctionResetMode
-   */
-  enum
-  {
-    GROW_ON_APPLY = 0,
-    GROW_ON_APPLY_AND_TIMESTEP = 1,
-    RESET_ON_APPLY = 2,
-    RESET_ON_APPLY_AND_TIMESTEP = 3
-  };
-
   //@{
   /**
    * Get/Set the transfer function reset mode.
@@ -167,14 +156,79 @@ public:
   /**
    * Set the precision of the animation time toolbar.
    */
-  vtkSetMacro(AnimationTimePrecision, int);
+  vtkSetClampMacro(AnimationTimePrecision, int, 1, 17);
   vtkGetMacro(AnimationTimePrecision, int);
+  //@}
+
+  enum
+  {
+    MIXED = 0,
+    SCIENTIFIC,
+    FIXED
+  };
+
+  //@{
+  /**
+   * Set the notation for the animation time toolbar.
+   */
+  void SetAnimationTimeNotation(int notation);
+  vtkSetMacro(AnimationTimeNotation, char);
+  vtkGetMacro(AnimationTimeNotation, char);
+  //@}
+
+  //@{
+  /**
+   * Set when animation shortcuts are shown.
+   */
+  vtkSetMacro(ShowAnimationShortcuts, bool);
+  vtkGetMacro(ShowAnimationShortcuts, bool);
+  vtkBooleanMacro(ShowAnimationShortcuts, bool);
+  //@}
+
+  //@{
+  /**
+   * Set whether to reset display when showing
+   * a representation in an empty view.
+   */
+  vtkSetMacro(ResetDisplayEmptyViews, bool);
+  vtkGetMacro(ResetDisplayEmptyViews, bool);
+  vtkBooleanMacro(ResetDisplayEmptyViews, bool);
+  //@}
+
+  //@{
+  /**
+   * This enum specifies which notations to use for displaying real number values.
+   */
+  enum
+  {
+    DISPLAY_REALNUMBERS_USING_SCIENTIFIC_NOTATION = 1,
+    DISPLAY_REALNUMBERS_USING_FIXED_NOTATION,
+  };
+  /**
+   * Get/Set the notation of real number displayed in widgets or views.
+   */
+  vtkSetMacro(RealNumberDisplayedNotation, int);
+  vtkGetMacro(RealNumberDisplayedNotation, int);
+  //@}
+
+  //@{
+  /**
+   * Get/Set the precision of real number displayed in widgets or views.
+   */
+  vtkSetMacro(RealNumberDisplayedPrecision, int);
+  vtkGetMacro(RealNumberDisplayedPrecision, int);
   //@}
 
   /**
    * Forwarded for vtkSMParaViewPipelineControllerWithRendering.
    */
   void SetInheritRepresentationProperties(bool val);
+
+  // Description:
+  // When plotting data with nonpositive values, ignore the standard warning
+  // and draw only the data with positive values.
+  void SetIgnoreNegativeLogAxisWarning(bool val);
+  bool GetIgnoreNegativeLogAxisWarning();
 
   enum
   {
@@ -231,9 +285,25 @@ public:
   vtkGetMacro(GUIOverrideFont, bool);
   //@}
 
+  //@{
+  /**
+   * Console font size.
+   */
+  vtkSetClampMacro(ConsoleFontSize, int, 8, VTK_INT_MAX);
+  vtkGetMacro(ConsoleFontSize, int);
+  //@}
+
+  //@{
+  /**
+   *  Automatically color by **vtkBlockColors** if array is present on `Apply`.
+   */
+  vtkSetMacro(ColorByBlockColorsOnApply, bool);
+  vtkGetMacro(ColorByBlockColorsOnApply, bool);
+  //@}
+
 protected:
   vtkPVGeneralSettings();
-  ~vtkPVGeneralSettings();
+  ~vtkPVGeneralSettings() override;
 
   int BlockColorsDistinctValues;
   bool AutoApply;
@@ -244,14 +314,21 @@ protected:
   bool CacheGeometryForAnimation;
   unsigned long AnimationGeometryCacheLimit;
   int AnimationTimePrecision;
+  bool ShowAnimationShortcuts;
+  int RealNumberDisplayedNotation;
+  int RealNumberDisplayedPrecision;
+  bool ResetDisplayEmptyViews;
   int PropertiesPanelMode;
   bool LockPanels;
   int GUIFontSize;
   bool GUIOverrideFont;
+  int ConsoleFontSize;
+  bool ColorByBlockColorsOnApply;
+  char AnimationTimeNotation;
 
 private:
-  vtkPVGeneralSettings(const vtkPVGeneralSettings&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVGeneralSettings&) VTK_DELETE_FUNCTION;
+  vtkPVGeneralSettings(const vtkPVGeneralSettings&) = delete;
+  void operator=(const vtkPVGeneralSettings&) = delete;
 
   static vtkSmartPointer<vtkPVGeneralSettings> Instance;
 };

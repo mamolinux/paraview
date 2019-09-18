@@ -61,7 +61,7 @@ class VTKPVVTKEXTENSIONSRENDERING_EXPORT vtkSquirtCompressor : public vtkImageCo
 public:
   static vtkSquirtCompressor* New();
   vtkTypeMacro(vtkSquirtCompressor, vtkImageCompressor);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -78,32 +78,32 @@ public:
    * Compress/Decompress data array on the objects input with results
    * in the objects output. See also Set/GetInput/Output.
    */
-  virtual int Compress() VTK_OVERRIDE;
-  virtual int Decompress() VTK_OVERRIDE;
+  int Compress() override;
+  int Decompress() override;
   //@}
 
   //@{
   /**
    * Serialize/Restore compressor configuration (but not the data) into the stream.
    */
-  virtual void SaveConfiguration(vtkMultiProcessStream* stream) VTK_OVERRIDE;
-  virtual bool RestoreConfiguration(vtkMultiProcessStream* stream) VTK_OVERRIDE;
+  void SaveConfiguration(vtkMultiProcessStream* stream) override;
+  bool RestoreConfiguration(vtkMultiProcessStream* stream) override;
   //@}
 
-  virtual const char* SaveConfiguration() VTK_OVERRIDE;
-  virtual const char* RestoreConfiguration(const char* stream) VTK_OVERRIDE;
+  const char* SaveConfiguration() override;
+  const char* RestoreConfiguration(const char* stream) override;
 
 protected:
   vtkSquirtCompressor();
-  virtual ~vtkSquirtCompressor();
+  ~vtkSquirtCompressor() override;
   int DecompressRGB();
   int DecompressRGBA();
 
   int SquirtLevel;
 
 private:
-  vtkSquirtCompressor(const vtkSquirtCompressor&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSquirtCompressor&) VTK_DELETE_FUNCTION;
+  vtkSquirtCompressor(const vtkSquirtCompressor&) = delete;
+  void operator=(const vtkSquirtCompressor&) = delete;
 };
 
 #endif

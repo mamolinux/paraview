@@ -39,20 +39,19 @@ class VTKPVCLIENTSERVERCOREDEFAULT_EXPORT vtkSliceAlongPolyPlane : public vtkDat
 public:
   static vtkSliceAlongPolyPlane* New();
   vtkTypeMacro(vtkSliceAlongPolyPlane, vtkDataObjectAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   vtkSetMacro(Tolerance, double) vtkGetMacro(Tolerance, double)
     //@}
 
     protected : vtkSliceAlongPolyPlane();
-  virtual ~vtkSliceAlongPolyPlane();
+  ~vtkSliceAlongPolyPlane() override;
 
-  virtual int RequestDataObject(vtkInformation*, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int RequestDataObject(vtkInformation*, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
 
   /**
    * The actual algorithm for slice a dataset along a polyline.
@@ -65,8 +64,8 @@ public:
   void CleanPolyLine(vtkPolyData* input, vtkPolyData* output);
 
 private:
-  vtkSliceAlongPolyPlane(const vtkSliceAlongPolyPlane&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSliceAlongPolyPlane&) VTK_DELETE_FUNCTION;
+  vtkSliceAlongPolyPlane(const vtkSliceAlongPolyPlane&) = delete;
+  void operator=(const vtkSliceAlongPolyPlane&) = delete;
 
   double Tolerance;
 };

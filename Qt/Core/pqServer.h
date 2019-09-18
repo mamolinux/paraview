@@ -66,7 +66,7 @@ class PQCORE_EXPORT pqServer : public pqServerManagerModelItem
   Q_OBJECT
 public:
   pqServer(vtkIdType connectionId, vtkPVOptions*, QObject* parent = NULL);
-  virtual ~pqServer();
+  ~pqServer() override;
 
   const pqServerResource& getResource();
   void setResource(const pqServerResource& server_resource);
@@ -165,6 +165,16 @@ public:
   */
   void setMonitorServerNotifications(bool);
 
+  /**
+   * Get the server remaining life time in minutes.
+   */
+  int getRemainingLifeTime() const;
+
+  /**
+   * Set the time (in minutes) remaining.
+   */
+  void setRemainingLifeTime(int value);
+
 signals:
   /**
   * Fired when the name of the proxy is changed.
@@ -187,7 +197,7 @@ signals:
   void finalTimeoutWarning();
 
   /**
-  * Fired if any server side crash or disconnection occured.
+  * Fired if any server side crash or disconnection occurred.
   */
   void serverSideDisconnected();
 
@@ -241,6 +251,11 @@ protected slots:
   void heartBeat();
 
   /**
+   * Called to update the server life time.
+   */
+  void updateRemainingLifeTime();
+
+  /**
   * Called when idle to look for server notification for collaboration purpose
   */
   void processServerNotification();
@@ -253,7 +268,7 @@ protected slots:
   void onCollaborationCommunication(vtkObject*, unsigned long, void*, void*);
 
   /**
-  * Called by vtkSMSessionClient is any communication error occured with the
+  * Called by vtkSMSessionClient is any communication error occurred with the
   * server. This usually mean that the server side is dead.
   */
   void onConnectionLost(vtkObject*, unsigned long, void*, void*);

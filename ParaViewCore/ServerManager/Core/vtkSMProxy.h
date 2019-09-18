@@ -32,7 +32,7 @@
  * client is connected to 1 and only 1 server. This ID is
  * insignificant. However, it provides the ground work to enable a client
  * to connect with multiple servers.  ConnectionID must be set immediately
- * after instantiating the proxy (if at all).  Chanding the ConnectionID
+ * after instantiating the proxy (if at all).  Changing the ConnectionID
  * after that can be dangerous.
  *
  * Once a proxy has been defined, it can be listed in another secondary group
@@ -43,7 +43,7 @@
  * \endcode
  *
  * When defining a proxy in the XML configuration file,
- * to derrive the property interface from another proxy definition,
+ * to derive the property interface from another proxy definition,
  * we can use attributes "base_proxygroup" and "base_proxyname" which
  * identify the proxy group and proxy name of another proxy. Base interfaces
  * can be defined recursively, however care must be taken to avoid cycles.
@@ -85,7 +85,7 @@
  *    tag.
  *
  * \li 2) It is possible for a subproxy to use proxy definition defined elsewhere
- *     by identifying the interface with attribues "proxygroup" and "proxyname".
+ *     by identifying the interface with attributes "proxygroup" and "proxyname".
  *     eg.
  *     \code
  *     <SubProxy>
@@ -154,15 +154,15 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMProxy : public vtkSMRemoteObject
 public:
   static vtkSMProxy* New();
   vtkTypeMacro(vtkSMProxy, vtkSMRemoteObject);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  // Descritpion:
+  // Description:
   // Set or override a key/value pair as annotation to that proxy.
   // If the value is NULL, this method is equivalent to RemoveAnnotation(key)
   void SetAnnotation(const char* key, const char* value);
 
   /**
-   * Retreive an annotation with a given key.
+   * Retrieve an annotation with a given key.
    * If not found, this will return NULL.
    */
   const char* GetAnnotation(const char* key);
@@ -194,9 +194,9 @@ public:
 
   /**
    * Get/Set the location where the underlying VTK-objects are created. The
-   * value can be contructed by or-ing vtkSMSession::ServerFlags
+   * value can be constructed by or-ing vtkSMSession::ServerFlags
    */
-  virtual void SetLocation(vtkTypeUInt32) VTK_OVERRIDE;
+  void SetLocation(vtkTypeUInt32) override;
 
   /**
    * Return the property with the given name. If no property is found
@@ -225,7 +225,7 @@ public:
 
   /**
    * Update the VTK object on the server by pushing the values of
-   * all modifed properties (un-modified properties are ignored).
+   * all modified properties (un-modified properties are ignored).
    * If the object has not been created, it will be created first.
    */
   virtual void UpdateVTKObjects();
@@ -342,7 +342,7 @@ public:
   //@}
 
   /**
-   * Updates all property informations by calling UpdateInformation()
+   * Updates all property information by calling UpdateInformation()
    * and populating the values.
    */
   virtual void UpdatePropertyInformation();
@@ -451,7 +451,7 @@ public:
 
   //@{
   /**
-   * Retuns if the VTK objects for this proxy have been created.
+   * Returns if the VTK objects for this proxy have been created.
    */
   vtkGetMacro(ObjectsCreated, int);
   //@}
@@ -517,9 +517,9 @@ public:
    * action. By default, any remote object is Undoable.
    * This override the RemoteObject ones to propagate the flag to the sub-proxy
    */
-  virtual void PrototypeOn() VTK_OVERRIDE;
-  virtual void PrototypeOff() VTK_OVERRIDE;
-  virtual void SetPrototype(bool undo) VTK_OVERRIDE;
+  void PrototypeOn() override;
+  void PrototypeOff() override;
+  void SetPrototype(bool undo) override;
   //@}
 
   /**
@@ -555,21 +555,21 @@ public:
    * particular case, the server is already aware of that new state, so we keep
    * those changes local.
    */
-  virtual void EnableLocalPushOnly() VTK_OVERRIDE;
+  void EnableLocalPushOnly() override;
 
   /**
-   * Enable the given remote object to communicate its state normaly to the
+   * Enable the given remote object to communicate its state normally to the
    * server location.
    */
-  virtual void DisableLocalPushOnly() VTK_OVERRIDE;
+  void DisableLocalPushOnly() override;
 
   /**
    * This method return the full object state that can be used to create that
    * object from scratch.
    * This method will be used to fill the undo stack.
-   * If not overriden this will return NULL.
+   * If not overridden this will return NULL.
    */
-  virtual const vtkSMMessage* GetFullState() VTK_OVERRIDE;
+  const vtkSMMessage* GetFullState() override;
 
   /**
    * This method is used to initialise the object to the given state
@@ -578,7 +578,7 @@ public:
    * globalID set. This allow to split the load process in 2 step to prevent
    * invalid state when property refere to a sub-proxy that does not exist yet.
    */
-  virtual void LoadState(const vtkSMMessage* msg, vtkSMProxyLocator* locator) VTK_OVERRIDE;
+  void LoadState(const vtkSMMessage* msg, vtkSMProxyLocator* locator) override;
 
   /**
    * Returns the property group at \p index for the proxy.
@@ -590,9 +590,34 @@ public:
    */
   size_t GetNumberOfPropertyGroups() const;
 
+  //@{
+  /**
+   * Log name is a name for this proxy that will be used when logging status
+   * messages. This helps make the log more user friendly by making sure it uses
+   * names that the user can easily map to objects shown in the user interface.
+   *
+   * This method will set the log name for this proxy and iterate over all
+   * subproxies and set log name for each using the provided `name` as prefix.
+   *
+   * Furthermore, for all properties with vtkSMProxyListDomain, it will set log
+   * name for proxies in those domains to use the provided `name` as prefix as
+   * well.
+   *
+   * @note The use of this name for any other purpose than logging is strictly
+   * discouraged.
+   */
+  void SetLogName(const char* name);
+  vtkGetStringMacro(LogName);
+  //@}
+
+  /**
+   * A helper that makes up an default name if none is provided.
+   */
+  const char* GetLogNameOrDefault();
+
 protected:
   vtkSMProxy();
-  ~vtkSMProxy();
+  ~vtkSMProxy() override;
 
   /**
    * Invoke that takes a vtkClientServerStream as the argument.
@@ -622,9 +647,20 @@ protected:
   virtual void AddProperty(const char* name, vtkSMProperty* prop);
 
   /**
-   * Calls MarkDirty() on all consumers.
+   * Calls `MarkDirtyFromProducer` on all consumers.
    */
   virtual void MarkConsumersAsDirty(vtkSMProxy* modifiedProxy);
+
+  /**
+   * `MarkConsumersAsDirty` calls this method on each consumer, instead of
+   * directly calling `MarkDirty` on the consumer. This provides the consumer
+   * with potentially useful insight about which producer the modification is
+   * coming from which can be useful e.g. vtkSMRepresentationProxy.
+   *
+   * Default implementation simply calls `this->MarkDirty(modifiedProxy)`.
+   */
+  virtual void MarkDirtyFromProducer(
+    vtkSMProxy* modifiedProxy, vtkSMProxy* producer, vtkSMProperty* property);
 
   //@{
   /**
@@ -652,6 +688,7 @@ protected:
   friend class vtkSMDeserializerProtobuf;
   friend class vtkSMStateLocator;
   friend class vtkSMMultiServerSourceProxy;
+  friend class vtkSMStateLoader;
   //@}
 
   //@{
@@ -688,7 +725,7 @@ protected:
    * of the definition of that proxy.
    * By default, it stay NULL, only in-line subProxy do specify
    * this field so when the definition is sent to the server, it can
-   * retreive the in-line definition of that proxy.
+   * retrieve the in-line definition of that proxy.
    */
   vtkSetStringMacro(XMLSubProxyName);
   //@}
@@ -886,6 +923,12 @@ protected:
   */
   void RebuildStateForProperties();
 
+  /**
+   * Internal method used by `SetLogName`
+   */
+  virtual void SetLogNameInternal(
+    const char* name, bool propagate_to_subproxies, bool propagate_to_proxylistdomains);
+
   //@{
   /**
    * SIClassName identifies the classname for the helper on the server side.
@@ -943,13 +986,16 @@ protected:
 protected:
   vtkSMProxyInternals* Internals;
   vtkSMProxyObserver* SubProxyObserver;
-  vtkSMProxy(const vtkSMProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMProxy&) VTK_DELETE_FUNCTION;
+  vtkSMProxy(const vtkSMProxy&) = delete;
+  void operator=(const vtkSMProxy&) = delete;
 
 private:
   vtkSMProperty* SetupExposedProperty(vtkPVXMLElement* propertyElement, const char* subproxy_name);
 
   friend class vtkSMProxyInfo;
+
+  char* LogName;
+  std::string DefaultLogName;
 };
 
 /// This defines a stream manipulator for the vtkClientServerStream that can be used

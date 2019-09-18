@@ -40,7 +40,7 @@ class vtkPVXMLElement;
 
 /**
 * pqInteractiveViewLink is uaed by pqLinksModel to create
-* interactive view links, wich are ViewLink allowing to see a view "trough"
+* interactive view links, which are ViewLink allowing to see a view "trough"
 * another view.
 */
 class PQCORE_EXPORT pqInteractiveViewLink : public QObject
@@ -51,7 +51,7 @@ class PQCORE_EXPORT pqInteractiveViewLink : public QObject
 public:
   pqInteractiveViewLink(pqRenderView* displayView, pqRenderView* linkedView, double xPos = 0.375,
     double yPos = 0.375, double xSize = 0.25, double ySize = 0.25);
-  virtual ~pqInteractiveViewLink();
+  ~pqInteractiveViewLink() override;
 
   // Save this interactive view link in xml node
   virtual void saveXMLState(vtkPVXMLElement* xml);

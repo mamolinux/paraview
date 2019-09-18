@@ -35,7 +35,7 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkPVCompositeOrthographicSliceRepre
 public:
   static vtkPVCompositeOrthographicSliceRepresentation* New();
   vtkTypeMacro(vtkPVCompositeOrthographicSliceRepresentation, vtkPVCompositeRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   void SetSliceRepresentation(int index, vtkGeometrySliceRepresentation*);
   void SetSliceRepresentation0(vtkGeometrySliceRepresentation* repr)
@@ -55,7 +55,7 @@ public:
    * Set visibility of the representation.
    * Overridden to update the cube-axes and selection visibilities.
    */
-  virtual void SetVisibility(bool visible) VTK_OVERRIDE;
+  void SetVisibility(bool visible) override;
 
   //@{
   /**
@@ -63,50 +63,49 @@ public:
    * won't need this if vtkDataRepresentation correctly respected in the
    * arguments passed to it during ProcessRequest() etc.
    */
-  virtual void SetInputConnection(int port, vtkAlgorithmOutput* input) VTK_OVERRIDE;
-  virtual void SetInputConnection(vtkAlgorithmOutput* input) VTK_OVERRIDE;
-  virtual void AddInputConnection(int port, vtkAlgorithmOutput* input) VTK_OVERRIDE;
-  virtual void AddInputConnection(vtkAlgorithmOutput* input) VTK_OVERRIDE;
-  virtual void RemoveInputConnection(int port, vtkAlgorithmOutput* input) VTK_OVERRIDE;
-  virtual void RemoveInputConnection(int port, int index) VTK_OVERRIDE;
+  void SetInputConnection(int port, vtkAlgorithmOutput* input) override;
+  void SetInputConnection(vtkAlgorithmOutput* input) override;
+  void AddInputConnection(int port, vtkAlgorithmOutput* input) override;
+  void AddInputConnection(vtkAlgorithmOutput* input) override;
+  void RemoveInputConnection(int port, vtkAlgorithmOutput* input) override;
+  void RemoveInputConnection(int port, int index) override;
   //@}
 
   /**
    * Propagate the modification to all internal representations.
    */
-  virtual void MarkModified() VTK_OVERRIDE;
+  void MarkModified() override;
 
   /**
    * Override because of internal composite representations that need to be
-   * initilized as well.
+   * initialized as well.
    */
-  virtual unsigned int Initialize(
-    unsigned int minIdAvailable, unsigned int maxIdAvailable) VTK_OVERRIDE;
+  unsigned int Initialize(unsigned int minIdAvailable, unsigned int maxIdAvailable) override;
 
 protected:
   vtkPVCompositeOrthographicSliceRepresentation();
-  ~vtkPVCompositeOrthographicSliceRepresentation();
+  ~vtkPVCompositeOrthographicSliceRepresentation() override;
 
   /**
    * Adds the representation to the view.  This is called from
    * vtkView::AddRepresentation().  Subclasses should override this method.
    * Returns true if the addition succeeds.
    */
-  virtual bool AddToView(vtkView* view) VTK_OVERRIDE;
+  bool AddToView(vtkView* view) override;
 
   /**
    * Removes the representation to the view.  This is called from
    * vtkView::RemoveRepresentation().  Subclasses should override this method.
    * Returns true if the removal succeeds.
    */
-  virtual bool RemoveFromView(vtkView* view) VTK_OVERRIDE;
+  bool RemoveFromView(vtkView* view) override;
 
   vtkSmartPointer<vtkGeometrySliceRepresentation> SliceRepresentations[3];
 
 private:
   vtkPVCompositeOrthographicSliceRepresentation(
-    const vtkPVCompositeOrthographicSliceRepresentation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVCompositeOrthographicSliceRepresentation&) VTK_DELETE_FUNCTION;
+    const vtkPVCompositeOrthographicSliceRepresentation&) = delete;
+  void operator=(const vtkPVCompositeOrthographicSliceRepresentation&) = delete;
 };
 
 #endif

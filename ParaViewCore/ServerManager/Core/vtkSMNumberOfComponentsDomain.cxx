@@ -18,6 +18,7 @@
 #include "vtkPVArrayInformation.h"
 #include "vtkPVDataInformation.h"
 #include "vtkPVDataSetAttributesInformation.h"
+#include "vtkPVXMLElement.h"
 #include "vtkSMDomainIterator.h"
 #include "vtkSMInputArrayDomain.h"
 #include "vtkSMInputProperty.h"
@@ -28,11 +29,30 @@ vtkStandardNewMacro(vtkSMNumberOfComponentsDomain);
 //----------------------------------------------------------------------------
 vtkSMNumberOfComponentsDomain::vtkSMNumberOfComponentsDomain()
 {
+  this->EnableMagnitude = false;
 }
 
 //----------------------------------------------------------------------------
 vtkSMNumberOfComponentsDomain::~vtkSMNumberOfComponentsDomain()
 {
+}
+
+//---------------------------------------------------------------------------
+int vtkSMNumberOfComponentsDomain::ReadXMLAttributes(vtkSMProperty* prop, vtkPVXMLElement* element)
+{
+  if (!this->Superclass::ReadXMLAttributes(prop, element))
+  {
+    return 0;
+  }
+
+  // Check for enable magnitude
+  int enable_magnitude = 0;
+  if (element->GetScalarAttribute("enable_magnitude", &enable_magnitude))
+  {
+    this->EnableMagnitude = (enable_magnitude != 0);
+  }
+
+  return 1;
 }
 
 //----------------------------------------------------------------------------
@@ -62,7 +82,7 @@ void vtkSMNumberOfComponentsDomain::Update(vtkSMProperty*)
   const char* arrayName = svp->GetUncheckedElement(index);
   if (!arrayName || arrayName[0] == 0)
   {
-    // No array choosen.
+    // No array chosen.
     this->RemoveAllEntries();
     return;
   }
@@ -128,31 +148,31 @@ void vtkSMNumberOfComponentsDomain::Update(
   {
     ai = info->GetPointDataInformation()->GetArrayInformation(arrayName);
   }
-  else if (iadAttributeType == vtkSMInputArrayDomain::CELL ||
+  if (iadAttributeType == vtkSMInputArrayDomain::CELL ||
     ((iadAttributeType == vtkSMInputArrayDomain::ANY ||
        iadAttributeType == vtkSMInputArrayDomain::ANY_EXCEPT_FIELD) &&
-             !ai))
+        !ai))
   {
     ai = info->GetCellDataInformation()->GetArrayInformation(arrayName);
   }
-  else if (iadAttributeType == vtkSMInputArrayDomain::VERTEX ||
+  if (iadAttributeType == vtkSMInputArrayDomain::VERTEX ||
     ((iadAttributeType == vtkSMInputArrayDomain::ANY ||
        iadAttributeType == vtkSMInputArrayDomain::ANY_EXCEPT_FIELD) &&
-             !ai))
+        !ai))
   {
     ai = info->GetVertexDataInformation()->GetArrayInformation(arrayName);
   }
-  else if (iadAttributeType == vtkSMInputArrayDomain::EDGE ||
+  if (iadAttributeType == vtkSMInputArrayDomain::EDGE ||
     ((iadAttributeType == vtkSMInputArrayDomain::ANY ||
        iadAttributeType == vtkSMInputArrayDomain::ANY_EXCEPT_FIELD) &&
-             !ai))
+        !ai))
   {
     ai = info->GetEdgeDataInformation()->GetArrayInformation(arrayName);
   }
-  else if (iadAttributeType == vtkSMInputArrayDomain::ROW ||
+  if (iadAttributeType == vtkSMInputArrayDomain::ROW ||
     ((iadAttributeType == vtkSMInputArrayDomain::ANY ||
        iadAttributeType == vtkSMInputArrayDomain::ANY_EXCEPT_FIELD) &&
-             !ai))
+        !ai))
   {
     ai = info->GetRowDataInformation()->GetArrayInformation(arrayName);
   }
@@ -164,6 +184,10 @@ void vtkSMNumberOfComponentsDomain::Update(
     {
       const char* name = ai->GetComponentName(i);
       this->AddEntry(name, i);
+    }
+    if (this->EnableMagnitude && ai->GetNumberOfComponents() > 1)
+    {
+      this->AddEntry("Magnitude", ai->GetNumberOfComponents());
     }
     this->DomainModified();
   }

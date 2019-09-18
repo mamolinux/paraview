@@ -34,24 +34,24 @@ class VTKPVCLIENTSERVERCORECORE_EXPORT vtkPVDataSizeInformation : public vtkPVIn
 public:
   static vtkPVDataSizeInformation* New();
   vtkTypeMacro(vtkPVDataSizeInformation, vtkPVInformation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Transfer information about a single object into this object.
    */
-  virtual void CopyFromObject(vtkObject*) VTK_OVERRIDE;
+  void CopyFromObject(vtkObject*) override;
 
   /**
    * Merge another information object. Calls AddInformation(info, 0).
    */
-  virtual void AddInformation(vtkPVInformation* info) VTK_OVERRIDE;
+  void AddInformation(vtkPVInformation* info) override;
 
   //@{
   /**
    * Manage a serialized version of the information.
    */
-  virtual void CopyToStream(vtkClientServerStream*) VTK_OVERRIDE;
-  virtual void CopyFromStream(const vtkClientServerStream*) VTK_OVERRIDE;
+  void CopyToStream(vtkClientServerStream*) override;
+  void CopyFromStream(const vtkClientServerStream*) override;
   //@}
 
   /**
@@ -68,13 +68,13 @@ public:
 
 protected:
   vtkPVDataSizeInformation();
-  ~vtkPVDataSizeInformation();
+  ~vtkPVDataSizeInformation() override;
 
   int MemorySize;
 
 private:
-  vtkPVDataSizeInformation(const vtkPVDataSizeInformation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVDataSizeInformation&) VTK_DELETE_FUNCTION;
+  vtkPVDataSizeInformation(const vtkPVDataSizeInformation&) = delete;
+  void operator=(const vtkPVDataSizeInformation&) = delete;
 };
 
 #endif

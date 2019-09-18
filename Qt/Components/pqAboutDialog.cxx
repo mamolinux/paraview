@@ -43,11 +43,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkPVConfig.h"
 #include "vtkPVOpenGLInformation.h"
 #include "vtkPVPythonInformation.h"
+#include "vtkPVRenderingCapabilitiesInformation.h"
 #include "vtkPVServerInformation.h"
 #include "vtkProcessModule.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMSession.h"
 #include "vtkSMViewProxy.h"
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
 
 #include <QApplication>
 #include <QFile>
@@ -82,8 +85,7 @@ pqAboutDialog::pqAboutDialog(QWidget* Parent)
   info = info.remove(0, idx);
 
   this->Ui->VersionLabel->setText(
-    QString("<html><b>Version: <i>%1</i></b></html>")
-      .arg(QString(PARAVIEW_VERSION_FULL) + " " + QString(PARAVIEW_BUILD_ARCHITECTURE) + "-bit"));
+    QString("<html><b>Version: <i>%1</i></b></html>").arg(QString(PARAVIEW_VERSION_FULL)));
 
   this->AddClientInformation();
   this->AddServerInformation();
@@ -126,15 +128,8 @@ void pqAboutDialog::AddClientInformation()
 
   QTreeWidget* tree = this->Ui->ClientInformation;
 
-  ::addItem(tree, "Version",
-    QString(PARAVIEW_VERSION_FULL) + " " + QString(PARAVIEW_BUILD_ARCHITECTURE) + "-bit");
+  ::addItem(tree, "Version", QString(PARAVIEW_VERSION_FULL));
   ::addItem(tree, "Qt Version", QT_VERSION_STR);
-
-#if defined(PARAVIEW_BUILD_ARCHITECTURE)
-  ::addItem(tree, "Architecture", PARAVIEW_BUILD_ARCHITECTURE);
-#else
-  ::addItem(tree, "Architecture", PARAVIEW_BUILD_ARCHITECTURE);
-#endif
 
   ::addItem(tree, "vtkIdType size", QString("%1bits").arg(8 * sizeof(vtkIdType)));
 
@@ -172,7 +167,7 @@ void pqAboutDialog::AddClientInformation()
   ::addItem(tree, "Python Testing", "Off");
 #endif
 
-#if defined(PARAVIEW_USE_MPI)
+#if VTK_MODULE_ENABLE_VTK_ParallelMPI
   ::addItem(tree, "MPI Enabled", "On");
 #else
   ::addItem(tree, "MPI Enabled", "Off");
@@ -182,17 +177,18 @@ void pqAboutDialog::AddClientInformation()
   ::addItem(tree, "Test Directory", opts->GetTestDirectory());
   ::addItem(tree, "Data Directory", opts->GetDataDirectory());
 
-  vtkNew<vtkPVOpenGLInformation> OpenGLInfo;
-  OpenGLInfo->CopyFromObject(NULL);
-
-  ::addItem(tree, "OpenGL Vendor", QString::fromStdString(OpenGLInfo->GetVendor()));
-  ::addItem(tree, "OpenGL Version", QString::fromStdString(OpenGLInfo->GetVersion()));
-  ::addItem(tree, "OpenGL Renderer", QString::fromStdString(OpenGLInfo->GetRenderer()));
-#if QT_VERSION >= 0x050000
+  // For local OpenGL info, we ask Qt, as that's more truthful anyways.
+  QOpenGLContext* ctx = QOpenGLContext::currentContext();
+  if (QOpenGLFunctions* f = ctx ? ctx->functions() : nullptr)
+  {
+    const char* glVendor = reinterpret_cast<const char*>(f->glGetString(GL_VENDOR));
+    const char* glRenderer = reinterpret_cast<const char*>(f->glGetString(GL_RENDERER));
+    const char* glVersion = reinterpret_cast<const char*>(f->glGetString(GL_VERSION));
+    ::addItem(tree, "OpenGL Vendor", glVendor);
+    ::addItem(tree, "OpenGL Version", glVersion);
+    ::addItem(tree, "OpenGL Renderer", glRenderer);
+  }
   tree->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
-#else
-  tree->header()->setResizeMode(QHeaderView::ResizeToContents);
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -204,11 +200,7 @@ void pqAboutDialog::AddServerInformation()
   if (servers.size() > 0)
   {
     this->AddServerInformation(servers[0], tree);
-#if QT_VERSION >= 0x050000
     tree->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
-#else
-    tree->header()->setResizeMode(QHeaderView::ResizeToContents);
-#endif
   }
 }
 
@@ -251,8 +243,6 @@ void pqAboutDialog::AddServerInformation(pqServer* server, QTreeWidget* tree)
     ::addItem(tree, "Tile Display", "Off");
   }
 
-  ::addItem(tree, "Write Ogg/Theora Animations", serverInfo->GetOGVSupport() ? "On" : "Off");
-  ::addItem(tree, "Write AVI Animations", serverInfo->GetAVISupport() ? "On" : "Off");
   ::addItem(tree, "vtkIdType size", QString("%1bits").arg(serverInfo->GetIdTypeSize()));
 
   vtkSMSession* session = server->session();
@@ -288,4 +278,25 @@ void pqAboutDialog::AddServerInformation(pqServer* server, QTreeWidget* tree)
   ::addItem(tree, "OpenGL Vendor", QString::fromStdString(OpenGLInfo->GetVendor()));
   ::addItem(tree, "OpenGL Version", QString::fromStdString(OpenGLInfo->GetVersion()));
   ::addItem(tree, "OpenGL Renderer", QString::fromStdString(OpenGLInfo->GetRenderer()));
+
+  vtkNew<vtkPVRenderingCapabilitiesInformation> renInfo;
+  session->GatherInformation(vtkPVSession::RENDER_SERVER, renInfo.GetPointer(), 0);
+
+  if (renInfo->Supports(vtkPVRenderingCapabilitiesInformation::HEADLESS_RENDERING))
+  {
+    std::ostringstream headlessModes;
+    if (renInfo->Supports(vtkPVRenderingCapabilitiesInformation::HEADLESS_RENDERING_USES_EGL))
+    {
+      headlessModes << "EGL ";
+    }
+    if (renInfo->Supports(vtkPVRenderingCapabilitiesInformation::HEADLESS_RENDERING_USES_OSMESA))
+    {
+      headlessModes << "OSMesa";
+    }
+    ::addItem(tree, "Headless support", QString::fromStdString(headlessModes.str()));
+  }
+  else
+  {
+    ::addItem(tree, "Headless support", "None");
+  }
 }

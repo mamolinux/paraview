@@ -33,7 +33,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkSpyPlotHistoryReader : public vtkTable
 public:
   static vtkSpyPlotHistoryReader* New();
   vtkTypeMacro(vtkSpyPlotHistoryReader, vtkTableAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -62,17 +62,17 @@ public:
 
 protected:
   vtkSpyPlotHistoryReader();
-  ~vtkSpyPlotHistoryReader();
+  ~vtkSpyPlotHistoryReader() override;
 
   // Read the case file and the first binary file do get meta
-  // informations (number of files, number of fields, number of timestep).
-  virtual int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  // information (number of files, number of fields, number of timestep).
+  int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   // Read the data: get the number of pieces (=processors) and get
   // my piece id (=my processor id).
-  virtual int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   void FillCache();
   void ConstructTableColumns(vtkTable* table);
@@ -98,8 +98,8 @@ private:
   CachedTables* CachedOutput;
   //@}
 
-  vtkSpyPlotHistoryReader(const vtkSpyPlotHistoryReader&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSpyPlotHistoryReader&) VTK_DELETE_FUNCTION;
+  vtkSpyPlotHistoryReader(const vtkSpyPlotHistoryReader&) = delete;
+  void operator=(const vtkSpyPlotHistoryReader&) = delete;
 };
 
 #endif

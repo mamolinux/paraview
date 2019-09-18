@@ -19,29 +19,32 @@
 #include "vtkAlgorithm.h"
 #include "vtkCommand.h"
 #include "vtkCompositeDataPipeline.h"
+#include "vtkCompositeDataSet.h"
 #include "vtkDummyController.h"
 #include "vtkFloatingPointExceptions.h"
+#include "vtkInformation.h"
 #include "vtkMultiThreader.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
 #include "vtkOutputWindow.h"
 #include "vtkPSystemTools.h"
 #include "vtkPVConfig.h"
-#include "vtkPVConfig.h"
 #include "vtkPVOptions.h"
+#include "vtkPolyData.h"
 #include "vtkSessionIterator.h"
 #include "vtkStdString.h"
 #include "vtkTCPNetworkAccessManager.h"
+#include "vtkUnstructuredGrid.h"
 
 #include <vtksys/SystemTools.hxx>
 
-#ifdef PARAVIEW_USE_MPI
+#if VTK_MODULE_ENABLE_VTK_ParallelMPI
 #include "vtkMPI.h"
 #include "vtkMPIController.h"
 #endif
 
-#ifdef PARAVIEW_ENABLE_PYTHON
-#include "vtkProcessModuleInitializePython.h"
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter
+#include "vtkPythonInterpreter.h"
 #endif
 
 #ifdef _WIN32
@@ -55,12 +58,13 @@
 #include "vtkPVPluginLoader.h"
 
 #include <assert.h>
-#include <clocale>   // needed for setlocale()
+#include <clocale> // needed for setlocale()
+#include <sstream>
 #include <stdexcept> // for runtime_error
 
 namespace
 {
-#ifdef PARAVIEW_USE_MPI
+#if VTK_MODULE_ENABLE_VTK_ParallelMPI
 // Returns true if the arguments has the specified boolean_arg.
 bool vtkFindArgument(const char* boolean_arg, int argc, char**& argv)
 {
@@ -86,7 +90,7 @@ public:
 
 private:
   vtkPVGenericOutputWindow() {}
-  ~vtkPVGenericOutputWindow() {}
+  ~vtkPVGenericOutputWindow() override {}
 };
 vtkStandardNewMacro(vtkPVGenericOutputWindow);
 }
@@ -101,6 +105,9 @@ bool vtkProcessModule::FinalizePython = false;
 vtkSmartPointer<vtkProcessModule> vtkProcessModule::Singleton;
 vtkSmartPointer<vtkMultiProcessController> vtkProcessModule::GlobalController;
 
+int vtkProcessModule::DefaultMinimumGhostLevelsToRequestForUnstructuredPipelines = 1;
+int vtkProcessModule::DefaultMinimumGhostLevelsToRequestForStructuredPipelines = 0;
+
 //----------------------------------------------------------------------------
 bool vtkProcessModule::Initialize(ProcessTypes type, int& argc, char**& argv)
 {
@@ -110,28 +117,31 @@ bool vtkProcessModule::Initialize(ProcessTypes type, int& argc, char**& argv)
 
   vtkProcessModule::GlobalController = vtkSmartPointer<vtkDummyController>::New();
 
-#ifdef PARAVIEW_USE_MPI
-  bool use_mpi = (type != PROCESS_CLIENT);
+#if VTK_MODULE_ENABLE_VTK_ParallelMPI
   // scan the arguments to determine if we need to initialize MPI on client.
-  bool default_use_mpi = use_mpi;
-
-  if (!use_mpi) // i.e. type == PROCESS_CLIENT.
+  bool use_mpi;
+  if (type == PROCESS_CLIENT)
   {
 #if defined(PARAVIEW_INITIALIZE_MPI_ON_CLIENT)
-    default_use_mpi = true;
+    use_mpi = true;
+#else
+    use_mpi = false;
 #endif
+  }
+  else
+  {
+    use_mpi = true;
   }
 
   // Refer to vtkPVOptions.cxx for details.
   if (vtkFindArgument("--mpi", argc, argv))
   {
-    default_use_mpi = true;
+    use_mpi = true;
   }
   else if (vtkFindArgument("--no-mpi", argc, argv))
   {
-    default_use_mpi = false;
+    use_mpi = false;
   }
-  use_mpi = default_use_mpi;
 
   // initialize MPI only on all processes if paraview is compiled w/MPI.
   int mpi_already_initialized = 0;
@@ -149,7 +159,7 @@ bool vtkProcessModule::Initialize(ProcessTypes type, int& argc, char**& argv)
     // created before MPI_Init().
     MPI_Init(&argc, &argv);
 
-    // restore CWD to what it was before the MPI intialization.
+    // restore CWD to what it was before the MPI initialization.
     vtksys::SystemTools::ChangeDirectory(cwd.c_str());
 
     vtkProcessModule::FinalizeMPI = true;
@@ -178,7 +188,7 @@ bool vtkProcessModule::Initialize(ProcessTypes type, int& argc, char**& argv)
 #else
   static_cast<void>(argc); // unused warning when MPI is off
   static_cast<void>(argv); // unused warning when MPI is off
-#endif // PARAVIEW_USE_MPI
+#endif
   vtkProcessModule::GlobalController->BroadcastTriggerRMIOn();
   vtkMultiProcessController::SetGlobalController(vtkProcessModule::GlobalController);
 
@@ -192,8 +202,9 @@ bool vtkProcessModule::Initialize(ProcessTypes type, int& argc, char**& argv)
   {
     if (strcmp(argv[i], "-display") == 0)
     {
-      char* displayenv = new char[strlen(argv[i + 1]) + 10];
-      sprintf(displayenv, "DISPLAY=%s", argv[i + 1]);
+      size_t size = strlen(argv[i + 1]) + 10;
+      char* displayenv = new char[size];
+      snprintf(displayenv, size, "DISPLAY=%s", argv[i + 1]);
       vtksys::SystemTools::PutEnv(displayenv);
       delete[] displayenv;
       // safe to delete since PutEnv keeps a copy of the string.
@@ -224,7 +235,7 @@ bool vtkProcessModule::Initialize(ProcessTypes type, int& argc, char**& argv)
 
 #ifdef PARAVIEW_ENABLE_FPE
   vtkFloatingPointExceptions::Enable();
-#endif // PARAVIEW_ENABLE_FPE
+#endif
 
   if (vtkProcessModule::ProcessType != PROCESS_CLIENT)
   {
@@ -270,7 +281,7 @@ bool vtkProcessModule::Initialize(ProcessTypes type, int& argc, char**& argv)
 //----------------------------------------------------------------------------
 bool vtkProcessModule::Finalize()
 {
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter
   // Finalize Python before anything else. This ensures that all proxy
   // references are removed before the process module disappears.
   if (vtkProcessModule::FinalizePython && vtkPythonInterpreter::IsInitialized())
@@ -298,7 +309,7 @@ bool vtkProcessModule::Finalize()
   vtkProcessModule::GlobalController->Finalize(/*finalizedExternally*/ 1);
   vtkProcessModule::GlobalController = NULL;
 
-#ifdef PARAVIEW_USE_MPI
+#if VTK_MODULE_ENABLE_VTK_ParallelMPI
   if (vtkProcessModule::FinalizeMPI)
   {
     MPI_Barrier(MPI_COMM_WORLD);
@@ -563,7 +574,7 @@ void vtkProcessModule::SetExecutablePath(const std::string& path)
 //----------------------------------------------------------------------------
 bool vtkProcessModule::InitializePythonEnvironment()
 {
-#ifdef PARAVIEW_ENABLE_PYTHON
+#if VTK_MODULE_ENABLE_VTK_PythonInterpreter
   if (!vtkPythonInterpreter::IsInitialized())
   {
     // If someone already initialized Python before ProcessModule was started,
@@ -572,9 +583,25 @@ bool vtkProcessModule::InitializePythonEnvironment()
     vtkProcessModule::FinalizePython = true;
   }
 
-  vtkPythonInterpreter::SetProgramName(this->ProgramPath.c_str());
-  vtkPythonAppInitPrependPath(this->SelfDir);
-#endif
+#if defined(_WIN32)
+  // ParaView executables generally link with all modules built except a few
+  // such as the Catalyst libraries e.g. vtkPVCatalyst.dll. Now, when importing its
+  // Python module `vtkPVCatalystPython.pyd` for example, it will need to load
+  // vtkPVCatalyst.dll from its standard load paths which do not include the
+  // executable path where the vtkPVCatalyst.dll actually exists. Hence we
+  // manually extend the PATH to include it. This is not an issue on unixes
+  // since rpath (or LD_LIBRARY_PATH set by shared forwarding executables) takes
+  // care of it.
+  std::ostringstream stream;
+  stream << "PATH=" << this->SelfDir;
+  if (const char* oldpath = vtksys::SystemTools::GetEnv("PATH"))
+  {
+    stream << ";" << oldpath;
+  }
+  vtksys::SystemTools::PutEnv(stream.str());
+#endif // defined(_WIN32)
+
+#endif // VTK_MODULE_ENABLE_VTK_PythonInterpreter
   return true;
 }
 
@@ -594,5 +621,62 @@ void vtkProcessModule::PrintSelf(ostream& os, vtkIndent indent)
   {
     os << indent << "Options: "
        << "(null)" << endl;
+  }
+}
+
+//----------------------------------------------------------------------------
+void vtkProcessModule::SetDefaultMinimumGhostLevelsToRequestForStructuredPipelines(int val)
+{
+  vtkProcessModule::DefaultMinimumGhostLevelsToRequestForStructuredPipelines = val;
+}
+
+//----------------------------------------------------------------------------
+int vtkProcessModule::GetDefaultMinimumGhostLevelsToRequestForStructuredPipelines()
+{
+  return vtkProcessModule::DefaultMinimumGhostLevelsToRequestForStructuredPipelines;
+}
+
+//----------------------------------------------------------------------------
+void vtkProcessModule::SetDefaultMinimumGhostLevelsToRequestForUnstructuredPipelines(int val)
+{
+  vtkProcessModule::DefaultMinimumGhostLevelsToRequestForUnstructuredPipelines = val;
+}
+
+//----------------------------------------------------------------------------
+int vtkProcessModule::GetDefaultMinimumGhostLevelsToRequestForUnstructuredPipelines()
+{
+  return vtkProcessModule::DefaultMinimumGhostLevelsToRequestForUnstructuredPipelines;
+}
+
+//----------------------------------------------------------------------------
+int vtkProcessModule::GetNumberOfGhostLevelsToRequest(vtkInformation* info)
+{
+  vtkMultiProcessController* controller = vtkMultiProcessController::GetGlobalController();
+  if (controller == nullptr || controller->GetNumberOfProcesses() <= 1)
+  {
+    return 0;
+  }
+
+  vtkDataSet* ds = vtkDataSet::GetData(info);
+  if (ds || vtkCompositeDataSet::GetData(info) != nullptr)
+  {
+    // Check if this is structured-pipeline, this includes unstructured pipelines
+    // downstream from structured source e.g. Wavelet - > Clip.
+    // To do that, we use a trick. If WHOLE_EXTENT() key us present, it must have
+    // started as a structured dataset.
+    // The is one exception to this for ExplicitStructuredGrid data, their
+    // behavior is both structured and unstructured but regarding ghost cells
+    // they have the behavior of an unstructured dataset.
+    const bool is_structured = (info->Has(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT()) != 0) &&
+      (!ds || (ds && !ds->IsA("vtkExplicitStructuredGrid")));
+    return is_structured
+      ? vtkProcessModule::GetDefaultMinimumGhostLevelsToRequestForStructuredPipelines()
+      : vtkProcessModule::GetDefaultMinimumGhostLevelsToRequestForUnstructuredPipelines();
+  }
+  else
+  {
+    // the pipeline is for a non-dataset/composite-dataset filter. don't bother
+    // asking for ghost levels.
+    return 0;
   }
 }

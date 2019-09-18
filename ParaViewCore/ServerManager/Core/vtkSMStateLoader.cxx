@@ -40,6 +40,7 @@ struct vtkSMStateLoaderRegistrationInfo
 {
   std::string GroupName;
   std::string ProxyName;
+  std::string LogName;
 };
 
 struct vtkSMStateLoaderInternals
@@ -155,6 +156,29 @@ vtkSMProxy* vtkSMStateLoader::CreateProxy(
       return timekeeper;
     }
   }
+  else if (xml_group && xml_name && strcmp(xml_group, "materials") == 0 &&
+    strcmp(xml_name, "MaterialLibrary") == 0)
+  {
+    // There is only one material library proxy as well.
+    vtkSMProxy* materiallibrary = pxm->FindProxy("materiallibrary", "materials", "MaterialLibrary");
+    if (materiallibrary)
+    {
+      materiallibrary->Register(this);
+      return materiallibrary;
+    }
+  }
+  else if (xml_group && xml_name && strcmp(xml_group, "coprocessing") == 0 &&
+    strcmp(xml_name, "CatalystGlobalOptions") == 0)
+  {
+    // If a Catalyst export options already exists, we use that.
+    vtkSMProxy* exporter = pxm->FindProxy("export_global", "coprocessing", "CatalystGlobalOptions");
+    if (exporter)
+    {
+      exporter->Register(this);
+      return exporter;
+    }
+  }
+
   //**************************************************************************
 
   // If all else fails, let the superclass handle it:
@@ -164,6 +188,21 @@ vtkSMProxy* vtkSMStateLoader::CreateProxy(
 //---------------------------------------------------------------------------
 void vtkSMStateLoader::CreatedNewProxy(vtkTypeUInt32 id, vtkSMProxy* proxy)
 {
+  // set logname first, if provided by state file.
+  const auto reginfoIter = this->Internal->RegistrationInformation.find(id);
+  if (reginfoIter != this->Internal->RegistrationInformation.end())
+  {
+    for (const auto& regInfo : reginfoIter->second)
+    {
+      if (!regInfo.LogName.empty())
+      {
+        proxy->SetLogNameInternal(regInfo.LogName.c_str(), /*propagate_to_subproxies=*/true,
+          /*propagate_to_proxylistdomains=*/false);
+        break;
+      }
+    }
+  }
+
   // Ensure that the proxy is created before it is registered, unless we are
   // reviving the server-side server manager, which needs special handling.
   if (this->Internal->KeepOriginalId)
@@ -197,10 +236,9 @@ void vtkSMStateLoader::RegisterProxy(vtkTypeUInt32 id, vtkSMProxy* proxy)
   {
     return;
   }
-  vtkSMStateLoaderInternals::VectorOfRegInfo::iterator iter2;
-  for (iter2 = iter->second.begin(); iter2 != iter->second.end(); iter2++)
+  for (const auto& regInfo : iter->second)
   {
-    this->RegisterProxyInternal(iter2->GroupName.c_str(), iter2->ProxyName.c_str(), proxy);
+    this->RegisterProxyInternal(regInfo.GroupName.c_str(), regInfo.ProxyName.c_str(), proxy);
   }
 }
 
@@ -227,7 +265,7 @@ void vtkSMStateLoader::RegisterProxyInternal(
 
 //---------------------------------------------------------------------------
 bool vtkSMStateLoader::UpdateRegistrationInfo(
-  std::string& group, std::string& vtkNotUsed(name), vtkSMProxy* vtkNotUsed(proxy))
+  std::string& group, std::string& name, vtkSMProxy* vtkNotUsed(proxy))
 {
   static const char* helper_proxies_prefix = "pq_helper_proxies.";
   static size_t len = strlen(helper_proxies_prefix);
@@ -242,6 +280,25 @@ bool vtkSMStateLoader::UpdateRegistrationInfo(
       group += helpedProxy->GetGlobalIDAsString();
     }
   }
+
+  if (group == "lookup_tables" || group == "piecewise_functions")
+  {
+    // A separated lookup table or piecewise function, must update it.
+    const std::string separatePrefix = "Separate_";
+    const size_t separateLen = separatePrefix.size();
+    if (name.substr(0, separateLen) == separatePrefix)
+    {
+      // This will change any "Separate_OLDGID_ArrayName" into "Separate_NEWGID_ArrayName"
+      size_t gidLen = name.find_first_of("_", separateLen) - separateLen;
+      std::string gidStr = name.substr(separateLen, gidLen);
+      vtkTypeUInt32 gid = static_cast<vtkTypeUInt32>(std::atoi(gidStr.c_str()));
+      if (vtkSMProxy* helpedProxy = this->ProxyLocator->LocateProxy(gid))
+      {
+        name.replace(separateLen, gidLen, helpedProxy->GetGlobalIDAsString());
+      }
+    }
+  }
+
   return true;
 }
 
@@ -324,9 +381,13 @@ int vtkSMStateLoader::BuildProxyCollectionInformation(vtkPVXMLElement* collectio
                       "with the proxy manager.");
         continue;
       }
+
+      auto logname = currentElement->GetAttribute("logname");
+
       vtkSMStateLoaderRegistrationInfo info;
       info.GroupName = groupName;
       info.ProxyName = name;
+      info.LogName = (logname ? logname : "");
       this->Internal->RegistrationInformation[id].push_back(info);
     }
   }
@@ -501,13 +562,13 @@ int vtkSMStateLoader::LoadStateInternal(vtkPVXMLElement* parent)
     }
   }
 
-  vtkSMStateVersionController* convertor = vtkSMStateVersionController::New();
-  if (!convertor->Process(parent))
+  vtkSMStateVersionController* converter = vtkSMStateVersionController::New();
+  if (!converter->Process(parent, this->GetSession()))
   {
-    vtkWarningMacro("State convertor was not able to convert the state to current "
+    vtkWarningMacro("State converter was not able to convert the state to current "
                     "version successfully");
   }
-  convertor->Delete();
+  converter->Delete();
 
   if (!this->VerifyXMLVersion(rootElement))
   {

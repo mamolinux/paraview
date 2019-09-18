@@ -35,22 +35,22 @@ class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSIIndexSelectionProperty : public 
 public:
   static vtkSIIndexSelectionProperty* New();
   vtkTypeMacro(vtkSIIndexSelectionProperty, vtkSIProperty) void PrintSelf(
-    ostream& os, vtkIndent indent) VTK_OVERRIDE;
+    ostream& os, vtkIndent indent) override;
 
 protected:
   vtkSIIndexSelectionProperty();
-  ~vtkSIIndexSelectionProperty();
+  ~vtkSIIndexSelectionProperty() override;
 
   friend class vtkSIProxy;
 
   /**
    * Pull the current state of the underneath implementation
    */
-  virtual bool Pull(vtkSMMessage*) VTK_OVERRIDE;
+  bool Pull(vtkSMMessage*) override;
 
 private:
-  vtkSIIndexSelectionProperty(const vtkSIIndexSelectionProperty&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSIIndexSelectionProperty&) VTK_DELETE_FUNCTION;
+  vtkSIIndexSelectionProperty(const vtkSIIndexSelectionProperty&) = delete;
+  void operator=(const vtkSIIndexSelectionProperty&) = delete;
 };
 
 #endif

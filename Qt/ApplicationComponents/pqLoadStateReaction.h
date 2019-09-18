@@ -62,18 +62,23 @@ public:
     const QString& filename, bool dialogBlocked = false, pqServer* server = NULL);
   static void loadState();
 
+  /**
+   * Set default active view after state is loaded. Make the first view active.
+   */
+  static void activateView();
+
 public slots:
   /**
   * Updates the enabled state. Applications need not explicitly call
   * this.
   */
-  void updateEnableState();
+  void updateEnableState() override;
 
 protected:
   /**
   * Called when the action is triggered.
   */
-  virtual void onTriggered() { pqLoadStateReaction::loadState(); }
+  void onTriggered() override { pqLoadStateReaction::loadState(); }
 
 private:
   Q_DISABLE_COPY(pqLoadStateReaction)

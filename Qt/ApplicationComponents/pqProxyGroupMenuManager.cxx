@@ -32,7 +32,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqProxyGroupMenuManager.h"
 
 #include "pqActiveObjects.h"
+#include "pqAddToFavoritesReaction.h"
 #include "pqCoreUtilities.h"
+#include "pqManageFavoritesReaction.h"
 #include "pqPVApplicationCore.h"
 #include "pqServerManagerModel.h"
 #include "pqSetData.h"
@@ -48,12 +50,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkNew.h"
 #include "vtkSmartPointer.h"
 
+#include <QApplication>
 #include <QMap>
 #include <QMenu>
 #include <QPair>
 #include <QPointer>
 #include <QSet>
 #include <QStringList>
+#include <QtDebug>
 
 class pqProxyGroupMenuManager::pqInternal
 {
@@ -117,22 +121,31 @@ public:
   ProxyInfoMap Proxies;
   CategoryInfoMap Categories;
   QList<QPair<QString, QString> > RecentlyUsed;
+  // list of favorites. Each pair is {filterGroup, filterPath} where filterPath
+  // is the category path to access the favorite: category1;category2;...;filterName
+  QList<QPair<QString, QString> > Favorites;
   QSet<QString> ProxyDefinitionGroupToListen;
   QSet<unsigned long> CallBackIDs;
   QWidget Widget;
   QPointer<QAction> SearchAction;
   unsigned long ProxyManagerCallBackId;
   void* LocalActiveSession;
+
+  QPointer<QMenu> RecentMenu;
+  QPointer<QMenu> FavoritesMenu;
 };
 
 //-----------------------------------------------------------------------------
-pqProxyGroupMenuManager::pqProxyGroupMenuManager(QMenu* _menu, const QString& resourceTagName)
+pqProxyGroupMenuManager::pqProxyGroupMenuManager(
+  QMenu* _menu, const QString& resourceTagName, bool quickLaunchable)
   : Superclass(_menu)
+  , SupportsQuickLaunch(quickLaunchable)
 {
   this->ResourceTagName = resourceTagName;
   this->Internal = new pqInternal();
   this->RecentlyUsedMenuSize = 0;
   this->Enabled = true;
+  this->EnableFavorites = false;
 
   QObject::connect(pqApplicationCore::instance(), SIGNAL(loadXML(vtkPVXMLElement*)), this,
     SLOT(loadConfiguration(vtkPVXMLElement*)));
@@ -149,6 +162,15 @@ pqProxyGroupMenuManager::pqProxyGroupMenuManager(QMenu* _menu, const QString& re
   this->Internal->ProxyManagerCallBackId =
     pqCoreUtilities::connect(vtkSMProxyManager::GetProxyManager(),
       vtkSMProxyManager::ActiveSessionChanged, this, SLOT(switchActiveServer()));
+
+  QObject::connect(this->menu(), SIGNAL(aboutToShow()), this, SLOT(updateMenuStyle()));
+
+  // register with pqPVApplicationCore for quicklaunch, if enabled.
+  auto* pvappcore = pqPVApplicationCore::instance();
+  if (quickLaunchable && pvappcore)
+  {
+    pvappcore->registerForQuicklaunch(this->widgetActionsHolder());
+  }
 }
 
 //-----------------------------------------------------------------------------
@@ -310,17 +332,18 @@ static bool actionTextSort(QAction* a, QAction* b)
 }
 
 //-----------------------------------------------------------------------------
-void pqProxyGroupMenuManager::populateRecentlyUsedMenu(QMenu* rmenu)
+void pqProxyGroupMenuManager::populateRecentlyUsedMenu()
 {
-  QMenu* recentMenu = rmenu ? rmenu : this->menu()->findChild<QMenu*>("Recent");
-  if (recentMenu)
+  // doing this here, ensure that even if multiple pqProxyGroupMenuManager
+  // instances exists for same `resourceTagName`, the recent list remains synced
+  // between all.
+  this->loadRecentlyUsedItems();
+  if (QMenu* recentMenu = this->Internal->RecentMenu)
   {
     recentMenu->clear();
-    for (int cc = 0; cc < this->Internal->RecentlyUsed.size(); cc++)
+    for (const QPair<QString, QString>& key : this->Internal->RecentlyUsed)
     {
-      QPair<QString, QString> key = this->Internal->RecentlyUsed[cc];
-      QAction* action = this->getAction(key.first, key.second);
-      if (action)
+      if (auto action = this->getAction(key.first, key.second))
       {
         recentMenu->addAction(action);
       }
@@ -366,12 +389,147 @@ void pqProxyGroupMenuManager::saveRecentlyUsedItems()
 }
 
 //-----------------------------------------------------------------------------
+void pqProxyGroupMenuManager::populateFavoritesMenu()
+{
+  this->loadFavoritesItems();
+  if (this->Internal->FavoritesMenu)
+  {
+    this->Internal->FavoritesMenu->clear();
+
+    QAction* manageFavoritesAction =
+      this->Internal->FavoritesMenu->addAction("&Manage Favorites...")
+      << pqSetName("actionManage_Favorites");
+    new pqManageFavoritesReaction(manageFavoritesAction, this);
+
+    this->Internal->FavoritesMenu->addAction(this->getAddToCategoryAction(QString()));
+    this->Internal->FavoritesMenu->addSeparator();
+
+    for (const QPair<QString, QString>& key : this->Internal->Favorites)
+    {
+      QStringList categories = key.second.split(";", QString::SkipEmptyParts);
+      bool isCategory = key.first.compare("categories") == 0;
+      QString filter = isCategory ? QString("") : categories.takeLast();
+      if (!isCategory)
+      {
+        categories.removeLast();
+      }
+
+      QMenu* submenu = this->Internal->FavoritesMenu;
+      for (const QString& category : categories)
+      {
+        bool submenuExists = false;
+        for (QAction* submenuAction : submenu->actions())
+        {
+          if (submenuAction->menu() && submenuAction->menu()->objectName() == category)
+          {
+            // if category menu already exists, use it
+            submenu = submenuAction->menu();
+            submenuExists = true;
+            break;
+          }
+        }
+        if (!submenuExists)
+        {
+          submenu = submenu->addMenu(category) << pqSetName(category);
+          QString path = categories.join(";");
+          submenu->addAction(this->getAddToCategoryAction(path));
+          submenu->addSeparator();
+        }
+      }
+
+      // if favorite does not exist (e.g. filter from an unloaded plugin)
+      // no action will be created. (but favorite stays in memory)
+      auto action = isCategory ? nullptr : this->getAction(key.first, filter);
+      if (action)
+      {
+        action->setObjectName(filter);
+        submenu->addAction(action);
+      }
+    }
+  }
+}
+
+//-----------------------------------------------------------------------------
+QAction* pqProxyGroupMenuManager::getAddToCategoryAction(const QString& path)
+{
+  QAction* actionAddToFavorites = new QAction(this);
+  actionAddToFavorites->setObjectName(QString("actionAddTo:%1").arg(path));
+  actionAddToFavorites->setText(
+    QApplication::translate("pqPipelineBrowserContextMenu", "&Add current filter", Q_NULLPTR));
+  actionAddToFavorites->setData(path);
+
+  // get filters list for current category
+  QVector<QString> filters;
+  for (const QPair<QString, QString>& key : this->Internal->Favorites)
+  {
+    if (key.first == "filters")
+    {
+      QStringList categories = key.second.split(";", QString::SkipEmptyParts);
+      QString filter = categories.takeLast();
+      categories.removeLast();
+      if (path == categories.join(";"))
+      {
+        filters << filter;
+      }
+    }
+  }
+
+  new pqAddToFavoritesReaction(actionAddToFavorites, filters);
+
+  return actionAddToFavorites;
+}
+
+//-----------------------------------------------------------------------------
+void pqProxyGroupMenuManager::loadFavoritesItems()
+{
+  this->Internal->Favorites.clear();
+  pqSettings* settings = pqApplicationCore::instance()->settings();
+  QString key = QString("favorites.%1/").arg(this->ResourceTagName);
+  if (settings->contains(key))
+  {
+    QString list = settings->value(key).toString();
+    QStringList parts = list.split("|", QString::SkipEmptyParts);
+    for (const QString& part : parts)
+    {
+      QStringList pieces = part.split(";", QString::SkipEmptyParts);
+      if (pieces.size() >= 2)
+      {
+        QString group = pieces.takeFirst();
+        QString path = pieces.join(";");
+        QPair<QString, QString> aKey(group, path);
+        this->Internal->Favorites.push_back(aKey);
+      }
+    }
+  }
+
+  this->updateMenuStyle();
+}
+
+//-----------------------------------------------------------------------------
+QMenu* pqProxyGroupMenuManager::getFavoritesMenu()
+{
+  return this->Internal->FavoritesMenu;
+}
+
+//-----------------------------------------------------------------------------
+QString pqProxyGroupMenuManager::categoryLabel(const QString& category)
+{
+  if (this->Internal->Categories.contains(category))
+  {
+    return this->Internal->Categories[category].Label;
+  }
+
+  return QString();
+}
+
+//-----------------------------------------------------------------------------
 void pqProxyGroupMenuManager::populateMenu()
 {
   // We reuse QAction instances, yet we don't want to have callbacks set up for
   // actions that are no longer shown in the menu. Hence we disconnect all
   // signal connections.
   QMenu* _menu = this->menu();
+
   QList<QAction*> menuActions = _menu->actions();
   foreach (QAction* action, menuActions)
   {
@@ -383,43 +541,39 @@ void pqProxyGroupMenuManager::populateMenu()
     this->Internal->SearchAction->deleteLater();
   }
 
-  QList<QMenu*> submenus = _menu->findChildren<QMenu*>();
+  QList<QMenu*> submenus = _menu->findChildren<QMenu*>(QString(), Qt::FindDirectChildrenOnly);
   foreach (QMenu* submenu, submenus)
   {
     delete submenu;
   }
   _menu->clear();
 
+  if (this->supportsQuickLaunch())
+  {
 #if defined(Q_WS_MAC) || defined(Q_OS_MAC)
-  this->Internal->SearchAction =
-    _menu->addAction("Search...\tAlt+Space", this, SLOT(quickLaunch()));
+    this->Internal->SearchAction =
+      _menu->addAction("Search...\tAlt+Space", this, SLOT(quickLaunch()));
 #else
-  this->Internal->SearchAction =
-    _menu->addAction("Search...\tCtrl+Space", this, SLOT(quickLaunch()));
+    this->Internal->SearchAction =
+      _menu->addAction("Search...\tCtrl+Space", this, SLOT(quickLaunch()));
 #endif
+  }
 
   if (this->RecentlyUsedMenuSize > 0)
   {
-    QMenu* recentMenu = _menu->addMenu("&Recent") << pqSetName("Recent");
-    this->loadRecentlyUsedItems();
-    this->populateRecentlyUsedMenu(recentMenu);
+    auto* rmenu = _menu->addMenu("&Recent") << pqSetName("Recent");
+    this->Internal->RecentMenu = rmenu;
+    this->connect(rmenu, SIGNAL(aboutToShow()), SLOT(populateRecentlyUsedMenu()));
   }
 
-  // Add categories.
-  pqInternal::CategoryInfoMap::iterator categoryIter = this->Internal->Categories.begin();
-  for (; categoryIter != this->Internal->Categories.end(); ++categoryIter)
+  if (this->EnableFavorites)
   {
-    QList<QAction*> action_list = this->actions(categoryIter.key());
-    if (action_list.size() > 0)
-    {
-      QMenu* categoryMenu = _menu->addMenu(categoryIter.value().Label)
-        << pqSetName(categoryIter.key());
-      foreach (QAction* action, action_list)
-      {
-        categoryMenu->addAction(action);
-      }
-    }
+    auto* bmenu = _menu->addMenu("&Favorites") << pqSetName("Favorites");
+    this->Internal->FavoritesMenu = bmenu;
+    this->connect(_menu, SIGNAL(aboutToShow()), SLOT(populateFavoritesMenu()));
   }
+
+  _menu->addSeparator();
 
   // Add alphabetical list.
   QMenu* alphabeticalMenu = _menu;
@@ -447,7 +601,50 @@ void pqProxyGroupMenuManager::populateMenu()
     alphabeticalMenu->addAction(action);
   }
 
+  // Add categories.
+  pqInternal::CategoryInfoMap::iterator categoryIter = this->Internal->Categories.begin();
+  for (; categoryIter != this->Internal->Categories.end(); ++categoryIter)
+  {
+    QList<QAction*> action_list = this->actions(categoryIter.key());
+    if (action_list.size() > 0)
+    {
+      QMenu* categoryMenu = _menu->addMenu(categoryIter.value().Label)
+        << pqSetName(categoryIter.key());
+      foreach (QAction* action, action_list)
+      {
+        categoryMenu->addAction(action);
+      }
+    }
+  }
+
   emit this->menuPopulated();
+}
+
+//-----------------------------------------------------------------------------
+void pqProxyGroupMenuManager::updateMenuStyle()
+{
+  pqSettings* settings = pqApplicationCore::instance()->settings();
+  bool sc = settings->value("GeneralSettings.ForceSingleColumnMenus", false).toBool();
+  this->menu()->setStyleSheet(QString("QMenu { menu-scrollable: %1; }").arg(sc ? 1 : 0));
+
+  for (QAction* action : this->actions())
+  {
+    QFont f = action->font();
+    f.setBold(false);
+    action->setFont(f);
+  }
+
+  for (auto bm : this->Internal->Favorites)
+  {
+    QStringList path = bm.second.split(";", QString::SkipEmptyParts);
+    QString filter = path.takeLast();
+    if (QAction* action = this->getAction(bm.first, filter))
+    {
+      QFont f = action->font();
+      f.setBold(true);
+      action->setFont(f);
+    }
+  }
 }
 
 //-----------------------------------------------------------------------------
@@ -486,6 +683,17 @@ QAction* pqProxyGroupMenuManager::getAction(const QString& pgroup, const QString
       QStringList data_list;
       data_list << pgroup << pname;
       action << pqSetName(name) << pqSetData(data_list);
+      pqSettings settings;
+      if (pgroup == "filters" || pgroup == "sources")
+      {
+        QString menuName = pgroup == "filters" ? "Filters" : "Sources";
+        auto variant = settings.value(
+          QString("pqCustomShortcuts/%1/Alphabetical/%2").arg(menuName, label), QVariant());
+        if (variant.canConvert<QKeySequence>())
+        {
+          action->setShortcut(variant.value<QKeySequence>());
+        }
+      }
       if (iter.value().OmitFromToolbar.size() > 0)
       {
         action->setProperty("OmitFromToolbar", iter.value().OmitFromToolbar);
@@ -511,8 +719,7 @@ QAction* pqProxyGroupMenuManager::getAction(const QString& pgroup, const QString
     }
 
     // this avoids creating duplicate connections.
-    QObject::disconnect(action, 0, this, 0);
-    QObject::connect(action, SIGNAL(triggered(bool)), this, SLOT(triggered()));
+    this->connect(action, SIGNAL(triggered()), SLOT(triggered()), Qt::UniqueConnection);
     return action;
   }
   return 0;
@@ -541,15 +748,18 @@ void pqProxyGroupMenuManager::triggered()
     {
       this->Internal->RecentlyUsed.pop_back();
     }
-    this->populateRecentlyUsedMenu(0);
     this->saveRecentlyUsedItems();
+
+    // while this is not necessary, this overcomes a limitation of our testing
+    // framework where it doesn't trigger "aboutToShow" signal.
+    this->populateRecentlyUsedMenu();
   }
 }
 
 //-----------------------------------------------------------------------------
 void pqProxyGroupMenuManager::quickLaunch()
 {
-  if (pqPVApplicationCore::instance())
+  if (this->supportsQuickLaunch() && pqPVApplicationCore::instance())
   {
     pqPVApplicationCore::instance()->quickLaunch();
   }
@@ -800,21 +1010,6 @@ void pqProxyGroupMenuManager::lookForNewDefinitions()
       }
     }
   }
-
-  // Removing old definitions that don't exist anymore.
-  QSet<QPair<QString, QString> > setToRemove = this->Internal->Proxies.keys().toSet();
-  setToRemove.subtract(definitionSet);
-  QPair<QString, QString> key;
-  foreach (key, setToRemove)
-  {
-    // This extra test should be removed once the main definition has been updated
-    // with the Hints/ShowInMenu...
-    if (!pxdm->HasDefinition(key.first.toLocal8Bit().data(), key.second.toLocal8Bit().data()))
-    {
-      this->Internal->removeProxy(key.first, key.second);
-    }
-  }
-
   // Update the menu with the current definition
   this->populateMenu();
 }

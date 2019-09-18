@@ -32,32 +32,29 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkAppendRectilinearGrid : public vtkRect
 public:
   static vtkAppendRectilinearGrid* New();
   vtkTypeMacro(vtkAppendRectilinearGrid, vtkRectilinearGridAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
 protected:
   vtkAppendRectilinearGrid();
-  ~vtkAppendRectilinearGrid();
+  ~vtkAppendRectilinearGrid() override;
 
   // Propagate UPDATE_EXTENT up to the inputs.
-  virtual int RequestUpdateExtent(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestUpdateExtent(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   // Tell the output information about the data this filter will produce.
-  virtual int RequestInformation(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestInformation(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   // Perform actual execution.
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
 
   void CopyArray(
     vtkAbstractArray* outArray, const int* outExt, vtkAbstractArray* inArray, const int* inExt);
 
 private:
-  vtkAppendRectilinearGrid(const vtkAppendRectilinearGrid&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkAppendRectilinearGrid&) VTK_DELETE_FUNCTION;
+  vtkAppendRectilinearGrid(const vtkAppendRectilinearGrid&) = delete;
+  void operator=(const vtkAppendRectilinearGrid&) = delete;
 };
 
 #endif

@@ -46,7 +46,7 @@ class VTKPVSERVERMANAGERCORE_EXPORT vtkSMSelfGeneratingSourceProxy : public vtkS
 public:
   static vtkSMSelfGeneratingSourceProxy* New();
   vtkTypeMacro(vtkSMSelfGeneratingSourceProxy, vtkSMSourceProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   //@{
   /**
@@ -60,27 +60,27 @@ public:
   /**
    * Overridden to save information about extended definitions loaded.
    */
-  vtkPVXMLElement* SaveXMLState(vtkPVXMLElement* root, vtkSMPropertyIterator* iter) VTK_OVERRIDE;
+  vtkPVXMLElement* SaveXMLState(vtkPVXMLElement* root, vtkSMPropertyIterator* iter) override;
   using Superclass::SaveXMLState;
   //@}
 
   /**
    * Overridden to process extended definition XML in the state file.
    */
-  virtual int LoadXMLState(vtkPVXMLElement* element, vtkSMProxyLocator* locator) VTK_OVERRIDE;
+  int LoadXMLState(vtkPVXMLElement* element, vtkSMProxyLocator* locator) override;
 
   /**
    * Overridden to push extended definitions to the server side if not already pushed.
    */
-  virtual void CreateVTKObjects() VTK_OVERRIDE;
+  void CreateVTKObjects() override;
 
 protected:
   vtkSMSelfGeneratingSourceProxy();
-  ~vtkSMSelfGeneratingSourceProxy();
+  ~vtkSMSelfGeneratingSourceProxy() override;
 
 private:
-  vtkSMSelfGeneratingSourceProxy(const vtkSMSelfGeneratingSourceProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMSelfGeneratingSourceProxy&) VTK_DELETE_FUNCTION;
+  vtkSMSelfGeneratingSourceProxy(const vtkSMSelfGeneratingSourceProxy&) = delete;
+  void operator=(const vtkSMSelfGeneratingSourceProxy&) = delete;
 
   bool ExtendDefinitionOnSIProxy(vtkPVXMLElement* xml);
 

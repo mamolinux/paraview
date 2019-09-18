@@ -13,7 +13,12 @@
 
 =========================================================================*/
 /**
- * @class   vtkGridAxes3DActor
+ * @class vtkGridAxes3DActor
+ * @brief actor for a cube-axes like prop in the 3D view.
+ *
+ * vtkGridAxes3DActor is an alternate implementation for something like the
+ * vtkCubeAxesActor which can be used to render a 3D grid in a scene.
+ * It uses vtkGridAxes2DActor to render individual axes planes for the box.
  *
 */
 
@@ -37,12 +42,12 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkGridAxes3DActor : public vtkProp3D
 public:
   static vtkGridAxes3DActor* New();
   vtkTypeMacro(vtkGridAxes3DActor, vtkProp3D);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Shallow copy from another vtkGridAxes3DActor.
    */
-  virtual void ShallowCopy(vtkProp* prop) VTK_OVERRIDE;
+  void ShallowCopy(vtkProp* prop) override;
 
   //@{
   /**
@@ -127,7 +132,7 @@ public:
 
   //@{
   /**
-   * Turn off to not generate the markers for the tick positions. Which egdes
+   * Turn off to not generate the markers for the tick positions. Which edges
    * are rendered is defined by the TickMask.
    */
   void SetGenerateTicks(bool val);
@@ -235,7 +240,7 @@ public:
   /**
    * Returns the prop bounds.
    */
-  double* GetBounds() VTK_OVERRIDE;
+  double* GetBounds() override;
   using Superclass::GetBounds;
   //@}
 
@@ -249,18 +254,20 @@ public:
   /**
    * If true, the actor will always be rendered during the opaque pass.
    */
-  vtkSetMacro(ForceOpaque, bool) vtkGetMacro(ForceOpaque, bool) vtkBooleanMacro(ForceOpaque, bool)
-    //@}
+  vtkSetMacro(ForceOpaque, bool);
+  vtkGetMacro(ForceOpaque, bool);
+  vtkBooleanMacro(ForceOpaque, bool);
+  //@}
 
-    int RenderOpaqueGeometry(vtkViewport*) VTK_OVERRIDE;
-  int RenderTranslucentPolygonalGeometry(vtkViewport* viewport) VTK_OVERRIDE;
-  int RenderOverlay(vtkViewport* viewport) VTK_OVERRIDE;
-  int HasTranslucentPolygonalGeometry() VTK_OVERRIDE;
-  void ReleaseGraphicsResources(vtkWindow*) VTK_OVERRIDE;
+  int RenderOpaqueGeometry(vtkViewport*) override;
+  int RenderTranslucentPolygonalGeometry(vtkViewport* viewport) override;
+  int RenderOverlay(vtkViewport* viewport) override;
+  int HasTranslucentPolygonalGeometry() override;
+  void ReleaseGraphicsResources(vtkWindow*) override;
 
 protected:
   vtkGridAxes3DActor();
-  ~vtkGridAxes3DActor();
+  ~vtkGridAxes3DActor() override;
 
   virtual void Update(vtkViewport* viewport);
 
@@ -277,8 +284,8 @@ protected:
   bool ForceOpaque;
 
 private:
-  vtkGridAxes3DActor(const vtkGridAxes3DActor&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkGridAxes3DActor&) VTK_DELETE_FUNCTION;
+  vtkGridAxes3DActor(const vtkGridAxes3DActor&) = delete;
+  void operator=(const vtkGridAxes3DActor&) = delete;
 
   vtkMTimeType GetBoundsMTime;
 };

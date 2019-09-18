@@ -29,7 +29,7 @@ class VTKPVSERVERMANAGERDEFAULT_EXPORT vtkSMDirectoryProxy : public vtkSMProxy
 public:
   static vtkSMDirectoryProxy* New();
   vtkTypeMacro(vtkSMDirectoryProxy, vtkSMProxy);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Create directory.
@@ -54,13 +54,13 @@ public:
 
 protected:
   vtkSMDirectoryProxy();
-  ~vtkSMDirectoryProxy();
+  ~vtkSMDirectoryProxy() override;
 
   bool CallDirectoryMethod(const char* method, const char* path, const char* secondaryPath = NULL);
 
 private:
-  vtkSMDirectoryProxy(const vtkSMDirectoryProxy&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSMDirectoryProxy&) VTK_DELETE_FUNCTION;
+  vtkSMDirectoryProxy(const vtkSMDirectoryProxy&) = delete;
+  void operator=(const vtkSMDirectoryProxy&) = delete;
 };
 
 #endif

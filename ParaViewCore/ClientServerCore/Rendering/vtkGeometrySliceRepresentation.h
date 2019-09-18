@@ -33,10 +33,10 @@ class VTKPVCLIENTSERVERCORERENDERING_EXPORT vtkGeometrySliceRepresentation
 public:
   static vtkGeometrySliceRepresentation* New();
   vtkTypeMacro(vtkGeometrySliceRepresentation, vtkGeometryRepresentation);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  virtual int ProcessViewRequest(vtkInformationRequestKey* request_type, vtkInformation* inInfo,
-    vtkInformation* outInfo) VTK_OVERRIDE;
+  int ProcessViewRequest(vtkInformationRequestKey* request_type, vtkInformation* inInfo,
+    vtkInformation* outInfo) override;
 
   enum
   {
@@ -58,18 +58,18 @@ public:
 
 protected:
   vtkGeometrySliceRepresentation();
-  ~vtkGeometrySliceRepresentation();
+  ~vtkGeometrySliceRepresentation() override;
 
-  virtual void SetupDefaults() VTK_OVERRIDE;
-  virtual int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
-    vtkInformationVector* outputVector) VTK_OVERRIDE;
+  void SetupDefaults() override;
+  int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
-  virtual bool AddToView(vtkView* view) VTK_OVERRIDE;
-  virtual bool RemoveFromView(vtkView* view) VTK_OVERRIDE;
+  bool AddToView(vtkView* view) override;
+  bool RemoveFromView(vtkView* view) override;
 
 private:
-  vtkGeometrySliceRepresentation(const vtkGeometrySliceRepresentation&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkGeometrySliceRepresentation&) VTK_DELETE_FUNCTION;
+  vtkGeometrySliceRepresentation(const vtkGeometrySliceRepresentation&) = delete;
+  void operator=(const vtkGeometrySliceRepresentation&) = delete;
 
   class vtkInternals;
   vtkInternals* Internals;

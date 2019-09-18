@@ -33,7 +33,7 @@ class VTKPVVTKEXTENSIONSDEFAULT_EXPORT vtkVRMLSource : public vtkMultiBlockDataS
 {
 public:
   vtkTypeMacro(vtkVRMLSource, vtkMultiBlockDataSetAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
   static vtkVRMLSource* New();
 
   //@{
@@ -46,7 +46,7 @@ public:
 
   //@{
   /**
-   * Descided whether to generate color arrays or not.
+   * Decided whether to generate color arrays or not.
    */
   vtkSetMacro(Color, int);
   vtkGetMacro(Color, int);
@@ -67,9 +67,9 @@ public:
 
 protected:
   vtkVRMLSource();
-  ~vtkVRMLSource();
+  ~vtkVRMLSource() override;
 
-  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   void InitializeImporter();
   void CopyImporterToOutputs(vtkMultiBlockDataSet*);
@@ -80,8 +80,8 @@ protected:
   int Append;
 
 private:
-  vtkVRMLSource(const vtkVRMLSource&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkVRMLSource&) VTK_DELETE_FUNCTION;
+  vtkVRMLSource(const vtkVRMLSource&) = delete;
+  void operator=(const vtkVRMLSource&) = delete;
 };
 
 #endif

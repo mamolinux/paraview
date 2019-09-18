@@ -39,7 +39,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqCoreUtilities.h"
 #include "pqDoubleRangeWidget.h"
-#include "pqHighlightablePushButton.h"
+#include "pqHighlightableToolButton.h"
 #include "pqLineEdit.h"
 #include "pqListPropertyWidget.h"
 #include "pqPropertiesPanel.h"
@@ -66,9 +66,7 @@ pqFileNamePropertyWidget::pqFileNamePropertyWidget(
   }
 
   // find the domain
-  vtkSmartPointer<vtkSMInputFileNameDomain> domain =
-    vtkSMInputFileNameDomain::SafeDownCast(svp->FindDomain("vtkSMInputFileNameDomain"));
-
+  vtkSmartPointer<vtkSMInputFileNameDomain> domain = svp->FindDomain<vtkSMInputFileNameDomain>();
   if (!domain)
   {
     domain = vtkSmartPointer<vtkSMInputFileNameDomain>::New();
@@ -86,18 +84,14 @@ pqFileNamePropertyWidget::pqFileNamePropertyWidget(
 
   layoutLocal->addWidget(lineEdit);
 
-  PV_DEBUG_PANELS() << "LineEdit for a "
-                    << "StringVectorProperty with a InputFileNameDomain ("
-                    << pqPropertyWidget::getXMLName(vtkSMInputFileNameDomain::SafeDownCast(domain))
-                    << ") ";
-
-  PV_DEBUG_PANELS() << "Adding \"Reset\" button since the domain is dynamically allocated";
-
   // add a "reset" button.
-  pqHighlightablePushButton* resetButton = new pqHighlightablePushButton(this);
+  pqHighlightableToolButton* resetButton = new pqHighlightableToolButton(this);
   resetButton->setObjectName("Reset");
-  resetButton->setToolTip("Reset using current data values");
-  resetButton->setIcon(resetButton->style()->standardIcon(QStyle::SP_BrowserReload));
+  QAction* resetActn = new QAction(resetButton);
+  resetActn->setToolTip("Reset using current data values");
+  resetActn->setIcon(resetButton->style()->standardIcon(QStyle::SP_BrowserReload));
+  resetButton->addAction(resetActn);
+  resetButton->setDefaultAction(resetActn);
 
   pqCoreUtilities::connect(
     svp, vtkCommand::DomainModifiedEvent, this, SIGNAL(highlightResetButton()));
@@ -128,8 +122,7 @@ void pqFileNamePropertyWidget::resetButtonClicked()
   vtkSMProperty* smproperty = this->property();
 
   const char* fileName = "";
-  if (vtkSMInputFileNameDomain* domain =
-        vtkSMInputFileNameDomain::SafeDownCast(smproperty->GetDomain("filename")))
+  if (auto domain = smproperty->FindDomain<vtkSMInputFileNameDomain>())
   {
     if (domain->GetFileName() != "")
     {

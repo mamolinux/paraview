@@ -54,7 +54,7 @@ class PQCOMPONENTS_EXPORT pqAnimationViewWidget : public QWidget
 
 public:
   pqAnimationViewWidget(QWidget* parent = 0);
-  virtual ~pqAnimationViewWidget();
+  ~pqAnimationViewWidget() override;
 
 public slots:
 
@@ -131,6 +131,8 @@ protected slots:
   // called when the user accepts the change data proxy dialog
   // when configuring the follow-data animation
   void changeDataProxyDialogAccepted();
+
+  void generalSettingsChanged();
 
 private:
   Q_DISABLE_COPY(pqAnimationViewWidget)

@@ -17,7 +17,9 @@
  * @brief   InformationOnly property
  *
  * SIProperty that deals with ArraySelection object
-*/
+ * vtkSIDataArraySelectionProperty is recommended instead of
+ * vtkSIArraySelectionProperty.
+ */
 
 #ifndef vtkSIArraySelectionProperty_h
 #define vtkSIArraySelectionProperty_h
@@ -30,22 +32,22 @@ class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSIArraySelectionProperty : public 
 public:
   static vtkSIArraySelectionProperty* New();
   vtkTypeMacro(vtkSIArraySelectionProperty, vtkSIProperty);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
 protected:
   vtkSIArraySelectionProperty();
-  ~vtkSIArraySelectionProperty();
+  ~vtkSIArraySelectionProperty() override;
 
   friend class vtkSIProxy;
 
   /**
    * Pull the current state of the underneath implementation
    */
-  virtual bool Pull(vtkSMMessage*) VTK_OVERRIDE;
+  bool Pull(vtkSMMessage*) override;
 
 private:
-  vtkSIArraySelectionProperty(const vtkSIArraySelectionProperty&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSIArraySelectionProperty&) VTK_DELETE_FUNCTION;
+  vtkSIArraySelectionProperty(const vtkSIArraySelectionProperty&) = delete;
+  void operator=(const vtkSIArraySelectionProperty&) = delete;
 };
 
 #endif

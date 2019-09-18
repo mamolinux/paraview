@@ -34,6 +34,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "pqPropertyWidget.h"
 
+class vtkPVXMLElement;
 class vtkSMPropertyGroup;
 
 class PQCOMPONENTS_EXPORT pqArrayStatusPropertyWidget : public pqPropertyWidget
@@ -44,7 +45,7 @@ class PQCOMPONENTS_EXPORT pqArrayStatusPropertyWidget : public pqPropertyWidget
 public:
   pqArrayStatusPropertyWidget(vtkSMProxy* proxy, vtkSMPropertyGroup* group, QWidget* parent = 0);
   pqArrayStatusPropertyWidget(vtkSMProxy* proxy, vtkSMProperty* property, QWidget* parent = 0);
-  virtual ~pqArrayStatusPropertyWidget();
+  ~pqArrayStatusPropertyWidget() override;
 
   virtual bool showLabel() const { return false; }
 

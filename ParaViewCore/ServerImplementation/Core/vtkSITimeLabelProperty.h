@@ -29,22 +29,22 @@ class VTKPVSERVERIMPLEMENTATIONCORE_EXPORT vtkSITimeLabelProperty : public vtkSI
 public:
   static vtkSITimeLabelProperty* New();
   vtkTypeMacro(vtkSITimeLabelProperty, vtkSIProperty);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
 protected:
   vtkSITimeLabelProperty();
-  ~vtkSITimeLabelProperty();
+  ~vtkSITimeLabelProperty() override;
 
   friend class vtkSIProxy;
 
   /**
    * Pull the current state of the underneath implementation
    */
-  virtual bool Pull(vtkSMMessage*) VTK_OVERRIDE;
+  bool Pull(vtkSMMessage*) override;
 
 private:
-  vtkSITimeLabelProperty(const vtkSITimeLabelProperty&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkSITimeLabelProperty&) VTK_DELETE_FUNCTION;
+  vtkSITimeLabelProperty(const vtkSITimeLabelProperty&) = delete;
+  void operator=(const vtkSITimeLabelProperty&) = delete;
 };
 
 #endif

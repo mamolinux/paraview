@@ -53,27 +53,27 @@ import paraview, re, os, os.path, types, sys, atexit
 from paraview import vtk
 from paraview import _backwardscompatibilityhelper as _bc
 
-from vtk.vtkPVServerImplementationCore import *
-from vtk.vtkPVClientServerCoreCore import *
-from vtk.vtkPVServerManagerCore import *
+from paraview.modules.vtkPVServerImplementationCore import *
+from paraview.modules.vtkPVClientServerCoreCore import *
+from paraview.modules.vtkPVServerManagerCore import *
 
 try:
-  from vtk.vtkPVServerManagerDefault import *
+  from paraview.modules.vtkPVServerManagerDefault import *
 except:
   paraview.print_error("Error: Cannot import vtkPVServerManagerDefault")
 try:
-  from vtk.vtkPVServerManagerRendering import *
+  from paraview.modules.vtkPVServerManagerRendering import *
 except:
   paraview.print_error("Error: Cannot import vtkPVServerManagerRendering")
 try:
-  from vtk.vtkPVServerManagerApplication import *
+  from paraview.modules.vtkPVServerManagerApplication import *
 except:
   paraview.print_error("Error: Cannot import vtkPVServerManagerApplication")
 try:
-  from vtk.vtkPVAnimation import *
+  from paraview.modules.vtkPVAnimation import *
 except:
   paraview.print_error("Error: Cannot import vtkPVAnimation")
-from vtk.vtkPVCommon import *
+from paraview.modules.vtkPVCore import *
 
 def _wrap_property(proxy, smproperty):
     """ Internal function.
@@ -83,40 +83,36 @@ def _wrap_property(proxy, smproperty):
     property = None
     if paraview.compatibility.GetVersion() >= 3.5 and \
       smproperty.IsA("vtkSMStringVectorProperty"):
-        al = smproperty.GetDomain("array_list")
-        if  al and al.IsA("vtkSMArraySelectionDomain") and \
-            smproperty.GetRepeatable():
+        arraySelectionDomain = smproperty.FindDomain("vtkSMArraySelectionDomain")
+        chartSeriesSelectionDomain = smproperty.FindDomain("vtkSMChartSeriesSelectionDomain")
+        subsetInclusionLatticeDomain = smproperty.FindDomain("vtkSMSubsetInclusionLatticeDomain")
+        arrayListDomain = smproperty.FindDomain("vtkSMArrayListDomain")
+        fileListDomain = smproperty.FindDomain("vtkSMFileListDomain")
+        stringListDomain = smproperty.FindDomain("vtkSMStringListDomain")
+        if arraySelectionDomain and smproperty.GetRepeatable():
             property = ArrayListProperty(proxy, smproperty)
-        elif  al and al.IsA("vtkSMChartSeriesSelectionDomain") and \
-            smproperty.GetRepeatable() and al.GetDefaultMode() == 1:
+        elif chartSeriesSelectionDomain and smproperty.GetRepeatable() and \
+          chartSeriesSelectionDomain.GetDefaultMode() == 1:
             property = ArrayListProperty(proxy, smproperty)
-        elif al and al.IsA("vtkSMArrayListDomain") and \
-            smproperty.GetRepeatable():
+        elif subsetInclusionLatticeDomain and smproperty.GetRepeatable():
+            property = SubsetInclusionLatticeProperty(proxy, smproperty)
+        elif arrayListDomain and smproperty.GetRepeatable():
             # if it is repeatable, then it is not a single array selection... and if it happens
             # to have 5 elements in the repeatable proxy, avoid an exception by testing this case
             # first.
             property = VectorProperty(proxy, smproperty)
-        elif al and al.IsA("vtkSMArrayListDomain") and smproperty.GetNumberOfElements() == 5:
+        elif arrayListDomain and smproperty.GetNumberOfElements() == 5:
             property = ArraySelectionProperty(proxy, smproperty)
+        elif fileListDomain and fileListDomain.GetIsOptional() == 0:
+            # Refer to BUG #9710 to see why optional domains need to be ignored.
+            property = FileNameProperty(proxy, smproperty)
+        elif stringListDomain:
+            property = StringListProperty(proxy, smproperty)
         else:
-            iter = smproperty.NewDomainIterator()
-            isFileName = False
-            while not iter.IsAtEnd():
-                # Refer to BUG #9710 to see why optional domains need to be
-                # ignored.
-                if iter.GetDomain().IsA("vtkSMFileListDomain") and \
-                  iter.GetDomain().GetIsOptional() == 0 :
-                    isFileName = True
-                    break
-                iter.Next()
-            iter.UnRegister(None)
-            if isFileName:
-                property = FileNameProperty(proxy, smproperty)
-            else:
-                property = VectorProperty(proxy, smproperty)
+            property = VectorProperty(proxy, smproperty)
     elif smproperty.IsA("vtkSMVectorProperty"):
         if smproperty.IsA("vtkSMIntVectorProperty") and \
-          (smproperty.GetDomain("enum") or smproperty.GetDomain("comps")):
+          smproperty.FindDomain("vtkSMEnumerationDomain"):
             property = EnumerationProperty(proxy, smproperty)
         else:
             property = VectorProperty(proxy, smproperty)
@@ -132,7 +128,7 @@ def _wrap_property(proxy, smproperty):
 
 class ParaViewPipelineController(object):
     """ParaViewPipelineController wraps vtkSMParaViewPipelineController class
-    to manage conversion of arguments passed around from Pyhton Proxy objects to
+    to manage conversion of arguments passed around from Python Proxy objects to
     vtkSMProxy instances are vice-versa."""
     def __init__(self):
         """Constructor. Creates a new instance of
@@ -178,29 +174,28 @@ class Proxy(object):
 
        proxy.Foo = (1,2)
 
-    or
+    or::
 
        proxy.Foo.SetData((1,2))
 
-    or
+    or::
 
        proxy.Foo[0:2] = (1,2)
 
     For more information, see the documentation of the property which
-    you can obtain with
-    help(proxy.Foo).
+    you can obtain with::
+
+      help(proxy.Foo).
 
     This class also provides an iterator which can be used to iterate
-    over all properties.
-    eg::
+    over all properties, e.g.::
 
         proxy = Proxy(proxy=smproxy)
         for property in proxy:
             print (property)
 
-
     For advanced users:
-    This is a python class that wraps a vtkSMProxy.. Makes it easier to
+    This is a python class that wraps a vtkSMProxy. Makes it easier to
     set/get properties.
     Instead of::
 
@@ -211,11 +206,11 @@ class Proxy(object):
 
         proxy.Foo = (1,2)
 
-    or
+    or::
 
         proxy.Foo.SetData((1,2))
 
-    or
+    or::
 
         proxy.Foo[0:2] = (1,2)
 
@@ -227,22 +222,26 @@ class Proxy(object):
 
         proxy.Foo.GetData()[0]
 
-    or
+    or::
 
         proxy.Foo[0]
 
-    For proxy properties, you can use append:
-     proxy.GetProperty("Bar").AddProxy(foo)
-    you can do:
-     proxy.Bar.append(foo)
-    Properties support most of the list API. See VectorProperty and
-    ProxyProperty documentation for details.
+    For proxy properties, you can use append::
+
+        proxy.GetProperty("Bar").AddProxy(foo)
+
+    you can do::
+
+        proxy.Bar.append(foo)
+
+    Properties support most of the list API. See ``VectorProperty`` and
+    ``ProxyProperty`` documentation for details.
 
     Please note that some of the methods accessible through the Proxy
-    class are not listed by help() because the Proxy objects forward
+    class are not listed by ``help()`` because the ``Proxy`` objects forward
     unresolved attributes to the underlying object. To get the full list,
-    see also dir(proxy.SMProxy). See also the doxygen based documentation
-    of the vtkSMProxy C++ class.
+    see also ``dir(proxy.SMProxy)``. See also the doxygen based documentation
+    of the ``vtkSMProxy`` C++ class.
     """
 
     def __init__(self, **args):
@@ -256,11 +255,11 @@ class Proxy(object):
         self.add_attribute('_Proxy__Properties', {})
         self.add_attribute('_Proxy__LastAttrName', None)
         self.add_attribute('SMProxy', None)
-        self.add_attribute('Port', 0)
-
         if 'port' in args:
-            self.Port = args['port']
+            self.add_attribute('Port', args['port'])
             del args['port']
+        else:
+            self.add_attribute('Port', 0)
 
         update = True
         if 'no_update' in args:
@@ -453,7 +452,16 @@ class Proxy(object):
                     "to add this attribute.")
         else:
             paraview.print_debug_info(name)
-            setter(self, value)
+            try:
+                setter(self, value)
+            except ValueError:
+                # Let the backwards compatibility helper try to handle this
+                try:
+                    _bc.setattr_fix_value(self, name, value, setter)
+                except _bc.Continue:
+                    pass
+                except ValueError:
+                    raise ValueError("%s is not a valid value for attribute %s." % (value, name))
 
     def __getattr__(self, name):
         """With the exception of a few overloaded methods,
@@ -470,9 +478,6 @@ class Proxy(object):
 
         try:
             return _bc.getattr(self, name)
-        except _bc.NotSupportedException:
-            # we fall through and let getattr() raise the appropriate exception.
-            pass
         except _bc.Continue:
             pass
         # If not a property, see if SMProxy has the method
@@ -559,7 +564,6 @@ class SourceProxy(Proxy):
     CellData = property(GetCellDataInformation, None, None, "Returns cell data information")
     FieldData = property(GetFieldDataInformation, None, None, "Returns field data information")
 
-
 class ExodusIIReaderProxy(SourceProxy):
     """Special class to define convenience functions for array
     selection."""
@@ -590,7 +594,7 @@ class ViewLayoutProxy(Proxy):
     def SplitViewHorizontal(self, view, fraction=0.5):
         """Split the cell containing the specified view horizontally.
         If no fraction is specified, the frame is split into equal parts.
-        On success returns a positve number that identifying the new cell
+        On success returns a positive number that identifying the new cell
         location that can be used to assign view to, or split further.
         Return -1 on failure."""
         location = self.GetViewLocation(view)
@@ -604,7 +608,7 @@ class ViewLayoutProxy(Proxy):
         """Split the cell containing the specified view horizontally.
         If no view is specified, active view is used.
         If no fraction is specified, the frame is split into equal parts.
-        On success returns a positve number that identifying the new cell
+        On success returns a positive number that identifying the new cell
         location that can be used to assign view to, or split further.
         Return -1 on failure."""
         location = self.GetViewLocation(view)
@@ -664,13 +668,14 @@ class Property(object):
             else:
                 repr = "None"
         else:
+            # this happens for command properties i.e. ones that do not store
+            # any state. For those, we use this alternate representation.
             repr = "Property name= "
             name = self.Proxy.GetPropertyName(self.SMProperty)
             if name:
                 repr += name
             else:
                 repr += "Unknown"
-
         return repr
 
     def __call__(self):
@@ -790,6 +795,8 @@ class VectorProperty(Property):
     def SetData(self, values):
         """Allows setting of all values at once. Requires a single value or
         a iterable object."""
+        if self.SMProperty.GetInformationOnly() != 0:
+          raise RuntimeError("Cannot set an InformationOnly property!")
         # Python3: str now has attr "__iter__", test separately
         if (not hasattr(values, "__iter__")) or (type(values) == type("")):
             values = (values,)
@@ -863,7 +870,8 @@ class DoubleMapProperty(Property):
 
     def SetData(self, elements):
         """Sets all the elements at once."""
-
+        if self.SMProperty.GetInformationOnly() != 0:
+          raise RuntimeError("Cannot set an InformationOnly property!")
         # first clear existing data
         self.Clear()
 
@@ -886,39 +894,35 @@ class EnumerationProperty(VectorProperty):
         """Returns the text for the given element if available. Returns
         the numerical values otherwise."""
         val = self.SMProperty.GetElement(index)
-        domain = self.SMProperty.GetDomain("enum")
-        if not domain:
-          domain = self.SMProperty.GetDomain("comps")
-        for i in range(domain.GetNumberOfEntries()):
-            if domain.GetEntryValue(i) == val:
-                return domain.GetEntryText(i)
+        domain = self.SMProperty.FindDomain("vtkSMEnumerationDomain")
+        if domain:
+            for i in range(domain.GetNumberOfEntries()):
+                if domain.GetEntryValue(i) == val:
+                    return domain.GetEntryText(i)
         return val
 
     def ConvertValue(self, value):
         """Converts value to type suitable for vtSMProperty::SetElement()"""
         if type(value) == str:
-            domain = self.SMProperty.GetDomain("enum")
-            if not domain:
-              domain = self.SMProperty.GetDomain("comps")
-            if domain.HasEntryText(value):
-                return domain.GetEntryValueForText(value)
-            else:
-                raise ValueError("%s is not a valid value." % value)
+            domain = self.SMProperty.FindDomain("vtkSMEnumerationDomain")
+            if domain:
+                if domain.HasEntryText(value):
+                    return domain.GetEntryValueForText(value)
+                else:
+                    raise ValueError("%s is not a valid value." % value)
         return VectorProperty.ConvertValue(self, value)
 
     def GetAvailable(self):
-        "Returns the list of available values for the property."
+        "Returns the list of available values for the property, if an enumeration domain is available."
         retVal = []
-        domain = self.SMProperty.GetDomain("enum")
-        if not domain:
-          domain = self.SMProperty.GetDomain("comps")
-        for i in range(domain.GetNumberOfEntries()):
-            retVal.append(domain.GetEntryText(i))
+        domain = self.SMProperty.FindDomain("vtkSMEnumerationDomain")
+        if domain:
+            for i in range(domain.GetNumberOfEntries()):
+                retVal.append(domain.GetEntryText(i))
         return retVal
 
     Available = property(GetAvailable, None, None, \
         "This read-only property contains the list of values that can be applied to this property.")
-
 
 class FileNameProperty(VectorProperty):
     """Property to set/get one or more file names.
@@ -976,6 +980,8 @@ class ArraySelectionProperty(VectorProperty):
     def SetData(self, values):
         """Allows setting of all values at once. Requires a single value,
         a tuple or list."""
+        if self.SMProperty.GetInformationOnly() != 0:
+          raise RuntimeError("Cannot set an InformationOnly property!")
         if not values:
             # if values is None or empty list, we are resetting the selection.
             self.SMProperty.SetElement(4, "")
@@ -1013,6 +1019,22 @@ class ArraySelectionProperty(VectorProperty):
                 self.SMProperty.SetElement(i, '0')
         self.SMProperty.ResetToDomainDefaults(False)
 
+class StringListProperty(VectorProperty):
+    """Property to set/get the a string with a string list domain.
+    This property provides an interface to get available strings."""
+
+    def GetAvailable(self):
+        "Returns the list of string values available for the property."
+        retVal = []
+        domain = self.SMProperty.FindDomain("vtkSMStringListDomain")
+        if domain:
+            for i in range(domain.GetNumberOfStrings()):
+                retVal.append(domain.GetString(i))
+        return retVal
+
+    Available = property(GetAvailable, None, None, \
+        "This read-only property contains the list of values that can be applied to this property.")
+
 class ArrayListProperty(VectorProperty):
     """This property provides a simpler interface for selecting arrays.
     Simply assign a list of arrays that should be loaded by the reader.
@@ -1024,10 +1046,13 @@ class ArrayListProperty(VectorProperty):
 
     def GetAvailable(self):
         "Returns the list of available arrays"
-        dm = self.GetDomain("array_list")
+        dm = self.SMProperty.FindDomain("vtkSMArraySelectionDomain")
+        if not dm:
+            dm = self.SMProperty.FindDomain("vtkSMChartSeriesSelectionDomain")
         retVal = []
-        for i in range(dm.GetNumberOfStrings()):
-            retVal.append(dm.GetString(i))
+        if dm:
+            for i in range(dm.GetNumberOfStrings()):
+                retVal.append(dm.GetString(i))
         return retVal
 
     Available = property(GetAvailable, None, None, \
@@ -1080,6 +1105,8 @@ class ArrayListProperty(VectorProperty):
     def SetData(self, values):
         """Allows setting of all values at once. Requires a single value,
         a tuple or list."""
+        if self.SMProperty.GetInformationOnly() != 0:
+          raise RuntimeError("Cannot set an InformationOnly property!")
         # Clean up first
         iup = self.SMProperty.GetImmediateUpdate()
         self.SMProperty.SetImmediateUpdate(False)
@@ -1095,7 +1122,7 @@ class ArrayListProperty(VectorProperty):
         # so that values passed in will take precedence.
         # This is needed for backward compatibility of the
         # property ElementBlocks for vtkExodusIIReader.
-        # If you attemp to change this, please verify that
+        # If you attempt to change this, please verify that
         # python state files for opening old .ex2 file (<=3.14) still works.
         for array in self.Available:
             if not values.__contains__(array):
@@ -1106,7 +1133,6 @@ class ArrayListProperty(VectorProperty):
             val = self.ConvertValue(values[i])
             fullvalues.append(val)
             fullvalues.append('1')
-
 
         i = 0
         for value in fullvalues:
@@ -1127,6 +1153,13 @@ class ArrayListProperty(VectorProperty):
             if self.GetElement(i+1) != '0':
                 self.__arrays.append(self.GetElement(i))
         return list(self.__arrays)
+
+class SubsetInclusionLatticeProperty(ArrayListProperty):
+    """This property provides a simpler interface for selecting blocks on a
+    property with a `vtkSMSubsetInclusionLatticeDomain`."""
+    # currently, there's nothing more here. eventually, we'll add support to
+    # forward select/deselect requests to a vtkSubsetInclusionLattice instance.
+    pass
 
 class ProxyProperty(Property):
     """A ProxyProperty provides access to one or more proxies. You can use
@@ -1154,10 +1187,8 @@ class ProxyProperty(Property):
         Property.__init__(self, proxy, smproperty)
         # Check to see if there is a proxy list domain and, if so,
         # initialize ourself. (Should this go in ProxyProperty?)
-        listdomain = self.GetDomain('proxy_list')
+        listdomain = self.FindDomain("vtkSMProxyListDomain")
         if listdomain:
-            if listdomain.GetClassName() != 'vtkSMProxyListDomain':
-                raise ValueError ("Found a 'proxy_list' domain on an InputProperty that is not a ProxyListDomain.")
             pm = ProxyManager()
             group = "pq_helper_proxies." + proxy.GetGlobalIDAsString()
             if listdomain.GetNumberOfProxies() == 0:
@@ -1166,14 +1197,13 @@ class ProxyProperty(Property):
                     name = listdomain.GetProxyName(i)
                     iproxy = CreateProxy(igroup, name)
                     listdomain.AddProxy(iproxy)
-                    pm.RegisterProxy(group, proxy.GetPropertyName(smproperty), iproxy)
                 smproperty.ResetToDomainDefaults(False)
 
     def GetAvailable(self):
         """If this proxy has a list domain, then this function returns the
         strings you can use to select from the domain.  If there is no such
         list domain, the returned list is empty."""
-        listdomain = self.GetDomain('proxy_list')
+        listdomain = self.SMProperty.FindDomain("vtkSMProxyListDomain")
         retval = []
         if listdomain:
             for i in range(listdomain.GetNumberOfProxies()):
@@ -1195,7 +1225,7 @@ class ProxyProperty(Property):
         return self.SMProperty.GetNumberOfProxies()
 
     def remove(self, proxy):
-        """Removes the first occurence of the proxy from the property."""
+        """Removes the first occurrence of the proxy from the property."""
         self.SMProperty.RemoveProxy(proxy.SMProxy)
         self._UpdateProperty()
 
@@ -1274,13 +1304,17 @@ class ProxyProperty(Property):
     def SetData(self, values):
         """Allows setting of all values at once. Requires a single value,
         a tuple or list."""
+        if self.SMProperty.GetInformationOnly() != 0:
+          raise RuntimeError("Cannot set an InformationOnly property!")
         if isinstance(values, str):
             position = -1
             try:
                 position = self.Available.index(values)
             except:
                 raise ValueError (values + " is not a valid object in the domain.")
-            values = self.GetDomain('proxy_list').GetProxy(position)
+            listdomain = self.SMProperty.FindDomain("vtkSMProxyListDomain")
+            if listdomain:
+                values = listdomain.GetProxy(position)
         if not isinstance(values, tuple) and \
            not isinstance(values, list):
             values = (values,)
@@ -1382,7 +1416,6 @@ class InputProperty(ProxyProperty):
         for prop in iter:
             if isinstance(prop, ArraySelectionProperty):
                 prop.UpdateDefault()
-
 
 class DataInformation(object):
     """DataInformation is a contained for meta-data associated with an
@@ -1496,7 +1529,6 @@ class FieldDataInformationIterator(object):
         else:
             return ai
     __next__ = next # Python 3.X compatibility
-
 
 class FieldDataInformation(object):
     """Meta-data for a field of an output object (point data, cell data etc...).
@@ -1880,7 +1912,6 @@ class ProxyDefinitionIterator(object):
         """returns attributes from the vtkPVProxyDefinitionIterator."""
         return getattr(self.SMIterator, name)
 
-
 class ProxyIterator(object):
     """Wrapper for a vtkSMProxyIterator class to satisfy the
      python iterator protocol.
@@ -2041,36 +2072,47 @@ def LoadState(filename, connection=None):
             view.GetRenderWindow().SetSize(view.ViewSize[0], \
                                            view.ViewSize[1])
 
-def Connect(ds_host=None, ds_port=11111, rs_host=None, rs_port=22221):
+def Connect(ds_host=None, ds_port=11111, rs_host=None, rs_port=22221, timeout=60):
     """
     Use this function call to create a new session. On success,
     it returns a vtkSMSession object that abstracts the connection.
     Otherwise, it returns None.
+
     There are several ways in which this function can be called:
-    * When called with no arguments, it creates a new session
+
+    * When called with no hosts, it creates a new session
       to the built-in server on the client itself.
+
     * When called with ds_host and ds_port arguments, it
       attempts to connect to a server(data and render server on the same server)
       on the indicated host:port.
+
     * When called with ds_host, ds_port, rs_host, rs_port, it
       creates a new connection to the data server on ds_host:ds_port and to the
       render server on rs_host: rs_port.
+
+    * All these connection types support a timeout argument in second.
+      Default is 60. 0 means no retry, -1 means infinite retries.
     """
+    ret = True;
     if ds_host == None:
         session = vtkSMSession()
     elif rs_host == None:
         session = vtkSMSessionClient()
-        session.Connect("cs://%s:%d" % (ds_host, ds_port))
+        ret = session.Connect("cs://%s:%d" % (ds_host, ds_port), timeout)
     else:
         session = vtkSMSessionClient()
-        session.Connect("cdsrs://%s:%d/%s:%d" % (ds_host, ds_port, rs_host, rs_port))
-    id = vtkProcessModule.GetProcessModule().RegisterSession(session)
-    connection = GetConnectionFromId(id)
+        ret = session.Connect("cdsrs://%s:%d/%s:%d" % (ds_host, ds_port, rs_host, rs_port), timeout)
+    if ret:
+      id = vtkProcessModule.GetProcessModule().RegisterSession(session)
+      connection = GetConnectionFromId(id)
 
-    # This shouldn't be needed. However, it's needed for old Python scripts that
-    # directly import servermanager.py without simple.py
-    SetActiveConnection(connection)
-    return connection
+      # This shouldn't be needed. However, it's needed for old Python scripts that
+      # directly import servermanager.py without simple.py
+      SetActiveConnection(connection)
+      return connection
+    else:
+      return None
 
 def ReverseConnect(port=11111):
     """
@@ -2212,30 +2254,68 @@ def CreateRepresentation(aProxy, view, **extraArgs):
     view.Representations.append(proxy)
     return proxy
 
-class _ModuleLoader(object):
-    def find_module(self, fullname, path=None):
-        if vtkPVPythonModule.HasModule(fullname):
-            return self
-        else:
+if sys.version_info < (3, 3):
+    class ParaViewMetaPathFinder(object):
+        def find_module(self, fullname, path=None):
+            if vtkPVPythonModule.HasModule(fullname):
+                return self
             return None
-    def load_module(self, fullname):
-        import imp
-        moduleInfo = vtkPVPythonModule.GetModule(fullname)
-        if not moduleInfo:
-            raise ImportError
-        module = sys.modules.setdefault(fullname, imp.new_module(fullname))
-        module.__file__ = "<%s>" % moduleInfo.GetFullName()
-        module.__loader__ = self
-        if moduleInfo.GetIsPackage:
-            module.__path__ = moduleInfo.GetFullName()
-        code = compile(moduleInfo.GetSource(), module.__file__, 'exec')
-        exec (code in module.__dict__)
-        return module
+
+        def load_module(self, fullname):
+            try:
+                return sys.modules[fullname]
+            except KeyError:
+                pass
+
+            info = vtkPVPythonModule.GetModule(fullname)
+            if not info:
+                raise ImportError
+
+            import imp
+            module = imp.new_module(fullname)
+            module.__file__ = "<%s>" % fullname
+            module.__loader__ = self
+            if info.GetIsPackage():
+                module.__path__ = []
+                module.__package__ = fullname
+            else:
+                module.__package__ = fullname.rpartition('.')[0]
+
+            sys.modules[fullname] = module
+            try:
+                exec(info.GetSource(), module.__dict__)
+            except:
+                del sys.modules[fullname]
+                raise
+            return module
+else:
+    import importlib
+    class ParaViewMetaPathFinder(importlib.abc.MetaPathFinder):
+        def __init__(self):
+            self._loader = ParaViewLoader()
+
+        def find_spec(self, fullname, path, target=None):
+            info = vtkPVPythonModule.GetModule(fullname)
+            if info:
+                package = None
+                if info.GetIsPackage():
+                    package = fullname
+                return importlib.machinery.ModuleSpec(fullname, self._loader, is_package=package)
+            return None
+
+    class ParaViewLoader(importlib.abc.InspectLoader):
+        def _info(self, fullname):
+            return vtkPVPythonModule.GetModule(fullname)
+
+        def is_package(self, fullname):
+            return self._info(fullname).GetIsPackage()
+
+        def get_source(self, fullname):
+            return self._info(fullname).GetSource()
 
 def LoadXML(xmlstring):
     """DEPRECATED. Given a server manager XML as a string, parse and process it."""
     raise RuntimeError ("Deprecated. Use LoadPlugin(...) instead.")
-
 
 def LoadPlugin(filename,  remote=True, connection=None):
     """ Given a filename and a session (optional, otherwise uses
@@ -2253,13 +2333,12 @@ def LoadPlugin(filename,  remote=True, connection=None):
     else:
         status = plm.LoadLocalPlugin(filename)
 
-    # shouldn't the extension check happend before attempting to load the plugin?
+    # shouldn't the extension check happen before attempting to load the plugin?
     if not status:
         raise RuntimeError ("Problem loading plugin %s" % (filename))
     else:
         # we should never have to call this. The modules should update automatically.
         updateModules(connection.Modules)
-
 
 def Fetch(input, arg1=None, arg2=None, idx=0):
     """
@@ -2346,11 +2425,9 @@ def Fetch(input, arg1=None, arg2=None, idx=0):
     opc.UnRegister(None)
     return opc
 
-def AnimateReader(reader, view, filename=None):
+def AnimateReader(reader, view):
     """This is a utility function that, given a reader and a view
-    animates over all time steps of the reader. If the optional
-    filename is provided, a movie is created (type depends on the
-    extension of the filename."""
+    animates over all time steps of the reader."""
     if not reader:
         raise RuntimeError ("No reader was specified, cannot animate.")
     if not view:
@@ -2372,7 +2449,6 @@ def AnimateReader(reader, view, filename=None):
     if not view in tk.Views:
         tk.Views.append(view)
 
-
     # with 1 view
     scene.ViewModules = [view]
     # Update the reader to get the time information
@@ -2389,18 +2465,7 @@ def AnimateReader(reader, view, filename=None):
     cue.AnimatedProxy = view
     cue.AnimatedPropertyName = "ViewTime"
     scene.Cues = [cue]
-
-    if filename:
-        writer = vtkSMAnimationSceneImageWriter()
-        writer.SetFileName(filename)
-        writer.SetFrameRate(1)
-        writer.SetAnimationScene(scene.SMProxy)
-
-        # Now save the animation.
-        if not writer.Save():
-            raise RuntimeError ("Saving of animation failed!")
-    else:
-        scene.Play()
+    scene.Play()
     return scene
 
 def GetProgressPrintingIsEnabled():
@@ -2417,13 +2482,15 @@ def SetProgressPrintingEnabled(value):
     if value and not GetProgressPrintingIsEnabled():
         if paraview.fromGUI:
             raise RuntimeError("Printing progress in the GUI is not supported.")
-        progressObserverTag = vtkProcessModule.GetProcessModule().AddObserver(\
-            "ProgressEvent", _printProgress)
+        if ActiveConnection and ActiveConnection.Session:
+            progressObserverTag = ActiveConnection.Session.GetProgressHandler().AddObserver(
+                "ProgressEvent", _printProgress)
 
     # If value is false and progress printing is currently on...
     elif GetProgressPrintingIsEnabled():
-        vtkProcessModule.GetProcessModule().RemoveObserver(progressObserverTag)
-        progressObserverTag = None
+        if ActiveConnection and ActiveConnection.Session:
+            ActiveConnection.Session.GetProgressHandler().RemoveObserver(progressObserverTag)
+            progressObserverTag = None
 
 def ToggleProgressPrinting():
     """Turn on/off printing of progress.  See SetProgressPrintingEnabled."""
@@ -2444,6 +2511,10 @@ def _getPyProxy(smproxy, outputPort=0):
     first checks if there is already such an object by looking in the
     _pyproxies group and returns it if found. Otherwise, it creates a
     new one. Proxies register themselves in _pyproxies upon creation."""
+    if isinstance(smproxy, Proxy):
+        # if already a pyproxy, do nothing.
+        return smproxy
+
     if not smproxy:
         return None
     try:
@@ -2559,14 +2630,8 @@ def _printProgress(caller, event):
     global currentAlgorithm, currentProgress
 
     pm = vtkProcessModule.GetProcessModule()
-    progress = pm.GetLastProgress() / 10
-    # If we got a 100% as the first thing, ignore
-    # This is to get around the fact that some vtk
-    # algorithms report 100% more than once (which is
-    # a bug)
-    if not currentAlgorithm and progress == 10:
-        return
-    alg = pm.GetLastProgressName()
+    progress = caller.GetLastProgress()
+    alg = caller.GetLastProgressText()
     if alg != currentAlgorithm and alg:
         if currentAlgorithm:
             while currentProgress <= 10:
@@ -2637,13 +2702,15 @@ class PVModule(object):
 def _make_name_valid(name):
     return paraview.make_name_valid(name)
 
-def _createClass(groupName, proxyName, apxm=None):
+def _createClass(groupName, proxyName, apxm=None, prototype=None):
     """Defines a new class type for the proxy."""
-    global ActiveConnection
-    pxm = ProxyManager() if not apxm else apxm
-    proto = pxm.GetPrototypeProxy(groupName, proxyName)
+    if prototype is None:
+        pxm = ProxyManager() if not apxm else apxm
+        proto = pxm.GetPrototypeProxy(groupName, proxyName)
+    else:
+        proto = prototype
     if not proto:
-       paraview.print_error("Error while loading %s/%s %s"%(groupName, i['group'], proxyName))
+       paraview.print_error("Error while loading %s %s"%(groupName, proxyName))
        return None
     pname = proxyName
     if paraview.compatibility.GetVersion() >= 3.5 and proto.GetXMLLabel():
@@ -2659,8 +2726,8 @@ def _createClass(groupName, proxyName, apxm=None):
     for prop in iter:
         propName = iter.GetKey()
         if paraview.compatibility.GetVersion() >= 3.5:
-            if (prop.GetInformationOnly() and propName != "TimestepValues" ) \
-              or prop.GetIsInternal():
+            if (prop.GetInformationOnly() and propName != "TimestepValues" \
+              and prop.GetPanelVisibility() == "never") or prop.GetIsInternal():
                 continue
         names = [propName]
         if paraview.compatibility.GetVersion() >= 3.5:
@@ -2726,7 +2793,6 @@ def createModule(groupName, mdl=None):
             # Add it to the modules dictionary
             mdl.__dict__[pname] = cobj
     return mdl
-
 
 def __determineGroup(proxy):
     """Internal method"""
@@ -2825,6 +2891,22 @@ def UnRegister(proxy, **extraArgs):
     else:
         raise RuntimeError ("UnRegistration error.")
     return (registrationGroup, registrationName)
+
+def ResetSession():
+    """Reset the session in the active connection to its initial state."""
+    global ActiveConnection
+
+    # Simulate disconnect
+    pxm = ProxyManager()
+    session = ActiveConnection.Session
+
+    pxm.UnRegisterProxies()
+
+    pm = vtkProcessModule.GetProcessModule()
+    pm.UnRegisterSession(session)
+    id = pm.RegisterSession(session)
+    connection = GetConnectionFromId(id)
+    return connection
 
 def demo1():
     """This simple demonstration creates a sphere, renders it and delivers
@@ -2926,7 +3008,7 @@ def demo3():
     probes it with a line, delivers the result to the client using Fetch
     and plots it using pylab. This demo requires numpy and pylab installed.
     It returns a tuple of (data, render view)."""
-    import paraview.numpy_support
+    from vtkmodules.util import numpy_support
     import pylab
 
     if not ActiveConnection:
@@ -2971,7 +3053,7 @@ def demo3():
         # with a line
         line = sources.LineSource(Resolution=60)
     else:
-        probe = filters.ResampleWithDataset(Input=source)
+        probe = filters.ResampleWithDataset(SourceDataArrays=source)
         # with a line
         line = sources.Line(Resolution=60)
     # that spans the dataset
@@ -2989,7 +3071,7 @@ def demo3():
     # Now deliver it to the client. Remember, this is for small data.
     data = Fetch(probe)
     # Convert it to a numpy array
-    data = paraview.numpy_support.vtk_to_numpy(
+    data = numpy_support.vtk_to_numpy(
       data.GetPointData().GetArray("RTData"))
     # Plot it using matplotlib
     pylab.plot(data)
@@ -3011,7 +3093,6 @@ def demo4(fname="/Users/berk/Work/ParaViewData/Data/can.ex2"):
     c = view.GetActiveCamera()
     c.Elevation(95)
     return AnimateReader(reader, view)
-
 
 def demo5():
     """ Simple sphere animation"""
@@ -3072,7 +3153,7 @@ def GetAssociationAsString(val):
     raise RuntimeError ("invalid association type '%d'" % val)
 
 def GetAssociationFromString(val):
-    """Returns array association interger value from its string representation"""
+    """Returns array association integer value from its string representation"""
     global ASSOCIATIONS, _LEGACY_ASSOCIATIONS
     val = str(val).upper()
     try:
@@ -3128,9 +3209,8 @@ def SetActiveConnection(connection=None):
 # servermanager.Finalize() may also be needed to exit properly without
 # VTK_DEBUG_LEAKS reporting memory leaks.
 if not vtkProcessModule.GetProcessModule():
-    pvoptions = None
+    pvoptions = vtkPVOptions();
     if paraview.options.batch:
-      pvoptions = vtkPVOptions();
       pvoptions.SetProcessType(vtkPVOptions.PVBATCH)
       if paraview.options.symmetric:
         pvoptions.SetSymmetricMPIMode(True)
@@ -3148,6 +3228,8 @@ if not vtkProcessModule.GetProcessModule():
         pm.UnRegisterSession(sid)
 
     else:
+      pvoptions.SetProcessType(vtkPVOptions.PVCLIENT)
+      pvoptions.SetForceNoMPIInitOnClient(1)
       vtkInitializationHelper.Initialize(sys.executable,
           vtkProcessModule.PROCESS_CLIENT, pvoptions)
 
@@ -3166,9 +3248,8 @@ _pyproxies = {}
 # _createModules()
 
 # Set up our custom importer (if possible)
-loader = _ModuleLoader()
-sys.meta_path.append(loader)
-
+finder = ParaViewMetaPathFinder()
+sys.meta_path.append(finder)
 
 def __exposeActiveModules__():
     """Update servermanager submodules to point to the current
@@ -3190,7 +3271,7 @@ def GetConnectionFromId(id):
     return None
 
 def GetConnectionFromSession(session):
-    """Retuns the Connection object corresponding to a vtkSMSession instance."""
+    """Returns the Connection object corresponding to a vtkSMSession instance."""
     global Connections
     for connection in Connections:
         if connection.Session == session:
@@ -3205,7 +3286,6 @@ def GetConnectionFromSession(session):
         Connections.append(c)
         return c
     return None
-
 
 def __connectionCreatedCallback(obj, string):
     """Callback called when a new session is created."""

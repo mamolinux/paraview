@@ -35,7 +35,7 @@ class VTKPVANIMATION_EXPORT vtkCompositeAnimationPlayer : public vtkAnimationPla
 public:
   static vtkCompositeAnimationPlayer* New();
   vtkTypeMacro(vtkCompositeAnimationPlayer, vtkAnimationPlayer);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   enum Modes
   {
@@ -73,19 +73,19 @@ public:
 
 protected:
   vtkCompositeAnimationPlayer();
-  ~vtkCompositeAnimationPlayer();
+  ~vtkCompositeAnimationPlayer() override;
 
   //@{
   /**
    * Delegated to the active animation player.
    */
-  virtual void StartLoop(double starttime, double endtime, double* playbackWindow) VTK_OVERRIDE;
-  virtual void EndLoop() VTK_OVERRIDE;
-  virtual double GetNextTime(double currentime) VTK_OVERRIDE;
+  void StartLoop(double starttime, double endtime, double curtime, double* playbackWindow) override;
+  void EndLoop() override;
+  double GetNextTime(double currentime) override;
   //@}
 
-  virtual double GoToNext(double start, double end, double currenttime) VTK_OVERRIDE;
-  virtual double GoToPrevious(double start, double end, double currenttime) VTK_OVERRIDE;
+  double GoToNext(double start, double end, double currenttime) override;
+  double GoToPrevious(double start, double end, double currenttime) override;
 
   vtkAnimationPlayer* GetActivePlayer();
 
@@ -96,8 +96,8 @@ protected:
   int PlayMode;
 
 private:
-  vtkCompositeAnimationPlayer(const vtkCompositeAnimationPlayer&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkCompositeAnimationPlayer&) VTK_DELETE_FUNCTION;
+  vtkCompositeAnimationPlayer(const vtkCompositeAnimationPlayer&) = delete;
+  void operator=(const vtkCompositeAnimationPlayer&) = delete;
 
   class vtkInternal;
   vtkInternal* Internal;

@@ -37,38 +37,37 @@ class VTKPVVTKEXTENSIONSCORE_EXPORT vtkPVPostFilter : public vtkDataObjectAlgori
 public:
   static vtkPVPostFilter* New();
   vtkTypeMacro(vtkPVPostFilter, vtkDataObjectAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) VTK_OVERRIDE;
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * We need to override this method because the composite data pipeline
    * is not what we want. Instead we need the PVCompositeDataPipeline
    * so that we can figure out what we conversion(s) we need to do
    */
-  vtkExecutive* CreateDefaultExecutive() VTK_OVERRIDE;
+  vtkExecutive* CreateDefaultExecutive() override;
 
   static vtkStdString DefaultComponentName(int componentNumber, int componentCount);
 
 protected:
   vtkPVPostFilter();
-  ~vtkPVPostFilter();
+  ~vtkPVPostFilter() override;
 
-  virtual int FillInputPortInformation(int port, vtkInformation* info) VTK_OVERRIDE;
-  virtual int RequestDataObject(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
-  virtual int RequestData(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) VTK_OVERRIDE;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
+  int RequestDataObject(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   int DoAnyNeededConversions(vtkDataObject* output);
+  int DoAnyNeededConversions(vtkDataSet* dataset);
   int DoAnyNeededConversions(vtkDataSet* output, const char* requested_name, int fieldAssociation,
     const char* demangled_name, const char* demagled_component_name);
-  void CellDataToPointData(vtkDataSet* output);
-  void PointDataToCellData(vtkDataSet* output);
+  void CellDataToPointData(vtkDataSet* output, const char* name);
+  void PointDataToCellData(vtkDataSet* output, const char* name);
   int ExtractComponent(vtkDataSetAttributes* dsa, const char* requested_name,
     const char* demangled_name, const char* demagled_component_name);
 
 private:
-  vtkPVPostFilter(const vtkPVPostFilter&) VTK_DELETE_FUNCTION;
-  void operator=(const vtkPVPostFilter&) VTK_DELETE_FUNCTION;
+  vtkPVPostFilter(const vtkPVPostFilter&) = delete;
+  void operator=(const vtkPVPostFilter&) = delete;
 };
 
 #endif
