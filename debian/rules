@@ -5,7 +5,7 @@ DESTDIR = $(CURDIR)/debian/tmp
 UPSTREAM_VERSION = $(shell dpkg-parsechangelog | awk '/^Version:/ { sub("-[^-]*$$", "", $$2); print $$2}')
 
 %:
-	dh $@ --with python2
+	dh $@ --with python3
 
 export LD_LIBRARY_PATH+=:$(CURDIR)/debian/paraview/usr/lib/paraview
 export QT_SELECT=qt5
@@ -25,8 +25,9 @@ extra_flags += -Wno-dev \
 	-DCMAKE_SKIP_RPATH=OFF \
  	-DPARAVIEW_ENABLE_FFMPEG=ON \
 	-DPARAVIEW_ENABLE_WEB=OFF \
-	-DBUILD_SHARED_LIBS=ON \
+	-DPARAVIEW_BUILD_SHARED_LIBS=ON \
 	-DBUILD_TESTING=OFF \
+	-DVTK_SOURCE_DIR=$(CURDIR)/VTK \
 	-DVTK_USE_MPEG2_ENCODER=OFF \
  	-DVTK_USE_FFMPEG_ENCODER=ON \
 	-DVTK_USE_OGGTHEORA_ENCODER=ON \
