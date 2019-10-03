@@ -67,6 +67,13 @@ public:
    */
   void TerminateApp() override;
 
+  /**
+   * Run the event loop and return. This is provided so that you can
+   * implement your own event loop but yet use the vtk event handling as
+   * well.
+   */
+  void ProcessEvents() override;
+
   //@{
   /**
    * The BreakLoopFlag is checked in the Start() method.
@@ -181,6 +188,13 @@ public:
 protected:
   vtkXRenderWindowInteractor();
   ~vtkXRenderWindowInteractor() override;
+
+  /**
+   * Update the Size data member and set the associated RenderWindow's
+   * size but do not resize the XWindow.
+   */
+  void UpdateSizeNoXResize(int,int);
+
 
   //Using static here to avoid destroying context when many apps are open:
   static XtAppContext App;

@@ -21,6 +21,7 @@
 #include "vtkContextDevice2D.h"
 #include "vtkContextScene.h"
 #include "vtkContextView.h"
+#include "vtkRangeHandlesItem.h"
 #include "vtkRenderWindow.h"
 #include "vtkRenderWindowInteractor.h"
 #include "vtkRenderer.h"
@@ -57,17 +58,14 @@ int TestColorTransferFunction(int ,  char * [])
   controlPointsItem->SetUserBounds(0., 255., 0., 1.);
   chart->AddPlot(controlPointsItem);
 
+  vtkNew<vtkRangeHandlesItem> rangeHandlesItem;
+  rangeHandlesItem->SetColorTransferFunction(colorTransferFunction);
+  chart->AddPlot(rangeHandlesItem);
+
   // Finally render the scene and compare the image to a reference image
   view->GetRenderWindow()->SetMultiSamples(1);
-  if (view->GetContext()->GetDevice()->IsA("vtkOpenGLContextDevice2D"))
-  {
-    view->GetInteractor()->Initialize();
-    view->GetInteractor()->Start();
-  }
-  else
-  {
-    cout << "GL version 2 or higher is required." << endl;
-  }
+  view->GetInteractor()->Initialize();
+  view->GetInteractor()->Start();
 
   return EXIT_SUCCESS;
 }

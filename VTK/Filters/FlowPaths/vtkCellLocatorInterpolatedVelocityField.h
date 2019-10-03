@@ -77,22 +77,21 @@ public:
 
   //@{
   /**
-   * Get the prototype of the cell locator that is used for interpolating the
-   * velocity field during integration.
-   */
-  vtkGetObjectMacro( CellLocatorPrototype, vtkAbstractCellLocator );
-  //@}
-
-  /**
-   * Set a prototype of the cell locator that is used for interpolating the
-   * velocity field during integration.
+   * Set/Get the prototype of the cell locator that is used for interpolating
+   * the velocity field during integration. The prototype is used to
+   * instantiate locators for performing interpolation. By default, a
+   * vtkModifiedBSPTree is used - other classes such as vtkStaticCellLocator
+   * can be faster.
    */
   void SetCellLocatorPrototype( vtkAbstractCellLocator * prototype );
+  vtkGetObjectMacro( CellLocatorPrototype, vtkAbstractCellLocator );
+  //@}
 
   /**
    * Import parameters. Sub-classes can add more after chaining.
    */
   void CopyParameters( vtkAbstractInterpolatedVelocityField * from ) override;
+
   /**
    * Add a dataset coupled with a cell locator (of type vtkAbstractCellLocator)
    * for vector function evaluation. Note the use of a vtkAbstractCellLocator
@@ -102,6 +101,7 @@ public:
    */
   void AddDataSet( vtkDataSet * dataset ) override;
 
+  using Superclass::FunctionValues;
   /**
    * Evaluate the velocity field f at point (x, y, z).
    */

@@ -77,7 +77,7 @@ static const char *DepthTextureCompareFunctionAsString[8]=
 };
 
 // Mapping from Wrap values to OpenGL values
-#if GL_ES_VERSION_3_0 != 1
+#ifndef GL_ES_VERSION_3_0
   //--------------------------------------------------------------------------
   static GLint OpenGLWrap[4]=
   {
@@ -196,6 +196,7 @@ vtkTextureObject::vtkTextureObject()
 {
   this->Context = nullptr;
   this->Handle = 0;
+  this->OwnHandle = false;
   this->NumberOfDimensions = 0;
   this->Target = 0;
   this->Components = 0;
@@ -227,6 +228,7 @@ vtkTextureObject::vtkTextureObject()
   this->BorderColor[1] = 0.0f;
   this->BorderColor[2] = 0.0f;
   this->BorderColor[3] = 0.0f;
+  this->MaximumAnisotropicFiltering = 1.0;
   this->BufferObject = nullptr;
   this->UseSRGBColorSpace = false;
 
@@ -309,6 +311,21 @@ void vtkTextureObject::DestroyTexture()
   this->ResetFormatAndType();
 }
 
+void vtkTextureObject::AssignToExistingTexture(
+  unsigned int handle,
+  unsigned int target)
+{
+  if (this->Handle == handle && this->Target == target)
+  {
+    return;
+  }
+
+  this->Handle = handle;
+  this->Target = target;
+  this->OwnHandle = false;
+  this->Modified();
+}
+
 //----------------------------------------------------------------------------
 void vtkTextureObject::CreateTexture()
 {
@@ -321,6 +338,7 @@ void vtkTextureObject::CreateTexture()
   {
     GLuint tex=0;
     glGenTextures(1, &tex);
+    this->OwnHandle = true;
     vtkOpenGLCheckErrorMacro("failed at glGenTextures");
     this->Handle=tex;
 
@@ -414,8 +432,12 @@ void vtkTextureObject::ReleaseGraphicsResources(vtkWindow *win)
       vtkOpenGLRenderWindow::SafeDownCast(win);
     // you can commewnt out the next line to look for textures left active
     rwin->DeactivateTexture(this);
-    GLuint tex = this->Handle;
-    glDeleteTextures(1, &tex);
+    if (this->OwnHandle)
+    {
+      GLuint tex = this->Handle;
+      glDeleteTextures(1, &tex);
+      this->OwnHandle = false;
+    }
     this->Handle = 0;
     this->NumberOfDimensions = 0;
     this->Target =0;
@@ -535,7 +557,7 @@ void vtkTextureObject::SendParameters()
         GL_TEXTURE_MAG_FILTER,
         OpenGLMagFilter[this->MagnificationFilter]);
 
-#if GL_ES_VERSION_3_0 != 1
+#ifndef GL_ES_VERSION_3_0
   glTexParameterfv(this->Target, GL_TEXTURE_BORDER_COLOR, this->BorderColor);
 
   if(this->DepthTextureCompare)
@@ -551,6 +573,20 @@ void vtkTextureObject::SendParameters()
           this->Target,
           GL_TEXTURE_COMPARE_MODE,
           GL_NONE);
+  }
+#endif
+
+          // if mipmaps are requested also turn on anisotropic if available
+#ifdef GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT
+  if (GLEW_EXT_texture_filter_anisotropic)
+  {
+    float aniso = 0.0f;
+    glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &aniso);
+    if (aniso > this->MaximumAnisotropicFiltering)
+    {
+      aniso = this->MaximumAnisotropicFiltering;
+    }
+    glTexParameterf(this->Target, GL_TEXTURE_MAX_ANISOTROPY_EXT, aniso);
   }
 #endif
 
@@ -756,7 +792,7 @@ unsigned int vtkTextureObject::GetDefaultFormat(int vtktype, int numComps,
     return GL_DEPTH_COMPONENT;
   }
 
-#if GL_ES_VERSION_3_0 != 1
+#ifndef GL_ES_VERSION_3_0
   if(this->SupportsTextureInteger && shaderSupportsTextureInt
      && (vtktype==VTK_SIGNED_CHAR||vtktype==VTK_UNSIGNED_CHAR||
          vtktype==VTK_SHORT||vtktype==VTK_UNSIGNED_SHORT||vtktype==VTK_INT||
@@ -957,7 +993,7 @@ unsigned int vtkTextureObject::GetWrapRMode(int vtktype)
 }
 
 // 1D  textures are not supported in ES 2.0 or 3.0
-#if GL_ES_VERSION_3_0 != 1
+#ifndef GL_ES_VERSION_3_0
 
 //----------------------------------------------------------------------------
 bool vtkTextureObject::Create1D(int numComps,
@@ -1307,7 +1343,7 @@ bool vtkTextureObject::Create3D(unsigned int width, unsigned int height,
 }
 
 //----------------------------------------------------------------------------
-vtkPixelBufferObject* vtkTextureObject::Download()
+vtkPixelBufferObject* vtkTextureObject::Download(unsigned int target, unsigned int level)
 {
   assert(this->Context);
   assert(this->Handle);
@@ -1336,8 +1372,8 @@ vtkPixelBufferObject* vtkTextureObject::Download()
   pbo->Bind(vtkPixelBufferObject::PACKED_BUFFER);
   this->Bind();
 
-#if GL_ES_VERSION_3_0 != 1
-  glGetTexImage(this->Target, 0, this->Format, this->Type, BUFFER_OFFSET(0));
+#ifndef GL_ES_VERSION_3_0
+  glGetTexImage(target, level, this->Format, this->Type, BUFFER_OFFSET(0));
 #else
   // you can do something with glReadPixels and binding a texture as a FBO
   // I believe for ES 2.0
@@ -1350,6 +1386,12 @@ vtkPixelBufferObject* vtkTextureObject::Download()
   pbo->SetComponents(this->Components);
 
   return pbo;
+}
+
+//----------------------------------------------------------------------------
+vtkPixelBufferObject* vtkTextureObject::Download()
+{
+  return this->Download(this->Target, 0);
 }
 
 //----------------------------------------------------------------------------
@@ -1560,7 +1602,6 @@ bool vtkTextureObject::CreateDepthFromRaw(unsigned int width,
                                           void *raw)
 {
   assert("pre: context_exists" && this->GetContext()!=nullptr);
-  assert("pre: raw_exists" && raw!=nullptr);
 
   assert("pre: valid_internalFormat" && internalFormat>=0
          && internalFormat<NumberOfDepthFormats);
@@ -1629,6 +1670,61 @@ bool vtkTextureObject::AllocateDepth(unsigned int width, unsigned int height,
   {
     this->InternalFormat = OpenGLDepthInternalFormat[internalFormat];
   }
+
+  this->Width = width;
+  this->Height = height;
+  this->Depth = 1;
+  this->NumberOfDimensions = 2;
+  this->Components = 1;
+
+  this->Context->ActivateTexture(this);
+  this->CreateTexture();
+  this->Bind();
+
+#ifdef GL_TEXTURE_2D_MULTISAMPLE
+  if (this->Samples)
+  {
+    glTexImage2DMultisample(this->Target,
+      this->Samples,
+      static_cast<GLint>(this->InternalFormat),
+      static_cast<GLsizei>(this->Width),
+      static_cast<GLsizei>(this->Height),
+      GL_TRUE);
+  }
+  else
+#endif
+  {
+    glTexImage2D(this->Target,
+      0,
+      static_cast<GLint>(this->InternalFormat),
+      static_cast<GLsizei>(this->Width),
+      static_cast<GLsizei>(this->Height),
+      0,
+      this->Format,
+      this->Type,
+      nullptr);
+  }
+
+  vtkOpenGLCheckErrorMacro("failed at glTexImage2D");
+
+  this->Deactivate();
+  return true;
+}
+
+bool vtkTextureObject::AllocateDepthStencil(unsigned int width, unsigned int height)
+{
+  assert("pre: context_exists" && this->GetContext()!=nullptr);
+
+#ifdef GL_TEXTURE_2D_MULTISAMPLE
+  this->Target =
+    (this->Samples ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D);
+#else
+  this->Target = GL_TEXTURE_2D;
+#endif
+
+  this->Format = GL_DEPTH_STENCIL;
+  this->Type = GL_UNSIGNED_INT_24_8;
+  this->InternalFormat = GL_DEPTH24_STENCIL8;
 
   this->Width = width;
   this->Height = height;

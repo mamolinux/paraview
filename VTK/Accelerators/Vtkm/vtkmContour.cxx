@@ -34,7 +34,8 @@
 #include "vtkmCellSetSingleType.h"
 #include "vtkmFilterPolicy.h"
 
-#include <vtkm/filter/MarchingCubes.h>
+#include <vtkm/cont/RuntimeDeviceTracker.h>
+#include <vtkm/filter/Contour.h>
 
 vtkStandardNewMacro(vtkmContour)
 
@@ -59,6 +60,10 @@ int vtkmContour::RequestData(vtkInformation* request,
                              vtkInformationVector** inputVector,
                              vtkInformationVector* outputVector)
 {
+  vtkm::cont::ScopedRuntimeDeviceTracker tracker(vtkm::cont::DeviceAdapterTagCuda{},
+                                                 vtkm::cont::RuntimeDeviceTrackerMode::Disable);
+
+
   vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
   vtkInformation* outInfo = outputVector->GetInformationObject(0);
   vtkDataSet* input =
@@ -86,7 +91,7 @@ int vtkmContour::RequestData(vtkInformation* request,
 
   try
   {
-    vtkm::filter::MarchingCubes filter;
+    vtkm::filter::Contour filter;
     filter.SetActiveField(inputArray->GetName(), vtkm::cont::Field::Association::POINTS);
     filter.SetGenerateNormals(this->GetComputeNormals() != 0);
     filter.SetNumberOfIsoValues(numContours);
@@ -114,6 +119,7 @@ int vtkmContour::RequestData(vtkInformation* request,
 
     vtkm::cont::DataSet result;
     vtkmInputFilterPolicy policy;
+
     result = filter.Execute(in, policy);
 
     // convert back the dataset to VTK

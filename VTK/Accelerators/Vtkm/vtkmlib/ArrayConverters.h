@@ -16,12 +16,13 @@
 
 #ifndef vtkmlib_ArrayConverters_h
 #define vtkmlib_ArrayConverters_h
-#ifndef __VTK_WRAP__
 
 #include "vtkAcceleratorsVTKmModule.h" //required for correct implementation
 #include "vtkmConfig.h"                //required for general vtkm setup
+#include "vtkmTags.h"
 
 #include <vtkm/cont/Field.h>
+#include <vtkm/cont/ArrayHandleSOA.h>
 
 #include <type_traits> // for std::underlying_type
 
@@ -37,6 +38,65 @@ class CoordinateSystem;
 }
 
 namespace tovtkm {
+
+template <typename DataArrayType, vtkm::IdComponent NumComponents>
+struct DataArrayToArrayHandle;
+
+template <typename T, vtkm::IdComponent NumComponents>
+struct DataArrayToArrayHandle<vtkAOSDataArrayTemplate<T>, NumComponents> {
+  using ValueType =
+      typename std::conditional<NumComponents == 1, T,
+                                vtkm::Vec<T, NumComponents>>::type;
+  using StorageType =
+      vtkm::cont::internal::Storage<ValueType, vtkm::cont::StorageTagBasic>;
+  using ArrayHandleType =
+      vtkm::cont::ArrayHandle<ValueType, vtkm::cont::StorageTagBasic>;
+
+  static ArrayHandleType Wrap(vtkAOSDataArrayTemplate<T> *input)
+  {
+    return vtkm::cont::make_ArrayHandle(
+        reinterpret_cast<ValueType *>(input->GetPointer(0)),
+        input->GetNumberOfTuples());
+  }
+};
+
+template <typename T, vtkm::IdComponent NumComponents>
+struct DataArrayToArrayHandle<vtkSOADataArrayTemplate<T>, NumComponents> {
+  using ValueType = vtkm::Vec<T, NumComponents>;
+  using StorageType =
+      vtkm::cont::internal::Storage<ValueType, vtkm::cont::StorageTagSOA>;
+  using ArrayHandleType =
+      vtkm::cont::ArrayHandle<ValueType, vtkm::cont::StorageTagSOA>;
+
+  static ArrayHandleType Wrap(vtkSOADataArrayTemplate<T> *input)
+  {
+    vtkm::Id numValues = input->GetNumberOfTuples();
+    vtkm::cont::internal::Storage<ValueType, vtkm::cont::StorageTagSOA> storage;
+    for(vtkm::IdComponent i=0; i < NumComponents; ++i)
+    {
+      storage.SetArray(
+          i, vtkm::cont::make_ArrayHandle<T>(
+                 reinterpret_cast<T *>(input->GetComponentArrayPointer(i)),
+                 numValues));
+    }
+
+    return vtkm::cont::ArrayHandleSOA<ValueType>(storage);
+  }
+};
+
+template <typename T>
+struct DataArrayToArrayHandle<vtkSOADataArrayTemplate<T>, 1> {
+  using StorageType =
+      vtkm::cont::internal::Storage<T, vtkm::cont::StorageTagBasic>;
+  using ArrayHandleType =
+      vtkm::cont::ArrayHandle<T, vtkm::cont::StorageTagBasic>;
+
+  static ArrayHandleType Wrap(vtkSOADataArrayTemplate<T> *input)
+  {
+    return vtkm::cont::make_ArrayHandle(input->GetComponentArrayPointer(0),
+                                        input->GetNumberOfTuples());
+  }
+};
 
 enum class FieldsFlag
 {
@@ -82,5 +142,4 @@ inline tovtkm::FieldsFlag operator|(const tovtkm::FieldsFlag &a,
   return static_cast<tovtkm::FieldsFlag>(static_cast<T>(a) | static_cast<T>(b));
 }
 
-#endif
 #endif // vtkmlib_ArrayConverters_h
