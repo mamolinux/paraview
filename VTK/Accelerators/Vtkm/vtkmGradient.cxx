@@ -56,30 +56,17 @@ class vtkmGradientFilterPolicy
       : public vtkm::filter::PolicyBase<vtkmGradientFilterPolicy>
   {
   public:
-    typedef GradientTypes FieldTypeList;
-    typedef tovtkm::TypeListTagVTMOut FieldStorageList;
+    using FieldTypeList = GradientTypes;
 
-    typedef tovtkm::CellListStructuredInVTK StructuredCellSetList;
-    typedef tovtkm::CellListUnstructuredInVTK UnstructuredCellSetList;
-    typedef tovtkm::CellListAllInVTK AllCellSetList;
-
-    typedef vtkm::TypeListTagFieldVec3 CoordinateTypeList;
-    typedef tovtkm::PointListInVTK CoordinateStorageList;
-
-    typedef vtkm::filter::PolicyDefault::DeviceAdapterList DeviceAdapterList;
+    using StructuredCellSetList = tovtkm::CellListStructuredInVTK;
+    using UnstructuredCellSetList = tovtkm::CellListUnstructuredInVTK;
+    using AllCellSetList = tovtkm::CellListAllInVTK;
   };
 
-vtkm::cont::DataSet CopyDataSetStructure(const vtkm::cont::DataSet& ds)
+inline vtkm::cont::DataSet CopyDataSetStructure(const vtkm::cont::DataSet& ds)
 {
   vtkm::cont::DataSet cp;
-  for (vtkm::IdComponent i = 0; i < ds.GetNumberOfCoordinateSystems(); ++i)
-  {
-    cp.AddCoordinateSystem(ds.GetCoordinateSystem(i));
-  }
-  for (vtkm::IdComponent i = 0; i < ds.GetNumberOfCellSets(); ++i)
-  {
-    cp.AddCellSet(ds.GetCellSet(i));
-  }
+  cp.CopyStructure(ds);
   return cp;
 }
 

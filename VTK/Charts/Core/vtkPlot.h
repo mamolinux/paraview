@@ -118,7 +118,26 @@ public:
    */
   virtual vtkIdType GetNearestPoint(const vtkVector2f& point,
                                     const vtkVector2f& tolerance,
-                                    vtkVector2f* location);
+                                    vtkVector2f* location,
+#ifndef VTK_LEGACY_REMOVE
+                                    vtkIdType* segmentId);
+#else
+                                    vtkIdType* segmentId = nullptr);
+#endif // VTK_LEGACY_REMOVE
+
+
+#ifndef VTK_LEGACY_REMOVE
+  /**
+   * Function to query a plot for the nearest point to the specified coordinate.
+   * Returns the index of the data series with which the point is associated, or
+   * -1 if no point was found.
+   * Deprecated method, uses GetNearestPoint(const vtkVector2f& point, const vtkVector2f& tolerance,
+   * vtkVector2f* location, vtkIdType* segmentId); instead.
+   */
+  VTK_LEGACY(virtual vtkIdType GetNearestPoint(const vtkVector2f& point,
+                                               const vtkVector2f& tolerance,
+                                               vtkVector2f* location));
+#endif // VTK_LEGACY_REMOVE
 
   /**
    * Select all points in the specified rectangle.
@@ -378,6 +397,15 @@ public:
   virtual vtkVariant GetProperty(const vtkStdString &property);
   //@}
 
+  //@{
+  /**
+   * Clamp the given 2D pos into the provided bounds
+   * Return true if the pos has been clamped, false otherwise.
+   */
+  static bool ClampPos(double pos[2], double bounds[4]);
+  virtual bool ClampPos(double pos[2]);
+  //@}
+
 protected:
   vtkPlot();
   ~vtkPlot() override;
@@ -386,6 +414,19 @@ protected:
    * Get the properly formatted number for the supplied position and axis.
    */
   vtkStdString GetNumber(double position, vtkAxis *axis);
+
+  //@{
+  /**
+   * Transform the mouse event in the control-points space. This is needed when
+   * using logScale or shiftscale.
+   */
+  virtual void TransformScreenToData(const vtkVector2f& in, vtkVector2f& out);
+  virtual void TransformDataToScreen(const vtkVector2f& in, vtkVector2f& out);
+  virtual void TransformScreenToData(
+    const double inX, const double inY, double& outX, double& outY);
+  virtual void TransformDataToScreen(
+    const double inX, const double inY, double& outX, double& outY);
+  //@}
 
   /**
    * This object stores the vtkPen that controls how the plot is drawn.
@@ -477,6 +518,14 @@ protected:
   vtkRectd ShiftScale;
 
   bool LegendVisibility;
+
+#ifndef VTK_LEGACY_REMOVE
+  /**
+   * Flag used by GetNearestPoint legacy implementation
+   * to avoid infinite call
+   */
+  bool LegacyRecursionFlag = false;
+#endif // VTK_LEGACY_REMOVE
 
 private:
   vtkPlot(const vtkPlot &) = delete;

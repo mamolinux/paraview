@@ -6,6 +6,7 @@ public:
   vtkPolyData *Data;
   unsigned int FlatIndex;
   double Opacity;
+  bool IsOpaque;
   bool Visibility;
   bool Pickability;
   bool OverridesColor;
@@ -21,8 +22,8 @@ public:
   unsigned int StartIndex[vtkOpenGLPolyDataMapper::PrimitiveEnd];
   unsigned int NextIndex[vtkOpenGLPolyDataMapper::PrimitiveEnd];
 
-  // Point Line Poly Strip end
-  size_t PrimOffsets[5];
+  // stores the mapping from vtk cells to gl_PrimitiveId
+  vtkNew<vtkOpenGLCellToVTKCellMap> CellCellMap;
 };
 
 //===================================================================
@@ -131,6 +132,7 @@ protected:
 
   vtkHardwareSelector *CurrentSelector;
 
+  // bookkeeping required by vtkValuePass
   std::vector<vtkPolyData*> RenderedList;
 
   // used by the hardware selector

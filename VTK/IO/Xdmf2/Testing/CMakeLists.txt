@@ -1,5 +1,1 @@
-#IF (VTK_WRAP_PYTHON)
-#  ADD_SUBDIRECTORY(Python)
-#ENDIF ()
-
-ADD_SUBDIRECTORY(Cxx)
+add_subdirectory(Cxx)
