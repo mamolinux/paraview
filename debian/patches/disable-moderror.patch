@@ -1,0 +1,19 @@
+Index: paraview-5.7.0/CMakeLists.txt
+===================================================================
+--- paraview-5.7.0.orig/CMakeLists.txt
++++ paraview-5.7.0/CMakeLists.txt
+@@ -461,10 +461,10 @@ if (PARAVIEW_ENABLE_VISITBRIDGE)
+   list(APPEND paraview_requested_modules
+     ParaView::IOVisItBridge
+     ParaView::VisItLib)
+-else ()
+-  list(APPEND paraview_rejected_modules
+-    ParaView::IOVisItBridge
+-    ParaView::VisItLib)
++#else ()
++#  list(APPEND paraview_rejected_modules
++#    ParaView::IOVisItBridge
++#    ParaView::VisItLib)
+ endif ()
+ 
+ if (PARAVIEW_ENABLE_XDMF2)

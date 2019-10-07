@@ -18,6 +18,7 @@ LDFLAGS:=$(shell dpkg-buildflags --get LDFLAGS) -Wl,--as-needed
 # Explicit settings of MPI_* is required see
 # http://www.vtk.org/Bug/view.php?id=12572
 extra_flags += -Wno-dev \
+	-DCMAKE_BUILD_TYPE=Release \
 	-DBUILD_DOCUMENTATION=ON \
 	-DCMAKE_INSTALL_RPATH=/usr/lib/paraview \
 	-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF  \
