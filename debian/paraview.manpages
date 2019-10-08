@@ -1,2 +1,3 @@
 debian/manuals/man_paraview/*.1
-debian/tmp/usr/share/man/man3/*
+./ThirdParty/IceT/vtkicet/doc/man/man3/*
+# debian/tmp/usr/share/man/man3/*

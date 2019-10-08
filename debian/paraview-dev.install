@@ -1,6 +1,6 @@
 usr/include
-usr/lib/cmake/paraview/*.cmake
-usr/lib/cmake/paraview/*.in
-usr/lib/cmake/paraview/*.xsl
-usr/lib/cmake/paraview/*.cmake
-usr/bin/vtkWrapClientServer
+usr/lib/*/cmake/paraview*/*.cmake
+usr/lib/*/cmake/paraview*/*.in
+usr/lib/*/cmake/paraview*/*.xsl
+usr/lib/*/cmake/paraview*/*.cmake
+usr/bin/vtkWrapClientServer*
