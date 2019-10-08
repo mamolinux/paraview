@@ -1,6 +1,7 @@
 paraview (5.7.0-1) UNRELEASED; urgency=medium
 
   * New upstream release
+  * Use debhelper-compat (=12 )
 
  -- Alastair McKinstry <mckinstry@debian.org>  Wed, 18 Sep 2019 15:08:29 +0100
 

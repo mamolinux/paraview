@@ -77,10 +77,5 @@ override_dh_auto_configure:
 override_dh_compress:
 	dh_compress -X.qch
 
-override_dh_install:
-	dh_install --list-missing
-	#Delete all pyc files
-	find . -name '*.pyc' -print0 | xargs -0 rm -f
-
 override_dh_makeshlibs:
 	dh_makeshlibs -V'paraview (>= $(UPSTREAM_VERSION)), paraview (<< $(UPSTREAM_VERSION).)'
