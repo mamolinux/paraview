@@ -1,4 +1,4 @@
-paraview (5.7.0-1) UNRELEASED; urgency=medium
+paraview (5.7.0+dfsg1-1) unstable; urgency=medium
 
   * New upstream release
   * Use debhelper-compat (=12 )
@@ -6,7 +6,7 @@ paraview (5.7.0-1) UNRELEASED; urgency=medium
   * Standards-Version: 4.4.1.0
   * Update install paths
 
- -- Alastair McKinstry <mckinstry@debian.org>  Wed, 18 Sep 2019 15:08:29 +0100
+ -- Alastair McKinstry <mckinstry@debian.org>  Tue, 08 Oct 2019 21:23:40 +0100
 
 paraview (5.4.1+dfsg4-4) unstable; urgency=medium
 
