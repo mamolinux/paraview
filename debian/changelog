@@ -1,6 +1,8 @@
-paraview (5.7.0+dfsg1-1) unstable; urgency=medium
+paraview (5.7.0-1) unstable; urgency=medium
 
-  * New upstream release
+  * New upstream release. Closes: #875086, #937239
+   -  This release contains vendored third-party libraries
+      until vtk8 packaged
   * Use debhelper-compat (=12 )
   * Add ${python3:Depends} in paraview
   * Standards-Version: 4.4.1.0

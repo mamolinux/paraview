@@ -1,34 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: ParaView
 Source: http://www.paraview.org/
-Files-Excluded:
-  Web
-  VTK/Examples/GUI/Win32
-  VTK/Web
-  VTK/ThirdParty/expat/vtkexpat
-  VTK/ThirdParty/freetype/vtkfreetype
-  VTK/ThirdParty/gl2ps/vtkgl2ps
-  VTK/ThirdParty/hdf5/vtkhdf5
-  VTK/ThirdParty/jpeg/vtkjpeg
-  VTK/ThirdParty/jsoncpp/vtkjsoncpp
-  VTK/ThirdParty/libxml2/vtklibxml2
-  VTK/ThirdParty/netcdf/vtknetcdf
-  VTK/ThirdParty/oggtheora/vtkoggtheora
-  VTK/ThirdParty/png/vtkpng
-  VTK/ThirdParty/sqlite/vtksqlite
-  VTK/ThirdParty/tiff/vtktiff
-  VTK/ThirdParty/zlib/vtkzlib
-  VTK/ThirdParty/glew/vtkglew
-  VTK/ThirdParty/utf8
-  VTK/ThirdParty/AutobahnPython
-  VTK/ThirdParty/SixPython
-  VTK/ThirdParty/ZopeInterface
-  VTK/ThirdParty/mpi4py
-  VTK/ThirdParty/Twisted
-  VTK/Rendering/VolumeOpenGL
-  Plugins/SciberQuestToolKit/eigen*
-  ThirdParty/cgns/vtkcgns/src
-  ThirdParty/protobuf/vtkprotobuf/src
 
 Files: *
 Copyright: 2000-2005 Kitware Inc. 28 Corporate Drive, Suite 204,
@@ -1000,4 +972,9 @@ License: Apache-2
  On Debian systems, the full text of the Apache License
  Version 2.0 can be found in the file
  `/usr/share/common-licenses/Apache-2.0'.
+
+Files: VTK/ThirdParty/expat/vtkexpat
+License: MIT
+Copyright: (c) 1998-2000 Thai Open Source Software Center Ltd and Clark Cooper
+Copyright: (c) 2001-2017 Expat maintainers
 
