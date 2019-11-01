@@ -125,6 +125,7 @@ Package: paraview-doc
 Architecture: all
 Section: doc
 Depends: ${misc:Depends}
+Multi-Arch: foreign
 Recommends: paraview
 Description: Parallel Visualization Application. Comprehensive documentation
  ParaView is an open-source, multi-platform application designed to
