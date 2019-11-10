@@ -144,7 +144,7 @@ Description: Parallel Visualization Application. Comprehensive documentation
  Toolkit as the data processing and rendering engine and has a user
  interface written using Qt. Comprehensive documentation.
 
-Package: paraview-python
+Package: python3-paraview
 Architecture: any
 Section: python
 Depends: paraview (= ${binary:Version}),
@@ -154,6 +154,8 @@ Depends: paraview (= ${binary:Version}),
          python3,
          python3-vtk7
 Provides: ${python3:Provides}
+Breaks: paraview-python 
+Replaces: paraview-python
 Description: Parallel Visualization Application. python-support
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
