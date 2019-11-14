@@ -1,2 +1,2 @@
 Tests: paraviewtest.py
-Depends: paraview-python
+Depends: python3-paraview
