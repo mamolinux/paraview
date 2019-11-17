@@ -1,12 +1,16 @@
-paraview (5.7.0-2) UNRELEASED; urgency=medium
+paraview (5.7.0-2) unstable; urgency=medium
 
   * Rename paraview-python to standard python3-paraview. Closes: #944324
   * paraview-doc now Multi-Arch: foreign
   * Disable OpenGL features that are not available on Arm to 
     fix FTBFS. Closes: #944353
   * Update options thanks to Mathieu Westphal:
+  * Now include PDAL support. Depend on libpdal-dev
+  * Now include LZ4 support. Depend on liblz4-dev
+  * Run autopkgtest with python3. Closes: #944533
+  * Include vtkmodules in python3-paraview. Closes: #944582
 
- -- Alastair McKinstry <mckinstry@debian.org>  Fri, 01 Nov 2019 11:42:12 +0000
+ -- Alastair McKinstry <mckinstry@debian.org>  Sun, 17 Nov 2019 17:21:20 +0000
 
 paraview (5.7.0-1) unstable; urgency=medium
 

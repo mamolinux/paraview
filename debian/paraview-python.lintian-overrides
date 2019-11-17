@@ -1,4 +1,0 @@
-# These embedded libraries, seems, have different versions than in repository.
-# The code is incompatible with repo-versions.
-paraview-python: binary-or-shlib-defines-rpath 
-

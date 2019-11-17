@@ -13,3 +13,15 @@ debian/tmp/usr/lib/*/python3*/site-packages/paraview/tpl/cinema_python/images/*.
 debian/tmp/usr/lib/*/python3*/site-packages/paraview/tpl/cinema_python/adaptors/*.py paraview.tpl.cinema_python.adaptors
 debian/tmp/usr/lib/*/python3*/site-packages/paraview/tpl/cinema_python/adaptors/paraview/*.py paraview.tpl.cinema_python.adaptors.paraview
 #debian/tmp/usr/lib/*/python3*/site-packages/paraview/vtk/*.py paraview.vtk
+debian/tmp/usr/lib/*/python3*/site-packages/paraview/modules/*.py paraview.modules
+debian/tmp/usr/lib/*/python3*/site-packages/vtkmodules/*.py vtkmodules
+debian/tmp/usr/lib/*/python3*/site-packages/vtkmodules/gtk/*.py vtkmodules.gtk
+debian/tmp/usr/lib/*/python3*/site-packages/vtkmodules/tk/*.py vtkmodules.tk
+debian/tmp/usr/lib/*/python3*/site-packages/vtkmodules/qt/*.py vtkmodules.qt
+debian/tmp/usr/lib/*/python3*/site-packages/vtkmodules/wx/*.py vtkmodules.wx
+debian/tmp/usr/lib/*/python3*/site-packages/vtkmodules/test/*.py vtkmodules.test
+debian/tmp/usr/lib/*/python3*/site-packages/vtkmodules/util/*.py vtkmodules.util
+debian/tmp/usr/lib/*/python3*/site-packages/vtkmodules/numpy_interface/*.py vtkmodules.numpy_interface
+# modules
+debian/tmp/usr/lib/*/python3*/site-packages/paraview/modules/*.so paraview.modules
+debian/tmp/usr/lib/*/python3*/site-packages/vtkmodules/*.so vtkmodules

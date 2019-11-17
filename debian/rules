@@ -19,14 +19,20 @@ LDFLAGS:=$(shell dpkg-buildflags --get LDFLAGS) -Wl,--as-needed
 #    Eigen_DIR
 #    PARAVIEW_BUILD_PLUGIN_EyeDomeLighting
 #    PARAVIEW_BUILD_PLUGIN_MobileRemoteControl
-#    VTK_CUSTOM_LIBRARY_SUFFIX
+
+# Needs testing:
+#	-DVTK_MODULE_USE_EXTERNAL_VTK_mpi4py=ON 
+#	-DPARAVIEW_BUILD_DEVELOPER_DOCUMENTATION=ON 
+#	-DEigen_DIR=/usr/include/eigen3 
+# Investigate: Pixie Needs ADIOS1
+#	-DPARAVIEW_PLUGIN_ENABLE_AdiosReaderPixie=ON 
+#	-DPARAVIEW_PLUGIN_ENABLE_AdiosReaderStaging=ON 
 
 # Explicit settings of MPI_* is required see
 # http://www.vtk.org/Bug/view.php?id=12572
 extra_flags += -Wno-dev \
 	-DCMAKE_BUILD_TYPE=Release \
-	-DPARAVIEW_BUILD_DEVELOPER_DOCUMENTATION=ON \
-	-DVTK_INSTALL_NO_DOCUMENTATION=ON \
+	-DPARAVIEW_BUILD_DEVELOPER_DOCUMENTATION=OFF \
 	-DCMAKE_INSTALL_RPATH=/usr/lib/paraview \
 	-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF  \
 	-DCMAKE_SKIP_RPATH=OFF \
@@ -42,13 +48,13 @@ extra_flags += -Wno-dev \
 	-DVTK_INSTALL_DATA_DIR="share/paraview" \
 	-DVTK_INSTALL_DOC_DIR="share/doc/paraview" \
 	-DVTK_INSTALL_PACKAGE_DIR="lib/cmake/paraview" \
-	-DVTK_MODULE_USE_EXTERNAL_VTK_doubleconversion \
-	-DVTK_MODULE_USE_EXTERNAL_VTK_eigen \
-	-DVTK_MODULE_USE_EXTERNAL_VTK_lz4 \
-	-DVTK_MODULE_USE_EXTERNAL_VTK_lzma \
-	-DVTK_MODULE_USE_EXTERNAL_VTK_mpi4pi \
-	-DVTK_MODULE_USE_EXTERNAL_VTK_utf8 \
-	-DVTK_CUSTOM_LIBRARY_SUFFIX="" \
+	-DVTK_MODULE_USE_EXTERNAL_VTK_doubleconversion=ON \
+	-DVTK_MODULE_USE_EXTERNAL_VTK_eigen=ON \
+	-DVTK_MODULE_USE_EXTERNAL_VTK_hdf5=ON \
+	-DVTK_MODULE_USE_EXTERNAL_VTK_lz4=ON \
+	-DVTK_MODULE_USE_EXTERNAL_VTK_lzma=ON \
+	-DVTK_MODULE_USE_EXTERNAL_VTK_utf8=ON \
+	-DVTK_MODULE_USE_EXTERNAL_VTK_tiff=ON \
 	-DPARAVIEW_USE_MPI=ON \
 	-DPARAVIEW_ENABLE_PYTHON=ON \
 	-DPARAVIEW_ENABLE_VISITBRIDGE=ON \
@@ -56,11 +62,7 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_ENABLE_PDAL=ON \
 	-DPARAVIEW_ENABLE_XDMF3=ON \
 	-DPARAVIEW_ENABLE_MOTIONFX=ON \
-	-DPARAVIEW_BUILD_PLUGIN_AdiosReaderPixie=ON \
-	-DPARAVIEW_BUILD_PLUGIN_AdiosReaderStaging=ON \
-	-DPARAVIEW_BUILD_PLUGIN_EyeDomeLighting=ON \
-	-DPARAVIEW_BUILD_PLUGIN_MobileRemoteControl=OFF \
-	-DEigen_DIR=/usr/include/eigen3 
+	-DPARAVIEW_PLUGIN_ENABLE_EyeDomeLighting=ON 
 
 override_dh_auto_configure:
 	dh_auto_configure -- $(extra_flags)
