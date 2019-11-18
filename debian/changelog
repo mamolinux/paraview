@@ -11,6 +11,7 @@ paraview (5.7.0-2) UNRELEASED; urgency=medium
   * Include vtkmodules in python3-paraview. Closes: #944582
   * Change paraview-dev dep from Qt4-dev-tools to qt5tools-dev-tools
   * Drop unnecessary deps on python3, python3-vtk in python3-paraview
+  * python3.8.patch: Update mpi4py.MPI.c with latest cython for python3.8
 
  -- Alastair McKinstry <mckinstry@debian.org>  Sun, 17 Nov 2019 18:31:26 +0000
 
