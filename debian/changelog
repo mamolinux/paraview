@@ -1,4 +1,4 @@
-paraview (5.7.0-2) UNRELEASED; urgency=medium
+paraview (5.7.0-2) unstable; urgency=medium
 
   * Rename paraview-python to standard python3-paraview. Closes: #944324
   * paraview-doc now Multi-Arch: foreign
