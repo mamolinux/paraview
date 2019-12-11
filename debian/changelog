@@ -1,3 +1,10 @@
+paraview (5.7.0-3) unstable; urgency=medium
+
+  * Hard-code Build-Dep on python3.8-dev. This wasn't being pulled in correctly
+    leading to FTBFS.
+
+ -- Alastair McKinstry <mckinstry@debian.org>  Wed, 11 Dec 2019 09:16:00 +0000
+
 paraview (5.7.0-2) unstable; urgency=medium
 
   * Rename paraview-python to standard python3-paraview. Closes: #944324
