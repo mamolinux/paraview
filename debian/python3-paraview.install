@@ -1,2 +1,3 @@
 usr/bin/pvpython
 usr/lib/*/vtk
+usr/lib/python3*

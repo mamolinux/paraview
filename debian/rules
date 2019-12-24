@@ -5,7 +5,10 @@ DESTDIR = $(CURDIR)/debian/tmp
 UPSTREAM_VERSION = $(shell dpkg-parsechangelog | awk '/^Version:/ { sub("-[^-]*$$", "", $$2); print $$2}')
 
 %:
-	dh $@ --buildsystem=cmake --with python3
+	dh $@ --buildsystem=cmake --with python3 --parallel
+
+PY3VERS=$(shell py3versions -vr)
+PY3DEF=$(shell py3versions -dv)
 
 export LD_LIBRARY_PATH+=:$(CURDIR)/debian/paraview/usr/lib/paraview
 export QT_SELECT=qt5
@@ -76,8 +79,39 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_PLUGIN_ENABLE_EyeDomeLighting=ON \
 	-DDEB_HOST_MULTIARCH=$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)
 
-override_dh_auto_configure:
-	dh_auto_configure -- $(extra_flags)
+override_dh_auto_clean:
+	dh_auto_clean
+	rm -fr build.*
+
+my_configure_python%: pyver=$(patsubst my_configure_python%,%,$@)
+my_configure_python%:
+	dh_auto_configure -Bbuild.python$(pyver) -- $(extra_flags) -DPython3_EXECUTABLE=/usr/bin/python$(pyver) -DDEBIAN_PYTHON_VERSION=$(pyver)
+
+override_dh_auto_configure: $(foreach pyver,$(PY3VERS), my_configure_python$(pyver))
+
+my_build_python%: pyver=$(patsubst my_build_python%,%,$@)
+my_build_python%:
+	dh_auto_build -Bbuild.python$(pyver)
+
+override_dh_auto_build: $(foreach pyver,$(PY3VERS), my_build_python$(pyver))
+
+my_install_python%: pyver=$(patsubst my_install_python%,%,$@)
+my_install_python%:
+	dh_auto_install -Bbuild.python$(pyver)
+
+override_dh_auto_install: $(foreach pyver,$(PY3VERS), my_install_python$(pyver))
+	# Use the defaut python3 version for the tools
+	cd debian/tmp/usr/bin $(foreach exe,pvbatch pvpython,&& mv $(exe)$(PY3DEF) $(exe))
+	# Move out python3 modules from archtriplet subfolder to have correct behavior from dh_python3
+	mv debian/tmp/usr/lib/*/python3* debian/tmp/usr/lib/
+	# Drop unwanted mpi4py module
+	rm -fr debian/tmp/usr/lib/python3*/site-packages/mpi4py
+
+my_test_python%: pyver=$(patsubst my_test_python%,%,$@)
+my_test_python%:
+	dh_auto_test -Bbuild.python$(pyver)
+
+override_dh_auto_test: $(foreach pyver,$(PY3VERS), my_test_python$(pyver))
 
 override_dh_compress:
 	dh_compress -X.qch

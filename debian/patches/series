@@ -3,3 +3,5 @@ security-format.patch
 override-fix.patch
 python3.8.patch
 libatomic.patch
+python3-exact.patch
+python3-exec-versions.patch

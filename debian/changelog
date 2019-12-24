@@ -1,7 +1,10 @@
-paraview (5.7.0-3.1) UNRELEASED; urgency=medium
+paraview (5.7.0-4) UNRELEASED; urgency=medium
 
-  * Non-maintainer upload.
-  * New patch libatomic.patch: tentative fix for FTBFS on armel and mipsel
+  [ Gilles Filipini]
+  * New patch libatomic.patch: tentative fix for FTBFS on armel and mipsel.
+    Closes: #947280
+  * Hard-code Build-Dep on python3.8-dev. This wasn't being pulled in correctly
+    leading to FTBFS. Closes: #946758
 
  -- Gilles Filippini <pini@debian.org>  Mon, 23 Dec 2019 22:33:43 +0100
 
