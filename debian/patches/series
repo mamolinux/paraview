@@ -2,3 +2,4 @@ fix_path_paraview.patch
 security-format.patch
 override-fix.patch
 python3.8.patch
+libatomic.patch

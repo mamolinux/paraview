@@ -73,7 +73,8 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_ENABLE_PDAL=ON \
 	-DPARAVIEW_ENABLE_XDMF3=ON \
 	-DPARAVIEW_ENABLE_MOTIONFX=ON \
-	-DPARAVIEW_PLUGIN_ENABLE_EyeDomeLighting=ON 
+	-DPARAVIEW_PLUGIN_ENABLE_EyeDomeLighting=ON \
+	-DDEB_HOST_MULTIARCH=$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)
 
 override_dh_auto_configure:
 	dh_auto_configure -- $(extra_flags)
