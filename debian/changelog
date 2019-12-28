@@ -1,12 +1,16 @@
-paraview (5.7.0-4) UNRELEASED; urgency=medium
+paraview (5.7.0-4) unstable; urgency=medium
 
-  [ Gilles Filipini]
+  [ Gilles Filippini ]
   * New patch libatomic.patch: tentative fix for FTBFS on armel and mipsel.
     Closes: #947280
   * Hard-code Build-Dep on python3.8-dev. This wasn't being pulled in correctly
     leading to FTBFS. Closes: #946758
 
- -- Gilles Filippini <pini@debian.org>  Mon, 23 Dec 2019 22:33:43 +0100
+  [ Alastair McKinstry ]
+  * python vtk now works. Closes: #823529
+  * Fix warnings with 'is' and literals in python3.8+
+
+ -- Alastair McKinstry <mckinstry@debian.org>  Sat, 28 Dec 2019 16:21:57 +0000
 
 paraview (5.7.0-3) unstable; urgency=medium
 
