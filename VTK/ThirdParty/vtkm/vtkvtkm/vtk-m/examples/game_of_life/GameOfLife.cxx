@@ -53,7 +53,7 @@
 
 struct GameOfLifePolicy : public vtkm::filter::PolicyBase<GameOfLifePolicy>
 {
-  using FieldTypeList = vtkm::ListTagBase<vtkm::UInt8, vtkm::Vec4ui_8>;
+  using FieldTypeList = vtkm::List<vtkm::UInt8, vtkm::Vec4ui_8>;
 };
 
 struct UpdateLifeState : public vtkm::worklet::WorkletPointNeighborhood
@@ -122,7 +122,7 @@ public:
 
     //Update the game state
     this->Invoke(
-      UpdateLifeState{}, vtkm::filter::ApplyPolicy(cells, policy), prevstate, state, colors);
+      UpdateLifeState{}, vtkm::filter::ApplyPolicyCellSet(cells, policy), prevstate, state, colors);
 
     //save the results
     vtkm::cont::DataSet output;

@@ -13,8 +13,10 @@
 #ifndef vtk_m_worklet_particleadvection_Integrators_h
 #define vtk_m_worklet_particleadvection_Integrators_h
 
+#include <iomanip>
 #include <limits>
 
+#include <vtkm/Bitset.h>
 #include <vtkm/TypeTraits.h>
 #include <vtkm/Types.h>
 #include <vtkm/VectorAnalysis.h>
@@ -22,7 +24,8 @@
 #include <vtkm/cont/DataSet.h>
 #include <vtkm/cont/VirtualObjectHandle.h>
 
-#include <vtkm/worklet/particleadvection/EvaluatorStatus.h>
+#include <vtkm/worklet/particleadvection/GridEvaluators.h>
+#include <vtkm/worklet/particleadvection/IntegratorStatus.h>
 #include <vtkm/worklet/particleadvection/Particles.h>
 
 namespace vtkm
@@ -31,25 +34,15 @@ namespace worklet
 {
 namespace particleadvection
 {
-enum class IntegratorStatus
-{
-  SUCCESS = 0,
-  OUTSIDE_SPATIAL_BOUNDS,
-  OUTSIDE_TEMPORAL_BOUNDS,
-  FAIL
-};
 
 class Integrator : public vtkm::cont::ExecutionObjectBase
 {
-public:
-  using ScalarType = vtkm::worklet::particleadvection::ScalarType;
-
 protected:
   VTKM_CONT
   Integrator() = default;
 
   VTKM_CONT
-  Integrator(ScalarType stepLength)
+  Integrator(vtkm::FloatDefault stepLength)
     : StepLength(stepLength)
   {
   }
@@ -59,7 +52,7 @@ public:
   {
   protected:
     VTKM_EXEC_CONT
-    ExecObject(const ScalarType stepLength, ScalarType tolerance)
+    ExecObject(const vtkm::FloatDefault stepLength, vtkm::FloatDefault tolerance)
       : StepLength(stepLength)
       , Tolerance(tolerance)
     {
@@ -67,34 +60,18 @@ public:
 
   public:
     VTKM_EXEC
-    virtual IntegratorStatus Step(const vtkm::Vec<ScalarType, 3>& inpos,
-                                  ScalarType& time,
-                                  vtkm::Vec<ScalarType, 3>& outpos) const = 0;
+    virtual IntegratorStatus Step(const vtkm::Vec3f& inpos,
+                                  vtkm::FloatDefault& time,
+                                  vtkm::Vec3f& outpos) const = 0;
 
     VTKM_EXEC
-    virtual IntegratorStatus SmallStep(vtkm::Vec<ScalarType, 3>& inpos,
-                                       ScalarType& time,
-                                       vtkm::Vec<ScalarType, 3>& outpos) const = 0;
-
-    VTKM_EXEC
-    IntegratorStatus ConvertToIntegratorStatus(EvaluatorStatus status) const
-    {
-      switch (status)
-      {
-        case EvaluatorStatus::SUCCESS:
-          return IntegratorStatus::SUCCESS;
-        case EvaluatorStatus::OUTSIDE_SPATIAL_BOUNDS:
-          return IntegratorStatus::OUTSIDE_SPATIAL_BOUNDS;
-        case EvaluatorStatus::OUTSIDE_TEMPORAL_BOUNDS:
-          return IntegratorStatus::OUTSIDE_TEMPORAL_BOUNDS;
-        default:
-          return IntegratorStatus::FAIL;
-      }
-    }
+    virtual IntegratorStatus SmallStep(vtkm::Vec3f& inpos,
+                                       vtkm::FloatDefault& time,
+                                       vtkm::Vec3f& outpos) const = 0;
 
   protected:
-    ScalarType StepLength = 1.0f;
-    ScalarType Tolerance = 0.001f;
+    vtkm::FloatDefault StepLength = 1.0f;
+    vtkm::FloatDefault Tolerance = 0.001f;
   };
 
   template <typename Device>
@@ -109,9 +86,9 @@ private:
   vtkm::cont::VirtualObjectHandle<ExecObject> ExecObjectHandle;
 
 protected:
-  ScalarType StepLength;
-  ScalarType Tolerance =
-    std::numeric_limits<ScalarType>::epsilon() * static_cast<ScalarType>(100.0f);
+  vtkm::FloatDefault StepLength;
+  vtkm::FloatDefault Tolerance =
+    std::numeric_limits<vtkm::FloatDefault>::epsilon() * static_cast<vtkm::FloatDefault>(100.0f);
 
   VTKM_CONT virtual void PrepareForExecutionImpl(
     vtkm::cont::DeviceAdapterId device,
@@ -123,8 +100,8 @@ protected:
   protected:
     VTKM_EXEC_CONT
     ExecObjectBaseImpl(const FieldEvaluateType& evaluator,
-                       ScalarType stepLength,
-                       ScalarType tolerance)
+                       vtkm::FloatDefault stepLength,
+                       vtkm::FloatDefault tolerance)
       : ExecObject(stepLength, tolerance)
       , Evaluator(evaluator)
     {
@@ -132,20 +109,29 @@ protected:
 
   public:
     VTKM_EXEC
-    IntegratorStatus Step(const vtkm::Vec<ScalarType, 3>& inpos,
-                          ScalarType& time,
-                          vtkm::Vec<ScalarType, 3>& outpos) const override
+    IntegratorStatus Step(const vtkm::Vec3f& inpos,
+                          vtkm::FloatDefault& time,
+                          vtkm::Vec3f& outpos) const override
     {
       // If particle is out of either spatial or temporal boundary to begin with,
       // then return the corresponding status.
+      IntegratorStatus status;
       if (!this->Evaluator.IsWithinSpatialBoundary(inpos))
-        return IntegratorStatus::OUTSIDE_SPATIAL_BOUNDS;
+      {
+        status.SetFail();
+        status.SetSpatialBounds();
+        return status;
+      }
       if (!this->Evaluator.IsWithinTemporalBoundary(time))
-        return IntegratorStatus::OUTSIDE_TEMPORAL_BOUNDS;
+      {
+        status.SetFail();
+        status.SetTemporalBounds();
+        return status;
+      }
 
-      vtkm::Vec<ScalarType, 3> velocity;
-      IntegratorStatus status = CheckStep(inpos, this->StepLength, time, velocity);
-      if (status == IntegratorStatus::SUCCESS)
+      vtkm::Vec3f velocity;
+      status = CheckStep(inpos, this->StepLength, time, velocity);
+      if (status.CheckOk())
       {
         outpos = inpos + StepLength * velocity;
         time += StepLength;
@@ -157,65 +143,73 @@ protected:
     }
 
     VTKM_EXEC
-    IntegratorStatus SmallStep(vtkm::Vec<ScalarType, 3>& inpos,
-                               ScalarType& time,
-                               vtkm::Vec<ScalarType, 3>& outpos) const override
+    IntegratorStatus SmallStep(vtkm::Vec3f& inpos,
+                               vtkm::FloatDefault& time,
+                               vtkm::Vec3f& outpos) const override
     {
       if (!this->Evaluator.IsWithinSpatialBoundary(inpos))
-        return IntegratorStatus::OUTSIDE_SPATIAL_BOUNDS;
-      if (!this->Evaluator.IsWithinTemporalBoundary(time))
-        return IntegratorStatus::OUTSIDE_TEMPORAL_BOUNDS;
-
-      ScalarType optimalLength = static_cast<ScalarType>(0);
-      vtkm::Id iteration = static_cast<vtkm::Id>(1);
-      vtkm::Id maxIterations = static_cast<vtkm::Id>(1 << 20);
-      vtkm::Vec<ScalarType, 3> velocity;
-      vtkm::Vec<ScalarType, 3> workpos(inpos);
-      ScalarType worktime = time;
-      // According to the earlier checks this call to Evaluate should return
-      // the correct velocity at the current location, this is to use just in
-      // case we are not able to find the optimal lenght in 20 iterations..
-      this->Evaluator.Evaluate(workpos, time, velocity);
-      while (iteration < maxIterations)
       {
-        iteration = iteration << 1;
-        ScalarType length = optimalLength + (this->StepLength / static_cast<ScalarType>(iteration));
-        IntegratorStatus status = this->CheckStep(inpos, length, time, velocity);
-        if (status == IntegratorStatus::SUCCESS &&
-            this->Evaluator.IsWithinSpatialBoundary(inpos + velocity * length))
-        {
-          workpos = inpos + velocity * length;
-          worktime = time + length;
-          optimalLength = length;
-        }
+        outpos = inpos;
+        return IntegratorStatus(false, true, false);
       }
-      this->Evaluator.Evaluate(workpos, worktime, velocity);
-      // We have calculated a large enough step length to push the particle
-      // using the higher order evaluator, take a step using that evaluator.
-      // Take one final step, which should be an Euler step just to push the
-      // particle out of the domain boundary
-      vtkm::Bounds bounds = this->Evaluator.GetSpatialBoundary();
-      vtkm::Vec<ScalarType, 3> direction = velocity / vtkm::Magnitude(velocity);
+      if (!this->Evaluator.IsWithinTemporalBoundary(time))
+      {
+        outpos = inpos;
+        return IntegratorStatus(false, false, true);
+      }
 
-      const ScalarType eps = vtkm::Epsilon<ScalarType>();
-      ScalarType xStepLength =
-        vtkm::Abs(direction[0] * eps * static_cast<ScalarType>(bounds.X.Length()));
-      ScalarType yStepLength =
-        vtkm::Abs(direction[1] * eps * static_cast<ScalarType>(bounds.Y.Length()));
-      ScalarType zStepLength =
-        vtkm::Abs(direction[2] * eps * static_cast<ScalarType>(bounds.Z.Length()));
-      ScalarType minLength = vtkm::Min(xStepLength, vtkm::Min(yStepLength, zStepLength));
+      //Stepping by this->StepLength goes beyond the bounds of the dataset.
+      //We need to take an Euler step that goes outside of the dataset.
+      //Use a binary search to find the largest step INSIDE the dataset.
+      //Binary search uses a shrinking bracket of inside / outside, so when
+      //we terminate, the outside value is the stepsize that will nudge
+      //the particle outside the dataset.
 
-      outpos = workpos + minLength * velocity;
-      time = worktime + minLength;
-      return IntegratorStatus::OUTSIDE_SPATIAL_BOUNDS;
+      //The binary search will be between [0, this->StepLength]
+      vtkm::FloatDefault stepShort = 0, stepLong = this->StepLength;
+      vtkm::Vec3f currPos(inpos), velocity;
+      vtkm::FloatDefault currTime = time;
+
+      auto evalStatus = this->Evaluator.Evaluate(currPos, time, velocity);
+      if (evalStatus.CheckFail())
+        return IntegratorStatus(evalStatus);
+
+      const vtkm::FloatDefault eps = vtkm::Epsilon<vtkm::FloatDefault>();
+      vtkm::FloatDefault div = 1;
+      for (int i = 0; i < 50; i++)
+      {
+        div *= 2;
+        vtkm::FloatDefault stepCurr = stepShort + (this->StepLength / div);
+        //See if we can step by stepCurr.
+        IntegratorStatus status = this->CheckStep(inpos, stepCurr, time, velocity);
+        if (status.CheckOk())
+        {
+          currPos = inpos + velocity * stepShort;
+          stepShort = stepCurr;
+        }
+        else
+          stepLong = stepCurr;
+
+        //Stop if step bracket is small enough.
+        if (stepLong - stepShort < eps)
+          break;
+      }
+
+      //Take Euler step.
+      currTime = time + stepShort;
+      evalStatus = this->Evaluator.Evaluate(currPos, currTime, velocity);
+      if (evalStatus.CheckFail())
+        return IntegratorStatus(evalStatus);
+
+      outpos = currPos + stepLong * velocity;
+      return IntegratorStatus(true, true, !this->Evaluator.IsWithinTemporalBoundary(time));
     }
 
     VTKM_EXEC
-    IntegratorStatus CheckStep(const vtkm::Vec<ScalarType, 3>& inpos,
-                               ScalarType stepLength,
-                               ScalarType time,
-                               vtkm::Vec<ScalarType, 3>& velocity) const
+    IntegratorStatus CheckStep(const vtkm::Vec3f& inpos,
+                               vtkm::FloatDefault stepLength,
+                               vtkm::FloatDefault time,
+                               vtkm::Vec3f& velocity) const
     {
       return static_cast<const DerivedType*>(this)->CheckStep(inpos, stepLength, time, velocity);
     }
@@ -236,8 +230,8 @@ struct IntegratorPrepareForExecutionFunctor
     Device,
     vtkm::cont::VirtualObjectHandle<Integrator::ExecObject>& execObjectHandle,
     const EvaluatorType& evaluator,
-    ScalarType stepLength,
-    ScalarType tolerance) const
+    vtkm::FloatDefault stepLength,
+    vtkm::FloatDefault tolerance) const
   {
     IntegratorType<Device>* integrator =
       new IntegratorType<Device>(evaluator.PrepareForExecution(Device()), stepLength, tolerance);
@@ -252,13 +246,11 @@ template <typename FieldEvaluateType>
 class RK4Integrator : public Integrator
 {
 public:
-  using ScalarType = Integrator::ScalarType;
-
   VTKM_CONT
   RK4Integrator() = default;
 
   VTKM_CONT
-  RK4Integrator(const FieldEvaluateType& evaluator, ScalarType stepLength)
+  RK4Integrator(const FieldEvaluateType& evaluator, vtkm::FloatDefault stepLength)
     : Integrator(stepLength)
     , Evaluator(evaluator)
   {
@@ -279,45 +271,46 @@ public:
 
   public:
     VTKM_EXEC_CONT
-    ExecObject(const FieldEvaluateExecType& evaluator, ScalarType stepLength, ScalarType tolerance)
+    ExecObject(const FieldEvaluateExecType& evaluator,
+               vtkm::FloatDefault stepLength,
+               vtkm::FloatDefault tolerance)
       : Superclass(evaluator, stepLength, tolerance)
     {
     }
 
     VTKM_EXEC
-    IntegratorStatus CheckStep(const vtkm::Vec<ScalarType, 3>& inpos,
-                               ScalarType stepLength,
-                               ScalarType time,
-                               vtkm::Vec<ScalarType, 3>& velocity) const
+    IntegratorStatus CheckStep(const vtkm::Vec3f& inpos,
+                               vtkm::FloatDefault stepLength,
+                               vtkm::FloatDefault time,
+                               vtkm::Vec3f& velocity) const
     {
-      ScalarType boundary = this->Evaluator.GetTemporalBoundary(static_cast<vtkm::Id>(1));
-      if ((time + stepLength + vtkm::Epsilon<ScalarType>() - boundary) > 0.0)
+      vtkm::FloatDefault boundary = this->Evaluator.GetTemporalBoundary(static_cast<vtkm::Id>(1));
+      if ((time + stepLength + vtkm::Epsilon<vtkm::FloatDefault>() - boundary) > 0.0)
         stepLength = boundary - time;
 
-      ScalarType var1 = (stepLength / static_cast<ScalarType>(2));
-      ScalarType var2 = time + var1;
-      ScalarType var3 = time + stepLength;
+      vtkm::FloatDefault var1 = (stepLength / static_cast<vtkm::FloatDefault>(2));
+      vtkm::FloatDefault var2 = time + var1;
+      vtkm::FloatDefault var3 = time + stepLength;
 
-      vtkm::Vec<ScalarType, 3> k1 =
-        vtkm::TypeTraits<vtkm::Vec<ScalarType, 3>>::ZeroInitialization();
-      vtkm::Vec<ScalarType, 3> k2 = k1, k3 = k1, k4 = k1;
+      vtkm::Vec3f k1 = vtkm::TypeTraits<vtkm::Vec3f>::ZeroInitialization();
+      vtkm::Vec3f k2 = k1, k3 = k1, k4 = k1;
 
-      EvaluatorStatus status;
-      status = this->Evaluator.Evaluate(inpos, time, k1);
-      if (status != EvaluatorStatus::SUCCESS)
-        return this->ConvertToIntegratorStatus(status);
-      status = this->Evaluator.Evaluate(inpos + var1 * k1, var2, k2);
-      if (status != EvaluatorStatus::SUCCESS)
-        return this->ConvertToIntegratorStatus(status);
-      status = this->Evaluator.Evaluate(inpos + var1 * k2, var2, k3);
-      if (status != EvaluatorStatus::SUCCESS)
-        return this->ConvertToIntegratorStatus(status);
-      status = this->Evaluator.Evaluate(inpos + stepLength * k3, var3, k4);
-      if (status != EvaluatorStatus::SUCCESS)
-        return this->ConvertToIntegratorStatus(status);
+      GridEvaluatorStatus evalStatus;
+      evalStatus = this->Evaluator.Evaluate(inpos, time, k1);
+      if (evalStatus.CheckFail())
+        return IntegratorStatus(evalStatus);
+      evalStatus = this->Evaluator.Evaluate(inpos + var1 * k1, var2, k2);
+      if (evalStatus.CheckFail())
+        return IntegratorStatus(evalStatus);
+      evalStatus = this->Evaluator.Evaluate(inpos + var1 * k2, var2, k3);
+      if (evalStatus.CheckFail())
+        return IntegratorStatus(evalStatus);
+      evalStatus = this->Evaluator.Evaluate(inpos + stepLength * k3, var3, k4);
+      if (evalStatus.CheckFail())
+        return IntegratorStatus(evalStatus);
 
       velocity = (k1 + 2 * k2 + 2 * k3 + k4) / 6.0f;
-      return IntegratorStatus::SUCCESS;
+      return IntegratorStatus(true, false, evalStatus.CheckTemporalBounds());
     }
   };
 
@@ -342,12 +335,10 @@ template <typename FieldEvaluateType>
 class EulerIntegrator : public Integrator
 {
 public:
-  using ScalarType = Integrator::ScalarType;
-
   EulerIntegrator() = default;
 
   VTKM_CONT
-  EulerIntegrator(const FieldEvaluateType& evaluator, const ScalarType stepLength)
+  EulerIntegrator(const FieldEvaluateType& evaluator, const vtkm::FloatDefault stepLength)
     : Integrator(stepLength)
     , Evaluator(evaluator)
   {
@@ -368,19 +359,21 @@ public:
 
   public:
     VTKM_EXEC_CONT
-    ExecObject(const FieldEvaluateExecType& evaluator, ScalarType stepLength, ScalarType tolerance)
+    ExecObject(const FieldEvaluateExecType& evaluator,
+               vtkm::FloatDefault stepLength,
+               vtkm::FloatDefault tolerance)
       : Superclass(evaluator, stepLength, tolerance)
     {
     }
 
     VTKM_EXEC
-    IntegratorStatus CheckStep(const vtkm::Vec<ScalarType, 3>& inpos,
-                               ScalarType vtkmNotUsed(stepLength),
-                               ScalarType time,
-                               vtkm::Vec<ScalarType, 3>& velocity) const
+    IntegratorStatus CheckStep(const vtkm::Vec3f& inpos,
+                               vtkm::FloatDefault vtkmNotUsed(stepLength),
+                               vtkm::FloatDefault time,
+                               vtkm::Vec3f& velocity) const
     {
-      EvaluatorStatus status = this->Evaluator.Evaluate(inpos, time, velocity);
-      return this->ConvertToIntegratorStatus(status);
+      GridEvaluatorStatus status = this->Evaluator.Evaluate(inpos, time, velocity);
+      return IntegratorStatus(status);
     }
   };
 

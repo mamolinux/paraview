@@ -7,8 +7,8 @@
 //  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 //  PURPOSE.  See the above copyright notice for more information.
 //============================================================================
-#ifndef vtk_m_worklet_WorkletPointNeigborhood_h
-#define vtk_m_worklet_WorkletPointNeigborhood_h
+#ifndef vtk_m_worklet_WorkletPointNeighborhood_h
+#define vtk_m_worklet_WorkletPointNeighborhood_h
 
 /// \brief Worklet for volume algorithms that require a neighborhood
 ///
@@ -19,7 +19,6 @@
 #include <vtkm/worklet/internal/WorkletBase.h>
 
 #include <vtkm/TopologyElementTag.h>
-#include <vtkm/TypeListTag.h>
 
 #include <vtkm/cont/arg/ControlSignatureTagBase.h>
 #include <vtkm/cont/arg/TransportTagArrayIn.h>

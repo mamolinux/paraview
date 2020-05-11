@@ -7,6 +7,8 @@
 //  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 //  PURPOSE.  See the above copyright notice for more information.
 //============================================================================
+#ifndef vtk_m_filter_WarpScalar_hxx
+#define vtk_m_filter_WarpScalar_hxx
 
 namespace vtkm
 {
@@ -35,17 +37,19 @@ inline VTKM_CONT vtkm::cont::DataSet WarpScalar::DoExecute(
   vtkm::filter::PolicyBase<DerivedPolicy> policy)
 {
   using vecType = vtkm::Vec<T, 3>;
-  auto normalF = inDataSet.GetField(this->NormalFieldName, this->NormalFieldAssociation);
-  auto sfF = inDataSet.GetField(this->ScalarFactorFieldName, this->ScalarFactorFieldAssociation);
+  vtkm::cont::Field normalF =
+    inDataSet.GetField(this->NormalFieldName, this->NormalFieldAssociation);
+  vtkm::cont::Field sfF =
+    inDataSet.GetField(this->ScalarFactorFieldName, this->ScalarFactorFieldAssociation);
   vtkm::cont::ArrayHandle<vecType> result;
-  this->Worklet.Run(
-    field,
-    vtkm::filter::ApplyPolicy(normalF, policy, vtkm::filter::FilterTraits<WarpScalar>()),
-    vtkm::filter::ApplyPolicy(sfF, policy, vtkm::TypeListTagFieldScalar{}),
-    this->ScaleAmount,
-    result);
+  this->Worklet.Run(field,
+                    vtkm::filter::ApplyPolicyFieldOfType<vecType>(normalF, policy, *this),
+                    vtkm::filter::ApplyPolicyFieldOfType<T>(sfF, policy, *this),
+                    this->ScaleAmount,
+                    result);
 
   return CreateResult(inDataSet, result, this->GetOutputFieldName(), fieldMetadata);
 }
 }
 }
+#endif

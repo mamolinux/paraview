@@ -22,6 +22,7 @@
 #include <vtkm/cont/ArrayHandleGroupVecVariable.h>
 #include <vtkm/cont/ArrayHandleImplicit.h>
 #include <vtkm/cont/ArrayHandleIndex.h>
+#include <vtkm/cont/ArrayHandleMultiplexer.h>
 #include <vtkm/cont/ArrayHandlePermutation.h>
 #include <vtkm/cont/ArrayHandleSOA.h>
 #include <vtkm/cont/ArrayHandleTransform.h>
@@ -891,6 +892,64 @@ private:
     }
   };
 
+  struct TestMultiplexerAsInput
+  {
+    vtkm::cont::Invoker Invoke;
+
+    template <typename T>
+    VTKM_CONT void operator()(T vtkmNotUsed(type)) const
+    {
+      using InputArrayType = vtkm::cont::ArrayHandleCounting<T>;
+
+      InputArrayType input(T(1), T(2), ARRAY_SIZE);
+      vtkm::cont::ArrayHandleMultiplexer<
+        vtkm::cont::ArrayHandle<T>,
+        InputArrayType,
+        vtkm::cont::ArrayHandleCast<T, vtkm::cont::ArrayHandleIndex>>
+        multiplexArray(input);
+      vtkm::cont::ArrayHandle<T> result;
+
+      this->Invoke(PassThrough{}, multiplexArray, result);
+
+      vtkm::cont::printSummary_ArrayHandle(multiplexArray, std::cout);
+      std::cout << std::endl;
+
+      // verify results
+      VTKM_TEST_ASSERT(
+        test_equal_portals(result.GetPortalConstControl(), input.GetPortalConstControl()),
+        "CastingArrayHandle failed");
+    }
+  };
+
+  struct TestMultiplexerAsOutput
+  {
+    vtkm::cont::Invoker Invoke;
+
+    template <typename CastFromType>
+    VTKM_CONT void operator()(CastFromType vtkmNotUsed(type)) const
+    {
+      using InputArrayType = vtkm::cont::ArrayHandleIndex;
+      using ResultArrayType = vtkm::cont::ArrayHandle<CastFromType>;
+
+      InputArrayType input(ARRAY_SIZE);
+
+      ResultArrayType result;
+      vtkm::cont::ArrayHandleMultiplexer<vtkm::cont::ArrayHandle<vtkm::Id>,
+                                         vtkm::cont::ArrayHandleCast<vtkm::Id, ResultArrayType>>
+        multiplexerArray = vtkm::cont::make_ArrayHandleCast<vtkm::Id>(result);
+
+      this->Invoke(PassThrough{}, input, multiplexerArray);
+
+      vtkm::cont::printSummary_ArrayHandle(multiplexerArray, std::cout);
+      std::cout << std::endl;
+
+      // verify results
+      VTKM_TEST_ASSERT(
+        test_equal_portals(input.GetPortalConstControl(), result.GetPortalConstControl()),
+        "Multiplexing ArrayHandle failed");
+    }
+  };
+
   template <vtkm::IdComponent NUM_COMPONENTS>
   struct TestGroupVecAsInput
   {
@@ -1414,24 +1473,16 @@ private:
     }
   };
 
-  struct ScalarTypesToTest : vtkm::ListTagBase<vtkm::UInt8, vtkm::FloatDefault>
-  {
-  };
+  using ScalarTypesToTest = vtkm::List<vtkm::UInt8, vtkm::FloatDefault>;
 
-  struct ZipTypesToTest : vtkm::ListTagBase<vtkm::Pair<vtkm::UInt8, vtkm::Id>,
-                                            vtkm::Pair<vtkm::Float64, vtkm::Vec4ui_8>,
-                                            vtkm::Pair<vtkm::Vec3f_32, vtkm::Vec4i_8>>
-  {
-  };
+  using ZipTypesToTest = vtkm::List<vtkm::Pair<vtkm::UInt8, vtkm::Id>,
+                                    vtkm::Pair<vtkm::Float64, vtkm::Vec4ui_8>,
+                                    vtkm::Pair<vtkm::Vec3f_32, vtkm::Vec4i_8>>;
 
-  struct HandleTypesToTest
-    : vtkm::ListTagBase<vtkm::Id, vtkm::Vec2i_32, vtkm::FloatDefault, vtkm::Vec3f_64>
-  {
-  };
+  using HandleTypesToTest =
+    vtkm::List<vtkm::Id, vtkm::Vec2i_32, vtkm::FloatDefault, vtkm::Vec3f_64>;
 
-  struct CastTypesToTest : vtkm::ListTagBase<vtkm::Int32, vtkm::UInt32>
-  {
-  };
+  using CastTypesToTest = vtkm::List<vtkm::Int32, vtkm::UInt32>;
 
   struct TestAll
   {
@@ -1510,6 +1561,16 @@ private:
       std::cout << "Testing ArrayHandleCast as Output" << std::endl;
       vtkm::testing::Testing::TryTypes(
         TestingFancyArrayHandles<DeviceAdapterTag>::TestCastAsOutput(), CastTypesToTest());
+
+      std::cout << "-------------------------------------------" << std::endl;
+      std::cout << "Testing ArrayHandleMultiplexer as Input" << std::endl;
+      vtkm::testing::Testing::TryTypes(
+        TestingFancyArrayHandles<DeviceAdapterTag>::TestMultiplexerAsInput(), CastTypesToTest());
+
+      std::cout << "-------------------------------------------" << std::endl;
+      std::cout << "Testing ArrayHandleMultiplexer as Output" << std::endl;
+      vtkm::testing::Testing::TryTypes(
+        TestingFancyArrayHandles<DeviceAdapterTag>::TestMultiplexerAsOutput(), CastTypesToTest());
 
       std::cout << "-------------------------------------------" << std::endl;
       std::cout << "Testing ArrayHandleGroupVec<3> as Input" << std::endl;

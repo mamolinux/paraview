@@ -48,16 +48,14 @@ public:
   // Association::WHOLE_MESH -> (I think this is points)
   // Association::POINTS -> map using point mapping
   // Association::CELL_SET -> how do we map this?
-  // Association::LOGICAL_DIM -> unable to map?
   template <typename DerivedPolicy>
   VTKM_CONT bool MapFieldOntoOutput(vtkm::cont::DataSet& result,
                                     const vtkm::cont::Field& field,
-                                    const vtkm::filter::PolicyBase<DerivedPolicy>& policy);
+                                    vtkm::filter::PolicyBase<DerivedPolicy> policy);
 
   template <typename DerivedPolicy>
-  VTKM_CONT vtkm::cont::DataSet PrepareForExecution(
-    const vtkm::cont::DataSet& input,
-    const vtkm::filter::PolicyBase<DerivedPolicy>& policy);
+  VTKM_CONT vtkm::cont::DataSet PrepareForExecution(const vtkm::cont::DataSet& input,
+                                                    vtkm::filter::PolicyBase<DerivedPolicy> policy);
 
 private:
   vtkm::Id CoordinateSystemIndex;

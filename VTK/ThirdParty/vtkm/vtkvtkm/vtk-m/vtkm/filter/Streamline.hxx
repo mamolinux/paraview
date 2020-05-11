@@ -7,6 +7,8 @@
 //  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 //  PURPOSE.  See the above copyright notice for more information.
 //============================================================================
+#ifndef vtk_m_filter_Streamline_hxx
+#define vtk_m_filter_Streamline_hxx
 
 #include <vtkm/cont/ArrayCopy.h>
 #include <vtkm/cont/ArrayHandleIndex.h>
@@ -28,7 +30,7 @@ inline VTKM_CONT Streamline::Streamline()
 }
 
 //-----------------------------------------------------------------------------
-inline VTKM_CONT void Streamline::SetSeeds(vtkm::cont::ArrayHandle<vtkm::Vec3f>& seeds)
+inline VTKM_CONT void Streamline::SetSeeds(vtkm::cont::ArrayHandle<vtkm::Particle>& seeds)
 {
   this->Seeds = seeds;
 }
@@ -61,17 +63,17 @@ inline VTKM_CONT vtkm::cont::DataSet Streamline::DoExecute(
   using RK4Type = vtkm::worklet::particleadvection::RK4Integrator<GridEvalType>;
 
   GridEvalType eval(coords, cells, field);
-  RK4Type rk4(eval, static_cast<vtkm::worklet::particleadvection::ScalarType>(this->StepSize));
+  RK4Type rk4(eval, this->StepSize);
 
   vtkm::worklet::StreamlineResult res;
 
-  vtkm::cont::ArrayHandle<vtkm::Vec<T, 3>> seedArray;
+  vtkm::cont::ArrayHandle<vtkm::Particle> seedArray;
   vtkm::cont::ArrayCopy(this->Seeds, seedArray);
   res = this->Worklet.Run(rk4, seedArray, this->NumberOfSteps);
 
   vtkm::cont::DataSet outData;
-  vtkm::cont::CoordinateSystem outputCoords("coordinates", res.positions);
-  outData.SetCellSet(res.polyLines);
+  vtkm::cont::CoordinateSystem outputCoords("coordinates", res.Positions);
+  outData.SetCellSet(res.PolyLines);
   outData.AddCoordinateSystem(outputCoords);
 
   return outData;
@@ -88,3 +90,4 @@ inline VTKM_CONT bool Streamline::DoMapField(vtkm::cont::DataSet&,
 }
 }
 } // namespace vtkm::filter
+#endif

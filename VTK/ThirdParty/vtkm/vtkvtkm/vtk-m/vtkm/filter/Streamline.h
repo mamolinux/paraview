@@ -27,19 +27,19 @@ namespace filter
 class Streamline : public vtkm::filter::FilterDataSetWithField<Streamline>
 {
 public:
-  using SupportedTypes = vtkm::TypeListTagFieldVec3;
+  using SupportedTypes = vtkm::TypeListFieldVec3;
 
   VTKM_CONT
   Streamline();
 
   VTKM_CONT
-  void SetStepSize(vtkm::worklet::particleadvection::ScalarType s) { this->StepSize = s; }
+  void SetStepSize(vtkm::FloatDefault s) { this->StepSize = s; }
 
   VTKM_CONT
   void SetNumberOfSteps(vtkm::Id n) { this->NumberOfSteps = n; }
 
   VTKM_CONT
-  void SetSeeds(vtkm::cont::ArrayHandle<vtkm::Vec3f>& seeds);
+  void SetSeeds(vtkm::cont::ArrayHandle<vtkm::Particle>& seeds);
 
   template <typename T, typename StorageType, typename DerivedPolicy>
   VTKM_CONT vtkm::cont::DataSet DoExecute(
@@ -58,8 +58,8 @@ public:
 
 private:
   vtkm::Id NumberOfSteps;
-  vtkm::worklet::particleadvection::ScalarType StepSize;
-  vtkm::cont::ArrayHandle<vtkm::Vec3f> Seeds;
+  vtkm::FloatDefault StepSize;
+  vtkm::cont::ArrayHandle<vtkm::Particle> Seeds;
   vtkm::worklet::Streamline Worklet;
 };
 }

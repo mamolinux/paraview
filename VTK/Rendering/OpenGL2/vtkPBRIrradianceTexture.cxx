@@ -50,7 +50,7 @@ void vtkPBRIrradianceTexture::PrintSelf(ostream& os, vtkIndent indent)
 
 // ---------------------------------------------------------------------------
 // Release the graphics resources used by this texture.
-void vtkPBRIrradianceTexture::ReleaseGraphicsResources(vtkWindow *win)
+void vtkPBRIrradianceTexture::ReleaseGraphicsResources(vtkWindow* win)
 {
   if (this->InputCubeMap)
   {
@@ -159,7 +159,7 @@ void vtkPBRIrradianceTexture::Load(vtkRenderer* ren)
 
     vtkNew<vtkOpenGLFramebufferObject> fbo;
     fbo->SetContext(renWin);
-    fbo->SaveCurrentBindingsAndBuffers();
+    renWin->GetState()->PushFramebufferBindings();
     fbo->Bind();
 
     if (!quadHelper.Program || !quadHelper.Program->GetCompiled())
@@ -198,7 +198,7 @@ void vtkPBRIrradianceTexture::Load(vtkRenderer* ren)
       }
       this->InputCubeMap->GetTextureObject()->Deactivate();
     }
-    fbo->RestorePreviousBindingsAndBuffers();
+    renWin->GetState()->PopFramebufferBindings();
     this->LoadTime.Modified();
   }
 

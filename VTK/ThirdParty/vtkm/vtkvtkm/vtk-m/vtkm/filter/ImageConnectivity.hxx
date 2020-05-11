@@ -8,6 +8,9 @@
 //  PURPOSE.  See the above copyright notice for more information.
 //============================================================================
 
+#ifndef vtk_m_filter_ImageConnectivity_hxx
+#define vtk_m_filter_ImageConnectivity_hxx
+
 namespace vtkm
 {
 namespace filter
@@ -33,10 +36,12 @@ inline VTKM_CONT vtkm::cont::DataSet ImageConnectivity::DoExecute(
   vtkm::cont::ArrayHandle<vtkm::Id> component;
 
   vtkm::worklet::connectivity::ImageConnectivity().Run(
-    vtkm::filter::ApplyPolicy(input.GetCellSet(), policy), field, component);
+    vtkm::filter::ApplyPolicyCellSet(input.GetCellSet(), policy), field, component);
 
   auto result = CreateResult(input, component, this->GetOutputFieldName(), fieldMetadata);
   return result;
 }
 }
 }
+
+#endif

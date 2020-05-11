@@ -36,9 +36,9 @@ struct Testing
 {
 public:
   template <class Func>
-  static VTKM_CONT int Run(Func function, int argc, char* argv[])
+  static VTKM_CONT int Run(Func function, int& argc, char* argv[])
   {
-    vtkm::cont::Initialize(argc, argv);
+    vtkm::cont::Initialize(argc, argv, vtkm::cont::InitializeOptions::Strict);
 
     try
     {
@@ -71,7 +71,8 @@ public:
   template <class Func>
   static VTKM_CONT int RunOnDevice(Func function, int argc, char* argv[])
   {
-    auto opts = vtkm::cont::InitializeOptions::RequireDevice;
+    auto opts =
+      vtkm::cont::InitializeOptions::RequireDevice | vtkm::cont::InitializeOptions::Strict;
     auto config = vtkm::cont::Initialize(argc, argv, opts);
 
     try
@@ -229,11 +230,10 @@ namespace detail
 
 struct TestEqualCellSet
 {
-  template <typename ShapeST, typename CountST, typename ConnectivityST, typename OffsetST>
-  void operator()(
-    const vtkm::cont::CellSetExplicit<ShapeST, CountST, ConnectivityST, OffsetST>& cs1,
-    const vtkm::cont::CellSetExplicit<ShapeST, CountST, ConnectivityST, OffsetST>& cs2,
-    TestEqualResult& result) const
+  template <typename ShapeST, typename ConnectivityST, typename OffsetST>
+  void operator()(const vtkm::cont::CellSetExplicit<ShapeST, ConnectivityST, OffsetST>& cs1,
+                  const vtkm::cont::CellSetExplicit<ShapeST, ConnectivityST, OffsetST>& cs2,
+                  TestEqualResult& result) const
   {
     vtkm::TopologyElementTagCell visitTopo{};
     vtkm::TopologyElementTagPoint incidentTopo{};
@@ -266,8 +266,8 @@ struct TestEqualCellSet
       result.PushMessage("connectivity arrays don't match");
       return;
     }
-    result = test_equal_ArrayHandles(cs1.GetIndexOffsetArray(visitTopo, incidentTopo),
-                                     cs2.GetIndexOffsetArray(visitTopo, incidentTopo));
+    result = test_equal_ArrayHandles(cs1.GetOffsetsArray(visitTopo, incidentTopo),
+                                     cs2.GetOffsetsArray(visitTopo, incidentTopo));
     if (!result)
     {
       result.PushMessage("offsets arrays don't match");
@@ -319,7 +319,7 @@ inline VTKM_CONT TestEqualResult test_equal_CellSets(const CellSet1& cellset1,
   return result;
 }
 
-template <typename FieldTypeList = VTKM_DEFAULT_TYPE_LIST_TAG>
+template <typename FieldTypeList = VTKM_DEFAULT_TYPE_LIST>
 inline VTKM_CONT TestEqualResult test_equal_Fields(const vtkm::cont::Field& f1,
                                                    const vtkm::cont::Field& f2,
                                                    FieldTypeList fTtypes = FieldTypeList())
@@ -348,8 +348,8 @@ inline VTKM_CONT TestEqualResult test_equal_Fields(const vtkm::cont::Field& f1,
   return result;
 }
 
-template <typename CellSetTypes = VTKM_DEFAULT_CELL_SET_LIST_TAG,
-          typename FieldTypeList = VTKM_DEFAULT_TYPE_LIST_TAG>
+template <typename CellSetTypes = VTKM_DEFAULT_CELL_SET_LIST,
+          typename FieldTypeList = VTKM_DEFAULT_TYPE_LIST>
 inline VTKM_CONT TestEqualResult test_equal_DataSets(const vtkm::cont::DataSet& ds1,
                                                      const vtkm::cont::DataSet& ds2,
                                                      CellSetTypes ctypes = CellSetTypes(),

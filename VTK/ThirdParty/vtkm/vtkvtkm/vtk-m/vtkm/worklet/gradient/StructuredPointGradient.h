@@ -23,9 +23,7 @@ namespace gradient
 {
 
 template <typename T>
-struct StructuredPointGradientInType : vtkm::ListTagBase<T>
-{
-};
+using StructuredPointGradientInType = vtkm::List<T>;
 
 template <typename T>
 struct StructuredPointGradient : public vtkm::worklet::WorkletPointNeighborhood
@@ -47,7 +45,7 @@ struct StructuredPointGradient : public vtkm::worklet::WorkletPointNeighborhood
                             GradientOutType& outputGradient) const
   {
     using CoordType = typename PointsIn::ValueType;
-    using CT = typename vtkm::BaseComponent<CoordType>::Type;
+    using CT = typename vtkm::VecTraits<CoordType>::BaseComponentType;
     using OT = typename GradientOutType::ComponentType;
 
     vtkm::Vec<CT, 3> xi, eta, zeta;

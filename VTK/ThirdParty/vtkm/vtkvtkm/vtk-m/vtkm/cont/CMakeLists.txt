@@ -20,6 +20,7 @@ set(headers
   ArrayHandleConcatenate.h
   ArrayHandleConstant.h
   ArrayHandleCounting.h
+  ArrayHandleDecorator.h
   ArrayHandleDiscard.h
   ArrayHandleExtractComponent.h
   ArrayHandleExtrudeCoords.h
@@ -58,6 +59,7 @@ set(headers
   CellSet.h
   CellSetExplicit.h
   CellSetExtrude.h
+  CellSetList.h
   CellSetListTag.h
   CellSetPermutation.h
   CellSetSingleType.h
@@ -72,6 +74,7 @@ set(headers
   DataSetFieldAdd.h
   DeviceAdapter.h
   DeviceAdapterAlgorithm.h
+  DeviceAdapterList.h
   DeviceAdapterListTag.h
   DeviceAdapterTag.h
   DynamicCellSet.h
@@ -103,6 +106,7 @@ set(headers
   StorageBasic.h
   StorageExtrude.h
   StorageImplicit.h
+  StorageList.h
   StorageListTag.h
   StorageVirtual.h
   Timer.h
@@ -210,7 +214,7 @@ if(TARGET vtkm::openmp)
 endif()
 
 target_link_libraries(vtkm_cont PUBLIC vtkm_compiler_flags ${backends})
-target_link_libraries(vtkm_cont PUBLIC vtkm_taotuple vtkm_optionparser vtkm_diy)
+target_link_libraries(vtkm_cont PUBLIC vtkm_taotuple vtkm_optionparser vtkm_diy vtkm_lcl)
 if(TARGET vtkm_loguru)
   target_link_libraries(vtkm_cont PRIVATE vtkm_loguru)
 endif()

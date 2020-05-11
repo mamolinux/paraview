@@ -74,12 +74,6 @@ public:
   VTKM_EXEC_CONT
   ValueType Get(vtkm::Id index) const { return this->Functor(index); }
 
-  using IteratorType =
-    vtkm::cont::internal::IteratorFromArrayPortal<ArrayPortalImplicit<FunctorType>>;
-
-  VTKM_CONT
-  IteratorType GetIteratorBegin() const { return IteratorType(*this); }
-
 private:
   FunctorType Functor;
   vtkm::Id NumberOfValues;
@@ -128,6 +122,7 @@ VTKM_CONT vtkm::cont::ArrayHandleImplicit<FunctorType> make_ArrayHandleImplicit(
 
 //=============================================================================
 // Specializations of serialization related classes
+/// @cond SERIALIZATION
 namespace vtkm
 {
 namespace cont
@@ -191,5 +186,6 @@ struct Serialization<vtkm::cont::ArrayHandle<
 };
 
 } // diy
+/// @endcond SERIALIZATION
 
 #endif //vtk_m_cont_ArrayHandleImplicit_h

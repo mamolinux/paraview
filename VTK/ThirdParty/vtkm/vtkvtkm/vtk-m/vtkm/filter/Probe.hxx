@@ -7,6 +7,8 @@
 //  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 //  PURPOSE.  See the above copyright notice for more information.
 //============================================================================
+#ifndef vtk_m_filter_Probe_hxx
+#define vtk_m_filter_Probe_hxx
 
 namespace vtkm
 {
@@ -26,14 +28,14 @@ VTKM_CONT inline vtkm::cont::DataSet Probe::DoExecute(
   const vtkm::cont::DataSet& input,
   vtkm::filter::PolicyBase<DerivedPolicy> policy)
 {
-  this->Worklet.Run(vtkm::filter::ApplyPolicy(input.GetCellSet(), policy),
+  this->Worklet.Run(vtkm::filter::ApplyPolicyCellSet(input.GetCellSet(), policy),
                     input.GetCoordinateSystem(this->GetActiveCoordinateSystemIndex()),
                     this->Geometry.GetCoordinateSystem().GetData());
 
   auto output = this->Geometry;
   auto hpf = this->Worklet.GetHiddenPointsField();
-  auto hcf =
-    this->Worklet.GetHiddenCellsField(vtkm::filter::ApplyPolicy(output.GetCellSet(), policy));
+  auto hcf = this->Worklet.GetHiddenCellsField(
+    vtkm::filter::ApplyPolicyCellSet(output.GetCellSet(), policy));
 
   output.AddField(vtkm::cont::make_FieldPoint("HIDDEN", hpf));
   output.AddField(vtkm::cont::make_FieldCell("HIDDEN", hcf));
@@ -65,3 +67,4 @@ VTKM_CONT inline bool Probe::DoMapField(vtkm::cont::DataSet& result,
 }
 }
 } // vtkm::filter
+#endif

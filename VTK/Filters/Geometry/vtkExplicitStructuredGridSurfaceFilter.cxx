@@ -15,6 +15,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
+#include "vtkUnsignedCharArray.h"
 
 #include <vector>
 
@@ -28,18 +29,18 @@ vtkExplicitStructuredGridSurfaceFilter::vtkExplicitStructuredGridSurfaceFilter()
   this->PassThroughCellIds = 0;
   this->PassThroughPointIds = 0;
 
-  this->OriginalCellIdsName = 0;
+  this->OriginalCellIdsName = nullptr;
   this->SetOriginalCellIdsName("vtkOriginalCellIds");
 
-  this->OriginalPointIdsName = 0;
+  this->OriginalPointIdsName = nullptr;
   this->SetOriginalPointIdsName("vtkOriginalPointIds");
 }
 
 //----------------------------------------------------------------------------
 vtkExplicitStructuredGridSurfaceFilter::~vtkExplicitStructuredGridSurfaceFilter()
 {
-  this->SetOriginalCellIdsName(0);
-  this->SetOriginalPointIdsName(0);
+  this->SetOriginalCellIdsName(nullptr);
+  this->SetOriginalPointIdsName(nullptr);
 }
 
 // ----------------------------------------------------------------------------
@@ -89,9 +90,14 @@ int vtkExplicitStructuredGridSurfaceFilter::RequestData(vtkInformation* vtkNotUs
   return this->ExtractSurface(input, output);
 }
 
-static int hexaFaces[6][4] = { { 0, 4, 7, 3 }, { 1, 2, 6, 5 },
-                               { 0, 1, 5, 4 }, { 3, 7, 6, 2 },
-                               { 0, 3, 2, 1 }, { 4, 5, 6, 7 } };
+static int hexaFaces[6][4] = {
+  { 0, 4, 7, 3 },
+  { 1, 2, 6, 5 },
+  { 0, 1, 5, 4 },
+  { 3, 7, 6, 2 },
+  { 0, 3, 2, 1 },
+  { 4, 5, 6, 7 },
+};
 
 //----------------------------------------------------------------------------
 int vtkExplicitStructuredGridSurfaceFilter::ExtractSurface(
@@ -130,7 +136,7 @@ int vtkExplicitStructuredGridSurfaceFilter::ExtractSurface(
   }
 
   vtkNew<vtkIdList> cellIds;
-  vtkUnsignedCharArray* connectivityFlags = 0;
+  vtkUnsignedCharArray* connectivityFlags = nullptr;
 
   char* facesConnectivityFlagsArrayName = input->GetFacesConnectivityFlagsArrayName();
   if (facesConnectivityFlagsArrayName)
@@ -158,7 +164,7 @@ int vtkExplicitStructuredGridSurfaceFilter::ExtractSurface(
   output->SetPoints(newPts);
 
   vtkNew<vtkCellArray> newCells;
-  newCells->Allocate(5 * numCells / 10, numCells / 2);
+  newCells->AllocateEstimate(numCells / 10, 4);
   output->SetPolys(newCells);
 
   outputPD->CopyGlobalIdsOn();
@@ -169,7 +175,8 @@ int vtkExplicitStructuredGridSurfaceFilter::ExtractSurface(
   // Traverse cells to extract geometry
   int abort = 0;
   vtkIdType progressInterval = numCells / 20 + 1;
-  vtkIdType npts, *pts;
+  vtkIdType npts;
+  const vtkIdType* pts;
   cells->InitTraversal();
   std::vector<vtkIdType> pointIdVector(numPts, -1);
 

@@ -31,7 +31,7 @@ namespace exec
 class CellInterpolationHelper : public vtkm::VirtualObjectBase
 {
 public:
-  VTKM_EXEC_CONT virtual ~CellInterpolationHelper() noexcept
+  VTKM_EXEC_CONT virtual ~CellInterpolationHelper() noexcept override
   {
     // This must not be defaulted, since defaulted virtual destructors are
     // troublesome with CUDA __host__ __device__ markup.
@@ -100,18 +100,18 @@ private:
 };
 
 template <typename DeviceAdapter>
-class SingleCellExplicitInterpolationHelper : public vtkm::exec::CellInterpolationHelper
+class SingleCellTypeInterpolationHelper : public vtkm::exec::CellInterpolationHelper
 {
   using ConnType = vtkm::cont::ArrayHandle<vtkm::Id>;
   using ConnPortalType = typename ConnType::template ExecutionTypes<DeviceAdapter>::PortalConst;
 
 public:
-  SingleCellExplicitInterpolationHelper() = default;
+  SingleCellTypeInterpolationHelper() = default;
 
   VTKM_CONT
-  SingleCellExplicitInterpolationHelper(vtkm::UInt8 cellShape,
-                                        vtkm::IdComponent pointsPerCell,
-                                        const ConnType& connectivity)
+  SingleCellTypeInterpolationHelper(vtkm::UInt8 cellShape,
+                                    vtkm::IdComponent pointsPerCell,
+                                    const ConnType& connectivity)
     : CellShape(cellShape)
     , PointsPerCell(pointsPerCell)
     , Connectivity(connectivity.PrepareForInput(DeviceAdapter()))
@@ -140,28 +140,24 @@ private:
 };
 
 template <typename DeviceAdapter>
-class CellExplicitInterpolationHelper : public vtkm::exec::CellInterpolationHelper
+class ExplicitCellInterpolationHelper : public vtkm::exec::CellInterpolationHelper
 {
   using ShapeType = vtkm::cont::ArrayHandle<vtkm::UInt8>;
-  using NumIdxType = vtkm::cont::ArrayHandle<vtkm::IdComponent>;
   using OffsetType = vtkm::cont::ArrayHandle<vtkm::Id>;
   using ConnType = vtkm::cont::ArrayHandle<vtkm::Id>;
 
   using ShapePortalType = typename ShapeType::template ExecutionTypes<DeviceAdapter>::PortalConst;
-  using NumIdxPortalType = typename NumIdxType::template ExecutionTypes<DeviceAdapter>::PortalConst;
   using OffsetPortalType = typename OffsetType::template ExecutionTypes<DeviceAdapter>::PortalConst;
   using ConnPortalType = typename ConnType::template ExecutionTypes<DeviceAdapter>::PortalConst;
 
 public:
-  CellExplicitInterpolationHelper() = default;
+  ExplicitCellInterpolationHelper() = default;
 
   VTKM_CONT
-  CellExplicitInterpolationHelper(const ShapeType& shape,
-                                  const NumIdxType& numIdx,
+  ExplicitCellInterpolationHelper(const ShapeType& shape,
                                   const OffsetType& offset,
                                   const ConnType& connectivity)
     : Shape(shape.PrepareForInput(DeviceAdapter()))
-    , NumIdx(numIdx.PrepareForInput(DeviceAdapter()))
     , Offset(offset.PrepareForInput(DeviceAdapter()))
     , Connectivity(connectivity.PrepareForInput(DeviceAdapter()))
   {
@@ -173,17 +169,16 @@ public:
                    vtkm::IdComponent& numVerts,
                    vtkm::VecVariable<vtkm::Id, 8>& indices) const override
   {
-    cellShape = Shape.Get(cellId);
-    numVerts = NumIdx.Get(cellId);
-    vtkm::Id offset = Offset.Get(cellId);
+    cellShape = this->Shape.Get(cellId);
+    const vtkm::Id offset = this->Offset.Get(cellId);
+    numVerts = static_cast<vtkm::IdComponent>(this->Offset.Get(cellId + 1) - offset);
 
     for (vtkm::IdComponent i = 0; i < numVerts; i++)
-      indices.Append(Connectivity.Get(offset + i));
+      indices.Append(this->Connectivity.Get(offset + i));
   }
 
 private:
   ShapePortalType Shape;
-  NumIdxPortalType NumIdx;
   OffsetPortalType Offset;
   ConnPortalType Connectivity;
 };
@@ -237,7 +232,7 @@ public:
         cellSet.Cast<Structured3DType>().GetSchedulingRange(vtkm::TopologyElementTagPoint());
     }
     else
-      throw vtkm::cont::ErrorBadType("Cell set is not structured type");
+      throw vtkm::cont::ErrorBadType("Cell set is not of type CellSetStructured");
   }
 
   VTKM_CONT
@@ -265,15 +260,15 @@ private:
   mutable HandleType ExecHandle;
 };
 
-class SingleCellExplicitInterpolationHelper : public vtkm::cont::CellInterpolationHelper
+class SingleCellTypeInterpolationHelper : public vtkm::cont::CellInterpolationHelper
 {
 public:
   using SingleExplicitType = vtkm::cont::CellSetSingleType<>;
 
-  SingleCellExplicitInterpolationHelper() = default;
+  SingleCellTypeInterpolationHelper() = default;
 
   VTKM_CONT
-  SingleCellExplicitInterpolationHelper(const vtkm::cont::DynamicCellSet& cellSet)
+  SingleCellTypeInterpolationHelper(const vtkm::cont::DynamicCellSet& cellSet)
   {
     if (cellSet.IsSameType(SingleExplicitType()))
     {
@@ -290,18 +285,17 @@ public:
                                                   vtkm::TopologyElementTagPoint());
     }
     else
-      throw vtkm::cont::ErrorBadType("Cell set is not CellSetSingleType");
+      throw vtkm::cont::ErrorBadType("Cell set is not of type CellSetSingleType");
   }
 
-  struct SingleCellExplicitFunctor
+  struct SingleCellTypeFunctor
   {
     template <typename DeviceAdapter>
-    VTKM_CONT bool operator()(
-      DeviceAdapter,
-      const vtkm::cont::SingleCellExplicitInterpolationHelper& contInterpolator,
-      HandleType& execInterpolator) const
+    VTKM_CONT bool operator()(DeviceAdapter,
+                              const vtkm::cont::SingleCellTypeInterpolationHelper& contInterpolator,
+                              HandleType& execInterpolator) const
     {
-      using ExecutionType = vtkm::exec::SingleCellExplicitInterpolationHelper<DeviceAdapter>;
+      using ExecutionType = vtkm::exec::SingleCellTypeInterpolationHelper<DeviceAdapter>;
       ExecutionType* execObject = new ExecutionType(
         contInterpolator.CellShape, contInterpolator.PointsPerCell, contInterpolator.Connectivity);
       execInterpolator.Reset(execObject);
@@ -313,11 +307,11 @@ public:
   const vtkm::exec::CellInterpolationHelper* PrepareForExecution(
     vtkm::cont::DeviceAdapterId deviceId) const override
   {
-    const bool success = vtkm::cont::TryExecuteOnDevice(
-      deviceId, SingleCellExplicitFunctor(), *this, this->ExecHandle);
+    const bool success =
+      vtkm::cont::TryExecuteOnDevice(deviceId, SingleCellTypeFunctor(), *this, this->ExecHandle);
     if (!success)
     {
-      throwFailedRuntimeDeviceTransfer("SingleCellExplicitInterpolationHelper", deviceId);
+      throwFailedRuntimeDeviceTransfer("SingleCellTypeInterpolationHelper", deviceId);
     }
     return this->ExecHandle.PrepareForExecution(deviceId);
   }
@@ -329,42 +323,38 @@ private:
   mutable HandleType ExecHandle;
 };
 
-class CellExplicitInterpolationHelper : public vtkm::cont::CellInterpolationHelper
+class ExplicitCellInterpolationHelper : public vtkm::cont::CellInterpolationHelper
 {
 public:
-  CellExplicitInterpolationHelper() = default;
+  ExplicitCellInterpolationHelper() = default;
 
   VTKM_CONT
-  CellExplicitInterpolationHelper(const vtkm::cont::DynamicCellSet& cellSet)
+  ExplicitCellInterpolationHelper(const vtkm::cont::DynamicCellSet& cellSet)
   {
     if (cellSet.IsSameType(vtkm::cont::CellSetExplicit<>()))
     {
       vtkm::cont::CellSetExplicit<> CellSet = cellSet.Cast<vtkm::cont::CellSetExplicit<>>();
       Shape =
         CellSet.GetShapesArray(vtkm::TopologyElementTagCell(), vtkm::TopologyElementTagPoint());
-      NumIdx =
-        CellSet.GetNumIndicesArray(vtkm::TopologyElementTagCell(), vtkm::TopologyElementTagPoint());
-      Offset = CellSet.GetIndexOffsetArray(vtkm::TopologyElementTagCell(),
-                                           vtkm::TopologyElementTagPoint());
+      Offset =
+        CellSet.GetOffsetsArray(vtkm::TopologyElementTagCell(), vtkm::TopologyElementTagPoint());
       Connectivity = CellSet.GetConnectivityArray(vtkm::TopologyElementTagCell(),
                                                   vtkm::TopologyElementTagPoint());
     }
     else
-      throw vtkm::cont::ErrorBadType("Cell set is not CellSetSingleType");
+      throw vtkm::cont::ErrorBadType("Cell set is not of type CellSetExplicit");
   }
 
-  struct SingleCellExplicitFunctor
+  struct ExplicitCellFunctor
   {
     template <typename DeviceAdapter>
     VTKM_CONT bool operator()(DeviceAdapter,
-                              const vtkm::cont::CellExplicitInterpolationHelper& contInterpolator,
+                              const vtkm::cont::ExplicitCellInterpolationHelper& contInterpolator,
                               HandleType& execInterpolator) const
     {
-      using ExecutionType = vtkm::exec::CellExplicitInterpolationHelper<DeviceAdapter>;
-      ExecutionType* execObject = new ExecutionType(contInterpolator.Shape,
-                                                    contInterpolator.NumIdx,
-                                                    contInterpolator.Offset,
-                                                    contInterpolator.Connectivity);
+      using ExecutionType = vtkm::exec::ExplicitCellInterpolationHelper<DeviceAdapter>;
+      ExecutionType* execObject = new ExecutionType(
+        contInterpolator.Shape, contInterpolator.Offset, contInterpolator.Connectivity);
       execInterpolator.Reset(execObject);
       return true;
     }
@@ -374,18 +364,17 @@ public:
   const vtkm::exec::CellInterpolationHelper* PrepareForExecution(
     vtkm::cont::DeviceAdapterId deviceId) const override
   {
-    const bool success = vtkm::cont::TryExecuteOnDevice(
-      deviceId, SingleCellExplicitFunctor(), *this, this->ExecHandle);
+    const bool success =
+      vtkm::cont::TryExecuteOnDevice(deviceId, ExplicitCellFunctor(), *this, this->ExecHandle);
     if (!success)
     {
-      throwFailedRuntimeDeviceTransfer("SingleCellExplicitInterpolationHelper", deviceId);
+      throwFailedRuntimeDeviceTransfer("ExplicitCellInterpolationHelper", deviceId);
     }
     return this->ExecHandle.PrepareForExecution(deviceId);
   }
 
 private:
   vtkm::cont::ArrayHandle<vtkm::UInt8> Shape;
-  vtkm::cont::ArrayHandle<vtkm::IdComponent> NumIdx;
   vtkm::cont::ArrayHandle<vtkm::Id> Offset;
   vtkm::cont::ArrayHandle<vtkm::Id> Connectivity;
   mutable HandleType ExecHandle;

@@ -11,7 +11,6 @@
 #define vtk_m_worklet_internal_WorkletBase_h
 
 #include <vtkm/TopologyElementTag.h>
-#include <vtkm/TypeListTag.h>
 
 #include <vtkm/exec/FunctorBase.h>
 #include <vtkm/exec/arg/BasicArg.h>
@@ -40,18 +39,10 @@
 
 #include <vtkm/worklet/MaskNone.h>
 #include <vtkm/worklet/ScatterIdentity.h>
+#include <vtkm/worklet/internal/Placeholders.h>
 
 namespace vtkm
 {
-namespace placeholders
-{
-
-template <int ControlSignatureIndex>
-struct Arg : vtkm::exec::arg::BasicArg<ControlSignatureIndex>
-{
-};
-}
-
 namespace worklet
 {
 namespace internal

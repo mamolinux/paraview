@@ -8,6 +8,9 @@
 //  PURPOSE.  See the above copyright notice for more information.
 //============================================================================
 
+#ifndef vtk_m_filter_Gradient_hxx
+#define vtk_m_filter_Gradient_hxx
+
 #include <vtkm/cont/DynamicCellSet.h>
 #include <vtkm/cont/ErrorFilterExecution.h>
 
@@ -69,14 +72,14 @@ inline vtkm::cont::DataSet Gradient::DoExecute(
   if (this->ComputePointGradient)
   {
     vtkm::worklet::PointGradient gradient;
-    outArray =
-      gradient.Run(vtkm::filter::ApplyPolicy(cells, policy), coords, inField, gradientfields);
+    outArray = gradient.Run(
+      vtkm::filter::ApplyPolicyCellSet(cells, policy), coords, inField, gradientfields);
   }
   else
   {
     vtkm::worklet::CellGradient gradient;
-    outArray =
-      gradient.Run(vtkm::filter::ApplyPolicy(cells, policy), coords, inField, gradientfields);
+    outArray = gradient.Run(
+      vtkm::filter::ApplyPolicyCellSet(cells, policy), coords, inField, gradientfields);
   }
   if (!this->RowOrdering)
   {
@@ -112,3 +115,5 @@ inline vtkm::cont::DataSet Gradient::DoExecute(
 }
 }
 } // namespace vtkm::filter
+
+#endif

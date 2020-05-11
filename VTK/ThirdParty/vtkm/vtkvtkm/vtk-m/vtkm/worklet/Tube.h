@@ -304,19 +304,18 @@ public:
         return;
       else
       {
-        vtkm::Vec3f n, p, pNext, sNext, sPrev;
         vtkm::Id outIdx = tubePointOffsets;
-        vtkm::Id pIdx, pNextIdx;
+        vtkm::Id pIdx = ptIndices[0];
+        vtkm::Id pNextIdx = ptIndices[1];
+        vtkm::Vec3f p = inPts.Get(pIdx);
+        vtkm::Vec3f pNext = inPts.Get(pNextIdx);
+        vtkm::Vec3f sNext = pNext - p;
+        vtkm::Vec3f sPrev = sNext;
         for (vtkm::IdComponent j = 0; j < numPoints; j++)
         {
           if (j == 0) //first point
           {
-            pIdx = ptIndices[j];
-            pNextIdx = ptIndices[j + 1];
-            p = inPts.Get(pIdx);
-            pNext = inPts.Get(pNextIdx);
-            sNext = pNext - p;
-            sPrev = sNext;
+            //Variables initialized before loop started.
           }
           else if (j == numPoints - 1) //last point
           {
@@ -333,7 +332,7 @@ public:
             sPrev = sNext;
             sNext = pNext - p;
           }
-          n = inNormals.Get(polylineOffset + j);
+          vtkm::Vec3f n = inNormals.Get(polylineOffset + j);
 
           //Coincident points.
           if (vtkm::Magnitude(sNext) <= vtkm::Epsilon<vtkm::FloatDefault>())
@@ -536,18 +535,16 @@ public:
   VTKM_CONT
   void SetRadius(vtkm::FloatDefault r) { this->Radius = r; }
 
-  VTKM_CONT
-  void Run(const vtkm::cont::CoordinateSystem& coords,
-           const vtkm::cont::DynamicCellSet& cellset,
-           vtkm::cont::ArrayHandle<vtkm::Vec3f>& newPoints,
-           vtkm::cont::CellSetSingleType<>& newCells)
+  template <typename Storage>
+  VTKM_CONT void Run(const vtkm::cont::ArrayHandle<vtkm::Vec3f, Storage>& coords,
+                     const vtkm::cont::DynamicCellSet& cellset,
+                     vtkm::cont::ArrayHandle<vtkm::Vec3f>& newPoints,
+                     vtkm::cont::CellSetSingleType<>& newCells)
   {
-    using ExplCoordsType = vtkm::cont::ArrayHandle<vtkm::Vec3f>;
     using NormalsType = vtkm::cont::ArrayHandle<vtkm::Vec3f>;
 
-    if (!(coords.GetData().IsType<ExplCoordsType>() &&
-          (cellset.IsSameType(vtkm::cont::CellSetExplicit<>()) ||
-           cellset.IsSameType(vtkm::cont::CellSetSingleType<>()))))
+    if (!cellset.IsSameType(vtkm::cont::CellSetExplicit<>()) &&
+        !cellset.IsSameType(vtkm::cont::CellSetSingleType<>()))
     {
       throw vtkm::cont::ErrorBadValue("Tube filter only supported for polyline data.");
     }
@@ -574,11 +571,10 @@ public:
     vtkm::cont::Algorithm::ScanExclusive(segPerPolyline, segOffset);
 
     //Generate normals at each point on all polylines
-    ExplCoordsType inCoords = coords.GetData().Cast<ExplCoordsType>();
     NormalsType normals;
     normals.Allocate(totalPolylinePts);
     vtkm::worklet::DispatcherMapTopology<GenerateNormals> genNormalsDisp;
-    genNormalsDisp.Invoke(cellset, inCoords, polylinePtOffset, normals);
+    genNormalsDisp.Invoke(cellset, coords, polylinePtOffset, normals);
 
     //Generate the tube points
     newPoints.Allocate(totalTubePts);
@@ -586,7 +582,7 @@ public:
     GeneratePoints genPts(this->Capping, this->NumSides, this->Radius);
     vtkm::worklet::DispatcherMapTopology<GeneratePoints> genPtsDisp(genPts);
     genPtsDisp.Invoke(cellset,
-                      inCoords,
+                      coords,
                       normals,
                       tubePointOffsets,
                       polylinePtOffset,

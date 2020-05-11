@@ -29,7 +29,6 @@ namespace worklet
 struct HelloWorklet : public vtkm::worklet::WorkletMapField
 {
   using ControlSignature = void(FieldIn inVector, FieldOut outMagnitude);
-  using ExecutionSignature = void(_1, _2);
 
   VTKM_EXEC void operator()(const vtkm::Vec3f& inVector, vtkm::FloatDefault& outMagnitude) const
   {
@@ -48,7 +47,7 @@ class HelloField : public vtkm::filter::FilterField<HelloField>
 {
 public:
   // Specify that this filter operates on 3-vectors
-  using SupportedTypes = vtkm::TypeListTagFieldVec3;
+  using SupportedTypes = vtkm::TypeListFieldVec3;
 
   template <typename FieldType, typename Policy>
   VTKM_CONT vtkm::cont::DataSet DoExecute(const vtkm::cont::DataSet& inDataSet,

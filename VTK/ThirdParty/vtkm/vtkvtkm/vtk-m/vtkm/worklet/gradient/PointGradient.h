@@ -26,9 +26,7 @@ namespace gradient
 {
 
 template <typename T>
-struct PointGradientInType : vtkm::ListTagBase<T>
-{
-};
+using PointGradientInType = vtkm::List<T>;
 
 template <typename T>
 struct PointGradient : public vtkm::worklet::WorkletVisitPointsWithCells
@@ -78,7 +76,7 @@ struct PointGradient : public vtkm::worklet::WorkletVisitPointsWithCells
 
     if (numCells != 0)
     {
-      using BaseGradientType = typename vtkm::BaseComponent<ValueType>::Type;
+      using BaseGradientType = typename vtkm::VecTraits<ValueType>::BaseComponentType;
       const BaseGradientType invNumCells =
         static_cast<BaseGradientType>(1.) / static_cast<BaseGradientType>(numCells);
 

@@ -24,6 +24,7 @@ set(classes
   vtkCell
   vtkCell3D
   vtkCellArray
+  vtkCellArrayIterator
   vtkCellData
   vtkCellIterator
   vtkCellLinks
@@ -114,6 +115,20 @@ set(classes
   vtkKdNode
   vtkKdTree
   vtkKdTreePointLocator
+  vtkHigherOrderCurve
+  vtkHigherOrderHexahedron
+  vtkHigherOrderInterpolation
+  vtkHigherOrderQuadrilateral
+  vtkHigherOrderTetra
+  vtkHigherOrderTriangle
+  vtkHigherOrderWedge
+  vtkBezierCurve
+  vtkBezierHexahedron
+  vtkBezierInterpolation
+  vtkBezierQuadrilateral
+  vtkBezierTetra
+  vtkBezierTriangle
+  vtkBezierWedge
   vtkLagrangeCurve
   vtkLagrangeHexahedron
   vtkLagrangeInterpolation
@@ -246,6 +261,7 @@ set(headers
   vtkDoubleDispatcher.h
   vtkHyperTreeGridTools.h
   vtkIntersectionCounter.h
+  vtkPolyDataInternals.h
   vtkRect.h
   vtkVector.h
   vtkVectorOperators.h)

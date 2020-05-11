@@ -24,8 +24,7 @@ namespace cont
 class VTKM_CONT_EXPORT CoordinateSystem : public vtkm::cont::Field
 {
   using Superclass = vtkm::cont::Field;
-  using CoordinatesTypeList =
-    vtkm::ListTagBase<vtkm::cont::ArrayHandleVirtualCoordinates::ValueType>;
+  using CoordinatesTypeList = vtkm::List<vtkm::cont::ArrayHandleVirtualCoordinates::ValueType>;
 
 public:
   VTKM_CONT
@@ -142,6 +141,7 @@ struct DynamicTransformTraits<vtkm::cont::CoordinateSystem>
 
 //=============================================================================
 // Specializations of serialization related classes
+/// @cond SERIALIZATION
 namespace mangled_diy_namespace
 {
 
@@ -165,5 +165,6 @@ struct Serialization<vtkm::cont::CoordinateSystem>
 };
 
 } // diy
+/// @endcond SERIALIZATION
 
 #endif //vtk_m_cont_CoordinateSystem_h

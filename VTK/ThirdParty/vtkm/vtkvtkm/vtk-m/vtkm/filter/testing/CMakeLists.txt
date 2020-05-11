@@ -34,6 +34,7 @@ set(unit_tests
   UnitTestGhostCellRemove.cxx
   UnitTestHistogramFilter.cxx
   UnitTestImageConnectivityFilter.cxx
+  UnitTestImageMedianFilter.cxx
   UnitTestLagrangianFilter.cxx
   UnitTestLagrangianStructuresFilter.cxx
   UnitTestMaskFilter.cxx
@@ -65,6 +66,7 @@ set(unit_tests
 
 vtkm_unit_tests(
   SOURCES ${unit_tests}
-  LIBRARIES vtkm_filter
+  LIBRARIES vtkm_filter vtkm_source
   ALL_BACKENDS
+  USE_VTKM_JOB_POOL
   )

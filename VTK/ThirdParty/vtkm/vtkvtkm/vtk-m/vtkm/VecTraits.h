@@ -66,9 +66,18 @@ template <class VecType>
 struct VTKM_NEVER_EXPORT VecTraits
 {
 #ifdef VTKM_DOXYGEN_ONLY
-  /// Type of the components in the vector.
+  /// \brief Type of the components in the vector.
+  ///
+  /// If the type is really a scalar, then the component type is the same as the scalar type.
   ///
   using ComponentType = typename VecType::ComponentType;
+
+  /// \brief Base component type in the vector.
+  ///
+  /// Similar to ComponentType except that for nested vectors (e.g. Vec<Vec<T, M>, N>), it
+  /// returns the base scalar type at the end of the composition (T in this example).
+  ///
+  using BaseComponentType = typename vtkm::VecTraits<ComponentType>::BaseComponentType;
 
   /// \brief Number of components in the vector.
   ///
@@ -110,6 +119,27 @@ struct VTKM_NEVER_EXPORT VecTraits
   VTKM_EXEC_CONT static void SetComponent(VecType& vector,
                                           vtkm::IdComponent component,
                                           ComponentType value);
+
+  /// \brief Get a vector of the same type but with a different component.
+  ///
+  /// This type resolves to another vector with a different component type. For example,
+  /// vtkm::VecTraits<vtkm::Vec<T, N>>::ReplaceComponentType<T2> is vtkm::Vec<T2, N>.
+  /// This replacement is not recursive. So VecTraits<Vec<Vec<T, M>, N>::ReplaceComponentType<T2>
+  /// is vtkm::Vec<T2, N>.
+  ///
+  template <typename NewComponentType>
+  using ReplaceComponentType = VecTemplate<NewComponentType, N>;
+
+  /// \brief Get a vector of the same type but with a different base component.
+  ///
+  /// This type resolves to another vector with a different base component type. The replacement
+  /// is recursive for nested types. For example,
+  /// VecTraits<Vec<Vec<T, M>, N>::ReplaceComponentType<T2> is Vec<Vec<T2, M>, N>.
+  ///
+  template <typename NewComponentType>
+  using ReplaceBaseComponentType = VecTemplate<
+    typename VecTraits<ComponentType>::template ReplaceBaseComponentType<NewComponentType>,
+    N>;
 
   /// Copies the components in the given vector into a given Vec object.
   ///
@@ -153,14 +183,43 @@ struct VTKM_NEVER_EXPORT VecTraits<const T> : VecTraits<T>
 {
 };
 
+#if defined(VTKM_GCC) && (__GNUC__ <= 5)
+namespace detail
+{
+
+template <typename NewT, vtkm::IdComponent Size>
+struct VecReplaceComponentTypeGCC4or5
+{
+  using type = vtkm::Vec<NewT, Size>;
+};
+
+template <typename T, vtkm::IdComponent Size, typename NewT>
+struct VecReplaceBaseComponentTypeGCC4or5
+{
+  using type =
+    vtkm::Vec<typename vtkm::VecTraits<T>::template ReplaceBaseComponentType<NewT>, Size>;
+};
+
+} // namespace detail
+#endif // GCC Version 4.8
+
 template <typename T, vtkm::IdComponent Size>
 struct VTKM_NEVER_EXPORT VecTraits<vtkm::Vec<T, Size>>
 {
   using VecType = vtkm::Vec<T, Size>;
 
-  /// Type of the components in the vector.
+  /// \brief Type of the components in the vector.
+  ///
+  /// If the type is really a scalar, then the component type is the same as the scalar type.
   ///
   using ComponentType = typename VecType::ComponentType;
+
+  /// \brief Base component type in the vector.
+  ///
+  /// Similar to ComponentType except that for nested vectors (e.g. Vec<Vec<T, M>, N>), it
+  /// returns the base scalar type at the end of the composition (T in this example).
+  ///
+  using BaseComponentType = typename vtkm::VecTraits<ComponentType>::BaseComponentType;
 
   /// Number of components in the vector.
   ///
@@ -208,6 +267,43 @@ struct VTKM_NEVER_EXPORT VecTraits<vtkm::Vec<T, Size>>
     vector[component] = value;
   }
 
+/// \brief Get a vector of the same type but with a different component.
+///
+/// This type resolves to another vector with a different component type. For example,
+/// vtkm::VecTraits<vtkm::Vec<T, N>>::ReplaceComponentType<T2> is vtkm::Vec<T2, N>.
+/// This replacement is not recursive. So VecTraits<Vec<Vec<T, M>, N>::ReplaceComponentType<T2>
+/// is vtkm::Vec<T2, N>.
+///@{
+#if defined(VTKM_GCC) && (__GNUC__ <= 5)
+  // Silly workaround for bug in GCC <= 5
+  template <typename NewComponentType>
+  using ReplaceComponentType =
+    typename detail::VecReplaceComponentTypeGCC4or5<NewComponentType, Size>::type;
+#else // !GCC <= 5
+  template <typename NewComponentType>
+  using ReplaceComponentType = vtkm::Vec<NewComponentType, Size>;
+#endif
+///@}
+
+/// \brief Get a vector of the same type but with a different base component.
+///
+/// This type resolves to another vector with a different base component type. The replacement
+/// is recursive for nested types. For example,
+/// VecTraits<Vec<Vec<T, M>, N>::ReplaceComponentType<T2> is Vec<Vec<T2, M>, N>.
+///@{
+#if defined(VTKM_GCC) && (__GNUC__ <= 5)
+  // Silly workaround for bug in GCC <= 5
+  template <typename NewComponentType>
+  using ReplaceBaseComponentType =
+    typename detail::VecReplaceBaseComponentTypeGCC4or5<T, Size, NewComponentType>::type;
+#else // !GCC <= 5
+  template <typename NewComponentType>
+  using ReplaceBaseComponentType = vtkm::Vec<
+    typename vtkm::VecTraits<ComponentType>::template ReplaceBaseComponentType<NewComponentType>,
+    Size>;
+#endif
+  ///@}
+
   /// Converts whatever type this vector is into the standard VTKm Tuple.
   ///
   template <vtkm::IdComponent destSize>
@@ -222,9 +318,18 @@ struct VTKM_NEVER_EXPORT VecTraits<vtkm::VecC<T>>
 {
   using VecType = vtkm::VecC<T>;
 
-  /// Type of the components in the vector.
+  /// \brief Type of the components in the vector.
+  ///
+  /// If the type is really a scalar, then the component type is the same as the scalar type.
   ///
   using ComponentType = typename VecType::ComponentType;
+
+  /// \brief Base component type in the vector.
+  ///
+  /// Similar to ComponentType except that for nested vectors (e.g. Vec<Vec<T, M>, N>), it
+  /// returns the base scalar type at the end of the composition (T in this example).
+  ///
+  using BaseComponentType = typename vtkm::VecTraits<ComponentType>::BaseComponentType;
 
   /// Number of components in the given vector.
   ///
@@ -273,6 +378,26 @@ struct VTKM_NEVER_EXPORT VecTraits<vtkm::VecC<T>>
     vector[component] = value;
   }
 
+  /// \brief Get a vector of the same type but with a different component.
+  ///
+  /// This type resolves to another vector with a different component type. For example,
+  /// vtkm::VecTraits<vtkm::Vec<T, N>>::ReplaceComponentType<T2> is vtkm::Vec<T2, N>.
+  /// This replacement is not recursive. So VecTraits<Vec<Vec<T, M>, N>::ReplaceComponentType<T2>
+  /// is vtkm::Vec<T2, N>.
+  ///
+  template <typename NewComponentType>
+  using ReplaceComponentType = vtkm::VecC<NewComponentType>;
+
+  /// \brief Get a vector of the same type but with a different base component.
+  ///
+  /// This type resolves to another vector with a different base component type. The replacement
+  /// is recursive for nested types. For example,
+  /// VecTraits<Vec<Vec<T, M>, N>::ReplaceComponentType<T2> is Vec<Vec<T2, M>, N>.
+  ///
+  template <typename NewComponentType>
+  using ReplaceBaseComponentType = vtkm::VecC<
+    typename vtkm::VecTraits<ComponentType>::template ReplaceBaseComponentType<NewComponentType>>;
+
   /// Converts whatever type this vector is into the standard VTKm Tuple.
   ///
   template <vtkm::IdComponent destSize>
@@ -287,9 +412,18 @@ struct VTKM_NEVER_EXPORT VecTraits<vtkm::VecCConst<T>>
 {
   using VecType = vtkm::VecCConst<T>;
 
-  /// Type of the components in the vector.
+  /// \brief Type of the components in the vector.
+  ///
+  /// If the type is really a scalar, then the component type is the same as the scalar type.
   ///
   using ComponentType = typename VecType::ComponentType;
+
+  /// \brief Base component type in the vector.
+  ///
+  /// Similar to ComponentType except that for nested vectors (e.g. Vec<Vec<T, M>, N>), it
+  /// returns the base scalar type at the end of the composition (T in this example).
+  ///
+  using BaseComponentType = typename vtkm::VecTraits<ComponentType>::BaseComponentType;
 
   /// Number of components in the given vector.
   ///
@@ -333,6 +467,26 @@ struct VTKM_NEVER_EXPORT VecTraits<vtkm::VecCConst<T>>
     vector[component] = value;
   }
 
+  /// \brief Get a vector of the same type but with a different component.
+  ///
+  /// This type resolves to another vector with a different component type. For example,
+  /// vtkm::VecTraits<vtkm::Vec<T, N>>::ReplaceComponentType<T2> is vtkm::Vec<T2, N>.
+  /// This replacement is not recursive. So VecTraits<Vec<Vec<T, M>, N>::ReplaceComponentType<T2>
+  /// is vtkm::Vec<T2, N>.
+  ///
+  template <typename NewComponentType>
+  using ReplaceComponentType = vtkm::VecCConst<NewComponentType>;
+
+  /// \brief Get a vector of the same type but with a different base component.
+  ///
+  /// This type resolves to another vector with a different base component type. The replacement
+  /// is recursive for nested types. For example,
+  /// VecTraits<Vec<Vec<T, M>, N>::ReplaceComponentType<T2> is Vec<Vec<T2, M>, N>.
+  ///
+  template <typename NewComponentType>
+  using ReplaceBaseComponentType = vtkm::VecCConst<
+    typename vtkm::VecTraits<ComponentType>::template ReplaceBaseComponentType<NewComponentType>>;
+
   /// Converts whatever type this vector is into the standard VTKm Tuple.
   ///
   template <vtkm::IdComponent destSize>
@@ -350,6 +504,7 @@ template <typename ScalarType>
 struct VTKM_NEVER_EXPORT VecTraitsBasic
 {
   using ComponentType = ScalarType;
+  using BaseComponentType = ScalarType;
   static constexpr vtkm::IdComponent NUM_COMPONENTS = 1;
   using HasMultipleComponents = vtkm::VecTraitsTagSingleComponent;
   using IsSizeStatic = vtkm::VecTraitsTagSizeStatic;
@@ -371,6 +526,12 @@ struct VTKM_NEVER_EXPORT VecTraitsBasic
   {
     vector = value;
   }
+
+  template <typename NewComponentType>
+  using ReplaceComponentType = NewComponentType;
+
+  template <typename NewComponentType>
+  using ReplaceBaseComponentType = NewComponentType;
 
   template <vtkm::IdComponent destSize>
   VTKM_EXEC_CONT static void CopyInto(const ScalarType& src, vtkm::Vec<ScalarType, destSize>& dest)

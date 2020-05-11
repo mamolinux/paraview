@@ -31,8 +31,8 @@
 #ifndef vtkDIYExplicitAssigner_h
 #define vtkDIYExplicitAssigner_h
 
-#include "vtkParallelDIYModule.h" // for export macros
 #include "vtkObject.h"
+#include "vtkParallelDIYModule.h" // for export macros
 // clang-format off
 #include "vtk_diy2.h"
 #include VTK_DIY2(diy/mpi.hpp)
@@ -40,7 +40,8 @@
 // clang-format on
 
 #ifdef _WIN32
-#pragma warning( disable : 4275 ) /* non dll-interface class `diy::StaticAssigner` used as base for dll-interface class */
+#pragma warning(disable : 4275) /* non dll-interface class `diy::StaticAssigner` used as base for  \
+                                   dll-interface class */
 #endif
 
 class VTKPARALLELDIY_EXPORT vtkDIYExplicitAssigner : public diy::StaticAssigner

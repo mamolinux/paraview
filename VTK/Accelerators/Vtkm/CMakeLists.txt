@@ -23,25 +23,19 @@ set(sources
   vtkmlib/ArrayConvertersUnsigned.cxx)
 
 set(headers
-  vtkmFilterPolicy.h
-  vtkmTags.h)
+  vtkmFilterPolicy.h)
 
 set(private_headers
   vtkmlib/ArrayConverters.hxx
-  vtkmlib/DataSetConverters.h
   vtkmlib/Portals.hxx
   vtkmlib/PortalTraits.h
-  vtkmlib/Storage.hxx
   vtkmDataArray.hxx)
 
 set(impl_classes
   vtkmAverageToCells
   vtkmAverageToPoints
-  vtkmCellSetExplicit
-  vtkmCellSetSingleType
   vtkmCleanGrid
   vtkmClip
-  vtkmConnectivityExec
   vtkmContour
   vtkmCoordinateSystemTransform
   vtkmDataArray
@@ -50,6 +44,7 @@ set(impl_classes
   vtkmExtractVOI
   vtkmGradient
   vtkmHistogram
+  vtkmImageConnectivity
   vtkmLevelOfDetail
   vtkmNDHistogram
   vtkmPointElevation
@@ -70,7 +65,6 @@ set(private_impl_classes
   vtkmlib/ImplicitFunctionConverter
   vtkmlib/PolyDataConverter
   vtkmlib/Portals
-  vtkmlib/Storage
   vtkmlib/UnstructuredGridConverter)
 
 foreach (class IN LISTS impl_classes)
@@ -93,22 +87,6 @@ configure_file(
 
 list(APPEND headers
   "${CMAKE_CURRENT_BINARY_DIR}/vtkmConfig.h")
-
-# The VTK-m project uses large amounts of memory to compile as it does lots
-# of template expansion. To reduce the amount of tension on the machine when
-# using generators such as ninja we restrict the number of VTK-m enabled
-# compilation units to be built at the same time.
-# The logic we use is that no more than half the system memory should be used
-# on VTK-m compilation units, where we expect each compilation unit to use
-# 2GB of memory.
-cmake_host_system_information(RESULT vtkm_mem_ QUERY TOTAL_PHYSICAL_MEMORY)
-math(EXPR vtkm_pool_size "(${vtkm_mem_}/2)/2048")
-if (vtkm_pool_size EQUAL 0)
-  set(vtkm_pool_size 1)
-endif ()
-set_property(GLOBAL APPEND
-  PROPERTY
-    JOB_POOLS vtkm_pool=${vtkm_pool_size})
 
 if (TARGET vtkm::cuda)
   enable_language(CUDA)
@@ -151,7 +129,8 @@ vtk_module_set_property(VTK::AcceleratorsVTKm
   VALUE     vtkm_pool)
 vtk_module_link(VTK::AcceleratorsVTKm
   PRIVATE
-    vtkm_worklet)
+    vtkm_worklet
+    vtkm_filter)
 
 if (TARGET vtkm::cuda)
   vtk_module_set_property(VTK::AcceleratorsVTKm
@@ -177,7 +156,12 @@ if (MSVC)
     /wd4512
     # Generates numerous warning that implicit constructors can't be
     # constructed. This is understood and we don't care.
-    /wd4510)
+    /wd4510
+    # Generates warnings when decorated names are over 4096 characters
+    # This compiler warning is deprecated and no longer occurs with VS2017+.
+    # So we suppress for VS2015
+    /wd4503
+    )
   set(vtkm_msvc_flags)
   foreach (msvc_warning_flag IN LISTS msvc_warning_flags)
     if (TARGET vtkm::cuda)

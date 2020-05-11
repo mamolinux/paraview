@@ -37,7 +37,7 @@
 #include <vtkm/filter/PolicyBase.h>
 #include <vtkm/filter/SurfaceNormals.h>
 
-#include <vtkm/worklet/WaveletGenerator.h>
+#include <vtkm/source/Wavelet.h>
 
 #include <vtkm/cont/serial/DeviceAdapterSerial.h>
 
@@ -50,21 +50,19 @@ namespace
 
 struct TestPolicy : public vtkm::filter::PolicyBase<TestPolicy>
 {
-  using StructuredCellSetList = vtkm::ListTagBase<vtkm::cont::CellSetStructured<3>>;
-  using UnstructuredCellSetList = vtkm::ListTagBase<vtkm::cont::CellSetSingleType<>>;
-  using AllCellSetList = vtkm::ListTagJoin<StructuredCellSetList, UnstructuredCellSetList>;
-  using FieldTypeList = vtkm::ListTagBase<vtkm::FloatDefault, vtkm::Vec<vtkm::FloatDefault, 3>>;
+  using StructuredCellSetList = vtkm::List<vtkm::cont::CellSetStructured<3>>;
+  using UnstructuredCellSetList = vtkm::List<vtkm::cont::CellSetSingleType<>>;
+  using AllCellSetList = vtkm::ListAppend<StructuredCellSetList, UnstructuredCellSetList>;
+  using FieldTypeList = vtkm::List<vtkm::FloatDefault, vtkm::Vec<vtkm::FloatDefault, 3>>;
 };
 
 VTKM_CONT
 vtkm::cont::DataSet CreateDataSet(bool pointNormals, bool cellNormals)
 {
-  vtkm::worklet::WaveletGenerator wavelet;
-  wavelet.SetMinimumExtent({ -25 });
-  wavelet.SetMaximumExtent({ 25 });
+  vtkm::source::Wavelet wavelet({ -25 }, { 25 });
   wavelet.SetFrequency({ 20, 15, 25 });
   wavelet.SetMagnitude({ 5 });
-  auto dataSet = wavelet.GenerateDataSet();
+  auto dataSet = wavelet.Execute();
 
   // Cut a contour
   vtkm::filter::Contour contour;
@@ -73,7 +71,7 @@ vtkm::cont::DataSet CreateDataSet(bool pointNormals, bool cellNormals)
   contour.SetIsoValue(192);
   contour.SetMergeDuplicatePoints(true);
   contour.SetGenerateNormals(false);
-  dataSet = contour.Execute(dataSet, TestPolicy{});
+  dataSet = contour.Execute(dataSet);
 
   vtkm::filter::SurfaceNormals normals;
   normals.SetGeneratePointNormals(pointNormals);

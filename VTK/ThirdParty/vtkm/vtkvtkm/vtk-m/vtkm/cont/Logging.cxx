@@ -111,6 +111,7 @@ void InitLogging(int& argc, char* argv[])
   SetLogLevelName(vtkm::cont::LogLevel::Error, "ERR");
   SetLogLevelName(vtkm::cont::LogLevel::Warn, "WARN");
   SetLogLevelName(vtkm::cont::LogLevel::Info, "Info");
+  SetLogLevelName(vtkm::cont::LogLevel::DevicesEnabled, "Dev");
   SetLogLevelName(vtkm::cont::LogLevel::Perf, "Perf");
   SetLogLevelName(vtkm::cont::LogLevel::MemCont, "MemC");
   SetLogLevelName(vtkm::cont::LogLevel::MemExec, "MemE");
@@ -123,6 +124,8 @@ void InitLogging(int& argc, char* argv[])
   loguru::set_verbosity_to_name_callback(&verbosityToNameCallback);
   loguru::set_name_to_verbosity_callback(&nameToVerbosityCallback);
 
+  // Set the default log level to warning
+  SetStderrLogLevel(vtkm::cont::LogLevel::Warn);
   loguru::init(argc, argv);
 
   LOG_F(INFO, "Logging initialized.");

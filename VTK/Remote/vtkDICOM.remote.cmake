@@ -5,6 +5,6 @@
 vtk_fetch_module(vtkDICOM
   "Dicom classes and utilities"
   GIT_REPOSITORY https://github.com/dgobbi/vtk-dicom
-  # vtk-dicom release 8.9.11
-  GIT_TAG 6d72f5ccf1340d695a8fe36e9200aa60c09a910a
+  # vtk-dicom release 8.9.12 plus warning and build fixes
+  GIT_TAG d15c9b9100ff1df6caca8cc1073b121cb234396c
   )

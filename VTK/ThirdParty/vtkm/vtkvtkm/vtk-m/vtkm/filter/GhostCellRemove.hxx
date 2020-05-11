@@ -328,21 +328,21 @@ inline VTKM_CONT vtkm::cont::DataSet GhostCellRemove::DoExecute(
         extract.SetFieldsToPass(this->GetActiveFieldName(),
                                 vtkm::filter::FieldSelection::MODE_EXCLUDE);
 
-      auto output = extract.Execute(input, vtkm::filter::GhostCellRemovePolicy());
+      auto output = extract.Execute(input);
       return output;
     }
   }
 
   if (this->GetRemoveAllGhost())
   {
-    cellOut = this->Worklet.Run(vtkm::filter::ApplyPolicy(cells, policy),
+    cellOut = this->Worklet.Run(vtkm::filter::ApplyPolicyCellSet(cells, policy),
                                 field,
                                 fieldMeta.GetAssociation(),
                                 RemoveAllGhosts());
   }
   else if (this->GetRemoveByType())
   {
-    cellOut = this->Worklet.Run(vtkm::filter::ApplyPolicy(cells, policy),
+    cellOut = this->Worklet.Run(vtkm::filter::ApplyPolicyCellSet(cells, policy),
                                 field,
                                 fieldMeta.GetAssociation(),
                                 RemoveGhostByType(this->GetRemoveType()));
