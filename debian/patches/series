@@ -7,3 +7,4 @@ python3-exact.patch
 python3-exec-versions.patch
 is-literal.patch
 vtk-cmake-findffmpeg-cmake.patch
+vtk-exodusII-gcc10.patch
