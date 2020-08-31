@@ -53,6 +53,8 @@ extra_flags += -Wno-dev \
 	-DVTK_INSTALL_DATA_DIR="share/paraview" \
 	-DVTK_INSTALL_DOC_DIR="share/doc/paraview" \
 	-DVTK_INSTALL_PACKAGE_DIR="lib/cmake/paraview" \
+	-DPARAVIEW_PYTHON_SITE_PACKAGES_SUFFIX="lib/python3/dist-packages" \
+	-DVTK_PYTHON_OPTIONAL_LINK=OFF \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_doubleconversion=ON \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_eigen=ON \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_hdf5=ON \
@@ -101,15 +103,16 @@ my_install_python%:
 
 override_dh_auto_install: $(foreach pyver,$(PY3VERS), my_install_python$(pyver))
 	# Use the defaut python3 version for the tools
-	cd debian/tmp/usr/bin $(foreach exe,pvbatch pvpython,&& mv $(exe)$(PY3DEF) $(exe))
-	# Move out python3 modules from archtriplet subfolder to have correct behavior from dh_python3
-	mv debian/tmp/usr/lib/*/python3* debian/tmp/usr/lib/
+	cd debian/tmp/usr/bin $(foreach exe,pvbatch pvpython,&& ln -s $(exe)$(PY3DEF) $(exe))
 	# Drop unwanted mpi4py module
-	rm -fr debian/tmp/usr/lib/python3*/site-packages/mpi4py
+	rm -fr debian/tmp/usr/lib/python3*/dist-packages/mpi4py
 
 my_test_python%: pyver=$(patsubst my_test_python%,%,$@)
 my_test_python%:
 	dh_auto_test -Bbuild.python$(pyver)
+
+override_dh_python3:
+	dh_python3 --no-ext-rename # Hack: Do not rename libraries from e.g. vtkClientServerPython.so to vtkClientServerPython.cpython-38-x86_64-linux-gnu.so!
 
 override_dh_auto_test: $(foreach pyver,$(PY3VERS), my_test_python$(pyver))
 

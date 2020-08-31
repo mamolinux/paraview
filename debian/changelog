@@ -1,3 +1,10 @@
+paraview (5.7.0-5) UNRELEASED; urgency=medium
+
+  * Fixed bugs in paraview-dev and python3-paraview package. Closes #959387.
+    Thanks to Jakob Meng.
+
+ -- Alastair McKinstry <mckinstry@debian.org>  Mon, 31 Aug 2020 10:26:25 +0100
+
 paraview (5.7.0-4) unstable; urgency=medium
 
   [ Gilles Filippini ]

@@ -1,7 +1,7 @@
 debian/*.xpm usr/share/pixmaps/
 debian/*.desktop usr/share/applications/
 usr/bin/paraview
-usr/bin/pvbatch
+usr/bin/pvbatch*
 usr/bin/pvdataserver
 usr/bin/pvrenderserver
 usr/bin/pvserver
