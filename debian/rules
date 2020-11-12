@@ -5,7 +5,7 @@ DESTDIR = $(CURDIR)/debian/tmp
 UPSTREAM_VERSION = $(shell dpkg-parsechangelog | awk '/^Version:/ { sub("-[^-]*$$", "", $$2); print $$2}')
 
 %:
-	dh $@ --buildsystem=cmake --with python3 --parallel
+	dh $@ --buildsystem=cmake 
 
 PY3VERS=$(shell py3versions -vr)
 PY3DEF=$(shell py3versions -dv)

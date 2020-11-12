@@ -23,6 +23,7 @@ paraview (5.9.0~rc1-1) UNRELEASED; urgency=medium
   * Temporarily drop ADIOS support until it builds correctly (see #972420)
   * Move to debhelper compat 13
   * Set paraview to Recommend: python3-paraview. Closes: #952382
+  * Use dh-sequence-python3, drop --with python in d/rules
 
  -- Alastair McKinstry <mckinstry@debian.org>  Thu, 01 Oct 2020 09:59:11 +0100
 
