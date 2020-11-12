@@ -77,7 +77,7 @@ Depends: tclsh,
          python3-six,
          python3-twisted
 Recommends: mpi-default-bin,
-            paraview-python,
+            python3-paraview,
             paraview-doc
 Suggests: hdf5-tools,
           h5utils
