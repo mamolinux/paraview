@@ -502,11 +502,13 @@ vtkCxxSetObjectMacro(vtkPVGlyphFilter, SourceTransform, vtkTransform);
 vtkPVGlyphFilter::vtkPVGlyphFilter()
   : VectorScaleMode(SCALE_BY_MAGNITUDE)
   , SourceTransform(nullptr)
+  , ScaleFactor(1.0)
   , GlyphMode(ALL_POINTS)
   , MaximumNumberOfSamplePoints(5000)
   , Seed(1)
   , Stride(1)
-  , Controller(0)
+  , Controller(nullptr)
+  , OutputPointsPrecision(vtkAlgorithm::DEFAULT_PRECISION)
   , Internals(new vtkPVGlyphFilter::vtkInternals())
 {
   this->SetController(vtkMultiProcessController::GetGlobalController());
@@ -850,12 +852,6 @@ bool vtkPVGlyphFilter::Execute(unsigned int index, vtkDataSet* input,
     return 1;
   }
 
-  // Allocate storage for output PolyData
-  vtkPointData* outputPD = output->GetPointData();
-  outputPD->CopyVectorsOff();
-  outputPD->CopyNormalsOff();
-  outputPD->CopyTCoordsOff();
-
   vtkSmartPointer<vtkPolyData> source = this->GetSource(0, sourceVector);
   if (source == nullptr)
   {
@@ -879,8 +875,10 @@ bool vtkPVGlyphFilter::Execute(unsigned int index, vtkDataSet* input,
 
   vtkDataArray* sourceNormals = source->GetPointData()->GetNormals();
 
-  // Prepare to copy output.
-  pd = input->GetPointData();
+  // Allocate storage for output point data
+  vtkPointData* outputPD = output->GetPointData();
+  outputPD->CopyNormalsOff();
+
   outputPD->CopyAllocate(pd, numPts * numSourcePts);
 
   vtkNew<vtkIdList> srcPointIdList;
