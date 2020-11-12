@@ -102,7 +102,7 @@ paraview_plugin_scan(
   PROVIDES_PLUGINS          <variable>
   [ENABLE_BY_DEFAULT        <ON|OFF>]
   [HIDE_PLUGINS_FROM_CACHE  <ON|OFF>]
-  [REQUIRES_MODULES         <variable>])
+  [REQUIRES_MODULES         <module>...])
 ```
 
   * `PLUGIN_FILES`: (Required) The list of plugin files to scan.
@@ -455,6 +455,7 @@ function (paraview_plugin_build)
 
       set(_paraview_build_declarations)
       set(_paraview_build_calls)
+      set(_paraview_build_names)
       foreach (_paraview_build_plugin IN LISTS _paraview_static_plugins)
         string(APPEND _paraview_build_declarations
           "PV_PLUGIN_IMPORT_INIT(${_paraview_build_plugin});\n")
@@ -471,6 +472,8 @@ function (paraview_plugin_build)
     }
     return true;
   }\n\n")
+        string(APPEND _paraview_build_names
+          "  names.push_back(\"${_paraview_build_plugin}\");\n")
       endforeach ()
 
       set(_paraview_build_include_content
@@ -487,26 +490,35 @@ function (paraview_plugin_build)
 ${_paraview_build_declarations}
 static bool ${_paraview_build_target_safe}_static_plugins_load(const char* name);
 static bool ${_paraview_build_target_safe}_static_plugins_search(const char* name);
+static void ${_paraview_build_target_safe}_static_plugins_list(const char* appname, std::vector<std::string>& names);
 
-void ${_paraview_build_target_safe}_initialize()
+static void ${_paraview_build_target_safe}_initialize()
 {
   vtkPVPluginLoader::RegisterLoadPluginCallback(${_paraview_build_target_safe}_static_plugins_load);
   vtkPVPluginTracker::RegisterStaticPluginSearchFunction(${_paraview_build_target_safe}_static_plugins_search);
+  vtkPVPluginTracker::RegisterStaticPluginListFunction(${_paraview_build_target_safe}_static_plugins_list);
 }
 
 static bool ${_paraview_build_target_safe}_static_plugins_func(const char* name, bool load);
 
-bool ${_paraview_build_target_safe}_static_plugins_load(const char* name)
+static bool ${_paraview_build_target_safe}_static_plugins_load(const char* name)
 {
   return ${_paraview_build_target_safe}_static_plugins_func(name, true);
 }
 
-bool ${_paraview_build_target_safe}_static_plugins_search(const char* name)
+static bool ${_paraview_build_target_safe}_static_plugins_search(const char* name)
 {
   return ${_paraview_build_target_safe}_static_plugins_func(name, false);
 }
 
-bool ${_paraview_build_target_safe}_static_plugins_func(const char* name, bool load)
+static void ${_paraview_build_target_safe}_static_plugins_list(const char* appname, std::vector<std::string>& names)
+{
+${_paraview_build_names}
+  (void) appname;
+  (void) names;
+}
+
+static bool ${_paraview_build_target_safe}_static_plugins_func(const char* name, bool load)
 {
   std::string const sname = name;
 
@@ -567,7 +579,7 @@ void ${_paraview_build_target_safe}_initialize()
 
       set(_paraview_build_namespace_args)
       if (_paraview_build_NAMESPACE)
-        set(_paraview_build_namespace_args
+        list(APPEND _paraview_build_namespace_args
           NAMESPACE "${_paraview_build_NAMESPACE}::")
       endif ()
 
@@ -1084,7 +1096,7 @@ function (paraview_add_plugin name)
 
     set(_paraview_build_plugin_doc_source_args)
     if (DEFINED _paraview_add_plugin_DOCUMENTATION_DIR)
-      set(_paraview_build_plugin_doc_source_args
+      list(APPEND _paraview_build_plugin_doc_source_args
         SOURCE_DIR "${_paraview_add_plugin_DOCUMENTATION_DIR}")
     endif ()
 
