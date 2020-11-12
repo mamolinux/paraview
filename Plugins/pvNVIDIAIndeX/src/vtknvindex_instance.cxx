@@ -1,4 +1,4 @@
-/* Copyright 2019 NVIDIA Corporation. All rights reserved.
+/* Copyright 2020 NVIDIA Corporation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -497,9 +497,9 @@ bool vtknvindex_instance::authenticate_nvindex()
   // No explicit license found, use default free license.
   if (!found_license)
   {
-    index_vendor_key = "NVIDIA IndeX License for ParaView - IndeX:PV:Free:v1 - 20180927 "
-                       "(oem:retail_cloud.20210904)";
-    index_secret_key = "10aed4fb95a7fb230875decf11dd29c666612b4df39775df6256bc291bd0d346";
+    index_vendor_key =
+      "NVIDIA IndeX License for Paraview IndeX:PV:Free:v1 - 20200427 (oem:retail_cloud.20220630)";
+    index_secret_key = "10e9ce315607f2d230e82647682d250a176ddd4e3d05c49401b5556a6794c72c";
   }
 
   // Retrieve Flex license path.
@@ -769,24 +769,29 @@ mi::Uint32 vtknvindex_instance::setup_nvindex()
     assert(idebug_configuration.is_valid_interface());
 
     // Don't pre-allocate buffers for rasterizer
-    std::string rasterizer_memory_allocation = "rasterizer_memory_allocation=-1";
-    idebug_configuration->set_option(rasterizer_memory_allocation.c_str());
+    idebug_configuration->set_option("rasterizer_memory_allocation=-1");
 
     // Disable timeseries data prefetch.
-    std::string disable_timeseries_data_prefetch =
-      std::string("timeseries_data_prefetch_disable=1");
-    idebug_configuration->set_option(disable_timeseries_data_prefetch.c_str());
+    idebug_configuration->set_option("timeseries_data_prefetch_disable=1");
 
-    // Temporarily disabling parallel importer.
-    std::string async_subset_load = std::string("async_subset_load=0");
-    idebug_configuration->set_option(async_subset_load.c_str());
+    // Disable IndeX parallel importing, given importeres are already parallelized.
+    idebug_configuration->set_option("async_subset_load=0");
 
     // Use strict domain subdivision only with multiples ranks.
     if (vtkMultiProcessController::GetGlobalController()->GetNumberOfProcesses() > 1)
-    {
-      std::string use_strict_domain_subdivision = std::string("use_strict_domain_subdivision=1");
-      idebug_configuration->set_option(use_strict_domain_subdivision.c_str());
-    }
+      idebug_configuration->set_option("use_strict_domain_subdivision=1");
+
+#ifdef USE_KDTREE
+    // Enable KDTree affinity
+    idebug_configuration->set_option("use_kdtree_subdivision=1");
+
+    // TODO: Should this be set based on the number of GPUs when no MPI.
+    idebug_configuration->set_option("subdivision_parts=4");
+
+    // Debug KDTree
+    idebug_configuration->set_option("debug_kdtree_subdivision=1");
+    idebug_configuration->set_option("dump_kdtree_subdivision=1");
+#endif
 
     // Use pinned memory for staging buffer (enabled by default).
     if (use_config_file)
@@ -824,8 +829,13 @@ mi::Uint32 vtknvindex_instance::setup_nvindex()
       m_nvindex_interface->register_serializable_class<vtknvindex_sparse_volume_importer>();
     assert(is_registered);
 
+#ifdef USE_KDTREE
+    is_registered = m_nvindex_interface->register_serializable_class<vtknvindex_KDTree_affinity>();
+    assert(is_registered);
+#else
     is_registered = m_nvindex_interface->register_serializable_class<vtknvindex_affinity>();
     assert(is_registered);
+#endif
 
     is_registered =
       m_nvindex_interface->register_serializable_class<vtknvindex_clock_pulse_generator>();
@@ -1061,7 +1071,7 @@ void vtknvindex_instance::init_scene_graph()
 //-------------------------------------------------------------------------------------------------
 const char* vtknvindex_instance::get_version() const
 {
-  return "2.3-beta";
+  return "2.4";
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -40,13 +40,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   : QObject(_parent)
 {
   this->UserImplementation = new @_paraview_auto_start_CLASS_NAME@();
+  setObjectName("@_paraview_auto_start_CLASS_NAME@");
 }
 
 //-----------------------------------------------------------------------------
 @_paraview_auto_start_CLASS_NAME@Implementation::~@_paraview_auto_start_CLASS_NAME@Implementation()
 {
   delete this->UserImplementation;
-  this->UserImplementation = 0;
+  this->UserImplementation = nullptr;
 }
 
 //-----------------------------------------------------------------------------

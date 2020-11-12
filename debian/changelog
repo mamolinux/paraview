@@ -1,3 +1,9 @@
+paraview (5.8.1-1) UNRELEASED; urgency=medium
+
+  * New upstream release
+
+ -- Alastair McKinstry <mckinstry@debian.org>  Thu, 01 Oct 2020 09:59:11 +0100
+
 paraview (5.7.0-5) unstable; urgency=medium
 
   * Fixed bugs in paraview-dev and python3-paraview package. Closes #959387.
