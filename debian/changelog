@@ -1,6 +1,25 @@
 paraview (5.9.0~rc1-1) UNRELEASED; urgency=medium
 
   * New upstream release
+  * Remove obsolete patches:
+    - 0001-ENH-Changes-needed-to-support-Qt-5.11.patch
+    - 0001-Fix-StreamLinesRepresentation-plugin-documentation-i.patch
+    - disable-local-FindMPI.patch
+    - fix_gl2ps_new.patch
+    - fix_manpages_errors.patch
+    - fix_opengl_arm.patch
+    - is-literal.patch
+    - override-fix.patch
+    - python3.8.patch
+    - python3-exact.patch
+    - python3-exec-versions.patch
+    - reduce_cmake_error.cmake
+    - remove_webgl.patch
+    - security-format.patch
+    - use_system_mpi4py.patch
+    - use_system_utf8.patch
+    - vtk-cmake-findffmpeg-cmake.patch
+    - vtk-exodusII-gcc10.patch
 
  -- Alastair McKinstry <mckinstry@debian.org>  Thu, 01 Oct 2020 09:59:11 +0100
 

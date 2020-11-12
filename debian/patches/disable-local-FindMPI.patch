@@ -1,6 +1,0 @@
-Description: Remove the FindMPI distributed by this package
- since it doesn't find the proper include paths. The system cmake 
- provided version is better at this.
-Author: Gert Wollny <gewo@debian.org>
-Last-Changed: 2018-04-22
-

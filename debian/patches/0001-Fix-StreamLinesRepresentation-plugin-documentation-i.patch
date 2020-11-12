@@ -1,9 +1,0 @@
-From f9c7e4b01341f45aec55f452b583c544e2557ca4 Mon Sep 17 00:00:00 2001
-From: Joachim Pouderoux <jpouderoux@gmail.com>
-Date: Thu, 9 Aug 2018 11:07:54 -0400
-Subject: Fix StreamLinesRepresentation plugin documentation issue
-
----
- Plugins/StreamLinesRepresentation/CMakeLists.txt | 1 -
- 1 file changed, 1 deletion(-)
-
