@@ -1,47 +1,11 @@
-/*=========================================================================
+// Copyright (c) Lawrence Livermore National Security, LLC and other VisIt
+// Project developers.  See the top-level LICENSE file for dates and other
+// details.  No copyright assignment is required to contribute to VisIt.
 
-  Program:   Visualization Toolkit
-  Module:    $RCSfile: vtkPolyDataRelevantPointsFilter.C,v $
-  Language:  C++
-  Date:      $Date: 2000/05/17 16:05:12 $
-  Version:   $Revision: 1.54 $
-
-
-Copyright (c) 1993-2000 Ken Martin, Will Schroeder, Bill Lorensen 
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
- * Redistributions of source code must retain the above copyright notice,
-   this list of conditions and the following disclaimer.
-
- * Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-
- * Neither name of Ken Martin, Will Schroeder, or Bill Lorensen nor the names
-   of any contributors may be used to endorse or promote products derived
-   from this software without specific prior written permission.
-
- * Modified source versions must be plainly marked as such, and must not be
-   misrepresented as being the original software.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS ``AS IS''
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-ARE DISCLAIMED. IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE FOR
-ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-=========================================================================*/
 #include "vtkPolyDataRelevantPointsFilter.h"
 
 #include <vtkCellArray.h>
+#include <vtkCellArrayIterator.h>
 #include <vtkCellData.h>
 #include <vtkInformation.h>
 #include <vtkInformationVector.h>
@@ -152,14 +116,17 @@ int vtkPolyDataRelevantPointsFilter::RequestData(
   //
   for (int i = 0 ; i < 4 ; i++)
     {
-    vtkIdType ncells = arrays[i]->GetNumberOfCells();
-    vtkIdType *ptr = arrays[i]->GetPointer();
-    for (vtkIdType j = 0 ; j < ncells ; j++)
+    auto cellIter = vtk::TakeSmartPointer(arrays[i]->NewIterator());
+    for (cellIter->GoToFirstCell();
+         !cellIter->IsDoneWithTraversal();
+         cellIter->GoToNextCell())
       {
-      int npts = *ptr++;
-      for (int k = 0 ; k < npts ; k++)
+      vtkIdList *cell = cellIter->GetCurrentCell();
+      const vtkIdType npts = cell->GetNumberOfIds();
+      for (vtkIdType ptId = 0; ptId < npts; ++ptId)
         {
-        int oldPt = *ptr++;
+        // Beware downcast to 32 bit...
+        int oldPt = static_cast<int>(cell->GetId(ptId));
         if (oldToNew[oldPt] == -1)
           {
           newToOld[numNewPts] = oldPt;
@@ -240,7 +207,7 @@ int vtkPolyDataRelevantPointsFilter::RequestData(
   //
   int nIdStoreSize = 1024;
   vtkIdType *pts = new vtkIdType[nIdStoreSize];
-  vtkIdType *oldPts = NULL;
+  const vtkIdType *oldPts = NULL;
   vtkIdType nids = 0;
   input->BuildCells();
   for (vtkIdType i = 0; i < numCells; i++) 

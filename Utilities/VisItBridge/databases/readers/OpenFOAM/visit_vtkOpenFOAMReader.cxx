@@ -59,7 +59,7 @@
 #include <vector>
 #include <vtksys/SystemTools.hxx>
 #include <sstream>
-#include <vtk_zlib.h>
+#include <zlib.h>
 
 #include <vtkCellArray.h>
 #include <vtkCellData.h>
@@ -6120,7 +6120,7 @@ vtkMultiBlockDataSet *visit_vtkOpenFOAMReaderPrivate::MakeBoundaryMesh(
         for (int faceI = abStartFace; faceI < abEndFace; faceI++)
           {
           vtkIdType nPoints;
-          vtkIdType *points;
+          const vtkIdType *points;
           this->AllBoundaries->GetCellPoints(faceI, nPoints, points);
           if (beI.BoundaryType == vtkFoamBoundaryEntry::PHYSICAL)
             {
