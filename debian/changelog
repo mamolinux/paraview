@@ -1,4 +1,4 @@
-paraview (5.9.0~rc1-1) UNRELEASED; urgency=medium
+paraview (5.9.0~rc1-1) unstable; urgency=medium
 
   * New upstream release
   * Remove obsolete patches:
@@ -22,10 +22,12 @@ paraview (5.9.0~rc1-1) UNRELEASED; urgency=medium
     - vtk-exodusII-gcc10.patch
   * Temporarily drop ADIOS support until it builds correctly (see #972420)
   * Move to debhelper compat 13
+  * Update installed files, adding d/not-installed
   * Set paraview to Recommend: python3-paraview. Closes: #952382
   * Use dh-sequence-python3, drop --with python in d/rules
+  * Add build-dep on libxcursor-dev, libqt5svg5-dev
 
- -- Alastair McKinstry <mckinstry@debian.org>  Thu, 01 Oct 2020 09:59:11 +0100
+ -- Alastair McKinstry <mckinstry@debian.org>  Sat, 14 Nov 2020 12:46:30 +0000
 
 paraview (5.7.0-5) unstable; urgency=medium
 

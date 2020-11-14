@@ -6,6 +6,8 @@ Priority: optional
 Build-Depends: debhelper-compat (= 13),
                cmake,
                qtbase5-dev,
+               libqt5svg5-dev,
+               libxcursor-dev,
                libdouble-conversion-dev,
                libqt5opengl5-dev,
                libqt5x11extras5-dev,
