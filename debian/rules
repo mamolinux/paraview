@@ -103,7 +103,7 @@ my_install_python%:
 
 override_dh_auto_install: $(foreach pyver,$(PY3VERS), my_install_python$(pyver))
 	# Use the defaut python3 version for the tools
-	cd debian/tmp/usr/bin $(foreach exe,pvbatch pvpython,&& ln -s $(exe)$(PY3DEF) $(exe))
+	cd debian/tmp/usr/bin $(foreach exe,pvbatch pvpython,&& ln -fs $(exe)$(PY3DEF) $(exe))
 	# Drop unwanted mpi4py module
 	rm -fr debian/tmp/usr/lib/python3*/dist-packages/mpi4py
 
