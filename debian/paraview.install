@@ -20,3 +20,5 @@ usr/bin/vtkWrapJava-pv5.9
 usr/bin/vtkWrapPython-pv5.9
 usr/bin/vtkWrapPythonInit-pv5.9
 usr/bin/vtkprotoc-pv5.9
+usr/share/paraview-5.9/xmls/ParaViewFilters.xml
+usr/share/paraview-5.9/xmls/ParaViewSources.xml
