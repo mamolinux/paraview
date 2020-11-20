@@ -1,6 +1,7 @@
 paraview (5.9.0~rc1-1) unstable; urgency=medium
 
   * New upstream release
+  * Don't ship files that are in vtk. Closes: #975004
   * Remove obsolete patches:
     - 0001-ENH-Changes-needed-to-support-Qt-5.11.patch
     - 0001-Fix-StreamLinesRepresentation-plugin-documentation-i.patch
@@ -27,7 +28,7 @@ paraview (5.9.0~rc1-1) unstable; urgency=medium
   * Use dh-sequence-python3, drop --with python in d/rules
   * Add build-dep on libxcursor-dev, libqt5svg5-dev
 
- -- Alastair McKinstry <mckinstry@debian.org>  Sat, 14 Nov 2020 12:46:30 +0000
+ -- Alastair McKinstry <mckinstry@debian.org>  Fri, 20 Nov 2020 12:46:30 +0000
 
 paraview (5.7.0-5) unstable; urgency=medium
 

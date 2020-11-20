@@ -155,6 +155,7 @@ Depends: paraview (= ${binary:Version}),
          ${python3:Depends},
          ${misc:Depends},
          ${shlibs:Depends},
+	 python3-vtk9
 Provides: ${python3:Provides}
 Breaks: paraview-python 
 Replaces: paraview-python
