@@ -1,3 +1,9 @@
+paraview (5.9.0~rc1-2) UNRELEASED; urgency=medium
+
+  * Fix space/tab issues in python. Closes: #976128
+
+ -- Alastair McKinstry <mckinstry@debian.org>  Wed, 02 Dec 2020 12:34:12 +0000
+
 paraview (5.9.0~rc1-1) unstable; urgency=medium
 
   * New upstream release
