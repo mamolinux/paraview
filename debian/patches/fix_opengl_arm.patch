@@ -1,4 +1,0 @@
-Author: Gert Wollny <gewo@debian.org>
-Description: Use QOpenGLExtraFunctions instead of *3_2, because the
- latter is not available on ARM.
-Debian-Bug: https://bugs.debian.org/893735
