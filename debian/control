@@ -107,7 +107,8 @@ Depends: qttools5-dev-tools,
          ${shlibs:Depends},
          ${misc:Depends},
          paraview (= ${binary:Version}),
-         libeigen3-dev
+         libeigen3-dev,
+         libvtk9-dev
 Description: Parallel Visualization Application. Development header files
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The

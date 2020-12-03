@@ -5,5 +5,6 @@ usr/lib/*/cmake/paraview*/*.in
 usr/lib/*/cmake/paraview*/*.xsl
 usr/lib/*/cmake/paraview*/*.cmake
 usr/lib/*/cmake/paraview*/catalyst/*
-usr/lib/*/cmake/paraview*/vtk/*
+usr/lib/*/cmake/paraview*/vtk/vtkm/*
+usr/lib/*/cmake/paraview/vtk/patches/3.17/*
 usr/bin/vtkWrapClientServer*
