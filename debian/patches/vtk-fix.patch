@@ -1,0 +1,20 @@
+Description: Backport vtk patch 
+ https://github.com/Kitware/VTK/commit/dae1718d50bec1b40b860280acafbdd94fc4cd5d
+.
+Forwarded: not-needed
+Last-Update: 2020-12-11
+
+Index: paraview-5.9.0~rc1/VTK/Rendering/FreeType/vtkFreeTypeTools.cxx
+===================================================================
+--- paraview-5.9.0~rc1.orig/VTK/Rendering/FreeType/vtkFreeTypeTools.cxx
++++ paraview-5.9.0~rc1/VTK/Rendering/FreeType/vtkFreeTypeTools.cxx
+@@ -378,8 +378,7 @@ FTC_CMapCache* vtkFreeTypeTools::GetCMap
+ }
+ 
+ //------------------------------------------------------------------------------
+-FT_CALLBACK_DEF(FT_Error)
+-vtkFreeTypeToolsFaceRequester(
++static FT_Error vtkFreeTypeToolsFaceRequester(
+   FTC_FaceID face_id, FT_Library lib, FT_Pointer request_data, FT_Face* face)
+ {
+ #if VTK_FTFC_DEBUG_CD

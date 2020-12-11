@@ -1,3 +1,4 @@
 fix_path_paraview.patch
 libatomic.patch
 py3.patch
+vtk-fix.patch
