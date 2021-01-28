@@ -88,6 +88,10 @@ There are smaller but still notable ray tracing updates and bug fixes in this re
 
 ## NVIDIA IndeX plugin improvements
 
+>![IndeXDKRZ](img/5.9.0/IndeX-PV5.9.jpg)
+>
+> Unstructured grid rendered with NVIDIA IndeX in ParaView. Dataset courtesy DKRZ German Climate Research Center.
+
 ### Unstructured grids
 
 The NVIDIA IndeX plugin is now more efficient when loading and rendering large unstructured grids, thanks to an optimized data subdivision that does not require any manual configuration.
@@ -162,6 +166,13 @@ Ordered compositing is used whenever ParaView is rendering translucent geometry 
 ## Opacity Editor Freehand Drawing
 
 Adds a checkbox to the color opacity editor to enable freehand drawing mode. When checked, you can draw the opacity function with the mouse instead of placing points one by one.
+
+## Faithful rendering of meshes with significantly different cell sizes
+
+In some domains, it is typical to have cell sizes that vary by orders of magnitude in size. These meshes need special handling to render properly on graphics hardware that have limited floating-point precision. ParaView 5.9 provides coordinate scaling options to more faithfully render these meshes. A new property named **Coordinate Shift Scale Method** for mesh representations provides different options for when ParaView should shift and scale coordinate values to make better use of available floating-point range. By default, a single shift and scale is computed based on the mesh's bounding box. "Auto Shift Scale" is a good option for most meshes. "Near Focal Plane Shift Scale" and "Focal Point Shift Scale" will recompute the shift and scale based on the camera settings, which provides for the most faithful rendering of visible cells at the cost of occasional coordinate re-transformation and transfer to the graphics card.
+>![ShiftScaleImprovements](img/5.9.0/shift-scale-improvements.png)
+>
+> Zoomed view of a mesh region with very small coordinate values.  "Focal Point Shift Scale" method (left) fixes rendering problems with floating-point precision compared to the "Auto Shift Scale" coordinate rescaling method (right).
 
 ## vtkPVSliceMapper handles oriented images
 
@@ -556,9 +567,21 @@ Also removed in this release is the ability to import Cinema databases. The impo
 
 CMake 3.12 is now required to build ParaView.
 
+## Minimum Qt version
+
+Qt 5.12 is now the minimum supported version required to build ParaView.
+
+## Proxy XML toposort
+
+Proxy XML files are now sorted in module dependency order before collating into a ServerManager target. This allows Proxy entries to depend on each other properly.
+
 ## Autoload plugin options
 
 `PARAVIEW_PLUGIN_AUTOLOAD_<PLUGIN>` options have been made available once again.
+
+## Plugin RPATH entries are improved
+
+By default, `paraview_plugin_build(ADD_INSTALL_RPATHS)` is now `ON` if not specified. This ensures that installed plugins can load modules beside them properly out of the box.
 
 ## vtkStdString removal
 

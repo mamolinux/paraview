@@ -45,6 +45,7 @@ set(headers
   ArrayPortal.h
   ArrayPortalToIterators.h
   ArrayRangeCompute.h
+  ArrayRangeComputeTemplate.h
   AssignerPartitionedDataSet.h
   AtomicArray.h
   BitField.h
@@ -55,6 +56,7 @@ set(headers
   CellLocatorBoundingIntervalHierarchy.h
   CellLocatorGeneral.h
   CellLocatorRectilinearGrid.h
+  CellLocatorTwoLevel.h
   CellLocatorUniformBins.h
   CellLocatorUniformGrid.h
   CellSet.h
@@ -66,6 +68,7 @@ set(headers
   CellSetSingleType.h
   CellSetStructured.h
   ColorTable.h
+  ColorTableMap.h
   ColorTableSamples.h
   CoordinateSystem.h
   DataSet.h
@@ -101,12 +104,12 @@ set(headers
   PartitionedDataSet.h
   PointLocator.h
   PointLocatorUniformGrid.h
+  PointLocatorSparseGrid.h
   RuntimeDeviceInformation.h
   RuntimeDeviceTracker.h
   Serialization.h
   Storage.h
   StorageExtrude.h
-  StorageImplicit.h
   StorageList.h
   StorageListTag.h
   Timer.h
@@ -121,13 +124,10 @@ set(headers
 
 set(template_sources
   ArrayHandle.hxx
-  ArrayRangeCompute.hxx
+  ArrayRangeCompute.hxx # Deprecated, replaced with ArrayRangeComputeTemplate.h
   CellSetExplicit.hxx
   CellSetExtrude.hxx
   CellSetStructured.hxx
-  ColorTable.hxx
-  FieldRangeCompute.hxx
-  FieldRangeGlobalCompute.hxx
   ParticleArrayCopy.hxx
   VirtualObjectHandle.hxx
   )
@@ -165,7 +165,7 @@ set(sources
   CellLocatorBoundingIntervalHierarchy.cxx
   CellLocatorGeneral.cxx
   CellLocatorRectilinearGrid.cxx
-  CellLocatorUniformBins.cxx
+  CellLocatorTwoLevel.cxx
   CellLocatorUniformGrid.cxx
   CellSet.cxx
   CellSetExplicit.cxx
@@ -182,7 +182,7 @@ set(sources
   FieldRangeGlobalCompute.cxx
   PartitionedDataSet.cxx
   PointLocator.cxx
-  PointLocatorUniformGrid.cxx
+  PointLocatorSparseGrid.cxx
   RuntimeDeviceInformation.cxx
   Timer.cxx
   UnknownArrayHandle.cxx

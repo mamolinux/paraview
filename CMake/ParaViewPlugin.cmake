@@ -289,7 +289,7 @@ paraview_plugin_build(
     themselves. Each plugin lives in a directory of its name in
     `<RUNTIME_DESTINATION>/<LIBRARY_SUBDIRECTORY>` (for Windows) or
     `<LIBRARY_DESTINATION>/<LIBRARY_SUBDIRECTORY>` for other platforms.
-  * `ADD_INSTALL_RPATHS`: (Defaults to `OFF`) If specified, an RPATH to load
+  * `ADD_INSTALL_RPATHS`: (Defaults to `ON`) If specified, an RPATH to load
     dependent libraries from the `LIBRARY_DESTINATION` from the plugins will be
     added.
   * `PLUGINS_FILE_NAME`: The name of the XML plugin file to generate for the
@@ -334,7 +334,7 @@ function (paraview_plugin_build)
   endif ()
 
   if (NOT DEFINED _paraview_build_ADD_INSTALL_RPATHS)
-    set(_paraview_build_ADD_INSTALL_RPATHS OFF)
+    set(_paraview_build_ADD_INSTALL_RPATHS ON)
   endif ()
   if (_paraview_build_ADD_INSTALL_RPATHS)
     if (NOT _paraview_build_LIBRARY_SUBDIRECTORY STREQUAL "")
@@ -564,7 +564,34 @@ void ${_paraview_build_target_safe}_initialize()
       if (_paraview_build_required_exports)
         foreach (_paraview_build_required_export IN LISTS _paraview_build_required_exports)
           string(APPEND _paraview_build_required_exports_include_contents
-            "include(\"\${CMAKE_CURRENT_LIST_DIR}/${_paraview_build_required_export}-targets.cmake\")\n")
+            "include(\"\${CMAKE_CURRENT_LIST_DIR}/${_paraview_build_required_export}-targets.cmake\")\n"
+            "include(\"\${CMAKE_CURRENT_LIST_DIR}/${_paraview_build_required_export}-vtk-module-properties.cmake\")\n"
+            "\n")
+
+          get_property(_paraview_build_modules GLOBAL
+            PROPERTY "paraview_plugin_${_paraview_build_required_export}_modules")
+          if (_paraview_build_modules)
+            vtk_module_export_find_packages(
+              CMAKE_DESTINATION "${_paraview_build_CMAKE_DESTINATION}"
+              FILE_NAME         "${_paraview_build_required_export}-vtk-module-find-packages.cmake"
+              MODULES           ${_paraview_build_modules})
+
+            # TODO: The list of modules should be checked for their `_FOUND`
+            # variables being false and propagate it up through the parent
+            # project's `_FOUND` variable.
+            string(APPEND _paraview_build_required_exports_include_contents
+              "set(CMAKE_FIND_PACKAGE_NAME_save \"\${CMAKE_FIND_PACKAGE_NAME}\")\n"
+              "set(${_paraview_build_required_export}_FIND_QUIETLY \"\${\${CMAKE_FIND_PACKAGE_NAME}_FIND_QUIETLY}\")\n"
+              "set(${_paraview_build_required_export}_FIND_COMPONENTS)\n"
+              "set(CMAKE_FIND_PACKAGE_NAME \"${_paraview_build_required_export}\")\n"
+              "include(\"\${CMAKE_CURRENT_LIST_DIR}/${_paraview_build_required_export}-vtk-module-find-packages.cmake\")\n"
+              "set(CMAKE_FIND_PACKAGE_NAME \"\${CMAKE_FIND_PACKAGE_NAME_save}\")\n"
+              "unset(${_paraview_build_required_export}_FIND_QUIETLY)\n"
+              "unset(${_paraview_build_required_export}_FIND_COMPONENTS)\n"
+              "unset(CMAKE_FIND_PACKAGE_NAME_save)\n"
+              "\n"
+              "\n")
+          endif ()
         endforeach ()
       endif ()
       file(GENERATE
@@ -943,6 +970,16 @@ function (paraview_add_plugin name)
         "The `MODULE_FILES` argument requires `MODULES` to be provided.")
     endif ()
 
+    if (_paraview_build_ADD_INSTALL_RPATHS)
+      if (APPLE)
+        list(INSERT CMAKE_INSTALL_RPATH 0
+          "@loader_path")
+      elseif (UNIX)
+        list(INSERT CMAKE_INSTALL_RPATH 0
+          "$ORIGIN")
+      endif ()
+    endif ()
+
     set(_paraview_add_plugin_module_install_export_args)
     if (DEFINED _paraview_add_plugin_MODULE_INSTALL_EXPORT)
       list(APPEND _paraview_add_plugin_module_install_export_args
@@ -1000,6 +1037,10 @@ function (paraview_add_plugin name)
       RUNTIME_DESTINATION "${_paraview_plugin_subdir}"
       CMAKE_DESTINATION   "${_paraview_build_CMAKE_DESTINATION}"
       ${_paraview_add_plugin_MODULE_ARGS})
+
+    set_property(GLOBAL APPEND
+      PROPERTY
+        "paraview_plugin_${_paraview_add_plugin_MODULE_INSTALL_EXPORT}_modules" "${plugin_modules}")
 
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${_paraview_plugin_CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
     set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${_paraview_plugin_CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
