@@ -42,6 +42,7 @@ set(common_header_template_sources
   FilterDataSetWithField.hxx
   FilterField.hxx
   Filter.hxx
+  PointAverage.hxx
   Threshold.hxx
   ThresholdPoints.hxx
   )
@@ -53,6 +54,7 @@ set(common_sources_device
   ExtractStructured.cxx
   MapFieldMergeAverage.cxx
   MapFieldPermutation.cxx
+  PointAverage.cxx
   Threshold.cxx
 )
 
@@ -81,6 +83,7 @@ set(extra_headers
   MeshQuality.h
   NDEntropy.h
   NDHistogram.h
+  ParticleDensityNearestGridPoint.h
   ParticleAdvection.h
   Pathline.h
   PointAverage.h
@@ -110,6 +113,8 @@ set(extra_header_template_sources
   CellSetConnectivity.hxx
   ClipWithField.hxx
   ClipWithImplicitFunction.hxx
+  ClipWithFieldSkipInstantiations.hxx
+  ClipWithImplicitFunctionSkipInstantiations.hxx
   ComputeMoments.hxx
   CoordinateSystemTransform.hxx
   CrossProduct.hxx
@@ -129,9 +134,9 @@ set(extra_header_template_sources
   MeshQuality.hxx
   NDEntropy.hxx
   NDHistogram.hxx
+  ParticleDensityNearestGridPoint.hxx
   ParticleAdvection.hxx
   Pathline.hxx
-  PointAverage.hxx
   PointElevation.hxx
   PointTransform.hxx
   Probe.hxx
@@ -155,11 +160,12 @@ set(extra_header_template_sources
   )
 
 set(extra_sources_device
-  ClipWithField.cxx
+  ClipWithFieldScalar.cxx
+  ClipWithFieldSignedInteger.cxx
+  ClipWithFieldUnsignedInteger.cxx
   ClipWithImplicitFunction.cxx
-  PointAverage.cxx
-  VectorMagnitude.cxx
   ExternalFaces.cxx
+  VectorMagnitude.cxx
   particleadvection/Messenger.cxx
   particleadvection/ParticleMessenger.cxx
 )
@@ -193,10 +199,17 @@ set(gradient_header_template_sources
   )
 
 set(gradient_sources_device
+  GradientCartesianPoints.cxx
   GradientScalar.cxx
   GradientUniformPoints.cxx
   GradientVector.cxx
   )
+
+vtkm_pyexpander_generated_file(ClipWithFieldSkipInstantiations.hxx)
+vtkm_pyexpander_generated_file(ClipWithImplicitFunctionSkipInstantiations.hxx)
+vtkm_pyexpander_generated_file(ClipWithFieldSignedInteger.cxx)
+vtkm_pyexpander_generated_file(ClipWithFieldUnsignedInteger.cxx)
+vtkm_pyexpander_generated_file(ClipWithImplicitFunction.cxx)
 
 set_source_files_properties(Contour.cxx ExtractStructured.cxx ClipWithField.cxx ClipWithImplicitFunction.cxx PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 

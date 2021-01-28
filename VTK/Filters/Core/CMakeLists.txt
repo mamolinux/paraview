@@ -27,6 +27,7 @@ set(classes
   vtkCutter
   vtkDataObjectGenerator
   vtkDataObjectToDataSetFilter
+  vtkDataObjectToPartitionedDataSetCollection
   vtkDataSetEdgeSubdivisionCriterion
   vtkDataSetToDataObjectFilter
   vtkDecimatePolylineFilter
@@ -64,12 +65,14 @@ set(classes
   vtkMergeFilter
   vtkMoleculeAppend
   vtkMultiObjectMassProperties
+  vtkPartitionedDataSetCollectionToMultiBlockDataSet
   vtkPassThrough
   vtkPlaneCutter
   vtkPointDataToCellData
   vtkPolyDataConnectivityFilter
   vtkPolyDataEdgeConnectivityFilter
   vtkPolyDataNormals
+  vtkPolyDataPlaneClipper
   vtkPolyDataTangents
   vtkProbeFilter
   vtkQuadricClustering

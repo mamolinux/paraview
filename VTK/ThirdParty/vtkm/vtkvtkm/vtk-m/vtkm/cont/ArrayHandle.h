@@ -34,7 +34,6 @@
 #include <vector>
 
 #include <vtkm/cont/internal/ArrayHandleExecutionManager.h>
-#include <vtkm/cont/internal/ArrayPortalCheck.h>
 #include <vtkm/cont/internal/ArrayPortalFromIterators.h>
 #include <vtkm/cont/internal/Buffer.h>
 
@@ -296,9 +295,8 @@ public:
   using StorageType = vtkm::cont::internal::Storage<T, StorageTag_>;
   using ValueType = T;
   using StorageTag = StorageTag_;
-  using WritePortalType = vtkm::cont::internal::ArrayPortalCheck<typename StorageType::PortalType>;
-  using ReadPortalType =
-    vtkm::cont::internal::ArrayPortalCheck<typename StorageType::PortalConstType>;
+  using WritePortalType = typename StorageType::PortalType;
+  using ReadPortalType = typename StorageType::PortalConstType;
   template <typename DeviceAdapterTag>
   struct ExecutionTypes
   {
@@ -1111,7 +1109,7 @@ public:
     return true; // different valuetype and/or storage
   }
 
-  VTKM_CONT vtkm::IdComponent GetNumberOfBuffers() const
+  VTKM_CONT constexpr vtkm::IdComponent GetNumberOfBuffers() const
   {
     return StorageType::GetNumberOfBuffers();
   }
@@ -1225,7 +1223,7 @@ public:
   /// Releases any resources being used in the execution environment (that are
   /// not being shared by the control environment).
   ///
-  VTKM_CONT void ReleaseResourcesExecution()
+  VTKM_CONT void ReleaseResourcesExecution() const
   {
     detail::ArrayHandleReleaseResourcesExecution(this->Buffers);
   }
@@ -1294,27 +1292,23 @@ public:
     return StorageType::CreateWritePortal(this->GetBuffers(), device, token);
   }
 
-  template <typename DeviceAdapterTag>
   VTKM_CONT VTKM_DEPRECATED(1.6, "PrepareForInput now requires a vtkm::cont::Token object.")
-    typename ExecutionTypes<DeviceAdapterTag>::PortalConst PrepareForInput(DeviceAdapterTag) const
+    ReadPortalType PrepareForInput(vtkm::cont::DeviceAdapterId device) const
   {
     vtkm::cont::Token token;
-    return this->PrepareForInput(DeviceAdapterTag{}, token);
+    return this->PrepareForInput(device, token);
   }
-  template <typename DeviceAdapterTag>
   VTKM_CONT VTKM_DEPRECATED(1.6, "PrepareForOutput now requires a vtkm::cont::Token object.")
-    typename ExecutionTypes<DeviceAdapterTag>::Portal
-    PrepareForOutput(vtkm::Id numberOfValues, DeviceAdapterTag)
+    WritePortalType PrepareForOutput(vtkm::Id numberOfValues, vtkm::cont::DeviceAdapterId device)
   {
     vtkm::cont::Token token;
-    return this->PrepareForOutput(numberOfValues, DeviceAdapterTag{}, token);
+    return this->PrepareForOutput(numberOfValues, device, token);
   }
-  template <typename DeviceAdapterTag>
   VTKM_CONT VTKM_DEPRECATED(1.6, "PrepareForInPlace now requires a vtkm::cont::Token object.")
-    typename ExecutionTypes<DeviceAdapterTag>::Portal PrepareForInPlace(DeviceAdapterTag)
+    WritePortalType PrepareForInPlace(vtkm::cont::DeviceAdapterId device) const
   {
     vtkm::cont::Token token;
-    return this->PrepareForInPlace(DeviceAdapterTag{}, token);
+    return this->PrepareForInPlace(device, token);
   }
 
   /// Returns true if the ArrayHandle's data is on the given device. If the data are on the given
@@ -1536,6 +1530,107 @@ VTKM_NEVER_EXPORT VTKM_CONT inline void printSummary_ArrayHandle(
   }
   out << "]\n";
 }
+
+namespace internal
+{
+
+namespace detail
+{
+
+VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>&)
+{
+  // Nothing left to add.
+}
+
+template <typename T, typename S, typename... Args>
+VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>& buffers,
+                                        const vtkm::cont::ArrayHandle<T, S>& array,
+                                        const Args&... args)
+{
+  vtkm::cont::internal::Buffer* arrayBuffers = array.GetBuffers();
+  buffers.insert(buffers.end(), arrayBuffers, arrayBuffers + array.GetNumberOfBuffers());
+  CreateBuffersImpl(buffers, args...);
+}
+
+template <typename... Args>
+VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>& buffers,
+                                        const vtkm::cont::internal::Buffer& buffer,
+                                        const Args&... args)
+{
+  buffers.push_back(buffer);
+  CreateBuffersImpl(buffers, args...);
+}
+
+template <typename... Args>
+VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>& buffers,
+                                        const std::vector<vtkm::cont::internal::Buffer>& addbuffs,
+                                        const Args&... args)
+{
+  buffers.insert(buffers.end(), addbuffs.begin(), addbuffs.end());
+  CreateBuffersImpl(buffers, args...);
+}
+
+template <typename T, typename S, typename... Args>
+VTKM_CONT inline void CreateBuffersResolveArrays(std::vector<vtkm::cont::internal::Buffer>& buffers,
+                                                 std::true_type,
+                                                 const vtkm::cont::ArrayHandle<T, S>& array,
+                                                 const Args&... args)
+{
+  CreateBuffersImpl(buffers, array, args...);
+}
+
+template <typename MetaData, typename... Args>
+VTKM_CONT inline void CreateBuffersResolveArrays(std::vector<vtkm::cont::internal::Buffer>& buffers,
+                                                 std::false_type,
+                                                 const MetaData& metadata,
+                                                 const Args&... args)
+{
+  vtkm::cont::internal::Buffer buffer;
+  buffer.SetMetaData(metadata);
+  buffers.push_back(std::move(buffer));
+  CreateBuffersImpl(buffers, args...);
+}
+
+template <typename Arg0, typename... Args>
+VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>& buffers,
+                                        const Arg0& arg0,
+                                        const Args&... args)
+{
+  // If the argument is a subclass of ArrayHandle, the template resolution will pick this
+  // overload instead of the correct ArrayHandle overload. To resolve that, check to see
+  // if the type is an `ArrayHandle` and use `CreateBuffersResolveArrays` to choose the
+  // right path.
+  using IsArray = typename vtkm::cont::internal::ArrayHandleCheck<Arg0>::type::type;
+  CreateBuffersResolveArrays(buffers, IsArray{}, arg0, args...);
+}
+
+} // namespace detail
+
+/// \brief Create the buffers for an `ArrayHandle` specialization.
+///
+/// When creating an `ArrayHandle` specialization, it is important to build a
+/// `std::vector` of `Buffer` objects. This function simplifies creating
+/// these buffer objects. Simply pass as arguments the things you want in the
+/// buffers. The parameters to `CreateBuffers` are added to the `Buffer` `vector`
+/// in the order provided. The actual object(s) added depends on the type of
+/// parameter:
+///
+///   - `ArrayHandle`: The buffers from the `ArrayHandle` are added to the list.
+///   - `Buffer`: A copy of the buffer is added to the list.
+///   - `std::vector<Buffer>`: A copy of all buffers in this vector are added to the list.
+///   - Anything else: A buffer with the given object attached as metadata is
+///
+template <typename... Args>
+VTKM_CONT inline std::vector<vtkm::cont::internal::Buffer> CreateBuffers(const Args&... args)
+{
+  std::vector<vtkm::cont::internal::Buffer> buffers;
+  buffers.reserve(sizeof...(args));
+  detail::CreateBuffersImpl(buffers, args...);
+  return buffers;
+}
+
+} // namespace internal
+
 }
 } //namespace vtkm::cont
 
