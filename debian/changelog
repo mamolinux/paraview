@@ -3,6 +3,7 @@ paraview (5.9.0-1) UNRELEASED; urgency=medium
   * New upstream release. Closes: #976128, #959387
   * Ack. bug fixed/obsoleted by new version: Closes: #893735
   * Re-enable gl2ps
+  * Re-enable ADIOS support
 
  -- Alastair McKinstry <mckinstry@debian.org>  Wed, 02 Dec 2020 12:34:12 +0000
 
