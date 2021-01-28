@@ -2,6 +2,8 @@ set(python_files
   paraview/__init__.py
   paraview/_backwardscompatibilityhelper.py
   paraview/_colorMaps.py
+  paraview/algorithms/__init__.py
+  paraview/algorithms/openpmd.py
   paraview/apps/__init__.py
   paraview/apps/__main__.py
   paraview/apps/_internals.py
@@ -20,13 +22,14 @@ set(python_files
   paraview/catalyst/__init__.py
   paraview/catalyst/bridge.py
   paraview/catalyst/detail.py
-  paraview/catalyst/insitu_pipeline.py
+  paraview/catalyst/importers.py
   paraview/catalyst/v2_internals.py
   paraview/collaboration.py
   paraview/coprocessing.py
   paraview/cpstate.py
   paraview/demos/__init__.py
   paraview/demos/export_catalyst_state.py
+  paraview/demos/filedriver_miniapp.py
   paraview/demos/show_grid_as_background.py
   paraview/demos/wavelet_miniapp.py
   paraview/demos/wavelet_miniapp_plugin.py

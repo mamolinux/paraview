@@ -6,6 +6,24 @@ add_subdirectory(Legacy)
 # New testing stuff is here
 vtk_module_test_data(
 
+  # Data files
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000000/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000001/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000002/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000003/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000004/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000005/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000006/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000007/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000008/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000009/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/Wavelet/Wavelet1_000010/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/can_vtm/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/can_vtm/can_0/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/can_vtm/can_1/,REGEX:.*}"
+  "DATA{${paraview_test_data_directory_input}/Data/can_vtm/can_2/,REGEX:.*}"
+
   # baselines for WaveletHistogramExtracts
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/Data/Baseline/WaveletHistogramExtracts_ImmediateExtracts_renderview_0000.png"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/Data/Baseline/WaveletHistogramExtracts_BatchExtracts_histogram_1.000000.png"
@@ -40,8 +58,8 @@ vtk_module_test_data(
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/Data/Baseline/WaveletPhiThetaExtractsWithCinema_ImmediateExtracts_image_000001p_000.00t_000.00.png"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/Data/Baseline/WaveletPhiThetaExtractsWithCinema_ImmediateExtracts_image_000001p_000.00t_060.00.png"
 
-  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/Data/Baseline/MultiplePipelines_pipeline1_000000.png"
-  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/Data/Baseline/MultiplePipelines_pipeline2_000001.png"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/Data/Baseline/MultiplePipelines_pipeline1_000001.png"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/Data/Baseline/MultiplePipelines_pipeline2_000009.png"
 
   # baselines for WaveletVolumeRenderWithCinema
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/Data/Baseline/WaveletVolumeRenderWithCinema_BatchExtracts_image_000000otf_0.png"
@@ -54,16 +72,30 @@ vtk_module_test_data(
 
 set(simple_scripts
   ValidateChangingInput.py
-  LiveOnly.py)
+  LiveOnly.py
+  CatalystScriptCustomCallbackVerifier.py
+  package_test
+  package_test_zip.zip)
 
 paraview_add_test(
   PREFIX "Catalyst::WaveletMiniApp"
-  ARGS   "$<TARGET_FILE:ParaView::pvbatch>" -dr -sym -m paraview.demos.wavelet_miniapp -t 20 --size 21 --script-version 2 -s
+  ARGS   "$<TARGET_FILE:ParaView::pvbatch>" -dr -sym -m paraview.demos.wavelet_miniapp -t 20 --size 21 -s
   TEST_SCRIPTS ${simple_scripts})
 paraview_add_test_mpi(
   PREFIX "Catalyst::MPI::WaveletMiniApp"
-  ARGS   "$<TARGET_FILE:ParaView::pvbatch>" -dr -sym -m paraview.demos.wavelet_miniapp -t 20 --size 21 --script-version 2 -s
+  ARGS   "$<TARGET_FILE:ParaView::pvbatch>" -dr -sym -m paraview.demos.wavelet_miniapp -t 20 --size 21 -s
   TEST_SCRIPTS ${simple_scripts})
+
+foreach (tname IN LISTS scripts)
+    set_tests_properties("Catalyst::WaveletMiniApp.${tname}"
+      PROPERTIES
+        PASS_REGULAR_EXPRESSION "All ok")
+    if (PARAVIEW_USE_MPI)
+        set_tests_properties("Catalyst::MPI::WaveletMiniApp.${tname}"
+          PROPERTIES
+            PASS_REGULAR_EXPRESSION "All ok")
+    endif()
+endforeach()
 
 #--------------------------------------------------------------------
 # add test to validate multiple analysis pipelines can be used.
@@ -80,12 +112,11 @@ paraview_add_test(
     ARGS   "$<TARGET_FILE:ParaView::pvbatch>"
            -sym
            -dr
-           -m paraview.demos.wavelet_miniapp -t 2 --size 21
-           --script-version 2
+           -m paraview.demos.wavelet_miniapp -t 10 --size 21
            --channel Wavelet1
-           -s "${CMAKE_CURRENT_SOURCE_DIR}/pipeline1.zip"
+           -s "${CMAKE_CURRENT_SOURCE_DIR}/pipeline1.py"
            -s
-    TEST_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/pipeline2.zip")
+    TEST_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/pipeline2.py")
 set_tests_properties(
   "Catalyst::WaveletMiniApp::MultiplePipelines::pipeline1.pipeline2"
   PROPERTIES
@@ -108,6 +139,43 @@ set_tests_properties(
       "Catalyst::WaveletMiniApp::MultiplePipelines::pipeline1.pipeline2")
 
 
+#---------------------------------------------------------------------
+# add tests for filedriver_miniapp
+set(filedriver_tests
+   ValidateChangingTime.py)
+
+paraview_add_test(
+  PREFIX "Catalyst::FileDriverMiniApp::Wavelet"
+  ARGS  "$<TARGET_FILE:ParaView::pvbatch>" -dr -sym
+        -m paraview.demos.filedriver_miniapp
+        -g "${paraview_test_data_directory_output}/Testing/Data/Wavelet/*.pvti"
+        -s
+  TEST_SCRIPTS ${filedriver_tests})
+
+paraview_add_test_mpi(
+  PREFIX "Catalyst::MPI::FileDriverMiniApp::Wavelet"
+  ARGS  "$<TARGET_FILE:ParaView::pvbatch>" -dr -sym
+        -m paraview.demos.filedriver_miniapp
+        -g "${paraview_test_data_directory_output}/Testing/Data/Wavelet/*.pvti"
+        -s
+  TEST_SCRIPTS ${filedriver_tests})
+
+paraview_add_test(
+  PREFIX "Catalyst::FileDriverMiniApp::Can"
+  ARGS  "$<TARGET_FILE:ParaView::pvbatch>" -dr -sym
+        -m paraview.demos.filedriver_miniapp
+        -g "${paraview_test_data_directory_output}/Testing/Data/can_vtm/*.vtm"
+        -s
+  TEST_SCRIPTS ${filedriver_tests})
+
+paraview_add_test_mpi(
+  PREFIX "Catalyst::MPI::FileDriverMiniApp::Can"
+  ARGS  "$<TARGET_FILE:ParaView::pvbatch>" -dr -sym
+        -m paraview.demos.filedriver_miniapp
+        -g "${paraview_test_data_directory_output}/Testing/Data/can_vtm/*.vtm"
+        -s
+  TEST_SCRIPTS ${filedriver_tests})
+unset(filedriver_tests)
 
 #---------------------------------------------------------------------
 # Let's add some full workflow tests.
@@ -261,7 +329,7 @@ if (PARAVIEW_USE_QT)
       ARGS "$<TARGET_FILE:ParaView::pvpython>"
             -dr
             -m paraview.demos.export_catalyst_state
-            --output "${ttemp_dir}/${tname}.zip"
+            --output "${ttemp_dir}/${tname}.py"
             --extracts-dir "${ttemp_dir}/CoprocessingExtracts"
             ${cinema_args}
             --pvsm
@@ -278,7 +346,7 @@ if (PARAVIEW_USE_QT)
         PARAVIEW_OVERRIDE_EXTRACTS_OUTPUT_DIRECTORY=${ttemp_dir}/BatchExtracts
       ARGS "$<TARGET_FILE:ParaView::pvbatch>"
            -dr
-      TEST_SCRIPTS ${ttemp_dir}/${tname}.zip)
+      TEST_SCRIPTS ${ttemp_dir}/${tname}.py)
 
     set_tests_properties(
       "Catalyst::Workflow::BatchExecute.${tname}"
@@ -316,8 +384,8 @@ if (PARAVIEW_USE_QT)
             -dr
             -sym -m paraview.demos.wavelet_miniapp -t 20 --size 21
             --channel Wavelet1
-            --script-version 2 -s
-      TEST_SCRIPTS ${ttemp_dir}/${tname}.zip)
+            -s
+      TEST_SCRIPTS ${ttemp_dir}/${tname}.py)
 
     set_tests_properties(
       "Catalyst::Workflow::WaveletMiniApp.${tname}"

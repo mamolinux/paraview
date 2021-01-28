@@ -1,5 +1,8 @@
+# script-version: 2.0
+
 # Test confirms that scripts with just the live triggers
 # are handled correctly by Catalyst
+
 
 #--------------------------------------
 # catalyst options
@@ -17,3 +20,5 @@ def catalyst_finalize():
     # let's confirm that.
     if not GetSources():
         raise RuntimeError("No sources found!")
+    else:
+        print("All ok")

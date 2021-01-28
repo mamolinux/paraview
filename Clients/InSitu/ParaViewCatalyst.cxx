@@ -22,6 +22,7 @@
 #include "vtkCatalystBlueprint.h"
 #include "vtkConduitSource.h"
 #include "vtkInSituInitializationHelper.h"
+#include "vtkInSituPipelineIO.h"
 #include "vtkPVLogger.h"
 #include "vtkSMProxyManager.h"
 #include "vtkSMSessionProxyManager.h"
@@ -32,7 +33,7 @@
 #endif
 
 static bool update_producer_mesh_blueprint(
-  const std::string& channel_name, const conduit::Node* node)
+  const std::string& channel_name, const conduit::Node* node, const conduit::Node* global_fields)
 {
   auto producer = vtkInSituInitializationHelper::GetProducer(channel_name);
   if (producer == nullptr)
@@ -50,8 +51,24 @@ static bool update_producer_mesh_blueprint(
 
   auto algo = vtkConduitSource::SafeDownCast(producer->GetClientSideObject());
   algo->SetNode(node);
+  algo->SetGlobalFieldsNode(global_fields);
   vtkInSituInitializationHelper::MarkProducerModified(channel_name);
   return true;
+}
+
+static vtkSmartPointer<vtkInSituPipeline> create_precompiled_pipeline(const conduit::Node& node)
+{
+  if (node["type"].as_string() == "io")
+  {
+    vtkNew<vtkInSituPipelineIO> pipeline;
+    pipeline->SetFileName(node["filename"].as_string().c_str());
+    pipeline->SetChannelName(node["channel"].as_string().c_str());
+    return pipeline;
+  }
+  else
+  {
+    return nullptr;
+  }
 }
 
 //-----------------------------------------------------------------------------
@@ -106,11 +123,27 @@ void catalyst_initialize(const conduit_node* params)
       vtkLogF(WARNING, "Python support not enabled, 'catalyst/scripts' are ignored.");
     }
   }
-  else
+
+  if (cpp_params.has_path("catalyst/pipelines"))
+  {
+    auto& pipelines = cpp_params["catalyst/pipelines"];
+    auto iter = pipelines.children();
+    while (iter.has_next())
+    {
+      iter.next();
+      if (auto p = create_precompiled_pipeline(iter.node()))
+      {
+        vtkInSituInitializationHelper::AddPipeline(p);
+      }
+    }
+  }
+
+  if (!cpp_params.has_path("catalyst/scripts") && !cpp_params.has_path("catalyst/pipelines"))
   {
     // no catalyst initialization specified.
-    vtkVLogF(PARAVIEW_LOG_CATALYST_VERBOSITY(),
-      "No Catalyst Python scripts specified. No analysis pipelines will be executed.");
+    vtkVLogF(PARAVIEW_LOG_CATALYST_VERBOSITY(), "No Catalyst Python scripts or pre-compiled "
+                                                "pipelines specified. No analysis pipelines will "
+                                                "be executed.");
   }
 }
 
@@ -143,6 +176,8 @@ void catalyst_execute(const conduit_node* params)
   vtkVLogScopeF(
     PARAVIEW_LOG_CATALYST_VERBOSITY(), "co-processing for timestep=%d, time=%f", timestep, time);
 
+  conduit::Node globalFields;
+
   // catalyst/channels are used to communicate meshes.
   if (root.has_child("channels"))
   {
@@ -161,7 +196,14 @@ void catalyst_execute(const conduit_node* params)
         {
           vtkVLogF(PARAVIEW_LOG_CATALYST_VERBOSITY(),
             "Conduit Mesh blueprint validation succeeded for channel (%s)", channel_name.c_str());
-          update_producer_mesh_blueprint(channel_name, &mesh_node);
+
+          auto& fields = globalFields[channel_name];
+          fields["time"].set(time);
+          fields["timestep"].set(timestep);
+          fields["cycle"].set(timestep);
+          fields["channel"].set(channel_name);
+
+          update_producer_mesh_blueprint(channel_name, &mesh_node, &fields);
         }
         else
         {
