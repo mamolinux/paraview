@@ -31,7 +31,6 @@ LDFLAGS:=$(shell dpkg-buildflags --get LDFLAGS) -Wl,--as-needed
 #	-DPARAVIEW_PLUGIN_ENABLE_AdiosReaderPixie=ON 
 #	-DPARAVIEW_PLUGIN_ENABLE_AdiosReaderStaging=ON 
 
-# gl2ps in Debian/unstable currently 1.4.0; 1.4.1 is needed
 
 # Explicit settings of MPI_* is required see
 # http://www.vtk.org/Bug/view.php?id=12572
@@ -70,7 +69,7 @@ extra_flags += -Wno-dev \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_jpeg=ON \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_libxml2=ON \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_netcdf=ON \
-	-DVTK_MODULE_USE_EXTERNAL_VTK_gl2ps=OFF \
+	-DVTK_MODULE_USE_EXTERNAL_VTK_gl2ps=ON \
 	-DPARAVIEW_USE_MPI=ON \
 	-DPARAVIEW_USE_PYTHON=ON \
 	-DPARAVIEW_ENABLE_VISITBRIDGE=ON \
