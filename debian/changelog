@@ -1,11 +1,11 @@
-paraview (5.9.0-1) UNRELEASED; urgency=medium
+paraview (5.9.0-1) unstable; urgency=medium
 
-  * New upstream release. Closes: #976128, #959387
+  * New upstream release. Closes: #976128, #959387, #976132
   * Ack. bug fixed/obsoleted by new version: Closes: #893735
   * Re-enable gl2ps
   * use Parallel HDF5
 
- -- Alastair McKinstry <mckinstry@debian.org>  Wed, 02 Dec 2020 12:34:12 +0000
+ -- Alastair McKinstry <mckinstry@debian.org>  Fri, 29 Jan 2021 09:53:39 +0000
 
 paraview (5.9.0~rc1-1) unstable; urgency=medium
 
