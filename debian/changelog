@@ -4,6 +4,7 @@ paraview (5.9.0-1) unstable; urgency=medium
   * Ack. bug fixed/obsoleted by new version: Closes: #893735
   * Re-enable gl2ps
   * use Parallel HDF5
+  * Build-dep on libopengl-dev
 
  -- Alastair McKinstry <mckinstry@debian.org>  Fri, 29 Jan 2021 09:53:39 +0000
 
