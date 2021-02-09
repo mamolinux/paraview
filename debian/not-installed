@@ -1,6 +1,5 @@
 usr/share/licenses/*
 usr/share/vtkm-1.5/VTKmLICENSE.txt
 usr/share/vtkm-1.5/VTKmREADME.md
-usr/bin/paraview-config
 usr/bin/paraview.conf
 usr/lib/python3/dist-packages/vtk*

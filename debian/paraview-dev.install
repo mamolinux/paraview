@@ -1,4 +1,5 @@
 usr/include
+usr/bin/paraview-config
 usr/lib/*/lib*.a
 usr/lib/*/cmake/paraview*/*.cmake
 usr/lib/*/cmake/paraview*/*.in
