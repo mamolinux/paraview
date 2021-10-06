@@ -54,37 +54,37 @@ public:
   vtkTypeMacro(vtkCGNSFileSeriesReader, vtkMultiBlockDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  //@{
+  ///@{
   /**
    * Get/Set the controller.
    */
   void SetController(vtkMultiProcessController* controller);
   vtkGetObjectMacro(Controller, vtkMultiProcessController);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Get/Set the reader.
    */
   virtual void SetReader(vtkCGNSReader* reader);
   vtkGetObjectMacro(Reader, vtkCGNSReader);
-  //@}
+  ///@}
 
   /**
    * Test a file for readability. Ensure that vtkCGNSFileSeriesReader::SetReader
    * is called before using this method.
    */
-  int CanReadFile(const char* filename);
+  int CanReadFile(VTK_FILEPATH const char* filename);
 
-  //@{
+  ///@{
   /**
    * Add/remove files names in the file series.
    */
-  void AddFileName(const char* fname);
+  void AddFileName(VTK_FILEPATH const char* fname);
   void RemoveAllFileNames();
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * If true, then treat file series like it does not contain any time step
    * values. False by default.
@@ -92,14 +92,14 @@ public:
   vtkGetMacro(IgnoreReaderTime, bool);
   vtkSetMacro(IgnoreReaderTime, bool);
   vtkBooleanMacro(IgnoreReaderTime, bool);
-  //@}
+  ///@}
 
   /**
    * Returns the filename being used for current timesteps.
    * This is only reasonable for temporal file series. For a partitioned file
    * series, this will return the filename being used on the current rank.
    */
-  const char* GetCurrentFileName() const;
+  VTK_FILEPATH const char* GetCurrentFileName() const;
 
   /**
    * Overridden to setup the `Reader` and then forward the pass to the reader.

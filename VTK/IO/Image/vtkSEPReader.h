@@ -19,15 +19,14 @@
 #ifndef vtkSEPReader_h
 #define vtkSEPReader_h
 
-#include <vtkIOImageModule.h>
+#include "vtkIOImageModule.h" // For export macro
 
-#include <vtkExtentTranslator.h>
-#include <vtkImageAlgorithm.h>
-#include <vtkNew.h>
+#include "vtkExtentTranslator.h" // for vtkExtentTranslator
+#include "vtkImageAlgorithm.h"
+#include "vtkNew.h" // for ivars
 
-#include <array>
-#include <memory>
-#include <string>
+#include <array>  // for std::array
+#include <string> // for std::string
 
 namespace details
 {
@@ -99,7 +98,7 @@ public:
   vtkSetMacro(FixedDimensionValue2, int);
   vtkGetVector2Macro(FixedDimRange, int);
 
-  bool CanReadFile(const char*);
+  bool CanReadFile(VTK_FILEPATH const char*);
 
   std::array<std::int32_t, 6> ComputeExtent() const;
 

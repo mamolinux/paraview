@@ -43,7 +43,7 @@
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
 
-#include "vtkNew.h"
+#include "vtkNew.h" // for ivars
 
 class vtkPoints;
 class vtkPolyData;
@@ -62,15 +62,15 @@ public:
    */
   static vtkBorderRepresentation* New();
 
-  //@{
+  ///@{
   /**
    * Define standard methods.
    */
   vtkTypeMacro(vtkBorderRepresentation, vtkWidgetRepresentation);
   void PrintSelf(ostream& os, vtkIndent indent) override;
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Specify opposite corners of the box defining the boundary of the
    * widget. By default, these coordinates are in the normalized viewport
@@ -82,7 +82,7 @@ public:
    */
   vtkViewportCoordinateMacro(Position);
   vtkViewportCoordinateMacro(Position2);
-  //@}
+  ///@}
 
   enum
   {
@@ -91,7 +91,7 @@ public:
     BORDER_ACTIVE
   };
 
-  //@{
+  ///@{
   /**
    * Specify when and if the border should appear. If ShowBorder is "on",
    * then the border will always appear. If ShowBorder is "off" then the
@@ -110,31 +110,47 @@ public:
   void SetShowBorderToOff() { this->SetShowBorder(BORDER_OFF); }
   void SetShowBorderToOn() { this->SetShowBorder(BORDER_ON); }
   void SetShowBorderToActive() { this->SetShowBorder(BORDER_ACTIVE); }
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Specify when and if the vertical border should appear.
    * See Also: SetShowBorder(), SetShowHorizontalBorder()
    */
   vtkSetClampMacro(ShowVerticalBorder, int, BORDER_OFF, BORDER_ACTIVE);
   vtkGetMacro(ShowVerticalBorder, int);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Specify when and if the horizontal border should appear.
    * See Also: SetShowBorder(), SetShowVerticalBorder()
    */
   vtkSetClampMacro(ShowHorizontalBorder, int, BORDER_OFF, BORDER_ACTIVE);
   vtkGetMacro(ShowHorizontalBorder, int);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Specify the properties of the border.
    */
   vtkGetObjectMacro(BorderProperty, vtkProperty2D);
+  ///@}
+
+  ///@{
+  /**
+   * Whether to enforce the minimum normalized viewport size and limit
+   * the normalized viewport coordinates to [0.0 -> 1.0]. This keeps
+   * widgets from being moved offscreen or being scaled down past their
+   * minimum viewport size.
+   *
+   * Off by Default.
+   *
+   * Note: ProportionalResize must be off for this function to take effect.
+   */
+  vtkSetMacro(EnforceNormalizedViewportBounds, vtkTypeBool);
+  vtkGetMacro(EnforceNormalizedViewportBounds, vtkTypeBool);
+  vtkBooleanMacro(EnforceNormalizedViewportBounds, vtkTypeBool);
   //@}
 
   //@{
@@ -144,10 +160,24 @@ public:
    * the rectangle (Position,Position2) is a bounding rectangle, and the
    * representation will be placed in the rectangle in such a way as to
    * preserve the aspect ratio of the representation.
+   *
+   * Off by Default.
    */
   vtkSetMacro(ProportionalResize, vtkTypeBool);
   vtkGetMacro(ProportionalResize, vtkTypeBool);
   vtkBooleanMacro(ProportionalResize, vtkTypeBool);
+  ///@}
+
+  ///@{
+  /**
+   * Specify a minimum and/or maximum size [0.0 -> 1.0] that this representation
+   * can take. These methods require two values: size values in the x and y
+   * directions, respectively.
+   *
+   * Default is { 0.0, 0.0 }.
+   */
+  vtkSetVector2Macro(MinimumNormalizedViewportSize, double);
+  vtkGetVector2Macro(MinimumNormalizedViewportSize, double);
   //@}
 
   //@{
@@ -155,32 +185,36 @@ public:
    * Specify a minimum and/or maximum size (in pixels) that this representation
    * can take. These methods require two values: size values in the x and y
    * directions, respectively.
+   *
+   * Default is { 1, 1 }.
    */
   vtkSetVector2Macro(MinimumSize, int);
   vtkGetVector2Macro(MinimumSize, int);
   vtkSetVector2Macro(MaximumSize, int);
   vtkGetVector2Macro(MaximumSize, int);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * The tolerance representing the distance to the widget (in pixels)
    * in which the cursor is considered to be on the widget, or on a
    * widget feature (e.g., a corner point or edge).
+   *
+   * Default is 3.
    */
   vtkSetClampMacro(Tolerance, int, 1, 10);
   vtkGetMacro(Tolerance, int);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * After a selection event within the region interior to the border; the
    * normalized selection coordinates may be obtained.
    */
   vtkGetVectorMacro(SelectionPoint, double, 2);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * This is a modifier of the interaction state. When set, widget interaction
    * allows the border (and stuff inside of it) to be translated with mouse
@@ -189,7 +223,7 @@ public:
   vtkSetMacro(Moving, vtkTypeBool);
   vtkGetMacro(Moving, vtkTypeBool);
   vtkBooleanMacro(Moving, vtkTypeBool);
-  //@}
+  ///@}
 
   /**
    * Define the various states that the representation can be in.
@@ -215,7 +249,7 @@ public:
    */
   vtkMTimeType GetMTime() override;
 
-  //@{
+  ///@{
   /**
    * Subclasses should implement these methods. See the superclasses'
    * documentation for more information.
@@ -229,9 +263,9 @@ public:
     size[1] = 1.0;
   }
   int ComputeInteractionState(int X, int Y, int modify = 0) override;
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * These methods are necessary to make this representation behave as
    * a vtkProp.
@@ -242,29 +276,29 @@ public:
   int RenderOpaqueGeometry(vtkViewport*) override;
   int RenderTranslucentPolygonalGeometry(vtkViewport*) override;
   vtkTypeBool HasTranslucentPolygonalGeometry() override;
-  //@}
+  ///@}
 
   void SetBWActorDisplayOverlay(bool);
 
-  //@{
+  ///@{
   /**
    * Set/Get the RGB color of the border.
    * Default is white (1.0, 1.0, 1.0).
    */
   vtkSetVector3Macro(BorderColor, double);
   vtkGetVector3Macro(BorderColor, double);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Set/Get the thickness of the border in screen units.
    * Default is 1.0.
    */
   vtkSetClampMacro(BorderThickness, float, 0, VTK_FLOAT_MAX);
   vtkGetMacro(BorderThickness, float);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Set/Get the ratio between no radius and maximum radius.
    * In order to compute round corners, we create 2 points
@@ -275,9 +309,9 @@ public:
    */
   vtkSetClampMacro(CornerRadiusStrength, double, 0.0, 1.0);
   vtkGetMacro(CornerRadiusStrength, double);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Set/Get the number of points that define each round corners.
    * A high value increase the resolution of the corners.
@@ -285,39 +319,54 @@ public:
    */
   vtkSetClampMacro(CornerResolution, int, 0, 1000);
   vtkGetMacro(CornerResolution, int);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Set/Get the RGB color of the background polygon.
    * Default is white (1.0, 1.0, 1.0).
    */
   vtkSetVector3Macro(PolygonColor, double);
   vtkGetVector3Macro(PolygonColor, double);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Set/Get the opacity of the background color.
    * Default is 0.0.
    */
   vtkSetClampMacro(PolygonOpacity, double, 0.0, 1.0);
   vtkGetMacro(PolygonOpacity, double);
-  //@}
+  ///@}
+
+  ///@{
+  /**
+   * Convenience method to set the background color and the opacity at once
+   */
+  void SetPolygonRGBA(double rgba[4]);
+  void SetPolygonRGBA(double r, double g, double b, double a);
+
+  /**
+   * Convenience method to get the background color and the opacity at once
+   */
+  void GetPolygonRGBA(double rgba[4]);
+  void GetPolygonRGBA(double& r, double& g, double& b, double& a);
+  ///@}
 
 protected:
   vtkBorderRepresentation();
   ~vtkBorderRepresentation() override;
 
   // Ivars
-  int ShowVerticalBorder;
-  int ShowHorizontalBorder;
+  int ShowVerticalBorder = BORDER_ON;
+  int ShowHorizontalBorder = BORDER_ON;
   vtkNew<vtkProperty2D> BorderProperty;
   vtkNew<vtkProperty2D> PolygonProperty;
-  vtkTypeBool ProportionalResize;
-  int Tolerance;
-  vtkTypeBool Moving;
-  double SelectionPoint[2];
+  vtkTypeBool EnforceNormalizedViewportBounds = 0;
+  vtkTypeBool ProportionalResize = 0;
+  int Tolerance = 3;
+  vtkTypeBool Moving = 0;
+  double SelectionPoint[2] = { 0.0, 0.0 };
 
   // Layout (position of lower left and upper right corners of border)
   vtkNew<vtkCoordinate> PositionCoordinate;
@@ -350,8 +399,9 @@ protected:
   vtkNew<vtkActor2D> BWActorPolygon;
 
   // Constraints on size
-  int MinimumSize[2];
-  int MaximumSize[2];
+  double MinimumNormalizedViewportSize[2] = { 0.0, 0.0 };
+  int MinimumSize[2] = { 1, 1 };
+  int MaximumSize[2] = { VTK_INT_MAX, VTK_INT_MAX };
 
   // Properties of the border
   double BorderColor[3] = { 1.0, 1.0, 1.0 };

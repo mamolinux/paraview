@@ -1,29 +1,29 @@
-/* Copyright 2020 NVIDIA Corporation. All rights reserved.
-*
-* Redistribution and use in source and binary forms, with or without
-* modification, are permitted provided that the following conditions
-* are met:
-*  * Redistributions of source code must retain the above copyright
-*    notice, this list of conditions and the following disclaimer.
-*  * Redistributions in binary form must reproduce the above copyright
-*    notice, this list of conditions and the following disclaimer in the
-*    documentation and/or other materials provided with the distribution.
-*  * Neither the name of NVIDIA CORPORATION nor the names of its
-*    contributors may be used to endorse or promote products derived
-*    from this software without specific prior written permission.
-*
-* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY
-* EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-* IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
-* PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR
-* CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
-* EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-* PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
-* PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
-* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-* (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-* OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-*/
+/* Copyright 2021 NVIDIA Corporation. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ *  * Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ *  * Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *  * Neither the name of NVIDIA CORPORATION nor the names of its
+ *    contributors may be used to endorse or promote products derived
+ *    from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+ * CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+ * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+ * OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 
 #include <map>
 #include <string>
@@ -55,7 +55,6 @@
 #include "vtknvindex_cluster_properties.h"
 #include "vtknvindex_config_settings.h"
 #include "vtknvindex_forwarding_logger.h"
-#include "vtknvindex_instance.h"
 #include "vtknvindex_irregular_volume_mapper.h"
 #include "vtknvindex_irregular_volume_representation.h"
 #include "vtknvindex_utilities.h"
@@ -64,7 +63,7 @@
 class vtknvindex_irregular_volume_representation::vtkInternals
 {
 public:
-  typedef std::map<std::string, vtkSmartPointer<vtkUnstructuredGridVolumeMapper> > MapOfMappers;
+  typedef std::map<std::string, vtkSmartPointer<vtkUnstructuredGridVolumeMapper>> MapOfMappers;
   MapOfMappers Mappers;
   std::string ActiveVolumeMapper;
 };
@@ -73,7 +72,6 @@ vtkStandardNewMacro(vtknvindex_irregular_volume_representation);
 
 //----------------------------------------------------------------------------
 vtknvindex_irregular_volume_representation::vtknvindex_irregular_volume_representation()
-  : Superclass()
 {
   m_controller = vtkMultiProcessController::GetGlobalController();
 
@@ -112,7 +110,7 @@ vtknvindex_irregular_volume_representation::~vtknvindex_irregular_volume_represe
   this->DefaultMapper->shutdown();
 
   delete this->Internals;
-  this->Internals = 0;
+  this->Internals = nullptr;
 
   delete m_cluster_properties;
 }
@@ -134,7 +132,7 @@ void vtknvindex_irregular_volume_representation::SetActiveVolumeMapper(const cha
 //----------------------------------------------------------------------------
 vtkUnstructuredGridVolumeMapper* vtknvindex_irregular_volume_representation::GetActiveVolumeMapper()
 {
-  if (this->Internals->ActiveVolumeMapper != "")
+  if (!this->Internals->ActiveVolumeMapper.empty())
   {
     vtkInternals::MapOfMappers::iterator iter =
       this->Internals->Mappers.find(this->Internals->ActiveVolumeMapper);
@@ -311,7 +309,7 @@ int vtknvindex_irregular_volume_representation::ProcessViewRequest(
 #endif // VTKNVINDEX_USE_KDTREE
 
     // Retrieve ParaView's kd-tree in order to obtain domain subdivision bounding boxes.
-    if (ddm->GetCuts().size() > 0 && controller != nullptr &&
+    if (!ddm->GetCuts().empty() && controller != nullptr &&
       controller->GetLocalProcessId() < static_cast<int>(ddm->GetCuts().size()))
     {
       DefaultMapper->set_subregion_bounds(ddm->GetCuts()[controller->GetLocalProcessId()]);
@@ -377,7 +375,7 @@ bool vtknvindex_irregular_volume_representation::RemoveFromView(vtkView* view)
 void vtknvindex_irregular_volume_representation::UpdateMapperParameters()
 {
   vtkUnstructuredGridVolumeMapper* activeMapper = this->GetActiveVolumeMapper();
-  const char* colorArrayName = NULL;
+  const char* colorArrayName = nullptr;
   int fieldAssociation = vtkDataObject::FIELD_ASSOCIATION_POINTS;
 
   vtkInformation* info = this->GetInputArrayInformation(0);
@@ -419,11 +417,25 @@ void vtknvindex_irregular_volume_representation::PrintSelf(ostream& os, vtkInden
 // Forwarded to vtkVolumeRepresentationPreprocessor
 
 //----------------------------------------------------------------------------
-void vtknvindex_irregular_volume_representation::SetExtractedBlockIndex(unsigned int index)
+void vtknvindex_irregular_volume_representation::SetActiveAssembly(const char* name)
 {
-  this->Preprocessor->SetExtractedBlockIndex(index);
+  this->Preprocessor->SetAssemblyName(name);
+  this->MarkModified();
 }
 
+//----------------------------------------------------------------------------
+void vtknvindex_irregular_volume_representation::AddBlockSelector(const char* selector)
+{
+  this->Preprocessor->AddSelector(selector);
+  this->MarkModified();
+}
+
+//----------------------------------------------------------------------------
+void vtknvindex_irregular_volume_representation::RemoveAllBlockSelectors()
+{
+  this->Preprocessor->ClearSelectors();
+  this->MarkModified();
+}
 //***************************************************************************
 // Forwarded to vtkResampleToImage
 //----------------------------------------------------------------------------
@@ -580,7 +592,7 @@ void vtknvindex_irregular_volume_representation::update_current_kernel()
     case RTC_KERNELS_NONE:
     default:
       static_cast<vtknvindex_irregular_volume_mapper*>(this->DefaultMapper)
-        ->rtc_kernel_changed(RTC_KERNELS_NONE, "", 0, 0);
+        ->rtc_kernel_changed(RTC_KERNELS_NONE, "", nullptr, 0);
       break;
   }
 }

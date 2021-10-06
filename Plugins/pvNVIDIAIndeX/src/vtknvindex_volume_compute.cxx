@@ -1,4 +1,4 @@
-/* Copyright 2020 NVIDIA Corporation. All rights reserved.
+/* Copyright 2021 NVIDIA Corporation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -55,8 +55,7 @@ vtknvindex_volume_compute::vtknvindex_volume_compute()
   : m_enabled(false)
   , m_border_size(0)
   , m_ghost_levels(0)
-  , m_scalar_type("")
-  , m_cluster_properties(NULL)
+  , m_cluster_properties(nullptr)
 {
   // empty
 }

@@ -22,10 +22,13 @@
 #ifndef vtkDIYUtilities_h
 #define vtkDIYUtilities_h
 
+#include "vtkDeprecation.h" // for VTK_DEPRECATED_IN_9_1_0
 #include "vtkObject.h"
 #include "vtkParallelDIYModule.h" // for export macros
 #include "vtkSmartPointer.h"      // needed for vtkSmartPointer
 
+#include <map>    // For Link
+#include <set>    // For Link
 #include <vector> // For GetDataSets
 
 // clang-format off
@@ -43,6 +46,7 @@ class vtkDataSet;
 class vtkFieldData;
 class vtkMultiProcessController;
 class vtkPoints;
+class vtkStringArray;
 
 class VTKPARALLELDIY_EXPORT vtkDIYUtilities : public vtkObject
 {
@@ -63,23 +67,37 @@ public:
    */
   static diy::mpi::communicator GetCommunicator(vtkMultiProcessController* controller);
 
-  //@{
+  ///@{
   /**
    * Load/Save a vtkDataSet in a diy::BinaryBuffer.
    */
   static void Save(diy::BinaryBuffer& bb, vtkDataSet*);
   static void Load(diy::BinaryBuffer& bb, vtkDataSet*&);
-  //@}
+  ///@}
 
+  ///@{
+  /**
+   * Load/Save a vtkFieldData in a diy::BinaryBuffer.
+   */
   static void Save(diy::BinaryBuffer& bb, vtkFieldData*);
   static void Load(diy::BinaryBuffer& bb, vtkFieldData*&);
-  //@{
+  ///@}
+
+  ///@{
+  /**
+   * Load/Save a vtkStringArray in a diy::BinaryBuffer.
+   */
+  static void Save(diy::BinaryBuffer& bb, vtkStringArray*);
+  static void Load(diy::BinaryBuffer& bb, vtkStringArray*&);
+  ///@}
+
+  ///@{
   /**
    * Load/Save a vtkDataArray in a diy::BinaryBuffer.
    */
   static void Save(diy::BinaryBuffer& bb, vtkDataArray*);
   static void Load(diy::BinaryBuffer& bb, vtkDataArray*&);
-  //@}
+  ///@}
 
   /**
    * Reduce bounding box.
@@ -116,9 +134,10 @@ public:
    * we iterate over it and add all non-null leaf nodes to the returned vector.
    */
   template <class DataSetT = vtkDataSet>
+  VTK_DEPRECATED_IN_9_1_0("Use vtkCompositeDataSet::GetDataSets instead")
   static std::vector<DataSetT*> GetDataSets(vtkDataObject* dobj);
 
-  //@{
+  ///@{
   /**
    * Extracts points from the input. If input is not a vtkPointSet, it will use
    * an appropriate filter to extract the vtkPoints. If use_cell_centers is
@@ -127,7 +146,7 @@ public:
    */
   static std::vector<vtkSmartPointer<vtkPoints>> ExtractPoints(
     const std::vector<vtkDataSet*>& datasets, bool use_cell_centers);
-  //@}
+  ///@}
 
   /**
    * Convenience method to get local bounds for the data object.
@@ -137,18 +156,17 @@ public:
   /**
    * Links master such that there is communication between ranks as given
    * in `linksMap`.
-   *
-   * LinksMapT needs to have `Links& LinksMapT::operator[](int)` implemented, and each
-   * `Links` needs to have `Links::count(int)` implemented. A fitting class could
-   * be `std::vector<std::set<int>>`. Given an integer `localId` mapping to the
-   * the relative block position in the current rank, and given `globalId`
-   * the id of a block uniquely identified in all rank,
-   * block of local id `localId` in the current
-   * rank is to be linked to block of global id `globalId` if and
-   * only if `linksMap[localId].count(globalId) != 0`.
+   * `linksMap` is a vector of a list of global ids. The size of this vector should be the same as
+   * the number of blocks in the current rank and should map to the block of same local id.
+   * The associated list of global ids will tell which block is to be connected with the local
+   * block.
    */
-  template <class BlockT, class AssignerT, class LinksMapT>
-  static void Link(diy::Master& master, const AssignerT& assigner, const LinksMapT& linksMap);
+  template <class DummyT>
+  static void Link(diy::Master& master, const diy::Assigner& assigner,
+    const std::vector<std::map<int, DummyT>>& linksMap);
+
+  static void Link(
+    diy::Master& master, const diy::Assigner& assigner, const std::vector<std::set<int>>& linksMap);
 
 protected:
   vtkDIYUtilities();
@@ -196,7 +214,6 @@ private:
 };
 static vtkDIYUtilitiesCleanup vtkDIYUtilitiesCleanupInstance;
 
-#include "vtkDIYUtilities.txx"
+#include "vtkDIYUtilities.txx" // for template implementations
 
 #endif
-// VTK-HeaderTest-Exclude: vtkDIYUtilities.h

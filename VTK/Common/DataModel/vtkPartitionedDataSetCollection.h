@@ -57,13 +57,13 @@ public:
   /**
    * Returns the number of blocks.
    */
-  unsigned int GetNumberOfPartitionedDataSets();
+  unsigned int GetNumberOfPartitionedDataSets() const;
 
   /**
    * Returns the block at the given index. It is recommended that one uses the
    * iterators to iterate over composite datasets rather than using this API.
    */
-  vtkPartitionedDataSet* GetPartitionedDataSet(unsigned int idx);
+  vtkPartitionedDataSet* GetPartitionedDataSet(unsigned int idx) const;
 
   /**
    * Sets the data object as the given block. The total number of blocks will
@@ -78,19 +78,19 @@ public:
    */
   void RemovePartitionedDataSet(unsigned int idx);
 
-  //@{
+  ///@{
   /**
    * API to get/set partitions using a tuple index.
    */
   void SetPartition(unsigned int idx, unsigned int partition, vtkDataObject* object);
   vtkDataSet* GetPartition(unsigned int idx, unsigned int partition);
   vtkDataObject* GetPartitionAsDataObject(unsigned int idx, unsigned int partition);
-  //@}
+  ///@}
 
   /**
    * Returns the number of partitions in a partitioned dataset at the given index.
    */
-  unsigned int GetNumberOfPartitions(unsigned int idx);
+  unsigned int GetNumberOfPartitions(unsigned int idx) const;
 
   /**
    * Set number of partitions at a given index. Note, this will call
@@ -110,7 +110,7 @@ public:
    */
   vtkInformation* GetMetaData(unsigned int idx) { return this->Superclass::GetChildMetaData(idx); }
 
-  //@{
+  ///@{
   /**
    * DataAssembly provides a way to define hierarchical organization of
    * partitioned-datasets. These methods provide access to the data assembly
@@ -118,15 +118,25 @@ public:
    */
   vtkGetObjectMacro(DataAssembly, vtkDataAssembly);
   void SetDataAssembly(vtkDataAssembly* assembly);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
+  /**
+   * Returns the composite index (sometimes referred to as the flat-index) for
+   * either a partitioned dataset or a specific partition in a partitioned
+   * dataset.
+   */
+  unsigned int GetCompositeIndex(unsigned int idx) const;
+  unsigned int GetCompositeIndex(unsigned int idx, unsigned int partition) const;
+  ///@}
+
+  ///@{
   /**
    * Retrieve an instance of this class from an information object.
    */
   static vtkPartitionedDataSetCollection* GetData(vtkInformation* info);
   static vtkPartitionedDataSetCollection* GetData(vtkInformationVector* v, int i = 0);
-  //@}
+  ///@}
 
   /**
    * Unhiding superclass method.
@@ -149,7 +159,7 @@ public:
    */
   vtkMTimeType GetMTime() override;
 
-  //@{
+  ///@{
   /**
    * Overridden to handle vtkDataAssembly.
    */
@@ -157,7 +167,7 @@ public:
   void DeepCopy(vtkDataObject* src) override;
   void CopyStructure(vtkCompositeDataSet* input) override;
   void Initialize() override;
-  //@}
+  ///@}
 protected:
   vtkPartitionedDataSetCollection();
   ~vtkPartitionedDataSetCollection() override;

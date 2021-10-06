@@ -18,6 +18,9 @@
   the U.S. Government retains certain rights in this software.
 -------------------------------------------------------------------------*/
 
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkRenderedRepresentation.h"
 
 #include "vtkIdTypeArray.h"
@@ -81,8 +84,7 @@ void vtkRenderedRepresentation::PrepareForRendering(vtkRenderView* view)
   this->Implementation->PropsToRemove.clear();
 }
 
-vtkUnicodeString vtkRenderedRepresentation::GetHoverText(
-  vtkView* view, vtkProp* prop, vtkIdType cell)
+std::string vtkRenderedRepresentation::GetHoverString(vtkView* view, vtkProp* prop, vtkIdType cell)
 {
   vtkSmartPointer<vtkSelection> cellSelect = vtkSmartPointer<vtkSelection>::New();
   vtkSmartPointer<vtkSelectionNode> cellNode = vtkSmartPointer<vtkSelectionNode>::New();
@@ -94,7 +96,7 @@ vtkUnicodeString vtkRenderedRepresentation::GetHoverText(
   cellNode->SetSelectionList(idArr);
   cellSelect->AddNode(cellNode);
   vtkSelection* converted = this->ConvertSelection(view, cellSelect);
-  vtkUnicodeString text = this->GetHoverTextInternal(converted);
+  std::string text = this->GetHoverStringInternal(converted);
   if (converted != cellSelect)
   {
     converted->Delete();
@@ -102,8 +104,19 @@ vtkUnicodeString vtkRenderedRepresentation::GetHoverText(
   return text;
 }
 
+vtkUnicodeString vtkRenderedRepresentation::GetHoverText(
+  vtkView* view, vtkProp* prop, vtkIdType cell)
+{
+  return vtkUnicodeString::from_utf8(GetHoverString(view, prop, cell));
+}
+
 void vtkRenderedRepresentation::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
   os << indent << "LabelRenderMode: " << this->LabelRenderMode << endl;
+}
+
+vtkUnicodeString vtkRenderedRepresentation::GetHoverTextInternal(vtkSelection* selection)
+{
+  return vtkUnicodeString::from_utf8(GetHoverStringInternal(selection));
 }

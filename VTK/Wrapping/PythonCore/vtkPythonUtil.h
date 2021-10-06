@@ -22,7 +22,6 @@
 
 #include "PyVTKNamespace.h"
 #include "PyVTKObject.h"
-#include "PyVTKReference.h"
 #include "PyVTKSpecialObject.h"
 #include "vtkPython.h"
 #include "vtkPythonCompatibility.h"
@@ -50,6 +49,12 @@ extern "C" void vtkPythonUtilDelete();
 class VTKWRAPPINGPYTHONCORE_EXPORT vtkPythonUtil
 {
 public:
+  /**
+   * Initialize the Python wrappers.  This can be called multiple times,
+   * only the first call will have any effect.
+   */
+  static void Initialize();
+
   /**
    * If the name is templated or mangled, converts it into
    * a python-printable name.
@@ -226,7 +231,7 @@ public:
    */
   static Py_hash_t VariantHash(const vtkVariant* variant);
 
-  //@{
+  ///@{
   /**
    * Register a vtkPythonCommand. Registering vtkPythonCommand instances ensures
    * that when the interpreter is destroyed (and Py_AtExit() gets called), the
@@ -235,7 +240,7 @@ public:
    */
   static void RegisterPythonCommand(vtkPythonCommand*);
   static void UnRegisterPythonCommand(vtkPythonCommand*);
-  //@}
+  ///@}
 
 private:
   vtkPythonUtil();

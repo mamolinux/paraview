@@ -14,6 +14,7 @@ vtk_add_test_python(
   TestDiscreteMarchingCubesAdjacentScalars.py
   TestFEDiscreteClipper2D.py
   TestGraphLayoutFilter.py
+  TestGroupTimeStepsFilter.py
   TestMarchingCubes.py
   TestMultiBlockFromTimeSeries.py
   TestPointConnectivityFilter.py
@@ -21,6 +22,7 @@ vtk_add_test_python(
   TestRemovePolyData.py
   TestRemovePolyData2.py
   TestRemovePolyData3.py
+  TestSparseCellLocator.py
   TestSplineFilter.py
   TestStaticCellLocator.py
   TestStaticCellLocatorPlaneIntersection.py

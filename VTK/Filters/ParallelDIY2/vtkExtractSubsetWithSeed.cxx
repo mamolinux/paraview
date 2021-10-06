@@ -12,6 +12,10 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
+
+// Hide VTK_DEPRECATED_IN_9_1_0() warning for this class
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkExtractSubsetWithSeed.h"
 
 #include "vtkBoundingBox.h"
@@ -405,7 +409,7 @@ int vtkExtractSubsetWithSeed::RequestData(
 {
   auto input = vtkDataObject::GetData(inputVector[0], 0);
 
-  auto datasets = vtkDIYUtilities::GetDataSets(input);
+  auto datasets = vtkCompositeDataSet::GetDataSets(input);
   // prune non-structured grid datasets.
   auto prunePredicate = [](vtkDataObject* ds) {
     auto sg = vtkStructuredGrid::SafeDownCast(ds);

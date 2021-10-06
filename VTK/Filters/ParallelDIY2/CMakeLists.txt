@@ -7,12 +7,13 @@ vtk_object_factory_declare(
 
 set(classes
   vtkAdaptiveResampleToImage
-  vtkCompositeDataSetGhostCellsGenerator
-  vtkOverlappingCellsDetector
   vtkExtractSubsetWithSeed
   vtkGenerateGlobalIds
+  vtkGhostCellsGenerator
+  vtkOverlappingCellsDetector
   vtkPResampleToImage
   vtkPResampleWithDataSet
+  vtkProbeLineFilter
   vtkRedistributeDataSetFilter)
 
 if (TARGET VTK::ParallelMPI)

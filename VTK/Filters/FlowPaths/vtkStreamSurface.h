@@ -27,7 +27,6 @@
 #define vtkStreamSurface_h
 
 #include "vtkFiltersFlowPathsModule.h" // For export macro
-#include "vtkPolyDataAlgorithm.h"
 #include "vtkStreamTracer.h"
 
 class vtkAppendPolyData;
@@ -40,13 +39,13 @@ public:
   vtkTypeMacro(vtkStreamSurface, vtkStreamTracer);
   void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  //@{
+  ///@{
   /**
    * Specify/see if the simple (fast) or iterative (correct) version is called
    */
   vtkSetMacro(UseIterativeSeeding, bool);
   vtkGetMacro(UseIterativeSeeding, bool);
-  //@}
+  ///@}
 
 protected:
   vtkStreamSurface();

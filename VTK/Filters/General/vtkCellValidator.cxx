@@ -73,6 +73,7 @@
 #include "vtkQuadraticWedge.h"
 #include "vtkTetra.h"
 #include "vtkTriQuadraticHexahedron.h"
+#include "vtkTriQuadraticPyramid.h"
 #include "vtkTriangle.h"
 #include "vtkTriangleStrip.h"
 #include "vtkVertex.h"
@@ -278,11 +279,15 @@ namespace
 void Centroid(vtkCell* cell, double* centroid)
 {
   // Return the centroid of a cell in world coordinates.
-  static double weights[512];
+  static std::vector<double> weights;
+  if (weights.size() < static_cast<size_t>(cell->GetNumberOfPoints()))
+  {
+    weights.resize(cell->GetNumberOfPoints());
+  }
   double pCenter[3];
   int subId = -1;
   cell->GetParametricCenter(pCenter);
-  cell->EvaluateLocation(subId, pCenter, centroid, weights);
+  cell->EvaluateLocation(subId, pCenter, centroid, weights.data());
 }
 
 void Normal(vtkCell* twoDimensionalCell, double* normal)
@@ -474,6 +479,7 @@ vtkCellValidator::State vtkCellValidator::Check(vtkCell* cell, double tolerance)
     CheckCase(VTK_QUADRATIC_PYRAMID, vtkQuadraticPyramid);
     CheckCase(VTK_BIQUADRATIC_QUAD, vtkBiQuadraticQuad);
     CheckCase(VTK_TRIQUADRATIC_HEXAHEDRON, vtkTriQuadraticHexahedron);
+    CheckCase(VTK_TRIQUADRATIC_PYRAMID, vtkTriQuadraticPyramid);
     CheckCase(VTK_QUADRATIC_LINEAR_QUAD, vtkQuadraticLinearQuad);
     CheckCase(VTK_QUADRATIC_LINEAR_WEDGE, vtkQuadraticLinearWedge);
     CheckCase(VTK_BIQUADRATIC_QUADRATIC_WEDGE, vtkBiQuadraticQuadraticWedge);
@@ -1281,6 +1287,39 @@ vtkCellValidator::State vtkCellValidator::Check(vtkTriQuadraticHexahedron* hex, 
 }
 
 //------------------------------------------------------------------------------
+vtkCellValidator::State vtkCellValidator::Check(vtkTriQuadraticPyramid* pyramid, double tolerance)
+{
+  State state = State::Valid;
+
+  // Ensure there are thirteen underlying point ids for the pyramid
+  if (pyramid->GetNumberOfPoints() != 19)
+  {
+    state |= State::WrongNumberOfPoints;
+    return state;
+  }
+
+  // Ensure that no edges intersect
+  if (!NoIntersectingEdges(pyramid, tolerance))
+  {
+    state |= State::IntersectingEdges;
+  }
+
+  // Ensure that no faces intersect
+  if (!NoIntersectingFaces(pyramid, tolerance))
+  {
+    state |= State::IntersectingEdges;
+  }
+
+  // Ensure the wedge's faces are oriented correctly
+  if (!FacesAreOrientedCorrectly(pyramid, tolerance))
+  {
+    state |= State::FacesAreOrientedIncorrectly;
+  }
+
+  return state;
+}
+
+//------------------------------------------------------------------------------
 vtkCellValidator::State vtkCellValidator::Check(vtkQuadraticLinearQuad* quad, double tolerance)
 {
   State state = State::Valid;
@@ -1895,7 +1934,7 @@ int vtkCellValidator::RequestData(vtkInformation* vtkNotUsed(request),
     {
       std::stringstream s;
       cell->Print(s);
-      this->PrintState(state, s, vtkIndent(0));
+      vtkCellValidator::PrintState(state, s, vtkIndent(0));
       vtkOutputWindowDisplayText(s.str().c_str());
     }
     ++counter;

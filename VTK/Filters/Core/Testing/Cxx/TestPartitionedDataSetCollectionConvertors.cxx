@@ -12,14 +12,15 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
+#include "vtkConvertToMultiBlockDataSet.h"
+#include "vtkConvertToPartitionedDataSetCollection.h"
 #include "vtkDataAssembly.h"
-#include "vtkDataObjectToPartitionedDataSetCollection.h"
 #include "vtkExodusIIReader.h"
 #include "vtkLogger.h"
 #include "vtkMultiBlockDataSet.h"
+#include "vtkMultiPieceDataSet.h"
 #include "vtkNew.h"
 #include "vtkPartitionedDataSetCollection.h"
-#include "vtkPartitionedDataSetCollectionToMultiBlockDataSet.h"
 #include "vtkSmartPointer.h"
 #include "vtkTestUtilities.h"
 
@@ -66,7 +67,7 @@ int TestPartitionedDataSetCollectionConvertors(int argc, char* argv[])
   //-------------------------------------------------------------
   // Test vtkMultiBlockDataSet to vtkPartitionedDataSetCollection.
   //-------------------------------------------------------------
-  vtkNew<vtkDataObjectToPartitionedDataSetCollection> m2p;
+  vtkNew<vtkConvertToPartitionedDataSetCollection> m2p;
   m2p->SetInputDataObject(reader->GetOutputDataObject(0));
   m2p->Update();
 
@@ -77,32 +78,36 @@ int TestPartitionedDataSetCollectionConvertors(int argc, char* argv[])
   VERIFY(assembly != nullptr);
   vtkLogF(INFO, "Assembly XML:\n%s", assembly->SerializeToXML(vtkIndent(2)).c_str());
 
-  auto ids = assembly->SelectNodes({ "//Element_Blocks" });
+  auto ids = assembly->SelectNodes({ "//*[@label='Element Blocks']" });
   VERIFY(ids.size() == 1);
   VERIFY(assembly->GetDataSetIndices(ids.front()) == std::vector<unsigned int>({ 0, 1 }));
 
-  ids = assembly->SelectNodes({ "//Side_Sets" });
+  ids = assembly->SelectNodes({ "//*[@label='Side Sets']" });
   VERIFY(ids.size() == 1);
   VERIFY(assembly->GetDataSetIndices(ids.front()) == std::vector<unsigned int>({ 2 }));
 
-  ids = assembly->SelectNodes({ "//Node_Sets" });
+  ids = assembly->SelectNodes({ "//*[@label='Node Sets']" });
   VERIFY(ids.size() == 1);
   VERIFY(assembly->GetDataSetIndices(ids.front()) == std::vector<unsigned int>({ 3, 4 }));
 
   //-------------------------------------------------------------
   // Test vtkPartitionedDataSetCollection to vtkMultiBlockDataSet.
+  // Note, the output vtkMultiBlockDataSet is not same as the original
+  // vtkMultiBlockDataSet by design.
   //-------------------------------------------------------------
-  vtkNew<vtkPartitionedDataSetCollectionToMultiBlockDataSet> p2m;
+  vtkNew<vtkConvertToMultiBlockDataSet> p2m;
   p2m->SetInputConnection(m2p->GetOutputPort());
   p2m->Update();
 
   auto mb = p2m->GetOutput();
   // mb->Print(cout);
   VERIFY(mb != nullptr);
-  VERIFY(mb->GetNumberOfBlocks() == 8);
-  VERIFY(vtkMultiBlockDataSet::SafeDownCast(mb->GetBlock(0))->GetNumberOfBlocks() == 2);
-  VERIFY(vtkMultiBlockDataSet::SafeDownCast(mb->GetBlock(4))->GetNumberOfBlocks() == 1);
-  VERIFY(vtkMultiBlockDataSet::SafeDownCast(mb->GetBlock(7))->GetNumberOfBlocks() == 2);
+  VERIFY(mb->GetNumberOfBlocks() == 5);
+  VERIFY(vtkMultiPieceDataSet::SafeDownCast(mb->GetBlock(0))->GetNumberOfPieces() == 1);
+  VERIFY(vtkMultiPieceDataSet::SafeDownCast(mb->GetBlock(1))->GetNumberOfPieces() == 1);
+  VERIFY(vtkMultiPieceDataSet::SafeDownCast(mb->GetBlock(2))->GetNumberOfPieces() == 1);
+  VERIFY(vtkMultiPieceDataSet::SafeDownCast(mb->GetBlock(3))->GetNumberOfPieces() == 1);
+  VERIFY(vtkMultiPieceDataSet::SafeDownCast(mb->GetBlock(4))->GetNumberOfPieces() == 1);
 
   return EXIT_SUCCESS;
 }

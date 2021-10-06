@@ -18,8 +18,12 @@
   the U.S. Government retains certain rights in this software.
 -------------------------------------------------------------------------*/
 
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkArrayReader.h"
 
+#include "vtkArrayData.h"
 #include "vtkCommand.h"
 #include "vtkDenseArray.h"
 #include "vtkObjectFactory.h"
@@ -523,7 +527,7 @@ int vtkArrayReader::RequestData(
     vtkArray* array = nullptr;
     if (this->ReadFromInputString)
     {
-      array = this->Read(this->InputString);
+      array = vtkArrayReader::Read(this->InputString);
     }
     else
     {
@@ -532,7 +536,7 @@ int vtkArrayReader::RequestData(
 
       vtksys::ifstream file(this->FileName, std::ios::binary);
 
-      array = this->Read(file);
+      array = vtkArrayReader::Read(file);
     }
     if (!array)
       throw std::runtime_error("Error reading array.");

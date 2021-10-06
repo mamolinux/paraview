@@ -52,10 +52,10 @@
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObject.h"
 
+#include "vtkDebug.h"             // Needed for VTK_DEBUG_LEAKS macro setting.
 #include "vtkDebugLeaksManager.h" // Needed for proper singleton initialization
-#include "vtkToolkits.h"          // Needed for VTK_DEBUG_LEAKS macro setting.
 
-#include <mutex>
+#include <mutex> // for std::mutex
 
 class vtkDebugLeaksHashTable;
 class vtkDebugLeaksTraceManager;
@@ -66,6 +66,7 @@ class VTKCOMMONCORE_EXPORT vtkDebugLeaks : public vtkObject
 public:
   static vtkDebugLeaks* New();
   vtkTypeMacro(vtkDebugLeaks, vtkObject);
+  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Call this when creating a class.
@@ -93,14 +94,14 @@ public:
    */
   static int PrintCurrentLeaks();
 
-  //@{
+  ///@{
   /**
    * Get/Set flag for exiting with an error when leaks are present.
    * Default is on when VTK_DEBUG_LEAKS is on and off otherwise.
    */
   static int GetExitError();
   static void SetExitError(int);
-  //@}
+  ///@}
 
   static void SetDebugLeaksObserver(vtkDebugLeaksObserver* observer);
   static vtkDebugLeaksObserver* GetDebugLeaksObserver();
@@ -143,4 +144,3 @@ public:
 };
 
 #endif // vtkDebugLeaks_h
-// VTK-HeaderTest-Exclude: vtkDebugLeaks.h
