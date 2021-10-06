@@ -36,18 +36,18 @@
 #define vtkAnimateModes_h
 
 #include "vtkFiltersGeneralModule.h" // For export macro
-#include "vtkPointSetAlgorithm.h"
+#include "vtkPassInputTypeAlgorithm.h"
 
 #include <vector> // for std::vector
 
-class VTKFILTERSGENERAL_EXPORT vtkAnimateModes : public vtkPointSetAlgorithm
+class VTKFILTERSGENERAL_EXPORT vtkAnimateModes : public vtkPassInputTypeAlgorithm
 {
 public:
   static vtkAnimateModes* New();
-  vtkTypeMacro(vtkAnimateModes, vtkPointSetAlgorithm);
+  vtkTypeMacro(vtkAnimateModes, vtkPassInputTypeAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  //@{
+  ///@{
   /**
    * Set/Get whether the filter should animate the vibrations.
    * Defaults to true. When set, the requested time is used compute
@@ -57,9 +57,9 @@ public:
   vtkSetMacro(AnimateVibrations, bool);
   vtkGetMacro(AnimateVibrations, bool);
   vtkBooleanMacro(AnimateVibrations, bool);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Get the range for available mode shapes in the input. One must call
    * `UpdateInformation` before check the range since the range is determined
@@ -67,17 +67,17 @@ public:
    * timesteps>]`.
    */
   vtkGetVector2Macro(ModeShapesRange, int);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Get/Set the mode shape to animate. Defaults to 1.
    */
   vtkSetClampMacro(ModeShape, int, 1, VTK_INT_MAX);
   vtkGetMacro(ModeShape, int);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Get/Set whether displacements are pre-applied.
    * Default is false.
@@ -85,32 +85,32 @@ public:
   vtkSetMacro(DisplacementPreapplied, bool);
   vtkGetMacro(DisplacementPreapplied, bool);
   vtkBooleanMacro(DisplacementPreapplied, bool);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Get/Set a scale factor to apply the displacements.
    * Defaults to 1.
    */
   vtkSetMacro(DisplacementMagnitude, double);
   vtkGetMacro(DisplacementMagnitude, double);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * This returns (0, 1.0) as the range that can be used when animating a mode
    * shape.
    */
   vtkGetVector2Macro(TimeRange, double);
-  //@}
+  ///@}
 
 protected:
   vtkAnimateModes();
   ~vtkAnimateModes() override;
 
-  int ExecuteInformation(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
-  int ComputeInputUpdateExtent(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int FillInputPortInformation(int port, vtkInformation* info) override;
+  int RequestInformation(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int RequestUpdateExtent(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
   int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
 private:

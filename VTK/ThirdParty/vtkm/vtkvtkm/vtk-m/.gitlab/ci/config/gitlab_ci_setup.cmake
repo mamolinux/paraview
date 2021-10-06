@@ -52,16 +52,36 @@ if (NOT CTEST_CMAKE_GENERATOR)
 endif ()
 
 # Determine the track to submit to.
-set(CTEST_TRACK "Experimental")
-if ("$ENV{CI_COMMIT_REF_NAME}" STREQUAL "master")
-  set(CTEST_TRACK "Nightly")
-endif ()
+set(CTEST_TRACK "merge-requests")
+if("$ENV{CI_COMMIT_REF_NAME}" STREQUAL "master")
+  set(CTEST_TRACK "master")
+elseif("$ENV{CI_COMMIT_REF_NAME}" STREQUAL "release")
+  set(CTEST_TRACK "release")
+endif()
 
-if (CTEST_CMAKE_GENERATOR STREQUAL "Unix Makefiles")
+if("$ENV{VTKM_CI_NIGHTLY}" STREQUAL "TRUE")
+  set(CTEST_TRACK "Nightly")
+endif()
+
+# In Make, default parallelism to number of cores.
+if(CTEST_CMAKE_GENERATOR STREQUAL "Unix Makefiles")
   include(ProcessorCount)
   ProcessorCount(nproc)
+
+  if(DEFINED ENV{CTEST_MAX_PARALLELISM})
+    if(nproc GREATER $ENV{CTEST_MAX_PARALLELISM})
+      set(nproc $ENV{CTEST_MAX_PARALLELISM})
+    endif()
+  endif()
+
   set(CTEST_BUILD_FLAGS "-j${nproc}")
-endif ()
+endif()
+
+# In Ninja, we do not need to specify parallelism unless we need to restrict
+# the number of threads.
+if(CTEST_CMAKE_GENERATOR STREQUAL "Ninja" AND DEFINED ENV{CTEST_MAX_PARALLELISM})
+  set(CTEST_BUILD_FLAGS "-j$ENV{CTEST_MAX_PARALLELISM}")
+endif()
 
 if(DEFINED ENV{CTEST_MEMORYCHECK_TYPE})
   set(env_value "$ENV{CTEST_MEMORYCHECK_TYPE}")

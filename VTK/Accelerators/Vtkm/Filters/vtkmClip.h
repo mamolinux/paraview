@@ -63,7 +63,7 @@ public:
 
   vtkMTimeType GetMTime() override;
 
-  //@{
+  ///@{
   /**
    * When this flag is off (the default), then the computation will fall back
    * to the serial VTK version if VTK-m fails to run. When the flag is on,
@@ -73,7 +73,7 @@ public:
   vtkGetMacro(ForceVTKm, vtkTypeBool);
   vtkSetMacro(ForceVTKm, vtkTypeBool);
   vtkBooleanMacro(ForceVTKm, vtkTypeBool);
-  //@}
+  ///@}
 
 protected:
   vtkmClip();
@@ -93,4 +93,3 @@ private:
 };
 
 #endif // vtkmClip_h
-// VTK-HeaderTest-Exclude: vtkmClip.h

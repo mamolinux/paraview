@@ -68,7 +68,7 @@ extern "C"
 class vtkFFMPEGVideoSourceInternal
 {
 public:
-  vtkFFMPEGVideoSourceInternal() {}
+  vtkFFMPEGVideoSourceInternal() = default;
   void ReleaseSystemResources()
   {
     if (this->Frame)
@@ -119,6 +119,19 @@ public:
 vtkStandardNewMacro(vtkFFMPEGVideoSource);
 
 //------------------------------------------------------------------------------
+void vtkFFMPEGVideoSource::PrintSelf(ostream& os, vtkIndent indent)
+{
+  this->Superclass::PrintSelf(os, indent);
+  os << indent << "DecodingThreads: " << this->DecodingThreads << endl;
+  os << indent << "DrainAudioThreadId: " << this->DrainAudioThreadId << endl;
+  os << indent << "DrainThreadId: " << this->DrainThreadId << endl;
+  os << indent << "EndOfFile: " << this->EndOfFile << endl;
+  os << indent << "FeedThreadId: " << this->FeedThreadId << endl;
+  os << indent << "FileName: " << (this->FileName ? this->FileName : "(null)") << endl;
+  os << indent << "Stereo3D: " << this->Stereo3D << endl;
+}
+
+//------------------------------------------------------------------------------
 vtkFFMPEGVideoSource::vtkFFMPEGVideoSource()
   : AudioCallback(nullptr)
   , AudioCallbackClientData(nullptr)
@@ -143,6 +156,7 @@ vtkFFMPEGVideoSource::vtkFFMPEGVideoSource()
 //------------------------------------------------------------------------------
 vtkFFMPEGVideoSource::~vtkFFMPEGVideoSource()
 {
+  this->Stop();
   this->vtkFFMPEGVideoSource::ReleaseSystemResources();
   delete[] this->FileName;
   delete this->Internal;
@@ -400,7 +414,7 @@ void* vtkFFMPEGVideoSource::Feed(vtkMultiThreader::ThreadInfo* data)
     // check to see if we are being told to quit every so often
     if (count == 10)
     {
-      std::lock_guard<std::mutex>(*data->ActiveFlagLock);
+      std::lock_guard<std::mutex> guard(*data->ActiveFlagLock);
       done = done || (*(data->ActiveFlag) == 0);
       count = 0;
     }
@@ -502,6 +516,7 @@ void* vtkFFMPEGVideoSource::Drain(vtkMultiThreader::ThreadInfo* data)
     }
     else if (ret == AVERROR_EOF)
     {
+      this->FeedMutex.unlock();
       return nullptr;
     }
     else if (ret < 0) // error code
@@ -541,7 +556,7 @@ void* vtkFFMPEGVideoSource::Drain(vtkMultiThreader::ThreadInfo* data)
     // check to see if we are being told to quit every so often
     if (count == 10)
     {
-      std::lock_guard<std::mutex>(*data->ActiveFlagLock);
+      std::lock_guard<std::mutex> guard(*data->ActiveFlagLock);
       done = done || (*(data->ActiveFlag) == 0);
       count = 0;
     }
@@ -582,6 +597,7 @@ void* vtkFFMPEGVideoSource::DrainAudio(vtkMultiThreader::ThreadInfo* data)
     }
     else if (ret == AVERROR_EOF)
     {
+      this->FeedAudioMutex.unlock();
       return nullptr;
     }
     else if (ret < 0) // error code
@@ -661,7 +677,7 @@ void* vtkFFMPEGVideoSource::DrainAudio(vtkMultiThreader::ThreadInfo* data)
     // check to see if we are being told to quit every so often
     if (count == 10)
     {
-      std::lock_guard<std::mutex>(*data->ActiveFlagLock);
+      std::lock_guard<std::mutex> guard(*data->ActiveFlagLock);
       done = done || (*(data->ActiveFlag) == 0);
       count = 0;
     }

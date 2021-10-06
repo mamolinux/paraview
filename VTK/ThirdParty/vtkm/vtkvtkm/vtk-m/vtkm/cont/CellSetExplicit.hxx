@@ -9,15 +9,10 @@
 //============================================================================
 #ifndef vtk_m_cont_CellSetExplicit_hxx
 #define vtk_m_cont_CellSetExplicit_hxx
-#include <vtkm/Deprecated.h>
 #include <vtkm/cont/CellSetExplicit.h>
 
-#include <vtkm/cont/ArrayCopy.h>
 #include <vtkm/cont/ArrayGetValues.h>
-#include <vtkm/cont/ArrayHandleDecorator.h>
 #include <vtkm/cont/Logging.h>
-#include <vtkm/cont/RuntimeDeviceTracker.h>
-#include <vtkm/cont/TryExecute.h>
 
 // This file uses a lot of very verbose identifiers and the clang formatted
 // code quickly becomes unreadable. Stick with manual formatting for now.
@@ -325,7 +320,7 @@ VTKM_CONT
 void CellSetExplicit<SST, CST, OST>::CompleteAddingCells(vtkm::Id numPoints)
 {
   this->Data->NumberOfPoints = numPoints;
-  this->Data->CellPointIds.Connectivity.Shrink(this->Data->ConnectivityAdded);
+  this->Data->CellPointIds.Connectivity.Allocate(this->Data->ConnectivityAdded, vtkm::CopyFlag::On);
   this->Data->CellPointIds.ElementsValid = true;
 
   if (this->Data->NumberOfCellsAdded != this->GetNumberOfCells())
@@ -370,27 +365,23 @@ void CellSetExplicit<SST, CST, OST>
 //----------------------------------------------------------------------------
 
 template <typename SST, typename CST, typename OST>
-template <typename Device, typename VisitTopology, typename IncidentTopology>
+template <typename VisitTopology, typename IncidentTopology>
 VTKM_CONT
 auto CellSetExplicit<SST, CST, OST>
-::PrepareForInput(Device, VisitTopology, IncidentTopology, vtkm::cont::Token& token) const
--> typename ExecutionTypes<Device,
-                           VisitTopology,
-                           IncidentTopology>::ExecObjectType
+::PrepareForInput(vtkm::cont::DeviceAdapterId device, VisitTopology, IncidentTopology, vtkm::cont::Token& token) const
+-> ExecConnectivityType<VisitTopology, IncidentTopology>
 {
-  this->BuildConnectivity(Device{}, VisitTopology{}, IncidentTopology{});
+  this->BuildConnectivity(device, VisitTopology{}, IncidentTopology{});
 
   const auto& connectivity = this->GetConnectivity(VisitTopology{},
                                                    IncidentTopology{});
   VTKM_ASSERT(connectivity.ElementsValid);
 
-  using ExecObjType = typename ExecutionTypes<Device,
-                                              VisitTopology,
-                                              IncidentTopology>::ExecObjectType;
+  using ExecObjType = ExecConnectivityType<VisitTopology, IncidentTopology>;
 
-  return ExecObjType(connectivity.Shapes.PrepareForInput(Device{}, token),
-                     connectivity.Connectivity.PrepareForInput(Device{}, token),
-                     connectivity.Offsets.PrepareForInput(Device{}, token));
+  return ExecObjType(connectivity.Shapes.PrepareForInput(device, token),
+                     connectivity.Connectivity.PrepareForInput(device, token),
+                     connectivity.Offsets.PrepareForInput(device, token));
 }
 
 //----------------------------------------------------------------------------
@@ -446,11 +437,8 @@ auto CellSetExplicit<SST, CST, OST>
 -> typename ConnectivityChooser<VisitTopology,
                                 IncidentTopology>::NumIndicesArrayType
 {
-  auto offsets = this->GetOffsetsArray(visited, incident);
-  const vtkm::Id numVals = offsets.GetNumberOfValues() - 1;
-  return vtkm::cont::make_ArrayHandleDecorator(numVals,
-                                               detail::NumIndicesDecorator{},
-                                               std::move(offsets));
+  // Converts to NumIndicesArrayType (which is an ArrayHandleOffsetsToNumComponents)
+  return this->GetOffsetsArray(visited, incident);
 }
 
 //----------------------------------------------------------------------------
@@ -479,81 +467,13 @@ void CellSetExplicit<SST, CST, OST>::DeepCopy(const CellSet* src)
   const auto ct = vtkm::TopologyElementTagCell{};
   const auto pt = vtkm::TopologyElementTagPoint{};
 
-  vtkm::cont::ArrayCopy(other->GetShapesArray(ct, pt), shapes);
-  vtkm::cont::ArrayCopy(other->GetConnectivityArray(ct, pt), conn);
-  vtkm::cont::ArrayCopy(other->GetOffsetsArray(ct, pt), offsets);
+  shapes.DeepCopyFrom(other->GetShapesArray(ct, pt));
+  conn.DeepCopyFrom(other->GetConnectivityArray(ct, pt));
+  offsets.DeepCopyFrom(other->GetOffsetsArray(ct, pt));
 
   this->Fill(other->GetNumberOfPoints(), shapes, conn, offsets);
 }
 
-//----------------------------------------------------------------------------
-
-namespace detail
-{
-
-template <typename CellPointIdsT, typename PointCellIdsT>
-struct BuildPointCellIdsFunctor
-{
-  BuildPointCellIdsFunctor(CellPointIdsT &cellPointIds,
-                           PointCellIdsT &pointCellIds,
-                           vtkm::Id numberOfPoints)
-    : CellPointIds(cellPointIds)
-    , PointCellIds(pointCellIds)
-    , NumberOfPoints(numberOfPoints)
-  {
-  }
-
-  template <typename Device>
-  bool operator()(Device) const
-  {
-    internal::ComputeRConnTable(this->PointCellIds,
-                                this->CellPointIds,
-                                this->NumberOfPoints,
-                                Device{});
-    return true;
-  }
-
-  CellPointIdsT &CellPointIds;
-  PointCellIdsT &PointCellIds;
-  vtkm::Id NumberOfPoints;
-};
-
-} // detail
-
-template <typename SST, typename CST, typename OST>
-VTKM_CONT
-void CellSetExplicit<SST, CST, OST>
-::BuildConnectivity(vtkm::cont::DeviceAdapterId,
-                    vtkm::TopologyElementTagCell,
-                    vtkm::TopologyElementTagPoint) const
-{
-  VTKM_ASSERT(this->Data->CellPointIds.ElementsValid);
-  // no-op
-}
-
-template <typename SST, typename CST, typename OST>
-VTKM_CONT
-void CellSetExplicit<SST, CST, OST>
-::BuildConnectivity(vtkm::cont::DeviceAdapterId device,
-                    vtkm::TopologyElementTagPoint,
-                    vtkm::TopologyElementTagCell) const
-{
-  if (!this->Data->PointCellIds.ElementsValid)
-  {
-    auto self = const_cast<Thisclass*>(this);
-    using Func = detail::BuildPointCellIdsFunctor<CellPointIdsType, PointCellIdsType>;
-
-    auto functor = Func(self->Data->CellPointIds,
-                        self->Data->PointCellIds,
-                        self->Data->NumberOfPoints);
-
-    if (!vtkm::cont::TryExecuteOnDevice(device, functor))
-    {
-      throw vtkm::cont::ErrorExecution("Failed to run CellSetExplicit reverse "
-                                       "connectivity builder.");
-    }
-  }
-}
 }
 } // vtkm::cont
 

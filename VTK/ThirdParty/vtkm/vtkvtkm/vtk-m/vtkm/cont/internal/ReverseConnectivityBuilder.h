@@ -10,10 +10,11 @@
 #ifndef vtk_m_cont_internal_ReverseConnectivityBuilder_h
 #define vtk_m_cont_internal_ReverseConnectivityBuilder_h
 
+#include <vtkm/cont/Algorithm.h>
 #include <vtkm/cont/ArrayHandle.h>
 #include <vtkm/cont/ArrayHandleCast.h>
 #include <vtkm/cont/ArrayHandleConstant.h>
-#include <vtkm/cont/DeviceAdapterAlgorithm.h>
+#include <vtkm/cont/CellSetExplicit.h>
 
 #include <vtkm/cont/AtomicArray.h>
 #include <vtkm/exec/FunctorBase.h>
@@ -133,8 +134,7 @@ public:
             typename RConnArray,
             typename ROffsetsArray,
             typename RConnToConnIdxCalc,
-            typename ConnIdxToCellIdxCalc,
-            typename Device>
+            typename ConnIdxToCellIdxCalc>
   inline void Run(const ConnArray& conn,
                   RConnArray& rConn,
                   ROffsetsArray& rOffsets,
@@ -142,12 +142,10 @@ public:
                   const ConnIdxToCellIdxCalc& cellIdCalc,
                   vtkm::Id numberOfPoints,
                   vtkm::Id rConnSize,
-                  Device)
+                  vtkm::cont::DeviceAdapterId device)
   {
-    using Algo = vtkm::cont::DeviceAdapterAlgorithm<Device>;
-
     vtkm::cont::Token connToken;
-    auto connPortal = conn.PrepareForInput(Device(), connToken);
+    auto connPortal = conn.PrepareForInput(device, connToken);
     auto zeros = vtkm::cont::make_ArrayHandleConstant(vtkm::IdComponent{ 0 }, numberOfPoints);
 
     // Compute RConn offsets by atomically building a histogram and doing an
@@ -159,26 +157,27 @@ public:
     // (out) RIdxOffsets:  0  3  5  6  9 11 12
     vtkm::cont::ArrayHandle<vtkm::IdComponent> rNumIndices;
     { // allocate and zero the numIndices array:
-      Algo::Copy(zeros, rNumIndices);
+      vtkm::cont::Algorithm::Copy(device, zeros, rNumIndices);
     }
 
     { // Build histogram:
       vtkm::cont::AtomicArray<vtkm::IdComponent> atomicCounter{ rNumIndices };
       vtkm::cont::Token token;
-      auto ac = atomicCounter.PrepareForExecution(Device(), token);
+      auto ac = atomicCounter.PrepareForExecution(device, token);
       using BuildHisto =
         rcb::BuildHistogram<decltype(ac), decltype(connPortal), RConnToConnIdxCalc>;
       BuildHisto histoGen{ ac, connPortal, rConnToConnCalc };
 
-      Algo::Schedule(histoGen, rConnSize);
+      vtkm::cont::Algorithm::Schedule(device, histoGen, rConnSize);
     }
 
     { // Compute offsets:
-      Algo::ScanExtended(vtkm::cont::make_ArrayHandleCast<vtkm::Id>(rNumIndices), rOffsets);
+      vtkm::cont::Algorithm::ScanExtended(
+        device, vtkm::cont::make_ArrayHandleCast<vtkm::Id>(rNumIndices), rOffsets);
     }
 
     { // Reset the numIndices array to 0's:
-      Algo::Copy(zeros, rNumIndices);
+      vtkm::cont::Algorithm::Copy(device, zeros, rNumIndices);
     }
 
     // Fill the connectivity table:
@@ -197,9 +196,9 @@ public:
     {
       vtkm::cont::AtomicArray<vtkm::IdComponent> atomicCounter{ rNumIndices };
       vtkm::cont::Token token;
-      auto ac = atomicCounter.PrepareForExecution(Device(), token);
-      auto rOffsetPortal = rOffsets.PrepareForInput(Device(), token);
-      auto rConnPortal = rConn.PrepareForOutput(rConnSize, Device(), token);
+      auto ac = atomicCounter.PrepareForExecution(device, token);
+      auto rOffsetPortal = rOffsets.PrepareForInput(device, token);
+      auto rConnPortal = rConn.PrepareForOutput(rConnSize, device, token);
 
       using GenRConnT = rcb::GenerateRConn<decltype(ac),
                                            decltype(connPortal),
@@ -209,10 +208,156 @@ public:
                                            ConnIdxToCellIdxCalc>;
       GenRConnT rConnGen{ ac, connPortal, rOffsetPortal, rConnPortal, rConnToConnCalc, cellIdCalc };
 
-      Algo::Schedule(rConnGen, rConnSize);
+      vtkm::cont::Algorithm::Schedule(device, rConnGen, rConnSize);
     }
   }
 };
+
+// Pass through (needed for ReverseConnectivityBuilder)
+struct PassThrough
+{
+  VTKM_EXEC vtkm::Id operator()(const vtkm::Id& val) const { return val; }
+};
+
+// Compute cell id from input connectivity:
+// Find the upper bound of the conn idx in the offsets table and subtract 1
+//
+// Example:
+// Offsets: |  0        |  3        |  6           |  10       |
+// Conn:    |  0  1  2  |  0  1  3  |  2  4  5  6  |  1  3  5  |
+// ConnIdx: |  0  1  2  |  3  4  5  |  6  7  8  9  |  10 11 12 |
+// UpprBnd: |  1  1  1  |  2  2  2  |  3  3  3  3  |  4  4  4  |
+// CellIdx: |  0  0  0  |  1  1  1  |  2  2  2  2  |  3  3  3  |
+template <typename OffsetsPortalType>
+struct ConnIdxToCellIdCalc
+{
+  OffsetsPortalType Offsets;
+
+  VTKM_CONT
+  ConnIdxToCellIdCalc(const OffsetsPortalType& offsets)
+    : Offsets(offsets)
+  {
+  }
+
+  VTKM_EXEC
+  vtkm::Id operator()(vtkm::Id inIdx) const
+  {
+    // Compute the upper bound index:
+    vtkm::Id upperBoundIdx;
+    {
+      vtkm::Id first = 0;
+      vtkm::Id length = this->Offsets.GetNumberOfValues();
+
+      while (length > 0)
+      {
+        vtkm::Id halfway = length / 2;
+        vtkm::Id pos = first + halfway;
+        vtkm::Id val = this->Offsets.Get(pos);
+        if (val <= inIdx)
+        {
+          first = pos + 1;
+          length -= halfway + 1;
+        }
+        else
+        {
+          length = halfway;
+        }
+      }
+
+      upperBoundIdx = first;
+    }
+
+    return upperBoundIdx - 1;
+  }
+};
+
+// Much easier for CellSetSingleType:
+struct ConnIdxToCellIdCalcSingleType
+{
+  vtkm::IdComponent CellSize;
+
+  VTKM_CONT
+  ConnIdxToCellIdCalcSingleType(vtkm::IdComponent cellSize)
+    : CellSize(cellSize)
+  {
+  }
+
+  VTKM_EXEC
+  vtkm::Id operator()(vtkm::Id inIdx) const { return inIdx / this->CellSize; }
+};
+
+template <typename ConnTableT, typename RConnTableT>
+void ComputeRConnTable(RConnTableT& rConnTable,
+                       const ConnTableT& connTable,
+                       vtkm::Id numberOfPoints,
+                       vtkm::cont::DeviceAdapterId device)
+{
+  if (rConnTable.ElementsValid)
+  {
+    return;
+  }
+
+  const auto& conn = connTable.Connectivity;
+  auto& rConn = rConnTable.Connectivity;
+  auto& rOffsets = rConnTable.Offsets;
+  const vtkm::Id rConnSize = conn.GetNumberOfValues();
+
+  {
+    vtkm::cont::Token token;
+    const auto offInPortal = connTable.Offsets.PrepareForInput(device, token);
+
+    PassThrough idxCalc{};
+    ConnIdxToCellIdCalc<decltype(offInPortal)> cellIdCalc{ offInPortal };
+
+    vtkm::cont::internal::ReverseConnectivityBuilder builder;
+    builder.Run(conn, rConn, rOffsets, idxCalc, cellIdCalc, numberOfPoints, rConnSize, device);
+  }
+
+  rConnTable.Shapes = vtkm::cont::make_ArrayHandleConstant(
+    static_cast<vtkm::UInt8>(CELL_SHAPE_VERTEX), numberOfPoints);
+  rConnTable.ElementsValid = true;
+}
+
+// Specialize for CellSetSingleType:
+template <typename RConnTableT, typename ConnectivityStorageTag>
+void ComputeRConnTable(RConnTableT& rConnTable,
+                       const ConnectivityExplicitInternals< // SingleType specialization types:
+                         typename vtkm::cont::ArrayHandleConstant<vtkm::UInt8>::StorageTag,
+                         ConnectivityStorageTag,
+                         typename vtkm::cont::ArrayHandleCounting<vtkm::Id>::StorageTag>& connTable,
+                       vtkm::Id numberOfPoints,
+                       vtkm::cont::DeviceAdapterId device)
+{
+  if (rConnTable.ElementsValid)
+  {
+    return;
+  }
+
+  const auto& conn = connTable.Connectivity;
+  auto& rConn = rConnTable.Connectivity;
+  auto& rOffsets = rConnTable.Offsets;
+  const vtkm::Id rConnSize = conn.GetNumberOfValues();
+
+  const vtkm::IdComponent cellSize = [&]() -> vtkm::IdComponent {
+    if (connTable.Offsets.GetNumberOfValues() >= 2)
+    {
+      const auto firstTwo = vtkm::cont::ArrayGetValues({ 0, 1 }, connTable.Offsets);
+      return static_cast<vtkm::IdComponent>(firstTwo[1] - firstTwo[0]);
+    }
+    return 0;
+  }();
+
+  PassThrough idxCalc{};
+  ConnIdxToCellIdCalcSingleType cellIdCalc{ cellSize };
+
+  vtkm::cont::internal::ReverseConnectivityBuilder builder;
+  builder.Run(conn, rConn, rOffsets, idxCalc, cellIdCalc, numberOfPoints, rConnSize, device);
+
+  rConnTable.Shapes = vtkm::cont::make_ArrayHandleConstant(
+    static_cast<vtkm::UInt8>(CELL_SHAPE_VERTEX), numberOfPoints);
+  rConnTable.ElementsValid = true;
+}
+
 }
 }
 } // end namespace vtkm::cont::internal

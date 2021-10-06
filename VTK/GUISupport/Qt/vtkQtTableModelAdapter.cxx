@@ -481,7 +481,7 @@ QVariant vtkQtTableModelAdapter::data(const QModelIndex& idx, int role) const
     }
     else
     {
-      return QString::fromUtf8(v.ToUnicodeString().utf8_str()).trimmed();
+      return QString::fromUtf8(v.ToString().c_str()).trimmed();
     }
   }
 
@@ -662,7 +662,7 @@ void vtkQtTableModelAdapter::getValue(int row, int in_column, vtkVariant& v) con
       strValue = strValue.remove(strValue.size() - 2, 2); // remove the last comma
 
       // Reconstruct the variant using this string value
-      v = vtkVariant(strValue.toLatin1().data());
+      v = vtkVariant(strValue.toUtf8().data());
     }
   }
 }

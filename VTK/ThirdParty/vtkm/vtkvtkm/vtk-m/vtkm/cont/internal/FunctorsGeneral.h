@@ -10,11 +10,12 @@
 #ifndef vtk_m_cont_internal_FunctorsGeneral_h
 #define vtk_m_cont_internal_FunctorsGeneral_h
 
-#include <vtkm/Algorithms.h>
 #include <vtkm/BinaryOperators.h>
 #include <vtkm/BinaryPredicates.h>
+#include <vtkm/LowerBound.h>
 #include <vtkm/TypeTraits.h>
 #include <vtkm/UnaryPredicates.h>
+#include <vtkm/UpperBound.h>
 #include <vtkm/cont/ArrayPortalToIterators.h>
 
 #include <vtkm/exec/FunctorBase.h>
@@ -49,7 +50,7 @@ struct WrappedBinaryOperator
   template <typename Argument1, typename Argument2>
   VTKM_EXEC_CONT ResultType operator()(const Argument1& x, const Argument2& y) const
   {
-    return m_f(x, y);
+    return static_cast<ResultType>(m_f(x, y));
   }
 
   VTKM_SUPPRESS_EXEC_WARNINGS
@@ -60,7 +61,7 @@ struct WrappedBinaryOperator
   {
     using ValueTypeX = typename vtkm::internal::ArrayPortalValueReference<Argument1>::ValueType;
     using ValueTypeY = typename vtkm::internal::ArrayPortalValueReference<Argument2>::ValueType;
-    return m_f((ValueTypeX)x, (ValueTypeY)y);
+    return static_cast<ResultType>(m_f((ValueTypeX)x, (ValueTypeY)y));
   }
 
   VTKM_SUPPRESS_EXEC_WARNINGS
@@ -70,7 +71,7 @@ struct WrappedBinaryOperator
              const vtkm::internal::ArrayPortalValueReference<Argument2>& y) const
   {
     using ValueTypeY = typename vtkm::internal::ArrayPortalValueReference<Argument2>::ValueType;
-    return m_f(x, (ValueTypeY)y);
+    return static_cast<ResultType>(m_f(x, (ValueTypeY)y));
   }
 
   VTKM_SUPPRESS_EXEC_WARNINGS
@@ -80,7 +81,7 @@ struct WrappedBinaryOperator
              const Argument2& y) const
   {
     using ValueTypeX = typename vtkm::internal::ArrayPortalValueReference<Argument1>::ValueType;
-    return m_f((ValueTypeX)x, y);
+    return static_cast<ResultType>(m_f((ValueTypeX)x, y));
   }
 };
 
@@ -147,11 +148,11 @@ struct ReduceKernel : vtkm::exec::FunctorBase
     {
       //This will only occur for a single index value, so this is the case
       //that needs to handle the initialValue
-      T partialSum = BinaryOperator(this->InitialValue, this->Portal.Get(offset));
+      T partialSum = static_cast<T>(BinaryOperator(this->InitialValue, this->Portal.Get(offset)));
       vtkm::Id currentIndex = offset + 1;
       while (currentIndex < this->PortalLength)
       {
-        partialSum = BinaryOperator(partialSum, this->Portal.Get(currentIndex));
+        partialSum = static_cast<T>(BinaryOperator(partialSum, this->Portal.Get(currentIndex)));
         ++currentIndex;
       }
       return partialSum;
@@ -160,10 +161,11 @@ struct ReduceKernel : vtkm::exec::FunctorBase
     {
       //optimize the usecase where all values are valid and we don't
       //need to check that we might go out of bounds
-      T partialSum = BinaryOperator(this->Portal.Get(offset), this->Portal.Get(offset + 1));
+      T partialSum =
+        static_cast<T>(BinaryOperator(this->Portal.Get(offset), this->Portal.Get(offset + 1)));
       for (int i = 2; i < reduceWidth; ++i)
       {
-        partialSum = BinaryOperator(partialSum, this->Portal.Get(offset + i));
+        partialSum = static_cast<T>(BinaryOperator(partialSum, this->Portal.Get(offset + i)));
       }
       return partialSum;
     }

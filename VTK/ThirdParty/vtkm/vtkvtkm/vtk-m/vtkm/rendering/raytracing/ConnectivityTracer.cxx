@@ -19,7 +19,6 @@
 #include <vtkm/rendering/raytracing/CellIntersector.h>
 #include <vtkm/rendering/raytracing/CellSampler.h>
 #include <vtkm/rendering/raytracing/CellTables.h>
-#include <vtkm/rendering/raytracing/MeshConnectivityBase.h>
 #include <vtkm/rendering/raytracing/MeshConnectivityBuilder.h>
 #include <vtkm/rendering/raytracing/Ray.h>
 #include <vtkm/rendering/raytracing/RayOperations.h>
@@ -396,7 +395,7 @@ public:
                                    vtkm::Int32& enterFace,
                                    vtkm::UInt8& rayStatus,
                                    const vtkm::Vec<FloatType, 3>& origin,
-                                   const MeshWrapper& meshConn) const
+                                   const MeshConnectivity& meshConn) const
   {
     if (enterFace != -1 && rayStatus == RAY_ACTIVE)
     {
@@ -505,7 +504,7 @@ public:
                                    vtkm::UInt8& rayStatus,
                                    const vtkm::Vec<FloatType, 3>& origin,
                                    vtkm::Vec<FloatType, 3>& rdir,
-                                   const MeshWrapper& meshConn,
+                                   const MeshConnectivity& meshConn,
                                    const LocatorType& locator) const
   {
     // We only process lost rays
@@ -528,7 +527,7 @@ public:
         query_distance += bumpDistance;
         vtkm::Vec<FloatType, 3> location = origin + rdir * (query_distance);
         vtkm::Vec<vtkm::FloatDefault, 3> pcoords;
-        locator->FindCell(location, cellId, pcoords);
+        locator.FindCell(location, cellId, pcoords);
       }
 
       currentCell = cellId;
@@ -1036,7 +1035,7 @@ public:
                                    vtkm::UInt8& rayStatus,
                                    const vtkm::Id& pixelIndex,
                                    const vtkm::Vec<FloatType, 3>& origin,
-                                   MeshWrapper& meshConn,
+                                   MeshConnectivity& meshConn,
                                    const ColorMapType& colorMap,
                                    FrameBufferType& frameBuffer,
                                    const FloatType& maxDistance) const
@@ -1212,7 +1211,7 @@ void ConnectivityTracer::SampleCells(Ray<FloatType>& rays, detail::RayTracking<F
               vtkm::Float32(this->ScalarBounds.Max)));
     dispatcher.Invoke(rays.HitIdx,
                       this->Coords,
-                      this->ScalarField.GetData().ResetTypes(ScalarRenderingTypes()),
+                      vtkm::rendering::raytracing::GetScalarFieldArray(this->ScalarField),
                       *(tracker.EnterDist),
                       *(tracker.ExitDist),
                       tracker.CurrentDistance,
@@ -1232,7 +1231,7 @@ void ConnectivityTracer::SampleCells(Ray<FloatType>& rays, detail::RayTracking<F
               vtkm::Float32(this->ScalarBounds.Max)));
 
     dispatcher.Invoke(rays.HitIdx,
-                      this->ScalarField.GetData().ResetTypes(ScalarRenderingTypes()),
+                      vtkm::rendering::raytracing::GetScalarFieldArray(this->ScalarField),
                       *(tracker.EnterDist),
                       *(tracker.ExitDist),
                       tracker.CurrentDistance,
@@ -1262,8 +1261,8 @@ void ConnectivityTracer::IntegrateCells(Ray<FloatType>& rays,
                       *(tracker.EnterDist),
                       *(tracker.ExitDist),
                       rays.Distance,
-                      this->ScalarField.GetData().ResetTypes(ScalarRenderingTypes()),
-                      this->EmissionField.GetData().ResetTypes(ScalarRenderingTypes()),
+                      vtkm::rendering::raytracing::GetScalarFieldArray(this->ScalarField),
+                      vtkm::rendering::raytracing::GetScalarFieldArray(this->EmissionField),
                       absorp,
                       emission,
                       rays.HitIdx);
@@ -1276,7 +1275,7 @@ void ConnectivityTracer::IntegrateCells(Ray<FloatType>& rays,
                       *(tracker.EnterDist),
                       *(tracker.ExitDist),
                       rays.Distance,
-                      this->ScalarField.GetData().ResetTypes(ScalarRenderingTypes()),
+                      vtkm::rendering::raytracing::GetScalarFieldArray(this->ScalarField),
                       rays.Buffers.at(0).Buffer,
                       rays.HitIdx);
   }

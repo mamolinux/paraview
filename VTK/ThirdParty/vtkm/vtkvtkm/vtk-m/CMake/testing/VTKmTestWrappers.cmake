@@ -47,9 +47,15 @@ function(vtkm_create_test_executable
   vtkm_add_drop_unused_function_flags(${prog})
   target_compile_definitions(${prog} PRIVATE ${defines})
 
-  #if all backends are enabled, we can use cuda compiler to handle all possible backends.
+  #determine if we have a device that requires a separate compiler enabled
+  set(device_lang_enabled FALSE)
+  if( (TARGET vtkm::cuda) OR (TARGET vtkm::kokkos_cuda) OR (TARGET vtkm::kokkos_hip))
+    set(device_lang_enabled TRUE)
+  endif()
+
+  #if all backends are enabled, we can use the device compiler to handle all possible backends.
   set(device_sources)
-  if(((TARGET vtkm::cuda) OR (TARGET vtkm::kokkos_cuda)) AND enable_all_backends)
+  if(device_lang_enabled AND (enable_all_backends OR (TARGET vtkm::kokkos_hip)))
     set(device_sources ${sources})
   endif()
   vtkm_add_target_information(${prog} DEVICE_SOURCES ${device_sources})
@@ -62,7 +68,7 @@ function(vtkm_create_test_executable
   set_property(TARGET ${prog} PROPERTY LIBRARY_OUTPUT_DIRECTORY ${VTKm_LIBRARY_OUTPUT_PATH})
   set_property(TARGET ${prog} PROPERTY RUNTIME_OUTPUT_DIRECTORY ${VTKm_EXECUTABLE_OUTPUT_PATH})
 
-  target_link_libraries(${prog} PRIVATE vtkm_cont ${libraries})
+  target_link_libraries(${prog} PRIVATE vtkm_cont_testing ${libraries})
 
   if(use_job_pool)
     vtkm_setup_job_pool()
@@ -106,10 +112,6 @@ endfunction()
 #                  backends at runtime.
 #
 function(vtkm_unit_tests)
-  if (NOT VTKm_ENABLE_TESTING)
-    return()
-  endif()
-
   set(options)
   set(global_options ${options} USE_VTKM_JOB_POOL MPI ALL_BACKENDS)
   set(oneValueArgs BACKEND NAME LABEL)
@@ -127,23 +129,23 @@ function(vtkm_unit_tests)
 
   set(enable_all_backends ${VTKm_UT_ALL_BACKENDS})
   if(enable_all_backends)
-    set(per_device_command_line_arguments --device=serial)
+    set(per_device_command_line_arguments --vtkm-device=serial)
     set(per_device_suffix "SERIAL")
     if (VTKm_ENABLE_CUDA)
-      list(APPEND per_device_command_line_arguments --device=cuda)
+      list(APPEND per_device_command_line_arguments --vtkm-device=cuda)
       list(APPEND per_device_suffix "CUDA")
       #CUDA tests generally require more time because of kernel generation.
       list(APPEND per_device_timeout 1500)
       list(APPEND per_device_serial FALSE)
     endif()
     if (VTKm_ENABLE_TBB)
-      list(APPEND per_device_command_line_arguments --device=tbb)
+      list(APPEND per_device_command_line_arguments --vtkm-device=tbb)
       list(APPEND per_device_suffix "TBB")
       list(APPEND per_device_timeout 180)
       list(APPEND per_device_serial FALSE)
     endif()
     if (VTKm_ENABLE_OPENMP)
-      list(APPEND per_device_command_line_arguments --device=openmp)
+      list(APPEND per_device_command_line_arguments --vtkm-device=openmp)
       list(APPEND per_device_suffix "OPENMP")
       list(APPEND per_device_timeout 180)
       #We need to have all OpenMP tests run serially as they
@@ -153,7 +155,7 @@ function(vtkm_unit_tests)
       list(APPEND per_device_serial TRUE)
     endif()
     if (VTKm_ENABLE_KOKKOS)
-      list(APPEND per_device_command_line_arguments --device=kokkos)
+      list(APPEND per_device_command_line_arguments --vtkm-device=kokkos)
       list(APPEND per_device_suffix "KOKKOS")
       #may require more time because of kernel generation.
       list(APPEND per_device_timeout 1500)
@@ -170,13 +172,16 @@ function(vtkm_unit_tests)
   endif()
 
   # For Testing Purposes, we will set the default logging level to INFO
-  list(APPEND vtkm_default_test_log_level "-v" "INFO")
+  list(APPEND vtkm_default_test_log_level "--vtkm-log-level" "INFO")
 
   # Add the path to the data directory so tests can find and use data files for testing
-  list(APPEND VTKm_UT_TEST_ARGS "--data-dir=${VTKm_SOURCE_DIR}/data/data")
+  list(APPEND VTKm_UT_TEST_ARGS "--vtkm-data-dir=${VTKm_SOURCE_DIR}/data/data")
 
   # Add the path to the location where regression test images are to be stored
-  list(APPEND VTKm_UT_TEST_ARGS "--baseline-dir=${VTKm_SOURCE_DIR}/data/baseline")
+  list(APPEND VTKm_UT_TEST_ARGS "--vtkm-baseline-dir=${VTKm_SOURCE_DIR}/data/baseline")
+
+  # Add the path to the location where generated regression test images should be written
+  list(APPEND VTKm_UT_TEST_ARGS "--vtkm-write-dir=${VTKm_BINARY_DIR}")
 
   if(VTKm_UT_MPI)
     if (VTKm_ENABLE_MPI)

@@ -1,4 +1,4 @@
-/* Copyright 2020 NVIDIA Corporation. All rights reserved.
+/* Copyright 2021 NVIDIA Corporation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -46,10 +46,7 @@ vtknvindex_performance_values::vtknvindex_performance_values()
 }
 
 //-------------------------------------------------------------------------------------------------
-vtknvindex_performance_values::~vtknvindex_performance_values()
-{
-  // empty
-}
+vtknvindex_performance_values::~vtknvindex_performance_values() = default;
 
 //-------------------------------------------------------------------------------------------------
 void vtknvindex_performance_values::print_perf_values(

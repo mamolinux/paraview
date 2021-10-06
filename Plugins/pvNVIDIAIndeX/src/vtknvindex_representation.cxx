@@ -1,29 +1,29 @@
-/* Copyright 2020 NVIDIA Corporation. All rights reserved.
-*
-* Redistribution and use in source and binary forms, with or without
-* modification, are permitted provided that the following conditions
-* are met:
-*  * Redistributions of source code must retain the above copyright
-*    notice, this list of conditions and the following disclaimer.
-*  * Redistributions in binary form must reproduce the above copyright
-*    notice, this list of conditions and the following disclaimer in the
-*    documentation and/or other materials provided with the distribution.
-*  * Neither the name of NVIDIA CORPORATION nor the names of its
-*    contributors may be used to endorse or promote products derived
-*    from this software without specific prior written permission.
-*
-* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY
-* EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-* IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
-* PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR
-* CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
-* EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-* PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
-* PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
-* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-* (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-* OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-*/
+/* Copyright 2021 NVIDIA Corporation. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ *  * Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ *  * Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *  * Neither the name of NVIDIA CORPORATION nor the names of its
+ *    contributors may be used to endorse or promote products derived
+ *    from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+ * CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+ * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+ * OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -54,7 +54,6 @@
 #include "vtknvindex_cluster_properties.h"
 #include "vtknvindex_config_settings.h"
 #include "vtknvindex_forwarding_logger.h"
-#include "vtknvindex_instance.h"
 #include "vtknvindex_representation.h"
 #include "vtknvindex_utilities.h"
 #include "vtknvindex_volumemapper.h"
@@ -62,6 +61,7 @@
 // Enable ghosting in VTK to provide border data for regular volumes
 // #define VTKNVINDEX_REGULAR_VOLUME_FORCE_VTK_GHOSTING
 
+// NOLINTNEXTLINE(modernize-use-equals-default)
 vtknvindex_representation_initializer::vtknvindex_representation_initializer()
 {
 #ifdef VTKNVINDEX_REGULAR_VOLUME_FORCE_VTK_GHOSTING
@@ -77,9 +77,7 @@ vtknvindex_representation_initializer::vtknvindex_representation_initializer()
 #endif // VTKNVINDEX_REGULAR_VOLUME_FORCE_VTK_GHOSTING
 }
 
-vtknvindex_representation_initializer::~vtknvindex_representation_initializer()
-{
-}
+vtknvindex_representation_initializer::~vtknvindex_representation_initializer() = default;
 
 vtkStandardNewMacro(vtknvindex_representation);
 
@@ -410,12 +408,12 @@ int vtknvindex_representation::RequestData(
 
   vtkDataObject* input = vtkDataObject::GetData(inputVector[0], 0);
   (void)input;
-  assert(input != NULL);
+  assert(input != nullptr);
 
   vtknvindex_cached_bounds* cached_bounds =
-    has_time_steps ? get_cached_bounds(cur_time_step) : NULL;
+    has_time_steps ? get_cached_bounds(cur_time_step) : nullptr;
 
-  bool using_cache = (cached_bounds != NULL); // this->CacheKeeper->GetCachingEnabled();
+  bool using_cache = (cached_bounds != nullptr); // this->CacheKeeper->GetCachingEnabled();
 
   static_cast<vtknvindex_volumemapper*>(this->VolumeMapper.GetPointer())->is_caching(using_cache);
   static_cast<vtknvindex_lod_volume*>(this->Actor.GetPointer())->set_caching_pass(using_cache);
@@ -622,7 +620,7 @@ vtknvindex_cached_bounds* vtknvindex_representation::get_cached_bounds(mi::Sint3
   std::map<mi::Sint32, vtknvindex_cached_bounds>::iterator it = m_time_to_cached_bounds.find(time);
 
   if (it == m_time_to_cached_bounds.end())
-    return NULL;
+    return nullptr;
 
   return &(it->second);
 }
@@ -805,9 +803,7 @@ void vtknvindex_representation::show_volume(bool enable)
 }
 
 //----------------------------------------------------------------------------
-void vtknvindex_representation::set_selected_slice(int /*selected_slice*/)
-{
-}
+void vtknvindex_representation::set_selected_slice(int /*selected_slice*/) {}
 
 //----------------------------------------------------------------------------
 void vtknvindex_representation::enable_slice1(bool enable)
@@ -910,7 +906,7 @@ void vtknvindex_representation::update_current_kernel()
     case RTC_KERNELS_NONE:
     default:
       static_cast<vtknvindex_volumemapper*>(this->VolumeMapper.GetPointer())
-        ->rtc_kernel_changed(RTC_KERNELS_NONE, "", 0, 0);
+        ->rtc_kernel_changed(RTC_KERNELS_NONE, "", nullptr, 0);
       break;
   }
 }

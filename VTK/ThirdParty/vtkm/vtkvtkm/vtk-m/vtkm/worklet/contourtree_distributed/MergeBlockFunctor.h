@@ -70,20 +70,6 @@ namespace worklet
 namespace contourtree_distributed
 {
 
-// Functor needed so we can discover the FieldType and DeviceAdapter template parameters to call MergeWith
-struct MergeFunctor
-{
-  template <typename DeviceAdapterTag, typename FieldType>
-  bool operator()(DeviceAdapterTag,
-                  vtkm::worklet::contourtree_augmented::ContourTreeMesh<FieldType>& in,
-                  vtkm::worklet::contourtree_augmented::ContourTreeMesh<FieldType>& out) const
-  {
-    out.template MergeWith<DeviceAdapterTag>(in);
-    return true;
-  }
-};
-
-
 // Functor used by DIY reduce the merge data blocks in parallel
 template <typename FieldType>
 void MergeBlockFunctor(
@@ -122,9 +108,9 @@ void MergeBlockFunctor(
       contourTreeMeshIn.SortIndices = vtkm::cont::ArrayHandleIndex(contourTreeMeshIn.NumVertices);
       contourTreeMeshIn.SortedValues = recvblock.SortedValue;
       contourTreeMeshIn.GlobalMeshIndex = recvblock.GlobalMeshIndex;
-      contourTreeMeshIn.Neighbours = recvblock.Neighbours;
-      contourTreeMeshIn.FirstNeighbour = recvblock.FirstNeighbour;
-      contourTreeMeshIn.MaxNeighbours = recvblock.MaxNeighbours;
+      contourTreeMeshIn.NeighborConnectivity = recvblock.NeighborConnectivity;
+      contourTreeMeshIn.NeighborOffsets = recvblock.NeighborOffsets;
+      contourTreeMeshIn.MaxNeighbors = recvblock.MaxNeighbors;
 
       vtkm::worklet::contourtree_augmented::ContourTreeMesh<FieldType> contourTreeMeshOut;
       contourTreeMeshOut.NumVertices = block->NumVertices;
@@ -132,11 +118,11 @@ void MergeBlockFunctor(
       contourTreeMeshOut.SortIndices = vtkm::cont::ArrayHandleIndex(contourTreeMeshOut.NumVertices);
       contourTreeMeshOut.SortedValues = block->SortedValue;
       contourTreeMeshOut.GlobalMeshIndex = block->GlobalMeshIndex;
-      contourTreeMeshOut.Neighbours = block->Neighbours;
-      contourTreeMeshOut.FirstNeighbour = block->FirstNeighbour;
-      contourTreeMeshOut.MaxNeighbours = block->MaxNeighbours;
+      contourTreeMeshOut.NeighborConnectivity = block->NeighborConnectivity;
+      contourTreeMeshOut.NeighborOffsets = block->NeighborOffsets;
+      contourTreeMeshOut.MaxNeighbors = block->MaxNeighbors;
       // Merge the two contour tree meshes
-      vtkm::cont::TryExecute(MergeFunctor{}, contourTreeMeshIn, contourTreeMeshOut);
+      contourTreeMeshOut.MergeWith(contourTreeMeshIn);
 
       // Compute the origin and size of the new block
       vtkm::Id3 globalSize = block->GlobalSize;
@@ -163,9 +149,9 @@ void MergeBlockFunctor(
         block->NumVertices = contourTreeMeshOut.NumVertices;
         block->SortedValue = contourTreeMeshOut.SortedValues;
         block->GlobalMeshIndex = contourTreeMeshOut.GlobalMeshIndex;
-        block->Neighbours = contourTreeMeshOut.Neighbours;
-        block->FirstNeighbour = contourTreeMeshOut.FirstNeighbour;
-        block->MaxNeighbours = contourTreeMeshOut.MaxNeighbours;
+        block->NeighborConnectivity = contourTreeMeshOut.NeighborConnectivity;
+        block->NeighborOffsets = contourTreeMeshOut.NeighborOffsets;
+        block->MaxNeighbors = contourTreeMeshOut.MaxNeighbors;
         block->BlockOrigin = currBlockOrigin;
         block->BlockSize = currBlockSize;
         block->GlobalSize = globalSize;
@@ -215,9 +201,9 @@ void MergeBlockFunctor(
         block->NumVertices = newContourTreeMesh->NumVertices;
         block->SortedValue = newContourTreeMesh->SortedValues;
         block->GlobalMeshIndex = newContourTreeMesh->GlobalMeshIndex;
-        block->Neighbours = newContourTreeMesh->Neighbours;
-        block->FirstNeighbour = newContourTreeMesh->FirstNeighbour;
-        block->MaxNeighbours = newContourTreeMesh->MaxNeighbours;
+        block->NeighborConnectivity = newContourTreeMesh->NeighborConnectivity;
+        block->NeighborOffsets = newContourTreeMesh->NeighborOffsets;
+        block->MaxNeighbors = newContourTreeMesh->MaxNeighbors;
         block->BlockOrigin = currBlockOrigin;
         block->BlockSize = currBlockSize;
         block->GlobalSize = globalSize;

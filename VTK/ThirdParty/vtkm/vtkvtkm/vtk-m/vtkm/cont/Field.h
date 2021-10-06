@@ -16,28 +16,13 @@
 #include <vtkm/Types.h>
 
 #include <vtkm/cont/ArrayHandle.h>
-#include <vtkm/cont/ArrayRangeCompute.h>
-#include <vtkm/cont/VariantArrayHandle.h>
+#include <vtkm/cont/CastAndCall.h>
+#include <vtkm/cont/UnknownArrayHandle.h>
 
 namespace vtkm
 {
 namespace cont
 {
-
-namespace internal
-{
-
-// This implements deprecated functionality.
-struct ComputeRange
-{
-  template <typename ArrayHandleType>
-  void operator()(const ArrayHandleType& input, vtkm::cont::ArrayHandle<vtkm::Range>& range) const
-  {
-    range = vtkm::cont::ArrayRangeCompute(input);
-  }
-};
-
-} // namespace internal
 
 
 /// A \c Field encapsulates an array on some piece of the mesh, such as
@@ -58,13 +43,13 @@ public:
   Field() = default;
 
   VTKM_CONT
-  Field(std::string name, Association association, const vtkm::cont::VariantArrayHandle& data);
+  Field(std::string name, Association association, const vtkm::cont::UnknownArrayHandle& data);
 
   template <typename T, typename Storage>
   VTKM_CONT Field(std::string name,
                   Association association,
                   const vtkm::cont::ArrayHandle<T, Storage>& data)
-    : Field(name, association, vtkm::cont::VariantArrayHandle{ data })
+    : Field(name, association, vtkm::cont::UnknownArrayHandle{ data })
   {
   }
 
@@ -76,55 +61,95 @@ public:
   VTKM_CONT Field& operator=(const vtkm::cont::Field& src);
   VTKM_CONT Field& operator=(vtkm::cont::Field&& src) noexcept;
 
-  VTKM_CONT const std::string& GetName() const { return this->Name; }
-  VTKM_CONT Association GetAssociation() const { return this->FieldAssociation; }
-  const vtkm::cont::VariantArrayHandle& GetData() const;
-  vtkm::cont::VariantArrayHandle& GetData();
-
   VTKM_CONT bool IsFieldCell() const { return this->FieldAssociation == Association::CELL_SET; }
   VTKM_CONT bool IsFieldPoint() const { return this->FieldAssociation == Association::POINTS; }
   VTKM_CONT bool IsFieldGlobal() const { return this->FieldAssociation == Association::WHOLE_MESH; }
 
+  /// Returns true if the array of the field has a value type that matches something in
+  /// `VTKM_FIELD_TYPE_LIST` and a storage that matches something in `VTKM_FIELD_STORAGE_LIST`.
+  VTKM_CONT bool IsSupportedType() const;
+
   VTKM_CONT vtkm::Id GetNumberOfValues() const { return this->Data.GetNumberOfValues(); }
+
+  VTKM_CONT const std::string& GetName() const { return this->Name; }
+  VTKM_CONT Association GetAssociation() const { return this->FieldAssociation; }
+  const vtkm::cont::UnknownArrayHandle& GetData() const;
+  vtkm::cont::UnknownArrayHandle& GetData();
+
+  VTKM_CONT const vtkm::cont::ArrayHandle<vtkm::Range>& GetRange() const;
+
+  VTKM_CONT void GetRange(vtkm::Range* range) const;
+
+  /// \brief Get the data as an array with `vtkm::FloatDefault` components.
+  ///
+  /// Returns a `vtkm::cont::UnknownArrayHandle` that contains an array that either contains
+  /// values of type `vtkm::FloatDefault` or contains `Vec`s with components of type
+  /// `vtkm::FloatDefault`. If the array has value types that do not match this type, then
+  /// it will be copied into an array that does.
+  ///
+  /// Additionally, the returned array will have a storage that is compatible with
+  /// something in `VTKM_FIELD_STORAGE_LIST`. If this condition is not met, then the
+  /// array will be copied.
+  ///
+  /// If the array contained in the field already matches the required criteria, the array
+  /// will be returned without copying.
+  ///
+  VTKM_CONT vtkm::cont::UnknownArrayHandle GetDataAsDefaultFloat() const;
+
+  /// \brief Get the data as an array of an expected type.
+  ///
+  /// Returns a `vtkm::cont::UnknownArrayHandle` that contains an array that (probably) has
+  /// a value type that matches something in `VTKM_FIELD_TYPE_LIST` and a storage that matches
+  /// something in `VTKM_FIELD_STORAGE_LIST`. If the array has a value type and storage that
+  /// match `VTKM_FIELD_TYPE_LIST` and `VTKM_FIELD_STORAGE_LIST` respectively, then the same
+  /// array is returned. If something does not match, then the data are copied to a
+  /// `vtkm::cont::ArrayHandleBasic` with a value type component of `vtkm::FloatDefault`.
+  ///
+  /// Note that the returned array is likely to be compatible with `VTKM_FIELD_TYPE_LIST`, but
+  /// not guaranteed. In particular, if this field contains `Vec`s, the returned array will also
+  /// contain `Vec`s of the same size. For example, if the field contains `vtkm::Vec2i_16` values,
+  /// they will (likely) be converted to `vtkm::Vec2f`. Howver, `vtkm::Vec2f` may still not be
+  /// in `VTKM_FIELD_TYPE_LIST`.
+  ///
+  VTKM_CONT vtkm::cont::UnknownArrayHandle GetDataWithExpectedTypes() const;
+
+  /// \brief Convert this field to use an array of an expected type.
+  ///
+  /// Copies the internal data, as necessary, to an array that (probably) has a value type
+  /// that matches something in `VTKM_FIELD_TYPE_LIST` and a storage that matches something
+  /// in `VTKM_FIELD_STORAGE_LIST`. If the field already has a value type and storage that
+  /// match `VTKM_FIELD_TYPE_LIST` and `VTKM_FIELD_STORAGE_LIST` respectively, then nothing
+  /// in the field is changed. If something does not match, then the data are copied to a
+  /// `vtkm::cont::ArrayHandleBasic` with a value type component of `vtkm::FloatDefault`.
+  ///
+  /// Note that the returned array is likely to be compatible with `VTKM_FIELD_TYPE_LIST`, but
+  /// not guaranteed. In particular, if this field contains `Vec`s, the returned array will also
+  /// contain `Vec`s of the same size. For example, if the field contains `vtkm::Vec2i_16` values,
+  /// they will (likely) be converted to `vtkm::Vec2f`. Howver, `vtkm::Vec2f` may still not be
+  /// in `VTKM_FIELD_TYPE_LIST`.
+  ///
+  VTKM_CONT void ConvertToExpected();
 
   template <typename TypeList>
   VTKM_DEPRECATED(1.6, "TypeList no longer supported in Field::GetRange.")
   VTKM_CONT void GetRange(vtkm::Range* range, TypeList) const
   {
-    this->GetRangeImpl(TypeList());
-    const vtkm::Id length = this->Range.GetNumberOfValues();
-    auto portal = this->Range.ReadPortal();
-    for (vtkm::Id i = 0; i < length; ++i)
-    {
-      range[i] = portal.Get(i);
-    }
+    this->GetRange(range);
   }
 
   template <typename TypeList>
   VTKM_DEPRECATED(1.6, "TypeList no longer supported in Field::GetRange.")
   VTKM_CONT const vtkm::cont::ArrayHandle<vtkm::Range>& GetRange(TypeList) const
   {
-    VTKM_STATIC_ASSERT_MSG((!std::is_same<TypeList, vtkm::ListUniversal>::value),
-                           "Cannot get the field range with vtkm::ListUniversal.");
-    return this->GetRangeImpl(TypeList());
+    return this->GetRange();
   }
 
-  VTKM_CONT const vtkm::cont::ArrayHandle<vtkm::Range>& GetRange() const;
-
-  VTKM_CONT void GetRange(vtkm::Range* range) const;
+  VTKM_CONT void SetData(const vtkm::cont::UnknownArrayHandle& newdata);
 
   template <typename T, typename StorageTag>
   VTKM_CONT void SetData(const vtkm::cont::ArrayHandle<T, StorageTag>& newdata)
   {
-    this->Data = newdata;
-    this->ModifiedFlag = true;
-  }
-
-  template <typename TypeList>
-  VTKM_CONT void SetData(const vtkm::cont::VariantArrayHandleBase<TypeList>& newdata)
-  {
-    this->Data = vtkm::cont::VariantArrayHandle(newdata);
-    this->ModifiedFlag = true;
+    this->SetData(vtkm::cont::UnknownArrayHandle(newdata));
   }
 
   VTKM_CONT
@@ -141,27 +166,9 @@ private:
   std::string Name; ///< name of field
 
   Association FieldAssociation = Association::ANY;
-  vtkm::cont::VariantArrayHandle Data;
+  vtkm::cont::UnknownArrayHandle Data;
   mutable vtkm::cont::ArrayHandle<vtkm::Range> Range;
   mutable bool ModifiedFlag = true;
-
-  // This implements deprecated functionality
-  template <typename TypeList>
-  VTKM_CONT const vtkm::cont::ArrayHandle<vtkm::Range>& GetRangeImpl(TypeList) const
-  {
-    VTKM_IS_LIST(TypeList);
-
-    VTKM_LOG_SCOPE(vtkm::cont::LogLevel::Perf, "Field::GetRange");
-
-    if (this->ModifiedFlag)
-    {
-      vtkm::cont::CastAndCall(
-        this->Data.ResetTypes(TypeList()), internal::ComputeRange{}, this->Range);
-      this->ModifiedFlag = false;
-    }
-
-    return this->Range;
-  }
 };
 
 template <typename Functor, typename... Args>
@@ -242,9 +249,9 @@ vtkm::cont::Field make_FieldPoint(std::string name, const vtkm::cont::ArrayHandl
   return vtkm::cont::Field(name, vtkm::cont::Field::Association::POINTS, data);
 }
 
-/// Convenience function to build point fields from vtkm::cont::VariantArrayHandle
+/// Convenience function to build point fields from vtkm::cont::UnknownArrayHandle
 inline vtkm::cont::Field make_FieldPoint(std::string name,
-                                         const vtkm::cont::VariantArrayHandle& data)
+                                         const vtkm::cont::UnknownArrayHandle& data)
 {
   return vtkm::cont::Field(name, vtkm::cont::Field::Association::POINTS, data);
 }
@@ -257,9 +264,9 @@ vtkm::cont::Field make_FieldCell(std::string name, const vtkm::cont::ArrayHandle
 }
 
 
-/// Convenience function to build cell fields from vtkm::cont::VariantArrayHandle
+/// Convenience function to build cell fields from vtkm::cont::UnknownArrayHandle
 inline vtkm::cont::Field make_FieldCell(std::string name,
-                                        const vtkm::cont::VariantArrayHandle& data)
+                                        const vtkm::cont::UnknownArrayHandle& data)
 {
   return vtkm::cont::Field(name, vtkm::cont::Field::Association::CELL_SET, data);
 }
@@ -291,7 +298,7 @@ namespace vtkm
 namespace cont
 {
 template <typename TypeList = VTKM_DEFAULT_TYPE_LIST>
-struct SerializableField
+struct VTKM_DEPRECATED(1.6, "You can now directly serialize Field.") SerializableField
 {
   SerializableField() = default;
 
@@ -302,21 +309,21 @@ struct SerializableField
 
   vtkm::cont::Field Field;
 };
-
-// Cannot directly serialize fields with a vtkm::ListUniversal type list since there has to
-// be a finite number of types to serialize. Do the best possible by serializing all basic
-// VTK-m types.
-template <>
-struct SerializableField<vtkm::ListUniversal> : SerializableField<vtkm::TypeListAll>
-{
-  using SerializableField<vtkm::TypeListAll>::SerializableField;
-};
 } // namespace cont
 } // namespace vtkm
 
 namespace mangled_diy_namespace
 {
 
+template <>
+struct VTKM_CONT_EXPORT Serialization<vtkm::cont::Field>
+{
+  static VTKM_CONT void save(BinaryBuffer& bb, const vtkm::cont::Field& field);
+  static VTKM_CONT void load(BinaryBuffer& bb, vtkm::cont::Field& field);
+};
+
+// Implement deprecated code
+VTKM_DEPRECATED_SUPPRESS_BEGIN
 template <typename TypeList>
 struct Serialization<vtkm::cont::SerializableField<TypeList>>
 {
@@ -326,34 +333,15 @@ private:
 public:
   static VTKM_CONT void save(BinaryBuffer& bb, const Type& serializable)
   {
-    const auto& field = serializable.Field;
-
-    vtkmdiy::save(bb, field.GetName());
-    vtkmdiy::save(bb, static_cast<int>(field.GetAssociation()));
-    vtkmdiy::save(bb, field.GetData().ResetTypes(TypeList{}));
+    Serialization<vtkm::cont::Field>::save(bb, serializable.Field);
   }
 
   static VTKM_CONT void load(BinaryBuffer& bb, Type& serializable)
   {
-    auto& field = serializable.Field;
-
-    std::string name;
-    vtkmdiy::load(bb, name);
-    int assocVal = 0;
-    vtkmdiy::load(bb, assocVal);
-
-    auto assoc = static_cast<vtkm::cont::Field::Association>(assocVal);
-    vtkm::cont::VariantArrayHandleBase<TypeList> data;
-    vtkmdiy::load(bb, data);
-    field = vtkm::cont::Field(name, assoc, vtkm::cont::VariantArrayHandle(data));
+    Serialization<vtkm::cont::Field>::load(bb, serializable.Field);
   }
 };
-
-template <>
-struct Serialization<vtkm::cont::SerializableField<vtkm::ListUniversal>>
-  : Serialization<vtkm::cont::SerializableField<vtkm::TypeListAll>>
-{
-};
+VTKM_DEPRECATED_SUPPRESS_END
 
 } // diy
 /// @endcond SERIALIZATION

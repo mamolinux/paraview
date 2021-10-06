@@ -30,7 +30,7 @@
 #   git_command : git executable
 #   var_prefix : prefix for variables e.g. "PARAVIEW".
 function(determine_version source_dir git_command var_prefix)
-  if ("$Format:$" STREQUAL "")
+  if ("" STREQUAL "")
     # We are in an exported tarball and should use the shipped version
     # information. Just return here to avoid the warning message at the end of
     # this function.

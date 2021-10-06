@@ -13,7 +13,6 @@
 #include <vtkm/io/ImageReaderPNM.h>
 #include <vtkm/io/ImageWriterPNG.h>
 #include <vtkm/io/ImageWriterPNM.h>
-#include <vtkm/io/PixelTypes.h>
 #include <vtkm/rendering/Canvas.h>
 #include <vtkm/rendering/Color.h>
 
@@ -36,8 +35,9 @@ void TestFilledImage(vtkm::cont::DataSet& dataSet,
                    "wrong image dimensions");
   VTKM_TEST_ASSERT(pointField.GetData().template IsType<vtkm::cont::ArrayHandle<vtkm::Vec4f_32>>(),
                    "wrong ArrayHandle type");
-  auto pixelPortal =
-    pointField.GetData().template Cast<vtkm::cont::ArrayHandle<vtkm::Vec4f_32>>().ReadPortal();
+  auto pixelPortal = pointField.GetData()
+                       .template AsArrayHandle<vtkm::cont::ArrayHandle<vtkm::Vec4f_32>>()
+                       .ReadPortal();
 
   auto colorPortal = canvas.GetColorBuffer().ReadPortal();
 
@@ -128,7 +128,6 @@ void TestReadAndWritePNM(const vtkm::rendering::Canvas& canvas,
     TestFilledImage(dataSet, reader.GetPointFieldName(), canvas);
   }
 }
-
 
 void TestBaseImageMethods(const vtkm::rendering::Canvas& canvas)
 {

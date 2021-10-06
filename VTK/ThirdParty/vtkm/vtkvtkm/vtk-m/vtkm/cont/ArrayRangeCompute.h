@@ -11,12 +11,20 @@
 #define vtk_m_cont_ArrayRangeCompute_h
 
 #include <vtkm/Range.h>
+#include <vtkm/VecTraits.h>
 
 #include <vtkm/cont/ArrayHandle.h>
 #include <vtkm/cont/ArrayHandleCartesianProduct.h>
 #include <vtkm/cont/ArrayHandleCompositeVector.h>
+#include <vtkm/cont/ArrayHandleConstant.h>
+#include <vtkm/cont/ArrayHandleCounting.h>
+#include <vtkm/cont/ArrayHandleIndex.h>
+#include <vtkm/cont/ArrayHandleSOA.h>
+#include <vtkm/cont/ArrayHandleStride.h>
 #include <vtkm/cont/ArrayHandleUniformPointCoordinates.h>
+#include <vtkm/cont/ArrayHandleXGCCoordinates.h>
 #include <vtkm/cont/DeviceAdapterTag.h>
+#include <vtkm/cont/UnknownArrayHandle.h>
 
 namespace vtkm
 {
@@ -44,6 +52,10 @@ namespace cont
 /// ArrayRangeComputeTemplate.h. This contains a templated version of ArrayRangeCompute
 /// that will compile for any `ArrayHandle` type not already handled.
 ///
+
+VTKM_CONT_EXPORT vtkm::cont::ArrayHandle<vtkm::Range> ArrayRangeCompute(
+  const vtkm::cont::UnknownArrayHandle& array,
+  vtkm::cont::DeviceAdapterId device = vtkm::cont::DeviceAdapterTagAny{});
 
 #define VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_T(T, Storage)    \
   VTKM_CONT_EXPORT                                        \
@@ -94,6 +106,15 @@ VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_ALL_VEC(2, vtkm::cont::StorageTagBasic);
 VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_ALL_VEC(3, vtkm::cont::StorageTagBasic);
 VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_ALL_VEC(4, vtkm::cont::StorageTagBasic);
 
+VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_ALL_VEC(2, vtkm::cont::StorageTagSOA);
+VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_ALL_VEC(3, vtkm::cont::StorageTagSOA);
+VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_ALL_VEC(4, vtkm::cont::StorageTagSOA);
+
+VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_ALL_SCALAR_T(vtkm::cont::StorageTagStride);
+
+VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_VEC(vtkm::Float32, 3, vtkm::cont::StorageTagXGCCoordinates);
+VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_VEC(vtkm::Float64, 3, vtkm::cont::StorageTagXGCCoordinates);
+
 #undef VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_T
 #undef VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_VEC
 #undef VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_ALL_SCALAR_T
@@ -102,25 +123,6 @@ VTK_M_ARRAY_RANGE_COMPUTE_EXPORT_ALL_VEC(4, vtkm::cont::StorageTagBasic);
 VTKM_CONT_EXPORT VTKM_CONT vtkm::cont::ArrayHandle<vtkm::Range> ArrayRangeCompute(
   const vtkm::cont::ArrayHandle<vtkm::Vec3f,
                                 vtkm::cont::ArrayHandleUniformPointCoordinates::StorageTag>& array,
-  vtkm::cont::DeviceAdapterId device = vtkm::cont::DeviceAdapterTagAny());
-
-// Implementation of composite vectors
-VTKM_CONT_EXPORT
-VTKM_CONT
-vtkm::cont::ArrayHandle<vtkm::Range> ArrayRangeCompute(
-  const vtkm::cont::ArrayHandle<vtkm::Vec3f_32,
-                                typename vtkm::cont::ArrayHandleCompositeVector<
-                                  vtkm::cont::ArrayHandle<vtkm::Float32>,
-                                  vtkm::cont::ArrayHandle<vtkm::Float32>,
-                                  vtkm::cont::ArrayHandle<vtkm::Float32>>::StorageTag>& input,
-  vtkm::cont::DeviceAdapterId device = vtkm::cont::DeviceAdapterTagAny());
-
-VTKM_CONT_EXPORT VTKM_CONT vtkm::cont::ArrayHandle<vtkm::Range> ArrayRangeCompute(
-  const vtkm::cont::ArrayHandle<vtkm::Vec3f_64,
-                                typename vtkm::cont::ArrayHandleCompositeVector<
-                                  vtkm::cont::ArrayHandle<vtkm::Float64>,
-                                  vtkm::cont::ArrayHandle<vtkm::Float64>,
-                                  vtkm::cont::ArrayHandle<vtkm::Float64>>::StorageTag>& input,
   vtkm::cont::DeviceAdapterId device = vtkm::cont::DeviceAdapterTagAny());
 
 // Implementation of cartesian products
@@ -157,6 +159,65 @@ VTKM_CONT inline vtkm::cont::ArrayHandle<vtkm::Range> ArrayRangeCompute(
 
   return result;
 }
+
+// Implementation of constant arrays
+template <typename T>
+VTKM_CONT inline vtkm::cont::ArrayHandle<vtkm::Range> ArrayRangeCompute(
+  const vtkm::cont::ArrayHandle<T, vtkm::cont::StorageTagConstant>& input,
+  vtkm::cont::DeviceAdapterId vtkmNotUsed(device) = vtkm::cont::DeviceAdapterTagAny{})
+{
+  using Traits = vtkm::VecTraits<T>;
+  const T value = vtkm::cont::ArrayHandleConstant<T>(input).GetValue();
+  vtkm::IdComponent numComponents = Traits::GetNumberOfComponents(value);
+  vtkm::cont::ArrayHandle<vtkm::Range> result;
+  result.Allocate(numComponents);
+  auto portal = result.WritePortal();
+  for (vtkm::IdComponent cIndex = 0; cIndex < numComponents; ++cIndex)
+  {
+    auto component = Traits::GetComponent(value, cIndex);
+    portal.Set(cIndex, vtkm::Range(component, component));
+  }
+  return result;
+}
+
+// Implementation of counting arrays
+template <typename T>
+VTKM_CONT inline vtkm::cont::ArrayHandle<vtkm::Range> ArrayRangeCompute(
+  const vtkm::cont::ArrayHandle<T, vtkm::cont::StorageTagCounting>& input,
+  vtkm::cont::DeviceAdapterId vtkmNotUsed(device) = vtkm::cont::DeviceAdapterTagAny{})
+{
+  using Traits = vtkm::VecTraits<T>;
+  vtkm::cont::ArrayHandle<vtkm::Range> result;
+  result.Allocate(Traits::NUM_COMPONENTS);
+  auto portal = result.WritePortal();
+  if (portal.GetNumberOfValues() > 0)
+  {
+    T first = input.ReadPortal().Get(0);
+    T last = input.ReadPortal().Get(input.GetNumberOfValues() - 1);
+    for (vtkm::IdComponent cIndex = 0; cIndex < Traits::NUM_COMPONENTS; ++cIndex)
+    {
+      auto firstComponent = Traits::GetComponent(first, cIndex);
+      auto lastComponent = Traits::GetComponent(last, cIndex);
+      portal.Set(cIndex,
+                 vtkm::Range(vtkm::Min(firstComponent, lastComponent),
+                             vtkm::Max(firstComponent, lastComponent)));
+    }
+  }
+  else
+  {
+    // Array is empty
+    for (vtkm::IdComponent cIndex = 0; cIndex < Traits::NUM_COMPONENTS; ++cIndex)
+    {
+      portal.Set(cIndex, vtkm::Range{});
+    }
+  }
+  return result;
+}
+
+// Implementation of index arrays
+VTKM_CONT_EXPORT vtkm::cont::ArrayHandle<vtkm::Range> ArrayRangeCompute(
+  const vtkm::cont::ArrayHandle<vtkm::Id, vtkm::cont::StorageTagIndex>& input,
+  vtkm::cont::DeviceAdapterId device = vtkm::cont::DeviceAdapterTagAny{});
 ///@}
 
 VTKM_CONT_EXPORT void ThrowArrayRangeComputeFailed();

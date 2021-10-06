@@ -31,7 +31,7 @@ public:
     filter.SetGenerateNormals(true);
     filter.SetMergeDuplicatePoints(true);
     filter.SetIsoValue(0, 0.1);
-    filter.SetActiveField("nodevar");
+    filter.SetActiveField("tangle");
     vtkm::cont::DataSet iso = filter.Execute(dataSet);
 
     vtkm::filter::CellSetConnectivity connectivity;
@@ -39,7 +39,7 @@ public:
 
     vtkm::cont::ArrayHandle<vtkm::Id> componentArray;
     auto temp = output.GetField("component").GetData();
-    temp.CopyTo(componentArray);
+    temp.AsArrayHandle(componentArray);
 
     using Algorithm = vtkm::cont::Algorithm;
     Algorithm::Sort(componentArray);
@@ -57,7 +57,7 @@ public:
 
     vtkm::cont::ArrayHandle<vtkm::Id> componentArray;
     auto temp = output.GetField("component").GetData();
-    temp.CopyTo(componentArray);
+    temp.AsArrayHandle(componentArray);
 
     using Algorithm = vtkm::cont::Algorithm;
     Algorithm::Sort(componentArray);
@@ -74,7 +74,7 @@ public:
 
     vtkm::cont::ArrayHandle<vtkm::Id> componentArray;
     auto temp = output.GetField("component").GetData();
-    temp.CopyTo(componentArray);
+    temp.AsArrayHandle(componentArray);
 
     using Algorithm = vtkm::cont::Algorithm;
     Algorithm::Sort(componentArray);

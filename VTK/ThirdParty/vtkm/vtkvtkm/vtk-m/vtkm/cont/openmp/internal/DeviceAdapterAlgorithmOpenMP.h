@@ -97,16 +97,10 @@ public:
     auto outIter = vtkm::cont::ArrayPortalToIteratorBegin(outputPortal);
 
     CopyIfHelper helper;
+    helper.Initialize(inSize, sizeof(T));
 
     VTKM_OPENMP_DIRECTIVE(parallel default(shared))
     {
-
-      VTKM_OPENMP_DIRECTIVE(single)
-      {
-        // Calls omp_get_num_threads, thus must be used inside a parallel section.
-        helper.Initialize(inSize, sizeof(T));
-      }
-
       VTKM_OPENMP_DIRECTIVE(for schedule(static))
       for (vtkm::Id i = 0; i < helper.NumChunks; ++i)
       {
@@ -116,7 +110,7 @@ public:
 
     vtkm::Id numValues = helper.Reduce(outIter);
     token.DetachFromAll();
-    output.Shrink(numValues);
+    output.Allocate(numValues, vtkm::CopyFlag::On);
   }
 
 
@@ -357,7 +351,7 @@ public:
     Uniqifier uniquifier(iter, portal.GetNumberOfValues(), binary_compare);
     vtkm::Id outSize = uniquifier.Execute();
     token.DetachFromAll();
-    values.Shrink(outSize);
+    values.Allocate(outSize, vtkm::CopyFlag::On);
   }
 
   VTKM_CONT_EXPORT static void ScheduleTask(vtkm::exec::openmp::internal::TaskTiling1D& functor,

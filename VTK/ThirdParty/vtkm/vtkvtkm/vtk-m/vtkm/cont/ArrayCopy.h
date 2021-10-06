@@ -15,6 +15,9 @@
 #include <vtkm/cont/DeviceAdapterTag.h>
 #include <vtkm/cont/ErrorExecution.h>
 #include <vtkm/cont/Logging.h>
+#include <vtkm/cont/UnknownArrayHandle.h>
+
+#include <vtkm/cont/internal/ArrayHandleDeprecated.h>
 
 #include <vtkm/cont/vtkm_cont_export.h>
 
@@ -30,34 +33,12 @@ namespace detail
 {
 
 // Element-wise copy.
-// TODO: Remove last argument once ArryHandleNewStyle becomes ArrayHandle
 template <typename InArrayType, typename OutArrayType>
 void ArrayCopyWithAlgorithm(const InArrayType& source, OutArrayType& destination)
 {
-  // Find the device that already has a copy of the data:
-  vtkm::cont::DeviceAdapterId devId = source.GetDeviceAdapterId();
-
-  // If the data is not on any device, let the runtime tracker pick an available
-  // parallel copy algorithm.
-  if (devId.GetValue() == VTKM_DEVICE_ADAPTER_UNDEFINED)
-  {
-    devId = vtkm::cont::make_DeviceAdapterId(VTKM_DEVICE_ADAPTER_ANY);
-  }
-
-  bool success = vtkm::cont::Algorithm::Copy(devId, source, destination);
-
-  if (!success && devId.GetValue() != VTKM_DEVICE_ADAPTER_ANY)
-  { // Retry on any device if the first attempt failed.
-    VTKM_LOG_S(vtkm::cont::LogLevel::Error,
-               "Failed to run ArrayCopy on device '" << devId.GetName()
-                                                     << "'. Retrying on any device.");
-    success = vtkm::cont::Algorithm::Copy(vtkm::cont::DeviceAdapterTagAny{}, source, destination);
-  }
-
-  if (!success)
-  {
-    throw vtkm::cont::ErrorExecution("Failed to run ArrayCopy on any device.");
-  }
+  // Current implementation of Algorithm::Copy will first try to copy on devices where the
+  // data is already available.
+  vtkm::cont::Algorithm::Copy(source, destination);
 }
 
 // TODO: Remove last argument once ArryHandleNewStyle becomes ArrayHandle
@@ -127,6 +108,8 @@ VTKM_CONT void ArrayCopyImpl(const vtkm::cont::ArrayHandle<T, S>& source,
 /// This should work on some non-writable array handles as well, as long as
 /// both \a source and \a destination are the same type.
 ///
+/// @{
+///
 template <typename InValueType, typename InStorage, typename OutValueType, typename OutStorage>
 VTKM_CONT void ArrayCopy(const vtkm::cont::ArrayHandle<InValueType, InStorage>& source,
                          vtkm::cont::ArrayHandle<OutValueType, OutStorage>& destination)
@@ -149,45 +132,70 @@ VTKM_CONT void ArrayCopy(const vtkm::cont::ArrayHandle<InValueType, InStorage>& 
                          "Cannot copy to a read-only array with a different "
                          "type than the source.");
 
-  using IsNewStyle =
-    std::is_base_of<vtkm::cont::ArrayHandleNewStyle<InValueType, InStorage>, InArrayType>;
+  using IsOldStyle =
+    std::is_base_of<vtkm::cont::internal::ArrayHandleDeprecated<InValueType, InStorage>,
+                    InArrayType>;
 
   // Static dispatch cases 1 & 2
-  detail::ArrayCopyImpl(source, destination, std::integral_constant<bool, IsNewStyle::value>{});
+  detail::ArrayCopyImpl(source, destination, std::integral_constant<bool, !IsOldStyle::value>{});
 }
 
-// Forward declaration
-// Cannot include VariantArrayHandle.h here due to circular dependency.
-template <typename TypeList>
-class VariantArrayHandleBase;
 
-namespace detail
-{
+VTKM_CONT_EXPORT void ArrayCopy(const vtkm::cont::UnknownArrayHandle& source,
+                                vtkm::cont::UnknownArrayHandle& destination);
 
-struct ArrayCopyFunctor
+VTKM_CONT_EXPORT void ArrayCopy(const vtkm::cont::UnknownArrayHandle& source,
+                                const vtkm::cont::UnknownArrayHandle& destination);
+
+template <typename T, typename S>
+VTKM_CONT void ArrayCopy(const vtkm::cont::UnknownArrayHandle& source,
+                         vtkm::cont::ArrayHandle<T, S>& destination)
 {
-  template <typename InValueType, typename InStorage, typename OutValueType, typename OutStorage>
-  VTKM_CONT void operator()(const vtkm::cont::ArrayHandle<InValueType, InStorage>& source,
-                            vtkm::cont::ArrayHandle<OutValueType, OutStorage>& destination) const
+  using DestType = vtkm::cont::ArrayHandle<T, S>;
+  if (source.CanConvert<DestType>())
   {
-    vtkm::cont::ArrayCopy(source, destination);
+    ArrayCopy(source.AsArrayHandle<DestType>(), destination);
   }
-};
-
-} // namespace detail
-
-/// \brief Deep copies data in a `VariantArrayHandle` to an array of a known type.
-///
-/// This form of `ArrayCopy` can be used to copy data from an unknown array type to
-/// an array of a known type. Note that regardless of the source type, the data will
-/// be deep copied.
-///
-template <typename InTypeList, typename OutValueType, typename OutStorage>
-VTKM_CONT void ArrayCopy(const vtkm::cont::VariantArrayHandleBase<InTypeList>& source,
-                         vtkm::cont::ArrayHandle<OutValueType, OutStorage>& destination)
-{
-  source.CastAndCall(detail::ArrayCopyFunctor{}, destination);
+  else
+  {
+    vtkm::cont::UnknownArrayHandle destWrapper(destination);
+    ArrayCopy(source, destWrapper);
+    // Destination array should not change, but just in case.
+    destWrapper.AsArrayHandle(destination);
+  }
 }
+
+/// @}
+
+/// \brief Copies from an unknown to a known array type.
+///
+/// Often times you have an array of an unknown type (likely from a data set),
+/// and you need it to be of a particular type (or can make a reasonable but uncertain
+/// assumption about it being a particular type). You really just want a shallow
+/// copy (a reference in a concrete `ArrayHandle`) if that is possible.
+///
+/// `ArrayCopyShallowIfPossible` pulls an array of a specific type from an
+/// `UnknownArrayHandle`. If the type is compatible, it will perform a shallow copy.
+/// If it is not possible, a deep copy is performed to get it to the correct type.
+///
+template <typename T, typename S>
+VTKM_CONT void ArrayCopyShallowIfPossible(const vtkm::cont::UnknownArrayHandle source,
+                                          vtkm::cont::ArrayHandle<T, S>& destination)
+{
+  using DestType = vtkm::cont::ArrayHandle<T, S>;
+  if (source.CanConvert<DestType>())
+  {
+    source.AsArrayHandle(destination);
+  }
+  else
+  {
+    vtkm::cont::UnknownArrayHandle destWrapper(destination);
+    ArrayCopy(source, destWrapper);
+    // Destination array should not change, but just in case.
+    destWrapper.AsArrayHandle(destination);
+  }
+}
+
 }
 } // namespace vtkm::cont
 

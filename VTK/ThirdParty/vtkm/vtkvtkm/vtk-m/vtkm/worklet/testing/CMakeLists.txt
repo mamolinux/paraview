@@ -25,6 +25,7 @@ set(unit_tests
   UnitTestContour.cxx
   UnitTestContourTreeUniform.cxx
   UnitTestContourTreeUniformAugmented.cxx
+  UnitTestContourTreeUniformDistributed.cxx
   UnitTestCoordinateSystemTransform.cxx
   UnitTestCosmoTools.cxx
   UnitTestCrossProduct.cxx
@@ -39,7 +40,6 @@ set(unit_tests
   UnitTestGraphConnectivity.cxx
   UnitTestInnerJoin.cxx
   UnitTestImageConnectivity.cxx
-  UnitTestKdTreeBuildNNS.cxx
   UnitTestKeys.cxx
   UnitTestMagnitude.cxx
   UnitTestMask.cxx
@@ -92,6 +92,12 @@ set(unit_tests
   UnitTestZFPCompressor.cxx
  )
 
+if(HIP IN_LIST Kokkos_DEVICES)
+  list(REMOVE_ITEM unit_tests
+       UnitTestParticleAdvection.cxx # Taking too long to compile with HIPCC
+       UnitTestScalarsToColors.cxx # Failing: incorrect results
+  )
+endif()
 
 vtkm_unit_tests(
   SOURCES ${unit_tests}

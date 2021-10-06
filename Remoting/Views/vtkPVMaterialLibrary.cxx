@@ -23,6 +23,7 @@
 
 #if VTK_MODULE_ENABLE_VTK_RenderingRayTracing
 #include "vtkOSPRayMaterialLibrary.h"
+#include "vtkPVMaterial.h"
 #endif
 
 #include <cassert>
@@ -83,11 +84,11 @@ vtkPVMaterialLibrary::vtkPVMaterialLibrary()
   if (!resource_dir.empty())
   {
     // append results to search path
-    if (paths.size())
+    if (!paths.empty())
     {
       paths += ENV_PATH_SEP;
     }
-    paths += resource_dir.c_str();
+    paths += resource_dir;
   }
 
   // now we are ready
@@ -170,5 +171,29 @@ const char* vtkPVMaterialLibrary::WriteBuffer()
   return vtkOSPRayMaterialLibrary::SafeDownCast(this->GetMaterialLibrary())->WriteBuffer();
 #else
   return nullptr;
+#endif
+}
+
+//-----------------------------------------------------------------------------
+void vtkPVMaterialLibrary::AddMaterial(vtkPVMaterial* material)
+{
+#if VTK_MODULE_ENABLE_VTK_RenderingRayTracing
+  vtkOSPRayMaterialLibrary* l = vtkOSPRayMaterialLibrary::SafeDownCast(this->GetMaterialLibrary());
+  l->AddMaterial(material->GetName(), material->GetType());
+  l->Fire();
+#else
+  (void)material;
+#endif
+}
+
+//-----------------------------------------------------------------------------
+void vtkPVMaterialLibrary::RemoveMaterial(vtkPVMaterial* material)
+{
+#if VTK_MODULE_ENABLE_VTK_RenderingRayTracing
+  vtkOSPRayMaterialLibrary* l = vtkOSPRayMaterialLibrary::SafeDownCast(this->GetMaterialLibrary());
+  l->RemoveMaterial(material->GetName());
+  l->Fire();
+#else
+  (void)material;
 #endif
 }

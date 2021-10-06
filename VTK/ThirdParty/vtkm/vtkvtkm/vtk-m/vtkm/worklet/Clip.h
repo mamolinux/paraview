@@ -24,11 +24,13 @@
 #include <vtkm/cont/ArrayHandlePermutation.h>
 #include <vtkm/cont/ArrayHandleView.h>
 #include <vtkm/cont/CellSetExplicit.h>
+#include <vtkm/cont/ConvertNumComponentsToOffsets.h>
 #include <vtkm/cont/CoordinateSystem.h>
 #include <vtkm/cont/DynamicCellSet.h>
-#include <vtkm/cont/ImplicitFunctionHandle.h>
 #include <vtkm/cont/Timer.h>
-#include <vtkm/cont/VariantArrayHandle.h>
+#include <vtkm/cont/UnknownArrayHandle.h>
+
+#include <vtkm/ImplicitFunction.h>
 
 #include <utility>
 #include <vtkm/exec/FunctorBase.h>
@@ -123,12 +125,9 @@ template <typename Device>
 class ExecutionConnectivityExplicit
 {
 private:
-  using UInt8Portal =
-    typename vtkm::cont::ArrayHandle<vtkm::UInt8>::template ExecutionTypes<Device>::Portal;
-  using IdComponentPortal =
-    typename vtkm::cont::ArrayHandle<vtkm::IdComponent>::template ExecutionTypes<Device>::Portal;
-  using IdPortal =
-    typename vtkm::cont::ArrayHandle<vtkm::Id>::template ExecutionTypes<Device>::Portal;
+  using UInt8Portal = typename vtkm::cont::ArrayHandle<vtkm::UInt8>::WritePortalType;
+  using IdComponentPortal = typename vtkm::cont::ArrayHandle<vtkm::IdComponent>::WritePortalType;
+  using IdPortal = typename vtkm::cont::ArrayHandle<vtkm::Id>::WritePortalType;
 
 public:
   VTKM_CONT
@@ -692,20 +691,20 @@ public:
     vtkm::Id numberOfPoints = scalars.GetNumberOfValues() +
       this->EdgePointsInterpolation.GetNumberOfValues() + total.NumberOfInCellPoints;
 
-    vtkm::cont::ConvertNumIndicesToOffsets(numberOfIndices, offsets);
+    vtkm::cont::ConvertNumComponentsToOffsets(numberOfIndices, offsets);
 
     output.Fill(numberOfPoints, shapes, connectivity, offsets);
     return output;
   }
 
-  template <typename DynamicCellSet>
+  template <typename DynamicCellSet, typename ImplicitFunction>
   class ClipWithImplicitFunction
   {
   public:
     VTKM_CONT
     ClipWithImplicitFunction(Clip* clipper,
                              const DynamicCellSet& cellSet,
-                             const vtkm::cont::ImplicitFunctionHandle& function,
+                             const ImplicitFunction& function,
                              const bool invert,
                              vtkm::cont::CellSetExplicit<>* result)
       : Clipper(clipper)
@@ -721,7 +720,8 @@ public:
     {
       // Evaluate the implicit function on the input coordinates using
       // ArrayHandleTransform
-      vtkm::cont::ArrayHandleTransform<ArrayHandleType, vtkm::cont::ImplicitFunctionValueHandle>
+      vtkm::cont::ArrayHandleTransform<ArrayHandleType,
+                                       vtkm::ImplicitFunctionValueFunctor<ImplicitFunction>>
         clipScalars(handle, this->Function);
 
       // Clip at locations where the implicit function evaluates to 0
@@ -731,20 +731,20 @@ public:
   private:
     Clip* Clipper;
     const DynamicCellSet* CellSet;
-    vtkm::cont::ImplicitFunctionHandle Function;
+    ImplicitFunction Function;
     bool Invert;
     vtkm::cont::CellSetExplicit<>* Result;
   };
 
-  template <typename CellSetList>
+  template <typename CellSetList, typename ImplicitFunction>
   vtkm::cont::CellSetExplicit<> Run(const vtkm::cont::DynamicCellSetBase<CellSetList>& cellSet,
-                                    const vtkm::cont::ImplicitFunctionHandle& clipFunction,
+                                    const ImplicitFunction& clipFunction,
                                     const vtkm::cont::CoordinateSystem& coords,
                                     const bool invert)
   {
     vtkm::cont::CellSetExplicit<> output;
 
-    ClipWithImplicitFunction<vtkm::cont::DynamicCellSetBase<CellSetList>> clip(
+    ClipWithImplicitFunction<vtkm::cont::DynamicCellSetBase<CellSetList>, ImplicitFunction> clip(
       this, cellSet, clipFunction, invert, &output);
 
     CastAndCall(coords, clip);

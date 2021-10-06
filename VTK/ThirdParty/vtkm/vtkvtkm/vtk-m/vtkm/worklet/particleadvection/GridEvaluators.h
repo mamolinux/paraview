@@ -15,19 +15,18 @@
 #include <vtkm/CellClassification.h>
 #include <vtkm/Types.h>
 #include <vtkm/VectorAnalysis.h>
+#include <vtkm/cont/ArrayCopy.h>
 #include <vtkm/cont/ArrayHandle.h>
-#include <vtkm/cont/CellLocator.h>
+#include <vtkm/cont/CellLocatorGeneral.h>
 #include <vtkm/cont/CellLocatorRectilinearGrid.h>
 #include <vtkm/cont/CellLocatorTwoLevel.h>
 #include <vtkm/cont/CellLocatorUniformGrid.h>
 #include <vtkm/cont/CellSetStructured.h>
 #include <vtkm/cont/DataSet.h>
-#include <vtkm/cont/DeviceAdapter.h>
 
 #include <vtkm/worklet/particleadvection/CellInterpolationHelper.h>
 #include <vtkm/worklet/particleadvection/Field.h>
 #include <vtkm/worklet/particleadvection/GridEvaluatorStatus.h>
-#include <vtkm/worklet/particleadvection/IntegratorBase.h>
 
 namespace vtkm
 {
@@ -36,7 +35,7 @@ namespace worklet
 namespace particleadvection
 {
 
-template <typename DeviceAdapter, typename FieldType>
+template <typename FieldType>
 class ExecutionGridEvaluator
 {
   using GhostCellArrayType = vtkm::cont::ArrayHandle<vtkm::UInt8>;
@@ -46,28 +45,29 @@ public:
   ExecutionGridEvaluator() = default;
 
   VTKM_CONT
-  ExecutionGridEvaluator(std::shared_ptr<vtkm::cont::CellLocator> locator,
-                         std::shared_ptr<vtkm::cont::CellInterpolationHelper> interpolationHelper,
+  ExecutionGridEvaluator(const vtkm::cont::CellLocatorGeneral& locator,
+                         const vtkm::cont::CellInterpolationHelper interpolationHelper,
                          const vtkm::Bounds& bounds,
                          const FieldType& field,
                          const GhostCellArrayType& ghostCells,
+                         vtkm::cont::DeviceAdapterId device,
                          vtkm::cont::Token& token)
     : Bounds(bounds)
-    , Field(field.PrepareForExecution(DeviceAdapter(), token))
-    , GhostCells(ghostCells.PrepareForInput(DeviceAdapter(), token))
+    , Field(field.PrepareForExecution(device, token))
+    , GhostCells(ghostCells.PrepareForInput(device, token))
     , HaveGhostCells(ghostCells.GetNumberOfValues() > 0)
-    , InterpolationHelper(interpolationHelper->PrepareForExecution(DeviceAdapter(), token))
-    , Locator(locator->PrepareForExecution(DeviceAdapter(), token))
+    , InterpolationHelper(interpolationHelper.PrepareForExecution(device, token))
+    , Locator(locator.PrepareForExecution(device, token))
   {
   }
 
   template <typename Point>
-  VTKM_EXEC bool IsWithinSpatialBoundary(const Point point) const
+  VTKM_EXEC bool IsWithinSpatialBoundary(const Point& point) const
   {
-    vtkm::Id cellId;
+    vtkm::Id cellId = -1;
     Point parametric;
 
-    Locator->FindCell(point, cellId, parametric);
+    this->Locator.FindCell(point, cellId, parametric);
 
     if (cellId == -1)
       return false;
@@ -94,7 +94,7 @@ public:
                                          const vtkm::FloatDefault& time,
                                          vtkm::VecVariable<Point, 2>& out) const
   {
-    vtkm::Id cellId;
+    vtkm::Id cellId = -1;
     Point parametric;
     GridEvaluatorStatus status;
 
@@ -105,7 +105,7 @@ public:
       status.SetTemporalBounds();
     }
 
-    Locator->FindCell(point, cellId, parametric);
+    this->Locator.FindCell(point, cellId, parametric);
     if (cellId == -1)
     {
       status.SetFail();
@@ -125,9 +125,17 @@ public:
       vtkm::IdComponent nVerts;
       vtkm::VecVariable<vtkm::Id, 8> ptIndices;
       vtkm::VecVariable<vtkm::Vec3f, 8> fieldValues;
-      InterpolationHelper->GetCellInfo(cellId, cellShape, nVerts, ptIndices);
 
-      this->Field->GetValue(ptIndices, nVerts, parametric, cellShape, out);
+      if (this->Field.GetAssociation() == vtkm::cont::Field::Association::POINTS)
+      {
+        this->InterpolationHelper.GetCellInfo(cellId, cellShape, nVerts, ptIndices);
+        this->Field.GetValue(ptIndices, nVerts, parametric, cellShape, out);
+      }
+      else if (this->Field.GetAssociation() == vtkm::cont::Field::Association::CELL_SET)
+      {
+        this->Field.GetValue(cellId, out);
+      }
+
       status.SetOk();
     }
 
@@ -143,15 +151,14 @@ private:
     return false;
   }
 
-  using GhostCellPortal = typename vtkm::cont::ArrayHandle<vtkm::UInt8>::template ExecutionTypes<
-    DeviceAdapter>::PortalConst;
+  using GhostCellPortal = typename vtkm::cont::ArrayHandle<vtkm::UInt8>::ReadPortalType;
 
   vtkm::Bounds Bounds;
-  const vtkm::worklet::particleadvection::ExecutionField* Field;
+  typename FieldType::ExecutionType Field;
   GhostCellPortal GhostCells;
   bool HaveGhostCells;
-  const vtkm::exec::CellInterpolationHelper* InterpolationHelper;
-  const vtkm::exec::CellLocator* Locator;
+  vtkm::exec::CellInterpolationHelper InterpolationHelper;
+  typename vtkm::cont::CellLocatorGeneral::ExecObjType Locator;
 };
 
 template <typename FieldType>
@@ -180,10 +187,7 @@ public:
     if (dataSet.HasCellField("vtkmGhostCells"))
     {
       auto arr = dataSet.GetCellField("vtkmGhostCells").GetData();
-      if (arr.IsType<GhostCellArrayType>())
-        this->GhostCellArray = arr.Cast<GhostCellArrayType>();
-      else
-        throw vtkm::cont::ErrorInternal("vtkmGhostCells not of type vtkm::UInt8");
+      vtkm::cont::ArrayCopyShallowIfPossible(arr, this->GhostCellArray);
     }
   }
 
@@ -198,85 +202,34 @@ public:
     this->InitializeLocator(coordinates, cellset);
   }
 
-  template <typename DeviceAdapter>
-  VTKM_CONT ExecutionGridEvaluator<DeviceAdapter, FieldType> PrepareForExecution(
-    DeviceAdapter,
+  VTKM_CONT ExecutionGridEvaluator<FieldType> PrepareForExecution(
+    vtkm::cont::DeviceAdapterId device,
     vtkm::cont::Token& token) const
   {
-    return ExecutionGridEvaluator<DeviceAdapter, FieldType>(this->Locator,
-                                                            this->InterpolationHelper,
-                                                            this->Bounds,
-                                                            this->Field,
-                                                            this->GhostCellArray,
-                                                            token);
+    return ExecutionGridEvaluator<FieldType>(this->Locator,
+                                             this->InterpolationHelper,
+                                             this->Bounds,
+                                             this->Field,
+                                             this->GhostCellArray,
+                                             device,
+                                             token);
   }
 
 private:
   VTKM_CONT void InitializeLocator(const vtkm::cont::CoordinateSystem& coordinates,
                                    const vtkm::cont::DynamicCellSet& cellset)
   {
-    if (cellset.IsSameType(Structured2DType()) || cellset.IsSameType(Structured3DType()))
-    {
-      if (coordinates.GetData().IsType<UniformType>())
-      {
-        vtkm::cont::CellLocatorUniformGrid locator;
-        locator.SetCoordinates(coordinates);
-        locator.SetCellSet(cellset);
-        locator.Update();
-        this->Locator = std::make_shared<vtkm::cont::CellLocatorUniformGrid>(locator);
-      }
-      else if (coordinates.GetData().IsType<RectilinearType>())
-      {
-        vtkm::cont::CellLocatorRectilinearGrid locator;
-        locator.SetCoordinates(coordinates);
-        locator.SetCellSet(cellset);
-        locator.Update();
-        this->Locator = std::make_shared<vtkm::cont::CellLocatorRectilinearGrid>(locator);
-      }
-      else
-      {
-        // Default to using an locator for explicit meshes.
-        vtkm::cont::CellLocatorTwoLevel locator;
-        locator.SetCoordinates(coordinates);
-        locator.SetCellSet(cellset);
-        locator.Update();
-        this->Locator = std::make_shared<vtkm::cont::CellLocatorTwoLevel>(locator);
-      }
-      vtkm::cont::StructuredCellInterpolationHelper interpolationHelper(cellset);
-      this->InterpolationHelper =
-        std::make_shared<vtkm::cont::StructuredCellInterpolationHelper>(interpolationHelper);
-    }
-    else if (cellset.IsSameType(vtkm::cont::CellSetSingleType<>()))
-    {
-      vtkm::cont::CellLocatorTwoLevel locator;
-      locator.SetCoordinates(coordinates);
-      locator.SetCellSet(cellset);
-      locator.Update();
-      this->Locator = std::make_shared<vtkm::cont::CellLocatorTwoLevel>(locator);
-      vtkm::cont::SingleCellTypeInterpolationHelper interpolationHelper(cellset);
-      this->InterpolationHelper =
-        std::make_shared<vtkm::cont::SingleCellTypeInterpolationHelper>(interpolationHelper);
-    }
-    else if (cellset.IsSameType(vtkm::cont::CellSetExplicit<>()))
-    {
-      vtkm::cont::CellLocatorTwoLevel locator;
-      locator.SetCoordinates(coordinates);
-      locator.SetCellSet(cellset);
-      locator.Update();
-      this->Locator = std::make_shared<vtkm::cont::CellLocatorTwoLevel>(locator);
-      vtkm::cont::ExplicitCellInterpolationHelper interpolationHelper(cellset);
-      this->InterpolationHelper =
-        std::make_shared<vtkm::cont::ExplicitCellInterpolationHelper>(interpolationHelper);
-    }
-    else
-      throw vtkm::cont::ErrorInternal("Unsupported cellset type.");
+    this->Locator.SetCoordinates(coordinates);
+    this->Locator.SetCellSet(cellset);
+    this->Locator.Update();
+    this->InterpolationHelper = vtkm::cont::CellInterpolationHelper(cellset);
   }
 
   vtkm::Bounds Bounds;
   FieldType Field;
   GhostCellArrayType GhostCellArray;
-  std::shared_ptr<vtkm::cont::CellInterpolationHelper> InterpolationHelper;
-  std::shared_ptr<vtkm::cont::CellLocator> Locator;
+  vtkm::cont::CellInterpolationHelper InterpolationHelper;
+  vtkm::cont::CellLocatorGeneral Locator;
 };
 
 } //namespace particleadvection

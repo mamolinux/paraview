@@ -1,4 +1,4 @@
-/* Copyright 2020 NVIDIA Corporation. All rights reserved.
+/* Copyright 2021 NVIDIA Corporation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -60,6 +60,10 @@
 #include "vtknvindex_sparse_volume_importer.h"
 #include "vtknvindex_volume_compute.h"
 
+#ifdef __APPLE__
+#define VTKNVINDEX_REMOTE_RENDERING_ONLY
+#endif
+
 namespace
 {
 
@@ -74,7 +78,7 @@ static std::string get_last_error_as_str()
     LPVOID lpMsgBuf;
     DWORD bufLen = FormatMessage(
       FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-      NULL, error, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPTSTR)&lpMsgBuf, 0, NULL);
+      nullptr, error, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPTSTR)&lpMsgBuf, 0, nullptr);
 
     if (bufLen)
     {
@@ -99,15 +103,16 @@ std::string get_interface_address(const std::string interface_name, bool ipv6 = 
   {
     for (ifaddrs* i = if_list; i; i = i->ifa_next)
     {
-      if (i->ifa_addr != 0 && i->ifa_name != 0 && ((i->ifa_addr->sa_family == AF_INET && !ipv6) ||
-                                                    (i->ifa_addr->sa_family == AF_INET6 && ipv6)) &&
+      if (i->ifa_addr != nullptr && i->ifa_name != nullptr &&
+        ((i->ifa_addr->sa_family == AF_INET && !ipv6) ||
+          (i->ifa_addr->sa_family == AF_INET6 && ipv6)) &&
         std::string(i->ifa_name) == interface_name)
       {
         char buf[1025];
         int s = getnameinfo(i->ifa_addr,
           (i->ifa_addr->sa_family == AF_INET) ? sizeof(struct sockaddr_in)
                                               : sizeof(struct sockaddr_in6),
-          buf, 1025, 0, 0, NI_NUMERICHOST);
+          buf, 1025, nullptr, 0, NI_NUMERICHOST);
         if (s == 0)
         {
           result = buf;
@@ -150,6 +155,19 @@ vtknvindex_instance::~vtknvindex_instance()
 {
   if (is_index_rank() && m_nvindex_interface)
   {
+    {
+      // Reduce log level for shutdown
+      mi::base::Handle<mi::neuraylib::ILogging_configuration> logging_configuration(
+        m_nvindex_interface->get_api_component<mi::neuraylib::ILogging_configuration>());
+      logging_configuration->set_log_level(mi::base::MESSAGE_SEVERITY_WARNING);
+
+      // Reduce log level even more when running with old library version, to hide harmless warnings
+      if (std::string(m_nvindex_interface->get_revision()).find("329100.8100.3009,") == 0)
+      {
+        logging_configuration->set_log_level(mi::base::MESSAGE_SEVERITY_FATAL);
+      }
+    }
+
     // Shut down forwarding logger.
     vtknvindex::logger::vtknvindex_forwarding_logger_factory::delete_instance();
 
@@ -160,10 +178,7 @@ vtknvindex_instance::~vtknvindex_instance()
     unload_nvindex();
   }
 
-  if (m_is_index_viewer && m_nvindex_colormaps)
-    delete m_nvindex_colormaps;
-
-  delete s_index_instance;
+  delete m_nvindex_colormaps;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -187,7 +202,7 @@ mi::Sint32 vtknvindex_instance::get_cur_local_rank_id() const
   vtksys::SystemInformation sys_info;
   std::string cur_host = sys_info.GetHostname();
 
-  std::map<std::string, std::vector<mi::Sint32> >::const_iterator it =
+  std::map<std::string, std::vector<mi::Sint32>>::const_iterator it =
     m_hostname_to_rankids.find(cur_host);
   if (it == m_hostname_to_rankids.end())
     return -1;
@@ -204,20 +219,17 @@ mi::Sint32 vtknvindex_instance::get_cur_local_rank_id() const
 //-------------------------------------------------------------------------------------------------
 vtknvindex_instance* vtknvindex_instance::get()
 {
-  return s_index_instance;
-}
-
-//-------------------------------------------------------------------------------------------------
-vtknvindex_instance* vtknvindex_instance::create()
-{
-  return new vtknvindex_instance();
+  // As a workaround for undefined shutdown order of static variables in dependency libs, this
+  // pointer is leaked on shutdown.
+  static vtknvindex_instance* instance = new vtknvindex_instance;
+  return instance;
 }
 
 //-------------------------------------------------------------------------------------------------
 void vtknvindex_instance::init_index()
 {
   // Start one IndeX instance per host (running on the local rank 0)
-  if (m_nvindex_interface && !is_index_initialized() && is_index_rank())
+  if (m_nvindex_interface && !m_is_index_initialized && is_index_rank())
   {
     // Setup NVIDIA IndeX
     if (!setup_nvindex())
@@ -237,8 +249,31 @@ void vtknvindex_instance::init_index()
 }
 
 //-------------------------------------------------------------------------------------------------
-bool vtknvindex_instance::is_index_initialized() const
+bool vtknvindex_instance::ensure_index_initialized() const
 {
+  static bool first = true;
+  if (!m_is_index_initialized && first)
+  {
+    first = false;
+#ifdef VTKNVINDEX_REMOTE_RENDERING_ONLY
+
+#ifdef __APPLE__
+    const char* platform = "macOS";
+#else
+    const char* platform = "this platform";
+#endif
+
+    ERROR_LOG
+      << "The NVIDIA IndeX plugin does not support local rendering on " << platform << ". "
+      << "You can however connect to a remote pvserver running NVIDIA IndeX on another host.";
+
+#else // VTKNVINDEX_REMOTE_RENDERING_ONLY
+
+    ERROR_LOG << "The NVIDIA IndeX plugin was not initialized! See the log output for details.";
+
+#endif // VTKNVINDEX_REMOTE_RENDERING_ONLY
+  }
+
   return m_is_index_initialized;
 }
 
@@ -324,7 +359,7 @@ void vtknvindex_instance::build_cluster_info()
   {
     m_is_index_viewer = false;
     cur_host_name = sys_info.GetHostname();
-    std::map<std::string, std::vector<mi::Sint32> >::const_iterator it =
+    std::map<std::string, std::vector<mi::Sint32>>::const_iterator it =
       m_hostname_to_rankids.find(cur_host_name);
     m_is_index_rank = (it != m_hostname_to_rankids.cend() && it->second[0] == cur_rank_id);
   }
@@ -343,6 +378,12 @@ void vtknvindex_instance::build_cluster_info()
 //-------------------------------------------------------------------------------------------------
 bool vtknvindex_instance::load_nvindex()
 {
+#ifdef VTKNVINDEX_REMOTE_RENDERING_ONLY
+
+  return false;
+
+#else // VTKNVINDEX_REMOTE_RENDERING_ONLY
+
   // Load shared libraries.
   const char* lib_name = "libnvindex" MI_BASE_DLL_FILE_EXT;
   const char* entry_point_name = "nv_index_factory";
@@ -498,11 +539,19 @@ bool vtknvindex_instance::load_nvindex()
            << library_revision_full_str << ").";
 
   return true;
+
+#endif // VTKNVINDEX_REMOTE_RENDERING_ONLY
 }
 
 //-------------------------------------------------------------------------------------------------
 bool vtknvindex_instance::unload_nvindex()
 {
+#ifdef VTKNVINDEX_REMOTE_RENDERING_ONLY
+
+  return false;
+
+#else // VTKNVINDEX_REMOTE_RENDERING_ONLY
+
   assert(m_p_handle != 0);
 
 #ifdef _WIN32
@@ -522,6 +571,8 @@ bool vtknvindex_instance::unload_nvindex()
 #endif // _WIN32
 
   return true;
+
+#endif // VTKNVINDEX_REMOTE_RENDERING_ONLY
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -575,13 +626,7 @@ mi::Sint32 vtknvindex_instance::authenticate_nvindex()
   // No explicit license was specified, fall back to default license.
   if (!found_license)
   {
-#if (NVIDIA_INDEX_LIBRARY_REVISION_MAJOR > 327600)
     return 0;
-#else
-    index_vendor_key =
-      "NVIDIA IndeX License for Paraview IndeX:PV:Free:v1 - 20200427 (oem:retail_cloud.20220630)";
-    index_secret_key = "10e9ce315607f2d230e82647682d250a176ddd4e3d05c49401b5556a6794c72c";
-#endif
   }
 
   // Retrieve Flex license path.
@@ -691,7 +736,7 @@ bool vtknvindex_instance::setup_nvindex()
             else
             {
               // Use default discovery address: first host in the host list
-              const std::string discovery_address = std::string(m_host_list[0].c_str()) + ":5555";
+              const std::string discovery_address = m_host_list[0] + ":5555";
               inetwork_configuration->set_discovery_address(discovery_address.c_str());
             }
           }
@@ -866,13 +911,28 @@ bool vtknvindex_instance::setup_nvindex()
     idebug_configuration->set_option("integration_flags=8");
 #endif
 
+#if (NVIDIA_INDEX_LIBRARY_REVISION_MAJOR > 329100 ||                                               \
+  (NVIDIA_INDEX_LIBRARY_REVISION_MAJOR == 329100 && NVIDIA_INDEX_LIBRARY_REVISION_MINOR == 8100 && \
+    NVIDIA_INDEX_LIBRARY_REVISION_SUBMINOR > 3009))
+
+    // Skip when running with the old library version, as that would trigger a runtime warning
+    if (std::string(m_nvindex_interface->get_revision()).find("329100.8100.3009,") != 0)
+    {
+      // Disable features not used by the plugin
+      idebug_configuration->set_option("disable_picking=1");
+    }
+#endif
+
     // Don't pre-allocate buffers for rasterizer
     idebug_configuration->set_option("rasterizer_memory_allocation=-1");
+
+    // No need to reset CUDA devices on shutdown
+    idebug_configuration->set_option("cuda_device_reset_disable=1");
 
     // Disable timeseries data prefetch.
     idebug_configuration->set_option("timeseries_data_prefetch_disable=1");
 
-    // Disable IndeX parallel importing, given importeres are already parallelized.
+    // Disable IndeX parallel importing, given importers are already parallelized.
     idebug_configuration->set_option("async_subset_load=0");
 
     // Use strict domain subdivision only with multiple ranks.
@@ -990,32 +1050,26 @@ bool vtknvindex_instance::setup_nvindex()
 }
 
 //-------------------------------------------------------------------------------------------------
-bool vtknvindex_instance::shutdown_nvindex()
+void vtknvindex_instance::shutdown_nvindex()
 {
   if (m_nvindex_interface.is_valid_interface())
   {
     // Unregister receiving logger.
     mi::base::Handle<mi::neuraylib::ILogging_configuration> logging_configuration(
       m_nvindex_interface->get_api_component<mi::neuraylib::ILogging_configuration>());
-    logging_configuration->set_receiving_logger(0);
+    logging_configuration->set_receiving_logger(nullptr);
   }
 
-  m_database = 0;
-  m_global_scope = 0;
-  m_iindex_session = 0;
-  m_iindex_rendering = 0;
-  m_icluster_configuration = 0;
-  m_iindex_debug_configuration = 0;
+  m_database = nullptr;
+  m_global_scope = nullptr;
+  m_iindex_session = nullptr;
+  m_iindex_rendering = nullptr;
+  m_icluster_configuration = nullptr;
+  m_iindex_debug_configuration = nullptr;
   m_session_tag = mi::neuraylib::NULL_TAG;
 
-  const mi::Sint32 nvindex_shutdown = m_nvindex_interface->shutdown();
-
-  if (nvindex_shutdown != 0)
-    ERROR_LOG << "Failed to shutdown the NVIDIA IndeX library (code: " << nvindex_shutdown << ").";
-
-  m_nvindex_interface = 0;
-
-  return nvindex_shutdown == 0;
+  m_nvindex_interface->shutdown();
+  m_nvindex_interface = nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1151,8 +1205,5 @@ void vtknvindex_instance::init_scene_graph()
 //-------------------------------------------------------------------------------------------------
 const char* vtknvindex_instance::get_version() const
 {
-  return "5.9";
+  return "5.9.1";
 }
-
-//-------------------------------------------------------------------------------------------------
-vtknvindex_instance* vtknvindex_instance::s_index_instance = vtknvindex_instance::create();

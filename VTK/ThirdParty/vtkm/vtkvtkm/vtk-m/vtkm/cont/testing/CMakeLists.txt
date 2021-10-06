@@ -25,51 +25,57 @@ set(headers
   TestingFancyArrayHandles.h
   TestingImplicitFunction.h
   TestingPointLocatorSparseGrid.h
+  TestingRuntimeDeviceConfiguration.h
   TestingSerialization.h
   TestingVirtualObjectHandle.h
   )
 
-vtkm_declare_headers(${headers})
-
 set(unit_tests
   UnitTestAlgorithm.cxx
   UnitTestArrayCopy.cxx
+  UnitTestArrayExtractComponent.cxx
   UnitTestArrayGetValues.cxx
   UnitTestArrayHandleCartesianProduct.cxx
   UnitTestArrayHandleCompositeVector.cxx
+  UnitTestArrayHandleConcatenate.cxx
   UnitTestArrayHandleCounting.cxx
   UnitTestArrayHandleDecorator.cxx
   UnitTestArrayHandleDiscard.cxx
   UnitTestArrayHandleExtractComponent.cxx
-  UnitTestArrayHandleExtrude.cxx
   UnitTestArrayHandleImplicit.cxx
   UnitTestArrayHandleIndex.cxx
-  UnitTestArrayHandleReverse.cxx
+  UnitTestArrayHandleOffsetsToNumComponents.cxx
   UnitTestArrayHandlePermutation.cxx
   UnitTestArrayHandleRandomStandardNormal.cxx
   UnitTestArrayHandleRandomUniformBits.cxx
   UnitTestArrayHandleRandomUniformReal.cxx
+  UnitTestArrayHandleReverse.cxx
   UnitTestArrayHandleSwizzle.cxx
   UnitTestArrayHandleThreadSafety.cxx
   UnitTestArrayHandleTransform.cxx
   UnitTestArrayHandleUniformPointCoordinates.cxx
-  UnitTestArrayHandleConcatenate.cxx
   UnitTestArrayHandleVirtual.cxx
+  UnitTestArrayHandleXGCCoordinates.cxx
   UnitTestArrayPortalToIterators.cxx
+  UnitTestArrayRangeCompute.cxx
+  UnitTestCellLocatorChooser.cxx
   UnitTestCellLocatorGeneral.cxx
   UnitTestCellSet.cxx
   UnitTestCellSetExplicit.cxx
   UnitTestCellSetExtrude.cxx
   UnitTestCellSetPermutation.cxx
   UnitTestContTesting.cxx
+  UnitTestDataSetBuilderCurvilinear.cxx
   UnitTestDataSetBuilderExplicit.cxx
   UnitTestDataSetBuilderRectilinear.cxx
   UnitTestDataSetBuilderUniform.cxx
+  UnitTestDataSetConvertToExpected.cxx
   UnitTestDataSetPermutation.cxx
   UnitTestDataSetRectilinear.cxx
   UnitTestDataSetUniform.cxx
   UnitTestDeviceAdapterAlgorithmDependency.cxx
   UnitTestDeviceAdapterAlgorithmGeneral.cxx
+  UnitTestDeviceSelectOnThreads.cxx
   UnitTestDynamicCellSet.cxx
   UnitTestError.cxx
   UnitTestFieldRangeCompute.cxx
@@ -90,13 +96,31 @@ set(unit_tests
   UnitTestVariantArrayHandle.cxx
   )
 
-vtkm_unit_tests(SOURCES ${unit_tests} DEFINES VTKM_NO_ERROR_ON_MIXED_CUDA_CXX_TAG)
-
-# add distributed tests i.e. test to run with MPI
-# if MPI is enabled.
-set(mpi_unit_tests
-  UnitTestFieldRangeGlobalCompute.cxx
-  UnitTestSerializationArrayHandle.cxx
-  UnitTestSerializationDataSet.cxx
+set(library_sources
+  TestEqualArrayHandles.cxx
   )
-vtkm_unit_tests(MPI SOURCES ${mpi_unit_tests} DEFINES VTKM_NO_ERROR_ON_MIXED_CUDA_CXX_TAG)
+
+set(library_sources_device
+  TestEqualArrayHandles.cxx # Really doesn't need device, but currently includes device headers
+  )
+
+vtkm_library(
+  NAME vtkm_cont_testing
+  SOURCES ${library_sources}
+  DEVICE_SOURCES ${library_sources_device}
+  HEADERS ${headers}
+  )
+target_link_libraries(vtkm_cont_testing PUBLIC vtkm_cont)
+
+if(VTKm_ENABLE_TESTING)
+  vtkm_unit_tests(SOURCES ${unit_tests} DEFINES VTKM_NO_ERROR_ON_MIXED_CUDA_CXX_TAG)
+
+#add distributed tests i.e.test to run with MPI
+#if MPI is enabled.
+  set(mpi_unit_tests
+    UnitTestFieldRangeGlobalCompute.cxx
+    UnitTestSerializationArrayHandle.cxx
+    UnitTestSerializationDataSet.cxx
+    )
+  vtkm_unit_tests(MPI SOURCES ${mpi_unit_tests} DEFINES VTKM_NO_ERROR_ON_MIXED_CUDA_CXX_TAG)
+endif()

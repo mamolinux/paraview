@@ -12,6 +12,7 @@
 
 #include <vtkm/Assert.h>
 
+#include <vtkm/cont/ArrayExtractComponent.h>
 #include <vtkm/cont/ArrayHandle.h>
 #include <vtkm/cont/ErrorBadAllocation.h>
 #include <vtkm/cont/Token.h>
@@ -221,6 +222,8 @@ class Storage<vtkm::Vec<T, 3>, vtkm::cont::StorageTagCartesianProduct<ST1, ST2, 
   }
 
 public:
+  VTKM_STORAGE_NO_RESIZE;
+
   using ReadPortalType =
     vtkm::internal::ArrayPortalCartesianProduct<vtkm::Vec<T, 3>,
                                                 typename Storage1::ReadPortalType,
@@ -243,22 +246,6 @@ public:
     return (Storage1::GetNumberOfValues(Buffers1(buffers)) *
             Storage2::GetNumberOfValues(Buffers2(buffers)) *
             Storage3::GetNumberOfValues(Buffers3(buffers)));
-  }
-
-  VTKM_CONT static void ResizeBuffers(vtkm::Id numValues,
-                                      vtkm::cont::internal::Buffer* buffers,
-                                      vtkm::CopyFlag vtkmNotUsed(preserve),
-                                      vtkm::cont::Token& vtkmNotUsed(token))
-  {
-    if (numValues == GetNumberOfValues(buffers))
-    {
-      // In general, we don't allow resizing of the array, but if it was "allocated" to the
-      // correct size, we will allow that.
-    }
-    else
-    {
-      throw vtkm::cont::ErrorBadAllocation("Does not make sense.");
-    }
   }
 
   VTKM_CONT static ReadPortalType CreateReadPortal(const vtkm::cont::internal::Buffer* buffers,
@@ -296,11 +283,6 @@ public:
   }
 };
 } // namespace internal
-
-template <typename T, typename ST1, typename ST2, typename ST3>
-VTKM_ARRAY_HANDLE_NEW_STYLE(
-  T,
-  VTKM_PASS_COMMAS(vtkm::cont::StorageTagCartesianProduct<ST1, ST2, ST3>));
 
 /// ArrayHandleCartesianProduct is a specialization of ArrayHandle. It takes two delegate
 /// array handle and makes a new handle that access the corresponding entries
@@ -372,6 +354,103 @@ VTKM_CONT
   return ArrayHandleCartesianProduct<FirstHandleType, SecondHandleType, ThirdHandleType>(
     first, second, third);
 }
+
+//--------------------------------------------------------------------------------
+// Specialization of ArrayExtractComponent
+namespace internal
+{
+
+template <typename... STs>
+struct ArrayExtractComponentImpl<vtkm::cont::StorageTagCartesianProduct<STs...>>
+{
+  template <typename T>
+  vtkm::cont::ArrayHandleStride<T> AdjustStrideForComponent(
+    const vtkm::cont::ArrayHandleStride<T>& componentArray,
+    const vtkm::Id3& dims,
+    vtkm::IdComponent component,
+    vtkm::Id totalNumValues) const
+  {
+    VTKM_ASSERT(componentArray.GetModulo() == 0);
+    VTKM_ASSERT(componentArray.GetDivisor() == 1);
+
+    vtkm::Id modulo = 0;
+    if (component < 2)
+    {
+      modulo = dims[component];
+    }
+
+    vtkm::Id divisor = 1;
+    for (vtkm::IdComponent c = 0; c < component; ++c)
+    {
+      divisor *= dims[c];
+    }
+
+    return vtkm::cont::ArrayHandleStride<T>(componentArray.GetBasicArray(),
+                                            totalNumValues,
+                                            componentArray.GetStride(),
+                                            componentArray.GetOffset(),
+                                            modulo,
+                                            divisor);
+  }
+
+  template <typename T, typename ST, typename CartesianArrayType>
+  vtkm::cont::ArrayHandleStride<typename vtkm::VecTraits<T>::BaseComponentType>
+  GetStrideForComponentArray(const vtkm::cont::ArrayHandle<T, ST>& componentArray,
+                             const CartesianArrayType& cartesianArray,
+                             vtkm::IdComponent subIndex,
+                             vtkm::IdComponent productIndex,
+                             vtkm::CopyFlag allowCopy) const
+  {
+    vtkm::cont::ArrayHandleStride<typename vtkm::VecTraits<T>::BaseComponentType> strideArray =
+      ArrayExtractComponentImpl<ST>{}(componentArray, subIndex, allowCopy);
+    if ((strideArray.GetModulo() != 0) || (strideArray.GetDivisor() != 1))
+    {
+      // If the sub array has its own modulo and/or divisor, that will likely interfere
+      // with this math. Give up and fall back to simple copy.
+      constexpr vtkm::IdComponent NUM_SUB_COMPONENTS = vtkm::VecFlat<T>::NUM_COMPONENTS;
+      return vtkm::cont::internal::ArrayExtractComponentFallback(
+        cartesianArray, (productIndex * NUM_SUB_COMPONENTS) + subIndex, allowCopy);
+    }
+
+    vtkm::Id3 dims = { cartesianArray.GetFirstArray().GetNumberOfValues(),
+                       cartesianArray.GetSecondArray().GetNumberOfValues(),
+                       cartesianArray.GetThirdArray().GetNumberOfValues() };
+
+    return this->AdjustStrideForComponent(
+      strideArray, dims, productIndex, cartesianArray.GetNumberOfValues());
+  }
+
+  template <typename T>
+  vtkm::cont::ArrayHandleStride<typename vtkm::VecTraits<T>::BaseComponentType> operator()(
+    const vtkm::cont::ArrayHandle<vtkm::Vec<T, 3>, vtkm::cont::StorageTagCartesianProduct<STs...>>&
+      src,
+    vtkm::IdComponent componentIndex,
+    vtkm::CopyFlag allowCopy) const
+  {
+    vtkm::cont::ArrayHandleCartesianProduct<vtkm::cont::ArrayHandle<T, STs>...> array(src);
+    constexpr vtkm::IdComponent NUM_SUB_COMPONENTS = vtkm::VecFlat<T>::NUM_COMPONENTS;
+    vtkm::IdComponent subIndex = componentIndex % NUM_SUB_COMPONENTS;
+    vtkm::IdComponent productIndex = componentIndex / NUM_SUB_COMPONENTS;
+
+    switch (productIndex)
+    {
+      case 0:
+        return this->GetStrideForComponentArray(
+          array.GetFirstArray(), array, subIndex, productIndex, allowCopy);
+      case 1:
+        return this->GetStrideForComponentArray(
+          array.GetSecondArray(), array, subIndex, productIndex, allowCopy);
+      case 2:
+        return this->GetStrideForComponentArray(
+          array.GetThirdArray(), array, subIndex, productIndex, allowCopy);
+      default:
+        throw vtkm::cont::ErrorBadValue("Invalid component index to ArrayExtractComponent.");
+    }
+  }
+};
+
+} // namespace internal
+
 }
 } // namespace vtkm::cont
 

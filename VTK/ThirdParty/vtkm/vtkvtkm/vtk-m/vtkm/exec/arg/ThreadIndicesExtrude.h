@@ -21,32 +21,31 @@ namespace arg
 {
 
 // Specialization for extrude types.
-template <typename Device, typename ScatterAndMaskMode>
-class ThreadIndicesTopologyMap<vtkm::exec::ConnectivityExtrude<Device>, ScatterAndMaskMode>
+template <typename ScatterAndMaskMode>
+class ThreadIndicesTopologyMap<vtkm::exec::ConnectivityExtrude, ScatterAndMaskMode>
 {
 
-  using ConnectivityType = vtkm::exec::ConnectivityExtrude<Device>;
+  using ConnectivityType = vtkm::exec::ConnectivityExtrude;
 
 public:
   using CellShapeTag = typename ConnectivityType::CellShapeTag;
   using IndicesIncidentType = typename ConnectivityType::IndicesType;
   using LogicalIndexType = typename ConnectivityType::SchedulingRangeType;
-  using Connectivity = vtkm::exec::ConnectivityExtrude<Device>;
+  using Connectivity = vtkm::exec::ConnectivityExtrude;
 
   VTKM_SUPPRESS_EXEC_WARNINGS
   VTKM_EXEC ThreadIndicesTopologyMap(vtkm::Id threadIndex,
-                                     vtkm::Id vtkmNotUsed(inputIndex),
-                                     vtkm::IdComponent vtkmNotUsed(visitIndex),
-                                     vtkm::Id vtkmNotUsed(outputIndex),
+                                     vtkm::Id inputIndex,
+                                     vtkm::IdComponent visitIndex,
+                                     vtkm::Id outputIndex,
                                      const ConnectivityType& connectivity)
   {
-    const LogicalIndexType logicalIndex = detail::Deflate(threadIndex, LogicalIndexType());
-    const vtkm::Id index = connectivity.LogicalToFlatToIndex(logicalIndex);
+    const LogicalIndexType logicalIndex = connectivity.FlatToLogicalToIndex(inputIndex);
 
-    this->ThreadIndex = index;
-    this->InputIndex = index;
-    this->OutputIndex = index;
-    this->VisitIndex = 0;
+    this->ThreadIndex = threadIndex;
+    this->InputIndex = inputIndex;
+    this->OutputIndex = outputIndex;
+    this->VisitIndex = visitIndex;
     this->LogicalIndex = logicalIndex;
     this->IndicesIncident = connectivity.GetIndices(logicalIndex);
     //this->CellShape = connectivity.GetCellShape(index);
@@ -184,10 +183,10 @@ private:
 };
 
 // Specialization for extrude types.
-template <typename Device, typename ScatterAndMaskMode>
-class ThreadIndicesTopologyMap<vtkm::exec::ReverseConnectivityExtrude<Device>, ScatterAndMaskMode>
+template <typename ScatterAndMaskMode>
+class ThreadIndicesTopologyMap<vtkm::exec::ReverseConnectivityExtrude, ScatterAndMaskMode>
 {
-  using ConnectivityType = vtkm::exec::ReverseConnectivityExtrude<Device>;
+  using ConnectivityType = vtkm::exec::ReverseConnectivityExtrude;
 
 public:
   using CellShapeTag = typename ConnectivityType::CellShapeTag;
@@ -198,18 +197,17 @@ public:
   VTKM_SUPPRESS_EXEC_WARNINGS
   VTKM_EXEC
   ThreadIndicesTopologyMap(vtkm::Id& threadIndex,
-                           vtkm::Id vtkmNotUsed(inputIndex),
-                           vtkm::IdComponent vtkmNotUsed(visitIndex),
-                           vtkm::Id vtkmNotUsed(outputIndex),
+                           vtkm::Id inputIndex,
+                           vtkm::IdComponent visitIndex,
+                           vtkm::Id outputIndex,
                            const ConnectivityType& connectivity)
   {
-    const LogicalIndexType logicalIndex = detail::Deflate(threadIndex, LogicalIndexType());
-    const vtkm::Id index = connectivity.LogicalToFlatToIndex(logicalIndex);
+    const LogicalIndexType logicalIndex = connectivity.FlatToLogicalToIndex(inputIndex);
 
-    this->ThreadIndex = index;
-    this->InputIndex = index;
-    this->OutputIndex = index;
-    this->VisitIndex = 0;
+    this->ThreadIndex = threadIndex;
+    this->InputIndex = inputIndex;
+    this->OutputIndex = outputIndex;
+    this->VisitIndex = visitIndex;
     this->LogicalIndex = logicalIndex;
     this->IndicesIncident = connectivity.GetIndices(logicalIndex);
   }

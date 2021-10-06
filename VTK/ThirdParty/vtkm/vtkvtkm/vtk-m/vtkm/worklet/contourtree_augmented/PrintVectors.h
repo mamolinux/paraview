@@ -78,17 +78,23 @@ namespace contourtree_augmented
 
 // local constants to allow changing the spacing as needed
 constexpr int PRINT_WIDTH = 12;
-constexpr int PREFIX_WIDTH = 24;
+constexpr int PREFIX_WIDTH = 30;
 
 template <typename T, typename StorageType>
 void PrintValues(std::string label,
                  const vtkm::cont::ArrayHandle<T, StorageType>& dVec,
                  vtkm::Id nValues = -1,
                  std::ostream& outStream = std::cout);
+template <typename T>
 void PrintIndices(std::string label,
-                  const vtkm::cont::ArrayHandle<vtkm::Id>& iVec,
+                  const vtkm::cont::ArrayHandle<T>& iVec,
                   vtkm::Id nIndices = -1,
                   std::ostream& outStream = std::cout);
+template <typename T>
+void PrintArray(std::string label,
+                const T& iVec,
+                vtkm::Id nIndices = -1,
+                std::ostream& outStream = std::cout);
 template <typename T, typename StorageType>
 void PrintSortedValues(std::string label,
                        const vtkm::cont::ArrayHandle<T, StorageType>& dVec,
@@ -213,8 +219,9 @@ inline void PrintSortedValues(std::string label,
 
 
 // routine for printing index arrays
+template <typename T>
 inline void PrintIndices(std::string label,
-                         const vtkm::cont::ArrayHandle<vtkm::Id>& iVec,
+                         const vtkm::cont::ArrayHandle<T>& iVec,
                          vtkm::Id nIndices,
                          std::ostream& outStream)
 { // PrintIndices()
@@ -235,6 +242,26 @@ inline void PrintIndices(std::string label,
   outStream << std::endl;
 } // PrintIndices()
 
+// routine for printing index arrays
+template <typename T>
+inline void PrintArray(std::string label, const T& iVec, vtkm::Id nArray, std::ostream& outStream)
+{ // PrintArray()
+  // -1 means full size
+  if (nArray == -1)
+  {
+    nArray = iVec.GetNumberOfValues();
+  }
+
+  // print the label
+  PrintLabel(label, outStream);
+
+  auto portal = iVec.ReadPortal();
+  for (vtkm::Id entry = 0; entry < nArray; entry++)
+    PrintIndexType(portal.Get(entry), outStream);
+
+  // and the std::endl
+  outStream << std::endl;
+} // PrintArray()
 
 template <typename T, typename StorageType>
 inline void PrintLabelledDataBlock(std::string label,
@@ -263,9 +290,43 @@ inline void PrintLabelledDataBlock(std::string label,
 } // PrintLabelledDataBlock()
 
 
-// routine for printing list of edge pairs. Used, e.g., to print the sorted list of saddle peaks from the ContourTree
-inline void PrintEdgePairArray(const EdgePairArray& edgePairArray,
+// routine for printing list of edge pairs in row format, i.e., First and Second of the Edge
+// are printed separated. Used, e.g.,in standard debug.
+inline void PrintEdgePairArray(std::string label,
+                               const EdgePairArray& edgePairArray,
+                               vtkm::Id nIndices,
                                std::ostream& outStream = std::cout)
+{ // PrintEdgePairArray()
+  // -1 means full size
+  if (nIndices == -1)
+  {
+    nIndices = edgePairArray.GetNumberOfValues();
+  }
+  // now print them out
+  auto edgePairArrayConstPortal = edgePairArray.ReadPortal();
+
+  // print the low end
+  PrintLabel(label + " High", outStream);
+  for (vtkm::Id superarc = 0; superarc < nIndices; superarc++)
+  { // per superarc
+    PrintIndexType(edgePairArrayConstPortal.Get(superarc).second, outStream);
+  } // per superarc
+  outStream << std::endl;
+
+  // print the high end
+  PrintLabel(label + " Low", outStream);
+  for (vtkm::Id superarc = 0; superarc < nIndices; superarc++)
+  { // per edge
+    PrintIndexType(edgePairArrayConstPortal.Get(superarc).first, outStream);
+  }
+  outStream << std::endl;
+} // PrintEdgePairArray()
+
+
+// routine for printing list of edge pairs in column format (first, second).
+// Used, e.g., to print the sorted list of saddle peaks from the ContourTree
+inline void PrintEdgePairArrayColumnLayout(const EdgePairArray& edgePairArray,
+                                           std::ostream& outStream = std::cout)
 { // PrintEdgePairArray()
   // now print them out
   auto edgePairArrayConstPortal = edgePairArray.ReadPortal();

@@ -33,6 +33,8 @@ endif()
 
 if (TARGET vtkm::kokkos_cuda)
   set(VTKM_KOKKOS_CUDA ON)
+elseif(TARGET vtkm::kokkos_hip)
+  set(VTKM_KOKKOS_HIP ON)
 endif()
 
 set(VTKM_ENABLE_LOGGING ${VTKm_ENABLE_LOGGING})
@@ -49,10 +51,10 @@ vtkm_install_headers(vtkm/internal
 
 set(headers
   ArrayPortalBasic.h
+  ArrayPortalDummy.h
   ArrayPortalHelpers.h
   ArrayPortalUniformPointCoordinates.h
   ArrayPortalValueReference.h
-  ArrayPortalVirtual.h
   Assume.h
   brigand.hpp
   ConfigureFor32.h
@@ -73,6 +75,12 @@ set(headers
   Windows.h
   )
 
+if (NOT VTKm_NO_DEPRECATED_VIRTUAL)
+  set(headers ${headers}
+    ArrayPortalVirtual.h
+    )
+endif()
+
 vtkm_declare_headers(${headers})
 
 vtkm_pyexpander_generated_file(FunctionInterfaceDetailPre.h)
@@ -80,4 +88,6 @@ vtkm_pyexpander_generated_file(FunctionInterfaceDetailPost.h)
 vtkm_pyexpander_generated_file(VariantImplDetail.h)
 vtkm_pyexpander_generated_file(VecOperators.h)
 
-add_subdirectory(testing)
+if (VTKm_ENABLE_TESTING)
+  add_subdirectory(testing)
+endif ()

@@ -11,13 +11,15 @@
 #define vtk_m_cont_CellSetExplicit_h
 
 #include <vtkm/CellShape.h>
+#include <vtkm/Deprecated.h>
 #include <vtkm/TopologyElementTag.h>
 #include <vtkm/cont/ArrayGetValues.h>
 #include <vtkm/cont/ArrayHandleCast.h>
 #include <vtkm/cont/ArrayHandleConstant.h>
 #include <vtkm/cont/ArrayHandleCounting.h>
-#include <vtkm/cont/ArrayHandleDecorator.h>
+#include <vtkm/cont/ArrayHandleOffsetsToNumComponents.h>
 #include <vtkm/cont/CellSet.h>
+#include <vtkm/cont/UnknownArrayHandle.h>
 #include <vtkm/cont/internal/ConnectivityExplicitInternals.h>
 #include <vtkm/exec/ConnectivityExplicit.h>
 
@@ -37,31 +39,19 @@ struct CellSetExplicitConnectivityChooser
   using ConnectivityType = vtkm::cont::internal::ConnectivityExplicitInternals<>;
 };
 
-// Used with ArrayHandleDecorator to recover the NumIndices array from the
-// offsets.
-struct NumIndicesDecorator
-{
-  template <typename OffsetsPortal>
-  struct Functor
-  {
-    OffsetsPortal Offsets;
+// The connectivity generally used for the visit-points-with-cells connectivity.
+// This type of connectivity does not have variable shape types, and since it is
+// never really provided externally we can use the defaults for the other arrays.
+using DefaultVisitPointsWithCellsConnectivityExplicit =
+  vtkm::cont::internal::ConnectivityExplicitInternals<
+    typename ArrayHandleConstant<vtkm::UInt8>::StorageTag>;
 
-    VTKM_SUPPRESS_EXEC_WARNINGS
-    VTKM_EXEC_CONT
-    vtkm::IdComponent operator()(vtkm::Id cellId) const
-    {
-      return static_cast<vtkm::IdComponent>(this->Offsets.Get(cellId + 1) -
-                                            this->Offsets.Get(cellId));
-    }
-  };
-
-  template <typename OffsetsPortal>
-  static VTKM_CONT Functor<typename std::decay<OffsetsPortal>::type> CreateFunctor(
-    OffsetsPortal&& portal)
-  {
-    return { std::forward<OffsetsPortal>(portal) };
-  }
-};
+VTKM_CONT_EXPORT void BuildReverseConnectivity(
+  const vtkm::cont::UnknownArrayHandle& connections,
+  const vtkm::cont::UnknownArrayHandle& offsets,
+  vtkm::Id numberOfPoints,
+  vtkm::cont::detail::DefaultVisitPointsWithCellsConnectivityExplicit& visitPointsWithCells,
+  vtkm::cont::DeviceAdapterId device);
 
 } // namespace detail
 
@@ -76,51 +66,6 @@ struct NumIndicesDecorator
 #ifndef VTKM_DEFAULT_OFFSETS_STORAGE_TAG
 #define VTKM_DEFAULT_OFFSETS_STORAGE_TAG VTKM_DEFAULT_STORAGE_TAG
 #endif
-
-template <typename S1, typename S2>
-void ConvertNumIndicesToOffsets(const vtkm::cont::ArrayHandle<vtkm::Id, S1>& numIndices,
-                                vtkm::cont::ArrayHandle<vtkm::Id, S2>& offsets)
-{
-  VTKM_LOG_SCOPE_FUNCTION(vtkm::cont::LogLevel::Perf);
-
-  vtkm::cont::Algorithm::ScanExtended(numIndices, offsets);
-}
-
-template <typename T, typename S1, typename S2>
-void ConvertNumIndicesToOffsets(const vtkm::cont::ArrayHandle<T, S1>& numIndices,
-                                vtkm::cont::ArrayHandle<vtkm::Id, S2>& offsets)
-{
-  const auto castCounts = vtkm::cont::make_ArrayHandleCast<vtkm::Id>(numIndices);
-  ConvertNumIndicesToOffsets(castCounts, offsets);
-}
-
-template <typename T, typename S1, typename S2>
-void ConvertNumIndicesToOffsets(const vtkm::cont::ArrayHandle<T, S1>& numIndices,
-                                vtkm::cont::ArrayHandle<vtkm::Id, S2>& offsets,
-                                vtkm::Id& connectivitySize /* outparam */)
-{
-  ConvertNumIndicesToOffsets(numIndices, offsets);
-  connectivitySize = vtkm::cont::ArrayGetValue(offsets.GetNumberOfValues() - 1, offsets);
-}
-
-template <typename T, typename S>
-vtkm::cont::ArrayHandle<vtkm::Id> ConvertNumIndicesToOffsets(
-  const vtkm::cont::ArrayHandle<T, S>& numIndices)
-{
-  vtkm::cont::ArrayHandle<vtkm::Id> offsets;
-  ConvertNumIndicesToOffsets(numIndices, offsets);
-  return offsets;
-}
-
-template <typename T, typename S>
-vtkm::cont::ArrayHandle<vtkm::Id> ConvertNumIndicesToOffsets(
-  const vtkm::cont::ArrayHandle<T, S>& numIndices,
-  vtkm::Id& connectivityLength /* outparam */)
-{
-  vtkm::cont::ArrayHandle<vtkm::Id> offsets;
-  ConvertNumIndicesToOffsets(numIndices, offsets, connectivityLength);
-  return offsets;
-}
 
 template <typename ShapesStorageTag = VTKM_DEFAULT_SHAPES_STORAGE_TAG,
           typename ConnectivityStorageTag = VTKM_DEFAULT_CONNECTIVITY_STORAGE_TAG,
@@ -142,8 +87,12 @@ class VTKM_ALWAYS_EXPORT CellSetExplicit : public CellSet
     using ConnectivityArrayType = typename ConnectivityType::ConnectivityArrayType;
     using OffsetsArrayType = typename ConnectivityType::OffsetsArrayType;
 
-    using NumIndicesArrayType =
-      vtkm::cont::ArrayHandleDecorator<detail::NumIndicesDecorator, OffsetsArrayType>;
+    using NumIndicesArrayType = vtkm::cont::ArrayHandleOffsetsToNumComponents<OffsetsArrayType>;
+
+    using ExecConnectivityType =
+      vtkm::exec::ConnectivityExplicit<typename ShapesArrayType::ReadPortalType,
+                                       typename ConnectivityArrayType::ReadPortalType,
+                                       typename OffsetsArrayType::ReadPortalType>;
   };
 
   using ConnTypes =
@@ -216,7 +165,10 @@ public:
             const vtkm::cont::ArrayHandle<vtkm::Id, OffsetsStorageTag>& offsets);
 
   template <typename Device, typename VisitTopology, typename IncidentTopology>
-  struct ExecutionTypes
+  struct VTKM_DEPRECATED(
+    1.6,
+    "Replace ExecutionTypes<D, V, I>::ExecObjectType with ExecConnectivityType<V, I>.")
+    ExecutionTypes
   {
   private:
     VTKM_IS_DEVICE_ADAPTER_TAG(Device);
@@ -229,29 +181,32 @@ public:
     using ConnAT = typename Chooser::ConnectivityArrayType;
     using OffsetsAT = typename Chooser::OffsetsArrayType;
 
-    using ShapesET = typename ShapesAT::template ExecutionTypes<Device>;
-    using ConnET = typename ConnAT::template ExecutionTypes<Device>;
-    using OffsetsET = typename OffsetsAT::template ExecutionTypes<Device>;
-
   public:
-    using ShapesPortalType = typename ShapesET::PortalConst;
-    using ConnectivityPortalType = typename ConnET::PortalConst;
-    using OffsetsPortalType = typename OffsetsET::PortalConst;
+    using ShapesPortalType = typename ShapesAT::ReadPortalType;
+    using ConnectivityPortalType = typename ConnAT::ReadPortalType;
+    using OffsetsPortalType = typename OffsetsAT::ReadPortalType;
 
     using ExecObjectType =
       vtkm::exec::ConnectivityExplicit<ShapesPortalType, ConnectivityPortalType, OffsetsPortalType>;
   };
 
-  template <typename Device, typename VisitTopology, typename IncidentTopology>
-  VTKM_CONT typename ExecutionTypes<Device, VisitTopology, IncidentTopology>::ExecObjectType
-  PrepareForInput(Device, VisitTopology, IncidentTopology, vtkm::cont::Token&) const;
+  template <typename VisitTopology, typename IncidentTopology>
+  using ExecConnectivityType =
+    typename ConnectivityChooser<VisitTopology, IncidentTopology>::ExecConnectivityType;
 
-  template <typename Device, typename VisitTopology, typename IncidentTopology>
+  template <typename VisitTopology, typename IncidentTopology>
+  VTKM_CONT ExecConnectivityType<VisitTopology, IncidentTopology> PrepareForInput(
+    vtkm::cont::DeviceAdapterId,
+    VisitTopology,
+    IncidentTopology,
+    vtkm::cont::Token&) const;
+
+  template <typename VisitTopology, typename IncidentTopology>
   VTKM_DEPRECATED(1.6, "Provide a vtkm::cont::Token object when calling PrepareForInput.")
-  VTKM_CONT typename ExecutionTypes<Device, VisitTopology, IncidentTopology>::ExecObjectType
-    PrepareForInput(Device device,
-                    VisitTopology visitTopology,
-                    IncidentTopology incidentTopology) const
+  VTKM_CONT ExecConnectivityType<VisitTopology, IncidentTopology> PrepareForInput(
+    vtkm::cont::DeviceAdapterId device,
+    VisitTopology visitTopology,
+    IncidentTopology incidentTopology) const
   {
     vtkm::cont::Token token;
     return this->PrepareForInput(device, visitTopology, incidentTopology, token);
@@ -290,11 +245,22 @@ public:
 protected:
   VTKM_CONT void BuildConnectivity(vtkm::cont::DeviceAdapterId,
                                    vtkm::TopologyElementTagCell,
-                                   vtkm::TopologyElementTagPoint) const;
+                                   vtkm::TopologyElementTagPoint) const
+  {
+    VTKM_ASSERT(this->Data->CellPointIds.ElementsValid);
+    // no-op
+  }
 
-  VTKM_CONT void BuildConnectivity(vtkm::cont::DeviceAdapterId,
+  VTKM_CONT void BuildConnectivity(vtkm::cont::DeviceAdapterId device,
                                    vtkm::TopologyElementTagPoint,
-                                   vtkm::TopologyElementTagCell) const;
+                                   vtkm::TopologyElementTagCell) const
+  {
+    detail::BuildReverseConnectivity(this->Data->CellPointIds.Connectivity,
+                                     this->Data->CellPointIds.Offsets,
+                                     this->Data->NumberOfPoints,
+                                     this->Data->PointCellIds,
+                                     device);
+  }
 
   VTKM_CONT bool HasConnectivityImpl(vtkm::TopologyElementTagCell,
                                      vtkm::TopologyElementTagPoint) const
@@ -397,8 +363,7 @@ struct CellSetExplicitConnectivityChooser<CellSetType,
 {
   //only specify the shape type as it will be constant as everything
   //is a vertex. otherwise use the defaults.
-  using ConnectivityType = vtkm::cont::internal::ConnectivityExplicitInternals<
-    typename ArrayHandleConstant<vtkm::UInt8>::StorageTag>;
+  using ConnectivityType = vtkm::cont::detail::DefaultVisitPointsWithCellsConnectivityExplicit;
 };
 
 } // namespace detail

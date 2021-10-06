@@ -30,6 +30,7 @@
 #include <iostream>
 #include <map>
 #include <sstream>
+#include <vtksys/FStream.hxx>
 
 #ifdef _WIN32
 const static char* Slash = "\\/";
@@ -58,7 +59,7 @@ int* endCell;
 int* countCell;
 
 // mpi tag
-static const int mpiTag = 2564961;
+const int mpiTag = 2564961;
 
 // Used in load balancing of hypertree grid
 std::map<int, int> myHyperTree;
@@ -67,7 +68,7 @@ bool sort_desc(const std::pair<int, int>& a, const std::pair<int, int>& b)
   return (a.first > b.first);
 }
 
-static void BroadcastString(vtkMultiProcessController* controller, std::string& str, int rank)
+void BroadcastString(vtkMultiProcessController* controller, std::string& str, int rank)
 {
   unsigned long len = static_cast<unsigned long>(str.size()) + 1;
   controller->Broadcast(&len, 1, 0);
@@ -89,7 +90,7 @@ static void BroadcastString(vtkMultiProcessController* controller, std::string& 
   }
 }
 
-static void BroadcastStringVector(
+void BroadcastStringVector(
   vtkMultiProcessController* controller, std::vector<std::string>& svec, int rank)
 {
   unsigned long len = static_cast<unsigned long>(svec.size());
@@ -103,7 +104,7 @@ static void BroadcastStringVector(
   }
 }
 
-static void BroadcastStringList(
+void BroadcastStringList(
   vtkMultiProcessController* controller, std::list<std::string>& slist, int rank)
 {
   unsigned long len = static_cast<unsigned long>(slist.size());
@@ -117,7 +118,7 @@ static void BroadcastStringList(
   }
 }
 
-static void BroadcastDoubleVector(
+void BroadcastDoubleVector(
   vtkMultiProcessController* controller, std::vector<double>& dvec, int rank)
 {
   unsigned long len = static_cast<unsigned long>(dvec.size());
@@ -152,7 +153,7 @@ PIOAdaptor::PIOAdaptor(vtkMultiProcessController* ctrl)
     this->Rank = 0;
     this->TotalRank = 1;
   }
-  this->pioData = 0;
+  this->pioData = nullptr;
 
   // For load balancing in unstructured grid
   startCell = new int[this->TotalRank];
@@ -162,8 +163,7 @@ PIOAdaptor::PIOAdaptor(vtkMultiProcessController* ctrl)
 
 PIOAdaptor::~PIOAdaptor()
 {
-  if (this->pioData != 0)
-    delete this->pioData;
+  delete this->pioData;
   this->Controller = nullptr;
   delete[] startCell;
   delete[] endCell;
@@ -244,6 +244,7 @@ int PIOAdaptor::collectMetaData(const char* PIOFileName)
     else
     {
       numFiles = directory->GetNumberOfFiles();
+      uint64_t numDumps = 0;
       for (unsigned int i = 0; i < numFiles; i++)
       {
         std::string fileName = directory->GetFile(i);
@@ -262,9 +263,22 @@ int PIOAdaptor::collectMetaData(const char* PIOFileName)
               tempStr << this->dumpDirectory[dir] << Slash << fileName;
               std::pair<long, std::string> pair(cycle, tempStr.str());
               fileMap.insert(pair);
+              numDumps++;
             }
           }
         }
+      }
+      if (numDumps == 0)
+      {
+        // get the original base name for the warning message
+        std::string basename = this->dumpBaseName;
+        std::string::size_type pos = basename.find("-dmp");
+        if (pos != std::string::npos)
+        {
+          basename = basename.substr(0, pos);
+        }
+        vtkGenericWarningMacro("No files exist with the base name: '"
+          << basename << "' in the dump directory: " << this->dumpDirectory[dir]);
       }
     }
   }
@@ -274,7 +288,6 @@ int PIOAdaptor::collectMetaData(const char* PIOFileName)
   }
   if (this->dumpFileName.empty())
   {
-    vtkGenericWarningMacro("No files exist with the base name :" << this->dumpBaseName);
     return 0;
   }
 
@@ -305,7 +318,7 @@ int PIOAdaptor::collectMetaData(const char* PIOFileName)
     return 0;
   }
   delete this->pioData;
-  this->pioData = 0;
+  this->pioData = nullptr;
 
   /////////////////////////////////////////////////////////////////////////////
   //
@@ -422,6 +435,28 @@ int PIOAdaptor::collectMetaData(const char* PIOFileName)
 
 ///////////////////////////////////////////////////////////////////////////////
 //
+// Remove whitespace from the beginning and end of a string
+//
+///////////////////////////////////////////////////////////////////////////////
+
+std::string PIOAdaptor::trimString(const std::string& str)
+{
+  std::string whitespace = " \n\r\t\f\v";
+  size_t start = str.find_first_not_of(whitespace);
+  size_t end = str.find_last_not_of(whitespace);
+  if (start == std::string::npos || end == std::string::npos)
+  {
+    // the whole line is whitespace
+    return std::string("");
+  }
+  else
+  {
+    return str.substr(start, end - start + 1);
+  }
+}
+
+///////////////////////////////////////////////////////////////////////////////
+//
 // Read the global descriptor file (name.pio)
 //
 // DUMP_BASE_NAME base        (Required)
@@ -438,7 +473,7 @@ int PIOAdaptor::collectMetaData(const char* PIOFileName)
 int PIOAdaptor::parsePIOFile(const char* PIOFileName)
 {
   this->descFileName = PIOFileName;
-  std::ifstream pioStr(this->descFileName);
+  vtksys::ifstream pioStr(this->descFileName.c_str());
   if (!pioStr)
   {
     vtkGenericWarningMacro("Could not open the global description .pio file: " << PIOFileName);
@@ -480,59 +515,73 @@ int PIOAdaptor::parsePIOFile(const char* PIOFileName)
 
     while (pioStr.getline(inBuf, 256))
     {
-      if (inBuf[0] != '#' && pioStr.gcount() > 1)
+      std::string localline(inBuf);
+      localline = trimString(localline);
+      if (localline.length() > 0)
       {
-        // Remove quotes from input
-        std::string localline(inBuf);
-        localline.erase(std::remove(localline.begin(), localline.end(), '\"'), localline.end());
-        localline.erase(std::remove(localline.begin(), localline.end(), '\''), localline.end());
-
-        std::string::size_type keyPos = localline.find(' ');
-        keyword = localline.substr(0, keyPos);
-        rest = localline.substr(keyPos + 1);
-        std::istringstream line(rest.c_str());
-
-        if (keyword == "DUMP_DIRECTORY")
+        if (localline[0] != '#' && localline[0] != '!')
         {
-          line >> rest;
-          if (rest[0] == '/')
+          // Remove quotes from input
+          localline.erase(std::remove(localline.begin(), localline.end(), '\"'), localline.end());
+          localline.erase(std::remove(localline.begin(), localline.end(), '\''), localline.end());
+
+          // check for comments in the middle of the line
+          std::string::size_type poundPos = localline.find('#');
+          if (poundPos != std::string::npos)
           {
-            // If a full path is given use it
-            this->dumpDirectory.push_back(rest);
+            localline = localline.substr(0, poundPos);
           }
-          else
+
+          std::string::size_type bangPos = localline.find('!');
+          if (bangPos != std::string::npos)
           {
-            // If partial path append to the dir of the .pio file
+            localline = localline.substr(0, bangPos);
+          }
+
+          std::string::size_type keyPos = localline.find(' ');
+          keyword = trimString(localline.substr(0, keyPos));
+          rest = trimString(localline.substr(keyPos + 1));
+
+          if (keyword == "DUMP_DIRECTORY")
+          {
+            if (rest[0] == '/')
+            {
+              // If a full path is given use it
+              this->dumpDirectory.push_back(rest);
+            }
+            else
+            {
+              // If partial path append to the dir of the .pio file
+              std::ostringstream tempStr;
+              tempStr << dirName << Slash << rest;
+              this->dumpDirectory.push_back(tempStr.str());
+            }
+          }
+          if (keyword == "DUMP_BASE_NAME")
+          {
             std::ostringstream tempStr;
-            tempStr << dirName << Slash << rest;
-            this->dumpDirectory.push_back(tempStr.str());
+            tempStr << rest << "-dmp";
+            this->dumpBaseName = tempStr.str();
           }
-        }
-        if (keyword == "DUMP_BASE_NAME")
-        {
-          line >> rest;
-          std::ostringstream tempStr;
-          tempStr << rest << "-dmp";
-          this->dumpBaseName = tempStr.str();
-        }
-        if (keyword == "MAKE_HTG")
-        {
-          if (rest == "YES")
-            this->useHTG = true;
-        }
-        if (keyword == "MAKE_TRACER")
-        {
-          if (rest == "YES")
-            this->useTracer = true;
-        }
-        if (keyword == "FLOAT64")
-        {
-          if (rest == "YES")
-            this->useFloat64 = true;
+          if (keyword == "MAKE_HTG")
+          {
+            if (rest == "YES")
+              this->useHTG = true;
+          }
+          if (keyword == "MAKE_TRACER")
+          {
+            if (rest == "YES")
+              this->useTracer = true;
+          }
+          if (keyword == "FLOAT64")
+          {
+            if (rest == "YES")
+              this->useFloat64 = true;
+          }
         }
       }
     }
-    if (this->dumpDirectory.size() == 0)
+    if (this->dumpDirectory.empty())
     {
       this->dumpDirectory.push_back(dirName);
     }
@@ -656,14 +705,14 @@ int PIOAdaptor::initializeDump(int timeStep)
   if (this->Rank == 0)
   {
     // Start with a fresh pioData initialized for this time step
-    if (this->pioData != 0)
+    if (this->pioData != nullptr)
     {
       delete this->pioData;
-      this->pioData = 0;
+      this->pioData = nullptr;
     }
 
     // Create one PIOData which accesses the PIO file to fetch data
-    if (this->pioData == 0)
+    if (this->pioData == nullptr)
     {
       this->pioData = new PIO_DATA(this->dumpFileName[timeStep].c_str(), &this->fieldsToRead);
       if (this->pioData->good_read())
@@ -673,7 +722,7 @@ int PIOAdaptor::initializeDump(int timeStep)
         const double* amhc_r8 = this->pioData->GetPIOData("amhc_r8");
         const double* amhc_l = this->pioData->GetPIOData("amhc_l");
 
-        if (amhc_i != 0 && amhc_r8 != 0 && amhc_l != 0)
+        if (amhc_i != nullptr && amhc_r8 != nullptr && amhc_l != nullptr)
         {
           dimension = uint32_t(amhc_i[Nnumdim]);
           numberOfDaughters = (int)pow(2.0, dimension);
@@ -1469,8 +1518,8 @@ void PIOAdaptor::create_amr_HTG(vtkMultiBlockDataSet* grid)
   std::valarray<int> histsize;
   std::valarray<int> level;
   std::valarray<std::valarray<double>> center;
-  int64_t* cell_daughter = 0;
-  int* cell_level = 0;
+  int64_t* cell_daughter = nullptr;
+  int* cell_level = nullptr;
   double* cell_center[3];
 
   if (this->Rank == 0)
@@ -1677,37 +1726,58 @@ void PIOAdaptor::load_variable_data_UG(
           static_cast<int>(this->pioData->VarMMap.count(this->variableName[var].c_str()));
         dataVector = new double*[numberOfComponents];
 
+        bool status = true;
         if (numberOfComponents == 1)
         {
-          this->pioData->set_scalar_field(scalarArray, this->variableName[var].c_str());
+          status = this->pioData->set_scalar_field(scalarArray, this->variableName[var].c_str());
           dataVector[0] = &scalarArray[0];
         }
         else
         {
-          this->pioData->set_vector_field(vectorArray, this->variableName[var].c_str());
+          status = this->pioData->set_vector_field(vectorArray, this->variableName[var].c_str());
           for (int d = 0; d < numberOfComponents; d++)
           {
             dataVector[d] = &vectorArray[d][0];
           };
         }
-        // Send number of cells, number of components and data
-        for (int rank = 1; rank < this->TotalRank; rank++)
+
+        if (status == false)
         {
-          this->Controller->Send(&countCell[rank], 1, rank, mpiTag);
-          this->Controller->Send(&numberOfComponents, 1, rank, mpiTag);
-          for (int d = 0; d < numberOfComponents; d++)
+          // send a -1 as the number of cells to signal to other ranks to skip this variable
+          int negative_one = -1;
+          for (int rank = 1; rank < this->TotalRank; rank++)
           {
-            this->Controller->Send(&dataVector[d][startCell[rank]], countCell[rank], rank, mpiTag);
+            this->Controller->Send(&negative_one, 1, rank, mpiTag);
           }
+          vtkGenericWarningMacro("Error, PIO data was not retrieved: " << this->variableName[var]);
         }
-        // Add the data to the structure
-        add_amr_UG_scalar(grid, this->variableName[var], cell_daughter, dataVector, numberOfCells,
-          numberOfComponents);
-        delete[] dataVector;
+        else
+        {
+          // Send number of cells, number of components and data
+          for (int rank = 1; rank < this->TotalRank; rank++)
+          {
+            this->Controller->Send(&countCell[rank], 1, rank, mpiTag);
+            this->Controller->Send(&numberOfComponents, 1, rank, mpiTag);
+            for (int d = 0; d < numberOfComponents; d++)
+            {
+              this->Controller->Send(
+                &dataVector[d][startCell[rank]], countCell[rank], rank, mpiTag);
+            }
+          }
+          // Add the data to the structure
+          add_amr_UG_scalar(grid, this->variableName[var], cell_daughter, dataVector, numberOfCells,
+            numberOfComponents);
+          delete[] dataVector;
+        }
       }
       else
       {
         this->Controller->Receive(&numberOfCells, 1, 0, mpiTag);
+        if (numberOfCells == -1)
+        {
+          // there was a problem reading this variable, skip
+          continue;
+        }
         this->Controller->Receive(&numberOfComponents, 1, 0, mpiTag);
 
         // Allocate space to receive data
@@ -1748,7 +1818,7 @@ void PIOAdaptor::load_variable_data_HTG(
 {
   for (size_t var = 0; var < this->variableName.size(); var++)
   {
-    double** dataVector = 0;
+    double** dataVector = nullptr;
     std::valarray<double> scalarArray;
     std::valarray<std::valarray<double>> vectorArray;
     int numberOfComponents;

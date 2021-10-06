@@ -18,8 +18,11 @@
 #include <vtkm/cont/ArrayHandle.h>
 #include <vtkm/cont/RuntimeDeviceTracker.h>
 #include <vtkm/cont/internal/DeviceAdapterAlgorithmGeneral.h>
-#include <vtkm/cont/internal/VirtualObjectTransferShareWithControl.h>
 #include <vtkm/cont/serial/DeviceAdapterSerial.h>
+
+#ifndef VTKM_NO_DEPRECATED_VIRTUAL
+#include <vtkm/cont/internal/VirtualObjectTransferShareWithControl.h>
+#endif //VTKM_NO_DEPRECATED_VIRTUAL
 
 #include <vtkm/cont/testing/TestingDeviceAdapter.h>
 
@@ -80,30 +83,17 @@ class DeviceAdapterMemoryManager<vtkm::cont::DeviceAdapterTagTestAlgorithmGenera
   }
 };
 
-template <typename T, class StorageTag>
-class ArrayManagerExecution<T, StorageTag, vtkm::cont::DeviceAdapterTagTestAlgorithmGeneral>
-  : public vtkm::cont::internal::
-      ArrayManagerExecution<T, StorageTag, vtkm::cont::DeviceAdapterTagSerial>
-{
-public:
-  using Superclass =
-    vtkm::cont::internal::ArrayManagerExecution<T, StorageTag, vtkm::cont::DeviceAdapterTagSerial>;
-  using ValueType = typename Superclass::ValueType;
-  using PortalType = typename Superclass::PortalType;
-  using PortalConstType = typename Superclass::PortalConstType;
-
-  ArrayManagerExecution(vtkm::cont::internal::Storage<T, StorageTag>* storage)
-    : Superclass(storage)
-  {
-  }
-};
-
+#ifndef VTKM_NO_DEPRECATED_VIRTUAL
+VTKM_DEPRECATED_SUPPRESS_BEGIN
 template <typename TargetClass>
 struct VirtualObjectTransfer<TargetClass, vtkm::cont::DeviceAdapterTagTestAlgorithmGeneral> final
   : public VirtualObjectTransferShareWithControl<TargetClass>
 {
   using VirtualObjectTransferShareWithControl<TargetClass>::VirtualObjectTransferShareWithControl;
 };
+VTKM_DEPRECATED_SUPPRESS_END
+#endif //VTKM_NO_DEPRECATED_VIRTUAL
+
 }
 }
 } // namespace vtkm::cont::internal

@@ -212,7 +212,7 @@ vtkOBJPolyDataProcessor::vtkOBJPolyDataProcessor()
   this->FileName = "";
   this->MTLFileName = "";
   this->DefaultMTLFileName = true;
-  this->TexturePath = ".";
+  this->TexturePath = "./";
   this->VertexScale = 1.0;
   this->SuccessParsingFiles = 1;
   this->SetNumberOfInputPorts(0);
@@ -261,6 +261,10 @@ std::string vtkOBJPolyDataProcessor::GetTextureFilename(int idx)
 
   if (mtl && !mtl->texture_filename.empty())
   {
+    if (vtksys::SystemTools::FileExists(mtl->texture_filename))
+    {
+      return mtl->texture_filename;
+    }
     std::vector<std::string> path_and_filename(2);
     path_and_filename[0] = this->TexturePath;
     path_and_filename[1] = mtl->texture_filename;

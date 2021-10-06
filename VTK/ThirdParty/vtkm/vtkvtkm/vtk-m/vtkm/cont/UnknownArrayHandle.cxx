@@ -22,7 +22,28 @@
 #include <vtkm/cont/ArrayHandleUniformPointCoordinates.h>
 #include <vtkm/cont/UncertainArrayHandle.h>
 
-using UnknownSerializationTypes = vtkm::TypeListAll;
+#include <vtkm/cont/internal/ArrayCopyUnknown.h>
+
+#include <sstream>
+
+namespace
+{
+
+template <vtkm::IdComponent N, typename ScalarList>
+struct AllVecImpl;
+template <vtkm::IdComponent N, typename... Scalars>
+struct AllVecImpl<N, vtkm::List<Scalars...>>
+{
+  using type = vtkm::List<vtkm::Vec<Scalars, N>...>;
+};
+
+// Normally I would implement this with vtkm::ListTransform, but that is causing an ICE in GCC 4.8.
+// This implementation is not much different.
+template <vtkm::IdComponent N>
+using AllVec = typename AllVecImpl<N, vtkm::TypeListBaseC>::type;
+
+using UnknownSerializationTypes =
+  vtkm::ListAppend<vtkm::TypeListBaseC, AllVec<2>, AllVec<3>, AllVec<4>>;
 using UnknownSerializationStorage =
   vtkm::ListAppend<VTKM_DEFAULT_STORAGE_LIST,
                    vtkm::List<vtkm::cont::StorageTagBasic,
@@ -41,6 +62,8 @@ using UnknownSerializationStorage =
                               vtkm::cont::StorageTagSOA,
                               vtkm::cont::StorageTagUniformPoints>>;
 
+} // anonymous namespace
+
 namespace vtkm
 {
 namespace cont
@@ -57,6 +80,20 @@ std::shared_ptr<UnknownAHContainer> UnknownAHContainer::MakeNewInstance() const
   std::shared_ptr<UnknownAHContainer> newContainer(new UnknownAHContainer(*this));
   newContainer->ArrayHandlePointer = this->NewInstance();
   return newContainer;
+}
+
+bool UnknownAHComponentInfo::operator==(const UnknownAHComponentInfo& rhs)
+{
+  if (this->IsIntegral || this->IsFloat)
+  {
+    return ((this->IsIntegral == rhs.IsIntegral) && (this->IsFloat == rhs.IsFloat) &&
+            (this->IsSigned == rhs.IsSigned) && (this->Size == rhs.Size));
+  }
+  else
+  {
+    // Needs optimization based on platform. OSX cannot compare typeid across translation units?
+    return this->Type == rhs.Type;
+  }
 }
 
 } // namespace detail
@@ -83,7 +120,230 @@ VTKM_CONT bool UnknownArrayHandle::IsStorageTypeImpl(std::type_index type) const
   return this->Container->StorageType == type;
 }
 
-namespace detail
+VTKM_CONT bool UnknownArrayHandle::IsBaseComponentTypeImpl(
+  const detail::UnknownAHComponentInfo& type) const
+{
+  if (!this->Container)
+  {
+    return false;
+  }
+
+  // Needs optimization based on platform. OSX cannot compare typeid across translation units?
+  return this->Container->BaseComponentType == type;
+}
+
+VTKM_CONT bool UnknownArrayHandle::IsValid() const
+{
+  return static_cast<bool>(this->Container);
+}
+
+VTKM_CONT UnknownArrayHandle UnknownArrayHandle::NewInstance() const
+{
+  UnknownArrayHandle newArray;
+  if (this->Container)
+  {
+    newArray.Container = this->Container->MakeNewInstance();
+  }
+  return newArray;
+}
+
+VTKM_CONT UnknownArrayHandle UnknownArrayHandle::NewInstanceBasic() const
+{
+  UnknownArrayHandle newArray;
+  if (this->Container)
+  {
+    newArray.Container = this->Container->NewInstanceBasic();
+  }
+  return newArray;
+}
+
+VTKM_CONT UnknownArrayHandle UnknownArrayHandle::NewInstanceFloatBasic() const
+{
+  UnknownArrayHandle newArray;
+  if (this->Container)
+  {
+    newArray.Container = this->Container->NewInstanceFloatBasic();
+  }
+  return newArray;
+}
+
+VTKM_CONT std::string UnknownArrayHandle::GetValueTypeName() const
+{
+  if (this->Container)
+  {
+    return vtkm::cont::TypeToString(this->Container->ValueType);
+  }
+  else
+  {
+    return "";
+  }
+}
+
+VTKM_CONT std::string UnknownArrayHandle::GetBaseComponentTypeName() const
+{
+  if (this->Container)
+  {
+    return vtkm::cont::TypeToString(this->Container->BaseComponentType);
+  }
+  else
+  {
+    return "";
+  }
+}
+
+VTKM_CONT std::string UnknownArrayHandle::GetStorageTypeName() const
+{
+  if (this->Container)
+  {
+    return vtkm::cont::TypeToString(this->Container->StorageType);
+  }
+  else
+  {
+    return "";
+  }
+}
+
+VTKM_CONT std::string UnknownArrayHandle::GetArrayTypeName() const
+{
+  if (this->Container)
+  {
+    return "vtkm::cont::ArrayHandle<" + this->GetValueTypeName() + ", " +
+      this->GetStorageTypeName() + ">";
+  }
+  else
+  {
+    return "";
+  }
+}
+
+VTKM_CONT vtkm::Id UnknownArrayHandle::GetNumberOfValues() const
+{
+  if (this->Container)
+  {
+    return this->Container->NumberOfValues(this->Container->ArrayHandlePointer);
+  }
+  else
+  {
+    return 0;
+  }
+}
+
+vtkm::IdComponent UnknownArrayHandle::GetNumberOfComponents() const
+{
+  if (this->Container)
+  {
+    return this->Container->NumberOfComponents();
+  }
+  else
+  {
+    return 0;
+  }
+}
+
+VTKM_CONT vtkm::IdComponent UnknownArrayHandle::GetNumberOfComponentsFlat() const
+{
+  if (this->Container)
+  {
+    return this->Container->NumberOfComponentsFlat();
+  }
+  else
+  {
+    return 0;
+  }
+}
+
+VTKM_CONT void UnknownArrayHandle::Allocate(vtkm::Id numValues,
+                                            vtkm::CopyFlag preserve,
+                                            vtkm::cont::Token& token) const
+{
+  if (this->Container)
+  {
+    this->Container->Allocate(this->Container->ArrayHandlePointer, numValues, preserve, token);
+  }
+  else
+  {
+    throw vtkm::cont::ErrorBadAllocation(
+      "Cannot allocate UnknownArrayHandle that does not contain an array.");
+  }
+}
+
+VTKM_CONT void UnknownArrayHandle::Allocate(vtkm::Id numValues, vtkm::CopyFlag preserve) const
+{
+  vtkm::cont::Token token;
+  this->Allocate(numValues, preserve, token);
+}
+
+VTKM_CONT void UnknownArrayHandle::DeepCopyFrom(const vtkm::cont::UnknownArrayHandle& source)
+{
+  vtkm::cont::internal::ArrayCopyUnknown(source, *this);
+}
+
+VTKM_CONT void UnknownArrayHandle::DeepCopyFrom(const vtkm::cont::UnknownArrayHandle& source) const
+{
+  vtkm::cont::internal::ArrayCopyUnknown(source, *this);
+}
+
+VTKM_CONT
+void UnknownArrayHandle::CopyShallowIfPossible(const vtkm::cont::UnknownArrayHandle& source)
+{
+  if (!this->IsValid())
+  {
+    *this = source;
+  }
+
+  const_cast<const UnknownArrayHandle*>(this)->CopyShallowIfPossible(source);
+}
+
+VTKM_CONT
+void UnknownArrayHandle::CopyShallowIfPossible(const vtkm::cont::UnknownArrayHandle& source) const
+{
+  if (!this->IsValid())
+  {
+    throw vtkm::cont::ErrorBadValue(
+      "Attempty to copy to a constant UnknownArrayHandle with no valid array.");
+  }
+
+  if (source.IsValueTypeImpl(this->Container->ValueType) &&
+      source.IsStorageTypeImpl(this->Container->StorageType))
+  {
+    this->Container->ShallowCopy(source.Container->ArrayHandlePointer,
+                                 this->Container->ArrayHandlePointer);
+  }
+  else
+  {
+    this->DeepCopyFrom(source);
+  }
+}
+
+VTKM_CONT void UnknownArrayHandle::ReleaseResourcesExecution() const
+{
+  if (this->Container)
+  {
+    this->Container->ReleaseResourcesExecution(this->Container->ArrayHandlePointer);
+  }
+}
+
+VTKM_CONT void UnknownArrayHandle::ReleaseResources() const
+{
+  if (this->Container)
+  {
+    this->Container->ReleaseResources(this->Container->ArrayHandlePointer);
+  }
+}
+
+VTKM_CONT void UnknownArrayHandle::PrintSummary(std::ostream& out, bool full) const
+{
+  if (this->Container)
+  {
+    this->Container->PrintSummary(this->Container->ArrayHandlePointer, out, full);
+  }
+  else
+  {
+    out << "null UnknownArrayHandle" << std::endl;
+  }
+}
+
+namespace internal
 {
 
 VTKM_CONT_EXPORT void ThrowCastAndCallException(const vtkm::cont::UnknownArrayHandle& ref,
@@ -94,10 +354,10 @@ VTKM_CONT_EXPORT void ThrowCastAndCallException(const vtkm::cont::UnknownArrayHa
          "Array: ";
   ref.PrintSummary(out);
   out << "TypeList: " << vtkm::cont::TypeToString(type) << "\n";
-  throw vtkm::cont::ErrorBadValue(out.str());
+  throw vtkm::cont::ErrorBadType(out.str());
 }
 
-} // namespace detail
+} // namespace internal
 }
 } // namespace vtkm::cont
 
