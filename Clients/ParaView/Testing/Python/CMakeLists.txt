@@ -22,6 +22,7 @@ ExternalData_Expand_Arguments(ParaViewData _
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/TestPythonViewNumpyScript.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/TestCatalystClient.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/FontSize.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/SaveTransparentImages.png}"
   )
 
 # only enable TestPythonAnnotationFilter test if numpy is available
@@ -67,8 +68,10 @@ paraview_add_test_pvbatch(
 paraview_add_test_python(
   NO_DATA NO_RT
   ColorBy.py
+  GroupDataSets.py
   PartialArrayIndication.py
   ResetSession.py
+  SaveTransparentImages.py
   TestClipCylinder.py
   TestColorHistogram.py
   TestGeometryBoundsClobber.py
@@ -83,6 +86,7 @@ paraview_add_test_python(
   AppendDatasetsPolyData.py
   MergeBlocksPolyData.py
   PointPicking.py
+  TestGhostCellsGenerator.py
   TestResetProperty.py
   TestOverlappingCellsDetector.py
 )
@@ -91,6 +95,7 @@ paraview_add_test_python(
   NO_VALID NO_RT
   ExportCSV.py
   LoadStateWithOptions.py
+  LoadStateWithDataSets.py
   Plot3DReader.py
   SaveDataWithArraySelection.py
   ReadTimeArray.py
@@ -195,7 +200,7 @@ unset(paraview_python_args)
 if (PARAVIEW_USE_MPI AND MPIEXEC_EXECUTABLE)
   set(_vtk_testing_python_exe "$<TARGET_FILE:ParaView::smTestDriver>")
   set(_vtk_test_python_args
-    --script $<TARGET_FILE:ParaView::pvbatch> -sym
+    --script $<TARGET_FILE:ParaView::pvbatch> --sym
       -m paraview.demos.wavelet_miniapp
       -s ${CMAKE_CURRENT_SOURCE_DIR}/DoLive.py
       -t 10

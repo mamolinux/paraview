@@ -4,6 +4,7 @@ vtk_module_find_package(
 set(classes
   vtkClientSocket
   vtkDirectory
+  vtkExecutableRunner
   vtkServerSocket
   vtkSocket
   vtkSocketCollection

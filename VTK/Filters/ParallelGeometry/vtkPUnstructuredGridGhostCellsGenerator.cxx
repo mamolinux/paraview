@@ -13,6 +13,9 @@
 
 =========================================================================*/
 
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkPUnstructuredGridGhostCellsGenerator.h"
 
 #include "vtkAppendFilter.h"
@@ -143,8 +146,8 @@ struct vtkPUnstructuredGridGhostCellsGenerator::vtkInternals
 
 namespace
 {
-static const int UGGCG_SIZE_EXCHANGE_TAG = 9000;
-static const int UGGCG_DATA_EXCHANGE_TAG = 9001;
+const int UGGCG_SIZE_EXCHANGE_TAG = 9000;
+const int UGGCG_DATA_EXCHANGE_TAG = 9001;
 }
 
 //------------------------------------------------------------------------------
@@ -1230,7 +1233,7 @@ void vtkPUnstructuredGridGhostCellsGenerator::AddGlobalCellIds()
   while (celldata->GetArray(this->GlobalCellIdsArrayName) != nullptr)
   {
     std::string s = this->GlobalCellIdsArrayName;
-    s = s + "1";
+    s += '1';
     this->SetGlobalCellIdsArrayName(s.c_str());
   }
 

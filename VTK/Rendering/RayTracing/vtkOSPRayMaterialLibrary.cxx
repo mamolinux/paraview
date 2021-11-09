@@ -30,8 +30,10 @@
 #include "vtksys/FStream.hxx"
 #include "vtksys/SystemTools.hxx"
 
+#include <cctype>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <sys/types.h>
@@ -77,10 +79,35 @@ std::string FindRealName(const std::string& materialType, const std::string& ali
   }
   return alias;
 }
+
+// backward compatibility over OSPRay 2.0 name changes
+void BackwardCompatibilityName(std::string& implname)
+{
+  implname[0] = std::tolower(implname[0]);
+  if (implname == "oBJMaterial")
+  {
+    implname = "obj";
+  }
 }
 
+std::string FilePathToTextureName(const std::string& path)
+{
+  std::string res = vtksys::SystemTools::GetFilenameName(path);
+  std::size_t dot = res.find_last_of('.');
+  return (dot == std::string::npos) ? res : std::string(res.begin(), res.begin() + dot);
+}
+}
+
+struct TextureInfo
+{
+  std::string Name;
+  vtkSmartPointer<vtkTexture> Texture;
+  std::string Filename;
+};
+
 typedef std::map<std::string, std::vector<double>> NamedVariables;
-typedef std::map<std::string, vtkSmartPointer<vtkTexture>> NamedTextures;
+// Map ShaderVariableName -> TextureInfo
+typedef std::map<std::string, TextureInfo> NamedTextures;
 
 class vtkOSPRayMaterialLibraryInternals
 {
@@ -151,30 +178,30 @@ void vtkOSPRayMaterialLibrary::RemoveMaterial(const std::string& nickname)
 }
 
 //------------------------------------------------------------------------------
-void vtkOSPRayMaterialLibrary::AddTexture(
-  const std::string& nickname, const std::string& texname, vtkTexture* tex)
+void vtkOSPRayMaterialLibrary::AddTexture(const std::string& nickname, const std::string& varname,
+  vtkTexture* tex, const std::string& texname, const std::string& filename)
 {
-  std::string realname = ::FindRealName(this->Internal->ImplNames[nickname], texname);
+  std::string realname = ::FindRealName(this->Internal->ImplNames[nickname], varname);
 
   auto& dic = vtkOSPRayMaterialLibrary::GetParametersDictionary();
   auto& params = dic.at(this->Internal->ImplNames[nickname]);
   if (params.find(realname) != params.end())
   {
     NamedTextures& tsForNickname = this->Internal->TexturesFor[nickname];
-    tsForNickname[realname] = tex;
+    tsForNickname[realname] = { texname, tex, filename };
   }
   else
   {
-    vtkGenericWarningMacro("Unknown parameter \"" << texname << "\" for type \""
+    vtkGenericWarningMacro("Unknown parameter \"" << varname << "\" for type \""
                                                   << this->Internal->ImplNames[nickname] << "\"");
   }
 }
 
 //------------------------------------------------------------------------------
 void vtkOSPRayMaterialLibrary::RemoveTexture(
-  const std::string& nickname, const std::string& texname)
+  const std::string& nickname, const std::string& varname)
 {
-  std::string realname = ::FindRealName(this->Internal->ImplNames[nickname], texname);
+  std::string realname = ::FindRealName(this->Internal->ImplNames[nickname], varname);
   this->Internal->TexturesFor[nickname].erase(realname);
 }
 
@@ -329,80 +356,23 @@ bool vtkOSPRayMaterialLibrary::InternalParseJSON(
 
     std::string implname = nextmat["type"].asString();
     // backward compatibility over OSPRay 2.0 name changes
-    if (implname == "Alloy")
-    {
-      implname = "alloy";
-    }
-    if (implname == "CarPaint")
-    {
-      implname = "carPaint";
-    }
-    if (implname == "Glass")
-    {
-      implname = "glass";
-    }
-    if (implname == "Metal")
-    {
-      implname = "metal";
-    }
-    if (implname == "MetallicPaint")
-    {
-      implname = "metallicPaint";
-    }
-    if (implname == "OBJMaterial")
-    {
-      implname = "obj";
-    }
-    if (implname == "Principled")
-    {
-      implname = "principled";
-    }
-    if (implname == "ThinGlass")
-    {
-      implname = "thinGlass";
-    }
+    ::BackwardCompatibilityName(implname);
     this->Internal->ImplNames[nickname] = implname;
     if (nextmat.isMember("textures"))
     {
       const Json::Value textures = nextmat["textures"];
-      for (const std::string& tname : textures.getMemberNames())
+      for (const std::string& vname : textures.getMemberNames())
       {
-        const Json::Value nexttext = textures[tname];
+        const Json::Value nexttext = textures[vname];
         const char* tfname = nexttext.asCString();
-        vtkSmartPointer<vtkTexture> textr = vtkSmartPointer<vtkTexture>::New();
-        vtkSmartPointer<vtkJPEGReader> jpgReader = vtkSmartPointer<vtkJPEGReader>::New();
-        vtkSmartPointer<vtkPNGReader> pngReader = vtkSmartPointer<vtkPNGReader>::New();
-        if (fromfile)
+        vtkNew<vtkTexture> textr;
+        std::string textureName, textureFilename;
+        if (!this->ReadTextureFileOrData(
+              nexttext.asString(), fromfile, parentDir, textr, textureName, textureFilename))
         {
-          std::string tfullname = parentDir + "/" + tfname;
-          if (!vtksys::SystemTools::FileExists(tfullname.c_str(), true))
-          {
-            cerr << "No such texture file " << tfullname << " skipping" << endl;
-            continue;
-          }
-          if (tfullname.substr(tfullname.length() - 3) == "png")
-          {
-            pngReader->SetFileName(tfullname.c_str());
-            pngReader->Update();
-            textr->SetInputConnection(pngReader->GetOutputPort(0));
-          }
-          else
-          {
-            jpgReader->SetFileName(tfullname.c_str());
-            jpgReader->Update();
-            textr->SetInputConnection(jpgReader->GetOutputPort(0));
-          }
+          continue;
         }
-        else
-        {
-          vtkSmartPointer<vtkXMLImageDataReader> reader =
-            vtkSmartPointer<vtkXMLImageDataReader>::New();
-          reader->ReadFromInputStringOn();
-          reader->SetInputString(tfname);
-          textr->SetInputConnection(reader->GetOutputPort(0));
-        }
-        textr->Update();
-        this->AddTexture(nickname, tname, textr);
+        this->AddTexture(nickname, vname, textr, textureName, textureFilename);
       }
     }
     if (nextmat.isMember("doubles"))
@@ -488,38 +458,7 @@ bool vtkOSPRayMaterialLibrary::InternalParseMTL(
         implname = "thinGlass";
       }
       // backward compatibility over OSPRay 2.0 name changes
-      if (implname == "Alloy")
-      {
-        implname = "alloy";
-      }
-      if (implname == "CarPaint")
-      {
-        implname = "carPaint";
-      }
-      if (implname == "Glass")
-      {
-        implname = "glass";
-      }
-      if (implname == "Metal")
-      {
-        implname = "metal";
-      }
-      if (implname == "MetallicPaint")
-      {
-        implname = "metallicPaint";
-      }
-      if (implname == "OBJMaterial")
-      {
-        implname = "obj";
-      }
-      if (implname == "Principled")
-      {
-        implname = "principled";
-      }
-      if (implname == "ThinGlass")
-      {
-        implname = "thinGlass";
-      }
+      ::BackwardCompatibilityName(implname);
 
       this->Internal->ImplNames[nickname] = implname;
     }
@@ -607,41 +546,15 @@ bool vtkOSPRayMaterialLibrary::InternalParseMTL(
       }
       if (!tfname.empty())
       {
-        vtkSmartPointer<vtkTexture> textr = vtkSmartPointer<vtkTexture>::New();
-        vtkSmartPointer<vtkJPEGReader> jpgReader = vtkSmartPointer<vtkJPEGReader>::New();
-        vtkSmartPointer<vtkPNGReader> pngReader = vtkSmartPointer<vtkPNGReader>::New();
-        if (fromfile)
+        vtkNew<vtkTexture> textr;
+        std::string textureName, textureFilename;
+        if (!this->ReadTextureFileOrData(
+              tfname, fromfile, parentDir, textr, textureName, textureFilename))
         {
-          std::string tfullname = parentDir + "/" + tfname;
-          if (!vtksys::SystemTools::FileExists(tfullname.c_str(), true))
-          {
-            cerr << "No such texture file " << tfullname << " skipping" << endl;
-            continue;
-          }
-          if (tfullname.substr(tfullname.length() - 3) == "png")
-          {
-            pngReader->SetFileName(tfullname.c_str());
-            pngReader->Update();
-            textr->SetInputConnection(pngReader->GetOutputPort(0));
-          }
-          else
-          {
-            jpgReader->SetFileName(tfullname.c_str());
-            jpgReader->Update();
-            textr->SetInputConnection(jpgReader->GetOutputPort(0));
-          }
+          continue;
         }
-        else
-        {
-          vtkSmartPointer<vtkXMLImageDataReader> reader =
-            vtkSmartPointer<vtkXMLImageDataReader>::New();
-          reader->ReadFromInputStringOn();
-          reader->SetInputString(tfname);
-          textr->SetInputConnection(reader->GetOutputPort(0));
-        }
-        textr->Update();
-
-        this->AddTexture(nickname, key.substr(0, key.size() - 1).c_str(), textr);
+        this->AddTexture(
+          nickname, key.substr(0, key.size() - 1).c_str(), textr, textureName, textureFilename);
       }
     }
   }
@@ -650,7 +563,71 @@ bool vtkOSPRayMaterialLibrary::InternalParseMTL(
 }
 
 //------------------------------------------------------------------------------
-const char* vtkOSPRayMaterialLibrary::WriteBuffer()
+bool vtkOSPRayMaterialLibrary::ReadTextureFileOrData(const std::string& texFilenameOrData,
+  bool fromfile, const std::string& parentDir, vtkTexture* textr, std::string& textureName,
+  std::string& textureFilename)
+{
+  if (!textr)
+  {
+    vtkErrorMacro("You must initialize the resulting texture before calling ReadTextureFileOrData");
+    return false;
+  }
+
+  textureName = "unnamedTexture";
+  textureFilename = "";
+  if (texFilenameOrData.rfind("<?xml", 0) == 0)
+  {
+    // The data starts with an xml tag, so try to read it with a
+    // XMLImageDataReader
+    textureName = "rawDataTexture";
+    vtkNew<vtkXMLImageDataReader> reader;
+    reader->ReadFromInputStringOn();
+    reader->SetInputString(texFilenameOrData);
+    textr->SetInputConnection(reader->GetOutputPort(0));
+  }
+  else if (fromfile)
+  {
+    textureFilename = texFilenameOrData;
+    // try the texFilenameOrData as an absolute path
+    if (!vtksys::SystemTools::FileExists(textureFilename.c_str(), true))
+    {
+      // Not found, try as a relative path from the current directory
+      textureFilename = parentDir + "/" + texFilenameOrData;
+      if (!vtksys::SystemTools::FileExists(textureFilename.c_str(), true))
+      {
+        vtkWarningMacro("No such texture file " << texFilenameOrData << "(absolute path), nor "
+                                                << textureFilename << "(relative path) skipping");
+        return false;
+      }
+    }
+    textureName = ::FilePathToTextureName(textureFilename);
+    if (textureFilename.substr(textureFilename.length() - 3) == "png")
+    {
+      vtkNew<vtkPNGReader> pngReader;
+      pngReader->SetFileName(textureFilename.c_str());
+      pngReader->Update();
+      textr->SetInputConnection(pngReader->GetOutputPort(0));
+    }
+    else
+    {
+      vtkNew<vtkJPEGReader> jpgReader;
+      jpgReader->SetFileName(textureFilename.c_str());
+      jpgReader->Update();
+      textr->SetInputConnection(jpgReader->GetOutputPort(0));
+    }
+  }
+  else
+  {
+    vtkErrorMacro(
+      "Unable to read the texture as XML data nor a file for texture " << texFilenameOrData);
+    return false;
+  }
+  textr->Update();
+  return true;
+}
+
+//------------------------------------------------------------------------------
+const char* vtkOSPRayMaterialLibrary::WriteBuffer(bool writeImageInline)
 {
   Json::Value root;
   root["family"] = "OSPRay";
@@ -695,10 +672,30 @@ const char* vtkOSPRayMaterialLibrary::WriteBuffer()
       while (vit != this->Internal->TexturesFor[nickname].end())
       {
         std::string vname = vit->first;
-        vtkSmartPointer<vtkTexture> vvals = vit->second;
-        idwriter->SetInputData(vvals->GetInput());
-        idwriter->Write();
-        std::string os = idwriter->GetOutputString();
+        const TextureInfo& texInfo = vit->second;
+        vtkSmartPointer<vtkTexture> vvals = texInfo.Texture;
+        const std::string& filename = texInfo.Filename;
+
+        if (!vvals)
+        {
+          ++vit;
+          continue;
+        }
+
+        std::string os = "";
+        if (writeImageInline || filename.empty())
+        {
+          // We don't know the filename for this texture, store the image data directly
+          idwriter->SetInputData(vvals->GetInput());
+          idwriter->Write();
+          os = idwriter->GetOutputString();
+        }
+        else
+        {
+          // We have a filename for this texture, store it
+          os = filename;
+        }
+
         Json::Value jvvals = os;
         textures[vname] = jvvals;
         ++vit;
@@ -719,8 +716,8 @@ const char* vtkOSPRayMaterialLibrary::WriteBuffer()
   std::unique_ptr<Json::StreamWriter> writer(builder.newStreamWriter());
   std::ostringstream result;
   writer->write(root, &result);
-  std::string rstring = result.str();
 
+  std::string rstring = result.str();
   if (!rstring.empty())
   {
     char* buf = new char[rstring.size() + 1];
@@ -729,6 +726,22 @@ const char* vtkOSPRayMaterialLibrary::WriteBuffer()
     return buf;
   }
   return nullptr;
+}
+
+//------------------------------------------------------------------------------
+void vtkOSPRayMaterialLibrary::WriteFile(const std::string& filename, bool writeImageInline)
+{
+  const char* rchar = this->WriteBuffer(writeImageInline);
+  std::string rstring = rchar;
+  delete[] rchar;
+
+  if (!rstring.empty())
+  {
+    std::ofstream fstream;
+    fstream.open(filename, std::ofstream::out | std::ofstream::trunc);
+    fstream << rstring;
+    fstream.close();
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -750,17 +763,49 @@ std::string vtkOSPRayMaterialLibrary::LookupImplName(const std::string& nickname
 }
 
 //------------------------------------------------------------------------------
-vtkTexture* vtkOSPRayMaterialLibrary::GetTexture(
-  const std::string& nickname, const std::string& texturename)
+const TextureInfo* vtkOSPRayMaterialLibrary::GetTextureInfo(
+  const std::string& nickname, const std::string& varname)
 {
-  NamedTextures tsForNickname;
   if (this->Internal->TexturesFor.find(nickname) != this->Internal->TexturesFor.end())
   {
-    tsForNickname = this->Internal->TexturesFor[nickname];
-    std::string realname = ::FindRealName(this->Internal->ImplNames[nickname], texturename);
-    return tsForNickname[realname];
+    NamedTextures& tsForNickname = this->Internal->TexturesFor[nickname];
+    std::string realname = ::FindRealName(this->Internal->ImplNames[nickname], varname);
+    return &tsForNickname[realname];
   }
   return nullptr;
+}
+
+//------------------------------------------------------------------------------
+vtkTexture* vtkOSPRayMaterialLibrary::GetTexture(
+  const std::string& nickname, const std::string& varname)
+{
+  if (const TextureInfo* texInfo = this->GetTextureInfo(nickname, varname))
+  {
+    return texInfo->Texture;
+  }
+  return nullptr;
+}
+
+//------------------------------------------------------------------------------
+std::string vtkOSPRayMaterialLibrary::GetTextureName(
+  const std::string& nickname, const std::string& varname)
+{
+  if (const TextureInfo* texInfo = this->GetTextureInfo(nickname, varname))
+  {
+    return texInfo->Name;
+  }
+  return "";
+}
+
+//------------------------------------------------------------------------------
+std::string vtkOSPRayMaterialLibrary::GetTextureFilename(
+  const std::string& nickname, const std::string& varname)
+{
+  if (const TextureInfo* texInfo = this->GetTextureInfo(nickname, varname))
+  {
+    return texInfo->Filename;
+  }
+  return "";
 }
 
 //------------------------------------------------------------------------------
@@ -1181,7 +1226,7 @@ vtkOSPRayMaterialLibrary::GetParametersDictionary()
         { "map_baseColor.scale", vtkOSPRayMaterialLibrary::ParameterType::VEC2 },
         { "map_baseColor.translation", vtkOSPRayMaterialLibrary::ParameterType::VEC2 },
       } },
-    { "Luminous",
+    { "luminous",
       {
         { "color", vtkOSPRayMaterialLibrary::ParameterType::COLOR_RGB },
         { "intensity", vtkOSPRayMaterialLibrary::ParameterType::NORMALIZED_FLOAT },

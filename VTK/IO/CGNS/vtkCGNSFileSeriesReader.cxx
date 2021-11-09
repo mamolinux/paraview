@@ -65,13 +65,11 @@ vtkStandardNewMacro(vtkCGNSFileSeriesReader);
 vtkCxxSetObjectMacro(vtkCGNSFileSeriesReader, Controller, vtkMultiProcessController);
 //----------------------------------------------------------------------------
 vtkCGNSFileSeriesReader::vtkCGNSFileSeriesReader()
-  : FileSeriesHelper()
-  , Reader(NULL)
+  : Reader(nullptr)
   , IgnoreReaderTime(false)
-  , Controller(NULL)
+  , Controller(nullptr)
   , ReaderObserverId(0)
   , InProcessRequest(false)
-  , ActiveFiles()
 {
   this->SetNumberOfInputPorts(0);
   this->SetNumberOfOutputPorts(1);
@@ -81,8 +79,8 @@ vtkCGNSFileSeriesReader::vtkCGNSFileSeriesReader()
 //----------------------------------------------------------------------------
 vtkCGNSFileSeriesReader::~vtkCGNSFileSeriesReader()
 {
-  this->SetReader(NULL);
-  this->SetController(NULL);
+  this->SetReader(nullptr);
+  this->SetController(nullptr);
 }
 
 //----------------------------------------------------------------------------
@@ -163,7 +161,7 @@ int vtkCGNSFileSeriesReader::ProcessRequest(
   vtkInformation* outInfo = outputVector->GetInformationObject(requestFromPort);
 
   assert(this->InProcessRequest == false);
-  SCOPED_SET<bool>(this->InProcessRequest, true);
+  SCOPED_SET<bool> markInProgress(this->InProcessRequest, true);
 
   // Since we are dealing with potentially temporal or partitioned fileseries, a
   // single rank may have to read more than 1 file. Before processing any
@@ -179,7 +177,7 @@ int vtkCGNSFileSeriesReader::ProcessRequest(
   // vtkCGNSReaderFileSeriesReader split files among ranks.
   if (this->FileSeriesHelper->GetPartitionedFiles())
   {
-    this->Reader->SetController(NULL);
+    this->Reader->SetController(nullptr);
     this->Reader->SetDistributeBlocks(false);
   }
   else
@@ -202,7 +200,7 @@ int vtkCGNSFileSeriesReader::ProcessRequest(
   {
     // For most pipeline passes, it's sufficient to choose the first file in the
     // active set, if any, and then pass the request to the internal reader.
-    if (this->ActiveFiles.size() > 0)
+    if (!this->ActiveFiles.empty())
     {
       this->ChooseActiveFile(0);
       if (!this->Reader->ProcessRequest(request, inputVector, outputVector))
@@ -273,7 +271,7 @@ void vtkCGNSFileSeriesReader::ChooseActiveFile(int index)
 {
   std::string fname =
     (index < static_cast<int>(this->ActiveFiles.size())) ? this->ActiveFiles[index] : std::string();
-  if (this->Reader->GetFileName() == NULL || this->Reader->GetFileName() != fname)
+  if (this->Reader->GetFileName() == nullptr || this->Reader->GetFileName() != fname)
   {
     this->Reader->SetFileName(fname.c_str());
     this->Reader->UpdateInformation();
@@ -300,7 +298,7 @@ struct ANode
 {
   std::map<std::string, ANode*> Children;
   std::vector<vtkSmartPointer<vtkDataSet>> Datasets;
-  ANode() {}
+  ANode() = default;
   ~ANode()
   {
     for (auto iter = this->Children.begin(); iter != this->Children.end(); ++iter)
@@ -336,13 +334,13 @@ struct ANode
 
   vtkSmartPointer<vtkDataObject> Get() const
   {
-    if (this->Children.size() == 0)
+    if (this->Children.empty())
     {
       if (this->Datasets.size() == 1)
       {
         return this->Datasets.front();
       }
-      else if (this->Datasets.size() > 0)
+      else if (!this->Datasets.empty())
       {
         vtkNew<vtkMultiPieceDataSet> mp;
         mp->SetNumberOfPieces(static_cast<unsigned int>(this->Datasets.size()));
@@ -418,7 +416,7 @@ private:
     }
     else
     {
-      this->Datasets.push_back(vtkDataSet::SafeDownCast(dobj));
+      this->Datasets.emplace_back(vtkDataSet::SafeDownCast(dobj));
     }
   }
 

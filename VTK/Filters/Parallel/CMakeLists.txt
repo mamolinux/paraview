@@ -15,11 +15,15 @@ set(classes
   vtkHyperTreeGridGhostCellsGenerator
   vtkIntegrateAttributes
   vtkPassThroughFilter
+  vtkPeriodicFilter
   vtkPCellDataToPointData
+  vtkPConvertToMultiBlockDataSet
   vtkPExtractDataArraysOverTime
   vtkPExtractExodusGlobalTemporalVariables
   vtkPExtractSelectedArraysOverTime
-  vtkPeriodicFilter
+  vtkPieceRequestFilter
+  vtkPieceScalars
+  vtkPipelineSize
   vtkPKdTree
   vtkPLinearExtrusionFilter
   vtkPMaskPoints
@@ -27,24 +31,21 @@ set(classes
   vtkPOutlineCornerFilter
   vtkPOutlineFilter
   vtkPOutlineFilterInternals
-  vtkPPartitionedDataSetCollectionToMultiBlockDataSet
   vtkPPolyDataNormals
   vtkPProbeFilter
   vtkPProjectSphereFilter
   vtkPReflectionFilter
   vtkPResampleFilter
-  vtkPSphereSource
-  vtkPYoungsMaterialInterface
-  vtkPieceRequestFilter
-  vtkPieceScalars
-  vtkPipelineSize
+  vtkPartitionBalancer
   vtkProcessIdScalars
+  vtkPSphereSource
   vtkPTextureMapToSphere
+  vtkPYoungsMaterialInterface
   vtkRectilinearGridOutlineFilter
   vtkRemoveGhosts
   vtkTransmitPolyDataPiece
-  vtkTransmitStructuredDataPiece
   vtkTransmitRectilinearGridPiece
+  vtkTransmitStructuredDataPiece
   vtkTransmitStructuredGridPiece
   vtkTransmitUnstructuredGridPiece
   vtkUnstructuredGridGhostCellsGenerator)
@@ -53,8 +54,8 @@ set(headers
   vtkBlockDistribution.h)
 
 vtk_object_factory_declare(
-  BASE vtkPartitionedDataSetCollectionToMultiBlockDataSet
-  OVERRIDE vtkPPartitionedDataSetCollectionToMultiBlockDataSet
+  BASE vtkConvertToMultiBlockDataSet
+  OVERRIDE vtkPConvertToMultiBlockDataSet
   )
 
 vtk_object_factory_configure(

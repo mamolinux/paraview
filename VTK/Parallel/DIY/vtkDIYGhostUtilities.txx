@@ -17,19 +17,29 @@
 
 #include "vtkDIYGhostUtilities.h"
 
+#include "vtkBoundingBox.h"
 #include "vtkCellData.h"
+#include "vtkCommunicator.h"
 #include "vtkDIYExplicitAssigner.h"
 #include "vtkDIYUtilities.h"
 #include "vtkDataSetAttributes.h"
+#include "vtkDataSetSurfaceFilter.h"
 #include "vtkFieldData.h"
 #include "vtkIdList.h"
+#include "vtkImageData.h"
 #include "vtkLogger.h"
 #include "vtkMultiProcessController.h"
 #include "vtkNew.h"
 #include "vtkPointData.h"
+#include "vtkPoints.h"
+#include "vtkPolyData.h"
+#include "vtkRectilinearGrid.h"
+#include "vtkStructuredGrid.h"
 #include "vtkUnsignedCharArray.h"
+#include "vtkUnstructuredGrid.h"
 
 #include <limits>
+#include <numeric>
 #include <string>
 #include <vector>
 
@@ -56,11 +66,74 @@ struct vtkDIYGhostUtilities::DataSetTypeToBlockTypeConverter<vtkRectilinearGrid>
   typedef RectilinearGridBlock BlockType;
 };
 
+//============================================================================
+template <>
+struct vtkDIYGhostUtilities::DataSetTypeToBlockTypeConverter<vtkStructuredGrid>
+{
+  typedef StructuredGridBlock BlockType;
+};
+
+//============================================================================
+template <>
+struct vtkDIYGhostUtilities::DataSetTypeToBlockTypeConverter<vtkUnstructuredGrid>
+{
+  typedef UnstructuredGridBlock BlockType;
+};
+
+//============================================================================
+template <>
+struct vtkDIYGhostUtilities::DataSetTypeToBlockTypeConverter<vtkPolyData>
+{
+  typedef PolyDataBlock BlockType;
+};
+
+//----------------------------------------------------------------------------
+template <class DataSetT>
+void vtkDIYGhostUtilities::ExchangeBoundingBoxes(
+  diy::Master& master, const vtkDIYExplicitAssigner& assigner, std::vector<DataSetT*>& inputs)
+{
+  using BlockType = typename DataSetTypeToBlockTypeConverter<DataSetT>::BlockType;
+
+  diy::all_to_all(
+    master, assigner, [&master, &inputs](BlockType* block, const diy::ReduceProxy& srp) {
+      int myBlockId = srp.gid();
+      int localId = master.lid(myBlockId);
+      auto& input = inputs[localId];
+      if (srp.round() == 0)
+      {
+        const double* bounds = input->GetBounds();
+        block->BoundingBox = vtkBoundingBox(bounds);
+        for (int i = 0; i < srp.out_link().size(); ++i)
+        {
+          const diy::BlockID& blockId = srp.out_link().target(i);
+          if (blockId.gid != myBlockId)
+          {
+            srp.enqueue(blockId, bounds, 6);
+          }
+        }
+      }
+      else
+      {
+        double bounds[6];
+        for (int i = 0; i < static_cast<int>(srp.in_link().size()); ++i)
+        {
+          const diy::BlockID& blockId = srp.in_link().target(i);
+          if (blockId.gid != myBlockId)
+          {
+            srp.dequeue(blockId, bounds, 6);
+            block->NeighborBoundingBoxes[blockId.gid] = vtkBoundingBox(bounds);
+          }
+        }
+      }
+    });
+}
+
 //----------------------------------------------------------------------------
 template <class DataSetT>
 void vtkDIYGhostUtilities::ExchangeGhosts(diy::Master& master, std::vector<DataSetT*>& inputs)
 {
   using BlockType = typename DataSetTypeToBlockTypeConverter<DataSetT>::BlockType;
+
   master.foreach ([&master, &inputs](BlockType* block, const diy::Master::ProxyWithLink& cp) {
     int myBlockId = cp.gid();
     int localId = master.lid(myBlockId);
@@ -69,26 +142,7 @@ void vtkDIYGhostUtilities::ExchangeGhosts(diy::Master& master, std::vector<DataS
     for (int id = 0; id < static_cast<int>(cp.link()->size()); ++id)
     {
       const diy::BlockID& blockId = cp.link()->target(id);
-
-      vtkSmartPointer<vtkIdList> cellIds =
-        vtkDIYGhostUtilities::ComputeInputInterfaceCellIds(block, blockId.gid, input);
-
-      vtkNew<vtkCellData> cellData;
-      vtkCellData* inputCellData = input->GetCellData();
-      cellData->CopyStructure(inputCellData);
-      inputCellData->GetField(cellIds, cellData);
-
-      cp.enqueue<vtkFieldData*>(blockId, cellData);
-
-      vtkSmartPointer<vtkIdList> pointIds =
-        vtkDIYGhostUtilities::ComputeInputInterfacePointIds(block, blockId.gid, input);
-
-      vtkNew<vtkPointData> pointData;
-      vtkPointData* inputPointData = input->GetPointData();
-      pointData->CopyStructure(inputPointData);
-      inputPointData->GetField(pointIds, pointData);
-
-      cp.enqueue<vtkFieldData*>(blockId, pointData);
+      vtkDIYGhostUtilities::EnqueueGhosts(cp, blockId, input, block);
     }
   });
 
@@ -102,116 +156,103 @@ void vtkDIYGhostUtilities::ExchangeGhosts(diy::Master& master, std::vector<DataS
       // we need this extra check because incoming is not empty when using only one block
       if (!cp.incoming(gid).empty())
       {
-        vtkFieldData* cellData = nullptr;
-        cp.dequeue<vtkFieldData*>(gid, cellData);
-        block->CellDatas.emplace(gid, vtkSmartPointer<vtkFieldData>::Take(cellData));
-
-        vtkFieldData* pointData = nullptr;
-        cp.dequeue<vtkFieldData*>(gid, pointData);
-        block->PointDatas.emplace(gid, vtkSmartPointer<vtkFieldData>::Take(pointData));
+        vtkDIYGhostUtilities::DequeueGhosts(cp, gid, block->BlockStructures.at(gid));
       }
     }
   });
 }
 
 //----------------------------------------------------------------------------
-template <class DataSetT>
-void vtkDIYGhostUtilities::InitializeGhostArrays(std::vector<DataSetT*>& outputs,
-  std::vector<vtkSmartPointer<vtkUnsignedCharArray>>& ghostCellArrays,
-  std::vector<vtkSmartPointer<vtkUnsignedCharArray>>& ghostPointArrays)
+template <class BlockT>
+vtkDIYGhostUtilities::LinkMap vtkDIYGhostUtilities::ComputeLinkMapUsingBoundingBoxes(
+  const diy::Master& master)
 {
-  ghostCellArrays.resize(outputs.size());
-  ghostPointArrays.resize(outputs.size());
+  LinkMap linkMap(master.size());
+
+  for (int localId = 0; localId < static_cast<int>(master.size()); ++localId)
+  {
+    Links& links = linkMap[localId];
+    BlockT* block = master.block<BlockT>(localId);
+    vtkBoundingBox& localbb = block->BoundingBox;
+    BlockMapType<vtkBoundingBox>& bb = block->NeighborBoundingBoxes;
+    for (auto item : bb)
+    {
+      if (localbb.Intersects(item.second))
+      {
+        links.insert(item.first);
+      }
+    }
+  }
+  return linkMap;
+}
+
+//----------------------------------------------------------------------------
+template <class DataSetT>
+void vtkDIYGhostUtilities::AddGhostArrays(diy::Master& master, std::vector<DataSetT*>& outputs)
+{
+  using BlockType = typename DataSetTypeToBlockTypeConverter<DataSetT>::BlockType;
+
   for (int localId = 0; localId < static_cast<int>(outputs.size()); ++localId)
   {
     DataSetT* output = outputs[localId];
-    vtkSmartPointer<vtkUnsignedCharArray>& ghostCellArray = ghostCellArrays[localId];
-    vtkSmartPointer<vtkUnsignedCharArray>& ghostPointArray = ghostPointArrays[localId];
+    BlockType* block = master.block<BlockType>(localId);
 
-    ExtentType localExtent;
-    output->GetExtent(localExtent.data());
-
-    ghostCellArray = vtkArrayDownCast<vtkUnsignedCharArray>(
-      output->GetGhostArray(vtkDataObject::FIELD_ASSOCIATION_CELLS));
-    if (!ghostCellArray)
-    {
-      ghostCellArray = vtkSmartPointer<vtkUnsignedCharArray>::New();
-      ghostCellArray->SetName(vtkDataSetAttributes::GhostArrayName());
-      ghostCellArray->SetNumberOfComponents(1);
-      ghostCellArray->SetNumberOfTuples(output->GetNumberOfCells());
-    }
-    ghostCellArray->Fill(0);
-
-    ghostPointArray = vtkArrayDownCast<vtkUnsignedCharArray>(
-      output->GetGhostArray(vtkDataObject::FIELD_ASSOCIATION_POINTS));
-    if (!ghostPointArray)
-    {
-      ghostPointArray = vtkSmartPointer<vtkUnsignedCharArray>::New();
-      ghostPointArray->SetName(vtkDataSetAttributes::GhostArrayName());
-      ghostPointArray->SetNumberOfComponents(1);
-      ghostPointArray->SetNumberOfTuples(output->GetNumberOfPoints());
-    }
-    ghostPointArray->Fill(0);
+    output->GetPointData()->AddArray(block->GhostPointArray);
+    output->GetCellData()->AddArray(block->GhostCellArray);
   }
 }
 
 //----------------------------------------------------------------------------
 template <class DataSetT>
-void vtkDIYGhostUtilities::FillDuplicateGhosts(const diy::Master& master,
-  std::vector<DataSetT*>& outputs,
-  std::vector<vtkSmartPointer<vtkUnsignedCharArray>>& ghostCellArrays,
-  std::vector<vtkSmartPointer<vtkUnsignedCharArray>>& ghostPointArrays)
+void vtkDIYGhostUtilities::InitializeGhostArrays(
+  diy::Master& master, std::vector<DataSetT*>& outputs)
 {
   using BlockType = typename DataSetTypeToBlockTypeConverter<DataSetT>::BlockType;
+
   for (int localId = 0; localId < static_cast<int>(outputs.size()); ++localId)
   {
     DataSetT* output = outputs[localId];
-    vtkSmartPointer<vtkUnsignedCharArray>& ghostCellArray = ghostCellArrays[localId];
-    vtkSmartPointer<vtkUnsignedCharArray>& ghostPointArray = ghostPointArrays[localId];
-
     BlockType* block = master.block<BlockType>(localId);
 
-    BlockMapType<vtkSmartPointer<vtkFieldData>>& cellDatas = block->CellDatas;
-    BlockMapType<vtkSmartPointer<vtkFieldData>>& pointDatas = block->PointDatas;
-    const BlockMapType<typename BlockType::BlockStructureType>& blockStructures =
-      block->BlockStructures;
-
-    auto cellDataIt = cellDatas.begin();
-    auto pointDataIt = pointDatas.begin();
-    auto blockStructureIt = blockStructures.cbegin();
-
-    vtkCellData* outputCellData = output->GetCellData();
-    outputCellData->CopyFieldOff(vtkDataSetAttributes::GhostArrayName());
-    vtkPointData* outputPointData = output->GetPointData();
-    outputPointData->CopyFieldOff(vtkDataSetAttributes::GhostArrayName());
-
-    for (; cellDataIt != cellDatas.end(); ++cellDataIt, ++pointDataIt, ++blockStructureIt)
-    {
-      vtkFieldData* cellData = cellDataIt->second;
-      vtkFieldData* pointData = pointDataIt->second;
-      int gid = blockStructureIt->first;
-
-      vtkSmartPointer<vtkIdList> cellIds =
-        vtkDIYGhostUtilities::ComputeOutputInterfaceCellIds(block, gid, output);
-
-      for (vtkIdType i = 0; i < cellIds->GetNumberOfIds(); ++i)
-      {
-        vtkIdType cellId = cellIds->GetId(i);
-        outputCellData->SetTuple(cellId, i, cellData);
-        ghostCellArray->SetValue(cellId, vtkDataSetAttributes::CellGhostTypes::DUPLICATECELL);
-      }
-
-      vtkSmartPointer<vtkIdList> pointIds =
-        vtkDIYGhostUtilities::ComputeOutputInterfacePointIds(block, gid, output);
-
-      for (vtkIdType i = 0; i < pointIds->GetNumberOfIds(); ++i)
-      {
-        vtkIdType pointId = pointIds->GetId(i);
-        outputPointData->SetTuple(pointId, i, pointData);
-        ghostPointArray->SetValue(pointId, vtkDataSetAttributes::PointGhostTypes::DUPLICATEPOINT);
-      }
-    }
+    vtkDIYGhostUtilities::InitializeGhostCellArray(block, output);
+    vtkDIYGhostUtilities::InitializeGhostPointArray(block, output);
   }
+}
+
+//----------------------------------------------------------------------------
+template <class DataSetT>
+void vtkDIYGhostUtilities::InitializeGhostCellArray(
+  typename DataSetTypeToBlockTypeConverter<DataSetT>::BlockType* block, DataSetT* output)
+{
+  vtkSmartPointer<vtkUnsignedCharArray>& ghostCellArray = block->GhostCellArray;
+  ghostCellArray = vtkArrayDownCast<vtkUnsignedCharArray>(
+    output->GetGhostArray(vtkDataObject::FIELD_ASSOCIATION_CELLS));
+  if (!ghostCellArray)
+  {
+    ghostCellArray = vtkSmartPointer<vtkUnsignedCharArray>::New();
+    ghostCellArray->SetName(vtkDataSetAttributes::GhostArrayName());
+    ghostCellArray->SetNumberOfComponents(1);
+    ghostCellArray->SetNumberOfValues(output->GetNumberOfCells());
+  }
+  ghostCellArray->Fill(0);
+}
+
+//----------------------------------------------------------------------------
+template <class DataSetT>
+void vtkDIYGhostUtilities::InitializeGhostPointArray(
+  typename DataSetTypeToBlockTypeConverter<DataSetT>::BlockType* block, DataSetT* output)
+{
+  vtkSmartPointer<vtkUnsignedCharArray>& ghostPointArray = block->GhostPointArray;
+  ghostPointArray = vtkArrayDownCast<vtkUnsignedCharArray>(
+    output->GetGhostArray(vtkDataObject::FIELD_ASSOCIATION_POINTS));
+  if (!ghostPointArray)
+  {
+    ghostPointArray = vtkSmartPointer<vtkUnsignedCharArray>::New();
+    ghostPointArray->SetName(vtkDataSetAttributes::GhostArrayName());
+    ghostPointArray->SetNumberOfComponents(1);
+    ghostPointArray->SetNumberOfValues(output->GetNumberOfPoints());
+  }
+  ghostPointArray->Fill(0);
 }
 
 //----------------------------------------------------------------------------
@@ -220,30 +261,30 @@ void vtkDIYGhostUtilities::FillDuplicateGhosts(const diy::Master& master,
  */
 template <class DataSetT>
 int vtkDIYGhostUtilities::GenerateGhostCells(std::vector<DataSetT*>& inputs,
-  std::vector<DataSetT*>& outputs, int inputGhostLevels, int outputGhostLevels,
-  vtkMultiProcessController* controller)
+  std::vector<DataSetT*>& outputs, int outputGhostLevels, vtkMultiProcessController* controller)
 {
+  static_assert((std::is_base_of<vtkImageData, DataSetT>::value ||
+                  std::is_base_of<vtkRectilinearGrid, DataSetT>::value ||
+                  std::is_base_of<vtkStructuredGrid, DataSetT>::value ||
+                  std::is_base_of<vtkUnstructuredGrid, DataSetT>::value ||
+                  std::is_base_of<vtkPolyData, DataSetT>::value),
+    "Input data set type is not supported.");
+
   using BlockType = typename DataSetTypeToBlockTypeConverter<DataSetT>::BlockType;
 
   const int size = static_cast<int>(inputs.size());
-  if (!size)
-  {
-    return 1;
-  }
   if (size != static_cast<int>(outputs.size()))
   {
     vtkLog(ERROR, "inputs and outputs have different sizes for " << inputs[0]->GetClassName());
     return 0;
   }
 
-  std::string logMessage =
-    std::string("Generating ghosts for ") + std::string(inputs[0]->GetClassName());
+  std::string logMessage = size
+    ? std::string("Generating ghosts for ") + std::string(outputs[0]->GetClassName())
+    : std::string("No ghosts to generate for empty rank");
   vtkLogStartScope(TRACE, logMessage.c_str());
 
-  for (int i = 0; i < size; ++i)
-  {
-    outputs[i]->CopyStructure(inputs[i]);
-  }
+  CloneGeometricStructures(inputs, outputs);
 
   vtkLogStartScope(TRACE, "Instantiating diy communicator");
   diy::mpi::communicator comm = vtkDIYUtilities::GetCommunicator(controller);
@@ -259,47 +300,77 @@ int vtkDIYGhostUtilities::GenerateGhostCells(std::vector<DataSetT*>& inputs,
   vtkDIYExplicitAssigner assigner(comm, size);
   vtkLogEndScope("Instantiating assigner");
 
+  if (!size)
+  {
+    // In such instance, we can just terminate. We are empty an finished communicating with other
+    // ranks.
+    vtkLogEndScope(logMessage.c_str());
+    return 1;
+  }
+
   vtkLogStartScope(TRACE, "Decomposing master");
   diy::RegularDecomposer<diy::DiscreteBounds> decomposer(
-    /*dim*/ 1, diy::interval(0, comm.size() - 1), comm.size());
+    /*dim*/ 1, diy::interval(0, assigner.nblocks() - 1), assigner.nblocks());
   decomposer.decompose(comm.rank(), assigner, master);
   vtkLogEndScope("Decomposing master");
 
+  // At this step, we gather data from the inputs and store it inside the local blocks
+  // so we don't have to carry extra parameters later.
+  vtkLogStartScope(TRACE, "Setup block self information.");
+  vtkDIYGhostUtilities::InitializeBlocks(master, inputs);
+  vtkLogEndScope("Setup block self information.");
+
+  vtkLogStartScope(TRACE, "Exchanging bounding boxes");
+  vtkDIYGhostUtilities::ExchangeBoundingBoxes(master, assigner, inputs);
+  vtkLogEndScope("Exchanging bounding boxes");
+
+  // We compute a temporary link map that weeds out data sets that do not have
+  // overlapping bounding boxes.
+  vtkLogStartScope(TRACE, "Computing temporary link map using bounding boxes.");
+  LinkMap temporaryLinkMap =
+    vtkDIYGhostUtilities::ComputeLinkMapUsingBoundingBoxes<BlockType>(master);
+  vtkLogEndScope("Computing temporary link map using bounding boxes.");
+
+  // We link our blocks using the temporary link map
+  vtkLogStartScope(TRACE, "Relinking blocks using temporary link map");
+  vtkDIYUtilities::Link(master, assigner, temporaryLinkMap);
+  vtkLogEndScope("Relinking blocks using temporary link map");
+
+  // Here, we exchange structural information between blocks that will be used to
+  // determine if blocks are actually adjacent or not.
   vtkLogStartScope(TRACE, "Exchanging block structures");
-  vtkDIYGhostUtilities::ExchangeBlockStructures(master, assigner, inputs, inputGhostLevels);
+  vtkDIYGhostUtilities::ExchangeBlockStructures(master, inputs);
   vtkLogEndScope("Exchanging block structures");
 
+  // The structural information that has been exchanged is used to compute
+  // the final link map, mapping blocks that will actually exchange ghosts.
   vtkLogStartScope(TRACE, "Creating link map between connected blocks");
-  LinkMap linkMap = vtkDIYGhostUtilities::ComputeLinkMapAndAllocateGhosts(
-    master, inputs, outputs, outputGhostLevels);
+  LinkMap linkMap = vtkDIYGhostUtilities::ComputeLinkMap(master, inputs, outputGhostLevels);
   vtkLogEndScope("Creating link map between connected blocks");
 
   vtkLogStartScope(TRACE, "Relinking blocks using link map");
-  vtkDIYUtilities::Link<BlockType>(master, assigner, linkMap);
+  vtkDIYUtilities::Link(master, assigner, linkMap);
   vtkLogEndScope("Relinking blocks using link map");
 
   vtkLogStartScope(TRACE, "Exchanging ghost data between blocks");
   vtkDIYGhostUtilities::ExchangeGhosts(master, inputs);
   vtkLogEndScope("Exchanging ghost data between blocks");
 
-  std::vector<vtkSmartPointer<vtkUnsignedCharArray>> ghostCellArrays;
-  std::vector<vtkSmartPointer<vtkUnsignedCharArray>> ghostPointArrays;
+  vtkLogStartScope(TRACE, "Allocating ghosts in outputs");
+  vtkDIYGhostUtilities::DeepCopyInputsAndAllocateGhosts(master, inputs, outputs);
+  vtkLogEndScope("Allocating ghosts in outputs");
 
   vtkLogStartScope(TRACE, "Initializing ghost arrays in outputs");
-  vtkDIYGhostUtilities::InitializeGhostArrays(outputs, ghostCellArrays, ghostPointArrays);
+  vtkDIYGhostUtilities::InitializeGhostArrays(master, outputs);
   vtkLogEndScope("Initializing ghost arrays in outputs");
 
   vtkLogStartScope(TRACE, "Filling local ghosts with received data from other blocks");
-  vtkDIYGhostUtilities::FillGhostArrays(master, outputs, ghostCellArrays, ghostPointArrays);
+  vtkDIYGhostUtilities::FillGhostArrays(master, outputs);
   vtkLogEndScope("Filling local ghosts with received data from other blocks");
 
-  for (int localId = 0; localId < static_cast<int>(outputs.size()); ++localId)
-  {
-    DataSetT*& output = outputs[localId];
-    output->GetCellData()->AddArray(ghostCellArrays[localId]);
-    output->GetPointData()->AddArray(ghostPointArrays[localId]);
-    output->FastDelete();
-  }
+  vtkLogStartScope(TRACE, "Adding ghost arrays to point and / or cell data");
+  vtkDIYGhostUtilities::AddGhostArrays(master, outputs);
+  vtkLogEndScope("Adding ghost arrays to point and / or cell data");
 
   vtkLogEndScope(logMessage.c_str());
 

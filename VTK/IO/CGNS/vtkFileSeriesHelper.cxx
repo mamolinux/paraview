@@ -70,7 +70,7 @@ vtkFileSeriesHelper::vtkTimeInformation::vtkTimeInformation(vtkInformation* info
   {
     this->TimeStepsValid = true;
     this->TimeSteps.resize(info->Length(vtkStreamingDemandDrivenPipeline::TIME_STEPS()));
-    if (this->TimeSteps.size() > 0)
+    if (!this->TimeSteps.empty())
     {
       info->Get(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), &this->TimeSteps[0]);
     }
@@ -127,7 +127,7 @@ namespace vtkFileSeriesHelperNS
 {
 int GetTimeStepIndex(const double time, const double* timesteps, int num_timesteps)
 {
-  if (timesteps == NULL || num_timesteps <= 0)
+  if (timesteps == nullptr || num_timesteps <= 0)
   {
     return -1;
   }
@@ -148,12 +148,9 @@ vtkStandardNewMacro(vtkFileSeriesHelper);
 vtkCxxSetObjectMacro(vtkFileSeriesHelper, Controller, vtkMultiProcessController);
 //----------------------------------------------------------------------------
 vtkFileSeriesHelper::vtkFileSeriesHelper()
-  : Controller(NULL)
-  , FileNames()
+  : Controller(nullptr)
   , IgnoreReaderTime(false)
   , PartitionedFiles(false)
-  , Information()
-  , AggregatedTimeSteps()
   , AggregatedTimeRangeValid(false)
   , AggregatedTimeRange(0, 0)
 {
@@ -163,13 +160,13 @@ vtkFileSeriesHelper::vtkFileSeriesHelper()
 //----------------------------------------------------------------------------
 vtkFileSeriesHelper::~vtkFileSeriesHelper()
 {
-  this->SetController(NULL);
+  this->SetController(nullptr);
 }
 
 //----------------------------------------------------------------------------
 void vtkFileSeriesHelper::RemoveAllFileNames()
 {
-  if (this->FileNames.size() > 0)
+  if (!this->FileNames.empty())
   {
     this->FileNames.clear();
     this->Modified();
@@ -179,7 +176,7 @@ void vtkFileSeriesHelper::RemoveAllFileNames()
 //----------------------------------------------------------------------------
 void vtkFileSeriesHelper::AddFileName(const char* fname)
 {
-  if (fname != NULL && fname[0] != '\0')
+  if (fname != nullptr && fname[0] != '\0')
   {
     const std::string fname_str(fname);
     if (std::find(this->FileNames.begin(), this->FileNames.end(), fname_str) ==
@@ -204,7 +201,7 @@ void vtkFileSeriesHelper::SetFileNames(const std::vector<std::string>& filenames
 //----------------------------------------------------------------------------
 bool vtkFileSeriesHelper::ReadMetaFile(const char* metafilename)
 {
-  if (metafilename == NULL || metafilename[0] == '\0')
+  if (metafilename == nullptr || metafilename[0] == '\0')
   {
     // vtkErrorMacro("Invalid 'metafilename' passed to `ReadMetaFile`.");
     return false;
@@ -273,14 +270,14 @@ bool vtkFileSeriesHelper::UpdateInformation(
   this->AggregatedTimeRangeValid = false;
   this->AggregatedTimeRange = std::pair<double, double>(0, 0);
 
-  if (this->FileNames.size() == 0)
+  if (this->FileNames.empty())
   {
     // Having no files is not an error since the internal reader may have the
     // filename optional.
     return true;
   }
 
-  if (this->Controller == NULL || this->Controller->GetLocalProcessId() == 0)
+  if (this->Controller == nullptr || this->Controller->GetLocalProcessId() == 0)
   {
     // Update information about timesteps.
     bool ignoreReaderTime = this->IgnoreReaderTime;
@@ -307,7 +304,7 @@ bool vtkFileSeriesHelper::UpdateInformation(
     {
       for (size_t cc = 0; cc < this->FileNames.size(); ++cc)
       {
-        this->Information.push_back(vtkTimeInformation(static_cast<double>(cc)));
+        this->Information.emplace_back(static_cast<double>(cc));
       }
     }
     else
@@ -377,7 +374,7 @@ bool vtkFileSeriesHelper::UpdateInformation(
 //----------------------------------------------------------------------------
 void vtkFileSeriesHelper::Broadcast(int srcRank)
 {
-  if (this->Controller == NULL || this->Controller->GetNumberOfProcesses() <= 1)
+  if (this->Controller == nullptr || this->Controller->GetNumberOfProcesses() <= 1)
   {
     return;
   }
@@ -419,7 +416,7 @@ void vtkFileSeriesHelper::FillTimeInformation(vtkInformation* info) const
   {
     info->Remove(vtkStreamingDemandDrivenPipeline::TIME_RANGE());
   }
-  if (this->AggregatedTimeSteps.size() > 0)
+  if (!this->AggregatedTimeSteps.empty())
   {
     info->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), &this->AggregatedTimeSteps[0],
       static_cast<int>(this->AggregatedTimeSteps.size()));
@@ -444,7 +441,7 @@ std::vector<std::string> vtkFileSeriesHelper::GetActiveFiles(vtkInformation* out
   if (hasTime)
   {
     // let's clamp the time to available timesteps.
-    if (this->AggregatedTimeSteps.size() > 0)
+    if (!this->AggregatedTimeSteps.empty())
     {
       tindex = vtkFileSeriesHelperNS::GetTimeStepIndex(
         time, &this->AggregatedTimeSteps[0], static_cast<int>(this->AggregatedTimeSteps.size()));

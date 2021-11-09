@@ -12,6 +12,10 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
+
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkPConnectivityFilter.h"
 
 #include "vtkAOSDataArrayTemplate.h"
@@ -412,9 +416,9 @@ void ExchangeNumberOfPointsToSend(vtkMPIController* subController,
 
 vtkStandardNewMacro(vtkPConnectivityFilter);
 
-vtkPConnectivityFilter::vtkPConnectivityFilter() {}
+vtkPConnectivityFilter::vtkPConnectivityFilter() = default;
 
-vtkPConnectivityFilter::~vtkPConnectivityFilter() {}
+vtkPConnectivityFilter::~vtkPConnectivityFilter() = default;
 
 int vtkPConnectivityFilter::RequestData(
   vtkInformation* request, vtkInformationVector** inputVector, vtkInformationVector* outputVector)
@@ -861,7 +865,9 @@ int vtkPConnectivityFilter::RequestData(
     // Now extract only the cells that have the desired id.
     vtkNew<vtkThreshold> thresholder;
     thresholder->SetInputData(output);
-    thresholder->ThresholdBetween(threshold, threshold);
+    thresholder->SetThresholdFunction(vtkThreshold::THRESHOLD_BETWEEN);
+    thresholder->SetLowerThreshold(threshold);
+    thresholder->SetUpperThreshold(threshold);
     thresholder->SetInputArrayToProcess(
       0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_CELLS, "RegionId");
     thresholder->Update();

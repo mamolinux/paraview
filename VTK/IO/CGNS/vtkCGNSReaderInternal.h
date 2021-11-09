@@ -41,7 +41,12 @@
 #include "vtkMultiProcessController.h"
 #include "vtkNew.h"
 #include "vtkPoints.h"
+
+// .clang-format off
 #include "vtk_cgns.h"
+#include VTK_CGNS(cgnslib.h)
+#include VTK_CGNS(cgns_io.h)
+// .clang-format on
 
 namespace CGNSRead
 {
@@ -284,7 +289,7 @@ public:
 
 //==============================================================================
 
-//@{
+///@{
 /**
  * Helpers to encapsulate all logic to read various nodes (zones, bc patches
  * etc.).
@@ -295,7 +300,7 @@ bool ReadGridForZone(
 bool ReadPatchesForBase(vtkCGNSReader* reader, const BaseInformation&);
 bool ReadPatch(vtkCGNSReader* reader, const BaseInformation&, const ZoneInformation& zoneInfo,
   const std::string& patchFamilyname);
-//@}
+///@}
 
 //==============================================================================
 class vtkCGNSMetaData
@@ -329,13 +334,13 @@ public:
 
   void Broadcast(vtkMultiProcessController* controller, int rank);
 
-  //@{
+  ///@{
   /**
    * Constructor/Destructor
    */
   vtkCGNSMetaData() = default;
   ~vtkCGNSMetaData() = default;
-  //@}
+  ///@}
 
 private:
   vtkCGNSMetaData(const vtkCGNSMetaData&) = delete;
