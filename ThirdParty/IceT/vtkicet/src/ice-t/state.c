@@ -28,6 +28,7 @@
 struct IceTStateValue {
     IceTEnum type;
     IceTSizeType num_entries;
+    IceTSizeType buffer_size;
     void *data;
     IceTTimeStamp mod_time;
 };
@@ -56,8 +57,8 @@ IceTState icetStateCreate(void)
 
     state = (IceTState)malloc(sizeof(struct IceTStateValue) * ICET_STATE_SIZE);
     if (state == NULL) {
-        icetRaiseError("Could not allocate memory for state.",
-                       ICET_OUT_OF_MEMORY);
+        icetRaiseError(ICET_OUT_OF_MEMORY,
+                       "Could not allocate memory for state.");
         return NULL;
     }
 
@@ -121,6 +122,8 @@ void icetStateSetDefaults(void)
     IceTInt *int_array;
     int i;
     int comm_size, comm_rank;
+#define ENV_BUFFER_LEN 128
+    char env_buffer[128];
 
     icetDiagnostics(ICET_DIAG_ALL_NODES | ICET_DIAG_WARNINGS);
 
@@ -156,28 +159,28 @@ void icetStateSetDefaults(void)
     icetStateSetInteger(ICET_DATA_REPLICATION_GROUP_SIZE, 1);
     icetStateSetInteger(ICET_FRAME_COUNT, 0);
 
-    if (getenv("ICET_MAGIC_K") != NULL) {
-        IceTInt magic_k = atoi(getenv("ICET_MAGIC_K"));
+    if (icetGetEnv("ICET_MAGIC_K", env_buffer, ENV_BUFFER_LEN)) {
+        IceTInt magic_k = atoi(env_buffer);
         if (magic_k > 1) {
             icetStateSetInteger(ICET_MAGIC_K, magic_k);
         } else {
-            icetRaiseError("Environment varible ICET_MAGIC_K must be set"
-                           " to an integer greater than 1.",
-                           ICET_INVALID_VALUE);
+            icetRaiseError(ICET_INVALID_VALUE,
+                           "Environment varible ICET_MAGIC_K must be set"
+                           " to an integer greater than 1.");
             icetStateSetInteger(ICET_MAGIC_K, ICET_MAGIC_K_DEFAULT);
         }
     } else {
         icetStateSetInteger(ICET_MAGIC_K, ICET_MAGIC_K_DEFAULT);
     }
 
-    if (getenv("ICET_MAX_IMAGE_SPLIT") != NULL) {
-        IceTInt max_image_split = atoi(getenv("ICET_MAX_IMAGE_SPLIT"));
+    if (icetGetEnv("ICET_MAX_IMAGE_SPLIT", env_buffer, ENV_BUFFER_LEN)) {
+        IceTInt max_image_split = atoi(env_buffer);
         if (max_image_split > 0) {
             icetStateSetInteger(ICET_MAX_IMAGE_SPLIT, max_image_split);
         } else {
-            icetRaiseError("Environment variable ICET_MAX_IMAGE_SPLIT must be"
-                           " set to an integer greater than 0.",
-                           ICET_INVALID_VALUE);
+            icetRaiseError(ICET_INVALID_VALUE,
+                           "Environment variable ICET_MAX_IMAGE_SPLIT must be"
+                           " set to an integer greater than 0.");
             icetStateSetInteger(ICET_MAX_IMAGE_SPLIT,
                                 ICET_MAX_IMAGE_SPLIT_DEFAULT);
         }
@@ -194,9 +197,9 @@ void icetStateSetDefaults(void)
     icetEnable(ICET_COMPOSITE_ONE_BUFFER);
     icetEnable(ICET_INTERLACE_IMAGES);
     icetEnable(ICET_COLLECT_IMAGES);
+    icetDisable(ICET_RENDER_EMPTY_IMAGES);
 
     icetStateSetBoolean(ICET_IS_DRAWING_FRAME, 0);
-    icetStateSetBoolean(ICET_RENDER_BUFFER_SIZE, 0);
 
     icetStateSetInteger(ICET_VALID_PIXELS_TILE, -1);
     icetStateSetInteger(ICET_VALID_PIXELS_OFFSET, 0);
@@ -308,16 +311,14 @@ IceTTimeStamp icetStateGetTime(IceTEnum pname)
           break;                                                               \
       case ICET_NULL:                                                          \
           {                                                                    \
-              char msg[256];                                                   \
-              sprintf(msg, "No such parameter, 0x%x.", (int)pname);            \
-              icetRaiseError(msg, ICET_INVALID_ENUM);                          \
+              icetRaiseError(ICET_INVALID_ENUM,                                \
+              "No such parameter, 0x%x.", (int)pname);                         \
           }                                                                    \
           break;                                                               \
       default:                                                                 \
           {                                                                    \
-              char msg[256];                                                   \
-              sprintf(msg, "Could not cast value for 0x%x.", (int)pname);      \
-              icetRaiseError(msg, ICET_BAD_CAST);                              \
+              icetRaiseError(ICET_BAD_CAST,                                    \
+                             "Could not cast value for 0x%x.", (int)pname);    \
           }                                                                    \
     }
 
@@ -356,8 +357,8 @@ void icetGetEnumv(IceTEnum pname, IceTEnum *params)
     int i;
     stateCheck(pname, icetGetState());
     if ((value->type == ICET_FLOAT) || (value->type == ICET_DOUBLE)) {
-        icetRaiseError("Floating point values cannot be enumerations.",
-                       ICET_BAD_CAST);
+        icetRaiseError(ICET_BAD_CAST,
+                       "Floating point values cannot be enumerations.");
     }
     copyArray(IceTEnum, params, value->type, value->data, value->num_entries);
 }
@@ -367,8 +368,8 @@ void icetGetBitFieldv(IceTEnum pname, IceTBitField *params)
     int i;
     stateCheck(pname, icetGetState());
     if ((value->type == ICET_FLOAT) || (value->type == ICET_DOUBLE)) {
-        icetRaiseError("Floating point values cannot be enumerations.",
-                       ICET_BAD_CAST);
+        icetRaiseError(ICET_BAD_CAST,
+                       "Floating point values cannot be enumerations.");
     }
     copyArray(IceTBitField, params, value->type,
               value->data, value->num_entries);
@@ -380,14 +381,12 @@ void icetGetPointerv(IceTEnum pname, IceTVoid **params)
     int i;
     stateCheck(pname, icetGetState());
     if (value->type == ICET_NULL) {
-        char msg[256];
-        sprintf(msg, "No such parameter, 0x%x.", (int)pname);
-        icetRaiseError(msg, ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM,
+                       "No such parameter, 0x%x.", (int)pname);
     }
     if (value->type != ICET_POINTER) {
-        char msg[256];
-        sprintf(msg, "Could not cast value for 0x%x.", (int)pname);
-        icetRaiseError(msg, ICET_BAD_CAST);
+        icetRaiseError(ICET_BAD_CAST,
+                       "Could not cast value for 0x%x.", (int)pname);
     }
     copyArrayGivenCType(IceTVoid *, params, IceTVoid *,
                         value->data, value->num_entries);
@@ -396,7 +395,8 @@ void icetGetPointerv(IceTEnum pname, IceTVoid **params)
 void icetEnable(IceTEnum pname)
 {
     if ((pname < ICET_STATE_ENABLE_START) || (pname >= ICET_STATE_ENABLE_END)) {
-        icetRaiseError("Bad value to icetEnable", ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Bad value to icetEnable 0x%X", pname);
         return;
     }
     icetStateSetBoolean(pname, ICET_TRUE);
@@ -405,7 +405,8 @@ void icetEnable(IceTEnum pname)
 void icetDisable(IceTEnum pname)
 {
     if ((pname < ICET_STATE_ENABLE_START) || (pname >= ICET_STATE_ENABLE_END)) {
-        icetRaiseError("Bad value to icetDisable", ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Bad value to icetDisable 0x%X", pname);
         return;
     }
     icetStateSetBoolean(pname, ICET_FALSE);
@@ -416,7 +417,8 @@ IceTBoolean icetIsEnabled(IceTEnum pname)
     IceTBoolean isEnabled;
 
     if ((pname < ICET_STATE_ENABLE_START) || (pname >= ICET_STATE_ENABLE_END)) {
-        icetRaiseError("Bad value to icetIsEnabled", ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Bad value to icetIsEnabled 0x%X", pname);
         return ICET_FALSE;
     }
     icetGetBooleanv(pname, &isEnabled);
@@ -450,58 +452,56 @@ static const IceTByte g_post_padding[STATE_PADDING_SIZE] = {
 static void stateCheck(IceTEnum pname, const IceTState state)
 {
     if (state[pname].type != ICET_NULL) {
-        if (state[pname].num_entries > 0) {
+        if (state[pname].buffer_size > 0) {
             IceTSizeType i;
             IceTByte *padding;
             padding = STATE_DATA_PRE_PADDING(pname, state);
             for (i = 0; i < STATE_PADDING_SIZE; i++) {
                 if (padding[i] != g_pre_padding[i]) {
-                    char message[256];
-                    sprintf(message,
-                            "Lower buffer overrun detected in "
-                            " state variable 0x%X",
-                            pname);
-                    icetRaiseError(message, ICET_SANITY_CHECK_FAIL);
+                    icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                                   "Lower buffer overrun detected in "
+                                   " state variable 0x%X",
+                                   pname);
                 }
             }
             padding = STATE_DATA_POST_PADDING(pname, state);
             for (i = 0; i < STATE_PADDING_SIZE; i++) {
                 if (padding[i] != g_post_padding[i]) {
-                    char message[256];
-                    sprintf(message,
-                            "Upper buffer overrun detected in "
-                            " state variable 0x%X",
-                            pname);
-                    icetRaiseError(message, ICET_SANITY_CHECK_FAIL);
+                    icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                                   "Upper buffer overrun detected in "
+                                   " state variable 0x%X",
+                                   pname);
                 }
             }
         } else {
             if (state[pname].data != NULL) {
-                char message[256];
-                sprintf(message,
-                        "State variable 0x%X has zero entries but"
+                icetRaiseError(
+                        ICET_SANITY_CHECK_FAIL,
+                        "State variable 0x%X has zero sized buffer but"
                         " non-null pointer.",
                         pname);
-                icetRaiseError(message, ICET_SANITY_CHECK_FAIL);
             }
         }
     } else { /* state[pname].type == ICET_NULL */
         if (state[pname].data != NULL) {
-            char message[256];
-            sprintf(message,
-                    "State variable 0x%X has ICET_NULL type but"
-                    " non-null pointer.",
-                    pname);
-            icetRaiseError(message, ICET_SANITY_CHECK_FAIL);
+            icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                           "State variable 0x%X has ICET_NULL type but"
+                           " non-null pointer.",
+                           pname);
         }
         if (state[pname].num_entries != 0) {
-            char message[256];
-            sprintf(message,
-                    "State variable 0x%X has ICET_NULL type but"
-                    " also has %d entries (!= 0).",
-                    pname,
-                    (int)state[pname].num_entries);
-            icetRaiseError(message, ICET_SANITY_CHECK_FAIL);
+            icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                           "State variable 0x%X has ICET_NULL type but"
+                           " also has %d entries (!= 0).",
+                           pname,
+                           (int)state[pname].num_entries);
+        }
+        if (state[pname].buffer_size != 0) {
+            icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                           "State variable 0x%X has ICET_NULL type but"
+                           " also has a buffer of size %d (!= 0).",
+                           pname,
+                           (int)state[pname].buffer_size);
         }
     }
 }
@@ -517,32 +517,43 @@ static IceTVoid *stateAllocate(IceTEnum pname,
                                IceTEnum type,
                                IceTState state)
 {
-    IceTVoid *buffer;
-
     stateCheck(pname, state);
+
+    if (num_entries < 0) {
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Asked to allocate buffer of negative size");
+    }
 
     if (   (num_entries == state[pname].num_entries)
         && (type == state[pname].type) ) {
-        /* Return the current buffer. */
+        /* Current buffer already configured correctly. */
         state[pname].mod_time = icetGetTimeStamp();
-        buffer = state[pname].data;
-    } else if (num_entries > 0) {
-        stateFree(pname, state);
-        /* Create a new buffer. */
-        buffer = malloc(STATE_DATA_ALLOCATE(type, num_entries));
-        if (buffer == NULL) {
-            icetRaiseError("Could not allocate memory for state variable.",
-                           ICET_OUT_OF_MEMORY);
-            return NULL;
-        }
+    } else if ((num_entries > 0) || (state[pname].buffer_size > 0)) {
+        IceTSizeType buffer_size = STATE_DATA_ALLOCATE(type, num_entries);
+        if (buffer_size < state[pname].buffer_size) {
+            /* Reuse larger buffer. */
+            stateCheck(pname, state);
+        } else {
+            /* Create a new buffer. */
+            IceTVoid *buffer;
+
+            stateFree(pname, state);
+            buffer = malloc(STATE_DATA_ALLOCATE(type, num_entries));
+            if (buffer == NULL) {
+                icetRaiseError(ICET_OUT_OF_MEMORY,
+                               "Could not allocate memory for state variable.");
+                return NULL;
+            }
 #ifdef ICET_STATE_CHECK_MEM
-        /* Skip past padding. */
-        buffer = (IceTByte *)buffer + STATE_PADDING_SIZE;
+            /* Skip past padding. */
+            buffer = (IceTByte *)buffer + STATE_PADDING_SIZE;
 #endif
+            state[pname].buffer_size = buffer_size;
+            state[pname].data = buffer;
+        }
 
         state[pname].type = type;
         state[pname].num_entries = num_entries;
-        state[pname].data = buffer;
         state[pname].mod_time = icetGetTimeStamp();
 
 #ifdef ICET_STATE_CHECK_MEM
@@ -561,25 +572,24 @@ static IceTVoid *stateAllocate(IceTEnum pname,
         }
 #endif
     } else { /* num_entries <= 0 */
-        buffer = NULL;
-
         state[pname].type = type;
         state[pname].num_entries = 0;
-        state[pname].data = buffer;
+        state[pname].buffer_size = 0;
+        state[pname].data = NULL;
         state[pname].mod_time = icetGetTimeStamp();
     }
 
 #ifdef ICET_STATE_CHECK_MEM
-    memset(buffer, 0xDC, STATE_DATA_WIDTH(type, num_entries));
+    memset(state[pname].data, 0xDC, STATE_DATA_WIDTH(type, num_entries));
 #endif
-    return buffer;
+    return state[pname].data;
 }
 
 static void stateFree(IceTEnum pname, IceTState state)
 {
     stateCheck(pname, state);
 
-    if ((state[pname].type != ICET_NULL) && (state[pname].num_entries > 0)) {
+    if ((state[pname].type != ICET_NULL) && (state[pname].buffer_size > 0)) {
 #ifdef ICET_STATE_CHECK_MEM
         free(STATE_DATA_PRE_PADDING(pname, state));
 #else
@@ -587,6 +597,7 @@ static void stateFree(IceTEnum pname, IceTState state)
 #endif
         state[pname].type = ICET_NULL;
         state[pname].num_entries = 0;
+        state[pname].buffer_size = 0;
         state[pname].data = NULL;
         state[pname].mod_time = 0;
     }
@@ -612,9 +623,10 @@ static void *icetUnsafeStateGet(IceTEnum pname, IceTEnum type)
     stateCheck(pname, icetGetState());
 
     if (icetGetState()[pname].type != type) {
-	icetRaiseError("Mismatched types in unsafe state get.",
-		       ICET_SANITY_CHECK_FAIL);
-	return NULL;
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Mismatched types in unsafe state get (0x%X != 0x%x).",
+                       icetGetState()[pname].type, type);
+        return NULL;
     }
     return icetGetState()[pname].data;
 }
@@ -638,6 +650,10 @@ const IceTBoolean *icetUnsafeStateGetBoolean(IceTEnum pname)
 const IceTVoid **icetUnsafeStateGetPointer(IceTEnum pname)
 {
     return icetUnsafeStateGet(pname, ICET_POINTER);
+}
+const IceTVoid *icetUnsafeStateGetBuffer(IceTEnum pname)
+{
+    return icetUnsafeStateGet(pname, ICET_VOID);
 }
 
 IceTDouble *icetStateAllocateDouble(IceTEnum pname, IceTSizeType num_entries)
@@ -663,24 +679,14 @@ IceTVoid **icetStateAllocatePointer(IceTEnum pname, IceTSizeType num_entries)
 
 IceTVoid *icetGetStateBuffer(IceTEnum pname, IceTSizeType num_bytes)
 {
-    if (   (icetStateGetType(pname) == ICET_VOID)
-        && (icetStateGetNumEntries(pname) >= num_bytes) ) {
-      /* A big enough buffer is already allocated. */
-        IceTVoid *buffer = icetUnsafeStateGet(pname, ICET_VOID);
-#ifdef ICET_STATE_CHECK_MEM
-        memset(buffer, 0xDC, num_bytes);
-#endif
-        return buffer;
-    }
-
   /* Check to make sure this state variable has not been used for anything
    * besides a buffer. */
     if (   (icetStateGetType(pname) != ICET_VOID)
         && (icetStateGetType(pname) != ICET_NULL) ) {
-        icetRaiseWarning("A non-buffer state variable is being reallocated as"
+        icetRaiseWarning(ICET_SANITY_CHECK_FAIL,
+                         "A non-buffer state variable is being reallocated as"
                          " a state variable.  This is probably indicative of"
-                         " mixing up state variables.",
-                         ICET_SANITY_CHECK_FAIL);
+                         " mixing up state variables.");
     }
 
     return stateAllocate(pname, num_bytes, ICET_VOID, icetGetState());

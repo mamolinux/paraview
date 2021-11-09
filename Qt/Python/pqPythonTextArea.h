@@ -163,7 +163,7 @@ public:
    */
   QString getLinkedName() const { return this->TextLinker.getSecondObjectName(); }
 
-signals:
+Q_SIGNALS:
   /**
    * @brief Triggered when the current text
    * buffer is erased
@@ -181,13 +181,6 @@ signals:
    * saves of the current buffer.
    */
   void fileSaved(const QString&);
-
-  /**
-   * @brief Triggers after a successful
-   * copy of the current buffer to a new
-   * file.
-   */
-  void fileSavedAsMacro(const QString&);
 
   /**
    * @brief Emitted when the buffer content

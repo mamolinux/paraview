@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef _pqSelectReaderDialog_h
-#define _pqSelectReaderDialog_h
+#ifndef pqSelectReaderDialog_h
+#define pqSelectReaderDialog_h
 
 #include "pqComponentsModule.h"
 #include <QDialog>
@@ -69,6 +69,11 @@ public:
    * get the group for the chosen reader.
    */
   QString getGroup() const;
+
+  /**
+   * Check if the user clicked the "Set reader as default" button
+   */
+  bool isSetAsDefault() const;
 
 protected:
   class pqInternal;

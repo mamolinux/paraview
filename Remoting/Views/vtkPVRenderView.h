@@ -177,6 +177,17 @@ public:
   void ResetCameraScreenSpace(double bounds[6]);
   //@}
 
+  //@{
+  /**
+   * Compute and reduce the visible bounds of the provided
+   * representation. Uses LastRepresentationVisibleBounds
+   * to store the result until the next call.
+   * \note CallOnAllProcesses
+   */
+  double* ComputeVisibleBounds(vtkPVDataRepresentation* pvrepr) VTK_SIZEHINT(6);
+  double LastRepresentationVisibleBounds[6];
+  //@}
+
   /**
    * Triggers a high-resolution render.
    * \note Can be called on processes involved in rendering i.e those returned
@@ -461,24 +472,6 @@ public:
     vtkInformation* info, vtkPVDataRepresentation* repr, vtkDataObject* piece);
   static vtkDataObject* GetCurrentStreamedPiece(
     vtkInformation* info, vtkPVDataRepresentation* repr);
-  //@}
-
-  //@{
-  /**
-   * As of ParaView 5.9, these methods are replaced by
-   * `SetOrderedCompositingConfiguration` which provides a new mechanisms for
-   * indicating to the view how this representation participates in
-   * data-redistribution needed when ordered-compositing is being used.
-   *
-   * @deprecated ParaView 5.9.
-   */
-  VTK_LEGACY(static void MarkAsRedistributable(
-    vtkInformation* info, vtkPVDataRepresentation* repr, bool value = true, int port = 0));
-  VTK_LEGACY(static void SetOrderedCompositingInformation(vtkInformation* info,
-    vtkPVDataRepresentation* repr, vtkExtentTranslator* translator, const int whole_extents[6],
-    const double origin[3], const double spacing[3]));
-  VTK_LEGACY(
-    static void SetOrderedCompositingInformation(vtkInformation* info, const double bounds[6]));
   //@}
 
   //@{
@@ -1303,6 +1296,8 @@ private:
 
   int ForceDataDistributionMode;
   int PreviousDiscreteCameraIndex;
+  vtkSmartPointer<vtkTexture> EnvironmentalBGTexture;
+  bool UseTexturedEnvironmentalBG;
 };
 
 #endif

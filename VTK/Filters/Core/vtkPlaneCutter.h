@@ -20,7 +20,7 @@
  * vtkPlaneCutter is a specialization of the vtkCutter algorithm to cut a
  * dataset grid with a single plane. It is designed for performance and an
  * exploratory, fast workflow. It produces output polygons that result from
- * cutting the icnput dataset with the specified plane.
+ * cutting the input dataset with the specified plane.
  *
  * This algorithm is fast because it is threaded, and may build (in a
  * preprocessing step) a spatial search structure that accelerates the plane
@@ -62,10 +62,10 @@
 #ifndef vtkPlaneCutter_h
 #define vtkPlaneCutter_h
 
-#include "vtkDataSetAlgorithm.h"
+#include "vtkDataObjectAlgorithm.h"
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkSmartPointer.h"      // For SmartPointer
-#include <vector>                 // For vector
+#include <map>                    // For std::map
 
 class vtkCellArray;
 class vtkCellData;
@@ -78,7 +78,7 @@ class vtkSphereTree;
 class vtkStructuredGrid;
 class vtkUnstructuredGrid;
 
-class VTKFILTERSCORE_EXPORT vtkPlaneCutter : public vtkDataSetAlgorithm
+class VTKFILTERSCORE_EXPORT vtkPlaneCutter : public vtkDataObjectAlgorithm
 {
 public:
   ///@{
@@ -86,7 +86,7 @@ public:
    * Standard construction and print methods.
    */
   static vtkPlaneCutter* New();
-  vtkTypeMacro(vtkPlaneCutter, vtkDataSetAlgorithm);
+  vtkTypeMacro(vtkPlaneCutter, vtkDataObjectAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent) override;
   ///@}
 
@@ -163,12 +163,6 @@ public:
   vtkBooleanMacro(BuildHierarchy, bool);
   ///@}
 
-  /**
-   * See vtkAlgorithm for details.
-   */
-  vtkTypeBool ProcessRequest(
-    vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
-
 protected:
   vtkPlaneCutter();
   ~vtkPlaneCutter() override;
@@ -181,7 +175,8 @@ protected:
   bool BuildHierarchy;
 
   // Helpers
-  std::vector<vtkSmartPointer<vtkSphereTree>> SphereTrees;
+  vtkSphereTree* GetSphereTree(vtkDataSet*);
+  std::map<vtkDataSet*, vtkSmartPointer<vtkSphereTree>> SphereTrees;
 
   // Pipeline-related methods
   int RequestDataObject(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;

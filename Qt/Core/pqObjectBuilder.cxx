@@ -192,7 +192,7 @@ pqPipelineSource* pqObjectBuilder::createFilter(const QString& sm_group, const Q
     }
 
     vtkSMPropertyHelper helper(prop);
-    foreach (pqOutputPort* opPort, inputs)
+    Q_FOREACH (pqOutputPort* opPort, inputs)
     {
       helper.Add(opPort->getSource()->getProxy(), opPort->getPortNumber());
     }
@@ -294,7 +294,7 @@ pqPipelineSource* pqObjectBuilder::createReader(
     else
     {
       QList<QVariant> values;
-      foreach (QString file, files)
+      Q_FOREACH (QString file, files)
       {
         values.push_back(pqObjectBuilderGetPath(file, use_dir));
       }
@@ -372,14 +372,6 @@ pqView* pqObjectBuilder::createView(const QString& type, pqServer* server)
   }
   return view;
 }
-
-//-----------------------------------------------------------------------------
-#if !defined(VTK_LEGACY_REMOVE)
-pqView* pqObjectBuilder::createView(const QString& type, pqServer* server, bool)
-{
-  return this->createView(type, server);
-}
-#endif
 
 //-----------------------------------------------------------------------------
 void pqObjectBuilder::destroy(pqView* view)
@@ -578,14 +570,14 @@ void pqObjectBuilder::destroyLookupTables(pqServer* server)
   pqObjectBuilder* builder = pqApplicationCore::instance()->getObjectBuilder();
 
   QList<pqScalarsToColors*> luts = model->findItems<pqScalarsToColors*>(server);
-  foreach (pqScalarsToColors* lut, luts)
+  Q_FOREACH (pqScalarsToColors* lut, luts)
   {
     builder->destroy(lut);
   }
 
   QList<pqScalarBarRepresentation*> scalarbars =
     model->findItems<pqScalarBarRepresentation*>(server);
-  foreach (pqScalarBarRepresentation* sb, scalarbars)
+  Q_FOREACH (pqScalarBarRepresentation* sb, scalarbars)
   {
     builder->destroy(sb);
   }
@@ -642,7 +634,8 @@ void pqObjectBuilder::abortPendingConnections()
 }
 
 //-----------------------------------------------------------------------------
-pqServer* pqObjectBuilder::createServer(const pqServerResource& resource, int connectionTimeout)
+pqServer* pqObjectBuilder::createServer(const pqServerResource& resource, int connectionTimeout,
+  vtkNetworkAccessManager::ConnectionResult& result)
 {
   if (this->WaitingForConnection)
   {
@@ -650,6 +643,8 @@ pqServer* pqObjectBuilder::createServer(const pqServerResource& resource, int co
                    "to be established.";
     return nullptr;
   }
+
+  pqObjectBuilderNS::ContinueWaiting = true;
 
   // Create a modified version of the resource that only contains server information
   const pqServerResource server_resource = resource.schemeHostsPorts();
@@ -684,38 +679,41 @@ pqServer* pqObjectBuilder::createServer(const pqServerResource& resource, int co
   vtkIdType id = 0;
   if (server_resource.scheme() == "builtin")
   {
-    id = vtkSMSession::ConnectToSelf(connectionTimeout);
+    id = vtkSMSession::ConnectToSelf();
+    result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_SUCCESS;
   }
   else if (server_resource.scheme() == "cs")
   {
-    id = vtkSMSession::ConnectToRemote(
-      resource.host().toUtf8().data(), resource.port(11111), connectionTimeout);
+    id = vtkSMSession::ConnectToRemote(resource.host().toUtf8().data(), resource.port(11111),
+      connectionTimeout, &pqObjectBuilderNS::processEvents, result);
   }
   else if (server_resource.scheme() == "csrc")
   {
-    pqObjectBuilderNS::ContinueWaiting = true;
     id = vtkSMSession::ReverseConnectToRemote(
-      server_resource.port(11111), &pqObjectBuilderNS::processEvents);
+      server_resource.port(11111), connectionTimeout, &pqObjectBuilderNS::processEvents, result);
   }
   else if (server_resource.scheme() == "cdsrs")
   {
     id = vtkSMSession::ConnectToRemote(server_resource.dataServerHost().toUtf8().data(),
       server_resource.dataServerPort(11111), server_resource.renderServerHost().toUtf8().data(),
-      server_resource.renderServerPort(22221), connectionTimeout);
+      server_resource.renderServerPort(22221), connectionTimeout, &pqObjectBuilderNS::processEvents,
+      result);
   }
   else if (server_resource.scheme() == "cdsrsrc")
   {
-    pqObjectBuilderNS::ContinueWaiting = true;
     id = vtkSMSession::ReverseConnectToRemote(server_resource.dataServerPort(11111),
-      server_resource.renderServerPort(22221), &pqObjectBuilderNS::processEvents);
+      server_resource.renderServerPort(22221), connectionTimeout, &pqObjectBuilderNS::processEvents,
+      result);
   }
   else if (server_resource.scheme() == "catalyst")
   {
     id = vtkSMSession::ConnectToCatalyst();
+    result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_SUCCESS;
   }
   else
   {
     qCritical() << "Unknown server type: " << server_resource.scheme() << "\n";
+    result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_FAILURE;
   }
 
   pqServer* server = nullptr;
@@ -805,7 +803,7 @@ void pqObjectBuilder::destroy(pqAnimationCue* cue)
 
   QList<vtkSMProxy*> keyframes = cue->getKeyFrames();
   // unregister all the keyframes.
-  foreach (vtkSMProxy* kf, keyframes)
+  Q_FOREACH (vtkSMProxy* kf, keyframes)
   {
     pxm->UnRegisterProxy("animation", pxm->GetProxyName("animation", kf), kf);
   }

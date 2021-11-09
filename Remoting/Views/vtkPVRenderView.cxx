@@ -15,8 +15,6 @@
 =========================================================================*/
 #include "vtkPVRenderView.h"
 
-#include "vtkPVConfig.h"
-
 #include "vtk3DWidgetRepresentation.h"
 #include "vtkAbstractMapper.h"
 #include "vtkAlgorithmOutput.h"
@@ -57,6 +55,7 @@
 #include "vtkPVCameraCollection.h"
 #include "vtkPVCenterAxesActor.h"
 #include "vtkPVClientServerSynchronizedRenderers.h"
+#include "vtkPVCompositeRepresentation.h"
 #include "vtkPVDataRepresentation.h"
 #include "vtkPVGridAxes3DActor.h"
 #include "vtkPVHardwareSelector.h"
@@ -92,14 +91,13 @@
 #include "vtkTextRepresentation.h"
 #include "vtkTexture.h"
 #include "vtkTimerLog.h"
+#include "vtkToneMappingPass.h"
 #include "vtkTrackballPan.h"
 #include "vtkTrivialProducer.h"
+#include "vtkValuePass.h"
 #include "vtkVector.h"
 #include "vtkWeakPointer.h"
 #include "vtkWindowToImageFilter.h"
-
-#include "vtkToneMappingPass.h"
-#include "vtkValuePass.h"
 
 #if VTK_MODULE_ENABLE_ParaView_icet
 #include "vtkIceTSynchronizedRenderers.h"
@@ -401,6 +399,7 @@ vtkPVRenderView::vtkPVRenderView()
   this->UseRenderViewSettingsForBackground = true;
   this->Background[0] = this->Background[1] = this->Background[2] = 0.0;
   this->Background2[0] = this->Background2[1] = this->Background2[2] = 0.0;
+  this->UseTexturedEnvironmentalBG = false;
 
   auto window = this->GetRenderWindow();
   assert(window);
@@ -1089,6 +1088,45 @@ void vtkPVRenderView::SynchronizeGeometryBounds()
 }
 
 //----------------------------------------------------------------------------
+double* vtkPVRenderView::ComputeVisibleBounds(vtkPVDataRepresentation* pvrepr)
+{
+  // Reset RepresentationVisibleBounds
+  vtkBoundingBox bbox(-1, 1, -1, 1, -1, 1);
+  bbox.GetBounds(this->LastRepresentationVisibleBounds);
+
+  // Get the active representation from composite repr if any
+  auto compRepr = vtkPVCompositeRepresentation::SafeDownCast(pvrepr);
+  if (compRepr)
+  {
+    pvrepr = compRepr->GetActiveRepresentation();
+  }
+
+  // Recover visible bounds
+  if (pvrepr && pvrepr->GetVisibility())
+  {
+    auto deliveryManager =
+      vtkPVRenderViewDataDeliveryManager::SafeDownCast(this->GetDeliveryManager());
+    bbox.Reset();
+    for (int port = 0, num_ports = deliveryManager->GetNumberOfPorts(pvrepr); port < num_ports;
+         ++port)
+    {
+      bbox.AddBox(deliveryManager->GetTransformedGeometryBounds(pvrepr, port));
+    }
+  }
+
+  // Reduce bounds
+  vtkBoundingBox result;
+  this->AllReduce(bbox, result);
+  if (!result.IsValid())
+  {
+    result.SetBounds(-1, 1, -1, 1, -1, 1);
+  }
+
+  result.GetBounds(this->LastRepresentationVisibleBounds);
+  return this->LastRepresentationVisibleBounds;
+}
+
+//----------------------------------------------------------------------------
 bool vtkPVRenderView::GetLocalProcessDoesRendering(bool using_distributed_rendering)
 {
   switch (vtkProcessModule::GetProcessType())
@@ -1769,26 +1807,6 @@ vtkAlgorithmOutput* vtkPVRenderView::GetPieceProducerLOD(
 }
 
 //----------------------------------------------------------------------------
-#if !defined(VTK_LEGACY_REMOVE)
-void vtkPVRenderView::MarkAsRedistributable(
-  vtkInformation* info, vtkPVDataRepresentation* repr, bool value /*=true*/, int port)
-{
-  vtkPVRenderView* view = vtkPVRenderView::SafeDownCast(info->Get(VIEW()));
-  if (!view)
-  {
-    vtkGenericWarningMacro("Missing VIEW().");
-    return;
-  }
-
-  VTK_LEGACY_REPLACED_BODY("vtkPVRenderView::MarkAsRedistributable", "ParaView 5.9",
-    "vtkPVRenderView::SetOrderedCompositingConfiguration");
-  vtkPVRenderView::SetOrderedCompositingConfiguration(info, repr,
-    vtkPVRenderView::DATA_IS_REDISTRIBUTABLE | vtkPVRenderView::USE_DATA_FOR_LOAD_BALANCING,
-    nullptr, port);
-}
-#endif
-
-//----------------------------------------------------------------------------
 void vtkPVRenderView::SetRedistributionMode(
   vtkInformation* info, vtkPVDataRepresentation* repr, int mode, int port)
 {
@@ -1876,23 +1894,6 @@ void vtkPVRenderView::SetOrderedCompositingConfiguration(
   vtkPVRenderViewDataDeliveryManager::SafeDownCast(view->GetDeliveryManager())
     ->SetOrderedCompositingConfiguration(repr, config, bounds, port);
 }
-
-//----------------------------------------------------------------------------
-#if !defined(VTK_LEGACY_REMOVE)
-void vtkPVRenderView::SetOrderedCompositingInformation(vtkInformation*, vtkPVDataRepresentation*,
-  vtkExtentTranslator*, const int[6], const double[3], const double[3])
-{
-  VTK_LEGACY_BODY("vtkPVRenderView::SetOrderedCompositingInformation", "ParaView 5.9");
-}
-#endif
-
-//----------------------------------------------------------------------------
-#if !defined(VTK_LEGACY_REMOVE)
-void vtkPVRenderView::SetOrderedCompositingInformation(vtkInformation* info, const double bounds[6])
-{
-  VTK_LEGACY_BODY("vtkPVRenderView::SetOrderedCompositingInformation", "ParaView 5.9");
-}
-#endif
 
 //----------------------------------------------------------------------------
 void vtkPVRenderView::SetDeliverToAllProcesses(
@@ -2608,7 +2609,7 @@ void vtkPVRenderView::UpdateBackground(vtkRenderer* renderer /*=nullptr*/)
     case DEFAULT:
       renderer->SetTexturedBackground(false);
       renderer->SetGradientBackground(false);
-      renderer->SetUseImageBasedLighting(false);
+      renderer->SetUseImageBasedLighting(this->UseTexturedEnvironmentalBG);
       break;
 
     case GRADIENT:
@@ -2667,7 +2668,7 @@ void vtkPVRenderView::UpdateBackground(vtkRenderer* renderer /*=nullptr*/)
   else
   {
     this->Skybox->SetVisibility(0);
-    renderer->SetEnvironmentTexture(nullptr);
+    renderer->SetEnvironmentTexture(this->EnvironmentalBGTexture);
   }
 }
 
@@ -2723,7 +2724,7 @@ void vtkPVRenderView::SetEnvironmentalBG2(double r, double g, double b)
 void vtkPVRenderView::SetEnvironmentalBGTexture(vtkTexture* texture)
 {
   this->ConfigureTexture(texture);
-  this->GetRenderer()->SetEnvironmentTexture(texture);
+  this->EnvironmentalBGTexture = texture;
 }
 
 //----------------------------------------------------------------------------
@@ -2735,7 +2736,7 @@ void vtkPVRenderView::SetGradientEnvironmentalBG(int val)
 //----------------------------------------------------------------------------
 void vtkPVRenderView::SetTexturedEnvironmentalBG(int val)
 {
-  this->GetRenderer()->SetUseImageBasedLighting(val ? true : false);
+  this->UseTexturedEnvironmentalBG = (val ? true : false);
 }
 
 //*****************************************************************

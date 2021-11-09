@@ -11,7 +11,7 @@
 
 #include <IceT.h>
 #include "test_codes.h"
-#include "test-util.h"
+#include "test_util.h"
 
 #include <IceTDevCommunication.h>
 #include <IceTDevState.h>
@@ -86,7 +86,8 @@ static int OddProcessCountsTryCollectOptions(void)
 
     icetGetIntegerv(ICET_SINGLE_IMAGE_STRATEGY, &si_strategy);
 
-    if (si_strategy == ICET_SINGLE_IMAGE_STRATEGY_RADIXK) {
+    if ((si_strategy == ICET_SINGLE_IMAGE_STRATEGY_RADIXK)
+        || (si_strategy == ICET_SINGLE_IMAGE_STRATEGY_RADIXKR)) {
         IceTInt rank;
         IceTInt num_proc;
         IceTInt magic_k;

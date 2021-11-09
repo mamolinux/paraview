@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef _pqFileDialog_h
-#define _pqFileDialog_h
+#ifndef pqFileDialog_h
+#define pqFileDialog_h
 
 #include "pqCoreModule.h"
 #include <QDialog>
@@ -144,6 +144,11 @@ public:
    * Returns all the file groups
    */
   QList<QStringList> getAllSelectedFiles();
+
+  /**
+   * Return the used filter index
+   */
+  int getSelectedFilterIndex();
 
   /**
    * accept this dialog
@@ -283,4 +288,4 @@ private:
   void restoreState();
 };
 
-#endif // !_pqFileDialog_h
+#endif // !pqFileDialog_h

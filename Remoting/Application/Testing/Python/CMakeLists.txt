@@ -37,6 +37,7 @@ set(PY_TESTS
   ProxyBackwardsCompatibilityTest.py,NO_VALID
   ProxyManager.py,NO_VALID
   ProxyPropertyLinks.py
+  PythonVersion.py,NO_VALID
   PythonAnimationTrack.py
   PythonProgrammableFilterParameters.py,NO_VALID
   PythonPVSimpleCone.py
@@ -100,6 +101,7 @@ set(PVBATCH_TESTS
   MultiView.py
   ParallelImageWriter.py,NO_VALID
   ParallelSerialWriter.py
+  ParallelSerialWriterWithIOSS.py
   PotentialMismatchedDataDelivery.py,NO_VALID
   SaveScreenshot.py,NO_VALID
   Simple.py

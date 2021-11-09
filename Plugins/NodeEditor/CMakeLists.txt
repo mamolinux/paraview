@@ -19,6 +19,8 @@ list(APPEND sources
   pqNodeEditorView.h
   pqNodeEditorScene.cxx
   pqNodeEditorScene.h
+  pqNodeEditorLabel.cxx
+  pqNodeEditorLabel.h
 )
 
 paraview_plugin_add_dock_window(
@@ -52,6 +54,7 @@ target_link_libraries(NodeEditor
     ParaView::RemotingViews
     ParaView::pqApplicationComponents
 )
+target_compile_definitions(NodeEditor PRIVATE QT_NO_KEYWORDS)
 
 if (BUILD_TESTING)
   add_subdirectory(Testing)
