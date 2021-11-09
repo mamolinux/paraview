@@ -34,6 +34,7 @@ void icetStateResetTiming(void)
     icetStateSetDouble(ICET_BUFFER_READ_TIME, 0.0);
     icetStateSetDouble(ICET_BUFFER_WRITE_TIME, 0.0);
     icetStateSetDouble(ICET_COMPRESS_TIME, 0.0);
+    icetStateSetDouble(ICET_INTERLACE_TIME, 0.0);
     icetStateSetDouble(ICET_BLEND_TIME, 0.0);
     icetStateSetDouble(ICET_COMPOSITE_TIME, 0.0);
     icetStateSetDouble(ICET_COLLECT_TIME, 0.0);
@@ -50,7 +51,7 @@ static void icetTimingBegin(IceTEnum start_pname,
                             IceTEnum result_pname,
                             const char *name)
 {
-    icetRaiseDebug1("Beginning %s", name);
+    icetRaiseDebug("Beginning %s", name);
     (void)name;
 
     icetEventBegin(result_pname);
@@ -59,13 +60,12 @@ static void icetTimingBegin(IceTEnum start_pname,
         IceTInt current_id;
         icetGetIntegerv(id_pname, &current_id);
         if (current_id != 0) {
-            char message[256];
-            sprintf(message,
+            icetRaiseError(
+                    ICET_SANITY_CHECK_FAIL,
                     "Called start for timer 0x%x,"
                     " but end never called for timer 0x%x",
                     result_pname,
                     current_id);
-            icetRaiseError(message, ICET_SANITY_CHECK_FAIL);
         }
     }
 
@@ -78,7 +78,7 @@ static void icetTimingEnd(IceTEnum start_pname,
                           IceTEnum result_pname,
                           const char *name)
 {
-    icetRaiseDebug1("Ending %s", name);
+    icetRaiseDebug("Ending %s", name);
     (void)name;
 
     icetEventEnd(result_pname);
@@ -87,12 +87,10 @@ static void icetTimingEnd(IceTEnum start_pname,
         IceTInt current_id;
         icetGetIntegerv(id_pname, &current_id);
         if ((IceTEnum)current_id != result_pname) {
-            char message[256];
-            sprintf(message,
-                    "Started timer 0x%x, but ended timer 0x%x",
-                    result_pname,
-                    current_id);
-            icetRaiseError(message, ICET_SANITY_CHECK_FAIL);
+            icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                           "Started timer 0x%x, but ended timer 0x%x",
+                           result_pname,
+                           current_id);
         }
     }
 
@@ -103,7 +101,8 @@ static void icetTimingEnd(IceTEnum start_pname,
         IceTDouble old_time;
         icetGetDoublev(start_pname, &start_time);
         icetGetDoublev(result_pname, &old_time);
-        icetStateSetDouble(result_pname, icetWallTime() - start_time);
+        icetStateSetDouble(result_pname,
+                           old_time + (icetWallTime() - start_time));
     }
 }
 
@@ -165,6 +164,21 @@ void icetTimingCompressEnd(void)
                   ICET_SUBFUNC_TIME_ID,
                   ICET_COMPRESS_TIME,
                   "compress");
+}
+
+void icetTimingInterlaceBegin(void)
+{
+    icetTimingBegin(ICET_SUBFUNC_START_TIME,
+                    ICET_SUBFUNC_TIME_ID,
+                    ICET_INTERLACE_TIME,
+                    "interlace");
+}
+void icetTimingInterlaceEnd(void)
+{
+    icetTimingEnd(ICET_SUBFUNC_START_TIME,
+                  ICET_SUBFUNC_TIME_ID,
+                  ICET_INTERLACE_TIME,
+                  "interlace");
 }
 
 void icetTimingBlendBegin(void)

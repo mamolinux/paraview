@@ -54,6 +54,7 @@ ExternalData_Expand_Arguments(ParaViewData _
   "DATA{${paraview_test_data_directory_input}/Data/OMETIFF/multi-channel-time-series.ome.tif}"
   "DATA{${paraview_test_data_directory_input}/Data/OverridePropertyPlugin.xml}"
   "DATA{${paraview_test_data_directory_input}/Data/PlotOverLineLegacy.pvsm}"
+  "DATA{${paraview_test_data_directory_input}/Data/PNGReadersPlugin.xml}"
   "DATA{${paraview_test_data_directory_input}/Data/PropertyLink.pvsm}"
   "DATA{${paraview_test_data_directory_input}/Data/RectGrid2.vtk}"
   "DATA{${paraview_test_data_directory_input}/Data/RodPlate/,REGEX:.*}"
@@ -107,6 +108,8 @@ ExternalData_Expand_Arguments(ParaViewData _
   "DATA{${paraview_test_data_directory_input}/Data/glTF/Triangle/Triangle.glb}"
   "DATA{${paraview_test_data_directory_input}/Data/glTF/SimpleSkin/SimpleSkin.gltf}"
   "DATA{${paraview_test_data_directory_input}/Data/WaveletGradientLegacy.pvsm}"
+  "DATA{${paraview_test_data_directory_input}/Data/img1.png}"
+  "DATA{${paraview_test_data_directory_input}/Data/img2.png}"
   "DATA{${paraview_test_data_directory_input}/Data/iron_protein.vtk}"
   "DATA{${paraview_test_data_directory_input}/Data/linesPolydata.vtk}"
   "DATA{${paraview_test_data_directory_input}/Data/manyTypes.vtu}"
@@ -399,6 +402,13 @@ ExternalData_Expand_Arguments(ParaViewData _
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PartitionedDataSetCollection_Surface.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PBRSpheres.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PLYWriter.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PaletteBlackBackground.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PaletteBlueGrayBackground.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PaletteGradientBackground.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PaletteLightGrayBackground.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PaletteNeutralGrayBackground.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PaletteWarmGrayBackground.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PaletteWhiteBackground.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PointGaussianScaleOpacityArrayA.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/PointGaussianScaleOpacityArrayA.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/Preview-SingleView.png}"
@@ -601,12 +611,16 @@ ExternalData_Expand_Arguments(ParaViewData _
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/ZoomClosestA_1.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/ZoomClosestB.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/ZoomClosestC.png}"
-  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/ZoomClosestD.png}")
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/ZoomClosestD.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/ZoomToData.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/ZoomToData_A.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/ZoomToData_B.png}")
 
 SET (TESTS_WITHOUT_BASELINES
   AboutDialog.xml
   ArrayBoundsScaleDomain.xml
   CustomOutputFormat.xml
+  DefaultReadersSetting.xml
   DelimitedTextReader.xml
   DynamicFieldDataDomain.xml
   ExportFilteredColumnsSpreadsheet.xml
@@ -637,6 +651,7 @@ SET (TESTS_WITHOUT_BASELINES
   TestFileListPropertyWidget.xml
   TextSource.xml
   ThresholdBackwardsCompatibility.xml
+  ThresholdTable.xml
 )
 
 if (PARAVIEW_PLUGIN_ENABLE_EULATestPlugin)
@@ -696,6 +711,7 @@ SET (TESTS_WITH_INLINE_COMPARES
   MultiBlockChartSelection.xml
   NestedViews.xml
   NonlinearSubdivisionDisplay.xml
+  PaletteBackgrounds.xml
   PartitionedDataSet.xml
   PartitionedDataSetCollection.xml
   Preview.xml
@@ -753,6 +769,7 @@ SET(TESTS_WITH_BASELINES
   SeriesPresetRegexp.xml
   TestHiddenLineRemoval.xml
   TestOpacityRendering.xml
+  ZoomToData.xml
 )
 
 if(PARAVIEW_ENABLE_VISITBRIDGE)
@@ -921,6 +938,7 @@ list(APPEND TESTS_WITH_BASELINES
   # disabling overlay test for now. It has issues with Time 0.
   #  ComparativeOverlay.xml
   CompositeSurfaceSelection.xml
+  ComputeConnectedSurfaceProperties.xml
   CustomFilter.xml
   CustomSourceProbe.xml
   CustomViewpoints.xml
@@ -1295,6 +1313,8 @@ if(PARAVIEW_USE_PYTHON)
 
   list(APPEND TESTS_WITHOUT_BASELINES
     PythonCalculator.xml
+    PythonEditorTab.xml
+    ProgrammableSourcePythonEditorLink.xml
     TraceIntegrateVariables.xml
   )
 
@@ -1326,6 +1346,11 @@ if(PARAVIEW_USE_PYTHON)
       StructuredGridCellBlanking.xml
       VolumeNoMapScalars.xml # needs programmable filter + numpy
       )
+
+    list(APPEND TESTS_WITHOUT_BASELINES
+      PythonCalculatorOnTable.xml
+      )
+    
     set(SpreadSheetSelectionTrace_DISABLE_CS TRUE)
     set(SpreadSheetSelectionTrace_DISABLE_CRS TRUE)
 
@@ -1498,6 +1523,9 @@ set(ExportSelectionToCSV_DISABLE_CRS TRUE)
 set(BlockOpacities_DISABLE_CRS TRUE)
 set(SaveExodus_DISABLE_CRS TRUE) # yes, this test does a selection
 
+# ZoomToData is not working as well in crs
+set(ZoomToData_DISABLE_CRS TRUE)
+
 # These tests cannot be run using ctest -j since they are affected by focus
 # changed events.
 set (AnimatePipelineTime_FORCE_SERIAL TRUE)
@@ -1524,7 +1552,7 @@ set (ShaderReplacements_FORCE_SERIAL TRUE)
 set (CustomViewpoints_FORCE_SERIAL TRUE)
 set (ExodusModeShapes_FORCE_SERIAL TRUE)
 set (LoadSaveStateAnimation_FORCE_SERIAL TRUE)
-set(BlockContextMenu_FORCE_SERIAL TRUE) # requires context menu
+set (BlockContextMenu_FORCE_SERIAL TRUE) # requires context menu
 
 # We don't support volume rendering of image data in data server & render server mode
 set(AdaptiveResampleToImage_DISABLE_CRS TRUE)
@@ -1938,3 +1966,24 @@ foreach(test_name IN LISTS texture_buffer_exceeding_hardware_tests)
     endif()
   endforeach()
 endforeach()
+
+# Server Connection specific tests
+
+if(NOT WIN32) # On windows, QtTesting is not able to press the connection dialog buttons
+  paraview_add_client_tests(
+    SMTESTING_ALLOW_ERRORS
+    FORCE_SERIAL
+    TEST_SCRIPTS ServerConnectTimeout.xml)
+endif()
+
+configure_file (
+  "${CMAKE_CURRENT_SOURCE_DIR}/configuredServer.pvsc.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/configuredServer.pvsc" @ONLY)
+
+configure_file (
+  "${CMAKE_CURRENT_SOURCE_DIR}/ServerConnectConfigured.xml.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/ServerConnectConfigured.xml" @ONLY)
+
+paraview_add_client_tests(
+  FORCE_SERIAL
+  TEST_SCRIPTS ${CMAKE_CURRENT_BINARY_DIR}/ServerConnectConfigured.xml)

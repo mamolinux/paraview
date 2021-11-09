@@ -12,10 +12,11 @@
 
 #include <IceT.h>
 #include "test_codes.h"
-#include "test-util.h"
+#include "test_util.h"
 
 #include <IceTDevContext.h>
 #include <IceTDevMatrix.h>
+#include <IceTDevPorting.h>
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -183,7 +184,7 @@ static int MaxImageSplitCheckImage(const IceTImage image)
             IceTInt x, y;
             for (y = 0; y < PROC_REGION_HEIGHT; y++) {
                 for (x = 0; x < PROC_REGION_WIDTH; x++) {
-                    if (*pixel != proc) {
+                    if (*pixel != (IceTUInt)proc) {
                         printrank("**** Found bad pixel!!!! ****\n");
                         printrank("Region for process %d, x = %d, y = %d\n",
                                   proc, x, y);
@@ -252,13 +253,8 @@ static int MaxImageSplitTryMax()
 
         printstat("Trying max image split of %d\n", max_image_split);
 
-#ifdef _WIN32
-        sprintf(image_split_string, "ICET_MAX_IMAGE_SPLIT=%d", max_image_split);
-        putenv(image_split_string);
-#else
-        sprintf(image_split_string, "%d", max_image_split);
-        setenv("ICET_MAX_IMAGE_SPLIT", image_split_string, ICET_TRUE);
-#endif
+        icetSnprintf(image_split_string, 64, "%d", max_image_split);
+        icetPutEnv("ICET_MAX_IMAGE_SPLIT", image_split_string);
 
         /* This is a bit hackish.  The max image split value is set when the
            IceT context is initialized.  Thus, for the environment to take

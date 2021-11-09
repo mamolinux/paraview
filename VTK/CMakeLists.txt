@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.12...3.16 FATAL_ERROR)
 
 project(VTK)
 
+if (POLICY CMP0127)
+  cmake_policy(SET CMP0127 NEW) # cmake_dependent_option changes
+endif ()
+
 set(vtk_cmake_dir "${VTK_SOURCE_DIR}/CMake")
 list(INSERT CMAKE_MODULE_PATH 0 "${vtk_cmake_dir}")
 
@@ -64,7 +68,7 @@ cmake_dependent_option(VTK_UNIFIED_INSTALL_TREE "Assume that the install tree co
 mark_as_advanced(VTK_UNIFIED_INSTALL_TREE)
 
 set(CMAKE_INSTALL_LICENSEDIR ""
-  CACHE PATH "License files (DATAROOTDIR/licenses/${CMAKE_PROJECT_NAME}")
+  CACHE STRING "License files (DATAROOTDIR/licenses/${CMAKE_PROJECT_NAME}")
 mark_as_advanced(CMAKE_INSTALL_LICENSEDIR)
 if (NOT CMAKE_INSTALL_LICENSEDIR)
   set(CMAKE_INSTALL_LICENSEDIR
@@ -540,11 +544,6 @@ install(
 if (VTK_WHEEL_BUILD)
   include(vtkWheelFinalization)
 endif ()
-
-# Setup compiler flags for dynamic analysis. This is included late to avoid
-# interfering with any `try_compile` or other things involved with a normal
-# configuration.
-include(vtkSanitizeFlags)
 
 # Some generated code has some warnings that we need to exclude for now.
 configure_file(

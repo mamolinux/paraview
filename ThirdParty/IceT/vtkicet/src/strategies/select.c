@@ -34,6 +34,12 @@ extern void icetBswapCompose(const IceTInt *compose_group,
                              IceTSparseImage input_image,
                              IceTSparseImage *result_image,
                              IceTSizeType *piece_offset);
+void icetBswapFoldingCompose(const IceTInt *compose_group,
+                             IceTInt group_size,
+                             IceTInt image_dest,
+                             IceTSparseImage input_image,
+                             IceTSparseImage *result_image,
+                             IceTSizeType *piece_offset);
 extern void icetTreeCompose(const IceTInt *compose_group,
                             IceTInt group_size,
                             IceTInt image_dest,
@@ -46,6 +52,12 @@ extern void icetRadixkCompose(const IceTInt *compose_group,
                               IceTSparseImage input_image,
                               IceTSparseImage *result_image,
                               IceTSizeType *piece_offset);
+extern void icetRadixkrCompose(const IceTInt *compose_group,
+                               IceTInt group_size,
+                               IceTInt image_dest,
+                               IceTSparseImage input_image,
+                               IceTSparseImage *result_image,
+                               IceTSizeType *piece_offset);
 
 /*==================================================================*/
 
@@ -72,12 +84,13 @@ const char *icetStrategyNameFromEnum(IceTEnum strategy)
       case ICET_STRATEGY_REDUCE:        return "Reduce";
       case ICET_STRATEGY_VTREE:         return "Virtual Tree";
       case ICET_STRATEGY_UNDEFINED:
-          icetRaiseError("Strategy not defined. "
-                         "Use icetStrategy to set the strategy.",
-                         ICET_INVALID_ENUM);
+          icetRaiseError(ICET_INVALID_ENUM,
+                         "Strategy not defined. "
+                         "Use icetStrategy to set the strategy.");
           return "<Not Set>";
       default:
-          icetRaiseError("Invalid strategy.", ICET_INVALID_ENUM);
+          icetRaiseError(ICET_INVALID_ENUM,
+                         "Invalid strategy %d.", strategy);
           return "<Invalid>";
     }
 }
@@ -91,20 +104,20 @@ IceTBoolean icetStrategySupportsOrdering(IceTEnum strategy)
       case ICET_STRATEGY_REDUCE:        return ICET_TRUE;
       case ICET_STRATEGY_VTREE:         return ICET_FALSE;
       case ICET_STRATEGY_UNDEFINED:
-          icetRaiseError("Strategy not defined. "
-                         "Use icetStrategy to set the strategy.",
-                         ICET_INVALID_ENUM);
+          icetRaiseError(ICET_INVALID_ENUM,
+                         "Strategy not defined. "
+                         "Use icetStrategy to set the strategy.");
           return ICET_FALSE;
       default:
-          icetRaiseError("Invalid strategy.", ICET_INVALID_ENUM);
+          icetRaiseError(ICET_INVALID_ENUM, "Invalid strategy %d.", strategy);
           return ICET_FALSE;
     }
 }
 
 IceTImage icetInvokeStrategy(IceTEnum strategy)
 {
-    icetRaiseDebug1("Invoking strategy %s",
-                    icetStrategyNameFromEnum(strategy));
+    icetRaiseDebug("Invoking strategy %s",
+                   icetStrategyNameFromEnum(strategy));
 
     switch (strategy) {
       case ICET_STRATEGY_DIRECT:        return icetDirectCompose();
@@ -113,12 +126,12 @@ IceTImage icetInvokeStrategy(IceTEnum strategy)
       case ICET_STRATEGY_REDUCE:        return icetReduceCompose();
       case ICET_STRATEGY_VTREE:         return icetVtreeCompose();
       case ICET_STRATEGY_UNDEFINED:
-          icetRaiseError("Strategy not defined. "
-                         "Use icetStrategy to set the strategy.",
-                         ICET_INVALID_ENUM);
+          icetRaiseError(ICET_INVALID_ENUM,
+                         "Strategy not defined. "
+                         "Use icetStrategy to set the strategy.");
           return icetImageNull();
       default:
-          icetRaiseError("Invalid strategy.", ICET_INVALID_ENUM);
+          icetRaiseError(ICET_INVALID_ENUM, "Invalid strategy %d.", strategy);
           return icetImageNull();
     }
 }
@@ -132,6 +145,8 @@ IceTBoolean icetSingleImageStrategyValid(IceTEnum strategy)
       case ICET_SINGLE_IMAGE_STRATEGY_BSWAP:
       case ICET_SINGLE_IMAGE_STRATEGY_TREE:
       case ICET_SINGLE_IMAGE_STRATEGY_RADIXK:
+      case ICET_SINGLE_IMAGE_STRATEGY_RADIXKR:
+      case ICET_SINGLE_IMAGE_STRATEGY_BSWAP_FOLDING:
           return ICET_TRUE;
       default:
           return ICET_FALSE;
@@ -145,8 +160,11 @@ const char *icetSingleImageStrategyNameFromEnum(IceTEnum strategy)
       case ICET_SINGLE_IMAGE_STRATEGY_BSWAP:            return "Binary Swap";
       case ICET_SINGLE_IMAGE_STRATEGY_TREE:             return "Binary Tree";
       case ICET_SINGLE_IMAGE_STRATEGY_RADIXK:           return "Radix-k";
+      case ICET_SINGLE_IMAGE_STRATEGY_RADIXKR:          return "Radix-kr";
+      case ICET_SINGLE_IMAGE_STRATEGY_BSWAP_FOLDING:    return "Folded Binary Swap";
       default:
-          icetRaiseError("Invalid single image strategy.", ICET_INVALID_ENUM);
+          icetRaiseError(ICET_INVALID_ENUM,
+                         "Invalid single image strategy %d.", strategy);
           return "<Invalid>";
     }
 }
@@ -159,8 +177,8 @@ void icetInvokeSingleImageStrategy(IceTEnum strategy,
                                    IceTSparseImage *result_image,
                                    IceTSizeType *piece_offset)
 {
-    icetRaiseDebug1("Invoking single image strategy %s",
-                    icetSingleImageStrategyNameFromEnum(strategy));
+    icetRaiseDebug("Invoking single image strategy %s",
+                   icetSingleImageStrategyNameFromEnum(strategy));
 
     switch(strategy) {
       case ICET_SINGLE_IMAGE_STRATEGY_AUTOMATIC:
@@ -195,8 +213,25 @@ void icetInvokeSingleImageStrategy(IceTEnum strategy,
                             result_image,
                             piece_offset);
           break;
+      case ICET_SINGLE_IMAGE_STRATEGY_RADIXKR:
+          icetRadixkrCompose(compose_group,
+                             group_size,
+                             image_dest,
+                             input_image,
+                             result_image,
+                             piece_offset);
+          break;
+    case ICET_SINGLE_IMAGE_STRATEGY_BSWAP_FOLDING:
+        icetBswapFoldingCompose(compose_group,
+                                group_size,
+                                image_dest,
+                                input_image,
+                                result_image,
+                                piece_offset);
+        break;
       default:
-          icetRaiseError("Invalid single image strategy.", ICET_INVALID_ENUM);
+          icetRaiseError(ICET_INVALID_ENUM,
+                         "Invalid single image strategy %d.", strategy);
           break;
     }
 

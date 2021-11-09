@@ -7,6 +7,7 @@ vtk_add_test_cxx(vtkFiltersCoreCxxTests tests
   TestAppendPolyData.cxx,NO_VALID
   TestAppendSelection.cxx,NO_VALID
   TestArrayCalculator.cxx,NO_VALID
+  TestArrayRename.cxx,NO_VALID
   TestAssignAttribute.cxx,NO_VALID
   TestBinCellDataFilter.cxx,NO_VALID
   TestCategoricalPointDataToCellData.cxx,NO_VALID
@@ -42,6 +43,7 @@ vtk_add_test_cxx(vtkFiltersCoreCxxTests tests
   TestMaskPointsModes.cxx
   TestNamedComponents.cxx,NO_VALID
   TestPartitionedDataSetCollectionConvertors.cxx,NO_VALID
+  TestPlaneCutter.cxx,NO_VALID
   TestPointDataToCellData.cxx,NO_VALID
   TestPolyDataConnectivityFilter.cxx,NO_VALID
   TestPolyDataTangents.cxx

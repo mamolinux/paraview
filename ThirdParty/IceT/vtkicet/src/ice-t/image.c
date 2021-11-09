@@ -21,6 +21,7 @@
 #include <string.h>
 
 #define ICET_IMAGE_MAGIC_NUM            (IceTEnum)0x004D5000
+#define ICET_IMAGE_POINTERS_MAGIC_NUM   (IceTEnum)0x004D5100
 #define ICET_SPARSE_IMAGE_MAGIC_NUM     (IceTEnum)0x004D6000
 
 #define ICET_IMAGE_MAGIC_NUM_INDEX              0
@@ -46,10 +47,13 @@ typedef IceTUnsignedInt32 IceTRunLengthType;
 static void ICET_TEST_IMAGE_HEADER(IceTImage image)
 {
     if (!icetImageIsNull(image)) {
-        if (    ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]
-             != ICET_IMAGE_MAGIC_NUM ) {
-            icetRaiseError("Detected invalid image header.",
-                           ICET_SANITY_CHECK_FAIL);
+        IceTEnum magic_num =
+                ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX];
+        if (   (magic_num != ICET_IMAGE_MAGIC_NUM)
+            && (magic_num != ICET_IMAGE_POINTERS_MAGIC_NUM) ) {
+            icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                           "Detected invalid image header (magic num = 0x%X).",
+                           magic_num);
         }
     }
 }
@@ -58,8 +62,9 @@ static void ICET_TEST_SPARSE_IMAGE_HEADER(IceTSparseImage image)
     if (!icetSparseImageIsNull(image)) {
         if (    ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]
             != ICET_SPARSE_IMAGE_MAGIC_NUM ) {
-            icetRaiseError("Detected invalid image header.",
-                           ICET_SANITY_CHECK_FAIL);
+            icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                           "Detected invalid image header (magic num = 0x%X).",
+                           ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]);
         }
     }
 }
@@ -140,7 +145,7 @@ static void icetSparseImageSetActualSize(IceTSparseImage image,
  *     to the last run length.  This parameter is optional.  If set to NULL,
  *     it is assumed that out_data_p will initially point to a run length.
  *     This parameter is ignored if out_data_p is NULL.
- */   
+ */
 static void icetSparseImageScanPixels(const IceTVoid **in_data_p,
                                       IceTSizeType *inactive_before_p,
                                       IceTSizeType *active_till_next_runl_p,
@@ -188,6 +193,18 @@ static void icetSparseImageSplitChoosePartitions(
                                            IceTSizeType first_offset,
                                            IceTSizeType *offsets);
 
+/* This function is used to get the image for a tile. It will either render
+   the tile on demand (with renderTile) or get the image from a pre-rendered
+   image (with prerenderedTile). The screen_viewport is set to the region of
+   valid pixels in the returned image. The tile_viewport gives the region
+   where the pixels reside in the tile. (The width and height of the two
+   viewports will be the same.) Pixels outside of these viewports are
+   undefined. */
+static IceTImage generateTile(int tile,
+                              IceTInt *screen_viewport,
+                              IceTInt *target_viewport,
+                              IceTImage tile_buffer);
+
 /* Renders the geometry for a tile and returns an image of the rendered data.
    If IceT determines that it is most efficient to render the data directly to
    the tile projection, then screen_viewport and tile_viewport will be set to
@@ -196,15 +213,23 @@ static void icetSparseImageSplitChoosePartitions(
    cleared to the background before used.  If tile_buffer is not a null image,
    that image will be used to render and be returned.  If IceT determines that
    it is most efficient to render a projection that does not exactly fit a tile,
-   tile_buffer will be ignored an image with an internal buffer will be
+   tile_buffer will be ignored and image with an internal buffer will be
    returned.  screen_viewport will give the offset and dimensions of the valid
    pixels in the returned buffer.  tile_viewport gives the offset and dimensions
-   where these pixels reside in the tile.  (The dimensions for both will be the
-   same.)  As before, pixels outside of these viewports are undefined. */
+   where these pixels reside in the tile.  (The width and height for both will
+   be the same.)  As before, pixels outside of these viewports are undefined. */
 static IceTImage renderTile(int tile,
                             IceTInt *screen_viewport,
-                            IceTInt *tile_viewport,
+                            IceTInt *target_viewport,
                             IceTImage tile_buffer);
+
+/* Returns the pre-rendered image, the region of valid pixels in the tile in
+   screen_viewport, and the region where the pixels reside in the tile in
+   tile_viewport. */
+static IceTImage prerenderedTile(int tile,
+                                 IceTInt *screen_viewport,
+                                 IceTInt *target_viewport);
+
 /* Gets an image buffer attached to this context. */
 static IceTImage getRenderBuffer(void);
 
@@ -213,9 +238,11 @@ static IceTSizeType colorPixelSize(IceTEnum color_format)
     switch (color_format) {
       case ICET_IMAGE_COLOR_RGBA_UBYTE: return 4;
       case ICET_IMAGE_COLOR_RGBA_FLOAT: return 4*sizeof(IceTFloat);
+      case ICET_IMAGE_COLOR_RGB_FLOAT:  return 3*sizeof(IceTFloat);
       case ICET_IMAGE_COLOR_NONE:       return 0;
       default:
-          icetRaiseError("Invalid color format.", ICET_INVALID_ENUM);
+          icetRaiseError(ICET_INVALID_ENUM,
+                         "Invalid color format 0x%X.", color_format);
           return 0;
     }
 }
@@ -226,7 +253,8 @@ static IceTSizeType depthPixelSize(IceTEnum depth_format)
       case ICET_IMAGE_DEPTH_FLOAT: return sizeof(IceTFloat);
       case ICET_IMAGE_DEPTH_NONE:  return 0;
       default:
-          icetRaiseError("Invalid depth format.", ICET_INVALID_ENUM);
+          icetRaiseError(ICET_INVALID_ENUM,
+                         "Invalid depth format 0x%X.", depth_format);
           return 0;
     }
 }
@@ -252,6 +280,12 @@ IceTSizeType icetImageBufferSizeType(IceTEnum color_format,
 
     return (  ICET_IMAGE_DATA_START_INDEX*sizeof(IceTUInt)
             + width*height*(color_pixel_size + depth_pixel_size) );
+}
+
+IceTSizeType icetImagePointerBufferSize(void)
+{
+    return (  ICET_IMAGE_DATA_START_INDEX*sizeof(IceTUInt)
+            + 2*(sizeof(const IceTVoid *)) );
 }
 
 IceTSizeType icetSparseImageBufferSize(IceTSizeType width, IceTSizeType height)
@@ -309,6 +343,28 @@ IceTImage icetGetStateBufferImage(IceTEnum pname,
     return icetImageAssignBuffer(buffer, width, height);
 }
 
+IceTImage icetRetrieveStateImage(IceTEnum pname)
+{
+    return icetImageUnpackageFromReceive(
+                (IceTVoid *)icetUnsafeStateGetBuffer(pname));
+}
+
+IceTImage icetGetStatePointerImage(IceTEnum pname,
+                                   IceTSizeType width,
+                                   IceTSizeType height,
+                                   const IceTVoid *color_buffer,
+                                   const IceTVoid *depth_buffer)
+{
+    IceTVoid *buffer;
+    IceTSizeType buffer_size;
+
+    buffer_size = icetImagePointerBufferSize();
+    buffer = icetGetStateBuffer(pname, buffer_size);
+
+    return icetImagePointerAssignBuffer(
+                buffer, width, height, color_buffer, depth_buffer);
+}
+
 IceTImage icetImageAssignBuffer(IceTVoid *buffer,
                                 IceTSizeType width,
                                 IceTSizeType height)
@@ -320,8 +376,8 @@ IceTImage icetImageAssignBuffer(IceTVoid *buffer,
     image.opaque_internals = buffer;
 
     if (buffer == NULL) {
-        icetRaiseError("Tried to create image with NULL buffer.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Tried to create image with NULL buffer.");
         return icetImageNull();
     }
 
@@ -332,13 +388,16 @@ IceTImage icetImageAssignBuffer(IceTVoid *buffer,
 
     if (   (color_format != ICET_IMAGE_COLOR_RGBA_UBYTE)
         && (color_format != ICET_IMAGE_COLOR_RGBA_FLOAT)
+        && (color_format != ICET_IMAGE_COLOR_RGB_FLOAT)
         && (color_format != ICET_IMAGE_COLOR_NONE) ) {
-        icetRaiseError("Invalid color format.", ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM,
+                       "Invalid color format 0x%X.", color_format);
         color_format = ICET_IMAGE_COLOR_NONE;
     }
     if (   (depth_format != ICET_IMAGE_DEPTH_FLOAT)
         && (depth_format != ICET_IMAGE_DEPTH_NONE) ) {
-        icetRaiseError("Invalid depth format.", ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM,
+                       "Invalid depth format 0x%X.", depth_format);
         depth_format = ICET_IMAGE_DEPTH_NONE;
     }
 
@@ -353,6 +412,62 @@ IceTImage icetImageAssignBuffer(IceTVoid *buffer,
                                            depth_format,
                                            width,
                                            height);
+
+    return image;
+}
+
+IceTImage icetImagePointerAssignBuffer(IceTVoid *buffer,
+                                       IceTSizeType width,
+                                       IceTSizeType height,
+                                       const IceTVoid *color_buffer,
+                                       const IceTVoid *depth_buffer)
+{
+    /* This is a bit hacky, but most of the entries for regular images and
+     * pointer images are the same. Use that function to fill in most of
+     * the entries and fix those that are different. */
+    IceTImage image = icetImageAssignBuffer(buffer, width, height);
+
+    {
+        IceTInt *header = ICET_IMAGE_HEADER(image);
+        /* Our magic number is different. */
+        header[ICET_IMAGE_MAGIC_NUM_INDEX] = ICET_IMAGE_POINTERS_MAGIC_NUM;
+        /* It is invalid to use this type of image as a single buffer. */
+        header[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX] = -1;
+    }
+
+    /* Check that the image buffers make sense. */
+    if (icetImageGetColorFormat(image) == ICET_IMAGE_COLOR_NONE) {
+        if (color_buffer != NULL) {
+            icetRaiseError(
+                ICET_INVALID_VALUE,
+                "Given a color buffer when color format is set to none.");
+        }
+    } else {
+        if (color_buffer == NULL) {
+            icetRaiseError(
+                ICET_INVALID_VALUE,
+                "Not given a color buffer when color format requires one.");
+        }
+    }
+    if (icetImageGetDepthFormat(image) == ICET_IMAGE_DEPTH_NONE) {
+        if (depth_buffer != NULL) {
+            icetRaiseError(
+                ICET_INVALID_VALUE,
+                "Given a depth buffer when depth format is set to none.");
+        }
+    } else {
+        if (depth_buffer == NULL) {
+            icetRaiseError(
+                ICET_INVALID_VALUE,
+                "Not given a depth buffer when depth format requires one.");
+        }
+    }
+
+    {
+        const IceTVoid **data = ICET_IMAGE_DATA(image);
+        data[0] = color_buffer;
+        data[1] = depth_buffer;
+    }
 
     return image;
 }
@@ -397,8 +512,8 @@ IceTSparseImage icetSparseImageAssignBuffer(IceTVoid *buffer,
     image.opaque_internals = buffer;
 
     if (buffer == NULL) {
-        icetRaiseError("Tried to create sparse image with NULL buffer.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Tried to create sparse image with NULL buffer.");
         return image;
     }
 
@@ -409,13 +524,16 @@ IceTSparseImage icetSparseImageAssignBuffer(IceTVoid *buffer,
 
     if (   (color_format != ICET_IMAGE_COLOR_RGBA_UBYTE)
         && (color_format != ICET_IMAGE_COLOR_RGBA_FLOAT)
+        && (color_format != ICET_IMAGE_COLOR_RGB_FLOAT)
         && (color_format != ICET_IMAGE_COLOR_NONE) ) {
-        icetRaiseError("Invalid color format.", ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM,
+                       "Invalid color format 0x%X.", color_format);
         color_format = ICET_IMAGE_COLOR_NONE;
     }
     if (   (depth_format != ICET_IMAGE_DEPTH_FLOAT)
         && (depth_format != ICET_IMAGE_DEPTH_NONE) ) {
-        icetRaiseError("Invalid depth format.", ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM,
+                       "Invalid depth format 0x%X.", depth_format);
         depth_format = ICET_IMAGE_DEPTH_NONE;
     }
 
@@ -570,25 +688,31 @@ void icetImageSetDimensions(IceTImage image,
     ICET_TEST_IMAGE_HEADER(image);
 
     if (icetImageIsNull(image)) {
-        icetRaiseError("Cannot set number of pixels on null image.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Cannot set number of pixels on null image.");
         return;
     }
 
     if (   width*height
          > ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAX_NUM_PIXELS_INDEX] ){
-        icetRaiseError("Cannot set an image size to greater than what the"
-                       " image was originally created.", ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Cannot set an image size to greater than what the"
+                       " image was originally created (%d > %d).",
+                       width*height,
+                       ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAX_NUM_PIXELS_INDEX]);
         return;
     }
 
     ICET_IMAGE_HEADER(image)[ICET_IMAGE_WIDTH_INDEX] = (IceTInt)width;
     ICET_IMAGE_HEADER(image)[ICET_IMAGE_HEIGHT_INDEX] = (IceTInt)height;
-    ICET_IMAGE_HEADER(image)[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX]
-        = (IceTInt)icetImageBufferSizeType(icetImageGetColorFormat(image),
-                                           icetImageGetDepthFormat(image),
-                                           width,
-                                           height);
+    if (   ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]
+        == ICET_IMAGE_MAGIC_NUM) {
+        ICET_IMAGE_HEADER(image)[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX]
+              = (IceTInt)icetImageBufferSizeType(icetImageGetColorFormat(image),
+                                                 icetImageGetDepthFormat(image),
+                                                 width,
+                                                 height);
+    }
 }
 
 void icetSparseImageSetDimensions(IceTSparseImage image,
@@ -598,15 +722,18 @@ void icetSparseImageSetDimensions(IceTSparseImage image,
     ICET_TEST_SPARSE_IMAGE_HEADER(image);
 
     if (image.opaque_internals == NULL) {
-        icetRaiseError("Cannot set number of pixels on null image.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Cannot set number of pixels on null image.");
         return;
     }
 
     if (   width*height
          > ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAX_NUM_PIXELS_INDEX] ){
-        icetRaiseError("Cannot set an image size to greater than what the"
-                       " image was originally created.", ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Cannot set an image size to greater than what the"
+                       " image was originally created (%d > %d).",
+                       width*height,
+                       ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAX_NUM_PIXELS_INDEX]);
         return;
     }
 
@@ -638,11 +765,28 @@ const IceTVoid *icetImageGetColorConstVoid(const IceTImage image,
         *pixel_size = colorPixelSize(color_format);
     }
 
-    return ICET_IMAGE_DATA(image);
+    switch (ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]) {
+    case ICET_IMAGE_MAGIC_NUM:
+        return ICET_IMAGE_DATA(image);
+    case ICET_IMAGE_POINTERS_MAGIC_NUM:
+        return ((const IceTVoid **)ICET_IMAGE_DATA(image))[0];
+    default:
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Detected invalid image header.");
+        return NULL;
+    }
 }
 IceTVoid *icetImageGetColorVoid(IceTImage image, IceTSizeType *pixel_size)
 {
     const IceTVoid *const_buffer = icetImageGetColorConstVoid(image, pixel_size);
+
+    /* Raise an exception for images made of pointers, which we set as constant
+     * since all internally made pointers are single buffers. */
+    if (   ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]
+        == ICET_IMAGE_POINTERS_MAGIC_NUM) {
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Images of pointers are for reading only.");
+    }
 
     /* This const cast is OK because we actually got the pointer from a
        non-const image. */
@@ -654,8 +798,9 @@ const IceTUByte *icetImageGetColorcub(const IceTImage image)
     IceTEnum color_format = icetImageGetColorFormat(image);
 
     if (color_format != ICET_IMAGE_COLOR_RGBA_UBYTE) {
-        icetRaiseError("Color format is not of type ubyte.",
-                       ICET_INVALID_OPERATION);
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Color format 0x%X is not of type ubyte.",
+                       color_format);
         return NULL;
     }
 
@@ -663,11 +808,16 @@ const IceTUByte *icetImageGetColorcub(const IceTImage image)
 }
 IceTUByte *icetImageGetColorub(IceTImage image)
 {
-    const IceTUByte *const_buffer = icetImageGetColorcub(image);
+    IceTEnum color_format = icetImageGetColorFormat(image);
 
-    /* This const cast is OK because we actually got the pointer from a
-       non-const image. */
-    return (IceTUByte *)const_buffer;
+    if (color_format != ICET_IMAGE_COLOR_RGBA_UBYTE) {
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Color format 0x%X is not of type ubyte.",
+                       color_format);
+        return NULL;
+    }
+
+    return icetImageGetColorVoid(image, NULL);
 }
 const IceTUInt *icetImageGetColorcui(const IceTImage image)
 {
@@ -681,9 +831,11 @@ const IceTFloat *icetImageGetColorcf(const IceTImage image)
 {
     IceTEnum color_format = icetImageGetColorFormat(image);
 
-    if (color_format != ICET_IMAGE_COLOR_RGBA_FLOAT) {
-        icetRaiseError("Color format is not of type float.",
-                       ICET_INVALID_OPERATION);
+    if (   (color_format != ICET_IMAGE_COLOR_RGBA_FLOAT)
+        && (color_format != ICET_IMAGE_COLOR_RGB_FLOAT)) {
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Color format 0x%X is not of type float.",
+                       color_format);
         return NULL;
     }
 
@@ -691,49 +843,73 @@ const IceTFloat *icetImageGetColorcf(const IceTImage image)
 }
 IceTFloat *icetImageGetColorf(IceTImage image)
 {
-    const IceTFloat *const_buffer = icetImageGetColorcf(image);
+    IceTEnum color_format = icetImageGetColorFormat(image);
 
-    
-    /* This const cast is OK because we actually got the pointer from a
-       non-const image. */
-    return (IceTFloat *)const_buffer;
+    if (   (color_format != ICET_IMAGE_COLOR_RGBA_FLOAT)
+        && (color_format != ICET_IMAGE_COLOR_RGB_FLOAT)) {
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Color format 0x%X is not of type float.",
+                       color_format);
+        return NULL;
+    }
+
+    return icetImageGetColorVoid(image, NULL);
 }
 
 const IceTVoid *icetImageGetDepthConstVoid(const IceTImage image,
                                            IceTSizeType *pixel_size)
 {
     IceTEnum color_format = icetImageGetColorFormat(image);
-    IceTSizeType color_format_bytes;
-    const IceTByte *image_data_pointer;
 
     if (pixel_size) {
         IceTEnum depth_format = icetImageGetDepthFormat(image);
         *pixel_size = depthPixelSize(depth_format);
     }
 
-    color_format_bytes = (  icetImageGetNumPixels(image)
-                          * colorPixelSize(color_format) );
+    switch (ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]) {
+    case ICET_IMAGE_MAGIC_NUM:
+    {
+        IceTSizeType color_format_bytes = (  icetImageGetNumPixels(image)
+                                           * colorPixelSize(color_format) );
 
-    /* Cast to IceTByte to ensure pointer arithmetic is correct. */
-    image_data_pointer = (const IceTByte*)ICET_IMAGE_DATA(image);
+        /* Cast to IceTByte to ensure pointer arithmetic is correct. */
+        const IceTByte *image_data_pointer =
+                (const IceTByte*)ICET_IMAGE_DATA(image);
 
-    return image_data_pointer + color_format_bytes;
+        return image_data_pointer + color_format_bytes;
+    }
+    case ICET_IMAGE_POINTERS_MAGIC_NUM:
+        return ((const IceTVoid **)ICET_IMAGE_DATA(image))[1];
+    default:
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Detected invalid image header (magic_num = 0x%X).",
+                       ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]);
+        return NULL;
+    }
 }
 IceTVoid *icetImageGetDepthVoid(IceTImage image, IceTSizeType *pixel_size)
 {
     const IceTVoid *const_buffer =icetImageGetDepthConstVoid(image, pixel_size);
 
+    /* Raise an exception for images made of pointers, which we set as constant
+     * since all internally made pointers are single buffers. */
+    if (   ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]
+        == ICET_IMAGE_POINTERS_MAGIC_NUM) {
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Images of pointers are for reading only.");
+    }
+
     /* This const cast is OK because we actually got the pointer from a
        non-const image. */
-    return (IceTVoid *)const_buffer;  
+    return (IceTVoid *)const_buffer;
 }
 const IceTFloat *icetImageGetDepthcf(const IceTImage image)
 {
     IceTEnum depth_format = icetImageGetDepthFormat(image);
 
     if (depth_format != ICET_IMAGE_DEPTH_FLOAT) {
-        icetRaiseError("Depth format is not of type float.",
-                       ICET_INVALID_OPERATION);
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Depth format is not of type float.");
         return NULL;
     }
 
@@ -741,12 +917,16 @@ const IceTFloat *icetImageGetDepthcf(const IceTImage image)
 }
 IceTFloat *icetImageGetDepthf(IceTImage image)
 {
-    const IceTFloat *const_buffer = icetImageGetDepthcf(image);
+    IceTEnum depth_format = icetImageGetDepthFormat(image);
 
-    
-    /* This const cast is OK because we actually got the pointer from a
-       non-const image. */
-    return (IceTFloat *)const_buffer;
+    if (depth_format != ICET_IMAGE_DEPTH_FLOAT) {
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Depth format 0x%X is not of type float.",
+                       depth_format);
+        return NULL;
+    }
+
+    return icetImageGetDepthVoid(image, NULL);
 }
 
 void icetImageCopyColorub(const IceTImage image,
@@ -756,13 +936,14 @@ void icetImageCopyColorub(const IceTImage image,
     IceTEnum in_color_format = icetImageGetColorFormat(image);
 
     if (out_color_format != ICET_IMAGE_COLOR_RGBA_UBYTE) {
-        icetRaiseError("Color format is not of type ubyte.",
-                       ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM,
+                       "Color format 0x%X is not of type ubyte.",
+                       in_color_format);
         return;
     }
     if (in_color_format == ICET_IMAGE_COLOR_NONE) {
-        icetRaiseError("Input image has no color data.",
-                       ICET_INVALID_OPERATION);
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Input image has no color data.");
         return;
     }
 
@@ -782,9 +963,26 @@ void icetImageCopyColorub(const IceTImage image,
              i++, in++, out++) {
             out[0] = (IceTUByte)(255*in[0]);
         }
+    } else if (   (in_color_format == ICET_IMAGE_COLOR_RGB_FLOAT)
+               && (out_color_format == ICET_IMAGE_COLOR_RGBA_UBYTE) ) {
+        const IceTFloat *in_buffer = icetImageGetColorcf(image);
+        IceTSizeType num_pixels = icetImageGetNumPixels(image);
+        IceTSizeType i;
+        const IceTFloat *in = in_buffer;
+        IceTUByte *out = color_buffer;
+        for (i = 0; i < num_pixels; i++) {
+            out[0] = (IceTUByte)(255*in[0]);
+            out[1] = (IceTUByte)(255*in[1]);
+            out[2] = (IceTUByte)(255*in[2]);
+            out[3] = (IceTUByte)255;
+            in += 3;
+            out += 4;
+        }
     } else {
-        icetRaiseError("Encountered unexpected color format combination.",
-                       ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Encountered unexpected color format combination "
+                       "(in format = 0x%X, out format = 0x%X).",
+                       in_color_format, out_color_format);
     }
 }
 
@@ -794,14 +992,16 @@ void icetImageCopyColorf(const IceTImage image,
 {
     IceTEnum in_color_format = icetImageGetColorFormat(image);
 
-    if (out_color_format != ICET_IMAGE_COLOR_RGBA_FLOAT) {
-        icetRaiseError("Color format is not of type float.",
-                       ICET_INVALID_ENUM);
+    if (   (out_color_format != ICET_IMAGE_COLOR_RGBA_FLOAT)
+        && (out_color_format != ICET_IMAGE_COLOR_RGB_FLOAT)) {
+        icetRaiseError(ICET_INVALID_ENUM,
+                       "Color format 0x%X is not of type float.",
+                       out_color_format);
         return;
     }
     if (in_color_format == ICET_IMAGE_COLOR_NONE) {
-        icetRaiseError("Input image has no color data.",
-                       ICET_INVALID_OPERATION);
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Input image has no color data.");
         return;
     }
 
@@ -821,9 +1021,54 @@ void icetImageCopyColorf(const IceTImage image,
              i++, in++, out++) {
             out[0] = (IceTFloat)in[0]/255.0f;
         }
+    } else if (   (in_color_format == ICET_IMAGE_COLOR_RGBA_UBYTE)
+               && (out_color_format == ICET_IMAGE_COLOR_RGB_FLOAT) ) {
+        const IceTUByte *in_buffer = icetImageGetColorcub(image);
+        IceTSizeType num_pixels = icetImageGetNumPixels(image);
+        IceTSizeType i;
+        const IceTUByte *in = in_buffer;
+        IceTFloat *out = color_buffer;
+        for (i = 0; i < num_pixels; i++) {
+            out[0] = (IceTFloat)in[0]/255.0f;
+            out[1] = (IceTFloat)in[1]/255.0f;
+            out[2] = (IceTFloat)in[2]/255.0f;
+            in += 4;
+            out += 3;
+        }
+    } else if (   (in_color_format == ICET_IMAGE_COLOR_RGBA_FLOAT)
+               && (out_color_format == ICET_IMAGE_COLOR_RGB_FLOAT) ) {
+        const IceTFloat *in_buffer = icetImageGetColorcf(image);
+        IceTSizeType num_pixels = icetImageGetNumPixels(image);
+        IceTSizeType i;
+        const IceTFloat *in = in_buffer;
+        IceTFloat *out = color_buffer;
+        for (i = 0; i < num_pixels; i++) {
+            out[0] = (IceTFloat)in[0];
+            out[1] = (IceTFloat)in[1];
+            out[2] = (IceTFloat)in[2];
+            in += 4;
+            out += 3;
+        }
+    } else if (   (in_color_format == ICET_IMAGE_COLOR_RGB_FLOAT)
+               && (out_color_format == ICET_IMAGE_COLOR_RGBA_FLOAT) ) {
+        const IceTFloat *in_buffer = icetImageGetColorcf(image);
+        IceTSizeType num_pixels = icetImageGetNumPixels(image);
+        IceTSizeType i;
+        const IceTFloat *in = in_buffer;
+        IceTFloat *out = color_buffer;
+        for (i = 0; i < num_pixels; i++) {
+            out[0] = (IceTFloat)in[0];
+            out[1] = (IceTFloat)in[1];
+            out[2] = (IceTFloat)in[2];
+            out[3] = 1.0f;
+            in += 3;
+            out += 4;
+        }
     } else {
-        icetRaiseError("Unexpected format combination.",
-                       ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Unexpected format combination "
+                       "(in format = 0x%X, out format = 0x%X).",
+                       in_color_format, out_color_format);
     }
 }
 
@@ -834,13 +1079,14 @@ void icetImageCopyDepthf(const IceTImage image,
     IceTEnum in_depth_format = icetImageGetDepthFormat(image);
 
     if (out_depth_format != ICET_IMAGE_DEPTH_FLOAT) {
-        icetRaiseError("Depth format is not of type float.",
-                       ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM,
+                       "Depth format 0x%X is not of type float.",
+                       out_depth_format);
         return;
     }
     if (in_depth_format == ICET_IMAGE_DEPTH_NONE) {
-        icetRaiseError("Input image has no depth data.",
-                       ICET_INVALID_OPERATION);
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Input image has no depth data.");
         return;
     }
 
@@ -869,27 +1115,27 @@ void icetImageCopyPixels(const IceTImage in_image, IceTSizeType in_offset,
     depth_format = icetImageGetDepthFormat(in_image);
     if (   (color_format != icetImageGetColorFormat(out_image))
         || (depth_format != icetImageGetDepthFormat(out_image)) ) {
-        icetRaiseError("Cannot copy pixels of images with different formats.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Cannot copy pixels of images with different formats.");
         return;
     }
 
     if (    (in_offset < 0)
          || (in_offset + num_pixels > icetImageGetNumPixels(in_image)) ) {
-        icetRaiseError("Pixels to copy are outside of range of source image.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Pixels to copy are outside of range of source image.");
     }
     if (    (out_offset < 0)
          || (out_offset + num_pixels > icetImageGetNumPixels(out_image)) ) {
-        icetRaiseError("Pixels to copy are outside of range of source image.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Pixels to copy are outside of range of source image.");
     }
 
     if (color_format != ICET_IMAGE_COLOR_NONE) {
         const IceTByte *in_colors;  /* Use IceTByte for pointer arithmetic */
         IceTByte *out_colors;
         IceTSizeType pixel_size;
-        in_colors = icetImageGetColorVoid(in_image, &pixel_size);
+        in_colors = icetImageGetColorConstVoid(in_image, &pixel_size);
         out_colors = icetImageGetColorVoid(out_image, NULL);
         memcpy(out_colors + pixel_size*out_offset,
                in_colors + pixel_size*in_offset,
@@ -900,7 +1146,7 @@ void icetImageCopyPixels(const IceTImage in_image, IceTSizeType in_offset,
         const IceTByte *in_depths;  /* Use IceTByte for pointer arithmetic */
         IceTByte *out_depths;
         IceTSizeType pixel_size;
-        in_depths = icetImageGetDepthVoid(in_image, &pixel_size);
+        in_depths = icetImageGetDepthConstVoid(in_image, &pixel_size);
         out_depths = icetImageGetDepthVoid(out_image, NULL);
         memcpy(out_depths + pixel_size*out_offset,
                in_depths + pixel_size*in_offset,
@@ -918,22 +1164,23 @@ void icetImageCopyRegion(const IceTImage in_image,
 
     if (    (color_format != icetImageGetColorFormat(out_image))
          || (depth_format != icetImageGetDepthFormat(out_image)) ) {
-        icetRaiseError("icetImageCopyRegion only supports copying images"
-                       " of the same format.", ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "icetImageCopyRegion only supports copying images"
+                       " of the same format.");
         return;
     }
 
     if (    (in_viewport[2] != out_viewport[2])
          || (in_viewport[3] != out_viewport[3]) ) {
-        icetRaiseError("Sizes of input and output regions must be the same.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Sizes of input and output regions must be the same.");
         return;
     }
 
     if (color_format != ICET_IMAGE_COLOR_NONE) {
         IceTSizeType pixel_size;
         /* Use IceTByte for byte-based pointer arithmetic. */
-        const IceTByte *src = icetImageGetColorVoid(in_image, &pixel_size);
+        const IceTByte *src = icetImageGetColorConstVoid(in_image, &pixel_size);
         IceTByte *dest = icetImageGetColorVoid(out_image, &pixel_size);
         IceTSizeType y;
 
@@ -955,7 +1202,7 @@ void icetImageCopyRegion(const IceTImage in_image,
     if (depth_format != ICET_IMAGE_DEPTH_NONE) {
         IceTSizeType pixel_size;
         /* Use IceTByte for byte-based pointer arithmetic. */
-        const IceTByte *src = icetImageGetDepthVoid(in_image, &pixel_size);
+        const IceTByte *src = icetImageGetDepthConstVoid(in_image, &pixel_size);
         IceTByte *dest = icetImageGetDepthVoid(out_image, &pixel_size);
         IceTSizeType y;
 
@@ -1053,8 +1300,46 @@ void icetImageClearAroundRegion(IceTImage image, const IceTInt *region)
                 color_buffer[4*(y*width + x) + 3] = background_color[3];
             }
         }
+    } else if (color_format == ICET_IMAGE_COLOR_RGB_FLOAT) {
+        IceTFloat *color_buffer = icetImageGetColorf(image);
+        IceTFloat background_color[4];
+
+        icetGetFloatv(ICET_BACKGROUND_COLOR, background_color);
+
+      /* Clear out bottom. */
+        for (y = 0; y < region[1]; y++) {
+            for (x = 0; x < width; x++) {
+                color_buffer[3*(y*width + x) + 0] = background_color[0];
+                color_buffer[3*(y*width + x) + 1] = background_color[1];
+                color_buffer[3*(y*width + x) + 2] = background_color[2];
+            }
+        }
+      /* Clear out left and right. */
+        if ((region[0] > 0) || (region[0]+region[2] < width)) {
+            for (y = region[1]; y < region[1]+region[3]; y++) {
+                for (x = 0; x < region[0]; x++) {
+                    color_buffer[3*(y*width + x) + 0] = background_color[0];
+                    color_buffer[3*(y*width + x) + 1] = background_color[1];
+                    color_buffer[3*(y*width + x) + 2] = background_color[2];
+                }
+                for (x = region[0]+region[2]; x < width; x++) {
+                    color_buffer[3*(y*width + x) + 0] = background_color[0];
+                    color_buffer[3*(y*width + x) + 1] = background_color[1];
+                    color_buffer[3*(y*width + x) + 2] = background_color[2];
+                }
+            }
+        }
+      /* Clear out top. */
+        for (y = region[1]+region[3]; y < height; y++) {
+            for (x = 0; x < width; x++) {
+                color_buffer[3*(y*width + x) + 0] = background_color[0];
+                color_buffer[3*(y*width + x) + 1] = background_color[1];
+                color_buffer[3*(y*width + x) + 2] = background_color[2];
+            }
+        }
     } else if (color_format != ICET_IMAGE_COLOR_NONE) {
-        icetRaiseError("Invalid color format.", ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Invalid color format 0x%X.", color_format);
     }
 
     if (depth_format == ICET_IMAGE_DEPTH_FLOAT) {
@@ -1084,7 +1369,8 @@ void icetImageClearAroundRegion(IceTImage image, const IceTInt *region)
             }
         }
     } else if (depth_format != ICET_IMAGE_DEPTH_NONE) {
-        icetRaiseError("Invalid depth format.", ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Invalid depth format 0x%X.", depth_format);
     }
 }
 
@@ -1096,27 +1382,38 @@ void icetImagePackageForSend(IceTImage image,
     *buffer = image.opaque_internals;
     *size = ICET_IMAGE_HEADER(image)[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX];
 
+    if (*size < 0) {
+        /* Images of pointers have less than zero size to alert they are not
+         * real buffers. */
+        icetRaiseError(
+                 ICET_SANITY_CHECK_FAIL,
+                 "Attempting to package an image that is not a single buffer.");
+    }
+
     if (*size != icetImageBufferSizeType(icetImageGetColorFormat(image),
                                          icetImageGetDepthFormat(image),
                                          icetImageGetWidth(image),
                                          icetImageGetHeight(image))) {
-        icetRaiseError("Inconsistent buffer size detected.",
-                       ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Inconsistent buffer size detected.");
     }
 }
 
 IceTImage icetImageUnpackageFromReceive(IceTVoid *buffer)
 {
     IceTImage image;
+    IceTEnum magic_number;
     IceTEnum color_format, depth_format;
 
     image.opaque_internals = buffer;
 
   /* Check the image for validity. */
-    if (    ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]
-         != ICET_IMAGE_MAGIC_NUM ) {
-        icetRaiseError("Invalid image buffer: no magic number.",
-                       ICET_INVALID_VALUE);
+    magic_number = ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX];
+    if (   (magic_number != ICET_IMAGE_MAGIC_NUM)
+        && (magic_number != ICET_IMAGE_POINTERS_MAGIC_NUM) ) {
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Invalid image buffer: no magic number (0x%X).",
+                       magic_number);
         image.opaque_internals = NULL;
         return image;
     }
@@ -1124,9 +1421,11 @@ IceTImage icetImageUnpackageFromReceive(IceTVoid *buffer)
     color_format = icetImageGetColorFormat(image);
     if (    (color_format != ICET_IMAGE_COLOR_RGBA_UBYTE)
          && (color_format != ICET_IMAGE_COLOR_RGBA_FLOAT)
+         && (color_format != ICET_IMAGE_COLOR_RGB_FLOAT)
          && (color_format != ICET_IMAGE_COLOR_NONE) ) {
-        icetRaiseError("Invalid image buffer: invalid color format.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Invalid image buffer: invalid color format 0x%X.",
+                       color_format);
         image.opaque_internals = NULL;
         return image;
     }
@@ -1134,19 +1433,34 @@ IceTImage icetImageUnpackageFromReceive(IceTVoid *buffer)
     depth_format = icetImageGetDepthFormat(image);
     if (    (depth_format != ICET_IMAGE_DEPTH_FLOAT)
          && (depth_format != ICET_IMAGE_DEPTH_NONE) ) {
-        icetRaiseError("Invalid image buffer: invalid depth format.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Invalid image buffer: invalid depth format 0x%X.",
+                       depth_format);
         image.opaque_internals = NULL;
         return image;
     }
 
-    if (    icetImageBufferSizeType(color_format, depth_format,
-                                    icetImageGetWidth(image),
-                                    icetImageGetHeight(image))
-         != ICET_IMAGE_HEADER(image)[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX] ) {
-        icetRaiseError("Inconsistent sizes in image data.", ICET_INVALID_VALUE);
-        image.opaque_internals = NULL;
-        return image;
+    if (magic_number == ICET_IMAGE_MAGIC_NUM) {
+        IceTSizeType buffer_size =
+                ICET_IMAGE_HEADER(image)[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX];
+        if (   icetImageBufferSizeType(color_format, depth_format,
+                                       icetImageGetWidth(image),
+                                       icetImageGetHeight(image))
+            != buffer_size ) {
+            icetRaiseError(ICET_INVALID_VALUE,
+                           "Inconsistent sizes in image data.");
+            image.opaque_internals = NULL;
+            return image;
+        }
+    } else {
+        IceTSizeType buffer_size =
+                ICET_IMAGE_HEADER(image)[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX];
+        if (buffer_size != -1) {
+            icetRaiseError(ICET_INVALID_VALUE,
+                           "Size information not consistent with image type.");
+            image.opaque_internals = NULL;
+            return image;
+        }
     }
 
   /* The source may have used a bigger buffer than allocated here at the
@@ -1166,8 +1480,8 @@ void icetSparseImagePackageForSend(IceTSparseImage image,
     if (icetSparseImageIsNull(image)) {
         /* Should we return a Null pointer and 0 size without error?
            Would all versions of MPI accept that? */
-        icetRaiseError("Cannot package NULL image for send.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Cannot package NULL image for send.");
         *buffer = NULL;
         *size = 0;
         return;
@@ -1187,8 +1501,8 @@ IceTSparseImage icetSparseImageUnpackageFromReceive(IceTVoid *buffer)
   /* Check the image for validity. */
     if (    ICET_IMAGE_HEADER(image)[ICET_IMAGE_MAGIC_NUM_INDEX]
          != ICET_SPARSE_IMAGE_MAGIC_NUM ) {
-        icetRaiseError("Invalid image buffer: no magic number.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Invalid image buffer: no magic number.");
         image.opaque_internals = NULL;
         return image;
     }
@@ -1196,9 +1510,11 @@ IceTSparseImage icetSparseImageUnpackageFromReceive(IceTVoid *buffer)
     color_format = icetSparseImageGetColorFormat(image);
     if (    (color_format != ICET_IMAGE_COLOR_RGBA_UBYTE)
          && (color_format != ICET_IMAGE_COLOR_RGBA_FLOAT)
+         && (color_format != ICET_IMAGE_COLOR_RGB_FLOAT)
          && (color_format != ICET_IMAGE_COLOR_NONE) ) {
-        icetRaiseError("Invalid image buffer: invalid color format.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Invalid image buffer: invalid color format 0x%X.",
+                       color_format);
         image.opaque_internals = NULL;
         return image;
     }
@@ -1206,8 +1522,9 @@ IceTSparseImage icetSparseImageUnpackageFromReceive(IceTVoid *buffer)
     depth_format = icetSparseImageGetDepthFormat(image);
     if (    (depth_format != ICET_IMAGE_DEPTH_FLOAT)
          && (depth_format != ICET_IMAGE_DEPTH_NONE) ) {
-        icetRaiseError("Invalid image buffer: invalid depth format.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Invalid image buffer: invalid depth format 0x%X.",
+                       depth_format);
         image.opaque_internals = NULL;
         return image;
     }
@@ -1216,7 +1533,7 @@ IceTSparseImage icetSparseImageUnpackageFromReceive(IceTVoid *buffer)
                                          icetSparseImageGetWidth(image),
                                          icetSparseImageGetHeight(image))
          < ICET_IMAGE_HEADER(image)[ICET_IMAGE_ACTUAL_BUFFER_SIZE_INDEX] ) {
-        icetRaiseError("Inconsistent sizes in image data.", ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE, "Inconsistent sizes in image data.");
         image.opaque_internals = NULL;
         return image;
     }
@@ -1261,7 +1578,7 @@ static void icetSparseImageScanPixels(const IceTVoid **in_data_p,
         out_data += RUN_LENGTH_SIZE;                    \
         INACTIVE_RUN_LENGTH(last_out_run_length) = 0;   \
         ACTIVE_RUN_LENGTH(last_out_run_length) = 0;     \
-    }        
+    }
 
     if (out_data_p != NULL) {
         out_data = *out_data_p;
@@ -1309,7 +1626,7 @@ static void icetSparseImageScanPixels(const IceTVoid **in_data_p,
         }
     }
     if (pixels_left < 0) {
-        icetRaiseError("Miscounted pixels", ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL, "Miscounted pixels");
     }
 
     *in_data_p = in_data;
@@ -1366,9 +1683,9 @@ static void icetSparseImageCopyPixelsInPlaceInternal(
     if (   (*in_data_p != ICET_IMAGE_DATA(out_image))
         || (*inactive_before_p != 0)
         || (*active_till_next_runl_p != 0) ) {
-        icetRaiseError("icetSparseImageCopyPixelsInPlaceInternal not called"
-                       " at beginning of buffer.",
-                       ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "icetSparseImageCopyPixelsInPlaceInternal not called"
+                       " at beginning of buffer.");
     }
 #endif
 
@@ -1412,8 +1729,8 @@ void icetSparseImageCopyPixels(const IceTSparseImage in_image,
     depth_format = icetSparseImageGetDepthFormat(in_image);
     if (   (color_format != icetSparseImageGetColorFormat(out_image))
         || (depth_format != icetSparseImageGetDepthFormat(out_image)) ) {
-        icetRaiseError("Cannot copy pixels of images with different formats.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Cannot copy pixels of images with different formats.");
         icetTimingCompressEnd();
         return;
     }
@@ -1430,9 +1747,9 @@ void icetSparseImageCopyPixels(const IceTSparseImage in_image,
         ICET_TEST_SPARSE_IMAGE_HEADER(out_image);
 
         if (max_pixels < num_pixels) {
-            icetRaiseError("Cannot set an image size to greater than what the"
-                           " image was originally created.",
-                           ICET_INVALID_VALUE);
+            icetRaiseError(ICET_INVALID_VALUE,
+                           "Cannot set an image size to greater than what the"
+                           " image was originally created.");
             icetTimingCompressEnd();
             return;
         }
@@ -1480,9 +1797,9 @@ IceTSizeType icetSparseImageSplitPartitionNumPixels(
 
 #ifdef DEBUG
     if (eventual_num_partitions%num_partitions != 0) {
-        icetRaiseError("num_partitions not a factor"
-                       " of eventual_num_partitions.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "num_partitions not a factor"
+                       " of eventual_num_partitions.");
     }
 #endif
 
@@ -1505,9 +1822,9 @@ static void icetSparseImageSplitChoosePartitions(
 
 #ifdef DEBUG
     if (eventual_num_partitions%num_partitions != 0) {
-        icetRaiseError("num_partitions not a factor"
-                       " of eventual_num_partitions.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "num_partitions not a factor"
+                       " of eventual_num_partitions.");
     }
 #endif
 
@@ -1546,9 +1863,9 @@ void icetSparseImageSplit(const IceTSparseImage in_image,
     icetTimingCompressBegin();
 
     if (num_partitions < 2) {
-        icetRaiseError("It does not make sense to call icetSparseImageSplit"
-                       " with less than 2 partitions.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "It does not make sense to call icetSparseImageSplit"
+                       " with less than 2 partitions.");
         icetTimingCompressEnd();
         return;
     }
@@ -1574,9 +1891,9 @@ void icetSparseImageSplit(const IceTSparseImage in_image,
 
         if (   (color_format != icetSparseImageGetColorFormat(out_image))
             || (depth_format != icetSparseImageGetDepthFormat(out_image)) ) {
-            icetRaiseError("Cannot copy pixels of images with different"
-                           " formats.",
-                           ICET_INVALID_VALUE);
+            icetRaiseError(ICET_INVALID_VALUE,
+                           "Cannot copy pixels of images with different"
+                           " formats.");
             icetTimingCompressEnd();
             return;
         }
@@ -1597,9 +1914,9 @@ void icetSparseImageSplit(const IceTSparseImage in_image,
                                                          pixel_size,
                                                          out_image);
             } else {
-                icetRaiseError("icetSparseImageSplit copy in place only allowed"
-                               " in first partition.",
-                               ICET_INVALID_VALUE);
+                icetRaiseError(ICET_INVALID_VALUE,
+                               "icetSparseImageSplit copy in place only allowed"
+                               " in first partition.");
             }
         } else {
             icetSparseImageCopyPixelsInternal(&in_data,
@@ -1614,7 +1931,7 @@ void icetSparseImageSplit(const IceTSparseImage in_image,
 #ifdef DEBUG
     if (   (start_inactive != 0)
         || (start_active != 0) ) {
-        icetRaiseError("Counting problem.", ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL, "Counting problem.");
     }
 #endif
 
@@ -1651,10 +1968,12 @@ void icetSparseImageInterlace(const IceTSparseImage in_image,
 
     if (   (color_format != icetSparseImageGetColorFormat(out_image))
         || (depth_format != icetSparseImageGetDepthFormat(out_image)) ) {
-        icetRaiseError("Cannot copy pixels of images with different formats.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Cannot copy pixels of images with different formats.");
         return;
     }
+
+    icetTimingInterlaceBegin();
 
     pixel_size = colorPixelSize(color_format) + depthPixelSize(depth_format);
 
@@ -1746,6 +2065,8 @@ void icetSparseImageInterlace(const IceTSparseImage in_image,
     }
 
     icetSparseImageSetActualSize(out_image, out_data);
+
+    icetTimingInterlaceEnd();
 }
 
 IceTSizeType icetGetInterlaceOffset(IceTInt partition_index,
@@ -1758,10 +2079,12 @@ IceTSizeType icetGetInterlaceOffset(IceTInt partition_index,
     IceTInt original_partition_idx;
 
     if ((partition_index < 0) || (eventual_num_partitions <= partition_index)) {
-        icetRaiseError("Invalid partition for interlace offset",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Invalid partition for interlace offset");
         return 0;
     }
+
+    icetTimingInterlaceBegin();
 
     lower_partition_size = original_image_size/eventual_num_partitions;
     remaining_pixels = original_image_size%eventual_num_partitions;
@@ -1782,6 +2105,7 @@ IceTSizeType icetGetInterlaceOffset(IceTInt partition_index,
 
         if (interlaced_partition_idx == partition_index) {
             /* Found any partitions before this one. */
+            icetTimingInterlaceEnd();
             return offset;
         }
 
@@ -1794,7 +2118,8 @@ IceTSizeType icetGetInterlaceOffset(IceTInt partition_index,
     }
 
     /* Should never get here. */
-    icetRaiseError("Could not find partition index.", ICET_SANITY_CHECK_FAIL);
+    icetRaiseError(ICET_SANITY_CHECK_FAIL, "Could not find partition index.");
+    icetTimingInterlaceEnd();
     return 0;
 }
 
@@ -1826,20 +2151,21 @@ void icetSetColorFormat(IceTEnum color_format)
 
     icetGetBooleanv(ICET_IS_DRAWING_FRAME, &isDrawing);
     if (isDrawing) {
-        icetRaiseError("Attempted to change the color format while drawing."
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Attempted to change the color format while drawing."
                        " This probably means that you called icetSetColorFormat"
                        " in a drawing callback. You cannot do that. Call this"
-                       " function before starting the draw operation.",
-                       ICET_INVALID_OPERATION);
+                       " function before starting the draw operation.");
         return;
     }
 
     if (   (color_format == ICET_IMAGE_COLOR_RGBA_UBYTE)
         || (color_format == ICET_IMAGE_COLOR_RGBA_FLOAT)
+        || (color_format == ICET_IMAGE_COLOR_RGB_FLOAT)
         || (color_format == ICET_IMAGE_COLOR_NONE) ) {
         icetStateSetInteger(ICET_COLOR_FORMAT, color_format);
     } else {
-        icetRaiseError("Invalid IceT color format.", ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM, "Invalid IceT color format.");
     }
 }
 
@@ -1849,11 +2175,11 @@ void icetSetDepthFormat(IceTEnum depth_format)
 
     icetGetBooleanv(ICET_IS_DRAWING_FRAME, &isDrawing);
     if (isDrawing) {
-        icetRaiseError("Attempted to change the depth format while drawing."
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Attempted to change the depth format while drawing."
                        " This probably means that you called icetSetDepthFormat"
                        " in a drawing callback. You cannot do that. Call this"
-                       " function before starting the draw operation.",
-                       ICET_INVALID_OPERATION);
+                       " function before starting the draw operation.");
         return;
     }
 
@@ -1861,7 +2187,7 @@ void icetSetDepthFormat(IceTEnum depth_format)
         || (depth_format == ICET_IMAGE_DEPTH_NONE) ) {
         icetStateSetInteger(ICET_DEPTH_FORMAT, depth_format);
     } else {
-        icetRaiseError("Invalid IceT depth format.", ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM, "Invalid IceT depth format.");
     }
 }
 
@@ -1877,7 +2203,8 @@ void icetGetTileImage(IceTInt tile, IceTImage image)
     height = viewports[4*tile+3];
     icetImageSetDimensions(image, width, height);
 
-    rendered_image = renderTile(tile, screen_viewport, target_viewport, image);
+    rendered_image =
+            generateTile(tile, screen_viewport, target_viewport, image);
 
     icetTimingBufferReadBegin();
 
@@ -1887,8 +2214,8 @@ void icetGetTileImage(IceTInt tile, IceTImage image)
              || (screen_viewport[1] != target_viewport[1])
              || (screen_viewport[2] != target_viewport[2])
              || (screen_viewport[3] != target_viewport[3]) ) {
-            icetRaiseError("Inconsistent values returned from renderTile.",
-                           ICET_SANITY_CHECK_FAIL);
+            icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                           "Inconsistent values returned from generateTile.");
         }
     } else {
       /* Copy the appropriate part of the image to the output buffer. */
@@ -1914,8 +2241,8 @@ void icetGetCompressedTileImage(IceTInt tile, IceTSparseImage compressed_image)
     height = viewports[4*tile+3];
     icetSparseImageSetDimensions(compressed_image, width, height);
 
-    raw_image = renderTile(tile, screen_viewport, target_viewport,
-                           icetImageNull());
+    raw_image = generateTile(tile, screen_viewport, target_viewport,
+                             icetImageNull());
 
     if ((target_viewport[2] < 1) || (target_viewport[3] < 1)) {
         /* Tile empty.  Just clear result. */
@@ -2018,8 +2345,6 @@ void icetDecompressSubImageCorrectBackground(
                                          IceTImage image)
 {
     IceTBoolean need_correction;
-    const IceTFloat *background_color;
-    const IceTUByte *background_color_word;
 
     icetGetBooleanv(ICET_NEED_BACKGROUND_CORRECTION, &need_correction);
     if (!need_correction) {
@@ -2029,10 +2354,6 @@ void icetDecompressSubImageCorrectBackground(
 
     ICET_TEST_IMAGE_HEADER(image);
     ICET_TEST_SPARSE_IMAGE_HEADER(compressed_image);
-
-    background_color = icetUnsafeStateGetFloat(ICET_TRUE_BACKGROUND_COLOR);
-    background_color_word =
-        (IceTUByte*)icetUnsafeStateGetInteger(ICET_TRUE_BACKGROUND_COLOR_WORD);
 
 #define INPUT_SPARSE_IMAGE      compressed_image
 #define OUTPUT_IMAGE            image
@@ -2054,8 +2375,9 @@ void icetComposite(IceTImage destBuffer, const IceTImage srcBuffer,
 
     pixels = icetImageGetNumPixels(destBuffer);
     if (pixels != icetImageGetNumPixels(srcBuffer)) {
-        icetRaiseError("Source and destination sizes don't match.",
-                       ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Source and destination sizes don't match (%d != %d).",
+                       pixels, icetImageGetNumPixels(destBuffer));
         return;
     }
 
@@ -2064,8 +2386,8 @@ void icetComposite(IceTImage destBuffer, const IceTImage srcBuffer,
 
     if (   (color_format != icetImageGetColorFormat(srcBuffer))
         || (depth_format != icetImageGetDepthFormat(srcBuffer)) ) {
-        icetRaiseError("Source and destination types don't match.",
-                       ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Source and destination types don't match.");
         return;
     }
 
@@ -2099,6 +2421,17 @@ void icetComposite(IceTImage destBuffer, const IceTImage srcBuffer,
                         destColorBuffer[4*i+3] = srcColorBuffer[4*i+3];
                     }
                 }
+            } else if (color_format == ICET_IMAGE_COLOR_RGB_FLOAT) {
+                const IceTFloat *srcColorBuffer = icetImageGetColorf(srcBuffer);
+                IceTFloat *destColorBuffer = icetImageGetColorf(destBuffer);
+                for (i = 0; i < pixels; i++) {
+                    if (srcDepthBuffer[i] < destDepthBuffer[i]) {
+                        destDepthBuffer[i] = srcDepthBuffer[i];
+                        destColorBuffer[3*i+0] = srcColorBuffer[3*i+0];
+                        destColorBuffer[3*i+1] = srcColorBuffer[3*i+1];
+                        destColorBuffer[3*i+2] = srcColorBuffer[3*i+2];
+                    }
+                }
             } else if (color_format == ICET_IMAGE_COLOR_NONE) {
                 for (i = 0; i < pixels; i++) {
                     if (srcDepthBuffer[i] < destDepthBuffer[i]) {
@@ -2106,21 +2439,24 @@ void icetComposite(IceTImage destBuffer, const IceTImage srcBuffer,
                     }
                 }
             } else {
-                icetRaiseError("Encountered invalid color format.",
-                               ICET_SANITY_CHECK_FAIL);
+                icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                               "Encountered invalid color format 0x%X.",
+                               color_format);
             }
         } else if (depth_format == ICET_IMAGE_DEPTH_NONE) {
-            icetRaiseError("Cannot use Z buffer compositing operation with no"
-                           " Z buffer.", ICET_INVALID_OPERATION);
+            icetRaiseError(ICET_INVALID_OPERATION,
+                           "Cannot use Z buffer compositing operation with no"
+                           " Z buffer.");
         } else {
-            icetRaiseError("Encountered invalid depth format.",
-                           ICET_SANITY_CHECK_FAIL);
+            icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                           "Encountered invalid depth format 0x%X.",
+                           depth_format);
         }
     } else if (composite_mode == ICET_COMPOSITE_MODE_BLEND) {
         if (depth_format != ICET_IMAGE_DEPTH_NONE) {
-            icetRaiseWarning("Z buffer ignored during blend composite"
-                             " operation.  Output z buffer meaningless.",
-                             ICET_INVALID_VALUE);
+            icetRaiseWarning(ICET_INVALID_VALUE,
+                             "Z buffer ignored during blend composite"
+                             " operation.  Output z buffer meaningless.");
         }
         if (color_format == ICET_IMAGE_COLOR_RGBA_UBYTE) {
             const IceTUByte *srcColorBuffer = icetImageGetColorcub(srcBuffer);
@@ -2150,16 +2486,29 @@ void icetComposite(IceTImage destBuffer, const IceTImage srcBuffer,
                                      destColorBuffer + i*4);
                 }
             }
+        } else if (color_format == ICET_IMAGE_COLOR_RGB_FLOAT) {
+            const IceTFloat *srcColorBuffer = icetImageGetColorf(srcBuffer);
+            IceTFloat *destColorBuffer = icetImageGetColorf(destBuffer);
+            icetRaiseWarning(ICET_INVALID_VALUE,
+                             "No alpha channel for blending. "
+                             "On top image used.");
+            if (srcOnTop) {
+                for (i = 0; i < pixels; i++) {
+                    destColorBuffer[3*i+0] = srcColorBuffer[3*i+0];
+                    destColorBuffer[3*i+1] = srcColorBuffer[3*i+1];
+                    destColorBuffer[3*i+2] = srcColorBuffer[3*i+2];
+                }
+            }
         } else if (color_format == ICET_IMAGE_COLOR_NONE) {
-            icetRaiseWarning("Compositing image with no data.",
-                             ICET_INVALID_OPERATION);
+            icetRaiseWarning(ICET_INVALID_OPERATION,
+                             "Compositing image with no data.");
         } else {
-            icetRaiseError("Encountered invalid color format.",
-                           ICET_SANITY_CHECK_FAIL);
+            icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                           "Encountered invalid color format.");
         }
     } else {
-        icetRaiseError("Encountered invalid composite mode.",
-                       ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Encountered invalid composite mode.");
     }
 
     icetTimingBlendEnd();
@@ -2171,8 +2520,11 @@ void icetCompressedComposite(IceTImage destBuffer,
 {
     if (    icetImageGetNumPixels(destBuffer)
          != icetSparseImageGetNumPixels(srcBuffer) ) {
-        icetRaiseError("Size of input and output buffers do not agree.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Size of input and output buffers do not agree "
+                       "(%d != %d).",
+                       icetImageGetNumPixels(destBuffer),
+                       icetSparseImageGetNumPixels(srcBuffer));
     }
     icetCompressedSubComposite(destBuffer, 0, srcBuffer, srcOnTop);
 }
@@ -2213,9 +2565,9 @@ void icetCompressedCompressedComposite(const IceTSparseImage front_buffer,
     if (   icetSparseImageEqual(front_buffer, back_buffer)
         || icetSparseImageEqual(front_buffer, dest_buffer)
         || icetSparseImageEqual(back_buffer, dest_buffer) ) {
-        icetRaiseError("Detected reused buffer in"
-                       " compressed-compressed composite.",
-                       ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Detected reused buffer in"
+                       " compressed-compressed composite.");
     }
 
     icetTimingBlendBegin();
@@ -2267,9 +2619,13 @@ void icetImageCorrectBackground(IceTImage image)
             ICET_UNDER_FLOAT(background_color, color);
             color += 4;
         }
+    } else if (color_format == ICET_IMAGE_COLOR_RGB_FLOAT) {
+      /* Nothing to fix. */
     } else {
-        icetRaiseError("Encountered invalid color buffer type"
-                       " with color blending.", ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Encountered invalid color buffer type 0x%X"
+                       " with color blending.",
+                       color_format);
     }
 
     icetTimingBlendEnd();
@@ -2297,6 +2653,20 @@ void icetClearImageTrueBackground(IceTImage image)
     icetStateSetInteger(ICET_BACKGROUND_COLOR_WORD, original_background_word);
 }
 
+static IceTImage generateTile(int tile,
+                              IceTInt *screen_viewport,
+                              IceTInt *target_viewport,
+                              IceTImage tile_buffer)
+{
+    IceTBoolean use_prerender;
+    icetGetBooleanv(ICET_PRE_RENDERED, &use_prerender);
+    if (use_prerender) {
+        return prerenderedTile(tile, screen_viewport, target_viewport);
+    } else {
+        return renderTile(tile, screen_viewport, target_viewport, tile_buffer);
+    }
+}
+
 static IceTImage renderTile(int tile,
                             IceTInt *screen_viewport,
                             IceTInt *target_viewport,
@@ -2315,7 +2685,7 @@ static IceTImage renderTile(int tile,
     IceTDouble modelview_matrix[16];
     IceTFloat background_color[4];
 
-    icetRaiseDebug1("Rendering tile %d", tile);
+    icetRaiseDebug("Rendering tile %d", tile);
     contained_viewport = icetUnsafeStateGetInteger(ICET_CONTAINED_VIEWPORT);
     tile_viewport = icetUnsafeStateGetInteger(ICET_TILE_VIEWPORTS) + 4*tile;
     contained_mask = icetUnsafeStateGetBoolean(ICET_CONTAINED_TILES_MASK);
@@ -2324,12 +2694,12 @@ static IceTImage renderTile(int tile,
     icetGetIntegerv(ICET_PHYSICAL_RENDER_WIDTH, &physical_width);
     icetGetIntegerv(ICET_PHYSICAL_RENDER_HEIGHT, &physical_height);
 
-    icetRaiseDebug4("contained viewport: %d %d %d %d",
-                    (int)contained_viewport[0], (int)contained_viewport[1],
-                    (int)contained_viewport[2], (int)contained_viewport[3]);
-    icetRaiseDebug4("tile viewport: %d %d %d %d",
-                    (int)tile_viewport[0], (int)tile_viewport[1],
-                    (int)tile_viewport[2], (int)tile_viewport[3]);
+    icetRaiseDebug("contained viewport: %d %d %d %d",
+                   (int)contained_viewport[0], (int)contained_viewport[1],
+                   (int)contained_viewport[2], (int)contained_viewport[3]);
+    icetRaiseDebug("tile viewport: %d %d %d %d",
+                   (int)tile_viewport[0], (int)tile_viewport[1],
+                   (int)tile_viewport[2], (int)tile_viewport[3]);
 
     render_buffer = tile_buffer;
 
@@ -2340,12 +2710,17 @@ static IceTImage renderTile(int tile,
         || (contained_viewport[1] > tile_viewport[1] + tile_viewport[3]) ) {
       /* Case 0: geometry completely outside tile. */
         icetRaiseDebug("Case 0: geometry completely outside tile.");
-        screen_viewport[0] = target_viewport[0] = 0;
-        screen_viewport[1] = target_viewport[1] = 0;
-        screen_viewport[2] = target_viewport[2] = 0;
-        screen_viewport[3] = target_viewport[3] = 0;
-      /* Don't bother to render. */
-        return tile_buffer;
+        readback_viewport[0] = screen_viewport[0] = target_viewport[0] = 0;
+        readback_viewport[1] = screen_viewport[1] = target_viewport[1] = 0;
+        readback_viewport[2] = screen_viewport[2] = target_viewport[2] = 0;
+        readback_viewport[3] = screen_viewport[3] = target_viewport[3] = 0;
+        if (!icetIsEnabled(ICET_RENDER_EMPTY_IMAGES)) {
+          /* Don't bother to render. */
+            return tile_buffer;
+        } else {
+          /* Give renderer right projection even if we ignore the result. */
+            icetProjectTile(tile, projection_matrix);
+        }
 #if 1
     } else if (   (contained_viewport[0] >= tile_viewport[0])
                && (contained_viewport[1] >= tile_viewport[1])
@@ -2479,8 +2854,8 @@ static IceTImage renderTile(int tile,
                    || (old_rendered_viewport[2] == rendered_viewport[2])
                    || (old_rendered_viewport[3] == rendered_viewport[3]) );
             if (!old_rendered_viewport_valid) {
-                icetRaiseError("Rendered floating viewport became invalidated.",
-                               ICET_SANITY_CHECK_FAIL);
+                icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                               "Rendered floating viewport became invalidated");
             } else {
                 icetRaiseDebug("Already rendered floating viewport.");
                 return render_buffer;
@@ -2522,42 +2897,47 @@ static IceTImage renderTile(int tile,
     return render_buffer;
 }
 
-/* This function is full of hackery. */
+static IceTImage prerenderedTile(int tile,
+                                 IceTInt *screen_viewport,
+                                 IceTInt *target_viewport)
+{
+    const IceTInt *contained_viewport;
+    const IceTInt *tile_viewport;
+
+    icetRaiseDebug("Getting viewport for tile %d in prerendered image", tile);
+    contained_viewport = icetUnsafeStateGetInteger(ICET_CONTAINED_VIEWPORT);
+    tile_viewport = icetUnsafeStateGetInteger(ICET_TILE_VIEWPORTS) + 4*tile;
+
+    /* The screen viewport is the intersection of the tile viewport with the
+     * contained viewport. */
+    icetIntersectViewports(tile_viewport, contained_viewport, screen_viewport);
+
+    /* The target viewport is the same width-height as the screen viewport.
+     * It is offset by the same amount the screen viewport is offset from the
+     * tile viewport. */
+    target_viewport[0] = screen_viewport[0] - tile_viewport[0];
+    target_viewport[1] = screen_viewport[1] - tile_viewport[1];
+    target_viewport[2] = screen_viewport[2];
+    target_viewport[3] = screen_viewport[3];
+
+    return icetRetrieveStateImage(ICET_RENDER_BUFFER);
+}
+
 static IceTImage getRenderBuffer(void)
 {
     /* Check to see if we are in the same frame as the last time we returned
        this buffer.  In that case, just restore the buffer because it still has
        the image we need. */
-    if (  icetStateGetTime(ICET_RENDER_BUFFER_HOLD)
+    if (  icetStateGetTime(ICET_RENDER_BUFFER)
         > icetStateGetTime(ICET_IS_DRAWING_FRAME) ) {
-      /* A little bit of hackery: this assumes that a buffer initialized is the
-         same one returned from icetImagePackageForSend.  It (currently)
-         does. */
-        IceTVoid *buffer;
-        icetRaiseDebug("Last render should still be good.");
-        icetGetPointerv(ICET_RENDER_BUFFER_HOLD, &buffer);
-        return icetImageUnpackageFromReceive(buffer);       
+        return icetRetrieveStateImage(ICET_RENDER_BUFFER);
     } else {
         IceTInt dim[2];
-        IceTImage image;
-        IceTVoid *buffer;
-        IceTSizeType dummy_size;
 
         icetGetIntegerv(ICET_PHYSICAL_RENDER_WIDTH, &dim[0]);
         icetGetIntegerv(ICET_PHYSICAL_RENDER_HEIGHT, &dim[1]);
 
         /* Create a new image object. */
-        image = icetGetStateBufferImage(ICET_RENDER_BUFFER, dim[0], dim[1]);
-
-        /* Record image size and pointer to memory.  It is important to "touch"
-           ICET_RENDER_BUFFER_HOLD to signify the time we created the image so
-           that the above check works on the next call. */
-
-        icetStateSetIntegerv(ICET_RENDER_BUFFER_SIZE, 2, dim);
-
-        icetImagePackageForSend(image, &buffer, &dummy_size);
-        icetStateSetPointer(ICET_RENDER_BUFFER_HOLD, buffer);
-
-        return image;
+        return icetGetStateBufferImage(ICET_RENDER_BUFFER, dim[0], dim[1]);
     }
 }

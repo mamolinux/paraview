@@ -87,6 +87,11 @@ struct vtkProbeLineFilter::vtkInternals
       const auto& inputs = vtkCompositeDataSet::GetDataSets(input);
       for (vtkDataSet* ds : inputs)
       {
+        if (!ds || !ds->GetNumberOfCells())
+        {
+          continue;
+        }
+
         vtkNew<vtkStaticCellLocator> locator;
         locator->SetDataSet(ds);
         locator->UseDiagonalLengthToleranceOff();
@@ -318,7 +323,17 @@ int vtkProbeLineFilter::RequestData(
     {
       ds->GetBounds(bounds);
     }
-    tolerance = VTK_TOL * vtkBoundingBox(bounds).GetDiagonalLength();
+    vtkBoundingBox bb(bounds);
+    if (!bb.IsValid())
+    {
+      // There is no geometry in the dataset : this can happen
+      // if the input is not distributed on all MPI ranks
+      tolerance = 0.0;
+    }
+    else
+    {
+      tolerance = VTK_TOL * bb.GetDiagonalLength();
+    }
   }
   this->Internal->UpdateLocators(input, this->SamplingPattern, tolerance);
 
@@ -387,6 +402,7 @@ int vtkProbeLineFilter::RequestData(
   {
     vtkNew<vtkAppendDataSets> appender;
     appender->SetMergePoints(false);
+    appender->SetOutputDataSetType(VTK_POLY_DATA);
     for (unsigned int i = 0; i < multiBlockOutput->GetNumberOfBlocks(); ++i)
     {
       appender->AddInputData(multiBlockOutput->GetBlock(i));
@@ -526,6 +542,12 @@ vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineAtEachCell(const vtkV
   for (std::size_t dsId = 0; dsId < inputs.size(); ++dsId)
   {
     vtkDataSet* input = inputs[dsId];
+
+    if (!input || !input->GetNumberOfCells())
+    {
+      continue;
+    }
+
     auto* strategy = vtkCellLocatorStrategy::SafeDownCast(this->Internal->Strategies.at(input));
     assert(strategy);
     vtkAbstractCellLocator* locator = strategy->GetCellLocator();

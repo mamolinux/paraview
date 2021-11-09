@@ -30,7 +30,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
 #include "pqLoadMaterialsReaction.h"
-#include "vtkPVConfig.h"
 
 #include "pqActiveObjects.h"
 #include "pqCoreUtilities.h"
@@ -84,7 +83,8 @@ bool pqLoadMaterialsReaction::loadMaterials(const QString& dbase, pqServer* serv
     vtkNew<vtkSMParaViewPipelineController> controller;
     vtkSMMaterialLibraryProxy* mlp =
       vtkSMMaterialLibraryProxy::SafeDownCast(controller->FindMaterialLibrary(session));
-    mlp->LoadMaterials(dbase.toUtf8().data());
+    vtkSMPropertyHelper(mlp, "LoadMaterials").Set(dbase.toUtf8().data());
+    mlp->UpdateVTKObjects();
   }
 
   CLEAR_UNDO_STACK();

@@ -24,14 +24,20 @@
 
 #define icetCommCheckCount(count)                                       \
     if (count > 1073741824) {                                           \
-        icetRaiseWarning("Encountered a ridiculously large message.",   \
-                         ICET_INVALID_VALUE);                           \
+        icetRaiseWarning(ICET_INVALID_VALUE,                            \
+                         "Encountered a ridiculously large message.");  \
     }
 
 IceTCommunicator icetCommDuplicate()
 {
     IceTCommunicator comm = icetGetCommunicator();
     return comm->Duplicate(comm);
+}
+
+IceTCommunicator icetCommSubset(int count, const IceTInt32 *ranks)
+{
+    IceTCommunicator comm = icetGetCommunicator();
+    return comm->Subset(comm, count, ranks);
 }
 
 void icetCommBarrier()

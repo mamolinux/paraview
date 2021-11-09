@@ -13,6 +13,7 @@
 #include <IceTDevDiagnostics.h>
 #include <IceTDevImage.h>
 #include <IceTDevMatrix.h>
+#include <IceTDevProjections.h>
 #include <IceTDevState.h>
 #include <IceTDevStrategySelect.h>
 #include <IceTDevTiming.h>
@@ -38,7 +39,7 @@ void icetStrategy(IceTEnum strategy)
         icetStateSetBoolean(ICET_STRATEGY_SUPPORTS_ORDERING,
                             icetStrategySupportsOrdering(strategy));
     } else {
-        icetRaiseError("Invalid strategy.", ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM, "Invalid strategy.");
     }
 }
 
@@ -50,8 +51,9 @@ const char *icetGetStrategyName(void)
     if (strategy != ICET_STRATEGY_UNDEFINED) {
         return icetStrategyNameFromEnum(strategy);
     } else {
-        icetRaiseError("No strategy set. Use icetStrategy to set the strategy.",
-                       ICET_INVALID_ENUM);
+        icetRaiseError(
+            ICET_INVALID_ENUM,
+            "No strategy set. Use icetStrategy to set the strategy.");
         return NULL;
     }
 }
@@ -61,7 +63,7 @@ void icetSingleImageStrategy(IceTEnum strategy)
     if (icetSingleImageStrategyValid(strategy)) {
         icetStateSetInteger(ICET_SINGLE_IMAGE_STRATEGY, strategy);
     } else {
-        icetRaiseError("Invalid single image strategy.", ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM, "Invalid single image strategy.");
     }
 }
 
@@ -77,7 +79,7 @@ void icetCompositeMode(IceTEnum mode)
 {
     if (    (mode != ICET_COMPOSITE_MODE_Z_BUFFER)
          && (mode != ICET_COMPOSITE_MODE_BLEND) ) {
-        icetRaiseError("Invalid composite mode.", ICET_INVALID_ENUM);
+        icetRaiseError(ICET_INVALID_ENUM, "Invalid composite mode 0x%x.", mode);
         return;
     }
 
@@ -100,7 +102,7 @@ void icetCompositeOrder(const IceTInt *process_ranks)
     }
     for (i = 0; i < num_proc; i++) {
         if (process_orders[i] == -1) {
-            icetRaiseError("Invalid composite order.", ICET_INVALID_VALUE);
+            icetRaiseError(ICET_INVALID_VALUE, "Invalid composite order.");
             return;
         }
     }
@@ -122,8 +124,8 @@ void icetDataReplicationGroup(IceTInt size, const IceTInt *processes)
     }
 
     if (!found_myself) {
-        icetRaiseError("Local process not part of data replication group.",
-                       ICET_INVALID_VALUE);
+        icetRaiseError(ICET_INVALID_VALUE,
+                       "Local process not part of data replication group.");
         return;
     }
 
@@ -159,6 +161,43 @@ void icetDataReplicationGroupColor(IceTInt color)
     }
 
     icetDataReplicationGroup(size, mygroup);
+}
+
+static void drawUseMatrices(const IceTDouble *projection_matrix,
+                            const IceTDouble *modelview_matrix)
+{
+    if ((projection_matrix != NULL) && (modelview_matrix != NULL)) {
+        icetStateSetDoublev(ICET_PROJECTION_MATRIX, 16, projection_matrix);
+        icetStateSetDoublev(ICET_MODELVIEW_MATRIX, 16, modelview_matrix);
+    } else {
+        IceTDouble identity[16];
+        icetMatrixIdentity(identity);
+        if (projection_matrix == NULL) {
+            icetStateSetDoublev(ICET_PROJECTION_MATRIX, 16, identity);
+        } else {
+            icetRaiseWarning(ICET_INVALID_VALUE,
+                             "Drawing with a projection matrix but no "
+                             "modelview matrix. Confused on what to do.");
+            icetStateSetDoublev(ICET_PROJECTION_MATRIX, 16, projection_matrix);
+        }
+        if (modelview_matrix == NULL) {
+            icetStateSetDoublev(ICET_MODELVIEW_MATRIX, 16, identity);
+        } else {
+            icetRaiseWarning(ICET_INVALID_VALUE,
+                             "Drawing with a modelview matrix but no "
+                             "projection matrix. Confused on what to do.");
+            icetStateSetDoublev(ICET_MODELVIEW_MATRIX, 16, projection_matrix);
+        }
+        if (*icetUnsafeStateGetInteger(ICET_NUM_BOUNDING_VERTS) != 0) {
+            icetRaiseWarning(
+                ICET_INVALID_VALUE,
+                "Geometry bounds were given (with icetBoundingBox or icetBoundingVertices)\n"
+                "but projection matrices not given to icetCompositeImage. Clearing out the\n"
+                "bounding information. (Use icetBoundingVertices(0, ICET_VOID, 0, 0, NULL)\n"
+                "to avoid this error.)");
+            icetBoundingVertices(0, ICET_VOID, 0, 0, NULL);
+        }
+    }
 }
 
 static IceTFloat black[] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -581,42 +620,49 @@ static void drawProjectBounds(void)
                                         sizeof(IceTBoolean)*num_tiles);
 
     if (num_bounding_verts < 1) {
-        /* User never set bounding vertices.  Assume image covers all tiles. */
-        IceTInt i;
-        for (i = 0; i < num_tiles; i++) {
-            contained_list[i] = i;
-            contained_mask[i] = 1;
-        }
+        /* User never set bounding vertices. Assume image covers global
+         * viewport. */
         icetGetIntegerv(ICET_GLOBAL_VIEWPORT, contained_viewport);
         znear = -1.0;
         zfar = 1.0;
-        num_contained = num_tiles;
     } else {
       /* Figure out how the geometry projects onto the display. */
         drawFindContainedViewport(contained_viewport, &znear, &zfar);
-
-      /* Now use this information to figure out which tiles need to be
-         drawn. */
-        drawDetermineContainedTiles(contained_viewport,
-                                    znear,
-                                    zfar,
-                                    contained_list,
-                                    contained_mask,
-                                    &num_contained);
     }
 
-    icetRaiseDebug4("contained_viewport = %d %d %d %d",
-                    (int)contained_viewport[0], (int)contained_viewport[1],
-                    (int)contained_viewport[2], (int)contained_viewport[3]);
+    if (   icetUnsafeStateGetBoolean(ICET_PRE_RENDERED)[0]
+        && (icetStateGetNumEntries(ICET_RENDERED_VIEWPORT) == 4) ) {
+        /* If we are using a pre-rendered image (from icetCompositeImage) and
+         * a valid pixels viewport was given, then clip the current contained
+         * viewport with that one. */
+        const IceTInt *rendered_viewport =
+                icetUnsafeStateGetInteger(ICET_RENDERED_VIEWPORT);
+        icetIntersectViewports(rendered_viewport,
+                               contained_viewport,
+                               contained_viewport);
+    }
+
+    /* Now use this information to figure out which tiles need to be
+       drawn. */
+    drawDetermineContainedTiles(contained_viewport,
+                                znear,
+                                zfar,
+                                contained_list,
+                                contained_mask,
+                                &num_contained);
+
+    icetRaiseDebug("contained_viewport = %d %d %d %d",
+                   (int)contained_viewport[0], (int)contained_viewport[1],
+                   (int)contained_viewport[2], (int)contained_viewport[3]);
 
     drawAdjustContainedForDataReplication(contained_viewport,
                                           contained_list,
                                           contained_mask,
                                           &num_contained);
 
-    icetRaiseDebug4("new contained_viewport = %d %d %d %d",
-                    (int)contained_viewport[0], (int)contained_viewport[1],
-                    (int)contained_viewport[2], (int)contained_viewport[3]);
+    icetRaiseDebug("new contained_viewport = %d %d %d %d",
+                   (int)contained_viewport[0], (int)contained_viewport[1],
+                   (int)contained_viewport[2], (int)contained_viewport[3]);
     icetStateSetIntegerv(ICET_CONTAINED_VIEWPORT, 4, contained_viewport);
     icetStateSetDoublev(ICET_NEAR_DEPTH, 1, &znear);
     icetStateSetDoublev(ICET_FAR_DEPTH, 1, &zfar);
@@ -631,6 +677,18 @@ static void drawCollectTileInformation(void)
     IceTBoolean *all_contained_masks;
     IceTInt num_proc;
     IceTInt num_tiles;
+
+    {
+        IceTEnum strategy;
+        icetGetEnumv(ICET_STRATEGY, &strategy);
+
+        /* This function performs allgathers to collect information about
+         * all tiles on all processes, which IceT strategies need to cull
+         * out unused tiles and set up communication patterns. However,
+         * the sequential strategy ignores this information and just uses
+         * all processes for all tiles, so we can skip this step. */
+        if (strategy == ICET_STRATEGY_SEQUENTIAL) { return; }
+    }
 
     icetGetIntegerv(ICET_NUM_PROCESSES, &num_proc);
     icetGetIntegerv(ICET_NUM_TILES, &num_tiles);
@@ -680,9 +738,10 @@ static IceTImage drawInvokeStrategy(void)
     IceTInt valid_tile;
 
     icetGetPointerv(ICET_DRAW_FUNCTION, &value);
-    if (value == NULL) {
-        icetRaiseError("Drawing function not set.  Call icetDrawCallback.",
-                       ICET_INVALID_OPERATION);
+    if (   (value == NULL)
+        && !icetUnsafeStateGetBoolean(ICET_PRE_RENDERED)[0]) {
+        icetRaiseError(ICET_INVALID_OPERATION,
+                       "Drawing function not set.  Call icetDrawCallback.");
         return icetImageNull();
     }
 
@@ -697,10 +756,10 @@ static IceTImage drawInvokeStrategy(void)
     icetGetIntegerv(ICET_VALID_PIXELS_TILE, &valid_tile);
     icetGetIntegerv(ICET_TILE_DISPLAYED, &display_tile);
     if ((valid_tile != display_tile) && icetIsEnabled(ICET_COLLECT_IMAGES)) {
-        icetRaiseDebug2("Display tile: %d, valid tile: %d",
-                        display_tile, valid_tile);
-        icetRaiseError("Got unexpected tile from strategy.",
-                       ICET_SANITY_CHECK_FAIL);
+        icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                       "Got unexpected tile from strategy."
+                       "Display tile: %d, valid tile: %d",
+                       display_tile, valid_tile);
     }
     if (valid_tile >= 0) {
         const IceTInt *valid_tile_viewport
@@ -709,17 +768,18 @@ static IceTImage drawInvokeStrategy(void)
             || (valid_tile_viewport[3] != icetImageGetHeight(image)) ) {
             IceTInt valid_offset;
             IceTInt valid_num;
-            icetRaiseDebug1("Tile returned from strategy: %d\n", valid_tile);
-            icetRaiseDebug4("Expected size: %d %d.  Returned size: %d %d",
-                            valid_tile_viewport[2], valid_tile_viewport[3],
-                            (int)icetImageGetWidth(image),
-                            (int)icetImageGetHeight(image));
             icetGetIntegerv(ICET_VALID_PIXELS_OFFSET, &valid_offset);
             icetGetIntegerv(ICET_VALID_PIXELS_NUM, &valid_num);
-            icetRaiseDebug2("Reported pixel offset: %d.  Reported pixel count: %d",
-                            valid_offset, valid_num);
-            icetRaiseError("Got unexpected image size from strategy.",
-                           ICET_SANITY_CHECK_FAIL);
+            icetRaiseError(ICET_SANITY_CHECK_FAIL,
+                           "Got unexpected image size from strategy.\n"
+                           "Tile returned from strategy: %d\n"
+                           "Expected size: %d %d. Returned size: %d %d\n"
+                           "Reported pixel offset: %d. Reported pixel count: %d",
+                           valid_tile,
+                           valid_tile_viewport[2], valid_tile_viewport[3],
+                           (int)icetImageGetWidth(image),
+                           (int)icetImageGetHeight(image),
+                           valid_offset, valid_num);
         }
     }
 
@@ -728,9 +788,9 @@ static IceTImage drawInvokeStrategy(void)
     return image;
 }
 
-IceTImage icetDrawFrame(const IceTDouble *projection_matrix,
-                        const IceTDouble *modelview_matrix,
-                        const IceTFloat *background_color)
+static IceTImage drawDoFrame(const IceTDouble *projection_matrix,
+                             const IceTDouble *modelview_matrix,
+                             const IceTFloat *background_color)
 {
     IceTInt frame_count;
     IceTImage image;
@@ -739,14 +799,12 @@ IceTImage icetDrawFrame(const IceTDouble *projection_matrix,
     IceTDouble compose_time;
     IceTDouble total_time;
 
-    icetRaiseDebug("In icetDrawFrame");
-
     {
         IceTBoolean isDrawing;
         icetGetBooleanv(ICET_IS_DRAWING_FRAME, &isDrawing);
         if (isDrawing) {
-            icetRaiseError("Recursive frame draw detected.",
-                           ICET_INVALID_OPERATION);
+            icetRaiseError(ICET_INVALID_OPERATION,
+                           "Recursive frame draw detected.");
             return icetImageNull();
         }
     }
@@ -754,8 +812,7 @@ IceTImage icetDrawFrame(const IceTDouble *projection_matrix,
     icetStateResetTiming();
     icetTimingDrawFrameBegin();
 
-    icetStateSetDoublev(ICET_PROJECTION_MATRIX, 16, projection_matrix);
-    icetStateSetDoublev(ICET_MODELVIEW_MATRIX, 16, modelview_matrix);
+    drawUseMatrices(projection_matrix, modelview_matrix);
 
     drawUseBackgroundColor(background_color);
 
@@ -765,21 +822,7 @@ IceTImage icetDrawFrame(const IceTDouble *projection_matrix,
 
     drawProjectBounds();
 
-    {
-        IceTEnum strategy;
-        icetGetEnumv(ICET_STRATEGY, &strategy);
-
-        /* drawCollectTileInformation does an allgather to get information
-         * about the tiles in other processes.  These variables are
-         * ICET_ALL_CONTAINED_TILES_MASKS, ICET_TILE_CONTRIB_COUNTS, and
-         * ICET_TOTAL_IMAGE_COUNT.  However, the sequential strategy ignores
-         * this information and just uses all processes for all tiles.  When
-         * compositing a single tile, this is a fine strategy and we can save
-         * a significant proportion of frame time by skipping this step. */
-        if (strategy != ICET_STRATEGY_SEQUENTIAL) {
-            drawCollectTileInformation();
-        }
-    }
+    drawCollectTileInformation();
 
     {
         IceTInt tile_displayed;
@@ -818,4 +861,43 @@ IceTImage icetDrawFrame(const IceTDouble *projection_matrix,
     icetStateCheckMemory();
 
     return image;
+}
+
+IceTImage icetDrawFrame(const IceTDouble *projection_matrix,
+                        const IceTDouble *modelview_matrix,
+                        const IceTFloat *background_color)
+{
+    icetRaiseDebug("In icetDrawFrame");
+
+    icetStateSetBoolean(ICET_PRE_RENDERED, ICET_FALSE);
+
+    return drawDoFrame(projection_matrix, modelview_matrix, background_color);
+}
+
+IceTImage icetCompositeImage(const IceTVoid *color_buffer,
+                             const IceTVoid *depth_buffer,
+                             const IceTInt *valid_pixels_viewport,
+                             const IceTDouble *projection_matrix,
+                             const IceTDouble *modelview_matrix,
+                             const IceTFloat *background_color)
+{
+    IceTInt global_viewport[4];
+
+    icetRaiseDebug("In icetCompositeImage");
+
+    icetGetIntegerv(ICET_GLOBAL_VIEWPORT, global_viewport);
+
+    icetStateSetBoolean(ICET_PRE_RENDERED, ICET_TRUE);
+    icetGetStatePointerImage(ICET_RENDER_BUFFER,
+                             global_viewport[2],
+                             global_viewport[3],
+                             color_buffer,
+                             depth_buffer);
+    if (valid_pixels_viewport) {
+        icetStateSetIntegerv(ICET_RENDERED_VIEWPORT, 4, valid_pixels_viewport);
+    } else {
+        icetStateSetIntegerv(ICET_RENDERED_VIEWPORT, 0, NULL);
+    }
+
+    return drawDoFrame(projection_matrix, modelview_matrix, background_color);
 }
