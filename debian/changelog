@@ -1,6 +1,7 @@
 paraview (5.10.0~rc1-1) UNRELEASED; urgency=medium
 
   * New upstream release
+  * Disable Visitbrige in this release
 
  -- Alastair McKinstry <mckinstry@debian.org>  Tue, 09 Nov 2021 15:33:30 +0000
 
