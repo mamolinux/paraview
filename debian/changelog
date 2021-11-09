@@ -1,3 +1,9 @@
+paraview (5.10.0~rc1-1) UNRELEASED; urgency=medium
+
+  * New upstream release
+
+ -- Alastair McKinstry <mckinstry@debian.org>  Tue, 09 Nov 2021 15:33:30 +0000
+
 paraview (5.9.0-2) unstable; urgency=medium
 
   * Ship vtkmodules. This makes python3-paraview conflict with python3-vtk9,
