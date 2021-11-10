@@ -1,2 +1,3 @@
 fix_path_paraview.patch
 libatomic.patch
+vtk-cmake-findffmpeg-cmake.patch
