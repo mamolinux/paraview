@@ -1,8 +1,9 @@
-paraview (5.10.0~rc1-1) unstable; urgency=medium
+paraview (5.10.0~rc1-1) UNRELEASED; urgency=medium
 
   * New upstream release
   * Fix ffpmeg cmake module. Closes: #995791
   * Disable Visitbrige in this release
+  * Now include libcatalyst*.so 
 
  -- Alastair McKinstry <mckinstry@debian.org>  Tue, 09 Nov 2021 15:33:30 +0000
 
