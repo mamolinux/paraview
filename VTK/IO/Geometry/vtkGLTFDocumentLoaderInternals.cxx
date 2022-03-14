@@ -867,7 +867,7 @@ bool vtkGLTFDocumentLoaderInternals::LoadNode(
       {
         rotationLengthSquared += rotationValue * rotationValue;
       }
-      if (!vtkMathUtilities::NearlyEqual<float>(rotationLengthSquared, 1.f, 1e-6f))
+      if (!vtkMathUtilities::NearlyEqual<float>(rotationLengthSquared, 1.f, 1e-4f))
       {
         vtkWarningWithObjectMacro(this->Self,
           "Invalid node.rotation value. Using normalized rotation for node " << node.Name);
@@ -1290,10 +1290,11 @@ bool vtkGLTFDocumentLoaderInternals::LoadModelMetaDataFromFile(
           [&extensionRequiredByModel](
             const std::string& value) { return value == extensionRequiredByModel.asString(); }))
     {
-      vtkWarningWithObjectMacro(this->Self,
-        "glTF extension " << extensionRequiredByModel.asString()
-                          << " is required in this model, but not supported by this loader. The "
-                             "extension will be ignored.");
+      vtkErrorWithObjectMacro(this->Self,
+        "glTF extension "
+          << extensionRequiredByModel.asString()
+          << " is required in this model, but not supported by this loader. Aborting");
+      return false;
     }
   }
   for (const auto& extensionUsedByModel : root["extensionsUsed"])

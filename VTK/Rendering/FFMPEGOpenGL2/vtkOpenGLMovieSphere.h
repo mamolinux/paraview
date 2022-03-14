@@ -35,7 +35,9 @@
 #include "vtkNew.h" // for ivars
 #include "vtkOpenGLSkybox.h"
 #include "vtkRenderingFFMPEGOpenGL2Module.h" // For export macro
+#include "vtkSmartPointer.h"                 // for ivars
 #include <atomic>                            // for ivars
+#include <mutex>                             // for ivars
 
 class vtkFFMPEGVideoSource;
 struct vtkFFMPEGVideoSourceVideoCallbackData;
@@ -57,6 +59,7 @@ public:
   void Render(vtkRenderer* ren, vtkMapper* mapper) override;
 
   void SetVideoSource(vtkFFMPEGVideoSource* val);
+  vtkFFMPEGVideoSource* GetVideoSource();
 
 protected:
   vtkOpenGLMovieSphere();
@@ -73,7 +76,7 @@ protected:
 
   void VideoCallback(vtkFFMPEGVideoSourceVideoCallbackData const& cbd);
 
-  vtkNew<vtkMutexLock> TextureUpdateMutex;
+  std::mutex TextureUpdateMutex;
   unsigned char* TextureData[6];
   int ReadIndex; // access only within mutex
   int WriteIndex;
@@ -85,6 +88,7 @@ protected:
   int Width;
   int UVHeight;
   int UVWidth;
+  vtkSmartPointer<vtkFFMPEGVideoSource> VideoSource;
 
 private:
   vtkOpenGLMovieSphere(const vtkOpenGLMovieSphere&) = delete;

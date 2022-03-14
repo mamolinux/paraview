@@ -52,10 +52,17 @@
  *   points if point global ids are not present, and point global ids are used instead if they are
  *   present.
  *
- * @note Currently, only `vtkImageData`, `vtkRectilinearGrid`, `vtkStructuredGrid` and
- * `vtkUnstructuredGrid` are
+ * @note Currently, only `vtkImageData`, `vtkRectilinearGrid`, `vtkStructuredGrid`,
+ * `vtkUnstructuredGrid` and `vtkPolyData` are
  * implemented. Unless there is determining structural data added to subclasses of those classes,
  * this filter should work well on subclasses of supported types.
+ *
+ * @warning This warning only applies for `vtkUnstructuredGrid` and `vtkPolyData` inputs. If
+ * there are duplicate points in the outer shell of an input partition, then this filter cannot
+ * decide on how to connect the cells properly when generating ghosts. The same phenomenon occurs
+ * when the outer shell of the partition has 2 points with the same global id. In such
+ * circumstances, use the `vtkStaticCleanUnstructuredGrid`
+ * or `vtkStaticCleanPolyData` filter first in order to have a clean input.
  */
 #ifndef vtkDIYGhostUtilities_h
 #define vtkDIYGhostUtilities_h
@@ -90,6 +97,7 @@ class vtkImageData;
 class vtkMatrix3x3;
 class vtkMultiProcessController;
 class vtkPoints;
+class vtkPointSet;
 class vtkPolyData;
 class vtkRectilinearGrid;
 class vtkStructuredGrid;
@@ -117,7 +125,7 @@ public:
 
   /**
    * This helper structure owns a typedef to the block type of `DataSetT` used with diy to generate
-   * ghosts. This block type is defined as `DataSetTypeToBlockTypeConverter<DataSetT>::BlockType`.
+   * ghosts. This block type is defined as DataSetTypeToBlockTypeConverter<DataSetT>::BlockType.
    */
   template <class DataSetT>
   struct DataSetTypeToBlockTypeConverter;
@@ -145,7 +153,7 @@ protected:
     /**
      * Extent of neighboring block with no ghosts.
      */
-    ExtentType Extent;
+    ExtentType Extent = ExtentType{ 1, -1, 1, -1, 1, -1 };
 
     /**
      * Extent of neighboring block that include ghost layers, shifted to match our mapping of the
@@ -178,7 +186,7 @@ protected:
     /**
      * Extent without ghost layers.
      */
-    ExtentType Extent;
+    ExtentType Extent = ExtentType{ 1, -1, 1, -1, 1, -1 };
 
     ExtentType ExtentGhostThickness;
   };
@@ -723,6 +731,29 @@ public:
   static int GenerateGhostCells(std::vector<DataSetT*>& inputsDS, std::vector<DataSetT*>& outputsDS,
     int outputGhostLevels, vtkMultiProcessController* controller);
 
+  ///@{
+  /**
+   * Method that can be used to avoid the compile-time overhead of the templated method
+   * `GenerateGhostCells`. All this method does is call `GenerateGhostCells` with the appropriate
+   * template parameter.
+   */
+  static int GenerateGhostCellsImageData(std::vector<vtkImageData*>& inputs,
+    std::vector<vtkImageData*>& outputs, int outputGhostLevels,
+    vtkMultiProcessController* controller);
+  static int GenerateGhostCellsRectilinearGrid(std::vector<vtkRectilinearGrid*>& inputs,
+    std::vector<vtkRectilinearGrid*>& outputs, int outputGhostLevels,
+    vtkMultiProcessController* controller);
+  static int GenerateGhostCellsStructuredGrid(std::vector<vtkStructuredGrid*>& inputs,
+    std::vector<vtkStructuredGrid*>& outputs, int outputGhostLevels,
+    vtkMultiProcessController* controller);
+  static int GenerateGhostCellsPolyData(std::vector<vtkPolyData*>& inputs,
+    std::vector<vtkPolyData*>& outputs, int outputGhostLevels,
+    vtkMultiProcessController* controller);
+  static int GenerateGhostCellsUnstructuredGrid(std::vector<vtkUnstructuredGrid*>& inputs,
+    std::vector<vtkUnstructuredGrid*>& outputs, int outputGhostLevels,
+    vtkMultiProcessController* controller);
+  ///@}
+
 protected:
   vtkDIYGhostUtilities();
   ~vtkDIYGhostUtilities() override;
@@ -852,22 +883,30 @@ protected:
     const diy::Master::ProxyWithLink& cp, int gid, PolyDataBlockStructure& blockStructure);
   ///@}
 
+  /**
+   * Copy the inputs into the outputs. Shallow copying is performed if possible. If not,
+   * a deep copy is done.
+   */
+  template <class DataSetT>
+  static void CopyInputsAndAllocateGhosts(const diy::Master& master, std::vector<DataSetT*>& inputs,
+    std::vector<DataSetT*>& outputs, int outputGhostLevels);
+
   ///@{
   /**
    * Method to be overloaded for each supported input data set type,
    * This method allocates ghosts in the output. At the point of calling this method,
    * ghosts should have already been exchanged (see `ExchangeGhosts`).
    */
-  static void DeepCopyInputsAndAllocateGhosts(const diy::Master& master,
-    std::vector<vtkImageData*>& inputs, std::vector<vtkImageData*>& outputs);
-  static void DeepCopyInputsAndAllocateGhosts(const diy::Master& master,
-    std::vector<vtkRectilinearGrid*>& inputs, std::vector<vtkRectilinearGrid*>& outputs);
-  static void DeepCopyInputsAndAllocateGhosts(const diy::Master& master,
-    std::vector<vtkStructuredGrid*>& inputs, std::vector<vtkStructuredGrid*>& outputs);
-  static void DeepCopyInputsAndAllocateGhosts(const diy::Master& master,
-    std::vector<vtkUnstructuredGrid*>& inputs, std::vector<vtkUnstructuredGrid*>& outputs);
-  static void DeepCopyInputsAndAllocateGhosts(const diy::Master& master,
-    std::vector<vtkPolyData*>& inputs, std::vector<vtkPolyData*>& outputs);
+  static void DeepCopyInputAndAllocateGhosts(
+    ImageDataBlock* block, vtkImageData* input, vtkImageData* outputs);
+  static void DeepCopyInputAndAllocateGhosts(
+    RectilinearGridBlock* block, vtkRectilinearGrid* input, vtkRectilinearGrid* outputs);
+  static void DeepCopyInputAndAllocateGhosts(
+    StructuredGridBlock* block, vtkStructuredGrid* input, vtkStructuredGrid* outputs);
+  static void DeepCopyInputAndAllocateGhosts(
+    UnstructuredGridBlock* block, vtkUnstructuredGrid* input, vtkUnstructuredGrid* outputs);
+  static void DeepCopyInputAndAllocateGhosts(
+    PolyDataBlock* block, vtkPolyData* input, vtkPolyData* outputs);
   ///@}
 
   /**
@@ -880,7 +919,8 @@ protected:
    * This methods allocate a point and cell ghost array and fills it with 0.
    */
   template <class DataSetT>
-  static void InitializeGhostArrays(diy::Master& master, std::vector<DataSetT*>& outputs);
+  static void InitializeGhostArrays(
+    diy::Master& master, std::vector<DataSetT*>& outputs, int outputGhostLevels);
 
   /**
    * Adds ghost arrays, which are present in blocks of `master`, to `outputs` point and / or cell
@@ -893,12 +933,16 @@ protected:
   /**
    * This method sets the ghost arrays in the output. Ghosts have to be already allocated.
    */
-  static void FillGhostArrays(const diy::Master& master, std::vector<vtkImageData*>& outputs);
-  static void FillGhostArrays(const diy::Master& master, std::vector<vtkRectilinearGrid*>& outputs);
-  static void FillGhostArrays(const diy::Master& master, std::vector<vtkStructuredGrid*>& outputs);
   static void FillGhostArrays(
-    const diy::Master& master, std::vector<vtkUnstructuredGrid*>& outputs);
-  static void FillGhostArrays(const diy::Master& master, std::vector<vtkPolyData*>& outputs);
+    const diy::Master& master, std::vector<vtkImageData*>& outputs, int outputGhostLevels);
+  static void FillGhostArrays(
+    const diy::Master& master, std::vector<vtkRectilinearGrid*>& outputs, int outputGhostLevels);
+  static void FillGhostArrays(
+    const diy::Master& master, std::vector<vtkStructuredGrid*>& outputs, int outputGhostLevels);
+  static void FillGhostArrays(
+    const diy::Master& master, std::vector<vtkUnstructuredGrid*>& outputs, int outputGhostLevels);
+  static void FillGhostArrays(
+    const diy::Master& master, std::vector<vtkPolyData*>& outputs, int outputGhostLevels);
   ///@}
 
 private:
@@ -913,12 +957,9 @@ private:
    * @note This method only does something for vtkUnstructuredGrid and vtkPolyData. The vtkDataSet
    * version is empty;
    */
-  static void InflateBoundingBoxIfNecessary(vtkDataSet* vtkNotUsed(input),
-    const double* vtkNotUsed(bounds), vtkBoundingBox& vtkNotUsed(bb));
   static void InflateBoundingBoxIfNecessary(
-    vtkUnstructuredGrid* input, const double* bounds, vtkBoundingBox& bb);
-  static void InflateBoundingBoxIfNecessary(
-    vtkPolyData* input, const double* bounds, vtkBoundingBox& bb);
+    vtkDataSet* vtkNotUsed(input), vtkBoundingBox& vtkNotUsed(bb));
+  static void InflateBoundingBoxIfNecessary(vtkPointSet* input, vtkBoundingBox& bb);
   ///@}
 };
 

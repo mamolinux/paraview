@@ -21,14 +21,15 @@ more efficient and flexible that the original PyArg_ParseTuple() code,
 resulting in wrapper code that is faster and more compact.
 -----------------------------------------------------------------------*/
 
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 // Keep vtkPythonArgs.h from declaring externs for templates we instantiate
 #define vtkPythonArgs_cxx
 
 #include "vtkPythonArgs.h"
 #include "PyVTKReference.h"
 #include "vtkPythonUtil.h"
-
-#include "vtkObjectBase.h"
 
 //------------------------------------------------------------------------------
 // Extract various C++ types from python objects.  The rules are
@@ -319,11 +320,7 @@ inline bool vtkPythonGetValue(PyObject* o, const char*& a)
 
 inline bool vtkPythonGetValue(PyObject* o, std::string& a)
 {
-  if (vtkPythonGetStdStringValue(o, a, "string is required"))
-  {
-    return true;
-  }
-  return false;
+  return vtkPythonGetStdStringValue(o, a, "string is required");
 }
 
 inline bool vtkPythonGetValue(PyObject* o, vtkUnicodeString& a)

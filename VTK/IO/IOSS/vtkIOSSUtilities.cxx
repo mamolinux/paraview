@@ -56,7 +56,7 @@ public:
     auto e = entity;
     while (e)
     {
-      stream << e->generic_name().c_str();
+      stream << e->generic_name() << "#" << e->name();
       auto parent = e->contained_in();
       if (parent == e)
       {
@@ -103,7 +103,7 @@ void Cache::ClearUnused()
   auto iter = internals.CacheMap.begin();
   while (iter != internals.CacheMap.end())
   {
-    if (iter->second.second == false)
+    if (!iter->second.second)
     {
       iter = internals.CacheMap.erase(iter);
     }
@@ -147,22 +147,23 @@ void Cache::Insert(
 }
 
 //----------------------------------------------------------------------------
-std::set<double> GetTimeValues(const Ioss::Region* region)
+std::vector<std::pair<int, double>> GetTime(const Ioss::Region* region)
 {
   const auto mxtime = region->get_max_time();
   if (mxtime.first <= 0)
   {
     // timestep index is 1-based, 0 implies time is not present in the dataset.
-    return std::set<double>{};
+    return {};
   }
 
   const auto mntime = region->get_min_time();
-  std::set<double> timevalues;
+
+  std::vector<std::pair<int, double>> result;
   for (int cc = mntime.first; cc <= mxtime.first; ++cc)
   {
-    timevalues.insert(region->get_state_time(cc));
+    result.emplace_back(cc, region->get_state_time(cc));
   }
-  return timevalues;
+  return result;
 }
 
 //----------------------------------------------------------------------------
@@ -879,6 +880,37 @@ std::vector<Ioss::StructuredBlock*> GetMatchingStructuredBlocks(
   }
 
   return groups;
+}
+
+//----------------------------------------------------------------------------
+template <>
+void GetEntityAndFieldNames<Ioss::SideSet>(const Ioss::Region* region,
+  const std::vector<Ioss::SideSet*>& entities, std::set<EntityNameType>& entity_names,
+  std::set<std::string>& field_names)
+{
+  for (const auto& entity : entities)
+  {
+    const int64_t id = entity->property_exists("id") ? entity->get_property("id").get_int() : 0;
+    auto name = vtkIOSSUtilities::GetSanitizedBlockName(region, entity->name());
+    entity_names.insert(EntityNameType{ static_cast<vtkTypeUInt64>(id), name });
+
+    for (const auto& block : entity->get_side_blocks())
+    {
+      Ioss::NameList attributeNames;
+      block->field_describe(Ioss::Field::TRANSIENT, &attributeNames);
+      block->field_describe(Ioss::Field::ATTRIBUTE, &attributeNames);
+      std::copy(attributeNames.begin(), attributeNames.end(),
+        std::inserter(field_names, field_names.end()));
+    }
+
+    // not sure if there will ever be any fields on the side-set itself, but no
+    // harm in checking.
+    Ioss::NameList attributeNames;
+    entity->field_describe(Ioss::Field::TRANSIENT, &attributeNames);
+    entity->field_describe(Ioss::Field::ATTRIBUTE, &attributeNames);
+    std::copy(
+      attributeNames.begin(), attributeNames.end(), std::inserter(field_names, field_names.end()));
+  }
 }
 
 } // end of namespace.

@@ -512,8 +512,7 @@ vtkAbstractArray* vtkAlgorithm::GetInputAbstractArrayToProcess(
         vtkErrorMacro("Attempt to get row data from a non-table");
         return nullptr;
       }
-      vtkFieldData* fd = inputT->GetRowData();
-      return fd->GetAbstractArray(name);
+      return inputT->GetColumnByName(name);
     }
 
     if (fieldAssoc == vtkDataObject::FIELD_ASSOCIATION_VERTICES ||
@@ -926,18 +925,6 @@ vtkExecutive* vtkAlgorithm::CreateDefaultExecutive()
 }
 
 //------------------------------------------------------------------------------
-void vtkAlgorithm::Register(vtkObjectBase* o)
-{
-  this->RegisterInternal(o, 1);
-}
-
-//------------------------------------------------------------------------------
-void vtkAlgorithm::UnRegister(vtkObjectBase* o)
-{
-  this->UnRegisterInternal(o, 1);
-}
-
-//------------------------------------------------------------------------------
 void vtkAlgorithm::ReportReferences(vtkGarbageCollector* collector)
 {
   this->Superclass::ReportReferences(collector);
@@ -1011,8 +998,7 @@ void vtkAlgorithm::SetInputConnection(int port, vtkAlgorithmOutput* input)
   // The connection is not present.
   vtkDebugMacro("Setting connection to input port index "
     << consumerPort << " from output port index " << producerPort << " on algorithm "
-    << (producer ? producer->GetAlgorithm()->GetClassName() : "") << "("
-    << (producer ? producer->GetAlgorithm() : nullptr) << ").");
+    << (producer ? producer->GetObjectDescription() : nullptr) << ".");
 
   // Add this consumer to the new input's list of consumers.
   if (newInfo)
@@ -1076,7 +1062,7 @@ void vtkAlgorithm::AddInputConnection(int port, vtkAlgorithmOutput* input)
   // Add the new connection.
   vtkDebugMacro("Adding connection to input port index "
     << consumerPort << " from output port index " << producerPort << " on algorithm "
-    << producer->GetAlgorithm()->GetClassName() << "(" << producer->GetAlgorithm() << ").");
+    << producer->GetAlgorithm()->GetObjectDescription() << ".");
 
   // Get the information object from the producer of the new input.
   vtkInformation* newInfo = producer->GetOutputInformation(producerPort);
@@ -1168,7 +1154,7 @@ void vtkAlgorithm::RemoveInputConnection(int port, vtkAlgorithmOutput* input)
   // Remove the connection.
   vtkDebugMacro("Removing connection to input port index "
     << consumerPort << " from output port index " << producerPort << " on algorithm "
-    << producer->GetAlgorithm()->GetClassName() << "(" << producer->GetAlgorithm() << ").");
+    << producer->GetAlgorithm()->GetObjectDescription() << ".");
 
   // Get the information object from the producer of the old input.
   vtkInformation* oldInfo = producer->GetOutputInformation(producerPort);
@@ -1217,8 +1203,7 @@ void vtkAlgorithm::SetNthInputConnection(int port, int index, vtkAlgorithmOutput
   vtkDebugMacro("Setting connection index "
     << index << " to input port index " << consumerPort << " from output port index "
     << producerPort << " on algorithm "
-    << (producer ? producer->GetAlgorithm()->GetClassName() : "") << "("
-    << (producer ? producer->GetAlgorithm() : nullptr) << ").");
+    << (producer ? producer->GetAlgorithm()->GetObjectDescription() : "nullptr") << ".");
 
   // Add the consumer to the new input's list of consumers.
   if (newInfo)
@@ -1795,11 +1780,4 @@ void vtkAlgorithm::AddInputDataObject(int port, vtkDataObject* input)
     this->AddInputConnection(port, tp->GetOutputPort());
     tp->Delete();
   }
-}
-
-//------------------------------------------------------------------------------
-void vtkAlgorithm::SetProgress(double val)
-{
-  VTK_LEGACY_REPLACED_BODY(vtkAlgorithm::SetProgress, "VTK 9.0", vtkAlgorithm::UpdateProgress);
-  this->UpdateProgress(val);
 }

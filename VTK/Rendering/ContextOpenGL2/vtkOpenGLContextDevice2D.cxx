@@ -14,6 +14,9 @@
 
 =========================================================================*/
 
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkOpenGLContextDevice2D.h"
 
 #include "vtkAbstractContextBufferId.h"
@@ -135,11 +138,7 @@ const char* myFragShader = "//VTK::Output::Dec\n"
 bool SkipDraw()
 {
   vtkOpenGLGL2PSHelper* gl2ps = vtkOpenGLGL2PSHelper::GetInstance();
-  if (gl2ps && gl2ps->GetActiveState() == vtkOpenGLGL2PSHelper::Background)
-  {
-    return true;
-  }
-  return false;
+  return gl2ps && gl2ps->GetActiveState() == vtkOpenGLGL2PSHelper::Background;
 }
 
 //------------------------------------------------------------------------------
@@ -1541,12 +1540,16 @@ int vtkOpenGLContextDevice2D::GetNumberOfArcIterations(
 //------------------------------------------------------------------------------
 void vtkOpenGLContextDevice2D::DrawString(float* point, const vtkStdString& string)
 {
+  // FIXME(#18327): Migrate to processing here rather than working on
+  // `vtkUnicodeString`.
   this->DrawString(point, vtkUnicodeString::from_utf8(string));
 }
 
 //------------------------------------------------------------------------------
 void vtkOpenGLContextDevice2D::ComputeStringBounds(const vtkStdString& string, float bounds[4])
 {
+  // FIXME(#18327): Migrate to processing here rather than working on
+  // `vtkUnicodeString`.
   this->ComputeStringBoundsInternal(vtkUnicodeString::from_utf8(string), bounds);
   bounds[0] = 0.f;
   bounds[1] = 0.f;
@@ -1555,6 +1558,8 @@ void vtkOpenGLContextDevice2D::ComputeStringBounds(const vtkStdString& string, f
 //------------------------------------------------------------------------------
 void vtkOpenGLContextDevice2D::ComputeJustifiedStringBounds(const char* string, float bounds[4])
 {
+  // FIXME(#18327): Migrate to processing here rather than working on
+  // `vtkUnicodeString`.
   this->ComputeStringBoundsInternal(vtkUnicodeString::from_utf8(string), bounds);
 }
 

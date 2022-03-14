@@ -13,6 +13,9 @@
 
 =========================================================================*/
 
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkUnicodeString.h"
 
 #include "vtkArrayIteratorTemplate.h"
@@ -145,6 +148,34 @@ void vtkUnicodeStringArray::InsertTuples(
   {
     this->Internal->Storage[dstIds->GetId(idIndex)] =
       array->Internal->Storage[srcIds->GetId(idIndex)];
+  }
+
+  this->DataChanged();
+}
+
+//------------------------------------------------------------------------------
+void vtkUnicodeStringArray::InsertTuplesStartingAt(
+  vtkIdType dstStart, vtkIdList* srcIds, vtkAbstractArray* source)
+{
+  vtkUnicodeStringArray* const array = vtkArrayDownCast<vtkUnicodeStringArray>(source);
+  if (!array)
+  {
+    vtkWarningMacro("Input and output array data types do not match.");
+    return;
+  }
+
+  // Find maximum destination id and resize if needed
+  vtkIdType maxDstId = dstStart + srcIds->GetNumberOfIds() - 1;
+
+  if (static_cast<vtkIdType>(this->Internal->Storage.size()) <= maxDstId)
+  {
+    this->Internal->Storage.resize(maxDstId + 1);
+  }
+
+  // Copy data
+  for (vtkIdType idIndex = 0; idIndex < srcIds->GetNumberOfIds(); ++idIndex)
+  {
+    this->Internal->Storage[dstStart + idIndex] = array->Internal->Storage[srcIds->GetId(idIndex)];
   }
 
   this->DataChanged();

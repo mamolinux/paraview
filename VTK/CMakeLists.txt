@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.12...3.16 FATAL_ERROR)
 
 project(VTK)
 
+if (POLICY CMP0127)
+  cmake_policy(SET CMP0127 NEW) # cmake_dependent_option changes
+endif ()
+
 set(vtk_cmake_dir "${VTK_SOURCE_DIR}/CMake")
 list(INSERT CMAKE_MODULE_PATH 0 "${vtk_cmake_dir}")
 
@@ -41,6 +45,9 @@ endif ()
 
 include(GNUInstallDirs)
 
+add_library(vtkbuild INTERFACE)
+add_library(VTK::vtkbuild ALIAS vtkbuild)
+
 include(vtkCompilerChecks)
 include(vtkCompilerPlatformFlags)
 include(vtkCompilerExtraFlags)
@@ -61,7 +68,7 @@ cmake_dependent_option(VTK_UNIFIED_INSTALL_TREE "Assume that the install tree co
 mark_as_advanced(VTK_UNIFIED_INSTALL_TREE)
 
 set(CMAKE_INSTALL_LICENSEDIR ""
-  CACHE PATH "License files (DATAROOTDIR/licenses/${CMAKE_PROJECT_NAME}")
+  CACHE STRING "License files (DATAROOTDIR/licenses/${CMAKE_PROJECT_NAME}")
 mark_as_advanced(CMAKE_INSTALL_LICENSEDIR)
 if (NOT CMAKE_INSTALL_LICENSEDIR)
   set(CMAKE_INSTALL_LICENSEDIR
@@ -318,6 +325,12 @@ if ("VTK::Python" IN_LIST vtk_modules)
   endif ()
 endif ()
 
+# Handle the requirement of `sqlitebin` for `proj`.
+set(vtk_sqlite_build_binary 0)
+if ("VTK::libproj" IN_LIST vtk_modules)
+  set(vtk_sqlite_build_binary 1)
+endif ()
+
 cmake_dependent_option(VTK_ENABLE_KITS "Enable kits compilation" OFF
   # Static builds don't make sense with kits. Ignore the flag if shared
   # libraries aren't being built.
@@ -346,6 +359,7 @@ if (NOT DEFINED vtk_cmake_destination)
     set(vtk_target_package PACKAGE "${vtk_install_export}")
   endif ()
 endif ()
+install(TARGETS vtkbuild EXPORT "${vtk_install_export}")
 
 set(VTK_CUSTOM_LIBRARY_SUFFIX "<DEFAULT>"
   CACHE STRING "Custom library file name suffix (defaults to the version number)")
@@ -381,6 +395,7 @@ vtk_module_build(
   BUILD_WITH_KITS     "${VTK_ENABLE_KITS}"
   USE_EXTERNAL        "${VTK_USE_EXTERNAL}"
   ENABLE_WRAPPING     "${VTK_ENABLE_WRAPPING}"
+  UTILITY_TARGET      "VTK::vtkbuild"
   TARGET_SPECIFIC_COMPONENTS  "${VTK_TARGET_SPECIFIC_COMPONENTS}"
   TEST_INPUT_DATA_DIRECTORY   "${CMAKE_CURRENT_SOURCE_DIR}/Testing"
   TEST_OUTPUT_DATA_DIRECTORY  "${CMAKE_CURRENT_BINARY_DIR}/ExternalData/Testing")
@@ -427,6 +442,7 @@ if (VTK_WRAP_PYTHON)
     INSTALL_HEADERS     "${VTK_INSTALL_SDK}"
     SOABI               "${vtk_soabi}"
     USE_DEBUG_SUFFIX    "${VTK_WINDOWS_PYTHON_DEBUGGABLE}"
+    UTILITY_TARGET      "VTK::vtkbuild"
     WRAPPED_MODULES vtk_python_wrapped_modules
     TARGET_SPECIFIC_COMPONENTS "${VTK_TARGET_SPECIFIC_COMPONENTS}"
     TARGET          VTK::vtkpythonmodules)
@@ -534,11 +550,6 @@ install(
 if (VTK_WHEEL_BUILD)
   include(vtkWheelFinalization)
 endif ()
-
-# Setup compiler flags for dynamic analysis. This is included late to avoid
-# interfering with any `try_compile` or other things involved with a normal
-# configuration.
-include(vtkSanitizeFlags)
 
 # Some generated code has some warnings that we need to exclude for now.
 configure_file(

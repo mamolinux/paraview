@@ -50,6 +50,17 @@ class VTKWRAPPINGPYTHONCORE_EXPORT vtkPythonUtil
 {
 public:
   /**
+   * Initialize the Python wrappers.  This can be called multiple times,
+   * only the first call will have any effect.
+   */
+  static void Initialize();
+
+  /**
+   * Check whether the Python wrappers have been initialized.
+   */
+  static bool IsInitialized();
+
+  /**
    * If the name is templated or mangled, converts it into
    * a python-printable name.
    */

@@ -303,7 +303,7 @@ std::string GenerateRandomAlphabeticString(unsigned int len)
 {
   static constexpr auto chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
                                 "abcdefghijklmnopqrstuvwxyz";
-  thread_local auto rng = std::default_random_engine(std::random_device{}());
+  auto rng = std::default_random_engine(std::random_device{}());
   auto dist = std::uniform_int_distribution<int>(0, static_cast<int>(std::strlen(chars) - 1));
   auto result = std::string(len, '\0');
   std::generate_n(begin(result), len, [&]() { return chars[dist(rng)]; });
@@ -799,7 +799,7 @@ int vtkExprTkFunctionParser::IsScalarResult()
   if (this->VariableMTime.GetMTime() > this->EvaluateMTime.GetMTime() ||
     this->FunctionMTime.GetMTime() > this->EvaluateMTime.GetMTime())
   {
-    if (this->Evaluate() == false)
+    if (!this->Evaluate())
       return 0;
   }
   return (this->ResultType == ExprTkResultType::e_scalar);
@@ -822,7 +822,7 @@ int vtkExprTkFunctionParser::IsVectorResult()
   if (this->VariableMTime.GetMTime() > this->EvaluateMTime.GetMTime() ||
     this->FunctionMTime.GetMTime() > this->EvaluateMTime.GetMTime())
   {
-    if (this->Evaluate() == false)
+    if (!this->Evaluate())
       return 0;
   }
   return (this->ResultType == ExprTkResultType::e_vector);

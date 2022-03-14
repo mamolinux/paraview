@@ -12,6 +12,10 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
+
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkPConnectivityFilter.h"
 
 #include "vtkAOSDataArrayTemplate.h"
@@ -82,10 +86,9 @@ struct ExchangeBoundsWorker : public WorkerBase
   bool Execute(const double bounds[6], const vtkSmartPointer<vtkDataArray>& allBoundsArray)
   {
     memcpy(this->Bounds, bounds, 6 * sizeof(double));
-    this->AllBoundsArray = allBoundsArray;
 
     using Dispatcher = vtkArrayDispatch::DispatchByArray<PointArrayTypes>;
-    return Dispatcher::Execute(this->AllBoundsArray, *this);
+    return Dispatcher::Execute(allBoundsArray, *this);
   }
 
   template <class TArray>
@@ -112,9 +115,6 @@ struct ExchangeBoundsWorker : public WorkerBase
 protected:
   // Input - Local data bounds
   double Bounds[6];
-
-  // Output - Bounds on all ranks
-  vtkWeakPointer<vtkDataArray> AllBoundsArray;
 };
 
 /**

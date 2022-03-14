@@ -17,7 +17,9 @@
 #include "vtkAggregateDataSetFilter.h"
 #include "vtkAppendArcLength.h"
 #include "vtkAppendDataSets.h"
+#include "vtkCell.h"
 #include "vtkCellCenters.h"
+#include "vtkCellIterator.h"
 #include "vtkCellLocatorStrategy.h"
 #include "vtkCompositeDataSet.h"
 #include "vtkCutter.h"
@@ -32,6 +34,7 @@
 #include "vtkLineSource.h"
 #include "vtkMath.h"
 #include "vtkMathUtilities.h"
+#include "vtkMultiBlockDataSet.h"
 #include "vtkMultiProcessController.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
@@ -84,6 +87,11 @@ struct vtkProbeLineFilter::vtkInternals
       const auto& inputs = vtkCompositeDataSet::GetDataSets(input);
       for (vtkDataSet* ds : inputs)
       {
+        if (!ds || !ds->GetNumberOfCells())
+        {
+          continue;
+        }
+
         vtkNew<vtkStaticCellLocator> locator;
         locator->SetDataSet(ds);
         locator->UseDiagonalLengthToleranceOff();
@@ -158,7 +166,10 @@ HitCellInfo ProcessLimitPoint(vtkVector3d p1, vtkVector3d p2, int pattern, vtkDa
   const double norm = (p2 - p1).Norm();
   HitCellInfo result{0.0, -1.0, -1};
 
-  vtkIdType cellId = locator->FindCell(p1.GetData());
+  // We offset a bit P1 only for finding its corresponding cell so there is no
+  // ambiguity in case of consecutive 3D cells
+  vtkVector3d findCellLocation = p1 +  (p2 - p1) * (tolerance / norm);
+  vtkIdType cellId = locator->FindCell(findCellLocation.GetData());
   if (cellId >= 0)
   {
     vtkCell* cell = input->GetCell(cellId);
@@ -173,7 +184,7 @@ HitCellInfo ProcessLimitPoint(vtkVector3d p1, vtkVector3d p2, int pattern, vtkDa
       result.OutT = 0.0;
     }
   }
-  else if (pattern == vtkProbeLineFilter::SamplingPattern::SAMPLE_LINE_AT_CELL_BOUNDARIES)
+  else if (pattern == vtkProbeLineFilter::SAMPLE_LINE_AT_CELL_BOUNDARIES)
   {
     double t, x[3], pcoords[3];
     int id;
@@ -202,11 +213,10 @@ struct PointProjectionBordersWorker
 
   void operator()(vtkIdType startId, vtkIdType endId)
   {
-    vtkVector3d point;
     vtkIdType idx = 2 + 2 * startId;
     for (vtkIdType i = startId; i < endId; ++i)
     {
-      point = this->P1 + this->Intersections[i].InT * this->V12;
+      vtkVector3d point = this->P1 + this->Intersections[i].InT * this->V12;
       this->Result->SetPoint(idx, point.GetData());
       ++idx;
       point = this->P1 + this->Intersections[i].OutT * this->V12;
@@ -232,10 +242,9 @@ struct PointProjectionCentersWorker
 
   void operator()(vtkIdType startId, vtkIdType endId)
   {
-    vtkVector3d point;
     for (vtkIdType i = startId; i < endId; ++i)
     {
-      point = this->P1 + (this->Intersections[i].InT + this->Intersections[i].OutT) * 0.5 * this->V12;
+      vtkVector3d point = this->P1 + (this->Intersections[i].InT + this->Intersections[i].OutT) * 0.5 * this->V12;
       this->Result->SetPoint(i + 1, point.GetData());
     }
   }
@@ -250,16 +259,9 @@ struct PointProjectionCentersWorker
 
 //------------------------------------------------------------------------------
 vtkProbeLineFilter::vtkProbeLineFilter()
-  : Controller(nullptr)
-  , SamplingPattern(SAMPLE_LINE_AT_CELL_BOUNDARIES)
-  , LineResolution(1000)
-  , Point1{ -0.5, 0.0, 0.0 }
-  , Point2{ 0.5, 0.0, 0.0 }
-  , ComputeTolerance(true)
-  , Tolerance(1.0)
-  , Internal(new vtkInternals)
+  : Internal(new vtkInternals)
 {
-  this->SetNumberOfInputPorts(1);
+  this->SetNumberOfInputPorts(2);
   this->SetController(vtkMultiProcessController::GetGlobalController());
 }
 
@@ -274,113 +276,276 @@ vtkProbeLineFilter::~vtkProbeLineFilter()
 int vtkProbeLineFilter::RequestData(
   vtkInformation*, vtkInformationVector** inputVector, vtkInformationVector* outputVector)
 {
-  vtkInformation* inInfo = inputVector[0]->GetInformationObject(0);
+  // Check inputs / ouputs
+  vtkInformation* inputInfo = inputVector[0]->GetInformationObject(0);
+  vtkInformation* samplerInfo = inputVector[1]->GetInformationObject(0);
   vtkInformation* outInfo = outputVector->GetInformationObject(0);
-  if (!outInfo || !inInfo)
+  if (!outInfo || !inputInfo || !samplerInfo)
   {
-    vtkErrorMacro("No input or output information");
+    vtkErrorMacro("Missing input or output information");
+    return 0;
+  }
+
+  vtkDataObject* input = inputInfo->Get(vtkDataObject::DATA_OBJECT());
+  auto* samplerLocal = vtkPointSet::SafeDownCast(samplerInfo->Get(vtkDataObject::DATA_OBJECT()));
+  auto* output = outInfo->Get(vtkDataObject::DATA_OBJECT());
+  bool outputIsValid = this->AggregateAsPolyData
+    ? vtkPolyData::SafeDownCast(output) != nullptr
+    : vtkMultiBlockDataSet::SafeDownCast(output) != nullptr;
+  if (!output || !input || !samplerLocal || !outputIsValid)
+  {
+    vtkErrorMacro("Missing input or output");
+    return 0;
   }
 
   bool computeTolerance = this->ComputeTolerance;
-  double tolerance = this->ComputeTolerance
-    ? VTK_TOL * (vtkVector3d(this->Point2) - vtkVector3d(this->Point1)).Norm()
-    : this->Tolerance;
 
-  vtkDataObject* input = inInfo->Get(vtkDataObject::DATA_OBJECT());
-  vtkDataSet* output = vtkDataSet::SafeDownCast(outInfo->Get(vtkDataObject::DATA_OBJECT()));
-  this->Internal->UpdateLocators(input, this->SamplingPattern, tolerance);
-
-  vtkSmartPointer<vtkPolyData> sampledLine;
-  switch (this->SamplingPattern)
+  // The probe locations source need to be the same on all ranks : always take rank 0 source
+  auto sampler = vtkSmartPointer<vtkPointSet>::Take(samplerLocal->NewInstance());
+  if (this->Controller->GetLocalProcessId() == 0)
   {
-    case SAMPLE_LINE_AT_CELL_BOUNDARIES:
-    case SAMPLE_LINE_AT_SEGMENT_CENTERS:
-      sampledLine = this->SampleLineAtEachCell(vtkCompositeDataSet::GetDataSets(input), tolerance);
-      // We already shift samples so they lie strictly inside cells. We do not need
-      // to use any tolerance, which could actually probe the wrong cells if
-      // vtkPProbeFilter has a looser tolerance definition than us.
-      tolerance = 0.0;
-      computeTolerance = false;
-      break;
-    case SAMPLE_LINE_UNIFORMLY:
-      tolerance = this->Tolerance;
-      sampledLine = this->SampleLineUniformly();
-      break;
-    default:
-      vtkErrorMacro("Sampling heuristic wrongly set... Aborting");
-      return 0;
+    this->Controller->Broadcast(samplerLocal, 0);
+    sampler->ShallowCopy(samplerLocal);
+  }
+  else
+  {
+    this->Controller->Broadcast(sampler, 0);
   }
 
-  vtkNew<vtkPProbeFilter> prober;
-  prober->SetController(this->Controller);
-  prober->SetPassPartialArrays(this->PassPartialArrays);
-  prober->SetPassCellArrays(this->PassCellArrays);
-  prober->SetPassPointArrays(this->PassPointArrays);
-  prober->SetPassFieldArrays(this->PassFieldArrays);
-  prober->SetComputeTolerance(computeTolerance);
-  prober->SetTolerance(tolerance);
-  prober->SetSourceData(input);
-  prober->SetFindCellStrategyMap(this->Internal->Strategies);
-  prober->SetInputData(sampledLine);
-  prober->Update();
-
-  if (this->Controller->GetLocalProcessId() == 0 &&
-    this->SamplingPattern == SAMPLE_LINE_AT_CELL_BOUNDARIES)
+  // Compute tolerance
+  double tolerance = this->Tolerance;
+  if (this->ComputeTolerance)
   {
-    // We move points to the cell interfaces.
-    // They were artificially moved away from the cell interfaces so probing works well.
-    vtkPointSet* points = vtkPointSet::SafeDownCast(prober->GetOutputDataObject(0));
-    auto pointsRange = vtk::DataArrayTupleRange<3>(points->GetPoints()->GetData());
-    using PointRef = decltype(pointsRange)::TupleReferenceType;
-    for (vtkIdType pointId = 1; pointId < pointsRange.size() - 1; pointId += 2)
+    double bounds[6] = {0, 0, 0, 0, 0, 0};
+    if (auto cds = vtkCompositeDataSet::SafeDownCast(input))
     {
-      PointRef p1 = pointsRange[pointId];
-      PointRef p2 = pointsRange[pointId + 1];
-
-      p1[0] = p2[0] = 0.5 * (p1[0] + p2[0]);
-      p1[1] = p2[1] = 0.5 * (p1[1] + p2[1]);
-      p1[2] = p2[2] = 0.5 * (p1[2] + p2[2]);
+      cds->GetBounds(bounds);
+    }
+    else if (auto ds = vtkDataSet::SafeDownCast(input))
+    {
+      ds->GetBounds(bounds);
+    }
+    vtkBoundingBox bb(bounds);
+    if (!bb.IsValid())
+    {
+      // There is no geometry in the dataset : this can happen
+      // if the input is not distributed on all MPI ranks
+      tolerance = 0.0;
+    }
+    else
+    {
+      tolerance = VTK_TOL * bb.GetDiagonalLength();
     }
   }
+  this->Internal->UpdateLocators(input, this->SamplingPattern, tolerance);
 
-  vtkNew<vtkAppendArcLength> arcs;
-  arcs->SetInputConnection(prober->GetOutputPort());
-  arcs->Update();
+  // For each cell create a polyline to probe with
+  auto samplerCellsIt = vtkSmartPointer<vtkCellIterator>::Take(sampler->NewCellIterator());
+  vtkNew<vtkMultiBlockDataSet> multiBlockOutput;
+  for (samplerCellsIt->InitTraversal(); !samplerCellsIt->IsDoneWithTraversal(); samplerCellsIt->GoToNextCell())
+  {
+    if (samplerCellsIt->GetCellType() == VTK_LINE || samplerCellsIt->GetCellType() == VTK_POLY_LINE)
+    {
+      auto polyline = this->CreateSamplingPolyLine(sampler->GetPoints(), samplerCellsIt->GetPointIds(), input, tolerance);
+      if (!polyline)
+      {
+        continue;
+      }
 
-  output->ShallowCopy(arcs->GetOutputDataObject(0));
+      switch (this->SamplingPattern)
+      {
+        case SAMPLE_LINE_AT_CELL_BOUNDARIES:
+        case SAMPLE_LINE_AT_SEGMENT_CENTERS:
+          // We already shift samples so they lie strictly inside cells. We do not need
+          // to use any tolerance, which could actually probe the wrong cells if
+          // vtkPProbeFilter has a looser tolerance definition than us.
+          tolerance = 0;
+          computeTolerance = false;
+          break;
+        default:
+          break;
+      }
+
+      vtkNew<vtkPProbeFilter> prober;
+      prober->SetController(this->Controller);
+      prober->SetPassPartialArrays(this->PassPartialArrays);
+      prober->SetPassCellArrays(this->PassCellArrays);
+      prober->SetPassPointArrays(this->PassPointArrays);
+      prober->SetPassFieldArrays(this->PassFieldArrays);
+      prober->SetComputeTolerance(computeTolerance);
+      prober->SetTolerance(tolerance);
+      prober->SetSourceData(input);
+      prober->SetFindCellStrategyMap(this->Internal->Strategies);
+      prober->SetInputData(polyline);
+      prober->Update();
+
+      if (this->Controller->GetLocalProcessId() == 0 &&
+        this->SamplingPattern == SAMPLE_LINE_AT_CELL_BOUNDARIES)
+      {
+        // We move points to the cell interfaces.
+        // They were artificially moved away from the cell interfaces so probing works well.
+        // XXX: this actually assume that every cells is next to each other i.e. this is only
+        // valid for 3D ImageData/RectilinearGrid/StructuredGrid.
+        vtkPointSet* pointSet = vtkPointSet::SafeDownCast(prober->GetOutputDataObject(0));
+        auto pointsRange = vtk::DataArrayTupleRange<3>(pointSet->GetPoints()->GetData());
+        using PointRef = decltype(pointsRange)::TupleReferenceType;
+        for (vtkIdType pointId = 1; pointId < pointsRange.size() - 1; pointId += 2)
+        {
+          PointRef p1 = pointsRange[pointId];
+          PointRef p2 = pointsRange[pointId + 1];
+
+          p1[0] = p2[0] = 0.5 * (p1[0] + p2[0]);
+          p1[1] = p2[1] = 0.5 * (p1[1] + p2[1]);
+          p1[2] = p2[2] = 0.5 * (p1[2] + p2[2]);
+        }
+      }
+
+      vtkNew<vtkAppendArcLength> arcs;
+      arcs->SetInputConnection(prober->GetOutputPort());
+      arcs->Update();
+
+      const unsigned int block = multiBlockOutput->GetNumberOfBlocks();
+      multiBlockOutput->SetNumberOfBlocks(block + 1);
+      multiBlockOutput->SetBlock(block, arcs->GetOutputDataObject(0));
+    }
+    else
+    {
+      vtkWarningMacro("Found non Line/PolyLine cell in the prober source at: " << samplerCellsIt->GetCellId());
+    }
+  } // end for each cell
+
+  if (this->AggregateAsPolyData)
+  {
+    vtkNew<vtkAppendDataSets> appender;
+    appender->SetMergePoints(false);
+    appender->SetOutputDataSetType(VTK_POLY_DATA);
+    for (unsigned int i = 0; i < multiBlockOutput->GetNumberOfBlocks(); ++i)
+    {
+      appender->AddInputData(multiBlockOutput->GetBlock(i));
+    }
+    appender->Update();
+    output->ShallowCopy(appender->GetOutputDataObject(0));
+  }
+  else
+  {
+    output->ShallowCopy(multiBlockOutput);
+  }
 
   return 1;
 }
 
 //------------------------------------------------------------------------------
-vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineUniformly() const
+vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::CreateSamplingPolyLine(
+  vtkPoints* points, vtkIdList* pointIds, vtkDataObject* input, double tolerance) const
+{
+  vtkNew<vtkPoints> resPoints;
+  vtkNew<vtkIdList> resPointIds;
+  for (vtkIdType i = 0; i < pointIds->GetNumberOfIds() - 1; ++i)
+  {
+    const vtkVector3d p1(points->GetPoint(pointIds->GetId(i)));
+    const vtkVector3d p2(points->GetPoint(pointIds->GetId(i + 1)));
+    vtkSmartPointer<vtkPolyData> tmp;
+    switch (this->SamplingPattern)
+    {
+      case SAMPLE_LINE_AT_CELL_BOUNDARIES:
+      case SAMPLE_LINE_AT_SEGMENT_CENTERS:
+        tmp = this->SampleLineAtEachCell(p1, p2, vtkCompositeDataSet::GetDataSets(input), tolerance);
+        break;
+      case SAMPLE_LINE_UNIFORMLY:
+        tmp = this->SampleLineUniformly(p1, p2);
+        break;
+      default:
+        vtkErrorMacro("Sampling heuristic wrongly set, abort filter");
+        return nullptr;
+    }
+
+    vtkPoints* tmpPoints = tmp->GetPoints();
+    vtkIdList* tmpPointIds = tmp->GetCell(0)->PointIds;
+    // We should have a single cell containing all points
+    // assert for future development insurance
+    assert(tmpPoints->GetNumberOfPoints() == tmpPointIds->GetNumberOfIds());
+
+    // If the pattern is not SAMPLE_LINE_AT_CELL_BOUNDARIES and we already have some
+    // generated probe location, we don't want to duplicate the previous last point with
+    // the current first point, which are at the same position.
+    vtkIdType oldNumberOfElmts = resPoints->GetNumberOfPoints();
+    vtkIdType newNumberOfElmts = oldNumberOfElmts + tmpPoints->GetNumberOfPoints();
+    vtkIdType offset = 0;
+    if (this->SamplingPattern != SAMPLE_LINE_AT_CELL_BOUNDARIES && oldNumberOfElmts != 0)
+    {
+      newNumberOfElmts -= 1;
+      offset = 1;
+    }
+
+    // Merge new points
+    if (!resPoints->Resize(newNumberOfElmts))
+    {
+      vtkErrorMacro("Error during allocation, abort filter");
+      return nullptr;
+    }
+    resPoints->SetNumberOfPoints(newNumberOfElmts);
+    for (vtkIdType p = offset; p < tmpPoints->GetNumberOfPoints(); ++p)
+    {
+      resPoints->SetPoint(p + oldNumberOfElmts - offset, tmpPoints->GetPoint(p));
+    }
+
+    // Merge point ids
+    if (!resPointIds->Resize(newNumberOfElmts))
+    {
+      vtkErrorMacro("Error during allocation, abort filter");
+      return nullptr;
+    }
+    resPointIds->SetNumberOfIds(newNumberOfElmts);
+    for (vtkIdType p = offset; p < tmpPointIds->GetNumberOfIds(); ++p)
+    {
+      resPointIds->SetId(p + oldNumberOfElmts - offset, tmpPointIds->GetId(p) + oldNumberOfElmts - offset);
+    }
+  }
+
+  if (resPoints->GetNumberOfPoints() == 0 || resPointIds->GetNumberOfIds() == 0)
+  {
+    return nullptr;
+  }
+
+  auto polyline = vtkSmartPointer<vtkPolyData>::New();
+  polyline->SetPoints(resPoints);
+  if (resPointIds->GetNumberOfIds() > 0)
+  {
+    vtkNew<vtkCellArray> cell;
+    cell->InsertNextCell(resPointIds);
+    polyline->SetLines(cell);
+  }
+
+  return polyline;
+}
+
+//-----------------------------------------------------------------------------
+vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineUniformly(const vtkVector3d& p1, const vtkVector3d& p2) const
 {
   vtkNew<vtkLineSource> lineSource;
-  lineSource->SetPoint1(this->Point1);
-  lineSource->SetPoint2(this->Point2);
+  lineSource->SetPoint1(p1.GetData());
+  lineSource->SetPoint2(p2.GetData());
   lineSource->SetResolution(this->LineResolution);
   lineSource->Update();
   return vtkPolyData::SafeDownCast(lineSource->GetOutputDataObject(0));
 }
 
 //------------------------------------------------------------------------------
-vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineAtEachCell(
+vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineAtEachCell(const vtkVector3d& p1, const vtkVector3d& p2,
   const std::vector<vtkDataSet*>& inputs, const double tolerance) const
 {
-  if (vtkMathUtilities::NearlyEqual(this->Point1[0], this->Point2[0]) &&
-    vtkMathUtilities::NearlyEqual(this->Point1[1], this->Point2[1]) &&
-    vtkMathUtilities::NearlyEqual(this->Point1[2], this->Point2[2]))
+  if (vtkMathUtilities::NearlyEqual(p1[0], p2[0]) &&
+    vtkMathUtilities::NearlyEqual(p1[1], p2[1]) &&
+    vtkMathUtilities::NearlyEqual(p1[2], p2[2]))
   {
     // In this instance, we probe only Point1 and Point2.
     vtkNew<vtkLineSource> line;
-    line->SetPoint1(this->Point1);
-    line->SetPoint2(this->Point2);
+    line->SetPoint1(p1.GetData());
+    line->SetPoint2(p2.GetData());
     line->Update();
     return vtkPolyData::SafeDownCast(line->GetOutputDataObject(0));
   }
 
-  vtkVector3d p1{this->Point1};
-  vtkVector3d p2{this->Point2};
   vtkVector3d v12Epsilon = p2 - p1;
   const double v12NormEpsilon = tolerance / v12Epsilon.Normalize();
   v12Epsilon = v12Epsilon * tolerance;
@@ -393,18 +558,24 @@ vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineAtEachCell(
   for (std::size_t dsId = 0; dsId < inputs.size(); ++dsId)
   {
     vtkDataSet* input = inputs[dsId];
+
+    if (!input || !input->GetNumberOfCells())
+    {
+      continue;
+    }
+
     auto* strategy = vtkCellLocatorStrategy::SafeDownCast(this->Internal->Strategies.at(input));
     assert(strategy);
     vtkAbstractCellLocator* locator = strategy->GetCellLocator();
 
     vtkNew<vtkIdList> intersectedIds;
-    locator->FindCellsAlongLine(this->Point1, this->Point2, 0.0, intersectedIds);
+    locator->FindCellsAlongLine(p1.GetData(), p2.GetData(), 0.0, intersectedIds);
 
     // We process p1 and p2 a bit differently so in the case of their intersection with a cell
     // they are not duplicated
-    auto AddLimitPointToIntersections = [&](const vtkVector3d& P1, const vtkVector3d& P2, bool inverse, HitCellInfo& hit)
+    auto AddLimitPointToIntersections = [&](const vtkVector3d& start, const vtkVector3d& end, bool inverse, HitCellInfo& hit)
     {
-      auto processed = ::ProcessLimitPoint(P1, P2, this->SamplingPattern, input, locator, tolerance);
+      auto processed = ::ProcessLimitPoint(start, end, this->SamplingPattern, input, locator, tolerance);
 
       if (processed.OutT >= 0.0)
       {
@@ -508,7 +679,7 @@ vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineAtEachCell(
       }
     });
 
-  auto ReduceLimitPointHit = [&p1Hit, &p2Hit, this](std::vector<HitCellInfo>& inter)
+  auto ReduceLimitPointHit = [&p1Hit, &p2Hit](std::vector<HitCellInfo>& inter)
   {
     HitCellInfo p2InterHit = inter.back();
     inter.pop_back();
@@ -543,7 +714,7 @@ vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineAtEachCell(
     const vtkVector3d v12 = p2 - p1;
     if (intersections.empty())
     {
-      coordinates->InsertNextPoint(this->Point1);
+      coordinates->InsertNextPoint(p1.GetData());
       if (p1Hit.CellId != p2Hit.CellId)
       {
         vtkVector3d point = p1 + p1Hit.OutT * v12;
@@ -551,7 +722,7 @@ vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineAtEachCell(
         point = p1 + p2Hit.InT * v12;
         coordinates->InsertNextPoint(point.GetData());
       }
-      coordinates->InsertNextPoint(this->Point2);
+      coordinates->InsertNextPoint(p2.GetData());
     }
     else
     {
@@ -559,7 +730,7 @@ vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineAtEachCell(
       coordinates->SetNumberOfPoints(numberOfPoints);
 
       vtkVector3d point = p1 + p1Hit.OutT * v12;
-      coordinates->SetPoint(0, this->Point1);
+      coordinates->SetPoint(0, p1.GetData());
       coordinates->SetPoint(1, point.GetData());
 
       ::PointProjectionBordersWorker worker(p1, p2, intersections, coordinates);
@@ -567,19 +738,19 @@ vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineAtEachCell(
 
       point = p1 + p2Hit.InT * v12;
       coordinates->SetPoint(numberOfPoints - 2, point.GetData());
-      coordinates->SetPoint(numberOfPoints - 1, this->Point2);
+      coordinates->SetPoint(numberOfPoints - 1, p2.GetData());
     }
   }
   else // SamplingPattern == SAMPLE_LINE_AT_SEGMENT_CENTERS
   {
     coordinates->SetNumberOfPoints(intersections.size() + 2);
-    coordinates->SetPoint(0, this->Point1);
+    coordinates->SetPoint(0, p1.GetData());
     if (!intersections.empty())
     {
       ::PointProjectionCentersWorker worker(p1, p2, intersections, coordinates);
       vtkSMPTools::For(0, intersections.size(), worker);
     }
-    coordinates->SetPoint(intersections.size() + 1, this->Point2);
+    coordinates->SetPoint(intersections.size() + 1, p2.GetData());
   }
 
   vtkNew<vtkPolyLineSource> polyLine;
@@ -590,11 +761,59 @@ vtkSmartPointer<vtkPolyData> vtkProbeLineFilter::SampleLineAtEachCell(
 }
 
 //------------------------------------------------------------------------------
-int vtkProbeLineFilter::FillInputPortInformation(int, vtkInformation* info)
+int vtkProbeLineFilter::FillInputPortInformation(int port, vtkInformation* info)
 {
-  info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");
-  info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkCompositeDataSet");
+
+  switch (port)
+  {
+  case 0:
+    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");
+    info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkCompositeDataSet");
+    break;
+
+  case 1:
+    info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkPolyData");
+    info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkUnstructuredGrid");
+    break;
+
+  default:
+    break;
+  }
+
   return 1;
+}
+
+//------------------------------------------------------------------------------
+int vtkProbeLineFilter::RequestDataObject(vtkInformation* vtkNotUsed(request),
+  vtkInformationVector** vtkNotUsed(inputVector), vtkInformationVector* outputVector)
+{
+  vtkInformation* outInfo = outputVector->GetInformationObject(0);
+  if (this->AggregateAsPolyData)
+  {
+    vtkPolyData* output = vtkPolyData::GetData(outInfo);
+    if (!output)
+    {
+      auto newOutput = vtkSmartPointer<vtkPolyData>::New();
+      outInfo->Set(vtkDataObject::DATA_OBJECT(), newOutput);
+    }
+  }
+  else
+  {
+    vtkMultiBlockDataSet* output = vtkMultiBlockDataSet::GetData(outInfo);
+    if (!output)
+    {
+      auto newOutput = vtkSmartPointer<vtkMultiBlockDataSet>::New();
+      outInfo->Set(vtkDataObject::DATA_OBJECT(), newOutput);
+    }
+  }
+
+  return 1;
+}
+
+//------------------------------------------------------------------------------
+void vtkProbeLineFilter::SetSourceConnection(vtkAlgorithmOutput* input)
+{
+  this->SetInputConnection(1, input);
 }
 
 //------------------------------------------------------------------------------
@@ -618,14 +837,11 @@ void vtkProbeLineFilter::PrintSelf(ostream& os, vtkIndent indent)
       break;
   }
   os << indent << "LineResolution: " << this->LineResolution << endl;
+  os << indent << "AggregateAsPolyData: " << this->AggregateAsPolyData << endl;
   os << indent << "PassPartialArrays: " << this->PassPartialArrays << endl;
   os << indent << "PassCellArrays: " << this->PassCellArrays << endl;
   os << indent << "PassPointArrays: " << this->PassPointArrays << endl;
   os << indent << "PassFieldArrays: " << this->PassFieldArrays << endl;
   os << indent << "ComputeTolerance: " << this->ComputeTolerance << endl;
   os << indent << "Tolerance: " << this->Tolerance << endl;
-  os << indent << "Point1 = [" << this->Point1[0] << ", " << this->Point1[1] << ", "
-     << this->Point1[2] << "]" << endl;
-  os << indent << "Point2 = [" << this->Point2[0] << ", " << this->Point2[1] << ", "
-     << this->Point2[2] << "]" << endl;
 }

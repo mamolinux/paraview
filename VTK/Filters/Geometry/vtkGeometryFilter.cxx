@@ -13,9 +13,6 @@
 
 =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_0_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkGeometryFilter.h"
 
 #include "vtkArrayDispatch.h"
@@ -111,6 +108,8 @@ vtkGeometryFilter::vtkGeometryFilter()
 vtkGeometryFilter::~vtkGeometryFilter()
 {
   this->SetLocator(nullptr);
+  this->SetOriginalCellIdsName(nullptr);
+  this->SetOriginalPointIdsName(nullptr);
 }
 
 //------------------------------------------------------------------------------
@@ -1450,7 +1449,7 @@ struct IdRecorder
     }
   }
   vtkIdType* GetPointer() { return this->Ids->GetPointer(0); }
-  vtkTypeBool PassThru() { return (this->Ids.Get() == nullptr ? false : true); }
+  vtkTypeBool PassThru() { return this->Ids.Get() != nullptr; }
   void Allocate(vtkIdType num)
   {
     if (this->Ids.Get() != nullptr)
@@ -2093,9 +2092,11 @@ int vtkGeometryFilter::UnstructuredGridExecute(vtkDataSet* dataSetInput, vtkPoly
   // Depending on the outcome, we may process the data ourselves, or send over
   // to the faster vtkGeometryFilter.
   bool mayDelegate = (info == nullptr && this->Delegation);
+  bool info_owned = false;
   if (info == nullptr)
   {
     info = vtkGeometryFilterHelper::CharacterizeUnstructuredGrid(input);
+    info_owned = true;
   }
 
   // Nonlinear cells are handled by vtkDataSetSurfaceFilter
@@ -2107,6 +2108,10 @@ int vtkGeometryFilter::UnstructuredGridExecute(vtkDataSet* dataSetInput, vtkPoly
     dssf->UnstructuredGridExecute(dataSetInput, output, info);
     delete info;
     return 1;
+  }
+  if (info_owned)
+  {
+    delete info;
   }
 
   auto cellIter = vtk::TakeSmartPointer(input->NewCellIterator());
@@ -2121,7 +2126,7 @@ int vtkGeometryFilter::UnstructuredGridExecute(vtkDataSet* dataSetInput, vtkPoly
   vtkCellData* inCD = input->GetCellData();
   vtkPointData* outPD = output->GetPointData();
   vtkCellData* outCD = output->GetCellData();
-  std::unique_ptr<char> uCellVis; // reference count to prevent leakage
+  std::unique_ptr<char[]> uCellVis; // reference count to prevent leakage
   char* cellVis;
   unsigned char* cellGhosts = nullptr;
 
@@ -2148,7 +2153,7 @@ int vtkGeometryFilter::UnstructuredGridExecute(vtkDataSet* dataSetInput, vtkPoly
   }
   else
   {
-    uCellVis = std::unique_ptr<char>(new char[numCells]);
+    uCellVis = std::unique_ptr<char[]>(new char[numCells]);
     cellVis = uCellVis.get();
   }
 
@@ -2362,7 +2367,7 @@ int vtkGeometryFilter::StructuredExecute(
   ext[5] = tmpext[5];
 
   // Ghost cells and visibility if necessary
-  std::unique_ptr<char> uCellVis; // reference count to prevent leakage
+  std::unique_ptr<char[]> uCellVis; // reference count to prevent leakage
   char* cellVis;
   unsigned char* cellGhosts = nullptr;
   vtkDataArray* temp = inCD->GetArray(vtkDataSetAttributes::GhostArrayName());
@@ -2386,7 +2391,7 @@ int vtkGeometryFilter::StructuredExecute(
   }
   else
   {
-    uCellVis = std::unique_ptr<char>(new char[numCells]);
+    uCellVis = std::unique_ptr<char[]>(new char[numCells]);
     cellVis = uCellVis.get();
   }
 
@@ -2540,7 +2545,7 @@ int vtkGeometryFilter::DataSetExecute(vtkDataSet* input, vtkPolyData* output, vt
   vtkCellData* inCD = input->GetCellData();
   vtkPointData* outPD = output->GetPointData();
   vtkCellData* outCD = output->GetCellData();
-  std::unique_ptr<char> uCellVis; // reference count to prevent leakage
+  std::unique_ptr<char[]> uCellVis; // reference count to prevent leakage
   char* cellVis;
   unsigned char* cellGhosts = nullptr;
 
@@ -2574,7 +2579,7 @@ int vtkGeometryFilter::DataSetExecute(vtkDataSet* input, vtkPolyData* output, vt
   }
   else
   {
-    uCellVis = std::unique_ptr<char>(new char[numCells]);
+    uCellVis = std::unique_ptr<char[]>(new char[numCells]);
     cellVis = uCellVis.get();
   }
 

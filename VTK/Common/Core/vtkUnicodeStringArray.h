@@ -36,8 +36,9 @@
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkUnicodeString.h"    // For value type
 
-VTK_DEPRECATED_IN_9_1_0("Use vtkStringArray instead.")
-class VTKCOMMONCORE_EXPORT vtkUnicodeStringArray : public vtkAbstractArray
+class VTK_DEPRECATED_IN_9_1_0(
+  "Use vtkStringArray instead.") VTKCOMMONCORE_EXPORT vtkUnicodeStringArray
+  : public vtkAbstractArray
 {
 public:
   static vtkUnicodeStringArray* New();
@@ -54,6 +55,8 @@ public:
   void SetTuple(vtkIdType i, vtkIdType j, vtkAbstractArray* source) override;
   void InsertTuple(vtkIdType i, vtkIdType j, vtkAbstractArray* source) override;
   void InsertTuples(vtkIdList* dstIds, vtkIdList* srcIds, vtkAbstractArray* source) override;
+  void InsertTuplesStartingAt(
+    vtkIdType dstStart, vtkIdList* srcIds, vtkAbstractArray* source) override;
   void InsertTuples(
     vtkIdType dstStart, vtkIdType n, vtkIdType srcStart, vtkAbstractArray* source) override;
   vtkIdType InsertNextTuple(vtkIdType j, vtkAbstractArray* source) override;
@@ -102,3 +105,5 @@ private:
 };
 
 #endif
+
+// VTK-HeaderTest-Exclude: vtkUnicodeStringArray.h

@@ -13,6 +13,9 @@
 
 =========================================================================*/
 
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkArrayWriter.h"
 #include "vtkArrayData.h"
 #include "vtkArrayPrint.h"
@@ -357,11 +360,11 @@ void vtkArrayWriter::WriteData()
 {
   if (this->WriteToOutputString)
   {
-    this->OutputString = this->Write(this->Binary > 0 ? true : false);
+    this->OutputString = this->Write(this->Binary > 0);
   }
   else
   {
-    this->Write(this->FileName ? this->FileName : "", this->Binary > 0 ? true : false);
+    this->Write(this->FileName ? this->FileName : "", this->Binary > 0);
   }
 }
 

@@ -12,6 +12,10 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
+
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkAbstractArray.h"
 
 #include "vtkBitArray.h"
@@ -35,6 +39,16 @@
 #include "vtkShortArray.h"
 #include "vtkSignedCharArray.h"
 #include "vtkStringArray.h"
+#include "vtkTypeFloat32Array.h"
+#include "vtkTypeFloat64Array.h"
+#include "vtkTypeInt16Array.h"
+#include "vtkTypeInt32Array.h"
+#include "vtkTypeInt64Array.h"
+#include "vtkTypeInt8Array.h"
+#include "vtkTypeUInt16Array.h"
+#include "vtkTypeUInt32Array.h"
+#include "vtkTypeUInt64Array.h"
+#include "vtkTypeUInt8Array.h"
 #include "vtkUnicodeString.h" // for vtkSuperExtraExtendedTemplateMacro
 #include "vtkUnicodeStringArray.h"
 #include "vtkUnsignedCharArray.h"
@@ -367,6 +381,44 @@ int vtkAbstractArray::GetDataTypeSize(int type)
 //------------------------------------------------------------------------------
 vtkAbstractArray* vtkAbstractArray::CreateArray(int dataType)
 {
+  // First we check IntT and FloatN type to allow downcasting to such array types.
+  switch (dataType)
+  {
+    case VTK_TYPE_UINT8:
+      return vtkTypeUInt8Array::New();
+
+    case VTK_TYPE_INT8:
+      return vtkTypeInt8Array::New();
+
+    case VTK_TYPE_UINT16:
+      return vtkTypeUInt16Array::New();
+
+    case VTK_TYPE_INT16:
+      return vtkTypeInt16Array::New();
+
+    case VTK_TYPE_UINT32:
+      return vtkTypeUInt32Array::New();
+
+    case VTK_TYPE_INT32:
+      return vtkTypeInt32Array::New();
+
+    case VTK_TYPE_UINT64:
+      return vtkTypeUInt64Array::New();
+
+    case VTK_TYPE_INT64:
+      return vtkTypeInt64Array::New();
+
+    case VTK_TYPE_FLOAT32:
+      return vtkTypeFloat32Array::New();
+
+    case VTK_TYPE_FLOAT64:
+      return vtkTypeFloat64Array::New();
+
+    default:
+      break;
+  }
+
+  // Didn't find any IntN or FloatN? The array we want should be down there.
   switch (dataType)
   {
     case VTK_BIT:
@@ -485,6 +537,29 @@ void vtkAbstractArray::PrintSelf(ostream& os, vtkIndent indent)
 }
 
 //------------------------------------------------------------------------------
+const char* vtkAbstractArray::GetArrayTypeAsString() const
+{
+  switch (this->GetArrayType())
+  {
+    case AbstractArray:
+      return "AbstractArray";
+    case DataArray:
+      return "DataArray";
+    case AoSDataArrayTemplate:
+      return "AoSDataArrayTemplate";
+    case SoADataArrayTemplate:
+      return "SoADataArrayTemplate";
+    case TypedDataArray:
+      return "TypedDataArray";
+    case MappedDataArray:
+      return "MappedDataArray";
+    case ScaleSoADataArrayTemplate:
+      return "ScaleSoADataArrayTemplate";
+  }
+  return "Unknown";
+}
+
+//------------------------------------------------------------------------------
 void vtkAbstractArray::GetProminentComponentValues(
   int comp, vtkVariantArray* values, double uncertainty, double minimumProminence)
 {
@@ -530,9 +605,8 @@ void vtkAbstractArray::GetProminentComponentValues(
     }
     // Are parameter values requesting more certainty in reporting or
     // that less-prominent values be reported? If so, recompute.
-    bool tighterParams = lastParams
-      ? (lastParams[0] > uncertainty || lastParams[1] > minimumProminence ? true : false)
-      : true;
+    bool tighterParams =
+      lastParams ? (lastParams[0] > uncertainty || lastParams[1] > minimumProminence) : true;
     // Recompute discrete value set when the array has been
     // modified since the information was written.
     if (!info->Has(DISCRETE_VALUES()) || tighterParams || this->GetMTime() > info->GetMTime() ||

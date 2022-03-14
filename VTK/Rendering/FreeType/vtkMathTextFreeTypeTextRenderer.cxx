@@ -13,6 +13,9 @@
 
 =========================================================================*/
 
+// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkMathTextFreeTypeTextRenderer.h"
 
 #include "vtkFreeTypeTools.h"
@@ -612,6 +615,38 @@ void vtkMathTextFreeTypeTextRenderer::SetScaleToPowerOfTwoInternal(bool scale)
   if (this->MathTextUtilities)
   {
     this->MathTextUtilities->SetScaleToPowerOfTwo(scale);
+  }
+}
+
+//------------------------------------------------------------------------------
+void vtkMathTextFreeTypeTextRenderer::SetInteriorLinesVisibility(bool visibility)
+{
+  // Interior lines can be displayed when using the Matplotlib backend
+  if (this->MathTextUtilities)
+  {
+    this->MathTextUtilities->SetInteriorLinesVisibility(visibility);
+  }
+}
+
+//------------------------------------------------------------------------------
+void vtkMathTextFreeTypeTextRenderer::SetInteriorLinesWidth(int width)
+{
+  // Interior lines can be displayed when using the Matplotlib backend
+  if (this->MathTextUtilities)
+  {
+    this->MathTextUtilities->SetInteriorLinesWidth(width);
+  }
+}
+
+//------------------------------------------------------------------------------
+void vtkMathTextFreeTypeTextRenderer::SetInteriorLinesColor(
+  double colorR, double colorG, double colorB)
+{
+  // Interior lines can be displayed when using the Matplotlib backend
+  if (this->MathTextUtilities)
+  {
+    this->MathTextUtilities->SetInteriorLinesColor(static_cast<unsigned char>(colorR * 255),
+      static_cast<unsigned char>(colorG * 255), static_cast<unsigned char>(colorB * 255));
   }
 }
 

@@ -136,11 +136,7 @@ public:
       double d1 = other.Corner[0][0] - Corner[2][0];
       double d2 = Corner[0][1] - other.Corner[2][1];
       double d3 = other.Corner[0][1] - Corner[2][1];
-      if (d0 < 0. && d1 < 0. && d2 < 0. && d3 < 0.)
-      {
-        return true;
-      }
-      return false;
+      return d0 < 0. && d1 < 0. && d2 < 0. && d3 < 0.;
     }
     else
     {
@@ -607,7 +603,6 @@ void vtkLabelPlacementMapper::RenderOverlay(vtkViewport* viewport, vtkActor2D* v
     ((kdbounds[1] - kdbounds[0]) * (kdbounds[3] - kdbounds[2])) * this->MaximumLabelFraction);
   (void)allowableLabelArea;
   unsigned long renderedLabelArea = 0;
-  unsigned long iteratedLabelArea = 0;
   double camVec[3];
   if (this->PositionsAsNormals)
   {
@@ -720,7 +715,7 @@ void vtkLabelPlacementMapper::RenderOverlay(vtkViewport* viewport, vtkActor2D* v
     double bds[4];
     if (this->UseUnicodeStrings)
     {
-      this->RenderStrategy->ComputeLabelBounds(tpropCopy, inIter->GetUnicodeLabel(), bds);
+      this->RenderStrategy->ComputeLabelBounds(tpropCopy, inIter->GetLabel(), bds);
     }
     else
     {
@@ -793,7 +788,7 @@ void vtkLabelPlacementMapper::RenderOverlay(vtkViewport* viewport, vtkActor2D* v
       // Render it
       if (this->UseUnicodeStrings)
       {
-        this->RenderStrategy->RenderLabel(origin, tpropCopy, inIter->GetUnicodeLabel(), width);
+        this->RenderStrategy->RenderLabel(origin, tpropCopy, inIter->GetLabel(), width);
       }
       else
       {
@@ -814,7 +809,7 @@ void vtkLabelPlacementMapper::RenderOverlay(vtkViewport* viewport, vtkActor2D* v
         if (this->UseUnicodeStrings)
         {
           vtkDebugMacro("Area: " << renderedLabelArea << "  /  " << allowableLabelArea << " \""
-                                 << inIter->GetUnicodeLabel().utf8_str() << "\"");
+                                 << inIter->GetLabel() << "\"");
         }
         else
         {
@@ -827,8 +822,6 @@ void vtkLabelPlacementMapper::RenderOverlay(vtkViewport* viewport, vtkActor2D* v
         vtkDebugMacro("Area: " << renderedLabelArea << "  /  " << allowableLabelArea);
       }
     }
-
-    iteratedLabelArea += static_cast<unsigned long>(sz[0] * sz[1]);
 
     double orient = tpropCopy->GetOrientation();
 
@@ -856,7 +849,7 @@ void vtkLabelPlacementMapper::RenderOverlay(vtkViewport* viewport, vtkActor2D* v
         // label is text
         if (this->UseUnicodeStrings)
         {
-          this->RenderStrategy->RenderLabel(origin, tpropCopy, inIter->GetUnicodeLabel());
+          this->RenderStrategy->RenderLabel(origin, tpropCopy, inIter->GetLabel());
         }
         else
         {

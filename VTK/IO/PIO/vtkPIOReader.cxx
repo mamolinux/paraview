@@ -37,6 +37,7 @@
 #include <set>
 
 vtkStandardNewMacro(vtkPIOReader);
+vtkCxxSetObjectMacro(vtkPIOReader, Controller, vtkMultiProcessController);
 
 //------------------------------------------------------------------------------
 // Constructor for PIO Reader
@@ -67,7 +68,8 @@ vtkPIOReader::vtkPIOReader()
   // External PIO_DATA for actually reading files
   this->pioAdaptor = nullptr;
 
-  this->Controller = vtkMultiProcessController::GetGlobalController();
+  this->Controller = nullptr;
+  this->SetController(vtkMultiProcessController::GetGlobalController());
   if (this->Controller)
   {
     this->Rank = this->Controller->GetLocalProcessId();
@@ -96,8 +98,7 @@ vtkPIOReader::~vtkPIOReader()
   this->TimeDataStringArray->Delete();
   this->SetActiveTimeDataArrayName(nullptr);
 
-  // Do not delete the Controller which is a singleton
-  this->Controller = nullptr;
+  this->SetController(nullptr);
 }
 
 //------------------------------------------------------------------------------
@@ -126,7 +127,7 @@ int vtkPIOReader::RequestInformation(vtkInformation* vtkNotUsed(reqInfo),
     // otherwise a basename-dmp000000 is given and defaults are used
     if (!this->pioAdaptor->initializeGlobal(this->FileName))
     {
-      vtkErrorMacro("Error in pio description file");
+      vtkErrorMacro("Error in loading pio files");
       this->SetErrorCode(vtkErrorCode::FileFormatError);
       delete this->pioAdaptor;
       this->pioAdaptor = nullptr;
@@ -218,6 +219,10 @@ int vtkPIOReader::RequestInformation(vtkInformation* vtkNotUsed(reqInfo),
         vtkStreamingDemandDrivenPipeline::TIME_STEPS(), this->TimeSteps, this->NumberOfTimeSteps);
     }
   }
+
+  // Indicate reading in parallel is supported.
+  outInfo->Set(CAN_HANDLE_PIECE_REQUEST(), 1);
+
   return 1;
 }
 
@@ -230,7 +235,7 @@ int vtkPIOReader::RequestData(vtkInformation* vtkNotUsed(reqInfo),
   // If no PIOAdaptor there was an earlier failure
   if (this->pioAdaptor == nullptr)
   {
-    vtkErrorMacro("Error in pio description file");
+    vtkErrorMacro("Error in loading pio files");
     this->SetErrorCode(vtkErrorCode::FileFormatError);
     return 0;
   }

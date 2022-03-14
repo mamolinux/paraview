@@ -1,7 +1,5 @@
 #ifndef vtkExodusIIReaderPrivate_h
 #define vtkExodusIIReaderPrivate_h
-#ifndef __VTK_WRAP__
-#ifndef VTK_WRAPPING_CXX
 
 // Do not include this file directly. It is only for use
 // from inside the ExodusII reader and its descendants.
@@ -132,6 +130,7 @@ public:
    * member function.
    */
   const char* GetObjectName(int otype, int i);
+  using Superclass::GetObjectName;
 
   /** For a given object type, return the user-assigned ID of the i-th object.
    * You must have called RequestInformation before invoking this
@@ -866,6 +865,4 @@ private:
   void operator=(const vtkExodusIIReaderPrivate&) = delete;
 };
 
-#endif
-#endif
 #endif // vtkExodusIIReaderPrivate_h
