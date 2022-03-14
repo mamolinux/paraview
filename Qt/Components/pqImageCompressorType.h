@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqImageCompressorType_h
-#define pqImageCompressorType_h
+#ifndef _pqImageCompressorType_h
+#define _pqImageCompressorType_h
 
 enum
 {

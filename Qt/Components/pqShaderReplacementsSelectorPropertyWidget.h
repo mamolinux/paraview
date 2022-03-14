@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqShaderReplacementsSelectorPropertyWidget_h
-#define pqShaderReplacementsSelectorPropertyWidget_h
+#ifndef _pqShaderReplacementsSelectorPropertyWidget_h
+#define _pqShaderReplacementsSelectorPropertyWidget_h
 
 #include "pqComponentsModule.h"
 

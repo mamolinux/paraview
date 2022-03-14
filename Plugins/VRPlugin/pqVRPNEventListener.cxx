@@ -161,7 +161,7 @@ void pqVRPNEventListener::stop()
 //------------------------------------------------------------------------------
 void pqVRPNThreadBridge::listen()
 {
-  Q_FOREACH (pqVRPNConnection* conn, this->Connections)
+  foreach (pqVRPNConnection* conn, this->Connections)
   {
     conn->listen();
   }

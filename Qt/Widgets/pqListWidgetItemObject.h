@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqListWidgetItemObject_h
-#define pqListWidgetItemObject_h
+#ifndef _pqListWidgetItemObject_h
+#define _pqListWidgetItemObject_h
 
 #include "pqWidgetsModule.h"
 #include <QListWidgetItem>

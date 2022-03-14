@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqTreeWidget_h
-#define pqTreeWidget_h
+#ifndef _pqTreeWidget_h
+#define _pqTreeWidget_h
 
 #include "pqWidgetsModule.h"
 #include <QTreeWidget>
@@ -115,4 +115,4 @@ protected:
   int MaximumRowCountBeforeScrolling;
 };
 
-#endif // !pqTreeWidget_h
+#endif // !_pqTreeWidget_h

@@ -51,13 +51,13 @@ public:
   */
   pqRecordEventsDialog(pqEventRecorder* recorder, pqTestUtility* testUtility, QWidget* Parent);
 
-private Q_SLOTS:
+private slots:
   void done(int) override;
   void onEventRecorded(const QString&, const QString&, const QString&, int eventType);
 
   void addComment();
 
-public Q_SLOTS:
+public slots:
   void updateUi();
 
 private:

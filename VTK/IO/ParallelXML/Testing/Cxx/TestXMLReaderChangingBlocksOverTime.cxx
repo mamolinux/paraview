@@ -32,9 +32,7 @@ int TestXMLReaderChangingBlocksOverTime(int argc, char* argv[])
   contr->Initialize(&argc, &argv);
   vtkMultiProcessController::SetGlobalController(contr);
 
-  char* root = vtkTestUtilities::GetDataRoot(argc, argv);
-  const std::string dataRoot = root;
-  delete[] root;
+  const std::string dataRoot = vtkTestUtilities::GetDataRoot(argc, argv);
   std::string filename(dataRoot);
   filename += "/Data/ChangingBlocksOverTime/wavelet_0.vtm";
 

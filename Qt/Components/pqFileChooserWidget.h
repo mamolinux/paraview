@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqFileChooserWidget_h
-#define pqFileChooserWidget_h
+#ifndef _pqFileChooserWidget_h
+#define _pqFileChooserWidget_h
 
 #include "pqComponentsModule.h"
 #include "pqQtDeprecated.h"
@@ -193,4 +193,4 @@ protected:
   void emitFilenamesChanged(const QStringList& fileList);
 };
 
-#endif // pqFileChooserWidget_h
+#endif // _pqFileChooserWidget_h

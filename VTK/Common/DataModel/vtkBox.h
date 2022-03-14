@@ -25,7 +25,7 @@
  * vtkBox is a concrete implementation of vtkImplicitFunction.
  *
  * @sa
- * vtkCubeSource vtkImplicitFunction vtkBoundingBox
+ * vtkCubeSource vtkImplicitFunction
  */
 
 #ifndef vtkBox_h

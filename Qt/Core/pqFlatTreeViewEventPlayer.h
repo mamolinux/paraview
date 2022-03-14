@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqFlatTreeViewEventPlayer_h
-#define pqFlatTreeViewEventPlayer_h
+#ifndef _pqFlatTreeViewEventPlayer_h
+#define _pqFlatTreeViewEventPlayer_h
 
 #include "pqCoreModule.h"
 #include "pqWidgetEventPlayer.h"
@@ -60,4 +60,4 @@ private:
   pqFlatTreeViewEventPlayer& operator=(const pqFlatTreeViewEventPlayer&);
 };
 
-#endif // !pqFlatTreeViewEventPlayer_h
+#endif // !_pqFlatTreeViewEventPlayer_h

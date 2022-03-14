@@ -12,8 +12,8 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-#ifndef pqDiscreteDoubleWidget_h
-#define pqDiscreteDoubleWidget_h
+#ifndef pqDiscreteDoubleWidget_H
+#define pqDiscreteDoubleWidget_H
 
 #include "pqDoubleSliderWidget.h"
 
@@ -47,4 +47,4 @@ private:
   QVector<double> Values;
 };
 
-#endif // pqDiscreteDoubleWidget_h
+#endif // pqDiscreteDoubleWidget_H

@@ -758,7 +758,7 @@ namespace
 // Thread local storage
 struct ProbeImageDataPointsThreadLocal
 {
-  bool BaseThread = false;
+  bool BaseThread;
   vtkSmartPointer<vtkIdList> PointIds;
 };
 

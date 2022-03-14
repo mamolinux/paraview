@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqFileDialogEventPlayer_h
-#define pqFileDialogEventPlayer_h
+#ifndef _pqFileDialogEventPlayer_h
+#define _pqFileDialogEventPlayer_h
 
 #include "pqCoreModule.h"
 #include <pqWidgetEventPlayer.h>
@@ -59,4 +59,4 @@ private:
   pqFileDialogEventPlayer& operator=(const pqFileDialogEventPlayer&);
 };
 
-#endif // !pqFileDialogEventPlayer_h
+#endif // !_pqFileDialogEventPlayer_h

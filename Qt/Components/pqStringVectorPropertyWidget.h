@@ -62,4 +62,4 @@ private:
   Q_DISABLE_COPY(pqStringVectorPropertyWidget);
 };
 
-#endif // pqStringVectorPropertyWidget_h
+#endif // _pqStringVectorPropertyWidget_h

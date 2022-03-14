@@ -73,7 +73,7 @@ public:
 
   QString Text;
 
-public Q_SLOTS:
+public slots:
   virtual void onRecordEvent(
     const QString& widget, const QString& command, const QString& arguments, const int& eventType)
   {

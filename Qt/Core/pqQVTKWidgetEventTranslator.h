@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqQVTKWidgetEventTranslator_h
-#define pqQVTKWidgetEventTranslator_h
+#ifndef _pqQVTKWidgetEventTranslator_h
+#define _pqQVTKWidgetEventTranslator_h
 
 #include "pqCoreModule.h"
 #include "pqWidgetEventTranslator.h"
@@ -59,4 +59,4 @@ private:
   pqQVTKWidgetEventTranslator& operator=(const pqQVTKWidgetEventTranslator&);
 };
 
-#endif // !pqQVTKWidgetEventTranslator_h
+#endif // !_pqQVTKWidgetEventTranslator_h

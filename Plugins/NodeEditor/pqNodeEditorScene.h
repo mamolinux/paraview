@@ -24,10 +24,7 @@
 
 #include <QGraphicsScene>
 
-#include "vtkType.h" // for vtkIdType
-
-#include <unordered_map> // for std::unordered_map
-#include <vector>        // for std::vector
+#include <unordered_map>
 
 class pqNodeEditorNode;
 class pqNodeEditorEdge;
@@ -45,29 +42,27 @@ public:
   pqNodeEditorScene(QObject* parent = nullptr);
   virtual ~pqNodeEditorScene() = default;
 
-Q_SIGNALS:
   /**
-   * Fired when an en edge created from the drag and drop interaction of a port disc
-   * is released. @c fromNode is the ID of the producer proxy and @c fromPort its port number.
-   * @c toNode and @c toPort re the same informations but relative to the consumer.
+   * Given a list of nodes, return the bounding box englobing all of these nodes.
+   * The bounding box is expressed in coordinates relative to the scene.
    */
-  void edgeDragAndDropRelease(vtkIdType fromNode, int fromPort, vtkIdType toNode, int toPort);
+  static QRect getBoundingRect(const std::unordered_map<int, pqNodeEditorNode*>& nodes);
 
-public Q_SLOTS:
+public slots:
   /**
    * Compute an optimized layout for the nodes in the scene.
    * Return 1 if success, 0 else.
    *
    * If GraphViz has not been at the compilation this function will do nothing.
    */
-  int computeLayout(const std::unordered_map<vtkIdType, pqNodeEditorNode*>& nodes,
-    std::unordered_map<vtkIdType, std::vector<pqNodeEditorEdge*>>& edges);
+  int computeLayout(const std::unordered_map<int, pqNodeEditorNode*>& nodes,
+    std::unordered_map<int, std::vector<pqNodeEditorEdge*>>& edges);
 
 protected:
   /**
    *  Draws a grid background.
    */
-  void drawBackground(QPainter* painter, const QRectF& rect) override;
+  void drawBackground(QPainter* painter, const QRectF& rect);
 };
 
 #endif // pqNodeEditorScene_h

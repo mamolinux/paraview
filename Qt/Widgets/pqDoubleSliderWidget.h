@@ -12,8 +12,8 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-#ifndef pqDoubleSliderWidget_h
-#define pqDoubleSliderWidget_h
+#ifndef pqDoubleSliderWidget_H
+#define pqDoubleSliderWidget_H
 
 #include "pqDoubleLineEdit.h"
 #include "pqWidgetsModule.h"

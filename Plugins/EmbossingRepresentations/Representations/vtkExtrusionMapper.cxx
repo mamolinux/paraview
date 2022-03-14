@@ -38,7 +38,7 @@
 #include "vtk_glew.h"
 
 // this header have to be included after vtkHardwareSelector
-#include "vtkCompositeMapperHelper2.h"
+#include "vtkCompositePolyDataMapper2Internal.h"
 
 #include <map>
 #include <sstream>

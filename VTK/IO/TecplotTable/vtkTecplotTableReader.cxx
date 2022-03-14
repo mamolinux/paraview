@@ -16,9 +16,6 @@
   Copyright 2016 Menno Deij - van Rijswijk (MARIN)
 -------------------------------------------------------------------------*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkTecplotTableReader.h"
 #include "vtkCommand.h"
 #include "vtkDataSetAttributes.h"
@@ -55,7 +52,6 @@
 namespace
 {
 
-// FIXME(#18327): Port away from `vtkUnicodeString`.
 class DelimitedTextIterator : public vtkTextCodec::OutputIterator
 {
 public:
@@ -65,12 +61,13 @@ public:
   typedef value_type* pointer;
   typedef value_type& reference;
 
-  DelimitedTextIterator(vtkTable* outputTable, vtkIdType maxRecords, vtkIdType headerLines,
-    vtkIdType columnHeadersOnLine, vtkIdType skipColumnNames)
+  DelimitedTextIterator(vtkTable* const outputTable, const vtkIdType maxRecords,
+    const vtkIdType headerLines, const vtkIdType columnHeadersOnLine,
+    const vtkIdType skipColumnNames)
     : MaxRecords(maxRecords)
-    // first two lines are title + column names
     , MaxRecordIndex(maxRecords + headerLines)
-    , WhiteSpaceOnlyString(true)
+    , // first two lines are title + column names
+    WhiteSpaceOnlyString(true)
     , OutputTable(outputTable)
     , CurrentRecordIndex(0)
     , CurrentFieldIndex(0)

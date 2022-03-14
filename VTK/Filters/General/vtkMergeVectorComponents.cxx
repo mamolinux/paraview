@@ -39,13 +39,7 @@ vtkMergeVectorComponents::vtkMergeVectorComponents()
 }
 
 //------------------------------------------------------------------------------
-vtkMergeVectorComponents::~vtkMergeVectorComponents()
-{
-  this->SetXArrayName(nullptr);
-  this->SetYArrayName(nullptr);
-  this->SetZArrayName(nullptr);
-  this->SetOutputVectorName(nullptr);
-}
+vtkMergeVectorComponents::~vtkMergeVectorComponents() = default;
 
 //------------------------------------------------------------------------------
 int vtkMergeVectorComponents::FillInputPortInformation(int vtkNotUsed(port), vtkInformation* info)

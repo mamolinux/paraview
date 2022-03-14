@@ -151,7 +151,7 @@ void pqLinksManager::removeLink()
   QModelIndexList idxs = this->Ui->treeView->selectionModel()->selectedIndexes();
   QStringList names;
   // convert indexes to names so our indexes don't become invalid during removal
-  Q_FOREACH (QModelIndex idx, idxs)
+  foreach (QModelIndex idx, idxs)
   {
     QString name = model->getLinkName(idx);
     if (!names.contains(name))
@@ -160,7 +160,7 @@ void pqLinksManager::removeLink()
     }
   }
 
-  Q_FOREACH (QString name, names)
+  foreach (QString name, names)
   {
     model->removeLink(name);
   }

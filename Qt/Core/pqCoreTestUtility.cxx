@@ -81,6 +81,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkPNGReader.h"
 #include "vtkPNGWriter.h"
 #include "vtkPNMWriter.h"
+#include "vtkPVConfig.h"
 #include "vtkPVServerInformation.h"
 #include "vtkProcessModule.h"
 #include "vtkRenderWindow.h"
@@ -294,7 +295,7 @@ bool pqCoreTestUtility::CompareImage(QWidget* widget, const QString& referenceIm
   // try to locate a pqView, if any associated with the QWidget.
   QList<pqView*> views =
     pqApplicationCore::instance()->getServerManagerModel()->findItems<pqView*>();
-  Q_FOREACH (pqView* view, views)
+  foreach (pqView* view, views)
   {
     if (view && (view->widget() == widget))
     {

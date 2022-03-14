@@ -87,7 +87,7 @@ protected:
   ~vtkVRRenderer() override = default;
 
   vtkNew<vtkActor> FloorActor;
-  bool ShowFloor = false;
+  bool ShowFloor;
 
 private:
   vtkVRRenderer(const vtkVRRenderer&) = delete;

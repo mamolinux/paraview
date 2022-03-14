@@ -87,22 +87,22 @@ bool pqLineEditEventTranslator::translateEvent(
         {
           if (leObject)
           {
-            Q_EMIT recordEvent(tmpObject, "set_string", leObject->text());
+            emit recordEvent(tmpObject, "set_string", leObject->text());
           }
           else if (teObject)
           {
-            Q_EMIT recordEvent(tmpObject, "set_string", teObject->document()->toPlainText());
+            emit recordEvent(tmpObject, "set_string", teObject->document()->toPlainText());
           }
           else if (pteObject)
           {
-            Q_EMIT recordEvent(tmpObject, "set_string", pteObject->document()->toPlainText());
+            emit recordEvent(tmpObject, "set_string", pteObject->document()->toPlainText());
           }
         }
         // if we record F2 event, will cause some issue with the TreeView
         // Need test to know if we need to record those events
         else if (ke->key() != Qt::Key_F2)
         {
-          Q_EMIT recordEvent(tmpObject, "key", QString("%1").arg(ke->key()));
+          emit recordEvent(tmpObject, "key", QString("%1").arg(ke->key()));
         }
         return true;
         break;
@@ -125,12 +125,12 @@ bool pqLineEditEventTranslator::translateEvent(
       {
         if (teObject != NULL)
         {
-          Q_EMIT this->recordEvent(teObject, "plainText",
-            teObject->toPlainText().replace("\t", " "), pqEventTypes::CHECK_EVENT);
+          emit this->recordEvent(teObject, "plainText", teObject->toPlainText().replace("\t", " "),
+            pqEventTypes::CHECK_EVENT);
         }
         else /* if (pteObject != NULL)*/
         {
-          Q_EMIT this->recordEvent(pteObject, "plainText",
+          emit this->recordEvent(pteObject, "plainText",
             pteObject->toPlainText().replace("\t", " "), pqEventTypes::CHECK_EVENT);
         }
         return true;

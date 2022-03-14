@@ -56,7 +56,7 @@ static QList<QPointer<QTimer> > RegisteredTimers;
 
 void processTimers()
 {
-  Q_FOREACH (QTimer* timer, RegisteredTimers)
+  foreach (QTimer* timer, RegisteredTimers)
   {
     if (timer && timer->isActive())
     {
@@ -163,11 +163,11 @@ void pqEventDispatcher::run(bool value)
   this->PlayBackPaused = !value;
   if (value)
   {
-    Q_EMIT this->restarted();
+    emit this->restarted();
   }
   else
   {
-    Q_EMIT this->paused();
+    emit this->paused();
   }
 }
 

@@ -73,7 +73,7 @@ public:
   MessageStream& operator>>(T& t)
   {
     size_t size = sizeof(T);
-    memcpy(&t, this->Head, size);
+    t = *reinterpret_cast<T*>(this->Head);
     this->Head += size;
     return *this;
   }

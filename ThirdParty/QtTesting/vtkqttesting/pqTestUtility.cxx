@@ -248,10 +248,10 @@ bool pqTestUtility::playTests(const QStringList& filenames)
   }
 
   this->PlayingTest = true;
-  Q_EMIT this->playbackStarted();
+  emit this->playbackStarted();
 
   bool success = true;
-  Q_FOREACH (QString filename, filenames)
+  foreach (QString filename, filenames)
   {
     this->Filename = filename;
     if (!this->playingTest())
@@ -259,7 +259,7 @@ bool pqTestUtility::playTests(const QStringList& filenames)
       break;
     }
     QFileInfo info(filename);
-    Q_EMIT this->playbackStarted(filename);
+    emit this->playbackStarted(filename);
     QString suffix = info.suffix();
     QMap<QString, pqEventSource*>::iterator iter;
     iter = this->EventSources.find(suffix);
@@ -276,17 +276,17 @@ bool pqTestUtility::playTests(const QStringList& filenames)
         // dispatcher returned failure, don't continue with rest of the tests
         // and flag error.
         success = false;
-        Q_EMIT this->playbackStopped(info.fileName(), success);
+        emit this->playbackStopped(info.fileName(), success);
         break;
       }
-      Q_EMIT this->playbackStopped(info.fileName(), success);
+      emit this->playbackStopped(info.fileName(), success);
       qDebug() << "Test " << info.fileName() << "is finished. Success = " << success;
     }
   }
 
   this->Filename = "";
   this->PlayingTest = false;
-  Q_EMIT this->playbackStopped();
+  emit this->playbackStopped();
 
   return success;
 }

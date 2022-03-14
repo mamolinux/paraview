@@ -79,7 +79,7 @@ public:
   // helper method to sleep.
   static void msleep(int msecs);
 
-private Q_SLOTS:
+private slots:
 
   void relayEvent(QString object, QString command, QString arguments);
 

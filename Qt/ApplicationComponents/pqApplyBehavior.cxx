@@ -181,7 +181,7 @@ void pqApplyBehavior::applied(pqPropertiesPanel*)
 
   //---------------------------------------------------------------------------
   // If there is a catalyst session, push its updates to the server
-  Q_FOREACH (pqServer* server, smmodel->findItems<pqServer*>())
+  foreach (pqServer* server, smmodel->findItems<pqServer*>())
   {
     if (pqLiveInsituManager::isInsituServer(server))
     {
@@ -193,7 +193,7 @@ void pqApplyBehavior::applied(pqPropertiesPanel*)
 
   //---------------------------------------------------------------------------
   // find views that need updating and update them.
-  Q_FOREACH (pqView* view, smmodel->findItems<pqView*>())
+  foreach (pqView* view, smmodel->findItems<pqView*>())
   {
     if (view && view->getViewProxy()->GetNeedsUpdate())
     {
@@ -205,7 +205,7 @@ void pqApplyBehavior::applied(pqPropertiesPanel*)
   // Update all the views separately. This ensures that all pipelines are
   // up-to-date before we render as we may need to change some rendering
   // properties like color transfer functions before the actual render.
-  Q_FOREACH (pqView* view, dirty_views)
+  foreach (pqView* view, dirty_views)
   {
     SM_SCOPED_TRACE(CallMethod)
       .arg(view->getViewProxy())
@@ -217,7 +217,7 @@ void pqApplyBehavior::applied(pqPropertiesPanel*)
   vtkPVGeneralSettings* gsettings = vtkPVGeneralSettings::GetInstance();
   if (gsettings->GetColorByBlockColorsOnApply())
   {
-    Q_FOREACH (const pqInternals::PairType& pair, this->Internals->NewlyCreatedRepresentations)
+    foreach (const pqInternals::PairType& pair, this->Internals->NewlyCreatedRepresentations)
     {
       vtkSMRepresentationProxy* reprProxy = pair.first;
       vtkSMViewProxy* viewProxy = pair.second;
@@ -253,7 +253,7 @@ void pqApplyBehavior::applied(pqPropertiesPanel*)
 
   //---------------------------------------------------------------------------
   // Perform the render on visible views.
-  Q_FOREACH (pqView* view, dirty_views)
+  foreach (pqView* view, dirty_views)
   {
     if (view->widget()->isVisible())
     {
@@ -372,7 +372,7 @@ void pqApplyBehavior::hideInputIfRequired(pqPipelineFilter* filter, pqView* view
 
     // hide input source.
     QList<pqOutputPort*> inputs = filter->getAllInputs();
-    Q_FOREACH (pqOutputPort* input, inputs)
+    foreach (pqOutputPort* input, inputs)
     {
       pqDataRepresentation* inputRepr = input->getRepresentation(view);
       if (inputRepr)

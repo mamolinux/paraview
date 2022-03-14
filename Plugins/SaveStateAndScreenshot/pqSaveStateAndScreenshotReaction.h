@@ -55,13 +55,13 @@ public:
   pqSaveStateAndScreenshotReaction(QAction* saveAction, QAction* settingsAction);
   ~pqSaveStateAndScreenshotReaction() override = default;
 
-public Q_SLOTS:
+public slots:
   /**
    * Updates the enabled state. Applications need not explicitly call this.
    */
   void updateEnableState() override;
 
-protected Q_SLOTS:
+protected slots:
   /**
    * Called when the Save action is triggered
    */

@@ -13,6 +13,9 @@
 
 =========================================================================*/
 
+// Hide VTK_DEPRECATED_IN_9_0_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 // .NAME
 // .SECTION Description
 // this program tests the Cell Position and Location Boundary methods for each cell type
@@ -38,12 +41,19 @@
 
 #include <sstream>
 
-void test_Vertex(ostream& strm)
+int TestOCP(ostream& strm)
 {
+  // actual test
+  vtkIdList* ids = vtkIdList::New();
+  int j;
+  int n;
   double dist2;
   int subId;
 
-  vtkNew<vtkVertex> vertex;
+  strm << "Test vtkCell::EvaluatePosition Start" << endl;
+
+  // Vertex
+  vtkVertex* vertex = vtkVertex::New();
   double vertexCoords[3], vertexWeights[2];
   double vertexPoint[2][3] = { { 10.0, 20.0, 30.0 }, { 0, 0, 0 } };
   double vertexClosest[3];
@@ -51,8 +61,8 @@ void test_Vertex(ostream& strm)
   vertex->GetPointIds()->SetId(0, 0);
   vertex->GetPoints()->SetPoint(0, 10.0, 20.0, 30.0);
 
-  int n = sizeof(vertexPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(vertexPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     vertex->EvaluatePosition(
       &vertexPoint[j][0], &vertexClosest[0], subId, &vertexCoords[0], dist2, &vertexWeights[0]);
@@ -66,14 +76,9 @@ void test_Vertex(ostream& strm)
     strm << "\tdist2: " << dist2 << endl;
     strm << endl;
   }
-}
 
-void test_PolyVertex(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkPolyVertex> polyVertex;
+  // Poly Vertex
+  vtkPolyVertex* polyVertex = vtkPolyVertex::New();
   double polyVertexCoords[3], polyVertexWeights[2];
   double polyVertexPoint[3][3] = { { 10.0, 20.0, 30.0 }, { 30.0, 20.0, 10.0 }, { 0, 0, 0 } };
   double polyVertexClosest[3];
@@ -86,8 +91,8 @@ void test_PolyVertex(ostream& strm)
   polyVertex->GetPoints()->SetPoint(0, 10.0, 20.0, 30.0);
   polyVertex->GetPoints()->SetPoint(1, 30.0, 20.0, 10.0);
 
-  int n = sizeof(polyVertexPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(polyVertexPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     polyVertex->EvaluatePosition(&polyVertexPoint[j][0], &polyVertexClosest[0], subId,
       &polyVertexCoords[0], dist2, &polyVertexWeights[0]);
@@ -101,14 +106,9 @@ void test_PolyVertex(ostream& strm)
     strm << "\tdist2: " << dist2 << endl;
     strm << endl;
   }
-}
 
-void test_Line(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkLine> line;
+  // Line
+  vtkLine* line = vtkLine::New();
   double lineCoords[3], lineWeights[2];
   double linePoint[3][3] = { { 10.0, 20.0, 30.0 }, { 30.0, 20.0, 10.0 }, { 0, 0, 0 } };
   double lineClosest[3];
@@ -118,8 +118,8 @@ void test_Line(ostream& strm)
   line->GetPoints()->SetPoint(0, 10.0, 20.0, 30.0);
   line->GetPoints()->SetPoint(1, 30.0, 20.0, 10.0);
 
-  int n = sizeof(linePoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(linePoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     line->EvaluatePosition(
       &linePoint[j][0], &lineClosest[0], subId, &lineCoords[0], dist2, &lineWeights[0]);
@@ -133,14 +133,9 @@ void test_Line(ostream& strm)
     strm << "\tdist2: " << dist2 << endl;
     strm << endl;
   }
-}
 
-void test_PolyLine(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkPolyLine> polyLine;
+  // Poly Line
+  vtkPolyLine* polyLine = vtkPolyLine::New();
   double polyLineCoords[3], polyLineWeights[3];
   double polyLinePoint[4][3] = { { 10.0, 20.0, 30.0 }, { 10.0, 30.0, 30.0 }, { 10.0, 30.0, 40.0 },
     { 0, 0, 0 } };
@@ -156,8 +151,8 @@ void test_PolyLine(ostream& strm)
   polyLine->GetPoints()->SetPoint(1, 10.0, 30.0, 30.0);
   polyLine->GetPoints()->SetPoint(2, 10.0, 30.0, 40.0);
 
-  int n = sizeof(polyLinePoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(polyLinePoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     polyLine->EvaluatePosition(&polyLinePoint[j][0], &polyLineClosest[0], subId, &polyLineCoords[0],
       dist2, &polyLineWeights[0]);
@@ -171,14 +166,9 @@ void test_PolyLine(ostream& strm)
     strm << "\tdist2: " << dist2 << endl;
     strm << endl;
   }
-}
 
-void test_Triangle(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkTriangle> triangle;
+  // Triangle
+  vtkTriangle* triangle = vtkTriangle::New();
   double triangleCoords[3], triangleWeights[3], trianglePosition[3];
   double trianglePoint[4][3] = { { 10.0, 10.0, 10.0 }, { 12.0, 10.0, 10.0 }, { 11.0, 12.0, 12.0 },
     { 11, 11, 11 } };
@@ -192,8 +182,8 @@ void test_Triangle(ostream& strm)
   triangle->GetPoints()->SetPoint(1, 12.0, 10.0, 10.0);
   triangle->GetPoints()->SetPoint(2, 11.0, 12.0, 12.0);
 
-  int n = sizeof(trianglePoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(trianglePoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     triangle->EvaluatePosition(&trianglePoint[j][0], &triangleClosest[0], subId, &triangleCoords[0],
       dist2, &triangleWeights[0]);
@@ -212,14 +202,9 @@ void test_Triangle(ostream& strm)
          << trianglePosition[2] << endl;
     strm << endl;
   }
-}
 
-void test_TriangleStrip(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkTriangleStrip> triangleStrip;
+  // Triangle Strip
+  vtkTriangleStrip* triangleStrip = vtkTriangleStrip::New();
   double triangleStripCoords[3], triangleStripWeights[4], triangleStripPosition[3];
   double triangleStripPoint[5][3] = { { 10.0, 10.0, 10.0 }, { 12.0, 10.0, 10.0 },
     { 11.0, 12.0, 10.0 }, { 13, 10, 10 }, { 11, 11, 10 } };
@@ -237,8 +222,8 @@ void test_TriangleStrip(ostream& strm)
   triangleStrip->GetPoints()->SetPoint(2, 11.0, 12.0, 10.0);
   triangleStrip->GetPoints()->SetPoint(3, 13.0, 10.0, 10.0);
 
-  int n = sizeof(triangleStripPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(triangleStripPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     triangleStrip->EvaluatePosition(&triangleStripPoint[j][0], &triangleStripClosest[0], subId,
       &triangleStripCoords[0], dist2, &triangleStripWeights[0]);
@@ -258,14 +243,9 @@ void test_TriangleStrip(ostream& strm)
          << triangleStripPosition[2] << endl;
     strm << endl;
   }
-}
 
-void test_Quad(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkQuad> quad;
+  // Quad
+  vtkQuad* quad = vtkQuad::New();
   double quadCoords[3], quadWeights[4], quadPosition[3];
   double quadPoint[5][3] = { { 10.0, 10.0, 10.0 }, { 12.0, 10.0, 10.0 }, { 12.0, 12.0, 10.0 },
     { 10, 12, 10 }, { 11, 11, 10.1 } };
@@ -281,8 +261,8 @@ void test_Quad(ostream& strm)
   quad->GetPoints()->SetPoint(2, 12.0, 12.0, 10.0);
   quad->GetPoints()->SetPoint(3, 10.0, 12.0, 10.0);
 
-  int n = sizeof(quadPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(quadPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     quad->EvaluatePosition(
       &quadPoint[j][0], &quadClosest[0], subId, &quadCoords[0], dist2, &quadWeights[0]);
@@ -300,14 +280,9 @@ void test_Quad(ostream& strm)
          << endl;
     strm << endl;
   }
-}
 
-void test_Pixel(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkPixel> pixel;
+  // Pixel
+  vtkPixel* pixel = vtkPixel::New();
   double pixelCoords[3], pixelWeights[4], pixelPosition[3];
   double pixelPoint[5][3] = { { 10.0, 10.0, 10.0 }, { 12.0, 10.0, 10.0 }, { 12.0, 12.0, 10.0 },
     { 10, 12, 10 }, { 11, 11, 10.1 } };
@@ -323,8 +298,8 @@ void test_Pixel(ostream& strm)
   pixel->GetPoints()->SetPoint(3, 12.0, 12.0, 10.0);
   pixel->GetPoints()->SetPoint(2, 10.0, 12.0, 10.0);
 
-  int n = sizeof(pixelPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(pixelPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     pixel->EvaluatePosition(
       &pixelPoint[j][0], &pixelClosest[0], subId, &pixelCoords[0], dist2, &pixelWeights[0]);
@@ -342,14 +317,9 @@ void test_Pixel(ostream& strm)
          << pixelPosition[2] << endl;
     strm << endl;
   }
-}
 
-void test_Polygon(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkPolygon> polygon;
+  // Polygon
+  vtkPolygon* polygon = vtkPolygon::New();
   double polygonCoords[3], polygonWeights[4], polygonPosition[3];
   double polygonPoint[5][3] = { { 0.0, 0.0, 0.0 }, { 1.0, 0.0, 0.0 }, { 1.0, 1.0, 0.0 },
     { 0, 1, 0 }, { .5, .5, 0 } };
@@ -367,8 +337,8 @@ void test_Polygon(ostream& strm)
   polygon->GetPoints()->SetPoint(2, 1.0, 1.0, 0.0);
   polygon->GetPoints()->SetPoint(3, 0.0, 1.0, 0.0);
 
-  int n = sizeof(polygonPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(polygonPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     polygon->EvaluatePosition(
       &polygonPoint[j][0], &polygonClosest[0], subId, &polygonCoords[0], dist2, &polygonWeights[0]);
@@ -386,14 +356,9 @@ void test_Polygon(ostream& strm)
          << polygonPosition[2] << endl;
     strm << endl;
   }
-}
 
-void test_Tetra(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkTetra> tetra;
+  // Tetra
+  vtkTetra* tetra = vtkTetra::New();
   double tetraCoords[3], tetraWeights[4], tetraPosition[3];
   double tetraPoint[5][3] = { { 10, 10, 10 }, { 12, 10, 10 }, { 11, 12, 10 }, { 11, 11, 12 },
     { 11, 11, 11 } };
@@ -409,8 +374,8 @@ void test_Tetra(ostream& strm)
   tetra->GetPoints()->SetPoint(2, 11.0, 12.0, 10.0);
   tetra->GetPoints()->SetPoint(3, 11.0, 11.0, 12.0);
 
-  int n = sizeof(tetraPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(tetraPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     tetra->EvaluatePosition(
       &tetraPoint[j][0], &tetraClosest[0], subId, &tetraCoords[0], dist2, &tetraWeights[0]);
@@ -429,14 +394,9 @@ void test_Tetra(ostream& strm)
          << tetraPosition[2] << endl;
     strm << endl;
   }
-}
 
-void test_Voxel(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkVoxel> voxel;
+  // Voxel
+  vtkVoxel* voxel = vtkVoxel::New();
   double voxelCoords[3], voxelWeights[8], voxelPosition[3];
   double voxelPoint[9][3] = { { 10, 10, 10 }, { 12, 10, 10 }, { 12, 12, 10 }, { 10, 12, 10 },
     { 10, 10, 12 }, { 12, 10, 12 }, { 12, 12, 12 }, { 10, 12, 12 }, { 11, 11, 11 } };
@@ -461,8 +421,8 @@ void test_Voxel(ostream& strm)
   voxel->GetPoints()->SetPoint(7, 12, 12, 12);
   voxel->GetPoints()->SetPoint(6, 10, 12, 12);
 
-  int n = sizeof(voxelPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(voxelPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     voxel->EvaluatePosition(
       &voxelPoint[j][0], &voxelClosest[0], subId, &voxelCoords[0], dist2, &voxelWeights[0]);
@@ -481,14 +441,9 @@ void test_Voxel(ostream& strm)
          << voxelPosition[2] << endl;
     strm << endl;
   }
-}
 
-void test_Wedge(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkWedge> wedge;
+  // Wedge
+  vtkWedge* wedge = vtkWedge::New();
   double wedgeCoords[3], wedgeWeights[8], wedgePosition[3];
   double wedgePoint[9][3] = { { 10, 10, 10 }, { 12, 10, 10 }, { 11, 12, 10 }, { 10, 10, 12 },
     { 12, 10, 12 }, { 11, 12, 12 }, { 11, 11, 11 } };
@@ -509,8 +464,8 @@ void test_Wedge(ostream& strm)
   wedge->GetPoints()->SetPoint(4, 12, 10, 12);
   wedge->GetPoints()->SetPoint(5, 11, 12, 12);
 
-  int n = sizeof(wedgePoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(wedgePoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     wedge->EvaluatePosition(
       &wedgePoint[j][0], &wedgeClosest[0], subId, &wedgeCoords[0], dist2, &wedgeWeights[0]);
@@ -529,14 +484,9 @@ void test_Wedge(ostream& strm)
          << wedgePosition[2] << endl;
     strm << endl;
   }
-}
 
-void test_Hexahedron(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkHexahedron> hexahedron;
+  // Hexahedron
+  vtkHexahedron* hexahedron = vtkHexahedron::New();
   double hexahedronCoords[3], hexahedronWeights[8], hexahedronPosition[3];
   double hexahedronPoint[9][3] = { { 10, 10, 10 }, { 12, 10, 10 }, { 12, 12, 10 }, { 10, 12, 10 },
     { 10, 10, 12 }, { 12, 10, 12 }, { 12, 12, 12 }, { 10, 12, 12 }, { 11, 11, 11 } };
@@ -561,8 +511,8 @@ void test_Hexahedron(ostream& strm)
   hexahedron->GetPoints()->SetPoint(6, 12, 12, 12);
   hexahedron->GetPoints()->SetPoint(7, 10, 12, 12);
 
-  int n = sizeof(hexahedronPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(hexahedronPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     hexahedron->EvaluatePosition(&hexahedronPoint[j][0], &hexahedronClosest[0], subId,
       &hexahedronCoords[0], dist2, &hexahedronWeights[0]);
@@ -581,14 +531,9 @@ void test_Hexahedron(ostream& strm)
          << hexahedronPosition[2] << endl;
     strm << endl;
   }
-}
 
-void test_PentagonalPrism(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkPentagonalPrism> penta;
+  // Pentagonal Prism
+  vtkPentagonalPrism* penta = vtkPentagonalPrism::New();
   double pentaCoords[3], pentaWeights[10], pentaPosition[3];
   double pentaPoint[11][3] = { { 11, 10, 10 }, { 13, 10, 10 }, { 14, 12, 10 }, { 12, 14, 10 },
     { 10, 12, 10 }, { 11, 10, 14 }, { 13, 10, 14 }, { 14, 12, 14 }, { 12, 14, 14 }, { 10, 12, 14 },
@@ -618,8 +563,8 @@ void test_PentagonalPrism(ostream& strm)
   penta->GetPoints()->SetPoint(8, 12, 14, 14);
   penta->GetPoints()->SetPoint(9, 10, 12, 14);
 
-  int n = sizeof(pentaPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(pentaPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     penta->EvaluatePosition(
       &pentaPoint[j][0], &pentaClosest[0], subId, &pentaCoords[0], dist2, &pentaWeights[0]);
@@ -638,14 +583,9 @@ void test_PentagonalPrism(ostream& strm)
          << pentaPosition[2] << endl;
     strm << endl;
   }
-}
 
-void test_HexagonalPrism(ostream& strm)
-{
-  double dist2;
-  int subId;
-
-  vtkNew<vtkHexagonalPrism> hexa;
+  // Hexagonal Prism
+  vtkHexagonalPrism* hexa = vtkHexagonalPrism::New();
   double hexaCoords[3], hexaWeights[12], hexaPosition[3];
   double hexaPoint[13][3] = { { 11, 10, 10 }, { 13, 10, 10 }, { 14, 12, 10 }, { 13, 14, 10 },
     { 11, 14, 10 }, { 10, 12, 10 }, { 11, 10, 14 }, { 13, 10, 14 }, { 14, 12, 14 }, { 13, 14, 14 },
@@ -679,8 +619,8 @@ void test_HexagonalPrism(ostream& strm)
   hexa->GetPoints()->SetPoint(10, 11, 14, 14);
   hexa->GetPoints()->SetPoint(11, 10, 12, 14);
 
-  int n = sizeof(hexaPoint) / (3 * sizeof(double));
-  for (int j = 0; j < n; j++)
+  n = sizeof(hexaPoint) / (3 * sizeof(double));
+  for (j = 0; j < n; j++)
   {
     hexa->EvaluatePosition(
       &hexaPoint[j][0], &hexaClosest[0], subId, &hexaCoords[0], dist2, &hexaWeights[0]);
@@ -698,27 +638,23 @@ void test_HexagonalPrism(ostream& strm)
          << endl;
     strm << endl;
   }
-}
 
-int TestOCP(ostream& strm)
-{
-  strm << "Test vtkCell::EvaluatePosition Start" << endl;
-
-  test_Vertex(strm);
-  test_PolyVertex(strm);
-  test_Line(strm);
-  test_PolyLine(strm);
-  test_Triangle(strm);
-  test_TriangleStrip(strm);
-  test_Quad(strm);
-  test_Pixel(strm);
-  test_Polygon(strm);
-  test_Tetra(strm);
-  test_Voxel(strm);
-  test_Wedge(strm);
-  test_Hexahedron(strm);
-  test_PentagonalPrism(strm);
-  test_HexagonalPrism(strm);
+  ids->Delete();
+  vertex->Delete();
+  polyVertex->Delete();
+  line->Delete();
+  polyLine->Delete();
+  triangle->Delete();
+  triangleStrip->Delete();
+  quad->Delete();
+  pixel->Delete();
+  polygon->Delete();
+  tetra->Delete();
+  voxel->Delete();
+  wedge->Delete();
+  hexahedron->Delete();
+  penta->Delete();
+  hexa->Delete();
 
   strm << "Test vtkCell::CellPosition Complete" << endl;
   return 0;

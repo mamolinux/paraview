@@ -1,5 +1,5 @@
-#ifndef pqWelcomeDialog_h
-#define pqWelcomeDialog_h
+#ifndef PQWELCOMEDIALOG_H
+#define PQWELCOMEDIALOG_H
 
 #include "pqApplicationComponentsModule.h"
 #include <QDialog>
@@ -38,4 +38,4 @@ private:
   Ui::pqWelcomeDialog* ui;
 };
 
-#endif // pqWelcomeDialog_h
+#endif // PQWELCOMEDIALOG_H

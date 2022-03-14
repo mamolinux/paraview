@@ -187,7 +187,6 @@ vtkPythonGlobalInterpreters::~vtkPythonGlobalInterpreters()
 
 bool vtkPythonInterpreter::InitializedOnce = false;
 bool vtkPythonInterpreter::CaptureStdin = false;
-bool vtkPythonInterpreter::RedirectOutput = true;
 bool vtkPythonInterpreter::ConsoleBuffering = false;
 std::string vtkPythonInterpreter::StdErrBuffer;
 std::string vtkPythonInterpreter::StdOutBuffer;
@@ -282,7 +281,6 @@ bool vtkPythonInterpreter::Initialize(int initsigs /*=0*/)
     vtkPythonInterpreter::RunSimpleString("");
 
     // Redirect Python's stdout and stderr and stdin - GIL protected operation
-    if (vtkPythonInterpreter::RedirectOutput)
     {
       // Setup handlers for stdout/stdin/stderr.
       vtkPythonStdStreamCaptureHelper* wrapperOut = NewPythonStdStreamCaptureHelper(false);
@@ -634,18 +632,6 @@ bool vtkPythonInterpreter::GetCaptureStdin()
 }
 
 //------------------------------------------------------------------------------
-void vtkPythonInterpreter::SetRedirectOutput(bool redirect)
-{
-  vtkPythonInterpreter::RedirectOutput = redirect;
-}
-
-//------------------------------------------------------------------------------
-bool vtkPythonInterpreter::GetRedirectOutput()
-{
-  return vtkPythonInterpreter::RedirectOutput;
-}
-
-//------------------------------------------------------------------------------
 void vtkPythonInterpreter::WriteStdOut(const char* txt)
 {
   if (vtkPythonInterpreter::ConsoleBuffering)
@@ -819,4 +805,12 @@ void vtkPythonInterpreter::SetLogVerbosity(int val)
 int vtkPythonInterpreter::GetLogVerbosity()
 {
   return vtkPythonInterpreter::LogVerbosity;
+}
+
+//------------------------------------------------------------------------------
+int vtkPythonInterpreter::GetPythonVerboseFlag()
+{
+  VTK_LEGACY_REPLACED_BODY(
+    vtkPythonInterpreter::GetPythonVerboseFlag, "VTK 9.0", vtkPythonInterpreter::GetLogVerbosity);
+  return vtkPythonInterpreter::LogVerbosity == vtkLogger::VERBOSITY_INFO ? 1 : 0;
 }

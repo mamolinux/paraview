@@ -12,10 +12,6 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-
-// Hide PARAVIEW_DEPRECATED_IN_5_10_0() warnings for this class.
-#define PARAVIEW_DEPRECATION_LEVEL 0
-
 #include "vtkSMSession.h"
 
 #include "vtkCommand.h"
@@ -265,7 +261,7 @@ void vtkSMSession::Disconnect(vtkIdType sid)
 }
 
 //----------------------------------------------------------------------------
-vtkIdType vtkSMSession::ConnectToSelf()
+vtkIdType vtkSMSession::ConnectToSelf(int vtkNotUsed(timeout))
 {
   vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
   vtkSMSession* session = vtkSMSession::New();
@@ -287,15 +283,19 @@ vtkIdType vtkSMSession::ConnectToCatalyst()
 }
 
 //----------------------------------------------------------------------------
-vtkIdType vtkSMSession::ConnectToRemote(const char* hostname, int port, int timeout,
-  bool (*callback)(), vtkNetworkAccessManager::ConnectionResult& result)
+vtkIdType vtkSMSession::ConnectToRemote(const char* hostname, int port, int timeout)
+{
+  return vtkSMSession::ConnectToRemoteInternal(hostname, port, timeout);
+}
+
+//----------------------------------------------------------------------------
+vtkIdType vtkSMSession::ConnectToRemoteInternal(const char* hostname, int port, int timeout)
 {
   std::ostringstream sname;
   sname << "cs://" << hostname << ":" << port;
   vtkSMSessionClient* session = vtkSMSessionClient::New();
-
   vtkIdType sid = 0;
-  if (session->Connect(sname.str().c_str(), timeout, callback, result))
+  if (session->Connect(sname.str().c_str(), timeout))
   {
     vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
     sid = pm->RegisterSession(session);
@@ -305,14 +305,14 @@ vtkIdType vtkSMSession::ConnectToRemote(const char* hostname, int port, int time
 }
 
 //----------------------------------------------------------------------------
-vtkIdType vtkSMSession::ConnectToRemote(const char* dshost, int dsport, const char* rshost,
-  int rsport, int timeout, bool (*callback)(), vtkNetworkAccessManager::ConnectionResult& result)
+vtkIdType vtkSMSession::ConnectToRemote(
+  const char* dshost, int dsport, const char* rshost, int rsport, int timeout)
 {
   std::ostringstream sname;
   sname << "cdsrs://" << dshost << ":" << dsport << "/" << rshost << ":" << rsport;
   vtkSMSessionClient* session = vtkSMSessionClient::New();
   vtkIdType sid = 0;
-  if (session->Connect(sname.str().c_str(), timeout, callback, result))
+  if (session->Connect(sname.str().c_str(), timeout))
   {
     vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
     sid = pm->RegisterSession(session);
@@ -322,16 +322,44 @@ vtkIdType vtkSMSession::ConnectToRemote(const char* dshost, int dsport, const ch
 }
 
 //----------------------------------------------------------------------------
-vtkIdType vtkSMSession::ReverseConnectToRemote(
-  int port, int timeout, bool (*callback)(), vtkNetworkAccessManager::ConnectionResult& result)
+namespace
 {
-  return vtkSMSession::ReverseConnectToRemote(port, -1, timeout, callback, result);
+class vtkTemp
+{
+public:
+  bool (*Callback)();
+  vtkSMSessionClient* Session;
+  vtkTemp()
+  {
+    this->Callback = nullptr;
+    this->Session = nullptr;
+  }
+  void OnEvent()
+  {
+    if (this->Callback != nullptr)
+    {
+      bool continue_waiting = (*this->Callback)();
+      if (!continue_waiting && this->Session)
+      {
+        this->Session->SetAbortConnect(true);
+      }
+    }
+  }
+};
 }
 
 //----------------------------------------------------------------------------
-vtkIdType vtkSMSession::ReverseConnectToRemote(int dsport, int rsport, int timeout,
-  bool (*callback)(), vtkNetworkAccessManager::ConnectionResult& result)
+vtkIdType vtkSMSession::ReverseConnectToRemote(int port, bool (*callback)())
 {
+  return vtkSMSession::ReverseConnectToRemote(port, -1, callback);
+}
+
+//----------------------------------------------------------------------------
+vtkIdType vtkSMSession::ReverseConnectToRemote(int dsport, int rsport, bool (*callback)())
+{
+  vtkTemp temp;
+  temp.Callback = callback;
+
   std::ostringstream sname;
   if (rsport <= -1)
   {
@@ -343,12 +371,16 @@ vtkIdType vtkSMSession::ReverseConnectToRemote(int dsport, int rsport, int timeo
   }
 
   vtkSMSessionClient* session = vtkSMSessionClient::New();
+  temp.Session = session;
+  unsigned long id = session->AddObserver(vtkCommand::ProgressEvent, &temp, &vtkTemp::OnEvent);
+
   vtkIdType sid = 0;
-  if (session->Connect(sname.str().c_str(), timeout, callback, result))
+  if (session->Connect(sname.str().c_str()))
   {
     vtkProcessModule* pm = vtkProcessModule::GetProcessModule();
     sid = pm->RegisterSession(session);
   }
+  session->RemoveObserver(id);
   session->Delete();
   return sid;
 }
@@ -402,8 +434,10 @@ void vtkSMSession::ProcessNotification(const vtkSMMessage* message)
 }
 
 //----------------------------------------------------------------------------
+#if !defined(VTK_LEGACY_REMOVE)
 bool vtkSMSession::GetIsAutoMPI() const
 {
   VTK_LEGACY_BODY(vtkMyClass::GetIsAutoMPI, "ParaView 5.10");
   return false;
 }
+#endif

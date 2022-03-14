@@ -36,7 +36,6 @@
 #include "vtkOpenGLSkybox.h"
 #include "vtkRenderingFFMPEGOpenGL2Module.h" // For export macro
 #include <atomic>                            // for ivars
-#include <mutex>                             // for ivars
 
 class vtkFFMPEGVideoSource;
 struct vtkFFMPEGVideoSourceVideoCallbackData;
@@ -74,7 +73,7 @@ protected:
 
   void VideoCallback(vtkFFMPEGVideoSourceVideoCallbackData const& cbd);
 
-  std::mutex TextureUpdateMutex;
+  vtkNew<vtkMutexLock> TextureUpdateMutex;
   unsigned char* TextureData[6];
   int ReadIndex; // access only within mutex
   int WriteIndex;

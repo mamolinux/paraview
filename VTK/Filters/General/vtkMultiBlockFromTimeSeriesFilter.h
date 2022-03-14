@@ -23,7 +23,6 @@
 #ifndef vtkMultiBlockFromTimeSeriesFilter_h
 #define vtkMultiBlockFromTimeSeriesFilter_h
 
-#include "vtkDeprecation.h"          // For VTK_DEPRECATED_IN_9_1_0
 #include "vtkFiltersGeneralModule.h" // For export macro
 #include "vtkMultiBlockDataSetAlgorithm.h"
 #include "vtkSmartPointer.h" // Smart pointer
@@ -31,9 +30,8 @@
 #include <vector> // Vector to hold timesteps
 
 class vtkMultiBlockDataSet;
-
-class VTK_DEPRECATED_IN_9_1_0(
-  "Use vtkGroupTimeStepsFilter instead") VTKFILTERSGENERAL_EXPORT vtkMultiBlockFromTimeSeriesFilter
+VTK_DEPRECATED_IN_9_1_0("Use vtkGroupTimeStepsFilter instead")
+class VTKFILTERSGENERAL_EXPORT vtkMultiBlockFromTimeSeriesFilter
   : public vtkMultiBlockDataSetAlgorithm
 {
 public:
@@ -61,5 +59,3 @@ private:
 };
 
 #endif
-
-// VTK-HeaderTest-Exclude: vtkMultiBlockFromTimeSeriesFilter.h

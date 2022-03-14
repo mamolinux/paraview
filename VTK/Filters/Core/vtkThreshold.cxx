@@ -20,7 +20,6 @@
 
 #include "vtkCell.h"
 #include "vtkCellData.h"
-#include "vtkCellIterator.h"
 #include "vtkIdList.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
@@ -159,8 +158,17 @@ int vtkThreshold::RequestData(vtkInformation* vtkNotUsed(request),
   vtkUnstructuredGrid* output =
     vtkUnstructuredGrid::SafeDownCast(outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
+  vtkIdType cellId, newCellId;
+  vtkIdList *cellPts, *pointMap;
+  vtkIdList* newCellPts;
+  vtkCell* cell;
+  vtkPoints* newPoints;
+  vtkIdType i, ptId, newId, numPts;
+  int numCellPts;
+  double x[3];
   vtkPointData *pd = input->GetPointData(), *outPD = output->GetPointData();
   vtkCellData *cd = input->GetCellData(), *outCD = output->GetCellData();
+  int keepCell;
 
   vtkDebugMacro(<< "Executing threshold filter");
 
@@ -184,10 +192,10 @@ int vtkThreshold::RequestData(vtkInformation* vtkNotUsed(request),
   outCD->CopyGlobalIdsOn();
   outCD->CopyAllocate(cd);
 
-  vtkIdType numPts = input->GetNumberOfPoints();
+  numPts = input->GetNumberOfPoints();
   output->Allocate(input->GetNumberOfCells());
 
-  vtkSmartPointer<vtkPoints> newPoints = vtkSmartPointer<vtkPoints>::Take(vtkPoints::New());
+  newPoints = vtkPoints::New();
 
   // set precision for the points in the output
   if (this->OutputPointsPrecision == vtkAlgorithm::DEFAULT_PRECISION)
@@ -213,44 +221,34 @@ int vtkThreshold::RequestData(vtkInformation* vtkNotUsed(request),
 
   newPoints->Allocate(numPts);
 
-  vtkSmartPointer<vtkIdList> pointMap =
-    vtkSmartPointer<vtkIdList>::Take(vtkIdList::New()); // maps old point ids into new
+  pointMap = vtkIdList::New(); // maps old point ids into new
   pointMap->SetNumberOfIds(numPts);
-  for (vtkIdType i = 0; i < numPts; i++)
+  for (i = 0; i < numPts; i++)
   {
     pointMap->SetId(i, -1);
   }
 
-  vtkSmartPointer<vtkIdList> newCellPts = vtkSmartPointer<vtkIdList>::Take(vtkIdList::New());
+  newCellPts = vtkIdList::New();
 
   // are we using pointScalars?
   int fieldAssociation = this->GetInputArrayAssociation(0, inputVector);
   bool usePointScalars = fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_POINTS;
 
   // Check that the scalars of each cell satisfy the threshold criterion
-  vtkSmartPointer<vtkCellIterator> it =
-    vtkSmartPointer<vtkCellIterator>::Take(input->NewCellIterator());
-  for (it->InitTraversal(); !it->IsDoneWithTraversal(); it->GoToNextCell())
+  for (cellId = 0; cellId < input->GetNumberOfCells(); cellId++)
   {
-    int cellType = it->GetCellType();
-    if (cellType == VTK_EMPTY_CELL)
-    {
-      continue;
-    }
+    cell = input->GetCell(cellId);
+    cellPts = cell->GetPointIds();
+    numCellPts = cell->GetNumberOfPoints();
 
-    vtkIdType cellId = it->GetCellId();
-    vtkIdList* cellPts = it->GetPointIds();
-    int numCellPts = it->GetNumberOfPoints();
-
-    int keepCell(0);
     if (usePointScalars)
     {
       if (this->AllScalars)
       {
         keepCell = 1;
-        for (int i = 0; keepCell && (i < numCellPts); i++)
+        for (i = 0; keepCell && (i < numCellPts); i++)
         {
-          vtkIdType ptId = cellPts->GetId(i);
+          ptId = cellPts->GetId(i);
           keepCell = this->EvaluateComponents(inScalars, ptId);
         }
       }
@@ -259,9 +257,9 @@ int vtkThreshold::RequestData(vtkInformation* vtkNotUsed(request),
         if (!this->UseContinuousCellRange)
         {
           keepCell = 0;
-          for (int i = 0; (!keepCell) && (i < numCellPts); i++)
+          for (i = 0; (!keepCell) && (i < numCellPts); i++)
           {
-            vtkIdType ptId = cellPts->GetId(i);
+            ptId = cellPts->GetId(i);
             keepCell = this->EvaluateComponents(inScalars, ptId);
           }
         }
@@ -282,13 +280,11 @@ int vtkThreshold::RequestData(vtkInformation* vtkNotUsed(request),
     if (numCellPts > 0 && keepCell)
     {
       // satisfied thresholding (also non-empty cell, i.e. not VTK_EMPTY_CELL)
-      for (vtkIdType i = 0; i < numCellPts; i++)
+      for (i = 0; i < numCellPts; i++)
       {
-        vtkIdType ptId = cellPts->GetId(i);
-        vtkIdType newId = pointMap->GetId(ptId);
-        if (newId < 0)
+        ptId = cellPts->GetId(i);
+        if ((newId = pointMap->GetId(ptId)) < 0)
         {
-          double x[3];
           input->GetPoint(ptId, x);
           newId = newPoints->InsertNextPoint(x);
           pointMap->SetId(ptId, newId);
@@ -297,17 +293,13 @@ int vtkThreshold::RequestData(vtkInformation* vtkNotUsed(request),
         newCellPts->InsertId(i, newId);
       }
       // special handling for polyhedron cells
-      if (cellType == VTK_POLYHEDRON)
+      if (vtkUnstructuredGrid::SafeDownCast(input) && input->GetCellType(cellId) == VTK_POLYHEDRON)
       {
         newCellPts->Reset();
-        vtkIdList* faces = it->GetFaces();
-        for (vtkIdType j = 0; j < faces->GetNumberOfIds(); ++j)
-        {
-          newCellPts->InsertNextId(faces->GetId(j));
-        }
+        vtkUnstructuredGrid::SafeDownCast(input)->GetFaceStream(cellId, newCellPts);
         vtkUnstructuredGrid::ConvertFaceStreamPointIds(newCellPts, pointMap->GetPointer(0));
       }
-      vtkIdType newCellId = output->InsertNextCell(it->GetCellType(), newCellPts);
+      newCellId = output->InsertNextCell(cell->GetCellType(), newCellPts);
       outCD->CopyData(cd, cellId, newCellId);
       newCellPts->Reset();
     } // satisfied thresholding
@@ -315,8 +307,13 @@ int vtkThreshold::RequestData(vtkInformation* vtkNotUsed(request),
 
   vtkDebugMacro(<< "Extracted " << output->GetNumberOfCells() << " number of cells.");
 
-  // now  update ourselves
+  // now clean up / update ourselves
+  pointMap->Delete();
+  newCellPts->Delete();
+
   output->SetPoints(newPoints);
+  newPoints->Delete();
+
   output->Squeeze();
 
   return 1;

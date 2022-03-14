@@ -129,14 +129,10 @@ set(classes
   pqXYHistogramChartView
   vtkPVGUIPluginInterface)
 
-set(headers)
-
-configure_file(
-  "${CMAKE_CURRENT_SOURCE_DIR}/pqQtConfig.h.in"
-  "${CMAKE_CURRENT_BINARY_DIR}/pqQtConfig.h"
-  @ONLY)
-list(APPEND headers
-  "${CMAKE_CURRENT_BINARY_DIR}/pqQtConfig.h")
+if (NOT VTK_LEGACY_REMOVE)
+  list(APPEND classes
+    pqDebug)
+endif()
 
 set_property(SOURCE pqCoreInit.cxx APPEND
   PROPERTY
@@ -187,8 +183,7 @@ source_group("Resources" FILES
 vtk_module_add_module(ParaView::pqCore
   CLASSES ${classes}
   SOURCES ${ui_files}
-          ${resource_files}
-  HEADERS ${headers})
+          ${resource_files})
 vtk_module_link(ParaView::pqCore
   PRIVATE
     Qt5::Widgets)
@@ -197,7 +192,6 @@ if (PARAVIEW_USE_QTHELP)
     PRIVATE
       Qt5::Help)
 endif ()
-vtk_module_definitions(ParaView::pqCore PRIVATE QT_NO_KEYWORDS)
 
 vtk_module_definitions(ParaView::pqCore
   PRIVATE "PARAVIEW_PQCORE_ENABLE_PYTHON=$<BOOL:${PARAVIEW_USE_PYTHON}>")

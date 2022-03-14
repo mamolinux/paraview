@@ -14,7 +14,6 @@
 #include <fides/predefined/InternalMetadataSource.h>
 
 #include <ios>
-#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -41,7 +40,7 @@
 #include <fides/Field.h>
 
 #ifdef FIDES_USE_MPI
-#include <vtk_mpi.h>
+#include <mpi.h>
 #endif
 
 template <typename T>

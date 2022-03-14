@@ -15,8 +15,7 @@ readonly paths="
 
 extract_source () {
     git_archive
-    sed -i.bak -e '/import off/,/import on/d' "$extractdir/$name-reduced/.gitattributes"
-    rm "$extractdir/$name-reduced/.gitattributes.bak"
+    sed -i -e '/import off/,/import on/d' "$extractdir/$name-reduced/.gitattributes"
 }
 
 . "${BASH_SOURCE%/*}/../../ThirdParty/update-common.sh"

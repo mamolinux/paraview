@@ -68,7 +68,7 @@ pqPropertyWidget::pqPropertyWidget(vtkSMProxy* smProxy, QWidget* parentObject)
 //-----------------------------------------------------------------------------
 pqPropertyWidget::~pqPropertyWidget()
 {
-  Q_FOREACH (pqPropertyWidgetDecorator* decorator, this->Decorators)
+  foreach (pqPropertyWidgetDecorator* decorator, this->Decorators)
   {
     delete decorator;
   }

@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqScalarSetModel_h
-#define pqScalarSetModel_h
+#ifndef _pqScalarSetModel_h
+#define _pqScalarSetModel_h
 
 #include "pqComponentsModule.h"
 
@@ -93,4 +93,4 @@ private:
   pqImplementation* const Implementation;
 };
 
-#endif // !pqScalarSetModel_h
+#endif // !_pqScalarSetModel_h

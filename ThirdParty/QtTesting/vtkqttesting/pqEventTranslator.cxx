@@ -151,7 +151,7 @@ pqEventTranslator::~pqEventTranslator()
 void pqEventTranslator::start()
 {
   QCoreApplication::instance()->installEventFilter(this);
-  Q_EMIT this->started();
+  emit this->started();
 }
 
 // ----------------------------------------------------------------------------
@@ -159,7 +159,7 @@ void pqEventTranslator::stop()
 {
   QCoreApplication::instance()->removeEventFilter(this);
   this->check(false);
-  Q_EMIT this->stopped();
+  emit this->stopped();
 }
 
 // ----------------------------------------------------------------------------
@@ -346,7 +346,7 @@ bool pqEventTranslator::eventFilter(QObject* object, QEvent* event)
           QWidget* topWidget;
           // recover all top widgets
           QWidgetList topWidgets = QApplication::topLevelWidgets();
-          Q_FOREACH (topWidget, topWidgets)
+          foreach (topWidget, topWidgets)
           {
             // only the visible ones
             if (!topWidget->isHidden())
@@ -443,7 +443,7 @@ bool pqEventTranslator::eventFilter(QObject* object, QEvent* event)
 
             // Check if widget is parent to gl widget
             QList<QWidget*> children = widget->findChildren<QWidget*>();
-            Q_FOREACH (QWidget* child, children)
+            foreach (QWidget* child, children)
             {
               if (child->inherits("QVTKWidget"))
               {
@@ -616,7 +616,7 @@ void pqEventTranslator::onRecordEvent(
   {
     if (this->Implementation->InteractionsTimer.isValid())
     {
-      Q_EMIT recordEvent(name, "pause",
+      emit recordEvent(name, "pause",
         QString::number(this->Implementation->InteractionsTimer.restart()),
         pqEventTypes::ACTION_EVENT);
     }
@@ -627,7 +627,7 @@ void pqEventTranslator::onRecordEvent(
   }
 
   // Record the event
-  Q_EMIT recordEvent(name, Command, Arguments, eventType);
+  emit recordEvent(name, Command, Arguments, eventType);
 }
 
 // ----------------------------------------------------------------------------

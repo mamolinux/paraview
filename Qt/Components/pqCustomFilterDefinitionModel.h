@@ -35,8 +35,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  * \date 6/19/2006
  */
 
-#ifndef pqCustomFilterDefinitionModel_h
-#define pqCustomFilterDefinitionModel_h
+#ifndef _pqCustomFilterDefinitionModel_h
+#define _pqCustomFilterDefinitionModel_h
 
 #include "pqComponentsModule.h"
 #include <QAbstractItemModel>

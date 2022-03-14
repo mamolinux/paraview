@@ -387,7 +387,7 @@ public:
   bool suppress(const QString& message, QtMsgType)
   {
     QMutexLocker locker(&this->SuppressionMutex);
-    Q_FOREACH (const QString& substr, this->SuppressedStrings)
+    foreach (const QString& substr, this->SuppressedStrings)
     {
       if (message.contains(substr))
       {

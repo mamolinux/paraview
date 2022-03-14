@@ -56,7 +56,7 @@ bool pqCommentEventPlayer::playEvent(
 
   if (!Arguments.isEmpty())
   {
-    Q_EMIT this->comment(Arguments);
+    emit this->comment(Arguments);
   }
 
   if (Command.split("-").contains("block"))

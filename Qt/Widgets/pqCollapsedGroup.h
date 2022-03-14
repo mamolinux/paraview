@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqCollapsedGroup_h
-#define pqCollapsedGroup_h
+#ifndef _pqCollapsedGroup
+#define _pqCollapsedGroup
 
 #include "pqWidgetsModule.h"
 #include <QGroupBox>
@@ -65,4 +65,4 @@ private:
   QRect collapseRect();
 };
 
-#endif // pqCollapsedGroup_h
+#endif // _pqCollapsedGroup

@@ -74,5 +74,5 @@ bool pqTabBarEventTranslator::translateEvent(QObject* Object, QEvent* Event, boo
 
 void pqTabBarEventTranslator::indexChanged(int which)
 {
-  Q_EMIT recordEvent(this->CurrentObject, "set_tab_with_text", this->CurrentObject->tabText(which));
+  emit recordEvent(this->CurrentObject, "set_tab_with_text", this->CurrentObject->tabText(which));
 }

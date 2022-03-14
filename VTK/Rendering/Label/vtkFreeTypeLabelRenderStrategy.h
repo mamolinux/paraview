@@ -70,7 +70,10 @@ public:
     this->Superclass::RenderLabel(x, tprop, label, width);
   }
   void RenderLabel(int x[2], vtkTextProperty* tprop, vtkUnicodeString label) override;
-  using Superclass::RenderLabel;
+  void RenderLabel(int x[2], vtkTextProperty* tprop, vtkUnicodeString label, int width) override
+  {
+    this->Superclass::RenderLabel(x, tprop, label, width);
+  }
 
   /**
    * Release any graphics resources that are being consumed by this strategy.

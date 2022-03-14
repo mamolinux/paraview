@@ -65,7 +65,7 @@ void pqLinkSelectionReaction::updateEnableState()
     pqPipelineSource* activeSource = pqActiveObjects::instance().activeSource();
     if (activeSource != nullptr && selectionManager->hasActiveSelection())
     {
-      Q_FOREACH (pqOutputPort* port, selectionManager->getSelectedPorts())
+      foreach (pqOutputPort* port, selectionManager->getSelectedPorts())
       {
         if (port->getSource() == activeSource)
         {

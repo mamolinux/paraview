@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqTreeLayoutStrategyInterface_h
-#define pqTreeLayoutStrategyInterface_h
+#ifndef _pqTreeLayoutStrategyInterface_h
+#define _pqTreeLayoutStrategyInterface_h
 
 #include "pqCoreModule.h"
 #include <QStringList>

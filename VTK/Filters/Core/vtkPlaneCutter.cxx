@@ -49,10 +49,7 @@
 #include "vtkStructuredGrid.h"
 #include "vtkTransform.h"
 #include "vtkUniformGridAMR.h"
-#include "vtkUnstructuredGridBase.h"
-
-#include <cmath>
-#include <unordered_map>
+#include "vtkUnstructuredGrid.h"
 
 vtkObjectFactoryNewMacro(vtkPlaneCutter);
 vtkCxxSetObjectMacro(vtkPlaneCutter, Plane, vtkPlane);
@@ -442,13 +439,13 @@ struct PointSetFunctor : public CuttingFunctor
 // Process unstructured grids
 struct UnstructuredGridFunctor : public PointSetFunctor
 {
-  vtkUnstructuredGridBase* Grid;
+  vtkUnstructuredGrid* Grid;
 
   UnstructuredGridFunctor(vtkDataSet* input, vtkDataObject* output, vtkPlane* plane,
     vtkSphereTree* tree, double* origin, double* normal, bool interpolate)
     : PointSetFunctor(input, output, plane, tree, origin, normal, interpolate)
   {
-    this->Grid = vtkUnstructuredGridBase::SafeDownCast(input);
+    this->Grid = vtkUnstructuredGrid::SafeDownCast(input);
     this->SetInPoints(this->Grid->GetPoints());
   }
 
@@ -493,7 +490,6 @@ struct UnstructuredGridFunctor : public PointSetFunctor
     vtkPoints* cellPoints;
     const unsigned char* selected = this->Selected + beginCellId;
 
-    vtkSmartPointer<vtkIdList> pointIds = vtkSmartPointer<vtkIdList>::New();
     // Loop over the cell, processing only the one that are needed
     for (vtkIdType cellId = beginCellId; cellId < endCellId; ++cellId)
     {
@@ -509,7 +505,7 @@ struct UnstructuredGridFunctor : public PointSetFunctor
       else
       {
         // without a sphere tree, use the inOutPoints
-        needCell = this->IsCellSlicedByPlane(cellId, pointIds);
+        needCell = this->IsCellSlicedByPlane(cellId);
       }
       if (needCell)
       {
@@ -552,13 +548,11 @@ struct UnstructuredGridFunctor : public PointSetFunctor
 
   void Reduce() { PointSetFunctor::Reduce(); }
 
-  bool IsCellSlicedByPlane(vtkIdType cellId, vtkIdList* pointIds)
+  bool IsCellSlicedByPlane(vtkIdType cellId)
   {
     vtkIdType npts;
     const vtkIdType* pts;
-    this->Grid->GetCellPoints(cellId, pointIds);
-    npts = pointIds->GetNumberOfIds();
-    pts = pointIds->GetPointer(0);
+    this->Grid->GetCellPoints(cellId, npts, pts);
     return this->ArePointsAroundPlane(npts, pts);
   }
 
@@ -1737,7 +1731,7 @@ int vtkPlaneCutter::RequestData(vtkInformation* vtkNotUsed(request),
         {
           if (auto ds = tempResult->GetPiece(cc))
           {
-            outputParts.emplace_back(ds);
+            outputParts.push_back(ds);
           }
         }
       }
@@ -1916,8 +1910,7 @@ int vtkPlaneCutter::ExecuteDataSet(
       input, output, plane, tree, planeOrigin, planeNormal, this->InterpolateAttributes);
   }
 
-  // get any implemenations of vtkUnstructuredGridBase
-  else if (vtkUnstructuredGridBase::SafeDownCast(input))
+  else if (input->GetDataObjectType() == VTK_UNSTRUCTURED_GRID)
   {
     UnstructuredGridFunctor::Execute(
       input, output, plane, tree, planeOrigin, planeNormal, this->InterpolateAttributes);

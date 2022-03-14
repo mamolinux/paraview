@@ -71,5 +71,5 @@ void pqEventComment::recordComment(
     return;
   }
 
-  Q_EMIT this->recordComment(object, command, arguments);
+  emit this->recordComment(object, command, arguments);
 }

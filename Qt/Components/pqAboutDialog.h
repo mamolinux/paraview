@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-#ifndef pqAboutDialog_h
-#define pqAboutDialog_h
+#ifndef _pqAboutDialog_h
+#define _pqAboutDialog_h
 
 #include "pqComponentsModule.h"
 #include <QDialog>
@@ -83,4 +83,4 @@ private:
   Ui::pqAboutDialog* const Ui;
 };
 
-#endif // !pqAboutDialog_h
+#endif // !_pqAboutDialog_h

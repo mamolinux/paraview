@@ -47,8 +47,7 @@ vtkStandardNewMacro(vtkMultiBlockUnstructuredGridVolumeMapper);
 
 //------------------------------------------------------------------------------
 vtkMultiBlockUnstructuredGridVolumeMapper::vtkMultiBlockUnstructuredGridVolumeMapper()
-  : UseFloatingPointFrameBuffer(false)
-  , BlockLoadingTime(0)
+  : BlockLoadingTime(0)
   , BoundsComputeTime(0)
 {
 #ifdef MB_DEBUG

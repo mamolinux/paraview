@@ -63,7 +63,7 @@ public:
    */
   ~pqClickableLabel() override = default;
 
-Q_SIGNALS:
+signals:
   /**
    * @brief Signal emitted when the label
    * is clicked (to mimic a push button)

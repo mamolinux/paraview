@@ -38,7 +38,7 @@
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObject.h"
-#include <mutex> // for std::mutex
+#include "vtkSimpleCriticalSection.h" // For simple critical section
 
 class VTKCOMMONCORE_EXPORT vtkCriticalSection : public vtkObject
 {
@@ -59,7 +59,7 @@ public:
   void Unlock();
 
 protected:
-  std::mutex mtx;
+  vtkSimpleCriticalSection SimpleCriticalSection;
   vtkCriticalSection() = default;
   ~vtkCriticalSection() override = default;
 
@@ -70,12 +70,12 @@ private:
 
 inline void vtkCriticalSection::Lock()
 {
-  this->mtx.lock();
+  this->SimpleCriticalSection.Lock();
 }
 
 inline void vtkCriticalSection::Unlock()
 {
-  this->mtx.unlock();
+  this->SimpleCriticalSection.Unlock();
 }
 
 #endif

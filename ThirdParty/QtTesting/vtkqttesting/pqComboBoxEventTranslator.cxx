@@ -82,10 +82,10 @@ void pqComboBoxEventTranslator::onDestroyed(QObject* /*Object*/)
 
 void pqComboBoxEventTranslator::onActivated(const QString& text)
 {
-  Q_EMIT recordEvent(this->CurrentObject, "activated", text);
+  emit recordEvent(this->CurrentObject, "activated", text);
 }
 
 void pqComboBoxEventTranslator::onEditTextChanged(const QString& text)
 {
-  Q_EMIT recordEvent(this->CurrentObject, "editTextChanged", text);
+  emit recordEvent(this->CurrentObject, "editTextChanged", text);
 }

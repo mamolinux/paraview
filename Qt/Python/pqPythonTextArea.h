@@ -163,7 +163,7 @@ public:
    */
   QString getLinkedName() const { return this->TextLinker.getSecondObjectName(); }
 
-Q_SIGNALS:
+signals:
   /**
    * @brief Triggered when the current text
    * buffer is erased

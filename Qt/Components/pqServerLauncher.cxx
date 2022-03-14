@@ -44,7 +44,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkCommand.h"
 #include "vtkMinimalStandardRandomSequence.h"
 #include "vtkNetworkAccessManager.h"
-#include "vtkPVVersion.h"
+#include "vtkPVConfig.h"
 #include "vtkPVXMLElement.h"
 #include "vtkProcessModule.h"
 #include "vtkRemotingCoreConfiguration.h"
@@ -423,7 +423,7 @@ void updateEnvironment(const QMap<QString, pqWidget*>& widgets,
 {
   pqSettings* settings = pqApplicationCore::instance()->settings();
   pqServerResource resource = configuration.resource();
-  Q_FOREACH (const pqWidget* item, widgets)
+  foreach (const pqWidget* item, widgets)
   {
     QString name = item->Widget->objectName();
     QVariant chosen_value = item->get();
@@ -554,7 +554,7 @@ pqServerConfiguration& pqServerLauncher::configuration() const
 }
 
 //-----------------------------------------------------------------------------
-bool pqServerLauncher::connectToServer(bool showConnectionDialog)
+bool pqServerLauncher::connectToServer()
 {
   pqServerConfiguration::StartupType startupType = this->Internals->Configuration.startupType();
   if (startupType != pqServerConfiguration::MANUAL && startupType != pqServerConfiguration::COMMAND)
@@ -602,8 +602,8 @@ bool pqServerLauncher::connectToServer(bool showConnectionDialog)
   pqObjectBuilder* builder = pqApplicationCore::instance()->getObjectBuilder();
   bool force = builder->forceWaitingForConnection(true);
   bool launched = false;
-  while (!(launched = this->connectToPrelaunchedServer(showConnectionDialog)) &&
-    nam->GetWrongConnectID() && dialog.exec() == QDialog::Accepted)
+  while (!(launched = this->connectToPrelaunchedServer()) && nam->GetWrongConnectID() &&
+    dialog.exec() == QDialog::Accepted)
   {
     config->SetConnectID(ui.connectId->value());
   }
@@ -612,54 +612,30 @@ bool pqServerLauncher::connectToServer(bool showConnectionDialog)
 }
 
 //-----------------------------------------------------------------------------
-bool pqServerLauncher::connectToPrelaunchedServer(bool showConnectionDialog)
+bool pqServerLauncher::connectToPrelaunchedServer()
 {
   pqObjectBuilder* builder = pqApplicationCore::instance()->getObjectBuilder();
 
-  vtkNetworkAccessManager::ConnectionResult result;
-  do
+  QDialog dialog(pqCoreUtilities::mainWidget(), Qt::WindowStaysOnTopHint);
+  QObject::connect(&dialog, SIGNAL(rejected()), builder, SLOT(abortPendingConnections()));
+
+  Ui::pqServerLauncherDialog ui;
+  ui.setupUi(&dialog);
+  ui.message->setText(QString("Establishing connection to '%1' \n"
+                              "Waiting for server to connect.")
+                        .arg(this->Internals->Configuration.name()));
+  dialog.setWindowTitle("Waiting for Server Connection");
+  if (this->isReverseConnection())
   {
-    QDialog dialog(pqCoreUtilities::mainWidget(), Qt::WindowStaysOnTopHint);
-    if (showConnectionDialog)
-    {
-      QObject::connect(&dialog, SIGNAL(rejected()), builder, SLOT(abortPendingConnections()));
+    // using reverse connect, popup the dialog.
+    dialog.show();
+    dialog.raise();
+    dialog.activateWindow();
+  }
 
-      Ui::pqServerLauncherDialog ui;
-      ui.setupUi(&dialog);
-
-      if (this->isReverseConnection())
-      {
-        ui.message->setText(QString("Establishing connection to '%1' \n"
-                                    "Waiting for server to connect.")
-                              .arg(this->Internals->Configuration.name()));
-        dialog.setWindowTitle("Waiting for Server Connection");
-      }
-      else
-      {
-        ui.message->setText(QString("Establishing connection to '%1' \n"
-                                    "Waiting %1 seconds for connection to server.")
-                              .arg(this->Internals->Configuration.name()));
-        dialog.setWindowTitle("Waiting for Connection to Server");
-      }
-
-      dialog.setModal(true);
-      dialog.show();
-      dialog.raise();
-      dialog.activateWindow();
-    }
-
-    const pqServerResource& resource = this->Internals->Configuration.actualResource();
-    this->Internals->Server =
-      builder->createServer(resource, this->Internals->Configuration.connectionTimeout(), result);
-
-    // Make sure events have been processed
-    pqEventDispatcher::processEventsAndWait(100);
-
-  } while (result == vtkNetworkAccessManager::ConnectionResult::CONNECTION_TIMEOUT &&
-    QMessageBox::question(pqCoreUtilities::mainWidget(), QString("Connection Failed"),
-      QString("Unable to connect sucessfully. Try again for %1 seconds ?")
-        .arg(this->Internals->Configuration.connectionTimeout())) == QMessageBox::Yes);
-
+  const pqServerResource& resource = this->Internals->Configuration.actualResource();
+  this->Internals->Server =
+    builder->createServer(resource, this->Internals->Configuration.connectionTimeout());
   return this->Internals->Server != nullptr;
 }
 
@@ -746,8 +722,8 @@ void pqServerLauncher::launchServerForReverseConnection()
 bool pqServerLauncher::launchServer(bool show_status_dialog)
 {
   // We need launch the server.
-  double processWait, delay;
-  QString command = this->Internals->Configuration.command(processWait, delay);
+  double timeout, delay;
+  QString command = this->Internals->Configuration.command(timeout, delay);
   if (command.isEmpty())
   {
     qCritical() << "Could not determine command to launch the server.";
@@ -779,12 +755,12 @@ bool pqServerLauncher::launchServer(bool show_status_dialog)
     command.replace(before, after);
   }
 
-  return this->processCommand(command, processWait, delay, &this->Internals->Options);
+  return this->processCommand(command, timeout, delay, &this->Internals->Options);
 }
 
 //-----------------------------------------------------------------------------
 bool pqServerLauncher::processCommand(
-  QString command, double processWait, double delay, const QProcessEnvironment* options)
+  QString command, double timeout, double delay, const QProcessEnvironment* options)
 {
   QProcess* process = new QProcess(pqApplicationCore::instance());
 
@@ -798,20 +774,12 @@ bool pqServerLauncher::processCommand(
   QObject::connect(process, SIGNAL(readyReadStandardError()), this, SLOT(readStandardError()));
   QObject::connect(process, SIGNAL(readyReadStandardOutput()), this, SLOT(readStandardOutput()));
 
-// QProcess::start(QString) has been deprecated in Qt 5.15
-#if QT_VERSION < QT_VERSION_CHECK(5, 15, 0)
   process->start(command);
-#else
-  QStringList splitCommand = QProcess::splitCommand(command);
-  QString program = splitCommand.takeAt(0);
-  process->start(program, splitCommand);
-#endif
 
   // wait for process to start.
   // waitForStarted() may block until the process starts. That is generally a short
   // span of time, hence we don't worry about it too much.
-  if (process->waitForStarted(processWait > 0. ? static_cast<int>(processWait * 1000.) : -1) ==
-    false)
+  if (process->waitForStarted(timeout > 0. ? static_cast<int>(timeout * 1000.) : -1) == false)
   {
     qCritical() << "Command launch timed out.";
     process->kill();

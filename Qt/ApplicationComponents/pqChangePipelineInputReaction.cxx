@@ -106,7 +106,7 @@ void pqChangePipelineInputReaction::changeInput()
     std::vector<vtkSMProxy*> inputPtrs;
     std::vector<unsigned int> inputPorts;
 
-    Q_FOREACH (pqOutputPort* opport, inputs)
+    foreach (pqOutputPort* opport, inputs)
     {
       inputPtrs.push_back(opport->getSource()->getProxy());
       inputPorts.push_back(opport->getPortNumber());

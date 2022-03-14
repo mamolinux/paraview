@@ -146,7 +146,7 @@ pqPluginManager::pqPluginManager(QObject* parentObject)
 pqPluginManager::~pqPluginManager()
 {
   // save all settings for each open server session.
-  Q_FOREACH (pqServer* server, this->Internals->Servers)
+  foreach (pqServer* server, this->Internals->Servers)
   {
     this->onServerDisconnected(server);
   }

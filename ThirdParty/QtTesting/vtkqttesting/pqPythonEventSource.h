@@ -56,7 +56,7 @@ protected:
   virtual void run();
   virtual void start();
 
-protected Q_SLOTS:
+protected slots:
   void threadGetProperty();
   void threadSetProperty();
   void threadGetChildren();

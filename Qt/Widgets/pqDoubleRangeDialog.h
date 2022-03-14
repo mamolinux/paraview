@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqDoubleRangeDialog_h
-#define pqDoubleRangeDialog_h
+#ifndef _pqDoubleRangeDialog_h
+#define _pqDoubleRangeDialog_h
 
 #include "pqWidgetsModule.h"
 
@@ -57,4 +57,4 @@ private:
   pqDoubleRangeWidget* Widget;
 };
 
-#endif // !pqDoubleRangeDialog_h
+#endif // !_pqDoubleRangeDialog_h

@@ -22,24 +22,26 @@
 #ifndef pqNodeEditorWidget_h
 #define pqNodeEditorWidget_h
 
+// qt includes
 #include <QDockWidget>
 
-#include "vtkType.h"
-
+// std includes
 #include <unordered_map>
 
-class pqNodeEditorApplyBehavior;
-class pqNodeEditorEdge;
-class pqNodeEditorNode;
-class pqNodeEditorScene;
-class pqNodeEditorView;
-class pqProxy;
-class pqPipelineFilter;
-class pqPipelineSource;
-class pqOutputPort;
-class pqView;
+// forward declarations
 class QAction;
 class QLayout;
+
+class pqProxy;
+class pqPipelineSource;
+class pqRepresentation;
+class pqOutputPort;
+class pqView;
+
+class pqNodeEditorNode;
+class pqNodeEditorEdge;
+class pqNodeEditorScene;
+class pqNodeEditorView;
 
 /**
  * This is the root widget of the node editor that can be docked in ParaView.
@@ -54,7 +56,7 @@ public:
   pqNodeEditorWidget(const QString& title, QWidget* parent = nullptr);
   virtual ~pqNodeEditorWidget() = default;
 
-public Q_SLOTS:
+public slots:
   /**
    * Update ParaView pipeline and views
    */
@@ -96,14 +98,14 @@ public Q_SLOTS:
   int updateActiveSourcesAndPorts();
 
   /**
-   * Given a proxy, remove every edges connected to its input ports. Only affects the UI.
+   * Given a proxy, remove every edges connected to its input ports.
    */
   int removeIncomingEdges(pqProxy* proxy);
 
   /**
    * Rebuild every input edge of a given source proxy.
    */
-  int updatePipelineEdges(pqPipelineFilter* consumer);
+  int updatePipelineEdges(pqPipelineSource* consumer);
 
   /**
    * Sets the style of ports.
@@ -131,10 +133,9 @@ public Q_SLOTS:
   int cycleNodeVerbosity();
 
 protected:
-  void initializeNode(pqNodeEditorNode* node, vtkIdType id);
+  pqNodeEditorNode* createNode(pqProxy* proxy);
 
   int initializeActions();
-  int initializeSignals();
   int createToolbar(QLayout* layout);
   int attachServerManagerListeners();
 
@@ -151,19 +152,18 @@ private:
   QAction* actionAutoLayout;
   QAction* actionCycleNodeVerbosity;
   QAction* actionToggleViewNodeVisibility;
-  pqNodeEditorApplyBehavior* applyBehavior;
 
   /**
    *  The node registry stores a node for each source/filter/view proxy
    *  The key is the global identifier of the node proxy.
    */
-  std::unordered_map<vtkIdType, pqNodeEditorNode*> nodeRegistry;
+  std::unordered_map<int, pqNodeEditorNode*> nodeRegistry;
 
   /**
    *  The edge registry stores all incoming edges of a node.
    *  The key is the global identifier of the node proxy.
    */
-  std::unordered_map<vtkIdType, std::vector<pqNodeEditorEdge*>> edgeRegistry;
+  std::unordered_map<int, std::vector<pqNodeEditorEdge*>> edgeRegistry;
 };
 
 #endif // pqNodeEditorWidget_h

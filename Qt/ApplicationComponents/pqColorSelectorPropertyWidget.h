@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqColorSelectorPropertyWidget_h
-#define pqColorSelectorPropertyWidget_h
+#ifndef _pqColorSelectorPropertyWidget_h
+#define _pqColorSelectorPropertyWidget_h
 
 #include "pqApplicationComponentsModule.h"
 
@@ -55,4 +55,4 @@ public:
   ~pqColorSelectorPropertyWidget() override;
 };
 
-#endif // pqColorSelectorPropertyWidget_h
+#endif // _pqColorSelectorPropertyWidget_h

@@ -118,4 +118,4 @@ protected:
   int InferredAsCLM;
 };
 
-#endif // vtkParFlowReader_h
+#endif // vtkParflowReader_h

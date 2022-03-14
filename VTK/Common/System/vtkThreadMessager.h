@@ -33,8 +33,8 @@
 #include <pthread.h> // Needed for pthread types
 #endif
 
-class VTK_DEPRECATED_IN_9_1_0(
-  "Use C++ STL threading classes") VTKCOMMONSYSTEM_EXPORT vtkThreadMessager : public vtkObject
+VTK_DEPRECATED_IN_9_1_0("Use C++ STL threading classes")
+class VTKCOMMONSYSTEM_EXPORT vtkThreadMessager : public vtkObject
 {
 public:
   static vtkThreadMessager* New();
@@ -94,5 +94,3 @@ private:
 };
 
 #endif
-
-// VTK-HeaderTest-Exclude: vtkThreadMessager.h

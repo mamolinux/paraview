@@ -67,7 +67,7 @@ void pqOutputPortComboBox::fillExistingPorts()
   pqServerManagerModel* smmodel = core->getServerManagerModel();
 
   QList<pqPipelineSource*> sources = smmodel->findItems<pqPipelineSource*>(nullptr);
-  Q_FOREACH (pqPipelineSource* source, sources)
+  foreach (pqPipelineSource* source, sources)
   {
     this->addSource(source);
   }

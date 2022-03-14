@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqPluginManager_h
-#define pqPluginManager_h
+#ifndef _pqPluginManager_h
+#define _pqPluginManager_h
 
 #include "pqCoreModule.h"
 #include <QObject>

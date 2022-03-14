@@ -94,7 +94,7 @@ pqChangeInputDialog::pqChangeInputDialog(vtkSMProxy* filterProxy, QWidget* paren
 
   // build current input list.
   QList<const char*> input_property_names = pqPipelineFilter::getInputPorts(filterProxy);
-  Q_FOREACH (const char* property_name, input_property_names)
+  foreach (const char* property_name, input_property_names)
   {
     QList<pqOutputPort*>& list = this->Internals->Inputs[property_name];
 
@@ -200,7 +200,7 @@ void pqChangeInputDialog::inputPortToggled(bool checked)
   this->Internals->ActiveInputProperty = input_prop_name;
 
   QList<pqOutputPort*>& list = this->Internals->Inputs[input_prop_name];
-  Q_FOREACH (pqOutputPort* port, list)
+  foreach (pqOutputPort* port, list)
   {
     selected_indexes.push_back(this->Internals->PipelineModel->getIndexFor(port));
   }
@@ -266,7 +266,7 @@ void pqChangeInputDialog::inputPortToggled(bool checked)
   this->Internals->BlockSelectionChanged = true;
   QItemSelectionModel* selModel = this->Internals->pipelineView->getSelectionModel();
   selModel->clear();
-  Q_FOREACH (QModelIndex idx, selected_indexes)
+  foreach (QModelIndex idx, selected_indexes)
   {
     selModel->select(idx, QItemSelectionModel::Select);
   }
@@ -287,7 +287,7 @@ void pqChangeInputDialog::selectionChanged()
 
   QItemSelectionModel* selModel = this->Internals->pipelineView->getSelectionModel();
   QModelIndexList indexes = selModel->selectedIndexes();
-  Q_FOREACH (QModelIndex idx, indexes)
+  foreach (QModelIndex idx, indexes)
   {
     pqServerManagerModelItem* item = this->Internals->PipelineModel->getItemFor(idx);
     pqOutputPort* port = qobject_cast<pqOutputPort*>(item);

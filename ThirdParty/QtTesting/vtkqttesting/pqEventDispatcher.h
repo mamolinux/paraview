@@ -111,14 +111,14 @@ public:
   /// Return Dispatcher's status
   bool status() const;
 
-Q_SIGNALS:
+signals:
 
   /// signal when playback starts
   void restarted();
   /// signal when playback pauses
   void paused();
 
-protected Q_SLOTS:
+protected slots:
   void playEventOnBlocking();
 
   /// Called when the mainThread is about to block.
@@ -127,7 +127,7 @@ protected Q_SLOTS:
   /// Called when the mainThread wakes up.
   void awake();
 
-public Q_SLOTS:
+public slots:
   /// Change the TimeStep
   void setTimeStep(int value);
   /// Method to be able to stop/pause/play the current playback script

@@ -99,7 +99,7 @@ pqComparativeContextView::pqComparativeContextView(const QString& type, const QS
 //-----------------------------------------------------------------------------
 pqComparativeContextView::~pqComparativeContextView()
 {
-  Q_FOREACH (pqQVTKWidget* wdg, this->Internal->RenderWidgets.values())
+  foreach (pqQVTKWidget* wdg, this->Internal->RenderWidgets.values())
   {
     delete wdg;
   }
@@ -171,14 +171,14 @@ void pqComparativeContextView::updateViewWidgets()
   QSet<vtkSMViewProxy*> added = currentViewsSet - oldViews;
 
   // Destroy old QVTKWidgets widgets.
-  Q_FOREACH (vtkSMViewProxy* key, removed)
+  foreach (vtkSMViewProxy* key, removed)
   {
     pqQVTKWidget* item = this->Internal->RenderWidgets.take(key);
     delete item;
   }
 
   // Create QVTKWidgets for new ones.
-  Q_FOREACH (vtkSMViewProxy* key, added)
+  foreach (vtkSMViewProxy* key, added)
   {
     vtkSMContextViewProxy* cntxtView = vtkSMContextViewProxy::SafeDownCast(key);
     cntxtView->UpdateVTKObjects();

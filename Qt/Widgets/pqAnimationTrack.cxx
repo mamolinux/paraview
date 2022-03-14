@@ -110,7 +110,7 @@ QVariant pqAnimationTrack::property() const
 void pqAnimationTrack::setProperty(const QVariant& p)
 {
   this->Property = p;
-  Q_EMIT this->propertyChanged();
+  emit this->propertyChanged();
   this->update();
 }
 

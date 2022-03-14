@@ -304,7 +304,7 @@ void pqCustomFilterDefinitionWizard::addAutoIncludedProxies()
       }
     }
   }
-  Q_FOREACH (vtkSMProxy* proxy, autoIncludeSet)
+  foreach (vtkSMProxy* proxy, autoIncludeSet)
   {
     QString name = "auto_";
     name += proxy->GetGlobalIDAsString();

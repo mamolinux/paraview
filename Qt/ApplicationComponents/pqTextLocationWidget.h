@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
-#ifndef pqTextLocationWidget_h
-#define pqTextLocationWidget_h
+#ifndef pqTextWindowLocationWidget_h
+#define pqTextWindowLocationWidget_h
 
 #include "pqApplicationComponentsModule.h"
 #include "pqPropertyWidget.h"
@@ -71,4 +71,4 @@ private:
   pqInternals* Internals;
 };
 
-#endif // pqTextLocationWidget_h
+#endif // pqTextWindowLocationWidget_h

@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqFlatTreeViewEventTranslator_h
-#define pqFlatTreeViewEventTranslator_h
+#ifndef _pqFlatTreeViewEventTranslator_h
+#define _pqFlatTreeViewEventTranslator_h
 
 #include "pqCoreModule.h"
 #include "pqWidgetEventTranslator.h"
@@ -62,4 +62,4 @@ private:
   pqFlatTreeViewEventTranslator& operator=(const pqFlatTreeViewEventTranslator&);
 };
 
-#endif // !pqFlatTreeViewEventTranslator_h
+#endif // !_pqFlatTreeViewEventTranslator_h

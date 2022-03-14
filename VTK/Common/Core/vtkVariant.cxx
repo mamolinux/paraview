@@ -18,9 +18,6 @@
   the U.S. Government retains certain rights in this software.
 -------------------------------------------------------------------------*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkVariant.h"
 
 #include "vtkAbstractArray.h"
@@ -614,6 +611,16 @@ bool vtkVariant::IsUnsignedLong() const
   return this->Type == VTK_UNSIGNED_LONG;
 }
 
+bool vtkVariant::Is__Int64() const
+{
+  return false;
+}
+
+bool vtkVariant::IsUnsigned__Int64() const
+{
+  return false;
+}
+
 bool vtkVariant::IsLongLong() const
 {
   return this->Type == VTK_LONG_LONG;
@@ -1104,14 +1111,4 @@ ostream& operator<<(ostream& os, const vtkVariant& val)
       break;
   }
   return os;
-}
-
-bool vtkVariant::CheckUnicodeStringEqual(const vtkVariant& other) const
-{
-  return this->ToUnicodeString() == other.ToUnicodeString();
-}
-
-bool vtkVariant::CheckUnicodeStringLessThan(const vtkVariant& other) const
-{
-  return this->ToUnicodeString() < other.ToUnicodeString();
 }

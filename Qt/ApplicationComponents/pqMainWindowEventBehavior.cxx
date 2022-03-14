@@ -107,7 +107,7 @@ void pqMainWindowEventBehavior::onDrop(QDropEvent* event)
 
   QList<QString> files;
 
-  Q_FOREACH (QUrl url, urls)
+  foreach (QUrl url, urls)
   {
     if (!url.toLocalFile().isEmpty())
     {

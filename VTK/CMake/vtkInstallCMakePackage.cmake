@@ -93,7 +93,6 @@ set(vtk_cmake_module_files
   FindOGG.cmake
   FindOpenSlide.cmake
   FindOpenVR.cmake
-  FindOpenXR.cmake
   FindOSMesa.cmake
   FindPEGTL.cmake
   FindSDL2.cmake

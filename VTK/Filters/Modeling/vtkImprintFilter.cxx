@@ -19,19 +19,20 @@
 #include "vtkCellArray.h"
 #include "vtkCellArrayIterator.h"
 #include "vtkCellData.h"
+#include "vtkCharArray.h"
+#include "vtkDelaunay2D.h"
+#include "vtkEdgeTable.h"
 #include "vtkExecutive.h"
 #include "vtkGenericCell.h"
 #include "vtkIdTypeArray.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkLine.h"
-#include "vtkLogger.h"
 #include "vtkPointData.h"
 #include "vtkPoints.h"
 #include "vtkPolygon.h"
 #include "vtkSMPThreadLocal.h"
 #include "vtkSMPTools.h"
-#include "vtkSignedCharArray.h"
 #include "vtkStaticCellLocator.h"
 #include "vtkStaticEdgeLocatorTemplate.h"
 #include "vtkStaticPointLocator.h"
@@ -48,16 +49,8 @@ vtkStandardNewMacro(vtkImprintFilter);
 vtkImprintFilter::vtkImprintFilter()
 {
   this->Tolerance = 0.001;
-  this->MergeTolerance = 0.025;
-  this->MergeToleranceType = RELATIVE_TO_MIN_EDGE_LENGTH;
-
   this->OutputType = MERGED_IMPRINT;
   this->BoundaryEdgeInsertion = false;
-
-  this->PassCellData = true;
-  this->PassPointData = true;
-  this->PointInterpolation = USE_TARGET_EDGES;
-
   this->TriangulateOutput = false;
 
   this->DebugOutputType = NO_DEBUG_OUTPUT;
@@ -168,10 +161,8 @@ enum PointClassification
   OnEdge = 3,   // imprint pt is on an edge of a target cell
 };
 
-// EdgeTuple is defined in vtkStaticEdgeLocatorTemplate. It represented an
-// edge (V0,V1) with parametric coordinate T (i.e., Data) along the
-// edge. Note that V0 < V1.
-using vtkCellEdgeType = EdgeTuple<vtkIdType, double>;
+// EdgeTuple is defined in vtkStaticEdgeLocatorTemplate
+using vtkCellEdgeType = EdgeTuple<vtkIdType, vtkIdType>; // templated on two point ids
 
 // The following struct represents information relative points that are
 // generated during the imprint operations. Points may be created from
@@ -180,36 +171,31 @@ using vtkCellEdgeType = EdgeTuple<vtkIdType, double>;
 struct vtkPointInfo
 {
   char Classification; // Type of point
-  vtkIdType VTKPtId;   // Which target VTK point/vertex does this map to? or is assigned?
+  vtkIdType VTKPtId;   // Which target VTK point/vertex does this map to?
+  double T;            // Perimeter coordinate (if applicable, eg. point on edge)
   vtkIdType
     Cells[2]; // Which cell(s) does this point project to? <0 if misses target (e.g., Outside)
-  vtkCellEdgeType TargetEdge;  // What target cell edge does this point lie on? (if applicable)
-  vtkCellEdgeType ImprintEdge; // What imprint cell edge does this point lie on? (if applicable)
-  double X[3];                 // Coordinates of projection
+  vtkCellEdgeType CellEdge; // What target cell edge does this point lie on? (if applicable)
+  double X[3];              // Coordinates of projection
 
   vtkPointInfo()
     : Classification(PointClassification::Unknown)
     , VTKPtId(-1)
+    , T(0.0)
   {
     this->Cells[0] = this->Cells[1] = -1;
-    this->TargetEdge.V0 = this->TargetEdge.V1 = -1;
-    this->TargetEdge.Data = 0.0;
-    this->ImprintEdge.V0 = this->ImprintEdge.V1 = -1;
-    this->ImprintEdge.Data = 0.0;
+    this->CellEdge.V0 = this->CellEdge.V1 = -1;
   }
-  vtkPointInfo(char classification, vtkIdType ptId, vtkIdType* cells, vtkIdType u0, vtkIdType u1,
-    double tt, vtkIdType v0, vtkIdType v1, double ti, double x[3])
+  vtkPointInfo(char classification, vtkIdType ptId, vtkIdType* cells, vtkIdType v0, vtkIdType v1,
+    double x[3], double t)
     : Classification(classification)
     , VTKPtId(ptId)
+    , T(t)
   {
     this->Cells[0] = cells[0];
     this->Cells[1] = cells[1];
-    this->TargetEdge.V0 = u0;
-    this->TargetEdge.V1 = u1;
-    this->ImprintEdge.Data = tt;
-    this->ImprintEdge.V0 = v0;
-    this->ImprintEdge.V1 = v1;
-    this->TargetEdge.Data = ti;
+    this->CellEdge.V0 = v0;
+    this->CellEdge.V1 = v1;
     this->X[0] = x[0];
     this->X[1] = x[1];
     this->X[2] = x[2];
@@ -235,7 +221,7 @@ using vtkPointIdList =
 struct vtkEdgeIntersection
 {
   double T;                // parametric coordinate along an edge
-  vtkIdType Id;            // the position that the point is located within the point list
+  vtkIdType Id;            // the position that the point is located within the point array
   vtkPointList* PointList; // the list in which the point is located
 
   vtkEdgeIntersection()
@@ -657,214 +643,11 @@ struct vtkCandidateList : public std::vector<vtkCandidateInfo*>
 };
 
 // Map candidate cells back to input target cells. This is used for
-// debugging and for copying cell attribute data (if desired).
+// debugging.
 using vtkCellMapType = std::vector<vtkIdType>;
-
-// A helper class used to manage point and cell attributes, and simplify the
-// overall imprint code.
-struct vtkAttributeManager
-{
-  // Support cell data processing
-  vtkCellData* InCellData;
-  vtkCellData* OutCellData;
-
-  // Support point data processing
-  vtkIdType NumTargetPts;                      // The number of input target points
-  vtkIdType NumImprintPts;                     // The number of input imprint points
-  int PointInterpolation;                      // Specify how to interpolate point data
-  vtkSmartPointer<vtkPointData> TargetPtData;  // The target point data
-  vtkSmartPointer<vtkPointData> ImprintPtData; // The imprint point data
-  vtkPointData* OutPtData;                     // The filter output point data
-
-  // Helper function to determine if two vtkDataSetAttributes are equivalent and may
-  // be used together for copying and interpolating point data.
-  bool HaveEquivalentAttributes(vtkDataSetAttributes* dsa0, vtkDataSetAttributes* dsa1)
-  {
-    // Check that the number of arrays is the same
-    int numArrays0 = dsa0->GetNumberOfArrays();
-    int numArrays1 = dsa1->GetNumberOfArrays();
-    if (numArrays0 != numArrays1)
-    {
-      return false;
-    }
-
-    // Check that identical arrays exist in both (name, number of components, order)
-    for (auto arrayNum = 0; arrayNum < numArrays0; ++arrayNum)
-    {
-      const char *name0, *name1;
-      vtkDataArray* da0 = dsa0->GetArray(arrayNum);
-      vtkDataArray* da1 = dsa1->GetArray(arrayNum);
-      if (!da0 || !da1 || da0->GetDataType() != da1->GetDataType() ||
-        da0->GetNumberOfComponents() != da1->GetNumberOfComponents() ||
-        !(name0 = dsa0->GetArrayName(arrayNum)) || !(name1 = dsa1->GetArrayName(arrayNum)) ||
-        strcmp(name0, name1) != 0)
-      {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  // Build point data attributes that are the set intersection of the mesh
-  // point data attributes, and the loop point data attributes.  The
-  // attributes must be equivalent because of the two-way interpolation/copy
-  // data process that occurs.
-  void IntersectAttributes(vtkPointData* targetPD, vtkPointData* imprintPD)
-  {
-    this->TargetPtData.TakeReference(vtkPointData::New());
-    this->ImprintPtData.TakeReference(vtkPointData::New());
-
-    // Loop over the the first attributes determining what data arrays are
-    // common.
-    int numTargetPDArrays = targetPD->GetNumberOfArrays();
-    for (auto arrayNum = 0; arrayNum < numTargetPDArrays; ++arrayNum)
-    {
-      vtkDataArray *da0 = targetPD->GetArray(arrayNum), *da1;
-      const char* name = targetPD->GetArrayName(arrayNum);
-      if ((da1 = imprintPD->GetArray(name)) != nullptr &&
-        da1->GetDataType() == da0->GetDataType() &&
-        da1->GetNumberOfComponents() == da0->GetNumberOfComponents())
-      {
-        this->TargetPtData->AddArray(da0);
-        this->ImprintPtData->AddArray(da1);
-      }
-    }
-  }
-
-  // Constructor: Initialize the process of attribute processing
-  vtkAttributeManager(vtkPolyData* target, vtkPolyData* imprint, vtkPolyData* output, bool passCD,
-    bool passPD, int ptInterpolation)
-  {
-    // Process cell data if requested
-    this->InCellData = nullptr;
-    this->OutCellData = nullptr;
-    if (passCD)
-    {
-      this->InCellData = target->GetCellData();
-      this->OutCellData = output->GetCellData();
-      this->OutCellData->CopyAllocate(this->InCellData);
-    }
-
-    // Process point data if requested. Note the complication due to how the
-    // new point data is interpolated from line-line intersections. The actual
-    // allocation of output arrays does not occur here, rather in the method
-    // ProducePointData() once the number of output points is known.
-    this->NumTargetPts = target->GetNumberOfPoints();
-    this->NumImprintPts = imprint->GetNumberOfPoints();
-    this->PointInterpolation = ptInterpolation;
-    this->TargetPtData = nullptr;
-    this->ImprintPtData = nullptr;
-    this->OutPtData = nullptr;
-    if (passPD)
-    {
-      vtkPointData* targetPD = target->GetPointData();
-      vtkPointData* imprintPD = imprint->GetPointData();
-      // If trim edge interpoltion is specified, make sure that the trim loop point
-      // attributes match the mesh point attributes. If not, point data is not passed
-      // to the output.
-      if (this->HaveEquivalentAttributes(targetPD, imprintPD))
-      {
-        this->TargetPtData = targetPD;
-        this->ImprintPtData = imprintPD;
-      }
-      else
-      {
-        vtkLog(WARNING,
-          "Target and imprint loop point data attributes are different, only common point data "
-          "arrays "
-          "will be processed");
-        this->IntersectAttributes(targetPD, imprintPD);
-      } // if point attributes identical
-
-      // We now have consistent target, imprint, and filter output point data attributes.
-      this->OutPtData = output->GetPointData();
-      this->OutPtData->CopyAllocate(this->TargetPtData);
-    } // if passing point data
-  }   // constructor
-
-  // Copy cell data from the input to the output.
-  void CopyCellData(vtkIdType inCellId, vtkIdType outCellId)
-  {
-    if (this->InCellData)
-    {
-      this->OutCellData->CopyData(this->InCellData, inCellId, outCellId);
-    }
-  }
-  void CopyCellData(vtkCellMapType* cellMap, vtkIdType inCellId, vtkIdType outCellId)
-  {
-    if (this->InCellData && cellMap)
-    {
-      this->OutCellData->CopyData(this->InCellData, (*cellMap)[inCellId], outCellId);
-    }
-  }
-
-  // Processing point data is tricky because two sets of point attributes may
-  // be in play. Point which are passed through, can just use the
-  // conventional vtkDataSetAttributes::CopyData() approach (copy from input
-  // mesh to output mesh). However, intersection points may be interpolated
-  // from the target edges, or from the imprint edges. This means using the
-  // correct point data to interpolate from (via InterpolateEdge()).
-
-  // Interpolate or pass point data from either the target or imprint
-  // edges, to the output mesh. There are three steps: 1) copy input target
-  // point data to the output; 2) copy input imprint data to the output; and
-  // 3) interpolate the point data across target or imprint edges.
-  void ProducePointData(vtkPointList* pList)
-  {
-    // Make sure we actually want to process point data
-    if (!this->OutPtData)
-    {
-      return;
-    }
-
-    // Gather information and initialize
-    vtkIdType numTargetPts = this->NumTargetPts;
-    vtkIdType numImprintedPts = pList->size();
-    vtkPointData* targetPD = this->TargetPtData;
-    vtkPointData* imprintPD = this->ImprintPtData;
-    vtkPointData* outPD = this->OutPtData;
-
-    // Step #1: copy the point data from the target to the filter output.
-    for (vtkIdType pId = 0; pId < numTargetPts; ++pId)
-    {
-      outPD->CopyData(targetPD, pId, pId);
-    }
-
-    // Step #2: copy the point data from the imprint to the filter output.
-    // There may be merged points which should be skipped. (Merged points
-    // have the same point id as a target point.) This is combined with Step
-    // #3: interpolate the point data across either the target or imprint
-    // edges.
-    for (vtkIdType pId = 0; pId < numImprintedPts; ++pId)
-    {
-      vtkPointInfo& pInfo = (*pList)[pId];
-      if (pInfo.Classification == PointClassification::Interior)
-      {
-        outPD->CopyData(imprintPD, pId, pInfo.VTKPtId);
-      }
-      else if (pInfo.Classification == PointClassification::OnEdge)
-      {
-        if (this->PointInterpolation == vtkImprintFilter::USE_TARGET_EDGES)
-        {
-          outPD->InterpolateEdge(targetPD, pInfo.VTKPtId, pInfo.TargetEdge.V0, pInfo.TargetEdge.V1,
-            pInfo.TargetEdge.Data);
-        }
-        else // if ( this->PointInterpolation == vtkImprintFilter::USE_IMPRINT_EDGES)
-        {
-          outPD->InterpolateEdge(imprintPD, pInfo.VTKPtId, pInfo.ImprintEdge.V0,
-            pInfo.ImprintEdge.V1, pInfo.ImprintEdge.Data);
-        }
-      } // Edge interpolation
-    }   // Copy / interpolate from target and imprint
-  }     // ProducePointData()
-
-}; // vtkAttributeManager
 
 // Separate the kept candidate cells from the input target cells. This
 // reduces the overall work/data that the algorithm must perform/process.
-// Note one side effect of this functor is that the filter output may be
-// partially constructed from those cells not in the imprinted region.
 struct BoundsCull
 {
   vtkPolyData* Target;                  // input vtkPolyData to algorithm
@@ -881,16 +664,13 @@ struct BoundsCull
   // CellMarks is used to mark cells to include as part of the output
   // candidate cells.
   std::vector<char> CellMarks;
-  // If requested in the constructor, a CellMap is created which
+  // If requested in the constructor, a CellMap is constructed which
   // maps the candidate cells back to their originating target cell id.
   vtkCellMapType* CellMap;
-  // The attribute manager facilitates the copying and interpolation of
-  // point and cell attribute data.
-  vtkAttributeManager* AttributeManager;
 
   BoundsCull(vtkPolyData* target, vtkPolyData* imprint, vtkStaticCellLocator* impLoc,
     int outputType, double tol, vtkPolyData* candidateOutput, vtkPolyData* output,
-    vtkCellMapType* cellMap, vtkAttributeManager* attrMgr)
+    vtkCellMapType* cellMap)
     : Target(target)
     , Imprint(imprint)
     , OutputType(outputType)
@@ -899,7 +679,6 @@ struct BoundsCull
     , Output(output)
     , ImprintLocator(impLoc)
     , CellMap(cellMap)
-    , AttributeManager(attrMgr)
   {
     vtkIdType numCells = target->GetNumberOfCells();
     this->CellMarks.resize(numCells);
@@ -962,7 +741,6 @@ struct BoundsCull
     int outputType = this->OutputType;
     vtkIdType cellId;
     auto iter = this->CellMarks.begin();
-    vtkAttributeManager* attrMgr = this->AttributeManager;
 
     for (cellId = 0; iter != this->CellMarks.end(); ++iter, ++cellId)
     {
@@ -978,38 +756,29 @@ struct BoundsCull
       else if (outputType != vtkImprintFilter::TARGET_CELLS &&
         outputType != vtkImprintFilter::IMPRINTED_REGION)
       {
-        vtkIdType cId = output->InsertNextCell(-(*iter), npts, pts);
-        attrMgr->CopyCellData(cellId, cId);
+        output->InsertNextCell(-(*iter), npts, pts);
       }
     }
   } // Reduce()
 
 }; // BoundsCull
 
-// This struct manages the classification of the target points. It gathers
-// information as imprint points are projected, and edges intersected, about
-// the classification of points. If necessary it uses expensive geometric
-// classification methods to determine the final target point classification.
 struct vtkTargetPointClassifier
 {
   vtkPolyData* Candidates;
   vtkPoints* CandidatePoints;
   vtkCellArray* CandidateCells;
   vtkStaticCellLocator* ImprintLocator;
-  double ProjTol;
-  double MergeTol;
-
+  double Tol;
   std::vector<char> PtClassification;
   // Scratch object for classifying points in parallel
   vtkSMPThreadLocal<vtkSmartPointer<vtkGenericCell>> Cell;
   vtkSMPThreadLocal<vtkSmartPointer<vtkCellArrayIterator>> CellIterator;
 
-  vtkTargetPointClassifier(
-    vtkPolyData* target, vtkStaticCellLocator* cellLoc, double projTol, double mergeTol)
+  vtkTargetPointClassifier(vtkPolyData* target, vtkStaticCellLocator* cellLoc, double tol)
     : Candidates(target)
     , ImprintLocator(cellLoc)
-    , ProjTol(projTol)
-    , MergeTol(mergeTol)
+    , Tol(tol)
   {
     this->CandidatePoints = target->GetPoints();
     this->CandidateCells = target->GetPolys();
@@ -1053,8 +822,7 @@ struct vtkTargetPointClassifier
     double x[3], closest[3], dist2;
     int subId, inside;
 
-    // Loop over cells, and just classify points with an expensive geometric
-    // query if necessary.
+    // Loop over cells, and just classify points if necessary.
     for (; cellId < endCellId; cellId++)
     {
       targetIter->GetCellAtId(cellId, npts, pts);
@@ -1065,7 +833,7 @@ struct vtkTargetPointClassifier
         {
           this->CandidatePoints->GetPoint(pId, x);
           int inout = this->ImprintLocator->FindClosestPointWithinRadius(
-            x, this->ProjTol, closest, cell, cId, subId, dist2, inside);
+            x, this->Tol, closest, cell, cId, subId, dist2, inside);
           this->PtClassification[pId] =
             (inout ? PointClassification::TargetInside : PointClassification::TargetOutside);
 
@@ -1212,29 +980,25 @@ struct ProjPoints
   vtkStaticCellLocator* CellLocator;
   DataT* ImprintPts;
   vtkPointList* ImprintArray;
-  double ProjTol;
-  double ProjTol2;
-  double MergeTol;
-  double MergeTol2;
+  double Tol;
+  double Tol2;
   vtkTargetPointClassifier* PtClassifier;
   vtkSMPThreadLocal<vtkSmartPointer<vtkGenericCell>> Cell;
   vtkSMPThreadLocal<vtkSmartPointer<vtkCellArrayIterator>> CellIterator;
 
   ProjPoints(vtkPolyData* target, vtkStaticCellLocator* targetLoc, DataT* impPts,
-    vtkPointList* pList, double projTol, double mergeTol, vtkTargetPointClassifier* tpc)
+    vtkPointList* pList, double tol, vtkTargetPointClassifier* tpc)
     : Target(target)
     , CellLocator(targetLoc)
     , ImprintPts(impPts)
     , ImprintArray(pList)
-    , ProjTol(projTol)
-    , MergeTol(mergeTol)
+    , Tol(tol)
     , PtClassifier(tpc)
   {
     this->TargetPts = target->GetPoints();
     this->TargetCells = target->GetPolys();
     this->NumTargetPts = target->GetNumberOfPoints();
-    this->ProjTol2 = projTol * projTol;
-    this->MergeTol2 = mergeTol * mergeTol;
+    this->Tol2 = tol * tol;
   }
 
   void Initialize()
@@ -1253,7 +1017,7 @@ struct ProjPoints
     vtkStaticCellLocator* targetLoc = this->CellLocator;
     vtkIdType cellId;
     int subId, inside;
-    double x[3], dist2, closest[3], projTol = this->ProjTol;
+    double x[3], dist2, closest[3], tol = this->Tol;
     vtkIdType npts;
     const vtkIdType* pts;
     vtkNew<vtkIdList> edgeNeis;
@@ -1275,7 +1039,7 @@ struct ProjPoints
 
       // See if the imprint point projects onto the target
       if (!targetLoc->FindClosestPointWithinRadius(
-            x, projTol, closest, cell, cellId, subId, dist2, inside))
+            x, tol, closest, cell, cellId, subId, dist2, inside))
       {
         pt.Classification = PointClassification::Outside;
       }
@@ -1298,7 +1062,7 @@ struct ProjPoints
         for (i = 0; i < npts; ++i)
         {
           targetPts->GetPoint(pts[i], p0);
-          if (vtkMath::Distance2BetweenPoints(p0, pt.X) < this->MergeTol2)
+          if (vtkMath::Distance2BetweenPoints(p0, pt.X) < this->Tol2)
           {
             pt.Classification = PointClassification::OnVertex;
             pt.VTKPtId = pts[i]; // The target point is on which the point projects
@@ -1321,18 +1085,14 @@ struct ProjPoints
             targetPts->GetPoint(v0, p0);
             targetPts->GetPoint(v1, p1);
             d2 = vtkLine::DistanceToLine(pt.X, p0, p1, t, closest);
-            if (d2 <= this->MergeTol2)
+            if (d2 <= this->Tol2)
             {
               candidateOutput->GetCellEdgeNeighbors(-1, v0, v1, edgeNeis);
               pt.Cells[0] = (edgeNeis->GetNumberOfIds() < 1 ? -1 : edgeNeis->GetId(0));
               pt.Cells[1] = (edgeNeis->GetNumberOfIds() < 2 ? -1 : edgeNeis->GetId(1));
               pt.Classification = PointClassification::OnEdge;
-              pt.TargetEdge.Define(v0, v1); // this method implicitly reorders pt ids
-              pt.TargetEdge.Data = (v0 < v1 ? t : (1.0 - t)); // t's origin is from smaller pt id
-              // Due to potential edge interpolation, an imprint edge needs to be defined as well.
-              // Use a hack to do so: edge(v,v) with t arbitrary.
-              pt.ImprintEdge.V0 = pt.ImprintEdge.V1 = ptId;
-              pt.ImprintEdge.Data = 0.0;
+              pt.T = (v0 < v1 ? t : (1.0 - t)); // t's origin is from smaller pt id
+              pt.CellEdge.Define(v0, v1);       // this method implicitly reorders pt ids
               pt.X[0] = closest[0];
               pt.X[1] = closest[1];
               pt.X[2] = closest[2];
@@ -1352,10 +1112,10 @@ struct ProjPointsWorker
 {
   template <typename DataT>
   void operator()(DataT* impPts, vtkPolyData* candidateOutput, vtkStaticCellLocator* targetLoc,
-    vtkPointList* pList, double projTol, double mergeTol, vtkTargetPointClassifier* tpc)
+    vtkPointList* pList, double tol, vtkTargetPointClassifier* tpc)
   {
     vtkIdType numPts = impPts->GetNumberOfTuples();
-    ProjPoints<DataT> pp(candidateOutput, targetLoc, impPts, pList, projTol, mergeTol, tpc);
+    ProjPoints<DataT> pp(candidateOutput, targetLoc, impPts, pList, tol, tpc);
     vtkSMPTools::For(0, numPts, pp); // currently a non-thread-safe operation
   }
 };
@@ -1364,10 +1124,7 @@ struct ProjPointsWorker
 // initial coordinates.
 void OutputProjectedImprint(vtkPolyData* imprint, vtkPointList* pList, vtkPolyData* output)
 {
-  // Just output the imprint mesh.
   output->ShallowCopy(imprint);
-
-  // However the imprint mesh point coordinates are updated.
   vtkPoints* outPts = output->GetPoints();
   vtkIdType numPts = outPts->GetNumberOfPoints();
 
@@ -1434,7 +1191,7 @@ struct ProduceProjectedPoints
       }
       else if (pt.Classification == PointClassification::OnVertex)
       {
-        // The point is already created with a given VTKPtId.
+        // The point is already created with a given PtId.
         // Cell vertices will be treated later during triangulation since
         // the cell vertices are added to the triangulation process.
         continue;
@@ -1496,19 +1253,14 @@ struct ProduceIntersectionPoints
   vtkStaticCellLocator* Locator;
   vtkCandidateList* CandidateList;
   vtkIdType TargetOffset;
-  double ProjTol;
-  double ProjTol2;
-  double MergeTol;
-  double MergeTol2;
-  vtkTargetPointClassifier* PtClassifier;
-
+  double Tol;
+  double Tol2;
   // Keep track of output points and cells
   vtkSMPThreadLocal<vtkLocalIntData> LocalIntData;
 
   ProduceIntersectionPoints(bool bedgeInsert, vtkPoints* outPts, vtkPolyData* imprint,
     vtkPointList* pList, vtkPolyData* candidateOutput, vtkStaticCellLocator* loc,
-    vtkCandidateList* candidateList, vtkIdType offset, double projTol, double mergeTol,
-    vtkTargetPointClassifier* tpc)
+    vtkCandidateList* candidateList, vtkIdType offset, double tol)
     : BoundaryEdgeInsertion(bedgeInsert)
     , OutPts(outPts)
     , Imprint(imprint)
@@ -1517,14 +1269,11 @@ struct ProduceIntersectionPoints
     , Locator(loc)
     , CandidateList(candidateList)
     , TargetOffset(offset)
-    , ProjTol(projTol)
-    , MergeTol(mergeTol)
-    , PtClassifier(tpc)
+    , Tol(tol)
   {
     this->ImprintCells = this->Imprint->GetPolys();
     this->TargetCells = this->CandidateOutput->GetPolys();
-    this->ProjTol2 = this->ProjTol * this->ProjTol;
-    this->MergeTol2 = this->MergeTol * this->MergeTol;
+    this->Tol2 = this->Tol * this->Tol;
   }
 
   // Get information about an imprint point.
@@ -1556,47 +1305,6 @@ struct ProduceIntersectionPoints
     }
   } // IsInteriorEdge()
 
-  // Evaluate the local topology to determine whether the intersection point
-  // should be inserted. At entry into this method, it is known that the
-  // intersection point is within ProjTol of an imprint edge end point.
-  bool AddIntersectionPoint(
-    vtkPointInfo* pStart, vtkPointInfo* pEnd, double x0[3], double x1[3], double u, double xInt[3])
-  {
-    // Determine which end of the imprint edge to consider.
-    vtkPointInfo* pt;
-    double* x;
-    if (u < 0.5)
-    {
-      pt = pStart;
-      x = x0;
-    }
-    else
-    {
-      pt = pEnd;
-      x = x1;
-    }
-
-    // Determine whether the points are within MergeTol of one another. if so,
-    // then they are considered the same point.
-    bool coincident = (vtkMath::Distance2BetweenPoints(xInt, x) <= this->MergeTol2 ? true : false);
-
-    // If the imprint edge end point is already classified on the edge, and the points are
-    // coincident, then the intersection point is the same as the imprint edge end point.
-    if (pt->Classification == PointClassification::OnEdge && coincident)
-    {
-      return false;
-    }
-
-    // Make sure the point is within parametric range (the FuzzyTolerance can result in
-    // intersections outside of the edge).
-    if (u < 0.0 || u > 1.0)
-    {
-      return false;
-    }
-
-    return true;
-  }
-
   // Intersect the imprint edge defined by (x0,x1) with the target edge
   // (v0,v1). If there is an intersection, add the intersection point to the
   // list of intersections. This method returns non-zero if the resulting
@@ -1606,9 +1314,8 @@ struct ProduceIntersectionPoints
   // the edge intersections require cleaning. (A degeneracy occurs when a imprint
   // edge intersects a target cell at one of the target cell's vertices, possibly
   // producing duplicate intersection points.)
-  int IntersectEdge(vtkPointInfo* pStart, vtkPointInfo* pEnd, vtkIdType u0, vtkIdType u1,
-    double x0[3], double x1[3], vtkIdType v0, vtkIdType v1, vtkIdList* neighbors,
-    vtkEdgeIntersectionList& eIntList)
+  int IntersectEdge(vtkPointInfo* pStart, vtkPointInfo* pEnd, double x0[3], double x1[3],
+    vtkIdType v0, vtkIdType v1, vtkIdList* neighbors, vtkEdgeIntersectionList& eIntList)
   {
     // If the imprint edge is colinear with the target edge being intersected
     // (i.e., the imprint edge is on the boundary of the target cell), then
@@ -1616,8 +1323,7 @@ struct ProduceIntersectionPoints
     // any fragments.
     if (pStart->Classification == PointClassification::OnEdge &&
       pEnd->Classification == PointClassification::OnEdge &&
-      (pStart->TargetEdge.V0 == pEnd->TargetEdge.V0 &&
-        pStart->TargetEdge.V1 == pEnd->TargetEdge.V1))
+      (pStart->CellEdge.V0 == pEnd->CellEdge.V0 && pStart->CellEdge.V1 == pEnd->CellEdge.V1))
     {
       return 0;
     }
@@ -1634,10 +1340,9 @@ struct ProduceIntersectionPoints
     target->GetPoint(v0, y0);
     target->GetPoint(v1, y1);
 
-    // Perform intersection, return if no intersection (i.e., don't add a
-    // point). Recall parametric coordinate u is along the imprint edge; v is
-    // along the target edge.
-    if (vtkLine::Intersection(x0, x1, y0, y1, u, v, this->ProjTol, vtkLine::AbsoluteFuzzy) !=
+    // Perform intersection, return if none. Recall parametric coordinate u is
+    // along the imprint edge; v is along the target edge.
+    if (vtkLine::Intersection(x0, x1, y0, y1, u, v, this->Tol, vtkLine::AbsoluteFuzzy) !=
       vtkLine::Intersect)
     {
       return 1;
@@ -1650,38 +1355,28 @@ struct ProduceIntersectionPoints
     xInt[1] = y0[1] + v * (y1[1] - y0[1]);
     xInt[2] = y0[2] + v * (y1[2] - y0[2]);
 
-    // If coincident to an imprint edge end point, depending on tolerances
-    // and local topological reasons, it may or may not be necessary to add
-    // the intersection point. This is because the imprint end point may
-    // have already been added during point projection, and the intersection
-    // point (within tolerance) is the same as the end point.
-    if (vtkMath::Distance2BetweenPoints(xInt, x0) <= this->ProjTol2 ||
-      vtkMath::Distance2BetweenPoints(xInt, x1) <= this->ProjTol2)
+    // If coincident to the imprint edge end points, don't add the point.
+    // This is because they should have already been added during point
+    // projection / during the imprint edge intersection process.
+    if (vtkMath::Distance2BetweenPoints(xInt, x0) <= this->Tol2 ||
+      vtkMath::Distance2BetweenPoints(xInt, x1) <= this->Tol2)
     {
-      // Evaluate whether this intersection point should actually be
-      // added.
-      if (!this->AddIntersectionPoint(pStart, pEnd, x0, x1, u, xInt))
-      {
-        return 1;
-      }
+      return 1;
     }
 
     // If the intersection is coincident to a target edge end point, create
     // a new point labeled OnVertex. It's quite likely that a second,
     // coincident intersection point will occur as well - these duplicate
-    // points along the edge are "cleaned up" and merged later (see
-    // CleanDuplicatePoints).
-    if (vtkMath::Distance2BetweenPoints(xInt, y0) <= this->MergeTol2 ||
-      vtkMath::Distance2BetweenPoints(xInt, y1) <= this->MergeTol2)
+    // points along the edge are "cleaned up" and merged later (see CleanDuplicates).
+    if (vtkMath::Distance2BetweenPoints(xInt, y0) <= this->Tol2 ||
+      vtkMath::Distance2BetweenPoints(xInt, y1) <= this->Tol2)
     {
-      vtkIdType vtkPtId =
-        ((vtkMath::Distance2BetweenPoints(xInt, y0) <= this->MergeTol2) ? v0 : v1);
+      vtkIdType vtkPtId = ((vtkMath::Distance2BetweenPoints(xInt, y0) <= this->Tol2) ? v0 : v1);
 
       vtkPointList& newPts = this->LocalIntData.Local().NewPoints;
       newPts.emplace_back(vtkPointInfo());
       vtkPointInfo& pt = newPts.back();
       pt.Classification = PointClassification::OnVertex;
-      this->PtClassifier->SetClassification(vtkPtId, PointClassification::OnVertex);
       pt.VTKPtId = vtkPtId; // The target point which the imprint edge intersects
       target->GetPoint(vtkPtId, pt.X);
       eIntList.emplace_back(vtkEdgeIntersection(u, newPts.size() - 1, &newPts));
@@ -1697,8 +1392,7 @@ struct ProduceIntersectionPoints
     target->GetCellEdgeNeighbors(-1, v0, v1, neighbors);
     cells[0] = (neighbors->GetNumberOfIds() < 1 ? -1 : neighbors->GetId(0));
     cells[1] = (neighbors->GetNumberOfIds() < 2 ? -1 : neighbors->GetId(1));
-    newPts.emplace_back(
-      vtkPointInfo(PointClassification::OnEdge, -1, cells, v0, v1, v, u0, u1, u, xInt));
+    newPts.emplace_back(vtkPointInfo(PointClassification::OnEdge, -1, cells, v0, v1, xInt, v));
 
     // For now, we are using local point ids. Later we'll update to refer to
     // global point ids. Note we have to use ids rather than pointers to
@@ -1752,14 +1446,14 @@ struct ProduceIntersectionPoints
     // See if edge fragment is on an existing target edge
     if (pStart.Classification == PointClassification::OnVertex &&
       pEnd.Classification == PointClassification::OnEdge &&
-      (pStart.VTKPtId == pEnd.TargetEdge.V0 || pStart.VTKPtId == pEnd.TargetEdge.V1))
+      (pStart.VTKPtId == pEnd.CellEdge.V0 || pStart.VTKPtId == pEnd.CellEdge.V1))
     {
       return false;
     }
 
     else if (pEnd.Classification == PointClassification::OnVertex &&
       pStart.Classification == PointClassification::OnEdge &&
-      (pEnd.VTKPtId == pStart.TargetEdge.V0 || pEnd.VTKPtId == pStart.TargetEdge.V1))
+      (pEnd.VTKPtId == pStart.CellEdge.V0 || pEnd.VTKPtId == pStart.CellEdge.V1))
     {
       return false;
     }
@@ -1968,7 +1662,7 @@ struct ProduceIntersectionPoints
 
           // Identify the target candidate cells and consequently edges which may
           // intersect the current imprint edge.
-          loc->FindCellsAlongLine(xStart, xEnd, this->ProjTol, cells);
+          loc->FindCellsAlongLine(xStart, xEnd, this->Tol, cells);
 
           vtkIdType numCells = cells->GetNumberOfIds();
           for (auto j = 0; j < numCells; ++j)
@@ -1992,7 +1686,7 @@ struct ProduceIntersectionPoints
           // Finally intersect the current imprint edge with the candidate
           // target edges.  This has the side affect of adding new
           // intersection points and interior edge fragments to the list of
-          // intersection points and interior edges. Start by defining the
+          // intersection points and interior edges. Start be defining the
           // beginning and ending of the imprint edge in parametric space.
           edgeIntList.clear();
           edgeIntList.emplace_back(vtkEdgeIntersection(0.0, viStart, this->PointList));
@@ -2002,8 +1696,8 @@ struct ProduceIntersectionPoints
           for (auto teNum = 0; teNum < numTargetEdges; ++teNum)
           {
             tEdge = tEdges.data() + tOffsets[teNum];
-            produceFragments |= this->IntersectEdge(pStart, pEnd, viStart, viEnd, xStart, xEnd,
-              tEdge->V0, tEdge->V1, edgeNeighbors, edgeIntList);
+            produceFragments |= this->IntersectEdge(
+              pStart, pEnd, xStart, xEnd, tEdge->V0, tEdge->V1, edgeNeighbors, edgeIntList);
           } // for potential intersecting target edges
 
           // Collect edge fragments if intersections have been found. In
@@ -2051,11 +1745,10 @@ struct ProduceIntersectionPoints
         if ((newPtId = pIter->VTKPtId) < 0)
         {
           newPtId = outPts->InsertNextPoint(pIter->X);
-          pIter->VTKPtId = newPtId; // Update the local VTK point id
+          pIter->VTKPtId = newPtId; // Update the local VTK point ids
         }
         pList->emplace_back(vtkPointInfo(pIter->Classification, newPtId, pIter->Cells,
-          pIter->TargetEdge.V0, pIter->TargetEdge.V1, pIter->TargetEdge.Data, pIter->ImprintEdge.V0,
-          pIter->ImprintEdge.V1, pIter->ImprintEdge.Data, pIter->X));
+          pIter->CellEdge.V0, pIter->CellEdge.V1, pIter->X, pIter->T));
 
         // Update the perimeter lists from line-line intersections.
         if (pIter->Classification == PointClassification::OnEdge)
@@ -2144,8 +1837,7 @@ struct Triangulate
   vtkPolyData* DebugOutput;
   vtkPointClassifier* PtClassifier;
   bool TriangulateOutput;
-  vtkAttributeManager* AttributeManager;
-  vtkSmartPointer<vtkSignedCharArray> CellLabels; // for cell labeling
+  vtkSmartPointer<vtkCharArray> CellLabels; // for cell labeling
 
   // Used for thread-based triangulation
   vtkSMPThreadLocal<vtkSmartPointer<vtkPolygon>> Polygon;
@@ -2153,8 +1845,7 @@ struct Triangulate
 
   Triangulate(vtkPoints* outPts, vtkPointList* pl, vtkPolyData* candidates, vtkCandidateList* ca,
     vtkPolyData* output, vtkIdType offset, int outputType, int debugOption, vtkCellMapType* cellMap,
-    vtkIdType debugCellId, vtkPolyData* debugOutput, vtkPointClassifier* pc, bool triOutput,
-    vtkAttributeManager* attrMgr)
+    vtkIdType debugCellId, vtkPolyData* debugOutput, vtkPointClassifier* pc, bool triOutput)
     : OutPts(outPts)
     , PointList(pl)
     , Candidates(candidates)
@@ -2168,13 +1859,12 @@ struct Triangulate
     , DebugOutput(debugOutput)
     , PtClassifier(pc)
     , TriangulateOutput(triOutput)
-    , AttributeManager(attrMgr)
   {
     // On entry into this method, all current cells are marked outside the
     // imprinted region. During triangulation, newly added cells will be
     // classified accordingly.
     vtkIdType numCells = this->Output->GetNumberOfCells();
-    this->CellLabels = vtkSmartPointer<vtkSignedCharArray>::New();
+    this->CellLabels = vtkSmartPointer<vtkCharArray>::New();
     this->CellLabels->SetNumberOfTuples(numCells);
     this->CellLabels->Fill(CellClassification::TargetCell);
     this->CellLabels->SetName("ImprintedCells");
@@ -2255,9 +1945,9 @@ struct Triangulate
         std::swap(v0, v1);
         swapped = true;
       }
-      if (v0 == pInfo->TargetEdge.V0 && v1 == pInfo->TargetEdge.V1)
+      if (v0 == pInfo->CellEdge.V0 && v1 == pInfo->CellEdge.V1)
       {
-        double t = (swapped ? (1.0 - pInfo->TargetEdge.Data) : pInfo->TargetEdge.Data);
+        double t = (swapped ? (1.0 - pInfo->T) : pInfo->T);
         t += static_cast<double>(eId);
         pList.emplace_back(vtkPerimeterPoint(t, pInfo->X, pInfo->VTKPtId));
         return;
@@ -2586,8 +2276,6 @@ struct Triangulate
     int cellType;
     vtkIdType numCandidates = static_cast<vtkIdType>(this->CandidateList->size());
     int outputType = this->OutputType;
-    vtkCellMapType& cellMap = *(this->CellMap);
-    vtkAttributeManager* attrMgr = this->AttributeManager;
 
     for (auto cellId = 0; cellId < numCandidates; cellId++)
     {
@@ -2605,7 +2293,6 @@ struct Triangulate
         {
           cId = this->Output->InsertNextCell(cellType, npts, pts);
           this->CellLabels->InsertValue(cId, cellClassification);
-          attrMgr->CopyCellData(&cellMap, cellId, cId);
         }
       }
 
@@ -2626,7 +2313,6 @@ struct Triangulate
           {
             cId = this->Output->InsertNextCell(cellType, npts, pts);
             this->CellLabels->InsertValue(cId, cInfo->OutCellsClass[i]);
-            attrMgr->CopyCellData(&cellMap, cellId, cId);
           }
           offset += npts;
         } // for all cells in this target candidate cell
@@ -2636,109 +2322,7 @@ struct Triangulate
 
 }; // Triangulate
 
-// Compute the minimum edge length of the mesh
-struct ComputeMinEdgeLength
-{
-  vtkPolyData* PData;
-  double MinEdgeLength;
-
-  vtkSMPThreadLocal<double> MinLength2;
-  vtkSMPThreadLocal<vtkSmartPointer<vtkCellArrayIterator>> CellIterator;
-  vtkSMPThreadLocal<vtkSmartPointer<vtkIdList>> EdgeNeighbors;
-
-  ComputeMinEdgeLength(vtkPolyData* pd)
-    : PData(pd)
-    , MinEdgeLength(VTK_FLOAT_MAX)
-  {
-  }
-
-  void Initialize()
-  {
-    this->MinLength2.Local() = VTK_FLOAT_MAX;
-    vtkCellArray* ca = PData->GetPolys();
-    this->CellIterator.Local().TakeReference(ca->NewIterator());
-    this->EdgeNeighbors.Local().TakeReference(vtkIdList::New());
-  }
-
-  void operator()(vtkIdType cellId, vtkIdType endCellId)
-  {
-    vtkPolyData* pd = this->PData;
-    double& minLength2 = this->MinLength2.Local();
-    vtkCellArrayIterator* iter = this->CellIterator.Local();
-    vtkIdList* edgeNeighbors = this->EdgeNeighbors.Local();
-    vtkIdType npts;
-    const vtkIdType* pts;
-    double x0[3], x1[3];
-
-    // Loop over cells, and only process cell edges only when the
-    // neighboring cell id is greater than the current cell id.
-    for (; cellId < endCellId; cellId++)
-    {
-      iter->GetCellAtId(cellId, npts, pts);
-      for (auto i = 0; i < npts; ++i)
-      {
-        vtkIdType v0 = pts[i];
-        vtkIdType v1 = pts[(i + 1) % npts];
-        pd->GetCellEdgeNeighbors(cellId, v0, v1, edgeNeighbors);
-        // Only process edge if it's a boundary edge, or the id of the current
-        // cell is less than the neighbor's id.
-        if (edgeNeighbors->GetNumberOfIds() < 1 || edgeNeighbors->GetId(0) > cellId)
-        {
-          pd->GetPoint(v0, x0);
-          pd->GetPoint(v1, x1);
-          double len2 = vtkMath::Distance2BetweenPoints(x0, x1);
-          minLength2 = (len2 < minLength2 ? len2 : minLength2);
-        }
-      }
-    }
-  }
-
-  void Reduce()
-  {
-    double minLength2 = VTK_FLOAT_MAX;
-    auto lEnd = this->MinLength2.end();
-    for (auto lItr = this->MinLength2.begin(); lItr != lEnd; ++lItr)
-    {
-      if (*lItr < minLength2)
-      {
-        minLength2 = *lItr;
-      }
-    }
-    this->MinEdgeLength = sqrt(minLength2);
-  }
-
-  // Cause execution of the edge length calculation
-  static double GetLength(vtkPolyData* pdata)
-  {
-    ComputeMinEdgeLength compEdgeLen(pdata);
-    vtkIdType numCells = pdata->GetNumberOfCells();
-    vtkSMPTools::For(0, numCells, compEdgeLen);
-
-    return compEdgeLen.MinEdgeLength;
-  }
-
-}; // ComputeMinEdgeLength
-
 } // anonymous
-
-//------------------------------------------------------------------------------
-// Compute the tolerance used to merge near-coincident points. The polydata
-// provided requires that cell links have been built.
-double vtkImprintFilter::ComputeMergeTolerance(vtkPolyData* pdata)
-{
-  if (this->MergeToleranceType == RELATIVE_TO_PROJECTION_TOLERANCE)
-  {
-    return this->MergeTolerance * this->Tolerance;
-  }
-  else if (this->MergeToleranceType == RELATIVE_TO_MIN_EDGE_LENGTH)
-  {
-    return this->MergeTolerance * ComputeMinEdgeLength::GetLength(pdata);
-  }
-  else // if ( this->MergeToleranceType == ABSOLUTE )
-  {
-    return this->MergeTolerance;
-  }
-}
 
 //------------------------------------------------------------------------------
 int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
@@ -2750,9 +2334,8 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   vtkInformation* outInfo = outputVector->GetInformationObject(0);
 
   // get the input and output
-  vtkPolyData* targetIn = vtkPolyData::SafeDownCast(targetInfo->Get(vtkDataObject::DATA_OBJECT()));
-  vtkPolyData* imprintIn =
-    vtkPolyData::SafeDownCast(imprintInfo->Get(vtkDataObject::DATA_OBJECT()));
+  vtkPolyData* target = vtkPolyData::SafeDownCast(targetInfo->Get(vtkDataObject::DATA_OBJECT()));
+  vtkPolyData* imprint = vtkPolyData::SafeDownCast(imprintInfo->Get(vtkDataObject::DATA_OBJECT()));
   vtkPolyData* output = vtkPolyData::SafeDownCast(outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
   // get the optional second output for debugging. Make sure it's empty initially.
@@ -2762,22 +2345,6 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   // Initialize and check data
   vtkDebugMacro(<< "Imprinting...");
 
-  // Make sure that the target and imprint inputs consists only of polygons.
-  // Unfortunately some filters (like vtkCleanPolyData etc.) will output an
-  // unexpected mix on occasion.
-  vtkNew<vtkPolyData> target;
-  target->ShallowCopy(targetIn);
-  vtkNew<vtkPolyData> imprint;
-  imprint->ShallowCopy(imprintIn);
-  vtkNew<vtkCellArray> emptyCellArray;
-  target->SetVerts(emptyCellArray);
-  target->SetLines(emptyCellArray);
-  target->SetStrips(emptyCellArray);
-  imprint->SetVerts(emptyCellArray);
-  imprint->SetLines(emptyCellArray);
-  imprint->SetStrips(emptyCellArray);
-
-  // Check the data
   vtkIdType numTargetPts = target->GetNumberOfPoints();
   vtkIdType numTargetCells = target->GetPolys()->GetNumberOfCells();
   if (numTargetPts < 1 || numTargetCells < 1)
@@ -2828,26 +2395,13 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   vtkNew<vtkStaticCellLocator> impLocator;
   impLocator->SetDataSet(imprint);
   impLocator->SetNumberOfCellsPerNode(5);
-  impLocator->SetTolerance(this->Tolerance);
+  impLocator->SetTolerance(0.01);
   impLocator->BuildLocator();
 
-  // A cell map might be needed for debugging or for copying cell attribute data.
+  // A cell map might be needed for debugging
   vtkCellMapType cellMap;
-  vtkCellMapType* cellMapPtr = &cellMap;
-  if (this->DebugOutputType == NO_DEBUG_OUTPUT && this->PassCellData == false)
-  {
-    cellMapPtr = nullptr; // indicate that no cell map is necessary
-  }
-  // Point and cell data attributes may be passed to the filter output.
-  // The AttributeManager facilitates this.
-  vtkAttributeManager attrMgr(
-    target, imprint, output, this->PassCellData, this->PassPointData, this->PointInterpolation);
-
-  // Here's where the kept and candidate target cells are separated. Also,
-  // depending on the output, some of the target cells may be sent to the
-  // filter output.
   BoundsCull bc(target, imprint, impLocator, this->OutputType, this->Tolerance, candidateOutput,
-    output, cellMapPtr, &attrMgr);
+    output, ((this->DebugOutputType != NO_DEBUG_OUTPUT) ? (&cellMap) : nullptr));
   vtkSMPTools::For(0, numTargetCells, bc);
 
   // The desired output type may just be the target candidate cells.
@@ -2875,18 +2429,13 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   vtkNew<vtkStaticCellLocator> candidateCellLocator;
   candidateCellLocator->SetDataSet(candidateOutput);
   candidateCellLocator->SetNumberOfCellsPerNode(5);
-  candidateCellLocator->SetTolerance(this->Tolerance);
+  candidateCellLocator->SetTolerance(0.01);
   candidateCellLocator->BuildLocator();
 
   // Adaptively classify the target points wrt the imprint. We avoid classifying all
   // of the points (there may be many); use topological checks whenever possible; and
   // use geometric checks as a last resort.
-  double mergeTol = this->ComputeMergeTolerance(imprint);
-  if (mergeTol <= 0.0)
-  {
-    vtkWarningMacro("Merge tolerance <= 0.0");
-  }
-  vtkTargetPointClassifier tpc(candidateOutput, impLocator, this->Tolerance, mergeTol);
+  vtkTargetPointClassifier tpc(candidateOutput, impLocator, this->Tolerance);
 
   // Create an initial array of pointers to candidate cell information
   // structures, in which each struct contains information about the points
@@ -2895,7 +2444,7 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   vtkCandidateList candidateList(numCandidateCells);
 
   // The imprint points are projected and classified against the target. The
-  // vtkPointList maintains information about these imprinted points.
+  // vtkPointList maintains information about these imprint points.
   vtkPointList pList(numImprintPts);
 
   // If we are just inserting the imprint boundary points, we need to
@@ -2908,16 +2457,16 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   // Now project all imprint points onto the target candidate cells. The
   // result is a classification of these points, typically interior but
   // sometimes on the edge or face of a target cell (or outside). Initially
-  // all projected imprint points are placed in the vtkPointList; later the
-  // output vtkPoints points array will grow as the edge intersection points
-  // are computed and inserted.
+  // all imprint points are placed in the vtkPointList; however the output
+  // vtkPoints points array will grow later when the edge intersection points
+  // are computed.
   using ProjPointsDispatch = vtkArrayDispatch::DispatchByValueType<vtkArrayDispatch::Reals>;
   ProjPointsWorker ppWorker;
   if (!ProjPointsDispatch::Execute(imprintPts->GetData(), ppWorker, candidateOutput,
-        candidateCellLocator, &pList, this->Tolerance, mergeTol, &tpc))
+        candidateCellLocator, &pList, this->Tolerance, &tpc))
   {
-    ppWorker(imprintPts->GetData(), candidateOutput, candidateCellLocator, &pList, this->Tolerance,
-      mergeTol, &tpc);
+    ppWorker(
+      imprintPts->GetData(), candidateOutput, candidateCellLocator, &pList, this->Tolerance, &tpc);
   }
 
   // If the desired output is a projection of the imprint onto the target,
@@ -2939,16 +2488,13 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   // Now produce edge intersection points and edge fragments. This an
   // intersection of the imprint edges against the target edges.
   ProduceIntersectionPoints pip(this->BoundaryEdgeInsertion, outPts, imprint, &pList,
-    candidateOutput, candidateCellLocator, &candidateList, numTargetPts, this->Tolerance, mergeTol,
-    &tpc);
+    candidateOutput, candidateCellLocator, &candidateList, numTargetPts, this->Tolerance);
   vtkSMPTools::For(0, numImprintCells, pip);
 
   if (this->OutputType == IMPRINTED_CELLS)
   {
-    // This shallow copy replaces the target cells that were passed through
-    // previously.  Copy only the topology/geometry, leave the attributes
-    // alone.
-    output->CopyStructure(candidateOutput);
+    // This eliminates the target cells that were passed through previously.
+    output->ShallowCopy(candidateOutput);
   }
 
   // Point classification is required as part of the triangulation process.
@@ -2961,14 +2507,9 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   // constraint edges are associated with the candidate cells via the
   // candidate array.
   Triangulate tri(outPts, &pList, candidateOutput, &candidateList, output, numTargetPts,
-    this->OutputType, this->DebugOutputType, cellMapPtr, this->DebugCellId, out2, &pc,
-    this->TriangulateOutput, &attrMgr);
+    this->OutputType, this->DebugOutputType, &cellMap, this->DebugCellId, out2, &pc,
+    this->TriangulateOutput);
   vtkSMPTools::For(0, numCandidateCells, tri);
-
-  // Finally produce output point data if requested. This is a combined operation
-  // of copying points from the target and imprint, and interpolating point data
-  // at intersecting edges.
-  attrMgr.ProducePointData(&pList);
 
   return 1;
 }
@@ -3012,16 +2553,9 @@ void vtkImprintFilter::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Tolerance: " << this->Tolerance << "\n";
 
-  os << indent << "Merge Tolerance: " << this->MergeTolerance << "\n";
-  os << indent << "Merge Tolerance Type: " << this->MergeToleranceType << "\n";
-
   os << indent << "Output Type: " << this->OutputType << "\n";
 
   os << indent << "Boundary Edge Insertion: " << (this->BoundaryEdgeInsertion ? "On\n" : "Off\n");
-
-  os << indent << "Pass Cell Data: " << (this->PassCellData ? "On\n" : "Off\n");
-  os << indent << "Pass Point Data: " << (this->PassPointData ? "On\n" : "Off\n");
-  os << indent << "Point Interpolation: " << this->PointInterpolation << "\n";
 
   os << indent << "Triangulate Output: " << (this->TriangulateOutput ? "On\n" : "Off\n");
 

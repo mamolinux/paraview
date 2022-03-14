@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-#ifndef pqColorEditorPropertyWidget_h
-#define pqColorEditorPropertyWidget_h
+#ifndef _pqColorEditorPropertyWidget_h
+#define _pqColorEditorPropertyWidget_h
 
 #include "pqApplicationComponentsModule.h"
 #include "pqPropertyWidget.h"
@@ -59,4 +59,4 @@ private:
   Q_DISABLE_COPY(pqColorEditorPropertyWidget)
 };
 
-#endif // pqColorEditorPropertyWidget_h
+#endif // _pqColorEditorPropertyWidget_h

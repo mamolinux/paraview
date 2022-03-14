@@ -784,7 +784,7 @@ function (vtk_module_scan)
         set("_vtk_scan_enable_reason_${_vtk_scan_module_name}"
           "via `WANT_BY_DEFAULT=${_vtk_scan_WANT_BY_DEFAULT}`")
       endif ()
-      _vtk_module_debug(enable "@_vtk_scan_module_name@ is DEFAULT, using `WANT_BY_DEFAULT`: ${_vtk_scan_enable_${_vtk_scan_module_name}}")
+      _vtk_module_debug(enable "@_vtk_scan_module_name@ is DEFAULT, using `WANT_BY_DEFAULT`: ${_vtk_scan_enable_reason_${_vtk_scan_module_name}}")
     endif ()
 
     list(APPEND _vtk_scan_all_modules
@@ -875,9 +875,9 @@ function (vtk_module_scan)
         "${_vtk_module_reason_${_vtk_scan_request_module}}")
     else ()
       set("_vtk_scan_provide_reason_${_vtk_scan_request_module}"
-        "via REQUEST_MODULES")
+        "via `REQUEST_MODULES`")
     endif ()
-    _vtk_module_debug(provide "@_vtk_scan_request_module@ is provided via `REQUEST_MODULES`")
+    _vtk_module_debug(provide "@_vtk_scan_request_module@ is provided ${_vtk_scan_provide_reason_${_vtk_scan_request_module}}")
   endforeach ()
   foreach (_vtk_scan_reject_module IN LISTS _vtk_scan_REJECT_MODULES)
     set("_vtk_scan_provide_${_vtk_scan_reject_module}" OFF)
@@ -886,9 +886,9 @@ function (vtk_module_scan)
         "${_vtk_module_reason_${_vtk_scan_reject_module}}")
     else ()
       set("_vtk_scan_provide_reason_${_vtk_scan_reject_module}"
-        "via REJECT_MODULES")
+        "via `REJECT_MODULES`")
     endif ()
-    _vtk_module_debug(provide "@_vtk_scan_reject_module@ is not provided via `REJECT_MODULES`")
+    _vtk_module_debug(provide "@_vtk_scan_reject_module@ is not provided ${_vtk_scan_provide_reason_${_vtk_scan_reject_module}}")
   endforeach ()
 
   # Traverse the graph classifying the quad-state for enabling modules into a
@@ -964,7 +964,7 @@ function (vtk_module_scan)
     endif ()
 
     if (NOT DEFINED "_vtk_scan_provide_${_vtk_scan_module}")
-      _vtk_module_debug(provide "@_vtk_scan_module@ is indeterminite (${_vtk_scan_enable_${_vtk_scan_module}})")
+      _vtk_module_debug(provide "@_vtk_scan_module@ is indeterminate (${_vtk_scan_enable_${_vtk_scan_module}})")
     endif ()
   endforeach ()
 
@@ -2194,8 +2194,6 @@ vtk_module_build(
 
   [TARGET_SPECIFIC_COMPONENTS <ON|OFF>]
 
-  [UTILITY_TARGET     <target>]
-
   [TEST_DIRECTORY_NAME        <name>]
   [TEST_DATA_TARGET           <target>]
   [TEST_INPUT_DATA_DIRECTORY  <directory>]
@@ -2241,9 +2239,6 @@ have reasonable defaults if not specified.
     for the libraries built.
   * `TARGET_SPECIFIC_COMPONENTS`: (Defaults to `OFF`) If `ON`, place artifacts
     into target-specific install components (`<TARGET>-<COMPONENT>`).
-  * `UTILITY_TARGET`: If specified, all libraries and executables made by the
-    VTK Module API will privately link to this target. This may be used to
-    provide things such as project-wide compilation flags or similar.
   * `TARGET_NAMESPACE`: `Defaults to `\<AUTO\>`) The namespace for installed
     targets. All targets must have the same namespace. If set to `\<AUTO\>`,
     the namespace will be detected automatically.
@@ -2296,7 +2291,6 @@ function (vtk_module_build)
     INSTALL_EXPORT
     TARGETS_COMPONENT
     TARGET_NAMESPACE
-    UTILITY_TARGET
 
     # Destinations
     ARCHIVE_DESTINATION
@@ -2624,13 +2618,6 @@ function (vtk_module_build)
         PRIVATE
           ${_vtk_build_kit_modules_object_libraries}
           ${_vtk_build_kit_modules_private_depends})
-
-      if (_vtk_build_UTILITY_TARGET)
-        target_link_libraries("${_vtk_build_target_name}"
-          PRIVATE
-            "${_vtk_build_UTILITY_TARGET}")
-      endif ()
-
       get_property(_vtk_build_kit_library_name GLOBAL
         PROPERTY "_vtk_kit_${_vtk_build_kit}_library_name")
       if (_vtk_build_LIBRARY_NAME_SUFFIX)
@@ -3510,13 +3497,6 @@ function (vtk_module_add_module name)
         ${_vtk_add_module_HEADERS}
         ${_vtk_add_module_NOWRAP_HEADERS}
         ${_vtk_add_module_PRIVATE_HEADERS})
-
-      if (_vtk_build_UTILITY_TARGET)
-        target_link_libraries("${_vtk_add_module_real_target}-objects"
-          PRIVATE
-            "${_vtk_build_UTILITY_TARGET}")
-      endif ()
-
       set_target_properties("${_vtk_add_module_real_target}-objects"
         PROPERTIES
           # Emulate the regular library as much as possible.
@@ -3532,12 +3512,6 @@ function (vtk_module_add_module name)
         ${_vtk_add_module_TEMPLATES}
         ${_vtk_add_module_HEADERS}
         ${_vtk_add_module_PRIVATE_HEADERS})
-
-      if (_vtk_build_UTILITY_TARGET)
-        target_link_libraries("${_vtk_add_module_real_target}"
-          PRIVATE
-            "${_vtk_build_UTILITY_TARGET}")
-      endif ()
 
       set_property(TARGET "${_vtk_add_module_real_target}"
         PROPERTY
@@ -4262,12 +4236,6 @@ function (vtk_module_add_executable name)
           "shouldn't be necessary.")
       endif ()
     endif ()
-  endif ()
-
-  if (_vtk_build_UTILITY_TARGET)
-    target_link_libraries("${_vtk_add_executable_target_name}"
-      PRIVATE
-        "${_vtk_build_UTILITY_TARGET}")
   endif ()
 
   set(_vtk_add_executable_property_args)

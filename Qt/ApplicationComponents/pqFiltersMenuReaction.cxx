@@ -188,7 +188,7 @@ void pqFiltersMenuReaction::updateEnableState(bool updateOnlyToolbars)
   {
     actionsList = mgr->actions();
   }
-  Q_FOREACH (QAction* action, actionsList)
+  foreach (QAction* action, actionsList)
   {
     vtkSMProxy* prototype = mgr->getPrototype(action);
     if (!prototype || !enabled)
@@ -370,7 +370,7 @@ pqPipelineSource* pqFiltersMenuReaction::createFilter(
     vtkSMPropertyHelper helper(filterProxy, inputPortNames[0]);
     helper.RemoveAllValues();
 
-    Q_FOREACH (pqOutputPort* outputPort, selectedOutputPorts)
+    foreach (pqOutputPort* outputPort, selectedOutputPorts)
     {
       helper.Add(outputPort->getSource()->getProxy(), outputPort->getPortNumber());
     }

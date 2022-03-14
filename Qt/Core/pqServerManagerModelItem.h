@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-#ifndef pqServerManagerModelItem_h
-#define pqServerManagerModelItem_h
+#ifndef _pqServerManagerModelItem_h
+#define _pqServerManagerModelItem_h
 
 #include "pqCoreModule.h"
 #include <QObject>

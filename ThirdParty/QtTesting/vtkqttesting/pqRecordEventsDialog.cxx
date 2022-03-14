@@ -121,7 +121,7 @@ pqRecordEventsDialog::~pqRecordEventsDialog()
 void pqRecordEventsDialog::ignoreObject(QObject* object)
 {
   this->Implementation->TestUtility->eventTranslator()->ignoreObject(object);
-  Q_FOREACH (QObject* child, object->children())
+  foreach (QObject* child, object->children())
   {
     this->ignoreObject(child);
   }

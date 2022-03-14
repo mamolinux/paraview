@@ -80,12 +80,12 @@ public:
   void recordEvents(pqEventTranslator* translator, pqEventObserver* observer, QIODevice* file,
     bool continuousFlush);
 
-Q_SIGNALS:
+signals:
   void started();
   void stopped();
   void paused(bool);
 
-public Q_SLOTS:
+public slots:
   void flush();
 
   void start();

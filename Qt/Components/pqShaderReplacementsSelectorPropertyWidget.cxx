@@ -258,7 +258,7 @@ void pqShaderReplacementsSelectorPropertyWidget::onDelete()
     QStringList plist = paths.split(QDir::listSeparator());
     QString newPaths;
     int count = 0;
-    Q_FOREACH (QString p, plist)
+    foreach (QString p, plist)
     {
       if (p != presetPath)
       {

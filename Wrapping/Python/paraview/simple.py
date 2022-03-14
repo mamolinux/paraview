@@ -956,19 +956,9 @@ def LoadPalette(paletteName):
     """Load a color palette to override the default foreground and background
     colors used by ParaView views.  The current global palette's colors are set
     to the colors in the loaded palette."""
-
-    name = paletteName
-
-    # Handling backward compatibility
-    if paraview.compatibility.GetVersion() <= (5, 10):
-        if paletteName == "DefaultBackground" or paletteName == "GrayBackground":
-            name = "BlueGrayBackground"
-        elif paletteName == "PrintBackground":
-            name = "WhiteBackground"
-
     pxm = servermanager.ProxyManager()
     palette = pxm.GetProxy("settings", "ColorPalette")
-    prototype = pxm.GetPrototypeProxy("palettes", name)
+    prototype = pxm.GetPrototypeProxy("palettes", paletteName)
 
     if palette is None or prototype is None:
         return
@@ -1972,14 +1962,18 @@ def CreateScalarBar(**params):
     It is possible to pass the lookup table (and other properties) as arguments
     to this method::
 
-        lt = MakeBlueToRedLt(3.5, 7.5)
+        lt = MakeBlueToRedLT(3.5, 7.5)
         bar = CreateScalarBar(LookupTable=lt, Title="Velocity")
         GetRenderView().Representations.append(bar)
 
     By default the returned widget is selectable and resizable.
+    ::deprecated:: 5.10
+    Use :func:`GetScalarBar` instead.
     """
+    import warnings
+    warnings.warn("`CreateScalarBar` is deprecated in ParaView 5.10. Use `GetScalarBar` instead",
+        DeprecationWarning)
     sb = servermanager.rendering.ScalarBarWidgetRepresentation()
-    servermanager.Register(sb)
     sb.Selectable = 1
     sb.Resizable = 1
     sb.Enabled = 1

@@ -99,4 +99,4 @@ private:
   bool SortByServers;
 };
 
-#endif // !pqRecentFilesMenu_h
+#endif // !_pqRecentFilesMenu_h

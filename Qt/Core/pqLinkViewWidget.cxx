@@ -118,7 +118,7 @@ bool pqLinkViewWidget::eventFilter(QObject* watched, QEvent* e)
     pqRenderView* otherView = nullptr;
 
     QList<pqRenderView*> views = smModel->findItems<pqRenderView*>();
-    Q_FOREACH (pqRenderView* view, views)
+    foreach (pqRenderView* view, views)
     {
       if (view && wid && view->widget() == wid->parent())
       {

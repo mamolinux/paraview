@@ -110,7 +110,7 @@ public:
 
   /// Set the record interaction timings flag
   void recordInteractionTimings(bool value);
-Q_SIGNALS:
+signals:
   /// This signal will be emitted every time a translator generates a
   /// high-level ParaView event.  Observers should connect to this signal
   /// to serialize high-level events.
@@ -123,7 +123,7 @@ Q_SIGNALS:
   /// this signals when recording stops
   void stopped();
 
-private Q_SLOTS:
+private slots:
   // Slot called when recording an event
   void onRecordEvent(
     QObject* Object, const QString& Command, const QString& Arguments, int eventType);

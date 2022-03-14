@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqSetData_h
-#define pqSetData_h
+#ifndef _pqSetData_h
+#define _pqSetData_h
 
 #include "pqWidgetsModule.h"
 #include <QVariant>
@@ -66,4 +66,4 @@ T* operator<<(T* LHS, const pqSetData& RHS)
   return LHS;
 }
 
-#endif // !pqSetData_h
+#endif // !_pqSetData_h

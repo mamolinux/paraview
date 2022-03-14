@@ -1,5 +1,5 @@
-#ifndef pqExampleVisualizationsDialog_h
-#define pqExampleVisualizationsDialog_h
+#ifndef PQEXAMPLEVISUALIZATIONSDIALOG_H
+#define PQEXAMPLEVISUALIZATIONSDIALOG_H
 
 #include <QDialog>
 
@@ -32,4 +32,4 @@ private:
   Ui::pqExampleVisualizationsDialog* ui;
 };
 
-#endif // pqExampleVisualizationsDialog_h
+#endif // PQEXAMPLEVISUALIZATIONSDIALOG_H

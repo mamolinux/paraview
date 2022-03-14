@@ -205,7 +205,7 @@ void pqFontPropertyWidget::setHorizontalJustification(QString& str)
 
   this->UpdateToolButtonIcon(str, this->Internals->Ui.HorizontalJustification);
 
-  Q_EMIT this->horizontalJustificationChanged(str);
+  this->emit horizontalJustificationChanged(str);
 }
 
 //-----------------------------------------------------------------------------
@@ -219,7 +219,7 @@ void pqFontPropertyWidget::setVerticalJustification(QString& str)
 
   this->UpdateToolButtonIcon(str, this->Internals->Ui.VerticalJustification);
 
-  Q_EMIT this->verticalJustificationChanged(str);
+  this->emit verticalJustificationChanged(str);
 }
 
 //-----------------------------------------------------------------------------

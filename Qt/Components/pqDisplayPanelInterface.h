@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqDisplayPanelInterface_h
-#define pqDisplayPanelInterface_h
+#ifndef _pqDisplayPanelInterface_h
+#define _pqDisplayPanelInterface_h
 
 #include "pqComponentsModule.h"
 #include <QtPlugin>

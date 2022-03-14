@@ -20,7 +20,7 @@ See COPYRIGHT for license information.
 #include "nclog.h"
 #include "ncpathmgr.h"
 
-#undef DRCDEBUG
+#define RCFILEENV "DAPRCFILE"
 
 #define RTAG ']'
 #define LTAG '['
@@ -42,41 +42,21 @@ static void rcfreetriples(NClist* rc);
 static void storedump(char* msg, NClist* triples);
 #endif
 
-/* Define default rc files and aliases, also defines load order*/
-static const char* rcfilenames[] = {".ncrc", ".daprc", ".dodsrc",NULL};
+/* Define default rc files and aliases, also defines search order*/
+static const char* rcfilenames[] = {".daprc",".dodsrc",".ncrc",NULL};
 
 /**************************************************/
 /* External Entry Points */
 
 static NCRCglobalstate* ncrc_globalstate = NULL;
 
-static int NCRCinitialized = 0;
-
-/* Initialize defaults */
-void
-ncrc_initialize(void)
-{
-    const char* tmp = NULL;
-    
-    if(NCRCinitialized) return;
-    if(ncrc_globalstate == NULL) {
-        ncrc_globalstate = calloc(1,sizeof(NCRCglobalstate));
-    }
-    /* Get environment variables */
-    if(getenv(NCRCENVIGNORE) != NULL)
-        ncrc_globalstate->rcinfo.ignore = 1;
-    tmp = getenv(NCRCENVRC);
-    if(tmp != NULL && strlen(tmp) > 0)
-        ncrc_globalstate->rcinfo.rcfile = strdup(tmp);
-    NCRCinitialized = 1;
-}
-
 /* Get global state */
 NCRCglobalstate*
 ncrc_getglobalstate(void)
 {
-    if(!NCRCinitialized)
-        ncrc_initialize();
+    if(ncrc_globalstate == NULL) {
+        ncrc_globalstate = calloc(1,sizeof(NCRCglobalstate));
+    }
     return ncrc_globalstate;
 }
 
@@ -86,7 +66,6 @@ ncrc_freeglobalstate(void)
     if(ncrc_globalstate != NULL) {
         nullfree(ncrc_globalstate->tempdir);
         nullfree(ncrc_globalstate->home);
-        nullfree(ncrc_globalstate->cwd);
         NC_rcclear(&ncrc_globalstate->rcinfo);
 	free(ncrc_globalstate);
 	ncrc_globalstate = NULL;
@@ -115,67 +94,57 @@ rcfreetriples(NClist* rc)
     nclistfree(rc);
 }
 
-/* locate, read and compile the rc files, if any */
+/* locate, read and compile the rc file, if any */
 int
 NC_rcload(void)
 {
-    int i,ret = NC_NOERR;
+    int ret = NC_NOERR;
     char* path = NULL;
-    NCRCglobalstate* globalstate = NULL;
-    NClist* rcfileorder = nclistnew();
+    NCRCglobalstate* globalstate = ncrc_getglobalstate();
 
-    if(!NCRCinitialized) ncrc_initialize();
-    globalstate = ncrc_getglobalstate();
-    
     if(globalstate->rcinfo.ignore) {
-        nclog(NCLOGDBG,".rc file loading suppressed");
-	goto done;
+        nclog(NCLOGDBG,"No .daprc|.dodsrc runtime configuration file specified; continuing");
+	return (NC_NOERR);
     }
-    if(globalstate->rcinfo.loaded) goto done;
+    if(globalstate->rcinfo.loaded) return (NC_NOERR);
 
-    /* locate the configuration files in order of use:
-       1. Specified by NCRCENV_RC environment variable.
-       2. If NCRCENV_RC is not set then merge the set of rc files in this order:
-	  1. $HOME/.ncrc
-  	  2. $HOME/.daprc
-	  3. $HOME/.docsrc
-	  4. $CWD/.ncrc
-  	  5. $CWD/.daprc
-	  6. $CWD/.docsrc
-	  Entries in later files override any of the earlier files
+    /* locate the configuration files in the following order:
+       1. specified by NC_set_rcfile
+       2. set by DAPRCFILE env variable
+       3. ./<rcfile> (current directory)
+       4. $HOME/<rcfile>
     */
     if(globalstate->rcinfo.rcfile != NULL) { /* always use this */
-	nclistpush(rcfileorder,strdup(globalstate->rcinfo.rcfile));
+	path = strdup(globalstate->rcinfo.rcfile);
+    } else if(getenv(RCFILEENV) != NULL && strlen(getenv(RCFILEENV)) > 0) {
+        path = strdup(getenv(RCFILEENV));
     } else {
 	const char** rcname;
-	const char* dirnames[3];
-	const char** dir;
-	
-	dirnames[0] = globalstate->home;
-	dirnames[1] = globalstate->cwd;
-	dirnames[2] = NULL;
-
-        for(dir=dirnames;*dir;dir++) {       
-	    for(rcname=rcfilenames;*rcname;rcname++) {
-	        ret = rcsearch(*dir,*rcname,&path);
-		if(ret == NC_NOERR && path != NULL)
-		    nclistpush(rcfileorder,path);
-		path = NULL;		
-	    }
+	int found = 0;
+	for(rcname=rcfilenames;!found && *rcname;rcname++) {
+	    ret = rcsearch(".",*rcname,&path);
+    	    if(ret == NC_NOERR && path == NULL)  /* try $HOME */
+	        ret = rcsearch(globalstate->home,*rcname,&path);
+	    if(ret != NC_NOERR)
+		goto done;
+	    if(path != NULL)
+		found = 1;
 	}
     }
-    for(i=0;i<nclistlength(rcfileorder);i++) {
-	path = (char*)nclistget(rcfileorder,i);
-	if((ret=rccompile(path))) {
-	    nclog(NCLOGWARN, "Error parsing %s\n",path);
-	    ret = NC_NOERR; /* ignore it */
+    if(path == NULL) {
+        nclog(NCLOGDBG,"No .daprc|.dodsrc runtime configuration file specified; continuing");
+    } else {
+#ifdef D4DEBUG
+        fprintf(stderr, "RC file: %s\n", path);
+#endif
+        if((ret=rccompile(path))) {
+	    nclog(NCLOGERR, "Error parsing %s\n",path);
 	    goto done;
 	}
     }
-
 done:
     globalstate->rcinfo.loaded = 1; /* even if not exists */
-    nclistfreeall(rcfileorder);
+    nullfree(path);
     return (ret);
 }
 
@@ -186,13 +155,10 @@ done:
 char*
 NC_rclookup(const char* key, const char* hostport)
 {
-    struct NCTriple* triple = NULL;
-    if(!NCRCinitialized) ncrc_initialize();
-    triple = rclocate(key,hostport);
+    struct NCTriple* triple = rclocate(key,hostport);
     return (triple == NULL ? NULL : triple->value);
 }
 
-#if 0
 /*!
 Set the absolute path to use for the rc file.
 WARNING: this MUST be called before any other
@@ -229,7 +195,6 @@ NC_set_rcfile(const char* rcfile)
 done:
     return stat;
 }
-#endif
 
 /**************************************************/
 /* RC processing functions */
@@ -258,8 +223,6 @@ rctrim(char* text)
     char* p = text;
     size_t len = 0;
     int i;
-
-    if(text == NULL) return;
 
     /* locate first non-trimchar */
     for(;*p;p++) {
@@ -313,7 +276,7 @@ rcorder(NClist* rc)
     nclistfree(tmprc);
 }
 
-/* Merge a triple store from a file*/
+/* Create a triple store from a file */
 static int
 rccompile(const char* path)
 {
@@ -326,23 +289,24 @@ rccompile(const char* path)
     NCRCglobalstate* globalstate = ncrc_getglobalstate();
 
     if((ret=NC_readfile(path,tmp))) {
-        nclog(NCLOGWARN, "Could not open configuration file: %s",path);
+        nclog(NCLOGERR, "Could not open configuration file: %s",path);
 	goto done;
     }
     contents = ncbytesextract(tmp);
     if(contents == NULL) contents = strdup("");
     /* Either reuse or create new  */
     rc = globalstate->rcinfo.triples;
-    if(rc == NULL) {
+    if(rc != NULL)
+        rcfreetriples(rc); /* clear out any old data */
+    else {
         rc = nclistnew();
         globalstate->rcinfo.triples = rc;
     }
     nextline = contents;
     for(;;) {
 	char* line;
-	char* key = NULL;
-        char* value = NULL;
-        char* host = NULL;
+	char* key;
+        char* value;
 	size_t llen;
         NCTriple* triple;
 
@@ -351,11 +315,14 @@ rccompile(const char* path)
         rctrim(line);  /* trim leading and trailing blanks */
         if(line[0] == '#') continue; /* comment */
 	if((llen=strlen(line)) == 0) continue; /* empty line */
+	triple = (NCTriple*)calloc(1,sizeof(NCTriple));
+	if(triple == NULL) {ret = NC_ENOMEM; goto done;}
 	if(line[0] == LTAG) {
 	    char* url = ++line;
             char* rtag = strchr(line,RTAG);
             if(rtag == NULL) {
                 nclog(NCLOGERR, "Malformed [url] in %s entry: %s",path,line);
+                free(triple);
 		continue;
             }
             line = rtag + 1;
@@ -364,6 +331,7 @@ rccompile(const char* path)
             if(uri) ncurifree(uri);
             if(ncuriparse(url,&uri)) {
                 nclog(NCLOGERR, "Malformed [url] in %s entry: %s",path,line);
+                free(triple);
 		continue;
             }
             ncbytesclear(tmp);
@@ -373,9 +341,9 @@ rccompile(const char* path)
                 ncbytescat(tmp,uri->port);
             }
             ncbytesnull(tmp);
-            host = ncbytesextract(tmp);
-	    if(strlen(host)==0)
-		{free(host); host = NULL;}
+            triple->host = ncbytesextract(tmp);
+	    if(strlen(triple->host)==0)
+		{free(triple->host); triple->host = NULL;}
 	}
         /* split off key and value */
         key=line;
@@ -386,30 +354,16 @@ rccompile(const char* path)
             *value = '\0';
             value++;
         }
-	/* See if key already exists */
-	triple = rclocate(key,host);
-	if(triple != NULL) {
-	    nullfree(triple->host);
-	    nullfree(triple->key);
-	    nullfree(triple->value);
-	} else {
-	    triple = (NCTriple*)calloc(1,sizeof(NCTriple));
-	    if(triple == NULL) {ret = NC_ENOMEM; goto done;}
-	    nclistpush(rc,triple);
-	}
-	triple->host = host; host = NULL;
-	triple->key = nulldup(key);
-        triple->value = nulldup(value);
-        rctrim(triple->host);
+	triple->key = strdup(key);
+        triple->value = strdup(value);
         rctrim(triple->key);
         rctrim(triple->value);
-
-#ifdef DRCDEBUG
+#ifdef D4DEBUG
 	fprintf(stderr,"rc: host=%s key=%s value=%s\n",
 		(triple->host != NULL ? triple->host : "<null>"),
-		triple->key,triple->value);
+		triple->key,triple->valu);
 #endif
-
+	nclistpush(rc,triple);
 	triple = NULL;
     }
     rcorder(rc);
@@ -472,12 +426,10 @@ rcsearch(const char* prefix, const char* rcname, char** pathp)
     size_t rclen = strlen(rcname);
     int ret = NC_NOERR;
 
-    size_t pathlen = plen+rclen+1+1; /*+1 for '/' +1 for nul */
-    path = (char*)malloc(pathlen); /* +1 for nul*/
+    size_t pathlen = plen+rclen+1; /*+1 for '/' */
+    path = (char*)malloc(pathlen+1); /* +1 for nul*/
     if(path == NULL) {ret = NC_ENOMEM;	goto done;}
-    strncpy(path,prefix,pathlen);
-    strlcat(path,"/",pathlen);
-    strlcat(path,rcname,pathlen);
+    snprintf(path, pathlen, "%s/%s", prefix, rcname);
     /* see if file is readable */
     f = NCfopen(path,"r");
     if(f != NULL)
@@ -504,13 +456,9 @@ NC_rcfile_insert(const char* key, const char* value, const char* hostport)
     int ret = NC_NOERR;
     /* See if this key already defined */
     struct NCTriple* triple = NULL;
-    NCRCglobalstate* globalstate = NULL;
-    NClist* rc = NULL;
+    NCRCglobalstate* globalstate = ncrc_getglobalstate();
+    NClist* rc = globalstate->rcinfo.triples;
 
-    if(!NCRCinitialized) ncrc_initialize();
-    globalstate = ncrc_getglobalstate();
-    rc = globalstate->rcinfo.triples;
-    
     if(rc == NULL) {
 	rc = nclistnew();
 	if(rc == NULL) {ret = NC_ENOMEM; goto done;}

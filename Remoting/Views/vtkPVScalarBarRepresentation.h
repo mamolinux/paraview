@@ -88,4 +88,4 @@ private:
   void operator=(const vtkPVScalarBarRepresentation&) = delete;
 };
 
-#endif // vtkPVScalarBarRepresentation_h
+#endif // vtkPVScalarBarRepresentation

@@ -41,9 +41,9 @@ public:
   void PrintSelf(ostream& os, vtkIndent indent) override;
 
   void SetIndex(int index);
-  int GetIndex() const;
+  int GetIndex();
 
-  vtkAlgorithm* GetProducer() const;
+  vtkAlgorithm* GetProducer();
   void SetProducer(vtkAlgorithm* producer);
 
 protected:

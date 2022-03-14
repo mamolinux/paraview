@@ -121,14 +121,6 @@ pqSLACManager::pqSLACManager(QObject* p)
     SLOT(resetRangeCurrentTime()));
 
   this->checkActionEnabled();
-
-  // If toolbar not enabled at startup, listed for source-created signals
-  if (!this->actionSolidMesh()->isEnabled())
-  {
-    const auto* builder = pqApplicationCore::instance()->getObjectBuilder();
-    QObject::connect(
-      builder, &pqObjectBuilder::sourceCreated, this, &pqSLACManager::onSourceCreated);
-  }
 }
 
 pqSLACManager::~pqSLACManager()
@@ -210,7 +202,7 @@ pqServer* pqSLACManager::getActiveServer()
 //-----------------------------------------------------------------------------
 QWidget* pqSLACManager::getMainWindow()
 {
-  Q_FOREACH (QWidget* topWidget, QApplication::topLevelWidgets())
+  foreach (QWidget* topWidget, QApplication::topLevelWidgets())
   {
     if (qobject_cast<QMainWindow*>(topWidget))
       return topWidget;
@@ -224,7 +216,7 @@ pqView* pqSLACManager::findView(pqPipelineSource* source, int port, const QStrin
   // Step 1, try to find a view in which the source is already shown.
   if (source)
   {
-    Q_FOREACH (pqView* view, source->getViews())
+    foreach (pqView* view, source->getViews())
     {
       pqDataRepresentation* repr = source->getRepresentation(port, view);
       if (repr && repr->isVisible())
@@ -241,7 +233,7 @@ pqView* pqSLACManager::findView(pqPipelineSource* source, int port, const QStrin
   // showing anything.
   pqApplicationCore* core = pqApplicationCore::instance();
   pqServerManagerModel* smModel = core->getServerManagerModel();
-  Q_FOREACH (view, smModel->findItems<pqView*>())
+  foreach (view, smModel->findItems<pqView*>())
   {
     if (view && (view->getViewType() == viewType) &&
       (view->getNumberOfVisibleRepresentations() < 1))
@@ -276,7 +268,7 @@ pqPipelineSource* pqSLACManager::findPipelineSource(const char* SMName)
   pqServerManagerModel* smModel = core->getServerManagerModel();
 
   QList<pqPipelineSource*> sources = smModel->findItems<pqPipelineSource*>(this->getActiveServer());
-  Q_FOREACH (pqPipelineSource* s, sources)
+  foreach (pqPipelineSource* s, sources)
   {
     if (strcmp(s->getProxy()->GetXMLName(), SMName) == 0)
       return s;
@@ -305,18 +297,10 @@ pqPipelineSource* pqSLACManager::getTemporalRanges()
   return this->findPipelineSource("TemporalRanges");
 }
 
-void pqSLACManager::loaderCreatingPipeline()
-{
-  // If the loader is building the pipeline, stop listening for source-created signals
-  const auto* builder = pqApplicationCore::instance()->getObjectBuilder();
-  QObject::disconnect(
-    builder, &pqObjectBuilder::sourceCreated, this, &pqSLACManager::onSourceCreated);
-}
-
 //-----------------------------------------------------------------------------
 static void destroyPortConsumers(pqOutputPort* port)
 {
-  Q_FOREACH (pqPipelineSource* consumer, port->getConsumers())
+  foreach (pqPipelineSource* consumer, port->getConsumers())
   {
     pqSLACManager::destroyPipelineSourceAndConsumers(consumer);
   }
@@ -327,7 +311,7 @@ void pqSLACManager::destroyPipelineSourceAndConsumers(pqPipelineSource* source)
   if (!source)
     return;
 
-  Q_FOREACH (pqOutputPort* port, source->getOutputPorts())
+  foreach (pqOutputPort* port, source->getOutputPorts())
   {
     destroyPortConsumers(port);
   }
@@ -388,18 +372,6 @@ void pqSLACManager::checkActionEnabled()
   }
 
   this->actionShowParticles()->setEnabled(particlesReader != nullptr);
-}
-
-//-----------------------------------------------------------------------------
-void pqSLACManager::onSourceCreated(pqPipelineSource* source)
-{
-  const char* SName = "SLACReader";
-  if (strcmp(source->getProxy()->GetXMLName(), SName) == 0)
-  {
-    // After data is loaded, call checkActionEnabled() to enable toolbar
-    QObject::connect(source, QOverload<pqPipelineSource*>::of(&pqPipelineSource::dataUpdated), this,
-      &pqSLACManager::checkActionEnabled);
-  }
 }
 
 //-----------------------------------------------------------------------------

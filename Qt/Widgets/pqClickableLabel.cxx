@@ -51,6 +51,6 @@ pqClickableLabel::pqClickableLabel(QWidget* widget, const QString& text, const Q
 //-----------------------------------------------------------------------------
 void pqClickableLabel::mousePressEvent(QMouseEvent* event)
 {
-  Q_EMIT this->onClicked(this->Widget);
+  emit this->onClicked(this->Widget);
   event->accept();
 }

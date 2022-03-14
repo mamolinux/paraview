@@ -90,15 +90,6 @@ set(classes
   pqVectorWidget
   pqWaitCursor)
 
-set(headers)
-
-configure_file(
-  "${CMAKE_CURRENT_SOURCE_DIR}/pqQtWidgetsConfig.h.in"
-  "${CMAKE_CURRENT_BINARY_DIR}/pqQtWidgetsConfig.h"
-  @ONLY)
-list(APPEND headers
-  "${CMAKE_CURRENT_BINARY_DIR}/pqQtWidgetsConfig.h")
-
 set(qt_components
   Core
   Gui
@@ -144,7 +135,11 @@ source_group("Resources" FILES
   ${ui_files}
   ${resource_files})
 
-list(APPEND headers
+##########################################################################
+# import Qt build settings
+set(${vtk-module}_NO_HeaderTest 1)
+
+set(headers
   pqQtDeprecated.h
 )
 
@@ -165,7 +160,6 @@ vtk_module_link(ParaView::pqWidgets
     Qt5::Widgets
   PRIVATE
     Qt5::Network)
-vtk_module_definitions(ParaView::pqWidgets PRIVATE QT_NO_KEYWORDS)
 
 if (APPLE)
   vtk_module_link(ParaView::pqWidgets

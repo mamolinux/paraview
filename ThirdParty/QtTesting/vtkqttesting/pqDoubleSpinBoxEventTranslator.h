@@ -59,7 +59,7 @@ private:
   int Value;
   QObject* CurrentObject;
 
-private Q_SLOTS:
+private slots:
   void onDestroyed(QObject*);
   void onValueChanged(double number);
 };

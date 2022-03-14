@@ -57,7 +57,7 @@ bool pqWidgetEventTranslator::translateEvent(QObject* object, QEvent* event, boo
   {
     case QEvent::ContextMenu:
     {
-      Q_EMIT recordEvent(widget, "contextMenu", "");
+      emit recordEvent(widget, "contextMenu", "");
       break;
     }
     default:

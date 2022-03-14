@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqPythonFileIO_h
-#define pqPythonFileIO_h
+#ifndef pqPythonTextSave_h
+#define pqPythonTextSave_h
 
 #include "pqPythonModule.h"
 
@@ -104,7 +104,7 @@ public:
    */
   bool isDirty() const;
 
-Q_SIGNALS:
+signals:
   /**
    * @brief Signals that the QTextEdit buffer has been erased
    */
@@ -126,7 +126,7 @@ Q_SIGNALS:
    */
   void contentChanged();
 
-public Q_SLOTS:
+public slots:
   /**
    * @brief Change the buffer status to modified
    */
@@ -190,4 +190,4 @@ private:
   QString DefaultSaveDirectory = QDir::homePath();
 };
 
-#endif // pqPythonFileIO_h
+#endif // pqPythonTextSave_h

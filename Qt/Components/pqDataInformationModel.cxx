@@ -247,7 +247,7 @@ public:
 
   bool contains(pqPipelineSource* src)
   {
-    Q_FOREACH (pqSourceInfo info, this->Sources)
+    foreach (pqSourceInfo info, this->Sources)
     {
       if (info.OutputPort->getSource() == src)
       {
@@ -260,7 +260,7 @@ public:
   int indexOf(pqPipelineSource* src)
   {
     int index = 0;
-    Q_FOREACH (pqSourceInfo info, this->Sources)
+    foreach (pqSourceInfo info, this->Sources)
     {
       if (info.OutputPort->getSource() == src)
       {

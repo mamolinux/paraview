@@ -51,7 +51,7 @@ pqServer* PVBlotPluginActions::activeServer()
 //-----------------------------------------------------------------------------
 QWidget* PVBlotPluginActions::mainWindow()
 {
-  Q_FOREACH (QWidget* topWidget, QApplication::topLevelWidgets())
+  foreach (QWidget* topWidget, QApplication::topLevelWidgets())
   {
     if (qobject_cast<QMainWindow*>(topWidget))
       return topWidget;

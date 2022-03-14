@@ -116,7 +116,7 @@ pqSpreadSheetView::pqSpreadSheetView(const QString& group, const QString& name,
 
   this->onFontSizeChanged();
 
-  Q_FOREACH (pqRepresentation* rep, this->getRepresentations())
+  foreach (pqRepresentation* rep, this->getRepresentations())
   {
     this->onAddRepresentation(rep);
   }

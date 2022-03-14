@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
 
-#ifndef pqSingleLogViewerWidget_h
-#define pqSingleLogViewerWidget_h
+#ifndef pqSingleLogViewWidget_h
+#define pqSingleLogViewWidget_h
 
 #include "pqComponentsModule.h"
 #include "pqLogViewerWidget.h"
@@ -86,4 +86,4 @@ private:
   int Rank;
 };
 
-#endif // pqSingleLogViewerWidget_h
+#endif // pqSingleLogViewWidget_h

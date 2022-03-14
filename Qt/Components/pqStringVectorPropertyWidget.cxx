@@ -64,6 +64,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqTreeView.h"
 #include "pqTreeViewSelectionHelper.h"
 #include "pqTreeWidget.h"
+#include "vtkPVConfig.h"
 
 #include <QComboBox>
 #include <QDebug>
@@ -98,7 +99,6 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
 
   bool multiline_text = false;
   bool python = false;
-  bool showLabel = false;
   QString placeholderText;
   if (hints)
   {
@@ -118,7 +118,6 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
       placeholderText = phtElement->GetCharacterData();
       placeholderText = placeholderText.trimmed();
     }
-    showLabel = (hints->FindNestedElementByName("ShowLabel") != nullptr);
   }
 
   // find the domain(s)
@@ -212,7 +211,7 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
     new pqTreeViewSelectionHelper(selectorWidget);
 
     // hide widget label
-    this->setShowLabel(showLabel);
+    this->setShowLabel(false);
 
     vbox->addWidget(selectorWidget);
 
@@ -250,7 +249,7 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
     this->setChangeAvailableAsChangeFinished(true);
 
     // hide widget label
-    this->setShowLabel(showLabel);
+    setShowLabel(false);
 
     vbox->addWidget(selectorWidget);
 
@@ -330,7 +329,7 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
     {
       vbox->addWidget(textEdit);
     }
-    this->setShowLabel(showLabel);
+    this->setShowLabel(false);
   }
   else if (enumerationDomain)
   {
@@ -361,7 +360,7 @@ pqStringVectorPropertyWidget::pqStringVectorPropertyWidget(
       this->addPropertyLink(widget, "scalars", SIGNAL(scalarsChanged()), smProperty);
       this->setChangeAvailableAsChangeFinished(true);
       vbox->addWidget(widget);
-      this->setShowLabel(showLabel);
+      this->setShowLabel(false);
     }
     else
     {

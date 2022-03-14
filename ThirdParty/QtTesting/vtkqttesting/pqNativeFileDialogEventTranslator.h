@@ -58,7 +58,7 @@ public:
 
   void record(const QString& command, const QString& args);
 
-protected Q_SLOTS:
+protected slots:
   void start();
   void stop();
 

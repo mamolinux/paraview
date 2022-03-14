@@ -53,9 +53,10 @@ public:
   ~pqServerConfiguration();
 
   /**
-   * Create a server configuration with the provided xml.
+   * Create a server configuration with the provided xml and timeout.
+   * the timeout is in seconds, 0 means no retry and -1 means infinite retries.
    */
-  pqServerConfiguration(vtkPVXMLElement* xml);
+  pqServerConfiguration(vtkPVXMLElement* xml, int connectionTimeout = 60);
 
   /**
    * Get/Set whether the configuration is mutable. This variable is not
@@ -103,7 +104,6 @@ public:
   /**
    * Get/Set the timeout in seconds that will be used when connecting
    * 0 means no retry and -1 means infinite retries.
-   * If not set in the XML, default is 60.
    */
   int connectionTimeout() const;
   void setConnectionTimeout(int connectionTimeout);
@@ -125,29 +125,23 @@ public:
   StartupType startupType() const;
 
   /**
-   * If startupType() == COMMAND, then this method can be used to obtain
-   * the command for the startup, from the client side.
-   * Note that this does not include any information options etc.
-   * that may be specified in the startup.
-   * This is the full command to be executed on the client,
-   * which includes xterm, ssh...
-   * This also recovers processWait and delay attributes.
-   * processWait is the amount of time to wait for the process to start in seconds.
-   * delay is the amount of time wait for the process to finish, -1 means infinite wait.
+   * If startupType() == COMMAND, then this method can be used to obtain the
+   * command for the startup, from the client side.
+   * Note that this does not include any information options etc. that may be
+   * specified in the startup.
+   * This is the full command to be executed on the client, which includes
+   * xterm, ssh...
    */
-  QString command(double& processWait, double& delay) const;
+  QString command(double& timeout, double& delay) const;
 
   /**
-   * If startupType() == COMMAND, then this method can be used to obtain
-   * the command for the startup, on the remote server,
-   * contained in the exec attributes.
-   * Note that this does not include any information options etc.
-   * that may be specified in the startup.
-   * This also recovers processWait and delay attributes.
-   * processWait is the amount of time to wait for the process to start in seconds.
-   * delay is the amount of time wait for the process to finish, -1 means infinite wait.
+   * If startupType() == COMMAND, then this method can be used to obtain the
+   * command for the startup, on the remote server, contained in the exec
+   * attributes.
+   * Note that this does not include any information options etc. that may be
+   * specified in the startup. This also recovers timeout and delay attributes.
    */
-  QString execCommand(double& processWait, double& delay) const;
+  QString execCommand(double& timeout, double& delay) const;
 
   /**
    * changes the startup type to manual.
@@ -157,7 +151,7 @@ public:
   /**
    * changes the startup type to command.
    */
-  void setStartupToCommand(double processWait, double delay, const QString& command);
+  void setStartupToCommand(double timeout, double delay, const QString& command);
 
   /**
    * serialize to a string.
@@ -204,8 +198,9 @@ protected:
   static QString lookForCommand(QString command);
 
 private:
-  void constructor(vtkPVXMLElement*);
+  void constructor(vtkPVXMLElement*, int connectionTimeout = 60);
   bool Mutable;
+  int ConnectionTimeout;
   vtkSmartPointer<vtkPVXMLElement> XML;
   bool PortForwarding;
   bool SSHCommand;

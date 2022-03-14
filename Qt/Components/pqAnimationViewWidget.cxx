@@ -75,6 +75,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqUndoStack.h"
 
 #include "vtkCamera.h"
+#include "vtkPVConfig.h"
 #include "vtkPVGeneralSettings.h"
 #include "vtkSMProperty.h"
 #include "vtkSMPropertyHelper.h"
@@ -492,7 +493,7 @@ void pqAnimationViewWidget::onSceneCuesChanged()
   pqInternal::TrackMapType::iterator iter;
 
   // add new tracks
-  Q_FOREACH (pqAnimationCue* cue, cues)
+  foreach (pqAnimationCue* cue, cues)
   {
     if (cue == nullptr)
     {
@@ -823,7 +824,7 @@ void pqAnimationViewWidget::updatePlayMode()
       SIGNAL(editingFinished()), this->Internal->Scene->getProxy(),
       this->Internal->Scene->getProxy()->GetProperty("NumberOfFrames"));
     this->Internal->Stride->setText(QString::number(this->Internal->SequenceStrideCache));
-    Q_EMIT this->Internal->Stride->editingFinished();
+    emit this->Internal->Stride->editingFinished();
   }
   else if (mode == "Snap To TimeSteps")
   {
@@ -848,7 +849,7 @@ void pqAnimationViewWidget::updatePlayMode()
     this->Internal->EndTime->setEnabled(false);
 
     this->Internal->Stride->setText(QString::number(this->Internal->TimestepStrideCache));
-    Q_EMIT this->Internal->Stride->editingFinished();
+    emit this->Internal->Stride->editingFinished();
   }
   else
   {
@@ -999,7 +1000,7 @@ void pqAnimationViewWidget::createTrack()
   }
 
   // check that we don't already have one
-  Q_FOREACH (pqAnimationCue* cue, this->Internal->TrackMap.keys())
+  foreach (pqAnimationCue* cue, this->Internal->TrackMap.keys())
   {
     if (cue->getAnimatedProxy() == nullptr)
     {

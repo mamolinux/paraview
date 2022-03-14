@@ -48,7 +48,7 @@ public:
   {
   }
 
-protected Q_SLOTS:
+protected slots:
   void onTriggered() override
   {
     pqPythonScriptEditor* pyEditor = pqPythonScriptEditor::getUniqueInstance();

@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqConsoleWidget_h
-#define pqConsoleWidget_h
+#ifndef _pqConsoleWidget_h
+#define _pqConsoleWidget_h
 
 #include "pqWidgetsModule.h"
 
@@ -162,4 +162,4 @@ public:
   virtual void updateCompletionModel(const QString& str) = 0;
 };
 
-#endif // !pqConsoleWidget_h
+#endif // !_pqConsoleWidget_h

@@ -67,7 +67,7 @@ public:
   {
     QList<T> list;
     QObjectList objList = this->interfaces();
-    Q_FOREACH (QObject* object, objList)
+    foreach (QObject* object, objList)
     {
       if (object && qobject_cast<T>(object))
       {

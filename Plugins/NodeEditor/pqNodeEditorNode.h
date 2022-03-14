@@ -24,40 +24,22 @@
 
 #include <QGraphicsItem>
 
-class pqNodeEditorLabel;
-class pqNodeEditorPort;
-class pqPipelineSource;
 class pqProxy;
 class pqProxyWidget;
 class pqView;
+class pqPipelineSource;
 class QGraphicsScene;
-class QGraphicsSceneMous;
+class QGraphicsSceneMouseEvent;
+
+class pqNodeEditorPort;
 
 /**
- * Every instance of this class corresponds to a node representing either a source,
- * a filter or a render view. They have severals input and output pqNodeEditorPort,
- * allowing them to connect to each other.
+ * Every instance of this class corresponds to a node representing either a source, a filter
+ * or a render view. They have severals input and output pqNodeEditorPort, allowing them
+ * to connect to each other.
  *
- * See below for an ASCII art of the coordinate system for this item (useful to
- * understand how are implemented @c paint and @c boundingRect functions for example).
- * `X` is the position (0,0), `═` signs are the border, `O` is the position of a port.
- *
- * ╔═══════════════╗
- * ║X-------------+║
- * ║| (headline)  |║   <- PORT_PADDING y dimension |
- * ║O    Label    O║   <- PORT_HEIGHT  y dimension | <= sum := pqNodeEditorNode::headlineHeight
- * ║|             |║   <- PORT_PADDING y dimension |
- * ║+-------------+║
- * ║|             |║
- * ║|  Properties |║
- * ║|    Panel    |║
- * ║|             |║
- * ║+-------------+║
- * ╚═══════════════╝
- *
- * @sa
- * pqNodeEditorPort
- * pqProxyWidget
+ * See :
+ * @sa pqNodeEditorPort
  */
 class pqNodeEditorNode
   : public QObject
@@ -70,7 +52,7 @@ public:
   /**
    * Enum for the verbosity style of the nodes in the node editor scene.
    * EMPTY : no properties displayed
-   * NORMAL : default properties displayed
+   * SIMPLE : default properties displayed
    * ADVANCED : default and advanced properties displayed
    */
   enum class Verbosity : int
@@ -151,9 +133,14 @@ public:
   pqProxyWidget* getProxyProperties() { return this->proxyProperties; }
 
   /**
-   *  Get the label of the node.
+   *  Get widget container of the node.
    */
-  pqNodeEditorLabel* getLabel() { return this->label; }
+  QGraphicsTextItem* getLabel() { return this->label; }
+
+  /**
+   *  Update the size of the node to fit its contents.
+   */
+  int updateSize();
 
   //@{
   /**
@@ -196,7 +183,7 @@ public:
    */
   QRectF boundingRect() const override;
 
-Q_SIGNALS:
+signals:
   void nodeResized();
   void nodeMoved();
 
@@ -204,11 +191,6 @@ protected:
   QVariant itemChange(GraphicsItemChange change, const QVariant& value) override;
 
   void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;
-
-  /**
-   *  Update the size of the node to fit its contents.
-   */
-  int updateSize();
 
 private:
   /**
@@ -219,9 +201,9 @@ private:
 
   QGraphicsScene* scene;
   pqProxy* proxy;
-  pqProxyWidget* proxyProperties;
+  pqProxyWidget* proxyProperties = nullptr;
   QWidget* widgetContainer;
-  pqNodeEditorLabel* label;
+  QGraphicsTextItem* label;
 
   std::vector<pqNodeEditorPort*> iPorts;
   std::vector<pqNodeEditorPort*> oPorts;
@@ -230,10 +212,11 @@ private:
   BackgroundStyle backgroundStyle{ BackgroundStyle::NORMAL };
   Verbosity verbosity{ Verbosity::EMPTY };
 
-  // Height of the headline of the node.
-  // Should be computed in the constructor and never assigned again.
-  int headlineHeight{ 0 };
-  int labelHeight{ 0 };
+  int labelHeight{ 30 };
+  int portContainerHeight{ 0 };
+
+  int widgetContainerHeight{ 0 };
+  int widgetContainerWidth{ 0 };
 
   /**
    * Static property that controls the verbosity of nodes upon creation.

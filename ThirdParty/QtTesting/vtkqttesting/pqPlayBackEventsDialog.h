@@ -56,7 +56,7 @@ public:
     pqEventPlayer& Player, pqEventDispatcher& Source, pqTestUtility* TestUtility, QWidget* Parent);
   ~pqPlayBackEventsDialog() override;
 
-private Q_SLOTS:
+private slots:
   void onEventAboutToBePlayed(const QString&, const QString&, const QString&);
   void loadFiles();
   void insertFiles();
@@ -68,7 +68,7 @@ private Q_SLOTS:
   void onStopped();
   void onModal(bool value);
 
-public Q_SLOTS:
+public slots:
   void done(int) override;
   void updateUi();
 

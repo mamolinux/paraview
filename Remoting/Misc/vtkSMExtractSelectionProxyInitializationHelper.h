@@ -46,4 +46,4 @@ private:
   void operator=(const vtkSMExtractSelectionProxyInitializationHelper&) = delete;
 };
 
-#endif // vtkSMExtractSelectionProxyInitializationHelper_h
+#endif // vtkSMExtractSelectionProxyInitializationHelper

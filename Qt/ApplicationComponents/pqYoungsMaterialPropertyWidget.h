@@ -93,7 +93,7 @@ protected:
    */
   QStandardItem* currentItem();
 
-protected Q_SLOTS:
+protected slots:
   /**
    * Called when the ordering array is changed
    */

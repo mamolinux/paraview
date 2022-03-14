@@ -121,7 +121,7 @@ void removePlaceHolderIfNeeded(QWidget* widget)
 }
 void addActionToWidgets(QAction* action, QList<QPointer<QWidget>>& widgets)
 {
-  Q_FOREACH (QWidget* widget, widgets)
+  foreach (QWidget* widget, widgets)
   {
     removePlaceHolderIfNeeded(widget);
     if (widget)
@@ -132,7 +132,7 @@ void addActionToWidgets(QAction* action, QList<QPointer<QWidget>>& widgets)
 }
 void removeActionFromWidgets(QAction* action, QList<QPointer<QWidget>>& widgets)
 {
-  Q_FOREACH (QWidget* widget, widgets)
+  foreach (QWidget* widget, widgets)
   {
     if (widget)
     {
@@ -251,21 +251,21 @@ void pqPythonMacroSupervisor::updateMacroList()
 void pqPythonMacroSupervisor::resetActions()
 {
   // Delete RUN
-  Q_FOREACH (QAction* action, this->Internal->RunActionMap.values())
+  foreach (QAction* action, this->Internal->RunActionMap.values())
   {
     removeActionFromWidgets(action, this->Internal->RunWidgetContainers);
     delete action;
   }
   this->Internal->RunActionMap.clear();
   // Delete EDIT
-  Q_FOREACH (QAction* action, this->Internal->EditActionMap.values())
+  foreach (QAction* action, this->Internal->EditActionMap.values())
   {
     removeActionFromWidgets(action, this->Internal->EditWidgetContainers);
     delete action;
   }
   this->Internal->EditActionMap.clear();
   // Delete DELETE
-  Q_FOREACH (QAction* action, this->Internal->DeleteActionMap.values())
+  foreach (QAction* action, this->Internal->DeleteActionMap.values())
   {
     removeActionFromWidgets(action, this->Internal->DeleteWidgetContainers);
     delete action;
@@ -384,7 +384,7 @@ void pqPythonMacroSupervisor::onDeleteMacroTriggered()
       listOfMacroToDelete.append(filename);
     }
   }
-  Q_FOREACH (QString fileName, listOfMacroToDelete)
+  foreach (QString fileName, listOfMacroToDelete)
   {
     pqPythonMacroSupervisor::removeStoredMacro(fileName);
     pqPythonMacroSupervisor::removeMacro(fileName);
@@ -432,7 +432,7 @@ QStringList pqPythonMacroSupervisor::getMacrosFilePaths()
     macroDirs << macroPathDirs;
   }
 
-  Q_FOREACH (QString dirPath, macroDirs)
+  foreach (QString dirPath, macroDirs)
   {
     if (QFile::exists(dirPath))
     {

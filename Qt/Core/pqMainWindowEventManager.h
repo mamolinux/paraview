@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqMainWindowEventManager_h
-#define pqMainWindowEventManager_h
+#ifndef _pqMainWindowEventManager_h
+#define _pqMainWindowEventManager_h
 
 #include "pqCoreModule.h"
 #include <QObject>

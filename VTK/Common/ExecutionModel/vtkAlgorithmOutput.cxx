@@ -50,13 +50,13 @@ void vtkAlgorithmOutput::SetIndex(int index)
 }
 
 //------------------------------------------------------------------------------
-int vtkAlgorithmOutput::GetIndex() const
+int vtkAlgorithmOutput::GetIndex()
 {
   return this->Index;
 }
 
 //------------------------------------------------------------------------------
-vtkAlgorithm* vtkAlgorithmOutput::GetProducer() const
+vtkAlgorithm* vtkAlgorithmOutput::GetProducer()
 {
   return this->Producer;
 }

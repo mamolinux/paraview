@@ -43,8 +43,6 @@ public:
    */
   pqNodeEditorView(QGraphicsScene* scene, QWidget* parent = nullptr);
 
-  void triggerDeleteAction() const;
-
   virtual ~pqNodeEditorView() = default;
 
 protected:
@@ -52,7 +50,7 @@ protected:
   void keyReleaseEvent(QKeyEvent* event);
 
 private:
-  QAction* deleteAction;
+  QAction* deleteAction{ nullptr };
 };
 
 #endif // pqNodeEditorView_h

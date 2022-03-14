@@ -55,6 +55,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "pqTimeKeeper.h"
 #include "pqTimer.h"
 #include "pqUndoStack.h"
+#include "vtkPVConfig.h"
 #include "vtkProcessModule.h"
 #include "vtkRemotingCoreConfiguration.h"
 #include "vtkSMPluginManager.h"
@@ -140,7 +141,7 @@ void pqCommandLineOptionsBehavior::processServerConnection()
   if (!serverResourceName.isEmpty())
   {
     if (!pqServerConnectReaction::connectToServerUsingConfigurationName(
-          qPrintable(serverResourceName), false))
+          qPrintable(serverResourceName)))
     {
       qCritical() << "Could not connect to requested server \"" << serverResourceName
                   << "\". Creating default builtin connection.";
@@ -154,14 +155,14 @@ void pqCommandLineOptionsBehavior::processServerConnection()
       const QStringList urls = serverURL.split(QRegExp("\\|"), PV_QT_SKIP_EMPTY_PARTS);
       for (const QString& url : urls)
       {
-        if (!pqServerConnectReaction::connectToServer(pqServerResource(url), false))
+        if (!pqServerConnectReaction::connectToServer(pqServerResource(url)))
         {
           qCritical() << "Could not connect to requested server \"" << url
                       << "\". Creating default builtin connection.";
         }
       }
     }
-    else if (!pqServerConnectReaction::connectToServer(pqServerResource(serverURL), false))
+    else if (!pqServerConnectReaction::connectToServer(pqServerResource(serverURL)))
     {
       qCritical() << "Could not connect to requested server \"" << serverURL
                   << "\". Creating default builtin connection.";
@@ -171,7 +172,7 @@ void pqCommandLineOptionsBehavior::processServerConnection()
   // Connect to builtin, if none present.
   if (pqActiveObjects::instance().activeServer() == nullptr)
   {
-    pqServerConnectReaction::connectToServer(pqServerResource("builtin:"), false);
+    pqServerConnectReaction::connectToServer(pqServerResource("builtin:"));
   }
 
   // Now we are assured that some default server connection has been made
@@ -206,7 +207,7 @@ void pqCommandLineOptionsBehavior::processData()
     }
     QList<QStringList> files = dialog.getAllSelectedFiles();
     QStringList file;
-    Q_FOREACH (file, files)
+    foreach (file, files)
     {
       if (pqLoadDataReaction::loadData(file) == nullptr)
       {

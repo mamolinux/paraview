@@ -35,8 +35,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vtkNew.h"
 #include "vtkObject.h"
 
-#include <condition_variable>
-#include <mutex>
+class vtkConditionVariable;
+class vtkMutexLock;
+
 #include <queue>
 
 #define BUTTON_EVENT 1
@@ -99,7 +100,7 @@ private:
   void operator=(const vtkVRQueue&) = delete;
 
   std::queue<vtkVREvent> Queue;
-  mutable std::mutex Mutex;
-  std::condition_variable_any CondVar;
+  mutable vtkNew<vtkMutexLock> Mutex;
+  vtkNew<vtkConditionVariable> CondVar;
 };
 #endif // vtkVRQueue_h

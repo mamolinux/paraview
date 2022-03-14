@@ -71,8 +71,7 @@ vtkTCPNetworkAccessManager::~vtkTCPNetworkAccessManager()
 }
 
 //----------------------------------------------------------------------------
-vtkMultiProcessController* vtkTCPNetworkAccessManager::NewConnection(
-  const char* url, vtkNetworkAccessManager::ConnectionResult& result)
+vtkMultiProcessController* vtkTCPNetworkAccessManager::NewConnection(const char* url)
 {
   vtksys::RegularExpression re_connect("^tcp://([^:]+)?:([0-9]+)\\?\?((&?[a-zA-Z0-9%]+=[^&]+)*)");
   vtksys::RegularExpression key_val("([a-zA-Z0-9%]+)=([^&]+)");
@@ -110,14 +109,17 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::NewConnection(
 
     this->WrongConnectID = false;
 
-    if (parameters["listen"] == "true")
+    if (parameters["listen"] == "true" && parameters["multiple"] == "true")
     {
-      return this->WaitForConnection(port, !(parameters["multiple"] == "true"), handshake,
-        parameters["nonblocking"] == "true", result);
+      return this->WaitForConnection(port, false, handshake, parameters["nonblocking"] == "true");
+    }
+    else if (parameters["listen"] == "true")
+    {
+      return this->WaitForConnection(port, true, handshake, parameters["nonblocking"] == "true");
     }
     else
     {
-      return this->ConnectToRemote(hostname.c_str(), port, handshake, timeout_in_seconds, result);
+      return this->ConnectToRemote(hostname.c_str(), port, handshake, timeout_in_seconds);
     }
   }
   else
@@ -125,7 +127,6 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::NewConnection(
     vtkErrorMacro("Malformed URL: " << (url ? url : "(empty)"));
   }
 
-  result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_FAILURE;
   return nullptr;
 }
 
@@ -365,9 +366,8 @@ void vtkTCPNetworkAccessManager::PrintHandshakeError(int errorcode, bool server_
 }
 
 //----------------------------------------------------------------------------
-vtkMultiProcessController* vtkTCPNetworkAccessManager::ConnectToRemote(const char* hostname,
-  int port, const char* handshake, int timeout_in_seconds,
-  vtkNetworkAccessManager::ConnectionResult& result)
+vtkMultiProcessController* vtkTCPNetworkAccessManager::ConnectToRemote(
+  const char* hostname, int port, const char* handshake, int timeout_in_seconds)
 {
 
   // Create client socket.
@@ -377,19 +377,8 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::ConnectToRemote(const cha
   vtkSmartPointer<vtkClientSocket> cs = vtkSmartPointer<vtkClientSocket>::New();
   vtkSmartPointer<vtkTimerLog> timer = vtkSmartPointer<vtkTimerLog>::New();
   timer->StartTimer();
-
-  this->AbortPendingConnectionFlag = false;
   while (1)
   {
-    double progress = 0.5;
-    this->InvokeEvent(vtkCommand::ProgressEvent, &progress);
-    if (this->AbortPendingConnectionFlag)
-    {
-      vtkErrorMacro(<< "Connect aborted.");
-      result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_ABORT;
-      return nullptr;
-    }
-
     if (cs->ConnectToServer(hostname, port) != -1)
     {
       break;
@@ -400,7 +389,6 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::ConnectToRemote(const cha
       if (timeout_in_seconds == 0 || timer->GetElapsedTime() > timeout_in_seconds)
       {
         vtkErrorMacro(<< "Connect timeout.");
-        result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_TIMEOUT;
         return nullptr;
       }
       vtkWarningMacro(<< "Connect failed. Retrying for "
@@ -408,7 +396,7 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::ConnectToRemote(const cha
     }
     else
     {
-      vtkWarningMacro("Connect failed. Retrying.");
+      vtkWarningMacro("Connect failed.  Retrying.");
     }
     vtksys::SystemTools::Delay(1000);
   }
@@ -428,17 +416,15 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::ConnectToRemote(const cha
     // handshake failed, must be bogus client, continue waiting (unless
     // this->AbortPendingConnectionFlag == true).
     this->PrintHandshakeError(errorcode, false);
-    result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_HANDSHAKE_ERROR;
     return nullptr;
   }
   this->Internals->Controllers.push_back(controller);
-  result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_SUCCESS;
   return controller;
 }
 
 //----------------------------------------------------------------------------
-vtkMultiProcessController* vtkTCPNetworkAccessManager::WaitForConnection(int port, bool once,
-  const char* handshake, bool nonblocking, vtkNetworkAccessManager::ConnectionResult& result)
+vtkMultiProcessController* vtkTCPNetworkAccessManager::WaitForConnection(
+  int port, bool once, const char* handshake, bool nonblocking)
 {
   vtkServerSocket* server_socket = nullptr;
   if (this->Internals->ServerSockets.find(port) != this->Internals->ServerSockets.end())
@@ -452,7 +438,6 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::WaitForConnection(int por
     {
       vtkErrorMacro("Failed to set up server socket.");
       server_socket->Delete();
-      result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_FAILURE;
       return nullptr;
     }
     this->Internals->ServerSockets[port] = server_socket;
@@ -488,7 +473,6 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::WaitForConnection(int por
     }
     if (!client_socket)
     {
-      result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_FAILURE;
       return nullptr;
     }
 
@@ -503,7 +487,6 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::WaitForConnection(int por
     {
       controller->Delete();
       controller = nullptr;
-      result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_HANDSHAKE_ERROR;
       this->PrintHandshakeError(errorcode, true);
       if (!once)
       {
@@ -515,11 +498,6 @@ vtkMultiProcessController* vtkTCPNetworkAccessManager::WaitForConnection(int por
   if (controller)
   {
     this->Internals->Controllers.push_back(controller);
-    result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_SUCCESS;
-  }
-  else if (this->AbortPendingConnectionFlag)
-  {
-    result = vtkNetworkAccessManager::ConnectionResult::CONNECTION_ABORT;
   }
 
   if (once)

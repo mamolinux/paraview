@@ -15,6 +15,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "pvpython.h" // Include this first.
 
 #include "vtkOutputWindow.h"
+#include "vtkPVConfig.h" // Required to get build options for paraview
 #include "vtkProcessModule.h"
 
 int main(int argc, char* argv[])

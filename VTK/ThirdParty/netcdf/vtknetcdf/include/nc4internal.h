@@ -97,8 +97,9 @@ typedef enum {NCNAT, NCVAR, NCDIM, NCATT, NCTYP, NCFLD, NCGRP, NCFIL} NC_SORT;
 #define NC4_DATA_SET(nc,data) ((nc)->dispatchdata = (void *)(data))
 
 /* Reserved attribute flags: must be powers of 2. */
-/** Hidden attributes; immutable and unreadable thru API. */
-#define HIDDENATTRFLAG 1
+/** Hidden dimscale-related, per-variable attributes; immutable and
+ * unreadable thru API. */
+#define DIMSCALEFLAG 1
 
 /** Readonly global attributes; readable, but immutable thru the
  * API. */
@@ -460,7 +461,5 @@ extern const NC_reservedatt* NC_findreserved(const char* name);
 #define NC_ATT_FORMAT "_Format"
 #define NC_ATT_DIMID_NAME "_Netcdf4Dimid"
 #define NC_ATT_NC3_STRICT_NAME "_nc3_strict"
-#define NC_XARRAY_DIMS "_ARRAY_DIMENSIONS"
-#define NC_NCZARR_ATTR "_NCZARR_ATTR"
 
 #endif /* _NC4INTERNAL_ */

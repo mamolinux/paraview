@@ -23,10 +23,10 @@
 #ifndef vtkProcessModule_h
 #define vtkProcessModule_h
 
+#include "vtkLegacy.h" // needed for vtkLegacy
 #include "vtkObject.h"
-#include "vtkParaViewDeprecation.h" // for PARAVIEW_DEPRECATED_IN_5_10_0
-#include "vtkRemotingCoreModule.h"  //needed for exports
-#include "vtkSmartPointer.h"        // needed for vtkSmartPointer.
+#include "vtkRemotingCoreModule.h" //needed for exports
+#include "vtkSmartPointer.h"       // needed for vtkSmartPointer.
 
 #include <string> // for std::string
 
@@ -34,9 +34,12 @@ class vtkInformation;
 class vtkMultiProcessController;
 class vtkNetworkAccessManager;
 class vtkProcessModuleInternals;
-class vtkPVOptions;
 class vtkSession;
 class vtkSessionIterator;
+
+#if !defined(VTK_LEGACY_REMOVE)
+class vtkPVOptions;
+#endif
 
 class VTKREMOTINGCORE_EXPORT vtkProcessModule : public vtkObject
 {
@@ -198,10 +201,8 @@ public:
    * vtkCLIOptions for command line parsing and various configuration e.g
    * vtkProcessModuleConfiguration, vtkRemotingCoreConfiguration, etc.
    */
-  PARAVIEW_DEPRECATED_IN_5_10_0("Replaced by `vtkCLIOptions` APIs")
-  vtkPVOptions* GetOptions();
-  PARAVIEW_DEPRECATED_IN_5_10_0("Replaced by `vtkCLIOptions` APIs")
-  void SetOptions(vtkPVOptions*);
+  VTK_LEGACY(vtkPVOptions* GetOptions());
+  VTK_LEGACY(void SetOptions(vtkPVOptions*));
   //@}
 
   //********** ACCESSORS FOR VARIOUS HELPERS *****************************
@@ -364,7 +365,9 @@ private:
   static int DefaultMinimumGhostLevelsToRequestForStructuredPipelines;
   static int DefaultMinimumGhostLevelsToRequestForUnstructuredPipelines;
 
+#if !defined(VTK_LEGACY_REMOVE)
   vtkPVOptions* Options;
+#endif
 };
 
 #endif // vtkProcessModule_h

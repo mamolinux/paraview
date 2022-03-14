@@ -158,14 +158,14 @@ void pqEventPlayer::playEvent(
 void pqEventPlayer::playEvent(const QString& objectString, const QString& command,
   const QString& arguments, int eventType, bool& error)
 {
-  Q_EMIT this->eventAboutToBePlayed(objectString, command, arguments);
+  emit this->eventAboutToBePlayed(objectString, command, arguments);
   // If we can't find an object with the right name, we're done ...
   QObject* const object = pqObjectNaming::GetObject(objectString);
 
   // Scroll bar depends on monitor's resolution
   if (!object && objectString.contains(QString("QScrollBar")))
   {
-    Q_EMIT this->eventPlayed(objectString, command, arguments);
+    emit this->eventPlayed(objectString, command, arguments);
     error = false;
     return;
   }
@@ -174,7 +174,7 @@ void pqEventPlayer::playEvent(const QString& objectString, const QString& comman
   {
     QString errorMsg = pqObjectNaming::lastErrorMessage();
     qCritical() << (errorMsg.toUtf8().data());
-    Q_EMIT this->errorMessage(errorMsg);
+    emit this->errorMessage(errorMsg);
     error = true;
     return;
   }
@@ -209,7 +209,7 @@ void pqEventPlayer::playEvent(const QString& objectString, const QString& comman
     QString errorMessage = QString("Unhandled event %1 object %2\n")
                              .arg(command, object ? object->objectName() : objectString);
     qCritical() << errorMessage;
-    Q_EMIT this->errorMessage(errorMessage);
+    emit this->errorMessage(errorMessage);
     error = true;
     return;
   }
@@ -220,12 +220,12 @@ void pqEventPlayer::playEvent(const QString& objectString, const QString& comman
     QString errorMessage = QString("Event error %1 object %2 with args:%3\n")
                              .arg(command, object ? object->objectName() : objectString, arguments);
     qCritical() << errorMessage;
-    Q_EMIT this->errorMessage(errorMessage);
+    emit this->errorMessage(errorMessage);
     error = true;
     return;
   }
 
   // The event was handled successfully ...
-  Q_EMIT this->eventPlayed(objectString, command, arguments);
+  emit this->eventPlayed(objectString, command, arguments);
   error = false;
 }

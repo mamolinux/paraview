@@ -45,8 +45,8 @@ typedef int vtkMutexType;
 #endif
 
 // Mutex lock that is not a vtkObject.
-
-class VTK_DEPRECATED_IN_9_1_0("Use std::mutex instead.") VTKCOMMONCORE_EXPORT vtkSimpleMutexLock
+VTK_DEPRECATED_IN_9_1_0("Use std::mutex instead.")
+class VTKCOMMONCORE_EXPORT vtkSimpleMutexLock
 {
 public:
   // left public purposely
@@ -76,8 +76,8 @@ private:
   vtkSimpleMutexLock& operator=(const vtkSimpleMutexLock& rhs) = delete;
 };
 
-class VTK_DEPRECATED_IN_9_1_0("Use std::mutex instead.") VTKCOMMONCORE_EXPORT vtkMutexLock
-  : public vtkObject
+VTK_DEPRECATED_IN_9_1_0("Use std::mutex instead.")
+class VTKCOMMONCORE_EXPORT vtkMutexLock : public vtkObject
 {
 public:
   static vtkMutexLock* New();
@@ -117,5 +117,3 @@ inline void vtkMutexLock::Unlock(void)
 }
 
 #endif
-
-// VTK-HeaderTest-Exclude: vtkMutexLock.h

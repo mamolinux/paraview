@@ -134,7 +134,7 @@ public:
   bool recordWithDialog() const;
   /// Set whether a dialog is opened when recording.
   void setRecordWithDialog(bool withDialog);
-public Q_SLOTS:
+public slots:
   bool playTests(const QString& filename);
 
   /// @note Dialog is deleted on close.
@@ -146,7 +146,7 @@ public Q_SLOTS:
 
   void onRecordStopped();
 
-Q_SIGNALS:
+signals:
   void playbackStarted();
   void playbackStopped();
   void playbackStarted(const QString& filename);

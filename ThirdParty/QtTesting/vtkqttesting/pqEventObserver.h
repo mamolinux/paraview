@@ -58,7 +58,7 @@ public:
 public:
   virtual void setStream(QTextStream* stream);
 
-public Q_SLOTS:
+public slots:
   // Slot called when recording an event
   // Event Type can be pqEventTypes::ACTION_EVENT or pqEventType::CHECK_EVENT
   // Widget, Command/Property and Arguments are QString
@@ -66,7 +66,7 @@ public Q_SLOTS:
   virtual void onRecordEvent(const QString& Widget, const QString& Command,
     const QString& Arguments, const int& eventType) = 0;
 
-Q_SIGNALS:
+signals:
   void eventRecorded(
     const QString& Widget, const QString& Command, const QString& Arguments, const int& eventType);
 

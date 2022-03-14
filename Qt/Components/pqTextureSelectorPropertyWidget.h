@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqTextureSelectorPropertyWidget_h
-#define pqTextureSelectorPropertyWidget_h
+#ifndef _pqTextureSelectorPropertyWidget_h
+#define _pqTextureSelectorPropertyWidget_h
 
 #include "pqComponentsModule.h"
 
@@ -68,4 +68,4 @@ private:
   pqView* View = nullptr;
 };
 
-#endif // pqTextureSelectorPropertyWidget_h
+#endif // _pqTextureSelectorPropertyWidget_h

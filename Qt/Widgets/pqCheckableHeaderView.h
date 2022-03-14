@@ -124,4 +124,4 @@ private:
   pqCheckableHeaderViewInternal* Internal;
 };
 
-#endif // pqCheckableHeaderView_h
+#endif //_pqCheckableHeaderView_h

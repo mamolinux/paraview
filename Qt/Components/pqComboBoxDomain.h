@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqComboBoxDomain_h
-#define pqComboBoxDomain_h
+#ifndef pq_ComboBoxDomain_h
+#define pq_ComboBoxDomain_h
 
 #include "pqComponentsModule.h"
 #include <QObject>

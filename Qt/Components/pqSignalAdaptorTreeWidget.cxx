@@ -145,7 +145,7 @@ QTreeWidgetItem* pqSignalAdaptorTreeWidget::appendValue(const QStringList& colum
 QTreeWidgetItem* pqSignalAdaptorTreeWidget::appendValue(const QList<QVariant>& value)
 {
   QStringList strVals;
-  Q_FOREACH (QVariant v, value)
+  foreach (QVariant v, value)
   {
     strVals.push_back(v.toString());
   }

@@ -117,7 +117,7 @@ public:
     }
 
     strings.removeFirst();
-    Q_FOREACH (QString str, strings)
+    foreach (QString str, strings)
     {
       QStringList data = str.split(":");
       this->ExtraData[data[0]] = data[1];

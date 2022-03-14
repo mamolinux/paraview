@@ -410,10 +410,7 @@ public:
 
   vtkIdType Prepare(vtkIdType numInputCells, vtkExtractCells* self)
   {
-    if (numInputCells == 0)
-    {
-      return 0;
-    }
+    assert(numInputCells > 0);
 
     if (self->GetAssumeSortedAndUniqueIds() == false && (self->GetMTime() > this->SortTime))
     {

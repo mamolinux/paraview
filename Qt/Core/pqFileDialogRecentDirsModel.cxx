@@ -70,7 +70,7 @@ pqFileDialogRecentDirsModel::pqFileDialogRecentDirsModel(
   {
     QStringList dirs = settings->value(key).toStringList();
     // ensure that the directories exist.
-    Q_FOREACH (QString dir, dirs)
+    foreach (QString dir, dirs)
     {
       QString temp;
       if (!this->FileDialogModel || this->FileDialogModel->dirExists(dir, temp))

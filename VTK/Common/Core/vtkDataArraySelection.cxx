@@ -22,7 +22,7 @@
 
 vtkStandardNewMacro(vtkDataArraySelection);
 
-class vtkDataArraySelection::vtkInternals
+class vtkDataArraySelectionInternals
 {
 public:
   using ArraySettingPair = std::pair<std::string, bool>;
@@ -43,30 +43,15 @@ public:
 
 //------------------------------------------------------------------------------
 vtkDataArraySelection::vtkDataArraySelection()
-  : Internal(new vtkDataArraySelection::vtkInternals())
-  , UnknownArraySetting(0)
 {
+  this->Internal = new vtkDataArraySelectionInternals;
+  this->UnknownArraySetting = 0;
 }
 
 //------------------------------------------------------------------------------
-vtkDataArraySelection::~vtkDataArraySelection() = default;
-
-//------------------------------------------------------------------------------
-void vtkDataArraySelection::DeepCopy(const vtkDataArraySelection* other)
+vtkDataArraySelection::~vtkDataArraySelection()
 {
-  if (!this->IsEqual(other))
-  {
-    this->UnknownArraySetting = other->UnknownArraySetting;
-    this->Internal->Arrays = other->Internal->Arrays;
-    this->Modified();
-  }
-}
-
-//------------------------------------------------------------------------------
-bool vtkDataArraySelection::IsEqual(const vtkDataArraySelection* other) const
-{
-  return (this->UnknownArraySetting == other->UnknownArraySetting &&
-    this->Internal->Arrays == other->Internal->Arrays);
+  delete this->Internal;
 }
 
 //------------------------------------------------------------------------------
@@ -116,7 +101,7 @@ void vtkDataArraySelection::SetArraySetting(const char* name, int setting)
   }
   else if (name)
   {
-    internal.Arrays.push_back(vtkInternals::ArraySettingPair(name, status));
+    internal.Arrays.push_back(vtkDataArraySelectionInternals::ArraySettingPair(name, status));
     this->Modified();
   }
 }
@@ -275,7 +260,7 @@ int vtkDataArraySelection::AddArray(const char* name, bool state)
   {
     return 0;
   }
-  this->Internal->Arrays.push_back(vtkInternals::ArraySettingPair(name, state));
+  this->Internal->Arrays.push_back(vtkDataArraySelectionInternals::ArraySettingPair(name, state));
   return 1;
 }
 
@@ -315,7 +300,7 @@ void vtkDataArraySelection::SetArraysWithDefault(
   vtkDebugMacro("Settings arrays to given list of " << numArrays << " arrays.");
 
   // Create a new map for this set of arrays.
-  vtkInternals* newInternal = new vtkInternals;
+  vtkDataArraySelectionInternals* newInternal = new vtkDataArraySelectionInternals;
 
   newInternal->Arrays.reserve(numArrays);
 
@@ -330,11 +315,13 @@ void vtkDataArraySelection::SetArraysWithDefault(
     {
       setting = iter->second;
     }
-    newInternal->Arrays.push_back(vtkInternals::ArraySettingPair(names[i], setting));
+    newInternal->Arrays.push_back(
+      vtkDataArraySelectionInternals::ArraySettingPair(names[i], setting));
   }
 
   // Delete the old map and save the new one.
-  this->Internal.reset(newInternal);
+  delete this->Internal;
+  this->Internal = newInternal;
 }
 
 //------------------------------------------------------------------------------

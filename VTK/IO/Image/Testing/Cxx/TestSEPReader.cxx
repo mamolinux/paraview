@@ -34,9 +34,7 @@
 
 int TestSEPReader(int argc, char* argv[])
 {
-  char* fname = vtkTestUtilities::ExpandDataFileName(argc, argv, "Data/small.H");
-  const std::string filename = fname;
-  delete[] fname;
+  const std::string filename = vtkTestUtilities::ExpandDataFileName(argc, argv, "Data/small.H");
 
   vtkNew<vtkSEPReader> SEPReader;
 

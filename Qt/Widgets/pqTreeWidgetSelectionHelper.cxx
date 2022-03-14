@@ -75,7 +75,7 @@ void pqTreeWidgetSelectionHelper::setSelectedItemsCheckState(Qt::CheckState stat
   this->TreeWidget->selectionModel()->select(this->Selection, QItemSelectionModel::ClearAndSelect);
 
   QList<QTreeWidgetItem*> items = this->TreeWidget->selectedItems();
-  Q_FOREACH (QTreeWidgetItem* curitem, items)
+  foreach (QTreeWidgetItem* curitem, items)
   {
     if ((curitem->flags() & Qt::ItemIsUserCheckable) == Qt::ItemIsUserCheckable)
     {

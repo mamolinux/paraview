@@ -13,19 +13,16 @@
 
 =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkConnectivityFilter.h"
 
 #include "vtkCellData.h"
 #include "vtkContourFilter.h"
 #include "vtkDataSetTriangleFilter.h"
 #include "vtkDistributedDataFilter.h"
-#include "vtkGhostCellsGenerator.h"
 #include "vtkIdTypeArray.h"
 #include "vtkMPIController.h"
 #include "vtkPConnectivityFilter.h"
+#include "vtkPUnstructuredGridGhostCellsGenerator.h"
 #include "vtkRemoveGhosts.h"
 #include "vtkStructuredPoints.h"
 #include "vtkStructuredPointsReader.h"
@@ -71,10 +68,10 @@ int RunParallelConnectivity(
   vtkNew<vtkDataSetTriangleFilter> tetrahedralize;
   tetrahedralize->SetInputConnection(contour->GetOutputPort());
 
-  vtkNew<vtkGhostCellsGenerator> ghostCells;
+  vtkNew<vtkPUnstructuredGridGhostCellsGenerator> ghostCells;
   ghostCells->SetController(contr);
   ghostCells->SetBuildIfRequired(false);
-  ghostCells->SetNumberOfGhostLayers(1);
+  ghostCells->SetMinimumNumberOfGhostLevels(1);
   ghostCells->SetInputConnection(tetrahedralize->GetOutputPort());
 
   // Test factory override mechanism instantiated as a vtkPConnectivityFilter.

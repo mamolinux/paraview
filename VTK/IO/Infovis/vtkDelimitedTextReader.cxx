@@ -18,9 +18,6 @@
   the U.S. Government retains certain rights in this software.
 -------------------------------------------------------------------------*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkDelimitedTextReader.h"
 #include "vtkCommand.h"
 #include "vtkDataSetAttributes.h"
@@ -59,7 +56,6 @@
 namespace
 {
 
-// FIXME(#18327): Port away from `vtkUnicodeString`.
 class DelimitedTextIterator : public vtkTextCodec::OutputIterator
 {
 public:
@@ -69,11 +65,11 @@ public:
   typedef value_type* pointer;
   typedef value_type& reference;
 
-  DelimitedTextIterator(vtkIdType max_records, const vtkUnicodeString& record_delimiters,
+  DelimitedTextIterator(const vtkIdType max_records, const vtkUnicodeString& record_delimiters,
     const vtkUnicodeString& field_delimiters, const vtkUnicodeString& string_delimiters,
     const vtkUnicodeString& whitespace, const vtkUnicodeString& escape, bool have_headers,
     bool unicode_array_output, bool merg_cons_delimiters, bool use_string_delimeter,
-    vtkTable* output_table)
+    vtkTable* const output_table)
     : MaxRecords(max_records)
     , MaxRecordIndex(have_headers ? max_records + 1 : max_records)
     , RecordDelimiters(record_delimiters.begin(), record_delimiters.end())

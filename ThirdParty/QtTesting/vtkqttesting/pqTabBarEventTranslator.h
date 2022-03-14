@@ -54,7 +54,7 @@ public:
   using Superclass::translateEvent;
   bool translateEvent(QObject* Object, QEvent* Event, bool& Error) override;
 
-protected Q_SLOTS:
+protected slots:
   void indexChanged(int);
 
 private:

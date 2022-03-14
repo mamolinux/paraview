@@ -16,7 +16,7 @@
 
 #include "vtkDataArray.h"
 #include "vtkDebugLeaks.h"
-#include "vtkLinearTransform.h"
+#include "vtkHomogeneousTransform.h"
 #include "vtkMath.h"
 #include "vtkMatrix4x4.h"
 #include "vtkObjectFactory.h"
@@ -351,10 +351,10 @@ void vtkAbstractTransform::UnRegister(vtkObjectBase* o)
 
 //------------------------------------------------------------------------------
 // A very, very minimal transformation
-class vtkSimpleTransform : public vtkLinearTransform
+class vtkSimpleTransform : public vtkHomogeneousTransform
 {
 public:
-  vtkTypeMacro(vtkSimpleTransform, vtkLinearTransform);
+  vtkTypeMacro(vtkSimpleTransform, vtkHomogeneousTransform);
   static vtkSimpleTransform* New() { VTK_STANDARD_NEW_BODY(vtkSimpleTransform); }
   vtkAbstractTransform* MakeTransform() override { return vtkSimpleTransform::New(); }
   void Inverse() override

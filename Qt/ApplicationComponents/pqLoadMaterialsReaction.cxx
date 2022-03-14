@@ -30,6 +30,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================*/
 #include "pqLoadMaterialsReaction.h"
+#include "vtkPVConfig.h"
 
 #include "pqActiveObjects.h"
 #include "pqCoreUtilities.h"

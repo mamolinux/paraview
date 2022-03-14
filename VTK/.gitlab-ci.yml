@@ -38,73 +38,73 @@ stages:
 
 ## Basic builds
 
-build:fedora34-mpi-renderless:
+build:fedora33-mpi-renderless:
     extends:
-        - .fedora34_mpi_renderless
+        - .fedora33_mpi_renderless
         - .cmake_build_linux
         - .linux_builder_tags
         - .cmake_build_artifacts
         - .run_manually
 
-test:fedora34-mpi-renderless:
+test:fedora33-mpi-renderless:
     extends:
-        - .fedora34_mpi_renderless
+        - .fedora33_mpi_renderless
         - .cmake_test_linux
         - .linux_builder_tags
         - .cmake_test_artifacts
         - .run_automatically
     dependencies:
-        - build:fedora34-mpi-renderless
+        - build:fedora33-mpi-renderless
     needs:
-        - build:fedora34-mpi-renderless
+        - build:fedora33-mpi-renderless
 
-test-ext:vtk:fedora34-mpi-renderless:
+test-ext:vtk:fedora33-mpi-renderless:
     extends:
-        - .fedora34_mpi_renderless_ext_vtk
+        - .fedora33_mpi_renderless_ext_vtk
         - .cmake_test_external_linux
         - .linux_builder_tags
         - .cmake_junit_artifacts
         - .run_automatically
     dependencies:
-        - test:fedora34-mpi-renderless
+        - test:fedora33-mpi-renderless
     needs:
-        - test:fedora34-mpi-renderless
+        - test:fedora33-mpi-renderless
 
-build:fedora34-mpi-offscreen-osmesa-python:
+build:fedora33-mpi-offscreen-osmesa-python:
     extends:
-        - .fedora34_mpi_offscreen_osmesa_python
+        - .fedora33_mpi_offscreen_osmesa_python
         - .cmake_build_linux
         - .linux_builder_tags
         - .cmake_build_artifacts
         - .run_manually
 
-test:fedora34-mpi-offscreen-osmesa-python:
+test:fedora33-mpi-offscreen-osmesa-python:
     extends:
-        - .fedora34_mpi_offscreen_osmesa_python
+        - .fedora33_mpi_offscreen_osmesa_python
         - .cmake_test_linux
         - .linux_qt_builder_tags
         - .cmake_test_artifacts
         - .run_automatically
     dependencies:
-        - build:fedora34-mpi-offscreen-osmesa-python
+        - build:fedora33-mpi-offscreen-osmesa-python
     needs:
-        - build:fedora34-mpi-offscreen-osmesa-python
+        - build:fedora33-mpi-offscreen-osmesa-python
 
-test-ext:vtk:fedora34-mpi-offscreen-osmesa-python:
+test-ext:vtk:fedora33-mpi-offscreen-osmesa-python:
     extends:
-        - .fedora34_mpi_offscreen_osmesa_python_ext_vtk
+        - .fedora33_mpi_offscreen_osmesa_python_ext_vtk
         - .cmake_test_external_linux
         - .linux_qt_builder_tags
         - .cmake_junit_artifacts
         - .run_automatically
     dependencies:
-        - test:fedora34-mpi-offscreen-osmesa-python
+        - test:fedora33-mpi-offscreen-osmesa-python
     needs:
-        - test:fedora34-mpi-offscreen-osmesa-python
+        - test:fedora33-mpi-offscreen-osmesa-python
 
-# build:fedora34-java-mpi-qt-tbb:
+# build:fedora33-java-mpi-qt-tbb:
 #     extends:
-#         - .fedora34_java_mpi_qt_tbb
+#         - .fedora33_java_mpi_qt_tbb
 #         - .cmake_build_linux
 #         - .linux_qt_builder_tags
 #         - .cmake_build_artifacts
@@ -112,54 +112,54 @@ test-ext:vtk:fedora34-mpi-offscreen-osmesa-python:
 #     # The Java build extends the build time considerably.
 #     timeout: 2 hours
 
-# test:fedora34-java-mpi-qt-tbb:
+# test:fedora33-java-mpi-qt-tbb:
 #     extends:
-#         - .fedora34_java_mpi_qt_tbb
+#         - .fedora33_java_mpi_qt_tbb
 #         - .cmake_test_linux
 #         - .linux_qt_tester_tags
 #         - .cmake_test_artifacts
 #         - .run_automatically
 #     dependencies:
-#         - build:fedora34-java-mpi-qt-tbb
+#         - build:fedora33-java-mpi-qt-tbb
 #     needs:
-#         - build:fedora34-java-mpi-qt-tbb
+#         - build:fedora33-java-mpi-qt-tbb
 
-build:fedora34-mpi-python-qt-tbb:
+build:fedora33-mpi-python-qt-tbb:
     extends:
-        - .fedora34_mpi_python_qt_tbb
+        - .fedora33_mpi_python_qt_tbb
         - .cmake_build_linux
         - .linux_qt_builder_tags
         - .cmake_build_artifacts
         - .run_manually
     timeout: 90 minutes
 
-test:fedora34-mpi-python-qt-tbb:
+test:fedora33-mpi-python-qt-tbb:
     extends:
-        - .fedora34_mpi_python_qt_tbb
+        - .fedora33_mpi_python_qt_tbb
         - .cmake_test_linux
         - .linux_qt_tester_tags
         - .cmake_test_artifacts
         - .run_automatically
     dependencies:
-        - build:fedora34-mpi-python-qt-tbb
+        - build:fedora33-mpi-python-qt-tbb
     needs:
-        - build:fedora34-mpi-python-qt-tbb
+        - build:fedora33-mpi-python-qt-tbb
 
-test-ext:vtk:fedora34-mpi-python-qt-tbb:
+test-ext:vtk:fedora33-mpi-python-qt-tbb:
     extends:
-        - .fedora34_mpi_python_qt_tbb_ext_vtk
+        - .fedora33_mpi_python_qt_tbb_ext_vtk
         - .cmake_test_external_linux
         - .linux_qt_tester_tags
         - .cmake_junit_artifacts
         - .run_automatically
     dependencies:
-        - test:fedora34-mpi-python-qt-tbb
+        - test:fedora33-mpi-python-qt-tbb
     needs:
-        - test:fedora34-mpi-python-qt-tbb
+        - test:fedora33-mpi-python-qt-tbb
 
-test:fedora34-mpi-python-qt-stdthread:
+test:fedora33-mpi-python-qt-stdthread:
     extends:
-        - .fedora34_mpi_python_qt_stdthread
+        - .fedora33_mpi_python_qt_stdthread
         - .smp_backend_stdthread_env_variable
         - .ctest_new_cdash_submission
         - .cmake_test_linux
@@ -167,9 +167,9 @@ test:fedora34-mpi-python-qt-stdthread:
         - .cmake_test_artifacts
         - .run_automatically
     dependencies:
-        - build:fedora34-mpi-python-qt-tbb
+        - build:fedora33-mpi-python-qt-tbb
     needs:
-        - build:fedora34-mpi-python-qt-tbb
+        - build:fedora33-mpi-python-qt-tbb
 
 
 ## Python wheel builds
@@ -255,7 +255,7 @@ test:wheel-linux-python39-x86_64:
 upload:wheel:pypi:
     extends:
         - .pypi_upload
-        - .tag_only
+        - .weekly_upload_only
     dependencies:
         - build:wheel-linux-python36-x86_64
         - build:wheel-linux-python37-x86_64
@@ -301,7 +301,7 @@ upload:wheel:pypi:
 upload:wheel:vtk:
     extends:
         - .pypi_vtk_upload
-        - .weekly_upload_only
+        - .tag_only
     dependencies:
         - build:wheel-linux-python36-x86_64
         - build:wheel-linux-python37-x86_64
@@ -346,9 +346,9 @@ upload:wheel:vtk:
 
 ## Static analysis builds
 
-build:fedora34-tidy:
+build:fedora33-tidy:
     extends:
-        - .fedora34_tidy
+        - .fedora33_tidy
         - .cmake_build_linux
         - .linux_builder_tags
         - .cmake_tidy_artifacts
@@ -359,71 +359,71 @@ build:fedora34-tidy:
 
 ## Sanitizer builds
 
-# build:fedora34-asan:
+# build:fedora33-asan:
 #     extends:
-#         - .fedora34_asan
+#         - .fedora33_asan
 #         - .cmake_build_linux
 #         - .linux_qt_builder_tags
 #         - .cmake_build_artifacts
 #         - .run_manually
-#
-# test:fedora34-asan:
+
+# test:fedora33-asan:
 #     extends:
-#         - .fedora34_asan
+#         - .fedora33_asan
 #         - .cmake_memcheck_linux
 #         - .linux_qt_tester_priv_tags
 #         - .cmake_test_artifacts
 #         - .run_automatically
 #     dependencies:
-#         - build:fedora34-asan
+#         - build:fedora33-asan
 #     needs:
-#         - build:fedora34-asan
-#
-# build:fedora34-tsan:
+#         - build:fedora33-asan
+
+# build:fedora33-tsan:
 #     extends:
-#         - .fedora34_tsan
+#         - .fedora33_tsan
 #         - .cmake_build_linux
 #         - .linux_qt_builder_tags
 #         - .cmake_build_artifacts
 #         - .run_manually
-#
-# test:fedora34-tsan:
+
+# test:fedora33-tsan:
 #     extends:
-#         - .fedora34_tsan
+#         - .fedora33_tsan
 #         - .cmake_memcheck_linux
 #         - .linux_qt_tester_priv_tags
 #         - .cmake_test_artifacts
 #         - .run_automatically
 #     dependencies:
-#         - build:fedora34-tsan
+#         - build:fedora33-tsan
 #     needs:
-#         - build:fedora34-tsan
-#
-# build:fedora34-ubsan:
+#         - build:fedora33-tsan
+
+# build:fedora33-ubsan:
 #     extends:
-#         - .fedora34_ubsan
+#         - .fedora33_ubsan
 #         - .cmake_build_linux
 #         - .linux_qt_builder_tags
 #         - .cmake_build_artifacts
 #         - .run_manually
-#
-# test:fedora34-ubsan:
+
+# test:fedora33-ubsan:
 #     extends:
-#         - .fedora34_ubsan
+#         - .fedora33_ubsan
 #         - .cmake_memcheck_linux
 #         - .linux_qt_tester_priv_tags
 #         - .cmake_test_artifacts
 #         - .run_automatically
 #     dependencies:
-#         - build:fedora34-ubsan
+#         - build:fedora33-ubsan
 #     needs:
-#         - build:fedora34-ubsan
+#         - build:fedora33-ubsan
 
 ## Documentation
 
 build:documentation:
     extends:
-        - .fedora34_doxygen_mpi_python_qt_tbb
+        - .fedora33_doxygen_mpi_python_qt_tbb
         - .cmake_build_linux
         - .linux_qt_builder_tags
         - .cmake_doxygen_artifacts

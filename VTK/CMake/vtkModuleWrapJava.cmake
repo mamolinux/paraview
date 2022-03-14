@@ -256,13 +256,6 @@ function (_vtk_module_wrap_java_library name)
   # logic for loading wrapped modules from other packages.
   add_library("${_vtk_java_target}" SHARED
     ${_vtk_java_library_sources})
-
-  if (_vtk_java_UTILITY_TARGET)
-    target_link_libraries("${_vtk_java_target}"
-      PRIVATE
-        "${_vtk_java_UTILITY_TARGET}")
-  endif ()
-
   add_custom_target("${_vtk_java_target}-java-sources"
     DEPENDS
       ${_vtk_java_library_java_sources})
@@ -316,21 +309,12 @@ vtk_module_wrap_java(
   MODULES <module>...
   [WRAPPED_MODULES <varname>]
 
-  [UTILITY_TARGET <target>]
-
-  [JAVA_OUTPUT <destination>]
-
-  [LIBRARY_DESTINATION <destination>]
-  [JNILIB_DESTINATION <destination>]
-  [JNILIB_COMPONENT <component>])
+  [JAVA_OUTPUT <destination>])
 ~~~
 
   * `MODULES`: (Required) The list of modules to wrap.
   * `WRAPPED_MODULES`: (Recommended) Not all modules are wrappable. This
     variable will be set to contain the list of modules which were wrapped.
-  * `UTILITY_TARGET`: If specified, all libraries made by the Java wrapping
-    will link privately to this target. This may be used to add compile flags
-    to the Java libraries.
   * `JAVA_OUTPUT`: Defaults to
     `${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/vtkJava`. Java source files are
     written to this directory. After generation, the files may be compiled as
@@ -351,7 +335,7 @@ used.
 function (vtk_module_wrap_java)
   cmake_parse_arguments(PARSE_ARGV 0 _vtk_java
     ""
-    "JAVA_OUTPUT;WRAPPED_MODULES;LIBRARY_DESTINATION;JNILIB_DESTINATION;JNILIB_COMPONENT;UTILITY_TARGET"
+    "JAVA_OUTPUT;WRAPPED_MODULES;LIBRARY_DESTINATION;JNILIB_DESTINATION;JNILIB_COMPONENT"
     "MODULES")
 
   if (_vtk_java_UNPARSED_ARGUMENTS)

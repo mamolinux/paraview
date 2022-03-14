@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-#ifndef pqPopOutWidget_h
-#define pqPopOutWidget_h
+#ifndef _pqPopOutWidget_h
+#define _pqPopOutWidget_h
 
 #include "pqComponentsModule.h"
 #include <QWidget>
@@ -92,4 +92,4 @@ private:
   pqInternal* Internals;
 };
 
-#endif // pqPopOutWidget_h
+#endif // PQPOPOUTWIDGET_H

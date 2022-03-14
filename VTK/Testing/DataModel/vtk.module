@@ -1,7 +1,0 @@
-NAME
-  VTK::TestingDataModel
-LIBRARY_NAME
-  vtkTestingDataModel
-DEPENDS
-  VTK::CommonDataModel
-EXCLUDE_WRAP

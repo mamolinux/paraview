@@ -112,7 +112,7 @@ public:
 
   void loadFile(const QString& filename);
 
-public Q_SLOTS:
+public slots:
   /**
    * @brief Add a new empty text area
    */
@@ -131,7 +131,7 @@ public Q_SLOTS:
    */
   void closeCurrentTab();
 
-Q_SIGNALS:
+signals:
   /**
    * @brief Raised when a file has been opened and loaded
    * into the text edit widget

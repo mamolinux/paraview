@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqDockWindowInterface_h
-#define pqDockWindowInterface_h
+#ifndef _pqDockWindowInterface_h
+#define _pqDockWindowInterface_h
 
 #include "pqComponentsModule.h"
 #include <QString>

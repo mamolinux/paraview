@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqProxyPropertyWidget_h
-#define pqProxyPropertyWidget_h
+#ifndef _pqProxyPropertyWidget_h
+#define _pqProxyPropertyWidget_h
 
 #include "pqPropertyWidget.h"
 #include <QPointer>
@@ -76,4 +76,4 @@ private:
   QPointer<pqProxySelectionWidget> ProxySelectionWidget;
 };
 
-#endif // pqProxyPropertyWidget_h
+#endif // _pqProxyPropertyWidget_h

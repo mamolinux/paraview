@@ -62,7 +62,7 @@ public:
   /// find and set the corrected abstract item view
   virtual QAbstractItemView* findCorrectedAbstractItemView(QObject* object) const = 0;
 
-protected Q_SLOTS:
+protected slots:
   virtual void onClicked(const QModelIndex&);
   virtual void onActivated(const QModelIndex&);
   virtual void onDoubleClicked(const QModelIndex&);

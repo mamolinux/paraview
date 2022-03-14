@@ -118,8 +118,7 @@ public:
     PanAndRotate,
     RotateBothAxes,
     ResizeThickness,
-    WindowLevelling,
-    TranslateSingleAxis
+    WindowLevelling
   };
 
   /**

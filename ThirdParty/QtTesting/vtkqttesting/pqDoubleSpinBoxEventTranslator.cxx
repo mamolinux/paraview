@@ -82,11 +82,11 @@ bool pqDoubleSpinBoxEventTranslator::translateEvent(QObject* Object, QEvent* Eve
     QString keyText = ke->text();
     if (keyText.length() && keyText.at(0).isPrint())
     {
-      Q_EMIT recordEvent(object, "set_double", QString("%1").arg(object->value()));
+      emit recordEvent(object, "set_double", QString("%1").arg(object->value()));
     }
     else
     {
-      Q_EMIT recordEvent(object, "key", QString("%1").arg(ke->key()));
+      emit recordEvent(object, "key", QString("%1").arg(ke->key()));
     }
     return true;
   }
@@ -102,5 +102,5 @@ void pqDoubleSpinBoxEventTranslator::onDestroyed(QObject* /*Object*/)
 // ----------------------------------------------------------------------------
 void pqDoubleSpinBoxEventTranslator::onValueChanged(double number)
 {
-  Q_EMIT recordEvent(this->CurrentObject, "set_double", QString("%1").arg(number));
+  emit recordEvent(this->CurrentObject, "set_double", QString("%1").arg(number));
 }

@@ -39,84 +39,52 @@ vtkStandardNewMacro(vtkMultiObjectMassProperties);
 namespace
 {
 
-class ComputeProperties
+struct ComputeProperties
 {
-private:
   vtkPolyData* Mesh;
   vtkPoints* Points;
   double Center[3];
   unsigned char* Orient;
   double* Areas;
   double* Volumes;
-  vtkIdType NumberOfObjects;
-  vtkIdType* ObjectIds;
-  double* ObjectAreas;
-  double* ObjectVolumes;
-  double* ObjectCentroids;
 
   vtkSMPThreadLocalObject<vtkPolygon> Polygon;
   vtkSMPThreadLocalObject<vtkIdList> Triangles;
-  vtkSMPThreadLocal<std::vector<double>> TLObjectAreas;
-  vtkSMPThreadLocal<std::vector<double>> TLObjectVolumes;
-  vtkSMPThreadLocal<std::vector<double>> TLObjectCentroids;
 
-public:
-  ComputeProperties(vtkPolyData* mesh, double center[3], unsigned char* orient, double* areas,
-    double* volumes, vtkIdType numberOfObjects, vtkIdType* objectIds, double* objectAreas,
-    double* objectVolumes, double* objectCentroids)
+  ComputeProperties(
+    vtkPolyData* mesh, double center[3], unsigned char* orient, double* areas, double* volumes)
     : Mesh(mesh)
-    , Points(Mesh->GetPoints())
     , Orient(orient)
     , Areas(areas)
     , Volumes(volumes)
-    , NumberOfObjects(numberOfObjects)
-    , ObjectIds(objectIds)
-    , ObjectAreas(objectAreas)
-    , ObjectVolumes(objectVolumes)
-    , ObjectCentroids(objectCentroids)
   {
+    this->Points = this->Mesh->GetPoints();
+
     this->Center[0] = center[0];
     this->Center[1] = center[1];
     this->Center[2] = center[2];
   }
 
+  // Just allocate a little bit of memory to get started.
   void Initialize()
   {
-    // allocate some memory
-    auto& polygon = this->Polygon.Local();
+    vtkPolygon*& polygon = this->Polygon.Local();
     polygon->PointIds->Allocate(128);
     polygon->Points->Allocate(128);
 
-    // allocate some memory
-    auto& tris = this->Triangles.Local();
-    tris->Allocate(128);
-
-    // initialize thread local object-related results;
-    auto& objectAreas = this->TLObjectAreas.Local();
-    objectAreas.resize(this->NumberOfObjects);
-    std::fill_n(objectAreas.begin(), this->NumberOfObjects, 0.0);
-
-    auto& objectVolumes = this->TLObjectVolumes.Local();
-    objectVolumes.resize(this->NumberOfObjects);
-    std::fill_n(objectVolumes.begin(), this->NumberOfObjects, 0.0);
-
-    auto& objectCentroids = this->TLObjectCentroids.Local();
-    objectCentroids.resize(this->NumberOfObjects * 3);
-    std::fill_n(objectCentroids.begin(), this->NumberOfObjects * 3, 0.0);
+    vtkIdList*& tris = this->Triangles.Local();
+    tris->Allocate(128); // allocate some memory
   }
 
   // There is a lot of data shuffling between the dataset and the cells going
   // on. This could be optimized if it ever comes to that.
-  void operator()(vtkIdType beginPolyId, vtkIdType endPolyId)
+  void operator()(vtkIdType polyId, vtkIdType endPolyId)
   {
-    auto& objectAreas = this->TLObjectAreas.Local();
-    auto& objectVolumes = this->TLObjectVolumes.Local();
-    auto& objectCentroids = this->TLObjectCentroids.Local();
     vtkPoints* inPts = this->Points;
-    double x[3], n[3], centroid[3];
-    double* areas = this->Areas + beginPolyId;
-    double* volumes = this->Volumes + beginPolyId;
-    const unsigned char* orient = this->Orient + beginPolyId;
+    double x[3], n[3];
+    double* areas = this->Areas + polyId;
+    double* volumes = this->Volumes + polyId;
+    const unsigned char* orient = this->Orient + polyId;
     const double* c = this->Center;
     vtkIdType npts;
     const vtkIdType* pts;
@@ -124,17 +92,15 @@ public:
     vtkPolygon*& poly = this->Polygon.Local();
     vtkIdList*& tris = this->Triangles.Local();
     int i;
-    double x0[3], x1[3], x2[3], tetVol;
+    double x0[3], x1[3], x2[3], vol;
     double v210, v120, v201, v021, v102, v012;
 
-    for (vtkIdType polyId = beginPolyId; polyId < endPolyId; ++polyId)
+    for (; polyId < endPolyId; ++polyId)
     {
-      vtkIdType& objectId = this->ObjectIds[polyId];
       this->Mesh->GetCellPoints(polyId, npts, pts);
 
       // Compute area of polygon.
-      *areas = vtkPolygon::ComputeArea(inPts, npts, pts, n);
-      objectAreas[objectId] += *areas++;
+      *areas++ = vtkPolygon::ComputeArea(inPts, npts, pts, n);
 
       // Now need to compute volume contribution of polygon.
       poly->PointIds->SetNumberOfIds(npts);
@@ -147,12 +113,12 @@ public:
       }
 
       // The volume computation implemented using signed tetrahedra from
-      // generating triangles. Thus, polygons may need to be triangulated.
+      // generating triangles. Thus polygons may need tessellation.
       poly->Triangulate(tris);
       numTris = tris->GetNumberOfIds() / 3;
 
       // Loop over each triangle from the tessellation
-      for (*volumes = 0.0, i = 0; i < numTris; i++)
+      for (vol = 0.0, i = 0; i < numTris; i++)
       {
         poly->Points->GetPoint(tris->GetId(3 * i), x0);
         poly->Points->GetPoint(tris->GetId(3 * i + 1), x1);
@@ -167,71 +133,20 @@ public:
         v102 = (x1[0] - c[0]) * (x0[1] - c[1]) * (x2[2] - c[2]);
         v012 = (x0[0] - c[0]) * (x1[1] - c[1]) * (x2[2] - c[2]);
 
-        // Find volume contribution of tetrahedron
-        // Note: Ordering consistency affects sign of volume contribution
-        tetVol =
-          (*orient != 0 ? 1.0 : -1.0) * (-v210 + v120 + v201 - v021 - v102 + v012) * (1.0 / 6.0);
-
-        // Find centroid of tetrahedron
-        centroid[0] = (x0[0] + x1[0] + x2[0] + c[0]) / 4.0;
-        centroid[1] = (x0[1] + x1[1] + x2[1] + c[1]) / 4.0;
-        centroid[2] = (x0[2] + x1[2] + x2[2] + c[2]) / 4.0;
-        objectCentroids[3 * objectId + 0] += (tetVol * centroid[0]);
-        objectCentroids[3 * objectId + 1] += (tetVol * centroid[1]);
-        objectCentroids[3 * objectId + 2] += (tetVol * centroid[2]);
-
-        *volumes += tetVol;
+        vol += -v210 + v120 + v201 - v021 - v102 + v012;
       } // for each triangle in this polygon
-      orient++;
-      objectVolumes[objectId] += *volumes++;
+
+      // Ordering consistency affects sign of volume contribution
+      *volumes++ = (1.0 / 6.0) * (*orient++ != 0 ? 1.0 : -1.0) * vol;
     } // for this polygon
   }
 
-  void Reduce()
-  {
-    // calculate the area of each object using the thread results
-    std::fill_n(this->ObjectAreas, this->NumberOfObjects, 0.0);
-    for (auto& tlObjectAreas : this->TLObjectAreas)
-    {
-      for (vtkIdType i = 0; i < this->NumberOfObjects; ++i)
-      {
-        this->ObjectAreas[i] += tlObjectAreas[i];
-      }
-    }
-    // calculate the volume of each object using the thread results
-    std::fill_n(this->ObjectVolumes, this->NumberOfObjects, 0.0);
-    for (auto& tlObjectVolumes : this->TLObjectVolumes)
-    {
-      for (vtkIdType i = 0; i < this->NumberOfObjects; ++i)
-      {
-        this->ObjectVolumes[i] += tlObjectVolumes[i];
-      }
-    }
-    // calculate the weighted centroid of each object using the thread results
-    std::fill_n(this->ObjectCentroids, this->NumberOfObjects * 3, 0.0);
-    for (auto& tlObjectCentroids : this->TLObjectCentroids)
-    {
-      for (vtkIdType i = 0; i < this->NumberOfObjects; ++i)
-      {
-        this->ObjectCentroids[3 * i + 0] += tlObjectCentroids[3 * i + 0];
-        this->ObjectCentroids[3 * i + 1] += tlObjectCentroids[3 * i + 1];
-        this->ObjectCentroids[3 * i + 2] += tlObjectCentroids[3 * i + 2];
-      }
-    }
-    for (vtkIdType i = 0; i < this->NumberOfObjects; ++i)
-    {
-      this->ObjectCentroids[3 * i + 0] /= this->ObjectVolumes[i];
-      this->ObjectCentroids[3 * i + 1] /= this->ObjectVolumes[i];
-      this->ObjectCentroids[3 * i + 2] /= this->ObjectVolumes[i];
-    }
-  }
+  void Reduce() {}
 
   static void Execute(vtkIdType numPolys, vtkPolyData* output, double center[3],
-    unsigned char* orient, double* areas, double* volumes, vtkIdType numberOfObjects,
-    vtkIdType* objectIds, double* objectAreas, double* objectVolumes, double* objectCentroids)
+    unsigned char* orient, double* areas, double* volumes)
   {
-    ComputeProperties compute(output, center, orient, areas, volumes, numberOfObjects, objectIds,
-      objectAreas, objectVolumes, objectCentroids);
+    ComputeProperties compute(output, center, orient, areas, volumes);
     vtkSMPTools::For(0, numPolys, compute);
   }
 };
@@ -251,7 +166,6 @@ vtkMultiObjectMassProperties::vtkMultiObjectMassProperties()
   // The labeling (e.g., ids) of objects. The ObjectValidity is a 0/1 flag
   // indicating whether the object is manifold (i.e., valid) meaning every
   // edge is used exactly two times.
-  this->SetObjectIdsArrayName("ObjectIds");
   this->NumberOfObjects = 0;
   this->ObjectIds = nullptr;
   this->ObjectValidity = nullptr;
@@ -272,8 +186,9 @@ vtkMultiObjectMassProperties::~vtkMultiObjectMassProperties()
 }
 
 //------------------------------------------------------------------------------
-// This method measures volume and surface area.
-// The input is a PolyData which consists of polygons.
+// Description:
+// This method measures volume, surface area, and normalized shape index.
+// Currently, the input is a ploydata which consists of triangles.
 int vtkMultiObjectMassProperties::RequestData(vtkInformation* vtkNotUsed(request),
   vtkInformationVector** inputVector, vtkInformationVector* outputVector)
 {
@@ -297,19 +212,20 @@ int vtkMultiObjectMassProperties::RequestData(vtkInformation* vtkNotUsed(request
   }
 
   // Attribute data
-  vtkPointData *inputPD = input->GetPointData(), *outputPD = output->GetPointData();
-  vtkCellData *inputCD = input->GetCellData(), *outputCD = output->GetCellData();
+  vtkPointData *pd = input->GetPointData(), *outputPD = output->GetPointData();
+  vtkCellData *cd = input->GetCellData(), *outputCD = output->GetCellData();
 
   // Determine if some data is being skipped over and either shallow copy out
   // or copy the cell attribute data and prune the extra cells. Points are
   // always passed through.
+  vtkIdType polyId;
   vtkIdType numCells = input->GetNumberOfCells();
   if (numCells == numPolys)
   {
     // Just copy stuff through and we'll add arrays
     output->CopyStructure(input);
-    outputPD->PassData(inputPD);
-    outputCD->PassData(inputCD);
+    outputPD->PassData(pd);
+    outputCD->PassData(cd);
   }
   else
   {
@@ -318,20 +234,19 @@ int vtkMultiObjectMassProperties::RequestData(vtkInformation* vtkNotUsed(request
     // Pass points through, can always use vtkCleanPolyData to eliminate
     // unused points.
     output->SetPoints(input->GetPoints());
-    outputPD->PassData(inputPD);
+    outputPD->PassData(pd);
 
     // Just process polys and copy over associated cell data
     input->BuildCells();
     output->SetPolys(input->GetPolys());
-    outputCD->CopyAllocate(inputCD);
-
+    vtkIdType cellId;
     unsigned char cellType;
-    for (vtkIdType cellId = 0, polyId = 0; cellId < numCells; ++cellId)
+    for (polyId = 0, cellId = 0; cellId < numCells; ++cellId)
     {
       cellType = input->GetCellType(cellId);
       if (cellType == VTK_TRIANGLE || cellType == VTK_QUAD || cellType == VTK_POLYGON)
       {
-        outputCD->CopyData(inputCD, cellId, polyId);
+        outputCD->CopyData(cd, cellId, polyId);
         polyId++;
       }
     }
@@ -346,14 +261,14 @@ int vtkMultiObjectMassProperties::RequestData(vtkInformation* vtkNotUsed(request
   bool performValidityCheck = false;
   int idx;
   vtkIdType* objectIds;
-  vtkIdTypeArray* objectIdsArray = vtkIdTypeArray::FastDownCast(
-    output->GetCellData()->GetAbstractArray(this->ObjectIdsArrayName.c_str(), idx));
+  vtkIdTypeArray* objectIdsArray =
+    static_cast<vtkIdTypeArray*>(output->GetCellData()->GetArray("ObjectIds", idx));
   if (!this->SkipValidityCheck || objectIdsArray == nullptr ||
     objectIdsArray->GetDataType() != VTK_ID_TYPE)
   {
     performValidityCheck = true;
     this->ObjectIds = objectIdsArray = vtkIdTypeArray::New();
-    this->ObjectIds->SetName(this->ObjectIdsArrayName.c_str());
+    this->ObjectIds->SetName("ObjectIds");
     this->ObjectIds->SetNumberOfTuples(numPolys);
     outputCD->AddArray(objectIdsArray);
     objectIds = objectIdsArray->GetPointer(0);
@@ -370,7 +285,8 @@ int vtkMultiObjectMassProperties::RequestData(vtkInformation* vtkNotUsed(request
   unsigned char* valid;
 
   // All polygons initially assumed oriented properly
-  std::vector<unsigned char> orient(numPolys, 1);
+  unsigned char* orient = new unsigned char[numPolys];
+  std::fill_n(orient, numPolys, 1);
 
   // This traversal identifies the number of objects in the mesh, and whether
   // they are valid (closed, manifold).
@@ -383,18 +299,16 @@ int vtkMultiObjectMassProperties::RequestData(vtkInformation* vtkNotUsed(request
     this->Wave2 = vtkIdList::New();
     this->Wave2->Allocate(numPolys / 4 + 1, numPolys);
 
-    for (vtkIdType polyId = 0; polyId < numPolys; ++polyId)
+    for (polyId = 0; polyId < numPolys; ++polyId)
     {
-      // check if value is less than 0, because the initial value is -1
       if (objectIds[polyId] < 0)
       {
         // found another object
         this->Wave->InsertNextId(polyId);
         objectIds[polyId] = this->NumberOfObjects;
-        this->ObjectValidity->InsertValue(this->NumberOfObjects, 1);
-        this->TraverseAndMark(output, objectIds, this->ObjectValidity, orient.data());
+        this->ObjectValidity->InsertTuple1(this->NumberOfObjects, 1);
+        this->TraverseAndMark(output, objectIds, this->ObjectValidity, orient);
         this->NumberOfObjects++;
-        // Wave & Wave2 need to be reset since they are populated in TraverseAndMark()
         this->Wave->Reset();
         this->Wave2->Reset();
       }
@@ -413,12 +327,12 @@ int vtkMultiObjectMassProperties::RequestData(vtkInformation* vtkNotUsed(request
   } // if validity check required
 
   // Here we assume that the object ids provided are associated with valid
-  // objects. However, we need to traverse provided array to determine number
+  // objects. However we need to traverse provided array to determine number
   // of objects.
   else
   {
     this->NumberOfObjects = 0;
-    for (vtkIdType polyId = 0; polyId < numPolys; ++polyId)
+    for (polyId = 0; polyId < numPolys; ++polyId)
     {
       if (this->NumberOfObjects < (objectIds[polyId] + 1))
       {
@@ -432,9 +346,9 @@ int vtkMultiObjectMassProperties::RequestData(vtkInformation* vtkNotUsed(request
   }
 
   // Now compute the areas and volumes. This can be done in parallel. We
-  // compute on a per-polygon basis and sum the results later. Note that the
-  // polygon volumes, which can be negative or positive, are the contribution
-  // that the polygon makes to the total object volume.
+  // compute on a per polygon basis and sum the results later. Note that the
+  // polygon volumes are the contribution that the polygon makes to the total
+  // object volume (may be negative or positive).
   vtkDoubleArray* polyAreas = vtkDoubleArray::New();
   polyAreas->SetName("Areas");
   polyAreas->SetNumberOfTuples(numPolys);
@@ -447,42 +361,45 @@ int vtkMultiObjectMassProperties::RequestData(vtkInformation* vtkNotUsed(request
   outputCD->AddArray(polyVolumes);
   double* pVolumes = polyVolumes->GetPointer(0);
 
-  // Roll up the results into total results on a per-object basis.
-  this->ObjectAreas = vtkDoubleArray::New();
-  this->ObjectAreas->SetName("ObjectAreas");
-  this->ObjectAreas->SetNumberOfTuples(this->NumberOfObjects);
-  output->GetFieldData()->AddArray(this->ObjectAreas);
-  double* objectAreas = this->ObjectAreas->GetPointer(0);
-
-  this->ObjectVolumes = vtkDoubleArray::New();
-  this->ObjectVolumes->SetName("ObjectVolumes");
-  this->ObjectVolumes->SetNumberOfTuples(this->NumberOfObjects);
-  output->GetFieldData()->AddArray(this->ObjectVolumes);
-  double* objectVolumes = this->ObjectVolumes->GetPointer(0);
-
-  this->ObjectCentroids = vtkDoubleArray::New();
-  this->ObjectCentroids->SetName("ObjectCentroids");
-  this->ObjectCentroids->SetNumberOfComponents(3);
-  this->ObjectCentroids->SetNumberOfTuples(this->NumberOfObjects);
-  output->GetFieldData()->AddArray(this->ObjectCentroids);
-  double* objectCentroids = this->ObjectCentroids->GetPointer(0);
-
   // Need reference origin to compute volumes
   double center[3];
   output->GetCenter(center);
 
   // Compute areas and volumes in parallel
-  ComputeProperties::Execute(numPolys, output, center, orient.data(), pAreas, pVolumes,
-    this->NumberOfObjects, objectIds, objectAreas, objectVolumes, objectCentroids);
+  ComputeProperties::Execute(
+    numPolys, output, center, orient, polyAreas->GetPointer(0), polyVolumes->GetPointer(0));
+
+  // Roll up the results into total results on a per object basis.
+  this->ObjectAreas = vtkDoubleArray::New();
+  this->ObjectAreas->SetName("ObjectAreas");
+  output->GetFieldData()->AddArray(this->ObjectAreas);
+  this->ObjectAreas->SetNumberOfTuples(this->NumberOfObjects);
+  this->ObjectAreas->FillValue(0.0);
+  double* areas = this->ObjectAreas->GetPointer(0);
+  std::fill_n(areas, this->NumberOfObjects, 0.0);
+
+  this->ObjectVolumes = vtkDoubleArray::New();
+  this->ObjectVolumes->SetName("ObjectVolumes");
+  output->GetFieldData()->AddArray(this->ObjectVolumes);
+  this->ObjectVolumes->SetNumberOfTuples(this->NumberOfObjects);
+  double* volumes = this->ObjectVolumes->GetPointer(0);
+  std::fill_n(volumes, this->NumberOfObjects, 0.0);
+
+  // Roll up final numbers
+  for (polyId = 0; polyId < numPolys; ++polyId)
+  {
+    areas[objectIds[polyId]] += pAreas[polyId];
+    volumes[objectIds[polyId]] += pVolumes[polyId];
+  }
 
   // Volumes are always positive
   for (idx = 0; idx < this->NumberOfObjects; ++idx)
   {
-    this->TotalArea += objectAreas[idx];
+    this->TotalArea += areas[idx];
     if (valid[idx])
     {
-      objectVolumes[idx] = std::abs(objectVolumes[idx]);
-      this->TotalVolume += objectVolumes[idx];
+      volumes[idx] = fabs(volumes[idx]);
+      this->TotalVolume += volumes[idx];
     }
   }
 
@@ -494,9 +411,9 @@ int vtkMultiObjectMassProperties::RequestData(vtkInformation* vtkNotUsed(request
   this->ObjectValidity->Delete();
   this->ObjectVolumes->Delete();
   this->ObjectAreas->Delete();
-  this->ObjectCentroids->Delete();
   polyAreas->Delete();
   polyVolumes->Delete();
+  delete[] orient;
 
   return 1;
 }
@@ -541,7 +458,7 @@ void vtkMultiObjectMassProperties::TraverseAndMark(
 
         // Determine whether neighbor is consistent with the current
         // cell. The neighbor ordering of the edge (p0,p1) should be reversed
-        // (p1,p0). Otherwise, it is inconsistent and is marked as such. For
+        // (p1,p0). Otherwise it is inconsistent and is marked as such. For
         // non-valid objects we don't care about consistency.
         else // have one neighbor.
         {

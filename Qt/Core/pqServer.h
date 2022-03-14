@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-#ifndef pqServer_h
-#define pqServer_h
+#ifndef _pqServer_h
+#define _pqServer_h
 
 class vtkObject;
 class pqTimeKeeper;
@@ -280,4 +280,4 @@ private:
   pqInternals* Internals;
 };
 
-#endif // !pqServer_h
+#endif // !_pqServer_h

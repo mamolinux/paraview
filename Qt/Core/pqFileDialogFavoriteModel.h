@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqFileDialogFavoriteModel_h
-#define pqFileDialogFavoriteModel_h
+#ifndef _pqFileDialogFavoriteModel_h
+#define _pqFileDialogFavoriteModel_h
 
 #include "pqCoreModule.h"
 #include <QAbstractListModel>
@@ -110,15 +110,9 @@ public:
    */
   void resetFavoritesToDefault();
 
-  /**
-   * Flag to indicate if the ParaView Examples directory must be added when creating the settings
-   * for the first time, or when reseting it to the default value.
-   */
-  static bool AddExamplesInFavorites;
-
 private:
   class pqImplementation;
   pqImplementation* const Implementation;
 };
 
-#endif // !pqFileDialogFavoriteModel_h
+#endif // !_pqFileDialogFavoriteModel_h

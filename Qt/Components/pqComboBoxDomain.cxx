@@ -262,7 +262,7 @@ void pqComboBoxDomain::internalDomainChanged()
   else if (type == pqSMAdaptor::PROXYSELECTION || type == pqSMAdaptor::PROXYLIST)
   {
     QList<pqSMProxy> proxies = pqSMAdaptor::getProxyPropertyDomain(this->Internal->Property);
-    Q_FOREACH (vtkSMProxy* pxy, proxies)
+    foreach (vtkSMProxy* pxy, proxies)
     {
       texts.append(pxy->GetXMLLabel());
       data.append(pxy->GetXMLLabel());
@@ -276,7 +276,7 @@ void pqComboBoxDomain::internalDomainChanged()
     }
   }
 
-  Q_FOREACH (QString userStr, this->Internal->UserStrings)
+  foreach (QString userStr, this->Internal->UserStrings)
   {
     if (!texts.contains(userStr))
     {

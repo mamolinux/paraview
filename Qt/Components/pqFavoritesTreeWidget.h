@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqFavoritesTreeWidget_h
-#define pqFavoritesTreeWidget_h
+#ifndef _pqFavoritesTreeWidget_h
+#define _pqFavoritesTreeWidget_h
 
 #include <QTreeWidget>
 
@@ -69,4 +69,4 @@ protected:
   QSet<QTreeWidgetItem*> UnfoldedDraggedCategories;
 };
 
-#endif // !pqFavoritesTreeWidget_h
+#endif // !_pqFavoritesTreeWidget_h

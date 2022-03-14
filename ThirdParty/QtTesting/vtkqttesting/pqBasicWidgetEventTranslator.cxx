@@ -66,7 +66,7 @@ bool pqBasicWidgetEventTranslator::translateEvent(
         QKeyEvent* keyEvent = static_cast<QKeyEvent*>(event);
         if (qobject_cast<QDialog*>(object))
         {
-          Q_EMIT recordEvent(widget, "key", QString::number(keyEvent->key()));
+          emit recordEvent(widget, "key", QString::number(keyEvent->key()));
         }
         return true;
         break;
@@ -90,19 +90,19 @@ bool pqBasicWidgetEventTranslator::translateEvent(
 
         if (event->type() == QEvent::MouseButtonPress)
         {
-          Q_EMIT recordEvent(widget, "mousePress", info);
+          emit recordEvent(widget, "mousePress", info);
         }
         if (event->type() == QEvent::MouseButtonDblClick)
         {
-          Q_EMIT recordEvent(widget, "mouseDblClick", info);
+          emit recordEvent(widget, "mouseDblClick", info);
         }
         else if (event->type() == QEvent::MouseButtonRelease)
         {
           if (this->LastPos != mouseEvent->pos())
           {
-            Q_EMIT recordEvent(widget, "mouseMove", info);
+            emit recordEvent(widget, "mouseMove", info);
           }
-          Q_EMIT recordEvent(widget, "mouseRelease", info);
+          emit recordEvent(widget, "mouseRelease", info);
         }
         return true;
         break;
@@ -117,12 +117,12 @@ bool pqBasicWidgetEventTranslator::translateEvent(
             int buttons = wheelEvent->buttons();
             int modifiers = wheelEvent->modifiers();
             int numStep = wheelEvent->delta();
-            Q_EMIT recordEvent(object, "mouseWheel", QString("%1,%2,%3,%4,%5")
-                                                       .arg(numStep)
-                                                       .arg(buttons)
-                                                       .arg(modifiers)
-                                                       .arg(wheelEvent->x())
-                                                       .arg(wheelEvent->y()));
+            emit recordEvent(object, "mouseWheel", QString("%1,%2,%3,%4,%5")
+                                                     .arg(numStep)
+                                                     .arg(buttons)
+                                                     .arg(modifiers)
+                                                     .arg(wheelEvent->x())
+                                                     .arg(wheelEvent->y()));
           }
         }
         return true;
@@ -167,7 +167,7 @@ bool pqBasicWidgetEventTranslator::translateEvent(
         QString propName = metaProp.name();
 
         // Record check event
-        Q_EMIT recordEvent(widget, propName,
+        emit recordEvent(widget, propName,
           widget->property(propName.toUtf8().data()).toString().replace("\t", " "),
           pqEventTypes::CHECK_EVENT);
         return true;

@@ -2,20 +2,19 @@ option(VTK_ENABLE_VR_COLLABORATION "Enable VR collaboration support. Requires li
 mark_as_advanced(VTK_ENABLE_VR_COLLABORATION)
 
 set(classes
-  vtkOpenGLAvatar
-  vtkVRControlsHelper
-  vtkVRFollower
-  vtkVRHardwarePicker
-  vtkVRInteractorStyle
+  vtkVRRenderWindow
+  vtkVRRenderer
+  vtkVRRay
   vtkVRMenuRepresentation
   vtkVRMenuWidget
-  vtkVRModel
   vtkVRPanelRepresentation
   vtkVRPanelWidget
-  vtkVRRay
-  vtkVRRenderer
-  vtkVRRenderWindow
-  vtkVRRenderWindowInteractor)
+  vtkOpenGLAvatar
+  vtkVRHardwarePicker
+  vtkVRFollower
+  vtkVRModel
+  vtkVRControlsHelper
+  )
 
 set(headers
   vtkVRCamera.h)

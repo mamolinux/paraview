@@ -29,8 +29,8 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
-#ifndef pqLabel_h
-#define pqLabel_h
+#ifndef _pqLabel_h
+#define _pqLabel_h
 
 #include "pqComponentsModule.h"
 
@@ -54,4 +54,4 @@ Q_SIGNALS:
   void clicked();
 };
 
-#endif // pqLabel_h
+#endif // _pqLabel_h

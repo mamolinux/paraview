@@ -127,13 +127,13 @@ public:
    * Get the widget coordinates as computed in the last call to
    * ComputeComplexInteractionState.
    */
-  vtkGetVector2Macro(WidgetCoordinates, float);
+  vtkGetVector2Macro(WidgetCoordinates, int);
 
 protected:
   vtkQWidgetRepresentation();
   ~vtkQWidgetRepresentation() override;
 
-  float WidgetCoordinates[2];
+  int WidgetCoordinates[2];
 
   vtkPlaneSource* PlaneSource;
   vtkPolyDataMapper* PlaneMapper;

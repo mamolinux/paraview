@@ -20,7 +20,7 @@
 #include <iostream>
 
 #ifdef FIDES_USE_MPI
-#include <vtk_mpi.h>
+#include <mpi.h>
 #endif
 
 template <typename T>

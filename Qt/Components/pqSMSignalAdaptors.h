@@ -30,8 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 =========================================================================*/
 
-#ifndef pqSMSignalAdaptors_h
-#define pqSMSignalAdaptors_h
+#ifndef pq_SMSignalAdaptors_h
+#define pq_SMSignalAdaptors_h
 
 #include "pqComponentsModule.h"
 #include <QObject>

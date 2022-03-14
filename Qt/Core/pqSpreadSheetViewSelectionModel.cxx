@@ -114,11 +114,11 @@ void pqSpreadSheetViewSelectionModel::serverSelectionChanged(const QItemSelectio
   // Don't simple call ClearAndSelect, that causes the UI to flicker. Instead
   // determine what changed and update those.
   QSet<int> currentRows, newRows;
-  Q_FOREACH (const QModelIndex& idx, this->selectedIndexes())
+  foreach (const QModelIndex& idx, this->selectedIndexes())
   {
     currentRows.insert(idx.row());
   }
-  Q_FOREACH (const QModelIndex& idx, sel.indexes())
+  foreach (const QModelIndex& idx, sel.indexes())
   {
     newRows.insert(idx.row());
   }
@@ -127,12 +127,12 @@ void pqSpreadSheetViewSelectionModel::serverSelectionChanged(const QItemSelectio
   QSet<int> toSelectRows = newRows - currentRows;
   // cout << "Selecting: " << toSelectRows.size()
   //      << " De-Selection: " << toDeselectRows.size() <<  endl;
-  Q_FOREACH (int idx, toDeselectRows)
+  foreach (int idx, toDeselectRows)
   {
     this->select(this->Internal->Model->index(idx, 0),
       QItemSelectionModel::Deselect | QItemSelectionModel::Rows);
   }
-  Q_FOREACH (int idx, toSelectRows)
+  foreach (int idx, toSelectRows)
   {
     this->select(this->Internal->Model->index(idx, 0),
       QItemSelectionModel::Select | QItemSelectionModel::Rows);

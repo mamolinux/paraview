@@ -178,12 +178,12 @@ void pqNativeFileDialogEventTranslator::record(const QString& command, const QSt
   QStringList files = args.split(";");
   QStringList normalized_files;
 
-  Q_FOREACH (QString file, files)
+  foreach (QString file, files)
   {
     normalized_files.append(mUtil->convertToDataDirectory(file));
   }
 
-  Q_EMIT this->recordEvent(QApplication::instance(), command, normalized_files.join(";"));
+  emit this->recordEvent(QApplication::instance(), command, normalized_files.join(";"));
 }
 
 #else

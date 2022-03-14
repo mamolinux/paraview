@@ -100,34 +100,30 @@ void pqServerConnectReaction::connectToServer()
 }
 
 //-----------------------------------------------------------------------------
-bool pqServerConnectReaction::connectToServerUsingConfigurationName(
-  const char* config_name, bool showConnectionDialog)
+bool pqServerConnectReaction::connectToServerUsingConfigurationName(const char* config_name)
 {
   const pqServerConfiguration* config =
     pqApplicationCore::instance()->serverConfigurations().configuration(config_name);
   if (config)
   {
-    return pqServerConnectReaction::connectToServerUsingConfiguration(
-      *config, showConnectionDialog);
+    return pqServerConnectReaction::connectToServerUsingConfiguration(*config);
   }
   return false;
 }
 
 //-----------------------------------------------------------------------------
-bool pqServerConnectReaction::connectToServer(
-  const pqServerResource& resource, bool showConnectionDialog)
+bool pqServerConnectReaction::connectToServer(const pqServerResource& resource)
 {
   pqServerConfiguration config;
   config.setResource(resource);
-  return pqServerConnectReaction::connectToServerUsingConfiguration(config, showConnectionDialog);
+  return pqServerConnectReaction::connectToServerUsingConfiguration(config);
 }
 
 //-----------------------------------------------------------------------------
-bool pqServerConnectReaction::connectToServerUsingConfiguration(
-  const pqServerConfiguration& config, bool showConnectionDialog)
+bool pqServerConnectReaction::connectToServerUsingConfiguration(const pqServerConfiguration& config)
 {
   QScopedPointer<pqServerLauncher> launcher(pqServerLauncher::newInstance(config));
-  return launcher->connectToServer(showConnectionDialog);
+  return launcher->connectToServer();
 }
 
 //-----------------------------------------------------------------------------

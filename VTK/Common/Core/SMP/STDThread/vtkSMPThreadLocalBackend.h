@@ -63,7 +63,7 @@ struct Slot
   StoragePointerType Storage;
 
   Slot();
-  ~Slot() = default;
+  virtual ~Slot();
 
 private:
   // not copyable
@@ -79,7 +79,7 @@ struct HashTableArray
   HashTableArray* Prev;
 
   explicit HashTableArray(size_t sizeLg);
-  ~HashTableArray();
+  virtual ~HashTableArray();
 
 private:
   // disallow copying

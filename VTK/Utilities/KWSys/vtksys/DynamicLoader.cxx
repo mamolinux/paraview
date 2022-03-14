@@ -436,14 +436,9 @@ namespace KWSYS_NAMESPACE {
 DynamicLoader::LibraryHandle DynamicLoader::OpenLibrary(
   const std::string& libname, int flags)
 {
-  CHECK_OPEN_FLAGS(flags, RTLDGlobal, nullptr);
+  CHECK_OPEN_FLAGS(flags, 0, nullptr);
 
-  int llFlags = RTLD_LAZY;
-  if (flags & RTLDGlobal) {
-    llFlags |= RTLD_GLOBAL;
-  }
-
-  return dlopen(libname.c_str(), llFlags);
+  return dlopen(libname.c_str(), RTLD_LAZY);
 }
 
 int DynamicLoader::CloseLibrary(DynamicLoader::LibraryHandle lib)

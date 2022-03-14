@@ -193,12 +193,12 @@ pqLiveSourceBehavior::pqLiveSourceBehavior(QObject* parentObject)
 
   this->connect(&this->Internals->Timer, SIGNAL(timeout()), SLOT(timeout()));
 
-  Q_FOREACH (pqView* view, smmodel->findItems<pqView*>())
+  foreach (pqView* view, smmodel->findItems<pqView*>())
   {
     this->viewAdded(view);
   }
 
-  Q_FOREACH (pqPipelineSource* src, smmodel->findItems<pqPipelineSource*>())
+  foreach (pqPipelineSource* src, smmodel->findItems<pqPipelineSource*>())
   {
     this->sourceAdded(src);
   }
