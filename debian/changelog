@@ -1,3 +1,11 @@
+paraview (5.10.1-2) unstable; urgency=medium
+
+  * Team upload.
+  * [385aa69] Fix FTBFS against new NETCDF. (Closes: #1012663)
+  * [9ea37d0] Fix FTBFS against new ffmpeg. (Closes: #1004817)
+
+ -- Anton Gladky <gladk@debian.org>  Wed, 29 Jun 2022 06:28:23 +0200
+
 paraview (5.10.1-1) unstable; urgency=medium
 
   * New upstream release
