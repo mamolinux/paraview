@@ -5,3 +5,4 @@ sqlite.patch
 fix.patch
 vector-header.patch
 110_vtk9_netcdf.patch
+ffmpeg.patch
