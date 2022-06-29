@@ -1,4 +1,19 @@
-paraview (5.10.0~rc1-1) UNRELEASED; urgency=medium
+paraview (5.10.1-1) unstable; urgency=medium
+
+  * New upstream release
+    - sqlite3.patch for sqlite path
+    - fix for vtk mpi
+    - vector.patch for mising header
+  * Build-dep on libgdal-dev
+  * Set -DVTK_MODULE_USE_EXTERNAL_VTK_theora=On
+  * paraview-dev deps on python3 | python3-minimal
+  * set ENABLE_WEB=On. Closes: #1001464
+  * Don't depend on PDAL. Clases: #1007129, #1006910
+  * Standards-Version: 4.6.0
+
+ -- Alastair McKinstry <mckinstry@debian.org>  Sat, 09 Apr 2022 13:01:36 +0100
+
+paraview (5.10.0~rc1-1) unstable; urgency=medium
 
   * New upstream release
   * Fix ffpmeg cmake module. Closes: #995791

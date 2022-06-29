@@ -1,0 +1,19 @@
+Description: Hard-code sqlite3 not found on Debian
+Author: Alastair McKinstry <mckinstry@debian.org>
+Last-Updated: 2022-03-29
+Forwarded: no
+
+--- a/VTK/ThirdParty/libproj/vtklibproj/CMakeLists.txt
++++ b/VTK/ThirdParty/libproj/vtklibproj/CMakeLists.txt
+@@ -215,9 +215,9 @@
+   message(SEND_ERROR "sqlite3 dependency not found!")
+ endif()
+ else ()
+-set(EXE_SQLITE3 "$<TARGET_FILE:VTK::sqlitebin>")
++set(EXE_SQLITE3 "/usr/bin/sqlite3")
+ set(SQLITE3_FOUND 1)
+-set(SQLITE3_VERSION 3.36.0) # Might be out-of-sync; update as needed.
++set(SQLITE3_VERSION 3.38.0) # Might be out-of-sync; update as needed.
+ endif ()
+ 
+ # Would build and run with older versions, but with horrible performance

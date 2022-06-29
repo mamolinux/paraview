@@ -1,3 +1,6 @@
 fix_path_paraview.patch
 libatomic.patch
 vtk-cmake-findffmpeg-cmake.patch
+sqlite.patch
+fix.patch
+vector-header.patch

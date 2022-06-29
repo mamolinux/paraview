@@ -12,13 +12,14 @@ Build-Depends: debhelper-compat (= 13),
 	       libopengl-dev,
                libqt5opengl5-dev,
                libqt5x11extras5-dev,
-               libpdal-dev,
                liblz4-dev,
+               libgdal-dev,
                qttools5-dev,
                qttools5-dev-tools,
                qttools5-private-dev,
                qtxmlpatterns5-dev-tools,
                libsqlite3-dev,
+               sqlite3,
                libboost-all-dev,
                libavformat-dev,
                gfortran,
@@ -64,7 +65,7 @@ Build-Depends: debhelper-compat (= 13),
                python3-mpi4py,
                python3-six,
                python3-twisted
-Standards-Version: 4.4.1.0
+Standards-Version: 4.6.0
 Vcs-Browser: https://salsa.debian.org/science-team/paraview
 Vcs-Git: https://salsa.debian.org/science-team/paraview.git
 Homepage: https://www.paraview.org/
@@ -107,6 +108,7 @@ Section: libdevel
 Depends: qttools5-dev-tools,
          ${shlibs:Depends},
          ${misc:Depends},
+         python3:any | python3-minimal:any,
          paraview (= ${binary:Version}),
          libeigen3-dev
 Description: Parallel Visualization Application. Development header files

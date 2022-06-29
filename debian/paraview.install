@@ -12,6 +12,7 @@ usr/lib/*/paraview*/plugins
 usr/share/icons/hicolor/*
 usr/share/applications/org.paraview.ParaView.desktop
 usr/share/metainfo/org.paraview.ParaView.appdata.xml
+usr/share/vtk-pv5.10/proj/*
 usr/bin/smTestDriver-pv5.10
 usr/bin/vtkParseJava-pv5.10
 usr/bin/vtkProbeOpenGLVersion-pv5.10

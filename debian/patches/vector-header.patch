@@ -1,0 +1,17 @@
+Description: Add header for compilation error with g++-11
+Author: Alastair McKinstry <mckinstry@debian.org>
+Last-Updated: 2022-04-06
+Forwarded: no
+
+--- a/Remoting/Misc/vtkPVEnsembleDataReaderInformation.cxx
++++ b/Remoting/Misc/vtkPVEnsembleDataReaderInformation.cxx
+@@ -12,6 +12,9 @@
+      PURPOSE.  See the above copyright notice for more information.
+ 
+ =========================================================================*/
++
++#include <vector>
++
+ #include "vtkPVEnsembleDataReaderInformation.h"
+ 
+ #include "vtkClientServerStream.h"
