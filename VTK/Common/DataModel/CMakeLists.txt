@@ -37,6 +37,7 @@ set(classes
   vtkCellLinks
   vtkCellLocator
   vtkCellLocatorStrategy
+  vtkCellTreeLocator
   vtkCellTypes
   vtkClosestNPointsStrategy
   vtkClosestPointStrategy
@@ -98,6 +99,8 @@ set(classes
   vtkHyperTree
   vtkHyperTreeCursor
   vtkHyperTreeGrid
+  vtkHyperTreeGridLocator
+  vtkHyperTreeGridGeometricLocator
   vtkHyperTreeGridNonOrientedCursor
   vtkHyperTreeGridNonOrientedGeometryCursor
   vtkHyperTreeGridNonOrientedMooreSuperCursor
@@ -139,6 +142,7 @@ set(classes
   vtkLine
   vtkLocator
   vtkMarchingCubesTriangleCases
+  vtkMarchingCubesPolygonCases
   vtkMarchingSquaresLineCases
   vtkMeanValueCoordinatesInterpolator
   vtkMergePoints
@@ -267,6 +271,7 @@ set(headers
   vtkHyperTreeGridScales.h
   vtkHyperTreeGridTools.h
   vtkIntersectionCounter.h
+  vtkLabelMapLookup.h
   vtkRect.h
   vtkVector.h
   vtkVectorOperators.h)

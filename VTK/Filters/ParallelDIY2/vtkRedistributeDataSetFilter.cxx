@@ -13,9 +13,6 @@
 
 =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warning for this class
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkRedistributeDataSetFilter.h"
 
 #include "vtkAppendFilter.h"
@@ -160,7 +157,7 @@ std::vector<std::vector<int>> GenerateCellRegions(
           dataset->GetCell(cellId, gcell);
           double pcenter[3], center[3];
           int subId = gcell->GetParametricCenter(pcenter);
-          gcell->EvaluateLocation(subId, pcenter, center, &weights[0]);
+          gcell->EvaluateLocation(subId, pcenter, center, weights.data());
           for (int cutId = 0; cutId < static_cast<int>(cuts.size()); ++cutId)
           {
             const auto& bbox = cuts[cutId];
@@ -527,9 +524,27 @@ int vtkRedistributeDataSetFilter::RequestData(
   else
   {
     assert(vtkUnstructuredGrid::SafeDownCast(outputDO) != nullptr);
-    // When the output is unstructured grid, the input is as well,
-    // and we necessarily have the data set below.
-    outputDO->ShallowCopy(result->GetPartitionedDataSet(0)->GetPartition(0));
+
+    vtkNew<vtkAppendFilter> appender;
+    appender->MergePointsOn();
+
+    using Opts = vtk::DataObjectTreeOptions;
+    for (vtkDataObject* part : vtk::Range(result.GetPointer(),
+           Opts::SkipEmptyNodes | Opts::VisitOnlyLeaves | Opts::TraverseSubTree))
+    {
+      assert(part != nullptr);
+      appender->AddInputDataObject(part);
+    }
+    if (appender->GetNumberOfInputConnections(0) > 1)
+    {
+      appender->Update();
+      outputDO->ShallowCopy(appender->GetOutputDataObject(0));
+    }
+    else if (appender->GetNumberOfInputConnections(0) == 1)
+    {
+      outputDO->ShallowCopy(appender->GetInputDataObject(0, 0));
+    }
+    outputDO->GetFieldData()->PassData(inputDO->GetFieldData());
   }
 
   this->SetProgressShiftScale(0.0, 1.0);
@@ -894,7 +909,7 @@ vtkSmartPointer<vtkPartitionedDataSet> vtkRedistributeDataSetFilter::SplitDataSe
     const auto& cell_ids = region_cell_ids[region_idx];
     if (!cell_ids.empty())
     {
-      extractor->SetCellIds(&cell_ids[0], static_cast<vtkIdType>(cell_ids.size()));
+      extractor->SetCellIds(cell_ids.data(), static_cast<vtkIdType>(cell_ids.size()));
       extractor->Update();
 
       vtkNew<vtkUnstructuredGrid> ug;

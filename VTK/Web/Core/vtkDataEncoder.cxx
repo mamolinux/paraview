@@ -88,9 +88,18 @@ class vtkWorkQueue
       vtkWork work;
       {
         std::unique_lock<std::mutex> lock(self->QueueMutex);
-        self->QueueCondition.wait(
-          lock, [self]() { return !self->Queue.empty() || self->Terminate; });
-        if (self->Terminate)
+        bool break_loop = false;
+        do
+        {
+          self->QueueCondition.wait_for(lock, std::chrono::seconds(1),
+            [self]() { return !self->Queue.empty() || self->Terminate; });
+          if (self->Terminate)
+          {
+            break_loop = true;
+            break;
+          }
+        } while (self->Queue.empty());
+        if (break_loop)
         {
           break;
         }
@@ -115,7 +124,9 @@ class vtkWorkQueue
       }
       else
       {
-        result->ShallowCopy(writer->GetResult());
+        // We must do a deep copy here as the writer reuse that array
+        // and will change its values concurrently during its next job...
+        result->DeepCopy(writer->GetResult());
       }
       writer->SetInputData(nullptr);
 
@@ -265,17 +276,6 @@ void vtkDataEncoder::SetMaxThreads(vtkTypeUInt32 maxThreads)
 void vtkDataEncoder::Initialize()
 {
   this->Internals.reset(new vtkDataEncoder::vtkInternals(this->MaxThreads));
-}
-
-//------------------------------------------------------------------------------
-void vtkDataEncoder::PushAndTakeReference(
-  vtkTypeUInt32 key, vtkImageData*& data, int quality, int encoding)
-{
-  if (data)
-  {
-    this->Push(key, data, quality, encoding);
-    data->UnRegister(this);
-  }
 }
 
 //------------------------------------------------------------------------------

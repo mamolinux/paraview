@@ -52,7 +52,7 @@
  * B) Dijkstra shortest path. This method guarantees to find the shortest
  * path between the loop points.
  *
- * By default the greedu edge tracking method is used to preserve
+ * By default the greedy edge tracking method is used to preserve
  * backward compatibility, but generally the Dijkstra shortest path
  * method is recommended due to its robustness.
  *
@@ -127,6 +127,14 @@ public:
   vtkSetMacro(GenerateSelectionScalars, vtkTypeBool);
   vtkGetMacro(GenerateSelectionScalars, vtkTypeBool);
   vtkBooleanMacro(GenerateSelectionScalars, vtkTypeBool);
+  ///@}
+
+  ///@{
+  /**
+   * Name of the Selection Scalars array. Default is "Selection".
+   */
+  vtkSetStringMacro(SelectionScalarsArrayName);
+  vtkGetStringMacro(SelectionScalarsArrayName);
   ///@}
 
   ///@{
@@ -238,13 +246,14 @@ protected:
   void FillMarksInRegion(vtkPolyData* mesh, vtkIdList* edgePointIds, vtkIntArray* pointMarks,
     vtkIntArray* cellMarks, vtkIdType cellIdInSelectedRegion);
 
-  void SetClippedResultToOutput(vtkPointData* originalPointData, vtkPolyData* mesh,
-    vtkIntArray* cellMarks, vtkPolyData* output);
+  void SetClippedResultToOutput(vtkPointData* originalPointData, vtkCellData* originalCellData,
+    vtkPolyData* mesh, vtkIntArray* cellMarks, vtkPolyData* output);
 
   void SetSelectionScalarsToOutput(vtkPointData* originalPointData, vtkCellData* originalCellData,
     vtkPolyData* mesh, vtkIdList* edgeIds, vtkIntArray* pointMarks, vtkPolyData* output);
 
   vtkTypeBool GenerateSelectionScalars;
+  char* SelectionScalarsArrayName;
   vtkTypeBool InsideOut;
   int EdgeSearchMode;
   vtkPoints* Loop;

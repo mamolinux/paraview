@@ -18,9 +18,6 @@
   the U.S. Government retains certain rights in this software.
 -------------------------------------------------------------------------*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkTable.h"
 #include "vtkArrayIteratorIncludes.h"
 
@@ -31,7 +28,6 @@
 #include "vtkInformationVector.h"
 #include "vtkObjectFactory.h"
 #include "vtkStringArray.h"
-#include "vtkUnicodeStringArray.h"
 #include "vtkVariantArray.h"
 
 #include <algorithm>
@@ -91,7 +87,7 @@ void vtkTable::Dump(unsigned int colWidth, int rowLimit)
     return;
   }
 
-  vtkStdString lineStr;
+  std::string lineStr;
   for (int c = 0; c < this->GetNumberOfColumns(); ++c)
   {
     lineStr += "+-";
@@ -109,7 +105,7 @@ void vtkTable::Dump(unsigned int colWidth, int rowLimit)
   {
     cout << "| ";
     const char* name = this->GetColumnName(c);
-    vtkStdString str = name ? name : "";
+    std::string str = name ? name : "";
 
     if (colWidth < str.length())
     {
@@ -134,7 +130,7 @@ void vtkTable::Dump(unsigned int colWidth, int rowLimit)
       for (int c = 0; c < this->GetNumberOfColumns(); ++c)
       {
         cout << "| ";
-        vtkStdString str = this->GetValue(r, c).ToString();
+        std::string str = this->GetValue(r, c).ToString();
 
         if (colWidth < str.length())
         {
@@ -298,17 +294,6 @@ void vtkTable::MoveRowData(vtkIdType first, vtkIdType last, vtkIdType delta)
         }
       }
     }
-    else if (vtkArrayDownCast<vtkUnicodeStringArray>(arr))
-    {
-      vtkUnicodeStringArray* data = vtkArrayDownCast<vtkUnicodeStringArray>(arr);
-      for (vtkIdType row = start; row * step <= stop * step; row += step)
-      {
-        for (int j = 0; j < comps; j++)
-        {
-          data->SetValue((row + delta) * comps + j, data->GetValue(row * comps + j));
-        }
-      }
-    }
   }
 }
 
@@ -364,7 +349,7 @@ vtkIdType vtkTable::InsertNextBlankRow(double default_num_val)
       vtkStringArray* data = vtkArrayDownCast<vtkStringArray>(arr);
       for (size_t j = 0; j < comps; j++)
       {
-        data->InsertNextValue(vtkStdString(""));
+        data->InsertNextValue(std::string());
       }
     }
     else if (vtkArrayDownCast<vtkVariantArray>(arr))
@@ -373,14 +358,6 @@ vtkIdType vtkTable::InsertNextBlankRow(double default_num_val)
       for (size_t j = 0; j < comps; j++)
       {
         data->InsertNextValue(vtkVariant());
-      }
-    }
-    else if (vtkArrayDownCast<vtkUnicodeStringArray>(arr))
-    {
-      vtkUnicodeStringArray* data = vtkArrayDownCast<vtkUnicodeStringArray>(arr);
-      for (size_t j = 0; j < comps; j++)
-      {
-        data->InsertNextValue(vtkUnicodeString::from_utf8(""));
       }
     }
     else
@@ -654,27 +631,6 @@ void vtkTable::SetValue(vtkIdType row, vtkIdType col, vtkVariant value)
       }
     }
   }
-  else if (vtkArrayDownCast<vtkUnicodeStringArray>(arr))
-  {
-    vtkUnicodeStringArray* data = vtkArrayDownCast<vtkUnicodeStringArray>(arr);
-    if (comps == 1)
-    {
-      data->SetValue(row, value.ToUnicodeString());
-    }
-    else
-    {
-      if (value.IsArray() && vtkArrayDownCast<vtkUnicodeStringArray>(value.ToArray()) &&
-        value.ToArray()->GetNumberOfComponents() == comps)
-      {
-        data->SetTuple(row, 0, vtkArrayDownCast<vtkUnicodeStringArray>(value.ToArray()));
-      }
-      else
-      {
-        vtkWarningMacro("Cannot assign this variant type to multi-component unicode string array.");
-        return;
-      }
-    }
-  }
   else
   {
     vtkWarningMacro("Unable to process array named " << col);
@@ -751,24 +707,6 @@ vtkVariant vtkTable::GetValue(vtkIdType row, vtkIdType col)
     {
       // Create a variant holding a vtkStringArray with one tuple.
       vtkStringArray* sa = vtkStringArray::New();
-      sa->SetNumberOfComponents(comps);
-      sa->InsertNextTuple(row, data);
-      vtkVariant v(sa);
-      sa->Delete();
-      return v;
-    }
-  }
-  else if (vtkArrayDownCast<vtkUnicodeStringArray>(arr))
-  {
-    vtkUnicodeStringArray* data = vtkArrayDownCast<vtkUnicodeStringArray>(arr);
-    if (comps == 1)
-    {
-      return vtkVariant(data->GetValue(row));
-    }
-    else
-    {
-      // Create a variant holding a vtkStringArray with one tuple.
-      vtkUnicodeStringArray* sa = vtkUnicodeStringArray::New();
       sa->SetNumberOfComponents(comps);
       sa->InsertNextTuple(row, data);
       vtkVariant v(sa);

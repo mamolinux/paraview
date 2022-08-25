@@ -16,6 +16,7 @@
 
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
+#include "vtkErrorCode.h"
 #include "vtkFloatArray.h"
 #include "vtkInformation.h"
 #include "vtkObjectFactory.h"
@@ -148,6 +149,7 @@ void vtkPLYWriter::WriteData()
   if (ply == nullptr)
   {
     vtkErrorMacro(<< "Error opening PLY file");
+    this->SetErrorCode(vtkErrorCode::CannotOpenFileError);
     return;
   }
 
@@ -209,7 +211,7 @@ void vtkPLYWriter::WriteData()
   // write comments and an object information field
   for (idx = 0; idx < this->HeaderComments->GetNumberOfValues(); ++idx)
   {
-    vtkPLY::ply_put_comment(ply, this->HeaderComments->GetValue(idx));
+    vtkPLY::ply_put_comment(ply, this->HeaderComments->GetValue(idx).c_str());
   }
   vtkPLY::ply_put_obj_info(ply, "vtkPolyData points and polygons: vtk4.0");
 
@@ -435,7 +437,8 @@ const float* vtkPLYWriter::GetNormals(vtkIdType num, vtkDataSetAttributes* dsa)
   vtkFloatArray* normalArray = vtkArrayDownCast<vtkFloatArray>(normals);
   if (!normalArray)
   {
-    vtkErrorMacro(<< "PLY writer only supports float normal vectors");
+    vtkWarningMacro(<< "PLY writer only supports float normal vectors");
+    return nullptr;
   }
 
   return normalArray->GetPointer(0);

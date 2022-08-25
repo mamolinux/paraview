@@ -152,7 +152,7 @@ public:
   bool HasAComponentName() const;
 
   /**
-   * Copies the component names from the inputed array to the current array
+   * Copies the component names from the inputted array to the current array
    * make sure that the current array has the same number of components as the input array
    */
   int CopyComponentNames(vtkAbstractArray* da);
@@ -404,7 +404,7 @@ public:
   /**
    * Get the name of a data type as a string.
    */
-  virtual const char* GetDataTypeAsString(void) const
+  virtual const char* GetDataTypeAsString() const
   {
     return vtkImageScalarTypeNameMacro(this->GetDataType());
   }

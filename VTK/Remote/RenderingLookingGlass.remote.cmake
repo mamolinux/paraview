@@ -5,5 +5,5 @@
 vtk_fetch_module(RenderingLookingGlass
         "Looking Glass Support for VTK"
         GIT_REPOSITORY https://github.com/Kitware/LookingGlassVTKModule
-        GIT_TAG 9fc15a989adad2f6eeda2328286f78b647f080d2
+        GIT_TAG 55dad9093d03b2b6443f772d1c3aad6bfd1b6f0c
         )

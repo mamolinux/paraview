@@ -521,6 +521,8 @@ ExternalData_Expand_Arguments(ParaViewData _
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/TableFFT2.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/TestCAVE-tile0.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/TestCAVE-tile1.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/TestCAVEVolRen-tile0.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/TestCAVEVolRen-tile1.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/TestClipCylinder.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/TestColorHistogram.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/TestCompositedGeometryCulling.png}"
@@ -614,6 +616,7 @@ SET (TESTS_WITHOUT_BASELINES
   AboutDialog.xml
   AddFieldArrays.xml
   ArrayBoundsScaleDomain.xml
+  ArraySelectionWidget.xml
   CustomOutputFormat.xml
   DelimitedTextReader.xml
   DynamicFieldDataDomain.xml
@@ -1319,6 +1322,7 @@ if(PARAVIEW_USE_PYTHON)
   find_python_module(numpy numpy_found)
   if (numpy_found)
     list(APPEND TESTS_WITH_BASELINES
+      AnnotateNotSanitizedArray.xml
       ContextViewSelectionTrace.xml
       ExodusModeShapes.xml
       FindDataNameSanitization.xml
@@ -1822,7 +1826,7 @@ if (PARAVIEW_USE_MPI)
 endif()
 
 paraview_add_cave_tests(2 "${CMAKE_CURRENT_SOURCE_DIR}/LeftRight.pvx"
-  TEST_SCRIPTS TestCAVE.xml)
+  TEST_SCRIPTS TestCAVE.xml TestCAVEVolumeRendering.xml)
 
 #------------------------------------------------------------------
 # Add tests that test command line arguments (among other things).

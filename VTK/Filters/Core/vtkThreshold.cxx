@@ -13,14 +13,12 @@
 
 =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkThreshold.h"
 
 #include "vtkCell.h"
 #include "vtkCellData.h"
 #include "vtkCellIterator.h"
+#include "vtkDataSetAttributes.h"
 #include "vtkIdList.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
@@ -28,6 +26,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
+#include "vtkUnsignedCharArray.h"
 #include "vtkUnstructuredGrid.h"
 
 #include <algorithm>
@@ -65,44 +64,6 @@ int vtkThreshold::Upper(double s) const
 int vtkThreshold::Between(double s) const
 {
   return (s >= this->LowerThreshold ? (s <= this->UpperThreshold ? 1 : 0) : 0);
-}
-
-// Criterion is cells whose scalars are less or equal to lower threshold.
-void vtkThreshold::ThresholdByLower(double lower)
-{
-  VTK_LEGACY_BODY(vtkThreshold::ThresholdByLower, "VTK 9.1");
-  if (this->LowerThreshold != lower || this->ThresholdFunction != &vtkThreshold::Lower)
-  {
-    this->LowerThreshold = lower;
-    this->ThresholdFunction = &vtkThreshold::Lower;
-    this->Modified();
-  }
-}
-
-// Criterion is cells whose scalars are greater or equal to upper threshold.
-void vtkThreshold::ThresholdByUpper(double upper)
-{
-  VTK_LEGACY_BODY(vtkThreshold::ThresholdByUpper, "VTK 9.1");
-  if (this->UpperThreshold != upper || this->ThresholdFunction != &vtkThreshold::Upper)
-  {
-    this->UpperThreshold = upper;
-    this->ThresholdFunction = &vtkThreshold::Upper;
-    this->Modified();
-  }
-}
-
-// Criterion is cells whose scalars are between lower and upper thresholds.
-void vtkThreshold::ThresholdBetween(double lower, double upper)
-{
-  VTK_LEGACY_BODY(vtkThreshold::ThresholdBetween, "VTK 9.1");
-  if (this->LowerThreshold != lower || this->UpperThreshold != upper ||
-    this->ThresholdFunction != &vtkThreshold::Between)
-  {
-    this->LowerThreshold = lower;
-    this->UpperThreshold = upper;
-    this->ThresholdFunction = &vtkThreshold::Between;
-    this->Modified();
-  }
 }
 
 //------------------------------------------------------------------------------
@@ -227,11 +188,25 @@ int vtkThreshold::RequestData(vtkInformation* vtkNotUsed(request),
   int fieldAssociation = this->GetInputArrayAssociation(0, inputVector);
   bool usePointScalars = fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_POINTS;
 
+  vtkUnsignedCharArray* ghosts = input->GetCellData()->GetGhostArray();
+
   // Check that the scalars of each cell satisfy the threshold criterion
   vtkSmartPointer<vtkCellIterator> it =
     vtkSmartPointer<vtkCellIterator>::Take(input->NewCellIterator());
+  vtkIdType numberOfCells = input->GetNumberOfCells();
+  vtkIdType index = 0;
+  const vtkIdType tenth = numberOfCells / 10 + 1;
   for (it->InitTraversal(); !it->IsDoneWithTraversal(); it->GoToNextCell())
   {
+    if (index % tenth == 0)
+    {
+      this->UpdateProgress(index * 1.0 / numberOfCells);
+    }
+    if (ghosts && ghosts->GetValue(index++) & vtkDataSetAttributes::HIDDENCELL)
+    {
+      continue;
+    }
+
     int cellType = it->GetCellType();
     if (cellType == VTK_EMPTY_CELL)
     {

@@ -43,6 +43,7 @@ set(classes
   Ioss_EdgeBlock
   Ioss_EdgeSet
   Ioss_ElementBlock
+  Ioss_ElementPermutation
   Ioss_ElementSet
   Ioss_ElementTopology
   Ioss_EntityBlock
@@ -159,9 +160,6 @@ set(classes
 
   init/Ionit_Initializer
 
-  text_mesh/Iotm_DatabaseIO
-  text_mesh/Iotm_TextMesh
-
   transform/Iotr_Initializer
   transform/Iotr_MinMax
   transform/Iotr_Offset3D
@@ -199,7 +197,6 @@ list(APPEND sources
   transform/Iotr_Factory.C)
 
 list(APPEND headers
-  catch.hpp
   bhopscotch_map.h
   bhopscotch_set.h
   hopscotch_growth_policy.h
@@ -343,8 +340,6 @@ list(APPEND headers
   robin_map.h
   robin_set.h
   tokenize.h
-
-  text_mesh/Iotm_TextMeshUtils.h
 
   vtk_ioss_mangle.h)
 

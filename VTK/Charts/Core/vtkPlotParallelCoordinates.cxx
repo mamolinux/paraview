@@ -185,6 +185,12 @@ void vtkPlotParallelCoordinates::GetBounds(double*) {}
 //------------------------------------------------------------------------------
 bool vtkPlotParallelCoordinates::SetSelectionRange(int axis, float low, float high)
 {
+  return this->SetSelectionRange(axis, { low, high });
+}
+
+//------------------------------------------------------------------------------
+bool vtkPlotParallelCoordinates::SetSelectionRange(int axis, std::vector<float> axisSelection)
+{
   if (!this->Selection)
   {
     this->Storage->SelectionInitialized = false;
@@ -200,10 +206,18 @@ bool vtkPlotParallelCoordinates::SetSelectionRange(int axis, float low, float hi
     {
       vtkIdType id = 0;
       this->Selection->GetTypedTuple(i, &id);
-      if (col[id] >= low && col[id] <= high)
+
+      size_t size = axisSelection.size() - axisSelection.size() % 2;
+      for (size_t j = 0; j < size; j += 2)
       {
-        // Remove this point - no longer selected
-        array->InsertNextValue(id);
+        float low = axisSelection[j];
+        float high = axisSelection[j + 1];
+        if (col[id] >= low && col[id] <= high)
+        {
+          // Remove this point - no longer selected
+          array->InsertNextValue(id);
+          break;
+        }
       }
     }
     this->Selection->DeepCopy(array);
@@ -215,10 +229,17 @@ bool vtkPlotParallelCoordinates::SetSelectionRange(int axis, float low, float hi
     std::vector<float>& col = this->Storage->at(axis);
     for (size_t i = 0; i < col.size(); ++i)
     {
-      if (col[i] >= low && col[i] <= high)
+      size_t size = axisSelection.size() - axisSelection.size() % 2;
+      for (size_t j = 0; j < size; j += 2)
       {
-        // Remove this point - no longer selected
-        this->Selection->InsertNextValue(static_cast<vtkIdType>(i));
+        float low = axisSelection[j];
+        float high = axisSelection[j + 1];
+        if (col[i] >= low && col[i] <= high)
+        {
+          // Remove this point - no longer selected
+          this->Selection->InsertNextValue(static_cast<vtkIdType>(i));
+          break;
+        }
       }
     }
     this->Storage->SelectionInitialized = true;
@@ -293,16 +314,16 @@ bool vtkPlotParallelCoordinates::UpdateCache()
     vtkAxis* axis = parent->GetAxis(i);
     col.resize(rows);
     vtkSmartPointer<vtkDataArray> data =
-      vtkArrayDownCast<vtkDataArray>(table->GetColumnByName(cols->GetValue(i)));
+      vtkArrayDownCast<vtkDataArray>(table->GetColumnByName(cols->GetValue(i).c_str()));
     if (!data)
     {
-      if (table->GetColumnByName(cols->GetValue(i))->IsA("vtkStringArray"))
+      if (table->GetColumnByName(cols->GetValue(i).c_str())->IsA("vtkStringArray"))
       {
         // We have a different kind of column - attempt to make it into an enum
         vtkStringToCategory* stoc = vtkStringToCategory::New();
         stoc->SetInputData(table);
         stoc->SetInputArrayToProcess(
-          0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, cols->GetValue(i));
+          0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_ROWS, cols->GetValue(i).c_str());
         stoc->SetCategoryArrayName("enumPC");
         stoc->Update();
         vtkTable* table2 = vtkTable::SafeDownCast(stoc->GetOutput());
@@ -355,7 +376,8 @@ bool vtkPlotParallelCoordinates::UpdateCache()
   // Additions for color mapping
   if (this->ScalarVisibility && !this->ColorArrayName.empty())
   {
-    vtkDataArray* c = vtkArrayDownCast<vtkDataArray>(table->GetColumnByName(this->ColorArrayName));
+    vtkDataArray* c =
+      vtkArrayDownCast<vtkDataArray>(table->GetColumnByName(this->ColorArrayName.c_str()));
     // TODO: Should add support for categorical coloring & try enum lookup
     if (this->Colors)
     {

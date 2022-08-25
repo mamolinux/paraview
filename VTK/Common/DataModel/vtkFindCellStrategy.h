@@ -60,7 +60,7 @@ class VTKCOMMONDATAMODEL_EXPORT vtkFindCellStrategy : public vtkObject
 public:
   ///@{
   /**
-   * Standard methdos for type information and printing.
+   * Standard methods for type information and printing.
    */
   vtkTypeMacro(vtkFindCellStrategy, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent) override;
@@ -87,10 +87,36 @@ public:
     double tol2, int& subId, double pcoords[3], double* weights) = 0;
 
   /**
+   * Return the closest point within a specified radius and the cell which is
+   * closest to the point x. The closest point is somewhere on a cell, it
+   * need not be one of the vertices of the cell. This method returns 1 if a
+   * point is found within the specified radius. If there are no cells within
+   * the specified radius, the method returns 0 and the values of
+   * closestPoint, cellId, subId, and dist2 are undefined. This version takes
+   * in a vtkGenericCell to avoid allocating and deallocating the cell.  This
+   * is much faster than the version which does not take a *cell, especially
+   * when this function is called many times in a row such as by a for loop,
+   * where the allocation and dealloction can be done only once outside the
+   * for loop.  If a closest point is found, "cell" contains the points and
+   * ptIds for the cell "cellId" upon exit.  If a closest point is found,
+   * inside returns the return value of the EvaluatePosition call to the
+   * closest cell; inside(=1) or outside(=0).
+   */
+  virtual vtkIdType FindClosestPointWithinRadius(double x[3], double radius, double closestPoint[3],
+    vtkGenericCell* cell, vtkIdType& cellId, int& subId, double& dist2, int& inside) = 0;
+
+  /**
+   * Quickly test if a point is inside the bounds of a particular cell.
+   */
+  virtual bool InsideCellBounds(double x[3], vtkIdType cellId) = 0;
+
+  /**
    * Copy essential parameters between instances of this class. This
    * generally is used to copy from instance prototype to another, or to copy
    * strategies between thread instances.  Sub-classes can contribute to
    * the parameter copying process via chaining.
+   *
+   * Note: CopyParameters should ALWAYS be called BEFORE Initialize.
    */
   virtual void CopyParameters(vtkFindCellStrategy* from);
 
@@ -98,6 +124,14 @@ protected:
   vtkFindCellStrategy();
   ~vtkFindCellStrategy() override;
 
+  // You may ask why this OwnsLocator rigamarole. The reason is that the reference counting garbage
+  // collector gets confused when the  (cell/point) locator, point set, and strategy are all mixed
+  // together; resulting in memory leaks etc, So this defines if the locator specified or taken from
+  // another strategy instance or the dataset.
+  bool OwnsLocator;
+  // IsACopy is needed to ensure the point-set's locator is up-to-date
+  // otherwise thread-safety issue can arise.
+  bool IsACopy;
   vtkPointSet* PointSet; // vtkPointSet which this strategy is associated with
   double Bounds[6];      // bounding box of vtkPointSet
 

@@ -71,14 +71,14 @@ public:
 
   /**
    * Remove a prop from the list of props. Does nothing if the prop
-   * is not already present.
+   * is not already present or if the parameter is NULL.
    */
   void RemoveViewProp(vtkProp*);
 
   /**
    * Remove all props from the list of props.
    */
-  void RemoveAllViewProps(void);
+  void RemoveAllViewProps();
 
   ///@{
   /**

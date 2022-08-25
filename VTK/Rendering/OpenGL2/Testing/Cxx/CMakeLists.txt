@@ -63,6 +63,7 @@ vtk_add_test_cxx(vtkRenderingOpenGL2CxxTests tests
   TestPBREdgeTint.cxx
   TestPBRHdrEnvironment.cxx
   TestPBRAnisotropy.cxx
+  TestPBRColorMultiplier.cxx
   TestPBRIrradianceHDR.cxx
   TestPBRMapping.cxx
   TestPBRMaterials.cxx
@@ -71,6 +72,7 @@ vtk_add_test_cxx(vtkRenderingOpenGL2CxxTests tests
   TestPointGaussianMapper.cxx
   TestPointGaussianMapperOpacity.cxx
   TestPointGaussianSelection.cxx,NO_DATA
+  TestProgramPointSize.cxx
   TestPropPicker2Renderers.cxx,NO_DATA
   TestRemoveActorNonCurrentContext.cxx
   TestRenderToImage.cxx

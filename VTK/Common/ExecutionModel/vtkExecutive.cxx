@@ -103,7 +103,7 @@ vtkInformationVector** vtkExecutiveInternals::GetInputInformation(int newNumberO
   // Return the array of information vector pointers.
   if (newNumberOfPorts > 0)
   {
-    return &this->InputInformation[0];
+    return this->InputInformation.data();
   }
   else
   {
@@ -757,7 +757,7 @@ int vtkExecutive::CheckAlgorithm(const char* method, vtkInformation* request)
                     << " invoked during another request.  "
                        "Returning failure to algorithm "
                     << this->Algorithm->GetObjectDescription() << " for the recursive request:\n"
-                    << rqmsg.str().c_str());
+                    << rqmsg.str());
     }
     else
     {
@@ -776,4 +776,22 @@ int vtkExecutive::CheckAlgorithm(const char* method, vtkInformation* request)
     return 0;
   }
   return 1;
+}
+
+//------------------------------------------------------------------------------
+// Look at all inputs and check ABORTED flag. If it is set, return true.
+// Otherwise return false.
+bool vtkExecutive::CheckAbortedInput(vtkInformationVector** inInfoVec)
+{
+  for (int i = 0; i < this->GetNumberOfInputPorts(); i++)
+  {
+    for (int j = 0; j < inInfoVec[i]->GetNumberOfInformationObjects(); j++)
+    {
+      if (inInfoVec[i]->GetInformationObject(j)->Get(vtkAlgorithm::ABORTED()))
+      {
+        return true;
+      }
+    }
+  }
+  return false;
 }

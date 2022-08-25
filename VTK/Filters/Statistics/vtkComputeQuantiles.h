@@ -41,6 +41,7 @@
 class vtkDataSet;
 class vtkDoubleArray;
 class vtkFieldData;
+class vtkOrderStatistics;
 class vtkTable;
 
 class VTKFILTERSSTATISTICS_EXPORT vtkComputeQuantiles : public vtkTableAlgorithm
@@ -50,14 +51,14 @@ public:
   vtkTypeMacro(vtkComputeQuantiles, vtkTableAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  //@{
+  ///@{
   /**
    * Set/get the number of intervals into which the data is to be divided.
    * Default is 4.
    */
   vtkGetMacro(NumberOfIntervals, int);
   vtkSetMacro(NumberOfIntervals, int);
-  //@}
+  ///@}
 
 protected:
   vtkComputeQuantiles();
@@ -69,6 +70,8 @@ protected:
     vtkInformationVector* outputVector) override;
 
   void ComputeTable(vtkDataObject*, vtkTable*, vtkIdType);
+
+  virtual vtkOrderStatistics* CreateOrderStatisticsFilter();
 
   int FieldAssociation = -1;
   int NumberOfIntervals = 4;

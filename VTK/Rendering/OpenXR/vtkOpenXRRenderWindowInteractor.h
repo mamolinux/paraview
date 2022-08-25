@@ -53,14 +53,14 @@ public:
    */
   XrPosef* GetHandPose(const uint32_t hand);
 
-  //@{
+  ///@{
   /**
    * Assign an event or std::function to an event path.
    * Called by the interactor style for specific actions
    */
   void AddAction(const std::string& path, const vtkCommand::EventIds&);
   void AddAction(const std::string& path, const std::function<void(vtkEventData*)>&);
-  //@}
+  ///@}
   // add an event action
 
   void ConvertOpenXRPoseToWorldCoordinates(const XrPosef& xrPose,
@@ -68,6 +68,14 @@ public:
     double wxyz[4],  // Output world orientation quaternion
     double ppos[3],  // Output physical position
     double wdir[3]); // Output world view direction (-Z)
+
+  /**
+   * Apply haptic vibration using the provided action
+   * \p action to emit vibration on \p hand to emit on \p amplitude 0.0 to 1.0.
+   * \p duration nanoseconds, default 25ms \p frequency (hz)
+   */
+  bool ApplyVibration(const std::string& actionName, const int hand, const float amplitude = 0.5f,
+    const float duration = 25000000.0f, const float frequency = XR_FREQUENCY_UNSPECIFIED);
 
 protected:
   vtkOpenXRRenderWindowInteractor();

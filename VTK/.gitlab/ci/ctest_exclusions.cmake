@@ -5,6 +5,13 @@ set(test_exclusions
   # This test just seems to be incorrect.
   "^VTK::FiltersSelectionCxx-TestLinearSelector3D$")
 
+if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "el8")
+  list(APPEND test_exclusions
+    # https://gitlab.kitware.com/vtk/vtk/-/issues/18603
+    "^VTK::FiltersParallelDIY2Cxx-MPI-TestPResampleToImageCompositeDataSet$"
+    )
+endif ()
+
 if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "fedora" OR
     "$ENV{CMAKE_CONFIGURATION}" MATCHES "el8")
   list(APPEND test_exclusions
@@ -46,6 +53,9 @@ if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "fedora" OR
 
     # Floating point imprecision?
     "^VTK::FiltersGeneralPython-TestSampleImplicitFunctionFilter$"
+
+    # Gets the wrong selection (sometimes).
+    "^VTK::RenderingOpenGL2Cxx-TestGlyph3DMapperPickability$"
 
     # Test image looks "dim"; image rendering seems to be common
     # (some also have vertical line rendering differences)
@@ -113,9 +123,6 @@ if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "fedora")
 
     # Numerical problems?
     "^VTK::FiltersOpenTURNSCxx-TestOTKernelSmoothing$"
-
-    # Gets the wrong selection (sometimes).
-    "^VTK::RenderingOpenGL2Cxx-TestGlyph3DMapperPickability$"
 
     # Syntax error in generated shader program.
     "^VTK::RenderingExternalCxx-TestGLUTRenderWindow$"
@@ -209,14 +216,20 @@ if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "macos_arm64")
     "^VTK::FiltersGeneralPython-TestCellDerivs$"
     "^VTK::FiltersHyperTreeCxx-TestHyperTreeGridBinaryClipPlanes$"
     "^VTK::RenderingAnnotationCxx-TestCubeAxes3$"
-    "^VTK::RenderingAnnotationCxx-TestCubeAxesWithYLines$")
+    "^VTK::RenderingAnnotationCxx-TestCubeAxesWithYLines$"
+
+    # Random Memory Leak #18599
+    "^VTK::FiltersCorePython-probe$")
 endif ()
 
 if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "macos_x86_64")
   # Screenshot issue for test comparison with background buffer (intermittent)
   list(APPEND test_exclusions
     "^VTK::GUISupportQtQuickCxx-TestQQuickVTKRenderItemWidget$"
-    "^VTK::GUISupportQtQuickCxx-TestQQuickVTKRenderWindow$")
+    "^VTK::GUISupportQtQuickCxx-TestQQuickVTKRenderWindow$"
+
+    # Random Memory Leak #18599
+    "^VTK::FiltersCorePython-probe$")
 endif ()
 
 if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "offscreen")
@@ -237,7 +250,22 @@ if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "stdthread")
   list(APPEND test_exclusions
     # Timeout; needs investigated
     # See #18477
-    "^VTK::FiltersModelingPython-TestCookieCutter4$")
+    "^VTK::FiltersModelingPython-TestCookieCutter4$"
+    # See #18623
+    "^VTK::CommonDataModelCxx-TestPolyhedronCombinatorialContouring$"
+
+    # Test fails sometimes with STDThread
+    # See #18555
+    "^VTK::FiltersFlowPathsCxx-TestEvenlySpacedStreamlines2D$"
+    )
+endif ()
+
+if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "vtkmoverride")
+  list(APPEND test_exclusions
+    # vtkmContour behaves differently than vtkContourFilter for these tests.
+    # Further investigation is needed to determine how to best handle these cases.
+    "^VTK::FiltersModelingPython-TestBoxFunction$"
+    "^VTK::FiltersCorePython-TestContourCases$")
 endif ()
 
 string(REPLACE ";" "|" test_exclusions "${test_exclusions}")

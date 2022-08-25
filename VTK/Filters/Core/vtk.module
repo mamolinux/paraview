@@ -25,6 +25,7 @@ TEST_DEPENDS
   VTK::FiltersExtraction
   VTK::FiltersGeneral
   VTK::FiltersGeometry
+  VTK::FiltersParallelDIY2
   VTK::FiltersSources
   VTK::FiltersTexture
   VTK::IOExodus
@@ -39,3 +40,5 @@ TEST_DEPENDS
   VTK::RenderingVolumeOpenGL2
   VTK::TestingRendering
   VTK::TestingDataModel
+TEST_OPTIONAL_DEPENDS
+  VTK::AcceleratorsVTKmFilters

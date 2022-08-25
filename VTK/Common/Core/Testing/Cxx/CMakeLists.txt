@@ -121,7 +121,6 @@ vtk_add_test_cxx(vtkCommonCoreCxxTests tests
   TestBitArray.cxx
   TestCLI11.cxx
   TestCollection.cxx
-  TestConditionVariable.cxx
   # TestCxxFeatures.cxx # This is in its own exe too.
   TestDataArray.cxx
   TestDataArrayComponentNames.cxx
@@ -134,6 +133,7 @@ vtk_add_test_cxx(vtkCommonCoreCxxTests tests
   TestGenericDataArrayAPI.cxx
   TestInformationKeyLookup.cxx
   TestLogger.cxx
+  TestLoggerThreadName.cxx
   TestLookupTable.cxx
   TestLookupTableThreaded.cxx
   TestMath.cxx
@@ -152,8 +152,6 @@ vtk_add_test_cxx(vtkCommonCoreCxxTests tests
   TestSystemInformation.cxx
   TestTemplateMacro.cxx
   TestTimePointUtility.cxx
-  TestUnicodeStringAPI.cxx
-  TestUnicodeStringArrayAPI.cxx
   TestVariant.cxx
   TestVariantComparison.cxx
   TestWeakPointer.cxx

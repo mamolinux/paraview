@@ -64,7 +64,7 @@ namespace Ioss {
     static bool     get_field_type_mapping(const std::string &field, std::string *type);
     static bool add_field_type_mapping(const std::string &raw_field, const std::string &raw_type);
 
-    VariableType(const VariableType &) = delete;
+    VariableType(const VariableType &)            = delete;
     VariableType &operator=(const VariableType &) = delete;
     virtual ~VariableType();
 
@@ -83,7 +83,8 @@ namespace Ioss {
     virtual bool        match(const std::vector<Suffix> &suffices) const;
 
     static const VariableType *factory(const std::string &raw_name, int copies = 1);
-    static const VariableType *factory(const std::vector<Suffix> &suffices);
+    static const VariableType *factory(const std::vector<Suffix> &suffices,
+                                       bool                       ignore_realn_fields = false);
 
   protected:
     VariableType(const std::string &type, int comp_count, bool delete_me = false);

@@ -21,6 +21,7 @@ set(classes
   vtkCompositeCutter
   vtkCompositeDataProbeFilter
   vtkConnectivityFilter
+  vtkConstrainedSmoothingFilter
   vtkContour3DLinearGrid
   vtkContourFilter
   vtkContourGrid
@@ -43,6 +44,7 @@ set(classes
   vtkExplicitStructuredGridCrop
   vtkExplicitStructuredGridToUnstructuredGrid
   vtkExtractCellsAlongPolyLine
+  vtkExtractEdges
   vtkFeatureEdges
   vtkFieldDataToAttributeDataFilter
   vtkFlyingEdges2D
@@ -53,6 +55,7 @@ set(classes
   vtkGridSynchronizedTemplates3D
   vtkHedgeHog
   vtkHull
+  vtkHyperTreeGridProbeFilter
   vtkIdFilter
   vtkImageAppend
   vtkImageDataToExplicitStructuredGrid
@@ -76,6 +79,7 @@ set(classes
   vtkPolyDataEdgeConnectivityFilter
   vtkPolyDataNormals
   vtkPolyDataPlaneClipper
+  vtkPolyDataPlaneCutter
   vtkPolyDataTangents
   vtkProbeFilter
   vtkQuadricClustering
@@ -90,6 +94,7 @@ set(classes
   vtkSimpleElevationFilter
   vtkSmoothPolyDataFilter
   vtkSphereTreeFilter
+  vtkStructuredDataPlaneCutter
   vtkStaticCleanPolyData
   vtkStaticCleanUnstructuredGrid
   vtkStreamerBase
@@ -97,6 +102,7 @@ set(classes
   vtkStripper
   vtkStructuredGridAppend
   vtkStructuredGridOutlineFilter
+  vtkSurfaceNets2D
   vtkSynchronizedTemplates2D
   vtkSynchronizedTemplates3D
   vtkSynchronizedTemplatesCutter3D

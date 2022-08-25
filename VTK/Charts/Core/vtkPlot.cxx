@@ -130,8 +130,8 @@ vtkIdType vtkPlot::GetNearestPoint(const vtkVector2f& vtkNotUsed(point),
 //------------------------------------------------------------------------------
 vtkStdString vtkPlot::GetTooltipLabel(const vtkVector2d& plotPos, vtkIdType seriesIndex, vtkIdType)
 {
-  vtkStdString tooltipLabel;
-  vtkStdString& format =
+  std::string tooltipLabel;
+  std::string& format =
     this->TooltipLabelFormat.empty() ? this->TooltipDefaultLabelFormat : this->TooltipLabelFormat;
   // Parse TooltipLabelFormat and build tooltipLabel
   bool escapeNext = false;
@@ -237,25 +237,27 @@ void vtkPlot::SetColor(unsigned char r, unsigned char g, unsigned char b, unsign
 }
 
 //------------------------------------------------------------------------------
-void vtkPlot::SetColor(double r, double g, double b)
+void vtkPlot::SetColorF(double r, double g, double b, double a)
+{
+  this->Pen->SetColorF(r, g, b, a);
+}
+
+//------------------------------------------------------------------------------
+void vtkPlot::SetColorF(double r, double g, double b)
 {
   this->Pen->SetColorF(r, g, b);
 }
 
 //------------------------------------------------------------------------------
-void vtkPlot::GetColor(double rgb[3])
+void vtkPlot::GetColor(unsigned char rgb[3])
 {
-  this->Pen->GetColorF(rgb);
+  this->Pen->GetColor(rgb);
 }
 
 //------------------------------------------------------------------------------
-void vtkPlot::GetColor(unsigned char rgb[3])
+void vtkPlot::GetColorF(double rgb[3])
 {
-  double rgbF[3];
-  this->GetColor(rgbF);
-  rgb[0] = static_cast<unsigned char>(255. * rgbF[0] + 0.5);
-  rgb[1] = static_cast<unsigned char>(255. * rgbF[1] + 0.5);
-  rgb[2] = static_cast<unsigned char>(255. * rgbF[2] + 0.5);
+  this->Pen->GetColorF(rgb);
 }
 
 //------------------------------------------------------------------------------
@@ -485,7 +487,7 @@ vtkStdString vtkPlot::GetLabel(vtkIdType index)
   }
   else
   {
-    return vtkStdString();
+    return {};
   }
 }
 //------------------------------------------------------------------------------
@@ -499,8 +501,8 @@ void vtkPlot::SetInputData(vtkTable* table)
 void vtkPlot::SetInputData(
   vtkTable* table, const vtkStdString& xColumn, const vtkStdString& yColumn)
 {
-  vtkDebugMacro(<< "Setting input, X column = \"" << xColumn.c_str() << "\", "
-                << "Y column = \"" << yColumn.c_str() << "\"");
+  vtkDebugMacro(<< "Setting input, X column = \"" << xColumn << "\", "
+                << "Y column = \"" << yColumn << "\"");
 
   this->Data->SetInputData(table);
   this->Data->SetInputArrayToProcess(

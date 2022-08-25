@@ -96,6 +96,7 @@ vtkOpenGLPolyDataMapper::vtkOpenGLPolyDataMapper()
   this->DrawingVertices = false;
   this->ForceTextureCoordinates = false;
   this->SelectionType = VTK_POINTS;
+  this->UseProgramPointSize = false;
 
   this->PrimitiveIDOffset = 0;
   this->ShiftScaleMethod = vtkOpenGLVertexBufferObject::AUTO_SHIFT_SCALE;
@@ -616,7 +617,9 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderEdges(
       "float emix = clamp(0.5 + 0.5*lineWidth - min( min( edist[0], edist[1]), edist[2]), 0.0, "
       "1.0);\n";
 
-    if (actor->GetProperty()->GetRenderLinesAsTubes())
+    bool canRenderLinesAsTube =
+      actor->GetProperty()->GetRenderLinesAsTubes() && ren->GetLights()->GetNumberOfItems() > 0;
+    if (canRenderLinesAsTube)
     {
       fsimpl += "  diffuseColor = mix(diffuseColor, diffuseIntensity*edgeColor, emix);\n"
                 "  ambientColor = mix(ambientColor, ambientIntensity*edgeColor, emix);\n"
@@ -634,7 +637,7 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderEdges(
 
     // even more fake tubes, for surface with edges this implementation
     // just adjusts the normal calculation but not the zbuffer
-    if (actor->GetProperty()->GetRenderLinesAsTubes())
+    if (canRenderLinesAsTube)
     {
       vtkShaderProgram::Substitute(FSSource, "//VTK::Normal::Impl",
         "//VTK::Normal::Impl\n"
@@ -842,7 +845,7 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderLight(
           albedo = true;
           toString << "vec4 albedoSample = texture(albedoTex, tcoordVCVSOutput);\n"
                       "  vec3 albedo = albedoSample.rgb * diffuseColor;\n"
-                      "  opacity = albedoSample.a;\n";
+                      "  opacity = opacityUniform * albedoSample.a;\n";
         }
         else if (t.second == "materialTex")
         {
@@ -1100,7 +1103,7 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderLight(
       }
       else
       {
-        toString << "  float df = max(0.0,normalVCVSOutput.z);\n"
+        toString << "  float df = max(0.000001, normalVCVSOutput.z);\n"
                     "  float sf = pow(df, specularPower);\n"
                     "  vec3 diffuse = df * diffuseColor * lightColor0;\n"
                     "  vec3 specular = sf * specularColor * lightColor0;\n"
@@ -3285,6 +3288,13 @@ void vtkOpenGLPolyDataMapper::RenderPieceStart(vtkRenderer* ren, vtkActor* actor
   vtkOpenGLState* ostate = renWin->GetState();
   ostate->vtkglPointSize(actor->GetProperty()->GetPointSize());
 
+#ifdef GL_PROGRAM_POINT_SIZE
+  if (this->UseProgramPointSize)
+  {
+    ostate->vtkglEnable(GL_PROGRAM_POINT_SIZE);
+  }
+#endif
+
   // timer calls take time, for lots of "small" actors
   // the timer can be a big hit. So we only update
   // once per million cells or every 100 renders
@@ -3432,6 +3442,15 @@ void vtkOpenGLPolyDataMapper::RenderPieceDraw(vtkRenderer* ren, vtkActor* actor)
 //------------------------------------------------------------------------------
 void vtkOpenGLPolyDataMapper::RenderPieceFinish(vtkRenderer* ren, vtkActor*)
 {
+#ifdef GL_PROGRAM_POINT_SIZE
+  if (this->UseProgramPointSize)
+  {
+    vtkOpenGLRenderWindow* renWin = static_cast<vtkOpenGLRenderWindow*>(ren->GetRenderWindow());
+    vtkOpenGLState* ostate = renWin->GetState();
+    ostate->vtkglDisable(GL_PROGRAM_POINT_SIZE);
+  }
+#endif
+
   vtkHardwareSelector* selector = ren->GetSelector();
   // render points for point picking in a special way
   if (selector && selector->GetFieldAssociation() == vtkDataObject::FIELD_ASSOCIATION_POINTS)
@@ -3941,7 +3960,7 @@ void vtkOpenGLPolyDataMapper::BuildIBO(vtkRenderer* ren, vtkActor* act, vtkPolyD
     (prop->GetEdgeVisibility() && prop->GetRepresentation() == VTK_SURFACE);
 
   // do we really need to rebuild the IBO? Since the operation is costly we
-  // construst a string of values that impact the IBO and see if that string has
+  // construct a string of values that impact the IBO and see if that string has
   // changed
 
   // So...polydata can return a dummy CellArray when there are no lines
