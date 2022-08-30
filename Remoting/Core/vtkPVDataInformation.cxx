@@ -12,6 +12,10 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
+
+// Hide PARAVIEW_DEPRECATED_IN_5_10_0() warnings for this class.
+#define PARAVIEW_DEPRECATION_LEVEL 0
+
 #include "vtkPVDataInformation.h"
 
 #include "vtkAlgorithm.h"
@@ -39,6 +43,7 @@
 #include "vtkHyperTreeGrid.h"
 #include "vtkImageData.h"
 #include "vtkInformation.h"
+#include "vtkLegacy.h"
 #include "vtkMath.h"
 #include "vtkMultiBlockDataSet.h"
 #include "vtkMultiPieceDataSet.h"
@@ -580,9 +585,8 @@ void vtkPVDataInformation::CopyFromDataObject(vtkDataObject* dobj)
     this->NumberOfTrees = htg->GetMaxNumberOfTrees();
     this->NumberOfLeaves = htg->GetNumberOfLeaves();
 
-    // I don't understand this clunkiness; why doesn't HTG return number of
-    // vertices when GetNumberOfElements(vtkDataObject::VERTEX) is called? Oh well.
-    this->NumberOfElements[vtkDataObject::VERTEX] = htg->GetNumberOfVertices();
+    htg->GetBounds(this->Bounds);
+    htg->GetExtent(this->Extent);
   }
 }
 
@@ -853,6 +857,7 @@ bool vtkPVDataInformation::HasDataSetType(int typeId) const
   {
     for (auto& leafType : this->UniqueBlockTypes)
     {
+      // NOLINTNEXTLINE(readability-suspicious-call-argument)
       if (vtkDataObjectTypes::TypeIdIsA(leafType, typeId))
       {
         return true;
@@ -950,8 +955,7 @@ bool vtkPVDataInformation::IsAttributeValid(int fieldAssociation) const
           vtkDataObjectTypes::TypeIdIsA(dtype, VTK_HYPER_TREE_GRID);
 
       case vtkDataObject::FIELD_ASSOCIATION_VERTICES:
-        return vtkDataObjectTypes::TypeIdIsA(dtype, VTK_GRAPH) ||
-          vtkDataObjectTypes::TypeIdIsA(dtype, VTK_HYPER_TREE_GRID);
+        return vtkDataObjectTypes::TypeIdIsA(dtype, VTK_GRAPH);
 
       case vtkDataObject::FIELD_ASSOCIATION_EDGES:
         return vtkDataObjectTypes::TypeIdIsA(dtype, VTK_GRAPH);
@@ -1350,7 +1354,6 @@ unsigned int vtkPVDataInformation::ComputeCompositeIndexForAMR(
 }
 
 //============================================================================
-#if !defined(VTK_LEGACY_REMOVE)
 vtkTypeUInt64 vtkPVDataInformation::GetPolygonCount()
 {
   VTK_LEGACY_REPLACED_BODY(
@@ -1407,5 +1410,3 @@ void vtkPVDataInformation::RegisterHelper(const char*, const char*)
 {
   VTK_LEGACY_BODY(vtkPVDataInformation::RegisterHelper, "ParaView 5.10");
 }
-
-#endif
