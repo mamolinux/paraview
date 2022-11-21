@@ -121,6 +121,22 @@ Depends: qttools5-dev-tools,
          libopenmpi-dev,
          libswscale-dev,
          libtheora-dev
+         libdouble-conversion-dev,
+         libfftw3-dev,
+         libgdcm-tools,
+         liblz4-dev,
+         libopengl-dev,
+         libqt5opengl5-dev,
+         libqt5svg5-dev,
+         libutfcpp-dev,
+         libvtkgdcm-cil,
+         libvtkgdcm-dev,
+         libvtkgdcm-java,
+         libx11-dev,
+         python3-vtkgdcm,
+         qtbase5-dev,
+         qttools5-dev,
+         qtxmlpatterns5-dev-tools,
 Description: Parallel Visualization Application. Development header files
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
