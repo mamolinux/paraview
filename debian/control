@@ -110,7 +110,17 @@ Depends: qttools5-dev-tools,
          ${misc:Depends},
          python3:any | python3-minimal:any,
          paraview (= ${binary:Version}),
-         libeigen3-dev
+         libeigen3-dev,
+         libavcodec-dev,
+         libavformat-dev,
+         libfreetype-dev,
+         libgdal-dev,
+         libgl2ps-dev,
+         libglew-dev,
+         libogg-dev,
+         libopenmpi-dev,
+         libswscale-dev,
+         libtheora-dev
 Description: Parallel Visualization Application. Development header files
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
@@ -160,7 +170,7 @@ Depends: paraview (= ${binary:Version}),
          ${shlibs:Depends}
 Conflicts: python3-vtk9
 Provides: ${python3:Provides}
-Breaks: paraview-python 
+Breaks: paraview-python
 Replaces: paraview-python
 Description: Parallel Visualization Application. python-support
  ParaView is an open-source, multi-platform application designed to
